@@ -12,6 +12,7 @@ bin/
 obj/
 .venv/
 __pycache__/
+VPS
 
 # Migration working data (may contain personal data)
 migration/**/data/

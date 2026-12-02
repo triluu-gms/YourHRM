@@ -14,10 +14,13 @@ cd backend; $env:SPRING_PROFILES_ACTIVE='dev'; ./gradlew.bat :app:bootRun
 node scripts/sample-data/seed.mjs         # ~3 min; prints ✓ / ✗ per step
 ```
 
-`node scripts/sample-data/seed.mjs core` seeds Core only. The Core part can be re-run safely, because it looks up
-records by code. The People part creates new records, so for a second clean set run `dev-reset.ps1` again. It starts
-by creating Payroll's contract allowances (`ALW_LUNCH`, `ALW_PHONE` ...) from the PIT presets, because People accepts
-only the allowance codes Payroll defines.
+`node scripts/sample-data/seed.mjs core` seeds Core only, `... people` Core + People, `... attendance` Core + Time &
+Attendance (People must exist). The Core part can be re-run safely, because it looks up records by code. The People
+part creates new records, so for a second clean set run `dev-reset.ps1` again. It starts by creating Payroll's contract
+allowances (`ALW_LUNCH`, `ALW_PHONE` ...) from the PIT presets, because People accepts only the allowance codes Payroll
+defines. The attendance part skips what it finds (by code, by date or by file hash), but it needs a database whose
+People data was created while the T&A module was running: T&A learns about employees only from People's in-process
+events, and no resync endpoint exists.
 
 ## Logins (Keycloak realm `yourhrm`; frontend http://localhost:5173)
 
@@ -76,6 +79,68 @@ only the allowance codes Payroll defines.
 * **Concurrent employment**: Cao Thị Ngọc also works for MFG at 50 %; her change of PIT primary employment is pending.
 * **Statutory reports**: last month's labour fluctuation report for HQ is submitted with a receipt; the June 2026 labour-change report is generated.
 
+## Time & Attendance (`attendance.mjs`)
+
+Dates are relative to the run day: **P0** = the previous month, which is closed, and **C** = the current month up to
+yesterday, which stays open. dev-reset creates the punch and timesheet partitions from the previous month onward, so
+older punches are not possible.
+
+* **Holidays**: tenant calendar `VN_STANDARD` (2026–2027 public holidays) for HQ and SGN. `MFG_FACTORY` adds a
+  company day on the 15th of P0 for MFG. Substitute days (e.g. after Giỗ Tổ on a Sunday) are derived, not stored.
+* **Schedules**
+  * Shifts: HC 08:00–17:00, HC_SGN, HC_SANG (half day), and the factory shifts CA1, CA2 and CA3 (night, crosses
+    midnight).
+  * Weekly patterns: office Mon–Fri, SGN with Saturday morning, factory Mon–Sat per shift, part-time mornings.
+  * Rules by priority: welders → CA2, MFG QC → part-time mornings, other MFG → CA1, SGN, HQ.
+  * Tùng has a **MANUAL** night-shift schedule for C.
+* **Devices**: 5 STANDARD-layout terminals (HQ, Ba Vì warehouse, Đà Nẵng, Bắc Ninh factory, Sài Gòn), with one
+  enrolment id per employment.
+* **Punches**: one CSV through Core's import `ATT_PUNCH_EXCEL` (Core → Imports shows the job). It is generated from
+  each employee's work plan, with realistic jitter, a few late arrivals and early leaves, and evenings / days off
+  extended for approved OT. Unmapped enrol id `9999` on BNF01 leaves 6 punches in **quarantine**.
+* **Timesheet exceptions and fixes**
+  * Đức: missing check-out in P0, fixed by an approved correction request.
+  * Thu: missing check-in in P0, fixed by an HR admin edit.
+  * An: missing check-out in C, with an ESS correction **pending** with manager.it.
+  * Quân: missing check-out in C, left open.
+  * Kiên: absent without leave in C (V).
+  * Admin codes: Long CT (domestic trip), John CTNN (overseas trip), Kiên WFH, Lan TH for her contract suspension
+    (People does not feed suspensions to T&A yet).
+* **Leave**
+  * Statutory VN leave types, plus ANNUAL policies per LE:
+    * HQ: 14 days, carry 5 days for 3 months, then FORFEIT.
+    * MFG: 12 days, carry 3 days, then ENCASH.
+    * SGN: 12 days, carry 5 days for 6 months, then FLAG.
+  * Monthly accrual from 2025-07, the 2025 year end and the carry expiry have run. John has a +2-day HR adjustment.
+  * Approved requests:
+    * An: 2 days annual leave.
+    * Thu: half a day (PM).
+    * Hải: 3 days SI sick leave with C65 certificate data.
+    * Yến: 3 days marriage leave.
+    * Tùng: 1 day unpaid leave.
+    * Bình: 1 day annual leave in C.
+  * Pending requests:
+    * Hùng: annual leave, with hr.admin.
+    * Hạnh: maternity leave from 2027-01-11, with hr.admin.
+    * An: annual leave submitted through ESS, with manager.it.
+  * Rejected: Kiên's annual leave.
+* **Overtime** (paper consent, approved through workflow `ATT_OT_MGR`)
+  * An: three evenings in P0.
+  * Đức: a Saturday (an OFF day).
+  * Tùng and Hải: a Sunday group request (rest day).
+  * Hải: night OT after CA2. In C, his Sundays cross the **40 h monthly cap** (a warning, then an override with a
+    reason).
+  * An: OT created without consent, consented by An in ESS, then submitted. It is **pending** with manager.it.
+* **Workflows**: `ATT_LEAVE_MGR`, `ATT_OT_MGR` and `ATT_CORR_MGR` go to the line manager. When a unit has no manager,
+  as in MFG, they go to the legal entity's HR admin.
+* **ESS**: role `ESS_ATT` (SELF scope: `att.ess.view`, leave, corrections, OT consent) for `employee` and `employee2`.
+* **Periods** (pay groups: HQ SCHEDULE_DAYS, MFG FIXED_DAYS 26, SGN FIXED_DAYS 24)
+  * P0 HQ: closed and **LOCKED**. Payroll held it, then approved the run.
+  * P0 MFG: closed and **held** by Payroll.
+  * P0 SGN: **CLOSED**, waiting for Payroll.
+  * Waivable checklist items, such as the quarantined punches, are waived with a reason.
+  * C and the next month: OPEN.
+
 ## Dev-only backend stand-ins (profile `dev`, `backend/src/app/src/main/java/vn/yourhrm/dev`)
 
 The SaaS platform module does not exist yet. Without these stand-ins People refuses hires, PII and uploads:
@@ -87,6 +152,10 @@ The SaaS platform module does not exist yet. Without these stand-ins People refu
 | `DevObjectStorage`, `DevStorageController` | Object storage + malware scan | Files go to `~/.yourhrm/dev-storage`; every upload is reported CLEAN; signed links are served under `/api/v1/dev/storage` |
 | `DevReleaseJob` | Release job (catalogue upsert) | Runs as `yhrm_platform` at start-up |
 | `DevTenantProvisioner` | `TenantProvisioned` consumer | Creates system roles and default types/categories for the dev tenant |
+| `DevPayrollController` | Payroll module (`pay.PayCalendarPublished`, `PayGroupAssigned`, `PayrollRunStatusChanged`, close hold) | `POST /api/v1/dev/payroll/{pay-calendars,pay-group-assignments,holds,run-status}` hand the payload to T&A's `PayrollInbound` / `AttendanceResults`; needs `att.period.close` (tenant-wide) |
+
+`dev/legal-parameters.json` also carries the T&A keys (`LABOUR.*`, `LEAVE.*`, with the integration tests' values, all
+`[verify-legal]`). Without them, OT checks and leave policies refuse with `legal-parameter-missing`.
 
 ## Known limits of the local stack
 

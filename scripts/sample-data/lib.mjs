@@ -135,6 +135,46 @@ export async function ensureKeycloakUser({ username, password, firstName, lastNa
   return u.id;
 }
 
+// ---------------------------------------------------------------- workflow
+
+/**
+ * `approveAll(submitResponse)`: approves every pending task of a submitted request, step after step, with whichever of
+ * `approvers` holds it. The instance is a `workflowInstanceId` anywhere in the response, else the owner's request whose
+ * subject is a record id found in it. A string argument is taken as the instance id itself.
+ */
+export function workflowApprover(owner, approvers, { comment = 'Đồng ý (dữ liệu mẫu)' } = {}) {
+  async function instanceOf(r) {
+    const seen = [];
+    const ids = [];
+    (function walk(o) {
+      if (!o || typeof o !== 'object') return;
+      if (typeof o.workflowInstanceId === 'string') seen.push(o.workflowInstanceId);
+      if (typeof o.id === 'string') ids.push(o.id);
+      Object.values(o).forEach(walk);
+    })(r);
+    if (seen.length) return seen[0];
+    const reqs = await owner.get('/core/workflow/requests', { size: 200 });
+    return (reqs.items ?? reqs).find((q) => ids.includes(q.subjectId))?.instanceId;
+  }
+  return async function approveAll(submitResponse, { maxSteps = 4, action = 'APPROVE' } = {}) {
+    const instanceId = typeof submitResponse === 'string' ? submitResponse : await instanceOf(submitResponse);
+    if (!instanceId) throw new Error('no workflow instance found in ' + JSON.stringify(submitResponse).slice(0, 200));
+    for (let n = 0; n < maxSteps; n++) {
+      let acted = false;
+      for (const a of approvers) {
+        const tasks = await a.get('/core/workflow/tasks');
+        const t = (tasks.items ?? tasks).find((x) => x.instanceId === instanceId);
+        if (t) {
+          await a.post(`/core/workflow/tasks/${t.taskId}/actions`, { action, comment });
+          acted = true;
+          break;
+        }
+      }
+      if (!acted || action !== 'APPROVE') return;
+    }
+  };
+}
+
 // ---------------------------------------------------------------- logging
 
 let failures = 0;
