@@ -1,5 +1,8 @@
 package vn.yourhrm.support;
 
+import com.github.dockerjava.api.model.ExposedPort;
+import com.github.dockerjava.api.model.PortBinding;
+import com.github.dockerjava.api.model.Ports;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,6 +31,9 @@ public final class PostgresTestDatabase {
     /** Time & Attendance's own pool (ADR-0021). */
     public static final String ATT_ROLE = "yhrm_app_att";
     public static final String ATT_PASSWORD = "test-only-app-att";
+    /** Payroll's own pool (ADR-0021). */
+    public static final String PAY_ROLE = "yhrm_app_pay";
+    public static final String PAY_PASSWORD = "test-only-app-pay";
     /** The release job's role: writes only the global (sentinel-tenant) rows it is granted. */
     public static final String PLATFORM_ROLE = "yhrm_platform";
     public static final String PLATFORM_PASSWORD = "test-only-platform";
@@ -67,6 +73,16 @@ public final class PostgresTestDatabase {
                 .withEnv("TZ", "UTC")
                 .withCopyFileToContainer(MountableFile.forHostPath(ddlDir), "/yhrm-ddl/")
                 .withCopyFileToContainer(MountableFile.forHostPath(seed), "/yhrm-seed/seed-dev-tenant.sql");
+        // Opt-in for a remote Docker host reachable only through an SSH tunnel: publish 5432 on a fixed host port
+        // (forward it locally and set TESTCONTAINERS_HOST_OVERRIDE=127.0.0.1). Ryuk is usually disabled then, so the
+        // container is stopped by a shutdown hook. Without the property the random-port default is unchanged.
+        String fixedPort = System.getProperty("yhrm.test.pg.hostPort");
+        if (fixedPort != null && !fixedPort.isBlank()) {
+            int hostPort = Integer.parseInt(fixedPort.trim());
+            pg.withCreateContainerCmdModifier(cmd -> cmd.getHostConfig().withPortBindings(
+                    new PortBinding(Ports.Binding.bindPort(hostPort), new ExposedPort(5432))));
+            Runtime.getRuntime().addShutdownHook(new Thread(pg::stop, "pg-test-container-stop"));
+        }
         pg.start();
         try {
             List<String> files;
@@ -82,6 +98,7 @@ public final class PostgresTestDatabase {
             psql(pg, "-c", "ALTER ROLE " + APP_ROLE + " PASSWORD '" + APP_PASSWORD + "'");
             psql(pg, "-c", "ALTER ROLE " + HR_ROLE + " PASSWORD '" + HR_PASSWORD + "'");
             psql(pg, "-c", "ALTER ROLE " + ATT_ROLE + " PASSWORD '" + ATT_PASSWORD + "'");
+            psql(pg, "-c", "ALTER ROLE " + PAY_ROLE + " PASSWORD '" + PAY_PASSWORD + "'");
             psql(pg, "-c", "ALTER ROLE " + PLATFORM_ROLE + " PASSWORD '" + PLATFORM_PASSWORD + "'");
             psql(pg, "-f", "/yhrm-seed/seed-dev-tenant.sql");
         } catch (IOException | InterruptedException e) {

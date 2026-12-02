@@ -1,6 +1,10 @@
 {
   "_comment": "LOCAL DEVELOPMENT ONLY (profile dev, DevLegalParameters). Example statutory values copied from the integration tests; all [verify-legal]. Region map rows match the sample admin units of dev/seed-sample-reference.sql.",
   "values": {
+    "PIT.EXEMPT.MEAL_MONTHLY": 730000,
+    "PIT.EXEMPT.UNIFORM_YEARLY": 5000000,
+    "PIT.HOUSING.TAXABLE_MAX_PCT": 15,
+
     "assignment.temp_transfer.max_working_days_per_year": 60,
     "assignment.temp_transfer.notice_working_days": 3,
     "assignment.temp_transfer.previous_wage_working_days": 30,

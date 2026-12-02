@@ -1,0 +1,26 @@
+name: Legal parameters (PARAM)
+context:
+  elements: {BASIC: 10000000, ALLOW_LUNCH: 900000}
+  params: {pit.meal_cap: 730000, si.ee_rate: 0.08, region.code: I, pack.flag: true}
+  paramTypes: {pit.not_in_pack_on_date: DECIMAL}
+cases:
+  - name: exempt part of the meal allowance (example cap)
+    formula: MIN(ALLOW_LUNCH, PARAM("pit.meal_cap"))
+    expect: 730000
+    dependencies: [ELEMENT:ALLOW_LUNCH, PARAM:pit.meal_cap]
+  - name: the excess is taxable (BR-PAY-003)
+    formula: ALLOW_LUNCH - MIN(ALLOW_LUNCH, PARAM("pit.meal_cap"))
+    expect: 170000
+  - formula: ROUND(BASIC * PARAM("si.ee_rate"), 0, "HALF_UP")
+    expect: 800000
+  - formula: PARAM("region.code") = "I"
+    type: BOOLEAN
+    expect: true
+  - formula: IF(PARAM("pack.flag"), 1, 0)
+    expect: 1
+  - name: a parameter the pack does not define on the date is a calculation error
+    formula: PARAM("pit.not_in_pack_on_date")
+    expectError: PARAM_MISSING
+  - name: an unknown key is refused at save
+    formula: PARAM("pit.typo")
+    expectCompileError: YFL-REF-002

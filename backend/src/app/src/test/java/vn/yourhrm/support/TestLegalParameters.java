@@ -43,13 +43,37 @@ public class TestLegalParameters implements LegalParameters {
         TENANT_VALUES.computeIfAbsent(tenant, t -> new ConcurrentHashMap<>()).put(key, value);
     }
 
+    private static final Map<UUID, Map<String, java.util.NavigableMap<LocalDate, Object>>> DATED =
+            new ConcurrentHashMap<>();
+
+    /**
+     * Defines a pack value of {@code key} for one tenant from {@code from} on (not an override); wins over the
+     * undated values. Several calls give a value history, e.g. a change in the middle of a pay period.
+     */
+    public static void defineFrom(UUID tenant, String key, LocalDate from, Object value) {
+        DATED.computeIfAbsent(tenant, t -> new ConcurrentHashMap<>())
+                .computeIfAbsent(key, k -> new java.util.concurrent.ConcurrentSkipListMap<>()).put(from, value);
+    }
+
     /** Removes a tenant value of {@code key}, e.g. to test a missing parameter. */
     public static void undefine(UUID tenant, String key) {
         TENANT_VALUES.getOrDefault(tenant, Map.of()).remove(key);
     }
 
     @Override
+    public java.util.SortedSet<String> keys(Scope scope, LocalDate asOf) {
+        java.util.SortedSet<String> keys = new java.util.TreeSet<>(DEFAULTS.keySet());
+        keys.addAll(TENANT_VALUES.getOrDefault(TenantContext.current().tenantId(), Map.of()).keySet());
+        return keys;
+    }
+
+    @Override
     public Optional<Value> value(String key, Scope scope, LocalDate asOf) {
+        var dated = DATED.getOrDefault(TenantContext.current().tenantId(), Map.of()).get(key);
+        if (dated != null) {
+            var e = dated.floorEntry(asOf);
+            return e == null ? Optional.empty() : Optional.of(new Value(e.getValue(), PACK_ID, 1, false));
+        }
         Map<String, Object> own = TENANT_VALUES.getOrDefault(TenantContext.current().tenantId(), Map.of());
         if (own.containsKey(key)) {
             return Optional.of(new Value(own.get(key), PACK_ID, 1, true));

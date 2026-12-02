@@ -1,0 +1,68 @@
+package vn.yourhrm.payroll.api;
+
+/**
+ * Permission codes owned by Payroll (registered through Payroll's {@code PermissionCatalogue}; owner module
+ * {@code pay}, so every code starts with {@code pay.}).
+ */
+public final class PayrollPermissions {
+
+    private PayrollPermissions() {
+    }
+
+    /** The pay component catalogue and its effective-dated versions (BR-PAY-001/004, US-PAY-009). */
+    public static final String COMPONENT_VIEW = "pay.component.view";
+
+    /**
+     * Create and change pay components, deactivate / reactivate them, and create, change, supersede, activate and
+     * retire their versions (BR-PAY-001/004/012).
+     */
+    public static final String COMPONENT_UPDATE = "pay.component.update";
+
+    /** Formulas and the lookup tables they read (BR-PAY-005, US-PAY-001..007). */
+    public static final String FORMULA_VIEW = "pay.formula.view";
+
+    /** Create and change formulas and lookup tables, and publish and retire their versions (BR-PAY-004/005). */
+    public static final String FORMULA_UPDATE = "pay.formula.update";
+
+    /** Pay groups and their pay calendars (BR-PAY-008/009, US-PAY-018..020); scoped by legal entity. */
+    public static final String PAYGROUP_VIEW = "pay.paygroup.view";
+
+    /** Create and change pay groups, including their standard-day method (BR-PAY-008/009). */
+    public static final String PAYGROUP_UPDATE = "pay.paygroup.update";
+
+    /** Generate and publish the pay calendar of a pay group ({@code pay.PayCalendarPublished}, US-PAY-019). */
+    public static final String CALENDAR_PUBLISH = "pay.calendar.publish";
+
+    /**
+     * Pay scales, their steps and grade bands (IF-PAY-P-02, US-PAY-015) and the contract allowance list (IF-PAY-P-01,
+     * US-PAY-016). Company pay data (P2), always on (R2-18).
+     */
+    public static final String COMPENSATION_VIEW = "pay.compensation.view";
+
+    /** Create and change pay scales, steps and grade bands (US-PAY-015). */
+    public static final String COMPENSATION_UPDATE = "pay.compensation.update";
+
+    /**
+     * Calculate one employee for a pay period without a run, and see the amounts (US-PAY-043, BR-PAY-020): salaries,
+     * insurance and PIT of the employments of the legal entities in scope (P2 data).
+     */
+    public static final String SIMULATION_RUN = "pay.simulation.run";
+
+    /** See the SI contribution history and years of contribution of employees (US-PAY-064): amounts, P2. */
+    public static final String SI_VIEW = "pay.si.view";
+
+    /** Adjust the SI contribution history and load its opening balance (US-PAY-064, ADR-0037). */
+    public static final String SI_UPDATE = "pay.si.update";
+
+    /** Prepare, export and reconcile the VSS declarations D02-LT / TK1-TS / C12-TS (BR-PAY-047). */
+    public static final String SI_DECLARATION = "pay.si.declaration";
+
+    /** See the variable inputs of a period (BR-PAY-029, US-PAY-052): amounts, P2. */
+    public static final String INPUT_VIEW = "pay.input.view";
+
+    /** Enter, import and roll back variable inputs (BR-PAY-029, US-PAY-052). */
+    public static final String INPUT_UPDATE = "pay.input.update";
+
+    /** Run the daily pay calendar reminders by hand (until the job scheduler exists); tenant-wide scope only. */
+    public static final String REMINDER_RUN = "pay.reminder.run";
+}

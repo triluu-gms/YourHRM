@@ -1,0 +1,58 @@
+package vn.yourhrm.payroll.internal.application;
+
+import static vn.yourhrm.shared.auth.api.PermissionAction.EXECUTE;
+import static vn.yourhrm.shared.auth.api.PermissionAction.UPDATE;
+import static vn.yourhrm.shared.auth.api.PermissionAction.VIEW;
+import static vn.yourhrm.shared.auth.api.PermissionDefinition.of;
+
+import java.util.List;
+import org.springframework.stereotype.Component;
+import vn.yourhrm.payroll.api.PayrollPermissions;
+import vn.yourhrm.shared.auth.api.PermissionCatalogue;
+import vn.yourhrm.shared.auth.api.PermissionDefinition;
+
+/** Payroll's permission catalogue, registered by Core into {@code core.permission}. */
+@Component
+class PayrollPermissionCatalogue implements PermissionCatalogue {
+
+    @Override
+    public String module() {
+        return "pay";
+    }
+
+    @Override
+    public List<PermissionDefinition> permissions() {
+        return List.of(
+                of(PayrollPermissions.COMPONENT_VIEW, VIEW, "Xem danh mục thành phần lương",
+                        "View pay components"),
+                of(PayrollPermissions.COMPONENT_UPDATE, UPDATE, "Cấu hình danh mục thành phần lương",
+                        "Configure pay components"),
+                of(PayrollPermissions.FORMULA_VIEW, VIEW, "Xem công thức và bảng tra cứu",
+                        "View formulas and lookup tables"),
+                of(PayrollPermissions.FORMULA_UPDATE, UPDATE, "Cấu hình công thức và bảng tra cứu",
+                        "Configure formulas and lookup tables"),
+                of(PayrollPermissions.PAYGROUP_VIEW, VIEW, "Xem nhóm trả lương và lịch trả lương",
+                        "View pay groups and pay calendars"),
+                of(PayrollPermissions.PAYGROUP_UPDATE, UPDATE, "Cấu hình nhóm trả lương và phương pháp ngày công chuẩn",
+                        "Configure pay groups and the standard-day method"),
+                of(PayrollPermissions.CALENDAR_PUBLISH, EXECUTE, "Lập và công bố lịch trả lương",
+                        "Generate and publish pay calendars"),
+                of(PayrollPermissions.COMPENSATION_VIEW, VIEW, "Xem thang bảng lương và khung lương",
+                        "View pay scales and grade bands"),
+                of(PayrollPermissions.COMPENSATION_UPDATE, UPDATE, "Cấu hình thang bảng lương và khung lương",
+                        "Configure pay scales and grade bands"),
+                of(PayrollPermissions.REMINDER_RUN, EXECUTE, "Chạy nhắc hạn lịch trả lương",
+                        "Run the pay calendar reminders"),
+                of(PayrollPermissions.SIMULATION_RUN, EXECUTE, "Tính thử lương của một nhân viên",
+                        "Simulate the pay of an employee"),
+                of(PayrollPermissions.SI_VIEW, VIEW, "Xem lịch sử đóng BHXH", "View the SI contribution history"),
+                of(PayrollPermissions.SI_UPDATE, UPDATE, "Điều chỉnh lịch sử đóng BHXH và nạp số dư đầu kỳ",
+                        "Adjust the SI contribution history and load its opening balance"),
+                of(PayrollPermissions.SI_DECLARATION, EXECUTE, "Lập, xuất và đối chiếu khai báo BHXH",
+                        "Prepare, export and reconcile the SI declarations"),
+                of(PayrollPermissions.INPUT_VIEW, VIEW, "Xem dữ liệu biến đổi của kỳ lương",
+                        "View the variable inputs of a pay period"),
+                of(PayrollPermissions.INPUT_UPDATE, UPDATE, "Nhập, import và hoàn tác dữ liệu biến đổi",
+                        "Enter, import and roll back variable inputs"));
+    }
+}

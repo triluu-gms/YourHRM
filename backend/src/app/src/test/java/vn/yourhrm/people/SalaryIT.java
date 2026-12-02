@@ -12,6 +12,7 @@ import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +20,8 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import vn.yourhrm.payroll.internal.application.component.ComponentPresetService;
+import vn.yourhrm.payroll.internal.application.component.ComponentPresetService.PresetRequest;
 import vn.yourhrm.people.api.AssignmentJobs;
 import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.api.SalaryEvents.Allowance;
@@ -41,6 +44,20 @@ class SalaryIT extends AssignmentTestSupport {
     @Autowired
     @Qualifier(HrDb.TX)
     PlatformTransactionManager hrTx;
+
+    @Autowired
+    ComponentPresetService presets;
+
+    /**
+     * The assignment world plus the contract allowances in Payroll's catalogue from before the hire date: Payroll's
+     * {@code CompensationCatalogue} makes People refuse unknown allowance codes (US-PAY-016).
+     */
+    World payWorld(String slug) throws Exception {
+        World w = world(slug);
+        as(w.hr(), () -> presets.createMissing(new PresetRequest(HIRE.minusYears(1),
+                Map.of("ALW_PHONE", BigDecimal.valueOf(1_000_000)))));
+        return w;
+    }
 
     String base(World w) {
         return "/api/v1/people/employments/" + w.emp().employmentId() + "/salary-records";
@@ -79,7 +96,7 @@ class SalaryIT extends AssignmentTestSupport {
 
     @Test
     void aSalaryChangesOnlyThroughAnApprovedDecisionAndIsPublishedWithAmounts() throws Exception {
-        World w = world("sal-change");
+        World w = payWorld("sal-change");
         opening(w, 8_000_000);
         List<String> initial = events(w.tenant(), "people.SalaryChanged");
         assertThat(initial).hasSize(1);
@@ -119,7 +136,7 @@ class SalaryIT extends AssignmentTestSupport {
 
     @Test
     void grossNetAndMinimumWageRulesAreEnforced() throws Exception {
-        World w = world("sal-rules");
+        World w = payWorld("sal-rules");
         opening(w, 8_000_000);
         LocalDate d = TODAY.minusDays(1);
         String path = base(w) + "/change-requests";
@@ -138,8 +155,12 @@ class SalaryIT extends AssignmentTestSupport {
         postJson(w.hr(), path, request(d, "{\"baseSalaryAmount\":5000000,\"probationPct\":90}", null))
                 .andExpect(jsonPath("$.code").value("probation-below-minimum-wage"));
         postJson(w.hr(), path, request(d, "{\"baseSalaryAmount\":10000000,\"allowances\":["
-                + "{\"componentCode\":\"A\",\"amount\":1},{\"componentCode\":\"A\",\"amount\":2}]}", null))
+                + "{\"componentCode\":\"ALW_LUNCH\",\"amount\":1},{\"componentCode\":\"ALW_LUNCH\",\"amount\":2}]}", null))
                 .andExpect(jsonPath("$.code").value("invalid-allowance"));
+        // Payroll's catalogue decides which allowance codes exist (US-PAY-016)
+        postJson(w.hr(), path, request(d, "{\"baseSalaryAmount\":10000000,\"allowances\":["
+                + "{\"componentCode\":\"ALW_NOPE\",\"amount\":1}]}", null))
+                .andExpect(jsonPath("$.code").value("unknown-component"));
         // NET: checked on the base salary while Payroll's simulator is absent, with a warning
         postJson(w.hr(), path, request(d, "{\"payBasis\":\"NET\",\"baseSalaryAmount\":15000000,"
                 + "\"agreedNetAmount\":13000000,\"netGuaranteedScope\":[\"BASE\"]}", null))
@@ -152,7 +173,7 @@ class SalaryIT extends AssignmentTestSupport {
 
     @Test
     void aCorrectionKeepsTheSupersededVersionAndAsKnownShowsWhatWasKnown() throws Exception {
-        World w = world("sal-correct");
+        World w = payWorld("sal-correct");
         UUID first = opening(w, 8_000_000);
         String knownBefore = ADMIN.queryForObject(
                 "select to_char(now() at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')", String.class);
@@ -175,7 +196,7 @@ class SalaryIT extends AssignmentTestSupport {
 
     @Test
     void viewsNeedCompensationPermissionArePurposedAuditedAndMasked() throws Exception {
-        World w = world("sal-access");
+        World w = payWorld("sal-access");
         World other = world("sal-access-b");
         opening(w, 8_000_000);
         TestUser viewer = PPL.userWith(w.tenant(), "TENANT", List.of(), PeoplePermissions.EMPLOYEE_VIEW);
@@ -221,7 +242,7 @@ class SalaryIT extends AssignmentTestSupport {
 
     @Test
     void futureSalaryChangesArePublishedByTheDailyJob() throws Exception {
-        World w = world("sal-future");
+        World w = payWorld("sal-future");
         opening(w, 8_000_000);
         LocalDate d = TODAY.plusDays(15);
         var r = postJson(w.hr(), base(w) + "/change-requests", request(d, gross(11_000_000), null));

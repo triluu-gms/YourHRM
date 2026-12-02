@@ -16,9 +16,11 @@ node scripts/sample-data/seed.mjs         # ~3 min; prints ✓ / ✗ per step
 
 `node scripts/sample-data/seed.mjs core` seeds Core only, `... people` Core + People, `... attendance` Core + Time &
 Attendance (People must exist). The Core part can be re-run safely, because it looks up records by code. The People
-part creates new records, so for a second clean set run `dev-reset.ps1` again. The attendance part skips what it finds
-(by code, by date or by file hash), but it needs a database whose People data was created while the T&A module was
-running: T&A learns about employees only from People's in-process events, and no resync endpoint exists.
+part creates new records, so for a second clean set run `dev-reset.ps1` again. It starts by creating Payroll's contract
+allowances (`ALW_LUNCH`, `ALW_PHONE` ...) from the PIT presets, because People accepts only the allowance codes Payroll
+defines. The attendance part skips what it finds (by code, by date or by file hash), but it needs a database whose
+People data was created while the T&A module was running: T&A learns about employees only from People's in-process
+events, and no resync endpoint exists.
 
 ## Logins (Keycloak realm `yourhrm`; frontend http://localhost:5173)
 

@@ -1,0 +1,36 @@
+package vn.yourhrm.payroll.internal.application.calc;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.stereotype.Component;
+import vn.yourhrm.core.api.SettingCatalogue;
+import vn.yourhrm.core.api.SettingDefinition;
+
+/**
+ * Settings of the calculation kernel registered with Core (BR-PAY-025): the company's overtime multipliers per base
+ * category, in percent ({@code {"OT-WD": 160}}); a category without one, or one below the legal floor, is paid at the
+ * floor of the legal pack. Per legal entity, effective-dated.
+ */
+@Component
+class CalcSettingsCatalogue implements SettingCatalogue {
+
+    static final String OT_MULTIPLIER_PCT = "pay.ot_multiplier_pct";
+    static final String KPCD_APPLIES = "pay.kpcd_applies";
+
+    @Override
+    public String module() {
+        return "pay";
+    }
+
+    @Override
+    public List<SettingDefinition> settings() {
+        return List.of(new SettingDefinition(OT_MULTIPLIER_PCT, "JSON", List.of(), Map.of(),
+                Set.of("TENANT", "LEGAL_ENTITY"), true, false,
+                "Hệ số làm thêm giờ của công ty theo loại (%), ví dụ {\"OT-WD\": 160}; không thấp hơn mức luật định",
+                "Company overtime multipliers by category (%), e.g. {\"OT-WD\": 160}; never below the legal floor"),
+                new SettingDefinition(KPCD_APPLIES, "BOOL", List.of(), true, Set.of("TENANT", "LEGAL_ENTITY"), true,
+                        false, "Pháp nhân đóng kinh phí công đoàn (KPCĐ) trên quỹ lương đóng BHXH",
+                        "The legal entity pays the trade-union fund (KPCĐ) on the SI salary fund"));
+    }
+}

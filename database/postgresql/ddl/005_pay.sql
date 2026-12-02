@@ -70,6 +70,13 @@
 --   whose result is NULL is satisfied); the value is now required to be NOT NULL.
 --   pay_period_std_value_ck: new, same rule on the copy published to T&A
 --   (att.attendance_period.std_day_value, 004_att v0.6).
+--
+-- v0.7 (2026-12-01): lookup tables for the formula engine (BR-PAY-005, US-PAY-004).
+--   pay.lookup_table / pay.lookup_table_version / pay.lookup_row: keyed tables (LOOKUP, 1-3
+--   typed keys) and band tables (BRACKET), effective-dated versions DRAFT -> PUBLISHED ->
+--   RETIRED like formula versions; PUBLISHED versions and their rows are immutable
+--   (pay.tg_lookup_version_guard, pay.tg_lookup_row_guard). Codes share one namespace with
+--   pay.pay_scale (decision P6-03: LOOKUP reads pay scales too), checked by the service.
 -- =============================================================================
 
 \set ON_ERROR_STOP on
@@ -478,6 +485,99 @@ CREATE TABLE pay.structure_line (
 );
 COMMENT ON COLUMN pay.structure_line.default_amount IS 'pii:P2 not encrypted (X-01)';
 
+-- Lookup tables read by formulas (BR-PAY-005, US-PAY-004): KEYED = LOOKUP("CODE", key1..key3),
+-- BANDS = BRACKET(x, "CODE", mode). Codes share one namespace with pay.pay_scale (P6-03).
+CREATE TABLE pay.lookup_table (
+  tenant_id     uuid NOT NULL,
+  id            uuid NOT NULL DEFAULT sys.uuid_v7(),
+  code          text NOT NULL,
+  name          text NOT NULL,
+  name_en       text,
+  kind          text NOT NULL,                             -- KEYED | BANDS
+  key_types     text[] NOT NULL DEFAULT '{}',              -- KEYED: 1..3 of TEXT | INTEGER | DECIMAL; BANDS: none
+  value_type    text NOT NULL DEFAULT 'DECIMAL',           -- KEYED: DECIMAL | INTEGER | TEXT | BOOLEAN; BANDS: DECIMAL
+  status        text NOT NULL DEFAULT 'ACTIVE',
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  created_by    uuid,
+  updated_at    timestamptz NOT NULL DEFAULT now(),
+  updated_by    uuid,
+  version       int NOT NULL DEFAULT 0,
+  CONSTRAINT lookup_table_pk PRIMARY KEY (tenant_id, id),
+  CONSTRAINT lookup_table_code_uq UNIQUE (tenant_id, code),
+  CONSTRAINT lookup_table_code_ck CHECK (code ~ '^[A-Z][A-Z0-9_]{1,39}$'),
+  CONSTRAINT lookup_table_kind_ck CHECK (
+       (kind = 'KEYED' AND cardinality(key_types) BETWEEN 1 AND 3
+        AND key_types <@ ARRAY['TEXT','INTEGER','DECIMAL']
+        AND value_type IN ('DECIMAL','INTEGER','TEXT','BOOLEAN'))
+    OR (kind = 'BANDS' AND cardinality(key_types) = 0 AND value_type = 'DECIMAL')),
+  CONSTRAINT lookup_table_status_ck CHECK (status IN ('ACTIVE','INACTIVE'))
+);
+
+-- Effective-dated versions; PUBLISHED rows are frozen (BR-PAY-004: a change is a new version).
+CREATE TABLE pay.lookup_table_version (
+  tenant_id        uuid NOT NULL,
+  id               uuid NOT NULL DEFAULT sys.uuid_v7(),
+  lookup_table_id  uuid NOT NULL,
+  version_no       int NOT NULL,
+  valid_from       date NOT NULL,
+  valid_to         date,                                   -- EXCLUSIVE; NULL = open
+  valid_during     daterange GENERATED ALWAYS AS (daterange(valid_from, valid_to, '[)')) STORED,
+  status           text NOT NULL DEFAULT 'DRAFT',
+  row_count        int NOT NULL DEFAULT 0,
+  rows_sha256      text,                                   -- set at publication (canonical rows)
+  published_at     timestamptz,
+  published_by     uuid,
+  created_at       timestamptz NOT NULL DEFAULT now(),
+  created_by       uuid,
+  updated_at       timestamptz NOT NULL DEFAULT now(),
+  updated_by       uuid,
+  version          int NOT NULL DEFAULT 0,
+  CONSTRAINT lookup_table_version_pk PRIMARY KEY (tenant_id, id),
+  CONSTRAINT lookup_table_version_table_fk FOREIGN KEY (tenant_id, lookup_table_id)
+    REFERENCES pay.lookup_table (tenant_id, id),
+  CONSTRAINT lookup_table_version_no_uq UNIQUE (tenant_id, lookup_table_id, version_no),
+  CONSTRAINT lookup_table_version_status_ck CHECK (status IN ('DRAFT','PUBLISHED','RETIRED')),
+  CONSTRAINT lookup_table_version_published_ck CHECK (status = 'DRAFT'
+    OR (published_at IS NOT NULL AND rows_sha256 ~ '^[0-9a-f]{64}$' AND row_count > 0)),
+  CONSTRAINT lookup_table_version_period_ck CHECK (valid_to IS NULL OR valid_to > valid_from),
+  CONSTRAINT lookup_table_version_period_ex EXCLUDE USING gist
+    (tenant_id WITH =, lookup_table_id WITH =, valid_during WITH &&) WHERE (status = 'PUBLISHED')
+);
+
+-- One row of a version: canonical text keys (KEYED, LookupKeys.canonical) or a band (BANDS).
+CREATE TABLE pay.lookup_row (
+  tenant_id         uuid NOT NULL,
+  id                uuid NOT NULL DEFAULT sys.uuid_v7(),
+  table_version_id  uuid NOT NULL,
+  row_no            int NOT NULL,                          -- order as entered (bands: ascending band_from)
+  key1              text,
+  key2              text,
+  key3              text,
+  value_num         numeric(28,10),                        -- DECIMAL / INTEGER values; pii:P2 (pay scale amounts)
+  value_text        text,
+  value_bool        boolean,
+  band_from         numeric(28,10),
+  band_to           numeric(28,10),                        -- EXCLUSIVE; NULL = open (last band only)
+  band_rate         numeric(28,10),
+  band_fixed        numeric(28,10),
+  created_at        timestamptz NOT NULL DEFAULT now(),
+  created_by        uuid,
+  CONSTRAINT lookup_row_pk PRIMARY KEY (tenant_id, id),
+  CONSTRAINT lookup_row_version_fk FOREIGN KEY (tenant_id, table_version_id)
+    REFERENCES pay.lookup_table_version (tenant_id, id) ON DELETE CASCADE,
+  CONSTRAINT lookup_row_no_uq UNIQUE (tenant_id, table_version_id, row_no),
+  CONSTRAINT lookup_row_shape_ck CHECK (
+       (band_from IS NULL AND band_to IS NULL AND band_rate IS NULL AND band_fixed IS NULL
+        AND key1 IS NOT NULL AND (key3 IS NULL OR key2 IS NOT NULL)
+        AND num_nonnulls(value_num, value_text, value_bool) = 1)
+    OR (band_from IS NOT NULL AND band_rate IS NOT NULL AND key1 IS NULL AND key2 IS NULL AND key3 IS NULL
+        AND value_num IS NULL AND value_text IS NULL AND value_bool IS NULL
+        AND (band_to IS NULL OR band_to > band_from)))
+);
+CREATE UNIQUE INDEX lookup_row_key_uq ON pay.lookup_row
+  (tenant_id, table_version_id, key1, coalesce(key2, ''), coalesce(key3, '')) WHERE key1 IS NOT NULL;
+COMMENT ON COLUMN pay.lookup_row.value_num IS 'pii:P2 (company pay rates and scale amounts; not personal)';
+
 -- =============================================================================
 -- 3. PAY SCALE, PAY SCALE STEP, GRADE BAND  (gap §5 #7: owned here; BASELINE
 --    capability, always on regardless of purchased modules, R2-18; Core keeps only
@@ -715,6 +815,27 @@ CREATE TABLE pay.ext_hr_dependant_count (
   CONSTRAINT ext_hr_dependant_count_uq UNIQUE (tenant_id, employment_id, month_date),
   CONSTRAINT ext_hr_dependant_count_ck CHECK (dependant_count >= 0)
 );
+
+-- PIT dependant claims of an employment (people.DependantChanged: REGISTERED / ENDED /
+-- TRANSFERRED; claim months fromMonth..toMonth inclusive, toMonth NULL = open). The monthly
+-- count of ext_hr_dependant_count cannot hold open-ended claims, so the engine counts the
+-- claims covering a month (US-PAY-022, 2026-12-02). One row per hr.pit_dependant claim.
+CREATE TABLE pay.ext_hr_dependant_claim (
+  tenant_id         uuid NOT NULL,
+  id                uuid NOT NULL DEFAULT sys.uuid_v7(),
+  dependant_id      uuid NOT NULL,                            -- -> hr.pit_dependant.id (soft)
+  employment_id     uuid NOT NULL,                            -- claiming employment (soft hr)
+  person_id         uuid NOT NULL,                            -- soft hr
+  from_month        sys.month_date NOT NULL,
+  to_month          sys.month_date,                           -- inclusive; NULL = open
+  reason_code       text,
+  source_event_id   uuid,
+  synced_at         timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT ext_hr_dependant_claim_pk PRIMARY KEY (tenant_id, id),
+  CONSTRAINT ext_hr_dependant_claim_uq UNIQUE (tenant_id, dependant_id),
+  CONSTRAINT ext_hr_dependant_claim_months_ck CHECK (to_month IS NULL OR to_month >= from_month)
+);
+CREATE INDEX ext_hr_dependant_claim_emp_ix ON pay.ext_hr_dependant_claim (tenant_id, employment_id, from_month);
 
 -- Insurance participation per employment and insurance type (IF-PAY-C-15, BR-PPL-004,
 -- R2-16/R3-03). The engine applies insurance.multi_contract_rule per type (LPS) to these rows.
@@ -2574,8 +2695,9 @@ BEGIN
   FOREACH t IN ARRAY ARRAY[
     'pay.pay_group','pay.pay_group_rule','pay.pay_calendar','pay.pay_period','pay.pay_group_assignment',
     'pay.salary_structure','pay.structure_line','pay.pay_scale','pay.pay_scale_step','pay.grade_band',
+    'pay.lookup_table','pay.lookup_table_version','pay.lookup_row',
     'pay.employee_pay_profile','pay.ext_hr_salary','pay.ext_hr_bank_split','pay.ext_hr_dependant_count',
-    'pay.ext_hr_insurance_participation','pay.ext_att_result','pay.residency_check',
+    'pay.ext_hr_dependant_claim','pay.ext_hr_insurance_participation','pay.ext_att_result','pay.residency_check',
     'pay.input_batch','pay.variable_input',
     'pay.run_config_snapshot','pay.payroll_run','pay.run_attendance_version','pay.run_input_snapshot',
     'pay.run_employee','pay.result_line','pay.run_unlock','pay.run_result_history','pay.result_archive',
@@ -2603,6 +2725,7 @@ BEGIN
   FOREACH t IN ARRAY ARRAY[
     'pay.pay_group','pay.pay_group_rule','pay.pay_calendar','pay.pay_period','pay.pay_group_assignment',
     'pay.salary_component','pay.component_version','pay.formula','pay.formula_version',
+    'pay.lookup_table','pay.lookup_table_version',
     'pay.salary_structure','pay.structure_line','pay.pay_scale','pay.pay_scale_step','pay.grade_band',
     'pay.employee_pay_profile','pay.residency_check','pay.input_batch','pay.variable_input',
     'pay.payroll_run','pay.run_attendance_version','pay.retro_item','pay.si_contribution',
@@ -2622,6 +2745,7 @@ BEGIN
   FOREACH t IN ARRAY ARRAY[
     'pay.pay_group','pay.pay_group_rule','pay.pay_calendar','pay.pay_period','pay.pay_group_assignment',
     'pay.salary_component','pay.component_version','pay.formula','pay.formula_version',
+    'pay.lookup_table','pay.lookup_table_version','pay.lookup_row',
     'pay.salary_structure','pay.structure_line','pay.pay_scale','pay.pay_scale_step','pay.grade_band',
     'pay.employee_pay_profile','pay.input_batch','pay.variable_input','pay.payroll_run',
     'pay.run_attendance_version','pay.run_unlock','pay.retro_item','pay.si_contribution','pay.ytd_balance',
@@ -2659,6 +2783,61 @@ END $$;
 CREATE TRIGGER trg_formula_version_guard BEFORE INSERT OR UPDATE OR DELETE ON pay.formula_version
   FOR EACH ROW EXECUTE FUNCTION pay.tg_formula_version_guard();
 
+-- lookup table versions (US-PAY-004): same lifecycle as formula versions. A PUBLISHED / RETIRED
+-- version only changes status (PUBLISHED -> RETIRED) or its end date; it is never deleted.
+CREATE OR REPLACE FUNCTION pay.tg_lookup_version_guard()
+RETURNS trigger LANGUAGE plpgsql
+AS $$
+DECLARE
+  allowed constant text[] := ARRAY['status','valid_to','valid_during','updated_at','updated_by','version'];
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    IF OLD.status <> 'DRAFT' AND NOT sys.purge_bypass(OLD.tenant_id) THEN   -- D9 tenant purge
+      RAISE EXCEPTION 'pay.lookup_table_version %: % versions cannot be deleted', OLD.id, OLD.status
+        USING ERRCODE = '55000';
+    END IF;
+    RETURN OLD;
+  END IF;
+  IF OLD.status <> 'DRAFT'
+     AND ((to_jsonb(NEW) - allowed) IS DISTINCT FROM (to_jsonb(OLD) - allowed)
+          OR NEW.status = 'DRAFT'
+          OR (OLD.status = 'RETIRED' AND NEW.status <> 'RETIRED')) THEN
+    RAISE EXCEPTION 'pay.lookup_table_version %: published versions are immutable; create version_no + 1', OLD.id
+      USING ERRCODE = '55000';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER trg_lookup_version_guard BEFORE UPDATE OR DELETE ON pay.lookup_table_version
+  FOR EACH ROW EXECUTE FUNCTION pay.tg_lookup_version_guard();
+
+-- lookup rows are written only while their version is a DRAFT, and never updated (a DRAFT's rows
+-- are replaced as a whole). The cascade of a DRAFT delete finds no parent row and passes.
+CREATE OR REPLACE FUNCTION pay.tg_lookup_row_guard()
+RETURNS trigger LANGUAGE plpgsql
+AS $$
+DECLARE
+  r pay.lookup_row;
+  parent_status text;
+BEGIN
+  IF TG_OP = 'UPDATE' THEN
+    RAISE EXCEPTION 'pay.lookup_row %: rows are never updated; replace the rows of the DRAFT version', OLD.id
+      USING ERRCODE = '55000';
+  END IF;
+  r := CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  IF TG_OP = 'DELETE' AND sys.purge_bypass(r.tenant_id) THEN
+    RETURN OLD;
+  END IF;
+  SELECT status INTO parent_status FROM pay.lookup_table_version
+   WHERE tenant_id = r.tenant_id AND id = r.table_version_id;
+  IF parent_status IS NOT NULL AND parent_status <> 'DRAFT' THEN
+    RAISE EXCEPTION 'pay.lookup_row: version % is %; its rows are immutable', r.table_version_id, parent_status
+      USING ERRCODE = '55000';
+  END IF;
+  RETURN r;
+END $$;
+CREATE TRIGGER trg_lookup_row_guard BEFORE INSERT OR UPDATE OR DELETE ON pay.lookup_row
+  FOR EACH ROW EXECUTE FUNCTION pay.tg_lookup_row_guard();
+
 -- run state machine (fires before trg_touch: trigger names sort alphabetically)
 CREATE TRIGGER trg_run_guard BEFORE UPDATE OR DELETE ON pay.payroll_run
   FOR EACH ROW EXECUTE FUNCTION pay.tg_payroll_run_guard();
@@ -2693,8 +2872,9 @@ GRANT SELECT, INSERT, UPDATE ON
   pay.pay_group, pay.pay_group_rule, pay.pay_calendar, pay.pay_period, pay.pay_group_assignment,
   pay.salary_component, pay.component_version, pay.formula, pay.formula_version,
   pay.salary_structure, pay.structure_line, pay.pay_scale, pay.pay_scale_step, pay.grade_band,
+  pay.lookup_table, pay.lookup_table_version,
   pay.employee_pay_profile, pay.ext_hr_salary, pay.ext_hr_bank_split, pay.ext_hr_dependant_count,
-  pay.ext_hr_insurance_participation, pay.ext_att_result, pay.residency_check,
+  pay.ext_hr_dependant_claim, pay.ext_hr_insurance_participation, pay.ext_att_result, pay.residency_check,
   pay.input_batch, pay.variable_input,
   pay.payroll_run, pay.run_attendance_version, pay.run_employee, pay.result_line,
   pay.retro_item, pay.si_contribution, pay.pit_withholding,
@@ -2708,16 +2888,20 @@ GRANT SELECT, INSERT, UPDATE ON
 TO yhrm_app_pay;
 -- append-only / write-once
 GRANT SELECT, INSERT ON
+  pay.lookup_row,
   pay.run_config_snapshot, pay.run_input_snapshot, pay.run_unlock, pay.run_result_history, pay.result_archive,
   pay.ytd_balance, pay.si_declaration_line, pay.pit_declaration_line, pay.pit_finalisation_line, pay.gl_journal_line
 TO yhrm_app_pay;
 -- DELETE: DRAFT discards, chunk rewrite (run_employee cascades to result_line / pit_withholding /
 -- cost_allocation), projection re-sync, regenerated declaration lines, import rollback of OPENING rows
--- (until the first run is calculated, ADR-0037). Further restricted by the triggers above.
+-- (until the first run is calculated, ADR-0037), periods of a DRAFT pay calendar when it is
+-- regenerated (US-PAY-019; the service never deletes a period of a PUBLISHED calendar).
+-- Further restricted by the triggers above.
 GRANT DELETE ON
+  pay.pay_period,
   pay.pay_group_rule, pay.pay_group_assignment, pay.structure_line, pay.variable_input, pay.input_batch,
   pay.ext_hr_salary, pay.ext_hr_bank_split, pay.ext_hr_dependant_count, pay.ext_hr_insurance_participation,
-  pay.ext_att_result, pay.formula_version, pay.component_version,
+  pay.ext_hr_dependant_claim, pay.ext_att_result, pay.formula_version, pay.component_version, pay.lookup_table_version, pay.lookup_row,
   pay.payroll_run, pay.run_attendance_version, pay.run_employee, pay.result_line, pay.run_input_snapshot,
   pay.pit_withholding, pay.cost_allocation, pay.ytd_balance, pay.si_contribution,
   pay.si_declaration_line, pay.pit_declaration_line, pay.pit_finalisation_line, pay.gl_journal_line,

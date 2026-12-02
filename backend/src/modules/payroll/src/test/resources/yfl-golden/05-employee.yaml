@@ -1,0 +1,42 @@
+name: Employee attributes (EMP)
+context:
+  employee:
+    hire_date: 2020-06-15
+    worker_category: EMPLOYEE
+    employee_category: FACTORY
+    pay_basis: GROSS
+    tax_residency: RESIDENT
+    agreed_salary: 10000000
+    is_trade_union_member: true
+    dependant_count: 2
+    grade_code: G3
+  period: {start: 2027-01-01, end: 2027-01-31}
+cases:
+  - name: seniority in whole months
+    formula: MONTHS_BETWEEN(EMP("hire_date"), PERIOD_END())
+    type: INTEGER
+    expect: 79
+  - name: seniority allowance after 5 years (example)
+    formula: IF(MONTHS_BETWEEN(EMP("hire_date"), PERIOD_END()) >= 60, 500000, 0)
+    expect: 500000
+  - name: union fee 1% for members (example, no cap)
+    formula: IF(EMP("is_trade_union_member"), ROUND(EMP("agreed_salary") * 0.01, 0, "HALF_UP"), 0)
+    expect: 100000
+  - formula: EMP("dependant_count") * 6200000
+    type: INTEGER
+    expect: 12400000
+  - formula: CASE(EMP("employee_category"), "FACTORY", 300000, "OFFICE", 0, 100000)
+    expect: 300000
+  - name: an optional attribute that is not set is blank
+    formula: ISBLANK(EMP("end_date"))
+    expect: true
+  - name: using a blank value without ISBLANK is an error
+    formula: EMP("contract_type") = "FIXED"
+    expectError: BLANK_VALUE
+  - name: a required attribute that is missing is an error
+    formula: EMP("pay_basis") = "NET"
+    context: {employee: {pay_basis: ~}}
+    expectError: ATTRIBUTE_MISSING
+  - name: only allow-listed attributes
+    formula: EMP("bank_account")
+    expectCompileError: YFL-REF-002
