@@ -46,6 +46,8 @@ public final class PayrollLegalKeys {
     public static final String PIT_CASUAL_THRESHOLD = "PIT.CASUAL.THRESHOLD";
     /** Minimum labour-contract term, months, below which pay is withheld as casual income (BR-PAY-054): 3. */
     public static final String PIT_CASUAL_MIN_CONTRACT_MONTHS = "PIT.CASUAL.MIN_CONTRACT_MONTHS";
+    /** Days of presence in Vietnam that make a person resident (BR-PAY-065, 183-day check): 183. */
+    public static final String PIT_RESIDENCY_MIN_DAYS = "PIT.RESIDENCY.MIN_DAYS";
 
     /** Legal OT floors by base category: {@code {"OT-WD": 150, "OT-RD": 200, "OT-PH": 300}} (BR-PAY-025). */
     public static final String OT_MIN_MULTIPLIER_PCT = "OT.MIN_MULTIPLIER_PCT";

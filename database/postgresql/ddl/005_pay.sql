@@ -909,19 +909,47 @@ CREATE UNIQUE INDEX ext_att_result_current_uq ON pay.ext_att_result (tenant_id, 
 CREATE INDEX ext_att_result_group_ix ON pay.ext_att_result (tenant_id, pay_group_id, period_start);
 CREATE INDEX ext_att_result_employment_ix ON pay.ext_att_result (tenant_id, employment_id) WHERE employment_id IS NOT NULL;
 
+-- Stays in Vietnam of a person (IF-PAY-C-13: people.PersonalDataChanged with vn_presence;
+-- input of the 183-day check, BR-PAY-065, US-PAY-077, 2026-12-02). One row per
+-- hr.vn_presence_period; People keeps them non-overlapping. exit_date is the INCLUSIVE last
+-- day, NULL = still in Vietnam.
+CREATE TABLE pay.ext_hr_presence_period (
+  tenant_id           uuid NOT NULL,
+  id                  uuid NOT NULL DEFAULT sys.uuid_v7(),
+  presence_period_id  uuid NOT NULL,                          -- -> hr.vn_presence_period.id (soft)
+  person_id           uuid NOT NULL,                          -- soft hr
+  entry_date          date NOT NULL,
+  exit_date           date,
+  source_event_id     uuid,
+  synced_at           timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT ext_hr_presence_period_pk PRIMARY KEY (tenant_id, id),
+  CONSTRAINT ext_hr_presence_period_uq UNIQUE (tenant_id, presence_period_id),
+  CONSTRAINT ext_hr_presence_period_dates_ck CHECK (exit_date IS NULL OR exit_date >= entry_date)
+);
+CREATE INDEX ext_hr_presence_period_person_ix ON pay.ext_hr_presence_period (tenant_id, person_id, entry_date);
+COMMENT ON TABLE pay.ext_hr_presence_period IS 'pii:P2 travel dates (entry/exit VN), projection of hr.vn_presence_period';
+
 -- Residency check (BR-PAY-065, 183-day test; recommendation to HR, People decides).
+-- One current row per employment x tax year while OPEN / NO_ACTION; a SENT / ACCEPTED /
+-- DISMISSED row is kept and a changed result starts a new row (US-PAY-077).
 CREATE TABLE pay.residency_check (
   tenant_id               uuid NOT NULL,
   id                      uuid NOT NULL DEFAULT sys.uuid_v7(),
   person_id               uuid NOT NULL,                      -- soft hr
   employment_id           uuid,                               -- soft hr
+  legal_entity_id         uuid,                               -- soft core (data scope of the check)
   tax_year                smallint NOT NULL,
+  as_of_date              date,                               -- days counted up to this date
   days_in_calendar_year   smallint NOT NULL,
   window_start            date,                               -- 12-month window from first arrival
   days_in_window          smallint,
   computed_residency      text NOT NULL,
+  computed_basis          text,                               -- DAYS_183 | MONTHS_12 | NOT_MET
   people_residency        text,
   recommendation_status   text NOT NULL DEFAULT 'OPEN',
+  people_proposal_id      uuid,                               -- -> hr.tax_residency.id (soft), when SENT
+  sent_at                 timestamptz,
+  sent_by                 uuid,
   computed_at             timestamptz NOT NULL DEFAULT now(),
   created_at              timestamptz NOT NULL DEFAULT now(),
   created_by              uuid,
@@ -931,9 +959,12 @@ CREATE TABLE pay.residency_check (
   CONSTRAINT residency_check_pk PRIMARY KEY (tenant_id, id),
   CONSTRAINT residency_check_residency_ck CHECK (computed_residency IN ('RESIDENT','NON_RESIDENT')
                                                  AND (people_residency IS NULL OR people_residency IN ('RESIDENT','NON_RESIDENT'))),
-  CONSTRAINT residency_check_status_ck CHECK (recommendation_status IN ('OPEN','SENT','ACCEPTED','DISMISSED','NO_ACTION'))
+  CONSTRAINT residency_check_status_ck CHECK (recommendation_status IN ('OPEN','SENT','ACCEPTED','DISMISSED','NO_ACTION')),
+  CONSTRAINT residency_check_basis_ck CHECK (computed_basis IS NULL OR computed_basis IN ('DAYS_183','MONTHS_12','NOT_MET')),
+  CONSTRAINT residency_check_sent_ck CHECK (recommendation_status NOT IN ('SENT','ACCEPTED') OR sent_at IS NOT NULL)
 );
 CREATE INDEX residency_check_person_ix ON pay.residency_check (tenant_id, person_id, tax_year);
+CREATE INDEX residency_check_le_ix ON pay.residency_check (tenant_id, legal_entity_id, tax_year);
 
 -- =============================================================================
 -- 5. VARIABLE INPUTS  (BR-PAY-029; import via Core import engine, API -- P2)
@@ -2697,7 +2728,8 @@ BEGIN
     'pay.salary_structure','pay.structure_line','pay.pay_scale','pay.pay_scale_step','pay.grade_band',
     'pay.lookup_table','pay.lookup_table_version','pay.lookup_row',
     'pay.employee_pay_profile','pay.ext_hr_salary','pay.ext_hr_bank_split','pay.ext_hr_dependant_count',
-    'pay.ext_hr_dependant_claim','pay.ext_hr_insurance_participation','pay.ext_att_result','pay.residency_check',
+    'pay.ext_hr_dependant_claim','pay.ext_hr_insurance_participation','pay.ext_hr_presence_period',
+    'pay.ext_att_result','pay.residency_check',
     'pay.input_batch','pay.variable_input',
     'pay.run_config_snapshot','pay.payroll_run','pay.run_attendance_version','pay.run_input_snapshot',
     'pay.run_employee','pay.result_line','pay.run_unlock','pay.run_result_history','pay.result_archive',
@@ -2874,7 +2906,8 @@ GRANT SELECT, INSERT, UPDATE ON
   pay.salary_structure, pay.structure_line, pay.pay_scale, pay.pay_scale_step, pay.grade_band,
   pay.lookup_table, pay.lookup_table_version,
   pay.employee_pay_profile, pay.ext_hr_salary, pay.ext_hr_bank_split, pay.ext_hr_dependant_count,
-  pay.ext_hr_dependant_claim, pay.ext_hr_insurance_participation, pay.ext_att_result, pay.residency_check,
+  pay.ext_hr_dependant_claim, pay.ext_hr_insurance_participation, pay.ext_hr_presence_period,
+  pay.ext_att_result, pay.residency_check,
   pay.input_batch, pay.variable_input,
   pay.payroll_run, pay.run_attendance_version, pay.run_employee, pay.result_line,
   pay.retro_item, pay.si_contribution, pay.pit_withholding,
@@ -2901,7 +2934,7 @@ GRANT DELETE ON
   pay.pay_period,
   pay.pay_group_rule, pay.pay_group_assignment, pay.structure_line, pay.variable_input, pay.input_batch,
   pay.ext_hr_salary, pay.ext_hr_bank_split, pay.ext_hr_dependant_count, pay.ext_hr_insurance_participation,
-  pay.ext_hr_dependant_claim, pay.ext_att_result, pay.formula_version, pay.component_version, pay.lookup_table_version, pay.lookup_row,
+  pay.ext_hr_dependant_claim, pay.ext_hr_presence_period, pay.ext_att_result, pay.formula_version, pay.component_version, pay.lookup_table_version, pay.lookup_row,
   pay.payroll_run, pay.run_attendance_version, pay.run_employee, pay.result_line, pay.run_input_snapshot,
   pay.pit_withholding, pay.cost_allocation, pay.ytd_balance, pay.si_contribution,
   pay.si_declaration_line, pay.pit_declaration_line, pay.pit_finalisation_line, pay.gl_journal_line,

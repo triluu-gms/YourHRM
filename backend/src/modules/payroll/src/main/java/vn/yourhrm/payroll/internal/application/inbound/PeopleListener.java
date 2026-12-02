@@ -35,7 +35,7 @@ import vn.yourhrm.people.api.SeparationEvents.TerminationCancelled;
  * <ul>
  * <li>{@code EmployeeHired} (preview = PRE_HIRE), {@code HireCancelled}, {@code EmployeeTerminated},
  * {@code TerminationCancelled}: the profile and its status / end date;</li>
- * <li>{@code ContractChanged}: the current contract type; {@code PersonalDataChanged}: tax residency;
+ * <li>{@code ContractChanged}: the current contract type; {@code PersonalDataChanged}: tax residency and stays in Vietnam;
  * {@code PrimaryEmploymentChanged}: the dated purposes ({@code PIT_FAMILY_DEDUCTION});</li>
  * <li>{@code SalaryChanged}: one {@code ext_hr_salary} row per salary-record version; a CORRECTION supersedes the
  * version it replaces (kept for as-known reads), a CHANGE closes the previous version;</li>
@@ -92,8 +92,20 @@ class PeopleListener {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     void on(PersonalDataChanged e) {
-        receive(e, id -> e.taxResidency() != null && e.taxResidency().status() != null
-                && store.setResidency(e.personId(), e.taxResidency().status(), e.taxResidency().validFrom(), id) > 0);
+        receive(e, id -> {
+            boolean applied = false;
+            if (e.presencePeriod() != null && e.presencePeriod().presencePeriodId() != null
+                    && e.presencePeriod().entryDate() != null) {
+                store.upsertPresence(e.presencePeriod().presencePeriodId(), e.personId(),
+                        e.presencePeriod().entryDate(), e.presencePeriod().exitDate(), id);
+                applied = true;
+            }
+            if (e.taxResidency() != null && e.taxResidency().status() != null) {
+                applied |= store.setResidency(e.personId(), e.taxResidency().status(), e.taxResidency().validFrom(),
+                        id) > 0;
+            }
+            return applied;
+        });
     }
 
     /**

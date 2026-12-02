@@ -338,6 +338,48 @@ public class ProjectionStore {
                 .query(Integer.class).single();
     }
 
+    // ------------------------------------------------------------------------------------------ presence in VN
+
+    /** A stay in Vietnam: {@code exitDate} is the inclusive last day, null while the person is still there. */
+    public record Stay(LocalDate entryDate, LocalDate exitDate) {
+    }
+
+    public void upsertPresence(UUID presencePeriodId, UUID personId, LocalDate entryDate, LocalDate exitDate,
+            UUID eventId) {
+        db.jdbc().sql("""
+                        insert into pay.ext_hr_presence_period (tenant_id, presence_period_id, person_id, entry_date,
+                               exit_date, source_event_id)
+                        values (:t, :id, :p, :in, :out, :ev)
+                        on conflict (tenant_id, presence_period_id) do update
+                           set entry_date = excluded.entry_date, exit_date = excluded.exit_date,
+                               source_event_id = excluded.source_event_id, synced_at = now()""")
+                .param("t", tenant()).param("id", presencePeriodId).param("p", personId).param("in", entryDate)
+                .param("out", exitDate).param("ev", eventId)
+                .update();
+    }
+
+    /** The person's stays in Vietnam, oldest first. */
+    public List<Stay> stays(UUID personId) {
+        return db.jdbc().sql("""
+                        select entry_date, exit_date from pay.ext_hr_presence_period
+                         where tenant_id = :t and person_id = :p order by entry_date""")
+                .param("t", tenant()).param("p", personId)
+                .query((rs, n) -> new Stay(rs.getObject("entry_date", LocalDate.class),
+                        rs.getObject("exit_date", LocalDate.class)))
+                .list();
+    }
+
+    /** Persons with at least one recorded stay in Vietnam. */
+    public java.util.Set<UUID> personsWithStays(java.util.Collection<UUID> personIds) {
+        if (personIds.isEmpty()) {
+            return java.util.Set.of();
+        }
+        return new java.util.HashSet<>(db.jdbc().sql("""
+                        select distinct person_id from pay.ext_hr_presence_period
+                         where tenant_id = :t and person_id in (:ps)""")
+                .param("t", tenant()).param("ps", personIds).query(UUID.class).list());
+    }
+
     // ------------------------------------------------------------------------------------------ insurance
 
     public record Participation(UUID sourceRecordId, UUID employmentId, UUID personId, String insuranceType,
