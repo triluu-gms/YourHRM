@@ -816,6 +816,27 @@ CREATE TABLE pay.ext_hr_dependant_count (
   CONSTRAINT ext_hr_dependant_count_ck CHECK (dependant_count >= 0)
 );
 
+-- PIT dependant claims of an employment (people.DependantChanged: REGISTERED / ENDED /
+-- TRANSFERRED; claim months fromMonth..toMonth inclusive, toMonth NULL = open). The monthly
+-- count of ext_hr_dependant_count cannot hold open-ended claims, so the engine counts the
+-- claims covering a month (US-PAY-022, 2026-12-02). One row per hr.pit_dependant claim.
+CREATE TABLE pay.ext_hr_dependant_claim (
+  tenant_id         uuid NOT NULL,
+  id                uuid NOT NULL DEFAULT sys.uuid_v7(),
+  dependant_id      uuid NOT NULL,                            -- -> hr.pit_dependant.id (soft)
+  employment_id     uuid NOT NULL,                            -- claiming employment (soft hr)
+  person_id         uuid NOT NULL,                            -- soft hr
+  from_month        sys.month_date NOT NULL,
+  to_month          sys.month_date,                           -- inclusive; NULL = open
+  reason_code       text,
+  source_event_id   uuid,
+  synced_at         timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT ext_hr_dependant_claim_pk PRIMARY KEY (tenant_id, id),
+  CONSTRAINT ext_hr_dependant_claim_uq UNIQUE (tenant_id, dependant_id),
+  CONSTRAINT ext_hr_dependant_claim_months_ck CHECK (to_month IS NULL OR to_month >= from_month)
+);
+CREATE INDEX ext_hr_dependant_claim_emp_ix ON pay.ext_hr_dependant_claim (tenant_id, employment_id, from_month);
+
 -- Insurance participation per employment and insurance type (IF-PAY-C-15, BR-PPL-004,
 -- R2-16/R3-03). The engine applies insurance.multi_contract_rule per type (LPS) to these rows.
 CREATE TABLE pay.ext_hr_insurance_participation (
@@ -2676,7 +2697,7 @@ BEGIN
     'pay.salary_structure','pay.structure_line','pay.pay_scale','pay.pay_scale_step','pay.grade_band',
     'pay.lookup_table','pay.lookup_table_version','pay.lookup_row',
     'pay.employee_pay_profile','pay.ext_hr_salary','pay.ext_hr_bank_split','pay.ext_hr_dependant_count',
-    'pay.ext_hr_insurance_participation','pay.ext_att_result','pay.residency_check',
+    'pay.ext_hr_dependant_claim','pay.ext_hr_insurance_participation','pay.ext_att_result','pay.residency_check',
     'pay.input_batch','pay.variable_input',
     'pay.run_config_snapshot','pay.payroll_run','pay.run_attendance_version','pay.run_input_snapshot',
     'pay.run_employee','pay.result_line','pay.run_unlock','pay.run_result_history','pay.result_archive',
@@ -2853,7 +2874,7 @@ GRANT SELECT, INSERT, UPDATE ON
   pay.salary_structure, pay.structure_line, pay.pay_scale, pay.pay_scale_step, pay.grade_band,
   pay.lookup_table, pay.lookup_table_version,
   pay.employee_pay_profile, pay.ext_hr_salary, pay.ext_hr_bank_split, pay.ext_hr_dependant_count,
-  pay.ext_hr_insurance_participation, pay.ext_att_result, pay.residency_check,
+  pay.ext_hr_dependant_claim, pay.ext_hr_insurance_participation, pay.ext_att_result, pay.residency_check,
   pay.input_batch, pay.variable_input,
   pay.payroll_run, pay.run_attendance_version, pay.run_employee, pay.result_line,
   pay.retro_item, pay.si_contribution, pay.pit_withholding,
@@ -2880,7 +2901,7 @@ GRANT DELETE ON
   pay.pay_period,
   pay.pay_group_rule, pay.pay_group_assignment, pay.structure_line, pay.variable_input, pay.input_batch,
   pay.ext_hr_salary, pay.ext_hr_bank_split, pay.ext_hr_dependant_count, pay.ext_hr_insurance_participation,
-  pay.ext_att_result, pay.formula_version, pay.component_version, pay.lookup_table_version, pay.lookup_row,
+  pay.ext_hr_dependant_claim, pay.ext_att_result, pay.formula_version, pay.component_version, pay.lookup_table_version, pay.lookup_row,
   pay.payroll_run, pay.run_attendance_version, pay.run_employee, pay.result_line, pay.run_input_snapshot,
   pay.pit_withholding, pay.cost_allocation, pay.ytd_balance, pay.si_contribution,
   pay.si_declaration_line, pay.pit_declaration_line, pay.pit_finalisation_line, pay.gl_journal_line,

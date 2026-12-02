@@ -17,7 +17,7 @@ import vn.yourhrm.payroll.internal.domain.paygroup.PayCalendarPlanner.WorkingDay
  * without a holiday calendar counts Monday to Friday only; the calendar preview warns about it.
  */
 @Component
-class LegalEntityWorkingDays {
+public class LegalEntityWorkingDays {
 
     private final HolidayCalendars holidays;
 
@@ -26,7 +26,7 @@ class LegalEntityWorkingDays {
     }
 
     /** The working days of {@code legalEntityId}, with the holidays of {@code [from, to]} read once. */
-    WorkingDays between(UUID legalEntityId, LocalDate from, LocalDate to) {
+    public WorkingDays between(UUID legalEntityId, LocalDate from, LocalDate to) {
         Set<LocalDate> off = new HashSet<>();
         LocalDate chunkFrom = from;
         while (!chunkFrom.isAfter(to)) {

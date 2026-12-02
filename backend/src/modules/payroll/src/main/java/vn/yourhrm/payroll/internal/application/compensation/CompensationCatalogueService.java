@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
@@ -192,6 +193,34 @@ public class CompensationCatalogueService {
         Optional<StepRow> step = rows.stream().filter(r -> java.util.Objects.equals(r.spec().gradeId(), gradeId))
                 .findFirst().or(() -> rows.stream().filter(r -> r.spec().gradeId() == null).findFirst());
         return step.map(r -> resolved(sc, r.spec(), asOf));
+    }
+
+    /**
+     * Decision P6-03: the amount a formula reads with {@code LOOKUP("<scale>", grade code, step code)} on
+     * {@code asOf}: the step of that grade (by Core grade code), else the step without a grade. Empty when the scale,
+     * the step or a base is missing (the kernel reports it as a calculation error, never 0).
+     */
+    @PayTransactional(readOnly = true)
+    public Optional<BigDecimal> stepAmountByGradeCode(String scaleCode, String gradeCode, String stepCode,
+            LocalDate asOf) {
+        Optional<ScaleRow> scale = store.scaleByCode(upper(scaleCode)).filter(s -> "ACTIVE".equals(s.status()));
+        if (scale.isEmpty() || stepCode == null) {
+            return Optional.empty();
+        }
+        List<StepRow> rows = store.stepsOn(scale.get().id(), upper(stepCode), asOf);
+        java.util.Set<UUID> gradeIds = new java.util.HashSet<>();
+        rows.forEach(r -> {
+            if (r.spec().gradeId() != null) {
+                gradeIds.add(r.spec().gradeId());
+            }
+        });
+        Map<UUID, JobCatalogue.Grade> grades = gradeIds.isEmpty() ? Map.of() : jobs.grades(gradeIds, asOf);
+        String g = gradeCode == null ? null : gradeCode.strip();
+        Optional<StepRow> step = rows.stream().filter(r -> r.spec().gradeId() != null && g != null
+                        && grades.containsKey(r.spec().gradeId())
+                        && grades.get(r.spec().gradeId()).code().equalsIgnoreCase(g)).findFirst()
+                .or(() -> rows.stream().filter(r -> r.spec().gradeId() == null).findFirst());
+        return step.map(r -> resolved(scale.get(), r.spec(), asOf)).map(ResolvedStep::amount);
     }
 
     private ResolvedStep resolved(ScaleRow sc, StepSpec st, LocalDate asOf) {

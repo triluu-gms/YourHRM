@@ -42,6 +42,12 @@ class PayrollPermissionCatalogue implements PermissionCatalogue {
                 of(PayrollPermissions.COMPENSATION_UPDATE, UPDATE, "Cấu hình thang bảng lương và khung lương",
                         "Configure pay scales and grade bands"),
                 of(PayrollPermissions.REMINDER_RUN, EXECUTE, "Chạy nhắc hạn lịch trả lương",
-                        "Run the pay calendar reminders"));
+                        "Run the pay calendar reminders"),
+                of(PayrollPermissions.SIMULATION_RUN, EXECUTE, "Tính thử lương của một nhân viên",
+                        "Simulate the pay of an employee"),
+                of(PayrollPermissions.INPUT_VIEW, VIEW, "Xem dữ liệu biến đổi của kỳ lương",
+                        "View the variable inputs of a pay period"),
+                of(PayrollPermissions.INPUT_UPDATE, UPDATE, "Nhập, import và hoàn tác dữ liệu biến đổi",
+                        "Enter, import and roll back variable inputs"));
     }
 }

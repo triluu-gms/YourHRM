@@ -42,6 +42,18 @@ public final class PayrollPermissions {
     /** Create and change pay scales, steps and grade bands (US-PAY-015). */
     public static final String COMPENSATION_UPDATE = "pay.compensation.update";
 
+    /**
+     * Calculate one employee for a pay period without a run, and see the amounts (US-PAY-043, BR-PAY-020): salaries,
+     * insurance and PIT of the employments of the legal entities in scope (P2 data).
+     */
+    public static final String SIMULATION_RUN = "pay.simulation.run";
+
+    /** See the variable inputs of a period (BR-PAY-029, US-PAY-052): amounts, P2. */
+    public static final String INPUT_VIEW = "pay.input.view";
+
+    /** Enter, import and roll back variable inputs (BR-PAY-029, US-PAY-052). */
+    public static final String INPUT_UPDATE = "pay.input.update";
+
     /** Run the daily pay calendar reminders by hand (until the job scheduler exists); tenant-wide scope only. */
     public static final String REMINDER_RUN = "pay.reminder.run";
 }

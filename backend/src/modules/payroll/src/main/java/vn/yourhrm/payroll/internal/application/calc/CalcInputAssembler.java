@@ -1,0 +1,551 @@
+package vn.yourhrm.payroll.internal.application.calc;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
+import vn.yourhrm.attendance.api.AttendanceResults;
+import vn.yourhrm.core.api.MinWageRegions;
+import vn.yourhrm.core.api.Settings;
+import vn.yourhrm.payroll.internal.application.formula.CompiledFormulaCache;
+import vn.yourhrm.payroll.internal.application.formula.PayrollCatalogService;
+import vn.yourhrm.payroll.internal.application.paygroup.LegalEntityWorkingDays;
+import vn.yourhrm.payroll.internal.application.structure.SalaryStructureService;
+import vn.yourhrm.payroll.internal.application.structure.SalaryStructureService.LineView;
+import vn.yourhrm.payroll.internal.domain.calc.CalcInput;
+import vn.yourhrm.payroll.internal.domain.calc.CalcInput.AttendanceLine;
+import vn.yourhrm.payroll.internal.domain.calc.CalcInput.ComponentDef;
+import vn.yourhrm.payroll.internal.domain.calc.CalcInput.ContractAllowance;
+import vn.yourhrm.payroll.internal.domain.calc.CalcInput.LookupSource;
+import vn.yourhrm.payroll.internal.domain.calc.CalcInput.SalaryTerms;
+import vn.yourhrm.payroll.internal.domain.calc.CalcInput.VariableInput;
+import vn.yourhrm.payroll.internal.domain.calc.PayrollLegalKeys;
+import vn.yourhrm.payroll.internal.domain.component.CalcMethod;
+import vn.yourhrm.payroll.internal.domain.component.EffectivePeriod;
+import vn.yourhrm.payroll.internal.domain.component.RoundingRule;
+import vn.yourhrm.payroll.internal.domain.formula.Band;
+import vn.yourhrm.payroll.internal.domain.formula.EmployeeAttribute;
+import vn.yourhrm.payroll.internal.domain.formula.PayrollFunctions;
+import vn.yourhrm.payroll.internal.domain.lookup.LookupRow;
+import vn.yourhrm.payroll.internal.domain.paygroup.StdDayMethod;
+import vn.yourhrm.payroll.internal.infra.component.ComponentStore;
+import vn.yourhrm.payroll.internal.infra.component.ComponentStore.ComponentRow;
+import vn.yourhrm.payroll.internal.infra.component.ComponentStore.VersionRow;
+import vn.yourhrm.payroll.internal.infra.formula.FormulaStore;
+import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore;
+import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore.ProfileRow;
+import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore.SalaryVersion;
+import vn.yourhrm.payroll.internal.infra.input.VariableInputStore;
+import vn.yourhrm.payroll.internal.infra.lookup.LookupStore;
+import vn.yourhrm.payroll.internal.infra.paygroup.PayGroupStore.PeriodRow;
+import vn.yourhrm.people.api.EmployeeDirectory;
+import vn.yourhrm.people.api.EmployeeDirectory.EmployeeSnapshot;
+import vn.yourhrm.shared.common.legal.LegalParameters;
+import vn.yourhrm.shared.common.tenancy.TenantContext;
+import vn.yourhrm.shared.expression.CompiledFormula;
+import vn.yourhrm.shared.expression.YflType;
+
+/**
+ * Builds the kernel input of one employment and one pay period from Payroll's own data (US-PAY-022/023): the People
+ * projection ({@code employee_pay_profile}, {@code ext_hr_salary}, dependant claims, insurance participation), the
+ * current Attendance Result (pointer {@code ext_att_result}, lines through T&amp;A's API), the variable inputs, the
+ * component catalogue in force with the employee's resolved salary structure, compiled formulas, legal values (LPS,
+ * with the days they change inside the period) and lookup tables. Must run inside a Payroll transaction.
+ *
+ * <p>Simulation defaults where the projection has nothing yet (each reported as a note): no insurance participation
+ * known = SI, HI, UI and OA_OD; no residency = RESIDENT; no PIT-primary record = the family deduction applies when the
+ * person has a single employment.
+ */
+@Component
+public class CalcInputAssembler {
+
+    private static final Set<String> DEFAULT_INSURED = Set.of("SI", "HI", "UI", "OA_OD");
+    private static final String NORMAL_HOURS_DAY = "LABOUR.NORMAL_HOURS.MAX_DAY";
+
+    /** An assembled input and what it was built from. */
+    public record Assembled(CalcInput input, UUID legalEntityId, UUID attResultId, Integer attResultVersion,
+            List<UUID> salaryRecordIds, List<String> notes) {
+    }
+
+    /** What-if values of a simulation; null members keep the projected data. */
+    public record Overrides(List<SalaryTerms> salaries, List<AttendanceLine> attendance, List<VariableInput> inputs,
+            boolean ignoreTimesheet) {
+    }
+
+    private final ProjectionStore projections;
+    private final VariableInputStore inputs;
+    private final ComponentStore components;
+    private final FormulaStore formulas;
+    private final CompiledFormulaCache compiled;
+    private final PayrollCatalogService catalogs;
+    private final LookupStore lookups;
+    private final SalaryStructureService structures;
+    private final LegalEntityWorkingDays workingDays;
+    private final ObjectProvider<LegalParameters> legalParameters;
+    private final ObjectProvider<AttendanceResults> attendanceResults;
+    private final ObjectProvider<MinWageRegions> regions;
+    private final ObjectProvider<EmployeeDirectory> directory;
+    private final ObjectProvider<Settings> settings;
+    private final vn.yourhrm.payroll.internal.application.compensation.CompensationCatalogueService scales;
+
+    CalcInputAssembler(ProjectionStore projections, VariableInputStore inputs, ComponentStore components,
+            FormulaStore formulas, CompiledFormulaCache compiled, PayrollCatalogService catalogs, LookupStore lookups,
+            SalaryStructureService structures, LegalEntityWorkingDays workingDays,
+            ObjectProvider<LegalParameters> legalParameters, ObjectProvider<AttendanceResults> attendanceResults,
+            ObjectProvider<MinWageRegions> regions, ObjectProvider<EmployeeDirectory> directory,
+            ObjectProvider<Settings> settings,
+            vn.yourhrm.payroll.internal.application.compensation.CompensationCatalogueService scales) {
+        this.projections = projections;
+        this.inputs = inputs;
+        this.components = components;
+        this.formulas = formulas;
+        this.compiled = compiled;
+        this.catalogs = catalogs;
+        this.lookups = lookups;
+        this.structures = structures;
+        this.workingDays = workingDays;
+        this.legalParameters = legalParameters;
+        this.attendanceResults = attendanceResults;
+        this.regions = regions;
+        this.directory = directory;
+        this.settings = settings;
+        this.scales = scales;
+    }
+
+    public Assembled assemble(ProfileRow profile, PeriodRow period, Overrides overrides) {
+        List<String> notes = new ArrayList<>();
+        LocalDate start = period.periodStart();
+        LocalDate end = period.periodEnd();
+        UUID le = profile.legalEntityId();
+        UUID emp = profile.employmentId();
+
+        // salary versions
+        List<SalaryTerms> salaries;
+        List<UUID> salaryIds = new ArrayList<>();
+        if (overrides != null && overrides.salaries() != null) {
+            salaries = overrides.salaries();
+            notes.add("salary-overridden");
+        } else {
+            salaries = new ArrayList<>();
+            for (SalaryVersion v : projections.salaries(emp, start, end)) {
+                salaryIds.add(v.salaryRecordId());
+                salaries.add(terms(v));
+            }
+        }
+
+        // attendance
+        List<AttendanceLine> att = new ArrayList<>();
+        UUID resultId = null;
+        Integer resultVersion = null;
+        BigDecimal attStdDays = null;
+        BigDecimal attStdHours = null;
+        if (overrides != null && overrides.attendance() != null) {
+            att.addAll(overrides.attendance());
+            notes.add("attendance-overridden");
+        } else if (overrides == null || !overrides.ignoreTimesheet()) {
+            List<ProjectionStore.AttResult> current = projections.currentAttResults(period.payGroupId(), start, emp);
+            AttendanceResults api = attendanceResults.getIfAvailable();
+            if (!current.isEmpty() && api != null) {
+                ProjectionStore.AttResult r = current.getFirst();
+                resultId = r.attResultId();
+                resultVersion = r.resultVersion();
+                for (AttendanceResults.Line l : api.lines(r.attResultId())) {
+                    if (!emp.equals(l.employmentId()) || l.retro()) {
+                        continue;
+                    }
+                    if ("STD_DAYS".equals(l.category()) && l.periodQuantity() != null) {
+                        attStdDays = l.periodQuantity();
+                    } else if ("STD_HOURS".equals(l.category()) && l.periodQuantity() != null) {
+                        attStdHours = l.periodQuantity();
+                    }
+                    att.add(new AttendanceLine(l.segmentFrom(), l.segmentTo(), l.category(), l.quantity(),
+                            l.precededByDayOt()));
+                }
+            } else {
+                notes.add("no-attendance-result: full attendance assumed");
+            }
+        }
+
+        // standard days / hours by the pay group's method (BR-PAY-009)
+        var wd = workingDays.between(le, start.minusDays(1), end.plusDays(1));
+        BigDecimal stdDays = switch (period.stdDayMethod()) {
+            case FIXED_DAYS -> period.stdDayValue();
+            case CALENDAR_DAYS -> BigDecimal.valueOf(ChronoUnit.DAYS.between(start, end) + 1);
+            case SCHEDULE_DAYS -> attStdDays != null ? attStdDays : countWorking(wd, start, end);
+            case FIXED_HOURS -> null;
+        };
+        BigDecimal stdHours = attStdHours;
+        Optional<BigDecimal> hoursPerDay = legal(le, NORMAL_HOURS_DAY, start).map(CalcInputAssembler::decimal);
+        if (period.stdDayMethod() == StdDayMethod.FIXED_HOURS) {
+            stdHours = period.stdDayValue();
+            stdDays = hoursPerDay.map(h -> period.stdDayValue().divide(h, 6, RoundingMode.HALF_UP))
+                    .orElse(countWorking(wd, start, end));
+        }
+        if (stdHours == null && stdDays != null && hoursPerDay.isPresent()) {
+            stdHours = stdDays.multiply(hoursPerDay.get());
+        }
+
+        // employee facts
+        Set<String> insured = new LinkedHashSet<>();
+        List<ProjectionStore.Participation> parts = projections.participations(emp, start, end);
+        if (parts.isEmpty()) {
+            insured.addAll(DEFAULT_INSURED);
+            notes.add("insurance-participation-unknown: SI, HI, UI and OA_OD assumed");
+        } else {
+            parts.stream().filter(p -> "PARTICIPATING".equals(p.status()))
+                    .forEach(p -> insured.add(p.insuranceType()));
+        }
+        String residency = profile.taxResidency() == null ? "RESIDENT" : profile.taxResidency();
+        if (profile.taxResidency() == null) {
+            notes.add("tax-residency-unknown: RESIDENT assumed");
+        }
+        boolean family = familyDeduction(profile, end);
+        int dependants = projections.dependantCount(emp, end);
+        Optional<EmployeeSnapshot> snap = snapshot(emp, end);
+        UUID location = snap.map(EmployeeSnapshot::primaryAssignment).map(a -> a.locationId()).orElse(null);
+        String region = region(le, location, end);
+        Map<EmployeeAttribute, Object> attrs = attributes(profile, salaries, snap, dependants, residency);
+
+        CalcInput.Employee employee = new CalcInput.Employee(profile.hireDate(), profile.endDate(), residency, null,
+                dependants, family, insured, region, attrs);
+
+        // components: the catalogue in force, the resolved structure, the contract allowances and inputs
+        Map<String, ComponentDef> defs = components(criteria(profile, snap, period.payGroupId()), salaries, start,
+                end, notes);
+
+        // variable inputs
+        List<VariableInput> vis = new ArrayList<>();
+        if (overrides != null && overrides.inputs() != null) {
+            vis.addAll(overrides.inputs());
+        }
+        for (VariableInputStore.ActiveInput a : inputs.active(period.id(), emp)) {
+            vis.add(new VariableInput(a.componentCode(), a.value(), a.effectiveDate()));
+        }
+
+        // legal values and their changes inside the period
+        Map<String, Optional<Object>> cache = new HashMap<>();
+        CalcInput.LegalSource legal = (key, asOf) -> cache.computeIfAbsent(key + "|" + asOf, k -> legal(le, key,
+                asOf));
+        Set<String> keys = new TreeSet<>(PayrollLegalKeys.REQUIRED);
+        defs.values().forEach(d -> {
+            if (d.formula() != null) {
+                d.formula().dependencies().stream().filter(x -> PayrollFunctions.PARAM.equals(x.kind()))
+                        .forEach(x -> keys.add(x.code()));
+            }
+            if (d.flags().pit().capParamKey() != null) {
+                keys.add(d.flags().pit().capParamKey());
+            }
+        });
+        List<LocalDate> changes = changes(legal, keys, start, end);
+
+        Map<String, BigDecimal> ot = otMultipliers(le, end);
+        CalcInput.Period p = new CalcInput.Period(start, end, stdDays, stdHours, wd::isWorkingDay, changes);
+        CalcInput in = new CalcInput(p, employee, salaries, att, vis, defs, legal, lookupSource(),
+                new CalcInput.Settings(ot));
+        return new Assembled(in, le, resultId, resultVersion, salaryIds, notes);
+    }
+
+    // ------------------------------------------------------------------------------------------ parts
+
+    static SalaryTerms terms(SalaryVersion v) {
+        List<ContractAllowance> allowances = v.allowances().stream()
+                .map(m -> new ContractAllowance(String.valueOf(m.get("component_code")), decimal(m.get("amount")),
+                        Boolean.TRUE.equals(m.get("is_in_si_salary"))))
+                .toList();
+        return new SalaryTerms(v.validFrom(), v.validTo(), v.payBasis(), v.salaryKind(), v.baseSalaryAmount(),
+                v.agreedNetAmount(), v.siSalaryAmount(), v.probationPct(), allowances);
+    }
+
+    private boolean familyDeduction(ProfileRow profile, LocalDate asOf) {
+        String purposes = profile.primaryPurposesJson();
+        if (purposes != null && purposes.contains("PIT_FAMILY_DEDUCTION")) {
+            // a dated entry covering the period end; the projection keeps only this employment's own entries
+            for (String entry : purposes.split("\\},")) {
+                if (entry.contains("PIT_FAMILY_DEDUCTION")) {
+                    LocalDate from = dateIn(entry, "from");
+                    LocalDate to = dateIn(entry, "to");
+                    if ((from == null || !from.isAfter(asOf)) && (to == null || to.isAfter(asOf))) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+        return projections.employmentsOfPerson(profile.personId()) <= 1;
+    }
+
+    private static LocalDate dateIn(String json, String field) {
+        int i = json.indexOf("\"" + field + "\"");
+        if (i < 0) {
+            return null;
+        }
+        String rest = json.substring(json.indexOf(':', i) + 1).strip();
+        if (rest.startsWith("null")) {
+            return null;
+        }
+        return LocalDate.parse(rest.substring(1, 11));
+    }
+
+    private Optional<EmployeeSnapshot> snapshot(UUID emp, LocalDate asOf) {
+        EmployeeDirectory d = directory.getIfAvailable();
+        if (d == null) {
+            return Optional.empty();
+        }
+        try {
+            return d.snapshot(emp, asOf, java.time.Instant.now());
+        } catch (RuntimeException e) {
+            return Optional.empty();
+        }
+    }
+
+    private String region(UUID le, UUID location, LocalDate asOf) {
+        MinWageRegions r = regions.getIfAvailable();
+        if (r == null) {
+            return null;
+        }
+        Optional<MinWageRegions.Resolution> res = location != null ? r.forLocation(location, asOf) : Optional.empty();
+        if (res.isEmpty() || res.get().region() == null) {
+            res = r.forLegalEntity(le, asOf);
+        }
+        return res.map(MinWageRegions.Resolution::region).map(Enum::name).orElse(null);
+    }
+
+    private static Map<EmployeeAttribute, Object> attributes(ProfileRow p, List<SalaryTerms> salaries,
+            Optional<EmployeeSnapshot> snap, int dependants, String residency) {
+        Map<EmployeeAttribute, Object> a = new HashMap<>();
+        put(a, EmployeeAttribute.HIRE_DATE, p.hireDate());
+        put(a, EmployeeAttribute.END_DATE, p.endDate());
+        put(a, EmployeeAttribute.WORKER_CATEGORY, p.workerCategoryCode());
+        put(a, EmployeeAttribute.CONTRACT_TYPE, p.contractTypeCode());
+        put(a, EmployeeAttribute.TAX_RESIDENCY, residency);
+        put(a, EmployeeAttribute.IS_TRADE_UNION_MEMBER, p.tradeUnionMember());
+        put(a, EmployeeAttribute.DEPENDANT_COUNT, BigDecimal.valueOf(dependants));
+        if (!salaries.isEmpty()) {
+            SalaryTerms last = salaries.getLast();
+            put(a, EmployeeAttribute.PAY_BASIS, last.payBasis());
+            put(a, EmployeeAttribute.AGREED_SALARY, last.base());
+        }
+        snap.ifPresent(s -> {
+            if (s.employment() != null) {
+                put(a, EmployeeAttribute.SENIORITY_DATE, s.employment().seniorityDate());
+                put(a, EmployeeAttribute.EMPLOYEE_CATEGORY, s.employment().employeeCategoryCode());
+            }
+            if (s.salary() != null) {
+                put(a, EmployeeAttribute.PAY_SCALE_CODE, s.salary().payScaleCode());
+                put(a, EmployeeAttribute.STEP_CODE, s.salary().payScaleStepCode());
+            }
+        });
+        return a;
+    }
+
+    private static void put(Map<EmployeeAttribute, Object> m, EmployeeAttribute k, Object v) {
+        if (v != null) {
+            m.put(k, v);
+        }
+    }
+
+    /** The structure criteria of the employee: People's snapshot when visible, else the projection. */
+    private static SalaryStructureService.CriteriaView criteria(ProfileRow p, Optional<EmployeeSnapshot> snap,
+            UUID payGroupId) {
+        UUID grade = snap.map(EmployeeSnapshot::primaryAssignment).map(a -> a.gradeId()).orElse(null);
+        String employeeCategory = snap.map(EmployeeSnapshot::employment).map(e -> e.employeeCategoryCode())
+                .orElse(null);
+        String contract = snap.map(EmployeeSnapshot::contract).map(c -> c.contractTypeCode())
+                .orElse(p.contractTypeCode());
+        return new SalaryStructureService.CriteriaView(p.legalEntityId(), grade, employeeCategory,
+                p.workerCategoryCode(), contract, payGroupId);
+    }
+
+    private Map<String, ComponentDef> components(SalaryStructureService.CriteriaView criteria,
+            List<SalaryTerms> salaries, LocalDate start, LocalDate end, List<String> notes) {
+        EffectivePeriod window = EffectivePeriod.ofInclusive(start, end);
+        Map<UUID, ComponentRow> byId = new HashMap<>();
+        for (ComponentRow c : components.components(null, "ACTIVE")) {
+            byId.put(c.id(), c);
+        }
+        // the version in force at the period start, else the first one starting inside the period
+        Map<UUID, VersionRow> version = new LinkedHashMap<>();
+        for (VersionRow v : components.activeVersionsOverlapping(window)) {
+            VersionRow cur = version.get(v.componentId());
+            if (cur == null || !v.spec().period().validFrom().isAfter(start)) {
+                version.put(v.componentId(), v);
+            }
+        }
+        Map<UUID, LineView> lines = new HashMap<>();
+        var resolved = structures.resolve(criteria, start);
+        if (resolved.structure() != null) {
+            resolved.structure().lines().forEach(l -> lines.put(l.componentId(), l));
+        } else {
+            notes.add("no-salary-structure");
+        }
+        Set<String> allowanceCodes = new HashSet<>();
+        salaries.forEach(s -> s.allowances().forEach(a -> allowanceCodes.add(a.componentCode())));
+
+        Map<String, ComponentDef> defs = new LinkedHashMap<>();
+        var catalog = new java.util.concurrent.atomic.AtomicReference<vn.yourhrm.payroll.internal.domain.formula.PayrollCatalog>();
+        Map<UUID, FormulaStore.VersionRow> formulaInForce = new HashMap<>();
+        for (FormulaStore.VersionRow fv : formulas.publishedOverlapping(window)) {
+            FormulaStore.VersionRow cur = formulaInForce.get(fv.formulaId());
+            if (cur == null || !fv.period().validFrom().isAfter(start)) {
+                formulaInForce.put(fv.formulaId(), fv);
+            }
+        }
+        for (Map.Entry<UUID, VersionRow> e : version.entrySet()) {
+            ComponentRow c = byId.get(e.getKey());
+            if (c == null) {
+                continue;
+            }
+            VersionRow v = e.getValue();
+            LineView line = lines.get(c.id());
+            UUID formulaId = line != null && line.formulaId() != null ? line.formulaId() : v.spec().calc().formulaId();
+            CompiledFormula f = null;
+            if (formulaId != null) {
+                FormulaStore.VersionRow fv = formulaInForce.get(formulaId);
+                if (fv == null) {
+                    notes.add("formula-not-in-force: " + c.data().code());
+                } else {
+                    f = compiled.get(TenantContext.current().tenantId(), fv.id(), fv.expression(),
+                            fv.languageVersion(), YflType.DECIMAL, () -> {
+                                if (catalog.get() == null) {
+                                    catalog.set(catalogs.asOf(start));
+                                }
+                                return catalog.get();
+                            });
+                }
+            }
+            BigDecimal amount = line != null && line.defaultAmount() != null ? line.defaultAmount()
+                    : v.spec().calc().defaultAmount();
+            RoundingRule rounding = v.spec().calc().rounding() == null ? RoundingRule.DEFAULT
+                    : v.spec().calc().rounding();
+            CalcMethod method = f != null ? CalcMethod.FORMULA : v.spec().calc().method();
+            boolean inStructure = line != null;
+            defs.put(c.data().code(), new ComponentDef(c.data().code(), c.data().nameVi(), c.data().type(), method,
+                    amount, f, v.spec().flags(), rounding, line != null ? line.calcOrder() : 0,
+                    c.data().contractAllowance(), inStructure));
+        }
+        for (String code : allowanceCodes) {
+            if (!defs.containsKey(code)) {
+                notes.add("allowance-without-version: " + code);
+            }
+        }
+        return defs;
+    }
+
+    private List<LocalDate> changes(CalcInput.LegalSource legal, Set<String> keys, LocalDate start, LocalDate end) {
+        Set<LocalDate> out = new TreeSet<>();
+        for (String key : keys) {
+            Optional<Object> first = legal.value(key, start);
+            if (same(first, legal.value(key, end))) {
+                continue;
+            }
+            Optional<Object> previous = first;
+            for (LocalDate d = start.plusDays(1); !d.isAfter(end); d = d.plusDays(1)) {
+                Optional<Object> v = legal.value(key, d);
+                if (!same(previous, v)) {
+                    out.add(d);
+                    previous = v;
+                }
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    private static boolean same(Optional<Object> a, Optional<Object> b) {
+        if (a.isEmpty() || b.isEmpty()) {
+            return a.isEmpty() && b.isEmpty();
+        }
+        Object x = a.get();
+        Object y = b.get();
+        if (x instanceof Number && y instanceof Number) {
+            return new BigDecimal(x.toString()).compareTo(new BigDecimal(y.toString())) == 0;
+        }
+        return Objects.equals(String.valueOf(x), String.valueOf(y));
+    }
+
+    private Optional<Object> legal(UUID le, String key, LocalDate asOf) {
+        LegalParameters lp = legalParameters.getIfAvailable();
+        if (lp == null) {
+            return Optional.empty();
+        }
+        return lp.value(key, new LegalParameters.Scope(le, null), asOf).map(LegalParameters.Value::value);
+    }
+
+    private Map<String, BigDecimal> otMultipliers(UUID le, LocalDate asOf) {
+        Settings s = settings.getIfAvailable();
+        if (s == null) {
+            return Map.of();
+        }
+        try {
+            Object v = s.value(CalcSettingsCatalogue.OT_MULTIPLIER_PCT, new Settings.Scope(le, null), asOf);
+            Map<String, BigDecimal> out = new HashMap<>();
+            if (v instanceof Map<?, ?> m) {
+                m.forEach((k, x) -> {
+                    if (x != null) {
+                        out.put(String.valueOf(k), decimal(x));
+                    }
+                });
+            }
+            return out;
+        } catch (RuntimeException e) {
+            return Map.of();
+        }
+    }
+
+    private LookupSource lookupSource() {
+        Map<String, Optional<LookupStore.PublishedVersion>> memo = new HashMap<>();
+        Set<String> payScales = new HashSet<>(lookups.payScaleCodes());
+        java.util.function.BiFunction<String, LocalDate, Optional<LookupStore.PublishedVersion>> inForce =
+                (table, asOf) -> memo.computeIfAbsent(table + "|" + asOf, k -> lookups
+                        .publishedOverlapping(List.of(table), EffectivePeriod.ofDay(asOf)).stream()
+                        .filter(v -> v.version().period().contains(asOf)).findFirst());
+        return new LookupSource() {
+            @Override
+            public Optional<Object> lookup(String table, List<String> keys, LocalDate asOf) {
+                if (payScales.contains(table)) {
+                    // P6-03: a pay scale is a lookup source keyed by grade code and step code
+                    return keys.size() == 2 ? scales.stepAmountByGradeCode(table, keys.get(0), keys.get(1), asOf)
+                            .map(a -> (Object) a) : Optional.empty();
+                }
+                return inForce.apply(table, asOf).flatMap(v -> v.rows().stream()
+                        .filter(r -> r.keys().equals(keys)).map(LookupRow::value).filter(Objects::nonNull)
+                        .findFirst());
+            }
+
+            @Override
+            public List<Band> bands(String table, LocalDate asOf) {
+                return inForce.apply(table, asOf).map(v -> v.rows().stream().map(LookupRow::band)
+                        .filter(Objects::nonNull).sorted(java.util.Comparator.comparing(Band::from)).toList())
+                        .orElse(List.of());
+            }
+        };
+    }
+
+    private static BigDecimal countWorking(vn.yourhrm.payroll.internal.domain.paygroup.PayCalendarPlanner.WorkingDays wd,
+            LocalDate from, LocalDate to) {
+        long n = 0;
+        for (LocalDate d = from; !d.isAfter(to); d = d.plusDays(1)) {
+            if (wd.isWorkingDay(d)) {
+                n++;
+            }
+        }
+        return BigDecimal.valueOf(n);
+    }
+
+    static BigDecimal decimal(Object v) {
+        return v instanceof BigDecimal b ? b : new BigDecimal(String.valueOf(v));
+    }
+}

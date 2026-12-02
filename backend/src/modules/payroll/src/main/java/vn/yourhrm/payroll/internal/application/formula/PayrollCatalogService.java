@@ -12,6 +12,7 @@ import java.util.TreeSet;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import vn.yourhrm.attendance.api.AttendanceCategories;
+import vn.yourhrm.payroll.internal.domain.calc.KernelCodes;
 import vn.yourhrm.payroll.internal.domain.formula.PayrollCatalog;
 import vn.yourhrm.payroll.internal.domain.lookup.LookupTableDef;
 import vn.yourhrm.payroll.internal.infra.component.ComponentStore;
@@ -49,6 +50,9 @@ public class PayrollCatalogService {
     public PayrollCatalog asOf(LocalDate asOf) {
         Set<String> componentCodes = new HashSet<>();
         components.components(null, null).forEach(c -> componentCodes.add(c.data().code()));
+        // the kernel's earnings are computed before any formula (US-PAY-043) and may be read with ELEMENT()
+        componentCodes.addAll(List.of(KernelCodes.BASE_SALARY, KernelCodes.LEAVE_PAY, KernelCodes.OT_PAY,
+                KernelCodes.NIGHT_PAY));
         Map<String, PayrollCatalog.Table> tables = new HashMap<>();
         Set<String> bands = new HashSet<>();
         lookups.payScaleCodes().forEach(code -> tables.put(code, PAY_SCALE));

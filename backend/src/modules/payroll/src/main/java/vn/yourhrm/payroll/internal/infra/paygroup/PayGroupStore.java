@@ -233,6 +233,24 @@ public class PayGroupStore {
                 .optional();
     }
 
+    /** A period by id, any group. */
+    public Optional<PeriodRow> period(UUID periodId) {
+        return db.jdbc().sql(PERIOD_COLUMNS + " where tenant_id = :t and id = :id")
+                .param("t", tenant()).param("id", periodId).query(PayGroupStore::period).optional();
+    }
+
+    /** The period of the employment's ACTIVE pay group assignment covering {@code date}. */
+    public Optional<PeriodRow> periodOf(UUID employmentId, LocalDate date) {
+        return db.jdbc().sql(PERIOD_COLUMNS + " p " + """
+                         where p.tenant_id = :t and p.period_start <= :d and p.period_end >= :d
+                           and p.pay_group_id = (select a.pay_group_id from pay.pay_group_assignment a
+                                                  where a.tenant_id = :t and a.employment_id = :e
+                                                    and a.status = 'ACTIVE' and a.valid_during @> cast(:d as date)
+                                                  limit 1)""")
+                .param("t", tenant()).param("e", employmentId).param("d", date).query(PayGroupStore::period)
+                .optional();
+    }
+
     public void insertPeriod(UUID payGroupId, UUID calendarId, PlannedPeriod p) {
         try {
             db.jdbc().sql("""
