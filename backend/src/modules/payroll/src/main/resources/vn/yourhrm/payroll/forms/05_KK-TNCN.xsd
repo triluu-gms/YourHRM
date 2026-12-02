@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Structure of the 05/KK-TNCN XML YourHRM generates (US-PAY-078, BR-PAY-056, NFR-PAY-010).
+  Modelled on the HTKK / eTax envelope (HSoThueDTu / HSoKhaiThue / TTinChung / CTieuTKhaiChinh).
+  [verify-legal] Replace with the GDT-published XSD of the form version in force: the legal pack
+  parameter PIT.05_KK.XSD, when defined, is used instead of this file (no release needed).
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns="http://kekhaithue.gdt.gov.vn/TKhaiThue"
+           targetNamespace="http://kekhaithue.gdt.gov.vn/TKhaiThue"
+           elementFormDefault="qualified">
+
+  <xs:simpleType name="Amount">
+    <xs:restriction base="xs:decimal">
+      <xs:fractionDigits value="0"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="Mst">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[0-9]{10}(-[0-9]{3})?"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="NonEmpty">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="1"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="VnDate">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[0-3][0-9]/[01][0-9]/[0-9]{4}"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:element name="HSoThueDTu">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="HSoKhaiThue">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="TTinChung">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="TTinDVu">
+                      <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="maDVu" type="NonEmpty"/>
+                          <xs:element name="tenDVu" type="NonEmpty"/>
+                        </xs:sequence>
+                      </xs:complexType>
+                    </xs:element>
+                    <xs:element name="TTinTKhaiThue">
+                      <xs:complexType>
+                        <xs:sequence>
+                          <xs:element name="TKhaiThue">
+                            <xs:complexType>
+                              <xs:sequence>
+                                <xs:element name="maTKhai" type="NonEmpty"/>
+                                <xs:element name="tenTKhai" type="NonEmpty"/>
+                                <xs:element name="pbanTKhaiXML" type="NonEmpty"/>
+                                <xs:element name="loaiTKhai">
+                                  <xs:simpleType>
+                                    <xs:restriction base="xs:string">
+                                      <xs:enumeration value="C"/>
+                                      <xs:enumeration value="B"/>
+                                    </xs:restriction>
+                                  </xs:simpleType>
+                                </xs:element>
+                                <xs:element name="soLan" type="xs:nonNegativeInteger"/>
+                                <xs:element name="KyKKhaiThue">
+                                  <xs:complexType>
+                                    <xs:sequence>
+                                      <xs:element name="kieuKy">
+                                        <xs:simpleType>
+                                          <xs:restriction base="xs:string">
+                                            <xs:enumeration value="M"/>
+                                            <xs:enumeration value="Q"/>
+                                          </xs:restriction>
+                                        </xs:simpleType>
+                                      </xs:element>
+                                      <xs:element name="kyKKhai">
+                                        <xs:simpleType>
+                                          <xs:restriction base="xs:string">
+                                            <xs:pattern value="[0-9]{1,2}/[0-9]{4}"/>
+                                          </xs:restriction>
+                                        </xs:simpleType>
+                                      </xs:element>
+                                      <xs:element name="kyKKhaiTuNgay" type="VnDate"/>
+                                      <xs:element name="kyKKhaiDenNgay" type="VnDate"/>
+                                    </xs:sequence>
+                                  </xs:complexType>
+                                </xs:element>
+                                <xs:element name="maCQTNoiNop" type="NonEmpty"/>
+                                <xs:element name="ngayLapTKhai" type="xs:date"/>
+                              </xs:sequence>
+                            </xs:complexType>
+                          </xs:element>
+                          <xs:element name="NNT">
+                            <xs:complexType>
+                              <xs:sequence>
+                                <xs:element name="mst" type="Mst"/>
+                                <xs:element name="tenNNT" type="NonEmpty"/>
+                              </xs:sequence>
+                            </xs:complexType>
+                          </xs:element>
+                        </xs:sequence>
+                      </xs:complexType>
+                    </xs:element>
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
+              <xs:element name="CTieuTKhaiChinh">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="ct21" type="xs:nonNegativeInteger"/>
+                    <xs:element name="ct22" type="xs:nonNegativeInteger"/>
+                    <xs:element name="ct23" type="xs:nonNegativeInteger"/>
+                    <xs:element name="ct24" type="xs:nonNegativeInteger"/>
+                    <xs:element name="ct25" type="xs:nonNegativeInteger"/>
+                    <xs:element name="ct26" type="Amount"/>
+                    <xs:element name="ct27" type="Amount"/>
+                    <xs:element name="ct28" type="Amount"/>
+                    <xs:element name="ct29" type="Amount"/>
+                    <xs:element name="ct30" type="Amount"/>
+                    <xs:element name="ct31" type="Amount"/>
+                    <xs:element name="ct32" type="Amount"/>
+                    <xs:element name="ct33" type="Amount"/>
+                    <xs:element name="ct34" type="Amount"/>
+                    <xs:element name="ct35" type="Amount"/>
+                    <xs:element name="ct36" type="Amount"/>
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>
