@@ -9,7 +9,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * Reference data of the person-stream tests, written as the superuser: tenant-level Core code values (so test
  * classes never interfere through global rows) and global administrative units with codes unique to these tests.
  */
-final class PersonTestData {
+public final class PersonTestData {
 
     private PersonTestData() {
     }
@@ -25,7 +25,7 @@ final class PersonTestData {
             "VISA_TYPE", List.of("LD1", "DN1"));
 
     /** Code lists + this tenant's values of every list the person stream validates. */
-    static void codes(JdbcTemplate admin, UUID tenant) {
+    public static void codes(JdbcTemplate admin, UUID tenant) {
         CODES.forEach((list, values) -> {
             admin.update("""
                     insert into core.code_list (list_code, name_vi, name_en, is_tenant_extensible, owner_module)
@@ -42,7 +42,7 @@ final class PersonTestData {
      * Two-level admin units valid since 2025-07-01 (province PT79, communes PT79-001 / PT79-002) and a legacy
      * three-level chain ended on that date (province PTL79 > district PTL79-D1 > commune PTL79-D1-C1).
      */
-    static void adminUnits(JdbcTemplate admin) {
+    public static void adminUnits(JdbcTemplate admin) {
         admin.update("""
                 insert into core.admin_unit (admin_unit_code, level, name_vi, parent_code, valid_from, valid_to) values
                   ('PT79', 'PROVINCE', 'TP Hồ Chí Minh (test)', null, '2025-07-01', null),

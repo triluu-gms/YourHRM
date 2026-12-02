@@ -54,6 +54,8 @@ class PayrollPermissionCatalogue implements PermissionCatalogue {
                         "View the PIT of employees and the PIT reports"),
                 of(PayrollPermissions.PIT_UPDATE, UPDATE, "Quản lý người nhận thu nhập vãng lai và bản cam kết 08/CK-TNCN",
                         "Maintain casual payees and 08/CK-TNCN commitments"),
+                of(PayrollPermissions.PIT_SELF, EXECUTE, "Tự nộp cam kết 08/CK-TNCN và ủy quyền quyết toán thuế TNCN",
+                        "Submit one's own 08/CK-TNCN commitment and PIT finalisation authorisation"),
                 of(PayrollPermissions.PIT_DECLARATION, EXECUTE, "Lập và xuất tờ khai, quyết toán và chứng từ thuế TNCN",
                         "Prepare and export the PIT returns, finalisation and certificates"),
                 of(PayrollPermissions.INPUT_VIEW, VIEW, "Xem dữ liệu biến đổi của kỳ lương",

@@ -85,19 +85,27 @@ public class PitLedgerService {
     private final ProjectionStore projections;
     private final AuthorizationService authz;
     private final ObjectProvider<LegalParameters> legal;
+    private final PitCommitmentService commitments;
 
     PitLedgerService(PitStore store, ProjectionStore projections, AuthorizationService authz,
-            ObjectProvider<LegalParameters> legal) {
+            ObjectProvider<LegalParameters> legal, PitCommitmentService commitments) {
         this.store = store;
+        this.commitments = commitments;
         this.projections = projections;
         this.authz = authz;
         this.legal = legal;
     }
 
-    /** Writes (or rewrites before SUBMITTED) the withholding of a run employee. */
+    /**
+     * Writes (or rewrites before SUBMITTED) the withholding of a run employee. An employee's 08/CK-TNCN commitment
+     * becomes EXCEEDED when the taxable income of the year passes the threshold (US-PAY-076).
+     */
     @PayTransactional
     public UUID record(Posting p) {
         CalcResult.Pit x = p.pit();
+        if ("NONE".equals(x.method()) || "FLAT_10".equals(x.method())) {
+            commitments.checkEmployee(p.employmentId(), p.legalEntityId(), x.taxMonth().getYear(), x.taxable());
+        }
         return store.upsert(new Withholding(null, p.runId(), p.runEmployeeId(), p.employmentId(), p.personId(),
                 p.legalEntityId(), x.taxMonth(), x.residency(), x.method(), x.familyApplied(), x.taxable(),
                 x.exempt(), x.insurance(), x.selfDeduction(), x.dependants(), x.dependantDeduction(),

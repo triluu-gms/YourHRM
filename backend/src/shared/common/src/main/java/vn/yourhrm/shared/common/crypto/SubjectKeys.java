@@ -15,6 +15,7 @@ public interface SubjectKeys {
     /** Subject types of {@code saas.subject_key.subject_type}. */
     String PERSON = "PERSON";
     String FAMILY_MEMBER = "FAMILY_MEMBER";
+    String CASUAL_PAYEE = "CASUAL_PAYEE";
 
     /** A subject key in plaintext (AES-256) and its version (stored on the row as {@code subject_key_version}). */
     record SubjectKey(byte[] plaintext, int version) {

@@ -67,6 +67,12 @@ public final class PayrollPermissions {
     public static final String PIT_UPDATE = "pay.pit.update";
 
     /**
+     * Employee self-service of PIT (granted with SELF scope): submit one's own 08/CK-TNCN commitment and PIT
+     * finalisation authorisation, see one's own PIT documents (BR-PAY-055/058, BR-PAY-104).
+     */
+    public static final String PIT_SELF = "pay.pit.self";
+
+    /**
      * Prepare and export the PIT filings of a legal entity: 05/KK-TNCN, the 05/QTT-TNCN finalisation and the
      * withholding certificates (BR-PAY-056..059).
      */
