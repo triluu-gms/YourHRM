@@ -32,4 +32,7 @@ public final class PayrollPermissions {
 
     /** Generate and publish the pay calendar of a pay group ({@code pay.PayCalendarPublished}, US-PAY-019). */
     public static final String CALENDAR_PUBLISH = "pay.calendar.publish";
+
+    /** Run the daily pay calendar reminders by hand (until the job scheduler exists); tenant-wide scope only. */
+    public static final String REMINDER_RUN = "pay.reminder.run";
 }

@@ -5,7 +5,8 @@ dependencies {
     implementation(project(":shared:common"))
     implementation(project(":shared:auth"))
     implementation(project(":shared:expression"))   // YFL (ADR-0008, BR-PAY-005)
-    implementation(project(":modules:time-attendance"))   // api only: AttendanceCategories (ATT in formulas)
+    implementation(project(":modules:time-attendance"))   // api only: AttendanceCategories, HolidayCalendars, PayrollInbound
+    implementation(project(":modules:core"))              // api only: Notifications, Settings (pay calendar reminders)
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")

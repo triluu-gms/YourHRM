@@ -293,6 +293,32 @@ public class PayGroupStore {
                 .param("t", tenant()).param("ids", periodIds).query(UUID.class).list());
     }
 
+    /** A period of a PUBLISHED calendar still before approval, with its group (reminders). */
+    public record DuePeriod(UUID id, UUID payGroupId, String payGroupCode, UUID legalEntityId, LocalDate periodStart,
+            LocalDate periodEnd, LocalDate approvalDeadline, LocalDate payDate) {
+    }
+
+    /** OPEN / INPUT_CUTOFF periods of PUBLISHED calendars of ACTIVE groups whose approval deadline is in the range. */
+    public List<DuePeriod> approvalDue(LocalDate from, LocalDate to) {
+        return db.jdbc().sql("""
+                        select p.id, p.pay_group_id, g.code, g.legal_entity_id, p.period_start, p.period_end,
+                               p.approval_deadline, p.pay_date
+                          from pay.pay_period p
+                          join pay.pay_group g on g.tenant_id = p.tenant_id and g.id = p.pay_group_id
+                          join pay.pay_calendar c on c.tenant_id = p.tenant_id and c.id = p.pay_calendar_id
+                         where p.tenant_id = :t and c.status = 'PUBLISHED' and g.status = 'ACTIVE'
+                           and p.status in ('OPEN', 'INPUT_CUTOFF')
+                           and p.approval_deadline between :from and :to
+                         order by p.approval_deadline, g.code""")
+                .param("t", tenant()).param("from", from).param("to", to)
+                .query((rs, n) -> new DuePeriod(rs.getObject("id", UUID.class),
+                        rs.getObject("pay_group_id", UUID.class), rs.getString("code"),
+                        rs.getObject("legal_entity_id", UUID.class), rs.getObject("period_start", LocalDate.class),
+                        rs.getObject("period_end", LocalDate.class), rs.getObject("approval_deadline", LocalDate.class),
+                        rs.getObject("pay_date", LocalDate.class)))
+                .list();
+    }
+
     /** OT cut-off column: only stored when it differs from the period (an OT cut-off day is configured). */
     private static LocalDate otCutoff(PlannedPeriod p) {
         return p.otPeriodEnd().equals(p.periodEnd()) && p.otPeriodStart().equals(p.periodStart()) ? null

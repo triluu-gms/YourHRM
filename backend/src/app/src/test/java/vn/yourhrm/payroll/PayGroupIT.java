@@ -259,6 +259,34 @@ class PayGroupIT extends IntegrationTest {
     }
 
     @Test
+    void approvalDeadlineRemindersGoToThePayrollAdministrators() throws Exception {
+        World w = world("pay-group-remind");
+        UUID runRole = FIX.role(w.tenant(), "PAY_REMINDER", false, PayrollPermissions.REMINDER_RUN);
+        FIX.assign(w.admin(), runRole, "TENANT", List.of(), true, TestFixtures.EPOCH, null);
+        UUID g = group(w, "NHAC_HAN");
+        send(w.admin(), "POST", "/" + g + "/calendars/2027/generate", "{}").andExpect(status().isOk());
+        // a DRAFT calendar reminds nobody
+        mvc.perform(post("/api/v1/payroll/reminders/run").param("date", "2027-01-29").with(as(w.admin())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.approvalDue").value(0));
+        send(w.admin(), "POST", "/" + g + "/calendars/2027/publish", "{}").andExpect(status().isOk());
+
+        // January's approval deadline is Tue 02/02/2027: reminded 2 days before (default) and on the day
+        mvc.perform(post("/api/v1/payroll/reminders/run").param("date", "2027-01-31").with(as(w.admin())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.approvalDue").value(1))
+                .andExpect(jsonPath("$.failures").value(0));
+        mvc.perform(post("/api/v1/payroll/reminders/run").param("date", "2027-02-01").with(as(w.admin())))
+                .andExpect(jsonPath("$.approvalDue").value(0));
+        mvc.perform(post("/api/v1/payroll/reminders/run").param("date", "2027-02-02").with(as(w.admin())))
+                .andExpect(jsonPath("$.approvalDue").value(1));
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from core.notification where tenant_id = ? and recipient_user_id = ?
+                   and event_code = 'pay.PayrollApprovalDue'""", Integer.class, w.tenant(),
+                w.admin().userId())).isEqualTo(2);
+        // the viewer holds no pay.paygroup.update and may not run the job
+        mvc.perform(post("/api/v1/payroll/reminders/run").with(as(w.viewer()))).andExpect(status().isForbidden());
+    }
+
+    @Test
     void scopeAndValidation() throws Exception {
         World w = world("pay-group-scope");
         UUID g = group(w, "VP_HCM");
