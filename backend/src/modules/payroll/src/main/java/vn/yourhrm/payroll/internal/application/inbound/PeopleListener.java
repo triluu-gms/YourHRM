@@ -21,6 +21,7 @@ import vn.yourhrm.people.api.FamilyEvents;
 import vn.yourhrm.people.api.FamilyEvents.DependantChanged;
 import vn.yourhrm.people.api.PeopleEvent;
 import vn.yourhrm.people.api.PersonEvents.PersonalDataChanged;
+import vn.yourhrm.people.api.PersonEvents.SpecialStatusChanged;
 import vn.yourhrm.people.api.SalaryEvents.Allowance;
 import vn.yourhrm.people.api.SalaryEvents.SalaryChanged;
 import vn.yourhrm.people.api.SeparationEvents.EmployeeTerminated;
@@ -93,6 +94,22 @@ class PeopleListener {
     void on(PersonalDataChanged e) {
         receive(e, id -> e.taxResidency() != null && e.taxResidency().status() != null
                 && store.setResidency(e.personId(), e.taxResidency().status(), e.taxResidency().validFrom(), id) > 0);
+    }
+
+    /**
+     * Union membership (UNION_MEMBER special status, IF-PAY-C-16): an open-ended status makes the person a member; a
+     * cancelled one, or one given an end date, ends the dues (the projection keeps the current state only).
+     */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    void on(SpecialStatusChanged e) {
+        receive(e, id -> {
+            if (!"UNION_MEMBER".equals(e.statusType())) {
+                return false;
+            }
+            // CREATED / CHANGED open-ended = member; CANCELLED or an end date = no longer paying dues
+            boolean ended = "CANCELLED".equals(e.change()) || e.validTo() != null;
+            return store.setUnionMember(e.personId(), !ended, e.validFrom(), id) > 0;
+        });
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)

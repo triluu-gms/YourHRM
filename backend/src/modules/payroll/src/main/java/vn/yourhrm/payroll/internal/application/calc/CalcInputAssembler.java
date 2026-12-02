@@ -19,6 +19,7 @@ import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import vn.yourhrm.attendance.api.AttendanceResults;
+import vn.yourhrm.core.api.LegalEntityProfiles;
 import vn.yourhrm.core.api.MinWageRegions;
 import vn.yourhrm.core.api.Settings;
 import vn.yourhrm.payroll.internal.application.formula.CompiledFormulaCache;
@@ -100,6 +101,7 @@ public class CalcInputAssembler {
     private final ObjectProvider<MinWageRegions> regions;
     private final ObjectProvider<EmployeeDirectory> directory;
     private final ObjectProvider<Settings> settings;
+    private final ObjectProvider<LegalEntityProfiles> profiles;
     private final vn.yourhrm.payroll.internal.application.compensation.CompensationCatalogueService scales;
 
     CalcInputAssembler(ProjectionStore projections, VariableInputStore inputs, ComponentStore components,
@@ -108,7 +110,8 @@ public class CalcInputAssembler {
             ObjectProvider<LegalParameters> legalParameters, ObjectProvider<AttendanceResults> attendanceResults,
             ObjectProvider<MinWageRegions> regions, ObjectProvider<EmployeeDirectory> directory,
             ObjectProvider<Settings> settings,
-            vn.yourhrm.payroll.internal.application.compensation.CompensationCatalogueService scales) {
+            vn.yourhrm.payroll.internal.application.compensation.CompensationCatalogueService scales,
+            ObjectProvider<LegalEntityProfiles> profiles) {
         this.projections = projections;
         this.inputs = inputs;
         this.components = components;
@@ -124,6 +127,7 @@ public class CalcInputAssembler {
         this.directory = directory;
         this.settings = settings;
         this.scales = scales;
+        this.profiles = profiles;
     }
 
     public Assembled assemble(ProfileRow profile, PeriodRow period, Overrides overrides) {
@@ -220,8 +224,10 @@ public class CalcInputAssembler {
         String region = region(le, location, end);
         Map<EmployeeAttribute, Object> attrs = attributes(profile, salaries, snap, dependants, residency);
 
+        BigDecimal oaOd = profiles.getIfAvailable() == null ? null : profiles.getIfAvailable().asOf(le, end)
+                .map(LegalEntityProfiles.Profile::oaOdRate).map(r -> r.movePointRight(2)).orElse(null);
         CalcInput.Employee employee = new CalcInput.Employee(profile.hireDate(), profile.endDate(), residency, null,
-                dependants, family, insured, region, attrs);
+                dependants, family, insured, region, attrs, profile.tradeUnionMember(), kpcd(le, end), oaOd);
 
         // components: the catalogue in force, the resolved structure, the contract allowances and inputs
         Map<String, ComponentDef> defs = components(criteria(profile, snap, period.payGroupId()), salaries, start,
@@ -482,6 +488,18 @@ public class CalcInputAssembler {
             return Optional.empty();
         }
         return lp.value(key, new LegalParameters.Scope(le, null), asOf).map(LegalParameters.Value::value);
+    }
+
+    private boolean kpcd(UUID le, LocalDate asOf) {
+        Settings s = settings.getIfAvailable();
+        if (s == null) {
+            return true;
+        }
+        try {
+            return s.booleanValue(CalcSettingsCatalogue.KPCD_APPLIES, new Settings.Scope(le, null), asOf);
+        } catch (RuntimeException e) {
+            return true;
+        }
     }
 
     private Map<String, BigDecimal> otMultipliers(UUID le, LocalDate asOf) {

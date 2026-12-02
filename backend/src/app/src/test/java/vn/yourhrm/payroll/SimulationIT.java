@@ -90,6 +90,11 @@ class SimulationIT extends IntegrationTest {
         TestLegalParameters.define(tenant, PayrollLegalKeys.MIN_WAGE_MONTHLY, Map.of("I", new BigDecimal("4960000")));
         TestLegalParameters.define(tenant, PayrollLegalKeys.MIN_WAGE_HOURLY, Map.of("I", new BigDecimal("23800")));
         TestLegalParameters.define(tenant, "LABOUR.NORMAL_HOURS.MAX_DAY", new BigDecimal("8"));
+        TestLegalParameters.define(tenant, PayrollLegalKeys.INSURANCE_OA_OD_ALLOWED_PCT,
+                List.of(new BigDecimal("0.5"), new BigDecimal("0.3")));
+        TestLegalParameters.define(tenant, PayrollLegalKeys.TRADE_UNION_ER_RATE, new BigDecimal("2"));
+        TestLegalParameters.define(tenant, PayrollLegalKeys.TRADE_UNION_EE_RATE, new BigDecimal("1"));
+        TestLegalParameters.define(tenant, PayrollLegalKeys.TRADE_UNION_EE_CAP_REFERENCE_PCT, new BigDecimal("10"));
     }
 
     World world(String slug) throws Exception {
@@ -181,6 +186,9 @@ class SimulationIT extends IntegrationTest {
                 .andExpect(jsonPath("$.result.totals.employeeInsurance").value(2100000))
                 .andExpect(jsonPath("$.result.totals.pit").value(440000))
                 .andExpect(jsonPath("$.result.totals.net").value(17460000));
+        // §4.3: KPCĐ of the legal entity (employer only), a contribution status per type
+        simulate(w.admin(), w, "").andExpect(jsonPath("$.result.lines[?(@.code=='TU_ER')].amount").value(400000))
+                .andExpect(jsonPath("$.result.contributions[?(@.type=='SI')].status").value("CONTRIBUTE"));
 
         // a dependant from January lowers the PIT: assessable 2,500,000 x 5%
         in(w.admin(), () -> {

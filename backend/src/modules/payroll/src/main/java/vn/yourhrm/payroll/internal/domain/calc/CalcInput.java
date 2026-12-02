@@ -69,10 +69,14 @@ public record CalcInput(Period period, Employee employee, List<SalaryTerms> sala
      * @param insured            insurance types the employment participates in (SI, HI, UI, OA_OD)
      * @param minWageRegion      region of the workplace (I..IV), null when unknown
      * @param attributes         attributes formulas read through {@code EMP()}
+     * @param tradeUnionMember   pays union dues (People special status UNION_MEMBER)
+     * @param kpcd               KPCĐ applies to the legal entity (BR-PAY-046)
+     * @param oaOdRatePct        the legal entity's decided TNLĐ-BNN rate in percent, null = standard (BR-PAY-045)
      */
     public record Employee(LocalDate hireDate, LocalDate endDate, String taxResidency, String pitMethod,
             int dependants, boolean familyDeduction, Set<String> insured, String minWageRegion,
-            Map<EmployeeAttribute, Object> attributes) {
+            Map<EmployeeAttribute, Object> attributes, boolean tradeUnionMember, boolean kpcd,
+            BigDecimal oaOdRatePct) {
 
         public Employee {
             insured = insured == null ? Set.of() : Set.copyOf(insured);

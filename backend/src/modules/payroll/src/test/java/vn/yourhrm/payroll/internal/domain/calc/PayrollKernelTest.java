@@ -70,6 +70,10 @@ class PayrollKernelTest {
         m.put(PayrollLegalKeys.MIN_WAGE_MONTHLY, Map.of("I", d("4960000"), "II", d("4410000")));
         m.put(PayrollLegalKeys.MIN_WAGE_HOURLY, Map.of("I", d("23800"), "II", d("21200")));
         m.put("PIT.EXEMPT.MEAL_MONTHLY", d("730000"));
+        m.put(PayrollLegalKeys.INSURANCE_OA_OD_ALLOWED_PCT, List.of(d("0.5"), d("0.3")));
+        m.put(PayrollLegalKeys.TRADE_UNION_ER_RATE, d("2"));
+        m.put(PayrollLegalKeys.TRADE_UNION_EE_RATE, d("1"));
+        m.put(PayrollLegalKeys.TRADE_UNION_EE_CAP_REFERENCE_PCT, d("10"));
         return m;
     }
 
@@ -96,6 +100,9 @@ class PayrollKernelTest {
         boolean family = true;
         Set<String> insured = Set.of("SI", "HI", "UI", "OA_OD");
         String region = "I";
+        boolean member;
+        boolean kpcd;
+        BigDecimal oaOd;
         final List<SalaryTerms> salaries = new ArrayList<>();
         final List<AttendanceLine> attendance = new ArrayList<>();
         final List<VariableInput> inputs = new ArrayList<>();
@@ -128,7 +135,8 @@ class PayrollKernelTest {
         CalcResult run() {
             Period p = new Period(JAN1, JAN31, std, stdHours, day -> day.getDayOfWeek() != DayOfWeek.SATURDAY
                     && day.getDayOfWeek() != DayOfWeek.SUNDAY, List.of());
-            Employee e = new Employee(hire, end, residency, pitMethod, dependants, family, insured, region, Map.of());
+            Employee e = new Employee(hire, end, residency, pitMethod, dependants, family, insured, region, Map.of(),
+                    member, kpcd, oaOd);
             return PayrollKernel.calculate(new CalcInput(p, e, salaries, attendance, inputs, components,
                     (key, asOf) -> Optional.ofNullable(law.get(key)), null, new Settings(ot)));
         }
@@ -425,5 +433,113 @@ class PayrollKernelTest {
         CalcResult r = c.run();
         assertThat(r.lines()).isEmpty();
         assertThat(has(r, "not-employed-in-period")).isTrue();
+    }
+
+    // -------------------------------------------------------------------------------------------- §4.3
+
+    static CalcResult.Contribution contribution(CalcResult r, String type) {
+        return r.contributions().stream().filter(c -> c.type().equals(type)).findFirst().orElseThrow();
+    }
+
+    @Test
+    void declaredSiSalaryFloorAndCapsPerType() {
+        Case declared = new Case();
+        declared.salaries.add(new SalaryTerms(JAN1.minusYears(1), null, "GROSS", "MONTHLY", d("20000000"), null,
+                d("10000000"), null, List.of()));
+        CalcResult r = declared.run();
+        assertThat(contribution(r, "SI").basis()).isEqualByComparingTo("10000000");
+        assertThat(amount(r, "SI_EE")).isEqualByComparingTo("800000");
+
+        // no declared amount: base + allowances in the SI salary or flagged is_si_basis
+        TreatmentFlags si = new TreatmentFlags(TAXABLE, new TreatmentFlags.Bases(true, false, false, false, false,
+                false), new TreatmentFlags.Proration(false, null, NonProratedRule.FULL, null),
+                new TreatmentFlags.GrossNet(GrossNetScope.BOTH, false));
+        Case flagged = new Case().gross("10000000", new ContractAllowance("ALW_RESP", d("1000000"), false),
+                new ContractAllowance("ALW_TOXIC", d("500000"), true),
+                new ContractAllowance("ALW_PHONE", d("300000"), false));
+        flagged.component(allowance("ALW_RESP", si));
+        assertThat(contribution(flagged.run(), "SI").basis()).isEqualByComparingTo("11500000");
+
+        // below the regional minimum: the minimum is declared
+        Case low = new Case();
+        low.salaries.add(new SalaryTerms(JAN1.minusYears(1), null, "GROSS", "MONTHLY", d("6000000"), null,
+                d("3000000"), null, List.of()));
+        CalcResult rl = low.run();
+        assertThat(contribution(rl, "SI").basis()).isEqualByComparingTo("4960000");
+        assertThat(has(rl, "si-basis-raised-to-minimum")).isTrue();
+
+        // UI capped at 20 x the regional minimum, SI / HI at 20 x the reference level
+        CalcResult high = new Case().gross("120000000").run();
+        assertThat(contribution(high, "UI").basis()).isEqualByComparingTo("99200000");
+        assertThat(contribution(high, "UI").cap()).isEqualByComparingTo("99200000");
+        assertThat(contribution(high, "HI").basis()).isEqualByComparingTo("46800000");
+    }
+
+    @Test
+    void monthStatusesMaternityNonWorkAndNotParticipating() {
+        Case maternity = new Case().gross("20000000");
+        maternity.att("WORKED_DAYS", "0").att("SI_LEAVE_DAYS.MATERNITY", "21");
+        CalcResult m = maternity.run();
+        assertThat(contribution(m, "SI").status()).isEqualTo("EXEMPT");
+        assertThat(contribution(m, "SI").reason()).isEqualTo("MATERNITY");
+        assertThat(m.totals().employeeInsurance()).isZero();
+        assertThat(m.totals().employerInsurance()).isZero();
+
+        Case unpaid = new Case().gross("20000000");
+        unpaid.att("WORKED_DAYS", "6").att("UNPAID_DAYS.PERSONAL", "15").att("SI_NONWORK_DAYS", "15");
+        CalcResult u = unpaid.run();
+        assertThat(contribution(u, "HI").status()).isEqualTo("NO_CONTRIBUTION");
+        assertThat(contribution(u, "HI").reason()).isEqualTo("NONWORK_DAYS");
+        assertThat(u.totals().employeeInsurance()).isZero();
+
+        Case foreigner = new Case().gross("20000000");
+        foreigner.insured = Set.of("SI", "HI", "OA_OD");
+        CalcResult f = foreigner.run();
+        assertThat(contribution(f, "UI").status()).isEqualTo("NOT_PARTICIPATING");
+        assertThat(amount(f, "UI_EE")).isZero();
+        assertThat(contribution(f, "SI").status()).isEqualTo("CONTRIBUTE");
+    }
+
+    @Test
+    void oaOdRateFromTheLegalEntityDecisionWhenThePackAllowsIt() {
+        Case reduced = new Case().gross("20000000");
+        reduced.oaOd = d("0.3");
+        assertThat(amount(reduced.run(), KernelCodes.OA_OD_ER)).isEqualByComparingTo("60000");
+        Case wrong = new Case().gross("20000000");
+        wrong.oaOd = d("0.2");
+        CalcResult r = wrong.run();
+        assertThat(amount(r, KernelCodes.OA_OD_ER)).isEqualByComparingTo("100000");
+        assertThat(has(r, "oa-od-rate-not-allowed")).isTrue();
+    }
+
+    @Test
+    void tradeUnionFundAndCappedDuesOfMembers() {
+        Case c = new Case().gross("20000000");
+        c.kpcd = true;
+        c.member = true;
+        CalcResult r = c.run();
+        assertThat(amount(r, KernelCodes.TU_ER)).isEqualByComparingTo("400000");
+        assertThat(amount(r, KernelCodes.TU_EE)).isEqualByComparingTo("200000");
+        assertThat(r.totals().pit()).isEqualByComparingTo("440000"); // dues are not deductible from taxable income
+        assertThat(r.totals().net()).isEqualByComparingTo("17260000");
+        assertThat(contribution(r, "TU").employee()).isEqualByComparingTo("200000");
+
+        Case high = new Case().gross("60000000");
+        high.member = true;
+        CalcResult h = high.run();
+        assertThat(amount(h, KernelCodes.TU_EE)).isEqualByComparingTo("234000"); // 10% of 2,340,000
+        assertThat(amount(h, KernelCodes.TU_ER)).isZero();
+
+        Case none = new Case().gross("20000000");
+        assertThat(none.run().contributions()).extracting(CalcResult.Contribution::type).doesNotContain("TU");
+    }
+
+    @Test
+    void netEmployeesPayTheirOwnDuesOnTopOfTheGrossUp() {
+        Case c = new Case().net("17460000");
+        c.member = true;
+        CalcResult r = c.run();
+        assertThat(r.grossedUp().base()).isEqualByComparingTo("20000000");
+        assertThat(r.totals().net()).isEqualByComparingTo("17260000");
     }
 }

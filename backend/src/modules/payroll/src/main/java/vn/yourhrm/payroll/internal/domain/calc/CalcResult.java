@@ -13,12 +13,29 @@ import java.util.List;
  * @param grossedUp NET employee: the base salary found by the gross-up (null for GROSS)
  */
 public record CalcResult(List<Segment> segments, List<Line> lines, Totals totals, GrossUp grossedUp,
-        List<Exception> exceptions) {
+        List<Contribution> contributions, List<Exception> exceptions) {
 
     public CalcResult {
         segments = List.copyOf(segments);
         lines = List.copyOf(lines);
+        contributions = contributions == null ? List.of() : List.copyOf(contributions);
         exceptions = List.copyOf(exceptions);
+    }
+
+    /**
+     * The contribution of one insurance type in the month (BRD 04 §4.3; the row of {@code pay.si_contribution}).
+     *
+     * @param type      SI, HI, UI, OA_OD or TU (trade union: employee = dues, employer = KPCĐ)
+     * @param status    CONTRIBUTE, EXEMPT (maternity: counted, nothing due), NO_CONTRIBUTION (days without work
+     *                  and pay reach the threshold) or NOT_PARTICIPATING
+     * @param reason    MATERNITY or NONWORK_DAYS when nothing is due
+     * @param basis     the declared basis after floor and cap
+     * @param cap       the cap applied (null for TU)
+     * @param eeRatePct employee rate in percent (null when the type has none)
+     * @param erRatePct employer rate in percent
+     */
+    public record Contribution(String type, String status, String reason, BigDecimal basis, BigDecimal cap,
+            BigDecimal eeRatePct, BigDecimal erRatePct, BigDecimal employee, BigDecimal employer) {
     }
 
     /**

@@ -27,6 +27,9 @@ public final class KernelCodes {
     public static final String HI_ER = "HI_ER";
     public static final String UI_ER = "UI_ER";
     public static final String OA_OD_ER = "OA_OD_ER";
+    /** Trade union: dues of members (employee, a deduction) and KPCĐ (employer), BR-PAY-046. */
+    public static final String TU_EE = "TU_EE";
+    public static final String TU_ER = "TU_ER";
 
     public static final String PIT = "PIT";
     /** Information: the PIT the employer bears for a NET employee (BR-PAY-020). */
@@ -39,7 +42,7 @@ public final class KernelCodes {
     public static boolean isKernel(String code) {
         return switch (code) {
             case BASE_SALARY, LEAVE_PAY, OT_PAY, NIGHT_PAY, UNPAID_DEDUCTION, SI_LEAVE_DAYS, SI_EE, HI_EE, UI_EE,
-                    SI_ER, HI_ER, UI_ER, OA_OD_ER, PIT, PIT_EMPLOYER_BORNE, NET_PAY -> true;
+                    SI_ER, HI_ER, UI_ER, OA_OD_ER, TU_EE, TU_ER, PIT, PIT_EMPLOYER_BORNE, NET_PAY -> true;
             default -> false;
         };
     }

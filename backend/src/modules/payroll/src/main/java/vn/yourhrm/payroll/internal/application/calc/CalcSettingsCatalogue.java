@@ -16,6 +16,7 @@ import vn.yourhrm.core.api.SettingDefinition;
 class CalcSettingsCatalogue implements SettingCatalogue {
 
     static final String OT_MULTIPLIER_PCT = "pay.ot_multiplier_pct";
+    static final String KPCD_APPLIES = "pay.kpcd_applies";
 
     @Override
     public String module() {
@@ -27,6 +28,9 @@ class CalcSettingsCatalogue implements SettingCatalogue {
         return List.of(new SettingDefinition(OT_MULTIPLIER_PCT, "JSON", List.of(), Map.of(),
                 Set.of("TENANT", "LEGAL_ENTITY"), true, false,
                 "Hệ số làm thêm giờ của công ty theo loại (%), ví dụ {\"OT-WD\": 160}; không thấp hơn mức luật định",
-                "Company overtime multipliers by category (%), e.g. {\"OT-WD\": 160}; never below the legal floor"));
+                "Company overtime multipliers by category (%), e.g. {\"OT-WD\": 160}; never below the legal floor"),
+                new SettingDefinition(KPCD_APPLIES, "BOOL", List.of(), true, Set.of("TENANT", "LEGAL_ENTITY"), true,
+                        false, "Pháp nhân đóng kinh phí công đoàn (KPCĐ) trên quỹ lương đóng BHXH",
+                        "The legal entity pays the trade-union fund (KPCĐ) on the SI salary fund"));
     }
 }

@@ -83,6 +83,7 @@ final class GrossToNet {
     private BigDecimal employerBornePit;
 
     private final List<Line> lines = new ArrayList<>();
+    private final List<CalcResult.Contribution> contributions = new ArrayList<>();
     private final List<CalcResult.Exception> exceptions = new ArrayList<>();
     private final Set<String> warned = new LinkedHashSet<>();
 
@@ -100,10 +101,11 @@ final class GrossToNet {
 
     /** The outcome of the pass. */
     record Pass(List<CalcResult.Segment> segments, List<Line> lines, Totals totals,
-            List<CalcResult.Exception> exceptions, BigDecimal netScopeTarget, BigDecimal netScopeShortfall) {
+            List<CalcResult.Exception> exceptions, BigDecimal netScopeTarget, BigDecimal netScopeShortfall,
+            List<CalcResult.Contribution> contributions) {
 
         CalcResult result(GrossUp grossUp, List<CalcResult.Exception> ex) {
-            return new CalcResult(segments, lines, totals, grossUp, ex);
+            return new CalcResult(segments, lines, totals, grossUp, contributions, ex);
         }
     }
 
@@ -118,7 +120,7 @@ final class GrossToNet {
             warn("not-employed-in-period", "WARNING", "The employment does not cover the period");
             Totals zero = new Totals(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
                     BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
-            return new Pass(List.of(), List.of(), zero, exceptions, BigDecimal.ZERO, BigDecimal.ZERO);
+            return new Pass(List.of(), List.of(), zero, exceptions, BigDecimal.ZERO, BigDecimal.ZERO, List.of());
         }
         long employedCalendar = slices.stream().mapToLong(Slice::calendarDays).sum();
         long periodCalendar = ChronoUnit.DAYS.between(in.period().start(), in.period().end()) + 1;
@@ -175,7 +177,8 @@ final class GrossToNet {
         Totals totals = new Totals(gross, eeIns, erIns, taxable, familyDeduction, assessable, tax, deductions, net);
         BigDecimal nonBaseScope = gross.subtract(netScopeBaseEarnings);
         BigDecimal shortfall = netScopeTarget.subtract(net.subtract(nonBaseScope));
-        return new Pass(segments, List.copyOf(lines), totals, List.copyOf(exceptions), netScopeTarget, shortfall);
+        return new Pass(segments, List.copyOf(lines), totals, List.copyOf(exceptions), netScopeTarget, shortfall,
+                List.copyOf(contributions));
     }
 
     // =================================================================================================== segment
@@ -584,19 +587,34 @@ final class GrossToNet {
         }
     }
 
-    /** {employee total, employer total}. */
+    /**
+     * The compulsory insurance and trade-union contributions of the month (BRD 04 §4.3, US-PAY-056..063): one
+     * {@link CalcResult.Contribution} per type with its status, lines for the amounts; returns {employee SI+HI+UI,
+     * employer total}. Rules:
+     * <ul>
+     * <li>basis (BR-PAY-041/042): the declared SI salary of the version in force on the last employed day, else base +
+     * contract allowances in the SI salary + monthly components flagged {@code is_si_basis}; never prorated; raised to
+     * the regional minimum wage; capped per type (SI / HI / OA_OD x reference level, UI x regional minimum);</li>
+     * <li>status (BR-PAY-043/044): NOT_PARTICIPATING without a participation of the type; EXEMPT (counted, nothing due)
+     * when the maternity days reach the threshold; NO_CONTRIBUTION when the days without work and pay reach it;</li>
+     * <li>TNLĐ-BNN (BR-PAY-045): the legal entity's decided rate when the pack allows it, else the standard rate;</li>
+     * <li>trade union (BR-PAY-046): KPCĐ on the SI basis when it applies to the legal entity, dues of members capped
+     * at a share of the reference level (a deduction from net, not from taxable income); none in a month without
+     * SI.</li>
+     * </ul>
+     */
     private BigDecimal[] insurance(List<Slice> slices, Slice lastSlice, LocalDate first, LocalDate last) {
         BigDecimal ee = BigDecimal.ZERO;
         BigDecimal er = BigDecimal.ZERO;
-        Set<String> insured = in.employee().insured();
-        if (insured == null || insured.isEmpty()) {
-            return new BigDecimal[] {ee, er};
-        }
+        CalcInput.Employee emp = in.employee();
         SalaryTerms terms = lastSlice.salary();
         if (terms == null) {
             return new BigDecimal[] {ee, er};
         }
+        LocalDate asOf = last;
         BigDecimal nonWork;
+        BigDecimal maternity = slices.stream().map(s -> Segmenter.sumPrefix(s.attendance(), "SI_LEAVE_DAYS.MATERNITY"))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
         if (in.attendance().isEmpty()) {
             // no timesheet: the working days of the period outside the employment are the non-work days
             long employed = slices.stream().mapToLong(sl -> Segmenter.workingDays(in.period(), sl.from(), sl.to()))
@@ -610,69 +628,150 @@ final class GrossToNet {
             nonWork = slices.stream().map(s -> s.unpaidDays().add(s.siLeaveDays()))
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
         }
-        LocalDate asOf = last;
-        if (nonWork.compareTo(legal.decimal(PayrollLegalKeys.INSURANCE_EXEMPT_NONWORK_DAYS, asOf)) >= 0) {
-            warn("insurance-exempt-nonwork-days", "WARNING", "No SI / HI / UI this month: the non-work days reach the"
-                    + " exemption threshold");
-            return new BigDecimal[] {ee, er};
+        BigDecimal threshold = legal.decimal(PayrollLegalKeys.INSURANCE_EXEMPT_NONWORK_DAYS, asOf);
+        String status = "CONTRIBUTE";
+        String reason = null;
+        if (maternity.signum() > 0 && maternity.compareTo(threshold) >= 0) {
+            status = "EXEMPT";
+            reason = "MATERNITY";
+        } else if (nonWork.compareTo(threshold) >= 0) {
+            status = "NO_CONTRIBUTION";
+            reason = "NONWORK_DAYS";
+            warn("insurance-exempt-nonwork-days", "WARNING", "No SI / HI / UI this month: the days without work and"
+                    + " pay reach the threshold");
         }
+
+        // declared basis
         BigDecimal declared = terms.siSalary();
         if (declared == null) {
             declared = terms.base();
             for (ContractAllowance a : terms.allowances()) {
-                if (a.inSiSalary() && a.amount() != null) {
+                if (a.amount() != null && (a.inSiSalary() || flags(a.componentCode()).bases().si())) {
                     declared = declared.add(a.amount());
                 }
             }
+            for (ComponentDef d : in.components().values()) {
+                if (d.inStructure() && d.formula() == null && d.defaultAmount() != null && d.flags().bases().si()
+                        && (d.method() == CalcMethod.FIXED || d.method() == CalcMethod.ATTENDANCE)
+                        && terms.allowances().stream().noneMatch(a -> a.componentCode().equals(d.code()))) {
+                    declared = declared.add(d.defaultAmount());
+                }
+            }
         }
+        Optional<BigDecimal> regional = regionalMinimum(PayrollLegalKeys.MIN_WAGE_MONTHLY, asOf);
+        if (regional.isPresent() && declared.compareTo(regional.get()) < 0 && !emp.insured().isEmpty()
+                && "CONTRIBUTE".equals(status)) {
+            warn("si-basis-raised-to-minimum", "WARNING", "The SI salary is below the regional minimum wage; the"
+                    + " minimum is declared");
+            declared = regional.get();
+        }
+
         Map<String, BigDecimal> eeRate = legal.decimals(PayrollLegalKeys.INSURANCE_EE_RATE, asOf);
         Map<String, BigDecimal> erRate = legal.decimals(PayrollLegalKeys.INSURANCE_ER_RATE, asOf);
         Map<String, BigDecimal> capMult = legal.decimals(PayrollLegalKeys.INSURANCE_CAP_MULTIPLIER, asOf);
         BigDecimal reference = legal.decimal(PayrollLegalKeys.INSURANCE_REFERENCE_LEVEL, asOf);
-        for (String type : INSURANCE_TYPES) {
-            if (!insured.contains(type)) {
+        BigDecimal siBasis = null;
+        for (String type : List.of("SI", "HI", "UI", "OA_OD")) {
+            if (!emp.insured().contains(type)) {
+                contributions.add(new CalcResult.Contribution(type, "NOT_PARTICIPATING", null, BigDecimal.ZERO,
+                        null, null, null, BigDecimal.ZERO, BigDecimal.ZERO));
                 continue;
             }
-            BigDecimal mult = capMult.get(type);
-            if (mult == null) {
-                throw CalcError.legal(PayrollLegalKeys.INSURANCE_CAP_MULTIPLIER, "has no value for " + type);
-            }
             BigDecimal capBase = reference;
+            String capKey = "OA_OD".equals(type) ? "SI" : type;
             if ("UI".equals(type)) {
-                Optional<BigDecimal> region = regionalMinimum(PayrollLegalKeys.MIN_WAGE_MONTHLY, asOf);
-                if (region.isPresent()) {
-                    capBase = region.get();
+                if (regional.isPresent()) {
+                    capBase = regional.get();
                 } else {
                     warn("min-wage-region-unknown", "WARNING", "The workplace region is unknown; the UI cap uses the"
                             + " reference level");
                 }
             }
-            BigDecimal basis = declared.min(capBase.multiply(mult));
-            BigDecimal eePct = eeRate.get(type);
-            if (eePct == null) {
+            BigDecimal mult = capMult.get(capKey);
+            if (mult == null) {
+                throw CalcError.legal(PayrollLegalKeys.INSURANCE_CAP_MULTIPLIER, "has no value for " + capKey);
+            }
+            BigDecimal cap = capBase.multiply(mult);
+            BigDecimal basis = declared.min(cap);
+            if ("SI".equals(type)) {
+                siBasis = basis;
+            }
+            boolean employerOnly = "OA_OD".equals(type);
+            BigDecimal eePct = employerOnly ? null : eeRate.get(type);
+            if (!employerOnly && eePct == null) {
                 throw CalcError.legal(PayrollLegalKeys.INSURANCE_EE_RATE, "has no value for " + type);
             }
-            BigDecimal eeAmt = basis.multiply(eePct).divide(HUNDRED, 0, RoundingMode.HALF_UP);
-            add(new Line(type + "_EE", type + " người lao động", "EMPLOYEE_CONTRIBUTION", type, first, last, basis,
-                    eePct, eeAmt, eeAmt, null, null));
-            ee = ee.add(eeAmt);
-            BigDecimal erPct = erRate.get(type);
-            if (erPct != null) {
-                BigDecimal erAmt = basis.multiply(erPct).divide(HUNDRED, 0, RoundingMode.HALF_UP);
+            BigDecimal erPct = employerOnly ? oaOdRate(erRate.get("OA_OD"), asOf) : erRate.get(type);
+            if (erPct == null) {
+                throw CalcError.legal(PayrollLegalKeys.INSURANCE_ER_RATE, "has no value for " + type);
+            }
+            BigDecimal eeAmt = BigDecimal.ZERO;
+            BigDecimal erAmt = BigDecimal.ZERO;
+            if ("CONTRIBUTE".equals(status)) {
+                if (eePct != null) {
+                    eeAmt = basis.multiply(eePct).divide(HUNDRED, 0, RoundingMode.HALF_UP);
+                    add(new Line(type + "_EE", type + " người lao động", "EMPLOYEE_CONTRIBUTION", type, first, last,
+                            basis, eePct, eeAmt, eeAmt, null, null));
+                    ee = ee.add(eeAmt);
+                }
+                erAmt = basis.multiply(erPct).divide(HUNDRED, 0, RoundingMode.HALF_UP);
                 add(new Line(type + "_ER", type + " người sử dụng lao động", "EMPLOYER_CONTRIBUTION", type, first,
                         last, basis, erPct, erAmt, erAmt, null, null));
                 er = er.add(erAmt);
             }
+            contributions.add(new CalcResult.Contribution(type, status, reason, basis, cap, eePct, erPct, eeAmt,
+                    erAmt));
         }
-        if (insured.contains("OA_OD") && erRate.get("OA_OD") != null) {
-            BigDecimal basis = capMult.get("SI") == null ? declared
-                    : declared.min(reference.multiply(capMult.get("SI")));
-            BigDecimal amt = basis.multiply(erRate.get("OA_OD")).divide(HUNDRED, 0, RoundingMode.HALF_UP);
-            add(new Line(KernelCodes.OA_OD_ER, "TNLĐ-BNN người sử dụng lao động", "EMPLOYER_CONTRIBUTION", "OA_OD",
-                    first, last, basis, erRate.get("OA_OD"), amt, amt, null, null));
-            er = er.add(amt);
+
+        // trade union: KPCĐ (employer) and dues (members)
+        boolean member = emp.tradeUnionMember();
+        if (emp.kpcd() || member) {
+            BigDecimal siCap = capMult.get("SI") == null ? declared : reference.multiply(capMult.get("SI"));
+            BigDecimal basis = siBasis != null ? siBasis : declared.min(siCap);
+            BigDecimal dues = BigDecimal.ZERO;
+            BigDecimal kpcd = BigDecimal.ZERO;
+            BigDecimal duesPct = null;
+            BigDecimal kpcdPct = null;
+            String tuStatus = !"CONTRIBUTE".equals(status) ? status
+                    : emp.insured().contains("SI") ? "CONTRIBUTE" : "NOT_PARTICIPATING";
+            if ("CONTRIBUTE".equals(tuStatus)) {
+                if (emp.kpcd()) {
+                    kpcdPct = legal.decimal(PayrollLegalKeys.TRADE_UNION_ER_RATE, asOf);
+                    kpcd = basis.multiply(kpcdPct).divide(HUNDRED, 0, RoundingMode.HALF_UP);
+                    add(new Line(KernelCodes.TU_ER, "Kinh phí công đoàn", "EMPLOYER_CONTRIBUTION", "TU", first, last,
+                            basis, kpcdPct, kpcd, kpcd, null, null));
+                    er = er.add(kpcd);
+                }
+                if (member && mode == Mode.FULL) {
+                    duesPct = legal.decimal(PayrollLegalKeys.TRADE_UNION_EE_RATE, asOf);
+                    BigDecimal capDues = reference.multiply(legal.decimal(
+                            PayrollLegalKeys.TRADE_UNION_EE_CAP_REFERENCE_PCT, asOf)).divide(HUNDRED, 0,
+                            RoundingMode.HALF_UP);
+                    dues = basis.multiply(duesPct).divide(HUNDRED, 0, RoundingMode.HALF_UP).min(capDues);
+                    add(new Line(KernelCodes.TU_EE, "Đoàn phí công đoàn", "DEDUCTION", "TU", first, last, basis,
+                            duesPct, dues, dues, null, null));
+                }
+            }
+            contributions.add(new CalcResult.Contribution("TU", tuStatus, "CONTRIBUTE".equals(tuStatus) ? null
+                    : reason, basis, null, duesPct, kpcdPct, dues, kpcd));
         }
         return new BigDecimal[] {ee, er};
+    }
+
+    /** BR-PAY-045: the legal entity's decided TNLĐ-BNN rate when the pack allows it, else the standard. */
+    private BigDecimal oaOdRate(BigDecimal standard, LocalDate asOf) {
+        BigDecimal decided = in.employee().oaOdRatePct();
+        if (decided == null) {
+            return standard;
+        }
+        Object allowed = legal.raw(PayrollLegalKeys.INSURANCE_OA_OD_ALLOWED_PCT, asOf).orElse(null);
+        if (allowed instanceof List<?> list && list.stream().anyMatch(x -> x != null
+                && new BigDecimal(x.toString()).compareTo(decided) == 0)) {
+            return decided;
+        }
+        warn("oa-od-rate-not-allowed", "WARNING", "The legal entity's TNLĐ-BNN rate is not one the legal pack allows;"
+                + " the standard rate is applied");
+        return standard;
     }
 
     /** {family deduction, assessable income, PIT}. */

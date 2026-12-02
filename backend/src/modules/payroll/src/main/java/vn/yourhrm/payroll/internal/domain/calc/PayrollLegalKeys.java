@@ -23,6 +23,15 @@ public final class PayrollLegalKeys {
     /** Working days without work and without pay in a month from which no SI / HI / UI is due (VN-18): 14. */
     public static final String INSURANCE_EXEMPT_NONWORK_DAYS = "INSURANCE.EXEMPT_NONWORK_DAYS";
 
+    /** TNLĐ-BNN employer rates a legal entity may be granted, percent: {@code [0.5, 0.3]} (BR-PAY-045). */
+    public static final String INSURANCE_OA_OD_ALLOWED_PCT = "INSURANCE.OA_OD_ALLOWED_PCT";
+    /** KPCĐ, employer, percent of the SI salary fund: 2 (BR-PAY-046). */
+    public static final String TRADE_UNION_ER_RATE = "TRADE_UNION.ER_RATE";
+    /** Union dues of members, percent of the SI salary: 1. */
+    public static final String TRADE_UNION_EE_RATE = "TRADE_UNION.EE_RATE";
+    /** Cap of the dues, percent of the reference level: 10. */
+    public static final String TRADE_UNION_EE_CAP_REFERENCE_PCT = "TRADE_UNION.EE_CAP_REFERENCE_PCT";
+
     /** Monthly progressive schedule of residents: {@code [{"upTo": 10000000, "rate": 5}, ..., {"upTo": null, ...}]}. */
     public static final String PIT_BRACKETS = "PIT.BRACKETS";
     /** Monthly self deduction (giảm trừ bản thân). */

@@ -103,6 +103,17 @@ public class ProjectionStore {
                 .param("p", personId).update();
     }
 
+    /** Union membership of the person's employments (People special status UNION_MEMBER, IF-PAY-C-16). */
+    public int setUnionMember(UUID personId, boolean member, LocalDate from, UUID eventId) {
+        return db.jdbc().sql("""
+                        update pay.employee_pay_profile
+                           set is_trade_union_member = :m, trade_union_member_from = :from, source_event_id = :ev,
+                               synced_at = now(), version = version + 1
+                         where tenant_id = :t and person_id = :p""")
+                .param("m", member).param("from", member ? from : null).param("ev", eventId).param("t", tenant())
+                .param("p", personId).update();
+    }
+
     /** Replaces the employment's dated entry for {@code purpose} in {@code primary_purposes}. */
     public boolean setPrimaryPurpose(UUID employmentId, String purpose, LocalDate from, LocalDate to,
             UUID eventId) {
