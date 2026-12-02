@@ -12,7 +12,10 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import vn.yourhrm.payroll.api.CompensationCatalogueChanged;
 import vn.yourhrm.payroll.internal.application.formula.FormulaGraphService;
+import vn.yourhrm.payroll.internal.infra.PayOutbox;
+import vn.yourhrm.shared.common.tenancy.TenantContext;
 import vn.yourhrm.payroll.internal.domain.component.ApprovedRunGuard;
 import vn.yourhrm.payroll.internal.domain.component.ComponentRules;
 import vn.yourhrm.payroll.internal.domain.component.ComponentType;
@@ -134,12 +137,20 @@ public class ComponentCatalogueService {
     private final ComponentStore store;
     private final ConfigUsageStore usageStore;
     private final FormulaGraphService formulaGraph;
+    private final PayOutbox outbox;
 
     public ComponentCatalogueService(ComponentStore store, ConfigUsageStore usageStore,
-            FormulaGraphService formulaGraph) {
+            FormulaGraphService formulaGraph, PayOutbox outbox) {
         this.store = store;
         this.usageStore = usageStore;
         this.formulaGraph = formulaGraph;
+        this.outbox = outbox;
+    }
+
+    /** {@code pay.CompensationCatalogueChanged} for a component (US-PAY-016, IF-PAY-P-01); codes and dates only. */
+    private void changed(ComponentRow c, String change, LocalDate effectiveFrom) {
+        outbox.publish(new CompensationCatalogueChanged(TenantContext.current().tenantId(), "COMPONENT", change,
+                c.id(), c.data().code(), null, null, null, effectiveFrom));
     }
 
     // ============================================================================================ components
@@ -161,7 +172,9 @@ public class ComponentCatalogueService {
         ComponentData data = new ComponentData(ComponentRules.code(in.code()), ComponentRules.nameVi(in.nameVi()),
                 ComponentRules.nameEn(in.nameEn()), ComponentType.parse(in.type()),
                 Boolean.TRUE.equals(in.contractAllowance()));
-        return view(load(store.insertComponent(data)));
+        ComponentRow created = load(store.insertComponent(data));
+        changed(created, "CREATED", null);
+        return view(created);
     }
 
     /**
@@ -204,7 +217,9 @@ public class ComponentCatalogueService {
         if (!store.updateComponent(id, data, st, version)) {
             throw stale("pay component");
         }
-        return view(load(id));
+        ComponentRow saved = load(id);
+        changed(saved, "ACTIVE".equals(st) ? "CHANGED" : "DEACTIVATED", null);
+        return view(saved);
     }
 
     /** ACTIVE / INACTIVE; an inactive component is kept with its versions but not offered for new use. */
@@ -218,7 +233,9 @@ public class ComponentCatalogueService {
         if (!store.updateComponent(id, current.data(), st, version)) {
             throw stale("pay component");
         }
-        return view(load(id));
+        ComponentRow saved = load(id);
+        changed(saved, "ACTIVE".equals(st) ? "CHANGED" : "DEACTIVATED", null);
+        return view(saved);
     }
 
     // ============================================================================================ versions
@@ -410,6 +427,7 @@ public class ComponentCatalogueService {
         if (!store.changeVersionStatus(versionId, VersionStatus.DRAFT, VersionStatus.ACTIVE, version)) {
             throw stale("component version");
         }
+        changed(component, "CHANGED", candidate.spec().period().validFrom());
         return new ActivationResult(view(loadVersion(componentId, versionId)), ended);
     }
 
@@ -429,6 +447,7 @@ public class ComponentCatalogueService {
         if (!store.changeVersionStatus(versionId, VersionStatus.ACTIVE, VersionStatus.RETIRED, version)) {
             throw stale("component version");
         }
+        changed(component, "CHANGED", current.spec().period().validFrom());
         return view(loadVersion(componentId, versionId));
     }
 

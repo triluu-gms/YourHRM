@@ -33,6 +33,15 @@ public final class PayrollPermissions {
     /** Generate and publish the pay calendar of a pay group ({@code pay.PayCalendarPublished}, US-PAY-019). */
     public static final String CALENDAR_PUBLISH = "pay.calendar.publish";
 
+    /**
+     * Pay scales, their steps and grade bands (IF-PAY-P-02, US-PAY-015) and the contract allowance list (IF-PAY-P-01,
+     * US-PAY-016). Company pay data (P2), always on (R2-18).
+     */
+    public static final String COMPENSATION_VIEW = "pay.compensation.view";
+
+    /** Create and change pay scales, steps and grade bands (US-PAY-015). */
+    public static final String COMPENSATION_UPDATE = "pay.compensation.update";
+
     /** Run the daily pay calendar reminders by hand (until the job scheduler exists); tenant-wide scope only. */
     public static final String REMINDER_RUN = "pay.reminder.run";
 }
