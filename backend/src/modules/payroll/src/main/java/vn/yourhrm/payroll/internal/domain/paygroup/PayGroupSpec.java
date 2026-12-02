@@ -19,7 +19,8 @@ import vn.yourhrm.shared.common.error.ApiException;
  * @param attCloseOffsetWd   T&amp;A close deadline = period end + N working days (X-03, gap §7.3)
  * @param approvalOffsetWd   approval deadline = period end + N working days; greater than {@code attCloseOffsetWd}
  * @param payerBankAccountId the payer account, a {@code core.legal_entity_bank_account} of the legal entity (soft)
- * @param approvalFlowCode   the Core workflow definition the runs of the group go through (soft, by code)
+ * @param approvalFlowCode   the Core workflow definition (process type {@code pay.RUN_APPROVAL}) the runs of the
+ *                           group go through, by its code as Core keeps it (case-sensitive)
  */
 public record PayGroupSpec(String code, String nameVi, String nameEn, UUID legalEntityId, String frequency,
         int periodStartDay, Integer attendanceCutoffDay, Integer otCutoffDay, int payDay, int payDayMonthOffset,
@@ -98,7 +99,10 @@ public record PayGroupSpec(String code, String nameVi, String nameEn, UUID legal
         StdDayMethod method = in.stdDayMethod() == null ? StdDayMethod.FIXED_DAYS
                 : StdDayMethod.parse(in.stdDayMethod());
         BigDecimal value = method.value(in.stdDayValue());
-        String flow = upperCode(in.approvalFlowCode(), "invalid-approval-flow-code", "approval flow");
+        String flow = text(in.approvalFlowCode());
+        if (flow != null && (flow.length() > 80 || flow.chars().anyMatch(Character::isWhitespace))) {
+            throw invalid("invalid-approval-flow-code", "The approval flow code is at most 80 characters, no spaces");
+        }
         String template = upperCode(in.payslipTemplateCode(), "invalid-payslip-template-code", "payslip template");
         return new PayGroupSpec(code, nameVi, nameEn, in.legalEntityId(), frequency, startDay, attCut, otCut, payDay,
                 offset, attClose, approval, method, value, in.payerBankAccountId(), flow, template,

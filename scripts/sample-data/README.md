@@ -15,7 +15,9 @@ node scripts/sample-data/seed.mjs         # ~3 min; prints ✓ / ✗ per step
 ```
 
 `node scripts/sample-data/seed.mjs core` seeds Core only. The Core part can be re-run safely, because it looks up
-records by code. The People part creates new records, so for a second clean set run `dev-reset.ps1` again.
+records by code. The People part creates new records, so for a second clean set run `dev-reset.ps1` again. It starts
+by creating Payroll's contract allowances (`ALW_LUNCH`, `ALW_PHONE` ...) from the PIT presets, because People accepts
+only the allowance codes Payroll defines.
 
 ## Logins (Keycloak realm `yourhrm`; frontend http://localhost:5173)
 

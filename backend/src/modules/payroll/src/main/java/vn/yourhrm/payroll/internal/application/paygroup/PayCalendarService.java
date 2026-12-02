@@ -56,9 +56,15 @@ public class PayCalendarService {
             BigDecimal stdDayValue, String status, boolean usedByRun, List<String> warnings) {
     }
 
+    /**
+     * @param warnings calendar-level warnings: {@value #NO_HOLIDAY_CALENDAR} when the legal entity has no T&amp;A holiday
+     *                 calendar for part of the year, so its deadlines count Monday to Friday only (decision P7-01)
+     */
     public record CalendarView(UUID id, UUID payGroupId, int calendarYear, String status, Instant publishedAt,
-            int version, List<PeriodView> periods) {
+            int version, List<PeriodView> periods, List<String> warnings) {
     }
+
+    public static final String NO_HOLIDAY_CALENDAR = "no-holiday-calendar";
 
     static final int MIN_YEAR = 2000;
     static final int MAX_YEAR = 2100;
@@ -303,8 +309,10 @@ public class PayCalendarService {
                     otStart(g.spec(), r, all), otEnd(r), r.attCloseDeadline(), r.approvalDeadline(), r.payDate(),
                     r.stdDayMethod().name(), r.stdDayValue(), r.status(), used.contains(r.id()), warnings);
         }).toList();
+        List<String> warnings = workingDays.hasHolidayCalendar(g.spec().legalEntityId(), c.calendarYear()) ? List.of()
+                : List.of(NO_HOLIDAY_CALENDAR);
         return new CalendarView(c.id(), c.payGroupId(), c.calendarYear(), c.status(), c.publishedAt(), c.version(),
-                periods);
+                periods, warnings);
     }
 
     private GroupRow readable(UUID payGroupId) {

@@ -189,10 +189,21 @@ class CompensationIT extends IntegrationTest {
         send(w.admin(), "PUT", "/salary-structures/" + grade + "/lines", """
                 {"version":0,"lines":[{"componentId":"%s","defaultAmount":800000}]}""".formatted(ids.get(0)))
                 .andExpect(status().isOk());
+        // same priority as VP and both can apply to a G3 employee of the legal entity: refused (decision P6-01)
         send(w.admin(), "POST", "/salary-structures/" + grade + "/status", "{\"status\":\"ACTIVE\",\"version\":1}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("structure-priority-conflict"));
+        send(w.admin(), "PUT", "/salary-structures/" + grade, """
+                {"name":"Văn phòng G3","criteria":{"legalEntityId":"%s","gradeId":"%s"},"priority":50,
+                 "validFrom":"2027-01-01","version":1}""".formatted(w.le(), w.grade())).andExpect(status().isOk());
+        send(w.admin(), "POST", "/salary-structures/" + grade + "/status", "{\"status\":\"ACTIVE\",\"version\":2}")
                 .andExpect(status().isOk());
+        // an active structure cannot be changed into the tie either
+        send(w.admin(), "PUT", "/salary-structures/" + grade, """
+                {"name":"Văn phòng G3","criteria":{"legalEntityId":"%s","gradeId":"%s"},"priority":100,
+                 "validFrom":"2027-01-01","version":3}""".formatted(w.le(), w.grade()))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("structure-priority-conflict"));
 
-        // the more specific structure wins at equal priority; another grade falls back to the office one
+        // the lower priority wins; another grade falls back to the office one
         read(w.admin(), "/salary-structures/resolve?legalEntityId=" + w.le() + "&gradeId=" + w.grade()
                 + "&date=2027-03-01").andExpect(status().isOk())
                 .andExpect(jsonPath("$.structure.code").value("VP_G3"))

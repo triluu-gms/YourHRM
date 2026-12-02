@@ -92,6 +92,14 @@ export async function seedPeople(owner, ctx, ownCore) {
     return d;
   };
 
+  // ------------------------------------------------------------------ payroll catalogue
+  // People accepts only the allowance codes Payroll defines (US-PAY-016): create the contract allowances (ALW_LUNCH,
+  // ALW_PHONE ...) from the PIT presets before any salary names them. Idempotent: existing components are kept.
+  section('Payroll: contract allowances (PIT presets)');
+  await step('allowance components from 2025-01-01', () => owner.post('/payroll/components/pit-exempt-presets', {
+    validFrom: '2025-01-01', companyCaps: { ALW_PHONE: 1_000_000 },
+  }));
+
   // ------------------------------------------------------------------ hires
   section('People: hires (submitted by the owner, approved by hr.admin)');
   for (const p of PEOPLE) {

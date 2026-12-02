@@ -5,8 +5,9 @@ dependencies {
     implementation(project(":shared:common"))
     implementation(project(":shared:auth"))
     implementation(project(":shared:expression"))   // YFL (ADR-0008, BR-PAY-005)
+    implementation(project(":shared:workflow"))     // process types (pay.RUN_APPROVAL)
     implementation(project(":modules:time-attendance"))   // api only: AttendanceCategories, HolidayCalendars, PayrollInbound
-    implementation(project(":modules:core"))              // api only: Notifications, Settings, JobCatalogue
+    implementation(project(":modules:core"))              // api only: Notifications, Settings, JobCatalogue, LegalEntityBankAccounts, WorkflowDefinitions
     implementation(project(":modules:people"))            // api only: CompensationCatalogue SPI (IF-PAY-P-01/02)
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-validation")

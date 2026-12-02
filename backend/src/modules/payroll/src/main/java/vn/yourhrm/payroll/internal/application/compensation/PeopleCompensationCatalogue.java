@@ -13,12 +13,13 @@ import vn.yourhrm.people.api.CompensationCatalogue;
  * registered, People refuses salary records naming an allowance component or pay scale Payroll does not define, and
  * warns on salaries outside the band.
  *
- * <p>Switched on by {@code yhrm.payroll.people-catalogue.enabled=true}. Off by default because it turns People's
- * "any code accepted" stub into real validation: tenants (and the sample data) must first have their allowance
- * components and pay scales in Payroll. The band check has no legal entity in the SPI, so the tenant-wide band is used.
+ * <p>On by default (decision 2026-12-02); {@code yhrm.payroll.people-catalogue.enabled=false} switches it off and
+ * People falls back to its "any code accepted" stub. Tenants (and the sample data) must therefore have their allowance
+ * components and pay scales in Payroll before People records salaries naming them. The band check has no legal entity
+ * in the SPI, so the tenant-wide band is used.
  */
 @Component
-@ConditionalOnProperty(name = "yhrm.payroll.people-catalogue.enabled", havingValue = "true")
+@ConditionalOnProperty(name = "yhrm.payroll.people-catalogue.enabled", havingValue = "true", matchIfMissing = true)
 class PeopleCompensationCatalogue implements CompensationCatalogue {
 
     private final CompensationQueryService query;

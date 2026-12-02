@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -153,6 +154,37 @@ public final class StructureRules {
                 && matches.get(0).spec().priority() == matches.get(1).spec().priority()
                 && matches.get(0).spec().criteria().specificity() == matches.get(1).spec().criteria().specificity();
         return new Resolution(matches.getFirst(), matches, ambiguous);
+    }
+
+    /**
+     * Decision P6-01: the first ACTIVE structure (other than {@code self}) with the same priority as {@code s} that can
+     * apply to the same employee on the same day: overlapping validity and, for every criterion, equal values or a
+     * null (any) on either side. Activating {@code s}, or changing an active one into such a tie, is refused, so the
+     * resolution never needs a tie-break.
+     */
+    public static Optional<Candidate> priorityConflict(UUID self, StructureSpec s, List<Candidate> active) {
+        return active.stream()
+                .filter(c -> !c.id().equals(self) && c.spec().priority() == s.priority())
+                .filter(c -> overlaps(c.spec(), s) && canCoApply(c.spec().criteria(), s.criteria()))
+                .min(Comparator.comparing(c -> c.spec().code()));
+    }
+
+    static boolean overlaps(StructureSpec a, StructureSpec b) {
+        return (a.validTo() == null || b.validFrom().isBefore(a.validTo()))
+                && (b.validTo() == null || a.validFrom().isBefore(b.validTo()));
+    }
+
+    static boolean canCoApply(Criteria a, Criteria b) {
+        Criteria x = a == null ? new Criteria(null, null, null, null, null, null) : a;
+        Criteria y = b == null ? new Criteria(null, null, null, null, null, null) : b;
+        return either(x.legalEntityId(), y.legalEntityId()) && either(x.gradeId(), y.gradeId())
+                && either(x.employeeCategoryCode(), y.employeeCategoryCode())
+                && either(x.workerCategoryCode(), y.workerCategoryCode())
+                && either(x.contractTypeCode(), y.contractTypeCode()) && either(x.payGroupId(), y.payGroupId());
+    }
+
+    private static boolean either(Object a, Object b) {
+        return a == null || b == null || a.equals(b);
     }
 
     private static boolean same(Object structure, Object employee) {

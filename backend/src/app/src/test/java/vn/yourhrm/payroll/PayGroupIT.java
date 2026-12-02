@@ -127,6 +127,7 @@ class PayGroupIT extends IntegrationTest {
         String draft = body(send(w.admin(), "POST", "/" + g + "/calendars/2027/generate", "{}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("DRAFT"))
+                .andExpect(jsonPath("$.warnings", hasSize(0)))
                 .andExpect(jsonPath("$.periods", hasSize(12)))
                 .andExpect(jsonPath("$.periods[0].periodMonth").value("2027-01-01"))
                 .andExpect(jsonPath("$.periods[0].periodStart").value("2026-12-26"))
@@ -298,7 +299,11 @@ class PayGroupIT extends IntegrationTest {
         read(w.otherLeAdmin(), "/" + g).andExpect(status().isNotFound());
         read(w.otherLeAdmin(), "").andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
         send(w.otherLeAdmin(), "POST", "", groupJson(w.le(), "X2", "")).andExpect(status().isForbidden());
-        send(w.otherLeAdmin(), "POST", "", groupJson(w.otherLe(), "X3", "")).andExpect(status().isCreated());
+        UUID x3 = UUID.fromString(JsonPath.read(body(send(w.otherLeAdmin(), "POST", "", groupJson(w.otherLe(), "X3", ""))
+                .andExpect(status().isCreated())), "$.id"));
+        // LE2 has no holiday calendar: its deadlines count Monday to Friday only, and the preview says so (P7-01)
+        send(w.otherLeAdmin(), "POST", "/" + x3 + "/calendars/2027/generate", "{}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.warnings[0]").value("no-holiday-calendar"));
 
         send(w.admin(), "POST", "", groupJson(w.le(), "VP_HCM", "")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("pay-group-code-taken"));
@@ -313,5 +318,78 @@ class PayGroupIT extends IntegrationTest {
         assertThat(ADMIN.queryForObject("""
                 select count(*) from audit.audit_event where object_type = 'pay_group' and object_id = ?""",
                 Integer.class, g)).isPositive();
+    }
+
+    static UUID bankAccount(UUID tenant, UUID le, String purpose, String status) {
+        ADMIN.update("insert into core.bank (bank_code, short_name, name_vi) values ('TPAY', 'T', 'T') on conflict do nothing");
+        UUID id = Ids.newId();
+        ADMIN.update("""
+                insert into core.legal_entity_bank_account (tenant_id, id, legal_entity_id, bank_code, account_no_enc,
+                       account_no_last4, account_name, purpose, status)
+                values (?, ?, ?, 'TPAY', decode('01', 'hex'), '1234', 'CTY', ?, ?)""", tenant, id, le, purpose, status);
+        return id;
+    }
+
+    /** A workflow definition; {@code published} adds a published version from 2020 on. */
+    static void workflowDefinition(UUID tenant, String processType, String code, boolean published) {
+        ADMIN.update("""
+                insert into core.process_type (process_type_code, owner_module, name_vi, name_en)
+                values (?, split_part(?, '.', 1), ?, ?) on conflict do nothing""", processType, processType,
+                processType, processType);
+        UUID def = Ids.newId();
+        ADMIN.update("""
+                insert into core.workflow_definition (tenant_id, id, process_type_code, code, name_vi)
+                values (?, ?, ?, ?, ?)""", tenant, def, processType, code, code);
+        if (published) {
+            ADMIN.update("""
+                    insert into core.workflow_definition_version (tenant_id, workflow_definition_id, version_no, status,
+                           steps, valid_from, published_at, content_sha256)
+                    values (?, ?, 1, 'PUBLISHED',
+                            '[{"step_key":"hr","name_vi":"HR","resolver":{"type":"ROLE_IN_SCOPE","roleCode":"HR_ADMIN"}}]',
+                            date '2020-01-01', now(), 'x')""", tenant, def);
+        }
+    }
+
+    @Test
+    void payerAccountAndApprovalFlowAreCheckedAgainstCore() throws Exception {
+        World w = world("pay-group-core-refs");
+        UUID salary = bankAccount(w.tenant(), w.le(), "SALARY", "ACTIVE");
+        UUID tax = bankAccount(w.tenant(), w.le(), "TAX", "ACTIVE");
+        UUID inactive = bankAccount(w.tenant(), w.le(), "GENERAL", "INACTIVE");
+        UUID otherLe = bankAccount(w.tenant(), w.otherLe(), "SALARY", "ACTIVE");
+        workflowDefinition(w.tenant(), "pay.RUN_APPROVAL", "Pay-2-Step", true);
+        workflowDefinition(w.tenant(), "pay.RUN_APPROVAL", "PAY_DRAFT_ONLY", false);
+        workflowDefinition(w.tenant(), "hr.TEST_OTHER", "HR_FLOW", true);
+
+        record Case(String extra, String code) {
+        }
+        for (Case c : List.of(
+                new Case(",\"payerBankAccountId\":\"" + UUID.randomUUID() + "\"", "payer-bank-account-not-found"),
+                new Case(",\"payerBankAccountId\":\"" + otherLe + "\"", "payer-bank-account-other-legal-entity"),
+                new Case(",\"payerBankAccountId\":\"" + inactive + "\"", "payer-bank-account-inactive"),
+                new Case(",\"payerBankAccountId\":\"" + tax + "\"", "payer-bank-account-purpose"),
+                new Case(",\"approvalFlowCode\":\"NOPE\"", "approval-flow-not-found"),
+                new Case(",\"approvalFlowCode\":\"pay-2-step\"", "approval-flow-not-found"),
+                new Case(",\"approvalFlowCode\":\"HR_FLOW\"", "approval-flow-wrong-process-type"),
+                new Case(",\"approvalFlowCode\":\"PAY_DRAFT_ONLY\"", "approval-flow-not-usable"))) {
+            send(w.admin(), "POST", "", groupJson(w.le(), "REF", c.extra()))
+                    .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value(c.code()));
+        }
+        String ok = ",\"payerBankAccountId\":\"" + salary + "\",\"approvalFlowCode\":\"Pay-2-Step\"";
+        UUID g = UUID.fromString(JsonPath.read(body(send(w.admin(), "POST", "", groupJson(w.le(), "REF", ok))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.approvalFlowCode").value("Pay-2-Step"))), "$.id"));
+
+        // a later deactivation in Core does not block unrelated edits; a new legal entity or account is checked
+        ADMIN.update("update core.legal_entity_bank_account set status = 'INACTIVE' where tenant_id = ? and id = ?",
+                w.tenant(), salary);
+        send(w.admin(), "PUT", "/" + g, groupJson(w.le(), "REF", ok + ",\"nameEn\":\"Office\",\"version\":"
+                + version(w, g))).andExpect(status().isOk());
+        send(w.admin(), "PUT", "/" + g, groupJson(w.otherLe(), "REF", ",\"payerBankAccountId\":\"" + salary
+                + "\",\"version\":" + version(w, g))).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("payer-bank-account-other-legal-entity"));
+        send(w.admin(), "PUT", "/" + g, groupJson(w.le(), "REF", ",\"payerBankAccountId\":\"" + inactive
+                + "\",\"version\":" + version(w, g))).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("payer-bank-account-inactive"));
     }
 }

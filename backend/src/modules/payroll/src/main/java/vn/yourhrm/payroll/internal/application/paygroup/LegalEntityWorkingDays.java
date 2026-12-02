@@ -13,7 +13,8 @@ import vn.yourhrm.payroll.internal.domain.paygroup.PayCalendarPlanner.WorkingDay
  * The working days the pay calendar deadlines are counted in (X-03: T&amp;A close = period end + N working days):
  * Monday to Friday, except the holidays of the legal entity's resolved holiday calendar (T&amp;A is its single owner,
  * read through {@link HolidayCalendars}, always on). Holidays for foreign employees only do not count. Saturdays are not
- * working days for these back-office deadlines, whatever the employees' own schedules.
+ * working days for these back-office deadlines, whatever the employees' own schedules (decision P7-01). A legal entity
+ * without a holiday calendar counts Monday to Friday only; the calendar preview warns about it.
  */
 @Component
 class LegalEntityWorkingDays {
@@ -44,6 +45,12 @@ class LegalEntityWorkingDays {
             DayOfWeek w = d.getDayOfWeek();
             return w != DayOfWeek.SATURDAY && w != DayOfWeek.SUNDAY && !off.contains(d);
         };
+    }
+
+    /** Whether the legal entity has a holiday calendar in force on the first and the last day of {@code year}. */
+    boolean hasHolidayCalendar(UUID legalEntityId, int year) {
+        return holidays.calendarFor(legalEntityId, null, LocalDate.of(year, 1, 1)).isPresent()
+                && holidays.calendarFor(legalEntityId, null, LocalDate.of(year, 12, 31)).isPresent();
     }
 
     /** Enough days around a calendar year for every boundary, deadline and pay date of its periods. */

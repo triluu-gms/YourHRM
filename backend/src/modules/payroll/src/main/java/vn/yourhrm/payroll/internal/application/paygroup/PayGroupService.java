@@ -9,7 +9,12 @@ import java.util.Objects;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import vn.yourhrm.core.api.LegalEntityBankAccounts;
+import vn.yourhrm.core.api.LegalEntityBankAccounts.BankAccount;
+import vn.yourhrm.core.api.WorkflowDefinitions;
+import vn.yourhrm.core.api.WorkflowDefinitions.Definition;
 import vn.yourhrm.payroll.api.PayrollPermissions;
+import vn.yourhrm.payroll.internal.application.PayrollProcessTypes;
 import vn.yourhrm.payroll.internal.domain.paygroup.PayGroupSpec;
 import vn.yourhrm.payroll.internal.domain.paygroup.StdDayMethod;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
@@ -34,7 +39,16 @@ import vn.yourhrm.shared.common.error.ApiException;
  * <li>Once a calendar is published, the standard-day method only changes through {@link #changeStdDayMethod} with an
  * effective date (US-PAY-020: effective-dated; earlier periods keep theirs).</li>
  * </ul>
- * Payer account and approval flow are soft references, not checked against Core (no Core read API for them yet).
+ * The payer account and the approval flow are soft references into Core, checked when they are set or changed (and
+ * the account again when the legal entity changes), 422 otherwise:
+ * <ul>
+ * <li>the payer account must exist, belong to the group's legal entity, be ACTIVE and have the purpose SALARY or
+ * GENERAL ({@code payer-bank-account-not-found | -other-legal-entity | -inactive | -purpose});</li>
+ * <li>the approval flow must be a workflow definition of {@code pay.RUN_APPROVAL}, ACTIVE with a published version
+ * that has not ended ({@code approval-flow-not-found | approval-flow-wrong-process-type | approval-flow-not-usable}).
+ * </li>
+ * </ul>
+ * A later deactivation in Core does not touch the saved group; the payroll run checks again when it uses them.
  * Data scope: the group's legal entity. Every change is row-audited (BR-PAY-121).
  */
 @Service
@@ -58,11 +72,16 @@ public class PayGroupService {
     private final PayGroupStore store;
     private final PayCalendarService calendars;
     private final AuthorizationService authz;
+    private final LegalEntityBankAccounts bankAccounts;
+    private final WorkflowDefinitions workflows;
 
-    public PayGroupService(PayGroupStore store, PayCalendarService calendars, AuthorizationService authz) {
+    public PayGroupService(PayGroupStore store, PayCalendarService calendars, AuthorizationService authz,
+            LegalEntityBankAccounts bankAccounts, WorkflowDefinitions workflows) {
         this.store = store;
         this.calendars = calendars;
         this.authz = authz;
+        this.bankAccounts = bankAccounts;
+        this.workflows = workflows;
     }
 
     @PayTransactional(readOnly = true)
@@ -89,6 +108,7 @@ public class PayGroupService {
     public PayGroupView create(PayGroupSpec.Input in) {
         PayGroupSpec spec = PayGroupSpec.of(in);
         checkScope(spec.legalEntityId());
+        checkReferences(spec, null);
         return view(store.group(store.insertGroup(spec)).orElseThrow());
     }
 
@@ -110,6 +130,7 @@ public class PayGroupService {
         if (!"ACTIVE".equals(st) && !"INACTIVE".equals(st)) {
             throw ApiException.unprocessable("invalid-status", "The status is ACTIVE or INACTIVE");
         }
+        checkReferences(spec, current.spec());
         boolean published = store.hasPublishedCalendar(id);
         if (published && !spec.sameStructure(current.spec())) {
             throw ApiException.conflict("pay-group-structure-locked", "The legal entity, frequency and period start"
@@ -159,6 +180,41 @@ public class PayGroupService {
                 in.periodStartDay(), in.attendanceCutoffDay(), in.otCutoffDay(), in.payDay(), in.payDayMonthOffset(),
                 in.attCloseOffsetWd(), in.approvalOffsetWd(), in.stdDayMethod(), in.stdDayValue(),
                 in.payerBankAccountId(), in.approvalFlowCode(), in.payslipTemplateCode(), in.confidential());
+    }
+
+    /** The Core references that are new or changed against {@code before} (null on create). */
+    private void checkReferences(PayGroupSpec spec, PayGroupSpec before) {
+        UUID account = spec.payerBankAccountId();
+        if (account != null && (before == null || !account.equals(before.payerBankAccountId())
+                || !spec.legalEntityId().equals(before.legalEntityId()))) {
+            BankAccount a = bankAccounts.find(account).orElseThrow(() -> ApiException.unprocessable(
+                    "payer-bank-account-not-found", "The payer account is not a bank account of a legal entity"));
+            if (!a.legalEntityId().equals(spec.legalEntityId())) {
+                throw ApiException.unprocessable("payer-bank-account-other-legal-entity",
+                        "The payer account belongs to another legal entity");
+            }
+            if (!a.active()) {
+                throw ApiException.unprocessable("payer-bank-account-inactive", "The payer account is inactive");
+            }
+            if (!LegalEntityBankAccounts.SALARY.equals(a.purpose())
+                    && !LegalEntityBankAccounts.GENERAL.equals(a.purpose())) {
+                throw ApiException.unprocessable("payer-bank-account-purpose",
+                        "The payer account must be a salary or general account, not " + a.purpose());
+            }
+        }
+        String flow = spec.approvalFlowCode();
+        if (flow != null && (before == null || !flow.equals(before.approvalFlowCode()))) {
+            Definition d = workflows.find(flow).orElseThrow(() -> ApiException.unprocessable(
+                    "approval-flow-not-found", "There is no workflow definition " + flow));
+            if (!PayrollProcessTypes.RUN_APPROVAL.equals(d.processTypeCode())) {
+                throw ApiException.unprocessable("approval-flow-wrong-process-type", "Workflow definition " + flow
+                        + " approves " + d.processTypeCode() + ", not " + PayrollProcessTypes.RUN_APPROVAL);
+            }
+            if (!d.usable()) {
+                throw ApiException.unprocessable("approval-flow-not-usable", "Workflow definition " + flow
+                        + " is inactive or has no published version in force");
+            }
+        }
     }
 
     private static void checkVersion(GroupRow g, Integer version) {

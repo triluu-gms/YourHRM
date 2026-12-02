@@ -66,6 +66,12 @@ public class StructureStore {
                 .param("t", tenant()).param("id", id).query(StructureStore::row).optional();
     }
 
+    /** Serialises activations of the tenant's structures (decision P6-01 check). */
+    public void lockActivations() {
+        db.jdbc().sql("select pg_advisory_xact_lock(hashtextextended('pay.salary_structure:' || cast(:t as text), 0))")
+                .param("t", tenant()).query((rs, n) -> 1).single();
+    }
+
     /** ACTIVE structures in force on {@code asOf}. */
     public List<StructureRow> activeOn(LocalDate asOf) {
         return db.jdbc().sql(COLUMNS + " " + """

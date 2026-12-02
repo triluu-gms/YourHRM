@@ -56,6 +56,25 @@ class StructureRulesTest {
     }
 
     @Test
+    void samePriorityStructuresThatCanApplyToOneEmployeeConflict() {
+        Candidate le = candidate("LE_ONLY", 100, new Criteria(LE, null, null, null, null, null));
+        Candidate grade = candidate("LE_GRADE", 100, new Criteria(LE, GRADE, null, null, null, null));
+        Candidate other = candidate("OTHER", 100, new Criteria(OTHER_LE, GRADE, null, null, null, null));
+        Candidate urgent = candidate("URGENT", 50, new Criteria(LE, null, null, null, null, null));
+        // decision P6-01: a null criterion matches anything, so LE_ONLY and LE_GRADE can both apply
+        assertThat(StructureRules.priorityConflict(grade.id(), grade.spec(), List.of(le, grade, other, urgent)))
+                .map(c -> c.spec().code()).contains("LE_ONLY");
+        assertThat(StructureRules.priorityConflict(other.id(), other.spec(), List.of(other, urgent))).isEmpty();
+        // validity that does not overlap never conflicts (end dates exclusive)
+        Candidate later = new Candidate(UUID.randomUUID(), StructureRules.structure("LATER", "x",
+                new Criteria(LE, null, null, null, null, null), 100, LocalDate.of(2028, 1, 1), null));
+        Candidate earlier = new Candidate(UUID.randomUUID(), StructureRules.structure("EARLIER", "x", null, 100,
+                LocalDate.of(2027, 1, 1), LocalDate.of(2028, 1, 1)));
+        assertThat(StructureRules.priorityConflict(later.id(), later.spec(), List.of(earlier))).isEmpty();
+        assertThat(StructureRules.priorityConflict(later.id(), later.spec(), List.of(le))).isPresent();
+    }
+
+    @Test
     void datesBoundTheMatch() {
         Candidate later = new Candidate(UUID.randomUUID(), StructureRules.structure("LATER", "x", null, 1,
                 LocalDate.of(2027, 4, 1), null));

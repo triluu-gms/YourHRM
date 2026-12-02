@@ -26,8 +26,10 @@ import vn.yourhrm.shared.common.time.BusinessClock;
 /**
  * Salary structures (BR-PAY-007, US-PAY-014): lines with default amounts or formula overrides, matched to employees
  * by legal entity, grade, employee category, worker category, contract type and pay group, resolved by priority (rules
- * in {@link StructureRules}). Lifecycle DRAFT → ACTIVE → INACTIVE; only ACTIVE structures resolve. Lines can change
- * at any time: a payroll run freezes what it used in its config snapshot.
+ * in {@link StructureRules}). Lifecycle DRAFT → ACTIVE → INACTIVE; only ACTIVE structures resolve. Two ACTIVE
+ * structures with the same priority that could apply to one employee on one day are refused (409
+ * {@code structure-priority-conflict}, decision P6-01), on activation and on a change of an active structure. Lines can
+ * change at any time: a payroll run freezes what it used in its config snapshot (decision P6-02, with the run stories).
  *
  * <p>Per-employee resolution reads the employee's attributes on the date from People ({@link EmployeeDirectory}, in
  * the caller's {@code hr.employee.view} scope) and the pay group from Payroll's own assignment.
@@ -99,7 +101,11 @@ public class SalaryStructureService {
         if (in.code() != null && !in.code().strip().equalsIgnoreCase(current.spec().code())) {
             throw ApiException.unprocessable("structure-code-immutable", "The structure code never changes");
         }
-        store.update(id, spec(in, current.spec().code()), current.status(), current.version());
+        StructureSpec spec = spec(in, current.spec().code());
+        if ("ACTIVE".equals(current.status())) {
+            checkNoPriorityConflict(id, spec);
+        }
+        store.update(id, spec, current.status(), current.version());
         return get(id);
     }
 
@@ -141,8 +147,22 @@ public class SalaryStructureService {
         if ("ACTIVE".equals(st) && store.lines(id).isEmpty()) {
             throw ApiException.conflict("structure-without-lines", "Add at least one line before activating");
         }
+        if ("ACTIVE".equals(st)) {
+            checkNoPriorityConflict(id, current.spec());
+        }
         store.update(id, current.spec(), st, current.version());
         return get(id);
+    }
+
+    private void checkNoPriorityConflict(UUID id, StructureSpec spec) {
+        store.lockActivations();
+        List<Candidate> active = store.structures("ACTIVE").stream().map(r -> new Candidate(r.id(), r.spec()))
+                .toList();
+        StructureRules.priorityConflict(id, spec, active).ifPresent(c -> {
+            throw ApiException.conflict("structure-priority-conflict", "Structure " + c.spec().code()
+                    + " has the same priority " + spec.priority() + " and can apply to the same employees on the"
+                    + " same days; change the priority, the criteria or the dates");
+        });
     }
 
     /** The structure that applies to explicit criteria on {@code asOf}. */
