@@ -2873,8 +2873,11 @@ GRANT SELECT, INSERT ON
 TO yhrm_app_pay;
 -- DELETE: DRAFT discards, chunk rewrite (run_employee cascades to result_line / pit_withholding /
 -- cost_allocation), projection re-sync, regenerated declaration lines, import rollback of OPENING rows
--- (until the first run is calculated, ADR-0037). Further restricted by the triggers above.
+-- (until the first run is calculated, ADR-0037), periods of a DRAFT pay calendar when it is
+-- regenerated (US-PAY-019; the service never deletes a period of a PUBLISHED calendar).
+-- Further restricted by the triggers above.
 GRANT DELETE ON
+  pay.pay_period,
   pay.pay_group_rule, pay.pay_group_assignment, pay.structure_line, pay.variable_input, pay.input_batch,
   pay.ext_hr_salary, pay.ext_hr_bank_split, pay.ext_hr_dependant_count, pay.ext_hr_insurance_participation,
   pay.ext_att_result, pay.formula_version, pay.component_version, pay.lookup_table_version, pay.lookup_row,

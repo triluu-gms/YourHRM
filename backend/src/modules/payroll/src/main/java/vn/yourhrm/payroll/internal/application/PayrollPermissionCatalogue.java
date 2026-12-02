@@ -1,5 +1,6 @@
 package vn.yourhrm.payroll.internal.application;
 
+import static vn.yourhrm.shared.auth.api.PermissionAction.EXECUTE;
 import static vn.yourhrm.shared.auth.api.PermissionAction.UPDATE;
 import static vn.yourhrm.shared.auth.api.PermissionAction.VIEW;
 import static vn.yourhrm.shared.auth.api.PermissionDefinition.of;
@@ -29,6 +30,12 @@ class PayrollPermissionCatalogue implements PermissionCatalogue {
                 of(PayrollPermissions.FORMULA_VIEW, VIEW, "Xem công thức và bảng tra cứu",
                         "View formulas and lookup tables"),
                 of(PayrollPermissions.FORMULA_UPDATE, UPDATE, "Cấu hình công thức và bảng tra cứu",
-                        "Configure formulas and lookup tables"));
+                        "Configure formulas and lookup tables"),
+                of(PayrollPermissions.PAYGROUP_VIEW, VIEW, "Xem nhóm trả lương và lịch trả lương",
+                        "View pay groups and pay calendars"),
+                of(PayrollPermissions.PAYGROUP_UPDATE, UPDATE, "Cấu hình nhóm trả lương và phương pháp ngày công chuẩn",
+                        "Configure pay groups and the standard-day method"),
+                of(PayrollPermissions.CALENDAR_PUBLISH, EXECUTE, "Lập và công bố lịch trả lương",
+                        "Generate and publish pay calendars"));
     }
 }
