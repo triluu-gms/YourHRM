@@ -48,6 +48,15 @@ public final class PayrollPermissions {
      */
     public static final String SIMULATION_RUN = "pay.simulation.run";
 
+    /** See the SI contribution history and years of contribution of employees (US-PAY-064): amounts, P2. */
+    public static final String SI_VIEW = "pay.si.view";
+
+    /** Adjust the SI contribution history and load its opening balance (US-PAY-064, ADR-0037). */
+    public static final String SI_UPDATE = "pay.si.update";
+
+    /** Prepare, export and reconcile the VSS declarations D02-LT / TK1-TS / C12-TS (BR-PAY-047). */
+    public static final String SI_DECLARATION = "pay.si.declaration";
+
     /** See the variable inputs of a period (BR-PAY-029, US-PAY-052): amounts, P2. */
     public static final String INPUT_VIEW = "pay.input.view";
 
