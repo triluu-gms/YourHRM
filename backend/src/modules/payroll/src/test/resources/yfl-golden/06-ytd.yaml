@@ -1,0 +1,17 @@
+name: Year-to-date balances (YTD)
+context:
+  elements: {ALLOW_UNIFORM: 3000000}
+  params: {pit.uniform_cap_year: 5000000}
+  ytd: {UNIFORM_EXEMPT_YTD: 4000000}
+cases:
+  - name: remaining yearly exemption of the uniform allowance (BR-PAY-003, example cap)
+    formula: MAX(0, MIN(ALLOW_UNIFORM, PARAM("pit.uniform_cap_year") - YTD("UNIFORM_EXEMPT_YTD")))
+    expect: 1000000
+  - name: a statutory total with no balance yet is 0
+    formula: YTD("GROSS")
+    expect: 0
+  - name: a component's own year-to-date
+    formula: YTD("ALLOW_UNIFORM")
+    expect: 0
+  - formula: YTD("NOT_A_BALANCE")
+    expectCompileError: YFL-REF-002

@@ -1,6 +1,7 @@
 package vn.yourhrm.attendance.internal.application;
 
 import static vn.yourhrm.shared.auth.api.PermissionAction.CREATE;
+import static vn.yourhrm.shared.auth.api.PermissionAction.EXPORT;
 import static vn.yourhrm.shared.auth.api.PermissionAction.IMPORT;
 import static vn.yourhrm.shared.auth.api.PermissionAction.UPDATE;
 import static vn.yourhrm.shared.auth.api.PermissionAction.VIEW;
@@ -48,6 +49,10 @@ class AttendancePermissionCatalogue implements PermissionCatalogue {
                         "Edit and recalculate timesheets"),
                 of(AttendancePermissions.TIMESHEET_CORRECTION_REQUEST, CREATE, "Gửi yêu cầu điều chỉnh chấm công",
                         "Request attendance corrections"),
+                of(AttendancePermissions.MENSTRUAL_BREAK_DECLARE, CREATE, "Khai báo ngày nghỉ hành kinh có hưởng lương",
+                        "Declare menstrual paid break days"),
+                of(AttendancePermissions.MENSTRUAL_BREAK_VIEW, VIEW, "Xem khai báo nghỉ hành kinh",
+                        "View menstrual break declarations").asSensitive(),
                 of(AttendancePermissions.ATTENDANCE_CODE_VIEW, VIEW, "Xem ký hiệu chấm công",
                         "View attendance codes"),
                 of(AttendancePermissions.ATTENDANCE_CODE_UPDATE, UPDATE, "Cấu hình ký hiệu chấm công",
@@ -93,6 +98,8 @@ class AttendancePermissionCatalogue implements PermissionCatalogue {
                 of(AttendancePermissions.TIMESHEET_IMPORT, IMPORT, "Import bảng công ngày", "Import daily timesheets"),
                 of(AttendancePermissions.RESULT_IMPORT, IMPORT, "Import kết quả chấm công kỳ",
                         "Import the attendance result"),
-                of(AttendancePermissions.JOB_RUN, UPDATE, "Chạy job đêm của chấm công", "Run the T&A nightly job"));
+                of(AttendancePermissions.JOB_RUN, UPDATE, "Chạy job đêm của chấm công", "Run the T&A nightly job"),
+                of(AttendancePermissions.REPORT_EXPORT, EXPORT, "Xuất báo cáo chấm công ra Excel",
+                        "Export T&A reports to Excel"));
     }
 }

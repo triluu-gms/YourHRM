@@ -1,0 +1,22 @@
+name: Other pay components (ELEMENT and bare codes)
+context:
+  elements: {BASIC: 10000000, ALLOW_LUNCH: 730000}
+  components: [ALLOW_PHONE]
+cases:
+  - formula: BASIC + ALLOW_LUNCH
+    expect: 10730000
+    dependencies: [ELEMENT:ALLOW_LUNCH, ELEMENT:BASIC]
+  - formula: ELEMENT("BASIC") * 2
+    expect: 20000000
+  - name: codes are case-insensitive
+    formula: basic * 2
+    expect: 20000000
+  - name: a component not in the employee's structure is 0
+    formula: ALLOW_PHONE
+    expect: 0
+  - name: an unknown component is refused when the formula is saved
+    formula: BASIC + BONUS_X
+    expectCompileError: YFL-REF-002
+  - name: the code must be literal text
+    formula: ELEMENT("BAS" & "IC")
+    expectCompileError: YFL-TYP-004

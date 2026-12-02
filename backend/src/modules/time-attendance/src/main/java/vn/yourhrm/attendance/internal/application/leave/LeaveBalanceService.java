@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -19,11 +20,17 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.attendance.api.AttendancePermissions;
+import vn.yourhrm.attendance.api.LeaveEncashmentFlagged;
 import vn.yourhrm.attendance.api.LeaveSettlements;
+import vn.yourhrm.attendance.internal.application.timesheet.LockedDayChangeSink;
+import vn.yourhrm.attendance.internal.application.approval.ApprovalCatalogues;
 import vn.yourhrm.attendance.internal.domain.leave.LeaveRules;
 import vn.yourhrm.attendance.internal.domain.leave.LeaveRules.YearEndSplit;
 import vn.yourhrm.attendance.internal.infra.AttDb;
+import vn.yourhrm.attendance.internal.infra.AttOutbox;
 import vn.yourhrm.attendance.internal.infra.AttTransactional;
+import vn.yourhrm.attendance.internal.infra.approval.ChangeRequestStore;
+import vn.yourhrm.attendance.internal.infra.approval.ChangeRequestStore.ChangeRequest;
 import vn.yourhrm.attendance.internal.infra.leave.LeaveStore;
 import vn.yourhrm.attendance.internal.infra.leave.LeaveStore.EmploymentFacts;
 import vn.yourhrm.attendance.internal.infra.leave.LeaveStore.LedgerRow;
@@ -38,7 +45,10 @@ import vn.yourhrm.core.api.AuditLog.BusinessAction;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
 import vn.yourhrm.shared.auth.api.AuthorizationTarget;
 import vn.yourhrm.shared.common.error.ApiException;
+import vn.yourhrm.shared.common.tenancy.TenantContext;
 import vn.yourhrm.shared.common.time.BusinessClock;
+import vn.yourhrm.shared.workflow.api.WorkflowService;
+import vn.yourhrm.shared.workflow.api.WorkflowService.StartRequest;
 
 /**
  * Leave balances (BR-ATT-058, 060, 067, 068). The balance of an employment × type × leave year is the sum of its ledger
@@ -47,9 +57,12 @@ import vn.yourhrm.shared.common.time.BusinessClock;
  *   <li><b>accrual</b> (monthly, or granted up front for the year / prorated), with the ND145 half-month rule and the
  *       seniority steps; idempotent per employment × type × month;</li>
  *   <li><b>year end</b>: carry over up to the policy's maximum with an expiry date; the remainder expires, is encashed
- *       or is flagged by policy; carried days unused at their expiry expire (taken days consume carried days
- *       first);</li>
- *   <li><b>adjustments</b> by HR with a mandatory reason;</li>
+ *       or is flagged by policy; carried days unused at their expiry follow the same policy action (taken days
+ *       consume carried days first). Encashed and flagged days are handed to Payroll (ATT-P-06):
+ *       {@code att.LeaveEncashmentFlagged}, and encashed days as LEAVE_ENCASH_DAYS of the Attendance Result;</li>
+ *   <li><b>adjustments</b> by HR with a mandatory reason; when the legal entity requires an approval
+ *       ({@code att.leave_adjust_approval}, ATT-P-11) the adjustment is a request in Core's workflow
+ *       ({@code att.BALANCE_ADJUST}) and the ADJUST row is written on the final approval;</li>
  *   <li><b>termination settlement</b>: the year's entitlement prorated to the last working day, the days still owed
  *       (encashed) or taken in advance (to recover), published to Payroll / People through {@link LeaveSettlements}.</li>
  * </ul>
@@ -70,6 +83,14 @@ public class LeaveBalanceService implements LeaveSettlements {
     public record AdjustInput(UUID leaveTypeId, Integer leaveYear, BigDecimal quantity, String reason) {
     }
 
+    /**
+     * @param outcome           ADJUSTED (the row is written) or APPROVAL_REQUESTED (it waits for the workflow)
+     * @param row               the ADJUST ledger row when ADJUSTED, else null
+     * @param approvalRequestId the {@code att.change_request} when APPROVAL_REQUESTED, else null
+     */
+    public record AdjustOutcome(String outcome, LedgerRow row, UUID approvalRequestId) {
+    }
+
     public record RunSummary(String run, int employments, int written, int skipped, List<String> flagged,
             Map<UUID, String> failures) {
     }
@@ -81,10 +102,19 @@ public class LeaveBalanceService implements LeaveSettlements {
     private final AuditLog audit;
     private final BusinessClock clock;
     private final TransactionTemplate perEmployment;
+    private final AttOutbox outbox;
+    private final ObjectProvider<LockedDayChangeSink> closedDaySinks;
+    private final ChangeRequestStore changeRequests;
+    private final ApprovalCatalogues approvals;
+    private final WorkflowService workflow;
 
     public LeaveBalanceService(LeaveStore store, PunchStore punches, LeaveEntitlements entitlements,
             AuthorizationService authz, AuditLog audit, BusinessClock clock,
-            @Qualifier(AttDb.TX) PlatformTransactionManager attTm) {
+            @Qualifier(AttDb.TX) PlatformTransactionManager attTm, AttOutbox outbox,
+            ObjectProvider<LockedDayChangeSink> closedDaySinks, ChangeRequestStore changeRequests,
+            ApprovalCatalogues approvals, WorkflowService workflow) {
+        this.outbox = outbox;
+        this.closedDaySinks = closedDaySinks;
         this.store = store;
         this.punches = punches;
         this.entitlements = entitlements;
@@ -93,6 +123,9 @@ public class LeaveBalanceService implements LeaveSettlements {
         this.clock = clock;
         this.perEmployment = new TransactionTemplate(attTm);
         this.perEmployment.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.changeRequests = changeRequests;
+        this.approvals = approvals;
+        this.workflow = workflow;
     }
 
     // ------------------------------------------------------------------------------------------- balances
@@ -154,9 +187,87 @@ public class LeaveBalanceService implements LeaveSettlements {
         return store.ledger(employmentId, leaveTypeId, leaveYear);
     }
 
-    /** A manual movement with a mandatory reason (BR-ATT-068). */
+    /** A manual movement with a mandatory reason (BR-ATT-068), written at once (no approval). */
     @AttTransactional
     public LedgerRow adjust(UUID employmentId, AdjustInput in) {
+        Adjustment a = checkAdjust(employmentId, in);
+        return writeAdjust(a);
+    }
+
+    /**
+     * A manual movement with a mandatory reason (BR-ATT-068): written at once, or, when the legal entity requires an
+     * approval ({@code att.leave_adjust_approval}, ATT-P-11), filed as an {@code att.BALANCE_ADJUST} request whose
+     * ADJUST row is written on the final approval ({@link #applyAdjustOutcome}).
+     */
+    @AttTransactional
+    public AdjustOutcome adjustOrRequest(UUID employmentId, AdjustInput in) {
+        Adjustment a = checkAdjust(employmentId, in);
+        if (!approvals.required(ApprovalCatalogues.SETTING_ADJUST_APPROVAL, a.legalEntityId())) {
+            return new AdjustOutcome("ADJUSTED", writeAdjust(a), null);
+        }
+        UUID requestId = changeRequests.insertAdjust(employmentId, a.legalEntityId(), a.orgUnitId(), a.type().id(),
+                a.year(), a.quantity(), a.reason());
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("leaveType", a.type().data().code());
+        summary.put("leaveYear", a.year());
+        summary.put("quantity", a.quantity());
+        summary.put("reason", a.reason());
+        var started = workflow.start(new StartRequest(ApprovalCatalogues.PROCESS_BALANCE_ADJUST,
+                ApprovalCatalogues.SUBJECT_CHANGE_REQUEST, requestId, 0, "att-balance-adjust-" + requestId, null,
+                punches.personOf(employmentId).orElse(null), a.legalEntityId(), a.orgUnitId(), null, null, summary,
+                Map.of("leaveType", a.type().data().code(), "quantity", a.quantity()), Map.of()));
+        changeRequests.setWorkflow(requestId, started.instanceId());
+        audit.record(new BusinessAction("ADJUST_APPROVAL_REQUEST", "att", "leave_balance", employmentId,
+                a.legalEntityId(), Map.of("leaveType", a.type().data().code(), "leaveYear", String.valueOf(a.year()),
+                        "quantity", a.quantity().toPlainString(), "changeRequestId", requestId.toString())));
+        if ("APPROVED".equals(started.status())) { // every step skipped
+            applyAdjustOutcome(requestId, "APPROVED", null);
+            ChangeRequest r = changeRequests.find(requestId).orElseThrow();
+            if ("APPLIED".equals(r.status())) {
+                return new AdjustOutcome("ADJUSTED", store.ledger(employmentId, a.type().id(), a.year()).getLast(),
+                        requestId);
+            }
+        }
+        return new AdjustOutcome("APPROVAL_REQUESTED", null, requestId);
+    }
+
+    /**
+     * The final outcome of an {@code att.BALANCE_ADJUST} approval (workflow listener; idempotent). APPROVED writes the
+     * ADJUST row requested (no new permission check: the approval is the authority); a leave type that no longer
+     * tracks a balance or an employment that left T&amp;A's projection is NOT_APPLIED.
+     */
+    @AttTransactional
+    public Map<String, Object> applyAdjustOutcome(UUID requestId, String outcome, UUID decidedBy) {
+        ChangeRequest r = changeRequests.find(requestId)
+                .orElseThrow(() -> ApiException.notFound("Change request", requestId));
+        if (!"PENDING".equals(r.status()) || !ChangeRequestStore.BALANCE_ADJUST.equals(r.requestType())) {
+            return Map.of("status", r.status());
+        }
+        if (!"APPROVED".equals(outcome)) {
+            String status = "REJECTED".equals(outcome) ? "REJECTED" : "CANCELLED";
+            changeRequests.decide(r.id(), status, decidedBy, null, null);
+            return Map.of("status", status);
+        }
+        Optional<TypeRow> type = store.type(r.leaveTypeId()).filter(x -> x.data().tracksBalance());
+        LocalDate today = clock.today();
+        Optional<PunchStore.Placement> where = punches.placement(r.employmentId(), today);
+        if (type.isEmpty() || where.isEmpty() || store.employment(r.employmentId(), today).isEmpty()) {
+            String why = type.isEmpty() ? "leave-type-not-tracked" : "employment-unknown";
+            changeRequests.decide(r.id(), "NOT_APPLIED", decidedBy, why, null);
+            return Map.of("status", "NOT_APPLIED", "reason", why);
+        }
+        LedgerRow row = writeAdjust(new Adjustment(r.employmentId(), where.get().legalEntityId(),
+                where.get().orgUnitId(), type.get(), r.leaveYear(), r.quantity(), r.reason()));
+        changeRequests.decide(r.id(), "APPLIED", decidedBy, "ADJUSTED", row.id());
+        return Map.of("status", "APPLIED", "ledgerTxnId", row.id().toString());
+    }
+
+    /** A validated adjustment (BR-ATT-068). */
+    private record Adjustment(UUID employmentId, UUID legalEntityId, UUID orgUnitId, TypeRow type, int year,
+            BigDecimal quantity, String reason) {
+    }
+
+    private Adjustment checkAdjust(UUID employmentId, AdjustInput in) {
         String reason = LeaveInputs.text(in.reason());
         if (reason == null) {
             throw invalid("reason-required", "A reason is required for a balance adjustment (BR-ATT-068)");
@@ -172,12 +283,18 @@ public class LeaveBalanceService implements LeaveSettlements {
         EmploymentFacts facts = store.employment(employmentId, today)
                 .orElseThrow(() -> ApiException.notFound("Employment", employmentId));
         int year = in.leaveYear() != null ? in.leaveYear() : LeaveRules.leaveYearOf(today, startMonth(t, facts, today));
-        store.insertTxn(new NewTxn(employmentId, where.legalEntityId(), where.orgUnitId(), t.id(), t.data().code(),
-                year, "ADJUST", in.quantity(), today, null, null, null, "ADMIN", null, reason, null, "APP"));
-        audit.record(new BusinessAction("ADJUST", "att", "leave_balance", employmentId, where.legalEntityId(),
-                Map.of("leaveType", t.data().code(), "leaveYear", String.valueOf(year), "quantity",
-                        in.quantity().toPlainString())));
-        List<LedgerRow> rows = store.ledger(employmentId, t.id(), year);
+        return new Adjustment(employmentId, where.legalEntityId(), where.orgUnitId(), t, year, in.quantity(), reason);
+    }
+
+    private LedgerRow writeAdjust(Adjustment a) {
+        TypeRow t = a.type();
+        store.insertTxn(new NewTxn(a.employmentId(), a.legalEntityId(), a.orgUnitId(), t.id(), t.data().code(),
+                a.year(), "ADJUST", a.quantity(), clock.today(), null, null, null, "ADMIN", null, a.reason(), null,
+                "APP"));
+        audit.record(new BusinessAction("ADJUST", "att", "leave_balance", a.employmentId(), a.legalEntityId(),
+                Map.of("leaveType", t.data().code(), "leaveYear", String.valueOf(a.year()), "quantity",
+                        a.quantity().toPlainString())));
+        List<LedgerRow> rows = store.ledger(a.employmentId(), t.id(), a.year());
         return rows.getLast();
     }
 
@@ -350,12 +467,15 @@ public class LeaveBalanceService implements LeaveSettlements {
             String action = p == null ? "FORFEIT" : p.expiryAction();
             switch (action) {
                 case "ENCASH" -> {
-                    store.insertTxn(txn(f, t, year, "ENCASH", split.remainder().negate(), ye, null, "CARRY_RUN", null,
-                            "Unused days above the carry-over maximum, paid out"));
-                    n++;
+                    n += handOver(f, t, year, "YEAR_END", "ENCASH", split.remainder(), ye, "CARRY_RUN", null,
+                            "Unused days above the carry-over maximum, paid out (ATT-P-06)");
                 }
-                case "FLAG" -> flagged.add(employmentId + " " + t.data().code() + " " + year + ": "
-                        + split.remainder() + " days above the carry-over maximum");
+                case "FLAG" -> {
+                    n += handOver(f, t, year, "YEAR_END", "FLAG", split.remainder(), ye, "CARRY_RUN", null,
+                            "Unused days above the carry-over maximum, flagged for payout (ATT-P-06)");
+                    flagged.add(employmentId + " " + t.data().code() + " " + year + ": "
+                            + split.remainder() + " days above the carry-over maximum");
+                }
                 default -> {
                     store.insertTxn(txn(f, t, year, "EXPIRE", split.remainder().negate(), ye, null, "CARRY_RUN", null,
                             "Unused days above the carry-over maximum, forfeited"));
@@ -384,6 +504,7 @@ public class LeaveBalanceService implements LeaveSettlements {
         LocalDate d = asOf == null || asOf.isAfter(clock.today()) ? clock.today() : asOf;
         List<LedgerRow> rows = perEmployment.execute(s -> store.carriesToExpire(d, legalEntityId));
         int[] written = {0};
+        List<String> flagged = new ArrayList<>();
         Map<UUID, String> failures = new LinkedHashMap<>();
         for (LedgerRow c : rows) {
             each(c.employmentId(), failures, id -> {
@@ -392,15 +513,63 @@ public class LeaveBalanceService implements LeaveSettlements {
                 if (rest.signum() > 0) {
                     EmploymentFacts f = store.employment(id, c.expiresOn()).orElseThrow();
                     TypeRow t = store.type(c.leaveTypeId()).orElseThrow();
-                    if (store.insertTxn(txn(f, t, c.leaveYear(), "EXPIRE", rest.negate(), c.expiresOn(), null,
-                            "CARRY_EXPIRY", c.id(), "Carried days not taken by " + c.expiresOn()))) {
-                        written[0]++;
+                    // the expiry action of the policy in force at the expiry (ATT-P-06), FORFEIT without a policy
+                    String action = policy(t, f, c.expiresOn()).map(PolicyData::expiryAction).orElse("FORFEIT");
+                    String why = "Carried days not taken by " + c.expiresOn();
+                    switch (action) {
+                        case "ENCASH" -> written[0] += handOver(f, t, c.leaveYear(), "CARRY_EXPIRY", "ENCASH", rest,
+                                c.expiresOn(), "CARRY_EXPIRY", c.id(), why + ", paid out (ATT-P-06)");
+                        case "FLAG" -> {
+                            written[0] += handOver(f, t, c.leaveYear(), "CARRY_EXPIRY", "FLAG", rest, c.expiresOn(),
+                                    "CARRY_EXPIRY", c.id(), why + ", flagged for payout (ATT-P-06)");
+                            flagged.add(id + " " + t.data().code() + " " + c.leaveYear() + ": " + rest
+                                    + " carried days expired on " + c.expiresOn());
+                        }
+                        default -> {
+                            if (store.insertTxn(txn(f, t, c.leaveYear(), "EXPIRE", rest.negate(), c.expiresOn(),
+                                    null, "CARRY_EXPIRY", c.id(), why))) {
+                                written[0]++;
+                            }
+                        }
                     }
                 }
             });
         }
-        return new RunSummary("CARRY_EXPIRY " + d, rows.size(), written[0], rows.size() - written[0], List.of(),
+        return new RunSummary("CARRY_EXPIRY " + d, rows.size(), written[0], rows.size() - written[0], flagged,
                 failures);
+    }
+
+    /**
+     * Hands leftover days to Payroll (ATT-P-06): ENCASH writes the ENCASH ledger row (the days then travel as
+     * LEAVE_ENCASH_DAYS in the Attendance Result of the period covering {@code date}); FLAG writes a zero-quantity
+     * ADJUST marker (the days stay on the balance for a decision; the marker makes the run idempotent). Both publish
+     * {@code att.LeaveEncashmentFlagged} in the same transaction. When the period covering {@code date} is already
+     * CLOSED / LOCKED, an ENCASH records a retro request so the next close carries it as a delta (BR-ATT-071).
+     *
+     * @return the number of ledger rows written (0 when an idempotency index refused it)
+     */
+    private int handOver(EmploymentFacts f, TypeRow t, int year, String run, String outcome, BigDecimal days,
+            LocalDate date, String refType, UUID refId, String reason) {
+        boolean encash = "ENCASH".equals(outcome);
+        Optional<UUID> id = store.insertTxnId(txn(f, t, year, encash ? "ENCASH" : "ADJUST",
+                encash ? days.negate() : BigDecimal.ZERO, date, null, refType, refId, reason));
+        if (id.isEmpty()) {
+            return 0;
+        }
+        boolean retro = false;
+        if (encash) {
+            Optional<UUID> closed = store.closedPeriodOf(f.employmentId(), date);
+            if (closed.isPresent()) {
+                retro = true;
+                closedDaySinks.orderedStream().forEach(s -> s.lockedDayChanged(f.employmentId(), closed.get(), date));
+            }
+        }
+        outbox.publish(new LeaveEncashmentFlagged(TenantContext.current().tenantId(), f.legalEntityId(),
+                f.employmentId(), t.id(), t.data().code(), year, run, outcome, days, date, id.get(), retro));
+        audit.record(new BusinessAction(encash ? "LEAVE_ENCASH" : "LEAVE_FLAG", "att", "leave_balance",
+                f.employmentId(), f.legalEntityId(), Map.of("leaveType", t.data().code(), "leaveYear",
+                        String.valueOf(year), "run", run, "days", days.toPlainString(), "date", date.toString())));
+        return 1;
     }
 
     // ------------------------------------------------------------------------------------------- settlement
@@ -470,8 +639,10 @@ public class LeaveBalanceService implements LeaveSettlements {
             }
             boolean finalised = store.hasRef(employmentId, t.id(), year, "TERMINATION");
             BigDecimal total = sums.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
-            // after finalisation the ENCASH row zeroed the owed days: report what was settled
-            BigDecimal remaining = finalised ? total.subtract(z(sums.get("ENCASH")))
+            // after finalisation the termination ENCASH row zeroed the owed days: report what was settled. Days paid
+            // out earlier by a carry-expiry run (ATT-P-06) are not part of it: they went to Payroll in their period.
+            BigDecimal remaining = finalised
+                    ? total.subtract(store.sumOf(employmentId, t.id(), year, "ENCASH", "TERMINATION"))
                     : total.add(prorationDelta(f, t, year));
             BigDecimal taken = z(sums.get("TAKE")).add(z(sums.get("CANCEL"))).negate();
             lines.add(new Line(t.id(), t.data().code(), year, remaining.add(taken), taken, remaining, finalised));

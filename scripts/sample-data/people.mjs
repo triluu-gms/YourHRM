@@ -3,7 +3,7 @@
 // separations and statutory reports. Some requests are deliberately LEFT PENDING so every inbox has work in it.
 import { execFileSync } from 'node:child_process';
 import { IDS, USERS } from './core.mjs';
-import { ApiError, TODAY, addDays, addMonths, client, section, step } from './lib.mjs';
+import { ApiError, TODAY, addDays, addMonths, client, section, step, workflowApprover } from './lib.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const SIGNATORY = { signatoryName: 'Nguyễn Văn Minh', signatoryTitle: 'Tổng Giám đốc' };
@@ -17,7 +17,7 @@ function nextMonday(minDays) {
 
 // key, family, middle, given, gender, birth, CCCD, SI no, LE, org unit, location, job, grade, hire date, contract,
 // base salary, manager key, ESS login
-const PEOPLE = [
+export const PEOPLE = [
   ['hung', 'Trần', 'Văn', 'Hùng', 'M', '1982-02-14', '001082004521', '0182004521', 'HQ', 'DEV-IT', 'HN-HO', 'DEPT_HEAD', 'G5', '2025-07-01', { contractTypeCode: 'INDEFINITE' }, 45_000_000, null, 'itManager'],
   ['mai', 'Lê', 'Thị', 'Mai', 'F', '1985-09-03', '001185007733', '0185007733', 'HQ', 'DEV-SALES', 'HN-HO', 'DEPT_HEAD', 'G5', '2025-07-01', { contractTypeCode: 'INDEFINITE' }, 40_000_000, null, 'salesManager'],
   ['thu', 'Phạm', 'Thị', 'Thu', 'F', '1990-11-21', '001190011876', '0190011876', 'HQ', 'DEV-HR', 'HN-HO', 'HR_SPEC', 'G3', '2025-07-01', { contractTypeCode: 'INDEFINITE' }, 28_000_000, null, 'hrAdmin'],
@@ -48,49 +48,20 @@ export async function seedPeople(owner, ctx, ownCore) {
   const LE = { HQ: IDS.leHQ, MFG: IDS.leMFG, SGN: ctx.leSGN };
   const emp = {};
 
-  /** The workflow instance of a submit response: a workflowInstanceId anywhere in it, else the requester's request
-   *  whose subject is the created record. */
-  async function instanceOf(r) {
-    const seen = [];
-    (function walk(o) {
-      if (!o || typeof o !== 'object') return;
-      if (typeof o.workflowInstanceId === 'string') seen.push(o.workflowInstanceId);
-      Object.values(o).forEach(walk);
-    })(r);
-    if (seen.length) return seen[0];
-    const ids = [];
-    (function walk(o) {
-      if (!o || typeof o !== 'object') return;
-      if (typeof o.id === 'string') ids.push(o.id);
-      Object.values(o).forEach(walk);
-    })(r);
-    const reqs = await owner.get('/core/workflow/requests', { size: 200 });
-    return (reqs.items ?? reqs).find((q) => ids.includes(q.subjectId))?.instanceId;
-  }
-
-  /** Approves every pending task of a submitted request, step after step, with whichever approver holds it. */
-  async function approveAll(submitResponse, { maxSteps = 4 } = {}) {
-    const instanceId = typeof submitResponse === 'string' ? submitResponse : await instanceOf(submitResponse);
-    if (!instanceId) throw new Error('no workflow instance found in ' + JSON.stringify(submitResponse).slice(0, 200));
-    for (let n = 0; n < maxSteps; n++) {
-      let acted = false;
-      for (const a of approvers) {
-        const tasks = await a.get('/core/workflow/tasks');
-        const t = (tasks.items ?? tasks).find((x) => x.instanceId === instanceId);
-        if (t) {
-          await a.post(`/core/workflow/tasks/${t.taskId}/actions`, { action: 'APPROVE', comment: 'Đồng ý (dữ liệu mẫu)' });
-          acted = true;
-          break;
-        }
-      }
-      if (!acted) return;
-    }
-  }
+  const approveAll = workflowApprover(owner, approvers);
   const evidence = async (path, extra = {}) => {
     const d = await owner.upload(path, extra);
     await sleep(2500); // dev storage reports the scan CLEAN ~1.5 s after the upload
     return d;
   };
+
+  // ------------------------------------------------------------------ payroll catalogue
+  // People accepts only the allowance codes Payroll defines (US-PAY-016): create the contract allowances (ALW_LUNCH,
+  // ALW_PHONE ...) from the PIT presets before any salary names them. Idempotent: existing components are kept.
+  section('Payroll: contract allowances (PIT presets)');
+  await step('allowance components from 2025-01-01', () => owner.post('/payroll/components/pit-exempt-presets', {
+    validFrom: '2025-01-01', companyCaps: { ALW_PHONE: 1_000_000 },
+  }));
 
   // ------------------------------------------------------------------ hires
   section('People: hires (submitted by the owner, approved by hr.admin)');

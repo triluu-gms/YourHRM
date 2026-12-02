@@ -57,6 +57,19 @@ public final class AttendancePermissions {
      */
     public static final String TIMESHEET_CORRECTION_REQUEST = "att.timesheet_correction.request";
 
+    /**
+     * Declare or withdraw a day of the paid menstrual break (BR-ATT-035, VN-16): granted with SELF scope to employees
+     * (ESS), wider to HR recording it on the worker's behalf. Also lets the worker read her own declarations. The
+     * declaration holds the date only (health-derived data, no reason).
+     */
+    public static final String MENSTRUAL_BREAK_DECLARE = "att.menstrual_break.declare";
+
+    /**
+     * Read the menstrual-break declarations of other employees (health-derived, ND13/2023): restricted to the HR / T&amp;A
+     * staff that must check the credited minutes; every read is audited. Managers do not need it.
+     */
+    public static final String MENSTRUAL_BREAK_VIEW = "att.menstrual_break.view";
+
     /** The attendance code catalogue: platform defaults and tenant codes with their payroll category (BR-ATT-033). */
     public static final String ATTENDANCE_CODE_VIEW = "att.attendance_code.view";
     public static final String ATTENDANCE_CODE_UPDATE = "att.attendance_code.update";
@@ -169,4 +182,12 @@ public final class AttendancePermissions {
 
     /** Run T&amp;A's nightly job by hand (partitions, review move, recalculation, leave runs, reconciliation). */
     public static final String JOB_RUN = "att.job.run";
+
+    /**
+     * Download the T&amp;A reports as Excel files (BRD 03 §8: R-01 timesheet grid, R-04 overtime summary, R-06 leave
+     * balances); every export is audited. The rows are still limited to the caller's scope of the report's own view
+     * permission ({@code att.timesheet.view}, {@code att.overtime.view}, {@code att.leave_balance.view}). The on-screen
+     * reports need only that view permission.
+     */
+    public static final String REPORT_EXPORT = "att.report.export";
 }

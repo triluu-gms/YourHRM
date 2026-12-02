@@ -88,4 +88,13 @@ public interface LegalParameters {
 
     /** The same lookup against a specific published pack version (used to diff two packs, BR-CORE-007). */
     Optional<MapEntry> mapEntry(String key, String rowKey, Scope scope, LocalDate asOf, long packVersion);
+
+    /**
+     * The keys defined on {@code asOf} for {@code scope} (pack and tenant overrides), sorted; used for formula
+     * autocomplete (BR-PAY-005, US-PAY-007). Optional for implementations: the default lists none, and a formula still
+     * checks a key with {@link #value}.
+     */
+    default java.util.SortedSet<String> keys(Scope scope, LocalDate asOf) {
+        return java.util.Collections.emptySortedSet();
+    }
 }

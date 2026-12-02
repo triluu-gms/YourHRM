@@ -1,0 +1,63 @@
+package vn.yourhrm.payroll.internal.domain.calc;
+
+import java.util.List;
+
+/**
+ * Legal Parameter Service keys the calculation kernel reads (ADR-0010/0025; BRD 04 §5; every value is
+ * {@code [verify-legal]} and comes from the published pack, never from code, NFR-PAY-007). Percentages are percent
+ * values (8 = 8%). Proposed names, to be confirmed with the pack authoring team like the other module keys.
+ */
+public final class PayrollLegalKeys {
+
+    /** Employee contribution rates by insurance type: {@code {"SI": 8, "HI": 1.5, "UI": 1}}. */
+    public static final String INSURANCE_EE_RATE = "INSURANCE.EE_RATE";
+    /** Employer contribution rates by type: {@code {"SI": 17, "HI": 3, "UI": 1, "OA_OD": 0.5}} (information lines). */
+    public static final String INSURANCE_ER_RATE = "INSURANCE.ER_RATE";
+    /** The reference level (mức tham chiếu / lương cơ sở) the SI and HI caps multiply. */
+    public static final String INSURANCE_REFERENCE_LEVEL = "INSURANCE.REFERENCE_LEVEL";
+    /**
+     * Cap multipliers by type: {@code {"SI": 20, "HI": 20, "UI": 20}}; SI / HI x the reference level, UI x the
+     * regional minimum wage of the workplace.
+     */
+    public static final String INSURANCE_CAP_MULTIPLIER = "INSURANCE.CAP_MULTIPLIER";
+    /** Working days without work and without pay in a month from which no SI / HI / UI is due (VN-18): 14. */
+    public static final String INSURANCE_EXEMPT_NONWORK_DAYS = "INSURANCE.EXEMPT_NONWORK_DAYS";
+
+    /** TNLĐ-BNN employer rates a legal entity may be granted, percent: {@code [0.5, 0.3]} (BR-PAY-045). */
+    public static final String INSURANCE_OA_OD_ALLOWED_PCT = "INSURANCE.OA_OD_ALLOWED_PCT";
+    /** KPCĐ, employer, percent of the SI salary fund: 2 (BR-PAY-046). */
+    public static final String TRADE_UNION_ER_RATE = "TRADE_UNION.ER_RATE";
+    /** Union dues of members, percent of the SI salary: 1. */
+    public static final String TRADE_UNION_EE_RATE = "TRADE_UNION.EE_RATE";
+    /** Cap of the dues, percent of the reference level: 10. */
+    public static final String TRADE_UNION_EE_CAP_REFERENCE_PCT = "TRADE_UNION.EE_CAP_REFERENCE_PCT";
+
+    /** Monthly progressive schedule of residents: {@code [{"upTo": 10000000, "rate": 5}, ..., {"upTo": null, ...}]}. */
+    public static final String PIT_BRACKETS = "PIT.BRACKETS";
+    /** Monthly self deduction (giảm trừ bản thân). */
+    public static final String PIT_DEDUCTION_SELF = "PIT.DEDUCTION.SELF";
+    /** Monthly deduction per registered dependant. */
+    public static final String PIT_DEDUCTION_DEPENDANT = "PIT.DEDUCTION.DEPENDANT";
+    /** Flat rate of non-residents (BR-PAY-053): 20. */
+    public static final String PIT_NON_RESIDENT_RATE = "PIT.NON_RESIDENT_RATE";
+
+    /** Legal OT floors by base category: {@code {"OT-WD": 150, "OT-RD": 200, "OT-PH": 300}} (BR-PAY-025). */
+    public static final String OT_MIN_MULTIPLIER_PCT = "OT.MIN_MULTIPLIER_PCT";
+    /** Night work premium on the normal hourly rate: 30. */
+    public static final String OT_NIGHT_PREMIUM_PCT = "OT.NIGHT_PREMIUM_PCT";
+    /** Extra premium of night OT preceded by day OT, on the day OT pay: 20. */
+    public static final String OT_NIGHT_OT_DAY_PREMIUM_PCT = "OT.NIGHT_OT_DAY_PREMIUM_PCT";
+
+    /** Existing People / Core keys: monthly and hourly minimum wage by region. */
+    public static final String MIN_WAGE_MONTHLY = "salary.min_wage.monthly_by_region";
+    public static final String MIN_WAGE_HOURLY = "salary.min_wage.hourly_by_region";
+
+    /** Keys the kernel needs in every run snapshot (US-PAY-024 seals them with the formula keys). */
+    public static final List<String> REQUIRED = List.of(INSURANCE_EE_RATE, INSURANCE_ER_RATE,
+            INSURANCE_REFERENCE_LEVEL, INSURANCE_CAP_MULTIPLIER, INSURANCE_EXEMPT_NONWORK_DAYS, PIT_BRACKETS,
+            PIT_DEDUCTION_SELF, PIT_DEDUCTION_DEPENDANT, PIT_NON_RESIDENT_RATE, OT_MIN_MULTIPLIER_PCT,
+            OT_NIGHT_PREMIUM_PCT, OT_NIGHT_OT_DAY_PREMIUM_PCT, MIN_WAGE_MONTHLY, MIN_WAGE_HOURLY);
+
+    private PayrollLegalKeys() {
+    }
+}

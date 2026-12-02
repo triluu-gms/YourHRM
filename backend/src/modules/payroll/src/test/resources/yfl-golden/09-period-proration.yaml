@@ -1,0 +1,28 @@
+name: Period, segment and proration
+context:
+  elements: {BASIC: 10000000}
+  prorationFactor: 0.5
+  period: {start: 2026-12-26, end: 2027-01-25, segmentStart: 2027-01-10, segmentEnd: 2027-01-25, stdDays: 26}
+cases:
+  - name: PRORATE uses the component's proration (here a factor of 0.5)
+    formula: PRORATE(BASIC)
+    expect: 5000000
+  - formula: SEGMENT_DAYS()
+    expect: 16
+  - formula: PERIOD_START()
+    type: DATE
+    expect: 2026-12-26
+  - formula: SEGMENT_END()
+    expect: 2027-01-25
+  - name: the payroll month is the month the period ends in (P7-03)
+    formula: MONTH(PERIOD_END())
+    expect: 1
+  - formula: STD_DAYS()
+    expect: 26
+  - formula: STD_DAYS()
+    context: {period: {stdDays: 24}}
+    expect: 24
+  - formula: STD_HOURS()
+    expect: 208
+  - formula: PRORATE("x")
+    expectCompileError: YFL-TYP-003
