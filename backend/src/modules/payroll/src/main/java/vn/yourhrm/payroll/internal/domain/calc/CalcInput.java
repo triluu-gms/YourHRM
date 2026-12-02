@@ -29,10 +29,11 @@ import vn.yourhrm.shared.expression.CompiledFormula;
  * @param legal       legal parameters by date (LPS, frozen per run)
  * @param lookups     lookup tables and pay scales by date
  * @param settings    tenant settings of the kernel
+ * @param pit         the PIT context of the tax month (null = the only run of the month, the only employment)
  */
 public record CalcInput(Period period, Employee employee, List<SalaryTerms> salaries, List<AttendanceLine> attendance,
         List<VariableInput> inputs, Map<String, ComponentDef> components, LegalSource legal, LookupSource lookups,
-        Settings settings) {
+        Settings settings, Pit pit) {
 
     public CalcInput {
         salaries = List.copyOf(salaries);
@@ -41,6 +42,60 @@ public record CalcInput(Period period, Employee employee, List<SalaryTerms> sala
         components = Map.copyOf(components);
         lookups = lookups == null ? LookupSource.NONE : lookups;
         settings = settings == null ? Settings.DEFAULT : settings;
+        pit = pit == null ? Pit.NONE : pit;
+    }
+
+    public CalcInput(Period period, Employee employee, List<SalaryTerms> salaries, List<AttendanceLine> attendance,
+            List<VariableInput> inputs, Map<String, ComponentDef> components, LegalSource legal, LookupSource lookups,
+            Settings settings) {
+        this(period, employee, salaries, attendance, inputs, components, legal, lookups, settings, null);
+    }
+
+    /**
+     * The PIT context of the tax month the run withholds in (BRD 04 §4.4). The tax month is the payment month or the
+     * accrual month by run type (BR-PAY-052); each legal entity withholds on its own payments (BR-PAY-081).
+     *
+     * @param taxMonth      first day of the tax month, null = the month of the period end
+     * @param prior         what earlier runs of the same tax month and legal entity already counted and withheld
+     *                      (BR-PAY-052; pre-go-live months come from the opening balances, US-PAY-070)
+     * @param shortContract no labour contract of at least 3 months: withheld per payment at the casual rate
+     *                      (BR-PAY-054, US-PAY-072) instead of the progressive schedule
+     * @param commitment    a valid 08/CK-TNCN of the tax year is on file (BR-PAY-055): no casual withholding
+     * @param employments   employments of the person in the month (all legal entities)
+     * @param familyClaims  of those, how many claim the family deduction ({@code PIT_FAMILY_DEDUCTION}, R2-16); with
+     *                      more than one employment exactly one is expected
+     */
+    public record Pit(LocalDate taxMonth, Prior prior, boolean shortContract, boolean commitment, int employments,
+            int familyClaims) {
+
+        public static final Pit NONE = new Pit(null, Prior.NONE, false, false, 1, 1);
+
+        public Pit {
+            prior = prior == null ? Prior.NONE : prior;
+        }
+    }
+
+    /**
+     * Earlier runs of the tax month (same employment and legal entity): the month-cumulative PIT base (BR-PAY-052).
+     *
+     * @param taxable         taxable income already paid
+     * @param insurance       employee compulsory insurance already deducted
+     * @param otherDeductions PIT-deductible deductions already taken (voluntary pension, charity)
+     * @param withheld        PIT already withheld
+     * @param runs            number of earlier runs (0 = this is the first)
+     */
+    public record Prior(BigDecimal taxable, BigDecimal insurance, BigDecimal otherDeductions, BigDecimal withheld,
+            int runs) {
+
+        public static final Prior NONE = new Prior(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                BigDecimal.ZERO, 0);
+
+        public Prior {
+            taxable = taxable == null ? BigDecimal.ZERO : taxable;
+            insurance = insurance == null ? BigDecimal.ZERO : insurance;
+            otherDeductions = otherDeductions == null ? BigDecimal.ZERO : otherDeductions;
+            withheld = withheld == null ? BigDecimal.ZERO : withheld;
+        }
     }
 
     /**
@@ -65,6 +120,7 @@ public record CalcInput(Period period, Employee employee, List<SalaryTerms> sala
      * @param endDate            termination date, inclusive; null = still employed
      * @param taxResidency       RESIDENT or NON_RESIDENT (null = RESIDENT)
      * @param pitMethod          PROGRESSIVE (null), FLAT_10, FLAT_20 or NONE (profile override)
+     * @param dependants         dependants whose registration covers the tax month (BR-PAY-060, US-PAY-073)
      * @param familyDeduction    this employment claims the PIT family deduction (PIT_FAMILY_DEDUCTION primary)
      * @param insured            insurance types the employment participates in (SI, HI, UI, OA_OD)
      * @param minWageRegion      region of the workplace (I..IV), null when unknown

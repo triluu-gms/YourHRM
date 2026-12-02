@@ -63,6 +63,8 @@ class PayrollKernelTest {
         m.put(PayrollLegalKeys.PIT_DEDUCTION_SELF, d("11000000"));
         m.put(PayrollLegalKeys.PIT_DEDUCTION_DEPENDANT, d("4400000"));
         m.put(PayrollLegalKeys.PIT_NON_RESIDENT_RATE, d("20"));
+        m.put(PayrollLegalKeys.PIT_CASUAL_RATE, d("10"));
+        m.put(PayrollLegalKeys.PIT_CASUAL_THRESHOLD, d("2000000"));
         m.put(PayrollLegalKeys.OT_MIN_MULTIPLIER_PCT, Map.of("OT-WD", d("150"), "OT-RD", d("200"),
                 "OT-PH", d("300")));
         m.put(PayrollLegalKeys.OT_NIGHT_PREMIUM_PCT, d("30"));
@@ -103,6 +105,7 @@ class PayrollKernelTest {
         boolean member;
         boolean kpcd;
         BigDecimal oaOd;
+        CalcInput.Pit pit;
         final List<SalaryTerms> salaries = new ArrayList<>();
         final List<AttendanceLine> attendance = new ArrayList<>();
         final List<VariableInput> inputs = new ArrayList<>();
@@ -138,7 +141,7 @@ class PayrollKernelTest {
             Employee e = new Employee(hire, end, residency, pitMethod, dependants, family, insured, region, Map.of(),
                     member, kpcd, oaOd);
             return PayrollKernel.calculate(new CalcInput(p, e, salaries, attendance, inputs, components,
-                    (key, asOf) -> Optional.ofNullable(law.get(key)), null, new Settings(ot)));
+                    (key, asOf) -> Optional.ofNullable(law.get(key)), null, new Settings(ot), pit));
         }
     }
 
@@ -369,7 +372,7 @@ class PayrollKernelTest {
         assertThat(r.totals().pit()).isEqualByComparingTo("6000000");
         assertThat(r.totals().net()).isEqualByComparingTo("24000000");
         assertThat(r.lines().stream().filter(l -> l.code().equals(KernelCodes.PIT)).findFirst().orElseThrow()
-                .detail()).isEqualTo("NON_RESIDENT");
+                .detail()).isEqualTo("FLAT_20");
     }
 
     @Test

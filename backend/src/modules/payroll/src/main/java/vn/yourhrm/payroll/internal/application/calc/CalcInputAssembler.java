@@ -53,6 +53,7 @@ import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore.SalaryVersion;
 import vn.yourhrm.payroll.internal.infra.input.VariableInputStore;
 import vn.yourhrm.payroll.internal.infra.lookup.LookupStore;
 import vn.yourhrm.payroll.internal.infra.paygroup.PayGroupStore.PeriodRow;
+import vn.yourhrm.payroll.internal.infra.pit.PitStore;
 import vn.yourhrm.people.api.EmployeeDirectory;
 import vn.yourhrm.people.api.EmployeeDirectory.EmployeeSnapshot;
 import vn.yourhrm.shared.common.legal.LegalParameters;
@@ -82,6 +83,21 @@ public class CalcInputAssembler {
             List<UUID> salaryRecordIds, List<String> notes) {
     }
 
+    /**
+     * How the run places its PIT (BR-PAY-052): the tax month is the pay date's month (PAYMENT_MONTH, default) or the
+     * period month (ACCRUAL_MONTH); {@code runId} is left out of the month-cumulative base of earlier runs.
+     */
+    public record PitOptions(String monthMode, UUID runId) {
+
+        public static final PitOptions SIMULATION = new PitOptions("PAYMENT_MONTH", null);
+
+        LocalDate taxMonth(PeriodRow period) {
+            LocalDate m = "ACCRUAL_MONTH".equals(monthMode) || period.payDate() == null ? period.periodMonth()
+                    : period.payDate();
+            return (m == null ? period.periodEnd() : m).withDayOfMonth(1);
+        }
+    }
+
     /** What-if values of a simulation; null members keep the projected data. */
     public record Overrides(List<SalaryTerms> salaries, List<AttendanceLine> attendance, List<VariableInput> inputs,
             boolean ignoreTimesheet) {
@@ -103,6 +119,7 @@ public class CalcInputAssembler {
     private final ObjectProvider<Settings> settings;
     private final ObjectProvider<LegalEntityProfiles> profiles;
     private final vn.yourhrm.payroll.internal.application.compensation.CompensationCatalogueService scales;
+    private final PitStore pit;
 
     CalcInputAssembler(ProjectionStore projections, VariableInputStore inputs, ComponentStore components,
             FormulaStore formulas, CompiledFormulaCache compiled, PayrollCatalogService catalogs, LookupStore lookups,
@@ -111,7 +128,7 @@ public class CalcInputAssembler {
             ObjectProvider<MinWageRegions> regions, ObjectProvider<EmployeeDirectory> directory,
             ObjectProvider<Settings> settings,
             vn.yourhrm.payroll.internal.application.compensation.CompensationCatalogueService scales,
-            ObjectProvider<LegalEntityProfiles> profiles) {
+            ObjectProvider<LegalEntityProfiles> profiles, PitStore pit) {
         this.projections = projections;
         this.inputs = inputs;
         this.components = components;
@@ -128,9 +145,14 @@ public class CalcInputAssembler {
         this.settings = settings;
         this.scales = scales;
         this.profiles = profiles;
+        this.pit = pit;
     }
 
     public Assembled assemble(ProfileRow profile, PeriodRow period, Overrides overrides) {
+        return assemble(profile, period, overrides, PitOptions.SIMULATION);
+    }
+
+    public Assembled assemble(ProfileRow profile, PeriodRow period, Overrides overrides, PitOptions pitOptions) {
         List<String> notes = new ArrayList<>();
         LocalDate start = period.periodStart();
         LocalDate end = period.periodEnd();
@@ -217,8 +239,16 @@ public class CalcInputAssembler {
         if (profile.taxResidency() == null) {
             notes.add("tax-residency-unknown: RESIDENT assumed");
         }
-        boolean family = familyDeduction(profile, end);
-        int dependants = projections.dependantCount(emp, end);
+        PitOptions po = pitOptions == null ? PitOptions.SIMULATION : pitOptions;
+        LocalDate taxMonth = po.taxMonth(period);
+        LocalDate taxMonthEnd = taxMonth.plusMonths(1).minusDays(1);
+        if (profile.taxResidencyFrom() != null && profile.taxResidencyFrom().isAfter(taxMonthEnd)) {
+            notes.add("tax-residency-changed-later: the current status from " + profile.taxResidencyFrom()
+                    + " is used");
+        }
+        boolean family = familyDeduction(profile, taxMonthEnd);
+        // US-PAY-073: dependants whose registration covers the tax month
+        int dependants = projections.dependantCount(emp, taxMonth);
         Optional<EmployeeSnapshot> snap = snapshot(emp, end);
         UUID location = snap.map(EmployeeSnapshot::primaryAssignment).map(a -> a.locationId()).orElse(null);
         String region = region(le, location, end);
@@ -228,6 +258,7 @@ public class CalcInputAssembler {
                 .map(LegalEntityProfiles.Profile::oaOdRate).map(r -> r.movePointRight(2)).orElse(null);
         CalcInput.Employee employee = new CalcInput.Employee(profile.hireDate(), profile.endDate(), residency, null,
                 dependants, family, insured, region, attrs, profile.tradeUnionMember(), kpcd(le, end), oaOd);
+        CalcInput.Pit pitContext = pitContext(profile, snap, taxMonth, taxMonthEnd, po, notes);
 
         // components: the catalogue in force, the resolved structure, the contract allowances and inputs
         Map<String, ComponentDef> defs = components(criteria(profile, snap, period.payGroupId()), salaries, start,
@@ -261,11 +292,59 @@ public class CalcInputAssembler {
         Map<String, BigDecimal> ot = otMultipliers(le, end);
         CalcInput.Period p = new CalcInput.Period(start, end, stdDays, stdHours, wd::isWorkingDay, changes);
         CalcInput in = new CalcInput(p, employee, salaries, att, vis, defs, legal, lookupSource(),
-                new CalcInput.Settings(ot));
+                new CalcInput.Settings(ot), pitContext);
         return new Assembled(in, le, resultId, resultVersion, salaryIds, notes);
     }
 
     // ------------------------------------------------------------------------------------------ parts
+
+    /**
+     * The PIT context (US-PAY-068..072): earlier runs of the tax month and its opening balances, the employments of
+     * the person and their PIT-primary claims, and for an employment without a labour contract of the legal minimum
+     * term ({@code PIT.CASUAL.MIN_CONTRACT_MONTHS}) the casual withholding with a valid 08/CK-TNCN.
+     */
+    private CalcInput.Pit pitContext(ProfileRow profile, Optional<EmployeeSnapshot> snap, LocalDate taxMonth,
+            LocalDate taxMonthEnd, PitOptions po, List<String> notes) {
+        UUID emp = profile.employmentId();
+        CalcInput.Prior prior = pit.prior(emp, profile.legalEntityId(), taxMonth, po.runId());
+        int[] claims = pit.familyClaims(profile.personId(), taxMonth, taxMonthEnd, taxMonthEnd);
+        int employments = Math.max(claims[0], 1);
+        int familyClaims = claims[1];
+        if (employments == 1 && familyClaims == 0) {
+            familyClaims = 1; // a single employment claims the family deduction without a primary record
+        }
+        boolean shortContract = false;
+        EmployeeDirectory.ContractSummary contract = snap.map(EmployeeSnapshot::contract).orElse(null);
+        if (contract == null) {
+            notes.add("contract-unknown: progressive PIT assumed");
+        } else {
+            Optional<Object> minMonths = legal(profile.legalEntityId(), PayrollLegalKeys.PIT_CASUAL_MIN_CONTRACT_MONTHS,
+                    taxMonthEnd);
+            if (minMonths.isEmpty()) {
+                notes.add("legal-parameter-missing: " + PayrollLegalKeys.PIT_CASUAL_MIN_CONTRACT_MONTHS
+                        + "; progressive PIT assumed");
+            } else {
+                shortContract = shortContract(contract, decimal(minMonths.get()).intValue());
+            }
+        }
+        boolean commitment = shortContract && pit.employeeCommitment(emp, taxMonth.getYear());
+        return new CalcInput.Pit(taxMonth, prior, shortContract, commitment, employments, familyClaims);
+    }
+
+    /**
+     * No labour contract of at least {@code minMonths} (BR-PAY-054 / US-PAY-072): a service contract, a separate
+     * probation contract, or a contract whose term (end inclusive) is shorter. {@code [verify-legal]}
+     */
+    static boolean shortContract(EmployeeDirectory.ContractSummary c, int minMonths) {
+        String type = c.contractTypeCode();
+        if ("SERVICE".equals(type) || "PROBATION".equals(type)) {
+            return true;
+        }
+        if ("INDEFINITE".equals(type) || c.startDate() == null || c.endDate() == null) {
+            return false;
+        }
+        return c.startDate().plusMonths(minMonths).isAfter(c.endDate().plusDays(1));
+    }
 
     static SalaryTerms terms(SalaryVersion v) {
         List<ContractAllowance> allowances = v.allowances().stream()

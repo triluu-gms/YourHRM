@@ -40,6 +40,12 @@ public final class PayrollLegalKeys {
     public static final String PIT_DEDUCTION_DEPENDANT = "PIT.DEDUCTION.DEPENDANT";
     /** Flat rate of non-residents (BR-PAY-053): 20. */
     public static final String PIT_NON_RESIDENT_RATE = "PIT.NON_RESIDENT_RATE";
+    /** Withholding rate on casual income and labour contracts under 3 months (BR-PAY-054): 10. */
+    public static final String PIT_CASUAL_RATE = "PIT.CASUAL.RATE";
+    /** Payment from which casual income is withheld (BR-PAY-054): 2,000,000 VND. */
+    public static final String PIT_CASUAL_THRESHOLD = "PIT.CASUAL.THRESHOLD";
+    /** Minimum labour-contract term, months, below which pay is withheld as casual income (BR-PAY-054): 3. */
+    public static final String PIT_CASUAL_MIN_CONTRACT_MONTHS = "PIT.CASUAL.MIN_CONTRACT_MONTHS";
 
     /** Legal OT floors by base category: {@code {"OT-WD": 150, "OT-RD": 200, "OT-PH": 300}} (BR-PAY-025). */
     public static final String OT_MIN_MULTIPLIER_PCT = "OT.MIN_MULTIPLIER_PCT";
@@ -55,8 +61,9 @@ public final class PayrollLegalKeys {
     /** Keys the kernel needs in every run snapshot (US-PAY-024 seals them with the formula keys). */
     public static final List<String> REQUIRED = List.of(INSURANCE_EE_RATE, INSURANCE_ER_RATE,
             INSURANCE_REFERENCE_LEVEL, INSURANCE_CAP_MULTIPLIER, INSURANCE_EXEMPT_NONWORK_DAYS, PIT_BRACKETS,
-            PIT_DEDUCTION_SELF, PIT_DEDUCTION_DEPENDANT, PIT_NON_RESIDENT_RATE, OT_MIN_MULTIPLIER_PCT,
-            OT_NIGHT_PREMIUM_PCT, OT_NIGHT_OT_DAY_PREMIUM_PCT, MIN_WAGE_MONTHLY, MIN_WAGE_HOURLY);
+            PIT_DEDUCTION_SELF, PIT_DEDUCTION_DEPENDANT, PIT_NON_RESIDENT_RATE, PIT_CASUAL_RATE, PIT_CASUAL_THRESHOLD,
+            OT_MIN_MULTIPLIER_PCT, OT_NIGHT_PREMIUM_PCT, OT_NIGHT_OT_DAY_PREMIUM_PCT, MIN_WAGE_MONTHLY,
+            MIN_WAGE_HOURLY);
 
     private PayrollLegalKeys() {
     }

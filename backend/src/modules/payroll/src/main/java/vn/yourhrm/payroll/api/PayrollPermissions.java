@@ -57,6 +57,21 @@ public final class PayrollPermissions {
     /** Prepare, export and reconcile the VSS declarations D02-LT / TK1-TS / C12-TS (BR-PAY-047). */
     public static final String SI_DECLARATION = "pay.si.declaration";
 
+    /**
+     * See the PIT of employees (BRD 04 §4.4): withholdings, the monthly PIT report, year-to-date statements, the
+     * residency recalculation and 183-day reports (amounts, P2).
+     */
+    public static final String PIT_VIEW = "pay.pit.view";
+
+    /** Maintain casual payees, their payments and the 08/CK-TNCN commitments (BR-PAY-054/055). */
+    public static final String PIT_UPDATE = "pay.pit.update";
+
+    /**
+     * Prepare and export the PIT filings of a legal entity: 05/KK-TNCN, the 05/QTT-TNCN finalisation and the
+     * withholding certificates (BR-PAY-056..059).
+     */
+    public static final String PIT_DECLARATION = "pay.pit.declaration";
+
     /** See the variable inputs of a period (BR-PAY-029, US-PAY-052): amounts, P2. */
     public static final String INPUT_VIEW = "pay.input.view";
 

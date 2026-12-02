@@ -57,9 +57,11 @@ import vn.yourhrm.shared.expression.EvaluationException;
  * <li><b>Insurance</b> (§4.3 minimal kernel): the declared SI salary of the last segment (BR-PAY-042: never prorated),
  * capped per type (SI/HI x reference level, UI x regional minimum wage), at the LPS rates of the types the employment
  * participates in; none when the non-work days reach the exemption threshold (VN-18).</li>
- * <li><b>PIT</b> (§4.4 minimal kernel): residents progressive on the assessable income (taxable - employee insurance -
- * family deduction on the PIT-primary employment); non-residents flat on the taxable income; FLAT_10 / FLAT_20 / NONE
- * overrides of the profile.</li>
+ * <li><b>PIT</b> (BRD 04 §4.4, US-PAY-068..073): residents progressive on the month-cumulative assessable income
+ * (taxable - employee insurance - PIT-deductible deductions - family deduction once, on the PIT-primary employment)
+ * less what earlier runs of the tax month withheld; non-residents flat on the month's taxable income; employments
+ * without a labour contract of 3 months or more at the casual rate per payment unless a 08/CK-TNCN is on file;
+ * FLAT_10 / FLAT_20 / NONE overrides of the profile.</li>
  * </ul>
  * Amounts are computed unrounded and rounded per line by the component's rounding rule; totals add rounded lines.
  */
@@ -102,10 +104,10 @@ final class GrossToNet {
     /** The outcome of the pass. */
     record Pass(List<CalcResult.Segment> segments, List<Line> lines, Totals totals,
             List<CalcResult.Exception> exceptions, BigDecimal netScopeTarget, BigDecimal netScopeShortfall,
-            List<CalcResult.Contribution> contributions) {
+            List<CalcResult.Contribution> contributions, CalcResult.Pit pit) {
 
         CalcResult result(GrossUp grossUp, List<CalcResult.Exception> ex) {
-            return new CalcResult(segments, lines, totals, grossUp, contributions, ex);
+            return new CalcResult(segments, lines, totals, grossUp, contributions, ex, pit);
         }
     }
 
@@ -120,7 +122,8 @@ final class GrossToNet {
             warn("not-employed-in-period", "WARNING", "The employment does not cover the period");
             Totals zero = new Totals(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
                     BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
-            return new Pass(List.of(), List.of(), zero, exceptions, BigDecimal.ZERO, BigDecimal.ZERO, List.of());
+            return new Pass(List.of(), List.of(), zero, exceptions, BigDecimal.ZERO, BigDecimal.ZERO, List.of(),
+                    null);
         }
         long employedCalendar = slices.stream().mapToLong(Slice::calendarDays).sum();
         long periodCalendar = ChronoUnit.DAYS.between(in.period().start(), in.period().end()) + 1;
@@ -162,10 +165,12 @@ final class GrossToNet {
         BigDecimal erIns = ins[1];
 
         // PIT
-        BigDecimal[] pit = pit(taxable, eeIns, first, last);
-        BigDecimal familyDeduction = pit[0];
-        BigDecimal assessable = pit[1];
-        BigDecimal tax = pit[2];
+        BigDecimal exemptIncome = lines.stream().filter(l -> l.exempt() != null).map(Line::exempt)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        CalcResult.Pit pitDetail = pit(taxable, exemptIncome, eeIns, first, last);
+        BigDecimal familyDeduction = pitDetail.selfDeduction().add(pitDetail.dependantDeduction());
+        BigDecimal assessable = pitDetail.assessable();
+        BigDecimal tax = pitDetail.amount();
         if (employerBornePit != null && employerBornePit.signum() > 0) {
             add(new Line(KernelCodes.PIT_EMPLOYER_BORNE, "Thuế TNCN người sử dụng lao động chịu", "INFORMATION",
                     "NET", first, last, null, null, employerBornePit, employerBornePit, null, null));
@@ -178,7 +183,7 @@ final class GrossToNet {
         BigDecimal nonBaseScope = gross.subtract(netScopeBaseEarnings);
         BigDecimal shortfall = netScopeTarget.subtract(net.subtract(nonBaseScope));
         return new Pass(segments, List.copyOf(lines), totals, List.copyOf(exceptions), netScopeTarget, shortfall,
-                List.copyOf(contributions));
+                List.copyOf(contributions), pitDetail);
     }
 
     // =================================================================================================== segment
@@ -774,48 +779,167 @@ final class GrossToNet {
         return standard;
     }
 
-    /** {family deduction, assessable income, PIT}. */
-    private BigDecimal[] pit(BigDecimal taxable, BigDecimal eeIns, LocalDate first, LocalDate last) {
+    /**
+     * PIT of the run (US-PAY-068..073). The method: the profile override, else FLAT_20 for non-residents (BR-PAY-053),
+     * else for an employment without a labour contract of at least 3 months the casual rate per payment from the
+     * threshold unless a valid 08/CK-TNCN is on file (BR-PAY-054/055), else PROGRESSIVE. Progressive and non-resident
+     * tax are month-cumulative (BR-PAY-052): the base adds the earlier runs of the tax month, the family deduction
+     * counts once, and the run withholds the month's tax less what was already withheld. The family deduction applies
+     * only on the PIT-primary employment of a resident (R2-16); PIT-deductible deductions are DEDUCTION components
+     * marked EXEMPT (in full, e.g. charity) or PARTIAL_EXEMPT (up to their monthly cap, e.g. voluntary pension).
+     */
+    private CalcResult.Pit pit(BigDecimal taxable, BigDecimal exemptIncome, BigDecimal eeIns, LocalDate first,
+            LocalDate last) {
         CalcInput.Employee emp = in.employee();
-        String method = emp.pitMethod();
-        if (method == null) {
-            method = "NON_RESIDENT".equals(emp.taxResidency()) ? "NON_RESIDENT" : "PROGRESSIVE";
-        }
+        CalcInput.Pit ctx = in.pit();
+        CalcInput.Prior prior = ctx.prior();
         LocalDate asOf = last;
-        BigDecimal family = BigDecimal.ZERO;
+        LocalDate taxMonth = ctx.taxMonth() != null ? ctx.taxMonth().withDayOfMonth(1) : in.period().end()
+                .withDayOfMonth(1);
+        String residency = "NON_RESIDENT".equals(emp.taxResidency()) ? "NON_RESIDENT" : "RESIDENT";
+        String method = emp.pitMethod();
+        String basis = method == null ? null : "OVERRIDE";
+        if (method == null) {
+            if ("NON_RESIDENT".equals(residency)) {
+                method = "FLAT_20";
+            } else if (ctx.shortContract()) {
+                if (ctx.commitment()) {
+                    method = "NONE";
+                    basis = "COMMITMENT";
+                } else if (taxable.compareTo(legal.decimal(PayrollLegalKeys.PIT_CASUAL_THRESHOLD, asOf)) < 0) {
+                    method = "NONE";
+                    basis = "BELOW_THRESHOLD";
+                } else {
+                    method = "FLAT_10";
+                }
+            } else {
+                method = "PROGRESSIVE";
+            }
+        }
+        if (mode == Mode.FULL) {
+            primaryChecks(residency, method);
+        }
+        BigDecimal self = BigDecimal.ZERO;
+        BigDecimal dependantDeduction = BigDecimal.ZERO;
+        int dependants = 0;
+        boolean familyApplied = false;
+        BigDecimal other = pitDeductible(prior, asOf);
         BigDecimal assessable;
+        BigDecimal monthTotal;
+        BigDecimal already = BigDecimal.ZERO;
         BigDecimal tax;
         switch (method) {
             case "PROGRESSIVE" -> {
-                if (emp.familyDeduction()) {
-                    family = legal.decimal(PayrollLegalKeys.PIT_DEDUCTION_SELF, asOf)
-                            .add(legal.decimal(PayrollLegalKeys.PIT_DEDUCTION_DEPENDANT, asOf)
-                                    .multiply(BigDecimal.valueOf(emp.dependants())));
+                if (emp.familyDeduction() && "RESIDENT".equals(residency)) {
+                    familyApplied = true;
+                    dependants = emp.dependants();
+                    self = legal.decimal(PayrollLegalKeys.PIT_DEDUCTION_SELF, asOf);
+                    dependantDeduction = dependants == 0 ? BigDecimal.ZERO
+                            : legal.decimal(PayrollLegalKeys.PIT_DEDUCTION_DEPENDANT, asOf)
+                                    .multiply(BigDecimal.valueOf(dependants));
                 }
-                assessable = taxable.subtract(eeIns).subtract(family).max(BigDecimal.ZERO);
-                tax = progressive(assessable, legal.brackets(PayrollLegalKeys.PIT_BRACKETS, asOf));
+                assessable = prior.taxable().add(taxable).subtract(prior.insurance()).subtract(eeIns)
+                        .subtract(prior.otherDeductions()).subtract(other).subtract(self)
+                        .subtract(dependantDeduction).max(BigDecimal.ZERO);
+                monthTotal = progressive(assessable, legal.brackets(PayrollLegalKeys.PIT_BRACKETS, asOf));
+                already = prior.withheld();
+                tax = monthTotal.subtract(already);
             }
-            case "NON_RESIDENT" -> {
-                assessable = taxable;
-                tax = taxable.multiply(legal.decimal(PayrollLegalKeys.PIT_NON_RESIDENT_RATE, asOf))
-                        .divide(HUNDRED, 0, RoundingMode.HALF_UP);
+            case "FLAT_20" -> {
+                assessable = prior.taxable().add(taxable);
+                monthTotal = flat(assessable, PayrollLegalKeys.PIT_NON_RESIDENT_RATE, asOf);
+                already = prior.withheld();
+                tax = monthTotal.subtract(already);
             }
-            case "FLAT_10", "FLAT_20" -> {
+            case "FLAT_10" -> {
+                // per payment (BR-PAY-054), no month accumulation
                 assessable = taxable;
-                tax = taxable.multiply(new BigDecimal(method.substring("FLAT_".length())))
-                        .divide(HUNDRED, 0, RoundingMode.HALF_UP);
+                monthTotal = flat(taxable, PayrollLegalKeys.PIT_CASUAL_RATE, asOf).add(prior.withheld());
+                already = prior.withheld();
+                tax = monthTotal.subtract(already);
             }
             case "NONE" -> {
                 assessable = BigDecimal.ZERO;
+                monthTotal = prior.withheld();
+                already = prior.withheld();
                 tax = BigDecimal.ZERO;
             }
             default -> throw new CalcError("invalid-pit-method", "Unknown PIT method " + method);
+        }
+        if (tax.signum() < 0 && mode == Mode.FULL) {
+            warn("pit-over-withheld", "WARNING", "Earlier runs of the tax month withheld more PIT than the month"
+                    + " is due; this run refunds the difference");
         }
         if (mode == Mode.FULL || tax.signum() != 0) {
             add(new Line(KernelCodes.PIT, "Thuế TNCN", "TAX", method, first, last, assessable, null, tax, tax, null,
                     null));
         }
-        return new BigDecimal[] {family, assessable, tax};
+        BigDecimal borne = employerBornePit == null ? BigDecimal.ZERO : employerBornePit;
+        return new CalcResult.Pit(taxMonth, residency, method, basis, familyApplied, taxable, exemptIncome, eeIns,
+                self, dependants, dependantDeduction, other, assessable, monthTotal, already, tax, borne);
+    }
+
+    /** US-PAY-072: one PIT-primary employment per person in the month when the person has several. */
+    private void primaryChecks(String residency, String method) {
+        CalcInput.Pit ctx = in.pit();
+        if (ctx.employments() > 1 && ctx.familyClaims() == 0 && "RESIDENT".equals(residency)) {
+            warn("pit-primary-missing", "WARNING", "The person has " + ctx.employments() + " employments and none"
+                    + " claims the PIT family deduction this month; no family deduction is applied");
+        }
+        if (ctx.familyClaims() > 1 && in.employee().familyDeduction() && "PROGRESSIVE".equals(method)) {
+            warn("pit-primary-duplicate", "ERROR", ctx.familyClaims() + " employments of the person claim the PIT"
+                    + " family deduction this month; only one PIT-primary employment is allowed");
+        }
+    }
+
+    /**
+     * The PIT-deductible deductions of this run: DEDUCTION lines whose component is EXEMPT (in full) or PARTIAL_EXEMPT
+     * (up to its monthly cap, counting what earlier runs of the month already deducted).
+     */
+    private BigDecimal pitDeductible(CalcInput.Prior prior, LocalDate asOf) {
+        Map<String, BigDecimal> byCode = new LinkedHashMap<>();
+        for (Line l : lines) {
+            ComponentDef d = in.components().get(l.code());
+            if (d == null || !"DEDUCTION".equals(l.kind())) {
+                continue;
+            }
+            PitTreatment t = d.flags().pit().treatment();
+            if (t == PitTreatment.EXEMPT || t == PitTreatment.PARTIAL_EXEMPT) {
+                byCode.merge(l.code(), l.amount(), BigDecimal::add);
+            }
+        }
+        BigDecimal total = BigDecimal.ZERO;
+        BigDecimal priorLeft = prior.otherDeductions();
+        for (Map.Entry<String, BigDecimal> e : byCode.entrySet()) {
+            ComponentDef d = in.components().get(e.getKey());
+            BigDecimal amount = e.getValue().max(BigDecimal.ZERO);
+            TreatmentFlags.Pit pit = d.flags().pit();
+            if (pit.treatment() == PitTreatment.PARTIAL_EXEMPT) {
+                BigDecimal cap = pit.capAmount();
+                if (cap == null && pit.capParamKey() != null) {
+                    cap = legal.decimal(pit.capParamKey(), asOf);
+                }
+                if (cap == null) {
+                    warn("pit-cap-missing:" + d.code(), "ERROR", "Deduction " + d.code() + " is partly PIT-deductible"
+                            + " without a cap; it is not deducted from taxable income");
+                    continue;
+                }
+                if (pit.capPeriod() == PitCapPeriod.YEAR) {
+                    warn("pit-yearly-cap:" + d.code(), "WARNING", "The yearly cap of " + d.code() + " is applied to"
+                            + " this period alone (year-to-date use is not tracked yet)");
+                }
+                // earlier runs of the month used the cap first (prior deductions are not split by component)
+                BigDecimal usedBefore = priorLeft.min(cap);
+                priorLeft = priorLeft.subtract(usedBefore);
+                amount = amount.min(cap.subtract(usedBefore).max(BigDecimal.ZERO));
+            }
+            total = total.add(amount);
+        }
+        return total;
+    }
+
+    private BigDecimal flat(BigDecimal base, String rateKey, LocalDate asOf) {
+        return base.multiply(legal.decimal(rateKey, asOf)).divide(HUNDRED, 0, RoundingMode.HALF_UP);
     }
 
     static BigDecimal progressive(BigDecimal assessable, List<Bracket> brackets) {
