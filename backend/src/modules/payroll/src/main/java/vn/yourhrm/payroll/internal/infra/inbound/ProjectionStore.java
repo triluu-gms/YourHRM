@@ -176,6 +176,30 @@ public class ProjectionStore {
                 .optional();
     }
 
+    /** Employments of the legal entity employed at some point in {@code [from, to]}, by employee number. */
+    public List<ProfileRow> profilesOf(UUID legalEntityId, LocalDate from, LocalDate to) {
+        return db.jdbc().sql("""
+                        select employment_id, person_id, legal_entity_id, org_unit_id, employee_no, full_name,
+                               employment_status, hire_date, end_date, worker_category_code, contract_type_code,
+                               pay_basis, tax_residency, tax_residency_from, is_trade_union_member,
+                               primary_purposes::text as purposes
+                          from pay.employee_pay_profile
+                         where tenant_id = :t and legal_entity_id = :le and employment_status <> 'CANCELLED'
+                           and hire_date <= :to and (end_date is null or end_date >= :from)
+                         order by employee_no""")
+                .param("t", tenant()).param("le", legalEntityId).param("from", from).param("to", to)
+                .query((rs, n) -> new ProfileRow(rs.getObject("employment_id", UUID.class),
+                        rs.getObject("person_id", UUID.class), rs.getObject("legal_entity_id", UUID.class),
+                        rs.getObject("org_unit_id", UUID.class), rs.getString("employee_no"),
+                        rs.getString("full_name"), rs.getString("employment_status"),
+                        rs.getObject("hire_date", LocalDate.class), rs.getObject("end_date", LocalDate.class),
+                        rs.getString("worker_category_code"), rs.getString("contract_type_code"),
+                        rs.getString("pay_basis"), rs.getString("tax_residency"),
+                        rs.getObject("tax_residency_from", LocalDate.class), rs.getBoolean("is_trade_union_member"),
+                        rs.getString("purposes")))
+                .list();
+    }
+
     /** The employment of the legal entity with this employee number (case-insensitive). */
     public Optional<UUID> employmentByNumber(UUID legalEntityId, String employeeNo) {
         return db.jdbc().sql("""

@@ -8,7 +8,8 @@ dependencies {
     implementation(project(":shared:workflow"))     // process types (pay.RUN_APPROVAL)
     implementation(project(":modules:time-attendance"))   // api only: AttendanceCategories, HolidayCalendars, PayrollInbound
     implementation(project(":modules:core"))              // api only: Notifications, Settings, JobCatalogue, LegalEntityBankAccounts, WorkflowDefinitions
-    implementation(project(":modules:people"))            // api only: CompensationCatalogue SPI (IF-PAY-P-01/02)
+    implementation(project(":modules:people"))            // api only: CompensationCatalogue SPI (IF-PAY-P-01/02), StatutoryIdentities
+    implementation("org.apache.poi:poi-ooxml:5.4.1")              // VSS declaration files (BR-PAY-047)
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
