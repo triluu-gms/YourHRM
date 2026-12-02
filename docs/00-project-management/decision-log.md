@@ -150,3 +150,39 @@ Bằng chứng: [DESIGN.md](../../database/postgresql/DESIGN.md) §15.1, DDL v0.
 | D9 | Purge tenant bị chặn bởi trigger append-only | Cơ chế bypass có kiểm soát: role `yhrm_purger` + `sys.purge_bypass(tenant)` (chỉ DELETE, tenant ở trạng thái TERMINATING). |
 | D10 | `pay.ext_att_result` lệch với `att` | Đồng bộ scope `PERIOD`/`EMPLOYMENT` + `result_kind`, unique theo `att_result_id`. |
 | D11 | `reporting/100_rpt.sql` lạc hậu | Sửa theo DDL v0.4/v0.5 (bỏ override vùng lương, loại bảo hiểm `OA_OD`/`TU`, `source`, `COMPARISON`/`CANCELLED`). |
+
+## 11. Vòng 6 — quyết định thiết kế Payroll BR-PAY-004/005/007 (PO quyết định ngày 2026-12-01)
+Phát sinh khi lập yêu cầu phát triển backend cho BR-PAY-004..007 (US-PAY-001..007, US-PAY-011, US-PAY-014..016). BR-PAY-006 nằm ngoài phạm vi (P2, X-04). Bằng chứng: [04-payroll.md](../01-requirements/brd/modules/04-payroll.md), [payroll-backlog.md](../01-requirements/user-stories/payroll-backlog.md), [005_pay.sql](../../database/postgresql/ddl/005_pay.sql).
+
+| ID | Vấn đề | Quyết định (2026-12-01) |
+|---|---|---|
+| P6-01 | Hai cơ cấu lương (`pay.salary_structure`) cùng độ ưu tiên cùng khớp một nhân viên (BR-PAY-007, US-PAY-014). | **Từ chối khi kích hoạt.** Không cho kích hoạt một cơ cấu khi đã có cơ cấu ACTIVE khác cùng `priority`, khoảng hiệu lực chồng lấn và tiêu chí khớp có thể cùng áp cho một nhân viên. Hai tiêu chí cùng áp được khi giá trị bằng nhau hoặc một bên là NULL (bất kỳ). Thông báo lỗi nêu cơ cấu xung đột. Việc xác định cơ cấu không bao giờ cần quy tắc phá hòa. |
+| P6-02 | `pay.structure_line` không theo ngày hiệu lực, nên sửa một dòng sẽ làm thay đổi cách đọc lại run đã duyệt (BR-PAY-004, US-PAY-011). | **Snapshot các dòng cơ cấu theo từng run.** Cơ cấu đã xác định và các dòng của nó được đưa vào payload `pay.run_config_snapshot` (định dạng `pay.component-config/2`). `structure_line` không chuyển sang theo ngày hiệu lực. Sửa hoặc xóa dòng mà run được bảo vệ đã dùng bị chặn theo cùng quy tắc với phiên bản thành phần lương (D2). |
+| P6-03 | Cách công thức YFL đọc thang lương (`pay.pay_scale`, `pay.pay_scale_step`) (BR-PAY-005, US-PAY-004). | **Qua hàm `LOOKUP` chung.** Không thêm hàm riêng `SCALE(...)`. Mỗi thang lương là một nguồn tra cứu của `LOOKUP`. Thiếu khóa là ngoại lệ tính toán, không phải bằng không. |
+
+## 12. Vòng 7 — quyết định thiết kế Payroll BR-PAY-008 (PO quyết định ngày 2026-12-01)
+Phát sinh khi lập yêu cầu phát triển backend cho BR-PAY-008 (US-PAY-018, US-PAY-019). Bằng chứng: [04-payroll.md](../01-requirements/brd/modules/04-payroll.md) BR-PAY-008, IF-PAY-P-05; [005_pay.sql](../../database/postgresql/ddl/005_pay.sql) §1.
+
+| ID | Vấn đề | Quyết định (2026-12-01) |
+|---|---|---|
+| P7-01 | Cách đếm "ngày làm việc" cho hạn chốt công T&A (`att_close_offset_wd`) và hạn phê duyệt (`approval_offset_wd`) của nhóm trả lương. | **Thứ Hai–Thứ Sáu trừ ngày lễ của pháp nhân** lấy từ lịch ngày lễ của T&A (IF-PAY-C-06). Nếu pháp nhân chưa có lịch ngày lễ thì dùng Thứ Hai–Thứ Sáu và hiển thị cảnh báo khi xem trước lịch lương. |
+| P7-02 | Sửa lịch lương đã công bố: ràng buộc `pay_calendar_uq` (một lịch cho mỗi nhóm trả lương và năm) không cho tồn tại song song bản SUPERSEDED và bản thay thế. | **Cập nhật tại chỗ.** Giữ một dòng `pay.pay_calendar` cho mỗi nhóm và năm; khi sửa, trạng thái vẫn là PUBLISHED, `version` tăng, lịch sử nằm trong nhật ký kiểm toán; không dùng SUPERSEDED, không đổi DDL. Chỉ sửa được kỳ đang OPEN và chưa có run lương; mỗi lần sửa phát lại `pay.PayCalendarPublished` với cùng `payPeriodId`. |
+| P7-03 | Nhãn tháng lương (`pay_period.period_month`) khi kỳ không theo tháng dương lịch (ví dụ 26–25). | **Tháng kết thúc kỳ.** Kỳ 26/12–25/01 là tháng 01. Nhãn này dùng cho mọi báo cáo và tờ khai. |
+
+## 13. Vòng 8 — quyết định thiết kế Payroll BR-PAY-085 (PO quyết định ngày 2026-12-01)
+Phát sinh khi lập yêu cầu phát triển backend cho BR-PAY-085 (US-PAY-021). Bằng chứng: [04-payroll.md](../01-requirements/brd/modules/04-payroll.md) BR-PAY-085, IF-PAY-P-19; [005_pay.sql](../../database/postgresql/ddl/005_pay.sql) `pay_group_rule`, `pay_group_assignment`; [004_att.sql](../../database/postgresql/ddl/004_att.sql) `att.ext_pay_pay_group_assignment`.
+
+| ID | Vấn đề | Quyết định (2026-12-01) |
+|---|---|---|
+| P8-01 | "Loại nhân viên" trong quy tắc gán nhóm trả lương: DDL chỉ khớp theo `worker_category_code` (loại lao động theo luật, đặt khi tuyển, không có sự kiện thay đổi), trong khi cách chia nhóm thường gặp (văn phòng / nhà máy / kinh doanh) là nhóm nhân viên (`employee_category_code`, có hiệu lực theo ngày, có trong `people.AssignmentChanged` v2 và `people.EmploymentChanged`). | **Thêm `employee_category_code` tùy chọn vào `pay.pay_group_rule`**, bên cạnh `worker_category_code`; cả hai NULL = bất kỳ. Kiểm tra trùng độ ưu tiên (áp dụng P6-01 cho quy tắc nhóm trả lương) tính cả tiêu chí mới. |
+| P8-02 | T&A không biết được một lần gán nhóm trả lương bị hủy hoàn toàn (ví dụ hủy tuyển): `PayGroupAssigned` và `att.ext_pay_pay_group_assignment` không có trạng thái. | **Bổ sung trường `status` (ACTIVE / CANCELLED)** vào sự kiện `pay.PayGroupAssigned` và bảng `att.ext_pay_pay_group_assignment` (thay đổi bổ sung, cần chủ sở hữu module T&A đồng ý); null được hiểu là ACTIVE. T&A bỏ qua dòng CANCELLED khi xác định thành viên kỳ chấm công. |
+| P8-03 | Ngày kết thúc thành viên nhóm trả lương khi nghỉ việc. | **Ngày chấm dứt hợp đồng** (`valid_to` = ngày chấm dứt + 1), không phải ngày làm việc cuối cùng, để kỳ quyết toán nghỉ việc vẫn tìm thấy quan hệ lao động trong nhóm trả lương của nó. |
+
+## 14. Vòng 9 — quyết định thiết kế ngôn ngữ công thức YFL, BR-PAY-005 (PO quyết định ngày 2026-12-01)
+Phát sinh khi lập yêu cầu phát triển backend cho BR-PAY-005 (US-PAY-001..007). Bằng chứng: [04-payroll.md](../01-requirements/brd/modules/04-payroll.md) BR-PAY-005; [ADR-0008](../02-architecture/adr/0008-payroll-formula-language.md); [payroll-backlog.md](../01-requirements/user-stories/payroll-backlog.md) US-PAY-001..008.
+
+| ID | Vấn đề | Quyết định (2026-12-01) |
+|---|---|---|
+| P9-01 | Phạm vi kiểm tra tham chiếu vòng giữa các thành phần lương: toàn tenant hay theo từng nhóm trả lương. | **Toàn tenant.** Kiểm tra trên đồ thị gồm mọi phiên bản thành phần lương, công thức và dòng cơ cấu lương có hiệu lực vào bất kỳ ngày nào chồng lấn với phiên bản đang thay đổi, trên mọi nhóm trả lương. Cách này thận trọng: không bao giờ chấp nhận một cấu hình mà một nhóm trả lương nào đó sau này sẽ từ chối. |
+| P9-02 | Định dạng số trong công thức YFL (người dùng VN quen Excel kiểu `;` phân cách đối số và `,` thập phân). | **Một định dạng duy nhất:** `.` là dấu thập phân, `,` phân cách đối số, không phụ thuộc ngôn ngữ của người dùng. Giao diện vẫn có thể hiển thị số tiền theo định dạng VN. Công thức viết theo kiểu Excel VN bị từ chối với thông báo lỗi rõ ràng. |
+| P9-03 | Khi không có dòng số lượng chấm công (`ATT`) hoặc dữ liệu biến đổi (`INPUT`) cho một nhân viên. | **Bằng 0** (không có dòng nghĩa là không phát sinh). Mã không tồn tại vẫn bị từ chối khi lưu. BA xác nhận trong SP-4 (US-PAY-008) rằng không có quy tắc nào của pilot cần phân biệt "không có dòng" với "dòng bằng 0"; nếu có, bổ sung hàm `HAS_ATT` ở một phiên bản ngôn ngữ phụ. |
