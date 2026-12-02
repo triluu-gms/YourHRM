@@ -1,0 +1,783 @@
+package vn.yourhrm.payroll.internal.domain.calc;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import vn.yourhrm.payroll.internal.domain.calc.CalcInput.ComponentDef;
+import vn.yourhrm.payroll.internal.domain.calc.CalcInput.ContractAllowance;
+import vn.yourhrm.payroll.internal.domain.calc.CalcInput.SalaryTerms;
+import vn.yourhrm.payroll.internal.domain.calc.CalcInput.VariableInput;
+import vn.yourhrm.payroll.internal.domain.calc.CalcResult.GrossUp;
+import vn.yourhrm.payroll.internal.domain.calc.CalcResult.Line;
+import vn.yourhrm.payroll.internal.domain.calc.CalcResult.Totals;
+import vn.yourhrm.payroll.internal.domain.calc.LegalReader.Bracket;
+import vn.yourhrm.payroll.internal.domain.calc.Segmenter.Slice;
+import vn.yourhrm.payroll.internal.domain.component.CalcMethod;
+import vn.yourhrm.payroll.internal.domain.component.ComponentType;
+import vn.yourhrm.payroll.internal.domain.component.GrossNetScope;
+import vn.yourhrm.payroll.internal.domain.component.NonProratedRule;
+import vn.yourhrm.payroll.internal.domain.component.PitCapPeriod;
+import vn.yourhrm.payroll.internal.domain.component.PitTreatment;
+import vn.yourhrm.payroll.internal.domain.component.ProrationBasis;
+import vn.yourhrm.payroll.internal.domain.component.RoundingRule;
+import vn.yourhrm.payroll.internal.domain.component.TreatmentFlags;
+import vn.yourhrm.payroll.internal.domain.formula.ComponentGraph;
+import vn.yourhrm.payroll.internal.domain.formula.PayrollFunctions;
+import vn.yourhrm.shared.expression.Dependency;
+import vn.yourhrm.shared.expression.EvaluationException;
+
+/**
+ * One gross-to-net pass (US-PAY-043, standard element order): per segment the base salary for the days worked, the pay
+ * of paid leave and holidays, the components (contract allowances, structure lines, formulas in DAG order, variable
+ * inputs), overtime and night pay; then for the period the employee and employer insurance, the taxable and assessable
+ * income, PIT, the deductions and the net.
+ *
+ * <ul>
+ * <li><b>Proration</b> (BR-PAY-022/023, US-PAY-044/045): a prorated component pays its monthly amount x days worked /
+ * standard days (CALENDAR_DAYS: x employed calendar days / period calendar days). Its leave-day part is paid through
+ * {@code LEAVE_PAY} when the component is flagged {@code is_leave_pay_basis}, otherwise not at all. A non-prorated
+ * component follows its rule when the employee was not employed for the whole period: FULL pays it, NONE pays nothing,
+ * THRESHOLD pays it when the paid days reach the threshold. Unpaid days, absences and suspension reduce the paid
+ * days (information line {@code UNPAID_DEDUCTION}); SI-paid leave is never paid by the employer (BR-PAY-030).</li>
+ * <li><b>Leave pay</b> (BR-PAY-031, US-PAY-050): paid leave and holidays x (base + leave-pay-basis components) /
+ * standard days.</li>
+ * <li><b>Overtime</b> (BR-PAY-025/026, US-PAY-047/048): hourly rate = (base + OT-rate-basis components) / standard
+ * hours; multiplier = the company's, never below the legal floor of the category; night OT adds the night premium and,
+ * when preceded by day OT, the extra premium on the day OT pay. Everything above the normal hourly pay is PIT-exempt;
+ * the night premium of normal hours is exempt as a whole.</li>
+ * <li><b>Insurance</b> (§4.3 minimal kernel): the declared SI salary of the last segment (BR-PAY-042: never prorated),
+ * capped per type (SI/HI x reference level, UI x regional minimum wage), at the LPS rates of the types the employment
+ * participates in; none when the non-work days reach the exemption threshold (VN-18).</li>
+ * <li><b>PIT</b> (§4.4 minimal kernel): residents progressive on the assessable income (taxable - employee insurance -
+ * family deduction on the PIT-primary employment); non-residents flat on the taxable income; FLAT_10 / FLAT_20 / NONE
+ * overrides of the profile.</li>
+ * </ul>
+ * Amounts are computed unrounded and rounded per line by the component's rounding rule; totals add rounded lines.
+ */
+final class GrossToNet {
+
+    enum Mode {
+        /** Every line. */
+        FULL,
+        /** Only the net-guaranteed package of a NET employee (no OT, variable inputs, deductions): the gross-up probe. */
+        NET_SCOPE
+    }
+
+    private static final int SCALE = Segmenter.SCALE;
+    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+    private static final List<String> INSURANCE_TYPES = List.of("SI", "HI", "UI");
+
+    private final CalcInput in;
+    private final List<SalaryTerms> salaries;
+    private final Mode mode;
+    private final LegalReader legal;
+    private BigDecimal employerBornePit;
+
+    private final List<Line> lines = new ArrayList<>();
+    private final List<CalcResult.Exception> exceptions = new ArrayList<>();
+    private final Set<String> warned = new LinkedHashSet<>();
+
+    GrossToNet(CalcInput in, List<SalaryTerms> salaries, Mode mode) {
+        this.in = in;
+        this.salaries = salaries;
+        this.mode = mode;
+        this.legal = new LegalReader(in.legal());
+    }
+
+    GrossToNet employerBornePit(BigDecimal pit) {
+        this.employerBornePit = pit;
+        return this;
+    }
+
+    /** The outcome of the pass. */
+    record Pass(List<CalcResult.Segment> segments, List<Line> lines, Totals totals,
+            List<CalcResult.Exception> exceptions, BigDecimal netScopeTarget, BigDecimal netScopeShortfall) {
+
+        CalcResult result(GrossUp grossUp, List<CalcResult.Exception> ex) {
+            return new CalcResult(segments, lines, totals, grossUp, ex);
+        }
+    }
+
+    Pass run() {
+        CalcInput.Employee emp = in.employee();
+        List<Slice> slices = Segmenter.split(in.period(), emp.hireDate(), emp.endDate(), salaries, in.attendance());
+        BigDecimal std = in.period().stdDays();
+        if (std == null || std.signum() <= 0) {
+            throw new CalcError("std-days-missing", "The period has no standard days");
+        }
+        if (slices.isEmpty()) {
+            warn("not-employed-in-period", "WARNING", "The employment does not cover the period");
+            Totals zero = new Totals(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                    BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
+            return new Pass(List.of(), List.of(), zero, exceptions, BigDecimal.ZERO, BigDecimal.ZERO);
+        }
+        long employedCalendar = slices.stream().mapToLong(Slice::calendarDays).sum();
+        long periodCalendar = ChronoUnit.DAYS.between(in.period().start(), in.period().end()) + 1;
+        BigDecimal totalPaid = slices.stream().map(Slice::paidDays).reduce(BigDecimal.ZERO, BigDecimal::add);
+        boolean partial = employedCalendar < periodCalendar;
+
+        // per segment: earnings
+        BigDecimal netScopeTarget = BigDecimal.ZERO;
+        BigDecimal netScopeBaseEarnings = BigDecimal.ZERO;
+        List<CalcResult.Segment> segments = new ArrayList<>();
+        Map<String, BigDecimal> exemptByComponent = new LinkedHashMap<>();
+        for (Slice s : slices) {
+            SegmentRun seg = new SegmentRun(s, std, employedCalendar, periodCalendar, totalPaid, partial);
+            seg.run();
+            segments.add(new CalcResult.Segment(s.from(), s.to(), s.salary() == null ? null : s.salary().payBasis(),
+                    seg.baseMonthly, s.paidDays(), s.workedDays(), s.leaveDays(), s.unpaidDays(), s.siLeaveDays(),
+                    s.stdDays(), s.reasons()));
+            if (s.salary() != null && s.salary().net()) {
+                netScopeTarget = netScopeTarget.add(probation(s.salary(), s.salary().agreedNet())
+                        .multiply(s.paidDays()).divide(std, SCALE, RoundingMode.HALF_UP));
+            }
+            netScopeBaseEarnings = netScopeBaseEarnings.add(seg.baseEarnings);
+        }
+        applyPartialExemptions();
+        if (mode == Mode.FULL) {
+            minimumWage(slices, std);
+        }
+
+        BigDecimal gross = sum(List.of("EARNING", "ALLOWANCE"));
+        BigDecimal taxable = lines.stream().filter(l -> l.taxable() != null).map(Line::taxable)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        // insurance (period level, last segment's declared SI salary)
+        Slice lastSlice = slices.getLast();
+        LocalDate first = slices.getFirst().from();
+        LocalDate last = lastSlice.to();
+        BigDecimal[] ins = insurance(slices, lastSlice, first, last);
+        BigDecimal eeIns = ins[0];
+        BigDecimal erIns = ins[1];
+
+        // PIT
+        BigDecimal[] pit = pit(taxable, eeIns, first, last);
+        BigDecimal familyDeduction = pit[0];
+        BigDecimal assessable = pit[1];
+        BigDecimal tax = pit[2];
+        if (employerBornePit != null && employerBornePit.signum() > 0) {
+            add(new Line(KernelCodes.PIT_EMPLOYER_BORNE, "Thuế TNCN người sử dụng lao động chịu", "INFORMATION",
+                    "NET", first, last, null, null, employerBornePit, employerBornePit, null, null));
+        }
+
+        BigDecimal deductions = sum(List.of("DEDUCTION"));
+        BigDecimal net = gross.subtract(eeIns).subtract(tax).subtract(deductions);
+        add(new Line(KernelCodes.NET_PAY, "Thực lĩnh", "NET", null, first, last, null, null, net, net, null, null));
+        Totals totals = new Totals(gross, eeIns, erIns, taxable, familyDeduction, assessable, tax, deductions, net);
+        BigDecimal nonBaseScope = gross.subtract(netScopeBaseEarnings);
+        BigDecimal shortfall = netScopeTarget.subtract(net.subtract(nonBaseScope));
+        return new Pass(segments, List.copyOf(lines), totals, List.copyOf(exceptions), netScopeTarget, shortfall);
+    }
+
+    // =================================================================================================== segment
+
+    /** The earnings of one segment, in pipeline order. */
+    private final class SegmentRun {
+
+        final Slice s;
+        final BigDecimal std;
+        final long employedCalendar;
+        final long periodCalendar;
+        final BigDecimal totalPaid;
+        final boolean partial;
+        final Map<String, BigDecimal> elements = new HashMap<>();
+        BigDecimal baseMonthly = BigDecimal.ZERO;
+        BigDecimal baseEarnings = BigDecimal.ZERO;
+
+        SegmentRun(Slice s, BigDecimal std, long employedCalendar, long periodCalendar, BigDecimal totalPaid,
+                boolean partial) {
+            this.s = s;
+            this.std = std;
+            this.employedCalendar = employedCalendar;
+            this.periodCalendar = periodCalendar;
+            this.totalPaid = totalPaid;
+            this.partial = partial;
+        }
+
+        void run() {
+            SalaryTerms terms = s.salary();
+            if (terms == null) {
+                warn("no-salary-record", "WARNING", "No salary record covers " + s.from() + " - " + s.to());
+            } else {
+                baseMonthly = probation(terms, terms.base());
+            }
+            // monthly amounts of fixed-amount components in force in the segment (allowances, FIXED structure lines)
+            Map<String, BigDecimal> monthly = new LinkedHashMap<>();
+            if (terms != null) {
+                for (ContractAllowance a : terms.allowances()) {
+                    monthly.merge(a.componentCode(), a.amount() == null ? BigDecimal.ZERO : a.amount(),
+                            BigDecimal::add);
+                }
+            }
+            for (ComponentDef d : in.components().values()) {
+                if (d.inStructure() && !monthly.containsKey(d.code()) && d.formula() == null
+                        && (d.method() == CalcMethod.FIXED || d.method() == CalcMethod.ATTENDANCE)
+                        && d.defaultAmount() != null) {
+                    monthly.put(d.code(), d.defaultAmount());
+                }
+            }
+
+            // base salary and leave pay
+            BigDecimal dayRate = baseMonthly.divide(std, SCALE, RoundingMode.HALF_UP);
+            BigDecimal base = dayRate.multiply(s.workedDays());
+            earning(KernelCodes.BASE_SALARY, "Lương cơ bản theo ngày công", "EARNING", null, s.workedDays(), dayRate,
+                    base, RoundingRule.DEFAULT);
+            BigDecimal leaveBasis = baseMonthly;
+            for (Map.Entry<String, BigDecimal> e : monthly.entrySet()) {
+                if (flags(e.getKey()).bases().leavePay()) {
+                    leaveBasis = leaveBasis.add(e.getValue());
+                }
+            }
+            BigDecimal leaveRate = leaveBasis.divide(std, SCALE, RoundingMode.HALF_UP);
+            if (s.leaveDays().signum() != 0) {
+                earning(KernelCodes.LEAVE_PAY, "Lương ngày nghỉ phép, lễ", "EARNING", null, s.leaveDays(), leaveRate,
+                        leaveRate.multiply(s.leaveDays()), RoundingRule.DEFAULT);
+            }
+            if (s.unpaidDays().signum() != 0) {
+                BigDecimal off = dayRate.multiply(s.unpaidDays());
+                info(KernelCodes.UNPAID_DEDUCTION, "Giảm trừ ngày không lương, vắng", null, s.unpaidDays(), dayRate,
+                        off);
+            }
+            if (s.siLeaveDays().signum() != 0) {
+                info(KernelCodes.SI_LEAVE_DAYS, "Ngày nghỉ hưởng BHXH (BHXH chi trả)", null, s.siLeaveDays(), null,
+                        BigDecimal.ZERO);
+            }
+            baseEarnings = rounded(base).add(rounded(leaveRate.multiply(s.leaveDays())));
+
+            // components in DAG order
+            Set<String> codes = new LinkedHashSet<>(monthly.keySet());
+            for (ComponentDef d : in.components().values()) {
+                if (d.inStructure() && !KernelCodes.isKernel(d.code())) {
+                    codes.add(d.code());
+                }
+            }
+            for (VariableInput v : inputsIn()) {
+                codes.add(v.componentCode());
+            }
+            for (String code : order(codes)) {
+                component(code, monthly.get(code));
+            }
+
+            // overtime and night pay
+            BigDecimal otBasis = baseMonthly;
+            for (Map.Entry<String, BigDecimal> e : monthly.entrySet()) {
+                if (flags(e.getKey()).bases().otRate()) {
+                    otBasis = otBasis.add(e.getValue());
+                }
+            }
+            overtime(otBasis);
+        }
+
+        private void component(String code, BigDecimal monthlyAmount) {
+            ComponentDef d = in.components().get(code);
+            if (d == null) {
+                warn("unknown-component:" + code, "WARNING", "Component " + code + " is not in the catalogue in force;"
+                        + " it is paid as a taxable, prorated allowance");
+                d = new ComponentDef(code, code, ComponentType.ALLOWANCE, CalcMethod.FIXED, null, null,
+                        TreatmentFlags.DEFAULT, RoundingRule.DEFAULT, 0, true, false);
+            }
+            boolean variable = d.method() == CalcMethod.MANUAL || d.method() == CalcMethod.IMPORT;
+            if (mode == Mode.NET_SCOPE && (variable || d.type() == ComponentType.DEDUCTION
+                    || d.flags().grossNet().scope() == GrossNetScope.GROSS)) {
+                return;
+            }
+            BigDecimal amount;
+            BigDecimal qty = null;
+            BigDecimal rate = null;
+            if (d.formula() != null) {
+                amount = evaluate(d);
+            } else if (variable || monthlyAmount == null) {
+                amount = inputSum(code);
+                if (monthlyAmount != null) {
+                    amount = amount.add(prorate(d, monthlyAmount));
+                }
+            } else {
+                amount = prorate(d, monthlyAmount);
+                if (d.flags().proration().prorated()) {
+                    qty = d.flags().proration().basis() == ProrationBasis.CALENDAR_DAYS
+                            ? BigDecimal.valueOf(s.calendarDays()) : s.workedDays();
+                    rate = monthlyAmount;
+                }
+                amount = amount.add(inputSum(code));
+            }
+            elements.put(d.code(), amount);
+            if (amount.signum() == 0) {
+                return;
+            }
+            String kind = switch (d.type()) {
+                case EARNING -> "EARNING";
+                case ALLOWANCE -> "ALLOWANCE";
+                case DEDUCTION -> "DEDUCTION";
+                case EMPLOYER_CONTRIBUTION -> "EMPLOYER_CONTRIBUTION";
+                case INFORMATION -> "INFORMATION";
+            };
+            BigDecimal r = d.rounding().apply(amount);
+            boolean earning = "EARNING".equals(kind) || "ALLOWANCE".equals(kind);
+            BigDecimal taxable = null;
+            BigDecimal exempt = null;
+            if (earning) {
+                PitTreatment t = d.flags().pit().treatment();
+                taxable = t == PitTreatment.EXEMPT ? BigDecimal.ZERO : r;
+                exempt = r.subtract(taxable);
+            }
+            add(new Line(d.code(), d.name(), kind, null, s.from(), s.to(), qty, rate, amount, r, taxable, exempt));
+        }
+
+        private BigDecimal evaluate(ComponentDef d) {
+            SegmentContext ctx = new SegmentContext(in, s, d, elements, inputsIn(), this::prorate);
+            try {
+                Object v = d.formula().evaluate(ctx);
+                if (v instanceof BigDecimal b) {
+                    return b;
+                }
+                if (v instanceof Number n) {
+                    return new BigDecimal(n.toString());
+                }
+                warn("formula-not-amount:" + d.code(), "ERROR", "The formula of " + d.code() + " is not an amount");
+                return BigDecimal.ZERO;
+            } catch (EvaluationException e) {
+                warn("formula-error:" + d.code(), "ERROR", "The formula of " + d.code() + " failed: "
+                        + e.getMessage());
+                return BigDecimal.ZERO;
+            } catch (CalcError e) {
+                throw e;
+            } catch (RuntimeException e) {
+                warn("formula-error:" + d.code(), "ERROR", "The formula of " + d.code() + " failed: "
+                        + e.getClass().getSimpleName());
+                return BigDecimal.ZERO;
+            }
+        }
+
+        /** The segment's part of a monthly amount by the component's proration settings. */
+        BigDecimal prorate(ComponentDef d, BigDecimal monthlyAmount) {
+            TreatmentFlags.Proration p = d.flags().proration();
+            if (p.prorated()) {
+                if (p.basis() == ProrationBasis.CALENDAR_DAYS) {
+                    return monthlyAmount.multiply(BigDecimal.valueOf(s.calendarDays()))
+                            .divide(BigDecimal.valueOf(periodCalendar), SCALE, RoundingMode.HALF_UP);
+                }
+                return monthlyAmount.multiply(s.workedDays()).divide(std, SCALE, RoundingMode.HALF_UP);
+            }
+            BigDecimal share = monthlyAmount.multiply(BigDecimal.valueOf(s.calendarDays()))
+                    .divide(BigDecimal.valueOf(employedCalendar), SCALE, RoundingMode.HALF_UP);
+            NonProratedRule rule = p.nonProratedRule() == null ? NonProratedRule.FULL : p.nonProratedRule();
+            return switch (rule) {
+                case FULL -> share;
+                case NONE -> partial ? BigDecimal.ZERO : share;
+                case THRESHOLD -> p.thresholdDays() != null && totalPaid.compareTo(p.thresholdDays()) < 0
+                        ? BigDecimal.ZERO : share;
+            };
+        }
+
+        private BigDecimal inputSum(String code) {
+            return inputsIn().stream().filter(v -> v.componentCode().equals(code)).map(VariableInput::amount)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+        }
+
+        private List<VariableInput> inputsIn() {
+            return in.inputs().stream().filter(v -> {
+                LocalDate d = v.effectiveDate();
+                if (d == null) {
+                    return s.to().equals(lastDay());
+                }
+                return !d.isBefore(s.from()) && !d.isAfter(s.to())
+                        || d.isAfter(lastDay()) && s.to().equals(lastDay())
+                        || d.isBefore(firstDay()) && s.from().equals(firstDay());
+            }).toList();
+        }
+
+        private void overtime(BigDecimal otBasisMonthly) {
+            if (mode == Mode.NET_SCOPE) {
+                return;
+            }
+            BigDecimal stdHours = in.period().stdHours();
+            boolean any = s.attendance().keySet().stream()
+                    .anyMatch(c -> c.startsWith("OT_HOURS.") || "NIGHT_HOURS".equals(c));
+            if (!any) {
+                return;
+            }
+            if (stdHours == null || stdHours.signum() <= 0) {
+                throw new CalcError("std-hours-missing", "The period has no standard hours for overtime");
+            }
+            BigDecimal hourly = otBasisMonthly.divide(stdHours, SCALE, RoundingMode.HALF_UP);
+            for (Map.Entry<String, BigDecimal> e : new java.util.TreeMap<>(s.attendance()).entrySet()) {
+                String cat = e.getKey();
+                BigDecimal hours = e.getValue();
+                if (hours.signum() == 0) {
+                    continue;
+                }
+                if (cat.startsWith("OT_HOURS.")) {
+                    String ot = cat.substring("OT_HOURS.".length());
+                    boolean night = ot.endsWith("-N");
+                    String baseCat = night ? ot.substring(0, ot.length() - 2) : ot;
+                    BigDecimal floor = legal.entry(PayrollLegalKeys.OT_MIN_MULTIPLIER_PCT, baseCat, s.from());
+                    BigDecimal company = in.settings().otMultiplierPct().get(baseCat);
+                    BigDecimal mult = company != null && company.compareTo(floor) > 0 ? company : floor;
+                    if (company != null && company.compareTo(floor) < 0) {
+                        warn("ot-multiplier-below-floor:" + baseCat, "WARNING", "The company multiplier of "
+                                + baseCat + " is below the legal floor; the floor is paid");
+                    }
+                    BigDecimal pct = mult;
+                    if (night) {
+                        pct = pct.add(legal.decimal(PayrollLegalKeys.OT_NIGHT_PREMIUM_PCT, s.from()));
+                    }
+                    BigDecimal pay = hours.multiply(hourly).multiply(pct).divide(HUNDRED, SCALE, RoundingMode.HALF_UP);
+                    BigDecimal afterDay = s.nightOtAfterDay().getOrDefault(cat, BigDecimal.ZERO);
+                    if (night && afterDay.signum() != 0) {
+                        BigDecimal dayPct = legal.decimal(PayrollLegalKeys.OT_NIGHT_OT_DAY_PREMIUM_PCT, s.from());
+                        pay = pay.add(afterDay.multiply(hourly).multiply(mult).multiply(dayPct)
+                                .divide(HUNDRED.multiply(HUNDRED), SCALE, RoundingMode.HALF_UP));
+                    }
+                    BigDecimal r = RoundingRule.DEFAULT.apply(pay);
+                    BigDecimal normal = RoundingRule.DEFAULT.apply(hours.multiply(hourly));
+                    BigDecimal taxable = normal.min(r);
+                    add(new Line(KernelCodes.OT_PAY, "Tiền làm thêm giờ", "EARNING", ot, s.from(), s.to(), hours,
+                            hourly.multiply(pct).divide(HUNDRED, SCALE, RoundingMode.HALF_UP), pay, r, taxable,
+                            r.subtract(taxable)));
+                    elements.merge(KernelCodes.OT_PAY, pay, BigDecimal::add);
+                } else if ("NIGHT_HOURS".equals(cat)) {
+                    BigDecimal pct = legal.decimal(PayrollLegalKeys.OT_NIGHT_PREMIUM_PCT, s.from());
+                    BigDecimal pay = hours.multiply(hourly).multiply(pct).divide(HUNDRED, SCALE, RoundingMode.HALF_UP);
+                    BigDecimal r = RoundingRule.DEFAULT.apply(pay);
+                    add(new Line(KernelCodes.NIGHT_PAY, "Phụ cấp làm đêm", "EARNING", null, s.from(), s.to(), hours,
+                            hourly.multiply(pct).divide(HUNDRED, SCALE, RoundingMode.HALF_UP), pay, r,
+                            BigDecimal.ZERO, r));
+                    elements.merge(KernelCodes.NIGHT_PAY, pay, BigDecimal::add);
+                }
+            }
+        }
+
+        private void earning(String code, String name, String kind, String detail, BigDecimal qty, BigDecimal rate,
+                BigDecimal amount, RoundingRule rounding) {
+            elements.merge(code, amount, BigDecimal::add);
+            if (amount.signum() == 0 && (qty == null || qty.signum() == 0)) {
+                return;
+            }
+            BigDecimal r = rounding.apply(amount);
+            add(new Line(code, name, kind, detail, s.from(), s.to(), qty, rate, amount, r, r, BigDecimal.ZERO));
+        }
+
+        private void info(String code, String name, String detail, BigDecimal qty, BigDecimal rate,
+                BigDecimal amount) {
+            add(new Line(code, name, "INFORMATION", detail, s.from(), s.to(), qty, rate, amount,
+                    RoundingRule.DEFAULT.apply(amount), null, null));
+        }
+
+        /** Components in DAG order of their formula ELEMENT references, then calc order, then code. */
+        private List<String> order(Set<String> codes) {
+            ComponentGraph g = new ComponentGraph();
+            Map<String, Integer> calcOrder = new HashMap<>();
+            for (String c : codes) {
+                g.addNode(c);
+                ComponentDef d = in.components().get(c);
+                if (d != null) {
+                    calcOrder.put(c, d.calcOrder());
+                    if (d.formula() != null) {
+                        for (Dependency dep : d.formula().dependencies()) {
+                            if (PayrollFunctions.ELEMENT.equals(dep.kind()) && codes.contains(dep.code())) {
+                                g.addEdge(c, dep.code());
+                            }
+                        }
+                    }
+                }
+            }
+            return g.order(codes, calcOrder);
+        }
+    }
+
+    // =================================================================================================== period
+
+    private LocalDate firstDay() {
+        LocalDate h = in.employee().hireDate();
+        return h != null && h.isAfter(in.period().start()) ? h : in.period().start();
+    }
+
+    private LocalDate lastDay() {
+        LocalDate e = in.employee().endDate();
+        return e != null && e.isBefore(in.period().end()) ? e : in.period().end();
+    }
+
+    /** PARTIAL_EXEMPT components: the exempt part up to the cap over the period, spread over their lines. */
+    private void applyPartialExemptions() {
+        Map<String, List<Integer>> byCode = new LinkedHashMap<>();
+        for (int i = 0; i < lines.size(); i++) {
+            Line l = lines.get(i);
+            ComponentDef d = in.components().get(l.code());
+            if (d != null && l.taxable() != null && d.flags().pit().treatment() == PitTreatment.PARTIAL_EXEMPT) {
+                byCode.computeIfAbsent(l.code(), c -> new ArrayList<>()).add(i);
+            }
+        }
+        for (Map.Entry<String, List<Integer>> e : byCode.entrySet()) {
+            ComponentDef d = in.components().get(e.getKey());
+            TreatmentFlags.Pit pit = d.flags().pit();
+            BigDecimal cap = pit.capAmount();
+            if (cap == null && pit.capParamKey() != null) {
+                cap = legal.decimal(pit.capParamKey(), in.period().start());
+            }
+            if (cap == null) {
+                warn("pit-cap-missing:" + d.code(), "ERROR", "Component " + d.code() + " is partly exempt without a"
+                        + " cap; it is taxed in full");
+                continue;
+            }
+            if (pit.capPeriod() == PitCapPeriod.YEAR) {
+                warn("pit-yearly-cap:" + d.code(), "WARNING", "The yearly cap of " + d.code() + " is applied to this"
+                        + " period alone (year-to-date use is not tracked yet)");
+            }
+            BigDecimal total = e.getValue().stream().map(i -> lines.get(i).amount())
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (total.signum() <= 0) {
+                continue;
+            }
+            BigDecimal exemptTotal = total.min(cap);
+            BigDecimal left = exemptTotal;
+            List<Integer> idx = e.getValue();
+            for (int k = 0; k < idx.size(); k++) {
+                Line l = lines.get(idx.get(k));
+                BigDecimal ex = k == idx.size() - 1 ? left
+                        : exemptTotal.multiply(l.amount()).divide(total, 0, RoundingMode.HALF_UP);
+                left = left.subtract(ex);
+                lines.set(idx.get(k), new Line(l.code(), l.name(), l.kind(), l.detail(), l.segmentFrom(),
+                        l.segmentTo(), l.quantity(), l.rate(), l.amountUnrounded(), l.amount(),
+                        l.amount().subtract(ex), ex));
+            }
+        }
+    }
+
+    /**
+     * BR-PAY-027 / US-PAY-049: the pay of a full month of normal hours of each salary version (probation pay included)
+     * against the minimum wage of the workplace region; hourly salaries against the hourly minimum. A shortfall is an
+     * exception, never corrected.
+     */
+    private void minimumWage(List<Slice> slices, BigDecimal std) {
+        Set<SalaryTerms> seen = new LinkedHashSet<>();
+        for (Slice s : slices) {
+            SalaryTerms t = s.salary();
+            if (t == null || !seen.add(t) || "PIECE".equals(t.salaryKind())) {
+                continue;
+            }
+            boolean hourly = "HOURLY".equals(t.salaryKind());
+            Optional<BigDecimal> min = regionalMinimum(hourly ? PayrollLegalKeys.MIN_WAGE_HOURLY
+                    : PayrollLegalKeys.MIN_WAGE_MONTHLY, s.from());
+            if (min.isEmpty()) {
+                warn("min-wage-region-unknown", "WARNING", "The workplace region is unknown: the minimum wage is not"
+                        + " checked");
+                continue;
+            }
+            BigDecimal pay = probation(t, t.base());
+            if ("DAILY".equals(t.salaryKind())) {
+                pay = pay.multiply(std);
+            }
+            if (pay.compareTo(min.get()) < 0) {
+                warn("below-minimum-wage:" + t.validFrom(), "ERROR", "The " + (hourly ? "hourly" : "monthly")
+                        + " salary from " + t.validFrom() + " is below the regional minimum wage of region "
+                        + in.employee().minWageRegion());
+            }
+        }
+    }
+
+    /** {employee total, employer total}. */
+    private BigDecimal[] insurance(List<Slice> slices, Slice lastSlice, LocalDate first, LocalDate last) {
+        BigDecimal ee = BigDecimal.ZERO;
+        BigDecimal er = BigDecimal.ZERO;
+        Set<String> insured = in.employee().insured();
+        if (insured == null || insured.isEmpty()) {
+            return new BigDecimal[] {ee, er};
+        }
+        SalaryTerms terms = lastSlice.salary();
+        if (terms == null) {
+            return new BigDecimal[] {ee, er};
+        }
+        BigDecimal nonWork;
+        if (in.attendance().isEmpty()) {
+            // no timesheet: the working days of the period outside the employment are the non-work days
+            long employed = slices.stream().mapToLong(sl -> Segmenter.workingDays(in.period(), sl.from(), sl.to()))
+                    .sum();
+            nonWork = BigDecimal.valueOf(Segmenter.workingDays(in.period(), in.period().start(), in.period().end())
+                    - employed);
+        } else if (in.attendance().stream().anyMatch(a -> "SI_NONWORK_DAYS".equals(a.category()))) {
+            nonWork = slices.stream().map(s -> Segmenter.sum(s.attendance(), "SI_NONWORK_DAYS"))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+        } else {
+            nonWork = slices.stream().map(s -> s.unpaidDays().add(s.siLeaveDays()))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+        }
+        LocalDate asOf = last;
+        if (nonWork.compareTo(legal.decimal(PayrollLegalKeys.INSURANCE_EXEMPT_NONWORK_DAYS, asOf)) >= 0) {
+            warn("insurance-exempt-nonwork-days", "WARNING", "No SI / HI / UI this month: the non-work days reach the"
+                    + " exemption threshold");
+            return new BigDecimal[] {ee, er};
+        }
+        BigDecimal declared = terms.siSalary();
+        if (declared == null) {
+            declared = terms.base();
+            for (ContractAllowance a : terms.allowances()) {
+                if (a.inSiSalary() && a.amount() != null) {
+                    declared = declared.add(a.amount());
+                }
+            }
+        }
+        Map<String, BigDecimal> eeRate = legal.decimals(PayrollLegalKeys.INSURANCE_EE_RATE, asOf);
+        Map<String, BigDecimal> erRate = legal.decimals(PayrollLegalKeys.INSURANCE_ER_RATE, asOf);
+        Map<String, BigDecimal> capMult = legal.decimals(PayrollLegalKeys.INSURANCE_CAP_MULTIPLIER, asOf);
+        BigDecimal reference = legal.decimal(PayrollLegalKeys.INSURANCE_REFERENCE_LEVEL, asOf);
+        for (String type : INSURANCE_TYPES) {
+            if (!insured.contains(type)) {
+                continue;
+            }
+            BigDecimal mult = capMult.get(type);
+            if (mult == null) {
+                throw CalcError.legal(PayrollLegalKeys.INSURANCE_CAP_MULTIPLIER, "has no value for " + type);
+            }
+            BigDecimal capBase = reference;
+            if ("UI".equals(type)) {
+                Optional<BigDecimal> region = regionalMinimum(PayrollLegalKeys.MIN_WAGE_MONTHLY, asOf);
+                if (region.isPresent()) {
+                    capBase = region.get();
+                } else {
+                    warn("min-wage-region-unknown", "WARNING", "The workplace region is unknown; the UI cap uses the"
+                            + " reference level");
+                }
+            }
+            BigDecimal basis = declared.min(capBase.multiply(mult));
+            BigDecimal eePct = eeRate.get(type);
+            if (eePct == null) {
+                throw CalcError.legal(PayrollLegalKeys.INSURANCE_EE_RATE, "has no value for " + type);
+            }
+            BigDecimal eeAmt = basis.multiply(eePct).divide(HUNDRED, 0, RoundingMode.HALF_UP);
+            add(new Line(type + "_EE", type + " người lao động", "EMPLOYEE_CONTRIBUTION", type, first, last, basis,
+                    eePct, eeAmt, eeAmt, null, null));
+            ee = ee.add(eeAmt);
+            BigDecimal erPct = erRate.get(type);
+            if (erPct != null) {
+                BigDecimal erAmt = basis.multiply(erPct).divide(HUNDRED, 0, RoundingMode.HALF_UP);
+                add(new Line(type + "_ER", type + " người sử dụng lao động", "EMPLOYER_CONTRIBUTION", type, first,
+                        last, basis, erPct, erAmt, erAmt, null, null));
+                er = er.add(erAmt);
+            }
+        }
+        if (insured.contains("OA_OD") && erRate.get("OA_OD") != null) {
+            BigDecimal basis = capMult.get("SI") == null ? declared
+                    : declared.min(reference.multiply(capMult.get("SI")));
+            BigDecimal amt = basis.multiply(erRate.get("OA_OD")).divide(HUNDRED, 0, RoundingMode.HALF_UP);
+            add(new Line(KernelCodes.OA_OD_ER, "TNLĐ-BNN người sử dụng lao động", "EMPLOYER_CONTRIBUTION", "OA_OD",
+                    first, last, basis, erRate.get("OA_OD"), amt, amt, null, null));
+            er = er.add(amt);
+        }
+        return new BigDecimal[] {ee, er};
+    }
+
+    /** {family deduction, assessable income, PIT}. */
+    private BigDecimal[] pit(BigDecimal taxable, BigDecimal eeIns, LocalDate first, LocalDate last) {
+        CalcInput.Employee emp = in.employee();
+        String method = emp.pitMethod();
+        if (method == null) {
+            method = "NON_RESIDENT".equals(emp.taxResidency()) ? "NON_RESIDENT" : "PROGRESSIVE";
+        }
+        LocalDate asOf = last;
+        BigDecimal family = BigDecimal.ZERO;
+        BigDecimal assessable;
+        BigDecimal tax;
+        switch (method) {
+            case "PROGRESSIVE" -> {
+                if (emp.familyDeduction()) {
+                    family = legal.decimal(PayrollLegalKeys.PIT_DEDUCTION_SELF, asOf)
+                            .add(legal.decimal(PayrollLegalKeys.PIT_DEDUCTION_DEPENDANT, asOf)
+                                    .multiply(BigDecimal.valueOf(emp.dependants())));
+                }
+                assessable = taxable.subtract(eeIns).subtract(family).max(BigDecimal.ZERO);
+                tax = progressive(assessable, legal.brackets(PayrollLegalKeys.PIT_BRACKETS, asOf));
+            }
+            case "NON_RESIDENT" -> {
+                assessable = taxable;
+                tax = taxable.multiply(legal.decimal(PayrollLegalKeys.PIT_NON_RESIDENT_RATE, asOf))
+                        .divide(HUNDRED, 0, RoundingMode.HALF_UP);
+            }
+            case "FLAT_10", "FLAT_20" -> {
+                assessable = taxable;
+                tax = taxable.multiply(new BigDecimal(method.substring("FLAT_".length())))
+                        .divide(HUNDRED, 0, RoundingMode.HALF_UP);
+            }
+            case "NONE" -> {
+                assessable = BigDecimal.ZERO;
+                tax = BigDecimal.ZERO;
+            }
+            default -> throw new CalcError("invalid-pit-method", "Unknown PIT method " + method);
+        }
+        if (mode == Mode.FULL || tax.signum() != 0) {
+            add(new Line(KernelCodes.PIT, "Thuế TNCN", "TAX", method, first, last, assessable, null, tax, tax, null,
+                    null));
+        }
+        return new BigDecimal[] {family, assessable, tax};
+    }
+
+    static BigDecimal progressive(BigDecimal assessable, List<Bracket> brackets) {
+        BigDecimal tax = BigDecimal.ZERO;
+        BigDecimal floor = BigDecimal.ZERO;
+        for (Bracket b : brackets) {
+            if (assessable.compareTo(floor) <= 0) {
+                break;
+            }
+            BigDecimal top = b.upTo() == null ? assessable : assessable.min(b.upTo());
+            tax = tax.add(top.subtract(floor).multiply(b.ratePct()));
+            if (b.upTo() == null) {
+                break;
+            }
+            floor = b.upTo();
+        }
+        return tax.divide(HUNDRED, 0, RoundingMode.HALF_UP);
+    }
+
+    /** The minimum wage of the workplace region from a by-region map parameter. */
+    Optional<BigDecimal> regionalMinimum(String key, LocalDate asOf) {
+        String region = in.employee().minWageRegion();
+        if (region == null) {
+            return Optional.empty();
+        }
+        BigDecimal v = legal.decimals(key, asOf).get(region);
+        return Optional.ofNullable(v);
+    }
+
+    // =================================================================================================== helpers
+
+    private static BigDecimal probation(SalaryTerms t, BigDecimal amount) {
+        if (amount == null) {
+            return BigDecimal.ZERO;
+        }
+        return t.probationPct() == null ? amount
+                : amount.multiply(t.probationPct()).divide(HUNDRED, SCALE, RoundingMode.HALF_UP);
+    }
+
+    private TreatmentFlags flags(String code) {
+        ComponentDef d = in.components().get(code);
+        return d == null ? TreatmentFlags.DEFAULT : d.flags();
+    }
+
+    private static BigDecimal rounded(BigDecimal amount) {
+        return RoundingRule.DEFAULT.apply(amount);
+    }
+
+    private BigDecimal sum(List<String> kinds) {
+        return lines.stream().filter(l -> kinds.contains(l.kind())).map(Line::amount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private void add(Line l) {
+        lines.add(l);
+    }
+
+    private void warn(String key, String severity, String message) {
+        if (warned.add(key)) {
+            String code = key.contains(":") ? key.substring(0, key.indexOf(':')) : key;
+            exceptions.add(new CalcResult.Exception(code, severity, message));
+        }
+    }
+}
