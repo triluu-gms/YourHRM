@@ -1,0 +1,26 @@
+name: Attendance quantities (ATT) and variable inputs (INPUT)
+context:
+  elements: {BASIC: 10000000}
+  attendance: {WORKED_DAYS: 22, OT_HOURS.OT-WD: 10}
+  attendanceCategories: [PAID_LEAVE_DAYS, UNPAID_DAYS]
+  inputs: {BONUS_KPI: 2000000}
+  components: [BONUS_TET]
+  period: {stdDays: 26}
+cases:
+  - name: weekday overtime at 150% (example)
+    formula: ROUND(BASIC / STD_DAYS() / 8 * ATT("OT_HOURS.OT-WD") * 1.5, 0, "HALF_UP")
+    expect: 721154
+  - name: no line from T&A means 0 (P9-03)
+    formula: ATT("PAID_LEAVE_DAYS")
+    expect: 0
+  - name: an unknown category is refused at save
+    formula: ATT("WORKD_DAYS")
+    expectCompileError: YFL-REF-002
+  - formula: INPUT("BONUS_KPI")
+    expect: 2000000
+    dependencies: [INPUT:BONUS_KPI]
+  - name: no input for the component means 0
+    formula: INPUT("BONUS_TET")
+    expect: 0
+  - formula: INPUT("NO_SUCH_COMPONENT")
+    expectCompileError: YFL-REF-002

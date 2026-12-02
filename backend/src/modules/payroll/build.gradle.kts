@@ -1,0 +1,15 @@
+// Payroll module (vn.yourhrm.payroll, schema pay): pay component catalogue and, in later stories, formulas (YFL),
+// pay groups and calendars, payroll runs, SI / PIT, payslips, bank files and GL export.
+// Own pool + login role yhrm_app_pay (ADR-0021).
+dependencies {
+    implementation(project(":shared:common"))
+    implementation(project(":shared:auth"))
+    implementation(project(":shared:expression"))   // YFL (ADR-0008, BR-PAY-005)
+    implementation(project(":modules:time-attendance"))   // api only: AttendanceCategories (ATT in formulas)
+    implementation("org.springframework.boot:spring-boot-starter-jdbc")
+    implementation("org.springframework.boot:spring-boot-starter-validation")
+    implementation("org.springframework.boot:spring-boot-starter-webmvc")
+
+    testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}

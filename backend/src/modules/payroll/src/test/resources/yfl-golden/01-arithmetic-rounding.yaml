@@ -1,0 +1,39 @@
+name: Arithmetic and rounding on a monthly salary
+context:
+  elements: {BASIC: 10000000}
+  attendance: {WORKED_DAYS: 22}
+  period: {stdDays: 26}
+cases:
+  - name: salary for worked days, rounded to 1 VND
+    formula: ROUND(BASIC / STD_DAYS() * ATT("WORKED_DAYS"), 0, "HALF_UP")
+    type: DECIMAL
+    expect: 8461538
+    dependencies: [ATT:WORKED_DAYS, ELEMENT:BASIC]
+  - name: the same, rounded to 1,000 VND
+    formula: ROUND(BASIC / STD_DAYS() * ATT("WORKED_DAYS"), -3, "HALF_UP")
+    expect: 8462000
+  - name: employee SI share (example rate 10.5%)
+    formula: ROUND(BASIC * 0.105, 0, "HALF_UP")
+    expect: 1050000
+  - name: banker's rounding
+    formula: ROUND(2.5, 0, "HALF_EVEN")
+    expect: 2
+  - name: rounding down to thousands
+    formula: ROUND(8461538, -3, "DOWN")
+    expect: 8461000
+  - name: division keeps 34 significant digits
+    formula: 10000000 / 3
+    expect: 3333333.333333333333333333333333333
+  - name: integers stay integers
+    formula: 26 * 8
+    type: INTEGER
+    expect: 208
+  - name: division by zero is an error, never 0
+    formula: BASIC / (STD_DAYS() - 26)
+    expectError: DIV_ZERO
+  - name: the mode is mandatory
+    formula: ROUND(BASIC, 0)
+    expectCompileError: YFL-TYP-002
+  - name: VN Excel separators are refused (P9-02)
+    formula: ROUND(BASIC; 0; "HALF_UP")
+    expectCompileError: YFL-SYN-004

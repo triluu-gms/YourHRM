@@ -1,9 +1,11 @@
 package vn.yourhrm;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -13,6 +15,7 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.EvaluationResult;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -85,6 +88,99 @@ class ArchitectureTest {
                 .should().dependOnClassesThat().resideInAnyPackage("org.springframework.jdbc..", "java.sql..")
                 .because("ADR-0003: data access runs in transactional application services / repositories")
                 .check(PRODUCTION);
+    }
+
+    /** NFR-PAY-002 / US-PAY-002: payroll arithmetic is BigDecimal only, never float / double. */
+    static ArchRule noFloatingPointIn(String packageIdentifier) {
+        return classes()
+                .that().resideInAPackage(packageIdentifier)
+                .should(notUseFloatingPoint())
+                .because("NFR-PAY-002: payroll money and quantities are BigDecimal with explicit rounding");
+    }
+
+    @Test
+    void payrollUsesNoFloatingPoint() {
+        noFloatingPointIn("vn.yourhrm.payroll..").check(PRODUCTION);
+    }
+
+    /** US-PAY-002: the formula language computes payroll amounts, so the same rule holds there. */
+    @Test
+    void theFormulaLanguageUsesNoFloatingPoint() {
+        noFloatingPointIn("vn.yourhrm.shared.expression..").check(PRODUCTION);
+    }
+
+    /**
+     * US-PAY-006 sandbox: the evaluator has no reflection, I/O, network, process, thread or clock access. The only
+     * exception is {@code Messages}, which reads its own vi/en bundles from the classpath once.
+     */
+    @Test
+    void theFormulaLanguageIsSandboxed() {
+        noClasses().that().resideInAPackage("vn.yourhrm.shared.expression..")
+                .and().doNotHaveFullyQualifiedName("vn.yourhrm.shared.expression.Messages")
+                .should().dependOnClassesThat().resideInAnyPackage("java.lang.reflect..", "java.io..", "java.nio..",
+                        "java.net..", "java.sql..", "java.lang.invoke..")
+                .orShould().dependOnClassesThat().haveFullyQualifiedName("java.lang.Runtime")
+                .orShould().dependOnClassesThat().haveFullyQualifiedName("java.lang.ProcessBuilder")
+                .orShould().dependOnClassesThat().haveFullyQualifiedName("java.lang.System")
+                .orShould().dependOnClassesThat().haveFullyQualifiedName("java.lang.Thread")
+                .orShould().dependOnClassesThat().haveFullyQualifiedName("java.time.Clock")
+                .because("ADR-0008 / US-PAY-006: a tenant's formula can never reach the JVM or another tenant")
+                .check(PRODUCTION);
+    }
+
+    @Test
+    void theFormulaLanguageKnowsNoModule() {
+        noClasses().that().resideInAPackage("vn.yourhrm.shared.expression..")
+                .should().dependOnClassesThat().resideInAnyPackage("vn.yourhrm.payroll..", "vn.yourhrm.core..",
+                        "vn.yourhrm.people..", "vn.yourhrm.attendance..", "org.springframework.jdbc..",
+                        "org.springframework.web..")
+                .check(PRODUCTION);
+    }
+
+    @Test
+    void theFloatingPointRuleDetectsADouble() {
+        JavaClasses fixture = new ClassFileImporter().importPackages("archfixture");
+        EvaluationResult result = noFloatingPointIn("archfixture..").evaluate(fixture);
+        assertThat(result.hasViolation()).isTrue();
+        assertThat(String.join("\n", result.getFailureReport().getDetails()))
+                .contains("FloatingPointMoney.approximate").doesNotContain("FloatingPointMoney.exact");
+    }
+
+    @Test
+    void payrollDomainHasNoWebOrJdbcDependencies() {
+        noClasses().that().resideInAPackage("vn.yourhrm.payroll.internal.domain..")
+                .should().dependOnClassesThat().resideInAnyPackage("org.springframework.web..",
+                        "org.springframework.jdbc..", "jakarta.servlet..", "java.sql..")
+                .check(PRODUCTION);
+    }
+
+    private static final Set<String> FLOATING = Set.of("float", "double", "java.lang.Float",
+            "java.lang.Double");
+
+    private static ArchCondition<JavaClass> notUseFloatingPoint() {
+        return new ArchCondition<>("not use float / double") {
+            @Override
+            public void check(JavaClass c, ConditionEvents events) {
+                c.getFields().stream().filter(f -> FLOATING.contains(f.getRawType().getName()))
+                        .forEach(f -> events.add(SimpleConditionEvent.violated(f, f.getFullName() + " is "
+                                + f.getRawType().getName())));
+                c.getCodeUnits().forEach(u -> {
+                    boolean bad = FLOATING.contains(u.getRawReturnType().getName())
+                            || u.getRawParameterTypes().stream().anyMatch(t -> FLOATING.contains(t.getName()));
+                    if (bad) {
+                        events.add(SimpleConditionEvent.violated(u, u.getFullName() + " takes or returns float / "
+                                + "double"));
+                    }
+                });
+                c.getMethodCallsFromSelf().stream().filter(call -> {
+                    var target = call.getTarget();
+                    return FLOATING.contains(target.getOwner().getName())
+                            || FLOATING.contains(target.getRawReturnType().getName())
+                            || target.getRawParameterTypes().stream().anyMatch(t -> FLOATING.contains(t.getName()));
+                }).forEach(call -> events.add(SimpleConditionEvent.violated(call, call.getOrigin().getFullName()
+                        + " calls " + call.getTarget().getFullName() + " (float / double)")));
+            }
+        };
     }
 
     private static ArchCondition<JavaMethod> declareAuthorisation() {

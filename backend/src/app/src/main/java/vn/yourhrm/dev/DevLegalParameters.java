@@ -58,6 +58,11 @@ public class DevLegalParameters implements LegalParameters {
     }
 
     @Override
+    public java.util.SortedSet<String> keys(Scope scope, LocalDate asOf) {
+        return new java.util.TreeSet<>(values.keySet());
+    }
+
+    @Override
     public Optional<MapEntry> mapEntry(String key, String rowKey, Scope scope, LocalDate asOf) {
         return mapEntry(key, rowKey, scope, asOf, PACK_VERSION);
     }

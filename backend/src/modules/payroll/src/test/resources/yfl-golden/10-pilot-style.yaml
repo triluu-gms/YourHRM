@@ -1,0 +1,24 @@
+name: Pilot-style rules (examples, not pilot data)
+context:
+  elements: {BASIC: 12000000, ALLOW_RESP: 1000000}
+  attendance: {WORKED_DAYS: 24}
+  attendanceCategories: [LATE_COUNT, UNPAID_DAYS]
+  employee: {employee_category: FACTORY}
+  period: {stdDays: 26}
+cases:
+  - name: salary and responsibility allowance for worked days
+    formula: ROUND((BASIC + ALLOW_RESP) / STD_DAYS() * ATT("WORKED_DAYS"), 0, "HALF_UP")
+    expect: 12000000
+  - name: attendance bonus when never late and no unpaid days
+    formula: IF(AND(ATT("LATE_COUNT") = 0, ATT("UNPAID_DAYS") = 0), 500000, 0)
+    expect: 500000
+  - name: no attendance bonus after being late
+    formula: IF(AND(ATT("LATE_COUNT") = 0, ATT("UNPAID_DAYS") = 0), 500000, 0)
+    context: {attendance: {LATE_COUNT: 2}}
+    expect: 0
+  - name: hazard allowance by employee category
+    formula: CASE(EMP("employee_category"), "FACTORY", 300000, "OFFICE", 0, 100000)
+    expect: 300000
+  - name: a long flat sum is fine
+    formula: BASIC + ALLOW_RESP + BASIC + ALLOW_RESP + BASIC + ALLOW_RESP + BASIC + ALLOW_RESP
+    expect: 52000000

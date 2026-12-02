@@ -70,6 +70,12 @@ yhrm:
     # Enable it on ONE instance only.
     jobs:
       enabled: ${YHRM_ATT_JOBS_ENABLED:true}
+  payroll:
+    # Payroll's own pool (ADR-0021): login role yhrm_app_pay, url defaults to spring.datasource.url.
+    datasource:
+      username: ${YHRM_DB_PAY_USER:yhrm_app_pay}
+      password: ${YHRM_DB_PAY_PASSWORD:}
+      maximum-pool-size: ${YHRM_DB_PAY_POOL_SIZE:10}
 
 logging:
   pattern:

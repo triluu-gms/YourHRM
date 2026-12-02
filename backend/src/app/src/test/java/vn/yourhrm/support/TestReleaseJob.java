@@ -13,13 +13,13 @@ import vn.yourhrm.core.internal.application.SettingRegistrar;
 
 /**
  * Stand-in for the release job (tests only): before Core's registrars verify the global catalogues at start-up, writes
- * the code-declared rows of the modules that the dev seed does not mirror (People, owner module {@code hr}; Time & Attendance, {@code att}) as the
- * superuser, exactly as {@code yhrm_platform} would in a real environment (T&amp;A's default attendance codes are written
+ * the code-declared rows of the modules that the dev seed does not mirror (People, owner module {@code hr}; Time &
+ * Attendance, {@code att}; Payroll, {@code pay}) as the superuser, exactly as {@code yhrm_platform} would in a real environment (T&amp;A's default attendance codes are written
  * as {@code yhrm_platform} itself, which proves its grants). The runtime role keeps SELECT only.
  */
 public class TestReleaseJob {
 
-    private static final List<String> MODULES = List.of("hr", "att");
+    private static final List<String> MODULES = List.of("hr", "att", "pay");
 
     private final PermissionCatalogueRegistrar permissions;
     private final ProcessTypeRegistrar processTypes;

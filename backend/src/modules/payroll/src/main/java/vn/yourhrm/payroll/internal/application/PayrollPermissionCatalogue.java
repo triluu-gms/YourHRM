@@ -1,0 +1,34 @@
+package vn.yourhrm.payroll.internal.application;
+
+import static vn.yourhrm.shared.auth.api.PermissionAction.UPDATE;
+import static vn.yourhrm.shared.auth.api.PermissionAction.VIEW;
+import static vn.yourhrm.shared.auth.api.PermissionDefinition.of;
+
+import java.util.List;
+import org.springframework.stereotype.Component;
+import vn.yourhrm.payroll.api.PayrollPermissions;
+import vn.yourhrm.shared.auth.api.PermissionCatalogue;
+import vn.yourhrm.shared.auth.api.PermissionDefinition;
+
+/** Payroll's permission catalogue, registered by Core into {@code core.permission}. */
+@Component
+class PayrollPermissionCatalogue implements PermissionCatalogue {
+
+    @Override
+    public String module() {
+        return "pay";
+    }
+
+    @Override
+    public List<PermissionDefinition> permissions() {
+        return List.of(
+                of(PayrollPermissions.COMPONENT_VIEW, VIEW, "Xem danh mục thành phần lương",
+                        "View pay components"),
+                of(PayrollPermissions.COMPONENT_UPDATE, UPDATE, "Cấu hình danh mục thành phần lương",
+                        "Configure pay components"),
+                of(PayrollPermissions.FORMULA_VIEW, VIEW, "Xem công thức và bảng tra cứu",
+                        "View formulas and lookup tables"),
+                of(PayrollPermissions.FORMULA_UPDATE, UPDATE, "Cấu hình công thức và bảng tra cứu",
+                        "Configure formulas and lookup tables"));
+    }
+}

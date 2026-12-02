@@ -1,0 +1,48 @@
+name: Band tables (BRACKET)
+context:
+  bands:
+    PIT_EXAMPLE:                  # a 5-band progressive schedule, example values only [verify-legal]
+      - {from: 0, to: 10000000, rate: 0.05}
+      - {from: 10000000, to: 30000000, rate: 0.10}
+      - {from: 30000000, to: 60000000, rate: 0.20}
+      - {from: 60000000, to: 100000000, rate: 0.30}
+      - {from: 100000000, rate: 0.35}
+    COMMISSION:
+      - {from: 0, to: 100000000, rate: 0.01}
+      - {from: 100000000, to: 500000000, rate: 0.02}
+      - {from: 500000000, rate: 0.03, fixed: 1000000}
+    CAPPED:
+      - {from: 0, to: 100, rate: 1}
+cases:
+  - formula: BRACKET(15000000, "PIT_EXAMPLE", "PROGRESSIVE")
+    expect: 1000000
+    dependencies: [BANDS:PIT_EXAMPLE]
+  - name: exactly on a band boundary
+    formula: BRACKET(10000000, "PIT_EXAMPLE", "PROGRESSIVE")
+    expect: 500000
+  - formula: BRACKET(0, "PIT_EXAMPLE", "PROGRESSIVE")
+    expect: 0
+  - name: every band used
+    formula: BRACKET(120000000, "PIT_EXAMPLE", "PROGRESSIVE")
+    expect: 27500000
+  - name: below the first band
+    formula: BRACKET(-1, "PIT_EXAMPLE", "PROGRESSIVE")
+    expectError: OUT_OF_BANDS
+  - name: flat rate of the band that holds the amount
+    formula: BRACKET(200000000, "COMMISSION", "FLAT")
+    expect: 4000000
+  - name: a band's lower bound is inside it
+    formula: BRACKET(100000000, "COMMISSION", "FLAT")
+    expect: 2000000
+  - name: fixed amount plus rate
+    formula: BRACKET(600000000, "COMMISSION", "FLAT")
+    expect: 19000000
+  - name: a closed table ends at its last bound
+    formula: BRACKET(100, "CAPPED", "PROGRESSIVE")
+    expectError: OUT_OF_BANDS
+  - formula: BRACKET(50, "CAPPED", "PROGRESSIVE")
+    expect: 50
+  - formula: BRACKET(1, "COMMISSION", "STEP")
+    expectCompileError: YFL-TYP-009
+  - formula: BRACKET(1, "NO_BANDS", "FLAT")
+    expectCompileError: YFL-REF-002

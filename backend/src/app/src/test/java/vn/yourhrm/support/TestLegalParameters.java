@@ -49,6 +49,13 @@ public class TestLegalParameters implements LegalParameters {
     }
 
     @Override
+    public java.util.SortedSet<String> keys(Scope scope, LocalDate asOf) {
+        java.util.SortedSet<String> keys = new java.util.TreeSet<>(DEFAULTS.keySet());
+        keys.addAll(TENANT_VALUES.getOrDefault(TenantContext.current().tenantId(), Map.of()).keySet());
+        return keys;
+    }
+
+    @Override
     public Optional<Value> value(String key, Scope scope, LocalDate asOf) {
         Map<String, Object> own = TENANT_VALUES.getOrDefault(TenantContext.current().tenantId(), Map.of());
         if (own.containsKey(key)) {

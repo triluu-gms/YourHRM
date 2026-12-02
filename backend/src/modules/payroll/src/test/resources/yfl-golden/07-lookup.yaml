@@ -1,0 +1,65 @@
+name: Lookup tables and pay scales (LOOKUP, P6-03)
+context:
+  employee: {grade_code: G3, step_code: S2}
+  tables:
+    SCALE_OFFICE:                 # a pay scale, keyed by grade code and step code
+      keyTypes: [TEXT, TEXT]
+      valueType: DECIMAL
+      rows:
+        - {keys: [G3, S1], value: 8000000}
+        - {keys: [G3, S2], value: 8800000}
+    SHIFT_RATE:
+      keyTypes: [TEXT]
+      valueType: DECIMAL
+      rows:
+        - {keys: [NIGHT], value: 0.3}
+        - {keys: [DAY], value: 0}
+    REGION_MIN:                   # example values [verify-legal]
+      keyTypes: [INTEGER]
+      valueType: DECIMAL
+      rows:
+        - {keys: [1], value: 4960000}
+        - {keys: [2], value: 4410000}
+    RATE_BY_AMOUNT:
+      keyTypes: [DECIMAL]
+      valueType: DECIMAL
+      rows:
+        - {keys: [2.5], value: 7}
+    LABEL:
+      keyTypes: [TEXT]
+      valueType: TEXT
+      rows:
+        - {keys: [G3], value: Senior}
+cases:
+  - name: salary from the pay scale by the employee's grade and step
+    formula: LOOKUP("SCALE_OFFICE", EMP("grade_code"), EMP("step_code"))
+    expect: 8800000
+    dependencies: [EMP:grade_code, EMP:step_code, TABLE:SCALE_OFFICE]
+  - formula: LOOKUP("SHIFT_RATE", "NIGHT") * 1000000
+    expect: 300000
+  - formula: LOOKUP("REGION_MIN", 2)
+    expect: 4410000
+  - name: computed keys are allowed
+    formula: LOOKUP("REGION_MIN", 1 + 1)
+    expect: 4410000
+  - name: decimal keys match by value
+    formula: LOOKUP("RATE_BY_AMOUNT", 2.50)
+    expect: 7
+  - name: text-valued tables
+    formula: LOOKUP("LABEL", "G3")
+    type: TEXT
+    expect: Senior
+  - name: a missing key is an error, never 0 (US-PAY-004)
+    formula: LOOKUP("SCALE_OFFICE", "G3", "S9")
+    expectError: LOOKUP_KEY_MISSING
+  - name: wrong number of keys
+    formula: LOOKUP("SCALE_OFFICE", "G3")
+    expectCompileError: YFL-TYP-002
+  - name: keys are typed
+    formula: LOOKUP("SHIFT_RATE", 1)
+    expectCompileError: YFL-TYP-003
+  - name: a decimal is not an integer key
+    formula: LOOKUP("REGION_MIN", 2.0)
+    expectCompileError: YFL-TYP-003
+  - formula: LOOKUP("NO_TABLE", "x")
+    expectCompileError: YFL-REF-002
