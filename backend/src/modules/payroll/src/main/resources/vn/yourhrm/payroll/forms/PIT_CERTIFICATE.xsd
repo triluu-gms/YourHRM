@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Structure of the PIT withholding certificate data XML YourHRM generates (US-PAY-082, BR-PAY-059).
+  Phase 1 (R3-02): the data and an UNSIGNED PDF; the customer signs / issues outside YourHRM.
+  [verify-legal] The element names are YourHRM's own structure, modelled on the e-certificate content of
+  ND 123/2020, ND 70/2025 and TT 32/2025. Replace with the format published by the tax authority: the
+  legal pack parameter PIT.CERTIFICATE.XSD, when defined, is used instead of this file (no release needed).
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns="http://kekhaithue.gdt.gov.vn/CTuKhauTruTNCN"
+           targetNamespace="http://kekhaithue.gdt.gov.vn/CTuKhauTruTNCN"
+           elementFormDefault="qualified">
+
+  <xs:simpleType name="Amount">
+    <xs:restriction base="xs:decimal">
+      <xs:fractionDigits value="0"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="NonEmpty">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="1"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="Mst">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[0-9]{10}(-[0-9]{3})?"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="PersonalTaxCode">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[0-9]{10}([0-9]{2,3})?"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="Number">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[0-9]{7}"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="Month">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[01][0-9]/[0-9]{4}"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="Flag">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="0"/>
+      <xs:enumeration value="1"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:element name="CTuKhauTruTNCN">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="TTinChung">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="mauSo" type="NonEmpty"/>
+              <xs:element name="kyHieu" type="NonEmpty"/>
+              <xs:element name="so" type="Number"/>
+              <xs:element name="ngayLap" type="xs:date"/>
+              <xs:element name="trangThaiKy">
+                <xs:simpleType>
+                  <xs:restriction base="xs:string">
+                    <xs:enumeration value="UNSIGNED"/>
+                    <xs:enumeration value="SIGNED"/>
+                  </xs:restriction>
+                </xs:simpleType>
+              </xs:element>
+              <xs:element name="CTuBiThayThe" minOccurs="0">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="kyHieu" type="NonEmpty"/>
+                    <xs:element name="so" type="Number"/>
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="TCTraTN">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="ten" type="NonEmpty"/>
+              <xs:element name="mst" type="Mst"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="NNT">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="hoTen" type="NonEmpty"/>
+              <xs:element name="mst" type="PersonalTaxCode"/>
+              <xs:element name="soGTTT" type="NonEmpty" minOccurs="0"/>
+              <xs:element name="quocTich" type="NonEmpty" minOccurs="0"/>
+              <xs:element name="cuTru" type="Flag"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="TTinTNhap">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="khoanTN" type="NonEmpty"/>
+              <xs:element name="tuThang" type="Month"/>
+              <xs:element name="denThang" type="Month"/>
+              <xs:element name="namTN" type="xs:gYear"/>
+              <xs:element name="tongTNCT" type="Amount"/>
+              <xs:element name="baoHiem" type="Amount"/>
+              <xs:element name="thueDaKhauTru" type="Amount"/>
+              <xs:element name="tnConNhan" type="Amount"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

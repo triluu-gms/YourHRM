@@ -2206,12 +2206,17 @@ CREATE TABLE pay.pit_certificate (
   to_month             sys.month_date NOT NULL,
   taxable_income_amount sys.money_amount NOT NULL,            -- pii:P2
   pit_withheld_amount  sys.money_amount NOT NULL,             -- pii:P2
+  si_deduction_amount  sys.money_amount NOT NULL DEFAULT 0,   -- pii:P2 compulsory insurance deducted (employees)
+  residency            text NOT NULL DEFAULT 'RESIDENT',      -- of the recipient in the period (US-PAY-082)
   xml_document_id      uuid,                                  -- soft core.document
-  xml_sha256           text,
+  xml_sha256           text,                                  -- certificate data XML as issued
   pdf_document_id      uuid,                                  -- soft core.document (UNSIGNED in P1)
   signature_status     text NOT NULL DEFAULT 'UNSIGNED',      -- UNSIGNED (P1) | SIGNED -- P2
-  status               text NOT NULL DEFAULT 'DRAFT',         -- DRAFT | ISSUED | CANCELLED | REPLACED
+  status               text NOT NULL DEFAULT 'DRAFT',         -- DRAFT | ISSUED | CANCELLED | REPLACED (P1 issues directly)
   replaces_id          uuid,
+  cancel_reason        text,
+  cancelled_at         timestamptz,
+  cancelled_by         uuid,
   created_at           timestamptz NOT NULL DEFAULT now(),
   created_by           uuid,
   updated_at           timestamptz NOT NULL DEFAULT now(),
@@ -2227,8 +2232,12 @@ CREATE TABLE pay.pit_certificate (
     OR (recipient_kind = 'CASUAL'   AND casual_payee_id IS NOT NULL AND employment_id IS NULL)),
   CONSTRAINT pit_certificate_months_ck CHECK (to_month >= from_month),
   CONSTRAINT pit_certificate_sig_ck CHECK (signature_status IN ('UNSIGNED','SIGNED')),
-  CONSTRAINT pit_certificate_status_ck CHECK (status IN ('DRAFT','ISSUED','CANCELLED','REPLACED'))
+  CONSTRAINT pit_certificate_status_ck CHECK (status IN ('DRAFT','ISSUED','CANCELLED','REPLACED')),
+  CONSTRAINT pit_certificate_residency_ck CHECK (residency IN ('RESIDENT','NON_RESIDENT')),
+  CONSTRAINT pit_certificate_cancel_ck CHECK (status <> 'CANCELLED' OR cancel_reason IS NOT NULL)
 );
+CREATE INDEX pit_certificate_emp_ix ON pay.pit_certificate (tenant_id, employment_id, tax_year) WHERE employment_id IS NOT NULL;
+CREATE INDEX pit_certificate_payee_ix ON pay.pit_certificate (tenant_id, casual_payee_id, tax_year) WHERE casual_payee_id IS NOT NULL;
 COMMENT ON COLUMN pay.pit_certificate.signature_status IS 'R3-02: UNSIGNED in Phase 1; SIGNED via platform e-signature -- P2 [verify-legal for 2027]';
 
 -- =============================================================================
@@ -2936,7 +2945,7 @@ GRANT SELECT, INSERT, UPDATE ON
   pay.retro_item, pay.si_contribution, pay.pit_withholding,
   pay.casual_payee, pay.pit_commitment, pay.casual_payment,
   pay.si_declaration, pay.pit_declaration, pay.pit_finalisation, pay.pit_finalisation_auth,
-  pay.pit_certificate_series, pay.pit_certificate,
+  pay.pit_certificate_series,
   pay.loan, pay.loan_schedule, pay.deduction_order, pay.final_settlement,
   pay.payslip, pay.payslip_delivery, pay.payslip_delivery_preference,
   pay.bank_file_template, pay.bank_payment_file, pay.bank_payment_line,
@@ -2946,10 +2955,15 @@ TO yhrm_app_pay;
 GRANT SELECT, INSERT ON
   pay.lookup_row,
   pay.run_config_snapshot, pay.run_input_snapshot, pay.run_unlock, pay.run_result_history, pay.result_archive,
-  pay.ytd_balance, pay.si_declaration_line, pay.pit_declaration_line, pay.pit_finalisation_line, pay.gl_journal_line
+  pay.ytd_balance, pay.si_declaration_line, pay.pit_declaration_line, pay.pit_finalisation_line, pay.gl_journal_line,
+  pay.pit_certificate
 TO yhrm_app_pay;
 -- finalisation lines: amounts are write-once; only the handling of the refund / extra withholding changes (US-PAY-080)
 GRANT UPDATE (adjustment_status, adjustment_run_id, adjustment_note) ON pay.pit_finalisation_line TO yhrm_app_pay;
+-- withholding certificates: number, recipient and amounts are write-once once issued; only the lifecycle and the
+-- generated documents change (US-PAY-082)
+GRANT UPDATE (status, pdf_document_id, xml_document_id, cancel_reason, cancelled_at, cancelled_by,
+              updated_at, updated_by, version) ON pay.pit_certificate TO yhrm_app_pay;
 -- DELETE: DRAFT discards, chunk rewrite (run_employee cascades to result_line / pit_withholding /
 -- cost_allocation), projection re-sync, regenerated declaration lines, import rollback of OPENING rows
 -- (until the first run is calculated, ADR-0037), periods of a DRAFT pay calendar when it is
