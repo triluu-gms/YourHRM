@@ -1,0 +1,101 @@
+package vn.yourhrm.payroll.internal.application.legal;
+
+import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import vn.yourhrm.payroll.api.PayrollLegalPackJobs;
+import vn.yourhrm.payroll.internal.domain.calc.PayrollLegalKeys;
+import vn.yourhrm.payroll.internal.infra.PayDb;
+import vn.yourhrm.payroll.internal.infra.PayTransactional;
+import vn.yourhrm.shared.common.legal.LegalParameterPackPublished;
+import vn.yourhrm.shared.common.legal.LegalParameters;
+import vn.yourhrm.shared.common.tenancy.TenantContext;
+import vn.yourhrm.shared.common.time.BusinessClock;
+
+/**
+ * {@link PayrollLegalPackJobs}: filters the changed keys to those the payroll reads, marks calculated runs that are
+ * not approved yet as stale and lists approved / paid / closed runs as retro candidates (P13-07).
+ */
+@Service
+public class LegalPackJobService implements PayrollLegalPackJobs {
+
+    private static final Logger log = LoggerFactory.getLogger(LegalPackJobService.class);
+
+    /** Key families the kernel, the PIT and insurance rules read (PayrollLegalKeys, PitCapKeys, component caps). */
+    static final List<String> PREFIXES = List.of("INSURANCE.", "PIT.", "TRADE_UNION.", "OT.", "salary.min_wage.");
+
+    static final String STALE_REASON = "LEGAL_PACK";
+
+    private static final String AFFECTED = """
+            select r.id, r.run_no, r.legal_entity_id, r.pay_group_id, p.period_start, p.period_end, r.status,
+                   r.legal_pack_version
+              from pay.payroll_run r
+              join pay.pay_period p on p.tenant_id = r.tenant_id and p.id = r.pay_period_id
+             where r.tenant_id = :t and r.calc_phase = 'DONE' and r.run_type <> 'COMPARISON'
+               and r.status in (:statuses) and p.period_end >= :from
+               and (r.legal_pack_version is null or r.legal_pack_version < :pack)
+             order by p.period_start, r.run_no
+            """;
+
+    private final PayDb db;
+    private final BusinessClock clock;
+
+    public LegalPackJobService(PayDb db, BusinessClock clock) {
+        this.db = db;
+        this.clock = clock;
+    }
+
+    /** The changed keys the payroll reads. */
+    static Set<String> relevant(Set<String> changedKeys) {
+        Set<String> out = new TreeSet<>();
+        for (String k : changedKeys) {
+            if (PayrollLegalKeys.REQUIRED.contains(k) || LegalParameters.MIN_WAGE_REGION_MAP.equals(k)
+                    || PREFIXES.stream().anyMatch(k::startsWith)) {
+                out.add(k);
+            }
+        }
+        return out;
+    }
+
+    @Override
+    @PayTransactional
+    public Summary onLegalPackPublished(LegalParameterPackPublished event) {
+        Set<String> keys = relevant(event.changedKeys());
+        LocalDate from = event.changedFrom().stream().min(Comparator.naturalOrder()).orElse(clock.today());
+        if (keys.isEmpty()) {
+            return new Summary(event.packVersion(), keys, from, List.of(), List.of());
+        }
+        UUID tenant = TenantContext.current().tenantId();
+        List<AffectedRun> open = affected(tenant, List.of("DRAFT", "CALCULATED", "SUBMITTED", "REJECTED"), from,
+                event.packVersion());
+        if (!open.isEmpty()) {
+            db.jdbc().sql("""
+                            update pay.payroll_run
+                               set is_stale = true, stale_reason = :reason, updated_at = now(), version = version + 1
+                             where tenant_id = :t and id in (:ids) and not is_stale
+                            """)
+                    .param("reason", STALE_REASON).param("t", tenant)
+                    .param("ids", open.stream().map(AffectedRun::runId).toList()).update();
+        }
+        List<AffectedRun> retro = affected(tenant, List.of("APPROVED", "PAID", "CLOSED"), from, event.packVersion());
+        log.info("Legal pack {} for payroll: {} relevant key(s) from {}, {} run(s) stale, {} retro candidate(s)",
+                event.packVersion(), keys.size(), from, open.size(), retro.size());
+        return new Summary(event.packVersion(), keys, from, open, retro);
+    }
+
+    private List<AffectedRun> affected(UUID tenant, List<String> statuses, LocalDate from, long pack) {
+        return db.jdbc().sql(AFFECTED).param("t", tenant).param("statuses", statuses).param("from", from)
+                .param("pack", pack)
+                .query((rs, n) -> new AffectedRun(rs.getObject("id", UUID.class), rs.getString("run_no"),
+                        rs.getObject("legal_entity_id", UUID.class), rs.getObject("pay_group_id", UUID.class),
+                        rs.getObject("period_start", LocalDate.class), rs.getObject("period_end", LocalDate.class),
+                        rs.getString("status"), rs.getObject("legal_pack_version", Long.class)))
+                .list();
+    }
+}
