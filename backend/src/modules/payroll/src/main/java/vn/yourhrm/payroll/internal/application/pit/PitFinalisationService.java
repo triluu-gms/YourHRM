@@ -1,0 +1,345 @@
+package vn.yourhrm.payroll.internal.application.pit;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Service;
+import tools.jackson.databind.json.JsonMapper;
+import vn.yourhrm.core.api.LegalEntityProfiles;
+import vn.yourhrm.payroll.api.PayrollPermissions;
+import vn.yourhrm.payroll.internal.domain.calc.CalcError;
+import vn.yourhrm.payroll.internal.domain.calc.CalcInput.LegalSource;
+import vn.yourhrm.payroll.internal.domain.pit.AnnualPit;
+import vn.yourhrm.payroll.internal.infra.PayTransactional;
+import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore;
+import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore.ProfileRow;
+import vn.yourhrm.payroll.internal.infra.pit.FinalisationAuthStore;
+import vn.yourhrm.payroll.internal.infra.pit.FinalisationAuthStore.Auth;
+import vn.yourhrm.payroll.internal.infra.pit.PitFinalisationStore;
+import vn.yourhrm.payroll.internal.infra.pit.PitFinalisationStore.Finalisation;
+import vn.yourhrm.payroll.internal.infra.pit.PitFinalisationStore.Line;
+import vn.yourhrm.payroll.internal.infra.pit.PitStore;
+import vn.yourhrm.payroll.internal.infra.pit.PitStore.Opening;
+import vn.yourhrm.payroll.internal.infra.pit.PitStore.Withholding;
+import vn.yourhrm.shared.auth.api.AuthorizationService;
+import vn.yourhrm.shared.auth.api.AuthorizationTarget;
+import vn.yourhrm.shared.common.error.ApiException;
+import vn.yourhrm.shared.common.legal.LegalParameters;
+
+/**
+ * Year-end PIT recalculation of the employees who authorised the employer (BR-PAY-057, BR-PAY-070, US-PAY-080;
+ * {@code [verify-legal]}). For each AUTHORISED employment of the legal entity and year: the income the legal entity paid
+ * in the year (frozen runs, SUBMITTED or later, by tax month; plus the opening balances of the months before go-live,
+ * BR-SAAS-089 / ADR-0037), the self deduction for 12 months, the dependants for their registered months as known now
+ * (late registrations included, BR-PAY-060), the annual schedule of the tax year ({@link AnnualPit}). A group transfer
+ * accepted by C&amp;B (override of OTHER_EMPLOYER_IN_YEAR, BR-PAY-063) adds the income of the tenant's other legal
+ * entities. The result is a refund or extra withholding per employee, held on the 05-1 annex lines of the
+ * {@code pay.pit_finalisation} of the legal entity and year.
+ *
+ * <p>A CALCULATED finalisation is recalculated in place; approving it freezes the authorisations and marks every
+ * refund / extra withholding PENDING, to be paid or withheld by a run (the run reads
+ * {@link PitFinalisationStore#pendingAdjustments}) or settled outside payroll by C&amp;B. Needs
+ * {@code pay.pit.declaration} on the legal entity.
+ */
+@Service
+public class PitFinalisationService {
+
+    public static final String ANNEX_RESIDENT = "05_1";
+    static final int SELF_MONTHS = 12;
+
+    public record LineView(UUID id, String annexCode, UUID employmentId, String employeeNo, String fullName,
+            BigDecimal taxable, BigDecimal siDeduction, BigDecimal otherDeduction, int selfMonths, int dependantMonths,
+            BigDecimal familyDeduction, BigDecimal assessable, BigDecimal pitDue, BigDecimal pitWithheld,
+            BigDecimal refund, BigDecimal payable, List<String> missingMonths, List<String> notes,
+            String adjustmentStatus, UUID adjustmentRunId, String adjustmentNote) {
+    }
+
+    public record FinalisationView(UUID id, UUID legalEntityId, String leTaxCode, String taxAuthorityCode,
+            int taxYear, String status, boolean supplementary, int supplementSeq, Instant calculatedAt,
+            Instant approvedAt, int employees, BigDecimal pitDueTotal, BigDecimal pitWithheldTotal,
+            BigDecimal refundTotal, BigDecimal payableTotal, List<LineView> lines, int version) {
+    }
+
+    public record AdjustmentRequest(String status, UUID runId, String note) {
+    }
+
+    private final PitFinalisationStore store;
+    private final FinalisationAuthStore auths;
+    private final PitStore pit;
+    private final ProjectionStore projections;
+    private final AuthorizationService authz;
+    private final ObjectProvider<LegalParameters> legal;
+    private final ObjectProvider<LegalEntityProfiles> profiles;
+    private final JsonMapper json;
+
+    PitFinalisationService(PitFinalisationStore store, FinalisationAuthStore auths, PitStore pit,
+            ProjectionStore projections, AuthorizationService authz, ObjectProvider<LegalParameters> legal,
+            ObjectProvider<LegalEntityProfiles> profiles, JsonMapper json) {
+        this.store = store;
+        this.auths = auths;
+        this.pit = pit;
+        this.projections = projections;
+        this.authz = authz;
+        this.legal = legal;
+        this.profiles = profiles;
+        this.json = json;
+    }
+
+    /** Calculates (or recalculates) the finalisation of the legal entity and year. */
+    @PayTransactional
+    public FinalisationView calculate(UUID legalEntityId, Integer taxYear) {
+        if (legalEntityId == null || taxYear == null) {
+            throw ApiException.unprocessable("finalisation-scope-required", "The legal entity and tax year are required");
+        }
+        scope(legalEntityId);
+        int year = taxYear;
+        LegalEntityProfiles.Profile le = Optional.ofNullable(profiles.getIfAvailable())
+                .flatMap(p -> p.asOf(legalEntityId, LocalDate.of(year, 12, 31)))
+                .orElseThrow(() -> ApiException.notFound("Legal entity", legalEntityId));
+        if (le.taxCode() == null || le.taxCode().isBlank()) {
+            throw ApiException.unprocessable("le-tax-code-missing", "The legal entity has no tax code");
+        }
+        if (le.taxAuthorityCode() == null || le.taxAuthorityCode().isBlank()) {
+            throw ApiException.unprocessable("tax-authority-missing", "The legal entity has no managing tax authority");
+        }
+        Optional<Finalisation> latest = store.latest(legalEntityId, year, true);
+        UUID id;
+        if (latest.isPresent() && Set.of("DRAFT", "CALCULATED").contains(latest.get().status())) {
+            id = latest.get().id();
+            store.recalculated(id, le.taxCode().strip(), le.taxAuthorityCode().strip());
+            store.deleteAuthorisedLines(id, ANNEX_RESIDENT);
+        } else if (latest.isPresent()) {
+            throw ApiException.conflict("finalisation-approved",
+                    "The PIT finalisation of " + year + " is already " + latest.get().status());
+        } else {
+            id = store.insert(legalEntityId, le.taxCode().strip(), le.taxAuthorityCode().strip(), year,
+                    store.nextSupplement(legalEntityId, year));
+        }
+        LegalSource ls = legalSource(legalEntityId);
+        for (Auth a : auths.list(legalEntityId, year, "AUTHORISED")) {
+            store.insertLine(line(id, a, year, ls));
+        }
+        return view(store.find(id, false).orElseThrow());
+    }
+
+    @PayTransactional(readOnly = true)
+    public FinalisationView get(UUID id) {
+        return view(visible(id, false));
+    }
+
+    /** The current finalisation of the legal entity and year. */
+    @PayTransactional(readOnly = true)
+    public FinalisationView current(UUID legalEntityId, int taxYear) {
+        scope(legalEntityId);
+        return view(store.latest(legalEntityId, taxYear, false)
+                .orElseThrow(() -> ApiException.notFound("PIT finalisation", legalEntityId)));
+    }
+
+    /**
+     * CALCULATED → APPROVED, when it still matches the authorisations (an authorisation given or withdrawn since the
+     * calculation makes it stale). Refunds and extra withholdings become PENDING.
+     */
+    @PayTransactional
+    public FinalisationView approve(UUID id) {
+        Finalisation f = visible(id, true);
+        if (!"CALCULATED".equals(f.status())) {
+            throw ApiException.conflict("finalisation-not-calculated", "Only a CALCULATED finalisation can be approved");
+        }
+        Set<UUID> authorised = auths.list(f.legalEntityId(), f.taxYear(), "AUTHORISED").stream()
+                .map(Auth::employmentId).collect(Collectors.toSet());
+        Set<UUID> calculated = store.lines(id).stream().filter(Line::authorised).map(Line::employmentId)
+                .collect(Collectors.toSet());
+        if (!authorised.equals(calculated)) {
+            throw ApiException.conflict("finalisation-stale",
+                    "The authorisations changed since the calculation; recalculate first");
+        }
+        store.setStatus(id, "CALCULATED", "APPROVED");
+        store.markAdjustmentsPending(id);
+        return view(store.find(id, false).orElseThrow());
+    }
+
+    /** CALCULATED / DRAFT → CANCELLED. */
+    @PayTransactional
+    public FinalisationView cancel(UUID id) {
+        Finalisation f = visible(id, true);
+        if (!"CALCULATED".equals(f.status()) && !"DRAFT".equals(f.status())) {
+            throw ApiException.conflict("finalisation-not-cancellable",
+                    "Only a DRAFT or CALCULATED finalisation can be cancelled");
+        }
+        store.setStatus(id, f.status(), "CANCELLED");
+        return view(store.find(id, false).orElseThrow());
+    }
+
+    /**
+     * Records how a PENDING refund / extra withholding was handled: INCLUDED in a run (its id) or SETTLED outside
+     * payroll (a note, e.g. the employee paid the tax authority directly).
+     */
+    @PayTransactional
+    public LineView adjust(UUID lineId, AdjustmentRequest r) {
+        Line l = store.line(lineId, true).orElseThrow(() -> ApiException.notFound("finalisation line", lineId));
+        visible(l.finalisationId(), false);
+        String st = r.status() == null ? "" : r.status().strip().toUpperCase(Locale.ROOT);
+        if (!"PENDING".equals(l.adjustmentStatus())) {
+            throw ApiException.conflict("adjustment-not-pending", "Only a PENDING adjustment can be settled");
+        }
+        String note = r.note() == null || r.note().isBlank() ? null : r.note().strip();
+        if ("INCLUDED".equals(st)) {
+            if (r.runId() == null) {
+                throw ApiException.unprocessable("adjustment-run-required", "Give the run that paid or withheld it");
+            }
+        } else if ("SETTLED".equals(st)) {
+            if (note == null) {
+                throw ApiException.unprocessable("adjustment-note-required", "Say how it was settled");
+            }
+        } else {
+            throw ApiException.unprocessable("invalid-adjustment-status", "The status is INCLUDED or SETTLED");
+        }
+        store.setAdjustment(lineId, st, "INCLUDED".equals(st) ? r.runId() : null, note);
+        return lineView(store.line(lineId, false).orElseThrow());
+    }
+
+    // ---------------------------------------------------------------------------------------------------- helpers
+
+    private Line line(UUID finalisationId, Auth a, int year, LegalSource ls) {
+        List<String> notes = new ArrayList<>();
+        ProfileRow profile = projections.profile(a.employmentId()).orElse(null);
+        boolean groupTransfer = a.override() && auths.subject(a.employmentId(), year)
+                .map(FinalisationAuthStore.Subject::otherEmployerInYear).orElse(false);
+        if (groupTransfer) {
+            notes.add("group-transfer: income of the tenant's other legal entities included (BR-PAY-063)");
+        }
+        // month x source -> amounts
+        Map<String, BigDecimal[]> months = new TreeMap<>();
+        for (Withholding w : pit.ofPersonYear(a.personId(), year)) {
+            if (groupTransfer || w.legalEntityId().equals(a.legalEntityId())) {
+                add(months, w.taxMonth() + "|RUN", w.taxable(), w.siDeduction(), w.otherDeduction(), w.pit());
+            }
+        }
+        for (Opening o : pit.openingOfPersonYear(a.personId(), year)) {
+            if (!groupTransfer && !o.legalEntityId().equals(a.legalEntityId())) {
+                continue;
+            }
+            String key = o.month() + "|OPENING";
+            switch (o.code()) {
+                case "TAXABLE" -> add(months, key, o.amount(), BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
+                case "SI_EE", "HI_EE", "UI_EE" ->
+                        add(months, key, BigDecimal.ZERO, o.amount(), BigDecimal.ZERO, BigDecimal.ZERO);
+                case "OTHER_DEDUCTION" ->
+                        add(months, key, BigDecimal.ZERO, BigDecimal.ZERO, o.amount(), BigDecimal.ZERO);
+                case "PIT_WITHHELD" -> add(months, key, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, o.amount());
+                default -> {
+                }
+            }
+        }
+        List<AnnualPit.Month> list = new ArrayList<>();
+        for (Map.Entry<String, BigDecimal[]> e : months.entrySet()) {
+            String[] k = e.getKey().split("\\|");
+            BigDecimal[] v = e.getValue();
+            list.add(new AnnualPit.Month(LocalDate.parse(k[0]), k[1], v[0], v[1], v[2], v[3]));
+        }
+        int dependantMonths = 0;
+        for (int m = 1; m <= 12; m++) {
+            dependantMonths += projections.dependantCount(a.employmentId(), LocalDate.of(year, m, 1));
+        }
+        AnnualPit.Result r;
+        try {
+            r = AnnualPit.compute(list, SELF_MONTHS, dependantMonths, ls, year,
+                    profile == null ? null : profile.hireDate(), profile == null ? null : profile.endDate());
+        } catch (CalcError e) {
+            throw ApiException.unprocessable(e.code(), e.getMessage());
+        }
+        if (list.isEmpty()) {
+            notes.add("no-income: no frozen run or opening balance in the year");
+        }
+        if (!r.missingMonths().isEmpty()) {
+            notes.add("months-missing: no frozen run or opening balance (go-live gap, BR-SAAS-089)");
+        }
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("months", r.months().stream().map(d -> d.toString().substring(0, 7)).toList());
+        detail.put("missingMonths", r.missingMonths().stream().map(d -> d.toString().substring(0, 7)).toList());
+        detail.put("openingMonths", list.stream().filter(m -> "OPENING".equals(m.source()))
+                .map(m -> m.month().toString().substring(0, 7)).distinct().toList());
+        detail.put("notes", notes);
+        return new Line(null, finalisationId, ANNEX_RESIDENT, a.employmentId(), a.personId(), true, r.taxable(),
+                r.assessable(), r.familyDeduction(), r.selfMonths(), r.dependantMonths(), r.insurance(),
+                r.otherDeductions(), r.due(), r.withheld(), r.refund(), r.payable(), json.writeValueAsString(detail),
+                "NONE", null, null, null, null);
+    }
+
+    private static void add(Map<String, BigDecimal[]> months, String key, BigDecimal taxable, BigDecimal ins,
+            BigDecimal other, BigDecimal withheld) {
+        BigDecimal[] v = months.computeIfAbsent(key, k -> new BigDecimal[] {BigDecimal.ZERO, BigDecimal.ZERO,
+                BigDecimal.ZERO, BigDecimal.ZERO});
+        v[0] = v[0].add(nz(taxable));
+        v[1] = v[1].add(nz(ins));
+        v[2] = v[2].add(nz(other));
+        v[3] = v[3].add(nz(withheld));
+    }
+
+    private static BigDecimal nz(BigDecimal v) {
+        return v == null ? BigDecimal.ZERO : v;
+    }
+
+    private LegalSource legalSource(UUID legalEntityId) {
+        LegalParameters lp = legal.getIfAvailable();
+        return (key, asOf) -> lp == null ? Optional.empty()
+                : lp.value(key, new LegalParameters.Scope(legalEntityId, null), asOf).map(LegalParameters.Value::value);
+    }
+
+    private void scope(UUID legalEntityId) {
+        if (!authz.can(PayrollPermissions.PIT_DECLARATION, new AuthorizationTarget.LegalEntity(legalEntityId))) {
+            throw ApiException.notFound("legal entity", legalEntityId);
+        }
+    }
+
+    private Finalisation visible(UUID id, boolean lock) {
+        Finalisation f = store.find(id, lock).orElseThrow(() -> ApiException.notFound("PIT finalisation", id));
+        if (!authz.can(PayrollPermissions.PIT_DECLARATION, new AuthorizationTarget.LegalEntity(f.legalEntityId()))) {
+            throw ApiException.notFound("PIT finalisation", id);
+        }
+        return f;
+    }
+
+    private FinalisationView view(Finalisation f) {
+        List<LineView> lines = store.lines(f.id()).stream().map(this::lineView).toList();
+        BigDecimal due = BigDecimal.ZERO;
+        BigDecimal withheld = BigDecimal.ZERO;
+        BigDecimal refund = BigDecimal.ZERO;
+        BigDecimal payable = BigDecimal.ZERO;
+        for (LineView l : lines) {
+            due = due.add(nz(l.pitDue()));
+            withheld = withheld.add(nz(l.pitWithheld()));
+            refund = refund.add(nz(l.refund()));
+            payable = payable.add(nz(l.payable()));
+        }
+        return new FinalisationView(f.id(), f.legalEntityId(), f.leTaxCode(), f.taxAuthorityCode(), f.taxYear(),
+                f.status(), f.supplementary(), f.supplementSeq(), f.calculatedAt(), f.approvedAt(), lines.size(), due,
+                withheld, refund, payable, lines, f.version());
+    }
+
+    @SuppressWarnings("unchecked")
+    private LineView lineView(Line l) {
+        List<String> missing = List.of();
+        List<String> notes = List.of();
+        if (l.detailJson() != null) {
+            Map<String, Object> d = json.readValue(l.detailJson(), Map.class);
+            missing = (List<String>) d.getOrDefault("missingMonths", List.of());
+            notes = (List<String>) d.getOrDefault("notes", List.of());
+        }
+        return new LineView(l.id(), l.annexCode(), l.employmentId(), l.employeeNo(), l.fullName(), l.taxable(),
+                l.siDeduction(), l.otherDeduction(), l.selfMonths(), l.dependantMonths(), l.familyDeduction(),
+                l.assessable(), l.pitDue(), l.pitWithheld(), l.refund(), l.payable(), missing, notes,
+                l.adjustmentStatus(), l.adjustmentRunId(), l.adjustmentNote());
+    }
+}

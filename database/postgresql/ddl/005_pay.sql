@@ -2068,7 +2068,7 @@ CREATE TABLE pay.pit_finalisation (
   tax_authority_code   text NOT NULL,
   tax_year             smallint NOT NULL,
   form_code            text NOT NULL DEFAULT '05_QTT',
-  form_version         text NOT NULL,
+  form_version         text,                                  -- set when the XML is built (US-PAY-081)
   legal_pack_version   bigint,
   status               text NOT NULL DEFAULT 'DRAFT',
   calculated_at        timestamptz,
@@ -2109,16 +2109,25 @@ CREATE TABLE pay.pit_finalisation_line (
   pit_withheld_amount       sys.money_amount,
   pit_refund_amount         sys.money_amount,
   pit_payable_amount        sys.money_amount,
-  detail                    jsonb,                            -- 05-3: dependant months per dependant (ids only)
+  other_deduction_amount    sys.money_amount,                 -- charity / pension-fund deductions of the year
+  self_deduction_months     smallint,
+  detail                    jsonb,                            -- 05-3: dependant months per dependant (ids only); 05-1: months
+                                                              -- with income, months missing, notes
+  adjustment_status         text NOT NULL DEFAULT 'NONE',     -- NONE | PENDING | INCLUDED | SETTLED (refund / extra withholding, BR-PAY-070)
+  adjustment_run_id         uuid,                             -- the run that paid / withheld it (same schema, soft)
+  adjustment_note           text,
   created_at                timestamptz NOT NULL DEFAULT now(),
   created_by                uuid,
   CONSTRAINT pit_finalisation_line_pk PRIMARY KEY (tenant_id, id),
   CONSTRAINT pit_finalisation_line_fin_fk FOREIGN KEY (tenant_id, finalisation_id) REFERENCES pay.pit_finalisation (tenant_id, id) ON DELETE CASCADE,
   CONSTRAINT pit_finalisation_line_payee_fk FOREIGN KEY (tenant_id, casual_payee_id) REFERENCES pay.casual_payee (tenant_id, id),
   CONSTRAINT pit_finalisation_line_annex_ck CHECK (annex_code IN ('05_1','05_2','05_3')),
-  CONSTRAINT pit_finalisation_line_subject_ck CHECK (employment_id IS NOT NULL OR casual_payee_id IS NOT NULL)
+  CONSTRAINT pit_finalisation_line_subject_ck CHECK (employment_id IS NOT NULL OR casual_payee_id IS NOT NULL),
+  CONSTRAINT pit_finalisation_line_adj_ck CHECK (adjustment_status IN ('NONE','PENDING','INCLUDED','SETTLED')),
+  CONSTRAINT pit_finalisation_line_adj_run_ck CHECK (adjustment_status <> 'INCLUDED' OR adjustment_run_id IS NOT NULL)
 );
 CREATE INDEX pit_finalisation_line_fin_ix ON pay.pit_finalisation_line (tenant_id, finalisation_id, annex_code);
+CREATE INDEX pit_finalisation_line_adj_ix ON pay.pit_finalisation_line (tenant_id, employment_id) WHERE adjustment_status = 'PENDING';
 
 -- Finalisation authorisation (BR-PAY-058, ESS).
 CREATE TABLE pay.pit_finalisation_auth (
@@ -2938,6 +2947,8 @@ GRANT SELECT, INSERT ON
   pay.run_config_snapshot, pay.run_input_snapshot, pay.run_unlock, pay.run_result_history, pay.result_archive,
   pay.ytd_balance, pay.si_declaration_line, pay.pit_declaration_line, pay.pit_finalisation_line, pay.gl_journal_line
 TO yhrm_app_pay;
+-- finalisation lines: amounts are write-once; only the handling of the refund / extra withholding changes (US-PAY-080)
+GRANT UPDATE (adjustment_status, adjustment_run_id, adjustment_note) ON pay.pit_finalisation_line TO yhrm_app_pay;
 -- DELETE: DRAFT discards, chunk rewrite (run_employee cascades to result_line / pit_withholding /
 -- cost_allocation), projection re-sync, regenerated declaration lines, import rollback of OPENING rows
 -- (until the first run is calculated, ADR-0037), periods of a DRAFT pay calendar when it is
