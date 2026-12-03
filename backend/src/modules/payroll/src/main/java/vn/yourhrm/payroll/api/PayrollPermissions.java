@@ -96,6 +96,12 @@ public final class PayrollPermissions {
     /** Create versions of bank file templates and activate / deactivate them (tenant-wide configuration). */
     public static final String BANKFILE_UPDATE = "pay.bankfile.update";
 
+    /**
+     * Generate, see and download the bank payment files of an approved run (US-PAY-100, BR-PAY-110): account
+     * numbers are masked on screen and in clear only in the downloaded file; scoped by the run's legal entity.
+     */
+    public static final String BANKFILE_GENERATE = "pay.bankfile.generate";
+
     /** GL mappings (US-PAY-101, BR-PAY-113): see them, the unmapped components and a journal preview. */
     public static final String GL_VIEW = "pay.gl.view";
 

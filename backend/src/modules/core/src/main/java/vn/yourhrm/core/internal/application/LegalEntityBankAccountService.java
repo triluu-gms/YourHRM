@@ -154,6 +154,17 @@ public class LegalEntityBankAccountService implements LegalEntityBankAccounts {
         return views(legalEntityId).stream().map(LegalEntityBankAccountService::account).toList();
     }
 
+    @Override
+    @Transactional(readOnly = true, propagation = Propagation.REQUIRES_NEW)
+    public Optional<String> payerAccountNumber(UUID id) {
+        UUID tenant = TenantContext.current().tenantId();
+        return jdbc.sql("""
+                        select account_no_enc from core.legal_entity_bank_account
+                         where tenant_id = :t and id = :id and status = 'ACTIVE'""")
+                .param("t", tenant).param("id", id).query(byte[].class).optional()
+                .map(enc -> cipher.open(tenant, context(id), enc));
+    }
+
     // ------------------------------------------------------------------------------------ internals
 
     private static final String SELECT = """

@@ -115,23 +115,24 @@ public class RunService implements PayrollRuns {
     private final RunSettings settings;
     private final RunHolds holds;
     private final AuthorizationService authz;
+    private final RunAccess access;
     private final TransactionTemplate tx;
 
     RunService(RunStore store, PayGroupStore groups, RunSupport support, RunSettings settings, RunHolds holds,
-            AuthorizationService authz, @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager) {
+            AuthorizationService authz, RunAccess access,
+            @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager) {
         this.store = store;
         this.groups = groups;
         this.support = support;
         this.settings = settings;
         this.holds = holds;
         this.authz = authz;
+        this.access = access;
         this.tx = new TransactionTemplate(payTransactionManager);
     }
 
     RunRow visible(UUID id, String permission, boolean lock) {
-        return store.run(id, lock)
-                .filter(r -> authz.can(permission, new AuthorizationTarget.LegalEntity(r.legalEntityId())))
-                .orElseThrow(() -> ApiException.notFound("payroll run", id));
+        return access.visible(id, permission, lock);
     }
 
     // ============================================================================================ US-PAY-027
@@ -198,7 +199,7 @@ public class RunService implements PayrollRuns {
     public List<RunView> list(UUID payGroupId, UUID payPeriodId, String status, String runType) {
         List<RunView> out = new ArrayList<>();
         for (RunRow r : store.runs(null, payGroupId, payPeriodId, status, runType, 500)) {
-            if (authz.can(PayrollPermissions.RUN_VIEW, new AuthorizationTarget.LegalEntity(r.legalEntityId()))) {
+            if (access.can(PayrollPermissions.RUN_VIEW, r)) {
                 out.add(view(r));
             }
         }

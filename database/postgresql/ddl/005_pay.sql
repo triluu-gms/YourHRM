@@ -99,6 +99,10 @@
 -- v0.10 (2026-12-03): payroll configuration gaps (EP-PAY-02/03/05/06/11).
 --   pay_group_rule.employee_category_code (P8-01); employee_pay_profile.employee_category_code,
 --   location_id (rule criteria, US-PAY-021).
+-- v0.13 (2026-12-03): pay-out, GL export and payroll security (EP-PAY-11/13, US-PAY-100..114).
+--   bank_payment_file.transfer_scope, sent_at/sent_by, cancelled_at; bank_payment_line.person_id,
+--   employee_no, subject_key_version (US-PAY-100, P16-01: the account number is sealed with the
+--   payee's subject key, re-rendered from the line at download).
 -- =============================================================================
 
 \set ON_ERROR_STOP on
@@ -2725,6 +2729,7 @@ CREATE TABLE pay.bank_payment_file (
   template_code          text NOT NULL,
   template_version       int NOT NULL,
   file_seq               smallint NOT NULL DEFAULT 1,
+  transfer_scope         text NOT NULL DEFAULT 'BOTH',        -- v0.13: SAME_BANK | INTERBANK | BOTH (lines the file carries)
   payment_date           date NOT NULL,
   line_count             int NOT NULL DEFAULT 0,
   total_amount           sys.money_amount NOT NULL DEFAULT 0, -- pii:P2
@@ -2734,6 +2739,9 @@ CREATE TABLE pay.bank_payment_file (
   generation_count       smallint NOT NULL DEFAULT 1,         -- regeneration is audited
   finance_approved_by    uuid,                                -- -- P2
   finance_approved_at    timestamptz,                         -- -- P2
+  sent_at                timestamptz,                         -- v0.13: uploaded to internet banking (marked by finance)
+  sent_by                uuid,
+  cancelled_at           timestamptz,                         -- v0.13: replaced by a regeneration, or run unlocked
   created_at             timestamptz NOT NULL DEFAULT now(),
   created_by             uuid,
   updated_at             timestamptz NOT NULL DEFAULT now(),
@@ -2742,8 +2750,10 @@ CREATE TABLE pay.bank_payment_file (
   CONSTRAINT bank_payment_file_pk PRIMARY KEY (tenant_id, id),
   CONSTRAINT bank_payment_file_run_fk FOREIGN KEY (tenant_id, run_id) REFERENCES pay.payroll_run (tenant_id, id),
   CONSTRAINT bank_payment_file_uq UNIQUE (tenant_id, run_id, payer_bank_account_id, file_seq),
-  CONSTRAINT bank_payment_file_status_ck CHECK (status IN ('GENERATED','FINANCE_APPROVED','SENT','CONFIRMED','PARTIALLY_REJECTED','CANCELLED'))
+  CONSTRAINT bank_payment_file_status_ck CHECK (status IN ('GENERATED','FINANCE_APPROVED','SENT','CONFIRMED','PARTIALLY_REJECTED','CANCELLED')),
+  CONSTRAINT bank_payment_file_scope_ck CHECK (transfer_scope IN ('SAME_BANK','INTERBANK','BOTH'))
 );
+CREATE INDEX bank_payment_file_run_ix ON pay.bank_payment_file (tenant_id, run_id);
 
 CREATE TABLE pay.bank_payment_line (
   tenant_id            uuid NOT NULL,
@@ -2753,10 +2763,13 @@ CREATE TABLE pay.bank_payment_line (
   run_employee_id      uuid,                                  -- same schema, soft (results may be rewritten after UNLOCK; file then cancelled)
   casual_payment_id    uuid,
   employment_id        uuid,                                  -- soft hr
+  person_id            uuid,                                  -- v0.13: soft hr; data subject whose DEK seals account_no_enc
+  employee_no          text,                                  -- v0.13: pii:P1 snapshot for the file
   payee_name           text NOT NULL,                         -- pii:P1 (as registered at the bank)
   bank_code            text NOT NULL,
   branch_code          text,
   account_no_enc       bytea NOT NULL,                        -- pii:P3 (fetched from People API at generation)
+  subject_key_version  int,                                   -- v0.13: version of the subject key that sealed account_no_enc
   account_no_last4     text NOT NULL,
   amount               sys.money_amount NOT NULL,             -- pii:P2
   currency_code        sys.currency_code NOT NULL DEFAULT 'VND',

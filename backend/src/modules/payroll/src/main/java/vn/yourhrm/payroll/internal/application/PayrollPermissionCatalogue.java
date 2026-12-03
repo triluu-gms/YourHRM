@@ -46,6 +46,8 @@ class PayrollPermissionCatalogue implements PermissionCatalogue {
                 of(PayrollPermissions.BANKFILE_VIEW, VIEW, "Xem mẫu file ngân hàng", "View bank file templates"),
                 of(PayrollPermissions.BANKFILE_UPDATE, UPDATE, "Cấu hình mẫu file ngân hàng",
                         "Configure bank file templates"),
+                of(PayrollPermissions.BANKFILE_GENERATE, EXECUTE, "Lập và tải file chi lương ngân hàng",
+                        "Generate and download bank payment files"),
                 of(PayrollPermissions.GL_VIEW, VIEW, "Xem ánh xạ tài khoản kế toán", "View GL mappings"),
                 of(PayrollPermissions.GL_UPDATE, UPDATE, "Cấu hình ánh xạ tài khoản kế toán",
                         "Configure GL mappings"),
