@@ -23,6 +23,9 @@ public class PayrollProcessTypes implements ProcessTypeCatalogue {
     /** Approval of an employee loan or advance before it is recovered through payroll (BR-PAY-091, US-PAY-089). */
     public static final String LOAN_APPROVAL = "pay.LOAN_APPROVAL";
 
+    /** The second approval of an unlock of an APPROVED run (BR-PAY-071, US-PAY-039); the requester never decides. */
+    public static final String RUN_UNLOCK = "pay.RUN_UNLOCK";
+
     @Override
     public String module() {
         return "pay";
@@ -55,6 +58,16 @@ public class PayrollProcessTypes implements ProcessTypeCatalogue {
                         List.of("loanType"), Set.of(WorkflowAction.RETURN, WorkflowAction.REQUEST_INFO), false, false,
                         List.of(new StepTemplate("cb_approve", "C&B phê duyệt", "C&B approval",
                                 ApproverResolver.of(ApproverResolver.Type.ROLE_IN_SCOPE, "roleCode", "HR_ADMIN"),
+                                true))),
+                new ProcessTypeDefinition(RUN_UNLOCK, "Mở khóa bảng lương đã duyệt", "Unlock of an approved payroll run",
+                        Map.of("type", "object", "properties", Map.of(
+                                "runNo", Map.of("type", "string"),
+                                "period", Map.of("type", "string"),
+                                "runType", Map.of("type", "string"),
+                                "reason", Map.of("type", "string"))),
+                        List.of("runType"), Set.of(WorkflowAction.REQUEST_INFO), false, false,
+                        List.of(new StepTemplate("second_approval", "Phê duyệt lần hai", "Second approval",
+                                ApproverResolver.of(ApproverResolver.Type.ROLE_IN_SCOPE, "roleCode", "TENANT_OWNER"),
                                 true))));
     }
 }

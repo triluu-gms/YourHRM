@@ -44,6 +44,7 @@ import vn.yourhrm.payroll.internal.domain.formula.PayrollFunctions;
 import vn.yourhrm.payroll.internal.domain.lookup.LookupRow;
 import vn.yourhrm.payroll.internal.domain.paygroup.StdDayMethod;
 import vn.yourhrm.payroll.internal.domain.pit.ContractTerms;
+import vn.yourhrm.payroll.internal.domain.run.RunSnapshot;
 import vn.yourhrm.payroll.internal.infra.component.ComponentStore;
 import vn.yourhrm.payroll.internal.infra.component.ComponentStore.ComponentRow;
 import vn.yourhrm.payroll.internal.infra.component.ComponentStore.VersionRow;
@@ -81,7 +82,19 @@ public class CalcInputAssembler {
 
     /** An assembled input and what it was built from. */
     public record Assembled(CalcInput input, UUID legalEntityId, UUID attResultId, Integer attResultVersion,
-            List<UUID> salaryRecordIds, List<String> notes) {
+            List<UUID> salaryRecordIds, List<String> notes, Map<String, RunSnapshot.FormulaRef> formulas,
+            List<UUID> variableInputIds, boolean insuranceKnown) {
+    }
+
+    /**
+     * What a payroll run reads (US-PAY-027/029): the variable inputs of its run type, whether only those are paid
+     * (off-cycle, bonus and correction runs: no salary, no attendance, no insurance), and the attendance version the
+     * run pinned for an employment ({@code null} function = the current one; a {@code null} result = none).
+     */
+    public record RunScope(String inputRunType, boolean inputsOnly,
+            java.util.function.Function<UUID, ProjectionStore.AttResult> attendance) {
+
+        public static final RunScope SIMULATION = new RunScope("REGULAR", false, null);
     }
 
     /**
@@ -157,6 +170,12 @@ public class CalcInputAssembler {
     }
 
     public Assembled assemble(ProfileRow profile, PeriodRow period, Overrides overrides, PitOptions pitOptions) {
+        return assemble(profile, period, overrides, pitOptions, RunScope.SIMULATION);
+    }
+
+    public Assembled assemble(ProfileRow profile, PeriodRow period, Overrides overrides, PitOptions pitOptions,
+            RunScope runScope) {
+        RunScope scope = runScope == null ? RunScope.SIMULATION : runScope;
         List<String> notes = new ArrayList<>();
         LocalDate start = period.periodStart();
         LocalDate end = period.periodEnd();
@@ -166,7 +185,9 @@ public class CalcInputAssembler {
         // salary versions
         List<SalaryTerms> salaries;
         List<UUID> salaryIds = new ArrayList<>();
-        if (overrides != null && overrides.salaries() != null) {
+        if (scope.inputsOnly()) {
+            salaries = new ArrayList<>();
+        } else if (overrides != null && overrides.salaries() != null) {
             salaries = overrides.salaries();
             notes.add("salary-overridden");
         } else {
@@ -183,11 +204,19 @@ public class CalcInputAssembler {
         Integer resultVersion = null;
         BigDecimal attStdDays = null;
         BigDecimal attStdHours = null;
-        if (overrides != null && overrides.attendance() != null) {
+        if (scope.inputsOnly()) {
+            notes.add("inputs-only-run: no attendance");
+        } else if (overrides != null && overrides.attendance() != null) {
             att.addAll(overrides.attendance());
             notes.add("attendance-overridden");
         } else if (overrides == null || !overrides.ignoreTimesheet()) {
-            List<ProjectionStore.AttResult> current = projections.currentAttResults(period.payGroupId(), start, emp);
+            List<ProjectionStore.AttResult> current;
+            if (scope.attendance() != null) {
+                ProjectionStore.AttResult pinned = scope.attendance().apply(emp);
+                current = pinned == null ? List.of() : List.of(pinned);
+            } else {
+                current = projections.currentAttResults(period.payGroupId(), start, emp);
+            }
             AttendanceResults api = attendanceResults.getIfAvailable();
             if (!current.isEmpty() && api != null) {
                 ProjectionStore.AttResult r = current.getFirst();
@@ -232,7 +261,10 @@ public class CalcInputAssembler {
         // employee facts
         Set<String> insured = new LinkedHashSet<>();
         List<ProjectionStore.Participation> parts = projections.participations(emp, start, end);
-        if (parts.isEmpty()) {
+        boolean insuranceKnown = !parts.isEmpty();
+        if (scope.inputsOnly()) {
+            notes.add("inputs-only-run: no compulsory insurance");
+        } else if (parts.isEmpty()) {
             insured.addAll(DEFAULT_INSURED);
             notes.add("insurance-participation-unknown: SI, HI, UI and OA_OD assumed");
         } else {
@@ -261,20 +293,31 @@ public class CalcInputAssembler {
         BigDecimal oaOd = profiles.getIfAvailable() == null ? null : profiles.getIfAvailable().asOf(le, end)
                 .map(LegalEntityProfiles.Profile::oaOdRate).map(r -> r.movePointRight(2)).orElse(null);
         CalcInput.Employee employee = new CalcInput.Employee(profile.hireDate(), profile.endDate(), residency, null,
-                dependants, family, insured, region, attrs, profile.tradeUnionMember(), kpcd(le, end), oaOd);
+                dependants, family, insured, region, attrs, profile.tradeUnionMember() && !scope.inputsOnly(),
+                !scope.inputsOnly() && kpcd(le, end), oaOd);
         CalcInput.Pit pitContext = pitContext(profile, snap, taxMonth, taxMonthEnd, po, notes);
 
         // components: the catalogue in force, the resolved structure, the contract allowances and inputs
+        Map<String, RunSnapshot.FormulaRef> formulaRefs = new HashMap<>();
         Map<String, ComponentDef> defs = components(criteria(profile, snap, period.payGroupId()), salaries, start,
-                end, notes);
+                end, notes, formulaRefs);
 
         // variable inputs
         List<VariableInput> vis = new ArrayList<>();
+        List<UUID> inputIds = new ArrayList<>();
         if (overrides != null && overrides.inputs() != null) {
             vis.addAll(overrides.inputs());
         }
-        for (VariableInputStore.ActiveInput a : inputs.active(period.id(), emp)) {
+        for (VariableInputStore.ActiveInput a : inputs.active(period.id(), emp, scope.inputRunType())) {
             vis.add(new VariableInput(a.componentCode(), a.value(), a.effectiveDate()));
+            inputIds.add(a.id());
+        }
+        if (scope.inputsOnly()) {
+            // only the components the run pays: formulas and fixed amounts of the structure are regular pay
+            Set<String> paid = new HashSet<>();
+            vis.forEach(v -> paid.add(v.componentCode()));
+            defs.keySet().retainAll(paid);
+            formulaRefs.keySet().retainAll(paid);
         }
 
         // legal values and their changes inside the period
@@ -303,7 +346,8 @@ public class CalcInputAssembler {
         CalcInput.Period p = new CalcInput.Period(start, end, stdDays, stdHours, wd::isWorkingDay, changes);
         CalcInput in = new CalcInput(p, employee, salaries, att, vis, defs, legal, lookupSource(),
                 new CalcInput.Settings(ot, deductionOrder(le, end)), pitContext, deductions);
-        return new Assembled(in, le, resultId, resultVersion, salaryIds, notes);
+        return new Assembled(in, le, resultId, resultVersion, salaryIds, notes, formulaRefs, inputIds,
+                insuranceKnown);
     }
 
     // ------------------------------------------------------------------------------------------ parts
@@ -459,7 +503,8 @@ public class CalcInputAssembler {
     }
 
     private Map<String, ComponentDef> components(SalaryStructureService.CriteriaView criteria,
-            List<SalaryTerms> salaries, LocalDate start, LocalDate end, List<String> notes) {
+            List<SalaryTerms> salaries, LocalDate start, LocalDate end, List<String> notes,
+            Map<String, RunSnapshot.FormulaRef> formulaRefs) {
         EffectivePeriod window = EffectivePeriod.ofInclusive(start, end);
         Map<UUID, ComponentRow> byId = new HashMap<>();
         for (ComponentRow c : components.components(null, "ACTIVE")) {
@@ -506,6 +551,8 @@ public class CalcInputAssembler {
                 if (fv == null) {
                     notes.add("formula-not-in-force: " + c.data().code());
                 } else {
+                    formulaRefs.put(c.data().code(), new RunSnapshot.FormulaRef(fv.id(), fv.expression(),
+                            fv.languageVersion()));
                     f = compiled.get(TenantContext.current().tenantId(), fv.id(), fv.expression(),
                             fv.languageVersion(), YflType.DECIMAL, () -> {
                                 if (catalog.get() == null) {

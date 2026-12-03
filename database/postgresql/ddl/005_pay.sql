@@ -89,6 +89,13 @@
 --   with the carried part and why (BR-PAY-092/093); reversed on unlock.
 --   pay.opening_balance_signoff (new): the customer's sign-off of the payroll opening
 --   balances of a legal entity and tax year with the signed control totals (US-PAY-106).
+-- v0.9 (2026-12-03): payroll run lifecycle (EP-PAY-04, US-PAY-027..042).
+--   pay.run_employee.contributions: the per-type SI/HI/UI/OA_OD/TU contributions of the
+--   calculation, posted to pay.si_contribution when the run is approved (frozen with the run).
+--   pay.run_calc_change: what changed per employment x component between two calculations
+--   of a run (US-PAY-032), rewritten per calculation, frozen with the run.
+--   pay.run_unlock_request: the request for the second approval of an UNLOCK (Core workflow
+--   pay.RUN_UNLOCK); pay.run_unlock stays the append-only record of the unlock itself.
 -- =============================================================================
 
 \set ON_ERROR_STOP on
@@ -1333,6 +1340,8 @@ CREATE TABLE pay.run_employee (
   fx_rate                 numeric(18,8),                      -- -- P2 (BR-PAY-013 multi-currency)
   exception_count         int NOT NULL DEFAULT 0,
   exceptions              jsonb,                              -- [{"code":"BELOW_MIN_WAGE","severity":"BLOCK"}, ...] (BR-PAY-074)
+  contributions           jsonb,                              -- v0.9: per insurance type (SI HI UI OA_OD TU) as calculated; posted to si_contribution on approval
+  recoveries              jsonb,                              -- v0.9: loans / advances / deduction orders recovered and carried (CalcResult.recoveries); recorded on approval
   result_sha256           text,                               -- hash of the ordered result lines (replay check)
   created_at              timestamptz NOT NULL DEFAULT now(),
   created_by              uuid,
@@ -1353,6 +1362,7 @@ CREATE INDEX run_employee_scope_ix ON pay.run_employee (tenant_id, org_unit_id, 
 CREATE INDEX run_employee_snapshot_ix ON pay.run_employee (tenant_id, input_snapshot_id);
 COMMENT ON COLUMN pay.run_employee.net_amount   IS 'pii:P2 not encrypted (X-01); read through pay.v_run_employee_masked';
 COMMENT ON COLUMN pay.run_employee.gross_amount IS 'pii:P2 not encrypted (X-01)';
+COMMENT ON COLUMN pay.run_employee.contributions IS 'pii:P2 contribution bases and amounts per insurance type (X-01)';
 
 -- 6.6 Result line: component x segment. Range-partitioned MONTHLY on period_month;
 -- PK includes the partition key. ~72M rows/month at sizing scale (DESIGN §8/§10).
@@ -1401,6 +1411,33 @@ COMMENT ON TABLE pay.result_line IS
 COMMENT ON COLUMN pay.result_line.amount           IS 'pii:P2 not encrypted (X-01); read through pay.v_result_line_masked';
 COMMENT ON COLUMN pay.result_line.amount_unrounded IS 'pii:P2 numeric(24,8) before rounding (DESIGN §4.6)';
 
+-- 6.6b Change report between two calculations of a run (US-PAY-032, BR-PAY-072): one row per
+-- employment x component whose amount differs from the previous calculation (calc_seq - n).
+-- Rewritten by every calculation (rows of earlier calculations are deleted); frozen with the
+-- run by pay.tg_run_immutable.
+CREATE TABLE pay.run_calc_change (
+  tenant_id            uuid NOT NULL,
+  id                   uuid NOT NULL DEFAULT sys.uuid_v7(),
+  run_id               uuid NOT NULL,
+  calc_seq             int NOT NULL,                          -- calculation holding the current amounts
+  previous_calc_seq    int NOT NULL,                          -- calculation compared with
+  employment_id        uuid NOT NULL,                         -- soft hr
+  change_kind          text NOT NULL,                         -- ADDED | REMOVED | CHANGED (employment or component)
+  component_code       text NOT NULL,
+  previous_amount      sys.money_amount,
+  current_amount       sys.money_amount,
+  delta_amount         sys.money_amount NOT NULL,
+  created_at           timestamptz NOT NULL DEFAULT now(),
+  created_by           uuid,
+  CONSTRAINT run_calc_change_pk PRIMARY KEY (tenant_id, id),
+  CONSTRAINT run_calc_change_run_fk FOREIGN KEY (tenant_id, run_id) REFERENCES pay.payroll_run (tenant_id, id),
+  CONSTRAINT run_calc_change_uq UNIQUE (tenant_id, run_id, calc_seq, employment_id, component_code),
+  CONSTRAINT run_calc_change_kind_ck CHECK (change_kind IN ('ADDED','REMOVED','CHANGED')),
+  CONSTRAINT run_calc_change_seq_ck CHECK (previous_calc_seq < calc_seq)
+);
+CREATE INDEX run_calc_change_employment_ix ON pay.run_calc_change (tenant_id, run_id, employment_id);
+COMMENT ON COLUMN pay.run_calc_change.delta_amount IS 'pii:P2 not encrypted (X-01)';
+
 -- 6.7 Unlock log (privileged + second approval, BR-PAY-071). Append-only.
 CREATE TABLE pay.run_unlock (
   tenant_id            uuid NOT NULL,
@@ -1425,6 +1462,36 @@ CREATE TABLE pay.run_unlock (
   CONSTRAINT run_unlock_prior_ck CHECK (prior_status = 'APPROVED'),
   CONSTRAINT run_unlock_four_eyes_ck CHECK (approved_by <> requested_by)
 );
+
+-- 6.7b Unlock request (BR-PAY-071, US-PAY-039): the privileged request waiting for its second
+-- approval in Core's workflow (pay.RUN_UNLOCK). At most one PENDING request per run. When the
+-- workflow approves, the unlock is applied and recorded in pay.run_unlock (append-only).
+CREATE TABLE pay.run_unlock_request (
+  tenant_id            uuid NOT NULL,
+  id                   uuid NOT NULL DEFAULT sys.uuid_v7(),
+  run_id               uuid NOT NULL,
+  reason               text NOT NULL,
+  requested_by         uuid NOT NULL,
+  requested_at         timestamptz NOT NULL DEFAULT now(),
+  workflow_instance_id uuid,                                  -- soft core
+  status               text NOT NULL DEFAULT 'PENDING',       -- PENDING | APPLIED | REJECTED | WITHDRAWN | FAILED
+  decided_by           uuid,                                  -- second approver (final APPROVE of the workflow)
+  decided_at           timestamptz,
+  unlock_seq           int,                                   -- the pay.run_unlock row it produced
+  failure              text,
+  created_at           timestamptz NOT NULL DEFAULT now(),
+  created_by           uuid,
+  updated_at           timestamptz NOT NULL DEFAULT now(),
+  updated_by           uuid,
+  version              int NOT NULL DEFAULT 0,
+  CONSTRAINT run_unlock_request_pk PRIMARY KEY (tenant_id, id),
+  CONSTRAINT run_unlock_request_run_fk FOREIGN KEY (tenant_id, run_id) REFERENCES pay.payroll_run (tenant_id, id),
+  CONSTRAINT run_unlock_request_status_ck CHECK (status IN ('PENDING','APPLIED','REJECTED','WITHDRAWN','FAILED')),
+  CONSTRAINT run_unlock_request_reason_ck CHECK (btrim(reason) <> ''),
+  CONSTRAINT run_unlock_request_applied_ck CHECK (status <> 'APPLIED'
+    OR (decided_by IS NOT NULL AND decided_by <> requested_by AND unlock_seq IS NOT NULL))
+);
+CREATE UNIQUE INDEX run_unlock_request_pending_uq ON pay.run_unlock_request (tenant_id, run_id) WHERE status = 'PENDING';
 
 -- 6.8 Result history: the approved result of each employee saved before an UNLOCK
 -- recalculation (keyed by unlock_seq). Nothing approved is ever lost. Append-only.
@@ -2891,6 +2958,7 @@ BEGIN
     'pay.input_batch','pay.variable_input',
     'pay.run_config_snapshot','pay.payroll_run','pay.run_attendance_version','pay.run_input_snapshot',
     'pay.run_employee','pay.result_line','pay.run_unlock','pay.run_result_history','pay.result_archive',
+    'pay.run_calc_change','pay.run_unlock_request',
     'pay.retro_item','pay.si_contribution','pay.pit_withholding','pay.ytd_balance',
     'pay.casual_payee','pay.pit_commitment','pay.casual_payment',
     'pay.si_declaration','pay.si_declaration_line','pay.pit_declaration','pay.pit_declaration_line',
@@ -2919,7 +2987,7 @@ BEGIN
     'pay.lookup_table','pay.lookup_table_version',
     'pay.salary_structure','pay.structure_line','pay.pay_scale','pay.pay_scale_step','pay.grade_band',
     'pay.employee_pay_profile','pay.residency_check','pay.input_batch','pay.variable_input',
-    'pay.payroll_run','pay.run_attendance_version','pay.retro_item','pay.si_contribution',
+    'pay.payroll_run','pay.run_attendance_version','pay.run_unlock_request','pay.retro_item','pay.si_contribution',
     'pay.casual_payee','pay.pit_commitment','pay.casual_payment',
     'pay.si_declaration','pay.pit_declaration','pay.pit_finalisation','pay.pit_finalisation_auth',
     'pay.pit_certificate_series','pay.pit_certificate',
@@ -2939,7 +3007,7 @@ BEGIN
     'pay.lookup_table','pay.lookup_table_version','pay.lookup_row',
     'pay.salary_structure','pay.structure_line','pay.pay_scale','pay.pay_scale_step','pay.grade_band',
     'pay.employee_pay_profile','pay.input_batch','pay.variable_input','pay.payroll_run',
-    'pay.run_attendance_version','pay.run_unlock','pay.retro_item','pay.si_contribution','pay.ytd_balance',
+    'pay.run_attendance_version','pay.run_unlock','pay.run_unlock_request','pay.retro_item','pay.si_contribution','pay.ytd_balance',
     'pay.casual_payee','pay.pit_commitment','pay.casual_payment',
     'pay.si_declaration','pay.pit_declaration','pay.pit_finalisation','pay.pit_finalisation_auth','pay.pit_certificate',
     'pay.loan','pay.loan_schedule','pay.loan_transaction','pay.deduction_order','pay.deduction_recovery',
@@ -3045,6 +3113,8 @@ CREATE TRIGGER trg_run_immutable BEFORE INSERT OR DELETE ON pay.run_input_snapsh
   FOR EACH ROW EXECUTE FUNCTION pay.tg_run_immutable();
 CREATE TRIGGER trg_run_immutable BEFORE INSERT OR UPDATE OR DELETE ON pay.pit_withholding
   FOR EACH ROW EXECUTE FUNCTION pay.tg_run_immutable();
+CREATE TRIGGER trg_run_immutable BEFORE INSERT OR UPDATE OR DELETE ON pay.run_calc_change
+  FOR EACH ROW EXECUTE FUNCTION pay.tg_run_immutable();
 
 -- append-only tables (sys.tg_forbid_change allows DELETE for the tenant purge only, D9)
 CREATE TRIGGER trg_append_only BEFORE UPDATE OR DELETE ON pay.run_config_snapshot
@@ -3071,7 +3141,7 @@ GRANT SELECT, INSERT, UPDATE ON
   pay.ext_hr_dependant_claim, pay.ext_hr_insurance_participation, pay.ext_hr_presence_period,
   pay.ext_att_result, pay.residency_check,
   pay.input_batch, pay.variable_input,
-  pay.payroll_run, pay.run_attendance_version, pay.run_employee, pay.result_line,
+  pay.payroll_run, pay.run_attendance_version, pay.run_employee, pay.result_line, pay.run_unlock_request,
   pay.retro_item, pay.si_contribution, pay.pit_withholding,
   pay.casual_payee, pay.pit_commitment, pay.casual_payment,
   pay.si_declaration, pay.pit_declaration, pay.pit_finalisation, pay.pit_finalisation_auth,
@@ -3085,7 +3155,7 @@ TO yhrm_app_pay;
 GRANT SELECT, INSERT ON
   pay.lookup_row,
   pay.run_config_snapshot, pay.run_input_snapshot, pay.run_unlock, pay.run_result_history, pay.result_archive,
-  pay.ytd_balance, pay.si_declaration_line, pay.pit_declaration_line, pay.pit_finalisation_line, pay.gl_journal_line,
+  pay.run_calc_change, pay.ytd_balance, pay.si_declaration_line, pay.pit_declaration_line, pay.pit_finalisation_line, pay.gl_journal_line,
   pay.pit_certificate, pay.loan_transaction, pay.deduction_recovery
 TO yhrm_app_pay;
 -- deduction recoveries: only the reversal stamp changes (run unlock)
@@ -3107,7 +3177,7 @@ GRANT DELETE ON
   pay.ext_hr_salary, pay.ext_hr_bank_split, pay.ext_hr_dependant_count, pay.ext_hr_insurance_participation,
   pay.ext_hr_dependant_claim, pay.ext_hr_presence_period, pay.ext_att_result, pay.formula_version, pay.component_version, pay.lookup_table_version, pay.lookup_row,
   pay.payroll_run, pay.run_attendance_version, pay.run_employee, pay.result_line, pay.run_input_snapshot,
-  pay.pit_withholding, pay.cost_allocation, pay.ytd_balance, pay.si_contribution,
+  pay.run_calc_change, pay.pit_withholding, pay.cost_allocation, pay.ytd_balance, pay.si_contribution,
   pay.si_declaration_line, pay.pit_declaration_line, pay.pit_finalisation_line, pay.gl_journal_line,
   pay.loan, pay.loan_schedule, pay.loan_transaction, pay.bank_payment_line
 TO yhrm_app_pay;

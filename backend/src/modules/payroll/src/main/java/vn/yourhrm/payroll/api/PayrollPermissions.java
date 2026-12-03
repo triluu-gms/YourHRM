@@ -113,4 +113,22 @@ public final class PayrollPermissions {
 
     /** Sign off the payroll opening balances of a legal entity on behalf of the customer (US-PAY-106). */
     public static final String OPENING_SIGNOFF = "pay.opening.signoff";
+
+    /** See payroll runs, their results, exception and change reports (US-PAY-027..041): amounts, P2. */
+    public static final String RUN_VIEW = "pay.run.view";
+
+    /** Create, calculate, recalculate, cancel and delete payroll runs, and defer input changes to retro. */
+    public static final String RUN_UPDATE = "pay.run.update";
+
+    /** Submit a calculated run for approval (acquires the T&amp;A close holds), withdraw it, release its holds. */
+    public static final String RUN_SUBMIT = "pay.run.submit";
+
+    /**
+     * Request the unlock of an APPROVED run (privileged, BR-PAY-071); applied only after a second person approves the
+     * request in Core's workflow ({@code pay.RUN_UNLOCK}).
+     */
+    public static final String RUN_UNLOCK = "pay.run.unlock";
+
+    /** Mark an approved run paid and close it (US-PAY-040). */
+    public static final String RUN_PAY = "pay.run.pay";
 }

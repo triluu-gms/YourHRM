@@ -2197,6 +2197,8 @@ erDiagram
   RUN_EMPLOYEE ||--o{ RESULT_LINE : "lines, FK run_id + run_employee_id"
   SALARY_COMPONENT ||--o{ RESULT_LINE : "component"
   PAYROLL_RUN ||--o{ RUN_UNLOCK : "unlocks"
+  PAYROLL_RUN ||--o{ RUN_UNLOCK_REQUEST : "unlock requests (pay.RUN_UNLOCK), v0.8"
+  PAYROLL_RUN ||--o{ RUN_CALC_CHANGE : "change report between calculations, v0.8"
   RUN_UNLOCK ||--o{ RUN_RESULT_HISTORY : "prior results"
   RUN_INPUT_SNAPSHOT ||--o{ RUN_RESULT_HISTORY : "input used"
   RUN_EMPLOYEE ||--o{ RESULT_ARCHIVE : "compacted lines"
@@ -2326,6 +2328,25 @@ erDiagram
     text prior_status "APPROVED"
     uuid requested_by
     uuid approved_by "must differ from requested_by"
+  }
+  RUN_UNLOCK_REQUEST {
+    uuid id PK
+    uuid run_id FK
+    text reason
+    uuid requested_by
+    text status "PENDING APPLIED REJECTED WITHDRAWN FAILED; one PENDING per run"
+    uuid decided_by "second approver, must differ from requested_by when APPLIED"
+    int unlock_seq "the run_unlock row it produced"
+  }
+  RUN_CALC_CHANGE {
+    uuid id PK
+    uuid run_id FK
+    int calc_seq "current calculation"
+    int previous_calc_seq "compared with"
+    uuid employment_id "soft hr"
+    text change_kind "ADDED REMOVED CHANGED"
+    text component_code
+    numeric delta_amount "pii P2"
   }
   RUN_RESULT_HISTORY {
     uuid id PK
@@ -2977,6 +2998,8 @@ PII của ứng viên dùng subject key riêng cho từng ứng viên (`saas.sub
 ---
 
 ## 8. Lưu trữ dữ liệu lương: bất biến, tái lập, lưu trữ dài hạn (ADR-0029)
+
+**v0.8 (EP-PAY-04, run lifecycle).** `pay.run_employee.contributions jsonb` giữ các khoản đóng theo loại bảo hiểm (SI, HI, UI, OA_OD, TU) như đã tính, được ghi vào `pay.si_contribution` khi run APPROVED. `pay.run_calc_change` là báo cáo thay đổi giữa hai lần tính của một run (US-PAY-032): ghi lại mỗi lần tính, đóng băng cùng run (`tg_run_immutable`), chỉ SELECT/INSERT/DELETE. `pay.run_unlock_request` là yêu cầu mở khóa chờ phê duyệt lần hai trong workflow Core `pay.RUN_UNLOCK` (tối đa một PENDING mỗi run, APPLIED đòi `decided_by <> requested_by`); khi duyệt, Payroll ghi `pay.run_unlock` + `pay.run_result_history` rồi chuyển run sang UNLOCKED. `pay.run_input_snapshot.payload` (định dạng `pay.run-input/1`) là **đầu vào của kernel đã ghi lại**: mọi giá trị pháp lý, bảng tra cứu, ngày làm việc và công thức (phiên bản + biểu thức) mà phép tính đã đọc, nên phép tính lại từ snapshot cho cùng `result_sha256` (US-PAY-041).
 
 | Vấn đề | Thiết kế (DDL `005_pay.sql`) |
 |---|---|
