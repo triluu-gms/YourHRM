@@ -61,6 +61,19 @@ class PayrollPermissionCatalogue implements PermissionCatalogue {
                 of(PayrollPermissions.INPUT_VIEW, VIEW, "Xem dữ liệu biến đổi của kỳ lương",
                         "View the variable inputs of a pay period"),
                 of(PayrollPermissions.INPUT_UPDATE, UPDATE, "Nhập, import và hoàn tác dữ liệu biến đổi",
-                        "Enter, import and roll back variable inputs"));
+                        "Enter, import and roll back variable inputs"),
+                of(PayrollPermissions.LOAN_VIEW, VIEW, "Xem khoản vay, tạm ứng và dư nợ của nhân viên",
+                        "View employee loans, advances and balances"),
+                of(PayrollPermissions.LOAN_UPDATE, UPDATE, "Quản lý khoản vay, tạm ứng và nạp dư nợ đầu kỳ",
+                        "Manage loans and advances and load their opening balance"),
+                of(PayrollPermissions.LOAN_SELF, VIEW, "Xem dư nợ vay và tạm ứng của bản thân",
+                        "View one's own loan and advance balances"),
+                of(PayrollPermissions.DEDUCTION_VIEW, VIEW, "Xem lệnh khấu trừ lương", "View deduction orders"),
+                of(PayrollPermissions.DEDUCTION_UPDATE, UPDATE, "Quản lý lệnh khấu trừ lương",
+                        "Manage deduction orders"),
+                of(PayrollPermissions.OPENING_LOAD, EXECUTE, "Nạp số dư lương đầu kỳ và xem báo cáo đối chiếu",
+                        "Load payroll opening balances and view the reconciliation"),
+                of(PayrollPermissions.OPENING_SIGNOFF, EXECUTE, "Ký xác nhận số dư lương đầu kỳ",
+                        "Sign off the payroll opening balances"));
     }
 }

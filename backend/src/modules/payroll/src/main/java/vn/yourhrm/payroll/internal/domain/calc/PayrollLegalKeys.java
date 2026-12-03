@@ -61,6 +61,13 @@ public final class PayrollLegalKeys {
     /** Extra premium of night OT preceded by day OT, on the day OT pay: 20. */
     public static final String OT_NIGHT_OT_DAY_PREMIUM_PCT = "OT.NIGHT_OT_DAY_PREMIUM_PCT";
 
+    /**
+     * Cap of the monthly deduction for damage compensation, percent of the monthly net pay after compulsory insurance
+     * and PIT (BR-PAY-092, Labour Code art. 102 / 129): 30. {@code [verify-legal]}. Read only when an employee has a
+     * damage-compensation deduction order.
+     */
+    public static final String DEDUCTION_DAMAGE_CAP_PCT = "DEDUCTION.DAMAGE_COMPENSATION.CAP_PCT";
+
     /** Existing People / Core keys: monthly and hourly minimum wage by region. */
     public static final String MIN_WAGE_MONTHLY = "salary.min_wage.monthly_by_region";
     public static final String MIN_WAGE_HOURLY = "salary.min_wage.hourly_by_region";

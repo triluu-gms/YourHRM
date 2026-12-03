@@ -30,10 +30,11 @@ import vn.yourhrm.shared.expression.CompiledFormula;
  * @param lookups     lookup tables and pay scales by date
  * @param settings    tenant settings of the kernel
  * @param pit         the PIT context of the tax month (null = the only run of the month, the only employment)
+ * @param deductions  loans, advances and deduction orders to recover from the net (BR-PAY-091..093); empty = none
  */
 public record CalcInput(Period period, Employee employee, List<SalaryTerms> salaries, List<AttendanceLine> attendance,
         List<VariableInput> inputs, Map<String, ComponentDef> components, LegalSource legal, LookupSource lookups,
-        Settings settings, Pit pit) {
+        Settings settings, Pit pit, List<Deduction> deductions) {
 
     public CalcInput {
         salaries = List.copyOf(salaries);
@@ -43,12 +44,55 @@ public record CalcInput(Period period, Employee employee, List<SalaryTerms> sala
         lookups = lookups == null ? LookupSource.NONE : lookups;
         settings = settings == null ? Settings.DEFAULT : settings;
         pit = pit == null ? Pit.NONE : pit;
+        deductions = deductions == null ? List.of() : List.copyOf(deductions);
+    }
+
+    public CalcInput(Period period, Employee employee, List<SalaryTerms> salaries, List<AttendanceLine> attendance,
+            List<VariableInput> inputs, Map<String, ComponentDef> components, LegalSource legal, LookupSource lookups,
+            Settings settings, Pit pit) {
+        this(period, employee, salaries, attendance, inputs, components, legal, lookups, settings, pit, null);
     }
 
     public CalcInput(Period period, Employee employee, List<SalaryTerms> salaries, List<AttendanceLine> attendance,
             List<VariableInput> inputs, Map<String, ComponentDef> components, LegalSource legal, LookupSource lookups,
             Settings settings) {
-        this(period, employee, salaries, attendance, inputs, components, legal, lookups, settings, null);
+        this(period, employee, salaries, attendance, inputs, components, legal, lookups, settings, null, null);
+    }
+
+    /** The same input with other deductions to recover (e.g. none for an off-cycle bonus run). */
+    public CalcInput withDeductions(List<Deduction> other) {
+        return new CalcInput(period, employee, salaries, attendance, inputs, components, legal, lookups, settings,
+                pit, other);
+    }
+
+    /**
+     * A loan instalment, salary advance or deduction order to recover from the net pay after SI and PIT (US-PAY-089,
+     * US-PAY-091/092; BR-PAY-091..093). The kernel recovers them in the tenant's priority order
+     * ({@link Settings#deductionOrder}, then {@code priority}, then {@code ref}) as far as the net allows; damage
+     * compensation never takes more than its cap (the legal {@code DEDUCTION.DAMAGE_COMPENSATION.CAP_PCT} and the
+     * order's own {@code capPct}, the lower one) of the net after SI and PIT. What is not recovered is reported in
+     * {@link CalcResult.Recovery} and carried forward by the recording of the approved run.
+     *
+     * @param ref           the loan or deduction-order id (echoed in the result)
+     * @param source        LOAN (loans and advances, {@code pay.loan}) or ORDER ({@code pay.deduction_order})
+     * @param orderType     STATUTORY, COURT_ORDER, DAMAGE_COMPENSATION, ADVANCE, LOAN or OTHER
+     * @param componentCode code of the DEDUCTION line
+     * @param priority      order within the same type (lower first)
+     * @param amount        the amount due this period, carried part included (FIXED); null for PERCENT
+     * @param pct           percent of the net after SI and PIT due this period (PERCENT orders), null otherwise
+     * @param carried       the carried part to add to a PERCENT amount (0 for FIXED: already in {@code amount})
+     * @param capPct        the order's cap, percent of the net after SI and PIT (null = none)
+     * @param remaining     what is left to recover in total (null = open-ended): never exceeded
+     * @param settleOnExit  on the last pay of the employment (end date inside the period) the whole remaining balance
+     *                      is due (loans and advances; BR-PAY-091 → final settlement)
+     */
+    public record Deduction(String ref, String source, String orderType, String componentCode, String name,
+            int priority, BigDecimal amount, BigDecimal pct, BigDecimal carried, BigDecimal capPct,
+            BigDecimal remaining, boolean settleOnExit) {
+
+        public Deduction {
+            carried = carried == null ? BigDecimal.ZERO : carried;
+        }
     }
 
     /**
@@ -224,13 +268,25 @@ public record CalcInput(Period period, Employee employee, List<SalaryTerms> sala
     /**
      * @param otMultiplierPct  the company's OT multipliers by base category (OT-WD, OT-RD, OT-PH), percent; never
      *                         below the legal floor (BR-PAY-025)
+     * @param deductionOrder   the order in which deduction types are recovered when the net is not enough
+     *                         (BR-PAY-093, configurable); a type not listed comes last
      */
-    public record Settings(Map<String, BigDecimal> otMultiplierPct) {
+    public record Settings(Map<String, BigDecimal> otMultiplierPct, List<String> deductionOrder) {
+
+        /** BR-PAY-093: statutory → court → (damage compensation, P12-02) → advance → loan → other. */
+        public static final List<String> DEFAULT_DEDUCTION_ORDER = List.of("STATUTORY", "COURT_ORDER",
+                "DAMAGE_COMPENSATION", "ADVANCE", "LOAN", "OTHER");
 
         public static final Settings DEFAULT = new Settings(Map.of());
 
         public Settings {
             otMultiplierPct = otMultiplierPct == null ? Map.of() : Map.copyOf(otMultiplierPct);
+            deductionOrder = deductionOrder == null || deductionOrder.isEmpty() ? DEFAULT_DEDUCTION_ORDER
+                    : List.copyOf(deductionOrder);
+        }
+
+        public Settings(Map<String, BigDecimal> otMultiplierPct) {
+            this(otMultiplierPct, null);
         }
     }
 }

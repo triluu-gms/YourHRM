@@ -77,6 +77,18 @@
 --   RETIRED like formula versions; PUBLISHED versions and their rows are immutable
 --   (pay.tg_lookup_version_guard, pay.tg_lookup_row_guard). Codes share one namespace with
 --   pay.pay_scale (decision P6-03: LOOKUP reads pay scales too), checked by the service.
+--
+-- v0.8 (2026-12-03): loans, deduction orders and opening balances (EP-PAY-09/12).
+--   pay.loan: component_id (instalment component), paused_from / pause_reason, note.
+--   pay.loan_transaction (new): append-only loan ledger (OPENING, DISBURSEMENT, PAYROLL,
+--   REPAYMENT, REVERSAL, WRITE_OFF) with the outstanding balance after each movement and
+--   the instalments each movement settled (US-PAY-089/090/105).
+--   pay.deduction_order: legal_entity_id, carried_amount (unrecovered part carried to the
+--   next run, BR-PAY-093), reference_no, note; source_type checked.
+--   pay.deduction_recovery (new): what each approved run recovered per deduction order,
+--   with the carried part and why (BR-PAY-092/093); reversed on unlock.
+--   pay.opening_balance_signoff (new): the customer's sign-off of the payroll opening
+--   balances of a legal entity and tax year with the signed control totals (US-PAY-106).
 -- =============================================================================
 
 \set ON_ERROR_STOP on
@@ -1833,6 +1845,37 @@ CREATE INDEX ytd_balance_emp_year_ix ON pay.ytd_balance (tenant_id, employment_i
 CREATE INDEX ytd_balance_run_ix ON pay.ytd_balance (tenant_id, run_id) WHERE run_id IS NOT NULL;
 COMMENT ON COLUMN pay.ytd_balance.amount IS 'pii:P2 not encrypted (X-01)';
 
+-- The customer's sign-off of the payroll opening balances (US-PAY-106, BR-PAY-122): per legal
+-- entity and tax year, the control totals by month and balance code that were signed (and their
+-- hash), the number of open per-employee differences accepted, and who signed when. A later
+-- sign-off supersedes the earlier one (status SUPERSEDED); the per-job reconciliation and its
+-- sign-off stay in core.import_job / core.import_reconciliation.
+CREATE TABLE pay.opening_balance_signoff (
+  tenant_id        uuid NOT NULL,
+  id               uuid NOT NULL DEFAULT sys.uuid_v7(),
+  legal_entity_id  uuid NOT NULL,                             -- soft core
+  tax_year         smallint NOT NULL,
+  go_live_month    sys.month_date NOT NULL,
+  totals           jsonb NOT NULL,                            -- pii:P2 aggregates
+  totals_sha256    text NOT NULL,
+  issue_count      int NOT NULL DEFAULT 0,
+  note             text,
+  status           text NOT NULL DEFAULT 'SIGNED',
+  signed_by        uuid NOT NULL,
+  signed_at        timestamptz NOT NULL DEFAULT now(),
+  created_at       timestamptz NOT NULL DEFAULT now(),
+  created_by       uuid,
+  updated_at       timestamptz NOT NULL DEFAULT now(),
+  updated_by       uuid,
+  version          int NOT NULL DEFAULT 0,
+  CONSTRAINT opening_balance_signoff_pk PRIMARY KEY (tenant_id, id),
+  CONSTRAINT opening_balance_signoff_status_ck CHECK (status IN ('SIGNED','SUPERSEDED')),
+  CONSTRAINT opening_balance_signoff_hash_ck CHECK (totals_sha256 ~ '^[0-9a-f]{64}$'),
+  CONSTRAINT opening_balance_signoff_issues_ck CHECK (issue_count >= 0)
+);
+CREATE UNIQUE INDEX opening_balance_signoff_current_uq ON pay.opening_balance_signoff (tenant_id, legal_entity_id, tax_year)
+  WHERE status = 'SIGNED';
+
 -- =============================================================================
 -- 8. CASUAL INCOME (non-employees, 10% / 20% withholding, BR-PAY-054)
 -- =============================================================================
@@ -2250,6 +2293,10 @@ CREATE TABLE pay.loan (
   installment_amount    sys.money_amount,
   start_month           sys.month_date NOT NULL,
   status                text NOT NULL DEFAULT 'DRAFT',
+  component_id          uuid,                                 -- DEDUCTION component of the instalment (NULL = kernel LOAN_RECOVERY / ADVANCE_RECOVERY)
+  paused_from           sys.month_date,                       -- PAUSED: first month without instalment
+  pause_reason          text,
+  note                  text,
   source                text NOT NULL DEFAULT 'APP',          -- APP | OPENING (OB_LOAN, ADR-0037) | PEOPLE_EVENT
   import_job_id         uuid,                                 -- soft core.import_job
   workflow_instance_id  uuid,                                 -- soft core
@@ -2263,6 +2310,7 @@ CREATE TABLE pay.loan (
   version               int NOT NULL DEFAULT 0,
   CONSTRAINT loan_pk PRIMARY KEY (tenant_id, id),
   CONSTRAINT loan_run_fk FOREIGN KEY (tenant_id, disbursed_run_id) REFERENCES pay.payroll_run (tenant_id, id),
+  CONSTRAINT loan_component_fk FOREIGN KEY (tenant_id, component_id) REFERENCES pay.salary_component (tenant_id, id),
   CONSTRAINT loan_no_uq UNIQUE (tenant_id, loan_no),
   CONSTRAINT loan_type_ck CHECK (loan_type IN ('LOAN','SALARY_ADVANCE','CASH_ADVANCE')),
   CONSTRAINT loan_interest_ck CHECK (interest_method IN ('NONE','FLAT','REDUCING')
@@ -2270,7 +2318,9 @@ CREATE TABLE pay.loan (
   CONSTRAINT loan_amounts_ck CHECK (principal_amount > 0 AND outstanding_amount >= 0 AND outstanding_amount <= principal_amount),
   CONSTRAINT loan_status_ck CHECK (status IN ('DRAFT','PENDING_APPROVAL','ACTIVE','PAUSED','SETTLED','WRITTEN_OFF','CANCELLED')),
   CONSTRAINT loan_source_ck CHECK (source IN ('APP','OPENING','PEOPLE_EVENT')),
-  CONSTRAINT loan_opening_ck CHECK (source <> 'OPENING' OR import_job_id IS NOT NULL)
+  CONSTRAINT loan_opening_ck CHECK (source <> 'OPENING' OR import_job_id IS NOT NULL),
+  CONSTRAINT loan_paused_ck CHECK ((status = 'PAUSED') = (paused_from IS NOT NULL)),
+  CONSTRAINT loan_settled_ck CHECK (status <> 'SETTLED' OR (outstanding_amount = 0 AND settled_at IS NOT NULL))
 );
 CREATE INDEX loan_employment_ix ON pay.loan (tenant_id, employment_id, status);
 COMMENT ON COLUMN pay.loan.interest_method IS 'NONE in Phase 1 (interest-free, BR-PAY-091); FLAT/REDUCING -- P2';
@@ -2296,8 +2346,42 @@ CREATE TABLE pay.loan_schedule (
   CONSTRAINT loan_schedule_run_fk FOREIGN KEY (tenant_id, run_id) REFERENCES pay.payroll_run (tenant_id, id),
   CONSTRAINT loan_schedule_uq UNIQUE (tenant_id, loan_id, installment_no),
   CONSTRAINT loan_schedule_status_ck CHECK (status IN ('SCHEDULED','DEDUCTED','PARTIAL','SKIPPED','CARRIED','WAIVED')),
-  CONSTRAINT loan_schedule_amounts_ck CHECK (principal_amount >= 0 AND interest_amount >= 0 AND deducted_amount >= 0)
+  CONSTRAINT loan_schedule_amounts_ck CHECK (principal_amount >= 0 AND interest_amount >= 0 AND deducted_amount >= 0
+                                             AND deducted_amount <= principal_amount + interest_amount)
 );
+CREATE INDEX loan_schedule_due_ix ON pay.loan_schedule (tenant_id, loan_id, due_month);
+
+-- Loan ledger (US-PAY-089/090/105): every movement of the outstanding balance, append-only.
+-- amount is always >= 0; the type gives the direction (OPENING/DISBURSEMENT/REVERSAL raise
+-- the balance, PAYROLL/REPAYMENT/WRITE_OFF lower it). PAYROLL rows are written when the run
+-- that recovered the instalment is approved and are reversed (REVERSAL, same run_id) when it
+-- is unlocked. allocations = [{"installmentNo": n, "amount": x}] settled by the movement.
+CREATE TABLE pay.loan_transaction (
+  tenant_id          uuid NOT NULL,
+  id                 uuid NOT NULL DEFAULT sys.uuid_v7(),
+  loan_id            uuid NOT NULL,
+  txn_type           text NOT NULL,
+  txn_date           date NOT NULL,
+  period_month       sys.month_date,                          -- PAYROLL / REVERSAL: the run's period
+  amount             sys.money_amount NOT NULL,               -- pii:P2
+  outstanding_after  sys.money_amount NOT NULL,               -- pii:P2
+  run_id             uuid,
+  import_job_id      uuid,                                    -- soft core.import_job (OPENING)
+  allocations        jsonb NOT NULL DEFAULT '[]',
+  note               text,
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  created_by         uuid,
+  CONSTRAINT loan_transaction_pk PRIMARY KEY (tenant_id, id),
+  CONSTRAINT loan_transaction_loan_fk FOREIGN KEY (tenant_id, loan_id) REFERENCES pay.loan (tenant_id, id) ON DELETE CASCADE,
+  CONSTRAINT loan_transaction_run_fk FOREIGN KEY (tenant_id, run_id) REFERENCES pay.payroll_run (tenant_id, id),
+  CONSTRAINT loan_transaction_type_ck CHECK (txn_type IN
+    ('OPENING','DISBURSEMENT','PAYROLL','REPAYMENT','REVERSAL','WRITE_OFF')),
+  CONSTRAINT loan_transaction_amount_ck CHECK (amount >= 0 AND outstanding_after >= 0),
+  CONSTRAINT loan_transaction_run_ck CHECK ((txn_type IN ('PAYROLL','REVERSAL')) = (run_id IS NOT NULL)),
+  CONSTRAINT loan_transaction_opening_ck CHECK ((txn_type = 'OPENING') = (import_job_id IS NOT NULL))
+);
+CREATE INDEX loan_transaction_loan_ix ON pay.loan_transaction (tenant_id, loan_id, created_at);
+CREATE INDEX loan_transaction_run_ix ON pay.loan_transaction (tenant_id, run_id) WHERE run_id IS NOT NULL;
 
 -- Recurring / court / damage-compensation / advance deductions (BR-PAY-092/093).
 -- priority implements the statutory order: STATUTORY -> COURT_ORDER -> ADVANCE -> LOAN -> OTHER.
@@ -2305,6 +2389,7 @@ CREATE TABLE pay.deduction_order (
   tenant_id          uuid NOT NULL,
   id                 uuid NOT NULL DEFAULT sys.uuid_v7(),
   employment_id      uuid NOT NULL,                           -- soft hr
+  legal_entity_id    uuid NOT NULL,                           -- soft core (of the employment; data scope)
   order_type         text NOT NULL,
   component_id       uuid NOT NULL,
   amount_type        text NOT NULL,                           -- FIXED | PERCENT
@@ -2313,11 +2398,14 @@ CREATE TABLE pay.deduction_order (
   cap_pct            numeric(7,4),                            -- e.g. 30 % of net monthly pay for DAMAGE_COMPENSATION [verify-legal]
   total_amount       sys.money_amount,                        -- total to recover (NULL = open-ended)
   recovered_amount   sys.money_amount NOT NULL DEFAULT 0,
+  carried_amount     sys.money_amount NOT NULL DEFAULT 0,     -- unrecovered part carried to the next run (BR-PAY-093)
   priority           smallint NOT NULL,
   from_month         sys.month_date NOT NULL,
   to_month           sys.month_date,
   source_type        text,                                    -- people.DisciplinaryDecision | people.AdvanceDeductionRequested | COURT | MANUAL
   source_ref_id      uuid,                                    -- soft hr
+  reference_no       text,                                    -- decision / judgment number
+  note               text,
   status             text NOT NULL DEFAULT 'ACTIVE',
   created_at         timestamptz NOT NULL DEFAULT now(),
   created_by         uuid,
@@ -2333,9 +2421,47 @@ CREATE TABLE pay.deduction_order (
   CONSTRAINT deduction_order_cap_ck CHECK (cap_pct IS NULL OR (cap_pct > 0 AND cap_pct <= 100)),
   CONSTRAINT deduction_order_damage_cap_ck CHECK (order_type <> 'DAMAGE_COMPENSATION' OR cap_pct IS NOT NULL),
   CONSTRAINT deduction_order_months_ck CHECK (to_month IS NULL OR to_month >= from_month),
-  CONSTRAINT deduction_order_status_ck CHECK (status IN ('ACTIVE','PAUSED','COMPLETED','CANCELLED'))
+  CONSTRAINT deduction_order_status_ck CHECK (status IN ('ACTIVE','PAUSED','COMPLETED','CANCELLED')),
+  CONSTRAINT deduction_order_source_ck CHECK (source_type IS NULL OR source_type IN
+    ('people.DisciplinaryDecision','people.AdvanceDeductionRequested','COURT','MANUAL')),
+  CONSTRAINT deduction_order_recovered_ck CHECK (recovered_amount >= 0 AND carried_amount >= 0
+    AND (total_amount IS NULL OR recovered_amount <= total_amount))
 );
 CREATE INDEX deduction_order_employment_ix ON pay.deduction_order (tenant_id, employment_id, priority) WHERE status = 'ACTIVE';
+CREATE INDEX deduction_order_le_ix ON pay.deduction_order (tenant_id, legal_entity_id, status);
+COMMENT ON COLUMN pay.deduction_order.amount IS 'pii:P2 not encrypted (X-01)';
+
+-- What each approved run recovered per deduction order (BR-PAY-092/093): the amount due in the
+-- run (instalment + carried), the amount recovered and the part carried to the next run with
+-- the reason (CAP = damage-compensation cap, NET_INSUFFICIENT = net pay exhausted). Written when
+-- the run is approved; reversed_at stamped when the run is unlocked (the order is restored).
+CREATE TABLE pay.deduction_recovery (
+  tenant_id           uuid NOT NULL,
+  id                  uuid NOT NULL DEFAULT sys.uuid_v7(),
+  deduction_order_id  uuid NOT NULL,
+  run_id              uuid NOT NULL,
+  employment_id       uuid NOT NULL,                          -- soft hr
+  period_month        sys.month_date NOT NULL,
+  due_amount          sys.money_amount NOT NULL,              -- pii:P2
+  recovered_amount    sys.money_amount NOT NULL,              -- pii:P2
+  carried_amount      sys.money_amount NOT NULL,              -- pii:P2
+  carried_before      sys.money_amount NOT NULL,              -- the order's carried amount before this run (reversal)
+  status_before       text NOT NULL,                          -- the order's status before this run (reversal)
+  reason              text,
+  reversed_at         timestamptz,
+  created_at          timestamptz NOT NULL DEFAULT now(),
+  created_by          uuid,
+  CONSTRAINT deduction_recovery_pk PRIMARY KEY (tenant_id, id),
+  CONSTRAINT deduction_recovery_order_fk FOREIGN KEY (tenant_id, deduction_order_id)
+    REFERENCES pay.deduction_order (tenant_id, id),
+  CONSTRAINT deduction_recovery_run_fk FOREIGN KEY (tenant_id, run_id) REFERENCES pay.payroll_run (tenant_id, id),
+  CONSTRAINT deduction_recovery_amounts_ck CHECK (due_amount >= 0 AND recovered_amount >= 0 AND carried_amount >= 0
+    AND carried_before >= 0 AND recovered_amount <= due_amount),
+  CONSTRAINT deduction_recovery_reason_ck CHECK (reason IS NULL OR reason IN ('CAP','NET_INSUFFICIENT'))
+);
+CREATE UNIQUE INDEX deduction_recovery_run_uq ON pay.deduction_recovery (tenant_id, run_id, deduction_order_id)
+  WHERE reversed_at IS NULL;
+CREATE INDEX deduction_recovery_order_ix ON pay.deduction_recovery (tenant_id, deduction_order_id, period_month);
 
 -- Final settlement (BR-PAY-077/078; Payroll owns the deadline clock, gap §7.3).
 CREATE TABLE pay.final_settlement (
@@ -2760,7 +2886,8 @@ BEGIN
     'pay.si_declaration','pay.si_declaration_line','pay.pit_declaration','pay.pit_declaration_line',
     'pay.pit_finalisation','pay.pit_finalisation_line','pay.pit_finalisation_auth',
     'pay.pit_certificate_series','pay.pit_certificate',
-    'pay.loan','pay.loan_schedule','pay.deduction_order','pay.final_settlement',
+    'pay.loan','pay.loan_schedule','pay.loan_transaction','pay.deduction_order','pay.deduction_recovery',
+    'pay.opening_balance_signoff','pay.final_settlement',
     'pay.payslip','pay.payslip_delivery','pay.payslip_delivery_preference',
     'pay.bank_payment_file','pay.bank_payment_line',
     'pay.gl_mapping','pay.gl_journal','pay.gl_journal_line','pay.cost_allocation']
@@ -2786,7 +2913,7 @@ BEGIN
     'pay.casual_payee','pay.pit_commitment','pay.casual_payment',
     'pay.si_declaration','pay.pit_declaration','pay.pit_finalisation','pay.pit_finalisation_auth',
     'pay.pit_certificate_series','pay.pit_certificate',
-    'pay.loan','pay.loan_schedule','pay.deduction_order','pay.final_settlement',
+    'pay.loan','pay.loan_schedule','pay.deduction_order','pay.opening_balance_signoff','pay.final_settlement',
     'pay.payslip','pay.payslip_delivery','pay.payslip_delivery_preference',
     'pay.bank_file_template','pay.bank_payment_file','pay.bank_payment_line',
     'pay.gl_mapping','pay.gl_journal']
@@ -2805,7 +2932,8 @@ BEGIN
     'pay.run_attendance_version','pay.run_unlock','pay.retro_item','pay.si_contribution','pay.ytd_balance',
     'pay.casual_payee','pay.pit_commitment','pay.casual_payment',
     'pay.si_declaration','pay.pit_declaration','pay.pit_finalisation','pay.pit_finalisation_auth','pay.pit_certificate',
-    'pay.loan','pay.loan_schedule','pay.deduction_order','pay.final_settlement',
+    'pay.loan','pay.loan_schedule','pay.loan_transaction','pay.deduction_order','pay.deduction_recovery',
+    'pay.opening_balance_signoff','pay.final_settlement',
     'pay.payslip_delivery_preference','pay.bank_file_template','pay.bank_payment_file','pay.gl_mapping']
   LOOP
     CALL audit.attach_row_audit(t::regclass);
@@ -2917,6 +3045,8 @@ CREATE TRIGGER trg_append_only BEFORE UPDATE OR DELETE ON pay.run_unlock
   FOR EACH ROW EXECUTE FUNCTION sys.tg_forbid_change();
 CREATE TRIGGER trg_append_only BEFORE UPDATE OR DELETE ON pay.run_result_history
   FOR EACH ROW EXECUTE FUNCTION sys.tg_forbid_change();
+CREATE TRIGGER trg_append_only BEFORE UPDATE ON pay.loan_transaction          -- DELETE only with its OPENING loan (import rollback)
+  FOR EACH ROW EXECUTE FUNCTION sys.tg_forbid_change();
 CREATE TRIGGER trg_append_only BEFORE UPDATE ON pay.result_archive          -- partitions are dropped by retention, never DELETEd
   FOR EACH ROW EXECUTE FUNCTION sys.tg_forbid_change();
 
@@ -2936,7 +3066,7 @@ GRANT SELECT, INSERT, UPDATE ON
   pay.casual_payee, pay.pit_commitment, pay.casual_payment,
   pay.si_declaration, pay.pit_declaration, pay.pit_finalisation, pay.pit_finalisation_auth,
   pay.pit_certificate_series, pay.pit_certificate,
-  pay.loan, pay.loan_schedule, pay.deduction_order, pay.final_settlement,
+  pay.loan, pay.loan_schedule, pay.deduction_order, pay.opening_balance_signoff, pay.final_settlement,
   pay.payslip, pay.payslip_delivery, pay.payslip_delivery_preference,
   pay.bank_file_template, pay.bank_payment_file, pay.bank_payment_line,
   pay.gl_mapping, pay.gl_journal, pay.cost_allocation
@@ -2945,8 +3075,11 @@ TO yhrm_app_pay;
 GRANT SELECT, INSERT ON
   pay.lookup_row,
   pay.run_config_snapshot, pay.run_input_snapshot, pay.run_unlock, pay.run_result_history, pay.result_archive,
-  pay.ytd_balance, pay.si_declaration_line, pay.pit_declaration_line, pay.pit_finalisation_line, pay.gl_journal_line
+  pay.ytd_balance, pay.si_declaration_line, pay.pit_declaration_line, pay.pit_finalisation_line, pay.gl_journal_line,
+  pay.loan_transaction, pay.deduction_recovery
 TO yhrm_app_pay;
+-- deduction recoveries: only the reversal stamp changes (run unlock)
+GRANT UPDATE (reversed_at) ON pay.deduction_recovery TO yhrm_app_pay;
 -- finalisation lines: amounts are write-once; only the handling of the refund / extra withholding changes (US-PAY-080)
 GRANT UPDATE (adjustment_status, adjustment_run_id, adjustment_note) ON pay.pit_finalisation_line TO yhrm_app_pay;
 -- DELETE: DRAFT discards, chunk rewrite (run_employee cascades to result_line / pit_withholding /
@@ -2962,7 +3095,7 @@ GRANT DELETE ON
   pay.payroll_run, pay.run_attendance_version, pay.run_employee, pay.result_line, pay.run_input_snapshot,
   pay.pit_withholding, pay.cost_allocation, pay.ytd_balance, pay.si_contribution,
   pay.si_declaration_line, pay.pit_declaration_line, pay.pit_finalisation_line, pay.gl_journal_line,
-  pay.loan, pay.loan_schedule, pay.bank_payment_line
+  pay.loan, pay.loan_schedule, pay.loan_transaction, pay.bank_payment_line
 TO yhrm_app_pay;
 GRANT SELECT ON pay.v_run_employee_masked, pay.v_result_line_masked, pay.v_ext_hr_salary_masked,
                 pay.v_si_contribution_masked, pay.v_pit_withholding_masked

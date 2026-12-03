@@ -17,6 +17,8 @@ class CalcSettingsCatalogue implements SettingCatalogue {
 
     static final String OT_MULTIPLIER_PCT = "pay.ot_multiplier_pct";
     static final String KPCD_APPLIES = "pay.kpcd_applies";
+    /** BR-PAY-093: order of the deduction types when the net pay is not enough (JSON list of order types). */
+    static final String DEDUCTION_PRIORITY = "pay.deduction_priority";
 
     @Override
     public String module() {
@@ -31,6 +33,10 @@ class CalcSettingsCatalogue implements SettingCatalogue {
                 "Company overtime multipliers by category (%), e.g. {\"OT-WD\": 160}; never below the legal floor"),
                 new SettingDefinition(KPCD_APPLIES, "BOOL", List.of(), true, Set.of("TENANT", "LEGAL_ENTITY"), true,
                         false, "Pháp nhân đóng kinh phí công đoàn (KPCĐ) trên quỹ lương đóng BHXH",
-                        "The legal entity pays the trade-union fund (KPCĐ) on the SI salary fund"));
+                        "The legal entity pays the trade-union fund (KPCĐ) on the SI salary fund"),
+                new SettingDefinition(DEDUCTION_PRIORITY, "JSON", List.of(), List.of("STATUTORY", "COURT_ORDER",
+                        "DAMAGE_COMPENSATION", "ADVANCE", "LOAN", "OTHER"), Set.of("TENANT", "LEGAL_ENTITY"), true,
+                        false, "Thứ tự ưu tiên các loại khấu trừ khi lương thực nhận không đủ",
+                        "Order of the deduction types when the net pay is not enough (BR-PAY-093)"));
     }
 }
