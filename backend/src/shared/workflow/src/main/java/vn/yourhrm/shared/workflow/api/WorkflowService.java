@@ -27,6 +27,12 @@ public interface WorkflowService {
     void reportCallbackFailure(UUID callbackId, String error);
 
     /**
+     * The owner module cancels an open instance of its own subject (e.g. Payroll takes a submitted run back): pending
+     * tasks are cancelled and the outcome CANCELLED is published as usual. A closed instance is left as it is.
+     */
+    void cancelByOwner(UUID instanceId, String reason);
+
+    /**
      * @param processTypeCode   registered process type
      * @param subjectType       the owner's record type, e.g. {@code att.leave_request}
      * @param subjectId         the owner's record id (soft reference)

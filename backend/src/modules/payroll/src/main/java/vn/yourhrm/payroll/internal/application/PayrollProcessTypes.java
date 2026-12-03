@@ -21,6 +21,9 @@ public class PayrollProcessTypes implements ProcessTypeCatalogue {
 
     public static final String RUN_APPROVAL = "pay.RUN_APPROVAL";
 
+    /** The second approval of an unlock of an APPROVED run (BR-PAY-071, US-PAY-039); the requester never decides. */
+    public static final String RUN_UNLOCK = "pay.RUN_UNLOCK";
+
     @Override
     public String module() {
         return "pay";
@@ -40,6 +43,16 @@ public class PayrollProcessTypes implements ProcessTypeCatalogue {
                 List.of(new StepTemplate("cb_review", "C&B kiểm tra", "C&B review",
                                 ApproverResolver.of(ApproverResolver.Type.ROLE_IN_SCOPE, "roleCode", "HR_ADMIN"), true),
                         new StepTemplate("approve", "Phê duyệt", "Approval",
+                                ApproverResolver.of(ApproverResolver.Type.ROLE_IN_SCOPE, "roleCode", "TENANT_OWNER"),
+                                true))),
+                new ProcessTypeDefinition(RUN_UNLOCK, "Mở khóa bảng lương đã duyệt", "Unlock of an approved payroll run",
+                        Map.of("type", "object", "properties", Map.of(
+                                "runNo", Map.of("type", "string"),
+                                "period", Map.of("type", "string"),
+                                "runType", Map.of("type", "string"),
+                                "reason", Map.of("type", "string"))),
+                        List.of("runType"), Set.of(WorkflowAction.REQUEST_INFO), false, false,
+                        List.of(new StepTemplate("second_approval", "Phê duyệt lần hai", "Second approval",
                                 ApproverResolver.of(ApproverResolver.Type.ROLE_IN_SCOPE, "roleCode", "TENANT_OWNER"),
                                 true))));
     }
