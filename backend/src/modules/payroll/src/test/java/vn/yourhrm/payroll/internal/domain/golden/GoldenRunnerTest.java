@@ -1,0 +1,127 @@
+package vn.yourhrm.payroll.internal.domain.golden;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.math.BigDecimal;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import vn.yourhrm.payroll.internal.domain.calc.CalcInput.LegalSource;
+import vn.yourhrm.payroll.internal.domain.golden.GoldenRunner.Outcome;
+import vn.yourhrm.payroll.internal.domain.golden.GoldenRunner.Verdict;
+
+/** The golden runner's own mechanics (US-PAY-115): diffs to the dong, statuses, kernel range, draft packs. */
+class GoldenRunnerTest {
+
+    static final GoldenLegalPack PACK = new GoldenLegalPack("t", "test", GoldenLegalPack.exactValues(Map.ofEntries(
+            Map.entry("INSURANCE.EE_RATE", Map.of("SI", "8", "HI", "1.5", "UI", "1")),
+            Map.entry("INSURANCE.ER_RATE", Map.of("SI", "17", "HI", "3", "UI", "1", "OA_OD", "0.5")),
+            Map.entry("INSURANCE.REFERENCE_LEVEL", "2340000"),
+            Map.entry("INSURANCE.CAP_MULTIPLIER", Map.of("SI", "20", "HI", "20", "UI", "20")),
+            Map.entry("INSURANCE.EXEMPT_NONWORK_DAYS", "14"),
+            Map.entry("PIT.BRACKETS", List.of(Map.of("upTo", "5000000", "rate", "5"),
+                    Map.of("upTo", "10000000", "rate", "10"), bracketOpen("15"))),
+            Map.entry("PIT.DEDUCTION.SELF", "11000000"), Map.entry("PIT.DEDUCTION.DEPENDANT", "4400000"),
+            Map.entry("salary.min_wage.monthly_by_region", Map.of("I", "4960000")))), List.of());
+
+    static Map<String, Object> bracketOpen(String rate) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("upTo", null);
+        m.put("rate", rate);
+        return m;
+    }
+
+    static Map<String, Object> doc(String status, String netExpected) {
+        Map<String, Object> s = new LinkedHashMap<>();
+        s.put("id", "T-1");
+        s.put("status", status);
+        s.put("consultant_signoff", "pending");
+        s.put("derivation", "by hand");
+        if (!"active".equals(status)) {
+            s.put("note", "why");
+        }
+        s.put("input", Map.of("period", Map.of("start", "2027-01-01", "end", "2027-01-31", "stdDays", "21"),
+                "salaries", List.of(Map.of("base", "20000000"))));
+        s.put("expect", Map.of("totals", Map.of("net", netExpected)));
+        return Map.of("area", "TEST", "scenarios", List.of(s));
+    }
+
+    static GoldenScenario scenario(String status, String net) {
+        return GoldenScenario.parseFile("t.yaml", doc(status, net)).getFirst();
+    }
+
+    @Test
+    void aMatchingScenarioPassesDeterministically() {
+        Outcome o = GoldenRunner.run(scenario("active", "17460000"), PACK, "1.0");
+        assertThat(o.verdict()).isEqualTo(Verdict.PASS);
+        assertThat(o.deterministic()).isTrue();
+        assertThat(o.resultSha256()).hasSize(64);
+    }
+
+    @Test
+    void aDifferenceIsReportedToTheDong() {
+        Outcome o = GoldenRunner.run(scenario("active", "17460001"), PACK, "1.0");
+        assertThat(o.verdict()).isEqualTo(Verdict.FAIL);
+        assertThat(o.diffs()).singleElement().satisfies(d -> {
+            assertThat(d.field()).isEqualTo("totals.net");
+            assertThat(d.delta()).isEqualByComparingTo("-1");
+        });
+        GoldenReport r = new GoldenReport("1", "1.0", null, List.of(o));
+        assertThat(r.passed()).isFalse();
+        assertThat(r.render()).contains("T-1", "delta -1 VND");
+    }
+
+    @Test
+    void pendingScenariosDoNotRunAndDisputedOnesNeverFail() {
+        assertThat(GoldenRunner.run(scenario("pending", "1"), PACK, "1.0").verdict()).isEqualTo(Verdict.PENDING);
+        Outcome d = GoldenRunner.run(scenario("disputed", "1"), PACK, "1.0");
+        assertThat(d.verdict()).isEqualTo(Verdict.DISPUTED_RAN);
+        assertThat(new GoldenReport("1", "1.0", null, List.of(d)).passed()).isTrue();
+    }
+
+    @Test
+    void scenariosAreTaggedByKernelVersion() {
+        Map<String, Object> doc = doc("active", "17460000");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> s = new LinkedHashMap<>(((List<Map<String, Object>>) doc.get("scenarios")).getFirst());
+        s.put("since", "1.2");
+        s.put("until", "2.0");
+        GoldenScenario sc = GoldenScenario.parseFile("t.yaml", Map.of("scenarios", List.of(s))).getFirst();
+        assertThat(GoldenRunner.applies(sc, "1.0")).isFalse();
+        assertThat(GoldenRunner.applies(sc, "1.10")).isTrue();
+        assertThat(GoldenRunner.applies(sc, "2.0")).isFalse();
+        assertThat(GoldenRunner.run(sc, PACK, "1.0").verdict()).isEqualTo(Verdict.SKIPPED_KERNEL);
+    }
+
+    @Test
+    void aDraftPackThatChangesAValueTheScenarioReadsMarksItAffected() {
+        GoldenScenario s = scenario("active", "17460000");
+        LegalSource same = PACK.source();
+        assertThat(GoldenRunner.run(s, PACK, same, "1.0").verdict()).isEqualTo(Verdict.PASS);
+        LegalSource changed = (key, asOf) -> "PIT.DEDUCTION.SELF".equals(key) ? Optional.of(new BigDecimal(
+                "15500000")) : PACK.value(key, asOf);
+        Outcome o = GoldenRunner.run(s, PACK, changed, "1.0");
+        assertThat(o.verdict()).isEqualTo(Verdict.AFFECTED);
+        assertThat(o.legalChanged()).containsExactly("PIT.DEDUCTION.SELF@2027-01-31");
+        LegalSource broken = (key, asOf) -> "PIT.BRACKETS".equals(key) ? Optional.empty() : PACK.value(key, asOf);
+        Outcome b = GoldenRunner.run(s, PACK, broken, "1.0");
+        assertThat(b.error()).isEqualTo("legal-parameter-missing");
+        assertThat(b.verdict()).isEqualTo(Verdict.AFFECTED);
+    }
+
+    @Test
+    void theFormatIsChecked() {
+        Map<String, Object> noSignoff = new LinkedHashMap<>(Map.of("id", "X", "derivation", "d",
+                "expect", Map.of("totals", Map.of("net", "1"))));
+        assertThatThrownBy(() -> GoldenScenario.parseFile("t.yaml", Map.of("scenarios", List.of(noSignoff))))
+                .isInstanceOf(GoldenFormatException.class).hasMessageContaining("consultant_signoff");
+        Map<String, Object> retro = new LinkedHashMap<>(noSignoff);
+        retro.put("consultant_signoff", "pending");
+        retro.put("target", "RETRO");
+        assertThatThrownBy(() -> GoldenScenario.parseFile("t.yaml", Map.of("scenarios", List.of(retro))))
+                .isInstanceOf(GoldenFormatException.class).hasMessageContaining("PENDING");
+    }
+}

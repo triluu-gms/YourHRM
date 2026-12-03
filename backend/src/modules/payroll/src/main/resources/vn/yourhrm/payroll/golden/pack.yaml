@@ -1,0 +1,10 @@
+# Golden pack of the payroll kernel (US-PAY-115, NFR-PAY-008). See README.md for the format.
+# Bump `version` whenever a scenario, an expected value or a legal pack file changes.
+version: 1
+kernel: pay-kernel/1.0
+defaultLegalPack: brd-2025
+legalPacks:
+  - legal/brd-2025.yaml
+  - legal/brd-2026.yaml
+files:
+  - framework/00-smoke.yaml

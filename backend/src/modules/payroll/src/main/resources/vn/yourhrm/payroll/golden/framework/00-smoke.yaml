@@ -1,0 +1,66 @@
+# Smoke scenarios of the golden framework (US-PAY-115): one per calculation target.
+area: FRAMEWORK
+defaults:
+  consultant_signoff: pending
+  since: "1.0"
+  legalPack: brd-2025
+  input:
+    period: {start: 2027-01-01, end: 2027-01-31, stdDays: 21, stdHours: 168}
+scenarios:
+  - id: FW-001
+    title: Full month GROSS 20,000,000, no timesheet, resident, no dependant
+    refs: [BR-PAY-041, BR-PAY-051, "[verify-legal] BRD 04 §5.1 rates, §5.3 7-bracket schedule"]
+    tags: [GROSS, SMOKE]
+    input:
+      salaries: [{basis: GROSS, base: 20000000}]
+    derivation: |
+      SI_EE 8% x 20,000,000 = 1,600,000; HI_EE 1.5% = 300,000; UI_EE 1% = 200,000 -> employee 2,100,000
+      employer: SI 17% 3,400,000 + HI 3% 600,000 + UI 1% 200,000 + TNLĐ-BNN 0.5% 100,000 = 4,300,000
+      assessable = 20,000,000 - 2,100,000 - 11,000,000 = 6,900,000
+      PIT = 5,000,000 x 5% + 1,900,000 x 10% = 250,000 + 190,000 = 440,000
+      net = 20,000,000 - 2,100,000 - 440,000 = 17,460,000
+    expect:
+      lines: {BASE_SALARY: 20000000, SI_EE: 1600000, HI_EE: 300000, UI_EE: 200000, SI_ER: 3400000,
+              HI_ER: 600000, UI_ER: 200000, OA_OD_ER: 100000, PIT: 440000, NET_PAY: 17460000}
+      totals: {gross: 20000000, employeeInsurance: 2100000, employerInsurance: 4300000, assessable: 6900000,
+               pit: 440000, net: 17460000}
+      noExceptions: true
+
+  - id: FW-002
+    title: Casual payment 5,000,000 to a resident without 08/CK-TNCN
+    target: CASUAL
+    refs: [BR-PAY-054, "[verify-legal] BRD 04 §5.3 casual 10% from 2,000,000"]
+    tags: [CASUAL, SMOKE]
+    input: {paymentDate: 2027-01-15, gross: 5000000}
+    derivation: |
+      5,000,000 >= 2,000,000 threshold, no commitment -> 10% x 5,000,000 = 500,000; net 4,500,000
+    expect: {method: FLAT_10, pit: 500000, net: 4500000}
+
+  - id: FW-003
+    title: Annual finalisation of 12 identical months (20,000,000 gross, no dependant) - nothing to refund
+    target: ANNUAL_PIT
+    refs: [BR-PAY-057, "[verify-legal] annual schedule = monthly thresholds x 12"]
+    tags: [ANNUAL, SMOKE]
+    input:
+      taxYear: 2025
+      selfMonths: 12
+      months:
+        - {month: 2025-01-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-02-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-03-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-04-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-05-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-06-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-07-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-08-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-09-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-10-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-11-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-12-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+    derivation: |
+      taxable 240,000,000; insurance 25,200,000; self 12 x 11,000,000 = 132,000,000
+      assessable = 240,000,000 - 25,200,000 - 132,000,000 = 82,800,000
+      annual schedule (monthly x 12): 60,000,000 x 5% = 3,000,000; 22,800,000 x 10% = 2,280,000 -> due 5,280,000
+      withheld 12 x 440,000 = 5,280,000 -> refund 0, payable 0
+    expect: {taxable: 240000000, insurance: 25200000, selfDeduction: 132000000, assessable: 82800000,
+             due: 5280000, withheld: 5280000, refund: 0, payable: 0, missingMonths: 0}
