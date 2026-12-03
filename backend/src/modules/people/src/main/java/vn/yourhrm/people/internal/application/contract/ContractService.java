@@ -219,7 +219,16 @@ public class ContractService {
         }
     }
 
-    private ContractView insert(Employment emp, ContractTerms t, UUID previousId, InitialSource source) {
+    /** Terms that passed every contract rule, with the derived values to store. */
+    private record Checked(ContractType type, LocalDate start, LocalDate end, ProbationRules.Probation probation,
+            Integer seq) {
+    }
+
+    /**
+     * Every rule of new terms (type, term, overlap, probation, consecutive definite, work permit), shared by
+     * {@link #insert} and {@link #update}. The live-contract checks ignore drafts, so a draft never collides with itself.
+     */
+    private Checked check(Employment emp, ContractTerms t, int priorCount) {
         if (emp.closed()) {
             throw ApiException.unprocessable("employment-closed", "The employment is " + emp.status());
         }
@@ -260,18 +269,18 @@ public class ContractService {
                     "The period overlaps another contract of the employment");
         }
         ProbationRules.Probation prob = probation.check(emp, type, t);
-        Integer seq = definiteSeq(emp, type, start, previousId == null ? source.priorDefiniteCount() : 0, t);
+        Integer seq = definiteSeq(emp, type, start, priorCount, t);
         checkWorkPermit(emp.id(), end);
+        return new Checked(type, start, end, prob, seq);
+    }
 
-        String number = source.legacyContractNo() != null ? source.legacyContractNo() : nextNumber(emp, start);
-        boolean active = source.imported();
-        UUID id = Ids.newId();
-        // the exception is stored (and audited) only when it actually allowed a further definite contract
-        boolean exception = seq != null && t.definiteExceptionCode() != null && exceeds(emp, start, seq);
+    /** Audits a two-definite exception that actually allowed this contract; true when it applies (stored). */
+    private boolean applyException(Employment emp, ContractTerms t, Checked k, UUID id, String number) {
+        boolean exception = k.seq() != null && t.definiteExceptionCode() != null && exceeds(emp, k.start(), k.seq());
         if (exception) {
             Map<String, String> details = new HashMap<>();
             details.put("exception", t.definiteExceptionCode());
-            details.put("definiteSeq", String.valueOf(seq));
+            details.put("definiteSeq", String.valueOf(k.seq()));
             details.put("contractNo", number);
             if (t.definiteExceptionNote() != null) {
                 details.put("note", t.definiteExceptionNote());
@@ -279,6 +288,22 @@ public class ContractService {
             audit.record(new AuditLog.BusinessAction("APPLY_EXCEPTION", "hr", "contract", id, emp.legalEntityId(),
                     details));
         }
+        return exception;
+    }
+
+    private ContractView insert(Employment emp, ContractTerms t, UUID previousId, InitialSource source) {
+        Checked k = check(emp, t, previousId == null ? source.priorDefiniteCount() : 0);
+        ContractType type = k.type();
+        LocalDate start = k.start();
+        LocalDate end = k.end();
+        ProbationRules.Probation prob = k.probation();
+        Integer seq = k.seq();
+
+        String number = source.legacyContractNo() != null ? source.legacyContractNo() : nextNumber(emp, start);
+        boolean active = source.imported();
+        UUID id = Ids.newId();
+        // the exception is stored (and audited) only when it actually allowed a further definite contract
+        boolean exception = applyException(emp, t, k, id, number);
         try {
             db.jdbc().sql("""
                             insert into hr.contract (tenant_id, id, employment_id, contract_no, contract_type_code,
@@ -488,6 +513,54 @@ public class ContractService {
         }
         publish(signed, subtype, false);
         return signed;
+    }
+
+    // ------------------------------------------------------------------------------------------------ edit draft
+
+    /**
+     * Corrects the terms of a DRAFT contract before it is signed: the same rules as a new contract apply, the number,
+     * source and predecessor are kept. A signed contract is changed only by an appendix (BR-PPL-054).
+     */
+    @HrTransactional
+    public ContractView update(UUID contractId, ContractTerms terms, int expectedVersion) {
+        ContractView c = records.require(contractId);
+        requireScope(PeoplePermissions.CONTRACT_UPDATE, c);
+        if (!"DRAFT".equals(c.status())) {
+            throw ApiException.unprocessable("invalid-status-transition", "Only a draft contract can be edited; "
+                    + c.contractNo() + " is " + c.status() + " (change a signed contract with an appendix)");
+        }
+        if (c.version() != expectedVersion) {
+            throw stale(c);
+        }
+        Employment emp = records.requireEmployment(c.employmentId());
+        ContractTerms t = terms.withTerm(terms.contractTypeCode() == null || terms.contractTypeCode().isBlank()
+                        ? c.contractTypeCode() : terms.contractTypeCode(),
+                terms.startDate() != null ? terms.startDate() : c.startDate(), terms.endDate());
+        Checked k = check(emp, t, 0);
+        boolean exception = applyException(emp, t, k, c.id(), c.contractNo());
+        int updated;
+        try {
+            updated = db.jdbc().sql("""
+                            update hr.contract set contract_type_code = :type, definite_seq = :seq, start_date = :start,
+                                   end_date = :end, probation_days = :pd, probation_level_code = :pl,
+                                   signatory_name = :sn, signatory_title = :st, definite_exception_code = :exc,
+                                   definite_exception_note = :excNote, version = version + 1, updated_by = :actor
+                             where tenant_id = :t and id = :id and version = :v and status = 'DRAFT'""")
+                    .param("type", k.type().name()).param("seq", k.seq()).param("start", k.start())
+                    .param("end", k.end()).param("pd", k.probation() == null ? null : k.probation().days())
+                    .param("pl", k.probation() == null ? null : k.probation().levelCode())
+                    .param("sn", t.signatoryName()).param("st", t.signatoryTitle())
+                    .param("exc", exception ? t.definiteExceptionCode() : null)
+                    .param("excNote", exception ? t.definiteExceptionNote() : null).param("actor", actor())
+                    .param("t", tenant()).param("id", c.id()).param("v", expectedVersion)
+                    .update();
+        } catch (DataIntegrityViolationException ex) {
+            throw translate(ex, c.contractNo());
+        }
+        if (updated == 0) {
+            throw stale(c);
+        }
+        return records.require(c.id());
     }
 
     /** Cancels a DRAFT contract; it keeps its number (the series has no holes to explain). */

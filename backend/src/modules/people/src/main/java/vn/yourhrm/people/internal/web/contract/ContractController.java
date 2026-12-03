@@ -19,6 +19,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -66,6 +67,10 @@ class ContractController {
     }
 
     record VersionRequest(@NotNull Integer version) {
+    }
+
+    /** New terms of a draft contract, with the version read (optimistic lock). */
+    record UpdateRequest(@NotNull Integer version, @Valid @NotNull TermsRequest terms) {
     }
 
     @GetMapping("/employments/{employmentId}/contracts")
@@ -126,6 +131,13 @@ class ContractController {
             @RequestParam("version") int version) throws IOException {
         return contracts.sign(contractId, signDate, file.getOriginalFilename(), file.getContentType(), file.getBytes(),
                 version);
+    }
+
+    /** Corrects the terms of a DRAFT contract (before signature); a signed one changes by appendix. */
+    @PutMapping("/contracts/{contractId}")
+    @RequiresPermission(PeoplePermissions.CONTRACT_UPDATE)
+    public ContractView update(@PathVariable UUID contractId, @Valid @RequestBody UpdateRequest req) {
+        return contracts.update(contractId, req.terms().toTerms(), req.version());
     }
 
     @PostMapping("/contracts/{contractId}/cancel")

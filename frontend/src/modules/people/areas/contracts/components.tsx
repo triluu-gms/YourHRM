@@ -280,6 +280,21 @@ export function TermsFields({ prefix = [], allowedTypes = CONTRACT_TYPES }: { pr
 }
 
 /** Initial terms of a follow-up contract: starts the day after `previous` ends, same job title / signatory. */
+/** The terms of an existing (draft) contract, to edit them. */
+export function editTerms(c: ContractView): TermsValues {
+  return {
+    contractTypeCode: c.contractTypeCode,
+    startDate: fromIsoDate(c.startDate) ?? null,
+    endDate: c.endDate ? (fromIsoDate(c.endDate) ?? null) : null,
+    probationDays: c.probationDays ?? null,
+    probationLevelCode: c.probationLevelCode ?? undefined,
+    signatoryName: c.signatoryName ?? undefined,
+    signatoryTitle: c.signatoryTitle ?? undefined,
+    definiteExceptionCode: c.definiteExceptionCode ?? undefined,
+    definiteExceptionNote: c.definiteExceptionNote ?? undefined,
+  };
+}
+
 export function followUpTerms(previous: ContractView | null | undefined, type?: ContractTypeCode): TermsValues {
   const start = previous?.endDate ? fromIsoDate(previous.endDate)?.add(1, 'day') : fromIsoDate(today());
   return {

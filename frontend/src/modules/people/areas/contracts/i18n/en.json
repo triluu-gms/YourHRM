@@ -103,6 +103,8 @@
     "current": "Contract in force",
     "noCurrent": "No contract in force on this date.",
     "create": "New contract",
+    "edit": "Edit",
+    "editTitle": "Edit draft contract {no}",
     "renew": "Renew",
     "convert": "Convert to indefinite",
     "renewTitle": "Renew contract {no}",

@@ -17,11 +17,13 @@ import {
   useProbationResult,
   useSignContract,
   useTermsMutation,
+  useUpdateContract,
 } from './queries';
 import {
   AreaStatusTag,
   ContractTypeLabel,
   DocumentLinkButton,
+  editTerms,
   followUpTerms,
   formatTerm,
   NS,
@@ -33,7 +35,7 @@ import {
 import { AppendicesCard } from './AppendicesCard';
 import { SuspensionsTable } from './SuspensionsTable';
 
-type Drawer = 'renew' | 'convert' | 'sign' | 'probation' | 'suspend' | null;
+type Drawer = 'edit' | 'renew' | 'convert' | 'sign' | 'probation' | 'suspend' | null;
 
 const RENEWABLE: ContractTypeCode[] = ['DEFINITE', 'SEASONAL'];
 const CONVERTIBLE: ContractTypeCode[] = ['DEFINITE', 'SEASONAL'];
@@ -52,6 +54,7 @@ export function ContractDetailPage({ contractId }: { contractId: UUID }) {
   const terms = useTermsMutation();
   const sign = useSignContract(contractId);
   const cancel = useCancelContract(contractId);
+  const update = useUpdateContract(contractId);
   const probation = useProbationResult(contractId);
   const document = useGenerateContractDocument(contractId);
   const suspend = useCreateSuspension(contractId);
@@ -118,6 +121,11 @@ export function ContractDetailPage({ contractId }: { contractId: UUID }) {
                 <Button loading={document.isPending} onClick={() => void generate()}>
                   {t('contracts.generate')}
                 </Button>
+              ) : null}
+              {c.status === 'DRAFT' ? (
+                <PermissionGate anyOf={P.CONTRACT_UPDATE}>
+                  <Button onClick={() => setDrawer('edit')}>{t('contracts.edit')}</Button>
+                </PermissionGate>
               ) : null}
               {unsigned ? (
                 <Button type="primary" onClick={() => setDrawer('sign')}>
@@ -198,6 +206,15 @@ export function ContractDetailPage({ contractId }: { contractId: UUID }) {
         {labour ? <SuspensionsTable employmentId={c.employmentId} contractId={c.id} /> : null}
       </Space>
 
+      <TermsDrawer
+        open={drawer === 'edit'}
+        title={t('contracts.editTitle', { no })}
+        initial={editTerms(c)}
+        onClose={() => setDrawer(null)}
+        submit={(body) => update.mutateAsync({ version: c.version, body })}
+        pending={update.isPending}
+        error={update.error}
+      />
       <TermsDrawer
         open={drawer === 'renew'}
         title={t('contracts.renewTitle', { no })}
