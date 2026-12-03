@@ -64,15 +64,20 @@ public class VariableInputStore {
 
     /** The ACTIVE REGULAR-run inputs of an employment in a period, in entry order. */
     public List<ActiveInput> active(UUID payPeriodId, UUID employmentId) {
+        return active(payPeriodId, employmentId, "REGULAR");
+    }
+
+    /** The ACTIVE inputs of an employment in a period for a run type ({@code target_run_type}), in entry order. */
+    public List<ActiveInput> active(UUID payPeriodId, UUID employmentId, String runType) {
         return db.jdbc().sql("""
                         select v.id, v.employment_id, v.component_id, c.code, v.qty, v.rate, v.amount, v.effective_date,
                                v.target_run_type
                           from pay.variable_input v
                           join pay.salary_component c on c.tenant_id = v.tenant_id and c.id = v.component_id
                          where v.tenant_id = :t and v.pay_period_id = :p and v.employment_id = :e
-                           and v.status = 'ACTIVE' and v.target_run_type = 'REGULAR'
+                           and v.status = 'ACTIVE' and v.target_run_type = :rt
                          order by v.created_at, v.id""")
-                .param("t", tenant()).param("p", payPeriodId).param("e", employmentId)
+                .param("t", tenant()).param("p", payPeriodId).param("e", employmentId).param("rt", runType)
                 .query((rs, n) -> new ActiveInput(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
                         rs.getObject(3, UUID.class), rs.getString(4), rs.getBigDecimal(5), rs.getBigDecimal(6),
                         rs.getBigDecimal(7), rs.getObject(8, LocalDate.class), rs.getString(9)))
