@@ -58,17 +58,27 @@ public class PitFinalisationService {
     public static final String ANNEX_RESIDENT = "05_1";
     static final int SELF_MONTHS = 12;
 
-    public record LineView(UUID id, String annexCode, UUID employmentId, String employeeNo, String fullName,
-            BigDecimal taxable, BigDecimal siDeduction, BigDecimal otherDeduction, int selfMonths, int dependantMonths,
-            BigDecimal familyDeduction, BigDecimal assessable, BigDecimal pitDue, BigDecimal pitWithheld,
-            BigDecimal refund, BigDecimal payable, List<String> missingMonths, List<String> notes,
-            String adjustmentStatus, UUID adjustmentRunId, String adjustmentNote) {
+    /**
+     * An annex line: 05-1 (authorised = recalculated), 05-2 (flat rate; {@code casualPayeeId} for casual payees) or 05-3
+     * (a dependant of an authorised employee: {@code dependantId}, months). {@code previousRefund} / {@code
+     * previousPayable}: the same employment's amounts in the exported finalisation a supplementary one corrects (the
+     * adjustment to settle is the difference).
+     */
+    public record LineView(UUID id, String annexCode, boolean authorised, UUID employmentId, UUID casualPayeeId,
+            String employeeNo, String fullName, boolean nonResident, BigDecimal taxable, BigDecimal siDeduction,
+            BigDecimal otherDeduction, int selfMonths, int dependantMonths, BigDecimal familyDeduction,
+            BigDecimal assessable, BigDecimal pitDue, BigDecimal pitWithheld, BigDecimal refund, BigDecimal payable,
+            UUID dependantId, String fromMonth, String toMonth, String relationshipCode, List<String> missingMonths,
+            List<String> notes, String adjustmentStatus, UUID adjustmentRunId, String adjustmentNote,
+            BigDecimal previousRefund, BigDecimal previousPayable) {
     }
 
+    /** {@code employees} and the totals are of the authorised (recalculated) employees. */
     public record FinalisationView(UUID id, UUID legalEntityId, String leTaxCode, String taxAuthorityCode,
             int taxYear, String status, boolean supplementary, int supplementSeq, Instant calculatedAt,
             Instant approvedAt, int employees, BigDecimal pitDueTotal, BigDecimal pitWithheldTotal,
-            BigDecimal refundTotal, BigDecimal payableTotal, List<LineView> lines, int version) {
+            BigDecimal refundTotal, BigDecimal payableTotal, String formVersion, String xmlSha256, Instant exportedAt,
+            String submissionRef, List<LineView> lines, int version) {
     }
 
     public record AdjustmentRequest(String status, UUID runId, String note) {
@@ -82,10 +92,12 @@ public class PitFinalisationService {
     private final ObjectProvider<LegalParameters> legal;
     private final ObjectProvider<LegalEntityProfiles> profiles;
     private final JsonMapper json;
+    private final PitQttAnnexes annexes;
 
     PitFinalisationService(PitFinalisationStore store, FinalisationAuthStore auths, PitStore pit,
             ProjectionStore projections, AuthorizationService authz, ObjectProvider<LegalParameters> legal,
-            ObjectProvider<LegalEntityProfiles> profiles, JsonMapper json) {
+            ObjectProvider<LegalEntityProfiles> profiles, JsonMapper json, PitQttAnnexes annexes) {
+        this.annexes = annexes;
         this.store = store;
         this.auths = auths;
         this.pit = pit;
@@ -119,6 +131,10 @@ public class PitFinalisationService {
             id = latest.get().id();
             store.recalculated(id, le.taxCode().strip(), le.taxAuthorityCode().strip());
             store.deleteAuthorisedLines(id, ANNEX_RESIDENT);
+        } else if (latest.isPresent() && Set.of("EXPORTED", "SUBMITTED").contains(latest.get().status())) {
+            // a supplementary finalisation (US-PAY-081): the full corrected figures, supplement_seq + 1
+            id = store.insert(legalEntityId, le.taxCode().strip(), le.taxAuthorityCode().strip(), year,
+                    store.nextSupplement(legalEntityId, year));
         } else if (latest.isPresent()) {
             throw ApiException.conflict("finalisation-approved",
                     "The PIT finalisation of " + year + " is already " + latest.get().status());
@@ -127,9 +143,12 @@ public class PitFinalisationService {
                     store.nextSupplement(legalEntityId, year));
         }
         LegalSource ls = legalSource(legalEntityId);
+        Set<UUID> authorised = new java.util.LinkedHashSet<>();
         for (Auth a : auths.list(legalEntityId, year, "AUTHORISED")) {
             store.insertLine(line(id, a, year, ls));
+            authorised.add(a.employmentId());
         }
+        annexes.rebuild(id, legalEntityId, year, authorised);
         return view(store.find(id, false).orElseThrow());
     }
 
@@ -158,14 +177,14 @@ public class PitFinalisationService {
         }
         Set<UUID> authorised = auths.list(f.legalEntityId(), f.taxYear(), "AUTHORISED").stream()
                 .map(Auth::employmentId).collect(Collectors.toSet());
-        Set<UUID> calculated = store.lines(id).stream().filter(Line::authorised).map(Line::employmentId)
+        Set<UUID> calculated = store.lines(id).stream().filter(l -> l.authorised() && ANNEX_RESIDENT.equals(l.annexCode())).map(Line::employmentId)
                 .collect(Collectors.toSet());
         if (!authorised.equals(calculated)) {
             throw ApiException.conflict("finalisation-stale",
                     "The authorisations changed since the calculation; recalculate first");
         }
         store.setStatus(id, "CALCULATED", "APPROVED");
-        store.markAdjustmentsPending(id);
+        store.markAdjustmentsPending(id, previous(f).map(Finalisation::id).orElse(null));
         return view(store.find(id, false).orElseThrow());
     }
 
@@ -271,7 +290,8 @@ public class PitFinalisationService {
         detail.put("openingMonths", list.stream().filter(m -> "OPENING".equals(m.source()))
                 .map(m -> m.month().toString().substring(0, 7)).distinct().toList());
         detail.put("notes", notes);
-        return new Line(null, finalisationId, ANNEX_RESIDENT, a.employmentId(), a.personId(), true, r.taxable(),
+        return new Line(null, finalisationId, ANNEX_RESIDENT, a.employmentId(), a.personId(), null, true,
+                r.taxable(),
                 r.assessable(), r.familyDeduction(), r.selfMonths(), r.dependantMonths(), r.insurance(),
                 r.otherDeductions(), r.due(), r.withheld(), r.refund(), r.payable(), json.writeValueAsString(detail),
                 "NONE", null, null, null, null);
@@ -311,35 +331,66 @@ public class PitFinalisationService {
         return f;
     }
 
-    private FinalisationView view(Finalisation f) {
-        List<LineView> lines = store.lines(f.id()).stream().map(this::lineView).toList();
+    private Optional<Finalisation> previous(Finalisation f) {
+        return f.supplementary() ? store.previousExported(f.legalEntityId(), f.taxYear(), f.supplementSeq())
+                : Optional.empty();
+    }
+
+    FinalisationView view(Finalisation f) {
+        Map<UUID, Line> before = previous(f).map(p -> store.lines(p.id()).stream()
+                        .filter(l -> l.authorised() && ANNEX_RESIDENT.equals(l.annexCode()))
+                        .collect(Collectors.toMap(Line::employmentId, l -> l, (x, y) -> x)))
+                .orElse(Map.of());
+        List<LineView> lines = store.lines(f.id()).stream()
+                .map(l -> lineView(l, l.employmentId() == null ? null : before.get(l.employmentId())))
+                .toList();
         BigDecimal due = BigDecimal.ZERO;
         BigDecimal withheld = BigDecimal.ZERO;
         BigDecimal refund = BigDecimal.ZERO;
         BigDecimal payable = BigDecimal.ZERO;
+        int employees = 0;
         for (LineView l : lines) {
+            if (!l.authorised() || !ANNEX_RESIDENT.equals(l.annexCode())) {
+                continue;
+            }
+            employees++;
             due = due.add(nz(l.pitDue()));
             withheld = withheld.add(nz(l.pitWithheld()));
             refund = refund.add(nz(l.refund()));
             payable = payable.add(nz(l.payable()));
         }
         return new FinalisationView(f.id(), f.legalEntityId(), f.leTaxCode(), f.taxAuthorityCode(), f.taxYear(),
-                f.status(), f.supplementary(), f.supplementSeq(), f.calculatedAt(), f.approvedAt(), lines.size(), due,
-                withheld, refund, payable, lines, f.version());
+                f.status(), f.supplementary(), f.supplementSeq(), f.calculatedAt(), f.approvedAt(), employees, due,
+                withheld, refund, payable, f.formVersion(), f.xmlSha256(), f.exportedAt(), f.submissionRef(), lines,
+                f.version());
+    }
+
+    private LineView lineView(Line l) {
+        Line before = null;
+        Finalisation f = store.find(l.finalisationId(), false).orElse(null);
+        if (f != null && l.authorised() && ANNEX_RESIDENT.equals(l.annexCode())) {
+            before = previous(f).flatMap(p -> store.lines(p.id()).stream()
+                    .filter(x -> x.authorised() && ANNEX_RESIDENT.equals(x.annexCode())
+                            && x.employmentId().equals(l.employmentId()))
+                    .findFirst()).orElse(null);
+        }
+        return lineView(l, before);
     }
 
     @SuppressWarnings("unchecked")
-    private LineView lineView(Line l) {
-        List<String> missing = List.of();
-        List<String> notes = List.of();
-        if (l.detailJson() != null) {
-            Map<String, Object> d = json.readValue(l.detailJson(), Map.class);
-            missing = (List<String>) d.getOrDefault("missingMonths", List.of());
-            notes = (List<String>) d.getOrDefault("notes", List.of());
-        }
-        return new LineView(l.id(), l.annexCode(), l.employmentId(), l.employeeNo(), l.fullName(), l.taxable(),
+    LineView lineView(Line l, Line before) {
+        Map<String, Object> d = l.detailJson() == null ? Map.of() : json.readValue(l.detailJson(), Map.class);
+        List<String> missing = (List<String>) d.getOrDefault("missingMonths", List.of());
+        List<String> notes = (List<String>) d.getOrDefault("notes", List.of());
+        Object dep = d.get("dependantId");
+        boolean prior = before != null && l.authorised() && ANNEX_RESIDENT.equals(l.annexCode());
+        return new LineView(l.id(), l.annexCode(), l.authorised(), l.employmentId(), l.casualPayeeId(),
+                l.employeeNo(), l.fullName(), Boolean.TRUE.equals(d.get("nonResident")), l.taxable(),
                 l.siDeduction(), l.otherDeduction(), l.selfMonths(), l.dependantMonths(), l.familyDeduction(),
-                l.assessable(), l.pitDue(), l.pitWithheld(), l.refund(), l.payable(), missing, notes,
-                l.adjustmentStatus(), l.adjustmentRunId(), l.adjustmentNote());
+                l.assessable(), l.pitDue(), l.pitWithheld(), l.refund(), l.payable(),
+                dep == null ? null : UUID.fromString(dep.toString()), (String) d.get("fromMonth"),
+                (String) d.get("toMonth"), (String) d.get("relationshipCode"), missing, notes, l.adjustmentStatus(),
+                l.adjustmentRunId(), l.adjustmentNote(), prior ? nz(before.refund()) : null,
+                prior ? nz(before.payable()) : null);
     }
 }

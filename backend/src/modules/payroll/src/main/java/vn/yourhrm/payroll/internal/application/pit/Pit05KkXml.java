@@ -1,28 +1,16 @@
 package vn.yourhrm.payroll.internal.application.pit;
 
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.StringReader;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import javax.xml.XMLConstants;
 import javax.xml.stream.XMLOutputFactory;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamWriter;
-import javax.xml.transform.Source;
-import javax.xml.transform.stream.StreamSource;
-import javax.xml.validation.Schema;
-import javax.xml.validation.SchemaFactory;
-import javax.xml.validation.Validator;
-import org.xml.sax.SAXException;
 import vn.yourhrm.payroll.internal.infra.pit.PitDeclarationStore.Declaration;
 import vn.yourhrm.payroll.internal.infra.pit.PitDeclarationStore.Line;
-import vn.yourhrm.shared.common.error.ApiException;
 
 /**
  * Writes and validates the 05/KK-TNCN XML (US-PAY-078, NFR-PAY-010): the HTKK / eTax envelope with the return's
@@ -99,33 +87,7 @@ final class Pit05KkXml {
 
     /** Validates the XML; a failure is a 422 naming the first schema error. */
     static void validate(byte[] xml, String xsdText) {
-        try {
-            SchemaFactory f = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
-            f.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
-            f.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
-            f.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
-            Schema schema;
-            if (xsdText != null && !xsdText.isBlank()) {
-                schema = f.newSchema(new StreamSource(new StringReader(xsdText)));
-            } else {
-                try (InputStream in = Pit05KkXml.class.getResourceAsStream(BUNDLED)) {
-                    if (in == null) {
-                        throw new IllegalStateException("Bundled schema " + BUNDLED + " is missing");
-                    }
-                    schema = f.newSchema(new StreamSource(in));
-                }
-            }
-            Validator v = schema.newValidator();
-            v.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
-            v.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
-            Source src = new StreamSource(new ByteArrayInputStream(xml));
-            v.validate(src);
-        } catch (SAXException e) {
-            throw ApiException.unprocessable("declaration-xml-invalid",
-                    "The 05/KK-TNCN XML does not match the form schema: " + e.getMessage());
-        } catch (IOException e) {
-            throw new IllegalStateException("05/KK-TNCN schema could not be read", e);
-        }
+        HtkkXml.validate(xml, xsdText, BUNDLED, "05/KK-TNCN");
     }
 
     private static void text(XMLStreamWriter w, String name, String value) throws XMLStreamException {

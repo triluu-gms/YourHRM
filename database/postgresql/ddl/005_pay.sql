@@ -831,6 +831,7 @@ CREATE TABLE pay.ext_hr_dependant_claim (
   from_month        sys.month_date NOT NULL,
   to_month          sys.month_date,                           -- inclusive; NULL = open
   reason_code       text,
+  relationship_code text,                                     -- hr.family_member.relationship_code (05-3/BK-QTT-TNCN)
   source_event_id   uuid,
   synced_at         timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT ext_hr_dependant_claim_pk PRIMARY KEY (tenant_id, id),

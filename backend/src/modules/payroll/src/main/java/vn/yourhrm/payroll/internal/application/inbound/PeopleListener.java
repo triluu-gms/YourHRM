@@ -164,7 +164,7 @@ class PeopleListener {
                 store.endDependantClaim(e.previousDependantId(), e.fromMonth().minusMonths(1));
             }
             store.upsertDependantClaim(e.dependantId(), e.employmentId(), e.personId(), e.fromMonth(), e.toMonth(),
-                    e.reasonCode(), id);
+                    e.reasonCode(), e.relationshipCode(), id);
             return true;
         });
     }

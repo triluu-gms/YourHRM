@@ -180,6 +180,20 @@ public class PitStore {
     public record Opening(UUID employmentId, UUID legalEntityId, LocalDate month, String code, BigDecimal amount) {
     }
 
+    /** Opening balances of a legal entity's tax year (every employment), by employment then month. */
+    public List<Opening> openingOfLegalEntityYear(UUID legalEntityId, int taxYear) {
+        return db.jdbc().sql("""
+                        select employment_id, legal_entity_id, balance_month, balance_code, sum(amount) as amount
+                          from pay.ytd_balance
+                         where tenant_id = :t and legal_entity_id = :le and tax_year = :y and source = 'OPENING'
+                         group by employment_id, legal_entity_id, balance_month, balance_code
+                         order by employment_id, balance_month, balance_code""")
+                .param("t", tenant()).param("le", legalEntityId).param("y", (short) taxYear)
+                .query((rs, n) -> new Opening(rs.getObject("employment_id", UUID.class),
+                        rs.getObject("legal_entity_id", UUID.class), rs.getObject("balance_month", LocalDate.class),
+                        rs.getString("balance_code"), rs.getBigDecimal("amount"))).list();
+    }
+
     // ------------------------------------------------------------------------------------------ person facts
 
     /**

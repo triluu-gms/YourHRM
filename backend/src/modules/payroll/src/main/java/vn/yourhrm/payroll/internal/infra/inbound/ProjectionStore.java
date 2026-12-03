@@ -307,21 +307,45 @@ public class ProjectionStore {
     // ------------------------------------------------------------------------------------------ dependants
 
     public void upsertDependantClaim(UUID dependantId, UUID employmentId, UUID personId, LocalDate fromMonth,
-            LocalDate toMonth, String reasonCode, UUID eventId) {
+            LocalDate toMonth, String reasonCode, String relationshipCode, UUID eventId) {
         db.jdbc().sql("""
                         insert into pay.ext_hr_dependant_claim (tenant_id, dependant_id, employment_id, person_id,
-                               from_month, to_month, reason_code, source_event_id)
-                        values (:t, :d, :emp, :p, :from, :to, :r, :ev)
+                               from_month, to_month, reason_code, relationship_code, source_event_id)
+                        values (:t, :d, :emp, :p, :from, :to, :r, :rel, :ev)
                         on conflict (tenant_id, dependant_id) do update
                            set employment_id = excluded.employment_id, from_month = excluded.from_month,
                                to_month = excluded.to_month, reason_code = coalesce(excluded.reason_code,
-                               pay.ext_hr_dependant_claim.reason_code), source_event_id = excluded.source_event_id,
+                               pay.ext_hr_dependant_claim.reason_code),
+                               relationship_code = coalesce(excluded.relationship_code,
+                               pay.ext_hr_dependant_claim.relationship_code), source_event_id = excluded.source_event_id,
                                synced_at = now()""")
                 .param("t", tenant()).param("d", dependantId).param("emp", employmentId).param("p", personId)
                 .param("from", fromMonth.withDayOfMonth(1))
                 .param("to", toMonth == null ? null : toMonth.withDayOfMonth(1)).param("r", reasonCode)
-                .param("ev", eventId)
+                .param("rel", relationshipCode).param("ev", eventId)
                 .update();
+    }
+
+    /** A dependant claimed by an employment: months inclusive, {@code toMonth} null while open. */
+    public record DependantClaim(UUID dependantId, UUID employmentId, UUID personId, LocalDate fromMonth,
+            LocalDate toMonth, String reasonCode, String relationshipCode) {
+    }
+
+    /** Claims of the employment overlapping the months {@code [fromMonth, toMonth]}, by start month. */
+    public List<DependantClaim> dependantClaims(UUID employmentId, LocalDate fromMonth, LocalDate toMonth) {
+        return db.jdbc().sql("""
+                        select dependant_id, employment_id, person_id, from_month, to_month, reason_code,
+                               relationship_code
+                          from pay.ext_hr_dependant_claim
+                         where tenant_id = :t and employment_id = :emp and from_month <= :to
+                           and (to_month is null or to_month >= :from)
+                         order by from_month, dependant_id""")
+                .param("t", tenant()).param("emp", employmentId).param("from", fromMonth.withDayOfMonth(1))
+                .param("to", toMonth.withDayOfMonth(1))
+                .query((rs, n) -> new DependantClaim(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                        rs.getObject(3, UUID.class), rs.getObject(4, LocalDate.class),
+                        rs.getObject(5, LocalDate.class), rs.getString(6), rs.getString(7)))
+                .list();
     }
 
     /** Ends a claim with the month before {@code firstMonthWithout} (a TRANSFERRED claim's previous row). */
