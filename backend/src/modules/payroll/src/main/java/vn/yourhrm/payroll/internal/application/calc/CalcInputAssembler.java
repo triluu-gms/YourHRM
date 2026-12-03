@@ -43,6 +43,7 @@ import vn.yourhrm.payroll.internal.domain.formula.EmployeeAttribute;
 import vn.yourhrm.payroll.internal.domain.formula.PayrollFunctions;
 import vn.yourhrm.payroll.internal.domain.lookup.LookupRow;
 import vn.yourhrm.payroll.internal.domain.paygroup.StdDayMethod;
+import vn.yourhrm.payroll.internal.domain.pit.ContractTerms;
 import vn.yourhrm.payroll.internal.infra.component.ComponentStore;
 import vn.yourhrm.payroll.internal.infra.component.ComponentStore.ComponentRow;
 import vn.yourhrm.payroll.internal.infra.component.ComponentStore.VersionRow;
@@ -336,14 +337,7 @@ public class CalcInputAssembler {
      * probation contract, or a contract whose term (end inclusive) is shorter. {@code [verify-legal]}
      */
     static boolean shortContract(EmployeeDirectory.ContractSummary c, int minMonths) {
-        String type = c.contractTypeCode();
-        if ("SERVICE".equals(type) || "PROBATION".equals(type)) {
-            return true;
-        }
-        if ("INDEFINITE".equals(type) || c.startDate() == null || c.endDate() == null) {
-            return false;
-        }
-        return c.startDate().plusMonths(minMonths).isAfter(c.endDate().plusDays(1));
+        return ContractTerms.shortContract(c.contractTypeCode(), c.startDate(), c.endDate(), minMonths);
     }
 
     static SalaryTerms terms(SalaryVersion v) {

@@ -689,6 +689,8 @@ CREATE TABLE pay.employee_pay_profile (
   end_date                 date,
   worker_category_code     text,
   contract_type_code       text,                              -- current contract (IF-PAY-C-10)
+  contract_start_date      date,                              -- its term (end inclusive; null = indefinite), people.ContractChanged
+  contract_end_date        date,
   pay_basis                text,                              -- current GROSS | NET (cache of hr.salary_record)
   tax_residency            text,                              -- RESIDENT | NON_RESIDENT (current, IF-PAY-C-13)
   tax_residency_from       date,
@@ -2127,7 +2129,14 @@ CREATE TABLE pay.pit_finalisation_auth (
   legal_entity_id       uuid NOT NULL,
   tax_year              smallint NOT NULL,
   is_eligible           boolean NOT NULL,
-  ineligibility_reason  text,                                 -- CONTRACT_LT_3M | LEFT_BEFORE_FINALISATION | OTHER_INCOME ...
+  ineligibility_reason  text,                                 -- comma-separated: NON_RESIDENT, CONTRACT_LT_3M, CONTRACT_UNKNOWN,
+                                                              -- NOT_EMPLOYED_AT_FINALISATION, OTHER_EMPLOYER_IN_YEAR, OTHER_INCOME
+  as_of_date            date NOT NULL,                        -- the date the eligibility was evaluated at
+  evaluated_at          timestamptz NOT NULL DEFAULT now(),
+  other_income_declaration text,                              -- the employee's own declaration: NONE | CASUAL_WITHHELD_WITHIN_LIMIT | OTHER
+  eligibility_override  boolean NOT NULL DEFAULT false,       -- C&B accepted OTHER_EMPLOYER_IN_YEAR / CONTRACT_UNKNOWN (e.g. group transfer, BR-PAY-063)
+  override_note         text,
+  override_by           uuid,
   status                text NOT NULL DEFAULT 'PENDING',      -- PENDING | AUTHORISED | DECLINED | WITHDRAWN | NOT_ELIGIBLE
   signed_at             timestamptz,
   signed_via            text,                                 -- ESS | ADMIN
@@ -2142,8 +2151,12 @@ CREATE TABLE pay.pit_finalisation_auth (
   CONSTRAINT pit_finalisation_auth_uq UNIQUE (tenant_id, employment_id, tax_year),
   CONSTRAINT pit_finalisation_auth_status_ck CHECK (status IN ('PENDING','AUTHORISED','DECLINED','WITHDRAWN','NOT_ELIGIBLE')),
   CONSTRAINT pit_finalisation_auth_signed_ck CHECK (status <> 'AUTHORISED' OR (is_eligible AND signed_at IS NOT NULL)),
-  CONSTRAINT pit_finalisation_auth_via_ck CHECK (signed_via IS NULL OR signed_via IN ('ESS','ADMIN'))
+  CONSTRAINT pit_finalisation_auth_via_ck CHECK (signed_via IS NULL OR signed_via IN ('ESS','ADMIN')),
+  CONSTRAINT pit_finalisation_auth_income_ck CHECK (other_income_declaration IS NULL
+                                                    OR other_income_declaration IN ('NONE','CASUAL_WITHHELD_WITHIN_LIMIT','OTHER')),
+  CONSTRAINT pit_finalisation_auth_override_ck CHECK (NOT eligibility_override OR override_note IS NOT NULL)
 );
+CREATE INDEX pit_finalisation_auth_le_ix ON pay.pit_finalisation_auth (tenant_id, legal_entity_id, tax_year, status);
 
 -- PIT withholding certificates (BR-PAY-059). Phase 1 (R3-02): certificate DATA (tax-authority
 -- XML) + UNSIGNED PDF; the customer signs/issues via the tax-authority tool or own provider.

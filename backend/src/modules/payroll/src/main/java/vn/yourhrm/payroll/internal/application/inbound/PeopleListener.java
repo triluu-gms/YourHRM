@@ -87,7 +87,7 @@ class PeopleListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     void on(ContractChanged e) {
         receive(e, id -> e.contractTypeCode() != null
-                && store.setContractType(e.employmentId(), e.contractTypeCode(), id));
+                && store.setContract(e.employmentId(), e.contractTypeCode(), e.startDate(), e.endDate(), id));
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)

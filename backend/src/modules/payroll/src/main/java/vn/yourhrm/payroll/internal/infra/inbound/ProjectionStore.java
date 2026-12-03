@@ -75,12 +75,16 @@ public class ProjectionStore {
                 .param("emp", employmentId).update() > 0;
     }
 
-    public boolean setContractType(UUID employmentId, String contractTypeCode, UUID eventId) {
+    /** The current contract: type and term ({@code endDate} inclusive, null for an indefinite contract). */
+    public boolean setContract(UUID employmentId, String contractTypeCode, LocalDate startDate, LocalDate endDate,
+            UUID eventId) {
         return db.jdbc().sql("""
                         update pay.employee_pay_profile
-                           set contract_type_code = :c, source_event_id = :ev, synced_at = now(), version = version + 1
+                           set contract_type_code = :c, contract_start_date = :s, contract_end_date = :e,
+                               source_event_id = :ev, synced_at = now(), version = version + 1
                          where tenant_id = :t and employment_id = :emp""")
-                .param("c", contractTypeCode).param("ev", eventId).param("t", tenant()).param("emp", employmentId)
+                .param("c", contractTypeCode).param("s", startDate).param("e", endDate).param("ev", eventId)
+                .param("t", tenant()).param("emp", employmentId)
                 .update() > 0;
     }
 
