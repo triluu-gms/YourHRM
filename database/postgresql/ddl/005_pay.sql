@@ -2588,7 +2588,7 @@ CREATE TABLE pay.gl_mapping (
   chart_of_accounts  text NOT NULL DEFAULT 'TT200',           -- TT200 | TT133 (or successor) [verify-legal]
   debit_account      text NOT NULL,
   credit_account     text NOT NULL,
-  segment_rules      jsonb,                                   -- {"cost_centre":"EMPLOYEE","project":"NONE",...}
+  segment_rules      jsonb,                                   -- {"cost_centre":"DEBIT"|"CREDIT"|"BOTH"|"NONE","org_unit":...}; default cost centre on DEBIT (v0.8)
   valid_from         date NOT NULL,
   valid_to           date,
   valid_during       daterange GENERATED ALWAYS AS (daterange(valid_from, valid_to, '[)')) STORED,

@@ -96,6 +96,12 @@ public final class PayrollPermissions {
     /** Create versions of bank file templates and activate / deactivate them (tenant-wide configuration). */
     public static final String BANKFILE_UPDATE = "pay.bankfile.update";
 
+    /** GL mappings (US-PAY-101, BR-PAY-113): see them, the unmapped components and a journal preview. */
+    public static final String GL_VIEW = "pay.gl.view";
+
+    /** Map pay components to GL accounts per legal entity (or tenant-wide). */
+    public static final String GL_UPDATE = "pay.gl.update";
+
     /** Run the daily pay calendar reminders by hand (until the job scheduler exists); tenant-wide scope only. */
     public static final String REMINDER_RUN = "pay.reminder.run";
 }

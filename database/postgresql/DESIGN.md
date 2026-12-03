@@ -2692,6 +2692,7 @@ Ngoài ra trong `pay`: các projection được cấp qua event `ext_hr_salary`,
 #### 7.5.z Bổ sung DDL v0.8 (2026-12-03, cấu hình Payroll EP-PAY-02/03/05/06/11)
 
 * **Gán nhóm trả lương (US-PAY-021, P8-01, P13-01/02).** `pay.pay_group_rule.employee_category_code` (NULL = bất kỳ) bên cạnh `worker_category_code` và `location_id`; hai quy tắc ACTIVE cùng pháp nhân, cùng `priority`, chồng lấn thời gian và có thể cùng khớp một quan hệ lao động bị service từ chối (P6-01). `pay.employee_pay_profile.employee_category_code` và `location_id` (nơi làm việc của phân công PRIMARY) là tiêu chí của quy tắc, lấy từ `people.EmployeeHired` / `AssignmentChanged` / `EmploymentChanged`. Mỗi dòng `pay.pay_group_assignment` bị thay đổi phát `pay.PayGroupAssigned` (có `status`).
+* **Ánh xạ tài khoản GL (US-PAY-101, BR-PAY-113, P13-04).** Không thêm bảng: `pay.gl_mapping` giữ nguyên cấu trúc; `segment_rules` được chuẩn hóa thành `{"cost_centre": "DEBIT"|"CREDIT"|"BOTH"|"NONE", "org_unit": ...}` (mặc định trung tâm chi phí ở vế Nợ, không có đơn vị tổ chức). Dòng do kernel sinh (BASE_SALARY, SI_EE, PIT, NET_PAY …) được ánh xạ qua một `pay.salary_component` `is_system = true` được tạo khi ánh xạ lần đầu (loại: thu nhập → EARNING, phần NLĐ và PIT → DEDUCTION, phần NSDLĐ → EMPLOYER_CONTRIBUTION, còn lại → INFORMATION).
 
 ### 7.6 `rec` (Phase 2)
 
