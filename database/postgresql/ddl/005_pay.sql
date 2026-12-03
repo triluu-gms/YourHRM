@@ -862,6 +862,7 @@ CREATE TABLE pay.ext_hr_insurance_participation (
   hi_facility_code       text,                                -- KCB ban đầu (HI only)
   valid_from             date NOT NULL,
   valid_to               date,
+  basis_rule             text,                                -- v0.8 US-PAY-062: People insurance.multi_contract_rule outcome; NULL = exempt / unknown (-> rule_applied SINGLE)
   source_event_id        uuid,
   source_version         bigint,
   synced_at              timestamptz NOT NULL DEFAULT now(),
@@ -869,7 +870,8 @@ CREATE TABLE pay.ext_hr_insurance_participation (
   CONSTRAINT ext_hr_insurance_participation_src_uq UNIQUE (tenant_id, source_record_id),
   CONSTRAINT ext_hr_insurance_participation_type_ck CHECK (insurance_type IN ('SI','HI','UI','OA_OD')),
   CONSTRAINT ext_hr_insurance_participation_status_ck CHECK (participation_status IN ('PARTICIPATING','EXEMPT','NOT_ELIGIBLE')),
-  CONSTRAINT ext_hr_insurance_participation_period_ck CHECK (valid_to IS NULL OR valid_to > valid_from)
+  CONSTRAINT ext_hr_insurance_participation_period_ck CHECK (valid_to IS NULL OR valid_to > valid_from),
+  CONSTRAINT ext_hr_insurance_participation_rule_ck CHECK (basis_rule IS NULL OR basis_rule IN ('FIRST_CONTRACT','HIGHEST_SALARY','EACH_EMPLOYER'))
 );
 CREATE INDEX ext_hr_insurance_participation_emp_ix ON pay.ext_hr_insurance_participation (tenant_id, employment_id, insurance_type, valid_from);
 CREATE INDEX ext_hr_insurance_participation_person_ix ON pay.ext_hr_insurance_participation (tenant_id, person_id);

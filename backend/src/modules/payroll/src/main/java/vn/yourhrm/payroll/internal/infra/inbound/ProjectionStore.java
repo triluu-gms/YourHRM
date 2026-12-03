@@ -397,25 +397,42 @@ public class ProjectionStore {
 
     // ------------------------------------------------------------------------------------------ insurance
 
+    /**
+     * @param basisRule People's multi-contract rule (US-PAY-062, {@code insurance.multi_contract_rule}):
+     *                  FIRST_CONTRACT, HIGHEST_SALARY or EACH_EMPLOYER; null when exempt or unknown. It is the
+     *                  {@code si_contribution.rule_applied} of the month ({@link #ruleApplied()}).
+     */
     public record Participation(UUID sourceRecordId, UUID employmentId, UUID personId, String insuranceType,
-            String status, String exemptionReasonCode, LocalDate validFrom, LocalDate validTo) {
+            String status, String exemptionReasonCode, LocalDate validFrom, LocalDate validTo, String basisRule) {
+
+        public Participation(UUID sourceRecordId, UUID employmentId, UUID personId, String insuranceType,
+                String status, String exemptionReasonCode, LocalDate validFrom, LocalDate validTo) {
+            this(sourceRecordId, employmentId, personId, insuranceType, status, exemptionReasonCode, validFrom,
+                    validTo, null);
+        }
+
+        /** The rule recorded on a contribution: People's basis rule, SINGLE when it gave none. */
+        public String ruleApplied() {
+            return basisRule == null ? "SINGLE" : basisRule;
+        }
     }
 
     public void upsertParticipation(Participation p, UUID eventId) {
         db.jdbc().sql("""
                         insert into pay.ext_hr_insurance_participation (tenant_id, source_record_id, employment_id,
                                person_id, insurance_type, participation_status, exemption_reason_code, valid_from,
-                               valid_to, source_event_id)
-                        values (:t, :src, :emp, :p, :type, :st, :ex, :from, :to, :ev)
+                               valid_to, basis_rule, source_event_id)
+                        values (:t, :src, :emp, :p, :type, :st, :ex, :from, :to, :rule, :ev)
                         on conflict (tenant_id, source_record_id) do update
                            set participation_status = excluded.participation_status,
                                exemption_reason_code = excluded.exemption_reason_code,
+                               basis_rule = excluded.basis_rule,
                                valid_from = excluded.valid_from, valid_to = excluded.valid_to,
                                source_event_id = excluded.source_event_id, synced_at = now()""")
                 .param("t", tenant()).param("src", p.sourceRecordId()).param("emp", p.employmentId())
                 .param("p", p.personId()).param("type", p.insuranceType()).param("st", p.status())
                 .param("ex", p.exemptionReasonCode()).param("from", p.validFrom()).param("to", p.validTo())
-                .param("ev", eventId)
+                .param("rule", p.basisRule()).param("ev", eventId)
                 .update();
     }
 
@@ -428,7 +445,7 @@ public class ProjectionStore {
     public List<Participation> participations(UUID employmentId, LocalDate from, LocalDate to) {
         return db.jdbc().sql("""
                         select source_record_id, employment_id, person_id, insurance_type, participation_status,
-                               exemption_reason_code, valid_from, valid_to
+                               exemption_reason_code, valid_from, valid_to, basis_rule
                           from pay.ext_hr_insurance_participation
                          where tenant_id = :t and employment_id = :emp and valid_from <= :to
                            and (valid_to is null or valid_to > :from)
@@ -436,7 +453,7 @@ public class ProjectionStore {
                 .param("t", tenant()).param("emp", employmentId).param("from", from).param("to", to)
                 .query((rs, n) -> new Participation(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
                         rs.getObject(3, UUID.class), rs.getString(4), rs.getString(5), rs.getString(6),
-                        rs.getObject(7, LocalDate.class), rs.getObject(8, LocalDate.class)))
+                        rs.getObject(7, LocalDate.class), rs.getObject(8, LocalDate.class), rs.getString(9)))
                 .list();
     }
 
