@@ -103,6 +103,8 @@
     "current": "Hợp đồng đang hiệu lực",
     "noCurrent": "Không có hợp đồng hiệu lực tại ngày này.",
     "create": "Tạo hợp đồng",
+    "edit": "Sửa",
+    "editTitle": "Sửa hợp đồng nháp {no}",
     "renew": "Ký tiếp",
     "convert": "Chuyển sang không xác định thời hạn",
     "renewTitle": "Ký tiếp hợp đồng {no}",
