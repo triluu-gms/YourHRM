@@ -249,8 +249,14 @@ public final class RunSnapshot {
         lookups.put("bands", bands);
         m.put("lookups", lookups);
 
-        m.put("settings", Map.of("otMultiplierPct", new TreeMap<>(in.settings().otMultiplierPct()),
-                "deductionOrder", in.settings().deductionOrder()));
+        Map<String, Object> settings = new LinkedHashMap<>();
+        settings.put("otMultiplierPct", new TreeMap<>(in.settings().otMultiplierPct()));
+        settings.put("deductionOrder", in.settings().deductionOrder());
+        RoundingRule netRounding = in.settings().netPayRounding();
+        if (netRounding != null) { // US-PAY-013, only when configured
+            settings.put("netPayRounding", Map.of("mode", netRounding.mode(), "unit", netRounding.unit()));
+        }
+        m.put("settings", settings);
         // loans, advances and deduction orders to recover (US-PAY-089..092), in the assembled order
         m.put("deductions", in.deductions().stream().map(d -> {
             Map<String, Object> x = new LinkedHashMap<>();
@@ -469,6 +475,9 @@ public final class RunSnapshot {
                 integer(px.get("familyClaims")));
         List<String> order = list(map(m.get("settings")).get("deductionOrder")).stream().map(String::valueOf)
                 .toList();
+        Object nr = map(m.get("settings")).get("netPayRounding");
+        RoundingRule netRounding = nr == null ? null
+                : new RoundingRule(str(map(nr).get("mode")), dec(map(nr).get("unit")));
         List<CalcInput.Deduction> deductions = list(m.get("deductions")).stream().map(o -> {
             Map<String, Object> x = map(o);
             return new CalcInput.Deduction(str(x.get("ref")), str(x.get("source")), str(x.get("orderType")),
@@ -477,7 +486,7 @@ public final class RunSnapshot {
                     bool(x.get("settleOnExit")));
         }).toList();
         return new CalcInput(p, emp, salaries, att, inputs, comps, legalSource, lookups,
-                new CalcInput.Settings(ot, order), pit, deductions);
+                new CalcInput.Settings(ot, order, netRounding), pit, deductions);
     }
 
     private static ComponentDef component(Map<String, Object> x, FormulaCompiler compiler) {

@@ -64,7 +64,7 @@ class PeopleListener {
         receive(e, id -> {
             store.upsertHire(new Hire(e.employmentId(), e.personId(), e.legalEntityId(), e.orgUnitId(),
                     e.employeeNo(), e.fullName(), e.preview() ? "PRE_HIRE" : "ACTIVE", e.hireDate(),
-                    e.workerCategoryCode()), id);
+                    e.workerCategoryCode(), e.employeeCategoryCode(), e.locationId()), id);
             return true;
         });
     }
@@ -182,10 +182,19 @@ class PeopleListener {
             String status = e.participating() ? "PARTICIPATING"
                     : e.exemptionReasonCode() != null ? "EXEMPT" : "NOT_ELIGIBLE";
             store.upsertParticipation(new Participation(e.participationId(), e.employmentId(), e.personId(),
-                    e.insuranceType(), status, e.exemptionReasonCode(), e.validFrom(), e.validTo()), id);
+                    e.insuranceType(), status, e.exemptionReasonCode(), e.validFrom(), e.validTo(), basisRule(e.basisRule())),
+                    id);
             return true;
         });
     }
+
+    /** US-PAY-062: People's multi-contract basis rule; an unknown value is not stored. */
+    static String basisRule(String rule) {
+        return rule != null && BASIS_RULES.contains(rule) ? rule : null;
+    }
+
+    private static final java.util.Set<String> BASIS_RULES = java.util.Set.of("FIRST_CONTRACT", "HIGHEST_SALARY",
+            "EACH_EMPLOYER");
 
     private static List<Map<String, Object>> allowances(List<Allowance> list) {
         if (list == null) {

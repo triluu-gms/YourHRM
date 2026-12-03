@@ -285,7 +285,7 @@ public class RunApprovalService {
                     + " was settled by another run; recalculate");
         }
         store.postYtd(run.id(), run.taxMonth(), RunCalculator.YTD_LINE_CODES);
-        // SI contribution history (US-PAY-064); [verify-legal] the multi-employer rule is taken as EACH_EMPLOYER
+        // SI contribution history (US-PAY-064); the multi-contract rule is People's (US-PAY-062, decision P13-08)
         String unit = profiles.getIfAvailable() == null ? null : profiles.getIfAvailable()
                 .asOf(run.legalEntityId(), run.periodMonth()).map(LegalEntityProfiles.Profile::siUnitCode)
                 .orElse(null);
@@ -297,7 +297,7 @@ public class RunApprovalService {
             if (cs.length == 0) {
                 continue;
             }
-            String rule = projections.employmentsOfPerson(e.personId()) <= 1 ? "SINGLE" : "EACH_EMPLOYER";
+            String rule = siRule(e.employmentId(), run.periodMonth());
             si.post(new SiLedgerService.Posting(run.id(), e.id(), e.employmentId(), e.personId(), run.legalEntityId(),
                     unit, run.periodMonth(), List.of(cs), rule, run.legalPackVersion()));
         }
@@ -489,5 +489,16 @@ public class RunApprovalService {
             }
         }
         return actor;
+    }
+
+    /**
+     * The {@code si_contribution.rule_applied} of a month: the basis rule People gave the SI participation that covers
+     * the month (US-PAY-062); SINGLE when there is none or People gave no rule (decision P13-08).
+     */
+    private String siRule(UUID employmentId, LocalDate month) {
+        LocalDate end = month.withDayOfMonth(month.lengthOfMonth());
+        return projections.participations(employmentId, month, end).stream()
+                .filter(p -> "SI".equals(p.insuranceType()) && p.basisRule() != null)
+                .reduce((a, b) -> b).map(ProjectionStore.Participation::ruleApplied).orElse("SINGLE");
     }
 }

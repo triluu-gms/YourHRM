@@ -189,8 +189,18 @@ final class GrossToNet {
 
         BigDecimal deductions = sum(List.of("DEDUCTION"));
         BigDecimal net = gross.subtract(eeIns).subtract(tax).subtract(deductions);
-        add(new Line(KernelCodes.NET_PAY, "Thực lĩnh", "NET", null, first, last, null, null, net, net, null, null));
-        Totals totals = new Totals(gross, eeIns, erIns, taxable, familyDeduction, assessable, tax, deductions, net);
+        // US-PAY-013: net pay rounding (FULL pass only, positive net); the difference is an information line
+        BigDecimal paid = net;
+        if (mode == Mode.FULL && in.settings().netPayRounding() != null && net.signum() > 0) {
+            paid = in.settings().netPayRounding().apply(net);
+            BigDecimal diff = paid.subtract(net);
+            if (diff.signum() != 0) {
+                add(new Line(KernelCodes.NET_ROUNDING, "Làm tròn thực lĩnh", "INFORMATION", "NET", first, last,
+                        null, null, diff, diff, null, null));
+            }
+        }
+        add(new Line(KernelCodes.NET_PAY, "Thực lĩnh", "NET", null, first, last, null, null, net, paid, null, null));
+        Totals totals = new Totals(gross, eeIns, erIns, taxable, familyDeduction, assessable, tax, deductions, paid);
         BigDecimal nonBaseScope = gross.subtract(netScopeBaseEarnings);
         BigDecimal shortfall = netScopeTarget.subtract(net.subtract(nonBaseScope));
         return new Pass(segments, List.copyOf(lines), totals, List.copyOf(exceptions), netScopeTarget, shortfall,

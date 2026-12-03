@@ -30,6 +30,12 @@ public final class PayrollPermissions {
     /** Create and change pay groups, including their standard-day method (BR-PAY-008/009). */
     public static final String PAYGROUP_UPDATE = "pay.paygroup.update";
 
+    /**
+     * Assign employments to pay groups by hand (override with a reason), cancel an override and apply the assignment
+     * rules to unassigned employments (BR-PAY-085, US-PAY-021).
+     */
+    public static final String PAYGROUP_ASSIGN = "pay.paygroup.assign";
+
     /** Generate and publish the pay calendar of a pay group ({@code pay.PayCalendarPublished}, US-PAY-019). */
     public static final String CALENDAR_PUBLISH = "pay.calendar.publish";
 
@@ -83,6 +89,18 @@ public final class PayrollPermissions {
 
     /** Enter, import and roll back variable inputs (BR-PAY-029, US-PAY-052). */
     public static final String INPUT_UPDATE = "pay.input.update";
+
+    /** Bank file templates (US-PAY-099, BR-PAY-110): see them and render their sample file. */
+    public static final String BANKFILE_VIEW = "pay.bankfile.view";
+
+    /** Create versions of bank file templates and activate / deactivate them (tenant-wide configuration). */
+    public static final String BANKFILE_UPDATE = "pay.bankfile.update";
+
+    /** GL mappings (US-PAY-101, BR-PAY-113): see them, the unmapped components and a journal preview. */
+    public static final String GL_VIEW = "pay.gl.view";
+
+    /** Map pay components to GL accounts per legal entity (or tenant-wide). */
+    public static final String GL_UPDATE = "pay.gl.update";
 
     /** Run the daily pay calendar reminders by hand (until the job scheduler exists); tenant-wide scope only. */
     public static final String REMINDER_RUN = "pay.reminder.run";

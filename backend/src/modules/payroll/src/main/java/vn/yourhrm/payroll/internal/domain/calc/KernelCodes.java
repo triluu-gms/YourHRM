@@ -39,6 +39,8 @@ public final class KernelCodes {
     public static final String LOAN_RECOVERY = "LOAN_RECOVERY";
     /** Salary / cash advance recovered from the net when the advance names no component (BR-PAY-091). */
     public static final String ADVANCE_RECOVERY = "ADVANCE_RECOVERY";
+    /** Information: what the net-pay rounding added (positive) or took off (negative), US-PAY-013. */
+    public static final String NET_ROUNDING = "NET_ROUNDING";
 
     private KernelCodes() {
     }
@@ -47,7 +49,7 @@ public final class KernelCodes {
         return switch (code) {
             case BASE_SALARY, LEAVE_PAY, OT_PAY, NIGHT_PAY, UNPAID_DEDUCTION, SI_LEAVE_DAYS, SI_EE, HI_EE, UI_EE,
                     SI_ER, HI_ER, UI_ER, OA_OD_ER, TU_EE, TU_ER, PIT, PIT_EMPLOYER_BORNE, NET_PAY, LOAN_RECOVERY,
-                    ADVANCE_RECOVERY -> true;
+                    ADVANCE_RECOVERY, NET_ROUNDING -> true;
             default -> false;
         };
     }

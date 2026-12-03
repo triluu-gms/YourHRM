@@ -270,8 +270,11 @@ public record CalcInput(Period period, Employee employee, List<SalaryTerms> sala
      *                         below the legal floor (BR-PAY-025)
      * @param deductionOrder   the order in which deduction types are recovered when the net is not enough
      *                         (BR-PAY-093, configurable); a type not listed comes last
+     * @param netPayRounding   rounding of a positive net pay (BR-PAY-012, US-PAY-013), e.g. HALF_UP to 1000 VND;
+     *                         null = none. The difference is the {@code NET_ROUNDING} line.
      */
-    public record Settings(Map<String, BigDecimal> otMultiplierPct, List<String> deductionOrder) {
+    public record Settings(Map<String, BigDecimal> otMultiplierPct, List<String> deductionOrder,
+            vn.yourhrm.payroll.internal.domain.component.RoundingRule netPayRounding) {
 
         /** BR-PAY-093: statutory → court → (damage compensation, P12-02) → advance → loan → other. */
         public static final List<String> DEFAULT_DEDUCTION_ORDER = List.of("STATUTORY", "COURT_ORDER",
@@ -286,7 +289,11 @@ public record CalcInput(Period period, Employee employee, List<SalaryTerms> sala
         }
 
         public Settings(Map<String, BigDecimal> otMultiplierPct) {
-            this(otMultiplierPct, null);
+            this(otMultiplierPct, null, null);
+        }
+
+        public Settings(Map<String, BigDecimal> otMultiplierPct, List<String> deductionOrder) {
+            this(otMultiplierPct, deductionOrder, null);
         }
     }
 }

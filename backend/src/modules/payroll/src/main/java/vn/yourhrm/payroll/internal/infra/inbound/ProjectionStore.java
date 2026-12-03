@@ -37,15 +37,22 @@ public class ProjectionStore {
 
     /** An employment as People hired it (or re-sent it). Payroll-only settings are kept. */
     public record Hire(UUID employmentId, UUID personId, UUID legalEntityId, UUID orgUnitId, String employeeNo,
-            String fullName, String status, LocalDate hireDate, String workerCategoryCode) {
+            String fullName, String status, LocalDate hireDate, String workerCategoryCode,
+            String employeeCategoryCode, UUID locationId) {
+
+        public Hire(UUID employmentId, UUID personId, UUID legalEntityId, UUID orgUnitId, String employeeNo,
+                String fullName, String status, LocalDate hireDate, String workerCategoryCode) {
+            this(employmentId, personId, legalEntityId, orgUnitId, employeeNo, fullName, status, hireDate,
+                    workerCategoryCode, null, null);
+        }
     }
 
     public void upsertHire(Hire h, UUID eventId) {
         db.jdbc().sql("""
                         insert into pay.employee_pay_profile (tenant_id, employment_id, person_id, legal_entity_id,
                                org_unit_id, employee_no, full_name, employment_status, hire_date, worker_category_code,
-                               source_event_id)
-                        values (:t, :emp, :person, :le, :ou, :no, :name, :st, :hire, :wc, :ev)
+                               employee_category_code, location_id, source_event_id)
+                        values (:t, :emp, :person, :le, :ou, :no, :name, :st, :hire, :wc, :ec, :loc, :ev)
                         on conflict (tenant_id, employment_id) do update
                            set person_id = excluded.person_id, legal_entity_id = excluded.legal_entity_id,
                                org_unit_id = coalesce(excluded.org_unit_id, pay.employee_pay_profile.org_unit_id),
@@ -55,12 +62,16 @@ public class ProjectionStore {
                                                         then pay.employee_pay_profile.employment_status
                                                         else excluded.employment_status end,
                                hire_date = excluded.hire_date, worker_category_code = excluded.worker_category_code,
+                               employee_category_code = coalesce(excluded.employee_category_code,
+                                                                 pay.employee_pay_profile.employee_category_code),
+                               location_id = coalesce(excluded.location_id, pay.employee_pay_profile.location_id),
                                source_event_id = excluded.source_event_id, synced_at = now(),
                                version = pay.employee_pay_profile.version + 1""")
                 .param("t", tenant()).param("emp", h.employmentId()).param("person", h.personId())
                 .param("le", h.legalEntityId()).param("ou", h.orgUnitId()).param("no", h.employeeNo())
                 .param("name", h.fullName()).param("st", h.status()).param("hire", h.hireDate())
-                .param("wc", h.workerCategoryCode()).param("ev", eventId)
+                .param("wc", h.workerCategoryCode()).param("ec", h.employeeCategoryCode())
+                .param("loc", h.locationId()).param("ev", eventId)
                 .update();
     }
 
@@ -410,25 +421,42 @@ public class ProjectionStore {
 
     // ------------------------------------------------------------------------------------------ insurance
 
+    /**
+     * @param basisRule People's multi-contract rule (US-PAY-062, {@code insurance.multi_contract_rule}):
+     *                  FIRST_CONTRACT, HIGHEST_SALARY or EACH_EMPLOYER; null when exempt or unknown. It is the
+     *                  {@code si_contribution.rule_applied} of the month ({@link #ruleApplied()}).
+     */
     public record Participation(UUID sourceRecordId, UUID employmentId, UUID personId, String insuranceType,
-            String status, String exemptionReasonCode, LocalDate validFrom, LocalDate validTo) {
+            String status, String exemptionReasonCode, LocalDate validFrom, LocalDate validTo, String basisRule) {
+
+        public Participation(UUID sourceRecordId, UUID employmentId, UUID personId, String insuranceType,
+                String status, String exemptionReasonCode, LocalDate validFrom, LocalDate validTo) {
+            this(sourceRecordId, employmentId, personId, insuranceType, status, exemptionReasonCode, validFrom,
+                    validTo, null);
+        }
+
+        /** The rule recorded on a contribution: People's basis rule, SINGLE when it gave none. */
+        public String ruleApplied() {
+            return basisRule == null ? "SINGLE" : basisRule;
+        }
     }
 
     public void upsertParticipation(Participation p, UUID eventId) {
         db.jdbc().sql("""
                         insert into pay.ext_hr_insurance_participation (tenant_id, source_record_id, employment_id,
                                person_id, insurance_type, participation_status, exemption_reason_code, valid_from,
-                               valid_to, source_event_id)
-                        values (:t, :src, :emp, :p, :type, :st, :ex, :from, :to, :ev)
+                               valid_to, basis_rule, source_event_id)
+                        values (:t, :src, :emp, :p, :type, :st, :ex, :from, :to, :rule, :ev)
                         on conflict (tenant_id, source_record_id) do update
                            set participation_status = excluded.participation_status,
                                exemption_reason_code = excluded.exemption_reason_code,
+                               basis_rule = excluded.basis_rule,
                                valid_from = excluded.valid_from, valid_to = excluded.valid_to,
                                source_event_id = excluded.source_event_id, synced_at = now()""")
                 .param("t", tenant()).param("src", p.sourceRecordId()).param("emp", p.employmentId())
                 .param("p", p.personId()).param("type", p.insuranceType()).param("st", p.status())
                 .param("ex", p.exemptionReasonCode()).param("from", p.validFrom()).param("to", p.validTo())
-                .param("ev", eventId)
+                .param("rule", p.basisRule()).param("ev", eventId)
                 .update();
     }
 
@@ -441,7 +469,7 @@ public class ProjectionStore {
     public List<Participation> participations(UUID employmentId, LocalDate from, LocalDate to) {
         return db.jdbc().sql("""
                         select source_record_id, employment_id, person_id, insurance_type, participation_status,
-                               exemption_reason_code, valid_from, valid_to
+                               exemption_reason_code, valid_from, valid_to, basis_rule
                           from pay.ext_hr_insurance_participation
                          where tenant_id = :t and employment_id = :emp and valid_from <= :to
                            and (valid_to is null or valid_to > :from)
@@ -449,7 +477,7 @@ public class ProjectionStore {
                 .param("t", tenant()).param("emp", employmentId).param("from", from).param("to", to)
                 .query((rs, n) -> new Participation(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
                         rs.getObject(3, UUID.class), rs.getString(4), rs.getString(5), rs.getString(6),
-                        rs.getObject(7, LocalDate.class), rs.getObject(8, LocalDate.class)))
+                        rs.getObject(7, LocalDate.class), rs.getObject(8, LocalDate.class), rs.getString(9)))
                 .list();
     }
 

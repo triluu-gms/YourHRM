@@ -96,6 +96,9 @@
 --   of a run (US-PAY-032), rewritten per calculation, frozen with the run.
 --   pay.run_unlock_request: the request for the second approval of an UNLOCK (Core workflow
 --   pay.RUN_UNLOCK); pay.run_unlock stays the append-only record of the unlock itself.
+-- v0.10 (2026-12-03): payroll configuration gaps (EP-PAY-02/03/05/06/11).
+--   pay_group_rule.employee_category_code (P8-01); employee_pay_profile.employee_category_code,
+--   location_id (rule criteria, US-PAY-021).
 -- =============================================================================
 
 \set ON_ERROR_STOP on
@@ -170,14 +173,17 @@ CREATE TABLE pay.pay_group (
 CREATE INDEX pay_group_le_ix ON pay.pay_group (tenant_id, legal_entity_id);
 COMMENT ON COLUMN pay.pay_group.frequency IS 'MONTHLY in Phase 1; SEMI_MONTHLY -- P2';
 
--- Default assignment rule (BR-PAY-085): legal entity + worker category (+ location),
--- highest priority wins; evaluated on people.EmployeeHired / AssignmentChanged.
+-- Default assignment rule (BR-PAY-085): legal entity + worker category / employee category
+-- (+ location), highest priority wins; evaluated on people.EmployeeHired / AssignmentChanged /
+-- EmploymentChanged. Two ACTIVE rules of one legal entity with the same priority, overlapping
+-- validity and criteria that can match the same employment are rejected by the service (P6-01, P8-01).
 CREATE TABLE pay.pay_group_rule (
   tenant_id             uuid NOT NULL,
   id                    uuid NOT NULL DEFAULT sys.uuid_v7(),
   pay_group_id          uuid NOT NULL,
   legal_entity_id       uuid NOT NULL,                       -- soft core
   worker_category_code  text,                                -- NULL = any
+  employee_category_code text,                               -- NULL = any; hr employee category (P8-01)
   location_id           uuid,                                -- soft core.location; NULL = any
   priority              smallint NOT NULL DEFAULT 100,       -- lower = evaluated first
   valid_from            date NOT NULL,
@@ -707,6 +713,8 @@ CREATE TABLE pay.employee_pay_profile (
   hire_date                date NOT NULL,
   end_date                 date,
   worker_category_code     text,
+  employee_category_code   text,                              -- current employee category (EmployeeHired / AssignmentChanged / EmploymentChanged); pay-group rules
+  location_id              uuid,                              -- soft core; workplace of the primary assignment (pay-group rules)
   contract_type_code       text,                              -- current contract (IF-PAY-C-10)
   contract_start_date      date,                              -- its term (end inclusive; null = indefinite), people.ContractChanged
   contract_end_date        date,
@@ -873,6 +881,7 @@ CREATE TABLE pay.ext_hr_insurance_participation (
   hi_facility_code       text,                                -- KCB ban đầu (HI only)
   valid_from             date NOT NULL,
   valid_to               date,
+  basis_rule             text,                                -- v0.10 US-PAY-062: People insurance.multi_contract_rule outcome; NULL = exempt / unknown (-> rule_applied SINGLE)
   source_event_id        uuid,
   source_version         bigint,
   synced_at              timestamptz NOT NULL DEFAULT now(),
@@ -880,7 +889,8 @@ CREATE TABLE pay.ext_hr_insurance_participation (
   CONSTRAINT ext_hr_insurance_participation_src_uq UNIQUE (tenant_id, source_record_id),
   CONSTRAINT ext_hr_insurance_participation_type_ck CHECK (insurance_type IN ('SI','HI','UI','OA_OD')),
   CONSTRAINT ext_hr_insurance_participation_status_ck CHECK (participation_status IN ('PARTICIPATING','EXEMPT','NOT_ELIGIBLE')),
-  CONSTRAINT ext_hr_insurance_participation_period_ck CHECK (valid_to IS NULL OR valid_to > valid_from)
+  CONSTRAINT ext_hr_insurance_participation_period_ck CHECK (valid_to IS NULL OR valid_to > valid_from),
+  CONSTRAINT ext_hr_insurance_participation_rule_ck CHECK (basis_rule IS NULL OR basis_rule IN ('FIRST_CONTRACT','HIGHEST_SALARY','EACH_EMPLOYER'))
 );
 CREATE INDEX ext_hr_insurance_participation_emp_ix ON pay.ext_hr_insurance_participation (tenant_id, employment_id, insurance_type, valid_from);
 CREATE INDEX ext_hr_insurance_participation_person_ix ON pay.ext_hr_insurance_participation (tenant_id, person_id);
@@ -2782,7 +2792,7 @@ CREATE TABLE pay.gl_mapping (
   chart_of_accounts  text NOT NULL DEFAULT 'TT200',           -- TT200 | TT133 (or successor) [verify-legal]
   debit_account      text NOT NULL,
   credit_account     text NOT NULL,
-  segment_rules      jsonb,                                   -- {"cost_centre":"EMPLOYEE","project":"NONE",...}
+  segment_rules      jsonb,                                   -- {"cost_centre":"DEBIT"|"CREDIT"|"BOTH"|"NONE","org_unit":...}; default cost centre on DEBIT (v0.10)
   valid_from         date NOT NULL,
   valid_to           date,
   valid_during       daterange GENERATED ALWAYS AS (daterange(valid_from, valid_to, '[)')) STORED,
