@@ -2547,6 +2547,9 @@ erDiagram
   LOAN ||--o{ LOAN_SCHEDULE : "instalments"
   PAYROLL_RUN |o--o{ LOAN_SCHEDULE : "deducted in"
   SALARY_COMPONENT ||--o{ DEDUCTION_ORDER : "deducted as"
+  SALARY_COMPONENT ||--o{ LOAN : "deducted as"
+  LOAN ||--o{ LOAN_TRANSACTION : "ledger"
+  DEDUCTION_ORDER ||--o{ DEDUCTION_RECOVERY : "recovered by runs"
   PAYROLL_RUN |o--o{ FINAL_SETTLEMENT : "settled by"
   PAYROLL_RUN {
     uuid id PK "see 7.5b"
@@ -2669,7 +2672,30 @@ erDiagram
     uuid employment_id "soft hr"
     text order_type "STATUTORY COURT_ORDER DAMAGE_COMPENSATION ADVANCE LOAN OTHER"
     uuid component_id FK
+    numeric carried_amount
     text status "ACTIVE PAUSED COMPLETED CANCELLED"
+  }
+  LOAN_TRANSACTION {
+    uuid id PK
+    uuid loan_id FK
+    text txn_type "OPENING DISBURSEMENT PAYROLL REPAYMENT REVERSAL WRITE_OFF"
+    numeric outstanding_after
+    uuid run_id "soft run, PAYROLL REVERSAL"
+  }
+  DEDUCTION_RECOVERY {
+    uuid id PK
+    uuid deduction_order_id FK
+    uuid run_id "soft run"
+    numeric recovered_amount
+    numeric carried_amount
+    timestamptz reversed_at
+  }
+  OPENING_BALANCE_SIGNOFF {
+    uuid id PK
+    uuid legal_entity_id "soft core"
+    smallint tax_year
+    text totals_sha256
+    text status "SIGNED SUPERSEDED"
   }
   FINAL_SETTLEMENT {
     uuid id PK
@@ -2684,6 +2710,8 @@ erDiagram
 ```
 
 Ngoài ra trong `pay`: các projection được cấp qua event `ext_hr_salary`, `ext_hr_bank_split`, `ext_hr_dependant_count`, `ext_hr_insurance_participation` (từ `hr.insurance_participation`, H1), `ext_hr_presence_period` (từ `hr.vn_presence_period`, đầu vào của phép đếm 183 ngày, US-PAY-077) và `ext_att_result` (con trỏ tới các phiên bản kết quả chấm công; **từ v0.5 khớp với `att`, D10**: `result_scope` `PERIOD`/`EMPLOYMENT`, `result_kind` `REGULAR`/`EARLY_CLOSE`/`OFF_CYCLE_RETRO`, `employment_id` chỉ có ở scope `EMPLOYMENT`, unique theo `att_result_id`, và `ext_att_result_current_uq` chỉ cho phép một phiên bản hiện hành cho mỗi kỳ × `scope_key`. Unique `(att_period_id, result_version)` cũ bị bỏ vì `att` đánh số phiên bản riêng cho từng scope); `residency_check` (đếm ngày cư trú theo năm dương lịch và cửa sổ 12 tháng, căn cứ tính ra, trạng thái đề xuất `OPEN`/`SENT`/`ACCEPTED`/`DISMISSED`/`NO_ACTION` và id dòng đề xuất bên People; đề xuất cho People, H2); `pit_finalisation_auth` (điều kiện ủy quyền quyết toán theo hợp đồng × năm tính thuế với các mã lý do, bản tự khai thu nhập khác, ghi đè của C&B kèm ghi chú, trạng thái `PENDING`/`AUTHORISED`/`DECLINED`/`WITHDRAWN`/`NOT_ELIGIBLE` và kênh ký ESS/ADMIN, US-PAY-079; điều kiện thời hạn HĐ đọc từ `employee_pay_profile.contract_start_date`/`contract_end_date`, cache của `people.ContractChanged`); `pit_finalisation` / `pit_finalisation_line` (quyết toán thuế TNCN năm theo pháp nhân: dòng phụ lục 05-1 của người đã ủy quyền với thu nhập, giảm trừ, số tháng giảm trừ, thuế phải nộp/đã khấu trừ, số hoàn/nộp thêm và trạng thái xử lý chênh lệch `NONE`/`PENDING`/`INCLUDED`/`SETTLED`; số tiền ghi một lần, chỉ các cột xử lý chênh lệch được cập nhật; `form_version`, `xml_sha256`, `exported_at`, `submission_ref` điền khi xuất XML / nộp eTax, US-PAY-080/081; các dòng phụ lục 05-1 của người không ủy quyền, 05-2 (thuế suất toàn phần, nhân viên và người nhận vãng lai qua `casual_payee_id`) và 05-3 (người phụ thuộc của người ủy quyền, `detail` chứa id người phụ thuộc, tháng từ/đến, quan hệ) được dựng lại mỗi lần tính; quyết toán bổ sung sau khi xuất có `supplement_seq` + 1); `pit_certificate_series` / `pit_certificate` (chứng từ khấu trừ thuế TNCN, US-PAY-082: số liên tục không có khoảng trống theo pháp nhân × ký hiệu, cấp bằng `UPDATE ... SET last_no = last_no + 1 RETURNING` trong cùng giao dịch phát hành; số tiền, người nhận, `residency`, `si_deduction_amount`, `xml_sha256` ghi một lần, chỉ `status`, tài liệu PDF/XML và các cột hủy được cập nhật (GRANT UPDATE theo cột); `signature_status` luôn `UNSIGNED` ở P1); `ext_hr_dependant_claim.relationship_code` (quan hệ của người phụ thuộc từ `people.DependantChanged`, cho phụ lục 05-3); các masking view `v_run_employee_masked`, `v_result_line_masked`, `v_ext_hr_salary_masked`, `v_si_contribution_masked`, `v_pit_withholding_masked` (fail closed); cặp `outbox_event`/`inbox_message`. `pay_scale`/`pay_scale_step`/`grade_band` được sở hữu tại đây (gap §5 #7, capability nền tảng). `ytd_balance` theo employment × năm tính thuế × tháng × mã số dư; các dòng có `source = 'OPENING'` là các tháng trước go-live của năm tính thuế hiện tại được nạp bởi `OB_YTD_PAYROLL` (ADR-0037) và không bao giờ được tính lại.
+
+**Khoản vay, tạm ứng và lệnh khấu trừ (v0.8, US-PAY-089..092, quyết định P12-01..P12-05).** `pay.loan` có thêm `component_id` (thành phần khấu trừ hiển thị trên phiếu lương; mặc định là mã kernel `LOAN_RECOVERY`/`ADVANCE_RECOVERY`), `paused_from`/`pause_reason` (`loan_paused_ck`: `PAUSED` ⇔ có `paused_from`) và `note`; khoản vay được duyệt qua workflow Core `pay.LOAN_APPROVAL` rồi mới `ACTIVE`. `pay.loan_transaction` là sổ cái **append-only** của dư nợ (`amount` luôn ≥ 0, chiều do `txn_type` quyết định; `run_id` bắt buộc với `PAYROLL`/`REVERSAL`, `import_job_id` ⇔ `OPENING`; `allocations` jsonb ghi kỳ trả nào được trả bao nhiêu để một lần mở khóa run trả lại đúng phần đó). `pay.deduction_order` có thêm `legal_entity_id` (phạm vi dữ liệu), `carried_amount` (phần chưa thu được chuyển kỳ sau, BR-PAY-093), `reference_no`/`note` (số bản án/quyết định: P3). `pay.deduction_recovery` ghi mỗi run đã duyệt thu được bao nhiêu của mỗi lệnh (`reason` `CAP`/`NET_INSUFFICIENT`), kèm `carried_before`/`status_before` để đảo ngược; unique một dòng chưa đảo ngược cho mỗi run × lệnh; chỉ cấp UPDATE trên `reversed_at`. Các bảng này được ghi bởi `RecoveryLedger` khi run được duyệt và đảo ngược khi run được mở khóa; phép tính (kernel) chỉ đọc.
 
 **Lịch sử đóng bảo hiểm theo từng loại (review H4, M10).** `pay.si_contribution` có một dòng *hiện hành* cho mỗi employment × tháng × `insurance_type` (`SI`, `HI`, `UI`, `OA_OD`, `TU` — kinh phí công đoàn; `si_contribution_current_uq ... WHERE superseded_at IS NULL`), ghi `rule_applied` của quy tắc nhiều hợp đồng đã áp dụng. Nguồn của dòng nằm ở cột `source` (`RUN` | `OPENING` | `ADJUSTMENT`), tách khỏi `status` (`CONTRIBUTE` | `EXEMPT` | `NO_CONTRIBUTION` | `NOT_PARTICIPATING`): `RUN` bắt buộc `run_id`; `OPENING` không có `run_id`/`run_employee_id` và bắt buộc `import_job_id`; `ADJUSTMENT` bắt buộc `adjusts_id`. `run_employee_id` là nullable và không có FK (dòng `run_employee` bị ghi lại sau UNLOCK).
 
@@ -3357,7 +3385,7 @@ Lưu trữ: các dòng staging bị xóa và DEK của job bị hủy 30 ngày s
 | `OB_YTD_PAYROLL` | Payroll | Theo nhân viên × tháng của năm tính thuế hiện tại trước G: tổng thu nhập, thu nhập chịu thuế, thuế TNCN đã khấu trừ, BHXH phần NLĐ/NSDLĐ, giảm trừ gia cảnh đã dùng, thực nhận | `pay.ytd_balance` (`source = 'OPENING'`) |
 | `OB_SI_HISTORY` | Payroll | Theo nhân viên × tháng: mức đóng BHXH, chế độ, số tiền phần NLĐ/NSDLĐ, trạng thái đóng (sổ BHXH / VSS C12) | `pay.si_contribution` (`source = 'OPENING'`, mỗi `insurance_type` một dòng) |
 | `OB_LEAVE_BALANCE` | T&A | Theo nhân viên × loại nghỉ phép × năm: số ngày được hưởng, đã nghỉ, chuyển sang, số dư cuối | `att.leave_balance_ledger` (`txn_type = 'OPENING'`) |
-| `OB_LOAN` | Payroll | Theo nhân viên × khoản vay/tạm ứng: gốc, dư nợ, số kỳ trả còn lại | `pay.loan`, `pay.loan_schedule` |
+| `OB_LOAN` | Payroll | Theo nhân viên × khoản vay/tạm ứng: số khoản vay, gốc, dư nợ, số tiền mỗi kỳ, tháng khấu trừ tiếp theo (≥ G) | `pay.loan` (`source = 'OPENING'`, `ACTIVE`), `pay.loan_schedule`, `pay.loan_transaction` (`OPENING`) |
 
 Thứ tự: `OB_EMPLOYEE_MASTER` phải được commit trước; các template khác tham chiếu nhân viên theo `employee_no` và pháp nhân theo mã (nếu không thì kiểm tra dữ liệu thất bại). Địa chỉ cung cấp theo định dạng ba cấp trước năm 2025 được ánh xạ qua `core.admin_unit_mapping`.
 
@@ -3389,6 +3417,12 @@ Trùng người trong file hoặc trong tenant (cùng blind index CCCD, hoặc c
 | Khoản vay/tạm ứng | nhân viên × khoản vay: dư nợ gốc | 0 VND |
 
 Kết quả được ghi vào `core.import_reconciliation`; khách hàng ký xác nhận trong UI import (`import_job.signed_off_by/at`). Sau khi commit, module sở hữu tính lại `committed_value` từ các bảng đích của nó; mọi chênh lệch sẽ chặn lần chạy lương đầu tiên của tenant cho đến khi được giải quyết.
+
+### 13.6 Báo cáo đối chiếu, ký xác nhận và khóa số dư đầu kỳ của Payroll (v0.8, US-PAY-106/107, P12-06/P12-07)
+
+* Ngoài sheet kiểm soát của từng job (Core), Payroll lập **báo cáo đối chiếu theo pháp nhân × năm tính thuế**: tổng theo tháng × nguồn (`YTD`, `SI`, `LOAN`) × mã số dư của mọi thứ nạp trước tháng go-live, và theo nhân viên các chênh lệch `MISSING_MONTH:yyyy-MM` (một tháng từ tháng vào làm không có dòng YTD) và `SI_MISMATCH:yyyy-MM:TYPE` (BHXH/BHYT/BHTN phần NLĐ trong YTD khác lịch sử BHXH đầu kỳ của tháng). Đối soát của `OB_YTD_PAYROLL` có mức chi tiết theo tháng (`grain_key = yyyy-MM`).
+* Ký xác nhận: `pay.opening_balance_signoff` giữ tổng đã ký (jsonb) và SHA-256 của chúng, số chênh lệch còn mở và ghi chú; lần ký sau chuyển lần trước sang `SUPERSEDED` (unique một bản `SIGNED` cho mỗi pháp nhân × năm). Chênh lệch còn mở phải được chấp nhận tường minh kèm ghi chú.
+* **Khóa**: khi run `REGULAR` đầu tiên của pháp nhân ở trạng thái `APPROVED`/`PAID`/`CLOSED`, các import `OB_YTD_PAYROLL`, `OB_SI_HISTORY`, `OB_LOAN` của pháp nhân từ chối dòng (`opening-balance-locked`), không thể undo và không thể ký lại. Khóa được kiểm tra trong chính các import type của Payroll (SPI `OpeningBalanceLocks` của Core thuộc SaaS). Sau khóa chỉ có điều chỉnh qua run thường kỳ.
 
 ---
 

@@ -35,6 +35,10 @@ public final class KernelCodes {
     /** Information: the PIT the employer bears for a NET employee (BR-PAY-020). */
     public static final String PIT_EMPLOYER_BORNE = "PIT_EMPLOYER_BORNE";
     public static final String NET_PAY = "NET_PAY";
+    /** Loan instalment recovered from the net when the loan names no component of its own (BR-PAY-091). */
+    public static final String LOAN_RECOVERY = "LOAN_RECOVERY";
+    /** Salary / cash advance recovered from the net when the advance names no component (BR-PAY-091). */
+    public static final String ADVANCE_RECOVERY = "ADVANCE_RECOVERY";
 
     private KernelCodes() {
     }
@@ -42,7 +46,8 @@ public final class KernelCodes {
     public static boolean isKernel(String code) {
         return switch (code) {
             case BASE_SALARY, LEAVE_PAY, OT_PAY, NIGHT_PAY, UNPAID_DEDUCTION, SI_LEAVE_DAYS, SI_EE, HI_EE, UI_EE,
-                    SI_ER, HI_ER, UI_ER, OA_OD_ER, TU_EE, TU_ER, PIT, PIT_EMPLOYER_BORNE, NET_PAY -> true;
+                    SI_ER, HI_ER, UI_ER, OA_OD_ER, TU_EE, TU_ER, PIT, PIT_EMPLOYER_BORNE, NET_PAY, LOAN_RECOVERY,
+                    ADVANCE_RECOVERY -> true;
             default -> false;
         };
     }

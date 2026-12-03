@@ -121,6 +121,7 @@ public class CalcInputAssembler {
     private final ObjectProvider<LegalEntityProfiles> profiles;
     private final vn.yourhrm.payroll.internal.application.compensation.CompensationCatalogueService scales;
     private final PitStore pit;
+    private final vn.yourhrm.payroll.internal.application.loan.RecoverySource recoveries;
 
     CalcInputAssembler(ProjectionStore projections, VariableInputStore inputs, ComponentStore components,
             FormulaStore formulas, CompiledFormulaCache compiled, PayrollCatalogService catalogs, LookupStore lookups,
@@ -129,7 +130,9 @@ public class CalcInputAssembler {
             ObjectProvider<MinWageRegions> regions, ObjectProvider<EmployeeDirectory> directory,
             ObjectProvider<Settings> settings,
             vn.yourhrm.payroll.internal.application.compensation.CompensationCatalogueService scales,
-            ObjectProvider<LegalEntityProfiles> profiles, PitStore pit) {
+            ObjectProvider<LegalEntityProfiles> profiles, PitStore pit,
+            vn.yourhrm.payroll.internal.application.loan.RecoverySource recoveries) {
+        this.recoveries = recoveries;
         this.projections = projections;
         this.inputs = inputs;
         this.components = components;
@@ -288,12 +291,18 @@ public class CalcInputAssembler {
                 keys.add(d.flags().pit().capParamKey());
             }
         });
+        // loans, advances and deduction orders (BR-PAY-091..093)
+        List<CalcInput.Deduction> deductions = recoveries.deductions(emp,
+                period.periodMonth() == null ? start : period.periodMonth());
+        if (deductions.stream().anyMatch(d -> "DAMAGE_COMPENSATION".equals(d.orderType()))) {
+            keys.add(PayrollLegalKeys.DEDUCTION_DAMAGE_CAP_PCT);
+        }
         List<LocalDate> changes = changes(legal, keys, start, end);
 
         Map<String, BigDecimal> ot = otMultipliers(le, end);
         CalcInput.Period p = new CalcInput.Period(start, end, stdDays, stdHours, wd::isWorkingDay, changes);
         CalcInput in = new CalcInput(p, employee, salaries, att, vis, defs, legal, lookupSource(),
-                new CalcInput.Settings(ot), pitContext);
+                new CalcInput.Settings(ot, deductionOrder(le, end)), pitContext, deductions);
         return new Assembled(in, le, resultId, resultVersion, salaryIds, notes);
     }
 
@@ -572,6 +581,20 @@ public class CalcInputAssembler {
             return s.booleanValue(CalcSettingsCatalogue.KPCD_APPLIES, new Settings.Scope(le, null), asOf);
         } catch (RuntimeException e) {
             return true;
+        }
+    }
+
+    /** The tenant's deduction priority order (BR-PAY-093); null = the kernel default. */
+    private List<String> deductionOrder(UUID le, LocalDate asOf) {
+        Settings s = settings.getIfAvailable();
+        if (s == null) {
+            return null;
+        }
+        try {
+            Object v = s.value(CalcSettingsCatalogue.DEDUCTION_PRIORITY, new Settings.Scope(le, null), asOf);
+            return v instanceof List<?> list && !list.isEmpty() ? list.stream().map(String::valueOf).toList() : null;
+        } catch (RuntimeException e) {
+            return null;
         }
     }
 

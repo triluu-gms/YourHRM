@@ -104,10 +104,10 @@ final class GrossToNet {
     /** The outcome of the pass. */
     record Pass(List<CalcResult.Segment> segments, List<Line> lines, Totals totals,
             List<CalcResult.Exception> exceptions, BigDecimal netScopeTarget, BigDecimal netScopeShortfall,
-            List<CalcResult.Contribution> contributions, CalcResult.Pit pit) {
+            List<CalcResult.Contribution> contributions, CalcResult.Pit pit, List<CalcResult.Recovery> recoveries) {
 
         CalcResult result(GrossUp grossUp, List<CalcResult.Exception> ex) {
-            return new CalcResult(segments, lines, totals, grossUp, contributions, ex, pit);
+            return new CalcResult(segments, lines, totals, grossUp, contributions, ex, pit, recoveries);
         }
     }
 
@@ -123,7 +123,7 @@ final class GrossToNet {
             Totals zero = new Totals(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
                     BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
             return new Pass(List.of(), List.of(), zero, exceptions, BigDecimal.ZERO, BigDecimal.ZERO, List.of(),
-                    null);
+                    null, List.of());
         }
         long employedCalendar = slices.stream().mapToLong(Slice::calendarDays).sum();
         long periodCalendar = ChronoUnit.DAYS.between(in.period().start(), in.period().end()) + 1;
@@ -176,6 +176,17 @@ final class GrossToNet {
                     "NET", first, last, null, null, employerBornePit, employerBornePit, null, null));
         }
 
+        // loans, advances and deduction orders from what is left of the net (BR-PAY-091..093)
+        List<CalcResult.Recovery> recoveries = List.of();
+        if (mode == Mode.FULL && !in.deductions().isEmpty()) {
+            BigDecimal afterSiPit = gross.subtract(eeIns).subtract(tax);
+            DeductionStep.Outcome o = DeductionStep.apply(in, legal, afterSiPit,
+                    afterSiPit.subtract(sum(List.of("DEDUCTION"))), first, last);
+            o.lines().forEach(this::add);
+            exceptions.addAll(o.exceptions());
+            recoveries = o.recoveries();
+        }
+
         BigDecimal deductions = sum(List.of("DEDUCTION"));
         BigDecimal net = gross.subtract(eeIns).subtract(tax).subtract(deductions);
         add(new Line(KernelCodes.NET_PAY, "Thực lĩnh", "NET", null, first, last, null, null, net, net, null, null));
@@ -183,7 +194,7 @@ final class GrossToNet {
         BigDecimal nonBaseScope = gross.subtract(netScopeBaseEarnings);
         BigDecimal shortfall = netScopeTarget.subtract(net.subtract(nonBaseScope));
         return new Pass(segments, List.copyOf(lines), totals, List.copyOf(exceptions), netScopeTarget, shortfall,
-                List.copyOf(contributions), pitDetail);
+                List.copyOf(contributions), pitDetail, recoveries);
     }
 
     // =================================================================================================== segment

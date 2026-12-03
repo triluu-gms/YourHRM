@@ -112,6 +112,8 @@ class PayrollKernelTest {
         final Map<String, ComponentDef> components = new LinkedHashMap<>();
         final Map<String, Object> law = law();
         final Map<String, BigDecimal> ot = new HashMap<>();
+        final List<CalcInput.Deduction> deductions = new ArrayList<>();
+        List<String> deductionOrder;
 
         Case gross(String base, ContractAllowance... allowances) {
             salaries.add(new SalaryTerms(JAN1.minusYears(1), null, "GROSS", "MONTHLY", d(base), null, null, null,
@@ -141,7 +143,8 @@ class PayrollKernelTest {
             Employee e = new Employee(hire, end, residency, pitMethod, dependants, family, insured, region, Map.of(),
                     member, kpcd, oaOd);
             return PayrollKernel.calculate(new CalcInput(p, e, salaries, attendance, inputs, components,
-                    (key, asOf) -> Optional.ofNullable(law.get(key)), null, new Settings(ot), pit));
+                    (key, asOf) -> Optional.ofNullable(law.get(key)), null, new Settings(ot, deductionOrder), pit,
+                    deductions));
         }
     }
 

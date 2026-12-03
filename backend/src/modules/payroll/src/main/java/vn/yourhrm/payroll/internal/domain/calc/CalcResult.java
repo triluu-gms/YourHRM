@@ -13,15 +13,37 @@ import java.util.List;
  * @param grossedUp NET employee: the base salary found by the gross-up (null for GROSS)
  * @param pit       the PIT withholding of the run (the row of {@code pay.pit_withholding}); null when the employment
  *                  does not cover the period
+ * @param recoveries what the deduction step recovered of each loan, advance and deduction order and what it carries
+ *                   forward (BR-PAY-091..093); the run records them when it is approved
  */
 public record CalcResult(List<Segment> segments, List<Line> lines, Totals totals, GrossUp grossedUp,
-        List<Contribution> contributions, List<Exception> exceptions, Pit pit) {
+        List<Contribution> contributions, List<Exception> exceptions, Pit pit, List<Recovery> recoveries) {
 
     public CalcResult {
         segments = List.copyOf(segments);
         lines = List.copyOf(lines);
         contributions = contributions == null ? List.of() : List.copyOf(contributions);
         exceptions = List.copyOf(exceptions);
+        recoveries = recoveries == null ? List.of() : List.copyOf(recoveries);
+    }
+
+    public CalcResult(List<Segment> segments, List<Line> lines, Totals totals, GrossUp grossedUp,
+            List<Contribution> contributions, List<Exception> exceptions, Pit pit) {
+        this(segments, lines, totals, grossedUp, contributions, exceptions, pit, null);
+    }
+
+    /**
+     * The recovery of one loan, advance or deduction order in the period (US-PAY-089, US-PAY-091/092).
+     *
+     * @param ref       the {@link CalcInput.Deduction#ref} (loan or deduction-order id)
+     * @param source    LOAN or ORDER
+     * @param due       the amount due this period (carried part included; the whole balance on exit)
+     * @param recovered the amount deducted (a DEDUCTION line of {@code componentCode})
+     * @param carried   {@code due - recovered}, carried to the next run
+     * @param reason    why something is carried: CAP (damage-compensation cap) or NET_INSUFFICIENT; null when none
+     */
+    public record Recovery(String ref, String source, String orderType, String componentCode, BigDecimal due,
+            BigDecimal recovered, BigDecimal carried, String reason) {
     }
 
     /**

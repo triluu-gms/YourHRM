@@ -86,4 +86,31 @@ public final class PayrollPermissions {
 
     /** Run the daily pay calendar reminders by hand (until the job scheduler exists); tenant-wide scope only. */
     public static final String REMINDER_RUN = "pay.reminder.run";
+
+    /** See employee loans and advances, their schedule, ledger and balances (BR-PAY-091, US-PAY-089/090): P2. */
+    public static final String LOAN_VIEW = "pay.loan.view";
+
+    /**
+     * Create loans and advances and submit them for approval, pause and resume them, record early repayments,
+     * write them off (BR-PAY-091, US-PAY-089) and load their opening balance {@code OB_LOAN} (US-PAY-105).
+     */
+    public static final String LOAN_UPDATE = "pay.loan.update";
+
+    /** Employee self-service (SELF scope): one's own loan and advance balances and movements (US-PAY-090). */
+    public static final String LOAN_SELF = "pay.loan.self";
+
+    /** See deduction orders (court orders, damage compensation, other deductions) and their recoveries. */
+    public static final String DEDUCTION_VIEW = "pay.deduction.view";
+
+    /** Enter, change, pause, resume and cancel deduction orders (BR-PAY-092/093, US-PAY-091/092). */
+    public static final String DEDUCTION_UPDATE = "pay.deduction.update";
+
+    /**
+     * Load the payroll year-to-date opening balance {@code OB_YTD_PAYROLL} and see the opening-balance
+     * reconciliation report of a legal entity (BR-PAY-122, US-PAY-103/106): amounts, P2.
+     */
+    public static final String OPENING_LOAD = "pay.opening.load";
+
+    /** Sign off the payroll opening balances of a legal entity on behalf of the customer (US-PAY-106). */
+    public static final String OPENING_SIGNOFF = "pay.opening.signoff";
 }
