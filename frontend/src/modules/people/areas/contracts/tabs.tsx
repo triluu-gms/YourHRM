@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert, Button, Card, Space, Tag, Typography } from 'antd';
-import { PlusOutlined } from '@ant-design/icons';
+import { EditOutlined, PlusOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -11,8 +11,8 @@ import { formatDate } from '@/shared/format';
 import type { ProfileTabProps } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
 import { contractsApi, type ContractView, type DecisionView } from './api';
-import { contractKeys, useContracts, useDecisions, useIssueDecision, useTermsMutation } from './queries';
-import { AreaStatusTag, ContractTypeLabel, DecisionDrawer, DocumentLinkButton, followUpTerms, formatTerm, NS, TermsDrawer } from './components';
+import { contractKeys, useContracts, useDecisions, useIssueDecision, useTermsMutation, useUpdateContract } from './queries';
+import { AreaStatusTag, ContractTypeLabel, DecisionDrawer, DocumentLinkButton, editTerms, followUpTerms, formatTerm, NS, TermsDrawer } from './components';
 import { SuspensionsTable } from './SuspensionsTable';
 
 /** Contracts of the employment (US-PPL-047/048): the one in force on the profile date, history, suspensions. */
@@ -20,6 +20,7 @@ export function ContractsTab({ employmentId, profile }: ProfileTabProps) {
   const { t } = useTranslation(NS);
   const { t: tc } = useTranslation();
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<ContractView | null>(null);
   const list = useContracts(employmentId);
   const terms = useTermsMutation();
   const current = useQuery({
@@ -87,6 +88,18 @@ export function ContractsTab({ employmentId, profile }: ProfileTabProps) {
           },
           { title: t('field.document'), dataIndex: 'documentId', render: (id: string | null) => <DocumentLinkButton documentId={id} /> },
           { title: tc('field.status'), key: 'status', render: (_, c) => <AreaStatusTag status={c.status} /> },
+          {
+            title: '',
+            key: 'actions',
+            render: (_, c) =>
+              c.status === 'DRAFT' ? (
+                <PermissionGate anyOf={P.CONTRACT_UPDATE}>
+                  <Button size="small" icon={<EditOutlined />} onClick={() => setEditing(c)}>
+                    {t('contracts.edit')}
+                  </Button>
+                </PermissionGate>
+              ) : null,
+          },
         ]}
       />
 
@@ -101,7 +114,25 @@ export function ContractsTab({ employmentId, profile }: ProfileTabProps) {
         pending={terms.isPending}
         error={terms.error}
       />
+      {editing ? <EditContractDrawer contract={editing} onClose={() => setEditing(null)} /> : null}
     </Space>
+  );
+}
+
+/** Edits the terms of a DRAFT contract (before signature). */
+function EditContractDrawer({ contract: c, onClose }: { contract: ContractView; onClose: () => void }) {
+  const { t } = useTranslation(NS);
+  const update = useUpdateContract(c.id);
+  return (
+    <TermsDrawer
+      open
+      title={t('contracts.editTitle', { no: c.contractNo ?? t('contracts.draftNo') })}
+      initial={editTerms(c)}
+      onClose={onClose}
+      submit={(body) => update.mutateAsync({ version: c.version, body })}
+      pending={update.isPending}
+      error={update.error}
+    />
   );
 }
 

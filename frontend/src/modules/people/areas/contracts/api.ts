@@ -291,6 +291,8 @@ export const contractsApi = {
   renew: (contractId: UUID, body: TermsRequest) => http.post<ContractView>(`/people/contracts/${contractId}/renew`, body),
   convert: (contractId: UUID, body: TermsRequest) => http.post<ContractView>(`/people/contracts/${contractId}/convert`, body),
   sign: (contractId: UUID, form: FormData) => http.post<ContractView>(`/people/contracts/${contractId}/sign`, form),
+  update: (contractId: UUID, version: number, terms: TermsRequest) =>
+    http.put<ContractView>(`/people/contracts/${contractId}`, { version, terms }),
   cancel: (contractId: UUID, version: number) => http.post<ContractView>(`/people/contracts/${contractId}/cancel`, { version }),
   probationResult: (contractId: UUID, body: ProbationResultRequest) =>
     http.post<ProbationRecorded>(`/people/contracts/${contractId}/probation-result`, body),
