@@ -13,6 +13,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.core.api.ImportType;
 import vn.yourhrm.payroll.api.PayrollPermissions;
+import vn.yourhrm.payroll.internal.application.opening.OpeningBalanceGate;
 import vn.yourhrm.payroll.internal.infra.PayDb;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore;
 import vn.yourhrm.payroll.internal.infra.si.SiLedgerStore;
@@ -41,9 +42,12 @@ class SiHistoryImport implements ImportType {
     private final ProjectionStore projections;
     private final AuthorizationService authz;
     private final TransactionTemplate rowTx;
+    private final OpeningBalanceGate gate;
 
     SiHistoryImport(SiLedgerStore store, SiLedgerService service, ProjectionStore projections,
-            AuthorizationService authz, @Qualifier(PayDb.TX) PlatformTransactionManager payTm) {
+            AuthorizationService authz, @Qualifier(PayDb.TX) PlatformTransactionManager payTm,
+            OpeningBalanceGate gate) {
+        this.gate = gate;
         this.store = store;
         this.service = service;
         this.projections = projections;
@@ -102,7 +106,7 @@ class SiHistoryImport implements ImportType {
     public List<String> undoBlockers(ImportContext ctx, List<CommittedRow> rows) {
         return rowTx.execute(s -> store.anyRunCalculated()
                 ? List.of("A payroll run was calculated: the opening SI history can no longer be rolled back")
-                : List.of());
+                : gate.blocker(ctx.legalEntityId()).map(List::of).orElse(List.of()));
     }
 
     @Override
@@ -139,6 +143,7 @@ class SiHistoryImport implements ImportType {
         if (ctx.legalEntityId() == null) {
             throw ApiException.unprocessable("legal-entity-required", "The import job needs its legal entity");
         }
+        gate.requireOpen(ctx.legalEntityId());
         String no = row.text("employee_no");
         UUID emp = no == null ? null : projections.employmentByNumber(ctx.legalEntityId(), no).orElse(null);
         var profile = emp == null ? null : projections.profile(emp).orElse(null);
