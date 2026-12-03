@@ -148,6 +148,12 @@ public class PitLedgerService {
                 .filter(x -> authz.can(PayrollPermissions.PIT_VIEW,
                         new AuthorizationTarget.LegalEntity(x.legalEntityId())))
                 .orElseThrow(() -> ApiException.notFound("employment", employmentId));
+        return statement(p, taxYear);
+    }
+
+    /** The year-to-date statement of a visible employment (the caller checked the scope: C&amp;B or ESS SELF). */
+    YtdStatement statement(ProfileRow p, int taxYear) {
+        UUID employmentId = p.employmentId();
         Map<LocalDate, YtdMonth> months = new java.util.TreeMap<>();
         for (Opening o : store.openingOfPersonYear(p.personId(), taxYear)) {
             if (!o.employmentId().equals(employmentId)) {
