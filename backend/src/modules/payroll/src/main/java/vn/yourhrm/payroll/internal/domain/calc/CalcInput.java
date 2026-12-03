@@ -224,13 +224,20 @@ public record CalcInput(Period period, Employee employee, List<SalaryTerms> sala
     /**
      * @param otMultiplierPct  the company's OT multipliers by base category (OT-WD, OT-RD, OT-PH), percent; never
      *                         below the legal floor (BR-PAY-025)
+     * @param netPayRounding   rounding of a positive net pay (BR-PAY-012, US-PAY-013), e.g. HALF_UP to 1000 VND;
+     *                         null = none. The difference is the {@code NET_ROUNDING} line.
      */
-    public record Settings(Map<String, BigDecimal> otMultiplierPct) {
+    public record Settings(Map<String, BigDecimal> otMultiplierPct,
+            vn.yourhrm.payroll.internal.domain.component.RoundingRule netPayRounding) {
 
         public static final Settings DEFAULT = new Settings(Map.of());
 
         public Settings {
             otMultiplierPct = otMultiplierPct == null ? Map.of() : Map.copyOf(otMultiplierPct);
+        }
+
+        public Settings(Map<String, BigDecimal> otMultiplierPct) {
+            this(otMultiplierPct, null);
         }
     }
 }

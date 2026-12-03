@@ -112,6 +112,7 @@ class PayrollKernelTest {
         final Map<String, ComponentDef> components = new LinkedHashMap<>();
         final Map<String, Object> law = law();
         final Map<String, BigDecimal> ot = new HashMap<>();
+        RoundingRule netRounding;
 
         Case gross(String base, ContractAllowance... allowances) {
             salaries.add(new SalaryTerms(JAN1.minusYears(1), null, "GROSS", "MONTHLY", d(base), null, null, null,
@@ -141,7 +142,7 @@ class PayrollKernelTest {
             Employee e = new Employee(hire, end, residency, pitMethod, dependants, family, insured, region, Map.of(),
                     member, kpcd, oaOd);
             return PayrollKernel.calculate(new CalcInput(p, e, salaries, attendance, inputs, components,
-                    (key, asOf) -> Optional.ofNullable(law.get(key)), null, new Settings(ot), pit));
+                    (key, asOf) -> Optional.ofNullable(law.get(key)), null, new Settings(ot, netRounding), pit));
         }
     }
 
@@ -186,6 +187,30 @@ class PayrollKernelTest {
         assertThat(amount(r, KernelCodes.NET_PAY)).isEqualByComparingTo("17460000");
         assertThat(r.segments()).hasSize(1);
         assertThat(r.exceptions()).isEmpty();
+    }
+
+    @Test
+    void netPayIsRoundedWithTheDifferenceAsALine() {
+        CalcResult plain = new Case().gross("20000777").run();
+        BigDecimal unrounded = plain.totals().net();
+        assertThat(unrounded.remainder(d("1000")).signum()).isNotZero();
+        assertThat(plain.lines()).noneMatch(l -> l.code().equals(KernelCodes.NET_ROUNDING));
+
+        for (String mode : List.of("HALF_UP", "DOWN", "UP")) {
+            Case c = new Case().gross("20000777");
+            c.netRounding = RoundingRule.of(mode, d("1000"));
+            CalcResult r = c.run();
+            BigDecimal paid = c.netRounding.apply(unrounded);
+            assertThat(r.totals().net()).isEqualByComparingTo(paid);
+            assertThat(amount(r, KernelCodes.NET_PAY)).isEqualByComparingTo(paid);
+            assertThat(amount(r, KernelCodes.NET_ROUNDING)).isEqualByComparingTo(paid.subtract(unrounded));
+            assertThat(r.lines()).filteredOn(l -> l.code().equals(KernelCodes.NET_PAY)).singleElement()
+                    .satisfies(l -> assertThat(l.amountUnrounded()).isEqualByComparingTo(unrounded));
+            // gross, insurance and PIT are untouched
+            assertThat(r.totals().pit()).isEqualByComparingTo(plain.totals().pit());
+            assertThat(r.totals().gross()).isEqualByComparingTo(plain.totals().gross());
+        }
+        assertThat(new Case().gross("20000777").run().totals().net().remainder(d("1000")).signum()).isNotZero();
     }
 
     @Test

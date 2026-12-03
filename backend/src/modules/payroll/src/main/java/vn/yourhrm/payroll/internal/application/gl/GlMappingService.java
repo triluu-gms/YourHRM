@@ -232,7 +232,8 @@ public class GlMappingService {
                 KernelCodes.TU_ER)) {
             m.put(c, "EMPLOYER_CONTRIBUTION");
         }
-        for (String c : List.of(KernelCodes.NET_PAY, KernelCodes.PIT_EMPLOYER_BORNE, KernelCodes.UNPAID_DEDUCTION,
+        for (String c : List.of(KernelCodes.NET_PAY, KernelCodes.NET_ROUNDING, KernelCodes.PIT_EMPLOYER_BORNE,
+                KernelCodes.UNPAID_DEDUCTION,
                 KernelCodes.SI_LEAVE_DAYS)) {
             m.put(c, "INFORMATION");
         }

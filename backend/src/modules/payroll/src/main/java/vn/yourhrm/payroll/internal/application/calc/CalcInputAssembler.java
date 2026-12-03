@@ -293,7 +293,7 @@ public class CalcInputAssembler {
         Map<String, BigDecimal> ot = otMultipliers(le, end);
         CalcInput.Period p = new CalcInput.Period(start, end, stdDays, stdHours, wd::isWorkingDay, changes);
         CalcInput in = new CalcInput(p, employee, salaries, att, vis, defs, legal, lookupSource(),
-                new CalcInput.Settings(ot), pitContext);
+                new CalcInput.Settings(ot, netPayRounding(le, end)), pitContext);
         return new Assembled(in, le, resultId, resultVersion, salaryIds, notes);
     }
 
@@ -593,6 +593,24 @@ public class CalcInputAssembler {
             return out;
         } catch (RuntimeException e) {
             return Map.of();
+        }
+    }
+
+    /** US-PAY-013: {@code {"mode": "HALF_UP", "unit": 1000}}; empty or invalid = no net-pay rounding. */
+    private RoundingRule netPayRounding(UUID le, LocalDate asOf) {
+        Settings s = settings.getIfAvailable();
+        if (s == null) {
+            return null;
+        }
+        try {
+            Object v = s.value(CalcSettingsCatalogue.NET_PAY_ROUNDING, new Settings.Scope(le, null), asOf);
+            if (v instanceof Map<?, ?> m && m.get("unit") != null) {
+                return RoundingRule.of(m.get("mode") == null ? null : String.valueOf(m.get("mode")),
+                        decimal(m.get("unit")));
+            }
+            return null;
+        } catch (RuntimeException e) {
+            return null;
         }
     }
 
