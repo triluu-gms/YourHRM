@@ -77,6 +77,10 @@
 --   RETIRED like formula versions; PUBLISHED versions and their rows are immutable
 --   (pay.tg_lookup_version_guard, pay.tg_lookup_row_guard). Codes share one namespace with
 --   pay.pay_scale (decision P6-03: LOOKUP reads pay scales too), checked by the service.
+--
+-- v0.8 (2026-12-03): payroll configuration gaps (EP-PAY-02/03/05/06/11).
+--   pay_group_rule.employee_category_code (P8-01); employee_pay_profile.employee_category_code,
+--   location_id (rule criteria, US-PAY-021).
 -- =============================================================================
 
 \set ON_ERROR_STOP on
@@ -151,14 +155,17 @@ CREATE TABLE pay.pay_group (
 CREATE INDEX pay_group_le_ix ON pay.pay_group (tenant_id, legal_entity_id);
 COMMENT ON COLUMN pay.pay_group.frequency IS 'MONTHLY in Phase 1; SEMI_MONTHLY -- P2';
 
--- Default assignment rule (BR-PAY-085): legal entity + worker category (+ location),
--- highest priority wins; evaluated on people.EmployeeHired / AssignmentChanged.
+-- Default assignment rule (BR-PAY-085): legal entity + worker category / employee category
+-- (+ location), highest priority wins; evaluated on people.EmployeeHired / AssignmentChanged /
+-- EmploymentChanged. Two ACTIVE rules of one legal entity with the same priority, overlapping
+-- validity and criteria that can match the same employment are rejected by the service (P6-01, P8-01).
 CREATE TABLE pay.pay_group_rule (
   tenant_id             uuid NOT NULL,
   id                    uuid NOT NULL DEFAULT sys.uuid_v7(),
   pay_group_id          uuid NOT NULL,
   legal_entity_id       uuid NOT NULL,                       -- soft core
   worker_category_code  text,                                -- NULL = any
+  employee_category_code text,                               -- NULL = any; hr employee category (P8-01)
   location_id           uuid,                                -- soft core.location; NULL = any
   priority              smallint NOT NULL DEFAULT 100,       -- lower = evaluated first
   valid_from            date NOT NULL,
@@ -688,6 +695,8 @@ CREATE TABLE pay.employee_pay_profile (
   hire_date                date NOT NULL,
   end_date                 date,
   worker_category_code     text,
+  employee_category_code   text,                              -- current employee category (EmployeeHired / AssignmentChanged / EmploymentChanged); pay-group rules
+  location_id              uuid,                              -- soft core; workplace of the primary assignment (pay-group rules)
   contract_type_code       text,                              -- current contract (IF-PAY-C-10)
   contract_start_date      date,                              -- its term (end inclusive; null = indefinite), people.ContractChanged
   contract_end_date        date,

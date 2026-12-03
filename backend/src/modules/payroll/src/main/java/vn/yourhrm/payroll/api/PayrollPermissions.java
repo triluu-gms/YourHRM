@@ -30,6 +30,12 @@ public final class PayrollPermissions {
     /** Create and change pay groups, including their standard-day method (BR-PAY-008/009). */
     public static final String PAYGROUP_UPDATE = "pay.paygroup.update";
 
+    /**
+     * Assign employments to pay groups by hand (override with a reason), cancel an override and apply the assignment
+     * rules to unassigned employments (BR-PAY-085, US-PAY-021).
+     */
+    public static final String PAYGROUP_ASSIGN = "pay.paygroup.assign";
+
     /** Generate and publish the pay calendar of a pay group ({@code pay.PayCalendarPublished}, US-PAY-019). */
     public static final String CALENDAR_PUBLISH = "pay.calendar.publish";
 

@@ -64,7 +64,7 @@ class PeopleListener {
         receive(e, id -> {
             store.upsertHire(new Hire(e.employmentId(), e.personId(), e.legalEntityId(), e.orgUnitId(),
                     e.employeeNo(), e.fullName(), e.preview() ? "PRE_HIRE" : "ACTIVE", e.hireDate(),
-                    e.workerCategoryCode()), id);
+                    e.workerCategoryCode(), e.employeeCategoryCode(), e.locationId()), id);
             return true;
         });
     }

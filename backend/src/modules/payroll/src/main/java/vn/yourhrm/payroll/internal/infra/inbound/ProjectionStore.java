@@ -37,15 +37,22 @@ public class ProjectionStore {
 
     /** An employment as People hired it (or re-sent it). Payroll-only settings are kept. */
     public record Hire(UUID employmentId, UUID personId, UUID legalEntityId, UUID orgUnitId, String employeeNo,
-            String fullName, String status, LocalDate hireDate, String workerCategoryCode) {
+            String fullName, String status, LocalDate hireDate, String workerCategoryCode,
+            String employeeCategoryCode, UUID locationId) {
+
+        public Hire(UUID employmentId, UUID personId, UUID legalEntityId, UUID orgUnitId, String employeeNo,
+                String fullName, String status, LocalDate hireDate, String workerCategoryCode) {
+            this(employmentId, personId, legalEntityId, orgUnitId, employeeNo, fullName, status, hireDate,
+                    workerCategoryCode, null, null);
+        }
     }
 
     public void upsertHire(Hire h, UUID eventId) {
         db.jdbc().sql("""
                         insert into pay.employee_pay_profile (tenant_id, employment_id, person_id, legal_entity_id,
                                org_unit_id, employee_no, full_name, employment_status, hire_date, worker_category_code,
-                               source_event_id)
-                        values (:t, :emp, :person, :le, :ou, :no, :name, :st, :hire, :wc, :ev)
+                               employee_category_code, location_id, source_event_id)
+                        values (:t, :emp, :person, :le, :ou, :no, :name, :st, :hire, :wc, :ec, :loc, :ev)
                         on conflict (tenant_id, employment_id) do update
                            set person_id = excluded.person_id, legal_entity_id = excluded.legal_entity_id,
                                org_unit_id = coalesce(excluded.org_unit_id, pay.employee_pay_profile.org_unit_id),
@@ -55,12 +62,16 @@ public class ProjectionStore {
                                                         then pay.employee_pay_profile.employment_status
                                                         else excluded.employment_status end,
                                hire_date = excluded.hire_date, worker_category_code = excluded.worker_category_code,
+                               employee_category_code = coalesce(excluded.employee_category_code,
+                                                                 pay.employee_pay_profile.employee_category_code),
+                               location_id = coalesce(excluded.location_id, pay.employee_pay_profile.location_id),
                                source_event_id = excluded.source_event_id, synced_at = now(),
                                version = pay.employee_pay_profile.version + 1""")
                 .param("t", tenant()).param("emp", h.employmentId()).param("person", h.personId())
                 .param("le", h.legalEntityId()).param("ou", h.orgUnitId()).param("no", h.employeeNo())
                 .param("name", h.fullName()).param("st", h.status()).param("hire", h.hireDate())
-                .param("wc", h.workerCategoryCode()).param("ev", eventId)
+                .param("wc", h.workerCategoryCode()).param("ec", h.employeeCategoryCode())
+                .param("loc", h.locationId()).param("ev", eventId)
                 .update();
     }
 

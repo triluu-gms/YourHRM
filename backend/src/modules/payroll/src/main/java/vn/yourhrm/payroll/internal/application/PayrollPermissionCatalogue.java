@@ -35,6 +35,8 @@ class PayrollPermissionCatalogue implements PermissionCatalogue {
                         "View pay groups and pay calendars"),
                 of(PayrollPermissions.PAYGROUP_UPDATE, UPDATE, "Cấu hình nhóm trả lương và phương pháp ngày công chuẩn",
                         "Configure pay groups and the standard-day method"),
+                of(PayrollPermissions.PAYGROUP_ASSIGN, UPDATE, "Gán nhân viên vào nhóm trả lương",
+                        "Assign employees to pay groups"),
                 of(PayrollPermissions.CALENDAR_PUBLISH, EXECUTE, "Lập và công bố lịch trả lương",
                         "Generate and publish pay calendars"),
                 of(PayrollPermissions.COMPENSATION_VIEW, VIEW, "Xem thang bảng lương và khung lương",
