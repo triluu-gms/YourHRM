@@ -90,6 +90,12 @@ public final class PayrollPermissions {
     /** Enter, import and roll back variable inputs (BR-PAY-029, US-PAY-052). */
     public static final String INPUT_UPDATE = "pay.input.update";
 
+    /** Bank file templates (US-PAY-099, BR-PAY-110): see them and render their sample file. */
+    public static final String BANKFILE_VIEW = "pay.bankfile.view";
+
+    /** Create versions of bank file templates and activate / deactivate them (tenant-wide configuration). */
+    public static final String BANKFILE_UPDATE = "pay.bankfile.update";
+
     /** Run the daily pay calendar reminders by hand (until the job scheduler exists); tenant-wide scope only. */
     public static final String REMINDER_RUN = "pay.reminder.run";
 }
