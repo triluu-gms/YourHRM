@@ -1,0 +1,228 @@
+# US-PAY-119: special-run golden scenarios: loans, advances and deduction orders (BR-PAY-091..093), final pay of a
+# leaver, annual PIT finalisation (BR-PAY-057), and - PENDING, not run - retro pay (truy lĩnh / truy thu, BR-PAY-064)
+# and severance / job-loss allowance amounts (BR-PAY-077/078), which another developer is building now. Expected values
+# are computed by hand from the law and the legal pack (all [verify-legal]), never copied from the kernel. Default
+# period January 2027 (21 standard days), region I, resident, insured SI/HI/UI/TNLĐ-BNN.
+area: SPECIAL
+defaults:
+  consultant_signoff: pending
+  legalPack: brd-2025
+  input:
+    period: {start: 2027-01-01, end: 2027-01-31, stdDays: 21, stdHours: 168}
+scenarios:
+  - id: ANN-001
+    title: "Two dependants registered for the year but never deducted monthly: refund"
+    target: ANNUAL_PIT
+    refs:
+      - BR-PAY-057
+      - "[verify-legal] annual schedule = monthly thresholds x 12; deductions at the year-end values"
+    tags: [ANNUAL_PIT]
+    derivation: |
+      12 months of 20,000,000 withheld without dependants (monthly PIT on 6,900,000 = 440,000)
+      taxable 240,000,000, insurance 25,200,000, self 12 x 11,000,000 = 132,000,000, dependants 24 months x 4,400,000 = 105,600,000
+      assessable = 0; annual PIT = 0 = 0
+      withheld 5,280,000 -> refund 5,280,000
+    input:
+      taxYear: 2025
+      selfMonths: 12
+      dependantMonths: 24
+      months:
+        - {month: 2025-01-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-02-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-03-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-04-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-05-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-06-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-07-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-08-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-09-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-10-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-11-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-12-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+    expect:
+      assessable: 0
+      due: 0
+      withheld: 5280000
+      refund: 5280000
+      payable: 0
+      missingMonths: 0
+
+  - id: ANN-002
+    title: "Income concentrated in December (Tết bonus): extra PIT payable"
+    target: ANNUAL_PIT
+    refs:
+      - BR-PAY-057
+      - "[verify-legal] annual schedule = monthly thresholds x 12; deductions at the year-end values"
+    tags: [ANNUAL_PIT]
+    derivation: |
+      January-November 15,000,000 (monthly PIT on 2,425,000 = 121,250); December 65,000,000 (monthly PIT on 52,425,000 = 52,425,000 x 30% - 5,850,000 = 9,877,500)
+      taxable 230,000,000, insurance 18,900,000, self 12 x 11,000,000 = 132,000,000, dependants 0 months x 4,400,000 = 0
+      assessable = 79,100,000; annual PIT = 60,000,000 x 5% + 19,100,000 x 10% = 4,910,000
+      withheld 11,211,250 -> refund 6,301,250
+    input:
+      taxYear: 2025
+      selfMonths: 12
+      dependantMonths: 0
+      months:
+        - {month: 2025-01-01, taxable: 15000000, insurance: 1575000, withheld: 121250}
+        - {month: 2025-02-01, taxable: 15000000, insurance: 1575000, withheld: 121250}
+        - {month: 2025-03-01, taxable: 15000000, insurance: 1575000, withheld: 121250}
+        - {month: 2025-04-01, taxable: 15000000, insurance: 1575000, withheld: 121250}
+        - {month: 2025-05-01, taxable: 15000000, insurance: 1575000, withheld: 121250}
+        - {month: 2025-06-01, taxable: 15000000, insurance: 1575000, withheld: 121250}
+        - {month: 2025-07-01, taxable: 15000000, insurance: 1575000, withheld: 121250}
+        - {month: 2025-08-01, taxable: 15000000, insurance: 1575000, withheld: 121250}
+        - {month: 2025-09-01, taxable: 15000000, insurance: 1575000, withheld: 121250}
+        - {month: 2025-10-01, taxable: 15000000, insurance: 1575000, withheld: 121250}
+        - {month: 2025-11-01, taxable: 15000000, insurance: 1575000, withheld: 121250}
+        - {month: 2025-12-01, taxable: 65000000, insurance: 1575000, withheld: 9877500}
+    expect:
+      assessable: 79100000
+      due: 4910000
+      withheld: 11211250
+      refund: 6301250
+      payable: 0
+      missingMonths: 0
+
+  - id: ANN-003
+    title: "Joined in July, resident for the year: self deduction for 12 months"
+    target: ANNUAL_PIT
+    refs:
+      - BR-PAY-057
+      - "[verify-legal] annual schedule = monthly thresholds x 12; deductions at the year-end values"
+    tags: [ANNUAL_PIT]
+    derivation: |
+      July-December 30,000,000 (monthly PIT on 15,850,000 = 15,850,000 x 15% - 750,000 = 1,627,500); [verify-legal] CV 636/TCT-DNNCN 2021: a resident gets the self deduction for the full 12 months at finalisation
+      taxable 180,000,000, insurance 18,900,000, self 12 x 11,000,000 = 132,000,000, dependants 0 months x 4,400,000 = 0
+      assessable = 29,100,000; annual PIT = 29,100,000 x 5% = 1,455,000
+      withheld 9,765,000 -> refund 8,310,000
+    input:
+      taxYear: 2025
+      selfMonths: 12
+      dependantMonths: 0
+      months:
+        - {month: 2025-07-01, taxable: 30000000, insurance: 3150000, withheld: 1627500}
+        - {month: 2025-08-01, taxable: 30000000, insurance: 3150000, withheld: 1627500}
+        - {month: 2025-09-01, taxable: 30000000, insurance: 3150000, withheld: 1627500}
+        - {month: 2025-10-01, taxable: 30000000, insurance: 3150000, withheld: 1627500}
+        - {month: 2025-11-01, taxable: 30000000, insurance: 3150000, withheld: 1627500}
+        - {month: 2025-12-01, taxable: 30000000, insurance: 3150000, withheld: 1627500}
+      employedFrom: 2025-07-01
+    expect:
+      assessable: 29100000
+      due: 1455000
+      withheld: 9765000
+      refund: 8310000
+      payable: 0
+      missingMonths: 0
+
+  - id: ANN-004
+    title: A month without a run in the year is reported as missing
+    target: ANNUAL_PIT
+    refs:
+      - BR-PAY-057
+      - "[verify-legal] annual schedule = monthly thresholds x 12; deductions at the year-end values"
+    tags: [ANNUAL_PIT]
+    derivation: |
+      February-December only; January missing
+      taxable 220,000,000, insurance 23,100,000, self 12 x 11,000,000 = 132,000,000, dependants 0 months x 4,400,000 = 0
+      assessable = 64,900,000; annual PIT = 60,000,000 x 5% + 4,900,000 x 10% = 3,490,000
+      withheld 4,840,000 -> refund 1,350,000
+    input:
+      taxYear: 2025
+      selfMonths: 12
+      dependantMonths: 0
+      months:
+        - {month: 2025-02-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-03-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-04-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-05-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-06-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-07-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-08-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-09-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-10-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-11-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+        - {month: 2025-12-01, taxable: 20000000, insurance: 2100000, withheld: 440000}
+      employedFrom: 2025-01-01
+    expect:
+      assessable: 64900000
+      due: 3490000
+      withheld: 4840000
+      refund: 1350000
+      payable: 0
+      missingMonths: 1
+
+  - id: ANN-005
+    title: Pre-go-live months from the opening balance count like run months
+    target: ANNUAL_PIT
+    refs:
+      - BR-PAY-057
+      - "[verify-legal] annual schedule = monthly thresholds x 12; deductions at the year-end values"
+    tags: [ANNUAL_PIT]
+    derivation: |
+      12 months of 25,000,000 (January-June from OB_YTD_PAYROLL, monthly PIT on 11,375,000 = 956,250), one dependant registered from July (monthly PIT on 6,975,000 = 447,500)
+      taxable 300,000,000, insurance 31,500,000, self 12 x 11,000,000 = 132,000,000, dependants 6 months x 4,400,000 = 26,400,000
+      assessable = 110,100,000; annual PIT = 60,000,000 x 5% + 50,100,000 x 10% = 8,010,000
+      withheld 8,422,500 -> refund 412,500
+    input:
+      taxYear: 2025
+      selfMonths: 12
+      dependantMonths: 6
+      months:
+        - {month: 2025-01-01, taxable: 25000000, insurance: 2625000, withheld: 956250, source: OPENING}
+        - {month: 2025-02-01, taxable: 25000000, insurance: 2625000, withheld: 956250, source: OPENING}
+        - {month: 2025-03-01, taxable: 25000000, insurance: 2625000, withheld: 956250, source: OPENING}
+        - {month: 2025-04-01, taxable: 25000000, insurance: 2625000, withheld: 956250, source: OPENING}
+        - {month: 2025-05-01, taxable: 25000000, insurance: 2625000, withheld: 956250, source: OPENING}
+        - {month: 2025-06-01, taxable: 25000000, insurance: 2625000, withheld: 956250, source: OPENING}
+        - {month: 2025-07-01, taxable: 25000000, insurance: 2625000, withheld: 447500, source: RUN}
+        - {month: 2025-08-01, taxable: 25000000, insurance: 2625000, withheld: 447500, source: RUN}
+        - {month: 2025-09-01, taxable: 25000000, insurance: 2625000, withheld: 447500, source: RUN}
+        - {month: 2025-10-01, taxable: 25000000, insurance: 2625000, withheld: 447500, source: RUN}
+        - {month: 2025-11-01, taxable: 25000000, insurance: 2625000, withheld: 447500, source: RUN}
+        - {month: 2025-12-01, taxable: 25000000, insurance: 2625000, withheld: 447500, source: RUN}
+    expect:
+      assessable: 110100000
+      due: 8010000
+      withheld: 8422500
+      refund: 412500
+      payable: 0
+      missingMonths: 0
+
+  - id: ANN-006
+    title: "Low income: nothing due, everything withheld is refunded"
+    target: ANNUAL_PIT
+    refs:
+      - BR-PAY-057
+      - "[verify-legal] annual schedule = monthly thresholds x 12; deductions at the year-end values"
+    tags: [ANNUAL_PIT]
+    derivation: |
+      12 months of 12,000,000; 500,000 withheld in December by mistake
+      taxable 144,000,000, insurance 15,120,000, self 12 x 11,000,000 = 132,000,000, dependants 0 months x 4,400,000 = 0
+      assessable = 0; annual PIT = 0 = 0
+      withheld 500,000 -> refund 500,000
+    input:
+      taxYear: 2025
+      selfMonths: 12
+      dependantMonths: 0
+      months:
+        - {month: 2025-01-01, taxable: 12000000, insurance: 1260000, withheld: 0}
+        - {month: 2025-02-01, taxable: 12000000, insurance: 1260000, withheld: 0}
+        - {month: 2025-03-01, taxable: 12000000, insurance: 1260000, withheld: 0}
+        - {month: 2025-04-01, taxable: 12000000, insurance: 1260000, withheld: 0}
+        - {month: 2025-05-01, taxable: 12000000, insurance: 1260000, withheld: 0}
+        - {month: 2025-06-01, taxable: 12000000, insurance: 1260000, withheld: 0}
+        - {month: 2025-07-01, taxable: 12000000, insurance: 1260000, withheld: 0}
+        - {month: 2025-08-01, taxable: 12000000, insurance: 1260000, withheld: 0}
+        - {month: 2025-09-01, taxable: 12000000, insurance: 1260000, withheld: 0}
+        - {month: 2025-10-01, taxable: 12000000, insurance: 1260000, withheld: 0}
+        - {month: 2025-11-01, taxable: 12000000, insurance: 1260000, withheld: 0}
+        - {month: 2025-12-01, taxable: 12000000, insurance: 1260000, withheld: 500000}
+    expect:
+      assessable: 0
+      due: 0
+      withheld: 500000
+      refund: 500000
+      payable: 0
+      missingMonths: 0

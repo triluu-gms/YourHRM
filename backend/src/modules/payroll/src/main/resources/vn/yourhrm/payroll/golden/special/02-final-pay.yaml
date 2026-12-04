@@ -1,0 +1,103 @@
+# US-PAY-119: special-run golden scenarios: loans, advances and deduction orders (BR-PAY-091..093), final pay of a
+# leaver, annual PIT finalisation (BR-PAY-057), and - PENDING, not run - retro pay (truy lĩnh / truy thu, BR-PAY-064)
+# and severance / job-loss allowance amounts (BR-PAY-077/078), which another developer is building now. Expected values
+# are computed by hand from the law and the legal pack (all [verify-legal]), never copied from the kernel. Default
+# period January 2027 (21 standard days), region I, resident, insured SI/HI/UI/TNLĐ-BNN.
+area: SPECIAL
+defaults:
+  consultant_signoff: pending
+  legalPack: brd-2025
+  input:
+    period: {start: 2027-01-01, end: 2027-01-31, stdDays: 21, stdHours: 168}
+scenarios:
+  - id: FIN-001
+    title: Leaver on 15 January with 3 untaken leave days
+    refs: [BR-PAY-076, "BLLĐ 2019 art. 48, 113", "[verify-legal] BRD 04 §5.4"]
+    tags: [FINAL_PAY]
+    derivation: |
+      last day 2027-01-15: 11 working days -> BASE_SALARY 21,000,000 x 11 / 21 = 11,000,000
+      untaken annual leave 3 days paid at the contract salary (BLLĐ 2019 art. 113, ND 145/2020 art. 67): 21,000,000 / 21 x 3 = 3,000,000
+      10 days not employed < 14: insurance on 21,000,000
+      employee insurance 2,205,000
+      assessable = 14,000,000 - 2,205,000 - 11,000,000 = 795,000; PIT = 795,000 x 5% = 39,750
+      net = 14,000,000 - 2,205,000 - 39,750 = 11,755,250
+    input:
+      employee: {endDate: 2027-01-15}
+      salaries: [{basis: GROSS, base: 21000000}]
+      attendance:
+        - {category: WORKED_DAYS, qty: 11, to: 2027-01-15}
+        - {category: LEAVE_ENCASH_DAYS, qty: 3, from: 2027-01-15, to: 2027-01-15}
+      components:
+        - {code: LEAVE_ENCASH, type: EARNING, formula: "ROUND(EMP(\"agreed_salary\") / STD_DAYS() * ATT(\"LEAVE_ENCASH_DAYS\"), 0, \"HALF_UP\")"}
+    expect:
+      lines: {BASE_SALARY: 11000000, LEAVE_ENCASH: 3000000}
+      totals: {gross: 14000000, pit: 39750, net: 11755250}
+
+  - id: FIN-002
+    title: "Leaver on 11 January with 2 untaken leave days: no insurance that month"
+    status: disputed
+    refs: [BR-PAY-076, "BLLĐ 2019 art. 48, 113", "[verify-legal] BRD 04 §5.4"]
+    tags: [FINAL_PAY]
+    note: "Same question as INS-027, for a leaver: with a timesheet the kernel counts only unpaid / SI-leave days as days without work, so a leaver whose last day is the 11th still pays a full month (2,205,000); without a timesheet it counts the days not employed. Which VSS rule applies to leavers in the month (BR-PAY-043 [verify-legal], QĐ 595/QĐ-BHXH) needs the consultant and a T&A/payroll contract decision."
+    derivation: |
+      last day 2027-01-11: 7 working days -> BASE_SALARY 21,000,000 x 7 / 21 = 7,000,000
+      untaken annual leave 2 days paid at the contract salary (BLLĐ 2019 art. 113, ND 145/2020 art. 67): 21,000,000 / 21 x 2 = 2,000,000
+      working days 12-29/01 = 14 not employed: no SI/HI/UI this month
+      employee insurance 0
+      assessable = 9,000,000 - 0 - 11,000,000 = 0; PIT = 0 = 0
+      net = 9,000,000 - 0 - 0 = 9,000,000
+    input:
+      employee: {endDate: 2027-01-11}
+      salaries: [{basis: GROSS, base: 21000000}]
+      attendance:
+        - {category: WORKED_DAYS, qty: 7, to: 2027-01-11}
+        - {category: LEAVE_ENCASH_DAYS, qty: 2, from: 2027-01-11, to: 2027-01-11}
+      components:
+        - {code: LEAVE_ENCASH, type: EARNING, formula: "ROUND(EMP(\"agreed_salary\") / STD_DAYS() * ATT(\"LEAVE_ENCASH_DAYS\"), 0, \"HALF_UP\")"}
+    expect:
+      lines: {BASE_SALARY: 7000000, LEAVE_ENCASH: 2000000}
+      totals: {gross: 9000000, pit: 0, net: 9000000}
+
+  - id: FIN-003
+    title: "Leaver at month end with 12 untaken leave days: PIT on the payout"
+    refs: [BR-PAY-076, "BLLĐ 2019 art. 48, 113", "[verify-legal] BRD 04 §5.4"]
+    tags: [FINAL_PAY]
+    derivation: |
+      last day 2027-01-29: 21 working days -> BASE_SALARY 21,000,000 x 21 / 21 = 21,000,000
+      untaken annual leave 12 days paid at the contract salary (BLLĐ 2019 art. 113, ND 145/2020 art. 67): 21,000,000 / 21 x 12 = 12,000,000
+      employee insurance 2,205,000
+      assessable = 33,000,000 - 2,205,000 - 11,000,000 = 19,795,000; PIT = 5,000,000 x 5% + 5,000,000 x 10% + 8,000,000 x 15% + 1,795,000 x 20% = 2,309,000
+      net = 33,000,000 - 2,205,000 - 2,309,000 = 28,486,000
+    input:
+      employee: {endDate: 2027-01-29}
+      salaries: [{basis: GROSS, base: 21000000}]
+      attendance:
+        - {category: WORKED_DAYS, qty: 21, to: 2027-01-29}
+        - {category: LEAVE_ENCASH_DAYS, qty: 12, from: 2027-01-29, to: 2027-01-29}
+      components:
+        - {code: LEAVE_ENCASH, type: EARNING, formula: "ROUND(EMP(\"agreed_salary\") / STD_DAYS() * ATT(\"LEAVE_ENCASH_DAYS\"), 0, \"HALF_UP\")"}
+    expect:
+      lines: {BASE_SALARY: 21000000, LEAVE_ENCASH: 12000000}
+      totals: {gross: 33000000, pit: 2309000, net: 28486000}
+
+  - id: FIN-004
+    title: Leaver on 22 January with half a day of untaken leave
+    refs: [BR-PAY-076, "BLLĐ 2019 art. 48, 113", "[verify-legal] BRD 04 §5.4"]
+    tags: [FINAL_PAY]
+    derivation: |
+      last day 2027-01-22: 16 working days -> BASE_SALARY 21,000,000 x 16 / 21 = 16,000,000
+      untaken annual leave 0.5 days paid at the contract salary (BLLĐ 2019 art. 113, ND 145/2020 art. 67): 21,000,000 / 21 x 0.5 = 500,000
+      employee insurance 2,205,000
+      assessable = 16,500,000 - 2,205,000 - 11,000,000 = 3,295,000; PIT = 3,295,000 x 5% = 164,750
+      net = 16,500,000 - 2,205,000 - 164,750 = 14,130,250
+    input:
+      employee: {endDate: 2027-01-22}
+      salaries: [{basis: GROSS, base: 21000000}]
+      attendance:
+        - {category: WORKED_DAYS, qty: 16, to: 2027-01-22}
+        - {category: LEAVE_ENCASH_DAYS, qty: "0.5", from: 2027-01-22, to: 2027-01-22}
+      components:
+        - {code: LEAVE_ENCASH, type: EARNING, formula: "ROUND(EMP(\"agreed_salary\") / STD_DAYS() * ATT(\"LEAVE_ENCASH_DAYS\"), 0, \"HALF_UP\")"}
+    expect:
+      lines: {BASE_SALARY: 16000000, LEAVE_ENCASH: 500000}
+      totals: {gross: 16500000, pit: 164750, net: 14130250}
