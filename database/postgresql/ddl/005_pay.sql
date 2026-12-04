@@ -104,6 +104,7 @@
 --   employee_no, subject_key_version (US-PAY-100, P16-01: the account number is sealed with the
 --   payee's subject key, re-rendered from the line at download).
 --   pay_group_access: named users of a confidential pay group (US-PAY-109, BR-PAY-120, P16-03).
+--   gl_journal row-audited (US-PAY-111, P16-05: generation, export and cancellation of a journal).
 -- =============================================================================
 
 \set ON_ERROR_STOP on
@@ -3054,7 +3055,7 @@ BEGIN
     'pay.loan','pay.loan_schedule','pay.loan_transaction','pay.deduction_order','pay.deduction_recovery',
     'pay.opening_balance_signoff','pay.final_settlement',
     'pay.payslip_delivery_preference','pay.bank_file_template','pay.bank_payment_file','pay.gl_mapping',
-    'pay.pay_group_access']
+    'pay.gl_journal','pay.pay_group_access']
   LOOP
     CALL audit.attach_row_audit(t::regclass);
   END LOOP;
