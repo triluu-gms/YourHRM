@@ -140,6 +140,15 @@ public final class PayrollPermissions {
      */
     public static final String RETENTION_ARCHIVE = "pay.retention.archive";
 
+    /**
+     * See the reports of the payroll nightly job (run vs T&amp;A hold reconciliation, archiving, retention review;
+     * BR-PAY-084, BR-PAY-123); tenant-wide scope only. Holders are notified when a report has incidents.
+     */
+    public static final String JOB_VIEW = "pay.job.view";
+
+    /** Run the payroll nightly job now for the tenant (BR-PAY-084, BR-PAY-123); tenant-wide scope only. */
+    public static final String JOB_RUN = "pay.job.run";
+
     /** See employee loans and advances, their schedule, ledger and balances (BR-PAY-091, US-PAY-089/090): P2. */
     public static final String LOAN_VIEW = "pay.loan.view";
 

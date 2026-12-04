@@ -108,6 +108,19 @@ public class PayrollRetentionService implements PayrollRetentionPolicies {
             throw ApiException.unprocessable("archive-too-recent", "Result lines are archived after "
                     + ARCHIVE_AFTER_MONTHS + " months: the month must be on or before " + latest);
         }
+        return archiveBefore(before);
+    }
+
+    /**
+     * The nightly job's archiving (BR-PAY-123, P21-02): every frozen run older than {@link #ARCHIVE_AFTER_MONTHS}
+     * months as of {@code today}, as the system (no user permission). Idempotent.
+     */
+    @PayTransactional
+    public ArchiveResult archiveDue(LocalDate today) {
+        return archiveBefore(today.withDayOfMonth(1).minusMonths(ARCHIVE_AFTER_MONTHS));
+    }
+
+    private ArchiveResult archiveBefore(LocalDate before) {
         int runs = 0;
         int employees = 0;
         for (UUID run : archive.runsToArchive(before)) {

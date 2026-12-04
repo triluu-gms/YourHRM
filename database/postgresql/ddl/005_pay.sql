@@ -131,6 +131,12 @@
 --   before it is published, and the consultant's sign-off of that version (US-PAY-120, P17-02).
 --   Global rows (sys.global_tenant_id(): the platform pack) are readable by every tenant; a tenant
 --   verifies its own override drafts.
+-- v0.15 (2026-12-04): payroll nightly job (BR-PAY-084, BR-PAY-123; decisions P21-01/P21-02).
+--   pay.job_report: one row per nightly run of a tenant (hold reconciliation of run vs T&A period
+--     states, archiving of old result lines, review of records past their retention period).
+--     Append-only; ids, codes and counts only (no amounts, no names).
+--   pay.job_tenants() (SECURITY DEFINER, EXECUTE to yhrm_app_pay): tenant ids with payroll data,
+--     iterated by the nightly job until the SaaS scheduler exists (like att.job_tenants()).
 -- =============================================================================
 
 \set ON_ERROR_STOP on
@@ -3135,6 +3141,49 @@ CREATE TRIGGER trg_golden_verification_guard BEFORE UPDATE ON pay.golden_pack_ve
 CREATE TRIGGER trg_append_only BEFORE DELETE ON pay.golden_pack_verification
   FOR EACH ROW EXECUTE FUNCTION sys.tg_forbid_change();
 
+-- v0.15 Payroll nightly job reports (BR-PAY-084, BR-PAY-123, P21-01/P21-02). One row per tenant x run of
+-- the job; steps carry codes, ids and counts only. Append-only.
+CREATE TABLE pay.job_report (
+  tenant_id       uuid NOT NULL,
+  id              uuid NOT NULL DEFAULT sys.uuid_v7(),
+  job_code        text NOT NULL,                              -- NIGHTLY
+  run_on          date NOT NULL,                              -- business date of the run (Asia/Ho_Chi_Minh)
+  trigger_type    text NOT NULL,                              -- SCHEDULED | MANUAL
+  outcome         text NOT NULL,                              -- OK | INCIDENTS | FAILED
+  incident_count  int NOT NULL DEFAULT 0,
+  steps           jsonb NOT NULL,                             -- [{step, count, incidents:[{code, runId, ...}], failures:[..]}]
+  started_at      timestamptz NOT NULL,
+  finished_at     timestamptz NOT NULL DEFAULT now(),
+  created_by      uuid,                                       -- the user of a MANUAL run; NULL = system
+  CONSTRAINT job_report_pk PRIMARY KEY (tenant_id, id),
+  CONSTRAINT job_report_code_ck CHECK (job_code IN ('NIGHTLY')),
+  CONSTRAINT job_report_trigger_ck CHECK (trigger_type IN ('SCHEDULED','MANUAL')),
+  CONSTRAINT job_report_outcome_ck CHECK (outcome IN ('OK','INCIDENTS','FAILED')),
+  CONSTRAINT job_report_count_ck CHECK (incident_count >= 0),
+  CONSTRAINT job_report_steps_ck CHECK (jsonb_typeof(steps) = 'array'),
+  CONSTRAINT job_report_time_ck CHECK (finished_at >= started_at)
+);
+CREATE INDEX job_report_run_ix ON pay.job_report (tenant_id, job_code, run_on DESC, finished_at DESC);
+COMMENT ON TABLE pay.job_report IS
+  'v0.15 nightly payroll job per tenant: run vs T&A hold reconciliation (BR-PAY-084), result-line archiving and '
+  'retention review (BR-PAY-123). pii:P1 (ids, codes, counts; no amounts or names). Append-only.';
+CREATE TRIGGER trg_append_only BEFORE UPDATE OR DELETE ON pay.job_report
+  FOR EACH ROW EXECUTE FUNCTION sys.tg_forbid_change();
+
+-- v0.15: tenants the nightly job runs for (any pay group or run). Ids only; the job then binds each
+-- tenant's context, so RLS applies to all its work.
+CREATE OR REPLACE FUNCTION pay.job_tenants()
+RETURNS SETOF uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pay, pg_temp
+AS $$
+  SELECT tenant_id FROM pay.pay_group
+  UNION
+  SELECT tenant_id FROM pay.payroll_run
+$$;
+REVOKE EXECUTE ON FUNCTION pay.job_tenants() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION pay.job_tenants() TO yhrm_app_pay;
+COMMENT ON FUNCTION pay.job_tenants() IS 'v0.15: tenant ids with payroll data, for the nightly job (ids only, no rows).';
+
 -- =============================================================================
 -- 14. PARTITIONS  (DESIGN §10.2: created 3 periods ahead by the SaaS scheduler; no DEFAULT
 --     partition, out-of-range rows must fail loudly)
@@ -3231,7 +3280,7 @@ BEGIN
     'pay.payslip','pay.payslip_delivery','pay.payslip_delivery_preference','pay.payslip_print_batch',
     'pay.bank_payment_file','pay.bank_payment_line',
     'pay.gl_mapping','pay.gl_journal','pay.gl_journal_line','pay.cost_allocation',
-    'pay.pay_group_access']
+    'pay.pay_group_access','pay.job_report']
   LOOP
     CALL sys.enable_tenant_rls(t::regclass);
   END LOOP;
@@ -3423,7 +3472,7 @@ GRANT SELECT, INSERT ON
   pay.run_config_snapshot, pay.run_input_snapshot, pay.run_unlock, pay.run_result_history, pay.result_archive,
   pay.run_calc_change, pay.ytd_balance, pay.si_declaration_line, pay.pit_declaration_line, pay.pit_finalisation_line, pay.gl_journal_line,
   pay.pit_certificate, pay.loan_transaction, pay.deduction_recovery, pay.payslip, pay.payslip_print_batch,
-  pay.pay_group_access
+  pay.pay_group_access, pay.job_report
 TO yhrm_app_pay;
 -- payslips: the content is write-once; only the lifecycle, the generated PDF and the print stamps change (US-PAY-093..097)
 GRANT UPDATE (status, publish_at, published_at, withdrawn_at, first_viewed_at, document_id, document_sha256,

@@ -296,6 +296,82 @@ class PayrollRunIT extends IntegrationTest {
                 .andExpect(jsonPath("$.matched").value(1));
     }
 
+    /** BR-PAY-084 (P21-01): the nightly job reconciles run states with T&amp;A holds and reports drifts only. */
+    @Test
+    void theNightlyJobReconcilesRunsWithAttendanceHolds() throws Exception {
+        World w = world("pay-run-nightly");
+        UUID jobRole = FIX.role(w.tenant(), "PAY_JOB", false, PayrollPermissions.JOB_VIEW,
+                PayrollPermissions.JOB_RUN);
+        TestUser ops = FIX.user(w.tenant(), "run-job-" + w.tenant().toString().substring(24) + "@test.local");
+        FIX.assign(ops, jobRole, "TENANT", List.of(), true, TestFixtures.EPOCH, null);
+        FIX.assign(w.otherLe(), jobRole, "LEGAL_ENTITY", List.of(w.le()), true, TestFixtures.EPOCH, null);
+        String job = "/api/v1/payroll/jobs";
+
+        UUID run = create(w, "REGULAR");
+        calculate(w, run).andExpect(status().isOk());
+        postJson(w.pay(), BASE + "/" + run + "/submit", "").andExpect(status().isOk());
+
+        // tenant-wide scope only
+        postJson(w.otherLe(), job + "/nightly/run", "").andExpect(status().isForbidden());
+        postJson(w.pay(), job + "/nightly/run", "").andExpect(status().isForbidden());
+
+        // in step: no incident
+        postJson(ops, job + "/nightly/run", "").andExpect(status().isOk())
+                .andExpect(jsonPath("$.outcome").value("OK"))
+                .andExpect(jsonPath("$.trigger").value("MANUAL"))
+                .andExpect(jsonPath("$.steps[0].step").value("HOLD_RECONCILIATION"))
+                .andExpect(jsonPath("$.steps[0].incidents.length()").value(0))
+                .andExpect(jsonPath("$.steps[1].step").value("RESULT_ARCHIVE"))
+                .andExpect(jsonPath("$.steps[2].step").value("RETENTION_REVIEW"));
+
+        // T&A lost the hold of the SUBMITTED run: reported, nothing repaired
+        ADMIN.update("""
+                update att.attendance_result_hold set status = 'RELEASED', release_reason = 'WITHDRAWN',
+                       released_at = now() where payroll_run_id = ?""", run);
+        String body = postJson(ops, job + "/nightly/run", "").andExpect(status().isOk())
+                .andExpect(jsonPath("$.outcome").value("INCIDENTS"))
+                .andExpect(jsonPath("$.incidentCount").value(1))
+                .andExpect(jsonPath("$.steps[0].incidents[0].code").value("ATT_HOLD_MISSING"))
+                .andExpect(jsonPath("$.steps[0].incidents[0].runId").value(run.toString()))
+                .andExpect(jsonPath("$.steps[0].incidents[0].resultVersion").value(1))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(holdStatus(run)).isEqualTo("ACTIVE");
+        assertThat(runStatus(run)).isEqualTo("SUBMITTED");
+        UUID reportId = UUID.fromString(JsonPath.read(body, "$.id"));
+        mvc.perform(get(job + "/reports").with(as(ops))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(reportId.toString()))
+                .andExpect(jsonPath("$[0].outcome").value("INCIDENTS"))
+                .andExpect(jsonPath("$[0].incidentCount").value(1));
+        mvc.perform(get(job + "/reports/" + reportId).with(as(ops))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.triggerType").value("MANUAL"));
+        mvc.perform(get(job + "/reports").with(as(w.otherLe()))).andExpect(status().isForbidden());
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from core.notification n where n.tenant_id = ? and n.event_code = ?""",
+                Integer.class, w.tenant(), "pay.PayrollJobIncidents")).isPositive();
+
+        // the hold is back (the T&A guard bypassed for the test); approval locks the period
+        ADMIN.execute("""
+                set session_replication_role = replica;
+                update att.attendance_result_hold set status = 'ACTIVE', release_reason = null, released_at = null
+                 where payroll_run_id = '%s';
+                set session_replication_role = origin""".formatted(run));
+        decide(w.hr(), run, "APPROVE");
+        decide(w.owner(), run, "APPROVE");
+        assertThat(runStatus(run)).isEqualTo("APPROVED");
+        postJson(ops, job + "/nightly/run", "").andExpect(status().isOk())
+                .andExpect(jsonPath("$.outcome").value("OK"));
+
+        // an approved run whose attendance version T&A no longer has LOCKED
+        ADMIN.execute("""
+                set session_replication_role = replica;
+                update att.attendance_result set status = 'PUBLISHED' where id = '%s';
+                set session_replication_role = origin""".formatted(w.attResult()));
+        postJson(ops, job + "/nightly/run", "").andExpect(status().isOk())
+                .andExpect(jsonPath("$.outcome").value("INCIDENTS"))
+                .andExpect(jsonPath("$.steps[0].incidents[0].code").value("PERIOD_NOT_LOCKED"));
+    }
+
     @Test
     void rejectWithdrawUnlockCancelAndDelete() throws Exception {
         World w = world("pay-run-unlock");

@@ -86,6 +86,12 @@ public class CloseHoldService implements AttendanceResults {
         return results.activeHold(periodId, employmentId);
     }
 
+    @Override
+    @AttTransactional(readOnly = true)
+    public List<Hold> activeHolds() {
+        return results.openHolds().stream().filter(h -> "ACTIVE".equals(h.status())).toList();
+    }
+
     // ------------------------------------------------------------------------------------------------ hold
 
     @Override
@@ -267,7 +273,7 @@ public class CloseHoldService implements AttendanceResults {
     /**
      * Nightly reconciliation (BR-ATT-088) of the T&amp;A side: every ACTIVE hold sits on a PUBLISHED version of a
      * CLOSED period (PERIOD scope), every CONSUMED hold on a LOCKED version (and a LOCKED period at that version). The
-     * comparison with Payroll's run states needs the Payroll module.
+     * comparison with Payroll's run states is Payroll's nightly job, through {@link #activeHolds()} (BR-PAY-084).
      */
     @AttTransactional(readOnly = true)
     public List<String> reconcile() {
