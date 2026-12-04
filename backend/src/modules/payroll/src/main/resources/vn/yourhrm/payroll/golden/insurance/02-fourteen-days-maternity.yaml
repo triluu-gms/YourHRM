@@ -1,0 +1,251 @@
+# US-PAY-117: insurance and trade-union golden scenarios (rates, caps, 14-day rule, maternity, eligibility,
+# foreigners, multi-contract, TNLĐ-BNN rate, KPCĐ and union dues). Expected values are computed by hand from the law and
+# the legal pack of each scenario (all [verify-legal]), never copied from the kernel. Default period January 2027,
+# Monday-Friday (21 standard days), region I. Contributions are rounded HALF_UP to the dong per type.
+# Which contract pays which insurance type (multi-contract rule) is decided by People (decision P13-08): the
+# scenarios give the participation of the employment as People sends it.
+area: INSURANCE
+defaults:
+  consultant_signoff: pending
+  legalPack: brd-2025
+  input:
+    period: {start: 2027-01-01, end: 2027-01-31, stdDays: 21, stdHours: 168}
+scenarios:
+  - id: INS-019
+    title: "14 unpaid days: no SI/HI/UI/TNLĐ-BNN"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - "[verify-legal] BRD 04 §5.5: no SI/HI/UI with >= 14 working days without work and pay; maternity months exempt"
+    tags: [INSURANCE, "14_DAYS"]
+    derivation: |
+      14 days without work and pay >= 14 -> nothing due this month
+    input:
+      salaries: [{basis: GROSS, base: 21000000}]
+      attendance: [{category: WORKED_DAYS, qty: 7}, {category: UNPAID_DAYS.PERSONAL, qty: 14}]
+    expect:
+      contributions:
+        SI: {status: NO_CONTRIBUTION, reason: NONWORK_DAYS, employee: 0, employer: 0}
+        HI: {status: NO_CONTRIBUTION, reason: NONWORK_DAYS, employee: 0, employer: 0}
+        UI: {status: NO_CONTRIBUTION, reason: NONWORK_DAYS, employee: 0, employer: 0}
+        OA_OD: {status: NO_CONTRIBUTION, reason: NONWORK_DAYS, employee: 0, employer: 0}
+      totals: {employeeInsurance: 0, employerInsurance: 0}
+      absent: [SI_EE, HI_EE, UI_EE, SI_ER, OA_OD_ER]
+
+  - id: INS-020
+    title: "13 unpaid days: full contributions on the declared salary"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - "[verify-legal] BRD 04 §5.5: no SI/HI/UI with >= 14 working days without work and pay; maternity months exempt"
+    tags: [INSURANCE, "14_DAYS"]
+    derivation: |
+      13 < 14 -> contributions on 21,000,000
+      SI: 21,000,000 x 8% = 1,680,000 (ee), x 17% = 3,570,000 (er)
+      HI: 21,000,000 x 1.5% = 315,000 (ee), x 3% = 630,000 (er)
+      UI: 21,000,000 x 1% = 210,000 (ee), x 1% = 210,000 (er)
+      OA_OD: 21,000,000 x 0.5% = 105,000 (er)
+    input:
+      salaries: [{basis: GROSS, base: 21000000}]
+      attendance: [{category: WORKED_DAYS, qty: 8}, {category: UNPAID_DAYS.PERSONAL, qty: 13}]
+    expect:
+      contributions:
+        SI: {status: CONTRIBUTE, basis: 21000000, employer: 3570000, employee: 1680000}
+        HI: {status: CONTRIBUTE, basis: 21000000, employer: 630000, employee: 315000}
+        UI: {status: CONTRIBUTE, basis: 21000000, employer: 210000, employee: 210000}
+        OA_OD: {status: CONTRIBUTE, basis: 21000000, employer: 105000}
+      totals: {employeeInsurance: 2205000}
+
+  - id: INS-021
+    title: "14 days of SI-paid sick leave: no contribution that month"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - "[verify-legal] BRD 04 §5.5: no SI/HI/UI with >= 14 working days without work and pay; maternity months exempt"
+    tags: [INSURANCE, "14_DAYS", SICK]
+    derivation: |
+      sick leave paid by BHXH 14 working days (QĐ 595: no SI/HI/UI/TNLĐ-BNN when on sick leave >= 14 working days)
+    input:
+      salaries: [{basis: GROSS, base: 21000000}]
+      attendance: [{category: WORKED_DAYS, qty: 7}, {category: SI_LEAVE_DAYS.SICK, qty: 14}]
+    expect:
+      contributions:
+        SI: {status: NO_CONTRIBUTION, reason: NONWORK_DAYS, employee: 0, employer: 0}
+        HI: {status: NO_CONTRIBUTION, reason: NONWORK_DAYS, employee: 0, employer: 0}
+        UI: {status: NO_CONTRIBUTION, reason: NONWORK_DAYS, employee: 0, employer: 0}
+        OA_OD: {status: NO_CONTRIBUTION, reason: NONWORK_DAYS, employee: 0, employer: 0}
+      totals: {employeeInsurance: 0, employerInsurance: 0}
+      absent: [SI_EE, HI_EE, UI_EE, SI_ER, OA_OD_ER]
+
+  - id: INS-022
+    title: "Sick 10 + unpaid 4 = 14 days: no contribution"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - "[verify-legal] BRD 04 §5.5: no SI/HI/UI with >= 14 working days without work and pay; maternity months exempt"
+    tags: [INSURANCE, "14_DAYS"]
+    derivation: |
+      10 + 4 = 14 days without work and employer pay >= 14
+    input:
+      salaries: [{basis: GROSS, base: 21000000}]
+      attendance:
+        - {category: WORKED_DAYS, qty: 7}
+        - {category: SI_LEAVE_DAYS.SICK, qty: 10}
+        - {category: UNPAID_DAYS.PERSONAL, qty: 4}
+    expect:
+      contributions:
+        SI: {status: NO_CONTRIBUTION, reason: NONWORK_DAYS, employee: 0, employer: 0}
+        HI: {status: NO_CONTRIBUTION, reason: NONWORK_DAYS, employee: 0, employer: 0}
+        UI: {status: NO_CONTRIBUTION, reason: NONWORK_DAYS, employee: 0, employer: 0}
+        OA_OD: {status: NO_CONTRIBUTION, reason: NONWORK_DAYS, employee: 0, employer: 0}
+      totals: {employeeInsurance: 0, employerInsurance: 0}
+      absent: [SI_EE, HI_EE, UI_EE, SI_ER, OA_OD_ER]
+
+  - id: INS-023
+    title: "Full month of maternity leave: exempt, the month still counts"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - "[verify-legal] BRD 04 §5.5: no SI/HI/UI with >= 14 working days without work and pay; maternity months exempt"
+      - BR-PAY-043
+    tags: [INSURANCE, MATERNITY]
+    derivation: |
+      maternity 21 days >= 14 -> EXEMPT (counted, nothing due; HI paid by the SI fund)
+    input:
+      salaries: [{basis: GROSS, base: 21000000}]
+      attendance: [{category: SI_LEAVE_DAYS.MATERNITY, qty: 21}]
+    expect:
+      contributions:
+        SI: {status: EXEMPT, reason: MATERNITY, employee: 0, employer: 0}
+        HI: {status: EXEMPT, reason: MATERNITY, employee: 0, employer: 0}
+        UI: {status: EXEMPT, reason: MATERNITY, employee: 0, employer: 0}
+        OA_OD: {status: EXEMPT, reason: MATERNITY, employee: 0, employer: 0}
+      totals: {employeeInsurance: 0, employerInsurance: 0}
+      absent: [SI_EE, HI_EE, UI_EE, SI_ER, OA_OD_ER]
+
+  - id: INS-024
+    title: "Maternity from the 11th working day (14 days): exempt"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - "[verify-legal] BRD 04 §5.5: no SI/HI/UI with >= 14 working days without work and pay; maternity months exempt"
+    tags: [INSURANCE, MATERNITY]
+    derivation: |
+      maternity 14 working days >= 14 -> EXEMPT
+    input:
+      salaries: [{basis: GROSS, base: 21000000}]
+      attendance: [{category: WORKED_DAYS, qty: 7}, {category: SI_LEAVE_DAYS.MATERNITY, qty: 14}]
+    expect:
+      contributions:
+        SI: {status: EXEMPT, reason: MATERNITY, employee: 0, employer: 0}
+        HI: {status: EXEMPT, reason: MATERNITY, employee: 0, employer: 0}
+        UI: {status: EXEMPT, reason: MATERNITY, employee: 0, employer: 0}
+        OA_OD: {status: EXEMPT, reason: MATERNITY, employee: 0, employer: 0}
+      totals: {employeeInsurance: 0, employerInsurance: 0}
+      absent: [SI_EE, HI_EE, UI_EE, SI_ER, OA_OD_ER]
+
+  - id: INS-025
+    title: "Maternity 10 days (return to work): contributions due"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - "[verify-legal] BRD 04 §5.5: no SI/HI/UI with >= 14 working days without work and pay; maternity months exempt"
+    tags: [INSURANCE, MATERNITY]
+    derivation: |
+      maternity 10 < 14 -> contributions on 21,000,000
+      SI: 21,000,000 x 8% = 1,680,000 (ee), x 17% = 3,570,000 (er)
+      HI: 21,000,000 x 1.5% = 315,000 (ee), x 3% = 630,000 (er)
+      UI: 21,000,000 x 1% = 210,000 (ee), x 1% = 210,000 (er)
+      OA_OD: 21,000,000 x 0.5% = 105,000 (er)
+    input:
+      salaries: [{basis: GROSS, base: 21000000}]
+      attendance: [{category: WORKED_DAYS, qty: 11}, {category: SI_LEAVE_DAYS.MATERNITY, qty: 10}]
+    expect:
+      contributions:
+        SI: {status: CONTRIBUTE, basis: 21000000, employer: 3570000, employee: 1680000}
+        HI: {status: CONTRIBUTE, basis: 21000000, employer: 630000, employee: 315000}
+        UI: {status: CONTRIBUTE, basis: 21000000, employer: 210000, employee: 210000}
+        OA_OD: {status: CONTRIBUTE, basis: 21000000, employer: 105000}
+      totals: {employeeInsurance: 2205000}
+
+  - id: INS-026
+    title: "T&A counts 14 SI non-working days: no contribution"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - "[verify-legal] BRD 04 §5.5: no SI/HI/UI with >= 14 working days without work and pay; maternity months exempt"
+    tags: [INSURANCE, "14_DAYS"]
+    derivation: |
+      T&A SI_NONWORK_DAYS 14 >= 14 (VN-18)
+    input:
+      salaries: [{basis: GROSS, base: 21000000}]
+      attendance:
+        - {category: WORKED_DAYS, qty: 7}
+        - {category: UNPAID_DAYS.SUSPENSION, qty: 14}
+        - {category: SI_NONWORK_DAYS, qty: 14}
+    expect:
+      contributions:
+        SI: {status: NO_CONTRIBUTION, reason: NONWORK_DAYS, employee: 0, employer: 0}
+        HI: {status: NO_CONTRIBUTION, reason: NONWORK_DAYS, employee: 0, employer: 0}
+        UI: {status: NO_CONTRIBUTION, reason: NONWORK_DAYS, employee: 0, employer: 0}
+        OA_OD: {status: NO_CONTRIBUTION, reason: NONWORK_DAYS, employee: 0, employer: 0}
+      totals: {employeeInsurance: 0, employerInsurance: 0}
+      absent: [SI_EE, HI_EE, UI_EE, SI_ER, OA_OD_ER]
+
+  - id: INS-027
+    title: "Joiner on 21 January with a timesheet: 14 working days not employed, no SI"
+    status: disputed
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - "[verify-legal] BRD 04 §5.5: no SI/HI/UI with >= 14 working days without work and pay; maternity months exempt"
+    tags: [INSURANCE, "14_DAYS", JOINER]
+    note: "With a timesheet the kernel counts only the unpaid / SI-leave days (and T&A does not put days before the hire into SI_NONWORK_DAYS), so a mid-month joiner pays a full month; without a timesheet it counts the days not employed. Which VSS rule applies to joiners/leavers (BR-PAY-043 \"quy tắc cho người vào/nghỉ trong tháng theo quy định VSS\" [verify-legal]) needs the consultant and a T&A/payroll contract decision."
+    derivation: |
+      hired Thu 21/01: working days 1-20/01 = 14 without work and without pay -> no contribution this month (same result as without a timesheet)
+    input:
+      employee: {hireDate: 2027-01-21}
+      salaries: [{basis: GROSS, base: 21000000, from: 2027-01-21}]
+      attendance: [{category: WORKED_DAYS, qty: 7, from: 2027-01-21}]
+    expect:
+      contributions:
+        SI: {status: NO_CONTRIBUTION, reason: NONWORK_DAYS, employee: 0, employer: 0}
+        HI: {status: NO_CONTRIBUTION, reason: NONWORK_DAYS, employee: 0, employer: 0}
+        UI: {status: NO_CONTRIBUTION, reason: NONWORK_DAYS, employee: 0, employer: 0}
+        OA_OD: {status: NO_CONTRIBUTION, reason: NONWORK_DAYS, employee: 0, employer: 0}
+      totals: {employeeInsurance: 0, employerInsurance: 0}
+      absent: [SI_EE, HI_EE, UI_EE, SI_ER, OA_OD_ER]
+
+  - id: INS-028
+    title: "Leaver on 12 January, no timesheet: 13 days not employed, full month due"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - "[verify-legal] BRD 04 §5.5: no SI/HI/UI with >= 14 working days without work and pay; maternity months exempt"
+    tags: [INSURANCE, "14_DAYS", LEAVER]
+    derivation: |
+      employed working days 1-12/01 = 8; not employed 13 < 14 -> contributions on 21,000,000
+      SI: 21,000,000 x 8% = 1,680,000 (ee), x 17% = 3,570,000 (er)
+      HI: 21,000,000 x 1.5% = 315,000 (ee), x 3% = 630,000 (er)
+      UI: 21,000,000 x 1% = 210,000 (ee), x 1% = 210,000 (er)
+      OA_OD: 21,000,000 x 0.5% = 105,000 (er)
+    input:
+      employee: {endDate: 2027-01-12}
+      salaries: [{basis: GROSS, base: 21000000}]
+    expect:
+      contributions:
+        SI: {status: CONTRIBUTE, basis: 21000000, employer: 3570000, employee: 1680000}
+        HI: {status: CONTRIBUTE, basis: 21000000, employer: 630000, employee: 315000}
+        UI: {status: CONTRIBUTE, basis: 21000000, employer: 210000, employee: 210000}
+        OA_OD: {status: CONTRIBUTE, basis: 21000000, employer: 105000}
+      totals: {employeeInsurance: 2205000}
+
+  - id: INS-029
+    title: "Leaver on 11 January, no timesheet: 14 days not employed, nothing due"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - "[verify-legal] BRD 04 §5.5: no SI/HI/UI with >= 14 working days without work and pay; maternity months exempt"
+    tags: [INSURANCE, "14_DAYS", LEAVER]
+    derivation: |
+      employed working days 1-11/01 = 7; 14 days not employed >= 14
+    input:
+      employee: {endDate: 2027-01-11}
+      salaries: [{basis: GROSS, base: 21000000}]
+    expect:
+      contributions:
+        SI: {status: NO_CONTRIBUTION, reason: NONWORK_DAYS, employee: 0, employer: 0}
+        HI: {status: NO_CONTRIBUTION, reason: NONWORK_DAYS, employee: 0, employer: 0}
+        UI: {status: NO_CONTRIBUTION, reason: NONWORK_DAYS, employee: 0, employer: 0}
+        OA_OD: {status: NO_CONTRIBUTION, reason: NONWORK_DAYS, employee: 0, employer: 0}
+      totals: {employeeInsurance: 0, employerInsurance: 0}
+      absent: [SI_EE, HI_EE, UI_EE, SI_ER, OA_OD_ER]

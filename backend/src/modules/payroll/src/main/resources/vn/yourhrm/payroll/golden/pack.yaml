@@ -15,3 +15,7 @@ files:
   - earnings/04-overtime.yaml
   - earnings/05-minimum-wage.yaml
   - earnings/06-allowances.yaml
+  - insurance/01-rates-caps.yaml
+  - insurance/02-fourteen-days-maternity.yaml
+  - insurance/03-eligibility-foreigners-multi.yaml
+  - insurance/04-trade-union.yaml

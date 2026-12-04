@@ -1,0 +1,444 @@
+# US-PAY-117: insurance and trade-union golden scenarios (rates, caps, 14-day rule, maternity, eligibility,
+# foreigners, multi-contract, TNLĐ-BNN rate, KPCĐ and union dues). Expected values are computed by hand from the law and
+# the legal pack of each scenario (all [verify-legal]), never copied from the kernel. Default period January 2027,
+# Monday-Friday (21 standard days), region I. Contributions are rounded HALF_UP to the dong per type.
+# Which contract pays which insurance type (multi-contract rule) is decided by People (decision P13-08): the
+# scenarios give the participation of the employment as People sends it.
+area: INSURANCE
+defaults:
+  consultant_signoff: pending
+  legalPack: brd-2025
+  input:
+    period: {start: 2027-01-01, end: 2027-01-31, stdDays: 21, stdHours: 168}
+scenarios:
+  - id: INS-001
+    title: "Full month 10,000,000: every type at the standard rates"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+    tags: [INSURANCE, RATES]
+    derivation: |
+      SI: 10,000,000 x 8% = 800,000 (ee), x 17% = 1,700,000 (er)
+      HI: 10,000,000 x 1.5% = 150,000 (ee), x 3% = 300,000 (er)
+      UI: 10,000,000 x 1% = 100,000 (ee), x 1% = 100,000 (er)
+      OA_OD: 10,000,000 x 0.5% = 50,000 (er)
+      employee total 1,050,000
+    input:
+      salaries: [{basis: GROSS, base: 10000000}]
+    expect:
+      contributions:
+        SI: {status: CONTRIBUTE, basis: 10000000, employer: 1700000, employee: 800000}
+        HI: {status: CONTRIBUTE, basis: 10000000, employer: 300000, employee: 150000}
+        UI: {status: CONTRIBUTE, basis: 10000000, employer: 100000, employee: 100000}
+        OA_OD: {status: CONTRIBUTE, basis: 10000000, employer: 50000}
+      lines: {SI_EE: 800000, SI_ER: 1700000, HI_EE: 150000, HI_ER: 300000, UI_EE: 100000, UI_ER: 100000, OA_OD_ER: 50000}
+      totals: {employeeInsurance: 1050000}
+
+  - id: INS-002
+    title: "Declared SI salary 12,000,000 below the agreed 20,000,000 is the basis"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - BR-PAY-041
+    tags: [INSURANCE, DECLARED]
+    derivation: |
+      declared SI salary 12,000,000 (BR-PAY-041)
+      SI: 12,000,000 x 8% = 960,000 (ee), x 17% = 2,040,000 (er)
+      HI: 12,000,000 x 1.5% = 180,000 (ee), x 3% = 360,000 (er)
+      UI: 12,000,000 x 1% = 120,000 (ee), x 1% = 120,000 (er)
+      OA_OD: 12,000,000 x 0.5% = 60,000 (er)
+      employee total 1,260,000
+    input:
+      salaries: [{basis: GROSS, base: 20000000, siSalary: 12000000}]
+    expect:
+      contributions:
+        SI: {status: CONTRIBUTE, basis: 12000000, employer: 2040000, employee: 960000}
+        HI: {status: CONTRIBUTE, basis: 12000000, employer: 360000, employee: 180000}
+        UI: {status: CONTRIBUTE, basis: 12000000, employer: 120000, employee: 120000}
+        OA_OD: {status: CONTRIBUTE, basis: 12000000, employer: 60000}
+      lines: {SI_EE: 960000, SI_ER: 2040000, HI_EE: 180000, HI_ER: 360000, UI_EE: 120000, UI_ER: 120000, OA_OD_ER: 60000}
+      totals: {employeeInsurance: 1260000}
+
+  - id: INS-003
+    title: "Basis exactly at the SI/HI cap 46,800,000"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+    tags: [INSURANCE, CAP]
+    derivation: |
+      SI: 46,800,000 x 8% = 3,744,000 (ee), x 17% = 7,956,000 (er)
+      HI: 46,800,000 x 1.5% = 702,000 (ee), x 3% = 1,404,000 (er)
+      UI: 46,800,000 x 1% = 468,000 (ee), x 1% = 468,000 (er)
+      OA_OD: 46,800,000 x 0.5% = 234,000 (er)
+      employee total 4,914,000
+    input:
+      salaries: [{basis: GROSS, base: 46800000}]
+    expect:
+      contributions:
+        SI: {status: CONTRIBUTE, basis: 46800000, employer: 7956000, employee: 3744000}
+        HI: {status: CONTRIBUTE, basis: 46800000, employer: 1404000, employee: 702000}
+        UI: {status: CONTRIBUTE, basis: 46800000, employer: 468000, employee: 468000}
+        OA_OD: {status: CONTRIBUTE, basis: 46800000, employer: 234000}
+      lines: {SI_EE: 3744000, SI_ER: 7956000, HI_EE: 702000, HI_ER: 1404000, UI_EE: 468000, UI_ER: 468000, OA_OD_ER: 234000}
+      totals: {employeeInsurance: 4914000}
+
+  - id: INS-004
+    title: "One dong over the SI/HI cap: SI/HI capped, UI not"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+    tags: [INSURANCE, CAP]
+    derivation: |
+      SI: 46,800,000 (cap 46,800,000) x 8% = 3,744,000 (ee), x 17% = 7,956,000 (er)
+      HI: 46,800,000 (cap 46,800,000) x 1.5% = 702,000 (ee), x 3% = 1,404,000 (er)
+      UI: 46,800,001 x 1% = 468,000 (ee), x 1% = 468,000 (er)
+      OA_OD: 46,800,000 (cap 46,800,000) x 0.5% = 234,000 (er)
+      employee total 4,914,000
+    input:
+      salaries: [{basis: GROSS, base: 46800001}]
+    expect:
+      contributions:
+        SI: {status: CONTRIBUTE, basis: 46800000, employer: 7956000, employee: 3744000}
+        HI: {status: CONTRIBUTE, basis: 46800000, employer: 1404000, employee: 702000}
+        UI: {status: CONTRIBUTE, basis: 46800001, employer: 468000, employee: 468000}
+        OA_OD: {status: CONTRIBUTE, basis: 46800000, employer: 234000}
+      lines: {SI_EE: 3744000, SI_ER: 7956000, HI_EE: 702000, HI_ER: 1404000, UI_EE: 468000, UI_ER: 468000, OA_OD_ER: 234000}
+      totals: {employeeInsurance: 4914000}
+
+  - id: INS-005
+    title: "Salary 60,000,000: SI/HI/TNLĐ-BNN at the cap, UI on the salary"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+    tags: [INSURANCE, CAP]
+    derivation: |
+      SI: 46,800,000 (cap 46,800,000) x 8% = 3,744,000 (ee), x 17% = 7,956,000 (er)
+      HI: 46,800,000 (cap 46,800,000) x 1.5% = 702,000 (ee), x 3% = 1,404,000 (er)
+      UI: 60,000,000 x 1% = 600,000 (ee), x 1% = 600,000 (er)
+      OA_OD: 46,800,000 (cap 46,800,000) x 0.5% = 234,000 (er)
+      employee total 5,046,000
+    input:
+      salaries: [{basis: GROSS, base: 60000000}]
+    expect:
+      contributions:
+        SI: {status: CONTRIBUTE, basis: 46800000, employer: 7956000, employee: 3744000}
+        HI: {status: CONTRIBUTE, basis: 46800000, employer: 1404000, employee: 702000}
+        UI: {status: CONTRIBUTE, basis: 60000000, employer: 600000, employee: 600000}
+        OA_OD: {status: CONTRIBUTE, basis: 46800000, employer: 234000}
+      lines: {SI_EE: 3744000, SI_ER: 7956000, HI_EE: 702000, HI_ER: 1404000, UI_EE: 600000, UI_ER: 600000, OA_OD_ER: 234000}
+      totals: {employeeInsurance: 5046000}
+
+  - id: INS-006
+    title: "Salary 100,000,000 in region I: UI capped at 20 x 4,960,000 = 99,200,000"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+    tags: [INSURANCE, CAP, UI]
+    derivation: |
+      SI: 46,800,000 (cap 46,800,000) x 8% = 3,744,000 (ee), x 17% = 7,956,000 (er)
+      HI: 46,800,000 (cap 46,800,000) x 1.5% = 702,000 (ee), x 3% = 1,404,000 (er)
+      UI: 99,200,000 (cap 99,200,000) x 1% = 992,000 (ee), x 1% = 992,000 (er)
+      OA_OD: 46,800,000 (cap 46,800,000) x 0.5% = 234,000 (er)
+      employee total 5,438,000
+    input:
+      salaries: [{basis: GROSS, base: 100000000}]
+    expect:
+      contributions:
+        SI: {status: CONTRIBUTE, basis: 46800000, employer: 7956000, employee: 3744000}
+        HI: {status: CONTRIBUTE, basis: 46800000, employer: 1404000, employee: 702000}
+        UI: {status: CONTRIBUTE, basis: 99200000, employer: 992000, employee: 992000}
+        OA_OD: {status: CONTRIBUTE, basis: 46800000, employer: 234000}
+      lines: {SI_EE: 3744000, SI_ER: 7956000, HI_EE: 702000, HI_ER: 1404000, UI_EE: 992000, UI_ER: 992000, OA_OD_ER: 234000}
+      totals: {employeeInsurance: 5438000}
+
+  - id: INS-007
+    title: "Region II: UI cap 20 x 4,410,000 = 88,200,000"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+    tags: [INSURANCE, CAP, UI]
+    derivation: |
+      SI: 46,800,000 (cap 46,800,000) x 8% = 3,744,000 (ee), x 17% = 7,956,000 (er)
+      HI: 46,800,000 (cap 46,800,000) x 1.5% = 702,000 (ee), x 3% = 1,404,000 (er)
+      UI: 88,200,000 (cap 88,200,000) x 1% = 882,000 (ee), x 1% = 882,000 (er)
+      OA_OD: 46,800,000 (cap 46,800,000) x 0.5% = 234,000 (er)
+      employee total 5,328,000
+    input:
+      employee: {region: II}
+      salaries: [{basis: GROSS, base: 100000000}]
+    expect:
+      contributions:
+        SI: {status: CONTRIBUTE, basis: 46800000, employer: 7956000, employee: 3744000}
+        HI: {status: CONTRIBUTE, basis: 46800000, employer: 1404000, employee: 702000}
+        UI: {status: CONTRIBUTE, basis: 88200000, employer: 882000, employee: 882000}
+        OA_OD: {status: CONTRIBUTE, basis: 46800000, employer: 234000}
+      lines: {SI_EE: 3744000, SI_ER: 7956000, HI_EE: 702000, HI_ER: 1404000, UI_EE: 882000, UI_ER: 882000, OA_OD_ER: 234000}
+      totals: {employeeInsurance: 5328000}
+
+  - id: INS-008
+    title: "Region IV: UI cap 20 x 3,450,000 = 69,000,000"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+    tags: [INSURANCE, CAP, UI]
+    derivation: |
+      SI: 46,800,000 (cap 46,800,000) x 8% = 3,744,000 (ee), x 17% = 7,956,000 (er)
+      HI: 46,800,000 (cap 46,800,000) x 1.5% = 702,000 (ee), x 3% = 1,404,000 (er)
+      UI: 69,000,000 (cap 69,000,000) x 1% = 690,000 (ee), x 1% = 690,000 (er)
+      OA_OD: 46,800,000 (cap 46,800,000) x 0.5% = 234,000 (er)
+      employee total 5,136,000
+    input:
+      employee: {region: IV}
+      salaries: [{basis: GROSS, base: 70000000}]
+    expect:
+      contributions:
+        SI: {status: CONTRIBUTE, basis: 46800000, employer: 7956000, employee: 3744000}
+        HI: {status: CONTRIBUTE, basis: 46800000, employer: 1404000, employee: 702000}
+        UI: {status: CONTRIBUTE, basis: 69000000, employer: 690000, employee: 690000}
+        OA_OD: {status: CONTRIBUTE, basis: 46800000, employer: 234000}
+      lines: {SI_EE: 3744000, SI_ER: 7956000, HI_EE: 702000, HI_ER: 1404000, UI_EE: 690000, UI_ER: 690000, OA_OD_ER: 234000}
+      totals: {employeeInsurance: 5136000}
+
+  - id: INS-009
+    title: "2026 pack region I: UI cap 20 x 5,310,000 = 106,200,000"
+    legalPack: brd-2026
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - "[verify-legal] Q2: reference level 2026 kept at 2,340,000"
+    tags: [INSURANCE, CAP, UI, "2026"]
+    derivation: |
+      SI: 46,800,000 (cap 46,800,000) x 8% = 3,744,000 (ee), x 17% = 7,956,000 (er)
+      HI: 46,800,000 (cap 46,800,000) x 1.5% = 702,000 (ee), x 3% = 1,404,000 (er)
+      UI: 106,200,000 (cap 106,200,000) x 1% = 1,062,000 (ee), x 1% = 1,062,000 (er)
+      OA_OD: 46,800,000 (cap 46,800,000) x 0.5% = 234,000 (er)
+      employee total 5,508,000
+    input:
+      period: {start: 2026-03-01, end: 2026-03-31, stdDays: 22, stdHours: 176}
+      salaries: [{basis: GROSS, base: 110000000}]
+    expect:
+      contributions:
+        SI: {status: CONTRIBUTE, basis: 46800000, employer: 7956000, employee: 3744000}
+        HI: {status: CONTRIBUTE, basis: 46800000, employer: 1404000, employee: 702000}
+        UI: {status: CONTRIBUTE, basis: 106200000, employer: 1062000, employee: 1062000}
+        OA_OD: {status: CONTRIBUTE, basis: 46800000, employer: 234000}
+      lines: {SI_EE: 3744000, SI_ER: 7956000, HI_EE: 702000, HI_ER: 1404000, UI_EE: 1062000, UI_ER: 1062000, OA_OD_ER: 234000}
+      totals: {employeeInsurance: 5508000}
+
+  - id: INS-010
+    title: "Declared 4,000,000 under the region I minimum is raised to 4,960,000"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - BR-PAY-041
+    tags: [INSURANCE, MINIMUM]
+    derivation: |
+      declared 4,000,000 < regional minimum 4,960,000 -> 4,960,000
+      SI: 4,960,000 x 8% = 396,800 (ee), x 17% = 843,200 (er)
+      HI: 4,960,000 x 1.5% = 74,400 (ee), x 3% = 148,800 (er)
+      UI: 4,960,000 x 1% = 49,600 (ee), x 1% = 49,600 (er)
+      OA_OD: 4,960,000 x 0.5% = 24,800 (er)
+      employee total 520,800
+    input:
+      salaries: [{basis: GROSS, base: 5000000, siSalary: 4000000}]
+    expect:
+      contributions:
+        SI: {status: CONTRIBUTE, basis: 4960000, employer: 843200, employee: 396800}
+        HI: {status: CONTRIBUTE, basis: 4960000, employer: 148800, employee: 74400}
+        UI: {status: CONTRIBUTE, basis: 4960000, employer: 49600, employee: 49600}
+        OA_OD: {status: CONTRIBUTE, basis: 4960000, employer: 24800}
+      lines: {SI_EE: 396800, SI_ER: 843200, HI_EE: 74400, HI_ER: 148800, UI_EE: 49600, UI_ER: 49600, OA_OD_ER: 24800}
+      totals: {employeeInsurance: 520800}
+      exceptions: [si-basis-raised-to-minimum]
+
+  - id: INS-011
+    title: "Region III declared 3,500,000 raised to 3,860,000"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+    tags: [INSURANCE, MINIMUM]
+    derivation: |
+      declared 3,500,000 < regional minimum 3,860,000 -> 3,860,000
+      SI: 3,860,000 x 8% = 308,800 (ee), x 17% = 656,200 (er)
+      HI: 3,860,000 x 1.5% = 57,900 (ee), x 3% = 115,800 (er)
+      UI: 3,860,000 x 1% = 38,600 (ee), x 1% = 38,600 (er)
+      OA_OD: 3,860,000 x 0.5% = 19,300 (er)
+      employee total 405,300
+    input:
+      employee: {region: III}
+      salaries: [{basis: GROSS, base: 4000000, siSalary: 3500000}]
+    expect:
+      contributions:
+        SI: {status: CONTRIBUTE, basis: 3860000, employer: 656200, employee: 308800}
+        HI: {status: CONTRIBUTE, basis: 3860000, employer: 115800, employee: 57900}
+        UI: {status: CONTRIBUTE, basis: 3860000, employer: 38600, employee: 38600}
+        OA_OD: {status: CONTRIBUTE, basis: 3860000, employer: 19300}
+      lines: {SI_EE: 308800, SI_ER: 656200, HI_EE: 57900, HI_ER: 115800, UI_EE: 38600, UI_ER: 38600, OA_OD_ER: 19300}
+      totals: {employeeInsurance: 405300}
+      exceptions: [si-basis-raised-to-minimum]
+
+  - id: INS-012
+    title: "Joiner on 18 January: SI on the full declared salary, never prorated"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - BR-PAY-042
+    tags: [INSURANCE, JOINER]
+    derivation: |
+      paid 10/21 of the salary but the SI basis is the declared salary (BR-PAY-042); 11 days not employed < 14
+      SI: 21,000,000 x 8% = 1,680,000 (ee), x 17% = 3,570,000 (er)
+      HI: 21,000,000 x 1.5% = 315,000 (ee), x 3% = 630,000 (er)
+      UI: 21,000,000 x 1% = 210,000 (ee), x 1% = 210,000 (er)
+      OA_OD: 21,000,000 x 0.5% = 105,000 (er)
+      employee total 2,205,000
+    input:
+      employee: {hireDate: 2027-01-18}
+      salaries: [{basis: GROSS, base: 21000000, from: 2027-01-18}]
+    expect:
+      contributions:
+        SI: {status: CONTRIBUTE, basis: 21000000, employer: 3570000, employee: 1680000}
+        HI: {status: CONTRIBUTE, basis: 21000000, employer: 630000, employee: 315000}
+        UI: {status: CONTRIBUTE, basis: 21000000, employer: 210000, employee: 210000}
+        OA_OD: {status: CONTRIBUTE, basis: 21000000, employer: 105000}
+      lines: {SI_EE: 1680000, SI_ER: 3570000, HI_EE: 315000, HI_ER: 630000, UI_EE: 210000, UI_ER: 210000, OA_OD_ER: 105000}
+      totals: {employeeInsurance: 2205000}
+
+  - id: INS-013
+    title: Bonus and OT do not enter the SI basis
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+    tags: [INSURANCE, BASIS]
+    derivation: |
+      OT 1,500,000 and BONUS 10,000,000 paid; SI basis = declared 15,000,000
+      SI: 15,000,000 x 8% = 1,200,000 (ee), x 17% = 2,550,000 (er)
+      HI: 15,000,000 x 1.5% = 225,000 (ee), x 3% = 450,000 (er)
+      UI: 15,000,000 x 1% = 150,000 (ee), x 1% = 150,000 (er)
+      OA_OD: 15,000,000 x 0.5% = 75,000 (er)
+      employee total 1,575,000
+    input:
+      salaries: [{basis: GROSS, base: 16800000, siSalary: 15000000}]
+      attendance: [{category: WORKED_DAYS, qty: 21}, {category: OT_HOURS.OT-WD, qty: 10}]
+      inputs: [{code: BONUS, amount: 10000000}]
+      components: [{code: BONUS, type: EARNING, method: MANUAL}]
+    expect:
+      contributions:
+        SI: {status: CONTRIBUTE, basis: 15000000, employer: 2550000, employee: 1200000}
+        HI: {status: CONTRIBUTE, basis: 15000000, employer: 450000, employee: 225000}
+        UI: {status: CONTRIBUTE, basis: 15000000, employer: 150000, employee: 150000}
+        OA_OD: {status: CONTRIBUTE, basis: 15000000, employer: 75000}
+      lines: {SI_EE: 1200000, SI_ER: 2550000, HI_EE: 225000, HI_ER: 450000, UI_EE: 150000, UI_ER: 150000, OA_OD_ER: 75000}
+      totals: {employeeInsurance: 1575000}
+
+  - id: INS-014
+    title: "Approved TNLĐ-BNN rate 0.3%"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - BR-PAY-045
+    tags: [INSURANCE, OA_OD]
+    derivation: |
+      the legal entity has an approved 0.3% decision, allowed by the pack [0.5, 0.3]
+      SI: 20,000,000 x 8% = 1,600,000 (ee), x 17% = 3,400,000 (er)
+      HI: 20,000,000 x 1.5% = 300,000 (ee), x 3% = 600,000 (er)
+      UI: 20,000,000 x 1% = 200,000 (ee), x 1% = 200,000 (er)
+      OA_OD: 20,000,000 x 0.3% = 60,000 (er)
+      employee total 2,100,000
+    input:
+      employee: {oaOdRatePct: "0.3"}
+      salaries: [{basis: GROSS, base: 20000000}]
+    expect:
+      contributions:
+        SI: {status: CONTRIBUTE, basis: 20000000, employer: 3400000, employee: 1600000}
+        HI: {status: CONTRIBUTE, basis: 20000000, employer: 600000, employee: 300000}
+        UI: {status: CONTRIBUTE, basis: 20000000, employer: 200000, employee: 200000}
+        OA_OD: {status: CONTRIBUTE, basis: 20000000, employer: 60000}
+      lines: {SI_EE: 1600000, SI_ER: 3400000, HI_EE: 300000, HI_ER: 600000, UI_EE: 200000, UI_ER: 200000, OA_OD_ER: 60000}
+      totals: {employeeInsurance: 2100000}
+
+  - id: INS-015
+    title: "TNLĐ-BNN rate 0.4% is not allowed by the pack: standard 0.5% and a warning"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - BR-PAY-045
+    tags: [INSURANCE, OA_OD]
+    derivation: |
+      0.4 is not in the allowed list [0.5, 0.3] -> standard 0.5%
+      SI: 20,000,000 x 8% = 1,600,000 (ee), x 17% = 3,400,000 (er)
+      HI: 20,000,000 x 1.5% = 300,000 (ee), x 3% = 600,000 (er)
+      UI: 20,000,000 x 1% = 200,000 (ee), x 1% = 200,000 (er)
+      OA_OD: 20,000,000 x 0.5% = 100,000 (er)
+      employee total 2,100,000
+    input:
+      employee: {oaOdRatePct: "0.4"}
+      salaries: [{basis: GROSS, base: 20000000}]
+    expect:
+      contributions:
+        SI: {status: CONTRIBUTE, basis: 20000000, employer: 3400000, employee: 1600000}
+        HI: {status: CONTRIBUTE, basis: 20000000, employer: 600000, employee: 300000}
+        UI: {status: CONTRIBUTE, basis: 20000000, employer: 200000, employee: 200000}
+        OA_OD: {status: CONTRIBUTE, basis: 20000000, employer: 100000}
+      lines: {SI_EE: 1600000, SI_ER: 3400000, HI_EE: 300000, HI_ER: 600000, UI_EE: 200000, UI_ER: 200000, OA_OD_ER: 100000}
+      totals: {employeeInsurance: 2100000}
+      exceptions: [oa-od-rate-not-allowed]
+
+  - id: INS-016
+    title: "HALF_UP rounding per type on 10,000,033"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+    tags: [INSURANCE, ROUNDING]
+    derivation: |
+      each amount = basis x rate, HALF_UP to the dong: e.g. 10,000,033 x 8% = 800,002.64 -> 800,003; x 1.5% = 150,000.495 -> 150,000
+      SI: 10,000,033 x 8% = 800,003 (ee), x 17% = 1,700,006 (er)
+      HI: 10,000,033 x 1.5% = 150,000 (ee), x 3% = 300,001 (er)
+      UI: 10,000,033 x 1% = 100,000 (ee), x 1% = 100,000 (er)
+      OA_OD: 10,000,033 x 0.5% = 50,000 (er)
+      employee total 1,050,003
+    input:
+      salaries: [{basis: GROSS, base: 10000033}]
+    expect:
+      contributions:
+        SI: {status: CONTRIBUTE, basis: 10000033, employer: 1700006, employee: 800003}
+        HI: {status: CONTRIBUTE, basis: 10000033, employer: 300001, employee: 150000}
+        UI: {status: CONTRIBUTE, basis: 10000033, employer: 100000, employee: 100000}
+        OA_OD: {status: CONTRIBUTE, basis: 10000033, employer: 50000}
+      lines: {SI_EE: 800003, SI_ER: 1700006, HI_EE: 150000, HI_ER: 300001, UI_EE: 100000, UI_ER: 100000, OA_OD_ER: 50000}
+      totals: {employeeInsurance: 1050003}
+
+  - id: INS-017
+    title: "Raise on 18 January: SI on the salary in force at the end of the month"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - BR-PAY-042
+    tags: [INSURANCE, SEGMENTS]
+    derivation: |
+      20,000,000 until 17/01, 24,000,000 from 18/01 -> SI basis 24,000,000 (BR-PAY-042: change in the month)
+      SI: 24,000,000 x 8% = 1,920,000 (ee), x 17% = 4,080,000 (er)
+      HI: 24,000,000 x 1.5% = 360,000 (ee), x 3% = 720,000 (er)
+      UI: 24,000,000 x 1% = 240,000 (ee), x 1% = 240,000 (er)
+      OA_OD: 24,000,000 x 0.5% = 120,000 (er)
+      employee total 2,520,000
+    input:
+      salaries: [{basis: GROSS, base: 20000000, to: 2027-01-18}, {basis: GROSS, base: 24000000, from: 2027-01-18}]
+    expect:
+      contributions:
+        SI: {status: CONTRIBUTE, basis: 24000000, employer: 4080000, employee: 1920000}
+        HI: {status: CONTRIBUTE, basis: 24000000, employer: 720000, employee: 360000}
+        UI: {status: CONTRIBUTE, basis: 24000000, employer: 240000, employee: 240000}
+        OA_OD: {status: CONTRIBUTE, basis: 24000000, employer: 120000}
+      lines: {SI_EE: 1920000, SI_ER: 4080000, HI_EE: 360000, HI_ER: 720000, UI_EE: 240000, UI_ER: 240000, OA_OD_ER: 120000}
+      totals: {employeeInsurance: 2520000}
+
+  - id: INS-018
+    title: SI basis = base + contract allowance declared in SI + structure line flagged SI
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - BR-PAY-041
+    tags: [INSURANCE, BASIS]
+    derivation: |
+      15,000,000 + RESP 2,000,000 (in SI) + TOXIC 1,000,000 (flag) = 18,000,000; MEAL not in SI
+      SI: 18,000,000 x 8% = 1,440,000 (ee), x 17% = 3,060,000 (er)
+      HI: 18,000,000 x 1.5% = 270,000 (ee), x 3% = 540,000 (er)
+      UI: 18,000,000 x 1% = 180,000 (ee), x 1% = 180,000 (er)
+      OA_OD: 18,000,000 x 0.5% = 90,000 (er)
+      employee total 1,890,000
+    input:
+      salaries: [{basis: GROSS, base: 15000000, allowances: [{code: RESP, amount: 2000000, inSi: true}]}]
+      components:
+        - {code: RESP, contractAllowance: true}
+        - {code: TOXIC, amount: 1000000, bases: [si]}
+        - {code: MEAL, amount: 730000}
+    expect:
+      contributions:
+        SI: {status: CONTRIBUTE, basis: 18000000, employer: 3060000, employee: 1440000}
+        HI: {status: CONTRIBUTE, basis: 18000000, employer: 540000, employee: 270000}
+        UI: {status: CONTRIBUTE, basis: 18000000, employer: 180000, employee: 180000}
+        OA_OD: {status: CONTRIBUTE, basis: 18000000, employer: 90000}
+      lines: {SI_EE: 1440000, SI_ER: 3060000, HI_EE: 270000, HI_ER: 540000, UI_EE: 180000, UI_ER: 180000, OA_OD_ER: 90000}
+      totals: {employeeInsurance: 1890000}

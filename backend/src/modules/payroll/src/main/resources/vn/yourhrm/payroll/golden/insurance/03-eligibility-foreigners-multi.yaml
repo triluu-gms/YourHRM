@@ -1,0 +1,207 @@
+# US-PAY-117: insurance and trade-union golden scenarios (rates, caps, 14-day rule, maternity, eligibility,
+# foreigners, multi-contract, TNLĐ-BNN rate, KPCĐ and union dues). Expected values are computed by hand from the law and
+# the legal pack of each scenario (all [verify-legal]), never copied from the kernel. Default period January 2027,
+# Monday-Friday (21 standard days), region I. Contributions are rounded HALF_UP to the dong per type.
+# Which contract pays which insurance type (multi-contract rule) is decided by People (decision P13-08): the
+# scenarios give the participation of the employment as People sends it.
+area: INSURANCE
+defaults:
+  consultant_signoff: pending
+  legalPack: brd-2025
+  input:
+    period: {start: 2027-01-01, end: 2027-01-31, stdDays: 21, stdHours: 168}
+scenarios:
+  - id: INS-030
+    title: "Working pensioner: only TNLĐ-BNN (employer)"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - BR-PAY-044
+    tags: [INSURANCE, ELIGIBILITY, PENSIONER]
+    derivation: |
+      People: pensioner -> no SI/HI/UI participation, TNLĐ-BNN still due [verify-legal]
+      OA_OD: 20,000,000 x 0.5% = 100,000 (er)
+      employee total 0
+      SI: not participating (People participation) -> nothing
+      HI: not participating (People participation) -> nothing
+      UI: not participating (People participation) -> nothing
+    input:
+      employee: {insured: [OA_OD]}
+      salaries: [{basis: GROSS, base: 20000000}]
+    expect:
+      contributions: {OA_OD: {status: CONTRIBUTE, basis: 20000000, employer: 100000}, SI: {status: NOT_PARTICIPATING, employee: 0, employer: 0}, HI: {status: NOT_PARTICIPATING, employee: 0, employer: 0}, UI: {status: NOT_PARTICIPATING, employee: 0, employer: 0}}
+      lines: {OA_OD_ER: 100000}
+      totals: {employeeInsurance: 0}
+
+  - id: INS-031
+    title: "Foreigner with a work permit and a 12-month contract: SI, HI, TNLĐ-BNN but no UI"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - BR-PAY-044
+    tags: [INSURANCE, FOREIGNER]
+    derivation: |
+      BRD 04 §5.1: foreigners pay SI and HI, BHTN does not apply [verify-legal]
+      SI: 40,000,000 x 8% = 3,200,000 (ee), x 17% = 6,800,000 (er)
+      HI: 40,000,000 x 1.5% = 600,000 (ee), x 3% = 1,200,000 (er)
+      OA_OD: 40,000,000 x 0.5% = 200,000 (er)
+      employee total 3,800,000
+      UI: not participating (People participation) -> nothing
+    input:
+      employee: {insured: [SI, HI, OA_OD]}
+      salaries: [{basis: GROSS, base: 40000000}]
+    expect:
+      contributions:
+        SI: {status: CONTRIBUTE, basis: 40000000, employer: 6800000, employee: 3200000}
+        HI: {status: CONTRIBUTE, basis: 40000000, employer: 1200000, employee: 600000}
+        OA_OD: {status: CONTRIBUTE, basis: 40000000, employer: 200000}
+        UI: {status: NOT_PARTICIPATING, employee: 0, employer: 0}
+      lines: {SI_EE: 3200000, SI_ER: 6800000, HI_EE: 600000, HI_ER: 1200000, OA_OD_ER: 200000}
+      totals: {employeeInsurance: 3800000}
+
+  - id: INS-032
+    title: "Foreigner over the cap: SI/HI/TNLĐ-BNN capped, no UI"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+    tags: [INSURANCE, FOREIGNER, CAP]
+    derivation: |
+      SI: 46,800,000 (cap 46,800,000) x 8% = 3,744,000 (ee), x 17% = 7,956,000 (er)
+      HI: 46,800,000 (cap 46,800,000) x 1.5% = 702,000 (ee), x 3% = 1,404,000 (er)
+      OA_OD: 46,800,000 (cap 46,800,000) x 0.5% = 234,000 (er)
+      employee total 4,446,000
+      UI: not participating (People participation) -> nothing
+    input:
+      employee: {insured: [SI, HI, OA_OD]}
+      salaries: [{basis: GROSS, base: 90000000}]
+    expect:
+      contributions:
+        SI: {status: CONTRIBUTE, basis: 46800000, employer: 7956000, employee: 3744000}
+        HI: {status: CONTRIBUTE, basis: 46800000, employer: 1404000, employee: 702000}
+        OA_OD: {status: CONTRIBUTE, basis: 46800000, employer: 234000}
+        UI: {status: NOT_PARTICIPATING, employee: 0, employer: 0}
+      lines: {SI_EE: 3744000, SI_ER: 7956000, HI_EE: 702000, HI_ER: 1404000, OA_OD_ER: 234000}
+      totals: {employeeInsurance: 4446000}
+
+  - id: INS-033
+    title: "Intra-company transferee (exempt foreigner): no insurance at all"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - BR-PAY-044
+    tags: [INSURANCE, FOREIGNER]
+    derivation: |
+      People: exempt (di chuyển nội bộ doanh nghiệp) -> not participating in any type [verify-legal]
+    input:
+      employee: {insured: []}
+      salaries: [{basis: GROSS, base: 30000000}]
+    expect:
+      contributions: {SI: {status: NOT_PARTICIPATING, employee: 0, employer: 0}, HI: {status: NOT_PARTICIPATING, employee: 0, employer: 0}, UI: {status: NOT_PARTICIPATING, employee: 0, employer: 0}, OA_OD: {status: NOT_PARTICIPATING, employee: 0, employer: 0}}
+      totals: {employeeInsurance: 0, employerInsurance: 0}
+      absent: [SI_EE, HI_EE, UI_EE, OA_OD_ER]
+
+  - id: INS-034
+    title: "Contract shorter than one month: not participating"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - BR-PAY-044
+    tags: [INSURANCE, ELIGIBILITY]
+    derivation: |
+      BRD 04 §5.5: compulsory from contracts of 1 month; People sends no participation -> nothing
+    input:
+      employee: {insured: []}
+      salaries: [{basis: GROSS, base: 8000000}]
+    expect:
+      contributions: {SI: {status: NOT_PARTICIPATING, employee: 0, employer: 0}, HI: {status: NOT_PARTICIPATING, employee: 0, employer: 0}, UI: {status: NOT_PARTICIPATING, employee: 0, employer: 0}, OA_OD: {status: NOT_PARTICIPATING, employee: 0, employer: 0}}
+      totals: {employeeInsurance: 0}
+
+  - id: INS-035
+    title: "Second contract (lower salary) under FIRST_CONTRACT/HIGHEST_SALARY: only TNLĐ-BNN"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - BR-PAY-081
+    tags: [INSURANCE, MULTI_CONTRACT]
+    derivation: |
+      People decided (P13-08): SI and UI at the first contract, HI at the highest salary (the other contract), TNLĐ-BNN at each employer [verify-legal R3-03]
+      OA_OD: 10,000,000 x 0.5% = 50,000 (er)
+      employee total 0
+      SI: not participating (People participation) -> nothing
+      HI: not participating (People participation) -> nothing
+      UI: not participating (People participation) -> nothing
+    input:
+      employee: {insured: [OA_OD]}
+      salaries: [{basis: GROSS, base: 10000000}]
+    expect:
+      contributions: {OA_OD: {status: CONTRIBUTE, basis: 10000000, employer: 50000}, SI: {status: NOT_PARTICIPATING, employee: 0, employer: 0}, HI: {status: NOT_PARTICIPATING, employee: 0, employer: 0}, UI: {status: NOT_PARTICIPATING, employee: 0, employer: 0}}
+      lines: {OA_OD_ER: 50000}
+      totals: {employeeInsurance: 0}
+
+  - id: INS-036
+    title: Second contract with the higher salary pays HI there (HIGHEST_SALARY) and TNLĐ-BNN
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - BR-PAY-081
+    tags: [INSURANCE, MULTI_CONTRACT]
+    derivation: |
+      People: HI follows the highest salary -> this contract; SI/UI stay with the first contract
+      HI: 40,000,000 x 1.5% = 600,000 (ee), x 3% = 1,200,000 (er)
+      OA_OD: 40,000,000 x 0.5% = 200,000 (er)
+      employee total 600,000
+      SI: not participating (People participation) -> nothing
+      UI: not participating (People participation) -> nothing
+    input:
+      employee: {insured: [HI, OA_OD]}
+      salaries: [{basis: GROSS, base: 40000000}]
+    expect:
+      contributions:
+        HI: {status: CONTRIBUTE, basis: 40000000, employer: 1200000, employee: 600000}
+        OA_OD: {status: CONTRIBUTE, basis: 40000000, employer: 200000}
+        SI: {status: NOT_PARTICIPATING, employee: 0, employer: 0}
+        UI: {status: NOT_PARTICIPATING, employee: 0, employer: 0}
+      lines: {HI_EE: 600000, HI_ER: 1200000, OA_OD_ER: 200000}
+      totals: {employeeInsurance: 600000}
+
+  - id: INS-037
+    title: First contract of a two-contract person without HI (HI at the other contract)
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - BR-PAY-081
+    tags: [INSURANCE, MULTI_CONTRACT]
+    derivation: |
+      People: SI and UI at this first contract, HI at the other (higher) one
+      SI: 15,000,000 x 8% = 1,200,000 (ee), x 17% = 2,550,000 (er)
+      UI: 15,000,000 x 1% = 150,000 (ee), x 1% = 150,000 (er)
+      OA_OD: 15,000,000 x 0.5% = 75,000 (er)
+      employee total 1,350,000
+      HI: not participating (People participation) -> nothing
+    input:
+      employee: {insured: [SI, UI, OA_OD]}
+      salaries: [{basis: GROSS, base: 15000000}]
+    expect:
+      contributions:
+        SI: {status: CONTRIBUTE, basis: 15000000, employer: 2550000, employee: 1200000}
+        UI: {status: CONTRIBUTE, basis: 15000000, employer: 150000, employee: 150000}
+        OA_OD: {status: CONTRIBUTE, basis: 15000000, employer: 75000}
+        HI: {status: NOT_PARTICIPATING, employee: 0, employer: 0}
+      lines: {SI_EE: 1200000, SI_ER: 2550000, UI_EE: 150000, UI_ER: 150000, OA_OD_ER: 75000}
+      totals: {employeeInsurance: 1350000}
+
+  - id: INS-038
+    title: "EACH_EMPLOYER rule: both contracts pay every type (this one 12,000,000)"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - BR-PAY-081
+    tags: [INSURANCE, MULTI_CONTRACT]
+    derivation: |
+      People: EACH_EMPLOYER -> full participation at this contract
+      SI: 12,000,000 x 8% = 960,000 (ee), x 17% = 2,040,000 (er)
+      HI: 12,000,000 x 1.5% = 180,000 (ee), x 3% = 360,000 (er)
+      UI: 12,000,000 x 1% = 120,000 (ee), x 1% = 120,000 (er)
+      OA_OD: 12,000,000 x 0.5% = 60,000 (er)
+      employee total 1,260,000
+    input:
+      salaries: [{basis: GROSS, base: 12000000}]
+    expect:
+      contributions:
+        SI: {status: CONTRIBUTE, basis: 12000000, employer: 2040000, employee: 960000}
+        HI: {status: CONTRIBUTE, basis: 12000000, employer: 360000, employee: 180000}
+        UI: {status: CONTRIBUTE, basis: 12000000, employer: 120000, employee: 120000}
+        OA_OD: {status: CONTRIBUTE, basis: 12000000, employer: 60000}
+      lines: {SI_EE: 960000, SI_ER: 2040000, HI_EE: 180000, HI_ER: 360000, UI_EE: 120000, UI_ER: 120000, OA_OD_ER: 60000}
+      totals: {employeeInsurance: 1260000}
