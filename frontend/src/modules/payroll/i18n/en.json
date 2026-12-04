@@ -22,7 +22,15 @@
       "simulation": "Payslip simulation",
       "statutoryGroup": "Tax and insurance",
       "siContributions": "SI contribution history",
-      "siDeclarations": "SI declarations"
+      "siDeclarations": "SI declarations",
+      "pitReports": "PIT reports",
+      "pitDeclarations": "PIT returns 05/KK",
+      "pitAuthorisations": "Finalisation authorisations",
+      "pitFinalisation": "PIT finalisation 05/QTT",
+      "pitCommitments": "Commitments 08/CK",
+      "pitResidency": "Residency check",
+      "pitCertificates": "Withholding certificates",
+      "casualIncome": "Casual income"
     }
   }
 }

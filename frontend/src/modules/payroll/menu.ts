@@ -78,6 +78,14 @@ export const payrollMenu: MenuEntry[] = [
     children: [
       { key: 'pay-si-contributions', labelKey: 'nav.pay.siContributions', path: '/payroll/si-contributions', permissions: [P.SI_VIEW] },
       { key: 'pay-si-declarations', labelKey: 'nav.pay.siDeclarations', path: '/payroll/si-declarations', permissions: [P.SI_DECLARATION] },
+      { key: 'pay-pit-reports', labelKey: 'nav.pay.pitReports', path: '/payroll/pit/reports', permissions: [P.PIT_VIEW] },
+      { key: 'pay-pit-declarations', labelKey: 'nav.pay.pitDeclarations', path: '/payroll/pit/declarations', permissions: [P.PIT_DECLARATION] },
+      { key: 'pay-pit-authorisations', labelKey: 'nav.pay.pitAuthorisations', path: '/payroll/pit/authorisations', permissions: [P.PIT_VIEW] },
+      { key: 'pay-pit-finalisation', labelKey: 'nav.pay.pitFinalisation', path: '/payroll/pit/finalisation', permissions: [P.PIT_DECLARATION] },
+      { key: 'pay-pit-commitments', labelKey: 'nav.pay.pitCommitments', path: '/payroll/pit/commitments', permissions: [P.PIT_VIEW] },
+      { key: 'pay-pit-residency', labelKey: 'nav.pay.pitResidency', path: '/payroll/pit/residency', permissions: [P.PIT_VIEW] },
+      { key: 'pay-pit-certificates', labelKey: 'nav.pay.pitCertificates', path: '/payroll/pit/certificates', permissions: [P.PIT_DECLARATION] },
+      { key: 'pay-casual-income', labelKey: 'nav.pay.casualIncome', path: '/payroll/casual-income', permissions: [P.PIT_VIEW] },
     ],
   },
 ];

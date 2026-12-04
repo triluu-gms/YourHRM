@@ -22,7 +22,15 @@
       "simulation": "Mô phỏng phiếu lương",
       "statutoryGroup": "Thuế và bảo hiểm",
       "siContributions": "Lịch sử đóng BHXH",
-      "siDeclarations": "Tờ khai BHXH"
+      "siDeclarations": "Tờ khai BHXH",
+      "pitReports": "Báo cáo thuế TNCN",
+      "pitDeclarations": "Tờ khai 05/KK",
+      "pitAuthorisations": "Ủy quyền quyết toán",
+      "pitFinalisation": "Quyết toán 05/QTT",
+      "pitCommitments": "Cam kết 08/CK",
+      "pitResidency": "Kiểm tra cư trú",
+      "pitCertificates": "Chứng từ khấu trừ thuế",
+      "casualIncome": "Thu nhập vãng lai"
     }
   }
 }
