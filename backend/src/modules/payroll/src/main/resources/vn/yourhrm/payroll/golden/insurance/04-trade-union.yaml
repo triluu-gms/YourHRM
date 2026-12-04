@@ -182,12 +182,11 @@ scenarios:
 
   - id: INS-049
     title: KPCĐ when the legal entity has no grassroots union
-    status: disputed
     refs:
       - "[verify-legal] BRD 04 §5.1: KPCĐ 2% of the SI salary; union dues 1%, at most 10% of the reference level"
       - BR-PAY-046
     tags: [TRADE_UNION]
-    note: BRD Q11 (KPCĐ without a grassroots union) is open; the kernel applies KPCĐ only when Core flags it for the legal entity. Expected value assumes it is due; consultant to confirm.
+    note: "Decision P20-03: KPCĐ is due whether or not the legal entity has a grassroots union (only the 75% kept at the employer differs); Core's KPCĐ flag of the legal entity switches it off at the customer's own risk."
     derivation: |
       Luật Công đoàn 2024: KPCĐ 2% of the SI salary fund is due whether or not a grassroots union exists -> 400,000
     input:

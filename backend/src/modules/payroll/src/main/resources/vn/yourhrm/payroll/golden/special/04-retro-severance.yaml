@@ -46,27 +46,23 @@ scenarios:
       siDelta: 0
 
   - id: RET-003
-    title: "Dependant registered retroactively for January: PIT refund"
+    title: "Dependant registered retroactively for January: no PIT refund in the retro run (settled at year end)"
     target: RETRO
     refs: [US-PAY-085, BR-PAY-060]
     tags: [RETRO, PIT]
-    status: disputed
     note: >-
-      Design choice (decision P14-03): a retro recalculation compares earnings, allowances, contributions and union
-      dues, never PIT; a case caused only by a dependant has no component delta (pitDelta 0) and the family deduction
-      of past months is settled at the annual PIT finalisation [verify-legal]. The derivation's arithmetic is right
-      (January PIT 440,000 with 0 dependants, 125,000 with 1), but the system gives the 315,000 back at year end, not
-      in the retro run. Whether the employer must refund in the month (TT 111/2013, TT 80/2021
-      dependant registration rules) needs the consultant.
+      Decision P14-03 confirmed by P20-04: a retro recalculation never compares PIT; the family deduction of a past
+      month is settled at the annual PIT finalisation (US-PAY-080), so the retro run refunds nothing [verify-legal].
     derivation: |
-      January PIT with 0 dependants 440,000; with 1 dependant: assessable 2,500,000 -> 125,000; delta -315,000 (refund)
+      January PIT with 0 dependants 440,000; with 1 dependant: assessable 2,500,000 -> 125,000; difference 315,000
+      retro run: PIT is not compared (P14-03) -> pitDelta 0; the 315,000 comes back at the annual finalisation
     input:
       originPeriod: {start: 2027-01-01, end: 2027-01-31}
       salary: 20000000
       dependantsBefore: 0
       dependantsNow: 1
     expect:
-      pitDelta: -315000
+      pitDelta: 0
 
   - id: RET-004
     title: "Retro decrease 20,000,000 -> 18,000,000 for January: truy thu"
