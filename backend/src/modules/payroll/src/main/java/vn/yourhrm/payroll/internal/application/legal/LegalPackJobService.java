@@ -45,10 +45,13 @@ public class LegalPackJobService implements PayrollLegalPackJobs {
 
     private final PayDb db;
     private final BusinessClock clock;
+    private final vn.yourhrm.payroll.internal.application.retro.RetroService retroCases;
 
-    public LegalPackJobService(PayDb db, BusinessClock clock) {
+    public LegalPackJobService(PayDb db, BusinessClock clock,
+            vn.yourhrm.payroll.internal.application.retro.RetroService retroCases) {
         this.db = db;
         this.clock = clock;
+        this.retroCases = retroCases;
     }
 
     /** The changed keys the payroll reads. */
@@ -84,8 +87,11 @@ public class LegalPackJobService implements PayrollLegalPackJobs {
                     .param("ids", open.stream().map(AffectedRun::runId).toList()).update();
         }
         List<AffectedRun> retro = affected(tenant, List.of("APPROVED", "PAID", "CLOSED"), from, event.packVersion());
-        log.info("Legal pack {} for payroll: {} relevant key(s) from {}, {} run(s) stale, {} retro candidate(s)",
-                event.packVersion(), keys.size(), from, open.size(), retro.size());
+        // US-PAY-085 (P14-02): the employees of approved REGULAR / FINAL_SETTLEMENT runs become retro cases
+        int cases = retroCases.legalPackChanged(retro.stream().map(AffectedRun::runId).toList(),
+                event.packVersion(), from);
+        log.info("Legal pack {} for payroll: {} relevant key(s) from {}, {} run(s) stale, {} retro candidate(s),"
+                + " {} retro case(s)", event.packVersion(), keys.size(), from, open.size(), retro.size(), cases);
         return new Summary(event.packVersion(), keys, from, open, retro);
     }
 

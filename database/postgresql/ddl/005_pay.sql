@@ -103,6 +103,9 @@
 --   payroll_run.population_filter is Phase 1 for OFFCYCLE / BONUS / CORRECTION runs (the chosen
 --   employees, US-PAY-084; still P2 for REGULAR, BR-PAY-073); payroll_run.enabled_components: the
 --   components an off-cycle / bonus run calculates (decision P14-01).
+--   pay.retro_case: retro work items per employment x origin period (US-PAY-085, P14-02);
+--   retro_item.retro_case_id, causes LEGAL_PACK / CONTRACT / TRANSFER; retro_item DELETE (rewritten
+--   per calculation of the target run, US-PAY-086).
 -- =============================================================================
 
 \set ON_ERROR_STOP on
@@ -1753,6 +1756,45 @@ END $$;
 -- 7. RETRO, SI CONTRIBUTION, PIT WITHHOLDING, YTD BALANCE
 -- =============================================================================
 
+-- v0.11 Retro work items per employment x origin period (US-PAY-085, decision P14-02): a past change
+-- (salary / allowance, dependant, PIT-primary employment, T&A retro delta, legal pack with a past
+-- effective date) detected against an approved REGULAR / FINAL_SETTLEMENT run of the period. The
+-- component deltas (retro_item) are computed when the next open run includes the case (US-PAY-086).
+CREATE TABLE pay.retro_case (
+  tenant_id             uuid NOT NULL,
+  id                    uuid NOT NULL DEFAULT sys.uuid_v7(),
+  employment_id         uuid NOT NULL,                        -- soft hr
+  person_id             uuid NOT NULL,                        -- soft hr
+  legal_entity_id       uuid NOT NULL,
+  origin_run_id         uuid NOT NULL,                        -- the approved run of the period being corrected
+  origin_pay_period_id  uuid NOT NULL,
+  origin_period_month   sys.month_date NOT NULL,
+  causes                text[] NOT NULL,                      -- SALARY | ATTENDANCE | DEPENDANT | PRIMARY_EMPLOYMENT | LEGAL_PACK | CONTRACT | TRANSFER | MANUAL
+  cause_refs            jsonb NOT NULL DEFAULT '[]'::jsonb,   -- [{"cause":..,"ref":..,"at":..}] what was detected
+  status                text NOT NULL DEFAULT 'DETECTED',     -- DETECTED | INCLUDED | PAID | NO_DELTA | CANCELLED
+  target_run_id         uuid,                                 -- the run paying the delta (INCLUDED / PAID / NO_DELTA)
+  detected_at           timestamptz NOT NULL DEFAULT now(),
+  resolved_at           timestamptz,
+  note                  text,
+  created_at            timestamptz NOT NULL DEFAULT now(),
+  created_by            uuid,
+  updated_at            timestamptz NOT NULL DEFAULT now(),
+  updated_by            uuid,
+  version               int NOT NULL DEFAULT 0,
+  CONSTRAINT retro_case_pk PRIMARY KEY (tenant_id, id),
+  CONSTRAINT retro_case_origin_run_fk FOREIGN KEY (tenant_id, origin_run_id) REFERENCES pay.payroll_run (tenant_id, id),
+  CONSTRAINT retro_case_target_run_fk FOREIGN KEY (tenant_id, target_run_id) REFERENCES pay.payroll_run (tenant_id, id),
+  CONSTRAINT retro_case_status_ck CHECK (status IN ('DETECTED','INCLUDED','PAID','NO_DELTA','CANCELLED')),
+  CONSTRAINT retro_case_target_ck CHECK (status NOT IN ('INCLUDED','PAID','NO_DELTA') OR target_run_id IS NOT NULL),
+  CONSTRAINT retro_case_causes_ck CHECK (cardinality(causes) > 0 AND causes <@ ARRAY['SALARY','ATTENDANCE','DEPENDANT',
+    'PRIMARY_EMPLOYMENT','LEGAL_PACK','CONTRACT','TRANSFER','MANUAL']::text[]),
+  CONSTRAINT retro_case_refs_ck CHECK (jsonb_typeof(cause_refs) = 'array')
+);
+CREATE UNIQUE INDEX retro_case_open_uq ON pay.retro_case (tenant_id, origin_run_id, employment_id)
+  WHERE status IN ('DETECTED','INCLUDED');
+CREATE INDEX retro_case_employment_ix ON pay.retro_case (tenant_id, employment_id, origin_period_month);
+CREATE INDEX retro_case_target_ix ON pay.retro_case (tenant_id, target_run_id) WHERE target_run_id IS NOT NULL;
+
 -- Retro differences detected for closed periods (BR-PAY-076; ADR-0009 §8).
 CREATE TABLE pay.retro_item (
   tenant_id             uuid NOT NULL,
@@ -1770,6 +1812,7 @@ CREATE TABLE pay.retro_item (
   delta_si_basis_amount sys.money_amount,
   cause                 text NOT NULL,                        -- SALARY | ATTENDANCE | DEPENDANT | ASSIGNMENT | PRIMARY_EMPLOYMENT | MANUAL
   cause_ref             jsonb,                                -- {"salary_record_id":..,"recorded_at":..} / {"att_retro_delta_id":..}
+  retro_case_id         uuid,                                 -- v0.11 the work item (US-PAY-085/086)
   detected_at           timestamptz NOT NULL DEFAULT now(),
   target_run_id         uuid,
   status                text NOT NULL DEFAULT 'DETECTED',     -- DETECTED | INCLUDED | DEFERRED | CANCELLED | PAID
@@ -1783,12 +1826,17 @@ CREATE TABLE pay.retro_item (
   CONSTRAINT retro_item_target_run_fk FOREIGN KEY (tenant_id, target_run_id) REFERENCES pay.payroll_run (tenant_id, id),
   CONSTRAINT retro_item_component_fk FOREIGN KEY (tenant_id, component_id) REFERENCES pay.salary_component (tenant_id, id),
   CONSTRAINT retro_item_delta_ck CHECK (delta_amount = recalculated_amount - original_amount),
-  CONSTRAINT retro_item_cause_ck CHECK (cause IN ('SALARY','ATTENDANCE','DEPENDANT','ASSIGNMENT','PRIMARY_EMPLOYMENT','MANUAL')),
+  CONSTRAINT retro_item_case_fk FOREIGN KEY (tenant_id, retro_case_id) REFERENCES pay.retro_case (tenant_id, id),
+  CONSTRAINT retro_item_cause_ck CHECK (cause IN ('SALARY','ATTENDANCE','DEPENDANT','ASSIGNMENT','PRIMARY_EMPLOYMENT',
+    'LEGAL_PACK','CONTRACT','TRANSFER','MANUAL')),
   CONSTRAINT retro_item_status_ck CHECK (status IN ('DETECTED','INCLUDED','DEFERRED','CANCELLED','PAID')),
   CONSTRAINT retro_item_target_ck CHECK (status NOT IN ('INCLUDED','PAID') OR target_run_id IS NOT NULL)
 );
 CREATE INDEX retro_item_employment_ix ON pay.retro_item (tenant_id, employment_id, origin_period_month);
 CREATE INDEX retro_item_open_ix ON pay.retro_item (tenant_id, status) WHERE status IN ('DETECTED','DEFERRED');
+CREATE INDEX retro_item_case_ix ON pay.retro_item (tenant_id, retro_case_id) WHERE retro_case_id IS NOT NULL;
+CREATE INDEX retro_item_target_ix ON pay.retro_item (tenant_id, target_run_id) WHERE target_run_id IS NOT NULL;
+
 
 -- SI contribution history (review H4, M10): ONE row per employment x contribution_month x
 -- insurance_type (SI = BHXH, HI = BHYT, UI = BHTN, OA_OD = TNLĐ-BNN, TU = trade union:
@@ -2977,7 +3025,7 @@ BEGIN
     'pay.run_config_snapshot','pay.payroll_run','pay.run_attendance_version','pay.run_input_snapshot',
     'pay.run_employee','pay.result_line','pay.run_unlock','pay.run_result_history','pay.result_archive',
     'pay.run_calc_change','pay.run_unlock_request',
-    'pay.retro_item','pay.si_contribution','pay.pit_withholding','pay.ytd_balance',
+    'pay.retro_case','pay.retro_item','pay.si_contribution','pay.pit_withholding','pay.ytd_balance',
     'pay.casual_payee','pay.pit_commitment','pay.casual_payment',
     'pay.si_declaration','pay.si_declaration_line','pay.pit_declaration','pay.pit_declaration_line',
     'pay.pit_finalisation','pay.pit_finalisation_line','pay.pit_finalisation_auth',
@@ -3005,7 +3053,7 @@ BEGIN
     'pay.lookup_table','pay.lookup_table_version',
     'pay.salary_structure','pay.structure_line','pay.pay_scale','pay.pay_scale_step','pay.grade_band',
     'pay.employee_pay_profile','pay.residency_check','pay.input_batch','pay.variable_input',
-    'pay.payroll_run','pay.run_attendance_version','pay.run_unlock_request','pay.retro_item','pay.si_contribution',
+    'pay.payroll_run','pay.run_attendance_version','pay.run_unlock_request','pay.retro_case','pay.retro_item','pay.si_contribution',
     'pay.casual_payee','pay.pit_commitment','pay.casual_payment',
     'pay.si_declaration','pay.pit_declaration','pay.pit_finalisation','pay.pit_finalisation_auth',
     'pay.pit_certificate_series','pay.pit_certificate',
@@ -3025,7 +3073,7 @@ BEGIN
     'pay.lookup_table','pay.lookup_table_version','pay.lookup_row',
     'pay.salary_structure','pay.structure_line','pay.pay_scale','pay.pay_scale_step','pay.grade_band',
     'pay.employee_pay_profile','pay.input_batch','pay.variable_input','pay.payroll_run',
-    'pay.run_attendance_version','pay.run_unlock','pay.run_unlock_request','pay.retro_item','pay.si_contribution','pay.ytd_balance',
+    'pay.run_attendance_version','pay.run_unlock','pay.run_unlock_request','pay.retro_case','pay.retro_item','pay.si_contribution','pay.ytd_balance',
     'pay.casual_payee','pay.pit_commitment','pay.casual_payment',
     'pay.si_declaration','pay.pit_declaration','pay.pit_finalisation','pay.pit_finalisation_auth','pay.pit_certificate',
     'pay.loan','pay.loan_schedule','pay.loan_transaction','pay.deduction_order','pay.deduction_recovery',
@@ -3160,7 +3208,7 @@ GRANT SELECT, INSERT, UPDATE ON
   pay.ext_att_result, pay.residency_check,
   pay.input_batch, pay.variable_input,
   pay.payroll_run, pay.run_attendance_version, pay.run_employee, pay.result_line, pay.run_unlock_request,
-  pay.retro_item, pay.si_contribution, pay.pit_withholding,
+  pay.retro_case, pay.retro_item, pay.si_contribution, pay.pit_withholding,
   pay.casual_payee, pay.pit_commitment, pay.casual_payment,
   pay.si_declaration, pay.pit_declaration, pay.pit_finalisation, pay.pit_finalisation_auth,
   pay.pit_certificate_series,
@@ -3195,7 +3243,7 @@ GRANT DELETE ON
   pay.ext_hr_salary, pay.ext_hr_bank_split, pay.ext_hr_dependant_count, pay.ext_hr_insurance_participation,
   pay.ext_hr_dependant_claim, pay.ext_hr_presence_period, pay.ext_att_result, pay.formula_version, pay.component_version, pay.lookup_table_version, pay.lookup_row,
   pay.payroll_run, pay.run_attendance_version, pay.run_employee, pay.result_line, pay.run_input_snapshot,
-  pay.run_calc_change, pay.pit_withholding, pay.cost_allocation, pay.ytd_balance, pay.si_contribution,
+  pay.run_calc_change, pay.pit_withholding, pay.cost_allocation, pay.ytd_balance, pay.si_contribution, pay.retro_item,
   pay.si_declaration_line, pay.pit_declaration_line, pay.pit_finalisation_line, pay.gl_journal_line,
   pay.loan, pay.loan_schedule, pay.loan_transaction, pay.bank_payment_line
 TO yhrm_app_pay;

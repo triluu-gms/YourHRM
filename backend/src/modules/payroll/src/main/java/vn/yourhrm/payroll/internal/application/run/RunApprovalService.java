@@ -84,12 +84,14 @@ public class RunApprovalService {
     private final TransactionTemplate tx;
     private final RecoveryLedger recoveries;
     private final BusinessClock clock;
+    private final vn.yourhrm.payroll.internal.infra.retro.RetroStore retro;
 
     RunApprovalService(RunStore store, RunService runs, RunHolds holds, RunSupport support, PayGroupStore groups,
             ProjectionStore projections, SiLedgerService si, AuthorizationService authz,
             ObjectProvider<WorkflowService> workflow, ObjectProvider<LegalEntityProfiles> profiles,
-            RecoveryLedger recoveries, BusinessClock clock,
+            RecoveryLedger recoveries, BusinessClock clock, vn.yourhrm.payroll.internal.infra.retro.RetroStore retro,
             @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager) {
+        this.retro = retro;
         this.store = store;
         this.runs = runs;
         this.holds = holds;
@@ -462,6 +464,8 @@ public class RunApprovalService {
             store.restoreInputs(run.id());
             recoveries.reverseRun(run.id());
             store.restoreFinalisationLines(run.id());
+            // US-PAY-085: open retro cases against this run are void (it is recalculated as known now)
+            retro.cancelForOrigin(run.id(), "Origin run unlocked");
             store.unlockRequestDecided(request.id(), "APPLIED", approver, seq, null);
             UUID eventId = support.published(store.run(run.id(), false).orElseThrow(), RunLifecycle.UNLOCKED,
                     RunLifecycle.APPROVED, held);
