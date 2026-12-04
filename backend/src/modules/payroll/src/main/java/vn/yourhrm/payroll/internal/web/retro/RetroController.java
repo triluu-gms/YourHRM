@@ -46,6 +46,15 @@ class RetroController {
         return retro.list(legalEntityId, employmentId, status, targetRunId);
     }
 
+    @GetMapping("/report")
+    @RequiresPermission(PayrollPermissions.RUN_VIEW)
+    public List<RetroService.ItemView> report(
+            @RequestParam(required = false) UUID targetRunId, @RequestParam(required = false) UUID legalEntityId,
+            @RequestParam(required = false) java.time.LocalDate fromMonth,
+            @RequestParam(required = false) java.time.LocalDate toMonth) {
+        return retro.report(targetRunId, legalEntityId, fromMonth, toMonth);
+    }
+
     @PostMapping("/cases/{id}/cancel")
     @RequiresPermission(PayrollPermissions.RUN_UPDATE)
     public CaseView cancel(@PathVariable UUID id, @RequestBody CancelRequest request) {

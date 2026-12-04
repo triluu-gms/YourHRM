@@ -248,6 +248,155 @@ public class RetroStore {
         return ids.size();
     }
 
+    // ============================================================================================ retro pay (US-PAY-086)
+
+    /** A retro item of a paying run. */
+    public record NewItem(UUID caseId, UUID employmentId, UUID legalEntityId, LocalDate originMonth,
+            UUID originRunId, UUID componentId, String componentCode, java.math.BigDecimal original,
+            java.math.BigDecimal recalculated, java.math.BigDecimal delta, java.math.BigDecimal taxableDelta,
+            String cause, UUID targetRunId) {
+    }
+
+    /** A retro item as reported. */
+    public record ItemRow(UUID id, UUID caseId, UUID employmentId, LocalDate originMonth, UUID originRunId,
+            String componentCode, java.math.BigDecimal original, java.math.BigDecimal recalculated,
+            java.math.BigDecimal delta, java.math.BigDecimal taxableDelta, String cause, UUID targetRunId,
+            String status, UUID legalEntityId) {
+    }
+
+    /** The run gives back the cases it included (recalculation, cancel, delete): DETECTED again, items removed. */
+    public void release(UUID runId) {
+        db.jdbc().sql("""
+                        delete from pay.retro_item where tenant_id = :t and target_run_id = :r and status = 'INCLUDED'
+                        """).param("t", tenant()).param("r", runId).update();
+        db.jdbc().sql("""
+                        update pay.retro_case set status = 'DETECTED', target_run_id = null, updated_at = now(),
+                               version = version + 1
+                         where tenant_id = :t and target_run_id = :r and status = 'INCLUDED'
+                        """).param("t", tenant()).param("r", runId).update();
+    }
+
+    /** The run takes the DETECTED cases of its employments from earlier periods of its legal entity. */
+    public int include(UUID runId, UUID le, LocalDate periodMonth, Collection<UUID> employments) {
+        if (employments.isEmpty()) {
+            return 0;
+        }
+        return db.jdbc().sql("""
+                        update pay.retro_case set status = 'INCLUDED', target_run_id = :r, updated_at = now(),
+                               version = version + 1
+                         where tenant_id = :t and legal_entity_id = :le and status = 'DETECTED'
+                           and origin_period_month < :m and employment_id in (:e)
+                        """)
+                .param("r", runId).param("t", tenant()).param("le", le).param("m", periodMonth)
+                .param("e", employments).update();
+    }
+
+    /** What the origin run itself paid the employment, per component (its own lines, not retro lines). */
+    public Map<String, vn.yourhrm.payroll.internal.domain.run.RetroDeltas.Amount> originAmounts(UUID runId,
+            LocalDate periodMonth, UUID employment) {
+        Map<String, vn.yourhrm.payroll.internal.domain.run.RetroDeltas.Amount> out = new LinkedHashMap<>();
+        db.jdbc().sql("""
+                        select component_code, min(source_ref ->> 'kind') as kind, sum(amount) as amount,
+                               sum(coalesce(taxable_amount, 0)) as taxable
+                          from pay.result_line
+                         where tenant_id = :t and period_month = :pm and run_id = :r and employment_id = :e
+                           and retro_of_period is null
+                         group by component_code
+                        """)
+                .param("t", tenant()).param("pm", periodMonth).param("r", runId).param("e", employment)
+                .query((rs, n) -> new vn.yourhrm.payroll.internal.domain.run.RetroDeltas.Amount(rs.getString(1),
+                        rs.getString(2), rs.getBigDecimal(3), rs.getBigDecimal(4)))
+                .list().forEach(a -> out.put(a.code(), a));
+        return out;
+    }
+
+    /** Retro deltas of the origin run already paid to the employment, per component. */
+    public Map<String, vn.yourhrm.payroll.internal.domain.run.RetroDeltas.Amount> paidAmounts(UUID originRunId,
+            UUID employment) {
+        Map<String, vn.yourhrm.payroll.internal.domain.run.RetroDeltas.Amount> out = new LinkedHashMap<>();
+        db.jdbc().sql("""
+                        select component_code, sum(delta_amount), sum(coalesce(delta_taxable_amount, 0))
+                          from pay.retro_item
+                         where tenant_id = :t and origin_run_id = :r and employment_id = :e and status = 'PAID'
+                         group by component_code
+                        """)
+                .param("t", tenant()).param("r", originRunId).param("e", employment)
+                .query((rs, n) -> new vn.yourhrm.payroll.internal.domain.run.RetroDeltas.Amount(rs.getString(1),
+                        null, rs.getBigDecimal(2), rs.getBigDecimal(3)))
+                .list().forEach(a -> out.put(a.code(), a));
+        return out;
+    }
+
+    public void insertItem(NewItem i) {
+        db.jdbc().sql("""
+                        insert into pay.retro_item (tenant_id, employment_id, legal_entity_id, origin_period_month,
+                               origin_run_id, component_id, component_code, original_amount, recalculated_amount,
+                               delta_amount, delta_taxable_amount, cause, cause_ref, retro_case_id, target_run_id,
+                               status, created_by, updated_by)
+                        values (:t, :e, :le, :m, :o, :c, :code, :orig, :recalc, :delta, :tax, :cause,
+                                cast(:ref as jsonb), :case, :target, 'INCLUDED', :u, :u)
+                        """)
+                .param("t", tenant()).param("e", i.employmentId()).param("le", i.legalEntityId())
+                .param("m", i.originMonth()).param("o", i.originRunId()).param("c", i.componentId())
+                .param("code", i.componentCode()).param("orig", i.original()).param("recalc", i.recalculated())
+                .param("delta", i.delta()).param("tax", i.taxableDelta()).param("cause", i.cause())
+                .param("ref", json.writeValueAsString(Map.of("caseId", i.caseId().toString())))
+                .param("case", i.caseId()).param("target", i.targetRunId()).param("u", user()).update();
+    }
+
+    /** The paying run was approved: its items PAID, its cases PAID (or NO_DELTA when nothing differed). */
+    public void paid(UUID runId) {
+        db.jdbc().sql("""
+                        update pay.retro_item set status = 'PAID', updated_at = now(), version = version + 1
+                         where tenant_id = :t and target_run_id = :r and status = 'INCLUDED'
+                        """).param("t", tenant()).param("r", runId).update();
+        db.jdbc().sql("""
+                        update pay.retro_case c
+                           set status = case when exists (select 1 from pay.retro_item i where i.tenant_id = c.tenant_id
+                                                            and i.retro_case_id = c.id and i.target_run_id = c.target_run_id)
+                                             then 'PAID' else 'NO_DELTA' end,
+                               resolved_at = now(), updated_at = now(), version = c.version + 1
+                         where c.tenant_id = :t and c.target_run_id = :r and c.status = 'INCLUDED'
+                        """).param("t", tenant()).param("r", runId).update();
+    }
+
+    /** The paying run was unlocked: its items and cases are included again (recalculated before re-approval). */
+    public void unpaid(UUID runId) {
+        db.jdbc().sql("""
+                        update pay.retro_item set status = 'INCLUDED', updated_at = now(), version = version + 1
+                         where tenant_id = :t and target_run_id = :r and status = 'PAID'
+                        """).param("t", tenant()).param("r", runId).update();
+        db.jdbc().sql("""
+                        update pay.retro_case set status = 'INCLUDED', resolved_at = null, updated_at = now(),
+                               version = version + 1
+                         where tenant_id = :t and target_run_id = :r and status in ('PAID','NO_DELTA')
+                        """).param("t", tenant()).param("r", runId).update();
+    }
+
+    /** The retro report: items by paying run and / or legal entity and origin months. */
+    public List<ItemRow> items(UUID targetRunId, UUID le, LocalDate fromMonth, LocalDate toMonth) {
+        return db.jdbc().sql("""
+                        select id, retro_case_id, employment_id, origin_period_month, origin_run_id, component_code,
+                               original_amount, recalculated_amount, delta_amount, delta_taxable_amount, cause,
+                               target_run_id, status, legal_entity_id
+                          from pay.retro_item
+                         where tenant_id = :t and (cast(:r as uuid) is null or target_run_id = cast(:r as uuid))
+                           and (cast(:le as uuid) is null or legal_entity_id = cast(:le as uuid))
+                           and (cast(:f as date) is null or origin_period_month >= cast(:f as date))
+                           and (cast(:to as date) is null or origin_period_month <= cast(:to as date))
+                           and status <> 'CANCELLED'
+                         order by origin_period_month, employment_id, component_code
+                        """)
+                .param("t", tenant()).param("r", targetRunId).param("le", le).param("f", fromMonth)
+                .param("to", toMonth)
+                .query((rs, n) -> new ItemRow(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                        rs.getObject(3, UUID.class), rs.getObject(4, LocalDate.class), rs.getObject(5, UUID.class),
+                        rs.getString(6), rs.getBigDecimal(7), rs.getBigDecimal(8), rs.getBigDecimal(9),
+                        rs.getBigDecimal(10), rs.getString(11), rs.getObject(12, UUID.class), rs.getString(13),
+                        rs.getObject(14, UUID.class)))
+                .list();
+    }
+
     private Case row(ResultSet rs) throws SQLException {
         List<String> causes = new ArrayList<>();
         for (Object v : (Object[]) rs.getArray("causes").getArray()) {

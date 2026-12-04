@@ -31,10 +31,12 @@ import vn.yourhrm.shared.expression.CompiledFormula;
  * @param settings    tenant settings of the kernel
  * @param pit         the PIT context of the tax month (null = the only run of the month, the only employment)
  * @param deductions  loans, advances and deduction orders to recover from the net (BR-PAY-091..093); empty = none
+ * @param adjustments lines computed outside the period and paid in it: retro deltas of earlier periods
+ *                    (US-PAY-086) and final-settlement items (US-PAY-087); empty = none
  */
 public record CalcInput(Period period, Employee employee, List<SalaryTerms> salaries, List<AttendanceLine> attendance,
         List<VariableInput> inputs, Map<String, ComponentDef> components, LegalSource legal, LookupSource lookups,
-        Settings settings, Pit pit, List<Deduction> deductions) {
+        Settings settings, Pit pit, List<Deduction> deductions, List<Adjustment> adjustments) {
 
     public CalcInput {
         salaries = List.copyOf(salaries);
@@ -45,6 +47,14 @@ public record CalcInput(Period period, Employee employee, List<SalaryTerms> sala
         settings = settings == null ? Settings.DEFAULT : settings;
         pit = pit == null ? Pit.NONE : pit;
         deductions = deductions == null ? List.of() : List.copyOf(deductions);
+        adjustments = adjustments == null ? List.of() : List.copyOf(adjustments);
+    }
+
+    public CalcInput(Period period, Employee employee, List<SalaryTerms> salaries, List<AttendanceLine> attendance,
+            List<VariableInput> inputs, Map<String, ComponentDef> components, LegalSource legal, LookupSource lookups,
+            Settings settings, Pit pit, List<Deduction> deductions) {
+        this(period, employee, salaries, attendance, inputs, components, legal, lookups, settings, pit, deductions,
+                null);
     }
 
     public CalcInput(Period period, Employee employee, List<SalaryTerms> salaries, List<AttendanceLine> attendance,
@@ -62,7 +72,35 @@ public record CalcInput(Period period, Employee employee, List<SalaryTerms> sala
     /** The same input with other deductions to recover (e.g. none for an off-cycle bonus run). */
     public CalcInput withDeductions(List<Deduction> other) {
         return new CalcInput(period, employee, salaries, attendance, inputs, components, legal, lookups, settings,
-                pit, other);
+                pit, other, adjustments);
+    }
+
+    /** The same input with other adjustment lines (retro deltas, final-settlement items). */
+    public CalcInput withAdjustments(List<Adjustment> other) {
+        return new CalcInput(period, employee, salaries, attendance, inputs, components, legal, lookups, settings,
+                pit, deductions, other);
+    }
+
+    /** The same input with other attendance lines and variable inputs (the retro recalculation, US-PAY-086). */
+    public CalcInput withAttendanceAndInputs(List<AttendanceLine> att, List<VariableInput> vis) {
+        return new CalcInput(period, employee, salaries, att, vis, components, legal, lookups, settings, pit,
+                deductions, adjustments);
+    }
+
+    /**
+     * A line computed outside the period's own pipeline and paid in it (FULL pass only): a retro delta of an earlier
+     * period per component (US-PAY-086: {@code detail} = {@code RETRO:yyyy-MM}) or a final-settlement item (US-PAY-087).
+     * EARNING / ALLOWANCE add to the gross (and {@code taxable} to the PIT base), EMPLOYEE_CONTRIBUTION to the employee
+     * insurance (deducted from the net and the PIT base), EMPLOYER_CONTRIBUTION to the employer cost, DEDUCTION to the
+     * deductions, INFORMATION is shown only. Amounts are signed (a negative EARNING is a recovery).
+     *
+     * @param from    first day of the period the line belongs to (the origin period for retro)
+     * @param to      last day of that period
+     * @param taxable the PIT-taxable part of an EARNING / ALLOWANCE (null = the whole amount)
+     * @param exempt  the PIT-exempt part (null = none)
+     */
+    public record Adjustment(String code, String name, String kind, String detail, LocalDate from, LocalDate to,
+            BigDecimal amount, BigDecimal taxable, BigDecimal exempt) {
     }
 
     /**

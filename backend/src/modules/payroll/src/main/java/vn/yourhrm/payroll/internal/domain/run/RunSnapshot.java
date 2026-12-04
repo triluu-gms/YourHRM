@@ -125,7 +125,7 @@ public final class RunSnapshot {
             CalcInput.Period p = in.period();
             this.recording = new CalcInput(new CalcInput.Period(p.start(), p.end(), p.stdDays(), p.stdHours(), working,
                     p.legalChanges()), in.employee(), in.salaries(), in.attendance(), in.inputs(), in.components(),
-                    legalSource, lookupSource, in.settings(), in.pit(), in.deductions());
+                    legalSource, lookupSource, in.settings(), in.pit(), in.deductions(), in.adjustments());
         }
 
         /** The input to calculate the recording pass with. */
@@ -274,6 +274,23 @@ public final class RunSnapshot {
             x.put("settleOnExit", d.settleOnExit());
             return (Object) x;
         }).toList());
+
+        // retro deltas and final-settlement items (US-PAY-086/087); omitted when none (older snapshots replay)
+        if (!in.adjustments().isEmpty()) {
+            m.put("adjustments", in.adjustments().stream().map(a -> {
+                Map<String, Object> x = new LinkedHashMap<>();
+                x.put("code", a.code());
+                x.put("name", a.name());
+                x.put("kind", a.kind());
+                x.put("detail", a.detail());
+                x.put("from", a.from());
+                x.put("to", a.to());
+                x.put("amount", a.amount());
+                x.put("taxable", a.taxable());
+                x.put("exempt", a.exempt());
+                return (Object) x;
+            }).toList());
+        }
 
         CalcInput.Pit pit = in.pit();
         Map<String, Object> px = new LinkedHashMap<>();
@@ -485,8 +502,15 @@ public final class RunSnapshot {
                     dec(x.get("pct")), dec(x.get("carried")), dec(x.get("capPct")), dec(x.get("remaining")),
                     bool(x.get("settleOnExit")));
         }).toList();
+        List<CalcInput.Adjustment> adjustments = list(m.get("adjustments")).stream().map(o -> {
+            Map<String, Object> x = map(o);
+            return new CalcInput.Adjustment(str(x.get("code")), str(x.get("name")), str(x.get("kind")),
+                    str(x.get("detail")), x.get("from") == null ? null : LocalDate.parse(x.get("from").toString()),
+                    x.get("to") == null ? null : LocalDate.parse(x.get("to").toString()), dec(x.get("amount")),
+                    dec(x.get("taxable")), dec(x.get("exempt")));
+        }).toList();
         return new CalcInput(p, emp, salaries, att, inputs, comps, legalSource, lookups,
-                new CalcInput.Settings(ot, order, netRounding), pit, deductions);
+                new CalcInput.Settings(ot, order, netRounding), pit, deductions, adjustments);
     }
 
     private static ComponentDef component(Map<String, Object> x, FormulaCompiler compiler) {

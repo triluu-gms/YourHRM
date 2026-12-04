@@ -150,6 +150,12 @@ final class GrossToNet {
         applyPartialExemptions();
         if (mode == Mode.FULL) {
             minimumWage(slices, std);
+            // US-PAY-086/087: retro deltas and settlement items paid in this period
+            for (CalcInput.Adjustment a : in.adjustments()) {
+                if (!a.kind().endsWith("_CONTRIBUTION")) {
+                    add(adjustment(a, slices));
+                }
+            }
         }
 
         BigDecimal gross = sum(List.of("EARNING", "ALLOWANCE"));
@@ -163,6 +169,17 @@ final class GrossToNet {
         BigDecimal[] ins = insurance(slices, lastSlice, first, last);
         BigDecimal eeIns = ins[0];
         BigDecimal erIns = ins[1];
+        if (mode == Mode.FULL) {
+            for (CalcInput.Adjustment a : in.adjustments()) {
+                if ("EMPLOYEE_CONTRIBUTION".equals(a.kind())) {
+                    add(adjustment(a, slices));
+                    eeIns = eeIns.add(a.amount());
+                } else if ("EMPLOYER_CONTRIBUTION".equals(a.kind())) {
+                    add(adjustment(a, slices));
+                    erIns = erIns.add(a.amount());
+                }
+            }
+        }
 
         // PIT
         BigDecimal exemptIncome = lines.stream().filter(l -> l.exempt() != null).map(Line::exempt)
@@ -1012,6 +1029,20 @@ final class GrossToNet {
     private BigDecimal sum(List<String> kinds) {
         return lines.stream().filter(l -> kinds.contains(l.kind())).map(Line::amount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** The line of an adjustment, dated by its own period (the origin period of a retro delta). */
+    private static Line adjustment(CalcInput.Adjustment a, List<Slice> slices) {
+        LocalDate from = a.from() != null ? a.from() : slices.getFirst().from();
+        LocalDate to = a.to() != null ? a.to() : slices.getLast().to();
+        BigDecimal taxable = null;
+        BigDecimal exempt = a.exempt();
+        if ("EARNING".equals(a.kind()) || "ALLOWANCE".equals(a.kind())) {
+            taxable = a.taxable() != null ? a.taxable() : a.amount();
+            exempt = exempt != null ? exempt : a.amount().subtract(taxable);
+        }
+        return new Line(a.code(), a.name(), a.kind(), a.detail(), from, to, null, null, a.amount(), a.amount(),
+                taxable, exempt);
     }
 
     private void add(Line l) {

@@ -746,16 +746,27 @@ public class RunStore {
             db.jdbc().sql("""
                             insert into pay.result_line (tenant_id, period_month, run_id, run_employee_id, employment_id,
                                    component_id, component_code, line_seq, segment_key, segment_from, segment_to, qty,
-                                   rate, amount, amount_unrounded, taxable_amount, exempt_amount, source_ref, created_by)
+                                   rate, amount, amount_unrounded, taxable_amount, exempt_amount, source_ref,
+                                   retro_of_period, created_by)
                             values (:t, :pm, :r, :re, :e, :c, :code, :seq, :key, :f, :to, :q, :rate, :a, :au, :tax,
-                                    :ex, cast(:src as jsonb), :u)""")
+                                    :ex, cast(:src as jsonb), :rp, :u)""")
                     .param("t", tenant()).param("pm", periodMonth).param("r", runId).param("re", runEmployeeId)
                     .param("e", employmentId).param("c", l.componentId()).param("code", l.componentCode())
                     .param("seq", l.lineSeq()).param("key", key).param("f", l.segmentFrom())
                     .param("to", l.segmentTo()).param("q", l.qty()).param("rate", l.rate()).param("a", l.amount())
                     .param("au", l.amountUnrounded()).param("tax", l.taxable()).param("ex", l.exempt())
-                    .param("src", json(l.sourceRef())).param("u", user()).update();
+                    .param("src", json(l.sourceRef())).param("rp", retroOf(l.sourceRef())).param("u", user())
+                    .update();
         }
+    }
+
+    /** The origin month of a retro line ({@code detail} = {@code RETRO:yyyy-MM}, US-PAY-086); null otherwise. */
+    static LocalDate retroOf(Map<String, Object> sourceRef) {
+        Object d = sourceRef == null ? null : sourceRef.get("detail");
+        if (d instanceof String s && s.startsWith("RETRO:") && s.length() >= 13) {
+            return LocalDate.parse(s.substring(6, 13) + "-01");
+        }
+        return null;
     }
 
     public List<LineRow> lines(UUID runId, LocalDate periodMonth, UUID runEmployeeId) {

@@ -47,6 +47,13 @@ public class RetroService {
     public record DetectResult(int detected, List<CaseView> cases) {
     }
 
+    /** One component delta of the retro report. */
+    public record ItemView(UUID id, UUID caseId, UUID employmentId, UUID legalEntityId, LocalDate originMonth,
+            UUID originRunId, String componentCode, java.math.BigDecimal original, java.math.BigDecimal recalculated,
+            java.math.BigDecimal delta, java.math.BigDecimal taxableDelta, String cause, UUID targetRunId,
+            String status) {
+    }
+
     private final RetroStore store;
     private final AuthorizationService authz;
     private final JsonMapper json;
@@ -161,6 +168,20 @@ public class RetroService {
         }
         store.cancel(id, reason.strip());
         return view(store.get(id, false).orElseThrow());
+    }
+
+    /** The retro report (US-PAY-086): component deltas by paying run, legal entity and origin months. */
+    @PayTransactional(readOnly = true)
+    public List<ItemView> report(UUID targetRunId, UUID legalEntityId, LocalDate fromMonth,
+            LocalDate toMonth) {
+        return store.items(targetRunId, legalEntityId, fromMonth == null ? null : fromMonth.withDayOfMonth(1),
+                toMonth == null ? null : toMonth.withDayOfMonth(1)).stream()
+                .filter(i -> authz.can(PayrollPermissions.RUN_VIEW, new AuthorizationTarget.LegalEntity(
+                        i.legalEntityId())))
+                .map(i -> new ItemView(i.id(), i.caseId(), i.employmentId(), i.legalEntityId(), i.originMonth(),
+                        i.originRunId(), i.componentCode(), i.original(), i.recalculated(), i.delta(),
+                        i.taxableDelta(), i.cause(), i.targetRunId(), i.status()))
+                .toList();
     }
 
     @SuppressWarnings("unchecked")

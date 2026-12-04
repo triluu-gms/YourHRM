@@ -108,13 +108,18 @@ public class RunCalculator {
     private final AuthorizationService authz;
     private final ObjectProvider<StatutoryIdentities> identities;
     private final TransactionTemplate tx;
+    private final RetroPay retroPay;
+    private final vn.yourhrm.payroll.internal.application.retro.RetroService retroDetection;
     private int chunkSize = RunChunks.DEFAULT_SIZE;
 
     RunCalculator(RunStore store, PayGroupStore groups, ProjectionStore projections, CalcInputAssembler assembler,
             RunConfigSnapshotService configs, PitLedgerService pitLedger, PitFinalisationStore finalisations,
             RunSupport support, RunSettings settings, AuthorizationService authz,
-            ObjectProvider<StatutoryIdentities> identities,
+            ObjectProvider<StatutoryIdentities> identities, RetroPay retroPay,
+            vn.yourhrm.payroll.internal.application.retro.RetroService retroDetection,
             @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager) {
+        this.retroPay = retroPay;
+        this.retroDetection = retroDetection;
         this.store = store;
         this.groups = groups;
         this.projections = projections;
@@ -195,6 +200,11 @@ public class RunCalculator {
                 PayrollLegalKeys.REQUIRED, run.runNo() + "#" + calcSeq);
 
         List<Member> population = population(run, period);
+        // US-PAY-085/086: detect, then take the open retro cases of the population (REGULAR / FINAL_SETTLEMENT)
+        if (RetroPay.pays(run.runType())) {
+            retroDetection.detectSystem(run.legalEntityId(), null);
+        }
+        retroPay.claim(run, period, population.stream().map(Member::employmentId).toList());
         Map<UUID, AttResult> attendance = new HashMap<>();
         AttResult periodResult = null;
         if (RunTypes.usesAttendance(run.runType())) {
@@ -302,7 +312,13 @@ public class RunCalculator {
                                 : Set.copyOf(run.enabledComponents()));
                 Assembled a = assembler.assemble(profile, plan.period(), null,
                         new PitOptions(run.pitMonthMode(), run.id()), scope);
-                RunSnapshot.Recorder rec = new RunSnapshot.Recorder(a.input());
+                RetroPay.Outcome retro = retroPay.deltas(run, m.employmentId(), m.personId(), profile,
+                        a.attResultId(), plan.components());
+                if (!retro.header().isEmpty()) {
+                    header.put("retro", retro.header());
+                }
+                RunSnapshot.Recorder rec = new RunSnapshot.Recorder(retro.adjustments().isEmpty() ? a.input()
+                        : a.input().withAdjustments(retro.adjustments()));
                 try {
                     PayrollKernel.calculate(rec.input());
                 } catch (CalcError e) {

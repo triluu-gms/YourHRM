@@ -97,6 +97,13 @@ class RunSupport {
         }
     }
 
+    /** The kernel input a sealed snapshot recorded (the retro recalculation reuses its attendance and inputs). */
+    CalcInput decode(Map<String, Object> payload, LocalDate periodStart) {
+        UUID tenant = TenantContext.current().tenantId();
+        return RunSnapshot.decode(payload, ref -> compiled.get(tenant, ref.versionId(), ref.expression(),
+                ref.languageVersion(), YflType.DECIMAL, () -> catalogs.asOf(periodStart)));
+    }
+
     @SuppressWarnings("unchecked")
     static List<String> strings(Object v) {
         if (v instanceof List<?> l) {

@@ -99,7 +99,7 @@ public class RunService implements PayrollRuns {
     public record LineView(String componentCode, String componentName, String componentType, int lineSeq,
             String segmentKey, LocalDate segmentFrom, LocalDate segmentTo, BigDecimal quantity, BigDecimal rate,
             BigDecimal amount, BigDecimal amountUnrounded, BigDecimal taxable, BigDecimal exempt, String kind,
-            String detail) {
+            String detail, LocalDate retroOfPeriod) {
     }
 
     public record EmployeeDetail(EmployeeView employee, List<LineView> lines, List<Map<String, Object>> contributions,
@@ -137,9 +137,13 @@ public class RunService implements PayrollRuns {
     private final ProjectionStore projections;
     private final ComponentStore componentStore;
 
+    private final vn.yourhrm.payroll.internal.infra.retro.RetroStore retro;
+
     RunService(RunStore store, PayGroupStore groups, RunSupport support, RunSettings settings, RunHolds holds,
             AuthorizationService authz, ProjectionStore projections, ComponentStore componentStore,
+            vn.yourhrm.payroll.internal.infra.retro.RetroStore retro,
             @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager) {
+        this.retro = retro;
         this.projections = projections;
         this.componentStore = componentStore;
         this.store = store;
@@ -339,7 +343,8 @@ public class RunService implements PayrollRuns {
             Map<String, Object> src = l.sourceRef() == null ? Map.of() : support.read(l.sourceRef(), Map.class);
             return new LineView(l.componentCode(), l.componentName(), l.componentType(), l.lineSeq(), l.segmentKey(),
                     l.segmentFrom(), l.segmentTo(), l.qty(), l.rate(), l.amount(), l.amountUnrounded(), l.taxable(),
-                    l.exempt(), (String) src.get("kind"), (String) src.get("detail"));
+                    l.exempt(), (String) src.get("kind"), (String) src.get("detail"),
+                    retroOf((String) src.get("detail")));
         }).toList();
         List<Map<String, Object>> contributions = e.contributionsJson() == null ? List.of()
                 : support.read(e.contributionsJson(), List.class);
@@ -484,6 +489,12 @@ public class RunService implements PayrollRuns {
 
     // ============================================================================================ D3
 
+    /** US-PAY-086: the origin month of a retro line ({@code RETRO:yyyy-MM}) for the payslip detail. */
+    static LocalDate retroOf(String detail) {
+        return detail != null && detail.startsWith("RETRO:") && detail.length() >= 13
+                ? LocalDate.parse(detail.substring(6, 13) + "-01") : null;
+    }
+
     /** Cancels a run that was never approved (DRAFT, CALCULATED or REJECTED), releasing any hold first. */
     public RunView cancel(UUID runId, String reason) {
         if (reason == null || reason.isBlank()) {
@@ -501,6 +512,7 @@ public class RunService implements PayrollRuns {
                 throw ApiException.conflict("run-not-cancellable", "A " + locked.status() + " run cannot be"
                         + " cancelled");
             }
+            retro.release(runId);
             store.cancelled(runId, reason.strip());
             RunRow after = store.run(runId, false).orElseThrow();
             support.published(after, RunLifecycle.CANCELLED, locked.status(), null);
@@ -518,6 +530,7 @@ public class RunService implements PayrollRuns {
         if ("SNAPSHOTTING".equals(run.calcPhase()) || "CALCULATING".equals(run.calcPhase())) {
             throw ApiException.conflict("calculation-running", "The run is being calculated");
         }
+        retro.release(runId);
         store.delete(runId);
     }
 
