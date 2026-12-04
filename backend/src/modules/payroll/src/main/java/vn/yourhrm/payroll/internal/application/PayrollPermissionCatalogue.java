@@ -92,6 +92,10 @@ class PayrollPermissionCatalogue implements PermissionCatalogue {
                 of(PayrollPermissions.OPENING_LOAD, EXECUTE, "Nạp số dư lương đầu kỳ và xem báo cáo đối chiếu",
                         "Load payroll opening balances and view the reconciliation"),
                 of(PayrollPermissions.OPENING_SIGNOFF, EXECUTE, "Ký xác nhận số dư lương đầu kỳ",
-                        "Sign off the payroll opening balances"));
+                        "Sign off the payroll opening balances"),
+                of(PayrollPermissions.GOLDEN_VERIFY, EXECUTE, "Chạy bộ golden test lương với gói tham số pháp lý nháp",
+                        "Run the payroll golden pack against a draft legal pack"),
+                of(PayrollPermissions.GOLDEN_SIGNOFF, EXECUTE, "Ký xác nhận kết quả golden test của gói tham số pháp lý",
+                        "Sign off the golden-pack result of a legal pack version"));
     }
 }

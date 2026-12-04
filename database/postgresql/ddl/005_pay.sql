@@ -99,6 +99,11 @@
 -- v0.10 (2026-12-03): payroll configuration gaps (EP-PAY-02/03/05/06/11).
 --   pay_group_rule.employee_category_code (P8-01); employee_pay_profile.employee_category_code,
 --   location_id (rule criteria, US-PAY-021).
+-- v0.14 (2026-12-04): golden pack (EP-PAY-14).
+--   pay.golden_pack_verification: the payroll golden pack run against a draft legal pack version
+--   before it is published, and the consultant's sign-off of that version (US-PAY-120, P17-02).
+--   Global rows (sys.global_tenant_id(): the platform pack) are readable by every tenant; a tenant
+--   verifies its own override drafts.
 -- =============================================================================
 
 \set ON_ERROR_STOP on
@@ -2885,6 +2890,80 @@ CREATE TABLE pay.cost_allocation (
 CREATE INDEX cost_allocation_run_ix ON pay.cost_allocation (tenant_id, run_id);
 
 -- =============================================================================
+-- 13a. GOLDEN PACK VERIFICATION (US-PAY-120, NFR-PAY-008, P17-02)
+--    One row per run of the payroll golden pack against a draft legal pack version; the
+--    latest one of a version is CURRENT. The consultant signs the CURRENT row off (APPROVED
+--    or REJECTED, once); the LPS publishes the version for payroll only when it is APPROVED.
+--    No amounts of employees: scenario ids, verdicts and the differences of synthetic cases.
+-- =============================================================================
+CREATE TABLE pay.golden_pack_verification (
+  tenant_id            uuid NOT NULL,                       -- sys.global_tenant_id() for platform packs
+  id                   uuid NOT NULL DEFAULT sys.uuid_v7(),
+  legal_pack_version   bigint NOT NULL,                     -- saas.legal_param_pack version (soft)
+  golden_pack_version  text NOT NULL,                       -- golden/pack.yaml version
+  kernel_version       text NOT NULL,                       -- RunCalculator.CODE_VERSION
+  blocking             boolean NOT NULL,
+  deterministic        boolean NOT NULL,
+  counts               jsonb NOT NULL,                      -- verdict -> scenario count
+  findings             jsonb NOT NULL,                      -- blocking / failed / affected / disputed scenarios
+  report               text NOT NULL,                       -- plain-text report as shown to the consultant
+  report_sha256        text NOT NULL,
+  status               text NOT NULL DEFAULT 'CURRENT',
+  verified_by          uuid,                                -- NULL: platform job
+  verified_at          timestamptz NOT NULL DEFAULT now(),
+  signoff_decision     text,
+  signoff_consultant   text,
+  signoff_note         text,
+  signed_by            uuid,
+  signed_at            timestamptz,
+  created_at           timestamptz NOT NULL DEFAULT now(),
+  created_by           uuid,
+  updated_at           timestamptz NOT NULL DEFAULT now(),
+  updated_by           uuid,
+  version              int NOT NULL DEFAULT 0,
+  CONSTRAINT golden_pack_verification_pk PRIMARY KEY (tenant_id, id),
+  CONSTRAINT golden_pack_verification_status_ck CHECK (status IN ('CURRENT','SUPERSEDED')),
+  CONSTRAINT golden_pack_verification_hash_ck CHECK (report_sha256 ~ '^[0-9a-f]{64}$'),
+  CONSTRAINT golden_pack_verification_decision_ck CHECK (signoff_decision IN ('APPROVED','REJECTED')),
+  CONSTRAINT golden_pack_verification_signoff_ck CHECK (
+    (signoff_decision IS NULL AND signoff_consultant IS NULL AND signed_by IS NULL AND signed_at IS NULL)
+    OR (signoff_decision IS NOT NULL AND signoff_consultant IS NOT NULL AND signed_by IS NOT NULL
+        AND signed_at IS NOT NULL)),
+  -- a blocking result is never approved
+  CONSTRAINT golden_pack_verification_approve_ck CHECK (signoff_decision IS DISTINCT FROM 'APPROVED' OR NOT blocking)
+);
+CREATE UNIQUE INDEX golden_pack_verification_current_uq ON pay.golden_pack_verification (tenant_id, legal_pack_version)
+  WHERE status = 'CURRENT';
+
+-- results and sign-off are write-once: only the status (CURRENT -> SUPERSEDED) and an unsigned row's sign-off change
+CREATE OR REPLACE FUNCTION pay.tg_golden_verification_guard()
+RETURNS trigger LANGUAGE plpgsql
+AS $$
+DECLARE
+  allowed constant text[] := ARRAY['status','signoff_decision','signoff_consultant','signoff_note','signed_by',
+                                   'signed_at','updated_at','updated_by','version'];
+BEGIN
+  IF (to_jsonb(NEW) - allowed) IS DISTINCT FROM (to_jsonb(OLD) - allowed) THEN
+    RAISE EXCEPTION 'pay.golden_pack_verification %: results are write-once', OLD.id USING ERRCODE = '55000';
+  END IF;
+  IF OLD.status = 'SUPERSEDED' AND NEW.status <> 'SUPERSEDED' THEN
+    RAISE EXCEPTION 'pay.golden_pack_verification %: a superseded verification stays superseded', OLD.id
+      USING ERRCODE = '55000';
+  END IF;
+  IF OLD.signoff_decision IS NOT NULL AND (NEW.signoff_decision, NEW.signoff_consultant, NEW.signoff_note,
+       NEW.signed_by, NEW.signed_at) IS DISTINCT FROM (OLD.signoff_decision, OLD.signoff_consultant,
+       OLD.signoff_note, OLD.signed_by, OLD.signed_at) THEN
+    RAISE EXCEPTION 'pay.golden_pack_verification %: already signed off; verify the version again', OLD.id
+      USING ERRCODE = '55000';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER trg_golden_verification_guard BEFORE UPDATE ON pay.golden_pack_verification
+  FOR EACH ROW EXECUTE FUNCTION pay.tg_golden_verification_guard();
+CREATE TRIGGER trg_append_only BEFORE DELETE ON pay.golden_pack_verification
+  FOR EACH ROW EXECUTE FUNCTION sys.tg_forbid_change();
+
+-- =============================================================================
 -- 14. PARTITIONS  (DESIGN §10.2: created 3 periods ahead by the SaaS scheduler; no DEFAULT
 --     partition, out-of-range rows must fail loudly)
 -- =============================================================================
@@ -2985,7 +3064,7 @@ BEGIN
 
   -- global templates + tenant rows (DESIGN §3.5)
   FOREACH t IN ARRAY ARRAY['pay.salary_component','pay.component_version','pay.formula','pay.formula_version',
-                           'pay.bank_file_template']
+                           'pay.bank_file_template','pay.golden_pack_verification']
   LOOP
     CALL sys.enable_tenant_or_global_rls(t::regclass);
   END LOOP;
@@ -3004,7 +3083,7 @@ BEGIN
     'pay.loan','pay.loan_schedule','pay.deduction_order','pay.opening_balance_signoff','pay.final_settlement',
     'pay.payslip','pay.payslip_delivery','pay.payslip_delivery_preference',
     'pay.bank_file_template','pay.bank_payment_file','pay.bank_payment_line',
-    'pay.gl_mapping','pay.gl_journal']
+    'pay.gl_mapping','pay.gl_journal','pay.golden_pack_verification']
   LOOP
     CALL sys.attach_touch_trigger(t::regclass);
   END LOOP;
@@ -3022,7 +3101,8 @@ BEGIN
     'pay.si_declaration','pay.pit_declaration','pay.pit_finalisation','pay.pit_finalisation_auth','pay.pit_certificate',
     'pay.loan','pay.loan_schedule','pay.loan_transaction','pay.deduction_order','pay.deduction_recovery',
     'pay.opening_balance_signoff','pay.final_settlement',
-    'pay.payslip_delivery_preference','pay.bank_file_template','pay.bank_payment_file','pay.gl_mapping']
+    'pay.payslip_delivery_preference','pay.bank_file_template','pay.bank_payment_file','pay.gl_mapping',
+    'pay.golden_pack_verification']
   LOOP
     CALL audit.attach_row_audit(t::regclass);
   END LOOP;
@@ -3159,7 +3239,8 @@ GRANT SELECT, INSERT, UPDATE ON
   pay.loan, pay.loan_schedule, pay.deduction_order, pay.opening_balance_signoff, pay.final_settlement,
   pay.payslip, pay.payslip_delivery, pay.payslip_delivery_preference,
   pay.bank_file_template, pay.bank_payment_file, pay.bank_payment_line,
-  pay.gl_mapping, pay.gl_journal, pay.cost_allocation
+  pay.gl_mapping, pay.gl_journal, pay.cost_allocation,
+  pay.golden_pack_verification
 TO yhrm_app_pay;
 -- append-only / write-once
 GRANT SELECT, INSERT ON

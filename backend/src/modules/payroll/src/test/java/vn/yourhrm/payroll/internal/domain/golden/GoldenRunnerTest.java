@@ -110,6 +110,27 @@ class GoldenRunnerTest {
         Outcome b = GoldenRunner.run(s, PACK, broken, "1.0");
         assertThat(b.error()).isEqualTo("legal-parameter-missing");
         assertThat(b.verdict()).isEqualTo(Verdict.AFFECTED);
+
+        // US-PAY-120: a calculation error under the draft blocks publication, a changed value only needs review
+        GoldenReport r = new GoldenReport("1", "1.0", "v2", List.of(o, b));
+        assertThat(r.blocking()).containsExactly(b);
+        assertThat(r.render()).contains("Blocking publication of the draft: 1", "BLOCKING");
+    }
+
+    @Test
+    void aDraftValueEqualToThePackInAnotherRepresentationIsNotAChange() {
+        GoldenScenario s = scenario("active", "17460000");
+        // LPS JSON gives Integer / Double / BigDecimal with a scale; the pack has exact text
+        LegalSource json = (key, asOf) -> switch (key) {
+            case "PIT.DEDUCTION.SELF" -> Optional.of(11000000);
+            case "INSURANCE.EE_RATE" -> Optional.of(Map.of("SI", 8, "HI", 1.5, "UI", new BigDecimal("1.00")));
+            case "INSURANCE.REFERENCE_LEVEL" -> Optional.of(2340000L);
+            default -> PACK.value(key, asOf);
+        };
+        Outcome o = GoldenRunner.run(s, PACK, json, "1.0");
+        assertThat(o.legalChanged()).isEmpty();
+        assertThat(o.verdict()).isEqualTo(Verdict.PASS);
+        assertThat(new GoldenReport("1", "1.0", "v2", List.of(o)).blocking()).isEmpty();
     }
 
     @Test

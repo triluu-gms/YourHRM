@@ -132,6 +132,15 @@ public final class PayrollPermissions {
     /** Sign off the payroll opening balances of a legal entity on behalf of the customer (US-PAY-106). */
     public static final String OPENING_SIGNOFF = "pay.opening.signoff";
 
+    /**
+     * Run the payroll golden pack against a draft legal pack version and see its verifications (US-PAY-120, P17-02):
+     * synthetic scenarios only, no employee data.
+     */
+    public static final String GOLDEN_VERIFY = "pay.golden.verify";
+
+    /** Sign off (approve or reject) the golden-pack verification of a legal pack version as payroll consultant. */
+    public static final String GOLDEN_SIGNOFF = "pay.golden.signoff";
+
     /** See payroll runs, their results, exception and change reports (US-PAY-027..041): amounts, P2. */
     public static final String RUN_VIEW = "pay.run.view";
 

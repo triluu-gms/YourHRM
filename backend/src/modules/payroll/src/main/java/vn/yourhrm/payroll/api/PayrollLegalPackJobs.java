@@ -30,9 +30,12 @@ public interface PayrollLegalPackJobs {
      * @param staleRuns       calculated runs not approved yet, now {@code is_stale} ({@code LEGAL_PACK}): they must
      *                        be recalculated before submission / approval
      * @param retroCandidates approved / paid / closed runs whose period the change reaches
+     * @param golden          the golden-pack gate of the version (US-PAY-120, P17-02), for packs that concern
+     *                        payroll: APPROVED, REJECTED, PENDING_SIGNOFF, BLOCKING, STALE (verified by another
+     *                        golden pack / kernel) or NOT_VERIFIED; null when the pack does not concern payroll
      */
     record Summary(long packVersion, Set<String> relevantKeys, LocalDate changedFrom, List<AffectedRun> staleRuns,
-            List<AffectedRun> retroCandidates) {
+            List<AffectedRun> retroCandidates, String golden) {
     }
 
     Summary onLegalPackPublished(LegalParameterPackPublished event);

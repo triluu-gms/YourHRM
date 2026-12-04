@@ -87,7 +87,7 @@ public final class GoldenRunner {
         Map<String, Object> reads = new TreeMap<>();
         LegalSource recording = (key, asOf) -> {
             Optional<Object> v = base.value(key, asOf);
-            reads.put(key + "@" + asOf, v.map(CanonicalJson::normalise).orElse(null));
+            reads.put(key + "@" + asOf, v.map(GoldenRunner::canon).orElse(null));
             return v;
         };
         List<Diff> diffs = new ArrayList<>();
@@ -118,7 +118,7 @@ public final class GoldenRunner {
             for (Map.Entry<String, Object> e : reads.entrySet()) {
                 String key = e.getKey().substring(0, e.getKey().indexOf('@'));
                 LocalDate asOf = LocalDate.parse(e.getKey().substring(e.getKey().indexOf('@') + 1));
-                Object expected = assumed.value(key, asOf).map(CanonicalJson::normalise).orElse(null);
+                Object expected = assumed.value(key, asOf).map(GoldenRunner::canon).orElse(null);
                 if (!Objects.equals(expected, e.getValue())) {
                     changed.add(e.getKey());
                 }
@@ -210,6 +210,36 @@ public final class GoldenRunner {
         actual.put("payable", r.payable());
         actual.put("missingMonths", BigDecimal.valueOf(r.missingMonths().size()));
         GoldenExpectations.flat("", s.expect(), actual, diffs);
+    }
+
+    /**
+     * The value of a legal parameter for comparing the draft with the assumed pack: canonical JSON, every number
+     * (Integer, Long, Double from JSON, BigDecimal, numeric text) as the same plain decimal text, so a draft value
+     * equal to the pack's in another representation does not mark the scenario affected.
+     */
+    static Object canon(Object value) {
+        Object v = CanonicalJson.normalise(value);
+        if (v instanceof Map<?, ?> m) {
+            Map<String, Object> out = new TreeMap<>();
+            m.forEach((k, x) -> out.put(String.valueOf(k), canon(x)));
+            return out;
+        }
+        if (v instanceof List<?> l) {
+            return l.stream().map(GoldenRunner::canon).toList();
+        }
+        if (v instanceof Number n) {
+            BigDecimal d = n instanceof BigDecimal b ? b : new BigDecimal(n.toString());
+            return d.signum() == 0 ? "0" : d.stripTrailingZeros().toPlainString();
+        }
+        if (v instanceof String str) {
+            try {
+                BigDecimal d = new BigDecimal(str.strip());
+                return d.signum() == 0 ? "0" : d.stripTrailingZeros().toPlainString();
+            } catch (NumberFormatException e) {
+                return str;
+            }
+        }
+        return v;
     }
 
     private static BigDecimal required(LegalSource legal, String key, LocalDate asOf) {

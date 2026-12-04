@@ -55,6 +55,19 @@ public record GoldenReport(String packVersion, String kernelVersion, String draf
         return failures().isEmpty() && deterministic();
     }
 
+    /**
+     * The outcomes that block publishing a draft legal pack (US-PAY-120, P17-02): an ACTIVE scenario whose values
+     * the draft leaves unchanged and that no longer matches (FAIL), a non-deterministic run, or a scenario the draft
+     * reaches that no longer calculates at all (e.g. {@code legal-parameter-missing}) when it does not expect an
+     * error. AFFECTED scenarios that calculate are not blocking: their expected values assume the old pack, the
+     * consultant reviews them before signing the pack off.
+     */
+    public List<Outcome> blocking() {
+        return outcomes.stream().filter(o -> o.verdict() == Verdict.FAIL || !o.deterministic()
+                || (o.verdict() == Verdict.AFFECTED && o.error() != null && !o.scenario().expect().containsKey("error")))
+                .toList();
+    }
+
     /** A plain-text report for CI logs and reviewers. */
     public String render() {
         StringBuilder b = new StringBuilder();
@@ -65,6 +78,11 @@ public record GoldenReport(String packVersion, String kernelVersion, String draf
         b.append('\n').append("Verdicts: ").append(counts()).append('\n');
         byArea().forEach((a, c) -> b.append("  ").append(a).append(": ").append(c).append('\n'));
         b.append("Deterministic replay: ").append(deterministic() ? "yes" : "NO").append('\n');
+        if (draft != null) {
+            b.append("Blocking publication of the draft: ").append(blocking().size()).append('\n');
+            section(b, "BLOCKING (calculation error under the draft)", blocking().stream()
+                    .filter(o -> o.verdict() == Verdict.AFFECTED).toList(), true);
+        }
         section(b, "FAILED", failures(), true);
         section(b, "AFFECTED by the draft legal pack (new expected values and consultant sign-off needed)",
                 with(Verdict.AFFECTED), true);

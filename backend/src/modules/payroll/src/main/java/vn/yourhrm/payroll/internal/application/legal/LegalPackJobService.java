@@ -3,12 +3,15 @@ package vn.yourhrm.payroll.internal.application.legal;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import vn.yourhrm.payroll.api.PayrollGoldenPack;
+import vn.yourhrm.payroll.api.PayrollGoldenPack.Verification;
 import vn.yourhrm.payroll.api.PayrollLegalPackJobs;
 import vn.yourhrm.payroll.internal.domain.calc.PayrollLegalKeys;
 import vn.yourhrm.payroll.internal.infra.PayDb;
@@ -45,10 +48,28 @@ public class LegalPackJobService implements PayrollLegalPackJobs {
 
     private final PayDb db;
     private final BusinessClock clock;
+    private final PayrollGoldenPack golden;
 
-    public LegalPackJobService(PayDb db, BusinessClock clock) {
+    public LegalPackJobService(PayDb db, BusinessClock clock, PayrollGoldenPack golden) {
         this.db = db;
         this.clock = clock;
+        this.golden = golden;
+    }
+
+    /** The golden-pack gate of the version as the summary reports it (US-PAY-120, P17-02). */
+    String goldenStatus(long packVersion) {
+        Optional<Verification> v = golden.latest(packVersion);
+        if (v.isEmpty()) {
+            return "NOT_VERIFIED";
+        }
+        Verification x = v.get();
+        if (!x.current()) {
+            return "STALE";
+        }
+        if (x.blocking()) {
+            return "BLOCKING";
+        }
+        return x.signoff() == null ? "PENDING_SIGNOFF" : x.signoff().decision();
     }
 
     /** The changed keys the payroll reads. */
@@ -69,7 +90,7 @@ public class LegalPackJobService implements PayrollLegalPackJobs {
         Set<String> keys = relevant(event.changedKeys());
         LocalDate from = event.changedFrom().stream().min(Comparator.naturalOrder()).orElse(clock.today());
         if (keys.isEmpty()) {
-            return new Summary(event.packVersion(), keys, from, List.of(), List.of());
+            return new Summary(event.packVersion(), keys, from, List.of(), List.of(), null);
         }
         UUID tenant = TenantContext.current().tenantId();
         List<AffectedRun> open = affected(tenant, List.of("DRAFT", "CALCULATED", "SUBMITTED", "REJECTED"), from,
@@ -84,9 +105,15 @@ public class LegalPackJobService implements PayrollLegalPackJobs {
                     .param("ids", open.stream().map(AffectedRun::runId).toList()).update();
         }
         List<AffectedRun> retro = affected(tenant, List.of("APPROVED", "PAID", "CLOSED"), from, event.packVersion());
-        log.info("Legal pack {} for payroll: {} relevant key(s) from {}, {} run(s) stale, {} retro candidate(s)",
-                event.packVersion(), keys.size(), from, open.size(), retro.size());
-        return new Summary(event.packVersion(), keys, from, open, retro);
+        String gate = goldenStatus(event.packVersion());
+        log.info("Legal pack {} for payroll: {} relevant key(s) from {}, {} run(s) stale, {} retro candidate(s),"
+                + " golden pack {}", event.packVersion(), keys.size(), from, open.size(), retro.size(), gate);
+        if (!"APPROVED".equals(gate)) {
+            // the publish flow should have refused it (P17-02); the runs are handled anyway, payroll is told loudly
+            log.warn("Legal pack {} reached payroll without an approved golden-pack verification ({})",
+                    event.packVersion(), gate);
+        }
+        return new Summary(event.packVersion(), keys, from, open, retro, gate);
     }
 
     private List<AffectedRun> affected(UUID tenant, List<String> statuses, LocalDate from, long pack) {
