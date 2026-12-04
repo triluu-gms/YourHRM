@@ -38,7 +38,10 @@
       "bankFiles": "Bank payment files",
       "bankFileTemplates": "Bank file templates",
       "glJournals": "GL journals",
-      "glMappings": "GL mappings"
+      "glMappings": "GL mappings",
+      "loansGroup": "Loans and deductions",
+      "loans": "Loans and advances",
+      "deductionOrders": "Deduction orders"
     }
   }
 }

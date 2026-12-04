@@ -38,7 +38,10 @@
       "bankFiles": "File chi lương",
       "bankFileTemplates": "Mẫu file ngân hàng",
       "glJournals": "Bút toán lương",
-      "glMappings": "Ánh xạ tài khoản"
+      "glMappings": "Ánh xạ tài khoản",
+      "loansGroup": "Vay và khấu trừ",
+      "loans": "Khoản vay, tạm ứng",
+      "deductionOrders": "Lệnh khấu trừ"
     }
   }
 }

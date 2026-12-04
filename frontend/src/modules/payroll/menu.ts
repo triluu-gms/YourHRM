@@ -103,4 +103,14 @@ export const payrollMenu: MenuEntry[] = [
       { key: 'pay-gl-mappings', labelKey: 'nav.pay.glMappings', path: '/payroll/gl-mappings', permissions: [P.GL_VIEW] },
     ],
   },
+  {
+    key: 'pay-loans',
+    labelKey: 'nav.pay.loansGroup',
+    icon: 'wallet',
+    workspace: 'payroll',
+    children: [
+      { key: 'pay-loans-list', labelKey: 'nav.pay.loans', path: '/payroll/loans', permissions: [P.LOAN_VIEW] },
+      { key: 'pay-deduction-orders', labelKey: 'nav.pay.deductionOrders', path: '/payroll/deduction-orders', permissions: [P.DEDUCTION_VIEW] },
+    ],
+  },
 ];
