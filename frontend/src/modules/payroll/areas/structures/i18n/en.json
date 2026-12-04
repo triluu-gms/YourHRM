@@ -1,0 +1,101 @@
+{
+  "structure": {
+    "title": "Salary structures",
+    "subTitle": "Which pay components an employee gets, by legal entity, pay group, grade and category. The most specific match with the lowest priority number wins.",
+    "create": "New structure",
+    "editTitle": "Edit structure {code}",
+    "criteria": "Applies to",
+    "criteriaHint": "Leave a criterion empty to match any value. A structure without criteria applies to everyone.",
+    "anyEmployee": "Any employee",
+    "empty": "No salary structures yet.",
+    "activateConfirm": "Activate this structure? It will be used to resolve employees' pay components.",
+    "deactivateConfirm": "Deactivate this structure? Employees will fall back to the next matching structure."
+  },
+  "field": {
+    "priority": "Priority",
+    "priorityHint": "Lower number wins when several structures match equally.",
+    "payGroup": "Pay group",
+    "grade": "Grade",
+    "employeeCategory": "Employee category",
+    "workerCategory": "Worker category",
+    "contractType": "Contract type"
+  },
+  "common": {
+    "codeInvalid": "Upper-case letters, digits, '_', '.', '-', starting with a letter (2–40 characters).",
+    "criterionInvalid": "Upper-case letters, digits, '_', '.', '-' (up to 40 characters).",
+    "closePrevious": "End the previous open-ended value on the day before"
+  },
+  "line": {
+    "title": "Lines of {code}",
+    "heading": "Pay components",
+    "edit": "Edit lines",
+    "count": "Lines",
+    "empty": "No lines yet. A structure needs at least one line to be activated.",
+    "component": "Pay component",
+    "componentRequired": "Choose a pay component.",
+    "defaultAmount": "Default amount",
+    "formula": "Formula",
+    "calcOrder": "Order",
+    "mandatory": "Mandatory",
+    "add": "Add line"
+  },
+  "resolve": {
+    "title": "Which structure applies?",
+    "hint": "Check which structure an employee resolves to on a date, using their legal entity, pay group, grade and categories on that date.",
+    "employee": "Employee",
+    "run": "Check",
+    "applies": "Applies:",
+    "ambiguous": "Several structures match with the same specificity and priority: set different priorities.",
+    "matched": "Also matching",
+    "none": "No active structure matches this employee on this date."
+  },
+  "scale": {
+    "title": "Pay scales",
+    "subTitle": "Pay scales and steps: a fixed amount per step, or a coefficient multiplied by a base (e.g. the statutory base salary).",
+    "create": "New pay scale",
+    "editTitle": "Edit pay scale {code}",
+    "empty": "No pay scales yet.",
+    "legalEntityHint": "Leave empty to use the scale in every legal entity.",
+    "allEntities": "All legal entities",
+    "type": "Scale type",
+    "typeHint": {
+      "AMOUNT": "Each step has an amount in VND.",
+      "COEFFICIENT": "Each step has a coefficient; pay = coefficient × base."
+    },
+    "typeName": { "AMOUNT": "Amount", "COEFFICIENT": "Coefficient" },
+    "base": "Base",
+    "baseParamKey": "Base legal parameter",
+    "baseParamKeyHint": "A legal value key, e.g. the statutory base salary; follows legal changes automatically.",
+    "baseAmount": "Base amount",
+    "baseRequired": "Enter a base legal parameter or a base amount.",
+    "registeredRef": "Registration reference",
+    "registeredRefHint": "Reference of the scale registered with the labour authority, if any."
+  },
+  "step": {
+    "add": "Add step",
+    "create": "New step",
+    "empty": "No steps in force on this date.",
+    "allDates": "Show all dates",
+    "gradeHint": "Optional: the grade this step belongs to.",
+    "code": "Step code",
+    "codeRequired": "Enter the step code.",
+    "codeInvalid": "Upper-case letters, digits, '_', '.', '-' (up to 20 characters).",
+    "no": "Step no.",
+    "coefficient": "Coefficient",
+    "amount": "Amount",
+    "valueRequired": "Enter the value of the step.",
+    "monthsToNextStep": "Months to next step"
+  },
+  "band": {
+    "title": "Grade bands",
+    "subTitle": "Minimum, midpoint and maximum pay for each grade, used to check salaries and offers.",
+    "create": "New band",
+    "empty": "No bands for this grade.",
+    "gradeRequired": "Choose a grade.",
+    "legalEntityHint": "Leave empty for a band that applies in every legal entity.",
+    "min": "Minimum",
+    "mid": "Midpoint",
+    "max": "Maximum",
+    "order": "Minimum ≤ midpoint ≤ maximum."
+  }
+}

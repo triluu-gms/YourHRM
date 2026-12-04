@@ -11,7 +11,11 @@
       "payGroupRules": "Assignment rules",
       "payGroupAssignments": "Pay-group assignment",
       "operationsGroup": "Payroll operations",
-      "jobReports": "Nightly payroll job"
+      "jobReports": "Nightly payroll job",
+      "compensationGroup": "Compensation",
+      "salaryStructures": "Salary structures",
+      "payScales": "Pay scales",
+      "gradeBands": "Grade bands"
     }
   }
 }

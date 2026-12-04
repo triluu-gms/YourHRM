@@ -11,7 +11,11 @@
       "payGroupRules": "Quy tắc gán nhóm",
       "payGroupAssignments": "Gán nhóm trả lương",
       "operationsGroup": "Vận hành lương",
-      "jobReports": "Job lương hằng đêm"
+      "jobReports": "Job lương hằng đêm",
+      "compensationGroup": "Chế độ lương",
+      "salaryStructures": "Cơ cấu lương",
+      "payScales": "Thang bảng lương",
+      "gradeBands": "Khung lương theo ngạch"
     }
   }
 }

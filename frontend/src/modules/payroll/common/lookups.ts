@@ -93,3 +93,88 @@ export const usePayFormulas = () =>
     queryFn: () => http.get<FormulaLookup[]>('/payroll/formulas'),
     staleTime: 60_000,
   });
+
+/** Core grade catalogue (`GradeService.GradeView`), flattened over every grade structure. */
+export interface GradeLookup {
+  id: UUID;
+  gradeStructureId: UUID;
+  code: string;
+  name: string;
+  rankOrder: number;
+  active: boolean;
+}
+
+export const useGrades = () =>
+  useQuery({
+    queryKey: key('grades'),
+    queryFn: async () => {
+      const structures = await http.get<{ id: UUID; code: string; name: string }[]>('/core/grade-structures');
+      const lists = await Promise.all(structures.map((s) => http.get<GradeLookup[]>(`/core/grade-structures/${s.id}/grades`)));
+      return lists.flat().sort((a, b) => a.code.localeCompare(b.code));
+    },
+    staleTime: LONG,
+  });
+
+/** Payroll's own component list (`ComponentView`), for pickers outside the components area. */
+export interface PayComponentLookup {
+  id: UUID;
+  code: string;
+  nameVi: string;
+  nameEn?: string | null;
+  type: string;
+  status: string;
+}
+
+export const usePayComponents = () =>
+  useQuery({
+    queryKey: ['pay', 'components', 'lookup'] as const,
+    queryFn: () => http.get<PayComponentLookup[]>('/payroll/components'),
+    staleTime: 60_000,
+  });
+
+/** Pay groups and the periods of their calendars, for period pickers outside the pay-groups area. */
+export interface PayGroupLookup {
+  id: UUID;
+  code: string;
+  nameVi: string;
+  nameEn?: string | null;
+  legalEntityId: UUID;
+  status: string;
+}
+
+export interface PayPeriodLookup {
+  id: UUID;
+  periodMonth: string;
+  periodStart: string;
+  periodEnd: string;
+  payDate: string;
+  status: string;
+}
+
+export const usePayGroupsLookup = () =>
+  useQuery({
+    queryKey: ['pay', 'pay-groups', 'lookup'] as const,
+    queryFn: () => http.get<PayGroupLookup[]>('/payroll/pay-groups'),
+    staleTime: 60_000,
+  });
+
+/** The periods of the latest published (else draft) calendar of each year of a pay group, oldest first. */
+export const usePayPeriods = (payGroupId: UUID | undefined) =>
+  useQuery({
+    queryKey: ['pay', 'pay-groups', 'periods', payGroupId ?? ''] as const,
+    queryFn: async () => {
+      const calendars = await http.get<{ calendarYear: number; status: string; version: number; periods: PayPeriodLookup[] }[]>(
+        `/payroll/pay-groups/${payGroupId}/calendars`,
+      );
+      const byYear = new Map<number, (typeof calendars)[number]>();
+      for (const c of calendars) {
+        if (c.status === 'SUPERSEDED') continue;
+        const cur = byYear.get(c.calendarYear);
+        const better = !cur || (c.status === 'PUBLISHED' && cur.status !== 'PUBLISHED') || (c.status === cur.status && c.version > cur.version);
+        if (better) byYear.set(c.calendarYear, c);
+      }
+      return [...byYear.values()].flatMap((c) => c.periods).sort((a, b) => a.periodMonth.localeCompare(b.periodMonth));
+    },
+    enabled: !!payGroupId,
+    staleTime: 60_000,
+  });

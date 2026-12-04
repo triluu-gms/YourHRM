@@ -3,8 +3,19 @@ import { Select, type SelectProps } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
-import { localizedName } from '@/shared/format';
-import { legalEntityLabel, lookupApi, useEmployeeCategories, useLegalEntities, useLocations, usePayFormulas } from './lookups';
+import { formatDate, localizedName } from '@/shared/format';
+import {
+  legalEntityLabel,
+  lookupApi,
+  useEmployeeCategories,
+  useGrades,
+  useLegalEntities,
+  useLocations,
+  usePayComponents,
+  usePayFormulas,
+  usePayGroupsLookup,
+  usePayPeriods,
+} from './lookups';
 import { PAY_NS } from './i18n';
 
 /** Ant `Select`s bound to Core / People lookups, usable directly as `Form.Item` children (value/onChange injected). */
@@ -132,4 +143,48 @@ export function UserName({ id }: { id: UUID | null | undefined }) {
   if (!id) return null;
   const u = q.data;
   return <>{u ? (u.displayName ? `${u.displayName} (${u.login})` : u.login) : id}</>;
+}
+
+export function GradeSelect(props: Base<UUID>) {
+  const q = useGrades();
+  const options = (q.data ?? [])
+    .filter((g) => g.active || g.id === props.value)
+    .map((g) => ({ value: g.id, label: `${g.code} – ${g.name}` }));
+  return <Select<UUID> {...common} loading={q.isLoading} options={options} {...props} />;
+}
+
+export function GradeName({ id }: { id: UUID | null | undefined }) {
+  const q = useGrades();
+  if (!id) return null;
+  const g = q.data?.find((x) => x.id === id);
+  return <>{g ? `${g.code} – ${g.name}` : id}</>;
+}
+
+/** Pay components; `valueKind` picks the value: the id (default) or the code. */
+export function PayComponentSelect({ valueKind = 'id', types, ...props }: Base<string> & { valueKind?: 'id' | 'code'; types?: string[] }) {
+  const { i18n } = useTranslation();
+  const q = usePayComponents();
+  const options = (q.data ?? [])
+    .filter((c) => (c.status === 'ACTIVE' || c.id === props.value || c.code === props.value) && (!types || types.includes(c.type)))
+    .map((c) => ({ value: valueKind === 'id' ? c.id : c.code, label: `${c.code} – ${localizedName(c, i18n.language)}` }));
+  return <Select<string> {...common} loading={q.isLoading} options={options} {...props} />;
+}
+
+export function PayGroupPicker(props: Base<UUID>) {
+  const { i18n } = useTranslation();
+  const q = usePayGroupsLookup();
+  const options = (q.data ?? [])
+    .filter((g) => g.status === 'ACTIVE' || g.id === props.value)
+    .map((g) => ({ value: g.id, label: `${g.code} – ${localizedName(g, i18n.language)}` }));
+  return <Select<UUID> {...common} loading={q.isLoading} options={options} {...props} />;
+}
+
+/** Periods of a pay group's calendars, labelled "MM/YYYY (start – end)". */
+export function PayPeriodSelect({ payGroupId, ...props }: Base<UUID> & { payGroupId?: UUID | null }) {
+  const q = usePayPeriods(payGroupId ?? undefined);
+  const options = (q.data ?? []).map((p) => ({
+    value: p.id,
+    label: `${p.periodMonth.slice(5, 7)}/${p.periodMonth.slice(0, 4)} (${formatDate(p.periodStart)} – ${formatDate(p.periodEnd)})`,
+  }));
+  return <Select<UUID> {...common} disabled={!payGroupId} loading={q.isLoading} options={options} {...props} />;
 }

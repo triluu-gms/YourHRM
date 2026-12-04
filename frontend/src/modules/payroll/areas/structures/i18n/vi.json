@@ -1,0 +1,101 @@
+{
+  "structure": {
+    "title": "Cơ cấu lương",
+    "subTitle": "Nhân viên được hưởng những khoản lương nào, theo pháp nhân, nhóm trả lương, ngạch bậc và phân loại. Cơ cấu khớp cụ thể nhất, số ưu tiên nhỏ nhất được áp dụng.",
+    "create": "Thêm cơ cấu",
+    "editTitle": "Sửa cơ cấu {code}",
+    "criteria": "Áp dụng cho",
+    "criteriaHint": "Để trống một tiêu chí để khớp mọi giá trị. Cơ cấu không có tiêu chí nào áp dụng cho tất cả.",
+    "anyEmployee": "Mọi nhân viên",
+    "empty": "Chưa có cơ cấu lương.",
+    "activateConfirm": "Kích hoạt cơ cấu này? Cơ cấu sẽ được dùng để xác định các khoản lương của nhân viên.",
+    "deactivateConfirm": "Vô hiệu hóa cơ cấu này? Nhân viên sẽ chuyển sang cơ cấu khớp tiếp theo."
+  },
+  "field": {
+    "priority": "Ưu tiên",
+    "priorityHint": "Số nhỏ hơn được chọn khi nhiều cơ cấu khớp như nhau.",
+    "payGroup": "Nhóm trả lương",
+    "grade": "Ngạch bậc",
+    "employeeCategory": "Phân loại nhân viên",
+    "workerCategory": "Loại lao động",
+    "contractType": "Loại hợp đồng"
+  },
+  "common": {
+    "codeInvalid": "Chữ in hoa, chữ số, '_', '.', '-', bắt đầu bằng chữ cái (2–40 ký tự).",
+    "criterionInvalid": "Chữ in hoa, chữ số, '_', '.', '-' (tối đa 40 ký tự).",
+    "closePrevious": "Kết thúc giá trị đang mở trước đó vào ngày liền trước"
+  },
+  "line": {
+    "title": "Các dòng của {code}",
+    "heading": "Khoản lương",
+    "edit": "Sửa các dòng",
+    "count": "Số dòng",
+    "empty": "Chưa có dòng nào. Cơ cấu cần ít nhất một dòng mới kích hoạt được.",
+    "component": "Khoản lương",
+    "componentRequired": "Chọn khoản lương.",
+    "defaultAmount": "Số tiền mặc định",
+    "formula": "Công thức",
+    "calcOrder": "Thứ tự",
+    "mandatory": "Bắt buộc",
+    "add": "Thêm dòng"
+  },
+  "resolve": {
+    "title": "Cơ cấu nào được áp dụng?",
+    "hint": "Kiểm tra nhân viên được áp cơ cấu nào tại một ngày, theo pháp nhân, nhóm trả lương, ngạch bậc và phân loại của họ tại ngày đó.",
+    "employee": "Nhân viên",
+    "run": "Kiểm tra",
+    "applies": "Áp dụng:",
+    "ambiguous": "Nhiều cơ cấu khớp với cùng mức cụ thể và ưu tiên: hãy đặt ưu tiên khác nhau.",
+    "matched": "Cũng khớp",
+    "none": "Không có cơ cấu đang hiệu lực nào khớp với nhân viên tại ngày này."
+  },
+  "scale": {
+    "title": "Thang bảng lương",
+    "subTitle": "Thang lương và bậc: số tiền cố định theo bậc, hoặc hệ số nhân với mức cơ sở (vd. lương cơ sở).",
+    "create": "Thêm thang lương",
+    "editTitle": "Sửa thang lương {code}",
+    "empty": "Chưa có thang lương.",
+    "legalEntityHint": "Để trống để dùng cho mọi pháp nhân.",
+    "allEntities": "Mọi pháp nhân",
+    "type": "Loại thang",
+    "typeHint": {
+      "AMOUNT": "Mỗi bậc có một số tiền (VND).",
+      "COEFFICIENT": "Mỗi bậc có một hệ số; lương = hệ số × mức cơ sở."
+    },
+    "typeName": { "AMOUNT": "Số tiền", "COEFFICIENT": "Hệ số" },
+    "base": "Mức cơ sở",
+    "baseParamKey": "Tham số pháp lý làm cơ sở",
+    "baseParamKeyHint": "Khóa giá trị pháp lý, vd. lương cơ sở; tự cập nhật khi quy định thay đổi.",
+    "baseAmount": "Số tiền cơ sở",
+    "baseRequired": "Nhập tham số pháp lý hoặc số tiền cơ sở.",
+    "registeredRef": "Số đăng ký",
+    "registeredRefHint": "Số tham chiếu thang lương đã đăng ký với cơ quan lao động (nếu có)."
+  },
+  "step": {
+    "add": "Thêm bậc",
+    "create": "Thêm bậc",
+    "empty": "Không có bậc nào hiệu lực tại ngày này.",
+    "allDates": "Hiện mọi thời điểm",
+    "gradeHint": "Không bắt buộc: ngạch bậc tương ứng.",
+    "code": "Mã bậc",
+    "codeRequired": "Nhập mã bậc.",
+    "codeInvalid": "Chữ in hoa, chữ số, '_', '.', '-' (tối đa 20 ký tự).",
+    "no": "Bậc số",
+    "coefficient": "Hệ số",
+    "amount": "Số tiền",
+    "valueRequired": "Nhập giá trị của bậc.",
+    "monthsToNextStep": "Số tháng lên bậc"
+  },
+  "band": {
+    "title": "Khung lương theo ngạch",
+    "subTitle": "Mức tối thiểu, trung điểm và tối đa của mỗi ngạch, dùng để kiểm tra lương và đề nghị tuyển dụng.",
+    "create": "Thêm khung",
+    "empty": "Chưa có khung lương cho ngạch này.",
+    "gradeRequired": "Chọn ngạch bậc.",
+    "legalEntityHint": "Để trống nếu khung áp dụng cho mọi pháp nhân.",
+    "min": "Tối thiểu",
+    "mid": "Trung điểm",
+    "max": "Tối đa",
+    "order": "Tối thiểu ≤ trung điểm ≤ tối đa."
+  }
+}

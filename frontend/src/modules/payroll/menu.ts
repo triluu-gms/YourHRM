@@ -35,6 +35,17 @@ export const payrollMenu: MenuEntry[] = [
     ],
   },
   {
+    key: 'pay-compensation',
+    labelKey: 'nav.pay.compensationGroup',
+    icon: 'wallet',
+    workspace: 'payroll',
+    children: [
+      { key: 'pay-salary-structures', labelKey: 'nav.pay.salaryStructures', path: '/payroll/salary-structures', permissions: [P.COMPENSATION_VIEW] },
+      { key: 'pay-scales', labelKey: 'nav.pay.payScales', path: '/payroll/pay-scales', permissions: [P.COMPENSATION_VIEW] },
+      { key: 'pay-grade-bands', labelKey: 'nav.pay.gradeBands', path: '/payroll/grade-bands', permissions: [P.COMPENSATION_VIEW] },
+    ],
+  },
+  {
     key: 'pay-operations',
     labelKey: 'nav.pay.operationsGroup',
     icon: 'audit',
