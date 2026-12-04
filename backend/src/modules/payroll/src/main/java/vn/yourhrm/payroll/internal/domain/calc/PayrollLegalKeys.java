@@ -58,7 +58,10 @@ public final class PayrollLegalKeys {
     public static final String OT_MIN_MULTIPLIER_PCT = "OT.MIN_MULTIPLIER_PCT";
     /** Night work premium on the normal hourly rate: 30. */
     public static final String OT_NIGHT_PREMIUM_PCT = "OT.NIGHT_PREMIUM_PCT";
-    /** Extra premium of night OT preceded by day OT, on the day OT pay: 20. */
+    /**
+     * Extra premium of night OT on the day pay of the same day (ND 145/2020 art. 57): on the OT pay of a rest day or
+     * holiday, or of a working day after day OT; on the normal pay of a working day without day OT: 20.
+     */
     public static final String OT_NIGHT_OT_DAY_PREMIUM_PCT = "OT.NIGHT_OT_DAY_PREMIUM_PCT";
 
     /**

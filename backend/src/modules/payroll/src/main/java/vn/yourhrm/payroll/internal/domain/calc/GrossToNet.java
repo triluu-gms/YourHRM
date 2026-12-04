@@ -51,8 +51,9 @@ import vn.yourhrm.shared.expression.EvaluationException;
  * <li><b>Leave pay</b> (BR-PAY-031, US-PAY-050): paid leave and holidays x (base + leave-pay-basis components) /
  * standard days.</li>
  * <li><b>Overtime</b> (BR-PAY-025/026, US-PAY-047/048): hourly rate = (base + OT-rate-basis components) / standard
- * hours; multiplier = the company's, never below the legal floor of the category; night OT adds the night premium and,
- * when preceded by day OT, the extra premium on the day OT pay. Everything above the normal hourly pay is PIT-exempt;
+ * hours; multiplier = the company's, never below the legal floor of the category; night OT adds the night premium and
+ * the extra premium on the day pay of the same day (ND 145/2020 art. 57): the OT pay of a rest day or holiday, or of a
+ * working day after day OT, else the normal pay. Everything above the normal hourly pay is PIT-exempt;
  * the night premium of normal hours is exempt as a whole.</li>
  * <li><b>Insurance</b> (§4.3 minimal kernel): the declared SI salary of the last segment (BR-PAY-042: never prorated),
  * capped per type (SI/HI x reference level, UI x regional minimum wage), at the LPS rates of the types the employment
@@ -237,7 +238,7 @@ final class GrossToNet {
             if (terms == null) {
                 warn("no-salary-record", "WARNING", "No salary record covers " + s.from() + " - " + s.to());
             } else {
-                baseMonthly = probation(terms, terms.base());
+                baseMonthly = probation(terms, monthly(terms));
             }
             // monthly amounts of fixed-amount components in force in the segment (allowances, FIXED structure lines)
             Map<String, BigDecimal> monthly = new LinkedHashMap<>();
@@ -460,11 +461,18 @@ final class GrossToNet {
                         pct = pct.add(legal.decimal(PayrollLegalKeys.OT_NIGHT_PREMIUM_PCT, s.from()));
                     }
                     BigDecimal pay = hours.multiply(hourly).multiply(pct).divide(HUNDRED, SCALE, RoundingMode.HALF_UP);
-                    BigDecimal afterDay = s.nightOtAfterDay().getOrDefault(cat, BigDecimal.ZERO);
-                    if (night && afterDay.signum() != 0) {
+                    if (night) {
+                        // ND 145/2020 art. 57: every night OT hour adds the premium on the day pay of the same kind
+                        // of day: the OT rate of a rest day / holiday, or of a working day after day OT; 100% on
+                        // a working day without day OT before
+                        BigDecimal afterDay = s.nightOtAfterDay().getOrDefault(cat, BigDecimal.ZERO).min(hours);
+                        BigDecimal dayRated = "OT-WD".equals(baseCat) ? afterDay : hours;
+                        BigDecimal normalRated = hours.subtract(dayRated);
                         BigDecimal dayPct = legal.decimal(PayrollLegalKeys.OT_NIGHT_OT_DAY_PREMIUM_PCT, s.from());
-                        pay = pay.add(afterDay.multiply(hourly).multiply(mult).multiply(dayPct)
+                        pay = pay.add(dayRated.multiply(hourly).multiply(mult).multiply(dayPct)
                                 .divide(HUNDRED.multiply(HUNDRED), SCALE, RoundingMode.HALF_UP));
+                        pay = pay.add(normalRated.multiply(hourly).multiply(dayPct)
+                                .divide(HUNDRED, SCALE, RoundingMode.HALF_UP));
                     }
                     BigDecimal r = RoundingRule.DEFAULT.apply(pay);
                     BigDecimal normal = RoundingRule.DEFAULT.apply(hours.multiply(hourly));
@@ -587,15 +595,20 @@ final class GrossToNet {
      * exception, never corrected.
      */
     private void minimumWage(List<Slice> slices, BigDecimal std) {
-        Set<SalaryTerms> seen = new LinkedHashSet<>();
+        // each salary version against each minimum in force during it (a legal change inside the period starts a
+        // segment, BR-PAY-024: the part after the change is checked against the new minimum)
+        Set<List<Object>> seen = new LinkedHashSet<>();
         for (Slice s : slices) {
             SalaryTerms t = s.salary();
-            if (t == null || !seen.add(t) || "PIECE".equals(t.salaryKind())) {
+            if (t == null || "PIECE".equals(t.salaryKind())) {
                 continue;
             }
             boolean hourly = "HOURLY".equals(t.salaryKind());
             Optional<BigDecimal> min = regionalMinimum(hourly ? PayrollLegalKeys.MIN_WAGE_HOURLY
                     : PayrollLegalKeys.MIN_WAGE_MONTHLY, s.from());
+            if (!seen.add(java.util.Arrays.asList(t, min.orElse(null)))) {
+                continue;
+            }
             if (min.isEmpty()) {
                 warn("min-wage-region-unknown", "WARNING", "The workplace region is unknown: the minimum wage is not"
                         + " checked");
@@ -606,9 +619,9 @@ final class GrossToNet {
                 pay = pay.multiply(std);
             }
             if (pay.compareTo(min.get()) < 0) {
-                warn("below-minimum-wage:" + t.validFrom(), "ERROR", "The " + (hourly ? "hourly" : "monthly")
-                        + " salary from " + t.validFrom() + " is below the regional minimum wage of region "
-                        + in.employee().minWageRegion());
+                warn("below-minimum-wage:" + t.validFrom() + ":" + s.from(), "ERROR", "The "
+                        + (hourly ? "hourly" : "monthly") + " salary from " + t.validFrom() + " is below the regional"
+                        + " minimum wage of region " + in.employee().minWageRegion() + " in force from " + s.from());
             }
         }
     }
@@ -670,7 +683,7 @@ final class GrossToNet {
         // declared basis
         BigDecimal declared = terms.siSalary();
         if (declared == null) {
-            declared = terms.base();
+            declared = monthly(terms);
             for (ContractAllowance a : terms.allowances()) {
                 if (a.amount() != null && (a.inSiSalary() || flags(a.componentCode()).bases().si())) {
                     declared = declared.add(a.amount());
@@ -991,6 +1004,27 @@ final class GrossToNet {
     }
 
     // =================================================================================================== helpers
+
+    /**
+     * The monthly amount of a salary version: a DAILY salary is a rate per standard day and an HOURLY salary a rate per
+     * standard hour (the minimum-wage check reads them the same way); MONTHLY and PIECE bases are monthly amounts.
+     */
+    private BigDecimal monthly(SalaryTerms t) {
+        if (t.base() == null) {
+            return null;
+        }
+        return switch (t.salaryKind() == null ? "MONTHLY" : t.salaryKind()) {
+            case "DAILY" -> t.base().multiply(in.period().stdDays());
+            case "HOURLY" -> {
+                BigDecimal hours = in.period().stdHours();
+                if (hours == null || hours.signum() <= 0) {
+                    throw new CalcError("std-hours-missing", "The period has no standard hours for an hourly salary");
+                }
+                yield t.base().multiply(hours);
+            }
+            default -> t.base();
+        };
+    }
 
     private static BigDecimal probation(SalaryTerms t, BigDecimal amount) {
         if (amount == null) {

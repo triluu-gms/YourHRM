@@ -298,10 +298,18 @@ class PayrollKernelTest {
         assertThat(wd.taxable()).isEqualByComparingTo("1000000");
         assertThat(wd.exempt()).isEqualByComparingTo("500000");
         Line rdn = r.lines().stream().filter(l -> "OT-RD-N".equals(l.detail())).findFirst().orElseThrow();
-        assertThat(rdn.amount()).isEqualByComparingTo("920000"); // (200% + 30%) x 4 h
-        assertThat(rdn.exempt()).isEqualByComparingTo("520000");
+        // ND 145/2020 art. 57: (200% + 30% + 20% x 200%) x 4 h (the 20% is on the rest-day pay)
+        assertThat(rdn.amount()).isEqualByComparingTo("1080000");
+        assertThat(rdn.exempt()).isEqualByComparingTo("680000");
         assertThat(amount(r, KernelCodes.NIGHT_PAY)).isEqualByComparingTo("240000");
         assertThat(r.totals().taxableIncome()).isEqualByComparingTo(d("16800000").add(d("1400000")));
+
+        // weekday night OT: 150% + 30% + 20% x 100% without day OT before, 20% x 150% after day OT
+        Case wdn = new Case().gross("16800000");
+        wdn.att("WORKED_DAYS", "21").att("OT_HOURS.OT-WD-N", "4");
+        wdn.attendance.add(new AttendanceLine(JAN1, JAN31, "OT_HOURS.OT-WD-N", d("2"), true));
+        Line n = wdn.run().lines().stream().filter(l -> "OT-WD-N".equals(l.detail())).findFirst().orElseThrow();
+        assertThat(n.amount()).isEqualByComparingTo("1220000"); // 4 h x 200% + 2 h x 210%
 
         Case company = new Case().gross("16800000");
         company.att("WORKED_DAYS", "21").att("OT_HOURS.OT-WD", "10");
@@ -370,6 +378,23 @@ class PayrollKernelTest {
         assertThat(r.totals().gross()).isEqualByComparingTo("25000000");
         assertThat(r.totals().net()).isEqualByComparingTo(r.totals().gross().subtract(r.totals().employeeInsurance())
                 .subtract(r.totals().pit()).subtract(d("100000")));
+    }
+
+    @Test
+    void dailyAndHourlySalariesAreRatesPerStandardDayAndHour() {
+        Case daily = new Case();
+        daily.salaries.add(new SalaryTerms(JAN1.minusYears(1), null, "GROSS", "DAILY", d("300000"), null, null, null,
+                List.of()));
+        daily.att("WORKED_DAYS", "20").att("UNPAID_DAYS.PERSONAL", "1");
+        CalcResult rd = daily.run();
+        assertThat(amount(rd, KernelCodes.BASE_SALARY)).isEqualByComparingTo("6000000"); // 300,000 x 20
+        assertThat(amount(rd, "SI_EE")).isEqualByComparingTo("504000"); // 300,000 x 21 x 8%
+        Case hourly = new Case();
+        hourly.salaries.add(new SalaryTerms(JAN1.minusYears(1), null, "GROSS", "HOURLY", d("25000"), null, null,
+                null, List.of()));
+        CalcResult rh = hourly.run();
+        assertThat(amount(rh, KernelCodes.BASE_SALARY)).isEqualByComparingTo("4200000"); // 25,000 x 168
+        assertThat(has(rh, "below-minimum-wage")).isFalse();
     }
 
     @Test
