@@ -129,12 +129,14 @@ class AccessControlIT extends IntegrationTest {
         // ESS: every module self-service permission plus the payslip view Core re-checks on the own PDF (P15-02)
         assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id = ?",
                 String.class, systemRole(tenant, "ESS")))
-                .contains("pay.payslip.self", "pay.payslip.view", "pay.pit.self", "pay.loan.self")
+                .contains("pay.payslip.self", "pay.payslip.view", "pay.pit.self", "pay.pit_submit.self",
+                        "pay.loan.self")
                 .doesNotContain("pay.payslip.send", "pay.payslip.print", "pay.run.view");
         // former employees keep their payslips and PIT certificates, not the loan pages (GAP-036)
         assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id = ?",
                 String.class, systemRole(tenant, "FORMER_EMPLOYEE")))
-                .contains("pay.payslip.self", "pay.payslip.view", "pay.pit.self").doesNotContain("pay.loan.self");
+                .contains("pay.payslip.self", "pay.payslip.view", "pay.pit.self")
+                .doesNotContain("pay.loan.self", "pay.pit_submit.self");
 
         // a tampered or outdated matrix is brought back in line by the next sync (release job / provisioning)
         ADMIN.update("delete from core.role_permission where role_id = ? and permission_code = 'core.org_unit.view'",

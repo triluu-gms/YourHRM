@@ -114,7 +114,7 @@ public class FinalisationAuthService {
     @PayTransactional
     public AuthView mine(UUID employmentId, Integer taxYear) {
         int year = year(taxYear);
-        Subject s = subject(employmentId, year, true);
+        Subject s = subject(employmentId, year, PayrollPermissions.PIT_SELF);
         Optional<Auth> current = store.find(employmentId, year, true);
         if (store.frozen(s.legalEntityId(), year)) {
             return current.map(FinalisationAuthService::view)
@@ -140,7 +140,7 @@ public class FinalisationAuthService {
         if (ess && AUTHORISE.equals(decision) && (r.stepUpRef() == null || r.stepUpRef().isBlank())) {
             throw ApiException.unprocessable("step-up-required", "Authorising needs a step-up authentication");
         }
-        Subject s = subject(r.employmentId(), year, ess);
+        Subject s = subject(r.employmentId(), year, ess ? PayrollPermissions.PIT_SUBMIT_SELF : null);
         requireOpen(s.legalEntityId(), year);
         LocalDate today = clock.today();
         Auth a = refresh(s, year, today, minContractMonths(s.legalEntityId(), year),
@@ -170,7 +170,7 @@ public class FinalisationAuthService {
     @PayTransactional
     public AuthView withdrawOwn(UUID employmentId, Integer taxYear) {
         int year = year(taxYear);
-        subject(employmentId, year, true);
+        subject(employmentId, year, PayrollPermissions.PIT_SUBMIT_SELF);
         Auth a = store.find(employmentId, year, true)
                 .orElseThrow(() -> ApiException.notFound("finalisation authorisation", employmentId));
         return withdraw(a, "ESS");
@@ -261,14 +261,18 @@ public class FinalisationAuthService {
                 a.signedAt(), a.signedVia(), a.stepUpRef(), a.employeeNo(), a.fullName(), a.version());
     }
 
-    /** The employment, visible on ESS (SELF scope) or to C&amp;B on its legal entity; otherwise not found. */
-    private Subject subject(UUID employmentId, int year, boolean ess) {
+    /**
+     * The employment, visible on ESS with {@code selfPermission} (SELF scope: PIT_SELF to read, PIT_SUBMIT_SELF to
+     * submit) or, when it is null, to C&amp;B on its legal entity; otherwise not found.
+     */
+    private Subject subject(UUID employmentId, int year, String selfPermission) {
+        boolean ess = selfPermission != null;
         Subject s = employmentId == null ? null : store.subject(employmentId, year).orElse(null);
         if (s == null) {
             throw ApiException.notFound("employment", employmentId);
         }
         boolean ok = ess
-                ? authz.can(PayrollPermissions.PIT_SELF, new AuthorizationTarget.Employee(s.employmentId(),
+                ? authz.can(selfPermission, new AuthorizationTarget.Employee(s.employmentId(),
                         s.legalEntityId(), s.orgUnitId(), null))
                 : access.canEmployee(PayrollPermissions.PIT_UPDATE, s.legalEntityId(), s.employmentId(),
                         PayAccess.Window.year(year));

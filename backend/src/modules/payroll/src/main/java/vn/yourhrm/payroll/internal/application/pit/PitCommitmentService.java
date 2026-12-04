@@ -96,7 +96,7 @@ public class PitCommitmentService {
             if (access.canEmployee(PayrollPermissions.PIT_UPDATE, legalEntity, employment,
                     PayAccess.Window.year(year))) {
                 via = "ADMIN";
-            } else if (authz.can(PayrollPermissions.PIT_SELF, new AuthorizationTarget.Employee(employment,
+            } else if (authz.can(PayrollPermissions.PIT_SUBMIT_SELF, new AuthorizationTarget.Employee(employment,
                     legalEntity, p.orgUnitId(), null))) {
                 via = "ESS";
             } else {
@@ -222,7 +222,8 @@ public class PitCommitmentService {
             ProfileRow p = projections.profile(c.employmentId()).orElse(null);
             if (p != null) {
                 target = new AuthorizationTarget.LegalEntity(p.legalEntityId());
-                if (!authz.can(perm, target) && authz.can(PayrollPermissions.PIT_SELF,
+                if (!authz.can(perm, target) && authz.can(write ? PayrollPermissions.PIT_SUBMIT_SELF
+                        : PayrollPermissions.PIT_SELF,
                         new AuthorizationTarget.Employee(c.employmentId(), p.legalEntityId(), p.orgUnitId(), null))) {
                     return c;
                 }

@@ -149,7 +149,18 @@ class FinalisationAuthIT extends IntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3));
 
         // ---- the employee on ESS: own eligibility only, step-up and declaration required to authorise
-        TestUser self = PPL.userWith(tenant, "SELF", List.of(), PayrollPermissions.PIT_SELF);
+        // a read-only self user (PIT_SELF, e.g. a former employee) sees the status but cannot submit (P20-05)
+        TestUser viewer = PPL.userWith(tenant, "SELF", List.of(), PayrollPermissions.PIT_SELF);
+        PPL.link(viewer, new PeopleFixtures.Employee(pA, eA, null));
+        mvc.perform(get(ESS).param("employmentId", eA.toString()).param("taxYear", "2026").with(as(viewer)))
+                .andExpect(status().isOk());
+        postJson(viewer, ESS, """
+                {"employmentId":"%s","taxYear":2026,"decision":"AUTHORISE","otherIncome":"NONE","stepUpRef":"otp-0"}"""
+                .formatted(eA))
+                .andExpect(status().isForbidden());
+
+        TestUser self = PPL.userWith(tenant, "SELF", List.of(), PayrollPermissions.PIT_SELF,
+                PayrollPermissions.PIT_SUBMIT_SELF);
         PPL.link(self, new PeopleFixtures.Employee(pA, eA, null));
         mvc.perform(get(ESS).param("employmentId", eA.toString()).param("taxYear", "2026").with(as(self)))
                 .andExpect(status().isOk())

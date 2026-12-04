@@ -183,7 +183,8 @@ class CasualIncomeIT extends IntegrationTest {
                     null, null, null, null, List.of()));
             return null;
         });
-        TestUser self = PPL.userWith(tenant, "SELF", List.of(), PayrollPermissions.PIT_SELF);
+        TestUser self = PPL.userWith(tenant, "SELF", List.of(), PayrollPermissions.PIT_SELF,
+                PayrollPermissions.PIT_SUBMIT_SELF);
         PPL.link(self, new PeopleFixtures.Employee(person, employment, null));
         postJson(self, "/api/v1/payroll/pit/ess/commitments", """
                 {"employmentId":"%s","taxYear":2027,"estimatedIncome":90000000,"stepUpRef":"otp-1"}"""

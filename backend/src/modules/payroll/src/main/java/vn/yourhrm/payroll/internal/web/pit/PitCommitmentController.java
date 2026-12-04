@@ -46,7 +46,7 @@ class PitCommitmentController {
     /** ESS: the employee's own commitment (SELF scope is checked on the employment). */
     @PostMapping("/ess/commitments")
     @ResponseStatus(HttpStatus.CREATED)
-    @RequiresPermission(PayrollPermissions.PIT_SELF)
+    @RequiresPermission(PayrollPermissions.PIT_SUBMIT_SELF)
     public CommitmentView submitSelf(@RequestBody CommitmentRequest r) {
         return commitments.submit(new CommitmentRequest("EMPLOYEE", r.employmentId(), null, r.taxYear(),
                 r.estimatedIncome(), r.stepUpRef()));

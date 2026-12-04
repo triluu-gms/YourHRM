@@ -79,10 +79,18 @@ public final class PayrollPermissions {
     public static final String PIT_UPDATE = "pay.pit.update";
 
     /**
-     * Employee self-service of PIT (granted with SELF scope): submit one's own 08/CK-TNCN commitment and PIT
-     * finalisation authorisation, see one's own PIT documents (BR-PAY-055/058, BR-PAY-104).
+     * Employee self-service of PIT, read only (granted with SELF scope): one's own withholding certificates, annual
+     * income summary, applied dependant deductions, 08/CK-TNCN commitments and finalisation-authorisation status
+     * (BR-PAY-104). Former employees keep it (decision P20-05).
      */
     public static final String PIT_SELF = "pay.pit.self";
+
+    /**
+     * Employee self-service of PIT, submissions (granted with SELF scope): submit or withdraw one's own 08/CK-TNCN
+     * commitment and authorise, decline or withdraw the PIT finalisation authorisation (BR-PAY-055/058). Active
+     * employees only (ESS role, decision P20-05).
+     */
+    public static final String PIT_SUBMIT_SELF = "pay.pit_submit.self";
 
     /**
      * Prepare and export the PIT filings of a legal entity: 05/KK-TNCN, the 05/QTT-TNCN finalisation and the

@@ -75,13 +75,13 @@ class FinalisationAuthController {
 
     /** ESS: authorise (with the other-income declaration and step-up) or decline. */
     @PostMapping("/ess/finalisation-authorisation")
-    @RequiresPermission(PayrollPermissions.PIT_SELF)
+    @RequiresPermission(PayrollPermissions.PIT_SUBMIT_SELF)
     public AuthView decideOwn(@RequestBody DecisionRequest r) {
         return auths.decide(r, true);
     }
 
     @PostMapping("/ess/finalisation-authorisation/withdraw")
-    @RequiresPermission(PayrollPermissions.PIT_SELF)
+    @RequiresPermission(PayrollPermissions.PIT_SUBMIT_SELF)
     public AuthView withdrawOwn(@RequestParam UUID employmentId, @RequestParam int taxYear) {
         return auths.withdrawOwn(employmentId, taxYear);
     }
