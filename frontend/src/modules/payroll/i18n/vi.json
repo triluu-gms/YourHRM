@@ -15,7 +15,9 @@
       "compensationGroup": "Chế độ lương",
       "salaryStructures": "Cơ cấu lương",
       "payScales": "Thang bảng lương",
-      "gradeBands": "Khung lương theo ngạch"
+      "gradeBands": "Khung lương theo ngạch",
+      "processingGroup": "Xử lý lương",
+      "inputs": "Dữ liệu biến động"
     }
   }
 }

@@ -1,0 +1,63 @@
+{
+  "title": "Dữ liệu biến động",
+  "subTitle": "Số tiền và số lượng của một kỳ lương: điều chỉnh làm thêm, thưởng, khấu trừ… nhập tay hoặc import từ Excel.",
+  "import": "Import từ Excel",
+  "importHint": "Mở trung tâm import: chọn loại import {type}.",
+  "locked": "Kỳ lương đang ở trạng thái {status}: không sửa được dữ liệu biến động trừ khi bảng lương được mở khóa.",
+  "empty": "Kỳ này chưa có dữ liệu biến động.",
+  "total": "{count} dòng",
+  "cancel": "Hủy",
+  "cancelConfirm": "Hủy dòng này? Khoản này sẽ không được trả nữa.",
+  "cancelled": "Đã hủy dòng dữ liệu",
+  "tab": { "inputs": "Dữ liệu", "batches": "Các lô nhập" },
+  "field": {
+    "employee": "Nhân viên",
+    "employeeNo": "Mã NV",
+    "fullName": "Họ tên",
+    "component": "Khoản lương",
+    "qty": "Số lượng",
+    "rate": "Đơn giá",
+    "amount": "Số tiền",
+    "value": "Giá trị",
+    "effectiveDate": "Ngày",
+    "targetRunType": "Trả trong bảng lương",
+    "source": "Nguồn"
+  },
+  "status": {
+    "ACTIVE": "Hiệu lực",
+    "CANCELLED": "Đã hủy",
+    "CONSUMED": "Đã trả",
+    "DRAFT": "Nháp",
+    "VALIDATED": "Đã kiểm tra",
+    "APPLIED": "Đã áp dụng",
+    "ROLLED_BACK": "Đã hoàn tác",
+    "LOCKED": "Đã khóa"
+  },
+  "source": {
+    "MANUAL": "Nhập tay",
+    "IMPORT": "Import Excel",
+    "API": "API",
+    "PEOPLE_EVENT": "Sự kiện nhân sự",
+    "RECURRING": "Định kỳ"
+  },
+  "enter": {
+    "button": "Nhập dữ liệu",
+    "title": "Nhập dữ liệu biến động",
+    "hint": "Mỗi dòng cần số tiền, hoặc số lượng (× đơn giá nếu có). Chỉ dùng được khoản lương đang hiệu lực, loại nhập tay hoặc import. Ngày (nếu có) phải nằm trong kỳ.",
+    "employeeRequired": "Chọn nhân viên.",
+    "componentRequired": "Chọn khoản lương.",
+    "amountOrQty": "Nhập số tiền hoặc số lượng.",
+    "addRow": "Thêm dòng",
+    "done": "{count, plural, other {Đã nhập # dòng}}"
+  },
+  "change": { "title": "{employee} · {component}" },
+  "batch": {
+    "empty": "Kỳ này chưa có lô nhập nào.",
+    "rows": "Số dòng",
+    "appliedAt": "Áp dụng lúc",
+    "rolledBackAt": "Hoàn tác lúc",
+    "rollBack": "Hoàn tác",
+    "rollBackConfirm": "Hoàn tác cả lô ({count} dòng)? Các dòng còn hiệu lực sẽ bị hủy.",
+    "rolledBack": "Đã hoàn tác lô"
+  }
+}

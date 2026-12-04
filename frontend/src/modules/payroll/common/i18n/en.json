@@ -15,7 +15,13 @@
     "SUBMITTED": "Submitted",
     "APPROVED": "Approved",
     "PAID": "Paid",
-    "CLOSED": "Closed"
+    "CLOSED": "Closed",
+    "DRAFT": "Draft",
+    "CALCULATED": "Calculated",
+    "REJECTED": "Rejected",
+    "CANCELLED": "Cancelled",
+    "UNLOCKED": "Unlocked",
+    "REVERSED": "Reversed"
   },
   "usedBy": {
     "none": "Not used by any payroll run",
@@ -37,5 +43,18 @@
     "versionNo": "Version",
     "closeOpenEnded": "End the open-ended active version on the day before this version starts",
     "asOf": "As of"
+  },
+  "period": {
+    "payGroup": "Pay group",
+    "period": "Pay period",
+    "noPeriods": "This pay group has no calendar yet: generate one in Pay groups."
+  },
+  "runType": {
+    "REGULAR": "Regular",
+    "OFFCYCLE": "Off-cycle",
+    "BONUS": "Bonus",
+    "FINAL_SETTLEMENT": "Final settlement",
+    "CORRECTION": "Correction",
+    "COMPARISON": "Comparison"
   }
 }

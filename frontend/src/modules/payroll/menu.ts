@@ -46,6 +46,15 @@ export const payrollMenu: MenuEntry[] = [
     ],
   },
   {
+    key: 'pay-processing',
+    labelKey: 'nav.pay.processingGroup',
+    icon: 'thunderbolt',
+    workspace: 'payroll',
+    children: [
+      { key: 'pay-inputs', labelKey: 'nav.pay.inputs', path: '/payroll/inputs', permissions: [P.INPUT_VIEW] },
+    ],
+  },
+  {
     key: 'pay-operations',
     labelKey: 'nav.pay.operationsGroup',
     icon: 'audit',

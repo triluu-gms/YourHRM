@@ -15,7 +15,9 @@
       "compensationGroup": "Compensation",
       "salaryStructures": "Salary structures",
       "payScales": "Pay scales",
-      "gradeBands": "Grade bands"
+      "gradeBands": "Grade bands",
+      "processingGroup": "Payroll processing",
+      "inputs": "Variable inputs"
     }
   }
 }

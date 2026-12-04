@@ -1,4 +1,5 @@
 export * from './lookups';
 export * from './Pickers';
 export * from './helpers';
+export * from './PeriodBar';
 export { PAY_NS } from './i18n';

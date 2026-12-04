@@ -12,10 +12,16 @@
     "CANCELLED": "Đã hủy"
   },
   "runStatus": {
-    "SUBMITTED": "Chờ duyệt",
+    "SUBMITTED": "Đã gửi duyệt",
     "APPROVED": "Đã duyệt",
-    "PAID": "Đã trả",
-    "CLOSED": "Đã đóng"
+    "PAID": "Đã chi",
+    "CLOSED": "Đã đóng",
+    "DRAFT": "Nháp",
+    "CALCULATED": "Đã tính",
+    "REJECTED": "Bị từ chối",
+    "CANCELLED": "Đã hủy",
+    "UNLOCKED": "Đã mở khóa",
+    "REVERSED": "Đã đảo"
   },
   "usedBy": {
     "none": "Chưa bảng lương nào dùng",
@@ -37,5 +43,18 @@
     "versionNo": "Phiên bản",
     "closeOpenEnded": "Kết thúc phiên bản đang áp dụng không có ngày cuối vào ngày trước ngày bắt đầu của phiên bản này",
     "asOf": "Tại ngày"
+  },
+  "period": {
+    "payGroup": "Nhóm trả lương",
+    "period": "Kỳ lương",
+    "noPeriods": "Nhóm trả lương này chưa có lịch lương: hãy tạo trong Nhóm trả lương."
+  },
+  "runType": {
+    "REGULAR": "Định kỳ",
+    "OFFCYCLE": "Ngoài kỳ",
+    "BONUS": "Thưởng",
+    "FINAL_SETTLEMENT": "Quyết toán nghỉ việc",
+    "CORRECTION": "Điều chỉnh",
+    "COMPARISON": "So sánh"
   }
 }
