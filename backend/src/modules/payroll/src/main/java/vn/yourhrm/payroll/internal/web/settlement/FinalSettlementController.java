@@ -17,6 +17,7 @@ import vn.yourhrm.payroll.internal.application.settlement.FinalSettlementService
 import vn.yourhrm.payroll.internal.application.settlement.FinalSettlementService.ItemRequest;
 import vn.yourhrm.payroll.internal.application.settlement.FinalSettlementService.OpenRequest;
 import vn.yourhrm.payroll.internal.application.settlement.FinalSettlementService.SettlementView;
+import vn.yourhrm.payroll.internal.application.settlement.SeveranceService;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /** Final settlements of leavers (US-PAY-087/088). The run is created with {@code runType = FINAL_SETTLEMENT}. */
@@ -33,10 +34,23 @@ class FinalSettlementController {
     record StatementRequest(String language) {
     }
 
-    private final FinalSettlementService settlements;
+    record SeveranceRequest(String kind, List<SeveranceService.PeriodRequest> servicePeriods) {
+    }
 
-    FinalSettlementController(FinalSettlementService settlements) {
+    private final FinalSettlementService settlements;
+    private final SeveranceService severance;
+
+    FinalSettlementController(FinalSettlementService settlements, SeveranceService severance) {
         this.settlements = settlements;
+        this.severance = severance;
+    }
+
+    /** US-PAY-088: (re)computes the severance / job-loss allowance, optionally with the kind and periods given. */
+    @PostMapping("/{id}/severance")
+    @RequiresPermission(PayrollPermissions.SETTLEMENT_UPDATE)
+    public SettlementView severance(@PathVariable UUID id, @RequestBody(required = false) SeveranceRequest request) {
+        return severance.recompute(id, request == null ? null : request.kind(),
+                request == null ? null : request.servicePeriods());
     }
 
     @PostMapping

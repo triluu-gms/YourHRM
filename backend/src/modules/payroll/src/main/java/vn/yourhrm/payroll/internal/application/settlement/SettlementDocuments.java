@@ -37,6 +37,7 @@ public class SettlementDocuments implements DocumentTypeCatalogue, DocumentOwner
             "NOTICE_PAY", new String[] {"Bồi thường thiếu ngày báo trước", "Notice compensation"},
             "NOTICE_PENALTY", new String[] {"Bồi thường vi phạm thời hạn báo trước", "Notice penalty"},
             "SEVERANCE_PAY", new String[] {"Trợ cấp thôi việc", "Severance allowance"},
+            "JOB_LOSS_PAY", new String[] {"Trợ cấp mất việc làm", "Job-loss allowance"},
             "TRAINING_REFUND", new String[] {"Hoàn trả chi phí đào tạo", "Training cost refund"},
             "SETTLEMENT_DAMAGE", new String[] {"Bồi thường thiệt hại", "Damage compensation"},
             "SETTLEMENT_OTHER_DEDUCTION", new String[] {"Khấu trừ khác", "Other deduction"},

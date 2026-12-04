@@ -21,7 +21,8 @@ public class SettlementStore {
             String initiatedBy, Integer noticeShortfallDays, LocalDate deadlineDate, String status, UUID runId,
             BigDecimal serviceMonths, BigDecimal paidServiceMonths, BigDecimal uiMonthsExcluded,
             BigDecimal severanceBasisAmount, BigDecimal severanceAmount, String severanceKind, String itemsJson,
-            UUID statementDocumentId, String statementLanguage, LocalDate paidAt, int version) {
+            UUID statementDocumentId, String statementLanguage, LocalDate paidAt, int version,
+            BigDecimal severanceYears, String servicePeriodsJson) {
     }
 
     public record NewSettlement(UUID employmentId, UUID personId, UUID legalEntityId, UUID terminationRefId,
@@ -132,16 +133,37 @@ public class SettlementStore {
 
     /** The severance computation (US-PAY-088). */
     public void severance(UUID id, BigDecimal serviceMonths, BigDecimal paidServiceMonths, BigDecimal uiMonths,
-            BigDecimal basis, BigDecimal amount, String kind) {
+            BigDecimal basis, BigDecimal amount, String kind, BigDecimal years) {
         db.jdbc().sql("""
                         update pay.final_settlement
                            set service_months = :sm, paid_service_months = :pm, ui_months_excluded = :ui,
                                severance_basis_amount = :b, severance_amount = :a, severance_kind = :k,
+                               severance_years = :y,
                                updated_at = now(), updated_by = :u, version = version + 1
                          where tenant_id = :t and id = :id""")
                 .param("sm", serviceMonths).param("pm", paidServiceMonths).param("ui", uiMonths).param("b", basis)
-                .param("a", amount).param("k", kind).param("u", user()).param("t", tenant()).param("id", id)
+                .param("a", amount).param("k", kind).param("y", years).param("u", user()).param("t", tenant()).param("id", id)
                 .update();
+    }
+
+    /** People's service periods and the severance kind (US-PAY-088). */
+    public void servicePeriods(UUID id, String periodsJson, String kind) {
+        db.jdbc().sql("""
+                        update pay.final_settlement set service_periods = cast(:p as jsonb), severance_kind = :k,
+                               updated_at = now(), updated_by = :u, version = version + 1
+                         where tenant_id = :t and id = :id""")
+                .param("p", periodsJson).param("k", kind).param("u", user()).param("t", tenant()).param("id", id)
+                .update();
+    }
+
+    /** The settlement run is stale (its severance changed). */
+    public void runStale(UUID runId, String reason) {
+        db.jdbc().sql("""
+                        update pay.payroll_run set is_stale = true, stale_reason = :r, updated_at = now(),
+                               version = version + 1
+                         where tenant_id = :t and id = :id and status in ('DRAFT','CALCULATED','REJECTED')
+                           and not is_stale""")
+                .param("r", reason).param("t", tenant()).param("id", runId).update();
     }
 
     private static Row row(ResultSet rs) throws SQLException {
@@ -156,6 +178,6 @@ public class SettlementStore {
                 rs.getBigDecimal("severance_basis_amount"), rs.getBigDecimal("severance_amount"),
                 rs.getString("severance_kind"), rs.getString("items"), rs.getObject("statement_document_id",
                         UUID.class), rs.getString("statement_language"), rs.getObject("paid_at", LocalDate.class),
-                rs.getInt("version"));
+                rs.getInt("version"), rs.getBigDecimal("severance_years"), rs.getString("service_periods"));
     }
 }

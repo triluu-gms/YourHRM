@@ -59,7 +59,8 @@ public class FinalSettlementService {
             String initiatedBy, Integer noticeShortfallDays, LocalDate deadlineDate, boolean overdue, String status,
             UUID runId, List<ItemView> items, BigDecimal serviceMonths, BigDecimal paidServiceMonths,
             BigDecimal uiMonthsExcluded, BigDecimal severanceBasisAmount, BigDecimal severanceAmount,
-            String severanceKind, UUID statementDocumentId, String statementLanguage, LocalDate paidAt, int version) {
+            String severanceKind, UUID statementDocumentId, String statementLanguage, LocalDate paidAt, int version,
+            BigDecimal severanceYears) {
     }
 
     /** A manual opening (no People event yet). */
@@ -318,7 +319,7 @@ public class FinalSettlementService {
                 r.lastWorkingDate(), r.reasonCode(), r.separationType(), r.initiatedBy(), r.noticeShortfallDays(),
                 r.deadlineDate(), overdue, r.status(), r.runId(), items, r.serviceMonths(), r.paidServiceMonths(),
                 r.uiMonthsExcluded(), r.severanceBasisAmount(), r.severanceAmount(), r.severanceKind(),
-                r.statementDocumentId(), r.statementLanguage(), r.paidAt(), r.version());
+                r.statementDocumentId(), r.statementLanguage(), r.paidAt(), r.version(), r.severanceYears());
     }
 
     static BigDecimal decimal(Object v) {

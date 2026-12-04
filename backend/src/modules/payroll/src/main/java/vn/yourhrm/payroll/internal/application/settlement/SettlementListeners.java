@@ -1,5 +1,6 @@
 package vn.yourhrm.payroll.internal.application.settlement;
 
+import java.util.UUID;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -12,7 +13,7 @@ import vn.yourhrm.people.api.SeparationEvents.TerminationScheduled;
 /**
  * People's separation stream opens and maintains the final settlement (US-PAY-087/088, ADR-0019
  * {@code FinalSettlementProcess}): {@code TerminationScheduled} opens it with the deadline clock,
- * {@code EmployeeTerminated} refreshes it,
+ * {@code EmployeeTerminated} refreshes it and brings the service periods (severance, US-PAY-088),
  * {@code TerminationCancelled} cancels an OPEN one.
  */
 @Component
@@ -22,9 +23,12 @@ class SettlementListeners {
 
     private final Inbound inbound;
     private final FinalSettlementService settlements;
-    SettlementListeners(Inbound inbound, FinalSettlementService settlements) {
+    private final SeveranceService severance;
+
+    SettlementListeners(Inbound inbound, FinalSettlementService settlements, SeveranceService severance) {
         this.inbound = inbound;
         this.settlements = settlements;
+        this.severance = severance;
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
@@ -40,10 +44,12 @@ class SettlementListeners {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     void on(EmployeeTerminated e) {
         inbound.receive(CONSUMER, e.tenantId(), e.eventType(), e, id -> {
-            settlements.fromPeople(new Separation(e.employmentId(), e.personId(),
+            UUID settlementId = settlements.fromPeople(new Separation(e.employmentId(), e.personId(),
                     e.legalEntityId(), e.separationId(), e.terminationDate() != null ? e.terminationDate()
                             : e.effectiveDate(), e.lastWorkingDate(), e.legalGroundCode(), e.separationType(), null,
                     e.noticeShortfallDays()));
+            // US-PAY-088: the service periods and severance type
+            severance.terminated(settlementId, e.severanceType(), e.severanceEligibility(), e.servicePeriods());
             return true;
         });
     }

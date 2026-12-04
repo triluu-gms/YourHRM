@@ -107,7 +107,8 @@
 --   retro_item.retro_case_id, causes LEGAL_PACK / CONTRACT / TRANSFER; retro_item DELETE (rewritten
 --   per calculation of the target run, US-PAY-086).
 --   final_settlement.separation_type, initiated_by, notice_shortfall_days, statement_language: the
---   final settlement run of a leaver (US-PAY-087, P14-04).
+--   final settlement run of a leaver (US-PAY-087, P14-04); final_settlement.service_periods,
+--   severance_years: the severance / job-loss computation (US-PAY-088, P14-05).
 -- =============================================================================
 
 \set ON_ERROR_STOP on
@@ -2631,6 +2632,8 @@ CREATE TABLE pay.final_settlement (
   severance_basis_amount    sys.money_amount,                 -- 6-month average contractual salary (pii:P2)
   severance_amount          sys.money_amount,                 -- pii:P2
   severance_kind            text,                             -- SEVERANCE | JOB_LOSS | NONE
+  severance_years           numeric(4,1),                     -- v0.11 years paid (half-year rounding, US-PAY-088)
+  service_periods           jsonb NOT NULL DEFAULT '[]'::jsonb, -- v0.11 People's periods [{"kind","from","to"}] (US-PAY-088)
   items                     jsonb NOT NULL DEFAULT '[]'::jsonb, -- leave payout, notice breach, training refund, advances ...
   statement_document_id     uuid,                             -- soft core.document
   statement_language        text,                             -- v0.11 vi | en of the last statement
@@ -2645,6 +2648,7 @@ CREATE TABLE pay.final_settlement (
   CONSTRAINT final_settlement_status_ck CHECK (status IN ('OPEN','CALCULATING','CALCULATED','APPROVED','PAID','CLOSED','CANCELLED')),
   CONSTRAINT final_settlement_kind_ck CHECK (severance_kind IS NULL OR severance_kind IN ('SEVERANCE','JOB_LOSS','NONE')),
   CONSTRAINT final_settlement_items_ck CHECK (jsonb_typeof(items) = 'array'),
+  CONSTRAINT final_settlement_periods_ck CHECK (jsonb_typeof(service_periods) = 'array'),
   CONSTRAINT final_settlement_notice_ck CHECK (notice_shortfall_days IS NULL OR notice_shortfall_days >= 0),
   CONSTRAINT final_settlement_language_ck CHECK (statement_language IS NULL OR statement_language IN ('vi','en'))
 );

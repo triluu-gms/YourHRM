@@ -27,6 +27,7 @@ public final class SettlementItems {
     public static final String NOTICE_PAY = "NOTICE_PAY";
     public static final String NOTICE_PENALTY = "NOTICE_PENALTY";
     public static final String SEVERANCE_PAY = "SEVERANCE_PAY";
+    public static final String JOB_LOSS_PAY = "JOB_LOSS_PAY";
 
     /** Codes a user may enter, by line kind. */
     public static final Map<String, String> MANUAL = manual();
@@ -59,6 +60,14 @@ public final class SettlementItems {
      */
     public static List<Item> computed(BigDecimal monthlyBase, BigDecimal stdDays, BigDecimal encashDays,
             BigDecimal recoverDays, String initiatedBy, Integer shortfallDays, BigDecimal severanceAmount) {
+        return computed(monthlyBase, stdDays, encashDays, recoverDays, initiatedBy, shortfallDays, severanceAmount,
+                "SEVERANCE");
+    }
+
+    /** The computed items; {@code severanceKind} JOB_LOSS pays the job-loss allowance (art. 47) instead. */
+    public static List<Item> computed(BigDecimal monthlyBase, BigDecimal stdDays, BigDecimal encashDays,
+            BigDecimal recoverDays, String initiatedBy, Integer shortfallDays, BigDecimal severanceAmount,
+            String severanceKind) {
         List<Item> out = new ArrayList<>();
         BigDecimal daily = monthlyBase == null || stdDays == null || stdDays.signum() <= 0 ? BigDecimal.ZERO
                 : monthlyBase.divide(stdDays, 6, RoundingMode.HALF_UP);
@@ -82,8 +91,9 @@ public final class SettlementItems {
         }
         if (severanceAmount != null && severanceAmount.signum() > 0) {
             // the severance allowance at the legal level is not taxable income [verify-legal]
-            out.add(new Item(SEVERANCE_PAY, "EARNING", severanceAmount, BigDecimal.ZERO, "SEVERANCE",
-                    "Trợ cấp thôi việc"));
+            boolean jobLoss = "JOB_LOSS".equals(severanceKind);
+            out.add(new Item(jobLoss ? JOB_LOSS_PAY : SEVERANCE_PAY, "EARNING", severanceAmount, BigDecimal.ZERO,
+                    "SEVERANCE", jobLoss ? "Trợ cấp mất việc làm" : "Trợ cấp thôi việc"));
         }
         return out;
     }
@@ -118,6 +128,7 @@ public final class SettlementItems {
         m.put(LEAVE_PAYOUT, "EARNING");
         m.put(NOTICE_PAY, "EARNING");
         m.put(SEVERANCE_PAY, "EARNING");
+        m.put(JOB_LOSS_PAY, "EARNING");
         m.put(LEAVE_RECOVERY, "DEDUCTION");
         m.put(NOTICE_PENALTY, "DEDUCTION");
         return Map.copyOf(m);

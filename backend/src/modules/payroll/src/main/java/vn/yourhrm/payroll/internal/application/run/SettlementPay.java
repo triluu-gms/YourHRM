@@ -68,9 +68,10 @@ class SettlementPay {
                 }
             }
         }
-        BigDecimal severance = "SEVERANCE".equals(s.severanceKind()) ? s.severanceAmount() : null;
+        boolean allowance = "SEVERANCE".equals(s.severanceKind()) || "JOB_LOSS".equals(s.severanceKind());
+        BigDecimal severance = allowance ? s.severanceAmount() : null;
         List<Item> all = new ArrayList<>(SettlementItems.computed(base, in.period().stdDays(), encash, recover,
-                s.initiatedBy(), s.noticeShortfallDays(), severance));
+                s.initiatedBy(), s.noticeShortfallDays(), severance, s.severanceKind()));
         List<Map<String, Object>> stored = new ArrayList<>();
         for (Item i : all) {
             stored.add(map(i));
