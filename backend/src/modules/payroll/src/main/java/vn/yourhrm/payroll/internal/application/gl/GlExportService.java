@@ -15,6 +15,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.payroll.api.PayrollPermissions;
+import vn.yourhrm.payroll.internal.application.i18n.PayrollLabels;
 import vn.yourhrm.payroll.internal.application.run.RunAccess;
 import vn.yourhrm.payroll.internal.domain.gl.GlJournalBuilder.Journal;
 import vn.yourhrm.payroll.internal.domain.gl.GlJournalBuilder.JournalLine;
@@ -114,6 +115,15 @@ public class GlExportService {
     /** The journal as a CSV or XLSX file; marks it EXPORTED and audits the export. */
     @PayTransactional
     public Export export(UUID id, String format) {
+        return export(id, format, null);
+    }
+
+    /**
+     * {@code lang} null: the machine layout for the ERP import (column codes, plain amounts); {@code vi} / {@code en}:
+     * the layout for people (US-PAY-114: translated headers, VND amounts {@code 18.450.000}).
+     */
+    @PayTransactional
+    public Export export(UUID id, String format, String lang) {
         JournalRow j = visible(id, true);
         String f = format == null ? GlJournalFile.CSV : format.strip().toUpperCase(Locale.ROOT);
         if (!GlJournalFile.CSV.equals(f) && !GlJournalFile.XLSX.equals(f)) {
@@ -122,7 +132,10 @@ public class GlExportService {
         if ("CANCELLED".equals(j.status())) {
             throw ApiException.conflict("gl-journal-cancelled", "The journal was replaced by a later one");
         }
-        byte[] content = GlJournalFile.write(f, headers(), j.journalNo(), j.postingDate(), store.lines(id));
+        String l = lang == null || lang.isBlank() ? null : PayrollLabels.EN.equalsIgnoreCase(lang.strip())
+                ? PayrollLabels.EN : PayrollLabels.VI;
+        byte[] content = GlJournalFile.write(f, l == null ? headers() : PayrollLabels.glColumns(l), l != null,
+                j.journalNo(), j.postingDate(), store.lines(id));
         store.exported(id, f, sha256(content));
         RunRow run = runs.visible(j.runId(), PayrollPermissions.GL_EXPORT, false);
         record(run, "EXPORT", Map.of("object", "gl_journal", "journalId", id.toString(), "format", f));
@@ -132,8 +145,7 @@ public class GlExportService {
     }
 
     static List<String> headers() {
-        return List.of("journal_no", "posting_date", "line_no", "account", "debit", "credit", "cost_centre_id",
-                "org_unit_id", "component", "description");
+        return PayrollLabels.GL_COLUMNS;
     }
 
     private JournalRow visible(UUID id, boolean lock) {

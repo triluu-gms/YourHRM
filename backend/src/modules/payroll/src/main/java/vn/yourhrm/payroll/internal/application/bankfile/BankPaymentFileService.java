@@ -3,7 +3,6 @@ package vn.yourhrm.payroll.internal.application.bankfile;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,6 +20,7 @@ import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.application.PayMasking;
 import vn.yourhrm.payroll.internal.application.bankfile.BankFileRenderer.RenderedFile;
 import vn.yourhrm.payroll.internal.application.bankfile.BankFileTemplateService.TemplateView;
+import vn.yourhrm.payroll.internal.application.i18n.PayrollLabels;
 import vn.yourhrm.payroll.internal.application.run.RunAccess;
 import vn.yourhrm.payroll.internal.domain.bankfile.BankAccountMask;
 import vn.yourhrm.payroll.internal.domain.bankfile.BankFileData;
@@ -311,7 +311,8 @@ public class BankPaymentFileService implements SettingCatalogue {
 
     private BankFileData data(RunRow run, LegalEntityBankAccounts.BankAccount payer, String payerNo,
             LocalDate paymentDate, List<Planned> lines) {
-        String description = "Lương tháng " + run.periodMonth().format(DateTimeFormatter.ofPattern("MM/yyyy"));
+        // US-PAY-114: Vietnamese for VN banks; the template's diacritics rule strips it when the bank needs ASCII
+        String description = PayrollLabels.bankDescription(run.periodMonth(), PayrollLabels.VI);
         List<BankFileData.Line> out = new ArrayList<>();
         int no = 0;
         for (Planned l : lines) {

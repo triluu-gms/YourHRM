@@ -58,8 +58,9 @@ class GlJournalController {
     @GetMapping("/gl-journals/{id}/file")
     @RequiresPermission(PayrollPermissions.GL_EXPORT)
     public ResponseEntity<byte[]> file(@PathVariable UUID id,
-            @RequestParam(required = false, defaultValue = "CSV") String format) {
-        Export e = service.export(id, format);
+            @RequestParam(required = false, defaultValue = "CSV") String format,
+            @RequestParam(required = false) String lang) {
+        Export e = service.export(id, format, lang);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + e.fileName() + "\"")
                 .contentType(MediaType.parseMediaType(e.contentType())).body(e.content());

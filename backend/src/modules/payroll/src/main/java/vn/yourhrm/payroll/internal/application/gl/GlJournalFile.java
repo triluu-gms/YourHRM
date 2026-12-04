@@ -8,10 +8,12 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import vn.yourhrm.payroll.internal.domain.gl.GlJournalBuilder.JournalLine;
+import vn.yourhrm.payroll.internal.domain.i18n.VndFormat;
 
 /**
  * The GL journal file for the customer's ERP import (US-PAY-102): one row per journal line with the journal number,
@@ -30,16 +32,25 @@ final class GlJournalFile {
 
     static byte[] write(String format, List<String> headers, String journalNo, LocalDate postingDate,
             List<JournalLine> lines) {
-        return XLSX.equals(format) ? xlsx(headers, journalNo, postingDate, lines)
-                : csv(headers, journalNo, postingDate, lines);
+        return write(format, headers, false, journalNo, postingDate, lines);
     }
 
-    static byte[] csv(List<String> headers, String journalNo, LocalDate postingDate, List<JournalLine> lines) {
+    /** {@code human}: amounts as VND for people ({@code 18.450.000}, US-PAY-114), else plain machine numbers. */
+    static byte[] write(String format, List<String> headers, boolean human, String journalNo, LocalDate postingDate,
+            List<JournalLine> lines) {
+        Function<BigDecimal, String> amount = human ? VndFormat::format : GlJournalFile::plain;
+        return XLSX.equals(format) ? xlsx(headers, amount, journalNo, postingDate, lines)
+                : csv(headers, amount, journalNo, postingDate, lines);
+    }
+
+    static byte[] csv(List<String> headers, Function<BigDecimal, String> amount, String journalNo,
+            LocalDate postingDate, List<JournalLine> lines) {
         StringBuilder sb = new StringBuilder("﻿");
         sb.append(String.join(",", headers.stream().map(GlJournalFile::quote).toList())).append("\r\n");
         for (JournalLine l : lines) {
             sb.append(String.join(",", List.of(quote(journalNo), postingDate.toString(),
-                    String.valueOf(l.lineNo()), quote(l.accountCode()), plain(l.debit()), plain(l.credit()),
+                    String.valueOf(l.lineNo()), quote(l.accountCode()), quote(amount.apply(nz(l.debit()))),
+                    quote(amount.apply(nz(l.credit()))),
                     Objects.toString(l.costCentreId(), ""), Objects.toString(l.orgUnitId(), ""),
                     quote(Objects.toString(l.componentCode(), "")), quote(Objects.toString(l.description(), "")))))
                     .append("\r\n");
@@ -47,7 +58,8 @@ final class GlJournalFile {
         return sb.toString().getBytes(StandardCharsets.UTF_8);
     }
 
-    static byte[] xlsx(List<String> headers, String journalNo, LocalDate postingDate, List<JournalLine> lines) {
+    static byte[] xlsx(List<String> headers, Function<BigDecimal, String> amount, String journalNo,
+            LocalDate postingDate, List<JournalLine> lines) {
         try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Sheet s = wb.createSheet("GL");
             Row h = s.createRow(0);
@@ -61,8 +73,8 @@ final class GlJournalFile {
                 row.createCell(1).setCellValue(postingDate.toString());
                 row.createCell(2).setCellValue(String.valueOf(l.lineNo()));
                 row.createCell(3).setCellValue(l.accountCode());
-                row.createCell(4).setCellValue(plain(l.debit()));
-                row.createCell(5).setCellValue(plain(l.credit()));
+                row.createCell(4).setCellValue(amount.apply(nz(l.debit())));
+                row.createCell(5).setCellValue(amount.apply(nz(l.credit())));
                 row.createCell(6).setCellValue(Objects.toString(l.costCentreId(), ""));
                 row.createCell(7).setCellValue(Objects.toString(l.orgUnitId(), ""));
                 row.createCell(8).setCellValue(Objects.toString(l.componentCode(), ""));
@@ -73,6 +85,10 @@ final class GlJournalFile {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    private static BigDecimal nz(BigDecimal v) {
+        return v == null ? BigDecimal.ZERO : v;
     }
 
     private static String plain(BigDecimal v) {
