@@ -7,6 +7,15 @@ import { PayrollPermissions as P } from './permissions';
  */
 export const payrollMenu: MenuEntry[] = [
   {
+    key: 'pay-config',
+    labelKey: 'nav.pay.configGroup',
+    icon: 'setting',
+    workspace: 'payroll',
+    children: [
+      { key: 'pay-components', labelKey: 'nav.pay.components', path: '/payroll/components', permissions: [P.COMPONENT_VIEW] },
+    ],
+  },
+  {
     key: 'pay-operations',
     labelKey: 'nav.pay.operationsGroup',
     icon: 'audit',

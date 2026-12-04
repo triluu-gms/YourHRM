@@ -1,8 +1,10 @@
 {
   "nav": {
     "pay": {
+      "configGroup": "Payroll setup",
+      "components": "Pay components",
       "operationsGroup": "Payroll operations",
-      "jobReports": "Payroll nightly job"
+      "jobReports": "Nightly payroll job"
     }
   }
 }

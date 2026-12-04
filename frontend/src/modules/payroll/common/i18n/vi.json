@@ -1,0 +1,41 @@
+{
+  "status": {
+    "DRAFT": "Nháp",
+    "ACTIVE": "Đang áp dụng",
+    "PUBLISHED": "Đã công bố",
+    "RETIRED": "Đã ngừng",
+    "SUPERSEDED": "Đã thay thế",
+    "INACTIVE": "Ngừng sử dụng",
+    "OPEN": "Đang mở",
+    "INPUT_CUTOFF": "Đã chốt đầu vào",
+    "CLOSED": "Đã đóng",
+    "CANCELLED": "Đã hủy"
+  },
+  "runStatus": {
+    "SUBMITTED": "Chờ duyệt",
+    "APPROVED": "Đã duyệt",
+    "PAID": "Đã trả",
+    "CLOSED": "Đã đóng"
+  },
+  "usedBy": {
+    "none": "Chưa bảng lương nào dùng",
+    "title": "Bảng lương đã dùng"
+  },
+  "picker": {
+    "searchUser": "Tìm theo tên hoặc tên đăng nhập",
+    "searchEmployee": "Tìm theo mã hoặc tên nhân viên"
+  },
+  "common": {
+    "codeRequired": "Nhập mã",
+    "codeInvalid": "Mã gồm chữ in hoa, số và dấu gạch dưới, bắt đầu bằng chữ (2–40 ký tự)",
+    "nameRequired": "Nhập tên",
+    "validFromRequired": "Chọn ngày bắt đầu",
+    "lastDay": "Ngày cuối",
+    "lastDayHint": "Để trống nếu không có ngày kết thúc",
+    "legalEntityRequired": "Chọn pháp nhân",
+    "validity": "Hiệu lực",
+    "versionNo": "Phiên bản",
+    "closeOpenEnded": "Kết thúc phiên bản đang áp dụng không có ngày cuối vào ngày trước ngày bắt đầu của phiên bản này",
+    "asOf": "Tại ngày"
+  }
+}

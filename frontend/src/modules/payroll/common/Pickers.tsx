@@ -1,0 +1,135 @@
+import { useMemo, useState } from 'react';
+import { Select, type SelectProps } from 'antd';
+import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import type { UUID } from '@/shared/api';
+import { localizedName } from '@/shared/format';
+import { legalEntityLabel, lookupApi, useEmployeeCategories, useLegalEntities, useLocations, usePayFormulas } from './lookups';
+import { PAY_NS } from './i18n';
+
+/** Ant `Select`s bound to Core / People lookups, usable directly as `Form.Item` children (value/onChange injected). */
+type Base<V = string> = Omit<SelectProps<V>, 'options' | 'loading'>;
+
+const common = { showSearch: true, optionFilterProp: 'label', allowClear: true } as const;
+
+export function LegalEntitySelect(props: Base<UUID>) {
+  const { i18n } = useTranslation();
+  const q = useLegalEntities();
+  const options = (q.data ?? []).map((le) => ({ value: le.id, label: legalEntityLabel(le, i18n.language) }));
+  return <Select<UUID> {...common} loading={q.isLoading} options={options} {...props} />;
+}
+
+/** The label of a legal entity id, from the cached lookup. */
+export function LegalEntityName({ id }: { id: UUID | null | undefined }) {
+  const { i18n } = useTranslation();
+  const q = useLegalEntities();
+  if (!id) return null;
+  const le = q.data?.find((x) => x.id === id);
+  return <>{le ? legalEntityLabel(le, i18n.language) : id}</>;
+}
+
+export function LocationSelect({ legalEntityId, ...props }: Base<UUID> & { legalEntityId?: UUID | null }) {
+  const q = useLocations();
+  const options = (q.data ?? [])
+    .filter((l) => !legalEntityId || l.legalEntityId === legalEntityId)
+    .map((l) => ({ value: l.id, label: l.current?.name ? `${l.code} – ${l.current.name}` : l.code }));
+  return <Select<UUID> {...common} loading={q.isLoading} options={options} {...props} />;
+}
+
+export function LocationName({ id }: { id: UUID | null | undefined }) {
+  const q = useLocations();
+  if (!id) return null;
+  const l = q.data?.find((x) => x.id === id);
+  return <>{l ? (l.current?.name ? `${l.code} – ${l.current.name}` : l.code) : id}</>;
+}
+
+/** Value: the category `code` (pay-group rules match by code). */
+export function EmployeeCategorySelect(props: Base<string>) {
+  const { i18n } = useTranslation();
+  const q = useEmployeeCategories();
+  const options = (q.data ?? [])
+    .filter((c) => c.active)
+    .map((c) => ({ value: c.code, label: `${c.code} – ${localizedName(c, i18n.language)}` }));
+  return <Select<string> {...common} loading={q.isLoading} options={options} {...props} />;
+}
+
+/** Searches user accounts (GET /core/users) as the user types. The value is a user account id. */
+export function UserSelect(props: Base<UUID>) {
+  const { t } = useTranslation(PAY_NS);
+  const [q, setQ] = useState('');
+  const query = useQuery({
+    queryKey: ['pay', 'lookup', 'user-search', q],
+    queryFn: () => lookupApi.users(q || undefined),
+    staleTime: 30_000,
+  });
+  const options = useMemo(
+    () =>
+      (query.data?.items ?? []).map((u) => ({
+        value: u.id,
+        label: u.displayName ? `${u.displayName} (${u.login})` : u.login,
+      })),
+    [query.data],
+  );
+  return (
+    <Select<UUID>
+      showSearch
+      allowClear
+      filterOption={false}
+      onSearch={setQ}
+      loading={query.isFetching}
+      placeholder={t('picker.searchUser')}
+      options={options}
+      {...props}
+    />
+  );
+}
+
+/** Searches employees (GET /people/employees, scoped by the backend). The value is an `employmentId`. */
+export function EmployeeSelect({ legalEntityId, ...props }: Base<UUID> & { legalEntityId?: UUID | null }) {
+  const { t } = useTranslation(PAY_NS);
+  const [q, setQ] = useState('');
+  const query = useQuery({
+    queryKey: ['pay', 'lookup', 'employee-search', q, legalEntityId ?? ''],
+    queryFn: () => lookupApi.employees({ q: q || undefined, legalEntityId: legalEntityId ?? undefined, size: 20 }),
+    staleTime: 30_000,
+  });
+  const options = useMemo(
+    () => (query.data?.items ?? []).map((e) => ({ value: e.employmentId, label: `${e.employeeNo} – ${e.fullName}` })),
+    [query.data],
+  );
+  return (
+    <Select<UUID>
+      showSearch
+      allowClear
+      filterOption={false}
+      onSearch={setQ}
+      loading={query.isFetching}
+      placeholder={t('picker.searchEmployee')}
+      options={options}
+      {...props}
+    />
+  );
+}
+
+/** Payroll formulas; value: the formula id. */
+export function FormulaSelect(props: Base<UUID>) {
+  const q = usePayFormulas();
+  const options = (q.data ?? [])
+    .filter((f) => f.status === 'ACTIVE' || f.id === props.value)
+    .map((f) => ({ value: f.id, label: `${f.code} – ${f.name}` }));
+  return <Select<UUID> {...common} loading={q.isLoading} options={options} {...props} />;
+}
+
+/** The display name of a user account (GET /core/users/{id}); falls back to the id when it cannot be read. */
+export function UserName({ id }: { id: UUID | null | undefined }) {
+  const q = useQuery({
+    queryKey: ['pay', 'lookup', 'user', id ?? ''],
+    queryFn: () => lookupApi.user(id ?? ''),
+    enabled: !!id,
+    staleTime: 10 * 60_000,
+    retry: false,
+  });
+  if (!id) return null;
+  const u = q.data;
+  return <>{u ? (u.displayName ? `${u.displayName} (${u.login})` : u.login) : id}</>;
+}

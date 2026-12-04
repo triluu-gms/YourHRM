@@ -1,6 +1,8 @@
 {
   "nav": {
     "pay": {
+      "configGroup": "Cấu hình lương",
+      "components": "Thành phần lương",
       "operationsGroup": "Vận hành lương",
       "jobReports": "Job lương hằng đêm"
     }
