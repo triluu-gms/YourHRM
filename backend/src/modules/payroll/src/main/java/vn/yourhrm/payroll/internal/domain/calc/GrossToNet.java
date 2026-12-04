@@ -634,7 +634,9 @@ final class GrossToNet {
                         + " checked");
                 continue;
             }
-            BigDecimal pay = probation(t, t.base());
+            // P20-02: probation pay is checked as paid unless the legal pack says the minimum binds the job salary only
+            BigDecimal pay = legal.flag(PayrollLegalKeys.MIN_WAGE_APPLIES_TO_PROBATION, s.from(), true)
+                    ? probation(t, t.base()) : t.base();
             if ("DAILY".equals(t.salaryKind())) {
                 pay = pay.multiply(std);
             }

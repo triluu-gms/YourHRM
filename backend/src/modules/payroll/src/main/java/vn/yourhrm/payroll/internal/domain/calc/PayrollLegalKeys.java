@@ -96,6 +96,14 @@ public final class PayrollLegalKeys {
     public static final String MIN_WAGE_MONTHLY = "salary.min_wage.monthly_by_region";
     public static final String MIN_WAGE_HOURLY = "salary.min_wage.hourly_by_region";
 
+    /**
+     * Whether probation pay (BLLĐ 2019 art. 26: at least 85% of the job's salary) must itself reach the regional
+     * minimum wage (BR-PAY-027, decision P20-02). Optional; absent = {@code true} (the conservative reading: a
+     * shortfall is only an exception, never a correction). {@code false} checks the job's full salary instead.
+     * [verify-legal]
+     */
+    public static final String MIN_WAGE_APPLIES_TO_PROBATION = "salary.min_wage.applies_to_probation";
+
     /** Keys the kernel needs in every run snapshot (US-PAY-024 seals them with the formula keys). */
     public static final List<String> REQUIRED = List.of(INSURANCE_EE_RATE, INSURANCE_ER_RATE,
             INSURANCE_REFERENCE_LEVEL, INSURANCE_CAP_MULTIPLIER, INSURANCE_EXEMPT_NONWORK_DAYS, PIT_BRACKETS,

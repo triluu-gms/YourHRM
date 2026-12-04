@@ -165,13 +165,12 @@ scenarios:
 
   - id: ERN-058
     title: "Probation pay 85% of 5,800,000 = 4,930,000 is under the region I minimum"
-    status: disputed
     refs:
       - BR-PAY-027
       - BLLĐ 2019 art. 26
       - "[verify-legal] BRD 04 §5.2 regional minimum wages (ND 74/2024; ND 293/2025 from 1/1/2026)"
     tags: [MIN_WAGE, PROBATION]
-    note: "Whether the regional minimum wage binds probation pay (BLLĐ 2019 art. 26 only sets 85% of the job salary; ND 74/2024 art. 3 covers employees under labour contracts) needs the consultant. The scenario expects the conservative reading (exception)."
+    note: "Decision P20-02: by default (salary.min_wage.applies_to_probation absent / true) probation pay must itself reach the regional minimum; a shortfall is an exception for C&B, never a correction."
     derivation: |
       5,800,000 x 85% = 4,930,000 < 4,960,000 -> below-minimum-wage expected
     input:
@@ -179,4 +178,23 @@ scenarios:
       salaries: [{basis: GROSS, base: 5800000, probationPct: 85, siSalary: 5800000}]
     expect:
       exceptions: [below-minimum-wage]
+      lines: {BASE_SALARY: 4930000}
+
+  - id: ERN-071
+    title: "Probation pay 4,930,000 under the region I minimum, pack rule 'minimum binds the job salary only': no exception"
+    refs:
+      - BR-PAY-027
+      - BLLĐ 2019 art. 26, 90
+      - "[verify-legal] BRD 04 §5.2 regional minimum wages (ND 74/2024; ND 293/2025 from 1/1/2026)"
+    tags: [MIN_WAGE, PROBATION]
+    legal: {salary.min_wage.applies_to_probation: false}
+    note: "Decision P20-02: the other reading of the law, chosen by setting salary.min_wage.applies_to_probation = false - the job salary 5,800,000 is checked, not the probation pay."
+    derivation: |
+      job salary 5,800,000 >= 4,960,000 (region I) -> no below-minimum-wage
+      probation pay 5,800,000 x 85% = 4,930,000 (paid as such, never corrected)
+    input:
+      employee: {region: I}
+      salaries: [{basis: GROSS, base: 5800000, probationPct: 85, siSalary: 5800000}]
+    expect:
+      noException: [below-minimum-wage]
       lines: {BASE_SALARY: 4930000}
