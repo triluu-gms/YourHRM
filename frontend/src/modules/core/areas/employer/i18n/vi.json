@@ -46,8 +46,8 @@
     "edit": "Sửa hồ sơ",
     "name": "Tên công ty / tập đoàn",
     "nameRequired": "Tên công ty là bắt buộc.",
-    "logo": "Logo (mã tài liệu)",
-    "logoHint": "Logo được tải lên trong khu vực Tài liệu.",
+    "logo": "Logo",
+    "logoHint": "Ảnh PNG hoặc JPEG, tối đa {max}. Logo hiển thị sau khi quét mã độc xong; bấm Lưu để áp dụng.",
     "defaultLocale": "Ngôn ngữ mặc định",
     "timeZone": "Múi giờ",
     "currencyCode": "Tiền tệ",
@@ -56,7 +56,16 @@
     "locale": {
       "vi-VN": "Tiếng Việt (vi-VN)",
       "en-US": "English (en-US)"
-    }
+    },
+    "noLogo": "Chưa có logo",
+    "uploadLogo": "Tải logo lên",
+    "replaceLogo": "Đổi logo",
+    "removeLogo": "Bỏ logo",
+    "logoScanning": "Đang quét mã độc",
+    "logoRejected": "Tệp bị từ chối khi quét mã độc",
+    "logoUnavailable": "Không xem được logo",
+    "logoWrongType": "Logo phải là ảnh PNG hoặc JPEG.",
+    "logoTooLarge": "Logo vượt quá {max}."
   },
   "legalEntity": {
     "title": "Pháp nhân",
@@ -262,6 +271,7 @@
     "legal-parameters-unavailable": "Dịch vụ tham số pháp lý chưa sẵn sàng.",
     "version-already-effective": "Phiên bản đó đã có hiệu lực; hãy ghi nhận một thay đổi mới.",
     "cannot-remove-first-version": "Không thể xóa phiên bản đầu tiên.",
-    "invalid-close-date": "Không thể đóng địa điểm vào ngày đầu tiên của lịch sử."
+    "invalid-close-date": "Không thể đóng địa điểm vào ngày đầu tiên của lịch sử.",
+    "invalid-logo-document": "Logo phải là tệp logo được tải lên cho chính hồ sơ công ty này."
   }
 }

@@ -26,6 +26,7 @@ import {
 export const employerKeys = {
   all: ['core', 'employer'] as const,
   companyGroup: ['core', 'employer', 'company-group'] as const,
+  companyLogo: ['core', 'employer', 'company-group', 'logo'] as const,
   legalEntities: ['core', 'employer', 'legal-entities'] as const,
   legalEntityList: (asOf?: ISODate, status?: LegalEntityStatus) =>
     ['core', 'employer', 'legal-entities', 'list', { asOf, status }] as const,
@@ -68,11 +69,28 @@ export function useCompanyGroup() {
   return useQuery(companyGroupOptions());
 }
 
+/**
+ * The tenant's logo as every user sees it (app shell, profile page). The signed URL lives 15 minutes, so it is fetched
+ * again after 10; while a newly set logo is still being scanned it is polled until the file is clean.
+ */
+export function useCompanyLogo() {
+  return useQuery({
+    queryKey: employerKeys.companyLogo,
+    queryFn: companyGroupApi.logo,
+    staleTime: 10 * 60_000,
+    refetchInterval: (query) => (query.state.data?.status === 'PENDING_SCAN' ? 15_000 : 10 * 60_000),
+    retry: false,
+  });
+}
+
 export function useUpdateCompanyGroup() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: UpdateCompanyGroupRequest) => companyGroupApi.update(body),
-    onSuccess: (data) => qc.setQueryData(employerKeys.companyGroup, data),
+    onSuccess: (data) => {
+      qc.setQueryData(employerKeys.companyGroup, data);
+      void qc.invalidateQueries({ queryKey: employerKeys.companyLogo, exact: true });
+    },
     onError: () => void qc.invalidateQueries({ queryKey: employerKeys.companyGroup }),
   });
 }

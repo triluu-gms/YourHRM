@@ -9,6 +9,11 @@ import type { MenuEntry } from './menu';
 export interface ShellRegistry {
   menu: MenuEntry[];
   headerWidgets: ComponentType[];
+  /**
+   * The tenant's brand in the header, in place of the tenant name (Core: the company logo). It renders `fallback`
+   * (the tenant name) while there is nothing to show; `compact` on narrow screens.
+   */
+  brand?: ComponentType<{ tenantName: string; compact: boolean; fallback: ReactNode }>;
   /** Route of the home page after login. */
   homePath: string;
 }
@@ -28,5 +33,6 @@ export function mergeRegistries(parts: Partial<ShellRegistry>[]): ShellRegistry 
     menu: parts.flatMap((p) => p.menu ?? []),
     headerWidgets: parts.flatMap((p) => p.headerWidgets ?? []),
     homePath: parts.find((p) => p.homePath)?.homePath ?? '/',
+    brand: parts.find((p) => p.brand)?.brand,
   };
 }

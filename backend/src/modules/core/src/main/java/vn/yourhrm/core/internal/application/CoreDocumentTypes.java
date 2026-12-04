@@ -4,16 +4,19 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import vn.yourhrm.core.api.CorePermissions;
 import vn.yourhrm.core.api.DocumentOwnerResolver;
 import vn.yourhrm.core.api.DocumentTypeCatalogue;
 import vn.yourhrm.core.api.DocumentTypeDefinition;
 import vn.yourhrm.shared.auth.api.AuthorizationTarget;
+import vn.yourhrm.shared.common.tenancy.TenantContext;
 
 /**
  * Core's own document types and the owner resolver of its records: evidence of legal-entity master data (e.g. the OA /
- * OD rate decision), the legal entity's letterhead and seal images (BR-CORE-102) and uploaded import files.
+ * OD rate decision), the legal entity's letterhead and seal images (BR-CORE-102), the company logo (BR-CORE-001) and
+ * uploaded import files.
  */
 @Component
 public class CoreDocumentTypes implements DocumentTypeCatalogue, DocumentOwnerResolver {
@@ -22,9 +25,17 @@ public class CoreDocumentTypes implements DocumentTypeCatalogue, DocumentOwnerRe
     public static final String LE_LETTERHEAD = "LE_LETTERHEAD";
     public static final String LE_SEAL = "LE_SEAL";
     public static final String IMPORT_FILE = "IMPORT_FILE";
+    public static final String COMPANY_LOGO = "COMPANY_LOGO";
     public static final String LEGAL_ENTITY = "core.legal_entity";
+    public static final String COMPANY_GROUP = "core.company_group";
     public static final String IMPORT_JOB = "core.import_job";
     static final Set<String> IMAGES = Set.of("image/png", "image/jpeg");
+
+    private final JdbcClient jdbc;
+
+    public CoreDocumentTypes(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
 
     @Override
     public String module() {
@@ -43,6 +54,10 @@ public class CoreDocumentTypes implements DocumentTypeCatalogue, DocumentOwnerRe
                 new DocumentTypeDefinition(LE_SEAL, "core", LEGAL_ENTITY, "Hình con dấu của pháp nhân",
                         "Legal entity seal image", "RESTRICTED", "COMPANY_RECORDS", CorePermissions.LEGAL_ENTITY_UPDATE,
                         CorePermissions.LEGAL_ENTITY_UPDATE, IMAGES, 2L * 1024 * 1024),
+                // PUBLIC: every user of the tenant sees it in the app shell (CompanyGroupService.logo)
+                new DocumentTypeDefinition(COMPANY_LOGO, "core", COMPANY_GROUP, "Logo công ty", "Company logo",
+                        "PUBLIC", "COMPANY_RECORDS", CorePermissions.COMPANY_GROUP_VIEW,
+                        CorePermissions.COMPANY_GROUP_UPDATE, IMAGES, 1024L * 1024),
                 new DocumentTypeDefinition(IMPORT_FILE, "core", IMPORT_JOB, "Tệp import", "Import file", "CONFIDENTIAL",
                         "IMPORT_STAGING", CorePermissions.IMPORT_VIEW, CorePermissions.IMPORT_VIEW,
                         Set.of(DocumentService.XLSX, "text/csv"), null));
@@ -50,11 +65,18 @@ public class CoreDocumentTypes implements DocumentTypeCatalogue, DocumentOwnerRe
 
     @Override
     public Set<String> ownerEntityTypes() {
-        return Set.of(LEGAL_ENTITY);
+        return Set.of(LEGAL_ENTITY, COMPANY_GROUP);
     }
 
+    /** A legal entity is its own target; the company profile is tenant-wide and must be this tenant's own. */
     @Override
     public Optional<AuthorizationTarget> target(String ownerEntityType, UUID ownerEntityId) {
+        if (COMPANY_GROUP.equals(ownerEntityType)) {
+            boolean exists = jdbc.sql("select exists (select 1 from core.company_group where tenant_id = :t and id = :id)")
+                    .param("t", TenantContext.current().tenantId()).param("id", ownerEntityId)
+                    .query(Boolean.class).single();
+            return exists ? Optional.of(AuthorizationTarget.tenant()) : Optional.empty();
+        }
         return Optional.of(new AuthorizationTarget.LegalEntity(ownerEntityId));
     }
 }

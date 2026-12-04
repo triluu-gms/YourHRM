@@ -13,7 +13,9 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.core.api.CorePermissions;
 import vn.yourhrm.core.internal.application.CompanyGroupService;
 import vn.yourhrm.core.internal.application.CompanyGroupService.CompanyGroupView;
+import vn.yourhrm.core.internal.application.CompanyGroupService.LogoView;
 import vn.yourhrm.core.internal.application.CompanyGroupService.Profile;
+import vn.yourhrm.shared.auth.api.PublicEndpoint;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /** The tenant's company group profile (BR-CORE-001, US-CORE-001): one per tenant, created at provisioning. */
@@ -40,6 +42,13 @@ class CompanyGroupController {
     @RequiresPermission(CorePermissions.COMPANY_GROUP_VIEW)
     public CompanyGroupView get() {
         return groups.get();
+    }
+
+    /** The logo for the app shell, for every signed-in user of the tenant (any legal entity, any data scope). */
+    @GetMapping("/logo")
+    @PublicEndpoint(reason = "The company logo is a PUBLIC document every user of the tenant is shown in the app shell")
+    public LogoView logo() {
+        return groups.logo();
     }
 
     @PutMapping

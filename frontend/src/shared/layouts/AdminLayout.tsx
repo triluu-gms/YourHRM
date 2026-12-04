@@ -149,6 +149,12 @@ export function AdminLayout() {
   };
 
   const isMobile = !screens.lg;
+  const tenantName = me.tenant.name ?? me.tenant.slug ?? '';
+  const tenantLabel = (
+    <Typography.Text strong ellipsis style={{ maxWidth: isMobile ? 120 : 200 }}>
+      {tenantName}
+    </Typography.Text>
+  );
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
@@ -222,9 +228,13 @@ export function AdminLayout() {
             >
               {collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
             </span>
-            <Typography.Text strong ellipsis style={{ maxWidth: isMobile ? 120 : 200 }}>
-              {me.tenant.name ?? me.tenant.slug ?? ''}
-            </Typography.Text>
+            {registry.brand ? (
+              <ErrorBoundary compact>
+                <registry.brand tenantName={tenantName} compact={isMobile} fallback={tenantLabel} />
+              </ErrorBoundary>
+            ) : (
+              tenantLabel
+            )}
           </Space>
           <Menu
             mode="horizontal"

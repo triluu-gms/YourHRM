@@ -1,6 +1,7 @@
 import type { ShellRegistry } from '@/shared/navigation';
 import { coreMenu } from './menu';
 import { NotificationBell } from './areas/notifications/NotificationBell';
+import { CompanyBrand } from './areas/employer/CompanyBrand';
 import { TaskBadge } from './areas/workflow/TaskBadge';
 import { homeRoutes } from './areas/home/routes';
 import { meRoutes } from './areas/me/routes';
@@ -22,6 +23,7 @@ import './i18n';
 export const coreRegistry: Partial<ShellRegistry> = {
   menu: coreMenu,
   headerWidgets: [TaskBadge, NotificationBell],
+  brand: CompanyBrand,
   homePath: '/',
 };
 

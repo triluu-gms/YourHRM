@@ -23,6 +23,18 @@ export interface CompanyGroup {
   version: number;
 }
 
+/**
+ * `CompanyGroupService.LogoView`: the tenant's logo for the app shell, readable by every signed-in user of the tenant.
+ * `status` is the document's, or UNAVAILABLE for a logo that is not PUBLIC; `url` is a signed URL valid for 15
+ * minutes, present only when the status is ACTIVE. All empty when the tenant has no logo.
+ */
+export interface CompanyLogoView {
+  documentId?: UUID | null;
+  status?: 'PENDING_SCAN' | 'ACTIVE' | 'QUARANTINED' | 'ARCHIVED' | 'PURGED' | 'UNAVAILABLE' | null;
+  url?: string | null;
+  expiresAt?: ISOInstant | null;
+}
+
 /** `CompanyGroupController.UpdateCompanyGroupRequest`. */
 export interface UpdateCompanyGroupRequest {
   name: string;
@@ -327,6 +339,7 @@ export interface LookupItem {
 
 export const companyGroupApi = {
   get: () => http.get<CompanyGroup>('/core/company-group'),
+  logo: () => http.get<CompanyLogoView>('/core/company-group/logo'),
   update: (body: UpdateCompanyGroupRequest) => http.put<CompanyGroup>('/core/company-group', body),
 };
 
