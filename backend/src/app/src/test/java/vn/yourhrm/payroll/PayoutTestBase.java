@@ -157,6 +157,12 @@ abstract class PayoutTestBase extends IntegrationTest {
                        employee_no, full_name, employment_status, hire_date)
                 values (?, ?, ?, ?, ?, ?, ?, 'ACTIVE', '2025-01-01')""", tenant, e.employmentId(), e.personId(), le,
                 orgUnit, no, "Nhân viên " + no);
+        return result(tenant, le, run, orgUnit, JAN, no, e, base, siEe, pit, siEr, tuEr);
+    }
+
+    /** The results of an employee whose pay profile exists, in the run of {@code month}. */
+    static Emp result(UUID tenant, UUID le, UUID run, UUID orgUnit, LocalDate month, String no, Employee e,
+            String base, String siEe, String pit, String siEr, String tuEr) {
         Map<String, BigDecimal> lines = new LinkedHashMap<>();
         BigDecimal net = new BigDecimal(base).subtract(new BigDecimal(siEe)).subtract(new BigDecimal(pit));
         lines.put("BASE_SALARY", new BigDecimal(base));
@@ -168,7 +174,7 @@ abstract class PayoutTestBase extends IntegrationTest {
         UUID snapshot = ADMIN.queryForObject("""
                 insert into pay.run_input_snapshot (tenant_id, period_month, run_id, employment_id, calc_seq, payload,
                        payload_sha256, source_versions)
-                values (?, ?, ?, ?, 1, '{}', ?, '{}') returning id""", UUID.class, tenant, JAN, run, e.employmentId(),
+                values (?, ?, ?, ?, 1, '{}', ?, '{}') returning id""", UUID.class, tenant, month, run, e.employmentId(),
                 "0".repeat(64));
         UUID costCentre = Ids.newId();
         UUID re = ADMIN.queryForObject("""
@@ -176,7 +182,7 @@ abstract class PayoutTestBase extends IntegrationTest {
                        cost_centre_id, period_month, chunk_no, calc_seq, input_snapshot_id, gross_amount,
                        taxable_income_amount, si_ee_amount, si_er_amount, pit_amount, net_amount, employer_cost_amount)
                 values (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?, ?, ?, ?, ?, ?, ?, ?) returning id""", UUID.class, tenant, run,
-                e.employmentId(), e.personId(), le, orgUnit, costCentre, JAN, snapshot, new BigDecimal(base),
+                e.employmentId(), e.personId(), le, orgUnit, costCentre, month, snapshot, new BigDecimal(base),
                 new BigDecimal(base), new BigDecimal(siEe), new BigDecimal(siEr), new BigDecimal(pit), net,
                 new BigDecimal(base).add(new BigDecimal(siEr)));
         Map<String, String[]> kinds = Map.of("BASE_SALARY", new String[] {"EARNING", "EARNING"},
@@ -198,7 +204,7 @@ abstract class PayoutTestBase extends IntegrationTest {
             ADMIN.update("""
                     insert into pay.result_line (tenant_id, period_month, run_id, run_employee_id, employment_id,
                            component_id, component_code, line_seq, amount, amount_unrounded, source_ref)
-                    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, cast(? as jsonb))""", tenant, JAN, run, re,
+                    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, cast(? as jsonb))""", tenant, month, run, re,
                     e.employmentId(), component, l.getKey(), ++seq, l.getValue(), l.getValue(),
                     "{\"kind\":\"" + k[1] + "\"}");
         }

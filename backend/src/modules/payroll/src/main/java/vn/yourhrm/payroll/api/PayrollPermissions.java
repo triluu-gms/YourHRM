@@ -123,6 +123,15 @@ public final class PayrollPermissions {
     /** Run the daily pay calendar reminders by hand (until the job scheduler exists); tenant-wide scope only. */
     public static final String REMINDER_RUN = "pay.reminder.run";
 
+    /** View the retention classes of payroll records with their years (US-PAY-113, BR-PAY-123); by legal entity. */
+    public static final String RETENTION_VIEW = "pay.retention.view";
+
+    /**
+     * Archive the result lines of frozen runs older than 36 months (US-PAY-113, D-03); tenant-wide scope only, until
+     * the SaaS retention scheduler runs it as a job.
+     */
+    public static final String RETENTION_ARCHIVE = "pay.retention.archive";
+
     /** See employee loans and advances, their schedule, ledger and balances (BR-PAY-091, US-PAY-089/090): P2. */
     public static final String LOAN_VIEW = "pay.loan.view";
 

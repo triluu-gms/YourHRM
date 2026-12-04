@@ -19,6 +19,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.application.PayMasking;
+import vn.yourhrm.payroll.internal.infra.run.ResultArchiveStore;
 import vn.yourhrm.payroll.api.PayrollRuns;
 import vn.yourhrm.payroll.internal.domain.run.RunChecks;
 import vn.yourhrm.payroll.internal.domain.run.RunLifecycle;
@@ -117,12 +118,14 @@ public class RunService implements PayrollRuns {
     private final AuthorizationService authz;
     private final RunAccess access;
     private final PayMasking masking;
+    private final ResultArchiveStore archive;
     private final TransactionTemplate tx;
 
     RunService(RunStore store, PayGroupStore groups, RunSupport support, RunSettings settings, RunHolds holds,
-            AuthorizationService authz, RunAccess access, PayMasking masking,
+            AuthorizationService authz, RunAccess access, PayMasking masking, ResultArchiveStore archive,
             @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager) {
         this.masking = masking;
+        this.archive = archive;
         this.store = store;
         this.groups = groups;
         this.support = support;
@@ -227,14 +230,14 @@ public class RunService implements PayrollRuns {
         boolean pay = masking.amountsVisible(PayrollPermissions.RUN_VIEW);
         if (!pay) {
             // US-PAY-110: masked pay (PII_AND_PAY) - the employee and the lines without amounts or sources
-            List<LineView> masked = store.lines(runId, run.periodMonth(), e.id()).stream()
+            List<LineView> masked = resultLines(run, e.id()).stream()
                     .map(l -> new LineView(l.componentCode(), l.componentName(), l.componentType(), l.lineSeq(),
                             l.segmentKey(), l.segmentFrom(), l.segmentTo(), null, null, null, null, null, null, null,
                             null)).toList();
             return new EmployeeDetail(employee(e, false), masked, List.of(), Map.of());
         }
         masking.recordRead(PayrollPermissions.RUN_VIEW, "run_employee", e.id(), run.legalEntityId());
-        List<LineView> lines = store.lines(runId, run.periodMonth(), e.id()).stream().map(l -> {
+        List<LineView> lines = resultLines(run, e.id()).stream().map(l -> {
             Map<String, Object> src = l.sourceRef() == null ? Map.of() : support.read(l.sourceRef(), Map.class);
             return new LineView(l.componentCode(), l.componentName(), l.componentType(), l.lineSeq(), l.segmentKey(),
                     l.segmentFrom(), l.segmentTo(), l.qty(), l.rate(), l.amount(), l.amountUnrounded(), l.taxable(),
@@ -245,6 +248,26 @@ public class RunService implements PayrollRuns {
         Map<String, Object> sources = store.snapshot(e.inputSnapshotId(), run.periodMonth())
                 .map(s -> RunSupport.header(support.payload(s.payload()))).orElse(Map.of());
         return new EmployeeDetail(employee(e), lines, contributions, sources);
+    }
+
+    /**
+     * The result lines of a run employee: the live rows, or after 36 months (US-PAY-113, D-03) the archived copy once
+     * the monthly partition is dropped; an archive that no longer matches its hash is refused (409).
+     */
+    private List<RunStore.LineRow> resultLines(RunRow run, UUID runEmployeeId) {
+        List<RunStore.LineRow> live = store.lines(run.id(), run.periodMonth(), runEmployeeId);
+        if (!live.isEmpty()) {
+            return live;
+        }
+        Boolean intact = archive.intact(runEmployeeId, run.periodMonth());
+        if (intact == null) {
+            return live;
+        }
+        if (!intact) {
+            throw ApiException.conflict("result-archive-corrupt", "The archived result lines of this employee no"
+                    + " longer match their hash");
+        }
+        return archive.lines(runEmployeeId, run.periodMonth());
     }
 
     @PayTransactional(readOnly = true)
