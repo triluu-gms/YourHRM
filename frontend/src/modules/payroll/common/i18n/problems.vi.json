@@ -120,5 +120,15 @@
   "residency-check-not-open": "Kết quả kiểm tra đã được xử lý.",
   "step-up-required": "Hãy xác thực lại để ủy quyền.",
   "tax-authority-missing": "Pháp nhân chưa có cơ quan thuế quản lý.",
-  "version-conflict": "Bản ghi đã bị người khác thay đổi; hãy tải lại."
+  "version-conflict": "Bản ghi đã bị người khác thay đổi; hãy tải lại.",
+  "reason-required": "Cần nhập lý do.",
+  "retro-case-not-open": "Chỉ hủy được trường hợp truy lĩnh đang chờ.",
+  "service-period-invalid": "Giai đoạn làm việc cần có loại và ngày bắt đầu trước ngày kết thúc.",
+  "settlement-exists": "Hồ sơ làm việc đã có quyết toán nghỉ việc.",
+  "settlement-incomplete": "Chọn nhân viên và ngày chấm dứt.",
+  "settlement-item-amount": "Mỗi khoản cần số tiền lớn hơn 0.",
+  "settlement-item-unknown": "Khoản quyết toán không hợp lệ.",
+  "settlement-not-cancellable": "Chỉ hủy được quyết toán đang mở.",
+  "settlement-not-open": "Quyết toán đã gửi duyệt nên không sửa được các khoản.",
+  "statement-language": "Bản kê chỉ có tiếng Việt hoặc tiếng Anh."
 }

@@ -54,6 +54,8 @@ export const payrollMenu: MenuEntry[] = [
       { key: 'pay-inputs', labelKey: 'nav.pay.inputs', path: '/payroll/inputs', permissions: [P.INPUT_VIEW] },
       { key: 'pay-runs', labelKey: 'nav.pay.runs', path: '/payroll/runs', permissions: [P.RUN_VIEW] },
       { key: 'pay-simulation', labelKey: 'nav.pay.simulation', path: '/payroll/simulation', permissions: [P.SIMULATION_RUN] },
+      { key: 'pay-retro', labelKey: 'nav.pay.retro', path: '/payroll/retro', permissions: [P.RUN_VIEW] },
+      { key: 'pay-final-settlements', labelKey: 'nav.pay.finalSettlements', path: '/payroll/final-settlements', permissions: [P.SETTLEMENT_VIEW] },
     ],
   },
   {

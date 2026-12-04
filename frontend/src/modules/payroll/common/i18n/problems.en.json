@@ -120,5 +120,15 @@
   "residency-check-not-open": "The check was already handled.",
   "step-up-required": "Confirm your identity again to authorise.",
   "tax-authority-missing": "The legal entity has no tax authority.",
-  "version-conflict": "This record was changed by someone else; reload it."
+  "version-conflict": "This record was changed by someone else; reload it.",
+  "reason-required": "A reason is required.",
+  "retro-case-not-open": "Only a waiting retro case can be cancelled.",
+  "service-period-invalid": "A service period needs a type and a start before its end.",
+  "settlement-exists": "The employment already has a final settlement.",
+  "settlement-incomplete": "Pick the employee and the termination date.",
+  "settlement-item-amount": "Each item needs a positive amount.",
+  "settlement-item-unknown": "Unknown settlement item.",
+  "settlement-not-cancellable": "Only an open settlement can be cancelled.",
+  "settlement-not-open": "The settlement keeps its items once submitted.",
+  "statement-language": "The statement is in Vietnamese or English."
 }

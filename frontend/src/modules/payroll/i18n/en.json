@@ -30,7 +30,9 @@
       "pitCommitments": "Commitments 08/CK",
       "pitResidency": "Residency check",
       "pitCertificates": "Withholding certificates",
-      "casualIncome": "Casual income"
+      "casualIncome": "Casual income",
+      "retro": "Retro pay",
+      "finalSettlements": "Final settlements"
     }
   }
 }

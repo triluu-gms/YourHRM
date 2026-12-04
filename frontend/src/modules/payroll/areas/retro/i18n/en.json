@@ -1,0 +1,48 @@
+{
+  "title": "Retro pay",
+  "subTitle": "Paid periods to recalculate after a late change; the differences are paid or recovered by the next regular or final-settlement run.",
+  "field": {
+    "legalEntity": "Legal entity",
+    "allLegalEntities": "All legal entities",
+    "employment": "Employment",
+    "originMonth": "Original month",
+    "causes": "Cause",
+    "targetRun": "Paid by",
+    "openRun": "Open run",
+    "detectedAt": "Detected",
+    "note": "Note",
+    "component": "Component",
+    "original": "Original",
+    "recalculated": "Recalculated",
+    "delta": "Difference",
+    "taxableDelta": "Taxable difference"
+  },
+  "status": {
+    "DETECTED": "Waiting",
+    "INCLUDED": "In a run",
+    "PAID": "Paid",
+    "CANCELLED": "Cancelled"
+  },
+  "cause": {
+    "ATTENDANCE": "Attendance changed",
+    "LEGAL_PACK": "Legal parameters changed",
+    "PRIMARY_EMPLOYMENT": "Primary employment changed",
+    "SALARY": "Salary changed",
+    "INPUT": "Variable input changed"
+  },
+  "cases": {
+    "tab": "Cases",
+    "empty": "No retro cases.",
+    "detect": "Detect now",
+    "detected": "{count, plural, =0 {No new retro case} one {# new retro case} other {# new retro cases}}",
+    "cancelTitle": "Cancel the retro case of {month}",
+    "cancelHint": "The period will not be recalculated. A new change can detect it again.",
+    "cancelled": "Retro case cancelled"
+  },
+  "report": {
+    "tab": "Report",
+    "months": "Original months",
+    "empty": "No retro differences in this period.",
+    "total": "Total difference: {amount}"
+  }
+}

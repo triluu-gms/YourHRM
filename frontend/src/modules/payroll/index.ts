@@ -11,6 +11,8 @@ import './common/i18n';
 // wave 4: statutory and off-cycle
 import { insuranceRoutes } from './areas/insurance/routes';
 import { pitRoutes } from './areas/pit/routes';
+import { retroRoutes } from './areas/retro/routes';
+import { settlementRoutes } from './areas/settlement/routes';
 
 /** What the Payroll module plugs into the app: menu + routes under the admin shell. */
 export const payrollRegistry: Partial<ShellRegistry> = {
@@ -20,4 +22,4 @@ export const payrollRegistry: Partial<ShellRegistry> = {
 export const payrollRoutes = [...componentsRoutes, ...formulasRoutes, ...payGroupsRoutes, ...structuresRoutes, ...inputsRoutes, ...runsRoutes, ...jobsRoutes];
 
 // wave 4: statutory and off-cycle
-payrollRoutes.push(...insuranceRoutes, ...pitRoutes);
+payrollRoutes.push(...insuranceRoutes, ...pitRoutes, ...retroRoutes, ...settlementRoutes);

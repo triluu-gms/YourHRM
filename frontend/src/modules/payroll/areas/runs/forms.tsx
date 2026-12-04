@@ -29,7 +29,8 @@ export function CreateRunDrawer({
   onClose,
   onCreated,
 }: {
-  initial: { payGroupId?: UUID; payPeriodId?: UUID };
+  /** With `finalSettlementId` (from the settlement page) the drawer creates that settlement's FINAL_SETTLEMENT run. */
+  initial: { payGroupId?: UUID; payPeriodId?: UUID; finalSettlementId?: UUID };
   onClose: () => void;
   onCreated: (run: Run) => void;
 }) {
@@ -38,8 +39,10 @@ export function CreateRunDrawer({
   const fb = useFeedback();
   const [form] = Form.useForm<CreateValues>();
   const create = useCreateRun();
+  const settlement = initial.finalSettlementId;
+  const types = settlement ? ['FINAL_SETTLEMENT'] : CREATABLE;
   const payGroupId = Form.useWatch('payGroupId', form);
-  const runType = Form.useWatch('runType', form) ?? 'REGULAR';
+  const runType = Form.useWatch('runType', form) ?? types[0];
   const subtypes = RUN_SUBTYPES[runType] ?? [];
   const chooses = POPULATION_TYPES.includes(runType);
 
@@ -61,7 +64,7 @@ export function CreateRunDrawer({
         runType: v.runType,
         subtypeCode: v.subtypeCode ?? null,
         pitMonthMode: v.pitMonthMode ?? null,
-        finalSettlementId: null,
+        finalSettlementId: settlement ?? null,
         population,
         components: chooses && v.components?.length ? v.components : null,
       });
@@ -77,7 +80,7 @@ export function CreateRunDrawer({
       <Form<CreateValues>
         form={form}
         layout="vertical"
-        initialValues={{ payGroupId: initial.payGroupId, payPeriodId: initial.payPeriodId, runType: 'REGULAR' }}
+        initialValues={{ payGroupId: initial.payGroupId, payPeriodId: initial.payPeriodId, runType: types[0] }}
         onValuesChange={(c: Partial<CreateValues>) => {
           if ('payGroupId' in c) form.setFieldValue('payPeriodId', undefined);
           if ('runType' in c) form.setFieldValue('subtypeCode', undefined);
@@ -90,7 +93,7 @@ export function CreateRunDrawer({
           <PayPeriodSelect payGroupId={payGroupId} />
         </Form.Item>
         <Form.Item name="runType" label={tr('field.runType')} extra={tr(`create.typeHint.${runType}`, { defaultValue: '' })}>
-          <Select options={CREATABLE.map((r) => ({ value: r, label: tp(`runType.${r}`) }))} />
+          <Select disabled={!!settlement} options={types.map((r) => ({ value: r, label: tp(`runType.${r}`) }))} />
         </Form.Item>
         {subtypes.length > 0 ? (
           <Form.Item name="subtypeCode" label={tr('field.subtype')}>

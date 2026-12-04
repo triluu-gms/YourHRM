@@ -30,7 +30,9 @@
       "pitCommitments": "Cam kết 08/CK",
       "pitResidency": "Kiểm tra cư trú",
       "pitCertificates": "Chứng từ khấu trừ thuế",
-      "casualIncome": "Thu nhập vãng lai"
+      "casualIncome": "Thu nhập vãng lai",
+      "retro": "Truy lĩnh / truy thu",
+      "finalSettlements": "Quyết toán nghỉ việc"
     }
   }
 }
