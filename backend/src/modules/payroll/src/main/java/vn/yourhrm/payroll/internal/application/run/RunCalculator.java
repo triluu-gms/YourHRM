@@ -29,6 +29,7 @@ import vn.yourhrm.payroll.internal.application.legal.RunConfigSnapshotService;
 import vn.yourhrm.payroll.internal.application.legal.RunConfigSnapshotService.SealedSnapshot;
 import vn.yourhrm.payroll.internal.application.pit.PitLedgerService;
 import vn.yourhrm.payroll.internal.domain.calc.CalcError;
+import vn.yourhrm.payroll.internal.domain.calc.CalcInput;
 import vn.yourhrm.payroll.internal.domain.calc.CalcResult;
 import vn.yourhrm.payroll.internal.domain.calc.KernelCodes;
 import vn.yourhrm.payroll.internal.domain.calc.PayrollKernel;
@@ -109,16 +110,18 @@ public class RunCalculator {
     private final ObjectProvider<StatutoryIdentities> identities;
     private final TransactionTemplate tx;
     private final RetroPay retroPay;
+    private final SettlementPay settlementPay;
     private final vn.yourhrm.payroll.internal.application.retro.RetroService retroDetection;
     private int chunkSize = RunChunks.DEFAULT_SIZE;
 
     RunCalculator(RunStore store, PayGroupStore groups, ProjectionStore projections, CalcInputAssembler assembler,
             RunConfigSnapshotService configs, PitLedgerService pitLedger, PitFinalisationStore finalisations,
             RunSupport support, RunSettings settings, AuthorizationService authz,
-            ObjectProvider<StatutoryIdentities> identities, RetroPay retroPay,
+            ObjectProvider<StatutoryIdentities> identities, RetroPay retroPay, SettlementPay settlementPay,
             vn.yourhrm.payroll.internal.application.retro.RetroService retroDetection,
             @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager) {
         this.retroPay = retroPay;
+        this.settlementPay = settlementPay;
         this.retroDetection = retroDetection;
         this.store = store;
         this.groups = groups;
@@ -317,8 +320,15 @@ public class RunCalculator {
                 if (!retro.header().isEmpty()) {
                     header.put("retro", retro.header());
                 }
-                RunSnapshot.Recorder rec = new RunSnapshot.Recorder(retro.adjustments().isEmpty() ? a.input()
-                        : a.input().withAdjustments(retro.adjustments()));
+                // US-PAY-087: the items of the leaver's final settlement
+                SettlementPay.Outcome settlement = settlementPay.items(run, m.employmentId(), a.input());
+                if (!settlement.items().isEmpty()) {
+                    header.put("settlementItems", settlement.items());
+                }
+                List<CalcInput.Adjustment> adjustments = new ArrayList<>(retro.adjustments());
+                adjustments.addAll(settlement.adjustments());
+                RunSnapshot.Recorder rec = new RunSnapshot.Recorder(adjustments.isEmpty() ? a.input()
+                        : a.input().withAdjustments(adjustments));
                 try {
                     PayrollKernel.calculate(rec.input());
                 } catch (CalcError e) {
@@ -534,6 +544,7 @@ public class RunCalculator {
                 KernelCodes.TU_ER)) {
             m.put(c, "EMPLOYER_CONTRIBUTION");
         }
+        m.putAll(vn.yourhrm.payroll.internal.domain.settlement.SettlementItems.COMPONENTS);
         return Map.copyOf(m);
     }
 

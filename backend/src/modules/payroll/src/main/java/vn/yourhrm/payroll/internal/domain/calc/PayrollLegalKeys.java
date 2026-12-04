@@ -68,6 +68,12 @@ public final class PayrollLegalKeys {
      */
     public static final String DEDUCTION_DAMAGE_CAP_PCT = "DEDUCTION.DAMAGE_COMPENSATION.CAP_PCT";
 
+    /**
+     * Working days after the termination date within which the final settlement is paid (US-PAY-087, Labour Code
+     * art. 48): 14. {@code [verify-legal]}. Read when a final settlement is opened.
+     */
+    public static final String FINAL_SETTLEMENT_DEADLINE_WORKING_DAYS = "LABOUR.FINAL_SETTLEMENT.DEADLINE_WORKING_DAYS";
+
     /** Existing People / Core keys: monthly and hourly minimum wage by region. */
     public static final String MIN_WAGE_MONTHLY = "salary.min_wage.monthly_by_region";
     public static final String MIN_WAGE_HOURLY = "salary.min_wage.hourly_by_region";

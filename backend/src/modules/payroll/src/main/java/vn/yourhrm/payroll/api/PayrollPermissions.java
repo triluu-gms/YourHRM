@@ -149,4 +149,13 @@ public final class PayrollPermissions {
 
     /** Mark an approved run paid and close it (US-PAY-040). */
     public static final String RUN_PAY = "pay.run.pay";
+
+    /** See final settlements of leavers, their items, deadline and statement (US-PAY-087/088): amounts, P2. */
+    public static final String SETTLEMENT_VIEW = "pay.settlement.view";
+
+    /**
+     * Open, change (manual items) and cancel final settlements of leavers and generate their statement
+     * (US-PAY-087/088); the settlement run itself is calculated, submitted and paid with the run permissions.
+     */
+    public static final String SETTLEMENT_UPDATE = "pay.settlement.update";
 }

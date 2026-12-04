@@ -56,7 +56,8 @@ abstract class RunWorldSupport extends IntegrationTest {
                 PayrollPermissions.CALENDAR_PUBLISH, PayrollPermissions.RUN_VIEW, PayrollPermissions.RUN_UPDATE,
                 PayrollPermissions.RUN_SUBMIT, PayrollPermissions.RUN_UNLOCK, PayrollPermissions.RUN_PAY,
                 PayrollPermissions.PIT_VIEW, PayrollPermissions.SI_VIEW, PayrollPermissions.COMPONENT_VIEW,
-                PayrollPermissions.COMPONENT_UPDATE, PayrollPermissions.INPUT_VIEW, PayrollPermissions.INPUT_UPDATE};
+                PayrollPermissions.COMPONENT_UPDATE, PayrollPermissions.INPUT_VIEW, PayrollPermissions.INPUT_UPDATE,
+                PayrollPermissions.SETTLEMENT_VIEW, PayrollPermissions.SETTLEMENT_UPDATE};
         UUID payRole = FIX.role(tenant, "PAY_W", false, payPerms);
         TestUser pay = FIX.user(tenant, "w-pay-" + suffix + "@test.local");
         TestUser other = FIX.user(tenant, "w-other-" + suffix + "@test.local");

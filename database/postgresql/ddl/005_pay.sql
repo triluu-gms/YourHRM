@@ -106,6 +106,8 @@
 --   pay.retro_case: retro work items per employment x origin period (US-PAY-085, P14-02);
 --   retro_item.retro_case_id, causes LEGAL_PACK / CONTRACT / TRANSFER; retro_item DELETE (rewritten
 --   per calculation of the target run, US-PAY-086).
+--   final_settlement.separation_type, initiated_by, notice_shortfall_days, statement_language: the
+--   final settlement run of a leaver (US-PAY-087, P14-04).
 -- =============================================================================
 
 \set ON_ERROR_STOP on
@@ -2617,6 +2619,9 @@ CREATE TABLE pay.final_settlement (
   termination_date          date NOT NULL,
   last_working_date         date,
   reason_code               text NOT NULL,                    -- RESIGNATION | DISMISSAL | REDUNDANCY | CONTRACT_EXPIRY ...
+  separation_type           text,                             -- v0.11 People separationType
+  initiated_by              text,                             -- v0.11 EMPLOYEE | EMPLOYER | MUTUAL ... (notice rule, US-PAY-087)
+  notice_shortfall_days     int,                              -- v0.11 days of notice not given (People)
   deadline_date             date NOT NULL,                    -- statutory payment deadline [verify-legal]
   status                    text NOT NULL DEFAULT 'OPEN',
   run_id                    uuid,
@@ -2628,6 +2633,7 @@ CREATE TABLE pay.final_settlement (
   severance_kind            text,                             -- SEVERANCE | JOB_LOSS | NONE
   items                     jsonb NOT NULL DEFAULT '[]'::jsonb, -- leave payout, notice breach, training refund, advances ...
   statement_document_id     uuid,                             -- soft core.document
+  statement_language        text,                             -- v0.11 vi | en of the last statement
   paid_at                   date,
   created_at                timestamptz NOT NULL DEFAULT now(),
   created_by                uuid,
@@ -2638,7 +2644,9 @@ CREATE TABLE pay.final_settlement (
   CONSTRAINT final_settlement_run_fk FOREIGN KEY (tenant_id, run_id) REFERENCES pay.payroll_run (tenant_id, id),
   CONSTRAINT final_settlement_status_ck CHECK (status IN ('OPEN','CALCULATING','CALCULATED','APPROVED','PAID','CLOSED','CANCELLED')),
   CONSTRAINT final_settlement_kind_ck CHECK (severance_kind IS NULL OR severance_kind IN ('SEVERANCE','JOB_LOSS','NONE')),
-  CONSTRAINT final_settlement_items_ck CHECK (jsonb_typeof(items) = 'array')
+  CONSTRAINT final_settlement_items_ck CHECK (jsonb_typeof(items) = 'array'),
+  CONSTRAINT final_settlement_notice_ck CHECK (notice_shortfall_days IS NULL OR notice_shortfall_days >= 0),
+  CONSTRAINT final_settlement_language_ck CHECK (statement_language IS NULL OR statement_language IN ('vi','en'))
 );
 CREATE UNIQUE INDEX final_settlement_open_uq ON pay.final_settlement (tenant_id, employment_id) WHERE status <> 'CANCELLED';
 CREATE INDEX final_settlement_deadline_ix ON pay.final_settlement (tenant_id, deadline_date) WHERE status NOT IN ('PAID','CLOSED','CANCELLED');
