@@ -16,6 +16,7 @@ import vn.yourhrm.core.api.DocumentTypeDefinition;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.domain.payslip.PayslipFields;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
+import vn.yourhrm.payroll.internal.infra.payslip.PayslipPrintStore;
 import vn.yourhrm.payroll.internal.infra.payslip.PayslipStore;
 import vn.yourhrm.shared.auth.api.AuthorizationTarget;
 
@@ -28,7 +29,8 @@ import vn.yourhrm.shared.auth.api.AuthorizationTarget;
  *   <li>the tenant-editable templates (purpose PAYSLIP): {@link #DEFAULT_TEMPLATE} and the alternatives
  *       {@link #TEMPLATES} a pay group may name in {@code payslip_template_code} (a template per pay group), all with
  *       the same merge fields {@link PayslipFields#KEYS};</li>
- *   <li>the owner resolver: a payslip resolves to the employment (data scope of the employee).</li>
+ *   <li>the owner resolver: a payslip resolves to the employment (data scope of the employee); a print batch
+ *       (US-PAY-097) to its legal entity.</li>
  * </ul>
  */
 @Component
@@ -38,6 +40,9 @@ public class PayslipDocuments implements DocumentTypeCatalogue, DocumentOwnerRes
     public static final String PAYSLIP_DOC = "PAY_PAYSLIP";
     /** The password-protected copy attached to an e-mail (US-PAY-096): readable by the employee only. */
     public static final String EMAIL_DOC = "PAY_PAYSLIP_EMAIL";
+    /** A print batch (US-PAY-097): the merged unencrypted payslips of a run and pay group, owned by the batch. */
+    public static final String PRINT_DOC = "PAY_PAYSLIP_PRINT";
+    public static final String PRINT_OWNER = "pay.payslip_print_batch";
     public static final String DEFAULT_TEMPLATE = "PAY_PAYSLIP";
     /** The template codes a pay group may choose; anything else falls back to {@link #DEFAULT_TEMPLATE}. */
     public static final List<String> TEMPLATES = List.of(DEFAULT_TEMPLATE, "PAY_PAYSLIP_2", "PAY_PAYSLIP_3",
@@ -103,9 +108,11 @@ public class PayslipDocuments implements DocumentTypeCatalogue, DocumentOwnerRes
     }
 
     private final PayslipStore store;
+    private final PayslipPrintStore prints;
 
-    PayslipDocuments(PayslipStore store) {
+    PayslipDocuments(PayslipStore store, PayslipPrintStore prints) {
         this.store = store;
+        this.prints = prints;
     }
 
     /** The template of a pay group: its configured code when it is one of {@link #TEMPLATES}, else the default. */
@@ -126,7 +133,10 @@ public class PayslipDocuments implements DocumentTypeCatalogue, DocumentOwnerRes
                         PayrollPermissions.PAYSLIP_SEND, Set.of(), null),
                 new DocumentTypeDefinition(EMAIL_DOC, "pay", OWNER, "Phiếu lương gửi e-mail (có mật khẩu)",
                         "E-mailed payslip (password-protected)", "RESTRICTED", "PAYROLL_RECORDS",
-                        PayrollPermissions.PAYSLIP_SEND, PayrollPermissions.PAYSLIP_SEND, Set.of(), null));
+                        PayrollPermissions.PAYSLIP_SEND, PayrollPermissions.PAYSLIP_SEND, Set.of(), null),
+                new DocumentTypeDefinition(PRINT_DOC, "pay", PRINT_OWNER, "Tệp in phiếu lương", "Payslip print batch",
+                        "CONFIDENTIAL", "PAYROLL_RECORDS", PayrollPermissions.PAYSLIP_PRINT,
+                        PayrollPermissions.PAYSLIP_PRINT, Set.of(), null));
     }
 
     @Override
@@ -143,12 +153,15 @@ public class PayslipDocuments implements DocumentTypeCatalogue, DocumentOwnerRes
 
     @Override
     public Set<String> ownerEntityTypes() {
-        return Set.of(OWNER);
+        return Set.of(OWNER, PRINT_OWNER);
     }
 
     @Override
     @PayTransactional(readOnly = true)
     public Optional<AuthorizationTarget> target(String ownerEntityType, UUID ownerEntityId) {
+        if (PRINT_OWNER.equals(ownerEntityType)) {
+            return prints.find(ownerEntityId).map(b -> new AuthorizationTarget.LegalEntity(b.legalEntityId()));
+        }
         return store.find(ownerEntityId, false).map(p -> new AuthorizationTarget.Employee(p.employmentId(),
                 p.legalEntityId(), p.orgUnitId(), null));
     }

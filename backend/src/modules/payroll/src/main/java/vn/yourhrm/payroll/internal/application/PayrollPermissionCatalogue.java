@@ -89,6 +89,8 @@ class PayrollPermissionCatalogue implements PermissionCatalogue {
                         "Issue, render and send payslips"),
                 of(PayrollPermissions.PAYSLIP_SELF, EXECUTE, "Xem phiếu lương và đặt mật khẩu phiếu lương của bản thân",
                         "View one's own payslips and set the payslip password"),
+                of(PayrollPermissions.PAYSLIP_PRINT, EXECUTE, "In phiếu lương cho nhân viên không nhận được bản điện tử",
+                        "Print payslips for employees who cannot receive them electronically"),
                 of(PayrollPermissions.LOAN_SELF, VIEW, "Xem dư nợ vay và tạm ứng của bản thân",
                         "View one's own loan and advance balances"),
                 of(PayrollPermissions.DEDUCTION_VIEW, VIEW, "Xem lệnh khấu trừ lương", "View deduction orders"),

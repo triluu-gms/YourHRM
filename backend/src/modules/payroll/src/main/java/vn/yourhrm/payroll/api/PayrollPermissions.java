@@ -165,4 +165,10 @@ public final class PayrollPermissions {
      * {@link #PAYSLIP_VIEW} with SELF scope (decision P15-02).
      */
     public static final String PAYSLIP_SELF = "pay.payslip.self";
+
+    /**
+     * Payslip printing (US-PAY-097, BR-PAY-103): marks payslips to be printed and creates the print batches of a run
+     * (one unencrypted PDF per pay group) for the employees without ESS or e-mail. Scope: legal entity (decision P15-05).
+     */
+    public static final String PAYSLIP_PRINT = "pay.payslip.print";
 }
