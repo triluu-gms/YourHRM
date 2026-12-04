@@ -19,7 +19,10 @@
       "processingGroup": "Xử lý lương",
       "inputs": "Dữ liệu biến động",
       "runs": "Bảng lương",
-      "simulation": "Mô phỏng phiếu lương"
+      "simulation": "Mô phỏng phiếu lương",
+      "statutoryGroup": "Thuế và bảo hiểm",
+      "siContributions": "Lịch sử đóng BHXH",
+      "siDeclarations": "Tờ khai BHXH"
     }
   }
 }

@@ -56,5 +56,10 @@
     "FINAL_SETTLEMENT": "Final settlement",
     "CORRECTION": "Correction",
     "COMPARISON": "Comparison"
+  },
+  "statutory": {
+    "legalEntity": "Legal entity",
+    "month": "Month",
+    "year": "Tax year"
   }
 }

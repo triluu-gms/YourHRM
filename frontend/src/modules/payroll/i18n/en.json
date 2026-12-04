@@ -19,7 +19,10 @@
       "processingGroup": "Payroll processing",
       "inputs": "Variable inputs",
       "runs": "Payroll runs",
-      "simulation": "Payslip simulation"
+      "simulation": "Payslip simulation",
+      "statutoryGroup": "Tax and insurance",
+      "siContributions": "SI contribution history",
+      "siDeclarations": "SI declarations"
     }
   }
 }

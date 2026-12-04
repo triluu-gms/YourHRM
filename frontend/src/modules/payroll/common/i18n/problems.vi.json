@@ -52,5 +52,13 @@
   "unknown-grade": "Không tìm thấy ngạch bậc.",
   "unlock-pending": "Đã có yêu cầu mở khóa đang chờ duyệt.",
   "unlock-reason-required": "Cần nhập lý do mở khóa.",
-  "workflow-unavailable": "Quy trình phê duyệt chưa sẵn sàng."
+  "workflow-unavailable": "Quy trình phê duyệt chưa sẵn sàng.",
+  "declaration-not-generated": "Cần sinh tờ khai trước khi tải file.",
+  "form-version-missing": "Gói tham số pháp lý chưa có phiên bản cho mẫu tờ khai này.",
+  "invalid-form": "Mẫu tờ khai không hợp lệ.",
+  "invalid-status": "Trạng thái đóng không hợp lệ.",
+  "invalid-amount": "Số tiền phải từ 0 trở lên.",
+  "row-superseded": "Chỉ điều chỉnh được dòng hiện tại của tháng; hãy tải lại lịch sử.",
+  "si-unit-code-missing": "Pháp nhân chưa có mã đơn vị BHXH.",
+  "month-required": "Chọn tháng."
 }

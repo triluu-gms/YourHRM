@@ -70,4 +70,14 @@ export const payrollMenu: MenuEntry[] = [
       },
     ],
   },
+  {
+    key: 'pay-statutory',
+    labelKey: 'nav.pay.statutoryGroup',
+    icon: 'safety',
+    workspace: 'payroll',
+    children: [
+      { key: 'pay-si-contributions', labelKey: 'nav.pay.siContributions', path: '/payroll/si-contributions', permissions: [P.SI_VIEW] },
+      { key: 'pay-si-declarations', labelKey: 'nav.pay.siDeclarations', path: '/payroll/si-declarations', permissions: [P.SI_DECLARATION] },
+    ],
+  },
 ];

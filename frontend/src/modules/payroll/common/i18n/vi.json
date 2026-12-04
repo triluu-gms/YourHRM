@@ -56,5 +56,10 @@
     "FINAL_SETTLEMENT": "Quyết toán nghỉ việc",
     "CORRECTION": "Điều chỉnh",
     "COMPARISON": "So sánh"
+  },
+  "statutory": {
+    "legalEntity": "Pháp nhân",
+    "month": "Tháng",
+    "year": "Năm tính thuế"
   }
 }

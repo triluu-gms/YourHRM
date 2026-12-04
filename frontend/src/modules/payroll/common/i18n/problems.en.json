@@ -52,5 +52,13 @@
   "unknown-grade": "Unknown grade.",
   "unlock-pending": "An unlock is already waiting for approval.",
   "unlock-reason-required": "A reason is required to unlock a run.",
-  "workflow-unavailable": "The approval workflow is not available."
+  "workflow-unavailable": "The approval workflow is not available.",
+  "declaration-not-generated": "Generate the declaration before downloading its file.",
+  "form-version-missing": "The legal parameter pack has no version for this declaration form.",
+  "invalid-form": "Unknown declaration form.",
+  "invalid-status": "Unknown contribution status.",
+  "invalid-amount": "Amounts must be 0 or more.",
+  "row-superseded": "Only the current row of the month can be adjusted; reload the history.",
+  "si-unit-code-missing": "The legal entity has no SI unit code.",
+  "month-required": "Pick a month."
 }
