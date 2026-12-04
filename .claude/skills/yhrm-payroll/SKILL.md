@@ -233,7 +233,7 @@ Every value below is an **example** marked `[verify-legal]`. Read each one throu
 - **Q1:** the transition date for the PIT 5-bracket schedule and the new casual-income threshold.
 - **Q2:** the reference level (mức tham chiếu) for 2026.
 - **Q3:** the VSS forms/XML under Luật BHXH 2024.
-- **Q11:** KPCĐ without a grassroots union.
+- **Q11 (closed 2026-12-04, P20-03):** KPCĐ 2% is due even without a grassroots union (only the 75% kept at the employer differs); union dues only for members.
 - **R3-02:** the unsigned-certificate approach for 2027 needs legal confirmation.
 - **R3-03:** the `insurance.multi_contract_rule` default. The PM notes that BHYT may legally require `HIGHEST_SALARY`. Logic must support all three values.
 - **R3-04:** the payslip password approach needs DPO sign-off.
