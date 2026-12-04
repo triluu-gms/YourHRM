@@ -407,8 +407,9 @@ public class PitCertificateService {
                 replaced == null ? null : replaced.symbol(),
                 replaced == null ? null : PitCertificateXml.number(replaced.certNo())));
         LegalParameters lp = legal.getIfAvailable();
-        String xsd = lp == null ? null : lp.value(XSD_KEY, new LegalParameters.Scope(c.legalEntityId(), null),
-                c.issueDate()).map(v -> v.value().toString()).orElse(null);
+        String xsd = HtkkXml.schemaFor(lp == null ? null : lp.value(XSD_KEY, new LegalParameters.Scope(
+                c.legalEntityId(), null), c.issueDate()).map(LegalParameters.Value::value).orElse(null),
+                c.templateCode(), XSD_KEY);
         PitCertificateXml.validate(xml, xsd);
         return xml;
     }

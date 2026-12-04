@@ -140,4 +140,37 @@ class BankFileRendererTest {
         assertThat(SAMPLE.toString()).doesNotContain("0011004455667");
         assertThat(SAMPLE.lines().getFirst().toString()).doesNotContain("1903456789012").contains("****9012");
     }
+
+    @Test
+    void cp1258FixedWidthRecordsKeepTheTemplateWidthInBytes() {
+        // US-PAY-121: a toned letter is two bytes in CP1258 (base + tone mark); widths are counted on that form
+        BankFileLayout l = BankFileLayout.of("FIXED_WIDTH", "WINDOWS-1258", Map.of("lineEnding", "LF",
+                "detail", List.of(f("Acc", "ACCOUNT_NO", "width", 14), f("Name", "PAYEE_NAME", "width", 30),
+                        f("Amt", "AMOUNT", "width", 12, "align", "RIGHT", "padChar", "0"))));
+        RenderedFile r = BankFileRenderer.render(l, SAMPLE);
+        String[] recs = new String(r.content(), Charset.forName("windows-1258")).split("\n");
+        assertThat(recs).hasSize(2).allSatisfy(rec -> assertThat(rec).hasSize(56));
+        assertThat(java.text.Normalizer.normalize(recs[0], java.text.Normalizer.Form.NFC))
+                .startsWith("1903456789012 Nguyễn Thị Ánh Tuyết");
+    }
+
+    @Test
+    void aFileThatDoesNotReadBackAsItsTemplateIsReported() {
+        BankFileLayout l = BankFileLayout.of("CSV", "UTF-8", Map.of("columnHeader", false, "detail", List.of(
+                f("Acc", "ACCOUNT_NO"), f("Amt", "AMOUNT"))));
+        List<List<String>> detail = List.of(List.of("1903456789012", "18450000"), List.of("0071000123456", "9720500"));
+        assertThat(BankFileConformance.check(l, List.of(), detail, List.of(),
+                "1903456789012,18450000\r\n0071000123456,9720500\r\n".getBytes(StandardCharsets.UTF_8))).isEmpty();
+        assertThat(BankFileConformance.check(l, List.of(), detail, List.of(),
+                "1903456789012,18450000\r\n0071000123456,972050\r\n".getBytes(StandardCharsets.UTF_8)))
+                .containsExactly("record 2 field #2: the value read back differs from the value rendered");
+        assertThat(BankFileConformance.check(l, List.of(), detail, List.of(),
+                "1903456789012,18450000,x\r\n".getBytes(StandardCharsets.UTF_8))).containsExactly(
+                "1 records, expected 2");
+        BankFileLayout fixed = BankFileLayout.of("FIXED_WIDTH", "US-ASCII", Map.of("diacritics", false, "lineEnding",
+                "LF", "detail", List.of(f("Acc", "ACCOUNT_NO", "width", 14))));
+        assertThat(BankFileConformance.check(fixed, List.of(), List.of(List.of("1903456789012")), List.of(),
+                "1903456789012\n".getBytes(StandardCharsets.US_ASCII))).containsExactly(
+                "record 1: 13 characters, template 14");
+    }
 }

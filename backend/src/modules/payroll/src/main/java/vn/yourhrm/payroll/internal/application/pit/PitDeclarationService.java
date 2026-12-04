@@ -173,7 +173,7 @@ public class PitDeclarationService {
         LegalEntityProfiles.Profile le = profile(d.legalEntityId(), d.periodStart());
         String formId = formVersion(d.legalEntityId(), d.periodStart()).formId();
         byte[] xml = Pit05KkXml.write(d, store.lines(id), formId, le.legalNameVi(), LocalDate.now(VN));
-        Pit05KkXml.validate(xml, xsd(d.legalEntityId(), d.periodStart()));
+        Pit05KkXml.validate(xml, xsd(d.legalEntityId(), d.periodStart(), d.formVersion()));
         store.markExported(id, sha256(xml));
         String period = "QUARTER".equals(d.periodType())
                 ? d.periodStart().getYear() + "Q" + ((d.periodStart().getMonthValue() - 1) / 3 + 1)
@@ -237,8 +237,8 @@ public class PitDeclarationService {
         return codes;
     }
 
-    private String xsd(UUID le, LocalDate asOf) {
-        return value(le, XSD_KEY, asOf).map(Object::toString).orElse(null);
+    private String xsd(UUID le, LocalDate asOf, String version) {
+        return HtkkXml.schemaFor(value(le, XSD_KEY, asOf).orElse(null), version, XSD_KEY);
     }
 
     private Optional<Object> value(UUID le, String key, LocalDate asOf) {

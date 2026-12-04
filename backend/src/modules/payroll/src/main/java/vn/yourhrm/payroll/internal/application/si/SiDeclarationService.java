@@ -198,6 +198,13 @@ public class SiDeclarationService {
         Map<UUID, Identity> who = ids == null ? Map.of() : ids.identities(persons, "pay." + d.formCode(),
                 d.legalEntityId());
         byte[] file = workbook(d, lines, who);
+        // US-PAY-121: the file must match the VSS template of its form version before it leaves the system
+        List<String> errors = SiFileTemplate.check(file, SiFileTemplate.parse(value(d.legalEntityId(),
+                SiFileTemplate.key(d.formCode()), d.month()).orElse(null)), d.formCode(), d.formVersion());
+        if (!errors.isEmpty()) {
+            throw ApiException.unprocessable("file-template-mismatch", "The " + d.formCode() + " file does not match"
+                    + " its template: " + errors.getFirst(), Map.of("errors", errors));
+        }
         store.markExported(id, sha256(file));
         return file;
     }

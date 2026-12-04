@@ -72,7 +72,33 @@ public final class BankFileRenderer {
             case "XML" -> new String[] {"application/xml", "xml"};
             default -> new String[] {"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"};
         };
+        // US-PAY-121: read the file back as the bank will and check it against the template version
+        List<String> errors = BankFileConformance.check(layout, header.getFirst(), detail, footer.getFirst(), bytes);
+        if (!errors.isEmpty()) {
+            throw ApiException.unprocessable("bank-file-nonconforming", "The bank file does not match its template: "
+                    + errors.getFirst(), java.util.Map.of("errors", errors));
+        }
         return new RenderedFile(bytes, type[0], type[1], data.lines().size(), data.total());
+    }
+
+    /**
+     * The text as the file's characters: in CP1258 a toned letter is two characters (base + tone mark), so widths
+     * are counted (and padded) on that form, otherwise a record with Vietnamese names overflows its template width.
+     */
+    static String widthForm(BankFileLayout layout, String v) {
+        return "windows-1258".equalsIgnoreCase(layout.charset().name()) ? cp1258Form(v) : v;
+    }
+
+    /** A text as the template writes it (diacritics, case). */
+    static String textOf(BankFileLayout layout, String value) {
+        String v = value == null ? "" : value;
+        if (!layout.diacritics()) {
+            v = stripDiacritics(v);
+        }
+        if (layout.upperCase()) {
+            v = v.toUpperCase(java.util.Locale.ROOT);
+        }
+        return v;
     }
 
     // ------------------------------------------------------------------------------------------ values
@@ -202,7 +228,7 @@ public final class BankFileRenderer {
     private static void fixedRow(BankFileLayout layout, StringBuilder sb, List<Field> fields, List<String> values) {
         for (int i = 0; i < fields.size(); i++) {
             Field f = fields.get(i);
-            String v = values.get(i).replace("\r", " ").replace("\n", " ");
+            String v = widthForm(layout, values.get(i).replace("\r", " ").replace("\n", " "));
             int w = f.width();
             if (v.length() > w) {
                 if (BankFileLayout.NEVER_TRUNCATED.contains(f.source())) {

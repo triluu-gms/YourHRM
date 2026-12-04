@@ -25,6 +25,28 @@ final class HtkkXml {
     private HtkkXml() {
     }
 
+    /**
+     * The schema text configured for a form version (US-PAY-121): the legal-pack value of {@code key} is either one
+     * schema text (any version) or a map of form version (or template code) to schema text, so a new form version
+     * is configured with its schema without a release. Null when nothing is configured (the bundled schema applies);
+     * a map without the version in use is a 422 {@code form-schema-missing}: never validate against another version.
+     */
+    static String schemaFor(Object configured, String version, String key) {
+        if (configured == null) {
+            return null;
+        }
+        if (configured instanceof java.util.Map<?, ?> byVersion) {
+            Object x = version == null ? null : byVersion.get(version);
+            if (x == null || x.toString().isBlank()) {
+                throw ApiException.unprocessable("form-schema-missing", "Legal parameter " + key + " has no schema"
+                        + " for form version " + version + " (configured: " + new java.util.TreeSet<>(byVersion
+                        .keySet().stream().map(String::valueOf).toList()) + ")");
+            }
+            return x.toString();
+        }
+        return configured.toString();
+    }
+
     /** Validates {@code xml}; a failure is a 422 {@code declaration-xml-invalid} naming the first schema error. */
     static void validate(byte[] xml, String xsdText, String bundled, String formName) {
         try {

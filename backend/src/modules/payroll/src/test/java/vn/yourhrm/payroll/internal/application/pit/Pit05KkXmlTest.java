@@ -81,4 +81,25 @@ class Pit05KkXmlTest {
                 "X", LocalDate.of(2027, 3, 10));
         Pit05KkXml.validate(xml, lax);
     }
+
+    @Test
+    void theSchemaIsChosenByFormVersionFromTheLegalPack() throws Exception {
+        // US-PAY-121: PIT.05_KK.XSD may hold one schema per form version, configured without a release
+        String bundled;
+        try (var in = Pit05KkXmlTest.class.getResourceAsStream("/vn/yourhrm/payroll/forms/05_KK-TNCN.xsd")) {
+            bundled = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        String strict = "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"><xs:element name=\"Other\"/>"
+                + "</xs:schema>";
+        java.util.Map<String, String> byVersion = java.util.Map.of("2.1.0", bundled, "3.0.0", strict);
+        byte[] xml = Pit05KkXml.write(declaration("MONTH", LocalDate.of(2027, 2, 1), 0, "0100109106"), lines(),
+                "953", "X", LocalDate.of(2027, 3, 10));
+        assertThat(HtkkXml.schemaFor(null, "2.1.0", "PIT.05_KK.XSD")).isNull();
+        assertThat(HtkkXml.schemaFor(bundled, "9.9", "PIT.05_KK.XSD")).isEqualTo(bundled);
+        Pit05KkXml.validate(xml, HtkkXml.schemaFor(byVersion, "2.1.0", "PIT.05_KK.XSD"));
+        assertThatThrownBy(() -> Pit05KkXml.validate(xml, HtkkXml.schemaFor(byVersion, "3.0.0", "PIT.05_KK.XSD")))
+                .hasMessageContaining("schema");
+        assertThatThrownBy(() -> HtkkXml.schemaFor(byVersion, "4.0.0", "PIT.05_KK.XSD"))
+                .isInstanceOf(ApiException.class).hasMessageContaining("no schema for form version 4.0.0");
+    }
 }

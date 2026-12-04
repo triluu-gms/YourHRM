@@ -202,7 +202,8 @@ public class PitQttService {
         byte[] xml = Pit05QttXml.write(new Pit05QttXml.Header(fv.formId(), fv.version(), f.supplementary(),
                 f.supplementSeq(), f.taxYear(), f.taxAuthorityCode(), f.leTaxCode(), le.legalNameVi(), clock.today()),
                 indicators, residents, flats, dependants);
-        Pit05QttXml.validate(xml, value(f.legalEntityId(), XSD_KEY, asOf).map(Object::toString).orElse(null));
+        Pit05QttXml.validate(xml, HtkkXml.schemaFor(value(f.legalEntityId(), XSD_KEY, asOf).orElse(null),
+                fv.version(), XSD_KEY));
         store.markExported(id, fv.version(), sha256(xml));
         AuditLog log = audit.getIfAvailable();
         if (log != null) {
