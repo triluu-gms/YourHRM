@@ -6,5 +6,12 @@ defaultLegalPack: brd-2025
 legalPacks:
   - legal/brd-2025.yaml
   - legal/brd-2026.yaml
+  - legal/brd-2025-2026.yaml
 files:
   - framework/00-smoke.yaml
+  - earnings/01-gross-full-month.yaml
+  - earnings/02-proration.yaml
+  - earnings/03-segments.yaml
+  - earnings/04-overtime.yaml
+  - earnings/05-minimum-wage.yaml
+  - earnings/06-allowances.yaml
