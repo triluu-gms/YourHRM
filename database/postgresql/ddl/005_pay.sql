@@ -103,6 +103,7 @@
 --   pay.payslip: legal_entity_id, pay_group_id, run_type, pay_date (scope and display), content (the frozen bilingual
 --   payslip content, format pay.payslip/1, P2) and content_sha256, withdrawn_at; publication index. Content is
 --   write-once: column-level UPDATE grant (lifecycle, document and print columns only).
+--   pay.payslip_delivery_preference.step_up_ref: step-up evidence of the last password set/reset (US-PAY-095).
 -- =============================================================================
 
 \set ON_ERROR_STOP on
@@ -2683,6 +2684,7 @@ CREATE TABLE pay.payslip_delivery_preference (
   pdf_password_enc     bytea,                                 -- pii:P3
   password_set_at      timestamptz,
   password_set_by      uuid,                                  -- the employee's user id (self-service only)
+  step_up_ref          text,                                  -- v0.12 US-PAY-095: step-up evidence of the last password change (acr, auth_time, jti; no PII)
   subject_key_version  int,
   status               text NOT NULL DEFAULT 'ACTIVE',        -- ACTIVE | PASSWORD_CLEARED
   created_at           timestamptz NOT NULL DEFAULT now(),

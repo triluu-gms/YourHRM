@@ -16,7 +16,7 @@ import vn.yourhrm.shared.common.time.BusinessClock;
 /**
  * Payslip settings registered with Core (BR-PAY-101, US-PAY-094, decision P15-02): when payslips of an approved run are
  * published, as days relative to the pay date and a time of day (Asia/Ho_Chi_Minh), per tenant or legal entity.
- * Company policy, not legal values.
+ * Also the step-up accepted for the payslip password (US-PAY-095, P15-03). Company policy, not legal values.
  */
 @Component
 public class PayslipSettings implements SettingCatalogue {
@@ -25,6 +25,11 @@ public class PayslipSettings implements SettingCatalogue {
     public static final String PUBLISH_OFFSET_DAYS = "pay.payslip_publish_offset_days";
     /** Time of day (HH:mm, Vietnam time) the payslips are published. */
     public static final String PUBLISH_TIME = "pay.payslip_publish_time";
+
+    /** acr (or amr) values accepted as step-up authentication when the employee sets or resets the PDF password. */
+    public static final String STEP_UP_ACR = "pay.payslip_step_up_acr_values";
+    /** Maximum age in seconds of the step-up authentication ({@code auth_time}) for a password change. */
+    public static final String STEP_UP_MAX_AGE = "pay.payslip_step_up_max_age_seconds";
 
     static final LocalTime DEFAULT_TIME = LocalTime.of(8, 0);
 
@@ -47,7 +52,14 @@ public class PayslipSettings implements SettingCatalogue {
                         "Days relative to the pay date the payslips are published (negative = before)"),
                 new SettingDefinition(PUBLISH_TIME, "TEXT", List.of(), "08:00", Set.of("TENANT", "LEGAL_ENTITY"),
                         false, false, "Giờ phát hành phiếu lương trong ngày (HH:mm, giờ Việt Nam)",
-                        "Time of day the payslips are published (HH:mm, Vietnam time)"));
+                        "Time of day the payslips are published (HH:mm, Vietnam time)"),
+                new SettingDefinition(STEP_UP_ACR, "JSON", List.of(), List.of("step-up", "mfa"), Set.of("TENANT"),
+                        false, false,
+                        "Giá trị acr của phiên xác thực tăng cường được chấp nhận khi đặt/đặt lại mật khẩu phiếu lương",
+                        "acr values accepted as step-up authentication to set or reset the payslip password"),
+                new SettingDefinition(STEP_UP_MAX_AGE, "INT", List.of(), 300, Set.of("TENANT"), false, false,
+                        "Thời gian tối đa (giây) từ lần xác thực tăng cường đến khi đặt mật khẩu phiếu lương",
+                        "Maximum age in seconds of the step-up authentication when the payslip password is changed"));
     }
 
     /** The publication instant of a payslip paid on {@code payDate} by the legal entity. */
