@@ -6,6 +6,10 @@
       "formulas": "Formulas",
       "lookupTables": "Lookup tables",
       "legalValues": "Legal values",
+      "groupsGroup": "Pay groups",
+      "payGroups": "Groups and calendars",
+      "payGroupRules": "Assignment rules",
+      "payGroupAssignments": "Pay-group assignment",
       "operationsGroup": "Payroll operations",
       "jobReports": "Nightly payroll job"
     }

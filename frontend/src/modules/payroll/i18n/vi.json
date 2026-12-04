@@ -6,6 +6,10 @@
       "formulas": "Công thức",
       "lookupTables": "Bảng tra cứu",
       "legalValues": "Giá trị pháp lý",
+      "groupsGroup": "Nhóm trả lương",
+      "payGroups": "Nhóm và lịch lương",
+      "payGroupRules": "Quy tắc gán nhóm",
+      "payGroupAssignments": "Gán nhóm trả lương",
       "operationsGroup": "Vận hành lương",
       "jobReports": "Job lương hằng đêm"
     }

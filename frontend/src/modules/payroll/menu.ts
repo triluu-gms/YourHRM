@@ -19,6 +19,22 @@ export const payrollMenu: MenuEntry[] = [
     ],
   },
   {
+    key: 'pay-groups-menu',
+    labelKey: 'nav.pay.groupsGroup',
+    icon: 'calendar',
+    workspace: 'payroll',
+    children: [
+      { key: 'pay-groups', labelKey: 'nav.pay.payGroups', path: '/payroll/pay-groups', permissions: [P.PAYGROUP_VIEW] },
+      { key: 'pay-group-rules', labelKey: 'nav.pay.payGroupRules', path: '/payroll/pay-group-rules', permissions: [P.PAYGROUP_VIEW] },
+      {
+        key: 'pay-group-assignments',
+        labelKey: 'nav.pay.payGroupAssignments',
+        path: '/payroll/pay-group-assignments',
+        permissions: [P.PAYGROUP_VIEW],
+      },
+    ],
+  },
+  {
     key: 'pay-operations',
     labelKey: 'nav.pay.operationsGroup',
     icon: 'audit',
