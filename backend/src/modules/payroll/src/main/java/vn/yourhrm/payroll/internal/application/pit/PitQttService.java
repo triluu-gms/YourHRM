@@ -22,6 +22,7 @@ import vn.yourhrm.payroll.internal.application.pit.PitFinalisationService.LineVi
 import vn.yourhrm.payroll.internal.domain.pit.Pit05Qtt;
 import vn.yourhrm.payroll.internal.domain.pit.TaxCodes;
 import vn.yourhrm.payroll.internal.infra.PayPiiCipher;
+import vn.yourhrm.payroll.internal.application.run.PayAccess;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
 import vn.yourhrm.payroll.internal.infra.pit.CasualStore;
 import vn.yourhrm.payroll.internal.infra.pit.PitDeclarationStore;
@@ -85,11 +86,13 @@ public class PitQttService {
     private final ObjectProvider<LegalEntityProfiles> profiles;
     private final ObjectProvider<StatutoryIdentities> identities;
     private final ObjectProvider<AuditLog> audit;
+    private final PayAccess access;
 
     PitQttService(PitFinalisationStore store, PitFinalisationService finalisations, PitDeclarationStore declarations,
             CasualStore casual, PayPiiCipher cipher, AuthorizationService authz, BusinessClock clock,
             ObjectProvider<LegalParameters> legal, ObjectProvider<LegalEntityProfiles> profiles,
-            ObjectProvider<StatutoryIdentities> identities, ObjectProvider<AuditLog> audit) {
+            ObjectProvider<StatutoryIdentities> identities, ObjectProvider<AuditLog> audit, PayAccess access) {
+        this.access = access;
         this.store = store;
         this.finalisations = finalisations;
         this.declarations = declarations;
@@ -107,7 +110,8 @@ public class PitQttService {
     @PayTransactional(readOnly = true)
     public ReturnView form(UUID id) {
         Finalisation f = visible(id, false);
-        List<LineView> lines = finalisations.view(f).lines();
+        // indicators are legal-entity totals: every line counts (BR-PAY-120, P19-02)
+        List<LineView> lines = finalisations.view(f, true).lines();
         Pit05Qtt.Indicators ind = Pit05Qtt.compute(entries(lines));
         Map<String, String> codes = codes(f.legalEntityId(), yearEnd(f));
         List<IndicatorView> iv = new ArrayList<>();
@@ -148,7 +152,9 @@ public class PitQttService {
                 .flatMap(p -> p.asOf(f.legalEntityId(), asOf))
                 .orElseThrow(() -> ApiException.notFound("Legal entity", f.legalEntityId()));
         PitDeclarationService.FormVersion fv = formVersion(f.legalEntityId(), asOf);
-        List<LineView> lines = finalisations.view(f).lines();
+        List<LineView> lines = finalisations.view(f, true).lines();
+        // the file names every employee: only a user who may see all of them gets it (BR-PAY-120, P19-02)
+        access.requireAll(lines, LineView::employmentId, l -> PayAccess.Window.year(f.taxYear()), "05/QTT-TNCN file");
         Map<String, String> codes = codes(f.legalEntityId(), asOf);
         Pit05Qtt.Indicators ind = Pit05Qtt.compute(entries(lines));
         List<Pit05QttXml.Indicator> indicators = new ArrayList<>();

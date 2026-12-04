@@ -15,6 +15,7 @@ import vn.yourhrm.core.api.ImportType;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.application.opening.OpeningBalanceGate;
 import vn.yourhrm.payroll.internal.domain.loan.Instalments;
+import vn.yourhrm.payroll.internal.application.run.PayAccess;
 import vn.yourhrm.payroll.internal.infra.PayDb;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore;
 import vn.yourhrm.payroll.internal.infra.loan.LoanStore;
@@ -45,12 +46,14 @@ class LoanOpeningImport implements ImportType {
     private final SiLedgerStore runs;
     private final ProjectionStore projections;
     private final AuthorizationService authz;
+    private final PayAccess access;
     private final OpeningBalanceGate gate;
     private final TransactionTemplate rowTx;
 
     LoanOpeningImport(LoanStore store, LoanService loans, SiLedgerStore runs, ProjectionStore projections,
-            AuthorizationService authz, OpeningBalanceGate gate,
+            AuthorizationService authz, PayAccess access, OpeningBalanceGate gate,
             @Qualifier(PayDb.TX) PlatformTransactionManager payTm) {
+        this.access = access;
         this.store = store;
         this.loans = loans;
         this.runs = runs;
@@ -151,7 +154,8 @@ class LoanOpeningImport implements ImportType {
         UUID emp = no == null ? null : projections.employmentByNumber(ctx.legalEntityId(), no).orElse(null);
         var profile = emp == null ? null : projections.profile(emp).orElse(null);
         if (profile == null || !authz.can(PayrollPermissions.LOAN_UPDATE,
-                new AuthorizationTarget.LegalEntity(profile.legalEntityId()))) {
+                new AuthorizationTarget.LegalEntity(profile.legalEntityId()))
+                || !access.employmentVisible(emp, PayAccess.EVER)) {
             throw ApiException.unprocessable("employee-not-found", "Employee " + no + " is not known to Payroll in"
                     + " the job's legal entity");
         }

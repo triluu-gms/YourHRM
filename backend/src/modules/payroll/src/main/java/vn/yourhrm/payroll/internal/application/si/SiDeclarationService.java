@@ -29,6 +29,7 @@ import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.application.paygroup.LegalEntityWorkingDays;
 import vn.yourhrm.payroll.internal.domain.calc.PayrollLegalKeys;
 import vn.yourhrm.payroll.internal.domain.paygroup.PayCalendarPlanner.WorkingDays;
+import vn.yourhrm.payroll.internal.application.run.PayAccess;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore.ProfileRow;
@@ -105,11 +106,14 @@ public class SiDeclarationService {
     private final ObjectProvider<LegalEntityProfiles> profiles;
     private final ObjectProvider<AttendanceResults> attendance;
     private final ObjectProvider<StatutoryIdentities> identities;
+    private final PayAccess access;
 
     SiDeclarationService(SiDeclarationStore store, SiLedgerStore ledger, ProjectionStore projections,
             PayGroupStore groups, LegalEntityWorkingDays workingDays, AuthorizationService authz,
             ObjectProvider<LegalParameters> legal, ObjectProvider<LegalEntityProfiles> profiles,
-            ObjectProvider<AttendanceResults> attendance, ObjectProvider<StatutoryIdentities> identities) {
+            ObjectProvider<AttendanceResults> attendance, ObjectProvider<StatutoryIdentities> identities,
+            PayAccess access) {
+        this.access = access;
         this.store = store;
         this.ledger = ledger;
         this.projections = projections;
@@ -192,6 +196,8 @@ public class SiDeclarationService {
             throw ApiException.conflict("declaration-not-generated", "Generate the declaration before exporting it");
         }
         List<Line> lines = store.lines(id);
+        // the file carries every employee: only a user who may see all of them gets it (BR-PAY-120, P19-02)
+        access.requireAll(lines, Line::employmentId, l -> PayAccess.Window.month(d.month()), "declaration file");
         Set<UUID> persons = new LinkedHashSet<>();
         lines.forEach(l -> persons.add(l.personId()));
         StatutoryIdentities ids = identities.getIfAvailable();
@@ -436,7 +442,9 @@ public class SiDeclarationService {
         List<LineView> lines = null;
         if (withLines) {
             Map<UUID, ProfileRow> profilesById = new HashMap<>();
-            lines = store.lines(d.id()).stream().map(l -> {
+            // lines of confidential employees are left out; the count stays (BR-PAY-120, P19-02)
+            lines = access.visible(store.lines(d.id()), Line::employmentId, l -> PayAccess.Window.month(d.month()))
+                    .stream().map(l -> {
                 ProfileRow p = profilesById.computeIfAbsent(l.employmentId(),
                         e -> projections.profile(e).orElse(null));
                 return new LineView(l.lineNo(), l.employmentId(), p == null ? null : p.employeeNo(),

@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.domain.calc.PayrollLegalKeys;
 import vn.yourhrm.payroll.internal.domain.pit.TaxCodes;
+import vn.yourhrm.payroll.internal.application.run.PayAccess;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore.ProfileRow;
@@ -54,9 +55,12 @@ public class PitCommitmentService {
     private final AuthorizationService authz;
     private final ObjectProvider<LegalParameters> legal;
     private final ObjectProvider<StatutoryIdentities> identities;
+    private final PayAccess access;
 
     PitCommitmentService(CasualStore store, PitStore pit, ProjectionStore projections, AuthorizationService authz,
-            ObjectProvider<LegalParameters> legal, ObjectProvider<StatutoryIdentities> identities) {
+            ObjectProvider<LegalParameters> legal, ObjectProvider<StatutoryIdentities> identities,
+            PayAccess access) {
+        this.access = access;
         this.store = store;
         this.pit = pit;
         this.projections = projections;
@@ -89,7 +93,8 @@ public class PitCommitmentService {
                 throw ApiException.notFound("employment", r.employmentId());
             }
             legalEntity = p.legalEntityId();
-            if (authz.can(PayrollPermissions.PIT_UPDATE, new AuthorizationTarget.LegalEntity(legalEntity))) {
+            if (access.canEmployee(PayrollPermissions.PIT_UPDATE, legalEntity, employment,
+                    PayAccess.Window.year(year))) {
                 via = "ADMIN";
             } else if (authz.can(PayrollPermissions.PIT_SELF, new AuthorizationTarget.Employee(employment,
                     legalEntity, p.orgUnitId(), null))) {
@@ -154,7 +159,8 @@ public class PitCommitmentService {
         if (employmentId != null) {
             ProfileRow p = projections.profile(employmentId)
                     .orElseThrow(() -> ApiException.notFound("employment", employmentId));
-            if (!authz.can(PayrollPermissions.PIT_VIEW, new AuthorizationTarget.LegalEntity(p.legalEntityId()))
+            if (!access.canEmployee(PayrollPermissions.PIT_VIEW, p.legalEntityId(), employmentId,
+                    taxYear == null ? PayAccess.EVER : PayAccess.Window.year(taxYear))
                     && !authz.can(PayrollPermissions.PIT_SELF, new AuthorizationTarget.Employee(employmentId,
                             p.legalEntityId(), p.orgUnitId(), null))) {
                 throw ApiException.notFound("employment", employmentId);
@@ -222,7 +228,8 @@ public class PitCommitmentService {
                 }
             }
         }
-        if (!authz.can(perm, target)) {
+        if (!authz.can(perm, target)
+                || !access.employmentVisible(c.employmentId(), PayAccess.Window.year(c.taxYear()))) {
             throw ApiException.notFound("commitment", id);
         }
         return c;

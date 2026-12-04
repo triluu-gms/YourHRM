@@ -16,6 +16,7 @@ import vn.yourhrm.payroll.internal.domain.calc.PayrollLegalKeys;
 import vn.yourhrm.payroll.internal.domain.pit.FinalisationEligibility;
 import vn.yourhrm.payroll.internal.domain.pit.FinalisationEligibility.Facts;
 import vn.yourhrm.payroll.internal.domain.pit.FinalisationEligibility.Result;
+import vn.yourhrm.payroll.internal.application.run.PayAccess;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
 import vn.yourhrm.payroll.internal.infra.pit.FinalisationAuthStore;
 import vn.yourhrm.payroll.internal.infra.pit.FinalisationAuthStore.Auth;
@@ -66,9 +67,11 @@ public class FinalisationAuthService {
     private final AuthorizationService authz;
     private final ObjectProvider<LegalParameters> legal;
     private final BusinessClock clock;
+    private final PayAccess access;
 
     FinalisationAuthService(FinalisationAuthStore store, AuthorizationService authz,
-            ObjectProvider<LegalParameters> legal, BusinessClock clock) {
+            ObjectProvider<LegalParameters> legal, BusinessClock clock, PayAccess access) {
+        this.access = access;
         this.store = store;
         this.authz = authz;
         this.legal = legal;
@@ -103,7 +106,8 @@ public class FinalisationAuthService {
             throw ApiException.notFound("legal entity", legalEntityId);
         }
         String st = status == null || status.isBlank() ? null : status.strip().toUpperCase(Locale.ROOT);
-        return store.list(legalEntityId, taxYear, st).stream().map(FinalisationAuthService::view).toList();
+        return access.visible(store.list(legalEntityId, taxYear, st), Auth::employmentId,
+                a -> PayAccess.Window.year(taxYear)).stream().map(FinalisationAuthService::view).toList();
     }
 
     /** ESS: the employee's own eligibility of the tax year, evaluated today. */
@@ -266,7 +270,8 @@ public class FinalisationAuthService {
         boolean ok = ess
                 ? authz.can(PayrollPermissions.PIT_SELF, new AuthorizationTarget.Employee(s.employmentId(),
                         s.legalEntityId(), s.orgUnitId(), null))
-                : authz.can(PayrollPermissions.PIT_UPDATE, new AuthorizationTarget.LegalEntity(s.legalEntityId()));
+                : access.canEmployee(PayrollPermissions.PIT_UPDATE, s.legalEntityId(), s.employmentId(),
+                        PayAccess.Window.year(year));
         if (!ok) {
             throw ApiException.notFound("employment", employmentId);
         }
@@ -275,7 +280,8 @@ public class FinalisationAuthService {
 
     private Auth admin(UUID id) {
         Auth a = store.find(id, true).orElseThrow(() -> ApiException.notFound("finalisation authorisation", id));
-        if (!authz.can(PayrollPermissions.PIT_UPDATE, new AuthorizationTarget.LegalEntity(a.legalEntityId()))) {
+        if (!access.canEmployee(PayrollPermissions.PIT_UPDATE, a.legalEntityId(), a.employmentId(),
+                PayAccess.Window.year(a.taxYear()))) {
             throw ApiException.notFound("finalisation authorisation", id);
         }
         return a;

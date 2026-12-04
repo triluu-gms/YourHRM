@@ -12,6 +12,7 @@ import vn.yourhrm.core.api.DocumentTemplateDefinition.MergeField;
 import vn.yourhrm.core.api.DocumentTypeCatalogue;
 import vn.yourhrm.core.api.DocumentTypeDefinition;
 import vn.yourhrm.payroll.api.PayrollPermissions;
+import vn.yourhrm.payroll.internal.application.run.PayAccess;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore;
 import vn.yourhrm.payroll.internal.infra.pit.PitCertificateStore;
@@ -56,7 +57,10 @@ public class PitDocuments implements DocumentTypeCatalogue, DocumentOwnerResolve
     private final PitCertificateStore store;
     private final ProjectionStore projections;
 
-    PitDocuments(PitCertificateStore store, ProjectionStore projections) {
+    private final PayAccess access;
+
+    PitDocuments(PitCertificateStore store, ProjectionStore projections, PayAccess access) {
+        this.access = access;
         this.store = store;
         this.projections = projections;
     }
@@ -87,11 +91,10 @@ public class PitDocuments implements DocumentTypeCatalogue, DocumentOwnerResolve
     @Override
     @PayTransactional(readOnly = true)
     public Optional<AuthorizationTarget> target(String ownerEntityType, UUID ownerEntityId) {
-        return store.find(ownerEntityId, false).map(c -> c.employmentId() == null
-                ? new AuthorizationTarget.LegalEntity(c.legalEntityId())
-                : projections.profile(c.employmentId())
-                        .<AuthorizationTarget>map(p -> new AuthorizationTarget.Employee(p.employmentId(),
-                                p.legalEntityId(), p.orgUnitId(), null))
-                        .orElse(new AuthorizationTarget.LegalEntity(c.legalEntityId())));
+        return store.find(ownerEntityId, false).flatMap(c -> c.employmentId() == null
+                ? Optional.<AuthorizationTarget>of(new AuthorizationTarget.LegalEntity(c.legalEntityId()))
+                : access.documentTarget(new AuthorizationTarget.Employee(c.employmentId(), c.legalEntityId(),
+                        projections.profile(c.employmentId()).map(ProjectionStore.ProfileRow::orgUnitId)
+                                .orElse(null), null), PitCertificateService.window(c)));
     }
 }

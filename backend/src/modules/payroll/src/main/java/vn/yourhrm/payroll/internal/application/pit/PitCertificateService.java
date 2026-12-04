@@ -25,6 +25,7 @@ import vn.yourhrm.core.api.LegalEntityProfiles;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.domain.pit.TaxCodes;
 import vn.yourhrm.payroll.internal.infra.PayPiiCipher;
+import vn.yourhrm.payroll.internal.application.run.PayAccess;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore.ProfileRow;
@@ -105,12 +106,14 @@ public class PitCertificateService {
     private final ObjectProvider<DocumentGeneration> generation;
     private final ObjectProvider<Documents> documents;
     private final ObjectProvider<AuditLog> audit;
+    private final PayAccess access;
 
     PitCertificateService(PitCertificateStore store, PitStore pit, CasualStore casual, ProjectionStore projections,
             PayPiiCipher cipher, AuthorizationService authz, BusinessClock clock,
             ObjectProvider<LegalParameters> legal, ObjectProvider<LegalEntityProfiles> profiles,
             ObjectProvider<StatutoryIdentities> identities, ObjectProvider<DocumentGeneration> generation,
-            ObjectProvider<Documents> documents, ObjectProvider<AuditLog> audit) {
+            ObjectProvider<Documents> documents, ObjectProvider<AuditLog> audit, PayAccess access) {
+        this.access = access;
         this.store = store;
         this.pit = pit;
         this.casual = casual;
@@ -198,6 +201,10 @@ public class PitCertificateService {
             }
         }
         Recipient who = recipient(kind, r.employmentId(), r.casualPayeeId(), s.legalEntityId());
+        if (who.employmentId() != null && !access.employmentVisible(who.employmentId(),
+                new PayAccess.Window(from, to.plusMonths(1)))) {
+            throw ApiException.notFound("employment", who.employmentId());
+        }
         if (replaced != null && !(java.util.Objects.equals(replaced.employmentId(), who.employmentId())
                 && java.util.Objects.equals(replaced.casualPayeeId(), who.casualPayeeId()))) {
             throw ApiException.unprocessable("certificate-replacement-recipient",
@@ -243,7 +250,8 @@ public class PitCertificateService {
     @PayTransactional(readOnly = true)
     public List<CertificateView> list(UUID legalEntityId, Integer taxYear, UUID employmentId, UUID casualPayeeId) {
         scope(legalEntityId);
-        return store.list(legalEntityId, taxYear, employmentId, casualPayeeId).stream().map(this::view).toList();
+        return access.visible(store.list(legalEntityId, taxYear, employmentId, casualPayeeId),
+                Certificate::employmentId, PitCertificateService::window).stream().map(this::view).toList();
     }
 
     /** ISSUED → CANCELLED with a reason; the number stays used (no gap). */
@@ -446,10 +454,16 @@ public class PitCertificateService {
 
     private Certificate visible(UUID id, boolean lock) {
         Certificate c = store.find(id, lock).orElseThrow(() -> ApiException.notFound("PIT certificate", id));
-        if (!authz.can(PayrollPermissions.PIT_DECLARATION, new AuthorizationTarget.LegalEntity(c.legalEntityId()))) {
+        if (!authz.can(PayrollPermissions.PIT_DECLARATION, new AuthorizationTarget.LegalEntity(c.legalEntityId()))
+                || !access.employmentVisible(c.employmentId(), window(c))) {
             throw ApiException.notFound("PIT certificate", id);
         }
         return c;
+    }
+
+    /** A certificate concerns the employment in its months (BR-PAY-120, P19-01). */
+    static PayAccess.Window window(Certificate c) {
+        return new PayAccess.Window(c.fromMonth(), c.toMonth() == null ? null : c.toMonth().plusMonths(1));
     }
 
     private void scope(UUID legalEntityId) {

@@ -14,6 +14,7 @@ import vn.yourhrm.payroll.api.SiContributionHistory;
 import vn.yourhrm.payroll.api.SiContributionPosted;
 import vn.yourhrm.payroll.internal.domain.calc.CalcResult.Contribution;
 import vn.yourhrm.payroll.internal.infra.PayOutbox;
+import vn.yourhrm.payroll.internal.application.run.PayAccess;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore;
 import vn.yourhrm.payroll.internal.infra.si.SiLedgerStore;
@@ -56,8 +57,11 @@ public class SiLedgerService implements SiContributionHistory {
     private final ProjectionStore projections;
     private final PayOutbox outbox;
     private final AuthorizationService authz;
+    private final PayAccess access;
 
-    SiLedgerService(SiLedgerStore store, ProjectionStore projections, PayOutbox outbox, AuthorizationService authz) {
+    SiLedgerService(SiLedgerStore store, ProjectionStore projections, PayOutbox outbox, AuthorizationService authz,
+            PayAccess access) {
+        this.access = access;
         this.store = store;
         this.projections = projections;
         this.outbox = outbox;
@@ -85,20 +89,20 @@ public class SiLedgerService implements SiContributionHistory {
 
     @PayTransactional(readOnly = true)
     public List<Month> history(UUID employmentId) {
-        scope(employmentId, PayrollPermissions.SI_VIEW);
+        scope(employmentId, PayrollPermissions.SI_VIEW, PayAccess.EVER);
         return months(employmentId);
     }
 
     @PayTransactional(readOnly = true)
     public Years yearsOfEmployment(UUID employmentId, LocalDate asOf) {
-        return years(scope(employmentId, PayrollPermissions.SI_VIEW), asOf);
+        return years(scope(employmentId, PayrollPermissions.SI_VIEW, PayAccess.EVER), asOf);
     }
 
     /** Supersedes the current row {@code rowId} by an ADJUSTMENT row. */
     @PayTransactional
     public Month adjust(UUID rowId, Adjustment a, Integer version) {
         Row r = store.row(rowId).orElseThrow(() -> ApiException.notFound("SI contribution", rowId));
-        scope(r.employmentId(), PayrollPermissions.SI_UPDATE);
+        scope(r.employmentId(), PayrollPermissions.SI_UPDATE, PayAccess.Window.month(r.contributionMonth()));
         if (version == null || version != r.version()) {
             throw ApiException.conflict("stale-version", "The SI row was changed; reload it");
         }
@@ -169,9 +173,14 @@ public class SiLedgerService implements SiContributionHistory {
                 legalEntityId, personId, employmentId, month.withDayOfMonth(1), source, statuses, runId));
     }
 
-    private UUID scope(UUID employmentId, String permission) {
+    /**
+     * The person of the employment if the user holds {@code permission} on its legal entity and may see it in the
+     * period (BR-PAY-120): the whole history spans every assignment, one row its month.
+     */
+    private UUID scope(UUID employmentId, String permission, PayAccess.Window w) {
         var p = projections.profile(employmentId)
-                .filter(x -> authz.can(permission, new AuthorizationTarget.LegalEntity(x.legalEntityId())))
+                .filter(x -> authz.can(permission, new AuthorizationTarget.LegalEntity(x.legalEntityId()))
+                        && access.employmentVisible(employmentId, w))
                 .orElseThrow(() -> ApiException.notFound("employment", employmentId));
         return p.personId();
     }

@@ -14,6 +14,7 @@ import vn.yourhrm.payroll.api.LoanBalances;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.application.PayrollProcessTypes;
 import vn.yourhrm.payroll.internal.domain.loan.Instalments;
+import vn.yourhrm.payroll.internal.application.run.PayAccess;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore.ProfileRow;
@@ -79,9 +80,11 @@ public class LoanService implements LoanBalances {
     private final WorkflowService workflow;
     private final LoanLedger ledger;
     private final BusinessClock clock;
+    private final PayAccess access;
 
     LoanService(LoanStore store, DeductionStore deductions, ProjectionStore projections, AuthorizationService authz,
-            WorkflowService workflow, LoanLedger ledger, BusinessClock clock) {
+            WorkflowService workflow, LoanLedger ledger, BusinessClock clock, PayAccess access) {
+        this.access = access;
         this.store = store;
         this.deductions = deductions;
         this.projections = projections;
@@ -96,7 +99,8 @@ public class LoanService implements LoanBalances {
     @PayTransactional
     public LoanView create(CreateRequest r) {
         ProfileRow p = r.employmentId() == null ? null : projections.profile(r.employmentId())
-                .filter(x -> can(PayrollPermissions.LOAN_UPDATE, x.legalEntityId())).orElse(null);
+                .filter(x -> can(PayrollPermissions.LOAN_UPDATE, x.legalEntityId())
+                        && access.employmentVisible(x.employmentId(), PayAccess.EVER)).orElse(null);
         if (p == null) {
             throw ApiException.notFound("employment", r.employmentId());
         }
@@ -279,16 +283,18 @@ public class LoanService implements LoanBalances {
         if (legalEntityId != null && !can(PayrollPermissions.LOAN_VIEW, legalEntityId)) {
             throw ApiException.notFound("legal entity", legalEntityId);
         }
-        return store.list(employmentId, legalEntityId, status).stream()
-                .filter(l -> can(PayrollPermissions.LOAN_VIEW, l.legalEntityId()))
-                .map(l -> summary(l)).toList();
+        List<Loan> rows = store.list(employmentId, legalEntityId, status).stream()
+                .filter(l -> can(PayrollPermissions.LOAN_VIEW, l.legalEntityId())).toList();
+        // a loan is timeless: hidden when the employment ever was in a confidential group (P19-01)
+        return access.visible(rows, Loan::employmentId, l -> PayAccess.EVER).stream().map(l -> summary(l)).toList();
     }
 
     /** IF-PAY-P-09 for C&amp;B: the outstanding balances of an employment. */
     @PayTransactional(readOnly = true)
     public Summary balanceOf(UUID employmentId) {
         ProfileRow p = projections.profile(employmentId)
-                .filter(x -> can(PayrollPermissions.LOAN_VIEW, x.legalEntityId()))
+                .filter(x -> can(PayrollPermissions.LOAN_VIEW, x.legalEntityId())
+                        && access.employmentVisible(employmentId, PayAccess.EVER))
                 .orElseThrow(() -> ApiException.notFound("employment", employmentId));
         return outstanding(p.employmentId());
     }
@@ -363,7 +369,8 @@ public class LoanService implements LoanBalances {
 
     private Loan admin(UUID id, String permission, boolean forUpdate) {
         Loan l = store.find(id, forUpdate).orElse(null);
-        if (l == null || !can(permission, l.legalEntityId())) {
+        if (l == null || !can(permission, l.legalEntityId())
+                || !access.employmentVisible(l.employmentId(), PayAccess.EVER)) {
             throw ApiException.notFound("loan", id);
         }
         return l;

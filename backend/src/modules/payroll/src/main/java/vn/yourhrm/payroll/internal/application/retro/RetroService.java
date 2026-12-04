@@ -12,6 +12,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
 import vn.yourhrm.payroll.api.PayrollPermissions;
+import vn.yourhrm.payroll.internal.application.run.PayAccess;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
 import vn.yourhrm.payroll.internal.infra.retro.RetroStore;
 import vn.yourhrm.payroll.internal.infra.retro.RetroStore.Case;
@@ -57,11 +58,13 @@ public class RetroService {
     private final RetroStore store;
     private final AuthorizationService authz;
     private final JsonMapper json;
+    private final PayAccess access;
 
-    RetroService(RetroStore store, AuthorizationService authz, JsonMapper json) {
+    RetroService(RetroStore store, AuthorizationService authz, JsonMapper json, PayAccess access) {
         this.store = store;
         this.authz = authz;
         this.json = json;
+        this.access = access;
     }
 
     /** Scans People's changes of the legal entity (all the user may update when null) against the approved runs. */
@@ -78,11 +81,13 @@ public class RetroService {
                 store.record(d).ifPresent(touched::add);
             }
         }
-        List<CaseView> cases = new ArrayList<>();
+        List<Case> found = new ArrayList<>();
         for (UUID id : touched) {
-            store.get(id, false).map(this::view).ifPresent(cases::add);
+            store.get(id, false).ifPresent(found::add);
         }
-        return new DetectResult(touched.size(), cases);
+        // confidential employees' cases are recorded but not shown (BR-PAY-120, P19-01)
+        return new DetectResult(touched.size(), access.visible(found, Case::employmentId, RetroService::window)
+                .stream().map(this::view).toList());
     }
 
     /** The scan without permission checks (a run being calculated detects for its own legal entity). */
@@ -156,18 +161,19 @@ public class RetroService {
 
     @PayTransactional(readOnly = true)
     public List<CaseView> list(UUID legalEntityId, UUID employmentId, String status, UUID targetRunId) {
-        return store.list(legalEntityId, employmentId, status == null || status.isBlank() ? null
+        List<Case> rows = store.list(legalEntityId, employmentId, status == null || status.isBlank() ? null
                         : status.strip().toUpperCase(java.util.Locale.ROOT), targetRunId).stream()
                 .filter(c -> authz.can(PayrollPermissions.RUN_VIEW, new AuthorizationTarget.LegalEntity(
                         c.legalEntityId())))
-                .map(this::view).toList();
+                .toList();
+        return access.visible(rows, Case::employmentId, RetroService::window).stream().map(this::view).toList();
     }
 
     @PayTransactional
     public CaseView cancel(UUID id, String reason) {
         Case c = store.get(id, true)
-                .filter(x -> authz.can(PayrollPermissions.RUN_UPDATE, new AuthorizationTarget.LegalEntity(
-                        x.legalEntityId())))
+                .filter(x -> access.canEmployee(PayrollPermissions.RUN_UPDATE, x.legalEntityId(), x.employmentId(),
+                        window(x)))
                 .orElseThrow(() -> ApiException.notFound("retro case", id));
         if (!"DETECTED".equals(c.status())) {
             throw ApiException.conflict("retro-case-not-open", "A " + c.status() + " retro case cannot be cancelled");
@@ -183,14 +189,21 @@ public class RetroService {
     @PayTransactional(readOnly = true)
     public List<ItemView> report(UUID targetRunId, UUID legalEntityId, LocalDate fromMonth,
             LocalDate toMonth) {
-        return store.items(targetRunId, legalEntityId, fromMonth == null ? null : fromMonth.withDayOfMonth(1),
+        var rows = store.items(targetRunId, legalEntityId, fromMonth == null ? null : fromMonth.withDayOfMonth(1),
                 toMonth == null ? null : toMonth.withDayOfMonth(1)).stream()
                 .filter(i -> authz.can(PayrollPermissions.RUN_VIEW, new AuthorizationTarget.LegalEntity(
                         i.legalEntityId())))
-                .map(i -> new ItemView(i.id(), i.caseId(), i.employmentId(), i.legalEntityId(), i.originMonth(),
+                .toList();
+        return access.visible(rows, RetroStore.ItemRow::employmentId, i -> PayAccess.Window.month(i.originMonth()))
+                .stream().map(i -> new ItemView(i.id(), i.caseId(), i.employmentId(), i.legalEntityId(), i.originMonth(),
                         i.originRunId(), i.componentCode(), i.original(), i.recalculated(), i.delta(),
                         i.taxableDelta(), i.cause(), i.targetRunId(), i.status()))
                 .toList();
+    }
+
+    /** A case concerns the employment in its origin month. */
+    static PayAccess.Window window(Case c) {
+        return PayAccess.Window.month(c.originPeriodMonth());
     }
 
     @SuppressWarnings("unchecked")
