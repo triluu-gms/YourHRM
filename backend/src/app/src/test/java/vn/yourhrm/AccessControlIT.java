@@ -126,6 +126,15 @@ class AccessControlIT extends IntegrationTest {
         assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id = ?",
                 String.class, systemRole(tenant, "HR_ADMIN")))
                 .contains("core.org_unit.update", "core.user.create").doesNotContain("core.role.update");
+        // ESS: every module self-service permission plus the payslip view Core re-checks on the own PDF (P15-02)
+        assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id = ?",
+                String.class, systemRole(tenant, "ESS")))
+                .contains("pay.payslip.self", "pay.payslip.view", "pay.pit.self", "pay.loan.self")
+                .doesNotContain("pay.payslip.send", "pay.payslip.print", "pay.run.view");
+        // former employees keep their payslips and PIT certificates, not the loan pages (GAP-036)
+        assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id = ?",
+                String.class, systemRole(tenant, "FORMER_EMPLOYEE")))
+                .contains("pay.payslip.self", "pay.payslip.view", "pay.pit.self").doesNotContain("pay.loan.self");
 
         // a tampered or outdated matrix is brought back in line by the next sync (release job / provisioning)
         ADMIN.update("delete from core.role_permission where role_id = ? and permission_code = 'core.org_unit.view'",
@@ -199,6 +208,11 @@ class AccessControlIT extends IntegrationTest {
         assertThat(asUser(employee, () -> authz.can("core.org_unit.view",
                 new AuthorizationTarget.Employee(employment, null, null, null)))).isTrue();
         assertThat(asUser(employee, () -> authz.can("core.org_unit.view",
+                new AuthorizationTarget.Employee(UUID.randomUUID(), null, null, null)))).isFalse();
+        // the payslip permissions of ESS reach the own employment only (scope SELF)
+        assertThat(asUser(employee, () -> authz.can("pay.payslip.view",
+                new AuthorizationTarget.Employee(employment, null, null, null)))).isTrue();
+        assertThat(asUser(employee, () -> authz.can("pay.payslip.view",
                 new AuthorizationTarget.Employee(UUID.randomUUID(), null, null, null)))).isFalse();
 
         // after termination the same user keeps only the former-employee self-service
