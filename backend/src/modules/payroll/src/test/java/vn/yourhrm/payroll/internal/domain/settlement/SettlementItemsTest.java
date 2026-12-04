@@ -49,4 +49,15 @@ class SettlementItemsTest {
         assertThat(SettlementItems.computed(null, STD, BigDecimal.ONE, null, null, null, null).getFirst().amount())
                 .isEqualByComparingTo("0");
     }
+
+    @Test
+    void onlyTheStatutorySeveranceIsExemptWhatIsPaidAboveIsTaxable() {
+        Item above = SettlementItems.severance("SEVERANCE", new BigDecimal("40000000"), new BigDecimal("100000000"));
+        assertThat(above.code()).isEqualTo("SEVERANCE_PAY");
+        assertThat(above.amount()).isEqualByComparingTo("100000000");
+        assertThat(above.taxable()).isEqualByComparingTo("60000000");
+        Item statutory = SettlementItems.severance("JOB_LOSS", new BigDecimal("40000000"), new BigDecimal("40000000"));
+        assertThat(statutory.code()).isEqualTo("JOB_LOSS_PAY");
+        assertThat(statutory.taxable()).isEqualTo(BigDecimal.ZERO);
+    }
 }

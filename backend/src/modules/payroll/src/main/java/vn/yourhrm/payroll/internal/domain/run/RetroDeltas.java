@@ -2,14 +2,18 @@ package vn.yourhrm.payroll.internal.domain.run;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import vn.yourhrm.payroll.internal.domain.calc.CalcInput;
+import vn.yourhrm.payroll.internal.domain.calc.CalcInput.Adjustment;
 import vn.yourhrm.payroll.internal.domain.calc.CalcInput.AttendanceLine;
 import vn.yourhrm.payroll.internal.domain.calc.CalcResult;
 import vn.yourhrm.payroll.internal.domain.calc.KernelCodes;
+import vn.yourhrm.payroll.internal.domain.calc.PayrollKernel;
 
 /**
  * The retro delta of one origin period (US-PAY-086, decision P14-03), pure: the origin attendance with T&amp;A's retro
@@ -19,6 +23,9 @@ import vn.yourhrm.payroll.internal.domain.calc.KernelCodes;
  * by their own schedules), not variable-input deductions (the same inputs are replayed).
  */
 public final class RetroDeltas {
+
+    private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("yyyy-MM");
+    private static final DateTimeFormatter SHOWN = DateTimeFormatter.ofPattern("MM/yyyy");
 
     static final Set<String> KINDS = Set.of("EARNING", "ALLOWANCE", "EMPLOYEE_CONTRIBUTION", "EMPLOYER_CONTRIBUTION");
 
@@ -64,6 +71,56 @@ public final class RetroDeltas {
             }
         }
         return out;
+    }
+
+    /** The recalculation of an origin period and its deltas. */
+    public record Recalculation(CalcResult result, List<Delta> deltas) {
+    }
+
+    /**
+     * Recalculates an origin period "as known now" and compares it with what was paid (US-PAY-086, decision P14-03).
+     * {@code asKnownNow} is the origin period's kernel input with today's data, the origin period's own legal values
+     * (the legal source is read at the origin dates) and the origin attendance / inputs (retro lines applied, see
+     * {@link #withRetroLines}); loans, advances and orders are left out (recovered by their own schedules).
+     *
+     * @throws vn.yourhrm.payroll.internal.domain.calc.CalcError when the origin period cannot be calculated
+     */
+    public static Recalculation recalculate(CalcInput asKnownNow, Map<String, Amount> origin,
+            Map<String, Amount> paid) {
+        CalcResult r = PayrollKernel.calculate(asKnownNow.withDeductions(List.of()));
+        return new Recalculation(r, deltas(origin, paid, r.lines()));
+    }
+
+    /**
+     * What a calculation paid per component code: its own lines (retro lines it paid for earlier periods left out),
+     * amount and PIT-taxable part — the same as the origin run's stored result lines.
+     */
+    public static Map<String, Amount> amounts(List<CalcResult.Line> lines) {
+        Map<String, Amount> out = new TreeMap<>();
+        for (CalcResult.Line l : lines) {
+            if (l.detail() != null && l.detail().startsWith("RETRO:")) {
+                continue;
+            }
+            BigDecimal amount = l.amount() == null ? BigDecimal.ZERO : l.amount();
+            BigDecimal taxable = l.taxable() == null ? BigDecimal.ZERO : l.taxable();
+            Amount prev = out.get(l.code());
+            out.put(l.code(), prev == null ? new Amount(l.code(), l.kind(), amount, taxable)
+                    : new Amount(l.code(), prev.kind(), prev.amount().add(amount), prev.taxable().add(taxable)));
+        }
+        return out;
+    }
+
+    /** The paying run's kernel adjustments of an origin period's deltas ({@code RETRO:yyyy-MM}, taxed when paid). */
+    public static List<Adjustment> adjustments(List<Delta> deltas, LocalDate originMonth, LocalDate from,
+            LocalDate to) {
+        String detail = detail(originMonth);
+        return deltas.stream().map(d -> new Adjustment(d.code(), d.code() + " (truy lĩnh " + SHOWN.format(
+                originMonth) + ")", d.kind(), detail, from, to, d.delta(), d.taxableDelta(), null)).toList();
+    }
+
+    /** The line detail of retro deltas of the origin month. */
+    public static String detail(LocalDate originMonth) {
+        return "RETRO:" + MONTH.format(originMonth);
     }
 
     static boolean compared(String code, String kind) {

@@ -2,7 +2,6 @@ package vn.yourhrm.payroll.internal.application.run;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -24,7 +23,6 @@ import vn.yourhrm.payroll.internal.domain.calc.CalcInput;
 import vn.yourhrm.payroll.internal.domain.calc.CalcInput.Adjustment;
 import vn.yourhrm.payroll.internal.domain.calc.CalcInput.AttendanceLine;
 import vn.yourhrm.payroll.internal.domain.calc.CalcResult;
-import vn.yourhrm.payroll.internal.domain.calc.PayrollKernel;
 import vn.yourhrm.payroll.internal.domain.run.RetroDeltas;
 import vn.yourhrm.payroll.internal.domain.run.RunTypes;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore.ProfileRow;
@@ -45,9 +43,6 @@ import vn.yourhrm.payroll.internal.infra.run.RunStore.RunRow;
  */
 @Component
 class RetroPay {
-
-    private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("yyyy-MM");
-    private static final DateTimeFormatter SHOWN = DateTimeFormatter.ofPattern("MM/yyyy");
 
     /** What the snapshot of one employment carries. */
     record Outcome(List<Adjustment> adjustments, List<Map<String, Object>> header) {
@@ -113,28 +108,26 @@ class RetroPay {
             CalcInput originInput = support.decode(support.payload(snap.payload()), period.periodStart());
             List<AttendanceLine> att = RetroDeltas.withRetroLines(originInput.attendance(),
                     lines(retroLines, period.periodStart(), period.periodEnd()), period.periodEnd());
-            CalcResult recalculated;
+            RetroDeltas.Recalculation rc;
             try {
                 Assembled a = assembler.assemble(profile, period, new Overrides(null, att, originInput.inputs(),
                         false), new PitOptions(origin.pitMonthMode(), origin.id()), new RunScope(RunTypes.REGULAR,
                                 false, null));
-                CalcInput in = a.input().withAttendanceAndInputs(att, originInput.inputs()).withDeductions(List.of());
-                recalculated = PayrollKernel.calculate(in);
+                CalcInput in = a.input().withAttendanceAndInputs(att, originInput.inputs());
+                rc = RetroDeltas.recalculate(in, retro.originAmounts(origin.id(), origin.periodMonth(),
+                        employmentId), retro.paidAmounts(origin.id(), employmentId));
             } catch (CalcError e) {
                 h.put("error", e.code());
                 header.add(h);
                 continue;
             }
-            List<RetroDeltas.Delta> deltas = RetroDeltas.deltas(retro.originAmounts(origin.id(),
-                    origin.periodMonth(), employmentId), retro.paidAmounts(origin.id(), employmentId),
-                    recalculated.lines());
-            String detail = "RETRO:" + MONTH.format(c.originPeriodMonth());
+            CalcResult recalculated = rc.result();
+            List<RetroDeltas.Delta> deltas = rc.deltas();
+            adjustments.addAll(RetroDeltas.adjustments(deltas, c.originPeriodMonth(), period.periodStart(),
+                    period.periodEnd()));
             List<Map<String, Object>> items = new ArrayList<>();
             boolean contribution = false;
             for (RetroDeltas.Delta d : deltas) {
-                adjustments.add(new Adjustment(d.code(), d.code() + " (truy lĩnh " + SHOWN.format(
-                        c.originPeriodMonth()) + ")", d.kind(), detail, period.periodStart(), period.periodEnd(),
-                        d.delta(), d.taxableDelta(), null));
                 UUID componentId = componentIds.get(d.code());
                 if (componentId == null) {
                     componentId = runs.componentIds(Map.of()).get(d.code());

@@ -57,4 +57,12 @@ class SeveranceTest {
         assertThat(j.countedMonths()).isEqualByComparingTo("0");
         assertThat(j.amount()).isEqualByComparingTo("20000000");
     }
+
+    @Test
+    void theMonthsPaidAreYearsTimesTheRateWithTheJobLossMinimum() {
+        assertThat(Severance.allowanceMonths("SEVERANCE", new BigDecimal("3.5"), RULES)).isEqualByComparingTo("1.75");
+        Rules jobLoss = new Rules(BigDecimal.ONE, new BigDecimal("6"), new BigDecimal("2"), 6);
+        assertThat(Severance.allowanceMonths("JOB_LOSS", new BigDecimal("1.5"), jobLoss)).isEqualByComparingTo("2");
+        assertThat(Severance.allowanceMonths("JOB_LOSS", new BigDecimal("4"), jobLoss)).isEqualByComparingTo("4");
+    }
 }

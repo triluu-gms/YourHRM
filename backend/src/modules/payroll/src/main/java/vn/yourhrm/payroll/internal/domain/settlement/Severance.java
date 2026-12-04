@@ -92,6 +92,18 @@ public final class Severance {
     }
 
     /**
+     * The months of salary the allowance pays: years x months per year; the job-loss allowance is at least
+     * {@code minMonths}.
+     */
+    public static BigDecimal allowanceMonths(String kind, BigDecimal years, Rules rules) {
+        BigDecimal months = years.multiply(rules.monthsPerYear());
+        if ("JOB_LOSS".equals(kind) && rules.minMonths() != null) {
+            months = months.max(rules.minMonths());
+        }
+        return months;
+    }
+
+    /**
      * @param kind     SEVERANCE or JOB_LOSS
      * @param uiMonths months of unemployment-insurance contribution inside the service
      */
@@ -104,10 +116,7 @@ public final class Severance {
         BigDecimal counted = service.subtract(paid).subtract(excluded).subtract(ui).max(BigDecimal.ZERO);
         BigDecimal years = years(counted, rules.halfYearMonths());
         BigDecimal basis = basis(salaries, terminationDate, rules.basisMonths());
-        BigDecimal amount = basis.multiply(years).multiply(rules.monthsPerYear());
-        if ("JOB_LOSS".equals(kind) && rules.minMonths() != null) {
-            amount = amount.max(basis.multiply(rules.minMonths()));
-        }
+        BigDecimal amount = basis.multiply(allowanceMonths(kind, years, rules));
         return new Result(service, paid, ui, counted, years, basis, amount.setScale(0, RoundingMode.HALF_UP));
     }
 }

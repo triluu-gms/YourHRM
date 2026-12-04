@@ -90,12 +90,22 @@ public final class SettlementItems {
             }
         }
         if (severanceAmount != null && severanceAmount.signum() > 0) {
-            // the severance allowance at the legal level is not taxable income [verify-legal]
-            boolean jobLoss = "JOB_LOSS".equals(severanceKind);
-            out.add(new Item(jobLoss ? JOB_LOSS_PAY : SEVERANCE_PAY, "EARNING", severanceAmount, BigDecimal.ZERO,
-                    "SEVERANCE", jobLoss ? "Trợ cấp mất việc làm" : "Trợ cấp thôi việc"));
+            out.add(severance(severanceKind, severanceAmount, severanceAmount));
         }
         return out;
+    }
+
+    /**
+     * The severance (or, {@code kind} JOB_LOSS, job-loss) allowance item paying {@code paid}: the statutory amount is
+     * not taxable income, what is paid above it is (TT 111/2013 art. 2.2.đ) [verify-legal]. The settlement run pays
+     * the statutory amount ({@code paid = statutory}); an amount agreed above it is entered as a taxable item.
+     */
+    public static Item severance(String kind, BigDecimal statutory, BigDecimal paid) {
+        boolean jobLoss = "JOB_LOSS".equals(kind);
+        BigDecimal taxable = paid.subtract(statutory == null ? BigDecimal.ZERO : statutory).max(BigDecimal.ZERO);
+        return new Item(jobLoss ? JOB_LOSS_PAY : SEVERANCE_PAY, "EARNING", paid,
+                taxable.signum() == 0 ? BigDecimal.ZERO : taxable, "SEVERANCE",
+                jobLoss ? "Trợ cấp mất việc làm" : "Trợ cấp thôi việc");
     }
 
     /** The kernel adjustments of the items, dated by the termination month. */

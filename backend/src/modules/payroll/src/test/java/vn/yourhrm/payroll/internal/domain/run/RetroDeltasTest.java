@@ -76,4 +76,30 @@ class RetroDeltasTest {
         assertThat(RetroDeltas.deltas(origin, Map.of(), List.of(line("PC_AN_TRUA", "ALLOWANCE", "730000", "0"))))
                 .isEmpty();
     }
+
+    @Test
+    void whatACalculationPaidLeavesOutItsOwnRetroLinesAndDeltasBecomeRetroAdjustments() {
+        CalcResult.Line retro = new CalcResult.Line("BASE_SALARY", "x", "EARNING", "RETRO:2026-12", JAN1, JAN31,
+                null, null, new BigDecimal("400000"), new BigDecimal("400000"), new BigDecimal("400000"), null);
+        Map<String, Amount> paid = RetroDeltas.amounts(List.of(line("BASE_SALARY", "EARNING", "20000000",
+                "20000000"), retro, line("SI_EE", "EMPLOYEE_CONTRIBUTION", "1600000", null)));
+        assertThat(paid.get("BASE_SALARY").amount()).isEqualByComparingTo("20000000");
+        assertThat(paid.get("SI_EE").taxable()).isEqualByComparingTo("0");
+        List<Delta> d = RetroDeltas.deltas(paid, Map.of(), List.of(line("BASE_SALARY", "EARNING", "24000000",
+                "24000000"), line("SI_EE", "EMPLOYEE_CONTRIBUTION", "1920000", null)));
+        LocalDate feb1 = LocalDate.of(2027, 2, 1);
+        assertThat(RetroDeltas.adjustments(d, JAN1, feb1, LocalDate.of(2027, 2, 28))).satisfiesExactly(
+                a -> {
+                    assertThat(a.detail()).isEqualTo("RETRO:2027-01");
+                    assertThat(a.name()).isEqualTo("BASE_SALARY (truy lĩnh 01/2027)");
+                    assertThat(a.amount()).isEqualByComparingTo("4000000");
+                    assertThat(a.taxable()).isEqualByComparingTo("4000000");
+                    assertThat(a.from()).isEqualTo(feb1);
+                },
+                a -> {
+                    assertThat(a.kind()).isEqualTo("EMPLOYEE_CONTRIBUTION");
+                    assertThat(a.amount()).isEqualByComparingTo("320000");
+                    assertThat(a.taxable()).isNull();
+                });
+    }
 }
