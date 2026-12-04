@@ -149,4 +149,13 @@ public final class PayrollPermissions {
 
     /** Mark an approved run paid and close it (US-PAY-040). */
     public static final String RUN_PAY = "pay.run.pay";
+
+    /** See the payslips of approved runs, their content, PDF and deliveries (US-PAY-093..097): amounts, P2. */
+    public static final String PAYSLIP_VIEW = "pay.payslip.view";
+
+    /**
+     * Issue the payslips of an approved run and (re)generate their PDFs, publish the payslips that are due and
+     * e-mail or re-send them (US-PAY-093/094/096).
+     */
+    public static final String PAYSLIP_SEND = "pay.payslip.send";
 }
