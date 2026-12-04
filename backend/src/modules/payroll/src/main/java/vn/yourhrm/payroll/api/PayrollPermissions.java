@@ -108,6 +108,12 @@ public final class PayrollPermissions {
     /** Map pay components to GL accounts per legal entity (or tenant-wide). */
     public static final String GL_UPDATE = "pay.gl.update";
 
+    /**
+     * Generate the GL journal of an approved run and export it as CSV / Excel for the ERP (US-PAY-102, BR-PAY-113);
+     * scoped by the run's legal entity.
+     */
+    public static final String GL_EXPORT = "pay.gl.export";
+
     /** Run the daily pay calendar reminders by hand (until the job scheduler exists); tenant-wide scope only. */
     public static final String REMINDER_RUN = "pay.reminder.run";
 

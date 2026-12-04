@@ -49,7 +49,7 @@ abstract class PayoutTestBase extends IntegrationTest {
 
     static final String[] PAY_PERMS = {PayrollPermissions.RUN_VIEW, PayrollPermissions.RUN_PAY,
             PayrollPermissions.BANKFILE_VIEW, PayrollPermissions.BANKFILE_UPDATE, PayrollPermissions.BANKFILE_GENERATE,
-            PayrollPermissions.GL_VIEW, PayrollPermissions.GL_UPDATE,
+            PayrollPermissions.GL_VIEW, PayrollPermissions.GL_UPDATE, PayrollPermissions.GL_EXPORT,
             PayrollPermissions.PAYGROUP_VIEW, PayrollPermissions.PAYGROUP_UPDATE};
 
     ResultActions postJson(TestUser u, String path, String json) throws Exception {

@@ -51,6 +51,8 @@ class PayrollPermissionCatalogue implements PermissionCatalogue {
                 of(PayrollPermissions.GL_VIEW, VIEW, "Xem ánh xạ tài khoản kế toán", "View GL mappings"),
                 of(PayrollPermissions.GL_UPDATE, UPDATE, "Cấu hình ánh xạ tài khoản kế toán",
                         "Configure GL mappings"),
+                of(PayrollPermissions.GL_EXPORT, EXECUTE, "Lập và xuất bút toán lương sang ERP",
+                        "Generate and export the payroll GL journal"),
                 of(PayrollPermissions.REMINDER_RUN, EXECUTE, "Chạy nhắc hạn lịch trả lương",
                         "Run the pay calendar reminders"),
                 of(PayrollPermissions.RUN_VIEW, VIEW, "Xem bảng lương, kết quả và báo cáo ngoại lệ",
