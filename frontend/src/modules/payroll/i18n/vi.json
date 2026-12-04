@@ -3,6 +3,9 @@
     "pay": {
       "configGroup": "Cấu hình lương",
       "components": "Thành phần lương",
+      "formulas": "Công thức",
+      "lookupTables": "Bảng tra cứu",
+      "legalValues": "Giá trị pháp lý",
       "operationsGroup": "Vận hành lương",
       "jobReports": "Job lương hằng đêm"
     }

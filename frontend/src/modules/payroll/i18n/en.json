@@ -3,6 +3,9 @@
     "pay": {
       "configGroup": "Payroll setup",
       "components": "Pay components",
+      "formulas": "Formulas",
+      "lookupTables": "Lookup tables",
+      "legalValues": "Legal values",
       "operationsGroup": "Payroll operations",
       "jobReports": "Nightly payroll job"
     }

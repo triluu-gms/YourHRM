@@ -1,0 +1,116 @@
+{
+  "field": {
+    "resultType": "Kiểu kết quả"
+  },
+  "resultType": {
+    "DECIMAL": "Số thập phân",
+    "INTEGER": "Số nguyên",
+    "BOOLEAN": "Đúng / sai",
+    "DATE": "Ngày",
+    "TEXT": "Văn bản"
+  },
+  "formula": {
+    "title": "Công thức lương",
+    "subTitle": "Công thức YFL dùng để tính các thành phần lương, có phiên bản theo thời gian",
+    "search": "Tìm theo mã hoặc tên",
+    "empty": "Chưa có công thức nào.",
+    "create": "Thêm công thức",
+    "editTitle": "Sửa công thức {code}",
+    "resultTypeHint": "Kiểu giá trị công thức trả về; thành phần tiền tệ dùng Số thập phân"
+  },
+  "version": {
+    "create": "Thêm phiên bản",
+    "empty": "Chưa có phiên bản nào.",
+    "dependencies": "Tham chiếu",
+    "publishedAt": "Công bố lúc",
+    "language": "Ngôn ngữ YFL {version}",
+    "hasErrors": "{count, plural, other {Có # lỗi biên dịch với danh mục hiện tại}}",
+    "publish": "Công bố",
+    "publishTitle": "Công bố {code} phiên bản {no}",
+    "publishHint": "Phiên bản được công bố sẽ được các kỳ lương trong thời gian hiệu lực sử dụng và không sửa được nữa.",
+    "published": "Đã công bố phiên bản",
+    "retire": "Ngừng",
+    "retireConfirm": "Ngừng phiên bản này? Chỉ ngừng được khi chưa bảng lương nào dùng.",
+    "retired": "Đã ngừng phiên bản"
+  },
+  "editor": {
+    "createTitle": "Phiên bản mới của {code}",
+    "editTitle": "Sửa {code} phiên bản {no}",
+    "expression": "Công thức (kết quả: {type})",
+    "expressionRequired": "Nhập công thức",
+    "check": "Kiểm tra",
+    "ok": "Công thức hợp lệ, kết quả kiểu {type}",
+    "errors": "{count, plural, other {Có # lỗi}}",
+    "dependencies": "Tham chiếu",
+    "savedWithErrors": "Đã lưu bản nháp nhưng công thức còn lỗi; sửa lỗi trước khi công bố."
+  },
+  "catalogue": {
+    "title": "Danh mục tham chiếu",
+    "hint": "Những gì công thức được dùng tại ngày bắt đầu (YFL {version}). Bấm để chèn vào vị trí con trỏ.",
+    "search": "Lọc theo tên",
+    "functions": "Hàm",
+    "components": "Thành phần lương",
+    "params": "Tham số pháp lý",
+    "attendance": "Chấm công",
+    "employeeAttributes": "Thông tin nhân viên",
+    "ytd": "Lũy kế từ đầu năm",
+    "tables": "Bảng tra cứu"
+  },
+  "table": {
+    "title": "Bảng tra cứu",
+    "subTitle": "Bảng giá trị theo khóa (LOOKUP) hoặc theo bậc (BRACKET) để công thức tra cứu",
+    "empty": "Chưa có bảng tra cứu nào.",
+    "create": "Thêm bảng",
+    "editTitle": "Sửa bảng {code}",
+    "kind": "Loại bảng",
+    "kindName": {
+      "KEYED": "Theo khóa",
+      "BANDS": "Theo bậc"
+    },
+    "kindHint": {
+      "KEYED": "1–3 khóa cho ra một giá trị, đọc bằng LOOKUP",
+      "BANDS": "Các khoảng [từ, đến) với tỷ lệ và/hoặc số tiền cố định, đọc bằng BRACKET"
+    },
+    "keyTypes": "Kiểu các khóa",
+    "keyTypesHint": "Thứ tự khóa là thứ tự tham số khi gọi LOOKUP",
+    "keyTypesInvalid": "Cần từ 1 đến 3 khóa",
+    "keyN": "Khóa {n}",
+    "addKey": "Thêm khóa",
+    "removeKey": "Bỏ khóa",
+    "valueType": "Kiểu giá trị",
+    "signature": "Khóa → giá trị",
+    "bandsSignature": "Khoảng → tỷ lệ / số tiền",
+    "usage": "Cách dùng trong công thức"
+  },
+  "tableVersion": {
+    "createTitle": "Phiên bản mới của bảng {code}",
+    "editTitle": "Sửa bảng {code} phiên bản {no}",
+    "keyedHint": "Mỗi dòng là một tổ hợp khóa và giá trị tương ứng. Tổ hợp khóa không được trùng.",
+    "bandsHint": "Mỗi dòng là một khoảng [từ, đến); để trống \"đến\" ở bậc cuối. Nhập tỷ lệ, số tiền cố định hoặc cả hai.",
+    "from": "Từ",
+    "to": "Đến (không gồm)",
+    "rate": "Tỷ lệ",
+    "fixed": "Số tiền cố định",
+    "value": "Giá trị",
+    "keyRequired": "Nhập khóa",
+    "valueRequired": "Nhập giá trị",
+    "addRow": "Thêm dòng",
+    "rowCount": "Số dòng"
+  },
+  "legal": {
+    "title": "Giá trị pháp lý áp dụng",
+    "subTitle": "Các tham số pháp lý mà bảng lương của một pháp nhân sẽ dùng trong khoảng thời gian chọn",
+    "range": "Khoảng thời gian",
+    "extraKeys": "Thêm tham số",
+    "show": "Xem",
+    "pack": "Gói tham số pháp lý phiên bản {version}",
+    "missingAlert": "{count, plural, other {Thiếu # tham số: bảng lương sẽ không tính được cho tới khi gói tham số có giá trị.}}",
+    "midPeriodAlert": "{count, plural, other {# tham số đổi giá trị giữa kỳ: bảng lương dùng giá trị theo từng ngày.}}",
+    "key": "Tham số",
+    "value": "Giá trị",
+    "notes": "Ghi chú",
+    "missing": "Thiếu",
+    "midPeriod": "Đổi giữa kỳ",
+    "overridden": "Ghi đè cho pháp nhân"
+  }
+}

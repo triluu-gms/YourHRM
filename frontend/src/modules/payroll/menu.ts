@@ -13,6 +13,9 @@ export const payrollMenu: MenuEntry[] = [
     workspace: 'payroll',
     children: [
       { key: 'pay-components', labelKey: 'nav.pay.components', path: '/payroll/components', permissions: [P.COMPONENT_VIEW] },
+      { key: 'pay-formulas', labelKey: 'nav.pay.formulas', path: '/payroll/formulas', permissions: [P.FORMULA_VIEW] },
+      { key: 'pay-lookup-tables', labelKey: 'nav.pay.lookupTables', path: '/payroll/lookup-tables', permissions: [P.FORMULA_VIEW] },
+      { key: 'pay-legal-values', labelKey: 'nav.pay.legalValues', path: '/payroll/legal-values', permissions: [P.COMPONENT_VIEW] },
     ],
   },
   {

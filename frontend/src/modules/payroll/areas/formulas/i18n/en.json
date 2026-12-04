@@ -1,0 +1,116 @@
+{
+  "field": {
+    "resultType": "Result type"
+  },
+  "resultType": {
+    "DECIMAL": "Decimal",
+    "INTEGER": "Integer",
+    "BOOLEAN": "True / false",
+    "DATE": "Date",
+    "TEXT": "Text"
+  },
+  "formula": {
+    "title": "Payroll formulas",
+    "subTitle": "YFL formulas that compute pay components, versioned over time",
+    "search": "Search by code or name",
+    "empty": "No formulas yet.",
+    "create": "New formula",
+    "editTitle": "Edit formula {code}",
+    "resultTypeHint": "The type the formula returns; money components use Decimal"
+  },
+  "version": {
+    "create": "New version",
+    "empty": "No versions yet.",
+    "dependencies": "References",
+    "publishedAt": "Published at",
+    "language": "YFL language {version}",
+    "hasErrors": "{count, plural, one {# compile error against the current catalogue} other {# compile errors against the current catalogue}}",
+    "publish": "Publish",
+    "publishTitle": "Publish {code} version {no}",
+    "publishHint": "A published version is used by the pay periods within its validity and can no longer be changed.",
+    "published": "Version published",
+    "retire": "Retire",
+    "retireConfirm": "Retire this version? Only possible when no payroll run used it.",
+    "retired": "Version retired"
+  },
+  "editor": {
+    "createTitle": "New version of {code}",
+    "editTitle": "Edit {code} version {no}",
+    "expression": "Formula (result: {type})",
+    "expressionRequired": "Enter the formula",
+    "check": "Check",
+    "ok": "Valid formula, result of type {type}",
+    "errors": "{count, plural, one {# error} other {# errors}}",
+    "dependencies": "References",
+    "savedWithErrors": "Draft saved, but the formula still has errors; fix them before publishing."
+  },
+  "catalogue": {
+    "title": "Reference catalogue",
+    "hint": "What a formula may use on the start date (YFL {version}). Click to insert at the cursor.",
+    "search": "Filter by name",
+    "functions": "Functions",
+    "components": "Pay components",
+    "params": "Legal parameters",
+    "attendance": "Attendance",
+    "employeeAttributes": "Employee attributes",
+    "ytd": "Year to date",
+    "tables": "Lookup tables"
+  },
+  "table": {
+    "title": "Lookup tables",
+    "subTitle": "Keyed (LOOKUP) or banded (BRACKET) values that formulas read",
+    "empty": "No lookup tables yet.",
+    "create": "New table",
+    "editTitle": "Edit table {code}",
+    "kind": "Kind",
+    "kindName": {
+      "KEYED": "Keyed",
+      "BANDS": "Bands"
+    },
+    "kindHint": {
+      "KEYED": "1–3 keys give one value, read with LOOKUP",
+      "BANDS": "Ranges [from, to) with a rate and/or a fixed amount, read with BRACKET"
+    },
+    "keyTypes": "Key types",
+    "keyTypesHint": "The order of the keys is the argument order of LOOKUP",
+    "keyTypesInvalid": "1 to 3 keys are needed",
+    "keyN": "Key {n}",
+    "addKey": "Add key",
+    "removeKey": "Remove key",
+    "valueType": "Value type",
+    "signature": "Keys → value",
+    "bandsSignature": "Range → rate / amount",
+    "usage": "Use in a formula"
+  },
+  "tableVersion": {
+    "createTitle": "New version of table {code}",
+    "editTitle": "Edit table {code} version {no}",
+    "keyedHint": "Each row is a combination of keys and its value. Key combinations must be unique.",
+    "bandsHint": "Each row is a range [from, to); leave \"to\" empty on the last band. Enter a rate, a fixed amount or both.",
+    "from": "From",
+    "to": "To (exclusive)",
+    "rate": "Rate",
+    "fixed": "Fixed amount",
+    "value": "Value",
+    "keyRequired": "Enter the key",
+    "valueRequired": "Enter the value",
+    "addRow": "Add row",
+    "rowCount": "Rows"
+  },
+  "legal": {
+    "title": "Legal values in force",
+    "subTitle": "The legal parameters a legal entity's payroll would read over a date range",
+    "range": "Date range",
+    "extraKeys": "More parameters",
+    "show": "Show",
+    "pack": "Legal parameter pack version {version}",
+    "missingAlert": "{count, plural, one {# parameter is missing: payroll cannot calculate until the pack has a value.} other {# parameters are missing: payroll cannot calculate until the pack has values.}}",
+    "midPeriodAlert": "{count, plural, one {# parameter changes mid-period: payroll uses the value of each day.} other {# parameters change mid-period: payroll uses the value of each day.}}",
+    "key": "Parameter",
+    "value": "Value",
+    "notes": "Notes",
+    "missing": "Missing",
+    "midPeriod": "Changes mid-period",
+    "overridden": "Overridden for the legal entity"
+  }
+}
