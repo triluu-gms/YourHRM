@@ -112,7 +112,8 @@ describe('CompanyGroupPage', () => {
     renderPage(<CompanyGroupPage />, { path: '/core/company-group' });
 
     expect(await screen.findByText('Acme Group')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Edit profile/ }));
+    // findBy*: the page may still be suspended (hidden) on /me after its data has rendered
+    await user.click(await screen.findByRole('button', { name: /Edit profile/ }));
     const drawer = await screen.findByRole('dialog');
     const name = within(drawer).getByLabelText(/Company \/ group name/);
     await user.clear(name);
@@ -132,6 +133,8 @@ describe('CompanyGroupPage', () => {
     await changeLanguage('en');
     renderPage(<CompanyGroupPage />, { path: '/core/company-group' });
     expect(await screen.findByText('Acme Group')).toBeInTheDocument();
+    // wait until the page is visible (not suspended on /me), else the hidden button would pass the check below
+    expect(await screen.findByRole('heading', { name: 'Company profile' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Edit profile/ })).not.toBeInTheDocument();
   });
 
@@ -256,7 +259,7 @@ describe('LegalEntitiesPage', () => {
     expect(await screen.findByText('1/3 legal entities in the plan')).toBeInTheDocument();
     expect(listedAsOf).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
-    await user.click(screen.getByRole('button', { name: /Create legal entity/ }));
+    await user.click(await screen.findByRole('button', { name: /Create legal entity/ }));
     const drawer = await screen.findByRole('dialog');
     await user.type(within(drawer).getByLabelText(/^Code/), 'ACME_HN');
     await user.type(within(drawer).getByLabelText(/Legal name \(VI\)/), 'Công ty Acme Hà Nội');
@@ -330,7 +333,7 @@ describe('LegalEntityDetailPage', () => {
     });
     expect(screen.getByText('Not determined')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Dissolve' }));
+    await user.click(await screen.findByRole('button', { name: 'Dissolve' }));
     await user.click(await screen.findByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(statusBody).toEqual({ status: 'DISSOLVED', version: 4 }));
     expect(
@@ -389,7 +392,7 @@ describe('LocationDetailPage', () => {
       expect(screen.getByText('Location HCM_HQ')).toBeInTheDocument();
       expect(screen.getByText('Region I')).toBeInTheDocument();
     });
-    await user.click(screen.getByRole('button', { name: /Close location/ }));
+    await user.click(await screen.findByRole('button', { name: /Close location/ }));
     const modal = await screen.findByRole('dialog');
     const date = within(modal).getByPlaceholderText('Select date');
     await user.clear(date);
