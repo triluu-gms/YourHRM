@@ -17,7 +17,9 @@
       "payScales": "Thang bảng lương",
       "gradeBands": "Khung lương theo ngạch",
       "processingGroup": "Xử lý lương",
-      "inputs": "Dữ liệu biến động"
+      "inputs": "Dữ liệu biến động",
+      "runs": "Bảng lương",
+      "simulation": "Mô phỏng phiếu lương"
     }
   }
 }

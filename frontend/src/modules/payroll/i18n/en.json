@@ -17,7 +17,9 @@
       "payScales": "Pay scales",
       "gradeBands": "Grade bands",
       "processingGroup": "Payroll processing",
-      "inputs": "Variable inputs"
+      "inputs": "Variable inputs",
+      "runs": "Payroll runs",
+      "simulation": "Payslip simulation"
     }
   }
 }

@@ -52,6 +52,8 @@ export const payrollMenu: MenuEntry[] = [
     workspace: 'payroll',
     children: [
       { key: 'pay-inputs', labelKey: 'nav.pay.inputs', path: '/payroll/inputs', permissions: [P.INPUT_VIEW] },
+      { key: 'pay-runs', labelKey: 'nav.pay.runs', path: '/payroll/runs', permissions: [P.RUN_VIEW] },
+      { key: 'pay-simulation', labelKey: 'nav.pay.simulation', path: '/payroll/simulation', permissions: [P.SIMULATION_RUN] },
     ],
   },
   {

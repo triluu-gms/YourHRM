@@ -6,6 +6,7 @@ import { formulasRoutes } from './areas/formulas/routes';
 import { payGroupsRoutes } from './areas/pay-groups/routes';
 import { structuresRoutes } from './areas/structures/routes';
 import { inputsRoutes } from './areas/inputs/routes';
+import { runsRoutes } from './areas/runs/routes';
 import './common/i18n';
 
 /** What the Payroll module plugs into the app: menu + routes under the admin shell. */
@@ -13,4 +14,4 @@ export const payrollRegistry: Partial<ShellRegistry> = {
   menu: payrollMenu,
 };
 
-export const payrollRoutes = [...componentsRoutes, ...formulasRoutes, ...payGroupsRoutes, ...structuresRoutes, ...inputsRoutes, ...jobsRoutes];
+export const payrollRoutes = [...componentsRoutes, ...formulasRoutes, ...payGroupsRoutes, ...structuresRoutes, ...inputsRoutes, ...runsRoutes, ...jobsRoutes];
