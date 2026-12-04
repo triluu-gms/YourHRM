@@ -36,6 +36,8 @@ public class PayslipDocuments implements DocumentTypeCatalogue, DocumentOwnerRes
 
     public static final String OWNER = "pay.payslip";
     public static final String PAYSLIP_DOC = "PAY_PAYSLIP";
+    /** The password-protected copy attached to an e-mail (US-PAY-096): readable by the employee only. */
+    public static final String EMAIL_DOC = "PAY_PAYSLIP_EMAIL";
     public static final String DEFAULT_TEMPLATE = "PAY_PAYSLIP";
     /** The template codes a pay group may choose; anything else falls back to {@link #DEFAULT_TEMPLATE}. */
     public static final List<String> TEMPLATES = List.of(DEFAULT_TEMPLATE, "PAY_PAYSLIP_2", "PAY_PAYSLIP_3",
@@ -120,8 +122,11 @@ public class PayslipDocuments implements DocumentTypeCatalogue, DocumentOwnerRes
     @Override
     public List<DocumentTypeDefinition> documentTypes() {
         return List.of(new DocumentTypeDefinition(PAYSLIP_DOC, "pay", OWNER, "Phiếu lương", "Payslip",
-                "CONFIDENTIAL", "PAYROLL_RECORDS", PayrollPermissions.PAYSLIP_VIEW, PayrollPermissions.PAYSLIP_SEND,
-                Set.of(), null));
+                        "CONFIDENTIAL", "PAYROLL_RECORDS", PayrollPermissions.PAYSLIP_VIEW,
+                        PayrollPermissions.PAYSLIP_SEND, Set.of(), null),
+                new DocumentTypeDefinition(EMAIL_DOC, "pay", OWNER, "Phiếu lương gửi e-mail (có mật khẩu)",
+                        "E-mailed payslip (password-protected)", "RESTRICTED", "PAYROLL_RECORDS",
+                        PayrollPermissions.PAYSLIP_SEND, PayrollPermissions.PAYSLIP_SEND, Set.of(), null));
     }
 
     @Override

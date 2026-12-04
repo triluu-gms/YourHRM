@@ -104,6 +104,8 @@
 --   payslip content, format pay.payslip/1, P2) and content_sha256, withdrawn_at; publication index. Content is
 --   write-once: column-level UPDATE grant (lifecycle, document and print columns only).
 --   pay.payslip_delivery_preference.step_up_ref: step-up evidence of the last password set/reset (US-PAY-095).
+--   pay.payslip_delivery: attachment_document_id (the encrypted copy in Core documents), notification_id (the Core
+--   notification that carries the e-mail) (US-PAY-096).
 -- =============================================================================
 
 \set ON_ERROR_STOP on
@@ -2653,6 +2655,8 @@ CREATE TABLE pay.payslip_delivery (
   recipient_email        text,                                -- pii:P2 (WORK = P1)
   attachment_sha256      text,                                -- SHA-256 of the transient encrypted PDF
   password_set_at_used   timestamptz,                         -- which password version encrypted it (never the value)
+  attachment_document_id uuid,                                -- v0.12 US-PAY-096: soft core.document (PAY_PAYSLIP_EMAIL, the encrypted copy)
+  notification_id        uuid,                                -- v0.12 US-PAY-096: soft core.notification (Core's delivery monitor has the transport status)
   status                 text NOT NULL DEFAULT 'QUEUED',      -- QUEUED | SENT | BOUNCED | FAILED | PRINTED
   sent_at                timestamptz,
   error_code             text,

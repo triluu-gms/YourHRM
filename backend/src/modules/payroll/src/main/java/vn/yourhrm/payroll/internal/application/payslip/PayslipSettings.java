@@ -31,6 +31,9 @@ public class PayslipSettings implements SettingCatalogue {
     /** Maximum age in seconds of the step-up authentication ({@code auth_time}) for a password change. */
     public static final String STEP_UP_MAX_AGE = "pay.payslip_step_up_max_age_seconds";
 
+    /** Attach the password-protected PDF to the e-mail (false: link-only, the e-mail is a notice with an ESS link). */
+    public static final String EMAIL_ATTACHMENT = "pay.payslip_email_attachment";
+
     static final LocalTime DEFAULT_TIME = LocalTime.of(8, 0);
 
     private final ObjectProvider<Settings> settings;
@@ -53,6 +56,10 @@ public class PayslipSettings implements SettingCatalogue {
                 new SettingDefinition(PUBLISH_TIME, "TEXT", List.of(), "08:00", Set.of("TENANT", "LEGAL_ENTITY"),
                         false, false, "Giờ phát hành phiếu lương trong ngày (HH:mm, giờ Việt Nam)",
                         "Time of day the payslips are published (HH:mm, Vietnam time)"),
+                new SettingDefinition(EMAIL_ATTACHMENT, "BOOL", List.of(), true, Set.of("TENANT", "LEGAL_ENTITY"),
+                        false, false,
+                        "Đính kèm PDF phiếu lương có mật khẩu vào e-mail (tắt: chỉ gửi thông báo kèm liên kết ESS)",
+                        "Attach the password-protected payslip PDF to the e-mail (off: notice with an ESS link only)"),
                 new SettingDefinition(STEP_UP_ACR, "JSON", List.of(), List.of("step-up", "mfa"), Set.of("TENANT"),
                         false, false,
                         "Giá trị acr của phiên xác thực tăng cường được chấp nhận khi đặt/đặt lại mật khẩu phiếu lương",
@@ -60,6 +67,19 @@ public class PayslipSettings implements SettingCatalogue {
                 new SettingDefinition(STEP_UP_MAX_AGE, "INT", List.of(), 300, Set.of("TENANT"), false, false,
                         "Thời gian tối đa (giây) từ lần xác thực tăng cường đến khi đặt mật khẩu phiếu lương",
                         "Maximum age in seconds of the step-up authentication when the payslip password is changed"));
+    }
+
+    /** Whether the payslips of the legal entity may be e-mailed as an attachment (else link-only). */
+    public boolean attachmentEnabled(UUID legalEntityId, LocalDate on) {
+        Settings s = settings.getIfAvailable();
+        if (s == null) {
+            return true;
+        }
+        try {
+            return s.booleanValue(EMAIL_ATTACHMENT, new Settings.Scope(legalEntityId, null), on);
+        } catch (RuntimeException e) {
+            return true;
+        }
     }
 
     /** The publication instant of a payslip paid on {@code payDate} by the legal entity. */

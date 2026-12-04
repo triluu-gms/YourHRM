@@ -54,4 +54,19 @@ public interface Documents {
 
     /** A short-lived signed URL of a clean version (null = current); confidential downloads are audited. */
     DownloadLink downloadLink(UUID documentId, Integer versionNo);
+
+    /**
+     * The bytes of a clean or generated version, for the owning module's own server-side processing (e.g. Payroll
+     * encrypts a generated payslip PDF before e-mailing it, US-PAY-096; merges payslips into a print batch,
+     * US-PAY-097). No user access check: the calling module has authorised its action; it must only read documents of
+     * the types it owns.
+     */
+    byte[] content(UUID documentId, int versionNo);
+
+    /**
+     * Stores a file the calling module produced itself (not a user upload): ACTIVE at once, no antivirus scan, no
+     * owner-record access check (the calling module has authorised its action), the type's default confidentiality.
+     * For document types the calling module owns (e.g. the encrypted payslip of an e-mail, a payslip print batch).
+     */
+    DocumentView storeProduced(Upload upload);
 }

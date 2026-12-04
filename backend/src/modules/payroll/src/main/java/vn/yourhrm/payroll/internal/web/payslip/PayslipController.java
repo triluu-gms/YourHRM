@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.core.api.Documents;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.api.PayslipJobs.Summary;
+import vn.yourhrm.payroll.internal.application.payslip.PayslipDelivery;
+import vn.yourhrm.payroll.internal.application.payslip.PayslipDelivery.DeliveryView;
 import vn.yourhrm.payroll.internal.application.payslip.PayslipPublisher;
 import vn.yourhrm.payroll.internal.application.payslip.PayslipService;
 import vn.yourhrm.payroll.internal.application.payslip.PayslipService.IssueSummary;
@@ -29,12 +31,29 @@ class PayslipController {
 
     private final PayslipService payslips;
     private final PayslipPublisher publisher;
+    private final PayslipDelivery delivery;
     private final BusinessClock clock;
 
-    PayslipController(PayslipService payslips, PayslipPublisher publisher, BusinessClock clock) {
+    PayslipController(PayslipService payslips, PayslipPublisher publisher, PayslipDelivery delivery,
+            BusinessClock clock) {
         this.payslips = payslips;
         this.publisher = publisher;
+        this.delivery = delivery;
         this.clock = clock;
+    }
+
+    /** The e-mail attempts (and prints) of a payslip with their status (US-PAY-096); no address, no password. */
+    @GetMapping("/{id}/deliveries")
+    @RequiresPermission(PayrollPermissions.PAYSLIP_VIEW)
+    public List<DeliveryView> deliveries(@PathVariable UUID id) {
+        return delivery.deliveries(id);
+    }
+
+    /** Sends a published payslip again (a new attempt, audited). */
+    @PostMapping("/{id}/resend")
+    @RequiresPermission(PayrollPermissions.PAYSLIP_SEND)
+    public DeliveryView resend(@PathVariable UUID id) {
+        return delivery.resend(id);
     }
 
     /**
