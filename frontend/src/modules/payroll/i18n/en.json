@@ -1,0 +1,8 @@
+{
+  "nav": {
+    "pay": {
+      "operationsGroup": "Payroll operations",
+      "jobReports": "Payroll nightly job"
+    }
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "list": {
+    "title": "Job lương hằng đêm",
+    "subTitle": "Mỗi đêm: đối chiếu trạng thái bảng lương với kỳ công, nén dòng kết quả cũ và rà thời hạn lưu trữ hồ sơ",
+    "runNow": "Chạy ngay",
+    "runConfirm": "Chạy job lương hằng đêm ngay cho toàn bộ công ty? Job chỉ báo cáo, không sửa dữ liệu bảng lương.",
+    "ran": "Đã chạy xong: {outcome}",
+    "runOn": "Ngày chạy",
+    "trigger": "Cách chạy",
+    "outcome": "Kết quả",
+    "incidents": "Sai lệch",
+    "finishedAt": "Kết thúc lúc",
+    "open": "Xem",
+    "limit": "Số báo cáo",
+    "empty": "Chưa có lần chạy nào. Job chạy lúc 02:30 mỗi đêm khi được bật, hoặc bấm \"Chạy ngay\"."
+  },
+  "detail": {
+    "title": "Báo cáo job lương ngày {date}",
+    "back": "Job lương hằng đêm",
+    "notFound": "Không tìm thấy báo cáo.",
+    "startedAt": "Bắt đầu",
+    "finishedAt": "Kết thúc",
+    "createdBy": "Người chạy",
+    "system": "Hệ thống (theo lịch)",
+    "okAlert": "Không có sai lệch nào giữa bảng lương và kỳ công.",
+    "incidentsAlert": "{count, plural, other {Có # sai lệch giữa bảng lương và kỳ công cần xử lý. Job không tự sửa: hãy rút, trình lại hoặc mở khóa bảng lương tương ứng.}}",
+    "failedAlert": "Có bước bị lỗi. Xem chi tiết lỗi ở từng bước; job sẽ chạy lại vào đêm sau.",
+    "failures": "Lỗi của bước"
+  },
+  "outcome": {
+    "OK": "Bình thường",
+    "INCIDENTS": "Có sai lệch",
+    "FAILED": "Lỗi"
+  },
+  "trigger": {
+    "SCHEDULED": "Theo lịch",
+    "MANUAL": "Chạy tay"
+  },
+  "step": {
+    "HOLD_RECONCILIATION": {
+      "title": "Đối chiếu bảng lương với kỳ công",
+      "hint": "So trạng thái từng bảng lương (13 tháng gần nhất và mọi bảng lương đang chờ duyệt) với việc giữ kỳ công bên Chấm công.",
+      "empty": "Không có sai lệch."
+    },
+    "RESULT_ARCHIVE": {
+      "title": "Nén dòng kết quả cũ",
+      "hint": "Dòng kết quả của bảng lương đã duyệt quá 36 tháng được nén vào kho lưu trữ, vẫn xem lại được trên màn hình bảng lương.",
+      "beforeMonth": "Kỳ trước tháng",
+      "runs": "Bảng lương",
+      "employees": "Nhân viên được nén"
+    },
+    "RETENTION_REVIEW": {
+      "title": "Rà thời hạn lưu trữ",
+      "hint": "Hồ sơ đã hết thời hạn lưu trữ theo luật và các nhóm chưa có thời hạn. Hệ thống không tự xóa hồ sơ nào.",
+      "empty": "Không có hồ sơ hết thời hạn và mọi nhóm đều đã có thời hạn.",
+      "legalEntity": "Pháp nhân",
+      "category": "Nhóm hồ sơ",
+      "status": "Tình trạng",
+      "years": "Thời hạn (năm)",
+      "records": "Số hồ sơ hết hạn",
+      "oldestAnchor": "Mốc cũ nhất",
+      "ENDED": "Đã hết thời hạn",
+      "UNRESOLVED": "Chưa có thời hạn (giữ lại)"
+    }
+  },
+  "incident": {
+    "code": "Sai lệch",
+    "run": "Bảng lương",
+    "runStatus": "Trạng thái",
+    "version": "Phiên bản công",
+    "employment": "Nhân viên (nghỉ việc)",
+    "detail": "Chi tiết",
+    "MIRROR_NOT_ACTIVE": "Bảng lương chờ duyệt nhưng không còn giữ kỳ công",
+    "ATT_HOLD_MISSING": "Chấm công không còn giữ kỳ cho bảng lương chờ duyệt",
+    "ATT_HOLD_OTHER_RUN": "Kỳ công đang được giữ cho bảng lương khác",
+    "ATT_HOLD_VERSION": "Kỳ công được giữ ở phiên bản khác",
+    "PERIOD_CHANGED_NOT_STALE": "Kỳ công đã đổi nhưng bảng lương chưa bị đánh dấu cần tính lại",
+    "MIRROR_NOT_CONSUMED": "Bảng lương đã duyệt nhưng việc giữ kỳ công chưa được chốt",
+    "PERIOD_NOT_LOCKED": "Bảng lương đã duyệt nhưng kỳ công chưa bị khóa",
+    "MIRROR_ACTIVE_ON_IDLE_RUN": "Bảng lương không chờ duyệt nhưng vẫn giữ kỳ công",
+    "PERIOD_STILL_LOCKED": "Bảng lương đã mở khóa nhưng kỳ công vẫn bị khóa",
+    "ATT_HOLD_ORPHAN": "Chấm công giữ kỳ cho bảng lương không còn chờ duyệt"
+  },
+  "category": {
+    "PAYROLL_RESULT": "Bảng lương, phiếu lương, số lũy kế",
+    "PAYROLL_RETURN": "Tờ khai, quyết toán, chứng từ thuế TNCN",
+    "SI_RECORD": "Lịch sử đóng và khai báo BHXH",
+    "BANK_PAYMENT_FILE": "File chi lương ngân hàng",
+    "GL_JOURNAL": "Bút toán lương"
+  }
+}

@@ -15,6 +15,8 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 import vn.yourhrm.payroll.internal.infra.PayDb;
 import vn.yourhrm.shared.common.id.Ids;
 import vn.yourhrm.shared.common.tenancy.PlatformContext;
@@ -45,7 +47,8 @@ public class PayJobStore {
 
     /** A stored report. */
     public record Report(UUID id, String jobCode, LocalDate runOn, String triggerType, String outcome,
-            int incidentCount, String steps, Instant startedAt, Instant finishedAt, UUID createdBy) {
+            int incidentCount, List<Map<String, Object>> steps, Instant startedAt, Instant finishedAt,
+            UUID createdBy) {
     }
 
     /**
@@ -77,12 +80,17 @@ public class PayJobStore {
             "GL_JOURNAL", """
                     select posting_date as anchor from pay.gl_journal where tenant_id = :t and legal_entity_id = :le""");
 
+    private static final TypeReference<List<Map<String, Object>>> STEPS = new TypeReference<>() {
+    };
+
     private final PayDb db;
+    private final JsonMapper json;
     private final TransactionTemplate tx;
     private final TransactionTemplate readTx;
 
-    public PayJobStore(PayDb db, @Qualifier(PayDb.TX) PlatformTransactionManager payTm) {
+    public PayJobStore(PayDb db, JsonMapper json, @Qualifier(PayDb.TX) PlatformTransactionManager payTm) {
         this.db = db;
+        this.json = json;
         this.tx = new TransactionTemplate(payTm);
         this.readTx = new TransactionTemplate(payTm);
         this.readTx.setReadOnly(true);
@@ -186,17 +194,17 @@ public class PayJobStore {
         return read(() -> db.jdbc().sql(REPORT + """
                          where tenant_id = :t and job_code = :code
                          order by run_on desc, finished_at desc, id desc limit :n""")
-                .param("t", tenant()).param("code", jobCode).param("n", limit).query(PayJobStore::report).list());
+                .param("t", tenant()).param("code", jobCode).param("n", limit).query((rs, n) -> report(rs, n)).list());
     }
 
     public Optional<Report> report(UUID id) {
         return read(() -> db.jdbc().sql(REPORT + " where tenant_id = :t and id = :id")
-                .param("t", tenant()).param("id", id).query(PayJobStore::report).optional());
+                .param("t", tenant()).param("id", id).query((rs, n) -> report(rs, n)).optional());
     }
 
-    private static Report report(ResultSet rs, int n) throws SQLException {
+    private Report report(ResultSet rs, int n) throws SQLException {
         return new Report(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, LocalDate.class),
-                rs.getString(4), rs.getString(5), rs.getInt(6), rs.getString(7),
+                rs.getString(4), rs.getString(5), rs.getInt(6), json.readValue(rs.getString(7), STEPS),
                 rs.getObject(8, OffsetDateTime.class).toInstant(), rs.getObject(9, OffsetDateTime.class).toInstant(),
                 rs.getObject(10, UUID.class));
     }

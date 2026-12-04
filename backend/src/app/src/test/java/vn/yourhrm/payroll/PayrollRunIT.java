@@ -344,7 +344,9 @@ class PayrollRunIT extends IntegrationTest {
                 .andExpect(jsonPath("$[0].outcome").value("INCIDENTS"))
                 .andExpect(jsonPath("$[0].incidentCount").value(1));
         mvc.perform(get(job + "/reports/" + reportId).with(as(ops))).andExpect(status().isOk())
-                .andExpect(jsonPath("$.triggerType").value("MANUAL"));
+                .andExpect(jsonPath("$.triggerType").value("MANUAL"))
+                .andExpect(jsonPath("$.steps[0].step").value("HOLD_RECONCILIATION"))
+                .andExpect(jsonPath("$.steps[0].incidents[0].code").value("ATT_HOLD_MISSING"));
         mvc.perform(get(job + "/reports").with(as(w.otherLe()))).andExpect(status().isForbidden());
         assertThat(ADMIN.queryForObject("""
                 select count(*) from core.notification n where n.tenant_id = ? and n.event_code = ?""",

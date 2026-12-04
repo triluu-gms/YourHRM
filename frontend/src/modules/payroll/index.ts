@@ -1,0 +1,11 @@
+import type { ShellRegistry } from '@/shared/navigation';
+import { payrollMenu } from './menu';
+import { jobsRoutes } from './areas/jobs/routes';
+import './common/i18n';
+
+/** What the Payroll module plugs into the app: menu + routes under the admin shell. */
+export const payrollRegistry: Partial<ShellRegistry> = {
+  menu: payrollMenu,
+};
+
+export const payrollRoutes = [...jobsRoutes];

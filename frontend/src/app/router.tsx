@@ -4,10 +4,11 @@ import { adminRoute, forbiddenRoute, loginRoute, rootRoute } from '@/shared/rout
 import { coreRoutes } from '@/modules/core';
 import { peopleRoutes } from '@/modules/people';
 import { attendanceRoutes } from '@/modules/time-attendance';
+import { payrollRoutes } from '@/modules/payroll';
 
 /** Composes the route tree: every module's routes hang under the admin shell. */
 export function buildRouteTree() {
-  return rootRoute.addChildren([loginRoute, adminRoute.addChildren([forbiddenRoute, ...coreRoutes, ...peopleRoutes, ...attendanceRoutes])]);
+  return rootRoute.addChildren([loginRoute, adminRoute.addChildren([forbiddenRoute, ...coreRoutes, ...peopleRoutes, ...attendanceRoutes, ...payrollRoutes])]);
 }
 
 export function createAppRouter(queryClient: QueryClient) {
