@@ -90,4 +90,17 @@ export const payrollMenu: MenuEntry[] = [
       { key: 'pay-casual-income', labelKey: 'nav.pay.casualIncome', path: '/payroll/casual-income', permissions: [P.PIT_VIEW] },
     ],
   },
+  {
+    key: 'pay-outputs',
+    labelKey: 'nav.pay.outputsGroup',
+    icon: 'bank',
+    workspace: 'payroll',
+    children: [
+      { key: 'pay-payslips', labelKey: 'nav.pay.payslips', path: '/payroll/payslips', permissions: [P.PAYSLIP_VIEW] },
+      { key: 'pay-bank-files', labelKey: 'nav.pay.bankFiles', path: '/payroll/bank-files', permissions: [P.BANKFILE_GENERATE] },
+      { key: 'pay-bank-file-templates', labelKey: 'nav.pay.bankFileTemplates', path: '/payroll/bank-file-templates', permissions: [P.BANKFILE_VIEW] },
+      { key: 'pay-gl-journals', labelKey: 'nav.pay.glJournals', path: '/payroll/gl-journals', permissions: [P.GL_EXPORT] },
+      { key: 'pay-gl-mappings', labelKey: 'nav.pay.glMappings', path: '/payroll/gl-mappings', permissions: [P.GL_VIEW] },
+    ],
+  },
 ];

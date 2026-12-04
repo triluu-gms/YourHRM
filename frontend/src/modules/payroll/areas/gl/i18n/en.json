@@ -1,0 +1,94 @@
+{
+  "mappings": {
+    "title": "GL mappings",
+    "subTitle": "Which accounts each pay component posts to, per legal entity and cost category",
+    "empty": "No GL mapping in force on this date"
+  },
+  "journals": {
+    "title": "GL journals",
+    "subTitle": "The accounting entries of an approved run, exported for the ERP",
+    "noRun": "There is no approved payroll run yet.",
+    "empty": "No journal for this run yet: click \"Generate journal\".",
+    "exportedHint": "The journal of this run has been exported: it can no longer be regenerated."
+  },
+  "tab": { "mappings": "Mappings", "unmapped": "Unmapped components", "preview": "Journal preview" },
+  "mapping": {
+    "create": "New mapping",
+    "createTitle": "New GL mapping",
+    "editTitle": "GL mapping – {code}",
+    "edit": "Edit",
+    "allEntities": "All legal entities",
+    "allEntitiesHint": "Leave empty for a mapping used by every legal entity without one of its own.",
+    "componentRequired": "Pick a pay component",
+    "accountRequired": "Enter the account",
+    "accountInvalid": "Letters, digits, dot, dash and underscore only",
+    "sameAccount": "The debit and credit accounts must differ"
+  },
+  "unmapped": {
+    "pickEntity": "Pick a legal entity to see the components that post without a mapping.",
+    "none": "Every posting component has a mapping on this date",
+    "system": "System"
+  },
+  "preview": {
+    "legalEntityRequired": "Pick a legal entity",
+    "amountRequired": "Enter an amount",
+    "addLine": "Add a line",
+    "removeLine": "Remove the line",
+    "run": "Preview the journal",
+    "unmapped": "{count, plural, one {# component has no mapping} other {# components have no mapping}}: the journal cannot be exported",
+    "unmappedLine": "{lines} lines, {amount}"
+  },
+  "journal": {
+    "generate": "Generate journal",
+    "regenerate": "Generate again",
+    "generateTitle": "Generate the GL journal",
+    "postingDateHint": "Leave empty to post on the last day of the run's period.",
+    "generated": "Journal {no} generated",
+    "detailTitle": "Journal {no}",
+    "exportCsv": "Export CSV (ERP)",
+    "exportXlsx": "Export Excel",
+    "total": "Total",
+    "balanced": "Balanced",
+    "unbalanced": "Not balanced"
+  },
+  "journalStatus": { "GENERATED": "Generated", "EXPORTED": "Exported", "CANCELLED": "Cancelled" },
+  "costCategory": { "ANY": "Any", "DIRECT": "Direct labour (622)", "PRODUCTION_OVERHEAD": "Production overhead (627)", "SELLING": "Selling (641)", "ADMIN": "Administration (642)" },
+  "chart": { "TT200": "Circular 200", "TT133": "Circular 133", "OTHER": "Other" },
+  "segment": { "cost_centre": "Cost centre goes on", "org_unit": "Org unit goes on" },
+  "side": { "DEBIT": "Debit line", "CREDIT": "Credit line", "BOTH": "Both lines", "NONE": "Neither" },
+  "kind": {
+    "EARNING": "Earning",
+    "ALLOWANCE": "Allowance",
+    "DEDUCTION": "Deduction",
+    "EMPLOYEE_CONTRIBUTION": "Employee contribution",
+    "EMPLOYER_CONTRIBUTION": "Employer contribution",
+    "TAX": "Tax",
+    "INFORMATION": "Information",
+    "NET": "Net pay"
+  },
+  "field": {
+    "run": "Payroll run",
+    "legalEntity": "Legal entity",
+    "component": "Pay component",
+    "componentType": "Type",
+    "system": "System",
+    "costCategory": "Cost category",
+    "chart": "Chart of accounts",
+    "debitAccount": "Debit account",
+    "creditAccount": "Credit account",
+    "validity": "Validity",
+    "kind": "Line kind",
+    "amount": "Amount",
+    "postingDate": "Posting date",
+    "journalNo": "Journal",
+    "month": "Month",
+    "status": "Status",
+    "exportedAt": "Exported",
+    "account": "Account",
+    "description": "Description",
+    "costCentre": "Cost centre",
+    "orgUnit": "Org unit",
+    "debit": "Debit",
+    "credit": "Credit"
+  }
+}

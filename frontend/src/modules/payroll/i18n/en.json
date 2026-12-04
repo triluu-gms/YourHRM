@@ -32,7 +32,13 @@
       "pitCertificates": "Withholding certificates",
       "casualIncome": "Casual income",
       "retro": "Retro pay",
-      "finalSettlements": "Final settlements"
+      "finalSettlements": "Final settlements",
+      "outputsGroup": "Payments and accounting",
+      "payslips": "Payslips",
+      "bankFiles": "Bank payment files",
+      "bankFileTemplates": "Bank file templates",
+      "glJournals": "GL journals",
+      "glMappings": "GL mappings"
     }
   }
 }

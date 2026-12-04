@@ -32,7 +32,13 @@
       "pitCertificates": "Chứng từ khấu trừ thuế",
       "casualIncome": "Thu nhập vãng lai",
       "retro": "Truy lĩnh / truy thu",
-      "finalSettlements": "Quyết toán nghỉ việc"
+      "finalSettlements": "Quyết toán nghỉ việc",
+      "outputsGroup": "Chi trả và kế toán",
+      "payslips": "Phiếu lương",
+      "bankFiles": "File chi lương",
+      "bankFileTemplates": "Mẫu file ngân hàng",
+      "glJournals": "Bút toán lương",
+      "glMappings": "Ánh xạ tài khoản"
     }
   }
 }
