@@ -1,0 +1,110 @@
+# US-PAY-118: PIT and NET golden scenarios (resident brackets, family deduction, non-resident, casual income,
+# month-cumulative runs, concurrent employments, gross-up of NET salaries, the 2026 schedule, annual finalisation).
+# Expected values are computed by hand from the law and the legal pack of each scenario (all [verify-legal]), never
+# copied from the kernel. Default period January 2027 (21 standard days, 168 hours), region I. PIT is rounded HALF_UP
+# to the dong on the month total. Scenarios with insured: [] isolate the PIT from the insurance.
+area: PIT
+defaults:
+  consultant_signoff: pending
+  legalPack: brd-2025
+  input:
+    period: {start: 2027-01-01, end: 2027-01-31, stdDays: 21, stdHours: 168}
+scenarios:
+  - id: PIT-031
+    title: "Bonus run after the regular run of the same month: family deduction once, tax on the total"
+    refs: [BR-PAY-052, "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"]
+    tags: [PIT, CUMULATIVE]
+    derivation: |
+      regular run: taxable 20,000,000, insurance 2,100,000, withheld 440,000; this off-cycle run: BONUS 10,000,000
+      month assessable = (20,000,000 + 10,000,000) - 2,100,000 - 11,000,000 (once) = 16,900,000
+      month PIT = 5,000,000 x 5% + 5,000,000 x 10% + 6,900,000 x 15% = 1,785,000
+      this run = 1,785,000 - already withheld 440,000 = 1,345,000
+    input:
+      employee: {insured: []}
+      salaries: []
+      inputs: [{code: BONUS, amount: 10000000}]
+      components: [{code: BONUS, type: EARNING, method: MANUAL}]
+      pit:
+        prior: {taxable: 20000000, insurance: 2100000, withheld: 440000, runs: 1}
+    expect:
+      pit: {assessable: 16900000, monthTotal: 1785000, alreadyWithheld: 440000, amount: 1345000}
+      totals: {pit: 1345000}
+
+  - id: PIT-032
+    title: Third run of the month
+    refs: [BR-PAY-052, "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"]
+    tags: [PIT, CUMULATIVE]
+    derivation: |
+      two earlier runs: taxable 30,000,000
+      month assessable = (30,000,000 + 5,000,000) - 2,100,000 - 11,000,000 (once) = 21,900,000
+      month PIT = 5,000,000 x 5% + 5,000,000 x 10% + 8,000,000 x 15% + 3,900,000 x 20% = 2,730,000
+      this run = 2,730,000 - already withheld 1,785,000 = 945,000
+    input:
+      employee: {insured: []}
+      salaries: []
+      inputs: [{code: BONUS, amount: 5000000}]
+      components: [{code: BONUS, type: EARNING, method: MANUAL}]
+      pit:
+        prior: {taxable: 30000000, insurance: 2100000, withheld: 1785000, runs: 2}
+    expect:
+      pit: {assessable: 21900000, monthTotal: 2730000, alreadyWithheld: 1785000, amount: 945000}
+      totals: {pit: 945000}
+
+  - id: PIT-033
+    title: "Small correction run after an over-withholding: refund of the difference"
+    refs: [BR-PAY-052, "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"]
+    tags: [PIT, CUMULATIVE]
+    derivation: |
+      earlier run withheld 600,000 (more than due)
+      month assessable = (20,000,000 + 100,000) - 2,100,000 - 11,000,000 (once) = 7,000,000
+      month PIT = 5,000,000 x 5% + 2,000,000 x 10% = 450,000
+      this run = 450,000 - already withheld 600,000 = -150,000
+    input:
+      employee: {insured: []}
+      salaries: []
+      inputs: [{code: BONUS, amount: 100000}]
+      components: [{code: BONUS, type: EARNING, method: MANUAL}]
+      pit:
+        prior: {taxable: 20000000, insurance: 2100000, withheld: 600000, runs: 1}
+    expect:
+      pit: {assessable: 7000000, monthTotal: 450000, alreadyWithheld: 600000, amount: -150000}
+      totals: {pit: -150000}
+      exceptions: [pit-over-withheld]
+
+  - id: PIT-034
+    title: "Non-resident second run: 20% on the month total"
+    refs: [BR-PAY-052, "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"]
+    tags: [PIT, CUMULATIVE]
+    derivation: |
+      month taxable 40,000,000 x 20% = 8,000,000
+      this run = 8,000,000 - already withheld 6,000,000 = 2,000,000
+    input:
+      employee: {insured: [], residency: NON_RESIDENT}
+      salaries: []
+      inputs: [{code: BONUS, amount: 10000000}]
+      components: [{code: BONUS, type: EARNING, method: MANUAL}]
+      pit:
+        prior: {taxable: 30000000, insurance: 0, withheld: 6000000, runs: 1}
+    expect:
+      pit: {assessable: 40000000, monthTotal: 8000000, alreadyWithheld: 6000000, amount: 2000000}
+      totals: {pit: 2000000}
+
+  - id: PIT-035
+    title: Bonus run that crosses into a higher bracket
+    refs: [BR-PAY-052, "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"]
+    tags: [PIT, CUMULATIVE]
+    derivation: |
+      regular run: 25,000,000, insurance 2,625,000, assessable 11,375,000 withheld 956,250
+      month assessable = (25,000,000 + 30,000,000) - 2,625,000 - 11,000,000 (once) = 41,375,000
+      month PIT = 5,000,000 x 5% + 5,000,000 x 10% + 8,000,000 x 15% + 14,000,000 x 20% + 9,375,000 x 25% = 7,093,750
+      this run = 7,093,750 - already withheld 956,250 = 6,137,500
+    input:
+      employee: {insured: []}
+      salaries: []
+      inputs: [{code: BONUS, amount: 30000000}]
+      components: [{code: BONUS, type: EARNING, method: MANUAL}]
+      pit:
+        prior: {taxable: 25000000, insurance: 2625000, withheld: 956250, runs: 1}
+    expect:
+      pit: {assessable: 41375000, monthTotal: 7093750, alreadyWithheld: 956250, amount: 6137500}
+      totals: {pit: 6137500}

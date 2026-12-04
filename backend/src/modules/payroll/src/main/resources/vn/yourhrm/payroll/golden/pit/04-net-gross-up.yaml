@@ -1,0 +1,254 @@
+# US-PAY-118: PIT and NET golden scenarios (resident brackets, family deduction, non-resident, casual income,
+# month-cumulative runs, concurrent employments, gross-up of NET salaries, the 2026 schedule, annual finalisation).
+# Expected values are computed by hand from the law and the legal pack of each scenario (all [verify-legal]), never
+# copied from the kernel. Default period January 2027 (21 standard days, 168 hours), region I. PIT is rounded HALF_UP
+# to the dong on the month total. Scenarios with insured: [] isolate the PIT from the insurance.
+area: PIT
+defaults:
+  consultant_signoff: pending
+  legalPack: brd-2025
+  input:
+    period: {start: 2027-01-01, end: 2027-01-31, stdDays: 21, stdHours: 168}
+scenarios:
+  - id: NET-001
+    title: "Agreed net 17,460,000 grosses up to exactly 20,000,000"
+    refs:
+      - BR-PAY-020
+      - ADR-0009 §9
+      - R2-19
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+      - "[verify-legal] BRD 04 §5.1 employee rates 8/1.5/1, caps 46,800,000 / 20 x regional minimum"
+    tags: [NET, GROSS_UP]
+    derivation: |
+      find the smallest whole-dong monthly gross G whose net (G - employee insurance on G - PIT) reaches the target 17,460,000 (R2-19: recurring pay is net-guaranteed)
+      G = 20,000,000: pay 20,000,000, insurance 2,100,000, PIT 440,000, net 17,460,000 >= target
+      G - 1 = 19,999,999: net 17,459,999 < target
+    input:
+      salaries: [{basis: NET, agreedNet: 17460000}]
+    expect:
+      grossUp: {base: 20000000, employerPit: 440000}
+      totals: {gross: 20000000, pit: 440000, net: 17460000}
+
+  - id: NET-002
+    title: "Agreed net 10,000,000"
+    refs:
+      - BR-PAY-020
+      - ADR-0009 §9
+      - R2-19
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+      - "[verify-legal] BRD 04 §5.1 employee rates 8/1.5/1, caps 46,800,000 / 20 x regional minimum"
+    tags: [NET, GROSS_UP]
+    derivation: |
+      find the smallest whole-dong monthly gross G whose net (G - employee insurance on G - PIT) reaches the target 10,000,000 (R2-19: recurring pay is net-guaranteed)
+      G = 11,173,185: pay 11,173,185, insurance 1,173,185, PIT 0, net 10,000,000 >= target
+      G - 1 = 11,173,184: net 9,999,999 < target
+    input:
+      salaries: [{basis: NET, agreedNet: 10000000}]
+    expect:
+      grossUp: {base: 11173185, employerPit: 0}
+      totals: {gross: 11173185, pit: 0, net: 10000000}
+
+  - id: NET-003
+    title: "Agreed net 9,000,000: under the tax threshold, only insurance is grossed up"
+    refs:
+      - BR-PAY-020
+      - ADR-0009 §9
+      - R2-19
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+      - "[verify-legal] BRD 04 §5.1 employee rates 8/1.5/1, caps 46,800,000 / 20 x regional minimum"
+    tags: [NET, GROSS_UP]
+    derivation: |
+      find the smallest whole-dong monthly gross G whose net (G - employee insurance on G - PIT) reaches the target 9,000,000 (R2-19: recurring pay is net-guaranteed)
+      G = 10,055,866: pay 10,055,866, insurance 1,055,866, PIT 0, net 9,000,000 >= target
+      G - 1 = 10,055,865: net 8,999,999 < target
+    input:
+      salaries: [{basis: NET, agreedNet: 9000000}]
+    expect:
+      grossUp: {base: 10055866, employerPit: 0}
+      totals: {gross: 10055866, pit: 0, net: 9000000}
+
+  - id: NET-004
+    title: "Agreed net 30,000,000 with two dependants"
+    refs:
+      - BR-PAY-020
+      - ADR-0009 §9
+      - R2-19
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+      - "[verify-legal] BRD 04 §5.1 employee rates 8/1.5/1, caps 46,800,000 / 20 x regional minimum"
+    tags: [NET, GROSS_UP, DEPENDANTS]
+    derivation: |
+      find the smallest whole-dong monthly gross G whose net (G - employee insurance on G - PIT) reaches the target 30,000,000 (R2-19: recurring pay is net-guaranteed)
+      G = 34,544,858: pay 34,544,858, insurance 3,627,211, PIT 917,647, net 30,000,000 >= target
+      G - 1 = 34,544,857: net 29,999,999 < target
+    input:
+      salaries: [{basis: NET, agreedNet: 30000000}]
+      employee: {dependants: 2}
+    expect:
+      grossUp: {base: 34544858, employerPit: 917647}
+      totals: {gross: 34544858, pit: 917647, net: 30000000}
+
+  - id: NET-005
+    title: "Agreed net 50,000,000: SI/HI capped while grossing up"
+    refs:
+      - BR-PAY-020
+      - ADR-0009 §9
+      - R2-19
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+      - "[verify-legal] BRD 04 §5.1 employee rates 8/1.5/1, caps 46,800,000 / 20 x regional minimum"
+    tags: [NET, GROSS_UP, CAP]
+    derivation: |
+      find the smallest whole-dong monthly gross G whose net (G - employee insurance on G - PIT) reaches the target 50,000,000 (R2-19: recurring pay is net-guaranteed)
+      G = 63,750,169: pay 63,750,169, insurance 5,083,502, PIT 8,666,667, net 50,000,000 >= target
+      G - 1 = 63,750,168: net 49,999,999 < target
+    input:
+      salaries: [{basis: NET, agreedNet: 50000000}]
+    expect:
+      grossUp: {base: 63750169, employerPit: 8666667}
+      totals: {gross: 63750169, pit: 8666667, net: 50000000}
+
+  - id: NET-006
+    title: "Agreed net 120,000,000: UI capped, top bracket"
+    refs:
+      - BR-PAY-020
+      - ADR-0009 §9
+      - R2-19
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+      - "[verify-legal] BRD 04 §5.1 employee rates 8/1.5/1, caps 46,800,000 / 20 x regional minimum"
+    tags: [NET, GROSS_UP, CAP]
+    derivation: |
+      find the smallest whole-dong monthly gross G whose net (G - employee insurance on G - PIT) reaches the target 120,000,000 (R2-19: recurring pay is net-guaranteed)
+      G = 168,976,461: pay 168,976,461, insurance 5,438,000, PIT 43,538,461, net 120,000,000 >= target
+      G - 1 = 168,976,460: net 119,999,999 < target
+    input:
+      salaries: [{basis: NET, agreedNet: 120000000}]
+    expect:
+      grossUp: {base: 168976461, employerPit: 43538461}
+      totals: {gross: 168976461, pit: 43538461, net: 120000000}
+
+  - id: NET-007
+    title: "NET non-resident without insurance: G - 20% G = net"
+    refs:
+      - BR-PAY-020
+      - ADR-0009 §9
+      - R2-19
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+      - "[verify-legal] BRD 04 §5.1 employee rates 8/1.5/1, caps 46,800,000 / 20 x regional minimum"
+    tags: [NET, GROSS_UP, NON_RESIDENT]
+    derivation: |
+      find the smallest whole-dong monthly gross G whose net (G - employee insurance on G - PIT) reaches the target 24,000,000 (R2-19: recurring pay is net-guaranteed)
+      G = 30,000,000: pay 30,000,000, insurance 0, PIT 6,000,000, net 24,000,000 >= target
+      G - 1 = 29,999,999: net 23,999,999 < target
+    input:
+      salaries: [{basis: NET, agreedNet: 24000000}]
+      employee: {residency: NON_RESIDENT, insured: []}
+    expect:
+      grossUp: {base: 30000000, employerPit: 6000000}
+      totals: {gross: 30000000, pit: 6000000, net: 24000000}
+
+  - id: NET-008
+    title: NET resident without insurance (exempt foreigner)
+    refs:
+      - BR-PAY-020
+      - ADR-0009 §9
+      - R2-19
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+      - "[verify-legal] BRD 04 §5.1 employee rates 8/1.5/1, caps 46,800,000 / 20 x regional minimum"
+    tags: [NET, GROSS_UP, FOREIGNER]
+    derivation: |
+      find the smallest whole-dong monthly gross G whose net (G - employee insurance on G - PIT) reaches the target 20,000,000 (R2-19: recurring pay is net-guaranteed)
+      G = 20,722,222: pay 20,722,222, insurance 0, PIT 722,222, net 20,000,000 >= target
+      G - 1 = 20,722,221: net 19,999,999 < target
+    input:
+      salaries: [{basis: NET, agreedNet: 20000000}]
+      employee: {insured: []}
+    expect:
+      grossUp: {base: 20722222, employerPit: 722222}
+      totals: {gross: 20722222, pit: 722222, net: 20000000}
+
+  - id: NET-009
+    title: "NET salary with 10 hours weekday OT on top, taxed as gross"
+    refs:
+      - BR-PAY-020
+      - ADR-0009 §9
+      - R2-19
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+      - "[verify-legal] BRD 04 §5.1 employee rates 8/1.5/1, caps 46,800,000 / 20 x regional minimum"
+    tags: [NET, GROSS_UP, OT]
+    derivation: |
+      find the smallest whole-dong monthly gross G whose net (G - employee insurance on G - PIT) reaches the target 20,000,000 (R2-19: recurring pay is net-guaranteed)
+      G = 23,153,321: pay 23,153,321, insurance 2,431,099, PIT 722,222, net 20,000,000 >= target
+      G - 1 = 23,153,320: net 19,999,999 < target
+      OT on top as gross (R2-19): hourly 23,153,321 / 168; 10 h x 150% = 2,067,261 (normal part 1,378,174 taxable)
+      assessable 11,100,396; PIT = 5,000,000 x 5% + 5,000,000 x 10% + 1,100,396 x 15% = 915,059
+      net = 23,153,321 + 2,067,261 - 2,431,099 - 915,059 = 21,874,424 (the employee bears the PIT on the OT)
+    input:
+      salaries: [{basis: NET, agreedNet: 20000000}]
+      attendance: [{category: WORKED_DAYS, qty: 21}, {category: OT_HOURS.OT-WD, qty: 10}]
+    expect:
+      grossUp: {base: 23153321, employerPit: 722222}
+      totals: {gross: 25220582, pit: 915059, net: 21874424}
+      lines: {OT_PAY: 2067261}
+
+  - id: NET-010
+    title: "NET joiner on 18 January: target prorated 10/21, insurance on the full grossed-up salary"
+    refs:
+      - BR-PAY-020
+      - ADR-0009 §9
+      - R2-19
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+      - "[verify-legal] BRD 04 §5.1 employee rates 8/1.5/1, caps 46,800,000 / 20 x regional minimum"
+      - BR-PAY-022
+    tags: [NET, GROSS_UP, JOINER]
+    derivation: |
+      find the smallest whole-dong monthly gross G whose net (G - employee insurance on G - PIT) reaches the target 10,000,000 (R2-19: recurring pay is net-guaranteed)
+      G = 26,940,343: pay 12,828,735, insurance 2,828,735, PIT 0, net 10,000,000 >= target
+      G - 1 = 26,940,342: net 9,999,999 < target
+    input:
+      salaries: [{basis: NET, agreedNet: 21000000, from: 2027-01-18}]
+      employee: {hireDate: 2027-01-18}
+    expect:
+      grossUp: {base: 26940343, employerPit: 0}
+      totals: {gross: 12828735, pit: 0, net: 10000000}
+
+  - id: NET-011
+    title: "Agreed net 25,000,000 on the 2026 schedule"
+    legalPack: brd-2026
+    refs:
+      - BR-PAY-020
+      - ADR-0009 §9
+      - R2-19
+      - "[verify-legal] BRD 04 §5.3 5-bracket schedule (Luật Thuế TNCN 2025), self 15,500,000, dependant 6,200,000; transition date open (Q1)"
+      - "[verify-legal] BRD 04 §5.1 employee rates 8/1.5/1, caps 46,800,000 / 20 x regional minimum"
+    tags: [NET, GROSS_UP, "2026"]
+    derivation: |
+      find the smallest whole-dong monthly gross G whose net (G - employee insurance on G - PIT) reaches the target 25,000,000 (R2-19: recurring pay is net-guaranteed)
+      G = 28,491,620: pay 28,491,620, insurance 2,991,620, PIT 500,000, net 25,000,000 >= target
+      G - 1 = 28,491,619: net 24,999,999 < target
+    input:
+      salaries: [{basis: NET, agreedNet: 25000000}]
+      period: {start: 2026-03-01, end: 2026-03-31, stdDays: 22, stdHours: 176}
+    expect:
+      grossUp: {base: 28491620, employerPit: 500000}
+      totals: {gross: 28491620, pit: 500000, net: 25000000}
+
+  - id: NET-012
+    title: "Agreed net 40,000,000 with one dependant on the 2026 schedule"
+    legalPack: brd-2026
+    refs:
+      - BR-PAY-020
+      - ADR-0009 §9
+      - R2-19
+      - "[verify-legal] BRD 04 §5.3 5-bracket schedule (Luật Thuế TNCN 2025), self 15,500,000, dependant 6,200,000; transition date open (Q1)"
+      - "[verify-legal] BRD 04 §5.1 employee rates 8/1.5/1, caps 46,800,000 / 20 x regional minimum"
+    tags: [NET, GROSS_UP, "2026"]
+    derivation: |
+      find the smallest whole-dong monthly gross G whose net (G - employee insurance on G - PIT) reaches the target 40,000,000 (R2-19: recurring pay is net-guaranteed)
+      G = 46,343,886: pay 46,343,886, insurance 4,866,108, PIT 1,477,778, net 40,000,000 >= target
+      G - 1 = 46,343,885: net 39,999,999 < target
+    input:
+      salaries: [{basis: NET, agreedNet: 40000000}]
+      employee: {dependants: 1}
+      period: {start: 2026-03-01, end: 2026-03-31, stdDays: 22, stdHours: 176}
+    expect:
+      grossUp: {base: 46343886, employerPit: 1477778}
+      totals: {gross: 46343886, pit: 1477778, net: 40000000}

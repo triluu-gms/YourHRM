@@ -1,0 +1,319 @@
+# US-PAY-118: PIT and NET golden scenarios (resident brackets, family deduction, non-resident, casual income,
+# month-cumulative runs, concurrent employments, gross-up of NET salaries, the 2026 schedule, annual finalisation).
+# Expected values are computed by hand from the law and the legal pack of each scenario (all [verify-legal]), never
+# copied from the kernel. Default period January 2027 (21 standard days, 168 hours), region I. PIT is rounded HALF_UP
+# to the dong on the month total. Scenarios with insured: [] isolate the PIT from the insurance.
+area: PIT
+defaults:
+  consultant_signoff: pending
+  legalPack: brd-2025
+  input:
+    period: {start: 2027-01-01, end: 2027-01-31, stdDays: 21, stdHours: 168}
+scenarios:
+  - id: PIT-001
+    title: "Resident, assessable income 0 (bracket boundary)"
+    refs: [BR-PAY-051, "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"]
+    tags: [PIT, RESIDENT, BRACKETS]
+    derivation: |
+      no insurance; taxable 11,000,000 - self 11,000,000 = assessable 0
+      PIT = 0 = 0
+      net = 11,000,000
+    input:
+      employee: {insured: []}
+      salaries: [{basis: GROSS, base: 11000000}]
+    expect:
+      pit: {method: PROGRESSIVE, familyApplied: true, selfDeduction: 11000000, assessable: 0, amount: 0}
+      totals: {pit: 0, net: 11000000}
+
+  - id: PIT-002
+    title: "Resident, assessable income 5,000,000 (bracket boundary)"
+    refs: [BR-PAY-051, "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"]
+    tags: [PIT, RESIDENT, BRACKETS]
+    derivation: |
+      no insurance; taxable 16,000,000 - self 11,000,000 = assessable 5,000,000
+      PIT = 5,000,000 x 5% = 250,000
+      net = 15,750,000
+    input:
+      employee: {insured: []}
+      salaries: [{basis: GROSS, base: 16000000}]
+    expect:
+      pit: {method: PROGRESSIVE, familyApplied: true, selfDeduction: 11000000, assessable: 5000000, amount: 250000}
+      totals: {pit: 250000, net: 15750000}
+
+  - id: PIT-003
+    title: "Resident, assessable income 5,000,001 (bracket boundary)"
+    refs: [BR-PAY-051, "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"]
+    tags: [PIT, RESIDENT, BRACKETS]
+    derivation: |
+      no insurance; taxable 16,000,001 - self 11,000,000 = assessable 5,000,001
+      PIT = 5,000,000 x 5% + 1 x 10% = 250,000
+      net = 15,750,001
+    input:
+      employee: {insured: []}
+      salaries: [{basis: GROSS, base: 16000001}]
+    expect:
+      pit: {method: PROGRESSIVE, familyApplied: true, selfDeduction: 11000000, assessable: 5000001, amount: 250000}
+      totals: {pit: 250000, net: 15750001}
+
+  - id: PIT-004
+    title: "Resident, assessable income 10,000,000 (bracket boundary)"
+    refs: [BR-PAY-051, "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"]
+    tags: [PIT, RESIDENT, BRACKETS]
+    derivation: |
+      no insurance; taxable 21,000,000 - self 11,000,000 = assessable 10,000,000
+      PIT = 5,000,000 x 5% + 5,000,000 x 10% = 750,000
+      net = 20,250,000
+    input:
+      employee: {insured: []}
+      salaries: [{basis: GROSS, base: 21000000}]
+    expect:
+      pit: {method: PROGRESSIVE, familyApplied: true, selfDeduction: 11000000, assessable: 10000000, amount: 750000}
+      totals: {pit: 750000, net: 20250000}
+
+  - id: PIT-005
+    title: "Resident, assessable income 18,000,000 (bracket boundary)"
+    refs: [BR-PAY-051, "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"]
+    tags: [PIT, RESIDENT, BRACKETS]
+    derivation: |
+      no insurance; taxable 29,000,000 - self 11,000,000 = assessable 18,000,000
+      PIT = 5,000,000 x 5% + 5,000,000 x 10% + 8,000,000 x 15% = 1,950,000
+      net = 27,050,000
+    input:
+      employee: {insured: []}
+      salaries: [{basis: GROSS, base: 29000000}]
+    expect:
+      pit: {method: PROGRESSIVE, familyApplied: true, selfDeduction: 11000000, assessable: 18000000, amount: 1950000}
+      totals: {pit: 1950000, net: 27050000}
+
+  - id: PIT-006
+    title: "Resident, assessable income 32,000,000 (bracket boundary)"
+    refs: [BR-PAY-051, "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"]
+    tags: [PIT, RESIDENT, BRACKETS]
+    derivation: |
+      no insurance; taxable 43,000,000 - self 11,000,000 = assessable 32,000,000
+      PIT = 5,000,000 x 5% + 5,000,000 x 10% + 8,000,000 x 15% + 14,000,000 x 20% = 4,750,000
+      net = 38,250,000
+    input:
+      employee: {insured: []}
+      salaries: [{basis: GROSS, base: 43000000}]
+    expect:
+      pit: {method: PROGRESSIVE, familyApplied: true, selfDeduction: 11000000, assessable: 32000000, amount: 4750000}
+      totals: {pit: 4750000, net: 38250000}
+
+  - id: PIT-007
+    title: "Resident, assessable income 52,000,000 (bracket boundary)"
+    refs: [BR-PAY-051, "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"]
+    tags: [PIT, RESIDENT, BRACKETS]
+    derivation: |
+      no insurance; taxable 63,000,000 - self 11,000,000 = assessable 52,000,000
+      PIT = 5,000,000 x 5% + 5,000,000 x 10% + 8,000,000 x 15% + 14,000,000 x 20% + 20,000,000 x 25% = 9,750,000
+      net = 53,250,000
+    input:
+      employee: {insured: []}
+      salaries: [{basis: GROSS, base: 63000000}]
+    expect:
+      pit: {method: PROGRESSIVE, familyApplied: true, selfDeduction: 11000000, assessable: 52000000, amount: 9750000}
+      totals: {pit: 9750000, net: 53250000}
+
+  - id: PIT-008
+    title: "Resident, assessable income 80,000,000 (bracket boundary)"
+    refs: [BR-PAY-051, "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"]
+    tags: [PIT, RESIDENT, BRACKETS]
+    derivation: |
+      no insurance; taxable 91,000,000 - self 11,000,000 = assessable 80,000,000
+      PIT = 5,000,000 x 5% + 5,000,000 x 10% + 8,000,000 x 15% + 14,000,000 x 20% + 20,000,000 x 25% + 28,000,000 x 30% = 18,150,000
+      net = 72,850,000
+    input:
+      employee: {insured: []}
+      salaries: [{basis: GROSS, base: 91000000}]
+    expect:
+      pit: {method: PROGRESSIVE, familyApplied: true, selfDeduction: 11000000, assessable: 80000000, amount: 18150000}
+      totals: {pit: 18150000, net: 72850000}
+
+  - id: PIT-009
+    title: "Resident, assessable income 100,000,000 (bracket boundary)"
+    refs: [BR-PAY-051, "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"]
+    tags: [PIT, RESIDENT, BRACKETS]
+    derivation: |
+      no insurance; taxable 111,000,000 - self 11,000,000 = assessable 100,000,000
+      PIT = 5,000,000 x 5% + 5,000,000 x 10% + 8,000,000 x 15% + 14,000,000 x 20% + 20,000,000 x 25% + 28,000,000 x 30% + 20,000,000 x 35% = 25,150,000
+      net = 85,850,000
+    input:
+      employee: {insured: []}
+      salaries: [{basis: GROSS, base: 111000000}]
+    expect:
+      pit: {method: PROGRESSIVE, familyApplied: true, selfDeduction: 11000000, assessable: 100000000, amount: 25150000}
+      totals: {pit: 25150000, net: 85850000}
+
+  - id: PIT-010
+    title: "Two dependants, 30,000,000"
+    refs:
+      - BR-PAY-051
+      - BR-PAY-060
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+      - "[verify-legal] BRD 04 §5.1 employee rates 8/1.5/1, caps 46,800,000 / 20 x regional minimum"
+    tags: [PIT, RESIDENT, DEPENDANTS]
+    derivation: |
+      SI: 30,000,000 x 8% = 2,400,000 (ee), x 17% = 5,100,000 (er)
+      HI: 30,000,000 x 1.5% = 450,000 (ee), x 3% = 900,000 (er)
+      UI: 30,000,000 x 1% = 300,000 (ee), x 1% = 300,000 (er)
+      OA_OD: 30,000,000 x 0.5% = 150,000 (er)
+      employee insurance 3,150,000
+      assessable = 30,000,000 - 3,150,000 - 11,000,000 - 2 x 4,400,000 = 7,050,000; PIT = 5,000,000 x 5% + 2,050,000 x 10% = 455,000
+      net = 30,000,000 - 3,150,000 - 455,000 = 26,395,000
+    input:
+      employee: {dependants: 2}
+      salaries: [{basis: GROSS, base: 30000000}]
+    expect:
+      pit: {method: PROGRESSIVE, familyApplied: true, dependants: 2, assessable: 7050000, amount: 455000}
+      totals: {pit: 455000, net: 26395000, familyDeduction: 19800000}
+
+  - id: PIT-011
+    title: Four dependants wipe out the assessable income
+    refs:
+      - BR-PAY-051
+      - BR-PAY-060
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+      - "[verify-legal] BRD 04 §5.1 employee rates 8/1.5/1, caps 46,800,000 / 20 x regional minimum"
+    tags: [PIT, RESIDENT, DEPENDANTS]
+    derivation: |
+      SI: 25,000,000 x 8% = 2,000,000 (ee), x 17% = 4,250,000 (er)
+      HI: 25,000,000 x 1.5% = 375,000 (ee), x 3% = 750,000 (er)
+      UI: 25,000,000 x 1% = 250,000 (ee), x 1% = 250,000 (er)
+      OA_OD: 25,000,000 x 0.5% = 125,000 (er)
+      employee insurance 2,625,000
+      assessable = 25,000,000 - 2,625,000 - 11,000,000 - 4 x 4,400,000 = 0; PIT = 0 = 0
+      net = 25,000,000 - 2,625,000 - 0 = 22,375,000
+    input:
+      employee: {dependants: 4}
+      salaries: [{basis: GROSS, base: 25000000}]
+    expect:
+      pit: {method: PROGRESSIVE, familyApplied: true, dependants: 4, assessable: 0, amount: 0}
+      totals: {pit: 0, net: 22375000, familyDeduction: 28600000}
+
+  - id: PIT-012
+    title: "Second employment (not PIT-primary): no family deduction"
+    refs:
+      - BR-PAY-051
+      - BR-PAY-060
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+      - "[verify-legal] BRD 04 §5.1 employee rates 8/1.5/1, caps 46,800,000 / 20 x regional minimum"
+      - BR-PAY-081
+      - R2-16
+    tags: [PIT, RESIDENT, CONCURRENT]
+    derivation: |
+      SI: 15,000,000 x 8% = 1,200,000 (ee), x 17% = 2,550,000 (er)
+      HI: 15,000,000 x 1.5% = 225,000 (ee), x 3% = 450,000 (er)
+      UI: 15,000,000 x 1% = 150,000 (ee), x 1% = 150,000 (er)
+      OA_OD: 15,000,000 x 0.5% = 75,000 (er)
+      employee insurance 1,575,000
+      assessable = 15,000,000 - 1,575,000 - 0 = 13,425,000; PIT = 5,000,000 x 5% + 5,000,000 x 10% + 3,425,000 x 15% = 1,263,750
+      net = 15,000,000 - 1,575,000 - 1,263,750 = 12,161,250
+    input:
+      employee: {family: false}
+      salaries: [{basis: GROSS, base: 15000000}]
+      pit: {employments: 2, familyClaims: 1}
+    expect:
+      pit: {method: PROGRESSIVE, familyApplied: false, dependants: 0, assessable: 13425000, amount: 1263750}
+      totals: {pit: 1263750, net: 12161250, familyDeduction: 0}
+
+  - id: PIT-013
+    title: "Two employments and none claims the family deduction: warning, none applied"
+    refs:
+      - BR-PAY-051
+      - BR-PAY-060
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+      - "[verify-legal] BRD 04 §5.1 employee rates 8/1.5/1, caps 46,800,000 / 20 x regional minimum"
+      - BR-PAY-081
+      - US-PAY-072
+    tags: [PIT, RESIDENT, CONCURRENT]
+    derivation: |
+      SI: 15,000,000 x 8% = 1,200,000 (ee), x 17% = 2,550,000 (er)
+      HI: 15,000,000 x 1.5% = 225,000 (ee), x 3% = 450,000 (er)
+      UI: 15,000,000 x 1% = 150,000 (ee), x 1% = 150,000 (er)
+      OA_OD: 15,000,000 x 0.5% = 75,000 (er)
+      employee insurance 1,575,000
+      assessable = 15,000,000 - 1,575,000 - 0 = 13,425,000; PIT = 5,000,000 x 5% + 5,000,000 x 10% + 3,425,000 x 15% = 1,263,750
+      net = 15,000,000 - 1,575,000 - 1,263,750 = 12,161,250
+    input:
+      employee: {family: false}
+      salaries: [{basis: GROSS, base: 15000000}]
+      pit: {employments: 2, familyClaims: 0}
+    expect:
+      pit: {method: PROGRESSIVE, familyApplied: false, dependants: 0, assessable: 13425000, amount: 1263750}
+      totals: {pit: 1263750, net: 12161250, familyDeduction: 0}
+      exceptions: [pit-primary-missing]
+
+  - id: PIT-014
+    title: "Two employments both claiming the family deduction: error, deduction applied here"
+    refs:
+      - BR-PAY-051
+      - BR-PAY-060
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+      - "[verify-legal] BRD 04 §5.1 employee rates 8/1.5/1, caps 46,800,000 / 20 x regional minimum"
+      - BR-PAY-081
+      - US-PAY-072
+    tags: [PIT, RESIDENT, CONCURRENT]
+    derivation: |
+      SI: 15,000,000 x 8% = 1,200,000 (ee), x 17% = 2,550,000 (er)
+      HI: 15,000,000 x 1.5% = 225,000 (ee), x 3% = 450,000 (er)
+      UI: 15,000,000 x 1% = 150,000 (ee), x 1% = 150,000 (er)
+      OA_OD: 15,000,000 x 0.5% = 75,000 (er)
+      employee insurance 1,575,000
+      assessable = 15,000,000 - 1,575,000 - 11,000,000 = 2,425,000; PIT = 2,425,000 x 5% = 121,250
+      net = 15,000,000 - 1,575,000 - 121,250 = 13,303,750
+    input:
+      salaries: [{basis: GROSS, base: 15000000}]
+      pit: {employments: 2, familyClaims: 2}
+    expect:
+      pit: {method: PROGRESSIVE, familyApplied: true, dependants: 0, assessable: 2425000, amount: 121250}
+      totals: {pit: 121250, net: 13303750, familyDeduction: 11000000}
+      exceptions: [pit-primary-duplicate]
+
+  - id: PIT-015
+    title: "Charity deduction 1,000,000 reduces the assessable income"
+    refs:
+      - BR-PAY-051
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+      - "[verify-legal] BRD 04 §5.1 employee rates 8/1.5/1, caps 46,800,000 / 20 x regional minimum"
+    tags: [PIT, DEDUCTIBLE]
+    derivation: |
+      SI: 20,000,000 x 8% = 1,600,000 (ee), x 17% = 3,400,000 (er)
+      HI: 20,000,000 x 1.5% = 300,000 (ee), x 3% = 600,000 (er)
+      UI: 20,000,000 x 1% = 200,000 (ee), x 1% = 200,000 (er)
+      OA_OD: 20,000,000 x 0.5% = 100,000 (er)
+      charity 1,000,000 deductible in full (TT 111/2013 art. 9)
+      assessable = 20,000,000 - 2,100,000 - 1,000,000 - 11,000,000 = 5,900,000; PIT = 5,000,000 x 5% + 900,000 x 10% = 340,000
+      net = 20,000,000 - 2,100,000 - 340,000 - 1,000,000 = 16,560,000
+    input:
+      salaries: [{basis: GROSS, base: 20000000}]
+      inputs: [{code: CHARITY, amount: 1000000}]
+      components: [{code: CHARITY, type: DEDUCTION, method: MANUAL, pit: {treatment: EXEMPT}}]
+    expect:
+      pit: {otherDeductions: 1000000, assessable: 5900000, amount: 340000}
+      totals: {deductions: 1000000, net: 16560000}
+
+  - id: PIT-016
+    title: "Voluntary pension 1,500,000 deductible up to its 1,000,000 monthly cap"
+    refs:
+      - BR-PAY-051
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+      - "[verify-legal] BRD 04 §5.1 employee rates 8/1.5/1, caps 46,800,000 / 20 x regional minimum"
+      - "[verify-legal] voluntary pension cap 1,000,000/month (TT 111/2013 art. 9)"
+    tags: [PIT, DEDUCTIBLE]
+    derivation: |
+      SI: 20,000,000 x 8% = 1,600,000 (ee), x 17% = 3,400,000 (er)
+      HI: 20,000,000 x 1.5% = 300,000 (ee), x 3% = 600,000 (er)
+      UI: 20,000,000 x 1% = 200,000 (ee), x 1% = 200,000 (er)
+      OA_OD: 20,000,000 x 0.5% = 100,000 (er)
+      pension 1,500,000 deducted from net; PIT-deductible min(1,500,000, 1,000,000)
+      assessable = 20,000,000 - 2,100,000 - 1,000,000 - 11,000,000 = 5,900,000; PIT = 5,000,000 x 5% + 900,000 x 10% = 340,000
+      net = 20,000,000 - 2,100,000 - 340,000 - 1,500,000 = 16,060,000
+    input:
+      salaries: [{basis: GROSS, base: 20000000}]
+      inputs: [{code: PENSION_VOL, amount: 1500000}]
+      components:
+        - {code: PENSION_VOL, type: DEDUCTION, method: MANUAL, pit: {treatment: PARTIAL_EXEMPT, capAmount: 1000000, capPeriod: MONTH}}
+    expect:
+      pit: {otherDeductions: 1000000, assessable: 5900000, amount: 340000}
+      totals: {deductions: 1500000, net: 16060000}

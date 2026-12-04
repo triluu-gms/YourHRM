@@ -1,0 +1,224 @@
+# US-PAY-118: PIT and NET golden scenarios (resident brackets, family deduction, non-resident, casual income,
+# month-cumulative runs, concurrent employments, gross-up of NET salaries, the 2026 schedule, annual finalisation).
+# Expected values are computed by hand from the law and the legal pack of each scenario (all [verify-legal]), never
+# copied from the kernel. Default period January 2027 (21 standard days, 168 hours), region I. PIT is rounded HALF_UP
+# to the dong on the month total. Scenarios with insured: [] isolate the PIT from the insurance.
+area: PIT
+defaults:
+  consultant_signoff: pending
+  legalPack: brd-2025
+  input:
+    period: {start: 2027-01-01, end: 2027-01-31, stdDays: 21, stdHours: 168}
+scenarios:
+  - id: PIT-017
+    title: "Non-resident 30,000,000: 20% flat, no deduction"
+    refs: [BR-PAY-053, "[verify-legal] 20%"]
+    tags: [PIT, NON_RESIDENT]
+    derivation: |
+      30,000,000 x 20% = 6,000,000; net 24,000,000
+    input:
+      employee: {residency: NON_RESIDENT, insured: []}
+      salaries: [{basis: GROSS, base: 30000000}]
+    expect:
+      pit: {method: FLAT_20, residency: NON_RESIDENT, familyApplied: false, amount: 6000000}
+      totals: {pit: 6000000, net: 24000000}
+
+  - id: PIT-018
+    title: "Non-resident with SI/HI: insurance is not deducted from the PIT base"
+    refs:
+      - BR-PAY-053
+      - "[verify-legal] TT 111/2013 art. 18: non-residents 20% of taxable income"
+      - "[verify-legal] BRD 04 §5.1 employee rates 8/1.5/1, caps 46,800,000 / 20 x regional minimum"
+    tags: [PIT, NON_RESIDENT]
+    derivation: |
+      SI: 30,000,000 x 8% = 2,400,000 (ee), x 17% = 5,100,000 (er)
+      HI: 30,000,000 x 1.5% = 450,000 (ee), x 3% = 900,000 (er)
+      OA_OD: 30,000,000 x 0.5% = 150,000 (er)
+      PIT = 30,000,000 x 20% = 6,000,000 (no deduction)
+      net = 30,000,000 - 2,850,000 - 6,000,000 = 21,150,000
+    input:
+      employee: {residency: NON_RESIDENT, insured: [SI, HI, OA_OD]}
+      salaries: [{basis: GROSS, base: 30000000}]
+    expect:
+      pit: {method: FLAT_20, amount: 6000000}
+      totals: {pit: 6000000, employeeInsurance: 2850000, net: 21150000}
+
+  - id: PIT-019
+    title: "Non-resident with OT: the OT premium stays exempt"
+    refs: [BR-PAY-053, BR-PAY-026]
+    tags: [PIT, NON_RESIDENT, OT]
+    derivation: |
+      OT 10 h x 100,000 x 150% = 1,500,000, of which 500,000 exempt
+      taxable 16,800,000 + 1,000,000 = 17,800,000 x 20% = 3,560,000
+    input:
+      employee: {residency: NON_RESIDENT, insured: []}
+      salaries: [{basis: GROSS, base: 16800000}]
+      attendance: [{category: WORKED_DAYS, qty: 21}, {category: OT_HOURS.OT-WD, qty: 10}]
+    expect:
+      pit: {method: FLAT_20, taxable: 17800000, exempt: 500000, amount: 3560000}
+
+  - id: PIT-020
+    title: Profile override FLAT_10
+    refs: [BR-PAY-054]
+    tags: [PIT, OVERRIDE]
+    derivation: |
+      10,000,000 x 10% = 1,000,000
+    input:
+      employee: {pitMethod: FLAT_10, insured: []}
+      salaries: [{basis: GROSS, base: 10000000}]
+    expect:
+      pit: {method: FLAT_10, basis: OVERRIDE, amount: 1000000}
+
+  - id: PIT-021
+    title: Profile override NONE
+    refs: [BR-PAY-054]
+    tags: [PIT, OVERRIDE]
+    derivation: |
+      method NONE: no withholding
+    input:
+      employee: {pitMethod: NONE, insured: []}
+      salaries: [{basis: GROSS, base: 30000000}]
+    expect:
+      pit: {method: NONE, basis: OVERRIDE, amount: 0}
+      totals: {net: 30000000}
+
+  - id: PIT-022
+    title: "Contract under 3 months, 5,000,000: 10% per payment"
+    refs: [BR-PAY-054, BR-PAY-055, "[verify-legal] 10% from 2,000,000 per payment"]
+    tags: [PIT, SHORT_CONTRACT]
+    derivation: |
+      5,000,000 >= 2,000,000 -> PIT 5,000,000 x 10% = 500,000
+    input:
+      employee: {insured: []}
+      salaries: [{basis: GROSS, base: 5000000}]
+      pit: {shortContract: true, commitment: false}
+    expect:
+      pit: {method: FLAT_10, amount: 500000}
+      totals: {net: 4500000}
+
+  - id: PIT-023
+    title: "Contract under 3 months, 1,999,999: under the 2,000,000 threshold"
+    refs: [BR-PAY-054, BR-PAY-055, "[verify-legal] 10% from 2,000,000 per payment"]
+    tags: [PIT, SHORT_CONTRACT]
+    derivation: |
+      1,999,999 < 2,000,000 -> no PIT
+    input:
+      employee: {insured: []}
+      salaries: [{basis: GROSS, base: 1999999}]
+      pit: {shortContract: true, commitment: false}
+    expect:
+      pit: {method: NONE, amount: 0, basis: BELOW_THRESHOLD}
+      totals: {net: 1999999}
+
+  - id: PIT-024
+    title: "Contract under 3 months, exactly 2,000,000: withheld"
+    refs: [BR-PAY-054, BR-PAY-055, "[verify-legal] 10% from 2,000,000 per payment"]
+    tags: [PIT, SHORT_CONTRACT]
+    derivation: |
+      2,000,000 >= 2,000,000 -> PIT 2,000,000 x 10% = 200,000
+    input:
+      employee: {insured: []}
+      salaries: [{basis: GROSS, base: 2000000}]
+      pit: {shortContract: true, commitment: false}
+    expect:
+      pit: {method: FLAT_10, amount: 200000}
+      totals: {net: 1800000}
+
+  - id: PIT-025
+    title: Contract under 3 months with a 08/CK-TNCN commitment
+    refs: [BR-PAY-054, BR-PAY-055, "[verify-legal] 10% from 2,000,000 per payment"]
+    tags: [PIT, SHORT_CONTRACT]
+    derivation: |
+      5,000,000 >= 2,000,000, 08/CK-TNCN on file -> no PIT
+    input:
+      employee: {insured: []}
+      salaries: [{basis: GROSS, base: 5000000}]
+      pit: {shortContract: true, commitment: true}
+    expect:
+      pit: {method: NONE, amount: 0, basis: COMMITMENT}
+      totals: {net: 5000000}
+
+  - id: PIT-026
+    title: "Casual payment 2,000,000"
+    target: CASUAL
+    refs: [BR-PAY-054, BR-PAY-055, "[verify-legal] BRD 04 §5.3 casual 10% from 2,000,000; non-resident 20%"]
+    tags: [PIT, CASUAL]
+    derivation: |
+      2,000,000 x 10% = 200,000 -> 200,000
+    input:
+      paymentDate: 2027-01-15
+      gross: 2000000
+      nonResident: false
+      commitment: false
+    expect:
+      method: FLAT_10
+      pit: 200000
+      net: 1800000
+
+  - id: PIT-027
+    title: "Casual payment 1,999,999"
+    target: CASUAL
+    refs: [BR-PAY-054, BR-PAY-055, "[verify-legal] BRD 04 §5.3 casual 10% from 2,000,000; non-resident 20%"]
+    tags: [PIT, CASUAL]
+    derivation: |
+      1,999,999 < 2,000,000 -> no withholding
+    input:
+      paymentDate: 2027-01-15
+      gross: 1999999
+      nonResident: false
+      commitment: false
+    expect:
+      method: NONE_BELOW_THRESHOLD
+      pit: 0
+      net: 1999999
+
+  - id: PIT-028
+    title: "Casual payment 1,000,000 to a non-resident"
+    target: CASUAL
+    refs: [BR-PAY-054, BR-PAY-055, "[verify-legal] BRD 04 §5.3 casual 10% from 2,000,000; non-resident 20%"]
+    tags: [PIT, CASUAL]
+    derivation: |
+      non-resident: 1,000,000 x 20% = 200,000
+    input:
+      paymentDate: 2027-01-15
+      gross: 1000000
+      nonResident: true
+      commitment: false
+    expect:
+      method: FLAT_20
+      pit: 200000
+      net: 800000
+
+  - id: PIT-029
+    title: "Casual payment 10,000,000 with 08/CK-TNCN"
+    target: CASUAL
+    refs: [BR-PAY-054, BR-PAY-055, "[verify-legal] BRD 04 §5.3 casual 10% from 2,000,000; non-resident 20%"]
+    tags: [PIT, CASUAL]
+    derivation: |
+      08/CK-TNCN on file -> no withholding
+    input:
+      paymentDate: 2027-01-15
+      gross: 10000000
+      nonResident: false
+      commitment: true
+    expect:
+      method: NONE_COMMITMENT
+      pit: 0
+      net: 10000000
+
+  - id: PIT-030
+    title: "Casual payment 3,333,333"
+    target: CASUAL
+    refs: [BR-PAY-054, BR-PAY-055, "[verify-legal] BRD 04 §5.3 casual 10% from 2,000,000; non-resident 20%"]
+    tags: [PIT, CASUAL]
+    derivation: |
+      3,333,333 x 10% = 333,333.3 -> 333,333
+    input:
+      paymentDate: 2027-01-15
+      gross: 3333333
+      nonResident: false
+      commitment: false
+    expect:
+      method: FLAT_10
+      pit: 333333
+      net: 3000000

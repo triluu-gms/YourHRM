@@ -19,3 +19,8 @@ files:
   - insurance/02-fourteen-days-maternity.yaml
   - insurance/03-eligibility-foreigners-multi.yaml
   - insurance/04-trade-union.yaml
+  - pit/01-resident.yaml
+  - pit/02-non-resident-casual.yaml
+  - pit/03-month-cumulative.yaml
+  - pit/04-net-gross-up.yaml
+  - pit/05-schedule-2026.yaml
