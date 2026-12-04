@@ -1,5 +1,6 @@
 package vn.yourhrm.payroll.internal.web.payslip;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -10,23 +11,40 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.core.api.Documents;
 import vn.yourhrm.payroll.api.PayrollPermissions;
+import vn.yourhrm.payroll.api.PayslipJobs.Summary;
+import vn.yourhrm.payroll.internal.application.payslip.PayslipPublisher;
 import vn.yourhrm.payroll.internal.application.payslip.PayslipService;
 import vn.yourhrm.payroll.internal.application.payslip.PayslipService.IssueSummary;
 import vn.yourhrm.payroll.internal.application.payslip.PayslipService.PayslipView;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
+import vn.yourhrm.shared.common.time.BusinessClock;
 
 /**
- * Payslips of approved runs for C&amp;B (US-PAY-093): list per run, content, PDF link, (re)issue and render the
- * missing PDFs. Scoped by the run's legal entity; anything else is not found.
+ * Payslips of approved runs for C&amp;B (US-PAY-093/094): list per run, content, PDF link, (re)issue and render the
+ * missing PDFs, publish the due payslips. Scoped by the run's legal entity; anything else is not found.
  */
 @RestController
 @RequestMapping("/api/v1/payroll/payslips")
 class PayslipController {
 
     private final PayslipService payslips;
+    private final PayslipPublisher publisher;
+    private final BusinessClock clock;
 
-    PayslipController(PayslipService payslips) {
+    PayslipController(PayslipService payslips, PayslipPublisher publisher, BusinessClock clock) {
         this.payslips = payslips;
+        this.publisher = publisher;
+        this.clock = clock;
+    }
+
+    /**
+     * Publishes the payslips that are due (US-PAY-094) until the platform job scheduler runs {@code PayslipJobs};
+     * {@code at} defaults to now. Needs {@code pay.payslip.send} tenant-wide.
+     */
+    @PostMapping("/publish-due")
+    @RequiresPermission(PayrollPermissions.PAYSLIP_SEND)
+    public Summary publishDue(@RequestParam(required = false) Instant at) {
+        return publisher.publishInScope(at == null ? clock.now() : at);
     }
 
     @GetMapping

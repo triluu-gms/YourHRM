@@ -158,4 +158,11 @@ public final class PayrollPermissions {
      * e-mail or re-send them (US-PAY-093/094/096).
      */
     public static final String PAYSLIP_SEND = "pay.payslip.send";
+
+    /**
+     * Employee self-service of payslips (granted with SELF scope): one's own published payslips and their PDF, the
+     * payslip password and the delivery preference (BR-PAY-101/102/104). Downloading the PDF through Core also needs
+     * {@link #PAYSLIP_VIEW} with SELF scope (decision P15-02).
+     */
+    public static final String PAYSLIP_SELF = "pay.payslip.self";
 }
