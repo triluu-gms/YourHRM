@@ -16,6 +16,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.Documents;
 import vn.yourhrm.payroll.api.PayrollPermissions;
+import vn.yourhrm.payroll.internal.application.run.RunAccess;
 import vn.yourhrm.payroll.internal.infra.PayDb;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
 import vn.yourhrm.payroll.internal.infra.payslip.PayslipPdf;
@@ -25,8 +26,6 @@ import vn.yourhrm.payroll.internal.infra.payslip.PayslipStore;
 import vn.yourhrm.payroll.internal.infra.payslip.PayslipStore.Payslip;
 import vn.yourhrm.payroll.internal.infra.run.RunStore;
 import vn.yourhrm.payroll.internal.infra.run.RunStore.RunRow;
-import vn.yourhrm.shared.auth.api.AuthorizationService;
-import vn.yourhrm.shared.auth.api.AuthorizationTarget;
 import vn.yourhrm.shared.common.error.ApiException;
 
 /**
@@ -50,19 +49,19 @@ public class PayslipPrinting {
     private final PayslipPrintStore batches;
     private final PayslipService service;
     private final RunStore runs;
-    private final AuthorizationService authz;
+    private final RunAccess access;
     private final ObjectProvider<Documents> documents;
     private final ObjectProvider<AuditLog> audit;
     private final TransactionTemplate tx;
 
     PayslipPrinting(PayslipStore payslips, PayslipPrintStore batches, PayslipService service, RunStore runs,
-            AuthorizationService authz, ObjectProvider<Documents> documents, ObjectProvider<AuditLog> audit,
+            RunAccess access, ObjectProvider<Documents> documents, ObjectProvider<AuditLog> audit,
             @Qualifier(PayDb.TX) PlatformTransactionManager payTm) {
         this.payslips = payslips;
         this.batches = batches;
         this.service = service;
         this.runs = runs;
-        this.authz = authz;
+        this.access = access;
         this.documents = documents;
         this.audit = audit;
         this.tx = new TransactionTemplate(payTm);
@@ -154,7 +153,7 @@ public class PayslipPrinting {
     /** The batch, if the caller holds {@code pay.payslip.print} on its legal entity (document owner resolution). */
     @PayTransactional(readOnly = true)
     public java.util.Optional<Batch> batch(UUID batchId) {
-        return batches.find(batchId).filter(b -> can(b.legalEntityId()));
+        return batches.find(batchId).filter(b -> access.can(PayrollPermissions.PAYSLIP_PRINT, b.legalEntityId(), b.payGroupId()));
     }
 
     List<Payslip> pending(UUID runId) {
@@ -163,12 +162,8 @@ public class PayslipPrinting {
     }
 
     RunRow run(UUID runId) {
-        return runs.run(runId, false).filter(r -> can(r.legalEntityId()))
+        return runs.run(runId, false).filter(r -> access.can(PayrollPermissions.PAYSLIP_PRINT, r))
                 .orElseThrow(() -> ApiException.notFound("payroll run", runId));
-    }
-
-    private boolean can(UUID legalEntityId) {
-        return authz.can(PayrollPermissions.PAYSLIP_PRINT, new AuthorizationTarget.LegalEntity(legalEntityId));
     }
 
     static BatchView view(Batch b) {

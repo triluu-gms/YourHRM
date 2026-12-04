@@ -18,6 +18,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.payroll.api.PayrollPermissions;
+import vn.yourhrm.payroll.internal.application.PayMasking;
+import vn.yourhrm.payroll.internal.infra.run.ResultArchiveStore;
 import vn.yourhrm.payroll.api.PayrollRuns;
 import vn.yourhrm.payroll.internal.domain.run.RunChecks;
 import vn.yourhrm.payroll.internal.domain.run.RunLifecycle;
@@ -33,7 +35,6 @@ import vn.yourhrm.payroll.internal.infra.run.RunStore.AttVersion;
 import vn.yourhrm.payroll.internal.infra.run.RunStore.EmployeeRow;
 import vn.yourhrm.payroll.internal.infra.run.RunStore.RunRow;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
-import vn.yourhrm.shared.auth.api.AuthorizationTarget;
 import vn.yourhrm.shared.common.error.ApiException;
 
 /**
@@ -115,23 +116,28 @@ public class RunService implements PayrollRuns {
     private final RunSettings settings;
     private final RunHolds holds;
     private final AuthorizationService authz;
+    private final RunAccess access;
+    private final PayMasking masking;
+    private final ResultArchiveStore archive;
     private final TransactionTemplate tx;
 
     RunService(RunStore store, PayGroupStore groups, RunSupport support, RunSettings settings, RunHolds holds,
-            AuthorizationService authz, @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager) {
+            AuthorizationService authz, RunAccess access, PayMasking masking, ResultArchiveStore archive,
+            @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager) {
+        this.masking = masking;
+        this.archive = archive;
         this.store = store;
         this.groups = groups;
         this.support = support;
         this.settings = settings;
         this.holds = holds;
         this.authz = authz;
+        this.access = access;
         this.tx = new TransactionTemplate(payTransactionManager);
     }
 
     RunRow visible(UUID id, String permission, boolean lock) {
-        return store.run(id, lock)
-                .filter(r -> authz.can(permission, new AuthorizationTarget.LegalEntity(r.legalEntityId())))
-                .orElseThrow(() -> ApiException.notFound("payroll run", id));
+        return access.visible(id, permission, lock);
     }
 
     // ============================================================================================ US-PAY-027
@@ -152,8 +158,7 @@ public class RunService implements PayrollRuns {
             throw ApiException.unprocessable("invalid-run-subtype", "A " + type + " run has no subtype " + subtype);
         }
         GroupRow group = groups.group(req.payGroupId())
-                .filter(g -> authz.can(PayrollPermissions.RUN_UPDATE,
-                        new AuthorizationTarget.LegalEntity(g.spec().legalEntityId())))
+                .filter(g -> access.can(PayrollPermissions.RUN_UPDATE, g.spec().legalEntityId(), g.id()))
                 .orElseThrow(() -> ApiException.notFound("pay group", req.payGroupId()));
         PeriodRow period = groups.period(req.payGroupId(), req.payPeriodId())
                 .orElseThrow(() -> ApiException.notFound("pay period", req.payPeriodId()));
@@ -198,7 +203,7 @@ public class RunService implements PayrollRuns {
     public List<RunView> list(UUID payGroupId, UUID payPeriodId, String status, String runType) {
         List<RunView> out = new ArrayList<>();
         for (RunRow r : store.runs(null, payGroupId, payPeriodId, status, runType, 500)) {
-            if (authz.can(PayrollPermissions.RUN_VIEW, new AuthorizationTarget.LegalEntity(r.legalEntityId()))) {
+            if (access.can(PayrollPermissions.RUN_VIEW, r)) {
                 out.add(view(r));
             }
         }
@@ -207,8 +212,13 @@ public class RunService implements PayrollRuns {
 
     @PayTransactional(readOnly = true)
     public List<EmployeeView> employees(UUID runId, String status) {
-        visible(runId, PayrollPermissions.RUN_VIEW, false);
-        return store.employees(runId, status).stream().map(this::employee).toList();
+        RunRow run = visible(runId, PayrollPermissions.RUN_VIEW, false);
+        boolean pay = masking.amountsVisible(PayrollPermissions.RUN_VIEW);
+        List<EmployeeView> out = store.employees(runId, status).stream().map(e -> employee(e, pay)).toList();
+        if (pay) {
+            masking.recordRead(PayrollPermissions.RUN_VIEW, "payroll_run", runId, run.legalEntityId());
+        }
+        return out;
     }
 
     @PayTransactional(readOnly = true)
@@ -217,7 +227,17 @@ public class RunService implements PayrollRuns {
         RunRow run = visible(runId, PayrollPermissions.RUN_VIEW, false);
         EmployeeRow e = store.employee(runId, employmentId)
                 .orElseThrow(() -> ApiException.notFound("run employee", employmentId));
-        List<LineView> lines = store.lines(runId, run.periodMonth(), e.id()).stream().map(l -> {
+        boolean pay = masking.amountsVisible(PayrollPermissions.RUN_VIEW);
+        if (!pay) {
+            // US-PAY-110: masked pay (PII_AND_PAY) - the employee and the lines without amounts or sources
+            List<LineView> masked = resultLines(run, e.id()).stream()
+                    .map(l -> new LineView(l.componentCode(), l.componentName(), l.componentType(), l.lineSeq(),
+                            l.segmentKey(), l.segmentFrom(), l.segmentTo(), null, null, null, null, null, null, null,
+                            null)).toList();
+            return new EmployeeDetail(employee(e, false), masked, List.of(), Map.of());
+        }
+        masking.recordRead(PayrollPermissions.RUN_VIEW, "run_employee", e.id(), run.legalEntityId());
+        List<LineView> lines = resultLines(run, e.id()).stream().map(l -> {
             Map<String, Object> src = l.sourceRef() == null ? Map.of() : support.read(l.sourceRef(), Map.class);
             return new LineView(l.componentCode(), l.componentName(), l.componentType(), l.lineSeq(), l.segmentKey(),
                     l.segmentFrom(), l.segmentTo(), l.qty(), l.rate(), l.amount(), l.amountUnrounded(), l.taxable(),
@@ -228,6 +248,26 @@ public class RunService implements PayrollRuns {
         Map<String, Object> sources = store.snapshot(e.inputSnapshotId(), run.periodMonth())
                 .map(s -> RunSupport.header(support.payload(s.payload()))).orElse(Map.of());
         return new EmployeeDetail(employee(e), lines, contributions, sources);
+    }
+
+    /**
+     * The result lines of a run employee: the live rows, or after 36 months (US-PAY-113, D-03) the archived copy once
+     * the monthly partition is dropped; an archive that no longer matches its hash is refused (409).
+     */
+    private List<RunStore.LineRow> resultLines(RunRow run, UUID runEmployeeId) {
+        List<RunStore.LineRow> live = store.lines(run.id(), run.periodMonth(), runEmployeeId);
+        if (!live.isEmpty()) {
+            return live;
+        }
+        Boolean intact = archive.intact(runEmployeeId, run.periodMonth());
+        if (intact == null) {
+            return live;
+        }
+        if (!intact) {
+            throw ApiException.conflict("result-archive-corrupt", "The archived result lines of this employee no"
+                    + " longer match their hash");
+        }
+        return archive.lines(runEmployeeId, run.periodMonth());
     }
 
     @PayTransactional(readOnly = true)
@@ -466,8 +506,16 @@ public class RunService implements PayrollRuns {
                 r.workflowInstanceId(), r.approvalVersion(), r.submittedAt(), r.submittedBy(), r.approvedAt(),
                 r.approvedBy(), r.rejectedAt(), r.cancelledAt(), r.cancelReason(), r.paidAt(), r.closedAt(),
                 r.unlockSeq(), r.unlockedAt(), r.finalSettlementId(),
-                new Totals(r.headcount(), r.grossTotal(), r.netTotal(), r.pitTotal(), r.siEeTotal(), r.siErTotal(),
-                        r.employerCostTotal()), att, r.version());
+                totals(r), att, r.version());
+    }
+
+    /** The run totals; amounts null when the caller's mask level hides pay (US-PAY-110). */
+    private Totals totals(RunRow r) {
+        if (!masking.amountsVisible(PayrollPermissions.RUN_VIEW)) {
+            return new Totals(r.headcount(), null, null, null, null, null, null);
+        }
+        return new Totals(r.headcount(), r.grossTotal(), r.netTotal(), r.pitTotal(), r.siEeTotal(), r.siErTotal(),
+                r.employerCostTotal());
     }
 
     static AttendanceView attendance(AttVersion v) {
@@ -476,13 +524,21 @@ public class RunService implements PayrollRuns {
                 v.lockedConfirmedAt(), v.supersededAt());
     }
 
-    @SuppressWarnings("unchecked")
     EmployeeView employee(EmployeeRow e) {
+        return employee(e, true);
+    }
+
+    /** {@code pay} false: the amounts are masked (null) for a caller whose mask level hides pay (US-PAY-110). */
+    @SuppressWarnings("unchecked")
+    EmployeeView employee(EmployeeRow e, boolean pay) {
         List<Map<String, Object>> x = e.exceptionsJson() == null ? List.of()
                 : support.read(e.exceptionsJson(), List.class);
         return new EmployeeView(e.employmentId(), e.employeeNo(), e.fullName(), e.personId(), e.orgUnitId(),
-                e.chunkNo(), e.calcSeq(), e.status(), e.payBasis(), e.gross(), e.taxable(), e.siEe(), e.siEr(), e.pit(),
-                e.deductions(), e.net(), e.employerCost(), x, e.resultSha256());
+                e.chunkNo(), e.calcSeq(), e.status(), e.payBasis(), PayMasking.amount(pay, e.gross()),
+                PayMasking.amount(pay, e.taxable()), PayMasking.amount(pay, e.siEe()),
+                PayMasking.amount(pay, e.siEr()), PayMasking.amount(pay, e.pit()),
+                PayMasking.amount(pay, e.deductions()), PayMasking.amount(pay, e.net()),
+                PayMasking.amount(pay, e.employerCost()), pay ? x : List.of(), e.resultSha256());
     }
 
 }

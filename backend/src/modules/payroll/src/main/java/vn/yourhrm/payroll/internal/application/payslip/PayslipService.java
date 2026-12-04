@@ -27,6 +27,7 @@ import vn.yourhrm.attendance.api.LeaveSettlements;
 import vn.yourhrm.core.api.DocumentGeneration;
 import vn.yourhrm.core.api.Documents;
 import vn.yourhrm.payroll.api.PayrollPermissions;
+import vn.yourhrm.payroll.internal.application.run.RunAccess;
 import vn.yourhrm.payroll.internal.domain.payslip.PayslipComposer;
 import vn.yourhrm.payroll.internal.domain.payslip.PayslipContent;
 import vn.yourhrm.payroll.internal.domain.payslip.PayslipFields;
@@ -40,8 +41,6 @@ import vn.yourhrm.payroll.internal.infra.payslip.PayslipStore.Payslip;
 import vn.yourhrm.payroll.internal.infra.run.RunStore;
 import vn.yourhrm.payroll.internal.infra.run.RunStore.EmployeeRow;
 import vn.yourhrm.payroll.internal.infra.run.RunStore.RunRow;
-import vn.yourhrm.shared.auth.api.AuthorizationService;
-import vn.yourhrm.shared.auth.api.AuthorizationTarget;
 import vn.yourhrm.shared.common.error.ApiException;
 
 /**
@@ -85,20 +84,20 @@ public class PayslipService {
     private final PayslipStore store;
     private final RunStore runs;
     private final PayslipSettings settings;
-    private final AuthorizationService authz;
+    private final RunAccess access;
     private final JsonMapper json;
     private final ObjectProvider<LeaveSettlements> leave;
     private final ObjectProvider<DocumentGeneration> generation;
     private final ObjectProvider<Documents> documents;
     private final TransactionTemplate newTx;
 
-    PayslipService(PayslipStore store, RunStore runs, PayslipSettings settings, AuthorizationService authz,
+    PayslipService(PayslipStore store, RunStore runs, PayslipSettings settings, RunAccess access,
             JsonMapper json, ObjectProvider<LeaveSettlements> leave, ObjectProvider<DocumentGeneration> generation,
             ObjectProvider<Documents> documents, @Qualifier(PayDb.TX) PlatformTransactionManager payTm) {
         this.store = store;
         this.runs = runs;
         this.settings = settings;
-        this.authz = authz;
+        this.access = access;
         this.json = json;
         this.leave = leave;
         this.generation = generation;
@@ -132,7 +131,7 @@ public class PayslipService {
     /** C&amp;B: issues the payslips of an approved run (idempotent) and renders the missing PDFs. */
     public IssueSummary issue(UUID runId) {
         Counts c = newTx.execute(s -> {
-            RunRow run = runs.run(runId, true).filter(r -> can(PayrollPermissions.PAYSLIP_SEND, r.legalEntityId()))
+            RunRow run = runs.run(runId, true).filter(r -> access.can(PayrollPermissions.PAYSLIP_SEND, r))
                     .orElseThrow(() -> ApiException.notFound("payroll run", runId));
             if (!ISSUABLE_RUN.contains(run.status()) || RunTypes.COMPARISON.equals(run.runType())) {
                 throw ApiException.conflict("run-not-approved", "Payslips are issued for approved runs only");
@@ -279,7 +278,7 @@ public class PayslipService {
 
     @PayTransactional(readOnly = true)
     public List<PayslipView> list(UUID runId) {
-        RunRow run = runs.run(runId, false).filter(r -> can(PayrollPermissions.PAYSLIP_VIEW, r.legalEntityId()))
+        RunRow run = runs.run(runId, false).filter(r -> access.can(PayrollPermissions.PAYSLIP_VIEW, r))
                 .orElseThrow(() -> ApiException.notFound("payroll run", runId));
         return store.ofRun(run.id()).stream().map(p -> view(p, false)).toList();
     }
@@ -304,7 +303,7 @@ public class PayslipService {
     }
 
     Payslip visible(UUID id, String permission) {
-        return store.find(id, false).filter(p -> can(permission, p.legalEntityId()))
+        return store.find(id, false).filter(p -> access.can(permission, p.legalEntityId(), p.payGroupId()))
                 .orElseThrow(() -> ApiException.notFound("payslip", id));
     }
 
@@ -317,10 +316,6 @@ public class PayslipService {
                 p.fullName(), p.legalEntityId(), p.periodMonth(), p.payDate(), p.templateCode(), p.status(),
                 p.publishAt(), p.publishedAt(), p.firstViewedAt(), p.needsPrint(), p.printedAt(), p.documentId(),
                 p.supersedesId(), p.withdrawnAt(), withContent ? content(p) : null);
-    }
-
-    private boolean can(String permission, UUID legalEntityId) {
-        return authz.can(permission, new AuthorizationTarget.LegalEntity(legalEntityId));
     }
 
     private static BigDecimal sum(Map<String, BigDecimal> m, String code) {

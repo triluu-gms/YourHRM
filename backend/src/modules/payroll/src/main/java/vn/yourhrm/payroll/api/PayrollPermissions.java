@@ -36,6 +36,12 @@ public final class PayrollPermissions {
      */
     public static final String PAYGROUP_ASSIGN = "pay.paygroup.assign";
 
+    /**
+     * Mark a pay group confidential and keep its named users, the only ones who see its runs, results, bank files and
+     * GL journals (US-PAY-109, BR-PAY-120); scoped by the group's legal entity.
+     */
+    public static final String PAYGROUP_CONFIDENTIAL = "pay.paygroup.confidential";
+
     /** Generate and publish the pay calendar of a pay group ({@code pay.PayCalendarPublished}, US-PAY-019). */
     public static final String CALENDAR_PUBLISH = "pay.calendar.publish";
 
@@ -96,14 +102,35 @@ public final class PayrollPermissions {
     /** Create versions of bank file templates and activate / deactivate them (tenant-wide configuration). */
     public static final String BANKFILE_UPDATE = "pay.bankfile.update";
 
+    /**
+     * Generate, see and download the bank payment files of an approved run (US-PAY-100, BR-PAY-110): account
+     * numbers are masked on screen and in clear only in the downloaded file; scoped by the run's legal entity.
+     */
+    public static final String BANKFILE_GENERATE = "pay.bankfile.generate";
+
     /** GL mappings (US-PAY-101, BR-PAY-113): see them, the unmapped components and a journal preview. */
     public static final String GL_VIEW = "pay.gl.view";
 
     /** Map pay components to GL accounts per legal entity (or tenant-wide). */
     public static final String GL_UPDATE = "pay.gl.update";
 
+    /**
+     * Generate the GL journal of an approved run and export it as CSV / Excel for the ERP (US-PAY-102, BR-PAY-113);
+     * scoped by the run's legal entity.
+     */
+    public static final String GL_EXPORT = "pay.gl.export";
+
     /** Run the daily pay calendar reminders by hand (until the job scheduler exists); tenant-wide scope only. */
     public static final String REMINDER_RUN = "pay.reminder.run";
+
+    /** View the retention classes of payroll records with their years (US-PAY-113, BR-PAY-123); by legal entity. */
+    public static final String RETENTION_VIEW = "pay.retention.view";
+
+    /**
+     * Archive the result lines of frozen runs older than 36 months (US-PAY-113, D-03); tenant-wide scope only, until
+     * the SaaS retention scheduler runs it as a job.
+     */
+    public static final String RETENTION_ARCHIVE = "pay.retention.archive";
 
     /** See employee loans and advances, their schedule, ledger and balances (BR-PAY-091, US-PAY-089/090): P2. */
     public static final String LOAN_VIEW = "pay.loan.view";

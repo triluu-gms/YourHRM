@@ -35,4 +35,13 @@ public interface LegalEntityBankAccounts {
 
     /** Every account of the legal entity, defaults first. */
     List<BankAccount> ofLegalEntity(UUID legalEntityId);
+
+    /**
+     * The decrypted number of an ACTIVE account, for the payer record of a bank payment file only (Payroll US-PAY-100,
+     * decision P16-01). The account number is P3: the caller never logs, publishes or persists it in clear and audits
+     * the file it builds. Empty when the account is unknown or inactive.
+     */
+    default Optional<String> payerAccountNumber(UUID id) {
+        return Optional.empty();
+    }
 }

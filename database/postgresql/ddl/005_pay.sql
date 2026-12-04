@@ -108,6 +108,12 @@
 --   notification that carries the e-mail) (US-PAY-096).
 --   pay.payslip_print_batch (append-only): one merged unencrypted PDF per run x pay group for the employees without
 --   ESS/e-mail; pay.payslip_delivery.print_batch_id (US-PAY-097).
+-- v0.13 (2026-12-03): pay-out, GL export and payroll security (EP-PAY-11/13, US-PAY-100..114).
+--   bank_payment_file.transfer_scope, sent_at/sent_by, cancelled_at; bank_payment_line.person_id,
+--   employee_no, subject_key_version (US-PAY-100, P16-01: the account number is sealed with the
+--   payee's subject key, re-rendered from the line at download).
+--   pay_group_access: named users of a confidential pay group (US-PAY-109, BR-PAY-120, P16-03).
+--   gl_journal row-audited (US-PAY-111, P16-05: generation, export and cancellation of a journal).
 -- v0.14 (2026-12-04): golden pack (EP-PAY-14).
 --   pay.golden_pack_verification: the payroll golden pack run against a draft legal pack version
 --   before it is published, and the consultant's sign-off of that version (US-PAY-120, P17-02).
@@ -185,6 +191,22 @@ CREATE TABLE pay.pay_group (
   CONSTRAINT pay_group_status_ck CHECK (status IN ('ACTIVE','INACTIVE'))
 );
 CREATE INDEX pay_group_le_ix ON pay.pay_group (tenant_id, legal_entity_id);
+
+-- v0.13 Named users of a confidential pay group (US-PAY-109, BR-PAY-120, P16-03): only they see the
+-- group's runs, results, bank files and GL journals, on top of the legal-entity data scope. Rows are
+-- inserted and deleted (never updated); both are row-audited.
+CREATE TABLE pay.pay_group_access (
+  tenant_id        uuid NOT NULL,
+  id               uuid NOT NULL DEFAULT sys.uuid_v7(),
+  pay_group_id     uuid NOT NULL,
+  user_account_id  uuid NOT NULL,                              -- -> core.user_account (soft)
+  note             text,
+  created_at       timestamptz NOT NULL DEFAULT now(),
+  created_by       uuid,
+  CONSTRAINT pay_group_access_pk PRIMARY KEY (tenant_id, id),
+  CONSTRAINT pay_group_access_group_fk FOREIGN KEY (tenant_id, pay_group_id) REFERENCES pay.pay_group (tenant_id, id),
+  CONSTRAINT pay_group_access_uq UNIQUE (tenant_id, pay_group_id, user_account_id)
+);
 COMMENT ON COLUMN pay.pay_group.frequency IS 'MONTHLY in Phase 1; SEMI_MONTHLY -- P2';
 
 -- Default assignment rule (BR-PAY-085): legal entity + worker category / employee category
@@ -2775,6 +2797,7 @@ CREATE TABLE pay.bank_payment_file (
   template_code          text NOT NULL,
   template_version       int NOT NULL,
   file_seq               smallint NOT NULL DEFAULT 1,
+  transfer_scope         text NOT NULL DEFAULT 'BOTH',        -- v0.13: SAME_BANK | INTERBANK | BOTH (lines the file carries)
   payment_date           date NOT NULL,
   line_count             int NOT NULL DEFAULT 0,
   total_amount           sys.money_amount NOT NULL DEFAULT 0, -- pii:P2
@@ -2784,6 +2807,9 @@ CREATE TABLE pay.bank_payment_file (
   generation_count       smallint NOT NULL DEFAULT 1,         -- regeneration is audited
   finance_approved_by    uuid,                                -- -- P2
   finance_approved_at    timestamptz,                         -- -- P2
+  sent_at                timestamptz,                         -- v0.13: uploaded to internet banking (marked by finance)
+  sent_by                uuid,
+  cancelled_at           timestamptz,                         -- v0.13: replaced by a regeneration, or run unlocked
   created_at             timestamptz NOT NULL DEFAULT now(),
   created_by             uuid,
   updated_at             timestamptz NOT NULL DEFAULT now(),
@@ -2792,8 +2818,10 @@ CREATE TABLE pay.bank_payment_file (
   CONSTRAINT bank_payment_file_pk PRIMARY KEY (tenant_id, id),
   CONSTRAINT bank_payment_file_run_fk FOREIGN KEY (tenant_id, run_id) REFERENCES pay.payroll_run (tenant_id, id),
   CONSTRAINT bank_payment_file_uq UNIQUE (tenant_id, run_id, payer_bank_account_id, file_seq),
-  CONSTRAINT bank_payment_file_status_ck CHECK (status IN ('GENERATED','FINANCE_APPROVED','SENT','CONFIRMED','PARTIALLY_REJECTED','CANCELLED'))
+  CONSTRAINT bank_payment_file_status_ck CHECK (status IN ('GENERATED','FINANCE_APPROVED','SENT','CONFIRMED','PARTIALLY_REJECTED','CANCELLED')),
+  CONSTRAINT bank_payment_file_scope_ck CHECK (transfer_scope IN ('SAME_BANK','INTERBANK','BOTH'))
 );
+CREATE INDEX bank_payment_file_run_ix ON pay.bank_payment_file (tenant_id, run_id);
 
 CREATE TABLE pay.bank_payment_line (
   tenant_id            uuid NOT NULL,
@@ -2803,10 +2831,13 @@ CREATE TABLE pay.bank_payment_line (
   run_employee_id      uuid,                                  -- same schema, soft (results may be rewritten after UNLOCK; file then cancelled)
   casual_payment_id    uuid,
   employment_id        uuid,                                  -- soft hr
+  person_id            uuid,                                  -- v0.13: soft hr; data subject whose DEK seals account_no_enc
+  employee_no          text,                                  -- v0.13: pii:P1 snapshot for the file
   payee_name           text NOT NULL,                         -- pii:P1 (as registered at the bank)
   bank_code            text NOT NULL,
   branch_code          text,
   account_no_enc       bytea NOT NULL,                        -- pii:P3 (fetched from People API at generation)
+  subject_key_version  int,                                   -- v0.13: version of the subject key that sealed account_no_enc
   account_no_last4     text NOT NULL,
   amount               sys.money_amount NOT NULL,             -- pii:P2
   currency_code        sys.currency_code NOT NULL DEFAULT 'VND',
@@ -3102,7 +3133,8 @@ BEGIN
     'pay.opening_balance_signoff','pay.final_settlement',
     'pay.payslip','pay.payslip_delivery','pay.payslip_delivery_preference','pay.payslip_print_batch',
     'pay.bank_payment_file','pay.bank_payment_line',
-    'pay.gl_mapping','pay.gl_journal','pay.gl_journal_line','pay.cost_allocation']
+    'pay.gl_mapping','pay.gl_journal','pay.gl_journal_line','pay.cost_allocation',
+    'pay.pay_group_access']
   LOOP
     CALL sys.enable_tenant_rls(t::regclass);
   END LOOP;
@@ -3147,7 +3179,7 @@ BEGIN
     'pay.loan','pay.loan_schedule','pay.loan_transaction','pay.deduction_order','pay.deduction_recovery',
     'pay.opening_balance_signoff','pay.final_settlement',
     'pay.payslip_delivery_preference','pay.payslip_print_batch','pay.bank_file_template','pay.bank_payment_file',
-    'pay.gl_mapping','pay.golden_pack_verification']
+    'pay.gl_mapping','pay.golden_pack_verification','pay.gl_journal','pay.pay_group_access']
   LOOP
     CALL audit.attach_row_audit(t::regclass);
   END LOOP;
@@ -3292,7 +3324,8 @@ GRANT SELECT, INSERT ON
   pay.lookup_row,
   pay.run_config_snapshot, pay.run_input_snapshot, pay.run_unlock, pay.run_result_history, pay.result_archive,
   pay.run_calc_change, pay.ytd_balance, pay.si_declaration_line, pay.pit_declaration_line, pay.pit_finalisation_line, pay.gl_journal_line,
-  pay.pit_certificate, pay.loan_transaction, pay.deduction_recovery, pay.payslip, pay.payslip_print_batch
+  pay.pit_certificate, pay.loan_transaction, pay.deduction_recovery, pay.payslip, pay.payslip_print_batch,
+  pay.pay_group_access
 TO yhrm_app_pay;
 -- payslips: the content is write-once; only the lifecycle, the generated PDF and the print stamps change (US-PAY-093..097)
 GRANT UPDATE (status, publish_at, published_at, withdrawn_at, first_viewed_at, document_id, document_sha256,
@@ -3318,7 +3351,7 @@ GRANT DELETE ON
   pay.payroll_run, pay.run_attendance_version, pay.run_employee, pay.result_line, pay.run_input_snapshot,
   pay.run_calc_change, pay.pit_withholding, pay.cost_allocation, pay.ytd_balance, pay.si_contribution,
   pay.si_declaration_line, pay.pit_declaration_line, pay.pit_finalisation_line, pay.gl_journal_line,
-  pay.loan, pay.loan_schedule, pay.loan_transaction, pay.bank_payment_line
+  pay.loan, pay.loan_schedule, pay.loan_transaction, pay.bank_payment_line, pay.pay_group_access
 TO yhrm_app_pay;
 GRANT SELECT ON pay.v_run_employee_masked, pay.v_result_line_masked, pay.v_ext_hr_salary_masked,
                 pay.v_si_contribution_masked, pay.v_pit_withholding_masked
