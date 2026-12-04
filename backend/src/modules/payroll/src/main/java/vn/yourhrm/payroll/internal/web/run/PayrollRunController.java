@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -23,6 +24,8 @@ import vn.yourhrm.payroll.internal.application.run.RunService.CreateRequest;
 import vn.yourhrm.payroll.internal.application.run.RunService.EmployeeDetail;
 import vn.yourhrm.payroll.internal.application.run.RunService.EmployeeView;
 import vn.yourhrm.payroll.internal.application.run.RunService.ExceptionReport;
+import vn.yourhrm.payroll.internal.application.run.RunService.PopulationRequest;
+import vn.yourhrm.payroll.internal.application.run.RunService.PopulationView;
 import vn.yourhrm.payroll.internal.application.run.RunService.Reproduction;
 import vn.yourhrm.payroll.internal.application.run.RunService.RunView;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
@@ -88,6 +91,19 @@ class PayrollRunController {
     @RequiresPermission(PayrollPermissions.RUN_UPDATE)
     public RunView cancel(@PathVariable UUID id, @RequestBody ReasonRequest request) {
         return runs.cancel(id, request == null ? null : request.reason());
+    }
+
+    /** US-PAY-084: the chosen employees (filter or imported employee numbers) and the enabled components. */
+    record PopulationBody(List<UUID> employmentIds, List<String> employeeNos, List<UUID> orgUnitIds,
+            List<String> workerCategoryCodes, List<String> employeeCategoryCodes, List<String> components) {
+    }
+
+    @PutMapping("/{id}/population")
+    @RequiresPermission(PayrollPermissions.RUN_UPDATE)
+    public PopulationView population(@PathVariable UUID id, @RequestBody PopulationBody body) {
+        PopulationBody b = body == null ? new PopulationBody(null, null, null, null, null, null) : body;
+        return runs.population(id, new PopulationRequest(b.employmentIds(), b.employeeNos(), b.orgUnitIds(),
+                b.workerCategoryCodes(), b.employeeCategoryCodes()), b.components());
     }
 
     @PostMapping("/{id}/defer-input-changes")

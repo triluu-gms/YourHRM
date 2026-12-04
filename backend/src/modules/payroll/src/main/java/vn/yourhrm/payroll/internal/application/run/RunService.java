@@ -19,7 +19,12 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.api.PayrollRuns;
+import vn.yourhrm.payroll.internal.domain.calc.KernelCodes;
+import vn.yourhrm.payroll.internal.domain.component.ComponentType;
+import vn.yourhrm.payroll.internal.domain.run.PopulationFilter;
 import vn.yourhrm.payroll.internal.domain.run.RunChecks;
+import vn.yourhrm.payroll.internal.infra.component.ComponentStore;
+import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore;
 import vn.yourhrm.payroll.internal.domain.run.RunLifecycle;
 import vn.yourhrm.payroll.internal.domain.run.RunResults;
 import vn.yourhrm.payroll.internal.domain.run.RunTypes;
@@ -48,7 +53,19 @@ public class RunService implements PayrollRuns {
     static final ZoneId VN = ZoneId.of("Asia/Ho_Chi_Minh");
 
     public record CreateRequest(UUID payGroupId, UUID payPeriodId, String runType, String subtypeCode,
-            String pitMonthMode, UUID finalSettlementId) {
+            String pitMonthMode, UUID finalSettlementId, PopulationRequest population, List<String> components) {
+    }
+
+    /**
+     * US-PAY-084: the chosen employees of an off-cycle / bonus / correction run: employments picked or imported as a
+     * list of employee numbers, org units, worker / employee categories (all optional, combined with AND).
+     */
+    public record PopulationRequest(List<UUID> employmentIds, List<String> employeeNos, List<UUID> orgUnitIds,
+            List<String> workerCategoryCodes, List<String> employeeCategoryCodes) {
+    }
+
+    /** The population of an off-cycle run as set: the run, and the imported employee numbers that matched none. */
+    public record PopulationView(RunView run, List<String> unknownEmployeeNos) {
     }
 
     public record AttendanceView(UUID attPeriodId, UUID attResultId, int resultVersion, String scope, String kind,
@@ -69,7 +86,8 @@ public class RunService implements PayrollRuns {
             UUID workflowInstanceId, int approvalVersion, Instant submittedAt, UUID submittedBy, Instant approvedAt,
             UUID approvedBy, Instant rejectedAt, Instant cancelledAt, String cancelReason, Instant paidAt,
             Instant closedAt, int unlockSeq, Instant unlockedAt, UUID finalSettlementId, Totals totals,
-            List<AttendanceView> attendance, int version) {
+            List<AttendanceView> attendance, int version, Map<String, Object> population,
+            List<String> enabledComponents) {
     }
 
     public record EmployeeView(UUID employmentId, String employeeNo, String fullName, UUID personId, UUID orgUnitId,
@@ -116,9 +134,14 @@ public class RunService implements PayrollRuns {
     private final RunHolds holds;
     private final AuthorizationService authz;
     private final TransactionTemplate tx;
+    private final ProjectionStore projections;
+    private final ComponentStore componentStore;
 
     RunService(RunStore store, PayGroupStore groups, RunSupport support, RunSettings settings, RunHolds holds,
-            AuthorizationService authz, @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager) {
+            AuthorizationService authz, ProjectionStore projections, ComponentStore componentStore,
+            @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager) {
+        this.projections = projections;
+        this.componentStore = componentStore;
         this.store = store;
         this.groups = groups;
         this.support = support;
@@ -177,14 +200,109 @@ public class RunService implements PayrollRuns {
         }
         LocalDate taxMonth = ("ACCRUAL_MONTH".equals(mode) || period.payDate() == null ? period.periodMonth()
                 : period.payDate()).withDayOfMonth(1);
+        Chosen chosen = chosen(type, le, req.population(), req.components());
         String runNo = "%s-%s-%s-%d".formatted(group.spec().code(),
                 period.periodMonth().toString().substring(0, 7).replace("-", ""), type,
                 store.countRuns(period.id(), type) + 1);
         UUID id = store.insert(new RunStore.NewRun(runNo, group.id(), period.id(), le, period.periodMonth(), type,
-                subtype, mode, taxMonth, period.payDate(), req.finalSettlementId()));
+                subtype, mode, taxMonth, period.payDate(), req.finalSettlementId(), chosen.filter().toMap(),
+                chosen.components()));
         RunRow run = store.run(id, false).orElseThrow();
         support.published(run, RunLifecycle.DRAFT, null, null);
         return view(run);
+    }
+
+    /** The validated population and enabled components of a run (US-PAY-084, decision P14-01). */
+    record Chosen(PopulationFilter filter, List<String> components, List<String> unknownEmployeeNos) {
+    }
+
+    private Chosen chosen(String type, UUID le, PopulationRequest p, List<String> components) {
+        boolean any = p != null || components != null && !components.isEmpty();
+        if (!any) {
+            return new Chosen(PopulationFilter.NONE, null, List.of());
+        }
+        if (!RunTypes.inputsOnly(type)) {
+            throw ApiException.unprocessable("population-not-allowed", "Only OFFCYCLE, BONUS and CORRECTION runs"
+                    + " choose their employees and components; a " + type + " run pays its whole population");
+        }
+        List<UUID> employments = new ArrayList<>();
+        List<String> unknown = new ArrayList<>();
+        if (p != null) {
+            if (p.employmentIds() != null) {
+                for (UUID e : p.employmentIds()) {
+                    if (e != null && projections.profile(e).filter(x -> le.equals(x.legalEntityId())).isEmpty()) {
+                        throw ApiException.unprocessable("population-employment-unknown", "Employment " + e
+                                + " is not an employment of the run's legal entity");
+                    }
+                    employments.add(e);
+                }
+            }
+            if (p.employeeNos() != null) {
+                for (String no : p.employeeNos()) {
+                    if (no == null || no.isBlank()) {
+                        continue;
+                    }
+                    projections.employmentByNumber(le, no).ifPresentOrElse(employments::add,
+                            () -> unknown.add(no.strip()));
+                }
+                if (employments.isEmpty() && !unknown.isEmpty()) {
+                    throw ApiException.unprocessable("population-empty", "None of the " + unknown.size()
+                            + " imported employee numbers is an employment of the legal entity");
+                }
+            }
+        }
+        PopulationFilter filter = p == null ? PopulationFilter.NONE : new PopulationFilter(employments,
+                p.orgUnitIds(), p.workerCategoryCodes(), p.employeeCategoryCodes());
+        List<String> codes = null;
+        if (components != null && !components.isEmpty()) {
+            Map<String, ComponentStore.ComponentRow> active = new java.util.HashMap<>();
+            componentStore.components(null, "ACTIVE").forEach(c -> active.put(c.data().code(), c));
+            java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<>();
+            for (String c : components) {
+                if (c == null || c.isBlank()) {
+                    continue;
+                }
+                String code = c.strip().toUpperCase(Locale.ROOT);
+                ComponentStore.ComponentRow row = active.get(code);
+                if (row == null || row.system() || KernelCodes.isKernel(code)) {
+                    throw ApiException.unprocessable("component-not-enabled", "Component " + code + " is not an"
+                            + " ACTIVE component of the catalogue");
+                }
+                if (!List.of(ComponentType.EARNING, ComponentType.ALLOWANCE, ComponentType.DEDUCTION)
+                        .contains(row.data().type())) {
+                    throw ApiException.unprocessable("component-not-enabled", "Component " + code + " is a "
+                            + row.data().type() + "; an off-cycle run pays earnings, allowances and deductions");
+                }
+                set.add(code);
+            }
+            codes = set.isEmpty() ? null : List.copyOf(set);
+        }
+        return new Chosen(filter, codes, List.copyOf(unknown));
+    }
+
+    /**
+     * US-PAY-084: replaces the chosen employees and enabled components of an off-cycle / bonus / correction run that
+     * is not submitted (a calculated run goes back to DRAFT and must be recalculated).
+     */
+    @PayTransactional
+    public PopulationView population(UUID runId, PopulationRequest req, List<String> components) {
+        RunRow run = visible(runId, PayrollPermissions.RUN_UPDATE, true);
+        if (!RunTypes.inputsOnly(run.runType())) {
+            throw ApiException.unprocessable("population-not-allowed", "Only OFFCYCLE, BONUS and CORRECTION runs"
+                    + " choose their employees and components");
+        }
+        if (!RunLifecycle.CALCULABLE.contains(run.status())) {
+            throw ApiException.conflict("run-not-open", "A " + run.status() + " run keeps its population");
+        }
+        if ("SNAPSHOTTING".equals(run.calcPhase()) || "CALCULATING".equals(run.calcPhase())) {
+            throw ApiException.conflict("calculation-running", "The run is being calculated");
+        }
+        Chosen chosen = chosen(run.runType(), run.legalEntityId(), req, components);
+        if (!RunLifecycle.DRAFT.equals(run.status())) {
+            store.toDraft(runId);
+        }
+        store.population(runId, chosen.filter().toMap(), chosen.components());
+        return new PopulationView(view(store.run(runId, false).orElseThrow()), chosen.unknownEmployeeNos());
     }
 
     // ============================================================================================ read
@@ -467,7 +585,17 @@ public class RunService implements PayrollRuns {
                 r.approvedBy(), r.rejectedAt(), r.cancelledAt(), r.cancelReason(), r.paidAt(), r.closedAt(),
                 r.unlockSeq(), r.unlockedAt(), r.finalSettlementId(),
                 new Totals(r.headcount(), r.grossTotal(), r.netTotal(), r.pitTotal(), r.siEeTotal(), r.siErTotal(),
-                        r.employerCostTotal()), att, r.version());
+                        r.employerCostTotal()), att, r.version(), population(r), r.enabledComponents());
+    }
+
+    @SuppressWarnings("unchecked")
+    Map<String, Object> population(RunRow r) {
+        return r.populationFilterJson() == null ? null : support.read(r.populationFilterJson(), Map.class);
+    }
+
+    /** The population filter of the run (none for REGULAR / COMPARISON / FINAL_SETTLEMENT). */
+    PopulationFilter filter(RunRow r) {
+        return PopulationFilter.fromMap(population(r));
     }
 
     static AttendanceView attendance(AttVersion v) {

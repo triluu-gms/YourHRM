@@ -35,6 +35,7 @@ import vn.yourhrm.payroll.internal.domain.calc.PayrollKernel;
 import vn.yourhrm.payroll.internal.domain.calc.PayrollLegalKeys;
 import vn.yourhrm.payroll.internal.domain.component.CanonicalJson;
 import vn.yourhrm.payroll.internal.domain.pit.TaxCodes;
+import vn.yourhrm.payroll.internal.domain.run.PopulationFilter;
 import vn.yourhrm.payroll.internal.domain.run.RunChecks;
 import vn.yourhrm.payroll.internal.domain.run.RunChunks;
 import vn.yourhrm.payroll.internal.domain.run.RunChunks.Member;
@@ -246,8 +247,25 @@ public class RunCalculator {
                     .ifPresent(m -> out.put(m.employmentId(), m));
         } else if (RunTypes.inputsOnly(type)) {
             if (!RunTypes.finalisationOnly(type, run.subtypeCode())) {
-                store.inputPopulation(run.payPeriodId(), run.legalEntityId(), RunTypes.inputRunType(type))
-                        .forEach(m -> out.putIfAbsent(m.employmentId(), m));
+                // US-PAY-084 (P14-01): a run with enabled components pays the chosen employees of the pay group,
+                // otherwise those with variable inputs of the run type
+                if (run.enabledComponents() != null && !run.enabledComponents().isEmpty()) {
+                    store.payGroupPopulation(run.payGroupId(), period.periodStart(), period.periodEnd())
+                            .forEach(m -> out.putIfAbsent(m.employmentId(), m));
+                } else {
+                    store.inputPopulation(run.payPeriodId(), run.legalEntityId(), RunTypes.inputRunType(type))
+                            .forEach(m -> out.putIfAbsent(m.employmentId(), m));
+                }
+                PopulationFilter filter = PopulationFilter.fromMap(run.populationFilterJson() == null ? null
+                        : support.read(run.populationFilterJson(), Map.class));
+                if (!filter.isEmpty()) {
+                    Map<UUID, RunStore.PopulationFacts> facts = store.populationFacts(out.keySet());
+                    out.keySet().removeIf(e -> {
+                        RunStore.PopulationFacts f = facts.get(e);
+                        return f == null || !filter.matches(new PopulationFilter.Facts(e, f.orgUnitId(),
+                                f.workerCategoryCode(), f.employeeCategoryCode()));
+                    });
+                }
             }
             if (RunTypes.consumesPitFinalisation(type, run.subtypeCode())) {
                 store.finalisationPopulation(run.legalEntityId()).forEach(m -> out.putIfAbsent(m.employmentId(), m));
@@ -280,7 +298,8 @@ public class RunCalculator {
                 header.put("leftBeforePeriod", profile.endDate() != null
                         && profile.endDate().isBefore(plan.period().periodStart()));
                 RunScope scope = new RunScope(RunTypes.inputRunType(run.runType()), RunTypes.inputsOnly(run.runType()),
-                        e -> plan.attendance().get(e));
+                        e -> plan.attendance().get(e), run.enabledComponents() == null ? null
+                                : Set.copyOf(run.enabledComponents()));
                 Assembled a = assembler.assemble(profile, plan.period(), null,
                         new PitOptions(run.pitMonthMode(), run.id()), scope);
                 RunSnapshot.Recorder rec = new RunSnapshot.Recorder(a.input());

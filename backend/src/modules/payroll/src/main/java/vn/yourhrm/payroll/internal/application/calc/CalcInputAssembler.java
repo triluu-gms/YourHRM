@@ -92,9 +92,19 @@ public class CalcInputAssembler {
      * run pinned for an employment ({@code null} function = the current one; a {@code null} result = none).
      */
     public record RunScope(String inputRunType, boolean inputsOnly,
-            java.util.function.Function<UUID, ProjectionStore.AttResult> attendance) {
+            java.util.function.Function<UUID, ProjectionStore.AttResult> attendance, Set<String> enabledComponents) {
 
         public static final RunScope SIMULATION = new RunScope("REGULAR", false, null);
+
+        public RunScope(String inputRunType, boolean inputsOnly,
+                java.util.function.Function<UUID, ProjectionStore.AttResult> attendance) {
+            this(inputRunType, inputsOnly, attendance, null);
+        }
+
+        /** US-PAY-084 (P14-01): an inputs-only run that calculates the components it enables. */
+        boolean enables() {
+            return inputsOnly && enabledComponents != null && !enabledComponents.isEmpty();
+        }
     }
 
     /**
@@ -185,8 +195,16 @@ public class CalcInputAssembler {
         // salary versions
         List<SalaryTerms> salaries;
         List<UUID> salaryIds = new ArrayList<>();
+        // the agreed salary formulas of an off-cycle run read (EMP("AGREED_SALARY"), P14-01); never paid there
+        List<SalaryTerms> agreed = new ArrayList<>();
         if (scope.inputsOnly()) {
             salaries = new ArrayList<>();
+            if (scope.enables()) {
+                for (SalaryVersion v : projections.salaries(emp, start, end)) {
+                    salaryIds.add(v.salaryRecordId());
+                    agreed.add(terms(v));
+                }
+            }
         } else if (overrides != null && overrides.salaries() != null) {
             salaries = overrides.salaries();
             notes.add("salary-overridden");
@@ -288,7 +306,8 @@ public class CalcInputAssembler {
         Optional<EmployeeSnapshot> snap = snapshot(emp, end);
         UUID location = snap.map(EmployeeSnapshot::primaryAssignment).map(a -> a.locationId()).orElse(null);
         String region = region(le, location, end);
-        Map<EmployeeAttribute, Object> attrs = attributes(profile, salaries, snap, dependants, residency);
+        Map<EmployeeAttribute, Object> attrs = attributes(profile, agreed.isEmpty() ? salaries : agreed, snap,
+                dependants, residency);
 
         BigDecimal oaOd = profiles.getIfAvailable() == null ? null : profiles.getIfAvailable().asOf(le, end)
                 .map(LegalEntityProfiles.Profile::oaOdRate).map(r -> r.movePointRight(2)).orElse(null);
@@ -309,10 +328,29 @@ public class CalcInputAssembler {
             vis.addAll(overrides.inputs());
         }
         for (VariableInputStore.ActiveInput a : inputs.active(period.id(), emp, scope.inputRunType())) {
+            if (scope.enables() && !scope.enabledComponents().contains(a.componentCode())) {
+                notes.add("input-not-enabled: " + a.componentCode() + " is left for another run");
+                continue;
+            }
             vis.add(new VariableInput(a.componentCode(), a.value(), a.effectiveDate()));
             inputIds.add(a.id());
         }
-        if (scope.inputsOnly()) {
+        if (scope.enables()) {
+            // US-PAY-084: the enabled components are calculated (formula / amount) like structure lines
+            Set<String> paid = new HashSet<>(scope.enabledComponents());
+            vis.forEach(v -> paid.add(v.componentCode()));
+            defs.keySet().retainAll(paid);
+            formulaRefs.keySet().retainAll(paid);
+            for (String code : scope.enabledComponents()) {
+                ComponentDef d = defs.get(code);
+                if (d == null) {
+                    notes.add("enabled-component-not-in-force: " + code);
+                } else if (!d.inStructure()) {
+                    defs.put(code, new ComponentDef(d.code(), d.name(), d.type(), d.method(), d.defaultAmount(),
+                            d.formula(), d.flags(), d.rounding(), d.calcOrder(), d.contractAllowance(), true));
+                }
+            }
+        } else if (scope.inputsOnly()) {
             // only the components the run pays: formulas and fixed amounts of the structure are regular pay
             Set<String> paid = new HashSet<>();
             vis.forEach(v -> paid.add(v.componentCode()));

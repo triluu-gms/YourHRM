@@ -42,7 +42,7 @@ public class RunStore {
             String cancelReason, Instant paidAt, Instant closedAt, int unlockSeq, Instant unlockedAt,
             UUID finalSettlementId, Integer headcount, BigDecimal grossTotal, BigDecimal netTotal, BigDecimal pitTotal,
             BigDecimal siEeTotal, BigDecimal siErTotal, BigDecimal employerCostTotal, Instant createdAt,
-            UUID createdBy, int version) {
+            UUID createdBy, int version, String populationFilterJson, List<String> enabledComponents) {
 
         /** The cut after which People / input changes are "changed inputs" (watermark or the last deferral). */
         public Instant changeCut() {
@@ -55,7 +55,12 @@ public class RunStore {
 
     public record NewRun(String runNo, UUID payGroupId, UUID payPeriodId, UUID legalEntityId, LocalDate periodMonth,
             String runType, String subtypeCode, String pitMonthMode, LocalDate taxMonth, LocalDate paymentDate,
-            UUID finalSettlementId) {
+            UUID finalSettlementId, Map<String, Object> populationFilter, List<String> enabledComponents) {
+    }
+
+    /** What the population filter of an off-cycle run reads of an employment (US-PAY-084). */
+    public record PopulationFacts(UUID employmentId, UUID personId, UUID orgUnitId, String workerCategoryCode,
+            String employeeCategoryCode, String employeeNo) {
     }
 
     /** A mirror row of an attendance version used / held by the run (D1). */
@@ -127,14 +132,59 @@ public class RunStore {
         db.jdbc().sql("""
                         insert into pay.payroll_run (tenant_id, id, run_no, pay_group_id, pay_period_id, legal_entity_id,
                                period_month, run_type, run_subtype_code, pit_month_mode, tax_month, payment_date,
-                               final_settlement_id, created_by, updated_by)
-                        values (:t, :id, :no, :pg, :pp, :le, :pm, :type, :sub, :mode, :tm, :pay, :fs, :u, :u)""")
+                               final_settlement_id, population_filter, enabled_components, created_by, updated_by)
+                        values (:t, :id, :no, :pg, :pp, :le, :pm, :type, :sub, :mode, :tm, :pay, :fs,
+                                cast(:pf as jsonb), cast(:ec as text[]), :u, :u)""")
                 .param("t", tenant()).param("id", id).param("no", r.runNo()).param("pg", r.payGroupId())
                 .param("pp", r.payPeriodId()).param("le", r.legalEntityId()).param("pm", r.periodMonth())
                 .param("type", r.runType()).param("sub", r.subtypeCode()).param("mode", r.pitMonthMode())
                 .param("tm", r.taxMonth()).param("pay", r.paymentDate()).param("fs", r.finalSettlementId())
-                .param("u", user()).update();
+                .param("pf", r.populationFilter() == null ? null : json(r.populationFilter()))
+                .param("ec", textArray(r.enabledComponents())).param("u", user()).update();
         return id;
+    }
+
+    /** US-PAY-084: the chosen employees and enabled components of an off-cycle run (DRAFT only). */
+    public void population(UUID id, Map<String, Object> populationFilter, List<String> enabledComponents) {
+        db.jdbc().sql("""
+                        update pay.payroll_run
+                           set population_filter = cast(:pf as jsonb), enabled_components = cast(:ec as text[]),
+                               updated_by = :u, version = version + 1
+                         where tenant_id = :t and id = :id and status = 'DRAFT'""")
+                .param("pf", populationFilter == null ? null : json(populationFilter))
+                .param("ec", textArray(enabledComponents)).param("u", user()).param("t", tenant()).param("id", id)
+                .update();
+    }
+
+    /** Facts of the employments for the population filter (US-PAY-084). */
+    public Map<UUID, PopulationFacts> populationFacts(Collection<UUID> employments) {
+        Map<UUID, PopulationFacts> out = new LinkedHashMap<>();
+        if (employments.isEmpty()) {
+            return out;
+        }
+        db.jdbc().sql("""
+                        select employment_id, person_id, org_unit_id, worker_category_code, employee_category_code,
+                               employee_no
+                          from pay.employee_pay_profile where tenant_id = :t and employment_id in (:e)""")
+                .param("t", tenant()).param("e", employments)
+                .query((rs, n) -> out.put(rs.getObject(1, UUID.class), new PopulationFacts(rs.getObject(1, UUID.class),
+                        rs.getObject(2, UUID.class), rs.getObject(3, UUID.class), rs.getString(4), rs.getString(5),
+                        rs.getString(6))))
+                .list();
+        return out;
+    }
+
+    /** A Postgres text[] literal (null for null); codes are plain identifiers, quoted for safety. */
+    static String textArray(List<String> values) {
+        if (values == null) {
+            return null;
+        }
+        StringBuilder b = new StringBuilder("{");
+        for (int i = 0; i < values.size(); i++) {
+            String v = values.get(i).replace("\\", "\\\\").replace("\"", "\\\"");
+            b.append(i == 0 ? "" : ",").append('"').append(v).append('"');
+        }
+        return b.append('}').toString();
     }
 
     public int countRuns(UUID payPeriodId, String runType) {
@@ -1055,7 +1105,19 @@ public class RunStore {
                 rs.getBigDecimal("gross_total"), rs.getBigDecimal("net_total"), rs.getBigDecimal("pit_total"),
                 rs.getBigDecimal("si_ee_total"), rs.getBigDecimal("si_er_total"),
                 rs.getBigDecimal("employer_cost_total"), instant(rs, "created_at"),
-                rs.getObject("created_by", UUID.class), rs.getInt("version"));
+                rs.getObject("created_by", UUID.class), rs.getInt("version"), rs.getString("population_filter"),
+                textList(rs.getArray("enabled_components")));
+    }
+
+    static List<String> textList(java.sql.Array a) throws SQLException {
+        if (a == null) {
+            return null;
+        }
+        List<String> out = new ArrayList<>();
+        for (Object v : (Object[]) a.getArray()) {
+            out.add(String.valueOf(v));
+        }
+        return out;
     }
 
     static AttVersion att(ResultSet rs, int n) throws SQLException {

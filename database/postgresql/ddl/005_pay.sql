@@ -99,6 +99,10 @@
 -- v0.10 (2026-12-03): payroll configuration gaps (EP-PAY-02/03/05/06/11).
 --   pay_group_rule.employee_category_code (P8-01); employee_pay_profile.employee_category_code,
 --   location_id (rule criteria, US-PAY-021).
+-- v0.11 (2026-12-03): off-cycle, retro and final settlement (EP-PAY-08, US-PAY-053/084..088).
+--   payroll_run.population_filter is Phase 1 for OFFCYCLE / BONUS / CORRECTION runs (the chosen
+--   employees, US-PAY-084; still P2 for REGULAR, BR-PAY-073); payroll_run.enabled_components: the
+--   components an off-cycle / bonus run calculates (decision P14-01).
 -- =============================================================================
 
 \set ON_ERROR_STOP on
@@ -1129,7 +1133,8 @@ CREATE TABLE pay.payroll_run (
   tax_month              sys.month_date NOT NULL,             -- month whose PIT the run contributes to
   payment_date           date,
   currency_code          sys.currency_code NOT NULL DEFAULT 'VND',
-  population_filter      jsonb,                               -- subset / single employee -- P2 (BR-PAY-073); NULL = whole pay group
+  population_filter      jsonb,                               -- OFFCYCLE/BONUS/CORRECTION: chosen employees (US-PAY-084, P14-01); REGULAR subsets P2 (BR-PAY-073)
+  enabled_components     text[],                              -- OFFCYCLE/BONUS/CORRECTION: component codes the run calculates (P14-01); NULL = only the variable inputs
   -- reproducibility stamps (ADR-0029 §3)
   config_snapshot_id     uuid,                                -- M6: shared, deduplicated config
   legal_pack_id          uuid,                                -- soft saas
@@ -1215,6 +1220,9 @@ CREATE TABLE pay.payroll_run (
   CONSTRAINT payroll_run_approved_ck CHECK (status NOT IN ('APPROVED','PAID','CLOSED','REVERSED') OR approved_at IS NOT NULL),
   CONSTRAINT payroll_run_paid_ck CHECK (status NOT IN ('PAID','CLOSED') OR paid_at IS NOT NULL),
   CONSTRAINT payroll_run_settlement_ck CHECK (run_type <> 'FINAL_SETTLEMENT' OR final_settlement_id IS NOT NULL),
+  CONSTRAINT payroll_run_population_ck CHECK ((population_filter IS NULL AND enabled_components IS NULL)
+    OR run_type IN ('OFFCYCLE','BONUS','CORRECTION')),
+  CONSTRAINT payroll_run_population_type_ck CHECK (population_filter IS NULL OR jsonb_typeof(population_filter) = 'object'),
   CONSTRAINT payroll_run_stale_ck CHECK (NOT is_stale OR stale_reason IS NOT NULL),
   CONSTRAINT payroll_run_chunks_ck CHECK (chunks_done >= 0 AND (chunk_count IS NULL OR chunks_done <= chunk_count))
 );
