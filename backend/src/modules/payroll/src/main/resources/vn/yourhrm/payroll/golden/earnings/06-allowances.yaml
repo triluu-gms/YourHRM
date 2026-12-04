@@ -335,18 +335,54 @@ scenarios:
 
   - id: ERN-070
     title: "Housing benefit taxable at most 15% of the other taxable income"
-    status: pending
     refs:
       - BR-PAY-003
-      - "[verify-legal] TT 111/2013 art. 2.2.đ.1: housing paid by the employer is taxable up to 15% of the taxable income excluding it"
+      - "[verify-legal] TT 111/2013 art. 2.2.đ.9: housing paid by the employer is taxable up to 15% of the taxable income excluding it (PIT.HOUSING.TAXABLE_MAX_PCT)"
     tags: [ALLOWANCE, HOUSING]
-    note: "The kernel has no housing 15% rule yet (BR-PAY-003 lists it; no component flag models it)."
+    note: "Decision P20-06: housing is split last, on the other components' taxable parts."
     derivation: |
       other taxable income 20,000,000; 15% = 3,000,000; housing 5,000,000 -> taxable 3,000,000, not taxed 2,000,000; taxable income 23,000,000
     input:
       salaries: [{basis: GROSS, base: 20000000}]
-      components: [{code: HOUSING, amount: 5000000}]
+      components: [{code: HOUSING, pit: {treatment: PARTIAL_EXEMPT, capKey: PIT.HOUSING.TAXABLE_MAX_PCT}, amount: 5000000}]
     expect:
       taxable: {HOUSING: 3000000}
       exempt: {HOUSING: 2000000}
       totals: {taxableIncome: 23000000}
+
+  - id: ERN-072
+    title: "Housing benefit under 15% of the other taxable income: taxed in full"
+    refs:
+      - BR-PAY-003
+      - "[verify-legal] TT 111/2013 art. 2.2.đ.9: housing paid by the employer is taxable up to 15% of the taxable income excluding it (PIT.HOUSING.TAXABLE_MAX_PCT)"
+    tags: [ALLOWANCE, HOUSING]
+    derivation: |
+      other taxable income 20,000,000; 15% = 3,000,000; housing 2,000,000 <= 3,000,000 -> taxable 2,000,000, exempt 0; taxable income 22,000,000
+    input:
+      salaries: [{basis: GROSS, base: 20000000}]
+      components: [{code: HOUSING, pit: {treatment: PARTIAL_EXEMPT, capKey: PIT.HOUSING.TAXABLE_MAX_PCT}, amount: 2000000}]
+    expect:
+      taxable: {HOUSING: 2000000}
+      exempt: {HOUSING: 0}
+      totals: {taxableIncome: 22000000}
+
+  - id: ERN-073
+    title: "Housing benefit with a capped meal allowance: the 15% is taken after the meal exemption"
+    refs:
+      - BR-PAY-003
+      - "[verify-legal] TT 111/2013 art. 2.2.đ.9: housing paid by the employer is taxable up to 15% of the taxable income excluding it (PIT.HOUSING.TAXABLE_MAX_PCT)"
+    tags: [ALLOWANCE, HOUSING]
+    derivation: |
+      meal 1,000,000, exempt up to 730,000 -> taxable 270,000
+      other taxable income 20,000,000 + 270,000 = 20,270,000; 15% = 3,040,500
+      housing 5,000,000 -> taxable 3,040,500, exempt 1,959,500
+      taxable income 20,000,000 + 270,000 + 3,040,500 = 23,310,500
+    input:
+      salaries: [{basis: GROSS, base: 20000000}]
+      components:
+        - {code: MEAL, pit: {treatment: PARTIAL_EXEMPT, capKey: PIT.EXEMPT.MEAL_MONTHLY, capPeriod: MONTH}, amount: 1000000}
+        - {code: HOUSING, pit: {treatment: PARTIAL_EXEMPT, capKey: PIT.HOUSING.TAXABLE_MAX_PCT}, amount: 5000000}
+    expect:
+      taxable: {MEAL: 270000, HOUSING: 3040500}
+      exempt: {MEAL: 730000, HOUSING: 1959500}
+      totals: {taxableIncome: 23310500}

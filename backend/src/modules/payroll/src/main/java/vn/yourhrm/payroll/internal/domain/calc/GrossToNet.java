@@ -32,6 +32,9 @@ import vn.yourhrm.payroll.internal.domain.component.RoundingRule;
 import vn.yourhrm.payroll.internal.domain.component.TreatmentFlags;
 import vn.yourhrm.payroll.internal.domain.formula.ComponentGraph;
 import vn.yourhrm.payroll.internal.domain.formula.PayrollFunctions;
+import vn.yourhrm.payroll.internal.domain.pit.PitCapKeys;
+import vn.yourhrm.payroll.internal.domain.pit.PitExemption;
+import vn.yourhrm.payroll.internal.domain.pit.PitSplitter;
 import vn.yourhrm.shared.expression.Dependency;
 import vn.yourhrm.shared.expression.EvaluationException;
 
@@ -573,6 +576,17 @@ final class GrossToNet {
                 byCode.computeIfAbsent(l.code(), c -> new ArrayList<>()).add(i);
             }
         }
+        // the housing rule (cap key = a maximum taxable share of the other taxable income) runs last, on the other
+        // components' taxable parts after their own exemptions (TT 111/2013 art. 2.2.đ.9; decision P20-06)
+        Map<String, List<Integer>> housing = new LinkedHashMap<>();
+        byCode.entrySet().removeIf(e -> {
+            String key = in.components().get(e.getKey()).flags().pit().capParamKey();
+            if (PitCapKeys.isTaxableShareKey(key)) {
+                housing.put(e.getKey(), e.getValue());
+                return true;
+            }
+            return false;
+        });
         for (Map.Entry<String, List<Integer>> e : byCode.entrySet()) {
             ComponentDef d = in.components().get(e.getKey());
             TreatmentFlags.Pit pit = d.flags().pit();
@@ -601,6 +615,53 @@ final class GrossToNet {
                 Line l = lines.get(idx.get(k));
                 BigDecimal ex = k == idx.size() - 1 ? left
                         : exemptTotal.multiply(l.amount()).divide(total, 0, RoundingMode.HALF_UP);
+                left = left.subtract(ex);
+                lines.set(idx.get(k), new Line(l.code(), l.name(), l.kind(), l.detail(), l.segmentFrom(),
+                        l.segmentTo(), l.quantity(), l.rate(), l.amountUnrounded(), l.amount(),
+                        l.amount().subtract(ex), ex));
+            }
+        }
+        if (!housing.isEmpty()) {
+            applyHousing(housing);
+        }
+    }
+
+    /**
+     * Housing paid by the employer (TT 111/2013 art. 2.2.đ.9, decision P20-06): taxable at most {@code pct}% (LPS
+     * {@code PIT.HOUSING.TAXABLE_MAX_PCT}, example 15 [verify-legal]) of the other taxable income of the run, housing
+     * excluded; the rest is exempt. The same split as the preview ({@link PitSplitter}). With several runs in a month
+     * the share is taken on this run's income alone (warning).
+     */
+    private void applyHousing(Map<String, List<Integer>> housing) {
+        Set<Integer> housingLines = new java.util.HashSet<>();
+        housing.values().forEach(housingLines::addAll);
+        BigDecimal other = BigDecimal.ZERO;
+        for (int i = 0; i < lines.size(); i++) {
+            Line l = lines.get(i);
+            if (!housingLines.contains(i) && l.taxable() != null) {
+                other = other.add(l.taxable());
+            }
+        }
+        other = other.max(BigDecimal.ZERO);
+        if (in.pit() != null && in.pit().prior() != null && in.pit().prior().runs() > 0) {
+            warn("pit-housing-run-only", "WARNING", "The housing taxable share is taken on this run's income alone"
+                    + " (earlier runs of the month are not combined)");
+        }
+        for (Map.Entry<String, List<Integer>> e : housing.entrySet()) {
+            ComponentDef d = in.components().get(e.getKey());
+            BigDecimal pct = legal.decimal(d.flags().pit().capParamKey(), in.period().start());
+            List<Integer> idx = e.getValue();
+            BigDecimal total = idx.stream().map(i -> lines.get(i).amount()).reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (total.signum() <= 0) {
+                continue;
+            }
+            BigDecimal exemptTotal = PitSplitter.split(new PitExemption.TaxableShareOfOtherIncome(pct), total, null,
+                    other).exempt();
+            BigDecimal left = exemptTotal;
+            for (int k = 0; k < idx.size(); k++) {
+                Line l = lines.get(idx.get(k));
+                BigDecimal ex = k == idx.size() - 1 ? left
+                        : exemptTotal.multiply(l.amount()).divide(total, PitSplitter.SCALE, RoundingMode.HALF_UP);
                 left = left.subtract(ex);
                 lines.set(idx.get(k), new Line(l.code(), l.name(), l.kind(), l.detail(), l.segmentFrom(),
                         l.segmentTo(), l.quantity(), l.rate(), l.amountUnrounded(), l.amount(),
