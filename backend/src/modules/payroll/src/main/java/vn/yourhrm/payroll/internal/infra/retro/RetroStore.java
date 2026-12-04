@@ -118,6 +118,17 @@ public class RetroStore {
                 .query((rs, n) -> origin(rs)).list();
     }
 
+    /** The origin runs of an employment whose periods overlap {@code [from, to]} (to null = open). */
+    public List<Origin> originsOverlapping(UUID employment, LocalDate from, LocalDate to) {
+        return db.jdbc().sql(ORIGIN + """
+                        select o.* from origin o
+                         where o.period_end >= :from and (cast(:to as date) is null or o.period_start <= cast(:to as date))
+                         order by o.period_start
+                        """)
+                .param("t", tenant()).param("le", null).param("emp", employment).param("from", from)
+                .param("to", to).query((rs, n) -> origin(rs)).list();
+    }
+
     /** The origin run of an employment whose period contains {@code day}. */
     public Optional<Origin> originAt(UUID employment, LocalDate day) {
         return db.jdbc().sql(ORIGIN + "select o.* from origin o where :d between o.period_start and o.period_end")

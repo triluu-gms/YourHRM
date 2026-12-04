@@ -118,6 +118,15 @@ public class RetroService {
         return any;
     }
 
+    /** US-PAY-053: a suspension (CONTRACT) or temporary transfer (TRANSFER) reaching back into paid periods. */
+    public boolean interruptionChanged(UUID employment, LocalDate from, LocalDate to, String cause, String ref) {
+        boolean any = false;
+        for (Origin o : store.originsOverlapping(employment, from, to)) {
+            any |= store.record(new Detection(o, cause, ref, Map.of("from", from.toString()))).isPresent();
+        }
+        return any;
+    }
+
     /** T&amp;A retro delta lines of a locked period (paid from the target result's RETRO lines). */
     public boolean attendanceRetro(UUID employment, LocalDate originalPeriodStart, UUID targetResultId,
             UUID originalResultId, int items) {

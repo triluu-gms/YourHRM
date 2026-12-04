@@ -147,6 +147,9 @@ final class GrossToNet {
             }
             netScopeBaseEarnings = netScopeBaseEarnings.add(seg.baseEarnings);
         }
+        if (mode == Mode.FULL && !in.interruptions().isEmpty()) {
+            interruptions(slices); // US-PAY-053
+        }
         applyPartialExemptions();
         if (mode == Mode.FULL) {
             minimumWage(slices, std);
@@ -663,13 +666,13 @@ final class GrossToNet {
             long employed = slices.stream().mapToLong(sl -> Segmenter.workingDays(in.period(), sl.from(), sl.to()))
                     .sum();
             nonWork = BigDecimal.valueOf(Segmenter.workingDays(in.period(), in.period().start(), in.period().end())
-                    - employed);
+                    - employed).add(BigDecimal.valueOf(suspendedDays));
         } else if (in.attendance().stream().anyMatch(a -> "SI_NONWORK_DAYS".equals(a.category()))) {
             nonWork = slices.stream().map(s -> Segmenter.sum(s.attendance(), "SI_NONWORK_DAYS"))
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
         } else {
             nonWork = slices.stream().map(s -> s.unpaidDays().add(s.siLeaveDays()))
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+                    .reduce(BigDecimal.ZERO, BigDecimal::add).add(BigDecimal.valueOf(suspendedDays));
         }
         BigDecimal threshold = legal.decimal(PayrollLegalKeys.INSURANCE_EXEMPT_NONWORK_DAYS, asOf);
         String status = "CONTRIBUTE";
@@ -1029,6 +1032,93 @@ final class GrossToNet {
     private BigDecimal sum(List<String> kinds) {
         return lines.stream().filter(l -> kinds.contains(l.kind())).map(Line::amount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** Working days of the period under a contract suspension (US-PAY-053): days without work for SI. */
+    private long suspendedDays;
+
+    /**
+     * US-PAY-053 (decision P14-06): per working day of the employment, a suspension takes away the day's share of the
+     * monthly salary (no timesheet) and a temporary transfer tops it up to the protected wage. The day's share is
+     * {@code monthly / working days of the period}, as the standard days are spread when there is no timesheet.
+     */
+    private void interruptions(List<Slice> slices) {
+        CalcInput.Period p = in.period();
+        long periodWorking = Segmenter.workingDays(p, p.start(), p.end());
+        if (periodWorking <= 0) {
+            return;
+        }
+        BigDecimal perDay = BigDecimal.valueOf(periodWorking);
+        BigDecimal unpaid = BigDecimal.ZERO;
+        BigDecimal topUp = BigDecimal.ZERO;
+        long protectedDays = 0;
+        LocalDate suspFrom = null;
+        LocalDate suspTo = null;
+        LocalDate protFrom = null;
+        LocalDate protTo = null;
+        boolean timesheet = !in.attendance().isEmpty();
+        for (Slice s : slices) {
+            SalaryTerms t = s.salary();
+            if (t == null || !"MONTHLY".equals(t.salaryKind())) {
+                continue;
+            }
+            BigDecimal base = probation(t, t.base());
+            for (LocalDate d = s.from(); !d.isAfter(s.to()); d = d.plusDays(1)) {
+                if (p.workingDay() != null && !p.workingDay().test(d)) {
+                    continue;
+                }
+                final LocalDate day = d;
+                boolean suspended = in.interruptions().stream()
+                        .anyMatch(i -> "SUSPENSION".equals(i.kind()) && i.covers(day));
+                if (suspended) {
+                    suspendedDays++;
+                    if (!timesheet) {
+                        unpaid = unpaid.add(base.divide(perDay, SCALE, RoundingMode.HALF_UP));
+                    }
+                    suspFrom = suspFrom == null ? d : suspFrom;
+                    suspTo = d;
+                    continue;
+                }
+                for (CalcInput.Interruption i : in.interruptions()) {
+                    if (!"TEMP_TRANSFER".equals(i.kind()) || !i.covers(d) || i.previousWage() == null) {
+                        continue;
+                    }
+                    BigDecimal floor;
+                    if (i.protectedUntil() != null && !d.isAfter(i.protectedUntil())) {
+                        floor = i.previousWage();
+                    } else {
+                        floor = i.floorPct() == null ? BigDecimal.ZERO
+                                : i.previousWage().multiply(i.floorPct()).divide(HUNDRED, SCALE, RoundingMode.HALF_UP);
+                        if (i.notBelowMinimum()) {
+                            Optional<BigDecimal> min = regionalMinimum(PayrollLegalKeys.MIN_WAGE_MONTHLY, d);
+                            if (min.isPresent()) {
+                                floor = floor.max(min.get());
+                            }
+                        }
+                    }
+                    BigDecimal gap = floor.subtract(base);
+                    if (gap.signum() > 0) {
+                        topUp = topUp.add(gap.divide(perDay, SCALE, RoundingMode.HALF_UP));
+                        protectedDays++;
+                        protFrom = protFrom == null ? d : protFrom;
+                        protTo = d;
+                    }
+                    break;
+                }
+            }
+        }
+        if (unpaid.signum() > 0) {
+            BigDecimal amount = rounded(unpaid).negate();
+            add(new Line(KernelCodes.SUSPENSION_UNPAID, "Tạm hoãn hợp đồng lao động", "EARNING", "SUSPENSION",
+                    suspFrom, suspTo, BigDecimal.valueOf(suspendedDays), null, unpaid.negate(), amount, amount,
+                    null));
+        }
+        if (topUp.signum() > 0) {
+            BigDecimal amount = rounded(topUp);
+            add(new Line(KernelCodes.WAGE_PROTECTION, "Bảo đảm tiền lương khi chuyển làm công việc khác", "EARNING",
+                    "TEMP_TRANSFER", protFrom, protTo, BigDecimal.valueOf(protectedDays), null, topUp, amount, amount,
+                    null));
+        }
     }
 
     /** The line of an adjustment, dated by its own period (the origin period of a retro delta). */

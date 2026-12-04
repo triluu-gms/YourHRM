@@ -385,11 +385,63 @@ public class CalcInputAssembler {
         CalcInput in = new CalcInput(p, employee, salaries, att, vis, defs, legal, lookupSource(),
                 new CalcInput.Settings(ot, deductionOrder(le, end), netPayRounding(le, end)), pitContext,
                 deductions);
+        if (!scope.inputsOnly()) {
+            List<CalcInput.Interruption> interruptions = interruptions(le, emp, start, end, notes);
+            if (!interruptions.isEmpty()) {
+                in = in.withInterruptions(interruptions);
+            }
+        }
         return new Assembled(in, le, resultId, resultVersion, salaryIds, notes, formulaRefs, inputIds,
                 insuranceKnown);
     }
 
     // ------------------------------------------------------------------------------------------ parts
+
+    static final String TRANSFER_PREVIOUS_WAGE_DAYS = "assignment.temp_transfer.previous_wage_working_days";
+    static final String TRANSFER_WAGE_FLOOR_PCT = "assignment.temp_transfer.wage_floor_pct";
+
+    /**
+     * US-PAY-053 (decision P14-06): the suspensions and temporary transfers of the period; a transfer carries the wage
+     * before it and the last day paid at that wage (its first N working days of the legal entity). The protection
+     * values come with People's event, else from the legal parameters People reads [verify-legal].
+     */
+    private List<CalcInput.Interruption> interruptions(UUID le, UUID emp, LocalDate start, LocalDate end,
+            List<String> notes) {
+        List<CalcInput.Interruption> out = new ArrayList<>();
+        for (ProjectionStore.Interruption i : projections.interruptions(emp, start, end)) {
+            if ("SUSPENSION".equals(i.kind())) {
+                out.add(new CalcInput.Interruption("SUSPENSION", i.validFrom(), i.validTo(), null, null, null, false));
+                continue;
+            }
+            LocalDate before = i.validFrom().minusDays(1);
+            List<SalaryVersion> prev = projections.salaries(emp, before, before);
+            if (prev.isEmpty()) {
+                notes.add("temp-transfer-previous-wage-unknown");
+                continue;
+            }
+            Integer days = i.previousWageWorkingDays() != null ? i.previousWageWorkingDays()
+                    : legal(le, TRANSFER_PREVIOUS_WAGE_DAYS, i.validFrom()).map(CalcInputAssembler::decimal)
+                            .map(BigDecimal::intValue).orElse(null);
+            BigDecimal pct = i.wageFloorPct() != null ? i.wageFloorPct()
+                    : legal(le, TRANSFER_WAGE_FLOOR_PCT, i.validFrom()).map(CalcInputAssembler::decimal).orElse(null);
+            LocalDate protectedUntil = null;
+            if (days != null && days > 0) {
+                var wd = workingDays.between(le, i.validFrom(), i.validFrom().plusDays(days * 3L + 31));
+                LocalDate d = i.validFrom().minusDays(1);
+                int counted = 0;
+                while (counted < days) {
+                    d = d.plusDays(1);
+                    if (wd.isWorkingDay(d)) {
+                        counted++;
+                    }
+                }
+                protectedUntil = d;
+            }
+            out.add(new CalcInput.Interruption("TEMP_TRANSFER", i.validFrom(), i.validTo(),
+                    prev.getLast().baseSalaryAmount(), protectedUntil, pct, i.notBelowRegionalMinimum()));
+        }
+        return out;
+    }
 
     /**
      * The PIT context (US-PAY-068..072): earlier runs of the tax month and its opening balances, the employments of

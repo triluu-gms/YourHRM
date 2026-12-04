@@ -529,7 +529,7 @@ public class RunCalculator {
     private static Map<String, String> systemComponents() {
         Map<String, String> m = new LinkedHashMap<>();
         for (String c : List.of(KernelCodes.BASE_SALARY, KernelCodes.LEAVE_PAY, KernelCodes.OT_PAY,
-                KernelCodes.NIGHT_PAY)) {
+                KernelCodes.NIGHT_PAY, KernelCodes.SUSPENSION_UNPAID, KernelCodes.WAGE_PROTECTION)) {
             m.put(c, "EARNING");
         }
         for (String c : List.of(KernelCodes.UNPAID_DEDUCTION, KernelCodes.SI_LEAVE_DAYS,

@@ -125,7 +125,8 @@ public final class RunSnapshot {
             CalcInput.Period p = in.period();
             this.recording = new CalcInput(new CalcInput.Period(p.start(), p.end(), p.stdDays(), p.stdHours(), working,
                     p.legalChanges()), in.employee(), in.salaries(), in.attendance(), in.inputs(), in.components(),
-                    legalSource, lookupSource, in.settings(), in.pit(), in.deductions(), in.adjustments());
+                    legalSource, lookupSource, in.settings(), in.pit(), in.deductions(), in.adjustments(),
+                    in.interruptions());
         }
 
         /** The input to calculate the recording pass with. */
@@ -288,6 +289,21 @@ public final class RunSnapshot {
                 x.put("amount", a.amount());
                 x.put("taxable", a.taxable());
                 x.put("exempt", a.exempt());
+                return (Object) x;
+            }).toList());
+        }
+
+        // contract suspensions and temporary transfers (US-PAY-053); omitted when none
+        if (!in.interruptions().isEmpty()) {
+            m.put("interruptions", in.interruptions().stream().map(i -> {
+                Map<String, Object> x = new LinkedHashMap<>();
+                x.put("kind", i.kind());
+                x.put("from", i.from());
+                x.put("to", i.to());
+                x.put("previousWage", i.previousWage());
+                x.put("protectedUntil", i.protectedUntil());
+                x.put("floorPct", i.floorPct());
+                x.put("notBelowMinimum", i.notBelowMinimum());
                 return (Object) x;
             }).toList());
         }
@@ -509,8 +525,14 @@ public final class RunSnapshot {
                     x.get("to") == null ? null : LocalDate.parse(x.get("to").toString()), dec(x.get("amount")),
                     dec(x.get("taxable")), dec(x.get("exempt")));
         }).toList();
+        List<CalcInput.Interruption> interruptions = list(m.get("interruptions")).stream().map(o -> {
+            Map<String, Object> x = map(o);
+            return new CalcInput.Interruption(str(x.get("kind")), date(x.get("from")), date(x.get("to")),
+                    dec(x.get("previousWage")), date(x.get("protectedUntil")), dec(x.get("floorPct")),
+                    bool(x.get("notBelowMinimum")));
+        }).toList();
         return new CalcInput(p, emp, salaries, att, inputs, comps, legalSource, lookups,
-                new CalcInput.Settings(ot, order, netRounding), pit, deductions, adjustments);
+                new CalcInput.Settings(ot, order, netRounding), pit, deductions, adjustments, interruptions);
     }
 
     private static ComponentDef component(Map<String, Object> x, FormulaCompiler compiler) {

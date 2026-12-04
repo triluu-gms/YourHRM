@@ -16,6 +16,7 @@ import vn.yourhrm.people.api.ContractEvents.ContractChanged;
 import vn.yourhrm.people.api.EmploymentEvents.EmployeeHired;
 import vn.yourhrm.people.api.EmploymentEvents.HireCancelled;
 import vn.yourhrm.people.api.EmploymentEvents.InsuranceParticipationChanged;
+import vn.yourhrm.people.api.AssignmentEvents.TemporaryTransferChanged;
 import vn.yourhrm.people.api.EmploymentEvents.PrimaryEmploymentChanged;
 import vn.yourhrm.people.api.FamilyEvents;
 import vn.yourhrm.people.api.FamilyEvents.DependantChanged;
@@ -86,8 +87,41 @@ class PeopleListener {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     void on(ContractChanged e) {
-        receive(e, id -> e.contractTypeCode() != null
-                && store.setContract(e.employmentId(), e.contractTypeCode(), e.startDate(), e.endDate(), id));
+        receive(e, id -> {
+            boolean applied = false;
+            // US-PAY-053: suspensions stop the pay and the SI of their days
+            if ("SUSPENDED".equals(e.subtype())) {
+                java.util.UUID source = e.suspensionId() != null ? e.suspensionId() : id;
+                store.upsertInterruption(new ProjectionStore.Interruption(source, e.employmentId(), "SUSPENSION",
+                        e.effectiveDate(), e.suspendedUntil(), null, null, false), e.suspensionReasonCode(), id);
+                applied = true;
+            } else if ("RESUMED".equals(e.subtype())) {
+                applied = store.endInterruption(e.suspensionId(), e.employmentId(), "SUSPENSION",
+                        e.effectiveDate().minusDays(1), id) != null;
+            }
+            if (e.contractTypeCode() != null) {
+                applied |= store.setContract(e.employmentId(), e.contractTypeCode(), e.startDate(), e.endDate(), id);
+            }
+            return applied;
+        });
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    void on(TemporaryTransferChanged e) {
+        receive(e, id -> switch (e.status()) {
+            case "STARTED" -> {
+                var w = e.wageProtection();
+                store.upsertInterruption(new ProjectionStore.Interruption(e.assignmentId(), e.employmentId(),
+                        "TEMP_TRANSFER", e.startDate(), e.endDate(), w == null ? null : w.previousWageWorkingDays(),
+                        w == null ? null : w.newWageMinPctOfPrevious(), w != null && w.notBelowRegionalMinimum()),
+                        null, id);
+                yield true;
+            }
+            case "ENDED" -> store.endInterruption(e.assignmentId(), e.employmentId(), "TEMP_TRANSFER",
+                    e.effectiveDate().minusDays(1), id) != null;
+            case "CANCELLED" -> store.deleteInterruption(e.assignmentId());
+            default -> false;
+        });
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)

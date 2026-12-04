@@ -109,6 +109,8 @@
 --   final_settlement.separation_type, initiated_by, notice_shortfall_days, statement_language: the
 --   final settlement run of a leaver (US-PAY-087, P14-04); final_settlement.service_periods,
 --   severance_years: the severance / job-loss computation (US-PAY-088, P14-05).
+--   pay.ext_hr_work_interruption: contract suspensions and temporary transfers with wage protection
+--   (US-PAY-053, P14-06; projection: RLS, grants, no touch / audit).
 -- =============================================================================
 
 \set ON_ERROR_STOP on
@@ -970,6 +972,32 @@ CREATE TABLE pay.ext_hr_presence_period (
 );
 CREATE INDEX ext_hr_presence_period_person_ix ON pay.ext_hr_presence_period (tenant_id, person_id, entry_date);
 COMMENT ON TABLE pay.ext_hr_presence_period IS 'pii:P2 travel dates (entry/exit VN), projection of hr.vn_presence_period';
+
+-- v0.11 Contract suspensions and temporary transfers of an employment (US-PAY-053, decision P14-06):
+-- People's ContractChanged(SUSPENDED / RESUMED) and TemporaryTransferChanged. A suspension stops the pay
+-- and the SI of its days; a temporary transfer carries the wage protection People decided
+-- (previous wage for previous_wage_working_days, then at least wage_floor_pct of it and the regional
+-- minimum) [verify-legal].
+CREATE TABLE pay.ext_hr_work_interruption (
+  tenant_id                 uuid NOT NULL,
+  id                        uuid NOT NULL DEFAULT sys.uuid_v7(),
+  source_id                 uuid NOT NULL,                    -- hr suspension id / temporary-transfer assignment id (soft)
+  employment_id             uuid NOT NULL,                    -- soft hr
+  kind                      text NOT NULL,                    -- SUSPENSION | TEMP_TRANSFER
+  valid_from                date NOT NULL,
+  valid_to                  date,                             -- inclusive; NULL = open
+  reason_code               text,
+  previous_wage_working_days int,                             -- TEMP_TRANSFER: days at the previous wage
+  wage_floor_pct            numeric(5,2),                     -- TEMP_TRANSFER: new wage >= this % of the previous wage
+  not_below_regional_minimum boolean NOT NULL DEFAULT false,
+  source_event_id           uuid,
+  synced_at                 timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT ext_hr_work_interruption_pk PRIMARY KEY (tenant_id, id),
+  CONSTRAINT ext_hr_work_interruption_uq UNIQUE (tenant_id, source_id),
+  CONSTRAINT ext_hr_work_interruption_kind_ck CHECK (kind IN ('SUSPENSION','TEMP_TRANSFER')),
+  CONSTRAINT ext_hr_work_interruption_dates_ck CHECK (valid_to IS NULL OR valid_to >= valid_from)
+);
+CREATE INDEX ext_hr_work_interruption_emp_ix ON pay.ext_hr_work_interruption (tenant_id, employment_id, valid_from);
 
 -- Residency check (BR-PAY-065, 183-day test; recommendation to HR, People decides).
 -- One current row per employment x tax year while OPEN / NO_ACTION; a SENT / ACCEPTED /
@@ -3032,6 +3060,7 @@ BEGIN
     'pay.lookup_table','pay.lookup_table_version','pay.lookup_row',
     'pay.employee_pay_profile','pay.ext_hr_salary','pay.ext_hr_bank_split','pay.ext_hr_dependant_count',
     'pay.ext_hr_dependant_claim','pay.ext_hr_insurance_participation','pay.ext_hr_presence_period',
+    'pay.ext_hr_work_interruption',
     'pay.ext_att_result','pay.residency_check',
     'pay.input_batch','pay.variable_input',
     'pay.run_config_snapshot','pay.payroll_run','pay.run_attendance_version','pay.run_input_snapshot',
@@ -3217,6 +3246,7 @@ GRANT SELECT, INSERT, UPDATE ON
   pay.lookup_table, pay.lookup_table_version,
   pay.employee_pay_profile, pay.ext_hr_salary, pay.ext_hr_bank_split, pay.ext_hr_dependant_count,
   pay.ext_hr_dependant_claim, pay.ext_hr_insurance_participation, pay.ext_hr_presence_period,
+  pay.ext_hr_work_interruption,
   pay.ext_att_result, pay.residency_check,
   pay.input_batch, pay.variable_input,
   pay.payroll_run, pay.run_attendance_version, pay.run_employee, pay.result_line, pay.run_unlock_request,
@@ -3253,7 +3283,7 @@ GRANT DELETE ON
   pay.pay_period,
   pay.pay_group_rule, pay.pay_group_assignment, pay.structure_line, pay.variable_input, pay.input_batch,
   pay.ext_hr_salary, pay.ext_hr_bank_split, pay.ext_hr_dependant_count, pay.ext_hr_insurance_participation,
-  pay.ext_hr_dependant_claim, pay.ext_hr_presence_period, pay.ext_att_result, pay.formula_version, pay.component_version, pay.lookup_table_version, pay.lookup_row,
+  pay.ext_hr_dependant_claim, pay.ext_hr_presence_period, pay.ext_hr_work_interruption, pay.ext_att_result, pay.formula_version, pay.component_version, pay.lookup_table_version, pay.lookup_row,
   pay.payroll_run, pay.run_attendance_version, pay.run_employee, pay.result_line, pay.run_input_snapshot,
   pay.run_calc_change, pay.pit_withholding, pay.cost_allocation, pay.ytd_balance, pay.si_contribution, pay.retro_item,
   pay.si_declaration_line, pay.pit_declaration_line, pay.pit_finalisation_line, pay.gl_journal_line,

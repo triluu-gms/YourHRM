@@ -33,10 +33,12 @@ import vn.yourhrm.shared.expression.CompiledFormula;
  * @param deductions  loans, advances and deduction orders to recover from the net (BR-PAY-091..093); empty = none
  * @param adjustments lines computed outside the period and paid in it: retro deltas of earlier periods
  *                    (US-PAY-086) and final-settlement items (US-PAY-087); empty = none
+ * @param interruptions contract suspensions and temporary transfers overlapping the period (US-PAY-053)
  */
 public record CalcInput(Period period, Employee employee, List<SalaryTerms> salaries, List<AttendanceLine> attendance,
         List<VariableInput> inputs, Map<String, ComponentDef> components, LegalSource legal, LookupSource lookups,
-        Settings settings, Pit pit, List<Deduction> deductions, List<Adjustment> adjustments) {
+        Settings settings, Pit pit, List<Deduction> deductions, List<Adjustment> adjustments,
+        List<Interruption> interruptions) {
 
     public CalcInput {
         salaries = List.copyOf(salaries);
@@ -48,13 +50,21 @@ public record CalcInput(Period period, Employee employee, List<SalaryTerms> sala
         pit = pit == null ? Pit.NONE : pit;
         deductions = deductions == null ? List.of() : List.copyOf(deductions);
         adjustments = adjustments == null ? List.of() : List.copyOf(adjustments);
+        interruptions = interruptions == null ? List.of() : List.copyOf(interruptions);
+    }
+
+    public CalcInput(Period period, Employee employee, List<SalaryTerms> salaries, List<AttendanceLine> attendance,
+            List<VariableInput> inputs, Map<String, ComponentDef> components, LegalSource legal, LookupSource lookups,
+            Settings settings, Pit pit, List<Deduction> deductions, List<Adjustment> adjustments) {
+        this(period, employee, salaries, attendance, inputs, components, legal, lookups, settings, pit, deductions,
+                adjustments, null);
     }
 
     public CalcInput(Period period, Employee employee, List<SalaryTerms> salaries, List<AttendanceLine> attendance,
             List<VariableInput> inputs, Map<String, ComponentDef> components, LegalSource legal, LookupSource lookups,
             Settings settings, Pit pit, List<Deduction> deductions) {
         this(period, employee, salaries, attendance, inputs, components, legal, lookups, settings, pit, deductions,
-                null);
+                null, null);
     }
 
     public CalcInput(Period period, Employee employee, List<SalaryTerms> salaries, List<AttendanceLine> attendance,
@@ -72,19 +82,47 @@ public record CalcInput(Period period, Employee employee, List<SalaryTerms> sala
     /** The same input with other deductions to recover (e.g. none for an off-cycle bonus run). */
     public CalcInput withDeductions(List<Deduction> other) {
         return new CalcInput(period, employee, salaries, attendance, inputs, components, legal, lookups, settings,
-                pit, other, adjustments);
+                pit, other, adjustments, interruptions);
     }
 
     /** The same input with other adjustment lines (retro deltas, final-settlement items). */
     public CalcInput withAdjustments(List<Adjustment> other) {
         return new CalcInput(period, employee, salaries, attendance, inputs, components, legal, lookups, settings,
-                pit, deductions, other);
+                pit, deductions, other, interruptions);
     }
 
     /** The same input with other attendance lines and variable inputs (the retro recalculation, US-PAY-086). */
     public CalcInput withAttendanceAndInputs(List<AttendanceLine> att, List<VariableInput> vis) {
         return new CalcInput(period, employee, salaries, att, vis, components, legal, lookups, settings, pit,
-                deductions, adjustments);
+                deductions, adjustments, interruptions);
+    }
+
+    /** The same input with other suspensions / transfers. */
+    public CalcInput withInterruptions(List<Interruption> other) {
+        return new CalcInput(period, employee, salaries, attendance, inputs, components, legal, lookups, settings,
+                pit, deductions, adjustments, other);
+    }
+
+    /**
+     * A contract suspension or a temporary transfer (US-PAY-053, decision P14-06; People's ContractChanged
+     * SUSPENDED / RESUMED and TemporaryTransferChanged). On a working day of a SUSPENSION nothing of the monthly
+     * salary is paid (without a timesheet: the {@code SUSPENSION_UNPAID} line; with one, T&amp;A counts no work) and
+     * the day counts as a day without work for SI. On a working day of a TEMP_TRANSFER the {@code WAGE_PROTECTION}
+     * line tops the monthly salary up to the previous wage until {@code protectedUntil}, afterwards to
+     * {@code floorPct} % of it and, if {@code notBelowMinimum}, the regional minimum wage [verify-legal].
+     *
+     * @param kind           SUSPENSION or TEMP_TRANSFER
+     * @param to             last day (inclusive), null = open
+     * @param previousWage   TEMP_TRANSFER: the monthly salary before the transfer
+     * @param protectedUntil TEMP_TRANSFER: last day paid at the previous wage (null = none)
+     * @param floorPct       TEMP_TRANSFER: the new wage is at least this percent of the previous one (null = none)
+     */
+    public record Interruption(String kind, LocalDate from, LocalDate to, BigDecimal previousWage,
+            LocalDate protectedUntil, BigDecimal floorPct, boolean notBelowMinimum) {
+
+        public boolean covers(LocalDate d) {
+            return !d.isBefore(from) && (to == null || !d.isAfter(to));
+        }
     }
 
     /**

@@ -41,6 +41,10 @@ public final class KernelCodes {
     public static final String ADVANCE_RECOVERY = "ADVANCE_RECOVERY";
     /** Information: what the net-pay rounding added (positive) or took off (negative), US-PAY-013. */
     public static final String NET_ROUNDING = "NET_ROUNDING";
+    /** US-PAY-053: the salary of the working days of a contract suspension, taken away (no timesheet). */
+    public static final String SUSPENSION_UNPAID = "SUSPENSION_UNPAID";
+    /** US-PAY-053: the top-up to the protected wage during a temporary transfer [verify-legal]. */
+    public static final String WAGE_PROTECTION = "WAGE_PROTECTION";
 
     private KernelCodes() {
     }
@@ -49,7 +53,7 @@ public final class KernelCodes {
         return switch (code) {
             case BASE_SALARY, LEAVE_PAY, OT_PAY, NIGHT_PAY, UNPAID_DEDUCTION, SI_LEAVE_DAYS, SI_EE, HI_EE, UI_EE,
                     SI_ER, HI_ER, UI_ER, OA_OD_ER, TU_EE, TU_ER, PIT, PIT_EMPLOYER_BORNE, NET_PAY, LOAN_RECOVERY,
-                    ADVANCE_RECOVERY, NET_ROUNDING -> true;
+                    ADVANCE_RECOVERY, NET_ROUNDING, SUSPENSION_UNPAID, WAGE_PROTECTION -> true;
             default -> false;
         };
     }
