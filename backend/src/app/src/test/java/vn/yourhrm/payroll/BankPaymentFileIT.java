@@ -19,19 +19,6 @@ import org.junit.jupiter.api.Test;
  */
 class BankPaymentFileIT extends PayoutTestBase {
 
-    String template(World w, String code, String scope) throws Exception {
-        String body = postJson(w.pay(), "/api/v1/payroll/bank-file-templates", """
-                {"code":"%s","bankCode":"%s","name":"Lương","fileFormat":"CSV","transferScope":"%s",
-                 "layout":{"diacritics":false,"header":[{"name":"TK chi","source":"PAYER_ACCOUNT_NO"},
-                   {"name":"Tong","source":"TOTAL_AMOUNT"}],
-                   "detail":[{"name":"STT","source":"LINE_NO"},{"name":"TK","source":"ACCOUNT_NO"},
-                   {"name":"NH","source":"BANK_CODE"},{"name":"Ten","source":"PAYEE_NAME"},
-                   {"name":"Tien","source":"AMOUNT"},{"name":"Loai","source":"TRANSFER_TYPE"}]}}"""
-                .formatted(code, w.payBank(), scope)).andExpect(status().isCreated()).andReturn().getResponse()
-                .getContentAsString();
-        return JsonPath.read(body, "$.id");
-    }
-
     @Test
     void filesOfAnApprovedRunPerPayerAccount() throws Exception {
         World w = world("pay-bank-files");

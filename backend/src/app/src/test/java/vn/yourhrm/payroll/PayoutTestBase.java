@@ -57,6 +57,20 @@ abstract class PayoutTestBase extends IntegrationTest {
                 : json));
     }
 
+    /** A CSV bank file template of the payer bank ({@code scope} SAME_BANK | INTERBANK | BOTH). */
+    String template(World w, String code, String scope) throws Exception {
+        String body = postJson(w.pay(), "/api/v1/payroll/bank-file-templates", """
+                {"code":"%s","bankCode":"%s","name":"Lương","fileFormat":"CSV","transferScope":"%s",
+                 "layout":{"diacritics":false,"header":[{"name":"TK chi","source":"PAYER_ACCOUNT_NO"},
+                   {"name":"Tong","source":"TOTAL_AMOUNT"}],
+                   "detail":[{"name":"STT","source":"LINE_NO"},{"name":"TK","source":"ACCOUNT_NO"},
+                   {"name":"NH","source":"BANK_CODE"},{"name":"Ten","source":"PAYEE_NAME"},
+                   {"name":"Tien","source":"AMOUNT"},{"name":"Loai","source":"TRANSFER_TYPE"}]}}"""
+                .formatted(code, w.payBank(), scope)).andExpect(status().isCreated()).andReturn().getResponse()
+                .getContentAsString();
+        return JsonPath.read(body, "$.id");
+    }
+
     World world(String slug) throws Exception {
         UUID tenant = FIX.tenant(slug);
         String suffix = tenant.toString().substring(24);

@@ -18,6 +18,7 @@ import vn.yourhrm.core.api.SettingCatalogue;
 import vn.yourhrm.core.api.SettingDefinition;
 import vn.yourhrm.core.api.Settings;
 import vn.yourhrm.payroll.api.PayrollPermissions;
+import vn.yourhrm.payroll.internal.application.PayMasking;
 import vn.yourhrm.payroll.internal.application.bankfile.BankFileRenderer.RenderedFile;
 import vn.yourhrm.payroll.internal.application.bankfile.BankFileTemplateService.TemplateView;
 import vn.yourhrm.payroll.internal.application.run.RunAccess;
@@ -96,11 +97,13 @@ public class BankPaymentFileService implements SettingCatalogue {
     private final ObjectProvider<LegalEntityBankAccounts> payerAccounts;
     private final ObjectProvider<Settings> settings;
     private final ObjectProvider<AuditLog> audit;
+    private final PayMasking masking;
 
     BankPaymentFileService(BankPaymentStore store, RunAccess runs, PayGroupStore groups,
             BankFileTemplateService templates, PayPiiCipher cipher, ObjectProvider<PayeeBankAccounts> payees,
             ObjectProvider<LegalEntityBankAccounts> payerAccounts, ObjectProvider<Settings> settings,
-            ObjectProvider<AuditLog> audit) {
+            ObjectProvider<AuditLog> audit, PayMasking masking) {
+        this.masking = masking;
         this.store = store;
         this.runs = runs;
         this.groups = groups;
@@ -244,6 +247,8 @@ public class BankPaymentFileService implements SettingCatalogue {
         List<LineView> lines = store.lines(fileId).stream().map(l -> new LineView(l.lineNo(), l.employeeNo(),
                 l.payeeName(), l.bankCode(), l.branchCode(), "****" + l.accountNoLast4(), l.amount(),
                 l.currencyCode(), l.transferType())).toList();
+        // US-PAY-110: per-employee amounts of a payment file are pay data: the view is a sensitive read
+        masking.recordRead(PayrollPermissions.BANKFILE_GENERATE, "bank_payment_file", f.id(), f.legalEntityId());
         return new FileDetail(view(f, payerOrNull(f.payerBankAccountId())), lines);
     }
 
