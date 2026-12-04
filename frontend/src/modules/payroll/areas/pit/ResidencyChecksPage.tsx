@@ -138,7 +138,6 @@ function RecalcDrawer({ check, onClose }: { check: ResidencyCheck; onClose: () =
           <DataTable<RecalcMonth>
             rowKey={(m) => `${m.taxMonth}-${m.employmentId}`}
             data={r.months}
-            pagination={false}
             size="small"
             columns={[
               { title: tt('field.month'), dataIndex: 'taxMonth', render: monthLabel },

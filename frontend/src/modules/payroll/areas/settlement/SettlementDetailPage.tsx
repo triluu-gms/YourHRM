@@ -112,7 +112,6 @@ export function SettlementDetailPage({ settlementId }: { settlementId: UUID }) {
         <DataTable<SettlementItem>
           rowKey={(i) => `${i.code}-${i.source}-${i.note ?? ''}`}
           data={s.items}
-          pagination={false}
           locale={{ emptyText: t('items.empty') }}
           columns={[
             { title: t('field.item'), dataIndex: 'code', render: (c: string) => t(`item.${c}`, { defaultValue: c }) },

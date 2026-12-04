@@ -225,7 +225,6 @@ function ReturnTab({ f, active }: { f: Finalisation; active: boolean }) {
           <DataTable
             rowKey="declarationId"
             data={r.returns}
-            pagination={false}
             size="small"
             columns={[
               { title: tt('field.period'), dataIndex: 'periodStart', render: monthLabel },

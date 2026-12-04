@@ -112,7 +112,6 @@ function YtdTab() {
           data={s?.months ?? []}
           isLoading={q.isLoading}
           error={q.error}
-          pagination={false}
           locale={{ emptyText: tt('reports.empty') }}
           columns={[
             { title: tt('field.month'), dataIndex: 'taxMonth', render: monthLabel },

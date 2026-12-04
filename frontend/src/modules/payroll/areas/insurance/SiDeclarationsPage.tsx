@@ -166,7 +166,7 @@ function C12Tab({ choice, active }: { choice: StatutoryChoice; active: boolean }
         <Alert type="info" showIcon style={{ marginBottom: 12 }} message={<ul style={{ margin: 0, paddingLeft: 16 }}>{r.notes.map((n) => <li key={n}>{n}</li>)}</ul>} />
       ) : null}
       <Typography.Title level={5}>{ti('c12.funds')}</Typography.Title>
-      <DataTable<C12Difference> rowKey="fund" data={r?.funds ?? []} isLoading={q.isLoading} columns={columns(false)} pagination={false} />
+      <DataTable<C12Difference> rowKey="fund" data={r?.funds ?? []} isLoading={q.isLoading} columns={columns(false)} />
       <Typography.Title level={5} style={{ marginTop: 16 }}>
         {ti('c12.employees')}
       </Typography.Title>

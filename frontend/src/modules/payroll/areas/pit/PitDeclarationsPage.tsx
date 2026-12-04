@@ -173,7 +173,6 @@ export function IndicatorTable({ items }: { items: Indicator[] }) {
     <DataTable<Indicator>
       rowKey="code"
       data={items}
-      pagination={false}
       size="small"
       columns={[
         { title: tt('field.indicator'), dataIndex: 'code', width: 90, render: (c: string) => <code>[{c}]</code> },
