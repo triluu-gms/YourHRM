@@ -674,18 +674,20 @@ final class GrossToNet {
         BigDecimal nonWork;
         BigDecimal maternity = slices.stream().map(s -> Segmenter.sumPrefix(s.attendance(), "SI_LEAVE_DAYS.MATERNITY"))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+        // QĐ 595 / BR-PAY-043 (decision P20-01): the working days of the period before the hire or after the leaving
+        // date are days without work and without pay, with or without a timesheet (a joiner / leaver of the month)
+        long employed = slices.stream().mapToLong(sl -> Segmenter.workingDays(in.period(), sl.from(), sl.to())).sum();
+        BigDecimal outside = BigDecimal.valueOf(
+                Segmenter.workingDays(in.period(), in.period().start(), in.period().end()) - employed);
         if (in.attendance().isEmpty()) {
-            // no timesheet: the working days of the period outside the employment are the non-work days
-            long employed = slices.stream().mapToLong(sl -> Segmenter.workingDays(in.period(), sl.from(), sl.to()))
-                    .sum();
-            nonWork = BigDecimal.valueOf(Segmenter.workingDays(in.period(), in.period().start(), in.period().end())
-                    - employed).add(BigDecimal.valueOf(suspendedDays));
+            nonWork = outside.add(BigDecimal.valueOf(suspendedDays));
         } else if (in.attendance().stream().anyMatch(a -> "SI_NONWORK_DAYS".equals(a.category()))) {
+            // T&A's SI_NONWORK_DAYS cover the employed days only
             nonWork = slices.stream().map(s -> Segmenter.sum(s.attendance(), "SI_NONWORK_DAYS"))
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+                    .reduce(outside, BigDecimal::add);
         } else {
             nonWork = slices.stream().map(s -> s.unpaidDays().add(s.siLeaveDays()))
-                    .reduce(BigDecimal.ZERO, BigDecimal::add).add(BigDecimal.valueOf(suspendedDays));
+                    .reduce(outside, BigDecimal::add).add(BigDecimal.valueOf(suspendedDays));
         }
         BigDecimal threshold = legal.decimal(PayrollLegalKeys.INSURANCE_EXEMPT_NONWORK_DAYS, asOf);
         String status = "CONTRIBUTE";

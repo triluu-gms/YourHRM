@@ -35,10 +35,9 @@ scenarios:
 
   - id: FIN-002
     title: "Leaver on 11 January with 2 untaken leave days: no insurance that month"
-    status: disputed
     refs: [BR-PAY-076, "BLLĐ 2019 art. 48, 113", "[verify-legal] BRD 04 §5.4"]
     tags: [FINAL_PAY]
-    note: "Same question as INS-027, for a leaver: with a timesheet the kernel counts only unpaid / SI-leave days as days without work, so a leaver whose last day is the 11th still pays a full month (2,205,000); without a timesheet it counts the days not employed. Which VSS rule applies to leavers in the month (BR-PAY-043 [verify-legal], QĐ 595/QĐ-BHXH) needs the consultant and a T&A/payroll contract decision."
+    note: "Decision P20-01 (QĐ 595, BR-PAY-043): the working days after the leaving date count as days without work and pay, with or without a timesheet."
     derivation: |
       last day 2027-01-11: 7 working days -> BASE_SALARY 21,000,000 x 7 / 21 = 7,000,000
       untaken annual leave 2 days paid at the contract salary (BLLĐ 2019 art. 113, ND 145/2020 art. 67): 21,000,000 / 21 x 2 = 2,000,000

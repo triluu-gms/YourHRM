@@ -186,12 +186,11 @@ scenarios:
 
   - id: INS-027
     title: "Joiner on 21 January with a timesheet: 14 working days not employed, no SI"
-    status: disputed
     refs:
       - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
       - "[verify-legal] BRD 04 §5.5: no SI/HI/UI with >= 14 working days without work and pay; maternity months exempt"
     tags: [INSURANCE, "14_DAYS", JOINER]
-    note: "With a timesheet the kernel counts only the unpaid / SI-leave days (and T&A does not put days before the hire into SI_NONWORK_DAYS), so a mid-month joiner pays a full month; without a timesheet it counts the days not employed. Which VSS rule applies to joiners/leavers (BR-PAY-043 \"quy tắc cho người vào/nghỉ trong tháng theo quy định VSS\" [verify-legal]) needs the consultant and a T&A/payroll contract decision."
+    note: "Decision P20-01 (QĐ 595, BR-PAY-043): the working days before the hire count as days without work and pay, with or without a timesheet."
     derivation: |
       hired Thu 21/01: working days 1-20/01 = 14 without work and without pay -> no contribution this month (same result as without a timesheet)
     input:
@@ -206,6 +205,29 @@ scenarios:
         OA_OD: {status: NO_CONTRIBUTION, reason: NONWORK_DAYS, employee: 0, employer: 0}
       totals: {employeeInsurance: 0, employerInsurance: 0}
       absent: [SI_EE, HI_EE, UI_EE, SI_ER, OA_OD_ER]
+
+  - id: INS-050
+    title: "Joiner on 20 January with a timesheet: 13 working days not employed, 8 worked, full month due"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - "[verify-legal] BRD 04 §5.5: no SI/HI/UI with >= 14 working days without work and pay; maternity months exempt"
+    tags: [INSURANCE, "14_DAYS", JOINER]
+    note: "Decision P20-01: the threshold is >= 14 working days without work and pay, not 'fewer than 15 days worked' - here only 8 days are worked, yet the month is due."
+    derivation: |
+      hired Wed 20/01: working days 1-19/01 = 13 without work and pay < 14 -> contribution due on the declared salary (not prorated)
+      SI 21,000,000 x 8% = 1,680,000 (ER 17% = 3,570,000); HI 1.5% = 315,000 (ER 3% = 630,000)
+      UI 1% = 210,000 (ER 1% = 210,000); TNLĐ-BNN ER 0.5% = 105,000; employee 1,680,000 + 315,000 + 210,000 = 2,205,000
+    input:
+      employee: {hireDate: 2027-01-20}
+      salaries: [{basis: GROSS, base: 21000000, from: 2027-01-20}]
+      attendance: [{category: WORKED_DAYS, qty: 8, from: 2027-01-20}]
+    expect:
+      contributions:
+        SI: {status: CONTRIBUTE, basis: 21000000, employer: 3570000, employee: 1680000}
+        HI: {status: CONTRIBUTE, basis: 21000000, employer: 630000, employee: 315000}
+        UI: {status: CONTRIBUTE, basis: 21000000, employer: 210000, employee: 210000}
+        OA_OD: {status: CONTRIBUTE, basis: 21000000, employer: 105000}
+      totals: {employeeInsurance: 2205000}
 
   - id: INS-028
     title: "Leaver on 12 January, no timesheet: 13 days not employed, full month due"
