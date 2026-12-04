@@ -37,7 +37,25 @@
     "sequences": "Numbering",
     "masterData": "Master data",
     "audit": "Audit log",
-    "profile": "My profile"
+    "profile": "My profile",
+    "workspace": {
+      "me": "My work",
+      "people": "People",
+      "attendance": "Attendance",
+      "payroll": "Payroll",
+      "recruitment": "Recruitment",
+      "organization": "Organisation",
+      "system": "System"
+    },
+    "myWork": "My tasks & inbox",
+    "quickSearch": {
+      "button": "Search",
+      "open": "Quick search",
+      "placeholder": "Type a page name…",
+      "empty": "No matching page",
+      "hint": "↑ ↓ to move · Enter to open · Esc to close"
+    },
+    "workspaces": "Workspaces"
   },
   "action": {
     "create": "Create",

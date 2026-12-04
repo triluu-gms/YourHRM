@@ -1,4 +1,4 @@
-import { Suspense, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { Avatar, Dropdown, Grid, Layout, Menu, Space, Spin, Typography } from 'antd';
 import {
   ApartmentOutlined,
@@ -23,6 +23,7 @@ import {
   SolutionOutlined,
   TeamOutlined,
   UserOutlined,
+  WalletOutlined,
 } from '@ant-design/icons';
 import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -30,8 +31,18 @@ import { useTranslation } from 'react-i18next';
 import type { ItemType } from 'antd/es/menu/interface';
 import { bffLogout, hasPermission, useMe } from '@/shared/auth';
 import { changeLanguage, toUiLanguage, type UiLanguage } from '@/shared/i18n';
-import { filterMenu, useShellRegistry, type MenuEntry } from '@/shared/navigation';
+import {
+  filterMenu,
+  firstPath,
+  groupByWorkspace,
+  matchPath,
+  useShellRegistry,
+  workspaceOf,
+  type MenuEntry,
+  type WorkspaceKey,
+} from '@/shared/navigation';
 import { ErrorBoundary } from '@/shared/components/ErrorBoundary';
+import { QuickSearch } from './QuickSearch';
 
 const ICONS: Record<string, React.ReactNode> = {
   bank: <BankOutlined />,
@@ -53,7 +64,10 @@ const ICONS: Record<string, React.ReactNode> = {
   calendar: <CalendarOutlined />,
   thunderbolt: <ThunderboltOutlined />,
   lock: <LockOutlined />,
+  wallet: <WalletOutlined />,
 };
+
+const WORKSPACE_STORAGE_KEY = 'yhrm.workspace';
 
 function toItems(entries: MenuEntry[], t: (k: string) => string): ItemType[] {
   return entries.map((e) => ({
@@ -75,20 +89,54 @@ export function AdminLayout() {
   const screens = Grid.useBreakpoint();
   const [collapsed, setCollapsed] = useState(false);
 
-  const items = useMemo(
-    () => toItems(filterMenu(registry.menu, (...codes) => hasPermission(me, ...codes)), t),
-    [registry.menu, me, t],
+  const visible = useMemo(
+    () => filterMenu(registry.menu, (...codes) => hasPermission(me, ...codes)),
+    [registry.menu, me],
   );
-  const selectedKeys = useMemo(() => {
-    // Longest registered path that prefixes the current one.
-    const paths: string[] = [];
-    const walk = (es: MenuEntry[]) => es.forEach((e) => (e.path ? paths.push(e.path) : e.children && walk(e.children)));
-    walk(registry.menu);
-    const match = paths
-      .filter((p) => location.pathname === p || location.pathname.startsWith(p + '/'))
-      .sort((a, b) => b.length - a.length)[0];
-    return match ? [match] : [];
-  }, [registry.menu, location.pathname]);
+  const workspaces = useMemo(() => groupByWorkspace(visible), [visible]);
+  const match = useMemo(() => matchPath(visible, location.pathname), [visible, location.pathname]);
+
+  // Active workspace: the one holding the current route; on pages outside the menu (home, profile) the last one used.
+  const [lastWorkspace, setLastWorkspace] = useState<WorkspaceKey | null>(
+    () => localStorage.getItem(WORKSPACE_STORAGE_KEY) as WorkspaceKey | null,
+  );
+  const routeWorkspace = match ? workspaceOf(match.top) : null;
+  const activeKey =
+    [routeWorkspace, lastWorkspace].find((k) => k && workspaces.some((w) => w.workspace.key === k)) ??
+    workspaces[0]?.workspace.key;
+  const active = workspaces.find((w) => w.workspace.key === activeKey);
+  if (routeWorkspace && routeWorkspace !== lastWorkspace) setLastWorkspace(routeWorkspace);
+  useEffect(() => {
+    if (lastWorkspace) localStorage.setItem(WORKSPACE_STORAGE_KEY, lastWorkspace);
+  }, [lastWorkspace]);
+
+  const items = useMemo(() => toItems(active?.entries ?? [], t), [active, t]);
+  const selectedKeys = match ? [match.path] : [];
+
+  // Accordion: one group open at a time, following the route.
+  const [openKeys, setOpenKeys] = useState<string[]>(match?.parents ?? []);
+  const matchParents = match?.parents.join('/') ?? '';
+  const [openedFor, setOpenedFor] = useState(matchParents);
+  if (matchParents !== openedFor) {
+    setOpenedFor(matchParents);
+    if (matchParents) setOpenKeys(matchParents.split('/'));
+  }
+  const onOpenChange = (keys: string[]) => {
+    const opened = keys.find((k) => !openKeys.includes(k));
+    setOpenKeys(opened ? [opened] : keys);
+  };
+
+  const workspaceItems: ItemType[] = workspaces.map(({ workspace }) => ({
+    key: workspace.key,
+    icon: ICONS[workspace.icon],
+    label: t(workspace.labelKey),
+  }));
+  const onWorkspace = (key: string) => {
+    const target = workspaces.find((w) => w.workspace.key === key);
+    const path = target && firstPath(target.entries);
+    setLastWorkspace(key as WorkspaceKey);
+    if (path) void navigate({ to: path });
+  };
 
   const lang = toUiLanguage(i18n.language);
   const onLanguage = (next: UiLanguage) => {
@@ -131,7 +179,27 @@ export function AdminLayout() {
             {collapsed ? 'Y' : t('app.name')}
           </Link>
         </div>
-        <Menu theme="dark" mode="inline" items={items} selectedKeys={selectedKeys} />
+        {active && !collapsed ? (
+          <div
+            style={{
+              padding: '8px 24px 4px',
+              color: 'rgba(255,255,255,0.45)',
+              fontSize: 12,
+              textTransform: 'uppercase',
+              letterSpacing: 0.6,
+            }}
+          >
+            {t(active.workspace.labelKey)}
+          </div>
+        ) : null}
+        <Menu
+          theme="dark"
+          mode="inline"
+          items={items}
+          selectedKeys={selectedKeys}
+          openKeys={collapsed ? undefined : openKeys}
+          onOpenChange={onOpenChange}
+        />
       </Layout.Sider>
       <Layout>
         <Layout.Header
@@ -145,7 +213,7 @@ export function AdminLayout() {
             zIndex: 10,
           }}
         >
-          <Space>
+          <Space style={{ flex: 1, minWidth: 0 }}>
             <span
               role="button"
               aria-label="toggle menu"
@@ -154,11 +222,26 @@ export function AdminLayout() {
             >
               {collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
             </span>
-            <Typography.Text strong ellipsis style={{ maxWidth: 280 }}>
+            <Typography.Text strong ellipsis style={{ maxWidth: isMobile ? 120 : 200 }}>
               {me.tenant.name ?? me.tenant.slug ?? ''}
             </Typography.Text>
           </Space>
-          <Space size="middle">
+          <Menu
+            mode="horizontal"
+            aria-label={t('nav.workspaces')}
+            items={workspaceItems}
+            selectedKeys={activeKey ? [activeKey] : []}
+            onClick={({ key }) => onWorkspace(key)}
+            style={{
+              flex: 2,
+              minWidth: 0,
+              borderBottom: 'none',
+              lineHeight: '62px',
+              background: 'transparent',
+            }}
+          />
+          <Space size="middle" style={{ flex: 'none' }}>
+            <QuickSearch entries={visible} compact={isMobile} />
             {registry.headerWidgets.map((Widget, i) => (
               <ErrorBoundary key={i} compact>
                 <Widget />
@@ -180,9 +263,18 @@ export function AdminLayout() {
             <Dropdown
               menu={{
                 items: [
-                  { key: 'profile', icon: <UserOutlined />, label: <Link to="/core/me">{t('nav.profile')}</Link> },
+                  {
+                    key: 'profile',
+                    icon: <UserOutlined />,
+                    label: <Link to="/core/me">{t('nav.profile')}</Link>,
+                  },
                   { type: 'divider' },
-                  { key: 'logout', icon: <LogoutOutlined />, label: t('action.signOut'), onClick: () => void onLogout() },
+                  {
+                    key: 'logout',
+                    icon: <LogoutOutlined />,
+                    label: t('action.signOut'),
+                    onClick: () => void onLogout(),
+                  },
                 ],
               }}
             >

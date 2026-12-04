@@ -37,7 +37,25 @@
     "sequences": "Đánh số",
     "masterData": "Master data",
     "audit": "Audit log",
-    "profile": "Hồ sơ của tôi"
+    "profile": "Hồ sơ của tôi",
+    "workspace": {
+      "me": "Của tôi",
+      "people": "Nhân sự",
+      "attendance": "Chấm công",
+      "payroll": "Tiền lương",
+      "recruitment": "Tuyển dụng",
+      "organization": "Tổ chức",
+      "system": "Hệ thống"
+    },
+    "myWork": "Công việc của tôi",
+    "quickSearch": {
+      "button": "Tìm chức năng",
+      "open": "Tìm nhanh chức năng",
+      "placeholder": "Gõ tên chức năng, có dấu hoặc không dấu…",
+      "empty": "Không tìm thấy chức năng phù hợp",
+      "hint": "↑ ↓ để chọn · Enter để mở · Esc để đóng"
+    },
+    "workspaces": "Phân hệ"
   },
   "action": {
     "create": "Tạo mới",

@@ -4,9 +4,21 @@ import { CorePermissions as P } from './permissions';
 /** Core's contribution to the admin menu. Paths are owned by `areas/<area>/routes.tsx`. */
 export const coreMenu: MenuEntry[] = [
   {
+    key: 'my-work',
+    labelKey: 'nav.myWork',
+    icon: 'check',
+    workspace: 'me',
+    children: [
+      { key: 'my-tasks', labelKey: 'nav.myTasks', path: '/core/workflow/tasks' },
+      { key: 'my-requests', labelKey: 'nav.myRequests', path: '/core/workflow/requests' },
+      { key: 'notification-inbox', labelKey: 'nav.notificationInbox', path: '/core/notifications' },
+    ],
+  },
+  {
     key: 'employer',
     labelKey: 'nav.employer',
     icon: 'bank',
+    workspace: 'organization',
     children: [
       { key: 'company-group', labelKey: 'nav.companyGroup', path: '/core/company-group', permissions: [P.COMPANY_GROUP_VIEW] },
       { key: 'legal-entities', labelKey: 'nav.legalEntities', path: '/core/legal-entities', permissions: [P.LEGAL_ENTITY_VIEW] },
@@ -19,6 +31,7 @@ export const coreMenu: MenuEntry[] = [
     key: 'job-catalogue',
     labelKey: 'nav.jobCatalogue',
     icon: 'apartment',
+    workspace: 'organization',
     children: [
       { key: 'job-titles', labelKey: 'nav.jobTitles', path: '/core/job-titles', permissions: [P.JOB_CATALOGUE_VIEW] },
       { key: 'grade-structures', labelKey: 'nav.gradeStructures', path: '/core/grade-structures', permissions: [P.JOB_CATALOGUE_VIEW] },
@@ -42,8 +55,6 @@ export const coreMenu: MenuEntry[] = [
     labelKey: 'nav.workflow',
     icon: 'check',
     children: [
-      { key: 'my-tasks', labelKey: 'nav.myTasks', path: '/core/workflow/tasks' },
-      { key: 'my-requests', labelKey: 'nav.myRequests', path: '/core/workflow/requests' },
       { key: 'workflow-console', labelKey: 'nav.workflowConsole', path: '/core/workflow/console', permissions: [P.WORKFLOW_ADMIN] },
       { key: 'workflow-definitions', labelKey: 'nav.workflowDefinitions', path: '/core/workflow-definitions', permissions: [P.WORKFLOW_DEFINITION_VIEW] },
     ],
@@ -53,7 +64,6 @@ export const coreMenu: MenuEntry[] = [
     labelKey: 'nav.notifications',
     icon: 'bell',
     children: [
-      { key: 'notification-inbox', labelKey: 'nav.notificationInbox', path: '/core/notifications' },
       { key: 'notification-deliveries', labelKey: 'nav.notificationDeliveries', path: '/core/notification-deliveries', permissions: [P.NOTIFICATION_ADMIN] },
       { key: 'notification-templates', labelKey: 'nav.notificationTemplates', path: '/core/notification-templates', permissions: [P.NOTIFICATION_TEMPLATE_VIEW] },
     ],
