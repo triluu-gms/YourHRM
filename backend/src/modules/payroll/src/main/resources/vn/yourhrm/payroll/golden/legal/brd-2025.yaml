@@ -37,6 +37,12 @@ values:
   OT.NIGHT_PREMIUM_PCT: 30
   OT.NIGHT_OT_DAY_PREMIUM_PCT: 20
   DEDUCTION.DAMAGE_COMPENSATION.CAP_PCT: 30
+  # severance / job-loss allowance (BLLĐ 2019 art. 46/47, ND 145/2020 art. 8; decision P14-05, SeveranceIT values)
+  LABOUR.SEVERANCE.MONTHS_PER_YEAR: 0.5
+  LABOUR.SEVERANCE.HALF_YEAR_MONTHS: 6
+  LABOUR.SEVERANCE.BASIS_MONTHS: 6
+  LABOUR.JOB_LOSS.MONTHS_PER_YEAR: 1
+  LABOUR.JOB_LOSS.MIN_MONTHS: 2
   salary.min_wage.monthly_by_region: {I: 4960000, II: 4410000, III: 3860000, IV: 3450000}
   # hourly minimum wages: the fixture has regions I and II only
   salary.min_wage.hourly_by_region: {I: 23800, II: 21200}

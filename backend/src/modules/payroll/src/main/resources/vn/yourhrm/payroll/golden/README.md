@@ -19,7 +19,7 @@ law.
 | `earnings/` | US-PAY-116: GROSS, proration, segments, OT, minimum wage, allowances |
 | `insurance/` | US-PAY-117: SI/HI/UI/TNLĐ-BNN, caps, 14-day rule, eligibility, foreigners, multi-contract, KPCĐ and union dues |
 | `pit/` | US-PAY-118: resident, non-resident, casual, month-cumulative, concurrent employments, NET gross-up, brackets |
-| `special/` | US-PAY-119: loans and deductions, final pay, annual PIT finalisation, retro and severance (pending) |
+| `special/` | US-PAY-119: loans and deductions, final pay, annual PIT finalisation, retro and severance |
 
 ## Scenario file
 
@@ -49,8 +49,8 @@ scenarios:
 ```
 
 - **active** scenarios run and must match to the dong.
-- **pending** scenarios do not run. They cover features the kernel does not have yet (retro deltas, severance
-  amount). Their expected values are still written, and the report lists them.
+- **pending** scenarios do not run. They cover features the kernel does not have yet. Their expected values are
+  still written, and the report lists them.
 - **disputed** scenarios run but never fail the build. The law or the BRD is ambiguous; the `note` says why. The report
   lists them with their differences.
 
@@ -89,8 +89,24 @@ Only the values listed are checked. Amounts are compared by value, to the dong.
 | `segments` | number of segments |
 | `error` | the calculation must fail with this error code |
 
+`RETRO` (one origin period, US-PAY-086, decision P14-03): the kernel input of the scenario with `originPeriod`
+(merged over `period`) is calculated twice — as paid (`paidWith`, `dependantsBefore`) and as known now (`knownNow`,
+`dependantsNow`, origin `attendance` plus `attendanceDelta: {CATEGORY: signed qty}`), both with the origin period's
+legal values — and compared per component by the same pure function as the paying run (`RetroDeltas`).
+`paidWith` / `knownNow` are a monthly GROSS base or `{salaries: [...]}`; `salary` is the base of both. With
+`paymentPeriod` (merged over `period`) the paying period is calculated with the `RETRO:yyyy-MM` adjustments.
+`SEVERANCE` (US-PAY-088, decision P14-05; same pure function as `SeveranceService`): `kind` (SEVERANCE / JOB_LOSS),
+`endDate` (default `period.end`), the service as `serviceFrom` (+ `bhtnFrom`: UI months to subtract) or
+`serviceMonthsNotCovered`, the 6-month average `average6m`; or only `statutory` (an amount already computed) and
+`paid` (what is paid, default the statutory amount).
+
 CASUAL expects `method`, `pit`, `net`. ANNUAL_PIT expects `taxable`, `insurance`, `otherDeductions`, `selfDeduction`,
 `dependantDeduction`, `assessable`, `due`, `withheld`, `refund`, `payable`, `missingMonths`.
+RETRO expects `retroLines: {CODE: delta}` (the paying period's `RETRO:` lines with `paymentPeriod`, else the deltas),
+`siDelta` (sum of the contribution deltas), `pitDelta` (PIT the retro pays for the origin month), `siAdjustmentMonth`
+(origin month the recalculated contributions are restated for), `pitMonth` (tax month of the paying period) and
+`exceptions` (the exact set of exceptions of the recalculation; `[]` = none). SEVERANCE expects `serviceYears`,
+`months` (months of salary paid, minimum included), `basis`, `amount` (statutory), `pitExempt`, `taxable`.
 
 ## How a scenario runs
 

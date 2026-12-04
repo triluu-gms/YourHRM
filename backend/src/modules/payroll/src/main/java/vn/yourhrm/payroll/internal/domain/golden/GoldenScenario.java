@@ -15,7 +15,8 @@ import java.util.Set;
  * @param area              EARNINGS, INSURANCE, PIT, SPECIAL ...
  * @param title             one line
  * @param target            what is calculated: KERNEL (gross-to-net of one employment and period), CASUAL (one casual
- *                          payment) or ANNUAL_PIT (the year-end finalisation of an authorised employee)
+ *                          payment), ANNUAL_PIT (the year-end finalisation of an authorised employee), RETRO (the
+ *                          retro delta of one origin period) or SEVERANCE (a severance / job-loss allowance)
  * @param status            ACTIVE (runs, must match), PENDING (not run: the feature is not in the kernel yet; the
  *                          expected values are written), DISPUTED (runs, reported, never fails: the law or the source
  *                          is ambiguous, see {@code note})
@@ -100,10 +101,6 @@ public record GoldenScenario(String id, String file, String area, String title, 
         Map<String, Object> expect = GoldenData.map(s, "expect");
         if (expect.isEmpty()) {
             throw new GoldenFormatException(where + ": no expected values");
-        }
-        if (("RETRO".equals(target) || "SEVERANCE".equals(target)) && !PENDING.equals(status)) {
-            throw new GoldenFormatException(where + ": the kernel has no " + target + " calculation yet; the"
-                    + " scenario stays PENDING");
         }
         Set<String> tags = new LinkedHashSet<>();
         GoldenData.list(s, "tags").forEach(t -> tags.add(GoldenData.str(t)));

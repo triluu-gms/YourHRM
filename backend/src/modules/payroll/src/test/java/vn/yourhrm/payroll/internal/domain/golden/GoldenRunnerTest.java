@@ -139,10 +139,58 @@ class GoldenRunnerTest {
                 "expect", Map.of("totals", Map.of("net", "1"))));
         assertThatThrownBy(() -> GoldenScenario.parseFile("t.yaml", Map.of("scenarios", List.of(noSignoff))))
                 .isInstanceOf(GoldenFormatException.class).hasMessageContaining("consultant_signoff");
-        Map<String, Object> retro = new LinkedHashMap<>(noSignoff);
-        retro.put("consultant_signoff", "pending");
-        retro.put("target", "RETRO");
-        assertThatThrownBy(() -> GoldenScenario.parseFile("t.yaml", Map.of("scenarios", List.of(retro))))
-                .isInstanceOf(GoldenFormatException.class).hasMessageContaining("PENDING");
+        Map<String, Object> unknown = new LinkedHashMap<>(noSignoff);
+        unknown.put("consultant_signoff", "pending");
+        unknown.put("target", "BONUS");
+        assertThatThrownBy(() -> GoldenScenario.parseFile("t.yaml", Map.of("scenarios", List.of(unknown))))
+                .isInstanceOf(GoldenFormatException.class).hasMessageContaining("unknown target");
+    }
+
+    static GoldenScenario special(String target, Map<String, Object> input, Map<String, Object> expect,
+            Map<String, Object> legal) {
+        Map<String, Object> s = new LinkedHashMap<>();
+        s.put("id", "S-1");
+        s.put("target", target);
+        s.put("consultant_signoff", "pending");
+        s.put("derivation", "by hand");
+        s.put("legal", legal);
+        s.put("input", input);
+        s.put("expect", expect);
+        return GoldenScenario.parseFile("t.yaml", Map.of("area", "TEST", "scenarios", List.of(s))).getFirst();
+    }
+
+    @Test
+    void aRetroScenarioRecalculatesTheOriginPeriodAndPaysTheDeltaInThePaymentPeriod() {
+        Map<String, Object> input = Map.of(
+                "period", Map.of("start", "2027-01-01", "end", "2027-01-31", "stdDays", "21"),
+                "originPeriod", Map.of("start", "2027-01-01", "end", "2027-01-31"),
+                "paymentPeriod", Map.of("start", "2027-02-01", "end", "2027-02-28", "stdDays", "20"),
+                "paidWith", "20000000", "knownNow", "24000000");
+        Outcome ok = GoldenRunner.run(special("RETRO", input, Map.of(
+                "retroLines", Map.of("BASE_SALARY", "4000000", "SI_EE", "320000"),
+                "siAdjustmentMonth", "2027-01", "pitMonth", "2027-02", "exceptions", List.of()), Map.of()),
+                PACK, "1.0");
+        assertThat(ok.diffs()).isEmpty();
+        assertThat(ok.verdict()).isEqualTo(Verdict.PASS);
+        Outcome wrong = GoldenRunner.run(special("RETRO", input, Map.of("retroLines", Map.of("HI_EE", "60001")),
+                Map.of()), PACK, "1.0");
+        assertThat(wrong.verdict()).isEqualTo(Verdict.FAIL);
+        assertThat(wrong.diffs()).singleElement().satisfies(d -> assertThat(d.delta()).isEqualByComparingTo("-1"));
+    }
+
+    @Test
+    void aSeveranceScenarioReadsItsLegalValuesAndSplitsThePit() {
+        Map<String, Object> input = Map.of("kind", "SEVERANCE", "endDate", "2027-01-31",
+                "serviceMonthsNotCovered", "40", "average6m", "18000000", "paid", "35000000");
+        Map<String, Object> expect = Map.of("serviceYears", "3.5", "months", "1.75", "amount", "31500000",
+                "pitExempt", "31500000", "taxable", "3500000");
+        Outcome missing = GoldenRunner.run(special("SEVERANCE", input, expect, Map.of()), PACK, "1.0");
+        assertThat(missing.verdict()).isEqualTo(Verdict.FAIL);
+        assertThat(missing.error()).contains("LABOUR.SEVERANCE");
+        Outcome ok = GoldenRunner.run(special("SEVERANCE", input, expect, Map.of(
+                "LABOUR.SEVERANCE.MONTHS_PER_YEAR", "0.5", "LABOUR.SEVERANCE.HALF_YEAR_MONTHS", "6",
+                "LABOUR.SEVERANCE.BASIS_MONTHS", "6")), PACK, "1.0");
+        assertThat(ok.diffs()).isEmpty();
+        assertThat(ok.verdict()).isEqualTo(Verdict.PASS);
     }
 }

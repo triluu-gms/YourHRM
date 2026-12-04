@@ -1,6 +1,6 @@
 # Golden pack of the payroll kernel (US-PAY-115, NFR-PAY-008). See README.md for the format.
 # Bump `version` whenever a scenario, an expected value or a legal pack file changes.
-version: 2
+version: 3
 kernel: pay-kernel/1.0
 defaultLegalPack: brd-2025
 legalPacks:
@@ -27,4 +27,4 @@ files:
   - special/01-loans-deductions.yaml
   - special/02-final-pay.yaml
   - special/03-annual-finalisation.yaml
-  - special/04-pending-retro-severance.yaml
+  - special/04-retro-severance.yaml

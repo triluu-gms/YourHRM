@@ -105,6 +105,8 @@ public final class GoldenRunner {
                 }
                 case "CASUAL" -> casual(s, recording, diffs);
                 case "ANNUAL_PIT" -> annual(s, recording, diffs);
+                case "RETRO" -> GoldenSpecialTargets.retro(s, recording, diffs);
+                case "SEVERANCE" -> GoldenSpecialTargets.severance(s, recording, diffs);
                 default -> throw new GoldenFormatException(s.id() + ": target " + s.target() + " cannot run");
             }
         } catch (GoldenFormatException e) {
