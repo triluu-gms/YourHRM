@@ -113,4 +113,15 @@ export const payrollMenu: MenuEntry[] = [
       { key: 'pay-deduction-orders', labelKey: 'nav.pay.deductionOrders', path: '/payroll/deduction-orders', permissions: [P.DEDUCTION_VIEW] },
     ],
   },
+  {
+    key: 'pay-ess',
+    labelKey: 'nav.pay.essGroup',
+    icon: 'wallet',
+    workspace: 'me',
+    children: [
+      { key: 'pay-me-payslips', labelKey: 'nav.pay.myPayslips', path: '/payroll/me/payslips', permissions: [P.PAYSLIP_SELF] },
+      { key: 'pay-me-tax', labelKey: 'nav.pay.myTax', path: '/payroll/me/tax', permissions: [P.PIT_SELF] },
+      { key: 'pay-me-loans', labelKey: 'nav.pay.myLoans', path: '/payroll/me/loans', permissions: [P.LOAN_SELF] },
+    ],
+  },
 ];

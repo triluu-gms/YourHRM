@@ -189,5 +189,21 @@
   "order-closed": "The deduction order is closed.",
   "invalid-order-status": "The deduction order cannot do this in its current status.",
   "total-below-recovered": "The total is below what was already recovered.",
-  "employee-terminated": "The employee has left."
+  "employee-terminated": "The employee has left.",
+  "payslip-password-rejected": "The password does not meet the rules: at least 8 characters, no spaces, and not your birth date, ID number, tax code or employee number.",
+  "invalid-channel": "The delivery channel is not valid.",
+  "step-up-required": "Please sign in again with strong authentication, then retry.",
+  "commitment-exists": "You already have a valid commitment for this year.",
+  "commitment-estimate-required": "Enter the estimated income of the year.",
+  "commitment-estimate-above-threshold": "The estimated income is above the threshold of the commitment.",
+  "commitment-non-resident": "A non-resident cannot make this commitment.",
+  "commitment-not-valid": "The commitment is no longer valid.",
+  "commitment-tax-code-required": "A valid tax code is required to make the commitment.",
+  "commitment-tax-year-required": "The tax year is required.",
+  "finalisation-frozen": "The finalisation of this year is already closed.",
+  "finalisation-not-authorised": "There is no authorisation to withdraw.",
+  "finalisation-not-eligible": "You are not eligible to authorise the finalisation this year.",
+  "finalisation-tax-year-required": "The tax year is required.",
+  "invalid-decision": "The decision is not valid.",
+  "other-income-declaration-required": "Declare your other income of the year."
 }

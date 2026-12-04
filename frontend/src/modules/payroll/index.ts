@@ -11,6 +11,7 @@ import { payslipsRoutes } from './areas/payslips/routes';
 import { bankFilesRoutes } from './areas/bank-files/routes';
 import { glRoutes } from './areas/gl/routes';
 import { loansRoutes } from './areas/loans/routes';
+import { payEssRoutes } from './areas/ess/routes';
 import './common/i18n';
 // wave 4: statutory and off-cycle
 import { insuranceRoutes } from './areas/insurance/routes';
@@ -23,7 +24,7 @@ export const payrollRegistry: Partial<ShellRegistry> = {
   menu: payrollMenu,
 };
 
-export const payrollRoutes = [...componentsRoutes, ...formulasRoutes, ...payGroupsRoutes, ...structuresRoutes, ...inputsRoutes, ...runsRoutes, ...jobsRoutes, ...payslipsRoutes, ...bankFilesRoutes, ...glRoutes, ...loansRoutes];
+export const payrollRoutes = [...componentsRoutes, ...formulasRoutes, ...payGroupsRoutes, ...structuresRoutes, ...inputsRoutes, ...runsRoutes, ...jobsRoutes, ...payslipsRoutes, ...bankFilesRoutes, ...glRoutes, ...loansRoutes, ...payEssRoutes];
 
 // wave 4: statutory and off-cycle
 payrollRoutes.push(...insuranceRoutes, ...pitRoutes, ...retroRoutes, ...settlementRoutes);

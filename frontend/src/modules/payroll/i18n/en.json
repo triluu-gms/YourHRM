@@ -41,7 +41,11 @@
       "glMappings": "GL mappings",
       "loansGroup": "Loans and deductions",
       "loans": "Loans and advances",
-      "deductionOrders": "Deduction orders"
+      "deductionOrders": "Deduction orders",
+      "essGroup": "My pay",
+      "myPayslips": "My payslips",
+      "myTax": "My income tax",
+      "myLoans": "My loans"
     }
   }
 }

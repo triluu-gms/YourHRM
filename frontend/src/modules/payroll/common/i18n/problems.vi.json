@@ -189,5 +189,21 @@
   "order-closed": "Lệnh khấu trừ đã đóng.",
   "invalid-order-status": "Lệnh khấu trừ không thực hiện được thao tác này ở trạng thái hiện tại.",
   "total-below-recovered": "Tổng phải thu thấp hơn số đã thu.",
-  "employee-terminated": "Nhân viên đã nghỉ việc."
+  "employee-terminated": "Nhân viên đã nghỉ việc.",
+  "payslip-password-rejected": "Mật khẩu chưa đúng quy định: tối thiểu 8 ký tự, không có dấu cách, không dùng ngày sinh, số CCCD, mã số thuế hay mã nhân viên.",
+  "invalid-channel": "Cách nhận phiếu lương không hợp lệ.",
+  "step-up-required": "Vui lòng đăng nhập lại bằng xác thực mạnh rồi thử lại.",
+  "commitment-exists": "Bạn đã có cam kết còn hiệu lực cho năm này.",
+  "commitment-estimate-required": "Nhập thu nhập ước tính cả năm.",
+  "commitment-estimate-above-threshold": "Thu nhập ước tính vượt ngưỡng được cam kết.",
+  "commitment-non-resident": "Cá nhân không cư trú không được cam kết.",
+  "commitment-not-valid": "Cam kết không còn hiệu lực.",
+  "commitment-tax-code-required": "Cần có mã số thuế hợp lệ để cam kết.",
+  "commitment-tax-year-required": "Cần năm tính thuế.",
+  "finalisation-frozen": "Quyết toán năm này đã chốt.",
+  "finalisation-not-authorised": "Không có ủy quyền nào để rút.",
+  "finalisation-not-eligible": "Bạn không đủ điều kiện ủy quyền quyết toán năm nay.",
+  "finalisation-tax-year-required": "Cần năm tính thuế.",
+  "invalid-decision": "Quyết định không hợp lệ.",
+  "other-income-declaration-required": "Hãy khai thu nhập khác trong năm."
 }

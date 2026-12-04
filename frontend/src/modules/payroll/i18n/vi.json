@@ -41,7 +41,11 @@
       "glMappings": "Ánh xạ tài khoản",
       "loansGroup": "Vay và khấu trừ",
       "loans": "Khoản vay, tạm ứng",
-      "deductionOrders": "Lệnh khấu trừ"
+      "deductionOrders": "Lệnh khấu trừ",
+      "essGroup": "Lương của tôi",
+      "myPayslips": "Phiếu lương của tôi",
+      "myTax": "Thuế TNCN của tôi",
+      "myLoans": "Khoản vay của tôi"
     }
   }
 }
