@@ -36,6 +36,12 @@ public final class PayrollPermissions {
      */
     public static final String PAYGROUP_ASSIGN = "pay.paygroup.assign";
 
+    /**
+     * Mark a pay group confidential and keep its named users, the only ones who see its runs, results, bank files and
+     * GL journals (US-PAY-109, BR-PAY-120); scoped by the group's legal entity.
+     */
+    public static final String PAYGROUP_CONFIDENTIAL = "pay.paygroup.confidential";
+
     /** Generate and publish the pay calendar of a pay group ({@code pay.PayCalendarPublished}, US-PAY-019). */
     public static final String CALENDAR_PUBLISH = "pay.calendar.publish";
 

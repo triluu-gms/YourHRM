@@ -37,6 +37,8 @@ class PayrollPermissionCatalogue implements PermissionCatalogue {
                         "Configure pay groups and the standard-day method"),
                 of(PayrollPermissions.PAYGROUP_ASSIGN, UPDATE, "Gán nhân viên vào nhóm trả lương",
                         "Assign employees to pay groups"),
+                of(PayrollPermissions.PAYGROUP_CONFIDENTIAL, UPDATE, "Quản lý nhóm trả lương bảo mật và người được xem",
+                        "Manage confidential pay groups and their named users"),
                 of(PayrollPermissions.CALENDAR_PUBLISH, EXECUTE, "Lập và công bố lịch trả lương",
                         "Generate and publish pay calendars"),
                 of(PayrollPermissions.COMPENSATION_VIEW, VIEW, "Xem thang bảng lương và khung lương",

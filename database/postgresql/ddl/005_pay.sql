@@ -103,6 +103,7 @@
 --   bank_payment_file.transfer_scope, sent_at/sent_by, cancelled_at; bank_payment_line.person_id,
 --   employee_no, subject_key_version (US-PAY-100, P16-01: the account number is sealed with the
 --   payee's subject key, re-rendered from the line at download).
+--   pay_group_access: named users of a confidential pay group (US-PAY-109, BR-PAY-120, P16-03).
 -- =============================================================================
 
 \set ON_ERROR_STOP on
@@ -175,6 +176,22 @@ CREATE TABLE pay.pay_group (
   CONSTRAINT pay_group_status_ck CHECK (status IN ('ACTIVE','INACTIVE'))
 );
 CREATE INDEX pay_group_le_ix ON pay.pay_group (tenant_id, legal_entity_id);
+
+-- v0.13 Named users of a confidential pay group (US-PAY-109, BR-PAY-120, P16-03): only they see the
+-- group's runs, results, bank files and GL journals, on top of the legal-entity data scope. Rows are
+-- inserted and deleted (never updated); both are row-audited.
+CREATE TABLE pay.pay_group_access (
+  tenant_id        uuid NOT NULL,
+  id               uuid NOT NULL DEFAULT sys.uuid_v7(),
+  pay_group_id     uuid NOT NULL,
+  user_account_id  uuid NOT NULL,                              -- -> core.user_account (soft)
+  note             text,
+  created_at       timestamptz NOT NULL DEFAULT now(),
+  created_by       uuid,
+  CONSTRAINT pay_group_access_pk PRIMARY KEY (tenant_id, id),
+  CONSTRAINT pay_group_access_group_fk FOREIGN KEY (tenant_id, pay_group_id) REFERENCES pay.pay_group (tenant_id, id),
+  CONSTRAINT pay_group_access_uq UNIQUE (tenant_id, pay_group_id, user_account_id)
+);
 COMMENT ON COLUMN pay.pay_group.frequency IS 'MONTHLY in Phase 1; SEMI_MONTHLY -- P2';
 
 -- Default assignment rule (BR-PAY-085): legal entity + worker category / employee category
@@ -2991,7 +3008,8 @@ BEGIN
     'pay.opening_balance_signoff','pay.final_settlement',
     'pay.payslip','pay.payslip_delivery','pay.payslip_delivery_preference',
     'pay.bank_payment_file','pay.bank_payment_line',
-    'pay.gl_mapping','pay.gl_journal','pay.gl_journal_line','pay.cost_allocation']
+    'pay.gl_mapping','pay.gl_journal','pay.gl_journal_line','pay.cost_allocation',
+    'pay.pay_group_access']
   LOOP
     CALL sys.enable_tenant_rls(t::regclass);
   END LOOP;
@@ -3035,7 +3053,8 @@ BEGIN
     'pay.si_declaration','pay.pit_declaration','pay.pit_finalisation','pay.pit_finalisation_auth','pay.pit_certificate',
     'pay.loan','pay.loan_schedule','pay.loan_transaction','pay.deduction_order','pay.deduction_recovery',
     'pay.opening_balance_signoff','pay.final_settlement',
-    'pay.payslip_delivery_preference','pay.bank_file_template','pay.bank_payment_file','pay.gl_mapping']
+    'pay.payslip_delivery_preference','pay.bank_file_template','pay.bank_payment_file','pay.gl_mapping',
+    'pay.pay_group_access']
   LOOP
     CALL audit.attach_row_audit(t::regclass);
   END LOOP;
@@ -3179,7 +3198,7 @@ GRANT SELECT, INSERT ON
   pay.lookup_row,
   pay.run_config_snapshot, pay.run_input_snapshot, pay.run_unlock, pay.run_result_history, pay.result_archive,
   pay.run_calc_change, pay.ytd_balance, pay.si_declaration_line, pay.pit_declaration_line, pay.pit_finalisation_line, pay.gl_journal_line,
-  pay.pit_certificate, pay.loan_transaction, pay.deduction_recovery
+  pay.pit_certificate, pay.loan_transaction, pay.deduction_recovery, pay.pay_group_access
 TO yhrm_app_pay;
 -- deduction recoveries: only the reversal stamp changes (run unlock)
 GRANT UPDATE (reversed_at) ON pay.deduction_recovery TO yhrm_app_pay;
@@ -3202,7 +3221,7 @@ GRANT DELETE ON
   pay.payroll_run, pay.run_attendance_version, pay.run_employee, pay.result_line, pay.run_input_snapshot,
   pay.run_calc_change, pay.pit_withholding, pay.cost_allocation, pay.ytd_balance, pay.si_contribution,
   pay.si_declaration_line, pay.pit_declaration_line, pay.pit_finalisation_line, pay.gl_journal_line,
-  pay.loan, pay.loan_schedule, pay.loan_transaction, pay.bank_payment_line
+  pay.loan, pay.loan_schedule, pay.loan_transaction, pay.bank_payment_line, pay.pay_group_access
 TO yhrm_app_pay;
 GRANT SELECT ON pay.v_run_employee_masked, pay.v_result_line_masked, pay.v_ext_hr_salary_masked,
                 pay.v_si_contribution_masked, pay.v_pit_withholding_masked

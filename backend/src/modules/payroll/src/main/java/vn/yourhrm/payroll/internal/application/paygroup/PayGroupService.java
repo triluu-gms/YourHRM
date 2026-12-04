@@ -18,11 +18,13 @@ import vn.yourhrm.payroll.internal.application.PayrollProcessTypes;
 import vn.yourhrm.payroll.internal.domain.paygroup.PayGroupSpec;
 import vn.yourhrm.payroll.internal.domain.paygroup.StdDayMethod;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
+import vn.yourhrm.payroll.internal.infra.paygroup.PayGroupAccessStore;
 import vn.yourhrm.payroll.internal.infra.paygroup.PayGroupStore;
 import vn.yourhrm.payroll.internal.infra.paygroup.PayGroupStore.GroupRow;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
 import vn.yourhrm.shared.auth.api.AuthorizationTarget;
 import vn.yourhrm.shared.common.error.ApiException;
+import vn.yourhrm.shared.common.tenancy.TenantContext;
 
 /**
  * Pay groups (BR-PAY-008, US-PAY-018): one legal entity each (BR-PAY-081), monthly in Phase 1, a period start day
@@ -74,9 +76,11 @@ public class PayGroupService {
     private final AuthorizationService authz;
     private final LegalEntityBankAccounts bankAccounts;
     private final WorkflowDefinitions workflows;
+    private final PayGroupAccessStore access;
 
     public PayGroupService(PayGroupStore store, PayCalendarService calendars, AuthorizationService authz,
-            LegalEntityBankAccounts bankAccounts, WorkflowDefinitions workflows) {
+            LegalEntityBankAccounts bankAccounts, WorkflowDefinitions workflows, PayGroupAccessStore access) {
+        this.access = access;
         this.store = store;
         this.calendars = calendars;
         this.authz = authz;
@@ -108,8 +112,11 @@ public class PayGroupService {
     public PayGroupView create(PayGroupSpec.Input in) {
         PayGroupSpec spec = PayGroupSpec.of(in);
         checkScope(spec.legalEntityId());
+        checkConfidential(spec, null);
         checkReferences(spec, null);
-        return view(store.group(store.insertGroup(spec)).orElseThrow());
+        UUID id = store.insertGroup(spec);
+        nameCurrentUser(id, spec, null);
+        return view(store.group(id).orElseThrow());
     }
 
     /**
@@ -130,6 +137,7 @@ public class PayGroupService {
         if (!"ACTIVE".equals(st) && !"INACTIVE".equals(st)) {
             throw ApiException.unprocessable("invalid-status", "The status is ACTIVE or INACTIVE");
         }
+        checkConfidential(spec, current.spec());
         checkReferences(spec, current.spec());
         boolean published = store.hasPublishedCalendar(id);
         if (published && !spec.sameStructure(current.spec())) {
@@ -143,6 +151,7 @@ public class PayGroupService {
                     + " standard-day method changes from a date: use the std-day-method change");
         }
         store.updateGroup(id, spec, st, current.version());
+        nameCurrentUser(id, spec, current.spec());
         GroupRow saved = store.group(id).orElseThrow();
         List<Integer> republished = calendars.applyGroupChange(saved);
         return new SaveResult(view(saved), republished);
@@ -223,6 +232,27 @@ public class PayGroupService {
         }
         if (version != g.version()) {
             throw ApiException.conflict("stale-version", "The pay group was changed by someone else; reload it");
+        }
+    }
+
+    /**
+     * US-PAY-109 (BR-PAY-120): only a holder of {@code pay.paygroup.confidential} on the legal entity marks a group
+     * confidential or lifts the mark.
+     */
+    private void checkConfidential(PayGroupSpec spec, PayGroupSpec before) {
+        boolean was = before != null && before.confidential();
+        if (spec.confidential() != was && !authz.can(PayrollPermissions.PAYGROUP_CONFIDENTIAL,
+                new AuthorizationTarget.LegalEntity(spec.legalEntityId()))) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "forbidden", "Marking a pay group confidential needs "
+                    + PayrollPermissions.PAYGROUP_CONFIDENTIAL);
+        }
+    }
+
+    /** The user who marks a group confidential becomes its first named user, so the group is never orphaned. */
+    private void nameCurrentUser(UUID id, PayGroupSpec spec, PayGroupSpec before) {
+        UUID user = TenantContext.current().userAccountId();
+        if (spec.confidential() && (before == null || !before.confidential()) && user != null) {
+            access.add(id, user, null);
         }
     }
 

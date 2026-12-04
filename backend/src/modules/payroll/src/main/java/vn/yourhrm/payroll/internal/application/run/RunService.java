@@ -33,7 +33,6 @@ import vn.yourhrm.payroll.internal.infra.run.RunStore.AttVersion;
 import vn.yourhrm.payroll.internal.infra.run.RunStore.EmployeeRow;
 import vn.yourhrm.payroll.internal.infra.run.RunStore.RunRow;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
-import vn.yourhrm.shared.auth.api.AuthorizationTarget;
 import vn.yourhrm.shared.common.error.ApiException;
 
 /**
@@ -153,8 +152,7 @@ public class RunService implements PayrollRuns {
             throw ApiException.unprocessable("invalid-run-subtype", "A " + type + " run has no subtype " + subtype);
         }
         GroupRow group = groups.group(req.payGroupId())
-                .filter(g -> authz.can(PayrollPermissions.RUN_UPDATE,
-                        new AuthorizationTarget.LegalEntity(g.spec().legalEntityId())))
+                .filter(g -> access.can(PayrollPermissions.RUN_UPDATE, g.spec().legalEntityId(), g.id()))
                 .orElseThrow(() -> ApiException.notFound("pay group", req.payGroupId()));
         PeriodRow period = groups.period(req.payGroupId(), req.payPeriodId())
                 .orElseThrow(() -> ApiException.notFound("pay period", req.payPeriodId()));
