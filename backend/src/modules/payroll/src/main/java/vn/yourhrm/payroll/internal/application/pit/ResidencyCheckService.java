@@ -19,6 +19,7 @@ import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.api.PayrollResidencyJobs;
 import vn.yourhrm.payroll.internal.domain.calc.PayrollLegalKeys;
 import vn.yourhrm.payroll.internal.domain.pit.ResidencyDays;
+import vn.yourhrm.payroll.internal.application.run.PayAccess;
 import vn.yourhrm.payroll.internal.infra.PayDb;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore;
@@ -63,10 +64,12 @@ public class ResidencyCheckService implements PayrollResidencyJobs {
     private final ObjectProvider<LegalParameters> legal;
     private final ObjectProvider<PersonResidencyProposals> proposals;
     private final TransactionTemplate tx;
+    private final PayAccess access;
 
     ResidencyCheckService(ResidencyStore store, ProjectionStore projections, AuthorizationService authz,
             ObjectProvider<LegalParameters> legal, ObjectProvider<PersonResidencyProposals> proposals,
-            @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager) {
+            @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager, PayAccess access) {
+        this.access = access;
         this.store = store;
         this.projections = projections;
         this.authz = authz;
@@ -86,7 +89,8 @@ public class ResidencyCheckService implements PayrollResidencyJobs {
         }
         List<CheckView> out = compute(legalEntityId, year, day);
         return new RunResult(legalEntityId, year, day, out.size(),
-                (int) out.stream().filter(v -> "OPEN".equals(v.status())).count(), out);
+                (int) out.stream().filter(v -> "OPEN".equals(v.status())).count(),
+                access.visible(out, CheckView::employmentId, v -> PayAccess.Window.year(year)));
     }
 
     /** The scheduler's monthly run: every legal entity, the tax year of {@code asOf}; no user scope. */
@@ -107,7 +111,8 @@ public class ResidencyCheckService implements PayrollResidencyJobs {
     public List<CheckView> list(UUID legalEntityId, int taxYear) {
         require(PayrollPermissions.PIT_VIEW, legalEntityId);
         Map<UUID, Subject> who = subjects(legalEntityId, taxYear);
-        return store.current(legalEntityId, taxYear).stream().map(c -> view(c, who.get(c.employmentId()))).toList();
+        return access.visible(store.current(legalEntityId, taxYear), Check::employmentId,
+                c -> PayAccess.Window.year(taxYear)).stream().map(c -> view(c, who.get(c.employmentId()))).toList();
     }
 
     /** Sends an OPEN check to People as a residency proposal (idempotent there on the check id). */
@@ -204,7 +209,8 @@ public class ResidencyCheckService implements PayrollResidencyJobs {
     private Check writable(UUID id) {
         Check c = store.find(id, true).orElseThrow(() -> ApiException.notFound("residency check", id));
         if (c.legalEntityId() == null
-                || !authz.can(PayrollPermissions.PIT_UPDATE, new AuthorizationTarget.LegalEntity(c.legalEntityId()))) {
+                || !access.canEmployee(PayrollPermissions.PIT_UPDATE, c.legalEntityId(), c.employmentId(),
+                        PayAccess.Window.year(c.taxYear()))) {
             throw ApiException.notFound("residency check", id);
         }
         return c;

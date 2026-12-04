@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import vn.yourhrm.payroll.api.PayGroupAssigned;
 import vn.yourhrm.payroll.api.PayrollPermissions;
+import vn.yourhrm.payroll.internal.application.run.PayAccess;
 import vn.yourhrm.payroll.internal.domain.paygroup.AssignmentPlanner;
 import vn.yourhrm.payroll.internal.domain.paygroup.AssignmentPlanner.Cancel;
 import vn.yourhrm.payroll.internal.domain.paygroup.AssignmentPlanner.Change;
@@ -97,8 +98,11 @@ public class PayGroupAssignmentService {
     private final PayOutbox outbox;
     private final AuthorizationService authz;
 
+    private final PayAccess access;
+
     public PayGroupAssignmentService(PayGroupAssignmentStore store, PayGroupStore groups, PayOutbox outbox,
-            AuthorizationService authz) {
+            AuthorizationService authz, PayAccess access) {
+        this.access = access;
         this.store = store;
         this.groups = groups;
         this.outbox = outbox;
@@ -205,6 +209,7 @@ public class PayGroupAssignmentService {
             String reasonCode) {
         Employment e = visibleEmployment(employmentId, PayrollPermissions.PAYGROUP_VIEW);
         requireScope(PayrollPermissions.PAYGROUP_ASSIGN, e.legalEntityId());
+        requireConfidentialAccess(employmentId);
         String reason = reasonCode == null || reasonCode.isBlank() ? null
                 : reasonCode.strip().toUpperCase(Locale.ROOT);
         if (reason == null) {
@@ -222,6 +227,9 @@ public class PayGroupAssignmentService {
                     + e.hireDate());
         }
         GroupRow g = group(payGroupId);
+        if (!access.groupVisible(g.id())) {
+            throw ApiException.notFound("pay group", payGroupId);
+        }
         if (!g.spec().legalEntityId().equals(e.legalEntityId())) {
             throw ApiException.unprocessable("pay-group-other-legal-entity", "The pay group belongs to another legal"
                     + " entity than the employment");
@@ -249,6 +257,7 @@ public class PayGroupAssignmentService {
                 .orElseThrow(() -> ApiException.notFound("pay group assignment", assignmentId));
         Employment e = visibleEmployment(row.employmentId(), PayrollPermissions.PAYGROUP_VIEW);
         requireScope(PayrollPermissions.PAYGROUP_ASSIGN, e.legalEntityId());
+        requireConfidentialAccess(row.employmentId());
         if (!MANUAL.equals(row.source()) || !"ACTIVE".equals(row.status())) {
             throw ApiException.conflict("assignment-not-an-active-override", "Only an ACTIVE manual override can be"
                     + " cancelled");
@@ -443,6 +452,16 @@ public class PayGroupAssignmentService {
             throw ApiException.notFound("employment", employmentId);
         }
         return e;
+    }
+
+    /**
+     * Moving an employment that is or was in a confidential group by hand would take it out of its named users' sight:
+     * only a user who may see it does that (BR-PAY-120, P19-04). The assignments themselves (no amounts) stay visible.
+     */
+    private void requireConfidentialAccess(UUID employmentId) {
+        if (!access.employmentVisible(employmentId, PayAccess.EVER)) {
+            throw ApiException.notFound("employment", employmentId);
+        }
     }
 
     private GroupRow group(UUID id) {

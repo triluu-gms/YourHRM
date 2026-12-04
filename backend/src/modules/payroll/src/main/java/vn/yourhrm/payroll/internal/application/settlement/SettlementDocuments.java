@@ -13,6 +13,7 @@ import vn.yourhrm.core.api.DocumentTemplateDefinition.MergeField;
 import vn.yourhrm.core.api.DocumentTypeCatalogue;
 import vn.yourhrm.core.api.DocumentTypeDefinition;
 import vn.yourhrm.payroll.api.PayrollPermissions;
+import vn.yourhrm.payroll.internal.application.run.PayAccess;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore;
 import vn.yourhrm.payroll.internal.infra.settlement.SettlementStore;
@@ -58,7 +59,10 @@ public class SettlementDocuments implements DocumentTypeCatalogue, DocumentOwner
     private final SettlementStore store;
     private final ProjectionStore projections;
 
-    SettlementDocuments(SettlementStore store, ProjectionStore projections) {
+    private final PayAccess access;
+
+    SettlementDocuments(SettlementStore store, ProjectionStore projections, PayAccess access) {
+        this.access = access;
         this.store = store;
         this.projections = projections;
     }
@@ -97,9 +101,9 @@ public class SettlementDocuments implements DocumentTypeCatalogue, DocumentOwner
     @Override
     @PayTransactional(readOnly = true)
     public Optional<AuthorizationTarget> target(String ownerEntityType, UUID ownerEntityId) {
-        return store.get(ownerEntityId, false).map(s -> projections.profile(s.employmentId())
-                .<AuthorizationTarget>map(p -> new AuthorizationTarget.Employee(p.employmentId(), p.legalEntityId(),
-                        p.orgUnitId(), null))
-                .orElse(new AuthorizationTarget.LegalEntity(s.legalEntityId())));
+        return store.get(ownerEntityId, false).flatMap(s -> access.documentTarget(new AuthorizationTarget.Employee(
+                s.employmentId(), s.legalEntityId(), projections.profile(s.employmentId())
+                        .map(ProjectionStore.ProfileRow::orgUnitId).orElse(null), null),
+                FinalSettlementService.window(s)));
     }
 }

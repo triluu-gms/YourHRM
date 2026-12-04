@@ -14,6 +14,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.core.api.ImportType;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.application.opening.OpeningBalanceGate;
+import vn.yourhrm.payroll.internal.application.run.PayAccess;
 import vn.yourhrm.payroll.internal.infra.PayDb;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore;
 import vn.yourhrm.payroll.internal.infra.si.SiLedgerStore;
@@ -41,12 +42,15 @@ class SiHistoryImport implements ImportType {
     private final SiLedgerService service;
     private final ProjectionStore projections;
     private final AuthorizationService authz;
+    private final PayAccess access;
     private final TransactionTemplate rowTx;
     private final OpeningBalanceGate gate;
 
     SiHistoryImport(SiLedgerStore store, SiLedgerService service, ProjectionStore projections,
-            AuthorizationService authz, @Qualifier(PayDb.TX) PlatformTransactionManager payTm,
+            AuthorizationService authz, PayAccess access,
+            @Qualifier(PayDb.TX) PlatformTransactionManager payTm,
             OpeningBalanceGate gate) {
+        this.access = access;
         this.gate = gate;
         this.store = store;
         this.service = service;
@@ -148,7 +152,8 @@ class SiHistoryImport implements ImportType {
         UUID emp = no == null ? null : projections.employmentByNumber(ctx.legalEntityId(), no).orElse(null);
         var profile = emp == null ? null : projections.profile(emp).orElse(null);
         if (profile == null || !authz.can(PayrollPermissions.SI_UPDATE,
-                new AuthorizationTarget.LegalEntity(profile.legalEntityId()))) {
+                new AuthorizationTarget.LegalEntity(profile.legalEntityId()))
+                || !access.employmentVisible(emp, PayAccess.EVER)) {
             throw ApiException.unprocessable("employee-not-found", "Employee " + no + " is not known to Payroll in"
                     + " the job's legal entity");
         }

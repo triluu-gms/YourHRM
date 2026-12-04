@@ -10,6 +10,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.domain.calc.PayrollLegalKeys;
+import vn.yourhrm.payroll.internal.application.run.PayAccess;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore.ProfileRow;
@@ -53,8 +54,11 @@ public class DeductionOrderService {
     private final AuthorizationService authz;
     private final ObjectProvider<LegalParameters> legal;
 
+    private final PayAccess access;
+
     DeductionOrderService(DeductionStore store, ProjectionStore projections, AuthorizationService authz,
-            ObjectProvider<LegalParameters> legal) {
+            ObjectProvider<LegalParameters> legal, PayAccess access) {
+        this.access = access;
         this.store = store;
         this.projections = projections;
         this.authz = authz;
@@ -64,7 +68,8 @@ public class DeductionOrderService {
     @PayTransactional
     public OrderView create(OrderRequest r) {
         ProfileRow p = r.employmentId() == null ? null : projections.profile(r.employmentId())
-                .filter(x -> can(PayrollPermissions.DEDUCTION_UPDATE, x.legalEntityId())).orElse(null);
+                .filter(x -> can(PayrollPermissions.DEDUCTION_UPDATE, x.legalEntityId())
+                        && access.employmentVisible(x.employmentId(), PayAccess.EVER)).orElse(null);
         if (p == null) {
             throw ApiException.notFound("employment", r.employmentId());
         }
@@ -151,8 +156,10 @@ public class DeductionOrderService {
         if (legalEntityId != null && !can(PayrollPermissions.DEDUCTION_VIEW, legalEntityId)) {
             throw ApiException.notFound("legal entity", legalEntityId);
         }
-        return store.list(employmentId, legalEntityId, status).stream()
-                .filter(o -> can(PayrollPermissions.DEDUCTION_VIEW, o.legalEntityId())).toList();
+        // a deduction order is timeless: hidden when the employment ever was in a confidential group (P19-01)
+        return access.visible(store.list(employmentId, legalEntityId, status).stream()
+                .filter(o -> can(PayrollPermissions.DEDUCTION_VIEW, o.legalEntityId())).toList(),
+                Order::employmentId, o -> PayAccess.EVER);
     }
 
     // ============================================================================================= internals
@@ -211,7 +218,8 @@ public class DeductionOrderService {
 
     private Order admin(UUID id, String permission, boolean forUpdate) {
         Order o = store.find(id, forUpdate).orElse(null);
-        if (o == null || !can(permission, o.legalEntityId())) {
+        if (o == null || !can(permission, o.legalEntityId())
+                || !access.employmentVisible(o.employmentId(), PayAccess.EVER)) {
             throw ApiException.notFound("deduction order", id);
         }
         return o;

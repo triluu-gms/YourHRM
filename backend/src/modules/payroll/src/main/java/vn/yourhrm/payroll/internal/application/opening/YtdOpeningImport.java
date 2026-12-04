@@ -15,6 +15,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.core.api.ImportType;
 import vn.yourhrm.payroll.api.PayrollPermissions;
+import vn.yourhrm.payroll.internal.application.run.PayAccess;
 import vn.yourhrm.payroll.internal.infra.PayDb;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore;
 import vn.yourhrm.payroll.internal.infra.opening.OpeningStore;
@@ -71,11 +72,13 @@ class YtdOpeningImport implements ImportType {
     private final SiLedgerStore si;
     private final ProjectionStore projections;
     private final AuthorizationService authz;
+    private final PayAccess access;
     private final OpeningBalanceGate gate;
     private final TransactionTemplate rowTx;
 
     YtdOpeningImport(OpeningStore store, SiLedgerStore si, ProjectionStore projections, AuthorizationService authz,
-            OpeningBalanceGate gate, @Qualifier(PayDb.TX) PlatformTransactionManager payTm) {
+            PayAccess access, OpeningBalanceGate gate, @Qualifier(PayDb.TX) PlatformTransactionManager payTm) {
+        this.access = access;
         this.store = store;
         this.si = si;
         this.projections = projections;
@@ -234,7 +237,8 @@ class YtdOpeningImport implements ImportType {
         UUID emp = no == null ? null : projections.employmentByNumber(ctx.legalEntityId(), no).orElse(null);
         var profile = emp == null ? null : projections.profile(emp).orElse(null);
         if (profile == null || !authz.can(PayrollPermissions.OPENING_LOAD,
-                new AuthorizationTarget.LegalEntity(profile.legalEntityId()))) {
+                new AuthorizationTarget.LegalEntity(profile.legalEntityId()))
+                || !access.employmentVisible(emp, PayAccess.EVER)) {
             throw ApiException.unprocessable("employee-not-found", "Employee " + no + " is not known to Payroll in"
                     + " the job's legal entity");
         }

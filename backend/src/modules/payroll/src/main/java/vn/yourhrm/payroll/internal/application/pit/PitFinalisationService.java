@@ -21,6 +21,7 @@ import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.domain.calc.CalcError;
 import vn.yourhrm.payroll.internal.domain.calc.CalcInput.LegalSource;
 import vn.yourhrm.payroll.internal.domain.pit.AnnualPit;
+import vn.yourhrm.payroll.internal.application.run.PayAccess;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore.ProfileRow;
@@ -93,10 +94,13 @@ public class PitFinalisationService {
     private final ObjectProvider<LegalEntityProfiles> profiles;
     private final JsonMapper json;
     private final PitQttAnnexes annexes;
+    private final PayAccess access;
 
     PitFinalisationService(PitFinalisationStore store, FinalisationAuthStore auths, PitStore pit,
             ProjectionStore projections, AuthorizationService authz, ObjectProvider<LegalParameters> legal,
-            ObjectProvider<LegalEntityProfiles> profiles, JsonMapper json, PitQttAnnexes annexes) {
+            ObjectProvider<LegalEntityProfiles> profiles, JsonMapper json, PitQttAnnexes annexes,
+            PayAccess access) {
+        this.access = access;
         this.annexes = annexes;
         this.store = store;
         this.auths = auths;
@@ -207,7 +211,10 @@ public class PitFinalisationService {
     @PayTransactional
     public LineView adjust(UUID lineId, AdjustmentRequest r) {
         Line l = store.line(lineId, true).orElseThrow(() -> ApiException.notFound("finalisation line", lineId));
-        visible(l.finalisationId(), false);
+        Finalisation of = visible(l.finalisationId(), false);
+        if (!access.employmentVisible(l.employmentId(), PayAccess.Window.year(of.taxYear()))) {
+            throw ApiException.notFound("finalisation line", lineId);
+        }
         String st = r.status() == null ? "" : r.status().strip().toUpperCase(Locale.ROOT);
         if (!"PENDING".equals(l.adjustmentStatus())) {
             throw ApiException.conflict("adjustment-not-pending", "Only a PENDING adjustment can be settled");
@@ -336,7 +343,13 @@ public class PitFinalisationService {
                 : Optional.empty();
     }
 
+    /** The view for the current user: confidential employees' lines left out. */
     FinalisationView view(Finalisation f) {
+        return view(f, false);
+    }
+
+    /** {@code all}: every line, for the statutory file and indicators (the caller checked the file rule). */
+    FinalisationView view(Finalisation f, boolean all) {
         Map<UUID, Line> before = previous(f).map(p -> store.lines(p.id()).stream()
                         .filter(l -> l.authorised() && ANNEX_RESIDENT.equals(l.annexCode()))
                         .collect(Collectors.toMap(Line::employmentId, l -> l, (x, y) -> x)))
@@ -359,9 +372,12 @@ public class PitFinalisationService {
             refund = refund.add(nz(l.refund()));
             payable = payable.add(nz(l.payable()));
         }
+        // the legal entity's totals stay; the lines of confidential employees are left out (BR-PAY-120, P19-02)
+        List<LineView> shown = all ? lines
+                : access.visible(lines, LineView::employmentId, l -> PayAccess.Window.year(f.taxYear()));
         return new FinalisationView(f.id(), f.legalEntityId(), f.leTaxCode(), f.taxAuthorityCode(), f.taxYear(),
                 f.status(), f.supplementary(), f.supplementSeq(), f.calculatedAt(), f.approvedAt(), employees, due,
-                withheld, refund, payable, f.formVersion(), f.xmlSha256(), f.exportedAt(), f.submissionRef(), lines,
+                withheld, refund, payable, f.formVersion(), f.xmlSha256(), f.exportedAt(), f.submissionRef(), shown,
                 f.version());
     }
 

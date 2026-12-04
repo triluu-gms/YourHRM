@@ -21,6 +21,7 @@ import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.domain.calc.CalcInput.LegalSource;
 import vn.yourhrm.payroll.internal.domain.calc.CalcResult;
 import vn.yourhrm.payroll.internal.domain.calc.PitTax;
+import vn.yourhrm.payroll.internal.application.run.PayAccess;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore.ProfileRow;
@@ -86,9 +87,11 @@ public class PitLedgerService {
     private final AuthorizationService authz;
     private final ObjectProvider<LegalParameters> legal;
     private final PitCommitmentService commitments;
+    private final PayAccess access;
 
     PitLedgerService(PitStore store, ProjectionStore projections, AuthorizationService authz,
-            ObjectProvider<LegalParameters> legal, PitCommitmentService commitments) {
+            ObjectProvider<LegalParameters> legal, PitCommitmentService commitments, PayAccess access) {
+        this.access = access;
         this.store = store;
         this.commitments = commitments;
         this.projections = projections;
@@ -120,7 +123,9 @@ public class PitLedgerService {
         scope(legalEntityId);
         LocalDate m = month.withDayOfMonth(1);
         Map<UUID, List<Withholding>> byEmployment = new LinkedHashMap<>();
-        for (Withholding w : store.ofLegalEntity(legalEntityId, m, m.plusMonths(1))) {
+        // confidential employees are left out, totals and headcount included (BR-PAY-120, P19-02)
+        for (Withholding w : access.visible(store.ofLegalEntity(legalEntityId, m, m.plusMonths(1)),
+                Withholding::employmentId, x -> PayAccess.Window.month(x.taxMonth()))) {
             byEmployment.computeIfAbsent(w.employmentId(), k -> new ArrayList<>()).add(w);
         }
         List<ReportRow> rows = new ArrayList<>();
@@ -145,8 +150,8 @@ public class PitLedgerService {
     @PayTransactional(readOnly = true)
     public YtdStatement ytd(UUID employmentId, int taxYear) {
         ProfileRow p = projections.profile(employmentId)
-                .filter(x -> authz.can(PayrollPermissions.PIT_VIEW,
-                        new AuthorizationTarget.LegalEntity(x.legalEntityId())))
+                .filter(x -> access.canEmployee(PayrollPermissions.PIT_VIEW, x.legalEntityId(), employmentId,
+                        PayAccess.Window.year(taxYear)))
                 .orElseThrow(() -> ApiException.notFound("employment", employmentId));
         return statement(p, taxYear);
     }
@@ -251,10 +256,10 @@ public class PitLedgerService {
     @PayTransactional(readOnly = true)
     public Recalculation residencyRecalculation(UUID personId, int taxYear, String residency, LocalDate fromMonth) {
         List<String> notes = new ArrayList<>();
-        List<Withholding> rows = store.ofPersonYear(personId, taxYear).stream()
+        List<Withholding> rows = access.visible(store.ofPersonYear(personId, taxYear).stream()
                 .filter(w -> authz.can(PayrollPermissions.PIT_VIEW,
                         new AuthorizationTarget.LegalEntity(w.legalEntityId())))
-                .toList();
+                .toList(), Withholding::employmentId, w -> PayAccess.Window.year(taxYear));
         if (rows.isEmpty()) {
             throw ApiException.notFound("PIT withholding of the person", personId);
         }

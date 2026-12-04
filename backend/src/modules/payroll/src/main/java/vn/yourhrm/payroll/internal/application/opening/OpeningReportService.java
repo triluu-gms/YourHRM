@@ -12,6 +12,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.domain.component.CanonicalJson;
+import vn.yourhrm.payroll.internal.application.run.PayAccess;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
 import vn.yourhrm.payroll.internal.infra.opening.OpeningStore;
 import vn.yourhrm.payroll.internal.infra.opening.OpeningStore.EmployeeAmount;
@@ -57,8 +58,11 @@ public class OpeningReportService {
     private final OpeningStore store;
     private final OpeningBalanceGate gate;
     private final AuthorizationService authz;
+    private final PayAccess access;
 
-    OpeningReportService(OpeningStore store, OpeningBalanceGate gate, AuthorizationService authz) {
+    OpeningReportService(OpeningStore store, OpeningBalanceGate gate, AuthorizationService authz,
+            PayAccess access) {
+        this.access = access;
         this.store = store;
         this.gate = gate;
         this.authz = authz;
@@ -67,7 +71,17 @@ public class OpeningReportService {
     @PayTransactional(readOnly = true)
     public Report report(UUID legalEntityId, LocalDate goLiveMonth) {
         scope(legalEntityId, PayrollPermissions.OPENING_LOAD);
-        return build(legalEntityId, goLiveMonth);
+        return shown(build(legalEntityId, goLiveMonth));
+    }
+
+    /**
+     * The totals (what the sign-off signs) and the issue count stay; the per-employee issues of confidential employees
+     * are left out (BR-PAY-120, P19-02).
+     */
+    private Report shown(Report r) {
+        return new Report(r.legalEntityId(), r.taxYear(), r.goLiveMonth(), r.lockedSince(), r.totals(),
+                access.visible(r.employees(), EmployeeIssues::employmentId, e -> PayAccess.EVER), r.issueCount(),
+                r.totalsSha256(), r.signoff());
     }
 
     @PayTransactional
@@ -86,7 +100,7 @@ public class OpeningReportService {
         }
         store.insertSignoff(r.legalEntityId(), rep.taxYear(), rep.goLiveMonth(), totalsJson(rep.totals()),
                 rep.totalsSha256(), rep.issueCount(), note);
-        return build(r.legalEntityId(), r.goLiveMonth());
+        return shown(build(r.legalEntityId(), r.goLiveMonth()));
     }
 
     private Report build(UUID le, LocalDate goLive) {

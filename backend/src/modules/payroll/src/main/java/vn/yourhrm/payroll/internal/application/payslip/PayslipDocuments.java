@@ -14,6 +14,7 @@ import vn.yourhrm.core.api.DocumentTemplateDefinition.MergeField;
 import vn.yourhrm.core.api.DocumentTypeCatalogue;
 import vn.yourhrm.core.api.DocumentTypeDefinition;
 import vn.yourhrm.payroll.api.PayrollPermissions;
+import vn.yourhrm.payroll.internal.application.run.PayAccess;
 import vn.yourhrm.payroll.internal.domain.payslip.PayslipFields;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
 import vn.yourhrm.payroll.internal.infra.payslip.PayslipPrintStore;
@@ -110,7 +111,10 @@ public class PayslipDocuments implements DocumentTypeCatalogue, DocumentOwnerRes
     private final PayslipStore store;
     private final PayslipPrintStore prints;
 
-    PayslipDocuments(PayslipStore store, PayslipPrintStore prints) {
+    private final PayAccess access;
+
+    PayslipDocuments(PayslipStore store, PayslipPrintStore prints, PayAccess access) {
+        this.access = access;
         this.store = store;
         this.prints = prints;
     }
@@ -160,9 +164,11 @@ public class PayslipDocuments implements DocumentTypeCatalogue, DocumentOwnerRes
     @PayTransactional(readOnly = true)
     public Optional<AuthorizationTarget> target(String ownerEntityType, UUID ownerEntityId) {
         if (PRINT_OWNER.equals(ownerEntityType)) {
-            return prints.find(ownerEntityId).map(b -> new AuthorizationTarget.LegalEntity(b.legalEntityId()));
+            return prints.find(ownerEntityId).flatMap(b -> access.documentTarget(
+                    new AuthorizationTarget.LegalEntity(b.legalEntityId()), null, b.payGroupId()));
         }
-        return store.find(ownerEntityId, false).map(p -> new AuthorizationTarget.Employee(p.employmentId(),
-                p.legalEntityId(), p.orgUnitId(), null));
+        // a confidential group's payslip: its named users and the employee only (BR-PAY-120, P19-03)
+        return store.find(ownerEntityId, false).flatMap(p -> access.documentTarget(new AuthorizationTarget.Employee(
+                p.employmentId(), p.legalEntityId(), p.orgUnitId(), null), p.employmentId(), p.payGroupId()));
     }
 }

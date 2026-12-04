@@ -19,6 +19,7 @@ import vn.yourhrm.core.api.DocumentGeneration;
 import vn.yourhrm.payroll.api.FinalSettlementStatusChanged;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.application.paygroup.LegalEntityWorkingDays;
+import vn.yourhrm.payroll.internal.application.run.PayAccess;
 import vn.yourhrm.payroll.internal.domain.calc.PayrollLegalKeys;
 import vn.yourhrm.payroll.internal.domain.settlement.SettlementItems;
 import vn.yourhrm.payroll.internal.infra.PayOutbox;
@@ -87,11 +88,13 @@ public class FinalSettlementService {
     private final AuthorizationService authz;
     private final BusinessClock clock;
     private final JsonMapper json;
+    private final PayAccess access;
 
     FinalSettlementService(SettlementStore store, ProjectionStore projections, LegalEntityWorkingDays workingDays,
             ObjectProvider<LegalParameters> legal, ObjectProvider<SeparationSettlements> people,
             ObjectProvider<DocumentGeneration> documents, PayOutbox outbox, AuthorizationService authz,
-            BusinessClock clock, JsonMapper json) {
+            BusinessClock clock, JsonMapper json, PayAccess access) {
+        this.access = access;
         this.store = store;
         this.projections = projections;
         this.workingDays = workingDays;
@@ -112,8 +115,8 @@ public class FinalSettlementService {
             throw ApiException.unprocessable("settlement-incomplete", "employmentId and terminationDate are required");
         }
         ProfileRow p = projections.profile(req.employmentId())
-                .filter(x -> authz.can(PayrollPermissions.SETTLEMENT_UPDATE, new AuthorizationTarget.LegalEntity(
-                        x.legalEntityId())))
+                .filter(x -> access.canEmployee(PayrollPermissions.SETTLEMENT_UPDATE, x.legalEntityId(),
+                        x.employmentId(), PayAccess.Window.month(req.terminationDate())))
                 .orElseThrow(() -> ApiException.notFound("employment", req.employmentId()));
         if (store.current(req.employmentId()).isPresent()) {
             throw ApiException.conflict("settlement-exists", "The employment already has a final settlement");
@@ -295,17 +298,24 @@ public class FinalSettlementService {
 
     @PayTransactional(readOnly = true)
     public List<SettlementView> list(UUID legalEntityId, String status) {
-        return store.list(legalEntityId, status == null || status.isBlank() ? null
+        List<Row> rows = store.list(legalEntityId, status == null || status.isBlank() ? null
                         : status.strip().toUpperCase(Locale.ROOT)).stream()
                 .filter(r -> authz.can(PayrollPermissions.SETTLEMENT_VIEW, new AuthorizationTarget.LegalEntity(
                         r.legalEntityId())))
-                .map(this::view).toList();
+                .toList();
+        return access.visible(rows, Row::employmentId, FinalSettlementService::window).stream().map(this::view)
+                .toList();
     }
 
     Row visible(UUID id, String permission, boolean lock) {
         return store.get(id, lock)
-                .filter(r -> authz.can(permission, new AuthorizationTarget.LegalEntity(r.legalEntityId())))
+                .filter(r -> access.canEmployee(permission, r.legalEntityId(), r.employmentId(), window(r)))
                 .orElseThrow(() -> ApiException.notFound("final settlement", id));
+    }
+
+    /** A settlement concerns the employment in the month of the termination (BR-PAY-120, P19-01). */
+    static PayAccess.Window window(Row r) {
+        return PayAccess.Window.month(r.terminationDate());
     }
 
     SettlementView view(Row r) {
