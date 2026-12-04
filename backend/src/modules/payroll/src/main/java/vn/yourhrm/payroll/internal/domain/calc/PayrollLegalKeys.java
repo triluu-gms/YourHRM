@@ -71,6 +71,27 @@ public final class PayrollLegalKeys {
      */
     public static final String DEDUCTION_DAMAGE_CAP_PCT = "DEDUCTION.DAMAGE_COMPENSATION.CAP_PCT";
 
+    /**
+     * Working days after the termination date within which the final settlement is paid (US-PAY-087, Labour Code
+     * art. 48): 14. {@code [verify-legal]}. Read when a final settlement is opened.
+     */
+    public static final String FINAL_SETTLEMENT_DEADLINE_WORKING_DAYS = "LABOUR.FINAL_SETTLEMENT.DEADLINE_WORKING_DAYS";
+
+    /** Severance allowance: months of salary per year of counted service (Labour Code art. 46): 0.5. [verify-legal] */
+    public static final String SEVERANCE_MONTHS_PER_YEAR = "LABOUR.SEVERANCE.MONTHS_PER_YEAR";
+
+    /** Remaining months of service up to this count as half a year, more as a year (Decree 145 art. 8): 6. [verify-legal] */
+    public static final String SEVERANCE_HALF_YEAR_MONTHS = "LABOUR.SEVERANCE.HALF_YEAR_MONTHS";
+
+    /** Calendar months before the termination averaged for the severance salary (art. 46): 6. [verify-legal] */
+    public static final String SEVERANCE_BASIS_MONTHS = "LABOUR.SEVERANCE.BASIS_MONTHS";
+
+    /** Job-loss allowance: months of salary per year of counted service (Labour Code art. 47): 1. [verify-legal] */
+    public static final String JOB_LOSS_MONTHS_PER_YEAR = "LABOUR.JOB_LOSS.MONTHS_PER_YEAR";
+
+    /** Job-loss allowance: at least this many months of salary (art. 47): 2. [verify-legal] */
+    public static final String JOB_LOSS_MIN_MONTHS = "LABOUR.JOB_LOSS.MIN_MONTHS";
+
     /** Existing People / Core keys: monthly and hourly minimum wage by region. */
     public static final String MIN_WAGE_MONTHLY = "salary.min_wage.monthly_by_region";
     public static final String MIN_WAGE_HOURLY = "salary.min_wage.hourly_by_region";

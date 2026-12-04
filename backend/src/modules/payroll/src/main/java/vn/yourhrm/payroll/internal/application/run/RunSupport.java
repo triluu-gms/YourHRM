@@ -43,8 +43,11 @@ class RunSupport {
     private final JsonMapper json;
     private final CompiledFormulaCache compiled;
     private final PayrollCatalogService catalogs;
+    private final vn.yourhrm.payroll.internal.application.settlement.FinalSettlementService settlements;
 
-    RunSupport(PayOutbox outbox, JsonMapper json, CompiledFormulaCache compiled, PayrollCatalogService catalogs) {
+    RunSupport(PayOutbox outbox, JsonMapper json, CompiledFormulaCache compiled, PayrollCatalogService catalogs,
+            vn.yourhrm.payroll.internal.application.settlement.FinalSettlementService settlements) {
+        this.settlements = settlements;
         this.outbox = outbox;
         this.json = json;
         this.compiled = compiled;
@@ -57,6 +60,10 @@ class RunSupport {
         if (held != null) {
             held.forEach(v -> versions.add(new PayrollRunStatusChanged.HeldVersion(v.attPeriodId(),
                     v.resultVersion(), v.employmentId())));
+        }
+        if (run.finalSettlementId() != null) {
+            // US-PAY-087: the final settlement follows its run
+            settlements.runStatusChanged(run.finalSettlementId(), run.id(), status);
         }
         return outbox.publish(new PayrollRunStatusChanged(TenantContext.current().tenantId(), run.legalEntityId(),
                 run.id(), run.runNo(), run.payGroupId(), run.payPeriodId(), run.periodMonth(), run.runType(), status,
@@ -95,6 +102,13 @@ class RunSupport {
         } catch (IllegalStateException e) {
             return new Evaluation(null, "formula-not-compilable", e.getMessage(), header);
         }
+    }
+
+    /** The kernel input a sealed snapshot recorded (the retro recalculation reuses its attendance and inputs). */
+    CalcInput decode(Map<String, Object> payload, LocalDate periodStart) {
+        UUID tenant = TenantContext.current().tenantId();
+        return RunSnapshot.decode(payload, ref -> compiled.get(tenant, ref.versionId(), ref.expression(),
+                ref.languageVersion(), YflType.DECIMAL, () -> catalogs.asOf(periodStart)));
     }
 
     @SuppressWarnings("unchecked")

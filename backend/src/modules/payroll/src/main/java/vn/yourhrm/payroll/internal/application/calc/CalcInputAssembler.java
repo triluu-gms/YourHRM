@@ -92,9 +92,19 @@ public class CalcInputAssembler {
      * run pinned for an employment ({@code null} function = the current one; a {@code null} result = none).
      */
     public record RunScope(String inputRunType, boolean inputsOnly,
-            java.util.function.Function<UUID, ProjectionStore.AttResult> attendance) {
+            java.util.function.Function<UUID, ProjectionStore.AttResult> attendance, Set<String> enabledComponents) {
 
         public static final RunScope SIMULATION = new RunScope("REGULAR", false, null);
+
+        public RunScope(String inputRunType, boolean inputsOnly,
+                java.util.function.Function<UUID, ProjectionStore.AttResult> attendance) {
+            this(inputRunType, inputsOnly, attendance, null);
+        }
+
+        /** US-PAY-084 (P14-01): an inputs-only run that calculates the components it enables. */
+        boolean enables() {
+            return inputsOnly && enabledComponents != null && !enabledComponents.isEmpty();
+        }
     }
 
     /**
@@ -185,8 +195,16 @@ public class CalcInputAssembler {
         // salary versions
         List<SalaryTerms> salaries;
         List<UUID> salaryIds = new ArrayList<>();
+        // the agreed salary formulas of an off-cycle run read (EMP("AGREED_SALARY"), P14-01); never paid there
+        List<SalaryTerms> agreed = new ArrayList<>();
         if (scope.inputsOnly()) {
             salaries = new ArrayList<>();
+            if (scope.enables()) {
+                for (SalaryVersion v : projections.salaries(emp, start, end)) {
+                    salaryIds.add(v.salaryRecordId());
+                    agreed.add(terms(v));
+                }
+            }
         } else if (overrides != null && overrides.salaries() != null) {
             salaries = overrides.salaries();
             notes.add("salary-overridden");
@@ -288,7 +306,8 @@ public class CalcInputAssembler {
         Optional<EmployeeSnapshot> snap = snapshot(emp, end);
         UUID location = snap.map(EmployeeSnapshot::primaryAssignment).map(a -> a.locationId()).orElse(null);
         String region = region(le, location, end);
-        Map<EmployeeAttribute, Object> attrs = attributes(profile, salaries, snap, dependants, residency);
+        Map<EmployeeAttribute, Object> attrs = attributes(profile, agreed.isEmpty() ? salaries : agreed, snap,
+                dependants, residency);
 
         BigDecimal oaOd = profiles.getIfAvailable() == null ? null : profiles.getIfAvailable().asOf(le, end)
                 .map(LegalEntityProfiles.Profile::oaOdRate).map(r -> r.movePointRight(2)).orElse(null);
@@ -309,10 +328,29 @@ public class CalcInputAssembler {
             vis.addAll(overrides.inputs());
         }
         for (VariableInputStore.ActiveInput a : inputs.active(period.id(), emp, scope.inputRunType())) {
+            if (scope.enables() && !scope.enabledComponents().contains(a.componentCode())) {
+                notes.add("input-not-enabled: " + a.componentCode() + " is left for another run");
+                continue;
+            }
             vis.add(new VariableInput(a.componentCode(), a.value(), a.effectiveDate()));
             inputIds.add(a.id());
         }
-        if (scope.inputsOnly()) {
+        if (scope.enables()) {
+            // US-PAY-084: the enabled components are calculated (formula / amount) like structure lines
+            Set<String> paid = new HashSet<>(scope.enabledComponents());
+            vis.forEach(v -> paid.add(v.componentCode()));
+            defs.keySet().retainAll(paid);
+            formulaRefs.keySet().retainAll(paid);
+            for (String code : scope.enabledComponents()) {
+                ComponentDef d = defs.get(code);
+                if (d == null) {
+                    notes.add("enabled-component-not-in-force: " + code);
+                } else if (!d.inStructure()) {
+                    defs.put(code, new ComponentDef(d.code(), d.name(), d.type(), d.method(), d.defaultAmount(),
+                            d.formula(), d.flags(), d.rounding(), d.calcOrder(), d.contractAllowance(), true));
+                }
+            }
+        } else if (scope.inputsOnly()) {
             // only the components the run pays: formulas and fixed amounts of the structure are regular pay
             Set<String> paid = new HashSet<>();
             vis.forEach(v -> paid.add(v.componentCode()));
@@ -347,11 +385,63 @@ public class CalcInputAssembler {
         CalcInput in = new CalcInput(p, employee, salaries, att, vis, defs, legal, lookupSource(),
                 new CalcInput.Settings(ot, deductionOrder(le, end), netPayRounding(le, end)), pitContext,
                 deductions);
+        if (!scope.inputsOnly()) {
+            List<CalcInput.Interruption> interruptions = interruptions(le, emp, start, end, notes);
+            if (!interruptions.isEmpty()) {
+                in = in.withInterruptions(interruptions);
+            }
+        }
         return new Assembled(in, le, resultId, resultVersion, salaryIds, notes, formulaRefs, inputIds,
                 insuranceKnown);
     }
 
     // ------------------------------------------------------------------------------------------ parts
+
+    static final String TRANSFER_PREVIOUS_WAGE_DAYS = "assignment.temp_transfer.previous_wage_working_days";
+    static final String TRANSFER_WAGE_FLOOR_PCT = "assignment.temp_transfer.wage_floor_pct";
+
+    /**
+     * US-PAY-053 (decision P14-06): the suspensions and temporary transfers of the period; a transfer carries the wage
+     * before it and the last day paid at that wage (its first N working days of the legal entity). The protection
+     * values come with People's event, else from the legal parameters People reads [verify-legal].
+     */
+    private List<CalcInput.Interruption> interruptions(UUID le, UUID emp, LocalDate start, LocalDate end,
+            List<String> notes) {
+        List<CalcInput.Interruption> out = new ArrayList<>();
+        for (ProjectionStore.Interruption i : projections.interruptions(emp, start, end)) {
+            if ("SUSPENSION".equals(i.kind())) {
+                out.add(new CalcInput.Interruption("SUSPENSION", i.validFrom(), i.validTo(), null, null, null, false));
+                continue;
+            }
+            LocalDate before = i.validFrom().minusDays(1);
+            List<SalaryVersion> prev = projections.salaries(emp, before, before);
+            if (prev.isEmpty()) {
+                notes.add("temp-transfer-previous-wage-unknown");
+                continue;
+            }
+            Integer days = i.previousWageWorkingDays() != null ? i.previousWageWorkingDays()
+                    : legal(le, TRANSFER_PREVIOUS_WAGE_DAYS, i.validFrom()).map(CalcInputAssembler::decimal)
+                            .map(BigDecimal::intValue).orElse(null);
+            BigDecimal pct = i.wageFloorPct() != null ? i.wageFloorPct()
+                    : legal(le, TRANSFER_WAGE_FLOOR_PCT, i.validFrom()).map(CalcInputAssembler::decimal).orElse(null);
+            LocalDate protectedUntil = null;
+            if (days != null && days > 0) {
+                var wd = workingDays.between(le, i.validFrom(), i.validFrom().plusDays(days * 3L + 31));
+                LocalDate d = i.validFrom().minusDays(1);
+                int counted = 0;
+                while (counted < days) {
+                    d = d.plusDays(1);
+                    if (wd.isWorkingDay(d)) {
+                        counted++;
+                    }
+                }
+                protectedUntil = d;
+            }
+            out.add(new CalcInput.Interruption("TEMP_TRANSFER", i.validFrom(), i.validTo(),
+                    prev.getLast().baseSalaryAmount(), protectedUntil, pct, i.notBelowRegionalMinimum()));
+        }
+        return out;
+    }
 
     /**
      * The PIT context (US-PAY-068..072): earlier runs of the tax month and its opening balances, the employments of

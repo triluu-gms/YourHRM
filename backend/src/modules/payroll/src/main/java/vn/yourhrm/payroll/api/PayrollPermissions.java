@@ -207,4 +207,13 @@ public final class PayrollPermissions {
      * (one unencrypted PDF per pay group) for the employees without ESS or e-mail. Scope: legal entity (decision P15-05).
      */
     public static final String PAYSLIP_PRINT = "pay.payslip.print";
+
+    /** See final settlements of leavers, their items, deadline and statement (US-PAY-087/088): amounts, P2. */
+    public static final String SETTLEMENT_VIEW = "pay.settlement.view";
+
+    /**
+     * Open, change (manual items) and cancel final settlements of leavers and generate their statement
+     * (US-PAY-087/088); the settlement run itself is calculated, submitted and paid with the run permissions.
+     */
+    public static final String SETTLEMENT_UPDATE = "pay.settlement.update";
 }

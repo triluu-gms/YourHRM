@@ -84,12 +84,14 @@ public class RunApprovalService {
     private final TransactionTemplate tx;
     private final RecoveryLedger recoveries;
     private final BusinessClock clock;
+    private final vn.yourhrm.payroll.internal.infra.retro.RetroStore retro;
 
     RunApprovalService(RunStore store, RunService runs, RunHolds holds, RunSupport support, PayGroupStore groups,
             ProjectionStore projections, SiLedgerService si, AuthorizationService authz,
             ObjectProvider<WorkflowService> workflow, ObjectProvider<LegalEntityProfiles> profiles,
-            RecoveryLedger recoveries, BusinessClock clock,
+            RecoveryLedger recoveries, BusinessClock clock, vn.yourhrm.payroll.internal.infra.retro.RetroStore retro,
             @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager) {
+        this.retro = retro;
         this.store = store;
         this.runs = runs;
         this.holds = holds;
@@ -280,6 +282,14 @@ public class RunApprovalService {
             }
         }
         store.consumeInputs(run.id(), inputs);
+        // US-PAY-086: retro items and cases paid; the origin months' SI history restated
+        Map<UUID, List<Map<String, Object>>> retroByEmployment = new java.util.HashMap<>();
+        for (RunStore.Snapshot s : snapshots.values()) {
+            if (RunSupport.header(support.payload(s.payload())).get("retro") instanceof List<?> l) {
+                retroByEmployment.put(s.employmentId(), (List<Map<String, Object>>) l);
+            }
+        }
+        retro.paid(run.id());
         if (store.includeFinalisationLines(run.id(), finalisationLines) != finalisationLines.size()) {
             throw new IllegalStateException("A PIT finalisation adjustment of run " + run.runNo()
                     + " was settled by another run; recalculate");
@@ -300,6 +310,19 @@ public class RunApprovalService {
             String rule = siRule(e.employmentId(), run.periodMonth());
             si.post(new SiLedgerService.Posting(run.id(), e.id(), e.employmentId(), e.personId(), run.legalEntityId(),
                     unit, run.periodMonth(), List.of(cs), rule, run.legalPackVersion()));
+        }
+        for (EmployeeRow e : employees) {
+            for (Map<String, Object> c : retroByEmployment.getOrDefault(e.employmentId(), List.of())) {
+                if (c.get("contributions") == null || "ERROR".equals(e.status())) {
+                    continue;
+                }
+                CalcResult.Contribution[] cs = support.read(support.json(c.get("contributions")),
+                        CalcResult.Contribution[].class);
+                LocalDate month = LocalDate.parse(c.get("originMonth").toString());
+                si.post(new SiLedgerService.Posting(run.id(), e.id(), e.employmentId(), e.personId(),
+                        run.legalEntityId(), unit, month, List.of(cs), siRule(e.employmentId(), month),
+                        run.legalPackVersion()));
+            }
         }
         // loans, advances and deduction orders recovered by the run (US-PAY-089..092, decision P12-05)
         LocalDate today = clock.today();
@@ -462,6 +485,9 @@ public class RunApprovalService {
             store.restoreInputs(run.id());
             recoveries.reverseRun(run.id());
             store.restoreFinalisationLines(run.id());
+            // US-PAY-085: open retro cases against this run are void (it is recalculated as known now)
+            retro.cancelForOrigin(run.id(), "Origin run unlocked");
+            retro.unpaid(run.id());
             store.unlockRequestDecided(request.id(), "APPLIED", approver, seq, null);
             UUID eventId = support.published(store.run(run.id(), false).orElseThrow(), RunLifecycle.UNLOCKED,
                     RunLifecycle.APPROVED, held);

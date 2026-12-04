@@ -397,6 +397,67 @@ public class ProjectionStore {
                 .update();
     }
 
+    /** A contract suspension or temporary transfer (US-PAY-053; {@code validTo} inclusive, null = open). */
+    public record Interruption(UUID sourceId, UUID employmentId, String kind, LocalDate validFrom, LocalDate validTo,
+            Integer previousWageWorkingDays, BigDecimal wageFloorPct, boolean notBelowRegionalMinimum) {
+    }
+
+    public void upsertInterruption(Interruption i, String reasonCode, UUID eventId) {
+        db.jdbc().sql("""
+                        insert into pay.ext_hr_work_interruption (tenant_id, source_id, employment_id, kind, valid_from,
+                               valid_to, reason_code, previous_wage_working_days, wage_floor_pct,
+                               not_below_regional_minimum, source_event_id)
+                        values (:t, :s, :e, :k, :f, :to, :r, :d, :pct, :min, :ev)
+                        on conflict (tenant_id, source_id) do update
+                           set valid_from = excluded.valid_from, valid_to = excluded.valid_to,
+                               reason_code = coalesce(excluded.reason_code, pay.ext_hr_work_interruption.reason_code),
+                               previous_wage_working_days = excluded.previous_wage_working_days,
+                               wage_floor_pct = excluded.wage_floor_pct,
+                               not_below_regional_minimum = excluded.not_below_regional_minimum,
+                               source_event_id = excluded.source_event_id, synced_at = now()""")
+                .param("t", tenant()).param("s", i.sourceId()).param("e", i.employmentId()).param("k", i.kind())
+                .param("f", i.validFrom()).param("to", i.validTo()).param("r", reasonCode)
+                .param("d", i.previousWageWorkingDays()).param("pct", i.wageFloorPct())
+                .param("min", i.notBelowRegionalMinimum()).param("ev", eventId).update();
+    }
+
+    /**
+     * Ends an interruption on {@code lastDay}: the one of {@code sourceId}, else the open one of the kind (a RESUMED
+     * suspension). Returns the source id ended, null when there was none.
+     */
+    public UUID endInterruption(UUID sourceId, UUID employmentId, String kind, LocalDate lastDay, UUID eventId) {
+        List<UUID> ids = db.jdbc().sql("""
+                        update pay.ext_hr_work_interruption
+                           set valid_to = greatest(valid_from, cast(:to as date)), source_event_id = :ev, synced_at = now()
+                         where tenant_id = :t and employment_id = :e and kind = :k
+                           and (source_id = cast(:s as uuid) or (cast(:s as uuid) is null and valid_to is null))
+                        returning source_id""")
+                .param("to", lastDay).param("ev", eventId).param("t", tenant()).param("e", employmentId)
+                .param("k", kind).param("s", sourceId).query(UUID.class).list();
+        return ids.isEmpty() ? null : ids.getFirst();
+    }
+
+    public boolean deleteInterruption(UUID sourceId) {
+        return db.jdbc().sql("delete from pay.ext_hr_work_interruption where tenant_id = :t and source_id = :s")
+                .param("t", tenant()).param("s", sourceId).update() > 0;
+    }
+
+    /** The interruptions overlapping {@code [from, to]}, oldest first. */
+    public List<Interruption> interruptions(UUID employmentId, LocalDate from, LocalDate to) {
+        return db.jdbc().sql("""
+                        select source_id, employment_id, kind, valid_from, valid_to, previous_wage_working_days,
+                               wage_floor_pct, not_below_regional_minimum
+                          from pay.ext_hr_work_interruption
+                         where tenant_id = :t and employment_id = :e and valid_from <= :to
+                           and (valid_to is null or valid_to >= :from)
+                         order by valid_from, source_id""")
+                .param("t", tenant()).param("e", employmentId).param("from", from).param("to", to)
+                .query((rs, n) -> new Interruption(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                        rs.getString(3), rs.getObject(4, LocalDate.class), rs.getObject(5, LocalDate.class),
+                        (Integer) rs.getObject(6), rs.getBigDecimal(7), rs.getBoolean(8)))
+                .list();
+    }
+
     /** The person's stays in Vietnam, oldest first. */
     public List<Stay> stays(UUID personId) {
         return db.jdbc().sql("""

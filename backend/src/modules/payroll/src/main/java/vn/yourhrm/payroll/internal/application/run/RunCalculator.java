@@ -29,12 +29,14 @@ import vn.yourhrm.payroll.internal.application.legal.RunConfigSnapshotService;
 import vn.yourhrm.payroll.internal.application.legal.RunConfigSnapshotService.SealedSnapshot;
 import vn.yourhrm.payroll.internal.application.pit.PitLedgerService;
 import vn.yourhrm.payroll.internal.domain.calc.CalcError;
+import vn.yourhrm.payroll.internal.domain.calc.CalcInput;
 import vn.yourhrm.payroll.internal.domain.calc.CalcResult;
 import vn.yourhrm.payroll.internal.domain.calc.KernelCodes;
 import vn.yourhrm.payroll.internal.domain.calc.PayrollKernel;
 import vn.yourhrm.payroll.internal.domain.calc.PayrollLegalKeys;
 import vn.yourhrm.payroll.internal.domain.component.CanonicalJson;
 import vn.yourhrm.payroll.internal.domain.pit.TaxCodes;
+import vn.yourhrm.payroll.internal.domain.run.PopulationFilter;
 import vn.yourhrm.payroll.internal.domain.run.RunChecks;
 import vn.yourhrm.payroll.internal.domain.run.RunChunks;
 import vn.yourhrm.payroll.internal.domain.run.RunChunks.Member;
@@ -107,13 +109,20 @@ public class RunCalculator {
     private final AuthorizationService authz;
     private final ObjectProvider<StatutoryIdentities> identities;
     private final TransactionTemplate tx;
+    private final RetroPay retroPay;
+    private final SettlementPay settlementPay;
+    private final vn.yourhrm.payroll.internal.application.retro.RetroService retroDetection;
     private int chunkSize = RunChunks.DEFAULT_SIZE;
 
     RunCalculator(RunStore store, PayGroupStore groups, ProjectionStore projections, CalcInputAssembler assembler,
             RunConfigSnapshotService configs, PitLedgerService pitLedger, PitFinalisationStore finalisations,
             RunSupport support, RunSettings settings, AuthorizationService authz,
-            ObjectProvider<StatutoryIdentities> identities,
+            ObjectProvider<StatutoryIdentities> identities, RetroPay retroPay, SettlementPay settlementPay,
+            vn.yourhrm.payroll.internal.application.retro.RetroService retroDetection,
             @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager) {
+        this.retroPay = retroPay;
+        this.settlementPay = settlementPay;
+        this.retroDetection = retroDetection;
         this.store = store;
         this.groups = groups;
         this.projections = projections;
@@ -194,6 +203,11 @@ public class RunCalculator {
                 PayrollLegalKeys.REQUIRED, run.runNo() + "#" + calcSeq);
 
         List<Member> population = population(run, period);
+        // US-PAY-085/086: detect, then take the open retro cases of the population (REGULAR / FINAL_SETTLEMENT)
+        if (RetroPay.pays(run.runType())) {
+            retroDetection.detectSystem(run.legalEntityId(), null);
+        }
+        retroPay.claim(run, period, population.stream().map(Member::employmentId).toList());
         Map<UUID, AttResult> attendance = new HashMap<>();
         AttResult periodResult = null;
         if (RunTypes.usesAttendance(run.runType())) {
@@ -246,8 +260,25 @@ public class RunCalculator {
                     .ifPresent(m -> out.put(m.employmentId(), m));
         } else if (RunTypes.inputsOnly(type)) {
             if (!RunTypes.finalisationOnly(type, run.subtypeCode())) {
-                store.inputPopulation(run.payPeriodId(), run.legalEntityId(), RunTypes.inputRunType(type))
-                        .forEach(m -> out.putIfAbsent(m.employmentId(), m));
+                // US-PAY-084 (P14-01): a run with enabled components pays the chosen employees of the pay group,
+                // otherwise those with variable inputs of the run type
+                if (run.enabledComponents() != null && !run.enabledComponents().isEmpty()) {
+                    store.payGroupPopulation(run.payGroupId(), period.periodStart(), period.periodEnd())
+                            .forEach(m -> out.putIfAbsent(m.employmentId(), m));
+                } else {
+                    store.inputPopulation(run.payPeriodId(), run.legalEntityId(), RunTypes.inputRunType(type))
+                            .forEach(m -> out.putIfAbsent(m.employmentId(), m));
+                }
+                PopulationFilter filter = PopulationFilter.fromMap(run.populationFilterJson() == null ? null
+                        : support.read(run.populationFilterJson(), Map.class));
+                if (!filter.isEmpty()) {
+                    Map<UUID, RunStore.PopulationFacts> facts = store.populationFacts(out.keySet());
+                    out.keySet().removeIf(e -> {
+                        RunStore.PopulationFacts f = facts.get(e);
+                        return f == null || !filter.matches(new PopulationFilter.Facts(e, f.orgUnitId(),
+                                f.workerCategoryCode(), f.employeeCategoryCode()));
+                    });
+                }
             }
             if (RunTypes.consumesPitFinalisation(type, run.subtypeCode())) {
                 store.finalisationPopulation(run.legalEntityId()).forEach(m -> out.putIfAbsent(m.employmentId(), m));
@@ -280,10 +311,24 @@ public class RunCalculator {
                 header.put("leftBeforePeriod", profile.endDate() != null
                         && profile.endDate().isBefore(plan.period().periodStart()));
                 RunScope scope = new RunScope(RunTypes.inputRunType(run.runType()), RunTypes.inputsOnly(run.runType()),
-                        e -> plan.attendance().get(e));
+                        e -> plan.attendance().get(e), run.enabledComponents() == null ? null
+                                : Set.copyOf(run.enabledComponents()));
                 Assembled a = assembler.assemble(profile, plan.period(), null,
                         new PitOptions(run.pitMonthMode(), run.id()), scope);
-                RunSnapshot.Recorder rec = new RunSnapshot.Recorder(a.input());
+                RetroPay.Outcome retro = retroPay.deltas(run, m.employmentId(), m.personId(), profile,
+                        a.attResultId(), plan.components());
+                if (!retro.header().isEmpty()) {
+                    header.put("retro", retro.header());
+                }
+                // US-PAY-087: the items of the leaver's final settlement
+                SettlementPay.Outcome settlement = settlementPay.items(run, m.employmentId(), a.input());
+                if (!settlement.items().isEmpty()) {
+                    header.put("settlementItems", settlement.items());
+                }
+                List<CalcInput.Adjustment> adjustments = new ArrayList<>(retro.adjustments());
+                adjustments.addAll(settlement.adjustments());
+                RunSnapshot.Recorder rec = new RunSnapshot.Recorder(adjustments.isEmpty() ? a.input()
+                        : a.input().withAdjustments(adjustments));
                 try {
                     PayrollKernel.calculate(rec.input());
                 } catch (CalcError e) {
@@ -484,7 +529,7 @@ public class RunCalculator {
     private static Map<String, String> systemComponents() {
         Map<String, String> m = new LinkedHashMap<>();
         for (String c : List.of(KernelCodes.BASE_SALARY, KernelCodes.LEAVE_PAY, KernelCodes.OT_PAY,
-                KernelCodes.NIGHT_PAY)) {
+                KernelCodes.NIGHT_PAY, KernelCodes.SUSPENSION_UNPAID, KernelCodes.WAGE_PROTECTION)) {
             m.put(c, "EARNING");
         }
         for (String c : List.of(KernelCodes.UNPAID_DEDUCTION, KernelCodes.SI_LEAVE_DAYS,
@@ -499,6 +544,7 @@ public class RunCalculator {
                 KernelCodes.TU_ER)) {
             m.put(c, "EMPLOYER_CONTRIBUTION");
         }
+        m.putAll(vn.yourhrm.payroll.internal.domain.settlement.SettlementItems.COMPONENTS);
         return Map.copyOf(m);
     }
 

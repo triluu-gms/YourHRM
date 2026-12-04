@@ -49,11 +49,14 @@ public class LegalPackJobService implements PayrollLegalPackJobs {
     private final PayDb db;
     private final BusinessClock clock;
     private final PayrollGoldenPack golden;
+    private final vn.yourhrm.payroll.internal.application.retro.RetroService retroCases;
 
-    public LegalPackJobService(PayDb db, BusinessClock clock, PayrollGoldenPack golden) {
+    public LegalPackJobService(PayDb db, BusinessClock clock, PayrollGoldenPack golden,
+            vn.yourhrm.payroll.internal.application.retro.RetroService retroCases) {
         this.db = db;
         this.clock = clock;
         this.golden = golden;
+        this.retroCases = retroCases;
     }
 
     /** The golden-pack gate of the version as the summary reports it (US-PAY-120, P17-02). */
@@ -105,9 +108,13 @@ public class LegalPackJobService implements PayrollLegalPackJobs {
                     .param("ids", open.stream().map(AffectedRun::runId).toList()).update();
         }
         List<AffectedRun> retro = affected(tenant, List.of("APPROVED", "PAID", "CLOSED"), from, event.packVersion());
+        // US-PAY-085 (P14-02): the employees of approved REGULAR / FINAL_SETTLEMENT runs become retro cases
+        int cases = retroCases.legalPackChanged(retro.stream().map(AffectedRun::runId).toList(),
+                event.packVersion(), from);
         String gate = goldenStatus(event.packVersion());
         log.info("Legal pack {} for payroll: {} relevant key(s) from {}, {} run(s) stale, {} retro candidate(s),"
-                + " golden pack {}", event.packVersion(), keys.size(), from, open.size(), retro.size(), gate);
+                + " {} retro case(s), golden pack {}", event.packVersion(), keys.size(), from, open.size(),
+                retro.size(), cases, gate);
         if (!"APPROVED".equals(gate)) {
             // the publish flow should have refused it (P17-02); the runs are handled anyway, payroll is told loudly
             log.warn("Legal pack {} reached payroll without an approved golden-pack verification ({})",
