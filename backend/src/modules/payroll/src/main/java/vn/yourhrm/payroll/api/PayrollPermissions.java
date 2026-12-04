@@ -158,4 +158,26 @@ public final class PayrollPermissions {
 
     /** Mark an approved run paid and close it (US-PAY-040). */
     public static final String RUN_PAY = "pay.run.pay";
+
+    /** See the payslips of approved runs, their content, PDF and deliveries (US-PAY-093..097): amounts, P2. */
+    public static final String PAYSLIP_VIEW = "pay.payslip.view";
+
+    /**
+     * Issue the payslips of an approved run and (re)generate their PDFs, publish the payslips that are due and
+     * e-mail or re-send them (US-PAY-093/094/096).
+     */
+    public static final String PAYSLIP_SEND = "pay.payslip.send";
+
+    /**
+     * Employee self-service of payslips (granted with SELF scope): one's own published payslips and their PDF, the
+     * payslip password and the delivery preference (BR-PAY-101/102/104). Downloading the PDF through Core also needs
+     * {@link #PAYSLIP_VIEW} with SELF scope (decision P15-02).
+     */
+    public static final String PAYSLIP_SELF = "pay.payslip.self";
+
+    /**
+     * Payslip printing (US-PAY-097, BR-PAY-103): marks payslips to be printed and creates the print batches of a run
+     * (one unencrypted PDF per pay group) for the employees without ESS or e-mail. Scope: legal entity (decision P15-05).
+     */
+    public static final String PAYSLIP_PRINT = "pay.payslip.print";
 }

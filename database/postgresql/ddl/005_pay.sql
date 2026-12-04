@@ -99,6 +99,15 @@
 -- v0.10 (2026-12-03): payroll configuration gaps (EP-PAY-02/03/05/06/11).
 --   pay_group_rule.employee_category_code (P8-01); employee_pay_profile.employee_category_code,
 --   location_id (rule criteria, US-PAY-021).
+-- v0.12 (2026-12-03): payslips (EP-PAY-10, US-PAY-093..097).
+--   pay.payslip: legal_entity_id, pay_group_id, run_type, pay_date (scope and display), content (the frozen bilingual
+--   payslip content, format pay.payslip/1, P2) and content_sha256, withdrawn_at; publication index. Content is
+--   write-once: column-level UPDATE grant (lifecycle, document and print columns only).
+--   pay.payslip_delivery_preference.step_up_ref: step-up evidence of the last password set/reset (US-PAY-095).
+--   pay.payslip_delivery: attachment_document_id (the encrypted copy in Core documents), notification_id (the Core
+--   notification that carries the e-mail) (US-PAY-096).
+--   pay.payslip_print_batch (append-only): one merged unencrypted PDF per run x pay group for the employees without
+--   ESS/e-mail; pay.payslip_delivery.print_batch_id (US-PAY-097).
 -- v0.14 (2026-12-04): golden pack (EP-PAY-14).
 --   pay.golden_pack_verification: the payroll golden pack run against a draft legal pack version
 --   before it is published, and the consultant's sign-off of that version (US-PAY-120, P17-02).
@@ -2608,7 +2617,13 @@ CREATE TABLE pay.payslip (
   employment_id          uuid NOT NULL,                       -- soft hr
   person_id              uuid NOT NULL,                       -- soft hr
   period_month           date NOT NULL,
+  legal_entity_id        uuid NOT NULL,                       -- soft core (data scope)
+  pay_group_id           uuid NOT NULL,
+  run_type               text NOT NULL,
+  pay_date               date,
   template_code          text NOT NULL,
+  content                jsonb NOT NULL,                      -- pii:P2 frozen payslip content (pay.payslip/1), write-once
+  content_sha256         text NOT NULL,
   document_id            uuid,                                -- soft core.document: archived PDF/A, NOT encrypted (PDF/A forbids it)
   document_sha256        text,
   publish_at             timestamptz NOT NULL,                -- configured publication time (BR-PAY-101)
@@ -2618,6 +2633,7 @@ CREATE TABLE pay.payslip (
   needs_print            boolean NOT NULL DEFAULT false,      -- employee without e-mail (R3-05): HR prints
   printed_at             timestamptz,
   supersedes_payslip_id  uuid,                                -- re-issued after UNLOCK
+  withdrawn_at           timestamptz,
   created_at             timestamptz NOT NULL DEFAULT now(),
   created_by             uuid,
   updated_at             timestamptz NOT NULL DEFAULT now(),
@@ -2627,11 +2643,15 @@ CREATE TABLE pay.payslip (
   CONSTRAINT payslip_run_fk FOREIGN KEY (tenant_id, run_id) REFERENCES pay.payroll_run (tenant_id, id),
   CONSTRAINT payslip_supersedes_fk FOREIGN KEY (tenant_id, supersedes_payslip_id) REFERENCES pay.payslip (tenant_id, id),
   CONSTRAINT payslip_status_ck CHECK (status IN ('PENDING','PUBLISHED','WITHDRAWN','SUPERSEDED')),
-  CONSTRAINT payslip_published_ck CHECK (status <> 'PUBLISHED' OR published_at IS NOT NULL)
+  CONSTRAINT payslip_published_ck CHECK (status <> 'PUBLISHED' OR published_at IS NOT NULL),
+  CONSTRAINT payslip_content_ck CHECK (jsonb_typeof(content) = 'object' AND content_sha256 ~ '^[0-9a-f]{64}$')
 );
+COMMENT ON COLUMN pay.payslip.content IS 'pii:P2 frozen payslip content (lines, totals, YTD, leave and loan balances); never in events';
 -- run_employee_id has no FK: run_employee rows are rewritten after UNLOCK, the payslip is superseded instead
 CREATE UNIQUE INDEX payslip_current_uq ON pay.payslip (tenant_id, run_id, employment_id) WHERE status IN ('PENDING','PUBLISHED');
 CREATE INDEX payslip_person_ix ON pay.payslip (tenant_id, person_id, period_month);
+CREATE INDEX payslip_employment_ix ON pay.payslip (tenant_id, employment_id, period_month);
+CREATE INDEX payslip_due_ix ON pay.payslip (tenant_id, publish_at) WHERE status = 'PENDING';
 
 CREATE TABLE pay.payslip_delivery (
   tenant_id              uuid NOT NULL,
@@ -2642,6 +2662,9 @@ CREATE TABLE pay.payslip_delivery (
   recipient_email        text,                                -- pii:P2 (WORK = P1)
   attachment_sha256      text,                                -- SHA-256 of the transient encrypted PDF
   password_set_at_used   timestamptz,                         -- which password version encrypted it (never the value)
+  attachment_document_id uuid,                                -- v0.12 US-PAY-096: soft core.document (PAY_PAYSLIP_EMAIL, the encrypted copy)
+  notification_id        uuid,                                -- v0.12 US-PAY-096: soft core.notification (Core's delivery monitor has the transport status)
+  print_batch_id         uuid,                                -- v0.12 US-PAY-097: pay.payslip_print_batch of a PRINT delivery
   status                 text NOT NULL DEFAULT 'QUEUED',      -- QUEUED | SENT | BOUNCED | FAILED | PRINTED
   sent_at                timestamptz,
   error_code             text,
@@ -2659,6 +2682,27 @@ CREATE TABLE pay.payslip_delivery (
 );
 COMMENT ON COLUMN pay.payslip_delivery.recipient_email IS 'pii:P2';
 
+-- v0.12 US-PAY-097: print batches. Append-only: one merged, unencrypted PDF (Core document PAY_PAYSLIP_PRINT owned by
+-- the batch) of the payslips of a run and pay group marked needs_print (no ESS / e-mail, R3-05).
+CREATE TABLE pay.payslip_print_batch (
+  tenant_id        uuid NOT NULL,
+  id               uuid NOT NULL DEFAULT sys.uuid_v7(),
+  run_id           uuid NOT NULL,
+  legal_entity_id  uuid NOT NULL,                               -- soft core.legal_entity
+  pay_group_id     uuid NOT NULL,
+  batch_no         int NOT NULL,                                -- per run
+  payslip_count    int NOT NULL,
+  document_id      uuid NOT NULL,                               -- soft core.document (PAY_PAYSLIP_PRINT)
+  document_sha256  text NOT NULL,
+  created_at       timestamptz NOT NULL DEFAULT now(),
+  created_by       uuid,
+  CONSTRAINT payslip_print_batch_pk PRIMARY KEY (tenant_id, id),
+  CONSTRAINT payslip_print_batch_run_fk FOREIGN KEY (tenant_id, run_id) REFERENCES pay.payroll_run (tenant_id, id),
+  CONSTRAINT payslip_print_batch_group_fk FOREIGN KEY (tenant_id, pay_group_id) REFERENCES pay.pay_group (tenant_id, id),
+  CONSTRAINT payslip_print_batch_uq UNIQUE (tenant_id, run_id, batch_no),
+  CONSTRAINT payslip_print_batch_count_ck CHECK (payslip_count > 0)
+);
+
 -- One row per PERSON (one password for all employments), DESIGN §7.5 / R2-17 / GAP-057.
 -- pdf_password_enc is P3: encrypted with the person's subject DEK, write-only through the API
 -- (never returned, logged, put in events or job payloads), decrypted in memory only by the
@@ -2673,6 +2717,7 @@ CREATE TABLE pay.payslip_delivery_preference (
   pdf_password_enc     bytea,                                 -- pii:P3
   password_set_at      timestamptz,
   password_set_by      uuid,                                  -- the employee's user id (self-service only)
+  step_up_ref          text,                                  -- v0.12 US-PAY-095: step-up evidence of the last password change (acr, auth_time, jti; no PII)
   subject_key_version  int,
   status               text NOT NULL DEFAULT 'ACTIVE',        -- ACTIVE | PASSWORD_CLEARED
   created_at           timestamptz NOT NULL DEFAULT now(),
@@ -3055,7 +3100,7 @@ BEGIN
     'pay.pit_certificate_series','pay.pit_certificate',
     'pay.loan','pay.loan_schedule','pay.loan_transaction','pay.deduction_order','pay.deduction_recovery',
     'pay.opening_balance_signoff','pay.final_settlement',
-    'pay.payslip','pay.payslip_delivery','pay.payslip_delivery_preference',
+    'pay.payslip','pay.payslip_delivery','pay.payslip_delivery_preference','pay.payslip_print_batch',
     'pay.bank_payment_file','pay.bank_payment_line',
     'pay.gl_mapping','pay.gl_journal','pay.gl_journal_line','pay.cost_allocation']
   LOOP
@@ -3101,8 +3146,8 @@ BEGIN
     'pay.si_declaration','pay.pit_declaration','pay.pit_finalisation','pay.pit_finalisation_auth','pay.pit_certificate',
     'pay.loan','pay.loan_schedule','pay.loan_transaction','pay.deduction_order','pay.deduction_recovery',
     'pay.opening_balance_signoff','pay.final_settlement',
-    'pay.payslip_delivery_preference','pay.bank_file_template','pay.bank_payment_file','pay.gl_mapping',
-    'pay.golden_pack_verification']
+    'pay.payslip_delivery_preference','pay.payslip_print_batch','pay.bank_file_template','pay.bank_payment_file',
+    'pay.gl_mapping','pay.golden_pack_verification']
   LOOP
     CALL audit.attach_row_audit(t::regclass);
   END LOOP;
@@ -3237,7 +3282,7 @@ GRANT SELECT, INSERT, UPDATE ON
   pay.si_declaration, pay.pit_declaration, pay.pit_finalisation, pay.pit_finalisation_auth,
   pay.pit_certificate_series,
   pay.loan, pay.loan_schedule, pay.deduction_order, pay.opening_balance_signoff, pay.final_settlement,
-  pay.payslip, pay.payslip_delivery, pay.payslip_delivery_preference,
+  pay.payslip_delivery, pay.payslip_delivery_preference,
   pay.bank_file_template, pay.bank_payment_file, pay.bank_payment_line,
   pay.gl_mapping, pay.gl_journal, pay.cost_allocation,
   pay.golden_pack_verification
@@ -3247,8 +3292,11 @@ GRANT SELECT, INSERT ON
   pay.lookup_row,
   pay.run_config_snapshot, pay.run_input_snapshot, pay.run_unlock, pay.run_result_history, pay.result_archive,
   pay.run_calc_change, pay.ytd_balance, pay.si_declaration_line, pay.pit_declaration_line, pay.pit_finalisation_line, pay.gl_journal_line,
-  pay.pit_certificate, pay.loan_transaction, pay.deduction_recovery
+  pay.pit_certificate, pay.loan_transaction, pay.deduction_recovery, pay.payslip, pay.payslip_print_batch
 TO yhrm_app_pay;
+-- payslips: the content is write-once; only the lifecycle, the generated PDF and the print stamps change (US-PAY-093..097)
+GRANT UPDATE (status, publish_at, published_at, withdrawn_at, first_viewed_at, document_id, document_sha256,
+              needs_print, printed_at, updated_at, updated_by, version) ON pay.payslip TO yhrm_app_pay;
 -- deduction recoveries: only the reversal stamp changes (run unlock)
 GRANT UPDATE (reversed_at) ON pay.deduction_recovery TO yhrm_app_pay;
 -- finalisation lines: amounts are write-once; only the handling of the refund / extra withholding changes (US-PAY-080)

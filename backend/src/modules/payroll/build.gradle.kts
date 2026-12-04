@@ -10,6 +10,9 @@ dependencies {
     implementation(project(":modules:core"))              // api only: Notifications, Settings, JobCatalogue, LegalEntityBankAccounts, WorkflowDefinitions
     implementation(project(":modules:people"))            // api only: CompensationCatalogue SPI (IF-PAY-P-01/02), StatutoryIdentities
     implementation("org.apache.poi:poi-ooxml:5.4.1")              // VSS declaration files (BR-PAY-047)
+    // Payslip PDF: AES-256 password protection for e-mail (US-PAY-096) and print-batch merge (US-PAY-097). Same
+    // version Core already brings to the runtime through openhtmltopdf-pdfbox 1.1.28 (no new artifact).
+    implementation("org.apache.pdfbox:pdfbox:3.0.3")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")

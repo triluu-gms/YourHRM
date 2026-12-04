@@ -330,7 +330,8 @@ public class DocumentService implements Documents, DocumentScanResults {
                 v.media(), LINK_TTL), expires, v.fileName());
     }
 
-    /** The bytes of a clean (or generated) version, for Core engines; no access check. */
+    /** The bytes of a clean (or generated) version, for Core engines and owning modules; no access check. */
+    @Override
     @Transactional(readOnly = true)
     public byte[] content(UUID documentId, int versionNo) {
         String key = jdbc.sql("""
@@ -340,6 +341,16 @@ public class DocumentService implements Documents, DocumentScanResults {
                 .query(String.class).optional()
                 .orElseThrow(() -> ApiException.conflict("document-not-ready", "No clean file " + documentId));
         return storage().get(TenantContext.current().tenantId(), key);
+    }
+
+    @Override
+    @Transactional
+    public DocumentView storeProduced(Upload u) {
+        DocumentTypeDefinition type = type(u.documentTypeCode());
+        String title = u.title() == null || u.title().isBlank() ? fileName(u.fileName()) : u.title().strip();
+        UUID id = storeGenerated(type, u.ownerEntityId(), u.legalEntityId(), u.subjectPersonId(), title, u.fileName(),
+                u.mediaType(), u.content(), null);
+        return find(id).orElseThrow();
     }
 
     /** Metadata of a document without the access check, for Core engines. */
