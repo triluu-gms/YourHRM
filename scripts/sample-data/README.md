@@ -14,8 +14,10 @@ cd backend; $env:SPRING_PROFILES_ACTIVE='dev'; ./gradlew.bat :app:bootRun
 node scripts/sample-data/seed.mjs         # ~3 min; prints ✓ / ✗ per step
 ```
 
-`node scripts/sample-data/seed.mjs core` seeds Core only, `... people` Core + People, `... attendance` Core + Time &
-Attendance (People must exist). The Core part can be re-run safely, because it looks up records by code. The People
+`node scripts/sample-data/seed.mjs core` seeds Core only, `... people` Core + People, `... attendance` Core + Payroll's
+pay groups + Time & Attendance (People must exist), `... payroll` Core + Payroll (People and T&A must exist). The full
+run goes Core → People → Payroll setup → T&A → Payroll processing, because T&A builds its attendance periods from
+Payroll's pay calendars and assignments. The Core part can be re-run safely, because it looks up records by code. The People
 part creates new records, so for a second clean set run `dev-reset.ps1` again. It starts by creating Payroll's contract
 allowances (`ALW_LUNCH`, `ALW_PHONE` ...) from the PIT presets, because People accepts only the allowance codes Payroll
 defines. The attendance part skips what it finds (by code, by date or by file hash), but it needs a database whose
@@ -134,12 +136,44 @@ older punches are not possible.
 * **Workflows**: `ATT_LEAVE_MGR`, `ATT_OT_MGR` and `ATT_CORR_MGR` go to the line manager. When a unit has no manager,
   as in MFG, they go to the legal entity's HR admin.
 * **ESS**: role `ESS_ATT` (SELF scope: `att.ess.view`, leave, corrections, OT consent) for `employee` and `employee2`.
-* **Periods** (pay groups: HQ SCHEDULE_DAYS, MFG FIXED_DAYS 26, SGN FIXED_DAYS 24)
-  * P0 HQ: closed and **LOCKED**. Payroll held it, then approved the run.
-  * P0 MFG: closed and **held** by Payroll.
-  * P0 SGN: **CLOSED**, waiting for Payroll.
+* **Periods** (Payroll's pay groups `HQ_MONTHLY` SCHEDULE_DAYS, `MFG_MONTHLY` FIXED_DAYS 26, `SGN_MONTHLY` FIXED_DAYS 24)
+  * P0 HQ: closed and **LOCKED**: the HQ payroll run held it on submit and locked it when approved.
+  * P0 MFG: closed and **held** by the submitted MFG run.
+  * P0 SGN: **CLOSED**; the SGN run is only calculated.
   * Waivable checklist items, such as the quarantined punches, are waived with a reason.
   * C and the next month: OPEN.
+
+## Payroll (`payroll.mjs`)
+
+Runs in two parts: the **setup** before T&A, the **processing** after it. Every step looks its record up first, so a
+re-run adds nothing twice. Amounts follow the 2026 legal values of `dev/legal-parameters.json`.
+
+* **Pay groups**: `HQ_MONTHLY`, `MFG_MONTHLY`, `SGN_MONTHLY` (monthly, paid on the 5th of the next month), with the
+  run-approval workflow `PAY_RUN_HR` (one HR admin step). Their pay calendars for the current and next year are
+  published, one assignment rule per pay group, and every employment is assigned from its hire date.
+* **Compensation**
+  * Components `BONUS_KPI`, `OT_MEAL`, `DED_UNIFORM`, `DED_DAMAGE` (besides the PIT-preset allowances People needs).
+  * Salary structure `CC_VAN_PHONG` (HQ): lunch, phone, KPI bonus.
+  * Pay scale `BL_NHA_MAY` (MFG, amounts for G1–G2, 4 steps each).
+  * Grade bands G1–G6.
+* **Inputs of P0**: KPI bonuses for Hùng, Mai, Thu, Đức, John and Yến; overtime meals for Long, Tùng, Hải and Ngọc
+  (MFG); a uniform deduction for Hải.
+* **Runs of P0**
+  * HQ: **APPROVED**. hr.admin approved it through the workflow.
+  * MFG: **SUBMITTED**, waiting for hr.admin.
+  * SGN: **CALCULATED**.
+  * Lan's suspension shows as an unpaid line.
+* **Outputs of the HQ run**
+  * Payslips issued and published: `employee` (An) sees his in ESS.
+  * Bank file from template `VCB_SALARY_CSV`, paid from the HQ salary account (Vietcombank).
+  * GL mappings on TT200 accounts and the journal of the run.
+  * SI declaration D02-LT of P0.
+* **Loans**
+  * Thu: salary advance of 5,000,000 in one instalment.
+  * Tùng: loan of 24,000,000 in 12 instalments.
+  * Hải: damage-compensation order of 500,000 a month, up to 3,000,000.
+* **Casual income**: payee Nguyễn Thị Hoa (translator), paid 8,000,000 with 10 % PIT withheld.
+* **Final settlement**: Đức (mutual agreement), opened.
 
 ## Dev-only backend stand-ins (profile `dev`, `backend/src/app/src/main/java/vn/yourhrm/dev`)
 
@@ -152,10 +186,13 @@ The SaaS platform module does not exist yet. Without these stand-ins People refu
 | `DevObjectStorage`, `DevStorageController` | Object storage + malware scan | Files go to `~/.yourhrm/dev-storage`; every upload is reported CLEAN; signed links are served under `/api/v1/dev/storage` |
 | `DevReleaseJob` | Release job (catalogue upsert) | Runs as `yhrm_platform` at start-up |
 | `DevTenantProvisioner` | `TenantProvisioned` consumer | Creates system roles and default types/categories for the dev tenant |
-| `DevPayrollController` | Payroll module (`pay.PayCalendarPublished`, `PayGroupAssigned`, `PayrollRunStatusChanged`, close hold) | `POST /api/v1/dev/payroll/{pay-calendars,pay-group-assignments,holds,run-status}` hand the payload to T&A's `PayrollInbound` / `AttendanceResults`; needs `att.period.close` (tenant-wide) |
+| `DevPayrollController` | Payroll module (`pay.PayCalendarPublished`, `PayGroupAssigned`, `PayrollRunStatusChanged`, close hold) | Only used when Payroll's pay groups are missing (T&A seeded alone). `POST /api/v1/dev/payroll/{pay-calendars,pay-group-assignments,holds,run-status}` hand the payload to T&A's `PayrollInbound` / `AttendanceResults`; needs `att.period.close` (tenant-wide) |
 
 `dev/legal-parameters.json` also carries the T&A keys (`LABOUR.*`, `LEAVE.*`, with the integration tests' values, all
-`[verify-legal]`). Without them, OT checks and leave policies refuse with `legal-parameter-missing`.
+`[verify-legal]`). Without them, OT checks and leave policies refuse with `legal-parameter-missing`. The Payroll keys
+come from the 2026 golden pack (`payroll/golden/legal/brd-2026.yaml`): `INSURANCE.*`, `PIT.*`, `OT.*`, `TRADE_UNION.*`,
+`LABOUR.SEVERANCE.*`, plus `RETENTION.*` and `VSS.FORM_VERSION`. Without them, run calculation fails with
+`legal-parameter-missing`. The file is read at start-up, so restart the backend after changing it.
 
 ## Known limits of the local stack
 

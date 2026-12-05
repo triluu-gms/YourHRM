@@ -5,8 +5,9 @@
 //
 // Window: the previous month (closed) and the current month up to yesterday (open). dev-reset creates the punch /
 // timesheet partitions from the previous month on, so older punches would be refused (`punch-month-not-open`).
-// Payroll does not exist yet: pay calendars, pay-group assignments, holds and run status go through the dev-only
-// stand-in `/api/v1/dev/payroll/*` (backend/src/app/src/main/java/vn/yourhrm/dev/DevPayrollController.java).
+// Pay calendars and pay-group assignments come from Payroll (payroll.mjs seedPayrollSetup runs first), and Payroll's
+// runs hold and lock the closed periods. Without Payroll's pay groups (ctx.payGroups) the dev-only stand-in
+// `/api/v1/dev/payroll/*` (backend/src/app/src/main/java/vn/yourhrm/dev/DevPayrollController.java) fakes all four.
 import { createHash } from 'node:crypto';
 import { IDS, USERS } from './core.mjs';
 import { PEOPLE } from './people.mjs';
@@ -274,15 +275,18 @@ export async function seedAttendance(owner, ctx) {
   }
 
   // ------------------------------------------------------------------------------------------ payroll stand-in
-  section('Attendance: pay calendars and pay groups (dev Payroll stand-in)');
-  for (const [k, pg] of Object.entries(PAY_GROUPS)) {
+  // With Payroll's own pay groups (payroll.mjs seedPayrollSetup) T&A already has its periods and assignments; the
+  // stand-in would add a second pay group per employee.
+  const realPayroll = Object.keys(ctx.payGroups ?? {}).length > 0;
+  section(realPayroll ? 'Attendance: pay calendars and pay groups come from Payroll (payroll.mjs)' : 'Attendance: pay calendars and pay groups (dev Payroll stand-in)');
+  for (const [k, pg] of realPayroll ? [] : Object.entries(PAY_GROUPS)) {
     await step(`pay calendar ${k} (${pg.method}${pg.value ? ' ' + pg.value : ''}): ${P0.slice(0, 7)} .. ${addMonths(C0, 1).slice(0, 7)}`, () =>
       owner.post('/dev/payroll/pay-calendars', { eventId: stableId(`pay-calendar:${k}:${P0}`), legalEntityId: LE[k], payGroupId: pg.id,
         stdDayMethod: pg.method, stdDayValue: pg.value,
         periods: [P0, C0, addMonths(C0, 1)].map((start) => ({ payPeriodId: stableId(`pay-period:${k}:${start}`), periodStart: start,
           periodEnd: lastOfMonth(start), otPeriodStart: start, otPeriodEnd: lastOfMonth(start), closeDeadline: addDays(lastOfMonth(start), 3) })) }));
   }
-  for (const e of Object.values(E)) {
+  for (const e of realPayroll ? [] : Object.values(E)) {
     await step(`pay group ${e.le} -> ${e.employeeNo} ${e.name}`, () => owner.post('/dev/payroll/pay-group-assignments', {
       eventId: stableId(`pga-event:${e.employmentId}`), assignmentId: stableId(`pga:${e.employmentId}`), employmentId: e.employmentId,
       payGroupId: PAY_GROUPS[e.le].id, legalEntityId: LE[e.le], validFrom: e.hireDate, validTo: null, sourceVersion: 1 }));
@@ -598,13 +602,18 @@ export async function seedAttendance(owner, ctx) {
   });
 
   // ------------------------------------------------------------------------------------------ periods
-  section(`Attendance: close ${P0.slice(0, 7)} (HQ locked by Payroll, MFG held, SGN closed); ${C0.slice(0, 7)} stays open`);
-  for (const [k, stage] of [['HQ', 'LOCKED'], ['MFG', 'HELD'], ['SGN', 'CLOSED']]) {
+  // With real Payroll every period is only closed here: payroll.mjs then submits the MFG run (hold) and approves the
+  // HQ run (lock). The stand-in fakes both with dev endpoints.
+  section(realPayroll
+    ? `Attendance: close ${P0.slice(0, 7)} for every pay group (Payroll's runs hold / lock them); ${C0.slice(0, 7)} stays open`
+    : `Attendance: close ${P0.slice(0, 7)} (HQ locked by Payroll, MFG held, SGN closed); ${C0.slice(0, 7)} stays open`);
+  const stages = realPayroll ? [['HQ', 'CLOSED'], ['MFG', 'CLOSED'], ['SGN', 'CLOSED']] : [['HQ', 'LOCKED'], ['MFG', 'HELD'], ['SGN', 'CLOSED']];
+  for (const [k, stage] of stages) {
     await step(`${k} ${P0.slice(0, 7)}: review, close${stage !== 'CLOSED' ? ', Payroll hold' : ''}${stage === 'LOCKED' ? ', run APPROVED' : ''}`, async () => {
       const period = list(await owner.get('/attendance/attendance-periods', { legalEntityId: LE[k], from: P0, to: P0_END }))
-        .find((p) => p.periodStart === P0);
+        .find((p) => p.periodStart === P0 && (!realPayroll || p.payGroupId === ctx.payGroups[k]?.id));
       if (!period) throw new Error('no period: the pay calendar was not delivered');
-      if (period.status === stage || (stage === 'HELD' && period.activeHold)) return period.status;
+      if (period.status === stage || (stage === 'HELD' && period.activeHold) || (stage === 'CLOSED' && period.status === 'LOCKED')) return period.status;
       if (period.status === 'OPEN') await owner.post(`/attendance/attendance-periods/${period.id}/review`);
       let result;
       if (!['CLOSED', 'LOCKED'].includes(period.status)) {
