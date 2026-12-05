@@ -45,7 +45,11 @@
       "essGroup": "Lương của tôi",
       "myPayslips": "Phiếu lương của tôi",
       "myTax": "Thuế TNCN của tôi",
-      "myLoans": "Khoản vay của tôi"
+      "myLoans": "Khoản vay của tôi",
+      "goLiveGroup": "Go-live",
+      "openingBalances": "Số dư đầu kỳ",
+      "goldenPack": "Xác minh golden pack",
+      "retention": "Lưu trữ"
     }
   }
 }

@@ -45,7 +45,11 @@
       "essGroup": "My pay",
       "myPayslips": "My payslips",
       "myTax": "My income tax",
-      "myLoans": "My loans"
+      "myLoans": "My loans",
+      "goLiveGroup": "Go-live",
+      "openingBalances": "Opening balances",
+      "goldenPack": "Golden pack verification",
+      "retention": "Retention"
     }
   }
 }

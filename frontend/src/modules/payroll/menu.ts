@@ -114,6 +114,17 @@ export const payrollMenu: MenuEntry[] = [
     ],
   },
   {
+    key: 'pay-golive',
+    labelKey: 'nav.pay.goLiveGroup',
+    icon: 'check',
+    workspace: 'payroll',
+    children: [
+      { key: 'pay-opening-balances', labelKey: 'nav.pay.openingBalances', path: '/payroll/opening-balances', permissions: [P.OPENING_LOAD] },
+      { key: 'pay-golden-pack', labelKey: 'nav.pay.goldenPack', path: '/payroll/golden-pack', permissions: [P.GOLDEN_VERIFY] },
+      { key: 'pay-retention', labelKey: 'nav.pay.retention', path: '/payroll/retention', permissions: [P.RETENTION_VIEW] },
+    ],
+  },
+  {
     key: 'pay-ess',
     labelKey: 'nav.pay.essGroup',
     icon: 'wallet',
