@@ -60,6 +60,9 @@ import { useCancelHire, useHire, useHireMatch } from './queries';
 import { nationalIdRule, normaliseId, PATTERNS } from './shared';
 import './i18n';
 
+/** Keys of the legal parameter contract.probation.max_days (Labour Code Art. 25). */
+const PROBATION_LEVELS = ['ENTERPRISE_MANAGER', 'COLLEGE_OR_ABOVE', 'INTERMEDIATE', 'OTHER'] as const;
+
 /** All wizard fields live in one form (kept across steps). Dates are Dayjs until submit. */
 interface HireValues {
   nationalIdType?: NationalIdType;
@@ -99,6 +102,7 @@ interface HireValues {
     endDate?: Dayjs | null;
     probationDays?: number | null;
     probationPayPct?: number | null;
+    probationLevelCode?: string | null;
     signatoryName?: string;
     signatoryTitle?: string;
   };
@@ -267,6 +271,7 @@ export function HirePage() {
         endDate: toIsoDate(v.contract.endDate),
         probationDays: v.contract.probationDays ?? null,
         probationPayPct: v.contract.probationPayPct ?? null,
+        probationLevelCode: v.contract.probationLevelCode || null,
         signatoryName: v.contract.signatoryName || null,
         signatoryTitle: v.contract.signatoryTitle || null,
         jobTitleId: v.assignment.jobTitleId ?? null,
@@ -492,6 +497,13 @@ export function HirePage() {
               </Form.Item>
               <Form.Item name={['contract', 'probationPayPct']} label={t('hire.probationPayPct')}>
                 <InputNumber min={0} max={100} style={{ width: 140 }} />
+              </Form.Item>
+              <Form.Item name={['contract', 'probationLevelCode']} label={t('hire.probationLevel')} tooltip={t('hire.probationLevelHint')}>
+                <Select
+                  allowClear
+                  style={{ width: 240 }}
+                  options={PROBATION_LEVELS.map((v) => ({ value: v, label: t(`hire.probationLevels.${v}`) }))}
+                />
               </Form.Item>
               <Form.Item name={['contract', 'signatoryName']} label={t('hire.signatoryName')} rules={[{ max: 200 }]}>
                 <Input style={{ width: 220 }} />

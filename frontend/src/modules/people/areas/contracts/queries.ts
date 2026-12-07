@@ -81,6 +81,15 @@ export function useSignContract(contractId: UUID) {
   return useMutation({ mutationFn: (form: FormData) => contractsApi.sign(contractId, form), onSuccess: invalidate });
 }
 
+/** Corrects the terms of a DRAFT contract. */
+export function useUpdateContract(contractId: UUID) {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ version, body }: { version: number; body: TermsRequest }) => contractsApi.update(contractId, version, body),
+    onSuccess: invalidate,
+  });
+}
+
 export function useCancelContract(contractId: UUID) {
   const invalidate = useInvalidate();
   return useMutation({ mutationFn: (version: number) => contractsApi.cancel(contractId, version), onSuccess: invalidate });
