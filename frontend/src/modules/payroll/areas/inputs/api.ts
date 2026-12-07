@@ -49,7 +49,7 @@ export interface InputBatch {
   appliedAt?: string | null;
   rolledBackAt?: string | null;
   version: number;
-  rows: VariableInput[];
+  rows?: VariableInput[] | null;
 }
 
 export interface InputChange {

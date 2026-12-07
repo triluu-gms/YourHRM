@@ -90,7 +90,15 @@ public class VariableInputService {
     @PayTransactional(readOnly = true)
     public List<BatchView> batches(UUID periodId) {
         readable(periodId, PayrollPermissions.INPUT_VIEW);
-        return store.batches(periodId).stream().map(b -> batchView(b, false)).toList();
+        // One read of the period's inputs, grouped by batch, so each batch carries its rows (no query per batch).
+        Map<UUID, List<InputView>> byBatch = new HashMap<>();
+        for (InputRow r : store.inputs(periodId, null, null)) {
+            if (r.batchId() != null) {
+                byBatch.computeIfAbsent(r.batchId(), k -> new ArrayList<>()).add(view(r));
+            }
+        }
+        return store.batches(periodId).stream()
+                .map(b -> batchView(b, byBatch.getOrDefault(b.id(), List.of()))).toList();
     }
 
     /** A MANUAL batch of rows, all or nothing (422 names the first bad row). */
@@ -115,7 +123,7 @@ public class VariableInputService {
             store.insert(batch, periodId, v.input());
         }
         store.recount(batch);
-        return batchView(store.lockBatch(batch).orElseThrow(), true);
+        return batchView(store.lockBatch(batch).orElseThrow());
     }
 
     @PayTransactional
@@ -164,7 +172,7 @@ public class VariableInputService {
             throw locked();
         }
         store.rollBack(batchId);
-        return batchView(store.lockBatch(batchId).orElseThrow(), true);
+        return batchView(store.lockBatch(batchId).orElseThrow());
     }
 
     // ------------------------------------------------------------------------------------------ import API
@@ -318,10 +326,13 @@ public class VariableInputService {
                 + " approved payroll run used them");
     }
 
-    private BatchView batchView(BatchRow b, boolean withRows) {
+    private BatchView batchView(BatchRow b) {
+        return batchView(b, store.batchInputs(b.id()).stream().map(VariableInputService::view).toList());
+    }
+
+    private static BatchView batchView(BatchRow b, List<InputView> rows) {
         return new BatchView(b.id(), b.payPeriodId(), b.source(), b.importJobId(), b.rowCount(), b.status(),
-                b.appliedAt(), b.rolledBackAt(), b.version(),
-                withRows ? store.batchInputs(b.id()).stream().map(VariableInputService::view).toList() : null);
+                b.appliedAt(), b.rolledBackAt(), b.version(), rows);
     }
 
     static InputView view(InputRow r) {

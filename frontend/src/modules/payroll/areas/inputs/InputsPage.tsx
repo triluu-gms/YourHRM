@@ -188,13 +188,13 @@ function BatchesTab({ period }: { period: PayPeriodLookup }) {
       error={list.error}
       locale={{ emptyText: ti('batch.empty') }}
       expandable={{
-        rowExpandable: (b) => b.rows.length > 0,
+        rowExpandable: (b) => (b.rows?.length ?? 0) > 0,
         expandedRowRender: (b) => (
           <Table<VariableInput>
             size="small"
             rowKey="id"
             pagination={false}
-            dataSource={b.rows}
+            dataSource={b.rows ?? []}
             columns={[
               { title: ti('field.employeeNo'), dataIndex: 'employeeNo' },
               { title: ti('field.fullName'), dataIndex: 'fullName' },
