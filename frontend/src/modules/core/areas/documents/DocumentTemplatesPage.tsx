@@ -98,7 +98,7 @@ export function DocumentTemplatesPage() {
   const entityName = (id: UUID | null | undefined) => {
     if (!id) return t('templates.tenantWide');
     const le = (legalEntities.data ?? []).find((x) => x.id === id);
-    return le?.current?.shortName ?? le?.current?.legalNameVi ?? le?.code ?? id;
+    return le?.current?.shortName ?? le?.current?.legalNameVi ?? le?.code ?? '—';
   };
 
   return (

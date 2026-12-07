@@ -1,4 +1,4 @@
-import { Select, Space, Tooltip, Typography } from 'antd';
+import { Select, Space, Typography } from 'antd';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
@@ -158,12 +158,11 @@ export function subjectName(summary: Summary | null | undefined): string | null 
 }
 
 /**
- * The record a request is about: its name from the summary with the record type as a hint, never the raw id —
- * the id stays available as the tooltip for support. Renders nothing when the request has no subject.
+ * The record a request is about: its name from the summary with the record type as a hint, never the raw id.
+ * Renders nothing when the request has no subject.
  */
 export function SubjectLabel({
   subjectType,
-  subjectId,
   summary,
 }: {
   subjectType?: string | null;
@@ -182,7 +181,7 @@ export function SubjectLabel({
       </Space>
     </span>
   );
-  return subjectId ? <Tooltip title={subjectId}>{body}</Tooltip> : body;
+  return body;
 }
 
 /** Instance / task / callback status with the workflow-specific labels on top of the common ones. */

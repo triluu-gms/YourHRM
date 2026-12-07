@@ -8,7 +8,7 @@ import { formatDate, formatDateTime } from '@/shared/format';
 import { EmployeeLabel, EmployeeSelect, PayGroupName } from '../../common';
 import type { ResultLine } from './api';
 import { useAttendanceResult, useResultLines } from './queries';
-import { AreaStatusTag, LegalEntityName, NS, range, ShortId } from './components';
+import { AreaStatusTag, LegalEntityName, NS, range } from './components';
 
 const quantity = (n: number | null | undefined) =>
   n === null || n === undefined ? '' : new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 4 }).format(n);
@@ -55,7 +55,7 @@ export function AttendanceResultPage({ resultId }: { resultId: UUID }) {
             { label: t('field.legalEntity'), value: <LegalEntityName id={r.legalEntityId} /> },
             { label: t('field.payGroup'), value: <PayGroupName id={r.payGroupId} /> },
             { label: t('field.scope'), value: t(`scope.${r.scope}`, { defaultValue: r.scope }) },
-            { label: t('field.employee'), value: r.employmentId ? <ShortId id={r.employmentId} /> : null, hideEmpty: true },
+            { label: t('field.employee'), value: r.employmentId ? <EmployeeLabel id={r.employmentId} /> : null, hideEmpty: true },
             { label: t('field.kind'), value: t(`kind.${r.kind}`, { defaultValue: r.kind }) },
             { label: t('field.version'), value: r.version },
             { label: t('field.status'), value: <AreaStatusTag status={r.status} /> },

@@ -165,7 +165,8 @@
     "retryConfirm": "Thử lại callback này?",
     "reassignAll": "Chuyển giao việc của một người",
     "noCallbacks": "Không có callback nào đang chờ",
-    "open": "Mở"
+    "open": "Mở",
+    "openInstance": "Xem yêu cầu"
   },
   "definitions": {
     "title": "Định nghĩa workflow",

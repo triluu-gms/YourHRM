@@ -218,7 +218,8 @@
       "manager": "Manager",
       "sortOrder": "Sort order",
       "depth": "Level"
-    }
+    },
+    "locationNotVisible": "You cannot view the list of locations"
   },
   "planned": {
     "title": "Planned versions (not yet in effect)",

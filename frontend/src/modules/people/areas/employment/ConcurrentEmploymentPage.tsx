@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router';
 import type { Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
-import { DataTable, PageHeader } from '@/shared/components';
+import { DataTable, EmployeeName, PageHeader } from '@/shared/components';
 import { DATE_FORMAT } from '@/shared/format';
 import { LegalEntitySelect, toIsoDate } from '../../common';
 import type { ConcurrentExceptionLine } from './api';
@@ -52,7 +52,7 @@ export function ConcurrentEmploymentPage() {
               render: (no: string | null, r) =>
                 r.employmentId ? (
                   <Link to="/people/employees/$employmentId" params={{ employmentId: r.employmentId }}>
-                    {no ?? r.employmentId}
+                    {no ?? <EmployeeName id={r.employmentId} />}
                   </Link>
                 ) : null,
             },

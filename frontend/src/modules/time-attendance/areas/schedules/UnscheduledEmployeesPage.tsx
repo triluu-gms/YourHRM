@@ -6,7 +6,7 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
-import { DataTable, PageHeader } from '@/shared/components';
+import { DataTable, EmployeeName, PageHeader } from '@/shared/components';
 import { DATE_FORMAT, formatDate, ISO_DATE } from '@/shared/format';
 import { AttendancePermissions as P } from '../../permissions';
 import { LegalEntitySelect, lookupApi } from '../../common';
@@ -33,7 +33,7 @@ export function UnscheduledEmployeesPage() {
   });
   const employee = (id: UUID) => {
     const e = employees.data?.items.find((x) => x.employmentId === id);
-    return e ? `${e.employeeNo} – ${e.fullName}` : id;
+    return e ? `${e.employeeNo} – ${e.fullName}` : <EmployeeName id={id} />;
   };
 
   return (

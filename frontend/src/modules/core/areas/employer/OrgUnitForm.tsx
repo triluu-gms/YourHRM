@@ -100,7 +100,7 @@ export function OrgUnitForm({
   if (current?.costCentreId && !costCentreOptions.some((o) => o.value === current.costCentreId)) {
     costCentreOptions.unshift({
       value: current.costCentreId,
-      label: [current.costCentreCode, current.costCentreName].filter(Boolean).join(' – ') || current.costCentreId,
+      label: [current.costCentreCode, current.costCentreName].filter(Boolean).join(' – ') || '—',
     });
   }
   const tree = useOrgTree({ asOf });
@@ -275,7 +275,7 @@ export function OrgUnitForm({
                     .map((l) => ({ value: l.id, label: `${l.code} – ${l.current?.name ?? ''}` }))}
                 />
               ) : (
-                <UuidInput />
+                <LockedLocation label={[current?.locationCode, current?.locationName].filter(Boolean).join(' – ')} />
               )}
             </Form.Item>
           </Col>
@@ -302,17 +302,10 @@ export function OrgUnitForm({
   );
 }
 
-function UuidInput(props: { value?: string | null; onChange?: (v: string) => void; id?: string }) {
+/** Shown instead of the location picker to a user who cannot list locations: the current one by name, kept as is. */
+function LockedLocation({ label, id }: { label: string; value?: string | null; onChange?: (v: string) => void; id?: string }) {
   const { t: te } = useTranslation(EMPLOYER_NS);
-  return (
-    <Input
-      id={props.id}
-      value={props.value ?? ''}
-      onChange={(e) => props.onChange?.(e.target.value)}
-      placeholder={te('common.uuidHint')}
-      style={{ fontFamily: 'monospace' }}
-    />
-  );
+  return <Input id={id} disabled value={label || te('orgUnit.locationNotVisible')} />;
 }
 
 /** Active-user search for the P1 org-unit manager (`manager_user_id`; positions are P2) via the org-unit lookup. */

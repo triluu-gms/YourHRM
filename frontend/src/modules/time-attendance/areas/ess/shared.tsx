@@ -40,7 +40,7 @@ export function EmploymentSwitcher({ choice }: { choice: EmploymentChoice }) {
         const le = legalEntityLabel(les.data?.find((l) => l.id === e.legalEntityId), i18n.language);
         return {
           value: e.employmentId,
-          label: `${le || e.legalEntityId.slice(0, 8)} · ${t('common.since', { date: formatDate(e.hireDate) })}${
+          label: `${le || '—'} · ${t('common.since', { date: formatDate(e.hireDate) })}${
             e.activeToday ? '' : ` · ${t('common.inactive')}`
           }`,
         };

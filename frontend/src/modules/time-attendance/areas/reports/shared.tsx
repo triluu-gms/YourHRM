@@ -5,7 +5,7 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
-import { PageHeader, useFeedback } from '@/shared/components';
+import { PageHeader, UnknownRef, useFeedback } from '@/shared/components';
 import { ISO_DATE, formatNumber, localizedName } from '@/shared/format';
 import { LegalEntitySelect, OrgUnitSelect, legalEntityLabel, useLegalEntities, useOrgUnits } from '../../common';
 import { AttendancePermissions as P } from '../../permissions';
@@ -277,11 +277,11 @@ export function ScopeFields({ orgUnit = true }: { orgUnit?: boolean }) {
 }
 
 
-/** Org unit code – name from the cached Core lookup (falls back to the short id). */
+/** Org unit code – name from the cached Core lookup (never the id). */
 export function OrgUnitLabel({ id }: { id: UUID | null | undefined }) {
   const { i18n } = useTranslation();
   const ous = useOrgUnits();
   if (!id) return <>—</>;
   const ou = ous.data?.find((o) => o.id === id);
-  return <>{ou ? `${ou.code} – ${localizedName(ou, i18n.language)}` : id.slice(0, 8)}</>;
+  return <>{ou ? `${ou.code} – ${localizedName(ou, i18n.language)}` : ous.isPending ? null : <UnknownRef />}</>;
 }

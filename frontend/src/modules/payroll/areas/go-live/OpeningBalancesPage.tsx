@@ -4,7 +4,7 @@ import { Alert, Button, Card, Checkbox, DatePicker, Empty, Form, Input, Modal, S
 import { ImportOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { PermissionGate } from '@/shared/auth';
-import { DataTable, DescriptionList, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
+import { DataTable, DescriptionList, EmployeeName, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
 import { formatDate, formatDateTime, formatMoney } from '@/shared/format';
 import { LegalEntitySelect, useStatutoryChoice } from '../../common';
 import { PayrollPermissions as P } from '../../permissions';
@@ -166,7 +166,7 @@ function IssuesTable({ employees }: { employees: EmployeeIssues[] }) {
       size="small"
       locale={{ emptyText: t('opening.noIssues') }}
       columns={[
-        { title: t('field.employeeNo'), dataIndex: 'employeeNo', render: (n?: string | null, e?: EmployeeIssues) => n ?? e?.employmentId.slice(-8) },
+        { title: t('field.employeeNo'), dataIndex: 'employeeNo', render: (n?: string | null, e?: EmployeeIssues) => n ?? <EmployeeName id={e?.employmentId} /> },
         { title: t('field.fullName'), dataIndex: 'fullName' },
         {
           title: t('field.issues'),

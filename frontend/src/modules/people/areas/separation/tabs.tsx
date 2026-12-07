@@ -53,7 +53,7 @@ export function SeparationTab({ employmentId, profile }: ProfileTabProps) {
               dataIndex: 'legalGroundCode',
               render: (code: string | null, row) => (
                 <Link to="/people/separations/$separationId" params={{ separationId: row.id }}>
-                  {groundLabel(reasons.data, code, i18n.language) ?? label('type', row.separationType) ?? row.id}
+                  {groundLabel(reasons.data, code, i18n.language) ?? label('type', row.separationType) ?? '—'}
                 </Link>
               ),
             },

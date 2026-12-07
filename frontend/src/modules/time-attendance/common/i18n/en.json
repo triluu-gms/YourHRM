@@ -15,5 +15,8 @@
     "hours": "{value, number} h",
     "days": "{value, number} d",
     "selectEmployeeFirst": "Select an employee to see their data."
-  }
+  },
+  "payrollRunLink": "Open the payroll run",
+  "importRow": "Row {row}",
+  "importFile": "File import"
 }

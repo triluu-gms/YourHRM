@@ -5,7 +5,7 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
-import { DataTable, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
+import { DataTable, EmployeeName, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
 import { formatDateTime, formatMoney, ISO_DATE } from '@/shared/format';
 import { LegalEntityName, LegalEntitySelect } from '../../common';
 import { PayrollPermissions as P } from '../../permissions';
@@ -17,7 +17,6 @@ import { RETRO_NS } from './i18n';
 const month = (iso?: string | null) => (iso ? `${iso.slice(5, 7)}/${iso.slice(0, 4)}` : null);
 const money = (v?: number | null) => (v == null ? null : formatMoney(v));
 const COLOURS: Record<string, string> = { DETECTED: 'gold', INCLUDED: 'blue', PAID: 'green', CANCELLED: 'default' };
-const short = (id?: string | null) => (id ? <code title={id}>{id.slice(-8)}</code> : null);
 
 /** Retro pay (BR-PAY retro, US-PAY-085): detected cases waiting for the next REGULAR / FINAL_SETTLEMENT run, and the deltas paid. */
 export function RetroPage() {
@@ -85,7 +84,7 @@ function CasesTab({ legalEntityId }: { legalEntityId?: UUID }) {
         error={list.error}
         locale={{ emptyText: t('cases.empty') }}
         columns={[
-          { title: t('field.employment'), dataIndex: 'employmentId', render: short },
+          { title: t('field.employment'), dataIndex: 'employmentId', render: (id?: UUID | null) => <EmployeeName id={id} /> },
           { title: t('field.legalEntity'), dataIndex: 'legalEntityId', render: (id: UUID) => <LegalEntityName id={id} /> },
           { title: t('field.originMonth'), dataIndex: 'originPeriodMonth', render: month },
           { title: t('field.causes'), dataIndex: 'causes', render: (cs: string[]) => cs.map((c) => <Tag key={c}>{t(`cause.${c}`, { defaultValue: c })}</Tag>) },
@@ -159,7 +158,7 @@ function ReportTab({ legalEntityId }: { legalEntityId?: UUID }) {
         locale={{ emptyText: t('report.empty') }}
         title={() => (items.length > 0 ? t('report.total', { amount: formatMoney(total) }) : null)}
         columns={[
-          { title: t('field.employment'), dataIndex: 'employmentId', render: short },
+          { title: t('field.employment'), dataIndex: 'employmentId', render: (id?: UUID | null) => <EmployeeName id={id} /> },
           { title: t('field.originMonth'), dataIndex: 'originMonth', render: month },
           { title: t('field.component'), dataIndex: 'componentCode', render: (c: string) => <code>{c}</code> },
           { title: t('field.original'), dataIndex: 'original', align: 'right', render: money },

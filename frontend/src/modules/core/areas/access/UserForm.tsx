@@ -2,11 +2,11 @@ import { useEffect } from 'react';
 import { DatePicker, Form, Input } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
-import { FormDrawer, useFeedback } from '@/shared/components';
+import { EmployeeSearchSelect, FormDrawer, useFeedback } from '@/shared/components';
 import { DATE_TIME_FORMAT } from '@/shared/format';
 import type { CreateUserRequest, UserView } from './api';
 import { useCreateUser, useUpdateUser } from './queries';
-import { applyFieldErrors, blankToNull, UUID_PATTERN } from './formErrors';
+import { applyFieldErrors, blankToNull } from './formErrors';
 import './i18n';
 
 interface FormValues {
@@ -89,8 +89,6 @@ export function UserForm({
     }
   };
 
-  const uuidRule = { pattern: UUID_PATTERN, message: ta('users.uuidInvalid') };
-
   return (
     <FormDrawer
       open={open}
@@ -128,14 +126,15 @@ export function UserForm({
         >
           <Input placeholder={ta('users.localePlaceholder')} />
         </Form.Item>
-        <Form.Item name="identityId" label={ta('users.identityId')} rules={[uuidRule]}>
-          <Input style={{ fontFamily: 'monospace' }} />
+        {/* the sign-in identity is set by provisioning; kept as is, never typed or shown */}
+        <Form.Item name="identityId" hidden>
+          <Input />
         </Form.Item>
-        <Form.Item name="employmentId" label={ta('users.employmentId')} rules={[uuidRule]}>
-          <Input style={{ fontFamily: 'monospace' }} />
+        <Form.Item name="employmentId" label={ta('users.employmentId')}>
+          <EmployeeSearchSelect onPick={(row) => form.setFieldValue('personId', row?.personId ?? null)} />
         </Form.Item>
-        <Form.Item name="personId" label={ta('users.personId')} rules={[uuidRule]}>
-          <Input style={{ fontFamily: 'monospace' }} />
+        <Form.Item name="personId" hidden>
+          <Input />
         </Form.Item>
         <Form.Item name="expiresAt" label={ta('users.expiresAt')} extra={t('common.optional')}>
           <DatePicker showTime format={DATE_TIME_FORMAT} style={{ width: '100%' }} />

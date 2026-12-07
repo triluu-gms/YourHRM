@@ -33,7 +33,7 @@ export function EmploymentBar({ choice }: { choice: EssEmployment }) {
       style={{ minWidth: 260 }}
       value={choice.employmentId}
       onChange={choice.setEmploymentId}
-      options={choice.employments.map((e) => ({ value: e.employmentId, label: `${e.employeeNo ?? e.employmentId.slice(0, 8)}${e.status && e.status !== 'ACTIVE' ? ` · ${e.status}` : ''}` }))}
+      options={choice.employments.map((e) => ({ value: e.employmentId, label: `${e.employeeNo ?? '—'}${e.status && e.status !== 'ACTIVE' ? ` · ${e.status}` : ''}` }))}
     />
   );
 }

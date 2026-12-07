@@ -6,7 +6,7 @@ import type { UUID } from '@/shared/api';
 import { usePermission } from '@/shared/auth';
 import { DataTable, ProblemAlert, StatusTag } from '@/shared/components';
 import { DATE_FORMAT, formatDate, formatDateTime } from '@/shared/format';
-import { EmployeeSelect } from '../../common';
+import { EmployeeLabel, EmployeeSelect } from '../../common';
 import { AttendancePermissions as P } from '../../permissions';
 import {
   EXCEPTION_TYPES,
@@ -301,7 +301,7 @@ export function DailyExceptionsReportPage() {
             error={query.error}
             columns={[
               { title: ta('common.workDate'), dataIndex: 'workDate', render: formatDate },
-              { title: t('col.employment'), dataIndex: 'employmentId', render: (id: string) => <code>{id.slice(0, 8)}</code> },
+              { title: t('col.employment'), dataIndex: 'employmentId', render: (id: string) => <EmployeeLabel id={id} /> },
               { title: t('col.dayStatus'), key: 'status', render: (_, r) => r.dayStatusLabel || r.dayStatus },
               { title: t('col.code'), dataIndex: 'primaryCode' },
               { title: t('col.firstIn'), dataIndex: 'firstInAt', render: formatDateTime },

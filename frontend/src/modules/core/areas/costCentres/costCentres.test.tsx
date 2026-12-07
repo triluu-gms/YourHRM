@@ -223,7 +223,7 @@ describe('CostCentresPage', () => {
     expect(await screen.findByText('CC-SALES')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /New cost centre/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit CC-SALES' })).not.toBeInTheDocument();
-    // without core.user.view the owner column falls back to the shortened id instead of a name
-    expect(screen.getByText(OWNER.slice(0, 8))).toBeInTheDocument();
+    // without core.user.view the owner name cannot be read: a dash, never the id (whole or cut)
+    expect(screen.queryByText(new RegExp(OWNER.slice(0, 8)))).not.toBeInTheDocument();
   }, 20_000);
 });

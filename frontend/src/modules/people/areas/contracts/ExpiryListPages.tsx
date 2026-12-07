@@ -4,7 +4,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
-import { DataTable, PageHeader, useFeedback } from '@/shared/components';
+import { DataTable, EmployeeName, PageHeader, useFeedback } from '@/shared/components';
 import { formatDate } from '@/shared/format';
 import { LegalEntityName, LegalEntitySelect } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
@@ -79,7 +79,7 @@ export function ExpiringContractsPage() {
             dataIndex: 'employeeNo',
             render: (no: string | null, r) => (
               <Link to="/people/employees/$employmentId" params={{ employmentId: r.employmentId }} search={{ tab: 'contracts' }}>
-                {no ?? r.employmentId}
+                {no ?? <EmployeeName id={r.employmentId} />}
               </Link>
             ),
           },
@@ -183,7 +183,7 @@ export function ProbationsEndingPage() {
             dataIndex: 'employeeNo',
             render: (no: string | null, r) => (
               <Link to="/people/employees/$employmentId" params={{ employmentId: r.employmentId }} search={{ tab: 'contracts' }}>
-                {no ?? r.employmentId}
+                {no ?? <EmployeeName id={r.employmentId} />}
               </Link>
             ),
           },

@@ -141,7 +141,6 @@
   "support": {
     "title": "Operator support sessions",
     "intro": "Sessions in which YourHRM staff accessed this tenant under a support grant (BR-CORE-041).",
-    "grantId": "Support grant",
     "operator": "Operator",
     "firstSeen": "First seen",
     "lastSeen": "Last seen",
@@ -155,7 +154,8 @@
     "object": "Object",
     "details": "Details",
     "empty": "No support session has accessed this tenant.",
-    "noEvents": "No events recorded."
+    "noEvents": "No events recorded.",
+    "operatorN": "Support operator {n}"
   },
   "errors": {
     "role-code-taken": "A role with this code already exists.",

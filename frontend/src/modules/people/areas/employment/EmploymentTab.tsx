@@ -36,6 +36,7 @@ const NS = 'people-employment';
 
 /** Employment facts (US-PPL-017), PIT primary employment (US-PPL-022) and insurance participation (US-PPL-023). */
 export function EmploymentTab({ employmentId, personId, profile }: ProfileTabProps) {
+  const { t: tp } = useTranslation('people');
   const { t: te } = useTranslation(NS);
   const { t } = useTranslation();
   const query = useEmployment(employmentId);
@@ -92,7 +93,7 @@ export function EmploymentTab({ employmentId, personId, profile }: ProfileTabPro
               label: te('employment.hireDecision'),
               value: e.hireDecisionId ? (
                 <Link to="/people/decisions/$decisionId" params={{ decisionId: e.hireDecisionId }}>
-                  {e.hireDecisionNo ?? e.hireDecisionId}
+                  {e.hireDecisionNo ?? tp('common.viewDecision')}
                 </Link>
               ) : null,
               hideEmpty: true,

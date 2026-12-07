@@ -3,6 +3,7 @@ import { Alert, Badge, Button, Card, Form, Input, Modal, Result, Skeleton, Space
 import { CheckOutlined, PaperClipOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import i18n from 'i18next';
 import type { UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
 import { DescriptionList, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
@@ -20,10 +21,10 @@ export const REQUESTER_ACTIONS: WorkflowAction[] = ['WITHDRAW', 'PROVIDE_INFO', 
 /** Statuses an admin can still cancel (`WorkflowEngine.OPEN`). */
 const OPEN_STATUSES: ReadonlySet<string> = new Set(['IN_PROGRESS', 'RETURNED', 'INFO_REQUESTED']);
 
-/** Looks a user id up in `InstanceDetail.userNames`; an id the map misses shows shortened. */
+/** Looks a user id up in `InstanceDetail.userNames`; an id the map misses shows as a neutral text, never the id. */
 export type UserName = (id: UUID | null | undefined) => string | null;
 export function nameLookup(userNames: Record<UUID, string>): UserName {
-  return (id) => (id ? (userNames[id] ?? id.slice(0, 8)) : null);
+  return (id) => (id ? (userNames[id] ?? i18n.t('common.unknownRef')) : null);
 }
 
 /**
@@ -84,7 +85,7 @@ export function InstanceDetailPage({ instanceId }: { instanceId: string }) {
       <PageHeader
         title={t('instance.title', { code: processLabel })}
         subTitle={<WorkflowStatusTag status={detail.status} />}
-        breadcrumb={[{ label: t('instance.breadcrumbRequests'), to: '/core/workflow/requests' }, { label: detail.instanceId.slice(0, 8) }]}
+        breadcrumb={[{ label: t('instance.breadcrumbRequests'), to: '/core/workflow/requests' }, { label: processLabel }]}
         extra={
           <>
             <RequesterActions detail={detail} actions={requesterActions} />

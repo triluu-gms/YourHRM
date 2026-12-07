@@ -94,15 +94,6 @@ export function IntegrationInboxPage() {
             dataIndex: 'processedAt',
             render: (v: string | null) => formatDateTime(v),
           },
-          {
-            title: tr('inbox.eventId'),
-            dataIndex: 'eventId',
-            render: (id: string) => (
-              <Typography.Text code copyable={{ text: id }}>
-                {id.slice(0, 8)}…
-              </Typography.Text>
-            ),
-          },
         ]}
       />
     </div>

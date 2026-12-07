@@ -3,9 +3,9 @@ import { Checkbox, DatePicker, Form, Select, Space, Table, Tag, Tooltip, Typogra
 import type { Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
-import { DataTable, StatusTag } from '@/shared/components';
+import { DataTable, StatusTag, UnknownRef } from '@/shared/components';
 import { DATE_FORMAT, formatDate, formatDateTime } from '@/shared/format';
-import { EmployeeSelect, LegalEntitySelect, legalEntityLabel, useLegalEntities } from '../../common';
+import { EmployeeLabel, EmployeeSelect, LegalEntitySelect, PayGroupName, legalEntityLabel, useLegalEntities } from '../../common';
 import { PERIOD_STATUSES, type CloseStatus, type CloseStatusParams, type RetroParams, type RetroRow, type RetroTotal } from './api';
 import { usePeriodCloseStatus, usePeriodOptions, useRetroAdjustments } from './queries';
 import { FilterForm, OrgUnitLabel, ReportFrame, ReportPager, qty, toIso, useLang, useWindow } from './shared';
@@ -20,7 +20,7 @@ function LegalEntityName({ id }: { id: UUID | null | undefined }) {
   const { i18n } = useTranslation();
   const les = useLegalEntities();
   if (!id) return <>—</>;
-  return <>{legalEntityLabel(les.data?.find((l) => l.id === id), i18n.language) || id.slice(0, 8)}</>;
+  return <>{legalEntityLabel(les.data?.find((l) => l.id === id), i18n.language) || (les.isPending ? null : <UnknownRef />)}</>;
 }
 
 // ---------------------------------------------------------------------------------- R-08 close status
@@ -77,7 +77,7 @@ export function PeriodCloseStatusReportPage() {
         error={query.error}
         columns={[
           { title: ta('common.legalEntity'), key: 'le', render: (_, r) => <LegalEntityName id={r.period.legalEntityId} /> },
-          { title: t('period.payGroup'), key: 'pg', render: (_, r) => <code>{r.period.payGroupId.slice(0, 8)}</code> },
+          { title: t('period.payGroup'), key: 'pg', render: (_, r) => <PayGroupName id={r.period.payGroupId} /> },
           { title: ta('common.period'), key: 'period', render: (_, r) => range(r.period.periodStart, r.period.periodEnd) },
           {
             title: ta('common.status'),
@@ -225,7 +225,7 @@ export function RetroAdjustmentsReportPage() {
         isLoading={query.isFetching}
         error={query.error}
         columns={[
-          { title: t('col.employment'), dataIndex: 'employmentId', render: (v: string) => <code>{v.slice(0, 8)}</code> },
+          { title: t('col.employment'), dataIndex: 'employmentId', render: (v: string) => <EmployeeLabel id={v} /> },
           { title: t('col.orgUnit'), dataIndex: 'orgUnitId', render: (v: string | null) => <OrgUnitLabel id={v} /> },
           { title: t('retro.category'), dataIndex: 'categoryCode', render: (v: string) => <code>{v}</code> },
           { title: t('retro.quantity'), key: 'q', align: 'right', render: (_, x) => `${qty(x.quantity)} ${x.unit}` },

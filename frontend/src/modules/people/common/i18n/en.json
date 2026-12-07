@@ -42,7 +42,10 @@
     "unmaskConfirm": "Showing sensitive values is recorded in the audit log. Continue?",
     "withheld": "Withheld: {fields}",
     "download": "Download",
-    "noData": "No records"
+    "noData": "No records",
+    "viewDecision": "View decision",
+    "viewApproval": "View approval request",
+    "viewEmployee": "View employee"
   },
   "directory": {
     "title": "Employees",

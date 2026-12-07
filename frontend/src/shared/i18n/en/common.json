@@ -1,5 +1,9 @@
 {
-  "app": { "name": "YourHRM", "admin": "Administration", "ess": "Self-service" },
+  "app": {
+    "name": "YourHRM",
+    "admin": "Administration",
+    "ess": "Self-service"
+  },
   "nav": {
     "home": "Home",
     "core": "System",
@@ -147,7 +151,10 @@
     "selectDate": "Select date",
     "language": "Language",
     "vietnamese": "Tiếng Việt",
-    "english": "English"
+    "english": "English",
+    "unknownEmployee": "Employee outside your scope",
+    "unknownRef": "(unknown)",
+    "searchEmployee": "Search by name or employee number"
   },
   "error": {
     "title": "Something went wrong",

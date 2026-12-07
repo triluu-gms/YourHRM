@@ -1,5 +1,9 @@
 {
-  "app": { "name": "YourHRM", "admin": "Quản trị", "ess": "Tự phục vụ" },
+  "app": {
+    "name": "YourHRM",
+    "admin": "Quản trị",
+    "ess": "Tự phục vụ"
+  },
   "nav": {
     "home": "Trang chủ",
     "core": "Hệ thống",
@@ -147,7 +151,10 @@
     "selectDate": "Chọn ngày",
     "language": "Ngôn ngữ",
     "vietnamese": "Tiếng Việt",
-    "english": "English"
+    "english": "English",
+    "unknownEmployee": "Nhân viên ngoài phạm vi xem",
+    "unknownRef": "(không xác định)",
+    "searchEmployee": "Tìm theo tên hoặc mã nhân viên"
   },
   "error": {
     "title": "Đã xảy ra lỗi",

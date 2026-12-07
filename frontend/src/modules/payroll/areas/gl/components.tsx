@@ -1,12 +1,11 @@
 import { Alert, Table, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { formatMoney, localizedName } from '@/shared/format';
-import { usePayComponents } from '../../common';
+import { CostCentreName, OrgUnitName, usePayComponents } from '../../common';
 import type { JournalLine, Unmapped } from './api';
 import { GL_NS } from './i18n';
 
 const money = (v: number) => (v ? formatMoney(v) : '');
-const short = (id?: string | null) => (id ? id.slice(0, 8) : '');
 
 /** Journal lines with their totals; flags an unbalanced journal. */
 export function JournalLines({ lines, totalDebit, totalCredit }: { lines: JournalLine[]; totalDebit: number; totalCredit: number }) {
@@ -32,8 +31,8 @@ export function JournalLines({ lines, totalDebit, totalCredit }: { lines: Journa
           // the stored description is the component code (GlJournalBuilder): show the component's name instead
           render: (d: string | null | undefined, l) => (d && d !== l.componentCode ? d : l.componentCode ? componentName(l.componentCode) : d),
         },
-        { title: t('field.costCentre'), dataIndex: 'costCentreId', render: (id?: string | null) => <span title={id ?? ''}>{short(id)}</span> },
-        { title: t('field.orgUnit'), dataIndex: 'orgUnitId', render: (id?: string | null) => <span title={id ?? ''}>{short(id)}</span> },
+        { title: t('field.costCentre'), dataIndex: 'costCentreId', render: (id?: string | null) => <CostCentreName id={id} /> },
+        { title: t('field.orgUnit'), dataIndex: 'orgUnitId', render: (id?: string | null) => <OrgUnitName id={id} /> },
         { title: t('field.debit'), dataIndex: 'debit', align: 'right', render: money },
         { title: t('field.credit'), dataIndex: 'credit', align: 'right', render: money },
       ]}

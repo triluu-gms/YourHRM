@@ -14,6 +14,7 @@ import {
   ProblemAlert,
   StatusTag,
   useFeedback,
+  UnknownRef,
 } from '@/shared/components';
 import { formatDate, formatValidity, today } from '@/shared/format';
 import { CorePermissions as P } from '../../permissions';
@@ -185,7 +186,7 @@ function LegalEntityLinkLoaded({ id, asOf }: { id: string; asOf: string }) {
   const le = useLegalEntity(id, asOf);
   return (
     <Link to="/core/legal-entities/$legalEntityId" params={{ legalEntityId: id }}>
-      {le.data ? legalEntityLabel(le.data) : id}
+      {le.data ? legalEntityLabel(le.data) : le.isPending ? '…' : <UnknownRef />}
     </Link>
   );
 }

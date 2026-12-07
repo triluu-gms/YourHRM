@@ -108,7 +108,11 @@ export function DecisionDetailPage({ decisionId }: { decisionId: UUID }) {
             {
               label: t('decisions.workflow'),
               hideEmpty: true,
-              value: d.workflowInstanceId ? <code>{d.workflowInstanceId}</code> : null,
+              value: d.workflowInstanceId ? (
+                <Link to="/core/workflow/requests/$instanceId" params={{ instanceId: d.workflowInstanceId }}>
+                  {tp('common.viewApproval')}
+                </Link>
+              ) : null,
             },
             { label: tc('field.version'), value: d.version },
           ]}

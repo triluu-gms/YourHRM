@@ -70,6 +70,7 @@ function InstancesTab({
   processNames: Map<string, string>;
 }) {
   const { t } = useTranslation('core-workflow');
+  const { t: tc } = useTranslation();
   const [status, setStatus] = useState<string | undefined>();
   const [processType, setProcessType] = useState<string | undefined>();
   const [olderThanHours, setOlderThanHours] = useState<number | undefined>();
@@ -119,7 +120,7 @@ function InstancesTab({
             title: t('console.processType'),
             key: 'process',
             render: (_, row) => (
-              <Tooltip title={`${row.processTypeCode} · ${row.instanceId}`}>
+              <Tooltip title={row.processTypeCode}>
                 <Link to="/core/workflow/instances/$instanceId" params={{ instanceId: row.instanceId }}>
                   {processNames.get(row.processTypeCode) ?? row.processTypeCode}
                 </Link>
@@ -133,9 +134,7 @@ function InstancesTab({
             title: t('console.requester'),
             key: 'requester',
             render: (_, row) => (
-              <Tooltip title={row.requesterUserId}>
-                <span>{row.requesterName ?? row.requesterUserId.slice(0, 8)}</span>
-              </Tooltip>
+              <span>{row.requesterName ?? tc('common.unknownRef')}</span>
             ),
           },
           {
@@ -189,7 +188,7 @@ function CallbacksTab() {
           key: 'instance',
           render: (_, row) => (
             <Link to="/core/workflow/instances/$instanceId" params={{ instanceId: row.instanceId }}>
-              {row.instanceId.slice(0, 8)}
+              {t('console.openInstance')}
             </Link>
           ),
         },
@@ -217,7 +216,7 @@ function CallbacksTab() {
               icon={<RedoOutlined />}
               title={t('console.retryConfirm')}
               loading={retry.isPending && retry.variables === row.callbackId}
-              aria-label={`${t('console.retry')}: ${row.callbackId.slice(0, 8)}`}
+              aria-label={`${t('console.retry')}: ${row.targetModule} · ${formatDateTime(row.createdAt)}`}
               onConfirm={() => doRetry(row)}
             >
               {t('console.retry')}

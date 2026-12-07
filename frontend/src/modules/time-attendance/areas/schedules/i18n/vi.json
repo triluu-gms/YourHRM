@@ -69,9 +69,29 @@
       "shift": "Ca"
     }
   },
-  "weekday": { "1": "T2", "2": "T3", "3": "T4", "4": "T5", "5": "T6", "6": "T7", "7": "CN" },
-  "weekdayLong": { "1": "Thứ Hai", "2": "Thứ Ba", "3": "Thứ Tư", "4": "Thứ Năm", "5": "Thứ Sáu", "6": "Thứ Bảy", "7": "Chủ nhật" },
-  "dayKind": { "WORK": "Làm việc", "REST": "Nghỉ hằng tuần", "OFF": "Không làm việc" },
+  "weekday": {
+    "1": "T2",
+    "2": "T3",
+    "3": "T4",
+    "4": "T5",
+    "5": "T6",
+    "6": "T7",
+    "7": "CN"
+  },
+  "weekdayLong": {
+    "1": "Thứ Hai",
+    "2": "Thứ Ba",
+    "3": "Thứ Tư",
+    "4": "Thứ Năm",
+    "5": "Thứ Sáu",
+    "6": "Thứ Bảy",
+    "7": "Chủ nhật"
+  },
+  "dayKind": {
+    "WORK": "Làm việc",
+    "REST": "Nghỉ hằng tuần",
+    "OFF": "Không làm việc"
+  },
   "rule": {
     "title": "Quy tắc phân lịch",
     "subtitle": "Tự động gán mẫu lịch cho nhân viên theo pháp nhân, đơn vị, địa điểm, chức danh, loại nhân viên, chế độ làm việc",
@@ -119,14 +139,26 @@
     "manualHint": "Lịch thủ công thay thế lịch theo quy tắc trong khoảng thời gian đã chọn và phải nằm trong thời gian của dòng phân công.",
     "assignmentKeyHint": "Mã dòng phân công (phân công chính / kiêm nhiệm) của nhân viên.",
     "assignmentKeyRequired": "Nhập mã dòng phân công",
-    "assignmentKeyInvalid": "Mã dòng phân công không hợp lệ",
     "field": {
       "patternCode": "Mẫu lịch",
       "source": "Nguồn",
       "assignmentKey": "Dòng phân công"
+    },
+    "lineLabel": "{type} · {orgUnit} (từ {from})",
+    "otherLine": "Dòng phân công khác",
+    "type": {
+      "PRIMARY": "Chính",
+      "CONCURRENT": "Kiêm nhiệm",
+      "SECONDMENT": "Biệt phái",
+      "TEMP_TRANSFER": "Điều chuyển tạm thời"
     }
   },
-  "source": { "RULE": "Theo quy tắc", "MANUAL": "Thủ công", "IMPORT": "Import", "OPENING_LOAD": "Số liệu đầu kỳ" },
+  "source": {
+    "RULE": "Theo quy tắc",
+    "MANUAL": "Thủ công",
+    "IMPORT": "Import",
+    "OPENING_LOAD": "Số liệu đầu kỳ"
+  },
   "plan": {
     "tab": "Lịch theo ngày",
     "summary": "{days, plural, other {# ngày làm việc}} · {hours, number} giờ chuẩn",

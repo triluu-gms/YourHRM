@@ -16,8 +16,6 @@ export const NS = TIMESHEETS_NS;
 
 // ------------------------------------------------------------------------------------------------ helpers
 
-export const shortId = (id: string | null | undefined) => (id ? id.slice(0, 8) : '');
-
 /** An instant shown as HH:mm in Asia/Ho_Chi_Minh. */
 export function formatTime(value: ISOInstant | null | undefined): string {
   return value ? dayjs(value).tz(DISPLAY_TIME_ZONE).format('HH:mm') : '';

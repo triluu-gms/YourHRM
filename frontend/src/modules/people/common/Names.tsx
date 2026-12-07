@@ -1,11 +1,13 @@
 import { Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
+import { UnknownRef } from '@/shared/components';
 import { localizedName } from '@/shared/format';
 import {
   codeLabel,
   legalEntityLabel,
   useAllGrades,
+  useCostCentres,
   useCodeValues,
   useCountries,
   useJobTitles,
@@ -18,13 +20,13 @@ import './i18n';
 
 const Dash = () => <Typography.Text type="secondary">—</Typography.Text>;
 
-/** Renders the name of a Core object from its id (cached lookups); the short id while loading or when unknown. */
+/** Renders the name of a Core object from its id (cached lookups); never the id: nothing while loading, a neutral text when unknown. */
 export function LegalEntityName({ id }: { id: UUID | null | undefined }) {
   const { i18n } = useTranslation();
   const q = useLegalEntities();
   if (!id) return <Dash />;
   const le = q.data?.find((x) => x.id === id);
-  return <>{le ? legalEntityLabel(le, i18n.language) : shortId(id)}</>;
+  return <>{le ? legalEntityLabel(le, i18n.language) : q.isPending ? null : <UnknownRef />}</>;
 }
 
 export function OrgUnitName({ id }: { id: UUID | null | undefined }) {
@@ -32,14 +34,14 @@ export function OrgUnitName({ id }: { id: UUID | null | undefined }) {
   const q = useOrgUnits();
   if (!id) return <Dash />;
   const ou = q.data?.find((x) => x.id === id);
-  return <>{ou ? `${ou.code} – ${localizedName(ou, i18n.language)}` : shortId(id)}</>;
+  return <>{ou ? `${ou.code} – ${localizedName(ou, i18n.language)}` : q.isPending ? null : <UnknownRef />}</>;
 }
 
 export function LocationName({ id }: { id: UUID | null | undefined }) {
   const q = useLocations();
   if (!id) return <Dash />;
   const l = q.data?.find((x) => x.id === id);
-  return <>{l ? `${l.code} – ${l.current?.name ?? ''}` : shortId(id)}</>;
+  return <>{l ? `${l.code} – ${l.current?.name ?? ''}` : q.isPending ? null : <UnknownRef />}</>;
 }
 
 export function JobTitleName({ id }: { id: UUID | null | undefined }) {
@@ -47,14 +49,21 @@ export function JobTitleName({ id }: { id: UUID | null | undefined }) {
   const q = useJobTitles();
   if (!id) return <Dash />;
   const j = q.data?.find((x) => x.id === id);
-  return <>{j ? `${j.code} – ${localizedName(j, i18n.language)}` : shortId(id)}</>;
+  return <>{j ? `${j.code} – ${localizedName(j, i18n.language)}` : q.isPending ? null : <UnknownRef />}</>;
 }
 
 export function GradeName({ id }: { id: UUID | null | undefined }) {
-  const { grades } = useAllGrades();
+  const { grades, isLoading } = useAllGrades();
   if (!id) return <Dash />;
   const g = grades.find((x) => x.id === id);
-  return <>{g ? `${g.code} – ${g.name}` : shortId(id)}</>;
+  return <>{g ? `${g.code} – ${g.name}` : isLoading ? null : <UnknownRef />}</>;
+}
+
+export function CostCentreName({ id }: { id: UUID | null | undefined }) {
+  const q = useCostCentres();
+  if (!id) return <Dash />;
+  const c = q.data?.find((x) => x.id === id);
+  return <>{c ? `${c.code} – ${c.name}` : q.isPending ? null : <UnknownRef />}</>;
 }
 
 /** Label of a code from a Core code list (`/core/master-data/code-lists/{list}/values`). */
@@ -94,8 +103,4 @@ export function EmploymentStatusTag({ status }: { status: EmploymentStatus | nul
 export function MaskedValue({ value }: { value: string | null | undefined }) {
   if (!value) return <Dash />;
   return <Typography.Text code>{value}</Typography.Text>;
-}
-
-export function shortId(id: string): string {
-  return `${id.slice(0, 8)}…`;
 }

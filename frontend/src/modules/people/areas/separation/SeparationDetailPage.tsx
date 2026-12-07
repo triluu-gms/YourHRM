@@ -10,6 +10,7 @@ import { ConfirmButton, DataTable, DescriptionList, FormDrawer, PageHeader, Prob
 import { DATE_FORMAT, formatDate, formatDateTime } from '@/shared/format';
 import { applyFieldErrors, fileForm, LegalEntityName, toIsoDate } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
+import { DocumentLink } from '../compliance/evidence';
 import {
   canCancel,
   canEdit,
@@ -190,7 +191,7 @@ export function SeparationDetailPage({ separationId }: { separationId: UUID }) {
         ) : null}
         {s.protectedOverrideDocumentId ? (
           <Typography.Paragraph>
-            <PaperClipOutlined /> {t('detail.evidenceDocument')} <code>{s.protectedOverrideDocumentId}</code>
+            {t('detail.evidenceDocument')} <DocumentLink documentId={s.protectedOverrideDocumentId} />
           </Typography.Paragraph>
         ) : null}
       </Card>

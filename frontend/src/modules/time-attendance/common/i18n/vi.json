@@ -15,5 +15,8 @@
     "hours": "{value, number} giờ",
     "days": "{value, number} ngày",
     "selectEmployeeFirst": "Chọn nhân viên để xem dữ liệu."
-  }
+  },
+  "payrollRunLink": "Xem bảng lương",
+  "importRow": "Dòng {row}",
+  "importFile": "Lượt nhập tệp"
 }

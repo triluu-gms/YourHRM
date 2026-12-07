@@ -163,8 +163,8 @@ export function useScopeNames() {
     const leNames = new Map((les.data ?? []).map((le) => [le.id, legalEntityLabel(le)]));
     const locNames = new Map((locs.data ?? []).map((l) => [l.id, locationLabel(l)]));
     return {
-      legalEntity: (id?: UUID | null) => (id ? (leNames.get(id) ?? id) : ''),
-      location: (id?: UUID | null) => (id ? (locNames.get(id) ?? id) : ''),
+      legalEntity: (id?: UUID | null) => (id ? (leNames.get(id) ?? '—') : ''),
+      location: (id?: UUID | null) => (id ? (locNames.get(id) ?? '—') : ''),
       legalEntityCode: (id?: UUID | null) => (les.data ?? []).find((le) => le.id === id)?.code,
     };
   }, [les.data, locs.data]);

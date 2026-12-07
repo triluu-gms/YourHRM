@@ -2,7 +2,7 @@ import { Alert, Card, Descriptions, Empty, Skeleton, Space, Tag, Typography } fr
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
-import { DataTable, PageHeader, ProblemAlert, StatusTag } from '@/shared/components';
+import { DataTable, EmployeeName, PageHeader, ProblemAlert, StatusTag } from '@/shared/components';
 import { formatDate, formatDateTime, formatNumber } from '@/shared/format';
 import { legalEntityLabel, useLegalEntities } from '../../common/lookups';
 import type { ArchiveItem, HoldIncident, JobReport, JobStep, RetentionItem } from './api';
@@ -132,7 +132,7 @@ function Incidents({ incidents }: { incidents: HoldIncident[] }) {
           title: t('incident.employment'),
           dataIndex: 'employmentId',
           render: (id: string | null) =>
-            id ? <Typography.Text code>{id.slice(-12)}</Typography.Text> : null,
+            id ? <EmployeeName id={id} /> : null,
         },
         { title: t('incident.detail'), dataIndex: 'detail' },
       ]}
@@ -165,7 +165,7 @@ function Retention({ items }: { items: RetentionItem[] }) {
     legalEntityLabel(
       les.data?.find((le) => le.id === id),
       i18n.language,
-    ) || id;
+    ) || '—';
   return (
     <DataTable<RetentionItem & { key: string }>
       rowKey="key"

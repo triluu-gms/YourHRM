@@ -2,7 +2,6 @@
   "list": {
     "title": "Attendance periods",
     "subTitle": "Periods per legal entity × pay group: review, close, lock and hand over to payroll",
-    "payGroupId": "Pay group id (UUID)",
     "range": "Date range",
     "open": "Open"
   },
@@ -130,8 +129,15 @@
     "STAGED": "Waiting to publish",
     "EMPTY": "Nothing staged"
   },
-  "scope": { "PERIOD": "Period", "EMPLOYMENT": "Employment" },
-  "kind": { "REGULAR": "Regular", "EARLY_CLOSE": "Early close", "OFF_CYCLE_RETRO": "Off-cycle retro" },
+  "scope": {
+    "PERIOD": "Period",
+    "EMPLOYMENT": "Employment"
+  },
+  "kind": {
+    "REGULAR": "Regular",
+    "EARLY_CLOSE": "Early close",
+    "OFF_CYCLE_RETRO": "Off-cycle retro"
+  },
   "cause": {
     "CLOSE": "Close",
     "RECLOSE": "Re-close",
@@ -157,10 +163,7 @@
   "imports": {
     "title": "Attendance result imports",
     "subTitle": "Upload, validation and commit happen in Data import (Core); here you see what was published and publish again when needed.",
-    "jobId": "Import job id (UUID)",
-    "find": "Show",
-    "enterJob": "Enter an import job id to see its status.",
-    "invalidJob": "Invalid import job id.",
+    "enterJob": "Pick an import to see its status.",
     "staged": "Staged lines",
     "published": "Published lines",
     "periods": "Published periods",
@@ -168,7 +171,9 @@
     "confirmPublish": "Publish the imported attendance results for the open periods?",
     "publishedDone": "Imported results published",
     "periodStart": "Period start",
-    "lines": "Lines"
+    "lines": "Lines",
+    "job": "Import",
+    "jobLabel": "{at} · {rows, number} rows · {status}"
   },
   "errors": {
     "close-blocked": "Checklist items block the close: resolve or waive them first.",

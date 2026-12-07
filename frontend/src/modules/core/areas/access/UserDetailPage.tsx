@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Button, Card, Result, Skeleton, Space } from 'antd';
 import { EditOutlined } from '@ant-design/icons';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { PermissionGate } from '@/shared/auth';
-import { ConfirmButton, DescriptionList, PageHeader, ProblemAlert, StatusTag, useFeedback } from '@/shared/components';
+import { ConfirmButton, DescriptionList, EmployeeName, PageHeader, ProblemAlert, StatusTag, useFeedback } from '@/shared/components';
 import { formatDateTime } from '@/shared/format';
 import { CorePermissions as P } from '../../permissions';
 import { USER_STATUSES } from './api';
@@ -89,9 +90,14 @@ export function UserDetailPage({ userId }: { userId: string }) {
             { label: ta('users.email'), value: user.email },
             { label: ta('users.mobile'), value: user.mobile },
             { label: ta('users.locale'), value: user.locale },
-            { label: ta('users.identityId'), value: user.identityId ? <code>{user.identityId}</code> : null },
-            { label: ta('users.employmentId'), value: user.employmentId ? <code>{user.employmentId}</code> : null },
-            { label: ta('users.personId'), value: user.personId ? <code>{user.personId}</code> : null },
+            {
+              label: ta('users.employmentId'),
+              value: user.employmentId ? (
+                <Link to="/people/employees/$employmentId" params={{ employmentId: user.employmentId }}>
+                  <EmployeeName id={user.employmentId} />
+                </Link>
+              ) : null,
+            },
             { label: ta('users.expiresAt'), value: formatDateTime(user.expiresAt) },
             { label: ta('users.accessRevokedAt'), value: formatDateTime(user.accessRevokedAt), hideEmpty: true },
             { label: t('field.createdAt'), value: formatDateTime(user.createdAt) },

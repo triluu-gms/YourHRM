@@ -6,7 +6,7 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { PermissionGate, usePermission } from '@/shared/auth';
-import { DataTable, PageHeader, usePaging } from '@/shared/components';
+import { DataTable, EmployeeName, PageHeader, usePaging } from '@/shared/components';
 import { DATE_FORMAT, formatDate, ISO_DATE } from '@/shared/format';
 import { LegalEntitySelect, OrgUnitSelect } from '../../common';
 import { AttendancePermissions as P } from '../../permissions';
@@ -21,7 +21,6 @@ import {
   formatTime,
   NS,
   RecomputeModal,
-  shortId,
   useEmployeeLabels,
 } from './components';
 
@@ -148,7 +147,7 @@ export function TimesheetsPage() {
             dataIndex: 'employmentId',
             render: (id: UUID) => (
               <Link to="/attendance/employee-timesheet" search={{ employmentId: id, from, to }} title={t('grid.openEmployee')}>
-                {employees.get(id) ?? shortId(id)}
+                {employees.get(id) ?? <EmployeeName id={id} />}
               </Link>
             ),
           },

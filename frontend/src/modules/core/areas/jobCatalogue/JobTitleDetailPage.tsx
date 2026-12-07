@@ -5,6 +5,7 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { PermissionGate } from '@/shared/auth';
 import { DescriptionList, PageHeader, ProblemAlert, StatusTag } from '@/shared/components';
+import { DocumentRef } from '../documents/DocumentRef';
 import { localizedName } from '@/shared/format';
 import { CorePermissions as P } from '../../permissions';
 import { useAllGrades, useJobFamilies, useJobTitle } from './queries';
@@ -37,7 +38,7 @@ export function JobTitleDetailPage({ titleId }: { titleId: string }) {
           {structure.code}
         </Link>
       ) : null}{' '}
-      {min ? gradeLabel(min) : jt.defaultGradeMinId} → {max ? gradeLabel(max) : jt.defaultGradeMaxId}
+      {min ? gradeLabel(min) : '—'} → {max ? gradeLabel(max) : '—'}
     </>
   ) : null;
 
@@ -66,7 +67,7 @@ export function JobTitleDetailPage({ titleId }: { titleId: string }) {
             { label: tj('jobTitle.field.hazardousCategory'), value: <HazardTag category={jt.hazardousCategory} /> },
             { label: tj('jobTitle.field.occupationCode'), value: jt.occupationCode },
             { label: tj('jobTitle.field.defaultGradeRange'), value: range },
-            { label: tj('jobTitle.field.jdDocumentId'), value: jt.jdDocumentId ? <code>{jt.jdDocumentId}</code> : null },
+            { label: tj('jobTitle.field.jdDocumentId'), value: jt.jdDocumentId ? <DocumentRef id={jt.jdDocumentId} /> : null },
             { label: t('field.version'), value: jt.version },
             { label: tj('jobTitle.field.description'), value: jt.description, span: 3 },
           ]}

@@ -69,14 +69,14 @@ export function CostCentresPage() {
           {
             title: tc('page.legalEntity'),
             key: 'legalEntity',
-            render: (_: unknown, row: CostCentre) => entityLabel.get(row.legalEntityId) ?? row.legalEntityId.slice(0, 8),
+            render: (_: unknown, row: CostCentre) => entityLabel.get(row.legalEntityId) ?? '—',
           },
           { title: tc('page.glSegment'), dataIndex: 'glSegment' },
           {
             title: tc('page.owner'),
             key: 'owner',
             render: (_: unknown, row: CostCentre) =>
-              row.ownerUserId ? (owners.get(row.ownerUserId) ?? row.ownerUserId.slice(0, 8)) : null,
+              row.ownerUserId ? (owners.get(row.ownerUserId) ?? '—') : null,
           },
           {
             title: tc('page.validity'),

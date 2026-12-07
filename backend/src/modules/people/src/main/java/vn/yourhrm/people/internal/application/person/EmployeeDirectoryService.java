@@ -37,7 +37,12 @@ public class EmployeeDirectoryService {
     private static final int MAX_SIZE = 200;
 
     public record Query(String q, UUID legalEntityId, UUID orgUnitId, String status, String workerCategoryCode,
-            String employeeCategoryCode, LocalDate asOf, Integer page, Integer size) {
+            String employeeCategoryCode, LocalDate asOf, Integer page, Integer size, List<UUID> ids) {
+
+        public Query(String q, UUID legalEntityId, UUID orgUnitId, String status, String workerCategoryCode,
+                String employeeCategoryCode, LocalDate asOf, Integer page, Integer size) {
+            this(q, legalEntityId, orgUnitId, status, workerCategoryCode, employeeCategoryCode, asOf, page, size, null);
+        }
     }
 
     public record EmployeeRow(UUID employmentId, UUID personId, String employeeNo, String fullName,
@@ -89,6 +94,10 @@ public class EmployeeDirectoryService {
         if (q.status() != null && !STATUSES.contains(q.status())) {
             throw ApiException.unprocessable("invalid-status", "Status must be one of " + STATUSES);
         }
+        List<UUID> ids = q.ids() == null || q.ids().isEmpty() ? null : q.ids().stream().distinct().toList();
+        if (ids != null && ids.size() > MAX_SIZE) {
+            throw ApiException.unprocessable("invalid-ids", "At most " + MAX_SIZE + " ids");
+        }
         SqlFragment scope = access.scope(PeoplePermissions.EMPLOYEE_VIEW, asOf, "s");
         String search = q.q() == null || q.q().isBlank() ? null : q.q().trim();
         List<Long> total = new ArrayList<>();
@@ -104,14 +113,16 @@ public class EmployeeDirectoryService {
                         + " and (cast(:ou as uuid) is null or pa.org_unit_id = :ou)"
                         + " and (cast(:wc as text) is null or e.worker_category_code = :wc)"
                         + " and (cast(:ec as text) is null or e.employee_category_code = :ec)"
-                        + " and (case when cast(:st as text) is not null then e.status = :st"
+                        + " and (cast(:byIds as boolean) is false or e.id = any(cast(:ids as uuid[])))"
+                        + " and (cast(:byIds as boolean) or case when cast(:st as text) is not null then e.status = :st"
                         + "      else e.status <> 'CANCELLED' and (e.employment_period @> cast(:asOf as date)"
                         + "           or (e.status = 'PRE_HIRE' and e.hire_date > cast(:asOf as date))) end)"
                         + " order by p.full_name collate \"vi-x-icu\", e.employee_no"
                         + " limit :size offset :off")
                 .param("t", support.tenant()).param("asOf", asOf).param("q", search).param("le", q.legalEntityId())
                 .param("ou", q.orgUnitId()).param("wc", q.workerCategoryCode()).param("ec", q.employeeCategoryCode())
-                .param("st", q.status()).param("size", size).param("off", (long) page * size).params(scope.params())
+                .param("st", q.status()).param("byIds", ids != null)
+                .param("ids", ids == null ? new UUID[0] : ids.toArray(UUID[]::new)).param("size", size).param("off", (long) page * size).params(scope.params())
                 .query((rs, n) -> {
                     if (total.isEmpty()) {
                         total.add(rs.getLong("total"));

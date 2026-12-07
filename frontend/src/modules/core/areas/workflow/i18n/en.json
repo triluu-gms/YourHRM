@@ -165,7 +165,8 @@
     "retryConfirm": "Retry this callback?",
     "reassignAll": "Reassign a user's tasks",
     "noCallbacks": "No open callbacks",
-    "open": "Open"
+    "open": "Open",
+    "openInstance": "Open request"
   },
   "definitions": {
     "title": "Workflow definitions",

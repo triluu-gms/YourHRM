@@ -3,7 +3,7 @@ import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { ApiProblem, type ISODate, type UUID } from '@/shared/api';
-import { StatusTag } from '@/shared/components';
+import { StatusTag, UnknownRef } from '@/shared/components';
 import { ISO_DATE, localizedName } from '@/shared/format';
 import { EmployeeLabel, legalEntityLabel, useLegalEntities } from '../../common';
 import type { LeaveTypeRow } from './api';
@@ -58,7 +58,7 @@ export function LeaveTypeName({ id, code }: { id: UUID; code?: string | null }) 
   const { i18n } = useTranslation();
   const q = useLeaveTypes();
   const lt = q.data?.find((x) => x.id === id);
-  return <>{lt ? typeLabel(lt, i18n.language) : (code ?? id)}</>;
+  return <>{lt ? typeLabel(lt, i18n.language) : (code ?? (q.isPending ? null : <UnknownRef />))}</>;
 }
 
 export function LegalEntityName({ id }: { id: UUID | null | undefined }) {
@@ -66,7 +66,7 @@ export function LegalEntityName({ id }: { id: UUID | null | undefined }) {
   const q = useLegalEntities();
   if (!id) return <>{t('common.allLegalEntities')}</>;
   const le = q.data?.find((x) => x.id === id);
-  return <>{le ? legalEntityLabel(le, i18n.language) : id}</>;
+  return <>{le ? legalEntityLabel(le, i18n.language) : q.isPending ? null : <UnknownRef />}</>;
 }
 
 /** An employment: number and name when the row carries them (FE-BUG-006), else a short id with the full one in a tooltip. */

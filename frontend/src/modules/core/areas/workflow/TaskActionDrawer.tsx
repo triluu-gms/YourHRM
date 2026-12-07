@@ -124,7 +124,7 @@ export function TaskActionDrawer({
           </Typography.Text>
           <br />
           <Typography.Text type="secondary">
-            {t('tasks.requester')}: {task.requesterName ?? task.requesterUserId}
+            {t('tasks.requester')}: {task.requesterName ?? tc('common.unknownRef')}
           </Typography.Text>
         </Typography.Paragraph>
       ) : null}

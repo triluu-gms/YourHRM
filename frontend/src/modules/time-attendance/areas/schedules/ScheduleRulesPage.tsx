@@ -27,11 +27,11 @@ export function ScheduleRulesPage() {
   const [editing, setEditing] = useState<ScheduleRule | 'new' | null>(null);
   const [regenerating, setRegenerating] = useState(false);
   const rows = [...(query.data ?? [])].sort((a, b) => a.priority - b.priority || a.code.localeCompare(b.code));
-  const patternCode = (id: UUID) => patterns.data?.find((p) => p.id === id)?.code ?? id;
+  const patternCode = (id: UUID) => patterns.data?.find((p) => p.id === id)?.code ?? '—';
   const jobTitle = (id?: UUID | null) => {
     if (!id) return '';
     const j = jobTitles.data?.find((x) => x.id === id);
-    return j ? `${j.code} – ${localizedName(j, i18n.language)}` : id;
+    return j ? `${j.code} – ${localizedName(j, i18n.language)}` : '—';
   };
 
   const criteria = (r: ScheduleRule) => {

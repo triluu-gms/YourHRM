@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Alert, Checkbox, Form, Input, Modal, Space, Table, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { ApiProblem, type UUID } from '@/shared/api';
-import { ProblemAlert, StatusTag } from '@/shared/components';
+import { ProblemAlert, StatusTag, UnknownRef } from '@/shared/components';
 import { formatDate } from '@/shared/format';
 import { legalEntityLabel, useLegalEntities } from '../../common';
 import type { Checklist, ChecklistItem, CloseRequest } from './api';
@@ -37,20 +37,7 @@ export function LegalEntityName({ id }: { id: UUID | null | undefined }) {
   const q = useLegalEntities();
   if (!id) return null;
   const le = q.data?.find((x) => x.id === id);
-  return <>{le ? legalEntityLabel(le, i18n.language) : id}</>;
-}
-
-/**
- * Ids without a label in the row: monospace, shortened, full on hover. The last 8 characters: the first 8 of a UUIDv7
- * are its timestamp and repeat across rows created together.
- */
-export function ShortId({ id }: { id: UUID | null | undefined }) {
-  if (!id) return null;
-  return (
-    <Typography.Text code title={id} copyable={{ text: id }}>
-      {id.slice(-8)}
-    </Typography.Text>
-  );
+  return <>{le ? legalEntityLabel(le, i18n.language) : q.isPending ? null : <UnknownRef />}</>;
 }
 
 export const range = (from?: string | null, to?: string | null) => (from ? `${formatDate(from)} – ${formatDate(to)}` : '');

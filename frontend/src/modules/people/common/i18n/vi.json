@@ -42,7 +42,10 @@
     "unmaskConfirm": "Việc xem dữ liệu nhạy cảm được ghi vào nhật ký kiểm toán. Tiếp tục?",
     "withheld": "Không hiển thị: {fields}",
     "download": "Tải xuống",
-    "noData": "Không có bản ghi"
+    "noData": "Không có bản ghi",
+    "viewDecision": "Xem quyết định",
+    "viewApproval": "Xem yêu cầu phê duyệt",
+    "viewEmployee": "Xem nhân viên"
   },
   "directory": {
     "title": "Danh sách nhân viên",

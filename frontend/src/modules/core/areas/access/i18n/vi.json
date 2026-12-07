@@ -141,7 +141,6 @@
   "support": {
     "title": "Phiên hỗ trợ của nhà vận hành",
     "intro": "Các phiên nhân viên YourHRM truy cập dữ liệu tenant theo quyền hỗ trợ đã cấp (BR-CORE-041).",
-    "grantId": "Mã quyền hỗ trợ",
     "operator": "Nhân viên vận hành",
     "firstSeen": "Bắt đầu",
     "lastSeen": "Hoạt động cuối",
@@ -155,7 +154,8 @@
     "object": "Đối tượng",
     "details": "Chi tiết",
     "empty": "Chưa có phiên hỗ trợ nào truy cập tenant này.",
-    "noEvents": "Không có sự kiện nào được ghi nhận."
+    "noEvents": "Không có sự kiện nào được ghi nhận.",
+    "operatorN": "Nhân viên hỗ trợ {n}"
   },
   "errors": {
     "role-code-taken": "Đã có vai trò dùng mã này.",

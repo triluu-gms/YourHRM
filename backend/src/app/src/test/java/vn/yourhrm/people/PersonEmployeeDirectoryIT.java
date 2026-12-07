@@ -61,6 +61,26 @@ class PersonEmployeeDirectoryIT extends IntegrationTest {
     }
 
     @Test
+    void idsLookUpEmploymentsWhateverTheirStatusButOnlyInScope() throws Exception {
+        UUID tenant = FIX.tenant("ppl-dir-ids");
+        UUID le = FIX.legalEntity(tenant, "LE");
+        OrgUnit sales = FIX.orgUnit(tenant, "SALES", null, le, null, TestFixtures.EPOCH, null);
+        OrgUnit ops = FIX.orgUnit(tenant, "OPS", null, le, null, TestFixtures.EPOCH, null);
+        Employee an = PPL.employee(tenant, le, sales, "Nguyễn Văn", "An", LocalDate.of(2025, 1, 6));
+        Employee left = PPL.employee(tenant, le, sales, "Lê", "Hoa", LocalDate.of(2025, 1, 6));
+        Employee binh = PPL.employee(tenant, le, ops, "Nguyễn", "Bình", LocalDate.of(2025, 1, 6));
+        ADMIN.update("update hr.employment set status = 'TERMINATED' where id = ?", left.employmentId());
+        TestUser hr = PPL.hrAdmin(tenant);
+        String ids = "?ids=" + an.employmentId() + "&ids=" + left.employmentId() + "&ids=" + binh.employmentId();
+
+        // a terminated employment is still named (screens show who did what, not an id)
+        mvc.perform(get(EMPLOYEES + ids).with(as(hr))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(3));
+        TestUser salesHr = PPL.userWith(tenant, "ORG_UNIT", List.of(sales.id()), PeoplePermissions.EMPLOYEE_VIEW);
+        mvc.perform(get(EMPLOYEES + ids).with(as(salesHr))).andExpect(jsonPath("$.total").value(2));
+    }
+
+    @Test
     void theProfileShowsThePersonAssignmentAndPermittedTabsOnly() throws Exception {
         UUID tenant = FIX.tenant("ppl-profile");
         UUID le = FIX.legalEntity(tenant, "LE");

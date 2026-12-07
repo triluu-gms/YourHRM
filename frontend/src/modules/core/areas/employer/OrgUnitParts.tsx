@@ -4,7 +4,7 @@ import { ApartmentOutlined, HistoryOutlined, PlusOutlined, StopOutlined } from '
 import { useTranslation } from 'react-i18next';
 import { isProblem } from '@/shared/api';
 import { PermissionGate, usePermission } from '@/shared/auth';
-import { ConfirmButton, DescriptionList, HistoryDrawer, StatusTag, useFeedback } from '@/shared/components';
+import { ConfirmButton, DescriptionList, HistoryDrawer, StatusTag, UnknownRef, useFeedback } from '@/shared/components';
 import { formatDate, formatValidity } from '@/shared/format';
 import { CorePermissions as P } from '../../permissions';
 import type { OrgUnit } from './api';
@@ -34,7 +34,7 @@ export function OrgUnitSummary({ unit, parent }: { unit: OrgUnit; parent?: OrgUn
         { label: te('orgUnit.field.depth'), value: unit.depth },
         {
           label: te('orgUnit.field.parent'),
-          value: unit.parentId ? (parent ? orgUnitLabel(parent, i18n.language) : <code>{unit.parentId}</code>) : te('orgUnit.root'),
+          value: unit.parentId ? (parent ? orgUnitLabel(parent, i18n.language) : <UnknownRef />) : te('orgUnit.root'),
         },
         { label: te('orgUnit.field.legalEntity'), value: codeAndName(unit.legalEntityCode, unit.legalEntityName) },
         { label: te('orgUnit.field.location'), value: codeAndName(unit.locationCode, unit.locationName) },

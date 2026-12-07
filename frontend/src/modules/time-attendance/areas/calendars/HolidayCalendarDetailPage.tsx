@@ -271,11 +271,11 @@ function AssignmentsTab({ calendar }: { calendar: HolidayCalendar }) {
   const locations = useLocations();
   const [assigning, setAssigning] = useState(false);
   const [ending, setEnding] = useState<CalendarAssignment | null>(null);
-  const leLabel = (id: UUID) => legalEntityLabel(legalEntities.data?.find((le) => le.id === id), i18n.language) || id;
+  const leLabel = (id: UUID) => legalEntityLabel(legalEntities.data?.find((le) => le.id === id), i18n.language) || '—';
   const locLabel = (id?: UUID | null) => {
     if (!id) return tc('assignment.wholeLegalEntity');
     const l = locations.data?.find((x) => x.id === id);
-    return l ? (l.current?.name ? `${l.code} – ${l.current.name}` : l.code) : id;
+    return l ? (l.current?.name ? `${l.code} – ${l.current.name}` : l.code) : '—';
   };
   const rows = [...calendar.assignments].sort((a, b) => (a.validFrom < b.validFrom ? 1 : -1));
 

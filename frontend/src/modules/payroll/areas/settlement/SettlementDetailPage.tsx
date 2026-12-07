@@ -4,7 +4,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { usePermission } from '@/shared/auth';
-import { DataTable, DescriptionList, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
+import { DataTable, DescriptionList, PageHeader, ProblemAlert, useEmployeeLabel, useFeedback } from '@/shared/components';
 import { formatDate } from '@/shared/format';
 import { LegalEntityName } from '../../common';
 import { PayrollPermissions as P } from '../../permissions';
@@ -25,6 +25,7 @@ export function SettlementDetailPage({ settlementId }: { settlementId: UUID }) {
   const navigate = useNavigate();
   const q = useSettlement(settlementId);
   const s = q.data;
+  const employeeLabel = useEmployeeLabel(s?.employmentId, !!s && !s.employeeNo);
   const canUpdate = usePermission(P.SETTLEMENT_UPDATE);
   const canRun = usePermission(P.RUN_UPDATE);
   const cancel = useSettlementMutation((reason: string) => settlementApi.cancel(settlementId, reason));
@@ -37,7 +38,7 @@ export function SettlementDetailPage({ settlementId }: { settlementId: UUID }) {
   return (
     <div>
       <PageHeader
-        title={t('detailTitle', { no: s.employeeNo ?? s.employmentId.slice(-8) })}
+        title={t('detailTitle', { no: s.employeeNo ?? employeeLabel ?? '…' })}
         breadcrumb={[{ label: t('title'), to: '/payroll/final-settlements' }]}
         extra={
           <Space wrap>

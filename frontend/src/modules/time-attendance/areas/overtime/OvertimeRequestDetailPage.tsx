@@ -158,7 +158,6 @@ export function OvertimeRequestDetailPage({ requestId }: { requestId: UUID }) {
             { label: t('field.protectedWorker'), value: r.protectedWorker ? <Tag color="purple">{tc('common.yes')}</Tag> : tc('common.no') },
             { label: t('field.capOverride'), value: r.capOverride ? <Tag color="orange">{tc('common.yes')}</Tag> : tc('common.no') },
             { label: t('field.capOverrideReason'), value: r.capOverrideReason, hideEmpty: true },
-            { label: t('field.requestGroup'), value: r.requestGroupId ? <Typography.Text code>{r.requestGroupId}</Typography.Text> : null, hideEmpty: true },
             { label: t('field.workflow'), value: r.workflowInstanceId ? <WorkflowRequestLink id={r.workflowInstanceId} /> : null, hideEmpty: true },
             { label: t('field.decidedAt'), value: formatDateTime(r.decidedAt), hideEmpty: true },
             { label: t('field.version'), value: r.version },

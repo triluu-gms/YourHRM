@@ -2,7 +2,6 @@
   "list": {
     "title": "Kỳ công",
     "subTitle": "Kỳ chấm công theo pháp nhân × nhóm trả lương: rà soát, chốt công, khóa kỳ và bàn giao cho tính lương",
-    "payGroupId": "Mã nhóm trả lương (UUID)",
     "range": "Khoảng ngày",
     "open": "Xem"
   },
@@ -130,8 +129,15 @@
     "STAGED": "Chờ phát hành",
     "EMPTY": "Không có dữ liệu"
   },
-  "scope": { "PERIOD": "Cả kỳ", "EMPLOYMENT": "Nhân viên" },
-  "kind": { "REGULAR": "Thường kỳ", "EARLY_CLOSE": "Chốt sớm", "OFF_CYCLE_RETRO": "Hồi tố ngoài kỳ" },
+  "scope": {
+    "PERIOD": "Cả kỳ",
+    "EMPLOYMENT": "Nhân viên"
+  },
+  "kind": {
+    "REGULAR": "Thường kỳ",
+    "EARLY_CLOSE": "Chốt sớm",
+    "OFF_CYCLE_RETRO": "Hồi tố ngoài kỳ"
+  },
   "cause": {
     "CLOSE": "Chốt công",
     "RECLOSE": "Chốt công lại",
@@ -157,10 +163,7 @@
   "imports": {
     "title": "Nhập kết quả chấm công",
     "subTitle": "Tải lên, kiểm tra và xác nhận thực hiện ở chức năng Nhập dữ liệu (Core); tại đây xem kết quả phát hành và phát hành lại khi cần.",
-    "jobId": "Mã lượt nhập (UUID)",
-    "find": "Xem",
-    "enterJob": "Nhập mã lượt nhập để xem trạng thái.",
-    "invalidJob": "Mã lượt nhập không hợp lệ.",
+    "enterJob": "Chọn lượt nhập để xem trạng thái.",
     "staged": "Dòng chờ phát hành",
     "published": "Dòng đã phát hành",
     "periods": "Kỳ đã phát hành",
@@ -168,7 +171,9 @@
     "confirmPublish": "Phát hành kết quả chấm công đã nhập cho các kỳ đang mở?",
     "publishedDone": "Đã phát hành kết quả nhập",
     "periodStart": "Đầu kỳ",
-    "lines": "Số dòng"
+    "lines": "Số dòng",
+    "job": "Lượt nhập",
+    "jobLabel": "{at} · {rows, number} dòng · {status}"
   },
   "errors": {
     "close-blocked": "Còn điểm chặn trong danh mục kiểm tra: xử lý hoặc miễn trừ trước khi chốt công.",

@@ -12,3 +12,4 @@ export * from './ProblemAlert';
 export * from './StatusTag';
 export * from './useFeedback';
 export * from './usePaging';
+export * from './EmployeeName';

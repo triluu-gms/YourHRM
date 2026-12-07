@@ -5,9 +5,10 @@ import { Link } from '@tanstack/react-router';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { PermissionGate } from '@/shared/auth';
-import { DataTable, DescriptionList, FormDrawer, useFeedback } from '@/shared/components';
+import { DataTable, DescriptionList, EmployeeName, FormDrawer, useFeedback } from '@/shared/components';
 import { DATE_FORMAT, formatDate, formatDateTime, formatValidity, localizedName, today } from '@/shared/format';
 import {
+  CostCentreName,
   applyFieldErrors,
   GradeName,
   JobTitleName,
@@ -104,7 +105,7 @@ export function AssignmentsTab({ employmentId, profile }: ProfileTabProps) {
             render: (no: string | null, a) =>
               a.decisionId ? (
                 <Link to="/people/decisions/$decisionId" params={{ decisionId: a.decisionId }} onClick={(e) => e.stopPropagation()}>
-                  {no ?? a.decisionId}
+                  {no ?? tp('common.viewDecision')}
                 </Link>
               ) : null,
           },
@@ -220,15 +221,24 @@ function AssignmentDetailDrawer({ assignment: a, onClose }: { assignment: Assign
               label: tp('common.manager'),
               value: a.managerEmploymentId ? (
                 <Link to="/people/employees/$employmentId" params={{ employmentId: a.managerEmploymentId }}>
-                  {a.managerEmploymentId.slice(0, 8)}…
+                  <EmployeeName id={a.managerEmploymentId} />
                 </Link>
               ) : null,
             },
             { label: tp('common.fte'), value: a.fte },
-            { label: te('assignments.costCentre'), value: a.costCentreId },
+            { label: te('assignments.costCentre'), value: a.costCentreId ? <CostCentreName id={a.costCentreId} /> : null },
             {
               label: te('assignments.costSplit'),
-              value: a.costSplit.length > 0 ? a.costSplit.map((s) => `${s.costCentreId.slice(0, 8)}… ${s.pct}%`).join(', ') : null,
+              value: a.costSplit.length > 0 ? (
+                  <>
+                    {a.costSplit.map((s, i) => (
+                      <span key={s.costCentreId}>
+                        {i > 0 ? ', ' : ''}
+                        <CostCentreName id={s.costCentreId} /> {s.pct}%
+                      </span>
+                    ))}
+                  </>
+                ) : null,
               hideEmpty: true,
             },
             { label: te('assignments.action'), value: a.actionCode },

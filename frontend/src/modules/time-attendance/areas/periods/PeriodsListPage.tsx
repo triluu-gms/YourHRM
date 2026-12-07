@@ -1,17 +1,16 @@
 import { useState } from 'react';
-import { Card, DatePicker, Form, Input, Select, Tag } from 'antd';
+import { Card, DatePicker, Form, Select, Tag } from 'antd';
 import { Link } from '@tanstack/react-router';
 import type { Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { DataTable, PageHeader } from '@/shared/components';
 import { DATE_FORMAT, formatDate, ISO_DATE } from '@/shared/format';
-import { ATT_NS, LegalEntitySelect, PayGroupName } from '../../common';
+import { ATT_NS, LegalEntitySelect, PayGroupName, PayGroupSelect } from '../../common';
 import { PERIOD_STATUSES, type PeriodFilter, type PeriodStatus, type PeriodView } from './api';
 import { usePeriods } from './queries';
 import { AreaStatusTag, LegalEntityName, NS, range } from './components';
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** `/attendance/periods`: periods per legal entity × pay group with filters (BRD §4.8). */
 export function PeriodsListPage() {
@@ -20,13 +19,13 @@ export function PeriodsListPage() {
   const { t: tc } = useTranslation();
   const [legalEntityId, setLegalEntityId] = useState<UUID | undefined>();
   const [status, setStatus] = useState<PeriodStatus | undefined>();
-  const [payGroupId, setPayGroupId] = useState('');
+  const [payGroupId, setPayGroupId] = useState<UUID | undefined>();
   const [dates, setDates] = useState<[Dayjs, Dayjs] | null>(null);
 
   const filter: PeriodFilter = {
     legalEntityId,
     status,
-    payGroupId: UUID_RE.test(payGroupId.trim()) ? payGroupId.trim() : undefined,
+    payGroupId,
     from: dates?.[0].format(ISO_DATE),
     to: dates?.[1].format(ISO_DATE),
   };
@@ -51,14 +50,7 @@ export function PeriodsListPage() {
             />
           </Form.Item>
           <Form.Item label={t('field.payGroup')}>
-            <Input
-              allowClear
-              style={{ width: 300 }}
-              placeholder={t('list.payGroupId')}
-              value={payGroupId}
-              onChange={(e) => setPayGroupId(e.target.value)}
-              status={payGroupId.trim() && !UUID_RE.test(payGroupId.trim()) ? 'error' : undefined}
-            />
+            <PayGroupSelect style={{ minWidth: 300 }} aria-label={t('field.payGroup')} value={payGroupId} onChange={(v) => setPayGroupId(v ?? undefined)} />
           </Form.Item>
           <Form.Item label={t('list.range')}>
             <DatePicker.RangePicker

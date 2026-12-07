@@ -5,19 +5,20 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { PermissionGate, usePermission } from '@/shared/auth';
-import { DataTable, PageHeader, ProblemAlert, useFeedback, usePaging } from '@/shared/components';
+import { DataTable, PageHeader, ProblemAlert, UnknownRef, useFeedback, usePaging } from '@/shared/components';
 import { DATE_FORMAT, formatDate, formatDateTime, ISO_DATE } from '@/shared/format';
-import { LegalEntitySelect } from '../../common';
+import { ATT_NS, LegalEntitySelect } from '../../common';
 import { AttendancePermissions as P } from '../../permissions';
 import { MAX_RANGE_DAYS, QUARANTINE_STATUSES, type PunchRef, type PunchRow, type RematchResult } from './api';
 import { useIgnorePunches, useQuarantine, useQuarantineCounts, useRematch } from './queries';
-import { DeviceSelect, NS, PunchStatusTag, shortId, useDeviceCodes } from './components';
+import { DeviceSelect, NS, PunchStatusTag, useDeviceCodes } from './components';
 
 const localTime = (ts: string) => dayjs(ts).format(`${DATE_FORMAT} HH:mm:ss`);
 
 /** Quarantined punches (BR-ATT-025, US-ATT-015): counts, list, re-match, ignore with a reason (bulk selection). */
 export function QuarantinePage() {
   const { t } = useTranslation(NS);
+  const { t: ta } = useTranslation(ATT_NS);
   const [range, setRange] = useState<[Dayjs, Dayjs]>(() => [dayjs().subtract(30, 'day'), dayjs()]);
   const [legalEntityId, setLegalEntityId] = useState<UUID | undefined>();
   const [status, setStatus] = useState<string | undefined>();
@@ -128,7 +129,7 @@ export function QuarantinePage() {
           {
             title: t('field.device'),
             key: 'device',
-            render: (_, p) => (p.deviceId ? (devices.get(p.deviceId) ?? shortId(p.deviceId)) : null),
+            render: (_, p) => (p.deviceId ? (devices.get(p.deviceId) ?? <UnknownRef />) : null),
           },
           { title: t('field.terminalCode'), dataIndex: 'terminalCode' },
           { title: t('field.enrolId'), dataIndex: 'enrolId', render: (v: string | null) => (v ? <code>{v}</code> : null) },
@@ -137,7 +138,7 @@ export function QuarantinePage() {
           {
             title: t('field.importJob'),
             key: 'job',
-            render: (_, p) => (p.importJobId ? `${shortId(p.importJobId)}${p.importRowNo != null ? ` / ${p.importRowNo}` : ''}` : null),
+            render: (_, p) => (p.importJobId ? (p.importRowNo != null ? ta('importRow', { row: p.importRowNo }) : ta('importFile')) : null),
           },
         ]}
       />

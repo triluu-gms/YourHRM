@@ -5,7 +5,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
-import { DataTable, PageHeader } from '@/shared/components';
+import { DataTable, EmployeeName, PageHeader } from '@/shared/components';
 import { formatDate } from '@/shared/format';
 import { LegalEntityName, LegalEntitySelect } from '../../common';
 import { PayrollPermissions as P } from '../../permissions';
@@ -64,7 +64,7 @@ export function SettlementsPage() {
             key: 'emp',
             render: (_, s) => (
               <Link to="/payroll/final-settlements/$settlementId" params={{ settlementId: s.id }}>
-                {s.employeeNo ?? s.employmentId.slice(-8)}
+                {s.employeeNo ?? <EmployeeName id={s.employmentId} />}
               </Link>
             ),
           },
