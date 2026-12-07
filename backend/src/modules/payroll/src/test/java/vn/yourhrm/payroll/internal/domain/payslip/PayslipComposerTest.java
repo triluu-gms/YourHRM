@@ -100,7 +100,7 @@ class PayslipComposerTest {
                 "BASE_SALARY vi / BASE_SALARY en × 24: 20.000.000\nLEAVE_PAY vi / LEAVE_PAY en × 2: 1.500.000");
         assertThat((String) v.get("overtime.lines")).contains("- OT_WEEKDAY × 8: 1.442.308");
         assertThat((String) v.get("retro.lines")).contains("(tháng / month 12/2026)");
-        assertThat(v.get("leave.lines")).isEqualTo("AL (2027): 11,5");
+        assertThat(v.get("leave.lines")).isEqualTo("AL 2027: 11,5"); // no name in the snapshot: code + year (FE-BUG-033)
         assertThat((String) v.get("loans.lines")).contains("còn nợ / outstanding 4.000.000");
         assertThat(v.get("ytd.taxable")).isEqualTo("");
         assertThat(v.get("deductions.lines")).isEqualTo("LOAN_RECOVERY vi / LOAN_RECOVERY en: 1.000.000");

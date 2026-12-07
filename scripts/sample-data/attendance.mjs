@@ -475,7 +475,8 @@ export async function seedAttendance(owner, ctx) {
   // special days without punches: trips / WFH / suspension (admin-coded below), one absence, missing in / out
   const longTrip = [workDay('long', P0, 5), workDay('long', P0, 6), workDay('long', P0, 7)].filter(Boolean);
   const johnTrip = [workDay('john', P0, 13), workDay('john', P0, 14)].filter(Boolean);
-  const kienWfh = [workDay('kien', C0, 2), workDay('kien', C0, 5)].filter(Boolean);
+  // current month: only days already past - T&A refuses edits of future days (early in the month this may be empty)
+  const kienWfh = [workDay('kien', C0, 2), workDay('kien', C0, 5)].filter((d) => d && d <= YESTERDAY);
   const kienAbsent = workDay('kien', C0, 7);
   const lanSuspended = (plan.lan ?? []).filter((d) => d.date >= '2026-10-01' && d.date <= YESTERDAY).map((d) => d.date);
   off('long', ...longTrip); off('john', ...johnTrip); off('kien', ...kienWfh, kienAbsent); off('lan', ...lanSuspended);

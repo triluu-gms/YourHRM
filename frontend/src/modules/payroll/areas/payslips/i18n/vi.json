@@ -47,6 +47,9 @@
     "employer": "Ngoài lương, doanh nghiệp còn đóng {amount} (bảo hiểm, kinh phí công đoàn).",
     "ytd": "Lũy kế năm {year}",
     "leave": "Số ngày phép còn lại",
+    "leaveHint": "Số ngày còn dùng được tại ngày phát hành phiếu (số dư phép trừ đơn đang chờ duyệt), như khi tạo đơn nghỉ.",
+    "leaveYear": "{name} {year}",
+    "leaveType": { "ANNUAL": "Nghỉ phép năm", "TOIL": "Nghỉ bù làm thêm giờ" },
     "loans": "Khoản vay và tạm ứng"
   },
   "action": {

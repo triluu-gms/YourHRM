@@ -8,6 +8,7 @@ import vn.yourhrm.shared.workflow.api.ApproverResolver;
 import vn.yourhrm.shared.workflow.api.ProcessTypeCatalogue;
 import vn.yourhrm.shared.workflow.api.ProcessTypeDefinition;
 import vn.yourhrm.shared.workflow.api.StepTemplate;
+import vn.yourhrm.shared.workflow.api.SummarySchemas;
 import vn.yourhrm.shared.workflow.api.WorkflowAction;
 
 /**
@@ -28,7 +29,7 @@ public class LeaveCatalogues implements ProcessTypeCatalogue {
     @Override
     public List<ProcessTypeDefinition> processTypes() {
         return List.of(new ProcessTypeDefinition(PROCESS_LEAVE, "Nghỉ phép", "Leave request",
-                Map.of("type", "object", "properties", Map.of(
+                SummarySchemas.aboutEmployee(Map.of(
                         "leaveType", Map.of("type", "string"),
                         "leaveCategory", Map.of("type", "string"),
                         "startDate", Map.of("type", "string"),

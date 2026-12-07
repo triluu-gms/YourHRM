@@ -267,13 +267,20 @@ class OvertimeIT extends IntegrationTest {
         Emp a = employee(w);
         Emp b = employee(w);
 
-        // without consent the request stays DRAFT; the employee's ESS consent then allows the submit
+        // without consent the request stays DRAFT; consent recorded by HR then allows the submit. HR cannot record
+        // it as the employee's own ESS confirmation (FE-BUG-014): no method -> MANAGER_RECORDED, ESS -> 403
         UUID draft = requestId(request(w, a.employment(), "2027-09-01", "17:00", "19:00", "\"submit\":true")
                 .andExpect(jsonPath("$[0].submitted").value(false))
                 .andExpect(jsonPath("$[0].findings[0].code").value("consent-required"))
                 .andExpect(jsonPath("$[0].request.status").value("DRAFT")));
+        postJson(w.admin(), "/overtime-requests/" + draft + "/consent", "{\"consentMethod\":\"ESS\"}")
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("consent-not-allowed"));
+        postJson(w.admin(), "/overtime-requests/" + draft + "/consent", "{\"consentMethod\":\"SMS\"}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("invalid-consent-method"));
         postJson(w.admin(), "/overtime-requests/" + draft + "/consent", "").andExpect(status().isOk())
-                .andExpect(jsonPath("$.consentMethod").value("ESS"));
+                .andExpect(jsonPath("$.employeeConsent").value(true))
+                .andExpect(jsonPath("$.consentMethod").value("MANAGER_RECORDED"));
         postJson(w.admin(), "/overtime-requests/" + draft + "/submit", "{}").andExpect(status().isOk())
                 .andExpect(jsonPath("$.request.status").value("PENDING"));
 

@@ -3,7 +3,7 @@ import { API, HttpResponse, mswHttp as http, problem, server } from '@/test/serv
 import { meWith } from '@/test/fixtures';
 import { renderPage, screen, userEvent, waitFor, within } from '@/test/render';
 import { changeLanguage } from '@/shared/i18n';
-import type { CompanyGroup, CompanyLogoView, LegalEntity, Location, OrgUnit, OrgUnitType } from './api';
+import type { CompanyGroup, CompanyLogoView, LegalEntity, LegalEntityBankAccount, Location, OrgUnit, OrgUnitType } from './api';
 import { CompanyBrand } from './CompanyBrand';
 import { CompanyGroupPage } from './CompanyGroupPage';
 import { LegalEntitiesPage } from './LegalEntitiesPage';
@@ -317,6 +317,7 @@ describe('LegalEntityDetailPage', () => {
         problem(503, 'legal-parameters-unavailable', 'LPS is not available'),
       ),
       http.get(`${API}/core/locations`, () => HttpResponse.json([location])),
+      http.get(`${API}/core/legal-entities/${LE_ID}/bank-accounts`, () => HttpResponse.json([])),
       http.put(`${API}/core/legal-entities/${LE_ID}/status`, async ({ request }) => {
         statusBody = await request.json();
         return problem(409, 'legal-entity-has-active-locations', 'Close every location of ACME_VN before dissolving it');
@@ -349,6 +350,7 @@ describe('LegalEntityForm (new version)', () => {
       http.get(`${API}/core/legal-entities/${LE_ID}`, () => HttpResponse.json(legalEntity)),
       http.get(`${API}/core/legal-entities/${LE_ID}/min-wage-region`, () => problem(503, 'legal-parameters-unavailable')),
       http.get(`${API}/core/locations`, () => HttpResponse.json([])),
+      http.get(`${API}/core/legal-entities/${LE_ID}/bank-accounts`, () => HttpResponse.json([])),
       http.post(`${API}/core/legal-entities/${LE_ID}/versions`, async ({ request }) => {
         body = await request.json();
         return problem(400, 'validation-failed', 'Invalid data', {
@@ -367,6 +369,109 @@ describe('LegalEntityForm (new version)', () => {
     const rate = within(drawer).getByLabelText(/OA\/OD insurance rate/);
     const item = rate.closest('.ant-form-item') as HTMLElement;
     expect(await within(item).findByText('must be less than 0.05')).toBeInTheDocument();
+  }, 20_000);
+});
+
+const ACC_ID = '018f0000-0000-7000-8000-0000000000a1';
+const account: LegalEntityBankAccount = {
+  id: ACC_ID,
+  legalEntityId: LE_ID,
+  bankCode: 'VCB',
+  bankShortName: 'Vietcombank',
+  branchCode: null,
+  accountNoLast4: '1921',
+  accountName: 'CONG TY ACME VIET NAM',
+  currencyCode: 'VND',
+  purpose: 'SALARY',
+  isDefault: true,
+  status: 'ACTIVE',
+  version: 3,
+};
+
+describe('LegalEntityBankAccounts (FE-BUG-031)', () => {
+  const base = () => [
+    http.get(`${API}/core/legal-entities/${LE_ID}`, () => HttpResponse.json(legalEntity)),
+    http.get(`${API}/core/legal-entities/${LE_ID}/min-wage-region`, () => problem(503, 'legal-parameters-unavailable')),
+    http.get(`${API}/core/locations`, () => HttpResponse.json([])),
+    http.get(`${API}/core/master-data/banks`, () =>
+      HttpResponse.json([
+        { bankCode: 'VCB', shortName: 'Vietcombank', nameVi: 'Ngân hàng TMCP Ngoại thương Việt Nam', active: true },
+        { bankCode: 'BIDV', shortName: 'BIDV', nameVi: 'Ngân hàng TMCP Đầu tư và Phát triển Việt Nam', active: true },
+      ]),
+    ),
+    http.get(`${API}/core/master-data/banks/:bankCode/branches`, () => HttpResponse.json([])),
+  ];
+
+  it('lists the payer accounts masked, with purpose and default translated', async () => {
+    server.use(...base(), http.get(`${API}/core/legal-entities/${LE_ID}/bank-accounts`, () => HttpResponse.json([account])));
+    await changeLanguage('vi');
+    renderPage(<LegalEntityDetailPage legalEntityId={LE_ID} />);
+    expect(await screen.findByText('••••1921')).toBeInTheDocument();
+    expect(screen.getByText('Tài khoản ngân hàng chi trả')).toBeInTheDocument();
+    expect(screen.getByText('Chi lương')).toBeInTheDocument();
+    expect(screen.getByText('Mặc định')).toBeInTheDocument();
+    expect(screen.getByText('CONG TY ACME VIET NAM')).toBeInTheDocument();
+  }, 15_000);
+
+  it('creates an account with the chosen bank, number and purpose', async () => {
+    let body: unknown;
+    server.use(
+      ...base(),
+      http.get(`${API}/core/legal-entities/${LE_ID}/bank-accounts`, () => HttpResponse.json([])),
+      http.post(`${API}/core/legal-entities/${LE_ID}/bank-accounts`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(account, { status: 201 });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<LegalEntityDetailPage legalEntityId={LE_ID} />);
+
+    expect(await screen.findByText(/has no payer account yet/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Add account/ }));
+    const drawer = await screen.findByRole('dialog');
+    await user.click(within(drawer).getByLabelText('Bank'));
+    await user.click(await screen.findByText('Vietcombank – Ngân hàng TMCP Ngoại thương Việt Nam'));
+    await user.type(within(drawer).getByLabelText('Account number'), '0072 0519 1921');
+    await user.type(within(drawer).getByLabelText('Account holder'), 'CONG TY ACME VIET NAM');
+    await user.click(within(drawer).getByRole('checkbox'));
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(body).toEqual({
+        bankCode: 'VCB',
+        branchCode: null,
+        accountNo: '0072 0519 1921',
+        accountName: 'CONG TY ACME VIET NAM',
+        currencyCode: 'VND',
+        purpose: 'SALARY',
+        isDefault: true,
+        status: 'ACTIVE',
+      }),
+    );
+  }, 20_000);
+
+  it('edits with the version read and keeps the number when the field is left blank', async () => {
+    let body: Record<string, unknown> | undefined;
+    server.use(
+      ...base(),
+      http.get(`${API}/core/legal-entities/${LE_ID}/bank-accounts`, () => HttpResponse.json([account])),
+      http.put(`${API}/core/legal-entities/${LE_ID}/bank-accounts/${ACC_ID}`, async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ ...account, accountName: 'ACME VN', version: 4 });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<LegalEntityDetailPage legalEntityId={LE_ID} />);
+
+    await user.click(await screen.findByRole('button', { name: 'Edit account' }));
+    const drawer = await screen.findByRole('dialog');
+    const name = within(drawer).getByLabelText('Account holder');
+    await user.clear(name);
+    await user.type(name, 'ACME VN');
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(body).toBeDefined());
+    expect(body).toMatchObject({ bankCode: 'VCB', accountName: 'ACME VN', accountNo: null, version: 3, isDefault: true, status: 'ACTIVE' });
   }, 20_000);
 });
 

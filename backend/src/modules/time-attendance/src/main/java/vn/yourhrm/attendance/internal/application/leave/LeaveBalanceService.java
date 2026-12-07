@@ -20,6 +20,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.attendance.api.AttendancePermissions;
+import vn.yourhrm.attendance.api.LeaveBalances;
 import vn.yourhrm.attendance.api.LeaveEncashmentFlagged;
 import vn.yourhrm.attendance.api.LeaveSettlements;
 import vn.yourhrm.attendance.internal.application.timesheet.LockedDayChangeSink;
@@ -70,7 +71,7 @@ import vn.yourhrm.shared.workflow.api.WorkflowService.StartRequest;
  * triggers them monthly / yearly is SaaS's (not built yet): they are endpoints for now.
  */
 @Service
-public class LeaveBalanceService implements LeaveSettlements {
+public class LeaveBalanceService implements LeaveSettlements, LeaveBalances {
 
     private static final Logger log = LoggerFactory.getLogger(LeaveBalanceService.class);
 
@@ -167,6 +168,21 @@ public class LeaveBalanceService implements LeaveSettlements {
             int sm = startMonth(t, facts, d);
             int year = LeaveRules.leaveYearOf(d, sm);
             out.add(view(employmentId, t, year, sm));
+        }
+        return out;
+    }
+
+    /** {@inheritDoc} In-process API (no permission check); the ledger balances of {@link #balancesOf}. */
+    @Override
+    @AttTransactional(readOnly = true)
+    public List<LeaveBalances.Balance> ledgerBalances(UUID employmentId, LocalDate asOf) {
+        LocalDate d = asOf == null ? clock.today() : asOf;
+        List<LeaveBalances.Balance> out = new ArrayList<>();
+        for (BalanceView v : balancesOf(employmentId, d)) {
+            TypeRow t = store.type(v.leaveTypeId()).orElse(null);
+            out.add(new LeaveBalances.Balance(v.leaveTypeId(), v.leaveTypeCode(),
+                    t == null ? null : t.data().nameVi(), t == null ? null : t.data().nameEn(), v.leaveYear(),
+                    v.balance(), v.pending(), v.available()));
         }
         return out;
     }

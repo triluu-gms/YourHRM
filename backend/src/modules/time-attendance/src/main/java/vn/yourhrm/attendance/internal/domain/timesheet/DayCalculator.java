@@ -25,7 +25,8 @@ import vn.yourhrm.attendance.internal.domain.timesheet.Intervals.Span;
  * deterministic.
  *
  * <p><b>Day status and codes</b> in order of precedence (US-ATT-027): not employed (NE) / suspended (TH) → a full-day
- * code of an approved correction or admin edit (e.g. CT, WFH; a worked code applies on a working day only) → holiday or substitute day (L / NB, when paid) → rest
+ * code of an approved correction or admin edit (e.g. CT, WFH; a worked code applies on a working day only, and X counts the
+ * shift's standard hours as worked) → holiday or substitute day (L / NB, when paid) → rest
  * day (no code) → approved leave (full or half day) → the punches: X for the worked part, V for the uncovered part of
  * the working day. A half day is two codes of 0.5.
  *
@@ -132,8 +133,16 @@ public final class DayCalculator {
                 default -> "PRESENT";
             };
             BigDecimal value = c.countsAsWorked() && workday ? dv : BigDecimal.ZERO;
+            // BA-04: an admin-set worked code (X) certifies the shift was worked: its standard hours count as worked
+            // (meal eligibility, shift count) unless the punches show more. Trip / WFH keep their presence: the tenant
+            // meal rule decides those days by code.
+            BigDecimal workedHours = hours(Intervals.length(work));
+            if ("WORK".equals(c.kind()) && c.countsAsWorked() && workday && shift.stdHours() != null
+                    && shift.stdHours().compareTo(workedHours) > 0) {
+                workedHours = shift.stdHours();
+            }
             return new DayResult(dayType, status, c.code(), List.of(new CodeQty(c.code(), dv)), firstIn, lastOut,
-                    workday ? shift.stdHours() : BigDecimal.ZERO, hours(Intervals.length(work)), BigDecimal.ZERO, 0,
+                    workday ? shift.stdHours() : BigDecimal.ZERO, workedHours, BigDecimal.ZERO, 0,
                     0, 0, BigDecimal.ZERO, BigDecimal.ZERO, (int) Math.max(0, otCandidate), value, exceptions,
                     false, in.manualOverride(), spans(in, outside));
         }

@@ -144,7 +144,7 @@ describe('DependantsTab', () => {
       http.get(`${P}/dependants`, () => HttpResponse.json([])),
       http.get(`${P}/family-members`, () => HttpResponse.json([member])),
       http.post(`${P}/dependants/validate`, () =>
-        HttpResponse.json({ eligible: false, claimEmploymentId: EMP, violations: [{ code: 'AGE', message: 'Child is over 18', month: '2026-05' }] }),
+        HttpResponse.json({ eligible: false, claimEmploymentId: EMP, violations: [{ code: 'child-over-age', message: 'The child is 18 or older in 2026-05', month: '2026-05-01' }, { code: 'NEW', message: 'Untranslated server text' }] }),
       ),
     );
     await changeLanguage('en');
@@ -161,7 +161,37 @@ describe('DependantsTab', () => {
     await user.click(from);
     await user.type(from, '01/2026{Enter}');
     await user.click(within(drawer).getByRole('button', { name: /Check eligibility/ }));
-    expect(await within(drawer).findByText('Child is over 18 (2026-05)')).toBeInTheDocument();
+    expect(await within(drawer).findByText(/The child is over the age limit in 05\/2026/)).toBeInTheDocument();
+    expect(within(drawer).getByText('Untranslated server text')).toBeInTheDocument();
+  });
+  it('suggests the end month of a child under 18 and requires evidence (FE-BUG-013)', async () => {
+    let posted = false;
+    server.use(
+      ...lookups,
+      http.get(`${P}/dependants`, () => HttpResponse.json([])),
+      http.get(`${P}/family-members`, () => HttpResponse.json([member])),
+      http.post(`${P}/dependants`, () => {
+        posted = true;
+        return HttpResponse.json({});
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<DependantsTab {...props} />);
+
+    await user.click(await screen.findByRole('button', { name: /Register dependant/ }));
+    const drawer = await screen.findByRole('dialog');
+    await user.click(within(drawer).getByLabelText('Family member'));
+    await user.click(await screen.findByTitle('Nguyễn Minh Khôi'));
+    await user.click(within(drawer).getByLabelText('Reason'));
+    await user.click(await screen.findByTitle('Child under 18'));
+    await waitFor(() => expect(within(drawer).getByLabelText('Deduction to month')).toHaveValue('04/2036'));
+    const from = within(drawer).getByLabelText('Deduction from month');
+    await user.click(from);
+    await user.type(from, '01/2026{Enter}');
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }));
+    expect(await within(drawer).findByText('Choose at least one evidence document.')).toBeInTheDocument();
+    expect(posted).toBe(false);
   });
 });
 

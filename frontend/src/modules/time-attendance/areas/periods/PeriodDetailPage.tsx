@@ -6,7 +6,7 @@ import type { UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
 import { ConfirmButton, DataTable, DescriptionList, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
 import { formatDate, formatDateTime, formatNumber } from '@/shared/format';
-import { ATT_NS, EmployeeSelect } from '../../common';
+import { ATT_NS, EmployeeSelect, PayGroupName } from '../../common';
 import { AttendancePermissions as P } from '../../permissions';
 import type { AttendanceResult, Hold, PeriodView, RetroCandidate } from './api';
 import { useChecklist, usePeriod, usePeriodActions, usePeriodHolds, usePeriodResults, useRetroRequests } from './queries';
@@ -275,7 +275,7 @@ export function PeriodDetailPage({ periodId }: { periodId: UUID }) {
         <DescriptionList
           items={[
             { label: t('field.legalEntity'), value: <LegalEntityName id={p.legalEntityId} /> },
-            { label: t('field.payGroup'), value: <ShortId id={p.payGroupId} /> },
+            { label: t('field.payGroup'), value: <PayGroupName id={p.payGroupId} /> },
             { label: t('field.period'), value: range(p.periodStart, p.periodEnd) },
             { label: t('field.otPeriod'), value: range(p.otPeriodStart, p.otPeriodEnd), hideEmpty: true },
             { label: t('field.stdDayMethod'), value: p.stdDayMethod ? t(`stdMethod.${p.stdDayMethod}`, { defaultValue: p.stdDayMethod }) : null },

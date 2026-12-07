@@ -207,9 +207,29 @@ public class RunApprovalService {
         }
         var group = tx.execute(s -> groups.group(r.payGroupId()).orElseThrow());
         Map<String, Object> summary = new LinkedHashMap<>();
+        // FE-BUG-037: the approver must see which pay group / legal entity / month the run is for
+        String period = r.periodMonth().toString().substring(0, 7);
+        String periodLabel = period.substring(5, 7) + "/" + period.substring(0, 4);
         summary.put("payGroupCode", group.spec().code());
-        summary.put("period", r.periodMonth().toString().substring(0, 7));
+        summary.put("payGroupName", group.spec().nameVi());
+        LegalEntityProfiles le = profiles.getIfAvailable();
+        String leCode = null;
+        if (le != null) {
+            try {
+                leCode = le.asOf(r.legalEntityId(), r.periodMonth()).map(LegalEntityProfiles.Profile::code)
+                        .orElse(null);
+            } catch (RuntimeException ignored) {
+                // the label is best-effort; the approval itself never depends on it
+            }
+        }
+        if (leCode != null) {
+            summary.put("legalEntityCode", leCode);
+        }
+        summary.put("period", period);
+        summary.put("periodLabel", periodLabel);
         summary.put("runType", r.runType());
+        summary.put("runNo", r.runNo());
+        summary.put("subjectLabel", group.spec().code() + " – " + group.spec().nameVi() + " · " + periodLabel);
         summary.put("headcount", r.headcount() == null ? 0 : r.headcount());
         summary.put("totalNet", r.netTotal() == null ? BigDecimal.ZERO : r.netTotal());
         Map<String, Object> conditions = new LinkedHashMap<>();

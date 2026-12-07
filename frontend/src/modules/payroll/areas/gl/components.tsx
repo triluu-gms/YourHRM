@@ -1,6 +1,7 @@
 import { Alert, Table, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
-import { formatMoney } from '@/shared/format';
+import { formatMoney, localizedName } from '@/shared/format';
+import { usePayComponents } from '../../common';
 import type { JournalLine, Unmapped } from './api';
 import { GL_NS } from './i18n';
 
@@ -10,6 +11,7 @@ const short = (id?: string | null) => (id ? id.slice(0, 8) : '');
 /** Journal lines with their totals; flags an unbalanced journal. */
 export function JournalLines({ lines, totalDebit, totalCredit }: { lines: JournalLine[]; totalDebit: number; totalCredit: number }) {
   const { t } = useTranslation(GL_NS);
+  const componentName = useComponentName();
   return (
     <Table<JournalLine>
       size="small"
@@ -19,8 +21,17 @@ export function JournalLines({ lines, totalDebit, totalCredit }: { lines: Journa
       columns={[
         { title: '#', dataIndex: 'lineNo', width: 50 },
         { title: t('field.account'), dataIndex: 'accountCode', render: (a: string) => <code>{a}</code> },
-        { title: t('field.component'), dataIndex: 'componentCode' },
-        { title: t('field.description'), dataIndex: 'description' },
+        {
+          title: t('field.component'),
+          dataIndex: 'componentCode',
+          render: (code?: string | null) => (code ? <span title={code}>{componentName(code)}</span> : null),
+        },
+        {
+          title: t('field.description'),
+          dataIndex: 'description',
+          // the stored description is the component code (GlJournalBuilder): show the component's name instead
+          render: (d: string | null | undefined, l) => (d && d !== l.componentCode ? d : l.componentCode ? componentName(l.componentCode) : d),
+        },
         { title: t('field.costCentre'), dataIndex: 'costCentreId', render: (id?: string | null) => <span title={id ?? ''}>{short(id)}</span> },
         { title: t('field.orgUnit'), dataIndex: 'orgUnitId', render: (id?: string | null) => <span title={id ?? ''}>{short(id)}</span> },
         { title: t('field.debit'), dataIndex: 'debit', align: 'right', render: money },
@@ -66,4 +77,19 @@ export function UnmappedAlert({ items }: { items: Unmapped[] }) {
       }
     />
   );
+}
+
+/**
+ * Name of a pay component code in the UI language (FE-BUG-019, GL): the tenant's component catalogue first, then the
+ * engine's system components (`SystemComponentNames`), else the code.
+ */
+function useComponentName(): (code: string) => string {
+  const { t, i18n } = useTranslation(GL_NS);
+  const q = usePayComponents();
+  const byCode = new Map((q.data ?? []).map((c) => [c.code, localizedName(c, i18n.language)]));
+  return (code) => {
+    const name = byCode.get(code);
+    if (name && name !== code) return name;
+    return t(`systemComponent.${code}`, { defaultValue: code });
+  };
 }

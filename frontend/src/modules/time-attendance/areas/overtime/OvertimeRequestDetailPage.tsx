@@ -1,17 +1,21 @@
 import { useState } from 'react';
-import { Alert, Button, Card, Form, Input, Modal, Result, Skeleton, Space, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Form, Input, Modal, Radio, Result, Skeleton, Space, Tag, Typography } from 'antd';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
-import { ConfirmButton, DataTable, DescriptionList, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
+import { DataTable, DescriptionList, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
 import { formatDate, formatDateTime } from '@/shared/format';
 import { AttendancePermissions as P } from '../../permissions';
-import type { CategoryMinutes, Finding } from './api';
+import { WorkflowRequestLink } from '../../common';
+import type { CategoryMinutes, ConsentMethod, Finding } from './api';
 import { useOvertimeActions, useOvertimeRequest } from './queries';
 import { CategoryLabel, FindingsList, findingsOf, formatTime, LegalEntityName, NS, OvertimeStatusTag, useHours } from './components';
 
-type Dialog = 'submit' | 'cancel' | null;
+type Dialog = 'consent' | 'submit' | 'cancel' | null;
+
+/** How HR records an employee's consent: never ESS, which only the employee gives themself (FE-BUG-014). */
+const RECORDED_METHODS: ConsentMethod[] = ['PAPER', 'MANAGER_RECORDED'];
 
 /**
  * One overtime request: details, planned categories, and the actions of its state — record consent (DRAFT, before
@@ -27,6 +31,7 @@ export function OvertimeRequestDetailPage({ requestId }: { requestId: UUID }) {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [findings, setFindings] = useState<Finding[] | null>(null);
   const [submitForm] = Form.useForm<{ capOverrideReason?: string }>();
+  const [consentForm] = Form.useForm<{ consentMethod: ConsentMethod }>();
   const [cancelForm] = Form.useForm<{ reason?: string }>();
 
   const r = q.data;
@@ -39,11 +44,14 @@ export function OvertimeRequestDetailPage({ requestId }: { requestId: UUID }) {
   const cancellable = draft || r.status === 'APPROVED';
 
   const onConsent = async () => {
+    const v = await consentForm.validateFields().catch(() => null);
+    if (!v) return;
     try {
-      await actions.consent.mutateAsync();
+      await actions.consent.mutateAsync(v.consentMethod);
       fb.done(t('detail.consented'));
-    } catch (e) {
-      fb.failed(e);
+      setDialog(null);
+    } catch {
+      // shown in the dialog
     }
   };
 
@@ -102,9 +110,14 @@ export function OvertimeRequestDetailPage({ requestId }: { requestId: UUID }) {
             </Link>
             <PermissionGate anyOf={P.OVERTIME_CONSENT}>
               {draft && !r.employeeConsent ? (
-                <ConfirmButton title={t('detail.confirmConsent')} loading={actions.consent.isPending} onConfirm={onConsent}>
+                <Button
+                  onClick={() => {
+                    actions.consent.reset();
+                    setDialog('consent');
+                  }}
+                >
                   {t('detail.consent')}
-                </ConfirmButton>
+                </Button>
               ) : null}
             </PermissionGate>
             <PermissionGate anyOf={P.OVERTIME_REQUEST}>
@@ -146,7 +159,7 @@ export function OvertimeRequestDetailPage({ requestId }: { requestId: UUID }) {
             { label: t('field.capOverride'), value: r.capOverride ? <Tag color="orange">{tc('common.yes')}</Tag> : tc('common.no') },
             { label: t('field.capOverrideReason'), value: r.capOverrideReason, hideEmpty: true },
             { label: t('field.requestGroup'), value: r.requestGroupId ? <Typography.Text code>{r.requestGroupId}</Typography.Text> : null, hideEmpty: true },
-            { label: t('field.workflow'), value: r.workflowInstanceId ? <Typography.Text code>{r.workflowInstanceId}</Typography.Text> : null, hideEmpty: true },
+            { label: t('field.workflow'), value: r.workflowInstanceId ? <WorkflowRequestLink id={r.workflowInstanceId} /> : null, hideEmpty: true },
             { label: t('field.decidedAt'), value: formatDateTime(r.decidedAt), hideEmpty: true },
             { label: t('field.version'), value: r.version },
           ]}
@@ -168,6 +181,31 @@ export function OvertimeRequestDetailPage({ requestId }: { requestId: UUID }) {
           />
         )}
       </Card>
+
+      <Modal
+        open={dialog === 'consent'}
+        title={t('detail.consent')}
+        okText={t('detail.consent')}
+        cancelText={tc('action.cancel')}
+        confirmLoading={actions.consent.isPending}
+        onOk={() => void onConsent()}
+        onCancel={() => setDialog(null)}
+        destroyOnHidden
+      >
+        <Typography.Paragraph type="secondary">{t('detail.confirmConsent')}</Typography.Paragraph>
+        {actions.consent.error ? <ProblemAlert error={actions.consent.error} style={{ marginBottom: 12 }} /> : null}
+        <Form form={consentForm} layout="vertical" preserve={false}>
+          <Form.Item name="consentMethod" label={t('field.consentMethod')} rules={[{ required: true, message: tc('common.required') }]}>
+            <Radio.Group>
+              {RECORDED_METHODS.map((m) => (
+                <Radio key={m} value={m}>
+                  {t(`consentMethod.${m}`)}
+                </Radio>
+              ))}
+            </Radio.Group>
+          </Form.Item>
+        </Form>
+      </Modal>
 
       <Modal
         open={dialog === 'submit'}

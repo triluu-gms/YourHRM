@@ -134,7 +134,12 @@ class PitLedgerIT extends IntegrationTest {
                 .andExpect(jsonPath("$.result.pit.monthTotal").value(1785000))
                 .andExpect(jsonPath("$.result.pit.alreadyWithheld").value(100000))
                 .andExpect(jsonPath("$.result.pit.amount").value(1685000))
-                .andExpect(jsonPath("$.result.totals.pit").value(1685000));
+                .andExpect(jsonPath("$.result.totals.pit").value(1685000))
+                .andExpect(jsonPath("$.prior.asAdditionalPayment").value(false))
+                .andExpect(jsonPath("$.prior.runs").value(1))
+                .andExpect(jsonPath("$.prior.taxableIncome").value(10000000))
+                .andExpect(jsonPath("$.prior.pitWithheld").value(100000));
+
 
         // US-PAY-083: monthly report and year-to-date statement
         mvc.perform(get("/api/v1/payroll/pit/reports/monthly").param("legalEntityId", le.toString())
@@ -179,6 +184,49 @@ class PitLedgerIT extends IntegrationTest {
         simulate(admin, employment2, period(tenant, le2, admin)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.result.pit.familyApplied").value(false))
                 .andExpect(jsonPath("$.result.exceptions[?(@.code=='pit-primary-duplicate')]").isEmpty());
+
+        // FE-BUG-024: the simulation stands in for the period's REGULAR run, so a frozen REGULAR run of the same
+        // period is left out of the month-cumulative base (only the bonus counts) ...
+        UUID regular = ADMIN.queryForObject("""
+                insert into pay.payroll_run (tenant_id, run_no, pay_group_id, pay_period_id, legal_entity_id,
+                       period_month, run_type, tax_month)
+                values (?, 'R-1', ?, ?, ?, '2027-01-01', 'REGULAR', '2027-02-01') returning id""", UUID.class,
+                tenant, group, period, le);
+        UUID regularSnapshot = ADMIN.queryForObject("""
+                insert into pay.run_input_snapshot (tenant_id, period_month, run_id, employment_id, calc_seq, payload,
+                       payload_sha256, source_versions)
+                values (?, '2027-01-01', ?, ?, 1, '{}', ?, '{}') returning id""", UUID.class, tenant, regular,
+                employment, ZERO_SHA);
+        UUID regularEmployee = ADMIN.queryForObject("""
+                insert into pay.run_employee (tenant_id, run_id, employment_id, person_id, legal_entity_id,
+                       period_month, chunk_no, calc_seq, input_snapshot_id)
+                values (?, ?, ?, ?, ?, '2027-01-01', 1, 1, ?) returning id""", UUID.class, tenant, regular,
+                employment, person, le, regularSnapshot);
+        CalcResult.Pit pay = new CalcResult.Pit(FEB1, "RESIDENT", "PROGRESSIVE", null, true,
+                new BigDecimal("20000000"), BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("11000000"), 0,
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("500000"), BigDecimal.ZERO,
+                new BigDecimal("500000"), BigDecimal.ZERO);
+        SimulationIT.in(admin, () -> ledger.record(new PitLedgerService.Posting(regular, regularEmployee, employment,
+                person, le, 1L, pay)));
+        // a REGULAR run is submitted on an attendance version it holds (mirror row; no attendance module here)
+        ADMIN.update("""
+                insert into pay.run_attendance_version (tenant_id, payroll_run_id, att_period_id, att_result_id,
+                       result_version, hold_status, att_hold_id, hold_acquired_at)
+                values (?, ?, ?, ?, 1, 'ACTIVE', ?, now())""", tenant, regular, Ids.newId(), Ids.newId(), Ids.newId());
+        submit(tenant, regular);
+        simulate(admin, employment, period).andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.pit.alreadyWithheld").value(100000))
+                .andExpect(jsonPath("$.prior.runs").value(1));
+        // ... unless it is simulated as a payment on top of it
+        mvc.perform(post("/api/v1/payroll/simulations").with(as(admin)).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"employmentId":"%s","payPeriodId":"%s","asAdditionalPayment":true}"""
+                                .formatted(employment, period)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.pit.alreadyWithheld").value(600000))
+                .andExpect(jsonPath("$.prior.asAdditionalPayment").value(true))
+                .andExpect(jsonPath("$.prior.runs").value(2))
+                .andExpect(jsonPath("$.prior.taxableIncome").value(30000000));
     }
 
     /** Moves a run DRAFT → CALCULATED → SUBMITTED with the stamps a submitted run carries (test stand-in). */

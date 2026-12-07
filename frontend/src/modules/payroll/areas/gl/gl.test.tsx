@@ -141,8 +141,8 @@ describe('GlJournalsPage', () => {
         version: 0,
       },
       lines: [
-        { lineNo: 1, accountCode: '642', debit: 20000000, credit: 0, componentCode: 'BASE_SALARY' },
-        { lineNo: 2, accountCode: '334', debit: 0, credit: 20000000, componentCode: 'BASE_SALARY' },
+        { lineNo: 1, accountCode: '642', debit: 20000000, credit: 0, componentCode: 'BASE_SALARY', description: 'BASE_SALARY' },
+        { lineNo: 2, accountCode: '334', debit: 0, credit: 20000000, componentCode: 'HI_EE', description: 'HI_EE' },
       ],
     };
     let journals: JournalDetail['journal'][] = [];
@@ -163,9 +163,13 @@ describe('GlJournalsPage', () => {
     renderPage(<GlJournalsPage />);
     await user.click(await screen.findByRole('button', { name: /Generate journal/ }));
     const modal = await screen.findByRole('dialog');
+    expect(within(modal).getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
     await user.click(within(modal).getByRole('button', { name: /Generate journal/ }));
     await waitFor(() => expect(body).toEqual({ postingDate: '2026-11-30' }));
     expect(await screen.findByText('Balanced')).toBeInTheDocument();
+    // FE-BUG-019 (GL): component and description show names, not the codes stored by the builder
+    expect(screen.getAllByText('Health insurance (employee)').length).toBe(2);
+    expect(screen.queryByText('HI_EE')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Export CSV/ })).toBeInTheDocument();
   });
 });

@@ -73,6 +73,12 @@ public final class GlJournalBuilder {
 
     public static Journal build(UUID legalEntityId, LocalDate postingDate, List<GlMapping> mappings,
             List<ResultLine> lines) {
+        return build(legalEntityId, postingDate, mappings, lines, code -> code);
+    }
+
+    /** As {@link #build(UUID, LocalDate, List, List)}, the line descriptions given by {@code describe} (code → text). */
+    public static Journal build(UUID legalEntityId, LocalDate postingDate, List<GlMapping> mappings,
+            List<ResultLine> lines, java.util.function.Function<String, String> describe) {
         Map<Key, BigDecimal> sums = new LinkedHashMap<>();
         Map<String, Unmapped> unmapped = new TreeMap<>();
         for (ResultLine l : lines) {
@@ -115,7 +121,7 @@ public final class GlJournalBuilder {
             Key k = e.getKey();
             BigDecimal a = e.getValue();
             out.add(new JournalLine(++no, k.account(), k.debit() ? a : BigDecimal.ZERO, k.debit() ? BigDecimal.ZERO
-                    : a, k.costCentre(), k.orgUnit(), k.component(), k.component()));
+                    : a, k.costCentre(), k.orgUnit(), k.component(), describe.apply(k.component())));
             if (k.debit()) {
                 debit = debit.add(a);
             } else {

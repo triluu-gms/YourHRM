@@ -29,8 +29,8 @@ import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { ItemType } from 'antd/es/menu/interface';
-import { bffLogout, hasPermission, useMe } from '@/shared/auth';
-import { changeLanguage, toUiLanguage, type UiLanguage } from '@/shared/i18n';
+import { bffLogout, hasPermission, meQueryOptions, saveMyLocale, useMe } from '@/shared/auth';
+import { changeLanguage, rememberLanguage, toLocale, toUiLanguage, type UiLanguage } from '@/shared/i18n';
 import {
   filterMenu,
   firstPath,
@@ -139,11 +139,18 @@ export function AdminLayout() {
   };
 
   const lang = toUiLanguage(i18n.language);
+  // The choice is kept on this browser at once and on the user account (FE-BUG-017), so a reload or the next sign-in
+  // keeps it. Saving is best effort: the local choice still applies when it fails.
   const onLanguage = (next: UiLanguage) => {
+    rememberLanguage(next);
     void changeLanguage(next);
+    saveMyLocale(toLocale(next))
+      .then((updated) => queryClient.setQueryData(meQueryOptions().queryKey, updated))
+      .catch(() => undefined);
   };
   const onLogout = async () => {
     await bffLogout();
+    rememberLanguage(null);
     queryClient.clear();
     void navigate({ to: '/login', replace: true });
   };

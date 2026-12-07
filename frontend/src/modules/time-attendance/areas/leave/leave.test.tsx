@@ -291,7 +291,7 @@ describe('LeaveBalancesPage', () => {
 describe('LeaveRequestDetailPage', () => {
   const handlers = () => [
     ...baseHandlers(),
-    http.get(`${A}/leave-requests/${REQ}`, () => HttpResponse.json(request)),
+    http.get(`${A}/leave-requests/${REQ}`, () => HttpResponse.json({ ...request, employeeNo: 'NV0001', employeeName: 'Nguyễn Thị Lan' })),
   ];
 
   it('reveals the SI claim data on demand and withdraws a pending request', async () => {
@@ -309,6 +309,8 @@ describe('LeaveRequestDetailPage', () => {
     const user = userEvent.setup();
     renderPage(<LeaveRequestDetailPage requestId={REQ} />);
     expect(await screen.findByText('••••6789')).toBeInTheDocument();
+    // FE-BUG-006: the employee by number and name, not a cut id
+    expect(screen.getByText('NV0001 – Nguyễn Thị Lan')).toBeInTheDocument();
     expect(screen.queryByText('AB-123456789')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Show SI data' }));
     expect(await screen.findByText('AB-123456789')).toBeInTheDocument();

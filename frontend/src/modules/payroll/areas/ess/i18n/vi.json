@@ -3,7 +3,7 @@
   "noEmployment": "Tài khoản của bạn chưa gắn với hồ sơ nhân viên nên chưa có dữ liệu lương để hiển thị.",
   "yes": "Có",
   "no": "Không",
-  "field": { "month": "Tháng", "runType": "Kỳ chạy", "payDate": "Ngày trả", "net": "Thực lĩnh" },
+  "field": { "month": "Tháng", "runType": "Kỳ chạy", "payDate": "Ngày trả", "net": "Thực lĩnh", "state": "Ghi chú" },
   "payslips": {
     "title": "Phiếu lương của tôi",
     "subTitle": "Các phiếu lương đã phát hành cho bạn và file PDF",

@@ -5,6 +5,7 @@
   "empty": "Chưa có bảng lương nào.",
   "reasonRequired": "Nhập lý do.",
   "field": {
+    "information": "Thông tin, không cộng",
     "runNo": "Số bảng lương",
     "month": "Tháng",
     "runType": "Loại bảng lương",
@@ -50,10 +51,64 @@
     "THIRTEENTH_MONTH": "Lương tháng 13",
     "TET_BONUS": "Thưởng Tết"
   },
-  "pitMonthMode": { "PAYMENT_MONTH": "Theo tháng chi trả", "ACCRUAL_MONTH": "Theo tháng phát sinh" },
-  "calcMode": { "PROVISIONAL": "Tạm tính (chưa chốt công)", "FINAL": "Chính thức" },
-  "employeeStatus": { "OK": "Bình thường", "WARNING": "Cảnh báo", "EXCEPTION": "Ngoại lệ", "EXCLUDED": "Loại trừ", "ERROR": "Lỗi" },
-  "severity": { "BLOCKING": "Chặn", "ERROR": "Lỗi", "WARNING": "Cảnh báo", "INFO": "Thông tin" },
+  "pitMonthMode": {
+    "PAYMENT_MONTH": "Theo tháng chi trả",
+    "ACCRUAL_MONTH": "Theo tháng phát sinh"
+  },
+  "calcMode": {
+    "PROVISIONAL": "Tạm tính (chưa chốt công)",
+    "FINAL": "Chính thức"
+  },
+  "employeeStatus": {
+    "OK": "Bình thường",
+    "WARNING": "Cảnh báo",
+    "EXCEPTION": "Ngoại lệ",
+    "EXCLUDED": "Loại trừ",
+    "ERROR": "Lỗi"
+  },
+  "severity": {
+    "BLOCK": "Chặn",
+    "BLOCKING": "Chặn",
+    "ERROR": "Lỗi",
+    "WARN": "Cảnh báo",
+    "WARNING": "Cảnh báo",
+    "INFO": "Thông tin"
+  },
+  "exceptionCode": {
+    "NET_NEGATIVE": "Thực lĩnh bị âm.",
+    "NET_ZERO": "Thực lĩnh bằng 0.",
+    "NET_BELOW_PCT": "Thực lĩnh thấp hơn {pct}% tổng thu nhập.",
+    "VARIANCE_ABOVE_THRESHOLD": "Thực lĩnh chênh {pct}% so với kỳ lương thường gần nhất đã duyệt.",
+    "BANK_MISSING": "Nhân viên chưa có tài khoản ngân hàng nhận lương còn hiệu lực.",
+    "TAX_CODE_INVALID": "Mã số thuế cá nhân không hợp lệ hoặc chưa có.",
+    "SI_NUMBER_MISSING": "Nhân viên chưa có mã số BHXH.",
+    "LEAVER_PAID": "Quan hệ lao động đã kết thúc trước kỳ nhưng vẫn được trả lương.",
+    "INSURANCE_DECISION_MISSING": "Chưa có quyết định tham gia bảo hiểm.",
+    "CALCULATION_ERROR": "Tính lương bị lỗi.",
+    "ATTENDANCE_NOT_CLOSED": "Kỳ chấm công chưa được chốt.",
+    "ATTENDANCE_STALE": "Kết quả chấm công đã có phiên bản mới hơn: cần tính lại.",
+    "INPUTS_CHANGED": "Dữ liệu đầu vào đã thay đổi sau lần tính gần nhất: cần tính lại.",
+    "POPULATION_DIFFERENCE": "Danh sách nhân viên khác với nhóm trả lương.",
+    "not-employed-in-period": "Quan hệ lao động không thuộc kỳ lương.",
+    "no-salary-record": "Không có bản ghi lương cho một phần của kỳ.",
+    "unknown-component": "Khoản lương không có trong danh mục đang hiệu lực.",
+    "formula-not-amount": "Công thức của khoản lương không trả về số tiền.",
+    "formula-error": "Công thức của khoản lương bị lỗi.",
+    "ot-multiplier-below-floor": "Hệ số làm thêm giờ của công ty thấp hơn mức luật định.",
+    "pit-cap-missing": "Khoản miễn thuế một phần nhưng chưa có mức trần.",
+    "pit-yearly-cap": "Đã áp dụng mức trần miễn thuế theo năm cho khoản này.",
+    "pit-housing-run-only": "Phần tiền nhà chịu thuế chỉ tính trên thu nhập của bảng lương này.",
+    "min-wage-region-unknown": "Chưa xác định được vùng lương tối thiểu của nơi làm việc.",
+    "below-minimum-wage": "Lương thấp hơn lương tối thiểu vùng.",
+    "insurance-exempt-nonwork-days": "Không đóng BHXH/BHYT/BHTN tháng này: số ngày không làm việc và không hưởng lương đạt ngưỡng.",
+    "si-basis-raised-to-minimum": "Lương đóng BHXH thấp hơn lương tối thiểu vùng; đã nâng lên mức tối thiểu.",
+    "oa-od-rate-not-allowed": "Tỷ lệ TNLĐ-BNN của pháp nhân không thuộc các mức luật cho phép.",
+    "pit-over-withheld": "Các bảng lương trước trong tháng thuế đã khấu trừ thuế TNCN nhiều hơn số phải nộp.",
+    "pit-primary-missing": "Người lao động có nhiều quan hệ lao động nhưng chưa chọn nơi giảm trừ gia cảnh.",
+    "pit-primary-duplicate": "Nhiều quan hệ lao động cùng đăng ký giảm trừ gia cảnh.",
+    "mixed-pay-basis": "Kỳ lương có cả lương GROSS và NET.",
+    "deduction-carried-forward": "Khoản khấu trừ không đủ thu nhập, được chuyển sang kỳ sau."
+  },
   "totals": {
     "headcount": "Số nhân viên",
     "gross": "Tổng thu nhập",
@@ -166,7 +221,12 @@
     "acquired": "Khóa lúc",
     "released": "Nhả lúc",
     "releaseReason": "Lý do nhả",
-    "holdStatus": { "HELD": "Đang giữ", "RELEASED": "Đã nhả", "PENDING": "Chờ", "REFUSED": "Bị từ chối" }
+    "holdStatus": {
+      "HELD": "Đang giữ",
+      "RELEASED": "Đã nhả",
+      "PENDING": "Chờ",
+      "REFUSED": "Bị từ chối"
+    }
   },
   "unlocks": {
     "none": "Chưa có yêu cầu mở khóa.",
@@ -175,7 +235,14 @@
     "status": "Trạng thái",
     "decidedAt": "Quyết định lúc",
     "failure": "Lỗi",
-    "statusName": { "PENDING": "Chờ duyệt", "APPROVED": "Đã duyệt", "APPLIED": "Đã áp dụng", "REJECTED": "Bị từ chối", "CANCELLED": "Đã hủy", "FAILED": "Lỗi" }
+    "statusName": {
+      "PENDING": "Chờ duyệt",
+      "APPROVED": "Đã duyệt",
+      "APPLIED": "Đã áp dụng",
+      "REJECTED": "Bị từ chối",
+      "CANCELLED": "Đã hủy",
+      "FAILED": "Lỗi"
+    }
   },
   "audit": {
     "hint": "Mọi đối tượng bảng lương này tạo ra hoặc sử dụng, ở mọi phân hệ.",
@@ -227,6 +294,18 @@
     "method": "Phương pháp",
     "selfDeduction": "Giảm trừ bản thân",
     "dependants": "Người phụ thuộc",
-    "dependantDeduction": "Giảm trừ người phụ thuộc"
+    "dependantDeduction": "Giảm trừ người phụ thuộc",
+    "asAdditionalPayment": "Tính như khoản chi thêm trong tháng thuế",
+    "asAdditionalPaymentHint": "Cộng dồn thu nhập, bảo hiểm và thuế đã khấu trừ của các bảng lương đã duyệt cùng tháng thuế. Mặc định, mô phỏng thay cho bảng lương định kỳ của kỳ này nên không cộng dồn bảng lương đó.",
+    "prior": {
+      "title": "Đã tính trong tháng thuế",
+      "hint": "Thu nhập, bảo hiểm và thuế của các lần chi trả đã duyệt trong tháng thuế {month}, được cộng dồn để tính thuế của lần chi này.",
+      "runs": "Số lần chi trả",
+      "taxableIncome": "Thu nhập chịu thuế đã chi",
+      "employeeInsurance": "BH người lao động đã trừ",
+      "otherDeductions": "Khoản giảm trừ khác",
+      "pitWithheld": "Thuế TNCN đã khấu trừ",
+      "pitThisPayment": "Thuế TNCN phải khấu trừ thêm"
+    }
   }
 }

@@ -133,7 +133,9 @@ const BASE = '/attendance';
 export const overtimeApi = {
   create: (body: CreateOvertimeRequest) => http.post<OvertimeOutcome[]>(`${BASE}/overtime-requests`, body),
   get: (id: UUID) => http.get<OvertimeRequestView>(`${BASE}/overtime-requests/${id}`),
-  consent: (id: UUID) => http.post<OvertimeRequestView>(`${BASE}/overtime-requests/${id}/consent`),
+  /** Without a method the server records ESS for the employee's own request, MANAGER_RECORDED otherwise (FE-BUG-014). */
+  consent: (id: UUID, consentMethod?: ConsentMethod | null) =>
+    http.post<OvertimeRequestView>(`${BASE}/overtime-requests/${id}/consent`, { consentMethod: consentMethod ?? null }),
   submit: (id: UUID, capOverrideReason?: string | null) =>
     http.post<OvertimeOutcome>(`${BASE}/overtime-requests/${id}/submit`, { capOverrideReason: capOverrideReason || null }),
   cancel: (id: UUID, reason?: string | null) =>

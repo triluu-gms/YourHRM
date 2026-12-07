@@ -227,6 +227,9 @@ class PayrollRunIT extends IntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.employee.net").value(17460000))
                 .andExpect(jsonPath("$.lines[?(@.componentCode=='BASE_SALARY')].amount").value(20000000.0))
+                // FE-BUG-019: system components carry their names, not the code
+                .andExpect(jsonPath("$.lines[?(@.componentCode=='BASE_SALARY')].componentName")
+                        .value("Lương cơ bản theo ngày công"))
                 .andExpect(jsonPath("$.contributions[?(@.type=='SI')].employee").value(1600000))
                 .andExpect(jsonPath("$.sources.attResultVersion").value(1));
         // US-PAY-031/033: warnings only (no bank account known)
@@ -244,9 +247,22 @@ class PayrollRunIT extends IntegrationTest {
         });
         postJson(w.pay(), BASE + "/" + run + "/submit", "").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("inputs-changed"));
+        // FE-BUG-003: BANK_MISSING follows People's ACTIVE salary accounts (the bank file's source), so an
+        // account activated in People clears it on the recalculation (this world has People's events only, so the
+        // person row is added here)
+        ADMIN.update("""
+                insert into hr.person (tenant_id, id, family_name, given_name, full_name)
+                values (?, ?, 'Nguyễn', 'A', 'Nguyễn A')""", w.tenant(), w.person());
+        ADMIN.update("""
+                insert into hr.bank_account (tenant_id, person_id, bank_code, account_no_enc, account_no_bidx,
+                       account_no_last4, holder_name, split_type, valid_from, status)
+                values (?, ?, 'VCB', '\\x00'::bytea, '\\x01'::bytea, '6789', 'NGUYEN VAN A', 'REMAINDER',
+                        date '2000-01-01', 'ACTIVE')""", w.tenant(), w.person());
         calculate(w, run).andExpect(status().isOk()).andExpect(jsonPath("$.calcSeq").value(2))
                 .andExpect(jsonPath("$.inputsChanged").value(false))
                 .andExpect(jsonPath("$.totals.gross").value(22000000));
+        mvc.perform(get(BASE + "/" + run + "/exceptions").with(as(w.pay()))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.employees[?(@.code=='BANK_MISSING')]").isEmpty());
         mvc.perform(get(BASE + "/" + run + "/changes").with(as(w.pay()))).andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.componentCode=='BASE_SALARY')].kind").value("CHANGED"))
                 .andExpect(jsonPath("$[?(@.componentCode=='BASE_SALARY')].delta").value(2000000.0));

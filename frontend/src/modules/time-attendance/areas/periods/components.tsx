@@ -40,12 +40,15 @@ export function LegalEntityName({ id }: { id: UUID | null | undefined }) {
   return <>{le ? legalEntityLabel(le, i18n.language) : id}</>;
 }
 
-/** Ids without a lookup endpoint in `att` (pay groups, employments in lines): monospace, shortened, full on hover. */
+/**
+ * Ids without a label in the row: monospace, shortened, full on hover. The last 8 characters: the first 8 of a UUIDv7
+ * are its timestamp and repeat across rows created together.
+ */
 export function ShortId({ id }: { id: UUID | null | undefined }) {
   if (!id) return null;
   return (
     <Typography.Text code title={id} copyable={{ text: id }}>
-      {id.slice(0, 8)}
+      {id.slice(-8)}
     </Typography.Text>
   );
 }

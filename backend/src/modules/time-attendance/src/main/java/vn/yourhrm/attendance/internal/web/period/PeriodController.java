@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.attendance.api.AttendancePermissions;
 import vn.yourhrm.attendance.api.AttendanceResults.Hold;
 import vn.yourhrm.attendance.api.AttendanceResults.Line;
+import vn.yourhrm.attendance.internal.application.EmploymentLabels;
+import vn.yourhrm.attendance.internal.web.EmployeeLabelled;
 import vn.yourhrm.attendance.api.AttendanceResults.Result;
 import vn.yourhrm.attendance.internal.application.period.PeriodService;
 import vn.yourhrm.attendance.internal.application.period.PeriodService.Checklist;
@@ -34,8 +36,10 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
 class PeriodController {
 
     private final PeriodService periods;
+    private final EmploymentLabels labels;
 
-    PeriodController(PeriodService periods) {
+    PeriodController(PeriodService periods, EmploymentLabels labels) {
+        this.labels = labels;
         this.periods = periods;
     }
 
@@ -127,7 +131,8 @@ class PeriodController {
 
     @GetMapping("/attendance-results/{id}/lines")
     @RequiresPermission(AttendancePermissions.PERIOD_VIEW)
-    public List<Line> lines(@PathVariable UUID id, @RequestParam(required = false) UUID employmentId) {
-        return periods.lines(id, employmentId);
+    public List<EmployeeLabelled<Line>> lines(@PathVariable UUID id,
+            @RequestParam(required = false) UUID employmentId) {
+        return EmployeeLabelled.of(periods.lines(id, employmentId), Line::employmentId, labels);
     }
 }

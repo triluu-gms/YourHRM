@@ -272,6 +272,50 @@
     "version-already-effective": "That version is already in effect; record a new change instead.",
     "cannot-remove-first-version": "The first version cannot be removed.",
     "invalid-close-date": "A location cannot be closed on the first day of its history.",
-    "invalid-logo-document": "The logo must be a logo file uploaded for this company profile."
+    "invalid-logo-document": "The logo must be a logo file uploaded for this company profile.",
+    "unknown-bank": "The bank is not in the bank list.",
+    "unknown-bank-branch": "The branch is not a branch of the chosen bank.",
+    "invalid-account-no": "The account number is 4 to 34 letters or digits.",
+    "invalid-account-name": "The account holder name is 1 to 200 characters.",
+    "unknown-currency": "The currency is not an ISO 4217 currency.",
+    "invalid-purpose": "The account purpose is invalid.",
+    "inactive-default": "An inactive account cannot be the default.",
+    "version-required": "The record version is missing; reload the page."
+  },
+  "bankAccount": {
+    "title": "Payer bank accounts",
+    "add": "Add account",
+    "edit": "Edit account",
+    "editTitle": "Edit account ••••{{last4}}",
+    "empty": "This legal entity has no payer account yet. Pay groups and bank payment files need at least one active Salary account.",
+    "default": "Default",
+    "isDefault": "Default account for this purpose",
+    "defaultHint": "Making it the default clears the previous default of the same purpose.",
+    "accountNoKeep": "Leave blank to keep the current number (••••{{last4}}).",
+    "accountNoRequired": "Enter the account number.",
+    "accountNoInvalid": "The account number is 4 to 34 letters or digits.",
+    "accountNameRequired": "Enter the account holder name (up to 200 characters).",
+    "bankRequired": "Choose the bank.",
+    "currencyInvalid": "The currency is a 3-letter code (e.g. VND).",
+    "field": {
+      "bank": "Bank",
+      "branch": "Branch",
+      "accountNo": "Account number",
+      "accountName": "Account holder",
+      "currency": "Currency",
+      "purpose": "Purpose",
+      "status": "Status"
+    },
+    "purpose": {
+      "SALARY": "Salary payment",
+      "SI": "Social insurance",
+      "TAX": "Tax",
+      "TRADE_UNION": "Trade union fee",
+      "GENERAL": "General"
+    },
+    "status": {
+      "ACTIVE": "Active",
+      "INACTIVE": "Inactive"
+    }
   }
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Checkbox, DatePicker, Form, Input, Select, Space, Tag, Typography } from 'antd';
 import { PlusOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
-import type { Dayjs } from 'dayjs';
+import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
@@ -20,6 +20,9 @@ const STATUS_COLOURS: Record<DependantStatus, string> = { PENDING: 'gold', APPRO
  * PIT dependant claims (BR-PPL-017, US-PPL-028/029): register with an eligibility pre-check, request the end of a
  * claim; both go through the `hr.DEPENDANT_CHANGE` approval and stay PENDING until decided.
  */
+/** `2038-05-01` → `05/2038` for the violation messages. */
+const monthLabel = (iso?: string) => (iso && /^\d{4}-\d{2}/.test(iso) ? `${iso.slice(5, 7)}/${iso.slice(0, 4)}` : (iso ?? ''));
+
 export function DependantsTab({ personId, profile }: ProfileTabProps) {
   const { t } = useTranslation();
   const { t: tf } = useTranslation('people-family');
@@ -97,6 +100,9 @@ interface RegisterValues {
   taxRegistrationRef?: string;
 }
 
+/** Default legal age limit for a child dependant (BR-PPL-016); only used to suggest the end month. */
+const CHILD_MAX_AGE = 18;
+
 function RegisterDependantDrawer({
   personId,
   profile,
@@ -108,11 +114,14 @@ function RegisterDependantDrawer({
   open: boolean;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const { t: tf } = useTranslation('people-family');
   const fb = useFeedback();
   const [form] = Form.useForm<RegisterValues>();
   const members = useFamilyMembers(personId);
   const memberId = Form.useWatch('familyMemberId', form);
+  const reasonCode = Form.useWatch('reasonCode', form);
+  const childUnderAge = reasonCode === 'CHILD_UNDER_AGE';
   const docs = useMemberDocuments(memberId);
   const validate = useValidateDependant(personId);
   const register = useRegisterDependant(personId);
@@ -121,6 +130,14 @@ function RegisterDependantDrawer({
     setCheck(null);
     onClose();
   };
+
+  // A child under 18 is a dependant until the month they turn 18 (BR-PPL-016): suggest that end month when it is
+  // still empty (FE-BUG-013). The server checks the legal age, so this is only a starting value.
+  const birthDate = (members.data ?? []).find((m) => m.id === memberId)?.birthDate;
+  useEffect(() => {
+    if (!childUnderAge || !birthDate || form.getFieldValue('toMonth')) return;
+    form.setFieldValue('toMonth', dayjs(birthDate).add(CHILD_MAX_AGE, 'year').startOf('month'));
+  }, [childUnderAge, birthDate, form]);
 
   useEffect(() => {
     if (!open) return;
@@ -140,16 +157,19 @@ function RegisterDependantDrawer({
     taxRegistrationRef: v.taxRegistrationRef?.trim() || null,
   });
 
-  const values = async () => {
+  // The eligibility check does not need the evidence yet (the server checks it on submit only).
+  const values = async (forCheck = false) => {
     try {
-      return await form.validateFields();
+      if (!forCheck) return await form.validateFields();
+      await form.validateFields(['familyMemberId', 'reasonCode', 'fromMonth', 'toMonth']);
+      return form.getFieldsValue(true) as RegisterValues;
     } catch {
       return null;
     }
   };
 
   const onCheck = async () => {
-    const v = await values();
+    const v = await values(true);
     if (!v) return;
     try {
       setCheck(await validate.mutateAsync(toBody(v)));
@@ -196,8 +216,7 @@ function RegisterDependantDrawer({
               <ul style={{ margin: 0, paddingLeft: 16 }}>
                 {check.violations.map((x, i) => (
                   <li key={i}>
-                    {x.message}
-                    {x.month ? ` (${x.month})` : ''}
+                    {t(`error.violation-${x.code}`, { month: monthLabel(x.month), defaultValue: x.message })}
                   </li>
                 ))}
               </ul>
@@ -221,14 +240,23 @@ function RegisterDependantDrawer({
           <Form.Item name="fromMonth" label={tf('dependants.fromMonth')} rules={[{ required: true, message: tf('dependants.fromRequired') }]}>
             <DatePicker picker="month" format={MONTH_FORMAT} />
           </Form.Item>
-          <Form.Item name="toMonth" label={tf('dependants.toMonth')}>
+          <Form.Item
+            name="toMonth"
+            label={tf('dependants.toMonth')}
+            rules={[{ required: childUnderAge, message: tf('dependants.toRequired') }]}
+            extra={childUnderAge ? tf('dependants.toMonthChildHint') : undefined}
+          >
             <DatePicker picker="month" format={MONTH_FORMAT} />
           </Form.Item>
         </Space>
         <Form.Item name="employmentId" label={tf('dependants.claimEmployment')} extra={tf('dependants.claimEmploymentHint')}>
           <Select allowClear options={employmentOptions(profile)} />
         </Form.Item>
-        <Form.Item name="evidenceDocumentIds" label={tf('dependants.evidence')} extra={memberId && docs.data?.length === 0 ? tf('dependants.noEvidence') : undefined}>
+        <Form.Item
+          name="evidenceDocumentIds"
+          label={tf('dependants.evidence')}
+          rules={[{ required: true, type: 'array', min: 1, message: tf('dependants.evidenceRequired') }]}
+          extra={memberId && docs.data?.length === 0 ? tf('dependants.noEvidence') : undefined}>
           <Checkbox.Group
             options={(docs.data ?? []).map((d) => ({ value: d.id, label: d.title ?? d.documentTypeCode }))}
             style={{ display: 'flex', flexDirection: 'column' }}

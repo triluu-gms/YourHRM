@@ -22,8 +22,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
-import vn.yourhrm.attendance.api.LeaveSettlements;
+import vn.yourhrm.attendance.api.LeaveBalances;
 import vn.yourhrm.core.api.DocumentGeneration;
 import vn.yourhrm.core.api.Documents;
 import vn.yourhrm.payroll.api.PayrollPermissions;
@@ -73,7 +74,7 @@ public class PayslipService {
             String employeeNo, String fullName, UUID legalEntityId, LocalDate periodMonth, LocalDate payDate,
             String templateCode, String status, Instant publishAt, Instant publishedAt, Instant firstViewedAt,
             boolean needsPrint, Instant printedAt, UUID documentId, UUID supersedesId, Instant withdrawnAt,
-            PayslipContent content) {
+            BigDecimal grossAmount, BigDecimal netAmount, PayslipContent content) {
     }
 
     /** What an issue did; {@code pdfFailed} = payslips still without PDF (e.g. no published template). */
@@ -86,13 +87,13 @@ public class PayslipService {
     private final PayslipSettings settings;
     private final RunAccess access;
     private final JsonMapper json;
-    private final ObjectProvider<LeaveSettlements> leave;
+    private final ObjectProvider<LeaveBalances> leave;
     private final ObjectProvider<DocumentGeneration> generation;
     private final ObjectProvider<Documents> documents;
     private final TransactionTemplate newTx;
 
     PayslipService(PayslipStore store, RunStore runs, PayslipSettings settings, RunAccess access,
-            JsonMapper json, ObjectProvider<LeaveSettlements> leave, ObjectProvider<DocumentGeneration> generation,
+            JsonMapper json, ObjectProvider<LeaveBalances> leave, ObjectProvider<DocumentGeneration> generation,
             ObjectProvider<Documents> documents, @Qualifier(PayDb.TX) PlatformTransactionManager payTm) {
         this.store = store;
         this.runs = runs;
@@ -212,17 +213,22 @@ public class PayslipService {
                 store.loans(e.employmentId(), run.id(), run.approvedAt() != null ? run.approvedAt() : Instant.now()));
     }
 
-    /** The leave balances T&amp;A reports for the employment now; none when T&amp;A cannot tell. */
+    /**
+     * The leave balances T&amp;A reports for the employment now: the ledger balance minus pending requests, the same
+     * figure as the leave request check (FE-BUG-033; it used to be the termination-settlement projection, which counts
+     * entitlement not accrued yet). None when T&amp;A cannot tell.
+     */
     private List<PayslipContent.Leave> leave(UUID employmentId) {
-        LeaveSettlements t = leave.getIfAvailable();
+        LeaveBalances t = leave.getIfAvailable();
         if (t == null) {
             return List.of();
         }
         try {
             List<PayslipContent.Leave> out = new ArrayList<>();
-            for (LeaveSettlements.Line l : t.settlement(employmentId).lines()) {
-                if (l.remaining() != null) {
-                    out.add(new PayslipContent.Leave(l.leaveTypeCode(), l.leaveYear(), l.remaining()));
+            for (LeaveBalances.Balance b : t.ledgerBalances(employmentId, null)) {
+                if (b.available() != null) {
+                    out.add(new PayslipContent.Leave(b.leaveTypeCode(), b.leaveYear(), b.available(), b.nameVi(),
+                            b.nameEn()));
                 }
             }
             return out;
@@ -311,11 +317,34 @@ public class PayslipService {
         return json.readValue(p.contentJson(), PayslipContent.class);
     }
 
+    /**
+     * The payslip; lists leave the content out but keep its gross and net (FE-BUG-018: the ESS list shows the net of
+     * each payslip), read from the stored content's totals.
+     */
     PayslipView view(Payslip p, boolean withContent) {
+        PayslipContent content = withContent ? content(p) : null;
+        BigDecimal gross;
+        BigDecimal net;
+        if (content != null) {
+            gross = content.totals() == null ? null : content.totals().gross();
+            net = content.totals() == null ? null : content.totals().net();
+        } else {
+            JsonNode totals = p.contentJson() == null ? null : json.readTree(p.contentJson()).path("totals");
+            gross = decimal(totals, "gross");
+            net = decimal(totals, "net");
+        }
         return new PayslipView(p.id(), p.runId(), p.runNo(), p.runType(), p.employmentId(), p.employeeNo(),
                 p.fullName(), p.legalEntityId(), p.periodMonth(), p.payDate(), p.templateCode(), p.status(),
                 p.publishAt(), p.publishedAt(), p.firstViewedAt(), p.needsPrint(), p.printedAt(), p.documentId(),
-                p.supersedesId(), p.withdrawnAt(), withContent ? content(p) : null);
+                p.supersedesId(), p.withdrawnAt(), gross, net, content);
+    }
+
+    private static BigDecimal decimal(JsonNode totals, String field) {
+        if (totals == null) {
+            return null;
+        }
+        JsonNode v = totals.path(field);
+        return v.isNumber() ? v.decimalValue() : v.isString() ? new BigDecimal(v.asString()) : null;
     }
 
     private static BigDecimal sum(Map<String, BigDecimal> m, String code) {

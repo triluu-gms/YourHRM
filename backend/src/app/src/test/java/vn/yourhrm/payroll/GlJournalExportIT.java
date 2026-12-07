@@ -62,6 +62,11 @@ class GlJournalExportIT extends PayoutTestBase {
                 + " && @.componentCode == 'BASE_SALARY')].costCentreId"))
                 .containsExactlyInAnyOrder(w.emps().stream().map(e -> e.costCentre().toString()).toArray());
 
+        // FE-BUG-019: the description is the component's name, not its code (a system component still named after
+        // its code takes the system name)
+        assertThat(JsonPath.<java.util.List<Object>>read(gen, "$.lines[?(@.componentCode == 'BASE_SALARY')]"
+                + ".description")).isNotEmpty().allMatch("Lương cơ bản theo ngày công"::equals);
+
         // regenerated while not exported: the first one is cancelled
         String second = postJson(w.pay(), base, "{\"postingDate\":\"2027-02-05\"}").andExpect(status().isCreated())
                 .andExpect(jsonPath("$.journal.postingDate").value("2027-02-05"))

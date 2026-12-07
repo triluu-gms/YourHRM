@@ -19,6 +19,44 @@
     "IN_APP": "In app",
     "EMAIL": "E-mail"
   },
+  "event": {
+    "core": {
+      "WorkflowTaskAssigned": "Approval task assigned",
+      "WorkflowReturned": "Request returned for changes",
+      "WorkflowDecided": "Request decided",
+      "DocumentQuarantined": "Uploaded file quarantined",
+      "ImportJobFinished": "Import job status changed"
+    },
+    "hr": {
+      "ContractExpiring": "Labour contract expiring",
+      "ContractAutoConversionDue": "Contract auto-conversion due",
+      "ProbationEnding": "Probation ending",
+      "SuspensionReturnDue": "Return from suspension due",
+      "BankAccountChanged": "Salary bank account changed",
+      "BankAccountChangeRejected": "Bank account change rejected",
+      "IdentityDocumentExpiring": "Identity document expiring",
+      "WorkPermitExpiring": "Work permit expiring",
+      "StatutoryReportDue": "Statutory labour report due",
+      "FinalSettlementDue": "Final settlement due",
+      "SeparationDraftOpened": "Draft separation opened"
+    },
+    "att": {
+      "MissingPunchReminder": "Missing punch reminder",
+      "OvertimeMonthCapThreshold": "Monthly overtime cap threshold reached",
+      "OvertimeYearCapThreshold": "Annual overtime cap threshold reached",
+      "ScheduleChanged": "Work schedule changed",
+      "LeaveCarryExpiring": "Carried leave expiring",
+      "PeriodCloseDue": "Attendance period close due",
+      "PeriodReleaseRequested": "Release of held period requested"
+    },
+    "pay": {
+      "PayrollApprovalDue": "Payroll approval due",
+      "PayrollJobIncidents": "Payroll nightly job incidents",
+      "PayslipPublished": "Payslip published",
+      "PayslipEmailed": "Payslip e-mailed",
+      "PayslipPublishedEss": "Payslip available on ESS"
+    }
+  },
   "status": {
     "QUEUED": "Queued",
     "SENT": "Sent",
@@ -66,7 +104,7 @@
   "templates": {
     "title": "Notification templates",
     "subtitle": "Texts maintained by the vendor for every event, channel and language. Personal data and amounts are never put in a notification; the link opens the record instead.",
-    "search": "Search event or subject",
+    "search": "Search event, code or subject",
     "allCategories": "All categories",
     "allChannels": "All channels",
     "mandatory": "Mandatory",
@@ -74,6 +112,7 @@
     "attachmentAllowed": "Attachment allowed",
     "field": {
       "eventCode": "Event",
+      "eventKey": "Event code",
       "category": "Category",
       "channel": "Channel",
       "locale": "Language",

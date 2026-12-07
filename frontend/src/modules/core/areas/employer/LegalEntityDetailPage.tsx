@@ -25,6 +25,7 @@ import {
   useLegalEntityMinWageRegion,
   useLocations,
 } from './queries';
+import { LegalEntityBankAccounts } from './LegalEntityBankAccounts';
 import { LegalEntityForm } from './LegalEntityForm';
 import { AdminUnitName, MinWageRegionTag } from './widgets';
 import { EMPLOYER_NS } from './i18n';
@@ -108,6 +109,8 @@ export function LegalEntityDetailPage({ legalEntityId }: { legalEntityId: string
         />
       </Card>
       {v ? <LegalEntityVersionCard version={v} /> : null}
+
+      <LegalEntityBankAccounts legalEntityId={le.id} readOnly={le.status === 'DISSOLVED'} />
 
       <PermissionGate anyOf={P.LOCATION_VIEW}>
         <LegalEntityLocations legalEntityId={le.id} asOf={asOf} />

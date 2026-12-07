@@ -1,11 +1,11 @@
-import { Select, Tag, Tooltip, type FormInstance, type SelectProps } from 'antd';
+import { Select, type FormInstance, type SelectProps } from 'antd';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { ApiProblem, type ISODate, type UUID } from '@/shared/api';
 import { StatusTag } from '@/shared/components';
 import { ISO_DATE, localizedName } from '@/shared/format';
-import { legalEntityLabel, useLegalEntities } from '../../common';
+import { EmployeeLabel, legalEntityLabel, useLegalEntities } from '../../common';
 import type { LeaveTypeRow } from './api';
 import { useLeaveTypes } from './queries';
 import { LEAVE_NS } from './i18n';
@@ -69,13 +69,9 @@ export function LegalEntityName({ id }: { id: UUID | null | undefined }) {
   return <>{le ? legalEntityLabel(le, i18n.language) : id}</>;
 }
 
-/** Employment ids have no name lookup by id in T&A yet: show a short id with the full one in a tooltip. */
-export function EmploymentRef({ id }: { id: UUID }) {
-  return (
-    <Tooltip title={id}>
-      <Tag style={{ fontFamily: 'monospace' }}>{id.slice(-8)}</Tag>
-    </Tooltip>
-  );
+/** An employment: number and name when the row carries them (FE-BUG-006), else a short id with the full one in a tooltip. */
+export function EmploymentRef({ id, employeeNo, employeeName }: { id: UUID; employeeNo?: string | null; employeeName?: string | null }) {
+  return <EmployeeLabel id={id} employeeNo={employeeNo} employeeName={employeeName} />;
 }
 
 /** Puts `validation-failed` field errors on the form fields with the same name. */

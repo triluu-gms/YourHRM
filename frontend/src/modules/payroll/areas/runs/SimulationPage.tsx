@@ -4,11 +4,11 @@ import { CalculatorOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/ic
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { DescriptionList, MoneyInput, PageHeader, ProblemAlert } from '@/shared/components';
-import { formatDate } from '@/shared/format';
+import { formatDate, formatMoney, formatNumber, formatPercent, formatRate, isPercentRate } from '@/shared/format';
 import { EmployeeSelect, PAY_NS, PayComponentSelect, PayGroupPicker, PayPeriodSelect } from '../../common';
 import type { Contribution, SimLine, SimulationRequest, SimulationView } from './api';
 import { useSimulate } from './queries';
-import { money, SeverityTag } from './components';
+import { ComponentLabel, ExceptionMessage, money, SeverityTag } from './components';
 import { RUNS_NS } from './i18n';
 
 /** Attendance categories the kernel reads (`CalcInput`); others may be typed. */
@@ -30,6 +30,7 @@ interface Values {
   payGroupId?: UUID;
   payPeriodId: UUID;
   ignoreTimesheet?: boolean;
+  asAdditionalPayment?: boolean;
   overrideSalary?: boolean;
   payBasis?: 'GROSS' | 'NET';
   baseSalaryAmount?: number | null;
@@ -64,6 +65,7 @@ export function SimulationPage() {
       employmentId: v.employmentId,
       payPeriodId: v.payPeriodId,
       ignoreTimesheet: !!v.ignoreTimesheet,
+      asAdditionalPayment: !!v.asAdditionalPayment,
       salary: v.overrideSalary
         ? {
             payBasis: v.payBasis ?? 'GROSS',
@@ -119,6 +121,9 @@ export function SimulationPage() {
               </Row>
               <Form.Item name="ignoreTimesheet" valuePropName="checked" extra={tr('sim.ignoreTimesheetHint')}>
                 <Checkbox>{tr('sim.ignoreTimesheet')}</Checkbox>
+              </Form.Item>
+              <Form.Item name="asAdditionalPayment" valuePropName="checked" extra={tr('sim.asAdditionalPaymentHint')}>
+                <Checkbox>{tr('sim.asAdditionalPayment')}</Checkbox>
               </Form.Item>
               <Collapse
                 size="small"
@@ -263,6 +268,20 @@ export function SimulationPage() {
   );
 }
 
+/** "2026-12-01" → "12/2026". */
+function monthLabel(month?: string | null): string {
+  return month ? `${month.slice(5, 7)}/${month.slice(0, 4)}` : '';
+}
+
+/**
+ * The quantity of a simulated line (FE-BUG-032): the basis of a percentage line (insurance basis) and the assessable
+ * income of the PIT line are money; days and hours keep their decimals.
+ */
+function formatQuantity(l: SimLine): string {
+  if (l.quantity === null || l.quantity === undefined) return '';
+  return isPercentRate(l) || l.kind === 'TAX' ? formatMoney(l.quantity) : formatNumber(l.quantity);
+}
+
 function SimulationResult({ view }: { view: SimulationView }) {
   const { t: tr } = useTranslation(RUNS_NS);
   const r = view.result;
@@ -299,7 +318,7 @@ function SimulationResult({ view }: { view: SimulationView }) {
             <Space direction="vertical">
               {r.exceptions.map((e) => (
                 <span key={e.code}>
-                  <SeverityTag severity={e.severity} /> <code>{e.code}</code> {e.message}
+                  <SeverityTag severity={e.severity} /> <code>{e.code}</code> <ExceptionMessage code={e.code} message={e.message} />
                 </span>
               ))}
             </Space>
@@ -309,13 +328,13 @@ function SimulationResult({ view }: { view: SimulationView }) {
       <Card size="small" title={tr('employees.lines')}>
         <Table<SimLine>
           size="small"
-          rowKey={(l, i) => `${l.code}-${l.segmentFrom ?? ''}-${i}`}
+          rowKey={(l) => `${l.code}-${l.segmentFrom ?? ''}-${l.segmentTo ?? ''}-${l.detail ?? ''}`}
           pagination={false}
           dataSource={r.lines}
           columns={[
-            { title: tr('field.component'), key: 'c', render: (_, l) => <span><code>{l.code}</code> {l.name}</span> },
-            { title: tr('field.quantity'), dataIndex: 'quantity', align: 'right' },
-            { title: tr('field.rate'), dataIndex: 'rate', align: 'right', render: money },
+            { title: tr('field.component'), key: 'c', render: (_, l) => <ComponentLabel code={l.code} name={l.name} information={l.kind === 'INFORMATION'} /> },
+            { title: tr('field.quantity'), dataIndex: 'quantity', align: 'right', render: (_, l) => formatQuantity(l) },
+            { title: tr('field.rate'), dataIndex: 'rate', align: 'right', render: (_, l) => formatRate(l) },
             { title: tr('field.amount'), dataIndex: 'amount', align: 'right', render: (v?: number | null) => <b>{money(v)}</b> },
             { title: tr('field.taxable'), dataIndex: 'taxable', align: 'right', render: money },
             { title: tr('field.exempt'), dataIndex: 'exempt', align: 'right', render: money },
@@ -333,10 +352,25 @@ function SimulationResult({ view }: { view: SimulationView }) {
             columns={[
               { title: tr('field.contributionType'), dataIndex: 'type' },
               { title: tr('field.basis'), dataIndex: 'basis', align: 'right', render: money },
-              { title: tr('sim.rates'), key: 'r', align: 'right', render: (_, c) => `${c.eeRatePct ?? 0}% / ${c.erRatePct ?? 0}%` },
+              { title: tr('sim.rates'), key: 'r', align: 'right', render: (_, c) => `${formatPercent(c.eeRatePct ?? 0)} / ${formatPercent(c.erRatePct ?? 0)}` },
               { title: tr('field.employee'), dataIndex: 'employee', align: 'right', render: money },
               { title: tr('field.employer'), dataIndex: 'employer', align: 'right', render: money },
               { title: tr('field.contributionStatus'), key: 's', render: (_, c) => <Tag title={c.reason ?? undefined}>{c.status}</Tag> },
+            ]}
+          />
+        </Card>
+      ) : null}
+      {view.prior && view.prior.runs > 0 ? (
+        <Card size="small" title={tr('sim.prior.title')} data-testid="sim-prior">
+          <Typography.Paragraph type="secondary">{tr('sim.prior.hint', { month: monthLabel(view.prior.taxMonth) })}</Typography.Paragraph>
+          <DescriptionList
+            items={[
+              { label: tr('sim.prior.runs'), value: view.prior.runs },
+              { label: tr('sim.prior.taxableIncome'), value: money(view.prior.taxableIncome) },
+              { label: tr('sim.prior.employeeInsurance'), value: money(view.prior.employeeInsurance) },
+              { label: tr('sim.prior.otherDeductions'), value: money(view.prior.otherDeductions), hideEmpty: !view.prior.otherDeductions },
+              { label: tr('sim.prior.pitWithheld'), value: money(view.prior.pitWithheld) },
+              { label: tr('sim.prior.pitThisPayment'), value: <b>{money(r.totals.pit)}</b> },
             ]}
           />
         </Card>

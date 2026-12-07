@@ -43,7 +43,7 @@ const inboxItems: InboxItem[] = [
 const delivery = (over: Partial<DeliveryItem>): DeliveryItem => ({
   deliveryId: D_FAILED,
   notificationId: N_UNREAD,
-  eventCode: 'core.workflow.task_assigned',
+  eventCode: 'core.WorkflowTaskAssigned',
   recipientUserId: RECIPIENT,
   channel: 'EMAIL',
   destinationMasked: 'a***@example.test',
@@ -61,13 +61,13 @@ const delivery = (over: Partial<DeliveryItem>): DeliveryItem => ({
 const deliveries: DeliveryItem[] = [
   delivery({}),
   delivery({ deliveryId: D_DELIVERED, status: 'DELIVERED', lastError: null, failedAt: null, deliveredAt: '2026-11-10T08:02:00Z', destinationMasked: 'b***@example.test' }),
-  delivery({ deliveryId: D_IN_APP, channel: 'IN_APP', status: 'DELIVERED', lastError: null, failedAt: null, destinationMasked: null }),
+  delivery({ deliveryId: D_IN_APP, eventCode: 'pay.SomethingNew', channel: 'IN_APP', status: 'DELIVERED', lastError: null, failedAt: null, destinationMasked: null }),
   delivery({ deliveryId: D_ATTACHMENT, hasAttachment: true, destinationMasked: 'c***@example.test' }),
 ];
 
 const templates: TemplateItem[] = [
   {
-    eventCode: 'core.workflow.task_assigned',
+    eventCode: 'core.WorkflowTaskAssigned',
     category: 'WORKFLOW',
     mandatory: true,
     channel: 'IN_APP',
@@ -124,10 +124,11 @@ describe('resolveDeepLink', () => {
 });
 
 describe('matchesTemplate', () => {
-  it('matches event code and subject, case-insensitively', () => {
+  it('matches event code, event name and subject, case-insensitively', () => {
     const [workflow] = templates;
     expect(matchesTemplate(workflow!, '')).toBe(true);
-    expect(matchesTemplate(workflow!, 'TASK_ASSIGNED')).toBe(true);
+    expect(matchesTemplate(workflow!, 'TASKASSIGNED')).toBe(true);
+    expect(matchesTemplate(workflow!, 'approval task', 'Approval task assigned')).toBe(true);
     expect(matchesTemplate(workflow!, 'chờ duyệt')).toBe(true);
     expect(matchesTemplate(workflow!, 'payslip')).toBe(false);
   });
@@ -252,6 +253,9 @@ describe('DeliveriesPage', () => {
     const failedRow = (await screen.findByText('a***@example.test')).closest('tr')!;
     expect(within(failedRow).getByText('Failed')).toBeInTheDocument();
     expect(within(failedRow).getByText('SMTP 550 mailbox unavailable')).toBeInTheDocument();
+    // the event shows by name, not by code; an event without a name falls back to its code
+    expect(within(failedRow).getByText('Approval task assigned')).toBeInTheDocument();
+    expect(within(failedRow).queryByText('core.WorkflowTaskAssigned')).not.toBeInTheDocument();
 
     // delivered e-mail and attachment e-mail: button present but disabled; in-app row: no button at all
     const deliveredRow = screen.getByText('b***@example.test').closest('tr')!;
@@ -260,6 +264,7 @@ describe('DeliveriesPage', () => {
     expect(within(attachmentRow).getByRole('button', { name: 'Resend delivery to c***@example.test' })).toBeDisabled();
     const inAppRow = screen.getByText('In app').closest('tr')!;
     expect(within(inAppRow).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(inAppRow).getByText('pay.SomethingNew')).toBeInTheDocument();
 
     await user.click(within(failedRow).getByRole('button', { name: 'Resend delivery to a***@example.test' }));
     await user.click(await screen.findByRole('button', { name: 'Confirm' }));
@@ -302,18 +307,26 @@ describe('TemplatesPage', () => {
     const user = userEvent.setup();
     renderPage(<TemplatesPage />, { path: '/core/notification-templates' });
 
-    // both rows, with the mandatory lock and the attachment marker
-    const workflowRow = (await screen.findByText('core.workflow.task_assigned')).closest('tr')!;
+    // both rows, with the mandatory lock and the attachment marker; a named event shows by name, an unnamed one by code
+    const workflowRow = (await screen.findByText('Approval task assigned')).closest('tr')!;
+    expect(within(workflowRow).queryByText('core.WorkflowTaskAssigned')).not.toBeInTheDocument();
     expect(within(workflowRow).getByLabelText('Mandatory')).toBeInTheDocument();
     const payslipRow = screen.getByText('pay.payslip_published').closest('tr')!;
     expect(within(payslipRow).getByTitle('Attachment allowed')).toBeInTheDocument();
 
-    await user.type(screen.getByRole('searchbox', { name: 'Search event or subject' }), 'payslip');
-    await waitFor(() => expect(screen.queryByText('core.workflow.task_assigned')).not.toBeInTheDocument());
-    await user.clear(screen.getByRole('searchbox', { name: 'Search event or subject' }));
+    const search = screen.getByRole('searchbox', { name: 'Search event, code or subject' });
+    await user.type(search, 'payslip');
+    await waitFor(() => expect(screen.queryByText('Approval task assigned')).not.toBeInTheDocument());
+    await user.clear(search);
+    // the search also matches the event name
+    await user.type(search, 'approval task');
+    await waitFor(() => expect(screen.queryByText('pay.payslip_published')).not.toBeInTheDocument());
+    expect(screen.getByText('Approval task assigned')).toBeInTheDocument();
+    await user.clear(search);
 
-    await user.click(await screen.findByRole('button', { name: 'View template core.workflow.task_assigned (IN_APP, vi-VN)' }));
+    await user.click(await screen.findByRole('button', { name: 'View template Approval task assigned (IN_APP, vi-VN)' }));
     const drawer = await screen.findByRole('dialog');
+    expect(within(drawer).getByText('core.WorkflowTaskAssigned')).toBeInTheDocument();
     // the placeholder shows twice: in the placeholders list and as the preview form label
     expect(await within(drawer).findAllByText('{{requestTitle}}')).toHaveLength(2);
 
@@ -323,7 +336,7 @@ describe('TemplatesPage', () => {
     await waitFor(() => expect(previewBody).toBeDefined());
     expect(previewBody).toEqual(
       expect.objectContaining({
-        eventCode: 'core.workflow.task_assigned',
+        eventCode: 'core.WorkflowTaskAssigned',
         channel: 'IN_APP',
         locale: 'vi-VN',
         sample: { requestTitle: 'Nghỉ phép' },

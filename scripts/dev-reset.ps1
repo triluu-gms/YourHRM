@@ -32,6 +32,14 @@ if (-not $Force) {
     if ($answer -ne 'yes') { Write-Host 'Aborted.'; exit 1 }
 }
 
+$healthUrl = 'http://localhost:8080/actuator/health'
+function Test-Backend {
+    try { return (Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 $healthUrl).StatusCode -eq 200 } catch { return $false }
+}
+# The backend registers the permission catalogue and provisions the dev tenant only at start-up: one that keeps running
+# across the reset answers health checks but 403s every non-Core call. Remember it, so step 4 waits for a restart.
+$backendWasUp = Test-Backend
+
 Write-Host '== 1/4 Recreating Docker stack (DDL + Keycloak realm)'
 
 # Preflight. On a fresh machine a stopped Docker Desktop (or a missing WSL2 backend) is the usual reason
@@ -81,14 +89,33 @@ do {
 } until ($ok)
 
 if ($SampleData) {
-    Write-Host '== 4/4 Sample data - (re)start the backend now if it is running: SPRING_PROFILES_ACTIVE=dev gradlew :app:bootRun'
-    Write-Host '   waiting for http://localhost:8080/actuator/health ...'
-    do {
+    if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+        throw 'node not found on PATH (Node 22+ is needed for scripts/sample-data/seed.mjs).'
+    }
+    $startHint = "cd backend; `$env:SPRING_PROFILES_ACTIVE='dev'; ./gradlew.bat :app:bootRun"
+    $deadline = (Get-Date).AddMinutes(15)
+    if ($backendWasUp -and (Test-Backend)) {
+        Write-Host "== 4/4 Sample data - the backend was running before the reset: STOP it and start it again ($startHint)"
+        Write-Host '   waiting for the backend to stop...'
+        while (Test-Backend) {
+            if ((Get-Date) -gt $deadline) { throw "Backend never restarted. Restart it ($startHint), then run: node scripts/sample-data/seed.mjs" }
+            Start-Sleep -Seconds 2
+        }
+    } else {
+        Write-Host "== 4/4 Sample data - start the backend now: $startHint"
+    }
+    Write-Host "   waiting for $healthUrl ..."
+    while (-not (Test-Backend)) {
+        if ((Get-Date) -gt $deadline) { throw "Backend not healthy after 15 min. Start it ($startHint), then run: node scripts/sample-data/seed.mjs" }
         Start-Sleep -Seconds 5
-        try { $ok = (Invoke-WebRequest -UseBasicParsing 'http://localhost:8080/actuator/health').StatusCode -eq 200 } catch { $ok = $false }
-    } until ($ok)
+    }
     Start-Sleep -Seconds 5   # let the dev release job / provisioning finish
     node (Join-Path $root 'scripts/sample-data/seed.mjs')
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Sample data finished with failed steps (see the failed steps above). The Core part can be re-run; for a clean People/T&A set run this script again.'
+    }
+} elseif ($backendWasUp) {
+    Write-Host '== Done. The backend was running during the reset: RESTART it (SPRING_PROFILES_ACTIVE=dev), then: node scripts/sample-data/seed.mjs'
 } else {
-    Write-Host '== Done. Restart the backend (SPRING_PROFILES_ACTIVE=dev), then: node scripts/sample-data/seed.mjs'
+    Write-Host '== Done. Start the backend (SPRING_PROFILES_ACTIVE=dev), then: node scripts/sample-data/seed.mjs'
 }

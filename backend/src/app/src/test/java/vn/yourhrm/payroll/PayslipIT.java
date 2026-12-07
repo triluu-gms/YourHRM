@@ -73,7 +73,10 @@ class PayslipIT extends IntegrationTest {
         UUID id = (UUID) slip.get("id");
         mvc.perform(get(BASE).param("runId", run.toString()).with(as(w.pay()))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[0].content").doesNotExist());
+                .andExpect(jsonPath("$[0].content").doesNotExist())
+                // FE-BUG-018: lists carry the gross and net without the content
+                .andExpect(jsonPath("$[?(@.id=='" + id + "')].grossAmount").value(20000000.0))
+                .andExpect(jsonPath("$[?(@.id=='" + id + "')].netAmount").value(17460000.0));
         mvc.perform(get(BASE + "/" + id).with(as(w.pay()))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PENDING"))
                 .andExpect(jsonPath("$.payDate").value("2027-02-05"))
@@ -82,6 +85,8 @@ class PayslipIT extends IntegrationTest {
                 .andExpect(jsonPath("$.content.sections[0].code").value("EARNINGS"))
                 .andExpect(jsonPath("$.content.sections[0].nameEn").value("Earnings"))
                 .andExpect(jsonPath("$.content.sections[0].lines[0].code").value("BASE_SALARY"))
+                // FE-BUG-019: the payslip line carries the component's name, not its code
+                .andExpect(jsonPath("$.content.sections[0].lines[0].nameVi").value("Lương cơ bản theo ngày công"))
                 .andExpect(jsonPath("$.content.sections[?(@.code=='INSURANCE')].total").value(2100000.0))
                 .andExpect(jsonPath("$.content.sections[?(@.code=='PIT')].total").value(440000.0))
                 .andExpect(jsonPath("$.content.totals.gross").value(20000000))

@@ -120,9 +120,9 @@ export function LeaveRequestsPage() {
           {
             title: t('field.employee'),
             dataIndex: 'employmentId',
-            render: (id: UUID) => (
+            render: (id: UUID, r) => (
               <Link to="/attendance/leave-balances" search={{ employmentId: id }}>
-                <EmploymentRef id={id} />
+                <EmploymentRef id={id} employeeNo={r.employeeNo} employeeName={r.employeeName} />
               </Link>
             ),
           },

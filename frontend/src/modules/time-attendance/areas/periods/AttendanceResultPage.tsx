@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { DataTable, DescriptionList, PageHeader, ProblemAlert } from '@/shared/components';
 import { formatDate, formatDateTime } from '@/shared/format';
-import { EmployeeSelect } from '../../common';
+import { EmployeeLabel, EmployeeSelect, PayGroupName } from '../../common';
 import type { ResultLine } from './api';
 import { useAttendanceResult, useResultLines } from './queries';
 import { AreaStatusTag, LegalEntityName, NS, range, ShortId } from './components';
@@ -53,7 +53,7 @@ export function AttendanceResultPage({ resultId }: { resultId: UUID }) {
         <DescriptionList
           items={[
             { label: t('field.legalEntity'), value: <LegalEntityName id={r.legalEntityId} /> },
-            { label: t('field.payGroup'), value: <ShortId id={r.payGroupId} /> },
+            { label: t('field.payGroup'), value: <PayGroupName id={r.payGroupId} /> },
             { label: t('field.scope'), value: t(`scope.${r.scope}`, { defaultValue: r.scope }) },
             { label: t('field.employee'), value: r.employmentId ? <ShortId id={r.employmentId} /> : null, hideEmpty: true },
             { label: t('field.kind'), value: t(`kind.${r.kind}`, { defaultValue: r.kind }) },
@@ -94,7 +94,11 @@ export function AttendanceResultPage({ resultId }: { resultId: UUID }) {
           error={lines.error}
           rowKey={(l) => `${l.employmentId}|${l.segmentFrom}|${l.category}|${l.retro ? l.originalSegmentFrom ?? '' : ''}`}
           columns={[
-            { title: t('field.employee'), dataIndex: 'employmentId', render: (id: UUID) => <ShortId id={id} /> },
+            {
+              title: t('field.employee'),
+              dataIndex: 'employmentId',
+              render: (id: UUID, l) => <EmployeeLabel id={id} employeeNo={l.employeeNo} employeeName={l.employeeName} />,
+            },
             { title: t('field.segment'), key: 'segment', render: (_: unknown, l: ResultLine) => range(l.segmentFrom, l.segmentTo) },
             {
               title: t('field.category'),

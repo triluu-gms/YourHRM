@@ -73,7 +73,8 @@ public final class PayslipFields {
         v.put("ytd.pit", y == null ? "" : money(y.pit()));
         v.put("ytd.net", y == null ? "" : money(y.net()));
         v.put("leave.lines", c.leave().stream()
-                .map(l -> l.leaveTypeCode() + " (" + l.leaveYear() + "): " + quantity(l.remaining()))
+                .map(l -> (l.nameVi() != null ? l.nameVi() : l.leaveTypeCode()) + " " + l.leaveYear() + ": "
+                        + quantity(l.remaining()))
                 .collect(Collectors.joining("\n")));
         v.put("loans.lines", c.loans().stream()
                 .map(l -> l.loanNo() + " - " + l.loanType() + ": thu hồi kỳ này / recovered " + money(l.recovered())

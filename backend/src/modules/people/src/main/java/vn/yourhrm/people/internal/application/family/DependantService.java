@@ -18,6 +18,7 @@ import vn.yourhrm.core.api.Documents;
 import vn.yourhrm.people.api.FamilyEvents;
 import vn.yourhrm.people.api.FamilyEvents.DependantChanged;
 import vn.yourhrm.people.api.PeoplePermissions;
+import vn.yourhrm.people.internal.application.ApprovalSubjects;
 import vn.yourhrm.people.internal.application.EmployeeAccess;
 import vn.yourhrm.people.internal.application.family.DependantEligibility.Violation;
 import vn.yourhrm.people.internal.application.family.FamilyMemberService.Member;
@@ -424,6 +425,8 @@ public class DependantService {
         if (to != null) {
             summary.put("toMonth", YearMonth.from(to).toString());
         }
+        ApprovalSubjects.ofEmployment(db, summary, employmentId); // FE-BUG-009: whose dependant it is
+        summary.put("memberName", m.fullName());
         workflow.start(new StartRequest(FamilyCatalogues.PROCESS_DEPENDANT_CHANGE, FamilyCatalogues.SUBJECT_TYPE,
                 subjectId, 0, "dependant:" + subjectId, null, personId, org[0], org[1], org[2], null, summary,
                 Map.of("action", action, "reasonCode", reason), Map.of()));

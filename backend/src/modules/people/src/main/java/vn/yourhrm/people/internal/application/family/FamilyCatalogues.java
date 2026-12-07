@@ -14,6 +14,7 @@ import vn.yourhrm.shared.workflow.api.ApproverResolver;
 import vn.yourhrm.shared.workflow.api.ProcessTypeCatalogue;
 import vn.yourhrm.shared.workflow.api.ProcessTypeDefinition;
 import vn.yourhrm.shared.workflow.api.StepTemplate;
+import vn.yourhrm.shared.workflow.api.SummarySchemas;
 import vn.yourhrm.shared.workflow.api.WorkflowAction;
 
 /**
@@ -52,7 +53,7 @@ public class FamilyCatalogues implements ProcessTypeCatalogue, DocumentTypeCatal
     public List<ProcessTypeDefinition> processTypes() {
         return List.of(new ProcessTypeDefinition(PROCESS_DEPENDANT_CHANGE, "Đăng ký / thay đổi người phụ thuộc",
                 "PIT dependant registration / change",
-                Map.of("type", "object", "properties", Map.of(
+                SummarySchemas.aboutEmployee(Map.of(
                         "action", Map.of("type", "string", "enum", List.of("REGISTER", "END")),
                         "relationshipCode", Map.of("type", "string"),
                         "reasonCode", Map.of("type", "string"),

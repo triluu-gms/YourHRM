@@ -267,6 +267,19 @@
     "doneSubtitle": "Trạng thái {status}. Quyết định {decisionNo}.",
     "warnings": "Cảnh báo",
     "missingData": "Dữ liệu còn thiếu",
+    "hireStatus": { "PENDING_APPROVAL": "chờ phê duyệt", "APPROVED": "đã duyệt", "ACTIVE": "đang làm việc" },
+    "missingItem": {
+      "NATIONAL_ID": "số định danh",
+      "BIRTH_DATE": "ngày sinh",
+      "TAX_CODE": "mã số thuế",
+      "SIGNED_CONTRACT": "hợp đồng đã ký",
+      "BANK_ACCOUNT": "tài khoản ngân hàng"
+    },
+    "warning": {
+      "gross-up-unavailable": "Chưa có bộ mô phỏng quy đổi NET → GROSS của phân hệ Lương: lương tối thiểu vùng được kiểm tra trên lương cơ bản theo hợp đồng thay vì lương GROSS quy đổi.",
+      "minimum-wage-not-checked": "Không kiểm tra lương tối thiểu vùng cho hình thức trả lương này.",
+      "outside-pay-band": "Lương cơ bản nằm ngoài khung lương của ngạch/bậc."
+    },
     "cancelHire": "Hủy tiếp nhận",
     "cancelTitle": "Hủy tiếp nhận (không đến nhận việc)",
     "cancelReasonCode": "Mã lý do",

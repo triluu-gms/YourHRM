@@ -8,6 +8,7 @@ import { PermissionGate, usePermission } from '@/shared/auth';
 import { DescriptionList, FormDrawer, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
 import { DATE_FORMAT, formatDate, formatDateTime } from '@/shared/format';
 import { AttendancePermissions as P } from '../../permissions';
+import { WorkflowRequestLink } from '../../common';
 import type { LeaveRequestRow, SiClaimView } from './api';
 import { useEarlyReturn, useLeaveRequest, useLeaveTypes, useSiClaim, useUpdateSiClaim, useWithdrawLeave } from './queries';
 import { EmploymentRef, formatQty, fromIso, LeaveTypeName, LegalEntityName, NS, RequestStatusTag, toIso, useEnumLabel } from './components';
@@ -63,7 +64,7 @@ export function LeaveRequestDetailPage({ requestId }: { requestId: UUID }) {
               label: t('field.employee'),
               value: (
                 <Link to="/attendance/leave-balances" search={{ employmentId: r.employmentId }}>
-                  <EmploymentRef id={r.employmentId} />
+                  <EmploymentRef id={r.employmentId} employeeNo={r.employeeNo} employeeName={r.employeeName} />
                 </Link>
               ),
             },
@@ -85,7 +86,7 @@ export function LeaveRequestDetailPage({ requestId }: { requestId: UUID }) {
             { label: t('field.decidedAt'), value: formatDateTime(r.decidedAt), hideEmpty: true },
             { label: t('field.cancelledAt'), value: formatDateTime(r.cancelledAt), hideEmpty: true },
             { label: t('field.cancelReason'), value: r.cancelReason, hideEmpty: true },
-            { label: t('field.workflow'), value: r.workflowInstanceId, hideEmpty: true },
+            { label: t('field.workflow'), value: r.workflowInstanceId ? <WorkflowRequestLink id={r.workflowInstanceId} /> : null, hideEmpty: true },
           ]}
         />
       </Card>

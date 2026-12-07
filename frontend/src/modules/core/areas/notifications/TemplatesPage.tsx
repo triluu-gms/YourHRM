@@ -7,15 +7,20 @@ import { DataTable, DescriptionList, PageHeader, ProblemAlert } from '@/shared/c
 import { DATE_FORMAT, ISO_DATE } from '@/shared/format';
 import { CHANNELS, LOCALES, type TemplateItem } from './api';
 import { useNotificationTemplates, useTemplatePreview } from './queries';
-import { CategoryTag, channelLabel } from './widgets';
+import { CategoryTag, EventName, channelLabel, eventLabel } from './widgets';
 import { NOTIFICATIONS_NS } from './i18n';
 
 const templateKey = (t: Pick<TemplateItem, 'eventCode' | 'channel' | 'locale'>) => `${t.eventCode}|${t.channel}|${t.locale}`;
 
-/** Case-insensitive match on event code and subject. */
-export function matchesTemplate(t: TemplateItem, q: string): boolean {
+/** Case-insensitive match on event code, event name and subject. */
+export function matchesTemplate(t: TemplateItem, q: string, eventName = ''): boolean {
   const needle = q.trim().toLowerCase();
-  return !needle || t.eventCode.toLowerCase().includes(needle) || (t.subject ?? '').toLowerCase().includes(needle);
+  return (
+    !needle ||
+    t.eventCode.toLowerCase().includes(needle) ||
+    eventName.toLowerCase().includes(needle) ||
+    (t.subject ?? '').toLowerCase().includes(needle)
+  );
 }
 
 /**
@@ -33,7 +38,7 @@ export function TemplatesPage() {
   const all = useMemo(() => query.data ?? [], [query.data]);
   const categories = useMemo(() => [...new Set(all.map((x) => x.category))].sort(), [all]);
   const rows = all.filter(
-    (x) => matchesTemplate(x, q) && (!category || x.category === category) && (!channel || x.channel === channel),
+    (x) => matchesTemplate(x, q, eventLabel(t, x.eventCode)) && (!category || x.category === category) && (!channel || x.channel === channel),
   );
 
   return (
@@ -78,7 +83,7 @@ export function TemplatesPage() {
           {
             title: t('templates.field.eventCode'),
             dataIndex: 'eventCode',
-            render: (code: string) => <Typography.Text style={{ fontFamily: 'monospace' }}>{code}</Typography.Text>,
+            render: (code: string) => <EventName code={code} />,
           },
           {
             title: t('templates.field.category'),
@@ -113,7 +118,7 @@ export function TemplatesPage() {
               <Button
                 size="small"
                 icon={<EyeOutlined />}
-                aria-label={t('templates.viewLabel', { event: x.eventCode, channel: x.channel, locale: x.locale })}
+                aria-label={t('templates.viewLabel', { event: eventLabel(t, x.eventCode), channel: x.channel, locale: x.locale })}
                 onClick={() => setSelected(x)}
               />
             ),
@@ -126,7 +131,7 @@ export function TemplatesPage() {
         onClose={() => setSelected(null)}
         width={640}
         destroyOnHidden
-        title={selected ? `${selected.eventCode} · ${channelLabel(t, selected.channel)} · ${selected.locale}` : null}
+        title={selected ? `${eventLabel(t, selected.eventCode)} · ${channelLabel(t, selected.channel)} · ${selected.locale}` : null}
       >
         {selected ? <TemplateDetail key={templateKey(selected)} template={selected} /> : null}
       </Drawer>
@@ -144,6 +149,10 @@ function TemplateDetail({ template }: { template: TemplateItem }) {
         column={1}
         size="small"
         items={[
+          {
+            label: t('templates.field.eventKey'),
+            value: <Typography.Text code>{template.eventCode}</Typography.Text>,
+          },
           { label: t('templates.field.category'), value: <CategoryTag category={template.category} /> },
           {
             label: t('templates.mandatory'),

@@ -188,10 +188,10 @@ describe('HirePage', () => {
     personCreated: true,
     employeeNo: 'NV0002',
     hireType: 'NEW',
-    status: 'PRE_HIRE',
+    status: 'PENDING_APPROVAL',
     decisionNo: 'QD-01',
-    warnings: [],
-    missingData: ['bankAccount'],
+    warnings: [{ code: 'outside-pay-band', message: 'The base salary is below the pay band minimum (1)' }],
+    missingData: ['BANK_ACCOUNT', 'TAX_CODE'],
   };
 
   async function fillIdentify(user: ReturnType<typeof userEvent.setup>) {
@@ -246,7 +246,10 @@ describe('HirePage', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Submit hire' }));
     expect(await screen.findByText('Hire submitted: NV0002')).toBeInTheDocument();
-    expect(screen.getByText('bankAccount')).toBeInTheDocument();
+    // FE-BUG-010: warnings, status and missing data by code, not the server's text
+    expect(screen.getByText('bank account, tax code')).toBeInTheDocument();
+    expect(screen.getByText('The base salary is outside the pay band of the grade.')).toBeInTheDocument();
+    expect(screen.getByText(/Status pending approval/)).toBeInTheDocument();
     expect(hireBody).toMatchObject({
       personId: null,
       person: { familyName: 'Trần', givenName: 'Bình', nationalIdType: 'CCCD', nationalId: '001090001234', nationalityCode: 'VN', acknowledgeWarnings: false },

@@ -250,12 +250,14 @@ export function PreviewForm({ onResult }: { onResult: (j: Journal | null) => voi
 /** Asks for the posting date before generating the journal of a run. */
 export function GenerateJournalModal({ defaultDate, onSubmit, onClose }: { defaultDate?: Dayjs; onSubmit: (d: Dayjs | null) => Promise<unknown>; onClose: () => void }) {
   const { t } = useTranslation(GL_NS);
+  const { t: tc } = useTranslation();
   const [form] = Form.useForm<{ postingDate?: Dayjs }>();
   return (
     <Modal
       open
       title={t('journal.generateTitle')}
       okText={t('journal.generate')}
+      cancelText={tc('action.cancel')}
       onCancel={onClose}
       onOk={async () => {
         const v = form.getFieldsValue();

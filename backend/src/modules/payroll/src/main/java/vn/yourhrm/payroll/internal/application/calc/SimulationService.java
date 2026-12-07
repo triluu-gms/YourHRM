@@ -11,6 +11,8 @@ import org.springframework.stereotype.Service;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.application.calc.CalcInputAssembler.Assembled;
 import vn.yourhrm.payroll.internal.application.calc.CalcInputAssembler.Overrides;
+import vn.yourhrm.payroll.internal.application.calc.CalcInputAssembler.PitOptions;
+import vn.yourhrm.payroll.internal.domain.calc.CalcInput;
 import vn.yourhrm.payroll.internal.domain.calc.CalcError;
 import vn.yourhrm.payroll.internal.domain.calc.CalcInput.AttendanceLine;
 import vn.yourhrm.payroll.internal.domain.calc.CalcInput.ContractAllowance;
@@ -55,9 +57,26 @@ public class SimulationService {
      * @param attendance      replaces the Attendance Result when given
      * @param inputs          added to the period's variable inputs
      * @param ignoreTimesheet calculate as if attended in full (no Attendance Result)
+     * @param asAdditionalPayment true: a payment on top of the approved runs of the tax month, so their income, SI and
+     *                        PIT are combined (BR-PAY-052); false (default): the simulation stands in for the period's
+     *                        REGULAR run, which is then left out of the month-cumulative base (FE-BUG-024)
      */
     public record Request(UUID employmentId, UUID payPeriodId, SalaryOverride salary,
-            List<AttendanceOverride> attendance, List<VariableInput> inputs, Boolean ignoreTimesheet) {
+            List<AttendanceOverride> attendance, List<VariableInput> inputs, Boolean ignoreTimesheet,
+            Boolean asAdditionalPayment) {
+
+        public Request(UUID employmentId, UUID payPeriodId, SalaryOverride salary,
+                List<AttendanceOverride> attendance, List<VariableInput> inputs, Boolean ignoreTimesheet) {
+            this(employmentId, payPeriodId, salary, attendance, inputs, ignoreTimesheet, null);
+        }
+    }
+
+    /**
+     * What earlier payments of the tax month brought into the PIT of the simulation (BR-PAY-052): their taxable
+     * income, employee insurance, other deductions and PIT withheld; {@code runs} = 0 when nothing was combined.
+     */
+    public record PriorView(LocalDate taxMonth, boolean asAdditionalPayment, BigDecimal taxableIncome,
+            BigDecimal employeeInsurance, BigDecimal otherDeductions, BigDecimal pitWithheld, int runs) {
     }
 
     public record PeriodView(UUID id, UUID payGroupId, LocalDate periodMonth, LocalDate periodStart,
@@ -70,7 +89,7 @@ public class SimulationService {
     }
 
     public record SimulationView(UUID employmentId, String employeeNo, String fullName, PeriodView period,
-            BigDecimal stdDays, BigDecimal stdHours, Sources sources, CalcResult result) {
+            BigDecimal stdDays, BigDecimal stdHours, Sources sources, PriorView prior, CalcResult result) {
     }
 
     private final ProjectionStore projections;
@@ -104,13 +123,19 @@ public class SimulationService {
                                 a.quantity(), Boolean.TRUE.equals(a.precededByDayOt())))
                         .toList(),
                 req.inputs(), Boolean.TRUE.equals(req.ignoreTimesheet()));
-        Assembled a = assembler.assemble(profile, period, overrides);
+        boolean additional = Boolean.TRUE.equals(req.asAdditionalPayment());
+        Assembled a = assembler.assemble(profile, period, overrides, additional ? PitOptions.SIMULATION
+                : PitOptions.simulationReplacing(period.id()));
         CalcResult result = calculate(a);
+        CalcInput.Pit pit = a.input().pit();
+        CalcInput.Prior p = pit == null || pit.prior() == null ? CalcInput.Prior.NONE : pit.prior();
+        PriorView prior = new PriorView(pit == null ? null : pit.taxMonth(), additional, p.taxable(), p.insurance(),
+                p.otherDeductions(), p.withheld(), p.runs());
         return new SimulationView(profile.employmentId(), profile.employeeNo(), profile.fullName(),
                 new PeriodView(period.id(), period.payGroupId(), period.periodMonth(), period.periodStart(),
                         period.periodEnd(), period.stdDayMethod().name()),
                 a.input().period().stdDays(), a.input().period().stdHours(),
-                new Sources(a.salaryRecordIds(), a.attResultId(), a.attResultVersion(), a.notes()), result);
+                new Sources(a.salaryRecordIds(), a.attResultId(), a.attResultVersion(), a.notes()), prior, result);
     }
 
     /**

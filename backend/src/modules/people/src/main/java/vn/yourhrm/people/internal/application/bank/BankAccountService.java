@@ -28,6 +28,7 @@ import vn.yourhrm.people.api.BankEvents;
 import vn.yourhrm.people.api.BankEvents.BankAccountChanged;
 import vn.yourhrm.people.api.PayeeBankAccounts;
 import vn.yourhrm.people.api.PeoplePermissions;
+import vn.yourhrm.people.internal.application.ApprovalSubjects;
 import vn.yourhrm.people.internal.application.EmployeeAccess;
 import vn.yourhrm.people.internal.application.HrMasking;
 import vn.yourhrm.people.internal.infra.HrDb;
@@ -252,6 +253,20 @@ public class BankAccountService implements PayeeBankAccounts {
                 .toList();
     }
 
+    /** {@link PayeeBankAccounts}: persons with an ACTIVE account valid on {@code asOf} ({@code valid_to} exclusive). */
+    @Override
+    @HrTransactional(readOnly = true)
+    public java.util.Set<UUID> personsWithActiveAccount(java.util.Collection<UUID> personIds, LocalDate asOf) {
+        if (personIds == null || personIds.isEmpty()) {
+            return java.util.Set.of();
+        }
+        return new java.util.HashSet<>(db.jdbc().sql("""
+                        select distinct person_id from hr.bank_account
+                         where tenant_id = :t and person_id in (:p) and status = 'ACTIVE'
+                           and valid_from <= :d and (valid_to is null or valid_to > :d)""")
+                .param("t", tenant()).param("p", personIds).param("d", asOf).query(UUID.class).list());
+    }
+
     /**
      * Applies the outcome of a {@code hr.BANK_ACCOUNT_CHANGE} approval (workflow listener). Idempotent.
      *
@@ -327,6 +342,7 @@ public class BankAccountService implements PayeeBankAccounts {
         summary.put("splitType", a.splitType());
         summary.put("validFrom", a.validFrom().toString());
         summary.put("channel", ess ? "ESS" : "HR");
+        ApprovalSubjects.ofPerson(db, summary, personId); // FE-BUG-009: whose account it is
         workflow.start(new StartRequest(BankCatalogues.PROCESS_BANK_ACCOUNT_CHANGE, BankCatalogues.SUBJECT_TYPE,
                 accountId, 0, "bank-account:" + accountId, null, personId, org.map(o -> o[0]).orElse(null),
                 org.map(o -> o[1]).orElse(null), org.map(o -> o[2]).orElse(null), null, summary,

@@ -6,7 +6,7 @@ import { ConfirmButton, DataTable, PageHeader, useFeedback, usePaging } from '@/
 import { formatDateTime } from '@/shared/format';
 import { CHANNELS, DELIVERY_STATUSES, type Channel, type DeliveryItem, type DeliveryStatus } from './api';
 import { useDeliveries, useResendDelivery } from './queries';
-import { DeliveryStatusTag, channelLabel } from './widgets';
+import { DeliveryStatusTag, EventName, channelLabel } from './widgets';
 import { NOTIFICATIONS_NS } from './i18n';
 
 /** Statuses `NotificationService.resend` accepts: failed, bounced, or never left. */
@@ -85,7 +85,7 @@ export function DeliveriesPage() {
           {
             title: t('deliveries.field.eventCode'),
             dataIndex: 'eventCode',
-            render: (code: string) => <Typography.Text style={{ fontFamily: 'monospace' }}>{code}</Typography.Text>,
+            render: (code: string) => <EventName code={code} />,
           },
           {
             title: t('deliveries.field.channel'),

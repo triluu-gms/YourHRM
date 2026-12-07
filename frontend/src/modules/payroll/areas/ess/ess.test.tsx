@@ -55,7 +55,8 @@ describe('MyPayslipsPage', () => {
       employments,
       http.get(`${API}/payroll/payslips/ess`, ({ request }) => {
         listUrl = new URL(request.url);
-        return HttpResponse.json([payslip]);
+        // the list has no content, only its totals (FE-BUG-018)
+        return HttpResponse.json([{ ...payslip, content: null, grossAmount: 20000000, netAmount: 17100000 }]);
       }),
       http.get(`${API}/payroll/payslips/ess/preference`, () => HttpResponse.json({ employmentId: E1, passwordSet: false, channel: 'EMAIL_PDF' })),
       http.get(`${API}/payroll/payslips/ess/${S1}`, () => HttpResponse.json(payslip)),
@@ -66,6 +67,8 @@ describe('MyPayslipsPage', () => {
     renderPage(<MyPayslipsPage />);
     expect(await screen.findByRole('button', { name: '11/2026' })).toBeInTheDocument();
     expect(listUrl?.searchParams.get('employmentId')).toBe(E1);
+    expect(screen.getByText('17.100.000')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Note' })).toBeInTheDocument();
     expect(screen.getByText(/default password of the company/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /PDF/ }));
     await waitFor(() => expect(opened).toEqual(['https://files.test/p.pdf']));

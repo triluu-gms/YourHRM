@@ -83,7 +83,7 @@ public class CalcInputAssembler {
     /** An assembled input and what it was built from. */
     public record Assembled(CalcInput input, UUID legalEntityId, UUID attResultId, Integer attResultVersion,
             List<UUID> salaryRecordIds, List<String> notes, Map<String, RunSnapshot.FormulaRef> formulas,
-            List<UUID> variableInputIds, boolean insuranceKnown) {
+            List<UUID> variableInputIds, boolean insuranceKnown, UUID costCentreId) {
     }
 
     /**
@@ -111,9 +111,21 @@ public class CalcInputAssembler {
      * How the run places its PIT (BR-PAY-052): the tax month is the pay date's month (PAYMENT_MONTH, default) or the
      * period month (ACCRUAL_MONTH); {@code runId} is left out of the month-cumulative base of earlier runs.
      */
-    public record PitOptions(String monthMode, UUID runId) {
+    public record PitOptions(String monthMode, UUID runId, UUID replacesRegularOfPeriodId) {
 
         public static final PitOptions SIMULATION = new PitOptions("PAYMENT_MONTH", null);
+
+        public PitOptions(String monthMode, UUID runId) {
+            this(monthMode, runId, null);
+        }
+
+        /**
+         * A simulation standing in for the REGULAR run of {@code payPeriodId} (FE-BUG-024): that run's frozen PIT rows
+         * are left out of the month-cumulative base, so the employee is not counted twice.
+         */
+        public static PitOptions simulationReplacing(UUID payPeriodId) {
+            return new PitOptions("PAYMENT_MONTH", null, payPeriodId);
+        }
 
         LocalDate taxMonth(PeriodRow period) {
             LocalDate m = "ACCRUAL_MONTH".equals(monthMode) || period.payDate() == null ? period.periodMonth()
@@ -391,8 +403,10 @@ public class CalcInputAssembler {
                 in = in.withInterruptions(interruptions);
             }
         }
+        // FE-BUG-029: the primary assignment's default cost centre at the period end (GL export, BR-PAY-114 P1)
+        UUID costCentre = snap.map(EmployeeSnapshot::primaryAssignment).map(x -> x.costCentreId()).orElse(null);
         return new Assembled(in, le, resultId, resultVersion, salaryIds, notes, formulaRefs, inputIds,
-                insuranceKnown);
+                insuranceKnown, costCentre);
     }
 
     // ------------------------------------------------------------------------------------------ parts
@@ -451,7 +465,8 @@ public class CalcInputAssembler {
     private CalcInput.Pit pitContext(ProfileRow profile, Optional<EmployeeSnapshot> snap, LocalDate taxMonth,
             LocalDate taxMonthEnd, PitOptions po, List<String> notes) {
         UUID emp = profile.employmentId();
-        CalcInput.Prior prior = pit.prior(emp, profile.legalEntityId(), taxMonth, po.runId());
+        CalcInput.Prior prior = pit.prior(emp, profile.legalEntityId(), taxMonth, po.runId(),
+                po.replacesRegularOfPeriodId());
         int[] claims = pit.familyClaims(profile.personId(), taxMonth, taxMonthEnd, taxMonthEnd);
         int employments = Math.max(claims[0], 1);
         int familyClaims = claims[1];

@@ -3,7 +3,9 @@ package vn.yourhrm.people.api;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import vn.yourhrm.people.api.SalaryEvents.Allowance;
@@ -84,4 +86,23 @@ public interface EmployeeDirectory {
 
     /** Largest page of {@link #snapshots}. */
     int MAX_BATCH = 2000;
+
+    /** Employee number and (masked) full name of an employment, for display next to an id. */
+    record EmployeeLabel(UUID employmentId, UUID personId, String employeeNo, String fullName) {
+    }
+
+    /**
+     * Display labels of the employments, by employment id, in one query: the same {@code hr.employee.view} scope and
+     * masking as {@link #snapshot} (an employment outside the scope is left out), no salary and no P3 value. For
+     * screens of other modules that hold only ids (FE-BUG-005/006). At most {@link #MAX_BATCH} ids.
+     */
+    Map<UUID, EmployeeLabel> labels(Collection<UUID> employmentIds, LocalDate asOf);
+
+    /**
+     * Employee number and full name of the employment an approval request is about, for the request summary only
+     * (FE-BUG-009, US-CORE-059): the approver must see whose request it is, and the requester (often the employee in
+     * ESS) need not have {@code hr.employee.view}. Not scoped by the caller; P1 display data only, the same keys
+     * People's own approval summaries carry. Empty when the employment is unknown.
+     */
+    Optional<EmployeeLabel> approvalSubject(UUID employmentId);
 }

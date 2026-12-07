@@ -11,7 +11,11 @@
     "empty": "Kỳ chạy này chưa có bút toán: bấm \"Tạo bút toán\".",
     "exportedHint": "Bút toán của kỳ chạy này đã được xuất: không thể tạo lại."
   },
-  "tab": { "mappings": "Ánh xạ", "unmapped": "Khoản chưa ánh xạ", "preview": "Xem trước bút toán" },
+  "tab": {
+    "mappings": "Ánh xạ",
+    "unmapped": "Khoản chưa ánh xạ",
+    "preview": "Xem trước bút toán"
+  },
   "mapping": {
     "create": "Thêm ánh xạ",
     "createTitle": "Ánh xạ tài khoản mới",
@@ -51,11 +55,33 @@
     "balanced": "Cân",
     "unbalanced": "Không cân"
   },
-  "journalStatus": { "GENERATED": "Đã tạo", "EXPORTED": "Đã xuất", "CANCELLED": "Đã hủy" },
-  "costCategory": { "ANY": "Mọi loại", "DIRECT": "Nhân công trực tiếp (622)", "PRODUCTION_OVERHEAD": "Chi phí sản xuất chung (627)", "SELLING": "Chi phí bán hàng (641)", "ADMIN": "Chi phí quản lý (642)" },
-  "chart": { "TT200": "Thông tư 200", "TT133": "Thông tư 133", "OTHER": "Khác" },
-  "segment": { "cost_centre": "Trung tâm chi phí ghi vào", "org_unit": "Đơn vị tổ chức ghi vào" },
-  "side": { "DEBIT": "Dòng Nợ", "CREDIT": "Dòng Có", "BOTH": "Cả hai dòng", "NONE": "Không ghi" },
+  "journalStatus": {
+    "GENERATED": "Đã tạo",
+    "EXPORTED": "Đã xuất",
+    "CANCELLED": "Đã hủy"
+  },
+  "costCategory": {
+    "ANY": "Mọi loại",
+    "DIRECT": "Nhân công trực tiếp (622)",
+    "PRODUCTION_OVERHEAD": "Chi phí sản xuất chung (627)",
+    "SELLING": "Chi phí bán hàng (641)",
+    "ADMIN": "Chi phí quản lý (642)"
+  },
+  "chart": {
+    "TT200": "Thông tư 200",
+    "TT133": "Thông tư 133",
+    "OTHER": "Khác"
+  },
+  "segment": {
+    "cost_centre": "Trung tâm chi phí ghi vào",
+    "org_unit": "Đơn vị tổ chức ghi vào"
+  },
+  "side": {
+    "DEBIT": "Dòng Nợ",
+    "CREDIT": "Dòng Có",
+    "BOTH": "Cả hai dòng",
+    "NONE": "Không ghi"
+  },
   "kind": {
     "EARNING": "Thu nhập",
     "ALLOWANCE": "Phụ cấp",
@@ -90,5 +116,41 @@
     "orgUnit": "Đơn vị",
     "debit": "Nợ",
     "credit": "Có"
+  },
+  "systemComponent": {
+    "BASE_SALARY": "Lương cơ bản theo ngày công",
+    "LEAVE_PAY": "Lương ngày nghỉ phép, lễ",
+    "OT_PAY": "Tiền làm thêm giờ",
+    "NIGHT_PAY": "Phụ cấp làm đêm",
+    "UNPAID_DEDUCTION": "Giảm trừ ngày không lương, vắng",
+    "SI_LEAVE_DAYS": "Ngày nghỉ hưởng BHXH (BHXH chi trả)",
+    "SI_EE": "BHXH người lao động",
+    "HI_EE": "BHYT người lao động",
+    "UI_EE": "BHTN người lao động",
+    "SI_ER": "BHXH người sử dụng lao động",
+    "HI_ER": "BHYT người sử dụng lao động",
+    "UI_ER": "BHTN người sử dụng lao động",
+    "OA_OD_ER": "BH tai nạn lao động, bệnh nghề nghiệp",
+    "TU_EE": "Đoàn phí công đoàn",
+    "TU_ER": "Kinh phí công đoàn",
+    "PIT": "Thuế TNCN",
+    "PIT_EMPLOYER_BORNE": "Thuế TNCN người sử dụng lao động chịu",
+    "NET_PAY": "Thực lĩnh",
+    "LOAN_RECOVERY": "Thu hồi khoản vay",
+    "ADVANCE_RECOVERY": "Thu hồi tạm ứng",
+    "NET_ROUNDING": "Làm tròn thực lĩnh",
+    "SUSPENSION_UNPAID": "Tạm hoãn hợp đồng lao động",
+    "WAGE_PROTECTION": "Bảo đảm tiền lương khi chuyển làm công việc khác",
+    "PIT_FINALISATION": "Quyết toán thuế TNCN",
+    "LEAVE_PAYOUT": "Thanh toán ngày phép chưa nghỉ",
+    "LEAVE_RECOVERY": "Thu hồi ngày phép nghỉ trước",
+    "NOTICE_PAY": "Tiền lương những ngày không báo trước (NSDLĐ trả)",
+    "NOTICE_PENALTY": "Bồi thường vi phạm thời hạn báo trước",
+    "SEVERANCE_PAY": "Trợ cấp thôi việc",
+    "JOB_LOSS_PAY": "Trợ cấp mất việc làm",
+    "TRAINING_REFUND": "Hoàn trả chi phí đào tạo",
+    "SETTLEMENT_DAMAGE": "Bồi thường thiệt hại",
+    "SETTLEMENT_OTHER_DEDUCTION": "Khấu trừ khác khi nghỉ việc",
+    "SETTLEMENT_OTHER_EARNING": "Khoản thu nhập khác khi nghỉ việc"
   }
 }

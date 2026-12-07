@@ -252,6 +252,14 @@ class PeriodCloseIT extends IntegrationTest {
                 .allSatisfy(l -> assertThat((BigDecimal) l.get("period_quantity")).isEqualByComparingTo("26"));
         assertThat(ADMIN.queryForObject("select line_count from att.attendance_result where id = ?", Integer.class,
                 r1)).isEqualTo(l1.size());
+        // FE-BUG-005: result lines keep their own fields unwrapped next to the employee label; this world has no
+        // People record of the employment, so the label is simply absent (LeaveIT covers a labelled employment)
+        mvc.perform(get(BASE + "/attendance-results/" + r1 + "/lines").with(as(w.admin())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].employmentId").value(w.emp().toString()))
+                .andExpect(jsonPath("$[0].employeeNo").doesNotExist())
+                .andExpect(jsonPath("$[0].category").isNotEmpty())
+                .andExpect(jsonPath("$[0].row").doesNotExist());
         assertThat(events(w, "att.AttendancePeriodClosed")).singleElement()
                 .satisfies(e -> assertThat(e).contains("\"cause\": \"CLOSE\"", "\"resultVersion\": 1"));
 

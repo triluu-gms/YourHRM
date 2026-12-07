@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ISODate, UUID } from '@/shared/api';
-import { overtimeApi, type CreateOvertimeRequest, type RangeParams } from './api';
+import { overtimeApi, type ConsentMethod, type CreateOvertimeRequest, type RangeParams } from './api';
 
 /** Everything of this area hangs under `['att', 'overtime']` so one invalidation refreshes every view. */
 export const overtimeKeys = {
@@ -56,7 +56,7 @@ export function useCreateOvertime() {
 export function useOvertimeActions(id: UUID) {
   const invalidate = useInvalidate();
   return {
-    consent: useMutation({ mutationFn: () => overtimeApi.consent(id), onSuccess: invalidate }),
+    consent: useMutation({ mutationFn: (consentMethod?: ConsentMethod | null) => overtimeApi.consent(id, consentMethod), onSuccess: invalidate }),
     submit: useMutation({ mutationFn: (capOverrideReason?: string | null) => overtimeApi.submit(id, capOverrideReason), onSuccess: invalidate }),
     cancel: useMutation({ mutationFn: (reason?: string | null) => overtimeApi.cancel(id, reason), onSuccess: invalidate }),
   };

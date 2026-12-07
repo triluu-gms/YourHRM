@@ -53,6 +53,7 @@ import vn.yourhrm.payroll.internal.infra.paygroup.PayGroupStore.PeriodRow;
 import vn.yourhrm.payroll.internal.infra.pit.PitFinalisationStore;
 import vn.yourhrm.payroll.internal.infra.run.RunStore;
 import vn.yourhrm.payroll.internal.infra.run.RunStore.RunRow;
+import vn.yourhrm.people.api.PayeeBankAccounts;
 import vn.yourhrm.people.api.StatutoryIdentities;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
 import vn.yourhrm.shared.auth.api.AuthorizationTarget;
@@ -108,6 +109,7 @@ public class RunCalculator {
     private final RunSettings settings;
     private final AuthorizationService authz;
     private final ObjectProvider<StatutoryIdentities> identities;
+    private final ObjectProvider<PayeeBankAccounts> payees;
     private final TransactionTemplate tx;
     private final RetroPay retroPay;
     private final SettlementPay settlementPay;
@@ -117,9 +119,11 @@ public class RunCalculator {
     RunCalculator(RunStore store, PayGroupStore groups, ProjectionStore projections, CalcInputAssembler assembler,
             RunConfigSnapshotService configs, PitLedgerService pitLedger, PitFinalisationStore finalisations,
             RunSupport support, RunSettings settings, AuthorizationService authz,
-            ObjectProvider<StatutoryIdentities> identities, RetroPay retroPay, SettlementPay settlementPay,
+            ObjectProvider<StatutoryIdentities> identities, ObjectProvider<PayeeBankAccounts> payees,
+            RetroPay retroPay, SettlementPay settlementPay,
             vn.yourhrm.payroll.internal.application.retro.RetroService retroDetection,
             @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager) {
+        this.payees = payees;
         this.retroPay = retroPay;
         this.settlementPay = settlementPay;
         this.retroDetection = retroDetection;
@@ -339,6 +343,7 @@ public class RunCalculator {
                 header.put("attResultVersion", a.attResultVersion());
                 header.put("variableInputIds", a.variableInputIds());
                 header.put("insuranceKnown", a.insuranceKnown());
+                header.put("costCentreId", a.costCentreId());
                 header.put("notes", a.notes());
                 sources.put("salary_records", a.salaryRecordIds());
                 sources.put("attendance", a.attResultId() == null ? List.of()
@@ -394,7 +399,8 @@ public class RunCalculator {
 
         Set<UUID> persons = new LinkedHashSet<>();
         chunk.forEach(m -> persons.add(m.personId()));
-        Set<UUID> banked = store.personsWithBank(persons, plan.period().periodEnd());
+        Set<UUID> banked = banked(persons, run.paymentDate() != null ? run.paymentDate()
+                : plan.period().periodEnd());
         Map<UUID, StatutoryIdentities.Identity> who = identities(persons, run.legalEntityId());
         Map<UUID, BigDecimal> previousNets = store.previousNets(employments, run.periodMonth());
         boolean regular = RunTypes.REGULAR.equals(run.runType());
@@ -409,6 +415,8 @@ public class RunCalculator {
             Map<String, Object> header = ev.header();
             UUID orgUnit = header.get("orgUnitId") == null ? null : UUID.fromString(header.get("orgUnitId")
                     .toString());
+            UUID costCentre = header.get("costCentreId") == null ? null
+                    : UUID.fromString(header.get("costCentreId").toString());
             List<RunChecks.Finding> findings;
             String status;
             CalcResult r = ev.result();
@@ -432,11 +440,11 @@ public class RunCalculator {
             String basis = payBasis(r, header);
             BigDecimal zero = BigDecimal.ZERO;
             RunStore.NewEmployee e = r == null
-                    ? new RunStore.NewEmployee(m.employmentId(), m.personId(), run.legalEntityId(), orgUnit, chunkNo,
-                            plan.calcSeq(), snap.id(), status, basis, zero, zero, zero, zero, zero, zero, zero, zero,
+                    ? new RunStore.NewEmployee(m.employmentId(), m.personId(), run.legalEntityId(), orgUnit, costCentre,
+                            chunkNo, plan.calcSeq(), snap.id(), status, basis, zero, zero, zero, zero, zero, zero, zero, zero,
                             findings, List.of(), null, List.of())
-                    : new RunStore.NewEmployee(m.employmentId(), m.personId(), run.legalEntityId(), orgUnit, chunkNo,
-                            plan.calcSeq(), snap.id(), status, basis, r.totals().gross(), r.totals().taxableIncome(),
+                    : new RunStore.NewEmployee(m.employmentId(), m.personId(), run.legalEntityId(), orgUnit, costCentre,
+                            chunkNo, plan.calcSeq(), snap.id(), status, basis, r.totals().gross(), r.totals().taxableIncome(),
                             r.totals().employeeInsurance(), r.totals().employerInsurance(), r.totals().pit(),
                             r.totals().deductions(), r.totals().net(),
                             r.totals().gross().add(r.totals().employerInsurance()), findings, r.contributions(),
@@ -496,6 +504,19 @@ public class RunCalculator {
         store.calculated(run.id());
         support.published(store.run(run.id(), false).orElseThrow(), RunLifecycle.CALCULATED, RunLifecycle.DRAFT,
                 null);
+    }
+
+    /**
+     * Persons with an ACTIVE salary account on the payment date (BANK_MISSING, BR-PAY-074), read from People like
+     * the bank file does ({@link PayeeBankAccounts}), so the check and the file agree (FE-BUG-003). The local
+     * projection is only the fallback when People is not deployed.
+     */
+    private Set<UUID> banked(Set<UUID> persons, LocalDate asOf) {
+        PayeeBankAccounts people = payees.getIfAvailable();
+        if (people == null || persons.isEmpty()) {
+            return store.personsWithBank(persons, asOf);
+        }
+        return people.personsWithActiveAccount(persons, asOf);
     }
 
     private Map<UUID, StatutoryIdentities.Identity> identities(Set<UUID> persons, UUID legalEntityId) {

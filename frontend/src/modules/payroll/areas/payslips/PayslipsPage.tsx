@@ -130,7 +130,7 @@ function PayslipList({ runId }: { runId: UUID }) {
           { title: t('field.publishAt'), key: 'pub', render: (_, p) => formatDateTime(p.publishedAt ?? p.publishAt ?? null) },
           { title: t('field.firstViewedAt'), dataIndex: 'firstViewedAt', render: (v?: string | null) => formatDateTime(v ?? null) },
           { title: t('field.needsPrint'), dataIndex: 'needsPrint', render: (v: boolean) => <Flag on={v} /> },
-          { title: t('field.net'), key: 'net', align: 'right', render: (_, p) => (p.content ? formatMoney(p.content.totals.net) : '') },
+          { title: t('field.net'), key: 'net', align: 'right', render: (_, p) => formatMoney(p.netAmount ?? p.content?.totals.net ?? null) },
         ]}
       />
       {open ? <PayslipDrawer id={open} onClose={() => setOpen(null)} /> : null}

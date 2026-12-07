@@ -213,7 +213,11 @@ describe('RunDetailPage', () => {
       http.get(`${API}/payroll/runs/${R1}/employees/${E1}`, () =>
         HttpResponse.json({
           employee,
-          lines: [{ componentCode: 'BASE', componentName: 'Lương cơ bản', lineSeq: 1, amount: 20000000, quantity: 26, rate: null }],
+          lines: [
+            { componentCode: 'BASE', componentName: 'Lương cơ bản', lineSeq: 1, amount: 20000000, quantity: 26, rate: null },
+            { componentCode: 'HI_EE', componentName: 'HI_EE', kind: 'EMPLOYEE_CONTRIBUTION', lineSeq: 2, amount: 675000, quantity: 45000000, rate: 1.5 },
+            { componentCode: 'UNPAID_DEDUCTION', componentName: 'Nghỉ không lương', kind: 'INFORMATION', lineSeq: 3, amount: 1304348, quantity: 1, rate: 1304347.826087 },
+          ],
           contributions: [{ type: 'BHXH', basis: 20000000, employee: 1600000, employer: 3500000, status: 'CONTRIBUTING' }],
           sources: {},
         }),
@@ -226,6 +230,41 @@ describe('RunDetailPage', () => {
     const drawer = await screen.findByRole('dialog');
     expect(await within(drawer).findByText('Lương cơ bản')).toBeInTheDocument();
     expect(within(drawer).getByText('BHXH')).toBeInTheDocument();
+    // FE-BUG-004: a percentage keeps its decimals, a unit price stays money; FE-BUG-030: information line marked
+    expect(within(drawer).getByText(/^1,5\s%$/)).toBeInTheDocument();
+    expect(within(drawer).getAllByText('1.304.348').length).toBeGreaterThanOrEqual(2);
+    expect(within(drawer).getByText('Info only, not added')).toBeInTheDocument();
+    // FE-BUG-032: a money-valued quantity (the SI basis) is grouped like the payslip
+    expect(within(drawer).getByText('45.000.000')).toBeInTheDocument();
+    expect(within(drawer).queryByText('45000000')).not.toBeInTheDocument();
+  });
+
+  it('shows run exceptions in the UI language with the BLOCK / WARN levels (FE-BUG-010)', async () => {
+    server.use(
+      ...detail(run),
+      http.get(`${API}/payroll/runs/${R1}/exceptions`, () =>
+        HttpResponse.json({
+          runId: R1,
+          status: 'CALCULATED',
+          blocking: true,
+          run: [{ code: 'INPUTS_CHANGED', severity: 'BLOCK', message: 'Inputs changed' }],
+          employees: [
+            { employmentId: E1, employeeNo: 'NV001', fullName: 'An', code: 'BANK_MISSING', severity: 'WARN', message: 'No bank account is known for the employee' },
+            { employmentId: E1, employeeNo: 'NV001', fullName: 'An', code: 'NET_BELOW_PCT', severity: 'WARN', message: 'The net pay is below 60% of the gross' },
+          ],
+          byCode: { BANK_MISSING: 1, NET_BELOW_PCT: 1, INPUTS_CHANGED: 1 },
+        }),
+      ),
+    );
+    await changeLanguage('vi');
+    const user = userEvent.setup();
+    renderPage(<RunDetailPage runId={R1} />);
+    await user.click(await screen.findByRole('tab', { name: 'Ngoại lệ' }));
+    expect(await screen.findByText('Nhân viên chưa có tài khoản ngân hàng nhận lương còn hiệu lực.')).toBeInTheDocument();
+    expect(screen.getByText('Thực lĩnh thấp hơn 60% tổng thu nhập.')).toBeInTheDocument();
+    expect(screen.queryByText(/No bank account/)).not.toBeInTheDocument();
+    expect(screen.getAllByText('Cảnh báo').length).toBe(2);
+    expect(screen.getByText('Chặn')).toBeInTheDocument();
   });
 
   it('offers only the pay and unlock actions on an approved run, per permission', async () => {
@@ -257,12 +296,17 @@ describe('SimulationPage', () => {
           stdDays: 26,
           result: {
             segments: [],
-            lines: [{ code: 'BASE', name: 'Lương cơ bản', amount: 20000000 }],
+            lines: [
+              { code: 'BASE', name: 'Lương cơ bản', amount: 20000000 },
+              { code: 'SI_EE', name: 'BHXH người lao động', kind: 'EMPLOYEE_CONTRIBUTION', quantity: 4960000, rate: 8, amount: 396800 },
+              { code: 'PIT', name: 'Thuế TNCN', kind: 'TAX', quantity: 34733200, amount: 800000 },
+            ],
             totals: { gross: 20000000, employeeInsurance: 2100000, pit: 800000, net: 17123456 },
-            contributions: [],
+            contributions: [{ type: 'HI', status: 'CONTRIBUTE', basis: 4960000, eeRatePct: 1.5, erRatePct: 3, employee: 74400, employer: 148800 }],
             exceptions: [],
             pit: null,
           },
+          prior: { taxMonth: `${year}-12-01`, asAdditionalPayment: true, taxableIncome: 62000000, employeeInsurance: 5566800, pitWithheld: 2650800, runs: 1 },
         });
       }),
     );
@@ -276,8 +320,20 @@ describe('SimulationPage', () => {
     await user.click(screen.getByLabelText('Pay period'));
     await pickOption(`11/${year} (01/11/${year} – 30/11/${year})`, user);
     await user.click(screen.getByLabelText('Ignore the timesheet'));
+    await user.click(screen.getByLabelText('Simulate as an additional payment of the tax month'));
     await user.click(screen.getByRole('button', { name: /Simulate/ }));
-    await waitFor(() => expect(body).toMatchObject({ employmentId: E1, payPeriodId: PER, ignoreTimesheet: true, salary: null, attendance: [], inputs: [] }));
+    await waitFor(() =>
+      expect(body).toMatchObject({ employmentId: E1, payPeriodId: PER, ignoreTimesheet: true, asAdditionalPayment: true, salary: null, attendance: [], inputs: [] }),
+    );
     expect(await screen.findByText(/17[.,]123[.,]456/)).toBeInTheDocument();
+    // FE-BUG-032: money-valued quantities are formatted; FE-BUG-035: rates keep their decimals
+    expect(screen.getAllByText('4.960.000').length).toBeGreaterThanOrEqual(2); // line quantity and contribution basis
+    expect(screen.getByText('34.733.200')).toBeInTheDocument();
+    expect(screen.getByText('1,5 % / 3 %')).toBeInTheDocument();
+    // FE-BUG-024: what the earlier payments of the tax month brought in is shown apart
+    const prior = screen.getByTestId('sim-prior');
+    expect(prior).toHaveTextContent('Already paid in the tax month');
+    expect(prior).toHaveTextContent(`12/${year}`);
+    expect(prior).toHaveTextContent('2.650.800');
   });
 });

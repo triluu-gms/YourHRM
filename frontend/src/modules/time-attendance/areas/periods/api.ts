@@ -119,6 +119,9 @@ export interface AttendanceResult {
 /** `AttendanceResults.Line` (BRD §7.3); retro lines carry the original period / result / segment, signed quantity. */
 export interface ResultLine {
   employmentId: UUID;
+  /** From People's directory in the caller's scope (FE-BUG-005); absent outside it. */
+  employeeNo?: string | null;
+  employeeName?: string | null;
   assignmentKey?: UUID | null;
   segmentFrom: ISODate;
   segmentTo: ISODate;

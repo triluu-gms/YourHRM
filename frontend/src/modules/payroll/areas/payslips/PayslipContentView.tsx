@@ -1,6 +1,6 @@
 import { Card, Col, Descriptions, Empty, Row, Statistic, Table, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
-import { formatDate, formatMoney, formatNumber, localizedName } from '@/shared/format';
+import { formatDate, formatMoney, formatNumber, formatRate, localizedName } from '@/shared/format';
 import { PAY_NS, runMonth } from '../../common';
 import type { PayslipContent, PayslipLine } from './api';
 import { PAYSLIPS_NS } from './i18n';
@@ -71,7 +71,7 @@ export function PayslipContentView({ content }: { content: PayslipContent | null
                 ),
               },
               { title: t('field.quantity'), dataIndex: 'quantity', align: 'right', width: 110, render: (v?: number | null) => (v == null ? '' : formatNumber(v)) },
-              { title: t('field.rate'), dataIndex: 'rate', align: 'right', width: 150, render: (v?: number | null) => money(v, ccy) },
+              { title: t('field.rate'), dataIndex: 'rate', align: 'right', width: 150, render: (_, l) => formatRate(l, ccy) },
               { title: t('field.amount'), dataIndex: 'amount', align: 'right', width: 160, render: (v: number) => money(v, ccy) },
             ]}
             summary={() => (
@@ -107,13 +107,27 @@ export function PayslipContentView({ content }: { content: PayslipContent | null
         />
       ) : null}
       {content.leave.length > 0 ? (
-        <Descriptions
-          size="small"
-          title={t('content.leave')}
-          column={{ xs: 1, md: 3 }}
-          style={{ marginBottom: 12 }}
-          items={content.leave.map((l) => ({ key: `${l.leaveTypeCode}-${l.leaveYear}`, label: `${l.leaveTypeCode} (${l.leaveYear})`, children: formatNumber(l.remaining) }))}
-        />
+        <>
+          <Descriptions
+            size="small"
+            title={t('content.leave')}
+            column={{ xs: 1, md: 3 }}
+            style={{ marginBottom: 12 }}
+            items={content.leave.map((l) => ({
+              key: `${l.leaveTypeCode}-${l.leaveYear}`,
+              label: t('content.leaveYear', {
+                name:
+                  localizedName(l, i18n.language) ||
+                  t(`content.leaveType.${l.leaveTypeCode}`, { defaultValue: l.leaveTypeCode }),
+                year: l.leaveYear,
+              }),
+              children: formatNumber(l.remaining),
+            }))}
+          />
+          <Typography.Paragraph type="secondary" style={{ marginTop: -8 }}>
+            {t('content.leaveHint')}
+          </Typography.Paragraph>
+        </>
       ) : null}
       {content.loans.length > 0 ? (
         <>

@@ -63,7 +63,10 @@
       "SPOUSE": "Spouse",
       "PARENT": "Parent",
       "OTHER_SUPPORTED": "Other person supported"
-    }
+    },
+    "toRequired": "Choose the last deduction month (child under 18).",
+    "toMonthChildHint": "Suggested: the month the child turns 18.",
+    "evidenceRequired": "Choose at least one evidence document."
   },
   "bank": {
     "title": "Salary bank accounts",
@@ -134,6 +137,21 @@
     "split-exceeds-100": "Percentage splits exceed 100%.",
     "unknown-bank": "Unknown bank.",
     "unknown-branch": "Unknown branch.",
-    "version-required": "Reload the record and retry."
+    "version-required": "Reload the record and retry.",
+    "violation-already-claimed": "The family member is already registered (or pending) as a dependant in this period.",
+    "violation-before-birth": "The claim starts before the child's birth.",
+    "violation-birth-date-required": "The child's birth date is required.",
+    "violation-child-over-age": "The child is over the age limit in {month}; register as student or disabled if applicable.",
+    "violation-claimed-by-another-taxpayer": "This person is already claimed as a dependant by another taxpayer in this period.",
+    "violation-deceased": "A deceased family member cannot be registered as a dependant.",
+    "violation-employment-not-live": "The claiming employment is not live.",
+    "violation-end-month-required": "A child under the age limit is a dependant until {month} at the latest; give that end month.",
+    "violation-income-status-required": "The family member's income status is not recorded.",
+    "violation-invalid-months": "The end month lies before the first month.",
+    "violation-invalid-reason": "The dependant reason is not valid.",
+    "violation-not-disabled": "The family member is not recorded as disabled.",
+    "violation-not-primary-employment": "This employment is not the PIT primary employment in {month}.",
+    "violation-primary-employment-required": "The employee has several employments and no PIT primary employment ({month}).",
+    "violation-relationship-not-eligible": "The relationship does not allow the chosen dependant reason ({month})."
   }
 }

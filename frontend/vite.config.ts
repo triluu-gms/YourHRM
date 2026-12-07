@@ -25,7 +25,12 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },
-    server: { port: 5173, strictPort: true },
+    server: {
+      port: 8081,
+      strictPort: true,
+      // Transform the whole module graph (~450 files) at start-up, not on the browser's first request.
+      warmup: { clientFiles: ['./src/main.tsx'] },
+    },
     build: {
       sourcemap: true,
       rollupOptions: {

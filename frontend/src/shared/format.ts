@@ -31,6 +31,41 @@ export function formatMoney(value: number | string | null | undefined, currency 
   return new Intl.NumberFormat('vi-VN', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n);
 }
 
+/**
+ * A pay line's rate is either a unit price (quantity × rate = amount, e.g. a daily rate) or a percentage of a basis
+ * (quantity × rate / 100 = amount, e.g. 1.5 % health insurance on the SI basis). Contribution kinds are percentages
+ * outright; otherwise the line's own arithmetic decides.
+ */
+export function isPercentRate(line: {
+  quantity?: number | null;
+  rate?: number | null;
+  amount?: number | null;
+  kind?: string | null;
+}): boolean {
+  if (line.kind === 'EMPLOYEE_CONTRIBUTION' || line.kind === 'EMPLOYER_CONTRIBUTION') return true;
+  const { quantity, rate, amount } = line;
+  if (quantity == null || rate == null || amount == null || amount === 0) return false;
+  const tolerance = Math.max(1, Math.abs(amount) * 0.001);
+  const asPrice = Math.abs(quantity * rate - amount) <= tolerance;
+  const asPercent = Math.abs((quantity * rate) / 100 - amount) <= tolerance;
+  return asPercent && !asPrice;
+}
+
+/** Formats a percentage keeping its decimals (1,5 %; 0,5 %; 17 %). */
+export function formatPercent(value: number | null | undefined): string {
+  if (value === null || value === undefined) return '';
+  return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 4 }).format(value)} %`;
+}
+
+/** Rate column of a pay line: a percentage with its decimals, or a unit price as money. */
+export function formatRate(
+  line: { quantity?: number | null; rate?: number | null; amount?: number | null; kind?: string | null },
+  currency = 'VND',
+): string {
+  if (line.rate === null || line.rate === undefined) return '';
+  return isPercentRate(line) ? formatPercent(line.rate) : formatMoney(line.rate, currency);
+}
+
 export function formatNumber(value: number | null | undefined): string {
   if (value === null || value === undefined) return '';
   return new Intl.NumberFormat('vi-VN').format(value);

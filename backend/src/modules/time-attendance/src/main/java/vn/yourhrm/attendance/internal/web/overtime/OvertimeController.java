@@ -69,8 +69,12 @@ class OvertimeController {
 
     @PostMapping("/overtime-requests/{id}/consent")
     @RequiresPermission(AttendancePermissions.OVERTIME_CONSENT)
-    public RequestView consent(@PathVariable UUID id) {
-        return overtime.consent(id);
+    public RequestView consent(@PathVariable UUID id, @RequestBody(required = false) ConsentRequest r) {
+        return overtime.consent(id, r == null ? null : r.consentMethod());
+    }
+
+    /** How the consent was given: ESS (the employee themself), PAPER or MANAGER_RECORDED; optional. */
+    public record ConsentRequest(String consentMethod) {
     }
 
     /** 422 with the blocking finding's code and every finding when the request cannot be submitted. */

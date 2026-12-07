@@ -54,9 +54,9 @@ export function MyPayslipsPage() {
             },
             { title: t('field.runType'), dataIndex: 'runType', render: (r: string) => tp(`runType.${r}`, { defaultValue: r }) },
             { title: t('field.payDate'), dataIndex: 'payDate', render: (d?: string | null) => formatDate(d ?? null) },
-            { title: t('field.net'), key: 'net', align: 'right', render: (_, p) => (p.content ? formatMoney(p.content.totals.net) : '') },
+            { title: t('field.net'), key: 'net', align: 'right', render: (_, p) => formatMoney(p.netAmount ?? p.content?.totals.net ?? null) },
             {
-              title: '',
+              title: t('field.state'),
               key: 'state',
               render: (_, p) => (p.status === 'SUPERSEDED' ? <Typography.Text type="secondary">{t('payslips.superseded')}</Typography.Text> : null),
             },

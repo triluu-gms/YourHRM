@@ -6,10 +6,10 @@ import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { DataTable, PageHeader } from '@/shared/components';
 import { DATE_FORMAT, formatDate, ISO_DATE } from '@/shared/format';
-import { ATT_NS, LegalEntitySelect } from '../../common';
+import { ATT_NS, LegalEntitySelect, PayGroupName } from '../../common';
 import { PERIOD_STATUSES, type PeriodFilter, type PeriodStatus, type PeriodView } from './api';
 import { usePeriods } from './queries';
-import { AreaStatusTag, LegalEntityName, NS, range, ShortId } from './components';
+import { AreaStatusTag, LegalEntityName, NS, range } from './components';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -84,7 +84,7 @@ export function PeriodsListPage() {
             ),
           },
           { title: t('field.legalEntity'), dataIndex: 'legalEntityId', render: (id: UUID) => <LegalEntityName id={id} /> },
-          { title: t('field.payGroup'), dataIndex: 'payGroupId', render: (id: UUID) => <ShortId id={id} /> },
+          { title: t('field.payGroup'), dataIndex: 'payGroupId', render: (id: UUID) => <PayGroupName id={id} /> },
           {
             title: t('field.status'),
             dataIndex: 'status',

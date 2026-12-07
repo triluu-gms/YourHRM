@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Select, type SelectProps } from 'antd';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { http, saveBlob, type ISODate, type ISOInstant, type UUID } from '@/shared/api';
 import { useMe } from '@/shared/auth';
@@ -88,7 +89,28 @@ export function PayerAccountSelect({ legalEntityId, ...props }: Omit<SelectProps
   const options = (q.data ?? [])
     .filter((a) => a.status === 'ACTIVE' || a.id === props.value)
     .map((a) => ({ value: a.id, label: `${a.bankShortName ?? a.bankCode} ••••${a.accountNoLast4}${a.accountName ? ` – ${a.accountName}` : ''}` }));
-  return <Select<UUID> allowClear loading={q.isLoading} options={options} {...props} />;
+  return (
+    <Select<UUID>
+      allowClear
+      loading={q.isLoading}
+      options={options}
+      notFoundContent={q.isLoading || !legalEntityId ? undefined : <NoPayerAccount legalEntityId={legalEntityId} />}
+      {...props}
+    />
+  );
+}
+
+/** FE-BUG-031: an empty payer list points to where accounts are kept (Core legal entity page, US-CORE-005). */
+function NoPayerAccount({ legalEntityId }: { legalEntityId: UUID }) {
+  const { t } = useTranslation(PAY_NS);
+  return (
+    <div style={{ padding: 8 }}>
+      <div>{t('picker.noPayerAccount')}</div>
+      <Link to="/core/legal-entities/$legalEntityId" params={{ legalEntityId }} target="_blank">
+        {t('picker.addPayerAccount')}
+      </Link>
+    </div>
+  );
 }
 
 // ------------------------------------------------------------------------------------------------ own employments

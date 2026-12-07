@@ -47,6 +47,9 @@
     "employer": "The employer also pays {amount} (insurance, union fund) on top of the salary.",
     "ytd": "Year to date {year}",
     "leave": "Leave days left",
+    "leaveHint": "Days still usable on the issue date (balance minus pending requests), as checked when requesting leave.",
+    "leaveYear": "{name} {year}",
+    "leaveType": { "ANNUAL": "Annual leave", "TOIL": "Time off in lieu" },
     "loans": "Loans and advances"
   },
   "action": {

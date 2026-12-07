@@ -108,6 +108,12 @@ public class UserAccount {
         touch(actor, now);
     }
 
+    /** The user's own UI language preference (NFR-SAAS-013): {@code vi-VN} or {@code en-US}. */
+    public void changeLocale(String locale, UUID actor, Instant now) {
+        this.locale = locale;
+        touch(actor, now);
+    }
+
     public void activate(UUID actor, Instant now) {
         this.status = UserStatus.ACTIVE;
         this.accessRevokedAt = null;

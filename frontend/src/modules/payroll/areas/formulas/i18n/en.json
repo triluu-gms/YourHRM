@@ -111,6 +111,7 @@
     "notes": "Notes",
     "missing": "Missing",
     "midPeriod": "Changes mid-period",
-    "overridden": "Overridden for the legal entity"
+    "overridden": "Overridden for the legal entity",
+    "above": "Above {from}"
   }
 }

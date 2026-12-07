@@ -36,6 +36,8 @@ const request: OvertimeRequestView = {
   version: 1,
 };
 
+const WF = '018f0000-0000-7000-8000-00000000f001';
+
 const result: OvertimeResultView = {
   id: 'r1',
   employmentId: EMP,
@@ -154,15 +156,15 @@ describe('OvertimeRequestDetailPage', () => {
     expect(within(dialog).getAllByText('Overtime exceeds the monthly cap.').length).toBeGreaterThan(0);
   });
 
-  it('records consent on a draft without consent', async () => {
-    let posted = false;
+  it('records consent on a draft without consent, with the method actually used (FE-BUG-014)', async () => {
+    let posted: unknown;
     server.use(
       ...lookups,
       http.get(`${API}/attendance/overtime-requests/${R1}`, () =>
         HttpResponse.json({ ...request, employeeConsent: false, consentMethod: null, consentAt: null }),
       ),
-      http.post(`${API}/attendance/overtime-requests/${R1}/consent`, () => {
-        posted = true;
+      http.post(`${API}/attendance/overtime-requests/${R1}/consent`, async ({ request: req }) => {
+        posted = await req.json();
         return HttpResponse.json(request);
       }),
     );
@@ -170,15 +172,20 @@ describe('OvertimeRequestDetailPage', () => {
     const user = userEvent.setup();
     renderPage(<OvertimeRequestDetailPage requestId={R1} />);
     await user.click(await screen.findByRole('button', { name: 'Record consent' }));
-    await user.click(await screen.findByRole('button', { name: 'Confirm' }));
-    await waitFor(() => expect(posted).toBe(true));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByLabelText('Employee self-service')).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Record consent' }));
+    expect(await within(dialog).findByText('Required')).toBeInTheDocument();
+    await user.click(within(dialog).getByLabelText('Signed paper form'));
+    await user.click(within(dialog).getByRole('button', { name: 'Record consent' }));
+    await waitFor(() => expect(posted).toEqual({ consentMethod: 'PAPER' }));
   });
 
   it('requires a reason to cancel an approved request', async () => {
     let body: unknown;
     server.use(
       ...lookups,
-      http.get(`${API}/attendance/overtime-requests/${R1}`, () => HttpResponse.json({ ...request, status: 'APPROVED' })),
+      http.get(`${API}/attendance/overtime-requests/${R1}`, () => HttpResponse.json({ ...request, status: 'APPROVED', workflowInstanceId: WF })),
       http.post(`${API}/attendance/overtime-requests/${R1}/cancel`, async ({ request: req }) => {
         body = await req.json();
         return HttpResponse.json({ ...request, status: 'CANCELLED' });
@@ -187,6 +194,10 @@ describe('OvertimeRequestDetailPage', () => {
     await changeLanguage('en');
     const user = userEvent.setup();
     renderPage(<OvertimeRequestDetailPage requestId={R1} />);
+    // FE-BUG-008: the approval request is a link, not its raw id
+    const link = await screen.findByRole('link', { name: 'Open the approval request' });
+    expect(link).toHaveAttribute('href', `/core/workflow/requests/${WF}`);
+    expect(screen.queryByText(WF)).not.toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'Cancel request' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Cancel request' }));

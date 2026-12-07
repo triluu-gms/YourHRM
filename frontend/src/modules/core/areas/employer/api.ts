@@ -337,6 +337,41 @@ export interface LookupItem {
 
 // ------------------------------------------------------------------------------------------------ clients
 
+// ------------------------------------------------------------------------------------------------ payer bank accounts
+
+export type BankAccountPurpose = 'SALARY' | 'SI' | 'TAX' | 'TRADE_UNION' | 'GENERAL';
+export const BANK_ACCOUNT_PURPOSES: BankAccountPurpose[] = ['SALARY', 'SI', 'TAX', 'TRADE_UNION', 'GENERAL'];
+export type BankAccountStatus = 'ACTIVE' | 'INACTIVE';
+
+/** `LegalEntityBankAccountService.AccountView` (BR-CORE-002, US-CORE-005): the number is write-only, last 4 digits. */
+export interface LegalEntityBankAccount {
+  id: UUID;
+  legalEntityId: UUID;
+  bankCode: string;
+  bankShortName?: string | null;
+  branchCode?: string | null;
+  accountNoLast4: string;
+  accountName: string;
+  currencyCode: string;
+  purpose: BankAccountPurpose;
+  isDefault: boolean;
+  status: BankAccountStatus;
+  version: number;
+}
+
+/** `LegalEntityBankAccountController.AccountRequest`; on update a null `accountNo` keeps the stored number. */
+export interface LegalEntityBankAccountRequest {
+  bankCode: string;
+  branchCode?: string | null;
+  accountNo?: string | null;
+  accountName: string;
+  currencyCode?: string | null;
+  purpose: BankAccountPurpose;
+  isDefault: boolean;
+  status?: BankAccountStatus | null;
+  version?: number;
+}
+
 export const companyGroupApi = {
   get: () => http.get<CompanyGroup>('/core/company-group'),
   logo: () => http.get<CompanyLogoView>('/core/company-group/logo'),
@@ -402,3 +437,12 @@ export const adminUnitsApi = {
   get: (code: string) => http.get<AdminUnit>(`/core/master-data/admin-units/${encodeURIComponent(code)}`),
 };
 
+
+export const legalEntityBankAccountsApi = {
+  list: (legalEntityId: UUID) =>
+    http.get<LegalEntityBankAccount[]>(`/core/legal-entities/${legalEntityId}/bank-accounts`),
+  create: (legalEntityId: UUID, body: LegalEntityBankAccountRequest) =>
+    http.post<LegalEntityBankAccount>(`/core/legal-entities/${legalEntityId}/bank-accounts`, body),
+  update: (legalEntityId: UUID, id: UUID, body: LegalEntityBankAccountRequest) =>
+    http.put<LegalEntityBankAccount>(`/core/legal-entities/${legalEntityId}/bank-accounts/${id}`, body),
+};

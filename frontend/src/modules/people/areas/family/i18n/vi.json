@@ -63,7 +63,10 @@
       "SPOUSE": "Vợ/chồng",
       "PARENT": "Cha/mẹ",
       "OTHER_SUPPORTED": "Người khác phải trực tiếp nuôi dưỡng"
-    }
+    },
+    "toRequired": "Chọn tháng giảm trừ cuối cùng (con dưới 18 tuổi).",
+    "toMonthChildHint": "Gợi ý: tháng con tròn 18 tuổi.",
+    "evidenceRequired": "Chọn ít nhất một hồ sơ chứng minh."
   },
   "bank": {
     "title": "Tài khoản nhận lương",
@@ -134,6 +137,21 @@
     "split-exceeds-100": "Tổng tỷ lệ phân chia vượt quá 100%.",
     "unknown-bank": "Ngân hàng không tồn tại.",
     "unknown-branch": "Chi nhánh không tồn tại.",
-    "version-required": "Hãy tải lại bản ghi và thử lại."
+    "version-required": "Hãy tải lại bản ghi và thử lại.",
+    "violation-already-claimed": "Thành viên đã được đăng ký (hoặc đang chờ duyệt) là người phụ thuộc trong thời gian này.",
+    "violation-before-birth": "Tháng bắt đầu giảm trừ trước ngày sinh của con.",
+    "violation-birth-date-required": "Cần ngày sinh của con.",
+    "violation-child-over-age": "Con đã quá tuổi quy định vào tháng {month}; nếu đang đi học hoặc khuyết tật, hãy chọn lý do tương ứng.",
+    "violation-claimed-by-another-taxpayer": "Người này đã là người phụ thuộc của người nộp thuế khác trong thời gian này.",
+    "violation-deceased": "Thành viên đã mất không thể đăng ký là người phụ thuộc.",
+    "violation-employment-not-live": "Quan hệ lao động đăng ký giảm trừ không còn hiệu lực.",
+    "violation-end-month-required": "Con chưa đủ tuổi chỉ là người phụ thuộc tối đa đến tháng {month}; hãy nhập tháng kết thúc.",
+    "violation-income-status-required": "Chưa ghi nhận tình trạng thu nhập của thành viên.",
+    "violation-invalid-months": "Tháng kết thúc trước tháng bắt đầu.",
+    "violation-invalid-reason": "Lý do giảm trừ không hợp lệ.",
+    "violation-not-disabled": "Thành viên chưa được ghi nhận là người khuyết tật.",
+    "violation-not-primary-employment": "Quan hệ lao động này không phải nơi giảm trừ gia cảnh trong tháng {month}.",
+    "violation-primary-employment-required": "Nhân viên có nhiều quan hệ lao động nhưng chưa chọn nơi giảm trừ gia cảnh (tháng {month}).",
+    "violation-relationship-not-eligible": "Quan hệ với người nộp thuế không phù hợp với lý do giảm trừ đã chọn (tháng {month})."
   }
 }
