@@ -244,6 +244,7 @@ public class PersonService {
         if (!SOURCES.contains(source)) {
             throw ApiException.unprocessable("invalid-source", "Source must be one of " + SOURCES);
         }
+        PersonRules.requireIdentifier(ids.nationalIdType(), ids.nationalId(), null, d.nationalityCode());
         MatchResult m = match(new MatchQuery(ids.nationalIdType(), ids.nationalId(), d.nationalityCode(), null,
                 ids.taxCode(), ids.siNumber()), null);
         if (!m.blocking().isEmpty()) {

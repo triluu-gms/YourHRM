@@ -260,6 +260,39 @@ describe('HirePage', () => {
     });
   }, 30_000);
 
+  it('needs a CCCD or passport before the duplicate check, and a passport for a foreign national', async () => {
+    let matchBody: Record<string, unknown> | undefined;
+    server.use(
+      ...lookups,
+      http.post(`${API}/people/hires/match`, async ({ request }) => {
+        matchBody = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ blocking: [], warnings: [] });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<HirePage />, { path: '/people/hires/new' });
+
+    // Both identifier fields carry the required mark until one of them is filled.
+    const isRequired = (label: string) => screen.getByText(label).closest('label')?.classList.contains('ant-form-item-required');
+    await user.click(await screen.findByLabelText(/^Legal entity/));
+    expect(isRequired('ID number')).toBe(true);
+    expect(isRequired('Passport no.')).toBe(true);
+    await user.click(await screen.findByTitle('LE01 – Demo'));
+    await user.type(screen.getByLabelText(/^Hire date/), '01/12/2026{Enter}');
+    await user.type(screen.getByLabelText(/^Personal tax code/), '0101234567');
+    await user.click(screen.getByRole('button', { name: 'Check' }));
+    expect(await screen.findAllByText('Enter a CCCD/CMND number or a passport number to check for an existing person.')).not.toHaveLength(0);
+    expect(matchBody).toBeUndefined();
+
+    // A passport alone is enough: the ID number becomes optional.
+    await user.type(screen.getByLabelText(/^Passport no/), 'B1234567');
+    expect(isRequired('ID number')).toBe(false);
+    await user.click(screen.getByRole('button', { name: 'Check' }));
+    expect(await screen.findByText(/No existing person found/)).toBeInTheDocument();
+    expect(matchBody).toMatchObject({ passportNo: 'B1234567', nationalityCode: 'VN' });
+  }, 30_000);
+
   it('continues with an existing person on a blocking match (rehire) and skips the person step', async () => {
     server.use(
       ...lookups,

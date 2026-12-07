@@ -56,6 +56,31 @@ public final class PersonRules {
     }
 
     /**
+     * BR-PPL-001 / US-PPL-003 (changed 2026-12-07): a new person needs an identifier that the duplicate check can block
+     * on: a CCCD / CMND number, or a passport number with the nationality. A foreign national needs the passport. Tax
+     * code and SI number only warn, so they never stand in for it. Only presence is checked here; the number format is
+     * checked by {@link #nationalId}.
+     */
+    public static void requireIdentifier(String nationalIdType, String nationalId, String passportNo,
+            String nationalityCode) {
+        boolean hasId = nationalIdType != null && nationalId != null && !nationalId.isBlank();
+        boolean domestic = hasId && !"PASSPORT".equals(nationalIdType);
+        boolean passport = (passportNo != null && !passportNo.isBlank()) || (hasId && "PASSPORT".equals(nationalIdType));
+        String nat = nationalityCode == null || nationalityCode.isBlank() ? null
+                : nationalityCode.trim().toUpperCase(Locale.ROOT);
+        if (!domestic && !passport) {
+            throw ApiException.unprocessable("identifier-required", "A new person needs a CCCD / CMND number, or a "
+                    + "passport number and nationality (BR-PPL-001); a tax code or SI number is not enough");
+        }
+        if (passport && nat == null) {
+            throw ApiException.unprocessable("identifier-required", "A passport number needs the nationality");
+        }
+        if (nat != null && !"VN".equals(nat) && !passport) {
+            throw ApiException.unprocessable("identifier-required", "A foreign national needs a passport number");
+        }
+    }
+
+    /**
      * Value hashed into {@code national_id_bidx}: the number, and for a passport the nationality too, so that the
      * uniqueness of BR-PPL-001 is "CCCD" or "passport + nationality".
      */
