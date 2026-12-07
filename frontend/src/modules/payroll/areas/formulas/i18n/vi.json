@@ -111,6 +111,7 @@
     "notes": "Ghi chú",
     "missing": "Thiếu",
     "midPeriod": "Đổi giữa kỳ",
-    "overridden": "Ghi đè cho pháp nhân"
+    "overridden": "Ghi đè cho pháp nhân",
+    "above": "Trên {from}"
   }
 }

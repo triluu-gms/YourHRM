@@ -4,6 +4,8 @@ import {
   adminUnitsApi,
   companyGroupApi,
   legalEntitiesApi,
+  legalEntityBankAccountsApi,
+  type LegalEntityBankAccountRequest,
   locationsApi,
   orgUnitTypesApi,
   orgUnitsApi,
@@ -35,6 +37,8 @@ export const employerKeys = {
   legalEntityHistory: (id: UUID) => ['core', 'employer', 'legal-entities', id, 'versions'] as const,
   legalEntityMinWage: (id: UUID, asOf?: ISODate) =>
     ['core', 'employer', 'legal-entities', id, 'min-wage-region', { asOf }] as const,
+  /** Shares the payroll lookup's root key so a change also refreshes the payer-account pickers. */
+  legalEntityBankAccounts: (id: UUID) => ['core', 'employer', 'legal-entities', id, 'bank-accounts'] as const,
   locations: ['core', 'employer', 'locations'] as const,
   locationList: (asOf?: ISODate, legalEntityId?: UUID) =>
     ['core', 'employer', 'locations', 'list', { asOf, legalEntityId }] as const,
@@ -146,6 +150,29 @@ export function useChangeLegalEntityStatus(id: UUID) {
   return useMutation({
     mutationFn: (body: ChangeLegalEntityStatusRequest) => legalEntitiesApi.changeStatus(id, body),
     onSettled: () => void qc.invalidateQueries({ queryKey: employerKeys.legalEntities }),
+  });
+}
+
+// ------------------------------------------------------------------------------------------------ payer bank accounts
+
+export function useLegalEntityBankAccounts(legalEntityId: UUID) {
+  return useQuery({
+    queryKey: employerKeys.legalEntityBankAccounts(legalEntityId),
+    queryFn: () => legalEntityBankAccountsApi.list(legalEntityId),
+  });
+}
+
+/** Create (no `id`) or update a payer account; refreshes this list and the payroll payer-account pickers. */
+export function useSaveLegalEntityBankAccount(legalEntityId: UUID) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id?: UUID; body: LegalEntityBankAccountRequest }) =>
+      id ? legalEntityBankAccountsApi.update(legalEntityId, id, body) : legalEntityBankAccountsApi.create(legalEntityId, body),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: employerKeys.legalEntityBankAccounts(legalEntityId) });
+      void qc.invalidateQueries({ queryKey: ['pay', 'lookup', 'payer-accounts', legalEntityId] });
+      void qc.invalidateQueries({ queryKey: ['pay', 'pay-groups', 'bank-accounts', legalEntityId] });
+    },
   });
 }
 

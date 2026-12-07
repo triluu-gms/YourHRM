@@ -21,7 +21,7 @@
     "categories": "Planned overtime categories",
     "noCategories": "Not split yet (computed on submit).",
     "consent": "Record consent",
-    "confirmConsent": "Record the employee's consent to this overtime?",
+    "confirmConsent": "Record the employee's consent to this overtime and how it was actually given (signed paper or recorded by the manager).",
     "consented": "Consent recorded",
     "submit": "Submit for approval",
     "submitTitle": "Submit overtime request",

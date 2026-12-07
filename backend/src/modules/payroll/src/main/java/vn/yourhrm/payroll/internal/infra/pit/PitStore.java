@@ -121,6 +121,15 @@ public class PitStore {
      * SI_EE + HI_EE + UI_EE, OTHER_DEDUCTION).
      */
     public Prior prior(UUID employmentId, UUID legalEntityId, LocalDate taxMonth, UUID excludeRunId) {
+        return prior(employmentId, legalEntityId, taxMonth, excludeRunId, null);
+    }
+
+    /**
+     * As {@link #prior(UUID, UUID, LocalDate, UUID)}, also leaving out the REGULAR runs of
+     * {@code excludeRegularOfPeriodId} (a simulation that stands in for that run, FE-BUG-024).
+     */
+    public Prior prior(UUID employmentId, UUID legalEntityId, LocalDate taxMonth, UUID excludeRunId,
+            UUID excludeRegularOfPeriodId) {
         LocalDate m = taxMonth.withDayOfMonth(1);
         Prior runs = db.jdbc().sql("""
                         select coalesce(sum(w.gross_taxable_amount), 0) as taxable,
@@ -131,9 +140,10 @@ public class PitStore {
                           join pay.payroll_run r on r.tenant_id = w.tenant_id and r.id = w.run_id
                          where w.tenant_id = :t and w.employment_id = :emp and w.legal_entity_id = :le
                            and w.tax_month = :m and r.status in (:st)
-                           and (cast(:ex as uuid) is null or w.run_id <> :ex)""")
+                           and (cast(:ex as uuid) is null or w.run_id <> :ex)
+                           and (cast(:xp as uuid) is null or r.run_type <> 'REGULAR' or r.pay_period_id <> :xp)""")
                 .param("t", tenant()).param("emp", employmentId).param("le", legalEntityId).param("m", m)
-                .param("st", FROZEN).param("ex", excludeRunId)
+                .param("st", FROZEN).param("ex", excludeRunId).param("xp", excludeRegularOfPeriodId)
                 .query((rs, n) -> new Prior(rs.getBigDecimal("taxable"), rs.getBigDecimal("ins"),
                         rs.getBigDecimal("other"), rs.getBigDecimal("withheld"), rs.getInt("runs"))).single();
         Map<String, BigDecimal> opening = openingOfMonth(employmentId, legalEntityId, m);

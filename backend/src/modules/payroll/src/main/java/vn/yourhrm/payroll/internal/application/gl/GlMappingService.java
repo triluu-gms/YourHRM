@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.domain.calc.KernelCodes;
+import vn.yourhrm.payroll.internal.domain.calc.SystemComponentNames;
 import vn.yourhrm.payroll.internal.domain.gl.GlJournalBuilder;
 import vn.yourhrm.payroll.internal.domain.gl.GlJournalBuilder.Journal;
 import vn.yourhrm.payroll.internal.domain.gl.GlJournalBuilder.ResultLine;
@@ -100,7 +101,7 @@ public class GlMappingService {
         if (c != null) {
             componentId = c.id();
         } else if (KERNEL_TYPES.containsKey(code)) {
-            componentId = store.insertSystemComponent(code, code, KERNEL_TYPES.get(code));
+            componentId = store.insertSystemComponent(code, KERNEL_TYPES.get(code));
         } else {
             throw ApiException.unprocessable("unknown-component", "No pay component " + code);
         }
@@ -162,7 +163,20 @@ public class GlMappingService {
         }
         List<GlMapping> mappings = store.mappings(legalEntityId, null, postingDate).stream()
                 .map(MappingRow::mapping).toList();
-        return GlJournalBuilder.build(legalEntityId, postingDate, mappings, lines);
+        Map<String, String> names = store.componentNames();
+        return GlJournalBuilder.build(legalEntityId, postingDate, mappings, lines, code -> describe(code, names));
+    }
+
+    /**
+     * The description of a journal line (FE-BUG-019): the component's name, a system component still named after its
+     * code (seeded before the names existed) by {@link SystemComponentNames}.
+     */
+    static String describe(String code, Map<String, String> names) {
+        String name = names.get(code);
+        if ((name == null || name.equals(code)) && SystemComponentNames.known(code)) {
+            return SystemComponentNames.of(code).vi();
+        }
+        return name == null || name.isBlank() ? code : name;
     }
 
     // ============================================================================================ helpers

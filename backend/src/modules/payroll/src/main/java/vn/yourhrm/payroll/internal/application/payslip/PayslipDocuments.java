@@ -91,7 +91,7 @@ public class PayslipDocuments implements DocumentTypeCatalogue, DocumentOwnerRes
                     "2.100.000"}),
             Map.entry("ytd.pit", new String[] {"Lũy kế thuế TNCN", "PIT year to date", "440.000"}),
             Map.entry("ytd.net", new String[] {"Lũy kế thực lĩnh", "Net pay year to date", "17.460.000"}),
-            Map.entry("leave.lines", new String[] {"Số ngày phép còn lại", "Leave balances", "AL (2027): 11"}),
+            Map.entry("leave.lines", new String[] {"Số ngày phép còn lại", "Leave balances", "Phép năm 2027: 11"}),
             Map.entry("loans.lines", new String[] {"Khoản vay / tạm ứng", "Loans and advances",
                     "LN-001 - LOAN: thu hồi kỳ này / recovered 1.000.000; còn nợ / outstanding 4.000.000"}),
             Map.entry("loans.outstanding", new String[] {"Tổng dư nợ vay", "Total loans outstanding",

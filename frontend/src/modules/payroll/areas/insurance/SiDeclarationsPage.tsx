@@ -125,13 +125,21 @@ function DeclarationDrawer({ id, onClose }: { id: UUID; onClose: () => void }) {
               { title: '#', dataIndex: 'lineNo', width: 50 },
               { title: ti('field.employeeNo'), dataIndex: 'employeeNo' },
               { title: ti('field.fullName'), dataIndex: 'fullName' },
-              { title: ti('field.change'), dataIndex: 'changeType', render: (c: string) => ti(`change.${c}`, { defaultValue: c }) },
+              {
+                title: ti('field.change'),
+                dataIndex: 'changeType',
+                render: (c: string, l) => {
+                  const change = ti(`changeType.${c}`, { defaultValue: c });
+                  const reason = l.reasonCode ? ti(`change.${l.reasonCode}`, { defaultValue: l.reasonCode }) : null;
+                  return reason && reason !== change ? `${change} (${reason})` : change;
+                },
+              },
               { title: ti('field.plan'), dataIndex: 'planCode', render: (c?: string | null) => (c ? <code>{c}</code> : null) },
               { title: ti('field.fromMonth'), dataIndex: 'fromMonth', render: monthLabel },
               { title: ti('field.toMonth'), dataIndex: 'toMonth', render: monthLabel },
               { title: ti('field.oldBasis'), dataIndex: 'oldBasis', align: 'right', render: money },
               { title: ti('field.newBasis'), dataIndex: 'newBasis', align: 'right', render: money },
-              { title: ti('field.types'), dataIndex: 'insuranceTypes', render: (ts: string[]) => ts.map((x) => <Tag key={x}>{ti(`siType.${x}`, { defaultValue: x })}</Tag>) },
+              { title: ti('field.types'), dataIndex: 'insuranceTypes', render: (ts: string[]) => siTypesText(ts, (x) => ti(`siType.${x}`, { defaultValue: x })) },
             ]}
           />
         </>
@@ -179,4 +187,11 @@ function C12Tab({ choice, active }: { choice: StatutoryChoice; active: boolean }
       />
     </>
   );
+}
+
+/** D02-LT insurance types in the statutory order (BHXH, BHYT, BHTN, TNLĐ-BNN), comma separated. */
+const SI_TYPE_ORDER = ['SI', 'HI', 'UI', 'OA_OD'];
+function siTypesText(types: string[] | null | undefined, label: (type: string) => string): string {
+  const rank = (x: string) => (SI_TYPE_ORDER.indexOf(x) < 0 ? SI_TYPE_ORDER.length : SI_TYPE_ORDER.indexOf(x));
+  return [...(types ?? [])].sort((a, b) => rank(a) - rank(b)).map(label).join(', ');
 }

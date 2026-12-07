@@ -53,6 +53,11 @@ export const meQueryOptions = () =>
     staleTime: 5 * 60_000,
   });
 
+/** `PATCH /api/v1/core/me/preferences`: the caller's own UI language (FE-BUG-017). Returns the new `/me`. */
+export function saveMyLocale(locale: 'vi-VN' | 'en-US') {
+  return http.patch<Me>('/core/me/preferences', { locale });
+}
+
 export function useMe() {
   return useSuspenseQuery(meQueryOptions()).data;
 }

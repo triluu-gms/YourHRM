@@ -834,12 +834,12 @@ final class GrossToNet {
             if ("CONTRIBUTE".equals(status)) {
                 if (eePct != null) {
                     eeAmt = basis.multiply(eePct).divide(HUNDRED, 0, RoundingMode.HALF_UP);
-                    add(new Line(type + "_EE", type + " người lao động", "EMPLOYEE_CONTRIBUTION", type, first, last,
+                    add(new Line(type + "_EE", SystemComponentNames.of(type + "_EE").vi(), "EMPLOYEE_CONTRIBUTION", type, first, last,
                             basis, eePct, eeAmt, eeAmt, null, null));
                     ee = ee.add(eeAmt);
                 }
                 erAmt = basis.multiply(erPct).divide(HUNDRED, 0, RoundingMode.HALF_UP);
-                add(new Line(type + "_ER", type + " người sử dụng lao động", "EMPLOYER_CONTRIBUTION", type, first,
+                add(new Line(type + "_ER", SystemComponentNames.of(type + "_ER").vi(), "EMPLOYER_CONTRIBUTION", type, first,
                         last, basis, erPct, erAmt, erAmt, null, null));
                 er = er.add(erAmt);
             }

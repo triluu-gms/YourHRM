@@ -10,6 +10,7 @@ import vn.yourhrm.shared.workflow.api.ApproverResolver;
 import vn.yourhrm.shared.workflow.api.ProcessTypeCatalogue;
 import vn.yourhrm.shared.workflow.api.ProcessTypeDefinition;
 import vn.yourhrm.shared.workflow.api.StepTemplate;
+import vn.yourhrm.shared.workflow.api.SummarySchemas;
 import vn.yourhrm.shared.workflow.api.WorkflowAction;
 
 /**
@@ -42,7 +43,7 @@ public class OvertimeCatalogues implements ProcessTypeCatalogue, SettingCatalogu
     @Override
     public List<ProcessTypeDefinition> processTypes() {
         return List.of(new ProcessTypeDefinition(PROCESS_OT_REQUEST, "Đăng ký làm thêm giờ", "Overtime request",
-                Map.of("type", "object", "properties", Map.of(
+                SummarySchemas.aboutEmployee(Map.of(
                         "workDate", Map.of("type", "string"),
                         "start", Map.of("type", "string"),
                         "end", Map.of("type", "string"),

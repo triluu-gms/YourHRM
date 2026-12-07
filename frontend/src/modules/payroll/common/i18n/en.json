@@ -29,7 +29,9 @@
   },
   "picker": {
     "searchUser": "Search by name or login",
-    "searchEmployee": "Search by employee number or name"
+    "searchEmployee": "Search by employee number or name",
+    "noPayerAccount": "The legal entity has no active payer account.",
+    "addPayerAccount": "Add a payer account on the legal entity page"
   },
   "common": {
     "codeRequired": "Enter a code",

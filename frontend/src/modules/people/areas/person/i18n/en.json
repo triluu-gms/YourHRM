@@ -267,6 +267,19 @@
     "doneSubtitle": "Status {status}. Decision {decisionNo}.",
     "warnings": "Warnings",
     "missingData": "Data still missing",
+    "hireStatus": { "PENDING_APPROVAL": "pending approval", "APPROVED": "approved", "ACTIVE": "active" },
+    "missingItem": {
+      "NATIONAL_ID": "national ID",
+      "BIRTH_DATE": "birth date",
+      "TAX_CODE": "tax code",
+      "SIGNED_CONTRACT": "signed contract",
+      "BANK_ACCOUNT": "bank account"
+    },
+    "warning": {
+      "gross-up-unavailable": "Payroll's gross-up simulator is not available: the minimum wage was checked on the contractual base salary instead of the simulated gross.",
+      "minimum-wage-not-checked": "The minimum wage is not checked for this kind of pay.",
+      "outside-pay-band": "The base salary is outside the pay band of the grade."
+    },
     "cancelHire": "Cancel this hire",
     "cancelTitle": "Cancel pre-hire (no-show)",
     "cancelReasonCode": "Reason code",

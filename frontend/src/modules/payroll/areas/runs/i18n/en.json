@@ -5,6 +5,7 @@
   "empty": "No payroll runs.",
   "reasonRequired": "Enter a reason.",
   "field": {
+    "information": "Info only, not added",
     "runNo": "Run no.",
     "month": "Month",
     "runType": "Run type",
@@ -50,10 +51,64 @@
     "THIRTEENTH_MONTH": "13th-month salary",
     "TET_BONUS": "Tết bonus"
   },
-  "pitMonthMode": { "PAYMENT_MONTH": "Month of payment", "ACCRUAL_MONTH": "Month earned" },
-  "calcMode": { "PROVISIONAL": "Provisional (attendance not closed)", "FINAL": "Final" },
-  "employeeStatus": { "OK": "OK", "WARNING": "Warning", "EXCEPTION": "Exception", "EXCLUDED": "Excluded", "ERROR": "Error" },
-  "severity": { "BLOCKING": "Blocking", "ERROR": "Error", "WARNING": "Warning", "INFO": "Info" },
+  "pitMonthMode": {
+    "PAYMENT_MONTH": "Month of payment",
+    "ACCRUAL_MONTH": "Month earned"
+  },
+  "calcMode": {
+    "PROVISIONAL": "Provisional (attendance not closed)",
+    "FINAL": "Final"
+  },
+  "employeeStatus": {
+    "OK": "OK",
+    "WARNING": "Warning",
+    "EXCEPTION": "Exception",
+    "EXCLUDED": "Excluded",
+    "ERROR": "Error"
+  },
+  "severity": {
+    "BLOCK": "Blocking",
+    "BLOCKING": "Blocking",
+    "ERROR": "Error",
+    "WARN": "Warning",
+    "WARNING": "Warning",
+    "INFO": "Info"
+  },
+  "exceptionCode": {
+    "NET_NEGATIVE": "The net pay is negative.",
+    "NET_ZERO": "The net pay is zero.",
+    "NET_BELOW_PCT": "The net pay is below {pct}% of the gross.",
+    "VARIANCE_ABOVE_THRESHOLD": "The net pay differs by {pct}% from the last approved regular run.",
+    "BANK_MISSING": "No active salary bank account is known for the employee.",
+    "TAX_CODE_INVALID": "The personal tax code is invalid or missing.",
+    "SI_NUMBER_MISSING": "The employee has no SI number.",
+    "LEAVER_PAID": "The employment ended before the period but is paid.",
+    "INSURANCE_DECISION_MISSING": "No insurance participation decision is known.",
+    "CALCULATION_ERROR": "The calculation failed.",
+    "ATTENDANCE_NOT_CLOSED": "The attendance period is not closed.",
+    "ATTENDANCE_STALE": "A newer attendance result exists: recalculate.",
+    "INPUTS_CHANGED": "Inputs changed since the last calculation: recalculate.",
+    "POPULATION_DIFFERENCE": "The employees differ from the pay group's population.",
+    "not-employed-in-period": "The employment does not cover the period.",
+    "no-salary-record": "No salary record covers part of the period.",
+    "unknown-component": "The component is not in the catalogue in force.",
+    "formula-not-amount": "The component's formula is not an amount.",
+    "formula-error": "The component's formula failed.",
+    "ot-multiplier-below-floor": "The company overtime multiplier is below the legal floor.",
+    "pit-cap-missing": "The component is partly exempt without a cap.",
+    "pit-yearly-cap": "The yearly exemption cap of the component is applied.",
+    "pit-housing-run-only": "The housing taxable share is taken on this run's income alone.",
+    "min-wage-region-unknown": "The workplace minimum-wage region is unknown.",
+    "below-minimum-wage": "The salary is below the regional minimum wage.",
+    "insurance-exempt-nonwork-days": "No SI / HI / UI this month: the days without work and pay reach the threshold.",
+    "si-basis-raised-to-minimum": "The SI salary is below the regional minimum wage; it was raised to the minimum.",
+    "oa-od-rate-not-allowed": "The legal entity's OA/OD rate is not one the legal pack allows.",
+    "pit-over-withheld": "Earlier runs of the tax month withheld more PIT than due.",
+    "pit-primary-missing": "The person has several employments and no PIT primary employment.",
+    "pit-primary-duplicate": "Several employments claim the PIT family deduction.",
+    "mixed-pay-basis": "The period has both GROSS and NET salary.",
+    "deduction-carried-forward": "A deduction did not fit the pay and is carried forward."
+  },
   "totals": {
     "headcount": "Employees",
     "gross": "Gross",
@@ -166,7 +221,12 @@
     "acquired": "Held at",
     "released": "Released at",
     "releaseReason": "Release reason",
-    "holdStatus": { "HELD": "Held", "RELEASED": "Released", "PENDING": "Pending", "REFUSED": "Refused" }
+    "holdStatus": {
+      "HELD": "Held",
+      "RELEASED": "Released",
+      "PENDING": "Pending",
+      "REFUSED": "Refused"
+    }
   },
   "unlocks": {
     "none": "No unlock requests.",
@@ -175,7 +235,14 @@
     "status": "Status",
     "decidedAt": "Decided",
     "failure": "Failure",
-    "statusName": { "PENDING": "Pending", "APPROVED": "Approved", "APPLIED": "Applied", "REJECTED": "Rejected", "CANCELLED": "Cancelled", "FAILED": "Failed" }
+    "statusName": {
+      "PENDING": "Pending",
+      "APPROVED": "Approved",
+      "APPLIED": "Applied",
+      "REJECTED": "Rejected",
+      "CANCELLED": "Cancelled",
+      "FAILED": "Failed"
+    }
   },
   "audit": {
     "hint": "Everything this run produced or used, across modules.",
@@ -227,6 +294,18 @@
     "method": "Method",
     "selfDeduction": "Personal deduction",
     "dependants": "Dependants",
-    "dependantDeduction": "Dependant deduction"
+    "dependantDeduction": "Dependant deduction",
+    "asAdditionalPayment": "Simulate as an additional payment of the tax month",
+    "asAdditionalPaymentHint": "Combines the income, insurance and PIT withheld of the approved runs of the same tax month. By default the simulation stands in for this period's regular run, so that run is not combined.",
+    "prior": {
+      "title": "Already paid in the tax month",
+      "hint": "Income, insurance and PIT of the approved payments of tax month {month}, combined to tax this payment.",
+      "runs": "Payments",
+      "taxableIncome": "Taxable income paid",
+      "employeeInsurance": "Employee insurance deducted",
+      "otherDeductions": "Other deductions",
+      "pitWithheld": "PIT withheld",
+      "pitThisPayment": "PIT to withhold now"
+    }
   }
 }

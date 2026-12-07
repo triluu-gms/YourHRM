@@ -217,6 +217,9 @@ export interface LeaveRequestRow {
   id: UUID;
   employmentId: UUID;
   personId: UUID;
+  /** From People's directory in the caller's scope (FE-BUG-006); absent outside it. */
+  employeeNo?: string | null;
+  employeeName?: string | null;
   legalEntityId?: UUID | null;
   orgUnitId?: UUID | null;
   leaveTypeId: UUID;

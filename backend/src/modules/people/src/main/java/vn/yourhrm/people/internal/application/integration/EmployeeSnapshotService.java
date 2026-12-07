@@ -90,6 +90,48 @@ public class EmployeeSnapshotService implements EmployeeDirectory {
         return out;
     }
 
+    @Override
+    @HrTransactional(readOnly = true)
+    public Map<UUID, EmployeeLabel> labels(java.util.Collection<UUID> employmentIds, LocalDate asOf) {
+        if (employmentIds == null || employmentIds.isEmpty()) {
+            return Map.of();
+        }
+        List<UUID> ids = employmentIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
+        if (ids.size() > MAX_BATCH) {
+            throw ApiException.unprocessable("too-many-ids", "At most " + MAX_BATCH + " employments at a time");
+        }
+        LocalDate d = asOf == null ? clock.today() : asOf;
+        UUID tenant = TenantContext.current().tenantId();
+        masking.apply(PeoplePermissions.EMPLOYEE_VIEW);
+        SqlFragment view = access.scope(PeoplePermissions.EMPLOYEE_VIEW, d, "v");
+        Map<UUID, EmployeeLabel> out = new LinkedHashMap<>();
+        db.jdbc().sql("select e.id, e.person_id, e.employee_no, p.full_name from "
+                        + EmployeeAccess.EMPLOYMENT_SCOPE_JOIN
+                        + " join hr.v_person_masked p on p.tenant_id = e.tenant_id and p.id = e.person_id"
+                        + " where e.tenant_id = :t and e.id in (:ids) and " + view.sql())
+                .param("t", tenant).param("asOf", d).param("ids", ids).params(view.params())
+                .query((rs, n) -> out.put(rs.getObject(1, UUID.class), new EmployeeLabel(rs.getObject(1, UUID.class),
+                        rs.getObject(2, UUID.class), rs.getString(3), rs.getString(4))))
+                .list();
+        return out;
+    }
+
+    @Override
+    @HrTransactional(readOnly = true)
+    public Optional<EmployeeLabel> approvalSubject(UUID employmentId) {
+        if (employmentId == null) {
+            return Optional.empty();
+        }
+        return db.jdbc().sql("""
+                        select e.id, e.person_id, e.employee_no, p.full_name from hr.employment e
+                          join hr.person p on p.tenant_id = e.tenant_id and p.id = e.person_id
+                         where e.tenant_id = :t and e.id = :id""")
+                .param("t", TenantContext.current().tenantId()).param("id", employmentId)
+                .query((rs, n) -> new EmployeeLabel(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                        rs.getString(3), rs.getString(4)))
+                .optional();
+    }
+
     private static Map<String, String> details(LocalDate asOf, Instant asKnownAt, long count) {
         Map<String, String> m = new LinkedHashMap<>();
         m.put("purpose", "READ_API_OUT_03");

@@ -729,7 +729,7 @@ function HireDone({ result, onAnother }: { result: HireResult; onAnother: () => 
       <Result
         status={cancelled ? 'info' : 'success'}
         title={cancelled ? t('hire.cancelled') : t('hire.doneTitle', { employeeNo: result.employeeNo })}
-        subTitle={t('hire.doneSubtitle', { status: result.status, decisionNo: result.decisionNo ?? '—' })}
+        subTitle={t('hire.doneSubtitle', { status: t(`hire.hireStatus.${result.status}`, { defaultValue: result.status }), decisionNo: result.decisionNo ?? '—' })}
         extra={[
           <Button
             key="profile"
@@ -753,12 +753,14 @@ function HireDone({ result, onAnother }: { result: HireResult; onAnother: () => 
           type="warning"
           showIcon
           message={t('hire.warnings')}
-          description={result.warnings.map((w, i) => <div key={i}>{w.message ?? w.code}</div>)}
+          description={result.warnings.map((w, i) => (
+            <div key={i}>{t(`hire.warning.${w.code}`, { defaultValue: w.message ?? w.code })}</div>
+          ))}
           style={{ marginBottom: 12 }}
         />
       ) : null}
       {result.missingData.length > 0 ? (
-        <Alert type="info" showIcon message={t('hire.missingData')} description={result.missingData.join(', ')} />
+        <Alert type="info" showIcon message={t('hire.missingData')} description={result.missingData.map((m) => t(`hire.missingItem.${m}`, { defaultValue: m })).join(', ')} />
       ) : null}
       <CancelHireDrawer
         employmentId={cancelling ? result.employmentId : null}

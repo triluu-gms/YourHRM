@@ -272,6 +272,50 @@
     "version-already-effective": "Phiên bản đó đã có hiệu lực; hãy ghi nhận một thay đổi mới.",
     "cannot-remove-first-version": "Không thể xóa phiên bản đầu tiên.",
     "invalid-close-date": "Không thể đóng địa điểm vào ngày đầu tiên của lịch sử.",
-    "invalid-logo-document": "Logo phải là tệp logo được tải lên cho chính hồ sơ công ty này."
+    "invalid-logo-document": "Logo phải là tệp logo được tải lên cho chính hồ sơ công ty này.",
+    "unknown-bank": "Ngân hàng không có trong danh mục.",
+    "unknown-bank-branch": "Chi nhánh không thuộc ngân hàng đã chọn.",
+    "invalid-account-no": "Số tài khoản gồm 4–34 chữ hoặc số.",
+    "invalid-account-name": "Tên chủ tài khoản từ 1 đến 200 ký tự.",
+    "unknown-currency": "Mã tiền tệ không có trong danh mục ISO 4217.",
+    "invalid-purpose": "Mục đích tài khoản không hợp lệ.",
+    "inactive-default": "Tài khoản ngừng sử dụng không thể là tài khoản mặc định.",
+    "version-required": "Thiếu phiên bản bản ghi; hãy tải lại trang."
+  },
+  "bankAccount": {
+    "title": "Tài khoản ngân hàng chi trả",
+    "add": "Thêm tài khoản",
+    "edit": "Sửa tài khoản",
+    "editTitle": "Sửa tài khoản ••••{{last4}}",
+    "empty": "Pháp nhân chưa có tài khoản chi trả. Nhóm trả lương và file chi lương cần ít nhất một tài khoản mục đích Lương đang hoạt động.",
+    "default": "Mặc định",
+    "isDefault": "Tài khoản mặc định cho mục đích này",
+    "defaultHint": "Đặt mặc định sẽ bỏ mặc định của tài khoản cùng mục đích trước đó.",
+    "accountNoKeep": "Để trống để giữ số tài khoản hiện tại (••••{{last4}}).",
+    "accountNoRequired": "Nhập số tài khoản.",
+    "accountNoInvalid": "Số tài khoản gồm 4–34 chữ hoặc số.",
+    "accountNameRequired": "Nhập tên chủ tài khoản (tối đa 200 ký tự).",
+    "bankRequired": "Chọn ngân hàng.",
+    "currencyInvalid": "Mã tiền tệ gồm 3 chữ cái (ví dụ VND).",
+    "field": {
+      "bank": "Ngân hàng",
+      "branch": "Chi nhánh",
+      "accountNo": "Số tài khoản",
+      "accountName": "Tên chủ tài khoản",
+      "currency": "Tiền tệ",
+      "purpose": "Mục đích",
+      "status": "Trạng thái"
+    },
+    "purpose": {
+      "SALARY": "Chi lương",
+      "SI": "Nộp BHXH",
+      "TAX": "Nộp thuế",
+      "TRADE_UNION": "Kinh phí công đoàn",
+      "GENERAL": "Chung"
+    },
+    "status": {
+      "ACTIVE": "Đang hoạt động",
+      "INACTIVE": "Ngừng sử dụng"
+    }
   }
 }

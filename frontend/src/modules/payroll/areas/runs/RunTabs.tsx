@@ -4,11 +4,11 @@ import { SafetyCertificateOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { DataTable, DescriptionList, ProblemAlert } from '@/shared/components';
-import { formatDate, formatDateTime } from '@/shared/format';
+import { formatDate, formatDateTime, formatNumber, formatRate } from '@/shared/format';
 import { UserName } from '../../common';
 import { EMPLOYEE_STATUSES, type AttendanceView, type ChangeView, type ExceptionRow, type ResultLine, type Run, type RunEmployee, type UnlockRequest } from './api';
 import { useAuditObjects, useChanges, useExceptions, useRunActions, useRunEmployee, useRunEmployees, useUnlockRequests } from './queries';
-import { EmployeeStatusTag, money, SeverityTag } from './components';
+import { ComponentLabel, EmployeeStatusTag, ExceptionMessage, money, SeverityTag } from './components';
 import { RUNS_NS } from './i18n';
 
 // ------------------------------------------------------------------------------------------------ employees
@@ -99,15 +99,21 @@ function EmployeeResultDrawer({ run, employmentId, onClose }: { run: Run; employ
             pagination={false}
             dataSource={d.lines}
             columns={[
-              { title: tr('field.component'), key: 'c', render: (_, l) => <span><code>{l.componentCode}</code> {l.componentName}</span> },
+              { title: tr('field.component'), key: 'c', render: (_, l) => <ComponentLabel code={l.componentCode} name={l.componentName} information={l.kind === 'INFORMATION'} /> },
               {
                 title: tr('field.segment'),
                 key: 's',
                 render: (_, l) => (l.segmentFrom ? `${formatDate(l.segmentFrom)} – ${l.segmentTo ? formatDate(l.segmentTo) : ''}` : null),
               },
-              { title: tr('field.quantity'), dataIndex: 'quantity', align: 'right' },
-              { title: tr('field.rate'), dataIndex: 'rate', align: 'right', render: money },
-              { title: tr('field.amount'), dataIndex: 'amount', align: 'right', render: (v?: number | null) => <b>{money(v)}</b> },
+              { title: tr('field.quantity'), dataIndex: 'quantity', align: 'right', render: (v?: number | null) => formatNumber(v) },
+              { title: tr('field.rate'), dataIndex: 'rate', align: 'right', render: (_, l) => formatRate(l) },
+              {
+                title: tr('field.amount'),
+                dataIndex: 'amount',
+                align: 'right',
+                render: (v: number | null | undefined, l) =>
+                  l.kind === 'INFORMATION' ? <Typography.Text type="secondary" italic>{money(v)}</Typography.Text> : <b>{money(v)}</b>,
+              },
               { title: tr('field.taxable'), dataIndex: 'taxable', align: 'right', render: money },
               { title: tr('field.exempt'), dataIndex: 'exempt', align: 'right', render: money },
               {
@@ -179,7 +185,7 @@ export function ExceptionsTab({ run }: { run: Run }) {
               columns={[
                 { title: tr('field.severity'), dataIndex: 'severity', width: 120, render: (s: string) => <SeverityTag severity={s} /> },
                 { title: tr('field.code'), dataIndex: 'code', render: (c: string) => <code>{c}</code> },
-                { title: tr('field.message'), dataIndex: 'message' },
+                { title: tr('field.message'), dataIndex: 'message', render: (m: string | null, e: { code: string }) => <ExceptionMessage code={e.code} message={m} /> },
               ]}
             />
           ) : null}
@@ -192,7 +198,7 @@ export function ExceptionsTab({ run }: { run: Run }) {
               { title: tr('field.employeeNo'), dataIndex: 'employeeNo' },
               { title: tr('field.fullName'), dataIndex: 'fullName' },
               { title: tr('field.code'), dataIndex: 'code', render: (c: string) => <code>{c}</code> },
-              { title: tr('field.message'), dataIndex: 'message' },
+              { title: tr('field.message'), dataIndex: 'message', render: (m: string | null, e: { code: string }) => <ExceptionMessage code={e.code} message={m} /> },
             ]}
           />
         </Space>

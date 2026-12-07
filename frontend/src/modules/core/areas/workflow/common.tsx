@@ -13,30 +13,100 @@ export function processName(row: { processNameVi: string; processNameEn?: string
   return localizedName({ nameVi: row.processNameVi, nameEn: row.processNameEn }, language);
 }
 
-function formatSummaryValue(value: unknown): string {
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function formatSummaryValue(value: unknown, yesNo: [string, string]): string {
   if (value === null || value === undefined || value === '') return '—';
-  if (typeof value === 'boolean') return value ? '✓' : '✗';
+  if (typeof value === 'boolean') return value ? yesNo[0] : yesNo[1];
   if (typeof value === 'number') return new Intl.NumberFormat('vi-VN').format(value);
   if (typeof value === 'string') {
+    // a month "2026-11" reads "11/2026"
+    if (/^\d{4}-\d{2}$/.test(value)) return `${value.slice(5, 7)}/${value.slice(0, 4)}`;
     if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return formatDate(value);
     if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) return formatDateTime(value);
     return value;
   }
-  if (Array.isArray(value)) return value.map(formatSummaryValue).join(', ');
+  if (Array.isArray(value)) return value.map((v) => formatSummaryValue(v, yesNo)).join(', ');
   return JSON.stringify(value);
 }
 
-/** Renders the request `summary` map (module-defined key/value pairs) as compact key: value lines. */
-export function SummaryCell({ summary, max = 4 }: { summary: Summary | null | undefined; max?: number }) {
-  const entries = Object.entries(summary ?? {});
+/** "payGroupCode" → "Pay group code": the fallback label of a summary key without a translation. */
+function humanizeKey(key: string): string {
+  const words = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** Who a request is about, "NV00020 – Lê Kiểm Thử", from the `employeeNo` / `employeeName` summary keys (FE-BUG-009). */
+function employeeOf(summary: Summary | null | undefined): string | null {
+  const no = typeof summary?.employeeNo === 'string' ? summary.employeeNo : null;
+  const name = typeof summary?.employeeName === 'string' ? summary.employeeName : null;
+  if (!no && !name) return null;
+  return [no, name].filter(Boolean).join(' – ');
+}
+
+/**
+ * Who or what a request is about: the employee, else the module's `subjectLabel` (a payroll run approval: "SGN_MONTHLY
+ * – Lương tháng … · 11/2026", FE-BUG-037).
+ */
+export function summaryEmployee(summary: Summary | null | undefined): string | null {
+  const employee = employeeOf(summary);
+  if (employee) return employee;
+  const label = summary?.subjectLabel;
+  return typeof label === 'string' && label.trim() !== '' ? label.trim() : null;
+}
+
+/** Keys already told by `subjectLabel`; the compact cell leaves them out when the subject has its own column. */
+const SUBJECT_PARTS = new Set(['subjectLabel', 'payGroupCode', 'payGroupName', 'period', 'periodLabel']);
+
+/** Translated label and formatted value of the summary entries, the employee keys merged into one first entry. */
+function useSummaryEntries(
+  summary: Summary | null | undefined,
+  compact: boolean,
+  withEmployee = true,
+): { key: string; label: string; value: string }[] {
+  const { t, i18n } = useTranslation('core-workflow');
+  const { t: tc } = useTranslation();
+  const yesNo: [string, string] = [tc('common.yes'), tc('common.no')];
+  const out: { key: string; label: string; value: string }[] = [];
+  const employee = employeeOf(summary);
+  const subject = employee ? null : summaryEmployee(summary);
+  if (employee && withEmployee) out.push({ key: 'employee', label: t('summaryKey.employee'), value: employee });
+  if (subject && withEmployee) out.push({ key: 'subjectLabel', label: t('summaryKey.subjectLabel'), value: subject });
+  const hasPeriodLabel = typeof summary?.periodLabel === 'string';
+  for (const [k, v] of Object.entries(summary ?? {})) {
+    if (employee && (k === 'employeeNo' || k === 'employeeName')) continue;
+    if (k === 'subjectLabel') continue;
+    if (k === 'period' && hasPeriodLabel) continue;
+    if (subject && !withEmployee && SUBJECT_PARTS.has(k)) continue;
+    // ids say nothing to an approver; the detail page keeps them
+    if (compact && typeof v === 'string' && UUID_RE.test(v)) continue;
+    const valueKey = typeof v === 'string' ? `summaryValue.${k}.${v}` : null;
+    const value = valueKey && i18n.exists(valueKey, { ns: 'core-workflow' }) ? t(valueKey) : formatSummaryValue(v, yesNo);
+    out.push({ key: k, label: t(`summaryKey.${k}`, { defaultValue: humanizeKey(k) }), value });
+  }
+  return out;
+}
+
+/** Renders the request `summary` map (module-defined key/value pairs) as compact, labelled lines. */
+export function SummaryCell({
+  summary,
+  max = 4,
+  withEmployee = true,
+}: {
+  summary: Summary | null | undefined;
+  max?: number;
+  /** False where the employee has its own column. */
+  withEmployee?: boolean;
+}) {
+  const entries = useSummaryEntries(summary, true, withEmployee);
   if (entries.length === 0) return <Typography.Text type="secondary">—</Typography.Text>;
   const shown = entries.slice(0, max);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2, maxWidth: 360 }}>
-      {shown.map(([k, v]) => (
-        <Typography.Text key={k} ellipsis style={{ fontSize: 13 }}>
-          <Typography.Text type="secondary">{k}: </Typography.Text>
-          {formatSummaryValue(v)}
+      {shown.map((e) => (
+        <Typography.Text key={e.key} ellipsis style={{ fontSize: 13 }}>
+          <Typography.Text type="secondary">{e.label}: </Typography.Text>
+          {e.value}
         </Typography.Text>
       ))}
       {entries.length > max ? <Typography.Text type="secondary">+{entries.length - max}</Typography.Text> : null}
@@ -44,16 +114,16 @@ export function SummaryCell({ summary, max = 4 }: { summary: Summary | null | un
   );
 }
 
-/** Full key/value table of a summary map (detail page). */
+/** Full labelled table of a summary map (detail page). */
 export function SummaryList({ summary }: { summary: Summary | null | undefined }) {
-  const entries = Object.entries(summary ?? {});
+  const entries = useSummaryEntries(summary, false);
   if (entries.length === 0) return <Typography.Text type="secondary">—</Typography.Text>;
   return (
     <dl style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', columnGap: 16, rowGap: 4, margin: 0 }}>
-      {entries.map(([k, v]) => (
-        <div key={k} style={{ display: 'contents' }}>
-          <dt style={{ color: 'rgba(0,0,0,.45)' }}>{k}</dt>
-          <dd style={{ margin: 0, wordBreak: 'break-word' }}>{formatSummaryValue(v)}</dd>
+      {entries.map((e) => (
+        <div key={e.key} style={{ display: 'contents' }}>
+          <dt style={{ color: 'rgba(0,0,0,.45)' }}>{e.label}</dt>
+          <dd style={{ margin: 0, wordBreak: 'break-word' }}>{e.value}</dd>
         </div>
       ))}
     </dl>
@@ -69,6 +139,7 @@ const SUBJECT_NAME_KEYS = [
   'personName',
   'candidateName',
   'subjectName',
+  'subjectLabel',
   'fullName',
   'name',
   'title',

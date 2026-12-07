@@ -29,7 +29,9 @@
   },
   "picker": {
     "searchUser": "Tìm theo tên hoặc tên đăng nhập",
-    "searchEmployee": "Tìm theo mã hoặc tên nhân viên"
+    "searchEmployee": "Tìm theo mã hoặc tên nhân viên",
+    "noPayerAccount": "Pháp nhân chưa có tài khoản chi đang hoạt động.",
+    "addPayerAccount": "Thêm tài khoản chi ở trang pháp nhân"
   },
   "common": {
     "codeRequired": "Nhập mã",

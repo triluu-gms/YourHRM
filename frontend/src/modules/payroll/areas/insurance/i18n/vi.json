@@ -79,6 +79,12 @@
     "SALARY_CHANGE": "Điều chỉnh mức đóng",
     "REGISTRATION": "Đăng ký"
   },
+  "changeType": {
+    "INCREASE": "Tăng",
+    "DECREASE": "Giảm",
+    "ADJUST_UP": "Điều chỉnh tăng",
+    "ADJUST_DOWN": "Điều chỉnh giảm"
+  },
   "declarations": {
     "title": "Tờ khai BHXH",
     "subTitle": "Sinh tờ khai VSS của tháng và tải file để nộp qua I-VAN.",

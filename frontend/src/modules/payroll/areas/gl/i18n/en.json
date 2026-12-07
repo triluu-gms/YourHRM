@@ -11,7 +11,11 @@
     "empty": "No journal for this run yet: click \"Generate journal\".",
     "exportedHint": "The journal of this run has been exported: it can no longer be regenerated."
   },
-  "tab": { "mappings": "Mappings", "unmapped": "Unmapped components", "preview": "Journal preview" },
+  "tab": {
+    "mappings": "Mappings",
+    "unmapped": "Unmapped components",
+    "preview": "Journal preview"
+  },
   "mapping": {
     "create": "New mapping",
     "createTitle": "New GL mapping",
@@ -51,11 +55,33 @@
     "balanced": "Balanced",
     "unbalanced": "Not balanced"
   },
-  "journalStatus": { "GENERATED": "Generated", "EXPORTED": "Exported", "CANCELLED": "Cancelled" },
-  "costCategory": { "ANY": "Any", "DIRECT": "Direct labour (622)", "PRODUCTION_OVERHEAD": "Production overhead (627)", "SELLING": "Selling (641)", "ADMIN": "Administration (642)" },
-  "chart": { "TT200": "Circular 200", "TT133": "Circular 133", "OTHER": "Other" },
-  "segment": { "cost_centre": "Cost centre goes on", "org_unit": "Org unit goes on" },
-  "side": { "DEBIT": "Debit line", "CREDIT": "Credit line", "BOTH": "Both lines", "NONE": "Neither" },
+  "journalStatus": {
+    "GENERATED": "Generated",
+    "EXPORTED": "Exported",
+    "CANCELLED": "Cancelled"
+  },
+  "costCategory": {
+    "ANY": "Any",
+    "DIRECT": "Direct labour (622)",
+    "PRODUCTION_OVERHEAD": "Production overhead (627)",
+    "SELLING": "Selling (641)",
+    "ADMIN": "Administration (642)"
+  },
+  "chart": {
+    "TT200": "Circular 200",
+    "TT133": "Circular 133",
+    "OTHER": "Other"
+  },
+  "segment": {
+    "cost_centre": "Cost centre goes on",
+    "org_unit": "Org unit goes on"
+  },
+  "side": {
+    "DEBIT": "Debit line",
+    "CREDIT": "Credit line",
+    "BOTH": "Both lines",
+    "NONE": "Neither"
+  },
   "kind": {
     "EARNING": "Earning",
     "ALLOWANCE": "Allowance",
@@ -90,5 +116,41 @@
     "orgUnit": "Org unit",
     "debit": "Debit",
     "credit": "Credit"
+  },
+  "systemComponent": {
+    "BASE_SALARY": "Base salary for days worked",
+    "LEAVE_PAY": "Paid leave and holiday pay",
+    "OT_PAY": "Overtime pay",
+    "NIGHT_PAY": "Night work premium",
+    "UNPAID_DEDUCTION": "Unpaid days and absences (information)",
+    "SI_LEAVE_DAYS": "SI-paid leave days (paid by SI)",
+    "SI_EE": "Social insurance (employee)",
+    "HI_EE": "Health insurance (employee)",
+    "UI_EE": "Unemployment insurance (employee)",
+    "SI_ER": "Social insurance (employer)",
+    "HI_ER": "Health insurance (employer)",
+    "UI_ER": "Unemployment insurance (employer)",
+    "OA_OD_ER": "Occupational accident and disease insurance (employer)",
+    "TU_EE": "Trade union dues",
+    "TU_ER": "Trade union fee (employer)",
+    "PIT": "Personal income tax",
+    "PIT_EMPLOYER_BORNE": "PIT borne by the employer",
+    "NET_PAY": "Net pay",
+    "LOAN_RECOVERY": "Loan recovery",
+    "ADVANCE_RECOVERY": "Advance recovery",
+    "NET_ROUNDING": "Net pay rounding",
+    "SUSPENSION_UNPAID": "Contract suspension",
+    "WAGE_PROTECTION": "Wage protection on temporary transfer",
+    "PIT_FINALISATION": "PIT finalisation",
+    "LEAVE_PAYOUT": "Unused leave payout",
+    "LEAVE_RECOVERY": "Advance leave recovery",
+    "NOTICE_PAY": "Pay in lieu of notice",
+    "NOTICE_PENALTY": "Notice period shortfall",
+    "SEVERANCE_PAY": "Severance allowance",
+    "JOB_LOSS_PAY": "Job loss allowance",
+    "TRAINING_REFUND": "Training cost refund",
+    "SETTLEMENT_DAMAGE": "Damage compensation",
+    "SETTLEMENT_OTHER_DEDUCTION": "Other settlement deduction",
+    "SETTLEMENT_OTHER_EARNING": "Other settlement earning"
   }
 }

@@ -23,6 +23,7 @@ import org.springframework.stereotype.Service;
 import vn.yourhrm.attendance.api.AbsenceChanged;
 import vn.yourhrm.attendance.api.AttendancePermissions;
 import vn.yourhrm.attendance.api.WorkSchedules.PlannedDay;
+import vn.yourhrm.attendance.internal.application.EmploymentLabels;
 import vn.yourhrm.attendance.internal.application.AttendanceLegalParameters;
 import vn.yourhrm.attendance.internal.domain.leave.LeaveRules;
 import vn.yourhrm.attendance.internal.domain.leave.LeaveRules.CountedDay;
@@ -105,11 +106,13 @@ public class LeaveRequestService {
     private final AuthorizationService authz;
     private final AuditLog audit;
     private final BusinessClock clock;
+    private final EmploymentLabels labels;
 
     public LeaveRequestService(LeaveStore store, PunchStore punches, LeaveEntitlements entitlements,
             LeaveBalanceService balances, WorkflowService workflow, AttOutbox outbox, AttCipher cipher,
             AttendanceLegalParameters legal, ObjectProvider<EmployeeDirectory> directory, AuthorizationService authz,
-            AuditLog audit, BusinessClock clock) {
+            AuditLog audit, BusinessClock clock, EmploymentLabels labels) {
+        this.labels = labels;
         this.store = store;
         this.punches = punches;
         this.entitlements = entitlements;
@@ -152,6 +155,14 @@ public class LeaveRequestService {
             throw e;
         }
         Map<String, Object> summary = new LinkedHashMap<>();
+        // FE-BUG-009: whose leave it is (People's approval subject label)
+        var who = labels.subject(c.facts().employmentId());
+        if (who != null && who.employeeNo() != null) {
+            summary.put("employeeNo", who.employeeNo());
+        }
+        if (who != null && who.fullName() != null) {
+            summary.put("employeeName", who.fullName());
+        }
         summary.put("leaveType", type.data().code());
         summary.put("leaveCategory", type.data().category());
         summary.put("startDate", in.startDate().toString());

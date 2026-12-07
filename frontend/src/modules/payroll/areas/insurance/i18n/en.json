@@ -79,6 +79,12 @@
     "SALARY_CHANGE": "Basis change",
     "REGISTRATION": "Registration"
   },
+  "changeType": {
+    "INCREASE": "Increase",
+    "DECREASE": "Decrease",
+    "ADJUST_UP": "Adjustment up",
+    "ADJUST_DOWN": "Adjustment down"
+  },
   "declarations": {
     "title": "SI declarations",
     "subTitle": "Generate the VSS declarations of a month and download the file to upload through your I-VAN.",

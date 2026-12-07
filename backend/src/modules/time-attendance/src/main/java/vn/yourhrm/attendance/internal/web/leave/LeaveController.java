@@ -35,7 +35,9 @@ import vn.yourhrm.attendance.internal.application.leave.LeaveTypeService.SeedRes
 import vn.yourhrm.attendance.internal.application.leave.LeaveTypeService.TypeInput;
 import vn.yourhrm.attendance.internal.infra.leave.LeaveStore.LedgerRow;
 import vn.yourhrm.attendance.internal.infra.leave.LeaveStore.PolicyRow;
+import vn.yourhrm.attendance.internal.application.EmploymentLabels;
 import vn.yourhrm.attendance.internal.infra.leave.LeaveStore.RequestRow;
+import vn.yourhrm.attendance.internal.web.EmployeeLabelled;
 import vn.yourhrm.attendance.internal.infra.leave.LeaveStore.TypeRow;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
@@ -51,8 +53,11 @@ class LeaveController {
     private final LeaveTypeService types;
     private final LeaveRequestService requests;
     private final LeaveBalanceService balances;
+    private final EmploymentLabels labels;
 
-    LeaveController(LeaveTypeService types, LeaveRequestService requests, LeaveBalanceService balances) {
+    LeaveController(LeaveTypeService types, LeaveRequestService requests, LeaveBalanceService balances,
+            EmploymentLabels labels) {
+        this.labels = labels;
         this.types = types;
         this.requests = requests;
         this.balances = balances;
@@ -158,19 +163,21 @@ class LeaveController {
 
     @GetMapping("/leave-requests")
     @RequiresPermission(AttendancePermissions.LEAVE_REQUEST_VIEW)
-    public List<RequestRow> list(@RequestParam(required = false) UUID legalEntityId,
+    public List<EmployeeLabelled<RequestRow>> list(@RequestParam(required = false) UUID legalEntityId,
             @RequestParam(required = false) UUID orgUnitId, @RequestParam(required = false) UUID leaveTypeId,
             @RequestParam(required = false) String status,
             @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate to,
             @RequestParam(defaultValue = "500") int limit, @RequestParam(defaultValue = "0") int offset) {
-        return requests.list(legalEntityId, orgUnitId, leaveTypeId, status, from, to, limit, offset);
+        List<RequestRow> rows = requests.list(legalEntityId, orgUnitId, leaveTypeId, status, from, to, limit, offset);
+        return EmployeeLabelled.of(rows, RequestRow::employmentId, labels);
     }
 
     @GetMapping("/leave-requests/{id}")
     @RequiresPermission(AttendancePermissions.LEAVE_REQUEST_VIEW)
-    public RequestRow get(@PathVariable UUID id) {
-        return requests.get(id);
+    public EmployeeLabelled<RequestRow> get(@PathVariable UUID id) {
+        RequestRow r = requests.get(id);
+        return EmployeeLabelled.of(r, r.employmentId(), labels);
     }
 
     @PostMapping("/leave-requests/{id}/withdraw")

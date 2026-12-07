@@ -16,6 +16,7 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import vn.yourhrm.attendance.api.AttendancePermissions;
+import vn.yourhrm.attendance.internal.application.EmploymentLabels;
 import vn.yourhrm.attendance.internal.application.notify.OvertimeCapNotifier;
 import vn.yourhrm.attendance.internal.application.overtime.OvertimeDays.DayContext;
 import vn.yourhrm.attendance.internal.application.overtime.OvertimePolicy.Limits;
@@ -37,6 +38,7 @@ import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.AuditLog.BusinessAction;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
 import vn.yourhrm.shared.auth.api.AuthorizationTarget;
+import vn.yourhrm.shared.auth.api.ScopePredicate;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.id.Ids;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
@@ -117,9 +119,12 @@ public class OvertimeService {
     private final WorkflowService workflow;
     private final AuditLog audit;
     private final OvertimeCapNotifier capNotifier;
+    private final EmploymentLabels labels;
 
     public OvertimeService(OvertimeStore store, OvertimeDays days, OvertimePolicy policy, OvertimeResults results,
-            AuthorizationService authz, WorkflowService workflow, AuditLog audit, OvertimeCapNotifier capNotifier) {
+            AuthorizationService authz, WorkflowService workflow, AuditLog audit, OvertimeCapNotifier capNotifier,
+            EmploymentLabels labels) {
+        this.labels = labels;
         this.capNotifier = capNotifier;
         this.store = store;
         this.days = days;
@@ -167,16 +172,42 @@ public class OvertimeService {
         return out;
     }
 
-    /** The employee's own consent in ESS (BLLĐ Art. 107(2)). */
+    /** Consent with the default method (see {@link #consent(UUID, String)}). */
     @AttTransactional
     public RequestView consent(UUID id) {
+        return consent(id, null);
+    }
+
+    /**
+     * Records the employee's consent on a DRAFT request (BLLĐ Art. 107(2), BR-ATT-040) with the way it was given:
+     * {@code ESS} only when the caller is the employee themself; HR or the manager records {@code PAPER} (signed form)
+     * or {@code MANAGER_RECORDED}. Without a method: ESS for the employee, MANAGER_RECORDED for anyone else
+     * (FE-BUG-014: an HR action was stored as the employee's own ESS confirmation). The recorder is the row's
+     * {@code updated_by} and the audit trail.
+     */
+    @AttTransactional
+    public RequestView consent(UUID id, String consentMethod) {
         RequestRow r = store.requestForUpdate(id).orElseThrow(() -> ApiException.notFound("Overtime request", id));
         require(AttendancePermissions.OVERTIME_CONSENT, r.employmentId(), r.workDate());
         if (!"DRAFT".equals(r.status())) {
             throw ApiException.conflict("overtime-request-not-draft", "Consent is given before the request is submitted");
         }
-        store.recordConsent(id, "ESS");
+        boolean self = isSelf(r.employmentId());
+        String method = consentMethod == null || consentMethod.isBlank()
+                ? (self ? "ESS" : "MANAGER_RECORDED") : consentMethod(consentMethod);
+        if ("ESS".equals(method) && !self) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "consent-not-allowed",
+                    "Only the employee can give consent in ESS; record PAPER or MANAGER_RECORDED instead");
+        }
+        store.recordConsent(id, method);
         return view(id);
+    }
+
+    /** Whether the employment is the caller's own: in the self-only scope of {@code att.ess.view} ("me" in ESS). */
+    private boolean isSelf(UUID employmentId) {
+        ScopePredicate own = authz.scopeFor(AttendancePermissions.ESS_VIEW, LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")));
+        return !own.tenantWide() && own.legalEntityIds().isEmpty() && own.orgUnitIds().isEmpty()
+                && own.locationIds().isEmpty() && own.employmentIds().contains(employmentId);
     }
 
     @AttTransactional
@@ -340,7 +371,7 @@ public class OvertimeService {
                 OvertimeCatalogues.SUBJECT_TYPE, id, r.version() + 1, "ot-request:" + id, null,
                 store.employment(r.employmentId()).map(EmploymentFacts::personId).orElse(null), r.legalEntityId(),
                 r.orgUnitId(), store.placement(r.employmentId(), r.workDate()).map(Placement::locationId).orElse(null),
-                null, summary(r, c), Map.of("plannedMinutes", r.plannedMinutes(), "capOverride", c.override(),
+                null, summary(r, c, labels), Map.of("plannedMinutes", r.plannedMinutes(), "capOverride", c.override(),
                         "protectedWorker", c.protectedWorker()), Map.of()));
         store.setWorkflowInstance(id, started.instanceId());
         notifyCapThresholds(r, c);
@@ -510,6 +541,12 @@ public class OvertimeService {
         return new Interval(start, end);
     }
 
+    private static void putIfPresent(Map<String, Object> m, String key, String value) {
+        if (value != null) {
+            m.put(key, value);
+        }
+    }
+
     private static boolean ownConsent(RequestRow r) {
         return r.employeeConsent() && ("ESS".equals(r.consentMethod()) || "PAPER".equals(r.consentMethod()));
     }
@@ -566,8 +603,14 @@ public class OvertimeService {
                         l.paidMin(), l.overrideMin(), used, level.name());
     }
 
-    private static Map<String, Object> summary(RequestRow r, Checked c) {
+    private static Map<String, Object> summary(RequestRow r, Checked c, EmploymentLabels labels) {
         Map<String, Object> s = new LinkedHashMap<>();
+        // FE-BUG-009: whose overtime it is (People's approval subject label)
+        var who = labels.subject(r.employmentId());
+        if (who != null) {
+            putIfPresent(s, "employeeNo", who.employeeNo());
+            putIfPresent(s, "employeeName", who.fullName());
+        }
         s.put("workDate", r.workDate().toString());
         s.put("start", r.plannedStartAt().toString());
         s.put("end", r.plannedEndAt().toString());

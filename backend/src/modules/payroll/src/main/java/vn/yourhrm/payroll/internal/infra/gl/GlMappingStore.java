@@ -11,6 +11,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
+import vn.yourhrm.payroll.internal.domain.calc.SystemComponentNames;
 import vn.yourhrm.payroll.internal.domain.gl.GlMapping;
 import vn.yourhrm.payroll.internal.infra.PayDb;
 import vn.yourhrm.shared.common.error.ApiException;
@@ -119,6 +120,14 @@ public class GlMappingStore {
                 .param("t", tenant()).param("code", code).query(GlMappingStore::ref).optional();
     }
 
+    /** Vietnamese name of every component of the tenant, by code (the description of GL journal lines). */
+    public Map<String, String> componentNames() {
+        Map<String, String> out = new java.util.HashMap<>();
+        db.jdbc().sql("select code, name from pay.salary_component where tenant_id = :t")
+                .param("t", tenant()).query((rs, n) -> out.put(rs.getString(1), rs.getString(2))).list();
+        return out;
+    }
+
     /** The tenant's active components, by code. */
     public List<ComponentRef> activeComponents() {
         return db.jdbc().sql("""
@@ -128,17 +137,21 @@ public class GlMappingStore {
                 .param("t", tenant()).query(GlMappingStore::ref).list();
     }
 
-    /** An engine-owned component of a kernel code (SI_EE, PIT, NET_PAY ...), so that it can be mapped. */
-    public UUID insertSystemComponent(String code, String name, String type) {
+    /**
+     * An engine-owned component of a kernel code (SI_EE, PIT, NET_PAY ...), so that it can be mapped; named after
+     * {@link SystemComponentNames} (FE-BUG-019).
+     */
+    public UUID insertSystemComponent(String code, String type) {
         UUID id = Ids.newId();
+        SystemComponentNames.Name name = SystemComponentNames.of(code);
         db.jdbc().sql("""
                         insert into pay.salary_component (tenant_id, id, code, name, name_en, component_type,
                                is_system, created_by, updated_by)
-                        values (:t, :id, :code, :name, :name, :type, true, :by, :by)
+                        values (:t, :id, :code, :name, :nameEn, :type, true, :by, :by)
                         on conflict (tenant_id, code) do nothing
                         """)
-                .param("t", tenant()).param("id", id).param("code", code).param("name", name)
-                .param("type", type).param("by", actor()).update();
+                .param("t", tenant()).param("id", id).param("code", code).param("name", name.vi())
+                .param("nameEn", name.en()).param("type", type).param("by", actor()).update();
         return component(code).orElseThrow().id();
     }
 

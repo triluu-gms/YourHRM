@@ -34,12 +34,17 @@ public class PayrollProcessTypes implements ProcessTypeCatalogue {
     @Override
     public List<ProcessTypeDefinition> processTypes() {
         return List.of(new ProcessTypeDefinition(RUN_APPROVAL, "Phê duyệt bảng lương", "Payroll run approval",
-                Map.of("type", "object", "properties", Map.of(
-                        "payGroupCode", Map.of("type", "string"),
-                        "period", Map.of("type", "string"),
-                        "runType", Map.of("type", "string"),
-                        "headcount", Map.of("type", "integer"),
-                        "totalNet", Map.of("type", "number"))),
+                Map.of("type", "object", "properties", Map.ofEntries(
+                        Map.entry("subjectLabel", Map.of("type", "string")),
+                        Map.entry("payGroupCode", Map.of("type", "string")),
+                        Map.entry("payGroupName", Map.of("type", "string")),
+                        Map.entry("legalEntityCode", Map.of("type", "string")),
+                        Map.entry("runNo", Map.of("type", "string")),
+                        Map.entry("period", Map.of("type", "string")),
+                        Map.entry("periodLabel", Map.of("type", "string")),
+                        Map.entry("runType", Map.of("type", "string")),
+                        Map.entry("headcount", Map.of("type", "integer")),
+                        Map.entry("totalNet", Map.of("type", "number")))),
                 List.of("payGroupCode", "runType", "approvalFlowCode"),
                 Set.of(WorkflowAction.RETURN, WorkflowAction.REQUEST_INFO), false, false,
                 List.of(new StepTemplate("cb_review", "C&B kiểm tra", "C&B review",

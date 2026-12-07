@@ -267,6 +267,19 @@ export interface SimulationRequest {
   attendance?: { category: string; quantity: number; precededByDayOt?: boolean | null }[];
   inputs?: { componentCode: string; amount: number; effectiveDate?: ISODate | null }[];
   ignoreTimesheet?: boolean;
+  /** True: a payment on top of the tax month's approved runs (combined, BR-PAY-052); false: stands in for the REGULAR run. */
+  asAdditionalPayment?: boolean;
+}
+
+/** What earlier payments of the tax month brought into the simulated PIT (FE-BUG-024); `runs` = 0 when none. */
+export interface SimPrior {
+  taxMonth?: ISODate | null;
+  asAdditionalPayment: boolean;
+  taxableIncome?: number | null;
+  employeeInsurance?: number | null;
+  otherDeductions?: number | null;
+  pitWithheld?: number | null;
+  runs: number;
 }
 
 export interface SimLine {
@@ -304,6 +317,7 @@ export interface SimulationView {
   stdDays?: number | null;
   stdHours?: number | null;
   sources?: { salaryRecordIds?: UUID[]; attendanceResultId?: UUID | null; attendanceResultVersion?: number | null; notes?: string[] } | null;
+  prior?: SimPrior | null;
   result: {
     segments: { from: ISODate; to: ISODate; payBasis: string; base?: number | null; paidDays?: number | null; workedDays?: number | null; leaveDays?: number | null; unpaidDays?: number | null; stdDays?: number | null; reasons?: string[] }[];
     lines: SimLine[];

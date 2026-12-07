@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
+import vn.yourhrm.payroll.internal.domain.calc.SystemComponentNames;
 import vn.yourhrm.payroll.internal.domain.run.RunChunks;
 import vn.yourhrm.payroll.internal.infra.PayDb;
 import vn.yourhrm.shared.common.id.Ids;
@@ -79,7 +80,8 @@ public class RunStore {
             String resultSha256, String employeeNo, String fullName, String recoveriesJson) {
     }
 
-    public record NewEmployee(UUID employmentId, UUID personId, UUID legalEntityId, UUID orgUnitId, int chunkNo,
+    public record NewEmployee(UUID employmentId, UUID personId, UUID legalEntityId, UUID orgUnitId, UUID costCentreId,
+            int chunkNo,
             int calcSeq, UUID inputSnapshotId, String status, String payBasis, BigDecimal gross, BigDecimal taxable,
             BigDecimal siEe, BigDecimal siEr, BigDecimal pit, BigDecimal deductions, BigDecimal net,
             BigDecimal employerCost, List<?> exceptions, List<?> contributions, String resultSha256,
@@ -719,16 +721,16 @@ public class RunStore {
         UUID id = Ids.newId();
         db.jdbc().sql("""
                         insert into pay.run_employee (tenant_id, id, run_id, employment_id, person_id, legal_entity_id,
-                               org_unit_id, period_month, chunk_no, calc_seq, input_snapshot_id, status, pay_basis,
+                               org_unit_id, cost_centre_id, period_month, chunk_no, calc_seq, input_snapshot_id, status, pay_basis,
                                gross_amount, taxable_income_amount, si_ee_amount, si_er_amount, pit_amount,
                                deduction_amount, net_amount, employer_cost_amount, exception_count, exceptions,
                                contributions, result_sha256, recoveries, created_by)
-                        values (:t, :id, :r, :e, :p, :le, :ou, :pm, :chunk, :seq, :snap, :st, :basis, :gross, :tax,
+                        values (:t, :id, :r, :e, :p, :le, :ou, :cc, :pm, :chunk, :seq, :snap, :st, :basis, :gross, :tax,
                                 :ee, :er, :pit, :ded, :net, :cost, :xc, cast(:x as jsonb), cast(:c as jsonb), :sha,
                                 cast(:rec as jsonb), :u)""")
                 .param("t", tenant()).param("id", id).param("r", runId).param("e", e.employmentId())
                 .param("p", e.personId()).param("le", e.legalEntityId()).param("ou", e.orgUnitId())
-                .param("pm", periodMonth).param("chunk", e.chunkNo()).param("seq", e.calcSeq())
+                .param("cc", e.costCentreId()).param("pm", periodMonth).param("chunk", e.chunkNo()).param("seq", e.calcSeq())
                 .param("snap", e.inputSnapshotId()).param("st", e.status()).param("basis", e.payBasis())
                 .param("gross", e.gross()).param("tax", e.taxable()).param("ee", e.siEe()).param("er", e.siEr())
                 .param("pit", e.pit()).param("ded", e.deductions()).param("net", e.net())
@@ -817,16 +819,26 @@ public class RunStore {
 
     // ============================================================================================ components
 
-    /** Component ids by code; the kernel's own codes are seeded as system components when missing. */
+    /**
+     * Component ids by code; the kernel's own codes are seeded as system components when missing, with their
+     * bilingual names ({@link SystemComponentNames}). A system row still named after its code (seeded before
+     * FE-BUG-019) gets the names; a renamed one is left alone.
+     */
     public Map<String, UUID> componentIds(Map<String, String> systemCodes) {
         for (Map.Entry<String, String> e : systemCodes.entrySet()) {
+            SystemComponentNames.Name name = SystemComponentNames.of(e.getKey());
             db.jdbc().sql("""
                             insert into pay.salary_component (tenant_id, code, name, name_en, component_type, is_system,
                                    created_by, updated_by)
-                            values (:t, :code, :name, :name, :type, true, :u, :u)
-                            on conflict (tenant_id, code) do nothing""")
-                    .param("t", tenant()).param("code", e.getKey()).param("name", e.getKey())
-                    .param("type", e.getValue()).param("u", user()).update();
+                            values (:t, :code, :name, :nameEn, :type, true, :u, :u)
+                            on conflict (tenant_id, code) do update
+                               set name = excluded.name, name_en = excluded.name_en, updated_by = excluded.updated_by,
+                                   version = pay.salary_component.version + 1
+                             where pay.salary_component.is_system
+                               and pay.salary_component.name = pay.salary_component.code
+                               and excluded.name <> excluded.code""")
+                    .param("t", tenant()).param("code", e.getKey()).param("name", name.vi())
+                    .param("nameEn", name.en()).param("type", e.getValue()).param("u", user()).update();
         }
         Map<String, UUID> out = new HashMap<>();
         db.jdbc().sql("select code, id from pay.salary_component where tenant_id = :t").param("t", tenant())

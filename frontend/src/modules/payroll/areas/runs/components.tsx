@@ -1,5 +1,6 @@
 import { Card, Col, Row, Statistic, Tag } from 'antd';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { formatMoney } from '@/shared/format';
 import { PAY_NS } from '../../common';
 import type { Totals } from './api';
@@ -42,10 +43,44 @@ export function EmployeeStatusTag({ status }: { status: string }) {
   return <Tag color={EMP_COLOURS[status] ?? 'default'}>{t(`employeeStatus.${status}`, { defaultValue: status })}</Tag>;
 }
 
+/** Run checks use BLOCK / WARN (`RunChecks`), the kernel ERROR / WARNING (FE-BUG-010/011). */
 export function SeverityTag({ severity }: { severity: string }) {
   const { t } = useTranslation(RUNS_NS);
-  const colour = severity === 'BLOCKING' || severity === 'ERROR' ? 'red' : severity === 'WARNING' ? 'gold' : 'blue';
+  const colour =
+    severity === 'BLOCK' || severity === 'BLOCKING' || severity === 'ERROR' ? 'red' : severity === 'WARN' || severity === 'WARNING' ? 'gold' : 'blue';
   return <Tag color={colour}>{t(`severity.${severity}`, { defaultValue: severity })}</Tag>;
+}
+
+/**
+ * An exception of the run report in the UI language (FE-BUG-010): translated by its code (`CALCULATION_ERROR:x`,
+ * `formula-error:BONUS` → the part before ':'), the percentage of NET_BELOW_PCT / VARIANCE_ABOVE_THRESHOLD taken
+ * from the server text; the server's English text only when the code is unknown.
+ */
+export function exceptionText(t: TFunction, code: string, message?: string | null): string {
+  const key = code.includes(':') ? code.slice(0, code.indexOf(':')) : code;
+  const pct = message?.match(/(-?\d+(?:[.,]\d+)?)\s*%/)?.[1];
+  return t(`exceptionCode.${key}`, { pct: pct ?? '', defaultValue: message || code });
+}
+
+export function ExceptionMessage({ code, message }: { code: string; message?: string | null }) {
+  const { t } = useTranslation(RUNS_NS);
+  return <>{exceptionText(t, code, message)}</>;
+}
+
+/** A pay component: the code, then its name unless the name is only the code again (FE-BUG-019); dim for INFORMATION. */
+export function ComponentLabel({ code, name, information }: { code: string; name?: string | null; information?: boolean }) {
+  const { t } = useTranslation(RUNS_NS);
+  return (
+    <span style={information ? { opacity: 0.7, fontStyle: 'italic' } : undefined}>
+      <code>{code}</code>
+      {name && name !== code ? ` ${name}` : ''}
+      {information ? (
+        <Tag style={{ marginLeft: 6 }} bordered={false}>
+          {t('field.information')}
+        </Tag>
+      ) : null}
+    </span>
+  );
 }
 
 export const money = (v?: number | null) => (v == null ? null : formatMoney(v));

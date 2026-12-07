@@ -5,11 +5,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { CorePermissions as P } from '../../permissions';
-import { PermissionGate } from '@/shared/auth';
+import { PermissionGate, usePermission } from '@/shared/auth';
 import { DataTable, PageHeader, useFeedback } from '@/shared/components';
 import { formatDateTime, localizedName } from '@/shared/format';
 import { processTypesQuery, tasksQuery, useBulkApprove } from './queries';
-import { SummaryCell, WorkflowStatusTag, processName } from './common';
+import { SummaryCell, WorkflowStatusTag, processName, summaryEmployee } from './common';
 import { TaskActionDrawer } from './TaskActionDrawer';
 import { ReassignTaskDrawer } from './ReassignTaskDrawer';
 import type { TaskItem } from './api';
@@ -28,7 +28,10 @@ export function TasksPage() {
   const [bulkComment, setBulkComment] = useState('');
 
   const tasks = useQuery(tasksQuery(processType));
-  const processTypes = useQuery(processTypesQuery);
+  // The full catalogue needs the definition permission (approvers often lack it, FE-BUG-021): without it the filter
+  // offers only the process types of the caller's own tasks.
+  const canListProcessTypes = usePermission(P.WORKFLOW_DEFINITION_VIEW);
+  const processTypes = useQuery({ ...processTypesQuery, enabled: canListProcessTypes });
   const bulk = useBulkApprove();
 
   const processOptions = useMemo(() => {
@@ -121,8 +124,9 @@ export function TasksPage() {
               </div>
             ),
           },
+          { title: t('tasks.employee'), key: 'employee', render: (_, row) => summaryEmployee(row.summary) ?? '—' },
           { title: t('tasks.requester'), key: 'requester', render: (_, row) => row.requesterName ?? row.requesterUserId },
-          { title: t('tasks.summary'), key: 'summary', render: (_, row) => <SummaryCell summary={row.summary} /> },
+          { title: t('tasks.summary'), key: 'summary', render: (_, row) => <SummaryCell summary={row.summary} withEmployee={false} /> },
           { title: t('tasks.submittedAt'), key: 'submittedAt', render: (_, row) => formatDateTime(row.submittedAt) },
           { title: t('tasks.assignedAt'), key: 'assignedAt', render: (_, row) => formatDateTime(row.assignedAt) },
           { title: tc('field.status'), key: 'status', render: (_, row) => <WorkflowStatusTag status={row.instanceStatus} /> },

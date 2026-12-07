@@ -391,16 +391,28 @@ public class NotificationService implements Notifications, NotificationDeliveryS
         return email.charAt(0) + "***" + email.substring(at);
     }
 
-    private static void afterCommit(Runnable action) {
+    /**
+     * Runs a side effect after the commit, best effort: the change is already committed, so a failing push or e-mail
+     * hand-off is logged and never turns the caller's response into an error, nor skips the other after-commit
+     * synchronisations of the transaction (FE-BUG-002).
+     */
+    static void afterCommit(Runnable action) {
+        Runnable safe = () -> {
+            try {
+                action.run();
+            } catch (RuntimeException e) {
+                log.warn("After-commit notification side effect failed (ignored): {}", e.toString());
+            }
+        };
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    action.run();
+                    safe.run();
                 }
             });
         } else {
-            action.run();
+            safe.run();
         }
     }
 }

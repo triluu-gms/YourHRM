@@ -19,6 +19,7 @@ import vn.yourhrm.people.api.EmploymentEvents.EmployeeHired;
 import vn.yourhrm.people.api.EmploymentEvents.HireCancelled;
 import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.internal.application.DecisionService;
+import vn.yourhrm.people.internal.application.ApprovalSubjects;
 import vn.yourhrm.people.internal.application.EmployeeAccess;
 import vn.yourhrm.people.internal.application.assignment.AssignmentService;
 import vn.yourhrm.people.internal.application.assignment.Warning;
@@ -289,6 +290,7 @@ public class HireService {
         // 6. approval
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("employeeNo", employeeNo);
+        ApprovalSubjects.ofEmployment(db, summary, employmentId); // FE-BUG-009: the new hire's name
         summary.put("hireType", hireType);
         summary.put("hireDate", hireDate.toString());
         summary.put("workerCategoryCode", req.workerCategoryCode());

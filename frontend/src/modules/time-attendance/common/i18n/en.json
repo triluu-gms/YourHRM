@@ -1,4 +1,5 @@
 {
+  "workflowLink": "Open the approval request",
   "common": {
     "searchEmployee": "Search employee by number or name",
     "noEmployee": "No matching employee",

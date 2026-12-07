@@ -189,6 +189,25 @@ class TimesheetIT extends IntegrationTest {
     }
 
     @Test
+    void daysBeforeTheHireKeepTheirScheduledDayType() throws Exception {
+        World w = world("att-prehire");
+        schedule(w);
+        // FE-BUG-036: hired (and scheduled) from Wednesday; Monday and Tuesday had rows and are recomputed as not
+        // employed: their day type is the schedule's working day, not a weekly rest day
+        LocalDate hire = MON.plusDays(2);
+        ADMIN.update("update att.ext_hr_employment set hire_date = ? where tenant_id = ? and employment_id = ?", hire,
+                w.tenant(), w.emp());
+        ADMIN.update("update att.schedule_assignment set valid_from = ? where tenant_id = ? and employment_id = ?",
+                hire, w.tenant(), w.emp());
+        recompute(w, MON, MON.plusDays(6)).andExpect(status().isOk());
+        assertThat(day(w, MON)).containsEntry("day_status", "NOT_EMPLOYED").containsEntry("primary_code", "NE")
+                .containsEntry("day_type", "WORKDAY");
+        assertThat(day(w, MON.plusDays(1))).containsEntry("day_type", "WORKDAY");
+        assertThat(day(w, hire)).containsEntry("day_type", "WORKDAY").containsEntry("day_status", "ABSENT");
+        assertThat(day(w, MON.plusDays(5))).containsEntry("day_type", "REST_DAY");
+    }
+
+    @Test
     void adminEditsAndApprovedRequestsAreInputsOfTheRecalculation() throws Exception {
         World w = world("att-corr");
         schedule(w);

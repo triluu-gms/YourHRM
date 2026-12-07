@@ -24,6 +24,35 @@ export function toUiLanguage(locale: string | null | undefined): UiLanguage {
   return locale?.toLowerCase().startsWith('en') ? 'en' : 'vi';
 }
 
+/** The language the user picked on this browser (FE-BUG-017); wins over `/me.locale` until they sign out. */
+export const LANGUAGE_STORAGE_KEY = 'yhrm.language';
+
+export function storedLanguage(): UiLanguage | null {
+  try {
+    const v = globalThis.localStorage?.getItem(LANGUAGE_STORAGE_KEY);
+    return v === 'vi' || v === 'en' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+export function rememberLanguage(lang: UiLanguage | null) {
+  try {
+    if (lang) globalThis.localStorage?.setItem(LANGUAGE_STORAGE_KEY, lang);
+    else globalThis.localStorage?.removeItem(LANGUAGE_STORAGE_KEY);
+  } catch {
+    // storage unavailable (private mode): the server-side locale still applies
+  }
+}
+
+/** `UiLanguage` → the locale stored on the user account. */
+export function toLocale(lang: UiLanguage): 'vi-VN' | 'en-US' {
+  return lang === 'en' ? 'en-US' : 'vi-VN';
+}
+
+const initialLanguage: UiLanguage = storedLanguage() ?? 'vi';
+dayjs.locale(initialLanguage);
+
 void i18n
   .use(ICU)
   .use(initReactI18next)
@@ -32,7 +61,7 @@ void i18n
       vi: { common: commonVi },
       en: { common: commonEn },
     },
-    lng: 'vi',
+    lng: initialLanguage,
     fallbackLng: 'vi',
     supportedLngs: SUPPORTED_LANGUAGES,
     defaultNS: 'common',

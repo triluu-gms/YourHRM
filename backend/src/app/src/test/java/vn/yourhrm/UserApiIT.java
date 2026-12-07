@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -148,5 +149,21 @@ class UserApiIT extends IntegrationTest {
                 .andExpect(jsonPath("$.roles", hasSize(0)))
                 .andExpect(jsonPath("$.permissions", hasSize(0)));
         mvc.perform(get("/api/v1/core/users").with(as(plain))).andExpect(status().isForbidden());
+    }
+
+    /** FE-BUG-017: a user without any role keeps their own UI language across sessions. */
+    @Test
+    void userChangesOwnLocale() throws Exception {
+        TestUser plain = FIX.user(tenant, "lang-" + UUID.randomUUID() + "@test.local");
+        mvc.perform(patch("/api/v1/core/me/preferences").with(as(plain)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"locale\":\"en-US\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.locale").value("en-US"));
+        mvc.perform(get("/api/v1/core/me").with(as(plain)))
+                .andExpect(jsonPath("$.locale").value("en-US"));
+        mvc.perform(patch("/api/v1/core/me/preferences").with(as(plain)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"locale\":\"fr-FR\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("invalid-locale"));
     }
 }

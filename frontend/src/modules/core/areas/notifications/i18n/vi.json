@@ -19,6 +19,44 @@
     "IN_APP": "Trong ứng dụng",
     "EMAIL": "E-mail"
   },
+  "event": {
+    "core": {
+      "WorkflowTaskAssigned": "Có việc cần phê duyệt",
+      "WorkflowReturned": "Yêu cầu bị trả lại để bổ sung",
+      "WorkflowDecided": "Yêu cầu đã có kết quả phê duyệt",
+      "DocumentQuarantined": "Tệp tải lên bị cách ly do mã độc",
+      "ImportJobFinished": "Lần import dữ liệu đổi trạng thái"
+    },
+    "hr": {
+      "ContractExpiring": "Hợp đồng lao động sắp hết hạn",
+      "ContractAutoConversionDue": "Hợp đồng sắp tự chuyển loại",
+      "ProbationEnding": "Sắp kết thúc thử việc",
+      "SuspensionReturnDue": "Sắp hết thời gian tạm hoãn hợp đồng",
+      "BankAccountChanged": "Tài khoản ngân hàng nhận lương đã thay đổi",
+      "BankAccountChangeRejected": "Yêu cầu đổi tài khoản ngân hàng bị từ chối",
+      "IdentityDocumentExpiring": "Giấy tờ tùy thân sắp hết hạn",
+      "WorkPermitExpiring": "Giấy phép lao động sắp hết hạn",
+      "StatutoryReportDue": "Sắp đến hạn nộp báo cáo lao động",
+      "FinalSettlementDue": "Sắp đến hạn quyết toán nghỉ việc",
+      "SeparationDraftOpened": "Mở hồ sơ nghỉ việc nháp"
+    },
+    "att": {
+      "MissingPunchReminder": "Nhắc thiếu chấm công vào/ra",
+      "OvertimeMonthCapThreshold": "Làm thêm giờ chạm ngưỡng giới hạn tháng",
+      "OvertimeYearCapThreshold": "Làm thêm giờ chạm ngưỡng giới hạn năm",
+      "ScheduleChanged": "Lịch làm việc thay đổi",
+      "LeaveCarryExpiring": "Phép chuyển sang sắp hết hạn",
+      "PeriodCloseDue": "Sắp đến hạn chốt công",
+      "PeriodReleaseRequested": "Đề nghị mở khóa kỳ công đang giữ"
+    },
+    "pay": {
+      "PayrollApprovalDue": "Sắp đến hạn duyệt bảng lương",
+      "PayrollJobIncidents": "Job lương ban đêm phát hiện sự cố",
+      "PayslipPublished": "Phiếu lương đã phát hành",
+      "PayslipEmailed": "Phiếu lương gửi qua e-mail",
+      "PayslipPublishedEss": "Phiếu lương đã có trên cổng nhân viên"
+    }
+  },
   "status": {
     "QUEUED": "Chờ gửi",
     "SENT": "Đã gửi",
@@ -66,7 +104,7 @@
   "templates": {
     "title": "Mẫu thông báo",
     "subtitle": "Nội dung do nhà cung cấp duy trì cho từng sự kiện, kênh và ngôn ngữ. Thông báo không chứa dữ liệu cá nhân hay số tiền; đường dẫn sẽ mở bản ghi gốc.",
-    "search": "Tìm sự kiện hoặc tiêu đề",
+    "search": "Tìm sự kiện, mã hoặc tiêu đề",
     "allCategories": "Mọi nhóm",
     "allChannels": "Mọi kênh",
     "mandatory": "Bắt buộc",
@@ -74,6 +112,7 @@
     "attachmentAllowed": "Cho phép đính kèm",
     "field": {
       "eventCode": "Sự kiện",
+      "eventKey": "Mã sự kiện",
       "category": "Nhóm",
       "channel": "Kênh",
       "locale": "Ngôn ngữ",

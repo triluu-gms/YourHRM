@@ -46,7 +46,10 @@ const payslip: Payslip = {
     ],
     totals: { gross: 20000000, insurance: 2100000, tradeUnion: 0, pit: 800000, deductions: 0, net: 17100000, employerContributions: 4300000 },
     ytd: { taxYear: 2026, gross: 220000000, taxable: 200000000, insurance: 23100000, pit: 8800000, net: 188100000 },
-    leave: [],
+    leave: [
+      { leaveTypeCode: 'ANNUAL', leaveYear: 2026, remaining: 1, nameVi: 'Nghỉ phép năm', nameEn: 'Annual leave' },
+      { leaveTypeCode: 'TOIL', leaveYear: 2026, remaining: 2 },
+    ],
     loans: [{ loanNo: 'L-001', loanType: 'SALARY_ADVANCE', recovered: 1000000, outstanding: 2000000 }],
     loanOutstanding: 2000000,
   },
@@ -103,6 +106,9 @@ describe('PayslipsPage', () => {
     expect(await within(drawer).findByText('Base salary')).toBeInTheDocument();
     expect(within(drawer).getByText('Year to date 2026')).toBeInTheDocument();
     expect(within(drawer).getByText('Salary advance')).toBeInTheDocument();
+    // FE-BUG-033: leave types by name (a payslip issued before names were carried falls back to the code's label)
+    expect(within(drawer).getByText('Annual leave 2026')).toBeInTheDocument();
+    expect(within(drawer).getByText('Time off in lieu 2026')).toBeInTheDocument();
     expect(await within(drawer).findByText('Bounced')).toBeInTheDocument();
     await user.click(within(drawer).getByRole('button', { name: /Send again/ }));
     await user.click(await screen.findByRole('button', { name: 'Confirm' }));

@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
-import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
+
+// Dev only and ~1.7 MB in the dev server: loaded after the app has rendered, never part of the first load.
+const ReactQueryDevtools = import.meta.env.DEV
+  ? lazy(() => import('@tanstack/react-query-devtools').then((m) => ({ default: m.ReactQueryDevtools })))
+  : () => null;
 import { App as AntApp, ConfigProvider, theme } from 'antd';
-import viVN from 'antd/locale/vi_VN';
-import enUS from 'antd/locale/en_US';
+import { enUS, viVN } from './antdLocale';
 import { useTranslation } from 'react-i18next';
 import { yhrmTheme } from './theme';
 import '@/shared/i18n';
@@ -60,7 +63,11 @@ export function AppProviders({ queryClient, children }: { queryClient: QueryClie
       >
         <AntApp>{children}</AntApp>
       </ConfigProvider>
-      {import.meta.env.DEV ? <ReactQueryDevtools initialIsOpen={false} buttonPosition="bottom-left" /> : null}
+      {import.meta.env.DEV ? (
+        <Suspense fallback={null}>
+          <ReactQueryDevtools initialIsOpen={false} buttonPosition="bottom-left" />
+        </Suspense>
+      ) : null}
     </QueryClientProvider>
   );
 }

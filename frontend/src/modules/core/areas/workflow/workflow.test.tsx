@@ -50,7 +50,7 @@ const task: TaskItem = {
   submittedAt: '2026-11-12T03:00:00Z',
   assignedAt: '2026-11-12T03:00:00Z',
   instanceStatus: 'IN_PROGRESS',
-  summary: { leaveType: 'ANNUAL', from: '2026-11-20', days: 2 },
+  summary: { employeeNo: 'NV0042', employeeName: 'Phạm Văn D', leaveType: 'ANNUAL', from: '2026-11-20', days: 2 },
 };
 
 const detail: InstanceDetail = {
@@ -218,7 +218,10 @@ describe('TasksPage', () => {
 
     const row = (await screen.findByText('Leave request')).closest('tr')!;
     expect(within(row).getByText('Trần Thị B')).toBeInTheDocument();
-    expect(within(row).getByText(/leaveType/)).toBeInTheDocument();
+    // FE-BUG-009: labelled summary keys, and who the request is for
+    expect(within(row).getByText(/Leave type/)).toBeInTheDocument();
+    expect(within(row).queryByText(/leaveType/)).not.toBeInTheDocument();
+    expect(within(row).getByText('NV0042 – Phạm Văn D')).toBeInTheDocument();
 
     await user.click(within(row).getByRole('button', { name: 'Act' }));
     const drawer = await screen.findByRole('dialog');
@@ -230,6 +233,34 @@ describe('TasksPage', () => {
     await waitFor(() => expect(acted).toBeDefined());
     expect(acted).toEqual({ action: 'APPROVE', comment: null, returnTo: null, forwardTo: null });
     expect(await screen.findByText('Task processed')).toBeInTheDocument();
+  }, 30_000);
+
+  it('shows which pay group and month a payroll run approval is for (FE-BUG-037)', async () => {
+    const runTask: TaskItem = {
+      ...task,
+      processTypeCode: 'pay.RUN_APPROVAL',
+      processNameVi: 'Phê duyệt bảng lương',
+      processNameEn: 'Payroll run approval',
+      summary: {
+        subjectLabel: 'SGN_MONTHLY – Lương tháng SGN · 11/2026',
+        payGroupCode: 'SGN_MONTHLY',
+        payGroupName: 'Lương tháng SGN',
+        legalEntityCode: 'SGN',
+        period: '2026-11',
+        periodLabel: '11/2026',
+        runType: 'REGULAR',
+        headcount: 3,
+        totalNet: 74975200,
+      },
+    };
+    server.use(...baseHandlers(), http.get(`${API}/core/workflow/tasks`, () => HttpResponse.json([runTask])));
+    await changeLanguage('vi');
+    renderPage(<TasksPage />, { path: '/core/workflow/tasks' });
+    const row = (await screen.findByText('Phê duyệt bảng lương')).closest('tr')!;
+    expect(within(row).getByText('SGN_MONTHLY – Lương tháng SGN · 11/2026')).toBeInTheDocument();
+    expect(within(row).getByText(/Định kỳ/)).toBeInTheDocument();
+    expect(within(row).getByText(/Pháp nhân/)).toBeInTheDocument();
+    expect(within(row).queryByText(/REGULAR/)).not.toBeInTheDocument();
   }, 30_000);
 
   it('requires a comment to reject', async () => {

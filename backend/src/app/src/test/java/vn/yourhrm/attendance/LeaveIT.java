@@ -29,6 +29,7 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
 import vn.yourhrm.attendance.api.AttendancePermissions;
+import vn.yourhrm.attendance.api.LeaveBalances;
 import vn.yourhrm.attendance.api.LeaveSettlements;
 import vn.yourhrm.attendance.internal.application.AttendanceLegalParameters;
 import vn.yourhrm.attendance.internal.application.schedule.AssignmentProjection;
@@ -69,6 +70,9 @@ class LeaveIT extends IntegrationTest {
 
     @Autowired
     LeaveSettlements settlements;
+
+    @Autowired
+    LeaveBalances balances;
 
     record World(UUID tenant, TestUser admin, TestUser ess, TestUser manager, UUID le, Employee emp,
             String employeeNo) {
@@ -234,6 +238,13 @@ class LeaveIT extends IntegrationTest {
                         .with(as(w.ess())))
                 .andExpect(jsonPath("$[?(@.leaveTypeCode == 'ANNUAL')].pending").value(hasItem(1.5)))
                 .andExpect(jsonPath("$[?(@.leaveTypeCode == 'ANNUAL')].available").value(hasItem(1.5)));
+        // FE-BUG-033: the module API (payslip) reports the same available days as the balance page, with the name
+        var annualBalance = TenantContext.callWith(new TenantContext(w.tenant(), w.admin().userId(),
+                w.admin().identityId().toString(), "it", "vi"), () -> balances.ledgerBalances(w.e(), MON))
+                .stream().filter(b -> b.leaveTypeCode().equals("ANNUAL")).findFirst().orElseThrow();
+        assertThat(annualBalance.available()).isEqualByComparingTo("1.5");
+        assertThat(annualBalance.pending()).isEqualByComparingTo("1.5");
+        assertThat(annualBalance.nameVi()).isNotBlank();
 
         // pending days are reserved: 3 more days do not fit; the same days twice overlap
         postJson(w.ess(), "/employments/" + w.e() + "/leave-requests", """
@@ -252,6 +263,22 @@ class LeaveIT extends IntegrationTest {
                     select primary_code from att.daily_timesheet where tenant_id = ? and employment_id = ?
                        and work_date = ?""", String.class, w.tenant(), w.e(), fri)).isEqualTo("P");
         }
+
+        // FE-BUG-005/006: the list carries the employee's number and name next to the row's own (unwrapped) fields;
+        // FE-BUG-009: the approval summary says whose leave it is
+        mvc.perform(get(BASE + "/leave-requests").param("from", fri.minusDays(1).toString())
+                        .param("to", MON.plusDays(7).toString()).with(as(w.admin())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == '" + first + "')].employeeNo").value(hasItem(w.employeeNo())))
+                .andExpect(jsonPath("$[?(@.id == '" + first + "')].employeeName").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.id == '" + first + "')].leaveTypeCode").value(hasItem("ANNUAL")))
+                .andExpect(jsonPath("$[?(@.id == '" + first + "')].row").isEmpty());
+        mvc.perform(get(BASE + "/leave-requests/" + first).with(as(w.admin())))
+                .andExpect(jsonPath("$.id").value(first.toString()))
+                .andExpect(jsonPath("$.employeeNo").value(w.employeeNo()));
+        assertThat(ADMIN.queryForObject("""
+                select request_summary ->> 'employeeNo' from core.workflow_instance where subject_id = ?""",
+                String.class, first)).isEqualTo(w.employeeNo());
 
         // a pending request can be withdrawn; an approved one cannot be cancelled in phase 1
         UUID second = request(w, w.ess(), """

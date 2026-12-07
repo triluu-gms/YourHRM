@@ -213,13 +213,14 @@ describe('PeriodDetailPage', () => {
 describe('AttendanceResultPage', () => {
   it('shows the header and the lines with retro markers', async () => {
     const lines: ResultLine[] = [
-      { employmentId: EMP, segmentFrom: '2026-10-01', segmentTo: '2026-10-31', legalEntityId: LE, category: 'WORKED_DAYS', unit: 'DAYS', quantity: 21.5, periodQuantity: null, precededByDayOt: false, retro: false },
+      { employmentId: EMP, employeeNo: 'NV0007', employeeName: 'Phạm Thu', segmentFrom: '2026-10-01', segmentTo: '2026-10-31', legalEntityId: LE, category: 'WORKED_DAYS', unit: 'DAYS', quantity: 21.5, periodQuantity: null, precededByDayOt: false, retro: false },
       { employmentId: EMP, segmentFrom: '2026-10-01', segmentTo: '2026-10-31', legalEntityId: LE, category: 'RETRO.UNPAID_DAYS', unit: 'DAYS', quantity: -1, precededByDayOt: false, retro: true, originalSegmentFrom: '2026-09-01', retroReason: 'RECALCULATION' },
     ];
     server.use(
       ...lookups,
       http.get(`${API}/attendance/attendance-results/${RES}`, () => HttpResponse.json(result)),
       http.get(`${API}/attendance/attendance-results/${RES}/lines`, () => HttpResponse.json(lines)),
+      http.get(`${API}/payroll/pay-groups`, () => HttpResponse.json([{ id: PG, code: 'HQ_MONTHLY', nameVi: 'Lương tháng VP', nameEn: 'HQ monthly' }])),
     );
     await changeLanguage('en');
     renderPage(<AttendanceResultPage resultId={RES} />);
@@ -228,6 +229,10 @@ describe('AttendanceResultPage', () => {
     expect(screen.getByText('21,5')).toBeInTheDocument();
     expect(screen.getByText('RETRO.UNPAID_DAYS')).toBeInTheDocument();
     expect(screen.getByText('RECALCULATION')).toBeInTheDocument();
+    // FE-BUG-005: employee number and name, pay group code and name (a line without a label keeps a short id)
+    expect(screen.getByText('NV0007 – Phạm Thu')).toBeInTheDocument();
+    expect(screen.getByText(EMP.slice(-8))).toBeInTheDocument();
+    expect(await screen.findByText('HQ_MONTHLY – HQ monthly')).toBeInTheDocument();
   });
 });
 

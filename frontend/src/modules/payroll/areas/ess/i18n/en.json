@@ -3,7 +3,7 @@
   "noEmployment": "Your user account is not linked to an employment, so there is no payroll data to show.",
   "yes": "Yes",
   "no": "No",
-  "field": { "month": "Month", "runType": "Run", "payDate": "Pay date", "net": "Net pay" },
+  "field": { "month": "Month", "runType": "Run", "payDate": "Pay date", "net": "Net pay", "state": "Note" },
   "payslips": {
     "title": "My payslips",
     "subTitle": "Your published payslips and their PDF",

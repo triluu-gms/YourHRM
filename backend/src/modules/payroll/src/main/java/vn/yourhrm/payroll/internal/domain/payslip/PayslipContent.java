@@ -59,8 +59,17 @@ public record PayslipContent(String format, Header header, List<Section> section
             BigDecimal net) {
     }
 
-    /** Days of a balance-tracked leave type still available when the payslip was issued (T&amp;A). */
-    public record Leave(String leaveTypeCode, int leaveYear, BigDecimal remaining) {
+    /**
+     * Days of a balance-tracked leave type still available when the payslip was issued: T&amp;A's ledger balance minus
+     * the days pending requests reserve, the figure a new leave request is checked against (FE-BUG-033).
+     *
+     * @param nameVi the leave type's name (null on payslips issued before names were carried: show the code)
+     */
+    public record Leave(String leaveTypeCode, int leaveYear, BigDecimal remaining, String nameVi, String nameEn) {
+
+        public Leave(String leaveTypeCode, int leaveYear, BigDecimal remaining) {
+            this(leaveTypeCode, leaveYear, remaining, null, null);
+        }
     }
 
     /** A loan or advance: what this run recovered and what is still owed after it. */

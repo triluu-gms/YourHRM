@@ -186,6 +186,29 @@ class DayCalculatorTest {
         assertThat(codes(trip)).containsExactly("CT:1");
         assertThat(trip.dayValue()).isEqualByComparingTo("1");
         assertThat(trip.manualOverride()).isTrue();
+        // a trip keeps its presence as worked hours: the tenant meal rule decides trip days by code
+        assertThat(trip.workedHours()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void anAdminSetWorkedCodeCountsTheShiftsStandardHoursAsWorked() {
+        // BA-04: X set by a (bulk) adjustment without punches = the shift was worked (meal eligibility, shift count)
+        Code x = new Code("X", "WORK", true);
+        DayResult noPunch = DayCalculator.compute(new DayInput(D, VN, "EMPLOYED", "WORKDAY", false, office(null),
+                List.of(), List.of(), x, true, "FIRST_LAST", null, null, 0));
+        assertThat(codes(noPunch)).containsExactly("X:1");
+        assertThat(noPunch.workedHours()).isEqualByComparingTo("8");
+        assertThat(noPunch.dayValue()).isEqualByComparingTo("1");
+        // punches showing more than the shift keep their own worked time
+        Shift shift = office(null);
+        DayResult more = DayCalculator.compute(new DayInput(D, VN, "EMPLOYED", "WORKDAY", false, shift,
+                List.of(at(D, "07:00", "IN"), at(D, "18:00", "OUT")), List.of(), x, true, "FIRST_LAST", null, null,
+                0));
+        assertThat(more.workedHours()).isEqualByComparingTo("8");
+        // on a rest day X is not applied and credits nothing
+        DayResult rest = DayCalculator.compute(new DayInput(D, VN, "EMPLOYED", "REST_DAY", false, null, List.of(),
+                List.of(), x, true, "FIRST_LAST", null, null, 0));
+        assertThat(rest.workedHours()).isEqualByComparingTo("0");
     }
 
     @Test

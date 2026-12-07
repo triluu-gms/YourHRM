@@ -99,7 +99,14 @@ export async function seedPayrollSetup(owner, ctx) {
     const pg = ctx.payGroups[e.le];
     if (!pg) continue;
     await step(`${e.employeeNo} ${e.name} -> ${pg.code}`, async () => {
-      const current = (await owner.get('/payroll/pay-group-assignments', { employmentId: e.employmentId })).filter((a) => a.status !== 'CANCELLED');
+      let current;
+      try {
+        current = (await owner.get('/payroll/pay-group-assignments', { employmentId: e.employmentId })).filter((a) => a.status !== 'CANCELLED');
+      } catch (err) {
+        // a hire still awaiting approval (Minh): Payroll learns of the employment only once People approves it
+        if (notFound(err)) return 'skipped: not known to Payroll yet (hire pending approval)';
+        throw err;
+      }
       if (current.some((a) => a.payGroupId === pg.id)) return 'exists';
       if (current.length) return `kept: already in another pay group (${current[0].payGroupId})`;
       await owner.post('/payroll/pay-group-assignments', { employmentId: e.employmentId, payGroupId: pg.id, validFrom: e.hireDate, reasonCode: 'NEW_HIRE' });

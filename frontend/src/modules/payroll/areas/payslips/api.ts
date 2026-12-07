@@ -54,7 +54,8 @@ export interface PayslipContent {
     employerContributions: number;
   };
   ytd?: { taxYear: number; gross: number; taxable: number; insurance: number; pit: number; net: number } | null;
-  leave: { leaveTypeCode: string; leaveYear: number; remaining: number }[];
+  /** FE-BUG-033: days usable at issue (T&A balance minus pending); names absent on payslips issued before. */
+  leave: { leaveTypeCode: string; leaveYear: number; remaining: number; nameVi?: string | null; nameEn?: string | null }[];
   loans: { loanNo: string; loanType: string; recovered: number; outstanding: number }[];
   loanOutstanding?: number | null;
 }
@@ -81,6 +82,9 @@ export interface Payslip {
   documentId?: UUID | null;
   supersedesId?: UUID | null;
   withdrawnAt?: ISOInstant | null;
+  /** Totals of the content, also in lists where `content` is left out (FE-BUG-018). */
+  grossAmount?: number | null;
+  netAmount?: number | null;
   content?: PayslipContent | null;
 }
 

@@ -119,5 +119,14 @@ class ReadApiIT extends EmploymentTestSupport {
                 .andExpect(status().isNotFound());
         TestUser nobody = PPL.userWith(w.tenant(), "TENANT", List.of(), PeoplePermissions.ESS_VIEW);
         mvc.perform(get(path).with(as(nobody))).andExpect(status().isForbidden());
+
+        // FE-BUG-005/006/009: display labels by employment ids, same scope (outside -> left out), one query
+        UUID unknown = UUID.randomUUID();
+        var labels = as(w.hr(), () -> directory.labels(List.of(id, unknown), TODAY));
+        assertThat(labels).containsOnlyKeys(id);
+        assertThat(labels.get(id).employeeNo()).isNotBlank();
+        assertThat(labels.get(id).fullName()).isNotBlank();
+        assertThat(as(otherLeUser, () -> directory.labels(List.of(id), TODAY))).isEmpty();
+        assertThat(as(other.hr(), () -> directory.labels(List.of(id), TODAY))).isEmpty();
     }
 }

@@ -131,6 +131,41 @@ describe('SiDeclarationsPage', () => {
     expect((body as { month: string }).month).toMatch(/^\d{4}-\d{2}-01$/);
   });
 
+  it('shows a D02-LT line with a translated change and the insurance types in statutory order (FE-BUG-034)', async () => {
+    const withLine: SiDeclaration = {
+      ...declaration,
+      lines: [
+        {
+          lineNo: 1,
+          employmentId: E1,
+          employeeNo: 'NV00020',
+          fullName: 'Phạm Kiểm Thử',
+          changeType: 'INCREASE',
+          planCode: 'TM',
+          fromMonth: '2026-11-01',
+          toMonth: null,
+          oldBasis: null,
+          newBasis: 46800000,
+          insuranceTypes: ['HI', 'OA_OD', 'SI', 'UI'],
+          reasonCode: 'HIRE',
+        },
+      ],
+    };
+    server.use(
+      ...lookups,
+      http.get(`${API}/payroll/si-declarations`, () => HttpResponse.json([withLine])),
+      http.get(`${API}/payroll/si-declarations/${D1}`, () => HttpResponse.json(withLine)),
+    );
+    await changeLanguage('vi');
+    const user = userEvent.setup();
+    renderPage(<SiDeclarationsPage />);
+    await user.click(await screen.findByRole('button', { name: 'Xem' }));
+    const drawer = await screen.findByRole('dialog');
+    expect(await within(drawer).findByText('Tăng (Tăng mới)')).toBeInTheDocument();
+    expect(within(drawer).getByText('BHXH, BHYT, BHTN, TNLĐ-BNN')).toBeInTheDocument();
+    expect(within(drawer).queryByText('INCREASE')).not.toBeInTheDocument();
+  });
+
   it('reconciles the month with the C12-TS notice', async () => {
     const c12: C12Reconciliation = {
       legalEntityId: LE,

@@ -188,6 +188,14 @@ class BankAccountIT extends IntegrationTest {
                 () -> payee.activeAccounts(person, LocalDate.of(2026, 7, 1)));
         assertThat(onJuly).extracting(PayeeBankAccounts.PayeeBankAccount::accountNo)
                 .containsExactly("7777888899", "2222333344");
+        // FE-BUG-003: the same rule in one query for Payroll's BANK_MISSING check, nothing decrypted
+        UUID stranger = UUID.randomUUID();
+        var banked = TenantContext.callWith(new TenantContext(w.tenant(), w.hr().userId(), null, "t", null),
+                () -> payee.personsWithActiveAccount(java.util.List.of(person, stranger), LocalDate.of(2026, 7, 1)));
+        assertThat(banked).containsExactly(person);
+        var beforeAny = TenantContext.callWith(new TenantContext(w.tenant(), w.hr().userId(), null, "t", null),
+                () -> payee.personsWithActiveAccount(java.util.List.of(person), LocalDate.of(1990, 1, 1)));
+        assertThat(beforeAny).isEmpty();
 
         // the split can be ended directly by HR; the list shows history masked
         String splitVersion = ADMIN.queryForObject("select version::text from hr.bank_account where id = ?", String.class,

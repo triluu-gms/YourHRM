@@ -7,6 +7,7 @@ import { DataTable, PageHeader, ProblemAlert } from '@/shared/components';
 import { DATE_FORMAT } from '@/shared/format';
 import { iso, LegalEntitySelect, PAY_NS } from '../../common';
 import { useLegalValues } from './queries';
+import { legalValueLines, unwrapLegalValue } from './legalValueFormat';
 import { FORMULAS_NS } from './i18n';
 
 interface Values {
@@ -23,11 +24,6 @@ interface Row {
   overridden: boolean;
 }
 
-function show(v: unknown): string {
-  if (v === null || v === undefined) return '';
-  if (typeof v === 'object') return JSON.stringify(v);
-  return String(v);
-}
 
 /**
  * The legal parameters (Legal Parameter Service) a payroll run of a legal entity would read for a date range: the
@@ -44,13 +40,16 @@ export function LegalValuesPage() {
   const rows: Row[] = d
     ? Array.from(new Set([...d.keys, ...Object.keys(d.values), ...d.missing]))
         .sort()
-        .map((key) => ({
-          key,
-          value: d.values[key],
-          missing: d.missing.includes(key),
-          midPeriod: d.midPeriodChanges.includes(key),
-          overridden: d.overridden.includes(key),
-        }))
+        .map((key) => {
+          const { value, overridden } = unwrapLegalValue(d.values[key]);
+          return {
+            key,
+            value,
+            missing: d.missing.includes(key),
+            midPeriod: d.midPeriodChanges.includes(key),
+            overridden: overridden || d.overridden.includes(key),
+          };
+        })
     : [];
 
   return (
@@ -100,7 +99,17 @@ export function LegalValuesPage() {
             data={rows}
             columns={[
               { title: tf('legal.key'), dataIndex: 'key', render: (k: string) => <code>{k}</code> },
-              { title: tf('legal.value'), key: 'value', render: (_, r) => <span style={{ fontFamily: 'monospace' }}>{show(r.value)}</span> },
+              {
+                title: tf('legal.value'),
+                key: 'value',
+                render: (_, r) => (
+                  <Space direction="vertical" size={0}>
+                    {legalValueLines(r.key, r.value, (from) => tf('legal.above', { from })).map((line, i) => (
+                      <span key={i}>{line}</span>
+                    ))}
+                  </Space>
+                ),
+              },
               {
                 title: tf('legal.notes'),
                 key: 'notes',

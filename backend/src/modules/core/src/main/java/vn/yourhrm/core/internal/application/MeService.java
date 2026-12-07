@@ -82,6 +82,31 @@ public class MeService {
                 u.getIdentityId()), tenant, locale, today, roles, permissions);
     }
 
+    /** Locales a user may choose for themself (NFR-SAAS-013: vi default, en). */
+    static final Set<String> LOCALES = Set.of("vi-VN", "en-US");
+
+    /**
+     * Stores the caller's own UI language (FE-BUG-017) so it survives a reload and a new session. Only the caller's
+     * account changes; the row-audit trigger records it (NFR-CORE-008).
+     */
+    @Transactional
+    public Me changeLocale(String locale) {
+        if (locale == null || !LOCALES.contains(locale)) {
+            throw ApiException.unprocessable("invalid-locale", "locale must be one of " + LOCALES);
+        }
+        TenantContext ctx = TenantContext.current();
+        if (ctx.userAccountId() == null) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "no-user-account", "This session has no tenant user account");
+        }
+        UserAccount u = users.findByTenantIdAndId(ctx.tenantId(), ctx.userAccountId())
+                .orElseThrow(() -> ApiException.notFound("User", ctx.userAccountId()));
+        if (!locale.equals(u.getLocale())) {
+            u.changeLocale(locale, ctx.userAccountId(), clock.now());
+            users.saveAndFlush(u);
+        }
+        return me();
+    }
+
     private static RoleGrant roleGrant(AssignmentGrant g) {
         return new RoleGrant(g.assignmentId(), g.roleId(), g.roleCode(), g.roleNameVi(), g.roleNameEn(), g.scopeType(),
                 g.scopeIds(), g.includeSubtree(), g.validFrom(), g.validTo());

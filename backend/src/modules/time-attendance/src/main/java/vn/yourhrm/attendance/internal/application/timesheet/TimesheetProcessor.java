@@ -23,10 +23,11 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.attendance.api.HolidayCalendars.Holiday;
-import vn.yourhrm.attendance.api.WorkSchedules;
 import vn.yourhrm.attendance.api.WorkSchedules.PlannedDay;
 import vn.yourhrm.attendance.internal.application.AttendanceLegalParameters;
+import vn.yourhrm.attendance.internal.application.schedule.WorkScheduleResolver;
 import vn.yourhrm.attendance.internal.domain.schedule.ShiftLayout;
+import vn.yourhrm.attendance.internal.domain.schedule.StandardDays;
 import vn.yourhrm.attendance.internal.domain.timesheet.DayCalculator;
 import vn.yourhrm.attendance.internal.domain.timesheet.DayModel;
 import vn.yourhrm.attendance.internal.domain.timesheet.DayModel.Code;
@@ -95,7 +96,7 @@ public class TimesheetProcessor {
         }
     }
 
-    private final WorkSchedules schedules;
+    private final WorkScheduleResolver schedules;
     private final ShiftPatternStore shifts;
     private final PunchStore punches;
     private final TimesheetStore store;
@@ -115,7 +116,7 @@ public class TimesheetProcessor {
     public record Preview(LocalDate date, DayResult result, Placement placement, String shiftGroupCode) {
     }
 
-    public TimesheetProcessor(WorkSchedules schedules, ShiftPatternStore shifts, PunchStore punches,
+    public TimesheetProcessor(WorkScheduleResolver schedules, ShiftPatternStore shifts, PunchStore punches,
             TimesheetStore store, MenstrualBreakStore menstrual, Settings settings, AttendanceLegalParameters legal,
             BusinessClock clock,
             ObjectProvider<ActualOvertimeSink> otSinks, ObjectProvider<LockedDayChangeSink> lockedSinks,
@@ -228,6 +229,10 @@ public class TimesheetProcessor {
                 to.withDayOfMonth(to.lengthOfMonth()));
         Map<String, Integer> menstrualDays = new HashMap<>();
 
+        // FE-BUG-036: days outside the employment (before the hire, after the end) have no schedule assignment; their
+        // day type comes from the nearest schedule's pattern (as for the standard days), not "weekly rest" by default
+        Map<LocalDate, Boolean> outsideWork = null;
+
         int written = 0;
         int unchanged = 0;
         int frozen = 0;
@@ -252,6 +257,17 @@ public class TimesheetProcessor {
             }
             Shift shift = p != null && p.scheduled() ? shiftByDate.get(d) : null;
             String dayType = dayType(p);
+            if (!employed && (p == null || !p.scheduled())) {
+                if (outsideWork == null) {
+                    outsideWork = new HashMap<>();
+                    for (StandardDays.Day sd : schedules.standardDayInputs(employmentId, from, to)) {
+                        outsideWork.put(sd.date(), sd.work());
+                    }
+                }
+                if (Boolean.TRUE.equals(outsideWork.get(d))) {
+                    dayType = "WORKDAY";
+                }
+            }
             boolean paidHoliday = p != null && (p.substituteForDate() != null
                     || (p.holiday() != null && p.holiday().paid()));
 

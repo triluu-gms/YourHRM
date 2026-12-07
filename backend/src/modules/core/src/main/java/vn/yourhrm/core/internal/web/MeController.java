@@ -4,6 +4,8 @@ import java.time.LocalDate;
 import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -46,6 +48,16 @@ class MeController {
     @PublicEndpoint(reason = "Every authenticated tenant user may read their own context")
     public Me get() {
         return me.me();
+    }
+
+    record Preferences(String locale) {
+    }
+
+    /** The caller's own preferences; today only the UI language (vi-VN / en-US). */
+    @PatchMapping("/preferences")
+    @PublicEndpoint(reason = "Every authenticated tenant user may change their own UI language")
+    public Me preferences(@RequestBody Preferences body) {
+        return me.changeLocale(body == null ? null : body.locale());
     }
 
     @GetMapping("/authorisation/check")

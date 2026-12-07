@@ -21,7 +21,7 @@
     "categories": "Phân loại làm thêm giờ dự kiến",
     "noCategories": "Chưa phân loại (tính khi gửi duyệt).",
     "consent": "Ghi nhận đồng ý",
-    "confirmConsent": "Ghi nhận người lao động đồng ý làm thêm giờ?",
+    "confirmConsent": "Ghi nhận người lao động đồng ý làm thêm giờ và hình thức đồng ý thực tế (văn bản có chữ ký hoặc quản lý ghi nhận).",
     "consented": "Đã ghi nhận sự đồng ý",
     "submit": "Gửi duyệt",
     "submitTitle": "Gửi duyệt yêu cầu làm thêm giờ",
