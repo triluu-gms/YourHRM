@@ -39,7 +39,7 @@
     "claimEmploymentHint": "Empty: the primary employment for the PIT family deduction.",
     "taxRef": "Tax registration reference",
     "evidence": "Evidence documents",
-    "noEvidence": "Upload evidence on the family member first (birth, school or disability certificate).",
+    "noEvidence": "This member has no evidence yet: click \"Upload evidence\" to add it (birth certificate, school confirmation, disability).",
     "check": "Check eligibility",
     "eligible": "Eligible for the family deduction.",
     "ineligible": "Not eligible",
@@ -66,7 +66,8 @@
     },
     "toRequired": "Choose the last deduction month (child under 18).",
     "toMonthChildHint": "Suggested: the month the child turns 18.",
-    "evidenceRequired": "Choose at least one evidence document."
+    "evidenceRequired": "Choose at least one evidence document.",
+    "pickMemberFirst": "Choose the family member before uploading evidence."
   },
   "bank": {
     "title": "Salary bank accounts",

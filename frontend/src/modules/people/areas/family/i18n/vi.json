@@ -39,7 +39,7 @@
     "claimEmploymentHint": "Để trống: quan hệ lao động chính dùng để giảm trừ gia cảnh.",
     "taxRef": "Số đăng ký với cơ quan thuế",
     "evidence": "Hồ sơ chứng minh",
-    "noEvidence": "Hãy tải hồ sơ chứng minh cho thành viên trước (giấy khai sinh, xác nhận học tập, khuyết tật).",
+    "noEvidence": "Thành viên này chưa có hồ sơ chứng minh: bấm \"Tải hồ sơ chứng minh\" để tải lên (giấy khai sinh, xác nhận học tập, khuyết tật).",
     "check": "Kiểm tra điều kiện",
     "eligible": "Đủ điều kiện giảm trừ gia cảnh.",
     "ineligible": "Không đủ điều kiện",
@@ -66,7 +66,8 @@
     },
     "toRequired": "Chọn tháng giảm trừ cuối cùng (con dưới 18 tuổi).",
     "toMonthChildHint": "Gợi ý: tháng con tròn 18 tuổi.",
-    "evidenceRequired": "Chọn ít nhất một hồ sơ chứng minh."
+    "evidenceRequired": "Chọn ít nhất một hồ sơ chứng minh.",
+    "pickMemberFirst": "Chọn thành viên gia đình trước khi tải hồ sơ chứng minh."
   },
   "bank": {
     "title": "Tài khoản nhận lương",
