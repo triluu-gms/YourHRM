@@ -26,6 +26,8 @@ export default defineConfig(({ mode }) => {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },
     server: {
+      // YHRM_DEV_HOST=0.0.0.0 (in .env) listens on every interface, for a browser on another machine.
+      host: env.YHRM_DEV_HOST || 'localhost',
       port: 8081,
       strictPort: true,
       // Transform the whole module graph (~450 files) at start-up, not on the browser's first request.
