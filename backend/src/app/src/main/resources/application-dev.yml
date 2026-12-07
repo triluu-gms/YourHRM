@@ -1,9 +1,10 @@
 # Local development (infra/docker): PostgreSQL 17 on localhost:5432 with the DDL baseline loaded,
 # Keycloak on localhost:8180 (realm "yourhrm"). Start with:  SPRING_PROFILES_ACTIVE=dev
+# YHRM_DB_URL overrides the URL (e.g. when infra/docker/.env moves POSTGRES_PORT).
 # Passwords default to the infra/docker values (every yhrm_* login role gets YHRM_APP_PASSWORD, default yhrm_dev).
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/yhrm
+    url: ${YHRM_DB_URL:jdbc:postgresql://localhost:5432/yhrm}
     username: yhrm_app_core
     password: ${YHRM_DB_PASSWORD:yhrm_dev}
   security:
