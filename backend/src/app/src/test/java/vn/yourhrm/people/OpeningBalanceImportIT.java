@@ -25,6 +25,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
 import vn.yourhrm.core.api.DocumentScanResults;
+import vn.yourhrm.payroll.internal.application.component.ComponentPresetService;
+import vn.yourhrm.payroll.internal.application.component.ComponentPresetService.PresetRequest;
 import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.shared.common.id.Ids;
 import vn.yourhrm.support.TestFixtures.TestUser;
@@ -45,6 +47,9 @@ class OpeningBalanceImportIT extends EmploymentTestSupport {
 
     @Autowired
     DocumentScanResults scans;
+
+    @Autowired
+    ComponentPresetService presets;
 
     @BeforeAll
     static void referenceData() {
@@ -295,6 +300,8 @@ class OpeningBalanceImportIT extends EmploymentTestSupport {
         World w = obWorld("ob-chain");
         LocalDate hire = LocalDate.of(2024, 1, 1);
         LocalDate salaryFrom = LocalDate.of(2025, 1, 1);
+        // Payroll's catalogue is on by default (US-PAY-016): the allowance must be one of its contract allowances
+        as(w.hr(), () -> presets.createMissing(new PresetRequest(hire.minusYears(1), Map.of())));
         String masterJob = load(w.hr(), "OB_EMPLOYEE_MASTER", MASTER_COLS,
                 List.of(master("OB010", "LE", "Đỗ", "Mười", "001090000110", hire, "")), headcount(1));
 
@@ -327,7 +334,7 @@ class OpeningBalanceImportIT extends EmploymentTestSupport {
                 List.of(List.of("OB010", d(salaryFrom), "GROSS", "MONTHLY", "3000000", "3000000", "", "")), null));
         assertThat(errors(w.hr(), id(low))).containsExactly("2:below-minimum-wage");
         String salaryJob = load(w.hr(), "OB_EMP_SALARY", salaryCols,
-                List.of(List.of("OB010", d(salaryFrom), "GROSS", "MONTHLY", "15000000", "15000000", "LUNCH", "730000")),
+                List.of(List.of("OB010", d(salaryFrom), "GROSS", "MONTHLY", "15000000", "15000000", "ALW_LUNCH", "730000")),
                 List.of(List.of("SALARY_TOTAL", "ALL", "15000000")));
         assertThat(ADMIN.queryForMap("""
                 select base_salary_amount, source, decision_id from hr.salary_record where employment_id = ?""", emp))
