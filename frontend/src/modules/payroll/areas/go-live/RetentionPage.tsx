@@ -35,16 +35,14 @@ export function RetentionPage() {
           {
             title: t('retention.category'),
             dataIndex: 'category',
-            render: (c: string, p) => (
-              <span>
-                {en ? p.descriptionEn : p.descriptionVi}
-                <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
-                  {c}
-                </Typography.Text>
-              </span>
-            ),
+            // the category and parameter codes stay in the tooltips for support
+            render: (c: string, p) => <span title={c}>{(en ? p.descriptionEn : p.descriptionVi) || c}</span>,
           },
-          { title: t('retention.paramKey'), dataIndex: 'paramKey', render: (k: string) => <code>{k}</code> },
+          {
+            title: t('retention.paramKey'),
+            dataIndex: 'paramKey',
+            render: (k: string) => <span title={k}>{t(`retention.param.${k.replace(/^RETENTION\./, '')}`, { defaultValue: k })}</span>,
+          },
           {
             title: t('retention.years'),
             dataIndex: 'years',

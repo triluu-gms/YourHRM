@@ -348,5 +348,22 @@
     "ATTENDANCE_STALE": "Kết quả công đã cũ",
     "INPUTS_CHANGED": "Dữ liệu đầu vào đã đổi",
     "POPULATION_DIFFERENCE": "Chênh lệch danh sách nhân viên"
+  },
+  "lineDetail": {
+    "NET": "Tính theo thực lĩnh",
+    "SUSPENSION": "Tạm hoãn hợp đồng",
+    "TEMP_TRANSFER": "Chuyển làm công việc khác",
+    "STATUTORY": "Khấu trừ theo luật",
+    "COURT_ORDER": "Theo quyết định của tòa án",
+    "DAMAGE_COMPENSATION": "Bồi thường thiệt hại",
+    "ADVANCE": "Thu hồi tạm ứng",
+    "LOAN": "Trả nợ vay",
+    "OTHER": "Khấu trừ khác",
+    "OT-WD": "Làm thêm ngày thường",
+    "OT-RD": "Làm thêm ngày nghỉ hằng tuần",
+    "OT-PH": "Làm thêm ngày lễ, Tết",
+    "OT-WD-N": "Làm thêm ban đêm ngày thường",
+    "OT-RD-N": "Làm thêm ban đêm ngày nghỉ hằng tuần",
+    "OT-PH-N": "Làm thêm ban đêm ngày lễ, Tết"
   }
 }

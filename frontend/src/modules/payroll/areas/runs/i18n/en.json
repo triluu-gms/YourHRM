@@ -348,5 +348,22 @@
     "ATTENDANCE_STALE": "Attendance result outdated",
     "INPUTS_CHANGED": "Inputs changed",
     "POPULATION_DIFFERENCE": "Population difference"
+  },
+  "lineDetail": {
+    "NET": "Based on net pay",
+    "SUSPENSION": "Contract suspension",
+    "TEMP_TRANSFER": "Temporary transfer to other work",
+    "STATUTORY": "Statutory deduction",
+    "COURT_ORDER": "Court order",
+    "DAMAGE_COMPENSATION": "Damage compensation",
+    "ADVANCE": "Advance recovery",
+    "LOAN": "Loan repayment",
+    "OTHER": "Other deduction",
+    "OT-WD": "Overtime on a working day",
+    "OT-RD": "Overtime on a rest day",
+    "OT-PH": "Overtime on a public holiday",
+    "OT-WD-N": "Night overtime on a working day",
+    "OT-RD-N": "Night overtime on a rest day",
+    "OT-PH-N": "Night overtime on a public holiday"
   }
 }

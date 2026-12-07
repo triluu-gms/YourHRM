@@ -156,6 +156,12 @@
     "archiveBefore": "Runs before",
     "archive": "Archive",
     "archiveConfirm": "Archive the result lines of runs before {month}?",
-    "archived": "{runs, plural, =0 {Nothing to archive} one {# run archived} other {# runs archived}} ({employees} employees)."
+    "archived": "{runs, plural, =0 {Nothing to archive} one {# run archived} other {# runs archived}} ({employees} employees).",
+    "param": {
+      "PAYROLL_RECORD_YEARS": "Payroll record retention",
+      "TAX_RETURN_YEARS": "PIT record retention",
+      "SI_RECORD_YEARS": "SI record retention",
+      "ACCOUNTING_DOCUMENT_YEARS": "Accounting document retention"
+    }
   }
 }

@@ -8,7 +8,7 @@ import { formatDate, formatDateTime, formatNumber, formatRate } from '@/shared/f
 import { UserName } from '../../common';
 import { EMPLOYEE_STATUSES, type AttendanceView, type ChangeView, type ExceptionRow, type ResultLine, type Run, type RunEmployee, type UnlockRequest } from './api';
 import { useAuditObjects, useChanges, useExceptions, useRunActions, useRunEmployee, useRunEmployees, useUnlockRequests } from './queries';
-import { ComponentLabel, EmployeeStatusTag, exceptionName, ExceptionMessage, money, SeverityTag, useContributionLabels } from './components';
+import { ComponentLabel, EmployeeStatusTag, exceptionName, ExceptionMessage, money, SeverityTag, useContributionLabels, useLineDetail } from './components';
 import { RUNS_NS } from './i18n';
 
 // ------------------------------------------------------------------------------------------------ employees
@@ -71,6 +71,7 @@ export function EmployeesTab({ run }: { run: Run }) {
 function EmployeeResultDrawer({ run, employmentId, onClose }: { run: Run; employmentId: UUID; onClose: () => void }) {
   const { t: tr } = useTranslation(RUNS_NS);
   const contribution = useContributionLabels();
+  const lineDetail = useLineDetail();
   const q = useRunEmployee(run.id, employmentId);
   const d = q.data;
   const e = d?.employee;
@@ -123,7 +124,7 @@ function EmployeeResultDrawer({ run, employmentId, onClose }: { run: Run; employ
                 render: (_, l) => (
                   <Space size={4} wrap>
                     {l.retroOfPeriod ? <Tag color="purple">{tr('employees.retro', { month: `${l.retroOfPeriod.slice(5, 7)}/${l.retroOfPeriod.slice(0, 4)}` })}</Tag> : null}
-                    {l.detail ? <Typography.Text type="secondary">{l.detail}</Typography.Text> : null}
+                    {l.detail ? <Typography.Text type="secondary">{lineDetail(l.detail)}</Typography.Text> : null}
                   </Space>
                 ),
               },

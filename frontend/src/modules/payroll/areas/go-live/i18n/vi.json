@@ -156,6 +156,12 @@
     "archiveBefore": "Kỳ chạy trước",
     "archive": "Lưu trữ",
     "archiveConfirm": "Lưu trữ dòng kết quả của các kỳ chạy trước {month}?",
-    "archived": "{runs, plural, =0 {Không có gì để lưu trữ} other {Đã lưu trữ # kỳ chạy}} ({employees} nhân viên)."
+    "archived": "{runs, plural, =0 {Không có gì để lưu trữ} other {Đã lưu trữ # kỳ chạy}} ({employees} nhân viên).",
+    "param": {
+      "PAYROLL_RECORD_YEARS": "Thời hạn lưu hồ sơ lương",
+      "TAX_RETURN_YEARS": "Thời hạn lưu hồ sơ thuế TNCN",
+      "SI_RECORD_YEARS": "Thời hạn lưu hồ sơ BHXH",
+      "ACCOUNTING_DOCUMENT_YEARS": "Thời hạn lưu chứng từ kế toán"
+    }
   }
 }
