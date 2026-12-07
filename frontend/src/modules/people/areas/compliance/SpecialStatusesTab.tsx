@@ -77,7 +77,7 @@ export function SpecialStatusesTab({ personId, profile }: ProfileTabProps) {
           {
             title: tc('statuses.classification'),
             dataIndex: 'classificationCode',
-            render: (c: string | null) => (c ? <CodeLabel list={HAZARD_LIST} code={c} /> : '—'),
+            render: (c: string | null, s) => (c && !s.derived ? <CodeLabel list={HAZARD_LIST} code={c} /> : '—'),
           },
           { title: t('field.status'), dataIndex: 'status', render: (s: string) => <StatusTag status={s} /> },
           {

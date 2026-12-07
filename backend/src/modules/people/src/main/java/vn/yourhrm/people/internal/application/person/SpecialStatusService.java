@@ -104,7 +104,7 @@ public class SpecialStatusService {
                     return new StatusView(rs.getObject("id", UUID.class), personId,
                             rs.getObject("employment_id", UUID.class), rs.getString("status_type"),
                             rs.getBoolean("is_sensitive"), rs.getObject("valid_from", LocalDate.class),
-                            rs.getObject("valid_to", LocalDate.class), rs.getString("classification_code"),
+                            rs.getObject("valid_to", LocalDate.class), classification(rs),
                             PersonKeys.DERIVED_FROM_BIRTH_DATE.equals(rs.getString("raw_class")),
                             rs.getObject("evidence_document_id", UUID.class), rs.getString("status"), rs.getInt("version"));
                 })
@@ -298,6 +298,15 @@ public class SpecialStatusService {
     private record StatusRow(String type, UUID employmentId, LocalDate validFrom, LocalDate validTo, boolean derived) {
     }
 
+    /**
+     * The hazardous-work classification shown to callers. Rows derived from the birth date carry
+     * {@link PersonKeys#DERIVED_FROM_BIRTH_DATE} in classification_code as a marker, not a classification: hidden.
+     */
+    private static String classification(java.sql.ResultSet rs) throws java.sql.SQLException {
+        String c = rs.getString("classification_code");
+        return PersonKeys.DERIVED_FROM_BIRTH_DATE.equals(rs.getString("raw_class")) ? null : c;
+    }
+
     private StatusRow row(UUID personId, UUID id) {
         return db.jdbc().sql("""
                         select status_type, employment_id, valid_from, valid_to, classification_code
@@ -320,7 +329,7 @@ public class SpecialStatusService {
                 .query((rs, n) -> new StatusView(id, rs.getObject("person_id", UUID.class),
                         rs.getObject("employment_id", UUID.class), rs.getString("status_type"),
                         rs.getBoolean("is_sensitive"), rs.getObject("valid_from", LocalDate.class),
-                        rs.getObject("valid_to", LocalDate.class), rs.getString("classification_code"),
+                        rs.getObject("valid_to", LocalDate.class), classification(rs),
                         PersonKeys.DERIVED_FROM_BIRTH_DATE.equals(rs.getString("raw_class")),
                         rs.getObject("evidence_document_id", UUID.class), rs.getString("status"), rs.getInt("version")))
                 .single();
