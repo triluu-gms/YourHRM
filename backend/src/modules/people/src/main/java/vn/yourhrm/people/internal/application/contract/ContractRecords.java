@@ -1,5 +1,6 @@
 package vn.yourhrm.people.internal.application.contract;
 
+import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -50,7 +51,8 @@ public class ContractRecords {
             String probationResult, LocalDate probationResultDate, UUID probationResultDecisionId,
             String signatoryName, String signatoryTitle, UUID documentId, UUID previousContractId,
             String definiteExceptionCode, String definiteExceptionNote, LocalDate autoConversionDueSince,
-            String source, String status, Instant createdAt, Instant updatedAt, int version) {
+            String source, String status, Instant createdAt, Instant updatedAt, int version, UUID jobTitleId,
+            BigDecimal probationPayPct) {
 
         public ContractType type() {
             return ContractType.of(contractTypeCode).orElseThrow();
@@ -67,7 +69,8 @@ public class ContractRecords {
                    c.probation_level_code, c.probation_result, c.probation_result_date,
                    c.probation_result_decision_id, c.signatory_name, c.signatory_title, c.document_id,
                    c.previous_contract_id, c.definite_exception_code, c.definite_exception_note,
-                   c.auto_conversion_due_since, c.source, c.status, c.created_at, c.updated_at, c.version
+                   c.auto_conversion_due_since, c.source, c.status, c.created_at, c.updated_at, c.version,
+                   c.job_title_id, c.probation_pay_pct
               from hr.contract c
               join hr.employment e on e.tenant_id = c.tenant_id and e.id = c.employment_id
             """;
@@ -139,7 +142,8 @@ public class ContractRecords {
                 rs.getObject("document_id", UUID.class), rs.getObject("previous_contract_id", UUID.class),
                 rs.getString("definite_exception_code"), rs.getString("definite_exception_note"),
                 rs.getObject("auto_conversion_due_since", LocalDate.class), rs.getString("source"),
-                rs.getString("status"), instant(rs, "created_at"), instant(rs, "updated_at"), rs.getInt("version"));
+                rs.getString("status"), instant(rs, "created_at"), instant(rs, "updated_at"), rs.getInt("version"),
+                rs.getObject("job_title_id", UUID.class), rs.getBigDecimal("probation_pay_pct"));
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

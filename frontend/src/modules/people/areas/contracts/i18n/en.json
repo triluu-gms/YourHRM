@@ -136,6 +136,27 @@
     "decisionIssued": "Decision {no} issued",
     "openEmployee": "Open employee"
   },
+  "probationLevel": {
+    "ENTERPRISE_MANAGER": "Enterprise manager (≤ 180 days)",
+    "COLLEGE_OR_ABOVE": "College degree or above (≤ 60 days)",
+    "INTERMEDIATE": "Intermediate / technical / clerical (≤ 30 days)",
+    "OTHER": "Other work (≤ 6 working days)"
+  },
+  "terms": {
+    "sectionTerm": "Type and term",
+    "sectionSigning": "Signing",
+    "noEnd": "Indefinite term: no end date.",
+    "endBeforeStart": "The end date must be on or after the start date.",
+    "length": "Term: {length}",
+    "months": "{count, plural, one {# month} other {# months}}",
+    "days": "{count, plural, one {# day} other {# days}}",
+    "dayUnit": "days",
+    "levelFromGrade": "Derived from the grade",
+    "jobTitleHint": "Leave empty to use the primary assignment's job title.",
+    "exceptionCode": "Exception code",
+    "editHint": "Only a draft contract can be edited. Once signed, change its terms with an appendix.",
+    "definiteSeq": "This is definite-term contract no. {seq}."
+  },
   "appendices": {
     "title": "Appendices",
     "create": "New appendix",

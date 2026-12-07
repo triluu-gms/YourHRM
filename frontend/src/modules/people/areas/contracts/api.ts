@@ -9,6 +9,8 @@ export const CONTRACT_TYPES: ContractTypeCode[] = ['PROBATION', 'DEFINITE', 'IND
 export const END_DATE_REQUIRED: ContractTypeCode[] = ['PROBATION', 'DEFINITE', 'SEASONAL'];
 /** Types that may carry a probation clause (`ContractType.probationClauseAllowed`). */
 export const PROBATION_CLAUSE_ALLOWED: ContractTypeCode[] = ['DEFINITE', 'INDEFINITE'];
+/** Keys of the legal parameter contract.probation.max_days (Labour Code Art. 25). */
+export const PROBATION_LEVELS = ['ENTERPRISE_MANAGER', 'COLLEGE_OR_ABOVE', 'INTERMEDIATE', 'OTHER'] as const;
 /** Labour contracts (appendix / suspension allowed, `ContractType.labourContract`). */
 export const LABOUR_CONTRACT_TYPES: ContractTypeCode[] = ['DEFINITE', 'INDEFINITE', 'SEASONAL'];
 
@@ -82,6 +84,10 @@ export interface ContractView {
   endDate?: ISODate | null;
   probationDays?: number | null;
   probationLevelCode?: string | null;
+  /** Agreed probation pay, % of the job's salary. */
+  probationPayPct?: number | null;
+  /** Job title written in the contract; null = the primary assignment's. */
+  jobTitleId?: UUID | null;
   probationEndDate?: ISODate | null;
   probationResult?: 'PASS' | 'FAIL' | null;
   probationResultDate?: ISODate | null;

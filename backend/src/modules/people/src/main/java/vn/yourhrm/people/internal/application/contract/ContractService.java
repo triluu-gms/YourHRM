@@ -309,9 +309,11 @@ public class ContractService {
                             insert into hr.contract (tenant_id, id, employment_id, contract_no, contract_type_code,
                                    definite_seq, sign_date, start_date, end_date, probation_days, probation_level_code,
                                    signatory_name, signatory_title, previous_contract_id, definite_exception_code,
-                                   definite_exception_note, source, status, created_by, updated_by)
+                                   definite_exception_note, source, status, created_by, updated_by, job_title_id,
+                                   probation_pay_pct)
                             values (:t, :id, :e, :no, :type, :seq, :sd, :start, :end, :pd, :pl, :sn, :st, :prev,
-                                    :exc, :excNote, :source, :status, :actor, :actor)""")
+                                    :exc, :excNote, :source, :status, :actor, :actor, :job, :ppct)""")
+                    .param("job", t.jobTitleId()).param("ppct", prob == null ? null : t.probationPayPct())
                     .param("t", tenant()).param("id", id).param("e", emp.id()).param("no", number)
                     .param("type", type.name()).param("seq", seq).param("sd", active ? source.signDate() : null)
                     .param("start", start).param("end", end).param("pd", prob == null ? null : prob.days())
@@ -544,7 +546,8 @@ public class ContractService {
                             update hr.contract set contract_type_code = :type, definite_seq = :seq, start_date = :start,
                                    end_date = :end, probation_days = :pd, probation_level_code = :pl,
                                    signatory_name = :sn, signatory_title = :st, definite_exception_code = :exc,
-                                   definite_exception_note = :excNote, version = version + 1, updated_by = :actor
+                                   definite_exception_note = :excNote, job_title_id = :job, probation_pay_pct = :ppct,
+                                   version = version + 1, updated_by = :actor
                              where tenant_id = :t and id = :id and version = :v and status = 'DRAFT'""")
                     .param("type", k.type().name()).param("seq", k.seq()).param("start", k.start())
                     .param("end", k.end()).param("pd", k.probation() == null ? null : k.probation().days())
@@ -552,6 +555,8 @@ public class ContractService {
                     .param("sn", t.signatoryName()).param("st", t.signatoryTitle())
                     .param("exc", exception ? t.definiteExceptionCode() : null)
                     .param("excNote", exception ? t.definiteExceptionNote() : null).param("actor", actor())
+                    .param("job", t.jobTitleId())
+                    .param("ppct", k.probation() == null ? null : t.probationPayPct())
                     .param("t", tenant()).param("id", c.id()).param("v", expectedVersion)
                     .update();
         } catch (DataIntegrityViolationException ex) {

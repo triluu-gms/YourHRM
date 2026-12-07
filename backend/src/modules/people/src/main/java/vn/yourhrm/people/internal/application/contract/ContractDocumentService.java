@@ -129,7 +129,7 @@ public class ContractDocumentService {
         f.put("contract.sign_date", c.signDate() == null ? "" : VN.format(c.signDate()));
         f.put("signatory.name", nz(c.signatoryName()));
         f.put("signatory.title", nz(c.signatoryTitle()));
-        UUID jobTitle = db.jdbc().sql("""
+        UUID jobTitle = c.jobTitleId() != null ? c.jobTitleId() : db.jdbc().sql("""
                         select job_title_id from hr.assignment
                          where tenant_id = :t and employment_id = :e and assignment_type = 'PRIMARY' and superseded_at is null
                          order by (valid_during @> cast(:d as date)) desc, valid_from desc limit 1""")

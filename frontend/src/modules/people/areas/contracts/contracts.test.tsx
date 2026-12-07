@@ -75,6 +75,50 @@ describe('ContractsTab', () => {
     expect(await screen.findByText('Military service')).toBeInTheDocument();
   });
 
+  it('edits a draft in sections, with the term length, probation level list and kept exception', async () => {
+    const draft: ContractView = {
+      ...contract,
+      contractNo: null,
+      status: 'DRAFT',
+      definiteSeq: 2,
+      startDate: '2026-03-01',
+      endDate: '2027-02-28',
+      probationDays: 60,
+      probationLevelCode: 'COLLEGE_OR_ABOVE',
+      probationPayPct: 85,
+      jobTitleId: '018f0000-0000-7000-8000-0000000000a1',
+      definiteExceptionCode: 'ELDERLY',
+      definiteExceptionNote: 'Người lao động cao tuổi',
+    };
+    let body: { version: number; terms: Record<string, unknown> } | undefined;
+    server.use(
+      ...lookupHandlers,
+      http.get(`${API}/people/employments/${EMP}/contracts/current`, () => problem(404, 'not-found')),
+      http.get(`${API}/people/employments/${EMP}/contracts`, () => HttpResponse.json([draft])),
+      http.get(`${API}/people/employments/${EMP}/contract-suspensions`, () => HttpResponse.json([])),
+      http.put(`${API}/people/contracts/${C1}`, async ({ request }) => {
+        body = (await request.json()) as typeof body;
+        return HttpResponse.json({ ...draft, version: 3 });
+      }),
+    );
+    await changeLanguage('en');
+    renderPage(<ContractsTab {...props} />);
+    await userEvent.click(await screen.findByRole('button', { name: /Edit/ }));
+    const drawer = await screen.findByRole('dialog');
+    expect(within(drawer).getByText('Only a draft contract can be edited. Once signed, change its terms with an appendix.')).toBeInTheDocument();
+    expect(within(drawer).getByText('This is definite-term contract no. 2.')).toBeInTheDocument();
+    expect(within(drawer).getByText('Type and term')).toBeInTheDocument();
+    expect(within(drawer).getByText('Term: 12 months')).toBeInTheDocument();
+    expect(within(drawer).getByText('Probation ends: 29/04/2026')).toBeInTheDocument();
+    expect(within(drawer).getByText('College degree or above (≤ 60 days)')).toBeInTheDocument();
+    expect(within(drawer).getByDisplayValue('ELDERLY')).toBeInTheDocument();
+
+    await userEvent.click(within(drawer).getByRole('button', { name: /Save/ }));
+    await waitFor(() => expect(body).toBeDefined());
+    expect(body?.version).toBe(2);
+    expect(body?.terms).toMatchObject({ probationLevelCode: 'COLLEGE_OR_ABOVE', probationDays: 60, probationPayPct: 85, jobTitleId: '018f0000-0000-7000-8000-0000000000a1', definiteExceptionCode: 'ELDERLY', endDate: '2027-02-28' });
+  });
+
   it('says so when no contract is in force (404)', async () => {
     server.use(
       ...lookupHandlers,

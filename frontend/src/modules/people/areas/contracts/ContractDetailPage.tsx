@@ -6,7 +6,7 @@ import type { UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
 import { ConfirmButton, DescriptionList, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
 import { formatDate, formatDateTime } from '@/shared/format';
-import { LegalEntityName } from '../../common';
+import { JobTitleName, LegalEntityName } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
 import { LABOUR_CONTRACT_TYPES, type ContractTypeCode } from './api';
 import {
@@ -24,6 +24,7 @@ import {
   ContractTypeLabel,
   DocumentLinkButton,
   editTerms,
+  EditTermsNotice,
   followUpTerms,
   formatTerm,
   NS,
@@ -166,7 +167,9 @@ export function ContractDetailPage({ contractId }: { contractId: UUID }) {
             { label: t('field.signatoryName'), value: c.signatoryName },
             { label: t('field.signatoryTitle'), value: c.signatoryTitle },
             { label: t('field.probationDays'), value: c.probationDays, hideEmpty: true },
-            { label: t('field.probationLevel'), value: c.probationLevelCode, hideEmpty: true },
+            { label: t('field.probationLevel'), value: c.probationLevelCode ? t(`probationLevel.${c.probationLevelCode}`, { defaultValue: c.probationLevelCode }) : null, hideEmpty: true },
+            { label: t('field.probationPayPct'), value: c.probationPayPct != null ? `${c.probationPayPct}%` : null, hideEmpty: true },
+            { label: t('field.jobTitle'), value: c.jobTitleId ? <JobTitleName id={c.jobTitleId} /> : null, hideEmpty: true },
             { label: t('field.probationEndDate'), value: formatDate(c.probationEndDate), hideEmpty: true },
             {
               label: t('field.probationResult'),
@@ -210,6 +213,7 @@ export function ContractDetailPage({ contractId }: { contractId: UUID }) {
         open={drawer === 'edit'}
         title={t('contracts.editTitle', { no })}
         initial={editTerms(c)}
+        notice={<EditTermsNotice contract={c} />}
         onClose={() => setDrawer(null)}
         submit={(body) => update.mutateAsync({ version: c.version, body })}
         pending={update.isPending}

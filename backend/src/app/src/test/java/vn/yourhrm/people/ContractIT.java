@@ -3,6 +3,7 @@ package vn.yourhrm.people;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -13,6 +14,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.internal.application.contract.ContractAppendixService;
 import vn.yourhrm.people.internal.application.contract.ContractRecords.ContractView;
@@ -228,14 +230,28 @@ class ContractIT extends ContractTestBase {
                 ",\"probationLevelCode\":\"COLLEGE_OR_ABOVE\",\"probationPayPct\":85"));
         mvc.perform(get("/api/v1/people/contracts/" + p).with(as(w.hr())))
                 .andExpect(jsonPath("$.probationDays").value(60))
-                .andExpect(jsonPath("$.probationEndDate").value("2025-03-01"));
+                .andExpect(jsonPath("$.probationEndDate").value("2025-03-01"))
+                .andExpect(jsonPath("$.probationPayPct").value(85));
+        UUID job = UUID.randomUUID();
         // once per job: a second probation for the same job (here: no job title on either) is refused
         createContract(w.hr(), emp, "{\"contractTypeCode\":\"DEFINITE\",\"startDate\":\"2025-03-02\",\"endDate\":\"2026-03-01\","
                 + "\"probationDays\":30,\"probationLevelCode\":\"COLLEGE_OR_ABOVE\"}")
                 .andExpect(jsonPath("$.code").value("probation-already-done"));
         createContract(w.hr(), emp, "{\"contractTypeCode\":\"DEFINITE\",\"startDate\":\"2025-03-02\",\"endDate\":\"2026-03-01\","
-                + "\"probationDays\":30,\"probationLevelCode\":\"COLLEGE_OR_ABOVE\",\"jobTitleId\":\"" + UUID.randomUUID() + "\"}")
-                .andExpect(status().isCreated());
+                + "\"probationDays\":30,\"probationLevelCode\":\"COLLEGE_OR_ABOVE\",\"jobTitleId\":\"" + job + "\"}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.jobTitleId").value(job.toString()));
+        // editing the draft keeps what was entered and changes what is sent (job title, probation pay)
+        UUID draft = ADMIN.queryForObject("select id from hr.contract where tenant_id = ? and job_title_id = ?",
+                UUID.class, w.tenant(), job);
+        UUID job2 = UUID.randomUUID();
+        mvc.perform(put("/api/v1/people/contracts/" + draft).with(as(w.hr())).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":0,\"terms\":{\"contractTypeCode\":\"DEFINITE\",\"startDate\":\"2025-03-02\","
+                                + "\"endDate\":\"2026-03-01\",\"probationDays\":30,\"probationLevelCode\":\"COLLEGE_OR_ABOVE\","
+                                + "\"probationPayPct\":90,\"jobTitleId\":\"" + job2 + "\"}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.jobTitleId").value(job2.toString()))
+                .andExpect(jsonPath("$.probationPayPct").value(90));
 
         // the salary record's probation percentage is cross-checked too
         Employee other = PPL.employee(w.tenant(), w.le(), w.unit(), "Trần", "Bình", HIRE);

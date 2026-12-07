@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Checkbox, DatePicker, Divider, Form, Input, InputNumber, Radio, Select, Space, Upload } from 'antd';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Alert, Button, Checkbox, Col, DatePicker, Divider, Form, Input, InputNumber, Radio, Row, Select, Space, Upload } from 'antd';
 import { FileTextOutlined, UploadOutlined } from '@ant-design/icons';
 import type { UploadFile } from 'antd';
 import type { Dayjs } from 'dayjs';
@@ -26,6 +26,7 @@ import {
   documentLinkApi,
   END_DATE_REQUIRED,
   PROBATION_CLAUSE_ALLOWED,
+  PROBATION_LEVELS,
   signForm,
   SUSPENSION_REASONS,
   type AppendixChangeKey,
@@ -197,75 +198,144 @@ export function termsToRequest(v: TermsValues): TermsRequest {
   } as TermsRequest;
 }
 
+/** "2 tháng 15 ngày": length of an inclusive term, for the hint under the end date. */
+function termLength(start: Dayjs | null | undefined, end: Dayjs | null | undefined, t: (k: string, o?: Record<string, unknown>) => string): string | null {
+  if (!start || !end || end.isBefore(start, 'day')) return null;
+  const after = end.add(1, 'day');
+  const months = after.diff(start, 'month');
+  const days = after.diff(start.add(months, 'month'), 'day');
+  const parts = [months ? t('terms.months', { count: months }) : null, days ? t('terms.days', { count: days }) : null].filter(Boolean);
+  return parts.length ? t('terms.length', { length: parts.join(' ') }) : null;
+}
+
 /**
- * The fields of a `TermsRequest`, for use inside a `Form`. `prefix` nests them (e.g. `['nextContract']` in the
- * probation drawer). Probation levels and two-definite exceptions come from the legal pack (no list API), so they are
- * free-text codes validated by the backend.
+ * The fields of a `TermsRequest`, for use inside a `Form`, grouped as term / probation / signing. `prefix` nests them
+ * (e.g. `['nextContract']` in the probation drawer). Probation levels are the keys of the legal parameter
+ * `contract.probation.max_days`; two-definite exceptions come from the legal pack (no list API), so they stay free-text
+ * codes validated by the backend.
  */
 export function TermsFields({ prefix = [], allowedTypes = CONTRACT_TYPES }: { prefix?: string[]; allowedTypes?: ContractTypeCode[] }) {
   const { t } = useTranslation(NS);
   const form = Form.useFormInstance();
-  const type = Form.useWatch([...prefix, 'contractTypeCode'], form) as ContractTypeCode | undefined;
   const name = (n: string) => [...prefix, n];
+  const type = Form.useWatch(name('contractTypeCode'), form) as ContractTypeCode | undefined;
+  const start = Form.useWatch(name('startDate'), form) as Dayjs | null | undefined;
+  const end = Form.useWatch(name('endDate'), form) as Dayjs | null | undefined;
+  const days = Form.useWatch(name('probationDays'), form) as number | null | undefined;
+  const exceptionCode = Form.useWatch(name('definiteExceptionCode'), { form, preserve: true }) as string | undefined;
   const needsEnd = !!type && END_DATE_REQUIRED.includes(type);
-  const probation = type === 'PROBATION' || (!!type && PROBATION_CLAUSE_ALLOWED.includes(type));
-  const [showException, setShowException] = useState(false);
+  const agreement = type === 'PROBATION';
+  const probation = agreement || (!!type && PROBATION_CLAUSE_ALLOWED.includes(type));
+  const definite = type === 'DEFINITE' || type === 'SEASONAL';
+  const [exceptionTicked, setExceptionTicked] = useState(false);
+  const showException = exceptionTicked || !!exceptionCode;
+
+  const probationEnd = agreement ? end : start && days ? start.add(days - 1, 'day') : null;
 
   return (
     <>
+      <Divider orientation="left" orientationMargin={0} style={{ marginTop: 0 }}>
+        {t('terms.sectionTerm')}
+      </Divider>
       <Form.Item name={name('contractTypeCode')} label={t('field.contractType')} rules={[{ required: true, message: t('contracts.typeRequired') }]}>
-        <Select options={allowedTypes.map((c) => ({ value: c, label: t(`type.${c}`) }))} disabled={allowedTypes.length === 1} />
+        <Select
+          options={allowedTypes.map((c) => ({ value: c, label: t(`type.${c}`) }))}
+          disabled={allowedTypes.length === 1}
+          onChange={(v: ContractTypeCode) => {
+            if (v === 'INDEFINITE') form.setFieldValue(name('endDate'), null);
+          }}
+        />
       </Form.Item>
-      <Space.Compact block>
-        <Form.Item
-          name={name('startDate')}
-          label={t('field.startDate')}
-          style={{ width: '50%' }}
-          rules={[{ required: true, message: t('contracts.startRequired') }]}
-        >
-          <DatePicker format={DATE_FORMAT} style={{ width: '100%' }} />
-        </Form.Item>
-        <Form.Item
-          name={name('endDate')}
-          label={t('field.endDate')}
-          style={{ width: '50%' }}
-          rules={[{ required: needsEnd, message: t('contracts.endRequired') }]}
-        >
-          <DatePicker format={DATE_FORMAT} style={{ width: '100%' }} disabled={type === 'INDEFINITE'} />
-        </Form.Item>
-      </Space.Compact>
-      {probation ? (
-        <Space.Compact block>
-          <Form.Item name={name('probationDays')} label={t('field.probationDays')} style={{ width: '33%' }}>
-            <InputNumber min={1} style={{ width: '100%' }} />
+      <Row gutter={16}>
+        <Col xs={24} sm={12}>
+          <Form.Item name={name('startDate')} label={t('field.startDate')} rules={[{ required: true, message: t('contracts.startRequired') }]}>
+            <DatePicker format={DATE_FORMAT} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name={name('probationPayPct')} label={t('field.probationPayPct')} style={{ width: '33%' }}>
-            <InputNumber min={0} max={100} style={{ width: '100%' }} />
+        </Col>
+        <Col xs={24} sm={12}>
+          <Form.Item
+            name={name('endDate')}
+            label={t('field.endDate')}
+            dependencies={[name('startDate')]}
+            extra={type === 'INDEFINITE' ? t('terms.noEnd') : termLength(start, end, (k, o) => String(t(k, o ?? {})))}
+            rules={[
+              { required: needsEnd, message: t('contracts.endRequired') },
+              ({ getFieldValue }) => ({
+                validator: (_, v: Dayjs | null | undefined) => {
+                  const s = getFieldValue(name('startDate')) as Dayjs | null | undefined;
+                  return v && s && v.isBefore(s, 'day') ? Promise.reject(new Error(t('terms.endBeforeStart'))) : Promise.resolve();
+                },
+              }),
+            ]}
+          >
+            <DatePicker format={DATE_FORMAT} style={{ width: '100%' }} disabled={type === 'INDEFINITE'} />
           </Form.Item>
-          <Form.Item name={name('probationLevelCode')} label={t('field.probationLevel')} tooltip={t('field.probationLevelHint')} style={{ width: '34%' }}>
-            <Input maxLength={64} />
-          </Form.Item>
-        </Space.Compact>
-      ) : null}
-      <Form.Item name={name('jobTitleId')} label={t('field.jobTitle')}>
+        </Col>
+      </Row>
+      <Form.Item name={name('jobTitleId')} label={t('field.jobTitle')} extra={t('terms.jobTitleHint')}>
         <JobTitleSelect />
       </Form.Item>
-      <Space.Compact block>
-        <Form.Item name={name('signatoryName')} label={t('field.signatoryName')} style={{ width: '50%' }} rules={[{ max: 200 }]}>
-          <Input />
-        </Form.Item>
-        <Form.Item name={name('signatoryTitle')} label={t('field.signatoryTitle')} style={{ width: '50%' }} rules={[{ max: 200 }]}>
-          <Input />
-        </Form.Item>
-      </Space.Compact>
-      {type === 'DEFINITE' || type === 'SEASONAL' ? (
+
+      {probation ? (
         <>
-          <Checkbox checked={showException} onChange={(e) => setShowException(e.target.checked)} style={{ marginBottom: 12 }}>
+          <Divider orientation="left" orientationMargin={0}>
+            {t('contracts.probation')}
+          </Divider>
+          <Form.Item name={name('probationLevelCode')} label={t('field.probationLevel')} tooltip={t('field.probationLevelHint')}>
+            <Select allowClear placeholder={t('terms.levelFromGrade')} options={PROBATION_LEVELS.map((v) => ({ value: v, label: t(`probationLevel.${v}`) }))} />
+          </Form.Item>
+          <Row gutter={16}>
+            <Col xs={24} sm={12}>
+              <Form.Item
+                name={name('probationDays')}
+                label={t('field.probationDays')}
+                extra={probationEnd ? `${t('field.probationEndDate')}: ${formatDate(toIsoDate(probationEnd))}` : undefined}
+              >
+                <InputNumber min={1} style={{ width: '100%' }} addonAfter={t('terms.dayUnit')} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item name={name('probationPayPct')} label={t('field.probationPayPct')}>
+                <InputNumber min={0} max={100} style={{ width: '100%' }} addonAfter="%" />
+              </Form.Item>
+            </Col>
+          </Row>
+        </>
+      ) : null}
+
+      <Divider orientation="left" orientationMargin={0}>
+        {t('terms.sectionSigning')}
+      </Divider>
+      <Row gutter={16}>
+        <Col xs={24} sm={12}>
+          <Form.Item name={name('signatoryName')} label={t('field.signatoryName')} rules={[{ max: 200 }]}>
+            <Input />
+          </Form.Item>
+        </Col>
+        <Col xs={24} sm={12}>
+          <Form.Item name={name('signatoryTitle')} label={t('field.signatoryTitle')} rules={[{ max: 200 }]}>
+            <Input />
+          </Form.Item>
+        </Col>
+      </Row>
+      {definite ? (
+        <>
+          <Checkbox
+            checked={showException}
+            onChange={(e) => {
+              setExceptionTicked(e.target.checked);
+              if (!e.target.checked) {
+                form.setFieldValue(name('definiteExceptionCode'), undefined);
+                form.setFieldValue(name('definiteExceptionNote'), undefined);
+              }
+            }}
+            style={{ marginBottom: 12 }}
+          >
             {t('field.definiteException')}
           </Checkbox>
           {showException ? (
             <>
-              <Form.Item name={name('definiteExceptionCode')} label={t('field.definiteException')} rules={[{ max: 64 }]}>
+              <Form.Item name={name('definiteExceptionCode')} label={t('terms.exceptionCode')} rules={[{ max: 64 }]}>
                 <Input />
               </Form.Item>
               <Form.Item name={name('definiteExceptionNote')} label={t('field.definiteExceptionNote')} rules={[{ max: 1000 }]}>
@@ -279,7 +349,6 @@ export function TermsFields({ prefix = [], allowedTypes = CONTRACT_TYPES }: { pr
   );
 }
 
-/** Initial terms of a follow-up contract: starts the day after `previous` ends, same job title / signatory. */
 /** The terms of an existing (draft) contract, to edit them. */
 export function editTerms(c: ContractView): TermsValues {
   return {
@@ -288,6 +357,8 @@ export function editTerms(c: ContractView): TermsValues {
     endDate: c.endDate ? (fromIsoDate(c.endDate) ?? null) : null,
     probationDays: c.probationDays ?? null,
     probationLevelCode: c.probationLevelCode ?? undefined,
+    probationPayPct: c.probationPayPct ?? null,
+    jobTitleId: c.jobTitleId ?? null,
     signatoryName: c.signatoryName ?? undefined,
     signatoryTitle: c.signatoryTitle ?? undefined,
     definiteExceptionCode: c.definiteExceptionCode ?? undefined,
@@ -295,11 +366,27 @@ export function editTerms(c: ContractView): TermsValues {
   };
 }
 
+/** Note above the edit drawer: only a draft is editable; which definite contract this is (BR-PPL-053). */
+export function EditTermsNotice({ contract: c }: { contract: ContractView }) {
+  const { t } = useTranslation(NS);
+  return (
+    <Alert
+      type="info"
+      showIcon
+      style={{ marginBottom: 16 }}
+      message={t('terms.editHint')}
+      description={c.definiteSeq ? t('terms.definiteSeq', { seq: c.definiteSeq }) : undefined}
+    />
+  );
+}
+
+/** Initial terms of a follow-up contract: starts the day after `previous` ends, same job title / signatory. */
 export function followUpTerms(previous: ContractView | null | undefined, type?: ContractTypeCode): TermsValues {
   const start = previous?.endDate ? fromIsoDate(previous.endDate)?.add(1, 'day') : fromIsoDate(today());
   return {
     contractTypeCode: type,
     startDate: start ?? null,
+    jobTitleId: previous?.jobTitleId ?? null,
     signatoryName: previous?.signatoryName ?? undefined,
     signatoryTitle: previous?.signatoryTitle ?? undefined,
   };
@@ -311,6 +398,7 @@ export function TermsDrawer({
   title,
   initial,
   allowedTypes,
+  notice,
   onClose,
   submit,
   pending,
@@ -320,6 +408,8 @@ export function TermsDrawer({
   title: string;
   initial?: TermsValues;
   allowedTypes?: ContractTypeCode[];
+  /** Shown above the fields (e.g. the draft-only note when editing). */
+  notice?: ReactNode;
   onClose: () => void;
   submit: (body: TermsRequest) => Promise<unknown>;
   pending: boolean;
@@ -354,6 +444,7 @@ export function TermsDrawer({
 
   return (
     <FormDrawer open={open} onClose={onClose} title={title} onSubmit={() => void onSubmit()} submitting={pending} error={error} width={640}>
+      {notice}
       <Form<TermsValues> form={form} layout="vertical">
         <TermsFields allowedTypes={allowedTypes} />
       </Form>

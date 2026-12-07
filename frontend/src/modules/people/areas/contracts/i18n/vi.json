@@ -136,6 +136,27 @@
     "decisionIssued": "Đã ban hành quyết định {no}",
     "openEmployee": "Mở hồ sơ nhân viên"
   },
+  "probationLevel": {
+    "ENTERPRISE_MANAGER": "Quản lý doanh nghiệp (≤ 180 ngày)",
+    "COLLEGE_OR_ABOVE": "Cao đẳng trở lên (≤ 60 ngày)",
+    "INTERMEDIATE": "Trung cấp, CNKT, nhân viên nghiệp vụ (≤ 30 ngày)",
+    "OTHER": "Công việc khác (≤ 6 ngày làm việc)"
+  },
+  "terms": {
+    "sectionTerm": "Loại và thời hạn",
+    "sectionSigning": "Ký kết",
+    "noEnd": "Không xác định thời hạn: không có ngày kết thúc.",
+    "endBeforeStart": "Ngày kết thúc phải từ ngày bắt đầu trở đi.",
+    "length": "Thời hạn: {length}",
+    "months": "{count} tháng",
+    "days": "{count} ngày",
+    "dayUnit": "ngày",
+    "levelFromGrade": "Suy ra từ ngạch bậc",
+    "jobTitleHint": "Để trống thì dùng chức danh của phân công chính.",
+    "exceptionCode": "Mã ngoại lệ",
+    "editHint": "Chỉ sửa được hợp đồng nháp. Sau khi ký, thay đổi điều khoản bằng phụ lục.",
+    "definiteSeq": "Đây là hợp đồng xác định thời hạn lần thứ {seq}."
+  },
   "appendices": {
     "title": "Phụ lục hợp đồng",
     "create": "Tạo phụ lục",
