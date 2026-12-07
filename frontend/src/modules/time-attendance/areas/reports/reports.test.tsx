@@ -138,7 +138,7 @@ describe('IntegrationInboxPage', () => {
     await changeLanguage('en');
     const user = userEvent.setup();
     renderPage(<IntegrationInboxPage />);
-    expect(await screen.findByText('people.AssignmentChanged')).toBeInTheDocument();
+    expect(await screen.findByText('Assignment changed')).toBeInTheDocument();
     expect(screen.getByText('Failed')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Resync locations/ }));
     await user.click(await screen.findByRole('button', { name: 'Confirm' }));
@@ -153,7 +153,7 @@ describe('IntegrationInboxPage', () => {
     );
     await changeLanguage('en');
     renderPage(<IntegrationInboxPage />);
-    expect(await screen.findByText('people.AssignmentChanged')).toBeInTheDocument();
+    expect(await screen.findByText('Assignment changed')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Resync locations/ })).not.toBeInTheDocument();
   });
 });

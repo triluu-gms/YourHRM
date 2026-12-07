@@ -14,7 +14,6 @@
     "noticeState": "Notice",
     "workerCategory": "Worker category",
     "workerCategoryRequired": "The worker category is required.",
-    "workerCategoryHint": "Code, e.g. EMPLOYEE, EXPAT, APPRENTICE, COLLABORATOR",
     "employeeCategory": "Employee category",
     "workingRegime": "Working regime",
     "workingRegimeHint": "Contractual regime code; work schedules are kept in Time & Attendance.",
@@ -36,7 +35,23 @@
       "CONCURRENT": "Concurrent",
       "TRANSFER_IN": "Transfer in"
     },
-    "notEditableHint": "Hire date and legal entity cannot be changed: cancel the hire and hire again."
+    "notEditableHint": "Hire date and legal entity cannot be changed: cancel the hire and hire again.",
+    "workerCategories": {
+      "EMPLOYEE": "Employee",
+      "EXPAT": "Foreign worker",
+      "APPRENTICE": "Apprentice",
+      "COLLABORATOR": "Collaborator"
+    },
+    "noticeStates": {
+      "NOTICE": "Serving notice",
+      "SEPARATION_REQUESTED": "Separation requested"
+    },
+    "hireApprovals": {
+      "PENDING": "Pending approval",
+      "APPROVED": "Approved",
+      "REJECTED_OR_CANCELLED": "Rejected / cancelled",
+      "NONE": "No approval (imported)"
+    }
   },
   "primary": {
     "title": "PIT primary employment",
@@ -56,11 +71,18 @@
     "employment": "Employment",
     "validFrom": "From (1st of a month)",
     "validFromMonthStart": "The change must start on the 1st of a month.",
-    "reasonCode": "Reason code",
+    "reasonCode": "Reason",
     "comment": "Comment",
     "requested": "Change submitted for approval",
     "applied": "Primary employment changed",
-    "thisEmployment": "This employment"
+    "thisEmployment": "This employment",
+    "reasons": {
+      "EMPLOYEE_REGISTRATION": "Registered by the employee",
+      "CORRECTION": "Correction",
+      "CONCURRENT_HIRE": "Default when a second employment starts",
+      "PRIMARY_ENDED": "Primary ended, the remaining employment takes over",
+      "FIRST_EMPLOYMENT": "First employment"
+    }
   },
   "insurance": {
     "title": "Insurance participation",
@@ -87,7 +109,11 @@
     "rederived": "Participation re-derived",
     "overridden": "Participation overridden",
     "validTo": "Until (exclusive, optional)",
-    "exemptionHint": "Code from list INSURANCE_EXEMPTION; only when not participating."
+    "basisRules": {
+      "FIRST_CONTRACT": "First contract signed",
+      "HIGHEST_SALARY": "Contract with the highest salary",
+      "EACH_EMPLOYER": "Each employer"
+    }
   },
   "assignments": {
     "current": "Assignments as of {date}",
@@ -139,7 +165,26 @@
     "correctedDone": "Assignment corrected",
     "cancelled": "Change cancelled",
     "empty": "No assignment on this date.",
-    "source": "Source"
+    "source": "Source",
+    "types": {
+      "PRIMARY": "Primary",
+      "CONCURRENT": "Concurrent",
+      "SECONDMENT": "Secondment",
+      "TEMP_TRANSFER": "Temporary transfer"
+    },
+    "actions": {
+      "HIRE": "Hire",
+      "TRANSFER": "Transfer",
+      "PROMOTION": "Promotion",
+      "DEMOTION": "Demotion",
+      "SECONDMENT": "Secondment",
+      "TEMP_TRANSFER": "Temporary transfer",
+      "CONCURRENT": "Concurrent assignment",
+      "DATA_CHANGE": "Data change",
+      "CORRECTION": "Correction",
+      "ADJUSTMENT": "Adjustment",
+      "REORG": "Reorganisation"
+    }
   },
   "salary": {
     "current": "Current salary as of {date}",
@@ -231,7 +276,16 @@
     "employment": "Employment",
     "insuranceType": "Insurance",
     "detail": "Detail",
-    "none": "No exception found."
+    "none": "No exception found.",
+    "codes": {
+      "INSURANCE_RULE_MISSING": "Insurance rule missing",
+      "OVERLAPPING_PRIMARY": "Overlapping primary employment",
+      "PRIMARY_NOT_LIVE": "Primary employment no longer live",
+      "NO_PRIMARY": "No primary employment",
+      "MISSING_INSURANCE_PARTICIPATION": "Insurance participation missing",
+      "DUPLICATE_INSURANCE_PARTICIPATION": "Duplicate insurance participation",
+      "NO_INSURANCE_PAYER": "No insurance payer"
+    }
   },
   "errors": {
     "purpose-required": "State the purpose of viewing salary data.",

@@ -14,7 +14,6 @@
     "noticeState": "Báo trước",
     "workerCategory": "Loại người lao động",
     "workerCategoryRequired": "Cần nhập loại người lao động.",
-    "workerCategoryHint": "Mã, ví dụ EMPLOYEE, EXPAT, APPRENTICE, COLLABORATOR",
     "employeeCategory": "Nhóm nhân viên",
     "workingRegime": "Chế độ làm việc",
     "workingRegimeHint": "Mã chế độ theo hợp đồng; lịch làm việc do phân hệ Chấm công quản lý.",
@@ -36,7 +35,23 @@
       "CONCURRENT": "Kiêm nhiệm",
       "TRANSFER_IN": "Điều chuyển đến"
     },
-    "notEditableHint": "Không thể sửa ngày vào làm và pháp nhân: hãy hủy tiếp nhận và tiếp nhận lại."
+    "notEditableHint": "Không thể sửa ngày vào làm và pháp nhân: hãy hủy tiếp nhận và tiếp nhận lại.",
+    "workerCategories": {
+      "EMPLOYEE": "Người lao động",
+      "EXPAT": "Người nước ngoài",
+      "APPRENTICE": "Học nghề",
+      "COLLABORATOR": "Cộng tác viên"
+    },
+    "noticeStates": {
+      "NOTICE": "Đang trong thời hạn báo trước",
+      "SEPARATION_REQUESTED": "Đã đề nghị nghỉ việc"
+    },
+    "hireApprovals": {
+      "PENDING": "Chờ phê duyệt",
+      "APPROVED": "Đã phê duyệt",
+      "REJECTED_OR_CANCELLED": "Bị từ chối / đã hủy",
+      "NONE": "Không qua phê duyệt (nhập dữ liệu)"
+    }
   },
   "primary": {
     "title": "Nơi giảm trừ gia cảnh (TNCN)",
@@ -56,11 +71,18 @@
     "employment": "Quan hệ lao động",
     "validFrom": "Từ ngày (ngày 1 của tháng)",
     "validFromMonthStart": "Thay đổi phải bắt đầu từ ngày 1 của tháng.",
-    "reasonCode": "Mã lý do",
+    "reasonCode": "Lý do",
     "comment": "Ghi chú",
     "requested": "Đã gửi yêu cầu phê duyệt",
     "applied": "Đã đổi nơi giảm trừ",
-    "thisEmployment": "Quan hệ lao động này"
+    "thisEmployment": "Quan hệ lao động này",
+    "reasons": {
+      "EMPLOYEE_REGISTRATION": "Người lao động đăng ký",
+      "CORRECTION": "Điều chỉnh sai sót",
+      "CONCURRENT_HIRE": "Mặc định khi có quan hệ lao động thứ hai",
+      "PRIMARY_ENDED": "Nơi chính đã kết thúc, chuyển sang quan hệ còn lại",
+      "FIRST_EMPLOYMENT": "Quan hệ lao động đầu tiên"
+    }
   },
   "insurance": {
     "title": "Tham gia bảo hiểm",
@@ -87,7 +109,11 @@
     "rederived": "Đã xác định lại",
     "overridden": "Đã điều chỉnh",
     "validTo": "Đến ngày (không tính, không bắt buộc)",
-    "exemptionHint": "Mã trong danh mục INSURANCE_EXEMPTION; chỉ khi không tham gia."
+    "basisRules": {
+      "FIRST_CONTRACT": "Hợp đồng ký đầu tiên",
+      "HIGHEST_SALARY": "Hợp đồng có tiền lương cao nhất",
+      "EACH_EMPLOYER": "Đóng tại từng đơn vị"
+    }
   },
   "assignments": {
     "current": "Phân công tại ngày {date}",
@@ -139,7 +165,26 @@
     "correctedDone": "Đã đính chính phân công",
     "cancelled": "Đã hủy thay đổi",
     "empty": "Không có phân công tại ngày này.",
-    "source": "Nguồn"
+    "source": "Nguồn",
+    "types": {
+      "PRIMARY": "Chính",
+      "CONCURRENT": "Kiêm nhiệm",
+      "SECONDMENT": "Biệt phái",
+      "TEMP_TRANSFER": "Điều chuyển tạm thời"
+    },
+    "actions": {
+      "HIRE": "Tiếp nhận",
+      "TRANSFER": "Điều chuyển",
+      "PROMOTION": "Thăng chức",
+      "DEMOTION": "Giáng chức",
+      "SECONDMENT": "Biệt phái",
+      "TEMP_TRANSFER": "Điều chuyển tạm thời",
+      "CONCURRENT": "Kiêm nhiệm",
+      "DATA_CHANGE": "Cập nhật dữ liệu",
+      "CORRECTION": "Đính chính",
+      "ADJUSTMENT": "Điều chỉnh",
+      "REORG": "Tái cơ cấu tổ chức"
+    }
   },
   "salary": {
     "current": "Lương hiện hành tại ngày {date}",
@@ -231,7 +276,16 @@
     "employment": "Quan hệ lao động",
     "insuranceType": "Bảo hiểm",
     "detail": "Chi tiết",
-    "none": "Không có ngoại lệ."
+    "none": "Không có ngoại lệ.",
+    "codes": {
+      "INSURANCE_RULE_MISSING": "Thiếu quy tắc tham gia bảo hiểm",
+      "OVERLAPPING_PRIMARY": "Trùng nơi giảm trừ gia cảnh",
+      "PRIMARY_NOT_LIVE": "Nơi giảm trừ không còn hiệu lực",
+      "NO_PRIMARY": "Chưa chọn nơi giảm trừ gia cảnh",
+      "MISSING_INSURANCE_PARTICIPATION": "Thiếu thông tin tham gia bảo hiểm",
+      "DUPLICATE_INSURANCE_PARTICIPATION": "Tham gia bảo hiểm trùng lặp",
+      "NO_INSURANCE_PAYER": "Chưa có nơi đóng bảo hiểm"
+    }
   },
   "errors": {
     "purpose-required": "Cần nêu mục đích xem dữ liệu lương.",

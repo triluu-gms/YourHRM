@@ -20,7 +20,11 @@
   "statutory": {
     "title": "Statutory reports",
     "intro": "Labour reports to the labour authority: the 6-monthly labour change report, the monthly fluctuation notice and the labour book export.",
-    "tabs": { "register": "Register", "labourChange": "6-monthly labour change", "fluctuation": "Monthly fluctuation" },
+    "tabs": {
+      "register": "Register",
+      "labourChange": "6-monthly labour change",
+      "fluctuation": "Monthly fluctuation"
+    },
     "allTypes": "All report types",
     "generate": "Generate report",
     "generated": "Report generated",
@@ -50,7 +54,12 @@
       "ACKNOWLEDGED": "Acknowledged",
       "CANCELLED": "Cancelled"
     },
-    "channels": { "PORTAL": "Online portal", "PAPER": "Paper", "EMAIL": "E-mail", "OTHER": "Other" },
+    "channels": {
+      "PORTAL": "Online portal",
+      "PAPER": "Paper",
+      "EMAIL": "E-mail",
+      "OTHER": "Other"
+    },
     "preview": {
       "load": "Show",
       "headcountStart": "Headcount at start",
@@ -172,7 +181,12 @@
     "lastError": "Last error",
     "receivedAt": "Received",
     "processedAt": "Processed",
-    "statuses": { "RECEIVED": "Received", "PROCESSED": "Processed", "FAILED": "Failed", "SKIPPED": "Skipped" }
+    "statuses": {
+      "RECEIVED": "Received",
+      "PROCESSED": "Processed",
+      "FAILED": "Failed",
+      "SKIPPED": "Skipped"
+    }
   },
   "errors": {
     "invalid-period": "The period is invalid.",
@@ -186,5 +200,17 @@
     "report-already-submitted": "The report of this period was already submitted and cannot be regenerated.",
     "report-type-not-supported": "This report type is not supported yet.",
     "invalid-status": "Unknown inbox status."
+  },
+  "codes": {
+    "unspecified": "Unspecified",
+    "movement": {
+      "HIRE": "Hire",
+      "TERMINATION": "Termination"
+    },
+    "change": {
+      "REGISTER": "New registration",
+      "END": "End",
+      "CHANGE": "Change"
+    }
   }
 }

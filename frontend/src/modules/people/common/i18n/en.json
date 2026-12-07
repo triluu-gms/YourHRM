@@ -4,7 +4,8 @@
     "ACTIVE": "Active",
     "SUSPENDED": "Suspended",
     "TERMINATED": "Terminated",
-    "CANCELLED": "Cancelled"
+    "CANCELLED": "Cancelled",
+    "NOTICE": "Notice period"
   },
   "common": {
     "searchEmployee": "Search by name or employee no.",
@@ -81,5 +82,19 @@
       "separation": "Separation"
     },
     "anonymised": "This person's data was anonymised."
+  },
+  "recordSource": {
+    "APP": "Entered in the app",
+    "OPENING_LOAD": "Go-live opening load",
+    "REC_HANDOFF": "Recruitment hand-off",
+    "IMPORT": "Import",
+    "REORG": "Reorganisation",
+    "PAYROLL_PROPOSAL": "Payroll proposal (183 days)"
+  },
+  "verification": {
+    "UNVERIFIED": "Not verified",
+    "VERIFIED": "Verified",
+    "VNEID_VERIFIED": "Verified via VNeID",
+    "MISMATCH": "Mismatch"
   }
 }

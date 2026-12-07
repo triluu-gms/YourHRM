@@ -168,5 +168,11 @@
     "completed": "Version added",
     "existing": "Already there",
     "incomplete": "To complete"
+  },
+  "capSource": {
+    "LEGAL": "Legal cap",
+    "COMPANY": "Company policy cap",
+    "LOWER_OF_LEGAL_AND_COMPANY": "Lower of legal and company cap",
+    "TAXABLE_SHARE": "Taxable share (housing)"
   }
 }

@@ -13,7 +13,8 @@
     "WORKFLOW": "Phê duyệt",
     "PAYSLIP": "Phiếu lương",
     "REMINDER": "Nhắc việc",
-    "ANNOUNCEMENT": "Thông báo chung"
+    "ANNOUNCEMENT": "Thông báo chung",
+    "SYSTEM": "Hệ thống"
   },
   "channel": {
     "IN_APP": "Trong ứng dụng",

@@ -267,7 +267,7 @@ function PunchTable({ punches, loading, empty }: { punches: PunchRow[]; loading?
         { title: t('field.device'), dataIndex: 'terminalCode' },
         { title: t('field.enrolId'), dataIndex: 'enrolId', render: (v: string | null) => (v ? <code>{v}</code> : null) },
         { title: t('field.direction'), dataIndex: 'direction', render: (v: string | null) => (v ? t(`direction.${v}`, { defaultValue: v }) : null) },
-        { title: t('field.verifyMethod'), dataIndex: 'verifyMethod' },
+        { title: t('field.verifyMethod'), dataIndex: 'verifyMethod', render: (v: string | null) => (v ? t(`verifyMethod.${v}`, { defaultValue: v }) : '—') },
         { title: t('field.validationStatus'), dataIndex: 'validationStatus', render: (v: string) => t(`punchStatus.${v}`, { defaultValue: v }) },
       ]}
     />

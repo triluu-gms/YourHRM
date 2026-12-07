@@ -67,7 +67,7 @@ export function PermissionsPage() {
           { title: t('field.name'), key: 'name', render: (_, p) => localizedName(p, i18n.language) },
           { title: ta('permissions.module'), dataIndex: 'module' },
           { title: ta('permissions.function'), dataIndex: 'functionCode' },
-          { title: ta('permissions.action'), dataIndex: 'action' },
+          { title: ta('permissions.action'), dataIndex: 'action', render: (a: string) => ta(`permissions.actions.${a}`, { defaultValue: a }) },
           { title: ta('permissions.flags'), key: 'flags', render: (_, p) => <PermissionFlags permission={p} /> },
         ]}
       />

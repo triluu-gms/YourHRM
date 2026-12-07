@@ -44,8 +44,14 @@
     "done": "Đã tạo {count} file",
     "missingTitle": "{count} nhân viên không chuyển khoản được; bỏ qua {skipped} người không có thực lĩnh dương"
   },
-  "missing": { "NO_ACCOUNT": "Chưa có tài khoản nhận lương", "CURRENCY": "Tài khoản khác loại tiền" },
-  "templateStatus": { "ACTIVE": "Đang dùng", "INACTIVE": "Ngừng dùng" },
+  "missing": {
+    "NO_ACCOUNT": "Chưa có tài khoản nhận lương",
+    "CURRENCY": "Tài khoản khác loại tiền"
+  },
+  "templateStatus": {
+    "ACTIVE": "Đang dùng",
+    "INACTIVE": "Ngừng dùng"
+  },
   "fileStatus": {
     "GENERATED": "Đã tạo",
     "FINANCE_APPROVED": "Kế toán đã duyệt",
@@ -54,8 +60,17 @@
     "PARTIALLY_REJECTED": "Bị từ chối một phần",
     "CANCELLED": "Đã hủy"
   },
-  "fileFormat": { "CSV": "CSV", "XLSX": "Excel (XLSX)", "FIXED_WIDTH": "Văn bản độ rộng cố định", "XML": "XML" },
-  "scope": { "BOTH": "Mọi chuyển khoản", "SAME_BANK": "Cùng ngân hàng", "INTERBANK": "Liên ngân hàng" },
+  "fileFormat": {
+    "CSV": "CSV",
+    "XLSX": "Excel (XLSX)",
+    "FIXED_WIDTH": "Văn bản độ rộng cố định",
+    "XML": "XML"
+  },
+  "scope": {
+    "BOTH": "Mọi chuyển khoản",
+    "SAME_BANK": "Cùng ngân hàng",
+    "INTERBANK": "Liên ngân hàng"
+  },
   "field": {
     "run": "Kỳ chạy lương",
     "code": "Mã",
@@ -81,5 +96,11 @@
     "transferType": "Loại chuyển",
     "amount": "Số tiền",
     "reason": "Lý do"
+  },
+  "transferType": {
+    "SAME_BANK": "Cùng ngân hàng",
+    "NAPAS": "Chuyển nhanh NAPAS",
+    "CITAD": "Liên ngân hàng CITAD",
+    "CASH": "Tiền mặt"
   }
 }

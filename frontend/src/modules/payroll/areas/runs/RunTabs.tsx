@@ -8,7 +8,7 @@ import { formatDate, formatDateTime, formatNumber, formatRate } from '@/shared/f
 import { UserName } from '../../common';
 import { EMPLOYEE_STATUSES, type AttendanceView, type ChangeView, type ExceptionRow, type ResultLine, type Run, type RunEmployee, type UnlockRequest } from './api';
 import { useAuditObjects, useChanges, useExceptions, useRunActions, useRunEmployee, useRunEmployees, useUnlockRequests } from './queries';
-import { ComponentLabel, EmployeeStatusTag, ExceptionMessage, money, SeverityTag } from './components';
+import { ComponentLabel, EmployeeStatusTag, exceptionName, ExceptionMessage, money, SeverityTag, useContributionLabels } from './components';
 import { RUNS_NS } from './i18n';
 
 // ------------------------------------------------------------------------------------------------ employees
@@ -70,6 +70,7 @@ export function EmployeesTab({ run }: { run: Run }) {
 
 function EmployeeResultDrawer({ run, employmentId, onClose }: { run: Run; employmentId: UUID; onClose: () => void }) {
   const { t: tr } = useTranslation(RUNS_NS);
+  const contribution = useContributionLabels();
   const q = useRunEmployee(run.id, employmentId);
   const d = q.data;
   const e = d?.employee;
@@ -139,11 +140,11 @@ function EmployeeResultDrawer({ run, employmentId, onClose }: { run: Run; employ
                 pagination={false}
                 dataSource={d.contributions}
                 columns={[
-                  { title: tr('field.contributionType'), dataIndex: 'type' },
+                  { title: tr('field.contributionType'), dataIndex: 'type', render: (c: string) => contribution.type(c) },
                   { title: tr('field.basis'), dataIndex: 'basis', align: 'right', render: money },
                   { title: tr('field.employee'), dataIndex: 'employee', align: 'right', render: money },
                   { title: tr('field.employer'), dataIndex: 'employer', align: 'right', render: money },
-                  { title: tr('field.contributionStatus'), dataIndex: 'status' },
+                  { title: tr('field.contributionStatus'), dataIndex: 'status', render: (c: string) => contribution.status(c) },
                 ]}
               />
             </>
@@ -170,8 +171,8 @@ export function ExceptionsTab({ run }: { run: Run }) {
           {Object.keys(r.byCode).length > 0 ? (
             <Space wrap>
               {Object.entries(r.byCode).map(([code, n]) => (
-                <Tag key={code}>
-                  {code}: {n}
+                <Tag key={code} title={code}>
+                  {exceptionName(tr, code)}: {n}
                 </Tag>
               ))}
             </Space>
@@ -184,7 +185,7 @@ export function ExceptionsTab({ run }: { run: Run }) {
               dataSource={r.run}
               columns={[
                 { title: tr('field.severity'), dataIndex: 'severity', width: 120, render: (s: string) => <SeverityTag severity={s} /> },
-                { title: tr('field.code'), dataIndex: 'code', render: (c: string) => <code>{c}</code> },
+                { title: tr('field.exception'), dataIndex: 'code', render: (c: string) => <span title={c}>{exceptionName(tr, c)}</span> },
                 { title: tr('field.message'), dataIndex: 'message', render: (m: string | null, e: { code: string }) => <ExceptionMessage code={e.code} message={m} /> },
               ]}
             />
@@ -197,7 +198,7 @@ export function ExceptionsTab({ run }: { run: Run }) {
               { title: tr('field.severity'), dataIndex: 'severity', width: 120, render: (s: string) => <SeverityTag severity={s} /> },
               { title: tr('field.employeeNo'), dataIndex: 'employeeNo' },
               { title: tr('field.fullName'), dataIndex: 'fullName' },
-              { title: tr('field.code'), dataIndex: 'code', render: (c: string) => <code>{c}</code> },
+              { title: tr('field.exception'), dataIndex: 'code', render: (c: string) => <span title={c}>{exceptionName(tr, c)}</span> },
               { title: tr('field.message'), dataIndex: 'message', render: (m: string | null, e: { code: string }) => <ExceptionMessage code={e.code} message={m} /> },
             ]}
           />
@@ -254,13 +255,13 @@ export function AttendanceTab({ run }: { run: Run }) {
         dataSource={run.attendance}
         locale={{ emptyText: tr('attendance.none') }}
         columns={[
-          { title: tr('attendance.scope'), dataIndex: 'scope' },
-          { title: tr('attendance.kind'), dataIndex: 'kind' },
+          { title: tr('attendance.scope'), dataIndex: 'scope', render: (s: string) => tr(`attendance.scopeName.${s}`, { defaultValue: s }) },
+          { title: tr('attendance.kind'), dataIndex: 'kind', render: (k: string) => tr(`attendance.kindName.${k}`, { defaultValue: k }) },
           { title: tr('attendance.version'), dataIndex: 'resultVersion', align: 'right' },
           { title: tr('attendance.hold'), dataIndex: 'holdStatus', render: (s: string) => <Tag>{tr(`attendance.holdStatus.${s}`, { defaultValue: s })}</Tag> },
           { title: tr('attendance.acquired'), dataIndex: 'holdAcquiredAt', render: (d?: string | null) => (d ? formatDateTime(d) : null) },
           { title: tr('attendance.released'), dataIndex: 'holdReleasedAt', render: (d?: string | null) => (d ? formatDateTime(d) : null) },
-          { title: tr('attendance.releaseReason'), dataIndex: 'releaseReason' },
+          { title: tr('attendance.releaseReason'), dataIndex: 'releaseReason', render: (r?: string | null) => (r ? tr(`attendance.releaseReasonName.${r}`, { defaultValue: r }) : null) },
         ]}
       />
     </>
@@ -294,6 +295,7 @@ export function UnlocksTab({ run }: { run: Run }) {
 
 export function AuditTab({ run }: { run: Run }) {
   const { t: tr } = useTranslation(RUNS_NS);
+  const { t } = useTranslation();
   const q = useAuditObjects(run.id);
   return (
     <>
@@ -308,7 +310,7 @@ export function AuditTab({ run }: { run: Run }) {
           { title: tr('audit.module'), dataIndex: 'module' },
           { title: tr('audit.objectType'), dataIndex: 'objectType', render: (v: string) => <code>{v}</code> },
           { title: tr('audit.label'), dataIndex: 'label' },
-          { title: tr('audit.status'), dataIndex: 'status' },
+          { title: tr('audit.status'), dataIndex: 'status', render: (s?: string | null) => (s ? t(`status.${s}`, { defaultValue: s }) : null) },
           { title: tr('audit.createdAt'), dataIndex: 'createdAt', render: (d?: string | null) => (d ? formatDateTime(d) : null) },
         ]}
       />

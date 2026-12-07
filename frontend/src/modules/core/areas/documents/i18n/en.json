@@ -195,5 +195,18 @@
     "file-type-mismatch": "The file's content or extension does not match its type.",
     "document-access-denied": "You have no access to the record this document belongs to.",
     "document-not-ready": "The file is not usable yet: its malware scan is pending or failed."
+  },
+  "retentionClass": {
+    "COMPANY_RECORDS": "Company records",
+    "EMPLOYEE_FILE": "Employee file",
+    "TAX_DECLARATION": "Tax declaration",
+    "STATUTORY_REPORT": "Statutory report",
+    "IMPORT_STAGING": "Import staging data",
+    "PAYROLL_RECORDS": "Payroll records",
+    "PAYROLL_RESULT": "Payroll result",
+    "RAW_PUNCH": "Raw punch data",
+    "CHECKIN_PHOTO": "Check-in photo",
+    "CANDIDATE": "Candidate file",
+    "EVIDENCE": "Evidence"
   }
 }

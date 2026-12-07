@@ -10,7 +10,7 @@ import { DescriptionList, PageHeader, ProblemAlert, useFeedback } from '@/shared
 import { formatDateTime, localizedName } from '@/shared/format';
 import { CorePermissions as P } from '../../permissions';
 import { instanceQuery, processTypesQuery, useCancelInstance, useInstanceAction } from './queries';
-import { SubjectLabel, SummaryList, WorkflowStatusTag, useActionLabel } from './common';
+import { SubjectLabel, SummaryList, WorkflowStatusTag, useActionLabel, useChainReason, useChannelLabel, useWorkflowStatusLabel } from './common';
 import { TaskActionDrawer } from './TaskActionDrawer';
 import type { InstanceDetail, ResolvedStep, TaskItem, TaskView, TrailEntry, WorkflowAction } from './api';
 import './i18n';
@@ -169,6 +169,7 @@ export function InstanceDetailPage({ instanceId }: { instanceId: string }) {
 
 function ApproverChain({ chain, currentStep, name }: { chain: ResolvedStep[]; currentStep?: number | null; name: UserName }) {
   const { t, i18n } = useTranslation('core-workflow');
+  const reason = useChainReason();
   return (
     <Table<ResolvedStep>
       size="small"
@@ -203,7 +204,7 @@ function ApproverChain({ chain, currentStep, name }: { chain: ResolvedStep[]; cu
             ),
         },
         { title: t('instance.chainVia'), dataIndex: 'via', render: (v: string | null) => (v ? <WorkflowStatusTag status={v} /> : null) },
-        { title: t('instance.chainReason'), dataIndex: 'reason' },
+        { title: t('instance.chainReason'), dataIndex: 'reason', render: (r: string | null) => reason(r) },
         {
           title: t('instance.chainAllowReturn'),
           dataIndex: 'allowReturn',
@@ -251,6 +252,8 @@ function TasksTable({ tasks, name }: { tasks: TaskView[]; name: UserName }) {
 function Trail({ trail, name }: { trail: TrailEntry[]; name: UserName }) {
   const { t } = useTranslation('core-workflow');
   const label = useActionLabel();
+  const status = useWorkflowStatusLabel();
+  const channel = useChannelLabel();
   if (trail.length === 0) return <Typography.Text type="secondary">—</Typography.Text>;
   return (
     <Timeline
@@ -267,16 +270,25 @@ function Trail({ trail, name }: { trail: TrailEntry[]; name: UserName }) {
               ) : null}
               {e.stepNo ? <Tag>{t('instance.trailStep', { stepNo: e.stepNo })}</Tag> : null}
               {e.fromStatus && e.toStatus ? (
-                <Typography.Text type="secondary">{t('instance.trailTransition', { from: e.fromStatus, to: e.toStatus })}</Typography.Text>
+                <Typography.Text type="secondary">{t('instance.trailTransition', { from: status(e.fromStatus), to: status(e.toStatus) })}</Typography.Text>
               ) : null}
             </Space>
             <div>
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                 {formatDateTime(e.occurredAt)}
-                {e.channel ? ` · ${e.channel}` : ''}
+                {e.channel ? ` · ${channel(e.channel)}` : ''}
               </Typography.Text>
             </div>
-            {e.comment ? <Typography.Paragraph style={{ margin: '4px 0 0', whiteSpace: 'pre-line' }}>{e.comment}</Typography.Paragraph> : null}
+            {e.comment ? (
+              <Typography.Paragraph style={{ margin: '4px 0 0', whiteSpace: 'pre-line' }}>
+                {/* the engine's own notes: the definition picked on SUBMIT, the outcome on COMPLETE */}
+                {/^Definition \S+$/.test(e.comment)
+                  ? t('instance.trailDefinition', { code: e.comment.slice('Definition '.length) })
+                  : /^Outcome [A-Z_]+$/.test(e.comment)
+                    ? t('instance.trailOutcome', { outcome: status(e.comment.slice('Outcome '.length)) })
+                    : e.comment}
+              </Typography.Paragraph>
+            ) : null}
             {e.attachmentIds.length > 0 ? (
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                 <PaperClipOutlined /> {t('instance.trailAttachments', { count: e.attachmentIds.length })}

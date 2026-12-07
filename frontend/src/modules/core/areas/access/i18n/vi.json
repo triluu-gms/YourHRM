@@ -136,7 +136,19 @@
     "privileged": "Đặc quyền",
     "stepUp": "Xác thực bổ sung",
     "inactive": "Ngừng dùng",
-    "count": "{count, plural, =0 {Không có quyền} one {# quyền} other {# quyền}}"
+    "count": "{count, plural, =0 {Không có quyền} one {# quyền} other {# quyền}}",
+    "actions": {
+      "VIEW": "Xem",
+      "CREATE": "Tạo",
+      "UPDATE": "Cập nhật",
+      "DELETE": "Xóa",
+      "APPROVE": "Phê duyệt",
+      "EXPORT": "Xuất dữ liệu",
+      "IMPORT": "Nhập dữ liệu",
+      "VIEW_SENSITIVE": "Xem dữ liệu nhạy cảm",
+      "EXECUTE": "Thực hiện",
+      "ADMIN": "Quản trị"
+    }
   },
   "support": {
     "title": "Phiên hỗ trợ của nhà vận hành",

@@ -44,8 +44,14 @@
     "done": "{count, plural, one {# file generated} other {# files generated}}",
     "missingTitle": "{count} employees could not be paid by transfer; {skipped} with no positive net pay were skipped"
   },
-  "missing": { "NO_ACCOUNT": "No salary account", "CURRENCY": "Account in another currency" },
-  "templateStatus": { "ACTIVE": "Active", "INACTIVE": "Inactive" },
+  "missing": {
+    "NO_ACCOUNT": "No salary account",
+    "CURRENCY": "Account in another currency"
+  },
+  "templateStatus": {
+    "ACTIVE": "Active",
+    "INACTIVE": "Inactive"
+  },
   "fileStatus": {
     "GENERATED": "Generated",
     "FINANCE_APPROVED": "Approved by finance",
@@ -54,8 +60,17 @@
     "PARTIALLY_REJECTED": "Partly rejected",
     "CANCELLED": "Cancelled"
   },
-  "fileFormat": { "CSV": "CSV", "XLSX": "Excel (XLSX)", "FIXED_WIDTH": "Fixed width text", "XML": "XML" },
-  "scope": { "BOTH": "All transfers", "SAME_BANK": "Same bank", "INTERBANK": "Interbank" },
+  "fileFormat": {
+    "CSV": "CSV",
+    "XLSX": "Excel (XLSX)",
+    "FIXED_WIDTH": "Fixed width text",
+    "XML": "XML"
+  },
+  "scope": {
+    "BOTH": "All transfers",
+    "SAME_BANK": "Same bank",
+    "INTERBANK": "Interbank"
+  },
   "field": {
     "run": "Payroll run",
     "code": "Code",
@@ -81,5 +96,11 @@
     "transferType": "Transfer",
     "amount": "Amount",
     "reason": "Reason"
+  },
+  "transferType": {
+    "SAME_BANK": "Same bank",
+    "NAPAS": "NAPAS fast transfer",
+    "CITAD": "CITAD interbank",
+    "CASH": "Cash"
   }
 }

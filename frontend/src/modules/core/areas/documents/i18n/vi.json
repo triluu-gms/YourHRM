@@ -195,5 +195,18 @@
     "file-type-mismatch": "Nội dung hoặc phần mở rộng của tệp không khớp với loại tệp.",
     "document-access-denied": "Bạn không có quyền trên bản ghi sở hữu tài liệu này.",
     "document-not-ready": "Tệp chưa dùng được: đang quét mã độc hoặc quét thất bại."
+  },
+  "retentionClass": {
+    "COMPANY_RECORDS": "Hồ sơ doanh nghiệp",
+    "EMPLOYEE_FILE": "Hồ sơ nhân viên",
+    "TAX_DECLARATION": "Tờ khai thuế",
+    "STATUTORY_REPORT": "Báo cáo theo luật định",
+    "IMPORT_STAGING": "Dữ liệu import tạm",
+    "PAYROLL_RECORDS": "Hồ sơ lương",
+    "PAYROLL_RESULT": "Kết quả tính lương",
+    "RAW_PUNCH": "Dữ liệu chấm công gốc",
+    "CHECKIN_PHOTO": "Ảnh chấm công",
+    "CANDIDATE": "Hồ sơ ứng viên",
+    "EVIDENCE": "Hồ sơ chứng minh"
   }
 }

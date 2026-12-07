@@ -24,6 +24,7 @@ import {
   type ScopeValues,
 } from './shared';
 import { REPORTS_NS } from './i18n';
+import { LEAVE_NS } from '../leave/i18n';
 import './i18n';
 
 const { RangePicker } = DatePicker;
@@ -195,6 +196,7 @@ function RangeFilters({ form, apply }: Pick<ReturnType<typeof useRangeReport>, '
 /** R-07: approved leave per month × org unit × type. */
 export function LeaveTakenReportPage() {
   const { t } = useTranslation(REPORTS_NS);
+  const { t: tl } = useTranslation(LEAVE_NS);
   const r = useRangeReport();
   const query = useLeaveTaken(r.params);
   return (
@@ -213,8 +215,8 @@ export function LeaveTakenReportPage() {
               { title: t('filter.month'), dataIndex: 'month', render: (v: string) => dayjs(v).format('MM/YYYY') },
               { title: t('col.orgUnit'), dataIndex: 'orgUnitId', render: (v: string | null) => (v ? <OrgUnitLabel id={v} /> : '—') },
               { title: t('leave.type'), key: 'type', render: (_, x) => `${x.leaveTypeCode} – ${x.leaveTypeName}` },
-              { title: t('leave.category'), dataIndex: 'leaveCategory' },
-              { title: t('leave.paidBy'), dataIndex: 'paidBy' },
+              { title: t('leave.category'), dataIndex: 'leaveCategory', render: (c: string) => tl(`enum.category.${c}`, { defaultValue: c }) },
+              { title: t('leave.paidBy'), dataIndex: 'paidBy', render: (c: string) => tl(`enum.paidBy.${c}`, { defaultValue: c }) },
               { title: t('leave.requests'), dataIndex: 'requests', align: 'right' },
               { title: t('leave.employees'), dataIndex: 'employees', align: 'right' },
               { title: t('leave.days'), dataIndex: 'days', align: 'right', render: qty },
@@ -231,6 +233,7 @@ export function LeaveTakenReportPage() {
 /** R-07: register of SI-paid leave with masked claim data (audited). */
 export function SiLeaveRegisterReportPage() {
   const { t } = useTranslation(REPORTS_NS);
+  const { t: tl } = useTranslation(LEAVE_NS);
   const { t: tc } = useTranslation();
   const r = useRangeReport();
   const query = useSiLeaveRegister(r.params);
@@ -257,7 +260,7 @@ export function SiLeaveRegisterReportPage() {
               { title: t('leave.certificateType'), dataIndex: 'certificateType' },
               { title: t('leave.certificateNo'), dataIndex: 'certificateNoMasked', render: (v: string | null) => (v ? <code>{v}</code> : '—') },
               { title: t('leave.certificateDate'), dataIndex: 'certificateDate', render: formatDate },
-              { title: t('leave.treatmentType'), dataIndex: 'treatmentType' },
+              { title: t('leave.treatmentType'), dataIndex: 'treatmentType', render: (c: string | null) => (c ? tl(`enum.treatment.${c}`, { defaultValue: c }) : '—') },
               { title: t('leave.longTermIllness'), dataIndex: 'longTermIllness', render: (v: boolean | null) => yesNo(tc, v) },
               { title: t('leave.childBirthDate'), dataIndex: 'childBirthDate', render: formatDate },
               { title: t('leave.childId'), dataIndex: 'childIdMasked', render: (v: string | null) => (v ? <code>{v}</code> : '—') },

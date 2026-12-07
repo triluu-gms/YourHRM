@@ -7,6 +7,7 @@ import { formatDate } from '@/shared/format';
 import type { MyDocument } from './api';
 import { useMyDocuments, useOpenDocument } from './queries';
 import './i18n';
+import '../contracts/i18n';
 
 /** "My documents" (US-PPL-073/077): contracts, appendices and decisions with signed download links (≤ 15 min). */
 export function MyDocumentsPage() {
@@ -33,6 +34,7 @@ export function DocumentsTable({
   const { t } = useTranslation();
   const { t: te } = useTranslation('people-ess');
   const { t: tp } = useTranslation('people');
+  const { t: tk } = useTranslation('people-contracts');
   const fb = useFeedback();
   const open = useOpenDocument();
 
@@ -55,7 +57,7 @@ export function DocumentsTable({
       columns={[
         { title: te('documents.kind'), dataIndex: 'kind', render: (k: string) => te(`documents.kinds.${k}`, { defaultValue: k }) },
         { title: te('documents.number'), dataIndex: 'number' },
-        { title: te('documents.type'), dataIndex: 'typeCode' },
+        { title: te('documents.type'), dataIndex: 'typeCode', render: (c: string | null, d) => (c ? tk(`${d.kind === 'DECISION' ? 'decisionType' : 'type'}.${c}`, { defaultValue: c }) : '—') },
         { title: te('documents.effectiveDate'), dataIndex: 'effectiveDate', render: (v: string | null) => formatDate(v) },
         { title: te('documents.endDate'), dataIndex: 'endDate', render: (v: string | null) => formatDate(v) },
         { title: te('documents.signDate'), dataIndex: 'signDate', render: (v: string | null) => formatDate(v) },

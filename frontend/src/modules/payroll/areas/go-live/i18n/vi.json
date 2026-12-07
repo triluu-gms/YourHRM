@@ -57,7 +57,18 @@
     "empty": "Chưa ánh xạ cột nào.",
     "unknown": "Đang ánh xạ tới phần tử không tồn tại: {codes}",
     "unknownTag": "Không tồn tại",
-    "elements": "Phần tử có thể dùng ({count})"
+    "elements": "Phần tử có thể dùng ({count})",
+    "total": {
+      "ASSESSABLE": "Thu nhập tính thuế trước giảm trừ",
+      "DEDUCTIONS": "Tổng khấu trừ",
+      "EMPLOYEE_INSURANCE": "Bảo hiểm người lao động đóng",
+      "EMPLOYER_INSURANCE": "Bảo hiểm doanh nghiệp đóng",
+      "FAMILY_DEDUCTION": "Giảm trừ gia cảnh",
+      "GROSS": "Tổng thu nhập",
+      "NET": "Thực lĩnh",
+      "PIT": "Thuế TNCN",
+      "TAXABLE_INCOME": "Thu nhập chịu thuế"
+    }
   },
   "golden": {
     "title": "Xác minh golden pack",

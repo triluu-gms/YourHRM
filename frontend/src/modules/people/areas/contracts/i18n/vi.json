@@ -22,7 +22,10 @@
     "ENDED": "Đã kết thúc",
     "PENDING_APPROVAL": "Chờ phê duyệt"
   },
-  "probationResult": { "PASS": "Đạt", "FAIL": "Không đạt" },
+  "probationResult": {
+    "PASS": "Đạt",
+    "FAIL": "Không đạt"
+  },
   "suspensionReason": {
     "MILITARY_SERVICE": "Thực hiện nghĩa vụ quân sự",
     "DETENTION": "Bị tạm giữ, tạm giam",
@@ -270,5 +273,11 @@
     "start-date-required": "Cần nhập ngày bắt đầu.",
     "suspension-outside-contract": "Thời gian tạm hoãn phải nằm trong thời hạn hợp đồng.",
     "suspension-overlap": "Thời gian tạm hoãn chồng lấn đợt tạm hoãn khác."
+  },
+  "definiteExceptions": {
+    "ELDERLY_WORKER": "Người lao động cao tuổi",
+    "FOREIGN_WORKER": "Người lao động nước ngoài",
+    "SOE_MANAGER": "Người quản lý doanh nghiệp nhà nước",
+    "UNION_OFFICER_TERM": "Cán bộ công đoàn (theo nhiệm kỳ)"
   }
 }

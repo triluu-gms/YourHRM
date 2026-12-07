@@ -8,17 +8,18 @@ import type { UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
 import { DataTable, PageHeader, useFeedback } from '@/shared/components';
 import { DATE_FORMAT, formatDate, formatMoney } from '@/shared/format';
-import { LegalEntitySelect, OrgUnitName, toIsoDate } from '../../common';
+import { CodeLabel, LegalEntitySelect, OrgUnitName, toIsoDate } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
 import type { LabourBookEntry } from './api';
 import { useExportLabourBook, useLabourBook, useLabourBookEntryPdf } from './queries';
-import { IdentityNotice, useLegalEntityChoice } from './shared';
+import { IdentityNotice, useLegalEntityChoice, useReportCodeLabels } from './shared';
 import './i18n';
 
 /** Electronic labour book of a legal entity as of a date (US-PPL-068): masked on screen, Excel export, entry PDF. */
 export function LabourBookPage() {
   const { t } = useTranslation();
   const { t: tr } = useTranslation('people-reports');
+  const codes = useReportCodeLabels();
   const fb = useFeedback();
   const [legalEntityId, setLegalEntityId] = useLegalEntityChoice();
   const [asOf, setAsOf] = useState<Dayjs | null>(null);
@@ -106,7 +107,7 @@ export function LabourBookPage() {
                 ),
               },
               { title: tr('common.fullName'), dataIndex: 'fullName' },
-              { title: tr('labourBook.gender'), dataIndex: 'genderCode' },
+              { title: tr('labourBook.gender'), dataIndex: 'genderCode', render: (c: string | null) => <CodeLabel list="GENDER" code={c} /> },
               {
                 title: tr('labourBook.birthDate'),
                 dataIndex: 'birthDate',
@@ -125,7 +126,7 @@ export function LabourBookPage() {
               {
                 title: tr('labourBook.contract'),
                 key: 'contract',
-                render: (_, e) => [e.contractTypeCode, e.contractNo].filter(Boolean).join(' · ') || '—',
+                render: (_, e) => [e.contractTypeCode ? codes.contractType(e.contractTypeCode) : null, e.contractNo].filter(Boolean).join(' · ') || '—',
               },
               {
                 title: tr('labourBook.contractPeriod'),
@@ -159,7 +160,7 @@ export function LabourBookPage() {
                 dataIndex: 'terminationDate',
                 render: (v: string | null) => formatDate(v),
               },
-              { title: tr('labourBook.separationType'), dataIndex: 'separationType' },
+              { title: tr('labourBook.separationType'), dataIndex: 'separationType', render: (c: string | null) => (c ? codes.separationType(c) : '—') },
               {
                 title: t('field.actions'),
                 key: 'actions',

@@ -43,9 +43,19 @@
     "reason": "Reason",
     "range": "Date range"
   },
-  "deviceStatus": { "ACTIVE": "Active", "INACTIVE": "Inactive", "RETIRED": "Retired" },
-  "layout": { "STANDARD": "YourHRM standard", "ZKTECO": "ZKTeco", "HIKVISION": "Hikvision" },
-  "connector": { "FILE_IMPORT": "File import" },
+  "deviceStatus": {
+    "ACTIVE": "Active",
+    "INACTIVE": "Inactive",
+    "RETIRED": "Retired"
+  },
+  "layout": {
+    "STANDARD": "YourHRM standard",
+    "ZKTECO": "ZKTeco",
+    "HIKVISION": "Hikvision"
+  },
+  "connector": {
+    "FILE_IMPORT": "File import"
+  },
   "mappings": {
     "title": "Employee enrolment IDs",
     "subtitle": "Map each time-clock enrolment ID to an employee for a validity period. Punches without a matching ID are quarantined.",
@@ -61,7 +71,12 @@
     "on": "Valid on",
     "empty": "No enrolment IDs yet."
   },
-  "source": { "MANUAL": "Manual", "IMPORT": "Import", "OPENING_LOAD": "Opening load" },
+  "source": {
+    "MANUAL": "Manual",
+    "IMPORT": "Import",
+    "OPENING_LOAD": "Opening load",
+    "APP": "Entered in the app"
+  },
   "quarantine": {
     "title": "Unmatched punches",
     "subtitle": "Punches that match no time clock or employee enrolment ID. Add the clock or ID and re-match, or ignore them with a reason.",
@@ -89,7 +104,10 @@
     "VALID": "Valid",
     "IGNORED": "Ignored"
   },
-  "direction": { "IN": "In", "OUT": "Out" },
+  "direction": {
+    "IN": "In",
+    "OUT": "Out"
+  },
   "errors": {
     "device-code-taken": "The clock code is already used.",
     "terminal-code-taken": "The terminal code is already used by another clock.",

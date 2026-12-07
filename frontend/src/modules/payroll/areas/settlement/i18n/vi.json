@@ -44,7 +44,9 @@
   },
   "initiatedBy": {
     "EMPLOYEE": "Người lao động",
-    "EMPLOYER": "Người sử dụng lao động"
+    "EMPLOYER": "Người sử dụng lao động",
+    "MUTUAL": "Hai bên",
+    "AUTOMATIC": "Tự động"
   },
   "kind": {
     "EARNING": "Thu nhập",
@@ -120,5 +122,20 @@
   "run": {
     "create": "Tạo bảng lương quyết toán",
     "open": "Mở bảng lương quyết toán"
+  },
+  "separationType": {
+    "RESIGNATION": "Nghỉ việc",
+    "CONTRACT_EXPIRY": "Hết hạn hợp đồng",
+    "MUTUAL_AGREEMENT": "Thỏa thuận chấm dứt",
+    "EMPLOYEE_UNILATERAL": "Người lao động đơn phương chấm dứt",
+    "EMPLOYER_UNILATERAL": "Người sử dụng lao động đơn phương chấm dứt",
+    "REDUNDANCY": "Cho thôi việc do cơ cấu, công nghệ",
+    "DISMISSAL": "Sa thải",
+    "PROBATION_FAILED": "Không đạt thử việc",
+    "RETIREMENT": "Nghỉ hưu",
+    "DEATH": "Người lao động chết",
+    "MISSING_DECLARED": "Bị tuyên bố mất tích",
+    "ENTITY_CLOSURE": "Doanh nghiệp chấm dứt hoạt động",
+    "OTHER": "Khác"
   }
 }

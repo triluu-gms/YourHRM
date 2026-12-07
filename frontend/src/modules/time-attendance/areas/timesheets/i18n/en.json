@@ -262,5 +262,12 @@
   "direction": {
     "IN": "In",
     "OUT": "Out"
+  },
+  "verifyMethod": {
+    "FINGERPRINT": "Fingerprint",
+    "FACE": "Face",
+    "CARD": "Card",
+    "PASSWORD": "Password",
+    "UNKNOWN": "Unknown"
   }
 }

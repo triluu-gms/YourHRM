@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { DataTable, PageHeader } from '@/shared/components';
 import { formatDate } from '@/shared/format';
 import { MaskedValue } from '../../common';
+import '../person/i18n';
 import type { ExpiringIdentityDocument, ExpiringPermit } from './api';
 import { PersonLink } from './PersonLink';
 import { useExpiringIdentityDocuments, useExpiringWorkPermits } from './queries';
@@ -19,6 +20,7 @@ function DaysLeft({ days }: { days: number }) {
 /** Identity documents and work permits of in-scope employees expiring within N days (US-PPL-009/011). */
 export function ExpiringDocumentsPage() {
   const { t: tc } = useTranslation('people-compliance');
+  const { t: tpe } = useTranslation('people-person');
   const [withinDays, setWithinDays] = useState(60);
   const identity = useExpiringIdentityDocuments(withinDays);
   const permits = useExpiringWorkPermits(withinDays);
@@ -52,7 +54,7 @@ export function ExpiringDocumentsPage() {
                 columns={[
                   { title: tc('expiring.employee'), key: 'person', render: (_, d) => <PersonLink personId={d.personId} name={d.fullName} /> },
                   { title: tc('expiring.employeeNos'), dataIndex: 'employeeNos', render: (v: string[]) => v.join(', ') },
-                  { title: tc('expiring.docType'), dataIndex: 'docType' },
+                  { title: tc('expiring.docType'), dataIndex: 'docType', render: (v: string) => tpe(`documents.types.${v}`, { defaultValue: v }) },
                   { title: tc('expiring.docNo'), dataIndex: 'docNoMasked', render: (v: string | null) => <MaskedValue value={v} /> },
                   { title: tc('expiring.expiryDate'), dataIndex: 'expiryDate', render: (v: string) => formatDate(v) },
                   { title: tc('expiring.daysLeft'), dataIndex: 'daysLeft', align: 'right', render: (d: number) => <DaysLeft days={d} /> },

@@ -59,6 +59,9 @@ export function AreaStatusTag({ status }: { status: string | null | undefined })
   return <StatusTag status={status} labels={labels} />;
 }
 
+/** Legal exceptions to the two-definite-contract rule (`contract.definite.consecutive_exceptions`, BR-PPL-053). */
+export const DEFINITE_EXCEPTIONS = ['ELDERLY_WORKER', 'FOREIGN_WORKER', 'SOE_MANAGER', 'UNION_OFFICER_TERM'] as const;
+
 export function ContractTypeLabel({ code }: { code: string | null | undefined }) {
   const { t } = useTranslation(NS);
   return <>{code ? t(`type.${code}`, { defaultValue: code }) : '—'}</>;
@@ -335,8 +338,8 @@ export function TermsFields({ prefix = [], allowedTypes = CONTRACT_TYPES }: { pr
           </Checkbox>
           {showException ? (
             <>
-              <Form.Item name={name('definiteExceptionCode')} label={t('terms.exceptionCode')} rules={[{ max: 64 }]}>
-                <Input />
+              <Form.Item name={name('definiteExceptionCode')} label={t('terms.exceptionCode')}>
+                <Select allowClear options={DEFINITE_EXCEPTIONS.map((c) => ({ value: c, label: t(`definiteExceptions.${c}`) }))} />
               </Form.Item>
               <Form.Item name={name('definiteExceptionNote')} label={t('field.definiteExceptionNote')} rules={[{ max: 1000 }]}>
                 <Input.TextArea rows={2} />

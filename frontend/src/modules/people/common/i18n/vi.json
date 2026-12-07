@@ -4,7 +4,8 @@
     "ACTIVE": "Đang làm việc",
     "SUSPENDED": "Tạm hoãn",
     "TERMINATED": "Đã nghỉ việc",
-    "CANCELLED": "Đã hủy"
+    "CANCELLED": "Đã hủy",
+    "NOTICE": "Đang trong thời gian báo trước"
   },
   "common": {
     "searchEmployee": "Tìm theo tên hoặc mã nhân viên",
@@ -81,5 +82,19 @@
       "separation": "Nghỉ việc"
     },
     "anonymised": "Dữ liệu của người này đã được ẩn danh hóa."
+  },
+  "recordSource": {
+    "APP": "Nhập trên hệ thống",
+    "OPENING_LOAD": "Dữ liệu chuyển đổi ban đầu",
+    "REC_HANDOFF": "Chuyển từ tuyển dụng",
+    "IMPORT": "Import",
+    "REORG": "Tái cơ cấu tổ chức",
+    "PAYROLL_PROPOSAL": "Đề xuất từ tính lương (183 ngày)"
+  },
+  "verification": {
+    "UNVERIFIED": "Chưa xác minh",
+    "VERIFIED": "Đã xác minh",
+    "VNEID_VERIFIED": "Đã xác minh qua VNeID",
+    "MISMATCH": "Không khớp"
   }
 }

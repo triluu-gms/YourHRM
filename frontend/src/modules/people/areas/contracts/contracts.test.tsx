@@ -87,7 +87,7 @@ describe('ContractsTab', () => {
       probationLevelCode: 'COLLEGE_OR_ABOVE',
       probationPayPct: 85,
       jobTitleId: '018f0000-0000-7000-8000-0000000000a1',
-      definiteExceptionCode: 'ELDERLY',
+      definiteExceptionCode: 'ELDERLY_WORKER',
       definiteExceptionNote: 'Người lao động cao tuổi',
     };
     let body: { version: number; terms: Record<string, unknown> } | undefined;
@@ -111,12 +111,12 @@ describe('ContractsTab', () => {
     expect(within(drawer).getByText('Term: 12 months')).toBeInTheDocument();
     expect(within(drawer).getByText('Probation ends: 29/04/2026')).toBeInTheDocument();
     expect(within(drawer).getByText('College degree or above (≤ 60 days)')).toBeInTheDocument();
-    expect(within(drawer).getByDisplayValue('ELDERLY')).toBeInTheDocument();
+    expect(within(drawer).getByText('Elderly worker')).toBeInTheDocument();
 
     await userEvent.click(within(drawer).getByRole('button', { name: /Save/ }));
     await waitFor(() => expect(body).toBeDefined());
     expect(body?.version).toBe(2);
-    expect(body?.terms).toMatchObject({ probationLevelCode: 'COLLEGE_OR_ABOVE', probationDays: 60, probationPayPct: 85, jobTitleId: '018f0000-0000-7000-8000-0000000000a1', definiteExceptionCode: 'ELDERLY', endDate: '2027-02-28' });
+    expect(body?.terms).toMatchObject({ probationLevelCode: 'COLLEGE_OR_ABOVE', probationDays: 60, probationPayPct: 85, jobTitleId: '018f0000-0000-7000-8000-0000000000a1', definiteExceptionCode: 'ELDERLY_WORKER', endDate: '2027-02-28' });
   });
 
   it('says so when no contract is in force (404)', async () => {

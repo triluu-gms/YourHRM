@@ -15,6 +15,7 @@ import {
   LegalEntityName,
   LocationName,
   OrgUnitName,
+  RecordSource,
   toIsoDate,
   type ProfileTabProps,
 } from '../../common';
@@ -38,8 +39,23 @@ const NS = 'people-employment';
  * date through approval (US-PPL-036/040), correction of a version (US-PPL-037), cancellation of a future change
  * (US-PPL-038).
  */
+/** Assignment type, action and change reason as names (the reason from People's change-reason catalogue). */
+function useAssignmentLabels() {
+  const { t: te, i18n } = useTranslation(NS);
+  const reasons = useChangeReasons();
+  const type = (x?: string | null) => (x ? te(`assignments.types.${x}`, { defaultValue: x }) : null);
+  const action = (x?: string | null) => (x ? te(`assignments.actions.${x}`, { defaultValue: x }) : null);
+  const reason = (x?: string | null) => {
+    if (!x) return null;
+    const r = reasons.data?.find((v) => v.code === x);
+    return r ? localizedName(r, i18n.language) || x : x;
+  };
+  return { type, action, reason };
+}
+
 export function AssignmentsTab({ employmentId, profile }: ProfileTabProps) {
   const { t: te } = useTranslation(NS);
+  const labels = useAssignmentLabels();
   const { t: tp } = useTranslation('people');
   const { t } = useTranslation();
   const [showHistory, setShowHistory] = useState(false);
@@ -88,7 +104,7 @@ export function AssignmentsTab({ employmentId, profile }: ProfileTabProps) {
         onRow={(a) => ({ style: { cursor: 'pointer', opacity: isCurrentKnowledge(a) ? 1 : 0.55 }, onClick: () => setDetail(a) })}
         columns={[
           { title: te('assignments.validity'), key: 'v', render: (_, a) => formatValidity(a.validFrom, a.validTo, t('common.openEnded')) },
-          { title: te('assignments.type'), dataIndex: 'assignmentType', render: (x: string) => <Tag>{x}</Tag> },
+          { title: te('assignments.type'), dataIndex: 'assignmentType', render: (x: string) => <Tag>{labels.type(x)}</Tag> },
           { title: tp('common.orgUnit'), dataIndex: 'orgUnitId', render: (id: string) => <OrgUnitName id={id} /> },
           { title: tp('common.jobTitle'), dataIndex: 'jobTitleId', render: (id: string | null) => <JobTitleName id={id} /> },
           { title: tp('common.grade'), dataIndex: 'gradeId', render: (id: string | null) => <GradeName id={id} /> },
@@ -97,7 +113,7 @@ export function AssignmentsTab({ employmentId, profile }: ProfileTabProps) {
           {
             title: te('assignments.reason'),
             key: 'reason',
-            render: (_, a) => [a.actionCode, a.reasonCode].filter(Boolean).join(' · '),
+            render: (_, a) => [labels.action(a.actionCode), labels.reason(a.reasonCode)].filter(Boolean).join(' · '),
           },
           {
             title: te('assignments.decision'),
@@ -202,6 +218,7 @@ function ChangeResultAlert({ result, onClose }: { result: AssignmentChangeResult
 
 function AssignmentDetailDrawer({ assignment: a, onClose }: { assignment: AssignmentView | null; onClose: () => void }) {
   const { t: te } = useTranslation(NS);
+  const labels = useAssignmentLabels();
   const { t: tp } = useTranslation('people');
   const { t } = useTranslation();
   return (
@@ -211,7 +228,7 @@ function AssignmentDetailDrawer({ assignment: a, onClose }: { assignment: Assign
           column={1}
           items={[
             { label: te('assignments.validity'), value: formatValidity(a.validFrom, a.validTo, t('common.openEnded')) },
-            { label: te('assignments.type'), value: a.assignmentType },
+            { label: te('assignments.type'), value: labels.type(a.assignmentType) },
             { label: tp('common.legalEntity'), value: <LegalEntityName id={a.legalEntityId} /> },
             { label: tp('common.orgUnit'), value: <OrgUnitName id={a.orgUnitId} /> },
             { label: tp('common.jobTitle'), value: <JobTitleName id={a.jobTitleId} /> },
@@ -241,12 +258,12 @@ function AssignmentDetailDrawer({ assignment: a, onClose }: { assignment: Assign
                 ) : null,
               hideEmpty: true,
             },
-            { label: te('assignments.action'), value: a.actionCode },
-            { label: te('assignments.reason'), value: a.reasonCode },
+            { label: te('assignments.action'), value: labels.action(a.actionCode) },
+            { label: te('assignments.reason'), value: labels.reason(a.reasonCode) },
             { label: te('assignments.decision'), value: a.decisionNo, hideEmpty: true },
             { label: te('assignments.known'), value: `${formatDateTime(a.knownFrom)}${a.knownTo ? ` – ${formatDateTime(a.knownTo)}` : ''}` },
             { label: te('assignments.correctionReason'), value: a.correctionReason, hideEmpty: true },
-            { label: te('assignments.source'), value: a.source, hideEmpty: true },
+            { label: te('assignments.source'), value: a.source ? <RecordSource source={a.source} /> : null, hideEmpty: true },
           ]}
         />
       ) : null}

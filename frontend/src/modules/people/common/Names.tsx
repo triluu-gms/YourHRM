@@ -8,6 +8,7 @@ import {
   legalEntityLabel,
   useAllGrades,
   useCostCentres,
+  useEmployeeCategories,
   useCodeValues,
   useCountries,
   useJobTitles,
@@ -16,7 +17,7 @@ import {
   useOrgUnits,
 } from './lookups';
 import type { EmploymentStatus } from './types';
-import './i18n';
+import { PEOPLE_NS } from './i18n';
 
 const Dash = () => <Typography.Text type="secondary">—</Typography.Text>;
 
@@ -66,6 +67,16 @@ export function CostCentreName({ id }: { id: UUID | null | undefined }) {
   return <>{c ? `${c.code} – ${c.name}` : q.isPending ? null : <UnknownRef />}</>;
 }
 
+/** An employee category (Core) by its code, as "CODE – Name". */
+export function EmployeeCategoryName({ code }: { code: string | null | undefined }) {
+  const { i18n } = useTranslation();
+  const q = useEmployeeCategories();
+  if (!code) return <Dash />;
+  const c = q.data?.find((x) => x.code === code);
+  const name = c ? localizedName(c, i18n.language) : '';
+  return <>{name ? `${code} – ${name}` : code}</>;
+}
+
 /** Label of a code from a Core code list (`/core/master-data/code-lists/{list}/values`). */
 export function CodeLabel({ list, code }: { list: string; code: string | null | undefined }) {
   const { i18n } = useTranslation();
@@ -103,4 +114,11 @@ export function EmploymentStatusTag({ status }: { status: EmploymentStatus | nul
 export function MaskedValue({ value }: { value: string | null | undefined }) {
   if (!value) return <Dash />;
   return <Typography.Text code>{value}</Typography.Text>;
+}
+
+/** Where a People record came from (`source`: APP, OPENING_LOAD, REC_HANDOFF, IMPORT…). */
+export function RecordSource({ source }: { source: string | null | undefined }) {
+  const { t } = useTranslation(PEOPLE_NS);
+  if (!source) return <Dash />;
+  return <>{t(`recordSource.${source}`, { defaultValue: source })}</>;
 }

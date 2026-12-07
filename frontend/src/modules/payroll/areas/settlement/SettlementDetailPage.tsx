@@ -1,11 +1,12 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Alert, Button, Card, Space, Tag, Typography } from 'antd';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import type { UUID } from '@/shared/api';
+import { http, type UUID } from '@/shared/api';
 import { usePermission } from '@/shared/auth';
 import { DataTable, DescriptionList, PageHeader, ProblemAlert, useEmployeeLabel, useFeedback } from '@/shared/components';
-import { formatDate } from '@/shared/format';
+import { formatDate, localizedName } from '@/shared/format';
 import { LegalEntityName } from '../../common';
 import { PayrollPermissions as P } from '../../permissions';
 import { CreateRunDrawer, ReasonModal } from '../runs/forms';
@@ -17,6 +18,22 @@ import { SETTLEMENT_NS } from './i18n';
 
 const EDITABLE = ['OPEN', 'CALCULATED'];
 
+interface NamedCode {
+  code: string;
+  nameVi?: string | null;
+  nameEn?: string | null;
+}
+
+/** People's separation reason catalogue (`GET /people/separations/reasons`), for the names of the reason codes. */
+function useSeparationReasons(legalEntityId: UUID | undefined) {
+  return useQuery({
+    queryKey: ['payroll', 'separation-reasons', legalEntityId],
+    queryFn: () => http.get<{ grounds: NamedCode[]; subReasons: NamedCode[] }>('/people/separations/reasons', { params: { legalEntityId } }),
+    enabled: !!legalEntityId,
+    staleTime: 10 * 60_000,
+  });
+}
+
 /** One final settlement: dates and deadline, computed and manual items, severance, statement and its FINAL_SETTLEMENT run. */
 export function SettlementDetailPage({ settlementId }: { settlementId: UUID }) {
   const { t: tc } = useTranslation();
@@ -25,6 +42,12 @@ export function SettlementDetailPage({ settlementId }: { settlementId: UUID }) {
   const navigate = useNavigate();
   const q = useSettlement(settlementId);
   const s = q.data;
+  const reasons = useSeparationReasons(s?.legalEntityId);
+  const { i18n } = useTranslation();
+  const reasonName = (code: string) => {
+    const r = reasons.data?.subReasons.find((x) => x.code === code) ?? reasons.data?.grounds.find((x) => x.code === code);
+    return (r && localizedName(r, i18n.language)) || t(`separationType.${code}`, { defaultValue: code });
+  };
   const employeeLabel = useEmployeeLabel(s?.employmentId, !!s && !s.employeeNo);
   const canUpdate = usePermission(P.SETTLEMENT_UPDATE);
   const canRun = usePermission(P.RUN_UPDATE);
@@ -72,8 +95,8 @@ export function SettlementDetailPage({ settlementId }: { settlementId: UUID }) {
           { label: t('field.terminationDate'), value: formatDate(s.terminationDate) },
           { label: t('field.lastWorkingDate'), value: s.lastWorkingDate ? formatDate(s.lastWorkingDate) : null, hideEmpty: true },
           { label: t('field.deadline'), value: s.deadlineDate ? formatDate(s.deadlineDate) : null, hideEmpty: true },
-          { label: t('field.reasonCode'), value: s.reasonCode ? <code>{s.reasonCode}</code> : null, hideEmpty: true },
-          { label: t('field.separationType'), value: s.separationType, hideEmpty: true },
+          { label: t('field.reasonCode'), value: s.reasonCode ? reasonName(s.reasonCode) : null, hideEmpty: true },
+          { label: t('field.separationType'), value: s.separationType ? t(`separationType.${s.separationType}`, { defaultValue: s.separationType }) : null, hideEmpty: true },
           { label: t('field.initiatedBy'), value: s.initiatedBy ? t(`initiatedBy.${s.initiatedBy}`, { defaultValue: s.initiatedBy }) : null, hideEmpty: true },
           { label: t('field.noticeShortfallDays'), value: s.noticeShortfallDays, hideEmpty: true },
           { label: t('field.paidAt'), value: s.paidAt ? formatDate(s.paidAt) : null, hideEmpty: true },

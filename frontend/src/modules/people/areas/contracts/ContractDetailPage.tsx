@@ -6,7 +6,7 @@ import type { UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
 import { ConfirmButton, DescriptionList, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
 import { formatDate, formatDateTime } from '@/shared/format';
-import { JobTitleName, LegalEntityName } from '../../common';
+import { JobTitleName, LegalEntityName, RecordSource } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
 import { LABOUR_CONTRACT_TYPES, type ContractTypeCode } from './api';
 import {
@@ -195,9 +195,9 @@ export function ContractDetailPage({ contractId }: { contractId: UUID }) {
                 </Link>
               ) : null,
             },
-            { label: t('field.definiteException'), value: c.definiteExceptionCode, hideEmpty: true },
+            { label: t('field.definiteException'), value: c.definiteExceptionCode ? t(`definiteExceptions.${c.definiteExceptionCode}`, { defaultValue: c.definiteExceptionCode }) : null, hideEmpty: true },
             { label: t('field.definiteExceptionNote'), value: c.definiteExceptionNote, hideEmpty: true },
-            { label: t('field.source'), value: c.source, hideEmpty: true },
+            { label: t('field.source'), value: c.source ? <RecordSource source={c.source} /> : null, hideEmpty: true },
             { label: tc('field.createdAt'), value: formatDateTime(c.createdAt) },
             { label: tc('field.version'), value: c.version },
           ]}

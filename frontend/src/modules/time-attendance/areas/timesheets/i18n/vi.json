@@ -262,5 +262,12 @@
   "direction": {
     "IN": "Vào",
     "OUT": "Ra"
+  },
+  "verifyMethod": {
+    "FINGERPRINT": "Vân tay",
+    "FACE": "Khuôn mặt",
+    "CARD": "Thẻ",
+    "PASSWORD": "Mật khẩu",
+    "UNKNOWN": "Không xác định"
   }
 }

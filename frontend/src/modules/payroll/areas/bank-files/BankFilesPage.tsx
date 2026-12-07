@@ -167,7 +167,7 @@ function FileDrawer({ id, onClose }: { id: UUID; onClose: () => void }) {
               { title: t('field.payeeName'), dataIndex: 'payeeName' },
               { title: t('field.bankCode'), dataIndex: 'bankCode' },
               { title: t('field.accountNo'), dataIndex: 'accountNoMasked' },
-              { title: t('field.transferType'), dataIndex: 'transferType', render: (x: string) => <Tag>{x}</Tag> },
+              { title: t('field.transferType'), dataIndex: 'transferType', render: (x: string) => <Tag>{t(`transferType.${x}`, { defaultValue: x })}</Tag> },
               { title: t('field.amount'), dataIndex: 'amount', align: 'right', render: (v: number) => formatMoney(v) },
             ]}
           />

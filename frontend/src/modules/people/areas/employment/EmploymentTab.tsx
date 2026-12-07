@@ -5,11 +5,14 @@ import { Link } from '@tanstack/react-router';
 import type { Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { PermissionGate } from '@/shared/auth';
-import { ConfirmButton, DataTable, DescriptionList, FormDrawer, ProblemAlert, useFeedback } from '@/shared/components';
+import { ConfirmButton, DataTable, DescriptionList, FormDrawer, ProblemAlert, StatusTag, useFeedback } from '@/shared/components';
 import { DATE_FORMAT, formatDate, formatDateTime, formatValidity } from '@/shared/format';
 import {
   applyFieldErrors,
   blankToNull,
+  CodeLabel,
+  CodeValueSelect,
+  EmployeeCategoryName,
   EmployeeCategorySelect,
   EmploymentStatusTag,
   fromIsoDate,
@@ -18,6 +21,7 @@ import {
   type ProfileTabProps,
 } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
+import { WORKER_CATEGORIES } from '../person/api';
 import { INSURANCE_TYPES, type EmploymentView, type InsuranceType, type ParticipationView, type PrimaryView } from './api';
 import {
   useEmployment,
@@ -85,9 +89,9 @@ export function EmploymentTab({ employmentId, personId, profile }: ProfileTabPro
             { label: te('employment.probationEndDate'), value: formatDate(e.probationEndDate), hideEmpty: true },
             { label: te('employment.endDate'), value: formatDate(e.endDate), hideEmpty: true },
             { label: te('employment.lastWorkingDate'), value: formatDate(e.lastWorkingDate), hideEmpty: true },
-            { label: te('employment.noticeState'), value: e.noticeState, hideEmpty: true },
-            { label: te('employment.workerCategory'), value: e.workerCategoryCode },
-            { label: te('employment.employeeCategory'), value: e.employeeCategoryCode },
+            { label: te('employment.noticeState'), value: e.noticeState ? te(`employment.noticeStates.${e.noticeState}`, { defaultValue: e.noticeState }) : null, hideEmpty: true },
+            { label: te('employment.workerCategory'), value: e.workerCategoryCode ? te(`employment.workerCategories.${e.workerCategoryCode}`, { defaultValue: e.workerCategoryCode }) : null },
+            { label: te('employment.employeeCategory'), value: e.employeeCategoryCode ? <EmployeeCategoryName code={e.employeeCategoryCode} /> : null },
             { label: te('employment.workingRegime'), value: e.workingRegimeCode },
             {
               label: te('employment.hireDecision'),
@@ -98,7 +102,7 @@ export function EmploymentTab({ employmentId, personId, profile }: ProfileTabPro
               ) : null,
               hideEmpty: true,
             },
-            { label: te('employment.hireApproval'), value: e.hireApproval, hideEmpty: true },
+            { label: te('employment.hireApproval'), value: e.hireApproval ? te(`employment.hireApprovals.${e.hireApproval}`, { defaultValue: e.hireApproval }) : null, hideEmpty: true },
             {
               label: te('employment.rehireEligible'),
               value: e.rehireEligible === null || e.rehireEligible === undefined ? null : e.rehireEligible ? t('common.yes') : t('common.no'),
@@ -157,7 +161,7 @@ function EmploymentForm({ employment, open, onClose }: { employment: EmploymentV
       return;
     }
     const codes = blankToNull({
-      workerCategoryCode: v.workerCategoryCode.trim(),
+      workerCategoryCode: v.workerCategoryCode,
       employeeCategoryCode: v.employeeCategoryCode ?? null,
       workingRegimeCode: v.workingRegimeCode?.trim() ?? null,
     });
@@ -185,10 +189,9 @@ function EmploymentForm({ employment, open, onClose }: { employment: EmploymentV
         <Form.Item
           name="workerCategoryCode"
           label={te('employment.workerCategory')}
-          extra={te('employment.workerCategoryHint')}
-          rules={[{ required: true, whitespace: true, message: te('employment.workerCategoryRequired') }, { max: 64 }]}
+          rules={[{ required: true, message: te('employment.workerCategoryRequired') }]}
         >
-          <Input />
+          <Select options={WORKER_CATEGORIES.map((v) => ({ value: v, label: te(`employment.workerCategories.${v}`) }))} />
         </Form.Item>
         <Form.Item name="employeeCategoryCode" label={te('employment.employeeCategory')}>
           <EmployeeCategorySelect />
@@ -264,7 +267,7 @@ function PrimaryEmploymentCard({ personId, employmentId, asOf }: { personId: str
               message={te('primary.pending')}
               description={p.pending.map((r) => (
                 <div key={r.requestId}>
-                  {formatDate(r.validFrom)} · {employmentLabel(r.employmentId, p)} {r.reasonCode ? `· ${r.reasonCode}` : ''}
+                  {formatDate(r.validFrom)} · {employmentLabel(r.employmentId, p)} {r.reasonCode ? `· ${te(`primary.reasons.${r.reasonCode}`, { defaultValue: r.reasonCode })}` : ''}
                 </div>
               ))}
             />
@@ -276,8 +279,8 @@ function PrimaryEmploymentCard({ personId, employmentId, asOf }: { personId: str
               columns={[
                 { title: te('primary.employment'), dataIndex: 'employeeNo', render: (_: string, d) => employmentLabel(d.employmentId, p) },
                 { title: te('assignments.validity'), key: 'v', render: (_, d) => formatValidity(d.validFrom, d.validTo, t('common.openEnded')) },
-                { title: t('field.status'), dataIndex: 'status' },
-                { title: te('primary.reasonCode'), dataIndex: 'reasonCode' },
+                { title: t('field.status'), dataIndex: 'status', render: (st: string) => <StatusTag status={st} /> },
+                { title: te('primary.reasonCode'), dataIndex: 'reasonCode', render: (c: string | null) => (c ? te(`primary.reasons.${c}`, { defaultValue: c }) : '—') },
               ]}
             />
           ) : null}
@@ -294,6 +297,9 @@ interface PrimaryFormValues {
   reasonCode?: string;
   comment?: string;
 }
+
+/** Reasons HR can give for a new designation; empty means EMPLOYEE_REGISTRATION (`PrimaryEmploymentService.change`). */
+const PRIMARY_REASONS = ['EMPLOYEE_REGISTRATION', 'CORRECTION'] as const;
 
 function PrimaryChangeDrawer({ personId, open, onClose }: { personId: string; open: boolean; onClose: () => void }) {
   const { t: te } = useTranslation(NS);
@@ -320,7 +326,7 @@ function PrimaryChangeDrawer({ personId, open, onClose }: { personId: string; op
       const r = await change.mutateAsync({
         employmentId: v.employmentId,
         validFrom: toIsoDate(v.validFrom) as string,
-        reasonCode: v.reasonCode?.trim() || null,
+        reasonCode: v.reasonCode || null,
         comment: v.comment?.trim() || null,
       });
       fb.done(r.status === 'APPLIED' ? te('primary.applied') : te('primary.requested'));
@@ -354,8 +360,8 @@ function PrimaryChangeDrawer({ personId, open, onClose }: { personId: string; op
         >
           <DatePicker format={DATE_FORMAT} style={{ width: '100%' }} disabledDate={(d) => d.date() !== 1} />
         </Form.Item>
-        <Form.Item name="reasonCode" label={te('primary.reasonCode')} rules={[{ max: 64 }]}>
-          <Input />
+        <Form.Item name="reasonCode" label={te('primary.reasonCode')}>
+          <Select allowClear options={PRIMARY_REASONS.map((c) => ({ value: c, label: te(`primary.reasons.${c}`) }))} />
         </Form.Item>
         <Form.Item name="comment" label={te('primary.comment')} rules={[{ max: 1000 }]}>
           <Input.TextArea rows={3} />
@@ -422,8 +428,8 @@ function InsuranceCard({ employmentId, asOf }: { employmentId: string; asOf: str
             render: (v: boolean) => (v ? <Tag color="green">{te('insurance.participating')}</Tag> : <Tag>{te('insurance.notParticipating')}</Tag>),
           },
           { title: te('assignments.validity'), key: 'v', render: (_, r) => formatValidity(r.validFrom, r.validTo, t('common.openEnded')) },
-          { title: te('insurance.basisRule'), dataIndex: 'basisRule' },
-          { title: te('insurance.exemption'), dataIndex: 'exemptionReasonCode' },
+          { title: te('insurance.basisRule'), dataIndex: 'basisRule', render: (r?: string | null) => (r ? te(`insurance.basisRules.${r}`, { defaultValue: r }) : null) },
+          { title: te('insurance.exemption'), dataIndex: 'exemptionReasonCode', render: (c?: string | null) => (c ? <CodeLabel list="INSURANCE_EXEMPTION" code={c} /> : null) },
           {
             title: te('insurance.override'),
             key: 'override',
@@ -527,8 +533,8 @@ function InsuranceOverrideDrawer({ employmentId, type, onClose }: { employmentId
           <DatePicker format={DATE_FORMAT} style={{ width: '100%' }} />
         </Form.Item>
         {participating === false ? (
-          <Form.Item name="exemptionReasonCode" label={te('insurance.exemption')} extra={te('insurance.exemptionHint')} rules={[{ max: 64 }]}>
-            <Input />
+          <Form.Item name="exemptionReasonCode" label={te('insurance.exemption')}>
+            <CodeValueSelect list="INSURANCE_EXEMPTION" />
           </Form.Item>
         ) : null}
         <Form.Item

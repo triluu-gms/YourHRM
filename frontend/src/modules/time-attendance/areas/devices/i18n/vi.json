@@ -43,9 +43,19 @@
     "reason": "Lý do",
     "range": "Khoảng ngày"
   },
-  "deviceStatus": { "ACTIVE": "Đang dùng", "INACTIVE": "Tạm ngưng", "RETIRED": "Đã thanh lý" },
-  "layout": { "STANDARD": "Mẫu chuẩn YourHRM", "ZKTECO": "ZKTeco", "HIKVISION": "Hikvision" },
-  "connector": { "FILE_IMPORT": "Import file" },
+  "deviceStatus": {
+    "ACTIVE": "Đang dùng",
+    "INACTIVE": "Tạm ngưng",
+    "RETIRED": "Đã thanh lý"
+  },
+  "layout": {
+    "STANDARD": "Mẫu chuẩn YourHRM",
+    "ZKTECO": "ZKTeco",
+    "HIKVISION": "Hikvision"
+  },
+  "connector": {
+    "FILE_IMPORT": "Import file"
+  },
   "mappings": {
     "title": "Mã chấm công nhân viên",
     "subtitle": "Gán mã chấm công trên máy cho nhân viên theo thời gian hiệu lực. Lượt chấm không khớp mã sẽ vào danh sách chưa khớp.",
@@ -61,7 +71,12 @@
     "on": "Hiệu lực tại ngày",
     "empty": "Chưa có mã chấm công nào."
   },
-  "source": { "MANUAL": "Nhập tay", "IMPORT": "Import", "OPENING_LOAD": "Dữ liệu ban đầu" },
+  "source": {
+    "MANUAL": "Nhập tay",
+    "IMPORT": "Import",
+    "OPENING_LOAD": "Dữ liệu ban đầu",
+    "APP": "Nhập trên ứng dụng"
+  },
   "quarantine": {
     "title": "Dữ liệu chấm công chưa khớp",
     "subtitle": "Lượt chấm công không khớp máy hoặc mã chấm công của nhân viên. Bổ sung máy / mã rồi khớp lại, hoặc bỏ qua kèm lý do.",
@@ -89,7 +104,10 @@
     "VALID": "Hợp lệ",
     "IGNORED": "Đã bỏ qua"
   },
-  "direction": { "IN": "Vào", "OUT": "Ra" },
+  "direction": {
+    "IN": "Vào",
+    "OUT": "Ra"
+  },
   "errors": {
     "device-code-taken": "Mã máy đã được dùng.",
     "terminal-code-taken": "Mã thiết bị trong file đã được dùng cho máy khác.",

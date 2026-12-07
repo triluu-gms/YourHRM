@@ -189,6 +189,7 @@ function CalendarsTab({ group }: { group: PayGroup }) {
 
 function LockTab({ group }: { group: PayGroup }) {
   const { t: tg } = useTranslation(GROUPS_NS);
+  const { t } = useTranslation();
   const [asOf, setAsOf] = useState(today());
   const lock = useLockStatus(group.legalEntityId, asOf);
   const s = lock.data;
@@ -220,7 +221,7 @@ function LockTab({ group }: { group: PayGroup }) {
             columns={[
               { title: tg('field.payGroup'), dataIndex: 'payGroupCode', render: (c: string) => <code>{c}</code> },
               { title: tg('lock.lockedThrough'), dataIndex: 'lockedThrough', render: (d?: string | null) => formatDate(d) },
-              { title: tg('lock.runStatus'), dataIndex: 'lockedStatus' },
+              { title: tg('lock.runStatus'), dataIndex: 'lockedStatus', render: (st?: string | null) => (st ? t(`status.${st}`, { defaultValue: st }) : null) },
               {
                 title: tg('lock.unlockingFrom'),
                 key: 'unl',

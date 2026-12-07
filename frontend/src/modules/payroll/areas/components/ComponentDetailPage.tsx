@@ -379,7 +379,7 @@ function PitSplitTab({ component }: { component: PayComponent }) {
               { label: tc('pitSplit.taxable'), value: <strong>{formatMoney(p.taxable)}</strong> },
               { label: tc('pitSplit.cap'), value: p.cap != null ? formatMoney(p.cap) : null, hideEmpty: true },
               { label: tc('field.pitCapPeriod'), value: p.capPeriod ? tc(`capPeriod.${p.capPeriod}`, { defaultValue: p.capPeriod }) : null, hideEmpty: true },
-              { label: tc('pitSplit.capSource'), value: p.capSource, hideEmpty: true },
+              { label: tc('pitSplit.capSource'), value: p.capSource ? tc(`capSource.${p.capSource}`, { defaultValue: p.capSource }) : null, hideEmpty: true },
               { label: tc('field.pitCapParamKey'), value: p.capKey ? <code>{p.capKey}</code> : null, hideEmpty: true },
               { label: tc('pitSplit.capRemainingBefore'), value: p.capRemainingBefore != null ? formatMoney(p.capRemainingBefore) : null, hideEmpty: true },
               { label: tc('pitSplit.usedInPeriodAfter'), value: p.usedInPeriodAfter != null ? formatMoney(p.usedInPeriodAfter) : null, hideEmpty: true },

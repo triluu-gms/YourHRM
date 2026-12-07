@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Alert, Checkbox, Form, Input, Modal, Space, Table, Tag, Typography } from 'antd';
+import { Alert, Checkbox, Form, Input, Modal, Space, Table, Tag, Tooltip, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { ApiProblem, type UUID } from '@/shared/api';
 import { ProblemAlert, StatusTag, UnknownRef } from '@/shared/components';
@@ -68,12 +68,10 @@ export function ChecklistTable({
           title: t('field.item'),
           dataIndex: 'code',
           render: (c: string) => (
-            <Space direction="vertical" size={0}>
+            // the code stays in the tooltip for support
+            <Tooltip title={c}>
               <span>{t(`checklist.code.${c}`, { defaultValue: c })}</span>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                {c}
-              </Typography.Text>
-            </Space>
+            </Tooltip>
           ),
         },
         { title: t('field.count'), dataIndex: 'count' },

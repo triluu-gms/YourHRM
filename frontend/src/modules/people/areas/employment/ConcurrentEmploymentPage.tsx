@@ -44,7 +44,7 @@ export function ConcurrentEmploymentPage() {
           error={query.error}
           locale={{ emptyText: te('concurrent.none') }}
           columns={[
-            { title: te('concurrent.code'), dataIndex: 'code', render: (c: string) => <Tag color="orange">{c}</Tag> },
+            { title: te('concurrent.code'), dataIndex: 'code', render: (c: string) => <Tag color="orange" title={c}>{te(`concurrent.codes.${c}`, { defaultValue: c })}</Tag> },
             { title: te('concurrent.person'), dataIndex: 'fullName' },
             {
               title: te('concurrent.employment'),

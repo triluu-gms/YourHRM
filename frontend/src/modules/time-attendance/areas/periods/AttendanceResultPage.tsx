@@ -111,7 +111,7 @@ export function AttendanceResultPage({ resultId }: { resultId: UUID }) {
                 </Space>
               ),
             },
-            { title: t('field.unit'), dataIndex: 'unit' },
+            { title: t('field.unit'), dataIndex: 'unit', render: (u: string) => t(`unit.${u}`, { defaultValue: u }) },
             { title: t('field.quantity'), dataIndex: 'quantity', align: 'right' as const, render: quantity },
             { title: t('field.periodQuantity'), dataIndex: 'periodQuantity', align: 'right' as const, render: quantity },
             { title: t('field.employeeGroup'), dataIndex: 'employeeGroupCode' },

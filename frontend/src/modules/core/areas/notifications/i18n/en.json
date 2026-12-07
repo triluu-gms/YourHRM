@@ -13,7 +13,8 @@
     "WORKFLOW": "Approval",
     "PAYSLIP": "Payslip",
     "REMINDER": "Reminder",
-    "ANNOUNCEMENT": "Announcement"
+    "ANNOUNCEMENT": "Announcement",
+    "SYSTEM": "System"
   },
   "channel": {
     "IN_APP": "In app",

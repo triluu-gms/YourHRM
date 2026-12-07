@@ -464,7 +464,7 @@ describe('DocumentsPage', () => {
     const contractRow = (await screen.findByText('HR_LABOUR_CONTRACT')).closest('tr')!;
     expect(within(contractRow).getByText('hr.contract')).toBeInTheDocument();
     expect(within(contractRow).getByText('Confidential')).toBeInTheDocument();
-    expect(within(contractRow).getByText('EMPLOYEE_FILE')).toBeInTheDocument();
+    expect(within(contractRow).getByText('Employee file')).toBeInTheDocument();
     expect(within(contractRow).getByText(/hr\.contract\.view/)).toBeInTheDocument();
     // no media types of its own: the company-wide list applies
     expect(within(contractRow).getByText('Company default')).toBeInTheDocument();

@@ -136,7 +136,19 @@
     "privileged": "Privileged",
     "stepUp": "Step-up",
     "inactive": "Inactive",
-    "count": "{count, plural, =0 {No permissions} one {# permission} other {# permissions}}"
+    "count": "{count, plural, =0 {No permissions} one {# permission} other {# permissions}}",
+    "actions": {
+      "VIEW": "View",
+      "CREATE": "Create",
+      "UPDATE": "Update",
+      "DELETE": "Delete",
+      "APPROVE": "Approve",
+      "EXPORT": "Export",
+      "IMPORT": "Import",
+      "VIEW_SENSITIVE": "View sensitive data",
+      "EXECUTE": "Execute",
+      "ADMIN": "Administer"
+    }
   },
   "support": {
     "title": "Operator support sessions",

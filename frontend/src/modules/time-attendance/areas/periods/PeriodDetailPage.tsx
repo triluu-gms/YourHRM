@@ -207,7 +207,7 @@ function HoldsTab({ periodId }: { periodId: UUID }) {
         { title: t('field.payrollRun'), dataIndex: 'payrollRunId', render: (id: UUID) => <PayrollRunLink id={id} /> },
         { title: t('field.heldAt'), dataIndex: 'heldAt', render: (d: string) => formatDateTime(d) },
         { title: t('field.releasedAt'), dataIndex: 'releasedAt', render: (d: string) => formatDateTime(d) },
-        { title: t('field.releaseReason'), dataIndex: 'releaseReason' },
+        { title: t('field.releaseReason'), dataIndex: 'releaseReason', render: (r: string | null) => (r ? t(`releaseReason.${r}`, { defaultValue: r }) : '—') },
         { title: t('field.consumedAt'), dataIndex: 'consumedAt', render: (d: string) => formatDateTime(d) },
       ]}
     />

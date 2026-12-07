@@ -207,7 +207,7 @@ function MatrixEditor({ role, readOnly }: { role: RoleDetail; readOnly: boolean 
                   onChange={(e) => toggle([p.code], e.target.checked)}
                 >
                   <Space direction="vertical" size={0}>
-                    <Typography.Text strong>{p.action}</Typography.Text>
+                    <Typography.Text strong>{ta(`permissions.actions.${p.action}`, { defaultValue: p.action })}</Typography.Text>
                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                       {localizedName(p, i18n.language)} · <code>{p.code}</code>
                     </Typography.Text>

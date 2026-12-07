@@ -187,5 +187,18 @@
     "no-days": "No attendance days in scope.",
     "import-not-committed": "The import job is not committed in Data import yet.",
     "reason-required": "A reason is required."
+  },
+  "unit": {
+    "DAY": "Day",
+    "HOUR": "Hour",
+    "MINUTE": "Minute",
+    "COUNT": "Count"
+  },
+  "releaseReason": {
+    "REJECTED": "Payroll run rejected",
+    "WITHDRAWN": "Payroll run withdrawn",
+    "CANCELLED": "Payroll run cancelled",
+    "REOPEN_REQUESTED": "Period reopen requested",
+    "UNLOCKED": "Unlocked"
   }
 }

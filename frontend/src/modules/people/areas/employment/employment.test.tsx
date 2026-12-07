@@ -120,7 +120,7 @@ describe('AssignmentsTab', () => {
     const user = userEvent.setup();
     renderPage(<AssignmentsTab {...props} />);
 
-    expect(await screen.findByText('PRIMARY')).toBeInTheDocument();
+    expect(await screen.findByText('Primary')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Change assignment/ }));
     const drawer = await screen.findByRole('dialog');
     await user.click(within(drawer).getByRole('combobox', { name: 'Change reason' }));

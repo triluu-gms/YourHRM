@@ -111,7 +111,7 @@ function UnmappedTab() {
           locale={{ emptyText: t('unmapped.none') }}
           columns={[
             { title: t('field.component'), dataIndex: 'componentCode', render: (c: string) => <code>{c}</code> },
-            { title: t('field.componentType'), dataIndex: 'componentType' },
+            { title: t('field.componentType'), dataIndex: 'componentType', render: (k: string) => t(`kind.${k}`, { defaultValue: k }) },
             { title: t('field.system'), dataIndex: 'system', render: (s: boolean) => (s ? <Tag>{t('unmapped.system')}</Tag> : null) },
           ]}
         />

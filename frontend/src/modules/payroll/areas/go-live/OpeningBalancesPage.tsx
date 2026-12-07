@@ -237,6 +237,9 @@ function ComparisonTab({ legalEntityId }: { legalEntityId: string }) {
   const q = useComparisonElements(legalEntityId);
   const v = q.data;
   const unknown = new Set(v?.unknownTargets ?? []);
+  // run totals read "TOTAL.NET – Thực lĩnh"; component codes stay as they are (code – name is the catalogue's own)
+  const elementLabel = (e: string) =>
+    e.startsWith('TOTAL.') ? `${e} – ${t(`comparison.total.${e.slice('TOTAL.'.length)}`, { defaultValue: e })}` : e;
   const rows = Object.entries(v?.mapping ?? {})
     .map(([column, element]) => ({ column, element }))
     .sort((a, b) => a.column.localeCompare(b.column));
@@ -260,7 +263,7 @@ function ComparisonTab({ legalEntityId }: { legalEntityId: string }) {
             dataIndex: 'element',
             render: (e: string) => (
               <Space>
-                <code>{e}</code>
+                <code>{elementLabel(e)}</code>
                 {unknown.has(e) ? <Tag color="red">{t('comparison.unknownTag')}</Tag> : null}
               </Space>
             ),
@@ -271,7 +274,7 @@ function ComparisonTab({ legalEntityId }: { legalEntityId: string }) {
         <Card size="small" title={t('comparison.elements', { count: v.elements.length })}>
           <Space size={[4, 4]} wrap>
             {v.elements.map((e) => (
-              <Tag key={e}>{e}</Tag>
+              <Tag key={e}>{elementLabel(e)}</Tag>
             ))}
           </Space>
         </Card>

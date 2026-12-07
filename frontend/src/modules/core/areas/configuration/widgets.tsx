@@ -39,7 +39,7 @@ export function SettingValueView({ type, value }: { type: SettingValueType; valu
   if (type === 'BOOL') {
     return <Tag color={value === true ? 'green' : 'default'}>{t(value === true ? 'common.true' : 'common.false')}</Tag>;
   }
-  const text = settingValueText(type, value);
+  const text = type === 'ENUM' && typeof value === 'string' ? t(`enumValue.${value}`, { defaultValue: value }) : settingValueText(type, value);
   if (type === 'JSON') {
     return (
       <Typography.Text code ellipsis={{ tooltip: text }} style={{ maxWidth: 320 }}>
@@ -68,6 +68,7 @@ export function SettingValueInput({
   onChange?: (v: unknown) => void;
 }) {
   const { t } = useTranslation(CONFIGURATION_NS);
+  const enumLabel = (v: string) => t(`enumValue.${v}`, { defaultValue: v });
   switch (setting.valueType) {
     case 'BOOL':
       return (
@@ -90,7 +91,7 @@ export function SettingValueInput({
           style={{ minWidth: 200 }}
           value={value as string}
           onChange={onChange}
-          options={setting.allowedValues.map((v) => ({ value: v, label: v }))}
+          options={setting.allowedValues.map((v) => ({ value: v, label: enumLabel(v) }))}
         />
       );
     case 'DATE':

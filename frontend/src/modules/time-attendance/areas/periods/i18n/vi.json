@@ -187,5 +187,18 @@
     "no-days": "Không có ngày công nào trong phạm vi.",
     "import-not-committed": "Lượt nhập chưa được xác nhận ở chức năng Nhập dữ liệu.",
     "reason-required": "Bắt buộc nhập lý do."
+  },
+  "unit": {
+    "DAY": "Ngày",
+    "HOUR": "Giờ",
+    "MINUTE": "Phút",
+    "COUNT": "Lần"
+  },
+  "releaseReason": {
+    "REJECTED": "Bảng lương bị từ chối",
+    "WITHDRAWN": "Bảng lương bị rút",
+    "CANCELLED": "Bảng lương bị hủy",
+    "REOPEN_REQUESTED": "Yêu cầu mở lại kỳ công",
+    "UNLOCKED": "Mở khóa"
   }
 }

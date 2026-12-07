@@ -5,6 +5,7 @@ import { formatMoney } from '@/shared/format';
 import { PAY_NS } from '../../common';
 import type { Totals } from './api';
 import { RUNS_NS } from './i18n';
+import { INSURANCE_NS } from '../insurance/i18n';
 
 const RUN_COLOURS: Record<string, string> = {
   DRAFT: 'default',
@@ -108,4 +109,19 @@ export function TotalsCards({ totals }: { totals?: Totals | null }) {
       ))}
     </Row>
   );
+}
+
+/** Insurance type / contribution status of a result line (SI, EXEMPT…), labelled as on the SI pages. */
+export function useContributionLabels() {
+  const { t } = useTranslation(INSURANCE_NS);
+  return {
+    type: (c: string) => t(`siType.${c}`, { defaultValue: c }),
+    status: (c: string) => t(`siStatus.${c}`, { defaultValue: c }),
+  };
+}
+
+/** Short name of an exception code (`BANK_MISSING` → "Thiếu tài khoản ngân hàng"), else its translated message. */
+export function exceptionName(t: TFunction, code: string, message?: string | null): string {
+  const key = code.includes(':') ? code.slice(0, code.indexOf(':')) : code;
+  return t(`exceptionName.${key}`, { defaultValue: exceptionText(t, code, message) });
 }

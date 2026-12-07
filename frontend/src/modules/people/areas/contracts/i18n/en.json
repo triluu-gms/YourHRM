@@ -22,7 +22,10 @@
     "ENDED": "Ended",
     "PENDING_APPROVAL": "Pending approval"
   },
-  "probationResult": { "PASS": "Passed", "FAIL": "Failed" },
+  "probationResult": {
+    "PASS": "Passed",
+    "FAIL": "Failed"
+  },
   "suspensionReason": {
     "MILITARY_SERVICE": "Military service",
     "DETENTION": "Detention / custody",
@@ -270,5 +273,11 @@
     "start-date-required": "The start date is required.",
     "suspension-outside-contract": "The suspension must lie within the contract term.",
     "suspension-overlap": "The suspension overlaps another suspension."
+  },
+  "definiteExceptions": {
+    "ELDERLY_WORKER": "Elderly worker",
+    "FOREIGN_WORKER": "Foreign worker",
+    "SOE_MANAGER": "State-owned enterprise manager",
+    "UNION_OFFICER_TERM": "Trade union officer (term of office)"
   }
 }

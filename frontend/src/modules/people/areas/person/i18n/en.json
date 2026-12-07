@@ -31,8 +31,16 @@
     "givenNameRequired": "Given name is required.",
     "birthDateMasked": "The date of birth shown may be masked (1 January). Saving writes the value in the form, so load the actual date first or correct it.",
     "loadBirthDate": "Load actual date of birth",
-    "idTypes": { "CCCD": "CCCD (citizen ID)", "CMND": "CMND (old ID)", "PASSPORT": "Passport" },
-    "custody": { "EMPLOYER": "Employer", "EMPLOYEE": "Employee", "RETURNED": "Returned to employee" },
+    "idTypes": {
+      "CCCD": "CCCD (citizen ID)",
+      "CMND": "CMND (old ID)",
+      "PASSPORT": "Passport"
+    },
+    "custody": {
+      "EMPLOYER": "Employer",
+      "EMPLOYEE": "Employee",
+      "RETURNED": "Returned to employee"
+    },
     "fields": {
       "NATIONAL_ID": "ID number",
       "TAX_CODE": "Tax code",
@@ -102,7 +110,12 @@
       "BIRTH_PLACE": "Place of birth"
     },
     "saved": "Address saved",
-    "ended": "Address ended"
+    "ended": "Address ended",
+    "mappingStatuses": {
+      "NOT_NEEDED": "Not needed",
+      "MAPPED": "Mapped to the new boundaries",
+      "UNMAPPED": "Not mapped"
+    }
   },
   "contacts": {
     "title": "Contacts",
@@ -161,7 +174,12 @@
       "OLD_CCCD": "Old CCCD",
       "OTHER": "Other"
     },
-    "statuses": { "ACTIVE": "Valid", "EXPIRED": "Expired", "REVOKED": "Revoked", "SUPERSEDED": "Superseded" },
+    "statuses": {
+      "ACTIVE": "Valid",
+      "EXPIRED": "Expired",
+      "REVOKED": "Revoked",
+      "SUPERSEDED": "Superseded"
+    },
     "saved": "Document saved"
   },
   "qualifications": {
@@ -181,7 +199,13 @@
   },
   "hire": {
     "title": "Hire employee",
-    "steps": { "identify": "Identify", "person": "Person", "employment": "Employment", "contract": "Contract & salary", "review": "Review" },
+    "steps": {
+      "identify": "Identify",
+      "person": "Person",
+      "employment": "Employment",
+      "contract": "Contract & salary",
+      "review": "Review"
+    },
     "identifyHint": "Enter the person's identifiers to check for an existing record before hiring.",
     "check": "Check",
     "noMatch": "No existing person found. A new person will be created.",
@@ -217,7 +241,12 @@
     "workerCategory": "Worker category",
     "workerCategoryRequired": "Select the worker category.",
     "workingRegime": "Working regime code",
-    "workerCategories": { "EMPLOYEE": "Employee", "EXPAT": "Expatriate", "APPRENTICE": "Apprentice", "COLLABORATOR": "Collaborator" },
+    "workerCategories": {
+      "EMPLOYEE": "Employee",
+      "EXPAT": "Expatriate",
+      "APPRENTICE": "Apprentice",
+      "COLLABORATOR": "Collaborator"
+    },
     "assignment": "First assignment",
     "orgUnitRequired": "Select the org unit.",
     "costCentre": "Cost centre",
@@ -241,13 +270,23 @@
     "probationPayPct": "Probation pay (%)",
     "probationLevel": "Probation level",
     "probationLevelHint": "Sets the legal maximum probation. Leave empty to derive it from the grade (setting hr.probation_level_by_grade).",
-    "probationLevels": {"ENTERPRISE_MANAGER": "Enterprise manager (≤ 180 days)", "COLLEGE_OR_ABOVE": "College degree or above (≤ 60 days)", "INTERMEDIATE": "Intermediate / technical / clerical (≤ 30 days)", "OTHER": "Other work (≤ 6 working days)"},
+    "probationLevels": {
+      "ENTERPRISE_MANAGER": "Enterprise manager (≤ 180 days)",
+      "COLLEGE_OR_ABOVE": "College degree or above (≤ 60 days)",
+      "INTERMEDIATE": "Intermediate / technical / clerical (≤ 30 days)",
+      "OTHER": "Other work (≤ 6 working days)"
+    },
     "signatoryName": "Employer signatory",
     "signatoryTitle": "Signatory title",
     "salary": "Agreed salary",
     "payBasis": "Pay basis",
     "salaryKind": "Salary kind",
-    "salaryKinds": { "MONTHLY": "Monthly", "DAILY": "Daily", "HOURLY": "Hourly", "PIECE": "Piece rate" },
+    "salaryKinds": {
+      "MONTHLY": "Monthly",
+      "DAILY": "Daily",
+      "HOURLY": "Hourly",
+      "PIECE": "Piece rate"
+    },
     "baseSalary": "Base salary",
     "baseSalaryRequired": "Enter the base salary.",
     "agreedNet": "Agreed net amount",
@@ -267,7 +306,11 @@
     "doneSubtitle": "Status {status}. Decision {decisionNo}.",
     "warnings": "Warnings",
     "missingData": "Data still missing",
-    "hireStatus": { "PENDING_APPROVAL": "pending approval", "APPROVED": "approved", "ACTIVE": "active" },
+    "hireStatus": {
+      "PENDING_APPROVAL": "pending approval",
+      "APPROVED": "approved",
+      "ACTIVE": "active"
+    },
     "missingItem": {
       "NATIONAL_ID": "national ID",
       "BIRTH_DATE": "birth date",
