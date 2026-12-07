@@ -1,0 +1,30 @@
+# Golden pack of the payroll kernel (US-PAY-115, NFR-PAY-008). See README.md for the format.
+# Bump `version` whenever a scenario, an expected value or a legal pack file changes.
+version: 7
+kernel: pay-kernel/1.0
+defaultLegalPack: brd-2025
+legalPacks:
+  - legal/brd-2025.yaml
+  - legal/brd-2026.yaml
+  - legal/brd-2025-2026.yaml
+files:
+  - framework/00-smoke.yaml
+  - earnings/01-gross-full-month.yaml
+  - earnings/02-proration.yaml
+  - earnings/03-segments.yaml
+  - earnings/04-overtime.yaml
+  - earnings/05-minimum-wage.yaml
+  - earnings/06-allowances.yaml
+  - insurance/01-rates-caps.yaml
+  - insurance/02-fourteen-days-maternity.yaml
+  - insurance/03-eligibility-foreigners-multi.yaml
+  - insurance/04-trade-union.yaml
+  - pit/01-resident.yaml
+  - pit/02-non-resident-casual.yaml
+  - pit/03-month-cumulative.yaml
+  - pit/04-net-gross-up.yaml
+  - pit/05-schedule-2026.yaml
+  - special/01-loans-deductions.yaml
+  - special/02-final-pay.yaml
+  - special/03-annual-finalisation.yaml
+  - special/04-retro-severance.yaml

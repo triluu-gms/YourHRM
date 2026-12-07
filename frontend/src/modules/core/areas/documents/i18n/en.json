@@ -188,6 +188,12 @@
     "no-published-template": "No version of this template is published for that date.",
     "no-template": "This company has no template with that code.",
     "template-not-numbered": "The template prints a document number but the template has no number series.",
-    "pdf-converter-unavailable": "Converting a DOCX template to PDF needs the document converter, which is not running. Publish a version with DOCX output."
+    "pdf-converter-unavailable": "Converting a DOCX template to PDF needs the document converter, which is not running. Publish a version with DOCX output.",
+    "empty-file": "The file is empty.",
+    "file-too-large": "The file is larger than allowed.",
+    "media-type-not-allowed": "This file type is not accepted for the selected document type.",
+    "file-type-mismatch": "The file's content or extension does not match its type.",
+    "document-access-denied": "You have no access to the record this document belongs to.",
+    "document-not-ready": "The file is not usable yet: its malware scan is pending or failed."
   }
 }

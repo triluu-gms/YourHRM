@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 import org.slf4j.Logger;
@@ -29,13 +30,25 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
 @Service
 public class SystemRoleService implements SystemRoles {
 
-    public static final int TEMPLATE_VERSION = 1;
+    public static final int TEMPLATE_VERSION = 2;
 
     private static final Logger log = LoggerFactory.getLogger(SystemRoleService.class);
 
     /** A catalogue entry as seen by the template rules. */
     record Permission(String code, String module, String action) {
     }
+
+    /** Naming convention of a module's self-service permission (scope SELF through the ESS role). */
+    static final String SELF_SUFFIX = ".self";
+
+    /**
+     * Module permissions Core's document service re-checks when a user downloads a document of their own (owner
+     * resolution with SELF scope): Payroll's payslip PDF (decision P15-02). Held through ESS with scope SELF only.
+     */
+    static final Set<String> SELF_DOCUMENT_VIEW = Set.of("pay.payslip.view");
+
+    /** Self-service a former employee keeps: own payslips and PIT certificates / annual income summary. */
+    static final Set<String> FORMER_EMPLOYEE_SELF = Set.of("pay.payslip.self", "pay.pit.self");
 
     private record Template(String code, String nameVi, String nameEn, FieldMaskLevel mask,
             Predicate<Permission> includes) {
@@ -49,17 +62,21 @@ public class SystemRoleService implements SystemRoles {
                     p -> !p.code().startsWith("core.role.") && !p.code().equals(CorePermissions.COMPANY_GROUP_UPDATE)
                             && !p.code().equals(CorePermissions.LEGAL_ENTITY_CREATE)
                             && !p.code().startsWith("core.support_session.")),
-            // Employee self-service, scope SELF: the employer's profile and structure; modules add self-service
-            // permissions of their own (action VIEW on the user's own records).
+            // Employee self-service, scope SELF: the employer's profile and structure, plus every module's
+            // self-service permission (code ending in ".self", e.g. pay.payslip.self, pay.pit.self, pay.loan.self)
+            // and the module permissions Core re-checks on the user's own documents (SELF_DOCUMENT_VIEW).
             new Template(SystemRoleCodes.ESS, "Nhân viên tự phục vụ", "Employee self-service", FieldMaskLevel.NONE,
                     p -> p.code().equals(CorePermissions.COMPANY_GROUP_VIEW)
-                            || p.code().equals(CorePermissions.ORG_UNIT_VIEW)),
+                            || p.code().equals(CorePermissions.ORG_UNIT_VIEW) || p.code().endsWith(SELF_SUFFIX)
+                            || SELF_DOCUMENT_VIEW.contains(p.code())),
             new Template(SystemRoleCodes.LINE_MANAGER, "Quản lý trực tiếp", "Line manager", FieldMaskLevel.PII,
                     p -> p.code().equals(CorePermissions.ORG_UNIT_VIEW) || p.code().equals(CorePermissions.LOCATION_VIEW)
                             || p.code().equals(CorePermissions.JOB_CATALOGUE_VIEW)),
-            // Former employees keep read access to their own documents (payslips are registered by Payroll).
+            // Former employees keep read access to their own payslips and PIT certificates (GAP-036, BR-SAAS-017);
+            // other self-service (loans, requests) ends with the employment.
             new Template(SystemRoleCodes.FORMER_EMPLOYEE, "Nhân viên đã nghỉ việc", "Former employee",
-                    FieldMaskLevel.NONE, p -> p.code().equals(CorePermissions.COMPANY_GROUP_VIEW)),
+                    FieldMaskLevel.NONE, p -> p.code().equals(CorePermissions.COMPANY_GROUP_VIEW)
+                            || FORMER_EMPLOYEE_SELF.contains(p.code()) || SELF_DOCUMENT_VIEW.contains(p.code())),
             // Read-only everywhere, sensitive and pay data masked.
             new Template(SystemRoleCodes.AUDITOR, "Kiểm toán viên", "Auditor", FieldMaskLevel.PII_AND_PAY,
                     p -> "VIEW".equals(p.action())));

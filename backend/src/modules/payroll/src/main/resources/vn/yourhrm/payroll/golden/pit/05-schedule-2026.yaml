@@ -1,0 +1,154 @@
+# US-PAY-118: PIT and NET golden scenarios (resident brackets, family deduction, non-resident, casual income,
+# month-cumulative runs, concurrent employments, gross-up of NET salaries, the 2026 schedule, annual finalisation).
+# Expected values are computed by hand from the law and the legal pack of each scenario (all [verify-legal]), never
+# copied from the kernel. Default period March 2026 (22 standard days, 176 hours), region I. PIT is rounded HALF_UP
+# to the dong on the month total. Scenarios with insured: [] isolate the PIT from the insurance.
+area: PIT
+defaults:
+  consultant_signoff: pending
+  legalPack: brd-2026
+  input:
+    period: {start: 2026-03-01, end: 2026-03-31, stdDays: 22, stdHours: 176}
+scenarios:
+  - id: PIT-036
+    title: "2026 schedule, assessable 10,000,000 (bracket boundary)"
+    refs:
+      - BR-PAY-051
+      - "[verify-legal] BRD 04 §5.3 5-bracket schedule (Luật Thuế TNCN 2025), self 15,500,000, dependant 6,200,000; transition date open (Q1)"
+    tags: [PIT, "2026", BRACKETS]
+    derivation: |
+      taxable 25,500,000 - self 15,500,000 = 10,000,000
+      PIT = 10,000,000 x 5% = 500,000
+    input:
+      employee: {insured: []}
+      salaries: [{basis: GROSS, base: 25500000}]
+    expect:
+      pit: {method: PROGRESSIVE, selfDeduction: 15500000, assessable: 10000000, amount: 500000}
+
+  - id: PIT-037
+    title: "2026 schedule, assessable 30,000,000 (bracket boundary)"
+    refs:
+      - BR-PAY-051
+      - "[verify-legal] BRD 04 §5.3 5-bracket schedule (Luật Thuế TNCN 2025), self 15,500,000, dependant 6,200,000; transition date open (Q1)"
+    tags: [PIT, "2026", BRACKETS]
+    derivation: |
+      taxable 45,500,000 - self 15,500,000 = 30,000,000
+      PIT = 10,000,000 x 5% + 20,000,000 x 10% = 2,500,000
+    input:
+      employee: {insured: []}
+      salaries: [{basis: GROSS, base: 45500000}]
+    expect:
+      pit: {method: PROGRESSIVE, selfDeduction: 15500000, assessable: 30000000, amount: 2500000}
+
+  - id: PIT-038
+    title: "2026 schedule, assessable 60,000,000 (bracket boundary)"
+    refs:
+      - BR-PAY-051
+      - "[verify-legal] BRD 04 §5.3 5-bracket schedule (Luật Thuế TNCN 2025), self 15,500,000, dependant 6,200,000; transition date open (Q1)"
+    tags: [PIT, "2026", BRACKETS]
+    derivation: |
+      taxable 75,500,000 - self 15,500,000 = 60,000,000
+      PIT = 10,000,000 x 5% + 20,000,000 x 10% + 30,000,000 x 20% = 8,500,000
+    input:
+      employee: {insured: []}
+      salaries: [{basis: GROSS, base: 75500000}]
+    expect:
+      pit: {method: PROGRESSIVE, selfDeduction: 15500000, assessable: 60000000, amount: 8500000}
+
+  - id: PIT-039
+    title: "2026 schedule, assessable 100,000,000 (bracket boundary)"
+    refs:
+      - BR-PAY-051
+      - "[verify-legal] BRD 04 §5.3 5-bracket schedule (Luật Thuế TNCN 2025), self 15,500,000, dependant 6,200,000; transition date open (Q1)"
+    tags: [PIT, "2026", BRACKETS]
+    derivation: |
+      taxable 115,500,000 - self 15,500,000 = 100,000,000
+      PIT = 10,000,000 x 5% + 20,000,000 x 10% + 30,000,000 x 20% + 40,000,000 x 30% = 20,500,000
+    input:
+      employee: {insured: []}
+      salaries: [{basis: GROSS, base: 115500000}]
+    expect:
+      pit: {method: PROGRESSIVE, selfDeduction: 15500000, assessable: 100000000, amount: 20500000}
+
+  - id: PIT-040
+    title: "2026 schedule, assessable 120,000,000 (bracket boundary)"
+    refs:
+      - BR-PAY-051
+      - "[verify-legal] BRD 04 §5.3 5-bracket schedule (Luật Thuế TNCN 2025), self 15,500,000, dependant 6,200,000; transition date open (Q1)"
+    tags: [PIT, "2026", BRACKETS]
+    derivation: |
+      taxable 135,500,000 - self 15,500,000 = 120,000,000
+      PIT = 10,000,000 x 5% + 20,000,000 x 10% + 30,000,000 x 20% + 40,000,000 x 30% + 20,000,000 x 35% = 27,500,000
+    input:
+      employee: {insured: []}
+      salaries: [{basis: GROSS, base: 135500000}]
+    expect:
+      pit: {method: PROGRESSIVE, selfDeduction: 15500000, assessable: 120000000, amount: 27500000}
+
+  - id: PIT-041
+    title: "2026: 30,000,000 full month, no dependant"
+    refs:
+      - BR-PAY-051
+      - BR-PAY-060
+      - "[verify-legal] BRD 04 §5.3 5-bracket schedule (Luật Thuế TNCN 2025), self 15,500,000, dependant 6,200,000; transition date open (Q1)"
+      - "[verify-legal] BRD 04 §5.1 employee rates 8/1.5/1, caps 46,800,000 / 20 x regional minimum"
+    tags: [PIT, RESIDENT, "2026"]
+    derivation: |
+      SI: 30,000,000 x 8% = 2,400,000 (ee), x 17% = 5,100,000 (er)
+      HI: 30,000,000 x 1.5% = 450,000 (ee), x 3% = 900,000 (er)
+      UI: 30,000,000 x 1% = 300,000 (ee), x 1% = 300,000 (er)
+      OA_OD: 30,000,000 x 0.5% = 150,000 (er)
+      employee insurance 3,150,000
+      assessable = 30,000,000 - 3,150,000 - 15,500,000 = 11,350,000; PIT = 10,000,000 x 5% + 1,350,000 x 10% = 635,000
+      net = 30,000,000 - 3,150,000 - 635,000 = 26,215,000
+    input:
+      salaries: [{basis: GROSS, base: 30000000}]
+    expect:
+      pit: {method: PROGRESSIVE, familyApplied: true, dependants: 0, assessable: 11350000, amount: 635000}
+      totals: {pit: 635000, net: 26215000, familyDeduction: 15500000}
+
+  - id: PIT-042
+    title: "2026: 50,000,000 with two dependants (SI/HI capped)"
+    refs:
+      - BR-PAY-051
+      - BR-PAY-060
+      - "[verify-legal] BRD 04 §5.3 5-bracket schedule (Luật Thuế TNCN 2025), self 15,500,000, dependant 6,200,000; transition date open (Q1)"
+      - "[verify-legal] BRD 04 §5.1 employee rates 8/1.5/1, caps 46,800,000 / 20 x regional minimum"
+    tags: [PIT, RESIDENT, "2026"]
+    derivation: |
+      SI: 46,800,000 (cap 46,800,000) x 8% = 3,744,000 (ee), x 17% = 7,956,000 (er)
+      HI: 46,800,000 (cap 46,800,000) x 1.5% = 702,000 (ee), x 3% = 1,404,000 (er)
+      UI: 50,000,000 x 1% = 500,000 (ee), x 1% = 500,000 (er)
+      OA_OD: 46,800,000 (cap 46,800,000) x 0.5% = 234,000 (er)
+      employee insurance 4,946,000
+      assessable = 50,000,000 - 4,946,000 - 15,500,000 - 2 x 6,200,000 = 17,154,000; PIT = 10,000,000 x 5% + 7,154,000 x 10% = 1,215,400
+      net = 50,000,000 - 4,946,000 - 1,215,400 = 43,838,600
+    input:
+      employee: {dependants: 2}
+      salaries: [{basis: GROSS, base: 50000000}]
+    expect:
+      pit: {method: PROGRESSIVE, familyApplied: true, dependants: 2, assessable: 17154000, amount: 1215400}
+      totals: {pit: 1215400, net: 43838600, familyDeduction: 27900000}
+
+  - id: PIT-043
+    title: "2026: 18,000,000 one dependant: no PIT"
+    refs:
+      - BR-PAY-051
+      - BR-PAY-060
+      - "[verify-legal] BRD 04 §5.3 5-bracket schedule (Luật Thuế TNCN 2025), self 15,500,000, dependant 6,200,000; transition date open (Q1)"
+      - "[verify-legal] BRD 04 §5.1 employee rates 8/1.5/1, caps 46,800,000 / 20 x regional minimum"
+    tags: [PIT, RESIDENT, "2026"]
+    derivation: |
+      SI: 18,000,000 x 8% = 1,440,000 (ee), x 17% = 3,060,000 (er)
+      HI: 18,000,000 x 1.5% = 270,000 (ee), x 3% = 540,000 (er)
+      UI: 18,000,000 x 1% = 180,000 (ee), x 1% = 180,000 (er)
+      OA_OD: 18,000,000 x 0.5% = 90,000 (er)
+      employee insurance 1,890,000
+      assessable = 18,000,000 - 1,890,000 - 15,500,000 - 1 x 6,200,000 = 0; PIT = 0 = 0
+      net = 18,000,000 - 1,890,000 - 0 = 16,110,000
+    input:
+      employee: {dependants: 1}
+      salaries: [{basis: GROSS, base: 18000000}]
+    expect:
+      pit: {method: PROGRESSIVE, familyApplied: true, dependants: 1, assessable: 0, amount: 0}
+      totals: {pit: 0, net: 16110000, familyDeduction: 21700000}

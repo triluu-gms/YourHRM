@@ -80,4 +80,10 @@ public interface AttendanceResults {
     HoldOutcome releaseHold(UUID periodId, UUID payrollRunId, String reason, UUID employmentId);
 
     Optional<Hold> activeHold(UUID periodId, UUID employmentId);
+
+    /**
+     * Every ACTIVE hold of the tenant, for Payroll's nightly reconciliation of run and period states (BR-PAY-084): a
+     * hold whose run Payroll no longer has SUBMITTED is an orphan.
+     */
+    List<Hold> activeHolds();
 }

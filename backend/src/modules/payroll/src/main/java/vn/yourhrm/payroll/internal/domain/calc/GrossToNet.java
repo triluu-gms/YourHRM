@@ -32,6 +32,9 @@ import vn.yourhrm.payroll.internal.domain.component.RoundingRule;
 import vn.yourhrm.payroll.internal.domain.component.TreatmentFlags;
 import vn.yourhrm.payroll.internal.domain.formula.ComponentGraph;
 import vn.yourhrm.payroll.internal.domain.formula.PayrollFunctions;
+import vn.yourhrm.payroll.internal.domain.pit.PitCapKeys;
+import vn.yourhrm.payroll.internal.domain.pit.PitExemption;
+import vn.yourhrm.payroll.internal.domain.pit.PitSplitter;
 import vn.yourhrm.shared.expression.Dependency;
 import vn.yourhrm.shared.expression.EvaluationException;
 
@@ -51,15 +54,18 @@ import vn.yourhrm.shared.expression.EvaluationException;
  * <li><b>Leave pay</b> (BR-PAY-031, US-PAY-050): paid leave and holidays x (base + leave-pay-basis components) /
  * standard days.</li>
  * <li><b>Overtime</b> (BR-PAY-025/026, US-PAY-047/048): hourly rate = (base + OT-rate-basis components) / standard
- * hours; multiplier = the company's, never below the legal floor of the category; night OT adds the night premium and,
- * when preceded by day OT, the extra premium on the day OT pay. Everything above the normal hourly pay is PIT-exempt;
+ * hours; multiplier = the company's, never below the legal floor of the category; night OT adds the night premium and
+ * the extra premium on the day pay of the same day (ND 145/2020 art. 57): the OT pay of a rest day or holiday, or of a
+ * working day after day OT, else the normal pay. Everything above the normal hourly pay is PIT-exempt;
  * the night premium of normal hours is exempt as a whole.</li>
  * <li><b>Insurance</b> (§4.3 minimal kernel): the declared SI salary of the last segment (BR-PAY-042: never prorated),
  * capped per type (SI/HI x reference level, UI x regional minimum wage), at the LPS rates of the types the employment
  * participates in; none when the non-work days reach the exemption threshold (VN-18).</li>
- * <li><b>PIT</b> (§4.4 minimal kernel): residents progressive on the assessable income (taxable - employee insurance -
- * family deduction on the PIT-primary employment); non-residents flat on the taxable income; FLAT_10 / FLAT_20 / NONE
- * overrides of the profile.</li>
+ * <li><b>PIT</b> (BRD 04 §4.4, US-PAY-068..073): residents progressive on the month-cumulative assessable income
+ * (taxable - employee insurance - PIT-deductible deductions - family deduction once, on the PIT-primary employment)
+ * less what earlier runs of the tax month withheld; non-residents flat on the month's taxable income; employments
+ * without a labour contract of 3 months or more at the casual rate per payment unless a 08/CK-TNCN is on file;
+ * FLAT_10 / FLAT_20 / NONE overrides of the profile.</li>
  * </ul>
  * Amounts are computed unrounded and rounded per line by the component's rounding rule; totals add rounded lines.
  */
@@ -102,10 +108,10 @@ final class GrossToNet {
     /** The outcome of the pass. */
     record Pass(List<CalcResult.Segment> segments, List<Line> lines, Totals totals,
             List<CalcResult.Exception> exceptions, BigDecimal netScopeTarget, BigDecimal netScopeShortfall,
-            List<CalcResult.Contribution> contributions) {
+            List<CalcResult.Contribution> contributions, CalcResult.Pit pit, List<CalcResult.Recovery> recoveries) {
 
         CalcResult result(GrossUp grossUp, List<CalcResult.Exception> ex) {
-            return new CalcResult(segments, lines, totals, grossUp, contributions, ex);
+            return new CalcResult(segments, lines, totals, grossUp, contributions, ex, pit, recoveries);
         }
     }
 
@@ -120,7 +126,8 @@ final class GrossToNet {
             warn("not-employed-in-period", "WARNING", "The employment does not cover the period");
             Totals zero = new Totals(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
                     BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
-            return new Pass(List.of(), List.of(), zero, exceptions, BigDecimal.ZERO, BigDecimal.ZERO, List.of());
+            return new Pass(List.of(), List.of(), zero, exceptions, BigDecimal.ZERO, BigDecimal.ZERO, List.of(),
+                    null, List.of());
         }
         long employedCalendar = slices.stream().mapToLong(Slice::calendarDays).sum();
         long periodCalendar = ChronoUnit.DAYS.between(in.period().start(), in.period().end()) + 1;
@@ -144,9 +151,18 @@ final class GrossToNet {
             }
             netScopeBaseEarnings = netScopeBaseEarnings.add(seg.baseEarnings);
         }
+        if (mode == Mode.FULL && !in.interruptions().isEmpty()) {
+            interruptions(slices); // US-PAY-053
+        }
         applyPartialExemptions();
         if (mode == Mode.FULL) {
             minimumWage(slices, std);
+            // US-PAY-086/087: retro deltas and settlement items paid in this period
+            for (CalcInput.Adjustment a : in.adjustments()) {
+                if (!a.kind().endsWith("_CONTRIBUTION")) {
+                    add(adjustment(a, slices));
+                }
+            }
         }
 
         BigDecimal gross = sum(List.of("EARNING", "ALLOWANCE"));
@@ -160,25 +176,59 @@ final class GrossToNet {
         BigDecimal[] ins = insurance(slices, lastSlice, first, last);
         BigDecimal eeIns = ins[0];
         BigDecimal erIns = ins[1];
+        if (mode == Mode.FULL) {
+            for (CalcInput.Adjustment a : in.adjustments()) {
+                if ("EMPLOYEE_CONTRIBUTION".equals(a.kind())) {
+                    add(adjustment(a, slices));
+                    eeIns = eeIns.add(a.amount());
+                } else if ("EMPLOYER_CONTRIBUTION".equals(a.kind())) {
+                    add(adjustment(a, slices));
+                    erIns = erIns.add(a.amount());
+                }
+            }
+        }
 
         // PIT
-        BigDecimal[] pit = pit(taxable, eeIns, first, last);
-        BigDecimal familyDeduction = pit[0];
-        BigDecimal assessable = pit[1];
-        BigDecimal tax = pit[2];
+        BigDecimal exemptIncome = lines.stream().filter(l -> l.exempt() != null).map(Line::exempt)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        CalcResult.Pit pitDetail = pit(taxable, exemptIncome, eeIns, first, last);
+        BigDecimal familyDeduction = pitDetail.selfDeduction().add(pitDetail.dependantDeduction());
+        BigDecimal assessable = pitDetail.assessable();
+        BigDecimal tax = pitDetail.amount();
         if (employerBornePit != null && employerBornePit.signum() > 0) {
             add(new Line(KernelCodes.PIT_EMPLOYER_BORNE, "Thuế TNCN người sử dụng lao động chịu", "INFORMATION",
                     "NET", first, last, null, null, employerBornePit, employerBornePit, null, null));
         }
 
+        // loans, advances and deduction orders from what is left of the net (BR-PAY-091..093)
+        List<CalcResult.Recovery> recoveries = List.of();
+        if (mode == Mode.FULL && !in.deductions().isEmpty()) {
+            BigDecimal afterSiPit = gross.subtract(eeIns).subtract(tax);
+            DeductionStep.Outcome o = DeductionStep.apply(in, legal, afterSiPit,
+                    afterSiPit.subtract(sum(List.of("DEDUCTION"))), first, last);
+            o.lines().forEach(this::add);
+            exceptions.addAll(o.exceptions());
+            recoveries = o.recoveries();
+        }
+
         BigDecimal deductions = sum(List.of("DEDUCTION"));
         BigDecimal net = gross.subtract(eeIns).subtract(tax).subtract(deductions);
-        add(new Line(KernelCodes.NET_PAY, "Thực lĩnh", "NET", null, first, last, null, null, net, net, null, null));
-        Totals totals = new Totals(gross, eeIns, erIns, taxable, familyDeduction, assessable, tax, deductions, net);
+        // US-PAY-013: net pay rounding (FULL pass only, positive net); the difference is an information line
+        BigDecimal paid = net;
+        if (mode == Mode.FULL && in.settings().netPayRounding() != null && net.signum() > 0) {
+            paid = in.settings().netPayRounding().apply(net);
+            BigDecimal diff = paid.subtract(net);
+            if (diff.signum() != 0) {
+                add(new Line(KernelCodes.NET_ROUNDING, "Làm tròn thực lĩnh", "INFORMATION", "NET", first, last,
+                        null, null, diff, diff, null, null));
+            }
+        }
+        add(new Line(KernelCodes.NET_PAY, "Thực lĩnh", "NET", null, first, last, null, null, net, paid, null, null));
+        Totals totals = new Totals(gross, eeIns, erIns, taxable, familyDeduction, assessable, tax, deductions, paid);
         BigDecimal nonBaseScope = gross.subtract(netScopeBaseEarnings);
         BigDecimal shortfall = netScopeTarget.subtract(net.subtract(nonBaseScope));
         return new Pass(segments, List.copyOf(lines), totals, List.copyOf(exceptions), netScopeTarget, shortfall,
-                List.copyOf(contributions));
+                List.copyOf(contributions), pitDetail, recoveries);
     }
 
     // =================================================================================================== segment
@@ -211,7 +261,7 @@ final class GrossToNet {
             if (terms == null) {
                 warn("no-salary-record", "WARNING", "No salary record covers " + s.from() + " - " + s.to());
             } else {
-                baseMonthly = probation(terms, terms.base());
+                baseMonthly = probation(terms, monthly(terms));
             }
             // monthly amounts of fixed-amount components in force in the segment (allowances, FIXED structure lines)
             Map<String, BigDecimal> monthly = new LinkedHashMap<>();
@@ -434,11 +484,18 @@ final class GrossToNet {
                         pct = pct.add(legal.decimal(PayrollLegalKeys.OT_NIGHT_PREMIUM_PCT, s.from()));
                     }
                     BigDecimal pay = hours.multiply(hourly).multiply(pct).divide(HUNDRED, SCALE, RoundingMode.HALF_UP);
-                    BigDecimal afterDay = s.nightOtAfterDay().getOrDefault(cat, BigDecimal.ZERO);
-                    if (night && afterDay.signum() != 0) {
+                    if (night) {
+                        // ND 145/2020 art. 57: every night OT hour adds the premium on the day pay of the same kind
+                        // of day: the OT rate of a rest day / holiday, or of a working day after day OT; 100% on
+                        // a working day without day OT before
+                        BigDecimal afterDay = s.nightOtAfterDay().getOrDefault(cat, BigDecimal.ZERO).min(hours);
+                        BigDecimal dayRated = "OT-WD".equals(baseCat) ? afterDay : hours;
+                        BigDecimal normalRated = hours.subtract(dayRated);
                         BigDecimal dayPct = legal.decimal(PayrollLegalKeys.OT_NIGHT_OT_DAY_PREMIUM_PCT, s.from());
-                        pay = pay.add(afterDay.multiply(hourly).multiply(mult).multiply(dayPct)
+                        pay = pay.add(dayRated.multiply(hourly).multiply(mult).multiply(dayPct)
                                 .divide(HUNDRED.multiply(HUNDRED), SCALE, RoundingMode.HALF_UP));
+                        pay = pay.add(normalRated.multiply(hourly).multiply(dayPct)
+                                .divide(HUNDRED, SCALE, RoundingMode.HALF_UP));
                     }
                     BigDecimal r = RoundingRule.DEFAULT.apply(pay);
                     BigDecimal normal = RoundingRule.DEFAULT.apply(hours.multiply(hourly));
@@ -519,6 +576,17 @@ final class GrossToNet {
                 byCode.computeIfAbsent(l.code(), c -> new ArrayList<>()).add(i);
             }
         }
+        // the housing rule (cap key = a maximum taxable share of the other taxable income) runs last, on the other
+        // components' taxable parts after their own exemptions (TT 111/2013 art. 2.2.đ.9; decision P20-06)
+        Map<String, List<Integer>> housing = new LinkedHashMap<>();
+        byCode.entrySet().removeIf(e -> {
+            String key = in.components().get(e.getKey()).flags().pit().capParamKey();
+            if (PitCapKeys.isTaxableShareKey(key)) {
+                housing.put(e.getKey(), e.getValue());
+                return true;
+            }
+            return false;
+        });
         for (Map.Entry<String, List<Integer>> e : byCode.entrySet()) {
             ComponentDef d = in.components().get(e.getKey());
             TreatmentFlags.Pit pit = d.flags().pit();
@@ -553,6 +621,53 @@ final class GrossToNet {
                         l.amount().subtract(ex), ex));
             }
         }
+        if (!housing.isEmpty()) {
+            applyHousing(housing);
+        }
+    }
+
+    /**
+     * Housing paid by the employer (TT 111/2013 art. 2.2.đ.9, decision P20-06): taxable at most {@code pct}% (LPS
+     * {@code PIT.HOUSING.TAXABLE_MAX_PCT}, example 15 [verify-legal]) of the other taxable income of the run, housing
+     * excluded; the rest is exempt. The same split as the preview ({@link PitSplitter}). With several runs in a month
+     * the share is taken on this run's income alone (warning).
+     */
+    private void applyHousing(Map<String, List<Integer>> housing) {
+        Set<Integer> housingLines = new java.util.HashSet<>();
+        housing.values().forEach(housingLines::addAll);
+        BigDecimal other = BigDecimal.ZERO;
+        for (int i = 0; i < lines.size(); i++) {
+            Line l = lines.get(i);
+            if (!housingLines.contains(i) && l.taxable() != null) {
+                other = other.add(l.taxable());
+            }
+        }
+        other = other.max(BigDecimal.ZERO);
+        if (in.pit() != null && in.pit().prior() != null && in.pit().prior().runs() > 0) {
+            warn("pit-housing-run-only", "WARNING", "The housing taxable share is taken on this run's income alone"
+                    + " (earlier runs of the month are not combined)");
+        }
+        for (Map.Entry<String, List<Integer>> e : housing.entrySet()) {
+            ComponentDef d = in.components().get(e.getKey());
+            BigDecimal pct = legal.decimal(d.flags().pit().capParamKey(), in.period().start());
+            List<Integer> idx = e.getValue();
+            BigDecimal total = idx.stream().map(i -> lines.get(i).amount()).reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (total.signum() <= 0) {
+                continue;
+            }
+            BigDecimal exemptTotal = PitSplitter.split(new PitExemption.TaxableShareOfOtherIncome(pct), total, null,
+                    other).exempt();
+            BigDecimal left = exemptTotal;
+            for (int k = 0; k < idx.size(); k++) {
+                Line l = lines.get(idx.get(k));
+                BigDecimal ex = k == idx.size() - 1 ? left
+                        : exemptTotal.multiply(l.amount()).divide(total, PitSplitter.SCALE, RoundingMode.HALF_UP);
+                left = left.subtract(ex);
+                lines.set(idx.get(k), new Line(l.code(), l.name(), l.kind(), l.detail(), l.segmentFrom(),
+                        l.segmentTo(), l.quantity(), l.rate(), l.amountUnrounded(), l.amount(),
+                        l.amount().subtract(ex), ex));
+            }
+        }
     }
 
     /**
@@ -561,28 +676,35 @@ final class GrossToNet {
      * exception, never corrected.
      */
     private void minimumWage(List<Slice> slices, BigDecimal std) {
-        Set<SalaryTerms> seen = new LinkedHashSet<>();
+        // each salary version against each minimum in force during it (a legal change inside the period starts a
+        // segment, BR-PAY-024: the part after the change is checked against the new minimum)
+        Set<List<Object>> seen = new LinkedHashSet<>();
         for (Slice s : slices) {
             SalaryTerms t = s.salary();
-            if (t == null || !seen.add(t) || "PIECE".equals(t.salaryKind())) {
+            if (t == null || "PIECE".equals(t.salaryKind())) {
                 continue;
             }
             boolean hourly = "HOURLY".equals(t.salaryKind());
             Optional<BigDecimal> min = regionalMinimum(hourly ? PayrollLegalKeys.MIN_WAGE_HOURLY
                     : PayrollLegalKeys.MIN_WAGE_MONTHLY, s.from());
+            if (!seen.add(java.util.Arrays.asList(t, min.orElse(null)))) {
+                continue;
+            }
             if (min.isEmpty()) {
                 warn("min-wage-region-unknown", "WARNING", "The workplace region is unknown: the minimum wage is not"
                         + " checked");
                 continue;
             }
-            BigDecimal pay = probation(t, t.base());
+            // P20-02: probation pay is checked as paid unless the legal pack says the minimum binds the job salary only
+            BigDecimal pay = legal.flag(PayrollLegalKeys.MIN_WAGE_APPLIES_TO_PROBATION, s.from(), true)
+                    ? probation(t, t.base()) : t.base();
             if ("DAILY".equals(t.salaryKind())) {
                 pay = pay.multiply(std);
             }
             if (pay.compareTo(min.get()) < 0) {
-                warn("below-minimum-wage:" + t.validFrom(), "ERROR", "The " + (hourly ? "hourly" : "monthly")
-                        + " salary from " + t.validFrom() + " is below the regional minimum wage of region "
-                        + in.employee().minWageRegion());
+                warn("below-minimum-wage:" + t.validFrom() + ":" + s.from(), "ERROR", "The "
+                        + (hourly ? "hourly" : "monthly") + " salary from " + t.validFrom() + " is below the regional"
+                        + " minimum wage of region " + in.employee().minWageRegion() + " in force from " + s.from());
             }
         }
     }
@@ -615,18 +737,20 @@ final class GrossToNet {
         BigDecimal nonWork;
         BigDecimal maternity = slices.stream().map(s -> Segmenter.sumPrefix(s.attendance(), "SI_LEAVE_DAYS.MATERNITY"))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+        // QĐ 595 / BR-PAY-043 (decision P20-01): the working days of the period before the hire or after the leaving
+        // date are days without work and without pay, with or without a timesheet (a joiner / leaver of the month)
+        long employed = slices.stream().mapToLong(sl -> Segmenter.workingDays(in.period(), sl.from(), sl.to())).sum();
+        BigDecimal outside = BigDecimal.valueOf(
+                Segmenter.workingDays(in.period(), in.period().start(), in.period().end()) - employed);
         if (in.attendance().isEmpty()) {
-            // no timesheet: the working days of the period outside the employment are the non-work days
-            long employed = slices.stream().mapToLong(sl -> Segmenter.workingDays(in.period(), sl.from(), sl.to()))
-                    .sum();
-            nonWork = BigDecimal.valueOf(Segmenter.workingDays(in.period(), in.period().start(), in.period().end())
-                    - employed);
+            nonWork = outside.add(BigDecimal.valueOf(suspendedDays));
         } else if (in.attendance().stream().anyMatch(a -> "SI_NONWORK_DAYS".equals(a.category()))) {
+            // T&A's SI_NONWORK_DAYS cover the employed days only
             nonWork = slices.stream().map(s -> Segmenter.sum(s.attendance(), "SI_NONWORK_DAYS"))
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+                    .reduce(outside, BigDecimal::add);
         } else {
             nonWork = slices.stream().map(s -> s.unpaidDays().add(s.siLeaveDays()))
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+                    .reduce(outside, BigDecimal::add).add(BigDecimal.valueOf(suspendedDays));
         }
         BigDecimal threshold = legal.decimal(PayrollLegalKeys.INSURANCE_EXEMPT_NONWORK_DAYS, asOf);
         String status = "CONTRIBUTE";
@@ -644,7 +768,7 @@ final class GrossToNet {
         // declared basis
         BigDecimal declared = terms.siSalary();
         if (declared == null) {
-            declared = terms.base();
+            declared = monthly(terms);
             for (ContractAllowance a : terms.allowances()) {
                 if (a.amount() != null && (a.inSiSalary() || flags(a.componentCode()).bases().si())) {
                     declared = declared.add(a.amount());
@@ -774,48 +898,167 @@ final class GrossToNet {
         return standard;
     }
 
-    /** {family deduction, assessable income, PIT}. */
-    private BigDecimal[] pit(BigDecimal taxable, BigDecimal eeIns, LocalDate first, LocalDate last) {
+    /**
+     * PIT of the run (US-PAY-068..073). The method: the profile override, else FLAT_20 for non-residents (BR-PAY-053),
+     * else for an employment without a labour contract of at least 3 months the casual rate per payment from the
+     * threshold unless a valid 08/CK-TNCN is on file (BR-PAY-054/055), else PROGRESSIVE. Progressive and non-resident
+     * tax are month-cumulative (BR-PAY-052): the base adds the earlier runs of the tax month, the family deduction
+     * counts once, and the run withholds the month's tax less what was already withheld. The family deduction applies
+     * only on the PIT-primary employment of a resident (R2-16); PIT-deductible deductions are DEDUCTION components
+     * marked EXEMPT (in full, e.g. charity) or PARTIAL_EXEMPT (up to their monthly cap, e.g. voluntary pension).
+     */
+    private CalcResult.Pit pit(BigDecimal taxable, BigDecimal exemptIncome, BigDecimal eeIns, LocalDate first,
+            LocalDate last) {
         CalcInput.Employee emp = in.employee();
-        String method = emp.pitMethod();
-        if (method == null) {
-            method = "NON_RESIDENT".equals(emp.taxResidency()) ? "NON_RESIDENT" : "PROGRESSIVE";
-        }
+        CalcInput.Pit ctx = in.pit();
+        CalcInput.Prior prior = ctx.prior();
         LocalDate asOf = last;
-        BigDecimal family = BigDecimal.ZERO;
+        LocalDate taxMonth = ctx.taxMonth() != null ? ctx.taxMonth().withDayOfMonth(1) : in.period().end()
+                .withDayOfMonth(1);
+        String residency = "NON_RESIDENT".equals(emp.taxResidency()) ? "NON_RESIDENT" : "RESIDENT";
+        String method = emp.pitMethod();
+        String basis = method == null ? null : "OVERRIDE";
+        if (method == null) {
+            if ("NON_RESIDENT".equals(residency)) {
+                method = "FLAT_20";
+            } else if (ctx.shortContract()) {
+                if (ctx.commitment()) {
+                    method = "NONE";
+                    basis = "COMMITMENT";
+                } else if (taxable.compareTo(legal.decimal(PayrollLegalKeys.PIT_CASUAL_THRESHOLD, asOf)) < 0) {
+                    method = "NONE";
+                    basis = "BELOW_THRESHOLD";
+                } else {
+                    method = "FLAT_10";
+                }
+            } else {
+                method = "PROGRESSIVE";
+            }
+        }
+        if (mode == Mode.FULL) {
+            primaryChecks(residency, method);
+        }
+        BigDecimal self = BigDecimal.ZERO;
+        BigDecimal dependantDeduction = BigDecimal.ZERO;
+        int dependants = 0;
+        boolean familyApplied = false;
+        BigDecimal other = pitDeductible(prior, asOf);
         BigDecimal assessable;
+        BigDecimal monthTotal;
+        BigDecimal already = BigDecimal.ZERO;
         BigDecimal tax;
         switch (method) {
             case "PROGRESSIVE" -> {
-                if (emp.familyDeduction()) {
-                    family = legal.decimal(PayrollLegalKeys.PIT_DEDUCTION_SELF, asOf)
-                            .add(legal.decimal(PayrollLegalKeys.PIT_DEDUCTION_DEPENDANT, asOf)
-                                    .multiply(BigDecimal.valueOf(emp.dependants())));
+                if (emp.familyDeduction() && "RESIDENT".equals(residency)) {
+                    familyApplied = true;
+                    dependants = emp.dependants();
+                    self = legal.decimal(PayrollLegalKeys.PIT_DEDUCTION_SELF, asOf);
+                    dependantDeduction = dependants == 0 ? BigDecimal.ZERO
+                            : legal.decimal(PayrollLegalKeys.PIT_DEDUCTION_DEPENDANT, asOf)
+                                    .multiply(BigDecimal.valueOf(dependants));
                 }
-                assessable = taxable.subtract(eeIns).subtract(family).max(BigDecimal.ZERO);
-                tax = progressive(assessable, legal.brackets(PayrollLegalKeys.PIT_BRACKETS, asOf));
+                assessable = prior.taxable().add(taxable).subtract(prior.insurance()).subtract(eeIns)
+                        .subtract(prior.otherDeductions()).subtract(other).subtract(self)
+                        .subtract(dependantDeduction).max(BigDecimal.ZERO);
+                monthTotal = progressive(assessable, legal.brackets(PayrollLegalKeys.PIT_BRACKETS, asOf));
+                already = prior.withheld();
+                tax = monthTotal.subtract(already);
             }
-            case "NON_RESIDENT" -> {
-                assessable = taxable;
-                tax = taxable.multiply(legal.decimal(PayrollLegalKeys.PIT_NON_RESIDENT_RATE, asOf))
-                        .divide(HUNDRED, 0, RoundingMode.HALF_UP);
+            case "FLAT_20" -> {
+                assessable = prior.taxable().add(taxable);
+                monthTotal = flat(assessable, PayrollLegalKeys.PIT_NON_RESIDENT_RATE, asOf);
+                already = prior.withheld();
+                tax = monthTotal.subtract(already);
             }
-            case "FLAT_10", "FLAT_20" -> {
+            case "FLAT_10" -> {
+                // per payment (BR-PAY-054), no month accumulation
                 assessable = taxable;
-                tax = taxable.multiply(new BigDecimal(method.substring("FLAT_".length())))
-                        .divide(HUNDRED, 0, RoundingMode.HALF_UP);
+                monthTotal = flat(taxable, PayrollLegalKeys.PIT_CASUAL_RATE, asOf).add(prior.withheld());
+                already = prior.withheld();
+                tax = monthTotal.subtract(already);
             }
             case "NONE" -> {
                 assessable = BigDecimal.ZERO;
+                monthTotal = prior.withheld();
+                already = prior.withheld();
                 tax = BigDecimal.ZERO;
             }
             default -> throw new CalcError("invalid-pit-method", "Unknown PIT method " + method);
+        }
+        if (tax.signum() < 0 && mode == Mode.FULL) {
+            warn("pit-over-withheld", "WARNING", "Earlier runs of the tax month withheld more PIT than the month"
+                    + " is due; this run refunds the difference");
         }
         if (mode == Mode.FULL || tax.signum() != 0) {
             add(new Line(KernelCodes.PIT, "Thuế TNCN", "TAX", method, first, last, assessable, null, tax, tax, null,
                     null));
         }
-        return new BigDecimal[] {family, assessable, tax};
+        BigDecimal borne = employerBornePit == null ? BigDecimal.ZERO : employerBornePit;
+        return new CalcResult.Pit(taxMonth, residency, method, basis, familyApplied, taxable, exemptIncome, eeIns,
+                self, dependants, dependantDeduction, other, assessable, monthTotal, already, tax, borne);
+    }
+
+    /** US-PAY-072: one PIT-primary employment per person in the month when the person has several. */
+    private void primaryChecks(String residency, String method) {
+        CalcInput.Pit ctx = in.pit();
+        if (ctx.employments() > 1 && ctx.familyClaims() == 0 && "RESIDENT".equals(residency)) {
+            warn("pit-primary-missing", "WARNING", "The person has " + ctx.employments() + " employments and none"
+                    + " claims the PIT family deduction this month; no family deduction is applied");
+        }
+        if (ctx.familyClaims() > 1 && in.employee().familyDeduction() && "PROGRESSIVE".equals(method)) {
+            warn("pit-primary-duplicate", "ERROR", ctx.familyClaims() + " employments of the person claim the PIT"
+                    + " family deduction this month; only one PIT-primary employment is allowed");
+        }
+    }
+
+    /**
+     * The PIT-deductible deductions of this run: DEDUCTION lines whose component is EXEMPT (in full) or PARTIAL_EXEMPT
+     * (up to its monthly cap, counting what earlier runs of the month already deducted).
+     */
+    private BigDecimal pitDeductible(CalcInput.Prior prior, LocalDate asOf) {
+        Map<String, BigDecimal> byCode = new LinkedHashMap<>();
+        for (Line l : lines) {
+            ComponentDef d = in.components().get(l.code());
+            if (d == null || !"DEDUCTION".equals(l.kind())) {
+                continue;
+            }
+            PitTreatment t = d.flags().pit().treatment();
+            if (t == PitTreatment.EXEMPT || t == PitTreatment.PARTIAL_EXEMPT) {
+                byCode.merge(l.code(), l.amount(), BigDecimal::add);
+            }
+        }
+        BigDecimal total = BigDecimal.ZERO;
+        BigDecimal priorLeft = prior.otherDeductions();
+        for (Map.Entry<String, BigDecimal> e : byCode.entrySet()) {
+            ComponentDef d = in.components().get(e.getKey());
+            BigDecimal amount = e.getValue().max(BigDecimal.ZERO);
+            TreatmentFlags.Pit pit = d.flags().pit();
+            if (pit.treatment() == PitTreatment.PARTIAL_EXEMPT) {
+                BigDecimal cap = pit.capAmount();
+                if (cap == null && pit.capParamKey() != null) {
+                    cap = legal.decimal(pit.capParamKey(), asOf);
+                }
+                if (cap == null) {
+                    warn("pit-cap-missing:" + d.code(), "ERROR", "Deduction " + d.code() + " is partly PIT-deductible"
+                            + " without a cap; it is not deducted from taxable income");
+                    continue;
+                }
+                if (pit.capPeriod() == PitCapPeriod.YEAR) {
+                    warn("pit-yearly-cap:" + d.code(), "WARNING", "The yearly cap of " + d.code() + " is applied to"
+                            + " this period alone (year-to-date use is not tracked yet)");
+                }
+                // earlier runs of the month used the cap first (prior deductions are not split by component)
+                BigDecimal usedBefore = priorLeft.min(cap);
+                priorLeft = priorLeft.subtract(usedBefore);
+                amount = amount.min(cap.subtract(usedBefore).max(BigDecimal.ZERO));
+            }
+            total = total.add(amount);
+        }
+        return total;
+    }
+
+    private BigDecimal flat(BigDecimal base, String rateKey, LocalDate asOf) {
+        return base.multiply(legal.decimal(rateKey, asOf)).divide(HUNDRED, 0, RoundingMode.HALF_UP);
     }
 
     static BigDecimal progressive(BigDecimal assessable, List<Bracket> brackets) {
@@ -847,6 +1090,27 @@ final class GrossToNet {
 
     // =================================================================================================== helpers
 
+    /**
+     * The monthly amount of a salary version: a DAILY salary is a rate per standard day and an HOURLY salary a rate per
+     * standard hour (the minimum-wage check reads them the same way); MONTHLY and PIECE bases are monthly amounts.
+     */
+    private BigDecimal monthly(SalaryTerms t) {
+        if (t.base() == null) {
+            return null;
+        }
+        return switch (t.salaryKind() == null ? "MONTHLY" : t.salaryKind()) {
+            case "DAILY" -> t.base().multiply(in.period().stdDays());
+            case "HOURLY" -> {
+                BigDecimal hours = in.period().stdHours();
+                if (hours == null || hours.signum() <= 0) {
+                    throw new CalcError("std-hours-missing", "The period has no standard hours for an hourly salary");
+                }
+                yield t.base().multiply(hours);
+            }
+            default -> t.base();
+        };
+    }
+
     private static BigDecimal probation(SalaryTerms t, BigDecimal amount) {
         if (amount == null) {
             return BigDecimal.ZERO;
@@ -867,6 +1131,107 @@ final class GrossToNet {
     private BigDecimal sum(List<String> kinds) {
         return lines.stream().filter(l -> kinds.contains(l.kind())).map(Line::amount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** Working days of the period under a contract suspension (US-PAY-053): days without work for SI. */
+    private long suspendedDays;
+
+    /**
+     * US-PAY-053 (decision P14-06): per working day of the employment, a suspension takes away the day's share of the
+     * monthly salary (no timesheet) and a temporary transfer tops it up to the protected wage. The day's share is
+     * {@code monthly / working days of the period}, as the standard days are spread when there is no timesheet.
+     */
+    private void interruptions(List<Slice> slices) {
+        CalcInput.Period p = in.period();
+        long periodWorking = Segmenter.workingDays(p, p.start(), p.end());
+        if (periodWorking <= 0) {
+            return;
+        }
+        BigDecimal perDay = BigDecimal.valueOf(periodWorking);
+        BigDecimal unpaid = BigDecimal.ZERO;
+        BigDecimal topUp = BigDecimal.ZERO;
+        long protectedDays = 0;
+        LocalDate suspFrom = null;
+        LocalDate suspTo = null;
+        LocalDate protFrom = null;
+        LocalDate protTo = null;
+        boolean timesheet = !in.attendance().isEmpty();
+        for (Slice s : slices) {
+            SalaryTerms t = s.salary();
+            if (t == null || !"MONTHLY".equals(t.salaryKind())) {
+                continue;
+            }
+            BigDecimal base = probation(t, t.base());
+            for (LocalDate d = s.from(); !d.isAfter(s.to()); d = d.plusDays(1)) {
+                if (p.workingDay() != null && !p.workingDay().test(d)) {
+                    continue;
+                }
+                final LocalDate day = d;
+                boolean suspended = in.interruptions().stream()
+                        .anyMatch(i -> "SUSPENSION".equals(i.kind()) && i.covers(day));
+                if (suspended) {
+                    suspendedDays++;
+                    if (!timesheet) {
+                        unpaid = unpaid.add(base.divide(perDay, SCALE, RoundingMode.HALF_UP));
+                    }
+                    suspFrom = suspFrom == null ? d : suspFrom;
+                    suspTo = d;
+                    continue;
+                }
+                for (CalcInput.Interruption i : in.interruptions()) {
+                    if (!"TEMP_TRANSFER".equals(i.kind()) || !i.covers(d) || i.previousWage() == null) {
+                        continue;
+                    }
+                    BigDecimal floor;
+                    if (i.protectedUntil() != null && !d.isAfter(i.protectedUntil())) {
+                        floor = i.previousWage();
+                    } else {
+                        floor = i.floorPct() == null ? BigDecimal.ZERO
+                                : i.previousWage().multiply(i.floorPct()).divide(HUNDRED, SCALE, RoundingMode.HALF_UP);
+                        if (i.notBelowMinimum()) {
+                            Optional<BigDecimal> min = regionalMinimum(PayrollLegalKeys.MIN_WAGE_MONTHLY, d);
+                            if (min.isPresent()) {
+                                floor = floor.max(min.get());
+                            }
+                        }
+                    }
+                    BigDecimal gap = floor.subtract(base);
+                    if (gap.signum() > 0) {
+                        topUp = topUp.add(gap.divide(perDay, SCALE, RoundingMode.HALF_UP));
+                        protectedDays++;
+                        protFrom = protFrom == null ? d : protFrom;
+                        protTo = d;
+                    }
+                    break;
+                }
+            }
+        }
+        if (unpaid.signum() > 0) {
+            BigDecimal amount = rounded(unpaid).negate();
+            add(new Line(KernelCodes.SUSPENSION_UNPAID, "Tạm hoãn hợp đồng lao động", "EARNING", "SUSPENSION",
+                    suspFrom, suspTo, BigDecimal.valueOf(suspendedDays), null, unpaid.negate(), amount, amount,
+                    null));
+        }
+        if (topUp.signum() > 0) {
+            BigDecimal amount = rounded(topUp);
+            add(new Line(KernelCodes.WAGE_PROTECTION, "Bảo đảm tiền lương khi chuyển làm công việc khác", "EARNING",
+                    "TEMP_TRANSFER", protFrom, protTo, BigDecimal.valueOf(protectedDays), null, topUp, amount, amount,
+                    null));
+        }
+    }
+
+    /** The line of an adjustment, dated by its own period (the origin period of a retro delta). */
+    private static Line adjustment(CalcInput.Adjustment a, List<Slice> slices) {
+        LocalDate from = a.from() != null ? a.from() : slices.getFirst().from();
+        LocalDate to = a.to() != null ? a.to() : slices.getLast().to();
+        BigDecimal taxable = null;
+        BigDecimal exempt = a.exempt();
+        if ("EARNING".equals(a.kind()) || "ALLOWANCE".equals(a.kind())) {
+            taxable = a.taxable() != null ? a.taxable() : a.amount();
+            exempt = exempt != null ? exempt : a.amount().subtract(taxable);
+        }
+        return new Line(a.code(), a.name(), a.kind(), a.detail(), from, to, null, null, a.amount(), a.amount(),
+                taxable, exempt);
     }
 
     private void add(Line l) {

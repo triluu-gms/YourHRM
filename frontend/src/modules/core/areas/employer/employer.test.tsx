@@ -3,7 +3,8 @@ import { API, HttpResponse, mswHttp as http, problem, server } from '@/test/serv
 import { meWith } from '@/test/fixtures';
 import { renderPage, screen, userEvent, waitFor, within } from '@/test/render';
 import { changeLanguage } from '@/shared/i18n';
-import type { CompanyGroup, LegalEntity, Location, OrgUnit, OrgUnitType } from './api';
+import type { CompanyGroup, CompanyLogoView, LegalEntity, Location, OrgUnit, OrgUnitType } from './api';
+import { CompanyBrand } from './CompanyBrand';
 import { CompanyGroupPage } from './CompanyGroupPage';
 import { LegalEntitiesPage } from './LegalEntitiesPage';
 import { LegalEntityDetailPage } from './LegalEntityDetailPage';
@@ -12,6 +13,8 @@ import { OrgUnitTypesPage } from './OrgUnitTypesPage';
 import { OrgUnitsPage } from './OrgUnitsPage';
 
 const LE_ID = '018f0000-0000-7000-8000-0000000000e1';
+const GROUP_ID = '018f0000-0000-7000-8000-0000000000b1';
+const LOGO_ID = '018f0000-0000-7000-8000-0000000000b9';
 const LOC_ID = '018f0000-0000-7000-8000-0000000000f1';
 const TYPE_COMPANY = '018f0000-0000-7000-8000-0000000000d1';
 const TYPE_DEPT = '018f0000-0000-7000-8000-0000000000d2';
@@ -109,7 +112,8 @@ describe('CompanyGroupPage', () => {
     renderPage(<CompanyGroupPage />, { path: '/core/company-group' });
 
     expect(await screen.findByText('Acme Group')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Edit profile/ }));
+    // findBy*: the page may still be suspended (hidden) on /me after its data has rendered
+    await user.click(await screen.findByRole('button', { name: /Edit profile/ }));
     const drawer = await screen.findByRole('dialog');
     const name = within(drawer).getByLabelText(/Company \/ group name/);
     await user.clear(name);
@@ -129,7 +133,103 @@ describe('CompanyGroupPage', () => {
     await changeLanguage('en');
     renderPage(<CompanyGroupPage />, { path: '/core/company-group' });
     expect(await screen.findByText('Acme Group')).toBeInTheDocument();
+    // wait until the page is visible (not suspended on /me), else the hidden button would pass the check below
+    expect(await screen.findByRole('heading', { name: 'Company profile' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Edit profile/ })).not.toBeInTheDocument();
+  });
+
+  const logoDoc = (status: 'PENDING_SCAN' | 'ACTIVE') => ({
+    id: LOGO_ID,
+    documentTypeCode: 'COMPANY_LOGO',
+    ownerModule: 'core',
+    ownerEntityType: 'core.company_group',
+    ownerEntityId: GROUP_ID,
+    title: 'logo.png',
+    confidentiality: 'INTERNAL',
+    retentionClass: 'COMPANY_RECORDS',
+    status,
+    currentVersionNo: status === 'ACTIVE' ? 1 : 0,
+    versions: [
+      {
+        versionNo: 1,
+        fileName: 'logo.png',
+        mediaType: 'image/png',
+        sizeBytes: 2048,
+        sha256: 'x',
+        source: 'UPLOAD',
+        scanStatus: status === 'ACTIVE' ? 'CLEAN' : 'PENDING',
+        createdAt: '2026-12-04T00:00:00Z',
+      },
+    ],
+  });
+
+  it('uploads a logo for the profile and saves its document id', async () => {
+    const group: CompanyGroup = { id: GROUP_ID, name: 'Acme Group', defaultLocale: 'vi-VN', timeZone: 'Asia/Ho_Chi_Minh', currencyCode: 'VND', version: 3 };
+    let uploads = 0;
+    let body: unknown;
+    server.use(
+      http.get(`${API}/core/company-group`, () => HttpResponse.json(group)),
+      // jsdom cannot read a multipart body back; the fields sent are covered by CompanyGroupApiIT
+      http.post(`${API}/core/documents`, () => {
+        uploads += 1;
+        return HttpResponse.json(logoDoc('PENDING_SCAN'), { status: 201 });
+      }),
+      http.get(`${API}/core/document-types`, () =>
+        HttpResponse.json([{ code: 'COMPANY_LOGO', ownerModule: 'core', ownerEntityType: 'core.company_group', nameVi: 'Logo công ty', defaultConfidentiality: 'INTERNAL', retentionClass: 'COMPANY_RECORDS', viewPermission: 'core.company_group.view', managePermission: 'core.company_group.update', mediaTypes: ['image/png', 'image/jpeg'], maxSizeBytes: 1048576 }]),
+      ),
+      http.get(`${API}/core/documents/${LOGO_ID}`, () => HttpResponse.json(logoDoc('PENDING_SCAN'))),
+      http.put(`${API}/core/company-group`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ ...group, logoDocumentId: LOGO_ID, version: 4 });
+      }),
+      http.get(`${API}/core/company-group/logo`, () => HttpResponse.json({ documentId: LOGO_ID, status: 'PENDING_SCAN' })),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<CompanyGroupPage />, { path: '/core/company-group' });
+    await user.click(await screen.findByRole('button', { name: /Edit profile/ }));
+    const drawer = await screen.findByRole('dialog');
+    expect(within(drawer).getByText('No logo yet')).toBeInTheDocument();
+
+    const input = drawer.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(input, new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'logo.png', { type: 'image/png' }));
+    await waitFor(() => expect(uploads).toBe(1));
+    expect(await within(drawer).findByText('Malware scan in progress')).toBeInTheDocument();
+
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(body).toMatchObject({ logoDocumentId: LOGO_ID, version: 3 }));
+  }, 15_000);
+
+  it('shows the tenant logo from the public logo endpoint, whatever the viewer may do on documents', async () => {
+    server.use(
+      http.get(`${API}/core/company-group`, () =>
+        HttpResponse.json({ id: GROUP_ID, name: 'Acme Group', logoDocumentId: LOGO_ID, defaultLocale: 'vi-VN', timeZone: 'Asia/Ho_Chi_Minh', currencyCode: 'VND', version: 1 }),
+      ),
+      http.get(`${API}/core/company-group/logo`, () =>
+        HttpResponse.json({ documentId: LOGO_ID, status: 'ACTIVE', url: 'https://storage.test/logo.png', expiresAt: '2026-12-04T00:15:00Z' }),
+      ),
+      http.get(`${API}/core/me`, () => HttpResponse.json(meWith('core.company_group.view'))),
+    );
+    await changeLanguage('en');
+    renderPage(<CompanyGroupPage />, { path: '/core/company-group' });
+    const img = await screen.findByRole('img', { name: 'Logo' });
+    expect(img).toHaveAttribute('src', 'https://storage.test/logo.png');
+  });
+});
+
+describe('CompanyBrand', () => {
+  it('shows the tenant name without a clean logo, and the logo in its place once there is one', async () => {
+    let logo: CompanyLogoView = { documentId: LOGO_ID, status: 'PENDING_SCAN' };
+    server.use(http.get(`${API}/core/company-group/logo`, () => HttpResponse.json(logo)));
+    await changeLanguage('en');
+    const first = renderPage(<CompanyBrand tenantName="Acme Group" compact={false} fallback={<span>Acme Group</span>} />);
+    expect(await screen.findByText('Acme Group')).toBeInTheDocument();
+    first.unmount();
+
+    logo = { documentId: LOGO_ID, status: 'ACTIVE', url: 'https://storage.test/logo.png' };
+    renderPage(<CompanyBrand tenantName="Acme Group" compact={false} fallback={<span>Acme Group</span>} />);
+    expect(await screen.findByRole('img', { name: 'Acme Group' })).toHaveAttribute('src', 'https://storage.test/logo.png');
+    expect(screen.queryByText('Acme Group')).not.toBeInTheDocument();
   });
 });
 
@@ -159,7 +259,7 @@ describe('LegalEntitiesPage', () => {
     expect(await screen.findByText('1/3 legal entities in the plan')).toBeInTheDocument();
     expect(listedAsOf).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
-    await user.click(screen.getByRole('button', { name: /Create legal entity/ }));
+    await user.click(await screen.findByRole('button', { name: /Create legal entity/ }));
     const drawer = await screen.findByRole('dialog');
     await user.type(within(drawer).getByLabelText(/^Code/), 'ACME_HN');
     await user.type(within(drawer).getByLabelText(/Legal name \(VI\)/), 'Công ty Acme Hà Nội');
@@ -233,7 +333,7 @@ describe('LegalEntityDetailPage', () => {
     });
     expect(screen.getByText('Not determined')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Dissolve' }));
+    await user.click(await screen.findByRole('button', { name: 'Dissolve' }));
     await user.click(await screen.findByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(statusBody).toEqual({ status: 'DISSOLVED', version: 4 }));
     expect(
@@ -292,7 +392,7 @@ describe('LocationDetailPage', () => {
       expect(screen.getByText('Location HCM_HQ')).toBeInTheDocument();
       expect(screen.getByText('Region I')).toBeInTheDocument();
     });
-    await user.click(screen.getByRole('button', { name: /Close location/ }));
+    await user.click(await screen.findByRole('button', { name: /Close location/ }));
     const modal = await screen.findByRole('dialog');
     const date = within(modal).getByPlaceholderText('Select date');
     await user.clear(date);

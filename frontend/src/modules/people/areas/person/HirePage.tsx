@@ -153,6 +153,9 @@ export function HirePage() {
   const hire = useHire();
 
   const idType = Form.useWatch('nationalIdType', form);
+  const nationality = Form.useWatch('nationalityCode', form);
+  const nationalId = Form.useWatch('nationalId', form);
+  const passportNo = Form.useWatch('passportNo', form);
   const legalEntityId = Form.useWatch('legalEntityId', form);
   const contractType = Form.useWatch(['contract', 'contractTypeCode'], form) as ContractTypeCode | undefined;
   const payBasis = Form.useWatch(['salary', 'payBasis'], form);
@@ -230,7 +233,8 @@ export function HirePage() {
               preferredName: v.preferredName,
               genderCode: v.genderCode,
               nationalityCode: v.nationalityCode,
-              nationalIdType: v.nationalIdType ?? (v.passportNo ? 'PASSPORT' : null),
+              // a passport entered in its own field goes with type PASSPORT, never with the default CCCD type
+              nationalIdType: v.nationalId ? v.nationalIdType : v.passportNo ? 'PASSPORT' : null,
               nationalId: v.nationalId || v.passportNo,
               taxCode: v.taxCode,
               siNumber: v.siNumber,
@@ -320,15 +324,37 @@ export function HirePage() {
               <Form.Item name="nationalIdType" label={t('person.nationalIdType')}>
                 <Select style={{ width: 200 }} allowClear options={NATIONAL_ID_TYPES.map((v) => ({ value: v, label: t(`person.idTypes.${v}`) }))} />
               </Form.Item>
-              <Form.Item name="nationalId" label={t('person.nationalId')} normalize={normaliseId} rules={[nationalIdRule(idType, t)]}>
+              <Form.Item
+                name="nationalId"
+                label={t('person.nationalId')}
+                normalize={normaliseId}
+                dependencies={['passportNo']}
+                rules={[
+                  nationalIdRule(idType, t),
+                  // BR-PPL-001: a CCCD / CMND or a passport, else the duplicate check has nothing to block on.
+                  // `required` (not a validator) so that the label carries the required mark.
+                  { required: !passportNo, message: t('hire.identifierRequired') },
+                ]}
+              >
                 <Input style={{ width: 220 }} autoComplete="off" onChange={() => setMatch(null)} />
               </Form.Item>
-              <Form.Item name="nationalityCode" label={t('person.nationality')}>
+              <Form.Item name="nationalityCode" label={t('person.nationality')} rules={[{ required: true, message: t('hire.nationalityRequired') }]}>
                 <CountrySelect nationality style={{ width: 220 }} />
               </Form.Item>
             </Space>
             <Space wrap align="start">
-              <Form.Item name="passportNo" label={t('hire.passportNo')} normalize={normaliseId} rules={[{ pattern: PATTERNS.PASSPORT, message: t('person.passportInvalid') }]}>
+              <Form.Item
+                name="passportNo"
+                label={t('hire.passportNo')}
+                normalize={normaliseId}
+                dependencies={['nationalityCode', 'nationalId']}
+                rules={[
+                  { pattern: PATTERNS.PASSPORT, message: t('person.passportInvalid') },
+                  nationality && nationality !== 'VN'
+                    ? { required: true, message: t('hire.passportRequired') }
+                    : { required: !nationalId, message: t('hire.identifierRequired') },
+                ]}
+              >
                 <Input style={{ width: 200 }} autoComplete="off" onChange={() => setMatch(null)} />
               </Form.Item>
               <Form.Item name="taxCode" label={t('person.taxCode')} normalize={normaliseId} rules={[{ pattern: PATTERNS.TAX_CODE, message: t('person.taxCodeInvalid') }]}>

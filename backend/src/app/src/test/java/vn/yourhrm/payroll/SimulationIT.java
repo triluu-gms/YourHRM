@@ -160,6 +160,11 @@ class SimulationIT extends IntegrationTest {
     @Test
     void peopleFactsAreProjectedAndTheEmployeeIsSimulated() throws Exception {
         World w = world("pay-simulation");
+        // US-PAY-062: People's multi-contract basis rule is projected with the participation
+        assertThat(ADMIN.queryForList("""
+                select distinct basis_rule from pay.ext_hr_insurance_participation
+                 where tenant_id = ? and employment_id = ?""", String.class, w.tenant(), w.employment()))
+                .containsExactly("FIRST_CONTRACT");
         UUID record = Ids.newId();
         SalaryChanged gross = salary(w, record, "GROSS", "20000000", null);
         in(w.admin(), () -> {

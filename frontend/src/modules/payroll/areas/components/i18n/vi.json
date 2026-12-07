@@ -1,0 +1,172 @@
+{
+  "list": {
+    "title": "Thành phần lương",
+    "subTitle": "Khoản thu nhập, phụ cấp, khấu trừ và đóng góp của công ty, mỗi khoản có cờ thuế TNCN và bảo hiểm riêng",
+    "search": "Tìm theo mã hoặc tên",
+    "empty": "Chưa có thành phần lương nào."
+  },
+  "component": {
+    "create": "Thêm thành phần",
+    "editTitle": "Sửa thành phần {code}",
+    "codeHint": "Mã dùng trong công thức và hồ sơ lương, không đổi được sau khi tạo",
+    "codeFixed": "Mã không đổi được sau khi tạo",
+    "deactivateConfirm": "Ngừng sử dụng thành phần này? Các phiên bản đã dùng trong bảng lương vẫn được giữ nguyên.",
+    "reactivateConfirm": "Dùng lại thành phần này?"
+  },
+  "field": {
+    "type": "Loại",
+    "contractAllowance": "Là phụ cấp ghi trong hợp đồng / hồ sơ lương",
+    "contractAllowanceShort": "Phụ cấp HĐ",
+    "contractAllowanceHint": "Cho phép nhập khoản này trong diễn biến lương bên Nhân sự",
+    "system": "Hệ thống",
+    "systemTag": "Hệ thống",
+    "calcMethod": "Cách tính",
+    "formula": "Công thức",
+    "defaultAmount": "Số tiền mặc định (VND)",
+    "roundingMode": "Làm tròn",
+    "roundingUnit": "Đơn vị làm tròn",
+    "pitTreatment": "Thuế TNCN",
+    "pitCapPeriod": "Kỳ áp mức trần",
+    "pitCapParamKey": "Mức trần theo luật (tham số pháp lý)",
+    "pitCapAmount": "Mức trần theo chính sách công ty (VND)",
+    "prorationBasis": "Tính theo",
+    "nonProratedRule": "Khi không tính theo ngày công",
+    "nonProratedThresholdDays": "Số ngày công tối thiểu",
+    "grossNetScope": "Áp dụng cho",
+    "payslipGroup": "Nhóm trên phiếu lương",
+    "displayOrder": "Thứ tự hiển thị",
+    "showOnPayslip": "Hiện trên phiếu lương"
+  },
+  "type": {
+    "EARNING": "Thu nhập",
+    "ALLOWANCE": "Phụ cấp",
+    "DEDUCTION": "Khấu trừ",
+    "EMPLOYER_CONTRIBUTION": "Công ty đóng",
+    "INFORMATION": "Thông tin"
+  },
+  "calcMethod": {
+    "FIXED": "Số tiền cố định",
+    "FORMULA": "Theo công thức",
+    "MANUAL": "Nhập tay mỗi kỳ",
+    "IMPORT": "Import mỗi kỳ",
+    "ATTENDANCE": "Theo chấm công"
+  },
+  "pitTreatment": {
+    "TAXABLE": "Chịu thuế",
+    "EXEMPT": "Miễn thuế",
+    "PARTIAL_EXEMPT": "Miễn thuế trong mức trần"
+  },
+  "capPeriod": {
+    "MONTH": "Tháng",
+    "YEAR": "Năm"
+  },
+  "prorationBasis": {
+    "STD_DAYS": "Ngày công chuẩn",
+    "STD_HOURS": "Giờ công chuẩn",
+    "CALENDAR_DAYS": "Ngày lịch"
+  },
+  "nonProratedRule": {
+    "FULL": "Trả đủ",
+    "NONE": "Không trả",
+    "THRESHOLD": "Trả đủ nếu đạt số ngày công tối thiểu"
+  },
+  "grossNetScope": {
+    "GROSS": "Chỉ lương GROSS",
+    "NET": "Chỉ lương NET",
+    "BOTH": "Cả GROSS và NET"
+  },
+  "roundingMode": {
+    "HALF_UP": "Làm tròn",
+    "DOWN": "Làm tròn xuống",
+    "UP": "Làm tròn lên",
+    "HALF_EVEN": "Làm tròn ngân hàng"
+  },
+  "flag": {
+    "prorated": "Tính theo ngày công thực tế",
+    "siBasis": "Tính vào lương đóng BHXH",
+    "tuBasis": "Tính vào quỹ lương đóng KPCĐ",
+    "thirteenthMonthBasis": "Tính vào lương tháng 13",
+    "leavePayBasis": "Tính vào lương ngày phép",
+    "severanceBasis": "Tính vào trợ cấp thôi việc",
+    "otRateBasis": "Tính vào đơn giá làm thêm giờ",
+    "netGuaranteed": "Bảo đảm NET (công ty chịu thuế, bảo hiểm)"
+  },
+  "flagShort": {
+    "prorated": "Theo công",
+    "siBasis": "BHXH",
+    "tuBasis": "KPCĐ",
+    "thirteenthMonthBasis": "Lương T13",
+    "leavePayBasis": "Lương phép",
+    "severanceBasis": "Trợ cấp TV",
+    "otRateBasis": "Đơn giá OT",
+    "netGuaranteed": "Bảo đảm NET"
+  },
+  "version": {
+    "tab": "Phiên bản",
+    "create": "Phiên bản mới của {code}",
+    "createShort": "Thêm phiên bản",
+    "editTitle": "Sửa bản nháp của {code}",
+    "empty": "Chưa có phiên bản nào. Thêm một phiên bản rồi kích hoạt để dùng trong bảng lương.",
+    "flags": "Cờ thuế và bảo hiểm",
+    "formulaRequired": "Chọn công thức",
+    "pitSection": "Thuế TNCN",
+    "prorationSection": "Tính theo ngày công",
+    "basisSection": "Cơ sở tính các khoản khác",
+    "payslipSection": "Phiếu lương",
+    "capKeyHint": "Ví dụ PIT.EXEMPT.MEAL_MONTHLY. Có thể dùng cùng mức trần của công ty.",
+    "capAmountHint": "Dùng khi luật không quy định mức trần (điện thoại, xăng xe…)",
+    "capRequired": "Nhập mức trần theo luật hoặc theo chính sách công ty",
+    "prorationRequired": "Chọn cách tính theo ngày công",
+    "thresholdRequired": "Nhập số ngày công tối thiểu",
+    "activate": "Kích hoạt",
+    "activateTitle": "Kích hoạt phiên bản của {code}",
+    "activateHint": "Phiên bản được kích hoạt sẽ được dùng cho các kỳ lương trong thời gian hiệu lực của nó.",
+    "activated": "Đã kích hoạt phiên bản",
+    "activatedEnded": "Đã kích hoạt phiên bản và kết thúc phiên bản trước",
+    "supersede": "Thay bằng phiên bản mới",
+    "supersedeTitle": "Thay phiên bản của {code}",
+    "supersedeHint": "Tạo một bản nháp có cùng nội dung, áp dụng từ ngày chọn. Sửa bản nháp rồi kích hoạt để thay phiên bản hiện tại.",
+    "retire": "Ngừng",
+    "retireConfirm": "Ngừng phiên bản này? Chỉ ngừng được khi chưa bảng lương nào dùng.",
+    "retired": "Đã ngừng phiên bản"
+  },
+  "dependencies": {
+    "tab": "Phụ thuộc",
+    "formula": "Dùng công thức {code}, phiên bản {no}",
+    "dependsOn": "Thành phần này dùng",
+    "usedBy": "Được dùng bởi",
+    "transitive": "Gián tiếp",
+    "none": "Không có"
+  },
+  "pitSplit": {
+    "tab": "Thử tách thuế TNCN",
+    "hint": "Xem một số tiền của thành phần này được miễn thuế bao nhiêu trong tháng, theo mức trần tại ngày chọn. Không lưu dữ liệu.",
+    "amount": "Số tiền",
+    "amountRequired": "Nhập số tiền",
+    "usedInPeriod": "Đã miễn trong kỳ",
+    "usedInPeriodHint": "Phần miễn thuế đã dùng từ đầu năm (trần năm) hoặc trong các bảng lương trước của tháng (trần tháng)",
+    "otherTaxableIncome": "Thu nhập chịu thuế khác",
+    "otherTaxableIncomeHint": "Bắt buộc với tiền nhà (trần 15% tổng thu nhập chịu thuế)",
+    "legalEntityHint": "Để lấy giá trị ghi đè tham số pháp lý của pháp nhân, nếu có",
+    "calculate": "Tính thử",
+    "exempt": "Phần miễn thuế",
+    "taxable": "Phần chịu thuế",
+    "cap": "Mức trần",
+    "capSource": "Nguồn mức trần",
+    "capRemainingBefore": "Trần còn lại trước khoản này",
+    "usedInPeriodAfter": "Đã miễn trong kỳ sau khoản này",
+    "taxableLimit": "Giới hạn theo thu nhập chịu thuế",
+    "legalPack": "Phiên bản gói tham số pháp lý",
+    "version": "Phiên bản thành phần"
+  },
+  "preset": {
+    "button": "Tạo phụ cấp miễn thuế mẫu",
+    "confirm": "Tạo các phụ cấp miễn thuế còn thiếu?",
+    "confirmHint": "Ăn ca, đồng phục, tiền nhà, điện thoại, xăng xe, công tác phí. Khoản đã có được giữ nguyên.",
+    "resultTitle": "Kết quả tạo phụ cấp mẫu",
+    "created": "Đã tạo",
+    "completed": "Đã bổ sung phiên bản",
+    "existing": "Đã có sẵn",
+    "incomplete": "Cần bổ sung"
+  }
+}

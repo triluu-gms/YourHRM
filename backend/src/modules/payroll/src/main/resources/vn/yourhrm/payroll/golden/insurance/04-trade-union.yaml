@@ -1,0 +1,196 @@
+# US-PAY-117: insurance and trade-union golden scenarios (rates, caps, 14-day rule, maternity, eligibility,
+# foreigners, multi-contract, TNLĐ-BNN rate, KPCĐ and union dues). Expected values are computed by hand from the law and
+# the legal pack of each scenario (all [verify-legal]), never copied from the kernel. Default period January 2027,
+# Monday-Friday (21 standard days), region I. Contributions are rounded HALF_UP to the dong per type.
+# Which contract pays which insurance type (multi-contract rule) is decided by People (decision P13-08): the
+# scenarios give the participation of the employment as People sends it.
+area: INSURANCE
+defaults:
+  consultant_signoff: pending
+  legalPack: brd-2025
+  input:
+    period: {start: 2027-01-01, end: 2027-01-31, stdDays: 21, stdHours: 168}
+scenarios:
+  - id: INS-039
+    title: "KPCĐ 2% of the SI salary 20,000,000 (non-member)"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: KPCĐ 2% of the SI salary; union dues 1%, at most 10% of the reference level"
+      - BR-PAY-046
+    tags: [TRADE_UNION]
+    derivation: |
+      KPCĐ = 20,000,000 x 2% = 400,000 (employer); no dues for a non-member
+    input:
+      employee: {unionMember: false, kpcd: true}
+      salaries: [{basis: GROSS, base: 20000000}]
+    expect:
+      contributions:
+        TU: {status: CONTRIBUTE, employee: 0, employer: 400000, basis: 20000000}
+      absent: [TU_EE]
+      lines: {TU_ER: 400000}
+
+  - id: INS-040
+    title: "Union dues 1% of 20,000,000 under the cap"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: KPCĐ 2% of the SI salary; union dues 1%, at most 10% of the reference level"
+      - BR-PAY-046
+    tags: [TRADE_UNION]
+    derivation: |
+      dues = 20,000,000 x 1% = 200,000 <= 10% x 2,340,000 = 234,000
+    input:
+      employee: {unionMember: true, kpcd: false}
+      salaries: [{basis: GROSS, base: 20000000}]
+    expect:
+      contributions:
+        TU: {status: CONTRIBUTE, employee: 200000, employer: 0, basis: 20000000}
+      absent: [TU_ER]
+      lines: {TU_EE: 200000}
+
+  - id: INS-041
+    title: "Union dues capped at 10% of the reference level"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: KPCĐ 2% of the SI salary; union dues 1%, at most 10% of the reference level"
+      - BR-PAY-046
+    tags: [TRADE_UNION]
+    derivation: |
+      dues = 30,000,000 x 1% = 300,000 > cap 234,000 -> 234,000
+    input:
+      employee: {unionMember: true, kpcd: false}
+      salaries: [{basis: GROSS, base: 30000000}]
+    expect:
+      contributions:
+        TU: {status: CONTRIBUTE, employee: 234000, employer: 0, basis: 30000000}
+      absent: [TU_ER]
+      lines: {TU_EE: 234000}
+
+  - id: INS-042
+    title: KPCĐ on the capped SI salary
+    refs:
+      - "[verify-legal] BRD 04 §5.1: KPCĐ 2% of the SI salary; union dues 1%, at most 10% of the reference level"
+      - BR-PAY-046
+    tags: [TRADE_UNION]
+    derivation: |
+      SI basis capped at 46,800,000 -> KPCĐ 46,800,000 x 2% = 936,000
+    input:
+      employee: {unionMember: false, kpcd: true}
+      salaries: [{basis: GROSS, base: 60000000}]
+    expect:
+      contributions:
+        TU: {status: CONTRIBUTE, employee: 0, employer: 936000, basis: 46800000}
+      absent: [TU_EE]
+      lines: {TU_ER: 936000}
+
+  - id: INS-043
+    title: "Member of a legal entity with KPCĐ: dues 200,000 and KPCĐ 400,000"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: KPCĐ 2% of the SI salary; union dues 1%, at most 10% of the reference level"
+      - BR-PAY-046
+    tags: [TRADE_UNION]
+    derivation: |
+      dues 20,000,000 x 1% = 200,000; KPCĐ 20,000,000 x 2% = 400,000
+    input:
+      employee: {unionMember: true, kpcd: true}
+      salaries: [{basis: GROSS, base: 20000000}]
+    expect:
+      contributions:
+        TU: {status: CONTRIBUTE, employee: 200000, employer: 400000, basis: 20000000}
+      lines: {TU_ER: 400000, TU_EE: 200000}
+
+  - id: INS-044
+    title: No KPCĐ and no dues in a month without SI (14 unpaid days)
+    refs:
+      - "[verify-legal] BRD 04 §5.1: KPCĐ 2% of the SI salary; union dues 1%, at most 10% of the reference level"
+      - BR-PAY-046
+    tags: [TRADE_UNION]
+    derivation: |
+      NO_CONTRIBUTION month -> no SI salary fund for the employee -> no KPCĐ, no dues
+    input:
+      employee: {unionMember: true, kpcd: true}
+      salaries: [{basis: GROSS, base: 21000000}]
+      attendance: [{category: WORKED_DAYS, qty: 7}, {category: UNPAID_DAYS.PERSONAL, qty: 14}]
+    expect:
+      contributions: {TU: {status: NO_CONTRIBUTION, employee: 0, employer: 0}}
+
+  - id: INS-045
+    title: No KPCĐ in a maternity month
+    refs:
+      - "[verify-legal] BRD 04 §5.1: KPCĐ 2% of the SI salary; union dues 1%, at most 10% of the reference level"
+      - BR-PAY-046
+    tags: [TRADE_UNION]
+    derivation: |
+      maternity month EXEMPT -> no KPCĐ
+    input:
+      employee: {unionMember: false, kpcd: true}
+      salaries: [{basis: GROSS, base: 21000000}]
+      attendance: [{category: SI_LEAVE_DAYS.MATERNITY, qty: 21}]
+    expect:
+      contributions: {TU: {status: EXEMPT, employee: 0, employer: 0}}
+
+  - id: INS-046
+    title: "Employee outside SI (pensioner): no KPCĐ"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: KPCĐ 2% of the SI salary; union dues 1%, at most 10% of the reference level"
+      - BR-PAY-046
+    tags: [TRADE_UNION]
+    derivation: |
+      KPCĐ is 2% of the SI salary fund; the employee is not in SI -> nothing
+    input:
+      employee: {unionMember: false, kpcd: true, insured: [OA_OD]}
+      salaries: [{basis: GROSS, base: 20000000}]
+    expect:
+      contributions: {TU: {status: NOT_PARTICIPATING, employee: 0, employer: 0}}
+
+  - id: INS-047
+    title: "Union dues come off the net pay, not off the taxable income"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: KPCĐ 2% of the SI salary; union dues 1%, at most 10% of the reference level"
+      - BR-PAY-046
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+    tags: [TRADE_UNION, NET]
+    derivation: |
+      SI: 20,000,000 x 8% = 1,600,000 (ee), x 17% = 3,400,000 (er)
+      HI: 20,000,000 x 1.5% = 300,000 (ee), x 3% = 600,000 (er)
+      UI: 20,000,000 x 1% = 200,000 (ee), x 1% = 200,000 (er)
+      OA_OD: 20,000,000 x 0.5% = 100,000 (er)
+      assessable = 20,000,000 - 2,100,000 - 11,000,000 = 6,900,000; PIT = 5,000,000 x 5% + 1,900,000 x 10% = 440,000 (dues are not PIT-deductible)
+      net = 20,000,000 - 2,100,000 - 440,000 - 200,000 = 17,260,000
+    input:
+      employee: {unionMember: true}
+      salaries: [{basis: GROSS, base: 20000000}]
+    expect:
+      lines: {TU_EE: 200000, PIT: 440000, NET_PAY: 17260000}
+      totals: {assessable: 6900000, pit: 440000, deductions: 200000, net: 17260000}
+
+  - id: INS-048
+    title: "Employer cost of a full month 20,000,000 with KPCĐ"
+    refs:
+      - "[verify-legal] BRD 04 §5.1: SI 8/17, HI 1.5/3, UI 1/1, TNLĐ-BNN 0.5 (0.3 approved); caps 20 x 2,340,000 (SI/HI/TNLĐ-BNN) and 20 x regional minimum (UI)"
+      - "[verify-legal] BRD 04 §5.1: KPCĐ 2% of the SI salary; union dues 1%, at most 10% of the reference level"
+    tags: [INSURANCE, EMPLOYER]
+    derivation: |
+      SI: 20,000,000 x 8% = 1,600,000 (ee), x 17% = 3,400,000 (er)
+      HI: 20,000,000 x 1.5% = 300,000 (ee), x 3% = 600,000 (er)
+      UI: 20,000,000 x 1% = 200,000 (ee), x 1% = 200,000 (er)
+      OA_OD: 20,000,000 x 0.5% = 100,000 (er)
+      KPCĐ 400,000
+      employer total 4,300,000 + 400,000 = 4,700,000
+    input:
+      employee: {kpcd: true}
+      salaries: [{basis: GROSS, base: 20000000}]
+    expect:
+      totals: {employerInsurance: 4700000}
+      lines: {TU_ER: 400000}
+
+  - id: INS-049
+    title: KPCĐ when the legal entity has no grassroots union
+    refs:
+      - "[verify-legal] BRD 04 §5.1: KPCĐ 2% of the SI salary; union dues 1%, at most 10% of the reference level"
+      - BR-PAY-046
+    tags: [TRADE_UNION]
+    note: "Decision P20-03: KPCĐ is due whether or not the legal entity has a grassroots union (only the 75% kept at the employer differs); Core's KPCĐ flag of the legal entity switches it off at the customer's own risk."
+    derivation: |
+      Luật Công đoàn 2024: KPCĐ 2% of the SI salary fund is due whether or not a grassroots union exists -> 400,000
+    input:
+      employee: {kpcd: true}
+      salaries: [{basis: GROSS, base: 20000000}]
+    expect:
+      lines: {TU_ER: 400000}

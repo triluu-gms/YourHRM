@@ -1,0 +1,124 @@
+{
+  "title": "Quyết toán nghỉ việc",
+  "subTitle": "Thanh toán các khoản khi chấm dứt hợp đồng – phép chưa nghỉ, báo trước, trợ cấp thôi việc, khấu trừ – trước hạn luật định.",
+  "detailTitle": "Quyết toán nghỉ việc – {no}",
+  "empty": "Chưa có quyết toán nghỉ việc.",
+  "overdue": "Quá hạn",
+  "overdueHint": "Đã quá hạn thanh toán theo luật ({date}).",
+  "cancelTitle": "Hủy quyết toán nghỉ việc",
+  "cancelled": "Đã hủy quyết toán",
+  "field": {
+    "legalEntity": "Pháp nhân",
+    "employee": "Nhân viên",
+    "employeeNo": "Nhân viên",
+    "terminationDate": "Ngày chấm dứt",
+    "lastWorkingDate": "Ngày làm việc cuối",
+    "deadline": "Hạn thanh toán",
+    "reasonCode": "Mã lý do",
+    "separationType": "Hình thức nghỉ",
+    "initiatedBy": "Bên chấm dứt",
+    "noticeShortfallDays": "Số ngày báo trước thiếu",
+    "paidAt": "Ngày chi",
+    "severance": "Tiền trợ cấp",
+    "severanceKind": "Loại trợ cấp",
+    "serviceMonths": "Số tháng làm việc",
+    "paidServiceMonths": "Số tháng đã chi trợ cấp",
+    "uiMonthsExcluded": "Số tháng đã đóng BHTN",
+    "severanceYears": "Số năm tính trợ cấp",
+    "severanceBasis": "Lương bình quân làm căn cứ",
+    "item": "Khoản",
+    "kind": "Loại",
+    "source": "Nguồn",
+    "amount": "Số tiền",
+    "taxable": "Chịu thuế",
+    "note": "Ghi chú"
+  },
+  "status": {
+    "OPEN": "Đang mở",
+    "CALCULATED": "Đã tính",
+    "SUBMITTED": "Chờ duyệt",
+    "APPROVED": "Đã duyệt",
+    "PAID": "Đã chi",
+    "CLOSED": "Đã đóng",
+    "CANCELLED": "Đã hủy"
+  },
+  "initiatedBy": {
+    "EMPLOYEE": "Người lao động",
+    "EMPLOYER": "Người sử dụng lao động"
+  },
+  "kind": {
+    "EARNING": "Thu nhập",
+    "DEDUCTION": "Khấu trừ"
+  },
+  "source": {
+    "MANUAL": "Nhập tay",
+    "LEAVE": "Số dư phép",
+    "NOTICE": "Báo trước",
+    "SEVERANCE": "Trợ cấp"
+  },
+  "item": {
+    "LEAVE_PAYOUT": "Thanh toán phép chưa nghỉ",
+    "LEAVE_RECOVERY": "Thu hồi phép nghỉ trước",
+    "NOTICE_PAY": "Tiền thay báo trước",
+    "NOTICE_PENALTY": "Bồi thường thiếu báo trước",
+    "SEVERANCE_PAY": "Trợ cấp thôi việc",
+    "JOB_LOSS_PAY": "Trợ cấp mất việc làm",
+    "SETTLEMENT_OTHER_EARNING": "Thu nhập khác",
+    "TRAINING_REFUND": "Hoàn trả chi phí đào tạo",
+    "SETTLEMENT_DAMAGE": "Bồi thường thiệt hại",
+    "SETTLEMENT_OTHER_DEDUCTION": "Khấu trừ khác"
+  },
+  "severanceKind": {
+    "SEVERANCE": "Trợ cấp thôi việc",
+    "JOB_LOSS": "Trợ cấp mất việc làm",
+    "NONE": "Không"
+  },
+  "periodKind": {
+    "WORKED": "Thời gian làm việc",
+    "RECOGNISED_PRIOR": "Thời gian công nhận trước đó",
+    "PAID_SEVERANCE": "Đã chi trợ cấp thôi việc",
+    "PAID_JOB_LOSS": "Đã chi trợ cấp mất việc",
+    "EXCLUDED": "Không tính"
+  },
+  "open": {
+    "button": "Mở quyết toán",
+    "title": "Mở quyết toán nghỉ việc",
+    "hint": "Quyết toán thường tự mở từ quyết định nghỉ việc trên People; chỉ mở tay khi cần.",
+    "employeeRequired": "Chọn nhân viên",
+    "dateRequired": "Chọn ngày chấm dứt",
+    "shortfallHint": "Số ngày báo trước còn thiếu, nếu có."
+  },
+  "items": {
+    "cardTitle": "Các khoản",
+    "empty": "Chưa có khoản nào: sẽ được tính khi bảng lương chạy.",
+    "edit": "Sửa khoản nhập tay",
+    "title": "Khoản nhập tay",
+    "hint": "Các khoản tự tính (phép, báo trước, trợ cấp) được giữ nguyên; danh sách này thay cho các khoản nhập tay.",
+    "add": "Thêm khoản",
+    "remove": "Xóa",
+    "codeRequired": "Chọn khoản",
+    "amountRequired": "Nhập số tiền lớn hơn 0"
+  },
+  "severance": {
+    "button": "Trợ cấp",
+    "title": "Trợ cấp thôi việc / mất việc làm",
+    "hint": "Để trống các giai đoạn để tính lại theo thời gian làm việc đã lưu.",
+    "recompute": "Tính lại",
+    "recomputed": "Đã tính lại trợ cấp",
+    "addPeriod": "Thêm giai đoạn",
+    "rangeRequired": "Chọn thời gian"
+  },
+  "statement": {
+    "button": "Bản kê",
+    "title": "Bản kê quyết toán",
+    "language": "Ngôn ngữ",
+    "generate": "Tạo",
+    "generated": "Đã tạo bản kê",
+    "label": "Bản kê",
+    "ready": "Đã tạo ({language})"
+  },
+  "run": {
+    "create": "Tạo bảng lương quyết toán",
+    "open": "Mở bảng lương quyết toán"
+  }
+}

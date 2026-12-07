@@ -1,0 +1,65 @@
+/** Payroll permission codes (backend `vn.yourhrm.payroll.api.PayrollPermissions`); menus, guards and gates use these only. */
+export const PayrollPermissions = {
+  /** Pay component catalogue, versions, PIT split preview, legal values (BR-PAY-001/002). */
+  COMPONENT_VIEW: 'pay.component.view',
+  COMPONENT_UPDATE: 'pay.component.update',
+  /** YFL formulas and lookup tables (BR-PAY-003, ADR-0008). */
+  FORMULA_VIEW: 'pay.formula.view',
+  FORMULA_UPDATE: 'pay.formula.update',
+  /** Pay groups, pay calendars, assignment rules (BR-PAY-008/009/085). */
+  PAYGROUP_VIEW: 'pay.paygroup.view',
+  PAYGROUP_UPDATE: 'pay.paygroup.update',
+  /** Assign an employment to a pay group, by hand or by the rules. */
+  PAYGROUP_ASSIGN: 'pay.paygroup.assign',
+  /** Manage who may see a confidential pay group. */
+  PAYGROUP_CONFIDENTIAL: 'pay.paygroup.confidential',
+  /** Publish a pay calendar (opens the T&A periods). */
+  CALENDAR_PUBLISH: 'pay.calendar.publish',
+  /** Pay scales, grade bands, salary structures. */
+  COMPENSATION_VIEW: 'pay.compensation.view',
+  COMPENSATION_UPDATE: 'pay.compensation.update',
+  SIMULATION_RUN: 'pay.simulation.run',
+  SI_VIEW: 'pay.si.view',
+  SI_UPDATE: 'pay.si.update',
+  SI_DECLARATION: 'pay.si.declaration',
+  PIT_VIEW: 'pay.pit.view',
+  PIT_UPDATE: 'pay.pit.update',
+  PIT_SELF: 'pay.pit.self',
+  PIT_SUBMIT_SELF: 'pay.pit_submit.self',
+  PIT_DECLARATION: 'pay.pit.declaration',
+  INPUT_VIEW: 'pay.input.view',
+  INPUT_UPDATE: 'pay.input.update',
+  BANKFILE_VIEW: 'pay.bankfile.view',
+  BANKFILE_UPDATE: 'pay.bankfile.update',
+  BANKFILE_GENERATE: 'pay.bankfile.generate',
+  GL_VIEW: 'pay.gl.view',
+  GL_UPDATE: 'pay.gl.update',
+  GL_EXPORT: 'pay.gl.export',
+  REMINDER_RUN: 'pay.reminder.run',
+  RETENTION_VIEW: 'pay.retention.view',
+  RETENTION_ARCHIVE: 'pay.retention.archive',
+  /** Reports of the payroll nightly job (BR-PAY-084, BR-PAY-123); tenant-wide scope only. */
+  JOB_VIEW: 'pay.job.view',
+  /** Run the payroll nightly job now; tenant-wide scope only. */
+  JOB_RUN: 'pay.job.run',
+  LOAN_VIEW: 'pay.loan.view',
+  LOAN_UPDATE: 'pay.loan.update',
+  LOAN_SELF: 'pay.loan.self',
+  DEDUCTION_VIEW: 'pay.deduction.view',
+  DEDUCTION_UPDATE: 'pay.deduction.update',
+  OPENING_LOAD: 'pay.opening.load',
+  OPENING_SIGNOFF: 'pay.opening.signoff',
+  GOLDEN_VERIFY: 'pay.golden.verify',
+  GOLDEN_SIGNOFF: 'pay.golden.signoff',
+  RUN_VIEW: 'pay.run.view',
+  RUN_UPDATE: 'pay.run.update',
+  RUN_SUBMIT: 'pay.run.submit',
+  RUN_UNLOCK: 'pay.run.unlock',
+  RUN_PAY: 'pay.run.pay',
+  PAYSLIP_VIEW: 'pay.payslip.view',
+  PAYSLIP_SEND: 'pay.payslip.send',
+  PAYSLIP_SELF: 'pay.payslip.self',
+  PAYSLIP_PRINT: 'pay.payslip.print',
+  SETTLEMENT_VIEW: 'pay.settlement.view',
+  SETTLEMENT_UPDATE: 'pay.settlement.update',
+} as const;

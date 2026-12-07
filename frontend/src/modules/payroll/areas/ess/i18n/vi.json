@@ -1,0 +1,128 @@
+{
+  "employment": "Hợp đồng lao động",
+  "noEmployment": "Tài khoản của bạn chưa gắn với hồ sơ nhân viên nên chưa có dữ liệu lương để hiển thị.",
+  "yes": "Có",
+  "no": "Không",
+  "field": { "month": "Tháng", "runType": "Kỳ chạy", "payDate": "Ngày trả", "net": "Thực lĩnh" },
+  "payslips": {
+    "title": "Phiếu lương của tôi",
+    "subTitle": "Các phiếu lương đã phát hành cho bạn và file PDF",
+    "empty": "Chưa có phiếu lương nào được phát hành cho bạn",
+    "superseded": "Đã được thay bằng phiếu mới hơn",
+    "viewTitle": "Phiếu lương {month}"
+  },
+  "channel": { "EMAIL_PDF": "Gửi PDF qua e-mail", "ESS_ONLY": "Chỉ xem tại đây, không gửi e-mail" },
+  "preference": {
+    "title": "Nhận phiếu lương",
+    "channel": "Cách nhận phiếu lương",
+    "passwordSet": "File PDF được bảo vệ bằng mật khẩu riêng của bạn (đặt lúc {at}).",
+    "passwordNotSet": "File PDF đang dùng mật khẩu mặc định của công ty.",
+    "set": "Đặt mật khẩu",
+    "change": "Đổi mật khẩu",
+    "reset": "Bỏ mật khẩu riêng",
+    "resetConfirm": "Quay về mật khẩu mặc định cho file PDF phiếu lương?",
+    "resetDone": "Đã bỏ mật khẩu phiếu lương của bạn",
+    "rules": "Tối thiểu {min} ký tự, không có dấu cách, không dùng ngày sinh, số CCCD, mã số thuế hay mã nhân viên.",
+    "newPassword": "Mật khẩu mới",
+    "confirmPassword": "Nhập lại",
+    "tooShort": "Tối thiểu {min} ký tự",
+    "confirmRequired": "Nhập lại mật khẩu",
+    "mismatch": "Hai mật khẩu không khớp",
+    "cancel": "Hủy",
+    "save": "Lưu mật khẩu"
+  },
+  "loans": {
+    "title": "Khoản vay của tôi",
+    "subTitle": "Khoản vay, tạm ứng lương của bạn, số còn nợ và lịch khấu trừ",
+    "empty": "Bạn không có khoản vay hay tạm ứng nào",
+    "owed": "Còn nợ",
+    "line": "{principal} · còn nợ {outstanding} · từ {month}"
+  },
+  "tax": {
+    "title": "Thuế TNCN của tôi",
+    "subTitle": "Thu nhập chịu thuế và thuế TNCN trong năm, giảm trừ gia cảnh, chứng từ khấu trừ và ủy quyền",
+    "year": "Năm tính thuế",
+    "tab": {
+      "income": "Thu nhập và thuế",
+      "dependants": "Giảm trừ gia cảnh",
+      "certificates": "Chứng từ khấu trừ thuế",
+      "commitment": "Cam kết 08/CK-TNCN",
+      "finalisation": "Quyết toán thuế"
+    }
+  },
+  "income": {
+    "taxable": "Thu nhập chịu thuế",
+    "insurance": "Bảo hiểm",
+    "familyDeduction": "Giảm trừ gia cảnh",
+    "assessable": "Thu nhập tính thuế",
+    "pit": "Thuế đã khấu trừ",
+    "empty": "Chưa có dữ liệu cho năm này",
+    "finalisation": "Kết quả quyết toán do doanh nghiệp thực hiện",
+    "pitDue": "Thuế phải nộp cả năm",
+    "pitWithheld": "Thuế đã khấu trừ",
+    "refund": "Được hoàn",
+    "payable": "Còn phải nộp"
+  },
+  "dependants": {
+    "summary": "Năm nay: giảm trừ bản thân {self}, giảm trừ người phụ thuộc {dependants}.",
+    "applied": "Đã áp dụng giảm trừ",
+    "count": "Số người phụ thuộc",
+    "self": "Bản thân",
+    "dependant": "Người phụ thuộc",
+    "claims": "Người phụ thuộc đã đăng ký",
+    "noClaims": "Không có người phụ thuộc nào trong năm",
+    "relationship": "Quan hệ",
+    "from": "Từ",
+    "to": "Đến",
+    "hint": "Để đăng ký hoặc kết thúc người phụ thuộc, vào mục \"Gia đình của tôi\" trong hồ sơ."
+  },
+  "relationship": { "CHILD": "Con", "SPOUSE": "Vợ/chồng", "PARENT": "Cha/mẹ", "OTHER": "Khác" },
+  "certificates": {
+    "empty": "Không có chứng từ khấu trừ thuế nào trong năm",
+    "number": "Số",
+    "issueDate": "Ngày lập",
+    "months": "Các tháng",
+    "withheld": "Thuế đã khấu trừ",
+    "status": "Trạng thái"
+  },
+  "certificateStatus": { "ISSUED": "Đã lập", "CANCELLED": "Đã hủy", "REPLACED": "Đã thay thế", "DRAFT": "Nháp" },
+  "commitment": {
+    "hint": "Nếu bạn chỉ có một nguồn thu nhập dưới ngưỡng, cam kết 08/CK-TNCN giúp doanh nghiệp không khấu trừ thuế TNCN của năm.",
+    "empty": "Bạn chưa có cam kết nào cho năm này",
+    "estimate": "Thu nhập ước tính cả năm",
+    "estimateRequired": "Nhập thu nhập ước tính",
+    "status": "Trạng thái",
+    "submittedAt": "Ngày nộp",
+    "via": "Qua",
+    "submit": "Nộp cam kết",
+    "confirm": "Nộp cam kết 08/CK-TNCN cho năm {year}?",
+    "confirmHint": "Bạn cam kết đây là nguồn thu nhập duy nhất và không vượt ngưỡng.",
+    "submitted": "Đã nộp cam kết"
+  },
+  "commitmentStatus": { "VALID": "Còn hiệu lực", "REVOKED": "Đã thu hồi", "EXCEEDED": "Đã vượt ngưỡng" },
+  "via": { "ESS": "Tự phục vụ", "ADMIN": "Phòng nhân sự" },
+  "finalisation": {
+    "eligible": "Đủ điều kiện ủy quyền",
+    "reasons": "Lý do",
+    "status": "Trạng thái",
+    "signedAt": "Ký lúc",
+    "otherIncome": "Thu nhập khác trong năm",
+    "otherIncomeRequired": "Chọn thu nhập khác của bạn",
+    "authorise": "Ủy quyền quyết toán",
+    "authoriseTitle": "Ủy quyền cho doanh nghiệp quyết toán thuế TNCN năm {year}",
+    "authoriseHint": "Ủy quyền cần một lần đăng nhập xác thực mạnh gần đây; nếu được yêu cầu, hãy đăng nhập lại rồi thử lại.",
+    "authorised": "Bạn đã ủy quyền quyết toán",
+    "decline": "Không ủy quyền",
+    "declineConfirm": "Không ủy quyền? Bạn sẽ tự quyết toán thuế TNCN.",
+    "declined": "Bạn đã chọn không ủy quyền",
+    "withdraw": "Rút ủy quyền",
+    "withdrawConfirm": "Rút lại ủy quyền quyết toán?",
+    "withdrawn": "Đã rút ủy quyền"
+  },
+  "authStatus": { "PENDING": "Chờ bạn quyết định", "AUTHORISED": "Đã ủy quyền", "DECLINED": "Không ủy quyền", "WITHDRAWN": "Đã rút", "NOT_ELIGIBLE": "Không đủ điều kiện" },
+  "otherIncome": {
+    "NONE": "Không có thu nhập khác",
+    "CASUAL_WITHHELD_WITHIN_LIMIT": "Chỉ có thu nhập vãng lai đã khấu trừ tại nguồn, trong hạn mức",
+    "OTHER": "Có thu nhập khác"
+  }
+}

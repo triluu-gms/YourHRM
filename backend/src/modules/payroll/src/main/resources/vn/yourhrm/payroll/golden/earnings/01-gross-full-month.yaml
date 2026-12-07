@@ -1,0 +1,276 @@
+# US-PAY-116: earnings golden scenarios (GROSS, proration, segments, OT, minimum wage, allowances).
+# Expected values are computed by hand from the law and the legal pack named in each scenario (all [verify-legal]),
+# never copied from the kernel. Default period: January 2027, Monday-Friday working days (21), standard days 21,
+# standard hours 168, region I, resident, no dependant, insured SI/HI/UI/TNLĐ-BNN. Rounding: every line HALF_UP to the
+# dong (BR-PAY-012 default), insurance per type, PIT on the month total.
+area: EARNINGS
+defaults:
+  consultant_signoff: pending
+  legalPack: brd-2025
+  input:
+    period: {start: 2027-01-01, end: 2027-01-31, stdDays: 21, stdHours: 168}
+scenarios:
+  - id: ERN-001
+    title: "Full month GROSS 10,000,000, no dependant"
+    refs:
+      - BR-PAY-020
+      - BR-PAY-040
+      - BR-PAY-051
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [GROSS, FULL_MONTH]
+    derivation: |
+      BASE_SALARY = 10,000,000 (full month, no timesheet)
+      gross = 10,000,000
+      SI salary (declared, never prorated) 10,000,000
+      SI: 10,000,000 x 8% = 800,000 (ee), x 17% = 1,700,000 (er)
+      HI: 10,000,000 x 1.5% = 150,000 (ee), x 3% = 300,000 (er)
+      UI: 10,000,000 x 1% = 100,000 (ee), x 1% = 100,000 (er)
+      OA_OD: 10,000,000 x 0.5% = 50,000 (er)
+      employee insurance 1,050,000, employer 2,150,000
+      assessable = 10,000,000 - 1,050,000 - 11,000,000 = 0; PIT = 0 = 0
+      net = 10,000,000 - 1,050,000 - 0 = 8,950,000
+    input:
+      salaries: [{basis: GROSS, base: 10000000}]
+    expect:
+      lines: {BASE_SALARY: 10000000, SI_EE: 800000, SI_ER: 1700000, HI_EE: 150000, HI_ER: 300000, UI_EE: 100000, UI_ER: 100000, OA_OD_ER: 50000, PIT: 0, NET_PAY: 8950000}
+      totals: {gross: 10000000, employeeInsurance: 1050000, employerInsurance: 2150000, taxableIncome: 10000000, assessable: 0, pit: 0, net: 8950000}
+
+  - id: ERN-002
+    title: "Full month GROSS 30,000,000, one dependant"
+    refs:
+      - BR-PAY-020
+      - BR-PAY-040
+      - BR-PAY-051
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [GROSS, FULL_MONTH]
+    derivation: |
+      BASE_SALARY = 30,000,000 (full month, no timesheet)
+      gross = 30,000,000
+      SI salary (declared, never prorated) 30,000,000
+      SI: 30,000,000 x 8% = 2,400,000 (ee), x 17% = 5,100,000 (er)
+      HI: 30,000,000 x 1.5% = 450,000 (ee), x 3% = 900,000 (er)
+      UI: 30,000,000 x 1% = 300,000 (ee), x 1% = 300,000 (er)
+      OA_OD: 30,000,000 x 0.5% = 150,000 (er)
+      employee insurance 3,150,000, employer 6,450,000
+      assessable = 30,000,000 - 3,150,000 - 11,000,000 - 1 x 4,400,000 = 11,450,000; PIT = 5,000,000 x 5% + 5,000,000 x 10% + 1,450,000 x 15% = 967,500
+      net = 30,000,000 - 3,150,000 - 967,500 = 25,882,500
+    input:
+      employee: {dependants: 1}
+      salaries: [{basis: GROSS, base: 30000000}]
+    expect:
+      lines: {BASE_SALARY: 30000000, SI_EE: 2400000, SI_ER: 5100000, HI_EE: 450000, HI_ER: 900000, UI_EE: 300000, UI_ER: 300000, OA_OD_ER: 150000, PIT: 967500, NET_PAY: 25882500}
+      totals: {gross: 30000000, employeeInsurance: 3150000, employerInsurance: 6450000, taxableIncome: 30000000, assessable: 11450000, pit: 967500, net: 25882500}
+
+  - id: ERN-003
+    title: "Full month GROSS 50,000,000, SI/HI capped, UI not"
+    refs:
+      - BR-PAY-020
+      - BR-PAY-040
+      - BR-PAY-051
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [GROSS, FULL_MONTH]
+    derivation: |
+      BASE_SALARY = 50,000,000 (full month, no timesheet)
+      gross = 50,000,000
+      SI salary (declared, never prorated) 50,000,000
+      SI: 46,800,000 (cap 46,800,000) x 8% = 3,744,000 (ee), x 17% = 7,956,000 (er)
+      HI: 46,800,000 (cap 46,800,000) x 1.5% = 702,000 (ee), x 3% = 1,404,000 (er)
+      UI: 50,000,000 x 1% = 500,000 (ee), x 1% = 500,000 (er)
+      OA_OD: 46,800,000 (cap 46,800,000) x 0.5% = 234,000 (er)
+      employee insurance 4,946,000, employer 10,094,000
+      assessable = 50,000,000 - 4,946,000 - 11,000,000 = 34,054,000; PIT = 5,000,000 x 5% + 5,000,000 x 10% + 8,000,000 x 15% + 14,000,000 x 20% + 2,054,000 x 25% = 5,263,500
+      net = 50,000,000 - 4,946,000 - 5,263,500 = 39,790,500
+    input:
+      salaries: [{basis: GROSS, base: 50000000}]
+    expect:
+      lines: {BASE_SALARY: 50000000, SI_EE: 3744000, SI_ER: 7956000, HI_EE: 702000, HI_ER: 1404000, UI_EE: 500000, UI_ER: 500000, OA_OD_ER: 234000, PIT: 5263500, NET_PAY: 39790500}
+      totals: {gross: 50000000, employeeInsurance: 4946000, employerInsurance: 10094000, taxableIncome: 50000000, assessable: 34054000, pit: 5263500, net: 39790500}
+
+  - id: ERN-004
+    title: "Full month GROSS 120,000,000, top bracket, UI capped"
+    refs:
+      - BR-PAY-020
+      - BR-PAY-040
+      - BR-PAY-051
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [GROSS, FULL_MONTH]
+    derivation: |
+      BASE_SALARY = 120,000,000 (full month, no timesheet)
+      gross = 120,000,000
+      SI salary (declared, never prorated) 120,000,000
+      SI: 46,800,000 (cap 46,800,000) x 8% = 3,744,000 (ee), x 17% = 7,956,000 (er)
+      HI: 46,800,000 (cap 46,800,000) x 1.5% = 702,000 (ee), x 3% = 1,404,000 (er)
+      UI: 99,200,000 (cap 99,200,000) x 1% = 992,000 (ee), x 1% = 992,000 (er)
+      OA_OD: 46,800,000 (cap 46,800,000) x 0.5% = 234,000 (er)
+      employee insurance 5,438,000, employer 10,586,000
+      assessable = 120,000,000 - 5,438,000 - 11,000,000 - 2 x 4,400,000 = 94,762,000; PIT = 5,000,000 x 5% + 5,000,000 x 10% + 8,000,000 x 15% + 14,000,000 x 20% + 20,000,000 x 25% + 28,000,000 x 30% + 14,762,000 x 35% = 23,316,700
+      net = 120,000,000 - 5,438,000 - 23,316,700 = 91,245,300
+    input:
+      employee: {dependants: 2}
+      salaries: [{basis: GROSS, base: 120000000}]
+    expect:
+      lines: {BASE_SALARY: 120000000, SI_EE: 3744000, SI_ER: 7956000, HI_EE: 702000, HI_ER: 1404000, UI_EE: 992000, UI_ER: 992000, OA_OD_ER: 234000, PIT: 23316700, NET_PAY: 91245300}
+      totals: {gross: 120000000, employeeInsurance: 5438000, employerInsurance: 10586000, taxableIncome: 120000000, assessable: 94762000, pit: 23316700, net: 91245300}
+
+  - id: ERN-005
+    title: "Full month GROSS 8,000,000, below the self deduction: no PIT"
+    refs:
+      - BR-PAY-020
+      - BR-PAY-040
+      - BR-PAY-051
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [GROSS, FULL_MONTH]
+    derivation: |
+      BASE_SALARY = 8,000,000 (full month, no timesheet)
+      gross = 8,000,000
+      SI salary (declared, never prorated) 8,000,000
+      SI: 8,000,000 x 8% = 640,000 (ee), x 17% = 1,360,000 (er)
+      HI: 8,000,000 x 1.5% = 120,000 (ee), x 3% = 240,000 (er)
+      UI: 8,000,000 x 1% = 80,000 (ee), x 1% = 80,000 (er)
+      OA_OD: 8,000,000 x 0.5% = 40,000 (er)
+      employee insurance 840,000, employer 1,720,000
+      assessable = 8,000,000 - 840,000 - 11,000,000 = 0; PIT = 0 = 0
+      net = 8,000,000 - 840,000 - 0 = 7,160,000
+    input:
+      salaries: [{basis: GROSS, base: 8000000}]
+    expect:
+      lines: {BASE_SALARY: 8000000, SI_EE: 640000, SI_ER: 1360000, HI_EE: 120000, HI_ER: 240000, UI_EE: 80000, UI_ER: 80000, OA_OD_ER: 40000, PIT: 0, NET_PAY: 7160000}
+      totals: {gross: 8000000, employeeInsurance: 840000, employerInsurance: 1720000, taxableIncome: 8000000, assessable: 0, pit: 0, net: 7160000}
+
+  - id: ERN-006
+    title: "Base 15,000,000 + responsibility allowance 3,000,000 declared in the SI salary"
+    refs:
+      - BR-PAY-002
+      - BR-PAY-041
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [GROSS, ALLOWANCE, SI_BASIS]
+    derivation: |
+      BASE_SALARY 15,000,000; RESP (responsibility, contract allowance in the SI salary) 3,000,000
+      gross = 15,000,000 + 3,000,000 = 18,000,000
+      SI salary (declared, never prorated) 18,000,000
+      SI: 18,000,000 x 8% = 1,440,000 (ee), x 17% = 3,060,000 (er)
+      HI: 18,000,000 x 1.5% = 270,000 (ee), x 3% = 540,000 (er)
+      UI: 18,000,000 x 1% = 180,000 (ee), x 1% = 180,000 (er)
+      OA_OD: 18,000,000 x 0.5% = 90,000 (er)
+      employee insurance 1,890,000, employer 3,870,000
+      assessable = 18,000,000 - 1,890,000 - 11,000,000 = 5,110,000; PIT = 5,000,000 x 5% + 110,000 x 10% = 261,000
+      net = 18,000,000 - 1,890,000 - 261,000 = 15,849,000
+    input:
+      salaries: [{basis: GROSS, base: 15000000, allowances: [{code: RESP, amount: 3000000, inSi: true}]}]
+      components: [{code: RESP, contractAllowance: true}]
+    expect:
+      lines: {BASE_SALARY: 15000000, RESP: 3000000, SI_EE: 1440000, SI_ER: 3060000, HI_EE: 270000, HI_ER: 540000, UI_EE: 180000, UI_ER: 180000, OA_OD_ER: 90000, PIT: 261000, NET_PAY: 15849000}
+      totals: {gross: 18000000, employeeInsurance: 1890000, employerInsurance: 3870000, taxableIncome: 18000000, assessable: 5110000, pit: 261000, net: 15849000}
+
+  - id: ERN-007
+    title: "Base 15,000,000 + taxable allowance 3,000,000 outside the SI salary"
+    refs:
+      - BR-PAY-002
+      - BR-PAY-041
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [GROSS, ALLOWANCE]
+    derivation: |
+      BASE_SALARY 15,000,000; RESP 3,000,000 taxable, not in the SI salary
+      gross = 15,000,000 + 3,000,000 = 18,000,000
+      SI salary (declared, never prorated) 15,000,000
+      SI: 15,000,000 x 8% = 1,200,000 (ee), x 17% = 2,550,000 (er)
+      HI: 15,000,000 x 1.5% = 225,000 (ee), x 3% = 450,000 (er)
+      UI: 15,000,000 x 1% = 150,000 (ee), x 1% = 150,000 (er)
+      OA_OD: 15,000,000 x 0.5% = 75,000 (er)
+      employee insurance 1,575,000, employer 3,225,000
+      assessable = 18,000,000 - 1,575,000 - 11,000,000 = 5,425,000; PIT = 5,000,000 x 5% + 425,000 x 10% = 292,500
+      net = 18,000,000 - 1,575,000 - 292,500 = 16,132,500
+    input:
+      salaries: [{basis: GROSS, base: 15000000, allowances: [{code: RESP, amount: 3000000}]}]
+      components: [{code: RESP, contractAllowance: true}]
+    expect:
+      lines: {BASE_SALARY: 15000000, RESP: 3000000, SI_EE: 1200000, SI_ER: 2550000, HI_EE: 225000, HI_ER: 450000, UI_EE: 150000, UI_ER: 150000, OA_OD_ER: 75000, PIT: 292500, NET_PAY: 16132500}
+      totals: {gross: 18000000, employeeInsurance: 1575000, employerInsurance: 3225000, taxableIncome: 18000000, assessable: 5425000, pit: 292500, net: 16132500}
+
+  - id: ERN-008
+    title: Full month with a timesheet of 21 worked days equals the month salary
+    refs:
+      - BR-PAY-022
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [GROSS, TIMESHEET]
+    derivation: |
+      timesheet WORKED_DAYS 21 of 21: BASE_SALARY = 18,000,000 x 21 / 21 = 18,000,000
+      gross = 18,000,000
+      SI salary (declared, never prorated) 18,000,000
+      SI: 18,000,000 x 8% = 1,440,000 (ee), x 17% = 3,060,000 (er)
+      HI: 18,000,000 x 1.5% = 270,000 (ee), x 3% = 540,000 (er)
+      UI: 18,000,000 x 1% = 180,000 (ee), x 1% = 180,000 (er)
+      OA_OD: 18,000,000 x 0.5% = 90,000 (er)
+      employee insurance 1,890,000, employer 3,870,000
+      assessable = 18,000,000 - 1,890,000 - 11,000,000 = 5,110,000; PIT = 5,000,000 x 5% + 110,000 x 10% = 261,000
+      net = 18,000,000 - 1,890,000 - 261,000 = 15,849,000
+    input:
+      salaries: [{basis: GROSS, base: 18000000}]
+      attendance: [{category: WORKED_DAYS, qty: 21}]
+    expect:
+      lines: {BASE_SALARY: 18000000, SI_EE: 1440000, SI_ER: 3060000, HI_EE: 270000, HI_ER: 540000, UI_EE: 180000, UI_ER: 180000, OA_OD_ER: 90000, PIT: 261000, NET_PAY: 15849000}
+      totals: {gross: 18000000, employeeInsurance: 1890000, employerInsurance: 3870000, taxableIncome: 18000000, assessable: 5110000, pit: 261000, net: 15849000}
+
+  - id: ERN-009
+    title: Two days of annual leave and one holiday paid at the contract salary
+    refs:
+      - BR-PAY-031
+      - BLLĐ 2019 art. 112-113
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [GROSS, LEAVE]
+    derivation: |
+      worked 18: BASE_SALARY = 18,000,000 x 18 / 21 = 15,428,571.43 -> 15,428,571
+      annual leave 2 + holiday 1 at the contract salary (BR-PAY-031): LEAVE_PAY = 18,000,000 x 3 / 21 = 2,571,428.57 -> 2,571,429
+      gross = 15,428,571 + 2,571,429 = 18,000,000
+      SI salary (declared, never prorated) 18,000,000
+      SI: 18,000,000 x 8% = 1,440,000 (ee), x 17% = 3,060,000 (er)
+      HI: 18,000,000 x 1.5% = 270,000 (ee), x 3% = 540,000 (er)
+      UI: 18,000,000 x 1% = 180,000 (ee), x 1% = 180,000 (er)
+      OA_OD: 18,000,000 x 0.5% = 90,000 (er)
+      employee insurance 1,890,000, employer 3,870,000
+      assessable = 18,000,000 - 1,890,000 - 11,000,000 = 5,110,000; PIT = 5,000,000 x 5% + 110,000 x 10% = 261,000
+      net = 18,000,000 - 1,890,000 - 261,000 = 15,849,000
+    input:
+      salaries: [{basis: GROSS, base: 18000000}]
+      attendance:
+        - {category: WORKED_DAYS, qty: 18}
+        - {category: PAID_LEAVE_DAYS.ANNUAL, qty: 2}
+        - {category: HOLIDAY_DAYS, qty: 1}
+    expect:
+      lines: {BASE_SALARY: 15428571, LEAVE_PAY: 2571429, SI_EE: 1440000, SI_ER: 3060000, HI_EE: 270000, HI_ER: 540000, UI_EE: 180000, UI_ER: 180000, OA_OD_ER: 90000, PIT: 261000, NET_PAY: 15849000}
+      totals: {gross: 18000000, employeeInsurance: 1890000, employerInsurance: 3870000, taxableIncome: 18000000, assessable: 5110000, pit: 261000, net: 15849000}
+      quantity: {LEAVE_PAY: 3}
+
+  - id: ERN-010
+    title: "Six-day week (26 standard days), full month 13,000,000"
+    refs:
+      - BR-PAY-009
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [GROSS, STD_DAYS]
+    derivation: |
+      six-day week: January 2027 has 26 Monday-Saturday days = standard days; no timesheet -> full month 13,000,000
+      gross = 13,000,000
+      SI salary (declared, never prorated) 13,000,000
+      SI: 13,000,000 x 8% = 1,040,000 (ee), x 17% = 2,210,000 (er)
+      HI: 13,000,000 x 1.5% = 195,000 (ee), x 3% = 390,000 (er)
+      UI: 13,000,000 x 1% = 130,000 (ee), x 1% = 130,000 (er)
+      OA_OD: 13,000,000 x 0.5% = 65,000 (er)
+      employee insurance 1,365,000, employer 2,795,000
+      assessable = 13,000,000 - 1,365,000 - 11,000,000 = 635,000; PIT = 635,000 x 5% = 31,750
+      net = 13,000,000 - 1,365,000 - 31,750 = 11,603,250
+    input:
+      period: {stdDays: 26, stdHours: 208, workingDays: MON_SAT}
+      salaries: [{basis: GROSS, base: 13000000}]
+    expect:
+      lines: {BASE_SALARY: 13000000, SI_EE: 1040000, SI_ER: 2210000, HI_EE: 195000, HI_ER: 390000, UI_EE: 130000, UI_ER: 130000, OA_OD_ER: 65000, PIT: 31750, NET_PAY: 11603250}
+      totals: {gross: 13000000, employeeInsurance: 1365000, employerInsurance: 2795000, taxableIncome: 13000000, assessable: 635000, pit: 31750, net: 11603250}

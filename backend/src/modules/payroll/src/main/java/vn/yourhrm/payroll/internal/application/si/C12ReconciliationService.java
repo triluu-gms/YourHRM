@@ -21,6 +21,7 @@ import vn.yourhrm.payroll.internal.application.calc.CalcInputAssembler;
 import vn.yourhrm.payroll.internal.domain.calc.CalcError;
 import vn.yourhrm.payroll.internal.domain.calc.CalcResult;
 import vn.yourhrm.payroll.internal.domain.calc.PayrollKernel;
+import vn.yourhrm.payroll.internal.application.run.PayAccess;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore.ProfileRow;
@@ -70,10 +71,13 @@ public class C12ReconciliationService {
     private final ObjectProvider<LegalEntityProfiles> profiles;
     private final ObjectProvider<LegalParameters> legal;
     private final JsonMapper json;
+    private final PayAccess access;
 
     C12ReconciliationService(SiDeclarationStore declarations, SiLedgerStore ledger, ProjectionStore projections,
             PayGroupStore groups, CalcInputAssembler assembler, AuthorizationService authz,
-            ObjectProvider<LegalEntityProfiles> profiles, ObjectProvider<LegalParameters> legal, JsonMapper json) {
+            ObjectProvider<LegalEntityProfiles> profiles, ObjectProvider<LegalParameters> legal, JsonMapper json,
+            PayAccess access) {
+        this.access = access;
         this.declarations = declarations;
         this.ledger = ledger;
         this.projections = projections;
@@ -91,7 +95,25 @@ public class C12ReconciliationService {
         LocalDate m = month.withDayOfMonth(1);
         Declaration d = declarations.latestForRead(legalEntityId, m, SiDeclarationService.D02_LT)
                 .orElseThrow(() -> ApiException.notFound("C12-TS notice", m));
-        return compute(legalEntityId, m, notice(d), d.c12ReconciledAt());
+        Reconciliation r = compute(legalEntityId, m, notice(d), d.c12ReconciledAt());
+        // fund totals stay; the rows of confidential employees are left out (BR-PAY-120, P19-02)
+        List<ProfileRow> staff = projections.profilesOf(legalEntityId, m, m.plusMonths(1).minusDays(1));
+        PayAccess.Hidden hidden = access.hidden(staff.stream().map(ProfileRow::employmentId).toList());
+        if (!hidden.any()) {
+            return r;
+        }
+        java.util.Set<String> hiddenNos = new java.util.HashSet<>();
+        for (ProfileRow p : staff) {
+            if (p.employeeNo() != null && hidden.hides(p.employmentId(), PayAccess.Window.month(m))) {
+                hiddenNos.add(p.employeeNo().strip().toUpperCase(Locale.ROOT));
+            }
+        }
+        return new Reconciliation(r.legalEntityId(), r.month(), r.source(), r.funds(), r.employees().stream()
+                .filter(e -> e.employeeNo() == null
+                        || !hiddenNos.contains(e.employeeNo().strip().toUpperCase(Locale.ROOT)))
+                .toList(), r.reconciledAt(), r.notes().stream()
+                .filter(n -> hiddenNos.stream().noneMatch(no -> mentions(n, no)))
+                .toList());
     }
 
     /** Adds a notice row of an import job (a new job replaces the previous notice) and saves the differences. */
@@ -201,6 +223,17 @@ public class C12ReconciliationService {
             }
         }
         return new Reconciliation(le, m, source, funds, employees, at, notes);
+    }
+
+    /** Whether a note ({@code "kind: EMPLOYEE_NO"} or {@code "kind: EMPLOYEE_NO (code)"}) names the employee. */
+    static boolean mentions(String note, String employeeNo) {
+        String n = note.toUpperCase(Locale.ROOT);
+        int i = n.indexOf(": ");
+        if (i < 0) {
+            return false;
+        }
+        String rest = n.substring(i + 2);
+        return rest.equals(employeeNo) || rest.startsWith(employeeNo + " ");
     }
 
     private static java.util.Set<String> union(Map<String, BigDecimal> a, Map<String, BigDecimal> b) {

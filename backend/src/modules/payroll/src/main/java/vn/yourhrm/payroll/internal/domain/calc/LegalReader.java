@@ -29,6 +29,23 @@ final class LegalReader {
         return source.value(key, asOf);
     }
 
+    /** An optional yes/no value ({@code true}/{@code false}, also as text); {@code dflt} when absent. */
+    boolean flag(String key, LocalDate asOf, boolean dflt) {
+        Optional<Object> v = source.value(key, asOf);
+        if (v.isEmpty() || v.get() == null) {
+            return dflt;
+        }
+        Object x = v.get();
+        if (x instanceof Boolean b) {
+            return b;
+        }
+        String t = String.valueOf(x).strip();
+        if ("true".equalsIgnoreCase(t) || "false".equalsIgnoreCase(t)) {
+            return Boolean.parseBoolean(t);
+        }
+        throw CalcError.legal(key, "is not true or false");
+    }
+
     BigDecimal decimal(String key, LocalDate asOf) {
         return toDecimal(key, required(key, asOf));
     }

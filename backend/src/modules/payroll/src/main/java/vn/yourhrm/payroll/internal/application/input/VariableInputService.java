@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.domain.component.CalcMethod;
 import vn.yourhrm.payroll.internal.domain.component.EffectivePeriod;
+import vn.yourhrm.payroll.internal.application.run.RunAccess;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
 import vn.yourhrm.payroll.internal.infra.component.ComponentStore;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore;
@@ -24,8 +25,6 @@ import vn.yourhrm.payroll.internal.infra.input.VariableInputStore.NewInput;
 import vn.yourhrm.payroll.internal.infra.paygroup.PayGroupStore;
 import vn.yourhrm.payroll.internal.infra.paygroup.PayGroupStore.GroupRow;
 import vn.yourhrm.payroll.internal.infra.paygroup.PayGroupStore.PeriodRow;
-import vn.yourhrm.shared.auth.api.AuthorizationService;
-import vn.yourhrm.shared.auth.api.AuthorizationTarget;
 import vn.yourhrm.shared.common.error.ApiException;
 
 /**
@@ -70,15 +69,15 @@ public class VariableInputService {
     private final PayGroupStore groups;
     private final ProjectionStore projections;
     private final ComponentStore components;
-    private final AuthorizationService authz;
+    private final RunAccess access;
 
     VariableInputService(VariableInputStore store, PayGroupStore groups, ProjectionStore projections,
-            ComponentStore components, AuthorizationService authz) {
+            ComponentStore components, RunAccess access) {
+        this.access = access;
         this.store = store;
         this.groups = groups;
         this.projections = projections;
         this.components = components;
-        this.authz = authz;
     }
 
     @PayTransactional(readOnly = true)
@@ -91,7 +90,15 @@ public class VariableInputService {
     @PayTransactional(readOnly = true)
     public List<BatchView> batches(UUID periodId) {
         readable(periodId, PayrollPermissions.INPUT_VIEW);
-        return store.batches(periodId).stream().map(b -> batchView(b, false)).toList();
+        // One read of the period's inputs, grouped by batch, so each batch carries its rows (no query per batch).
+        Map<UUID, List<InputView>> byBatch = new HashMap<>();
+        for (InputRow r : store.inputs(periodId, null, null)) {
+            if (r.batchId() != null) {
+                byBatch.computeIfAbsent(r.batchId(), k -> new ArrayList<>()).add(view(r));
+            }
+        }
+        return store.batches(periodId).stream()
+                .map(b -> batchView(b, byBatch.getOrDefault(b.id(), List.of()))).toList();
     }
 
     /** A MANUAL batch of rows, all or nothing (422 names the first bad row). */
@@ -116,7 +123,7 @@ public class VariableInputService {
             store.insert(batch, periodId, v.input());
         }
         store.recount(batch);
-        return batchView(store.lockBatch(batch).orElseThrow(), true);
+        return batchView(store.lockBatch(batch).orElseThrow());
     }
 
     @PayTransactional
@@ -165,7 +172,7 @@ public class VariableInputService {
             throw locked();
         }
         store.rollBack(batchId);
-        return batchView(store.lockBatch(batchId).orElseThrow(), true);
+        return batchView(store.lockBatch(batchId).orElseThrow());
     }
 
     // ------------------------------------------------------------------------------------------ import API
@@ -299,7 +306,8 @@ public class VariableInputService {
     private Ctx readable(UUID periodId, String permission) {
         PeriodRow p = groups.period(periodId).orElseThrow(() -> ApiException.notFound("pay period", periodId));
         GroupRow g = groups.group(p.payGroupId()).orElseThrow(() -> ApiException.notFound("pay period", periodId));
-        if (!authz.can(permission, new AuthorizationTarget.LegalEntity(g.spec().legalEntityId()))) {
+        // the period's pay group decides: a confidential group's inputs are for its named users (BR-PAY-120)
+        if (!access.can(permission, g.spec().legalEntityId(), g.id())) {
             throw ApiException.notFound("pay period", periodId);
         }
         return new Ctx(p, g);
@@ -318,10 +326,13 @@ public class VariableInputService {
                 + " approved payroll run used them");
     }
 
-    private BatchView batchView(BatchRow b, boolean withRows) {
+    private BatchView batchView(BatchRow b) {
+        return batchView(b, store.batchInputs(b.id()).stream().map(VariableInputService::view).toList());
+    }
+
+    private static BatchView batchView(BatchRow b, List<InputView> rows) {
         return new BatchView(b.id(), b.payPeriodId(), b.source(), b.importJobId(), b.rowCount(), b.status(),
-                b.appliedAt(), b.rolledBackAt(), b.version(),
-                withRows ? store.batchInputs(b.id()).stream().map(VariableInputService::view).toList() : null);
+                b.appliedAt(), b.rolledBackAt(), b.version(), rows);
     }
 
     static InputView view(InputRow r) {

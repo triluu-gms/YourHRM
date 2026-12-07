@@ -10,6 +10,7 @@ export const peopleMenu: MenuEntry[] = [
     key: 'people',
     labelKey: 'nav.people.group',
     icon: 'team',
+    workspace: 'people',
     children: [
       { key: 'people-employees', labelKey: 'nav.people.employees', path: '/people/employees', permissions: [P.EMPLOYEE_VIEW] },
       { key: 'people-hire', labelKey: 'nav.people.hire', path: '/people/hires/new', permissions: [P.EMPLOYMENT_CREATE] },
@@ -21,6 +22,7 @@ export const peopleMenu: MenuEntry[] = [
     key: 'people-contracts',
     labelKey: 'nav.people.contractsGroup',
     icon: 'solution',
+    workspace: 'people',
     children: [
       { key: 'people-contracts-expiring', labelKey: 'nav.people.contractsExpiring', path: '/people/contracts/expiring', permissions: [P.CONTRACT_VIEW] },
       { key: 'people-probations-ending', labelKey: 'nav.people.probationsEnding', path: '/people/contracts/probations-ending', permissions: [P.CONTRACT_VIEW] },
@@ -30,6 +32,7 @@ export const peopleMenu: MenuEntry[] = [
     key: 'people-compliance',
     labelKey: 'nav.people.complianceGroup',
     icon: 'idcard',
+    workspace: 'people',
     children: [
       { key: 'people-expiring-documents', labelKey: 'nav.people.expiringDocuments', path: '/people/expiring-documents', permissions: [P.EMPLOYEE_VIEW] },
       { key: 'people-residency-proposals', labelKey: 'nav.people.residencyProposals', path: '/people/residency-proposals', permissions: [P.TAX_RESIDENCY_UPDATE] },
@@ -39,6 +42,7 @@ export const peopleMenu: MenuEntry[] = [
     key: 'people-reports',
     labelKey: 'nav.people.reportsGroup',
     icon: 'chart',
+    workspace: 'people',
     children: [
       { key: 'people-statutory-reports', labelKey: 'nav.people.statutoryReports', path: '/people/statutory-reports', permissions: [P.STATUTORY_REPORT_VIEW] },
       { key: 'people-labour-book', labelKey: 'nav.people.labourBook', path: '/people/reports/labour-book', permissions: [P.STATUTORY_REPORT_VIEW] },
@@ -52,6 +56,7 @@ export const peopleMenu: MenuEntry[] = [
     key: 'people-ess',
     labelKey: 'nav.people.essGroup',
     icon: 'user',
+    workspace: 'me',
     children: [
       { key: 'people-me', labelKey: 'nav.people.myProfile', path: '/people/me', permissions: [P.ESS_VIEW] },
       { key: 'people-me-family', labelKey: 'nav.people.myFamily', path: '/people/me/family', permissions: [P.ESS_VIEW] },

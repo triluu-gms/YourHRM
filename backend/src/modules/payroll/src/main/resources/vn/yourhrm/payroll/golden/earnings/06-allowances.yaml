@@ -1,0 +1,388 @@
+# US-PAY-116: earnings golden scenarios (GROSS, proration, segments, OT, minimum wage, allowances).
+# Expected values are computed by hand from the law and the legal pack named in each scenario (all [verify-legal]),
+# never copied from the kernel. Default period: January 2027, Monday-Friday working days (21), standard days 21,
+# standard hours 168, region I, resident, no dependant, insured SI/HI/UI/TNLĐ-BNN. Rounding: every line HALF_UP to the
+# dong (BR-PAY-012 default), insurance per type, PIT on the month total.
+area: EARNINGS
+defaults:
+  consultant_signoff: pending
+  legalPack: brd-2025
+  input:
+    period: {start: 2027-01-01, end: 2027-01-31, stdDays: 21, stdHours: 168}
+scenarios:
+  - id: ERN-059
+    title: "Meal allowance 730,000 within the cap is fully exempt"
+    refs:
+      - BR-PAY-002
+      - BR-PAY-003
+      - "[verify-legal] BRD 04 BR-PAY-003, TT 111/2013 art. 2-3: meal 730,000/month, uniform 5,000,000/year"
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [ALLOWANCE, MEAL]
+    derivation: |
+      MEAL 730,000 <= cap 730,000: exempt 730,000, taxable 0
+      gross = 15,000,000 + 730,000 = 15,730,000
+      SI salary (declared, never prorated) 15,000,000
+      SI: 15,000,000 x 8% = 1,200,000 (ee), x 17% = 2,550,000 (er)
+      HI: 15,000,000 x 1.5% = 225,000 (ee), x 3% = 450,000 (er)
+      UI: 15,000,000 x 1% = 150,000 (ee), x 1% = 150,000 (er)
+      OA_OD: 15,000,000 x 0.5% = 75,000 (er)
+      employee insurance 1,575,000, employer 3,225,000
+      taxable income 15,000,000
+      assessable = 15,000,000 - 1,575,000 - 11,000,000 = 2,425,000; PIT = 2,425,000 x 5% = 121,250
+      net = 15,730,000 - 1,575,000 - 121,250 = 14,033,750
+    input:
+      salaries: [{basis: GROSS, base: 15000000}]
+      components:
+        - {code: MEAL, pit: {treatment: PARTIAL_EXEMPT, capKey: PIT.EXEMPT.MEAL_MONTHLY, capPeriod: MONTH}, amount: 730000}
+    expect:
+      lines: {BASE_SALARY: 15000000, MEAL: 730000, SI_EE: 1200000, SI_ER: 2550000, HI_EE: 225000, HI_ER: 450000, UI_EE: 150000, UI_ER: 150000, OA_OD_ER: 75000, PIT: 121250, NET_PAY: 14033750}
+      totals: {gross: 15730000, employeeInsurance: 1575000, employerInsurance: 3225000, taxableIncome: 15000000, assessable: 2425000, pit: 121250, net: 14033750}
+      exempt: {MEAL: 730000}
+      taxable: {MEAL: 0}
+
+  - id: ERN-060
+    title: "Meal allowance 1,000,000 over the cap: 270,000 taxable"
+    refs:
+      - BR-PAY-002
+      - BR-PAY-003
+      - "[verify-legal] BRD 04 BR-PAY-003, TT 111/2013 art. 2-3: meal 730,000/month, uniform 5,000,000/year"
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [ALLOWANCE, MEAL]
+    derivation: |
+      MEAL 1,000,000: exempt up to 730,000, taxable 270,000
+      gross = 15,000,000 + 1,000,000 = 16,000,000
+      SI salary (declared, never prorated) 15,000,000
+      SI: 15,000,000 x 8% = 1,200,000 (ee), x 17% = 2,550,000 (er)
+      HI: 15,000,000 x 1.5% = 225,000 (ee), x 3% = 450,000 (er)
+      UI: 15,000,000 x 1% = 150,000 (ee), x 1% = 150,000 (er)
+      OA_OD: 15,000,000 x 0.5% = 75,000 (er)
+      employee insurance 1,575,000, employer 3,225,000
+      taxable income 15,270,000
+      assessable = 15,270,000 - 1,575,000 - 11,000,000 = 2,695,000; PIT = 2,695,000 x 5% = 134,750
+      net = 16,000,000 - 1,575,000 - 134,750 = 14,290,250
+    input:
+      salaries: [{basis: GROSS, base: 15000000}]
+      components:
+        - {code: MEAL, pit: {treatment: PARTIAL_EXEMPT, capKey: PIT.EXEMPT.MEAL_MONTHLY, capPeriod: MONTH}, amount: 1000000}
+    expect:
+      lines: {BASE_SALARY: 15000000, MEAL: 1000000, SI_EE: 1200000, SI_ER: 2550000, HI_EE: 225000, HI_ER: 450000, UI_EE: 150000, UI_ER: 150000, OA_OD_ER: 75000, PIT: 134750, NET_PAY: 14290250}
+      totals: {gross: 16000000, employeeInsurance: 1575000, employerInsurance: 3225000, taxableIncome: 15270000, assessable: 2695000, pit: 134750, net: 14290250}
+      exempt: {MEAL: 730000}
+      taxable: {MEAL: 270000}
+
+  - id: ERN-061
+    title: "Prorated meal allowance for 18 worked days, cap applied on the paid amount"
+    refs:
+      - BR-PAY-002
+      - BR-PAY-003
+      - "[verify-legal] BRD 04 BR-PAY-003, TT 111/2013 art. 2-3: meal 730,000/month, uniform 5,000,000/year"
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [ALLOWANCE, MEAL, PRORATION]
+    derivation: |
+      worked 18, unpaid 3: BASE_SALARY 15,000,000 x 18 / 21 = 12,857,142.86 -> 12,857,143
+      MEAL 1,000,000 x 18 / 21 = 857,142.86 -> 857,143; exempt 730,000, taxable 127,143
+      UNPAID_DEDUCTION 15,000,000 x 3 / 21 = 2,142,857.14 -> 2,142,857 (information)
+      gross = 12,857,143 + 857,143 = 13,714,286
+      SI salary (declared, never prorated) 15,000,000
+      SI: 15,000,000 x 8% = 1,200,000 (ee), x 17% = 2,550,000 (er)
+      HI: 15,000,000 x 1.5% = 225,000 (ee), x 3% = 450,000 (er)
+      UI: 15,000,000 x 1% = 150,000 (ee), x 1% = 150,000 (er)
+      OA_OD: 15,000,000 x 0.5% = 75,000 (er)
+      employee insurance 1,575,000, employer 3,225,000
+      taxable income 12,984,286
+      assessable = 12,984,286 - 1,575,000 - 11,000,000 = 409,286; PIT = 409,286 x 5% = 20,464
+      net = 13,714,286 - 1,575,000 - 20,464 = 12,118,822
+    input:
+      salaries: [{basis: GROSS, base: 15000000}]
+      components:
+        - {code: MEAL, pit: {treatment: PARTIAL_EXEMPT, capKey: PIT.EXEMPT.MEAL_MONTHLY, capPeriod: MONTH}, amount: 1000000, proration: {prorated: true, basis: STD_DAYS}}
+      attendance: [{category: WORKED_DAYS, qty: 18}, {category: UNPAID_DAYS.PERSONAL, qty: 3}]
+    expect:
+      lines: {BASE_SALARY: 12857143, MEAL: 857143, SI_EE: 1200000, SI_ER: 2550000, HI_EE: 225000, HI_ER: 450000, UI_EE: 150000, UI_ER: 150000, OA_OD_ER: 75000, PIT: 20464, NET_PAY: 12118822, UNPAID_DEDUCTION: 2142857}
+      totals: {gross: 13714286, employeeInsurance: 1575000, employerInsurance: 3225000, taxableIncome: 12984286, assessable: 409286, pit: 20464, net: 12118822}
+      exempt: {MEAL: 730000}
+      taxable: {MEAL: 127143}
+
+  - id: ERN-062
+    title: Phone allowance exempt from PIT but in the SI salary (independent flags)
+    refs:
+      - BR-PAY-041
+      - BR-PAY-002
+      - BR-PAY-003
+      - "[verify-legal] BRD 04 BR-PAY-003, TT 111/2013 art. 2-3: meal 730,000/month, uniform 5,000,000/year"
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [ALLOWANCE, PHONE, SI_BASIS]
+    derivation: |
+      PHONE 500,000: PIT EXEMPT, in the SI basis -> SI salary 15,000,000 + 500,000 = 15,500,000
+      gross = 15,000,000 + 500,000 = 15,500,000
+      SI salary (declared, never prorated) 15,500,000
+      SI: 15,500,000 x 8% = 1,240,000 (ee), x 17% = 2,635,000 (er)
+      HI: 15,500,000 x 1.5% = 232,500 (ee), x 3% = 465,000 (er)
+      UI: 15,500,000 x 1% = 155,000 (ee), x 1% = 155,000 (er)
+      OA_OD: 15,500,000 x 0.5% = 77,500 (er)
+      employee insurance 1,627,500, employer 3,332,500
+      taxable income 15,000,000
+      assessable = 15,000,000 - 1,627,500 - 11,000,000 = 2,372,500; PIT = 2,372,500 x 5% = 118,625
+      net = 15,500,000 - 1,627,500 - 118,625 = 13,753,875
+    input:
+      salaries: [{basis: GROSS, base: 15000000}]
+      components: [{code: PHONE, amount: 500000, bases: [si], pit: {treatment: EXEMPT}}]
+    expect:
+      lines: {BASE_SALARY: 15000000, PHONE: 500000, SI_EE: 1240000, SI_ER: 2635000, HI_EE: 232500, HI_ER: 465000, UI_EE: 155000, UI_ER: 155000, OA_OD_ER: 77500, PIT: 118625, NET_PAY: 13753875}
+      totals: {gross: 15500000, employeeInsurance: 1627500, employerInsurance: 3332500, taxableIncome: 15000000, assessable: 2372500, pit: 118625, net: 13753875}
+      exempt: {PHONE: 500000}
+      taxable: {PHONE: 0}
+
+  - id: ERN-063
+    title: "Uniform paid 6,000,000 at once against the 5,000,000 yearly cap"
+    refs:
+      - BR-PAY-002
+      - BR-PAY-003
+      - "[verify-legal] BRD 04 BR-PAY-003, TT 111/2013 art. 2-3: meal 730,000/month, uniform 5,000,000/year"
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [ALLOWANCE, UNIFORM]
+    derivation: |
+      UNIFORM 6,000,000 (variable input), cap 5,000,000 a year, nothing used before in the year: exempt 5,000,000, taxable 1,000,000
+      gross = 15,000,000 + 6,000,000 = 21,000,000
+      SI salary (declared, never prorated) 15,000,000
+      SI: 15,000,000 x 8% = 1,200,000 (ee), x 17% = 2,550,000 (er)
+      HI: 15,000,000 x 1.5% = 225,000 (ee), x 3% = 450,000 (er)
+      UI: 15,000,000 x 1% = 150,000 (ee), x 1% = 150,000 (er)
+      OA_OD: 15,000,000 x 0.5% = 75,000 (er)
+      employee insurance 1,575,000, employer 3,225,000
+      taxable income 16,000,000
+      assessable = 16,000,000 - 1,575,000 - 11,000,000 = 3,425,000; PIT = 3,425,000 x 5% = 171,250
+      net = 21,000,000 - 1,575,000 - 171,250 = 19,253,750
+    input:
+      salaries: [{basis: GROSS, base: 15000000}]
+      components:
+        - {code: UNIFORM, method: MANUAL, pit: {treatment: PARTIAL_EXEMPT, capAmount: 5000000, capPeriod: YEAR}}
+      inputs: [{code: UNIFORM, amount: 6000000}]
+    expect:
+      lines: {BASE_SALARY: 15000000, UNIFORM: 6000000, SI_EE: 1200000, SI_ER: 2550000, HI_EE: 225000, HI_ER: 450000, UI_EE: 150000, UI_ER: 150000, OA_OD_ER: 75000, PIT: 171250, NET_PAY: 19253750}
+      totals: {gross: 21000000, employeeInsurance: 1575000, employerInsurance: 3225000, taxableIncome: 16000000, assessable: 3425000, pit: 171250, net: 19253750}
+      exempt: {UNIFORM: 5000000}
+      taxable: {UNIFORM: 1000000}
+
+  - id: ERN-064
+    title: "Phone allowance 500,000 with a company-policy cap of 300,000 a month"
+    refs:
+      - BR-PAY-002
+      - BR-PAY-003
+      - "[verify-legal] BRD 04 BR-PAY-003, TT 111/2013 art. 2-3: meal 730,000/month, uniform 5,000,000/year"
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [ALLOWANCE, PHONE]
+    derivation: |
+      PHONE 500,000, company policy cap 300,000: exempt 300,000, taxable 200,000
+      gross = 15,000,000 + 500,000 = 15,500,000
+      SI salary (declared, never prorated) 15,000,000
+      SI: 15,000,000 x 8% = 1,200,000 (ee), x 17% = 2,550,000 (er)
+      HI: 15,000,000 x 1.5% = 225,000 (ee), x 3% = 450,000 (er)
+      UI: 15,000,000 x 1% = 150,000 (ee), x 1% = 150,000 (er)
+      OA_OD: 15,000,000 x 0.5% = 75,000 (er)
+      employee insurance 1,575,000, employer 3,225,000
+      taxable income 15,200,000
+      assessable = 15,200,000 - 1,575,000 - 11,000,000 = 2,625,000; PIT = 2,625,000 x 5% = 131,250
+      net = 15,500,000 - 1,575,000 - 131,250 = 13,793,750
+    input:
+      salaries: [{basis: GROSS, base: 15000000}]
+      components:
+        - {code: PHONE, amount: 500000, pit: {treatment: PARTIAL_EXEMPT, capAmount: 300000, capPeriod: MONTH}}
+    expect:
+      lines: {BASE_SALARY: 15000000, PHONE: 500000, SI_EE: 1200000, SI_ER: 2550000, HI_EE: 225000, HI_ER: 450000, UI_EE: 150000, UI_ER: 150000, OA_OD_ER: 75000, PIT: 131250, NET_PAY: 13793750}
+      totals: {gross: 15500000, employeeInsurance: 1575000, employerInsurance: 3225000, taxableIncome: 15200000, assessable: 2625000, pit: 131250, net: 13793750}
+      exempt: {PHONE: 300000}
+      taxable: {PHONE: 200000}
+
+  - id: ERN-065
+    title: "Variable bonus 5,000,000 through the whole gross-to-net"
+    refs:
+      - BR-PAY-002
+      - BR-PAY-003
+      - "[verify-legal] BRD 04 BR-PAY-003, TT 111/2013 art. 2-3: meal 730,000/month, uniform 5,000,000/year"
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [ALLOWANCE, BONUS]
+    derivation: |
+      BONUS 5,000,000 (variable input, taxable, not in the SI salary)
+      gross = 15,000,000 + 5,000,000 = 20,000,000
+      SI salary (declared, never prorated) 15,000,000
+      SI: 15,000,000 x 8% = 1,200,000 (ee), x 17% = 2,550,000 (er)
+      HI: 15,000,000 x 1.5% = 225,000 (ee), x 3% = 450,000 (er)
+      UI: 15,000,000 x 1% = 150,000 (ee), x 1% = 150,000 (er)
+      OA_OD: 15,000,000 x 0.5% = 75,000 (er)
+      employee insurance 1,575,000, employer 3,225,000
+      assessable = 20,000,000 - 1,575,000 - 11,000,000 = 7,425,000; PIT = 5,000,000 x 5% + 2,425,000 x 10% = 492,500
+      net = 20,000,000 - 1,575,000 - 492,500 = 17,932,500
+    input:
+      salaries: [{basis: GROSS, base: 15000000}]
+      components: [{code: BONUS, type: EARNING, method: MANUAL}]
+      inputs: [{code: BONUS, amount: 5000000}]
+    expect:
+      lines: {BASE_SALARY: 15000000, BONUS: 5000000, SI_EE: 1200000, SI_ER: 2550000, HI_EE: 225000, HI_ER: 450000, UI_EE: 150000, UI_ER: 150000, OA_OD_ER: 75000, PIT: 492500, NET_PAY: 17932500}
+      totals: {gross: 20000000, employeeInsurance: 1575000, employerInsurance: 3225000, taxableIncome: 20000000, assessable: 7425000, pit: 492500, net: 17932500}
+
+  - id: ERN-066
+    title: "Seniority allowance by formula: 2% of the month base salary"
+    refs:
+      - BR-PAY-002
+      - BR-PAY-003
+      - "[verify-legal] BRD 04 BR-PAY-003, TT 111/2013 art. 2-3: meal 730,000/month, uniform 5,000,000/year"
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [ALLOWANCE, FORMULA]
+    derivation: |
+      SENIORITY = BASE_SALARY 15,000,000 x 2% = 300,000 (formula, taxable)
+      gross = 15,000,000 + 300,000 = 15,300,000
+      SI salary (declared, never prorated) 15,000,000
+      SI: 15,000,000 x 8% = 1,200,000 (ee), x 17% = 2,550,000 (er)
+      HI: 15,000,000 x 1.5% = 225,000 (ee), x 3% = 450,000 (er)
+      UI: 15,000,000 x 1% = 150,000 (ee), x 1% = 150,000 (er)
+      OA_OD: 15,000,000 x 0.5% = 75,000 (er)
+      employee insurance 1,575,000, employer 3,225,000
+      assessable = 15,300,000 - 1,575,000 - 11,000,000 = 2,725,000; PIT = 2,725,000 x 5% = 136,250
+      net = 15,300,000 - 1,575,000 - 136,250 = 13,588,750
+    input:
+      salaries: [{basis: GROSS, base: 15000000}]
+      components: [{code: SENIORITY, formula: "ELEMENT(\"BASE_SALARY\") * 0.02", calcOrder: 20}]
+    expect:
+      lines: {BASE_SALARY: 15000000, SENIORITY: 300000, SI_EE: 1200000, SI_ER: 2550000, HI_EE: 225000, HI_ER: 450000, UI_EE: 150000, UI_ER: 150000, OA_OD_ER: 75000, PIT: 136250, NET_PAY: 13588750}
+      totals: {gross: 15300000, employeeInsurance: 1575000, employerInsurance: 3225000, taxableIncome: 15300000, assessable: 2725000, pit: 136250, net: 13588750}
+
+  - id: ERN-067
+    title: Allowance rounded down to the thousand by its rounding rule
+    refs:
+      - BR-PAY-002
+      - BR-PAY-003
+      - "[verify-legal] BRD 04 BR-PAY-003, TT 111/2013 art. 2-3: meal 730,000/month, uniform 5,000,000/year"
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [ALLOWANCE, ROUNDING]
+    derivation: |
+      TRANSPORT 1,234,567 rounded DOWN to 1,000 -> 1,234,000
+      gross = 15,000,000 + 1,234,000 = 16,234,000
+      SI salary (declared, never prorated) 15,000,000
+      SI: 15,000,000 x 8% = 1,200,000 (ee), x 17% = 2,550,000 (er)
+      HI: 15,000,000 x 1.5% = 225,000 (ee), x 3% = 450,000 (er)
+      UI: 15,000,000 x 1% = 150,000 (ee), x 1% = 150,000 (er)
+      OA_OD: 15,000,000 x 0.5% = 75,000 (er)
+      employee insurance 1,575,000, employer 3,225,000
+      assessable = 16,234,000 - 1,575,000 - 11,000,000 = 3,659,000; PIT = 3,659,000 x 5% = 182,950
+      net = 16,234,000 - 1,575,000 - 182,950 = 14,476,050
+    input:
+      salaries: [{basis: GROSS, base: 15000000}]
+      components: [{code: TRANSPORT, amount: 1234567, rounding: {mode: DOWN, unit: 1000}}]
+    expect:
+      lines: {BASE_SALARY: 15000000, TRANSPORT: 1234000, SI_EE: 1200000, SI_ER: 2550000, HI_EE: 225000, HI_ER: 450000, UI_EE: 150000, UI_ER: 150000, OA_OD_ER: 75000, PIT: 182950, NET_PAY: 14476050}
+      totals: {gross: 16234000, employeeInsurance: 1575000, employerInsurance: 3225000, taxableIncome: 16234000, assessable: 3659000, pit: 182950, net: 14476050}
+
+  - id: ERN-068
+    title: Fixed allowance in the SI basis through its component flag
+    refs:
+      - BR-PAY-041
+      - BR-PAY-002
+      - BR-PAY-003
+      - "[verify-legal] BRD 04 BR-PAY-003, TT 111/2013 art. 2-3: meal 730,000/month, uniform 5,000,000/year"
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [ALLOWANCE, SI_BASIS]
+    derivation: |
+      TOXIC 2,000,000 flagged SI basis -> SI salary 15,000,000 + 2,000,000 = 17,000,000
+      gross = 15,000,000 + 2,000,000 = 17,000,000
+      SI salary (declared, never prorated) 17,000,000
+      SI: 17,000,000 x 8% = 1,360,000 (ee), x 17% = 2,890,000 (er)
+      HI: 17,000,000 x 1.5% = 255,000 (ee), x 3% = 510,000 (er)
+      UI: 17,000,000 x 1% = 170,000 (ee), x 1% = 170,000 (er)
+      OA_OD: 17,000,000 x 0.5% = 85,000 (er)
+      employee insurance 1,785,000, employer 3,655,000
+      assessable = 17,000,000 - 1,785,000 - 11,000,000 = 4,215,000; PIT = 4,215,000 x 5% = 210,750
+      net = 17,000,000 - 1,785,000 - 210,750 = 15,004,250
+    input:
+      salaries: [{basis: GROSS, base: 15000000}]
+      components: [{code: TOXIC, amount: 2000000, bases: [si]}]
+    expect:
+      lines: {BASE_SALARY: 15000000, TOXIC: 2000000, SI_EE: 1360000, SI_ER: 2890000, HI_EE: 255000, HI_ER: 510000, UI_EE: 170000, UI_ER: 170000, OA_OD_ER: 85000, PIT: 210750, NET_PAY: 15004250}
+      totals: {gross: 17000000, employeeInsurance: 1785000, employerInsurance: 3655000, taxableIncome: 17000000, assessable: 4215000, pit: 210750, net: 15004250}
+
+  - id: ERN-069
+    title: Net pay rounded to the thousand with the difference on NET_ROUNDING
+    refs:
+      - BR-PAY-012
+      - P13-06
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [ROUNDING, NET]
+    derivation: |
+      SI: 15,000,500 x 8% = 1,200,040 (ee), x 17% = 2,550,085 (er)
+      HI: 15,000,500 x 1.5% = 225,008 (ee), x 3% = 450,015 (er)
+      UI: 15,000,500 x 1% = 150,005 (ee), x 1% = 150,005 (er)
+      OA_OD: 15,000,500 x 0.5% = 75,003 (er)
+      assessable = 15,000,500 - 1,575,053 - 11,000,000 = 2,425,447; PIT = 2,425,447 x 5% = 121,272
+      net before rounding = 15,000,500 - 1,575,053 - 121,272 = 13,304,175
+      HALF_UP to 1,000 -> 13,304,000; NET_ROUNDING -175
+    input:
+      salaries: [{basis: GROSS, base: 15000500}]
+      settings: {netPayRounding: {mode: HALF_UP, unit: 1000}}
+    expect:
+      lines: {NET_PAY: 13304000, NET_ROUNDING: -175, PIT: 121272}
+      totals: {net: 13304000, pit: 121272, employeeInsurance: 1575053}
+
+  - id: ERN-070
+    title: "Housing benefit taxable at most 15% of the other taxable income"
+    refs:
+      - BR-PAY-003
+      - "[verify-legal] TT 111/2013 art. 2.2.đ.9: housing paid by the employer is taxable up to 15% of the taxable income excluding it (PIT.HOUSING.TAXABLE_MAX_PCT)"
+    tags: [ALLOWANCE, HOUSING]
+    note: "Decision P20-06: housing is split last, on the other components' taxable parts."
+    derivation: |
+      other taxable income 20,000,000; 15% = 3,000,000; housing 5,000,000 -> taxable 3,000,000, not taxed 2,000,000; taxable income 23,000,000
+    input:
+      salaries: [{basis: GROSS, base: 20000000}]
+      components: [{code: HOUSING, pit: {treatment: PARTIAL_EXEMPT, capKey: PIT.HOUSING.TAXABLE_MAX_PCT}, amount: 5000000}]
+    expect:
+      taxable: {HOUSING: 3000000}
+      exempt: {HOUSING: 2000000}
+      totals: {taxableIncome: 23000000}
+
+  - id: ERN-072
+    title: "Housing benefit under 15% of the other taxable income: taxed in full"
+    refs:
+      - BR-PAY-003
+      - "[verify-legal] TT 111/2013 art. 2.2.đ.9: housing paid by the employer is taxable up to 15% of the taxable income excluding it (PIT.HOUSING.TAXABLE_MAX_PCT)"
+    tags: [ALLOWANCE, HOUSING]
+    derivation: |
+      other taxable income 20,000,000; 15% = 3,000,000; housing 2,000,000 <= 3,000,000 -> taxable 2,000,000, exempt 0; taxable income 22,000,000
+    input:
+      salaries: [{basis: GROSS, base: 20000000}]
+      components: [{code: HOUSING, pit: {treatment: PARTIAL_EXEMPT, capKey: PIT.HOUSING.TAXABLE_MAX_PCT}, amount: 2000000}]
+    expect:
+      taxable: {HOUSING: 2000000}
+      exempt: {HOUSING: 0}
+      totals: {taxableIncome: 22000000}
+
+  - id: ERN-073
+    title: "Housing benefit with a capped meal allowance: the 15% is taken after the meal exemption"
+    refs:
+      - BR-PAY-003
+      - "[verify-legal] TT 111/2013 art. 2.2.đ.9: housing paid by the employer is taxable up to 15% of the taxable income excluding it (PIT.HOUSING.TAXABLE_MAX_PCT)"
+    tags: [ALLOWANCE, HOUSING]
+    derivation: |
+      meal 1,000,000, exempt up to 730,000 -> taxable 270,000
+      other taxable income 20,000,000 + 270,000 = 20,270,000; 15% = 3,040,500
+      housing 5,000,000 -> taxable 3,040,500, exempt 1,959,500
+      taxable income 20,000,000 + 270,000 + 3,040,500 = 23,310,500
+    input:
+      salaries: [{basis: GROSS, base: 20000000}]
+      components:
+        - {code: MEAL, pit: {treatment: PARTIAL_EXEMPT, capKey: PIT.EXEMPT.MEAL_MONTHLY, capPeriod: MONTH}, amount: 1000000}
+        - {code: HOUSING, pit: {treatment: PARTIAL_EXEMPT, capKey: PIT.HOUSING.TAXABLE_MAX_PCT}, amount: 5000000}
+    expect:
+      taxable: {MEAL: 270000, HOUSING: 3040500}
+      exempt: {MEAL: 730000, HOUSING: 1959500}
+      totals: {taxableIncome: 23310500}

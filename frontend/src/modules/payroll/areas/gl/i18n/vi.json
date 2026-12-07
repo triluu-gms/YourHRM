@@ -1,0 +1,94 @@
+{
+  "mappings": {
+    "title": "Ánh xạ tài khoản kế toán",
+    "subTitle": "Mỗi khoản lương hạch toán vào tài khoản nào, theo pháp nhân và loại chi phí",
+    "empty": "Không có ánh xạ nào hiệu lực vào ngày này"
+  },
+  "journals": {
+    "title": "Bút toán lương",
+    "subTitle": "Bút toán kế toán của kỳ chạy đã duyệt, xuất cho phần mềm kế toán",
+    "noRun": "Chưa có kỳ chạy lương nào được duyệt.",
+    "empty": "Kỳ chạy này chưa có bút toán: bấm \"Tạo bút toán\".",
+    "exportedHint": "Bút toán của kỳ chạy này đã được xuất: không thể tạo lại."
+  },
+  "tab": { "mappings": "Ánh xạ", "unmapped": "Khoản chưa ánh xạ", "preview": "Xem trước bút toán" },
+  "mapping": {
+    "create": "Thêm ánh xạ",
+    "createTitle": "Ánh xạ tài khoản mới",
+    "editTitle": "Ánh xạ tài khoản – {code}",
+    "edit": "Sửa",
+    "allEntities": "Mọi pháp nhân",
+    "allEntitiesHint": "Để trống để áp dụng cho mọi pháp nhân chưa có ánh xạ riêng.",
+    "componentRequired": "Chọn khoản lương",
+    "accountRequired": "Nhập tài khoản",
+    "accountInvalid": "Chỉ gồm chữ, số, dấu chấm, gạch ngang và gạch dưới",
+    "sameAccount": "Tài khoản Nợ và Có phải khác nhau"
+  },
+  "unmapped": {
+    "pickEntity": "Chọn pháp nhân để xem các khoản lương hạch toán mà chưa có ánh xạ.",
+    "none": "Mọi khoản lương hạch toán đều đã có ánh xạ vào ngày này",
+    "system": "Hệ thống"
+  },
+  "preview": {
+    "legalEntityRequired": "Chọn pháp nhân",
+    "amountRequired": "Nhập số tiền",
+    "addLine": "Thêm dòng",
+    "removeLine": "Xóa dòng",
+    "run": "Xem trước bút toán",
+    "unmapped": "{count} khoản lương chưa có ánh xạ: chưa thể xuất bút toán",
+    "unmappedLine": "{lines} dòng, {amount}"
+  },
+  "journal": {
+    "generate": "Tạo bút toán",
+    "regenerate": "Tạo lại",
+    "generateTitle": "Tạo bút toán lương",
+    "postingDateHint": "Để trống để hạch toán vào ngày cuối của kỳ lương.",
+    "generated": "Đã tạo bút toán {no}",
+    "detailTitle": "Bút toán {no}",
+    "exportCsv": "Xuất CSV (phần mềm kế toán)",
+    "exportXlsx": "Xuất Excel",
+    "total": "Cộng",
+    "balanced": "Cân",
+    "unbalanced": "Không cân"
+  },
+  "journalStatus": { "GENERATED": "Đã tạo", "EXPORTED": "Đã xuất", "CANCELLED": "Đã hủy" },
+  "costCategory": { "ANY": "Mọi loại", "DIRECT": "Nhân công trực tiếp (622)", "PRODUCTION_OVERHEAD": "Chi phí sản xuất chung (627)", "SELLING": "Chi phí bán hàng (641)", "ADMIN": "Chi phí quản lý (642)" },
+  "chart": { "TT200": "Thông tư 200", "TT133": "Thông tư 133", "OTHER": "Khác" },
+  "segment": { "cost_centre": "Trung tâm chi phí ghi vào", "org_unit": "Đơn vị tổ chức ghi vào" },
+  "side": { "DEBIT": "Dòng Nợ", "CREDIT": "Dòng Có", "BOTH": "Cả hai dòng", "NONE": "Không ghi" },
+  "kind": {
+    "EARNING": "Thu nhập",
+    "ALLOWANCE": "Phụ cấp",
+    "DEDUCTION": "Khấu trừ",
+    "EMPLOYEE_CONTRIBUTION": "Người lao động đóng",
+    "EMPLOYER_CONTRIBUTION": "Doanh nghiệp đóng",
+    "TAX": "Thuế",
+    "INFORMATION": "Thông tin",
+    "NET": "Thực lĩnh"
+  },
+  "field": {
+    "run": "Kỳ chạy lương",
+    "legalEntity": "Pháp nhân",
+    "component": "Khoản lương",
+    "componentType": "Loại",
+    "system": "Hệ thống",
+    "costCategory": "Loại chi phí",
+    "chart": "Chế độ kế toán",
+    "debitAccount": "Tài khoản Nợ",
+    "creditAccount": "Tài khoản Có",
+    "validity": "Hiệu lực",
+    "kind": "Loại dòng",
+    "amount": "Số tiền",
+    "postingDate": "Ngày hạch toán",
+    "journalNo": "Bút toán",
+    "month": "Tháng",
+    "status": "Trạng thái",
+    "exportedAt": "Đã xuất",
+    "account": "Tài khoản",
+    "description": "Diễn giải",
+    "costCentre": "Trung tâm chi phí",
+    "orgUnit": "Đơn vị",
+    "debit": "Nợ",
+    "credit": "Có"
+  }
+}

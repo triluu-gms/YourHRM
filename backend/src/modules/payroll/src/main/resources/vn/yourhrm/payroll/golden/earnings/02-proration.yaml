@@ -1,0 +1,406 @@
+# US-PAY-116: earnings golden scenarios (GROSS, proration, segments, OT, minimum wage, allowances).
+# Expected values are computed by hand from the law and the legal pack named in each scenario (all [verify-legal]),
+# never copied from the kernel. Default period: January 2027, Monday-Friday working days (21), standard days 21,
+# standard hours 168, region I, resident, no dependant, insured SI/HI/UI/TNLĐ-BNN. Rounding: every line HALF_UP to the
+# dong (BR-PAY-012 default), insurance per type, PIT on the month total.
+area: EARNINGS
+defaults:
+  consultant_signoff: pending
+  legalPack: brd-2025
+  input:
+    period: {start: 2027-01-01, end: 2027-01-31, stdDays: 21, stdHours: 168}
+scenarios:
+  - id: ERN-011
+    title: "Joiner on 18 January, no timesheet: 10 of 21 days"
+    refs:
+      - BR-PAY-022
+      - BR-PAY-043
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [PRORATION, JOINER]
+    derivation: |
+      hired Mon 18/01: employed working days 18-29/01 = 10 of 21 -> 21,000,000 x 10 / 21 = 10,000,000
+      days not employed (11) < 14: SI due for the month on the declared salary
+      gross = 10,000,000
+      SI salary (declared, never prorated) 21,000,000
+      SI: 21,000,000 x 8% = 1,680,000 (ee), x 17% = 3,570,000 (er)
+      HI: 21,000,000 x 1.5% = 315,000 (ee), x 3% = 630,000 (er)
+      UI: 21,000,000 x 1% = 210,000 (ee), x 1% = 210,000 (er)
+      OA_OD: 21,000,000 x 0.5% = 105,000 (er)
+      employee insurance 2,205,000, employer 4,515,000
+      assessable = 10,000,000 - 2,205,000 - 11,000,000 = 0; PIT = 0 = 0
+      net = 10,000,000 - 2,205,000 - 0 = 7,795,000
+    input:
+      employee: {hireDate: 2027-01-18}
+      salaries: [{basis: GROSS, base: 21000000, from: 2027-01-18}]
+    expect:
+      lines: {BASE_SALARY: 10000000, SI_EE: 1680000, SI_ER: 3570000, HI_EE: 315000, HI_ER: 630000, UI_EE: 210000, UI_ER: 210000, OA_OD_ER: 105000, PIT: 0, NET_PAY: 7795000}
+      totals: {gross: 10000000, employeeInsurance: 2205000, employerInsurance: 4515000, taxableIncome: 10000000, assessable: 0, pit: 0, net: 7795000}
+
+  - id: ERN-012
+    title: "Joiner on 25 January: 5 days paid, no SI that month (16 days not employed)"
+    refs:
+      - BR-PAY-022
+      - BR-PAY-043
+      - "[verify-legal] 14-day rule for joiners (VSS)"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [PRORATION, JOINER]
+    derivation: |
+      hired Mon 25/01: working days 25-29/01 = 5 -> 21,000,000 x 5 / 21 = 5,000,000
+      days not employed 16 >= 14
+      gross = 5,000,000
+      no SI/HI/UI: days without work and pay >= 14 (BR-PAY-043)
+      assessable = 5,000,000 - 0 - 11,000,000 = 0; PIT = 0 = 0
+      net = 5,000,000 - 0 - 0 = 5,000,000
+    input:
+      employee: {hireDate: 2027-01-25}
+      salaries: [{basis: GROSS, base: 21000000, from: 2027-01-25}]
+    expect:
+      lines: {BASE_SALARY: 5000000, PIT: 0, NET_PAY: 5000000}
+      totals: {gross: 5000000, employeeInsurance: 0, employerInsurance: 0, taxableIncome: 5000000, assessable: 0, pit: 0, net: 5000000}
+      contributions: {SI: {status: NO_CONTRIBUTION, reason: NONWORK_DAYS, employee: 0}}
+
+  - id: ERN-013
+    title: "Leaver on 15 January: 11 of 21 days"
+    refs:
+      - BR-PAY-022
+      - BR-PAY-043
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [PRORATION, LEAVER]
+    derivation: |
+      leaves Fri 15/01 (last day): working days 1-15/01 = 11 -> 21,000,000 x 11 / 21 = 11,000,000
+      days not employed 10 < 14: SI due on the declared salary
+      gross = 11,000,000
+      SI salary (declared, never prorated) 21,000,000
+      SI: 21,000,000 x 8% = 1,680,000 (ee), x 17% = 3,570,000 (er)
+      HI: 21,000,000 x 1.5% = 315,000 (ee), x 3% = 630,000 (er)
+      UI: 21,000,000 x 1% = 210,000 (ee), x 1% = 210,000 (er)
+      OA_OD: 21,000,000 x 0.5% = 105,000 (er)
+      employee insurance 2,205,000, employer 4,515,000
+      assessable = 11,000,000 - 2,205,000 - 11,000,000 = 0; PIT = 0 = 0
+      net = 11,000,000 - 2,205,000 - 0 = 8,795,000
+    input:
+      employee: {endDate: 2027-01-15}
+      salaries: [{basis: GROSS, base: 21000000}]
+    expect:
+      lines: {BASE_SALARY: 11000000, SI_EE: 1680000, SI_ER: 3570000, HI_EE: 315000, HI_ER: 630000, UI_EE: 210000, UI_ER: 210000, OA_OD_ER: 105000, PIT: 0, NET_PAY: 8795000}
+      totals: {gross: 11000000, employeeInsurance: 2205000, employerInsurance: 4515000, taxableIncome: 11000000, assessable: 0, pit: 0, net: 8795000}
+
+  - id: ERN-014
+    title: Three unpaid days reduce the base by 3/21
+    refs:
+      - BR-PAY-023
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [PRORATION, UNPAID]
+    derivation: |
+      worked 18, unpaid personal leave 3: BASE_SALARY = 21,000,000 x 18 / 21 = 18,000,000
+      information UNPAID_DEDUCTION = 21,000,000 x 3 / 21 = 3,000,000
+      gross = 18,000,000
+      SI salary (declared, never prorated) 21,000,000
+      SI: 21,000,000 x 8% = 1,680,000 (ee), x 17% = 3,570,000 (er)
+      HI: 21,000,000 x 1.5% = 315,000 (ee), x 3% = 630,000 (er)
+      UI: 21,000,000 x 1% = 210,000 (ee), x 1% = 210,000 (er)
+      OA_OD: 21,000,000 x 0.5% = 105,000 (er)
+      employee insurance 2,205,000, employer 4,515,000
+      assessable = 18,000,000 - 2,205,000 - 11,000,000 = 4,795,000; PIT = 4,795,000 x 5% = 239,750
+      net = 18,000,000 - 2,205,000 - 239,750 = 15,555,250
+    input:
+      salaries: [{basis: GROSS, base: 21000000}]
+      attendance: [{category: WORKED_DAYS, qty: 18}, {category: UNPAID_DAYS.PERSONAL, qty: 3}]
+    expect:
+      lines: {BASE_SALARY: 18000000, SI_EE: 1680000, SI_ER: 3570000, HI_EE: 315000, HI_ER: 630000, UI_EE: 210000, UI_ER: 210000, OA_OD_ER: 105000, PIT: 239750, NET_PAY: 15555250, UNPAID_DEDUCTION: 3000000}
+      totals: {gross: 18000000, employeeInsurance: 2205000, employerInsurance: 4515000, taxableIncome: 18000000, assessable: 4795000, pit: 239750, net: 15555250}
+
+  - id: ERN-015
+    title: "Fourteen unpaid days: 7 days paid and no SI/HI/UI"
+    refs:
+      - BR-PAY-023
+      - BR-PAY-043
+      - "[verify-legal] 14 working days without work and pay"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [PRORATION, UNPAID]
+    derivation: |
+      worked 7, unpaid 14: BASE_SALARY = 21,000,000 x 7 / 21 = 7,000,000
+      gross = 7,000,000
+      no SI/HI/UI: days without work and pay >= 14 (BR-PAY-043)
+      assessable = 7,000,000 - 0 - 11,000,000 = 0; PIT = 0 = 0
+      net = 7,000,000 - 0 - 0 = 7,000,000
+    input:
+      salaries: [{basis: GROSS, base: 21000000}]
+      attendance: [{category: WORKED_DAYS, qty: 7}, {category: UNPAID_DAYS.PERSONAL, qty: 14}]
+    expect:
+      lines: {BASE_SALARY: 7000000, PIT: 0, NET_PAY: 7000000}
+      totals: {gross: 7000000, employeeInsurance: 0, employerInsurance: 0, taxableIncome: 7000000, assessable: 0, pit: 0, net: 7000000}
+
+  - id: ERN-016
+    title: "Thirteen unpaid days: SI still due on the declared salary"
+    refs:
+      - BR-PAY-023
+      - BR-PAY-042
+      - BR-PAY-043
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [PRORATION, UNPAID]
+    derivation: |
+      worked 8, unpaid 13: BASE_SALARY = 21,000,000 x 8 / 21 = 8,000,000; 13 < 14 -> SI due
+      gross = 8,000,000
+      SI salary (declared, never prorated) 21,000,000
+      SI: 21,000,000 x 8% = 1,680,000 (ee), x 17% = 3,570,000 (er)
+      HI: 21,000,000 x 1.5% = 315,000 (ee), x 3% = 630,000 (er)
+      UI: 21,000,000 x 1% = 210,000 (ee), x 1% = 210,000 (er)
+      OA_OD: 21,000,000 x 0.5% = 105,000 (er)
+      employee insurance 2,205,000, employer 4,515,000
+      assessable = 8,000,000 - 2,205,000 - 11,000,000 = 0; PIT = 0 = 0
+      net = 8,000,000 - 2,205,000 - 0 = 5,795,000
+    input:
+      salaries: [{basis: GROSS, base: 21000000}]
+      attendance: [{category: WORKED_DAYS, qty: 8}, {category: UNPAID_DAYS.PERSONAL, qty: 13}]
+    expect:
+      lines: {BASE_SALARY: 8000000, SI_EE: 1680000, SI_ER: 3570000, HI_EE: 315000, HI_ER: 630000, UI_EE: 210000, UI_ER: 210000, OA_OD_ER: 105000, PIT: 0, NET_PAY: 5795000}
+      totals: {gross: 8000000, employeeInsurance: 2205000, employerInsurance: 4515000, taxableIncome: 8000000, assessable: 0, pit: 0, net: 5795000}
+
+  - id: ERN-017
+    title: Five days of SI-paid sick leave are not paid by the employer
+    refs:
+      - BR-PAY-030
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [PRORATION, SI_LEAVE]
+    derivation: |
+      worked 16, SI-paid sick leave 5 (paid by BHXH, not by the employer, BR-PAY-030): BASE_SALARY = 21,000,000 x 16 / 21 = 16,000,000
+      gross = 16,000,000
+      SI salary (declared, never prorated) 21,000,000
+      SI: 21,000,000 x 8% = 1,680,000 (ee), x 17% = 3,570,000 (er)
+      HI: 21,000,000 x 1.5% = 315,000 (ee), x 3% = 630,000 (er)
+      UI: 21,000,000 x 1% = 210,000 (ee), x 1% = 210,000 (er)
+      OA_OD: 21,000,000 x 0.5% = 105,000 (er)
+      employee insurance 2,205,000, employer 4,515,000
+      assessable = 16,000,000 - 2,205,000 - 11,000,000 = 2,795,000; PIT = 2,795,000 x 5% = 139,750
+      net = 16,000,000 - 2,205,000 - 139,750 = 13,655,250
+    input:
+      salaries: [{basis: GROSS, base: 21000000}]
+      attendance: [{category: WORKED_DAYS, qty: 16}, {category: SI_LEAVE_DAYS.SICK, qty: 5}]
+    expect:
+      lines: {BASE_SALARY: 16000000, SI_EE: 1680000, SI_ER: 3570000, HI_EE: 315000, HI_ER: 630000, UI_EE: 210000, UI_ER: 210000, OA_OD_ER: 105000, PIT: 139750, NET_PAY: 13655250}
+      totals: {gross: 16000000, employeeInsurance: 2205000, employerInsurance: 4515000, taxableIncome: 16000000, assessable: 2795000, pit: 139750, net: 13655250}
+      absent: [LEAVE_PAY]
+
+  - id: ERN-018
+    title: Prorated allowance follows the worked days
+    refs:
+      - BR-PAY-022
+      - BR-PAY-023
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [PRORATION, ALLOWANCE]
+    derivation: |
+      worked 18, unpaid 3: BASE_SALARY 21,000,000 x 18 / 21 = 18,000,000
+      TRAVEL 2,100,000 prorated on standard days: 2,100,000 x 18 / 21 = 1,800,000
+      gross = 18,000,000 + 1,800,000 = 19,800,000
+      SI salary (declared, never prorated) 21,000,000
+      SI: 21,000,000 x 8% = 1,680,000 (ee), x 17% = 3,570,000 (er)
+      HI: 21,000,000 x 1.5% = 315,000 (ee), x 3% = 630,000 (er)
+      UI: 21,000,000 x 1% = 210,000 (ee), x 1% = 210,000 (er)
+      OA_OD: 21,000,000 x 0.5% = 105,000 (er)
+      employee insurance 2,205,000, employer 4,515,000
+      assessable = 19,800,000 - 2,205,000 - 11,000,000 = 6,595,000; PIT = 5,000,000 x 5% + 1,595,000 x 10% = 409,500
+      net = 19,800,000 - 2,205,000 - 409,500 = 17,185,500
+    input:
+      salaries: [{basis: GROSS, base: 21000000}]
+      attendance: [{category: WORKED_DAYS, qty: 18}, {category: UNPAID_DAYS.PERSONAL, qty: 3}]
+      components: [{code: TRAVEL, amount: 2100000, proration: {prorated: true, basis: STD_DAYS}}]
+    expect:
+      lines: {BASE_SALARY: 18000000, TRAVEL: 1800000, SI_EE: 1680000, SI_ER: 3570000, HI_EE: 315000, HI_ER: 630000, UI_EE: 210000, UI_ER: 210000, OA_OD_ER: 105000, PIT: 409500, NET_PAY: 17185500}
+      totals: {gross: 19800000, employeeInsurance: 2205000, employerInsurance: 4515000, taxableIncome: 19800000, assessable: 6595000, pit: 409500, net: 17185500}
+
+  - id: ERN-019
+    title: Non-prorated allowance with rule FULL is paid in full to a joiner
+    refs:
+      - BR-PAY-022
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [PRORATION, NON_PRORATED]
+    derivation: |
+      joiner 18/01: BASE_SALARY = 21,000,000 x 10 / 21 = 10,000,000
+      PHONE 500,000 not prorated, rule FULL: paid in full
+      gross = 10,000,000 + 500,000 = 10,500,000
+      SI salary (declared, never prorated) 21,000,000
+      SI: 21,000,000 x 8% = 1,680,000 (ee), x 17% = 3,570,000 (er)
+      HI: 21,000,000 x 1.5% = 315,000 (ee), x 3% = 630,000 (er)
+      UI: 21,000,000 x 1% = 210,000 (ee), x 1% = 210,000 (er)
+      OA_OD: 21,000,000 x 0.5% = 105,000 (er)
+      employee insurance 2,205,000, employer 4,515,000
+      assessable = 10,500,000 - 2,205,000 - 11,000,000 = 0; PIT = 0 = 0
+      net = 10,500,000 - 2,205,000 - 0 = 8,295,000
+    input:
+      employee: {hireDate: 2027-01-18}
+      salaries: [{basis: GROSS, base: 21000000, from: 2027-01-18}]
+      components: [{code: PHONE, amount: 500000, proration: {rule: FULL}}]
+    expect:
+      lines: {BASE_SALARY: 10000000, PHONE: 500000, SI_EE: 1680000, SI_ER: 3570000, HI_EE: 315000, HI_ER: 630000, UI_EE: 210000, UI_ER: 210000, OA_OD_ER: 105000, PIT: 0, NET_PAY: 8295000}
+      totals: {gross: 10500000, employeeInsurance: 2205000, employerInsurance: 4515000, taxableIncome: 10500000, assessable: 0, pit: 0, net: 8295000}
+
+  - id: ERN-020
+    title: Non-prorated allowance with rule NONE is not paid in a partial month
+    refs:
+      - BR-PAY-022
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [PRORATION, NON_PRORATED]
+    derivation: |
+      joiner 18/01: BASE_SALARY 10,000,000; ATTEND_BONUS rule NONE: nothing for a partial month
+      gross = 10,000,000
+      SI salary (declared, never prorated) 21,000,000
+      SI: 21,000,000 x 8% = 1,680,000 (ee), x 17% = 3,570,000 (er)
+      HI: 21,000,000 x 1.5% = 315,000 (ee), x 3% = 630,000 (er)
+      UI: 21,000,000 x 1% = 210,000 (ee), x 1% = 210,000 (er)
+      OA_OD: 21,000,000 x 0.5% = 105,000 (er)
+      employee insurance 2,205,000, employer 4,515,000
+      assessable = 10,000,000 - 2,205,000 - 11,000,000 = 0; PIT = 0 = 0
+      net = 10,000,000 - 2,205,000 - 0 = 7,795,000
+    input:
+      employee: {hireDate: 2027-01-18}
+      salaries: [{basis: GROSS, base: 21000000, from: 2027-01-18}]
+      components: [{code: ATTEND_BONUS, amount: 1000000, proration: {rule: NONE}}]
+    expect:
+      lines: {BASE_SALARY: 10000000, SI_EE: 1680000, SI_ER: 3570000, HI_EE: 315000, HI_ER: 630000, UI_EE: 210000, UI_ER: 210000, OA_OD_ER: 105000, PIT: 0, NET_PAY: 7795000}
+      totals: {gross: 10000000, employeeInsurance: 2205000, employerInsurance: 4515000, taxableIncome: 10000000, assessable: 0, pit: 0, net: 7795000}
+      absent: [ATTEND_BONUS]
+
+  - id: ERN-021
+    title: "Threshold rule: 15 paid days reach the 15-day threshold"
+    refs:
+      - BR-PAY-022
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [PRORATION, THRESHOLD]
+    derivation: |
+      hired Mon 11/01: employed working days = 15 -> 21,000,000 x 15 / 21 = 15,000,000
+      ATTEND_BONUS threshold 15 paid days: 15 >= 15 -> full 1,000,000
+      gross = 15,000,000 + 1,000,000 = 16,000,000
+      SI salary (declared, never prorated) 21,000,000
+      SI: 21,000,000 x 8% = 1,680,000 (ee), x 17% = 3,570,000 (er)
+      HI: 21,000,000 x 1.5% = 315,000 (ee), x 3% = 630,000 (er)
+      UI: 21,000,000 x 1% = 210,000 (ee), x 1% = 210,000 (er)
+      OA_OD: 21,000,000 x 0.5% = 105,000 (er)
+      employee insurance 2,205,000, employer 4,515,000
+      assessable = 16,000,000 - 2,205,000 - 11,000,000 = 2,795,000; PIT = 2,795,000 x 5% = 139,750
+      net = 16,000,000 - 2,205,000 - 139,750 = 13,655,250
+    input:
+      employee: {hireDate: 2027-01-11}
+      salaries: [{basis: GROSS, base: 21000000, from: 2027-01-11}]
+      components: [{code: ATTEND_BONUS, amount: 1000000, proration: {rule: THRESHOLD, thresholdDays: 15}}]
+    expect:
+      lines: {BASE_SALARY: 15000000, ATTEND_BONUS: 1000000, SI_EE: 1680000, SI_ER: 3570000, HI_EE: 315000, HI_ER: 630000, UI_EE: 210000, UI_ER: 210000, OA_OD_ER: 105000, PIT: 139750, NET_PAY: 13655250}
+      totals: {gross: 16000000, employeeInsurance: 2205000, employerInsurance: 4515000, taxableIncome: 16000000, assessable: 2795000, pit: 139750, net: 13655250}
+
+  - id: ERN-022
+    title: "Threshold rule: 14 paid days stay under the 15-day threshold"
+    refs:
+      - BR-PAY-022
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [PRORATION, THRESHOLD]
+    derivation: |
+      hired Tue 12/01: 14 working days -> 21,000,000 x 14 / 21 = 14,000,000
+      ATTEND_BONUS threshold 15: 14 < 15 -> not paid
+      gross = 14,000,000
+      SI salary (declared, never prorated) 21,000,000
+      SI: 21,000,000 x 8% = 1,680,000 (ee), x 17% = 3,570,000 (er)
+      HI: 21,000,000 x 1.5% = 315,000 (ee), x 3% = 630,000 (er)
+      UI: 21,000,000 x 1% = 210,000 (ee), x 1% = 210,000 (er)
+      OA_OD: 21,000,000 x 0.5% = 105,000 (er)
+      employee insurance 2,205,000, employer 4,515,000
+      assessable = 14,000,000 - 2,205,000 - 11,000,000 = 795,000; PIT = 795,000 x 5% = 39,750
+      net = 14,000,000 - 2,205,000 - 39,750 = 11,755,250
+    input:
+      employee: {hireDate: 2027-01-12}
+      salaries: [{basis: GROSS, base: 21000000, from: 2027-01-12}]
+      components: [{code: ATTEND_BONUS, amount: 1000000, proration: {rule: THRESHOLD, thresholdDays: 15}}]
+    expect:
+      lines: {BASE_SALARY: 14000000, SI_EE: 1680000, SI_ER: 3570000, HI_EE: 315000, HI_ER: 630000, UI_EE: 210000, UI_ER: 210000, OA_OD_ER: 105000, PIT: 39750, NET_PAY: 11755250}
+      totals: {gross: 14000000, employeeInsurance: 2205000, employerInsurance: 4515000, taxableIncome: 14000000, assessable: 795000, pit: 39750, net: 11755250}
+      absent: [ATTEND_BONUS]
+
+  - id: ERN-023
+    title: Calendar-day proration of an allowance for a joiner
+    refs:
+      - BR-PAY-022
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [PRORATION, CALENDAR_DAYS]
+    derivation: |
+      hired 11/01: BASE_SALARY 21,000,000 x 15 / 21 = 15,000,000
+      HOUSING 3,100,000 prorated on calendar days: 21 of 31 days -> 3,100,000 x 21 / 31 = 2,100,000
+      gross = 15,000,000 + 2,100,000 = 17,100,000
+      SI salary (declared, never prorated) 21,000,000
+      SI: 21,000,000 x 8% = 1,680,000 (ee), x 17% = 3,570,000 (er)
+      HI: 21,000,000 x 1.5% = 315,000 (ee), x 3% = 630,000 (er)
+      UI: 21,000,000 x 1% = 210,000 (ee), x 1% = 210,000 (er)
+      OA_OD: 21,000,000 x 0.5% = 105,000 (er)
+      employee insurance 2,205,000, employer 4,515,000
+      assessable = 17,100,000 - 2,205,000 - 11,000,000 = 3,895,000; PIT = 3,895,000 x 5% = 194,750
+      net = 17,100,000 - 2,205,000 - 194,750 = 14,700,250
+    input:
+      employee: {hireDate: 2027-01-11}
+      salaries: [{basis: GROSS, base: 21000000, from: 2027-01-11}]
+      components: [{code: HOUSING, amount: 3100000, proration: {prorated: true, basis: CALENDAR_DAYS}}]
+    expect:
+      lines: {BASE_SALARY: 15000000, HOUSING: 2100000, SI_EE: 1680000, SI_ER: 3570000, HI_EE: 315000, HI_ER: 630000, UI_EE: 210000, UI_ER: 210000, OA_OD_ER: 105000, PIT: 194750, NET_PAY: 14700250}
+      totals: {gross: 17100000, employeeInsurance: 2205000, employerInsurance: 4515000, taxableIncome: 17100000, assessable: 3895000, pit: 194750, net: 14700250}
+
+  - id: ERN-024
+    title: Leave days paid on base + an allowance flagged as leave-pay basis
+    refs:
+      - BR-PAY-031
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [PRORATION, LEAVE]
+    derivation: |
+      worked 19, annual leave 2: BASE_SALARY 21,000,000 x 19 / 21 = 19,000,000
+      RESP 2,100,000 prorated on worked days: 2,100,000 x 19 / 21 = 1,900,000
+      RESP is in the leave-pay basis: LEAVE_PAY = (21,000,000 + 2,100,000) x 2 / 21 = 2,200,000
+      gross = 19,000,000 + 1,900,000 + 2,200,000 = 23,100,000
+      SI salary (declared, never prorated) 21,000,000
+      SI: 21,000,000 x 8% = 1,680,000 (ee), x 17% = 3,570,000 (er)
+      HI: 21,000,000 x 1.5% = 315,000 (ee), x 3% = 630,000 (er)
+      UI: 21,000,000 x 1% = 210,000 (ee), x 1% = 210,000 (er)
+      OA_OD: 21,000,000 x 0.5% = 105,000 (er)
+      employee insurance 2,205,000, employer 4,515,000
+      assessable = 23,100,000 - 2,205,000 - 11,000,000 = 9,895,000; PIT = 5,000,000 x 5% + 4,895,000 x 10% = 739,500
+      net = 23,100,000 - 2,205,000 - 739,500 = 20,155,500
+    input:
+      salaries: [{basis: GROSS, base: 21000000, allowances: [{code: RESP, amount: 2100000}]}]
+      attendance: [{category: WORKED_DAYS, qty: 19}, {category: PAID_LEAVE_DAYS.ANNUAL, qty: 2}]
+      components:
+        - {code: RESP, contractAllowance: true, bases: [leavePay], proration: {prorated: true, basis: STD_DAYS}}
+    expect:
+      lines: {BASE_SALARY: 19000000, RESP: 1900000, LEAVE_PAY: 2200000, SI_EE: 1680000, SI_ER: 3570000, HI_EE: 315000, HI_ER: 630000, UI_EE: 210000, UI_ER: 210000, OA_OD_ER: 105000, PIT: 739500, NET_PAY: 20155500}
+      totals: {gross: 23100000, employeeInsurance: 2205000, employerInsurance: 4515000, taxableIncome: 23100000, assessable: 9895000, pit: 739500, net: 20155500}
+
+  - id: ERN-025
+    title: "Probation pay at 85% of the agreed salary"
+    refs:
+      - BLLĐ 2019 art. 26
+      - "[verify-legal] probation floor 85%"
+      - "[verify-legal] BRD 04 §5.1 rates 8/1.5/1 and 17/3/1/0.5, caps 20 x 2,340,000 and 20 x regional minimum"
+      - "[verify-legal] BRD 04 §5.3 7-bracket schedule, self 11,000,000, dependant 4,400,000"
+    tags: [PROBATION]
+    derivation: |
+      probation at 85% of 20,000,000 = 17,000,000 (BLLĐ 2019 art. 26); declared SI salary 17,000,000
+      gross = 17,000,000
+      SI salary (declared, never prorated) 17,000,000
+      SI: 17,000,000 x 8% = 1,360,000 (ee), x 17% = 2,890,000 (er)
+      HI: 17,000,000 x 1.5% = 255,000 (ee), x 3% = 510,000 (er)
+      UI: 17,000,000 x 1% = 170,000 (ee), x 1% = 170,000 (er)
+      OA_OD: 17,000,000 x 0.5% = 85,000 (er)
+      employee insurance 1,785,000, employer 3,655,000
+      assessable = 17,000,000 - 1,785,000 - 11,000,000 = 4,215,000; PIT = 4,215,000 x 5% = 210,750
+      net = 17,000,000 - 1,785,000 - 210,750 = 15,004,250
+    input:
+      salaries: [{basis: GROSS, base: 20000000, probationPct: 85, siSalary: 17000000}]
+    expect:
+      lines: {BASE_SALARY: 17000000, SI_EE: 1360000, SI_ER: 2890000, HI_EE: 255000, HI_ER: 510000, UI_EE: 170000, UI_ER: 170000, OA_OD_ER: 85000, PIT: 210750, NET_PAY: 15004250}
+      totals: {gross: 17000000, employeeInsurance: 1785000, employerInsurance: 3655000, taxableIncome: 17000000, assessable: 4215000, pit: 210750, net: 15004250}

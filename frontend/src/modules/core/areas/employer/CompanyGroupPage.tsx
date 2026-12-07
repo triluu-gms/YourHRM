@@ -8,7 +8,8 @@ import { formatDateTime } from '@/shared/format';
 import { CorePermissions as P } from '../../permissions';
 import type { CompanyGroup } from './api';
 import { useCompanyGroup, useUpdateCompanyGroup } from './queries';
-import { applyFieldErrors, blankToNull, UUID_PATTERN } from './formErrors';
+import { applyFieldErrors, blankToNull } from './formErrors';
+import { CompanyLogoField, TenantLogo } from './CompanyLogo';
 import { EMPLOYER_NS } from './i18n';
 
 const LOCALES = ['vi-VN', 'en-US'];
@@ -44,7 +45,7 @@ export function CompanyGroupPage() {
             { label: te('companyGroup.defaultLocale'), value: te(`companyGroup.locale.${group.defaultLocale}`, { defaultValue: group.defaultLocale }) },
             { label: te('companyGroup.timeZone'), value: group.timeZone },
             { label: te('companyGroup.currencyCode'), value: group.currencyCode },
-            { label: te('companyGroup.logo'), value: group.logoDocumentId ? <code>{group.logoDocumentId}</code> : null },
+            { label: te('companyGroup.logo'), value: group.logoDocumentId ? <TenantLogo /> : null },
             { label: te('companyGroup.updatedAt'), value: formatDateTime(group.updatedAt) },
             { label: t('field.version'), value: group.version },
           ]}
@@ -118,13 +119,8 @@ function CompanyGroupForm({ group, onClose }: { group: CompanyGroup; onClose: ()
         >
           <Input maxLength={3} style={{ width: 120, textTransform: 'uppercase' }} />
         </Form.Item>
-        <Form.Item
-          name="logoDocumentId"
-          label={te('companyGroup.logo')}
-          extra={te('companyGroup.logoHint')}
-          rules={[{ pattern: UUID_PATTERN, message: te('common.uuidInvalid') }]}
-        >
-          <Input placeholder={te('common.uuidHint')} style={{ fontFamily: 'monospace' }} />
+        <Form.Item name="logoDocumentId" label={te('companyGroup.logo')}>
+          <CompanyLogoField companyGroupId={group.id} />
         </Form.Item>
       </Form>
     </FormDrawer>

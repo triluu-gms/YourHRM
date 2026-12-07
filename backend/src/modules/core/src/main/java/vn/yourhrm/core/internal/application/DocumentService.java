@@ -307,13 +307,31 @@ public class DocumentService implements Documents, DocumentScanResults {
     public DownloadLink downloadLink(UUID documentId, Integer versionNo) {
         Row d = row(documentId, false);
         requireAccess(type(d.typeCode()).viewPermission(), d);
-        int no = versionNo == null ? d.currentVersionNo() : versionNo;
+        return link(d, versionNo == null ? d.currentVersionNo() : versionNo);
+    }
+
+    /**
+     * A signed URL of the current clean version of a PUBLIC document, without the owner-record check: for files every
+     * user of the tenant may see, such as the company logo shown in the app shell. The tenant still bounds it (RLS and
+     * the tenant prefix of the object key); a document of any other confidentiality is refused.
+     */
+    @Transactional(readOnly = true)
+    public DownloadLink publicLink(UUID documentId) {
+        Row d = row(documentId, false);
+        if (!"PUBLIC".equals(d.confidentiality())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "document-access-denied",
+                    "Only a PUBLIC document is served without an owner-record check");
+        }
+        return link(d, d.currentVersionNo());
+    }
+
+    private DownloadLink link(Row d, int no) {
         record V(String key, String fileName, String media, String scan) {
         }
         V v = jdbc.sql("""
                 select object_key, file_name, content_type, scan_status from core.document_version
                  where tenant_id = :t and document_id = :d and version_no = :no""")
-                .param("t", TenantContext.current().tenantId()).param("d", documentId).param("no", no)
+                .param("t", TenantContext.current().tenantId()).param("d", d.id()).param("no", no)
                 .query((rs, n) -> new V(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)))
                 .optional().orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, "document-not-ready",
                         "The document has no usable file yet (antivirus scan pending or failed)"));
@@ -330,7 +348,8 @@ public class DocumentService implements Documents, DocumentScanResults {
                 v.media(), LINK_TTL), expires, v.fileName());
     }
 
-    /** The bytes of a clean (or generated) version, for Core engines; no access check. */
+    /** The bytes of a clean (or generated) version, for Core engines and owning modules; no access check. */
+    @Override
     @Transactional(readOnly = true)
     public byte[] content(UUID documentId, int versionNo) {
         String key = jdbc.sql("""
@@ -340,6 +359,16 @@ public class DocumentService implements Documents, DocumentScanResults {
                 .query(String.class).optional()
                 .orElseThrow(() -> ApiException.conflict("document-not-ready", "No clean file " + documentId));
         return storage().get(TenantContext.current().tenantId(), key);
+    }
+
+    @Override
+    @Transactional
+    public DocumentView storeProduced(Upload u) {
+        DocumentTypeDefinition type = type(u.documentTypeCode());
+        String title = u.title() == null || u.title().isBlank() ? fileName(u.fileName()) : u.title().strip();
+        UUID id = storeGenerated(type, u.ownerEntityId(), u.legalEntityId(), u.subjectPersonId(), title, u.fileName(),
+                u.mediaType(), u.content(), null);
+        return find(id).orElseThrow();
     }
 
     /** Metadata of a document without the access check, for Core engines. */

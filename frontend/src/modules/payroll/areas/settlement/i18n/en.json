@@ -1,0 +1,124 @@
+{
+  "title": "Final settlements",
+  "subTitle": "Settle what is owed on termination – leave payout, notice, severance, deductions – before the legal deadline.",
+  "detailTitle": "Final settlement – {no}",
+  "empty": "No final settlements.",
+  "overdue": "Overdue",
+  "overdueHint": "The legal deadline ({date}) has passed.",
+  "cancelTitle": "Cancel the final settlement",
+  "cancelled": "Final settlement cancelled",
+  "field": {
+    "legalEntity": "Legal entity",
+    "employee": "Employee",
+    "employeeNo": "Employee",
+    "terminationDate": "Termination date",
+    "lastWorkingDate": "Last working day",
+    "deadline": "Deadline",
+    "reasonCode": "Reason code",
+    "separationType": "Separation type",
+    "initiatedBy": "Initiated by",
+    "noticeShortfallDays": "Notice shortfall (days)",
+    "paidAt": "Paid",
+    "severance": "Severance amount",
+    "severanceKind": "Allowance",
+    "serviceMonths": "Service months",
+    "paidServiceMonths": "Months already paid",
+    "uiMonthsExcluded": "Months covered by unemployment insurance",
+    "severanceYears": "Years counted",
+    "severanceBasis": "Basis (average salary)",
+    "item": "Item",
+    "kind": "Type",
+    "source": "Source",
+    "amount": "Amount",
+    "taxable": "Taxable",
+    "note": "Note"
+  },
+  "status": {
+    "OPEN": "Open",
+    "CALCULATED": "Calculated",
+    "SUBMITTED": "Submitted",
+    "APPROVED": "Approved",
+    "PAID": "Paid",
+    "CLOSED": "Closed",
+    "CANCELLED": "Cancelled"
+  },
+  "initiatedBy": {
+    "EMPLOYEE": "Employee",
+    "EMPLOYER": "Employer"
+  },
+  "kind": {
+    "EARNING": "Earning",
+    "DEDUCTION": "Deduction"
+  },
+  "source": {
+    "MANUAL": "Entered",
+    "LEAVE": "Leave balance",
+    "NOTICE": "Notice",
+    "SEVERANCE": "Severance"
+  },
+  "item": {
+    "LEAVE_PAYOUT": "Unused leave payout",
+    "LEAVE_RECOVERY": "Leave taken in advance",
+    "NOTICE_PAY": "Pay in lieu of notice",
+    "NOTICE_PENALTY": "Notice shortfall compensation",
+    "SEVERANCE_PAY": "Severance allowance",
+    "JOB_LOSS_PAY": "Job-loss allowance",
+    "SETTLEMENT_OTHER_EARNING": "Other earning",
+    "TRAINING_REFUND": "Training cost refund",
+    "SETTLEMENT_DAMAGE": "Damage compensation",
+    "SETTLEMENT_OTHER_DEDUCTION": "Other deduction"
+  },
+  "severanceKind": {
+    "SEVERANCE": "Severance allowance",
+    "JOB_LOSS": "Job-loss allowance",
+    "NONE": "None"
+  },
+  "periodKind": {
+    "WORKED": "Worked",
+    "RECOGNISED_PRIOR": "Recognised prior service",
+    "PAID_SEVERANCE": "Severance already paid",
+    "PAID_JOB_LOSS": "Job-loss allowance already paid",
+    "EXCLUDED": "Excluded"
+  },
+  "open": {
+    "button": "Open settlement",
+    "title": "Open a final settlement",
+    "hint": "Settlements usually open from the separation recorded in People; open one here only when needed.",
+    "employeeRequired": "Pick the employee",
+    "dateRequired": "Pick the termination date",
+    "shortfallHint": "Days of notice not given, if any."
+  },
+  "items": {
+    "cardTitle": "Items",
+    "empty": "No items yet: they are computed when the run calculates.",
+    "edit": "Edit entered items",
+    "title": "Entered items",
+    "hint": "Computed items (leave, notice, severance) stay; this list replaces the items entered by hand.",
+    "add": "Add item",
+    "remove": "Remove",
+    "codeRequired": "Pick an item",
+    "amountRequired": "Enter a positive amount"
+  },
+  "severance": {
+    "button": "Severance",
+    "title": "Severance / job-loss allowance",
+    "hint": "Leave the periods empty to recompute from the stored service periods.",
+    "recompute": "Recompute",
+    "recomputed": "Severance recomputed",
+    "addPeriod": "Add service period",
+    "rangeRequired": "Pick the dates"
+  },
+  "statement": {
+    "button": "Statement",
+    "title": "Settlement statement",
+    "language": "Language",
+    "generate": "Generate",
+    "generated": "Statement generated",
+    "label": "Statement",
+    "ready": "Generated ({language})"
+  },
+  "run": {
+    "create": "Create settlement run",
+    "open": "Open settlement run"
+  }
+}

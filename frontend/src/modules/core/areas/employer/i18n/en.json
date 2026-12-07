@@ -46,8 +46,8 @@
     "edit": "Edit profile",
     "name": "Company / group name",
     "nameRequired": "Company name is required.",
-    "logo": "Logo (document id)",
-    "logoHint": "The logo is uploaded in the Documents area.",
+    "logo": "Logo",
+    "logoHint": "PNG or JPEG image, at most {max}. It shows once the malware scan is done; Save to apply it.",
     "defaultLocale": "Default locale",
     "timeZone": "Time zone",
     "currencyCode": "Currency",
@@ -56,7 +56,16 @@
     "locale": {
       "vi-VN": "Vietnamese (vi-VN)",
       "en-US": "English (en-US)"
-    }
+    },
+    "noLogo": "No logo yet",
+    "uploadLogo": "Upload logo",
+    "replaceLogo": "Replace logo",
+    "removeLogo": "Remove logo",
+    "logoScanning": "Malware scan in progress",
+    "logoRejected": "File rejected by the malware scan",
+    "logoUnavailable": "Logo not available",
+    "logoWrongType": "The logo must be a PNG or JPEG image.",
+    "logoTooLarge": "The logo exceeds {max}."
   },
   "legalEntity": {
     "title": "Legal entities",
@@ -262,6 +271,7 @@
     "legal-parameters-unavailable": "The legal parameter service is unavailable.",
     "version-already-effective": "That version is already in effect; record a new change instead.",
     "cannot-remove-first-version": "The first version cannot be removed.",
-    "invalid-close-date": "A location cannot be closed on the first day of its history."
+    "invalid-close-date": "A location cannot be closed on the first day of its history.",
+    "invalid-logo-document": "The logo must be a logo file uploaded for this company profile."
   }
 }

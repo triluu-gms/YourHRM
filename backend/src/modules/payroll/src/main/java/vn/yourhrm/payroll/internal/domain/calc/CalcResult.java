@@ -11,15 +11,39 @@ import java.util.List;
  * @param segments  the segments the period was split into (BR-PAY-024)
  * @param lines     result lines in a stable order (segment, then pipeline order, then code)
  * @param grossedUp NET employee: the base salary found by the gross-up (null for GROSS)
+ * @param pit       the PIT withholding of the run (the row of {@code pay.pit_withholding}); null when the employment
+ *                  does not cover the period
+ * @param recoveries what the deduction step recovered of each loan, advance and deduction order and what it carries
+ *                   forward (BR-PAY-091..093); the run records them when it is approved
  */
 public record CalcResult(List<Segment> segments, List<Line> lines, Totals totals, GrossUp grossedUp,
-        List<Contribution> contributions, List<Exception> exceptions) {
+        List<Contribution> contributions, List<Exception> exceptions, Pit pit, List<Recovery> recoveries) {
 
     public CalcResult {
         segments = List.copyOf(segments);
         lines = List.copyOf(lines);
         contributions = contributions == null ? List.of() : List.copyOf(contributions);
         exceptions = List.copyOf(exceptions);
+        recoveries = recoveries == null ? List.of() : List.copyOf(recoveries);
+    }
+
+    public CalcResult(List<Segment> segments, List<Line> lines, Totals totals, GrossUp grossedUp,
+            List<Contribution> contributions, List<Exception> exceptions, Pit pit) {
+        this(segments, lines, totals, grossedUp, contributions, exceptions, pit, null);
+    }
+
+    /**
+     * The recovery of one loan, advance or deduction order in the period (US-PAY-089, US-PAY-091/092).
+     *
+     * @param ref       the {@link CalcInput.Deduction#ref} (loan or deduction-order id)
+     * @param source    LOAN or ORDER
+     * @param due       the amount due this period (carried part included; the whole balance on exit)
+     * @param recovered the amount deducted (a DEDUCTION line of {@code componentCode})
+     * @param carried   {@code due - recovered}, carried to the next run
+     * @param reason    why something is carried: CAP (damage-compensation cap) or NET_INSUFFICIENT; null when none
+     */
+    public record Recovery(String ref, String source, String orderType, String componentCode, BigDecimal due,
+            BigDecimal recovered, BigDecimal carried, String reason) {
     }
 
     /**
@@ -36,6 +60,35 @@ public record CalcResult(List<Segment> segments, List<Line> lines, Totals totals
      */
     public record Contribution(String type, String status, String reason, BigDecimal basis, BigDecimal cap,
             BigDecimal eeRatePct, BigDecimal erRatePct, BigDecimal employee, BigDecimal employer) {
+    }
+
+    /**
+     * The PIT withholding of one run (BR-PAY-050..054, 060, 062, 081; {@code pay.pit_withholding}). Amounts of this
+     * run unless stated; the assessable income and the month total are month-cumulative (BR-PAY-052).
+     *
+     * @param taxMonth           first day of the tax month
+     * @param residency          RESIDENT or NON_RESIDENT
+     * @param method             PROGRESSIVE, FLAT_10 (casual rate), FLAT_20 (non-resident rate) or NONE
+     * @param basis              why no tax or a flat rate: COMMITMENT (08/CK-TNCN), BELOW_THRESHOLD, OVERRIDE, or null
+     * @param familyApplied      the family deduction was applied (PIT-primary employment, resident, progressive)
+     * @param taxable            taxable income of this run
+     * @param exempt             PIT-exempt income of this run
+     * @param insurance          employee compulsory insurance of this run
+     * @param selfDeduction      self deduction of the month (once)
+     * @param dependants         dependants counted in the month
+     * @param dependantDeduction dependant deduction of the month
+     * @param otherDeductions    PIT-deductible deductions of this run (voluntary pension within its cap, charity)
+     * @param assessable         thu nhập tính thuế of the month so far (every run of the month)
+     * @param monthTotal         the PIT due on the month so far
+     * @param alreadyWithheld    PIT withheld by earlier runs of the month
+     * @param amount             PIT withheld by this run ({@code monthTotal - alreadyWithheld} for cumulative methods)
+     * @param borneByEmployer    PIT the employer bears on a NET package (BR-PAY-062)
+     */
+    public record Pit(LocalDate taxMonth, String residency, String method, String basis,
+            boolean familyApplied, BigDecimal taxable, BigDecimal exempt, BigDecimal insurance,
+            BigDecimal selfDeduction, int dependants, BigDecimal dependantDeduction, BigDecimal otherDeductions,
+            BigDecimal assessable, BigDecimal monthTotal, BigDecimal alreadyWithheld, BigDecimal amount,
+            BigDecimal borneByEmployer) {
     }
 
     /**

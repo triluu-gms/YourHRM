@@ -63,6 +63,8 @@ class PayrollKernelTest {
         m.put(PayrollLegalKeys.PIT_DEDUCTION_SELF, d("11000000"));
         m.put(PayrollLegalKeys.PIT_DEDUCTION_DEPENDANT, d("4400000"));
         m.put(PayrollLegalKeys.PIT_NON_RESIDENT_RATE, d("20"));
+        m.put(PayrollLegalKeys.PIT_CASUAL_RATE, d("10"));
+        m.put(PayrollLegalKeys.PIT_CASUAL_THRESHOLD, d("2000000"));
         m.put(PayrollLegalKeys.OT_MIN_MULTIPLIER_PCT, Map.of("OT-WD", d("150"), "OT-RD", d("200"),
                 "OT-PH", d("300")));
         m.put(PayrollLegalKeys.OT_NIGHT_PREMIUM_PCT, d("30"));
@@ -103,12 +105,16 @@ class PayrollKernelTest {
         boolean member;
         boolean kpcd;
         BigDecimal oaOd;
+        CalcInput.Pit pit;
         final List<SalaryTerms> salaries = new ArrayList<>();
         final List<AttendanceLine> attendance = new ArrayList<>();
         final List<VariableInput> inputs = new ArrayList<>();
         final Map<String, ComponentDef> components = new LinkedHashMap<>();
         final Map<String, Object> law = law();
         final Map<String, BigDecimal> ot = new HashMap<>();
+        final List<CalcInput.Deduction> deductions = new ArrayList<>();
+        List<String> deductionOrder;
+        RoundingRule netRounding;
 
         Case gross(String base, ContractAllowance... allowances) {
             salaries.add(new SalaryTerms(JAN1.minusYears(1), null, "GROSS", "MONTHLY", d(base), null, null, null,
@@ -138,7 +144,8 @@ class PayrollKernelTest {
             Employee e = new Employee(hire, end, residency, pitMethod, dependants, family, insured, region, Map.of(),
                     member, kpcd, oaOd);
             return PayrollKernel.calculate(new CalcInput(p, e, salaries, attendance, inputs, components,
-                    (key, asOf) -> Optional.ofNullable(law.get(key)), null, new Settings(ot)));
+                    (key, asOf) -> Optional.ofNullable(law.get(key)), null,
+                    new Settings(ot, deductionOrder, netRounding), pit, deductions));
         }
     }
 
@@ -183,6 +190,30 @@ class PayrollKernelTest {
         assertThat(amount(r, KernelCodes.NET_PAY)).isEqualByComparingTo("17460000");
         assertThat(r.segments()).hasSize(1);
         assertThat(r.exceptions()).isEmpty();
+    }
+
+    @Test
+    void netPayIsRoundedWithTheDifferenceAsALine() {
+        CalcResult plain = new Case().gross("20000777").run();
+        BigDecimal unrounded = plain.totals().net();
+        assertThat(unrounded.remainder(d("1000")).signum()).isNotZero();
+        assertThat(plain.lines()).noneMatch(l -> l.code().equals(KernelCodes.NET_ROUNDING));
+
+        for (String mode : List.of("HALF_UP", "DOWN", "UP")) {
+            Case c = new Case().gross("20000777");
+            c.netRounding = RoundingRule.of(mode, d("1000"));
+            CalcResult r = c.run();
+            BigDecimal paid = c.netRounding.apply(unrounded);
+            assertThat(r.totals().net()).isEqualByComparingTo(paid);
+            assertThat(amount(r, KernelCodes.NET_PAY)).isEqualByComparingTo(paid);
+            assertThat(amount(r, KernelCodes.NET_ROUNDING)).isEqualByComparingTo(paid.subtract(unrounded));
+            assertThat(r.lines()).filteredOn(l -> l.code().equals(KernelCodes.NET_PAY)).singleElement()
+                    .satisfies(l -> assertThat(l.amountUnrounded()).isEqualByComparingTo(unrounded));
+            // gross, insurance and PIT are untouched
+            assertThat(r.totals().pit()).isEqualByComparingTo(plain.totals().pit());
+            assertThat(r.totals().gross()).isEqualByComparingTo(plain.totals().gross());
+        }
+        assertThat(new Case().gross("20000777").run().totals().net().remainder(d("1000")).signum()).isNotZero();
     }
 
     @Test
@@ -267,10 +298,18 @@ class PayrollKernelTest {
         assertThat(wd.taxable()).isEqualByComparingTo("1000000");
         assertThat(wd.exempt()).isEqualByComparingTo("500000");
         Line rdn = r.lines().stream().filter(l -> "OT-RD-N".equals(l.detail())).findFirst().orElseThrow();
-        assertThat(rdn.amount()).isEqualByComparingTo("920000"); // (200% + 30%) x 4 h
-        assertThat(rdn.exempt()).isEqualByComparingTo("520000");
+        // ND 145/2020 art. 57: (200% + 30% + 20% x 200%) x 4 h (the 20% is on the rest-day pay)
+        assertThat(rdn.amount()).isEqualByComparingTo("1080000");
+        assertThat(rdn.exempt()).isEqualByComparingTo("680000");
         assertThat(amount(r, KernelCodes.NIGHT_PAY)).isEqualByComparingTo("240000");
         assertThat(r.totals().taxableIncome()).isEqualByComparingTo(d("16800000").add(d("1400000")));
+
+        // weekday night OT: 150% + 30% + 20% x 100% without day OT before, 20% x 150% after day OT
+        Case wdn = new Case().gross("16800000");
+        wdn.att("WORKED_DAYS", "21").att("OT_HOURS.OT-WD-N", "4");
+        wdn.attendance.add(new AttendanceLine(JAN1, JAN31, "OT_HOURS.OT-WD-N", d("2"), true));
+        Line n = wdn.run().lines().stream().filter(l -> "OT-WD-N".equals(l.detail())).findFirst().orElseThrow();
+        assertThat(n.amount()).isEqualByComparingTo("1220000"); // 4 h x 200% + 2 h x 210%
 
         Case company = new Case().gross("16800000");
         company.att("WORKED_DAYS", "21").att("OT_HOURS.OT-WD", "10");
@@ -342,6 +381,23 @@ class PayrollKernelTest {
     }
 
     @Test
+    void dailyAndHourlySalariesAreRatesPerStandardDayAndHour() {
+        Case daily = new Case();
+        daily.salaries.add(new SalaryTerms(JAN1.minusYears(1), null, "GROSS", "DAILY", d("300000"), null, null, null,
+                List.of()));
+        daily.att("WORKED_DAYS", "20").att("UNPAID_DAYS.PERSONAL", "1");
+        CalcResult rd = daily.run();
+        assertThat(amount(rd, KernelCodes.BASE_SALARY)).isEqualByComparingTo("6000000"); // 300,000 x 20
+        assertThat(amount(rd, "SI_EE")).isEqualByComparingTo("504000"); // 300,000 x 21 x 8%
+        Case hourly = new Case();
+        hourly.salaries.add(new SalaryTerms(JAN1.minusYears(1), null, "GROSS", "HOURLY", d("25000"), null, null,
+                null, List.of()));
+        CalcResult rh = hourly.run();
+        assertThat(amount(rh, KernelCodes.BASE_SALARY)).isEqualByComparingTo("4200000"); // 25,000 x 168
+        assertThat(has(rh, "below-minimum-wage")).isFalse();
+    }
+
+    @Test
     void formulaComponentsRunInDependencyOrder() {
         PayrollCatalog cat = new PayrollCatalog(Set.of("BASE_SALARY", "KPI", "KPI_TOP"), Map.of(), Set.of(),
                 Set.of("WORKED_DAYS"), k -> Optional.empty());
@@ -369,7 +425,7 @@ class PayrollKernelTest {
         assertThat(r.totals().pit()).isEqualByComparingTo("6000000");
         assertThat(r.totals().net()).isEqualByComparingTo("24000000");
         assertThat(r.lines().stream().filter(l -> l.code().equals(KernelCodes.PIT)).findFirst().orElseThrow()
-                .detail()).isEqualTo("NON_RESIDENT");
+                .detail()).isEqualTo("FLAT_20");
     }
 
     @Test

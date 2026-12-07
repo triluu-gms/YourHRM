@@ -12,7 +12,7 @@ Read the BRD row before you implement a BR. These one-liners are an index, not t
 ## 4.1 Person & employment
 | ID | Rule (one line) | MoSCoW | Phase |
 |---|---|---|---|
-| BR-PPL-001 | Exactly one Person per real individual per tenant, keyed by the 12-digit national ID (CCCD), or passport + nationality for foreigners. Check duplicates on create and import; merges are audited. | M | P1 |
+| BR-PPL-001 | Exactly one Person per real individual per tenant, keyed by the 12-digit national ID (CCCD), or passport + nationality for foreigners. Check duplicates on create and import; merges are audited. Every path that creates a new Person (hire wizard, API, import) requires the CCCD/CMND, or passport + nationality; tax code / SI number only warn and never replace it; no override (changed 2026-12-07, pending PO). | M | P1 |
 | BR-PPL-002 | A Person may have many Employments over time (rehire) and at the same time in different legal entities of the tenant. At most one active Employment per legal entity on any date. | M | P1 |
 | BR-PPL-003 | Every Employment has a legal entity, an employee no. (unique in the tenant, pattern set per LE), hire, original-hire and seniority dates, a status, a worker group and an employment type. Collaborators on service contracts are included. | M | P1 |
 | BR-PPL-004 | Concurrent employment: designate a date-effective primary employment for `PIT_FAMILY_DEDUCTION` only (exactly one per person per day). Insurance participation is per employment × type (SI/HI/UI/OA_OD), derived from `insurance.multi_contract_rule` [VL]. Never claim the same dependant or self-deduction twice. Emit OUT-36 / OUT-37. | M | P1 |

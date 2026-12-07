@@ -10,6 +10,7 @@ export const attendanceMenu: MenuEntry[] = [
     key: 'att-setup',
     labelKey: 'nav.att.setupGroup',
     icon: 'setting',
+    workspace: 'attendance',
     children: [
       { key: 'att-holiday-calendars', labelKey: 'nav.att.holidayCalendars', path: '/attendance/holiday-calendars', permissions: [P.HOLIDAY_CALENDAR_VIEW] },
       { key: 'att-shifts', labelKey: 'nav.att.shifts', path: '/attendance/shifts', permissions: [P.SCHEDULE_CONFIG_VIEW] },
@@ -25,6 +26,7 @@ export const attendanceMenu: MenuEntry[] = [
     key: 'att-time',
     labelKey: 'nav.att.timeGroup',
     icon: 'clock',
+    workspace: 'attendance',
     children: [
       { key: 'att-schedule-assignments', labelKey: 'nav.att.scheduleAssignments', path: '/attendance/schedule-assignments', permissions: [P.SCHEDULE_ASSIGNMENT_VIEW] },
       { key: 'att-unscheduled', labelKey: 'nav.att.unscheduled', path: '/attendance/unscheduled-employees', permissions: [P.SCHEDULE_ASSIGNMENT_VIEW] },
@@ -38,6 +40,7 @@ export const attendanceMenu: MenuEntry[] = [
     key: 'att-leave',
     labelKey: 'nav.att.leaveGroup',
     icon: 'calendar',
+    workspace: 'attendance',
     children: [
       { key: 'att-leave-requests', labelKey: 'nav.att.leaveRequests', path: '/attendance/leave-requests', permissions: [P.LEAVE_REQUEST_VIEW] },
       { key: 'att-leave-balances', labelKey: 'nav.att.leaveBalances', path: '/attendance/leave-balances', permissions: [P.LEAVE_BALANCE_VIEW] },
@@ -48,6 +51,7 @@ export const attendanceMenu: MenuEntry[] = [
     key: 'att-overtime',
     labelKey: 'nav.att.overtimeGroup',
     icon: 'thunderbolt',
+    workspace: 'attendance',
     children: [
       { key: 'att-overtime-requests', labelKey: 'nav.att.overtimeRequests', path: '/attendance/overtime-requests', permissions: [P.OVERTIME_VIEW] },
       { key: 'att-overtime-caps', labelKey: 'nav.att.overtimeCaps', path: '/attendance/overtime-caps', permissions: [P.OVERTIME_VIEW] },
@@ -57,6 +61,7 @@ export const attendanceMenu: MenuEntry[] = [
     key: 'att-periods',
     labelKey: 'nav.att.periodsGroup',
     icon: 'lock',
+    workspace: 'attendance',
     children: [
       { key: 'att-attendance-periods', labelKey: 'nav.att.periods', path: '/attendance/periods', permissions: [P.PERIOD_VIEW] },
       { key: 'att-result-imports', labelKey: 'nav.att.resultImports', path: '/attendance/result-imports', permissions: [P.RESULT_IMPORT] },
@@ -66,6 +71,7 @@ export const attendanceMenu: MenuEntry[] = [
     key: 'att-reports',
     labelKey: 'nav.att.reportsGroup',
     icon: 'chart',
+    workspace: 'attendance',
     children: [
       { key: 'att-reports-index', labelKey: 'nav.att.reports', path: '/attendance/reports', permissions: [P.TIMESHEET_VIEW, P.OVERTIME_VIEW, P.LEAVE_BALANCE_VIEW, P.PERIOD_VIEW] },
       { key: 'att-integration-inbox', labelKey: 'nav.att.integrationInbox', path: '/attendance/integration-inbox', permissions: [P.INTEGRATION_VIEW] },
@@ -75,7 +81,8 @@ export const attendanceMenu: MenuEntry[] = [
   {
     key: 'att-ess',
     labelKey: 'nav.att.essGroup',
-    icon: 'user',
+    icon: 'clock',
+    workspace: 'me',
     children: [
       { key: 'att-me-timesheet', labelKey: 'nav.att.myTimesheet', path: '/attendance/me/timesheet', permissions: [P.ESS_VIEW] },
       { key: 'att-me-schedule', labelKey: 'nav.att.mySchedule', path: '/attendance/me/schedule', permissions: [P.ESS_VIEW] },

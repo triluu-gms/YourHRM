@@ -1,10 +1,11 @@
 import type { Me } from '@/shared/auth';
 import { AttendancePermissions } from '@/modules/time-attendance/permissions';
+import { PayrollPermissions } from '@/modules/payroll/permissions';
 
 export const TENANT_ID = '018f0000-0000-7000-8000-000000000001';
 export const USER_ID = '018f0000-0000-7000-8000-000000000002';
 
-/** A tenant admin holding every Core, People and T&A permission tenant-wide. */
+/** A tenant admin holding every Core, People, T&A and Payroll permission tenant-wide. */
 export const meFixture: Me = {
   user: { id: USER_ID, login: 'admin', email: 'admin@example.test', status: 'ACTIVE', employmentId: null, identityId: null },
   tenant: { id: TENANT_ID, slug: 'demo', name: 'Demo Company', state: 'ACTIVE', defaultLocale: 'vi-VN', timeZone: 'Asia/Ho_Chi_Minh' },
@@ -53,6 +54,8 @@ export const meFixture: Me = {
     'hr.dsr.execute', 'hr.ess.view', 'hr.ess.request',
     // Time & Attendance (backend AttendancePermissions)
     ...Object.values(AttendancePermissions),
+    // Payroll (backend PayrollPermissions)
+    ...Object.values(PayrollPermissions),
   ].map((code) => ({ code, scopes: [{ scopeType: 'TENANT' as const, scopeIds: [], includeSubtree: true, fieldMaskLevel: 'NONE' }] })),
 };
 

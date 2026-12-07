@@ -1,0 +1,48 @@
+{
+  "title": "Truy lĩnh / truy thu",
+  "subTitle": "Các kỳ đã chi cần tính lại sau một thay đổi muộn; phần chênh lệch được trả hoặc thu lại ở bảng lương thường kỳ hoặc quyết toán nghỉ việc kế tiếp.",
+  "field": {
+    "legalEntity": "Pháp nhân",
+    "allLegalEntities": "Tất cả pháp nhân",
+    "employment": "Hồ sơ làm việc",
+    "originMonth": "Tháng gốc",
+    "causes": "Nguyên nhân",
+    "targetRun": "Trả ở",
+    "openRun": "Mở bảng lương",
+    "detectedAt": "Phát hiện lúc",
+    "note": "Ghi chú",
+    "component": "Khoản lương",
+    "original": "Ban đầu",
+    "recalculated": "Tính lại",
+    "delta": "Chênh lệch",
+    "taxableDelta": "Chênh lệch chịu thuế"
+  },
+  "status": {
+    "DETECTED": "Chờ xử lý",
+    "INCLUDED": "Đã vào bảng lương",
+    "PAID": "Đã chi",
+    "CANCELLED": "Đã hủy"
+  },
+  "cause": {
+    "ATTENDANCE": "Thay đổi chấm công",
+    "LEGAL_PACK": "Thay đổi tham số pháp lý",
+    "PRIMARY_EMPLOYMENT": "Đổi nơi làm việc chính",
+    "SALARY": "Thay đổi lương",
+    "INPUT": "Thay đổi dữ liệu biến động"
+  },
+  "cases": {
+    "tab": "Danh sách",
+    "empty": "Không có trường hợp truy lĩnh.",
+    "detect": "Quét ngay",
+    "detected": "{count, plural, =0 {Không có trường hợp mới} other {# trường hợp mới}}",
+    "cancelTitle": "Hủy truy lĩnh tháng {month}",
+    "cancelHint": "Kỳ này sẽ không được tính lại. Thay đổi mới có thể phát hiện lại.",
+    "cancelled": "Đã hủy trường hợp truy lĩnh"
+  },
+  "report": {
+    "tab": "Báo cáo",
+    "months": "Các tháng gốc",
+    "empty": "Không có chênh lệch truy lĩnh trong kỳ.",
+    "total": "Tổng chênh lệch: {amount}"
+  }
+}

@@ -16,6 +16,7 @@ import vn.yourhrm.people.api.ContractEvents.ContractChanged;
 import vn.yourhrm.people.api.EmploymentEvents.EmployeeHired;
 import vn.yourhrm.people.api.EmploymentEvents.HireCancelled;
 import vn.yourhrm.people.api.EmploymentEvents.InsuranceParticipationChanged;
+import vn.yourhrm.people.api.AssignmentEvents.TemporaryTransferChanged;
 import vn.yourhrm.people.api.EmploymentEvents.PrimaryEmploymentChanged;
 import vn.yourhrm.people.api.FamilyEvents;
 import vn.yourhrm.people.api.FamilyEvents.DependantChanged;
@@ -35,7 +36,7 @@ import vn.yourhrm.people.api.SeparationEvents.TerminationCancelled;
  * <ul>
  * <li>{@code EmployeeHired} (preview = PRE_HIRE), {@code HireCancelled}, {@code EmployeeTerminated},
  * {@code TerminationCancelled}: the profile and its status / end date;</li>
- * <li>{@code ContractChanged}: the current contract type; {@code PersonalDataChanged}: tax residency;
+ * <li>{@code ContractChanged}: the current contract type; {@code PersonalDataChanged}: tax residency and stays in Vietnam;
  * {@code PrimaryEmploymentChanged}: the dated purposes ({@code PIT_FAMILY_DEDUCTION});</li>
  * <li>{@code SalaryChanged}: one {@code ext_hr_salary} row per salary-record version; a CORRECTION supersedes the
  * version it replaces (kept for as-known reads), a CHANGE closes the previous version;</li>
@@ -64,7 +65,7 @@ class PeopleListener {
         receive(e, id -> {
             store.upsertHire(new Hire(e.employmentId(), e.personId(), e.legalEntityId(), e.orgUnitId(),
                     e.employeeNo(), e.fullName(), e.preview() ? "PRE_HIRE" : "ACTIVE", e.hireDate(),
-                    e.workerCategoryCode()), id);
+                    e.workerCategoryCode(), e.employeeCategoryCode(), e.locationId()), id);
             return true;
         });
     }
@@ -86,14 +87,59 @@ class PeopleListener {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     void on(ContractChanged e) {
-        receive(e, id -> e.contractTypeCode() != null
-                && store.setContractType(e.employmentId(), e.contractTypeCode(), id));
+        receive(e, id -> {
+            boolean applied = false;
+            // US-PAY-053: suspensions stop the pay and the SI of their days
+            if ("SUSPENDED".equals(e.subtype())) {
+                java.util.UUID source = e.suspensionId() != null ? e.suspensionId() : id;
+                store.upsertInterruption(new ProjectionStore.Interruption(source, e.employmentId(), "SUSPENSION",
+                        e.effectiveDate(), e.suspendedUntil(), null, null, false), e.suspensionReasonCode(), id);
+                applied = true;
+            } else if ("RESUMED".equals(e.subtype())) {
+                applied = store.endInterruption(e.suspensionId(), e.employmentId(), "SUSPENSION",
+                        e.effectiveDate().minusDays(1), id) != null;
+            }
+            if (e.contractTypeCode() != null) {
+                applied |= store.setContract(e.employmentId(), e.contractTypeCode(), e.startDate(), e.endDate(), id);
+            }
+            return applied;
+        });
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    void on(TemporaryTransferChanged e) {
+        receive(e, id -> switch (e.status()) {
+            case "STARTED" -> {
+                var w = e.wageProtection();
+                store.upsertInterruption(new ProjectionStore.Interruption(e.assignmentId(), e.employmentId(),
+                        "TEMP_TRANSFER", e.startDate(), e.endDate(), w == null ? null : w.previousWageWorkingDays(),
+                        w == null ? null : w.newWageMinPctOfPrevious(), w != null && w.notBelowRegionalMinimum()),
+                        null, id);
+                yield true;
+            }
+            case "ENDED" -> store.endInterruption(e.assignmentId(), e.employmentId(), "TEMP_TRANSFER",
+                    e.effectiveDate().minusDays(1), id) != null;
+            case "CANCELLED" -> store.deleteInterruption(e.assignmentId());
+            default -> false;
+        });
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     void on(PersonalDataChanged e) {
-        receive(e, id -> e.taxResidency() != null && e.taxResidency().status() != null
-                && store.setResidency(e.personId(), e.taxResidency().status(), e.taxResidency().validFrom(), id) > 0);
+        receive(e, id -> {
+            boolean applied = false;
+            if (e.presencePeriod() != null && e.presencePeriod().presencePeriodId() != null
+                    && e.presencePeriod().entryDate() != null) {
+                store.upsertPresence(e.presencePeriod().presencePeriodId(), e.personId(),
+                        e.presencePeriod().entryDate(), e.presencePeriod().exitDate(), id);
+                applied = true;
+            }
+            if (e.taxResidency() != null && e.taxResidency().status() != null) {
+                applied |= store.setResidency(e.personId(), e.taxResidency().status(), e.taxResidency().validFrom(),
+                        id) > 0;
+            }
+            return applied;
+        });
     }
 
     /**
@@ -152,7 +198,7 @@ class PeopleListener {
                 store.endDependantClaim(e.previousDependantId(), e.fromMonth().minusMonths(1));
             }
             store.upsertDependantClaim(e.dependantId(), e.employmentId(), e.personId(), e.fromMonth(), e.toMonth(),
-                    e.reasonCode(), id);
+                    e.reasonCode(), e.relationshipCode(), id);
             return true;
         });
     }
@@ -170,10 +216,19 @@ class PeopleListener {
             String status = e.participating() ? "PARTICIPATING"
                     : e.exemptionReasonCode() != null ? "EXEMPT" : "NOT_ELIGIBLE";
             store.upsertParticipation(new Participation(e.participationId(), e.employmentId(), e.personId(),
-                    e.insuranceType(), status, e.exemptionReasonCode(), e.validFrom(), e.validTo()), id);
+                    e.insuranceType(), status, e.exemptionReasonCode(), e.validFrom(), e.validTo(), basisRule(e.basisRule())),
+                    id);
             return true;
         });
     }
+
+    /** US-PAY-062: People's multi-contract basis rule; an unknown value is not stored. */
+    static String basisRule(String rule) {
+        return rule != null && BASIS_RULES.contains(rule) ? rule : null;
+    }
+
+    private static final java.util.Set<String> BASIS_RULES = java.util.Set.of("FIRST_CONTRACT", "HIGHEST_SALARY",
+            "EACH_EMPLOYER");
 
     private static List<Map<String, Object>> allowances(List<Allowance> list) {
         if (list == null) {

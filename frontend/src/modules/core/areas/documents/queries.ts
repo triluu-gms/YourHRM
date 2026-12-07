@@ -1,9 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ISODate, UUID } from '@/shared/api';
 import {
+  currentVersion,
   documentTemplatesApi,
   documentsApi,
+  isDownloadable,
   isScanPending,
+  type DocumentView,
   type CreateTemplateRequest,
   type OutputFormat,
   type TemplateView,
@@ -14,6 +17,9 @@ export const documentKeys = {
   templates: ['core', 'document-templates'] as const,
   definitions: ['core', 'document-template-definitions'] as const,
   types: ['core', 'document-types'] as const,
+  byId: (documentId: UUID) => ['core', 'documents', 'id', documentId] as const,
+  link: (documentId: UUID, versionNo: number) =>
+    ['core', 'documents', 'link', documentId, versionNo] as const,
   byOwner: (ownerEntityType: string, ownerEntityId: UUID) =>
     ['core', 'documents', ownerEntityType, ownerEntityId] as const,
 };
@@ -35,6 +41,39 @@ export function useDocumentsOf(ownerEntityType: string, ownerEntityId: UUID | un
     queryFn: () => documentsApi.byOwner(ownerEntityType, ownerEntityId!),
     enabled: !!ownerEntityType && !!ownerEntityId,
     refetchInterval: (query) => (query.state.data && isScanPending(query.state.data) ? 5_000 : false),
+  });
+}
+
+/** One document by id; refreshes by itself while its scan is pending, like {@link useDocumentsOf}. */
+export function useDocument(documentId: UUID | null | undefined) {
+  return useQuery({
+    queryKey: documentKeys.byId(documentId ?? ''),
+    queryFn: () => documentsApi.get(documentId!),
+    enabled: !!documentId,
+    refetchInterval: (query) => (query.state.data && isScanPending([query.state.data]) ? 5_000 : false),
+  });
+}
+
+/**
+ * A signed URL of the current version, to show a picture inline (a logo). Only for clean files, and only for types
+ * whose downloads are not audited: every fetch of a CONFIDENTIAL / RESTRICTED file is an audit event, so those are
+ * opened on demand with {@link useDownloadLink}. The URL lives 15 minutes, so it is fetched again after 10.
+ */
+export function useInlineFileUrl(document: DocumentView | undefined) {
+  const version = document && currentVersion(document);
+  const usable =
+    !!document &&
+    !!version &&
+    document.currentVersionNo > 0 &&
+    isDownloadable(version) &&
+    (document.confidentiality === 'PUBLIC' || document.confidentiality === 'INTERNAL');
+  return useQuery({
+    queryKey: documentKeys.link(document?.id ?? '', document?.currentVersionNo ?? 0),
+    queryFn: () => documentsApi.downloadLink(document!.id),
+    enabled: usable,
+    staleTime: 10 * 60_000,
+    refetchInterval: 10 * 60_000,
+    retry: false,
   });
 }
 

@@ -43,6 +43,8 @@ import vn.yourhrm.payroll.internal.domain.formula.EmployeeAttribute;
 import vn.yourhrm.payroll.internal.domain.formula.PayrollFunctions;
 import vn.yourhrm.payroll.internal.domain.lookup.LookupRow;
 import vn.yourhrm.payroll.internal.domain.paygroup.StdDayMethod;
+import vn.yourhrm.payroll.internal.domain.pit.ContractTerms;
+import vn.yourhrm.payroll.internal.domain.run.RunSnapshot;
 import vn.yourhrm.payroll.internal.infra.component.ComponentStore;
 import vn.yourhrm.payroll.internal.infra.component.ComponentStore.ComponentRow;
 import vn.yourhrm.payroll.internal.infra.component.ComponentStore.VersionRow;
@@ -53,6 +55,7 @@ import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore.SalaryVersion;
 import vn.yourhrm.payroll.internal.infra.input.VariableInputStore;
 import vn.yourhrm.payroll.internal.infra.lookup.LookupStore;
 import vn.yourhrm.payroll.internal.infra.paygroup.PayGroupStore.PeriodRow;
+import vn.yourhrm.payroll.internal.infra.pit.PitStore;
 import vn.yourhrm.people.api.EmployeeDirectory;
 import vn.yourhrm.people.api.EmployeeDirectory.EmployeeSnapshot;
 import vn.yourhrm.shared.common.legal.LegalParameters;
@@ -79,7 +82,44 @@ public class CalcInputAssembler {
 
     /** An assembled input and what it was built from. */
     public record Assembled(CalcInput input, UUID legalEntityId, UUID attResultId, Integer attResultVersion,
-            List<UUID> salaryRecordIds, List<String> notes) {
+            List<UUID> salaryRecordIds, List<String> notes, Map<String, RunSnapshot.FormulaRef> formulas,
+            List<UUID> variableInputIds, boolean insuranceKnown) {
+    }
+
+    /**
+     * What a payroll run reads (US-PAY-027/029): the variable inputs of its run type, whether only those are paid
+     * (off-cycle, bonus and correction runs: no salary, no attendance, no insurance), and the attendance version the
+     * run pinned for an employment ({@code null} function = the current one; a {@code null} result = none).
+     */
+    public record RunScope(String inputRunType, boolean inputsOnly,
+            java.util.function.Function<UUID, ProjectionStore.AttResult> attendance, Set<String> enabledComponents) {
+
+        public static final RunScope SIMULATION = new RunScope("REGULAR", false, null);
+
+        public RunScope(String inputRunType, boolean inputsOnly,
+                java.util.function.Function<UUID, ProjectionStore.AttResult> attendance) {
+            this(inputRunType, inputsOnly, attendance, null);
+        }
+
+        /** US-PAY-084 (P14-01): an inputs-only run that calculates the components it enables. */
+        boolean enables() {
+            return inputsOnly && enabledComponents != null && !enabledComponents.isEmpty();
+        }
+    }
+
+    /**
+     * How the run places its PIT (BR-PAY-052): the tax month is the pay date's month (PAYMENT_MONTH, default) or the
+     * period month (ACCRUAL_MONTH); {@code runId} is left out of the month-cumulative base of earlier runs.
+     */
+    public record PitOptions(String monthMode, UUID runId) {
+
+        public static final PitOptions SIMULATION = new PitOptions("PAYMENT_MONTH", null);
+
+        LocalDate taxMonth(PeriodRow period) {
+            LocalDate m = "ACCRUAL_MONTH".equals(monthMode) || period.payDate() == null ? period.periodMonth()
+                    : period.payDate();
+            return (m == null ? period.periodEnd() : m).withDayOfMonth(1);
+        }
     }
 
     /** What-if values of a simulation; null members keep the projected data. */
@@ -103,6 +143,8 @@ public class CalcInputAssembler {
     private final ObjectProvider<Settings> settings;
     private final ObjectProvider<LegalEntityProfiles> profiles;
     private final vn.yourhrm.payroll.internal.application.compensation.CompensationCatalogueService scales;
+    private final PitStore pit;
+    private final vn.yourhrm.payroll.internal.application.loan.RecoverySource recoveries;
 
     CalcInputAssembler(ProjectionStore projections, VariableInputStore inputs, ComponentStore components,
             FormulaStore formulas, CompiledFormulaCache compiled, PayrollCatalogService catalogs, LookupStore lookups,
@@ -111,7 +153,9 @@ public class CalcInputAssembler {
             ObjectProvider<MinWageRegions> regions, ObjectProvider<EmployeeDirectory> directory,
             ObjectProvider<Settings> settings,
             vn.yourhrm.payroll.internal.application.compensation.CompensationCatalogueService scales,
-            ObjectProvider<LegalEntityProfiles> profiles) {
+            ObjectProvider<LegalEntityProfiles> profiles, PitStore pit,
+            vn.yourhrm.payroll.internal.application.loan.RecoverySource recoveries) {
+        this.recoveries = recoveries;
         this.projections = projections;
         this.inputs = inputs;
         this.components = components;
@@ -128,9 +172,20 @@ public class CalcInputAssembler {
         this.settings = settings;
         this.scales = scales;
         this.profiles = profiles;
+        this.pit = pit;
     }
 
     public Assembled assemble(ProfileRow profile, PeriodRow period, Overrides overrides) {
+        return assemble(profile, period, overrides, PitOptions.SIMULATION);
+    }
+
+    public Assembled assemble(ProfileRow profile, PeriodRow period, Overrides overrides, PitOptions pitOptions) {
+        return assemble(profile, period, overrides, pitOptions, RunScope.SIMULATION);
+    }
+
+    public Assembled assemble(ProfileRow profile, PeriodRow period, Overrides overrides, PitOptions pitOptions,
+            RunScope runScope) {
+        RunScope scope = runScope == null ? RunScope.SIMULATION : runScope;
         List<String> notes = new ArrayList<>();
         LocalDate start = period.periodStart();
         LocalDate end = period.periodEnd();
@@ -140,7 +195,17 @@ public class CalcInputAssembler {
         // salary versions
         List<SalaryTerms> salaries;
         List<UUID> salaryIds = new ArrayList<>();
-        if (overrides != null && overrides.salaries() != null) {
+        // the agreed salary formulas of an off-cycle run read (EMP("AGREED_SALARY"), P14-01); never paid there
+        List<SalaryTerms> agreed = new ArrayList<>();
+        if (scope.inputsOnly()) {
+            salaries = new ArrayList<>();
+            if (scope.enables()) {
+                for (SalaryVersion v : projections.salaries(emp, start, end)) {
+                    salaryIds.add(v.salaryRecordId());
+                    agreed.add(terms(v));
+                }
+            }
+        } else if (overrides != null && overrides.salaries() != null) {
             salaries = overrides.salaries();
             notes.add("salary-overridden");
         } else {
@@ -157,11 +222,19 @@ public class CalcInputAssembler {
         Integer resultVersion = null;
         BigDecimal attStdDays = null;
         BigDecimal attStdHours = null;
-        if (overrides != null && overrides.attendance() != null) {
+        if (scope.inputsOnly()) {
+            notes.add("inputs-only-run: no attendance");
+        } else if (overrides != null && overrides.attendance() != null) {
             att.addAll(overrides.attendance());
             notes.add("attendance-overridden");
         } else if (overrides == null || !overrides.ignoreTimesheet()) {
-            List<ProjectionStore.AttResult> current = projections.currentAttResults(period.payGroupId(), start, emp);
+            List<ProjectionStore.AttResult> current;
+            if (scope.attendance() != null) {
+                ProjectionStore.AttResult pinned = scope.attendance().apply(emp);
+                current = pinned == null ? List.of() : List.of(pinned);
+            } else {
+                current = projections.currentAttResults(period.payGroupId(), start, emp);
+            }
             AttendanceResults api = attendanceResults.getIfAvailable();
             if (!current.isEmpty() && api != null) {
                 ProjectionStore.AttResult r = current.getFirst();
@@ -206,7 +279,10 @@ public class CalcInputAssembler {
         // employee facts
         Set<String> insured = new LinkedHashSet<>();
         List<ProjectionStore.Participation> parts = projections.participations(emp, start, end);
-        if (parts.isEmpty()) {
+        boolean insuranceKnown = !parts.isEmpty();
+        if (scope.inputsOnly()) {
+            notes.add("inputs-only-run: no compulsory insurance");
+        } else if (parts.isEmpty()) {
             insured.addAll(DEFAULT_INSURED);
             notes.add("insurance-participation-unknown: SI, HI, UI and OA_OD assumed");
         } else {
@@ -217,29 +293,69 @@ public class CalcInputAssembler {
         if (profile.taxResidency() == null) {
             notes.add("tax-residency-unknown: RESIDENT assumed");
         }
-        boolean family = familyDeduction(profile, end);
-        int dependants = projections.dependantCount(emp, end);
+        PitOptions po = pitOptions == null ? PitOptions.SIMULATION : pitOptions;
+        LocalDate taxMonth = po.taxMonth(period);
+        LocalDate taxMonthEnd = taxMonth.plusMonths(1).minusDays(1);
+        if (profile.taxResidencyFrom() != null && profile.taxResidencyFrom().isAfter(taxMonthEnd)) {
+            notes.add("tax-residency-changed-later: the current status from " + profile.taxResidencyFrom()
+                    + " is used");
+        }
+        boolean family = familyDeduction(profile, taxMonthEnd);
+        // US-PAY-073: dependants whose registration covers the tax month
+        int dependants = projections.dependantCount(emp, taxMonth);
         Optional<EmployeeSnapshot> snap = snapshot(emp, end);
         UUID location = snap.map(EmployeeSnapshot::primaryAssignment).map(a -> a.locationId()).orElse(null);
         String region = region(le, location, end);
-        Map<EmployeeAttribute, Object> attrs = attributes(profile, salaries, snap, dependants, residency);
+        Map<EmployeeAttribute, Object> attrs = attributes(profile, agreed.isEmpty() ? salaries : agreed, snap,
+                dependants, residency);
 
         BigDecimal oaOd = profiles.getIfAvailable() == null ? null : profiles.getIfAvailable().asOf(le, end)
                 .map(LegalEntityProfiles.Profile::oaOdRate).map(r -> r.movePointRight(2)).orElse(null);
         CalcInput.Employee employee = new CalcInput.Employee(profile.hireDate(), profile.endDate(), residency, null,
-                dependants, family, insured, region, attrs, profile.tradeUnionMember(), kpcd(le, end), oaOd);
+                dependants, family, insured, region, attrs, profile.tradeUnionMember() && !scope.inputsOnly(),
+                !scope.inputsOnly() && kpcd(le, end), oaOd);
+        CalcInput.Pit pitContext = pitContext(profile, snap, taxMonth, taxMonthEnd, po, notes);
 
         // components: the catalogue in force, the resolved structure, the contract allowances and inputs
+        Map<String, RunSnapshot.FormulaRef> formulaRefs = new HashMap<>();
         Map<String, ComponentDef> defs = components(criteria(profile, snap, period.payGroupId()), salaries, start,
-                end, notes);
+                end, notes, formulaRefs);
 
         // variable inputs
         List<VariableInput> vis = new ArrayList<>();
+        List<UUID> inputIds = new ArrayList<>();
         if (overrides != null && overrides.inputs() != null) {
             vis.addAll(overrides.inputs());
         }
-        for (VariableInputStore.ActiveInput a : inputs.active(period.id(), emp)) {
+        for (VariableInputStore.ActiveInput a : inputs.active(period.id(), emp, scope.inputRunType())) {
+            if (scope.enables() && !scope.enabledComponents().contains(a.componentCode())) {
+                notes.add("input-not-enabled: " + a.componentCode() + " is left for another run");
+                continue;
+            }
             vis.add(new VariableInput(a.componentCode(), a.value(), a.effectiveDate()));
+            inputIds.add(a.id());
+        }
+        if (scope.enables()) {
+            // US-PAY-084: the enabled components are calculated (formula / amount) like structure lines
+            Set<String> paid = new HashSet<>(scope.enabledComponents());
+            vis.forEach(v -> paid.add(v.componentCode()));
+            defs.keySet().retainAll(paid);
+            formulaRefs.keySet().retainAll(paid);
+            for (String code : scope.enabledComponents()) {
+                ComponentDef d = defs.get(code);
+                if (d == null) {
+                    notes.add("enabled-component-not-in-force: " + code);
+                } else if (!d.inStructure()) {
+                    defs.put(code, new ComponentDef(d.code(), d.name(), d.type(), d.method(), d.defaultAmount(),
+                            d.formula(), d.flags(), d.rounding(), d.calcOrder(), d.contractAllowance(), true));
+                }
+            }
+        } else if (scope.inputsOnly()) {
+            // only the components the run pays: formulas and fixed amounts of the structure are regular pay
+            Set<String> paid = new HashSet<>();
+            vis.forEach(v -> paid.add(v.componentCode()));
+            defs.keySet().retainAll(paid);
+            formulaRefs.keySet().retainAll(paid);
         }
 
         // legal values and their changes inside the period
@@ -256,16 +372,117 @@ public class CalcInputAssembler {
                 keys.add(d.flags().pit().capParamKey());
             }
         });
+        // loans, advances and deduction orders (BR-PAY-091..093)
+        List<CalcInput.Deduction> deductions = recoveries.deductions(emp,
+                period.periodMonth() == null ? start : period.periodMonth());
+        if (deductions.stream().anyMatch(d -> "DAMAGE_COMPENSATION".equals(d.orderType()))) {
+            keys.add(PayrollLegalKeys.DEDUCTION_DAMAGE_CAP_PCT);
+        }
         List<LocalDate> changes = changes(legal, keys, start, end);
 
         Map<String, BigDecimal> ot = otMultipliers(le, end);
         CalcInput.Period p = new CalcInput.Period(start, end, stdDays, stdHours, wd::isWorkingDay, changes);
         CalcInput in = new CalcInput(p, employee, salaries, att, vis, defs, legal, lookupSource(),
-                new CalcInput.Settings(ot));
-        return new Assembled(in, le, resultId, resultVersion, salaryIds, notes);
+                new CalcInput.Settings(ot, deductionOrder(le, end), netPayRounding(le, end)), pitContext,
+                deductions);
+        if (!scope.inputsOnly()) {
+            List<CalcInput.Interruption> interruptions = interruptions(le, emp, start, end, notes);
+            if (!interruptions.isEmpty()) {
+                in = in.withInterruptions(interruptions);
+            }
+        }
+        return new Assembled(in, le, resultId, resultVersion, salaryIds, notes, formulaRefs, inputIds,
+                insuranceKnown);
     }
 
     // ------------------------------------------------------------------------------------------ parts
+
+    static final String TRANSFER_PREVIOUS_WAGE_DAYS = "assignment.temp_transfer.previous_wage_working_days";
+    static final String TRANSFER_WAGE_FLOOR_PCT = "assignment.temp_transfer.wage_floor_pct";
+
+    /**
+     * US-PAY-053 (decision P14-06): the suspensions and temporary transfers of the period; a transfer carries the wage
+     * before it and the last day paid at that wage (its first N working days of the legal entity). The protection
+     * values come with People's event, else from the legal parameters People reads [verify-legal].
+     */
+    private List<CalcInput.Interruption> interruptions(UUID le, UUID emp, LocalDate start, LocalDate end,
+            List<String> notes) {
+        List<CalcInput.Interruption> out = new ArrayList<>();
+        for (ProjectionStore.Interruption i : projections.interruptions(emp, start, end)) {
+            if ("SUSPENSION".equals(i.kind())) {
+                out.add(new CalcInput.Interruption("SUSPENSION", i.validFrom(), i.validTo(), null, null, null, false));
+                continue;
+            }
+            LocalDate before = i.validFrom().minusDays(1);
+            List<SalaryVersion> prev = projections.salaries(emp, before, before);
+            if (prev.isEmpty()) {
+                notes.add("temp-transfer-previous-wage-unknown");
+                continue;
+            }
+            Integer days = i.previousWageWorkingDays() != null ? i.previousWageWorkingDays()
+                    : legal(le, TRANSFER_PREVIOUS_WAGE_DAYS, i.validFrom()).map(CalcInputAssembler::decimal)
+                            .map(BigDecimal::intValue).orElse(null);
+            BigDecimal pct = i.wageFloorPct() != null ? i.wageFloorPct()
+                    : legal(le, TRANSFER_WAGE_FLOOR_PCT, i.validFrom()).map(CalcInputAssembler::decimal).orElse(null);
+            LocalDate protectedUntil = null;
+            if (days != null && days > 0) {
+                var wd = workingDays.between(le, i.validFrom(), i.validFrom().plusDays(days * 3L + 31));
+                LocalDate d = i.validFrom().minusDays(1);
+                int counted = 0;
+                while (counted < days) {
+                    d = d.plusDays(1);
+                    if (wd.isWorkingDay(d)) {
+                        counted++;
+                    }
+                }
+                protectedUntil = d;
+            }
+            out.add(new CalcInput.Interruption("TEMP_TRANSFER", i.validFrom(), i.validTo(),
+                    prev.getLast().baseSalaryAmount(), protectedUntil, pct, i.notBelowRegionalMinimum()));
+        }
+        return out;
+    }
+
+    /**
+     * The PIT context (US-PAY-068..072): earlier runs of the tax month and its opening balances, the employments of
+     * the person and their PIT-primary claims, and for an employment without a labour contract of the legal minimum
+     * term ({@code PIT.CASUAL.MIN_CONTRACT_MONTHS}) the casual withholding with a valid 08/CK-TNCN.
+     */
+    private CalcInput.Pit pitContext(ProfileRow profile, Optional<EmployeeSnapshot> snap, LocalDate taxMonth,
+            LocalDate taxMonthEnd, PitOptions po, List<String> notes) {
+        UUID emp = profile.employmentId();
+        CalcInput.Prior prior = pit.prior(emp, profile.legalEntityId(), taxMonth, po.runId());
+        int[] claims = pit.familyClaims(profile.personId(), taxMonth, taxMonthEnd, taxMonthEnd);
+        int employments = Math.max(claims[0], 1);
+        int familyClaims = claims[1];
+        if (employments == 1 && familyClaims == 0) {
+            familyClaims = 1; // a single employment claims the family deduction without a primary record
+        }
+        boolean shortContract = false;
+        EmployeeDirectory.ContractSummary contract = snap.map(EmployeeSnapshot::contract).orElse(null);
+        if (contract == null) {
+            notes.add("contract-unknown: progressive PIT assumed");
+        } else {
+            Optional<Object> minMonths = legal(profile.legalEntityId(), PayrollLegalKeys.PIT_CASUAL_MIN_CONTRACT_MONTHS,
+                    taxMonthEnd);
+            if (minMonths.isEmpty()) {
+                notes.add("legal-parameter-missing: " + PayrollLegalKeys.PIT_CASUAL_MIN_CONTRACT_MONTHS
+                        + "; progressive PIT assumed");
+            } else {
+                shortContract = shortContract(contract, decimal(minMonths.get()).intValue());
+            }
+        }
+        boolean commitment = shortContract && pit.employeeCommitment(emp, taxMonth.getYear());
+        return new CalcInput.Pit(taxMonth, prior, shortContract, commitment, employments, familyClaims);
+    }
+
+    /**
+     * No labour contract of at least {@code minMonths} (BR-PAY-054 / US-PAY-072): a service contract, a separate
+     * probation contract, or a contract whose term (end inclusive) is shorter. {@code [verify-legal]}
+     */
+    static boolean shortContract(EmployeeDirectory.ContractSummary c, int minMonths) {
+        return ContractTerms.shortContract(c.contractTypeCode(), c.startDate(), c.endDate(), minMonths);
+    }
 
     static SalaryTerms terms(SalaryVersion v) {
         List<ContractAllowance> allowances = v.allowances().stream()
@@ -377,7 +594,8 @@ public class CalcInputAssembler {
     }
 
     private Map<String, ComponentDef> components(SalaryStructureService.CriteriaView criteria,
-            List<SalaryTerms> salaries, LocalDate start, LocalDate end, List<String> notes) {
+            List<SalaryTerms> salaries, LocalDate start, LocalDate end, List<String> notes,
+            Map<String, RunSnapshot.FormulaRef> formulaRefs) {
         EffectivePeriod window = EffectivePeriod.ofInclusive(start, end);
         Map<UUID, ComponentRow> byId = new HashMap<>();
         for (ComponentRow c : components.components(null, "ACTIVE")) {
@@ -424,6 +642,8 @@ public class CalcInputAssembler {
                 if (fv == null) {
                     notes.add("formula-not-in-force: " + c.data().code());
                 } else {
+                    formulaRefs.put(c.data().code(), new RunSnapshot.FormulaRef(fv.id(), fv.expression(),
+                            fv.languageVersion()));
                     f = compiled.get(TenantContext.current().tenantId(), fv.id(), fv.expression(),
                             fv.languageVersion(), YflType.DECIMAL, () -> {
                                 if (catalog.get() == null) {
@@ -502,6 +722,20 @@ public class CalcInputAssembler {
         }
     }
 
+    /** The tenant's deduction priority order (BR-PAY-093); null = the kernel default. */
+    private List<String> deductionOrder(UUID le, LocalDate asOf) {
+        Settings s = settings.getIfAvailable();
+        if (s == null) {
+            return null;
+        }
+        try {
+            Object v = s.value(CalcSettingsCatalogue.DEDUCTION_PRIORITY, new Settings.Scope(le, null), asOf);
+            return v instanceof List<?> list && !list.isEmpty() ? list.stream().map(String::valueOf).toList() : null;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     private Map<String, BigDecimal> otMultipliers(UUID le, LocalDate asOf) {
         Settings s = settings.getIfAvailable();
         if (s == null) {
@@ -520,6 +754,24 @@ public class CalcInputAssembler {
             return out;
         } catch (RuntimeException e) {
             return Map.of();
+        }
+    }
+
+    /** US-PAY-013: {@code {"mode": "HALF_UP", "unit": 1000}}; empty or invalid = no net-pay rounding. */
+    private RoundingRule netPayRounding(UUID le, LocalDate asOf) {
+        Settings s = settings.getIfAvailable();
+        if (s == null) {
+            return null;
+        }
+        try {
+            Object v = s.value(CalcSettingsCatalogue.NET_PAY_ROUNDING, new Settings.Scope(le, null), asOf);
+            if (v instanceof Map<?, ?> m && m.get("unit") != null) {
+                return RoundingRule.of(m.get("mode") == null ? null : String.valueOf(m.get("mode")),
+                        decimal(m.get("unit")));
+            }
+            return null;
+        } catch (RuntimeException e) {
+            return null;
         }
     }
 

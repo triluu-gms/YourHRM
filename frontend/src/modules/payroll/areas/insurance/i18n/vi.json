@@ -1,0 +1,118 @@
+{
+  "field": {
+    "employee": "Người lao động",
+    "employer": "Doanh nghiệp",
+    "employeeNo": "Mã NV",
+    "fullName": "Họ tên",
+    "month": "Tháng",
+    "type": "Loại bảo hiểm",
+    "unit": "Mã đơn vị BHXH",
+    "source": "Nguồn",
+    "basis": "Mức đóng",
+    "eeRate": "Tỷ lệ NLĐ",
+    "erRate": "Tỷ lệ DN",
+    "exemptionReason": "Mã lý do",
+    "form": "Mẫu",
+    "formVersion": "Phiên bản mẫu",
+    "seqNo": "Lần",
+    "lineCount": "Số dòng",
+    "exportedAt": "Đã xuất",
+    "change": "Biến động",
+    "plan": "Mã phương án",
+    "fromMonth": "Từ tháng",
+    "toMonth": "Đến tháng",
+    "oldBasis": "Mức đóng cũ",
+    "newBasis": "Mức đóng mới",
+    "types": "Loại bảo hiểm"
+  },
+  "siType": {
+    "SI": "BHXH",
+    "HI": "BHYT",
+    "UI": "BHTN",
+    "OA_OD": "TNLĐ-BNN",
+    "TU": "Kinh phí công đoàn"
+  },
+  "siStatus": {
+    "CONTRIBUTE": "Đóng",
+    "EXEMPT": "Miễn đóng",
+    "NO_CONTRIBUTION": "Không đóng",
+    "NOT_PARTICIPATING": "Không tham gia"
+  },
+  "source": {
+    "RUN": "Bảng lương",
+    "OPENING": "Số dư đầu kỳ",
+    "ADJUSTMENT": "Điều chỉnh"
+  },
+  "history": {
+    "title": "Lịch sử đóng BHXH",
+    "subTitle": "Các khoản đóng của nhân viên theo tháng và loại bảo hiểm, kèm số năm đóng.",
+    "pickEmployee": "Chọn nhân viên để xem lịch sử đóng.",
+    "empty": "Nhân viên chưa có dữ liệu đóng bảo hiểm.",
+    "asOf": "Thời gian đóng tính đến {date}",
+    "siMonths": "Số tháng BHXH (đóng hoặc miễn)",
+    "siYears": "Số năm BHXH",
+    "uiMonths": "Số tháng BHTN"
+  },
+  "adjust": {
+    "button": "Điều chỉnh",
+    "title": "Điều chỉnh {type} – {month}",
+    "hint": "Dòng hiện tại được giữ lại trong lịch sử và thay bằng một dòng điều chỉnh.",
+    "basisRequired": "Nhập mức đóng",
+    "amountHint": "Để trống để tính bằng mức đóng × tỷ lệ"
+  },
+  "form": {
+    "D02_LT": "D02-LT (biến động đóng)",
+    "TK1_TS": "TK1-TS (đăng ký)"
+  },
+  "declStatus": {
+    "DRAFT": "Nháp",
+    "GENERATED": "Đã sinh",
+    "EXPORTED": "Đã xuất file",
+    "CANCELLED": "Đã hủy"
+  },
+  "change": {
+    "HIRE": "Tăng mới",
+    "TERMINATION": "Giảm",
+    "UNPAID": "Nghỉ không lương",
+    "MATERNITY": "Thai sản",
+    "RETURN": "Đi làm lại",
+    "SALARY_CHANGE": "Điều chỉnh mức đóng",
+    "REGISTRATION": "Đăng ký"
+  },
+  "declarations": {
+    "title": "Tờ khai BHXH",
+    "subTitle": "Sinh tờ khai VSS của tháng và tải file để nộp qua I-VAN.",
+    "tab": "Tờ khai",
+    "empty": "Tháng này chưa có tờ khai.",
+    "generate": "Sinh tờ khai",
+    "generateTitle": "Sinh tờ khai – {month}",
+    "generateHint": "Có thể sinh lại tờ khai cho đến khi tải file; sau đó tờ khai mới chỉ gồm các biến động chưa khai.",
+    "generated": "Đã sinh tờ khai",
+    "view": "Xem",
+    "download": "Tải file",
+    "noLines": "Không có biến động cần khai."
+  },
+  "c12": {
+    "tab": "Đối chiếu C12-TS",
+    "import": "Import thông báo C12-TS",
+    "fund": "Quỹ",
+    "payroll": "Bảng lương",
+    "notice": "Thông báo",
+    "difference": "Chênh lệch",
+    "resultTitle": "Kết quả",
+    "funds": "Theo quỹ",
+    "employees": "Theo nhân viên",
+    "noEmployees": "Không có chênh lệch theo nhân viên.",
+    "reconciledAt": "Thông báo import lúc {at}",
+    "source": {
+      "LEDGER": "Theo số đã ghi sổ",
+      "CALCULATED": "Tính tạm (tháng chưa ghi sổ)"
+    },
+    "result": {
+      "MATCH": "Khớp",
+      "AMOUNT_DIFFERS": "Lệch số tiền",
+      "MISSING_IN_NOTICE": "Thiếu trong thông báo",
+      "MISSING_IN_PAYROLL": "Thiếu trong bảng lương"
+    }
+  }
+}

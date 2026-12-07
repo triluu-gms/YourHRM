@@ -1,0 +1,118 @@
+{
+  "field": {
+    "employee": "Employee",
+    "employer": "Employer",
+    "employeeNo": "Employee no.",
+    "fullName": "Full name",
+    "month": "Month",
+    "type": "Insurance",
+    "unit": "SI unit code",
+    "source": "Source",
+    "basis": "Contribution basis",
+    "eeRate": "Employee rate",
+    "erRate": "Employer rate",
+    "exemptionReason": "Reason code",
+    "form": "Form",
+    "formVersion": "Form version",
+    "seqNo": "No.",
+    "lineCount": "Lines",
+    "exportedAt": "Exported",
+    "change": "Change",
+    "plan": "Plan code",
+    "fromMonth": "From month",
+    "toMonth": "To month",
+    "oldBasis": "Old basis",
+    "newBasis": "New basis",
+    "types": "Insurance types"
+  },
+  "siType": {
+    "SI": "Social insurance",
+    "HI": "Health insurance",
+    "UI": "Unemployment insurance",
+    "OA_OD": "Occupational accident & disease",
+    "TU": "Trade union"
+  },
+  "siStatus": {
+    "CONTRIBUTE": "Contributes",
+    "EXEMPT": "Exempt",
+    "NO_CONTRIBUTION": "No contribution",
+    "NOT_PARTICIPATING": "Not participating"
+  },
+  "source": {
+    "RUN": "Payroll run",
+    "OPENING": "Opening balance",
+    "ADJUSTMENT": "Adjustment"
+  },
+  "history": {
+    "title": "SI contribution history",
+    "subTitle": "The contributions of an employee by month and insurance type, with the years of contribution.",
+    "pickEmployee": "Pick an employee to see their contribution history.",
+    "empty": "No contributions recorded for this employee.",
+    "asOf": "Years of contribution as of {date}",
+    "siMonths": "SI months (contributed or exempt)",
+    "siYears": "SI years",
+    "uiMonths": "Unemployment insurance months"
+  },
+  "adjust": {
+    "button": "Adjust",
+    "title": "Adjust {type} – {month}",
+    "hint": "The current row is kept in history and replaced by an adjustment row.",
+    "basisRequired": "Enter the contribution basis",
+    "amountHint": "Leave empty to use basis × rate"
+  },
+  "form": {
+    "D02_LT": "D02-LT (contribution changes)",
+    "TK1_TS": "TK1-TS (registration)"
+  },
+  "declStatus": {
+    "DRAFT": "Draft",
+    "GENERATED": "Generated",
+    "EXPORTED": "Exported",
+    "CANCELLED": "Cancelled"
+  },
+  "change": {
+    "HIRE": "New participant",
+    "TERMINATION": "Stops participating",
+    "UNPAID": "Unpaid leave",
+    "MATERNITY": "Maternity",
+    "RETURN": "Returns to work",
+    "SALARY_CHANGE": "Basis change",
+    "REGISTRATION": "Registration"
+  },
+  "declarations": {
+    "title": "SI declarations",
+    "subTitle": "Generate the VSS declarations of a month and download the file to upload through your I-VAN.",
+    "tab": "Declarations",
+    "empty": "No declarations for this month.",
+    "generate": "Generate",
+    "generateTitle": "Generate a declaration – {month}",
+    "generateHint": "A declaration can be regenerated until its file is downloaded; after that a new one holds only the changes not declared yet.",
+    "generated": "Declaration generated",
+    "view": "View",
+    "download": "Download file",
+    "noLines": "No changes to declare."
+  },
+  "c12": {
+    "tab": "C12-TS reconciliation",
+    "import": "Import the C12-TS notice",
+    "fund": "Fund",
+    "payroll": "Payroll",
+    "notice": "Notice",
+    "difference": "Difference",
+    "resultTitle": "Result",
+    "funds": "By fund",
+    "employees": "By employee",
+    "noEmployees": "No employee differences.",
+    "reconciledAt": "Notice imported {at}",
+    "source": {
+      "LEDGER": "From posted contributions",
+      "CALCULATED": "Calculated (month not posted yet)"
+    },
+    "result": {
+      "MATCH": "Matches",
+      "AMOUNT_DIFFERS": "Amount differs",
+      "MISSING_IN_NOTICE": "Missing in notice",
+      "MISSING_IN_PAYROLL": "Missing in payroll"
+    }
+  }
+}

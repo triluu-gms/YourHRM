@@ -1,0 +1,49 @@
+# Legal values the expected amounts of the golden scenarios assume (US-PAY-115).
+# Every value is an EXAMPLE marked [verify-legal] in the BRD (04 §5); they are NOT confirmed law.
+# Values are those of the kernel test fixture (PayrollKernelTest.law(), SimulationIT) and BRD 04 §5.1-§5.4.
+# Percentages are percent values (8 = 8%), amounts VND.
+name: brd-2025
+source: >-
+  BRD 04 §5.1 (rates), §5.2 (reference level 2,340,000 from 1/7/2024; regional minimum wages of ND 74/2024),
+  §5.3 (7-bracket schedule, 11,000,000 / 4,400,000 family deductions until tax year 2025, non-resident 20%,
+  casual 10% from 2,000,000), §5.4 (OT 150/200/300, night +30%, night OT +20%, damage deduction 30%).
+  Meal exemption cap 730,000/month (BRD 04 BR-PAY-003). All [verify-legal].
+values:
+  INSURANCE.EE_RATE: {SI: 8, HI: 1.5, UI: 1}
+  INSURANCE.ER_RATE: {SI: 17, HI: 3, UI: 1, OA_OD: 0.5}
+  INSURANCE.REFERENCE_LEVEL: 2340000
+  INSURANCE.CAP_MULTIPLIER: {SI: 20, HI: 20, UI: 20}
+  INSURANCE.EXEMPT_NONWORK_DAYS: 14
+  INSURANCE.OA_OD_ALLOWED_PCT: [0.5, 0.3]
+  TRADE_UNION.ER_RATE: 2
+  TRADE_UNION.EE_RATE: 1
+  TRADE_UNION.EE_CAP_REFERENCE_PCT: 10
+  PIT.BRACKETS:
+    - {upTo: 5000000, rate: 5}
+    - {upTo: 10000000, rate: 10}
+    - {upTo: 18000000, rate: 15}
+    - {upTo: 32000000, rate: 20}
+    - {upTo: 52000000, rate: 25}
+    - {upTo: 80000000, rate: 30}
+    - {upTo: ~, rate: 35}
+  PIT.DEDUCTION.SELF: 11000000
+  PIT.DEDUCTION.DEPENDANT: 4400000
+  PIT.NON_RESIDENT_RATE: 20
+  PIT.CASUAL.RATE: 10
+  PIT.CASUAL.THRESHOLD: 2000000
+  PIT.CASUAL.MIN_CONTRACT_MONTHS: 3
+  PIT.EXEMPT.MEAL_MONTHLY: 730000
+  PIT.HOUSING.TAXABLE_MAX_PCT: 15
+  OT.MIN_MULTIPLIER_PCT: {OT-WD: 150, OT-RD: 200, OT-PH: 300}
+  OT.NIGHT_PREMIUM_PCT: 30
+  OT.NIGHT_OT_DAY_PREMIUM_PCT: 20
+  DEDUCTION.DAMAGE_COMPENSATION.CAP_PCT: 30
+  # severance / job-loss allowance (BLLĐ 2019 art. 46/47, ND 145/2020 art. 8; decision P14-05, SeveranceIT values)
+  LABOUR.SEVERANCE.MONTHS_PER_YEAR: 0.5
+  LABOUR.SEVERANCE.HALF_YEAR_MONTHS: 6
+  LABOUR.SEVERANCE.BASIS_MONTHS: 6
+  LABOUR.JOB_LOSS.MONTHS_PER_YEAR: 1
+  LABOUR.JOB_LOSS.MIN_MONTHS: 2
+  salary.min_wage.monthly_by_region: {I: 4960000, II: 4410000, III: 3860000, IV: 3450000}
+  # hourly minimum wages: the fixture has regions I and II only
+  salary.min_wage.hourly_by_region: {I: 23800, II: 21200}

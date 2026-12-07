@@ -1,0 +1,44 @@
+# Legal values of tax year 2026 as the BRD describes them (US-PAY-118, "biểu thuế 2026").
+# Every value is an EXAMPLE marked [verify-legal]; the transition date of the 5-bracket schedule is OPEN (BRD Q1)
+# and the 2026 reference level is OPEN (BRD Q2: 2,340,000 is kept). Scenarios using this pack say so.
+name: brd-2026
+source: >-
+  BRD 04 §5.2 (regional minimum wages of ND 293/2025 from 1/1/2026; reference level 2,340,000 kept, Q2 open),
+  §5.3 (5-bracket schedule of Luật Thuế TNCN 2025: <=10M 5%, 10-30M 10%, 30-60M 20%, 60-100M 30%, >100M 35%;
+  family deductions 15,500,000 / 6,200,000 from tax year 2026, NQ 110/2025/UBTVQH15; transition Q1 open).
+  Other values as brd-2025. All [verify-legal].
+values:
+  INSURANCE.EE_RATE: {SI: 8, HI: 1.5, UI: 1}
+  INSURANCE.ER_RATE: {SI: 17, HI: 3, UI: 1, OA_OD: 0.5}
+  INSURANCE.REFERENCE_LEVEL: 2340000
+  INSURANCE.CAP_MULTIPLIER: {SI: 20, HI: 20, UI: 20}
+  INSURANCE.EXEMPT_NONWORK_DAYS: 14
+  INSURANCE.OA_OD_ALLOWED_PCT: [0.5, 0.3]
+  TRADE_UNION.ER_RATE: 2
+  TRADE_UNION.EE_RATE: 1
+  TRADE_UNION.EE_CAP_REFERENCE_PCT: 10
+  PIT.BRACKETS:
+    - {upTo: 10000000, rate: 5}
+    - {upTo: 30000000, rate: 10}
+    - {upTo: 60000000, rate: 20}
+    - {upTo: 100000000, rate: 30}
+    - {upTo: ~, rate: 35}
+  PIT.DEDUCTION.SELF: 15500000
+  PIT.DEDUCTION.DEPENDANT: 6200000
+  PIT.NON_RESIDENT_RATE: 20
+  PIT.CASUAL.RATE: 10
+  PIT.CASUAL.THRESHOLD: 2000000
+  PIT.CASUAL.MIN_CONTRACT_MONTHS: 3
+  PIT.EXEMPT.MEAL_MONTHLY: 730000
+  PIT.HOUSING.TAXABLE_MAX_PCT: 15
+  OT.MIN_MULTIPLIER_PCT: {OT-WD: 150, OT-RD: 200, OT-PH: 300}
+  OT.NIGHT_PREMIUM_PCT: 30
+  OT.NIGHT_OT_DAY_PREMIUM_PCT: 20
+  DEDUCTION.DAMAGE_COMPENSATION.CAP_PCT: 30
+  # severance / job-loss allowance (BLLĐ 2019 art. 46/47, ND 145/2020 art. 8; decision P14-05, SeveranceIT values)
+  LABOUR.SEVERANCE.MONTHS_PER_YEAR: 0.5
+  LABOUR.SEVERANCE.HALF_YEAR_MONTHS: 6
+  LABOUR.SEVERANCE.BASIS_MONTHS: 6
+  LABOUR.JOB_LOSS.MONTHS_PER_YEAR: 1
+  LABOUR.JOB_LOSS.MIN_MONTHS: 2
+  salary.min_wage.monthly_by_region: {I: 5310000, II: 4730000, III: 4140000, IV: 3700000}

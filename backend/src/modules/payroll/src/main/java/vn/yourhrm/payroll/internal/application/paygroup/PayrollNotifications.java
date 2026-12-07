@@ -12,14 +12,20 @@ import vn.yourhrm.core.api.SettingCatalogue;
 import vn.yourhrm.core.api.SettingDefinition;
 
 /**
- * Payroll's pay-calendar notifications through Core (US-PAY-019) and their setting. Placeholders are dates only; the
- * period is behind the deep link. Every template exists in-app and by e-mail, in Vietnamese and English.
+ * Payroll's pay-calendar notifications (US-PAY-019) and nightly-job incidents (BR-PAY-084) through Core, and their
+ * setting. Placeholders are dates, codes and counts only; the period or report is behind the deep link. Every template exists in-app and by e-mail, in Vietnamese and English.
  */
 @Component
 public class PayrollNotifications implements NotificationTemplateCatalogue, SettingCatalogue {
 
     /** To the holders of {@code pay.paygroup.update} of the legal entity: the approval deadline of a period is near. */
     public static final String APPROVAL_DUE = "pay.PayrollApprovalDue";
+
+    /**
+     * To the holders of {@code pay.job.view} (tenant-wide): the payroll nightly job found drifts between runs and T&amp;A
+     * periods, or a step failed (BR-PAY-084, P21-01). Placeholders: date, outcome and count only.
+     */
+    public static final String JOB_INCIDENTS = "pay.PayrollJobIncidents";
 
     /** Days before a period's approval deadline the payroll administrators are reminded (0 = off). */
     public static final String SETTING_APPROVAL_DAYS = "pay.reminder_approval_days";
@@ -54,6 +60,22 @@ public class PayrollNotifications implements NotificationTemplateCatalogue, Sett
                 bodyVi + " {{deepLink}}", "TEXT", ph, false));
         out.add(new NotificationTemplateDefinition(APPROVAL_DUE, "REMINDER", false, "EMAIL", "en-US", subjectEn,
                 bodyEn + " {{deepLink}}", "TEXT", ph, false));
+        List<Placeholder> job = List.of(new Placeholder("runOn", Kind.DATE), new Placeholder("outcome", Kind.TEXT),
+                new Placeholder("incidents", Kind.TEXT));
+        String jobSubjectVi = "Job lương đêm {{runOn}}: {{outcome}} ({{incidents}} sai lệch)";
+        String jobBodyVi = "Job lương hằng đêm ngày {{runOn}} kết thúc với kết quả {{outcome}}: {{incidents}} sai lệch "
+                + "giữa trạng thái bảng lương và kỳ công cần xử lý.";
+        String jobSubjectEn = "Payroll nightly job {{runOn}}: {{outcome}} ({{incidents}} incidents)";
+        String jobBodyEn = "The payroll nightly job of {{runOn}} ended with {{outcome}}: {{incidents}} drifts between "
+                + "payroll runs and attendance periods need attention.";
+        out.add(new NotificationTemplateDefinition(JOB_INCIDENTS, "REMINDER", false, "IN_APP", "vi-VN", jobSubjectVi,
+                jobBodyVi, "TEXT", job, false));
+        out.add(new NotificationTemplateDefinition(JOB_INCIDENTS, "REMINDER", false, "IN_APP", "en-US", jobSubjectEn,
+                jobBodyEn, "TEXT", job, false));
+        out.add(new NotificationTemplateDefinition(JOB_INCIDENTS, "REMINDER", false, "EMAIL", "vi-VN", jobSubjectVi,
+                jobBodyVi + " {{deepLink}}", "TEXT", job, false));
+        out.add(new NotificationTemplateDefinition(JOB_INCIDENTS, "REMINDER", false, "EMAIL", "en-US", jobSubjectEn,
+                jobBodyEn + " {{deepLink}}", "TEXT", job, false));
         return out;
     }
 

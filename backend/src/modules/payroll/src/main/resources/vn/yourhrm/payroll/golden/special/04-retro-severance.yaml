@@ -1,0 +1,198 @@
+# US-PAY-119: special-run golden scenarios of retro pay (truy lĩnh / truy thu, BR-PAY-064; US-PAY-085/086) and
+# severance / job-loss allowance amounts (BR-PAY-077/078; US-PAY-088). Written PENDING before the features existed,
+# active since pack 3 (target RETRO / SEVERANCE, see README). Expected values are computed by hand from the law and the
+# legal pack (all [verify-legal]), never copied from the code. Default period January 2027 (21 standard days), region I, resident,
+# insured SI/HI/UI/TNLĐ-BNN.
+area: SPECIAL
+defaults:
+  consultant_signoff: pending
+  legalPack: brd-2025
+  input:
+    period: {start: 2027-01-01, end: 2027-01-31, stdDays: 21, stdHours: 168}
+scenarios:
+  - id: RET-001
+    title: "Raise to 24,000,000 effective 1 January recorded after the January run: truy lĩnh"
+    target: RETRO
+    refs: [BR-PAY-064, US-PAY-085, BR-PAY-042]
+    tags: [RETRO]
+    derivation: |
+      January recalculated as known now: 24,000,000 - 20,000,000 = 4,000,000 BASE_SALARY delta
+      SI per origin month: 24,000,000 x 8% - 20,000,000 x 8% = 320,000; HI 60,000; UI 40,000
+      PIT in the payment month (BR-PAY-064 default)
+    input:
+      originPeriod: {start: 2027-01-01, end: 2027-01-31}
+      paidWith: {salaries: [{basis: GROSS, base: 20000000}]}
+      knownNow: {salaries: [{basis: GROSS, base: 24000000}]}
+      paymentPeriod: {start: 2027-02-01, end: 2027-02-28, stdDays: 20, stdHours: 160}
+    expect:
+      retroLines: {BASE_SALARY: 4000000, SI_EE: 320000, HI_EE: 60000, UI_EE: 40000}
+      siAdjustmentMonth: "2027-01"
+      pitMonth: "2027-02"
+
+  - id: RET-002
+    title: "T&A retro delta: 2 unpaid days corrected to worked days"
+    target: RETRO
+    refs: [US-PAY-085, BR-PAY-023]
+    tags: [RETRO]
+    derivation: |
+      21,000,000 x 2 / 21 = 2,000,000; SI basis unchanged (declared salary)
+    input:
+      originPeriod: {start: 2027-01-01, end: 2027-01-31}
+      salary: 21000000
+      attendance: [{category: WORKED_DAYS, qty: 19}, {category: UNPAID_DAYS.PERSONAL, qty: 2}]
+      attendanceDelta: {WORKED_DAYS: 2, UNPAID_DAYS.PERSONAL: -2}
+    expect:
+      retroLines: {BASE_SALARY: 2000000}
+      siDelta: 0
+
+  - id: RET-003
+    title: "Dependant registered retroactively for January: no PIT refund in the retro run (settled at year end)"
+    target: RETRO
+    refs: [US-PAY-085, BR-PAY-060]
+    tags: [RETRO, PIT]
+    note: >-
+      Decision P14-03 confirmed by P20-04: a retro recalculation never compares PIT; the family deduction of a past
+      month is settled at the annual PIT finalisation (US-PAY-080), so the retro run refunds nothing [verify-legal].
+    derivation: |
+      January PIT with 0 dependants 440,000; with 1 dependant: assessable 2,500,000 -> 125,000; difference 315,000
+      retro run: PIT is not compared (P14-03) -> pitDelta 0; the 315,000 comes back at the annual finalisation
+    input:
+      originPeriod: {start: 2027-01-01, end: 2027-01-31}
+      salary: 20000000
+      dependantsBefore: 0
+      dependantsNow: 1
+    expect:
+      pitDelta: 0
+
+  - id: RET-004
+    title: "Retro decrease 20,000,000 -> 18,000,000 for January: truy thu"
+    target: RETRO
+    refs: [US-PAY-085, BR-PAY-064]
+    tags: [RETRO]
+    derivation: |
+      18,000,000 - 20,000,000 = -2,000,000; SI -160,000, HI -30,000, UI -20,000
+    input:
+      originPeriod: {start: 2027-01-01, end: 2027-01-31}
+      paidWith: 20000000
+      knownNow: 18000000
+    expect:
+      retroLines: {BASE_SALARY: -2000000, SI_EE: -160000, HI_EE: -30000, UI_EE: -20000}
+
+  - id: RET-005
+    title: "Retro into December 2025 uses the 2025 legal values, not the payment month ones"
+    target: RETRO
+    refs: [US-PAY-085, BR-PAY-024]
+    tags: [RETRO, LEGAL_CHANGE]
+    legalPack: brd-2025-2026
+    derivation: |
+      December 2025 minimum 4,960,000 (not 5,310,000): delta 40,000; SI 40,000 x 8% = 3,200; no minimum-wage exception for December
+    input:
+      originPeriod: {start: 2025-12-01, end: 2025-12-31, stdDays: 23, stdHours: 184}
+      employee: {region: I}
+      paidWith: 4960000
+      knownNow: 5000000
+      paymentPeriod: {start: 2026-02-01, end: 2026-02-28, stdDays: 20, stdHours: 160}
+    expect:
+      retroLines: {BASE_SALARY: 40000, SI_EE: 3200}
+      exceptions: []
+
+  - id: SEV-001
+    title: "Severance: 10 years of service, 4 years before BHTN"
+    target: SEVERANCE
+    refs:
+      - BR-PAY-077
+      - BR-PAY-078
+      - "[verify-legal] BLLĐ 2019 art. 46-47: 0.5 month per year not covered by BHTN, job loss 1 month per year (min 2), basis = average contract salary of the last 6 months; a part year of up to 6 months counts 1/2 year, more than 6 months 1 year (ND 145/2020 art. 8)"
+    tags: [SEVERANCE]
+    derivation: |
+      not covered by BHTN 2005-2008 = 4 years x 0.5 = 2 months x 20,000,000 = 40,000,000 (PIT-exempt)
+    input:
+      kind: SEVERANCE
+      serviceFrom: 2005-01-01
+      endDate: 2014-12-31
+      bhtnFrom: 2009-01-01
+      average6m: 20000000
+    expect:
+      serviceYears: 4
+      months: 2
+      amount: 40000000
+      pitExempt: 40000000
+
+  - id: SEV-002
+    title: "Job-loss allowance: 1 year 6 months counts 1.5 years, paid at the 2-month minimum"
+    target: SEVERANCE
+    refs:
+      - BR-PAY-077
+      - BR-PAY-078
+      - "[verify-legal] BLLĐ 2019 art. 46-47: 0.5 month per year not covered by BHTN, job loss 1 month per year (min 2), basis = average contract salary of the last 6 months; a part year of up to 6 months counts 1/2 year, more than 6 months 1 year (ND 145/2020 art. 8)"
+    tags: [SEVERANCE, JOB_LOSS]
+    derivation: |
+      18 months = 1 year + 6 months -> 1.5 years x 1 month = 1.5 months < minimum 2 months -> 2 x 20,000,000 = 40,000,000
+      Corrected in pack 3: the first derivation counted the 6 remaining months as a full year (2 years). ND 145/2020
+      art. 8 counts a remainder of up to 6 months as 1/2 year and only more than 6 months as a year, so 18 months
+      are 1.5 years. The amount does not change (the 2-month job-loss minimum applies either way).
+    input:
+      kind: JOB_LOSS
+      serviceMonthsNotCovered: 18
+      average6m: 20000000
+    expect:
+      serviceYears: "1.5"
+      months: 2
+      amount: 40000000
+
+  - id: SEV-003
+    title: Job-loss allowance minimum of 2 months for 8 months of service
+    target: SEVERANCE
+    refs:
+      - BR-PAY-077
+      - BR-PAY-078
+      - "[verify-legal] BLLĐ 2019 art. 46-47: 0.5 month per year not covered by BHTN, job loss 1 month per year (min 2), basis = average contract salary of the last 6 months; a part year of up to 6 months counts 1/2 year, more than 6 months 1 year (ND 145/2020 art. 8)"
+    tags: [JOB_LOSS]
+    derivation: |
+      8 months -> 1 year x 1 month = 1 month < minimum 2 months -> 2 x 20,000,000 = 40,000,000
+    input:
+      kind: JOB_LOSS
+      serviceMonthsNotCovered: 8
+      average6m: 20000000
+    expect:
+      serviceYears: 1
+      months: 2
+      amount: 40000000
+
+  - id: SEV-004
+    title: "Severance with a part year under 6 months: 3 years 4 months = 3.5 years"
+    target: SEVERANCE
+    refs:
+      - BR-PAY-077
+      - BR-PAY-078
+      - "[verify-legal] BLLĐ 2019 art. 46-47: 0.5 month per year not covered by BHTN, job loss 1 month per year (min 2), basis = average contract salary of the last 6 months; a part year of up to 6 months counts 1/2 year, more than 6 months 1 year (ND 145/2020 art. 8)"
+    tags: [SEVERANCE]
+    derivation: |
+      40 months = 3 years + 4 months -> 3.5 years x 0.5 = 1.75 months x 18,000,000 = 31,500,000
+    input:
+      kind: SEVERANCE
+      serviceMonthsNotCovered: 40
+      average6m: 18000000
+    expect:
+      serviceYears: "3.5"
+      months: "1.75"
+      amount: 31500000
+
+  - id: SEV-005
+    title: "Severance above the legal amount: the excess is taxable"
+    target: SEVERANCE
+    refs:
+      - BR-PAY-077
+      - BR-PAY-078
+      - "[verify-legal] BLLĐ 2019 art. 46-47: 0.5 month per year not covered by BHTN, job loss 1 month per year (min 2), basis = average contract salary of the last 6 months; a part year of up to 6 months counts 1/2 year, more than 6 months 1 year (ND 145/2020 art. 8)"
+      - "[verify-legal] TT 111/2013 art. 2.2.đ: only the statutory severance is not taxable"
+    tags: [SEVERANCE, PIT]
+    derivation: |
+      statutory 40,000,000 not taxable; 100,000,000 - 40,000,000 = 60,000,000 taxable
+    input:
+      kind: SEVERANCE
+      statutory: 40000000
+      paid: 100000000
+    expect:
+      pitExempt: 40000000
+      taxable: 60000000

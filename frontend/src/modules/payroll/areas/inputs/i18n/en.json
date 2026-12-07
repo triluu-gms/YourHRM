@@ -1,0 +1,63 @@
+{
+  "title": "Variable inputs",
+  "subTitle": "Amounts and quantities for one pay period: overtime adjustments, bonuses, deductions… entered by hand or imported from Excel.",
+  "import": "Import from Excel",
+  "importHint": "Opens the import centre: choose the import type {type}.",
+  "locked": "The period is {status}: inputs can no longer be changed unless a run is unlocked.",
+  "empty": "No inputs for this period.",
+  "total": "{count} rows",
+  "cancel": "Cancel",
+  "cancelConfirm": "Cancel this input? It will no longer be paid.",
+  "cancelled": "Input cancelled",
+  "tab": { "inputs": "Inputs", "batches": "Batches" },
+  "field": {
+    "employee": "Employee",
+    "employeeNo": "Employee no.",
+    "fullName": "Full name",
+    "component": "Pay component",
+    "qty": "Quantity",
+    "rate": "Rate",
+    "amount": "Amount",
+    "value": "Value",
+    "effectiveDate": "Date",
+    "targetRunType": "Pay in run",
+    "source": "Source"
+  },
+  "status": {
+    "ACTIVE": "Active",
+    "CANCELLED": "Cancelled",
+    "CONSUMED": "Paid",
+    "DRAFT": "Draft",
+    "VALIDATED": "Validated",
+    "APPLIED": "Applied",
+    "ROLLED_BACK": "Rolled back",
+    "LOCKED": "Locked"
+  },
+  "source": {
+    "MANUAL": "Manual",
+    "IMPORT": "Excel import",
+    "API": "API",
+    "PEOPLE_EVENT": "People event",
+    "RECURRING": "Recurring"
+  },
+  "enter": {
+    "button": "Enter inputs",
+    "title": "Enter inputs",
+    "hint": "Each row needs an amount, or a quantity (× an optional rate). Only active pay components entered manually or by import can be used. The date, if any, must be inside the period.",
+    "employeeRequired": "Choose an employee.",
+    "componentRequired": "Choose a component.",
+    "amountOrQty": "Enter an amount or a quantity.",
+    "addRow": "Add row",
+    "done": "{count, plural, one {# input entered} other {# inputs entered}}"
+  },
+  "change": { "title": "{employee} · {component}" },
+  "batch": {
+    "empty": "No batches for this period.",
+    "rows": "Rows",
+    "appliedAt": "Applied",
+    "rolledBackAt": "Rolled back",
+    "rollBack": "Roll back",
+    "rollBackConfirm": "Roll back the whole batch ({count} rows)? Its active inputs will be cancelled.",
+    "rolledBack": "Batch rolled back"
+  }
+}

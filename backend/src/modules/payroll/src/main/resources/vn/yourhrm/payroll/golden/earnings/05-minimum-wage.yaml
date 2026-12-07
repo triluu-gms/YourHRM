@@ -1,0 +1,200 @@
+# US-PAY-116: earnings golden scenarios (GROSS, proration, segments, OT, minimum wage, allowances).
+# Expected values are computed by hand from the law and the legal pack named in each scenario (all [verify-legal]),
+# never copied from the kernel. Default period: January 2027, Monday-Friday working days (21), standard days 21,
+# standard hours 168, region I, resident, no dependant, insured SI/HI/UI/TNLĐ-BNN. Rounding: every line HALF_UP to the
+# dong (BR-PAY-012 default), insurance per type, PIT on the month total.
+area: EARNINGS
+defaults:
+  consultant_signoff: pending
+  legalPack: brd-2025
+  input:
+    period: {start: 2027-01-01, end: 2027-01-31, stdDays: 21, stdHours: 168}
+scenarios:
+  - id: ERN-048
+    title: "Region I salary exactly at the minimum 4,960,000: no exception"
+    refs:
+      - BR-PAY-027
+      - "[verify-legal] BRD 04 §5.2 regional minimum wages (ND 74/2024; ND 293/2025 from 1/1/2026)"
+    tags: [MIN_WAGE]
+    derivation: |
+      4,960,000 >= 4,960,000 (region I) -> no exception
+    input:
+      employee: {region: I}
+      salaries: [{basis: GROSS, base: 4960000}]
+    expect:
+      noException: [below-minimum-wage, min-wage-region-unknown]
+      lines: {BASE_SALARY: 4960000}
+
+  - id: ERN-049
+    title: "Region I salary 4,959,999 is one dong under the minimum: exception, never corrected"
+    refs:
+      - BR-PAY-027
+      - "[verify-legal] BRD 04 §5.2 regional minimum wages (ND 74/2024; ND 293/2025 from 1/1/2026)"
+    tags: [MIN_WAGE]
+    derivation: |
+      4,959,999 < 4,960,000 -> below-minimum-wage (ERROR); pay is not raised: BASE_SALARY 4,959,999; the SI salary is declared at the minimum 4,960,000
+      SI_EE = 4,960,000 x 8% = 396,800
+    input:
+      employee: {region: I}
+      salaries: [{basis: GROSS, base: 4959999}]
+    expect:
+      exceptions: [below-minimum-wage, si-basis-raised-to-minimum]
+      lines: {BASE_SALARY: 4959999, SI_EE: 396800}
+
+  - id: ERN-050
+    title: "Region IV salary 3,450,000 at the minimum: no exception"
+    refs:
+      - BR-PAY-027
+      - "[verify-legal] BRD 04 §5.2 regional minimum wages (ND 74/2024; ND 293/2025 from 1/1/2026)"
+    tags: [MIN_WAGE]
+    derivation: |
+      3,450,000 >= 3,450,000 (region IV)
+    input:
+      employee: {region: IV}
+      salaries: [{basis: GROSS, base: 3450000}]
+    expect:
+      noException: [below-minimum-wage, min-wage-region-unknown]
+
+  - id: ERN-051
+    title: "Region II salary 4,400,000 under 4,410,000: exception"
+    refs:
+      - BR-PAY-027
+      - "[verify-legal] BRD 04 §5.2 regional minimum wages (ND 74/2024; ND 293/2025 from 1/1/2026)"
+    tags: [MIN_WAGE]
+    derivation: |
+      4,400,000 < 4,410,000 (region II) -> below-minimum-wage
+    input:
+      employee: {region: II}
+      salaries: [{basis: GROSS, base: 4400000}]
+    expect:
+      exceptions: [below-minimum-wage]
+
+  - id: ERN-052
+    title: "Tax year 2026 pack: region I 5,000,000 under 5,310,000"
+    legalPack: brd-2026
+    refs:
+      - BR-PAY-027
+      - "[verify-legal] BRD 04 §5.2 regional minimum wages (ND 74/2024; ND 293/2025 from 1/1/2026)"
+    tags: [MIN_WAGE, "2026"]
+    derivation: |
+      2026 minimum region I 5,310,000 > 5,000,000 -> below-minimum-wage
+    input:
+      employee: {region: I}
+      salaries: [{basis: GROSS, base: 5000000}]
+      period: {start: 2026-03-01, end: 2026-03-31, stdDays: 22, stdHours: 176}
+    expect:
+      exceptions: [below-minimum-wage]
+
+  - id: ERN-053
+    title: A salary legal in December 2025 falls under the new minimum from 1/1/2026 inside the period
+    legalPack: brd-2025-2026
+    refs:
+      - BR-PAY-027
+      - "[verify-legal] BRD 04 §5.2 regional minimum wages (ND 74/2024; ND 293/2025 from 1/1/2026)"
+    tags: [MIN_WAGE, LEGAL_CHANGE]
+    derivation: |
+      period 26/12/2025-25/01/2026: 5,000,000 >= 4,960,000 until 31/12 but < 5,310,000 from 1/1/2026 -> the January part violates the minimum (BR-PAY-027 checks the pay of the period against the minimum in force)
+    input:
+      employee: {region: I}
+      salaries: [{basis: GROSS, base: 5000000}]
+      period: {start: 2025-12-26, end: 2026-01-25, stdDays: 21, stdHours: 168, legalChanges: [2026-01-01]}
+    expect:
+      exceptions: [below-minimum-wage]
+
+  - id: ERN-054
+    title: "Hourly-paid at 25,000/h in region I (minimum 23,800/h): full month of 168 h = 4,200,000"
+    refs:
+      - BR-PAY-027
+      - "[verify-legal] BRD 04 §5.2 regional minimum wages (ND 74/2024; ND 293/2025 from 1/1/2026)"
+    tags: [MIN_WAGE, HOURLY]
+    derivation: |
+      hourly salary 25,000 >= 23,800 -> no exception
+      no timesheet: the standard 168 hours are worked -> BASE_SALARY = 25,000 x 168 = 4,200,000
+    input:
+      employee: {region: I}
+      salaries: [{basis: GROSS, kind: HOURLY, base: 25000}]
+    expect:
+      noException: [below-minimum-wage, min-wage-region-unknown]
+      lines: {BASE_SALARY: 4200000}
+
+  - id: ERN-055
+    title: "Hourly-paid at 23,000/h in region I is under 23,800/h"
+    refs:
+      - BR-PAY-027
+      - "[verify-legal] BRD 04 §5.2 regional minimum wages (ND 74/2024; ND 293/2025 from 1/1/2026)"
+    tags: [MIN_WAGE, HOURLY]
+    derivation: |
+      23,000 < 23,800 -> below-minimum-wage
+    input:
+      employee: {region: I}
+      salaries: [{basis: GROSS, kind: HOURLY, base: 23000}]
+    expect:
+      exceptions: [below-minimum-wage]
+
+  - id: ERN-056
+    title: "Daily-paid 200,000/day on a 26-day month: 5,200,000 >= 4,960,000"
+    refs:
+      - BR-PAY-027
+      - "[verify-legal] BRD 04 §5.2 regional minimum wages (ND 74/2024; ND 293/2025 from 1/1/2026)"
+    tags: [MIN_WAGE, DAILY]
+    derivation: |
+      six-day week, 26 standard days; daily salary 200,000 x 26 = 5,200,000 >= 4,960,000 -> no exception
+      no timesheet: 26 days worked -> BASE_SALARY = 200,000 x 26 = 5,200,000
+    input:
+      employee: {region: I}
+      salaries: [{basis: GROSS, kind: DAILY, base: 200000}]
+      period: {stdDays: 26, stdHours: 208, workingDays: MON_SAT}
+    expect:
+      noException: [below-minimum-wage, min-wage-region-unknown]
+      lines: {BASE_SALARY: 5200000}
+
+  - id: ERN-057
+    title: "Daily-paid 180,000/day: 180,000 x 26 = 4,680,000 < 4,960,000"
+    refs:
+      - BR-PAY-027
+      - "[verify-legal] BRD 04 §5.2 regional minimum wages (ND 74/2024; ND 293/2025 from 1/1/2026)"
+    tags: [MIN_WAGE, DAILY]
+    derivation: |
+      180,000 x 26 = 4,680,000 < 4,960,000 -> below-minimum-wage
+    input:
+      employee: {region: I}
+      salaries: [{basis: GROSS, kind: DAILY, base: 180000}]
+      period: {stdDays: 26, stdHours: 208, workingDays: MON_SAT}
+    expect:
+      exceptions: [below-minimum-wage]
+
+  - id: ERN-058
+    title: "Probation pay 85% of 5,800,000 = 4,930,000 is under the region I minimum"
+    refs:
+      - BR-PAY-027
+      - BLLĐ 2019 art. 26
+      - "[verify-legal] BRD 04 §5.2 regional minimum wages (ND 74/2024; ND 293/2025 from 1/1/2026)"
+    tags: [MIN_WAGE, PROBATION]
+    note: "Decision P20-02: by default (salary.min_wage.applies_to_probation absent / true) probation pay must itself reach the regional minimum; a shortfall is an exception for C&B, never a correction."
+    derivation: |
+      5,800,000 x 85% = 4,930,000 < 4,960,000 -> below-minimum-wage expected
+    input:
+      employee: {region: I}
+      salaries: [{basis: GROSS, base: 5800000, probationPct: 85, siSalary: 5800000}]
+    expect:
+      exceptions: [below-minimum-wage]
+      lines: {BASE_SALARY: 4930000}
+
+  - id: ERN-071
+    title: "Probation pay 4,930,000 under the region I minimum, pack rule 'minimum binds the job salary only': no exception"
+    refs:
+      - BR-PAY-027
+      - BLLĐ 2019 art. 26, 90
+      - "[verify-legal] BRD 04 §5.2 regional minimum wages (ND 74/2024; ND 293/2025 from 1/1/2026)"
+    tags: [MIN_WAGE, PROBATION]
+    legal: {salary.min_wage.applies_to_probation: false}
+    note: "Decision P20-02: the other reading of the law, chosen by setting salary.min_wage.applies_to_probation = false - the job salary 5,800,000 is checked, not the probation pay."
+    derivation: |
+      job salary 5,800,000 >= 4,960,000 (region I) -> no below-minimum-wage
+      probation pay 5,800,000 x 85% = 4,930,000 (paid as such, never corrected)
+    input:
+      employee: {region: I}
+      salaries: [{basis: GROSS, base: 5800000, probationPct: 85, siSalary: 5800000}]
+    expect:
+      noException: [below-minimum-wage]
+      lines: {BASE_SALARY: 4930000}

@@ -1,0 +1,65 @@
+{
+  "status": {
+    "DRAFT": "Nháp",
+    "ACTIVE": "Đang áp dụng",
+    "PUBLISHED": "Đã công bố",
+    "RETIRED": "Đã ngừng",
+    "SUPERSEDED": "Đã thay thế",
+    "INACTIVE": "Ngừng sử dụng",
+    "OPEN": "Đang mở",
+    "INPUT_CUTOFF": "Đã chốt đầu vào",
+    "CLOSED": "Đã đóng",
+    "CANCELLED": "Đã hủy"
+  },
+  "runStatus": {
+    "SUBMITTED": "Đã gửi duyệt",
+    "APPROVED": "Đã duyệt",
+    "PAID": "Đã chi",
+    "CLOSED": "Đã đóng",
+    "DRAFT": "Nháp",
+    "CALCULATED": "Đã tính",
+    "REJECTED": "Bị từ chối",
+    "CANCELLED": "Đã hủy",
+    "UNLOCKED": "Đã mở khóa",
+    "REVERSED": "Đã đảo"
+  },
+  "usedBy": {
+    "none": "Chưa bảng lương nào dùng",
+    "title": "Bảng lương đã dùng"
+  },
+  "picker": {
+    "searchUser": "Tìm theo tên hoặc tên đăng nhập",
+    "searchEmployee": "Tìm theo mã hoặc tên nhân viên"
+  },
+  "common": {
+    "codeRequired": "Nhập mã",
+    "codeInvalid": "Mã gồm chữ in hoa, số và dấu gạch dưới, bắt đầu bằng chữ (2–40 ký tự)",
+    "nameRequired": "Nhập tên",
+    "validFromRequired": "Chọn ngày bắt đầu",
+    "lastDay": "Ngày cuối",
+    "lastDayHint": "Để trống nếu không có ngày kết thúc",
+    "legalEntityRequired": "Chọn pháp nhân",
+    "validity": "Hiệu lực",
+    "versionNo": "Phiên bản",
+    "closeOpenEnded": "Kết thúc phiên bản đang áp dụng không có ngày cuối vào ngày trước ngày bắt đầu của phiên bản này",
+    "asOf": "Tại ngày"
+  },
+  "period": {
+    "payGroup": "Nhóm trả lương",
+    "period": "Kỳ lương",
+    "noPeriods": "Nhóm trả lương này chưa có lịch lương: hãy tạo trong Nhóm trả lương."
+  },
+  "runType": {
+    "REGULAR": "Định kỳ",
+    "OFFCYCLE": "Ngoài kỳ",
+    "BONUS": "Thưởng",
+    "FINAL_SETTLEMENT": "Quyết toán nghỉ việc",
+    "CORRECTION": "Điều chỉnh",
+    "COMPARISON": "So sánh"
+  },
+  "statutory": {
+    "legalEntity": "Pháp nhân",
+    "month": "Tháng",
+    "year": "Năm tính thuế"
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "list": {
+    "title": "Payroll nightly job",
+    "subTitle": "Every night: reconcile payroll runs with attendance periods, archive old result lines and review record retention",
+    "runNow": "Run now",
+    "runConfirm": "Run the payroll nightly job now for the whole company? It only reports; it never changes payroll data.",
+    "ran": "Run finished: {outcome}",
+    "runOn": "Run date",
+    "trigger": "Trigger",
+    "outcome": "Outcome",
+    "incidents": "Incidents",
+    "finishedAt": "Finished at",
+    "open": "Open",
+    "limit": "Reports",
+    "empty": "No run yet. The job runs at 02:30 every night when enabled, or click \"Run now\"."
+  },
+  "detail": {
+    "title": "Payroll job report of {date}",
+    "back": "Payroll nightly job",
+    "notFound": "Report not found.",
+    "startedAt": "Started",
+    "finishedAt": "Finished",
+    "createdBy": "Run by",
+    "system": "System (scheduled)",
+    "okAlert": "No drift between payroll runs and attendance periods.",
+    "incidentsAlert": "{count, plural, one {# drift between payroll runs and attendance periods needs attention. The job repairs nothing: withdraw, resubmit or unlock the run concerned.} other {# drifts between payroll runs and attendance periods need attention. The job repairs nothing: withdraw, resubmit or unlock the runs concerned.}}",
+    "failedAlert": "A step failed. See the error on each step; the job runs again the next night.",
+    "failures": "Step errors"
+  },
+  "outcome": {
+    "OK": "OK",
+    "INCIDENTS": "Incidents",
+    "FAILED": "Failed"
+  },
+  "trigger": {
+    "SCHEDULED": "Scheduled",
+    "MANUAL": "Manual"
+  },
+  "step": {
+    "HOLD_RECONCILIATION": {
+      "title": "Payroll runs vs attendance periods",
+      "hint": "Compares each run (last 13 months and every run awaiting approval) with the attendance holds in Time & Attendance.",
+      "empty": "No drift."
+    },
+    "RESULT_ARCHIVE": {
+      "title": "Archive old result lines",
+      "hint": "Result lines of approved runs older than 36 months are compacted into the archive; the run screens still show them.",
+      "beforeMonth": "Periods before",
+      "runs": "Runs",
+      "employees": "Employees archived"
+    },
+    "RETENTION_REVIEW": {
+      "title": "Retention review",
+      "hint": "Records past their statutory retention period, and classes without a period. Nothing is ever deleted automatically.",
+      "empty": "No record past its period and every class has a period.",
+      "legalEntity": "Legal entity",
+      "category": "Record class",
+      "status": "Status",
+      "years": "Period (years)",
+      "records": "Records past the period",
+      "oldestAnchor": "Oldest date",
+      "ENDED": "Period ended",
+      "UNRESOLVED": "No period (kept)"
+    }
+  },
+  "incident": {
+    "code": "Drift",
+    "run": "Run",
+    "runStatus": "Status",
+    "version": "Attendance version",
+    "employment": "Employee (leaver)",
+    "detail": "Detail",
+    "MIRROR_NOT_ACTIVE": "Run awaiting approval no longer holds the attendance period",
+    "ATT_HOLD_MISSING": "Time & Attendance no longer holds the period for the run awaiting approval",
+    "ATT_HOLD_OTHER_RUN": "The attendance period is held for another run",
+    "ATT_HOLD_VERSION": "The attendance period is held at another version",
+    "PERIOD_CHANGED_NOT_STALE": "The attendance period changed but the run is not marked for recalculation",
+    "MIRROR_NOT_CONSUMED": "Approved run whose attendance hold was not consumed",
+    "PERIOD_NOT_LOCKED": "Approved run whose attendance version is not locked",
+    "MIRROR_ACTIVE_ON_IDLE_RUN": "Run not awaiting approval still holds the attendance period",
+    "PERIOD_STILL_LOCKED": "Unlocked run whose attendance version is still locked",
+    "ATT_HOLD_ORPHAN": "Time & Attendance holds the period for a run no longer awaiting approval"
+  },
+  "category": {
+    "PAYROLL_RESULT": "Payroll results, payslips, YTD",
+    "PAYROLL_RETURN": "PIT returns, finalisation, certificates",
+    "SI_RECORD": "SI contribution history and declarations",
+    "BANK_PAYMENT_FILE": "Bank payment files",
+    "GL_JOURNAL": "Payroll GL journals"
+  }
+}

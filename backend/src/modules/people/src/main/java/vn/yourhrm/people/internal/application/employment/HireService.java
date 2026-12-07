@@ -30,6 +30,7 @@ import vn.yourhrm.people.internal.application.person.PersonService.MatchQuery;
 import vn.yourhrm.people.internal.application.person.PersonService.MatchResult;
 import vn.yourhrm.people.internal.application.salary.SalaryService;
 import vn.yourhrm.people.internal.application.salary.SalaryService.SalaryTerms;
+import vn.yourhrm.people.internal.domain.person.PersonRules;
 import vn.yourhrm.people.internal.infra.HrDb;
 import vn.yourhrm.people.internal.infra.HrOutbox;
 import vn.yourhrm.people.internal.infra.HrTransactional;
@@ -184,6 +185,8 @@ public class HireService {
             throw new ApiException(HttpStatus.FORBIDDEN, "out-of-scope",
                     "Hiring into this legal entity is outside your data scope");
         }
+        // nothing to block on without a CCCD / passport: the match would always say "no duplicate" (BR-PPL-001)
+        PersonRules.requireIdentifier(q.nationalIdType(), q.nationalId(), q.passportNo(), q.nationalityCode());
         MatchResult m = persons.match(q);
         LocalDate d = hireDate == null ? clock.today() : hireDate;
         List<MatchOption> blocking = new ArrayList<>();

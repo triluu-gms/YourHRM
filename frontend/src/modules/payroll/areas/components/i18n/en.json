@@ -1,0 +1,172 @@
+{
+  "list": {
+    "title": "Pay components",
+    "subTitle": "Earnings, allowances, deductions and employer contributions, each with its own PIT and insurance flags",
+    "search": "Search by code or name",
+    "empty": "No pay components yet."
+  },
+  "component": {
+    "create": "New component",
+    "editTitle": "Edit component {code}",
+    "codeHint": "Used in formulas and salary records; cannot change once created",
+    "codeFixed": "The code cannot change once created",
+    "deactivateConfirm": "Deactivate this component? Versions used by payroll runs are kept.",
+    "reactivateConfirm": "Use this component again?"
+  },
+  "field": {
+    "type": "Type",
+    "contractAllowance": "Contract / salary-record allowance",
+    "contractAllowanceShort": "Contract allowance",
+    "contractAllowanceHint": "May be entered in the salary records in People",
+    "system": "System",
+    "systemTag": "System",
+    "calcMethod": "Calculation",
+    "formula": "Formula",
+    "defaultAmount": "Default amount (VND)",
+    "roundingMode": "Rounding",
+    "roundingUnit": "Rounding unit",
+    "pitTreatment": "PIT",
+    "pitCapPeriod": "Cap period",
+    "pitCapParamKey": "Legal cap (legal parameter)",
+    "pitCapAmount": "Company policy cap (VND)",
+    "prorationBasis": "Prorate by",
+    "nonProratedRule": "When not prorated",
+    "nonProratedThresholdDays": "Minimum worked days",
+    "grossNetScope": "Applies to",
+    "payslipGroup": "Payslip group",
+    "displayOrder": "Display order",
+    "showOnPayslip": "Show on payslip"
+  },
+  "type": {
+    "EARNING": "Earning",
+    "ALLOWANCE": "Allowance",
+    "DEDUCTION": "Deduction",
+    "EMPLOYER_CONTRIBUTION": "Employer contribution",
+    "INFORMATION": "Information"
+  },
+  "calcMethod": {
+    "FIXED": "Fixed amount",
+    "FORMULA": "Formula",
+    "MANUAL": "Entered each period",
+    "IMPORT": "Imported each period",
+    "ATTENDANCE": "From attendance"
+  },
+  "pitTreatment": {
+    "TAXABLE": "Taxable",
+    "EXEMPT": "Exempt",
+    "PARTIAL_EXEMPT": "Exempt up to a cap"
+  },
+  "capPeriod": {
+    "MONTH": "Month",
+    "YEAR": "Year"
+  },
+  "prorationBasis": {
+    "STD_DAYS": "Standard days",
+    "STD_HOURS": "Standard hours",
+    "CALENDAR_DAYS": "Calendar days"
+  },
+  "nonProratedRule": {
+    "FULL": "Pay in full",
+    "NONE": "Do not pay",
+    "THRESHOLD": "Pay in full above a minimum of worked days"
+  },
+  "grossNetScope": {
+    "GROSS": "GROSS salaries only",
+    "NET": "NET salaries only",
+    "BOTH": "GROSS and NET"
+  },
+  "roundingMode": {
+    "HALF_UP": "Half up",
+    "DOWN": "Down",
+    "UP": "Up",
+    "HALF_EVEN": "Half even (banker's)"
+  },
+  "flag": {
+    "prorated": "Prorated by worked days",
+    "siBasis": "In the social insurance salary",
+    "tuBasis": "In the trade union fund basis",
+    "thirteenthMonthBasis": "In the 13th-month salary",
+    "leavePayBasis": "In the leave pay rate",
+    "severanceBasis": "In the severance allowance",
+    "otRateBasis": "In the overtime rate",
+    "netGuaranteed": "NET guaranteed (company bears tax and insurance)"
+  },
+  "flagShort": {
+    "prorated": "Prorated",
+    "siBasis": "SI",
+    "tuBasis": "Trade union",
+    "thirteenthMonthBasis": "13th month",
+    "leavePayBasis": "Leave pay",
+    "severanceBasis": "Severance",
+    "otRateBasis": "OT rate",
+    "netGuaranteed": "NET guaranteed"
+  },
+  "version": {
+    "tab": "Versions",
+    "create": "New version of {code}",
+    "createShort": "New version",
+    "editTitle": "Edit draft of {code}",
+    "empty": "No versions yet. Add one and activate it to use it in payroll runs.",
+    "flags": "Tax and insurance flags",
+    "formulaRequired": "Pick a formula",
+    "pitSection": "Personal income tax",
+    "prorationSection": "Proration",
+    "basisSection": "Basis of other amounts",
+    "payslipSection": "Payslip",
+    "capKeyHint": "E.g. PIT.EXEMPT.MEAL_MONTHLY. May be combined with a company cap.",
+    "capAmountHint": "When the law sets no cap (phone, fuel…)",
+    "capRequired": "Enter a legal cap or a company policy cap",
+    "prorationRequired": "Pick how to prorate",
+    "thresholdRequired": "Enter the minimum worked days",
+    "activate": "Activate",
+    "activateTitle": "Activate a version of {code}",
+    "activateHint": "The activated version is used by the pay periods within its validity.",
+    "activated": "Version activated",
+    "activatedEnded": "Version activated; the previous one was ended",
+    "supersede": "Replace with a new version",
+    "supersedeTitle": "Replace a version of {code}",
+    "supersedeHint": "Creates a draft with the same content from the chosen date. Change it, then activate it to replace the current version.",
+    "retire": "Retire",
+    "retireConfirm": "Retire this version? Only possible when no payroll run used it.",
+    "retired": "Version retired"
+  },
+  "dependencies": {
+    "tab": "Dependencies",
+    "formula": "Uses formula {code}, version {no}",
+    "dependsOn": "This component uses",
+    "usedBy": "Used by",
+    "transitive": "Indirectly",
+    "none": "None"
+  },
+  "pitSplit": {
+    "tab": "PIT split preview",
+    "hint": "How much of an amount of this component is PIT-exempt in a month, with the cap in force on the chosen date. Nothing is stored.",
+    "amount": "Amount",
+    "amountRequired": "Enter an amount",
+    "usedInPeriod": "Already exempt in the period",
+    "usedInPeriodHint": "Exempt amount used year to date (yearly cap) or by earlier runs of the month (monthly cap)",
+    "otherTaxableIncome": "Other taxable income",
+    "otherTaxableIncomeHint": "Required for housing (capped at 15% of total taxable income)",
+    "legalEntityHint": "To apply the legal entity's legal parameter overrides, if any",
+    "calculate": "Preview",
+    "exempt": "Exempt",
+    "taxable": "Taxable",
+    "cap": "Cap",
+    "capSource": "Cap source",
+    "capRemainingBefore": "Cap left before this amount",
+    "usedInPeriodAfter": "Exempt in the period after this amount",
+    "taxableLimit": "Limit from taxable income",
+    "legalPack": "Legal parameter pack version",
+    "version": "Component version"
+  },
+  "preset": {
+    "button": "Create exempt allowance presets",
+    "confirm": "Create the missing PIT-exempt allowances?",
+    "confirmHint": "Meal, uniform, housing, phone, fuel, business travel. Existing ones are kept.",
+    "resultTitle": "Allowance presets",
+    "created": "Created",
+    "completed": "Version added",
+    "existing": "Already there",
+    "incomplete": "To complete"
+  }
+}

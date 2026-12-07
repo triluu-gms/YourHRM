@@ -1,0 +1,160 @@
+package vn.yourhrm.payroll.internal.domain.run;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import vn.yourhrm.payroll.internal.domain.calc.CalcResult;
+
+/**
+ * The exception report of a run (BR-PAY-074, BR-PAY-081, US-PAY-031/033): what is checked per employee after the
+ * calculation and per run before submit, and at which level. Each check has a default level, BLOCK (the run cannot be
+ * submitted) or WARN (shown); the tenant may change it per legal entity with the setting
+ * {@code pay.run_exception_levels} ({@code {"BANK_MISSING": "BLOCK", "NET_ZERO": "OFF"}}). Kernel exceptions keep
+ * their code (ERROR = BLOCK, WARNING = WARN by default; a dated code such as {@code below-minimum-wage:2027-01-01} is
+ * configured by its prefix). Nothing is ever corrected automatically (BR-PAY-027).
+ */
+public final class RunChecks {
+
+    public static final String BLOCK = "BLOCK";
+    public static final String WARN = "WARN";
+    public static final String OFF = "OFF";
+
+    // employee level
+    public static final String NET_NEGATIVE = "NET_NEGATIVE";
+    public static final String NET_ZERO = "NET_ZERO";
+    public static final String NET_BELOW_PCT = "NET_BELOW_PCT";
+    public static final String VARIANCE_ABOVE_THRESHOLD = "VARIANCE_ABOVE_THRESHOLD";
+    public static final String BANK_MISSING = "BANK_MISSING";
+    public static final String TAX_CODE_INVALID = "TAX_CODE_INVALID";
+    public static final String SI_NUMBER_MISSING = "SI_NUMBER_MISSING";
+    public static final String LEAVER_PAID = "LEAVER_PAID";
+    public static final String INSURANCE_DECISION_MISSING = "INSURANCE_DECISION_MISSING";
+    public static final String CALCULATION_ERROR = "CALCULATION_ERROR";
+    // run level
+    public static final String ATTENDANCE_NOT_CLOSED = "ATTENDANCE_NOT_CLOSED";
+    public static final String ATTENDANCE_STALE = "ATTENDANCE_STALE";
+    public static final String INPUTS_CHANGED = "INPUTS_CHANGED";
+    public static final String POPULATION_DIFFERENCE = "POPULATION_DIFFERENCE";
+
+    private static final Map<String, String> DEFAULTS = Map.ofEntries(
+            Map.entry(NET_NEGATIVE, BLOCK), Map.entry(NET_ZERO, WARN), Map.entry(NET_BELOW_PCT, WARN),
+            Map.entry(VARIANCE_ABOVE_THRESHOLD, WARN), Map.entry(BANK_MISSING, WARN),
+            Map.entry(TAX_CODE_INVALID, WARN), Map.entry(SI_NUMBER_MISSING, WARN), Map.entry(LEAVER_PAID, WARN),
+            Map.entry(INSURANCE_DECISION_MISSING, WARN), Map.entry(CALCULATION_ERROR, BLOCK),
+            Map.entry(ATTENDANCE_NOT_CLOSED, BLOCK), Map.entry(ATTENDANCE_STALE, BLOCK),
+            Map.entry(INPUTS_CHANGED, BLOCK), Map.entry(POPULATION_DIFFERENCE, WARN));
+
+    /** One exception of the report. */
+    public record Finding(String code, String severity, String message) {
+    }
+
+    /**
+     * Thresholds of the checks ({@code pay.run_exception_thresholds}): {@code netFloorPct} = the net must be at
+     * least this percentage of the gross (0 = off); {@code variancePct} = the net may differ at most this much from
+     * the employee's last approved regular run (0 = off).
+     */
+    public record Thresholds(BigDecimal netFloorPct, BigDecimal variancePct) {
+
+        public static final Thresholds DEFAULT = new Thresholds(BigDecimal.ZERO, new BigDecimal("30"));
+    }
+
+    /** What the employee-level checks need besides the result. */
+    public record EmployeeFacts(boolean bankKnown, String taxCodeProblem, boolean siNumberKnown, boolean insured,
+            boolean leftBeforePeriod, boolean insuranceDecisionKnown, BigDecimal previousNet, boolean regular) {
+    }
+
+    private RunChecks() {
+    }
+
+    /** The level of a code: the tenant's override (by full code, then by prefix before ':'), else the default. */
+    public static String level(String code, String fallback, Map<String, String> overrides) {
+        if (overrides != null) {
+            String v = overrides.get(code);
+            if (v == null && code.indexOf(':') > 0) {
+                v = overrides.get(code.substring(0, code.indexOf(':')));
+            }
+            if (v != null && (BLOCK.equals(v) || WARN.equals(v) || OFF.equals(v))) {
+                return v;
+            }
+        }
+        return DEFAULTS.getOrDefault(code, fallback);
+    }
+
+    /** The findings of one employee: the kernel's exceptions and the run checks, levels applied, OFF left out. */
+    public static List<Finding> employee(CalcResult r, EmployeeFacts f, Thresholds t, Map<String, String> levels) {
+        List<Finding> out = new ArrayList<>();
+        for (CalcResult.Exception e : r.exceptions()) {
+            add(out, e.code(), "ERROR".equals(e.severity()) ? BLOCK : WARN, e.message(), levels);
+        }
+        BigDecimal net = r.totals().net();
+        BigDecimal gross = r.totals().gross();
+        if (net.signum() < 0) {
+            add(out, NET_NEGATIVE, BLOCK, "The net pay is negative", levels);
+        } else if (net.signum() == 0 && f.regular() && !f.leftBeforePeriod()) {
+            add(out, NET_ZERO, WARN, "The net pay is zero", levels);
+        }
+        if (t.netFloorPct() != null && t.netFloorPct().signum() > 0 && gross.signum() > 0 && net.signum() >= 0
+                && net.multiply(BigDecimal.valueOf(100)).compareTo(gross.multiply(t.netFloorPct())) < 0) {
+            add(out, NET_BELOW_PCT, WARN, "The net pay is below " + t.netFloorPct().stripTrailingZeros()
+                    .toPlainString() + "% of the gross", levels);
+        }
+        if (t.variancePct() != null && t.variancePct().signum() > 0 && f.previousNet() != null
+                && f.previousNet().signum() > 0 && f.regular()) {
+            BigDecimal pct = net.subtract(f.previousNet()).abs().multiply(BigDecimal.valueOf(100))
+                    .divide(f.previousNet(), 2, RoundingMode.HALF_UP);
+            if (pct.compareTo(t.variancePct()) > 0) {
+                add(out, VARIANCE_ABOVE_THRESHOLD, WARN, "The net pay differs by " + pct.toPlainString()
+                        + "% from the last approved regular run", levels);
+            }
+        }
+        if (!f.bankKnown() && net.signum() > 0) {
+            add(out, BANK_MISSING, WARN, "No bank account is known for the employee", levels);
+        }
+        if (f.taxCodeProblem() != null) {
+            add(out, TAX_CODE_INVALID, WARN, "Personal tax code: " + f.taxCodeProblem(), levels);
+        }
+        if (f.insured() && !f.siNumberKnown()) {
+            add(out, SI_NUMBER_MISSING, WARN, "The employee has no SI number", levels);
+        }
+        if (f.leftBeforePeriod() && net.signum() > 0) {
+            add(out, LEAVER_PAID, WARN, "The employment ended before the period but is paid", levels);
+        }
+        if (!f.insuranceDecisionKnown() && f.regular()) {
+            add(out, INSURANCE_DECISION_MISSING, WARN, "No insurance participation decision is known", levels);
+        }
+        return out;
+    }
+
+    /** A calculation that failed: one BLOCK finding with the error code. */
+    public static List<Finding> error(String code, String message, Map<String, String> levels) {
+        List<Finding> out = new ArrayList<>();
+        add(out, CALCULATION_ERROR + ":" + code, BLOCK, message, levels);
+        return out;
+    }
+
+    public static Finding run(String code, String message, Map<String, String> levels) {
+        String l = level(code, BLOCK, levels);
+        return OFF.equals(l) ? null : new Finding(code, l, message);
+    }
+
+    /** The employee status: ERROR (failed), EXCEPTION (a BLOCK), WARNING, or OK. */
+    public static String status(boolean failed, List<Finding> findings) {
+        if (failed) {
+            return "ERROR";
+        }
+        if (findings.stream().anyMatch(x -> BLOCK.equals(x.severity()))) {
+            return "EXCEPTION";
+        }
+        return findings.isEmpty() ? "OK" : "WARNING";
+    }
+
+    private static void add(List<Finding> out, String code, String fallback, String message,
+            Map<String, String> levels) {
+        String l = level(code, fallback, levels);
+        if (!OFF.equals(l)) {
+            out.add(new Finding(code, l, message));
+        }
+    }
+}

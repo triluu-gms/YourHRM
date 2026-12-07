@@ -161,7 +161,7 @@ function EmployeeCategoryForm({ category, onClose }: { category: EmployeeCategor
     } catch (error) {
       // field-level messages land on the form; anything else is shown by the drawer's problem alert
       if (isProblem(error, 'validation-failed') && error.problem.errors?.length) {
-        form.setFields(error.problem.errors.map((e) => ({ name: e.field.split('.'), errors: [e.message] })));
+        form.setFields(error.problem.errors.map((e) => ({ name: e.field as keyof FormValues, errors: [e.message] })));
       }
     }
   };

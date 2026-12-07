@@ -424,6 +424,16 @@ public class WorkflowEngine implements WorkflowService {
         complete(inst, "CANCELLED");
     }
 
+    @Override
+    @Transactional
+    public void cancelByOwner(UUID instanceId, String reason) {
+        Instance inst = load(instanceId, true);
+        if (OPEN.contains(inst.status())) {
+            cancel(instanceId, reason == null || reason.isBlank() ? "Cancelled by the owner module" : reason,
+                    ClientInfo.api());
+        }
+    }
+
     // ================================================================================================ callbacks
 
     @Override

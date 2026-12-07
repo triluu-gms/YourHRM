@@ -1,0 +1,128 @@
+{
+  "employment": "Employment",
+  "noEmployment": "Your user account is not linked to an employment, so there is no payroll data to show.",
+  "yes": "Yes",
+  "no": "No",
+  "field": { "month": "Month", "runType": "Run", "payDate": "Pay date", "net": "Net pay" },
+  "payslips": {
+    "title": "My payslips",
+    "subTitle": "Your published payslips and their PDF",
+    "empty": "No payslip has been published for you yet",
+    "superseded": "Replaced by a newer payslip",
+    "viewTitle": "Payslip {month}"
+  },
+  "channel": { "EMAIL_PDF": "E-mail me the PDF", "ESS_ONLY": "Only here, no e-mail" },
+  "preference": {
+    "title": "Payslip delivery",
+    "channel": "How you receive payslips",
+    "passwordSet": "Your PDFs are protected by your own password (set {at}).",
+    "passwordNotSet": "Your PDFs use the default password of the company.",
+    "set": "Set a password",
+    "change": "Change the password",
+    "reset": "Remove my password",
+    "resetConfirm": "Go back to the default password for your payslip PDFs?",
+    "resetDone": "Your payslip password was removed",
+    "rules": "At least {min} characters, without spaces, and not your birth date, ID number, tax code or employee number.",
+    "newPassword": "New password",
+    "confirmPassword": "Type it again",
+    "tooShort": "At least {min} characters",
+    "confirmRequired": "Type the password again",
+    "mismatch": "The two passwords differ",
+    "cancel": "Cancel",
+    "save": "Save the password"
+  },
+  "loans": {
+    "title": "My loans",
+    "subTitle": "Your loans and salary advances, how much is left and when it is deducted",
+    "empty": "You have no loan or advance",
+    "owed": "Still owed",
+    "line": "{principal} · still owed {outstanding} · from {month}"
+  },
+  "tax": {
+    "title": "My personal income tax",
+    "subTitle": "Your taxable income and PIT for the year, family deductions, withholding certificates and authorisations",
+    "year": "Tax year",
+    "tab": {
+      "income": "Income and PIT",
+      "dependants": "Family deductions",
+      "certificates": "Withholding certificates",
+      "commitment": "Commitment 08/CK-TNCN",
+      "finalisation": "PIT finalisation"
+    }
+  },
+  "income": {
+    "taxable": "Taxable income",
+    "insurance": "Insurance",
+    "familyDeduction": "Family deduction",
+    "assessable": "Assessable income",
+    "pit": "PIT withheld",
+    "empty": "Nothing for this year yet",
+    "finalisation": "Finalisation made by the employer",
+    "pitDue": "PIT due for the year",
+    "pitWithheld": "PIT withheld",
+    "refund": "To be refunded",
+    "payable": "Still to pay"
+  },
+  "dependants": {
+    "summary": "This year: personal deduction {self}, dependant deductions {dependants}.",
+    "applied": "Family deduction applied",
+    "count": "Dependants",
+    "self": "Personal",
+    "dependant": "Dependants",
+    "claims": "Registered dependants",
+    "noClaims": "No dependant registered for this year",
+    "relationship": "Relationship",
+    "from": "From",
+    "to": "To",
+    "hint": "To register or end a dependant, use \"My family\" in your profile."
+  },
+  "relationship": { "CHILD": "Child", "SPOUSE": "Spouse", "PARENT": "Parent", "OTHER": "Other" },
+  "certificates": {
+    "empty": "No withholding certificate for this year",
+    "number": "Number",
+    "issueDate": "Issued",
+    "months": "Months",
+    "withheld": "PIT withheld",
+    "status": "Status"
+  },
+  "certificateStatus": { "ISSUED": "Issued", "CANCELLED": "Cancelled", "REPLACED": "Replaced", "DRAFT": "Draft" },
+  "commitment": {
+    "hint": "If your only income is below the threshold, commitment 08/CK-TNCN lets the employer withhold no PIT on it for the year.",
+    "empty": "You have no commitment for this year",
+    "estimate": "Estimated income of the year",
+    "estimateRequired": "Enter your estimated income",
+    "status": "Status",
+    "submittedAt": "Submitted",
+    "via": "Through",
+    "submit": "Submit the commitment",
+    "confirm": "Submit commitment 08/CK-TNCN for {year}?",
+    "confirmHint": "You declare that this is your only income and it stays below the threshold.",
+    "submitted": "Your commitment was submitted"
+  },
+  "commitmentStatus": { "VALID": "Valid", "REVOKED": "Revoked", "EXCEEDED": "Exceeded" },
+  "via": { "ESS": "Self-service", "ADMIN": "HR" },
+  "finalisation": {
+    "eligible": "Eligible for authorisation",
+    "reasons": "Why",
+    "status": "Status",
+    "signedAt": "Signed",
+    "otherIncome": "Other income of the year",
+    "otherIncomeRequired": "Choose what other income you had",
+    "authorise": "Authorise the employer",
+    "authoriseTitle": "Authorise the employer to finalise your PIT for {year}",
+    "authoriseHint": "Authorising needs a recent strong sign-in; if asked, sign in again and retry.",
+    "authorised": "You authorised the employer",
+    "decline": "Decline",
+    "declineConfirm": "Decline the authorisation? You will finalise your PIT yourself.",
+    "declined": "You declined the authorisation",
+    "withdraw": "Withdraw my authorisation",
+    "withdrawConfirm": "Withdraw your authorisation?",
+    "withdrawn": "Your authorisation was withdrawn"
+  },
+  "authStatus": { "PENDING": "Waiting for your decision", "AUTHORISED": "Authorised", "DECLINED": "Declined", "WITHDRAWN": "Withdrawn", "NOT_ELIGIBLE": "Not eligible" },
+  "otherIncome": {
+    "NONE": "No other income",
+    "CASUAL_WITHHELD_WITHIN_LIMIT": "Only casual income already taxed at source, within the limit",
+    "OTHER": "Other income"
+  }
+}
