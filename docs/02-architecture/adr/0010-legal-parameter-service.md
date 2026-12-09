@@ -14,7 +14,7 @@ Nền tảng SaaS sở hữu một Legal Parameter Service (LPS) duy nhất cho 
 2. **Bộ tham số là bất biến sau khi công bố.** Vòng đời `DRAFT → IN_TEST → APPROVED → PUBLISHED → SUPERSEDED`; việc công bố yêu cầu golden payroll pack chạy đạt và chuyên gia tư vấn phê duyệt; việc chỉnh sửa tạo ra phiên bản mới.
 3. **API in-process** (`saas-platform.api.LegalParameters`): `get(key, scope, asOf)`, `resolveSet(keys, scope, periodStart, periodEnd)` (các phân đoạn cho thay đổi giữa kỳ), `currentPack(asOf)`, `changesSince(version)`; bản REST tương ứng cho các console. Mọi câu trả lời đều mang `packVersion` và `overrideVersion`.
 4. **Xác định phạm vi:** GLOBAL → TENANT → LEGAL_ENTITY → REGION/LOCATION, chỉ cho các key được gắn cờ cho phép override; override có phiên bản và được audit.
-5. **Caching:** bộ tham số được cache theo phiên bản vô thời hạn (Caffeine); chỉ mục "ngày → phiên bản" và override của tenant bị vô hiệu hóa khi có `saas.LegalParameterPackPublished` / event override qua Valkey pub/sub tới mọi pod.
+5. **Caching:** bộ tham số được cache theo phiên bản vô thời hạn (Caffeine); chỉ mục "ngày → phiên bản" và override của tenant bị vô hiệu hóa khi có `saas.LegalParameterPackPublished` / `saas.LegalParameterOverridesActivated` (event override) qua Valkey pub/sub tới mọi pod.
 6. **Kích hoạt truy lĩnh/truy thu:** công bố với ngày hiệu lực trong quá khứ sẽ liệt kê các kỳ bị ảnh hưởng; Payroll/T&A tạo các hạng mục công việc retro cho tenant có kỳ đã phê duyệt trong khoảng đó.
 7. Bên tiêu thụ không bao giờ sao chép tham số vào bảng của mình, ngoại trừ snapshot của payroll/T&A ghi lại giá trị đã xác định kèm phiên bản.
 

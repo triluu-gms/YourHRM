@@ -1,0 +1,157 @@
+import { type ISOInstant, type UUID } from '@/shared/api';
+import { platformHttp as http } from '../../console/session';
+
+/**
+ * Support access, operator side (BR-SAAS-033/036, US-SAAS-016): `PlatformSupportController`; and the operator
+ * support desk (US-SAAS-074): `PlatformSupportDeskController`.
+ */
+
+export type GrantStatus = 'REQUESTED' | 'APPROVED' | 'REJECTED' | 'ACTIVE' | 'EXPIRED' | 'REVOKED';
+export const GRANT_STATUSES: GrantStatus[] = ['REQUESTED', 'APPROVED', 'REJECTED', 'ACTIVE', 'EXPIRED', 'REVOKED'];
+/** Module codes a grant opens (`SupportGrantService.MODULES`). */
+export const GRANT_MODULES = ['core', 'ppl', 'att', 'pay', 'rec', 'saas'] as const;
+export const ACCESS_MODES = ['READ', 'READ_WRITE'] as const;
+/** BR-SAAS-033: a grant lasts at most 72 hours. */
+export const MAX_GRANT_HOURS = 72;
+/** BR-SAAS-036: a break-glass access lasts at most 4 hours. */
+export const MAX_BREAK_GLASS_HOURS = 4;
+
+/** `SupportGrantService.GrantRequest`. */
+export interface GrantRequest {
+  tenantId: UUID;
+  ticketRef: string;
+  modules: string[];
+  accessMode: string;
+  includesSensitive: boolean;
+  hours: number;
+  reason: string;
+}
+
+/** `SupportGrantService.GrantView`. */
+export interface GrantView {
+  id: UUID;
+  tenantId: UUID;
+  operatorId: UUID;
+  operatorName?: string | null;
+  ticketRef: string;
+  modules: string[];
+  accessMode: string;
+  includesSensitive: boolean;
+  reason: string;
+  requestedHours: number;
+  status: GrantStatus;
+  decidedBy?: UUID | null;
+  decidedAt?: ISOInstant | null;
+  decisionNote?: string | null;
+  validFrom?: ISOInstant | null;
+  validTo?: ISOInstant | null;
+  workflowInstanceId?: UUID | null;
+  firstUsedAt?: ISOInstant | null;
+  endedAt?: ISOInstant | null;
+  endReason?: string | null;
+  sessionSummary?: Record<string, unknown> | null;
+  createdAt: ISOInstant;
+}
+
+/** A grant the operator may still close: a request is withdrawn, an approved / active grant ended early. */
+export const isOpenGrant = (g: GrantView) => !g.endedAt && (g.status === 'REQUESTED' || g.status === 'APPROVED' || g.status === 'ACTIVE');
+
+/** `OperatorAccessLogService.BreakGlass`. */
+export interface BreakGlass {
+  tenantIds: UUID[];
+  incidentRef: string;
+  reason: string;
+  secondApproverId: UUID;
+  secondApproverName?: string | null;
+  startedAt: ISOInstant;
+  endedAt: ISOInstant;
+  actionsTaken?: string | null;
+}
+
+/** `OperatorAccessLogService.Entry`. */
+export interface AccessEntry {
+  id: UUID;
+  occurredAt: ISOInstant;
+  operatorId: UUID;
+  operatorName?: string | null;
+  accessType: string;
+  supportGrantId?: UUID | null;
+  ticketRef?: string | null;
+  reason?: string | null;
+  action: string;
+  modules: string[];
+  objectType?: string | null;
+  auditEventId?: UUID | null;
+  detail?: Record<string, unknown> | null;
+  clientIp?: string | null;
+  tenantId: UUID;
+}
+
+export type TicketStatus = 'OPEN' | 'IN_PROGRESS' | 'WAITING_CUSTOMER' | 'RESOLVED' | 'CLOSED';
+/** Statuses an operator may set (`SupportTicketService.OPERATOR_STATUSES`). */
+export const OPERATOR_TICKET_STATUSES: TicketStatus[] = ['IN_PROGRESS', 'WAITING_CUSTOMER', 'RESOLVED', 'CLOSED'];
+
+/** `SupportTicketStore.Ticket`; `context` is the raw JSON the client sent (page, app version, browser). */
+export interface Ticket {
+  tenantId: UUID;
+  id: UUID;
+  ticketNo: string;
+  severity: 'S1' | 'S2' | 'S3' | 'S4';
+  moduleCode: string;
+  subject: string;
+  description: string;
+  locale: string;
+  context?: Record<string, unknown> | null;
+  status: TicketStatus;
+  createdBy: UUID;
+  createdAt: ISOInstant;
+  firstResponseDueAt?: ISOInstant | null;
+  resolutionDueAt?: ISOInstant | null;
+  firstResponseAt?: ISOInstant | null;
+  resolvedAt?: ISOInstant | null;
+  closedAt?: ISOInstant | null;
+  assignedOperatorId?: UUID | null;
+  updatedAt: ISOInstant;
+}
+
+/** `SupportTicketStore.Event`. */
+export interface TicketEvent {
+  id: UUID;
+  actorType: 'USER' | 'OPERATOR';
+  actorId?: UUID | null;
+  kind: 'COMMENT' | 'STATUS' | string;
+  statusTo?: string | null;
+  body?: string | null;
+  createdAt: ISOInstant;
+}
+
+/** `SupportTicketService.TicketView`. */
+export interface TicketView {
+  ticket: Ticket;
+  firstResponseBreached: boolean;
+  resolutionBreached: boolean;
+  events: TicketEvent[];
+}
+
+/** `SupportTicketService.StatusChange`. */
+export interface StatusChange {
+  status?: TicketStatus | null;
+  comment?: string | null;
+}
+
+export const supportApi = {
+  requestGrant: (body: GrantRequest) => http.post<GrantView>('/platform/support/grants', body),
+  myGrants: (params: { tenantId?: UUID; status?: string }) => http.get<GrantView[]>('/platform/support/grants', { params }),
+  grant: (tenantId: UUID, id: UUID) => http.get<GrantView>(`/platform/support/grants/${tenantId}/${id}`),
+  endGrant: (tenantId: UUID, id: UUID) => http.post<GrantView>(`/platform/support/grants/${tenantId}/${id}/end`),
+  breakGlass: (body: BreakGlass) => http.post<AccessEntry[]>('/platform/support/break-glass', body),
+  tickets: (params: { openOnly: boolean; tenantId?: UUID }) => http.get<TicketView[]>('/platform/support/tickets', { params }),
+  ticket: (tenantId: UUID, id: UUID) => http.get<TicketView>(`/platform/support/tickets/${tenantId}/${id}`),
+  respond: (tenantId: UUID, id: UUID, body: StatusChange) => http.post<TicketView>(`/platform/support/tickets/${tenantId}/${id}/respond`, body),
+};
+
+/** Time left to a due instant (negative = overdue), in minutes. */
+export function minutesLeft(due: ISOInstant | null | undefined, now = Date.now()): number | null {
+  if (!due) return null;
+  return Math.round((new Date(due).getTime() - now) / 60_000);
+}

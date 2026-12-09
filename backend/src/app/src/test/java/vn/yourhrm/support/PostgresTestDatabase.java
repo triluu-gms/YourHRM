@@ -4,20 +4,20 @@ import com.github.dockerjava.api.model.ExposedPort;
 import com.github.dockerjava.api.model.PortBinding;
 import com.github.dockerjava.api.model.Ports;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.List;
 import java.util.stream.Stream;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.containers.Container.ExecResult;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.MountableFile;
+import vn.yourhrm.migration.SchemaMigrator;
 
 /**
- * One throw-away PostgreSQL 17 per test JVM with the DDL baseline (database/postgresql/ddl/000..007)
- * loaded by psql INSIDE the container (the files contain psql meta-commands), then the dev seed script.
+ * One throw-away PostgreSQL 17 per test JVM, built by the migration pipeline ({@link SchemaMigrator}: the frozen DDL
+ * baseline database/postgresql/ddl/000..007 plus database/postgresql/migrations), then the dev seed script.
+ * The DDL files are also copied to /yhrm-ddl/ in the container, for tests that load them by psql.
  * The application connects as the real runtime roles yhrm_app_core and yhrm_app_hr (test-only passwords set here),
  * so RLS is exercised exactly as in production. The developer database (container YHRMDB) is never used.
  */
@@ -34,9 +34,18 @@ public final class PostgresTestDatabase {
     /** Payroll's own pool (ADR-0021). */
     public static final String PAY_ROLE = "yhrm_app_pay";
     public static final String PAY_PASSWORD = "test-only-app-pay";
+
+    public static final String SAAS_ROLE = "yhrm_app_saas";
+    public static final String SAAS_PASSWORD = "test-only-app-saas";
+    /** Flyway's role (ADR-0031): member of yhrm_owner. */
+    public static final String MIGRATOR_ROLE = "yhrm_migrator";
+    public static final String MIGRATOR_PASSWORD = "test-only-migrator";
     /** The release job's role: writes only the global (sentinel-tenant) rows it is granted. */
     public static final String PLATFORM_ROLE = "yhrm_platform";
     public static final String PLATFORM_PASSWORD = "test-only-platform";
+    /** The outbox relay of the Phase-1 event bus (ADR-0004 rev. 2). */
+    public static final String RELAY_ROLE = "yhrm_relay";
+    public static final String RELAY_PASSWORD = "test-only-relay";
 
     private static final PostgreSQLContainer CONTAINER = start();
 
@@ -85,31 +94,37 @@ public final class PostgresTestDatabase {
         }
         pg.start();
         try {
-            List<String> files;
-            try (Stream<Path> s = Files.list(ddlDir)) {
-                files = s.map(p -> p.getFileName().toString()).filter(n -> n.matches("\\d{3}_.*\\.sql")).sorted().toList();
-            }
-            if (files.size() < 8) {
-                throw new IllegalStateException("Expected DDL files 000..007 in " + ddlDir.toAbsolutePath() + ", got " + files);
-            }
-            for (String f : files) {
-                psql(pg, "-f", "/yhrm-ddl/" + f);
-            }
+            // The real pipeline (ADR-0031): bootstrap as admin, then the module schemas as yhrm_migrator.
+            SchemaMigrator.Credentials admin = new SchemaMigrator.Credentials(pg.getJdbcUrl(), pg.getUsername(),
+                    pg.getPassword());
+            SchemaMigrator.Credentials migrator = new SchemaMigrator.Credentials(pg.getJdbcUrl(), MIGRATOR_ROLE,
+                    MIGRATOR_PASSWORD);
+            SchemaMigrator migrations = new SchemaMigrator(admin, migrator, false);
+            migrations.migrate(l -> l.name().equals("bootstrap"));
+            psql(pg, "-c", "ALTER ROLE " + MIGRATOR_ROLE + " PASSWORD '" + MIGRATOR_PASSWORD + "'");
+            migrations.migrate(l -> !l.name().equals("bootstrap"));
             psql(pg, "-c", "ALTER ROLE " + APP_ROLE + " PASSWORD '" + APP_PASSWORD + "'");
             psql(pg, "-c", "ALTER ROLE " + HR_ROLE + " PASSWORD '" + HR_PASSWORD + "'");
             psql(pg, "-c", "ALTER ROLE " + ATT_ROLE + " PASSWORD '" + ATT_PASSWORD + "'");
             psql(pg, "-c", "ALTER ROLE " + PAY_ROLE + " PASSWORD '" + PAY_PASSWORD + "'");
+            psql(pg, "-c", "ALTER ROLE " + SAAS_ROLE + " PASSWORD '" + SAAS_PASSWORD + "'");
             psql(pg, "-c", "ALTER ROLE " + PLATFORM_ROLE + " PASSWORD '" + PLATFORM_PASSWORD + "'");
+            psql(pg, "-c", "ALTER ROLE " + RELAY_ROLE + " PASSWORD '" + RELAY_PASSWORD + "'");
             psql(pg, "-f", "/yhrm-seed/seed-dev-tenant.sql");
         } catch (IOException | InterruptedException e) {
-            throw new IllegalStateException("Could not load the DDL baseline", e);
+            throw new IllegalStateException("Could not build the test database", e);
         }
         return pg;
     }
 
     private static void psql(PostgreSQLContainer pg, String... args) throws IOException, InterruptedException {
+        psqlOn(pg, pg.getDatabaseName(), args);
+    }
+
+    /** Runs psql as the superuser inside the container, on database {@code db}. */
+    public static void psqlOn(PostgreSQLContainer pg, String db, String... args) throws IOException, InterruptedException {
         String[] cmd = Stream.concat(Stream.of("psql", "-v", "ON_ERROR_STOP=1", "-q", "-U", pg.getUsername(), "-d",
-                pg.getDatabaseName()), Stream.of(args)).toArray(String[]::new);
+                db), Stream.of(args)).toArray(String[]::new);
         ExecResult r = pg.execInContainer(cmd);
         if (r.getExitCode() != 0) {
             throw new IllegalStateException("psql " + String.join(" ", args) + " failed (" + r.getExitCode() + "):\n"

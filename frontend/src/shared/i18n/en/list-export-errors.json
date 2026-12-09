@@ -1,0 +1,5 @@
+{
+  "export-too-large": "The result exceeds the number of rows that can be exported. Narrow the filters and try again.",
+  "export-not-permitted": "You are not allowed to download this list.",
+  "unknown-column": "The list has no such column."
+}

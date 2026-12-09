@@ -238,4 +238,82 @@ class AuditIT extends IntegrationTest {
         assertThat(ADMIN.queryForObject("select count(*) from audit.audit_event where tenant_id = ? and action = 'AUDIT_VERIFY'",
                 Integer.class, tenant)).isEqualTo(3);
     }
+
+    @Test
+    void exportsTheSearchAsExcelOrCsvMaskedAndAuditedAsAPersonalDataExport() throws Exception {
+        UUID tenant = FIX.tenant("au-export");
+        TestUser owner = FIX.owner(tenant);
+        UUID role = FIX.role(tenant, "AUDITOR", false, "core.audit.view");
+        TestUser auditor = FIX.user(tenant, "auditor@test.local");
+        FIX.assign(auditor, role, "TENANT", List.of(), true, TestFixtures.EPOCH, null);
+        UUID job = UUID.randomUUID();
+        ADMIN.update("""
+                insert into audit.audit_event (tenant_id, actor_type, actor_id, action, object_schema, object_type,
+                       object_id, change, channel, client_ip)
+                values (?, 'USER', ?, 'UPDATE', 'core', 'import_job', ?,
+                        '{"control_totals": {"old": null, "new": 123456789}, "status": {"old": "=1+1", "new": "VALIDATED"}}',
+                        'IMPORT', '10.0.0.5')""",
+                tenant, owner.userId(), job);
+
+        byte[] xlsx = mvc.perform(get("/api/v1/core/audit/events/export").param("objectId", job.toString())
+                        .param("lang", "en").with(as(auditor)))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Content-Disposition", org.hamcrest.Matchers.containsString(".xlsx")))
+                .andReturn().getResponse().getContentAsByteArray();
+        try (var wb = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(xlsx))) {
+            var sheet = wb.getSheetAt(0);
+            assertThat(sheet.getRow(1).getCell(8).getStringCellValue()).isEqualTo("Action");
+            assertThat(sheet.getRow(2).getCell(8).getStringCellValue()).isEqualTo("UPDATE");
+            assertThat(sheet.getRow(2).getCell(11).getStringCellValue()).isEqualTo(job.toString());
+            String change = sheet.getRow(2).getCell(22).getStringCellValue();
+            assertThat(change).contains("<masked>").doesNotContain("123456789");
+            assertThat(sheet.getLastRowNum()).isEqualTo(2);
+        }
+
+        String csv = mvc.perform(get("/api/v1/core/audit/events/export").param("objectId", job.toString())
+                        .param("format", "csv").with(as(owner)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(csv).startsWith("\uFEFFThời điểm (giờ VN),");
+        assertThat(csv.lines()).hasSize(2);
+        assertThat(csv).contains("123456789"); // the owner sees sensitive values
+        mvc.perform(get("/api/v1/core/audit/events/export").param("format", "pdf").with(as(owner)))
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("invalid-format"));
+
+        // each export is a security event (personal-data export) with its filters and row count
+        List<Map<String, Object>> exports = ADMIN.queryForList("""
+                select change ->> 'format' as format, change ->> 'rows' as rows, is_sensitive_read
+                  from audit.audit_event
+                 where tenant_id = ? and action = 'PERSONAL_DATA_EXPORTED' and object_type = 'security'
+                 order by occurred_at""", tenant);
+        assertThat(exports).extracting(m -> m.get("format")).containsExactly("XLSX", "CSV");
+        assertThat(exports).extracting(m -> m.get("rows")).containsExactly("1", "1");
+        assertThat(exports).extracting(m -> m.get("is_sensitive_read")).containsExactly(false, true);
+        mvc.perform(get("/api/v1/core/audit/events").param("security", "true").with(as(owner)))
+                .andExpect(jsonPath("$.items[*].action", hasItem("PERSONAL_DATA_EXPORTED")));
+
+        TestUser nobody = FIX.user(tenant, "nobody@test.local");
+        mvc.perform(get("/api/v1/core/audit/events/export").with(as(nobody))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void facetsListTheModulesEntitiesAndActionsOfThePeriod() throws Exception {
+        UUID tenant = FIX.tenant("au-facets");
+        TestUser owner = FIX.owner(tenant);
+        ADMIN.update("""
+                insert into audit.audit_event (tenant_id, actor_type, actor_id, action, object_schema, object_type,
+                       object_id, change, channel)
+                values (?, 'USER', ?, 'UPDATE', 'core', 'cost_centre', ?, '{}', 'UI'),
+                       (?, 'USER', ?, 'APPROVE', 'pay', 'payroll_run', ?, '{}', 'UI')""",
+                tenant, owner.userId(), UUID.randomUUID(), tenant, owner.userId(), UUID.randomUUID());
+        mvc.perform(get("/api/v1/core/audit/facets").with(as(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.modules[?(@.module == 'core')].objectTypes[*]").value(hasItem("cost_centre")))
+                .andExpect(jsonPath("$.modules[?(@.module == 'pay')].objectTypes[*]").value(hasItem("payroll_run")))
+                .andExpect(jsonPath("$.actions", hasItem("APPROVE")))
+                .andExpect(jsonPath("$.actions", hasItem("UPDATE")));
+        mvc.perform(get("/api/v1/core/audit/facets").param("from", "2020-01-01T00:00:00Z").with(as(owner)))
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("range-too-long"));
+    }
 }

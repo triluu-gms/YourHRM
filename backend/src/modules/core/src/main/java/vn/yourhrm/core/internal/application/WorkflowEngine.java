@@ -116,8 +116,28 @@ public class WorkflowEngine implements WorkflowService {
     @Override
     @Transactional
     public StartResult start(StartRequest r) {
+        return start(r, requireUser(), null);
+    }
+
+    /**
+     * A request of someone outside the tenant (a platform operator asking for a support grant, BR-SAAS-033): no
+     * tenant user account is bound, the requester is named by {@code requesterName}; the approvers come from the
+     * process type's resolvers as usual (never from the requester's line).
+     */
+    @Override
+    @Transactional
+    public StartResult startForExternalRequester(StartRequest r, String requesterName) {
+        if (requesterName == null || requesterName.isBlank()) {
+            throw ApiException.unprocessable("requester-required", "An external request needs the requester's name");
+        }
+        if (TenantContext.current().userAccountId() != null) {
+            throw new IllegalStateException("An external request is started without a tenant user");
+        }
+        return start(r, null, requesterName.strip());
+    }
+
+    private StartResult start(StartRequest r, UUID requester, String externalRequester) {
         UUID tenant = TenantContext.current().tenantId();
-        UUID requester = requireUser();
         Optional<StartResult> existing = jdbc.sql("""
                         select id, status from core.workflow_instance
                          where tenant_id = :t and process_type_code = :p and idempotency_key = :k""")
@@ -152,20 +172,24 @@ public class WorkflowEngine implements WorkflowService {
         jdbc.sql("""
                         insert into core.workflow_instance (tenant_id, id, definition_version_id, process_type_code,
                                owner_module, subject_type, subject_id, subject_version, idempotency_key,
-                               requester_user_id, on_behalf_of_user_id, subject_person_id, legal_entity_id, org_unit_id,
-                               request_summary, approver_chain_snapshot, status, created_by, updated_by)
-                        values (:t, :id, :dv, :p, :m, :st, :s, :sv, :k, :req, :obo, :person, :le, :ou,
+                               requester_user_id, external_requester, on_behalf_of_user_id, subject_person_id,
+                               legal_entity_id, org_unit_id, request_summary, approver_chain_snapshot, status,
+                               created_by, updated_by)
+                        values (:t, :id, :dv, :p, :m, :st, :s, :sv, :k, :req, :ext, :obo, :person, :le, :ou,
                                 cast(:summary as jsonb), cast(:chain as jsonb), 'IN_PROGRESS', :req, :req)""")
                 .param("t", tenant).param("id", id).param("dv", definition.versionId()).param("p", r.processTypeCode())
                 .param("m", ownerModule).param("st", r.subjectType()).param("s", r.subjectId())
                 .param("sv", r.subjectVersion()).param("k", r.idempotencyKey()).param("req", requester)
+                .param("ext", externalRequester)
                 .param("obo", r.onBehalfOfUserId()).param("person", r.subjectPersonId())
                 .param("le", r.legalEntityId()).param("ou", r.orgUnitId())
                 .param("summary", json.write(r.requestSummary()))
                 .param("chain", json.write(chain.stream().map(ResolvedStep::toMap).toList()))
                 .update();
         log(tenant, id, null, "SUBMIT", requester, r.onBehalfOfUserId(), null, "IN_PROGRESS",
-                "Definition " + definition.code(), List.of(), ClientInfo.api());
+                "Definition " + definition.code()
+                        + (externalRequester == null ? "" : "; requested by " + externalRequester + " (external)"),
+                List.of(), ClientInfo.api());
         chain.stream().filter(ResolvedStep::skipped).forEach(s -> log(tenant, id, null, "SKIP", null, null, null, null,
                 "Step " + s.stepKey() + " skipped: " + s.reason(), List.of(), ClientInfo.api()));
         events.publishEvent(new WorkflowSubmitted(tenant, id, r.processTypeCode(), r.subjectType(), r.subjectId(),
@@ -429,8 +453,13 @@ public class WorkflowEngine implements WorkflowService {
     public void cancelByOwner(UUID instanceId, String reason) {
         Instance inst = load(instanceId, true);
         if (OPEN.contains(inst.status())) {
-            cancel(instanceId, reason == null || reason.isBlank() ? "Cancelled by the owner module" : reason,
+            // the owner module may act without a user (a job, a platform operator): the log entry is then SYSTEM
+            UUID actor = TenantContext.current().userAccountId();
+            cancelPendingTasks(inst.id());
+            log(TenantContext.current().tenantId(), inst.id(), null, "CANCEL", actor, null, inst.status(), "CANCELLED",
+                    reason == null || reason.isBlank() ? "Cancelled by the owner module" : reason, List.of(),
                     ClientInfo.api());
+            complete(inst, "CANCELLED");
         }
     }
 

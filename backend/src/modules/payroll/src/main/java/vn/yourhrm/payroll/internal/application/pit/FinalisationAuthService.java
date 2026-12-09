@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.domain.calc.PayrollLegalKeys;
@@ -45,10 +46,8 @@ public class FinalisationAuthService {
      * @param decision    AUTHORISE | DECLINE
      * @param otherIncome the employee's declaration of other income of the year (required to authorise):
      *                    NONE | CASUAL_WITHHELD_WITHIN_LIMIT | OTHER
-     * @param stepUpRef   reference of the step-up authentication (required on ESS to authorise)
      */
-    public record DecisionRequest(UUID employmentId, Integer taxYear, String decision, String otherIncome,
-            String stepUpRef) {
+    public record DecisionRequest(UUID employmentId, Integer taxYear, String decision, String otherIncome) {
     }
 
     public record OverrideRequest(boolean override, String note) {
@@ -123,9 +122,14 @@ public class FinalisationAuthService {
         return view(refresh(s, year, clock.today(), minContractMonths(s.legalEntityId(), year), current, null));
     }
 
-    /** Authorises or declines, by the employee on ESS ({@code ess}) or recorded by C&amp;B. */
+    /**
+     * Authorises or declines, by the employee on ESS ({@code ess}) or recorded by C&amp;B.
+     *
+     * @param stepUpEvidence the server-verified step-up evidence of the ESS request ({@code EssStepUp}); required to
+     *                       authorise on ESS, ignored for C&amp;B (a paper authorisation has none). Never a client value.
+     */
     @PayTransactional
-    public AuthView decide(DecisionRequest r, boolean ess) {
+    public AuthView decide(DecisionRequest r, boolean ess, String stepUpEvidence) {
         int year = year(r.taxYear());
         String decision = r.decision() == null ? "" : r.decision().strip().toUpperCase(Locale.ROOT);
         if (!AUTHORISE.equals(decision) && !DECLINE.equals(decision)) {
@@ -137,8 +141,9 @@ public class FinalisationAuthService {
             throw ApiException.unprocessable("other-income-declaration-required",
                     "Declare the other income of the year: NONE, CASUAL_WITHHELD_WITHIN_LIMIT or OTHER");
         }
-        if (ess && AUTHORISE.equals(decision) && (r.stepUpRef() == null || r.stepUpRef().isBlank())) {
-            throw ApiException.unprocessable("step-up-required", "Authorising needs a step-up authentication");
+        if (ess && AUTHORISE.equals(decision) && (stepUpEvidence == null || stepUpEvidence.isBlank())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "step-up-required",
+                    "Authorising needs a step-up authentication", Map.of());
         }
         Subject s = subject(r.employmentId(), year, ess ? PayrollPermissions.PIT_SUBMIT_SELF : null);
         requireOpen(s.legalEntityId(), year);
@@ -152,7 +157,7 @@ public class FinalisationAuthService {
             }
             a = new Auth(a.id(), a.employmentId(), a.personId(), a.legalEntityId(), year, true, null, today,
                     a.evaluatedAt(), declaration, a.override(), a.overrideNote(), "AUTHORISED", clock.now(), via,
-                    ess ? r.stepUpRef().strip() : r.stepUpRef(), a.employeeNo(), a.fullName(), a.version());
+                    ess ? stepUpEvidence : null, a.employeeNo(), a.fullName(), a.version());
         } else {
             if (!a.eligible()) {
                 throw ApiException.conflict("finalisation-not-eligible",

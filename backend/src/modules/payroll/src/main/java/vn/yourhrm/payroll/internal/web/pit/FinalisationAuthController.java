@@ -17,6 +17,7 @@ import vn.yourhrm.payroll.internal.application.pit.FinalisationAuthService.AuthV
 import vn.yourhrm.payroll.internal.application.pit.FinalisationAuthService.DecisionRequest;
 import vn.yourhrm.payroll.internal.application.pit.FinalisationAuthService.Evaluation;
 import vn.yourhrm.payroll.internal.application.pit.FinalisationAuthService.OverrideRequest;
+import vn.yourhrm.payroll.internal.web.EssStepUp;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -28,9 +29,11 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
 class FinalisationAuthController {
 
     private final FinalisationAuthService auths;
+    private final EssStepUp stepUp;
 
-    FinalisationAuthController(FinalisationAuthService auths) {
+    FinalisationAuthController(FinalisationAuthService auths, EssStepUp stepUp) {
         this.auths = auths;
+        this.stepUp = stepUp;
     }
 
     @PostMapping("/finalisation-authorisations/evaluate")
@@ -51,7 +54,7 @@ class FinalisationAuthController {
     @PostMapping("/finalisation-authorisations")
     @RequiresPermission(PayrollPermissions.PIT_UPDATE)
     public AuthView decide(@RequestBody DecisionRequest r) {
-        return auths.decide(r, false);
+        return auths.decide(r, false, null);
     }
 
     @PostMapping("/finalisation-authorisations/{id}/withdraw")
@@ -73,11 +76,16 @@ class FinalisationAuthController {
         return auths.mine(employmentId, taxYear);
     }
 
-    /** ESS: authorise (with the other-income declaration and step-up) or decline. */
+    /**
+     * ESS: authorise (with the other-income declaration) or decline. Authorising needs a step-up authenticated session:
+     * the evidence is read from the validated token (403 {@code step-up-required} otherwise).
+     */
     @PostMapping("/ess/finalisation-authorisation")
     @RequiresPermission(PayrollPermissions.PIT_SUBMIT_SELF)
     public AuthView decideOwn(@RequestBody DecisionRequest r) {
-        return auths.decide(r, true);
+        String evidence = FinalisationAuthService.AUTHORISE.equalsIgnoreCase(
+                r.decision() == null ? "" : r.decision().strip()) ? stepUp.require() : null;
+        return auths.decide(r, true, evidence);
     }
 
     @PostMapping("/ess/finalisation-authorisation/withdraw")

@@ -1,5 +1,6 @@
 package vn.yourhrm.payroll.internal.web.payslip;
 
+import vn.yourhrm.shared.auth.api.AllowedWhileSuspended;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -16,6 +17,7 @@ import vn.yourhrm.payroll.internal.application.payslip.PayslipPasswordService;
 import vn.yourhrm.payroll.internal.application.payslip.PayslipPasswordService.PreferenceView;
 import vn.yourhrm.payroll.internal.application.payslip.PayslipSelfService;
 import vn.yourhrm.payroll.internal.application.payslip.PayslipService.PayslipView;
+import vn.yourhrm.payroll.internal.web.EssStepUp;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -25,6 +27,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  */
 @RestController
 @RequestMapping("/api/v1/payroll/payslips/ess")
+@AllowedWhileSuspended(reason = "the employee's own payslip (US-SAAS-002 allow-list)")
 class PayslipSelfController {
 
     /** The new password; never logged ({@link #toString} hides it). */
@@ -41,9 +44,9 @@ class PayslipSelfController {
 
     private final PayslipSelfService self;
     private final PayslipPasswordService passwords;
-    private final PayslipStepUp stepUp;
+    private final EssStepUp stepUp;
 
-    PayslipSelfController(PayslipSelfService self, PayslipPasswordService passwords, PayslipStepUp stepUp) {
+    PayslipSelfController(PayslipSelfService self, PayslipPasswordService passwords, EssStepUp stepUp) {
         this.self = self;
         this.passwords = passwords;
         this.stepUp = stepUp;

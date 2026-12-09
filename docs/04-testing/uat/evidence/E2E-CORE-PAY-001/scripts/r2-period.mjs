@@ -1,0 +1,21 @@
+import { open, step, shot, go, text, close, scan, BASE } from './lib.mjs';
+import fs from 'node:fs';
+const RR = JSON.parse(fs.readFileSync('run2.json'));
+const [sid, action] = process.argv.slice(2);
+const { page } = await open('admin');
+step(sid, 'SGN 11/2026 period ' + (action ?? 'view'));
+if (!RR.periodUrl) {
+  await go(page, '/attendance/periods');
+  const row = page.locator('tr').filter({ hasText: '01/11/2026 – 30/11/2026' }).filter({ hasText: 'SGN' }).first();
+  console.log('ROW', (await row.innerText()).replace(/\s+/g, ' '));
+  await row.locator('a').first().click(); await page.waitForTimeout(3000);
+  RR.periodUrl = page.url().replace(BASE, ''); fs.writeFileSync('run2.json', JSON.stringify(RR, null, 1));
+} else await go(page, RR.periodUrl, 3000);
+await scan(page); await shot(page, sid);
+console.log(RR.periodUrl, (await text(page)).replace(/\n+/g, ' | ').slice(450, 2500));
+const tabs = await page.getByRole('tab').allInnerTexts(); console.log('TABS', tabs.join(' / '));
+await page.getByRole('tab', { name: 'Rà soát / chốt / mở lại' }).click(); await page.waitForTimeout(1500);
+await shot(page, sid + '-review');
+console.log('REVIEW', (await page.locator('.ant-tabs-tabpane-active').innerText()).replace(/\n+/g, ' | ').slice(0, 1500));
+console.log('BTNS', (await page.locator('.ant-tabs-tabpane-active').getByRole('button').allInnerTexts()).join(' / '));
+await close();

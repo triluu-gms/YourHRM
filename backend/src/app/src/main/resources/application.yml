@@ -55,6 +55,12 @@ yhrm:
     registration: auto
   authz:
     cache-ttl: 60s
+  auth:
+    jwt:
+      # Tenant API: also accept tokens of the dedicated tenant realms <prefix><name> (SP-8 decision c), e.g.
+      # https://id.yourhrm.vn/realms/yhrm-t- ; each token must come from the realm of the tenant it names. Blank =
+      # only the shared realm (spring.security.oauth2.resourceserver.jwt.issuer-uri).
+      dedicated-issuer-prefix: ${YHRM_JWT_DEDICATED_ISSUER_PREFIX:}
   people:
     datasource:
       username: ${YHRM_DB_HR_USER:yhrm_app_hr}
@@ -76,6 +82,149 @@ yhrm:
       username: ${YHRM_DB_PAY_USER:yhrm_app_pay}
       password: ${YHRM_DB_PAY_PASSWORD:}
       maximum-pool-size: ${YHRM_DB_PAY_POOL_SIZE:10}
+  saas:
+    # SaaS Platform's own pool (ADR-0021): login role yhrm_app_saas, url defaults to spring.datasource.url.
+    datasource:
+      username: ${YHRM_DB_SAAS_USER:yhrm_app_saas}
+      password: ${YHRM_DB_SAAS_PASSWORD:}
+      maximum-pool-size: ${YHRM_DB_SAAS_POOL_SIZE:5}
+    lps:
+      # The Legal Parameter Service reads the published packs (saas.legal_param_*). false = leave the
+      # LegalParameters bean to a stand-in (dev profile, tests).
+      enabled: ${YHRM_SAAS_LPS_ENABLED:true}
+      # How long the current pack and a tenant's ACTIVE override set are cached before they are re-read.
+      pointer-ttl: 30s
+    # Operator back-office pool (/api/v1/platform/**): login role yhrm_platform; connects only when used.
+    platform-datasource:
+      username: ${YHRM_DB_PLATFORM_USER:yhrm_platform}
+      password: ${YHRM_DB_PLATFORM_PASSWORD:}
+      maximum-pool-size: ${YHRM_DB_PLATFORM_POOL_SIZE:2}
+    # Outbox relay of the Phase-1 event bus: login role yhrm_relay; connects only when used.
+    relay-datasource:
+      username: ${YHRM_DB_RELAY_USER:yhrm_relay}
+      password: ${YHRM_DB_RELAY_PASSWORD:}
+      maximum-pool-size: ${YHRM_DB_RELAY_POOL_SIZE:2}
+    entitlements:
+      # TenantLimits from the tenant's subscription and saas.entitlement. false = leave it to a stand-in (tests).
+      enabled: ${YHRM_SAAS_ENTITLEMENTS_ENABLED:true}
+      # How long a tenant's resolved capabilities are cached before they are re-read.
+      ttl: 30s
+    # Nightly housekeeping (DESIGN §9.1, §10.2), also once at start-up: outbox/inbox partitions of every module
+    # schema, saas.usage_record partitions, finished jobs. An expired outbox partition is kept while it still holds an
+    # unpublished event or one that an unfinished delivery (e.g. a DEAD job) points to.
+    maintenance:
+      enabled: ${YHRM_SAAS_MAINTENANCE_ENABLED:true}
+      cron: "0 15 1 * * *"
+      days-ahead: 7
+      outbox-keep-days: 7
+      inbox-keep-days: 90
+      usage-months-ahead: 3
+      job-keep-days: 30
+    # Tenant lifecycle (EP-SAAS-01): how long a tenant's state is cached by the request guard (US-SAAS-002).
+    tenant-state:
+      ttl: 15s
+    # Assisted provisioning (US-SAAS-004/005): cluster of new shared-tier tenants, owner activation link lifespan and
+    # where Keycloak sends the owner afterwards, and the time budget (BR-SAAS-003: 10 minutes; a slower run is logged).
+    provisioning:
+      cluster-id: ${YHRM_SAAS_CLUSTER_ID:pool-hcm-01}
+      activation-lifespan: 72h
+      activation-redirect: ${YHRM_SAAS_ACTIVATION_REDIRECT:https://app.yourhrm.vn/activated}
+      budget: 10m
+    # Identity and access (EP-SAAS-04, ADR-0005): Keycloak admin REST through the IdentityProvider SPI.
+    # provider: keycloak (default) | in-memory (tests). Credentials, MFA and sessions stay in Keycloak. The same
+    # client also serves tenant provisioning (IdentityProvisioning: Organization, owner invite, activation e-mail).
+    identity:
+      provider: ${YHRM_IDENTITY_PROVIDER:keycloak}
+      # Max age of the MFA authentication for step-up actions (MFA reset, ADR-0005 §4).
+      step-up-max-age: 5m
+      keycloak:
+        base-url: ${YHRM_KEYCLOAK_URL:http://localhost:8180}
+        realm: ${YHRM_KEYCLOAK_REALM:yourhrm}
+        # Realm of the service-account client (provisioning: Organizations and owner invite live in `realm`).
+        admin-realm: ${YHRM_KEYCLOAK_ADMIN_REALM:yourhrm}
+        # Confidential service-account client with realm-management roles (manage-users, view-events, ...).
+        client-id: ${YHRM_KEYCLOAK_ADMIN_CLIENT_ID:yhrm-backend-admin}
+        client-secret: ${YHRM_KEYCLOAK_ADMIN_CLIENT_SECRET:}
+        # Client whose redirect the activation e-mail link returns to.
+        web-client-id: ${YHRM_KEYCLOAK_WEB_CLIENT_ID:yourhrm-web}
+        # SP-8 decision c: a DEDICATED tenant has its own realm yhrm-t-<slug> (saas.tenant.identity_realm), copied from
+        # `realm` at provisioning; its password / lockout / session policy are that realm's settings. A SHARED
+        # tenant's policy is kept as Organization attributes; the shared realm's own settings are the floor.
+        # The confidential client of the `master` realm that creates and administers the dedicated realms (role
+        # create-realm). Blank client-id = only SHARED tenants can be provisioned.
+        realm-admin:
+          realm: ${YHRM_KEYCLOAK_REALM_ADMIN_REALM:master}
+          client-id: ${YHRM_KEYCLOAK_REALM_ADMIN_CLIENT_ID:}
+          client-secret: ${YHRM_KEYCLOAK_REALM_ADMIN_CLIENT_SECRET:}
+          # SMTP password set in every new dedicated realm (an export masks the template realm's). Blank = none.
+          smtp-password: ${YHRM_KEYCLOAK_REALM_SMTP_PASSWORD:}
+      # Nightly sync of every dedicated realm with the shared realm (login flows, required actions, user profile,
+      # themes, ACR map, SMTP, login client; never the tenant's policy). Also POST /api/v1/platform/ops/identity-realms/sync.
+      realm-sync:
+        enabled: ${YHRM_SAAS_REALM_SYNC_ENABLED:true}
+        cron: ${YHRM_SAAS_REALM_SYNC_CRON:0 45 2 * * *}
+        # Offline breached-password list in Keycloak's data dir (passwordBlacklist policy); empty = no check.
+        breached-password-list: ${YHRM_KEYCLOAK_BREACHED_LIST:}
+        timeout: 10s
+    # Go-live onboarding (EP-SAAS-09): the SaaS cut-over plan is the OpeningBalanceLocks of the owner modules.
+    # false = leave that port to a stand-in (tests).
+    golive:
+      locks:
+        enabled: ${YHRM_SAAS_GOLIVE_LOCKS_ENABLED:true}
+    # Cross-instance cache invalidation (LPS packs / overrides, entitlements, toggles, quotas). Unset = this instance
+    # only; redis://[user:password@]host:port for Valkey pub/sub (several instances).
+    cache-bus:
+      valkey-uri: ${YHRM_VALKEY_URI:}
+      channel: yhrm:saas:cache-invalidation
+    # System e-mail (BR-SAAS-066, US-SAAS-058): SaaS delivery adapter of Core's notifications, sent through
+    # spring.mail.* (Mailpit localhost:1025 in the local stack) under the tenant's sender name.
+    mail:
+      enabled: ${YHRM_SAAS_MAIL_ENABLED:true}
+      from: ${YHRM_MAIL_FROM:no-reply@yourhrm.vn}
+      default-sender-name: YourHRM
+      max-attempts: 5
+      backoff: 30s
+    # NFR-SAAS-016: a pack effective fewer days ahead than this is announced as SHORT_NOTICE.
+    legal-packs:
+      notice-lead-days: 7
+    # US-SAAS-071: job types a tenant may retry / cancel from its job monitor.
+    jobs:
+      tenant-retry: mail.Send
+      tenant-cancel: mail.Send
+    # US-SAAS-075: shared pool capacity per quota; a tenant without an operator value gets default-share of it.
+    quotas:
+      default-share: 0.20
+      pool:
+        concurrent_jobs: 10
+        report_runs_per_hour: 500
+        export_files_per_hour: 200
+        emails_per_minute: 300
+    # US-SAAS-074, NFR-SAAS-020: SLA targets per severity (wall clock).
+    support:
+      sla:
+        S1: {first-response: 1h, resolution: 8h}
+        S2: {first-response: 4h, resolution: 24h}
+        S3: {first-response: 8h, resolution: 72h}
+        S4: {first-response: 24h, resolution: 120h}
+    # US-SAAS-072 calculation toggles (P1: configuration, R2-19), e.g.
+    #   definitions:
+    #     pay.example_change: {description-vi: ..., description-en: ..., module: pay, rings: [PILOT],
+    #                          effective-from: 2027-01-01, opt-in: true}
+    toggles:
+      definitions: {}
+
+  # Phase-1 event bus (ADR-0004 rev. 2): outbox relay + bus.Deliver jobs on saas.job (queue events).
+  bus:
+    enabled: ${YHRM_BUS_ENABLED:true}
+    schemas: saas,core,hr,att,pay,rec
+    max-attempts: 10
+    backoff: 1s
+
+  # Operator back-office (BR-SAAS-033): tokens of the operator realm only. Unset = /api/v1/platform/** is closed.
+  platform:
+    jwt:
+      issuer-uri: ${YHRM_PLATFORM_JWT_ISSUER_URI:}
+      jwk-set-uri: ${YHRM_PLATFORM_JWT_JWK_SET_URI:}
 
 logging:
   pattern:

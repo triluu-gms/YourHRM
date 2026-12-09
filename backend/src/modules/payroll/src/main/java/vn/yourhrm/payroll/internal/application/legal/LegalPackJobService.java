@@ -34,6 +34,10 @@ public class LegalPackJobService implements PayrollLegalPackJobs {
     static final List<String> PREFIXES = List.of("INSURANCE.", "PIT.", "TRADE_UNION.", "OT.", "salary.min_wage.");
 
     static final String STALE_REASON = "LEGAL_PACK";
+    static final String OVERRIDE_STALE_REASON = "LEGAL_OVERRIDE";
+
+    private static final List<String> OPEN = List.of("DRAFT", "CALCULATED", "SUBMITTED", "REJECTED");
+    private static final List<String> APPROVED = List.of("APPROVED", "PAID", "CLOSED");
 
     private static final String AFFECTED = """
             select r.id, r.run_no, r.legal_entity_id, r.pay_group_id, p.period_start, p.period_end, r.status,
@@ -42,7 +46,7 @@ public class LegalPackJobService implements PayrollLegalPackJobs {
               join pay.pay_period p on p.tenant_id = r.tenant_id and p.id = r.pay_period_id
              where r.tenant_id = :t and r.calc_phase = 'DONE' and r.run_type <> 'COMPARISON'
                and r.status in (:statuses) and p.period_end >= :from
-               and (r.legal_pack_version is null or r.legal_pack_version < :pack)
+               and (r.%1$s is null or r.%1$s < :version)%2$s
              order by p.period_start, r.run_no
             """;
 
@@ -96,18 +100,9 @@ public class LegalPackJobService implements PayrollLegalPackJobs {
             return new Summary(event.packVersion(), keys, from, List.of(), List.of(), null);
         }
         UUID tenant = TenantContext.current().tenantId();
-        List<AffectedRun> open = affected(tenant, List.of("DRAFT", "CALCULATED", "SUBMITTED", "REJECTED"), from,
-                event.packVersion());
-        if (!open.isEmpty()) {
-            db.jdbc().sql("""
-                            update pay.payroll_run
-                               set is_stale = true, stale_reason = :reason, updated_at = now(), version = version + 1
-                             where tenant_id = :t and id in (:ids) and not is_stale
-                            """)
-                    .param("reason", STALE_REASON).param("t", tenant)
-                    .param("ids", open.stream().map(AffectedRun::runId).toList()).update();
-        }
-        List<AffectedRun> retro = affected(tenant, List.of("APPROVED", "PAID", "CLOSED"), from, event.packVersion());
+        List<AffectedRun> open = affected(tenant, OPEN, from, "legal_pack_version", event.packVersion(), null);
+        markStale(tenant, open, STALE_REASON);
+        List<AffectedRun> retro = affected(tenant, APPROVED, from, "legal_pack_version", event.packVersion(), null);
         // US-PAY-085 (P14-02): the employees of approved REGULAR / FINAL_SETTLEMENT runs become retro cases
         int cases = retroCases.legalPackChanged(retro.stream().map(AffectedRun::runId).toList(),
                 event.packVersion(), from);
@@ -123,9 +118,52 @@ public class LegalPackJobService implements PayrollLegalPackJobs {
         return new Summary(event.packVersion(), keys, from, open, retro, gate);
     }
 
-    private List<AffectedRun> affected(UUID tenant, List<String> statuses, LocalDate from, long pack) {
-        return db.jdbc().sql(AFFECTED).param("t", tenant).param("statuses", statuses).param("from", from)
-                .param("pack", pack)
+    @Override
+    @PayTransactional
+    public OverrideSummary onOverridesActivated(OverridesActivated event) {
+        Set<String> keys = relevant(event.changedKeys());
+        LocalDate from = event.effectiveDate() == null ? clock.today() : event.effectiveDate();
+        if (keys.isEmpty() || !event.tenantWide() && event.legalEntityIds().isEmpty()) {
+            return new OverrideSummary(event.overrideVersion(), keys, from, List.of(), List.of());
+        }
+        UUID tenant = TenantContext.current().tenantId();
+        Set<UUID> les = event.tenantWide() ? null : event.legalEntityIds();
+        List<AffectedRun> open = affected(tenant, OPEN, from, "override_version", event.overrideVersion(), les);
+        markStale(tenant, open, OVERRIDE_STALE_REASON);
+        List<AffectedRun> retro = affected(tenant, APPROVED, from, "override_version", event.overrideVersion(), les);
+        int cases = retroCases.legalOverrideChanged(retro.stream().map(AffectedRun::runId).toList(),
+                event.overrideVersion(), from);
+        log.info("Legal overrides v{} for payroll: {} relevant key(s) from {}, {} run(s) stale, {} retro candidate(s),"
+                + " {} retro case(s)", event.overrideVersion(), keys.size(), from, open.size(), retro.size(), cases);
+        return new OverrideSummary(event.overrideVersion(), keys, from, open, retro);
+    }
+
+    private void markStale(UUID tenant, List<AffectedRun> runs, String reason) {
+        if (runs.isEmpty()) {
+            return;
+        }
+        db.jdbc().sql("""
+                        update pay.payroll_run
+                           set is_stale = true, stale_reason = :reason, updated_at = now(), version = version + 1
+                         where tenant_id = :t and id in (:ids) and not is_stale
+                        """)
+                .param("reason", reason).param("t", tenant)
+                .param("ids", runs.stream().map(AffectedRun::runId).toList()).update();
+    }
+
+    /**
+     * {@code column} is a fixed stamp column ({@code legal_pack_version} or {@code override_version});
+     * {@code legalEntities} null = every legal entity of the tenant.
+     */
+    private List<AffectedRun> affected(UUID tenant, List<String> statuses, LocalDate from, String column,
+            long version, Set<UUID> legalEntities) {
+        var sql = db.jdbc().sql(AFFECTED.formatted(column,
+                        legalEntities == null ? "" : "\n               and r.legal_entity_id in (:les)"))
+                .param("t", tenant).param("statuses", statuses).param("from", from).param("version", version);
+        if (legalEntities != null) {
+            sql = sql.param("les", List.copyOf(legalEntities));
+        }
+        return sql
                 .query((rs, n) -> new AffectedRun(rs.getObject("id", UUID.class), rs.getString("run_no"),
                         rs.getObject("legal_entity_id", UUID.class), rs.getObject("pay_group_id", UUID.class),
                         rs.getObject("period_start", LocalDate.class), rs.getObject("period_end", LocalDate.class),

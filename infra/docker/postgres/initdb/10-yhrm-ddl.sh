@@ -23,4 +23,5 @@ BEGIN
   END LOOP;
 END $$;
 SQL
-echo "[yourhrm] DDL loaded"
+echo "[yourhrm] DDL baseline loaded. Apply the migrations once with:"
+echo "[yourhrm]   cd backend && ./gradlew :app:dbMigrate -PbaselineExisting"

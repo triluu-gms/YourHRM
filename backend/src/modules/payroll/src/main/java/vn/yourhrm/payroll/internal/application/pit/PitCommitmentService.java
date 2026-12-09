@@ -41,7 +41,7 @@ public class PitCommitmentService {
     static final String MAX_ANNUAL_INCOME = "PIT.COMMITMENT.MAX_ANNUAL_INCOME";
 
     public record CommitmentRequest(String payeeKind, UUID employmentId, UUID casualPayeeId, Integer taxYear,
-            BigDecimal estimatedIncome, String stepUpRef) {
+            BigDecimal estimatedIncome) {
     }
 
     public record CommitmentView(UUID id, String payeeKind, UUID employmentId, UUID casualPayeeId, int taxYear,
@@ -69,8 +69,18 @@ public class PitCommitmentService {
         this.identities = identities;
     }
 
+    /** A commitment recorded by C&amp;B (no step-up evidence). Transactional itself: a self-call skips the proxy. */
     @PayTransactional
     public CommitmentView submit(CommitmentRequest r) {
+        return submit(r, null);
+    }
+
+    /**
+     * @param stepUpEvidence server-verified step-up evidence of an ESS submission ({@code EssStepUp}), or {@code null};
+     *                       kept only when the employee submits on ESS. Never a client value.
+     */
+    @PayTransactional
+    public CommitmentView submit(CommitmentRequest r, String stepUpEvidence) {
         String kind = r.payeeKind() == null ? (r.casualPayeeId() != null ? "CASUAL" : "EMPLOYEE")
                 : r.payeeKind().strip().toUpperCase(java.util.Locale.ROOT);
         if (r.taxYear() == null) {
@@ -140,7 +150,7 @@ public class PitCommitmentService {
         }
         UUID id = Ids.newId();
         store.insertCommitment(new Commitment(id, kind, employment, payee, year, r.estimatedIncome(), true, "VALID",
-                via, null, r.stepUpRef(), null, 0));
+                via, null, "ESS".equals(via) ? stepUpEvidence : null, null, 0));
         return view(store.commitment(id).orElseThrow());
     }
 

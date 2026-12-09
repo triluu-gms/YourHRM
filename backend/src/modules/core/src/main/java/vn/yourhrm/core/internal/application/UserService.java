@@ -145,6 +145,24 @@ public class UserService implements UserLifecycle {
         return UserView.of(user);
     }
 
+    /**
+     * Links the user to the Keycloak identity SaaS created for it (ESS activation, US-SAAS-028, through
+     * {@code TenantUserDirectory}). Idempotent; publishes {@code core.UserStatusChanged} when the link changes.
+     */
+    @Transactional
+    public void linkIdentity(UUID userId, UUID identityId) {
+        TenantContext ctx = TenantContext.current();
+        UserAccount user = load(userId);
+        if (identityId.equals(user.getIdentityId())) {
+            return;
+        }
+        checkIdentityFree(ctx.tenantId(), identityId, userId);
+        user.updateProfile(user.getDisplayName(), user.getEmail(), user.getMobile(), user.getLocale(), identityId,
+                user.getEmploymentId(), user.getPersonId(), user.getExpiresAt(), ctx.userAccountId(), clock.now());
+        users.saveAndFlush(user);
+        publish(user);
+    }
+
     @Override
     @Transactional
     public int deactivateExpiredUsers() {

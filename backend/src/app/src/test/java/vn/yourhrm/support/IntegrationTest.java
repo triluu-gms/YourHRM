@@ -2,6 +2,9 @@ package vn.yourhrm.support;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -26,8 +29,22 @@ import vn.yourhrm.support.TestFixtures.TestUser;
         "yhrm.people.datasource.maximum-pool-size=5",
         "yhrm.attendance.datasource.maximum-pool-size=3",
         "yhrm.payroll.datasource.maximum-pool-size=3",
+        "yhrm.saas.datasource.maximum-pool-size=3",
+        "yhrm.saas.lps.enabled=false",
+        "yhrm.saas.entitlements.enabled=false",
+        "yhrm.saas.entitlements.ttl=0s",
+        "yhrm.saas.maintenance.enabled=false",
+        "yhrm.saas.platform-datasource.maximum-pool-size=2",
+        "yhrm.saas.relay-datasource.maximum-pool-size=2",
+        "yhrm.bus.enabled=false",
+        "yhrm.bus.max-attempts=3",
+        "yhrm.bus.backoff=0s",
+        "yhrm.platform.jwt.issuer-uri=" + IntegrationTest.OPERATOR_ISSUER,
         "yhrm.attendance.jobs.enabled=false",
-        "yhrm.authz.cache-ttl=60s"
+        "yhrm.authz.cache-ttl=60s",
+        "yhrm.saas.identity.provider=in-memory",
+        "yhrm.saas.golive.locks.enabled=false",
+        "yhrm.saas.mail.enabled=false"
 })
 @AutoConfigureMockMvc
 @Import(RecordingDataSourceConfig.class)
@@ -50,6 +67,21 @@ public abstract class IntegrationTest {
         registry.add("yhrm.attendance.datasource.password", () -> PostgresTestDatabase.ATT_PASSWORD);
         registry.add("yhrm.payroll.datasource.username", () -> PostgresTestDatabase.PAY_ROLE);
         registry.add("yhrm.payroll.datasource.password", () -> PostgresTestDatabase.PAY_PASSWORD);
+        registry.add("yhrm.saas.datasource.username", () -> PostgresTestDatabase.SAAS_ROLE);
+        registry.add("yhrm.saas.datasource.password", () -> PostgresTestDatabase.SAAS_PASSWORD);
+        registry.add("yhrm.saas.platform-datasource.username", () -> PostgresTestDatabase.PLATFORM_ROLE);
+        registry.add("yhrm.saas.platform-datasource.password", () -> PostgresTestDatabase.PLATFORM_PASSWORD);
+        registry.add("yhrm.saas.relay-datasource.username", () -> PostgresTestDatabase.RELAY_ROLE);
+        registry.add("yhrm.saas.relay-datasource.password", () -> PostgresTestDatabase.RELAY_PASSWORD);
+    }
+
+    /** Issuer of the operator realm in tests (operator back-office, {@code /api/v1/platform/**}). */
+    public static final String OPERATOR_ISSUER = "https://operators.test.local/realms/yhrm-operators";
+
+    /** A bearer token of platform operator {@code operatorId} with the operator-realm {@code roles}. */
+    protected static RequestPostProcessor asOperator(UUID operatorId, String... roles) {
+        return jwt().jwt(j -> j.subject(operatorId.toString()).issuer(OPERATOR_ISSUER)
+                .claim("realm_access", Map.of("roles", List.of(roles))));
     }
 
     /** A bearer token of {@code user} (subject = identity, tenant_id claim = user's tenant). */

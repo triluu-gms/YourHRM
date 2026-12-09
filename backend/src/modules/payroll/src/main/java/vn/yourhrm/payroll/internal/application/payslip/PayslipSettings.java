@@ -26,9 +26,9 @@ public class PayslipSettings implements SettingCatalogue {
     /** Time of day (HH:mm, Vietnam time) the payslips are published. */
     public static final String PUBLISH_TIME = "pay.payslip_publish_time";
 
-    /** acr (or amr) values accepted as step-up authentication when the employee sets or resets the PDF password. */
+    /** acr (or amr) values accepted as step-up authentication for sensitive ESS actions (PDF password, PIT authorisation). */
     public static final String STEP_UP_ACR = "pay.payslip_step_up_acr_values";
-    /** Maximum age in seconds of the step-up authentication ({@code auth_time}) for a password change. */
+    /** Maximum age in seconds of the step-up authentication ({@code auth_time}) for a sensitive ESS action. */
     public static final String STEP_UP_MAX_AGE = "pay.payslip_step_up_max_age_seconds";
 
     /** Attach the password-protected PDF to the e-mail (false: link-only, the e-mail is a notice with an ESS link). */
@@ -62,11 +62,11 @@ public class PayslipSettings implements SettingCatalogue {
                         "Attach the password-protected payslip PDF to the e-mail (off: notice with an ESS link only)"),
                 new SettingDefinition(STEP_UP_ACR, "JSON", List.of(), List.of("step-up", "mfa"), Set.of("TENANT"),
                         false, false,
-                        "Giá trị acr của phiên xác thực tăng cường được chấp nhận khi đặt/đặt lại mật khẩu phiếu lương",
-                        "acr values accepted as step-up authentication to set or reset the payslip password"),
+                        "Giá trị acr của phiên xác thực tăng cường được chấp nhận cho thao tác ESS nhạy cảm của Payroll (mật khẩu phiếu lương, ủy quyền quyết toán thuế)",
+                        "acr values accepted as step-up authentication for sensitive Payroll ESS actions (payslip password, PIT finalisation authorisation)"),
                 new SettingDefinition(STEP_UP_MAX_AGE, "INT", List.of(), 300, Set.of("TENANT"), false, false,
-                        "Thời gian tối đa (giây) từ lần xác thực tăng cường đến khi đặt mật khẩu phiếu lương",
-                        "Maximum age in seconds of the step-up authentication when the payslip password is changed"));
+                        "Thời gian tối đa (giây) từ lần xác thực tăng cường đến thao tác ESS nhạy cảm của Payroll",
+                        "Maximum age in seconds of the step-up authentication for a sensitive Payroll ESS action"));
     }
 
     /** Whether the payslips of the legal entity may be e-mailed as an attachment (else link-only). */

@@ -1,0 +1,208 @@
+# Rà soát triển khai BRD Phase 1: module 01–04
+
+| Mục | Giá trị |
+|---|---|
+| Ngày | 2026-12-07 |
+| Phạm vi | Yêu cầu Phase 1 (MVP) của 01 Core, 02 People, 03 Time & Attendance, 04 Payroll ([mvp-scope.md](../../01-requirements/brd/mvp-scope.md) §9) |
+| Thực hiện | BA + DEV, rà soát theo từng module |
+| Nguồn đối chiếu | BRD module, backlog user story, [decision-log](../decision-log.md), mã backend (`backend/src`), frontend (`frontend/src/modules`), DDL và migration (`database/postgresql`) |
+| Phương pháp | Mỗi BR Phase 1 được tìm bằng chứng ở backend (controller/service/bảng/job), frontend (trang/route) và test, rồi phân loại theo bảng dưới |
+
+**Phân loại**
+
+| Trạng thái | Ý nghĩa |
+|---|---|
+| DONE | Có backend, frontend và test |
+| N/A_UI | Yêu cầu chỉ ở backend (engine/API/quy tắc tính), đã làm |
+| PARTIAL | Đã làm một phần, phần còn thiếu được ghi rõ |
+| BE_ONLY | Có backend, chưa có giao diện ở chỗ cần giao diện |
+| NOT_STARTED | Chưa làm |
+
+Một bảng có trong DDL mà chưa có service hoặc API thì **không** được tính là đã làm.
+
+---
+
+## 1. Tóm tắt
+
+| Module | BR Phase 1 | DONE + N/A_UI | PARTIAL | BE_ONLY | NOT_STARTED | Tỷ lệ xong |
+|---|---|---|---|---|---|---|
+| 01 Core | 45 | 29 (3 trong số này cần SaaS mới chạy thật) | 11 | 5 | 0 | ~64% |
+| 02 People | 47 | 41 | 6 | 0 | 0 | ~87% |
+| 03 T&A | 55 | 47 (7 N/A_UI) | 8 | 0 | 0 | ~85% |
+| 04 Payroll | 71 | 62 (27 N/A_UI, kiểm bằng golden test/IT) | 9 | 0 | 0 | ~87% |
+| **Tổng** | **218** | **179** | **34** | **5** | **0** | **~82%** |
+
+Kết luận:
+- Không module nào còn BR Phase 1 **chưa bắt đầu**. Phần lớn việc còn lại là các phần thiếu bên trong yêu cầu đã làm.
+- Thứ cản go-live nằm ở các **mảng dùng chung giữa các module** (mục 2), không phải ở việc lẻ của từng module.
+
+---
+
+## 2. Vấn đề cản go-live dùng chung cho nhiều module
+
+| # | Vấn đề | Ảnh hưởng | BR liên quan |
+|---|---|---|---|
+| X1 | **Chưa có module SaaS Platform** (`backend/src/modules` không có `saas-platform`). | Legal Parameter Service: mọi tham số pháp lý lấy từ stub `DevLegalParameters`, chỉ chạy ở profile `dev`. Chưa có adapter email production (email phiếu lương dừng ở QUEUED). Thiếu consent registry, DSR, xuất audit, support grant và break-glass, log đăng nhập/MFA. | PAY-010, PAY-102, CORE-041/070/091/093, PPL-151/153 |
+| X2 | **UI import engine của Core vẫn là Placeholder** (`frontend/src/modules/core/areas/imports/routes.tsx`). Backend đã có. | Chưa có màn hình import số dư đầu kỳ (OB_*) cho People, Payroll, T&A; import chấm công Excel/ZKTeco/Hikvision; đối chiếu và sign-off. | CORE-110/111/112/114, ATT-025, PAY (go-live) |
+| X3 | ~~**Lỗ hổng step-up khi ủy quyền quyết toán thuế qua ESS**~~: **đã sửa 2026-12-07** (mục 7). | Server chỉ kiểm `stepUpRef` do client gửi có rỗng không, không xác minh với token. FE không gửi trường này, nên ESS luôn bị lỗi. | PAY-058/104 |
+| X4 | **Job đã viết nhưng chưa được lên lịch.** | Phiếu lương không tự phát hành theo giờ (`PayslipJobs.publishDue`). Kiểm tra cư trú 183 ngày hằng tháng không chạy. User hết hạn không bị khóa tự động. Vùng lương không được tính lại khi có legal pack mới. Có thể `OrgUnitChanged` chưa được phát vào ngày hiệu lực (chưa kiểm chứng). | PAY-101, PAY-065, CORE-030, CORE-007 |
+| X5 | **Chưa có dữ liệu master và dữ liệu pháp lý thật.** | Chỉ có seed mẫu cho dev: 34 tỉnh và xã/phường, ánh xạ 63→34 tỉnh, 54 dân tộc, ngân hàng. Chưa có lịch ngày lễ VN 2026–2030. Chưa có mẫu file chi lương của từng ngân hàng. XSD 05/KK, 05/QTT và mẫu VSS đang tự mô phỏng. | CORE-080/081/082, ATT-002, PAY-110, PAY-047/056/057/059 |
+
+---
+
+## 3. Yêu cầu chưa hoàn thành theo module
+
+### 3.1 Module 01 Core
+
+| BR | Tóm tắt | Trạng thái | Backend thiếu | Frontend thiếu | Ưu tiên |
+|---|---|---|---|---|---|
+| CORE-110 | Import engine | BE_ONLY | Mới có loại import OrgUnit và CostCentre; thiếu loại import cho địa điểm, chức danh, ngạch bậc (US-CORE-025) | `/core/imports` là Placeholder | M |
+| CORE-111 | Import async, dry-run, file lỗi | BE_ONLY | Chưa test mức ≥ 50.000 dòng | Upload, theo dõi tiến độ, tải file lỗi, lịch sử | M |
+| CORE-112 | Sinh template Excel | BE_ONLY | – | Nút tải template | M |
+| CORE-114 | Chế độ import số dư đầu kỳ | BE_ONLY | – | Màn hình đối chiếu và sign-off | M |
+| CORE-093 | Tìm kiếm và xuất audit | BE_ONLY | Phần export phụ thuộc SaaS (BR-SAAS-046) | `/core/audit` là Placeholder | M |
+| CORE-002 | Thuộc tính pháp nhân | PARTIAL | Thiếu ảnh chữ ký và giấy tờ của người đại diện; OA-OD chưa kiểm tra theo legal pack | Chưa có UI gán letterhead và con dấu | M |
+| CORE-007 | Tính lại vùng lương, phát `LocationRegionChanged` | PARTIAL | Chưa có listener cho `LegalParameterPackPublished` | – | M |
+| CORE-011 | Đơn vị tổ chức | PARTIAL | Chưa hỗ trợ đơn vị cấp tập đoàn (`legal_entity = null`), vì DDL đặt NOT NULL | Cây tổ chức liên pháp nhân | M |
+| CORE-030 | Quản lý user | PARTIAL | Chưa tự tạo user khi tuyển; chưa tự khóa user và chuyển giao task khi nghỉ việc; `deactivateExpiredUsers` chưa có scheduler | Màn xem trước user sẽ được tạo khi tuyển | M |
+| CORE-032 | Data scope | PARTIAL | Thiếu scope theo quy tắc tùy chỉnh (loại nhân viên, khoảng ngạch bậc) | Lựa chọn scope này | M |
+| CORE-054 | Thao tác workflow | PARTIAL | – | `TaskActionDrawer` không cho đính kèm tệp | M |
+| CORE-061 | Vết phê duyệt in được | PARTIAL | Chưa render PDF hay trường trộn vết phê duyệt | Chưa có nút in | M |
+| CORE-080/081/082 | Đơn vị hành chính, ánh xạ, danh mục toàn cục | PARTIAL | Loader và API đã có nhưng **chưa có dữ liệu thật** | – | M |
+| CORE-102 | Mẫu văn bản sang PDF | PARTIAL | DOCX→PDF trả 503 (chưa triển khai Gotenberg) | UI letterhead và con dấu | M |
+| CORE-041/070/091 | Break-glass, email, log sự kiện bảo mật | DONE phía Core, chờ SaaS | Chưa có implementation `SupportGrants` / `EmailDeliveryAdapter` ngoài bản test; chưa có nguồn đẩy sự kiện login/MFA | – | M |
+
+### 3.2 Module 02 People
+
+| BR | Tóm tắt | Trạng thái | Backend thiếu | Frontend thiếu | Ưu tiên |
+|---|---|---|---|---|---|
+| PPL-057 | Văn bản HĐLĐ song ngữ, người ký được ủy quyền | PARTIAL | Merge field thiếu nội dung bắt buộc theo BLLĐ Đ21: CCCD, địa chỉ, địa điểm làm việc, thời giờ làm việc, lương, phụ cấp, BHXH. `hr.contract` không có các cột này. Chưa có danh sách người ký được ủy quyền. | Form hợp đồng chưa có các điều khoản này | M |
+| PPL-130 | Quyết định có văn bản căn cứ pháp lý | PARTIAL | `hr.decision`, service và merge field đều chưa có trường căn cứ | Chi tiết quyết định chưa hiện căn cứ | M |
+| PPL-140 | Sổ quản lý lao động | PARTIAL | Excel in mã thô thay vì nhãn (giới tính, quốc tịch, loại HĐ, TRUE/FALSE) và UUID pháp nhân ở header. Cột "Hình thức trả lương" lấy GROSS/NET thay vì thời gian/sản phẩm/khoán. Chưa có diễn biến lương. | – | M |
+| PPL-035 | Tạm chuyển việc (Đ29), văn bản đồng ý | PARTIAL | `consentDocumentId` không lưu trên `hr.assignment` | Văn bản đồng ý nhập bằng ô UUID, không có upload hay picker | M |
+| PPL-151 | Consent theo mục đích | PARTIAL, chờ SaaS | Đang dùng stub `PersonConsentRegistry.NONE`, chặn ghi tôn giáo và đảng viên/đoàn viên | Màn ghi consent (thuộc SaaS) | M |
+| PPL-153 | DSR qua bộ điều phối SaaS | PARTIAL, chờ SaaS | Đã có handler export và anonymise; thiếu bộ điều phối và điểm vào ESS | Trang DSR trên ESS | M |
+| *Lỗi phụ* | PPL-141/142, 040/055/054 | – | Excel 141/142 in UUID pháp nhân ở header | Ô chọn phụ lục và hợp đồng hết hạn bắt dán UUID thô | – |
+
+Kiểm lại các nhận định của đợt rà soát DB trước:
+- Bằng chứng người phụ thuộc **đã có**: qua `hr.hr_document`, và đăng ký bị chặn khi thiếu bằng chứng.
+- `salary_record` không có `contract_id` **không vi phạm** BR-PPL-040.
+
+### 3.3 Module 03 Time & Attendance
+
+| BR | Tóm tắt | Trạng thái | Backend thiếu | Frontend thiếu | Ưu tiên |
+|---|---|---|---|---|---|
+| ATT-005 | Ngày lễ của lao động nước ngoài (Đ112(2)) | PARTIAL | Resolver luôn truyền `nationalityCode = null`; chưa có projection quốc tịch từ People. Ngày lễ đã cấu hình nhưng **không bao giờ được áp dụng**, nên sai luật định. | – | M |
+| ATT-039 | Đánh dấu ngày Not employed / Suspended | PARTIAL | Chưa tiêu thụ `ContractChanged` SUSPENDED/RESUMED; ngày tạm hoãn có thể bị tính vắng; chưa có test | – | M |
+| ATT-036 | Nhân viên gửi điều chỉnh chấm công | PARTIAL | – | ESS chưa có form gửi điều chỉnh; drawer admin không cho đính kèm tệp | M |
+| ATT-040 | Đăng ký OT có sự đồng ý | PARTIAL | – | ESS chưa cho tự đăng ký OT hay tự xác nhận đồng ý | M |
+| ATT-061 | Đơn nghỉ theo ngày, nửa ngày, giờ | PARTIAL | – | ESS chỉ cho chọn loại nghỉ có theo dõi số dư (không xin được nghỉ ốm, thai sản); chưa có đơn vị giờ; chưa đính kèm tệp | M |
+| ATT-002 | Pack ngày lễ VN (âm lịch) | PARTIAL | Cơ chế đã có nhưng **chưa có dữ liệu** 2026–2030; chưa có công cụ đổi âm sang dương lịch | – | M |
+| ATT-025 | Import chấm công / bảng công | PARTIAL | Chưa có ánh xạ cột do tenant định nghĩa (US-ATT-017); chưa hủy được lô import sai (US-ATT-020). UI phụ thuộc X2. | – | M |
+| ATT-015 | Gán lịch theo ngày hiệu lực | PARTIAL | Chưa có import Excel gán lịch hàng loạt (US-ATT-011) | – | S |
+
+### 3.4 Module 04 Payroll
+
+| BR | Tóm tắt | Trạng thái | Backend thiếu | Frontend thiếu | Ưu tiên |
+|---|---|---|---|---|---|
+| PAY-058/104 | Ủy quyền quyết toán qua ESS | **Đã sửa 2026-12-07** (mục 7) | – | – | M |
+| PAY-010 | Tham số pháp lý theo ngày hiệu lực | PARTIAL | Phụ thuộc X1: chưa có LPS, chỉ có stub cho dev | – | M |
+| PAY-102/104 | PDF phiếu lương có mật khẩu qua email | PARTIAL | Chưa có adapter email production; Keycloak chưa cấu hình `acr` cho step-up | Chưa có luồng xác thực lại khi nhận 403 | M |
+| PAY-101 | Phát hành phiếu lương theo lịch | PARTIAL | Chưa có job gọi `publishDue` | Đang dùng nút phát hành tay | M |
+| PAY-075 | Phê duyệt và báo cáo cho người duyệt | PARTIAL | Thiếu US-PAY-035: bảng lương Excel có khối chữ ký, tổng hợp theo pháp nhân/phòng ban/cost centre, báo cáo chênh lệch | Nút xuất | M |
+| PAY-110 | File chi lương theo 8 ngân hàng | PARTIAL | Engine mẫu đã có; chưa có mẫu đã kiểm chứng cho từng ngân hàng | – | M |
+| PAY-087 | Trạng thái khóa pháp nhân cho Core | PARTIAL | Core chưa dùng `LegalEntityPayLocks` | – | S |
+| PAY-065 | Kiểm tra cư trú 183 ngày hằng tháng | PARTIAL | Chưa có job hằng tháng | – | S |
+
+Ghi chú: có 221 kịch bản golden PASS (đọc từ báo cáo build), nhưng **chuyên gia tư vấn chưa ký**. Các bản sửa FE-BUG-001..037 (`1b64a0c`) chưa được UAT kiểm lại.
+
+---
+
+## 4. Yêu cầu cần PO / BA / pháp lý xác nhận
+
+| # | BR | Vấn đề | Câu hỏi | Đề xuất mặc định |
+|---|---|---|---|---|
+| Q1 | PPL-051, PAY-022/024 | % lương thử việc lưu ở 2 nơi. Payroll chỉ đọc `hr.salary_record.probation_pct` và áp cho toàn bộ hiệu lực của bản ghi lương, không dừng ở `probation_end_date`. `hr.contract.probation_pay_pct` không truyền sang Payroll. | Đâu là nguồn chuẩn? Hết thử việc thì ai tạo bản ghi lương 100%? | Hợp đồng là nguồn chuẩn. People tự sinh bản ghi lương mới tại `probation_end_date + 1`. Payroll cảnh báo khi % thử việc còn hiệu lực sau ngày kết thúc. |
+| Q2 | PPL-057 | Điều khoản HĐLĐ chưa được lưu. Nguyên tắc tối thiểu hóa P3 mâu thuẫn với yêu cầu ghi CCCD trên HĐLĐ (Đ21). | Lưu snapshot điều khoản lúc ký hay thêm cột? Có cho phép CCCD vào mẫu hợp đồng khi có audit không? | Lưu snapshot jsonb `terms`. Cho phép CCCD khi có `view_sensitive` và audit. |
+| Q3 | PPL-057, CORE | Chưa có ma trận người ký được ủy quyền. | Core có làm trong P1 không? | Nhập tay người ký kèm số giấy ủy quyền. |
+| Q4 | X1 | SaaS có kịp giao LPS, email, consent, DSR, xuất audit trước go-live không? | – | Nếu không, làm phương án tạm trong từng module. |
+| Q5 | ATT-036/040/061 | Phạm vi ESS ở P1. | Nhân viên tự gửi điều chỉnh, OT, nghỉ ốm/thai sản trên ESS, hay HR nhập hộ là đủ? | Bắt buộc với điều chỉnh (R2-06) và nghỉ không theo dõi số dư. Đồng ý OT qua ESS nên có. |
+| Q6 | CORE-102 | DOCX→PDF chưa có Gotenberg; SP-5 (độ trung thực) chưa kiểm chứng. | P1 có chấp nhận xuất DOCX không? | Chấp nhận. Văn bản chuẩn ưu tiên mẫu HTML. |
+| Q7 | X5 | Dữ liệu master và lịch ngày lễ do ai cung cấp, ký duyệt và phát hành? | – | Release file hoặc migration có review pháp lý. |
+| Q8 | PAY-074 (BA-01) | Chốt kỳ công trước ngày cuối kỳ đang được miễn trừ `PERIOD_NOT_ENDED`. | Có cho miễn trừ không? | Không, hoặc chỉ kèm cảnh báo chặn. |
+| Q9 | CORE-032, CORE-011, ATT-025 (US-017) | Data scope tùy chỉnh, đơn vị cấp tập đoàn, ánh xạ cột chấm công. | Chuyển sang P2? | Chuyển P2 và sửa BRD. |
+| Q10 | PPL-003, Q7 BRD | NOTICE đang được suy ra, không lưu thành trạng thái. Cộng tác viên đang xử lý như một Employment. | Chấp nhận cả hai? | Chấp nhận và ghi vào decision-log. |
+| Q11 | PPL-130 | Căn cứ pháp lý của quyết định. | Text tự do hay danh mục theo loại quyết định? | Danh mục mặc định, HR được sửa. |
+| Q12 | ATT-005, ATT-039 | Quốc tịch từ People sang T&A; nguồn khoảng tạm hoãn. | People có được phát `nationalityCode` không? Ngày tạm hoãn có tính vào thời gian hưởng phép không? | Có phát `nationalityCode`. Không tính vào thời gian hưởng phép [verify-legal]. |
+| Q13 | ATT-025 (US-020) | Dữ liệu chấm công thô bất biến nhưng cần "hủy lô". | Hủy theo nghĩa nào? | Đánh dấu lô VOID và xử lý lại; chặn khi kỳ đã CLOSED. |
+| Q14 | PAY-113 (BA-06) | Hệ thống tài khoản kế toán. | TT200 hay TT99/2025? Tách bút toán chi trả? | TT99/2025, tách bút toán trích lương và chi trả. |
+| Q15 | PAY-110 (Q9) | Ngân hàng của pilot. | Có file mẫu đã được ngân hàng chấp nhận không? | Chỉ làm mẫu cho ngân hàng của pilot. |
+| Q16 | PAY-053 (BA-05) | Nhân viên chưa có tình trạng cư trú. | Mặc định "cư trú" cho quốc tịch VN? | Có; thiếu dữ liệu thì cảnh báo. |
+| Q17 | PAY-063 (P2) | Chuyển pháp nhân trong năm thì quyết toán thế nào? | – | Giữ P2. P1 thêm cờ ngoại lệ trong `FinalisationEligibility`. |
+| Q18 | PAY-076 (08/CK) | Cam kết 08/CK qua ESS chưa bắt buộc step-up. | Có bắt buộc step-up như ủy quyền quyết toán không? | Nên bắt buộc (bản khai có giá trị pháp lý). Hiện chỉ lưu bằng chứng khi phiên đã step-up. |
+| Q19 | Tài liệu | BR-ATT-063: mvp-scope ghi P2 ở dòng 214 nhưng §9 và R2-07 ghi P1. BR-CORE-005 cho ghi đè vùng, mâu thuẫn với BR-CORE-006. `mvp-scope.md:345` đã lỗi thời. | – | ATT-063 là P1. Sửa CORE-005 cho khớp CORE-006. Sửa mvp-scope. |
+| Q20 | Pháp lý | Cần chuyên gia xác nhận: XSD 05/KK, 05/QTT; mẫu VSS; sổ lao động theo NĐ145 Đ3; mẫu biến động lao động (Luật Việc làm 2025); mẫu 07/ĐK-NPT-TNCN; mọi `[verify-legal]` trong `legal-parameters.json`; 221 kịch bản golden. | – | Ký trước UAT vòng 3. |
+
+---
+
+## 5. Thứ tự xử lý đề xuất
+
+| # | Việc | Liên quan | Trạng thái |
+|---|---|---|---|
+| 1 | Sửa lỗ hổng step-up khi ủy quyền quyết toán | X3, PAY-058/104 | **Xong 2026-12-07** |
+| 2 | UI import engine của Core: upload, dry-run, file lỗi, đối chiếu, sign-off | X2 | **Xong 2026-12-07** (`/core/imports`, `/core/imports/$jobId`) |
+| 3 | Chốt SaaS tối thiểu hoặc phương án tạm: LPS chạy production, adapter email | X1, Q4 | |
+| 4 | Lên lịch các job còn thiếu (việc nhỏ) | X4 | |
+| 5 | Sửa 2 lỗi sai luật định của T&A: ngày lễ người nước ngoài, ngày tạm hoãn | ATT-005, ATT-039 | |
+| 6 | Chốt Q1/Q2, rồi làm migration `hr` cho điều khoản HĐLĐ và đồng bộ lương thử việc | PPL-057, PAY-022 | |
+| 7 | Văn bản luật định của People: căn cứ quyết định, nhãn trong sổ lao động và báo cáo | PPL-130/140/141/142 | |
+| 8 | Các phần ESS còn thiếu của T&A | ATT-036/040/061 | |
+| 9 | Nạp dữ liệu master thật và lịch ngày lễ | X5 | |
+| 10 | Payroll: xuất Excel bảng lương, mẫu file ngân hàng của pilot, UAT vòng 3, chữ ký golden | PAY-075/110 | |
+
+---
+
+## 6. Giới hạn của đợt rà soát
+
+- Đợt rà soát **không chạy test**. Trạng thái DONE dựa trên việc có code, endpoint và file test, chưa xác nhận test pass. Ngoại lệ: các test được chạy khi sửa mục 7.
+- Chưa đối chiếu từng acceptance criteria của tất cả user story. Chưa kiểm NFR (hiệu năng, RLS, mã hóa PII).
+- Chưa kiểm hiển thị responsive và i18n trên UI thật. Chưa kiểm luồng end-to-end giữa các module.
+- Các căn cứ pháp lý được nêu theo hiểu biết của người rà soát và cần `[verify-legal]`.
+
+---
+
+## 7. Cập nhật: đã sửa lỗ hổng step-up ủy quyền quyết toán (2026-12-07)
+
+**Vấn đề**
+- `FinalisationAuthService.decide` chỉ kiểm `stepUpRef` do client gửi có rỗng hay không. Bất kỳ chuỗi nào cũng được nhận và lưu làm "bằng chứng" xác thực tăng cường.
+- FE ESS không gửi trường này, nên nhân viên luôn nhận 422.
+- Cam kết 08/CK qua ESS cũng lưu `stepUpRef` do client gửi.
+
+**Cách sửa**
+- `PayslipStepUp` được tổng quát hóa thành `internal/web/EssStepUp`. Component này đọc JWT đã xác thực: `acr`/`amr` thuộc `pay.payslip_step_up_acr_values` và `auth_time` không cũ quá `pay.payslip_step_up_max_age_seconds`. Bằng chứng do server tạo từ token (`acr`, `auth_time`, `jti`, không chứa PII).
+- **Ủy quyền quyết toán trên ESS:** khi AUTHORISE, controller gọi `EssStepUp.require()`. Phiên chưa step-up nhận **403 `step-up-required`**, cùng chuẩn với đổi mật khẩu phiếu lương và đổi tài khoản ngân hàng. Bản C&B ghi nhận ủy quyền giấy không có bằng chứng.
+- **Cam kết 08/CK:** chỉ lưu bằng chứng do server xác minh, và chỉ khi nộp qua ESS. Giá trị client gửi luôn bị bỏ qua. Có bắt buộc step-up hay không chờ quyết định Q18.
+- Trường `stepUpRef` bị bỏ khỏi request API (`DecisionRequest`, `CommitmentRequest`) và khỏi kiểu dữ liệu FE.
+- Hai setting step-up nay áp dụng cho mọi thao tác ESS nhạy cảm của Payroll. Mô tả setting đã cập nhật; key giữ nguyên.
+
+**Kiểm thử**
+- `FinalisationAuthIT`: từ chối khi không có step-up, khi step-up đã cũ, và khi client gửi `stepUpRef` giả. Bằng chứng lưu trong DB có dạng `acr=step-up;auth_time=…`.
+- `CasualIncomeIT`: `stepUpRef` giả không được lưu.
+- `PayslipPasswordIT`, `ArchitectureTest` và `ModularityTest` pass.
+- FE payroll: 107/107 test pass, `tsc` sạch.
+
+**Còn lại (thuộc PAY-102/104)**
+- Cấu hình Keycloak phát `acr` cho phiên xác thực tăng cường.
+- Làm luồng xác thực lại trên ESS khi nhận 403. Hiện ESS chỉ hiện thông báo "Vui lòng đăng nhập lại bằng xác thực mạnh rồi thử lại".
+
+---
+
+## Phụ lục: tình trạng các phát hiện của đợt rà soát DB cùng ngày
+
+| Phát hiện | Tình trạng |
+|---|---|
+| Chưa có Flyway; DDL baseline bị sửa tại chỗ; không có đường nâng cấp cho DB có dữ liệu | **Đã làm:** baseline `ddl/000–007` đóng băng (`BASELINE.sha256`), runner `SchemaMigrator` (`./gradlew :app:dbMigrate`), migration ở `database/postgresql/migrations/` |
+| Cột v0.8 của `hr.contract` được ALTER tay | **Đã làm:** chuyển thành migration `hr/V202612071200` có CHECK và comment `pii:` |
+| Chưa có CI chạy squawk và test nâng cấp từ bản release trước; app chưa kiểm version schema khi khởi động | Chưa làm (US-TECH-027/028) |
+| `DESIGN.md` lệch với DDL | Đã cập nhật §12; các phần khác chưa đồng bộ |
+| `PermissionCatalogueIT` phụ thuộc thứ tự chạy (permission test `pay.test_balance.import` của `ImportIT` rò vào DB dùng chung) | Chưa sửa |

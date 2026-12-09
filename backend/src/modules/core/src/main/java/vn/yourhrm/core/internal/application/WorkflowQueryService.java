@@ -91,12 +91,12 @@ public class WorkflowQueryService {
         return jdbc.sql("""
                         select t.id, i.id, i.process_type_code, pt.name_vi, pt.name_en, t.step_no, t.step_key,
                                i.approver_chain_snapshot -> (t.step_no - 1) ->> 'nameVi', i.requester_user_id,
-                               coalesce(u.display_name, u.login), i.submitted_at, t.created_at, i.status,
+                               coalesce(u.display_name, u.login, i.external_requester), i.submitted_at, t.created_at, i.status,
                                i.request_summary::text
                           from core.workflow_task t
                           join core.workflow_instance i on i.tenant_id = t.tenant_id and i.id = t.workflow_instance_id
                           join core.process_type pt on pt.process_type_code = i.process_type_code
-                          join core.user_account u on u.tenant_id = i.tenant_id and u.id = i.requester_user_id
+                          left join core.user_account u on u.tenant_id = i.tenant_id and u.id = i.requester_user_id
                          where t.tenant_id = :t and t.assignee_user_id = :u and t.status = 'PENDING'
                            and (cast(:p as text) is null or i.process_type_code = :p)
                          order by t.created_at""")
@@ -272,9 +272,9 @@ public class WorkflowQueryService {
         return jdbc.sql("""
                         select i.id, i.process_type_code, i.status, i.submitted_at,
                                floor(extract(epoch from now() - i.submitted_at) / 3600)::bigint, i.requester_user_id,
-                               coalesce(u.display_name, u.login), c.status, c.last_error
+                               coalesce(u.display_name, u.login, i.external_requester), c.status, c.last_error
                           from core.workflow_instance i
-                          join core.user_account u on u.tenant_id = i.tenant_id and u.id = i.requester_user_id
+                          left join core.user_account u on u.tenant_id = i.tenant_id and u.id = i.requester_user_id
                           left join core.workflow_callback c on c.tenant_id = i.tenant_id and c.workflow_instance_id = i.id
                          where i.tenant_id = :t
                            and (cast(:s as text) is null or i.status = :s)

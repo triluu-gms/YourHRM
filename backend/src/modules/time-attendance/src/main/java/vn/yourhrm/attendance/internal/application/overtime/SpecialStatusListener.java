@@ -7,6 +7,7 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 import vn.yourhrm.attendance.internal.infra.AttInbox.Outcome;
 import vn.yourhrm.people.api.PersonEvents.SpecialStatusChanged;
+import vn.yourhrm.shared.common.bus.ListenerBridge;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 
 /**
@@ -15,6 +16,8 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
  */
 @Component
 class SpecialStatusListener {
+
+    static final String CONSUMER = SpecialStatusProjection.CONSUMER;
 
     private static final Logger log = LoggerFactory.getLogger(SpecialStatusListener.class);
 
@@ -32,9 +35,15 @@ class SpecialStatusListener {
         }
         try {
             if (projection.receive(e) == Outcome.FAILED) {
+                if (ListenerBridge.delivering()) {
+                    throw new IllegalStateException(e.eventType() + " failed in T&A (" + CONSUMER + ")");
+                }
                 log.warn("{} failed in T&A and is kept as a dead letter", e.eventType());
             }
         } catch (RuntimeException ex) {
+            if (ListenerBridge.delivering()) {
+                throw ex;                       // the bus copy: let the bus retry it
+            }
             log.warn("{} not recorded in the T&A inbox: {}", e.eventType(), ex.getClass().getSimpleName());
         }
     }

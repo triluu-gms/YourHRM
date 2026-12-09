@@ -202,7 +202,8 @@
     "password": "Mật khẩu",
     "submit": "Đăng nhập",
     "devHint": "Môi trường phát triển: đăng nhập qua Keycloak realm yourhrm.",
-    "redirecting": "Đang chuyển đến trang đăng nhập…"
+    "redirecting": "Đang chuyển đến trang đăng nhập…",
+    "formerEmployee": "Đã nghỉ việc? Đăng nhập bằng mã gửi tới e-mail cá nhân"
   },
   "header": {
     "notifications": "Thông báo",
@@ -302,5 +303,9 @@
       "att.pay-group-assignment": "Đồng bộ nhóm trả lương",
       "att.payroll-run": "Đồng bộ trạng thái bảng lương"
     }
+  },
+  "browser": {
+    "unsupported": "Trình duyệt của bạn không được hỗ trợ. Một số trang có thể hoạt động không đúng.",
+    "supported": "Hãy dùng một trong hai phiên bản mới nhất của Chrome, Edge, Safari hoặc Firefox."
   }
 }

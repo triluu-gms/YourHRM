@@ -235,12 +235,28 @@ public class ImportProcessor {
         if (!missing.isEmpty()) {
             throw ApiException.unprocessable("missing-columns", "Required columns are missing: " + missing);
         }
+        // US-SAAS-062: an opening-balance file's columns the template does not know must be mapped before sign-off
+        List<Map<String, Object>> unknown = new ArrayList<>();
+        if ("OPENING_BALANCE".equals(job.mode())) {
+            for (int i = 0; i < layout[0].headers().size(); i++) {
+                String h = layout[0].headers().get(i);
+                if (layout[0].keys().get(i) == null && h != null && !h.isBlank()) {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("index", i);
+                    m.put("header", h.strip());
+                    m.put("target", null);
+                    unknown.add(m);
+                }
+            }
+        }
         tx.executeWithoutResult(s -> jdbc.sql("""
                 update core.import_job set status = 'PARSED', row_count = :n, processed_count = :n,
-                       source_columns = cast(:cols as jsonb), control_totals = cast(:ctl as jsonb)
+                       source_columns = cast(:cols as jsonb), control_totals = cast(:ctl as jsonb),
+                       column_mapping = cast(:map as jsonb)
                  where tenant_id = :t and id = :id""")
                 .param("n", count[0]).param("cols", json.write(layout[0].headers()))
                 .param("ctl", control.isEmpty() ? null : json.write(control))
+                .param("map", unknown.isEmpty() ? null : json.write(unknown))
                 .param("t", tenant).param("id", job.id()).update());
         return dek.plaintext();
     }
@@ -524,8 +540,37 @@ public class ImportProcessor {
             String businessKey, String targetEntity, UUID targetId, String action) {
     }
 
+    /** Column index → template key of the job's unknown columns mapped to a standard field (US-SAAS-062). */
+    Map<Integer, String> fieldMappings(UUID jobId) {
+        String mapping = jdbc.sql("select column_mapping::text from core.import_job where tenant_id = :t and id = :id")
+                .param("t", TenantContext.current().tenantId()).param("id", jobId).query(String.class).optional()
+                .orElse(null);
+        Map<Integer, String> out = new HashMap<>();
+        for (Map<String, Object> m : json.listOfMaps(mapping)) {
+            Object target = m.get("target");
+            if (target instanceof String t && t.startsWith(FIELD_PREFIX)) {
+                out.put(((Number) m.get("index")).intValue(), t.substring(FIELD_PREFIX.length()));
+            }
+        }
+        return out;
+    }
+
+    static final String FIELD_PREFIX = "FIELD:";
+
+    /** Validates a parsed job again, e.g. after its unknown columns were mapped to template fields. */
+    public void revalidate(UUID jobId) {
+        try {
+            Job job = tx.execute(s -> job(jobId, false));
+            ImportType type = registry.find(job.importType()).orElseThrow();
+            validate(job, type, unwrap(job));
+        } catch (RuntimeException ex) {
+            fail(jobId, ex);
+        }
+    }
+
     /** Up to {@link #CHUNK} rows after {@code afterRowNo}, decrypted. */
     List<Staged> page(UUID jobId, byte[] key, int afterRowNo, Set<String> statuses) {
+        Map<Integer, String> mapped = fieldMappings(jobId);
         return jdbc.sql("""
                 select id, row_no, payload_enc, status, messages::text, business_key, target_entity, target_id,
                        commit_action
@@ -542,6 +587,14 @@ public class ImportProcessor {
                     List<String> cells = (List<String>) payload.get("cells");
                     @SuppressWarnings("unchecked")
                     Map<String, String> raw = (Map<String, String>) payload.get("raw");
+                    if (!mapped.isEmpty()) {
+                        raw = new LinkedHashMap<>(raw);
+                        for (Map.Entry<Integer, String> e : mapped.entrySet()) {
+                            if (e.getKey() < cells.size() && !cells.get(e.getKey()).isBlank()) {
+                                raw.putIfAbsent(e.getValue(), cells.get(e.getKey()).strip());
+                            }
+                        }
+                    }
                     return new Staged(rs.getObject(1, UUID.class), rs.getInt(2), cells, raw, rs.getString(4),
                             rs.getString(5), rs.getString(6), rs.getString(7), rs.getObject(8, UUID.class),
                             rs.getString(9));

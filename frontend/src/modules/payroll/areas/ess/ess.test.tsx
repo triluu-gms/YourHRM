@@ -188,7 +188,7 @@ describe('MyTaxPage', () => {
       ),
       http.post(`${API}/payroll/pit/ess/finalisation-authorisation`, async ({ request }) => {
         body = await request.json();
-        return problem(422, 'step-up-required');
+        return problem(403, 'step-up-required');
       }),
     );
     await changeLanguage('en');

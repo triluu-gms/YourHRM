@@ -1,0 +1,14 @@
+{
+ "id": "E2E-12050839",
+ "cccd": "001195050839",
+ "tax": "8005083917",
+ "si": "0105083925",
+ "given": "Thử 050839",
+ "fullName": "Lê Kiểm Thử 050839",
+ "empNo": "NV00020",
+ "profileUrl": "/people/employees/01a243e3-04c1-76e9-b94f-9ece703e50e5",
+ "otUrl": "/attendance/overtime-requests/01a243ef-39be-7892-a8c7-669b2e3a28be",
+ "periodUrl": "/attendance/periods/01a243d6-d343-711b-9a86-fc891d7ee9aa",
+ "resultUrl": "/attendance/attendance-results/01a243f6-0faa-7acf-8496-c4f2b5b7a304",
+ "runUrl": "/payroll/runs/01a243fa-83cb-7732-acbd-92e4d0db37a8"
+}

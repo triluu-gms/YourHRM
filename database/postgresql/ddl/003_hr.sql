@@ -105,12 +105,10 @@
 --         and the daily job). An employment without rows uses the hr.employment values.
 --         People publishes people.EmploymentChanged per version; people.AssignmentChanged
 --         carries the values in force on its valid_from.
--- v0.8 (2026-12-07, contract edit kept losing terms the user entered):
---   * hr.contract: + job_title_id (-> core.job_title, soft; NULL = the primary
---         assignment's job title), probation_pay_pct (probation pay agreed in the
---         contract, % of the job's salary; checked against contract.probation.min_pay_pct).
---         Existing databases: ALTER TABLE hr.contract ADD COLUMN IF NOT EXISTS job_title_id uuid,
---         ADD COLUMN IF NOT EXISTS probation_pay_pct numeric(5,2);
+-- FROZEN BASELINE (2026-12-07). This file is Flyway's hr V1__baseline (ADR-0031,
+--   ../migrations/README.md): do not edit it. Every later change is a migration in
+--   database/postgresql/migrations/hr/. The first one, V202612071200, adds what was
+--   drafted here as v0.8: hr.contract.job_title_id and probation_pay_pct.
 -- =============================================================================
 
 \set ON_ERROR_STOP on
@@ -881,8 +879,6 @@ CREATE TABLE hr.contract (
   previous_contract_id uuid,
   -- v0.6: probation (BR-PPL-051/052); the level keys legal parameter contract.probation.max_days
   probation_level_code text,
-  probation_pay_pct    numeric(5,2),                        -- v0.8: agreed probation pay, % of the job's salary
-  job_title_id         uuid,                                -- v0.8: -> core.job_title (soft); NULL = primary assignment's
   probation_result     text,                                -- PASS | FAIL, recorded on or before the probation end
   probation_result_date date,
   probation_result_decision_id uuid,                        -- the PROBATION_RESULT decision
@@ -908,7 +904,6 @@ CREATE TABLE hr.contract (
   CONSTRAINT contract_no_uq UNIQUE (tenant_id, contract_no),
   CONSTRAINT contract_employment_id_uq UNIQUE (tenant_id, employment_id, id),   -- target of hr.contract_suspension FK
   CONSTRAINT contract_dates_ck CHECK (end_date IS NULL OR end_date >= start_date),
-  CONSTRAINT contract_probation_pay_ck CHECK (probation_pay_pct IS NULL OR probation_pay_pct BETWEEN 0 AND 100),
   CONSTRAINT contract_esign_ck CHECK (esign_status IN ('NONE','SENT','PARTIALLY_SIGNED','SIGNED','DECLINED','EXPIRED')),
   CONSTRAINT contract_status_ck CHECK (status IN ('DRAFT','PENDING_SIGNATURE','ACTIVE','SUSPENDED',
                                                   'EXPIRED','TERMINATED','SUPERSEDED','CANCELLED')),

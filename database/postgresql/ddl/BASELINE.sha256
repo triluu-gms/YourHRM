@@ -1,0 +1,10 @@
+# Frozen Flyway baseline (ADR-0031, ../migrations/README.md). FrozenBaselineTest fails when a file changes:
+# write a migration in ../migrations/<location>/ instead of editing these files.
+1b7bf6302decd52411d3f63ccbe5a92872f915aaf457ec8e6e25692ee1eca031  000_extensions_roles.sql
+716f7f5ff3704073e20c735b06ef1ad06b80b0331ba2a525131b439a721a9abd  001_saas.sql
+0bb77307a6e7f235cb6b365d47e87bfb48d61105c378b8bbce841827048fe713  002_core.sql
+c9da52e19042179eee137d8f8d1533fc44fd58cb5901faabec2e7b6d8a1cc9e3  003_hr.sql
+88b7fc84161fcc6d56dd4b18e62215152bfe43acc8ff770bddb18c79841ca861  004_att.sql
+95bdd7a2723089cca910c0f13066b0b3fa5ec733a05011a7149c5abb47f4e524  005_pay.sql
+dacce4a462d98a45250e763ffabf923db64a6c6a3059841ea1211b068b392352  006_rec.sql
+adcd3a31ebca9ace7a562d8faf60794271dd10e8e748446fcc9c7ad9a39e57bf  007_publications.sql

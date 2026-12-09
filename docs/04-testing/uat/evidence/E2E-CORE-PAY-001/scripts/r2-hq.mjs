@@ -1,0 +1,13 @@
+import { open, go, text, close, shot, step, BASE } from './lib.mjs';
+const { page } = await open('admin');
+step('R2-44-G3', 'HQ 11/2026 approved run - non-resident line (John Smith)');
+await go(page, '/payroll/runs');
+await page.getByText('HQ_MONTHLY-202611-REGULAR-1').click(); await page.waitForTimeout(3000);
+console.log('URL', page.url().replace(BASE, ''));
+const t = await text(page); console.log(t.replace(/\n+/g, ' | ').slice(450, 900));
+for (const r of await page.locator('main tbody tr').all()) console.log('ROW', (await r.innerText()).replace(/\s+/g, ' ').slice(0, 200));
+const btn = page.locator('main tbody tr').filter({ hasText: /Smith/ }).getByRole('button').first();
+if (await btn.count()) { await btn.click(); await page.waitForTimeout(2500);
+  console.log('LINE', (await page.locator('.ant-drawer-open').last().innerText()).replace(/\s+/g, ' ').slice(0, 2500));
+  await shot(page, 'R2-44-G3-line'); } else console.log('NO SMITH');
+await close();

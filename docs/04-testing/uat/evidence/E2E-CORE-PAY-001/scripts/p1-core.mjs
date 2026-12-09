@@ -1,0 +1,36 @@
+import { open, step, shot, go, text, close, scan } from './lib.mjs';
+import fs from 'node:fs';
+const RUN = JSON.parse(fs.readFileSync('run.json')).id;
+const { page } = await open('admin');
+const res = {};
+const check = async (id, path, expect) => {
+  step(id, path); await go(page, path); const t = await text(page);
+  const ok = expect.every((e) => t.includes(e)); res[id] = { path, ok, missing: expect.filter((e) => !t.includes(e)) };
+  await shot(page, id, false); console.log(id, ok, res[id].missing);
+};
+await check('E2E-01', '/core/legal-entities', ['HQ', 'MFG', 'SGN', '0101234567']);
+await check('E2E-02', '/core/locations', ['Nhà máy Bắc Ninh']);
+await check('E2E-03', '/core/org-units', ['DEV-IT-QA']);
+// create job title
+step('E2E-04', 'create job title');
+await go(page, '/core/job-titles');
+await page.getByRole('button', { name: 'Tạo chức danh' }).first().click(); await page.waitForTimeout(800);
+const d = page.locator('.ant-drawer-open, .ant-modal-wrap').last();
+await d.getByLabel('Mã', { exact: true }).fill(RUN.replace(/-/g, '_') + '_QA');
+await d.getByLabel('Tên (VI)', { exact: true }).fill('Kỹ sư kiểm thử E2E ' + RUN);
+await d.getByLabel(/^Tên \(EN\)/).fill('E2E QA Engineer ' + RUN);
+await shot(page, 'E2E-04-jobtitle-form', false);
+await d.getByRole('button', { name: 'Lưu' }).click(); await page.waitForTimeout(2000);
+await scan(page);
+await go(page, '/core/job-titles');
+const t4 = await text(page); res['E2E-04'] = { ok: t4.includes(RUN.replace(/-/g, '_') + '_QA') };
+await shot(page, 'E2E-04', false); console.log('E2E-04', res['E2E-04']);
+await check('E2E-05', '/core/grade-structures', ['STD']);
+await check('E2E-06', '/core/cost-centres', ['Thêm trung tâm chi phí']);
+await check('E2E-07', '/core/employee-categories', ['OFFICIAL']);
+await check('E2E-08a', '/core/roles', ['HR_ADMIN', 'HR_VIEWER']);
+await check('E2E-08b', '/core/users', ['hr.admin', 'employee']);
+await check('E2E-09', '/core/workflow-definitions', ['BANK_2STEP', 'PAY_RUN_HR']);
+await check('E2E-10', '/core/notifications', ['Thông báo của tôi']);
+fs.writeFileSync('res-p1.json', JSON.stringify(res, null, 1));
+await close();

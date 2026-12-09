@@ -1,12 +1,25 @@
 {
   "realm": "yourhrm",
+  "attributes": {
+    "acr.loa.map": "{\"basic\":1,\"step-up\":2}"
+  },
   "enabled": true,
   "displayName": "YourHRM (local development)",
   "sslRequired": "none",
   "registrationAllowed": false,
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
-  "bruteForceProtected": false,
+  "bruteForceProtected": true,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 900,
+  "maxFailureWaitSeconds": 900,
+  "permanentLockout": false,
+  "passwordPolicy": "length(10) and upperCase(1) and lowerCase(1) and digits(1) and passwordHistory(5) and notUsername and notEmail",
+  "organizationsEnabled": true,
+  "eventsEnabled": true,
+  "eventsExpiration": 7776000,
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": false,
   "accessTokenLifespan": 900,
   "ssoSessionIdleTimeout": 1800,
   "ssoSessionMaxLifespan": 36000,
@@ -24,9 +37,17 @@
       "implicitFlowEnabled": false,
       "serviceAccountsEnabled": false,
       "fullScopeAllowed": true,
-      "redirectUris": ["http://localhost:5173/*", "http://localhost:8080/*"],
-      "webOrigins": ["http://localhost:5173"],
-      "attributes": { "pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "http://localhost:5173/*" },
+      "redirectUris": [
+        "http://localhost:5173/*",
+        "http://localhost:8080/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*"
+      },
       "protocolMappers": [
         {
           "name": "tenant_id (dev tenant)",
@@ -44,6 +65,20 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "yhrm-backend-admin",
+      "name": "YourHRM backend identity admin (dev)",
+      "description": "Service account the SaaS IdentityProvider adapter uses for Keycloak admin REST (EP-SAAS-04). Dev secret only.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "yhrm_admin_dev",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false
     }
   ],
   "users": [
@@ -55,7 +90,13 @@
       "firstName": "Tenant",
       "lastName": "Owner",
       "email": "admin@demo.local",
-      "credentials": [{ "type": "password", "value": "admin_dev", "temporary": false }]
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin_dev",
+          "temporary": false
+        }
+      ]
     },
     {
       "id": "018f0000-0000-7000-8000-0000000000e5",
@@ -65,7 +106,29 @@
       "firstName": "Nhân viên",
       "lastName": "Demo",
       "email": "employee@demo.local",
-      "credentials": [{ "type": "password", "value": "employee_dev", "temporary": false }]
+      "credentials": [
+        {
+          "type": "password",
+          "value": "employee_dev",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "service-account-yhrm-backend-admin",
+      "enabled": true,
+      "serviceAccountClientId": "yhrm-backend-admin",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "query-users",
+          "manage-realm",
+          "view-realm",
+          "view-events",
+          "view-clients"
+        ]
+      }
     }
   ]
 }

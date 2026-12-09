@@ -1,0 +1,70 @@
+{
+  "nav": {
+    "home": "Tổng quan",
+    "console": {
+      "tenants": "Tenant",
+      "catalogue": "Danh mục tenant",
+      "provision": "Khởi tạo tenant",
+      "ops": "Vận hành nền tảng",
+      "jobs": "Hàng đợi job",
+      "maintenance": "Bảo trì",
+      "tenantOps": "Ring, toggle & hạn mức",
+      "notices": "Release note & bảo trì",
+      "translations": "Gói bản dịch"
+    },
+    "content": {
+      "legal": "Nội dung pháp lý",
+      "legalPacks": "Gói tham số pháp lý",
+      "templates": "Mẫu theo luật định",
+      "masterData": "Dữ liệu danh mục toàn cục",
+      "support": "Hỗ trợ",
+      "supportGrants": "Quyền hỗ trợ của tôi",
+      "supportDesk": "Bàn hỗ trợ",
+      "breakGlass": "Truy cập khẩn cấp",
+      "security": "Bảo mật & quyền riêng tư",
+      "audit": "Nhật ký kiểm toán nền tảng",
+      "incidents": "Sự cố bảo mật",
+      "retention": "Chính sách lưu trữ"
+    }
+  },
+  "shell": {
+    "brand": "YourHRM Ops",
+    "badge": "BẢNG ĐIỀU KHIỂN NHÀ VẬN HÀNH",
+    "banner": "Bạn đang ở back-office của nhà vận hành, không phải phiên của một tenant.",
+    "signOut": "Đăng xuất",
+    "language": "Ngôn ngữ",
+    "vietnamese": "Tiếng Việt",
+    "english": "English",
+    "roles": "Vai trò",
+    "noRoles": "Chưa có vai trò",
+    "toggleMenu": "Thu gọn/mở menu",
+    "menu": "Menu nhà vận hành"
+  },
+  "login": {
+    "title": "Đăng nhập back-office",
+    "subtitle": "Dành cho nhân viên nhà vận hành YourHRM. Người dùng của tenant đăng nhập tại trang chính.",
+    "username": "Tên đăng nhập",
+    "password": "Mật khẩu",
+    "submit": "Đăng nhập",
+    "devHint": "Môi trường phát triển: đăng nhập qua realm Keycloak yourhrm-ops (người dùng op.*).",
+    "redirecting": "Đang chuyển tới trang đăng nhập của nhà vận hành…",
+    "expired": "Phiên nhà vận hành đã hết hạn, vui lòng đăng nhập lại.",
+    "tenantLogin": "Đăng nhập với tư cách người dùng tenant"
+  },
+  "forbidden": {
+    "title": "Không có quyền",
+    "detail": "Trang này cần một trong các vai trò: {roles}",
+    "back": "Về trang tổng quan"
+  },
+  "roles": {
+    "LEGAL_AUTHOR": "Soạn gói pháp lý",
+    "LEGAL_APPROVER": "Duyệt gói pháp lý",
+    "LEGAL_PUBLISHER": "Công bố gói pháp lý",
+    "COMMERCIAL_ADMIN": "Thương mại & onboarding",
+    "PLATFORM_OPS": "Vận hành nền tảng (SRE)",
+    "SUPPORT_AGENT": "Nhân viên hỗ trợ",
+    "MASTER_DATA_AUTHOR": "Soạn dữ liệu danh mục",
+    "MASTER_DATA_APPROVER": "Duyệt dữ liệu danh mục",
+    "SECURITY_OFFICER": "Cán bộ an ninh"
+  }
+}

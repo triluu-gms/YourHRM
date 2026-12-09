@@ -8,9 +8,10 @@ import java.util.UUID;
 
 /**
  * People's handlers for the SaaS data-subject-request orchestration (BR-PPL-153, US-PPL-088, OUT-33; Decree 13/2023,
- * PDPL 2025 {@code [verify-legal]}). SaaS (not built yet) opens the DSR, checks identity and deadlines, then calls these
- * handlers; until then HR / the DPO trigger them through People's REST endpoints. Both run in the tenant context of the
- * caller, need {@code hr.dsr.execute} and are audited step by step.
+ * PDPL 2025 {@code [verify-legal]}). SaaS opens the DSR, checks identity and deadlines, then calls these handlers through
+ * the bus ({@code saas.DataSubjectRequestOpened} → People's {@code DataSubjectRequestHandler}, no user, the DPO's approval
+ * authorises); HR / the DPO may also trigger them directly through People's REST endpoints, which need
+ * {@code hr.dsr.execute}. Both are audited step by step.
  */
 public interface PrivacyRequests {
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Form, Input, Typography } from 'antd';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { bffLogin, bffSession, loginMode, redirectToIdpLogin } from '@/shared/auth';
@@ -10,14 +10,15 @@ export function LoginPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const search = useSearch({ strict: false }) as { redirect?: string; reason?: string };
+  // `realm`: the own identity realm of a DEDICATED tenant (yhrm-t-<slug>, SP-8 decision c), e.g. from its sign-in link
+  const search = useSearch({ strict: false }) as { redirect?: string; reason?: string; realm?: string };
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const returnTo = search.redirect && search.redirect.startsWith('/') ? search.redirect : '/';
 
   useEffect(() => {
     if (loginMode === 'redirect') {
-      redirectToIdpLogin(returnTo);
+      redirectToIdpLogin(returnTo, search.realm);
       return;
     }
     // Already signed in (e.g. back button): skip the form unless the API refused the session.
@@ -26,13 +27,13 @@ export function LoginPage() {
         if (s.authenticated) void navigate({ to: returnTo, replace: true });
       });
     }
-  }, [navigate, returnTo, search.reason]);
+  }, [navigate, returnTo, search.reason, search.realm]);
 
   const onFinish = async (values: { username: string; password: string }) => {
     setSubmitting(true);
     setError(null);
     try {
-      await bffLogin(values.username, values.password);
+      await bffLogin(values.username, values.password, search.realm);
       await queryClient.resetQueries();
       void navigate({ to: returnTo, replace: true });
     } catch (e) {
@@ -81,6 +82,9 @@ export function LoginPage() {
             {t('login.submit')}
           </Button>
         </Form>
+        <Typography.Paragraph style={{ marginTop: 16, marginBottom: 0, textAlign: 'center' }}>
+          <Link to="/leaver/login">{t('login.formerEmployee')}</Link>
+        </Typography.Paragraph>
         {import.meta.env.DEV ? (
           <Typography.Paragraph type="secondary" style={{ marginTop: 16, marginBottom: 0, fontSize: 12 }}>
             {t('login.devHint')}

@@ -1,0 +1,46 @@
+{
+  "nav": {
+    "saas": {
+      "privacy": {
+        "group": "Bảo vệ dữ liệu cá nhân",
+        "dsr": "Yêu cầu của chủ thể dữ liệu",
+        "inventory": "Danh mục dữ liệu cá nhân",
+        "retention": "Thời hạn lưu trữ",
+        "consents": "Sự đồng ý",
+        "dpia": "Đánh giá tác động (DPIA)",
+        "incidents": "Sự cố rò rỉ dữ liệu",
+        "securityGroup": "Bảo mật đăng nhập",
+        "policy": "Chính sách đăng nhập",
+        "users": "Phiên và MFA người dùng",
+        "essActivation": "Kích hoạt ESS",
+        "report": "Báo cáo bảo mật",
+        "supportGroup": "Truy cập hỗ trợ",
+        "grants": "Quyền hỗ trợ",
+        "accessLog": "Nhật ký truy cập của nhà cung cấp"
+      },
+      "files": {
+        "group": "Báo cáo & tệp",
+        "reports": "Danh mục báo cáo",
+        "outputFiles": "Trung tâm tệp đầu ra",
+        "statutoryTemplates": "Mẫu biểu theo luật định"
+      },
+      "golive": {
+        "group": "Go-live",
+        "plans": "Chương trình go-live",
+        "ops": "Vận hành tenant",
+        "settings": "Thiết lập tenant",
+        "mail": "Người gửi e-mail",
+        "jobs": "Theo dõi job",
+        "tickets": "Yêu cầu hỗ trợ",
+        "notices": "Phát hành & bảo trì",
+        "toggles": "Tính năng thử nghiệm",
+        "provenance": "Nguồn gốc tham số pháp lý"
+      },
+      "ess": {
+        "group": "Tài khoản và quyền riêng tư",
+        "account": "Tài khoản và bảo mật",
+        "privacy": "Quyền riêng tư của tôi"
+      }
+    }
+  }
+}

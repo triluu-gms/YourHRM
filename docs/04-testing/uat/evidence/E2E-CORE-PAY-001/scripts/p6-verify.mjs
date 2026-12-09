@@ -1,0 +1,17 @@
+import { open, step, shot, go, text, close, scan } from './lib.mjs';
+import fs from 'node:fs';
+const R = JSON.parse(fs.readFileSync('run.json'));
+const { page } = await open('admin');
+step('E2E-22c', 'verify leave status + timesheet');
+await go(page, '/attendance/leave-requests');
+await shot(page, 'E2E-22c-leave-list');
+console.log((await text(page)).split('Tạo lúc').slice(-1)[0].replace(/\n+/g, ' | ').slice(0, 900));
+await go(page, '/attendance/employee-timesheet');
+await page.locator('main .ant-select').first().click(); await page.keyboard.type(R.empNo, { delay: 40 }); await page.waitForTimeout(1500);
+await page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option').first().click(); await page.waitForTimeout(2500);
+await shot(page, 'E2E-22c-timesheet');
+console.log((await text(page)).split('Tổng:')[1]?.replace(/\n+/g, ' | ').slice(0, 1000));
+step('E2E-23d', 'verify OT status');
+await go(page, R.otUrl); await shot(page, 'E2E-23d');
+console.log((await text(page)).replace(/\n+/g, ' | ').slice(500, 1100));
+await close();

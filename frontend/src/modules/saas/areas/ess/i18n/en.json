@@ -1,0 +1,146 @@
+{
+  "account": {
+    "title": "Account and security",
+    "subtitle": "Password, two-step sign-in, language and the devices you are signed in on",
+    "viewProfile": "My roles and permissions",
+    "viewPrivacy": "My privacy",
+    "signedInAs": "Signed in as {login}",
+    "identityHint": "Your account belongs to {tenant}. Your name, e-mail and roles are managed by HR; open \"My roles and permissions\" to see them.",
+    "password": {
+      "title": "Password",
+      "hint": "Your password is changed on the secure sign-in page, never on this screen. You come back here when you are done.",
+      "change": "Change password"
+    },
+    "mfa": {
+      "title": "Two-step sign-in (MFA)",
+      "hint": "Besides your password, sign-in can ask for a second step. The methods offered are:",
+      "methodTotp": "An authenticator app on your phone (6-digit code)",
+      "methodEmail": "A one-time code sent to your e-mail",
+      "statusAtSignIn": "Whether two-step sign-in is required for you depends on your roles and your company's policy. If it is required and not yet set up, you are asked to set it up at your next sign-in.",
+      "configure": "Set up or replace authenticator app",
+      "enrolled": "Authenticator app set up",
+      "notEnrolled": "No authenticator app yet",
+      "required": "Required for you",
+      "optional": "Optional for you",
+      "emailOtp": "You sign in with a one-time code sent to your personal e-mail."
+    },
+    "language": {
+      "title": "Language",
+      "hint": "The language of every screen and of the e-mails you receive. It is saved on your account.",
+      "saved": "Language saved"
+    },
+    "sessions": {
+      "title": "Signed-in devices",
+      "hint": "If you signed in on a shared or lost device, end every session. You are signed out here too and must sign in again.",
+      "logoutEverywhere": "Log out everywhere",
+      "confirm": "Sign out on every device, including this one?",
+      "ended": "{count, plural, =0 {No other session was open} one {# session ended} other {# sessions ended}}",
+      "device": "Device",
+      "ip": "Address",
+      "started": "Signed in",
+      "lastAccess": "Last active",
+      "thisDevice": "This device",
+      "end": "End",
+      "endConfirm": "End this session? That device has to sign in again.",
+      "endedOne": "Session ended",
+      "none": "No open session."
+    }
+  },
+  "privacy": {
+    "title": "My privacy",
+    "subtitle": "Your consents and your requests about your personal data",
+    "consents": {
+      "title": "Consents",
+      "empty": "There is nothing that needs your consent.",
+      "state": {
+        "GIVEN": "Consented",
+        "WITHDRAWN": "Withdrawn",
+        "NONE": "Not given"
+      },
+      "reconsent": "Notice changed: consent again",
+      "noticeVersion": "Notice version {version}, in force from {date}",
+      "readMore": "Read more",
+      "noNotice": "No notice is published for this purpose yet, so consent cannot be given now.",
+      "givenOn": "Consent given on {date} (notice version {version})",
+      "withdrawnOn": "Consent withdrawn on {date}",
+      "give": "I agree (version {version})",
+      "given": "Consent recorded",
+      "withdraw": "Withdraw consent",
+      "withdrawConfirm": "Withdraw this consent? Processing based on it stops from now on.",
+      "withdrawn": "Consent withdrawn"
+    },
+    "requests": {
+      "title": "My data requests",
+      "hint": "Ask for a copy of your data, a correction, erasure or a restriction. The data protection officer answers by the due date.",
+      "new": "New request",
+      "submit": "Send request",
+      "empty": "You have not made any request.",
+      "typeLabel": "What do you ask for?",
+      "typePlaceholder": "Choose a request type",
+      "typeRequired": "Choose a request type",
+      "purpose": "Consent to withdraw",
+      "purposeRequired": "Choose the consent",
+      "noConsents": "You have no consent to withdraw",
+      "description": "Details",
+      "descriptionRequired": "Describe what you ask for",
+      "deadlineHint": "The due date is set by law from the day your request is received.",
+      "dates": "Received {received} · due {due}",
+      "overdue": "Overdue",
+      "dueSoon": "Due soon",
+      "rejectedBecause": "Rejected: {note}",
+      "legalHolds": "{count, plural, one {# part is kept because the law requires it} other {# parts are kept because the law requires it}}",
+      "download": "Download my data",
+      "exportPreparing": "Your data export is being prepared.",
+      "type": {
+        "ACCESS": "A copy of my data",
+        "PORTABILITY": "My data in a portable format",
+        "RECTIFY": "Correct my data",
+        "ERASE": "Erase my data",
+        "RESTRICT": "Restrict processing",
+        "OBJECT": "Object to processing",
+        "WITHDRAW_CONSENT": "Withdraw a consent"
+      },
+      "typeHelp": {
+        "ACCESS": "You receive an archive with the personal data the company holds about you.",
+        "PORTABILITY": "You receive your data in a machine-readable archive to take elsewhere.",
+        "RECTIFY": "Say which data is wrong and what it should be.",
+        "ERASE": "Data the law requires the company to keep (labour, tax, insurance records) is kept until its retention ends.",
+        "RESTRICT": "The company stops using the data except to store it.",
+        "OBJECT": "Say which processing you object to and why.",
+        "WITHDRAW_CONSENT": "You can also withdraw directly in the Consents section above."
+      },
+      "status": {
+        "RECEIVED": "Received",
+        "VERIFYING": "Awaiting decision",
+        "APPROVED": "Approved",
+        "IN_PROGRESS": "In progress",
+        "COMPLETED": "Completed",
+        "REJECTED": "Rejected"
+      }
+    }
+  },
+  "leaver": {
+    "request": {
+      "title": "Former employee sign-in",
+      "hint": "Enter the personal e-mail you gave when you left. The sign-in page sends a one-time code to it.",
+      "email": "Personal e-mail",
+      "emailRequired": "Enter your personal e-mail",
+      "emailInvalid": "This is not a valid e-mail address",
+      "submit": "Continue",
+      "noEmail": "No personal e-mail on record? Ask your former employer's HR for your payslips and PIT certificate.",
+      "employeeLogin": "Current employee? Sign in here"
+    },
+    "error": {
+      "generic": "Sign-in is not available right now. Try again later."
+    },
+    "home": {
+      "title": "Former employee access",
+      "subtitle": "Your documents from {tenant}",
+      "payslips": "My payslips",
+      "payslipsHint": "View and download your payslips.",
+      "tax": "PIT certificate",
+      "taxHint": "Your personal income tax withholding certificates.",
+      "limited": "As a former employee you can only reach your payslips and PIT certificates. Access ends when the period set by your former employer is over."
+    }
+  }
+}

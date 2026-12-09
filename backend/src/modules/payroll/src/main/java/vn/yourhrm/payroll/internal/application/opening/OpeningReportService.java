@@ -19,6 +19,7 @@ import vn.yourhrm.payroll.internal.infra.opening.OpeningStore.EmployeeAmount;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
 import vn.yourhrm.shared.auth.api.AuthorizationTarget;
 import vn.yourhrm.shared.common.error.ApiException;
+import vn.yourhrm.shared.common.onboarding.OpeningBalanceCompleteness;
 
 /**
  * Reconciliation report and sign-off of the payroll opening balances of a legal entity (US-PAY-106, BR-PAY-122): the
@@ -31,7 +32,7 @@ import vn.yourhrm.shared.common.error.ApiException;
  * with a note (P12-06). The per-job control-sheet reconciliation and its sign-off remain Core's import engine.
  */
 @Service
-public class OpeningReportService {
+public class OpeningReportService implements OpeningBalanceCompleteness {
 
     public record Total(String month, String source, String code, BigDecimal amount) {
     }
@@ -82,6 +83,21 @@ public class OpeningReportService {
         return new Report(r.legalEntityId(), r.taxYear(), r.goLiveMonth(), r.lockedSince(), r.totals(),
                 access.visible(r.employees(), EmployeeIssues::employmentId, e -> PayAccess.EVER), r.issueCount(),
                 r.totalsSha256(), r.signoff());
+    }
+
+    /** BR-SAAS-089 for the SaaS go-live gate: the MISSING_MONTH differences per employee (system call, no scope). */
+    @Override
+    @PayTransactional(readOnly = true)
+    public List<MissingMonths> missingMonths(UUID legalEntityId, LocalDate goLiveMonth) {
+        List<MissingMonths> out = new ArrayList<>();
+        for (EmployeeIssues e : build(legalEntityId, goLiveMonth).employees()) {
+            List<String> months = e.issues().stream().filter(i -> i.startsWith("MISSING_MONTH:"))
+                    .map(i -> i.substring("MISSING_MONTH:".length())).toList();
+            if (!months.isEmpty()) {
+                out.add(new MissingMonths(e.employeeNo(), months));
+            }
+        }
+        return out;
     }
 
     @PayTransactional

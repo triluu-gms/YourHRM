@@ -1,5 +1,6 @@
 package vn.yourhrm.payroll.internal.web.pit;
 
+import vn.yourhrm.shared.auth.api.AllowedWhileSuspended;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,6 +22,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  */
 @RestController
 @RequestMapping("/api/v1/payroll/pit/ess")
+@AllowedWhileSuspended(reason = "the employee's own PIT withholding certificate (US-SAAS-002 allow-list)")
 class PitSelfController {
 
     private final PitSelfService self;

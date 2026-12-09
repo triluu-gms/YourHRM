@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import vn.yourhrm.shared.common.id.Ids;
 import vn.yourhrm.shared.common.tenancy.SupportSession;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 
@@ -48,23 +49,26 @@ public class AuditWriter {
         this.jdbc = jdbc;
     }
 
-    public void append(Event e) {
+    /** @return the id of the appended {@code audit.audit_event} row */
+    public UUID append(Event e) {
+        UUID id = Ids.newId();
         String[] keys = e.details().keySet().toArray(String[]::new);
         String[] values = e.details().values().stream().map(v -> v == null ? "" : v).toArray(String[]::new);
         jdbc.sql("""
-                        insert into audit.audit_event (tenant_id, actor_type, actor_id, operator_id, support_grant_id,
+                        insert into audit.audit_event (id, tenant_id, actor_type, actor_id, operator_id, support_grant_id,
                                action, object_schema, object_type, object_id, legal_entity_id, purpose, request_id,
                                change, is_sensitive_read, channel, client_ip, user_agent, correlation_id)
-                        values (:t, :actorType, :actor, :operator, :grant, :action, :schema, :objectType, :objectId,
+                        values (:id, :t, :actorType, :actor, :operator, :grant, :action, :schema, :objectType, :objectId,
                                 :le, sys.current_purpose(), sys.current_request_id(),
                                 jsonb_object(cast(:keys as text[]), cast(:vals as text[])), :sensitive,
                                 audit.current_channel(), audit.current_client_ip(), audit.current_user_agent(),
                                 audit.current_correlation_id())""")
-                .param("t", e.tenantId()).param("actorType", e.actorType()).param("actor", e.actorId())
+                .param("id", id).param("t", e.tenantId()).param("actorType", e.actorType()).param("actor", e.actorId())
                 .param("operator", e.operatorId()).param("grant", e.supportGrantId()).param("action", e.action())
                 .param("schema", e.objectSchema()).param("objectType", e.objectType()).param("objectId", e.objectId())
                 .param("le", e.legalEntityId()).param("keys", keys).param("vals", values)
                 .param("sensitive", e.sensitiveRead())
                 .update();
+        return id;
     }
 }

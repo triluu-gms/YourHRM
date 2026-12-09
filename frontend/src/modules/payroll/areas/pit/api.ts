@@ -273,7 +273,6 @@ export interface DecisionBody {
   /** AUTHORISE or DECLINE. */
   decision: string;
   otherIncome: string | null;
-  stepUpRef: string | null;
 }
 
 // ------------------------------------------------------------------------------------------------ 08/CK commitments
@@ -301,7 +300,6 @@ export interface CommitmentBody {
   casualPayeeId: UUID | null;
   taxYear: number;
   estimatedIncome: number;
-  stepUpRef: null;
 }
 
 // ------------------------------------------------------------------------------------------------ residency checks

@@ -1,5 +1,5 @@
 # Local development (infra/docker): PostgreSQL 17 on localhost:5432 with the DDL baseline loaded,
-# Keycloak on localhost:8180 (realm "yourhrm"). Start with:  SPRING_PROFILES_ACTIVE=dev
+# Keycloak on localhost:8180 (tenant realm "yourhrm", operator realm "yourhrm-ops"). Start with:  SPRING_PROFILES_ACTIVE=dev
 # YHRM_DB_URL overrides the URL (e.g. when infra/docker/.env moves POSTGRES_PORT).
 # Passwords default to the infra/docker values (every yhrm_* login role gets YHRM_APP_PASSWORD, default yhrm_dev).
 spring:
@@ -14,6 +14,9 @@ spring:
           issuer-uri: ${YHRM_JWT_ISSUER_URI:http://localhost:8180/realms/yourhrm}
 
 yhrm:
+  auth:
+    jwt:
+      dedicated-issuer-prefix: ${YHRM_JWT_DEDICATED_ISSUER_PREFIX:http://localhost:8180/realms/yhrm-t-}
   people:
     # People's own pool (ADR-0021): same database, login role yhrm_app_hr (infra/docker gives every module role the
     # same dev password).
@@ -28,6 +31,33 @@ yhrm:
     datasource:
       username: yhrm_app_pay
       password: ${YHRM_DB_PAY_PASSWORD:${YHRM_DB_PASSWORD:yhrm_dev}}
+  saas:
+    datasource:
+      username: yhrm_app_saas
+      password: ${YHRM_DB_SAAS_PASSWORD:${YHRM_DB_PASSWORD:yhrm_dev}}
+    # The dev stack has no published legal pack yet: DevLegalParameters (dev/legal-parameters.json) stands in.
+    # Set YHRM_SAAS_LPS_ENABLED=true once a pack is published in the local database.
+    lps:
+      enabled: ${YHRM_SAAS_LPS_ENABLED:false}
+    platform-datasource:
+      username: yhrm_platform
+      password: ${YHRM_DB_PLATFORM_PASSWORD:${YHRM_DB_PASSWORD:yhrm_dev}}
+    relay-datasource:
+      username: yhrm_relay
+      password: ${YHRM_DB_RELAY_PASSWORD:${YHRM_DB_PASSWORD:yhrm_dev}}
+    # Keycloak admin client of infra/docker/keycloak/realm-yourhrm.json (dev secret only).
+    identity:
+      keycloak:
+        client-secret: ${YHRM_KEYCLOAK_ADMIN_CLIENT_SECRET:yhrm_admin_dev}
+        # master-realm client made by infra/docker/keycloak/configure-sp8.mjs: creates the dedicated tenant realms
+        realm-admin:
+          client-id: ${YHRM_KEYCLOAK_REALM_ADMIN_CLIENT_ID:yhrm-realm-admin}
+          client-secret: ${YHRM_KEYCLOAK_REALM_ADMIN_CLIENT_SECRET:yhrm_realm_admin_dev}
+  # Operator back-office (/api/v1/platform/**): tokens of the dev operator realm only
+  # (infra/docker/keycloak/realm-yourhrm-ops.json; the dev BFF signs operators in at /platform/login).
+  platform:
+    jwt:
+      issuer-uri: ${YHRM_PLATFORM_JWT_ISSUER_URI:http://localhost:8180/realms/yourhrm-ops}
   # Stand-ins for SaaS platform services that do not exist yet (package vn.yourhrm.dev, profile dev only):
   # DevReleaseJob, DevTenantProvisioner, DevLegalParameters (dev/legal-parameters.json), DevKeys, DevObjectStorage.
   dev:

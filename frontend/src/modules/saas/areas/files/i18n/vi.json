@@ -1,0 +1,219 @@
+{
+  "module": {
+    "hr": "Nhân sự",
+    "pay": "Tiền lương",
+    "core": "Nền tảng (Core)",
+    "att": "Chấm công",
+    "saas": "Nền tảng SaaS",
+    "rec": "Tuyển dụng"
+  },
+  "kind": {
+    "REPORT": "Báo cáo",
+    "LIST": "Danh sách"
+  },
+  "category": {
+    "EMPLOYEE": "Nhân viên",
+    "HEADCOUNT": "Lao động",
+    "AUDIT": "Kiểm toán",
+    "BANK": "Ngân hàng",
+    "GL": "Kế toán",
+    "TAX": "Thuế"
+  },
+  "dataSource": {
+    "OLTP": "Dữ liệu trực tuyến"
+  },
+  "format": {
+    "xlsx": "Excel (.xlsx)",
+    "csv": "CSV (.csv)",
+    "pdf": "PDF (.pdf)"
+  },
+  "sensitivity": {
+    "PII": "Dữ liệu cá nhân",
+    "PAY": "Lương"
+  },
+  "maskLevel": {
+    "NONE": "Không che dữ liệu",
+    "PII": "Đã che dữ liệu cá nhân",
+    "PII_AND_PAY": "Đã che dữ liệu cá nhân và lương"
+  },
+  "catalogue": {
+    "title": "Danh mục báo cáo",
+    "subTitle": "Các báo cáo của mọi phân hệ mà bạn được phép chạy, theo phạm vi dữ liệu và mức che giấu của bạn",
+    "module": "Phân hệ",
+    "allModules": "Tất cả phân hệ",
+    "name": "Báo cáo",
+    "kind": "Loại",
+    "category": "Nhóm",
+    "dataSource": "Nguồn dữ liệu"
+  },
+  "report": {
+    "parameters": "Tham số",
+    "noParameters": "Báo cáo này không có tham số.",
+    "required": "Vui lòng nhập giá trị",
+    "invalidUuid": "Mã định danh không hợp lệ",
+    "preview": "Xem trước",
+    "previewTitle": "Xem trước kết quả",
+    "export": "Xuất báo cáo",
+    "cannotExport": "Bạn được xem báo cáo này nhưng không có quyền tải xuống.",
+    "columns": "Cột xuất",
+    "format": "Định dạng",
+    "language": "Ngôn ngữ tiêu đề",
+    "exportHint": "Tệp áp dụng phạm vi dữ liệu và mức che giấu của bạn; mỗi lần xuất được ghi nhật ký kiểm toán là xuất dữ liệu cá nhân.",
+    "exportButton": "Xuất tệp",
+    "exported": "Đã xuất {fileName}",
+    "dataAsOf": "Dữ liệu lúc {at}",
+    "asOf": "Hiệu lực tại {date}",
+    "rowsShown": "{count, plural, =0 {Không có dòng nào} other {# dòng}}",
+    "truncated": "Chỉ hiển thị {count} dòng đầu tiên. Hãy xuất tệp để có toàn bộ kết quả.",
+    "tooLarge": "Kết quả vượt quá {limit} dòng, không thể xuất.",
+    "tooLargeHint": "Hãy thu hẹp tham số (khoảng thời gian, pháp nhân, trạng thái…) rồi xuất lại. Xuất bất đồng bộ cho tệp lớn sẽ có ở giai đoạn 2.",
+    "tooLargePdf": "Tệp PDF có giới hạn số dòng thấp hơn: hãy chọn Excel hoặc CSV, hoặc thu hẹp tham số."
+  },
+  "templates": {
+    "title": "Mẫu biểu theo luật định",
+    "subTitle": "Phiên bản mẫu biểu có hiệu lực theo kỳ và kiểm tra tệp XML trước khi nộp lên cổng thông tin",
+    "form": "Mẫu biểu",
+    "chooseForm": "Chọn mẫu biểu",
+    "chooseFormHint": "Chọn một mẫu biểu để xem phiên bản có hiệu lực và kiểm tra tệp XML.",
+    "period": "Kỳ báo cáo",
+    "published": "Các phiên bản đã công bố",
+    "version": "Phiên bản",
+    "titleCol": "Tên mẫu",
+    "module": "Phân hệ",
+    "validity": "Hiệu lực",
+    "outputFormat": "Định dạng",
+    "xsd": "Lược đồ XSD",
+    "hasXsd": "Có XSD",
+    "noXsd": "Không có XSD",
+    "inForceTitle": "Mẫu {form} có hiệu lực cho kỳ {period}",
+    "noneInForce": "Không có phiên bản nào đã công bố có hiệu lực cho kỳ này.",
+    "sha256": "Mã băm nội dung",
+    "field": "Trường",
+    "section": "Phần",
+    "fieldType": "Kiểu",
+    "required": "Bắt buộc",
+    "maxLength": "Độ dài tối đa",
+    "target": "Vị trí trong mẫu",
+    "validateTitle": "Kiểm tra tệp XML",
+    "validateHint": "Tệp được kiểm tra với lược đồ XSD của phiên bản mẫu {form} có hiệu lực cho kỳ {period}. Mọi lỗi được liệt kê theo dòng và cột.",
+    "chooseFile": "Chọn tệp XML",
+    "validate": "Kiểm tra",
+    "notChecked": "Phiên bản có hiệu lực không có lược đồ XSD nên tệp chưa được kiểm tra.",
+    "valid": "Tệp hợp lệ theo phiên bản {version}.",
+    "invalid": "{count, plural, other {Tệp có # lỗi}} so với phiên bản {version}."
+  },
+  "section": {
+    "HEADER": "Phần đầu",
+    "ROW": "Dòng chi tiết"
+  },
+  "fieldType": {
+    "TEXT": "Văn bản",
+    "NUMBER": "Số",
+    "DATE": "Ngày"
+  },
+  "problem": {
+    "line": "Dòng",
+    "column": "Cột",
+    "field": "Phần tử",
+    "row": "Bản ghi",
+    "message": "Mô tả lỗi"
+  },
+  "outputs": {
+    "title": "Trung tâm tệp đầu ra",
+    "subTitle": "File chi lương ngân hàng, bút toán GL, tờ khai thuế XML và chứng từ khấu trừ thuế TNCN do các phân hệ tạo ra",
+    "kind": "Loại tệp",
+    "allKinds": "Tất cả loại tệp",
+    "legalEntity": "Pháp nhân",
+    "allLegalEntities": "Tất cả pháp nhân",
+    "period": "Kỳ",
+    "from": "Từ ngày",
+    "to": "Đến ngày",
+    "limit": "Số dòng tối đa",
+    "limitValue": "{count} dòng",
+    "file": "Tệp",
+    "status": "Trạng thái",
+    "generatedAt": "Tạo lúc",
+    "rows": "Số dòng",
+    "downloads": "Lượt tải",
+    "lastDownload": "Tải gần nhất lúc {at}",
+    "uploaded": "Đã nộp/gửi",
+    "uploadedOn": "Ngày {date}",
+    "notUploaded": "Chưa",
+    "actions": "Thao tác",
+    "download": "Tải xuống",
+    "downloaded": "Đã tải {fileName}",
+    "history": "Lịch sử",
+    "historyTitle": "Lịch sử: {file}",
+    "generatedSha": "Mã băm khi tạo:",
+    "stepUp": "Cần xác thực bổ sung",
+    "stepUpHint": "Tải tệp này cần phiên đăng nhập vừa xác thực bổ sung (MFA).",
+    "xsdChecked": "Kiểm tra theo mẫu {form}",
+    "stepUpTitle": "Cần xác thực bổ sung",
+    "stepUpMessage": "Tải {kind} cần phiên đăng nhập vừa được xác thực bổ sung (MFA). Hãy đăng nhập lại rồi tải lại tệp.",
+    "reauthenticate": "Đăng nhập lại",
+    "xmlInvalidTitle": "Tệp XML {form} không khớp mẫu đã công bố",
+    "xmlInvalidHint": "Tệp không được tải xuống. Hãy sửa dữ liệu nguồn và tạo lại tệp.",
+    "mark": {
+      "BANK": "Đánh dấu đã gửi ngân hàng",
+      "ETAX": "Đánh dấu đã nộp eTax",
+      "ACCOUNTING": "Đánh dấu đã chuyển kế toán",
+      "default": "Đánh dấu đã nộp"
+    },
+    "markConfirm": "Xác nhận",
+    "marked": "Đã ghi nhận",
+    "markHint": "Ghi nhận ngày tệp đã được tải lên đích (ngân hàng, cổng thuế hoặc kế toán). Ngày không được ở tương lai.",
+    "uploadedOnLabel": "Ngày nộp/gửi",
+    "uploadedOnRequired": "Vui lòng chọn ngày",
+    "reference": {
+      "BANK": "Mã lô thanh toán của ngân hàng",
+      "ETAX": "Mã giao dịch eTax",
+      "ACCOUNTING": "Số chứng từ kế toán",
+      "default": "Mã tham chiếu"
+    }
+  },
+  "fileStatus": {
+    "GENERATED": "Đã tạo",
+    "FINANCE_APPROVED": "Tài chính đã duyệt",
+    "SENT": "Đã gửi",
+    "CONFIRMED": "Ngân hàng đã xác nhận",
+    "PARTIALLY_REJECTED": "Bị từ chối một phần",
+    "CANCELLED": "Đã hủy",
+    "EXPORTED": "Đã xuất",
+    "SUBMITTED": "Đã nộp",
+    "ACCEPTED": "Đã được chấp nhận",
+    "REJECTED": "Bị từ chối",
+    "DRAFT": "Nháp",
+    "ISSUED": "Đã phát hành"
+  },
+  "event": {
+    "at": "Thời điểm",
+    "action": "Sự kiện",
+    "actionValue": {
+      "DOWNLOADED": "Tải xuống",
+      "UPLOADED": "Đánh dấu đã nộp/gửi"
+    },
+    "details": "Chi tiết",
+    "uploadedOn": "Ngày {date} – {target}",
+    "reference": "Tham chiếu: {reference}",
+    "templateVersion": "Kiểm tra theo mẫu phiên bản {version}",
+    "stepUp": "Xác thực bổ sung",
+    "actor": "Người thực hiện"
+  },
+  "target": {
+    "BANK": "Ngân hàng",
+    "ETAX": "eTax",
+    "ACCOUNTING": "Kế toán"
+  },
+  "errors": {
+    "export-too-large": "Kết quả vượt quá giới hạn số dòng được xuất. Vui lòng thu hẹp điều kiện lọc rồi thử lại.",
+    "export-not-permitted": "Bạn không có quyền tải xuống danh sách này.",
+    "unknown-column": "Danh sách không có cột được yêu cầu.",
+    "unknown-parameter": "Báo cáo không có tham số này.",
+    "parameter-required": "Thiếu tham số bắt buộc.",
+    "invalid-parameter": "Giá trị tham số không hợp lệ.",
+    "step-up-required": "Vui lòng đăng nhập lại bằng xác thực mạnh rồi thử lại.",
+    "statutory-xml-invalid": "Tệp XML không khớp mẫu biểu đã công bố.",
+    "invalid-upload-date": "Ngày nộp/gửi là bắt buộc và không được ở tương lai.",
+    "invalid-reference": "Mã tham chiếu tối đa 200 ký tự."
+  }
+}

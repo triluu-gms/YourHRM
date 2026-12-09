@@ -1,0 +1,303 @@
+{
+  "realm": "yourhrm-ops",
+  "enabled": true,
+  "displayName": "YourHRM operators (local development)",
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "bruteForceProtected": true,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 900,
+  "maxFailureWaitSeconds": 900,
+  "permanentLockout": false,
+  "passwordPolicy": "length(10) and upperCase(1) and lowerCase(1) and digits(1) and notUsername",
+  "eventsEnabled": true,
+  "eventsExpiration": 7776000,
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": false,
+  "accessTokenLifespan": 600,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "defaultSignatureAlgorithm": "RS256",
+  "roles": {
+    "realm": [
+      {
+        "name": "LEGAL_AUTHOR",
+        "description": "Drafts legal parameter packs and statutory templates (BR-SAAS-032)"
+      },
+      {
+        "name": "LEGAL_APPROVER",
+        "description": "Approves legal packs; never the author of the same pack (four-eyes)"
+      },
+      {
+        "name": "LEGAL_PUBLISHER",
+        "description": "Publishes approved legal packs"
+      },
+      {
+        "name": "COMMERCIAL_ADMIN",
+        "description": "Onboarding and billing: provisioning, tenant states, billing parties, subscriptions, entitlements, usage"
+      },
+      {
+        "name": "PLATFORM_OPS",
+        "description": "SRE: job queue, maintenance, quotas, release rings and toggles, notices, translation bundles"
+      },
+      {
+        "name": "SUPPORT_AGENT",
+        "description": "Support desk: support access grants requested from tenants"
+      },
+      {
+        "name": "MASTER_DATA_AUTHOR",
+        "description": "Drafts global master-data releases"
+      },
+      {
+        "name": "MASTER_DATA_APPROVER",
+        "description": "Reviews and publishes global master-data releases; never the author (four-eyes)"
+      },
+      {
+        "name": "SECURITY_OFFICER",
+        "description": "Platform audit, operator access log, security incidents"
+      }
+    ]
+  },
+  "groups": [
+    {
+      "name": "legal-authors",
+      "path": "/legal-authors",
+      "realmRoles": [
+        "LEGAL_AUTHOR"
+      ]
+    },
+    {
+      "name": "legal-approvers",
+      "path": "/legal-approvers",
+      "realmRoles": [
+        "LEGAL_APPROVER",
+        "LEGAL_PUBLISHER"
+      ]
+    },
+    {
+      "name": "commercial",
+      "path": "/commercial",
+      "realmRoles": [
+        "COMMERCIAL_ADMIN"
+      ]
+    },
+    {
+      "name": "platform-ops",
+      "path": "/platform-ops",
+      "realmRoles": [
+        "PLATFORM_OPS"
+      ]
+    },
+    {
+      "name": "support",
+      "path": "/support",
+      "realmRoles": [
+        "SUPPORT_AGENT"
+      ]
+    },
+    {
+      "name": "master-data-authors",
+      "path": "/master-data-authors",
+      "realmRoles": [
+        "MASTER_DATA_AUTHOR"
+      ]
+    },
+    {
+      "name": "master-data-approvers",
+      "path": "/master-data-approvers",
+      "realmRoles": [
+        "MASTER_DATA_APPROVER"
+      ]
+    },
+    {
+      "name": "security",
+      "path": "/security",
+      "realmRoles": [
+        "SECURITY_OFFICER"
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "yourhrm-ops-web",
+      "name": "YourHRM operator console (dev BFF)",
+      "description": "Dev only: the Vite BFF signs operators in by direct grant (/bff/platform/login). Production: hrm-bff, Authorization Code + PKCE, MFA, IP allow-list (US-SAAS-013). No tenant claim in tokens.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "redirectUris": [
+        "http://localhost:8081/*",
+        "http://localhost:5173/*"
+      ],
+      "webOrigins": [
+        "http://localhost:8081",
+        "http://localhost:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8081/*"
+      }
+    }
+  ],
+  "users": [
+    {
+      "id": "018f0000-0000-7000-8000-0000000000a1",
+      "username": "op.legal",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Legal",
+      "lastName": "Author",
+      "email": "legal@ops.yourhrm.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Operator_dev1",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/legal-authors"
+      ]
+    },
+    {
+      "id": "018f0000-0000-7000-8000-0000000000a2",
+      "username": "op.legal-approver",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Legal",
+      "lastName": "Approver",
+      "email": "legal-approver@ops.yourhrm.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Operator_dev1",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/legal-approvers"
+      ]
+    },
+    {
+      "id": "018f0000-0000-7000-8000-0000000000a3",
+      "username": "op.commercial",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Commercial",
+      "lastName": "Admin",
+      "email": "commercial@ops.yourhrm.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Operator_dev1",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/commercial"
+      ]
+    },
+    {
+      "id": "018f0000-0000-7000-8000-0000000000a4",
+      "username": "op.sre",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Platform",
+      "lastName": "Ops",
+      "email": "sre@ops.yourhrm.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Operator_dev1",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/platform-ops"
+      ]
+    },
+    {
+      "id": "018f0000-0000-7000-8000-0000000000a5",
+      "username": "op.support",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Support",
+      "lastName": "Agent",
+      "email": "support@ops.yourhrm.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Operator_dev1",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/support"
+      ]
+    },
+    {
+      "id": "018f0000-0000-7000-8000-0000000000a6",
+      "username": "op.masterdata",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Master data",
+      "lastName": "Author",
+      "email": "masterdata@ops.yourhrm.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Operator_dev1",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/master-data-authors"
+      ]
+    },
+    {
+      "id": "018f0000-0000-7000-8000-0000000000a7",
+      "username": "op.masterdata-approver",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Master data",
+      "lastName": "Approver",
+      "email": "masterdata-approver@ops.yourhrm.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Operator_dev1",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/master-data-approvers"
+      ]
+    },
+    {
+      "id": "018f0000-0000-7000-8000-0000000000a8",
+      "username": "op.security",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Security",
+      "lastName": "Officer",
+      "email": "security@ops.yourhrm.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Operator_dev1",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "/security"
+      ]
+    }
+  ]
+}

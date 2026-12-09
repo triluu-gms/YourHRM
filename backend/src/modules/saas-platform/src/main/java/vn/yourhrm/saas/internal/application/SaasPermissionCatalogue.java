@@ -1,0 +1,102 @@
+package vn.yourhrm.saas.internal.application;
+
+
+import static vn.yourhrm.shared.auth.api.PermissionAction.DELETE;
+import static vn.yourhrm.shared.auth.api.PermissionAction.EXECUTE;
+import static vn.yourhrm.shared.auth.api.PermissionAction.EXPORT;
+import static vn.yourhrm.shared.auth.api.PermissionAction.EXECUTE;
+import static vn.yourhrm.shared.auth.api.PermissionAction.EXPORT;
+import static vn.yourhrm.shared.auth.api.PermissionAction.APPROVE;
+import static vn.yourhrm.shared.auth.api.PermissionAction.CREATE;
+import static vn.yourhrm.shared.auth.api.PermissionAction.UPDATE;
+import static vn.yourhrm.shared.auth.api.PermissionAction.VIEW;
+import static vn.yourhrm.shared.auth.api.PermissionDefinition.of;
+
+import java.util.List;
+import org.springframework.stereotype.Component;
+import vn.yourhrm.saas.api.SaasPermissions;
+import vn.yourhrm.shared.auth.api.PermissionCatalogue;
+import vn.yourhrm.shared.auth.api.PermissionDefinition;
+
+/** The SaaS Platform permission catalogue, registered by Core into {@code core.permission}. */
+@Component
+class SaasPermissionCatalogue implements PermissionCatalogue {
+
+    @Override
+    public String module() {
+        return "saas";
+    }
+
+    @Override
+    public List<PermissionDefinition> permissions() {
+        return List.of(
+                of(SaasPermissions.LEGAL_PARAM_VIEW, VIEW, "Xem tham số pháp lý đang có hiệu lực và ghi đè",
+                        "View the legal parameters in effect and the overrides"),
+                of(SaasPermissions.LEGAL_PARAM_OVERRIDE, UPDATE, "Lập và trình duyệt ghi đè tham số pháp lý",
+                        "Draft and submit legal parameter overrides"),
+                of(SaasPermissions.TENANT_SETTINGS_UPDATE, UPDATE, "Thay đổi thiết lập chung của tenant",
+                        "Change the tenant settings"),
+                of(SaasPermissions.SUPPORT_GRANT_VIEW, VIEW, "Xem quyền truy cập hỗ trợ của nhà vận hành",
+                        "View the platform support grants").asPrivileged(),
+                of(SaasPermissions.SUPPORT_GRANT_REVOKE, UPDATE, "Thu hồi quyền truy cập hỗ trợ",
+                        "Revoke a platform support grant").asPrivileged(),
+                of(SaasPermissions.OPERATOR_ACCESS_LOG_VIEW, VIEW, "Xem nhật ký truy cập của nhà vận hành",
+                        "View the operator access log").asPrivileged(),
+                of(SaasPermissions.OPERATOR_ACCESS_LOG_EXPORT, EXPORT, "Xuất nhật ký truy cập của nhà vận hành",
+                        "Export the operator access log").asPrivileged(),
+                of(SaasPermissions.IDENTITY_POLICY_VIEW, VIEW, "Xem chính sách đăng nhập, MFA và phiên",
+                        "View the sign-in, MFA and session policy"),
+                of(SaasPermissions.IDENTITY_POLICY_UPDATE, UPDATE, "Thay đổi chính sách đăng nhập, MFA và phiên",
+                        "Change the sign-in, MFA and session policy").asPrivileged(),
+                of(SaasPermissions.USER_SESSION_REVOKE, DELETE, "Buộc đăng xuất người dùng",
+                        "Force users to sign out"),
+                of(SaasPermissions.USER_MFA_RESET, UPDATE, "Đặt lại MFA của người dùng",
+                        "Reset a user's MFA").asPrivileged(),
+                of(SaasPermissions.ESS_ACTIVATION_VIEW, VIEW, "Xem kích hoạt tài khoản ESS",
+                        "View ESS account activations"),
+                of(SaasPermissions.ESS_ACTIVATION_EXECUTE, EXECUTE, "Gửi kích hoạt tài khoản ESS",
+                        "Send ESS account activations"),
+                of(SaasPermissions.SECURITY_REPORT_VIEW, VIEW, "Xem báo cáo bảo mật và đăng nhập",
+                        "View the security and sign-in report"),
+                of(SaasPermissions.SECURITY_REPORT_EXPORT, EXPORT, "Xuất báo cáo bảo mật và đăng nhập",
+                        "Export the security and sign-in report"),
+                of(SaasPermissions.PRIVACY_VIEW, VIEW, "Xem sổ đăng ký quyền riêng tư (danh mục dữ liệu, sự đồng ý, DSR)",
+                        "View the privacy registers (data inventory, consent, DSR)"),
+                of(SaasPermissions.CONSENT_NOTICE_UPDATE, UPDATE, "Quản lý mục đích và nội dung thông báo đồng ý",
+                        "Manage consent purposes and notices"),
+                of(SaasPermissions.DSR_MANAGE, EXECUTE, "Xử lý yêu cầu của chủ thể dữ liệu (DPO)",
+                        "Handle data subject requests (DPO)").asPrivileged(),
+                of(SaasPermissions.PRIVACY_SELF, UPDATE, "Quản lý sự đồng ý và yêu cầu dữ liệu của bản thân",
+                        "Manage own consents and data requests"),
+                of(SaasPermissions.REPORT_VIEW, VIEW, "Xem danh mục báo cáo và xem trước báo cáo",
+                        "View the report catalogue and preview reports"),
+                of(SaasPermissions.REPORT_EXPORT, EXPORT, "Xuất báo cáo và danh sách ra Excel, PDF, CSV",
+                        "Export reports and lists to Excel, PDF, CSV").asSensitive(),
+                of(SaasPermissions.OUTPUT_FILE_VIEW, VIEW, "Xem và tải file đầu ra (ngân hàng, GL, thuế)",
+                        "View and download output files (bank, GL, tax)").asSensitive(),
+                of(SaasPermissions.OUTPUT_FILE_UPDATE, UPDATE, "Đánh dấu file đầu ra đã tải lên",
+                        "Mark output files uploaded"),
+                of(SaasPermissions.STATUTORY_TEMPLATE_VIEW, VIEW, "Xem mẫu biểu theo luật định và kiểm tra file XML",
+                        "View statutory templates and validate XML files"),
+                of(SaasPermissions.GOLIVE_VIEW, VIEW, "Xem chương trình go-live và số dư đầu kỳ",
+                        "View the go-live programme and opening balances"),
+                of(SaasPermissions.GOLIVE_UPDATE, UPDATE, "Quản lý kế hoạch go-live, tổng kiểm soát và điều chỉnh",
+                        "Manage go-live plans, control totals and adjustments"),
+                of(SaasPermissions.GOLIVE_SIGNOFF, APPROVE, "Ký xác nhận đối soát go-live",
+                        "Sign off the go-live reconciliation"),
+                of(SaasPermissions.GOLIVE_ADJUSTMENT_APPROVE, APPROVE, "Phê duyệt lô điều chỉnh số dư đầu kỳ",
+                        "Approve opening-balance adjustment batches"),
+                of(SaasPermissions.RELEASE_NOTICE_VIEW, VIEW, "Xem release note và thông báo bảo trì",
+                        "View release notes and maintenance notices"),
+                of(SaasPermissions.JOB_VIEW, VIEW, "Xem các job của tenant", "View the tenant's jobs"),
+                of(SaasPermissions.JOB_UPDATE, UPDATE, "Thử lại hoặc hủy job", "Retry or cancel jobs"),
+                of(SaasPermissions.FEATURE_TOGGLE_UPDATE, UPDATE, "Đăng ký sớm thay đổi tính toán",
+                        "Opt in early to calculation changes"),
+                of(SaasPermissions.SUPPORT_TICKET_VIEW, VIEW, "Xem yêu cầu hỗ trợ", "View support tickets"),
+                of(SaasPermissions.SUPPORT_TICKET_CREATE, CREATE, "Gửi yêu cầu hỗ trợ", "Open support tickets"),
+                of(SaasPermissions.MAIL_SETTINGS_VIEW, VIEW, "Xem thiết lập người gửi e-mail",
+                        "View the e-mail sender settings"),
+                of(SaasPermissions.MAIL_SETTINGS_UPDATE, UPDATE, "Thay đổi thiết lập người gửi e-mail",
+                        "Change the e-mail sender settings"));
+    }
+}

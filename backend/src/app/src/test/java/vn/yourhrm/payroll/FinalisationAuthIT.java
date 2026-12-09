@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -50,6 +51,12 @@ class FinalisationAuthIT extends IntegrationTest {
     @BeforeAll
     static void referenceData() {
         PersonTestData.adminUnits(ADMIN);
+    }
+
+    /** ESS call with a fresh step-up authenticated token (acr=step-up, auth_time=now). */
+    ResultActions postStepUp(TestUser user, String url, String json) throws Exception {
+        return mvc.perform(post(url).with(PayslipWorld.ess(user, "step-up", Instant.now()))
+                .contentType(MediaType.APPLICATION_JSON).content(json));
     }
 
     ResultActions postJson(TestUser user, String url, String json) throws Exception {
@@ -155,7 +162,7 @@ class FinalisationAuthIT extends IntegrationTest {
         mvc.perform(get(ESS).param("employmentId", eA.toString()).param("taxYear", "2026").with(as(viewer)))
                 .andExpect(status().isOk());
         postJson(viewer, ESS, """
-                {"employmentId":"%s","taxYear":2026,"decision":"AUTHORISE","otherIncome":"NONE","stepUpRef":"otp-0"}"""
+                {"employmentId":"%s","taxYear":2026,"decision":"AUTHORISE","otherIncome":"NONE"}"""
                 .formatted(eA))
                 .andExpect(status().isForbidden());
 
@@ -168,32 +175,40 @@ class FinalisationAuthIT extends IntegrationTest {
                 .andExpect(jsonPath("$.status").value("PENDING"));
         mvc.perform(get(ESS).param("employmentId", eB.toString()).param("taxYear", "2026").with(as(self)))
                 .andExpect(status().isNotFound());
-        postJson(self, ESS, """
-                {"employmentId":"%s","taxYear":2026,"decision":"AUTHORISE","otherIncome":"NONE"}""".formatted(eA))
-                .andExpect(status().isUnprocessableContent())
+        // no step-up, a stale one, or a forged client "stepUpRef": refused (the evidence comes from the token only)
+        mvc.perform(post(ESS).with(PayslipWorld.ess(self, null, null)).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"employmentId":"%s","taxYear":2026,"decision":"AUTHORISE","otherIncome":"NONE",
+                                 "stepUpRef":"forged"}""".formatted(eA)))
+                .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("step-up-required"));
-        postJson(self, ESS, """
-                {"employmentId":"%s","taxYear":2026,"decision":"AUTHORISE","stepUpRef":"otp-1"}""".formatted(eA))
+        mvc.perform(post(ESS).with(PayslipWorld.ess(self, "step-up", Instant.now().minusSeconds(3600)))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"employmentId":"%s","taxYear":2026,"decision":"AUTHORISE","otherIncome":"NONE"}"""
+                                .formatted(eA)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("step-up-required"));
+        postStepUp(self, ESS, """
+                {"employmentId":"%s","taxYear":2026,"decision":"AUTHORISE"}""".formatted(eA))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("other-income-declaration-required"));
         // declaring other income makes the employee self-finalise: marked, not authorised
-        postJson(self, ESS, """
-                {"employmentId":"%s","taxYear":2026,"decision":"AUTHORISE","otherIncome":"OTHER","stepUpRef":"otp-1"}"""
+        postStepUp(self, ESS, """
+                {"employmentId":"%s","taxYear":2026,"decision":"AUTHORISE","otherIncome":"OTHER"}"""
                 .formatted(eA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("NOT_ELIGIBLE"))
                 .andExpect(jsonPath("$.reasons[0]").value("OTHER_INCOME"))
                 .andExpect(jsonPath("$.otherIncomeDeclaration").value("OTHER"));
-        postJson(self, ESS, """
-                {"employmentId":"%s","taxYear":2026,"decision":"AUTHORISE","otherIncome":"CASUAL_WITHHELD_WITHIN_LIMIT",
-                 "stepUpRef":"otp-2"}""".formatted(eA))
+        postStepUp(self, ESS, """
+                {"employmentId":"%s","taxYear":2026,"decision":"AUTHORISE","otherIncome":"CASUAL_WITHHELD_WITHIN_LIMIT"}""".formatted(eA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("AUTHORISED"))
                 .andExpect(jsonPath("$.eligible").value(true))
                 .andExpect(jsonPath("$.signedVia").value("ESS"))
                 .andExpect(jsonPath("$.signedAt").isNotEmpty());
         assertThat(ADMIN.queryForObject("select step_up_ref from pay.pit_finalisation_auth where tenant_id = ? and id = ?",
-                String.class, tenant, authA)).isEqualTo("otp-2");
+                String.class, tenant, authA)).startsWith("acr=step-up;auth_time=");
         mvc.perform(post(ESS + "/withdraw").param("employmentId", eA.toString()).param("taxYear", "2026")
                         .with(as(self)))
                 .andExpect(status().isOk())

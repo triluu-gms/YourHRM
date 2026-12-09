@@ -1,0 +1,15 @@
+{
+  "button": "Export list",
+  "title": "Export the list to a file",
+  "hint": "The file holds the records matching the current filters, with the visible columns, within your data scope and masking. The export is recorded in the audit log.",
+  "format": "Format",
+  "formatXlsx": "Excel (.xlsx)",
+  "formatCsv": "CSV (.csv)",
+  "language": "Column header language",
+  "vi": "Vietnamese",
+  "en": "English",
+  "columns": "Columns: {count, plural, =0 {all} one {# visible column} other {# visible columns}}",
+  "filters": "Filters applied: {count, plural, =0 {none} one {# filter} other {# filters}}",
+  "submit": "Export",
+  "done": "Exported {fileName}"
+}

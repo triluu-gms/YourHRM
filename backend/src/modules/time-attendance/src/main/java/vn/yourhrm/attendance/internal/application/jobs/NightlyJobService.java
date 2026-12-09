@@ -1,5 +1,7 @@
 package vn.yourhrm.attendance.internal.application.jobs;
 
+import org.springframework.beans.factory.ObjectProvider;
+import vn.yourhrm.shared.common.tenancy.TenantStates;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -48,10 +50,11 @@ public class NightlyJobService implements AttendanceJobs {
     private final CloseHoldService holds;
     private final AttendanceReminderJobs reminders;
     private final AuthorizationService authz;
+    private final ObjectProvider<TenantStates> tenantStates;
 
     NightlyJobService(AttendanceJobStore store, PeriodService periods, TimesheetProcessor processor,
             LeaveBalanceService leave, CloseHoldService holds, AttendanceReminderJobs reminders,
-            AuthorizationService authz) {
+            AuthorizationService authz, ObjectProvider<TenantStates> tenantStates) {
         this.store = store;
         this.periods = periods;
         this.processor = processor;
@@ -59,6 +62,7 @@ public class NightlyJobService implements AttendanceJobs {
         this.holds = holds;
         this.reminders = reminders;
         this.authz = authz;
+        this.tenantStates = tenantStates;
     }
 
     @Override
@@ -111,7 +115,7 @@ public class NightlyJobService implements AttendanceJobs {
         } catch (RuntimeException e) {
             log.error("T&A partition maintenance failed: {}", e.toString());
         }
-        for (UUID tenant : store.tenants()) {
+        for (UUID tenant : runnable(store.tenants())) {
             inTenant(tenant, () -> {
                 NightlySummary s = runNightly(today);
                 if (s.failed()) {
@@ -126,7 +130,7 @@ public class NightlyJobService implements AttendanceJobs {
 
     /** The morning reminders of every tenant with T&amp;A data (BR-ATT-082). */
     public void remindAllTenants(LocalDate today) {
-        for (UUID tenant : store.tenants()) {
+        for (UUID tenant : runnable(store.tenants())) {
             inTenant(tenant, () -> {
                 var s = reminders.runDaily(today);
                 log.info("T&A reminders of tenant {} on {}: {}", tenant, today, s);
@@ -168,5 +172,23 @@ public class NightlyJobService implements AttendanceJobs {
         } catch (RuntimeException e) {
             log.error("T&A job of tenant {} failed: {}", tenantId, e.toString());
         }
+    }
+
+    /**
+     * Tenants whose jobs may run: a SUSPENDED or TERMINATING tenant's scheduled work waits until it is reactivated
+     * (ADR-0011 §6, US-SAAS-002).
+     */
+    private List<UUID> runnable(List<UUID> tenants) {
+        TenantStates states = tenantStates.getIfAvailable();
+        if (states == null) {
+            return tenants;
+        }
+        return tenants.stream().filter(t -> {
+            boolean run = states.of(t).mayRunJobs();
+            if (!run) {
+                log.info("Tenant {} is suspended: its scheduled jobs are paused", t);
+            }
+            return run;
+        }).toList();
     }
 }

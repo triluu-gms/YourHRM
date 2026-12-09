@@ -16,6 +16,22 @@ public interface SupportGrants {
     Optional<Grant> find(UUID tenantId, UUID grantId);
 
     /**
+     * Records one accepted operator request under {@code grant} in the operator access log (BR-SAAS-037), called by
+     * Core right after it validated the grant and wrote the request to the tenant audit ({@code auditEventId}). The
+     * first request starts the session. Runs in the grant's tenant context. Default: nothing is recorded.
+     */
+    default void recordAccess(Grant grant, Access access) {
+    }
+
+    /**
+     * @param method       HTTP method
+     * @param path         request path (no query string)
+     * @param auditEventId the {@code audit.audit_event} row of the request, if known
+     */
+    record Access(String method, String path, UUID auditEventId) {
+    }
+
+    /**
      * @param status            REQUESTED | APPROVED | REJECTED | ACTIVE | EXPIRED | REVOKED
      * @param modules           module codes covered (core, ppl, att, pay, rec, saas)
      * @param readWrite         access mode READ_WRITE (otherwise READ)

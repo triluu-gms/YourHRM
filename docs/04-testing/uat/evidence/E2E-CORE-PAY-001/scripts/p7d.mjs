@@ -1,0 +1,16 @@
+import { open, step, shot, go, text, close, scan } from './lib.mjs';
+import fs from 'node:fs';
+const R = JSON.parse(fs.readFileSync('run.json'));
+const { page } = await open('admin');
+step('E2E-25', 'attendance result for payroll');
+await go(page, R.periodUrl);
+await page.getByRole('tab', { name: 'Kết quả chấm công' }).click(); await page.waitForTimeout(2000);
+const p = page.locator('.ant-tabs-tabpane-active');
+console.log((await p.innerText()).replace(/\n+/g, ' | ').slice(0, 800));
+await p.locator('tbody tr a, tbody tr button').first().click(); await page.waitForTimeout(3000); await scan(page);
+R.resultUrl = page.url().replace('http://localhost:8081', ''); fs.writeFileSync('run.json', JSON.stringify(R, null, 1));
+await shot(page, 'E2E-25-result');
+const t = await text(page);
+console.log(R.resultUrl, t.replace(/\n+/g, ' | ').slice(400, 1500));
+const i = t.indexOf(R.empNo); console.log('EMP LINE', i >= 0 ? t.slice(i - 100, i + 900).replace(/\n+/g, ' | ') : 'not found');
+await close();

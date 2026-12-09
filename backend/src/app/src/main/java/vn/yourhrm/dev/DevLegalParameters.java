@@ -17,9 +17,11 @@ import tools.jackson.databind.json.JsonMapper;
 import vn.yourhrm.shared.common.legal.LegalParameters;
 
 /**
- * LOCAL DEVELOPMENT ONLY ({@code dev} profile): stand-in for the SaaS Legal Parameter Service, which does not exist yet.
- * Without any {@link LegalParameters} bean People fails closed ({@code 422 legal-parameter-missing}) on hires,
- * contracts, salary, separation, family and reports, so the dev stack could not be used from the frontend.
+ * LOCAL DEVELOPMENT ONLY ({@code dev} profile): stand-in for the SaaS Legal Parameter Service while the local database
+ * has no published legal pack. The real service ({@code vn.yourhrm.saas}, {@code SaasLegalParameters}) is off in the
+ * dev profile ({@code yhrm.saas.lps.enabled=false}); set {@code YHRM_SAAS_LPS_ENABLED=true} to use it instead, and
+ * this stand-in steps aside. Without any {@link LegalParameters} bean People fails closed
+ * ({@code 422 legal-parameter-missing}) on hires, contracts, salary, separation, family and reports.
  *
  * <p>Values come from {@code dev/legal-parameters.json} (the same example values the integration tests use, all
  * {@code [verify-legal]}): {@code values} = scalar / structured parameters for every tenant and date,
@@ -27,6 +29,8 @@ import vn.yourhrm.shared.common.legal.LegalParameters;
  */
 @Component
 @Profile("dev")
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "yhrm.saas.lps.enabled",
+        havingValue = "false")
 public class DevLegalParameters implements LegalParameters {
 
     private static final Logger log = LoggerFactory.getLogger(DevLegalParameters.class);

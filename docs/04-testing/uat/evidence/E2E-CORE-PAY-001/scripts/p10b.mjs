@@ -1,0 +1,10 @@
+import { open, go, close, pick, fi } from './lib.mjs';
+const { page } = await open('admin');
+await go(page, '/payroll/runs');
+await page.getByRole('button', { name: 'Tạo bảng lương' }).click(); await page.waitForTimeout(1500);
+const d = page.locator('.ant-drawer-open, .ant-modal-wrap:visible').last();
+await pick(page, d, 'Nhóm trả lương', 'HQ', 'HQ_MONTHLY'); await page.waitForTimeout(1500);
+await fi(d, 'Kỳ lương').locator('.ant-select').click(); await page.waitForTimeout(1500);
+console.log('OPTS', (await page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)').innerText()).replace(/\n+/g, ' | '));
+await page.screenshot({ path: 'probe.png' });
+await close();

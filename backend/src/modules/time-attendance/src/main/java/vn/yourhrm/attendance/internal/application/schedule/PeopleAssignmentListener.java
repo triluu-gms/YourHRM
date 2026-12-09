@@ -18,6 +18,7 @@ import vn.yourhrm.people.api.PeopleEvent;
 import vn.yourhrm.people.api.SeparationEvents.EmployeeTerminated;
 import vn.yourhrm.people.api.SeparationEvents.TerminationCancelled;
 import vn.yourhrm.people.api.SeparationEvents.TerminationScheduled;
+import vn.yourhrm.shared.common.bus.ListenerBridge;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 
 /**
@@ -126,9 +127,15 @@ class PeopleAssignmentListener {
         try {
             Outcome outcome = inbound.receive(consumer, inbound.contentId(e.eventType(), e), e.eventType(), handler);
             if (outcome == Outcome.FAILED) {
+                if (ListenerBridge.delivering()) {
+                    throw new IllegalStateException(e.eventType() + " failed in T&A (" + consumer + ")");
+                }
                 log.warn("{} for an employment failed in T&A and is kept as a dead letter", e.eventType());
             }
         } catch (RuntimeException ex) {
+            if (ListenerBridge.delivering()) {
+                throw ex;                       // the bus copy: let the bus retry it
+            }
             log.warn("{} not recorded in the T&A inbox: {}", e.eventType(), ex.getClass().getSimpleName());
         }
     }

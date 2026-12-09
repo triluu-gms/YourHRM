@@ -19,6 +19,7 @@ import java.util.regex.Pattern;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.CorePermissions;
 import vn.yourhrm.core.internal.infra.AuditWriter;
 import vn.yourhrm.core.internal.infra.CoreJson;
@@ -28,7 +29,7 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
 import vn.yourhrm.shared.common.time.BusinessClock;
 
 /**
- * Audit search and chain verification (BR-CORE-092/093, US-CORE-092/093). Every search and verification is itself
+ * Audit search, export and chain verification (BR-CORE-092/093, US-CORE-092..094). Every search and verification is itself
  * audited. Values of columns classified {@code pii:P2} / {@code pii:P3} (the column comments of the DDL) are shown
  * only to holders of {@link CorePermissions#AUDIT_VIEW_SENSITIVE}; encrypted columns never had a value to show.
  */
@@ -41,6 +42,9 @@ public class AuditQueryService {
     private static final Pattern PII = Pattern.compile("pii:(P[0-3])");
     private static final Duration MAX_RANGE = Duration.ofDays(366);
     private static final int MAX_PAGE = 200;
+    static final int MAX_EXPORT = 50_000;
+    private static final java.time.format.DateTimeFormatter FILE_STAMP =
+            java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmm");
     static final String MASKED = "<masked>";
 
     public record Filter(Instant from, Instant to, UUID actorId, String module, String objectType, UUID objectId,
@@ -58,6 +62,18 @@ public class AuditQueryService {
     public record Page(List<AuditEventView> items, int page, int size, boolean hasMore, Instant from, Instant to) {
     }
 
+    /** An exported search result. */
+    public record AuditExport(byte[] content, String fileName, String mediaType) {
+    }
+
+    /** The entity types seen in a module's (owner schema's) audit. */
+    public record ModuleFacet(String module, List<String> objectTypes) {
+    }
+
+    /** Filter choices: modules with their entity types, and actions, seen in the period. */
+    public record Facets(List<ModuleFacet> modules, List<String> actions, Instant from, Instant to) {
+    }
+
     /** {@code firstBrokenSeq} null = the sealed range is intact; anchors whose head hash differs are listed. */
     public record ChainStatus(long lastSealedSeq, long unsealedCount, Instant oldestUnsealedAt, Long firstBrokenSeq,
             List<String> anchorMismatches, int anchorsChecked, boolean intact) {
@@ -68,10 +84,12 @@ public class AuditQueryService {
     private final AuditWriter audit;
     private final CoreJson json;
     private final BusinessClock clock;
+    private final AuditExports exports;
     private final Map<String, Map<String, String>> classification = new ConcurrentHashMap<>();
 
     public AuditQueryService(JdbcClient jdbc, AuthorizationService authorization, AuditWriter audit, CoreJson json,
-            BusinessClock clock) {
+            BusinessClock clock, AuditExports exports) {
+        this.exports = exports;
         this.jdbc = jdbc;
         this.authorization = authorization;
         this.audit = audit;
@@ -85,6 +103,104 @@ public class AuditQueryService {
         if (page < 0 || size < 1 || size > MAX_PAGE) {
             throw ApiException.unprocessable("invalid-page", "page >= 0 and 1 <= size <= " + MAX_PAGE);
         }
+        Query q = query(f);
+        boolean sensitive = authorization.hasTenantWidePermission(CorePermissions.AUDIT_VIEW_SENSITIVE);
+        List<AuditEventView> rows = fetch(q, size + 1, page * size, sensitive);
+        boolean hasMore = rows.size() > size;
+        List<AuditEventView> items = hasMore ? rows.subList(0, size) : rows;
+        Map<String, String> details = q.details(f);
+        details.put("results", String.valueOf(items.size()));
+        details.put("sensitiveValues", String.valueOf(sensitive));
+        audit.append(AuditWriter.Event.ofCurrentActor("AUDIT_SEARCH", "core", "audit_event", null, null, details,
+                sensitive));
+        return new Page(List.copyOf(items), page, size, hasMore, q.from(), q.to());
+    }
+
+    /**
+     * The search result as an Excel or CSV file for an inspector (BR-CORE-093, US-CORE-094), at most
+     * {@value #MAX_EXPORT} events: a larger result is refused so the caller narrows the filters. The export is a
+     * personal-data export (BR-CORE-091) and is audited as such with its filters and row count; values of P2 / P3
+     * columns are masked as on screen unless the caller holds {@link CorePermissions#AUDIT_VIEW_SENSITIVE}.
+     */
+    @Transactional
+    public AuditExport export(Filter f, String format, boolean english) {
+        boolean csv = "csv".equalsIgnoreCase(format);
+        if (!csv && format != null && !"xlsx".equalsIgnoreCase(format)) {
+            throw ApiException.unprocessable("invalid-format", "format is xlsx or csv");
+        }
+        Query q = query(f);
+        boolean sensitive = authorization.hasTenantWidePermission(CorePermissions.AUDIT_VIEW_SENSITIVE);
+        List<AuditEventView> rows = fetch(q, MAX_EXPORT + 1, 0, sensitive);
+        if (rows.size() > MAX_EXPORT) {
+            throw ApiException.unprocessable("export-too-large",
+                    "The result has more than " + MAX_EXPORT + " events: narrow the filters");
+        }
+        byte[] content = csv ? exports.csv(rows, english) : exports.xlsx(rows, english, q.from(), q.to());
+        Map<String, String> details = q.details(f);
+        details.put("kind", "AUDIT_LOG");
+        details.put("format", csv ? "CSV" : "XLSX");
+        details.put("rows", String.valueOf(rows.size()));
+        details.put("sensitiveValues", String.valueOf(sensitive));
+        audit.append(AuditWriter.Event.ofCurrentActor(AuditLog.SecurityEventType.PERSONAL_DATA_EXPORTED.name(), "core",
+                AuditLogService.SECURITY_OBJECT, null, null, details, sensitive));
+        String stamp = LocalDateTime.ofInstant(clock.now(), BusinessClock.VIETNAM).format(FILE_STAMP);
+        return new AuditExport(content, "audit-log-" + stamp + (csv ? ".csv" : ".xlsx"),
+                csv ? "text/csv; charset=UTF-8" : DocumentService.XLSX);
+    }
+
+    /**
+     * The modules, entity types and actions present in the tenant's audit over a period (default the last 90 days,
+     * at most 366): the choices of the search filters. Names only, no event data, so it is not audited itself.
+     */
+    @Transactional(readOnly = true)
+    public Facets facets(Instant from, Instant to) {
+        Instant end = to != null ? to : clock.now();
+        Instant start = from != null ? from : end.minus(Duration.ofDays(90));
+        if (!start.isBefore(end)) {
+            throw ApiException.unprocessable("invalid-range", "from must be before to");
+        }
+        if (Duration.between(start, end).compareTo(MAX_RANGE) > 0) {
+            throw ApiException.unprocessable("range-too-long", "The range is at most 366 days");
+        }
+        Map<String, java.util.TreeSet<String>> types = new java.util.TreeMap<>();
+        java.util.TreeSet<String> actions = new java.util.TreeSet<>();
+        jdbc.sql("""
+                select distinct object_schema, object_type, action from audit.audit_event
+                 where tenant_id = :t and occurred_at >= :from and occurred_at < :to
+                 limit 5000""")
+                .param("t", TenantContext.current().tenantId())
+                .param("from", OffsetDateTime.ofInstant(start, ZoneOffset.UTC))
+                .param("to", OffsetDateTime.ofInstant(end, ZoneOffset.UTC))
+                .query((rs, n) -> {
+                    String schema = rs.getString(1);
+                    String type = rs.getString(2);
+                    if (schema != null) {
+                        var set = types.computeIfAbsent(schema, k -> new java.util.TreeSet<>());
+                        if (type != null) {
+                            set.add(type);
+                        }
+                    }
+                    actions.add(rs.getString(3));
+                    return null;
+                }).list();
+        List<ModuleFacet> modules = types.entrySet().stream()
+                .map(e -> new ModuleFacet(e.getKey(), List.copyOf(e.getValue()))).toList();
+        return new Facets(modules, List.copyOf(actions), start, end);
+    }
+
+    /**
+     * The events of a filter for the report catalogue's audit-log report ({@link AuditReportProvider}), at most
+     * {@code limit}, masked as on screen unless the caller holds {@link CorePermissions#AUDIT_VIEW_SENSITIVE}. Not
+     * audited here: the reporting framework audits the export.
+     */
+    @Transactional(readOnly = true)
+    List<AuditEventView> reportRows(Filter f, int limit) {
+        boolean sensitive = authorization.hasTenantWidePermission(CorePermissions.AUDIT_VIEW_SENSITIVE);
+        return fetch(query(f), limit, 0, sensitive);
+    }
+
+    /** The validated filter as SQL: tenant, range (bounded unless pinpointed) and the optional criteria. */
+    private Query query(Filter f) {
         Instant to = f.to() != null ? f.to() : clock.now();
         // a record's or a person's history spans its whole life; open searches are bounded to keep them indexed
         boolean pinpoint = f.objectId() != null || f.actorId() != null || f.correlationId() != null;
@@ -144,12 +260,15 @@ public class AuditQueryService {
             where.append(" and (e.object_type = any(:secObjects) or e.is_sensitive_read or e.operator_id is not null)");
             params.put("secObjects", SECURITY_OBJECTS.toArray(String[]::new));
         }
-        params.put("limit", size + 1);
-        params.put("offset", page * size);
-        boolean sensitive = authorization.hasTenantWidePermission(CorePermissions.AUDIT_VIEW_SENSITIVE);
-        List<AuditEventView> rows;
+        return new Query(where.toString(), params, from, to);
+    }
+
+    private List<AuditEventView> fetch(Query q, int limit, int offset, boolean sensitive) {
+        Map<String, Object> params = new HashMap<>(q.params());
+        params.put("limit", limit);
+        params.put("offset", offset);
         try {
-            rows = jdbc.sql("""
+            return jdbc.sql("""
                     select e.id, e.occurred_at, e.actor_type, e.actor_id, u.login, e.on_behalf_of_id, e.operator_id,
                            e.support_grant_id, e.action, e.object_schema, e.object_type, e.object_id,
                            e.legal_entity_id, e.channel, host(e.client_ip) as ip, e.user_agent, e.correlation_id,
@@ -158,7 +277,7 @@ public class AuditQueryService {
                       left join core.user_account u on u.tenant_id = e.tenant_id and u.id = e.actor_id
                      where %s
                      order by e.occurred_at desc, e.id desc
-                     limit :limit offset :offset""".formatted(where))
+                     limit :limit offset :offset""".formatted(q.where()))
                     .params(params)
                     .query((rs, n) -> {
                         Instant at = rs.getObject("occurred_at", OffsetDateTime.class).toInstant();
@@ -185,22 +304,23 @@ public class AuditQueryService {
         } catch (org.springframework.dao.DataIntegrityViolationException ex) {
             throw ApiException.unprocessable("invalid-filter", "A filter value is malformed (e.g. the client address)");
         }
-        boolean hasMore = rows.size() > size;
-        List<AuditEventView> items = hasMore ? rows.subList(0, size) : rows;
-        Map<String, String> details = new LinkedHashMap<>();
-        details.put("from", from.toString());
-        details.put("to", to.toString());
-        params.forEach((k, v) -> {
-            if (!Set.of("tenant", "from", "to", "limit", "offset", "secObjects").contains(k)) {
-                details.put(k, String.valueOf(v));
-            }
-        });
-        details.put("securityOnly", String.valueOf(f.securityOnly()));
-        details.put("results", String.valueOf(items.size()));
-        details.put("sensitiveValues", String.valueOf(sensitive));
-        audit.append(AuditWriter.Event.ofCurrentActor("AUDIT_SEARCH", "core", "audit_event", null, null, details,
-                sensitive));
-        return new Page(List.copyOf(items), page, size, hasMore, from, to);
+    }
+
+    private record Query(String where, Map<String, Object> params, Instant from, Instant to) {
+
+        /** The filters as audit details (the search or export is itself audited). */
+        Map<String, String> details(Filter f) {
+            Map<String, String> details = new LinkedHashMap<>();
+            details.put("from", from.toString());
+            details.put("to", to.toString());
+            params.forEach((k, v) -> {
+                if (!Set.of("tenant", "from", "to", "secObjects").contains(k)) {
+                    details.put(k, String.valueOf(v));
+                }
+            });
+            details.put("securityOnly", String.valueOf(f.securityOnly()));
+            return details;
+        }
     }
 
     /**

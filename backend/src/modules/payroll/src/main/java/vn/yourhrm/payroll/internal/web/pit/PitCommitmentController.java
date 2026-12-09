@@ -18,6 +18,7 @@ import vn.yourhrm.payroll.internal.application.pit.PitCommitmentService;
 import vn.yourhrm.payroll.internal.application.pit.PitCommitmentService.CommitmentRequest;
 import vn.yourhrm.payroll.internal.application.pit.PitCommitmentService.CommitmentView;
 import vn.yourhrm.payroll.internal.application.pit.TaxCodeCheckService;
+import vn.yourhrm.payroll.internal.web.EssStepUp;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -30,8 +31,10 @@ class PitCommitmentController {
 
     private final PitCommitmentService commitments;
     private final TaxCodeCheckService taxCodes;
+    private final EssStepUp stepUp;
 
-    PitCommitmentController(PitCommitmentService commitments, TaxCodeCheckService taxCodes) {
+    PitCommitmentController(PitCommitmentService commitments, TaxCodeCheckService taxCodes, EssStepUp stepUp) {
+        this.stepUp = stepUp;
         this.commitments = commitments;
         this.taxCodes = taxCodes;
     }
@@ -43,13 +46,16 @@ class PitCommitmentController {
         return commitments.submit(r);
     }
 
-    /** ESS: the employee's own commitment (SELF scope is checked on the employment). */
+    /**
+     * ESS: the employee's own commitment (SELF scope is checked on the employment). The step-up evidence is kept when
+     * the session is step-up authenticated; it is read from the validated token, never from the request body.
+     */
     @PostMapping("/ess/commitments")
     @ResponseStatus(HttpStatus.CREATED)
     @RequiresPermission(PayrollPermissions.PIT_SUBMIT_SELF)
     public CommitmentView submitSelf(@RequestBody CommitmentRequest r) {
         return commitments.submit(new CommitmentRequest("EMPLOYEE", r.employmentId(), null, r.taxYear(),
-                r.estimatedIncome(), r.stepUpRef()));
+                r.estimatedIncome()), stepUp.optional());
     }
 
     @GetMapping("/ess/commitments")

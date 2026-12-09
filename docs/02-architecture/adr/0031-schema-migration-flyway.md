@@ -25,6 +25,12 @@ Sản phẩm chỉ dùng PostgreSQL và dựa vào các tính năng mà ORM và 
 6. **Seed dữ liệu tenant không phải là migration:** quá trình khởi tạo tenant gọi seed API của các module. Master data global và legal pack được phát hành qua release job.
 7. Kiểm thử: Testcontainers chạy mọi migration từ đầu và từ bản release trước; bộ test cách ly RLS và kiểm tra catalogue là chặn release.
 
+## Hiện trạng triển khai (2026-12-07)
+
+- Đã có: baseline `ddl/000`–`007` được đóng băng, runner `vn.yourhrm.migration.SchemaMigrator` (`./gradlew :app:dbMigrate`), và integration test dựng DB bằng runner này. Chi tiết ở [migrations/README.md](../../../database/postgresql/migrations/README.md) và DESIGN.md §12.
+- Lệch so với quyết định: migration nằm ở `database/postgresql/migrations/<location>/` thay vì resources của từng module, và có thêm hai location nền tảng (`bootstrap`, `publications`) chạy bằng kết nối admin, vì role và extension không thể do `yhrm_migrator` tạo.
+- Chưa làm: squawk trong CI, test nâng cấp từ bản release trước, kiểm tra version khi app khởi động (US-TECH-027).
+
 ## Các phương án đã cân nhắc
 
 | Phương án | Lý do không chọn |

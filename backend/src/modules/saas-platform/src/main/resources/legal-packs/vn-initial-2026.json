@@ -1,0 +1,1867 @@
+{
+ "code": "VN-INITIAL-2026",
+ "title": "[verify-legal] Initial VN pack 2026",
+ "legalReferences": [
+  {
+   "doc": "[verify-legal] to be confirmed by the VN legal/tax consultant (decision-log §5)"
+  }
+ ],
+ "comment": "Initial legal pack (US-SAAS-036). EVERY value is [verify-legal]: example values shared with the dev stand-in; the consultant sign-off is the APPROVED step.",
+ "definitions": [
+  {
+   "key": "PIT.EXEMPT.MEAL_MONTHLY",
+   "domainCode": "PIT",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý PIT.EXEMPT.MEAL_MONTHLY",
+   "descriptionEn": "[verify-legal] Legal parameter PIT.EXEMPT.MEAL_MONTHLY"
+  },
+  {
+   "key": "PIT.EXEMPT.UNIFORM_YEARLY",
+   "domainCode": "PIT",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý PIT.EXEMPT.UNIFORM_YEARLY",
+   "descriptionEn": "[verify-legal] Legal parameter PIT.EXEMPT.UNIFORM_YEARLY"
+  },
+  {
+   "key": "PIT.HOUSING.TAXABLE_MAX_PCT",
+   "domainCode": "PIT",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "%",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý PIT.HOUSING.TAXABLE_MAX_PCT",
+   "descriptionEn": "[verify-legal] Legal parameter PIT.HOUSING.TAXABLE_MAX_PCT"
+  },
+  {
+   "key": "INSURANCE.EE_RATE",
+   "domainCode": "SI",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": "%",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý INSURANCE.EE_RATE",
+   "descriptionEn": "[verify-legal] Legal parameter INSURANCE.EE_RATE"
+  },
+  {
+   "key": "INSURANCE.ER_RATE",
+   "domainCode": "SI",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": "%",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý INSURANCE.ER_RATE",
+   "descriptionEn": "[verify-legal] Legal parameter INSURANCE.ER_RATE"
+  },
+  {
+   "key": "INSURANCE.REFERENCE_LEVEL",
+   "domainCode": "SI",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý INSURANCE.REFERENCE_LEVEL",
+   "descriptionEn": "[verify-legal] Legal parameter INSURANCE.REFERENCE_LEVEL"
+  },
+  {
+   "key": "INSURANCE.CAP_MULTIPLIER",
+   "domainCode": "SI",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý INSURANCE.CAP_MULTIPLIER",
+   "descriptionEn": "[verify-legal] Legal parameter INSURANCE.CAP_MULTIPLIER"
+  },
+  {
+   "key": "INSURANCE.EXEMPT_NONWORK_DAYS",
+   "domainCode": "SI",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "days",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý INSURANCE.EXEMPT_NONWORK_DAYS",
+   "descriptionEn": "[verify-legal] Legal parameter INSURANCE.EXEMPT_NONWORK_DAYS"
+  },
+  {
+   "key": "INSURANCE.OA_OD_ALLOWED_PCT",
+   "domainCode": "SI",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": "%",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý INSURANCE.OA_OD_ALLOWED_PCT",
+   "descriptionEn": "[verify-legal] Legal parameter INSURANCE.OA_OD_ALLOWED_PCT"
+  },
+  {
+   "key": "TRADE_UNION.ER_RATE",
+   "domainCode": "SI",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "%",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý TRADE_UNION.ER_RATE",
+   "descriptionEn": "[verify-legal] Legal parameter TRADE_UNION.ER_RATE"
+  },
+  {
+   "key": "TRADE_UNION.EE_RATE",
+   "domainCode": "SI",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "%",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý TRADE_UNION.EE_RATE",
+   "descriptionEn": "[verify-legal] Legal parameter TRADE_UNION.EE_RATE"
+  },
+  {
+   "key": "TRADE_UNION.EE_CAP_REFERENCE_PCT",
+   "domainCode": "SI",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "%",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý TRADE_UNION.EE_CAP_REFERENCE_PCT",
+   "descriptionEn": "[verify-legal] Legal parameter TRADE_UNION.EE_CAP_REFERENCE_PCT"
+  },
+  {
+   "key": "PIT.BRACKETS",
+   "domainCode": "PIT",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý PIT.BRACKETS",
+   "descriptionEn": "[verify-legal] Legal parameter PIT.BRACKETS"
+  },
+  {
+   "key": "PIT.DEDUCTION.SELF",
+   "domainCode": "PIT",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý PIT.DEDUCTION.SELF",
+   "descriptionEn": "[verify-legal] Legal parameter PIT.DEDUCTION.SELF"
+  },
+  {
+   "key": "PIT.DEDUCTION.DEPENDANT",
+   "domainCode": "PIT",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý PIT.DEDUCTION.DEPENDANT",
+   "descriptionEn": "[verify-legal] Legal parameter PIT.DEDUCTION.DEPENDANT"
+  },
+  {
+   "key": "PIT.NON_RESIDENT_RATE",
+   "domainCode": "PIT",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "%",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý PIT.NON_RESIDENT_RATE",
+   "descriptionEn": "[verify-legal] Legal parameter PIT.NON_RESIDENT_RATE"
+  },
+  {
+   "key": "PIT.CASUAL.RATE",
+   "domainCode": "PIT",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "%",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý PIT.CASUAL.RATE",
+   "descriptionEn": "[verify-legal] Legal parameter PIT.CASUAL.RATE"
+  },
+  {
+   "key": "PIT.CASUAL.THRESHOLD",
+   "domainCode": "PIT",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý PIT.CASUAL.THRESHOLD",
+   "descriptionEn": "[verify-legal] Legal parameter PIT.CASUAL.THRESHOLD"
+  },
+  {
+   "key": "PIT.CASUAL.MIN_CONTRACT_MONTHS",
+   "domainCode": "PIT",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "months",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý PIT.CASUAL.MIN_CONTRACT_MONTHS",
+   "descriptionEn": "[verify-legal] Legal parameter PIT.CASUAL.MIN_CONTRACT_MONTHS"
+  },
+  {
+   "key": "OT.MIN_MULTIPLIER_PCT",
+   "domainCode": "OT",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": "%",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý OT.MIN_MULTIPLIER_PCT",
+   "descriptionEn": "[verify-legal] Legal parameter OT.MIN_MULTIPLIER_PCT"
+  },
+  {
+   "key": "OT.NIGHT_PREMIUM_PCT",
+   "domainCode": "OT",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "%",
+   "overrideRule": "FLOOR",
+   "overrideScope": "LEGAL_ENTITY",
+   "descriptionVi": "[verify-legal] Tham số pháp lý OT.NIGHT_PREMIUM_PCT",
+   "descriptionEn": "[verify-legal] Legal parameter OT.NIGHT_PREMIUM_PCT"
+  },
+  {
+   "key": "OT.NIGHT_OT_DAY_PREMIUM_PCT",
+   "domainCode": "OT",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "%",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý OT.NIGHT_OT_DAY_PREMIUM_PCT",
+   "descriptionEn": "[verify-legal] Legal parameter OT.NIGHT_OT_DAY_PREMIUM_PCT"
+  },
+  {
+   "key": "DEDUCTION.DAMAGE_COMPENSATION.CAP_PCT",
+   "domainCode": "PAY",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "%",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý DEDUCTION.DAMAGE_COMPENSATION.CAP_PCT",
+   "descriptionEn": "[verify-legal] Legal parameter DEDUCTION.DAMAGE_COMPENSATION.CAP_PCT"
+  },
+  {
+   "key": "LABOUR.SEVERANCE.MONTHS_PER_YEAR",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LABOUR.SEVERANCE.MONTHS_PER_YEAR",
+   "descriptionEn": "[verify-legal] Legal parameter LABOUR.SEVERANCE.MONTHS_PER_YEAR"
+  },
+  {
+   "key": "LABOUR.SEVERANCE.HALF_YEAR_MONTHS",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "months",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LABOUR.SEVERANCE.HALF_YEAR_MONTHS",
+   "descriptionEn": "[verify-legal] Legal parameter LABOUR.SEVERANCE.HALF_YEAR_MONTHS"
+  },
+  {
+   "key": "LABOUR.SEVERANCE.BASIS_MONTHS",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "months",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LABOUR.SEVERANCE.BASIS_MONTHS",
+   "descriptionEn": "[verify-legal] Legal parameter LABOUR.SEVERANCE.BASIS_MONTHS"
+  },
+  {
+   "key": "LABOUR.JOB_LOSS.MONTHS_PER_YEAR",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LABOUR.JOB_LOSS.MONTHS_PER_YEAR",
+   "descriptionEn": "[verify-legal] Legal parameter LABOUR.JOB_LOSS.MONTHS_PER_YEAR"
+  },
+  {
+   "key": "LABOUR.JOB_LOSS.MIN_MONTHS",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "months",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LABOUR.JOB_LOSS.MIN_MONTHS",
+   "descriptionEn": "[verify-legal] Legal parameter LABOUR.JOB_LOSS.MIN_MONTHS"
+  },
+  {
+   "key": "RETENTION.PAYROLL_RECORD_YEARS",
+   "domainCode": "RETENTION",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "years",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý RETENTION.PAYROLL_RECORD_YEARS",
+   "descriptionEn": "[verify-legal] Legal parameter RETENTION.PAYROLL_RECORD_YEARS"
+  },
+  {
+   "key": "RETENTION.TAX_RETURN_YEARS",
+   "domainCode": "RETENTION",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "years",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý RETENTION.TAX_RETURN_YEARS",
+   "descriptionEn": "[verify-legal] Legal parameter RETENTION.TAX_RETURN_YEARS"
+  },
+  {
+   "key": "RETENTION.SI_RECORD_YEARS",
+   "domainCode": "RETENTION",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "years",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý RETENTION.SI_RECORD_YEARS",
+   "descriptionEn": "[verify-legal] Legal parameter RETENTION.SI_RECORD_YEARS"
+  },
+  {
+   "key": "RETENTION.ACCOUNTING_DOCUMENT_YEARS",
+   "domainCode": "RETENTION",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "years",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý RETENTION.ACCOUNTING_DOCUMENT_YEARS",
+   "descriptionEn": "[verify-legal] Legal parameter RETENTION.ACCOUNTING_DOCUMENT_YEARS"
+  },
+  {
+   "key": "VSS.FORM_VERSION",
+   "domainCode": "REPORT",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý VSS.FORM_VERSION",
+   "descriptionEn": "[verify-legal] Legal parameter VSS.FORM_VERSION"
+  },
+  {
+   "key": "assignment.temp_transfer.max_working_days_per_year",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "days",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý assignment.temp_transfer.max_working_days_per_year",
+   "descriptionEn": "[verify-legal] Legal parameter assignment.temp_transfer.max_working_days_per_year"
+  },
+  {
+   "key": "assignment.temp_transfer.notice_working_days",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "days",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý assignment.temp_transfer.notice_working_days",
+   "descriptionEn": "[verify-legal] Legal parameter assignment.temp_transfer.notice_working_days"
+  },
+  {
+   "key": "assignment.temp_transfer.previous_wage_working_days",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "days",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý assignment.temp_transfer.previous_wage_working_days",
+   "descriptionEn": "[verify-legal] Legal parameter assignment.temp_transfer.previous_wage_working_days"
+  },
+  {
+   "key": "assignment.temp_transfer.wage_floor_pct",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "%",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý assignment.temp_transfer.wage_floor_pct",
+   "descriptionEn": "[verify-legal] Legal parameter assignment.temp_transfer.wage_floor_pct"
+  },
+  {
+   "key": "contract.definite.max_months",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "months",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý contract.definite.max_months",
+   "descriptionEn": "[verify-legal] Legal parameter contract.definite.max_months"
+  },
+  {
+   "key": "contract.definite.max_consecutive",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý contract.definite.max_consecutive",
+   "descriptionEn": "[verify-legal] Legal parameter contract.definite.max_consecutive"
+  },
+  {
+   "key": "contract.definite.consecutive_exceptions",
+   "domainCode": "LABOUR",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý contract.definite.consecutive_exceptions",
+   "descriptionEn": "[verify-legal] Legal parameter contract.definite.consecutive_exceptions"
+  },
+  {
+   "key": "contract.definite.auto_convert_after_days",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "days",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý contract.definite.auto_convert_after_days",
+   "descriptionEn": "[verify-legal] Legal parameter contract.definite.auto_convert_after_days"
+  },
+  {
+   "key": "contract.short_term.threshold_months",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "months",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý contract.short_term.threshold_months",
+   "descriptionEn": "[verify-legal] Legal parameter contract.short_term.threshold_months"
+  },
+  {
+   "key": "contract.probation.max_days",
+   "domainCode": "LABOUR",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": "days",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý contract.probation.max_days",
+   "descriptionEn": "[verify-legal] Legal parameter contract.probation.max_days"
+  },
+  {
+   "key": "contract.probation.min_pay_pct",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "%",
+   "overrideRule": "FLOOR",
+   "overrideScope": "LEGAL_ENTITY",
+   "descriptionVi": "[verify-legal] Tham số pháp lý contract.probation.min_pay_pct",
+   "descriptionEn": "[verify-legal] Legal parameter contract.probation.min_pay_pct"
+  },
+  {
+   "key": "contract.suspension.return_window_days",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "days",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý contract.suspension.return_window_days",
+   "descriptionEn": "[verify-legal] Legal parameter contract.suspension.return_window_days"
+  },
+  {
+   "key": "salary.min_wage.monthly_by_region",
+   "domainCode": "MIN_WAGE",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý salary.min_wage.monthly_by_region",
+   "descriptionEn": "[verify-legal] Legal parameter salary.min_wage.monthly_by_region"
+  },
+  {
+   "key": "salary.min_wage.hourly_by_region",
+   "domainCode": "MIN_WAGE",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý salary.min_wage.hourly_by_region",
+   "descriptionEn": "[verify-legal] Legal parameter salary.min_wage.hourly_by_region"
+  },
+  {
+   "key": "salary.probation.min_pct",
+   "domainCode": "MIN_WAGE",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "%",
+   "overrideRule": "FLOOR",
+   "overrideScope": "LEGAL_ENTITY",
+   "descriptionVi": "[verify-legal] Tham số pháp lý salary.probation.min_pct",
+   "descriptionEn": "[verify-legal] Legal parameter salary.probation.min_pct"
+  },
+  {
+   "key": "insurance.multi_contract_rule",
+   "domainCode": "SI",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "Quy tắc đóng bảo hiểm khi có nhiều hợp đồng, theo loại bảo hiểm (SI, HI, UI, OA_OD): FIRST_CONTRACT | HIGHEST_SALARY | EACH_EMPLOYER",
+   "descriptionEn": "Insurance rule for several concurrent contracts, per insurance type (SI, HI, UI, OA_OD): FIRST_CONTRACT | HIGHEST_SALARY | EACH_EMPLOYER"
+  },
+  {
+   "key": "person.elderly_worker.age_months",
+   "domainCode": "LABOUR",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": "months",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý person.elderly_worker.age_months",
+   "descriptionEn": "[verify-legal] Legal parameter person.elderly_worker.age_months"
+  },
+  {
+   "key": "person.minor.age_years",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "years",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý person.minor.age_years",
+   "descriptionEn": "[verify-legal] Legal parameter person.minor.age_years"
+  },
+  {
+   "key": "person.tax_code.personal_id_as_tax_code_from",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "DATE",
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý person.tax_code.personal_id_as_tax_code_from",
+   "descriptionEn": "[verify-legal] Legal parameter person.tax_code.personal_id_as_tax_code_from"
+  },
+  {
+   "key": "dependant.child.max_age",
+   "domainCode": "PIT",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý dependant.child.max_age",
+   "descriptionEn": "[verify-legal] Legal parameter dependant.child.max_age"
+  },
+  {
+   "key": "dependant.income.monthly_threshold",
+   "domainCode": "PIT",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý dependant.income.monthly_threshold",
+   "descriptionEn": "[verify-legal] Legal parameter dependant.income.monthly_threshold"
+  },
+  {
+   "key": "dependant.registration.form_code",
+   "domainCode": "PIT",
+   "valueType": "SCALAR",
+   "scalarType": "TEXT",
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý dependant.registration.form_code",
+   "descriptionEn": "[verify-legal] Legal parameter dependant.registration.form_code"
+  },
+  {
+   "key": "dependant.relationship.categories",
+   "domainCode": "PIT",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý dependant.relationship.categories",
+   "descriptionEn": "[verify-legal] Legal parameter dependant.relationship.categories"
+  },
+  {
+   "key": "privacy.retention.labour_records_years",
+   "domainCode": "RETENTION",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "years",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý privacy.retention.labour_records_years",
+   "descriptionEn": "[verify-legal] Legal parameter privacy.retention.labour_records_years"
+  },
+  {
+   "key": "separation.legal_grounds",
+   "domainCode": "LABOUR",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý separation.legal_grounds",
+   "descriptionEn": "[verify-legal] Legal parameter separation.legal_grounds"
+  },
+  {
+   "key": "separation.notice.days",
+   "domainCode": "LABOUR",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": "days",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý separation.notice.days",
+   "descriptionEn": "[verify-legal] Legal parameter separation.notice.days"
+  },
+  {
+   "key": "separation.notice.definite_long_min_months",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "months",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý separation.notice.definite_long_min_months",
+   "descriptionEn": "[verify-legal] Legal parameter separation.notice.definite_long_min_months"
+  },
+  {
+   "key": "separation.notice.special_trades",
+   "domainCode": "LABOUR",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý separation.notice.special_trades",
+   "descriptionEn": "[verify-legal] Legal parameter separation.notice.special_trades"
+  },
+  {
+   "key": "separation.notice.exempt_reasons",
+   "domainCode": "LABOUR",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý separation.notice.exempt_reasons",
+   "descriptionEn": "[verify-legal] Legal parameter separation.notice.exempt_reasons"
+  },
+  {
+   "key": "separation.notice.shortfall_consequences",
+   "domainCode": "LABOUR",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý separation.notice.shortfall_consequences",
+   "descriptionEn": "[verify-legal] Legal parameter separation.notice.shortfall_consequences"
+  },
+  {
+   "key": "report.labour_change_6m.form",
+   "domainCode": "REPORT",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý report.labour_change_6m.form",
+   "descriptionEn": "[verify-legal] Legal parameter report.labour_change_6m.form"
+  },
+  {
+   "key": "report.labour_change_6m.periods",
+   "domainCode": "REPORT",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý report.labour_change_6m.periods",
+   "descriptionEn": "[verify-legal] Legal parameter report.labour_change_6m.periods"
+  },
+  {
+   "key": "report.labour_fluctuation.due",
+   "domainCode": "REPORT",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý report.labour_fluctuation.due",
+   "descriptionEn": "[verify-legal] Legal parameter report.labour_fluctuation.due"
+  },
+  {
+   "key": "report.labour_fluctuation.layout",
+   "domainCode": "REPORT",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý report.labour_fluctuation.layout",
+   "descriptionEn": "[verify-legal] Legal parameter report.labour_fluctuation.layout"
+  },
+  {
+   "key": "LABOUR.BREAK.DUE_AFTER_MIN",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "minutes",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LABOUR.BREAK.DUE_AFTER_MIN",
+   "descriptionEn": "[verify-legal] Legal parameter LABOUR.BREAK.DUE_AFTER_MIN"
+  },
+  {
+   "key": "LABOUR.BREAK.MIN_DAY_MIN",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "minutes",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LABOUR.BREAK.MIN_DAY_MIN",
+   "descriptionEn": "[verify-legal] Legal parameter LABOUR.BREAK.MIN_DAY_MIN"
+  },
+  {
+   "key": "LABOUR.BREAK.MIN_NIGHT_MIN",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "minutes",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LABOUR.BREAK.MIN_NIGHT_MIN",
+   "descriptionEn": "[verify-legal] Legal parameter LABOUR.BREAK.MIN_NIGHT_MIN"
+  },
+  {
+   "key": "LABOUR.NORMAL_HOURS.MAX_DAY",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LABOUR.NORMAL_HOURS.MAX_DAY",
+   "descriptionEn": "[verify-legal] Legal parameter LABOUR.NORMAL_HOURS.MAX_DAY"
+  },
+  {
+   "key": "LABOUR.NORMAL_HOURS.MAX_WEEK",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LABOUR.NORMAL_HOURS.MAX_WEEK",
+   "descriptionEn": "[verify-legal] Legal parameter LABOUR.NORMAL_HOURS.MAX_WEEK"
+  },
+  {
+   "key": "LABOUR.NIGHT.START",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "TEXT",
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LABOUR.NIGHT.START",
+   "descriptionEn": "[verify-legal] Legal parameter LABOUR.NIGHT.START"
+  },
+  {
+   "key": "LABOUR.NIGHT.END",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "TEXT",
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LABOUR.NIGHT.END",
+   "descriptionEn": "[verify-legal] Legal parameter LABOUR.NIGHT.END"
+  },
+  {
+   "key": "LABOUR.PROTECTED_BREAK.CHILD_UNDER_12M_MIN",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "minutes",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LABOUR.PROTECTED_BREAK.CHILD_UNDER_12M_MIN",
+   "descriptionEn": "[verify-legal] Legal parameter LABOUR.PROTECTED_BREAK.CHILD_UNDER_12M_MIN"
+  },
+  {
+   "key": "LABOUR.PROTECTED_BREAK.PREGNANCY_MIN",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "minutes",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LABOUR.PROTECTED_BREAK.PREGNANCY_MIN",
+   "descriptionEn": "[verify-legal] Legal parameter LABOUR.PROTECTED_BREAK.PREGNANCY_MIN"
+  },
+  {
+   "key": "LABOUR.PROTECTED_BREAK.MENSTRUAL_MIN",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "minutes",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LABOUR.PROTECTED_BREAK.MENSTRUAL_MIN",
+   "descriptionEn": "[verify-legal] Legal parameter LABOUR.PROTECTED_BREAK.MENSTRUAL_MIN"
+  },
+  {
+   "key": "LABOUR.PROTECTED_BREAK.MENSTRUAL_DAYS_PER_MONTH",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "days",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LABOUR.PROTECTED_BREAK.MENSTRUAL_DAYS_PER_MONTH",
+   "descriptionEn": "[verify-legal] Legal parameter LABOUR.PROTECTED_BREAK.MENSTRUAL_DAYS_PER_MONTH"
+  },
+  {
+   "key": "LABOUR.OT.MAX_DAY_TOTAL_HOURS",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "hours",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LABOUR.OT.MAX_DAY_TOTAL_HOURS",
+   "descriptionEn": "[verify-legal] Legal parameter LABOUR.OT.MAX_DAY_TOTAL_HOURS"
+  },
+  {
+   "key": "LABOUR.OT.MAX_DAY_OFF_HOURS",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "hours",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LABOUR.OT.MAX_DAY_OFF_HOURS",
+   "descriptionEn": "[verify-legal] Legal parameter LABOUR.OT.MAX_DAY_OFF_HOURS"
+  },
+  {
+   "key": "LABOUR.OT.MAX_MONTH_HOURS",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "hours",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LABOUR.OT.MAX_MONTH_HOURS",
+   "descriptionEn": "[verify-legal] Legal parameter LABOUR.OT.MAX_MONTH_HOURS"
+  },
+  {
+   "key": "LABOUR.OT.MAX_YEAR_HOURS",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "hours",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LABOUR.OT.MAX_YEAR_HOURS",
+   "descriptionEn": "[verify-legal] Legal parameter LABOUR.OT.MAX_YEAR_HOURS"
+  },
+  {
+   "key": "LABOUR.OT.MAX_YEAR_EXTENDED_HOURS",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "hours",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LABOUR.OT.MAX_YEAR_EXTENDED_HOURS",
+   "descriptionEn": "[verify-legal] Legal parameter LABOUR.OT.MAX_YEAR_EXTENDED_HOURS"
+  },
+  {
+   "key": "LABOUR.OT.PROTECTED_RULES",
+   "domainCode": "LABOUR",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LABOUR.OT.PROTECTED_RULES",
+   "descriptionEn": "[verify-legal] Legal parameter LABOUR.OT.PROTECTED_RULES"
+  },
+  {
+   "key": "LEAVE.ANNUAL.BASE_DAYS",
+   "domainCode": "LEAVE",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "days",
+   "overrideRule": "FLOOR",
+   "overrideScope": "LEGAL_ENTITY",
+   "descriptionVi": "[verify-legal] Tham số pháp lý LEAVE.ANNUAL.BASE_DAYS",
+   "descriptionEn": "[verify-legal] Legal parameter LEAVE.ANNUAL.BASE_DAYS"
+  },
+  {
+   "key": "LEAVE.ANNUAL.PROTECTED_DAYS",
+   "domainCode": "LEAVE",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "days",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LEAVE.ANNUAL.PROTECTED_DAYS",
+   "descriptionEn": "[verify-legal] Legal parameter LEAVE.ANNUAL.PROTECTED_DAYS"
+  },
+  {
+   "key": "LEAVE.ANNUAL.SENIORITY_STEP_YEARS",
+   "domainCode": "LEAVE",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "years",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LEAVE.ANNUAL.SENIORITY_STEP_YEARS",
+   "descriptionEn": "[verify-legal] Legal parameter LEAVE.ANNUAL.SENIORITY_STEP_YEARS"
+  },
+  {
+   "key": "LEAVE.ANNUAL.SENIORITY_STEP_DAYS",
+   "domainCode": "LEAVE",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "days",
+   "overrideRule": "FLOOR",
+   "overrideScope": "LEGAL_ENTITY",
+   "descriptionVi": "[verify-legal] Tham số pháp lý LEAVE.ANNUAL.SENIORITY_STEP_DAYS",
+   "descriptionEn": "[verify-legal] Legal parameter LEAVE.ANNUAL.SENIORITY_STEP_DAYS"
+  },
+  {
+   "key": "LEAVE.MATERNITY.MIN_MONTHS_BEFORE_EARLY_RETURN",
+   "domainCode": "LEAVE",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LEAVE.MATERNITY.MIN_MONTHS_BEFORE_EARLY_RETURN",
+   "descriptionEn": "[verify-legal] Legal parameter LEAVE.MATERNITY.MIN_MONTHS_BEFORE_EARLY_RETURN"
+  },
+  {
+   "key": "LEAVE.PERSONAL.DAYS",
+   "domainCode": "LEAVE",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": "days",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LEAVE.PERSONAL.DAYS",
+   "descriptionEn": "[verify-legal] Legal parameter LEAVE.PERSONAL.DAYS"
+  },
+  {
+   "key": "LEAVE.SERVICE.COUNTED_CAPS_DAYS",
+   "domainCode": "LEAVE",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": "days",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý LEAVE.SERVICE.COUNTED_CAPS_DAYS",
+   "descriptionEn": "[verify-legal] Legal parameter LEAVE.SERVICE.COUNTED_CAPS_DAYS"
+  },
+  {
+   "key": "MIN_WAGE.REGION_MAP",
+   "domainCode": "MIN_WAGE",
+   "valueType": "MAP",
+   "scalarType": null,
+   "unit": null,
+   "overrideRule": "ANY",
+   "overrideScope": "LOCATION",
+   "descriptionVi": "[verify-legal] Bản đồ đơn vị hành chính → vùng lương tối thiểu",
+   "descriptionEn": "[verify-legal] Administrative unit → minimum-wage region map"
+  }
+ ],
+ "values": [
+  {
+   "key": "PIT.EXEMPT.MEAL_MONTHLY",
+   "validFrom": "2026-01-01",
+   "value": 730000,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "PIT.EXEMPT.UNIFORM_YEARLY",
+   "validFrom": "2026-01-01",
+   "value": 5000000,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "PIT.HOUSING.TAXABLE_MAX_PCT",
+   "validFrom": "2026-01-01",
+   "value": 15,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "INSURANCE.EE_RATE",
+   "validFrom": "2026-01-01",
+   "value": {
+    "SI": 8,
+    "HI": 1.5,
+    "UI": 1
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "INSURANCE.ER_RATE",
+   "validFrom": "2026-01-01",
+   "value": {
+    "SI": 17,
+    "HI": 3,
+    "UI": 1,
+    "OA_OD": 0.5
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "INSURANCE.REFERENCE_LEVEL",
+   "validFrom": "2026-01-01",
+   "value": 2340000,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "INSURANCE.CAP_MULTIPLIER",
+   "validFrom": "2026-01-01",
+   "value": {
+    "SI": 20,
+    "HI": 20,
+    "UI": 20
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "INSURANCE.EXEMPT_NONWORK_DAYS",
+   "validFrom": "2026-01-01",
+   "value": 14,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "INSURANCE.OA_OD_ALLOWED_PCT",
+   "validFrom": "2026-01-01",
+   "value": [
+    0.5,
+    0.3
+   ],
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "TRADE_UNION.ER_RATE",
+   "validFrom": "2026-01-01",
+   "value": 2,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "TRADE_UNION.EE_RATE",
+   "validFrom": "2026-01-01",
+   "value": 1,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "TRADE_UNION.EE_CAP_REFERENCE_PCT",
+   "validFrom": "2026-01-01",
+   "value": 10,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "PIT.BRACKETS",
+   "validFrom": "2026-01-01",
+   "value": [
+    {
+     "upTo": 10000000,
+     "rate": 5
+    },
+    {
+     "upTo": 30000000,
+     "rate": 10
+    },
+    {
+     "upTo": 60000000,
+     "rate": 20
+    },
+    {
+     "upTo": 100000000,
+     "rate": 30
+    },
+    {
+     "upTo": null,
+     "rate": 35
+    }
+   ],
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "PIT.DEDUCTION.SELF",
+   "validFrom": "2026-01-01",
+   "value": 15500000,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "PIT.DEDUCTION.DEPENDANT",
+   "validFrom": "2026-01-01",
+   "value": 6200000,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "PIT.NON_RESIDENT_RATE",
+   "validFrom": "2026-01-01",
+   "value": 20,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "PIT.CASUAL.RATE",
+   "validFrom": "2026-01-01",
+   "value": 10,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "PIT.CASUAL.THRESHOLD",
+   "validFrom": "2026-01-01",
+   "value": 2000000,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "PIT.CASUAL.MIN_CONTRACT_MONTHS",
+   "validFrom": "2026-01-01",
+   "value": 3,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "OT.MIN_MULTIPLIER_PCT",
+   "validFrom": "2026-01-01",
+   "value": {
+    "OT-WD": 150,
+    "OT-RD": 200,
+    "OT-PH": 300
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "OT.NIGHT_PREMIUM_PCT",
+   "validFrom": "2026-01-01",
+   "value": 30,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "OT.NIGHT_OT_DAY_PREMIUM_PCT",
+   "validFrom": "2026-01-01",
+   "value": 20,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "DEDUCTION.DAMAGE_COMPENSATION.CAP_PCT",
+   "validFrom": "2026-01-01",
+   "value": 30,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.SEVERANCE.MONTHS_PER_YEAR",
+   "validFrom": "2026-01-01",
+   "value": 0.5,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.SEVERANCE.HALF_YEAR_MONTHS",
+   "validFrom": "2026-01-01",
+   "value": 6,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.SEVERANCE.BASIS_MONTHS",
+   "validFrom": "2026-01-01",
+   "value": 6,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.JOB_LOSS.MONTHS_PER_YEAR",
+   "validFrom": "2026-01-01",
+   "value": 1,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.JOB_LOSS.MIN_MONTHS",
+   "validFrom": "2026-01-01",
+   "value": 2,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "RETENTION.PAYROLL_RECORD_YEARS",
+   "validFrom": "2026-01-01",
+   "value": 10,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "RETENTION.TAX_RETURN_YEARS",
+   "validFrom": "2026-01-01",
+   "value": 10,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "RETENTION.SI_RECORD_YEARS",
+   "validFrom": "2026-01-01",
+   "value": 10,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "RETENTION.ACCOUNTING_DOCUMENT_YEARS",
+   "validFrom": "2026-01-01",
+   "value": 10,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "VSS.FORM_VERSION",
+   "validFrom": "2026-01-01",
+   "value": {
+    "D02_LT": "QD-595-2017-sua-doi-2023",
+    "TK1_TS": "QD-595-2017-sua-doi-2023"
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "assignment.temp_transfer.max_working_days_per_year",
+   "validFrom": "2026-01-01",
+   "value": 60,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "assignment.temp_transfer.notice_working_days",
+   "validFrom": "2026-01-01",
+   "value": 3,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "assignment.temp_transfer.previous_wage_working_days",
+   "validFrom": "2026-01-01",
+   "value": 30,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "assignment.temp_transfer.wage_floor_pct",
+   "validFrom": "2026-01-01",
+   "value": 85,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "contract.definite.max_months",
+   "validFrom": "2026-01-01",
+   "value": 36,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "contract.definite.max_consecutive",
+   "validFrom": "2026-01-01",
+   "value": 2,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "contract.definite.consecutive_exceptions",
+   "validFrom": "2026-01-01",
+   "value": [
+    "ELDERLY_WORKER",
+    "FOREIGN_WORKER",
+    "SOE_MANAGER",
+    "UNION_OFFICER_TERM"
+   ],
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "contract.definite.auto_convert_after_days",
+   "validFrom": "2026-01-01",
+   "value": 30,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "contract.short_term.threshold_months",
+   "validFrom": "2026-01-01",
+   "value": 1,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "contract.probation.max_days",
+   "validFrom": "2026-01-01",
+   "value": {
+    "ENTERPRISE_MANAGER": 180,
+    "COLLEGE_OR_ABOVE": 60,
+    "INTERMEDIATE": 30,
+    "OTHER": 6
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "contract.probation.min_pay_pct",
+   "validFrom": "2026-01-01",
+   "value": 85,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "contract.suspension.return_window_days",
+   "validFrom": "2026-01-01",
+   "value": 15,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "salary.min_wage.monthly_by_region",
+   "validFrom": "2026-01-01",
+   "value": {
+    "I": 4960000,
+    "II": 4410000,
+    "III": 3860000,
+    "IV": 3450000
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "salary.min_wage.hourly_by_region",
+   "validFrom": "2026-01-01",
+   "value": {
+    "I": 23800,
+    "II": 21200,
+    "III": 18600,
+    "IV": 16600
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "salary.probation.min_pct",
+   "validFrom": "2026-01-01",
+   "value": 85,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "insurance.multi_contract_rule",
+   "validFrom": "2026-01-01",
+   "value": {
+    "SI": "FIRST_CONTRACT",
+    "HI": "FIRST_CONTRACT",
+    "UI": "FIRST_CONTRACT",
+    "OA_OD": "EACH_EMPLOYER"
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "person.elderly_worker.age_months",
+   "validFrom": "2026-01-01",
+   "value": {
+    "M": 744,
+    "F": 720
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "person.minor.age_years",
+   "validFrom": "2026-01-01",
+   "value": 18,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "person.tax_code.personal_id_as_tax_code_from",
+   "validFrom": "2026-01-01",
+   "value": "2025-07-01",
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "dependant.child.max_age",
+   "validFrom": "2026-01-01",
+   "value": 18,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "dependant.income.monthly_threshold",
+   "validFrom": "2026-01-01",
+   "value": 1000000,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "dependant.registration.form_code",
+   "validFrom": "2026-01-01",
+   "value": "07/ĐK-NPT-TNCN",
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "dependant.relationship.categories",
+   "validFrom": "2026-01-01",
+   "value": {
+    "CHILD": [
+     "CHILD"
+    ],
+    "SPOUSE": [
+     "SPOUSE"
+    ],
+    "PARENT": [
+     "FATHER",
+     "MOTHER"
+    ],
+    "OTHER": []
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "privacy.retention.labour_records_years",
+   "validFrom": "2026-01-01",
+   "value": 5,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "separation.legal_grounds",
+   "validFrom": "2026-01-01",
+   "value": {
+    "CONTRACT_EXPIRY": {
+     "statutory_code": "TV-HHD",
+     "notice_side": "NONE",
+     "severance": "SEVERANCE_ALLOWANCE"
+    },
+    "MUTUAL_AGREEMENT": {
+     "statutory_code": "TV-TT",
+     "notice_side": "NONE",
+     "severance": "SEVERANCE_ALLOWANCE"
+    },
+    "EMPLOYEE_RESIGNATION": {
+     "statutory_code": "TV-NLD",
+     "notice_side": "EMPLOYEE",
+     "severance": "SEVERANCE_ALLOWANCE"
+    },
+    "EMPLOYER_UNILATERAL": {
+     "statutory_code": "TV-NSDLD",
+     "notice_side": "EMPLOYER",
+     "severance": "SEVERANCE_ALLOWANCE"
+    },
+    "REDUNDANCY": {
+     "statutory_code": "TV-MVL",
+     "notice_side": "EMPLOYER",
+     "severance": "JOB_LOSS_ALLOWANCE"
+    },
+    "DISMISSAL": {
+     "statutory_code": "TV-ST",
+     "notice_side": "NONE",
+     "severance": "NONE"
+    },
+    "PROBATION_FAILED": {
+     "statutory_code": "TV-TV",
+     "notice_side": "NONE",
+     "severance": "NONE"
+    },
+    "RETIREMENT": {
+     "statutory_code": "TV-NH",
+     "notice_side": "NONE",
+     "severance": "NONE"
+    },
+    "DEATH": {
+     "statutory_code": "TV-CHET",
+     "notice_side": "NONE",
+     "severance": "SEVERANCE_ALLOWANCE"
+    },
+    "MISSING_DECLARED": {
+     "statutory_code": "TV-MT",
+     "notice_side": "NONE",
+     "severance": "SEVERANCE_ALLOWANCE"
+    },
+    "ENTITY_CLOSURE": {
+     "statutory_code": "TV-CDHD",
+     "notice_side": "NONE",
+     "severance": "JOB_LOSS_ALLOWANCE"
+    }
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "separation.notice.days",
+   "validFrom": "2026-01-01",
+   "value": {
+    "EMPLOYEE": {
+     "INDEFINITE": {
+      "days": 45,
+      "basis": "CALENDAR"
+     },
+     "DEFINITE_LONG": {
+      "days": 30,
+      "basis": "CALENDAR"
+     },
+     "DEFINITE_SHORT": {
+      "days": 3,
+      "basis": "WORKING"
+     },
+     "PROBATION": {
+      "days": 0,
+      "basis": "CALENDAR"
+     }
+    },
+    "EMPLOYER": {
+     "INDEFINITE": {
+      "days": 45,
+      "basis": "CALENDAR"
+     },
+     "DEFINITE_LONG": {
+      "days": 30,
+      "basis": "CALENDAR"
+     },
+     "DEFINITE_SHORT": {
+      "days": 3,
+      "basis": "WORKING"
+     },
+     "PROBATION": {
+      "days": 0,
+      "basis": "CALENDAR"
+     }
+    }
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "separation.notice.definite_long_min_months",
+   "validFrom": "2026-01-01",
+   "value": 12,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "separation.notice.special_trades",
+   "validFrom": "2026-01-01",
+   "value": {
+    "AVIATION_CREW": {
+     "INDEFINITE": {
+      "days": 120
+     },
+     "DEFINITE_LONG": {
+      "days": 120
+     },
+     "DEFINITE_SHORT": {
+      "term_fraction": "0.25"
+     }
+    }
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "separation.notice.exempt_reasons",
+   "validFrom": "2026-01-01",
+   "value": {
+    "EMPLOYEE": [
+     "NOT_PAID",
+     "MALTREATED"
+    ],
+    "EMPLOYER": [
+     "ABSENT_5_DAYS"
+    ]
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "separation.notice.shortfall_consequences",
+   "validFrom": "2026-01-01",
+   "value": {
+    "EMPLOYEE": [
+     "NO_SEVERANCE",
+     "PAY_HALF_MONTH_SALARY",
+     "PAY_WAGES_FOR_SHORTFALL_DAYS"
+    ],
+    "EMPLOYER": [
+     "PAY_WAGES_FOR_SHORTFALL_DAYS"
+    ]
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "report.labour_change_6m.form",
+   "validFrom": "2026-01-01",
+   "value": {
+    "form_code": "01/PLI",
+    "title_vi": "Báo cáo tình hình thay đổi về lao động"
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "report.labour_change_6m.periods",
+   "validFrom": "2026-01-01",
+   "value": {
+    "JUNE": {
+     "start_month": 1,
+     "end_month": 6,
+     "due_month": 6,
+     "due_day": 5
+    },
+    "DECEMBER": {
+     "start_month": 7,
+     "end_month": 12,
+     "due_month": 12,
+     "due_day": 5
+    }
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "report.labour_fluctuation.due",
+   "validFrom": "2026-01-01",
+   "value": {
+    "month_offset": 1,
+    "day": 3
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "report.labour_fluctuation.layout",
+   "validFrom": "2026-01-01",
+   "value": {
+    "form_code": "TB-BDLD",
+    "title_vi": "Thông báo biến động lao động",
+    "columns": [
+     "employee_no",
+     "full_name",
+     "national_id",
+     "movement_type",
+     "movement_date",
+     "reason"
+    ]
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.BREAK.DUE_AFTER_MIN",
+   "validFrom": "2026-01-01",
+   "value": 360,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.BREAK.MIN_DAY_MIN",
+   "validFrom": "2026-01-01",
+   "value": 30,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.BREAK.MIN_NIGHT_MIN",
+   "validFrom": "2026-01-01",
+   "value": 45,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.NORMAL_HOURS.MAX_DAY",
+   "validFrom": "2026-01-01",
+   "value": 8,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.NORMAL_HOURS.MAX_WEEK",
+   "validFrom": "2026-01-01",
+   "value": 48,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.NIGHT.START",
+   "validFrom": "2026-01-01",
+   "value": "22:00",
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.NIGHT.END",
+   "validFrom": "2026-01-01",
+   "value": "06:00",
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.PROTECTED_BREAK.CHILD_UNDER_12M_MIN",
+   "validFrom": "2026-01-01",
+   "value": 60,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.PROTECTED_BREAK.PREGNANCY_MIN",
+   "validFrom": "2026-01-01",
+   "value": 60,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.PROTECTED_BREAK.MENSTRUAL_MIN",
+   "validFrom": "2026-01-01",
+   "value": 30,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.PROTECTED_BREAK.MENSTRUAL_DAYS_PER_MONTH",
+   "validFrom": "2026-01-01",
+   "value": 3,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.OT.MAX_DAY_TOTAL_HOURS",
+   "validFrom": "2026-01-01",
+   "value": 12,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.OT.MAX_DAY_OFF_HOURS",
+   "validFrom": "2026-01-01",
+   "value": 12,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.OT.MAX_MONTH_HOURS",
+   "validFrom": "2026-01-01",
+   "value": 40,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.OT.MAX_YEAR_HOURS",
+   "validFrom": "2026-01-01",
+   "value": 200,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.OT.MAX_YEAR_EXTENDED_HOURS",
+   "validFrom": "2026-01-01",
+   "value": 300,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.OT.PROTECTED_RULES",
+   "validFrom": "2026-01-01",
+   "value": {
+    "PREGNANCY": "BLOCK",
+    "CHILD_UNDER_12M": "CONSENT",
+    "MINOR": "BLOCK",
+    "DISABILITY": "CONSENT",
+    "ELDERLY_WORKER": "ALLOW",
+    "HAZARDOUS_JOB": "ALLOW"
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LEAVE.ANNUAL.BASE_DAYS",
+   "validFrom": "2026-01-01",
+   "value": 12,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LEAVE.ANNUAL.PROTECTED_DAYS",
+   "validFrom": "2026-01-01",
+   "value": 14,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LEAVE.ANNUAL.SENIORITY_STEP_YEARS",
+   "validFrom": "2026-01-01",
+   "value": 5,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LEAVE.ANNUAL.SENIORITY_STEP_DAYS",
+   "validFrom": "2026-01-01",
+   "value": 1,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LEAVE.MATERNITY.MIN_MONTHS_BEFORE_EARLY_RETURN",
+   "validFrom": "2026-01-01",
+   "value": 4,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LEAVE.PERSONAL.DAYS",
+   "validFrom": "2026-01-01",
+   "value": {
+    "MARRIAGE_SELF": 3,
+    "MARRIAGE_CHILD": 1,
+    "BEREAVEMENT": 3,
+    "UNPAID_FAMILY": 1
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LEAVE.SERVICE.COUNTED_CAPS_DAYS",
+   "validFrom": "2026-01-01",
+   "value": {
+    "SICK": 60,
+    "UNPAID_AGREED": 30
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "MIN_WAGE.REGION_MAP",
+   "validFrom": "2026-01-01",
+   "rows": {
+    "00004": {
+     "region": "I"
+    },
+    "00008": {
+     "region": "I"
+    },
+    "00070": {
+     "region": "I"
+    },
+    "00091": {
+     "region": "I"
+    },
+    "09619": {
+     "region": "III"
+    },
+    "26734": {
+     "region": "I"
+    },
+    "26740": {
+     "region": "I"
+    },
+    "26743": {
+     "region": "I"
+    },
+    "20194": {
+     "region": "I"
+    },
+    "11311": {
+     "region": "I"
+    },
+    "07210": {
+     "region": "II"
+    },
+    "31117": {
+     "region": "I"
+    }
+   },
+   "legalRef": "[verify-legal] Decree on regional minimum wage (2026), to be confirmed",
+   "note": "Sample rows only: the full ~3,300-row map is loaded by the content team"
+  }
+ ]
+}

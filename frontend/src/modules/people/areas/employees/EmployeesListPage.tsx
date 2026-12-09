@@ -5,7 +5,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import type { Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { PermissionGate } from '@/shared/auth';
-import { DataTable, PageHeader, usePaging } from '@/shared/components';
+import { DataTable, ListExportButton, PageHeader, usePaging } from '@/shared/components';
 import { DATE_FORMAT, formatDate } from '@/shared/format';
 import type { UUID } from '@/shared/api';
 import {
@@ -56,13 +56,22 @@ export function EmployeesListPage() {
       <PageHeader
         title={tp('directory.title')}
         extra={
-          <PermissionGate anyOf={P.EMPLOYMENT_CREATE}>
-            <Link to="/people/hires/new">
-              <Button type="primary" icon={<UserAddOutlined />}>
-                {tp('directory.hire')}
-              </Button>
-            </Link>
-          </PermissionGate>
+          <>
+            {/* the list export (US-SAAS-049): current filters and the visible columns the list `hr.employees` exports */}
+            <ListExportButton
+              listCode="hr.employees"
+              fileName="employees"
+              filters={{ q: q || undefined, status, legalEntityId, orgUnitId, asOf: toIsoDate(asOf) ?? undefined }}
+              columns={['employeeNo', 'fullName', 'nationalIdMasked', 'legalEntityId', 'orgUnitId', 'status', 'hireDate', 'endDate']}
+            />
+            <PermissionGate anyOf={P.EMPLOYMENT_CREATE}>
+              <Link to="/people/hires/new">
+                <Button type="primary" icon={<UserAddOutlined />}>
+                  {tp('directory.hire')}
+                </Button>
+              </Link>
+            </PermissionGate>
+          </>
         }
       >
         <Space wrap>

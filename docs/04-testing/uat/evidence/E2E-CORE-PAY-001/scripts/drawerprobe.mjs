@@ -1,0 +1,11 @@
+import { open, go, close } from './lib.mjs';
+import fs from 'node:fs';
+const R = JSON.parse(fs.readFileSync('run.json'));
+const [role, tab, btn] = process.argv.slice(2);
+const { page } = await open(role);
+await go(page, R.profileUrl + '?tab=' + tab, 2500);
+await page.locator('.ant-tabs-tabpane-active').getByRole('button', { name: btn }).first().click(); await page.waitForTimeout(1500);
+const d = page.locator('.ant-drawer-open, .ant-modal-wrap').last();
+console.log((await d.innerText()).replace(/\n+/g, ' | ').slice(0, 2500));
+await page.screenshot({ path: 'probe.png' });
+await close();

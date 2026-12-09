@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
  * People's personal-data dictionary (BR-PPL-150, US-PPL-083; Decree 13/2023 Art. 2, PDPL 2025 {@code [verify-legal]}):
  * the PII class of every column of schema {@code hr}, whether it is SENSITIVE personal data (health, ethnicity,
  * religion, political / union membership, financial), and the lawful basis of the sensitive ones (consent only where
- * the processing is optional, BR-PPL-151). Source for the SaaS PD inventory registration (BR-SAAS-079, not built yet).
+ * the processing is optional, BR-PPL-151). Source of People's SaaS PD inventory registration (BR-SAAS-079, {@code PeoplePrivacyRegistrations}).
  *
  * <p>Resolution order: explicit entry, then the DDL {@code pii:Px} column comment, then naming rules for technical,
  * reference and encrypted columns. {@code PersonalDataInventoryTest} fails when an {@code hr} column resolves to

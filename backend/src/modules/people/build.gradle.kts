@@ -5,6 +5,7 @@ dependencies {
     implementation(project(":shared:auth"))
     implementation(project(":shared:workflow"))
     implementation(project(":modules:core"))
+    implementation(project(":modules:saas-platform"))   // api only: report catalogue / output file / statutory template SPIs
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")

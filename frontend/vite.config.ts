@@ -20,6 +20,15 @@ export default defineConfig(({ mode }) => {
           clientSecret: env.YHRM_KEYCLOAK_CLIENT_SECRET,
         },
         staticToken: env.YHRM_DEV_TOKEN,
+        // Operator console (/platform/**): its own realm, cookie and session; /api/v1/platform/** gets this token only.
+        platform: {
+          keycloak: {
+            issuer: env.YHRM_PLATFORM_KEYCLOAK_ISSUER ?? 'http://localhost:8180/realms/yourhrm-ops',
+            clientId: env.YHRM_PLATFORM_KEYCLOAK_CLIENT_ID ?? 'yourhrm-ops-web',
+            clientSecret: env.YHRM_PLATFORM_KEYCLOAK_CLIENT_SECRET,
+          },
+          staticToken: env.YHRM_DEV_PLATFORM_TOKEN,
+        },
       }),
     ],
     resolve: {

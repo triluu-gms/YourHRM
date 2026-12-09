@@ -112,14 +112,36 @@ public class PrivacyService implements PrivacyRequests {
         return TenantContext.current().tenantId();
     }
 
+    /**
+     * Bound (true) while the SaaS DSR orchestration runs the handlers ({@link PeopleDsrHandler}): the DPO approved
+     * the request in SaaS, which is the authorisation, and the bus delivery has no user to check.
+     */
+    static final ScopedValue<Boolean> ORCHESTRATED = ScopedValue.newInstance();
+
+    private static boolean orchestrated() {
+        return ORCHESTRATED.isBound() && ORCHESTRATED.get();
+    }
+
+    private void authorise(UUID personId, LocalDate asOf) {
+        if (orchestrated()) {
+            return;
+        }
+        access.requirePerson(PeoplePermissions.DSR_EXECUTE, personId, asOf);
+    }
+
     // ================================================================================================== export
 
     @Override
     @HrTransactional
     public ExportPackage exportPersonData(UUID personId, String requestRef) {
-        access.requirePerson(PeoplePermissions.DSR_EXECUTE, personId, clock.today());
+        authorise(personId, clock.today());
         step("DSR_EXPORT_STARTED", personId, requestRef, Map.of());
-        sensitive.recordSensitiveRead(PeoplePermissions.DSR_EXECUTE, "person", personId, null);
+        if (orchestrated()) {
+            // no user to evaluate a mask level for: the release is audited as a step of the approved request
+            step("DSR_EXPORT_SENSITIVE_RELEASED", personId, requestRef, Map.of("by", "saas.DsrFanout"));
+        } else {
+            sensitive.recordSensitiveRead(PeoplePermissions.DSR_EXECUTE, "person", personId, null);
+        }
         List<String> warnings = new ArrayList<>();
         Map<String, List<Map<String, Object>>> data = collect(personId, true, warnings);
         step("DSR_EXPORT_COLLECTED", personId, requestRef, Map.of("sections", String.valueOf(data.size()),
@@ -253,7 +275,7 @@ public class PrivacyService implements PrivacyRequests {
     @HrTransactional
     public AnonymisationConfirmation anonymise(UUID personId, String requestRef) {
         LocalDate today = clock.today();
-        access.requirePerson(PeoplePermissions.DSR_EXECUTE, personId, today);
+        authorise(personId, today);
         UUID t = tenant();
         var j = db.jdbc();
         j.sql("select pg_advisory_xact_lock(hashtextextended(:k, 0))").param("k", "hr.person." + personId)

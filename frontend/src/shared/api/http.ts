@@ -118,10 +118,21 @@ export const http = {
   patch: <T>(path: string, body?: unknown, options?: RequestOptions) =>
     request<T>('PATCH', path, { ...options, body }),
   delete: <T = void>(path: string, options?: RequestOptions) => request<T>('DELETE', path, options),
-  /** Binary download (Excel templates, error files): returns the Blob and the suggested file name. */
-  download: async (path: string, options?: RequestOptions): Promise<{ blob: Blob; fileName?: string }> => {
+  /**
+   * Binary download (Excel templates, error files): returns the Blob and the suggested file name. GET by default;
+   * `method: 'POST'` sends `body` as JSON (report and list exports).
+   */
+  download: async (
+    path: string,
+    options?: RequestOptions & { method?: 'GET' | 'POST' },
+  ): Promise<{ blob: Blob; fileName?: string }> => {
     const url = path.startsWith('/api') ? path : `${API_BASE}${path}`;
+    const method = options?.method ?? 'GET';
+    const post = method !== 'GET' && options?.body !== undefined;
     const response = await fetch(url + buildQuery(options?.params), {
+      method,
+      headers: post ? { 'Content-Type': 'application/json' } : undefined,
+      body: post ? JSON.stringify(options.body) : undefined,
       credentials: 'same-origin',
       signal: options?.signal,
     });

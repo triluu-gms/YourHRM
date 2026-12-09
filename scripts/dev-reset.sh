@@ -6,6 +6,8 @@
 #   1. docker compose down -v ; up -d  (infra/docker)       -> DDL 000..007 loaded, realm "yourhrm" imported
 #   2. dev/seed-dev-tenant.sql   (owner = Keycloak user "admin")
 #   3. dev/seed-sample-reference.sql (admin units, banks, code lists, number series)
+#      + Keycloak SP-8 set-up: extension jar (infra/keycloak-extensions) built before 'up', realm configured after
+#        (infra/docker/keycloak/configure-sp8.mjs: login flow with step-up, MFA by role, former-employee e-mail code)
 #   4. with --sample-data: waits for the backend (SPRING_PROFILES_ACTIVE=dev, started by you) and runs
 #      scripts/sample-data/seed.mjs
 #
@@ -58,6 +60,10 @@ if ! docker info >/dev/null 2>&1; then
 $hint"
 fi
 
+command -v node >/dev/null 2>&1 || die 'node not found on PATH (Node 22+ configures the Keycloak realm).'
+echo '   building the Keycloak extensions (e-mail one-time code, login theme)...'
+"$root/backend/gradlew" -q -p "$root/infra/keycloak-extensions" jar || die 'Keycloak extension build failed'
+
 docker compose -f "$compose" down -v
 if ! up="$(docker compose -f "$compose" up -d 2>&1)"; then
     die "docker compose up failed:
@@ -95,6 +101,7 @@ run_psql "$dev_res/seed-sample-reference.sql"
 
 echo '   waiting for Keycloak...'
 until curl -fsS -o /dev/null 'http://localhost:8180/realms/yourhrm/.well-known/openid-configuration'; do sleep 3; done
+node "$root/infra/docker/keycloak/configure-sp8.mjs" >/dev/null || die 'Keycloak SP-8 configuration failed'
 
 if [[ $sample_data -eq 1 ]]; then
     command -v node >/dev/null 2>&1 || die 'node not found on PATH (Node 22+ is needed for scripts/sample-data/seed.mjs).'

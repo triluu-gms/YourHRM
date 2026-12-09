@@ -1,0 +1,70 @@
+{
+  "nav": {
+    "home": "Overview",
+    "console": {
+      "tenants": "Tenants",
+      "catalogue": "Tenant catalogue",
+      "provision": "Provision a tenant",
+      "ops": "Platform operations",
+      "jobs": "Job queue",
+      "maintenance": "Maintenance",
+      "tenantOps": "Rings, toggles & quotas",
+      "notices": "Release & maintenance notices",
+      "translations": "Translation bundles"
+    },
+    "content": {
+      "legal": "Legal content",
+      "legalPacks": "Legal parameter packs",
+      "templates": "Statutory templates",
+      "masterData": "Global master data",
+      "support": "Support",
+      "supportGrants": "My support grants",
+      "supportDesk": "Support desk",
+      "breakGlass": "Break-glass access",
+      "security": "Security & privacy",
+      "audit": "Platform audit",
+      "incidents": "Security incidents",
+      "retention": "Retention policies"
+    }
+  },
+  "shell": {
+    "brand": "YourHRM Ops",
+    "badge": "OPERATOR CONSOLE",
+    "banner": "You are in the operator back-office, not in a tenant session.",
+    "signOut": "Sign out",
+    "language": "Language",
+    "vietnamese": "Tiếng Việt",
+    "english": "English",
+    "roles": "Roles",
+    "noRoles": "No roles",
+    "toggleMenu": "Collapse/expand the menu",
+    "menu": "Operator menu"
+  },
+  "login": {
+    "title": "Back-office sign-in",
+    "subtitle": "For YourHRM operator staff. Tenant users sign in on the main page.",
+    "username": "Username",
+    "password": "Password",
+    "submit": "Sign in",
+    "devHint": "Development: signs in through the Keycloak realm yourhrm-ops (op.* users).",
+    "redirecting": "Redirecting to the operator sign-in page…",
+    "expired": "Your operator session has expired, please sign in again.",
+    "tenantLogin": "Sign in as a tenant user"
+  },
+  "forbidden": {
+    "title": "Not allowed",
+    "detail": "This page needs one of the roles: {roles}",
+    "back": "Back to the overview"
+  },
+  "roles": {
+    "LEGAL_AUTHOR": "Legal pack author",
+    "LEGAL_APPROVER": "Legal pack approver",
+    "LEGAL_PUBLISHER": "Legal pack publisher",
+    "COMMERCIAL_ADMIN": "Commercial & onboarding",
+    "PLATFORM_OPS": "Platform operations (SRE)",
+    "SUPPORT_AGENT": "Support agent",
+    "MASTER_DATA_AUTHOR": "Master data author",
+    "MASTER_DATA_APPROVER": "Master data approver",
+    "SECURITY_OFFICER": "Security officer"
+  }
+}

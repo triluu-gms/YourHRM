@@ -1,0 +1,13 @@
+import { open, step, shot, go, text, close, scan } from './lib.mjs';
+import fs from 'node:fs';
+const R = JSON.parse(fs.readFileSync('run.json'));
+const { page } = await open('admin');
+step('E2E-24a', 'HQ Dec period detail + checklist');
+await go(page, '/attendance/periods');
+const row = page.locator('tr').filter({ hasText: '01/12/2026 – 31/12/2026' }).filter({ hasText: 'HQ' }).first();
+await row.locator('a').first().click(); await page.waitForTimeout(3000); await scan(page);
+R.periodUrl = page.url().replace('http://localhost:8081', ''); fs.writeFileSync('run.json', JSON.stringify(R, null, 1));
+await shot(page, 'E2E-24a');
+console.log(R.periodUrl, (await text(page)).replace(/\n+/g, ' | ').slice(450, 3500));
+console.log('BTNS', (await page.locator('main').getByRole('button').allInnerTexts()).join(' / '));
+await close();

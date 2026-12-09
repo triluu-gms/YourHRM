@@ -202,7 +202,8 @@
     "password": "Password",
     "submit": "Sign in",
     "devHint": "Development: signs in through the Keycloak realm yourhrm.",
-    "redirecting": "Redirecting to the sign-in page…"
+    "redirecting": "Redirecting to the sign-in page…",
+    "formerEmployee": "Former employee? Sign in with a code sent to your personal e-mail"
   },
   "header": {
     "notifications": "Notifications",
@@ -302,5 +303,9 @@
       "att.pay-group-assignment": "Sync pay groups",
       "att.payroll-run": "Sync payroll run status"
     }
+  },
+  "browser": {
+    "unsupported": "Your browser is not supported. Some pages may not work correctly.",
+    "supported": "Use one of the two latest versions of Chrome, Edge, Safari or Firefox."
   }
 }

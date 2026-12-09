@@ -51,6 +51,7 @@ class PayrollTenantIsolationIT extends PayoutTestBase {
                 select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
                  where n.nspname = 'pay' and c.relkind in ('r', 'p') and not c.relispartition
                    and not (c.relrowsecurity and c.relforcerowsecurity)
+                   and c.relname <> 'flyway_schema_history'   -- migration bookkeeping, owner-only (ADR-0031)
                  order by 1""", String.class);
         assertThat(tables).as("pay tables without ENABLE + FORCE row level security").isEmpty();
         assertThat(ADMIN.queryForObject("""
