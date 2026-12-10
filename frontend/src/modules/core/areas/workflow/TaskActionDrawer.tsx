@@ -6,7 +6,8 @@ import { isProblem, type UUID } from '@/shared/api';
 import { FormDrawer, useFeedback } from '@/shared/components';
 import { instanceQuery, processTypesQuery, useTaskAction } from './queries';
 import { UserPicker, processName, useActionLabel } from './common';
-import type { TaskItem, WorkflowAction } from './api';
+import { AttachmentInput } from './AttachmentInput';
+import type { DocumentView, TaskItem, WorkflowAction } from './api';
 import './i18n';
 
 /** Actions an assignee can take on a task; REJECT / RETURN / REQUEST_INFO need a comment (BR-CORE-054). */
@@ -18,10 +19,12 @@ interface FormValues {
   comment?: string;
   returnTo?: string;
   forwardTo?: UUID;
+  /** Uploaded to the request already; the action cites their ids (BR-CORE-054). */
+  attachments?: DocumentView[];
 }
 
 /**
- * Per-task action drawer (US-CORE-054/055). The available actions come from the instance detail
+ * Per-task action drawer (US-CORE-054/055), with files attached to the decision (BR-CORE-054). The available actions come from the instance detail
  * (`allowedActions`) when it loads, else from the process type's allowed actions, else APPROVE/REJECT.
  */
 export function TaskActionDrawer({
@@ -91,6 +94,8 @@ export function TaskActionDrawer({
           comment: values.comment?.trim() || null,
           returnTo: values.action === 'RETURN' ? values.returnTo || null : null,
           forwardTo: values.action === 'FORWARD' ? (values.forwardTo ?? null) : null,
+          // only sent when files are attached, so a plain decision keeps its minimal body
+          attachmentIds: values.attachments?.length ? values.attachments.map((d) => d.id) : undefined,
         },
       });
       fb.done(t('action.done'));
@@ -165,6 +170,9 @@ export function TaskActionDrawer({
           extra={COMMENT_REQUIRED.includes(action) ? t('action.commentRequired') : undefined}
         >
           <Input.TextArea rows={4} maxLength={4000} showCount placeholder={t('action.commentPlaceholder')} />
+        </Form.Item>
+        <Form.Item name="attachments" label={t('attachments.label')}>
+          <AttachmentInput instanceId={task?.instanceId} disabled={mutation.isPending} />
         </Form.Item>
       </Form>
     </FormDrawer>

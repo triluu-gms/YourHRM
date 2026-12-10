@@ -4,7 +4,7 @@ import { http, type ISODate, type ISOInstant, type UUID } from '@/shared/api';
  * Types mirror the Core backend records 1:1 (CompanyGroupController, LegalEntityController, LocationController,
  * OrgUnitTypeController, OrgUnitController and the *Service records they expose).
  *
- * Not covered here: `PUT /core/legal-entities/{id}/letterhead` (DocumentTemplateController) — the documents area
+ * Not covered here: `GET/PUT /core/legal-entities/{id}/letterhead` (DocumentTemplateController) — the documents area
  * owns letterheads; this area only shows the legal entity.
  */
 

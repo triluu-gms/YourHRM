@@ -42,7 +42,9 @@ import { useLegalEntities } from '../employer/queries';
 import { useSequences } from '../configuration/queries';
 import {
   CORE_MERGE_FIELDS,
+  DOCX_MEDIA_TYPE,
   OUTPUT_FORMATS,
+  WORKFLOW_MERGE_FIELDS,
   TEMPLATE_PURPOSES,
   placeholderOf,
   publishedVersion,
@@ -59,6 +61,7 @@ import {
   useDocumentTemplates,
   usePreviewVersion,
   usePublishVersion,
+  useTemplateCapabilities,
   useTemplateDefinitions,
   useUploadVersion,
 } from './queries';
@@ -356,11 +359,22 @@ function TemplateDrawer({
   const [uploading, setUploading] = useState(false);
   const preview = usePreviewVersion(template.id);
   const publish = usePublishVersion(template.id);
+  const capabilities = useTemplateCapabilities();
+  const docxFallback =
+    capabilities.data?.docxToPdf === false &&
+    template.versions.some((v) => v.sourceFormat === 'DOCX' && v.outputFormat === 'PDF' && v.status !== 'RETIRED');
 
   const runPreview = async (version: TemplateVersionView) => {
     try {
       const blob = await preview.mutateAsync(version.id);
-      const name = `${template.code}-v${version.versionNo}.${version.outputFormat === 'DOCX' ? 'docx' : 'pdf'}`;
+      const isDocx = blob.type.startsWith(DOCX_MEDIA_TYPE);
+      const name = `${template.code}-v${version.versionNo}.${isDocx ? 'docx' : 'pdf'}`;
+      if (isDocx) {
+        // a browser tab cannot show a DOCX; when PDF was asked for, the server had no converter (Q6 fallback)
+        saveBlob(blob, name);
+        fb.done(version.outputFormat === 'PDF' ? t('versions.previewDocx') : t('versions.previewDownloaded'));
+        return;
+      }
       const url = URL.createObjectURL(blob);
       const tab = window.open(url, '_blank', 'noopener');
       if (tab) {
@@ -418,6 +432,9 @@ function TemplateDrawer({
           />
 
           <section aria-label={t('versions.title')}>
+            {docxFallback ? (
+              <Alert type="warning" showIcon style={{ marginBottom: 8 }} message={t('versions.docxFallback')} />
+            ) : null}
             <Space style={{ width: '100%', justifyContent: 'space-between', marginBottom: 8 }}>
               <Typography.Title level={5} style={{ margin: 0 }}>
                 {t('versions.title')}
@@ -540,6 +557,7 @@ function UploadVersionDrawer({
   const { t } = useTranslation(DOCUMENTS_NS);
   const [form] = Form.useForm<{ file?: UploadFile[]; validFrom?: Dayjs; outputFormat: OutputFormat }>();
   const upload = useUploadVersion(template.id);
+  const capabilities = useTemplateCapabilities(open);
 
   /** `unknown-merge-fields` carries the offending placeholders; they are what the author has to fix. */
   const unknownFields = isProblem(upload.error, 'unknown-merge-fields')
@@ -598,6 +616,9 @@ function UploadVersionDrawer({
       ) : null}
       <Form form={form} layout="vertical" initialValues={{ validFrom: dayjs(), outputFormat: 'PDF' }}>
         <Alert type="info" showIcon message={t('versions.uploadHint')} style={{ marginBottom: 16 }} />
+        {capabilities.data?.docxToPdf === false ? (
+          <Alert type="warning" showIcon message={t('versions.docxFallback')} style={{ marginBottom: 16 }} />
+        ) : null}
         <Form.Item
           name="file"
           label={t('versions.field.file')}
@@ -691,6 +712,7 @@ function MergeFieldReference({ definition }: { definition?: TemplateDefinition }
       <Typography.Paragraph type="secondary">{t('fields.hint')}</Typography.Paragraph>
       {group(t('fields.fromModule'), definition?.mergeFields ?? [])}
       {group(t('fields.fromCore'), CORE_MERGE_FIELDS)}
+      {group(t('fields.fromWorkflow'), WORKFLOW_MERGE_FIELDS)}
     </section>
   );
 }

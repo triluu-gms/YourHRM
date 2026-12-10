@@ -21,6 +21,7 @@ export const workflowKeys = {
   requests: (status?: string) => ['core', 'workflow', 'requests', { status: status ?? null }] as const,
   instance: (id: UUID) => ['core', 'workflow', 'instances', id] as const,
   trail: (id: UUID) => ['core', 'workflow', 'instances', id, 'trail'] as const,
+  attachments: (id: UUID) => ['core', 'workflow', 'instances', id, 'attachments'] as const,
   consoleInstances: (filter: ConsoleFilter) => ['core', 'workflow', 'console', 'instances', filter] as const,
   consoleCallbacks: ['core', 'workflow', 'console', 'callbacks'] as const,
   processTypes: ['core', 'workflow', 'process-types'] as const,
@@ -131,4 +132,30 @@ export function usePublishDefinition() {
     mutationFn: (body: PublishDefinitionRequest) => workflowApi.publishDefinition(body),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['core', 'workflow', 'definitions'] }),
   });
+}
+
+// ------------------------------------------------------------------------------------------ attachments (BR-CORE-054)
+
+/** The request's files; refreshes while a scan is pending (a file opens only once it is clean). */
+export function useAttachments(instanceId: UUID | undefined, enabled = true) {
+  return useQuery({
+    queryKey: workflowKeys.attachments(instanceId ?? ''),
+    queryFn: () => workflowApi.attachments(instanceId!),
+    enabled: !!instanceId && enabled,
+    refetchInterval: (query) =>
+      query.state.data?.some((d) => d.versions.some((v) => v.scanStatus === 'PENDING')) ? 5_000 : false,
+  });
+}
+
+export function useUploadAttachment(instanceId: UUID | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => workflowApi.uploadAttachment(instanceId!, file),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: workflowKeys.attachments(instanceId ?? '') }),
+  });
+}
+
+/** A mutation: the signed URL lives 15 minutes, so it is fetched when the user opens the file. */
+export function useAttachmentLink(instanceId: UUID) {
+  return useMutation({ mutationFn: (documentId: UUID) => workflowApi.attachmentLink(instanceId, documentId) });
 }

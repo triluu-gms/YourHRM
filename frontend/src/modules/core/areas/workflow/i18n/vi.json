@@ -134,7 +134,8 @@
     "pending": "Chờ xử lý",
     "notFound": "Không tìm thấy yêu cầu hoặc bạn không có quyền xem",
     "trailDefinition": "Theo định nghĩa {code}",
-    "trailOutcome": "Kết quả: {outcome}"
+    "trailOutcome": "Kết quả: {outcome}",
+    "printTrail": "In vết phê duyệt"
   },
   "subjectType": {
     "att": {
@@ -536,5 +537,19 @@
     "ESCALATE_UP": "chuyển lên quản lý cấp trên",
     "LE_HR_ADMIN": "quản trị nhân sự của pháp nhân",
     "FAIL": "dừng quy trình"
+  },
+  "attachments": {
+    "label": "Tệp đính kèm",
+    "add": "Đính kèm tệp",
+    "hint": "Tối đa {max} tệp: PDF, Word, Excel, ảnh PNG/JPEG hoặc CSV, trong giới hạn dung lượng của công ty. Tệp được quét mã độc trước khi mở được.",
+    "remove": "Bỏ tệp {name}",
+    "scanning": "Đang quét mã độc",
+    "open": "Mở tệp (liên kết có hiệu lực 15 phút)",
+    "notReady": "Chưa mở được: tệp đang được quét mã độc hoặc quét thất bại"
+  },
+  "errors": {
+    "not-a-participant": "Chỉ người đề nghị và người duyệt của yêu cầu mới được đính kèm tệp.",
+    "too-many-attachments": "Mỗi thao tác đính kèm tối đa 10 tệp khác nhau.",
+    "unknown-document": "Tệp đính kèm không thuộc yêu cầu này. Hãy tải tệp lên lại."
   }
 }

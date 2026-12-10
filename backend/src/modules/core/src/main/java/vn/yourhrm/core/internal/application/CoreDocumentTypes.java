@@ -29,6 +29,9 @@ public class CoreDocumentTypes implements DocumentTypeCatalogue, DocumentOwnerRe
     public static final String LEGAL_ENTITY = "core.legal_entity";
     public static final String COMPANY_GROUP = "core.company_group";
     public static final String IMPORT_JOB = "core.import_job";
+    /** Files attached to an approval action or comment (BR-CORE-054), owned by the workflow instance. */
+    public static final String WORKFLOW_ATTACHMENT = "WORKFLOW_ATTACHMENT";
+    public static final String WORKFLOW_INSTANCE = "core.workflow_instance";
     static final Set<String> IMAGES = Set.of("image/png", "image/jpeg");
 
     private final JdbcClient jdbc;
@@ -60,17 +63,34 @@ public class CoreDocumentTypes implements DocumentTypeCatalogue, DocumentOwnerRe
                         CorePermissions.COMPANY_GROUP_UPDATE, IMAGES, 1024L * 1024),
                 new DocumentTypeDefinition(IMPORT_FILE, "core", IMPORT_JOB, "Tệp import", "Import file", "CONFIDENTIAL",
                         "IMPORT_STAGING", CorePermissions.IMPORT_VIEW, CorePermissions.IMPORT_VIEW,
-                        Set.of(DocumentService.XLSX, "text/csv"), null));
+                        Set.of(DocumentService.XLSX, "text/csv"), null),
+                // the requester and the approvers reach them through the request (WorkflowAttachmentService); the
+                // generic document API follows core.workflow.view on the request's unit / LE. Size and media types:
+                // the tenant's upload settings. CONFIDENTIAL: evidence such as a medical note, downloads are audited
+                new DocumentTypeDefinition(WORKFLOW_ATTACHMENT, "core", WORKFLOW_INSTANCE, "Tệp đính kèm phê duyệt",
+                        "Approval attachment", "CONFIDENTIAL", "WORKFLOW_RECORDS", CorePermissions.WORKFLOW_VIEW,
+                        CorePermissions.WORKFLOW_VIEW, Set.of(), null));
     }
 
     @Override
     public Set<String> ownerEntityTypes() {
-        return Set.of(LEGAL_ENTITY, COMPANY_GROUP);
+        return Set.of(LEGAL_ENTITY, COMPANY_GROUP, WORKFLOW_INSTANCE);
     }
 
     /** A legal entity is its own target; the company profile is tenant-wide and must be this tenant's own. */
     @Override
     public Optional<AuthorizationTarget> target(String ownerEntityType, UUID ownerEntityId) {
+        if (WORKFLOW_INSTANCE.equals(ownerEntityType)) {
+            return jdbc.sql("select org_unit_id, legal_entity_id from core.workflow_instance where tenant_id = :t and id = :id")
+                    .param("t", TenantContext.current().tenantId()).param("id", ownerEntityId)
+                    .query((rs, n) -> {
+                        UUID unit = rs.getObject(1, UUID.class);
+                        UUID le = rs.getObject(2, UUID.class);
+                        return unit != null ? (AuthorizationTarget) new AuthorizationTarget.OrgUnit(unit)
+                                : le != null ? new AuthorizationTarget.LegalEntity(le) : AuthorizationTarget.tenant();
+                    })
+                    .optional();
+        }
         if (COMPANY_GROUP.equals(ownerEntityType)) {
             boolean exists = jdbc.sql("select exists (select 1 from core.company_group where tenant_id = :t and id = :id)")
                     .param("t", TenantContext.current().tenantId()).param("id", ownerEntityId)

@@ -30,13 +30,21 @@ import org.springframework.stereotype.Component;
  * The two document engines of ADR-0015: HTML templates rendered to PDF/A-2b (OpenHTMLtoPDF, embedded Noto Sans for
  * Vietnamese) and DOCX templates merged with poi-tl. Placeholders are {@code {{key}}} in both; in DOCX an image is
  * {@code {{@key}}}, in HTML an image key yields a {@code data:} URI for {@code <img src="{{key}}">}. Text values are
- * HTML-escaped. DOCX to PDF conversion (Gotenberg / LibreOffice) is a separate service, not done here.
+ * HTML-escaped. DOCX to PDF conversion (Gotenberg / LibreOffice) is a separate service: {@link DocxPdfConverter}.
  */
 @Component
 public class TemplateRenderer {
 
     /** A placeholder used by a template; {@code image} = DOCX picture tag ({@code @}). */
     public record Tag(String key, boolean image) {
+    }
+
+    /**
+     * A value with a plain-text form (DOCX, line breaks as {@code \n}) and an HTML form that is inserted into HTML
+     * templates as is. Only the platform builds these (e.g. the approval trail table, BR-CORE-061), escaping any user
+     * text it contains with {@link #escape(String)}; module data stays plain and is always escaped.
+     */
+    public record RichText(String text, String html) {
     }
 
     private static final Pattern HTML_TAG = Pattern.compile("\\{\\{\\s*([A-Za-z][A-Za-z0-9_.]*)\\s*}}");
@@ -72,11 +80,20 @@ public class TemplateRenderer {
         StringBuilder merged = new StringBuilder();
         while (m.find()) {
             Object v = values.get(m.group(1));
-            String text = v instanceof byte[] b ? dataUri(b) : escape(v == null ? "" : v.toString());
+            String text = v instanceof byte[] b ? dataUri(b)
+                    : v instanceof RichText r ? r.html() : escape(v == null ? "" : v.toString());
             m.appendReplacement(merged, Matcher.quoteReplacement(text));
         }
         m.appendTail(merged);
-        org.jsoup.nodes.Document doc = Jsoup.parse(merged.toString());
+        return renderHtml(merged.toString());
+    }
+
+    /**
+     * Renders a complete HTML page the platform built itself (no placeholder merge, so user text that looks like a
+     * placeholder stays as typed) to PDF/A-2b with the embedded Vietnamese fonts.
+     */
+    public byte[] renderHtml(String html) {
+        org.jsoup.nodes.Document doc = Jsoup.parse(html);
         doc.head().prependElement("style").text("html, body { font-family: 'Noto Sans'; }");
         try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             PdfRendererBuilder b = new PdfRendererBuilder();
@@ -100,7 +117,8 @@ public class TemplateRenderer {
     public byte[] mergeDocx(byte[] template, Map<String, Object> values) {
         Map<String, Object> nested = new HashMap<>();
         values.forEach((k, v) -> put(nested, k.split("\\."), 0,
-                v instanceof byte[] b ? Pictures.ofBytes(b).size(160, 160).create() : v == null ? "" : v.toString()));
+                v instanceof byte[] b ? Pictures.ofBytes(b).size(160, 160).create()
+                        : v instanceof RichText r ? r.text() : v == null ? "" : v.toString()));
         try (XWPFTemplate t = XWPFTemplate.compile(new ByteArrayInputStream(template)).render(nested);
                 ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             t.write(out);
@@ -130,12 +148,14 @@ public class TemplateRenderer {
         return in;
     }
 
-    private static String dataUri(byte[] image) {
+    /** A {@code data:} URI of a PNG or JPEG image, for pages built with {@link #renderHtml(String)}. */
+    public static String dataUri(byte[] image) {
         String media = image.length > 3 && image[0] == (byte) 0x89 ? "image/png" : "image/jpeg";
         return "data:" + media + ";base64," + Base64.getEncoder().encodeToString(image);
     }
 
-    private static String escape(String s) {
+    /** HTML-escapes user text for {@link RichText} and {@link #renderHtml(String)} pages. */
+    public static String escape(String s) {
         StringBuilder b = new StringBuilder(s.length());
         for (char c : s.toCharArray()) {
             switch (c) {

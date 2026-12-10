@@ -1,4 +1,10 @@
 import { http, type ISODate, type ISOInstant, type Page, type UUID } from '@/shared/api';
+import type { DocumentView, DownloadLink } from '../documents/api';
+
+export type { DocumentView } from '../documents/api';
+
+/** At most this many files per action (`WorkflowEngine.MAX_ATTACHMENTS`). */
+export const MAX_ATTACHMENTS = 10;
 
 /**
  * Types mirror `WorkflowController`, `WorkflowDefinitionController`, `WorkflowQueryService` and
@@ -331,6 +337,19 @@ export const workflowApi = {
   instanceAction: (instanceId: UUID, body: InstanceActionRequest) =>
     http.post<void>(`${WF}/instances/${instanceId}/actions`, body),
   cancel: (instanceId: UUID, body: CancelRequest) => http.post<void>(`${WF}/instances/${instanceId}/cancel`, body),
+
+  /** Files of the request (BR-CORE-054), stored by the document service as `WORKFLOW_ATTACHMENT`. */
+  attachments: (instanceId: UUID) => http.get<DocumentView[]>(`${WF}/instances/${instanceId}/attachments`),
+  /** Only the requester and the approvers; the tenant's size / type limits apply, the file is then virus-scanned. */
+  uploadAttachment: (instanceId: UUID, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return http.post<DocumentView>(`${WF}/instances/${instanceId}/attachments`, form);
+  },
+  attachmentLink: (instanceId: UUID, documentId: UUID) =>
+    http.post<DownloadLink>(`${WF}/instances/${instanceId}/attachments/${documentId}/download-link`),
+  /** The printable approval trail, PDF/A (BR-CORE-061). */
+  trailPdf: (instanceId: UUID) => http.download(`${WF}/instances/${instanceId}/trail/pdf`),
 
   consoleInstances: (filter: ConsoleFilter) => http.get<ConsoleItem[]>(`${WF}/console/instances`, { params: { ...filter } }),
   consoleCallbacks: () => http.get<CallbackItem[]>(`${WF}/console/callbacks`),

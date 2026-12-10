@@ -61,6 +61,12 @@ yhrm:
       # https://id.yourhrm.vn/realms/yhrm-t- ; each token must come from the realm of the tenant it names. Blank =
       # only the shared realm (spring.security.oauth2.resourceserver.jwt.issuer-uri).
       dedicated-issuer-prefix: ${YHRM_JWT_DEDICATED_ISSUER_PREFIX:}
+  # DOCX -> PDF/A for document templates (BR-CORE-102, ADR-0015) through Gotenberg. Off unless set; without it DOCX
+  # templates meant for PDF are handed out as DOCX (PO default Q6). Example:
+  # documents:
+  #   gotenberg:
+  #     url: ${YHRM_GOTENBERG_URL}
+  #     timeout-seconds: 30
   people:
     datasource:
       username: ${YHRM_DB_HR_USER:yhrm_app_hr}
