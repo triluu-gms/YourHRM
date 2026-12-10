@@ -180,6 +180,16 @@ class DayCalculatorTest {
                 List.of(at(D, "08:00", "IN")), List.of(), null, false, "FIRST_LAST", null, null, 0));
         assertThat(ne.dayStatus()).isEqualTo("NOT_EMPLOYED");
         assertThat(ne.codes()).containsExactly(new CodeQty("NE", BigDecimal.ONE));
+        // ATT-039: a suspended day is never absent; only a scheduled workday counts as a suspended day
+        DayResult suspended = DayCalculator.compute(new DayInput(D, VN, "SUSPENDED", "WORKDAY", false, office(null),
+                List.of(), List.of(), null, false, "FIRST_LAST", null, null, 0));
+        assertThat(suspended.dayStatus()).isEqualTo("SUSPENDED");
+        assertThat(suspended.exceptions()).isEmpty();
+        assertThat(codes(suspended)).containsExactly("TH:1");
+        DayResult suspendedRest = DayCalculator.compute(new DayInput(D, VN, "SUSPENDED", "REST_DAY", false, null,
+                List.of(), List.of(), null, false, "FIRST_LAST", null, null, 0));
+        assertThat(suspendedRest.dayStatus()).isEqualTo("SUSPENDED");
+        assertThat(suspendedRest.codes()).containsExactly(new CodeQty("TH", BigDecimal.ZERO));
         DayResult trip = DayCalculator.compute(new DayInput(D, VN, "EMPLOYED", "WORKDAY", false, office(null),
                 List.of(), List.of(), new Code("CT", "TRIP", true), true, "FIRST_LAST", null, null, 0));
         assertThat(trip.dayStatus()).isEqualTo("PRESENT");
