@@ -1,5 +1,8 @@
-import { Alert, Card, Collapse, Empty, Result, Skeleton, Space, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Collapse, Empty, Result, Skeleton, Space, Table, Tag, Typography } from 'antd';
+import { SafetyCertificateOutlined } from '@ant-design/icons';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { PermissionGate } from '@/shared/auth';
 import { DescriptionList, PageHeader, ProblemAlert, StatusTag } from '@/shared/components';
 import { formatDate, formatMoney, formatValidity } from '@/shared/format';
 import {
@@ -39,6 +42,7 @@ export function MyProfilePage() {
       <PageHeader title={te('profile.title')} subTitle={p.fullName} />
       <Alert type="info" showIcon message={te('profile.correctionHint')} style={{ marginBottom: 16 }} />
       <PersonalCard profile={p} />
+      <PrivacyCard />
       <ProfileLists profile={p} />
 
       <Typography.Title level={4} style={{ marginTop: 24 }}>
@@ -75,6 +79,28 @@ function PersonalCard({ profile: p }: { profile: MyProfile }) {
         {te('profile.maskedHint')}
       </Typography.Text>
     </Card>
+  );
+}
+
+/**
+ * The ESS entry point of BR-PPL-151/153: consent and data-subject requests live on SaaS's ESS page "My privacy"
+ * (`saas/areas/ess`, US-SAAS-041/042); People links to it instead of keeping its own. Path and permission are the
+ * SaaS ones (`ESS_PATHS.privacy`, `SaasPermissions.PRIVACY_SELF`), repeated here because a module never imports another.
+ */
+export const MY_PRIVACY_PATH = '/saas/me/privacy';
+export const PRIVACY_SELF_PERMISSION = 'saas.privacy_self.update';
+
+function PrivacyCard() {
+  const { t: te } = useTranslation('people-ess');
+  return (
+    <PermissionGate anyOf={PRIVACY_SELF_PERMISSION}>
+      <Card size="small" title={te('profile.privacy.title')} style={{ marginBottom: 16 }}>
+        <Typography.Paragraph style={{ marginBottom: 8 }}>{te('profile.privacy.body')}</Typography.Paragraph>
+        <Link to={MY_PRIVACY_PATH}>
+          <Button icon={<SafetyCertificateOutlined />}>{te('profile.privacy.open')}</Button>
+        </Link>
+      </Card>
+    </PermissionGate>
   );
 }
 

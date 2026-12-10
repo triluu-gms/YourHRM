@@ -220,7 +220,7 @@ class PersonComplianceIT extends IntegrationTest {
         postJson(w.hr(), url, """
                 {"statusType": "MINOR", "validFrom": "2026-01-01"}""")
                 .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("derived-status"));
-        // party membership is optional political data: no consent (registry stub) = refused (BR-PPL-151)
+        // party membership is optional political data: no consent in the SaaS registry = refused (BR-PPL-151)
         postJson(w.hr(), url, """
                 {"statusType": "PARTY_MEMBER", "validFrom": "2020-01-01"}""")
                 .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("consent-required"));

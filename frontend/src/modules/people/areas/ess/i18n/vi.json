@@ -38,7 +38,12 @@
     "basis": "Căn cứ",
     "approvalStatus": "Phê duyệt",
     "validity": "Hiệu lực",
-    "correctionHint": "Thông tin chưa đúng? Liên hệ bộ phận nhân sự để điều chỉnh."
+    "correctionHint": "Thông tin chưa đúng? Liên hệ bộ phận nhân sự để điều chỉnh.",
+    "privacy": {
+      "title": "Quyền riêng tư và dữ liệu cá nhân",
+      "body": "Đồng ý hoặc rút lại sự đồng ý với dữ liệu tùy chọn (tôn giáo, Đảng viên, đoàn viên), và yêu cầu truy cập hoặc xuất, chỉnh sửa hoặc xóa dữ liệu cá nhân của bạn. Bạn có thể theo dõi trạng thái và thời hạn xử lý từng yêu cầu.",
+      "open": "Mở trang Quyền riêng tư"
+    }
   },
   "employment": {
     "title": "Quá trình làm việc",
