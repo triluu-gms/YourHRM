@@ -60,7 +60,14 @@ class AuditReportProvider implements ReportProvider {
                         Parameter.of("action", ParamType.TEXT, false, "Hành động", "Action"),
                         Parameter.of("legalEntityId", ParamType.UUID, false, "Pháp nhân", "Legal entity"),
                         Parameter.of("security", ParamType.BOOLEAN, false, "Chỉ sự kiện bảo mật",
-                                "Security events only")),
+                                "Security events only"),
+                        // the remaining filters of the audit search screen, so its export matches what is shown
+                        Parameter.of("userId", ParamType.UUID, false, "Người thực hiện", "User"),
+                        Parameter.of("objectId", ParamType.UUID, false, "Bản ghi", "Record"),
+                        new Parameter("channel", ParamType.ENUM, false, "Kênh", "Channel",
+                                List.of("UI", "API", "IMPORT", "SYSTEM"), null),
+                        Parameter.of("clientIp", ParamType.TEXT, false, "Địa chỉ IP", "Client address"),
+                        Parameter.of("correlationId", ParamType.TEXT, false, "Mã tương quan", "Correlation id")),
                 columns));
     }
 
@@ -74,9 +81,10 @@ class AuditReportProvider implements ReportProvider {
                 : null;
         Instant to = q.param("to") instanceof LocalDate d ? d.plusDays(1).atStartOfDay(BusinessClock.VIETNAM)
                 .toInstant() : null;
-        Filter f = new Filter(from, to, null, (String) q.param("module"), (String) q.param("objectType"), null,
-                (String) q.param("action"), (UUID) q.param("legalEntityId"), null, null, null,
-                Boolean.TRUE.equals(q.param("security")));
+        Filter f = new Filter(from, to, (UUID) q.param("userId"), (String) q.param("module"),
+                (String) q.param("objectType"), (UUID) q.param("objectId"), (String) q.param("action"),
+                (UUID) q.param("legalEntityId"), (String) q.param("channel"), (String) q.param("clientIp"),
+                (String) q.param("correlationId"), Boolean.TRUE.equals(q.param("security")));
         for (AuditEventView e : audit.reportRows(f, AuditQueryService.MAX_EXPORT + 1)) {
             sink.row((Object[]) exports.values(e, false));
         }

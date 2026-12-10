@@ -166,6 +166,14 @@ yhrm:
         # Offline breached-password list in Keycloak's data dir (passwordBlacklist policy); empty = no check.
         breached-password-list: ${YHRM_KEYCLOAK_BREACHED_LIST:}
         timeout: 10s
+      # BR-CORE-091: copy Keycloak's sign-in / MFA / password events of every tenant into Core's audit store
+      # (IdentityEventCopyService). The realm must keep its events (eventsEnabled, eventsExpiration > interval).
+      event-copy:
+        enabled: ${YHRM_SAAS_IDENTITY_EVENT_COPY_ENABLED:true}
+        interval: 60s
+        initial-lookback: P1D
+        lag: PT2M
+        batch: 2000
     # Go-live onboarding (EP-SAAS-09): the SaaS cut-over plan is the OpeningBalanceLocks of the owner modules.
     # false = leave that port to a stand-in (tests).
     golive:
