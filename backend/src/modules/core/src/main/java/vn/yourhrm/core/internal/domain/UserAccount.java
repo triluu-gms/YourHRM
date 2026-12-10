@@ -126,6 +126,28 @@ public class UserAccount {
         touch(actor, now);
     }
 
+    /** A user prepared before the hire date (pre-hire preview, P-04): exists but cannot sign in yet. */
+    public void invite(UUID actor, Instant now) {
+        this.status = UserStatus.INVITED;
+        touch(actor, now);
+    }
+
+    /** Access ended with the last employment (P-04 step 5): self-service only (payslips, PIT certificate). */
+    public void retireToFormerEmployee(UUID actor, Instant now) {
+        this.status = UserStatus.FORMER_EMPLOYEE;
+        this.accessRevokedAt = now;
+        touch(actor, now);
+    }
+
+    /** The employment (and person) the user's derived self-service scope follows. */
+    public void linkEmployment(UUID employmentId, UUID personId, UUID actor, Instant now) {
+        this.employmentId = employmentId;
+        if (personId != null) {
+            this.personId = personId;
+        }
+        touch(actor, now);
+    }
+
     /** May sign in now: status allows it and the account has not expired. */
     public boolean mayAccess(Instant now) {
         return status.mayAccess() && (expiresAt == null || expiresAt.isAfter(now));

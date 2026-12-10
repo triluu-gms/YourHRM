@@ -41,7 +41,7 @@ class CoreTenantBootstrap implements TenantBootstrap {
     @Override
     public UUID createFirstLegalEntity(FirstLegalEntity le) {
         Attributes a = new Attributes(le.legalNameVi(), le.legalNameEn(), null, le.taxCode(), null, null, null, null,
-                null, null, le.adminUnitCode(), le.addressLine(), null, null, null, null, null, null, null, null);
+                null, null, le.adminUnitCode(), le.addressLine(), null, null, null, null, null, null, null, null, null, null);
         return legalEntities.create(le.code(), LegalEntityStatus.ACTIVE, le.validFrom(), a).id();
     }
 

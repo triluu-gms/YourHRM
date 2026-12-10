@@ -74,6 +74,9 @@ export interface LegalEntityAttributes {
   oaOdRate?: number | null;
   oaOdDecisionRef?: string | null;
   oaOdDecisionDocId?: UUID | null;
+  /** Documents of the legal entity (types LE_REP_SIGNATURE / LE_REP_ID_DOCUMENT), BR-CORE-002. */
+  legalRepSignatureDocId?: UUID | null;
+  legalRepIdDocId?: UUID | null;
 }
 
 /** `LegalEntityService.VersionView`. */

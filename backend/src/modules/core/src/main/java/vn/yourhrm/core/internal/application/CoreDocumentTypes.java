@@ -24,6 +24,9 @@ public class CoreDocumentTypes implements DocumentTypeCatalogue, DocumentOwnerRe
     public static final String EVIDENCE = "EVIDENCE";
     public static final String LE_LETTERHEAD = "LE_LETTERHEAD";
     public static final String LE_SEAL = "LE_SEAL";
+    /** BR-CORE-002: the legal representative's signature image and identity document. */
+    public static final String LE_REP_SIGNATURE = "LE_REP_SIGNATURE";
+    public static final String LE_REP_ID_DOCUMENT = "LE_REP_ID_DOCUMENT";
     public static final String IMPORT_FILE = "IMPORT_FILE";
     public static final String COMPANY_LOGO = "COMPANY_LOGO";
     public static final String LEGAL_ENTITY = "core.legal_entity";
@@ -54,6 +57,16 @@ public class CoreDocumentTypes implements DocumentTypeCatalogue, DocumentOwnerRe
                 new DocumentTypeDefinition(LE_SEAL, "core", LEGAL_ENTITY, "Hình con dấu của pháp nhân",
                         "Legal entity seal image", "RESTRICTED", "COMPANY_RECORDS", CorePermissions.LEGAL_ENTITY_UPDATE,
                         CorePermissions.LEGAL_ENTITY_UPDATE, IMAGES, 2L * 1024 * 1024),
+                new DocumentTypeDefinition(LE_REP_SIGNATURE, "core", LEGAL_ENTITY,
+                        "Chữ ký người đại diện theo pháp luật", "Legal representative's signature", "RESTRICTED",
+                        "COMPANY_RECORDS", CorePermissions.LEGAL_ENTITY_UPDATE, CorePermissions.LEGAL_ENTITY_UPDATE,
+                        IMAGES, 2L * 1024 * 1024),
+                // the file holds P3 identity data: RESTRICTED, read and written by legal-entity editors only
+                new DocumentTypeDefinition(LE_REP_ID_DOCUMENT, "core", LEGAL_ENTITY,
+                        "Giấy tờ tùy thân của người đại diện theo pháp luật",
+                        "Legal representative's identity document", "RESTRICTED", "COMPANY_RECORDS",
+                        CorePermissions.LEGAL_ENTITY_UPDATE, CorePermissions.LEGAL_ENTITY_UPDATE,
+                        Set.of("image/png", "image/jpeg", "application/pdf"), 5L * 1024 * 1024),
                 // PUBLIC: every user of the tenant sees it in the app shell (CompanyGroupService.logo)
                 new DocumentTypeDefinition(COMPANY_LOGO, "core", COMPANY_GROUP, "Logo công ty", "Company logo",
                         "PUBLIC", "COMPANY_RECORDS", CorePermissions.COMPANY_GROUP_VIEW,
