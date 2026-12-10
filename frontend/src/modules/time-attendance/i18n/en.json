@@ -15,6 +15,7 @@
       "unscheduled": "Unscheduled employees",
       "enrolmentMappings": "Enrolment mappings",
       "punchQuarantine": "Unmatched punches",
+      "punchImports": "Punch import batches",
       "timesheets": "Timesheets",
       "employeeTimesheet": "Employee timesheet",
       "leaveGroup": "Leave",

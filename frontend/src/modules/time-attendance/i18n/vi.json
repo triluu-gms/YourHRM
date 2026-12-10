@@ -15,6 +15,7 @@
       "unscheduled": "Nhân viên chưa có lịch",
       "enrolmentMappings": "Mã chấm công nhân viên",
       "punchQuarantine": "Dữ liệu chấm công chưa khớp",
+      "punchImports": "Lô import chấm công",
       "timesheets": "Bảng công",
       "employeeTimesheet": "Bảng công nhân viên",
       "leaveGroup": "Nghỉ phép",

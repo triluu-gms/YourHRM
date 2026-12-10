@@ -14,6 +14,7 @@ import { useApplyTemplate, useCancelDate, useHolidayCalendar, useHolidayDates, u
 import { AssignDrawer, DateDrawer, EditCalendarDrawer, EndAssignmentModal } from './CalendarForms';
 import { DayTypeTag, lunarLabel, ReasonModal, useName } from './helpers';
 import { CALENDARS_NS } from './i18n';
+import { LunarDraftsTab } from './LunarDraftsTab';
 
 /** One holiday calendar: dates per year, template differences (TENANT_COPY) and legal-entity assignments. */
 export function HolidayCalendarDetailPage({ calendarId }: { calendarId: UUID }) {
@@ -60,6 +61,7 @@ export function HolidayCalendarDetailPage({ calendarId }: { calendarId: UUID }) 
               ...(c.source === 'TENANT_COPY'
                 ? [{ key: 'template', label: tc('diff.tab'), children: <TemplateTab calendar={c} /> }]
                 : []),
+              { key: 'lunar', label: tc('lunar.tab'), children: <LunarDraftsTab calendar={c} /> },
               { key: 'assignments', label: tc('assignment.tab'), children: <AssignmentsTab calendar={c} /> },
             ]}
           />

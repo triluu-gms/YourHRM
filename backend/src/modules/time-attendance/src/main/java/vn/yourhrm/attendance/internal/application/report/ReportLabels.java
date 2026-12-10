@@ -64,6 +64,7 @@ final class ReportLabels {
             Map.entry("QUARANTINED_UNKNOWN_DEVICE", new Label("Cách ly: máy chấm công chưa đăng ký",
                     "Quarantined: unknown device")),
             Map.entry("IGNORED", new Label("Đã bỏ qua", "Ignored")),
+            Map.entry("VOIDED", new Label("Thuộc lô import đã hủy", "In a voided import batch")),
             Map.entry("IMPORT", new Label("Import tệp", "File import")),
             // R-04 / R-05
             Map.entry("monthUsed", new Label("Giờ làm thêm trong tháng", "Month overtime hours")),

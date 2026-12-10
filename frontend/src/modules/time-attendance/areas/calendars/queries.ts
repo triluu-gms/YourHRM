@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { UUID } from '@/shared/api';
 import {
   calendarsApi,
+  lunarDraftsApi,
   type ApplyTemplateRequest,
   type AssignRequest,
   type CancelDateRequest,
@@ -9,6 +10,8 @@ import {
   type DateRequest,
   type EndAssignmentRequest,
   type ResolvedHolidaysParams,
+  type LunarDraft,
+  type LunarDraftApplyResult,
   type UpdateCalendarRequest,
 } from './api';
 
@@ -19,6 +22,7 @@ export const calendarKeys = {
   detail: (id: UUID) => ['att', 'calendars', 'detail', id] as const,
   dates: (id: UUID, year: number, includeCancelled: boolean) => ['att', 'calendars', 'detail', id, 'dates', year, includeCancelled] as const,
   diff: (id: UUID, year: number) => ['att', 'calendars', 'detail', id, 'diff', year] as const,
+  lunarDrafts: (id: UUID) => ['att', 'calendars', 'detail', id, 'lunar-drafts'] as const,
   templates: () => ['att', 'calendars', 'templates'] as const,
   templateDates: (id: UUID, year: number) => ['att', 'calendars', 'templates', id, year] as const,
   leAssignments: (le: UUID) => ['att', 'calendars', 'le', le, 'assignments'] as const,
@@ -107,6 +111,30 @@ export function useEndCalendarAssignment(calendarId: UUID) {
   return useMutation({
     mutationFn: ({ assignmentId, body }: { assignmentId: UUID; body: EndAssignmentRequest }) =>
       calendarsApi.endAssignment(calendarId, assignmentId, body),
+    onSuccess: invalidate,
+  });
+}
+
+export const useLunarDrafts = (calendarId: UUID) =>
+  useQuery({ queryKey: calendarKeys.lunarDrafts(calendarId), queryFn: () => lunarDraftsApi.list(calendarId) });
+
+export function useGenerateLunarDraft(calendarId: UUID) {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ year, tetDaysBefore }: { year: number; tetDaysBefore?: number | null }) =>
+      lunarDraftsApi.generate(calendarId, year, tetDaysBefore),
+    onSuccess: invalidate,
+  });
+}
+
+/** Apply or discard; applying adds dates, so the whole calendar cache is refreshed. */
+export function useDecideLunarDraft(calendarId: UUID) {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ draftId, version, note, apply }: { draftId: UUID; version: number; note?: string | null; apply: boolean }): Promise<LunarDraftApplyResult | LunarDraft> =>
+      apply
+        ? lunarDraftsApi.apply(calendarId, draftId, version, note)
+        : lunarDraftsApi.discard(calendarId, draftId, version, note),
     onSuccess: invalidate,
   });
 }

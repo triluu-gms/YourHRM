@@ -274,15 +274,20 @@ public class ReportStore {
                         select p.id, p.work_date_hint, p.punch_at, p.local_ts, p.tz_name, p.source, p.device_id,
                                v.code as device_code, v.name as device_name, p.terminal_code, p.enrol_id, p.direction,
                                p.verify_method, p.import_job_id, p.import_row_no, p.received_at, p.employment_id,
-                               p.legal_entity_id, p.org_unit_id, p.validation_status, p.matched_at
+                               p.legal_entity_id, p.org_unit_id,
+                               case when pv.id is not null then 'VOIDED' else p.validation_status end
+                                 as validation_status, p.matched_at
                           from att.raw_punch p
                           left join att.device v on v.tenant_id = p.tenant_id and v.id = p.device_id
+                          left join att.punch_import_void pv
+                            on pv.tenant_id = p.tenant_id and pv.import_job_id = p.import_job_id
                          where p.tenant_id = :t and p.work_date_hint between :f and :to
+                           and ((cast(:st as text) = 'VOIDED') = (pv.id is not null) or cast(:st as text) is null)
                            and (cast(:le as uuid) is null or coalesce(p.legal_entity_id, v.legal_entity_id) = :le)
                            and (cast(:ou as uuid) is null or p.org_unit_id = :ou)
                            and (cast(:dev as uuid) is null or p.device_id = :dev)
                            and (cast(:e as uuid) is null or p.employment_id = :e)
-                           and (cast(:st as text) is null or p.validation_status = :st
+                           and (cast(:st as text) is null or cast(:st as text) = 'VOIDED' or p.validation_status = :st
                                 or (cast(:st as text) = 'QUARANTINED' and p.validation_status like 'QUARANTINED%'))
                         """ + " and " + f.sql() + " order by p.punch_at, p.id limit :lim offset :off")
                 .param("t", tenant()).param("f", from).param("to", to).param("le", legalEntityId)

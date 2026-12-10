@@ -106,6 +106,7 @@
     "saas": "Hệ thống"
   },
   "job": {
+    "punchBatch": "Xem lô chấm công / hủy lô",
     "title": "Lần nhập {type}",
     "back": "Nhập dữ liệu",
     "summary": "Thông tin",

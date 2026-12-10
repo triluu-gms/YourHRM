@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Alert, Button, Card, Form, Input, Modal, Segmented, Space, Spin, Tabs, Typography } from 'antd';
 import { DownloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
+import { Link } from '@tanstack/react-router';
 import { ApiProblem, type UUID } from '@/shared/api';
 import { ConfirmButton, DataTable, DescriptionList, PageHeader, ProblemAlert, usePaging, useFeedback } from '@/shared/components';
 import { PermissionGate } from '@/shared/auth';
@@ -107,6 +108,14 @@ export function ImportJobPage({ jobId }: { jobId: UUID }) {
               <Button icon={<DownloadOutlined />} onClick={() => void download(() => importsApi.downloadReconciliation(job.id, lang))}>
                 {t('job.reconciliationReport')}
               </Button>
+            ) : null}
+            {job.status === 'COMMITTED' && job.importType.startsWith('ATT_PUNCH_') ? (
+              // T&A owns the batch (void, US-ATT-020); linked by URL only (module boundary), permission code of att.
+              <PermissionGate anyOf="att.punch.view">
+                <Link to="/attendance/punch-imports" search={{ importJobId: job.id }}>
+                  <Button>{t('job.punchBatch')}</Button>
+                </Link>
+              </PermissionGate>
             ) : null}
             <PermissionGate anyOf={P.IMPORT_RUN}>
               {job.status === 'RECONCILED' ? (

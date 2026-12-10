@@ -32,6 +32,7 @@ export const attendanceMenu: MenuEntry[] = [
       { key: 'att-unscheduled', labelKey: 'nav.att.unscheduled', path: '/attendance/unscheduled-employees', permissions: [P.SCHEDULE_ASSIGNMENT_VIEW] },
       { key: 'att-enrolment-mappings', labelKey: 'nav.att.enrolmentMappings', path: '/attendance/enrolment-mappings', permissions: [P.DEVICE_VIEW] },
       { key: 'att-punch-quarantine', labelKey: 'nav.att.punchQuarantine', path: '/attendance/punches/quarantine', permissions: [P.PUNCH_VIEW] },
+      { key: 'att-punch-imports', labelKey: 'nav.att.punchImports', path: '/attendance/punch-imports', permissions: [P.PUNCH_VIEW] },
       { key: 'att-timesheets', labelKey: 'nav.att.timesheets', path: '/attendance/timesheets', permissions: [P.TIMESHEET_VIEW] },
       { key: 'att-employee-timesheet', labelKey: 'nav.att.employeeTimesheet', path: '/attendance/employee-timesheet', permissions: [P.TIMESHEET_VIEW] },
     ],

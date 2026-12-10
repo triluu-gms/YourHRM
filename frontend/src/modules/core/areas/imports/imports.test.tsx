@@ -341,4 +341,16 @@ describe('ImportJobPage', () => {
     expect(screen.queryByRole('button', { name: /Ghi dữ liệu/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Hủy lần nhập/ })).not.toBeInTheDocument();
   });
+
+  it('links a committed punch import to its T&A batch (void) by URL', async () => {
+    server.use(
+      http.get(`${API}/core/imports/jobs/${JOB}`, () =>
+        HttpResponse.json(job({ importType: 'ATT_PUNCH_EXCEL', ownerModule: 'att', status: 'COMMITTED', committedAt: '2026-12-07T03:00:00Z' })),
+      ),
+      http.get(`${API}/core/imports/jobs/${JOB}/rows`, () => HttpResponse.json([])),
+    );
+    renderPage(<ImportJobPage jobId={JOB} />, { path: '/core/imports/x' });
+    const button = await screen.findByRole('button', { name: /Xem lô chấm công/ });
+    expect(button.closest('a')?.getAttribute('href')).toBe(`/attendance/punch-imports?importJobId=${JOB}`);
+  });
 });

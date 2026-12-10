@@ -123,6 +123,7 @@
     }
   },
   "assignment": {
+    "importExcel": "Import from Excel",
     "title": "Employee schedules",
     "subtitle": "Rule-based and manual schedules, planned days and standard days",
     "tab": "Schedules",

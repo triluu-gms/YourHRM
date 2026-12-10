@@ -30,6 +30,12 @@ public final class AttendancePermissions {
     public static final String SCHEDULE_ASSIGNMENT_UPDATE = "att.schedule_assignment.update";
 
     /**
+     * Bulk schedule assignment by Excel through Core's import engine ({@code ATT_SCHEDULE_ASSIGNMENT}, BR-ATT-015,
+     * US-ATT-011): the same effective-dated rules as one manual assignment. Data-scoped per employment.
+     */
+    public static final String SCHEDULE_ASSIGNMENT_IMPORT = "att.schedule_assignment.import";
+
+    /**
      * Device registry (terminal codes found in device-export files) and enrolment mappings, device user id ↔
      * employment (BR-ATT-022). Data-scoped by the device's legal entity / location (mappings: also the employment).
      */
@@ -44,6 +50,13 @@ public final class AttendancePermissions {
 
     /** The quarantine of unmatched punches: re-match after a mapping change, or ignore with a reason (BR-ATT-022). */
     public static final String PUNCH_RESOLVE = "att.punch.resolve";
+
+    /**
+     * Void a wrong punch import batch (BR-ATT-025, US-ATT-020, Q13): its raw punches stay as evidence but leave
+     * processing, and the days are recomputed. Needs a reason; refused while a day lies in a CLOSED / LOCKED period.
+     * Must cover every punch of the batch (a batch with unregistered terminals: tenant-wide only).
+     */
+    public static final String PUNCH_VOID = "att.punch.void";
 
     /** Daily timesheets: the grid, the day detail with its punches and corrections (BR-ATT-032/033, US-ATT-032). */
     public static final String TIMESHEET_VIEW = "att.timesheet.view";
