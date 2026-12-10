@@ -281,17 +281,34 @@ class AssignmentIT extends AssignmentTestSupport {
                 .replace("\"signatoryName\"", "\"endDate\":\"" + longEnd + "\"" + noticeToday + ",\"signatoryName\"");
         postJson(w.hr(), base(w.emp()) + "/changes", longBody)
                 .andExpect(jsonPath("$.code").value("temp-transfer-consent-required"));
-        UUID consent = FIX.document(w.tenant(), "Văn bản đồng ý");
+        // the consent must be a temporary-transfer consent of this employment (BR-PPL-035) ...
+        UUID otherDoc = FIX.document(w.tenant(), "Văn bản khác");
         ADMIN.update("update core.document set owner_entity_id = ?, legal_entity_id = ? where id = ?", w.le(), w.le(),
-                consent);
-        var ok = postJson(w.hr(), base(w.emp()) + "/changes", longBody.replace("\"signatoryName\"",
-                "\"consentDocumentId\":\"" + consent + "\",\"signatoryName\""))
+                otherDoc);
+        postJson(w.hr(), base(w.emp()) + "/changes", withConsent(longBody, otherDoc))
+                .andExpect(jsonPath("$.code").value("invalid-consent-document"));
+        // ... that is not quarantined ...
+        postJson(w.hr(), base(w.emp()) + "/changes", withConsent(longBody, consentDocument(w, "QUARANTINED")))
+                .andExpect(jsonPath("$.code").value("invalid-consent-document"));
+        // ... and that exists
+        postJson(w.hr(), base(w.emp()) + "/changes", withConsent(longBody, UUID.randomUUID()))
+                .andExpect(jsonPath("$.code").value("unknown-consent-document"));
+        // a fresh upload still being scanned is accepted
+        UUID consent = consentDocument(w, "PENDING_SCAN");
+        var ok = postJson(w.hr(), base(w.emp()) + "/changes", withConsent(longBody, consent))
                 .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"));
         UUID request = UUID.fromString(read(ok, "$.requestId"));
         decide(w.approver(), request, "APPROVE");
         mvc.perform(get(base(w.emp())).with(as(w.hr())).param("asOf", start.toString()))
                 .andExpect(jsonPath("$", hasSize(2)))
-                .andExpect(jsonPath("$[?(@.assignmentType=='TEMP_TRANSFER')].validTo").value(longEnd.plusDays(1).toString()));
+                .andExpect(jsonPath("$[?(@.assignmentType=='TEMP_TRANSFER')].validTo").value(longEnd.plusDays(1).toString()))
+                .andExpect(jsonPath("$[?(@.assignmentType=='TEMP_TRANSFER')].consentDocumentId")
+                        .value(consent.toString()));
+        // persisted on the applied version itself, not only in the request payload
+        assertThat(ADMIN.queryForObject("""
+                select consent_document_id from hr.assignment
+                 where tenant_id = ? and employment_id = ? and assignment_type = 'TEMP_TRANSFER'
+                   and superseded_at is null""", UUID.class, w.tenant(), w.emp().employmentId())).isEqualTo(consent);
         // overlapping transfer refused
         postJson(w.hr(), base(w.emp()) + "/changes", change("TEMPORARY_TRANSFER", start.plusDays(7), w.unit2().id(),
                 null).replace("\"signatoryName\"", "\"endDate\":\"" + start.plusDays(9) + "\"" + noticeToday
@@ -309,6 +326,21 @@ class AssignmentIT extends AssignmentTestSupport {
         assertThat(as(w.hr(), () -> jobs.publishDueChanges(after)).temporaryTransfersEnded()).isEqualTo(1);
         assertThat((String) JsonPath.read(events(w.tenant(), "people.TemporaryTransferChanged").get(1), "$.status"))
                 .isEqualTo("ENDED");
+    }
+
+    private static String withConsent(String body, UUID consent) {
+        return body.replace("\"signatoryName\"", "\"consentDocumentId\":\"" + consent + "\",\"signatoryName\"");
+    }
+
+    /** A temporary-transfer consent uploaded for the world's employment, in {@code status}. */
+    private static UUID consentDocument(World w, String status) {
+        UUID id = UUID.randomUUID();
+        ADMIN.update("""
+                insert into core.document (tenant_id, id, owner_module, owner_entity_type, owner_entity_id,
+                       legal_entity_id, document_type_code, title, confidentiality, retention_class, status)
+                values (?, ?, 'hr', 'hr.employment', ?, ?, 'HR_TEMP_TRANSFER_CONSENT', 'Văn bản đồng ý',
+                        'CONFIDENTIAL', 'EMPLOYEE_FILE', ?)""", w.tenant(), id, w.emp().employmentId(), w.le(), status);
+        return id;
     }
 
     @Test

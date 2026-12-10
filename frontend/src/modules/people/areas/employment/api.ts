@@ -218,6 +218,8 @@ export interface AssignmentView {
   supersededBy?: UUID | null;
   correctionReason?: string | null;
   source?: string | null;
+  /** Temporary transfer: the employee's written consent (Core document `HR_TEMP_TRANSFER_CONSENT`, BR-PPL-035). */
+  consentDocumentId?: UUID | null;
 }
 
 /** `AssignmentController.ChangeRequestBody`. */

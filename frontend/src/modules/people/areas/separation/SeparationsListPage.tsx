@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, DatePicker, Form, Input, Select, Space, Typography } from 'antd';
+import { Button, DatePicker, Form, Select, Space, Typography } from 'antd';
 import { CalendarOutlined } from '@ant-design/icons';
 import { Link, useNavigate } from '@tanstack/react-router';
 import type { Dayjs } from 'dayjs';
@@ -8,7 +8,8 @@ import type { UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
 import { DataTable, FormDrawer, PageHeader, useFeedback } from '@/shared/components';
 import { DATE_FORMAT, formatDate } from '@/shared/format';
-import { applyFieldErrors, LegalEntityName, LegalEntitySelect, toIsoDate, UUID_PATTERN } from '../../common';
+import { applyFieldErrors, LegalEntityName, LegalEntitySelect, toIsoDate } from '../../common';
+import { ExpiringContractSelect } from '../contracts/pickers';
 import { PeoplePermissions as P } from '../../permissions';
 import { SEPARATION_STATUSES, type SeparationStatus, type SeparationView } from './api';
 import { NS, SeparationStatusTag, useLabel } from './parts';
@@ -129,7 +130,7 @@ function ContractExpiryDrawer({ open, onClose }: { open: boolean; onClose: () =>
       return;
     }
     try {
-      const res = await run.mutateAsync({ contractId: v.contractId.trim(), noticeDate: toIsoDate(v.noticeDate) });
+      const res = await run.mutateAsync({ contractId: v.contractId, noticeDate: toIsoDate(v.noticeDate) });
       fb.done(t('contractExpiry.created', { name: res.separation.fullName }));
       onClose();
       void navigate({ to: '/people/separations/$separationId', params: { separationId: res.separation.id } });
@@ -142,8 +143,8 @@ function ContractExpiryDrawer({ open, onClose }: { open: boolean; onClose: () =>
     <FormDrawer open={open} onClose={onClose} title={t('contractExpiry.title')} width={440} onSubmit={() => void submit()} submitting={run.isPending} error={run.error}>
       <Typography.Paragraph type="secondary">{t('contractExpiry.hint')}</Typography.Paragraph>
       <Form<ExpiryValues> form={form} layout="vertical">
-        <Form.Item name="contractId" label={t('field.contractId')} rules={[{ required: true }, { pattern: UUID_PATTERN }]}>
-          <Input style={{ fontFamily: 'monospace' }} />
+        <Form.Item name="contractId" label={t('field.contractId')} rules={[{ required: true, message: t('contractExpiry.contractRequired') }]}>
+          <ExpiringContractSelect />
         </Form.Item>
         <Form.Item name="noticeDate" label={t('field.noticeDate')}>
           <DatePicker format={DATE_FORMAT} style={{ width: '100%' }} />

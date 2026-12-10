@@ -47,11 +47,11 @@ public class AssignmentStore {
             tenant_id, id, assignment_key, employment_id, assignment_type, legal_entity_id, paying_legal_entity_id,
             position_id, org_unit_id, job_title_id, grade_id, manager_employment_id, location_id, cost_centre_id,
             cost_split, fte, action_code, reason_code, decision_id, valid_from, valid_to, source, correction_reason,
-            created_by, updated_by""";
+            consent_document_id, created_by, updated_by""";
 
     private static final String VALUES = """
             :t, :id, :key, :emp, :type, :le, :ple, :pos, :ou, :job, :grade, :mgr, :loc, :cc, cast(:split as jsonb),
-            :fte, :action, :reason, :decision, :vf, :vt, :source, :corr, :actor, :actor""";
+            :fte, :action, :reason, :decision, :vf, :vt, :source, :corr, :consent, :actor, :actor""";
 
     private final HrDb db;
     private final HrJson json;
@@ -193,7 +193,7 @@ public class AssignmentStore {
                 rs.getObject("decision_id", UUID.class), rs.getObject("valid_from", LocalDate.class),
                 rs.getObject("valid_to", LocalDate.class), rs.getString("source"),
                 instant(rs, "recorded_at"), instant(rs, "superseded_at"), rs.getObject("superseded_by", UUID.class),
-                rs.getString("correction_reason"));
+                rs.getString("correction_reason"), rs.getObject("consent_document_id", UUID.class));
     }
 
     private static Instant instant(ResultSet rs, String col) throws SQLException {
@@ -236,6 +236,7 @@ public class AssignmentStore {
                 .param("loc", r.locationId()).param("cc", r.costCentreId()).param("split", writeSplit(r.costSplit()))
                 .param("fte", r.fte()).param("action", r.actionCode()).param("reason", r.reasonCode())
                 .param("decision", r.decisionId()).param("vf", r.validFrom()).param("vt", r.validTo())
-                .param("source", r.source()).param("corr", r.correctionReason()).param("actor", ctx.userAccountId());
+                .param("source", r.source()).param("corr", r.correctionReason())
+                .param("consent", r.consentDocumentId()).param("actor", ctx.userAccountId());
     }
 }

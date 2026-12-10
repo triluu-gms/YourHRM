@@ -92,20 +92,42 @@ public class TemporaryTransferPolicy {
                 consentRequired = true;
             }
         }
-        if (consentRequired) {
-            if (consentDocumentId == null) {
-                throw ApiException.unprocessable("temp-transfer-consent-required", "Temporary transfers would total "
-                        + startYearTotal + " working days in the year, more than " + max
-                        + "; the employee's written consent (consentDocumentId) is required",
-                        Map.of("maxWorkingDaysPerYear", max, "workingDaysInYear", startYearTotal));
-            }
-            try {
-                documents.get(consentDocumentId);
-            } catch (ApiException ex) {
-                throw ApiException.unprocessable("unknown-consent-document", "Consent document "
-                        + consentDocumentId + " does not exist or is not visible to you");
-            }
+        if (consentRequired && consentDocumentId == null) {
+            throw ApiException.unprocessable("temp-transfer-consent-required", "Temporary transfers would total "
+                    + startYearTotal + " working days in the year, more than " + max
+                    + "; the employee's written consent (consentDocumentId) is required",
+                    Map.of("maxWorkingDaysPerYear", max, "workingDaysInYear", startYearTotal));
+        }
+        if (consentDocumentId != null) {
+            requireConsentDocument(emp, consentDocumentId);
         }
         return new Check(startYearTotal, max, notice, consentRequired, new WageProtection(keepDays, floor, true));
+    }
+
+    /**
+     * The consent must be a {@link TemporaryTransferDocuments#CONSENT_DOC} uploaded for this employment (so of this
+     * person) that is usable: clean, or a fresh upload still being scanned. Core also checks the caller may see it.
+     */
+    private void requireConsentDocument(Employment emp, UUID consentDocumentId) {
+        Documents.DocumentView d;
+        try {
+            d = documents.get(consentDocumentId);
+        } catch (ApiException ex) {
+            throw ApiException.unprocessable("unknown-consent-document", "Consent document "
+                    + consentDocumentId + " does not exist or is not visible to you");
+        }
+        if (!TemporaryTransferDocuments.CONSENT_DOC.equals(d.documentTypeCode())) {
+            throw ApiException.unprocessable("invalid-consent-document", "Document " + consentDocumentId + " is a "
+                    + d.documentTypeCode() + ", not a " + TemporaryTransferDocuments.CONSENT_DOC,
+                    Map.of("documentTypeCode", String.valueOf(d.documentTypeCode())));
+        }
+        if (!TemporaryTransferDocuments.OWNER.equals(d.ownerEntityType()) || !emp.id().equals(d.ownerEntityId())) {
+            throw ApiException.unprocessable("invalid-consent-document", "Consent document " + consentDocumentId
+                    + " was not uploaded for employment " + emp.employeeNo());
+        }
+        if (!TemporaryTransferDocuments.USABLE_STATUSES.contains(d.status())) {
+            throw ApiException.unprocessable("invalid-consent-document", "Consent document " + consentDocumentId
+                    + " is " + d.status(), Map.of("status", String.valueOf(d.status())));
+        }
     }
 }

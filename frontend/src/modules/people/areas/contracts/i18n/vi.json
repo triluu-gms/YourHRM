@@ -339,5 +339,14 @@
     "missing": "Còn thiếu nội dung bắt buộc: {terms}.",
     "snapshotAt": "Chốt điều khoản lúc",
     "notFrozen": "Chưa chốt (hợp đồng chưa ký)"
+  },
+  "pickers": {
+    "appendixPlaceholder": "Tìm theo số phụ lục hoặc số hợp đồng",
+    "noAppendices": "Quan hệ lao động này chưa có phụ lục",
+    "expiringPlaceholder": "Tìm theo mã nhân viên hoặc số hợp đồng",
+    "noExpiring": "Không có hợp đồng xác định thời hạn nào hết hạn trong vòng một năm",
+    "endsOn": "hết hạn {date}",
+    "daysLeft": "còn {days} ngày",
+    "expiredDaysAgo": "đã hết hạn {days} ngày"
   }
 }

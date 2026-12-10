@@ -1358,6 +1358,7 @@ erDiagram
     uuid manager_employment_id FK
     numeric fte "over 0 to 1"
     uuid decision_id FK
+    uuid consent_document_id "soft core document, TEMP_TRANSFER only, BR-PPL-035"
     date valid_from
     date valid_to
     timestamptz recorded_at
