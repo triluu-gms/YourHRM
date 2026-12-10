@@ -144,7 +144,18 @@ describe('AttendanceCodesPage', () => {
 });
 
 describe('TimesheetsPage', () => {
-  const grid = [day(EMP, '2026-11-20'), day(EMP2, '2026-11-21', { dayStatus: 'PRESENT', exceptions: [], hasBlockingException: false })];
+  const grid = [
+    day(EMP, '2026-11-20'),
+    day(EMP2, '2026-11-21', {
+      dayStatus: 'PRESENT',
+      codes: [
+        { code: 'X', qty: 0.75 },
+        { code: 'R', qty: 0.25, hours: 2 },
+      ],
+      exceptions: [],
+      hasBlockingException: false,
+    }),
+  ];
 
   it('filters the grid and bulk-edits the selected days with a reason', async () => {
     let body: unknown;
@@ -166,6 +177,9 @@ describe('TimesheetsPage', () => {
 
     expect(await screen.findByText('NV0001 – Trần Thị Bình')).toBeInTheDocument();
     expect(screen.getByText('Missing out')).toBeInTheDocument();
+    // hourly leave: the code with its share of the day and its hours
+    expect(screen.getByText('R 0,25 (2h)')).toBeInTheDocument();
+    expect(screen.getByText('X 0,75')).toBeInTheDocument();
     expect(lastQuery?.get('from')).toMatch(/^\d{4}-\d{2}-01$/);
 
     await user.click(screen.getByRole('checkbox', { name: 'Only close-blocking exceptions' }));

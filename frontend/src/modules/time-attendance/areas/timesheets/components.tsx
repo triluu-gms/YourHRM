@@ -102,7 +102,7 @@ export function ExceptionTags({ exceptions }: { exceptions: string[] }) {
 }
 
 /** Code tags coloured with the catalogue colour (when the caller may read the catalogue). */
-export function CodeTags({ codes }: { codes: { code: string; qty?: number | null }[] }) {
+export function CodeTags({ codes }: { codes: { code: string; qty?: number | null; hours?: number | null }[] }) {
   const catalogue = useAttendanceCodes();
   const colours = useMemo(() => new Map((catalogue.data ?? []).map((c) => [c.code, c.colorHex ?? undefined])), [catalogue.data]);
   return (
@@ -110,7 +110,8 @@ export function CodeTags({ codes }: { codes: { code: string; qty?: number | null
       {codes.map((c, i) => (
         <Tag key={`${c.code}-${i}`} color={colours.get(c.code)}>
           {c.code}
-          {c.qty !== null && c.qty !== undefined && c.qty !== 1 ? ` ${fmtNum(c.qty)}` : ''}
+          {c.qty !== null && c.qty !== undefined && c.qty !== 1 ? ` ${fmtNum(c.qty, 4)}` : ''}
+          {c.hours !== null && c.hours !== undefined ? ` (${fmtNum(c.hours)}h)` : ''}
         </Tag>
       ))}
     </Space>

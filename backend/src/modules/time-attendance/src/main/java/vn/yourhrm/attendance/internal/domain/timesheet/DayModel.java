@@ -45,8 +45,25 @@ public final class DayModel {
     public record Code(String code, String kind, boolean countsAsWorked) {
     }
 
-    /** An approved leave of the day: FULL, AM or PM. */
-    public record Leave(Code code, String part) {
+    /** Part of an hourly leave ({@link Leave#from()} - {@link Leave#to()}, local times inside the day's shift). */
+    public static final String HOURS = "HOURS";
+
+    /**
+     * An approved leave of the day: FULL, AM, PM, or {@link #HOURS} from {@code from} to {@code to} (hourly leave,
+     * BR-ATT-061; {@code from} / {@code to} are null otherwise).
+     */
+    public record Leave(Code code, String part, LocalTime from, LocalTime to) {
+
+        public Leave(Code code, String part) {
+            this(code, part, null, null);
+        }
+
+        /** Day leave keeps its former canonical form, so the inputs hash of existing days does not change. */
+        @Override
+        public String toString() {
+            return from == null && to == null ? "Leave[code=" + code + ", part=" + part + "]"
+                    : "Leave[code=" + code + ", part=" + part + ", from=" + from + ", to=" + to + "]";
+        }
     }
 
     /**
@@ -69,7 +86,12 @@ public final class DayModel {
         }
     }
 
-    public record CodeQty(String code, BigDecimal qty) {
+    /** A code of the day and its quantity in days; {@code hours} is set on the code of an hourly leave only. */
+    public record CodeQty(String code, BigDecimal qty, BigDecimal hours) {
+
+        public CodeQty(String code, BigDecimal qty) {
+            this(code, qty, null);
+        }
     }
 
     /** An interval of real time (OT candidate presence handed to the OT stream). */
