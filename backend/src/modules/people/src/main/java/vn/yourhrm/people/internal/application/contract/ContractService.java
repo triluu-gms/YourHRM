@@ -91,10 +91,14 @@ public class ContractService {
     private final RetroFlags retro;
     private final HrJson json;
     private final ContractTermsSnapshot snapshot;
+    /** BR-PPL-051 (decision PPL-Q1): the salary line follows the probation of the signed contract. */
+    private final ProbationPaySync probationPay;
 
     public ContractService(HrDb db, ContractRecords records, ProbationRules probation, PeopleLegalParameters legal,
             Settings settings, Numbering numbering, Documents documents, AuditLog audit, HrOutbox outbox,
-            EmployeeAccess access, BusinessClock clock, RetroFlags retro, HrJson json, ContractTermsSnapshot snapshot) {
+            EmployeeAccess access, BusinessClock clock, RetroFlags retro, HrJson json, ContractTermsSnapshot snapshot,
+            ProbationPaySync probationPay) {
+        this.probationPay = probationPay;
         this.retro = retro;
         this.json = json;
         this.snapshot = snapshot;
@@ -474,7 +478,8 @@ public class ContractService {
     /**
      * Records the paper signature (US-PPL-056, R2-10): the signed scan goes to Core's document service (type
      * {@link ContractDocuments#CONTRACT_DOC}), the contract becomes ACTIVE, and {@code ContractChanged} is published
-     * (RENEWED / CONVERTED when it follows a definite contract, else SIGNED).
+     * (RENEWED / CONVERTED when it follows a definite contract, else SIGNED). A contract with probation then aligns
+     * the salary line with its probation pay and end ({@link ProbationPaySync}, BR-PPL-051).
      */
     @HrTransactional
     public ContractView sign(UUID contractId, LocalDate signDate, String fileName, String mediaType, byte[] scan,
@@ -537,6 +542,9 @@ public class ContractService {
             }
         }
         publish(signed, subtype, false);
+        if (signed.hasProbation()) {
+            probationPay.sync(signed.employmentId());
+        }
         return visible(signed);
     }
 

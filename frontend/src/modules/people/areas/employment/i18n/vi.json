@@ -261,7 +261,19 @@
       "APPLIED": "Đã áp dụng thay đổi lương",
       "SCHEDULED": "Đã duyệt, có hiệu lực vào ngày đã chọn"
     },
-    "approvalHint": "Không sửa lương trực tiếp: mọi thay đổi hay đính chính đều qua phê duyệt và được ban hành bằng quyết định hoặc phụ lục hợp đồng."
+    "approvalHint": "Không sửa lương trực tiếp: mọi thay đổi hay đính chính đều qua phê duyệt và được ban hành bằng quyết định hoặc phụ lục hợp đồng.",
+    "autoOrigin": "Tạo tự động",
+    "originContract": "Hợp đồng {no}",
+    "autoOrigins": {
+      "PROBATION_PAY": {
+        "label": "Theo % thử việc của hợp đồng",
+        "hint": "Hệ thống điều chỉnh % lương thử việc theo hợp đồng đã ký (hợp đồng là nguồn chuẩn)."
+      },
+      "PROBATION_END": {
+        "label": "Tự sinh khi hết thử việc",
+        "hint": "Hệ thống tự tạo phiên bản 100% lương từ ngày sau ngày kết thúc thử việc của hợp đồng."
+      }
+    }
   },
   "salaryList": {
     "title": "Diễn biến lương",

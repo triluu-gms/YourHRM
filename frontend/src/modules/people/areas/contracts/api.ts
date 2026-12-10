@@ -157,6 +157,8 @@ export interface ProbationResultRequest {
   signatoryName?: string | null;
   signatoryTitle?: string | null;
   nextContract?: TermsRequest | null;
+  /** PASS of a probation clause confirmed early: the last probation day; full pay from the next day (BR-PPL-051). */
+  endsOn?: ISODate | null;
 }
 
 /** `ProbationService.Recorded`. */

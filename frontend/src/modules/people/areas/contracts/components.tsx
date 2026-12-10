@@ -664,6 +664,7 @@ export function ProbationDrawer({
         signatoryName: v.signatoryName || null,
         signatoryTitle: v.signatoryTitle || null,
         nextContract: agreement && v.result === 'PASS' && v.nextContract ? termsToRequest(v.nextContract) : null,
+        endsOn: !agreement && v.result === 'PASS' && v.endsOn ? toIsoDate(v.endsOn) : null,
       });
       fb.done(recorded.decisionNo ? t('contracts.decisionIssued', { no: recorded.decisionNo }) : t('contracts.probationRecorded'));
       onClose();
@@ -688,6 +689,11 @@ export function ProbationDrawer({
         <Form.Item name="resultDate" label={t('field.probationResultDate')} extra={contract.probationEndDate ? `${t('field.probationEndDate')}: ${formatDate(contract.probationEndDate)}` : undefined}>
           <DatePicker format={DATE_FORMAT} style={{ width: '100%' }} />
         </Form.Item>
+        {!agreement && result === 'PASS' ? (
+          <Form.Item name="endsOn" label={t('field.probationEndsOn')} extra={t('contracts.probationEndsOnHint')}>
+            <DatePicker format={DATE_FORMAT} style={{ width: '100%' }} />
+          </Form.Item>
+        ) : null}
         <Space.Compact block>
           <Form.Item name="signatoryName" label={t('field.signatoryName')} style={{ width: '50%' }}>
             <Input />

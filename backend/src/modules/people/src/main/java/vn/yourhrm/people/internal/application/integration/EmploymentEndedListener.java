@@ -15,6 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.AuditLog.BusinessAction;
 import vn.yourhrm.people.api.SeparationEvents.EmployeeTerminated;
+import vn.yourhrm.people.internal.application.contract.ProbationPaySync;
 import vn.yourhrm.people.internal.application.employment.InsuranceParticipationService;
 import vn.yourhrm.people.internal.application.employment.PrimaryEmploymentService;
 import vn.yourhrm.people.internal.infra.HrDb;
@@ -32,7 +33,8 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
  *       OUT-37);</li>
  *   <li>the live labour contract (ACTIVE / SUSPENDED, started on or before the termination date) becomes TERMINATED
  *       with its end date cut to the termination date (inclusive, like {@code hr.employment.end_date}); contracts that
- *       would only start after it (renewal drafts, signed future renewals) are CANCELLED.</li>
+ *       would only start after it (renewal drafts, signed future renewals) are CANCELLED, and the salary line is
+ *       re-aligned with the probation of the remaining contracts ({@link ProbationPaySync}).</li>
  * </ol>
  * Steps 1 and 2 run in savepoints: a failing derivation (e.g. a missing legal parameter) never blocks the termination;
  * the daily jobs of the employment stream ({@code closeEndedPrimaries}, {@code rederiveEnded}) catch it up later.
@@ -49,9 +51,11 @@ class EmploymentEndedListener {
     private final InsuranceParticipationService insurance;
     private final AuditLog audit;
     private final TransactionTemplate nested;
+    private final ProbationPaySync probationPay;
 
     EmploymentEndedListener(HrDb db, PrimaryEmploymentService primaries, InsuranceParticipationService insurance,
-            AuditLog audit, @Qualifier(HrDb.TX) PlatformTransactionManager hrTm) {
+            AuditLog audit, @Qualifier(HrDb.TX) PlatformTransactionManager hrTm, ProbationPaySync probationPay) {
+        this.probationPay = probationPay;
         this.db = db;
         this.primaries = primaries;
         this.insurance = insurance;
@@ -100,6 +104,10 @@ class EmploymentEndedListener {
         for (UUID id : cancelled) {
             audit.record(new BusinessAction("CANCEL_CONTRACT", "hr", "contract", id, e.legalEntityId(),
                     Map.of("employmentId", e.employmentId().toString(), "reason", "EMPLOYMENT_TERMINATED")));
+        }
+        if (!cancelled.isEmpty()) {
+            // BR-PPL-051: full pay written for the probation end of a cancelled contract goes back
+            savepoint("Probation pay after contract cancellation", () -> probationPay.sync(e.employmentId()));
         }
     }
 

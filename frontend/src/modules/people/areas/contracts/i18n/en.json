@@ -92,7 +92,8 @@
     "signatoryAuthorisationNo": "Signer's authorisation letter no.",
     "signatoryAuthorisationDate": "Authorisation letter date",
     "signatoryAuthorisationHint": "Fill in when the signer is not the legal entity's legal representative.",
-    "signatoryAuthorisationNoRequired": "Enter the letter number when a letter date is given."
+    "signatoryAuthorisationNoRequired": "Enter the letter number when a letter date is given.",
+    "probationEndsOn": "Probation ended early on"
   },
   "changeKey": {
     "salary": "Salary",
@@ -141,7 +142,8 @@
     "probationNextContract": "Next labour contract",
     "probationNextHint": "On PASS of a probation agreement the labour contract is drafted from these terms.",
     "decisionIssued": "Decision {no} issued",
-    "openEmployee": "Open employee"
+    "openEmployee": "Open employee",
+    "probationEndsOnHint": "Leave empty when the probation runs to its agreed end. When confirmed early, full pay applies from the next day."
   },
   "probationLevel": {
     "ENTERPRISE_MANAGER": "Enterprise manager (≤ 180 days)",

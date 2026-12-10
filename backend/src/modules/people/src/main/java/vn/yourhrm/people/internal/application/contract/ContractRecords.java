@@ -39,7 +39,8 @@ public class ContractRecords {
 
     /**
      * A contract with its employment's legal entity and person. {@code probationEndDate}: last probation day (the end
-     * of a PROBATION agreement, or start + probation days - 1 for a probation clause), null without probation.
+     * of a PROBATION agreement, or start + probation days - 1 for a probation clause, or the day the employer confirmed
+     * the probation early, {@code hr.contract.probation_ended_on}), null without probation.
      * {@code probationLevelCode}: the level whose legal maximum applied. {@code probationResult} / {@code
      * probationResultDate} / {@code probationResultDecisionId}: PASS / FAIL once recorded (US-PPL-049, BR-PPL-052).
      * {@code definiteExceptionCode} / {@code definiteExceptionNote}: the legal exception that allowed a further definite
@@ -91,7 +92,7 @@ public class ContractRecords {
                    c.previous_contract_id, c.definite_exception_code, c.definite_exception_note,
                    c.auto_conversion_due_since, c.source, c.status, c.created_at, c.updated_at, c.version,
                    c.job_title_id, c.probation_pay_pct, c.signatory_authorisation_no,
-                   c.signatory_authorisation_date, c.terms::text as terms, c.terms_snapshot_at
+                   c.signatory_authorisation_date, c.terms::text as terms, c.terms_snapshot_at, c.probation_ended_on
               from hr.contract c
               join hr.employment e on e.tenant_id = c.tenant_id and e.id = c.employment_id
             """;
@@ -149,7 +150,10 @@ public class ContractRecords {
         String type = rs.getString("contract_type_code");
         Integer probationDays = rs.getObject("probation_days", Integer.class);
         LocalDate probationEnd = null;
-        if ("PROBATION".equals(type)) {
+        LocalDate endedEarly = rs.getObject("probation_ended_on", LocalDate.class);
+        if (endedEarly != null) {
+            probationEnd = endedEarly; // confirmed early (BR-PPL-051/052): the probation ended on that day
+        } else if ("PROBATION".equals(type)) {
             probationEnd = end;
         } else if (probationDays != null && probationDays > 0) {
             probationEnd = start.plusDays(probationDays - 1L);

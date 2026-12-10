@@ -261,7 +261,19 @@
       "APPLIED": "Salary change applied",
       "SCHEDULED": "Salary change approved, effective on its date"
     },
-    "approvalHint": "Salary is never edited directly: every change or correction goes through approval and is issued by a decision or a contract appendix."
+    "approvalHint": "Salary is never edited directly: every change or correction goes through approval and is issued by a decision or a contract appendix.",
+    "autoOrigin": "Generated automatically",
+    "originContract": "Contract {no}",
+    "autoOrigins": {
+      "PROBATION_PAY": {
+        "label": "Contract probation %",
+        "hint": "The system aligned the probation pay % with the signed contract (the contract is the source)."
+      },
+      "PROBATION_END": {
+        "label": "Generated at end of probation",
+        "hint": "The system created this 100% pay version from the day after the contract's probation ended."
+      }
+    }
   },
   "salaryList": {
     "title": "Salary records",
