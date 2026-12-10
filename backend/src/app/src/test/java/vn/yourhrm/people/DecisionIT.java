@@ -1,9 +1,11 @@
 package vn.yourhrm.people;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -76,6 +78,86 @@ class DecisionIT extends ContractTestBase {
                 .andExpect(jsonPath("$[0].decisionNo").value("002/2026/QĐ-LE"));
     }
 
+    /** BR-PPL-130 legal basis (review 2026-12-07 Q11): catalogue per type HR can edit, copied and editable per decision. */
+    @Test
+    void theLegalBasisComesFromTheEditableCatalogueAndIsEditableUntilSigned() throws Exception {
+        World w = world("dec-basis");
+        String catalogue = mvc.perform(get("/api/v1/people/decision-legal-bases").with(as(w.hr())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(11))
+                .andExpect(jsonPath("$[?(@.decisionTypeCode == 'TRANSFER')].builtIn").value(true))
+                .andExpect(jsonPath("$[?(@.decisionTypeCode == 'TRANSFER')].verifyLegal").value(true))
+                .andReturn().getResponse().getContentAsString();
+        String transferDefault = JsonPath.<List<String>>read(catalogue,
+                "$[?(@.decisionTypeCode == 'TRANSFER')].legalBasis").getFirst();
+        assertThat(transferDefault).contains("45/2019/QH14").contains("nhu cầu sản xuất");
+
+        // a decision copies the catalogue text of its type
+        String first = issue(w, "TRANSFER", "2026-01-05");
+        assertThat(JsonPath.<String>read(first, "$.legalBasis")).isEqualTo(transferDefault);
+
+        // HR edits the type's text (tenant-wide); a user scoped to one legal entity may not
+        TestUser leAdmin = PPL.userWith(w.tenant(), "LEGAL_ENTITY", List.of(w.le()), PeoplePermissions.DECISION_VIEW,
+                PeoplePermissions.DECISION_UPDATE);
+        mvc.perform(put("/api/v1/people/decision-legal-bases/TRANSFER").with(as(leAdmin))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"legalBasis\":\"Căn cứ X;\"}"))
+                .andExpect(status().isForbidden());
+        String tenantText = "Căn cứ Bộ luật Lao động;\\nCăn cứ Quy chế điều chuyển nội bộ của Công ty;";
+        mvc.perform(put("/api/v1/people/decision-legal-bases/TRANSFER").with(as(w.hr()))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"legalBasis\":\"" + tenantText + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.builtIn").value(false))
+                .andExpect(jsonPath("$.version").value(0));
+        mvc.perform(put("/api/v1/people/decision-legal-bases/TRANSFER").with(as(w.hr()))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"legalBasis\":\"x\",\"version\":7}"))
+                .andExpect(status().isConflict());
+        mvc.perform(put("/api/v1/people/decision-legal-bases/REWARD").with(as(w.hr()))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"legalBasis\":\"x\"}"))
+                .andExpect(jsonPath("$.code").value("invalid-decision-type"));
+        String second = issue(w, "TRANSFER", "2026-02-01");
+        assertThat(JsonPath.<String>read(second, "$.legalBasis")).contains("Quy chế điều chuyển nội bộ");
+        // the first decision keeps the text it was issued with
+        mvc.perform(get("/api/v1/people/decisions/" + id(first)).with(as(w.hr())))
+                .andExpect(jsonPath("$.legalBasis").value(transferDefault));
+
+        // explicit text on issue; per-decision edit until signed
+        String third = postJson(w.hr(), "/api/v1/people/decisions", "{\"employmentId\":\"" + w.emp().employmentId()
+                + "\",\"decisionTypeCode\":\"SALARY_CHANGE\",\"effectiveDate\":\"2026-03-01\","
+                + "\"legalBasis\":\"Căn cứ thỏa thuận riêng;\"}").andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<String>read(third, "$.legalBasis")).isEqualTo("Căn cứ thỏa thuận riêng;");
+        UUID d3 = id(third);
+        mvc.perform(put("/api/v1/people/decisions/" + d3 + "/legal-basis").with(as(w.hr()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"legalBasis\":\"  Căn cứ đã sửa;  \",\"version\":0}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.legalBasis").value("Căn cứ đã sửa;"))
+                .andExpect(jsonPath("$.version").value(1));
+        mvc.perform(put("/api/v1/people/decisions/" + d3 + "/legal-basis").with(as(w.hr()))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"legalBasis\":\"stale\",\"version\":0}"))
+                .andExpect(status().isConflict());
+        mvc.perform(multipart("/api/v1/people/decisions/" + d3 + "/sign")
+                        .file(new MockMultipartFile("file", "qd.pdf", "application/pdf", PDF))
+                        .param("signDate", "2026-02-27").param("version", "1").with(as(w.hr())))
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/v1/people/decisions/" + d3 + "/legal-basis").with(as(w.hr()))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"legalBasis\":\"late\",\"version\":2}"))
+                .andExpect(jsonPath("$.code").value("invalid-status-transition"));
+        // a re-issue keeps the replaced decision's text
+        postJson(w.hr(), "/api/v1/people/decisions/" + d3 + "/reissue", "{\"version\":2}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.legalBasis").value("Căn cứ đã sửa;"));
+
+        // reset to the built-in default
+        mvc.perform(delete("/api/v1/people/decision-legal-bases/TRANSFER").with(as(w.hr())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.builtIn").value(true))
+                .andExpect(jsonPath("$.legalBasis").value(transferDefault));
+        // the catalogue is per tenant
+        World x = world("dec-basis-x");
+        mvc.perform(get("/api/v1/people/decision-legal-bases").with(as(x.hr())))
+                .andExpect(jsonPath("$[?(@.decisionTypeCode == 'TRANSFER')].builtIn").value(true));
+    }
+
     @Test
     void decisionsFollowTheEmployeesScope() throws Exception {
         World w = world("dec-scope");
@@ -116,6 +198,7 @@ class DecisionIT extends ContractTestBase {
                 <html><body><h1>{{decision.type_vi}} số {{decision.no}}</h1><p>{{decision.type_en}}</p>
                 <p>Ông/bà {{employee.full_name}} ({{employee.no}}), hợp đồng {{contract.no}}</p>
                 <p>Lý do: {{suspension.reason_vi}} / {{suspension.reason_en}}, từ {{suspension.from}} đến {{suspension.to}}</p>
+                <p style="white-space: pre-line">{{decision.legal_basis}}</p>
                 <p>{{signatory.title}} {{signatory.name}}</p></body></html>""";
         String uploaded = mvc.perform(multipart("/api/v1/core/document-templates/" + template + "/versions")
                         .file(new MockMultipartFile("file", "qd.html", "text/html", html.getBytes(StandardCharsets.UTF_8)))
@@ -138,6 +221,7 @@ class DecisionIT extends ContractTestBase {
             String text = new PDFTextStripper().getText(d).replaceAll("\\R", "");
             assertThat(text).contains("Quyết định tạm hoãn thực hiện hợp đồng lao động").contains("001/2025/QĐ-LE")
                     .contains("Nguyễn An").contains("Thực hiện nghĩa vụ quân sự").contains("01/06/2025")
+                    .contains("Căn cứ Bộ luật Lao động số 45/2019/QH14").contains("lý do tạm hoãn")
                     .contains("31/05/2027").contains("001/2025/HĐLĐ-LE");
         }
     }

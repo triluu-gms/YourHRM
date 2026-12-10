@@ -187,6 +187,23 @@
     "cancelled": "Suspension cancelled",
     "overdue": "Return overdue"
   },
+  "legalBasis": {
+    "label": "Legal basis",
+    "hint": "One basis per line, printed on the decision in this order. Editable until the decision is signed.",
+    "edit": "Edit legal basis",
+    "editTitle": "Legal basis of decision {{no}}",
+    "editTypeTitle": "Default legal basis: {{type}}",
+    "saved": "Legal basis saved",
+    "required": "Enter the legal basis",
+    "catalogueTitle": "Legal basis by decision type",
+    "catalogueSubtitle": "The default text copied onto every new decision of the type; edit a single decision on its detail page.",
+    "verifyLegalNotice": "The system's default texts are generic samples only [verify-legal]: HR / legal must review them and add the specific basis (articles, implementing decrees, internal regulations) before decisions are printed.",
+    "builtIn": "Generic sample, needs legal review",
+    "tenant": "Customised for the company",
+    "reset": "Back to default",
+    "confirmReset": "Drop the customised text and use the generic sample again?",
+    "resetDone": "Generic sample restored"
+  },
   "decisions": {
     "title": "Decisions",
     "create": "Issue decision",

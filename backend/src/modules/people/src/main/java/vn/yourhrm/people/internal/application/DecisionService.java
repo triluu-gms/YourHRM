@@ -33,22 +33,34 @@ public class DecisionService {
     public static final Set<String> TYPES = Set.of("HIRE", "PROBATION_RESULT", "TRANSFER", "PROMOTION", "DEMOTION",
             "TEMPORARY_TRANSFER", "JOB_CHANGE", "SALARY_CHANGE", "CONTRACT_SUSPENSION", "TERMINATION", "RETIREMENT");
 
-    /** What a change flow issues. {@code employmentId} is null only for collective decisions. */
+    /**
+     * What a change flow issues. {@code employmentId} is null only for collective decisions. {@code legalBasis}: the
+     * legal basis lines (căn cứ pháp lý, BR-PPL-130); blank = the catalogue text of the type ({@link DecisionLegalBasis}).
+     */
     public record Issue(UUID legalEntityId, String decisionTypeCode, UUID employmentId, LocalDate effectiveDate,
-            String signatoryName, String signatoryTitle, UUID workflowInstanceId) {
+            String signatoryName, String signatoryTitle, UUID workflowInstanceId, String legalBasis) {
+
+        /** A change flow's decision: the legal basis comes from the catalogue of its type. */
+        public Issue(UUID legalEntityId, String decisionTypeCode, UUID employmentId, LocalDate effectiveDate,
+                String signatoryName, String signatoryTitle, UUID workflowInstanceId) {
+            this(legalEntityId, decisionTypeCode, employmentId, effectiveDate, signatoryName, signatoryTitle,
+                    workflowInstanceId, null);
+        }
     }
 
     public record Decision(UUID id, UUID legalEntityId, String decisionNo, String decisionTypeCode, UUID employmentId,
             LocalDate effectiveDate, LocalDate signDate, String signatoryName, String signatoryTitle, UUID documentId,
-            UUID workflowInstanceId, String status, int version) {
+            UUID workflowInstanceId, String status, int version, String legalBasis) {
     }
 
     private final HrDb db;
     private final Numbering numbering;
+    private final DecisionLegalBasis legalBasis;
 
-    public DecisionService(HrDb db, Numbering numbering) {
+    public DecisionService(HrDb db, Numbering numbering, DecisionLegalBasis legalBasis) {
         this.db = db;
         this.numbering = numbering;
+        this.legalBasis = legalBasis;
     }
 
     /** Issues an APPROVED decision with the next number of the legal entity's series. */
@@ -66,17 +78,21 @@ public class DecisionService {
             throw ApiException.unprocessable("numbering-not-configured", "Number series " + SEQUENCE
                     + " is not configured for this legal entity: " + ex.getMessage(), Map.of("sequence", SEQUENCE));
         }
+        String basis = DecisionLegalBasis.normalise(issue.legalBasis());
+        if (basis == null) {
+            basis = legalBasis.textFor(issue.decisionTypeCode());
+        }
         UUID id = Ids.newId();
         db.jdbc().sql("""
                         insert into hr.decision (tenant_id, id, legal_entity_id, decision_no, decision_type_code,
                                employment_id, effective_date, signatory_name, signatory_title, workflow_instance_id,
-                               status, created_by, updated_by)
-                        values (:t, :id, :le, :no, :type, :emp, :eff, :sn, :st, :wf, 'APPROVED', :actor, :actor)""")
+                               legal_basis, status, created_by, updated_by)
+                        values (:t, :id, :le, :no, :type, :emp, :eff, :sn, :st, :wf, :lb, 'APPROVED', :actor, :actor)""")
                 .param("t", ctx.tenantId()).param("id", id).param("le", issue.legalEntityId()).param("no", number)
                 .param("type", issue.decisionTypeCode()).param("emp", issue.employmentId())
                 .param("eff", issue.effectiveDate()).param("sn", issue.signatoryName())
                 .param("st", issue.signatoryTitle()).param("wf", issue.workflowInstanceId())
-                .param("actor", ctx.userAccountId())
+                .param("lb", basis).param("actor", ctx.userAccountId())
                 .update();
         return find(id).orElseThrow();
     }
@@ -127,6 +143,23 @@ public class DecisionService {
         return afterTransition(id, updated, "APPROVED");
     }
 
+    /**
+     * Replaces the legal basis printed on a decision (BR-PPL-130) until it is signed: after that the signed paper is
+     * the record. Blank clears it.
+     */
+    @HrTransactional
+    public Decision updateLegalBasis(UUID id, String text, int expectedVersion) {
+        int updated = db.jdbc().sql("""
+                        update hr.decision set legal_basis = :lb, version = version + 1, updated_by = :actor,
+                               updated_at = now()
+                         where tenant_id = :t and id = :id and version = :v
+                           and status in ('DRAFT','PENDING_APPROVAL','APPROVED')""")
+                .param("lb", DecisionLegalBasis.normalise(text)).param("actor", TenantContext.current().userAccountId())
+                .param("t", TenantContext.current().tenantId()).param("id", id).param("v", expectedVersion)
+                .update();
+        return afterTransition(id, updated, "DRAFT, PENDING_APPROVAL or APPROVED");
+    }
+
     /** Cancels a decision; it keeps its number. The caller reverts or re-issues the change it carried. */
     @HrTransactional
     public Decision cancel(UUID id, int expectedVersion) {
@@ -149,7 +182,8 @@ public class DecisionService {
                         rs.getObject("employment_id", UUID.class), rs.getObject("effective_date", LocalDate.class),
                         rs.getObject("sign_date", LocalDate.class), rs.getString("signatory_name"),
                         rs.getString("signatory_title"), rs.getObject("document_id", UUID.class),
-                        rs.getObject("workflow_instance_id", UUID.class), rs.getString("status"), rs.getInt("version")))
+                        rs.getObject("workflow_instance_id", UUID.class), rs.getString("status"), rs.getInt("version"),
+                        rs.getString("legal_basis")))
                 .optional();
     }
 

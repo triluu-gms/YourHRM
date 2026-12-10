@@ -187,6 +187,23 @@
     "cancelled": "Đã hủy tạm hoãn",
     "overdue": "Quá hạn trở lại"
   },
+  "legalBasis": {
+    "label": "Căn cứ pháp lý",
+    "hint": "Mỗi căn cứ một dòng, in vào quyết định theo đúng thứ tự. Sửa được cho đến khi quyết định được ký.",
+    "edit": "Sửa căn cứ",
+    "editTitle": "Căn cứ pháp lý của quyết định {{no}}",
+    "editTypeTitle": "Căn cứ mặc định: {{type}}",
+    "saved": "Đã lưu căn cứ pháp lý",
+    "required": "Nhập căn cứ pháp lý",
+    "catalogueTitle": "Căn cứ pháp lý theo loại quyết định",
+    "catalogueSubtitle": "Văn bản mặc định chép vào mỗi quyết định mới của loại đó; sửa riêng từng quyết định trên trang chi tiết.",
+    "verifyLegalNotice": "Văn bản mặc định của hệ thống chỉ là mẫu chung [cần rà soát pháp lý]: bộ phận Nhân sự / pháp chế cần kiểm tra và bổ sung căn cứ cụ thể (điều, khoản, văn bản hướng dẫn, quy chế nội bộ) trước khi in quyết định.",
+    "builtIn": "Mẫu chung, cần rà soát pháp lý",
+    "tenant": "Đã chỉnh cho công ty",
+    "reset": "Về mặc định",
+    "confirmReset": "Bỏ văn bản đã chỉnh và dùng lại mẫu chung?",
+    "resetDone": "Đã dùng lại mẫu chung"
+  },
   "decisions": {
     "title": "Quyết định",
     "create": "Ban hành quyết định",

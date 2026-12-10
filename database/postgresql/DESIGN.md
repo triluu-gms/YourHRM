@@ -3383,6 +3383,7 @@ erDiagram
   * DB đã nạp `ddl/` bằng psql được baseline ở version 1 bằng `-PbaselineExisting`.
   * Integration test dựng DB bằng chính runner. `SchemaMigrationIT` so catalog của DB nạp bằng psql rồi nâng cấp với DB dựng bằng Flyway.
   * Migration đầu tiên: `hr/V202612071200` (`hr.contract.job_title_id`, `probation_pay_pct`, bản nháp "v0.8").
+  * `hr/V202612191130`: căn cứ pháp lý của quyết định (BR-PPL-130, Q11 của đợt rà soát 2026-12-07): `hr.decision.legal_basis` và danh mục theo loại quyết định `hr.decision_legal_basis_template` (một dòng / tenant / loại; không có dòng = mẫu chung trong ứng dụng, `[verify-legal]`).
   * **Chưa làm:** CI (squawk, nâng cấp từ bản release trước), kiểm tra version khi app khởi động (US-TECH-027).
 * Kiểm thử: Testcontainers PostgreSQL 16 chạy mọi migration từ đầu, cộng với nâng cấp từ snapshot của bản release gần nhất. **Bộ test RLS** tạo hai tenant và khẳng định rằng mỗi app role thấy 0 dòng chéo tenant trên mọi bảng (NFR-CORE-001). Một kiểm tra catalogue làm build thất bại khi bất kỳ bảng nào trong schema module thiếu `tenant_id` + RLS (trừ khi nằm trong allow-list). **Guard grant X-02** `sys.cross_schema_grant_violations()` phải trả về 0 dòng sau mỗi lần chạy migration (§2.3).
 

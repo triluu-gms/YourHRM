@@ -120,6 +120,11 @@ describe('LabourBookPage', () => {
           fullName: 'Nguyễn Văn An',
           nationalId: '••••1234',
           siParticipating: true,
+          salary: { payBasis: 'NET', salaryKind: 'MONTHLY', baseAmount: 20000000, currencyCode: 'VND', validFrom: '2025-07-01' },
+          salaryHistory: [
+            { payBasis: 'GROSS', salaryKind: 'MONTHLY', baseAmount: 18000000, currencyCode: 'VND', validFrom: '2024-01-01' },
+            { payBasis: 'NET', salaryKind: 'MONTHLY', baseAmount: 20000000, currencyCode: 'VND', validFrom: '2025-07-01' },
+          ],
         },
       ],
     };
@@ -132,6 +137,10 @@ describe('LabourBookPage', () => {
     expect(await screen.findByText('Nguyễn Văn An')).toBeInTheDocument();
     expect(screen.getByText('••••1234')).toBeInTheDocument();
     expect(screen.getByText(/Identifiers are masked/)).toBeInTheDocument();
+    // the statutory pay form, not GROSS/NET, and the salary history (BR-PPL-140)
+    expect(screen.getByText('Time-based')).toBeInTheDocument();
+    expect(screen.queryByText('NET')).not.toBeInTheDocument();
+    expect(screen.getByText(/01\/01\/2024/)).toBeInTheDocument();
   });
 });
 

@@ -179,6 +179,8 @@ export interface LabourBookSalary {
   baseAmount?: number | null;
   currencyCode?: string | null;
   validFrom?: ISODate | null;
+  /** Statutory pay form (Vietnamese text, from `salaryKind`); GROSS/NET is `payBasis`, not the pay form. */
+  payForm?: string | null;
 }
 
 /** `LabourBookService.Entry` (national id masked on screen). */
@@ -213,6 +215,8 @@ export interface LabourBookEntry {
   terminationDate?: ISODate | null;
   separationType?: string | null;
   legalGroundCode?: string | null;
+  /** Salary history (diễn biến lương) up to the book date, oldest first; empty without the compensation view. */
+  salaryHistory?: LabourBookSalary[] | null;
 }
 
 /** `LabourBookService.Book`. */
@@ -223,6 +227,7 @@ export interface LabourBook {
   salaryColumns: number;
   entries: LabourBookEntry[];
   notes?: string[] | null;
+  legalEntityName?: string | null;
 }
 
 export const labourBookApi = {

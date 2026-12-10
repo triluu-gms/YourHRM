@@ -244,24 +244,40 @@ export interface DecisionView {
   workflowInstanceId?: UUID | null;
   status: DecisionStatus;
   version: number;
+  /** Legal basis lines (căn cứ pháp lý, BR-PPL-130), one per line; editable until SIGNED. */
+  legalBasis?: string | null;
 }
 
-/** `DecisionController.IssueRequest`. */
+/** `DecisionController.IssueRequest`. `legalBasis` blank = the catalogue text of the type. */
 export interface IssueDecisionRequest {
   employmentId: UUID;
   decisionTypeCode: DecisionType;
   effectiveDate: ISODate;
   signatoryName?: string | null;
   signatoryTitle?: string | null;
+  legalBasis?: string | null;
 }
 
-/** `DecisionController.ReissueRequest`. */
+/** `DecisionController.ReissueRequest`. `legalBasis` null keeps the replaced decision's text. */
 export interface ReissueDecisionRequest {
   effectiveDate?: ISODate | null;
   signatoryName?: string | null;
   signatoryTitle?: string | null;
   version: number;
+  legalBasis?: string | null;
 }
+
+/** `DecisionLegalBasis.Entry`: `builtIn` = no tenant text, the generic default applies (`verifyLegal`). */
+export interface DecisionLegalBasisEntry {
+  decisionTypeCode: DecisionType;
+  legalBasis?: string | null;
+  builtIn: boolean;
+  verifyLegal: boolean;
+  version?: number | null;
+}
+
+/** Longest legal basis text (`DecisionLegalBasis.MAX_LENGTH`). */
+export const LEGAL_BASIS_MAX = 4000;
 
 /** Minimal `SeparationService.SeparationResult` (the separation area owns the full type). */
 export interface SeparationResultLite {
@@ -341,6 +357,16 @@ export const decisionsApi = {
   cancel: (decisionId: UUID, version: number) => http.post<DecisionView>(`/people/decisions/${decisionId}/cancel`, { version }),
   reissue: (decisionId: UUID, body: ReissueDecisionRequest) =>
     http.post<DecisionView>(`/people/decisions/${decisionId}/reissue`, body),
+  updateLegalBasis: (decisionId: UUID, legalBasis: string | null, version: number) =>
+    http.put<DecisionView>(`/people/decisions/${decisionId}/legal-basis`, { legalBasis, version }),
+};
+
+/** Legal basis catalogue per decision type (BR-PPL-130, review Q11): tenant text or the generic default. */
+export const decisionLegalBasesApi = {
+  list: () => http.get<DecisionLegalBasisEntry[]>('/people/decision-legal-bases'),
+  save: (type: DecisionType, legalBasis: string, version?: number | null) =>
+    http.put<DecisionLegalBasisEntry>(`/people/decision-legal-bases/${type}`, { legalBasis, version: version ?? null }),
+  reset: (type: DecisionType) => http.delete<DecisionLegalBasisEntry>(`/people/decision-legal-bases/${type}`),
 };
 
 /** Core document service: signed download URL (the document's owner permission is checked by Core). */
