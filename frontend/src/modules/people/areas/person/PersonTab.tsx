@@ -22,6 +22,7 @@ import {
   type ProfileTabProps,
 } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
+import { ConsentLink } from '../compliance/ConsentLink';
 import {
   CLEARABLE_FIELDS,
   CodeLists,
@@ -369,7 +370,7 @@ function IdentifiersDrawer({ open, person, onClose }: { open: boolean; person: P
         <Form.Item name="ethnicityCode" label={t('person.ethnicity')}>
           <CodeValueSelect list={CodeLists.ETHNICITY} />
         </Form.Item>
-        <Form.Item name="religionCode" label={t('person.religion')}>
+        <Form.Item name="religionCode" label={t('person.religion')} extra={<ConsentLink personId={person.id} />}>
           <CodeValueSelect list={CodeLists.RELIGION} />
         </Form.Item>
         <Form.Item name="clear" label={t('person.clear')}>

@@ -128,6 +128,36 @@ describe('ConsentPage', () => {
     await waitFor(() => expect(body).toEqual({ version: 3 }));
   });
 
+  it('opens on the person HR came from and records a paper consent for a People purpose', async () => {
+    let body: unknown;
+    const religion = {
+      purposeCode: 'hr.religion',
+      nameVi: 'Ghi nhận tôn giáo',
+      nameEn: 'Recording religion',
+      notice: { ...draft, purposeCode: 'hr.religion', status: 'PUBLISHED', versionNo: 1 },
+      consented: false,
+      reconsentRequired: false,
+      current: null,
+    };
+    server.use(
+      http.get(`${PRIV}/consent-purposes`, () => HttpResponse.json([purpose])),
+      http.get(`${PRIV}/consents/subjects/PERSON/${PERSON}`, () => HttpResponse.json([religion])),
+      http.get(`${PRIV}/consents/subjects/PERSON/${PERSON}/history`, () => HttpResponse.json([])),
+      http.post(`${PRIV}/consents`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({});
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage(<ConsentPage initialPersonId={PERSON} />);
+    expect(await screen.findByText('Recording religion')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Record consent' }));
+    await user.click(await screen.findByRole('button', { name: 'Confirm' }));
+    await waitFor(() =>
+      expect(body).toEqual({ subjectType: 'PERSON', subjectId: PERSON, purposeCode: 'hr.religion', noticeVersion: 1, channel: 'PAPER' }),
+    );
+  });
+
   it('hides purpose and notice changes without the permission', async () => {
     server.use(
       http.get(`${API}/core/me`, () => HttpResponse.json(meSaas(P.PRIVACY_VIEW))),

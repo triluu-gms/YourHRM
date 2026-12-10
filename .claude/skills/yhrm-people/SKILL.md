@@ -232,7 +232,7 @@ See **references/integration.md** for the full IN/OUT table. Essentials:
   - The cross-LE OT cap is P2 (R2-08).
 
 ## 9. Open questions, risks, pending items
-- **Q7 / GAP-059:** are collaborator/service contracts an Employment or a separate payee? The backlog assumes Employment. Payroll has `casual_payee`.
+- **Q7 / GAP-059:** collaborator/service contracts are an **Employment** (`worker_category_code = COLLABORATOR`, contract type `SERVICE`), default proposal applied as decision-log §16 Q10-b (awaiting PO confirmation). Payroll's `casual_payee` stays for payees without an employment. Billable or not (SaaS Q4) is still open.
 - **Q4:** monthly KPI score for KPI-linked pay in the MVP? It would make BR-PPL-093 M.
 - **Q8:** is the national e-labour-contract platform mandatory in 2026? **Q9:** retention periods. **Q10:** can recruitment consent be reused?
 - **R3-03 [verify-legal]:** the HI rule (FIRST_CONTRACT vs HIGHEST_SALARY). US-PPL-023 is 13 SP and `[high-uncertainty]`. Keep it a parameter.
@@ -255,7 +255,7 @@ See **references/integration.md** for the full IN/OUT table. Essentials:
 ## 10. Known conflicts in the sources (report them, don't silently pick)
 1. **Primary employment purpose.** Stale text says `SOCIAL_INSURANCE` is also a purpose: BRD §3 P2 step 3, A5, OUT-01 payload; mvp-scope §9.2 BR-PPL-004 title/reason; gap §3 GAP-031 resolution; backlog US-PPL-022 AC; the DDL v0.3 header. The DDL CHECK, DESIGN §7.3, BR-PPL-004 (changed 2026-10-21) and catalogue v1.2 all say **`PIT_FAMILY_DEDUCTION` only**, with insurance in `hr.insurance_participation`. Follow the DDL/DESIGN.
 2. **Duplicate entity row.** BRD §6 lists `hr.insurance_participation` twice (BHXH/… vs SI/HI/UI/OA_OD labels). The DDL uses `SI`/`HI`/`UI`/`OA_OD`.
-3. **Employment status.** BR-PPL-003 and US-PPL-017 have a `Notice` state. The DDL CHECK has no `NOTICE` (PRE_HIRE/ACTIVE/SUSPENDED/TERMINATED/CANCELLED). Notice is currently only derivable from `hr.separation` status APPROVED/SCHEDULED. Raise this before coding the state machine.
+3. **Employment status.** BR-PPL-003 and US-PPL-017 have a `Notice` state. The DDL CHECK has no `NOTICE` (PRE_HIRE/ACTIVE/SUSPENDED/TERMINATED/CANCELLED). Resolved by default proposal (decision-log §16 Q10-a): NOTICE is **derived**, never stored — `noticeState` = NOTICE while a `hr.separation` is APPROVED/SCHEDULED (SEPARATION_REQUESTED while SUBMITTED). No status migration.
 4. **Event names.** BRD OUT-05/06/08/09/11 use Started/Ended/Signed/… names. Catalogue §6 uses `SecondmentChanged`, `TemporaryTransferChanged`, `ContractChanged{subtype}` and `ProbationCompleted`. The catalogue is canonical (X-06); GAP-020 is still open.
 5. **Hire matching.** BRD §3 P1 step 2 calls rehire/concurrent "(P2)", but R2-16 / mvp-scope put concurrent employment in P1. Only BR-PPL-005 (rehire history and seniority choice) is P2.
 6. **`rec.CandidateHired` payload.** IN-11 lists personal data and bank account. D7 says the payload is minimal and P3 is fetched via the Recruitment API by `hire_id` (Phase 2). Follow D7.

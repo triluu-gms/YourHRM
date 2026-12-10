@@ -25,18 +25,23 @@ import { PRIVACY_NS } from './i18n';
 
 const CONSENT_COLOURS: Record<string, string> = { GIVEN: 'green', WITHDRAWN: 'red', EXPIRED: 'default' };
 
-/** Consent purposes and versioned notices (US-SAAS-040), the consent register and consents per person (US-SAAS-041). */
-export function ConsentPage() {
+/**
+ * Consent purposes and versioned notices (US-SAAS-040), the consent register and consents per person (US-SAAS-041).
+ * `initialPersonId` (route `?person=`) opens the per-person tab on that person: HR comes here from the People profile
+ * to record or withdraw a consent given on paper (BR-PPL-151).
+ */
+export function ConsentPage({ initialPersonId }: { initialPersonId?: UUID } = {}) {
   const { t } = useTranslation(PRIVACY_NS);
   return (
     <div>
       <PageHeader title={t('consent.title')} subTitle={t('consent.subTitle')} />
       <Tabs
         destroyOnHidden
+        defaultActiveKey={initialPersonId ? 'person' : 'purposes'}
         items={[
           { key: 'purposes', label: t('consent.tabPurposes'), children: <PurposesTab /> },
           { key: 'register', label: t('consent.tabRegister'), children: <RegisterTab /> },
-          { key: 'person', label: t('consent.tabPerson'), children: <PersonTab /> },
+          { key: 'person', label: t('consent.tabPerson'), children: <PersonTab initialPersonId={initialPersonId} /> },
         ]}
       />
     </div>
@@ -370,11 +375,11 @@ function RegisterTab() {
 
 // ------------------------------------------------------------------------------------------------ per person
 
-function PersonTab() {
+function PersonTab({ initialPersonId }: { initialPersonId?: UUID }) {
   const { t } = useTranslation(PRIVACY_NS);
   const name = useBilingual();
   const feedback = useFeedback();
-  const [personId, setPersonId] = useState<UUID | undefined>();
+  const [personId, setPersonId] = useState<UUID | undefined>(initialPersonId);
   const [channel, setChannel] = useState<string>('PAPER');
   const consents = useSubjectConsents('PERSON', personId);
   const history = useConsentHistory('PERSON', personId);

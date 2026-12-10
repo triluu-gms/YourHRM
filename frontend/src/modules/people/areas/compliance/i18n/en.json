@@ -91,6 +91,7 @@
     "derived": "Derived",
     "sensitive": "Sensitive",
     "consentHint": "Political membership is recorded only with the person's consent.",
+    "manageConsent": "Record / withdraw consent",
     "cancel": "Cancel status",
     "cancelConfirm": "Cancel this status?",
     "cancelled": "Status cancelled",

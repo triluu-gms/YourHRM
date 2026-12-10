@@ -11,20 +11,20 @@ Payload rule (D7, conventions): never put P3 in a payload. For example, `BankAcc
 ## Published (OUT)
 | OUT | Canonical event (gap §6) | BRD name if different | Consumers | Phase note |
 |---|---|---|---|---|
-| OUT-01 | `people.EmployeeHired` (hire_type NEW/REHIRE/CONCURRENT, preview flag) | — | Core, T&A, Payroll, Rec, SaaS | P1. Preview on approval, final on hire date. Core provisions the user from it. |
+| OUT-01 | `people.EmployeeHired` (hire_type NEW/REHIRE/CONCURRENT, preview flag; **v2: `nationalityCode`**) | — | Core, T&A, Payroll, Rec, SaaS | P1. Preview on approval, final on hire date. Core provisions the user from it. Q12 (decision-log §16): T&A keys foreign-worker holidays (ATT-005) on `nationalityCode`; later changes come in `PersonalDataChanged`. |
 | OUT-02 | `people.HireCancelled` | — | Core, T&A, Payroll, Rec | P1 |
 | OUT-03 | Read API: person/employment/assignment/contract summary/salary summary as of a date and as known | — | all | P1 (US-PPL-081). Salary requires `compensation`. |
 | OUT-04 | `people.AssignmentChanged` (carries the reporting line / manager) | — | Core, T&A, Payroll, Rec | P1. Invalidates Core's authz cache. |
 | OUT-05 | `people.SecondmentChanged` | `SecondmentStarted/Ended` | Payroll, T&A, Core | P2 (BR-PPL-034) |
 | OUT-06 | `people.TemporaryTransferChanged` | `TemporaryTransferStarted/Ended` | Payroll, T&A | P1 (BR-PPL-035) |
 | OUT-07 | `people.SalaryChanged` (record id + version, GROSS/NET, agreed net, net scope, base, SI salary, allowances, probation %, retro, decision/appendix no.) | — | Payroll | P1. Payroll freezes the version per run (BR-PAY-072). |
-| OUT-08, OUT-11 | `people.ContractChanged` subtype SIGNED/RENEWED/CONVERTED/APPENDIX/SUSPENDED/RESUMED | `ContractSigned/Renewed/Converted/AppendixSigned`, `ContractSuspended/Resumed` | Payroll, T&A, Core | P1. The appendix part is P1 (BR-PPL-055). |
+| OUT-08, OUT-11 | `people.ContractChanged` subtype SIGNED/RENEWED/CONVERTED/APPENDIX/SUSPENDED/RESUMED | `ContractSigned/Renewed/Converted/AppendixSigned`, `ContractSuspended/Resumed` | Payroll, T&A, Core | P1. The appendix part is P1 (BR-PPL-055). **v2:** SUSPENDED/RESUMED carry `suspensionId`, `suspendedFrom` and `suspendedUntil` (both inclusive; SUSPENDED = planned end, null = open; RESUMED = recorded last suspended day, `effectiveDate` = return date) so T&A can mark Suspended days (ATT-039, Q12). Suspended days do not count toward annual-leave service [verify-legal]. |
 | OUT-09 | `people.ProbationCompleted` (PASS/FAIL) | also `ProbationStarted` | Payroll, T&A, Rec | P1 (BR-PPL-052) |
 | OUT-10 | `ContractExpiring` (not in the catalogue) | — | Core notifications, Rec | P1 (BR-PPL-054) |
 | OUT-12 | `people.TerminationScheduled` (LWD, termination date, legal ground, notice shortfall, protected flag, `access_revocation_date`) | — | Core, T&A, Payroll, Rec | P1. Starts Payroll's `FinalSettlementProcess` (ADR-0019). |
 | OUT-13 | `people.EmployeeTerminated` (+ final-settlement trigger, SI/UI code, severance eligibility, service and paid periods, deductions, assets outstanding) | — | Core, T&A, Payroll, Rec, SaaS | P1. Emitted on termination date / LWD+1. |
 | OUT-14 | `people.TerminationCancelled` | — | Core, T&A, Payroll, Rec | P1 |
-| OUT-15 | `people.PersonalDataChanged` (minimised changed fields: tax code, SI no., nationality, **tax residency** with valid_from/to and basis, entry/exit dates, address) | — | Payroll, Core, T&A | P1 |
+| OUT-15 | `people.PersonalDataChanged` (minimised changed fields: tax code, SI no., nationality, **tax residency** with valid_from/to and basis, entry/exit dates, address) | — | Payroll, Core, T&A | P1. `nationalityCode` is meaningful only when `changedFields` contains `nationality_code` (then null = cleared). |
 | OUT-16 | `people.BankAccountChanged` | — | Payroll | P1. Needs step-up approval. |
 | OUT-17 | `people.DependantChanged` (registered / ended / transferred, claiming employment, from/to month) | — | Payroll | P1 |
 | OUT-18 | — removed (08/CK-TNCN and PIT authorisation belong to Payroll). Do not reuse the ID. | | | |

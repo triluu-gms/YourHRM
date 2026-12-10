@@ -34,16 +34,36 @@ public final class ContractEvents {
      * @param retro                  the effective date falls into a locked pay period (US-PPL-039, catalogue envelope
      *                               field; added by the integration stream, US-PPL-080)
      * @param earliestAffectedPeriod {@code yyyy-MM} of the earliest affected pay period when {@code retro}
+     * @param suspendedUntil         SUSPENDED: the planned last suspended day (inclusive), null = open-ended until
+     *                               the return is recorded; RESUMED: the recorded last suspended day (inclusive: the
+     *                               day before the return date, or the planned end when that came earlier)
+     * @param suspendedFrom          SUSPENDED / RESUMED: the first suspended day of {@code suspensionId}, so either
+     *                               event carries the whole range {@code [suspendedFrom, suspendedUntil]} (Q12,
+     *                               ATT-039: T&A marks those days Suspended instead of absent; Payroll stops pay and
+     *                               SI). Null for the other subtypes
      */
     public record ContractChanged(UUID tenantId, UUID legalEntityId, UUID personId, UUID employmentId,
             LocalDate effectiveDate, String subtype, UUID contractId, String contractNo, String contractTypeCode,
             LocalDate startDate, LocalDate endDate, Integer definiteSeq, UUID previousContractId,
             String definiteExceptionCode, UUID appendixId, String appendixNo, List<String> changedTerms,
             UUID suspensionId, String suspensionReasonCode, LocalDate suspendedUntil, boolean initialLoad,
-            boolean retro, String earliestAffectedPeriod) implements PeopleEvent {
+            boolean retro, String earliestAffectedPeriod, LocalDate suspendedFrom) implements PeopleEvent {
 
         public ContractChanged {
             changedTerms = changedTerms == null ? List.of() : List.copyOf(changedTerms);
+        }
+
+        /** Without the suspension start (subtypes other than SUSPENDED / RESUMED). */
+        public ContractChanged(UUID tenantId, UUID legalEntityId, UUID personId, UUID employmentId,
+                LocalDate effectiveDate, String subtype, UUID contractId, String contractNo, String contractTypeCode,
+                LocalDate startDate, LocalDate endDate, Integer definiteSeq, UUID previousContractId,
+                String definiteExceptionCode, UUID appendixId, String appendixNo, List<String> changedTerms,
+                UUID suspensionId, String suspensionReasonCode, LocalDate suspendedUntil, boolean initialLoad,
+                boolean retro, String earliestAffectedPeriod) {
+            this(tenantId, legalEntityId, personId, employmentId, effectiveDate, subtype, contractId, contractNo,
+                    contractTypeCode, startDate, endDate, definiteSeq, previousContractId, definiteExceptionCode,
+                    appendixId, appendixNo, changedTerms, suspensionId, suspensionReasonCode, suspendedUntil,
+                    initialLoad, retro, earliestAffectedPeriod, null);
         }
 
         /** Not retro (kept for publishers that have no locked-period information). */
@@ -55,7 +75,7 @@ public final class ContractEvents {
             this(tenantId, legalEntityId, personId, employmentId, effectiveDate, subtype, contractId, contractNo,
                     contractTypeCode, startDate, endDate, definiteSeq, previousContractId, definiteExceptionCode,
                     appendixId, appendixNo, changedTerms, suspensionId, suspensionReasonCode, suspendedUntil,
-                    initialLoad, false, null);
+                    initialLoad, false, null, null);
         }
 
         /** The same event with the retro flag of {@code retro} / {@code period}. */
@@ -63,12 +83,18 @@ public final class ContractEvents {
             return new ContractChanged(tenantId, legalEntityId, personId, employmentId, effectiveDate, subtype,
                     contractId, contractNo, contractTypeCode, startDate, endDate, definiteSeq, previousContractId,
                     definiteExceptionCode, appendixId, appendixNo, changedTerms, suspensionId, suspensionReasonCode,
-                    suspendedUntil, initialLoad, retro, period);
+                    suspendedUntil, initialLoad, retro, period, suspendedFrom);
         }
 
         @Override
         public String eventType() {
             return "people.ContractChanged";
+        }
+
+        /** v2 (2026-12-10, Q12 / ATT-039): + suspendedFrom. */
+        @Override
+        public int schemaVersion() {
+            return 2;
         }
     }
 

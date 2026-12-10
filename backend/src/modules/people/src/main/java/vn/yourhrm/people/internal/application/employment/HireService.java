@@ -489,8 +489,10 @@ public class HireService {
                          order by (valid_during @> cast(:d as date)) desc, valid_from limit 1""")
                 .param("t", tenant()).param("e", r.id()).param("d", r.hireDate())
                 .query().listOfRows().stream().findFirst().orElse(Map.of());
-        String fullName = db.jdbc().sql("select full_name from hr.person where tenant_id = :t and id = :p")
-                .param("t", tenant()).param("p", r.personId()).query(String.class).single();
+        Map<String, Object> person = db.jdbc().sql(
+                        "select full_name, nationality_code from hr.person where tenant_id = :t and id = :p")
+                .param("t", tenant()).param("p", r.personId()).query().singleRow();
+        String fullName = (String) person.get("full_name");
         var decision = HireDecisions.of(db, r.id());
         outbox.publish(new EmployeeHired(tenant(), r.legalEntityId(), r.personId(), r.id(), r.hireDate(), preview,
                 r.hireType(), r.employeeNo(), fullName, r.hireDate(), r.originalHireDate(), r.seniorityDate(),
@@ -498,7 +500,8 @@ public class HireService {
                 (UUID) pa.get("org_unit_id"), (UUID) pa.get("position_id"), (UUID) pa.get("job_title_id"),
                 (UUID) pa.get("location_id"), (UUID) pa.get("manager_employment_id"),
                 decision.map(HireDecisions.HireDecision::id).orElse(null),
-                decision.map(HireDecisions.HireDecision::decisionNo).orElse(null), employmentViews.missingData(r)));
+                decision.map(HireDecisions.HireDecision::decisionNo).orElse(null), employmentViews.missingData(r),
+                (String) person.get("nationality_code")));
     }
 
     // -------------------------------------------------------------------------------------------------- cancel
