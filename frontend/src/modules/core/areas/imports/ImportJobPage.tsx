@@ -12,6 +12,7 @@ import { legalEntityLabel } from '../employer/widgets';
 import { IMPORTS_NS } from './i18n';
 import {
   CANCELLABLE_STATUSES,
+  RECONCILED_STATUSES,
   RUNNING_STATUSES,
   canCommit,
   canRollback,
@@ -60,6 +61,10 @@ export function ImportJobPage({ jobId }: { jobId: UUID }) {
   const running = RUNNING_STATUSES.includes(job.status);
   const opening = job.mode === 'OPENING_BALANCE';
   const openDifferences = job.reconciliation.filter((r) => r.status === 'MISMATCH').length;
+  // rows in error block the sign-off of an all-or-nothing type (the backend refuses it with job-has-errors)
+  const errorsBlock = job.errorCount > 0 && !type?.partialCommit;
+  // the report (with its sign-off block) exists from the reconciliation on, also when no control total was given
+  const reconciled = RECONCILED_STATUSES.includes(job.status);
   const entity = entities.data?.find((x) => x.id === job.legalEntityId);
 
   const act = async (run: () => Promise<unknown>, done: string) => {
@@ -98,7 +103,7 @@ export function ImportJobPage({ jobId }: { jobId: UUID }) {
                 {t('job.errorFile')}
               </Button>
             ) : null}
-            {opening && job.reconciliation.length ? (
+            {opening && reconciled ? (
               <Button icon={<DownloadOutlined />} onClick={() => void download(() => importsApi.downloadReconciliation(job.id, lang))}>
                 {t('job.reconciliationReport')}
               </Button>
@@ -107,7 +112,7 @@ export function ImportJobPage({ jobId }: { jobId: UUID }) {
               {job.status === 'RECONCILED' ? (
                 <ConfirmButton
                   type="primary"
-                  disabled={openDifferences > 0}
+                  disabled={openDifferences > 0 || errorsBlock}
                   loading={signOff.isPending}
                   title={t('job.signOffConfirm')}
                   onConfirm={() => act(() => signOff.mutateAsync(job.id), t('job.signedOff'))}
@@ -234,6 +239,8 @@ function StatusHint({
   const { t } = useTranslation(IMPORTS_NS);
   let hint: { kind: 'info' | 'warning'; text: string } | null = null;
   if (running) hint = { kind: 'info', text: t('job.running') };
+  else if (job.status === 'RECONCILED' && job.errorCount > 0 && !type?.partialCommit)
+    hint = { kind: 'warning', text: t('job.errorsBlock', { count: job.errorCount }) };
   else if (job.status === 'RECONCILED')
     hint = {
       kind: openDifferences ? 'warning' : 'info',
