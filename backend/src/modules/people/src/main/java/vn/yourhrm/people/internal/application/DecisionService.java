@@ -50,7 +50,8 @@ public class DecisionService {
 
     public record Decision(UUID id, UUID legalEntityId, String decisionNo, String decisionTypeCode, UUID employmentId,
             LocalDate effectiveDate, LocalDate signDate, String signatoryName, String signatoryTitle, UUID documentId,
-            UUID workflowInstanceId, String status, int version, String legalBasis) {
+            UUID workflowInstanceId, String status, int version, String legalBasis, UUID replacesDecisionId,
+            UUID replacedByDecisionId) {
     }
 
     private final HrDb db;
@@ -173,9 +174,28 @@ public class DecisionService {
         return afterTransition(id, updated, "not CANCELLED");
     }
 
+    /**
+     * Records that {@code replacementId} re-issues the cancelled {@code cancelledId}: the number trail of a re-issue
+     * (US-PPL-057), readable from both decisions. Part of issuing the replacement (same transaction), so its version
+     * is not bumped.
+     */
+    @HrTransactional
+    public void linkReplacement(UUID replacementId, UUID cancelledId) {
+        db.jdbc().sql("""
+                        update hr.decision set replaces_decision_id = :o, updated_by = :actor, updated_at = now()
+                         where tenant_id = :t and id = :n and replaces_decision_id is null""")
+                .param("o", cancelledId).param("n", replacementId)
+                .param("actor", TenantContext.current().userAccountId())
+                .param("t", TenantContext.current().tenantId()).update();
+    }
+
     @HrTransactional(readOnly = true)
     public Optional<Decision> find(UUID id) {
-        return db.jdbc().sql("select * from hr.decision where tenant_id = :t and id = :id")
+        return db.jdbc().sql("""
+                        select d.*, (select r.id from hr.decision r
+                                      where r.tenant_id = d.tenant_id and r.replaces_decision_id = d.id
+                                      order by r.created_at desc limit 1) as replaced_by
+                          from hr.decision d where d.tenant_id = :t and d.id = :id""")
                 .param("t", TenantContext.current().tenantId()).param("id", id)
                 .query((rs, n) -> new Decision(rs.getObject("id", UUID.class), rs.getObject("legal_entity_id", UUID.class),
                         rs.getString("decision_no"), rs.getString("decision_type_code"),
@@ -183,7 +203,8 @@ public class DecisionService {
                         rs.getObject("sign_date", LocalDate.class), rs.getString("signatory_name"),
                         rs.getString("signatory_title"), rs.getObject("document_id", UUID.class),
                         rs.getObject("workflow_instance_id", UUID.class), rs.getString("status"), rs.getInt("version"),
-                        rs.getString("legal_basis")))
+                        rs.getString("legal_basis"), rs.getObject("replaces_decision_id", UUID.class),
+                        rs.getObject("replaced_by", UUID.class)))
                 .optional();
     }
 

@@ -297,6 +297,12 @@ class PersonComplianceIT extends IntegrationTest {
             permitGuard.requireCoverage(w.emp().employmentId(), null);
             return null;
         })).isInstanceOf(ApiException.class);
+        // ... and the job-change flow calls it (AC audit 2026-12-10): a change starting after the permit is blocked
+        postJson(w.hr(), "/api/v1/people/employments/" + w.emp().employmentId() + "/assignments/changes", """
+                {"reasonCode":"TRANSFER","effectiveDate":"%s","attributes":{"orgUnitId":"%s"},"signatoryName":"GĐ"}"""
+                .formatted(lastDay.plusDays(1), w.unit().id()))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("work-permit-coverage-exceeded"));
         // Vietnamese nationals need no permit
         Employee local = PPL.employee(w.tenant(), w.le(), w.unit(), "Lê", "Minh", LocalDate.of(2025, 1, 6));
         ADMIN.update("update hr.person set nationality_code = 'VN' where id = ?", local.personId());

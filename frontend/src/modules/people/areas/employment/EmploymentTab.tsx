@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, DatePicker, Form, Input, Radio, Select, Skeleton, Space, Tag, Typography } from 'antd';
-import { EditOutlined, ReloadOutlined, SwapOutlined } from '@ant-design/icons';
+import { CloseCircleOutlined, EditOutlined, ReloadOutlined, SwapOutlined } from '@ant-design/icons';
 import { Link } from '@tanstack/react-router';
 import type { Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
@@ -22,6 +22,7 @@ import {
 } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
 import { WORKER_CATEGORIES } from '../person/api';
+import { CancelHireDrawer } from '../person/HirePage';
 import { INSURANCE_TYPES, type EmploymentView, type InsuranceType, type ParticipationView, type PrimaryView } from './api';
 import {
   useEmployment,
@@ -46,6 +47,8 @@ export function EmploymentTab({ employmentId, personId, profile }: ProfileTabPro
   const query = useEmployment(employmentId);
   const status = useEmploymentStatus(employmentId, profile.asOf);
   const [editing, setEditing] = useState(false);
+  const [cancellingHire, setCancellingHire] = useState(false);
+  const { t: th } = useTranslation('people-person');
   const e = query.data;
 
   if (query.isLoading) return <Skeleton active />;
@@ -67,11 +70,21 @@ export function EmploymentTab({ employmentId, personId, profile }: ProfileTabPro
         size="small"
         title={te('employment.facts')}
         extra={
-          <PermissionGate anyOf={P.EMPLOYMENT_UPDATE}>
-            <Button size="small" icon={<EditOutlined />} onClick={() => setEditing(true)}>
-              {t('action.edit')}
-            </Button>
-          </PermissionGate>
+          <Space size={8}>
+            {/* US-PPL-020: a pre-hire (no-show) is cancelled from the profile too, not only right after the wizard */}
+            {e.status === 'PRE_HIRE' ? (
+              <PermissionGate anyOf={P.EMPLOYMENT_CREATE}>
+                <Button size="small" danger icon={<CloseCircleOutlined />} onClick={() => setCancellingHire(true)}>
+                  {th('hire.cancelHire')}
+                </Button>
+              </PermissionGate>
+            ) : null}
+            <PermissionGate anyOf={P.EMPLOYMENT_UPDATE}>
+              <Button size="small" icon={<EditOutlined />} onClick={() => setEditing(true)}>
+                {t('action.edit')}
+              </Button>
+            </PermissionGate>
+          </Space>
         }
       >
         <DescriptionList
@@ -118,6 +131,16 @@ export function EmploymentTab({ employmentId, personId, profile }: ProfileTabPro
       <InsuranceCard employmentId={employmentId} asOf={profile.asOf} />
 
       <EmploymentForm employment={e} open={editing} onClose={() => setEditing(false)} />
+      <CancelHireDrawer
+        employmentId={cancellingHire ? employmentId : null}
+        version={e.version}
+        onClose={() => setCancellingHire(false)}
+        onCancelled={() => {
+          setCancellingHire(false);
+          void query.refetch();
+          void status.refetch();
+        }}
+      />
     </Space>
   );
 }

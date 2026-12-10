@@ -226,7 +226,9 @@
     "signed": "Đã ghi nhận quyết định đã ký",
     "cancelled": "Đã hủy quyết định",
     "reissued": "Đã ban hành lại quyết định",
-    "workflow": "Yêu cầu phê duyệt"
+    "workflow": "Yêu cầu phê duyệt",
+    "replaces": "Thay thế quyết định",
+    "replacedBy": "Được thay thế bởi"
   },
   "expiring": {
     "title": "Hợp đồng sắp hết hạn",

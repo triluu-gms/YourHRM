@@ -123,6 +123,16 @@ export function DecisionDetailPage({ decisionId }: { decisionId: UUID }) {
             },
             { label: tc('field.status'), value: <AreaStatusTag status={d.status} /> },
             {
+              label: t('decisions.replaces'),
+              hideEmpty: true,
+              value: d.replacesDecisionId ? <DecisionLink id={d.replacesDecisionId} /> : null,
+            },
+            {
+              label: t('decisions.replacedBy'),
+              hideEmpty: true,
+              value: d.replacedByDecisionId ? <DecisionLink id={d.replacedByDecisionId} /> : null,
+            },
+            {
               label: t('decisions.workflow'),
               hideEmpty: true,
               value: d.workflowInstanceId ? (
@@ -160,5 +170,15 @@ export function DecisionDetailPage({ decisionId }: { decisionId: UUID }) {
         error={reissue.error}
       />
     </div>
+  );
+}
+
+/** Link to another decision of the re-issue trail, labelled with its number. */
+function DecisionLink({ id }: { id: UUID }) {
+  const q = useDecision(id);
+  return (
+    <Link to="/people/decisions/$decisionId" params={{ decisionId: id }}>
+      {q.data?.decisionNo ?? '…'}
+    </Link>
   );
 }

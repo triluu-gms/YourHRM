@@ -43,9 +43,16 @@ public class SystemRoleService implements SystemRoles {
 
     /**
      * Module permissions Core's document service re-checks when a user downloads a document of their own (owner
-     * resolution with SELF scope): Payroll's payslip PDF (decision P15-02). Held through ESS with scope SELF only.
+     * resolution with SELF scope): Payroll's payslip PDF (decision P15-02), People's signed labour contracts,
+     * appendices and decisions (US-PPL-073/077: "my documents"). Held through ESS with scope SELF only.
      */
-    static final Set<String> SELF_DOCUMENT_VIEW = Set.of("pay.payslip.view");
+    static final Set<String> SELF_DOCUMENT_VIEW = Set.of("pay.payslip.view", "hr.contract.view", "hr.decision.view");
+
+    /**
+     * People's employee self-service (EP-PPL-10; AC audit 2026-12-10: without them a real ESS user got 403 on every
+     * {@code /people/me} page): my profile, family, bank accounts and resignation, and the requests on them.
+     */
+    static final Set<String> PEOPLE_ESS = Set.of("hr.ess.view", "hr.ess.request");
 
     /** Self-service a former employee keeps: own payslips and PIT certificates / annual income summary. */
     static final Set<String> FORMER_EMPLOYEE_SELF = Set.of("pay.payslip.self", "pay.pit.self");
@@ -68,12 +75,13 @@ public class SystemRoleService implements SystemRoles {
             new Template(SystemRoleCodes.ESS, "Nhân viên tự phục vụ", "Employee self-service", FieldMaskLevel.NONE,
                     p -> p.code().equals(CorePermissions.COMPANY_GROUP_VIEW)
                             || p.code().equals(CorePermissions.ORG_UNIT_VIEW) || p.code().endsWith(SELF_SUFFIX)
-                            || SELF_DOCUMENT_VIEW.contains(p.code())),
+                            || SELF_DOCUMENT_VIEW.contains(p.code()) || PEOPLE_ESS.contains(p.code())),
             new Template(SystemRoleCodes.LINE_MANAGER, "Quản lý trực tiếp", "Line manager", FieldMaskLevel.PII,
                     p -> p.code().equals(CorePermissions.ORG_UNIT_VIEW) || p.code().equals(CorePermissions.LOCATION_VIEW)
                             || p.code().equals(CorePermissions.JOB_CATALOGUE_VIEW)),
-            // Former employees keep read access to their own payslips and PIT certificates (GAP-036, BR-SAAS-017);
-            // other self-service (loans, requests) ends with the employment.
+            // Former employees keep read access to their own payslips and PIT certificates (GAP-036, BR-SAAS-017) and
+            // their signed contracts and decisions within the access window (US-PPL-077); other self-service (loans,
+            // requests, the People ESS pages) ends with the employment.
             new Template(SystemRoleCodes.FORMER_EMPLOYEE, "Nhân viên đã nghỉ việc", "Former employee",
                     FieldMaskLevel.NONE, p -> p.code().equals(CorePermissions.COMPANY_GROUP_VIEW)
                             || FORMER_EMPLOYEE_SELF.contains(p.code()) || SELF_DOCUMENT_VIEW.contains(p.code())),

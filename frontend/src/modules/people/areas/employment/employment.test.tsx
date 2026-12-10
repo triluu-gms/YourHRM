@@ -85,6 +85,53 @@ describe('EmploymentTab', () => {
     await user.click(within(drawer).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(put).toMatchObject({ version: 4, workerCategoryCode: 'EMPLOYEE', workingRegimeCode: 'STANDARD' }));
   });
+
+  it('cancels a pre-hire from the profile with a reason and the version (US-PPL-020)', async () => {
+    let cancelled: unknown;
+    const preHire = { ...employment, status: 'PRE_HIRE' as const, incomplete: false, missingData: [] };
+    server.use(
+      ...lookupHandlers,
+      http.get(`${API}/people/employments/${EMP}`, () => HttpResponse.json(preHire)),
+      http.get(`${API}/people/employments/${EMP}/status`, () =>
+        HttpResponse.json({ employmentId: EMP, asOf: '2026-11-11', status: 'PRE_HIRE', statusOn: 'PRE_HIRE', hireDate: '2026-12-01', live: true }),
+      ),
+      http.get(`${API}/people/persons/${PERSON}/primary-employment`, () =>
+        HttpResponse.json({ personId: PERSON, asOf: '2026-11-11', basis: 'SINGLE', liveEmployments: 1, designations: [], pending: [] }),
+      ),
+      http.get(`${API}/people/employments/${EMP}/insurance-participation`, () => HttpResponse.json([])),
+      http.post(`${API}/people/hires/${EMP}/cancel`, async ({ request }) => {
+        cancelled = await request.json();
+        return HttpResponse.json({ ...preHire, status: 'CANCELLED', version: 5 });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<EmploymentTab {...props} />);
+
+    await user.click(await screen.findByRole('button', { name: /Cancel this hire/ }));
+    const drawer = await screen.findByRole('dialog');
+    await user.type(within(drawer).getByRole('textbox', { name: /Reason$/ }), 'No-show');
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(cancelled).toMatchObject({ reason: 'No-show', version: 4 }));
+  });
+
+  it('offers no hire cancellation once the employment is active', async () => {
+    server.use(
+      ...lookupHandlers,
+      http.get(`${API}/people/employments/${EMP}`, () => HttpResponse.json({ ...employment, incomplete: false, missingData: [] })),
+      http.get(`${API}/people/employments/${EMP}/status`, () =>
+        HttpResponse.json({ employmentId: EMP, asOf: '2026-11-11', status: 'ACTIVE', statusOn: 'ACTIVE', hireDate: '2025-03-01', live: true }),
+      ),
+      http.get(`${API}/people/persons/${PERSON}/primary-employment`, () =>
+        HttpResponse.json({ personId: PERSON, asOf: '2026-11-11', basis: 'SINGLE', liveEmployments: 1, designations: [], pending: [] }),
+      ),
+      http.get(`${API}/people/employments/${EMP}/insurance-participation`, () => HttpResponse.json([])),
+    );
+    await changeLanguage('en');
+    renderPage(<EmploymentTab {...props} />);
+    expect(await screen.findByRole('button', { name: /Edit/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Cancel this hire/ })).not.toBeInTheDocument();
+  });
 });
 
 describe('AssignmentsTab', () => {

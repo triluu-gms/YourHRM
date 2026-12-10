@@ -9,6 +9,7 @@ import { DataTable, DescriptionList, FormDrawer, MoneyInput, ProblemAlert, useFe
 import { DATE_FORMAT, formatDate, formatMoney, formatValidity } from '@/shared/format';
 import { applyFieldErrors, toIsoDate, type ProfileTabProps } from '../../common';
 import { AppendixSelect } from '../contracts/pickers';
+import { DocumentLinkButton } from '../contracts/components';
 import { PeoplePermissions as P } from '../../permissions';
 import {
   PAY_BASES,
@@ -182,6 +183,8 @@ function IssuedBy({ salary: s }: { salary: SalaryView }) {
         </Link>
       ) : null}
       {s.appendixNo ? <span>{te('salary.appendix', { no: s.appendixNo })}</span> : null}
+      {/* US-PPL-046: the signed appendix scan opens from the history (the decision's from its page) */}
+      {s.appendixNo ? <DocumentLinkButton documentId={s.appendixDocumentId} /> : null}
     </Space>
   );
 }

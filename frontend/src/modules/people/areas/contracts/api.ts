@@ -277,6 +277,9 @@ export interface DecisionView {
   version: number;
   /** Legal basis lines (căn cứ pháp lý, BR-PPL-130), one per line; editable until SIGNED. */
   legalBasis?: string | null;
+  /** Number trail of a re-issue (US-PPL-057): the cancelled decision this one re-issues, and the reverse. */
+  replacesDecisionId?: UUID | null;
+  replacedByDecisionId?: UUID | null;
 }
 
 /** `DecisionController.IssueRequest`. `legalBasis` blank = the catalogue text of the type. */

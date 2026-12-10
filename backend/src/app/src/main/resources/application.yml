@@ -77,6 +77,10 @@ yhrm:
       username: ${YHRM_DB_HR_USER:yhrm_app_hr}
       password: ${YHRM_DB_HR_PASSWORD:}
       maximum-pool-size: ${YHRM_DB_HR_POOL_SIZE:10}
+    # People's daily run (hire activation, due assignment/salary changes, contract expiry and suspensions,
+    # terminations at LWD + 1, document/report alerts) at 00:20 (VN). Enable it on ONE instance only.
+    jobs:
+      enabled: ${YHRM_PEOPLE_JOBS_ENABLED:true}
   attendance:
     # Time & Attendance's own pool (ADR-0021): login role yhrm_app_att, url defaults to spring.datasource.url.
     datasource:

@@ -180,7 +180,11 @@ public class DecisionRegister {
                         update hr.contract_suspension set decision_id = :n, version = version + 1
                          where tenant_id = :t and decision_id = :o""")
                 .param("n", replacement.id()).param("t", tenant()).param("o", decisionId).update();
-        return replacement;
+        // number trail (US-PPL-057, AC audit 2026-12-10): the replacement names the cancelled decision it re-issues.
+        // Assignments / salary versions / separations keep pointing at the decision they were issued with
+        // (bi-temporal rows are never updated); the trail leads from it to the replacement.
+        decisions.linkReplacement(replacement.id(), decisionId);
+        return load(replacement.id());
     }
 
     private Decision load(UUID decisionId) {

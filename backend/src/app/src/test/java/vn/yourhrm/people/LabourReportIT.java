@@ -139,8 +139,19 @@ class LabourReportIT extends SeparationTestBase {
                 .andExpect(jsonPath("$.report.hrNotes.HIRES").value("Tuyển mới bộ phận kho"))
                 .andExpect(jsonPath("$.report.versions", hasSize(2)));
         assertThat(LabourBookIT.sheetText(LabourBookIT.stored(w.tenant(), doc))).contains("Tuyển mới bộ phận kho");
+        // HR adjusts the review notes from the report itself (US-PPL-069, AC audit 2026-12-10): stored and re-printed
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(REPORTS + "/" + id + "/notes")
+                        .with(as(w.hr())).contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"notes\":{\"TERMINATIONS\":\"Nghỉ việc theo nguyện vọng\"}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.report.id").value(id.toString()))
+                .andExpect(jsonPath("$.report.hrNotes.TERMINATIONS").value("Nghỉ việc theo nguyện vọng"))
+                .andExpect(jsonPath("$.report.hrNotes.HIRES").doesNotExist())
+                .andExpect(jsonPath("$.report.versions", hasSize(3)));
+        assertThat(LabourBookIT.sheetText(LabourBookIT.stored(w.tenant(), doc))).contains("Nghỉ việc theo nguyện vọng")
+                .doesNotContain("Tuyển mới bộ phận kho");
 
-        int v = ADMIN.queryForObject("select version from hr.statutory_report where id = ?", Integer.class, id);
+        int v =ADMIN.queryForObject("select version from hr.statutory_report where id = ?", Integer.class, id);
         postJson(w.hr(), REPORTS + "/" + id + "/submit", "{\"version\":" + v + ",\"submittedOn\":\""
                 + LocalDate.now().plusDays(3) + "\",\"channel\":\"PORTAL\"}")
                 .andExpect(status().is(422)).andExpect(jsonPath("$.code").value("invalid-submission-date"));

@@ -64,10 +64,12 @@ class DecisionIT extends ContractTestBase {
                 .andExpect(jsonPath("$.decisionNo").value("002/2026/QĐ-LE"))
                 .andExpect(jsonPath("$.decisionTypeCode").value("TRANSFER"))
                 .andExpect(jsonPath("$.signatoryName").value("Lê Văn Giám"))
+                .andExpect(jsonPath("$.replacesDecisionId").value(d1.toString()))
                 .andReturn().getResponse().getContentAsString();
         mvc.perform(get("/api/v1/people/decisions/" + d1).with(as(w.hr())))
                 .andExpect(jsonPath("$.status").value("CANCELLED"))
-                .andExpect(jsonPath("$.decisionNo").value("001/2026/QĐ-LE"));
+                .andExpect(jsonPath("$.decisionNo").value("001/2026/QĐ-LE"))
+                .andExpect(jsonPath("$.replacedByDecisionId").value(id(second).toString()));
         postJson(w.hr(), "/api/v1/people/decisions/" + d1 + "/cancel", "{\"version\":2}")
                 .andExpect(jsonPath("$.code").value("invalid-status-transition"));
         postJson(w.hr(), "/api/v1/people/decisions/" + id(second) + "/cancel", "{\"version\":0}")

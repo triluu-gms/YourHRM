@@ -302,6 +302,20 @@ describe('Decisions', () => {
     expect(await screen.findByText(/Căn cứ A;/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit legal basis' })).not.toBeInTheDocument();
   });
+
+  it('links a cancelled decision to the one that re-issued it (number trail)', async () => {
+    const D2 = '018f0000-0000-7000-8000-0000000000d2';
+    server.use(
+      ...lookupHandlers,
+      http.get(`${API}/people/decisions/${D1}`, () => HttpResponse.json({ ...decision, status: 'CANCELLED', replacedByDecisionId: D2 })),
+      http.get(`${API}/people/decisions/${D2}`, () => HttpResponse.json({ ...decision, id: D2, decisionNo: 'QD-008', replacesDecisionId: D1 })),
+    );
+    await changeLanguage('en');
+    renderPage(<DecisionDetailPage decisionId={D1} />);
+    expect(await screen.findByText('Replaced by')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'QD-008' })).toBeInTheDocument();
+    expect(screen.queryByText('Replaces decision')).not.toBeInTheDocument();
+  });
 });
 
 describe('DecisionLegalBasesPage', () => {
