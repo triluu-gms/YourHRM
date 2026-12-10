@@ -30,6 +30,7 @@ import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.internal.application.contract.ContractRecords.ContractView;
 import vn.yourhrm.people.internal.application.contract.ContractService;
 import vn.yourhrm.people.internal.application.contract.ContractTerms;
+import vn.yourhrm.people.internal.application.contract.LabourTerms;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.common.error.ApiException;
 
@@ -58,12 +59,41 @@ class ContractController {
             @DecimalMin("0") @DecimalMax("100") BigDecimal probationPayPct,
             UUID jobTitleId,
             @Size(max = 64) String definiteExceptionCode,
-            @Size(max = 1000) String definiteExceptionNote) {
+            @Size(max = 1000) String definiteExceptionNote,
+            @Size(max = 100) String signatoryAuthorisationNo,
+            LocalDate signatoryAuthorisationDate,
+            @Valid LabourTermsRequest labourTerms) {
 
         ContractTerms toTerms() {
             return new ContractTerms(contractTypeCode, startDate, endDate, probationDays, signatoryName, signatoryTitle,
-                    probationLevelCode, probationPayPct, jobTitleId, definiteExceptionCode, definiteExceptionNote);
+                    probationLevelCode, probationPayPct, jobTitleId, definiteExceptionCode, definiteExceptionNote,
+                    signatoryAuthorisationNo, signatoryAuthorisationDate,
+                    labourTerms == null ? null : labourTerms.toTerms());
         }
+    }
+
+    /** The art. 21 terms written in the contract (BR-PPL-057); pay terms need {@code hr.compensation.update}. */
+    record LabourTermsRequest(
+            @Size(max = 500) String workplace,
+            @Size(max = 1000) String workingTime,
+            @Size(max = 8) String payBasis,
+            @DecimalMin("0") BigDecimal salaryAmount,
+            @Size(max = 3) String currencyCode,
+            @Size(max = 200) String paymentMethod,
+            @Size(max = 200) String paymentTiming,
+            @Size(max = 30) List<@Valid AllowanceRequest> allowances,
+            @Size(max = 1000) String socialInsurance,
+            @Size(max = 500) String employeeAddress) {
+
+        LabourTerms toTerms() {
+            return new LabourTerms(workplace, workingTime, payBasis, salaryAmount, currencyCode, paymentMethod,
+                    paymentTiming, allowances == null ? null
+                            : allowances.stream().map(a -> new LabourTerms.Allowance(a.name(), a.amount())).toList(),
+                    socialInsurance, employeeAddress, null);
+        }
+    }
+
+    record AllowanceRequest(@NotNull @Size(min = 1, max = 200) String name, @DecimalMin("0") BigDecimal amount) {
     }
 
     record VersionRequest(@NotNull Integer version) {

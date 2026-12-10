@@ -113,7 +113,7 @@ class SchemaMigrationIT {
         List<SchemaMigrator.Applied> applied = migrator(LEGACY_DB, true).migrate();
         assertThat(applied).allSatisfy(a -> assertThat(a.baselinedAt()).as(a.location()).isEqualTo("1"));
         assertThat(applied).filteredOn(a -> a.location().equals("hr"))
-                .singleElement().satisfies(a -> assertThat(a.migrationsExecuted()).isEqualTo(1));
+                .singleElement().satisfies(a -> assertThat(a.migrationsExecuted()).isEqualTo(hrMigrations()));
         JdbcTemplate legacyDb = admin(LEGACY_DB);
         for (SchemaMigrator.Location l : SchemaMigrator.LOCATIONS) {
             assertThat(legacyDb.queryForList("select type from " + l.history() + " where version = '1'", String.class))
@@ -123,6 +123,19 @@ class SchemaMigrationIT {
         List<String> fresh = catalog(admin(pg.getDatabaseName()));
         List<String> legacy = catalog(admin(LEGACY_DB));
         assertThat(legacy).as("psql baseline + migrations == Flyway from scratch").containsExactlyElementsOf(fresh);
+    }
+
+    /** Versioned hr migrations after the baseline (every file under db/migration/hr except V1__baseline). */
+    static int hrMigrations() {
+        try {
+            return (int) java.util.Arrays.stream(new org.springframework.core.io.support.PathMatchingResourcePatternResolver()
+                            .getResources("classpath:db/migration/hr/V*__*.sql"))
+                    .map(org.springframework.core.io.Resource::getFilename)
+                    .filter(n -> n != null && !n.startsWith("V1__"))
+                    .count();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     /** Columns (without their position), constraints, indexes, policies, functions, comments, grants, publications. */

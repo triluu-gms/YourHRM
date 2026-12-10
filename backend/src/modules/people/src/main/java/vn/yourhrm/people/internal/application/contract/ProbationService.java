@@ -118,6 +118,7 @@ public class ProbationService {
         outbox.publish(new ProbationCompleted(TenantContext.current().tenantId(), c.legalEntityId(), c.personId(),
                 c.employmentId(), c.probationEndDate().plusDays(1), c.id(), c.contractNo(), r.result(), date,
                 c.probationEndDate(), decision.id(), next == null ? null : next.id()));
-        return new Recorded(records.require(contractId), decision.id(), decision.decisionNo(), next);
+        return new Recorded(contracts.visible(records.require(contractId)), decision.id(), decision.decisionNo(),
+                next == null ? null : contracts.visible(next));
     }
 }

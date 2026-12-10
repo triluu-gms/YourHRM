@@ -88,7 +88,11 @@
     "daysLeft": "Days left",
     "employee": "Employee",
     "followingContract": "Next contract",
-    "withinDays": "Within (days)"
+    "withinDays": "Within (days)",
+    "signatoryAuthorisationNo": "Signer's authorisation letter no.",
+    "signatoryAuthorisationDate": "Authorisation letter date",
+    "signatoryAuthorisationHint": "Fill in when the signer is not the legal entity's legal representative.",
+    "signatoryAuthorisationNoRequired": "Enter the letter number when a letter date is given."
   },
   "changeKey": {
     "salary": "Salary",
@@ -272,12 +276,51 @@
     "seasonal-term-too-long": "A seasonal contract exceeds the short-term threshold.",
     "start-date-required": "The start date is required.",
     "suspension-outside-contract": "The suspension must lie within the contract term.",
-    "suspension-overlap": "The suspension overlaps another suspension."
+    "suspension-overlap": "The suspension overlaps another suspension.",
+    "compensation-not-permitted": "Pay terms in a contract need the agreed-pay update permission.",
+    "authorisation-no-required": "Enter the authorisation letter number when a letter date is given.",
+    "signatory-required": "An authorisation letter needs the name of the authorised signer.",
+    "invalid-authorisation-date": "The authorisation letter cannot be dated in the future.",
+    "invalid-pay-basis": "The pay basis must be GROSS or NET.",
+    "invalid-salary-amount": "The salary cannot be negative.",
+    "allowance-name-required": "Every allowance needs a name.",
+    "invalid-allowance-amount": "An allowance cannot be negative.",
+    "too-many-allowances": "Too many allowance lines."
   },
   "definiteExceptions": {
     "ELDERLY_WORKER": "Elderly worker",
     "FOREIGN_WORKER": "Foreign worker",
     "SOE_MANAGER": "State-owned enterprise manager",
     "UNION_OFFICER_TERM": "Trade union officer (term of office)"
+  },
+  "labourTerms": {
+    "section": "Contract terms (Labour Code art. 21)",
+    "workplace": "Workplace",
+    "workplaceHint": "Leave empty to use the primary assignment's location at signing.",
+    "workingTime": "Working and rest time",
+    "payBasis": "Pay basis",
+    "payBasisOption": {
+      "GROSS": "Gross salary",
+      "NET": "Net salary"
+    },
+    "salaryAmount": "Salary",
+    "salaryHint": "Leave empty to use the salary record in force at signing.",
+    "paymentMethod": "Payment method",
+    "paymentTiming": "Payment timing",
+    "allowances": "Allowances and other supplements",
+    "allowanceName": "Allowance",
+    "allowanceNameRequired": "Enter the allowance name.",
+    "allowanceAmount": "Amount",
+    "addAllowance": "Add allowance",
+    "removeAllowance": "Remove allowance",
+    "socialInsurance": "Social, health and unemployment insurance",
+    "employeeAddress": "Employee's address",
+    "employeeAddressHint": "Leave empty to use the permanent (or current) address at signing.",
+    "payNeedsPermission": "Pay terms need the agreed-pay update permission; existing pay terms are kept.",
+    "masked": "Hidden (pay permission required)",
+    "fromMasterData": "from records",
+    "missing": "Mandatory terms still missing: {terms}.",
+    "snapshotAt": "Terms frozen at",
+    "notFrozen": "Not frozen (contract not signed)"
   }
 }

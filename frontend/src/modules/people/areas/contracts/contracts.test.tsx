@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import dayjs from 'dayjs';
 import { API, HttpResponse, mswHttp as http, problem, server } from '@/test/server';
 import { renderPage, screen, userEvent, waitFor, within } from '@/test/render';
 import { changeLanguage } from '@/shared/i18n';
@@ -6,6 +7,7 @@ import type { EmployeeProfile } from '../../common';
 import type { ContractView, DecisionView, ExpiringContract } from './api';
 import { ContractsTab, DecisionsTab } from './tabs';
 import { ContractDetailPage } from './ContractDetailPage';
+import { termsToRequest } from './components';
 import { DecisionDetailPage } from './DecisionDetailPage';
 import { ExpiringContractsPage } from './ExpiryListPages';
 
@@ -191,6 +193,42 @@ describe('ContractDetailPage', () => {
     expect(screen.getAllByRole('button', { name: 'Suspend contract' }).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'Cancel contract' })).not.toBeInTheDocument();
     expect(screen.getByText('Appendices')).toBeInTheDocument();
+  });
+
+  it('shows the art. 21 terms, the authorisation letter, masked pay and missing terms', async () => {
+    server.use(
+      ...handlers({
+        ...contract,
+        signatoryName: 'Lê Văn Giám',
+        signatoryAuthorisationNo: '05/2026/GUQ',
+        signatoryAuthorisationDate: '2026-01-02',
+        terms: { workplace: 'Văn phòng Hà Nội', workingTime: '40h/week', allowances: [{ name: 'Lunch' }], defaulted: ['workplace'] },
+        payTermsMasked: true,
+        missingTerms: ['socialInsurance'],
+      }),
+    );
+    await changeLanguage('en');
+    renderPage(<ContractDetailPage contractId={C1} />);
+    expect(await screen.findByText('05/2026/GUQ')).toBeInTheDocument();
+    expect(screen.getByText('Contract terms (Labour Code art. 21)')).toBeInTheDocument();
+    expect(screen.getByText('Văn phòng Hà Nội')).toBeInTheDocument();
+    expect(screen.getByText('from records')).toBeInTheDocument();
+    expect(screen.getAllByText('Hidden (pay permission required)').length).toBe(2);
+    expect(screen.getByText('Mandatory terms still missing: Social, health and unemployment insurance.')).toBeInTheDocument();
+  });
+});
+
+describe('termsToRequest', () => {
+  it('sends the art. 21 terms and the authorisation letter, dropping blank allowance rows', () => {
+    const body = termsToRequest({
+      contractTypeCode: 'INDEFINITE',
+      signatoryAuthorisationNo: '05/2026/GUQ',
+      signatoryAuthorisationDate: dayjs('2026-01-02'),
+      labourTerms: { workplace: ' ', workingTime: '40h', salaryAmount: 15000000, allowances: [{ name: 'Lunch', amount: 730000 }, { name: '' }] },
+    });
+    expect(body.signatoryAuthorisationDate).toBe('2026-01-02');
+    expect(body.labourTerms).toMatchObject({ workplace: null, workingTime: '40h', salaryAmount: 15000000, allowances: [{ name: 'Lunch', amount: 730000 }] });
+    expect(termsToRequest({ contractTypeCode: 'INDEFINITE', labourTerms: { allowances: [] } }).labourTerms).toBeNull();
   });
 });
 

@@ -104,6 +104,32 @@ export interface ContractView {
   createdAt?: ISOInstant | null;
   updatedAt?: ISOInstant | null;
   version: number;
+  /** Authorisation letter (giấy ủy quyền) of the employer's signer (BR-PPL-057, entered by hand). */
+  signatoryAuthorisationNo?: string | null;
+  signatoryAuthorisationDate?: ISODate | null;
+  /** Labour Code art. 21 terms; frozen at `termsSnapshotAt` (signing). Never contains the CCCD. */
+  terms?: LabourTerms | null;
+  termsSnapshotAt?: ISOInstant | null;
+  /** Pay terms hidden: the caller lacks `hr.compensation.view`. */
+  payTermsMasked?: boolean;
+  /** Mandatory art. 21 terms not filled in (keys of `LabourTerms`). */
+  missingTerms?: string[] | null;
+}
+
+/** `LabourTerms` (`hr.contract.terms`); pay terms are P2. */
+export interface LabourTerms {
+  workplace?: string | null;
+  workingTime?: string | null;
+  payBasis?: 'GROSS' | 'NET' | null;
+  salaryAmount?: number | null;
+  currencyCode?: string | null;
+  paymentMethod?: string | null;
+  paymentTiming?: string | null;
+  allowances?: { name: string; amount?: number | null }[] | null;
+  socialInsurance?: string | null;
+  employeeAddress?: string | null;
+  /** Keys completed from master data at signing. */
+  defaulted?: string[] | null;
 }
 
 /** `ContractController.TermsRequest` (create, renew, convert, next contract after probation). */
@@ -119,6 +145,9 @@ export interface TermsRequest {
   jobTitleId?: UUID | null;
   definiteExceptionCode?: string | null;
   definiteExceptionNote?: string | null;
+  signatoryAuthorisationNo?: string | null;
+  signatoryAuthorisationDate?: ISODate | null;
+  labourTerms?: Omit<LabourTerms, 'defaulted'> | null;
 }
 
 /** `ContractLifecycleController.ProbationResultRequest`. */
