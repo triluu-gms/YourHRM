@@ -19,6 +19,7 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.SheetVisibility;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,6 +44,11 @@ class ImportIT extends IntegrationTest {
     @BeforeAll
     static void catalogue() {
         TestBalanceImport.register(ADMIN);
+    }
+
+    @AfterAll
+    static void removeCatalogueEntry() {
+        TestBalanceImport.unregister(ADMIN);
     }
 
     // ------------------------------------------------------------------------------------------------ helpers

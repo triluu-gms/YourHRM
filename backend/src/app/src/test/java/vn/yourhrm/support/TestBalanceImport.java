@@ -28,7 +28,16 @@ public class TestBalanceImport implements ImportType {
                        is_sensitive, is_privileged, requires_step_up, is_active)
                 values (?, 'pay', 'pay.test_balance', 'CREATE', 'Import số dư (test)', 'Import balances (test)',
                         false, false, false, true)
-                on conflict do nothing""", PERMISSION);
+                on conflict (permission_code) do update set is_active = true""", PERMISSION);
+    }
+
+    /**
+     * Undo {@link #register}: the permission is declared by no module, so while it is active the registrar reports it
+     * as drift ("deactivate") and PermissionCatalogueIT fails when it runs after ImportIT on the shared database. Role
+     * grants keep the row referenced, so it is deactivated rather than deleted.
+     */
+    public static void unregister(JdbcTemplate admin) {
+        admin.update("update core.permission set is_active = false where permission_code = ?", PERMISSION);
     }
 
     @Override

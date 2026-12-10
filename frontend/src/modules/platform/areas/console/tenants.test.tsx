@@ -359,8 +359,8 @@ describe('TenantDetailPage', () => {
               identityPurgedAt: purged ? '2026-12-09T03:00:00Z' : null,
             }),
           ),
-        ...tenantHandlers(),
       ),
+      ...tenantHandlers(),
       http.post(`${API}/platform/tenants/${T1}/purge/identity`, async ({ request }) => {
         body = await request.json();
         purged = true;
