@@ -27,6 +27,7 @@ import {
   EditTermsNotice,
   followUpTerms,
   formatTerm,
+  LabourTermsCard,
   NS,
   ProbationDrawer,
   SignDrawer,
@@ -166,6 +167,8 @@ export function ContractDetailPage({ contractId }: { contractId: UUID }) {
             { label: tc('field.status'), value: <AreaStatusTag status={c.status} /> },
             { label: t('field.signatoryName'), value: c.signatoryName },
             { label: t('field.signatoryTitle'), value: c.signatoryTitle },
+            { label: t('field.signatoryAuthorisationNo'), value: c.signatoryAuthorisationNo, hideEmpty: true },
+            { label: t('field.signatoryAuthorisationDate'), value: formatDate(c.signatoryAuthorisationDate), hideEmpty: true },
             { label: t('field.probationDays'), value: c.probationDays, hideEmpty: true },
             { label: t('field.probationLevel'), value: c.probationLevelCode ? t(`probationLevel.${c.probationLevelCode}`, { defaultValue: c.probationLevelCode }) : null, hideEmpty: true },
             { label: t('field.probationPayPct'), value: c.probationPayPct != null ? `${c.probationPayPct}%` : null, hideEmpty: true },
@@ -203,6 +206,8 @@ export function ContractDetailPage({ contractId }: { contractId: UUID }) {
           ]}
         />
       </Card>
+
+      <LabourTermsCard contract={c} />
 
       <Space direction="vertical" size="middle" style={{ width: '100%' }}>
         {labour ? <AppendicesCard contract={c} /> : null}

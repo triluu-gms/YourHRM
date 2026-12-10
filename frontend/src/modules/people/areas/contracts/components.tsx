@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Alert, Button, Checkbox, Col, DatePicker, Divider, Form, Input, InputNumber, Radio, Row, Select, Space, Upload } from 'antd';
+import { Alert, Button, Card, Checkbox, Col, DatePicker, Divider, Form, Input, InputNumber, Radio, Row, Select, Space, Tag, Upload } from 'antd';
 import { FileTextOutlined, UploadOutlined } from '@ant-design/icons';
 import type { UploadFile } from 'antd';
 import type { Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import type { ISODate, UUID } from '@/shared/api';
 import { usePermission } from '@/shared/auth';
-import { FormDrawer, MoneyInput, StatusTag, useFeedback } from '@/shared/components';
-import { DATE_FORMAT, formatDate, today } from '@/shared/format';
+import { DescriptionList, FormDrawer, MoneyInput, StatusTag, useFeedback } from '@/shared/components';
+import { DATE_FORMAT, formatDate, formatDateTime, formatMoney, today } from '@/shared/format';
 import {
   applyFieldErrors,
   blankToNull,
@@ -33,6 +33,7 @@ import {
   type ContractTypeCode,
   type ContractView,
   type DecisionType,
+  type LabourTerms,
   type IssueDecisionRequest,
   type ProbationResultRequest,
   type ReissueDecisionRequest,
@@ -187,13 +188,53 @@ interface TermsValues {
   jobTitleId?: UUID | null;
   definiteExceptionCode?: string;
   definiteExceptionNote?: string;
+  signatoryAuthorisationNo?: string;
+  signatoryAuthorisationDate?: Dayjs | null;
+  labourTerms?: LabourTermsValues;
+}
+
+/** Labour Code art. 21 terms in the form (BR-PPL-057). */
+interface LabourTermsValues {
+  workplace?: string;
+  workingTime?: string;
+  payBasis?: 'GROSS' | 'NET';
+  salaryAmount?: number | null;
+  paymentMethod?: string;
+  paymentTiming?: string;
+  allowances?: { name?: string; amount?: number | null }[];
+  socialInsurance?: string;
+  employeeAddress?: string;
+}
+
+function labourTermsToRequest(v: LabourTermsValues | undefined): TermsRequest['labourTerms'] {
+  if (!v) return null;
+  const { allowances, ...rest } = v;
+  const rows = (allowances ?? []).filter((a) => a?.name?.trim()).map((a) => ({ name: a.name!.trim(), amount: a.amount ?? null }));
+  const out = { ...blankToNull(rest as Record<string, unknown>), allowances: rows.length ? rows : null } as NonNullable<TermsRequest['labourTerms']>;
+  return Object.values(out).some((x) => x !== null && x !== undefined) ? out : null;
+}
+
+function labourTermsValues(t: LabourTerms | null | undefined): LabourTermsValues {
+  return {
+    workplace: t?.workplace ?? undefined,
+    workingTime: t?.workingTime ?? undefined,
+    payBasis: t?.payBasis ?? undefined,
+    salaryAmount: t?.salaryAmount ?? null,
+    paymentMethod: t?.paymentMethod ?? undefined,
+    paymentTiming: t?.paymentTiming ?? undefined,
+    allowances: t?.allowances?.map((a) => ({ name: a.name, amount: a.amount ?? null })) ?? [],
+    socialInsurance: t?.socialInsurance ?? undefined,
+    employeeAddress: t?.employeeAddress ?? undefined,
+  };
 }
 
 export function termsToRequest(v: TermsValues): TermsRequest {
-  const { startDate, endDate, ...rest } = v;
+  const { startDate, endDate, signatoryAuthorisationDate, labourTerms, ...rest } = v;
   const type = v.contractTypeCode;
   return {
     ...blankToNull(rest as Record<string, unknown>),
+    signatoryAuthorisationDate: toIsoDate(signatoryAuthorisationDate),
+    labourTerms: labourTermsToRequest(labourTerms),
     contractTypeCode: type ?? null,
     startDate: toIsoDate(startDate),
     endDate: type === 'INDEFINITE' ? null : toIsoDate(endDate),
@@ -230,6 +271,7 @@ export function TermsFields({ prefix = [], allowedTypes = CONTRACT_TYPES }: { pr
   const agreement = type === 'PROBATION';
   const probation = agreement || (!!type && PROBATION_CLAUSE_ALLOWED.includes(type));
   const definite = type === 'DEFINITE' || type === 'SEASONAL';
+  const canPay = usePermission(P.COMPENSATION_UPDATE);
   const [exceptionTicked, setExceptionTicked] = useState(false);
   const showException = exceptionTicked || !!exceptionCode;
 
@@ -307,6 +349,75 @@ export function TermsFields({ prefix = [], allowedTypes = CONTRACT_TYPES }: { pr
       ) : null}
 
       <Divider orientation="left" orientationMargin={0}>
+        {t('labourTerms.section')}
+      </Divider>
+      <Form.Item name={[...prefix, 'labourTerms', 'workplace']} label={t('labourTerms.workplace')} extra={t('labourTerms.workplaceHint')} rules={[{ max: 500 }]}>
+        <Input />
+      </Form.Item>
+      <Form.Item name={[...prefix, 'labourTerms', 'workingTime']} label={t('labourTerms.workingTime')} rules={[{ max: 1000 }]}>
+        <Input.TextArea rows={2} />
+      </Form.Item>
+      {!canPay ? <Alert type="info" showIcon style={{ marginBottom: 12 }} message={t('labourTerms.payNeedsPermission')} /> : null}
+      <Row gutter={16}>
+        <Col xs={24} sm={8}>
+          <Form.Item name={[...prefix, 'labourTerms', 'payBasis']} label={t('labourTerms.payBasis')}>
+            <Select allowClear disabled={!canPay} options={(['GROSS', 'NET'] as const).map((v) => ({ value: v, label: t(`labourTerms.payBasisOption.${v}`) }))} />
+          </Form.Item>
+        </Col>
+        <Col xs={24} sm={16}>
+          <Form.Item name={[...prefix, 'labourTerms', 'salaryAmount']} label={t('labourTerms.salaryAmount')} extra={t('labourTerms.salaryHint')}>
+            <MoneyInput disabled={!canPay} aria-label={t('labourTerms.salaryAmount')} />
+          </Form.Item>
+        </Col>
+      </Row>
+      <Row gutter={16}>
+        <Col xs={24} sm={12}>
+          <Form.Item name={[...prefix, 'labourTerms', 'paymentMethod']} label={t('labourTerms.paymentMethod')} rules={[{ max: 200 }]}>
+            <Input />
+          </Form.Item>
+        </Col>
+        <Col xs={24} sm={12}>
+          <Form.Item name={[...prefix, 'labourTerms', 'paymentTiming']} label={t('labourTerms.paymentTiming')} rules={[{ max: 200 }]}>
+            <Input />
+          </Form.Item>
+        </Col>
+      </Row>
+      <Form.List name={[...prefix, 'labourTerms', 'allowances']}>
+        {(fields, { add, remove }) => (
+          <>
+            {fields.map((f) => (
+              <Row gutter={8} key={f.key}>
+                <Col xs={24} sm={13}>
+                  <Form.Item name={[f.name, 'name']} label={f.name === 0 ? t('labourTerms.allowanceName') : undefined} rules={[{ required: true, message: t('labourTerms.allowanceNameRequired') }, { max: 200 }]}>
+                    <Input disabled={!canPay} />
+                  </Form.Item>
+                </Col>
+                <Col xs={20} sm={9}>
+                  <Form.Item name={[f.name, 'amount']} label={f.name === 0 ? t('labourTerms.allowanceAmount') : undefined}>
+                    <MoneyInput disabled={!canPay} aria-label={t('labourTerms.allowanceAmount')} />
+                  </Form.Item>
+                </Col>
+                <Col xs={4} sm={2}>
+                  <Button type="text" danger disabled={!canPay} onClick={() => remove(f.name)} aria-label={t('labourTerms.removeAllowance')} style={{ marginTop: f.name === 0 ? 30 : 0 }}>
+                    ×
+                  </Button>
+                </Col>
+              </Row>
+            ))}
+            <Button type="dashed" disabled={!canPay} onClick={() => add({})} style={{ marginBottom: 16 }}>
+              {t('labourTerms.addAllowance')}
+            </Button>
+          </>
+        )}
+      </Form.List>
+      <Form.Item name={[...prefix, 'labourTerms', 'socialInsurance']} label={t('labourTerms.socialInsurance')} rules={[{ max: 1000 }]}>
+        <Input.TextArea rows={2} />
+      </Form.Item>
+      <Form.Item name={[...prefix, 'labourTerms', 'employeeAddress']} label={t('labourTerms.employeeAddress')} extra={t('labourTerms.employeeAddressHint')} rules={[{ max: 500 }]}>
+        <Input />
+      </Form.Item>
+
+      <Divider orientation="left" orientationMargin={0}>
         {t('terms.sectionSigning')}
       </Divider>
       <Row gutter={16}>
@@ -318,6 +429,30 @@ export function TermsFields({ prefix = [], allowedTypes = CONTRACT_TYPES }: { pr
         <Col xs={24} sm={12}>
           <Form.Item name={name('signatoryTitle')} label={t('field.signatoryTitle')} rules={[{ max: 200 }]}>
             <Input />
+          </Form.Item>
+        </Col>
+      </Row>
+      <Row gutter={16}>
+        <Col xs={24} sm={12}>
+          <Form.Item name={name('signatoryAuthorisationNo')} label={t('field.signatoryAuthorisationNo')} tooltip={t('field.signatoryAuthorisationHint')} rules={[{ max: 100 }]}>
+            <Input />
+          </Form.Item>
+        </Col>
+        <Col xs={24} sm={12}>
+          <Form.Item
+            name={name('signatoryAuthorisationDate')}
+            label={t('field.signatoryAuthorisationDate')}
+            dependencies={[name('signatoryAuthorisationNo')]}
+            rules={[
+              ({ getFieldValue }) => ({
+                validator: (_, v: Dayjs | null | undefined) =>
+                  v && !String(getFieldValue(name('signatoryAuthorisationNo')) ?? '').trim()
+                    ? Promise.reject(new Error(t('field.signatoryAuthorisationNoRequired')))
+                    : Promise.resolve(),
+              }),
+            ]}
+          >
+            <DatePicker format={DATE_FORMAT} style={{ width: '100%' }} />
           </Form.Item>
         </Col>
       </Row>
@@ -366,6 +501,9 @@ export function editTerms(c: ContractView): TermsValues {
     signatoryTitle: c.signatoryTitle ?? undefined,
     definiteExceptionCode: c.definiteExceptionCode ?? undefined,
     definiteExceptionNote: c.definiteExceptionNote ?? undefined,
+    signatoryAuthorisationNo: c.signatoryAuthorisationNo ?? undefined,
+    signatoryAuthorisationDate: c.signatoryAuthorisationDate ? (fromIsoDate(c.signatoryAuthorisationDate) ?? null) : null,
+    labourTerms: labourTermsValues(c.terms),
   };
 }
 
@@ -392,7 +530,29 @@ export function followUpTerms(previous: ContractView | null | undefined, type?: 
     jobTitleId: previous?.jobTitleId ?? null,
     signatoryName: previous?.signatoryName ?? undefined,
     signatoryTitle: previous?.signatoryTitle ?? undefined,
+    signatoryAuthorisationNo: previous?.signatoryAuthorisationNo ?? undefined,
+    signatoryAuthorisationDate: previous?.signatoryAuthorisationDate ? (fromIsoDate(previous.signatoryAuthorisationDate) ?? null) : null,
+    labourTerms: followUpLabourTerms(previous),
   };
+}
+
+/**
+ * Art. 21 terms carried to a follow-up contract: what HR entered (not the values completed from master data at
+ * signing, which are re-read when the new contract is signed); pay only when the user could see it.
+ */
+function followUpLabourTerms(previous: ContractView | null | undefined): LabourTermsValues | undefined {
+  const t = previous?.terms;
+  if (!t) return undefined;
+  const filled = new Set(t.defaulted ?? []);
+  const v = labourTermsValues(t);
+  if (filled.has('workplace')) v.workplace = undefined;
+  if (filled.has('employeeAddress')) v.employeeAddress = undefined;
+  if (previous?.payTermsMasked || filled.has('salaryAmount')) {
+    v.payBasis = undefined;
+    v.salaryAmount = null;
+    v.allowances = [];
+  }
+  return v;
 }
 
 /** Create / renew / convert drawer. */
@@ -915,5 +1075,60 @@ export function DecisionDrawer({
         </Form.Item>
       </Form>
     </FormDrawer>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------ art. 21 terms
+
+/**
+ * The Labour Code art. 21 terms written in the contract (BR-PPL-057): frozen at signing; pay terms hidden without the
+ * compensation view; mandatory terms not filled in are flagged [verify-legal]. The CCCD is never shown here (it is
+ * merged only into the generated document, for holders of the sensitive view).
+ */
+export function LabourTermsCard({ contract: c }: { contract: ContractView }) {
+  const { t } = useTranslation(NS);
+  const terms: LabourTerms = c.terms ?? {};
+  const filled = new Set(terms.defaulted ?? []);
+  const masked = c.payTermsMasked ? t('labourTerms.masked') : null;
+  const fromMaster = (key: string, value: ReactNode) =>
+    value && filled.has(key) ? (
+      <Space size={4}>
+        {value}
+        <Tag>{t('labourTerms.fromMasterData')}</Tag>
+      </Space>
+    ) : (
+      value
+    );
+  const allowances = terms.allowances?.length
+    ? terms.allowances.map((a) => (a.amount != null ? `${a.name}: ${formatMoney(a.amount, terms.currencyCode ?? 'VND')}` : a.name)).join('; ')
+    : null;
+  return (
+    <Card size="small" title={t('labourTerms.section')} style={{ marginBottom: 16 }}>
+      {c.missingTerms?.length ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message={t('labourTerms.missing', { terms: c.missingTerms.map((k) => t(`labourTerms.${k}`)).join(', ') })}
+        />
+      ) : null}
+      <DescriptionList
+        items={[
+          { label: t('labourTerms.workplace'), value: fromMaster('workplace', terms.workplace) },
+          { label: t('labourTerms.workingTime'), value: terms.workingTime },
+          { label: t('labourTerms.payBasis'), value: masked ?? (terms.payBasis ? t(`labourTerms.payBasisOption.${terms.payBasis}`) : null) },
+          {
+            label: t('labourTerms.salaryAmount'),
+            value: masked ?? fromMaster('salaryAmount', terms.salaryAmount != null ? formatMoney(terms.salaryAmount, terms.currencyCode ?? 'VND') : null),
+          },
+          { label: t('labourTerms.paymentMethod'), value: terms.paymentMethod },
+          { label: t('labourTerms.paymentTiming'), value: terms.paymentTiming },
+          { label: t('labourTerms.allowances'), value: fromMaster('allowances', allowances), span: 2 },
+          { label: t('labourTerms.socialInsurance'), value: terms.socialInsurance },
+          { label: t('labourTerms.employeeAddress'), value: fromMaster('employeeAddress', terms.employeeAddress) },
+          { label: t('labourTerms.snapshotAt'), value: c.termsSnapshotAt ? formatDateTime(c.termsSnapshotAt) : t('labourTerms.notFrozen') },
+        ]}
+      />
+    </Card>
   );
 }
