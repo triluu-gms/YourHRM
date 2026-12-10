@@ -18,6 +18,7 @@ import {
   toIsoDate,
 } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
+import { LegalBasisFormItem } from './legalBasis';
 import {
   APPENDIX_CHANGE_KEYS,
   APPENDIX_PAY_KEYS,
@@ -992,7 +993,14 @@ export function DecisionDrawer({
 }: {
   open: boolean;
   employmentId?: UUID;
-  reissueOf?: { decisionNo?: string | null; effectiveDate: ISODate; signatoryName?: string | null; signatoryTitle?: string | null; version: number } | null;
+  reissueOf?: {
+    decisionNo?: string | null;
+    effectiveDate: ISODate;
+    signatoryName?: string | null;
+    signatoryTitle?: string | null;
+    version: number;
+    legalBasis?: string | null;
+  } | null;
   onClose: () => void;
   issue?: (body: IssueDecisionRequest) => Promise<unknown>;
   reissue?: (body: ReissueDecisionRequest) => Promise<unknown>;
@@ -1011,6 +1019,7 @@ export function DecisionDrawer({
         effectiveDate: fromIsoDate(reissueOf.effectiveDate),
         signatoryName: reissueOf.signatoryName ?? undefined,
         signatoryTitle: reissueOf.signatoryTitle ?? undefined,
+        legalBasis: reissueOf.legalBasis ?? undefined,
       });
     } else form.setFieldsValue({ effectiveDate: fromIsoDate(today()) });
   }, [open, reissueOf, form]);
@@ -1029,6 +1038,7 @@ export function DecisionDrawer({
           signatoryName: v.signatoryName || null,
           signatoryTitle: v.signatoryTitle || null,
           version: reissueOf.version,
+          legalBasis: v.legalBasis?.trim() || null,
         });
         fb.done(t('decisions.reissued'));
       } else if (issue && employmentId) {
@@ -1038,6 +1048,7 @@ export function DecisionDrawer({
           effectiveDate: toIsoDate(v.effectiveDate) as ISODate,
           signatoryName: v.signatoryName || null,
           signatoryTitle: v.signatoryTitle || null,
+          legalBasis: v.legalBasis?.trim() || null,
         });
         fb.done(t('decisions.issued'));
       }
@@ -1073,6 +1084,7 @@ export function DecisionDrawer({
         <Form.Item name="signatoryTitle" label={t('field.signatoryTitle')} rules={[{ max: 200 }]}>
           <Input />
         </Form.Item>
+        <LegalBasisFormItem typeField={reissueOf ? undefined : 'decisionTypeCode'} />
       </Form>
     </FormDrawer>
   );

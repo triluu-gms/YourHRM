@@ -4,9 +4,11 @@ import { employeeKeys } from '../employees/queries';
 import {
   appendicesApi,
   contractsApi,
+  decisionLegalBasesApi,
   decisionsApi,
   suspensionsApi,
   type AppendixRequest,
+  type DecisionType,
   type ExpiryParams,
   type IssueDecisionRequest,
   type ProbationResultRequest,
@@ -27,6 +29,7 @@ export const contractKeys = {
   probations: (p: ExpiryParams) => ['people', 'contracts', 'probations-ending', p] as const,
   decisions: (employmentId: UUID) => ['people', 'contracts', 'decisions', 'employment', employmentId] as const,
   decision: (decisionId: UUID) => ['people', 'contracts', 'decisions', decisionId] as const,
+  legalBases: ['people', 'contracts', 'decision-legal-bases'] as const,
 };
 
 /** After any change: this area's caches + the employee profile header (status may change, e.g. SUSPENDED). */
@@ -172,5 +175,27 @@ export function useDecisionActions(decisionId: UUID) {
     sign: useMutation({ mutationFn: (form: FormData) => decisionsApi.sign(decisionId, form), onSuccess: invalidate }),
     cancel: useMutation({ mutationFn: (version: number) => decisionsApi.cancel(decisionId, version), onSuccess: invalidate }),
     reissue: useMutation({ mutationFn: (body: ReissueDecisionRequest) => decisionsApi.reissue(decisionId, body), onSuccess: invalidate }),
+    legalBasis: useMutation({
+      mutationFn: ({ legalBasis, version }: { legalBasis: string | null; version: number }) =>
+        decisionsApi.updateLegalBasis(decisionId, legalBasis, version),
+      onSuccess: invalidate,
+    }),
+  };
+}
+
+// ------------------------------------------------------------------------------------------------ legal basis catalogue
+
+export const useDecisionLegalBases = (enabled = true) =>
+  useQuery({ queryKey: contractKeys.legalBases, queryFn: () => decisionLegalBasesApi.list(), enabled });
+
+export function useDecisionLegalBasisActions() {
+  const invalidate = useInvalidate();
+  return {
+    save: useMutation({
+      mutationFn: ({ type, legalBasis, version }: { type: DecisionType; legalBasis: string; version?: number | null }) =>
+        decisionLegalBasesApi.save(type, legalBasis, version),
+      onSuccess: invalidate,
+    }),
+    reset: useMutation({ mutationFn: (type: DecisionType) => decisionLegalBasesApi.reset(type), onSuccess: invalidate }),
   };
 }

@@ -31,11 +31,23 @@ import vn.yourhrm.shared.common.time.BusinessClock;
 @Service
 public class DecisionRegister {
 
+    /** {@code legalBasis}: blank = the catalogue text of the type (BR-PPL-130). */
     public record ManualIssue(UUID employmentId, String decisionTypeCode, LocalDate effectiveDate,
-            String signatoryName, String signatoryTitle) {
+            String signatoryName, String signatoryTitle, String legalBasis) {
+
+        public ManualIssue(UUID employmentId, String decisionTypeCode, LocalDate effectiveDate, String signatoryName,
+                String signatoryTitle) {
+            this(employmentId, decisionTypeCode, effectiveDate, signatoryName, signatoryTitle, null);
+        }
     }
 
-    public record Reissue(LocalDate effectiveDate, String signatoryName, String signatoryTitle, int version) {
+    /** {@code legalBasis}: null keeps the replaced decision's text. */
+    public record Reissue(LocalDate effectiveDate, String signatoryName, String signatoryTitle, int version,
+            String legalBasis) {
+
+        public Reissue(LocalDate effectiveDate, String signatoryName, String signatoryTitle, int version) {
+            this(effectiveDate, signatoryName, signatoryTitle, version, null);
+        }
     }
 
     private final HrDb db;
@@ -87,7 +99,19 @@ public class DecisionRegister {
             throw ApiException.unprocessable("effective-date-required", "The effective date is required");
         }
         return decisions.issue(new DecisionService.Issue(le, r.decisionTypeCode(), r.employmentId(), r.effectiveDate(),
-                r.signatoryName(), r.signatoryTitle(), null));
+                r.signatoryName(), r.signatoryTitle(), null, r.legalBasis()));
+    }
+
+    /** Edits the legal basis printed on the decision (BR-PPL-130) until it is signed. */
+    @HrTransactional
+    public Decision updateLegalBasis(UUID decisionId, String legalBasis, int expectedVersion) {
+        Decision d = load(decisionId);
+        require(PeoplePermissions.DECISION_UPDATE, d);
+        if ("SIGNED".equals(d.status()) || "CANCELLED".equals(d.status())) {
+            throw ApiException.unprocessable("invalid-status-transition", "Decision " + d.decisionNo() + " is "
+                    + d.status() + "; its legal basis can no longer change");
+        }
+        return decisions.updateLegalBasis(decisionId, legalBasis, expectedVersion);
     }
 
     /** Generates the decision document from the tenant's bilingual template of its type (US-PPL-058). */
@@ -149,7 +173,8 @@ public class DecisionRegister {
         Decision replacement = decisions.issue(new DecisionService.Issue(d.legalEntityId(), d.decisionTypeCode(),
                 d.employmentId(), r.effectiveDate() != null ? r.effectiveDate() : d.effectiveDate(),
                 r.signatoryName() != null ? r.signatoryName() : d.signatoryName(),
-                r.signatoryTitle() != null ? r.signatoryTitle() : d.signatoryTitle(), d.workflowInstanceId()));
+                r.signatoryTitle() != null ? r.signatoryTitle() : d.signatoryTitle(), d.workflowInstanceId(),
+                r.legalBasis() != null ? r.legalBasis() : d.legalBasis()));
         decisions.cancel(decisionId, r.version());
         db.jdbc().sql("""
                         update hr.contract_suspension set decision_id = :n, version = version + 1

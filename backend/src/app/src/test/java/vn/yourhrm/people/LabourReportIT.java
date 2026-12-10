@@ -120,7 +120,13 @@ class LabourReportIT extends SeparationTestBase {
         UUID doc = UUID.fromString(JsonPath.read(first, "$.report.generatedDocumentId"));
         String sheet = LabourBookIT.sheetText(LabourBookIT.stored(w.tenant(), doc));
         assertThat(sheet).contains("BÁO CÁO TÌNH HÌNH THAY ĐỔI VỀ LAO ĐỘNG").contains("01/PLI")
-                .contains("Số lao động cuối kỳ").contains("Tuyển mới bộ phận kho");
+                .contains("Số lao động cuối kỳ").contains("Tuyển mới bộ phận kho")
+                // labels, not codes or ids (review 2026-12-07 §3.2)
+                .contains("Pháp nhân: Pháp nhân ").doesNotContain(w.le().toString())
+                .contains("Tăng: Tuyển mới").contains("Giảm: Xin nghỉ việc")
+                .contains("Theo loại hợp đồng: HĐLĐ không xác định thời hạn")
+                .contains("Theo loại hợp đồng: Chưa có hợp đồng")
+                .doesNotContain("(NEW)").doesNotContain("RESIGNATION").doesNotContain(": INDEFINITE");
         // v0.6: HR's review notes are stored on the report
         assertThat(ADMIN.queryForObject("select hr_notes from hr.statutory_report where id = ?", String.class, id))
                 .contains("Tuyển mới bộ phận kho");
@@ -197,7 +203,9 @@ class LabourReportIT extends SeparationTestBase {
                 .andExpect(jsonPath("$.content.identityRevealed").value(true)));
         UUID doc = UUID.fromString(JsonPath.read(gen, "$.report.generatedDocumentId"));
         assertThat(LabourBookIT.sheetText(LabourBookIT.stored(w.tenant(), doc)))
-                .contains("THÔNG BÁO BIẾN ĐỘNG LAO ĐỘNG").contains("001200009876").contains("Tăng");
+                .contains("THÔNG BÁO BIẾN ĐỘNG LAO ĐỘNG").contains("001200009876").contains("Tăng")
+                .contains("Pháp nhân: Pháp nhân ").doesNotContain(w.le().toString())
+                .contains("|Tuyển mới|").doesNotContain("|NEW|");
         // a layout naming an unknown column is refused
         TestLegalParameters.define(w.tenant(), ReportKeys.FLUCTUATION_LAYOUT, Map.of("columns", List.of("salary")));
         mvc.perform(get(REPORTS + "/labour-fluctuation").param("legalEntityId", w.le().toString())

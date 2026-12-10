@@ -4,7 +4,8 @@ import { API, HttpResponse, mswHttp as http, problem, server } from '@/test/serv
 import { renderPage, screen, userEvent, waitFor, within } from '@/test/render';
 import { changeLanguage } from '@/shared/i18n';
 import type { EmployeeProfile } from '../../common';
-import type { ContractView, DecisionView, ExpiringContract } from './api';
+import type { ContractView, DecisionLegalBasisEntry, DecisionView, ExpiringContract } from './api';
+import { DecisionLegalBasesPage } from './legalBasis';
 import { ContractsTab, DecisionsTab } from './tabs';
 import { ContractDetailPage } from './ContractDetailPage';
 import { termsToRequest } from './components';
@@ -50,6 +51,11 @@ const decision: DecisionView = {
   status: 'APPROVED',
   version: 1,
 };
+
+const legalBases: DecisionLegalBasisEntry[] = [
+  { decisionTypeCode: 'PROMOTION', legalBasis: 'Căn cứ Bộ luật Lao động;\nCăn cứ bổ nhiệm;', builtIn: true, verifyLegal: true, version: null },
+  { decisionTypeCode: 'TRANSFER', legalBasis: 'Căn cứ quy chế điều chuyển;', builtIn: false, verifyLegal: false, version: 3 },
+];
 
 const lookupHandlers = [
   ...['legal-entities', 'org-units', 'job-titles', 'locations', 'grade-structures'].map((p) =>
@@ -237,6 +243,7 @@ describe('Decisions', () => {
     let body: Record<string, unknown> | undefined;
     server.use(
       http.get(`${API}/people/employments/${EMP}/decisions`, () => HttpResponse.json([decision])),
+      http.get(`${API}/people/decision-legal-bases`, () => HttpResponse.json(legalBases)),
       http.post(`${API}/people/decisions`, async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>;
         return HttpResponse.json({ ...decision, id: 'd2', decisionNo: 'QD-008' }, { status: 201 });
@@ -250,19 +257,87 @@ describe('Decisions', () => {
     const drawer = await screen.findByRole('dialog');
     await user.click(within(drawer).getByRole('combobox', { name: 'Decision type' }));
     await user.click(await screen.findByTitle('Promotion'));
+    // the legal basis follows the catalogue of the chosen type (BR-PPL-130)
+    await waitFor(() =>
+      expect(within(drawer).getByRole('textbox', { name: 'Legal basis' })).toHaveValue('Căn cứ Bộ luật Lao động;\nCăn cứ bổ nhiệm;'),
+    );
     await user.click(within(drawer).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(body).toMatchObject({ employmentId: EMP, decisionTypeCode: 'PROMOTION' }));
+    await waitFor(() =>
+      expect(body).toMatchObject({ employmentId: EMP, decisionTypeCode: 'PROMOTION', legalBasis: 'Căn cứ Bộ luật Lao động;\nCăn cứ bổ nhiệm;' }),
+    );
     expect(typeof body?.effectiveDate).toBe('string');
   });
 
-  it('shows a decision with sign / cancel / reissue', async () => {
-    server.use(...lookupHandlers, http.get(`${API}/people/decisions/${D1}`, () => HttpResponse.json(decision)));
+  it('shows a decision with sign / cancel / reissue and edits its legal basis', async () => {
+    let put: Record<string, unknown> | undefined;
+    server.use(
+      ...lookupHandlers,
+      http.get(`${API}/people/decisions/${D1}`, () => HttpResponse.json({ ...decision, legalBasis: 'Căn cứ A;\nCăn cứ B.' })),
+      http.put(`${API}/people/decisions/${D1}/legal-basis`, async ({ request }) => {
+        put = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ ...decision, legalBasis: put.legalBasis, version: 2 });
+      }),
+    );
     await changeLanguage('en');
+    const user = userEvent.setup();
     renderPage(<DecisionDetailPage decisionId={D1} />);
     expect(await screen.findByText('Decision QD-007')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Record signature' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel decision' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reissue' })).toBeInTheDocument();
+    expect(screen.getByText(/Căn cứ A;/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Edit legal basis' }));
+    const drawer = await screen.findByRole('dialog');
+    const box = within(drawer).getByRole('textbox', { name: 'Legal basis' });
+    await user.clear(box);
+    await user.type(box, 'Căn cứ C;');
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(put).toEqual({ legalBasis: 'Căn cứ C;', version: 1 }));
+  });
+
+  it('hides the legal basis edit once the decision is signed', async () => {
+    server.use(...lookupHandlers, http.get(`${API}/people/decisions/${D1}`, () => HttpResponse.json({ ...decision, status: 'SIGNED', legalBasis: 'Căn cứ A;' })));
+    await changeLanguage('en');
+    renderPage(<DecisionDetailPage decisionId={D1} />);
+    expect(await screen.findByText(/Căn cứ A;/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit legal basis' })).not.toBeInTheDocument();
+  });
+});
+
+describe('DecisionLegalBasesPage', () => {
+  it('lists the catalogue with the verify-legal flag, edits a type and resets it', async () => {
+    let saved: Record<string, unknown> | undefined;
+    let resetType: string | undefined;
+    server.use(
+      http.get(`${API}/people/decision-legal-bases`, () => HttpResponse.json(legalBases)),
+      http.put(`${API}/people/decision-legal-bases/:type`, async ({ request, params }) => {
+        saved = { type: params.type, ...((await request.json()) as Record<string, unknown>) };
+        return HttpResponse.json({ ...legalBases[0], builtIn: false, version: 0 });
+      }),
+      http.delete(`${API}/people/decision-legal-bases/:type`, ({ params }) => {
+        resetType = params.type as string;
+        return HttpResponse.json(legalBases[0]);
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<DecisionLegalBasesPage />);
+    expect(await screen.findByText('Legal basis by decision type')).toBeInTheDocument();
+    expect(screen.getByText(/verify-legal/)).toBeInTheDocument();
+    expect(await screen.findByText('Generic sample, needs legal review')).toBeInTheDocument();
+    expect(screen.getByText('Customised for the company')).toBeInTheDocument();
+
+    await user.click(screen.getAllByRole('button', { name: 'Edit' })[0] as HTMLElement);
+    const drawer = await screen.findByRole('dialog');
+    const box = within(drawer).getByRole('textbox', { name: 'Legal basis' });
+    await user.clear(box);
+    await user.type(box, 'Căn cứ mới;');
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(saved).toEqual({ type: 'PROMOTION', legalBasis: 'Căn cứ mới;', version: null }));
+
+    await user.click(screen.getByRole('button', { name: 'Back to default' }));
+    await user.click(await screen.findByRole('button', { name: /OK|Confirm|Yes/ }));
+    await waitFor(() => expect(resetType).toBe('TRANSFER'));
   });
 });
 
