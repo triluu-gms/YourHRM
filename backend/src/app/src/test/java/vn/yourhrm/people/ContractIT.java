@@ -422,7 +422,11 @@ class ContractIT extends ContractTestBase {
                 .satisfies(e -> {
                     assertThat(JsonPath.<String>read(e, "$.subtype")).isEqualTo("SUSPENDED");
                     assertThat(JsonPath.<String>read(e, "$.suspendedUntil")).isEqualTo("2025-08-31");
+                    // Q12 / ATT-039: the event carries the whole range for T&A
+                    assertThat(JsonPath.<String>read(e, "$.suspendedFrom")).isEqualTo("2025-06-01");
                 });
+        assertThat(ADMIN.queryForObject("select max(schema_version) from hr.outbox_event where tenant_id = ?"
+                + " and event_type = 'people.ContractChanged'", Integer.class, w.tenant())).isEqualTo(2);
 
         postJson(w.hr(), "/api/v1/people/contract-suspensions/" + sid + "/resume",
                 "{\"returnDate\":\"2025-09-03\",\"version\":1}")
@@ -433,7 +437,13 @@ class ContractIT extends ContractTestBase {
         assertThat(ADMIN.queryForObject("select status from hr.contract where id = ?", String.class, c))
                 .isEqualTo("ACTIVE");
         assertThat(events(w.tenant(), "people.ContractChanged")).last()
-                .satisfies(e -> assertThat(JsonPath.<String>read(e, "$.subtype")).isEqualTo("RESUMED"));
+                .satisfies(e -> {
+                    assertThat(JsonPath.<String>read(e, "$.subtype")).isEqualTo("RESUMED");
+                    assertThat(JsonPath.<String>read(e, "$.effectiveDate")).isEqualTo("2025-09-03");
+                    // the recorded range: returned after the planned end, so the suspension ended on that end
+                    assertThat(JsonPath.<String>read(e, "$.suspendedFrom")).isEqualTo("2025-06-01");
+                    assertThat(JsonPath.<String>read(e, "$.suspendedUntil")).isEqualTo("2025-08-31");
+                });
 
         // a future suspension waits for its first day; it can be withdrawn before, with its decision
         String future = postJson(w.hr(), path, "{\"reasonCode\":\"AGREEMENT\",\"validFrom\":\""

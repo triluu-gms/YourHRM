@@ -24,7 +24,8 @@ public final class OnboardingEvents {
             LocalDate hireDate, LocalDate originalHireDate, LocalDate seniorityDate, String workerCategoryCode,
             String employeeCategoryCode, String workingRegimeCode, UUID previousEmploymentId, UUID orgUnitId,
             UUID positionId, UUID jobTitleId, UUID locationId, UUID managerEmploymentId, UUID decisionId,
-            String decisionNo, List<String> missingData, boolean initialLoad) implements PeopleEvent {
+            String decisionNo, List<String> missingData, boolean initialLoad, String nationalityCode)
+            implements PeopleEvent {
 
         public InitialEmployeeHired {
             missingData = missingData == null ? List.of() : List.copyOf(missingData);
@@ -33,6 +34,12 @@ public final class OnboardingEvents {
         @Override
         public String eventType() {
             return "people.EmployeeHired";
+        }
+
+        /** v2 (2026-12-10, Q12): + nationalityCode, as {@link EmploymentEvents.EmployeeHired}. */
+        @Override
+        public int schemaVersion() {
+            return 2;
         }
     }
 }

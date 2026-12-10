@@ -333,13 +333,15 @@ class EmployeeMasterImport extends OpeningBalanceImport {
     }
 
     private void publishHired(Row r, LocalDate asOf) {
-        String fullName = s.db().jdbc().sql("select full_name from hr.person where tenant_id = :t and id = :p")
-                .param("t", OnboardingSupport.tenant()).param("p", r.personId()).query(String.class).single();
+        Map<String, Object> person = s.db().jdbc().sql(
+                        "select full_name, nationality_code from hr.person where tenant_id = :t and id = :p")
+                .param("t", OnboardingSupport.tenant()).param("p", r.personId()).query().singleRow();
         outbox.publish(new InitialEmployeeHired(OnboardingSupport.tenant(), r.legalEntityId(), r.personId(), r.id(),
-                r.hireDate(), r.hireDate().isAfter(asOf), r.hireType(), r.employeeNo(), fullName, r.hireDate(),
-                r.originalHireDate(), r.seniorityDate(), r.workerCategoryCode(), r.employeeCategoryCode(),
-                r.workingRegimeCode(), r.previousEmploymentId(), null, null, null, null, null, null, null,
-                employments.missingData(r), true));
+                r.hireDate(), r.hireDate().isAfter(asOf), r.hireType(), r.employeeNo(),
+                (String) person.get("full_name"), r.hireDate(), r.originalHireDate(), r.seniorityDate(),
+                r.workerCategoryCode(), r.employeeCategoryCode(), r.workingRegimeCode(), r.previousEmploymentId(),
+                null, null, null, null, null, null, null, employments.missingData(r), true,
+                (String) person.get("nationality_code")));
     }
 
     /**

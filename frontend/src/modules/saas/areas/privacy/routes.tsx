@@ -1,4 +1,5 @@
 import { createRoute, type AnyRoute } from '@tanstack/react-router';
+import { z } from 'zod';
 import { adminRoute } from '@/shared/routing';
 import { requirePermission } from '@/shared/auth';
 import { SaasPermissions as P } from '../../permissions';
@@ -45,11 +46,24 @@ export const dsrDetailRoute = createRoute({
   },
 });
 
+const consentsSearch = z.object({ person: z.string().uuid().optional() });
+
+/** `/saas/privacy/consents?person=<personId>`: People's profile links here to record / withdraw that person's consent. */
+export const consentsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: PRIVACY_PATHS.consents,
+  validateSearch: consentsSearch,
+  beforeLoad: requirePermission(P.PRIVACY_VIEW),
+  component: function ConsentsRoute() {
+    return <ConsentPage initialPersonId={consentsRoute.useSearch().person} />;
+  },
+});
+
 export const privacyAreaRoutes: AnyRoute[] = [
   // DPO workspace (EP-SAAS-06)
   route(PRIVACY_PATHS.inventory, InventoryPage, P.PRIVACY_VIEW),
   route(PRIVACY_PATHS.retention, RetentionRegisterPage, P.PRIVACY_VIEW),
-  route(PRIVACY_PATHS.consents, ConsentPage, P.PRIVACY_VIEW),
+  consentsRoute,
   route(PRIVACY_PATHS.dsr, DsrInboxPage, P.PRIVACY_VIEW),
   dsrDetailRoute,
   route(PRIVACY_PATHS.dpia, DpiaPage, P.PRIVACY_VIEW),
