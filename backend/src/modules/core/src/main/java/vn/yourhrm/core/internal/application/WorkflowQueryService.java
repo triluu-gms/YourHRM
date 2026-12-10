@@ -141,16 +141,32 @@ public class WorkflowQueryService {
                 .list();
     }
 
+    /**
+     * The instance if the caller may see it: requester / subject, a task holder, or {@code core.workflow.view} in
+     * scope; otherwise 404 (its existence is not revealed). {@code contributor} additionally requires the requester or
+     * a task holder (those who may comment and attach files, BR-CORE-054), 403 for a viewer only.
+     */
+    Instance visible(UUID instanceId, boolean contributor) {
+        UUID user = user();
+        Instance inst = engine.load(instanceId, false);
+        boolean involved = inst.isRequester(user) || engine.isParticipant(tenant(), inst.id(), user);
+        if (!involved && !authz.can(CorePermissions.WORKFLOW_VIEW, target(inst))) {
+            throw ApiException.notFound("Workflow instance", instanceId);
+        }
+        if (contributor && !involved) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "not-a-participant",
+                    "Only the requester and the request's approvers may add files");
+        }
+        return inst;
+    }
+
     @Transactional(readOnly = true)
     public InstanceDetail detail(UUID instanceId) {
         UUID tenant = tenant();
         UUID user = user();
-        Instance inst = engine.load(instanceId, false);
+        Instance inst = visible(instanceId, false);
         boolean requester = inst.isRequester(user);
         boolean participant = engine.isParticipant(tenant, inst.id(), user);
-        if (!requester && !participant && !authz.can(CorePermissions.WORKFLOW_VIEW, target(inst))) {
-            throw ApiException.notFound("Workflow instance", instanceId);
-        }
         record Head(String outcome, Instant submittedAt, Instant completedAt, String summary) {
         }
         Head head = jdbc.sql("""
@@ -214,7 +230,8 @@ public class WorkflowQueryService {
         return detail(instanceId).trail();
     }
 
-    private List<TrailEntry> trail(UUID instanceId) {
+    /** The trail without the visibility check, for Core engines that checked it (or need it for a document). */
+    List<TrailEntry> trail(UUID instanceId) {
         return jdbc.sql("""
                         select l.occurred_at, l.action, l.actor_type, l.actor_user_id, coalesce(u.display_name, u.login),
                                l.on_behalf_of_user_id, t.step_no, l.from_status, l.to_status, l.comment,

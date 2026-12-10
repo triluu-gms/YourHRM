@@ -51,6 +51,7 @@ public class WorkflowEngine implements WorkflowService {
 
     static final Set<String> OPEN = Set.of("IN_PROGRESS", "RETURNED", "INFO_REQUESTED");
     private static final int MAX_CALLBACK_ATTEMPTS = 5;
+    static final int MAX_ATTACHMENTS = 10;
 
     private final JdbcClient jdbc;
     private final CoreJson json;
@@ -242,7 +243,7 @@ public class WorkflowEngine implements WorkflowService {
             throw ApiException.conflict("instance-not-in-progress", "The request is " + inst.status()
                     + "; the requester must act first");
         }
-        checkAttachments(tenant, cmd.attachmentIds());
+        checkAttachments(tenant, inst.id(), cmd.attachmentIds());
         switch (action) {
             case APPROVE -> {
                 completeTask(task, "APPROVED", user, cmd.comment());
@@ -339,7 +340,7 @@ public class WorkflowEngine implements WorkflowService {
         UUID user = requireUser();
         Instance inst = load(instanceId, true);
         List<UUID> docs = attachments == null ? List.of() : attachments;
-        checkAttachments(tenant, docs);
+        checkAttachments(tenant, inst.id(), docs);
         if (action == WorkflowAction.COMMENT) {
             if (!inst.isRequester(user) && !isParticipant(tenant, inst.id(), user)) {
                 throw ApiException.notFound("Workflow instance", instanceId);
@@ -759,11 +760,28 @@ public class WorkflowEngine implements WorkflowService {
         return AuthorizationTarget.tenant();
     }
 
-    private void checkAttachments(UUID tenant, List<UUID> docs) {
+    /**
+     * An action may cite only files uploaded to this request (WorkflowAttachmentService), at most
+     * {@value #MAX_ATTACHMENTS}; a file still being scanned may be cited (it is downloadable once clean), a quarantined
+     * one may not.
+     */
+    private void checkAttachments(UUID tenant, UUID instanceId, List<UUID> docs) {
+        if (docs.size() > MAX_ATTACHMENTS || Set.copyOf(docs).size() != docs.size()) {
+            throw ApiException.unprocessable("too-many-attachments",
+                    "An action cites at most " + MAX_ATTACHMENTS + " distinct files");
+        }
         for (UUID doc : docs) {
-            if (!exists("select 1 from core.document where tenant_id = :t and id = :id and status = 'ACTIVE'", tenant,
-                    doc)) {
-                throw ApiException.unprocessable("unknown-document", "Attachment " + doc + " not found");
+            boolean ok = jdbc.sql("""
+                            select exists (select 1 from core.document
+                                            where tenant_id = :t and id = :id and owner_entity_type = :owner
+                                              and owner_entity_id = :i and document_type_code = :type
+                                              and status in ('ACTIVE', 'PENDING_SCAN'))""")
+                    .param("t", tenant).param("id", doc).param("owner", CoreDocumentTypes.WORKFLOW_INSTANCE)
+                    .param("i", instanceId).param("type", CoreDocumentTypes.WORKFLOW_ATTACHMENT)
+                    .query(Boolean.class).single();
+            if (!ok) {
+                throw ApiException.unprocessable("unknown-document", "Attachment " + doc
+                        + " is not a file of this request (upload it to the request first)");
             }
         }
     }

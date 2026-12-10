@@ -508,3 +508,56 @@ describe('DocumentsPage', () => {
     expect(await screen.findByText('HĐLĐ 001/2026')).toBeInTheDocument();
   }, 30_000);
 });
+
+// ------------------------------------------------------------------------------------- DOCX fallback (BR-CORE-102, Q6)
+
+describe('DocumentTemplatesPage without a PDF converter', () => {
+  it('downloads a DOCX preview instead of failing, and says so', async () => {
+    const docxTemplate: TemplateView = {
+      ...templates[0]!,
+      versions: [version({ sourceFormat: 'DOCX', outputFormat: 'PDF' })],
+    };
+    const created: Blob[] = [];
+    const createObjectURL = URL.createObjectURL;
+    const revokeObjectURL = URL.revokeObjectURL;
+    URL.createObjectURL = (b: Blob | MediaSource) => {
+      created.push(b as Blob);
+      return 'blob:preview';
+    };
+    URL.revokeObjectURL = () => undefined;
+    try {
+      server.use(
+        http.get(`${API}/core/document-templates`, () => HttpResponse.json([docxTemplate, templates[1]!])),
+        ...handlers([
+          http.get(`${API}/core/document-templates/capabilities`, () => HttpResponse.json({ docxToPdf: false })),
+          http.post(`${API}/core/document-templates/:id/versions/:versionId/preview`, () =>
+            new HttpResponse(new Uint8Array([0x50, 0x4b, 3, 4]), {
+              headers: {
+                'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                'X-Yhrm-Pdf-Fallback': 'true',
+              },
+            }),
+          ),
+        ]),
+      );
+      await changeLanguage('en');
+      const user = userEvent.setup();
+      renderPage(<DocumentTemplatesPage />, { path: '/core/document-templates' });
+
+      await user.click(await screen.findByRole('button', { name: 'Open template HR_LABOUR_CONTRACT' }));
+      // the drawer warns that DOCX templates meant for PDF produce DOCX here, and offers the approval-trail fields
+      expect(await screen.findByText(/No DOCX-to-PDF converter is configured/)).toBeInTheDocument();
+      expect(screen.getByText('{{wf.trail}}')).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Preview version 1' }));
+      expect(
+        await screen.findByText('The preview was downloaded as DOCX (no PDF converter available).'),
+      ).toBeInTheDocument();
+      expect(created).toHaveLength(1);
+      expect(created[0]!.type).toContain('wordprocessingml');
+    } finally {
+      URL.createObjectURL = createObjectURL;
+      URL.revokeObjectURL = revokeObjectURL;
+    }
+  }, 20_000);
+});

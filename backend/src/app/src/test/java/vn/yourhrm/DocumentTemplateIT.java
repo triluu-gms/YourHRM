@@ -231,11 +231,15 @@ class DocumentTemplateIT extends IntegrationTest {
             assertThat(text.getText()).contains("Bên A: Pháp nhân LE - MST 0101234567").contains("Bên B: Lê Thị Hồng");
             assertThat(doc.getAllPictures()).hasSize(1);
         }
-        // DOCX -> PDF needs the converter service
+        // DOCX -> PDF needs the converter service; without one the DOCX is handed out (Q6), flagged for the UI
         String pdfVersion = uploadVersion(owner, template, "hd.docx", docx("{{employee.full_name}}"), "2026-06-01", null);
         UUID pdfV = UUID.fromString(JsonPath.read(pdfVersion, "$.versions[1].id"));
         mvc.perform(post("/api/v1/core/document-templates/" + template + "/versions/" + pdfV + "/preview").with(as(owner)))
-                .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("pdf-converter-unavailable"));
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("X-Yhrm-Pdf-Fallback", "true"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Content-Disposition", org.hamcrest.Matchers.containsString("preview.docx")));
 
         TestUser nobody = FIX.user(tenant, "nobody@test.local");
         mvc.perform(get("/api/v1/core/document-templates").with(as(nobody))).andExpect(status().isForbidden());
