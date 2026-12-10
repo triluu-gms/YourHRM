@@ -237,6 +237,38 @@ export const supportSessionsApi = {
   events: (supportGrantId: UUID) => http.get<SupportEventView[]>(`/core/support-sessions/${supportGrantId}/events`),
 };
 
+// ------------------------------------------------------------------------------------- user provisioning
+
+/** UPCOMING: prepared before the hire date; REVOCATIONS: access end planned; RECENT: changed in the last 30 days. */
+export type ProvisioningKind = 'UPCOMING' | 'REVOCATIONS' | 'RECENT';
+export const PROVISIONING_KINDS: ProvisioningKind[] = ['UPCOMING', 'REVOCATIONS', 'RECENT'];
+
+/** `core.user_employment.status`: link between a user account and a People employment. */
+export type EmploymentLinkStatus = 'PREVIEW' | 'ACTIVE' | 'ENDED' | 'CANCELLED';
+
+/** `UserProvisioningService.PlannedAccount` (BR-CORE-030, P-04). */
+export interface PlannedAccount {
+  userAccountId: UUID;
+  login: string;
+  displayName?: string | null;
+  email?: string | null;
+  userStatus: UserStatus;
+  employmentId: UUID;
+  personId?: UUID | null;
+  legalEntityId: UUID;
+  legalEntityCode: string;
+  hireType?: string | null;
+  hireDate?: ISODate | null;
+  linkStatus: EmploymentLinkStatus;
+  accessRevocationAt?: ISOInstant | null;
+  terminationDate?: ISODate | null;
+  updatedAt?: ISOInstant | null;
+}
+
+export const userProvisioningApi = {
+  list: (kind: ProvisioningKind) => http.get<PlannedAccount[]>('/core/user-provisioning', { params: { kind } }),
+};
+
 // ------------------------------------------------------------------------------- scope lookups (minimal)
 
 /** Minimal shapes of the employer-structure list endpoints, only what the scope pickers need. */

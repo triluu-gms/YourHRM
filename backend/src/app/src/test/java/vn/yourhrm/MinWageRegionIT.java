@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +22,9 @@ import vn.yourhrm.core.api.CoreEvents.LegalEntityRegionChanged;
 import vn.yourhrm.core.api.CoreEvents.LocationRegionChanged;
 import vn.yourhrm.core.api.MinWageRegions;
 import vn.yourhrm.core.api.MinWageRegions.Region;
+import vn.yourhrm.shared.common.bus.BusConsumer;
+import vn.yourhrm.shared.common.bus.BusEvent;
+import vn.yourhrm.shared.common.id.Ids;
 import vn.yourhrm.shared.common.legal.LegalParameterPackPublished;
 import vn.yourhrm.shared.common.legal.LegalParameters;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
@@ -216,5 +220,41 @@ class MinWageRegionIT extends IntegrationTest {
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/core/legal-entities/" + le1 + "/min-wage-region").with(as(le1Viewer)))
                 .andExpect(status().isOk());
+    }
+
+    @Autowired
+    List<BusConsumer> consumers;
+
+    @Test
+    void thePublishedPackEventIsAppliedOnceAndTheRegionChangeIsOutboxed() throws Exception {
+        UUID tenant = FIX.tenant("rg-bus");
+        TestUser owner = FIX.owner(tenant);
+        TestLegalParameters.publish(tenant, 1, Map.of("RG-URBAN", "II"));
+        UUID le = FIX.legalEntity(tenant, "HQ");
+        UUID urban = createLocation(owner, le, "U", "RG-URBAN");
+        TestLegalParameters.publish(tenant, 2, Map.of("RG-URBAN", "I"));
+
+        BusConsumer consumer = consumers.stream().filter(c -> c.name().equals("core.LegalPackApplied")).findFirst()
+                .orElseThrow();
+        UUID global = ADMIN.queryForObject("select sys.global_tenant_id()", UUID.class);
+        BusEvent event = new BusEvent(Ids.newId(), LegalParameterPackPublished.EVENT_TYPE, 1, "saas", global, null,
+                "legal_param_pack", Ids.newId(), Instant.now(), null, null, false, true, """
+                        {"packVersion":2,"supersededPackVersion":1,"changedKeys":["%s"],"effectiveDate":"2027-01-01"}"""
+                .formatted(LegalParameters.MIN_WAGE_REGION_MAP));
+        for (int i = 0; i < 2; i++) {   // the second delivery (bus retry) is a duplicate
+            TenantContext.callWith(new TenantContext(tenant, null, null, "bus", null), () -> {
+                consumer.handle(event);
+                return null;
+            });
+        }
+        assertThat(ADMIN.queryForObject("""
+                select status from core.inbox_message where tenant_id = ? and consumer = 'core.LegalPackApplied'
+                   and event_id = ?""", String.class, tenant, event.eventId())).isEqualTo("PROCESSED");
+        assertThat(ADMIN.queryForList("""
+                select payload ->> 'locationId' from core.outbox_event
+                 where tenant_id = ? and event_type = 'core.LocationChanged'
+                   and payload ->> 'subtype' = 'LocationRegionChanged' and payload ->> 'cause' = 'LEGAL_PACK'
+                   and payload ->> 'region' = 'I' and effective_date = date '2027-01-01'""", String.class, tenant))
+                .containsExactly(urban.toString());
     }
 }

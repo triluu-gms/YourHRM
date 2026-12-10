@@ -102,6 +102,9 @@ export function LegalEntityForm({
       oaOdRate: toFraction(oaOdRatePercent),
       oaOdDecisionRef: attrs.oaOdDecisionRef,
       oaOdDecisionDocId: attrs.oaOdDecisionDocId,
+      // not edited here yet: carried over so a change does not drop the representative's documents
+      legalRepSignatureDocId: current?.legalRepSignatureDocId ?? null,
+      legalRepIdDocId: current?.legalRepIdDocId ?? null,
     };
     const iso = values.date ? values.date.format(ISO_DATE) : null;
     try {

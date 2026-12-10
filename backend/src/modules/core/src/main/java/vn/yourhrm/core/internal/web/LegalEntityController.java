@@ -72,13 +72,15 @@ class LegalEntityController {
             PitDeclarationFrequency pitDeclarationFrequency,
             BigDecimal oaOdRate,
             @Size(max = 300) String oaOdDecisionRef,
-            UUID oaOdDecisionDocId) {
+            UUID oaOdDecisionDocId,
+            UUID legalRepSignatureDocId,
+            UUID legalRepIdDocId) {
 
         Attributes toAttributes() {
             return new Attributes(legalNameVi, legalNameEn, shortName, taxCode, siUnitCode, businessRegNo,
                     businessRegDate, businessRegIssuer, phone, email, adminUnitCode, addressLine, legalRepName,
                     legalRepTitle, fiscalYearStartMonth, taxAuthorityCode, pitDeclarationFrequency, oaOdRate,
-                    oaOdDecisionRef, oaOdDecisionDocId);
+                    oaOdDecisionRef, oaOdDecisionDocId, legalRepSignatureDocId, legalRepIdDocId);
         }
     }
 

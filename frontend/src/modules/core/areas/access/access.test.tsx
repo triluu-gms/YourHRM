@@ -3,12 +3,13 @@ import { API, HttpResponse, mswHttp as http, problem, server } from '@/test/serv
 import { meWith } from '@/test/fixtures';
 import { renderPage, screen, userEvent, waitFor, within } from '@/test/render';
 import { changeLanguage } from '@/shared/i18n';
-import type { PermissionView, RoleDetail, RoleSummary, UserView } from './api';
+import type { PermissionView, PlannedAccount, RoleDetail, RoleSummary, UserView } from './api';
 import { UsersListPage } from './UsersListPage';
 import { RolesListPage } from './RolesListPage';
 import { RoleDetailPage } from './RoleDetailPage';
 import { PermissionsPage } from './PermissionsPage';
 import { SupportSessionsPage } from './SupportSessionsPage';
+import { UserProvisioningPage } from './UserProvisioningPage';
 
 const ROLE_ID = '018f0000-0000-7000-8000-0000000000a1';
 const SYSTEM_ROLE_ID = '018f0000-0000-7000-8000-0000000000a2';
@@ -239,5 +240,51 @@ describe('SupportSessionsPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Events' }));
     expect(await screen.findByText('SUPPORT_ACCESS')).toBeInTheDocument();
     expect(screen.getByText('path=/api/v1/core/users')).toBeInTheDocument();
+  });
+});
+
+describe('UserProvisioningPage', () => {
+  it('lists accounts prepared before the hire date and switches to planned revocations', async () => {
+    const kinds: string[] = [];
+    const row = (login: string, extra: Partial<PlannedAccount>): PlannedAccount => ({
+      userAccountId: '018f0000-0000-7000-8000-0000000000d1',
+      login,
+      displayName: `Name ${login}`,
+      email: null,
+      userStatus: 'INVITED',
+      employmentId: '018f0000-0000-7000-8000-0000000000d2',
+      personId: null,
+      legalEntityId: '018f0000-0000-7000-8000-0000000000d3',
+      legalEntityCode: 'HQ',
+      hireType: 'NEW',
+      hireDate: '2026-12-20',
+      linkStatus: 'PREVIEW',
+      accessRevocationAt: null,
+      terminationDate: null,
+      updatedAt: '2026-12-10T02:00:00Z',
+      ...extra,
+    });
+    server.use(
+      http.get(`${API}/core/user-provisioning`, ({ request }) => {
+        const kind = new URL(request.url).searchParams.get('kind') ?? '';
+        kinds.push(kind);
+        return HttpResponse.json(
+          kind === 'UPCOMING'
+            ? [row('nv001', {})]
+            : [row('leaver@corp.vn', { userStatus: 'ACTIVE', linkStatus: 'ACTIVE', accessRevocationAt: '2026-12-31T16:59:00Z' })],
+        );
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<UserProvisioningPage />, { path: '/core/user-provisioning' });
+
+    expect(await screen.findByText('nv001')).toBeInTheDocument();
+    expect(screen.getByText('Not started')).toBeInTheDocument();
+    expect(screen.getByText('Invited')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'Access ending' }));
+    expect(await screen.findByText('leaver@corp.vn')).toBeInTheDocument();
+    expect(kinds).toEqual(['UPCOMING', 'REVOCATIONS']);
   });
 });

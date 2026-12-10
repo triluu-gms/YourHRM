@@ -72,7 +72,7 @@ public class MinWageRegionService implements MinWageRegions {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional   // read-write: the region changes are written to core.outbox_event (CoreRegionOutbox)
     public int recomputeAfterPackPublished(LegalParameterPackPublished event) {
         if (!event.changedKeys().contains(LegalParameters.MIN_WAGE_REGION_MAP)) {
             return 0;

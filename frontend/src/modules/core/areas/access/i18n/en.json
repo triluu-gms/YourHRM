@@ -169,7 +169,32 @@
     "noEvents": "No events recorded.",
     "operatorN": "Support operator {n}"
   },
+  "provisioning": {
+    "title": "Accounts from hires and leavers",
+    "intro": "Accounts prepared before the hire date and planned access revocations of leavers, driven by People events.",
+    "kind": {
+      "UPCOMING": "Starting soon",
+      "REVOCATIONS": "Access ending",
+      "RECENT": "Recent changes"
+    },
+    "empty": {
+      "UPCOMING": "No accounts are waiting for a hire date.",
+      "REVOCATIONS": "No access revocations are planned.",
+      "RECENT": "No changes in the last 30 days."
+    },
+    "legalEntity": "Legal entity",
+    "hireDate": "Hire date",
+    "revocationAt": "Access ends at",
+    "link": "Employment",
+    "linkStatus": {
+      "PREVIEW": "Not started",
+      "ACTIVE": "Employed",
+      "ENDED": "Ended",
+      "CANCELLED": "Hire cancelled"
+    }
+  },
   "errors": {
+    "tenant-scope-required": "Viewing users for the whole tenant is required.",
     "role-code-taken": "A role with this code already exists.",
     "role-in-use": "This role has (or had) assignments and cannot be deleted. Keep it for history.",
     "system-role-immutable": "System roles cannot be changed. Copy the role to customise it.",

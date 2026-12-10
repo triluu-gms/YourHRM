@@ -20,6 +20,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.core.api.CorePermissions;
 import vn.yourhrm.core.internal.application.ApproverChainResolver.ResolvedStep;
 import vn.yourhrm.core.internal.application.WorkflowDefinitionService.Selected;
+import vn.yourhrm.core.internal.domain.SystemRoleCodes;
 import vn.yourhrm.core.internal.infra.CoreJson;
 import vn.yourhrm.shared.auth.api.AuthorizationTarget;
 import vn.yourhrm.shared.common.error.ApiException;
@@ -429,6 +430,99 @@ public class WorkflowEngine implements WorkflowService {
             }
         }
         return moved;
+    }
+
+    /** What happened to one open task of a departing user ({@link #handOverTasksOf}). */
+    public record HandOver(UUID taskId, UUID instanceId, UUID to, String outcome) {
+    }
+
+    /**
+     * System hand-over of every open task of a user whose access ends (P-04 step 5, BR-CORE-056, US-CORE-032): a task
+     * of a pool step whose other members are still pending is released (CANCELLED); any other task goes to the first
+     * active manager above the request's org unit (as of today), else to the HR Admins covering the request
+     * ({@code assigned_via = FALLBACK}, trail action REASSIGN by SYSTEM). A task nobody can take stays with the user
+     * and is reported as UNASSIGNED for the workflow console. Runs in the caller's transaction.
+     */
+    public List<HandOver> handOverTasksOf(UUID leaver, String reason) {
+        UUID tenant = TenantContext.current().tenantId();
+        LocalDate today = clock.today();
+        List<UUID> tasks = jdbc.sql("""
+                        select id from core.workflow_task where tenant_id = :t and assignee_user_id = :u
+                           and status = 'PENDING' order by created_at""")
+                .param("t", tenant).param("u", leaver).query(UUID.class).list();
+        List<HandOver> out = new ArrayList<>();
+        for (UUID taskId : tasks) {
+            Task task = task(taskId);
+            Instance inst = load(task.instanceId(), true);
+            boolean poolCovered = jdbc.sql("""
+                            select exists (select 1 from core.workflow_task t
+                                             join core.user_account u on u.tenant_id = t.tenant_id
+                                                                     and u.id = t.assignee_user_id
+                                            where t.tenant_id = :t and t.workflow_instance_id = :i and t.step_no = :n
+                                              and t.status = 'PENDING' and t.id <> :task and u.status = 'ACTIVE')""")
+                    .param("t", tenant).param("i", inst.id()).param("n", task.stepNo()).param("task", taskId)
+                    .query(Boolean.class).single();
+            String note = "Handed over from " + leaver + ": " + reason;
+            if (poolCovered) {
+                jdbc.sql("""
+                                update core.workflow_task set status = 'CANCELLED', version = version + 1
+                                 where tenant_id = :t and id = :id""")
+                        .param("t", tenant).param("id", taskId).update();
+                log(tenant, inst.id(), taskId, "REASSIGN", null, null, inst.status(), inst.status(),
+                        note + " (released; other approvers of the step remain)", List.of(), ClientInfo.api());
+                out.add(new HandOver(taskId, inst.id(), null, "RELEASED"));
+                continue;
+            }
+            Optional<UUID> to = handOverTarget(tenant, inst, leaver, today);
+            if (to.isEmpty()) {
+                out.add(new HandOver(taskId, inst.id(), null, "UNASSIGNED"));
+                continue;
+            }
+            reassignTask(task, to.get(), "FALLBACK");
+            log(tenant, inst.id(), taskId, "REASSIGN", null, null, inst.status(), inst.status(),
+                    note + " -> " + to.get(), List.of(), ClientInfo.api());
+            events.publishEvent(new StepAssigned(tenant, inst.id(), taskId, task.stepNo(), task.stepKey(), to.get(),
+                    "FALLBACK"));
+            out.add(new HandOver(taskId, inst.id(), to.get(), "REASSIGNED"));
+        }
+        return out;
+    }
+
+    /** First active manager walking up from the request's unit, else an HR Admin covering the request. */
+    private Optional<UUID> handOverTarget(UUID tenant, Instance inst, UUID leaver, LocalDate today) {
+        Set<UUID> excluded = new java.util.HashSet<>();
+        excluded.add(leaver);
+        excluded.add(inst.requester());
+        if (inst.onBehalfOf() != null) {
+            excluded.add(inst.onBehalfOf());
+        }
+        UUID unit = inst.orgUnitId();
+        Set<UUID> seen = new java.util.HashSet<>();
+        while (unit != null && seen.add(unit)) {
+            record Row(UUID manager, UUID parent) {
+            }
+            Optional<Row> row = jdbc.sql("""
+                            select manager_user_id, parent_id from core.org_unit_version
+                             where tenant_id = :t and org_unit_id = :u and valid_during @> cast(:d as date)""")
+                    .param("t", tenant).param("u", unit).param("d", today)
+                    .query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class))).optional();
+            if (row.isEmpty()) {
+                break;
+            }
+            UUID m = row.get().manager();
+            if (m != null && !excluded.contains(m) && activeUser(tenant, m)) {
+                return Optional.of(m);
+            }
+            unit = row.get().parent();
+        }
+        return authz.usersWithRoleCovering(SystemRoleCodes.HR_ADMIN, target(inst), today).stream()
+                .filter(u -> !excluded.contains(u)).filter(u -> activeUser(tenant, u)).sorted().findFirst();
+    }
+
+    private boolean activeUser(UUID tenant, UUID user) {
+        return exists("""
+                select 1 from core.user_account where tenant_id = :t and id = :id
+                   and status = 'ACTIVE' and (expires_at is null or expires_at > now())""", tenant, user);
     }
 
     /** Cancels an open instance with a reason (workflow console, US-CORE-061). */

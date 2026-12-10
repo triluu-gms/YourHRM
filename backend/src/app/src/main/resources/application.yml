@@ -61,6 +61,11 @@ yhrm:
       # https://id.yourhrm.vn/realms/yhrm-t- ; each token must come from the realm of the tenant it names. Blank =
       # only the shared realm (spring.security.oauth2.resourceserver.jwt.issuer-uri).
       dedicated-issuer-prefix: ${YHRM_JWT_DEDICATED_ISSUER_PREFIX:}
+  core:
+    # Core's scheduled user lifecycle (BR-CORE-030, US-CORE-032) and effective-date org events: daily run 00:05,
+    # due access revocations every 15 minutes (VN). Enable it on ONE instance only.
+    jobs:
+      enabled: ${YHRM_CORE_JOBS_ENABLED:true}
   people:
     datasource:
       username: ${YHRM_DB_HR_USER:yhrm_app_hr}

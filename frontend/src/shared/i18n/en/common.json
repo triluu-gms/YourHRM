@@ -23,6 +23,7 @@
     "roles": "Roles",
     "permissions": "Permission catalogue",
     "supportSessions": "Support sessions",
+    "userProvisioning": "Accounts from hires / leavers",
     "workflow": "Workflow & approvals",
     "myTasks": "My tasks",
     "myRequests": "My requests",

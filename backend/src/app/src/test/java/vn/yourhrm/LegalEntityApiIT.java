@@ -23,6 +23,7 @@ import vn.yourhrm.shared.common.entitlement.TenantLimits;
 import vn.yourhrm.support.IntegrationTest;
 import vn.yourhrm.support.TestFixtures;
 import vn.yourhrm.support.TestFixtures.TestUser;
+import vn.yourhrm.support.TestLegalParameters;
 import vn.yourhrm.support.TestTenantLimits;
 
 /**
@@ -223,11 +224,51 @@ class LegalEntityApiIT extends IntegrationTest {
         create(owner, body("A", "0610000001", "\"oaOdDecisionRef\":\"123/QĐ-BHXH\""))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("oa-od-decision-without-rate"));
-        create(owner, body("A", "0610000001", "\"oaOdRate\":0.003,\"oaOdDecisionRef\":\"123/QĐ-BHXH\","
-                        + "\"oaOdDecisionDocId\":\"" + evidence + "\""))
+        // the rate must be one the legal pack allows; without the key a reduced rate cannot be recorded (fail closed)
+        String reduced = "\"oaOdDecisionRef\":\"123/QĐ-BHXH\",\"oaOdDecisionDocId\":\"" + evidence + "\"";
+        create(owner, body("A", "0610000001", "\"oaOdRate\":0.003," + reduced))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("legal-parameters-unavailable"));
+        TestLegalParameters.define(tenant, "INSURANCE.OA_OD_ALLOWED_PCT", List.of(0.5, 0.3));
+        create(owner, body("A", "0610000001", "\"oaOdRate\":0.004," + reduced))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("oa-od-rate-not-allowed"));
+        create(owner, body("A", "0610000001", "\"oaOdRate\":0.003," + reduced))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.current.oaOdRate").value(0.003))
                 .andExpect(jsonPath("$.current.oaOdDecisionDocId").value(evidence.toString()));
+    }
+
+    @Test
+    void theRepresentativesSignatureAndIdDocumentAreDocumentsOfTheLegalEntity() throws Exception {
+        UUID tenant = FIX.tenant("le-rep");
+        TestUser owner = FIX.owner(tenant);
+        UUID id = createdId(owner, body("A", "0611000001"));
+        UUID other = createdId(owner, body("B", "0611000002"));
+        UUID signature = repDocument(tenant, id, "LE_REP_SIGNATURE");
+        UUID idCard = repDocument(tenant, id, "LE_REP_ID_DOCUMENT");
+        UUID foreign = repDocument(tenant, other, "LE_REP_SIGNATURE");
+
+        change(owner, id, "2026-02-01", attrs("A", "0611000001", "\"legalRepSignatureDocId\":\"" + idCard + "\""))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("invalid-representative-document"));
+        change(owner, id, "2026-02-01", attrs("A", "0611000001", "\"legalRepSignatureDocId\":\"" + foreign + "\""))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("invalid-representative-document"));
+        change(owner, id, "2026-02-01", attrs("A", "0611000001", "\"legalRepSignatureDocId\":\"" + signature
+                        + "\",\"legalRepIdDocId\":\"" + idCard + "\""))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/core/legal-entities/" + id).param("asOf", "2026-02-01").with(as(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.current.legalRepSignatureDocId").value(signature.toString()))
+                .andExpect(jsonPath("$.current.legalRepIdDocId").value(idCard.toString()));
+    }
+
+    private static UUID repDocument(UUID tenant, UUID legalEntity, String type) {
+        UUID doc = FIX.document(tenant, "Đại diện pháp luật");
+        ADMIN.update("update core.document set document_type_code = ?, owner_entity_id = ? where id = ?", type,
+                legalEntity, doc);
+        return doc;
     }
 
     @Test
