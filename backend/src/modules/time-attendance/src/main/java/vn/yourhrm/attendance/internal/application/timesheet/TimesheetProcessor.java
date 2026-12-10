@@ -299,7 +299,7 @@ public class TimesheetProcessor {
                 }
             }
             List<Leave> dayLeaves = leaves.getOrDefault(d, List.of()).stream()
-                    .map(l -> new Leave(code(codes, l.code(), "LEAVE"), l.part())).toList();
+                    .map(l -> new Leave(code(codes, l.code(), "LEAVE"), l.part(), l.from(), l.to())).toList();
             String mode = pairing.computeIfAbsent(le + "|" + d, k -> pairingMode(le, day));
             UUID loc = pl.map(PunchStore.Placement::locationId).orElse(null);
             LocalTime[] night = new LocalTime[2];

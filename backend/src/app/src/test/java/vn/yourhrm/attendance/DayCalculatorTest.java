@@ -144,6 +144,99 @@ class DayCalculatorTest {
         assertThat(full.exceptions()).isEmpty();
     }
 
+    static Leave hours(Code c, String from, String to) {
+        return new Leave(c, "HOURS", LocalTime.parse(from), LocalTime.parse(to));
+    }
+
+    static DayResult hourly(List<Leave> leaves, Punch... punches) {
+        return DayCalculator.compute(input("WORKDAY", office(null), List.of(punches), leaves, "FIRST_LAST", 0));
+    }
+
+    @Test
+    void hourlyLeaveCarriesItsCodeAndHoursAndTheRestOfTheShiftIsWorkedOrAbsent() {
+        Code p = new Code("P", "LEAVE", false);
+        // 2h at the start of the shift, then worked: P 0.25 (2h) + X 0.75, not late
+        DayResult r = hourly(List.of(hours(p, "08:00", "10:00")), at(D, "10:00", "IN"), at(D, "17:00", "OUT"));
+        assertThat(codes(r)).containsExactly("X:0.75", "P:0.25");
+        assertThat(r.codes().stream().filter(c -> c.code().equals("P")).findFirst().orElseThrow().hours())
+                .isEqualByComparingTo("2");
+        assertThat(r.codes().stream().filter(c -> c.code().equals("X")).findFirst().orElseThrow().hours()).isNull();
+        assertThat(r.dayStatus()).isEqualTo("PRESENT");
+        assertThat(r.lateMin()).isZero();
+        assertThat(r.workedHours()).isEqualByComparingTo("6.00");
+        assertThat(r.absentHours()).isEqualByComparingTo("0");
+        assertThat(r.dayValue()).isEqualByComparingTo("0.75");
+        assertThat(r.exceptions()).isEmpty();
+        // no punches: the rest is absent, as on a half day of leave (no blocking "absent without code")
+        DayResult none = hourly(List.of(hours(p, "08:00", "10:00")));
+        assertThat(codes(none)).containsExactly("V:0.75", "P:0.25");
+        assertThat(none.dayStatus()).isEqualTo("PARTIAL");
+        assertThat(none.absentHours()).isEqualByComparingTo("6.00");
+        assertThat(none.exceptions()).isEmpty();
+        assertThat(none.blocking()).isFalse();
+        // 2h at the end: leaving at 15:00 is not early
+        DayResult end = hourly(List.of(hours(p, "15:00", "17:00")), at(D, "07:58", "IN"), at(D, "15:00", "OUT"));
+        assertThat(codes(end)).containsExactly("X:0.75", "P:0.25");
+        assertThat(end.earlyMin()).isZero();
+        // in the middle: presence during the leave hours is not work
+        DayResult mid = hourly(List.of(hours(p, "10:00", "11:00")), at(D, "08:00", "IN"), at(D, "17:00", "OUT"));
+        assertThat(codes(mid)).containsExactly("X:0.875", "P:0.125");
+        assertThat(mid.workedHours()).isEqualByComparingTo("7.00");
+    }
+
+    @Test
+    void hourlyLeaveSkipsUnpaidBreaksAndMovesTheExpectedArrivalPastThem() {
+        Code p = new Code("P", "LEAVE", false);
+        // 11:00-14:00 holds the 12:00-13:00 unpaid lunch: 2h of leave
+        DayResult lunch = hourly(List.of(hours(p, "11:00", "14:00")), at(D, "08:00", "IN"), at(D, "17:00", "OUT"));
+        assertThat(codes(lunch)).containsExactly("X:0.75", "P:0.25");
+        assertThat(lunch.codes().get(1).hours()).isEqualByComparingTo("2");
+        // the whole morning on leave: arriving after lunch is on time
+        DayResult morning = hourly(List.of(hours(p, "08:00", "12:00")), at(D, "13:00", "IN"), at(D, "17:00", "OUT"));
+        assertThat(codes(morning)).containsExactlyInAnyOrder("X:0.5", "P:0.5");
+        assertThat(morning.lateMin()).isZero();
+        assertThat(morning.dayStatus()).isEqualTo("PRESENT");
+        // the leave hours cover the whole shift: a day on leave
+        DayResult all = hourly(List.of(hours(p, "08:00", "17:00")));
+        assertThat(all.dayStatus()).isEqualTo("ON_LEAVE");
+        assertThat(codes(all)).containsExactly("P:1");
+        assertThat(all.codes().getFirst().hours()).isEqualByComparingTo("8");
+    }
+
+    @Test
+    void lateAfterHourlyLeaveIsWorkedProRataAndTheShortfallIsAbsent() {
+        Code p = new Code("P", "LEAVE", false);
+        DayResult r = hourly(List.of(hours(p, "08:00", "10:00")), at(D, "10:30", "IN"), at(D, "17:00", "OUT"));
+        assertThat(r.lateMin()).isEqualTo(30);
+        assertThat(r.exceptions()).containsExactly("LATE");
+        assertThat(r.workedHours()).isEqualByComparingTo("5.50");
+        // 330 of 480 minutes worked = 0.6875 day; 0.0625 day not covered
+        assertThat(codes(r)).containsExactly("X:0.6875", "P:0.25", "V:0.0625");
+        assertThat(r.dayStatus()).isEqualTo("PARTIAL");
+        assertThat(r.absentHours()).isEqualByComparingTo("0.50");
+    }
+
+    @Test
+    void hourlyLeaveOnASuspendedDayARestDayOrAHolidayHasNoEffect() {
+        Code p = new Code("P", "LEAVE", false);
+        List<Leave> leave = List.of(hours(p, "08:00", "10:00"));
+        DayResult suspended = DayCalculator.compute(new DayInput(D, VN, "SUSPENDED", "WORKDAY", false, office(null),
+                List.of(), leave, null, false, "FIRST_LAST", null, null, 0));
+        assertThat(codes(suspended)).containsExactly("TH:1");
+        DayResult holiday = DayCalculator.compute(input("PUBLIC_HOLIDAY", office(null), List.of(), leave,
+                "FIRST_LAST", 0));
+        assertThat(codes(holiday)).containsExactly("L:1");
+        DayResult rest = DayCalculator.compute(input("REST_DAY", null, List.of(), leave, "FIRST_LAST", 0));
+        assertThat(rest.codes()).isEmpty();
+    }
+
+    @Test
+    void dayLeaveKeepsItsCanonicalFormInTheInputsHash() {
+        Code p = new Code("P", "LEAVE", false);
+        assertThat(new Leave(p, "AM").toString()).isEqualTo("Leave[code=" + p + ", part=AM]");
+        assertThat(hours(p, "08:00", "10:00").toString()).contains("from=08:00", "to=10:00");
+    }
+
     @Test
     void aNightShiftBelongsToItsStartDateAndItsNormalWorkIsNightWork() {
         Shift n = night();

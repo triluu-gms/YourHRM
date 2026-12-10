@@ -14,6 +14,8 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
@@ -457,6 +459,96 @@ class LeaveIT extends IntegrationTest {
                         .with(as(w.ess()))).andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.subject == 'HOURLY')].unit").value(hasItem("HOUR")))
                 .andExpect(jsonPath("$[?(@.subject == 'SICK')].quantity").value(hasItem(0.5)));
+    }
+
+    void punch(World w, LocalDate d, String hhmm, String dir) {
+        LocalDateTime local = LocalDateTime.of(d, LocalTime.parse(hhmm));
+        ADMIN.update("""
+                insert into att.raw_punch (tenant_id, work_date_hint, punch_at, local_ts, tz_name, source,
+                       terminal_code, enrol_id, direction, dedup_key, import_job_id, employment_id, legal_entity_id,
+                       validation_status)
+                values (?, ?, ?, ?, 'Asia/Ho_Chi_Minh', 'IMPORT', 'T01', '101', ?, ?, ?, ?, ?, 'VALID')""",
+                w.tenant(), d, java.sql.Timestamp.from(local.atZone(VN).toInstant()), local, dir,
+                UUID.randomUUID().toString(), Ids.newId(), w.e(), w.le());
+    }
+
+    String dayCodes(World w, LocalDate d) {
+        return ADMIN.queryForObject("""
+                select codes::text from att.daily_timesheet where tenant_id = ? and employment_id = ?
+                   and work_date = ?""", String.class, w.tenant(), w.e(), d);
+    }
+
+    static BigDecimal qty(String codes, String code, String field) {
+        List<Object> v = JsonPath.read(codes, "$[?(@.code == '" + code + "')]." + field);
+        return v.isEmpty() ? null : new BigDecimal(String.valueOf(v.getFirst()));
+    }
+
+    @Test
+    void approvedHourlyLeaveReachesTheDayWithItsHoursAndTheRestIsWorkedOrAbsent() throws Exception {
+        World w = world("att-lv-hourly");
+        postJson(w.admin(), "/leave-types", """
+                {"code":"HOURLY","nameVi":"Nghỉ việc riêng theo giờ","category":"COMPANY_PAID","paidBy":"EMPLOYER",
+                 "minUnit":"HOUR","tracksBalance":false,"attendanceCode":"R","payrollCategory":"PAID_LEAVE_DAYS"}""")
+                .andExpect(status().isCreated());
+        postJson(w.admin(), "/leave-types", """
+                {"code":"HOURLY_UNPAID","nameVi":"Nghỉ không lương theo giờ","category":"PERSONAL_UNPAID",
+                 "paidBy":"UNPAID","minUnit":"HOUR","tracksBalance":false,"attendanceCode":"KL",
+                 "payrollCategory":"UNPAID_DAYS"}""").andExpect(status().isCreated());
+        LocalDate mon = MON.plusDays(7);
+        LocalDate tue = mon.plusDays(1);
+        // Monday: 2h of paid leave at the start, then worked from 10:00 to 17:00
+        punch(w, mon, "10:00", "IN");
+        punch(w, mon, "17:00", "OUT");
+        String hourly = """
+                {"leaveTypeCode":"%s","startDate":"%s","startTime":"%s","endTime":"%s"}""";
+        UUID paid = request(w, w.ess(), hourly.formatted("HOURLY", mon, "08:00", "10:00"));
+        // pending: not on the timesheet yet
+        recompute(w, mon, tue).andExpect(status().isOk());
+        assertThat(dayCodes(w, mon)).doesNotContain("\"R\"");
+        // approval re-processes the day (att.AbsenceChanged): R 0.25 with its 2 hours, the rest worked
+        approve(w, paid);
+        String codes = dayCodes(w, mon);
+        assertThat(qty(codes, "R", "qty")).isEqualByComparingTo("0.25");
+        assertThat(qty(codes, "R", "hours")).isEqualByComparingTo("2");
+        assertThat(qty(codes, "X", "qty")).isEqualByComparingTo("0.75");
+        assertThat(qty(codes, "X", "hours")).isNull();
+        assertThat(qty(codes, "V", "qty")).isNull();
+        Map<String, Object> day = ADMIN.queryForMap("""
+                select day_status, late_min, worked_hours, day_value from att.daily_timesheet
+                 where tenant_id = ? and employment_id = ? and work_date = ?""", w.tenant(), w.e(), mon);
+        assertThat(day.get("day_status")).isEqualTo("PRESENT");
+        assertThat(day.get("late_min")).isEqualTo(0);
+        assertThat((BigDecimal) day.get("worked_hours")).isEqualByComparingTo("6");
+        assertThat((BigDecimal) day.get("day_value")).isEqualByComparingTo("0.75");
+        // the day reads back through the timesheet API with the leave hours
+        mvc.perform(get(BASE + "/employments/" + w.e() + "/timesheets/" + mon).with(as(w.admin())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$..codes[?(@.code == 'R')].hours").value(hasItem(2.0)));
+
+        // Tuesday: 2h of unpaid leave at the end and no punches: the rest is absent
+        UUID unpaid = request(w, w.admin(), hourly.formatted("HOURLY_UNPAID", tue, "15:00", "17:00"));
+        approve(w, unpaid);
+        String tueCodes = dayCodes(w, tue);
+        assertThat(qty(tueCodes, "KL", "qty")).isEqualByComparingTo("0.25");
+        assertThat(qty(tueCodes, "KL", "hours")).isEqualByComparingTo("2");
+        assertThat(qty(tueCodes, "V", "qty")).isEqualByComparingTo("0.75");
+        assertThat(ADMIN.queryForObject("""
+                select has_blocking_exception from att.daily_timesheet where tenant_id = ? and employment_id = ?
+                   and work_date = ?""", Boolean.class, w.tenant(), w.e(), tue)).isFalse();
+
+        // once the leave no longer stands (cancellation of an approved leave is BR-ATT-066, phase 2), re-processing
+        // gives the day back to the punches
+        ADMIN.update("update att.leave_request set status = 'CANCELLED' where id = ?", paid);
+        recompute(w, mon, mon).andExpect(status().isOk());
+        String after = dayCodes(w, mon);
+        assertThat(qty(after, "R", "qty")).isNull();
+        assertThat(qty(after, "X", "qty")).isEqualByComparingTo("0.5"); // 10:00-17:00 = 6h: half a day
+        assertThat(qty(after, "V", "qty")).isEqualByComparingTo("0.5");
+    }
+
+    ResultActions recompute(World w, LocalDate from, LocalDate to) throws Exception {
+        return postJson(w.admin(), "/timesheets/recompute", """
+                {"employmentIds":["%s"],"from":"%s","to":"%s"}""".formatted(w.e(), from, to));
     }
 
     @Test
