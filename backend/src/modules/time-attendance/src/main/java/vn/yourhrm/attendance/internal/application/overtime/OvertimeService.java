@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import vn.yourhrm.attendance.api.AttendancePermissions;
 import vn.yourhrm.attendance.internal.application.EmploymentLabels;
 import vn.yourhrm.attendance.internal.application.notify.OvertimeCapNotifier;
+import vn.yourhrm.attendance.internal.application.notify.OvertimeConsentNotifier;
 import vn.yourhrm.attendance.internal.application.overtime.OvertimeDays.DayContext;
 import vn.yourhrm.attendance.internal.application.overtime.OvertimePolicy.Limits;
 import vn.yourhrm.attendance.internal.domain.overtime.OvertimeClassifier.Bucket;
@@ -120,11 +121,13 @@ public class OvertimeService {
     private final AuditLog audit;
     private final OvertimeCapNotifier capNotifier;
     private final EmploymentLabels labels;
+    private final OvertimeConsentNotifier consentNotifier;
 
     public OvertimeService(OvertimeStore store, OvertimeDays days, OvertimePolicy policy, OvertimeResults results,
             AuthorizationService authz, WorkflowService workflow, AuditLog audit, OvertimeCapNotifier capNotifier,
-            EmploymentLabels labels) {
+            EmploymentLabels labels, OvertimeConsentNotifier consentNotifier) {
         this.labels = labels;
+        this.consentNotifier = consentNotifier;
         this.capNotifier = capNotifier;
         this.store = store;
         this.days = days;
@@ -166,6 +169,10 @@ public class OvertimeService {
             int minutes = (int) Duration.between(start, end).toMinutes();
             UUID id = store.insertRequest(new NewRequest(en.getKey(), p.legalEntityId(), p.orgUnitId(), group,
                     c.workDate(), start, end, minutes, blankToNull(c.reason()), c.consent(), method));
+            if (!c.consent() && !isSelf(en.getKey())) {
+                // planned by a manager / HR: the employee is asked for their consent in ESS (BR-ATT-040)
+                consentNotifier.consentRequested(en.getKey(), id, c.workDate());
+            }
             out.add(c.submit() ? doSubmit(id, c.capOverrideReason())
                     : new Outcome(view(id), false, check(store.request(id).orElseThrow(), null, false).findings()));
         }
@@ -200,6 +207,50 @@ public class OvertimeService {
                     "Only the employee can give consent in ESS; record PAPER or MANAGER_RECORDED instead");
         }
         store.recordConsent(id, method);
+        return view(id);
+    }
+
+    /**
+     * The employee's own consent in ESS to overtime a manager planned (BR-ATT-040, BRD review Q5), followed by the
+     * submit when the employee may also request overtime ({@code att.overtime.request}): the request then goes to the
+     * same checks and approval as any other. A submit with blocking findings (caps, protected worker, overlap ...) keeps
+     * the request in DRAFT with the consent recorded and returns the findings; the manager can then adjust or submit
+     * it with an authorised cap override.
+     */
+    @AttTransactional
+    public Outcome consentAndSubmit(UUID id) {
+        consent(id, "ESS");
+        RequestRow r = store.request(id).orElseThrow(() -> ApiException.notFound("Overtime request", id));
+        Placement p = store.placement(r.employmentId(), r.workDate()).orElse(null);
+        if (p == null || !can(AttendancePermissions.OVERTIME_REQUEST, r.employmentId(), p, r.workDate())) {
+            return new Outcome(view(id), false, List.of());
+        }
+        return doSubmit(id, null);
+    }
+
+    /**
+     * The employee declines overtime a manager planned (ESS): only a DRAFT request still waiting for the consent of the
+     * caller themself. The request is cancelled; the reason goes to the audit trail.
+     */
+    @AttTransactional
+    public RequestView decline(UUID id, String reason) {
+        RequestRow r = store.requestForUpdate(id).orElseThrow(() -> ApiException.notFound("Overtime request", id));
+        require(AttendancePermissions.OVERTIME_CONSENT, r.employmentId(), r.workDate());
+        if (!isSelf(r.employmentId())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "decline-not-allowed",
+                    "Only the employee can decline overtime planned for them");
+        }
+        if (!"DRAFT".equals(r.status()) || r.employeeConsent()) {
+            throw ApiException.conflict("overtime-request-not-awaiting-consent",
+                    "Only a draft request waiting for your consent can be declined");
+        }
+        store.decide(id, "CANCELLED", actor());
+        Map<String, String> details = new LinkedHashMap<>();
+        details.put("workDate", r.workDate().toString());
+        if (blankToNull(reason) != null) {
+            details.put("reason", blankToNull(reason));
+        }
+        audit.record(new BusinessAction("DECLINE", "att", "overtime_request", id, r.legalEntityId(), details));
         return view(id);
     }
 
@@ -305,6 +356,13 @@ public class OvertimeService {
         range(from, to);
         require(AttendancePermissions.OVERTIME_VIEW, employmentId, to);
         return store.results(employmentId, from, to);
+    }
+
+    /** {@link #list} without the permission check (ESS: the caller's own employment, BR-ATT-080). */
+    @AttTransactional(readOnly = true)
+    public List<RequestView> listOf(UUID employmentId, LocalDate from, LocalDate to) {
+        range(from, to);
+        return store.requestsOfEmployment(employmentId, from, to).stream().map(r -> view(r, null)).toList();
     }
 
     /** Month and year cap usage of the employment on {@code date} (BR-ATT-046). */

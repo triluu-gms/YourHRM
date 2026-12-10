@@ -61,6 +61,14 @@ public class SystemRoleService implements SystemRoles {
     static final Set<String> ATTENDANCE_LEAVE_ESS = Set.of("att.ess.view", "att.leave_request.create",
             "att.leave_request.view");
 
+    /**
+     * Time &amp; Attendance self-service (BR-ATT-080; BRD review 2026-12-07 Q5, R2-06): my attendance pages, a correction
+     * request of my own day with attachments (BR-ATT-036), self-registered overtime and my consent to overtime a
+     * manager planned (BR-ATT-040). Scope SELF, so the T&amp;A services only ever reach the caller's own employments.
+     */
+    static final Set<String> ATTENDANCE_ESS = Set.of("att.ess.view", "att.timesheet_correction.request",
+            "att.overtime.request", "att.overtime.consent");
+
     /** Self-service a former employee keeps: own payslips and PIT certificates / annual income summary. */
     static final Set<String> FORMER_EMPLOYEE_SELF = Set.of("pay.payslip.self", "pay.pit.self");
 
@@ -83,7 +91,8 @@ public class SystemRoleService implements SystemRoles {
                     p -> p.code().equals(CorePermissions.COMPANY_GROUP_VIEW)
                             || p.code().equals(CorePermissions.ORG_UNIT_VIEW) || p.code().endsWith(SELF_SUFFIX)
                             || SELF_DOCUMENT_VIEW.contains(p.code()) || PEOPLE_ESS.contains(p.code())
-                            || ATTENDANCE_LEAVE_ESS.contains(p.code())),
+                            || ATTENDANCE_LEAVE_ESS.contains(p.code())
+                            || ATTENDANCE_ESS.contains(p.code())),
             new Template(SystemRoleCodes.LINE_MANAGER, "Quản lý trực tiếp", "Line manager", FieldMaskLevel.PII,
                     p -> p.code().equals(CorePermissions.ORG_UNIT_VIEW) || p.code().equals(CorePermissions.LOCATION_VIEW)
                             || p.code().equals(CorePermissions.JOB_CATALOGUE_VIEW)),

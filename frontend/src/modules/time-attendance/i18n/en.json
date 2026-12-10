@@ -36,7 +36,9 @@
       "mySchedule": "My schedule",
       "myLeave": "My leave",
       "myOvertime": "My overtime",
-      "myRequests": "My requests"
+      "myRequests": "My requests",
+      "myCorrections": "Attendance corrections",
+      "myOvertimeRequests": "My overtime requests"
     }
   }
 }

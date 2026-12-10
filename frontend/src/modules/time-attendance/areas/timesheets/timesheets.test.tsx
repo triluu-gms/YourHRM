@@ -283,6 +283,47 @@ describe('EmployeeTimesheetPage', () => {
     );
   }, 40_000);
 
+  it('attaches supporting files to the correction request in the workflow', async () => {
+    const WF = '018f0000-0000-7000-8000-0000000000f1';
+    let uploads = 0;
+    let cited: unknown;
+    server.use(
+      ...handlers(),
+      http.post(`${API}/attendance/employments/${EMP}/timesheet-corrections`, () =>
+        HttpResponse.json({ id: 'c1', status: 'PENDING', workflowInstanceId: WF }, { status: 201 }),
+      ),
+      // the second file is refused by the document service (size / type / content check)
+      http.post(`${API}/core/workflow/instances/${WF}/attachments`, () => {
+        uploads++;
+        return uploads === 2 ? problem(422, 'file-too-large') : HttpResponse.json({ id: `d${uploads}` }, { status: 201 });
+      }),
+      http.post(`${API}/core/workflow/instances/${WF}/actions`, async ({ request }) => {
+        cited = await request.json();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<EmployeeTimesheetPage search={search} onChange={() => undefined} />);
+
+    await user.click(await screen.findByRole('button', { name: 'View 20/11/2026' }));
+    const drawer = await screen.findByRole('dialog');
+    await user.click(await within(drawer).findByRole('button', { name: /Request correction/ }));
+    const form = (await screen.findAllByRole('dialog')).at(-1) as HTMLElement;
+    await user.type(within(form).getByLabelText('Reason'), 'Forgot to punch out');
+    // the upload input is re-created after each pick: query it again
+    const input = () => form.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(input(), new File(['%PDF-1.4'], 'xac-nhan.pdf', { type: 'application/pdf' }));
+    await user.upload(input(), new File(['%PDF-1.4'], 'scan-50mb.pdf', { type: 'application/pdf' }));
+    expect(within(form).getByText('scan-50mb.pdf')).toBeInTheDocument();
+    expect(within(form).getByText('xac-nhan.pdf')).toBeInTheDocument();
+    await user.click(within(form).getByRole('button', { name: 'Request correction' }));
+
+    await waitFor(() => expect(cited).toEqual({ action: 'COMMENT', comment: 'Forgot to punch out', attachmentIds: ['d1'] }));
+    expect(uploads).toBe(2);
+    expect(await screen.findByText(/these files could not be attached: scan-50mb.pdf/)).toBeInTheDocument();
+  }, 40_000);
+
   it('shows menstrual-break days only with att.menstrual_break.view', async () => {
     server.use(
       ...handlers(),

@@ -89,6 +89,8 @@ export const attendanceMenu: MenuEntry[] = [
       { key: 'att-me-leave', labelKey: 'nav.att.myLeave', path: '/attendance/me/leave', permissions: [P.ESS_VIEW] },
       { key: 'att-me-overtime', labelKey: 'nav.att.myOvertime', path: '/attendance/me/overtime', permissions: [P.ESS_VIEW] },
       { key: 'att-me-requests', labelKey: 'nav.att.myRequests', path: '/attendance/me/requests', permissions: [P.ESS_VIEW] },
+      { key: 'att-me-corrections', labelKey: 'nav.att.myCorrections', path: '/attendance/me/corrections', permissions: [P.ESS_VIEW] },
+      { key: 'att-me-overtime-requests', labelKey: 'nav.att.myOvertimeRequests', path: '/attendance/me/overtime-requests', permissions: [P.ESS_VIEW] },
     ],
   },
 ];

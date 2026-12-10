@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Alert, Form, Input, Modal, Radio, Select, Space, Tag, TimePicker, Typography, type FormInstance, type SelectProps } from 'antd';
+import { Alert, App, Form, Input, Modal, Radio, Select, Space, Tag, TimePicker, Typography, type FormInstance, type SelectProps } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +11,7 @@ import { LegalEntitySelect, lookupApi } from '../../common';
 import { CORRECTION_TYPES, REQUESTABLE_KINDS, type CodeRow, type EditItem, type RecomputeSummary } from './api';
 import { useAttendanceCodes, useEditDays, useRecompute, useRequestCorrection } from './queries';
 import { TIMESHEETS_NS } from './i18n';
+import { RequestFilesInput, attachToRequest } from './attachments';
 
 export const NS = TIMESHEETS_NS;
 
@@ -213,15 +214,21 @@ interface CorrectionValues {
   requestedCode?: string | null;
   reasonCode?: string;
   reasonText?: string;
+  files?: File[];
 }
 
-/** A correction request of one day through Core's workflow (BR-ATT-036). Attachments are not offered here. */
+/**
+ * A correction request of one day through Core's workflow (BR-ATT-036), with supporting files: they are attached to
+ * the workflow request once it exists (`attachToRequest`), so the approver sees them in the task.
+ */
 export function CorrectionDrawer({ employmentId, workDate, onClose }: { employmentId: UUID; workDate: ISODate; onClose: () => void }) {
   const { t } = useTranslation(NS);
   const { t: tc } = useTranslation();
   const fb = useFeedback();
+  const { message } = App.useApp();
   const [form] = Form.useForm<CorrectionValues>();
   const request = useRequestCorrection();
+  const [attaching, setAttaching] = useState(false);
   const type = Form.useWatch('correctionType', form);
   const isCode = type === 'CODE_CHANGE';
 
@@ -234,7 +241,7 @@ export function CorrectionDrawer({ employmentId, workDate, onClose }: { employme
     }
     const times = isCode ? { inAt: null, outAt: null } : timesToInstants(workDate, v.inTime, v.outTime);
     try {
-      await request.mutateAsync({
+      const row = await request.mutateAsync({
         employmentId,
         body: {
           workDate,
@@ -246,9 +253,17 @@ export function CorrectionDrawer({ employmentId, workDate, onClose }: { employme
           reasonText: v.reasonText?.trim() || null,
         },
       });
+      const files = v.files ?? [];
+      if (files.length > 0 && row.workflowInstanceId) {
+        setAttaching(true);
+        const r = await attachToRequest(row.workflowInstanceId, files, v.reasonText?.trim() || t('attachments.comment'));
+        setAttaching(false);
+        if (r.failed.length > 0) message.warning(t('attachments.failed', { names: r.failed.join(', ') }));
+      }
       fb.done(t('correction.done'));
       onClose();
     } catch (e) {
+      setAttaching(false);
       applyFieldErrors(form, e);
     }
   };
@@ -259,7 +274,7 @@ export function CorrectionDrawer({ employmentId, workDate, onClose }: { employme
       onClose={onClose}
       title={t('correction.title', { date: formatDate(workDate) })}
       onSubmit={() => void submit()}
-      submitting={request.isPending}
+      submitting={request.isPending || attaching}
       error={request.error}
       submitLabel={t('correction.action')}
     >
@@ -285,8 +300,11 @@ export function CorrectionDrawer({ employmentId, workDate, onClose }: { employme
         <Form.Item name="reasonCode" label={t('field.reasonCode')}>
           <Input maxLength={40} />
         </Form.Item>
-        <Form.Item name="reasonText" label={t('field.reason')}>
+        <Form.Item name="reasonText" label={t('field.reason')} rules={[{ required: true, whitespace: true, message: tc('common.required') }]}>
           <Input.TextArea rows={3} maxLength={1000} />
+        </Form.Item>
+        <Form.Item name="files" label={t('attachments.label')}>
+          <RequestFilesInput disabled={request.isPending || attaching} />
         </Form.Item>
       </Form>
     </FormDrawer>

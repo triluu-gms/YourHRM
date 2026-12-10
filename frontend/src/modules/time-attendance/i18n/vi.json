@@ -36,7 +36,9 @@
       "mySchedule": "Lịch làm việc của tôi",
       "myLeave": "Nghỉ phép của tôi",
       "myOvertime": "Làm thêm của tôi",
-      "myRequests": "Yêu cầu của tôi"
+      "myRequests": "Yêu cầu của tôi",
+      "myCorrections": "Điều chỉnh chấm công",
+      "myOvertimeRequests": "Đăng ký làm thêm của tôi"
     }
   }
 }
