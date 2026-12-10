@@ -54,7 +54,17 @@
     "allStatuses": "Tất cả trạng thái",
     "allLegalEntities": "Tất cả pháp nhân",
     "allOrgUnits": "Tất cả đơn vị",
-    "hire": "Tiếp nhận nhân viên"
+    "hire": "Tiếp nhận nhân viên",
+    "allWorkerCategories": "Tất cả loại người lao động",
+    "allEmployeeCategories": "Tất cả nhóm nhân viên",
+    "workerCategory": "Loại người lao động",
+    "employeeCategory": "Nhóm nhân viên",
+    "workerCategories": {
+      "EMPLOYEE": "Người lao động",
+      "EXPAT": "Người nước ngoài",
+      "APPRENTICE": "Học nghề",
+      "COLLABORATOR": "Cộng tác viên"
+    }
   },
   "profile": {
     "notFound": "Không tìm thấy nhân viên hoặc nhân viên ngoài phạm vi dữ liệu của bạn.",
