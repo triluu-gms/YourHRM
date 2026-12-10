@@ -98,6 +98,22 @@ class SchemaMigrationIT {
                 """, Boolean.class)).isTrue();
     }
 
+    /** BR-PPL-051 (decision PPL-Q1): generated salary versions and the early probation end. */
+    @Test
+    void hr_salary_record_knows_its_probation_origin() {
+        JdbcTemplate db = admin(pg.getDatabaseName());
+        assertThat(db.queryForList("""
+                select attname from pg_attribute where attrelid = 'hr.salary_record'::regclass and attnum > 0
+                   and not attisdropped and attname in ('auto_origin','origin_contract_id')
+                """, String.class)).containsExactlyInAnyOrder("auto_origin", "origin_contract_id");
+        assertThat(db.queryForList("""
+                select conname from pg_constraint where convalidated
+                   and conname in ('salary_record_auto_origin_ck','salary_record_origin_contract_fk',
+                                   'contract_probation_ended_on_ck')
+                """, String.class)).containsExactlyInAnyOrder("salary_record_auto_origin_ck",
+                "salary_record_origin_contract_fk", "contract_probation_ended_on_ck");
+    }
+
     @Test
     void hr_assignment_has_the_temporary_transfer_consent() {
         JdbcTemplate db = admin(pg.getDatabaseName());

@@ -51,8 +51,10 @@ public class ContractExpiryService {
                 and (s.previous_contract_id = c.id or s.start_date > c.end_date)
               order by s.start_date limit 1)""";
 
-    static final String PROBATION_END = """
-            (case when c.contract_type_code = 'PROBATION' then c.end_date
+    /** Last probation day of contract {@code c} (SQL; same rule as {@link ContractRecords.ContractView}). */
+    public static final String PROBATION_END = """
+            (case when c.probation_ended_on is not null then c.probation_ended_on
+                  when c.contract_type_code = 'PROBATION' then c.end_date
                   when coalesce(c.probation_days, 0) > 0 then c.start_date + (c.probation_days - 1) end)""";
 
     static final String NO_RESULT = "c.probation_result is null ";

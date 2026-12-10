@@ -20,7 +20,6 @@ import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.AuditLog.BusinessAction;
 import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.api.SalaryEvents.Allowance;
-import vn.yourhrm.people.api.SalaryEvents.SalaryChanged;
 import vn.yourhrm.people.internal.application.DecisionService;
 import vn.yourhrm.people.internal.application.EmployeeAccess;
 import vn.yourhrm.people.internal.application.HrMasking;
@@ -28,7 +27,6 @@ import vn.yourhrm.people.internal.application.assignment.EmploymentFacts;
 import vn.yourhrm.people.internal.application.assignment.EmploymentFacts.Employment;
 import vn.yourhrm.people.internal.application.integration.HireApprovalGate;
 import vn.yourhrm.people.internal.application.assignment.RetroFlags;
-import vn.yourhrm.people.internal.application.assignment.RetroFlags.Retro;
 import vn.yourhrm.people.internal.application.assignment.Warning;
 import vn.yourhrm.people.internal.infra.HrDb;
 import vn.yourhrm.people.internal.infra.HrJson;
@@ -61,7 +59,7 @@ import vn.yourhrm.shared.workflow.api.WorkflowService.StartResult;
 public class SalaryService {
 
     static final String PROPOSAL_MARKER = "hr.salary.proposal";
-    static final String DUE_MARKER = "hr.salary.due";
+    public static final String DUE_MARKER = "hr.salary.due";
     static final Set<String> CHANGE_ACTIONS = Set.of("INCREASE", "DECREASE", "PROMOTION", "ADJUSTMENT");
 
     /** The pay terms of a version. {@code allowances} by Payroll component code; amounts VND. */
@@ -86,14 +84,19 @@ public class SalaryService {
             UUID decisionId, String decisionNo, List<Warning> warnings) {
     }
 
-    /** A version as shown to a holder of {@code hr.compensation.view}; amounts null when masked. */
+    /**
+     * A version as shown to a holder of {@code hr.compensation.view}; amounts null when masked. {@code autoOrigin}:
+     * PROBATION_PAY / PROBATION_END when People wrote the version from the probation of contract
+     * {@code originContractNo} (BR-PPL-051, decision PPL-Q1), null for requested / imported versions.
+     */
     public record SalaryView(UUID id, UUID employmentId, String payBasis, String salaryKind,
             BigDecimal baseSalaryAmount, BigDecimal agreedNetAmount, List<String> netGuaranteedScope,
             BigDecimal siSalaryAmount, String currencyCode, String payScaleCode, String payScaleStepCode,
             BigDecimal probationPct, List<Allowance> allowances, String actionCode, String reasonCode,
             LocalDate validFrom, LocalDate validTo, Instant knownFrom, Instant knownTo, UUID supersededBy,
             String correctionReason, String source, UUID decisionId, String decisionNo, UUID decisionDocumentId,
-            UUID contractAppendixId, String appendixNo, UUID appendixDocumentId, boolean amountsMasked) {
+            UUID contractAppendixId, String appendixNo, UUID appendixDocumentId, boolean amountsMasked,
+            String autoOrigin, UUID originContractId, String originContractNo) {
     }
 
     /** One line of the salary list (current version per employment in scope). */
@@ -122,12 +125,14 @@ public class SalaryService {
     private final BusinessClock clock;
     /** Integration fix F1: holds the first events of a hire that is not approved yet. */
     private final HireApprovalGate hireGate;
+    private final SalaryPublisher publisher;
 
     public SalaryService(HrDb db, HrJson json, SalaryStore store, SalaryRules rules, ProcessedMarkers markers,
             EmploymentFacts employments, EmployeeAccess access, HrMasking masking, CompensationPurposes purposes,
             DecisionService decisions, WorkflowService workflow, HrOutbox outbox, RetroFlags retro, AuditLog audit,
-            BusinessClock clock, HireApprovalGate hireGate) {
+            BusinessClock clock, HireApprovalGate hireGate, SalaryPublisher publisher) {
         this.hireGate = hireGate;
+        this.publisher = publisher;
         this.db = db;
         this.json = json;
         this.store = store;
@@ -535,11 +540,13 @@ public class SalaryService {
         List<SalaryView> views = db.jdbc().sql("""
                         select v.*, s.probation_pct, s.decision_id, s.contract_appendix_id, s.correction_reason,
                                s.superseded_by, d.decision_no, d.document_id as decision_document_id,
-                               ap.appendix_no, ap.document_id as appendix_document_id
+                               ap.appendix_no, ap.document_id as appendix_document_id, s.auto_origin,
+                               s.origin_contract_id, oc.contract_no as origin_contract_no
                           from hr.v_salary_record_masked v
                           join hr.salary_record s on s.tenant_id = v.tenant_id and s.id = v.id
                           left join hr.decision d on d.tenant_id = s.tenant_id and d.id = s.decision_id
                           left join hr.contract_appendix ap on ap.tenant_id = s.tenant_id and ap.id = s.contract_appendix_id
+                          left join hr.contract oc on oc.tenant_id = s.tenant_id and oc.id = s.origin_contract_id
                          where s.tenant_id = :t and\s""" + where + " and " + SalaryStore.NOT_PROPOSAL
                         + " order by s.valid_from, s.recorded_at")
                 .param("t", TenantContext.current().tenantId()).params(params)
@@ -564,7 +571,7 @@ public class SalaryService {
                     v.actionCode(), v.reasonCode(), v.validFrom(), v.validTo(), v.knownFrom(), v.knownTo(),
                     v.supersededBy(), v.correctionReason(), v.source(), v.decisionId(), v.decisionNo(),
                     v.decisionDocumentId(), v.contractAppendixId(), v.appendixNo(), v.appendixDocumentId(),
-                    v.amountsMasked()));
+                    v.amountsMasked(), v.autoOrigin(), v.originContractId(), v.originContractNo()));
         }
         return out;
     }
@@ -588,7 +595,9 @@ public class SalaryService {
                 rs.getObject("superseded_by", UUID.class), rs.getString("correction_reason"), rs.getString("source"),
                 rs.getObject("decision_id", UUID.class), rs.getString("decision_no"),
                 rs.getObject("decision_document_id", UUID.class), rs.getObject("contract_appendix_id", UUID.class),
-                rs.getString("appendix_no"), rs.getObject("appendix_document_id", UUID.class), !level.showsPay());
+                rs.getString("appendix_no"), rs.getObject("appendix_document_id", UUID.class), !level.showsPay(),
+                rs.getString("auto_origin"), rs.getObject("origin_contract_id", UUID.class),
+                rs.getString("origin_contract_no"));
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -626,20 +635,7 @@ public class SalaryService {
     }
 
     private void publish(Employment emp, SalaryRow row, String kind, UUID supersededId, boolean initialLoad) {
-        Retro r = initialLoad ? Retro.NO : retro.of(emp.legalEntityId(), row.validFrom());
-        String decisionNo = row.decisionId() == null ? null
-                : decisions.find(row.decisionId()).map(DecisionService.Decision::decisionNo).orElse(null);
-        String appendixNo = row.contractAppendixId() == null ? null : db.jdbc()
-                .sql("select appendix_no from hr.contract_appendix where tenant_id = :t and id = :id")
-                .param("t", TenantContext.current().tenantId()).param("id", row.contractAppendixId())
-                .query(String.class).optional().orElse(null);
-        TenantContext ctx = TenantContext.current();
-        outbox.publish(new SalaryChanged(ctx.tenantId(), emp.legalEntityId(), emp.personId(), emp.id(),
-                row.validFrom(), kind, row.id(), supersededId, row.payBasis(), row.salaryKind(),
-                row.baseSalaryAmount(), row.agreedNetAmount(), row.netGuaranteedScope(), row.siSalaryAmount(),
-                row.currencyCode(), row.payScaleCode(), row.payScaleStepCode(), row.probationPct(), row.allowances(),
-                row.actionCode(), row.reasonCode(), row.validFrom(), row.validTo(), row.decisionId(), decisionNo,
-                row.contractAppendixId(), appendixNo, r.retro(), r.earliestAffectedPeriod(), initialLoad));
+        publisher.publish(emp, row, kind, supersededId, initialLoad);
     }
 
     // ---------------------------------------------------------------------------------------------------------------

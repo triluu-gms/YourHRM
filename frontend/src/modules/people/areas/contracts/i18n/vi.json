@@ -92,7 +92,8 @@
     "signatoryAuthorisationNo": "Số giấy ủy quyền của người ký",
     "signatoryAuthorisationDate": "Ngày giấy ủy quyền",
     "signatoryAuthorisationHint": "Nhập khi người ký không phải người đại diện theo pháp luật của pháp nhân.",
-    "signatoryAuthorisationNoRequired": "Nhập số giấy ủy quyền khi có ngày ủy quyền."
+    "signatoryAuthorisationNoRequired": "Nhập số giấy ủy quyền khi có ngày ủy quyền.",
+    "probationEndsOn": "Kết thúc thử việc sớm vào ngày"
   },
   "changeKey": {
     "salary": "Mức lương",
@@ -141,7 +142,8 @@
     "probationNextContract": "Hợp đồng lao động tiếp theo",
     "probationNextHint": "Khi thử việc ĐẠT theo hợp đồng thử việc, hệ thống lập nháp HĐLĐ theo các điều khoản này.",
     "decisionIssued": "Đã ban hành quyết định {no}",
-    "openEmployee": "Mở hồ sơ nhân viên"
+    "openEmployee": "Mở hồ sơ nhân viên",
+    "probationEndsOnHint": "Bỏ trống nếu thử việc kết thúc đúng hạn. Khi xác nhận sớm, lương 100% áp dụng từ ngày hôm sau."
   },
   "probationLevel": {
     "ENTERPRISE_MANAGER": "Quản lý doanh nghiệp (≤ 180 ngày)",

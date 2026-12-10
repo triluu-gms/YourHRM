@@ -185,6 +185,37 @@ describe('CompensationTab', () => {
     renderPage(<CompensationTab {...props} />);
     expect(await screen.findByText('Purpose of viewing salary data')).toBeInTheDocument();
   });
+
+  it('marks the version generated at the end of probation (BR-PPL-051) in both languages', async () => {
+    salaryPurposeStore.set('Annual review');
+    const generated: SalaryView = {
+      ...salary,
+      id: 's2',
+      payBasis: 'GROSS',
+      validFrom: '2025-05-01',
+      actionCode: 'ADJUSTMENT',
+      reasonCode: 'PROBATION_END',
+      autoOrigin: 'PROBATION_END',
+      originContractId: 'c1',
+      originContractNo: '001/2025/HĐLĐ-LE',
+    };
+    server.use(
+      http.get(`${API}/people/employments/${EMP}/salary-records`, () => HttpResponse.json(generated)),
+      http.get(`${API}/people/employments/${EMP}/salary-records/history`, () =>
+        HttpResponse.json([{ ...salary, probationPct: 85, validTo: '2025-05-01' }, generated]),
+      ),
+    );
+    await changeLanguage('en');
+    const { unmount } = renderPage(<CompensationTab {...props} />);
+    expect((await screen.findAllByText('Generated at end of probation')).length).toBeGreaterThan(0);
+    expect(screen.getByText('Contract 001/2025/HĐLĐ-LE')).toBeInTheDocument();
+    unmount();
+
+    await changeLanguage('vi');
+    renderPage(<CompensationTab {...props} />);
+    expect((await screen.findAllByText('Tự sinh khi hết thử việc')).length).toBeGreaterThan(0);
+    await changeLanguage('en');
+  });
 });
 
 describe('ConcurrentEmploymentPage', () => {

@@ -125,7 +125,16 @@ function CompensationContent({
               render: (_, r) =>
                 [r.actionCode ? te(`salary.actions.${r.actionCode}`, { defaultValue: r.actionCode }) : null, r.reasonCode].filter(Boolean).join(' · '),
             },
-            { title: te('salary.issuedBy'), key: 'issued', render: (_, r) => <IssuedBy salary={r} /> },
+            {
+              title: te('salary.issuedBy'),
+              key: 'issued',
+              render: (_, r) => (
+                <Space size={4} wrap>
+                  <IssuedBy salary={r} />
+                  <AutoOriginTag salary={r} />
+                </Space>
+              ),
+            },
             {
               title: t('field.actions'),
               key: 'actions',
@@ -177,6 +186,27 @@ function IssuedBy({ salary: s }: { salary: SalaryView }) {
   );
 }
 
+/** BR-PPL-051: marks a version People generated from the contract's probation. */
+function AutoOriginTag({ salary: s }: { salary: SalaryView }) {
+  const { t: te } = useTranslation(NS);
+  if (!s.autoOrigin) return null;
+  return (
+    <Tag color={s.autoOrigin === 'PROBATION_END' ? 'green' : 'gold'} title={te(`salary.autoOrigins.${s.autoOrigin}.hint`)}>
+      {te(`salary.autoOrigins.${s.autoOrigin}.label`)}
+    </Tag>
+  );
+}
+
+function OriginContract({ salary: s }: { salary: SalaryView }) {
+  const { t: te } = useTranslation(NS);
+  if (!s.originContractId) return null;
+  return (
+    <Link to="/people/contracts/$contractId" params={{ contractId: s.originContractId }}>
+      {te('salary.originContract', { no: s.originContractNo ?? '' })}
+    </Link>
+  );
+}
+
 /** Read-only salary terms of one version; masked amounts are never shown (BR-CORE-034). */
 export function SalaryDetails({ salary: s }: { salary: SalaryView }) {
   const { t: te } = useTranslation(NS);
@@ -221,6 +251,16 @@ export function SalaryDetails({ salary: s }: { salary: SalaryView }) {
           { label: te('salary.action'), value: s.actionCode ? te(`salary.actions.${s.actionCode}`, { defaultValue: s.actionCode }) : null, hideEmpty: true },
           { label: te('salary.reasonCode'), value: s.reasonCode, hideEmpty: true },
           { label: te('salary.issuedBy'), value: s.decisionId || s.appendixNo ? <IssuedBy salary={s} /> : null, hideEmpty: true },
+          {
+            label: te('salary.autoOrigin'),
+            value: s.autoOrigin ? (
+              <Space size={4} wrap>
+                <AutoOriginTag salary={s} />
+                <OriginContract salary={s} />
+              </Space>
+            ) : null,
+            hideEmpty: true,
+          },
           { label: te('salary.correctionReason'), value: s.correctionReason, hideEmpty: true },
         ]}
       />
