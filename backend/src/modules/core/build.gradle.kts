@@ -3,6 +3,7 @@ dependencies {
     implementation(project(":shared:common"))
     implementation(project(":shared:auth"))
     implementation(project(":shared:workflow"))
+    implementation(project(":modules:saas-platform"))   // api only: TenantBootstrap, report / output-file / statutory-template SPIs
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-validation")

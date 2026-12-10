@@ -1,0 +1,13 @@
+import { open, step, shot, go, text, close, scan } from './lib.mjs';
+import fs from 'node:fs';
+const R = JSON.parse(fs.readFileSync('run.json'));
+const { page } = await open('admin');
+step('E2E-25', 'attendance result lines of the new employee');
+await go(page, R.resultUrl);
+const sel = page.locator('main .ant-select').last();
+await sel.click(); await page.keyboard.type(R.empNo, { delay: 40 }); await page.waitForTimeout(1500);
+await page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option').first().click().catch(e => console.log('no opt', e.message.slice(0, 80)));
+await page.waitForTimeout(2500); await scan(page);
+await shot(page, 'E2E-25-emp-lines');
+console.log((await text(page)).split('Lý do hồi tố').slice(-1)[0].replace(/\n+/g, ' | ').slice(0, 2500));
+await close();

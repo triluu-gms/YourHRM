@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Button, Input, InputNumber, Select, Space, Typography } from 'antd';
+import { Button, InputNumber, Select, Space, Typography } from 'antd';
 import { ReloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
-import { DataTable, PageHeader } from '@/shared/components';
+import { DataTable, PageHeader, useIntegrationLabels } from '@/shared/components';
 import { formatDateTime } from '@/shared/format';
 import { INBOX_STATUSES, type InboxMessage, type InboxStatus } from './api';
 import { useIntegrationInbox } from './queries';
@@ -14,9 +14,10 @@ export function IntegrationInboxPage() {
   const { t } = useTranslation();
   const { t: tr } = useTranslation('people-reports');
   const [status, setStatus] = useState<InboxStatus | undefined>();
-  const [consumer, setConsumer] = useState('');
+  const [consumer, setConsumer] = useState<string | undefined>();
+  const labels = useIntegrationLabels();
   const [limit, setLimit] = useState(100);
-  const query = useIntegrationInbox({ status, consumer: consumer || undefined, limit });
+  const query = useIntegrationInbox({ status, consumer, limit });
 
   return (
     <div>
@@ -39,12 +40,16 @@ export function IntegrationInboxPage() {
             onChange={setStatus}
             options={INBOX_STATUSES.map((s) => ({ value: s, label: tr(`inbox.statuses.${s}`) }))}
           />
-          <Input.Search
+          <Select<string>
             allowClear
+            showSearch
+            optionFilterProp="label"
             aria-label={tr('inbox.consumer')}
             placeholder={tr('inbox.consumerPlaceholder')}
-            style={{ width: 260 }}
-            onSearch={(v) => setConsumer(v.trim())}
+            style={{ width: 320 }}
+            value={consumer}
+            onChange={setConsumer}
+            options={labels.consumerOptions('hr.', query.data)}
           />
           <InputNumber
             aria-label={tr('inbox.limit')}
@@ -69,8 +74,8 @@ export function IntegrationInboxPage() {
             dataIndex: 'receivedAt',
             render: (v: string) => formatDateTime(v),
           },
-          { title: tr('inbox.eventType'), dataIndex: 'eventType', render: (v: string) => <code>{v}</code> },
-          { title: tr('inbox.consumer'), dataIndex: 'consumer' },
+          { title: tr('inbox.eventType'), dataIndex: 'eventType', render: (v: string) => labels.event(v) },
+          { title: tr('inbox.consumer'), dataIndex: 'consumer', render: (v: string) => labels.consumer(v) },
           {
             title: tr('common.status'),
             dataIndex: 'status',
@@ -93,15 +98,6 @@ export function IntegrationInboxPage() {
             title: tr('inbox.processedAt'),
             dataIndex: 'processedAt',
             render: (v: string | null) => formatDateTime(v),
-          },
-          {
-            title: tr('inbox.eventId'),
-            dataIndex: 'eventId',
-            render: (id: string) => (
-              <Typography.Text code copyable={{ text: id }}>
-                {id.slice(0, 8)}…
-              </Typography.Text>
-            ),
           },
         ]}
       />

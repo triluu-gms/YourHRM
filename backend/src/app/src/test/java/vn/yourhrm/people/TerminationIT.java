@@ -21,6 +21,7 @@ import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.api.SeparationJobs;
 import vn.yourhrm.people.api.SeparationSettlements;
 import vn.yourhrm.people.api.SeparationSettlements.FinalSettlementStatus;
+import vn.yourhrm.people.internal.application.PeopleDailyJob;
 import vn.yourhrm.people.internal.infra.HrDb;
 import vn.yourhrm.people.internal.infra.HrOutbox;
 import vn.yourhrm.shared.common.id.Ids;
@@ -47,6 +48,31 @@ class TerminationIT extends SeparationTestBase {
     @Autowired
     @Qualifier(HrDb.TX)
     PlatformTransactionManager hrTx;
+
+    @Test
+    void theSchedulersDailyRunCoversEveryTenantWithoutAUserAndTerminatesOnce() throws Exception {
+        // AC audit 2026-12-10: the streams' jobs were never called in production; the scheduler entry point runs them
+        // per tenant (hr.job_tenants()) in a tenant context without a user, each step on its own.
+        World w = world("term-sched");
+        UUID emp = w.emp().employmentId();
+        scheduled(w, attrs("MUTUAL_AGREEMENT", "2026-01-02", "2026-02-01", null));
+
+        assertThat(dailyJob.runnableTenants()).contains(w.tenant());
+        dailyJob.runAllTenants(LocalDate.of(2026, 2, 2));
+        dailyJob.runAllTenants(LocalDate.of(2026, 2, 2));
+        assertThat(ADMIN.queryForObject("select status from hr.employment where id = ?", String.class, emp))
+                .isEqualTo("TERMINATED");
+        assertThat(events(w.tenant(), "people.EmployeeTerminated")).hasSize(1);
+        List<PeopleDailyJob.Step> steps = vn.yourhrm.shared.common.tenancy.TenantContext.callWith(
+                new vn.yourhrm.shared.common.tenancy.TenantContext(w.tenant(), null, "test-job", null, null),
+                () -> dailyJob.runDaily(LocalDate.of(2026, 2, 3)));
+        assertThat(steps).extracting(PeopleDailyJob.Step::name).containsExactly("employments", "assignments",
+                "contracts", "separations", "identityDocuments", "workPermits", "statutoryReports");
+        assertThat(steps).noneMatch(PeopleDailyJob.Step::failed);
+    }
+
+    @Autowired
+    PeopleDailyJob dailyJob;
 
     @Test
     void theDailyJobTerminatesAfterTheTerminationDateAndPayrollsResultIsOnlyDisplayed() throws Exception {

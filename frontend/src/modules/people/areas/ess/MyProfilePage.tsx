@@ -1,6 +1,9 @@
-import { Alert, Card, Collapse, Empty, Result, Skeleton, Space, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Collapse, Empty, Result, Skeleton, Space, Table, Tag, Typography } from 'antd';
+import { SafetyCertificateOutlined } from '@ant-design/icons';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { DescriptionList, PageHeader, ProblemAlert } from '@/shared/components';
+import { PermissionGate } from '@/shared/auth';
+import { DescriptionList, PageHeader, ProblemAlert, StatusTag } from '@/shared/components';
 import { formatDate, formatMoney, formatValidity } from '@/shared/format';
 import {
   CodeLabel,
@@ -18,6 +21,9 @@ import type { MyAllowance, MyEmployment, MyProfile } from './api';
 import { useMyEmployments, useMyProfile } from './queries';
 import { DocumentsTable } from './MyDocumentsPage';
 import './i18n';
+import '../person/i18n';
+import '../compliance/i18n';
+import '../employment/i18n';
 
 /** "My HR profile" (US-PPL-072/073): own personal data (masked identifiers) and own employments. Read-only. */
 export function MyProfilePage() {
@@ -36,6 +42,7 @@ export function MyProfilePage() {
       <PageHeader title={te('profile.title')} subTitle={p.fullName} />
       <Alert type="info" showIcon message={te('profile.correctionHint')} style={{ marginBottom: 16 }} />
       <PersonalCard profile={p} />
+      <PrivacyCard />
       <ProfileLists profile={p} />
 
       <Typography.Title level={4} style={{ marginTop: 24 }}>
@@ -75,9 +82,34 @@ function PersonalCard({ profile: p }: { profile: MyProfile }) {
   );
 }
 
+/**
+ * The ESS entry point of BR-PPL-151/153: consent and data-subject requests live on SaaS's ESS page "My privacy"
+ * (`saas/areas/ess`, US-SAAS-041/042); People links to it instead of keeping its own. Path and permission are the
+ * SaaS ones (`ESS_PATHS.privacy`, `SaasPermissions.PRIVACY_SELF`), repeated here because a module never imports another.
+ */
+export const MY_PRIVACY_PATH = '/saas/me/privacy';
+export const PRIVACY_SELF_PERMISSION = 'saas.privacy_self.update';
+
+function PrivacyCard() {
+  const { t: te } = useTranslation('people-ess');
+  return (
+    <PermissionGate anyOf={PRIVACY_SELF_PERMISSION}>
+      <Card size="small" title={te('profile.privacy.title')} style={{ marginBottom: 16 }}>
+        <Typography.Paragraph style={{ marginBottom: 8 }}>{te('profile.privacy.body')}</Typography.Paragraph>
+        <Link to={MY_PRIVACY_PATH}>
+          <Button icon={<SafetyCertificateOutlined />}>{te('profile.privacy.open')}</Button>
+        </Link>
+      </Card>
+    </PermissionGate>
+  );
+}
+
 function ProfileLists({ profile: p }: { profile: MyProfile }) {
   const { t } = useTranslation();
   const { t: te } = useTranslation('people-ess');
+  const { t: tpe } = useTranslation('people-person');
+  const { t: tco } = useTranslation('people-compliance');
+  const docType = (v: string) => tpe(`documents.types.${v}`, { defaultValue: tpe(`person.idTypes.${v}`, { defaultValue: v }) });
   const yes = (v: boolean) => (v ? <Tag color="green">{t('common.yes')}</Tag> : null);
   const validity = (from?: string | null, to?: string | null) => (from ? formatValidity(from, to, t('common.openEnded')) : '—');
 
@@ -96,11 +128,11 @@ function ProfileLists({ profile: p }: { profile: MyProfile }) {
               pagination={false}
               dataSource={p.identityDocuments}
               columns={[
-                { title: te('profile.docType'), dataIndex: 'docType' },
+                { title: te('profile.docType'), dataIndex: 'docType', render: (v: string) => docType(v) },
                 { title: te('profile.docNo'), dataIndex: 'docNoMasked', render: (v: string | null) => <MaskedValue value={v} /> },
                 { title: te('profile.issueDate'), dataIndex: 'issueDate', render: (v: string | null) => formatDate(v) },
                 { title: te('profile.expiryDate'), dataIndex: 'expiryDate', render: (v: string | null) => formatDate(v) },
-                { title: t('field.status'), dataIndex: 'status' },
+                { title: t('field.status'), dataIndex: 'status', render: (v: string | null) => <StatusTag status={v} /> },
               ]}
             />
           ),
@@ -115,7 +147,7 @@ function ProfileLists({ profile: p }: { profile: MyProfile }) {
               pagination={false}
               dataSource={p.addresses}
               columns={[
-                { title: te('profile.addressType'), dataIndex: 'addressType' },
+                { title: te('profile.addressType'), dataIndex: 'addressType', render: (v: string) => tpe(`addresses.types.${v}`, { defaultValue: v }) },
                 { title: te('profile.address'), dataIndex: 'addressLine' },
                 { title: te('profile.validity'), key: 'v', render: (_, r) => validity(r.validFrom, r.validTo) },
               ]}
@@ -132,7 +164,7 @@ function ProfileLists({ profile: p }: { profile: MyProfile }) {
               pagination={false}
               dataSource={p.contacts}
               columns={[
-                { title: te('profile.contactType'), dataIndex: 'contactType' },
+                { title: te('profile.contactType'), dataIndex: 'contactType', render: (v: string) => tpe(`contacts.types.${v}`, { defaultValue: v }) },
                 { title: te('profile.contactValue'), dataIndex: 'contactValue' },
                 { title: te('profile.primary'), dataIndex: 'primary', render: yes },
                 { title: te('profile.verified'), dataIndex: 'verified', render: yes },
@@ -173,10 +205,10 @@ function ProfileLists({ profile: p }: { profile: MyProfile }) {
               pagination={false}
               dataSource={p.taxResidency}
               columns={[
-                { title: te('profile.residencyStatus'), dataIndex: 'status' },
-                { title: te('profile.basis'), dataIndex: 'basis' },
+                { title: te('profile.residencyStatus'), dataIndex: 'status', render: (v: string) => tco(`residency.statuses.${v}`, { defaultValue: v }) },
+                { title: te('profile.basis'), dataIndex: 'basis', render: (v: string | null) => (v ? tco(`residency.bases.${v}`, { defaultValue: v }) : '—') },
                 { title: te('profile.validity'), key: 'v', render: (_, r) => validity(r.validFrom, r.validTo) },
-                { title: te('profile.approvalStatus'), dataIndex: 'approvalStatus' },
+                { title: te('profile.approvalStatus'), dataIndex: 'approvalStatus', render: (v: string | null) => <StatusTag status={v} /> },
               ]}
             />
           ),
@@ -190,6 +222,7 @@ function EmploymentCard({ employment: e }: { employment: MyEmployment }) {
   const { t } = useTranslation();
   const { t: te } = useTranslation('people-ess');
   const { t: tp } = useTranslation('people');
+  const { t: tem } = useTranslation('people-employment');
   const ref = e.employment;
   const documents = [...e.contracts, ...e.decisions];
 
@@ -225,7 +258,7 @@ function EmploymentCard({ employment: e }: { employment: MyEmployment }) {
           { title: tp('common.jobTitle'), dataIndex: 'jobTitleId', render: (id: string | null) => <JobTitleName id={id} /> },
           { title: tp('common.grade'), dataIndex: 'gradeId', render: (id: string | null) => <GradeName id={id} /> },
           { title: tp('common.location'), dataIndex: 'locationId', render: (id: string | null) => <LocationName id={id} /> },
-          { title: te('employment.action'), dataIndex: 'actionCode' },
+          { title: te('employment.action'), dataIndex: 'actionCode', render: (v: string | null) => (v ? tem(`assignments.actions.${v}`, { defaultValue: v }) : '—') },
           { title: te('profile.validity'), key: 'v', render: (_, r) => formatValidity(r.validFrom, r.validTo, t('common.openEnded')) },
         ]}
       />

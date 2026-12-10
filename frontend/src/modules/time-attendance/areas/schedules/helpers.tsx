@@ -1,8 +1,9 @@
 import { Alert } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import type { ISODate, UUID } from '@/shared/api';
-import { ISO_DATE, localizedName } from '@/shared/format';
+import { http, type ISODate, type UUID } from '@/shared/api';
+import { formatDate, ISO_DATE, localizedName } from '@/shared/format';
 import { legalEntityLabel, useLegalEntities, useLocations, useOrgUnits } from '../../common';
 import type { LocalTime } from './api';
 import { SCHEDULES_NS } from './i18n';
@@ -56,16 +57,16 @@ export function useLookupLabels() {
   const ous = useOrgUnits();
   const locs = useLocations();
   return {
-    legalEntity: (id?: UUID | null) => (id ? legalEntityLabel(les.data?.find((x) => x.id === id), i18n.language) || id : ''),
+    legalEntity: (id?: UUID | null) => (id ? legalEntityLabel(les.data?.find((x) => x.id === id), i18n.language) || '—' : ''),
     orgUnit: (id?: UUID | null) => {
       if (!id) return '';
       const ou = ous.data?.find((x) => x.id === id);
-      return ou ? `${ou.code} – ${localizedName(ou, i18n.language)}` : id;
+      return ou ? `${ou.code} – ${localizedName(ou, i18n.language)}` : '—';
     },
     location: (id?: UUID | null) => {
       if (!id) return '';
       const l = locs.data?.find((x) => x.id === id);
-      return l ? (l.current?.name ? `${l.code} – ${l.current.name}` : l.code) : id;
+      return l ? (l.current?.name ? `${l.code} – ${l.current.name}` : l.code) : '—';
     },
   };
 }
@@ -103,4 +104,44 @@ export function WarningsAlert({ warnings, onClose }: { warnings: string[]; onClo
       }
     />
   );
+}
+
+interface AssignmentLine {
+  assignmentKey: UUID;
+  assignmentType: string;
+  orgUnitId: UUID;
+  validFrom: ISODate;
+  supersededBy?: UUID | null;
+}
+
+/**
+ * The employee's assignment lines (primary / concurrent…) from People, as "Chính · PB-IT – Phòng CNTT (từ 01/12/2026)"
+ * keyed by `assignmentKey`, so a user picks a line instead of typing its id. The latest version of each line wins.
+ */
+export function useAssignmentLines(employmentId: UUID | undefined) {
+  const { t } = useTranslation(SCHEDULES_NS);
+  const { orgUnit } = useLookupLabels();
+  const q = useQuery({
+    queryKey: ['att', 'schedules', 'assignment-lines', employmentId],
+    queryFn: () => http.get<AssignmentLine[]>(`/people/employees/${employmentId}/assignments/history`),
+    enabled: !!employmentId,
+    staleTime: 60_000,
+    retry: false,
+  });
+  const latest = new Map<UUID, AssignmentLine>();
+  for (const a of q.data ?? []) {
+    if (a.supersededBy) continue;
+    const prev = latest.get(a.assignmentKey);
+    if (!prev || prev.validFrom < a.validFrom) latest.set(a.assignmentKey, a);
+  }
+  const label = (key: UUID) => {
+    const a = latest.get(key);
+    if (!a) return t('assignment.otherLine');
+    return t('assignment.lineLabel', {
+      type: t(`assignment.type.${a.assignmentType}`, { defaultValue: a.assignmentType }),
+      orgUnit: orgUnit(a.orgUnitId),
+      from: formatDate(a.validFrom),
+    });
+  };
+  return { keys: [...latest.keys()], label, isLoading: q.isLoading };
 }

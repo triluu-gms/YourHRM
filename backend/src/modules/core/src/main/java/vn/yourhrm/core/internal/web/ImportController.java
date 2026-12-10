@@ -134,6 +134,13 @@ class ImportController {
         return imports.waive(id, reconciliationId, r.reason());
     }
 
+    /** US-SAAS-062: map the file's unknown columns to a template field or to the attached document. */
+    @PostMapping("/jobs/{id}/column-mappings")
+    @PublicEndpoint(reason = BY_TYPE)
+    public JobView mapColumns(@PathVariable UUID id, @RequestBody List<ImportService.ColumnMapping> mappings) {
+        return imports.mapColumns(id, mappings);
+    }
+
     @PostMapping("/jobs/{id}/sign-off")
     @PublicEndpoint(reason = BY_TYPE)
     public JobView signOff(@PathVariable UUID id) {

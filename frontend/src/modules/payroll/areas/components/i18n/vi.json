@@ -168,5 +168,11 @@
     "completed": "Đã bổ sung phiên bản",
     "existing": "Đã có sẵn",
     "incomplete": "Cần bổ sung"
+  },
+  "capSource": {
+    "LEGAL": "Mức trần theo luật",
+    "COMPANY": "Mức trần theo quy chế công ty",
+    "LOWER_OF_LEGAL_AND_COMPANY": "Mức thấp hơn giữa luật và quy chế",
+    "TAXABLE_SHARE": "Tỷ lệ chịu thuế (tiền nhà)"
   }
 }

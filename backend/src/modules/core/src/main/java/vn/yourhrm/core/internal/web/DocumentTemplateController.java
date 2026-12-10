@@ -82,7 +82,26 @@ class DocumentTemplateController {
         Rendered r = templates.preview(id, versionId);
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(r.mediaType()))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"preview." + r.fileExtension() + "\"")
+                .header(PDF_FALLBACK_HEADER, String.valueOf(r.pdfFallback()))
+                .header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, PDF_FALLBACK_HEADER)
                 .body(r.content());
+    }
+
+    /** {@code true} when a PDF was asked for but the DOCX is returned (no converter configured, BR-CORE-102 / Q6). */
+    static final String PDF_FALLBACK_HEADER = "X-Yhrm-Pdf-Fallback";
+
+    /** Whether DOCX templates can be converted to PDF on this installation (the screens offer DOCX otherwise). */
+    @GetMapping("/document-templates/capabilities")
+    @RequiresPermission(value = CorePermissions.DOCUMENT_TEMPLATE_VIEW, tenantWide = true)
+    public DocumentTemplateService.Capabilities capabilities() {
+        return templates.capabilities();
+    }
+
+    /** The letterhead and seal currently assigned to the legal entity; the service checks the LE scope. */
+    @GetMapping("/legal-entities/{id}/letterhead")
+    @RequiresPermission(CorePermissions.LEGAL_ENTITY_VIEW)
+    public DocumentTemplateService.LetterheadView getLetterhead(@PathVariable UUID id) {
+        return templates.letterhead(id);
     }
 
     @PostMapping("/document-templates/{id}/versions/{versionId}/publish")

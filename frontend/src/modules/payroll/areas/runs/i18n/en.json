@@ -43,7 +43,8 @@
     "severity": "Severity",
     "code": "Code",
     "message": "Message",
-    "kind": "Change"
+    "kind": "Change",
+    "exception": "Exception"
   },
   "subtype": {
     "ADVANCE": "Salary advance",
@@ -225,7 +226,24 @@
       "HELD": "Held",
       "RELEASED": "Released",
       "PENDING": "Pending",
-      "REFUSED": "Refused"
+      "REFUSED": "Refused",
+      "CONSUMED": "Consumed"
+    },
+    "scopeName": {
+      "PERIOD": "Whole period",
+      "EMPLOYMENT": "Employee"
+    },
+    "kindName": {
+      "REGULAR": "Regular",
+      "EARLY_CLOSE": "Early close",
+      "OFF_CYCLE_RETRO": "Off-cycle retro"
+    },
+    "releaseReasonName": {
+      "REJECTED": "Payroll run rejected",
+      "WITHDRAWN": "Payroll run withdrawn",
+      "CANCELLED": "Payroll run cancelled",
+      "REOPEN_REQUESTED": "Period reopen requested",
+      "UNLOCKED": "Unlocked"
     }
   },
   "unlocks": {
@@ -306,6 +324,46 @@
       "otherDeductions": "Other deductions",
       "pitWithheld": "PIT withheld",
       "pitThisPayment": "PIT to withhold now"
+    },
+    "methods": {
+      "PROGRESSIVE": "Progressive tax table",
+      "FLAT_10": "10% withholding",
+      "FLAT_20": "20% flat (non-resident)",
+      "NONE": "No withholding",
+      "NONE_COMMITMENT": "No withholding (08/CK commitment)"
     }
+  },
+  "exceptionName": {
+    "NET_NEGATIVE": "Negative net pay",
+    "NET_ZERO": "Zero net pay",
+    "NET_BELOW_PCT": "Net pay too low",
+    "VARIANCE_ABOVE_THRESHOLD": "Large net pay variance",
+    "BANK_MISSING": "Bank account missing",
+    "TAX_CODE_INVALID": "Invalid tax code",
+    "SI_NUMBER_MISSING": "SI number missing",
+    "LEAVER_PAID": "Leaver paid",
+    "INSURANCE_DECISION_MISSING": "Insurance decision missing",
+    "CALCULATION_ERROR": "Calculation error",
+    "ATTENDANCE_NOT_CLOSED": "Attendance not closed",
+    "ATTENDANCE_STALE": "Attendance result outdated",
+    "INPUTS_CHANGED": "Inputs changed",
+    "POPULATION_DIFFERENCE": "Population difference"
+  },
+  "lineDetail": {
+    "NET": "Based on net pay",
+    "SUSPENSION": "Contract suspension",
+    "TEMP_TRANSFER": "Temporary transfer to other work",
+    "STATUTORY": "Statutory deduction",
+    "COURT_ORDER": "Court order",
+    "DAMAGE_COMPENSATION": "Damage compensation",
+    "ADVANCE": "Advance recovery",
+    "LOAN": "Loan repayment",
+    "OTHER": "Other deduction",
+    "OT-WD": "Overtime on a working day",
+    "OT-RD": "Overtime on a rest day",
+    "OT-PH": "Overtime on a public holiday",
+    "OT-WD-N": "Night overtime on a working day",
+    "OT-RD-N": "Night overtime on a rest day",
+    "OT-PH-N": "Night overtime on a public holiday"
   }
 }

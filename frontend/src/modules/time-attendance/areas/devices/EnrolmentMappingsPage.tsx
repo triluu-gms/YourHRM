@@ -5,13 +5,13 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { PermissionGate, usePermission } from '@/shared/auth';
-import { ConfirmButton, DataTable, FormDrawer, PageHeader, ProblemAlert, useFeedback, usePaging } from '@/shared/components';
+import { ConfirmButton, DataTable, EmployeeName, FormDrawer, PageHeader, ProblemAlert, UnknownRef, useFeedback, usePaging } from '@/shared/components';
 import { DATE_FORMAT, formatValidity, ISO_DATE } from '@/shared/format';
 import { EmployeeSelect } from '../../common';
 import { AttendancePermissions as P } from '../../permissions';
 import type { MappingView } from './api';
 import { useCreateMapping, useEndMapping, useMappings } from './queries';
-import { applyFieldErrors, DeviceSelect, NS, shortId, useDeviceCodes, useEmployeeLabels } from './components';
+import { applyFieldErrors, DeviceSelect, NS, useDeviceCodes, useEmployeeLabels } from './components';
 
 /** Enrolment mappings (BR-ATT-022, US-ATT-015): enrol id on a clock (or every clock) → employment, effective-dated. */
 export function EnrolmentMappingsPage({ initialDeviceId }: { initialDeviceId?: UUID }) {
@@ -104,9 +104,9 @@ export function EnrolmentMappingsPage({ initialDeviceId }: { initialDeviceId?: U
           {
             title: t('field.device'),
             dataIndex: 'deviceId',
-            render: (id: UUID | null) => (id ? (devices.get(id) ?? shortId(id)) : <Typography.Text type="secondary">{t('mappings.everyDevice')}</Typography.Text>),
+            render: (id: UUID | null) => (id ? (devices.get(id) ?? <UnknownRef />) : <Typography.Text type="secondary">{t('mappings.everyDevice')}</Typography.Text>),
           },
-          { title: t('field.employee'), dataIndex: 'employmentId', render: (id: UUID) => employees.get(id) ?? shortId(id) },
+          { title: t('field.employee'), dataIndex: 'employmentId', render: (id: UUID) => employees.get(id) ?? <EmployeeName id={id} /> },
           {
             title: t('field.validity'),
             key: 'validity',

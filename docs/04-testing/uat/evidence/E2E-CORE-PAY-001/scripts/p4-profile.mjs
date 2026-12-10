@@ -1,0 +1,13 @@
+import { open, step, shot, go, text, close, scan, BASE } from './lib.mjs';
+import fs from 'node:fs';
+const R = JSON.parse(fs.readFileSync('run.json'));
+const { page } = await open('admin');
+step('E2E-13', 'open profile');
+await go(page, '/people/employees');
+await page.getByText(R.empNo).first().click(); await page.waitForTimeout(3000);
+R.profileUrl = page.url().replace(BASE, ''); fs.writeFileSync('run.json', JSON.stringify(R, null, 1));
+await scan(page); await shot(page, 'E2E-13-profile');
+console.log(R.profileUrl);
+console.log((await text(page)).replace(/\n+/g, ' | ').slice(400, 3000));
+const tabs = await page.locator('.ant-tabs-tab').allInnerTexts(); console.log('TABS', tabs.join(' / '));
+await close();

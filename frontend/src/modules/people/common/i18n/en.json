@@ -4,7 +4,8 @@
     "ACTIVE": "Active",
     "SUSPENDED": "Suspended",
     "TERMINATED": "Terminated",
-    "CANCELLED": "Cancelled"
+    "CANCELLED": "Cancelled",
+    "NOTICE": "Notice period"
   },
   "common": {
     "searchEmployee": "Search by name or employee no.",
@@ -42,7 +43,10 @@
     "unmaskConfirm": "Showing sensitive values is recorded in the audit log. Continue?",
     "withheld": "Withheld: {fields}",
     "download": "Download",
-    "noData": "No records"
+    "noData": "No records",
+    "viewDecision": "View decision",
+    "viewApproval": "View approval request",
+    "viewEmployee": "View employee"
   },
   "directory": {
     "title": "Employees",
@@ -50,7 +54,17 @@
     "allStatuses": "All statuses",
     "allLegalEntities": "All legal entities",
     "allOrgUnits": "All org units",
-    "hire": "Hire employee"
+    "hire": "Hire employee",
+    "allWorkerCategories": "All worker categories",
+    "allEmployeeCategories": "All employee categories",
+    "workerCategory": "Worker category",
+    "employeeCategory": "Employee category",
+    "workerCategories": {
+      "EMPLOYEE": "Employee",
+      "EXPAT": "Foreign worker",
+      "APPRENTICE": "Apprentice",
+      "COLLABORATOR": "Collaborator"
+    }
   },
   "profile": {
     "notFound": "Employee not found or outside your data scope.",
@@ -78,5 +92,19 @@
       "separation": "Separation"
     },
     "anonymised": "This person's data was anonymised."
+  },
+  "recordSource": {
+    "APP": "Entered in the app",
+    "OPENING_LOAD": "Go-live opening load",
+    "REC_HANDOFF": "Recruitment hand-off",
+    "IMPORT": "Import",
+    "REORG": "Reorganisation",
+    "PAYROLL_PROPOSAL": "Payroll proposal (183 days)"
+  },
+  "verification": {
+    "UNVERIFIED": "Not verified",
+    "VERIFIED": "Verified",
+    "VNEID_VERIFIED": "Verified via VNeID",
+    "MISMATCH": "Mismatch"
   }
 }

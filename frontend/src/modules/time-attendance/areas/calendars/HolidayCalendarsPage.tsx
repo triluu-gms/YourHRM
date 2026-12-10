@@ -113,7 +113,7 @@ function ByLegalEntity() {
   const locationLabel = (id?: UUID | null) => {
     if (!id) return tc('assignment.wholeLegalEntity');
     const l = locations.data?.find((x) => x.id === id);
-    return l ? (l.current?.name ? `${l.code} – ${l.current.name}` : l.code) : id;
+    return l ? (l.current?.name ? `${l.code} – ${l.current.name}` : l.code) : '—';
   };
 
   return (
@@ -147,7 +147,7 @@ function ByLegalEntity() {
                   const c = calendarOf(row.calendarId);
                   return (
                     <Link to="/attendance/holiday-calendars/$calendarId" params={{ calendarId: row.calendarId }}>
-                      {c ? `${c.code} – ${name(c)}` : row.calendarId}
+                      {c ? `${c.code} – ${name(c)}` : '—'}
                     </Link>
                   );
                 },

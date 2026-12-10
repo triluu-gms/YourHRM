@@ -96,6 +96,7 @@ export function LeaveTypesPage() {
                 {r.data.tracksBalance ? <Tag>{t('field.tracksBalance')}</Tag> : null}
                 {r.data.requiresSiClaimData ? <Tag color="purple">{t('field.requiresSiClaimData')}</Tag> : null}
                 {r.data.requiresAttachment ? <Tag>{t('field.requiresAttachment')}</Tag> : null}
+                {r.data.essRequestable ? <Tag color="green">{t('field.essRequestable')}</Tag> : null}
               </Space>
             ),
           },
@@ -137,6 +138,7 @@ interface TypeForm {
   requiresSiClaimData: boolean;
   requiresAttachment: boolean;
   countsAsService: boolean;
+  essRequestable: boolean;
   maxDaysPerRequest?: number | null;
   maxDaysPerYear?: number | null;
   gender?: 'M' | 'F' | null;
@@ -155,6 +157,7 @@ function toForm(r: LeaveTypeRow | null): Partial<TypeForm> {
       requiresSiClaimData: false,
       requiresAttachment: false,
       countsAsService: true,
+      essRequestable: true,
       status: 'ACTIVE',
     };
   }
@@ -190,6 +193,8 @@ function toInput(v: TypeForm, version?: number): LeaveTypeInput {
     maxDaysPerRequest: v.maxDaysPerRequest ?? null,
     maxDaysPerYear: v.maxDaysPerYear ?? null,
     countsAsService: v.countsAsService,
+    // a type without a balance is always requested on ESS (Q5); the backend refuses switching it off
+    essRequestable: v.tracksBalance ? v.essRequestable : true,
     attendanceCode: v.attendanceCode,
     payrollCategory: v.payrollCategory,
     eligibility,
@@ -310,6 +315,23 @@ function LeaveTypeDrawer({ row, open, onClose }: { row: LeaveTypeRow | null; ope
               </Form.Item>
             </Col>
           ))}
+          <Col span={24}>
+            <Form.Item noStyle dependencies={['tracksBalance']}>
+              {({ getFieldValue }) => {
+                const tracked = !!getFieldValue('tracksBalance');
+                return (
+                  <Form.Item
+                    name="essRequestable"
+                    label={t('field.essRequestable')}
+                    valuePropName="checked"
+                    extra={tracked ? t('types.essRequestableHint') : t('types.essRequestableRequired')}
+                  >
+                    <Switch disabled={!tracked} />
+                  </Form.Item>
+                );
+              }}
+            </Form.Item>
+          </Col>
         </Row>
         <Typography.Title level={5}>{t('types.eligibility')}</Typography.Title>
         <Row gutter={12}>

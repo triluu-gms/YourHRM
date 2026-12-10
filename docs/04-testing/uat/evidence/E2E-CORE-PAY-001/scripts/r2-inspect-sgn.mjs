@@ -1,0 +1,13 @@
+import { open, go, text, close, shot, step, BASE } from './lib.mjs';
+const { page } = await open('admin');
+step('R2-PRE', 'inspect SGN 11/2026 run');
+await go(page, '/payroll/runs');
+await page.getByText('SGN_MONTHLY-202611-REGULAR-1').click(); await page.waitForTimeout(3000);
+console.log('URL', page.url().replace(BASE, ''));
+console.log((await text(page)).replace(/\n+/g, ' | ').slice(450, 2000));
+await shot(page, 'R2-PRE-sgn-run');
+const btn = page.locator('main').getByRole('button', { name: /^NV/ }).first();
+await btn.click(); await page.waitForTimeout(2500);
+console.log('LINE', (await page.locator('.ant-drawer-open').last().innerText()).replace(/\n+/g, ' | ').slice(0, 3000));
+await shot(page, 'R2-PRE-sgn-line');
+await close();

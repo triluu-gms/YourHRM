@@ -187,11 +187,15 @@ class CasualIncomeIT extends IntegrationTest {
                 PayrollPermissions.PIT_SUBMIT_SELF);
         PPL.link(self, new PeopleFixtures.Employee(person, employment, null));
         postJson(self, "/api/v1/payroll/pit/ess/commitments", """
-                {"employmentId":"%s","taxYear":2027,"estimatedIncome":90000000,"stepUpRef":"otp-1"}"""
+                {"employmentId":"%s","taxYear":2027,"estimatedIncome":90000000,"stepUpRef":"forged"}"""
                 .formatted(employment))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.payeeKind").value("EMPLOYEE"))
                 .andExpect(jsonPath("$.submittedVia").value("ESS"));
+        // a client-sent "stepUpRef" is never stored as evidence (no step-up session here: nothing is kept)
+        assertThat(ADMIN.queryForList("""
+                select step_up_ref from pay.pit_commitment where tenant_id = ? and employment_id = ?""",
+                String.class, tenant, employment)).containsOnlyNulls();
         postJson(self, "/api/v1/payroll/pit/ess/commitments", """
                 {"employmentId":"%s","taxYear":2027,"estimatedIncome":90000000}""".formatted(other))
                 .andExpect(status().isNotFound());

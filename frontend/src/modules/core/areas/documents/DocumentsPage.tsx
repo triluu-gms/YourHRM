@@ -122,7 +122,7 @@ function DocumentTypesTable() {
             dataIndex: 'defaultConfidentiality',
             render: (c: Confidentiality) => <ConfidentialityTag value={c} />,
           },
-          { title: t('types.field.retentionClass'), dataIndex: 'retentionClass' },
+          { title: t('types.field.retentionClass'), dataIndex: 'retentionClass', render: (c: string) => t(`retentionClass.${c}`, { defaultValue: c }) },
           {
             title: t('types.field.permissions'),
             key: 'permissions',

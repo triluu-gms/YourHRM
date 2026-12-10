@@ -1,6 +1,7 @@
 package vn.yourhrm.core.internal.web;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.io.IOException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -9,6 +10,9 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,8 +20,15 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 import vn.yourhrm.core.api.CorePermissions;
+import vn.yourhrm.core.api.Documents.DocumentView;
+import vn.yourhrm.core.api.Documents.DownloadLink;
+import vn.yourhrm.core.internal.application.ApprovalTrailService;
+import vn.yourhrm.core.internal.application.WorkflowAttachmentService;
 import vn.yourhrm.core.internal.application.WorkflowEngine;
 import vn.yourhrm.core.internal.application.WorkflowEngine.BulkResult;
 import vn.yourhrm.core.internal.application.WorkflowEngine.ClientInfo;
@@ -44,18 +55,23 @@ class WorkflowController {
 
     private final WorkflowEngine engine;
     private final WorkflowQueryService queries;
+    private final WorkflowAttachmentService attachments;
+    private final ApprovalTrailService trails;
 
-    WorkflowController(WorkflowEngine engine, WorkflowQueryService queries) {
+    WorkflowController(WorkflowEngine engine, WorkflowQueryService queries, WorkflowAttachmentService attachments,
+            ApprovalTrailService trails) {
         this.engine = engine;
         this.queries = queries;
+        this.attachments = attachments;
+        this.trails = trails;
     }
 
     record TaskActionRequest(@NotNull WorkflowAction action, @Size(max = 4000) String comment,
-            List<UUID> attachmentIds, UUID forwardTo, String returnTo) {
+            @Size(max = 10) List<UUID> attachmentIds, UUID forwardTo, String returnTo) {
     }
 
     record InstanceActionRequest(@NotNull WorkflowAction action, @Size(max = 4000) String comment,
-            List<UUID> attachmentIds) {
+            @Size(max = 10) List<UUID> attachmentIds) {
     }
 
     record BulkApproveRequest(@NotEmpty @Size(max = 200) List<UUID> taskIds, @Size(max = 4000) String comment) {
@@ -120,6 +136,39 @@ class WorkflowController {
     @PublicEndpoint(reason = "Same visibility as the request; checked by the service")
     public List<TrailEntry> trail(@PathVariable UUID instanceId) {
         return queries.trailFor(instanceId);
+    }
+
+    /** The approval trail as PDF/A (BR-CORE-061); same visibility as the request, audited PRINT. */
+    @GetMapping(path = "/instances/{instanceId}/trail/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    @PublicEndpoint(reason = "Same visibility as the request; checked by the service")
+    public ResponseEntity<byte[]> trailPdf(@PathVariable UUID instanceId) {
+        byte[] pdf = trails.printPdf(instanceId);
+        String name = "vet-phe-duyet-" + instanceId.toString().substring(0, 8) + ".pdf";
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + name + "\"")
+                .body(pdf);
+    }
+
+    /** Files of the request (BR-CORE-054): visible to everyone who may see the request. */
+    @GetMapping("/instances/{instanceId}/attachments")
+    @PublicEndpoint(reason = "Same visibility as the request; checked by the service")
+    public List<DocumentView> attachments(@PathVariable UUID instanceId) {
+        return attachments.list(instanceId);
+    }
+
+    /** Uploads a file to cite in an action or comment; only the requester and the approvers. */
+    @PostMapping(path = "/instances/{instanceId}/attachments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    @PublicEndpoint(reason = "Only the requester and the request's approvers; checked by the service")
+    public DocumentView uploadAttachment(@PathVariable UUID instanceId, @RequestPart("file") MultipartFile file)
+            throws IOException {
+        return attachments.upload(instanceId, file.getOriginalFilename(), file.getContentType(), file.getBytes());
+    }
+
+    @PostMapping("/instances/{instanceId}/attachments/{documentId}/download-link")
+    @PublicEndpoint(reason = "Same visibility as the request; checked by the service")
+    public DownloadLink attachmentLink(@PathVariable UUID instanceId, @PathVariable UUID documentId) {
+        return attachments.downloadLink(instanceId, documentId);
     }
 
     @PostMapping("/instances/{instanceId}/actions")

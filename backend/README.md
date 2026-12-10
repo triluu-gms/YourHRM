@@ -32,8 +32,9 @@ cd backend
 ```
 
 `build` compiles, runs unit tests, the Spring Modulith `verify()`, the ArchUnit guardrails and the integration tests.
-The integration tests load `database/postgresql/ddl/000..007` with `psql` **inside** the Testcontainers PostgreSQL,
-set a test-only password on `yhrm_app_core`, run `dev/seed-dev-tenant.sql`, then start the application connected
+The integration tests build the Testcontainers PostgreSQL with the migration pipeline (`vn.yourhrm.migration.SchemaMigrator`:
+the frozen baseline `database/postgresql/ddl/000..007` plus `database/postgresql/migrations/`, ADR-0031),
+set test-only passwords on the module roles, run `dev/seed-dev-tenant.sql`, then start the application connected
 as `yhrm_app_core` (RLS applies exactly as in production). Memory: Gradle daemon 1 GB, one test JVM (768 MB).
 
 ## Run locally

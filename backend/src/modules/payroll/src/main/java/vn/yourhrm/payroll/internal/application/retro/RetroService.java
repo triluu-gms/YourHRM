@@ -159,6 +159,21 @@ public class RetroService {
         return n;
     }
 
+    /**
+     * A tenant override set (version {@code overrideVersion}) changed legal values from {@code from}: the employees of
+     * the given approved runs become retro cases (cause {@code LEGAL_PACK}, ref {@code override:<version>}).
+     */
+    public int legalOverrideChanged(List<UUID> runIds, int overrideVersion, LocalDate from) {
+        int n = 0;
+        for (Origin o : store.originsOfRuns(runIds)) {
+            if (store.record(new Detection(o, "LEGAL_PACK", "override:" + overrideVersion, Map.of("overrideVersion",
+                    overrideVersion, "changedFrom", from.toString()))).isPresent()) {
+                n++;
+            }
+        }
+        return n;
+    }
+
     @PayTransactional(readOnly = true)
     public List<CaseView> list(UUID legalEntityId, UUID employmentId, String status, UUID targetRunId) {
         List<Case> rows = store.list(legalEntityId, employmentId, status == null || status.isBlank() ? null

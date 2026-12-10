@@ -37,7 +37,7 @@ export function StructureDetailPage({ structureId }: { structureId: UUID }) {
     }
   };
 
-  const formulaCode = (id?: string | null) => (id ? (formulas.data?.find((f) => f.id === id)?.code ?? id) : null);
+  const formulaCode = (id?: string | null) => (id ? (formulas.data?.find((f) => f.id === id)?.code ?? '—') : null);
 
   return (
     <div>

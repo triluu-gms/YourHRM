@@ -15,7 +15,7 @@ import {
   useDependantRegistrationsPdf,
   useExportDependantRegistrations,
 } from './queries';
-import { IdentityNotice, useLegalEntityChoice } from './shared';
+import { IdentityNotice, useLegalEntityChoice, useReportCodeLabels } from './shared';
 import './i18n';
 
 const monthLabel = (iso: string | null | undefined) => (iso ? dayjs(iso).format('MM/YYYY') : '—');
@@ -23,6 +23,7 @@ const monthLabel = (iso: string | null | undefined) => (iso ? dayjs(iso).format(
 /** PIT dependant registration declaration per legal entity and months (US-PPL-030): masked view, Excel, PDF. */
 export function DependantRegistrationsPage() {
   const { t: tr } = useTranslation('people-reports');
+  const codes = useReportCodeLabels();
   const fb = useFeedback();
   const [legalEntityId, setLegalEntityId] = useLegalEntityChoice();
   const [range, setRange] = useState<[Dayjs, Dayjs]>([dayjs().startOf('year'), dayjs()]);
@@ -113,7 +114,7 @@ export function DependantRegistrationsPage() {
             error={query.error}
             columns={[
               { title: tr('dependants.no'), dataIndex: 'no', align: 'right' },
-              { title: tr('dependants.changeType'), dataIndex: 'changeType' },
+              { title: tr('dependants.changeType'), dataIndex: 'changeType', render: (c: string) => codes.changeType(c) },
               { title: tr('common.employeeNo'), dataIndex: 'employeeNo' },
               { title: tr('dependants.taxpayer'), dataIndex: 'taxpayerName' },
               {
@@ -137,10 +138,10 @@ export function DependantRegistrationsPage() {
                 dataIndex: 'relationshipCode',
                 render: (c: string | null) => <CodeLabel list="RELATIONSHIP" code={c} />,
               },
-              { title: tr('dependants.reason'), dataIndex: 'reasonCode' },
+              { title: tr('dependants.reason'), dataIndex: 'reasonCode', render: (c: string | null) => (c ? codes.dependantReason(c) : '—') },
               { title: tr('dependants.fromMonth'), dataIndex: 'fromMonth', render: monthLabel },
               { title: tr('dependants.toMonth'), dataIndex: 'toMonth', render: monthLabel },
-              { title: tr('common.status'), dataIndex: 'status' },
+              { title: tr('common.status'), dataIndex: 'status', render: (c: string) => codes.dependantStatus(c) },
             ]}
           />
         </>

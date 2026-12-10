@@ -57,7 +57,18 @@
     "empty": "No column is mapped yet.",
     "unknown": "Mapped to elements that do not exist: {codes}",
     "unknownTag": "Unknown",
-    "elements": "Available elements ({count})"
+    "elements": "Available elements ({count})",
+    "total": {
+      "ASSESSABLE": "Assessable income",
+      "DEDUCTIONS": "Total deductions",
+      "EMPLOYEE_INSURANCE": "Employee insurance",
+      "EMPLOYER_INSURANCE": "Employer insurance",
+      "FAMILY_DEDUCTION": "Family deduction",
+      "GROSS": "Gross income",
+      "NET": "Net pay",
+      "PIT": "PIT",
+      "TAXABLE_INCOME": "Taxable income"
+    }
   },
   "golden": {
     "title": "Golden pack verification",
@@ -145,6 +156,12 @@
     "archiveBefore": "Runs before",
     "archive": "Archive",
     "archiveConfirm": "Archive the result lines of runs before {month}?",
-    "archived": "{runs, plural, =0 {Nothing to archive} one {# run archived} other {# runs archived}} ({employees} employees)."
+    "archived": "{runs, plural, =0 {Nothing to archive} one {# run archived} other {# runs archived}} ({employees} employees).",
+    "param": {
+      "PAYROLL_RECORD_YEARS": "Payroll record retention",
+      "TAX_RETURN_YEARS": "PIT record retention",
+      "SI_RECORD_YEARS": "SI record retention",
+      "ACCOUNTING_DOCUMENT_YEARS": "Accounting document retention"
+    }
   }
 }

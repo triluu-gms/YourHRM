@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Alert, Button, Input, InputNumber, Select, Space, Typography } from 'antd';
+import { Alert, Button, InputNumber, Select, Space, Typography } from 'antd';
 import { ReloadOutlined, SyncOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { PermissionGate } from '@/shared/auth';
-import { ConfirmButton, DataTable, PageHeader, StatusTag, useFeedback } from '@/shared/components';
+import { ConfirmButton, DataTable, PageHeader, StatusTag, useFeedback, useIntegrationLabels } from '@/shared/components';
 import { formatDateTime } from '@/shared/format';
 import { AttendancePermissions as P } from '../../permissions';
 import { INBOX_STATUSES, type InboxMessage, type ResyncSummary } from './api';
@@ -19,9 +19,10 @@ export function IntegrationInboxPage() {
   const fb = useFeedback();
   const qc = useQueryClient();
   const [status, setStatus] = useState<string | undefined>();
-  const [consumer, setConsumer] = useState('');
+  const [consumer, setConsumer] = useState<string | undefined>();
   const [limit, setLimit] = useState(100);
-  const query = useInbox({ status, consumer: consumer || undefined, limit });
+  const query = useInbox({ status, consumer, limit });
+  const labels = useIntegrationLabels();
   const resync = useResyncLocations();
   const [summary, setSummary] = useState<ResyncSummary | null>(null);
 
@@ -68,12 +69,16 @@ export function IntegrationInboxPage() {
             onChange={setStatus}
             options={INBOX_STATUSES.map((s) => ({ value: s, label: tr(`inbox.statuses.${s}`) }))}
           />
-          <Input.Search
+          <Select<string>
             allowClear
+            showSearch
+            optionFilterProp="label"
             aria-label={tr('inbox.consumer')}
             placeholder={tr('inbox.consumerPlaceholder')}
-            style={{ width: 260 }}
-            onSearch={(v) => setConsumer(v.trim())}
+            style={{ width: 320 }}
+            value={consumer}
+            onChange={setConsumer}
+            options={labels.consumerOptions('att.', query.data)}
           />
           <InputNumber
             aria-label={tr('inbox.limit')}
@@ -106,8 +111,8 @@ export function IntegrationInboxPage() {
         error={query.error}
         columns={[
           { title: tr('inbox.receivedAt'), dataIndex: 'receivedAt', render: (v: string) => formatDateTime(v) },
-          { title: tr('inbox.eventType'), dataIndex: 'eventType', render: (v: string) => <code>{v}</code> },
-          { title: tr('inbox.consumer'), dataIndex: 'consumer' },
+          { title: tr('inbox.eventType'), dataIndex: 'eventType', render: (v: string) => labels.event(v) },
+          { title: tr('inbox.consumer'), dataIndex: 'consumer', render: (v: string) => labels.consumer(v) },
           {
             title: tr('inbox.status'),
             dataIndex: 'status',
@@ -132,15 +137,6 @@ export function IntegrationInboxPage() {
               ),
           },
           { title: tr('inbox.processedAt'), dataIndex: 'processedAt', render: (v: string | null) => formatDateTime(v) },
-          {
-            title: tr('inbox.eventId'),
-            dataIndex: 'eventId',
-            render: (id: string) => (
-              <Typography.Text code copyable={{ text: id }}>
-                {id.slice(0, 8)}…
-              </Typography.Text>
-            ),
-          },
         ]}
       />
     </div>

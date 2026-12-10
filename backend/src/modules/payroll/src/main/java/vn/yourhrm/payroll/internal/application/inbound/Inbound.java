@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import vn.yourhrm.payroll.internal.infra.PayInbox;
 import vn.yourhrm.payroll.internal.infra.PayInbox.Outcome;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
+import vn.yourhrm.shared.common.bus.ListenerBridge;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 
 /**
@@ -40,6 +41,10 @@ public class Inbound {
         UUID id = inbox.contentId(eventType, event);
         Outcome outcome = tx.run(() -> inbox.handle(consumer, id, eventType, () -> handler.apply(id)));
         if (outcome == Outcome.FAILED) {
+            if (ListenerBridge.delivering()) {
+                // the bus copy of the event: fail the delivery so the bus retries it (back-off, then DEAD)
+                throw new IllegalStateException(eventType + " failed in Payroll (" + consumer + ")");
+            }
             log.warn("{} failed in Payroll ({}) and is kept as a dead letter", eventType, consumer);
         }
         return outcome;

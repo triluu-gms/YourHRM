@@ -69,9 +69,29 @@
       "shift": "Shift"
     }
   },
-  "weekday": { "1": "Mon", "2": "Tue", "3": "Wed", "4": "Thu", "5": "Fri", "6": "Sat", "7": "Sun" },
-  "weekdayLong": { "1": "Monday", "2": "Tuesday", "3": "Wednesday", "4": "Thursday", "5": "Friday", "6": "Saturday", "7": "Sunday" },
-  "dayKind": { "WORK": "Work", "REST": "Weekly rest", "OFF": "Off" },
+  "weekday": {
+    "1": "Mon",
+    "2": "Tue",
+    "3": "Wed",
+    "4": "Thu",
+    "5": "Fri",
+    "6": "Sat",
+    "7": "Sun"
+  },
+  "weekdayLong": {
+    "1": "Monday",
+    "2": "Tuesday",
+    "3": "Wednesday",
+    "4": "Thursday",
+    "5": "Friday",
+    "6": "Saturday",
+    "7": "Sunday"
+  },
+  "dayKind": {
+    "WORK": "Work",
+    "REST": "Weekly rest",
+    "OFF": "Off"
+  },
   "rule": {
     "title": "Schedule rules",
     "subtitle": "Assign patterns automatically by legal entity, org unit, location, job title, employee category and working regime",
@@ -103,6 +123,7 @@
     }
   },
   "assignment": {
+    "importExcel": "Import from Excel",
     "title": "Employee schedules",
     "subtitle": "Rule-based and manual schedules, planned days and standard days",
     "tab": "Schedules",
@@ -119,14 +140,26 @@
     "manualHint": "A manual schedule replaces the rule-based one for the chosen period and must lie within the assignment line.",
     "assignmentKeyHint": "Key of the employee's assignment line (primary / concurrent).",
     "assignmentKeyRequired": "Enter the assignment line",
-    "assignmentKeyInvalid": "Invalid assignment line key",
     "field": {
       "patternCode": "Pattern",
       "source": "Source",
       "assignmentKey": "Assignment line"
+    },
+    "lineLabel": "{type} · {orgUnit} (from {from})",
+    "otherLine": "Other assignment line",
+    "type": {
+      "PRIMARY": "Primary",
+      "CONCURRENT": "Concurrent",
+      "SECONDMENT": "Secondment",
+      "TEMP_TRANSFER": "Temporary transfer"
     }
   },
-  "source": { "RULE": "Rule", "MANUAL": "Manual", "IMPORT": "Import", "OPENING_LOAD": "Opening load" },
+  "source": {
+    "RULE": "Rule",
+    "MANUAL": "Manual",
+    "IMPORT": "Import",
+    "OPENING_LOAD": "Opening load"
+  },
   "plan": {
     "tab": "Planned days",
     "summary": "{days, plural, one {# working day} other {# working days}} · {hours, number} standard hours",

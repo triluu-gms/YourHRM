@@ -23,6 +23,7 @@ import vn.yourhrm.people.api.EmployeeDirectory;
 import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.api.SalaryEvents.Allowance;
 import vn.yourhrm.people.internal.application.EmployeeAccess;
+import vn.yourhrm.people.internal.application.contract.ContractExpiryService;
 import vn.yourhrm.people.internal.application.HrMasking;
 import vn.yourhrm.people.internal.infra.HrDb;
 import vn.yourhrm.people.internal.infra.HrTransactional;
@@ -160,6 +161,11 @@ public class EmployeeSnapshotService implements EmployeeDirectory {
                         + "(select pe.employment_id from hr.primary_employment pe where pe.tenant_id = e.tenant_id "
                         + "   and pe.person_id = e.person_id and pe.status = 'ACTIVE' and pe.valid_from <= :asOf "
                         + "   and (pe.valid_to is null or pe.valid_to > :asOf) limit 1) as pit_primary, "
+                        + "(select " + ContractExpiryService.PROBATION_END + " from hr.contract c"
+                        + "  where c.tenant_id = e.tenant_id and c.employment_id = e.id"
+                        + "    and c.status in ('ACTIVE','SUSPENDED','EXPIRED','TERMINATED')"
+                        + "    and (c.contract_type_code = 'PROBATION' or coalesce(c.probation_days, 0) > 0)"
+                        + "  order by c.start_date desc, c.created_at desc limit 1) as contract_probation_end, "
                         + "(" + comp.sql() + ") as comp_scope from " + EmployeeAccess.EMPLOYMENT_SCOPE_JOIN
                         + " join hr.v_person_masked p on p.tenant_id = e.tenant_id and p.id = e.person_id"
                         + " where e.tenant_id = :t and " + filter + " and " + view.sql()
@@ -214,11 +220,20 @@ public class EmployeeSnapshotService implements EmployeeDirectory {
         EmploymentSummary e = new EmploymentSummary(id, p.personId(), rs.getObject("legal_entity_id", UUID.class),
                 rs.getString("employee_no"), status, active, rs.getString("hire_type"), hire,
                 rs.getObject("original_hire_date", LocalDate.class), rs.getObject("seniority_date", LocalDate.class),
-                rs.getObject("probation_end_date", LocalDate.class), end,
+                probationEnd(rs), end,
                 rs.getObject("last_working_date", LocalDate.class), rs.getString("worker_category_code"),
                 rs.getString("employee_category_code"), rs.getString("working_regime_code"),
                 rs.getObject("pit_primary", UUID.class));
         return new Head(p, e, rs.getBoolean("comp_scope"));
+    }
+
+    /**
+     * BR-PPL-051 (decision PPL-Q1): the signed contract is the source of the probation; the employment's own
+     * {@code probation_end_date} (entered at hire / import) only when no signed contract has a probation.
+     */
+    private static LocalDate probationEnd(ResultSet rs) throws SQLException {
+        LocalDate fromContract = rs.getObject("contract_probation_end", LocalDate.class);
+        return fromContract != null ? fromContract : rs.getObject("probation_end_date", LocalDate.class);
     }
 
     private static String known(String alias, Instant asKnownAt) {

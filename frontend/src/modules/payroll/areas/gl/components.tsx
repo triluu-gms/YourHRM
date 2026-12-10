@@ -1,12 +1,11 @@
-import { Alert, Table, Tag, Typography } from 'antd';
+import { Alert, Table, Tag } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { formatMoney, localizedName } from '@/shared/format';
-import { usePayComponents } from '../../common';
+import { CostCentreName, OrgUnitName, usePayComponents } from '../../common';
 import type { JournalLine, Unmapped } from './api';
 import { GL_NS } from './i18n';
 
 const money = (v: number) => (v ? formatMoney(v) : '');
-const short = (id?: string | null) => (id ? id.slice(0, 8) : '');
 
 /** Journal lines with their totals; flags an unbalanced journal. */
 export function JournalLines({ lines, totalDebit, totalCredit }: { lines: JournalLine[]; totalDebit: number; totalCredit: number }) {
@@ -32,8 +31,8 @@ export function JournalLines({ lines, totalDebit, totalCredit }: { lines: Journa
           // the stored description is the component code (GlJournalBuilder): show the component's name instead
           render: (d: string | null | undefined, l) => (d && d !== l.componentCode ? d : l.componentCode ? componentName(l.componentCode) : d),
         },
-        { title: t('field.costCentre'), dataIndex: 'costCentreId', render: (id?: string | null) => <span title={id ?? ''}>{short(id)}</span> },
-        { title: t('field.orgUnit'), dataIndex: 'orgUnitId', render: (id?: string | null) => <span title={id ?? ''}>{short(id)}</span> },
+        { title: t('field.costCentre'), dataIndex: 'costCentreId', render: (id?: string | null) => <CostCentreName id={id} /> },
+        { title: t('field.orgUnit'), dataIndex: 'orgUnitId', render: (id?: string | null) => <OrgUnitName id={id} /> },
         { title: t('field.debit'), dataIndex: 'debit', align: 'right', render: money },
         { title: t('field.credit'), dataIndex: 'credit', align: 'right', render: money },
       ]}
@@ -58,6 +57,7 @@ export function JournalLines({ lines, totalDebit, totalCredit }: { lines: Journa
 /** Components that post but have no mapping: the journal cannot be exported while any is left. */
 export function UnmappedAlert({ items }: { items: Unmapped[] }) {
   const { t } = useTranslation(GL_NS);
+  const componentName = useComponentName();
   if (items.length === 0) return null;
   return (
     <Alert
@@ -69,7 +69,7 @@ export function UnmappedAlert({ items }: { items: Unmapped[] }) {
         <ul style={{ margin: 0, paddingLeft: 18 }}>
           {items.map((u) => (
             <li key={`${u.componentCode}-${u.costCategory}`}>
-              <Typography.Text code>{u.componentCode}</Typography.Text> · {t(`costCategory.${u.costCategory}`, { defaultValue: u.costCategory })} ·{' '}
+              <span title={u.componentCode}>{componentName(u.componentCode)}</span> · {t(`costCategory.${u.costCategory}`, { defaultValue: u.costCategory })} ·{' '}
               {t('preview.unmappedLine', { lines: u.lines, amount: formatMoney(u.amount) })}
             </li>
           ))}
@@ -83,7 +83,8 @@ export function UnmappedAlert({ items }: { items: Unmapped[] }) {
  * Name of a pay component code in the UI language (FE-BUG-019, GL): the tenant's component catalogue first, then the
  * engine's system components (`SystemComponentNames`), else the code.
  */
-function useComponentName(): (code: string) => string {
+/** Name of a pay component by its code (catalogue name, else the kernel's system component name, else the code). */
+export function useComponentName(): (code: string) => string {
   const { t, i18n } = useTranslation(GL_NS);
   const q = usePayComponents();
   const byCode = new Map((q.data ?? []).map((c) => [c.code, localizedName(c, i18n.language)]));
@@ -92,4 +93,10 @@ function useComponentName(): (code: string) => string {
     if (name && name !== code) return name;
     return t(`systemComponent.${code}`, { defaultValue: code });
   };
+}
+
+/** A pay component shown by its name; the code stays in the tooltip. */
+export function ComponentName({ code }: { code: string }) {
+  const componentName = useComponentName();
+  return <span title={code}>{componentName(code)}</span>;
 }

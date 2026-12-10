@@ -4,7 +4,7 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { ApiProblem, type UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
-import { FormDrawer, StatusTag } from '@/shared/components';
+import { FormDrawer, StatusTag, UnknownRef } from '@/shared/components';
 import { DATE_FORMAT, formatNumber, ISO_DATE } from '@/shared/format';
 import { DISPLAY_TIME_ZONE } from '@/shared/i18n';
 import { ATT_NS, EmployeeSelect, legalEntityLabel, useLegalEntities } from '../../common';
@@ -47,7 +47,7 @@ export function LegalEntityName({ id }: { id: UUID | null | undefined }) {
   const q = useLegalEntities();
   if (!id) return null;
   const le = q.data?.find((x) => x.id === id);
-  return <>{le ? legalEntityLabel(le, i18n.language) : id}</>;
+  return <>{le ? legalEntityLabel(le, i18n.language) : q.isPending ? null : <UnknownRef />}</>;
 }
 
 /** Findings of a create / submit (`Finding`), BLOCK first; labels by code with the backend message as fallback. */

@@ -1,0 +1,219 @@
+{
+  "module": {
+    "hr": "People",
+    "pay": "Payroll",
+    "core": "Core",
+    "att": "Time & attendance",
+    "saas": "SaaS platform",
+    "rec": "Recruitment"
+  },
+  "kind": {
+    "REPORT": "Report",
+    "LIST": "List"
+  },
+  "category": {
+    "EMPLOYEE": "Employees",
+    "HEADCOUNT": "Headcount",
+    "AUDIT": "Audit",
+    "BANK": "Bank",
+    "GL": "Accounting",
+    "TAX": "Tax"
+  },
+  "dataSource": {
+    "OLTP": "Live data"
+  },
+  "format": {
+    "xlsx": "Excel (.xlsx)",
+    "csv": "CSV (.csv)",
+    "pdf": "PDF (.pdf)"
+  },
+  "sensitivity": {
+    "PII": "Personal data",
+    "PAY": "Pay"
+  },
+  "maskLevel": {
+    "NONE": "Nothing masked",
+    "PII": "Personal data masked",
+    "PII_AND_PAY": "Personal data and pay masked"
+  },
+  "catalogue": {
+    "title": "Report catalogue",
+    "subTitle": "The reports of every module you may run, within your data scope and masking",
+    "module": "Module",
+    "allModules": "All modules",
+    "name": "Report",
+    "kind": "Kind",
+    "category": "Category",
+    "dataSource": "Data source"
+  },
+  "report": {
+    "parameters": "Parameters",
+    "noParameters": "This report has no parameters.",
+    "required": "Enter a value",
+    "invalidUuid": "Not a valid identifier",
+    "preview": "Preview",
+    "previewTitle": "Preview",
+    "export": "Export",
+    "cannotExport": "You may view this report but not download it.",
+    "columns": "Columns",
+    "format": "Format",
+    "language": "Header language",
+    "exportHint": "The file applies your data scope and masking; every export is recorded in the audit log as a personal-data export.",
+    "exportButton": "Export file",
+    "exported": "Exported {fileName}",
+    "dataAsOf": "Data as of {at}",
+    "asOf": "Effective on {date}",
+    "rowsShown": "{count, plural, =0 {No rows} one {# row} other {# rows}}",
+    "truncated": "Only the first {count} rows are shown. Export the file to get the full result.",
+    "tooLarge": "The result has more than {limit} rows and cannot be exported.",
+    "tooLargeHint": "Narrow the parameters (period, legal entity, status…) and export again. Asynchronous exports of large files come with Phase 2.",
+    "tooLargePdf": "PDF files have a lower row limit: choose Excel or CSV, or narrow the parameters."
+  },
+  "templates": {
+    "title": "Statutory templates",
+    "subTitle": "The form version in force for a period, and the check of an XML file before it is uploaded to the portal",
+    "form": "Form",
+    "chooseForm": "Choose a form",
+    "chooseFormHint": "Choose a form to see the version in force and to check an XML file.",
+    "period": "Reporting period",
+    "published": "Published versions",
+    "version": "Version",
+    "titleCol": "Title",
+    "module": "Module",
+    "validity": "Validity",
+    "outputFormat": "Format",
+    "xsd": "XSD schema",
+    "hasXsd": "With XSD",
+    "noXsd": "No XSD",
+    "inForceTitle": "Form {form} in force for {period}",
+    "noneInForce": "No published version is in force for this period.",
+    "sha256": "Content hash",
+    "field": "Field",
+    "section": "Section",
+    "fieldType": "Type",
+    "required": "Required",
+    "maxLength": "Max length",
+    "target": "Position in the form",
+    "validateTitle": "Check an XML file",
+    "validateHint": "The file is checked against the XSD of the {form} version in force for {period}. Every error is listed with its line and column.",
+    "chooseFile": "Choose an XML file",
+    "validate": "Check",
+    "notChecked": "The version in force has no XSD, so the file was not checked.",
+    "valid": "The file is valid against version {version}.",
+    "invalid": "{count, plural, one {The file has # error} other {The file has # errors}} against version {version}."
+  },
+  "section": {
+    "HEADER": "Header",
+    "ROW": "Detail line"
+  },
+  "fieldType": {
+    "TEXT": "Text",
+    "NUMBER": "Number",
+    "DATE": "Date"
+  },
+  "problem": {
+    "line": "Line",
+    "column": "Column",
+    "field": "Element",
+    "row": "Record",
+    "message": "Error"
+  },
+  "outputs": {
+    "title": "Output file centre",
+    "subTitle": "Bank payment files, GL journals, tax XML returns and PIT withholding certificates made by the modules",
+    "kind": "File kind",
+    "allKinds": "All kinds",
+    "legalEntity": "Legal entity",
+    "allLegalEntities": "All legal entities",
+    "period": "Period",
+    "from": "From",
+    "to": "To",
+    "limit": "Maximum rows",
+    "limitValue": "{count} rows",
+    "file": "File",
+    "status": "Status",
+    "generatedAt": "Generated",
+    "rows": "Rows",
+    "downloads": "Downloads",
+    "lastDownload": "Last downloaded {at}",
+    "uploaded": "Uploaded/sent",
+    "uploadedOn": "On {date}",
+    "notUploaded": "Not yet",
+    "actions": "Actions",
+    "download": "Download",
+    "downloaded": "Downloaded {fileName}",
+    "history": "History",
+    "historyTitle": "History: {file}",
+    "generatedSha": "Hash at generation:",
+    "stepUp": "Step-up required",
+    "stepUpHint": "Downloading this file needs a session that was just re-authenticated with MFA.",
+    "xsdChecked": "Checked against {form}",
+    "stepUpTitle": "Re-authentication required",
+    "stepUpMessage": "Downloading a {kind} needs a session that was just re-authenticated with MFA. Sign in again, then download the file again.",
+    "reauthenticate": "Sign in again",
+    "xmlInvalidTitle": "The {form} XML does not match the published template",
+    "xmlInvalidHint": "The file was not downloaded. Correct the source data and generate the file again.",
+    "mark": {
+      "BANK": "Mark as sent to the bank",
+      "ETAX": "Mark as filed on eTax",
+      "ACCOUNTING": "Mark as sent to accounting",
+      "default": "Mark as uploaded"
+    },
+    "markConfirm": "Confirm",
+    "marked": "Recorded",
+    "markHint": "Record the date the file was uploaded to its target (bank, tax portal or accounting). The date cannot be in the future.",
+    "uploadedOnLabel": "Uploaded/sent on",
+    "uploadedOnRequired": "Choose a date",
+    "reference": {
+      "BANK": "Bank batch reference",
+      "ETAX": "eTax transaction id",
+      "ACCOUNTING": "Accounting voucher number",
+      "default": "Reference"
+    }
+  },
+  "fileStatus": {
+    "GENERATED": "Generated",
+    "FINANCE_APPROVED": "Approved by finance",
+    "SENT": "Sent",
+    "CONFIRMED": "Confirmed by the bank",
+    "PARTIALLY_REJECTED": "Partially rejected",
+    "CANCELLED": "Cancelled",
+    "EXPORTED": "Exported",
+    "SUBMITTED": "Submitted",
+    "ACCEPTED": "Accepted",
+    "REJECTED": "Rejected",
+    "DRAFT": "Draft",
+    "ISSUED": "Issued"
+  },
+  "event": {
+    "at": "When",
+    "action": "Event",
+    "actionValue": {
+      "DOWNLOADED": "Downloaded",
+      "UPLOADED": "Marked uploaded/sent"
+    },
+    "details": "Details",
+    "uploadedOn": "On {date} – {target}",
+    "reference": "Reference: {reference}",
+    "templateVersion": "Checked against template version {version}",
+    "stepUp": "Step-up",
+    "actor": "By"
+  },
+  "target": {
+    "BANK": "Bank",
+    "ETAX": "eTax",
+    "ACCOUNTING": "Accounting"
+  },
+  "errors": {
+    "export-too-large": "The result exceeds the number of rows that can be exported. Narrow the filters and try again.",
+    "export-not-permitted": "You are not allowed to download this list.",
+    "unknown-column": "The list has no such column.",
+    "unknown-parameter": "The report has no such parameter.",
+    "parameter-required": "A required parameter is missing.",
+    "invalid-parameter": "A parameter value is not valid.",
+    "step-up-required": "Sign in again with strong authentication, then retry.",
+    "statutory-xml-invalid": "The XML file does not match the published statutory template.",
+    "invalid-upload-date": "The upload date is required and cannot be in the future.",
+    "invalid-reference": "The reference has at most 200 characters."
+  }
+}

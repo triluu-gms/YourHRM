@@ -97,6 +97,14 @@ export function useCancelReport(id: UUID) {
   });
 }
 
+export function useUpdateReportNotes(id: UUID) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (notes: Record<string, string>) => statutoryReportsApi.updateNotes(id, notes),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: reportKeys.statutory }),
+  });
+}
+
 /** Signed link of the report file (latest or a given file version), then opened. */
 export function useDownloadReport(id: UUID) {
   return useMutation({

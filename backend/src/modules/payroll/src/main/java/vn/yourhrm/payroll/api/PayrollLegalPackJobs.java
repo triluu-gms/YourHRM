@@ -39,4 +39,36 @@ public interface PayrollLegalPackJobs {
     }
 
     Summary onLegalPackPublished(LegalParameterPackPublished event);
+
+    /**
+     * {@code saas.LegalParameterOverridesActivated} of the current tenant (US-SAAS-034, ADR-0010 §4): a new ACTIVE
+     * override set changes legal values for this tenant exactly like a pack does.
+     *
+     * @param overrideVersion the tenant's new override version
+     * @param changedKeys     keys whose override lines changed
+     * @param effectiveDate   the earliest changed date; null = today
+     * @param tenantWide      a TENANT-level override changed: every legal entity's runs are concerned
+     * @param legalEntityIds  otherwise only the runs of these legal entities
+     */
+    record OverridesActivated(int overrideVersion, Set<String> changedKeys, LocalDate effectiveDate,
+            boolean tenantWide, Set<UUID> legalEntityIds) {
+        public OverridesActivated {
+            changedKeys = Set.copyOf(changedKeys);
+            legalEntityIds = legalEntityIds == null ? Set.of() : Set.copyOf(legalEntityIds);
+        }
+    }
+
+    /**
+     * @param staleRuns       calculated runs not approved yet with an older override version, now {@code is_stale}
+     *                        ({@code LEGAL_OVERRIDE})
+     * @param retroCandidates approved / paid / closed runs with an older override version whose period the change
+     *                        reaches; their employees become retro cases (cause {@code LEGAL_PACK},
+     *                        ref {@code override:<version>})
+     */
+    record OverrideSummary(int overrideVersion, Set<String> relevantKeys, LocalDate changedFrom,
+            List<AffectedRun> staleRuns, List<AffectedRun> retroCandidates) {
+    }
+
+    /** Same treatment as {@link #onLegalPackPublished}, for runs calculated with an older override version. */
+    OverrideSummary onOverridesActivated(OverridesActivated event);
 }

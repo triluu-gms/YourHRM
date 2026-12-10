@@ -8,17 +8,27 @@ import type { UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
 import { DataTable, PageHeader, useFeedback } from '@/shared/components';
 import { DATE_FORMAT, formatDate, formatMoney } from '@/shared/format';
-import { LegalEntitySelect, OrgUnitName, toIsoDate } from '../../common';
+import { CodeLabel, LegalEntitySelect, OrgUnitName, toIsoDate } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
 import type { LabourBookEntry } from './api';
 import { useExportLabourBook, useLabourBook, useLabourBookEntryPdf } from './queries';
-import { IdentityNotice, useLegalEntityChoice } from './shared';
+import { IdentityNotice, useLegalEntityChoice, useReportCodeLabels } from './shared';
 import './i18n';
+
+/**
+ * Statutory pay form (hình thức trả lương: time / product / lump-sum) from the salary kind; GROSS/NET is not the pay
+ * form. Lump-sum has no salary kind yet (open PO question), so it is never derived.
+ */
+function payForm(salaryKind: string): 'TIME' | 'PIECE' | 'OTHER' {
+  if (salaryKind === 'PIECE') return 'PIECE';
+  return salaryKind === 'MONTHLY' || salaryKind === 'DAILY' || salaryKind === 'HOURLY' ? 'TIME' : 'OTHER';
+}
 
 /** Electronic labour book of a legal entity as of a date (US-PPL-068): masked on screen, Excel export, entry PDF. */
 export function LabourBookPage() {
   const { t } = useTranslation();
   const { t: tr } = useTranslation('people-reports');
+  const codes = useReportCodeLabels();
   const fb = useFeedback();
   const [legalEntityId, setLegalEntityId] = useLegalEntityChoice();
   const [asOf, setAsOf] = useState<Dayjs | null>(null);
@@ -106,7 +116,7 @@ export function LabourBookPage() {
                 ),
               },
               { title: tr('common.fullName'), dataIndex: 'fullName' },
-              { title: tr('labourBook.gender'), dataIndex: 'genderCode' },
+              { title: tr('labourBook.gender'), dataIndex: 'genderCode', render: (c: string | null) => <CodeLabel list="GENDER" code={c} /> },
               {
                 title: tr('labourBook.birthDate'),
                 dataIndex: 'birthDate',
@@ -125,7 +135,7 @@ export function LabourBookPage() {
               {
                 title: tr('labourBook.contract'),
                 key: 'contract',
-                render: (_, e) => [e.contractTypeCode, e.contractNo].filter(Boolean).join(' · ') || '—',
+                render: (_, e) => [e.contractTypeCode ? codes.contractType(e.contractTypeCode) : null, e.contractNo].filter(Boolean).join(' · ') || '—',
               },
               {
                 title: tr('labourBook.contractPeriod'),
@@ -145,6 +155,27 @@ export function LabourBookPage() {
                     : '—',
               },
               {
+                title: tr('labourBook.payForm'),
+                key: 'payForm',
+                render: (_, e) => (e.salary?.salaryKind ? tr(`labourBook.payForms.${payForm(e.salary.salaryKind)}`) : '—'),
+              },
+              {
+                title: tr('labourBook.salaryHistory'),
+                key: 'salaryHistory',
+                render: (_, e) =>
+                  e.salaryHistory && e.salaryHistory.length > 0 ? (
+                    <div style={{ whiteSpace: 'nowrap' }}>
+                      {e.salaryHistory.map((s, i) => (
+                        <div key={i}>
+                          {formatDate(s.validFrom)}: {s.baseAmount != null ? formatMoney(s.baseAmount, s.currencyCode ?? 'VND') : '—'}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    '—'
+                  ),
+              },
+              {
                 title: tr('labourBook.si'),
                 dataIndex: 'siParticipating',
                 render: (v: boolean) => (v ? t('common.yes') : t('common.no')),
@@ -159,7 +190,7 @@ export function LabourBookPage() {
                 dataIndex: 'terminationDate',
                 render: (v: string | null) => formatDate(v),
               },
-              { title: tr('labourBook.separationType'), dataIndex: 'separationType' },
+              { title: tr('labourBook.separationType'), dataIndex: 'separationType', render: (c: string | null) => (c ? codes.separationType(c) : '—') },
               {
                 title: t('field.actions'),
                 key: 'actions',

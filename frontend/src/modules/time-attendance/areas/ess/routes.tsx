@@ -7,6 +7,8 @@ import { MySchedulePage } from './MySchedulePage';
 import { MyLeavePage } from './MyLeavePage';
 import { MyOvertimePage } from './MyOvertimePage';
 import { MyRequestsPage } from './MyRequestsPage';
+import { MyCorrectionsPage } from './MyCorrectionsPage';
+import { MyOvertimeRequestsPage } from './MyOvertimeRequestsPage';
 
 /**
  * T&A self-service pages (BR-ATT-080), in the admin shell until the ESS shell exists. The employee is always the
@@ -43,4 +45,27 @@ export const myRequestsRoute = createRoute({
   component: MyRequestsPage,
 });
 
-export const essRoutes = [myTimesheetRoute, myScheduleRoute, myLeaveRoute, myOvertimeRoute, myRequestsRoute];
+/** My correction requests and a new one (BR-ATT-036, BRD review Q5). */
+export const myCorrectionsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/attendance/me/corrections',
+  beforeLoad: requirePermission(P.ESS_VIEW),
+  component: MyCorrectionsPage,
+});
+/** My overtime requests: register, consent, decline (BR-ATT-040, BRD review Q5). */
+export const myOvertimeRequestsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/attendance/me/overtime-requests',
+  beforeLoad: requirePermission(P.ESS_VIEW),
+  component: MyOvertimeRequestsPage,
+});
+
+export const essRoutes = [
+  myTimesheetRoute,
+  myScheduleRoute,
+  myLeaveRoute,
+  myOvertimeRoute,
+  myRequestsRoute,
+  myCorrectionsRoute,
+  myOvertimeRequestsRoute,
+];

@@ -4,7 +4,7 @@ import { Alert, Button, Card, Checkbox, DatePicker, Empty, Form, Input, Modal, S
 import { ImportOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { PermissionGate } from '@/shared/auth';
-import { DataTable, DescriptionList, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
+import { DataTable, DescriptionList, EmployeeName, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
 import { formatDate, formatDateTime, formatMoney } from '@/shared/format';
 import { LegalEntitySelect, useStatutoryChoice } from '../../common';
 import { PayrollPermissions as P } from '../../permissions';
@@ -166,7 +166,7 @@ function IssuesTable({ employees }: { employees: EmployeeIssues[] }) {
       size="small"
       locale={{ emptyText: t('opening.noIssues') }}
       columns={[
-        { title: t('field.employeeNo'), dataIndex: 'employeeNo', render: (n?: string | null, e?: EmployeeIssues) => n ?? e?.employmentId.slice(-8) },
+        { title: t('field.employeeNo'), dataIndex: 'employeeNo', render: (n?: string | null, e?: EmployeeIssues) => n ?? <EmployeeName id={e?.employmentId} /> },
         { title: t('field.fullName'), dataIndex: 'fullName' },
         {
           title: t('field.issues'),
@@ -237,6 +237,9 @@ function ComparisonTab({ legalEntityId }: { legalEntityId: string }) {
   const q = useComparisonElements(legalEntityId);
   const v = q.data;
   const unknown = new Set(v?.unknownTargets ?? []);
+  // run totals read "TOTAL.NET – Thực lĩnh"; component codes stay as they are (code – name is the catalogue's own)
+  const elementLabel = (e: string) =>
+    e.startsWith('TOTAL.') ? `${e} – ${t(`comparison.total.${e.slice('TOTAL.'.length)}`, { defaultValue: e })}` : e;
   const rows = Object.entries(v?.mapping ?? {})
     .map(([column, element]) => ({ column, element }))
     .sort((a, b) => a.column.localeCompare(b.column));
@@ -260,7 +263,7 @@ function ComparisonTab({ legalEntityId }: { legalEntityId: string }) {
             dataIndex: 'element',
             render: (e: string) => (
               <Space>
-                <code>{e}</code>
+                <code>{elementLabel(e)}</code>
                 {unknown.has(e) ? <Tag color="red">{t('comparison.unknownTag')}</Tag> : null}
               </Space>
             ),
@@ -271,7 +274,7 @@ function ComparisonTab({ legalEntityId }: { legalEntityId: string }) {
         <Card size="small" title={t('comparison.elements', { count: v.elements.length })}>
           <Space size={[4, 4]} wrap>
             {v.elements.map((e) => (
-              <Tag key={e}>{e}</Tag>
+              <Tag key={e}>{elementLabel(e)}</Tag>
             ))}
           </Space>
         </Card>

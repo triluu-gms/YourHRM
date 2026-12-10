@@ -2,9 +2,11 @@ package vn.yourhrm.payroll.internal.domain.run;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import vn.yourhrm.payroll.internal.domain.calc.CalcInput.SalaryTerms;
 import vn.yourhrm.payroll.internal.domain.calc.CalcResult;
 
 /**
@@ -32,6 +34,8 @@ public final class RunChecks {
     public static final String LEAVER_PAID = "LEAVER_PAID";
     public static final String INSURANCE_DECISION_MISSING = "INSURANCE_DECISION_MISSING";
     public static final String CALCULATION_ERROR = "CALCULATION_ERROR";
+    /** BR-PAY-022/024, BR-PPL-051 (decision PPL-Q1): a probation % is paid after the employee's probation ended. */
+    public static final String PROBATION_PAY_AFTER_END = "PROBATION_PAY_AFTER_END";
     // run level
     public static final String ATTENDANCE_NOT_CLOSED = "ATTENDANCE_NOT_CLOSED";
     public static final String ATTENDANCE_STALE = "ATTENDANCE_STALE";
@@ -43,6 +47,7 @@ public final class RunChecks {
             Map.entry(VARIANCE_ABOVE_THRESHOLD, WARN), Map.entry(BANK_MISSING, WARN),
             Map.entry(TAX_CODE_INVALID, WARN), Map.entry(SI_NUMBER_MISSING, WARN), Map.entry(LEAVER_PAID, WARN),
             Map.entry(INSURANCE_DECISION_MISSING, WARN), Map.entry(CALCULATION_ERROR, BLOCK),
+            Map.entry(PROBATION_PAY_AFTER_END, WARN),
             Map.entry(ATTENDANCE_NOT_CLOSED, BLOCK), Map.entry(ATTENDANCE_STALE, BLOCK),
             Map.entry(INPUTS_CHANGED, BLOCK), Map.entry(POPULATION_DIFFERENCE, WARN));
 
@@ -60,9 +65,53 @@ public final class RunChecks {
         public static final Thresholds DEFAULT = new Thresholds(BigDecimal.ZERO, new BigDecimal("30"));
     }
 
-    /** What the employee-level checks need besides the result. */
+    /**
+     * What the employee-level checks need besides the result. {@code probationPayAfterEnd}: the last probation day
+     * when a salary version with a probation % is in force in the period after it (see {@link #probationPayAfterEnd}),
+     * else null.
+     */
     public record EmployeeFacts(boolean bankKnown, String taxCodeProblem, boolean siNumberKnown, boolean insured,
-            boolean leftBeforePeriod, boolean insuranceDecisionKnown, BigDecimal previousNet, boolean regular) {
+            boolean leftBeforePeriod, boolean insuranceDecisionKnown, BigDecimal previousNet, boolean regular,
+            LocalDate probationPayAfterEnd) {
+
+        public EmployeeFacts(boolean bankKnown, String taxCodeProblem, boolean siNumberKnown, boolean insured,
+                boolean leftBeforePeriod, boolean insuranceDecisionKnown, BigDecimal previousNet, boolean regular) {
+            this(bankKnown, taxCodeProblem, siNumberKnown, insured, leftBeforePeriod, insuranceDecisionKnown,
+                    previousNet, regular, null);
+        }
+    }
+
+    /**
+     * BR-PAY-022/024 (decision PPL-Q1): whether a salary version with a probation % is in force on a day of
+     * {@code [from, to]} after {@code probationEnd} (the last probation day, from People's contract). People normally
+     * starts a 100 % version the day after; this catches a version it could not split (or one corrected by hand).
+     * Nothing to check without a known probation end.
+     */
+    public static boolean probationPayAfterEnd(List<SalaryTerms> salaries, LocalDate probationEnd, LocalDate from,
+            LocalDate to) {
+        if (probationEnd == null || salaries == null) {
+            return false;
+        }
+        LocalDate firstFull = probationEnd.plusDays(1);
+        for (SalaryTerms s : salaries) {
+            if (s.probationPct() == null || s.probationPct().compareTo(BigDecimal.valueOf(100)) >= 0) {
+                continue;
+            }
+            LocalDate start = max(max(s.validFrom(), firstFull), from);
+            LocalDate end = s.validTo() == null ? to : min(s.validTo().minusDays(1), to);
+            if (!start.isAfter(end)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static LocalDate max(LocalDate a, LocalDate b) {
+        return a == null ? b : a.isAfter(b) ? a : b;
+    }
+
+    private static LocalDate min(LocalDate a, LocalDate b) {
+        return a.isBefore(b) ? a : b;
     }
 
     private RunChecks() {
@@ -123,6 +172,10 @@ public final class RunChecks {
         }
         if (!f.insuranceDecisionKnown() && f.regular()) {
             add(out, INSURANCE_DECISION_MISSING, WARN, "No insurance participation decision is known", levels);
+        }
+        if (f.probationPayAfterEnd() != null) {
+            add(out, PROBATION_PAY_AFTER_END, WARN, "A probation pay % is still applied after the probation ended on "
+                    + f.probationPayAfterEnd() + "; check the salary record in People", levels);
         }
         return out;
     }

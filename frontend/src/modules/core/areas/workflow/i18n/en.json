@@ -48,7 +48,15 @@
     "forwardTo": "Forward to",
     "forwardToRequired": "Pick the user to forward to",
     "done": "Task processed",
-    "submit": "Execute"
+    "submit": "Execute",
+    "COMPLETE": "Complete",
+    "SKIP": "Skip step",
+    "ATTACH": "Attach",
+    "DELEGATE": "Delegate",
+    "REMIND": "Remind",
+    "AUTO_APPROVE": "Auto-approve",
+    "AUTO_REJECT": "Auto-reject",
+    "RERESOLVE": "Re-resolve approvers"
   },
   "reassign": {
     "title": "Reassign task",
@@ -124,7 +132,10 @@
     "cancelled": "Request cancelled",
     "actionTitle": "{action}",
     "pending": "Pending",
-    "notFound": "Request not found or not visible to you"
+    "notFound": "Request not found or not visible to you",
+    "trailDefinition": "Using definition {code}",
+    "trailOutcome": "Outcome: {outcome}",
+    "printTrail": "Print approval trail"
   },
   "subjectType": {
     "att": {
@@ -165,7 +176,8 @@
     "retryConfirm": "Retry this callback?",
     "reassignAll": "Reassign a user's tasks",
     "noCallbacks": "No open callbacks",
-    "open": "Open"
+    "open": "Open",
+    "openInstance": "Open request"
   },
   "definitions": {
     "title": "Workflow definitions",
@@ -270,7 +282,19 @@
     "ACKED": "Acknowledged",
     "SKIPPED": "Skipped",
     "FORWARDED": "Forwarded",
-    "REASSIGNED": "Reassigned"
+    "REASSIGNED": "Reassigned",
+    "RESOLVER": "By rule",
+    "FALLBACK": "Fallback approver",
+    "SKIP": "Skipped",
+    "PENDING": "Pending",
+    "APPROVED": "Approved",
+    "REJECTED": "Rejected",
+    "CANCELLED": "Cancelled",
+    "COMPLETED": "Completed",
+    "EXPIRED": "Expired",
+    "DELEGATION": "Delegation",
+    "MANUAL": "Manually assigned",
+    "ESCALATION": "Escalation"
   },
   "common": {
     "noName": "(unnamed)",
@@ -346,7 +370,12 @@
     "subjectLabel": "Subject",
     "payGroupName": "Pay group name",
     "legalEntityCode": "Legal entity",
-    "periodLabel": "Period"
+    "periodLabel": "Period",
+    "actionCode": "Action",
+    "basis": "Basis",
+    "channel": "Channel",
+    "legalGroundCode": "Legal ground",
+    "correctionType": "Correction type"
   },
   "summaryValue": {
     "runType": {
@@ -357,6 +386,170 @@
       "FINAL_SETTLEMENT": "Final settlement",
       "PIT_FINALISATION": "PIT finalisation",
       "SIMULATION": "Simulation"
+    },
+    "hireType": {
+      "NEW": "New hire",
+      "REHIRE": "Rehire",
+      "CONCURRENT": "Concurrent employment",
+      "TRANSFER_IN": "Transfer from another legal entity"
+    },
+    "contractTypeCode": {
+      "INDEFINITE": "Indefinite term",
+      "DEFINITE": "Fixed term",
+      "PROBATION": "Probation contract",
+      "SEASONAL": "Seasonal",
+      "SERVICE": "Service contract",
+      "APPRENTICE": "Apprenticeship"
+    },
+    "workerCategoryCode": {
+      "EMPLOYEE": "Employee",
+      "EXPAT": "Foreign worker",
+      "APPRENTICE": "Apprentice",
+      "COLLABORATOR": "Collaborator"
+    },
+    "basis": {
+      "DAYS_183": "Present 183 days or more",
+      "PERMANENT_RESIDENCE": "Permanent residence",
+      "RENTED_HOUSE": "Rented housing 183 days or more",
+      "NOT_MET": "Residency test not met"
+    },
+    "status": {
+      "RESIDENT": "Resident",
+      "NON_RESIDENT": "Non-resident"
+    },
+    "action": {
+      "REGISTER": "Register",
+      "END": "End",
+      "CHANGE": "Change"
+    },
+    "actionCode": {
+      "INCREASE": "Increase",
+      "DECREASE": "Decrease",
+      "ADJUSTMENT": "Adjustment",
+      "PROMOTION": "Promotion"
+    },
+    "reasonCode": {
+      "EMPLOYEE_REGISTRATION": "Registered by the employee",
+      "PROMOTION": "Promotion",
+      "TRANSFER": "Transfer",
+      "TEMPORARY_TRANSFER": "Temporary transfer",
+      "CHILD_UNDER_AGE": "Child under 18",
+      "CHILD_STUDENT": "Child in education",
+      "CHILD_DISABLED": "Disabled child",
+      "SPOUSE": "Spouse",
+      "PARENT": "Parent",
+      "OTHER_SUPPORTED": "Other person supported",
+      "CORRECTION": "Correction",
+      "CONCURRENT_HIRE": "Default when a second employment starts",
+      "PRIMARY_ENDED": "Primary ended, the remaining employment takes over",
+      "FIRST_EMPLOYMENT": "First employment"
+    },
+    "relationshipCode": {
+      "CHILD": "Child",
+      "FATHER": "Father",
+      "MOTHER": "Mother",
+      "SPOUSE": "Spouse",
+      "SIBLING": "Sibling"
+    },
+    "channel": {
+      "HR": "Entered by HR",
+      "ESS": "Submitted by the employee"
+    },
+    "splitType": {
+      "REMAINDER": "Remainder (default account)",
+      "PERCENT": "Percentage",
+      "FIXED": "Fixed amount"
+    },
+    "legalGroundCode": {
+      "EMPLOYEE_RESIGNATION": "Resignation by the employee",
+      "MUTUAL_AGREEMENT": "Mutual agreement"
+    },
+    "startPart": {
+      "FULL": "Full day",
+      "AM": "Morning",
+      "PM": "Afternoon"
+    },
+    "endPart": {
+      "FULL": "Full day",
+      "AM": "Morning",
+      "PM": "Afternoon"
+    },
+    "leaveCategory": {
+      "ANNUAL": "Annual leave",
+      "SICK": "Sick leave (SI)",
+      "PERSONAL_PAID": "Paid personal leave",
+      "PERSONAL_UNPAID": "Unpaid personal leave",
+      "MATERNITY": "Maternity (SI)",
+      "CHILD_SICK": "Child sickness (SI)",
+      "WORK_ACCIDENT": "Work accident leave",
+      "TOIL": "Time off in lieu"
+    },
+    "correctionType": {
+      "MISSING_PUNCH": "Missing punch",
+      "WRONG_PUNCH": "Wrong punch",
+      "CODE_CHANGE": "Attendance code change"
+    },
+    "loanType": {
+      "SALARY_ADVANCE": "Salary advance",
+      "LOAN": "Loan"
     }
+  },
+  "channel": {
+    "WEB": "Web",
+    "MOBILE": "Mobile app",
+    "EMAIL_LINK": "Email link",
+    "ZALO_LINK": "Zalo link",
+    "API": "Integration (API)",
+    "SYSTEM": "System"
+  },
+  "resolver": {
+    "LINE_MANAGER": "Line manager",
+    "MANAGER_N_UP": "Manager N levels up",
+    "ORG_UNIT_MANAGER": "Org unit manager",
+    "POSITION_HOLDER": "Position holder",
+    "ROLE_IN_SCOPE": "Role in scope",
+    "USER": "Named user",
+    "REQUESTER_PICK": "Picked by requester",
+    "REQUEST_FIELD": "From a request field",
+    "FUNCTIONAL_MANAGER": "Functional manager"
+  },
+  "reason": {
+    "managerOfUnit": "manager of the request's unit or nearest ancestor",
+    "noManager": "no manager above the org unit",
+    "fewerManagers": "fewer than {n} managers above",
+    "levelsUp": "{n} level(s) up",
+    "managerOfNamedUnit": "manager of the named unit",
+    "roleHolders": "holders of {role} covering the request",
+    "namedUser": "named user",
+    "pickedNobody": "the requester picked nobody",
+    "pickedNotInRole": "the picked user is not a {role} covering the request",
+    "pickedByRequester": "picked by the requester",
+    "fieldEmpty": "the approver field of the request is empty",
+    "fromField": "from a request field",
+    "notAvailable": "not available yet",
+    "nobodyFound": "nobody found",
+    "onlyExcluded": "only the requester / subject or inactive users",
+    "fallback": "fallback: {rule}",
+    "sameAsPrevious": "same approver as the previous step"
+  },
+  "fallback": {
+    "SKIP": "skip the step",
+    "ESCALATE_UP": "escalate to the next manager",
+    "LE_HR_ADMIN": "HR admins of the legal entity",
+    "FAIL": "stop the request"
+  },
+  "attachments": {
+    "label": "Attachments",
+    "add": "Attach file",
+    "hint": "Up to {max} files: PDF, Word, Excel, PNG/JPEG images or CSV, within the company's size limit. Files are virus-scanned before they can be opened.",
+    "remove": "Remove {name}",
+    "scanning": "Virus scan pending",
+    "open": "Open file (link valid for 15 minutes)",
+    "notReady": "Not available yet: the file is being virus-scanned or the scan failed"
+  },
+  "errors": {
+    "not-a-participant": "Only the requester and the approvers of the request can attach files.",
+    "too-many-attachments": "An action can cite at most 10 distinct files.",
+    "unknown-document": "The attachment does not belong to this request. Upload the file again."
   }
 }

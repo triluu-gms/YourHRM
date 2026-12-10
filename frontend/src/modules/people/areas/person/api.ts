@@ -24,6 +24,7 @@ export const CodeLists = {
   VOCATIONAL_SKILL_LEVEL: 'VOCATIONAL_SKILL_LEVEL',
   GENERAL_EDUCATION: 'GENERAL_EDUCATION',
   VISA_TYPE: 'VISA_TYPE',
+  HI_FACILITY: 'HI_FACILITY',
 } as const;
 
 /** `PersonController.PersonDataRequest` (PUT semantics: every field is replaced). */

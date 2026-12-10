@@ -8,7 +8,6 @@ import type { SupportEventView, SupportSessionView } from './api';
 import { useSupportEvents, useSupportSessions } from './queries';
 import './i18n';
 
-const shortId = (id: string | null | undefined) => (id ? `${id.slice(0, 8)}…` : '—');
 
 /** Operator support sessions in this tenant and what was done in each (BR-CORE-041, US-CORE-042). Read-only. */
 export function SupportSessionsPage() {
@@ -17,6 +16,12 @@ export function SupportSessionsPage() {
   const [selected, setSelected] = useState<UUID | null>(null);
   const sessions = useSupportSessions();
   const events = useSupportEvents(selected);
+  // operators are told apart by their order of first appearance: the tenant API carries no operator name, never show its id
+  const operatorNo = new Map<string, number>();
+  [...(sessions.data ?? [])]
+    .sort((a, b) => (a.firstSeen < b.firstSeen ? -1 : 1))
+    .forEach((s) => s.operatorId && !operatorNo.has(s.operatorId) && operatorNo.set(s.operatorId, operatorNo.size + 1));
+  const selectedSession = sessions.data?.find((s) => s.supportGrantId === selected);
 
   return (
     <div>
@@ -30,18 +35,9 @@ export function SupportSessionsPage() {
         locale={{ emptyText: ta('support.empty') }}
         columns={[
           {
-            title: ta('support.grantId'),
-            dataIndex: 'supportGrantId',
-            render: (id: string) => (
-              <Typography.Text code copyable={{ text: id }}>
-                {shortId(id)}
-              </Typography.Text>
-            ),
-          },
-          {
             title: ta('support.operator'),
             dataIndex: 'operatorId',
-            render: (id: string | null) => (id ? <Typography.Text code copyable={{ text: id }}>{shortId(id)}</Typography.Text> : '—'),
+            render: (id: string | null) => (id ? ta('support.operatorN', { n: operatorNo.get(id) }) : '—'),
           },
           { title: ta('support.firstSeen'), dataIndex: 'firstSeen', render: (v: string) => formatDateTime(v) },
           { title: ta('support.lastSeen'), dataIndex: 'lastSeen', render: (v: string) => formatDateTime(v) },
@@ -68,7 +64,7 @@ export function SupportSessionsPage() {
       <Drawer
         open={selected !== null}
         onClose={() => setSelected(null)}
-        title={ta('support.eventsTitle', { id: shortId(selected) })}
+        title={ta('support.eventsTitle', { id: selectedSession ? formatDateTime(selectedSession.firstSeen) : '' })}
         width={800}
         destroyOnHidden
       >
@@ -85,7 +81,7 @@ export function SupportSessionsPage() {
             {
               title: ta('support.object'),
               key: 'object',
-              render: (_, e) => (e.objectType ? `${e.objectType}${e.objectId ? ` ${shortId(e.objectId)}` : ''}` : '—'),
+              render: (_, e) => e.objectType ?? '—',
             },
             {
               title: ta('support.details'),

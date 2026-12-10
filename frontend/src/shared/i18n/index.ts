@@ -70,10 +70,10 @@ void i18n
     returnNull: false,
   });
 
-/** Modules register their namespaces lazily (`addResourceBundle` is idempotent). */
+/** Modules register their namespaces lazily. Re-registering merges (deep, overwrite), so a hot-reloaded JSON takes effect. */
 export function registerNamespace(ns: string, bundles: Record<UiLanguage, Record<string, unknown>>) {
   for (const lang of SUPPORTED_LANGUAGES) {
-    if (!i18n.hasResourceBundle(lang, ns)) i18n.addResourceBundle(lang, ns, bundles[lang], true, true);
+    i18n.addResourceBundle(lang, ns, bundles[lang], true, true);
   }
 }
 

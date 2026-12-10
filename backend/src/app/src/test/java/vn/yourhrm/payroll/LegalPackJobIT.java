@@ -73,6 +73,26 @@ class LegalPackJobIT extends IntegrationTest {
                         List.of(LocalDate.of(2026, 1, 1)))));
         assertThat(again.staleRuns()).isEmpty();
         assertThat(again.retroCandidates()).isEmpty();
+
+        // a tenant override set (version 1) changes values like a pack: runs calculated with override version 0
+        PayrollLegalPackJobs.OverrideSummary o = TenantContext.callWith(new TenantContext(tenant, null, null, "ovr",
+                null), () -> jobs.onOverridesActivated(new PayrollLegalPackJobs.OverridesActivated(1,
+                        Set.of("PIT.BRACKETS"), LocalDate.of(2027, 1, 1), true, Set.of())));
+        assertThat(o.staleRuns()).extracting(AffectedRun::runId).containsExactly(feb);
+        assertThat(o.retroCandidates()).extracting(AffectedRun::runId).containsExactly(jan);
+        assertThat(TenantContext.callWith(new TenantContext(tenant, null, null, "ovr", null),
+                () -> jobs.onOverridesActivated(new PayrollLegalPackJobs.OverridesActivated(1,
+                        Set.of("LEAVE.ANNUAL_DAYS"), null, true, Set.of()))).relevantKeys()).isEmpty();
+        // a legal-entity override of ANOTHER legal entity leaves this one's runs alone
+        PayrollLegalPackJobs.OverrideSummary other = TenantContext.callWith(new TenantContext(tenant, null, null,
+                "ovr", null), () -> jobs.onOverridesActivated(new PayrollLegalPackJobs.OverridesActivated(2,
+                        Set.of("PIT.BRACKETS"), LocalDate.of(2027, 1, 1), false, Set.of(UUID.randomUUID()))));
+        assertThat(other.staleRuns()).isEmpty();
+        assertThat(other.retroCandidates()).isEmpty();
+        PayrollLegalPackJobs.OverrideSummary mine = TenantContext.callWith(new TenantContext(tenant, null, null,
+                "ovr", null), () -> jobs.onOverridesActivated(new PayrollLegalPackJobs.OverridesActivated(2,
+                        Set.of("PIT.BRACKETS"), LocalDate.of(2027, 1, 1), false, Set.of(le))));
+        assertThat(mine.retroCandidates()).extracting(AffectedRun::runId).containsExactly(jan);
     }
 
     UUID period(UUID tenant, UUID group, int year, int month) {

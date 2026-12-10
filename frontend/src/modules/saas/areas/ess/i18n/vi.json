@@ -1,0 +1,146 @@
+{
+  "account": {
+    "title": "Tài khoản và bảo mật",
+    "subtitle": "Mật khẩu, xác thực hai bước, ngôn ngữ và các thiết bị đang đăng nhập",
+    "viewProfile": "Vai trò và quyền của tôi",
+    "viewPrivacy": "Quyền riêng tư của tôi",
+    "signedInAs": "Đăng nhập với tên {login}",
+    "identityHint": "Tài khoản của bạn thuộc {tenant}. Họ tên, e-mail và vai trò do bộ phận nhân sự quản lý; mở \"Vai trò và quyền của tôi\" để xem.",
+    "password": {
+      "title": "Mật khẩu",
+      "hint": "Mật khẩu được đổi trên trang đăng nhập bảo mật, không bao giờ trên màn hình này. Bạn sẽ quay lại đây sau khi đổi xong.",
+      "change": "Đổi mật khẩu"
+    },
+    "mfa": {
+      "title": "Xác thực hai bước (MFA)",
+      "hint": "Ngoài mật khẩu, khi đăng nhập có thể cần thêm một bước xác thực. Các phương thức được hỗ trợ:",
+      "methodTotp": "Ứng dụng xác thực trên điện thoại (mã 6 chữ số)",
+      "methodEmail": "Mã dùng một lần gửi tới e-mail của bạn",
+      "statusAtSignIn": "Việc bạn có bắt buộc xác thực hai bước hay không phụ thuộc vào vai trò và chính sách của công ty. Nếu bắt buộc mà chưa thiết lập, bạn sẽ được yêu cầu thiết lập ở lần đăng nhập tiếp theo.",
+      "configure": "Thiết lập hoặc thay ứng dụng xác thực",
+      "enrolled": "Đã cài ứng dụng xác thực",
+      "notEnrolled": "Chưa cài ứng dụng xác thực",
+      "required": "Bắt buộc với bạn",
+      "optional": "Không bắt buộc với bạn",
+      "emailOtp": "Bạn đăng nhập bằng mã dùng một lần gửi tới e-mail cá nhân."
+    },
+    "language": {
+      "title": "Ngôn ngữ",
+      "hint": "Ngôn ngữ của mọi màn hình và của e-mail bạn nhận được. Lựa chọn được lưu vào tài khoản.",
+      "saved": "Đã lưu ngôn ngữ"
+    },
+    "sessions": {
+      "title": "Thiết bị đang đăng nhập",
+      "hint": "Nếu bạn đã đăng nhập trên thiết bị dùng chung hoặc bị mất, hãy kết thúc mọi phiên. Bạn cũng sẽ bị đăng xuất tại đây và phải đăng nhập lại.",
+      "logoutEverywhere": "Đăng xuất khỏi mọi thiết bị",
+      "confirm": "Đăng xuất trên mọi thiết bị, kể cả thiết bị này?",
+      "ended": "{count, plural, =0 {Không có phiên nào khác đang mở} other {Đã kết thúc # phiên}}",
+      "device": "Ứng dụng",
+      "ip": "Địa chỉ",
+      "started": "Đăng nhập lúc",
+      "lastAccess": "Hoạt động gần nhất",
+      "thisDevice": "Thiết bị này",
+      "end": "Kết thúc",
+      "endConfirm": "Kết thúc phiên này? Thiết bị đó sẽ phải đăng nhập lại.",
+      "endedOne": "Đã kết thúc phiên",
+      "none": "Không có phiên nào đang mở."
+    }
+  },
+  "privacy": {
+    "title": "Quyền riêng tư của tôi",
+    "subtitle": "Sự đồng ý và các yêu cầu của bạn về dữ liệu cá nhân",
+    "consents": {
+      "title": "Sự đồng ý",
+      "empty": "Không có nội dung nào cần bạn đồng ý.",
+      "state": {
+        "GIVEN": "Đã đồng ý",
+        "WITHDRAWN": "Đã rút lại",
+        "NONE": "Chưa đồng ý"
+      },
+      "reconsent": "Thông báo đã thay đổi: cần đồng ý lại",
+      "noticeVersion": "Thông báo phiên bản {version}, hiệu lực từ {date}",
+      "readMore": "Xem thêm",
+      "noNotice": "Chưa có thông báo nào được công bố cho mục đích này nên hiện chưa thể đồng ý.",
+      "givenOn": "Đã đồng ý ngày {date} (thông báo phiên bản {version})",
+      "withdrawnOn": "Đã rút lại sự đồng ý ngày {date}",
+      "give": "Tôi đồng ý (phiên bản {version})",
+      "given": "Đã ghi nhận sự đồng ý",
+      "withdraw": "Rút lại sự đồng ý",
+      "withdrawConfirm": "Rút lại sự đồng ý này? Việc xử lý dựa trên sự đồng ý sẽ dừng từ bây giờ.",
+      "withdrawn": "Đã rút lại sự đồng ý"
+    },
+    "requests": {
+      "title": "Yêu cầu về dữ liệu của tôi",
+      "hint": "Yêu cầu bản sao dữ liệu, chỉnh sửa, xóa hoặc hạn chế xử lý. Người phụ trách bảo vệ dữ liệu sẽ trả lời trước hạn chót.",
+      "new": "Tạo yêu cầu",
+      "submit": "Gửi yêu cầu",
+      "empty": "Bạn chưa gửi yêu cầu nào.",
+      "typeLabel": "Bạn yêu cầu gì?",
+      "typePlaceholder": "Chọn loại yêu cầu",
+      "typeRequired": "Chọn loại yêu cầu",
+      "purpose": "Sự đồng ý cần rút lại",
+      "purposeRequired": "Chọn sự đồng ý",
+      "noConsents": "Bạn không có sự đồng ý nào để rút lại",
+      "description": "Chi tiết",
+      "descriptionRequired": "Mô tả nội dung bạn yêu cầu",
+      "deadlineHint": "Hạn chót được tính theo quy định pháp luật kể từ ngày nhận yêu cầu.",
+      "dates": "Nhận ngày {received} · hạn chót {due}",
+      "overdue": "Quá hạn",
+      "dueSoon": "Sắp đến hạn",
+      "rejectedBecause": "Bị từ chối: {note}",
+      "legalHolds": "{count, plural, other {# phần được giữ lại theo yêu cầu của pháp luật}}",
+      "download": "Tải dữ liệu của tôi",
+      "exportPreparing": "Dữ liệu của bạn đang được chuẩn bị.",
+      "type": {
+        "ACCESS": "Bản sao dữ liệu của tôi",
+        "PORTABILITY": "Dữ liệu của tôi ở định dạng chuyển được",
+        "RECTIFY": "Chỉnh sửa dữ liệu của tôi",
+        "ERASE": "Xóa dữ liệu của tôi",
+        "RESTRICT": "Hạn chế xử lý",
+        "OBJECT": "Phản đối xử lý",
+        "WITHDRAW_CONSENT": "Rút lại sự đồng ý"
+      },
+      "typeHelp": {
+        "ACCESS": "Bạn nhận một tệp nén chứa dữ liệu cá nhân mà công ty đang lưu về bạn.",
+        "PORTABILITY": "Bạn nhận dữ liệu của mình ở định dạng máy đọc được để chuyển đi nơi khác.",
+        "RECTIFY": "Nêu dữ liệu nào sai và giá trị đúng là gì.",
+        "ERASE": "Dữ liệu pháp luật yêu cầu công ty lưu giữ (hồ sơ lao động, thuế, bảo hiểm) được giữ đến hết thời hạn lưu trữ.",
+        "RESTRICT": "Công ty ngừng sử dụng dữ liệu, chỉ lưu trữ.",
+        "OBJECT": "Nêu việc xử lý nào bạn phản đối và lý do.",
+        "WITHDRAW_CONSENT": "Bạn cũng có thể rút lại trực tiếp ở mục Sự đồng ý phía trên."
+      },
+      "status": {
+        "RECEIVED": "Đã nhận",
+        "VERIFYING": "Chờ quyết định",
+        "APPROVED": "Đã duyệt",
+        "IN_PROGRESS": "Đang xử lý",
+        "COMPLETED": "Hoàn tất",
+        "REJECTED": "Bị từ chối"
+      }
+    }
+  },
+  "leaver": {
+    "request": {
+      "title": "Đăng nhập dành cho người đã nghỉ việc",
+      "hint": "Nhập e-mail cá nhân bạn đã cung cấp khi nghỉ việc. Trang đăng nhập sẽ gửi mã dùng một lần tới e-mail này.",
+      "email": "E-mail cá nhân",
+      "emailRequired": "Nhập e-mail cá nhân",
+      "emailInvalid": "Địa chỉ e-mail không hợp lệ",
+      "submit": "Tiếp tục",
+      "noEmail": "Không có e-mail cá nhân trong hồ sơ? Hãy liên hệ bộ phận nhân sự của công ty cũ để nhận phiếu lương và chứng từ khấu trừ thuế TNCN.",
+      "employeeLogin": "Đang là nhân viên? Đăng nhập tại đây"
+    },
+    "error": {
+      "generic": "Hiện chưa thể đăng nhập. Vui lòng thử lại sau."
+    },
+    "home": {
+      "title": "Truy cập dành cho người đã nghỉ việc",
+      "subtitle": "Tài liệu của bạn tại {tenant}",
+      "payslips": "Phiếu lương của tôi",
+      "payslipsHint": "Xem và tải phiếu lương.",
+      "tax": "Chứng từ khấu trừ thuế TNCN",
+      "taxHint": "Chứng từ khấu trừ thuế thu nhập cá nhân của bạn.",
+      "limited": "Là người đã nghỉ việc, bạn chỉ xem được phiếu lương và chứng từ khấu trừ thuế TNCN. Quyền truy cập kết thúc khi hết thời hạn do công ty cũ thiết lập."
+    }
+  }
+}

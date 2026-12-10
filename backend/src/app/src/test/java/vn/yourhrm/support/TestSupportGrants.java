@@ -1,22 +1,21 @@
 package vn.yourhrm.support;
 
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import vn.yourhrm.shared.auth.api.spi.SupportGrants;
+import java.sql.Timestamp;
+import vn.yourhrm.shared.auth.api.spi.SupportGrants.Grant;
 
-/** Stand-in for the SaaS support-grant registry (tests only); grants are keyed by id, so tests never collide. */
-public class TestSupportGrants implements SupportGrants {
+/**
+ * Writes support grants straight into {@code saas.support_grant} (tests only), so Core's support-session gate reads
+ * them through the real SaaS registry ({@code SaasSupportGrants}).
+ */
+public class TestSupportGrants {
 
-    private static final Map<UUID, Grant> GRANTS = new ConcurrentHashMap<>();
-
-    public static void put(Grant grant) {
-        GRANTS.put(grant.id(), grant);
-    }
-
-    @Override
-    public Optional<Grant> find(UUID tenantId, UUID grantId) {
-        return Optional.ofNullable(GRANTS.get(grantId));
+    public static void put(Grant g) {
+        PostgresTestDatabase.admin().update("""
+                insert into saas.support_grant (tenant_id, id, operator_id, operator_display, ticket_ref, modules,
+                       access_mode, includes_sensitive, approved_by, valid_from, valid_to, status)
+                values (?, ?, ?, 'Test operator', ?, ?, ?, ?, ?, ?, ?, ?)""",
+                g.tenantId(), g.id(), g.operatorId(), g.ticketRef(), g.modules().toArray(String[]::new),
+                g.readWrite() ? "READ_WRITE" : "READ", g.includesSensitive(), g.approvedBy(),
+                Timestamp.from(g.validFrom()), Timestamp.from(g.validTo()), g.status());
     }
 }

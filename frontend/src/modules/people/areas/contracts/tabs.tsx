@@ -12,7 +12,7 @@ import type { ProfileTabProps } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
 import { contractsApi, type ContractView, type DecisionView } from './api';
 import { contractKeys, useContracts, useDecisions, useIssueDecision, useTermsMutation, useUpdateContract } from './queries';
-import { AreaStatusTag, ContractTypeLabel, DecisionDrawer, DocumentLinkButton, editTerms, followUpTerms, formatTerm, NS, TermsDrawer } from './components';
+import { AreaStatusTag, ContractTypeLabel, DecisionDrawer, DocumentLinkButton, editTerms, EditTermsNotice, followUpTerms, formatTerm, NS, TermsDrawer } from './components';
 import { SuspensionsTable } from './SuspensionsTable';
 
 /** Contracts of the employment (US-PPL-047/048): the one in force on the profile date, history, suspensions. */
@@ -128,6 +128,7 @@ function EditContractDrawer({ contract: c, onClose }: { contract: ContractView; 
       open
       title={t('contracts.editTitle', { no: c.contractNo ?? t('contracts.draftNo') })}
       initial={editTerms(c)}
+      notice={<EditTermsNotice contract={c} />}
       onClose={onClose}
       submit={(body) => update.mutateAsync({ version: c.version, body })}
       pending={update.isPending}

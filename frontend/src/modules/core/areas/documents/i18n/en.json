@@ -118,7 +118,7 @@
     "title": "Versions",
     "upload": "Upload version",
     "uploadTitle": "New template version",
-    "uploadHint": "A .html file renders to PDF/A with Vietnamese fonts. A .docx file is merged with poi-tl and can only be delivered as .docx for now.",
+    "uploadHint": "An .html file renders to PDF/A with Vietnamese fonts. A .docx file is merged with poi-tl and produces .docx, or PDF when the server has a conversion service.",
     "uploaded": "Version uploaded as a draft. Preview it, then publish it.",
     "published": "Version published.",
     "publishConfirm": "Publish this version?",
@@ -141,10 +141,13 @@
     "previewLabel": "Preview version {no}",
     "previewOpened": "The preview opened in a new tab.",
     "previewBlocked": "The browser blocked the preview tab; it was downloaded instead.",
+    "previewDownloaded": "The preview was downloaded.",
     "publish": "Publish",
     "publishLabel": "Publish version {no}",
     "none": "No version has been uploaded yet.",
-    "noFields": "This version uses no placeholders."
+    "noFields": "This version uses no placeholders.",
+    "docxFallback": "No DOCX-to-PDF converter is configured. PDF-output versions of DOCX templates produce DOCX for now; standard documents should use HTML templates.",
+    "previewDocx": "The preview was downloaded as DOCX (no PDF converter available)."
   },
   "fields": {
     "title": "Placeholders you can use",
@@ -153,7 +156,8 @@
     "fromCore": "Available in every template",
     "image": "Picture",
     "sample": "Preview value",
-    "copied": "Placeholder copied."
+    "copied": "Placeholder copied.",
+    "fromWorkflow": "Approval trail (when the document is linked to an approval request)"
   },
   "purpose": {
     "LABOUR_CONTRACT": "Labour contract",
@@ -188,12 +192,43 @@
     "no-published-template": "No version of this template is published for that date.",
     "no-template": "This company has no template with that code.",
     "template-not-numbered": "The template prints a document number but the template has no number series.",
-    "pdf-converter-unavailable": "Converting a DOCX template to PDF needs the document converter, which is not running. Publish a version with DOCX output.",
+    "pdf-converter-unavailable": "No DOCX-to-PDF converter is configured; documents are produced as DOCX.",
     "empty-file": "The file is empty.",
     "file-too-large": "The file is larger than allowed.",
     "media-type-not-allowed": "This file type is not accepted for the selected document type.",
     "file-type-mismatch": "The file's content or extension does not match its type.",
     "document-access-denied": "You have no access to the record this document belongs to.",
-    "document-not-ready": "The file is not usable yet: its malware scan is pending or failed."
+    "document-not-ready": "The file is not usable yet: its malware scan is pending or failed.",
+    "pdf-conversion-failed": "The PDF conversion service is not responding. Try again later or use a DOCX-output version.",
+    "invalid-letterhead-document": "Choose a letterhead / seal image of this legal entity whose virus scan is clean.",
+    "missing-workflow-instance": "The template prints the approval trail (wf.*) but the document is not linked to an approval request."
+  },
+  "retentionClass": {
+    "COMPANY_RECORDS": "Company records",
+    "EMPLOYEE_FILE": "Employee file",
+    "TAX_DECLARATION": "Tax declaration",
+    "STATUTORY_REPORT": "Statutory report",
+    "IMPORT_STAGING": "Import staging data",
+    "PAYROLL_RECORDS": "Payroll records",
+    "PAYROLL_RESULT": "Payroll result",
+    "RAW_PUNCH": "Raw punch data",
+    "CHECKIN_PHOTO": "Check-in photo",
+    "CANDIDATE": "Candidate file",
+    "EVIDENCE": "Evidence"
+  },
+  "letterhead": {
+    "title": "Letterhead and seal",
+    "hint": "PNG/JPEG images up to 2 MB, used by document templates through le.letterhead and le.seal. An image can be used once its virus scan is clean.",
+    "letterhead": "Letterhead",
+    "seal": "Seal",
+    "none": "Not assigned",
+    "upload": "Upload image",
+    "replace": "Replace image",
+    "remove": "Unassign",
+    "open": "View image",
+    "scanning": "Virus scan pending; the image is assigned once the scan is clean.",
+    "assigned": "Letterhead / seal updated.",
+    "sealRestricted": "The seal image is restricted data: every view is audited.",
+    "removeConfirm": "Unassign this image from the legal entity?"
   }
 }

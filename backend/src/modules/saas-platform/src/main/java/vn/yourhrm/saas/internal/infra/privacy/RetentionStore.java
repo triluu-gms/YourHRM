@@ -1,0 +1,47 @@
+package vn.yourhrm.saas.internal.infra.privacy;
+
+import java.util.List;
+import java.util.UUID;
+import org.springframework.stereotype.Repository;
+import vn.yourhrm.saas.internal.infra.SaasDb;
+
+/**
+ * The retention register ({@code saas.retention_policy}, US-SAAS-039) as a tenant sees it: the platform rows (sentinel
+ * tenant) and the tenant's own overrides; the tenant row wins per category. Read-only for tenants in Phase 1.
+ */
+@Repository
+public class RetentionStore {
+
+    /**
+     * @param retentionPeriod / legalFloor ISO-8601 periods (e.g. {@code P10Y}); legalFloor null = no statutory minimum
+     * @param global          true for the platform row (no tenant override)
+     */
+    public record PolicyRow(String dataCategory, String retentionPeriod, String legalFloor, String anchorEvent,
+            String action, boolean global) {
+    }
+
+    private final SaasDb db;
+
+    public RetentionStore(SaasDb db) {
+        this.db = db;
+    }
+
+    public List<PolicyRow> effective(UUID tenant) {
+        return db.jdbc().sql("""
+                        select distinct on (data_category) data_category, saas.retention_iso(retention_period),
+                               saas.retention_iso(legal_floor), anchor_event, action, tenant_id = sys.global_tenant_id()
+                          from saas.retention_policy
+                         where tenant_id in (:t, sys.global_tenant_id())
+                         order by data_category, (tenant_id = sys.global_tenant_id())""")
+                .param("t", tenant)
+                .query((rs, n) -> new PolicyRow(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                        rs.getString(5), rs.getBoolean(6)))
+                .list();
+    }
+
+    /** The tenant's display name (its own row of {@code saas.tenant}), for document headers. */
+    public String tenantName(UUID tenant) {
+        return db.jdbc().sql("select name from saas.tenant where id = :t").param("t", tenant).query(String.class)
+                .optional().orElse(tenant.toString());
+    }
+}

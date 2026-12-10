@@ -31,6 +31,19 @@ public class ImportLookups {
         }
     }
 
+    /** The kinds of work location (DDL {@code location_version_type_ck}); the value is the enum name. */
+    public static final String LOCATION_TYPE = "LOCATION_TYPE";
+
+    private static final List<Entry> LOCATION_TYPES = List.of(
+            new Entry("HEAD_OFFICE", List.of("Trụ sở chính", "Head office"), "HEAD_OFFICE"),
+            new Entry("BRANCH", List.of("Chi nhánh", "Branch"), "BRANCH"),
+            new Entry("REPRESENTATIVE_OFFICE", List.of("Văn phòng đại diện", "Representative office"),
+                    "REPRESENTATIVE_OFFICE"),
+            new Entry("FACTORY", List.of("Nhà máy", "Factory"), "FACTORY"),
+            new Entry("STORE", List.of("Cửa hàng", "Store"), "STORE"),
+            new Entry("CONSTRUCTION_SITE", List.of("Công trường", "Construction site"), "CONSTRUCTION_SITE"),
+            new Entry("REMOTE", List.of("Làm việc từ xa", "Remote"), "REMOTE"));
+
     private final JdbcClient jdbc;
 
     public ImportLookups(JdbcClient jdbc) {
@@ -49,6 +62,9 @@ public class ImportLookups {
                     .param("l", lookup.substring("CODE_LIST:".length())).param("d", d)
                     .query((rs, n) -> new Entry(rs.getString(1), names(rs.getString(2), rs.getString(3)), rs.getString(1)))
                     .list();
+        }
+        if (LOCATION_TYPE.equals(lookup)) {
+            return LOCATION_TYPES;
         }
         String sql = switch (lookup) {
             case "LEGAL_ENTITY" -> """
@@ -69,6 +85,12 @@ public class ImportLookups {
             case "ORG_UNIT_TYPE" -> """
                     select code, name_vi, name_en, id from core.org_unit_type
                      where tenant_id = :t and is_active and cast(:d as date) is not null order by sort_order, code""";
+            case "JOB_FAMILY" -> """
+                    select code, name_vi, name_en, id from core.job_family
+                     where tenant_id = :t and is_active and cast(:d as date) is not null order by code""";
+            case "GRADE_STRUCTURE" -> """
+                    select code, name, null, id from core.grade_structure
+                     where tenant_id = :t and cast(:d as date) is not null order by code""";
             default -> throw new IllegalArgumentException("Unknown lookup " + lookup);
         };
         return jdbc.sql(sql).param("t", t).param("d", d)

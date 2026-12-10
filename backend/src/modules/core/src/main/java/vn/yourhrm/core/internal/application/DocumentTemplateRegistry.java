@@ -37,11 +37,27 @@ public class DocumentTemplateRegistry {
             new MergeField("le.letterhead", "Tiêu đề thư", "Letterhead", null, true),
             new MergeField("le.seal", "Con dấu", "Seal", null, true));
 
+    /**
+     * The approval trail of the request behind the document (BR-CORE-061), filled when the generation names its
+     * workflow instance ({@link ApprovalTrailService#mergeValues}). {@code wf.trail} is a table in HTML templates and
+     * one line per action in DOCX.
+     */
+    public static final List<MergeField> WORKFLOW_FIELDS = List.of(
+            MergeField.text("wf.process_name", "Quy trình phê duyệt", "Approval process", "Nghỉ phép năm"),
+            MergeField.text("wf.requester", "Người đề nghị", "Requester", "Nguyễn Văn A"),
+            MergeField.text("wf.submitted_at", "Thời điểm gửi", "Submitted at", "02/01/2026 08:30"),
+            MergeField.text("wf.status", "Kết quả phê duyệt", "Approval outcome", "Đã phê duyệt"),
+            MergeField.text("wf.completed_at", "Thời điểm quyết định", "Decided at", "03/01/2026 09:15"),
+            MergeField.text("wf.final_approver", "Người phê duyệt cuối", "Final approver", "Trần Thị B"),
+            MergeField.text("wf.trail", "Vết phê duyệt", "Approval trail",
+                    "02/01/2026 08:30 – Nguyễn Văn A – Gửi đề nghị; 03/01/2026 09:15 – Trần Thị B – Phê duyệt"));
+
     private final Map<String, DocumentTemplateDefinition> definitions = new HashMap<>();
 
     public DocumentTemplateRegistry(List<DocumentTemplateCatalogue> catalogues, DocumentTypeRegistry types) {
         Set<String> coreKeys = new HashSet<>();
         CORE_FIELDS.forEach(f -> coreKeys.add(f.key()));
+        WORKFLOW_FIELDS.forEach(f -> coreKeys.add(f.key()));
         for (DocumentTemplateCatalogue c : catalogues) {
             for (DocumentTemplateDefinition d : c.templates()) {
                 if (!d.ownerModule().equals(c.module())) {
@@ -57,9 +73,9 @@ public class DocumentTemplateRegistry {
                 Set<String> keys = new HashSet<>();
                 for (MergeField f : d.mergeFields()) {
                     if (coreKeys.contains(f.key()) || f.key().startsWith("le.") || f.key().startsWith("doc.")
-                            || !keys.add(f.key())) {
+                            || f.key().startsWith("wf.") || !keys.add(f.key())) {
                         throw new IllegalStateException("Merge field " + f.key() + " of " + d.code()
-                                + " is duplicate or reserved (le.*, doc.*)");
+                                + " is duplicate or reserved (le.*, doc.*, wf.*)");
                     }
                 }
                 if (definitions.put(d.code(), d) != null) {
@@ -81,6 +97,7 @@ public class DocumentTemplateRegistry {
     public Map<String, MergeField> fields(DocumentTemplateDefinition d) {
         Map<String, MergeField> out = new HashMap<>();
         CORE_FIELDS.forEach(f -> out.put(f.key(), f));
+        WORKFLOW_FIELDS.forEach(f -> out.put(f.key(), f));
         d.mergeFields().forEach(f -> out.put(f.key(), f));
         return out;
     }

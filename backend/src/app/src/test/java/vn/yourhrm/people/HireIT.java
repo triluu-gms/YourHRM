@@ -76,6 +76,24 @@ class HireIT extends EmploymentTestSupport {
         hired = events(w.tenant(), "people.EmployeeHired");
         assertThat(hired).hasSize(2);
         assertThat((Boolean) JsonPath.read(hired.get(1), "$.preview")).isFalse();
+        // Q12 (ATT-005): the nationality in force travels with the hire (null here: not recorded)
+        assertThat(hired.get(1)).contains("\"nationalityCode\"");
+    }
+
+    @Test
+    void theHireEventCarriesTheNationalityForForeignWorkerHolidays() throws Exception {
+        World w = employmentWorld("hire-nationality");
+        // a CCCD holder is Vietnamese (a foreigner is hired on a passport, BR-PPL-001/020); the field travels the
+        // same way for any nationality
+        String person = """
+                "person":{"familyName":"Trần","givenName":"Ken","birthDate":"1990-05-01","nationalityCode":"VN",
+                          "nationalIdType":"CCCD","nationalId":"001090000109"}""";
+        UUID id = hireApproved(w, body(w, person, TODAY.minusDays(2)));
+        List<String> hired = events(w.tenant(), "people.EmployeeHired");
+        assertThat(hired).hasSize(1);
+        assertThat((String) JsonPath.read(hired.getFirst(), "$.nationalityCode")).isEqualTo("VN");
+        assertThat(ADMIN.queryForObject("select schema_version from hr.outbox_event where employment_id = ? "
+                + "and event_type = 'people.EmployeeHired'", Integer.class, id)).isEqualTo(2);
     }
 
     @Test

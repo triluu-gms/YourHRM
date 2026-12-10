@@ -76,6 +76,31 @@ class ResultLinesTest {
     }
 
     @Test
+    void hourlyLeaveSplitsTheDayBetweenItsPaidOrUnpaidCategoryAndTheWorkedOrAbsentRest() {
+        Map<String, CodeInfo> codes = new java.util.HashMap<>(CODES);
+        codes.put("V", new CodeInfo("ABSENCE", "UNPAID_DAYS", "ABSENT", false));
+        // 2h paid leave + worked rest; 2h unpaid leave + absent rest; 1h paid leave twice
+        List<DayFacts> days = List.of(
+                facts(0, "X", "0.75", "P", "0.25"), facts(1, "V", "0.75", "KL", "0.25"),
+                facts(2, "X", "0.875", "P", "0.125"), facts(3, "X", "0.875", "P", "0.125"));
+        Map<String, BigDecimal> t = totals(ResultLines.lines(days, codes, List.of(), null));
+        assertThat(t).containsEntry("WORKED_DAYS", new BigDecimal("2.50"))
+                .containsEntry("PAID_LEAVE_DAYS.ANNUAL", new BigDecimal("0.50"))
+                .containsEntry("UNPAID_DAYS.PERSONAL", new BigDecimal("0.25"))
+                .containsEntry("UNPAID_DAYS.ABSENT", new BigDecimal("0.75"))
+                .containsEntry("SI_NONWORK_DAYS", new BigDecimal("0.25"));
+    }
+
+    static DayFacts facts(int offset, String... codeQty) {
+        List<CodeQty> cs = new java.util.ArrayList<>();
+        for (int i = 0; i < codeQty.length; i += 2) {
+            cs.add(new CodeQty(codeQty[i], new BigDecimal(codeQty[i + 1])));
+        }
+        return new DayFacts(D1.plusDays(offset), true, KEY_A, LE, UNIT, null, null, cs, BigDecimal.ZERO, 0, 0,
+                List.of(), BigDecimal.ZERO, "DAY");
+    }
+
+    @Test
     void aTransferStartsANewSegmentWithItsOwnStandardDays() {
         List<DayFacts> days = List.of(day(0, KEY_A, "X", "1", 0), day(1, KEY_A, "X", "1", 0),
                 day(2, KEY_B, "X", "1", 0));

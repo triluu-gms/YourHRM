@@ -5,13 +5,16 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.MonthDay;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -30,6 +33,7 @@ import vn.yourhrm.shared.auth.api.ScopePredicate;
 import vn.yourhrm.shared.auth.api.ScopePredicate.SqlFragment;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.id.Ids;
+import vn.yourhrm.shared.common.legal.LegalParameters;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 import vn.yourhrm.shared.common.time.BusinessClock;
 
@@ -48,23 +52,29 @@ public class LegalEntityService {
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
     private static final Pattern PHONE = Pattern.compile("^[0-9+().\\s-]{6,20}$");
     private static final MonthDay TAX_YEAR_START = MonthDay.of(1, 1);
+    /** Legal pack key: the BHTNLĐ-BNN rates an employer may apply, in percent [verify-legal]. */
+    static final String OA_OD_ALLOWED_PCT = "INSURANCE.OA_OD_ALLOWED_PCT";
 
     private final JdbcClient jdbc;
     private final AuthorizationService authz;
     private final LegalEntityLimitPolicy limits;
     private final EffectiveDatedVersions versions;
     private final MinWageRegionService regions;
+    private final PayrollLockGuard payrollLocks;
+    private final ObjectProvider<LegalParameters> legalParameters;
     private final ApplicationEventPublisher events;
     private final BusinessClock clock;
 
     public LegalEntityService(JdbcClient jdbc, AuthorizationService authz, LegalEntityLimitPolicy limits,
-            EffectiveDatedVersions versions, MinWageRegionService regions, ApplicationEventPublisher events,
-            BusinessClock clock) {
+            EffectiveDatedVersions versions, MinWageRegionService regions, PayrollLockGuard payrollLocks,
+            ObjectProvider<LegalParameters> legalParameters, ApplicationEventPublisher events, BusinessClock clock) {
         this.jdbc = jdbc;
         this.authz = authz;
         this.limits = limits;
         this.versions = versions;
         this.regions = regions;
+        this.payrollLocks = payrollLocks;
+        this.legalParameters = legalParameters;
         this.events = events;
         this.clock = clock;
     }
@@ -79,7 +89,7 @@ public class LegalEntityService {
             String phone, String email, String adminUnitCode, String addressLine, String legalRepName,
             String legalRepTitle, Integer fiscalYearStartMonth, String taxAuthorityCode,
             PitDeclarationFrequency pitDeclarationFrequency, BigDecimal oaOdRate, String oaOdDecisionRef,
-            UUID oaOdDecisionDocId) {
+            UUID oaOdDecisionDocId, UUID legalRepSignatureDocId, UUID legalRepIdDocId) {
     }
 
     public record VersionView(UUID versionId, LocalDate validFrom, LocalDate validTo, String legalNameVi,
@@ -87,7 +97,7 @@ public class LegalEntityService {
             LocalDate businessRegDate, String businessRegIssuer, String phone, String email, String adminUnitCode,
             String addressLine, String legalRepName, String legalRepTitle, int fiscalYearStartMonth,
             String taxAuthorityCode, PitDeclarationFrequency pitDeclarationFrequency, BigDecimal oaOdRate,
-            String oaOdDecisionRef, UUID oaOdDecisionDocId) {
+            String oaOdDecisionRef, UUID oaOdDecisionDocId, UUID legalRepSignatureDocId, UUID legalRepIdDocId) {
     }
 
     /** The anchor plus the version in effect on the requested date (or the nearest one, see {@link #SELECT}). */
@@ -188,6 +198,7 @@ public class LegalEntityService {
                 "Legal entity " + id);
         Slot slot = versions.slotFor(EffectiveDatedVersions.LEGAL_ENTITY, tenant, id, effectiveFrom);
         Attributes valid = validate(tenant, id, effectiveFrom, a);
+        payrollLocks.requireUnlocked(id, effectiveFrom, statutoryChanges(tenant, slot.covering().id(), valid));
         String previousAdminUnit = jdbc.sql(
                         "select admin_unit_code from core.legal_entity_version where tenant_id = :t and id = :id")
                 .param("t", tenant).param("id", slot.covering().id()).query((rs, n) -> Optional.ofNullable(rs.getString(1))).single().orElse(null);
@@ -271,8 +282,7 @@ public class LegalEntityService {
                         "A BHTNLĐ-BNN decision is only recorded together with the reduced rate it grants");
             }
         } else {
-            // Sanity bound only (same as the DDL check). That the rate is one the legal pack allows [verify-legal]
-            // is checked once the Legal Parameter Service exists (TECH:lps).
+            // Sanity bound (same as the DDL check), the evidence, then the rates the legal pack allows [verify-legal]
             if (a.oaOdRate().signum() < 0 || a.oaOdRate().compareTo(new BigDecimal("0.05")) >= 0) {
                 throw ApiException.unprocessable("invalid-oa-od-rate", "BHTNLĐ-BNN rate must be in [0, 0.05)");
             }
@@ -287,13 +297,93 @@ public class LegalEntityService {
                 throw ApiException.unprocessable("unknown-document",
                         "Evidence document " + a.oaOdDecisionDocId() + " not found");
             }
+            checkOaOdRateAllowed(id, validFrom, a.oaOdRate());
         }
+        checkRepresentativeDocument(tenant, id, a.legalRepSignatureDocId(), CoreDocumentTypes.LE_REP_SIGNATURE);
+        checkRepresentativeDocument(tenant, id, a.legalRepIdDocId(), CoreDocumentTypes.LE_REP_ID_DOCUMENT);
         return new Attributes(a.legalNameVi(), a.legalNameEn(), a.shortName(), taxCode.value(), a.siUnitCode(),
                 a.businessRegNo(), a.businessRegDate(), a.businessRegIssuer(), a.phone(), a.email(),
                 a.adminUnitCode(), a.addressLine(), a.legalRepName(), a.legalRepTitle(),
                 a.fiscalYearStartMonth() == null ? 1 : a.fiscalYearStartMonth(), a.taxAuthorityCode(),
                 a.pitDeclarationFrequency() == null ? PitDeclarationFrequency.MONTHLY : a.pitDeclarationFrequency(),
-                a.oaOdRate(), a.oaOdDecisionRef(), a.oaOdDecisionDocId());
+                a.oaOdRate(), a.oaOdDecisionRef(), a.oaOdDecisionDocId(), a.legalRepSignatureDocId(),
+                a.legalRepIdDocId());
+    }
+
+    /**
+     * BR-CORE-002: a reduced BHTNLĐ-BNN rate must be one of the rates the legal pack allows on the version's start
+     * date ({@code INSURANCE.OA_OD_ALLOWED_PCT}, percent values, e.g. [0.5, 0.3]) [verify-legal]. Fails closed: without
+     * the Legal Parameter Service or the key, a reduced rate cannot be recorded.
+     */
+    private void checkOaOdRateAllowed(UUID legalEntityId, LocalDate validFrom, BigDecimal rate) {
+        LegalParameters lps = legalParameters.getIfAvailable();
+        Optional<LegalParameters.Value> allowed = lps == null ? Optional.empty()
+                : lps.value(OA_OD_ALLOWED_PCT, new LegalParameters.Scope(legalEntityId, null), validFrom);
+        if (allowed.isEmpty()) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "legal-parameters-unavailable",
+                    "The legal pack has no allowed BHTNLĐ-BNN rates (" + OA_OD_ALLOWED_PCT + ") for " + validFrom);
+        }
+        BigDecimal pct = rate.movePointRight(2);
+        List<BigDecimal> rates = allowed.get().asList().stream().map(o -> new BigDecimal(o.toString())).toList();
+        if (rates.stream().noneMatch(r -> r.compareTo(pct) == 0)) {
+            throw ApiException.unprocessable("oa-od-rate-not-allowed", "BHTNLĐ-BNN rate "
+                    + pct.stripTrailingZeros().toPlainString() + "% is not a rate the legal pack allows on " + validFrom,
+                    Map.of("allowedPct", rates.stream().map(r -> r.stripTrailingZeros().toPlainString()).toList(),
+                            "packVersion", allowed.get().packVersion()));
+        }
+    }
+
+    /** The representative's signature image / identity document: an active document of that type of this entity. */
+    private void checkRepresentativeDocument(UUID tenant, UUID legalEntityId, UUID documentId, String type) {
+        if (documentId == null) {
+            return;
+        }
+        boolean ok = jdbc.sql("""
+                        select exists (select 1 from core.document
+                                        where tenant_id = :t and id = :id and document_type_code = :type
+                                          and owner_entity_id = :le and status = 'ACTIVE')""")
+                .param("t", tenant).param("id", documentId).param("type", type).param("le", legalEntityId)
+                .query(Boolean.class).single();
+        if (!ok) {
+            throw ApiException.unprocessable("invalid-representative-document",
+                    "Use an active (scanned) " + type + " document uploaded for this legal entity",
+                    Map.of("documentId", documentId.toString(), "documentType", type));
+        }
+    }
+
+    /**
+     * The statutory attributes (those Payroll uses for declarations and contributions) that {@code a} changes compared
+     * with version {@code versionId}: the retroactive-change guard applies to these only (C-16).
+     */
+    private List<String> statutoryChanges(UUID tenant, UUID versionId, Attributes a) {
+        record Old(String tax, String si, String au, String taxAuth, String pit, BigDecimal oaOd) {
+        }
+        Old o = jdbc.sql("""
+                        select tax_code, si_unit_code, admin_unit_code, tax_authority_code, pit_declaration_frequency,
+                               oa_od_rate from core.legal_entity_version where tenant_id = :t and id = :id""")
+                .param("t", tenant).param("id", versionId)
+                .query((rs, n) -> new Old(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                        rs.getString(5), rs.getBigDecimal(6))).single();
+        List<String> changed = new ArrayList<>();
+        if (!Objects.equals(o.tax(), a.taxCode())) {
+            changed.add("taxCode");
+        }
+        if (!Objects.equals(o.si(), a.siUnitCode())) {
+            changed.add("siUnitCode");
+        }
+        if (!Objects.equals(o.au(), a.adminUnitCode())) {
+            changed.add("adminUnitCode");
+        }
+        if (!Objects.equals(o.taxAuth(), a.taxAuthorityCode())) {
+            changed.add("taxAuthorityCode");
+        }
+        if (!Objects.equals(o.pit(), a.pitDeclarationFrequency().name())) {
+            changed.add("pitDeclarationFrequency");
+        }
+        if (o.oaOd() == null ? a.oaOdRate() != null : a.oaOdRate() == null || o.oaOd().compareTo(a.oaOdRate()) != 0) {
+            changed.add("oaOdRate");
+        }
+        return changed;
     }
 
     /** PIT declaration frequency is fixed per tax year: it may only change on 1 January (US-CORE-004 AC). */
@@ -321,10 +411,11 @@ public class LegalEntityService {
                                business_reg_date, business_reg_issuer, phone, email, admin_unit_code, address_line,
                                legal_rep_name, legal_rep_title, fiscal_year_start_month, tax_authority_code,
                                pit_declaration_frequency, oa_od_rate, oa_od_decision_ref, oa_od_decision_doc_id,
+                               legal_rep_signature_doc_id, legal_rep_id_doc_id,
                                einvoice_identity, created_by, updated_by)
                         values (:t, :vid, :id, :from, :to, :nameVi, :nameEn, :short, :tax, :si, :reg, :regDate,
                                 :regIssuer, :phone, :email, :au, :addr, :rep, :repTitle, :fy, :taxAuth, :pit, :oaOd,
-                                :oaOdRef, :oaOdDoc,
+                                :oaOdRef, :oaOdDoc, :repSig, :repId,
                                 (select einvoice_identity from core.legal_entity_version
                                   where tenant_id = :t and id = cast(:copyFrom as uuid)),
                                 :actor, :actor)""")
@@ -343,7 +434,8 @@ public class LegalEntityService {
                                address_line = :addr, legal_rep_name = :rep, legal_rep_title = :repTitle,
                                fiscal_year_start_month = :fy, tax_authority_code = :taxAuth,
                                pit_declaration_frequency = :pit, oa_od_rate = :oaOd, oa_od_decision_ref = :oaOdRef,
-                               oa_od_decision_doc_id = :oaOdDoc, updated_by = :actor, version = version + 1
+                               oa_od_decision_doc_id = :oaOdDoc, legal_rep_signature_doc_id = :repSig,
+                               legal_rep_id_doc_id = :repId, updated_by = :actor, version = version + 1
                          where tenant_id = :t and id = :vid""")
                 .param("vid", versionId)
                 .params(attributeParams(tenant, a))
@@ -373,6 +465,8 @@ public class LegalEntityService {
         p.put("oaOd", a.oaOdRate());
         p.put("oaOdRef", a.oaOdDecisionRef());
         p.put("oaOdDoc", a.oaOdDecisionDocId());
+        p.put("repSig", a.legalRepSignatureDocId());
+        p.put("repId", a.legalRepIdDocId());
         p.put("actor", TenantContext.current().userAccountId());
         return p;
     }
@@ -437,6 +531,7 @@ public class LegalEntityService {
                 rs.getInt("fiscal_year_start_month"), rs.getString("tax_authority_code"),
                 PitDeclarationFrequency.valueOf(rs.getString("pit_declaration_frequency")),
                 rs.getBigDecimal("oa_od_rate"), rs.getString("oa_od_decision_ref"),
-                rs.getObject("oa_od_decision_doc_id", UUID.class));
+                rs.getObject("oa_od_decision_doc_id", UUID.class), rs.getObject("legal_rep_signature_doc_id", UUID.class),
+                rs.getObject("legal_rep_id_doc_id", UUID.class));
     }
 }

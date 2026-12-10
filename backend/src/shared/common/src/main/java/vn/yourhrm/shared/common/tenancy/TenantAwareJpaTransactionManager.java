@@ -4,6 +4,7 @@ import jakarta.persistence.EntityManagerFactory;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.util.UUID;
 import org.hibernate.Session;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -100,7 +101,8 @@ public class TenantAwareJpaTransactionManager extends JpaTransactionManager {
             };
         }
         if (PlatformContext.isBound()) {
-            return new String[] {"", "", "", PlatformContext.purpose(), "", "",
+            UUID operator = PlatformContext.operatorId();
+            return new String[] {"", "", "", PlatformContext.purpose(), operator == null ? "" : operator.toString(), "",
                 originSettings[0], originSettings[1], originSettings[2], originSettings[3]};
         }
         throw new NoTenantContextException();

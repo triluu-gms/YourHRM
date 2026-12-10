@@ -4,7 +4,8 @@
     "ACTIVE": "Đang làm việc",
     "SUSPENDED": "Tạm hoãn",
     "TERMINATED": "Đã nghỉ việc",
-    "CANCELLED": "Đã hủy"
+    "CANCELLED": "Đã hủy",
+    "NOTICE": "Đang trong thời gian báo trước"
   },
   "common": {
     "searchEmployee": "Tìm theo tên hoặc mã nhân viên",
@@ -42,7 +43,10 @@
     "unmaskConfirm": "Việc xem dữ liệu nhạy cảm được ghi vào nhật ký kiểm toán. Tiếp tục?",
     "withheld": "Không hiển thị: {fields}",
     "download": "Tải xuống",
-    "noData": "Không có bản ghi"
+    "noData": "Không có bản ghi",
+    "viewDecision": "Xem quyết định",
+    "viewApproval": "Xem yêu cầu phê duyệt",
+    "viewEmployee": "Xem nhân viên"
   },
   "directory": {
     "title": "Danh sách nhân viên",
@@ -50,7 +54,17 @@
     "allStatuses": "Tất cả trạng thái",
     "allLegalEntities": "Tất cả pháp nhân",
     "allOrgUnits": "Tất cả đơn vị",
-    "hire": "Tiếp nhận nhân viên"
+    "hire": "Tiếp nhận nhân viên",
+    "allWorkerCategories": "Tất cả loại người lao động",
+    "allEmployeeCategories": "Tất cả nhóm nhân viên",
+    "workerCategory": "Loại người lao động",
+    "employeeCategory": "Nhóm nhân viên",
+    "workerCategories": {
+      "EMPLOYEE": "Người lao động",
+      "EXPAT": "Người nước ngoài",
+      "APPRENTICE": "Học nghề",
+      "COLLABORATOR": "Cộng tác viên"
+    }
   },
   "profile": {
     "notFound": "Không tìm thấy nhân viên hoặc nhân viên ngoài phạm vi dữ liệu của bạn.",
@@ -78,5 +92,19 @@
       "separation": "Nghỉ việc"
     },
     "anonymised": "Dữ liệu của người này đã được ẩn danh hóa."
+  },
+  "recordSource": {
+    "APP": "Nhập trên hệ thống",
+    "OPENING_LOAD": "Dữ liệu chuyển đổi ban đầu",
+    "REC_HANDOFF": "Chuyển từ tuyển dụng",
+    "IMPORT": "Import",
+    "REORG": "Tái cơ cấu tổ chức",
+    "PAYROLL_PROPOSAL": "Đề xuất từ tính lương (183 ngày)"
+  },
+  "verification": {
+    "UNVERIFIED": "Chưa xác minh",
+    "VERIFIED": "Đã xác minh",
+    "VNEID_VERIFIED": "Đã xác minh qua VNeID",
+    "MISMATCH": "Không khớp"
   }
 }

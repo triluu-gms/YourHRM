@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.shared.auth.api.PublicEndpoint;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
+import vn.yourhrm.shared.auth.api.RequiresPlatformRole;
 
 /**
  * ArchUnit guardrails (US-CORE-039, ADR-0001/0003/0006). The endpoint rule is also checked against a
@@ -56,9 +57,11 @@ class ArchitectureTest {
     @Test
     void tenantIsNeverReadFromRequestHeaders() {
         // Request headers may be read only by the TenantContextFilter (for the X-Request-Id correlation id) and the
-        // ClientInfoResolver (User-Agent for the approval trail, BR-CORE-061); neither reads tenant or user from them.
+        // ClientInfoResolver (User-Agent for the approval trail, BR-CORE-061) and the PlatformOperatorFilter (User-Agent
+        // of an operator request for the audit); none reads tenant, user or operator from them.
         noClasses().that().resideInAPackage("vn.yourhrm..")
                 .and().doNotHaveSimpleName("TenantContextFilter")
+                .and().doNotHaveSimpleName("PlatformOperatorFilter")
                 .and().doNotHaveSimpleName("ClientInfoResolver")
                 .should().callMethod(jakarta.servlet.http.HttpServletRequest.class, "getHeader", String.class)
                 .orShould().dependOnClassesThat().haveFullyQualifiedName("org.springframework.web.bind.annotation.RequestHeader")
@@ -154,6 +157,22 @@ class ArchitectureTest {
                 .check(PRODUCTION);
     }
 
+    /** architecture-overview §3: every module depends on SaaS, so SaaS depends on no module (shared/* only). */
+    @Test
+    void saasDependsOnNoOtherModule() {
+        noClasses().that().resideInAPackage("vn.yourhrm.saas..")
+                .should().dependOnClassesThat().resideInAnyPackage("vn.yourhrm.core..", "vn.yourhrm.people..",
+                        "vn.yourhrm.attendance..", "vn.yourhrm.payroll..", "vn.yourhrm.recruitment..")
+                .because("SaaS reaches the modules only through shared SPIs and events (architecture-overview §3)")
+                .check(PRODUCTION);
+    }
+
+    /** Statutory rates and amounts are exact: the Legal Parameter Service never hands out a double. */
+    @Test
+    void legalParametersUseNoFloatingPoint() {
+        noFloatingPointIn("vn.yourhrm.saas..").check(PRODUCTION);
+    }
+
     private static final Set<String> FLOATING = Set.of("float", "double", "java.lang.Float",
             "java.lang.Double");
 
@@ -183,13 +202,23 @@ class ArchitectureTest {
         };
     }
 
+    /** A controller of the operator back-office: its class-level mapping is under {@code /api/v1/platform/}. */
+    private static boolean isPlatformController(JavaClass owner) {
+        return owner.tryGetAnnotationOfType(RequestMapping.class)
+                .map(m -> java.util.Arrays.stream(m.value()).anyMatch(p -> p.startsWith("/api/v1/platform/")))
+                .orElse(false);
+    }
+
     private static ArchCondition<JavaMethod> declareAuthorisation() {
-        return new ArchCondition<>("be annotated with @RequiresPermission or @PublicEndpoint") {
+        return new ArchCondition<>("be annotated with @RequiresPermission or @PublicEndpoint "
+                + "(@RequiresPlatformRole on the operator back-office)") {
             @Override
             public void check(JavaMethod method, ConditionEvents events) {
-                boolean ok = method.isAnnotatedWith(RequiresPermission.class)
-                        || method.isAnnotatedWith(PublicEndpoint.class)
-                        || method.getOwner().isAnnotatedWith(RequiresPermission.class);
+                boolean ok = isPlatformController(method.getOwner())
+                        ? method.isAnnotatedWith(RequiresPlatformRole.class)
+                        : method.isAnnotatedWith(RequiresPermission.class)
+                                || method.isAnnotatedWith(PublicEndpoint.class)
+                                || method.getOwner().isAnnotatedWith(RequiresPermission.class);
                 if (!ok) {
                     events.add(SimpleConditionEvent.violated(method,
                             method.getFullName() + " declares neither @RequiresPermission nor @PublicEndpoint"));

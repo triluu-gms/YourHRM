@@ -20,7 +20,7 @@ import vn.yourhrm.shared.common.time.BusinessClock;
 
 /**
  * Tenant user accounts (US-CORE-030): admin-created users, profile maintenance, activate / deactivate.
- * Event-driven provisioning from People (US-CORE-031) is deferred. Every write stamps created_by /
+ * Event-driven provisioning from People (US-CORE-031/032) is {@link UserProvisioningService}. Every write stamps created_by /
  * updated_by with the acting user; the DDL row-audit trigger records the change in audit.audit_event.
  */
 @Service
@@ -145,6 +145,24 @@ public class UserService implements UserLifecycle {
         return UserView.of(user);
     }
 
+    /**
+     * Links the user to the Keycloak identity SaaS created for it (ESS activation, US-SAAS-028, through
+     * {@code TenantUserDirectory}). Idempotent; publishes {@code core.UserStatusChanged} when the link changes.
+     */
+    @Transactional
+    public void linkIdentity(UUID userId, UUID identityId) {
+        TenantContext ctx = TenantContext.current();
+        UserAccount user = load(userId);
+        if (identityId.equals(user.getIdentityId())) {
+            return;
+        }
+        checkIdentityFree(ctx.tenantId(), identityId, userId);
+        user.updateProfile(user.getDisplayName(), user.getEmail(), user.getMobile(), user.getLocale(), identityId,
+                user.getEmploymentId(), user.getPersonId(), user.getExpiresAt(), ctx.userAccountId(), clock.now());
+        users.saveAndFlush(user);
+        publish(user);
+    }
+
     @Override
     @Transactional
     public int deactivateExpiredUsers() {
@@ -165,7 +183,7 @@ public class UserService implements UserLifecycle {
     }
 
     private void publish(UserAccount user) {
-        // core.UserStatusChanged (AC of US-CORE-030). In-process only; outbox transport is TECH:outbox (deferred).
+        // core.UserStatusChanged (AC of US-CORE-030); outboxed for SaaS by CoreIdentityOutbox.
         events.publishEvent(new UserStatusChanged(user.getTenantId(), user.getId(), user.getStatus().name(),
                 user.getIdentityId() == null ? null : user.getIdentityId().toString()));
     }

@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { localizedName } from '@/shared/format';
-import { legalEntityLabel, lookupApi, useLegalEntities, useLocations, useOrgUnits } from './lookups';
+import { legalEntityLabel, lookupApi, useLegalEntities, useLocations, useOrgUnits, usePayGroups } from './lookups';
 import { ATT_NS } from './i18n';
 
 /** Ant `Select`s bound to Core / People lookups, usable directly as `Form.Item` children (value/onChange injected). */
@@ -62,4 +62,15 @@ export function EmployeeSelect({ legalEntityId, ...props }: Base<UUID> & { legal
       {...props}
     />
   );
+}
+
+/** Pay groups from Payroll as "HQ_MONTHLY – Lương tháng văn phòng" (FE-BUG-007: no id to type). */
+export function PayGroupSelect(props: Base<UUID>) {
+  const { i18n } = useTranslation();
+  const q = usePayGroups();
+  const options = (q.data ?? []).map((g) => {
+    const name = localizedName(g, i18n.language);
+    return { value: g.id, label: name ? `${g.code} – ${name}` : g.code };
+  });
+  return <Select<UUID> {...common} loading={q.isLoading} options={options} {...props} />;
 }

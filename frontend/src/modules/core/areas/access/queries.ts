@@ -6,6 +6,7 @@ import {
   rolesApi,
   scopeLookupApi,
   supportSessionsApi,
+  userProvisioningApi,
   usersApi,
   type CopyRoleRequest,
   type CreateRoleRequest,
@@ -14,6 +15,7 @@ import {
   type LegalEntityOption,
   type LocationOption,
   type OrgUnitOption,
+  type ProvisioningKind,
   type ReplacePermissionsRequest,
   type UpdateRoleRequest,
   type UpdateUserRequest,
@@ -33,6 +35,7 @@ export const accessKeys = {
   supportSessions: ['core', 'access', 'support-sessions'] as const,
   supportEvents: (grantId: UUID) => ['core', 'access', 'support-sessions', grantId, 'events'] as const,
   lookup: (kind: string) => ['core', 'access', 'lookup', kind] as const,
+  provisioning: (kind: string) => ['core', 'access', 'user-provisioning', kind] as const,
 };
 
 // ------------------------------------------------------------------------------------------------ users
@@ -185,6 +188,12 @@ export function useSupportEvents(grantId: UUID | null) {
     queryFn: () => supportSessionsApi.events(grantId as UUID),
     enabled: grantId !== null,
   });
+}
+
+// ------------------------------------------------------------------------------------- user provisioning
+
+export function useUserProvisioning(kind: ProvisioningKind) {
+  return useQuery({ queryKey: accessKeys.provisioning(kind), queryFn: () => userProvisioningApi.list(kind) });
 }
 
 // ------------------------------------------------------------------------------------------- lookups

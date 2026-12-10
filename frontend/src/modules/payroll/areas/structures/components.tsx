@@ -1,12 +1,13 @@
 import { Space, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
+import { UnknownRef } from '@/shared/components';
 import { GradeName, LegalEntityName, usePayGroupsLookup } from '../../common';
 import type { Criteria } from './api';
 import { STRUCTURES_NS } from './i18n';
 
 function PayGroupCode({ id }: { id: string }) {
   const q = usePayGroupsLookup();
-  return <>{q.data?.find((g) => g.id === id)?.code ?? id}</>;
+  return <>{q.data?.find((g) => g.id === id)?.code ?? (q.isPending ? null : <UnknownRef />)}</>;
 }
 
 /** The non-empty criteria of a structure as tags ("any employee" when none). */

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { DataTable, StatusTag } from '@/shared/components';
 import { DATE_FORMAT, formatDate, formatDateTime } from '@/shared/format';
-import { EmployeeSelect } from '../../common';
+import { EmployeeLabel, EmployeeSelect } from '../../common';
 import {
   OT_REQUEST_STATUSES,
   type CapUsage,
@@ -214,7 +214,7 @@ export function OvertimeCapOverridesReportPage() {
             error={query.error}
             columns={[
               { title: ta('common.workDate'), key: 'date', render: (_, r) => formatDate(r.request.workDate) },
-              { title: t('col.employment'), key: 'emp', render: (_, r) => <code>{r.request.employmentId.slice(0, 8)}</code> },
+              { title: t('col.employment'), key: 'emp', render: (_, r) => <EmployeeLabel id={r.request.employmentId} /> },
               { title: t('ot.plannedHours'), key: 'planned', align: 'right', render: (_, r) => qty(r.request.plannedMinutes / 60) },
               {
                 title: ta('common.status'),

@@ -7,7 +7,7 @@ import type { UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
 import { DataTable, FormDrawer, StatusTag, useFeedback } from '@/shared/components';
 import { DATE_FORMAT, formatDate } from '@/shared/format';
-import { applyFieldErrors, fromIsoDate, toIsoDate, type ProfileTabProps } from '../../common';
+import { applyFieldErrors, fromIsoDate, RecordSource, toIsoDate, type ProfileTabProps } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
 import { RESIDENCY_BASES, type PresenceView, type ResidencyStatus, type ResidencyView } from './api';
 import { EvidenceCell } from './EvidenceCell';
@@ -52,7 +52,7 @@ export function TaxResidencyTab({ personId }: ProfileTabProps) {
           { title: tc('common.validTo'), dataIndex: 'validTo', render: (v: string | null) => formatDate(v) || '—' },
           { title: tc('residency.taxYear'), dataIndex: 'taxYear', render: (v: number | null) => v ?? '—' },
           { title: tc('residency.daysInVn'), dataIndex: 'daysInVn', align: 'right', render: (v: number | null) => v ?? '—' },
-          { title: tc('residency.source'), dataIndex: 'source', render: (v: string | null) => v ?? '—' },
+          { title: tc('residency.source'), dataIndex: 'source', render: (v: string | null) => <RecordSource source={v} /> },
           { title: tc('common.approval'), dataIndex: 'approvalStatus', render: (s: string | null) => <StatusTag status={s} /> },
           {
             title: tc('common.evidence'),

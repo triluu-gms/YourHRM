@@ -1,0 +1,5 @@
+{
+  "export-too-large": "Kết quả vượt quá giới hạn số dòng được xuất. Vui lòng thu hẹp điều kiện lọc rồi thử lại.",
+  "export-not-permitted": "Bạn không có quyền tải xuống danh sách này.",
+  "unknown-column": "Danh sách không có cột được yêu cầu."
+}

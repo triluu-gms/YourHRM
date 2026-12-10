@@ -4,12 +4,12 @@ import { PlusOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
-import { PermissionGate } from '@/shared/auth';
+import { PermissionGate, usePermission } from '@/shared/auth';
 import { DataTable } from '@/shared/components';
 import { DATE_FORMAT, formatDate } from '@/shared/format';
 import { AttendancePermissions as P } from '../../permissions';
 import type { MyBalance, MyLedgerEntry } from './api';
-import { useEmploymentChoice, useMyBalances, useMyLedger } from './queries';
+import { useEmploymentChoice, useMyBalances, useMyLeaveTypes, useMyLedger } from './queries';
 import { RequestLeaveDrawer } from './RequestLeaveDrawer';
 import { EssFrame, iso, qty, useLang } from './shared';
 import { ESS_NS } from './i18n';
@@ -28,6 +28,8 @@ export function MyLeavePage() {
   const ledger = useMyLedger({ employmentId: choice.employmentId, lang, leaveTypeId, leaveYear }, choice.ready);
   const types = [...new Map((balances.data ?? []).map((b) => [b.leaveTypeId, b])).values()];
   const requestEmployment = choice.employmentId ?? choice.employments[0]?.employmentId;
+  const canRequest = usePermission(P.LEAVE_REQUEST_CREATE);
+  const leaveTypes = useMyLeaveTypes({ employmentId: choice.employmentId, lang }, choice.ready && canRequest);
 
   return (
     <EssFrame
@@ -144,7 +146,7 @@ export function MyLeavePage() {
         open={requesting}
         onClose={() => setRequesting(false)}
         employmentId={requestEmployment}
-        balances={balances.data ?? []}
+        leaveTypes={leaveTypes.data ?? []}
       />
     </EssFrame>
   );

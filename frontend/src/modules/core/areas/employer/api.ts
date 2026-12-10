@@ -4,7 +4,7 @@ import { http, type ISODate, type ISOInstant, type UUID } from '@/shared/api';
  * Types mirror the Core backend records 1:1 (CompanyGroupController, LegalEntityController, LocationController,
  * OrgUnitTypeController, OrgUnitController and the *Service records they expose).
  *
- * Not covered here: `PUT /core/legal-entities/{id}/letterhead` (DocumentTemplateController) — the documents area
+ * Not covered here: `GET/PUT /core/legal-entities/{id}/letterhead` (DocumentTemplateController) — the documents area
  * owns letterheads; this area only shows the legal entity.
  */
 
@@ -74,6 +74,9 @@ export interface LegalEntityAttributes {
   oaOdRate?: number | null;
   oaOdDecisionRef?: string | null;
   oaOdDecisionDocId?: UUID | null;
+  /** Documents of the legal entity (types LE_REP_SIGNATURE / LE_REP_ID_DOCUMENT), BR-CORE-002. */
+  legalRepSignatureDocId?: UUID | null;
+  legalRepIdDocId?: UUID | null;
 }
 
 /** `LegalEntityService.VersionView`. */

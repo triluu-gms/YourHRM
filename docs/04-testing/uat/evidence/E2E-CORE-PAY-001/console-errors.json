@@ -1,0 +1,641 @@
+[
+ {
+  "ts": "2026-12-05T01:36:15.899Z",
+  "step": "E2E-00",
+  "role": "",
+  "type": "console",
+  "level": "error",
+  "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+  "url": "http://localhost:8081/"
+ },
+ {
+  "ts": "2026-12-05T01:37:52.862Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: InputNumber] `addonAfter` is deprecated. Please use `Space.Compact` instead.",
+  "url": "http://localhost:8081/people/hires/new"
+ },
+ {
+  "ts": "2026-12-05T01:38:29.935Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Tabs] `destroyInactiveTabPane` is deprecated. Please use `destroyOnHidden` instead.",
+  "url": "http://localhost:8081/payroll/inputs"
+ },
+ {
+  "ts": "2026-12-05T01:38:42.897Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Tabs] `destroyInactiveTabPane` is deprecated. Please use `destroyOnHidden` instead.",
+  "url": "http://localhost:8081/payroll/payslips"
+ },
+ {
+  "ts": "2026-12-05T01:41:48.522Z",
+  "step": "E2E-11",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: InputNumber] `addonAfter` is deprecated. Please use `Space.Compact` instead.",
+  "url": "http://localhost:8081/people/hires/new"
+ },
+ {
+  "ts": "2026-12-05T01:42:40.802Z",
+  "step": "E2E-11",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: InputNumber] `addonAfter` is deprecated. Please use `Space.Compact` instead.",
+  "url": "http://localhost:8081/people/hires/new"
+ },
+ {
+  "ts": "2026-12-05T01:44:29.641Z",
+  "step": "E2E-11",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: InputNumber] `addonAfter` is deprecated. Please use `Space.Compact` instead.",
+  "url": "http://localhost:8081/people/hires/new"
+ },
+ {
+  "ts": "2026-12-05T01:46:27.298Z",
+  "step": "E2E-11",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: InputNumber] `addonAfter` is deprecated. Please use `Space.Compact` instead.",
+  "url": "http://localhost:8081/people/hires/new"
+ },
+ {
+  "ts": "2026-12-05T01:49:48.316Z",
+  "step": "init",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "url": "http://localhost:8081/people/employees/01a243e3-04c1-76e9-b94f-9ece703e50e5?tab=contracts"
+ },
+ {
+  "ts": "2026-12-05T01:51:10.171Z",
+  "step": "init",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: InputNumber] `addonAfter` is deprecated. Please use `Space.Compact` instead.",
+  "url": "http://localhost:8081/people/employees/01a243e3-04c1-76e9-b94f-9ece703e50e5?tab=familyMembers"
+ },
+ {
+  "ts": "2026-12-05T01:52:02.866Z",
+  "step": "E2E-14",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: Warning: There may be circular references",
+  "url": "http://localhost:8081/people/employees/01a243e3-04c1-76e9-b94f-9ece703e50e5?tab=addresses"
+ },
+ {
+  "ts": "2026-12-05T01:52:09.776Z",
+  "step": "E2E-15",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "url": "http://localhost:8081/people/employees/01a243e3-04c1-76e9-b94f-9ece703e50e5?tab=contracts"
+ },
+ {
+  "ts": "2026-12-05T01:53:29.777Z",
+  "step": "E2E-18a",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: InputNumber] `addonAfter` is deprecated. Please use `Space.Compact` instead.",
+  "url": "http://localhost:8081/people/employees/01a243e3-04c1-76e9-b94f-9ece703e50e5?tab=familyMembers"
+ },
+ {
+  "ts": "2026-12-05T01:53:43.737Z",
+  "step": "E2E-18b",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: Warning: There may be circular references",
+  "url": "http://localhost:8081/people/employees/01a243e3-04c1-76e9-b94f-9ece703e50e5?tab=dependants"
+ },
+ {
+  "ts": "2026-12-05T01:53:46.629Z",
+  "step": "E2E-18b",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)",
+  "url": "http://localhost:8081/people/employees/01a243e3-04c1-76e9-b94f-9ece703e50e5?tab=dependants"
+ },
+ {
+  "ts": "2026-12-05T01:54:17.472Z",
+  "step": "E2E-15",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+  "url": "http://localhost:8081/people/employees/01a243e3-04c1-76e9-b94f-9ece703e50e5?tab=contracts"
+ },
+ {
+  "ts": "2026-12-05T01:54:38.176Z",
+  "step": "E2E-18b",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: Warning: There may be circular references",
+  "url": "http://localhost:8081/people/employees/01a243e3-04c1-76e9-b94f-9ece703e50e5?tab=dependants"
+ },
+ {
+  "ts": "2026-12-05T01:54:41.308Z",
+  "step": "E2E-18b",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)",
+  "url": "http://localhost:8081/people/employees/01a243e3-04c1-76e9-b94f-9ece703e50e5?tab=dependants"
+ },
+ {
+  "ts": "2026-12-05T01:56:07.438Z",
+  "step": "E2E-18b",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: Warning: There may be circular references",
+  "url": "http://localhost:8081/people/employees/01a243e3-04c1-76e9-b94f-9ece703e50e5?tab=dependants"
+ },
+ {
+  "ts": "2026-12-05T01:56:27.601Z",
+  "step": "E2E-17b",
+  "role": "manager.it",
+  "type": "console",
+  "level": "error",
+  "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "url": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T01:56:42.849Z",
+  "step": "E2E-17b",
+  "role": "manager.it",
+  "type": "console",
+  "level": "error",
+  "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "url": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T01:56:47.565Z",
+  "step": "E2E-17b",
+  "role": "manager.it",
+  "type": "console",
+  "level": "error",
+  "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "url": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T01:56:50.509Z",
+  "step": "E2E-17b",
+  "role": "manager.it",
+  "type": "console",
+  "level": "error",
+  "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "url": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T01:56:54.415Z",
+  "step": "E2E-17b",
+  "role": "manager.it",
+  "type": "console",
+  "level": "error",
+  "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "url": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T01:57:27.680Z",
+  "step": "E2E-17c",
+  "role": "hr.admin",
+  "type": "console",
+  "level": "error",
+  "text": "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+  "url": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T02:05:35.100Z",
+  "step": "E2E-22b",
+  "role": "manager.it",
+  "type": "console",
+  "level": "error",
+  "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "url": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T02:05:39.174Z",
+  "step": "E2E-22b",
+  "role": "manager.it",
+  "type": "console",
+  "level": "error",
+  "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "url": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T02:05:41.984Z",
+  "step": "E2E-22b",
+  "role": "manager.it",
+  "type": "console",
+  "level": "error",
+  "text": "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+  "url": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T02:05:46.002Z",
+  "step": "E2E-22b",
+  "role": "manager.it",
+  "type": "console",
+  "level": "error",
+  "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "url": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T02:05:55.392Z",
+  "step": "E2E-23c",
+  "role": "manager.it",
+  "type": "console",
+  "level": "error",
+  "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "url": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T02:05:59.364Z",
+  "step": "E2E-23c",
+  "role": "manager.it",
+  "type": "console",
+  "level": "error",
+  "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "url": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T02:06:02.267Z",
+  "step": "E2E-23c",
+  "role": "manager.it",
+  "type": "console",
+  "level": "error",
+  "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "url": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T02:06:05.894Z",
+  "step": "E2E-23c",
+  "role": "manager.it",
+  "type": "console",
+  "level": "error",
+  "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+  "url": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T02:10:17.839Z",
+  "step": "init",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Tabs] `destroyInactiveTabPane` is deprecated. Please use `destroyOnHidden` instead.",
+  "url": "http://localhost:8081/payroll/inputs"
+ },
+ {
+  "ts": "2026-12-05T02:10:20.291Z",
+  "step": "init",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: InputNumber] `addonAfter` is deprecated. Please use `Space.Compact` instead.",
+  "url": "http://localhost:8081/payroll/inputs"
+ },
+ {
+  "ts": "2026-12-05T02:11:51.639Z",
+  "step": "E2E-28",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Tabs] `destroyInactiveTabPane` is deprecated. Please use `destroyOnHidden` instead.",
+  "url": "http://localhost:8081/payroll/inputs"
+ },
+ {
+  "ts": "2026-12-05T02:11:54.013Z",
+  "step": "E2E-28",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: InputNumber] `addonAfter` is deprecated. Please use `Space.Compact` instead.",
+  "url": "http://localhost:8081/payroll/inputs"
+ },
+ {
+  "ts": "2026-12-05T02:12:07.309Z",
+  "step": "E2E-28",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Tabs] `destroyInactiveTabPane` is deprecated. Please use `destroyOnHidden` instead.",
+  "url": "http://localhost:8081/payroll/inputs"
+ },
+ {
+  "ts": "2026-12-05T02:12:09.706Z",
+  "step": "E2E-28",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: InputNumber] `addonAfter` is deprecated. Please use `Space.Compact` instead.",
+  "url": "http://localhost:8081/payroll/inputs"
+ },
+ {
+  "ts": "2026-12-05T02:12:39.646Z",
+  "step": "E2E-29",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: Warning: There may be circular references",
+  "url": "http://localhost:8081/payroll/runs"
+ },
+ {
+  "ts": "2026-12-05T02:13:11.834Z",
+  "step": "init",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: Warning: There may be circular references",
+  "url": "http://localhost:8081/payroll/runs"
+ },
+ {
+  "ts": "2026-12-05T02:13:37.387Z",
+  "step": "E2E-29",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: Warning: There may be circular references",
+  "url": "http://localhost:8081/payroll/runs"
+ },
+ {
+  "ts": "2026-12-05T02:13:41.269Z",
+  "step": "E2E-29",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Tabs] `destroyInactiveTabPane` is deprecated. Please use `destroyOnHidden` instead.",
+  "url": "http://localhost:8081/payroll/runs/01a243fa-83cb-7732-acbd-92e4d0db37a8"
+ },
+ {
+  "ts": "2026-12-05T02:14:00.628Z",
+  "step": "E2E-30",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Tabs] `destroyInactiveTabPane` is deprecated. Please use `destroyOnHidden` instead.",
+  "url": "http://localhost:8081/payroll/runs/01a243fa-83cb-7732-acbd-92e4d0db37a8"
+ },
+ {
+  "ts": "2026-12-05T02:14:09.873Z",
+  "step": "E2E-30",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Tabs] `destroyInactiveTabPane` is deprecated. Please use `destroyOnHidden` instead.",
+  "url": "http://localhost:8081/payroll/runs/01a243fa-83cb-7732-acbd-92e4d0db37a8"
+ },
+ {
+  "ts": "2026-12-05T02:14:37.373Z",
+  "step": "E2E-31",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Tabs] `destroyInactiveTabPane` is deprecated. Please use `destroyOnHidden` instead.",
+  "url": "http://localhost:8081/payroll/runs/01a243fa-83cb-7732-acbd-92e4d0db37a8"
+ },
+ {
+  "ts": "2026-12-05T02:15:20.419Z",
+  "step": "E2E-33",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Tabs] `destroyInactiveTabPane` is deprecated. Please use `destroyOnHidden` instead.",
+  "url": "http://localhost:8081/payroll/runs/01a243fa-83cb-7732-acbd-92e4d0db37a8"
+ },
+ {
+  "ts": "2026-12-05T02:16:45.597Z",
+  "step": "E2E-34",
+  "role": "hr.admin",
+  "type": "console",
+  "level": "error",
+  "text": "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+  "url": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T02:16:56.796Z",
+  "step": "E2E-30",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Tabs] `destroyInactiveTabPane` is deprecated. Please use `destroyOnHidden` instead.",
+  "url": "http://localhost:8081/payroll/runs/01a243fa-83cb-7732-acbd-92e4d0db37a8"
+ },
+ {
+  "ts": "2026-12-05T02:17:02.078Z",
+  "step": "E2E-30",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Tabs] `destroyInactiveTabPane` is deprecated. Please use `destroyOnHidden` instead.",
+  "url": "http://localhost:8081/payroll/runs/01a243fa-83cb-7732-acbd-92e4d0db37a8"
+ },
+ {
+  "ts": "2026-12-05T02:17:32.304Z",
+  "step": "E2E-35",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Tabs] `destroyInactiveTabPane` is deprecated. Please use `destroyOnHidden` instead.",
+  "url": "http://localhost:8081/payroll/payslips"
+ },
+ {
+  "ts": "2026-12-05T02:17:50.539Z",
+  "step": "E2E-36",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Tabs] `destroyInactiveTabPane` is deprecated. Please use `destroyOnHidden` instead.",
+  "url": "http://localhost:8081/payroll/payslips"
+ },
+ {
+  "ts": "2026-12-05T02:17:57.614Z",
+  "step": "E2E-36",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Table] `index` parameter of `rowKey` function is deprecated. There is no guarantee that it will work as expected.",
+  "url": "http://localhost:8081/payroll/payslips"
+ },
+ {
+  "ts": "2026-12-05T02:20:02.372Z",
+  "step": "E2E-37",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)",
+  "url": "http://localhost:8081/payroll/bank-files"
+ },
+ {
+  "ts": "2026-12-05T02:22:53.397Z",
+  "step": "E2E-39",
+  "role": "employee",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Table] `index` parameter of `rowKey` function is deprecated. There is no guarantee that it will work as expected.",
+  "url": "http://localhost:8081/payroll/me/payslips"
+ },
+ {
+  "ts": "2026-12-05T02:23:06.871Z",
+  "step": "E2E-41",
+  "role": "hr.viewer",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Tabs] `destroyInactiveTabPane` is deprecated. Please use `destroyOnHidden` instead.",
+  "url": "http://localhost:8081/payroll/runs/01a243fa-83cb-7732-acbd-92e4d0db37a8"
+ },
+ {
+  "ts": "2026-12-05T02:23:13.040Z",
+  "step": "E2E-41",
+  "role": "hr.viewer",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Tabs] `destroyInactiveTabPane` is deprecated. Please use `destroyOnHidden` instead.",
+  "url": "http://localhost:8081/payroll/payslips"
+ },
+ {
+  "ts": "2026-12-05T02:23:35.289Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Tabs] `destroyInactiveTabPane` is deprecated. Please use `destroyOnHidden` instead.",
+  "url": "http://localhost:8081/payroll/runs/01a243fa-83cb-7732-acbd-92e4d0db37a8"
+ },
+ {
+  "ts": "2026-12-05T02:23:40.678Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Tabs] `destroyInactiveTabPane` is deprecated. Please use `destroyOnHidden` instead.",
+  "url": "http://localhost:8081/payroll/payslips"
+ },
+ {
+  "ts": "2026-12-05T02:23:46.038Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: InputNumber] `addonAfter` is deprecated. Please use `Space.Compact` instead.",
+  "url": "http://localhost:8081/people/hires/new"
+ },
+ {
+  "ts": "2026-12-05T02:24:49.797Z",
+  "step": "E2E-41b",
+  "role": "hr.viewer",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Tabs] `destroyInactiveTabPane` is deprecated. Please use `destroyOnHidden` instead.",
+  "url": "http://localhost:8081/payroll/runs/01a243fa-83cb-7732-acbd-92e4d0db37a8"
+ },
+ {
+  "ts": "2026-12-05T02:25:29.779Z",
+  "step": "E2E-41b",
+  "role": "hr.viewer",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Tabs] `destroyInactiveTabPane` is deprecated. Please use `destroyOnHidden` instead.",
+  "url": "http://localhost:8081/payroll/inputs"
+ },
+ {
+  "ts": "2026-12-05T02:26:09.755Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Tabs] `destroyInactiveTabPane` is deprecated. Please use `destroyOnHidden` instead.",
+  "url": "http://localhost:8081/payroll/runs/01a243fa-83cb-7732-acbd-92e4d0db37a8"
+ },
+ {
+  "ts": "2026-12-05T02:26:15.321Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Tabs] `destroyInactiveTabPane` is deprecated. Please use `destroyOnHidden` instead.",
+  "url": "http://localhost:8081/payroll/payslips"
+ },
+ {
+  "ts": "2026-12-05T02:26:19.813Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: InputNumber] `addonAfter` is deprecated. Please use `Space.Compact` instead.",
+  "url": "http://localhost:8081/people/hires/new"
+ },
+ {
+  "ts": "2026-12-05T02:27:36.494Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Tabs] `destroyInactiveTabPane` is deprecated. Please use `destroyOnHidden` instead.",
+  "url": "http://localhost:8081/payroll/runs/01a243fa-83cb-7732-acbd-92e4d0db37a8"
+ },
+ {
+  "ts": "2026-12-05T02:27:48.676Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Table] `index` parameter of `rowKey` function is deprecated. There is no guarantee that it will work as expected.",
+  "url": "http://localhost:8081/payroll/payslips"
+ },
+ {
+  "ts": "2026-12-05T02:28:46.133Z",
+  "step": "E2E-31b",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: Warning: There may be circular references",
+  "url": "http://localhost:8081/payroll/simulation"
+ },
+ {
+  "ts": "2026-12-05T02:28:49.246Z",
+  "step": "E2E-31b",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: [antd: Table] `index` parameter of `rowKey` function is deprecated. There is no guarantee that it will work as expected.",
+  "url": "http://localhost:8081/payroll/simulation"
+ },
+ {
+  "ts": "2026-12-05T02:30:01.564Z",
+  "step": "FE-EVID",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Warning: Warning: There may be circular references",
+  "url": "http://localhost:8081/people/employees/01a243e3-04c1-76e9-b94f-9ece703e50e5?tab=dependants"
+ },
+ {
+  "ts": "2026-12-05T02:30:04.294Z",
+  "step": "FE-EVID",
+  "role": "admin",
+  "type": "console",
+  "level": "error",
+  "text": "Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)",
+  "url": "http://localhost:8081/people/employees/01a243e3-04c1-76e9-b94f-9ece703e50e5?tab=dependants"
+ }
+]

@@ -8,13 +8,14 @@ import { coreRegistry } from '@/modules/core';
 import { peopleRegistry } from '@/modules/people';
 import { attendanceRegistry } from '@/modules/time-attendance';
 import { payrollRegistry } from '@/modules/payroll';
+import { saasRegistry } from '@/modules/saas';
 import { AppProviders } from './providers';
 import { createAppRouter } from './router';
 
 export function App() {
   const queryClient = useMemo(() => createQueryClient(), []);
   const router = useMemo(() => createAppRouter(queryClient), [queryClient]);
-  const registry = useMemo(() => mergeRegistries([coreRegistry, peopleRegistry, attendanceRegistry, payrollRegistry]), []);
+  const registry = useMemo(() => mergeRegistries([coreRegistry, peopleRegistry, attendanceRegistry, payrollRegistry, saasRegistry]), []);
 
   useEffect(() => {
     // A 401: drop the cached /me and send the user to the login page. Only a session that existed (a /me was loaded)

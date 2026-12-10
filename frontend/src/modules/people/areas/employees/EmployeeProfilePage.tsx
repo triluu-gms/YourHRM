@@ -3,7 +3,7 @@ import { Alert, Card, DatePicker, Result, Skeleton, Space, Tabs, Tag, Typography
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { ISODate, UUID } from '@/shared/api';
-import { DescriptionList, PageHeader, ProblemAlert } from '@/shared/components';
+import { DescriptionList, EmployeeName, PageHeader, ProblemAlert } from '@/shared/components';
 import { DATE_FORMAT, formatDate } from '@/shared/format';
 import {
   EmploymentStatusTag,
@@ -120,7 +120,7 @@ function ProfileSummary({ profile }: { profile: EmployeeProfile }) {
             label: tp('common.manager'),
             value: a?.managerEmploymentId ? (
               <Link to="/people/employees/$employmentId" params={{ employmentId: a.managerEmploymentId }}>
-                {a.managerName ?? a.managerEmploymentId}
+                {a.managerName ?? <EmployeeName id={a.managerEmploymentId} />}
               </Link>
             ) : (
               a?.managerName

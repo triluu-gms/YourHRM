@@ -16,7 +16,8 @@ export interface DataTableProps<T> extends Omit<TableProps<T>, 'dataSource' | 'p
 export function DataTable<T extends object>({ data, isLoading, error, paging, rowKey = 'id', ...rest }: DataTableProps<T>) {
   const { t } = useTranslation();
   const items = Array.isArray(data) ? data : (data?.items ?? []);
-  const total = Array.isArray(data) ? data.length : data?.total;
+  // a plain array with `hasMore` is one server page of unknown total: let `hasMore` drive the pager
+  const total = Array.isArray(data) ? (paging?.hasMore !== undefined ? undefined : data.length) : data?.total;
   return (
     <>
       {error ? <ProblemAlert error={error} style={{ marginBottom: 12 }} /> : null}

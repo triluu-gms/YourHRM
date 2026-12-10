@@ -4,8 +4,10 @@ import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+import vn.yourhrm.core.api.LegalEntityPayrollLocks;
 import vn.yourhrm.payroll.api.LegalEntityPayLocks;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.infra.PayDb;
@@ -15,9 +17,13 @@ import vn.yourhrm.shared.auth.api.AuthorizationTarget;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 
-/** {@link LegalEntityPayLocks} over {@code pay.pay_group}, {@code pay.payroll_run} and {@code pay.pay_period}. */
+/**
+ * {@link LegalEntityPayLocks} over {@code pay.pay_group}, {@code pay.payroll_run} and {@code pay.pay_period}; also
+ * Core's SPI {@link LegalEntityPayrollLocks} (C-16), with which Core refuses retroactive statutory changes of a legal
+ * entity or location inside a locked payroll period (BR-PAY-087).
+ */
 @Service
-public class LegalEntityPayLockService implements LegalEntityPayLocks {
+public class LegalEntityPayLockService implements LegalEntityPayLocks, LegalEntityPayrollLocks {
 
     private final PayDb db;
     private final AuthorizationService authz;
@@ -34,6 +40,13 @@ public class LegalEntityPayLockService implements LegalEntityPayLocks {
             throw ApiException.notFound("Legal entity", legalEntityId);
         }
         return status(legalEntityId, asOf);
+    }
+
+    /** Core's view (C-16): the latest locked period end of the legal entity. */
+    @Override
+    @PayTransactional(readOnly = true)
+    public Optional<LocalDate> lockedThrough(UUID legalEntityId, LocalDate asOf) {
+        return Optional.ofNullable(status(legalEntityId, asOf).lockedThrough());
     }
 
     private static final String GROUPS = """

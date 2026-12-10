@@ -20,7 +20,11 @@
   "statutory": {
     "title": "Báo cáo theo luật định",
     "intro": "Báo cáo lao động gửi cơ quan quản lý lao động: báo cáo tình hình thay đổi lao động 6 tháng, thông báo biến động lao động hằng tháng và bản xuất sổ quản lý lao động.",
-    "tabs": { "register": "Sổ theo dõi báo cáo", "labourChange": "Thay đổi lao động 6 tháng", "fluctuation": "Biến động lao động tháng" },
+    "tabs": {
+      "register": "Sổ theo dõi báo cáo",
+      "labourChange": "Thay đổi lao động 6 tháng",
+      "fluctuation": "Biến động lao động tháng"
+    },
     "allTypes": "Tất cả loại báo cáo",
     "generate": "Lập báo cáo",
     "generated": "Đã lập báo cáo",
@@ -50,7 +54,12 @@
       "ACKNOWLEDGED": "Đã có biên nhận",
       "CANCELLED": "Đã hủy"
     },
-    "channels": { "PORTAL": "Cổng trực tuyến", "PAPER": "Bản giấy", "EMAIL": "Thư điện tử", "OTHER": "Khác" },
+    "channels": {
+      "PORTAL": "Cổng trực tuyến",
+      "PAPER": "Bản giấy",
+      "EMAIL": "Thư điện tử",
+      "OTHER": "Khác"
+    },
     "preview": {
       "load": "Xem",
       "headcountStart": "Số lao động đầu kỳ",
@@ -102,7 +111,17 @@
     "size": "Dung lượng",
     "createdAt": "Thời điểm tạo",
     "notes": "Ghi chú của nhân sự",
-    "noFile": "Chưa lập tệp báo cáo."
+    "noFile": "Chưa lập tệp báo cáo.",
+    "editNotes": "Ghi chú rà soát",
+    "notesSaved": "Đã lưu ghi chú và tạo lại báo cáo",
+    "notesHint": "Ghi chú theo từng chỉ tiêu được in vào cột \"Ghi chú\" của báo cáo; lưu sẽ tạo lại tệp báo cáo (phiên bản mới).",
+    "noteLines": {
+      "HEADCOUNT_START": "Số lao động đầu kỳ",
+      "HIRES": "Số lao động tăng trong kỳ",
+      "TERMINATIONS": "Số lao động giảm trong kỳ",
+      "HEADCOUNT_END": "Số lao động cuối kỳ",
+      "FEMALE_END": "Trong đó: lao động nữ"
+    }
   },
   "labourBook": {
     "title": "Sổ quản lý lao động",
@@ -115,6 +134,13 @@
     "contract": "Hợp đồng",
     "contractPeriod": "Thời hạn hợp đồng",
     "salary": "Tiền lương",
+    "payForm": "Hình thức trả lương",
+    "payForms": {
+      "TIME": "Theo thời gian",
+      "PIECE": "Theo sản phẩm",
+      "OTHER": "Khác"
+    },
+    "salaryHistory": "Diễn biến lương",
     "si": "Tham gia BHXH",
     "hireDate": "Ngày vào làm",
     "terminationDate": "Ngày nghỉ việc",
@@ -172,7 +198,12 @@
     "lastError": "Lỗi gần nhất",
     "receivedAt": "Nhận lúc",
     "processedAt": "Xử lý lúc",
-    "statuses": { "RECEIVED": "Đã nhận", "PROCESSED": "Đã xử lý", "FAILED": "Lỗi", "SKIPPED": "Bỏ qua" }
+    "statuses": {
+      "RECEIVED": "Đã nhận",
+      "PROCESSED": "Đã xử lý",
+      "FAILED": "Lỗi",
+      "SKIPPED": "Bỏ qua"
+    }
   },
   "errors": {
     "invalid-period": "Kỳ không hợp lệ.",
@@ -186,5 +217,17 @@
     "report-already-submitted": "Báo cáo của kỳ này đã nộp, không lập lại được.",
     "report-type-not-supported": "Loại báo cáo này chưa được hỗ trợ.",
     "invalid-status": "Trạng thái hộp thư không hợp lệ."
+  },
+  "codes": {
+    "unspecified": "Không xác định",
+    "movement": {
+      "HIRE": "Tăng",
+      "TERMINATION": "Giảm"
+    },
+    "change": {
+      "REGISTER": "Đăng ký mới",
+      "END": "Kết thúc",
+      "CHANGE": "Thay đổi"
+    }
   }
 }

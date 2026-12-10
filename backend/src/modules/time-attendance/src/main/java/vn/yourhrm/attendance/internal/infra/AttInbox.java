@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 
@@ -49,11 +50,12 @@ public class AttInbox {
     /**
      * Stable id of an in-process event that carries no envelope id: a name-based UUID of its type and JSON content, so
      * a redelivered identical event is recognised. Two events with identical content are one change (handlers are
-     * idempotent on content anyway).
+     * idempotent on content anyway). Map entries are written sorted, so the in-process event and its bus copy (read
+     * back from the outbox JSON) give the same id.
      */
     public UUID contentId(String eventType, Object event) {
-        return UUID.nameUUIDFromBytes((eventType + "|" + json.writeValueAsString(event))
-                .getBytes(StandardCharsets.UTF_8));
+        String content = json.writer().with(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS).writeValueAsString(event);
+        return UUID.nameUUIDFromBytes((eventType + "|" + content).getBytes(StandardCharsets.UTF_8));
     }
 
     /** {@code handler} returns true when it applied something (PROCESSED), false when there was nothing (SKIPPED). */

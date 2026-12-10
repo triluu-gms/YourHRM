@@ -104,7 +104,7 @@ public class SpecialStatusService {
                     return new StatusView(rs.getObject("id", UUID.class), personId,
                             rs.getObject("employment_id", UUID.class), rs.getString("status_type"),
                             rs.getBoolean("is_sensitive"), rs.getObject("valid_from", LocalDate.class),
-                            rs.getObject("valid_to", LocalDate.class), rs.getString("classification_code"),
+                            rs.getObject("valid_to", LocalDate.class), classification(rs),
                             PersonKeys.DERIVED_FROM_BIRTH_DATE.equals(rs.getString("raw_class")),
                             rs.getObject("evidence_document_id", UUID.class), rs.getString("status"), rs.getInt("version"));
                 })
@@ -176,6 +176,7 @@ public class SpecialStatusService {
         if ("HAZARDOUS_JOB".equals(row.type()) && (c.overrideReason() == null || c.overrideReason().isBlank())) {
             throw ApiException.unprocessable("hazardous-override-incomplete", "A hazardous-job override needs a reason");
         }
+        requireConsentToKeepProcessing(personId, row.type());
         checkPeriod(row.validFrom(), c.validTo());
         Sealed detail = seal(support.tenant(), personId, c.details());
         int updated;
@@ -219,7 +220,7 @@ public class SpecialStatusService {
     @HrTransactional
     public StatusView attachEvidence(UUID personId, UUID id, UUID documentId) {
         support.requirePerson(PeoplePermissions.SPECIAL_STATUS_UPDATE, personId);
-        row(personId, id);
+        requireConsentToKeepProcessing(personId, row(personId, id).type());
         support.requireDocument(documentId, PersonKeys.DOC_SPECIAL_STATUS_EVIDENCE, PersonKeys.OWNER_SPECIAL_STATUS, id);
         db.jdbc().sql("""
                         update hr.special_status set evidence_document_id = :d, version = version + 1, updated_by = :a
@@ -295,7 +296,27 @@ public class SpecialStatusService {
 
     // ---------------------------------------------------------------------------------------------------------------
 
+    /**
+     * A consent-based status (party / youth-union membership) is changed or given evidence only while the person's
+     * consent holds: after a withdrawal ({@code saas.ConsentChanged} WITHDRAWN) the record is no longer processed, only
+     * cancelled (BR-PPL-151). Whether a withdrawal must also erase the stored record is open {@code [verify-legal]}.
+     */
+    private void requireConsentToKeepProcessing(UUID personId, String type) {
+        if (CONSENT_REQUIRED.contains(type)) {
+            support.requireConsent(personId, PersonConsentRegistry.PURPOSE_POLITICAL_MEMBERSHIP);
+        }
+    }
+
     private record StatusRow(String type, UUID employmentId, LocalDate validFrom, LocalDate validTo, boolean derived) {
+    }
+
+    /**
+     * The hazardous-work classification shown to callers. Rows derived from the birth date carry
+     * {@link PersonKeys#DERIVED_FROM_BIRTH_DATE} in classification_code as a marker, not a classification: hidden.
+     */
+    private static String classification(java.sql.ResultSet rs) throws java.sql.SQLException {
+        String c = rs.getString("classification_code");
+        return PersonKeys.DERIVED_FROM_BIRTH_DATE.equals(rs.getString("raw_class")) ? null : c;
     }
 
     private StatusRow row(UUID personId, UUID id) {
@@ -320,7 +341,7 @@ public class SpecialStatusService {
                 .query((rs, n) -> new StatusView(id, rs.getObject("person_id", UUID.class),
                         rs.getObject("employment_id", UUID.class), rs.getString("status_type"),
                         rs.getBoolean("is_sensitive"), rs.getObject("valid_from", LocalDate.class),
-                        rs.getObject("valid_to", LocalDate.class), rs.getString("classification_code"),
+                        rs.getObject("valid_to", LocalDate.class), classification(rs),
                         PersonKeys.DERIVED_FROM_BIRTH_DATE.equals(rs.getString("raw_class")),
                         rs.getObject("evidence_document_id", UUID.class), rs.getString("status"), rs.getInt("version")))
                 .single();

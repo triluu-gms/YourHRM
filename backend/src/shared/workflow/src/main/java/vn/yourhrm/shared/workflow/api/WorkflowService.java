@@ -20,6 +20,13 @@ public interface WorkflowService {
      */
     StartResult start(StartRequest request);
 
+    /**
+     * Like {@link #start}, for a requester outside the tenant: no tenant user is bound (a platform operator asking
+     * the tenant for a support grant, BR-SAAS-033). {@code requesterName} is shown to the approvers in place of a
+     * user; the approver chain must come from role / permission resolvers.
+     */
+    StartResult startForExternalRequester(StartRequest request, String requesterName);
+
     /** The owner module applied the outcome. Idempotent. */
     void acknowledgeCallback(UUID callbackId, Map<String, Object> moduleResult);
 

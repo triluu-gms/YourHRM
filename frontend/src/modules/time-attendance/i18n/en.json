@@ -15,6 +15,7 @@
       "unscheduled": "Unscheduled employees",
       "enrolmentMappings": "Enrolment mappings",
       "punchQuarantine": "Unmatched punches",
+      "punchImports": "Punch import batches",
       "timesheets": "Timesheets",
       "employeeTimesheet": "Employee timesheet",
       "leaveGroup": "Leave",
@@ -36,7 +37,9 @@
       "mySchedule": "My schedule",
       "myLeave": "My leave",
       "myOvertime": "My overtime",
-      "myRequests": "My requests"
+      "myRequests": "My requests",
+      "myCorrections": "Attendance corrections",
+      "myOvertimeRequests": "My overtime requests"
     }
   }
 }

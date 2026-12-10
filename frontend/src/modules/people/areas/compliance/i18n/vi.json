@@ -91,6 +91,7 @@
     "derived": "Tự xác định",
     "sensitive": "Nhạy cảm",
     "consentHint": "Chỉ ghi nhận thông tin đảng viên / đoàn viên khi có sự đồng ý của người lao động.",
+    "manageConsent": "Ghi nhận / rút lại sự đồng ý",
     "cancel": "Hủy tình trạng",
     "cancelConfirm": "Hủy tình trạng này?",
     "cancelled": "Đã hủy tình trạng",

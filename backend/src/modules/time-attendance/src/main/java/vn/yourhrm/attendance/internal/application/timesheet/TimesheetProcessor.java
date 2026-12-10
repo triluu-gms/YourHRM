@@ -43,6 +43,8 @@ import vn.yourhrm.attendance.internal.infra.AttTransactional;
 import vn.yourhrm.attendance.internal.infra.punch.PunchStore;
 import vn.yourhrm.attendance.internal.infra.punch.PunchStore.EmploymentDates;
 import vn.yourhrm.attendance.internal.infra.punch.PunchStore.PunchRow;
+import vn.yourhrm.attendance.internal.infra.schedule.PeopleStatusStore;
+import vn.yourhrm.attendance.internal.infra.schedule.PeopleStatusStore.Suspension;
 import vn.yourhrm.attendance.internal.infra.schedule.ShiftPatternStore;
 import vn.yourhrm.attendance.internal.infra.schedule.ShiftPatternStore.ShiftRow;
 import vn.yourhrm.attendance.internal.infra.timesheet.MenstrualBreakStore;
@@ -101,6 +103,7 @@ public class TimesheetProcessor {
     private final PunchStore punches;
     private final TimesheetStore store;
     private final MenstrualBreakStore menstrual;
+    private final PeopleStatusStore people;
     private final Settings settings;
     private final AttendanceLegalParameters legal;
     private final BusinessClock clock;
@@ -117,10 +120,11 @@ public class TimesheetProcessor {
     }
 
     public TimesheetProcessor(WorkScheduleResolver schedules, ShiftPatternStore shifts, PunchStore punches,
-            TimesheetStore store, MenstrualBreakStore menstrual, Settings settings, AttendanceLegalParameters legal,
-            BusinessClock clock,
+            TimesheetStore store, MenstrualBreakStore menstrual, PeopleStatusStore people, Settings settings,
+            AttendanceLegalParameters legal, BusinessClock clock,
             ObjectProvider<ActualOvertimeSink> otSinks, ObjectProvider<LockedDayChangeSink> lockedSinks,
             @Qualifier(AttDb.TX) PlatformTransactionManager attTm) {
+        this.people = people;
         this.schedules = schedules;
         this.shifts = shifts;
         this.punches = punches;
@@ -228,6 +232,8 @@ public class TimesheetProcessor {
         List<LocalDate> declared = menstrual.activeDates(employmentId, from.withDayOfMonth(1),
                 to.withDayOfMonth(to.lengthOfMonth()));
         Map<String, Integer> menstrualDays = new HashMap<>();
+        // ATT-039 (Q12): days of a contract suspension are SUSPENDED, not absent
+        List<Suspension> suspensions = people.suspensions(employmentId, from, to);
 
         // FE-BUG-036: days outside the employment (before the hire, after the end) have no schedule assignment; their
         // day type comes from the nearest schedule's pattern (as for the standard days), not "weekly rest" by default
@@ -293,7 +299,7 @@ public class TimesheetProcessor {
                 }
             }
             List<Leave> dayLeaves = leaves.getOrDefault(d, List.of()).stream()
-                    .map(l -> new Leave(code(codes, l.code(), "LEAVE"), l.part())).toList();
+                    .map(l -> new Leave(code(codes, l.code(), "LEAVE"), l.part(), l.from(), l.to())).toList();
             String mode = pairing.computeIfAbsent(le + "|" + d, k -> pairingMode(le, day));
             UUID loc = pl.map(PunchStore.Placement::locationId).orElse(null);
             LocalTime[] night = new LocalTime[2];
@@ -303,7 +309,9 @@ public class TimesheetProcessor {
                             k -> legalInt(AttendanceLegalParameters.PROTECTED_BREAK_MENSTRUAL_DAYS, le, loc, day));
             boolean menstrualDay = ProtectedBreaks.credited(declared, perMonth).contains(d);
             int protectedMin = protectedMinutes(employmentId, le, loc, d, menstrualDay);
-            DayInput input = new DayInput(d, zone, employed ? "EMPLOYED" : "NOT_EMPLOYED", dayType, paidHoliday,
+            String employment = !employed ? "NOT_EMPLOYED"
+                    : suspensions.stream().anyMatch(s -> s.covers(day)) ? "SUSPENDED" : "EMPLOYED";
+            DayInput input = new DayInput(d, zone, employment, dayType, paidHoliday,
                     shift, dayPunches, dayLeaves, override, manual, mode, night[0], night[1], protectedMin);
             DayResult result = DayCalculator.compute(input);
             Placement placement = new Placement(p == null ? null : p.assignmentKey(), le,
@@ -366,7 +374,7 @@ public class TimesheetProcessor {
             return "SUBSTITUTE_HOLIDAY";
         }
         Holiday h = p.holiday();
-        if (h != null && !h.foreignersOnly()) {
+        if (h != null) {                // only days the employee is entitled to (ATT-005: foreigners' days included)
             return switch (h.dayType()) {
                 case "PUBLIC" -> "PUBLIC_HOLIDAY";
                 case "SUBSTITUTE" -> "SUBSTITUTE_HOLIDAY";

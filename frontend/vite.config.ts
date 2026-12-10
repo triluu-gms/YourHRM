@@ -20,12 +20,23 @@ export default defineConfig(({ mode }) => {
           clientSecret: env.YHRM_KEYCLOAK_CLIENT_SECRET,
         },
         staticToken: env.YHRM_DEV_TOKEN,
+        // Operator console (/platform/**): its own realm, cookie and session; /api/v1/platform/** gets this token only.
+        platform: {
+          keycloak: {
+            issuer: env.YHRM_PLATFORM_KEYCLOAK_ISSUER ?? 'http://localhost:8180/realms/yourhrm-ops',
+            clientId: env.YHRM_PLATFORM_KEYCLOAK_CLIENT_ID ?? 'yourhrm-ops-web',
+            clientSecret: env.YHRM_PLATFORM_KEYCLOAK_CLIENT_SECRET,
+          },
+          staticToken: env.YHRM_DEV_PLATFORM_TOKEN,
+        },
       }),
     ],
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },
     server: {
+      // YHRM_DEV_HOST=0.0.0.0 (in .env) listens on every interface, for a browser on another machine.
+      host: env.YHRM_DEV_HOST || 'localhost',
       port: 8081,
       strictPort: true,
       // Transform the whole module graph (~450 files) at start-up, not on the browser's first request.

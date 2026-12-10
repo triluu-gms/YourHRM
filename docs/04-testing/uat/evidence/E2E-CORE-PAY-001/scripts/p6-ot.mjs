@@ -1,0 +1,22 @@
+import { open, step, shot, go, text, close, scan, log } from './lib.mjs';
+import fs from 'node:fs';
+const R = JSON.parse(fs.readFileSync('run.json'));
+const { page } = await open('admin');
+step('E2E-23a', 'OT list for employee');
+await go(page, '/attendance/overtime-requests');
+await page.locator('main .ant-select').first().click(); await page.keyboard.type(R.empNo, { delay: 40 }); await page.waitForTimeout(1500);
+await page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option').first().click(); await page.waitForTimeout(2500);
+await scan(page); await shot(page, 'E2E-23a-list');
+console.log((await text(page)).replace(/\n+/g, ' | ').slice(700, 2000));
+console.log('BTNS', (await page.locator('main').getByRole('button').allInnerTexts()).join(' / '));
+// first close skipped
+const { page: p2 } = await open('admin');
+await go(p2, '/attendance/overtime-requests');
+await p2.locator('main .ant-select').first().click(); await p2.keyboard.type(R.empNo, { delay: 40 }); await p2.waitForTimeout(1500);
+await p2.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option').first().click(); await p2.waitForTimeout(2500);
+await p2.getByText('Xem', { exact: true }).first().click(); await p2.waitForTimeout(2500);
+console.log('DETAIL', p2.url(), (await text(p2)).replace(/\n+/g, ' | ').slice(500, 2000));
+console.log('BTNS', (await p2.locator('main').getByRole('button').allInnerTexts()).join(' / '));
+await shot(p2, 'E2E-23b-detail');
+R.otUrl = p2.url().replace('http://localhost:8081', ''); fs.writeFileSync('run.json', JSON.stringify(R, null, 1));
+await close();

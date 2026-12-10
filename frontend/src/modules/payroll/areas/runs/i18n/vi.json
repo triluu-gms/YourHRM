@@ -43,7 +43,8 @@
     "severity": "Mức độ",
     "code": "Mã",
     "message": "Nội dung",
-    "kind": "Thay đổi"
+    "kind": "Thay đổi",
+    "exception": "Ngoại lệ"
   },
   "subtype": {
     "ADVANCE": "Tạm ứng lương",
@@ -225,7 +226,24 @@
       "HELD": "Đang giữ",
       "RELEASED": "Đã nhả",
       "PENDING": "Chờ",
-      "REFUSED": "Bị từ chối"
+      "REFUSED": "Bị từ chối",
+      "CONSUMED": "Đã sử dụng"
+    },
+    "scopeName": {
+      "PERIOD": "Cả kỳ",
+      "EMPLOYMENT": "Nhân viên"
+    },
+    "kindName": {
+      "REGULAR": "Thường kỳ",
+      "EARLY_CLOSE": "Chốt sớm",
+      "OFF_CYCLE_RETRO": "Hồi tố ngoài kỳ"
+    },
+    "releaseReasonName": {
+      "REJECTED": "Bảng lương bị từ chối",
+      "WITHDRAWN": "Bảng lương bị rút",
+      "CANCELLED": "Bảng lương bị hủy",
+      "REOPEN_REQUESTED": "Yêu cầu mở lại kỳ công",
+      "UNLOCKED": "Mở khóa"
     }
   },
   "unlocks": {
@@ -306,6 +324,46 @@
       "otherDeductions": "Khoản giảm trừ khác",
       "pitWithheld": "Thuế TNCN đã khấu trừ",
       "pitThisPayment": "Thuế TNCN phải khấu trừ thêm"
+    },
+    "methods": {
+      "PROGRESSIVE": "Biểu thuế lũy tiến từng phần",
+      "FLAT_10": "Khấu trừ 10%",
+      "FLAT_20": "Thuế suất 20% (không cư trú)",
+      "NONE": "Không khấu trừ",
+      "NONE_COMMITMENT": "Không khấu trừ (cam kết 08/CK)"
     }
+  },
+  "exceptionName": {
+    "NET_NEGATIVE": "Thực lĩnh âm",
+    "NET_ZERO": "Thực lĩnh bằng 0",
+    "NET_BELOW_PCT": "Thực lĩnh quá thấp",
+    "VARIANCE_ABOVE_THRESHOLD": "Biến động thực lĩnh lớn",
+    "BANK_MISSING": "Thiếu tài khoản ngân hàng",
+    "TAX_CODE_INVALID": "Mã số thuế không hợp lệ",
+    "SI_NUMBER_MISSING": "Thiếu mã số BHXH",
+    "LEAVER_PAID": "Trả lương người đã nghỉ",
+    "INSURANCE_DECISION_MISSING": "Thiếu quyết định bảo hiểm",
+    "CALCULATION_ERROR": "Lỗi tính lương",
+    "ATTENDANCE_NOT_CLOSED": "Chưa chốt công",
+    "ATTENDANCE_STALE": "Kết quả công đã cũ",
+    "INPUTS_CHANGED": "Dữ liệu đầu vào đã đổi",
+    "POPULATION_DIFFERENCE": "Chênh lệch danh sách nhân viên"
+  },
+  "lineDetail": {
+    "NET": "Tính theo thực lĩnh",
+    "SUSPENSION": "Tạm hoãn hợp đồng",
+    "TEMP_TRANSFER": "Chuyển làm công việc khác",
+    "STATUTORY": "Khấu trừ theo luật",
+    "COURT_ORDER": "Theo quyết định của tòa án",
+    "DAMAGE_COMPENSATION": "Bồi thường thiệt hại",
+    "ADVANCE": "Thu hồi tạm ứng",
+    "LOAN": "Trả nợ vay",
+    "OTHER": "Khấu trừ khác",
+    "OT-WD": "Làm thêm ngày thường",
+    "OT-RD": "Làm thêm ngày nghỉ hằng tuần",
+    "OT-PH": "Làm thêm ngày lễ, Tết",
+    "OT-WD-N": "Làm thêm ban đêm ngày thường",
+    "OT-RD-N": "Làm thêm ban đêm ngày nghỉ hằng tuần",
+    "OT-PH-N": "Làm thêm ban đêm ngày lễ, Tết"
   }
 }

@@ -59,7 +59,34 @@ public class ContractDocuments implements DocumentTypeCatalogue, DocumentOwnerRe
             MergeField.text("job.title_vi", "Chức danh (tiếng Việt)", "Job title (Vietnamese)", "Kỹ sư phần mềm"),
             MergeField.text("job.title_en", "Chức danh (tiếng Anh)", "Job title (English)", "Software engineer"),
             MergeField.text("signatory.name", "Người ký phía công ty", "Employer's signatory", "Nguyễn Văn A"),
-            MergeField.text("signatory.title", "Chức vụ người ký", "Signatory's title", "Giám đốc / Director"));
+            MergeField.text("signatory.title", "Chức vụ người ký", "Signatory's title", "Giám đốc / Director"),
+            // BR-PPL-057 / review Q3: authorised signer, entered by hand on the contract
+            MergeField.text("signatory.authorisation_no", "Số giấy ủy quyền của người ký",
+                    "Signatory's authorisation letter no.", "05/2026/GUQ"),
+            MergeField.text("signatory.authorisation_date", "Ngày giấy ủy quyền", "Authorisation letter date",
+                    "02/01/2026"),
+            // BR-PPL-057 / review Q2: Labour Code art. 21 terms [verify-legal]
+            MergeField.text("employee.national_id_type", "Loại giấy tờ tùy thân", "ID document type", "CCCD"),
+            MergeField.text("employee.national_id", "Số CCCD (đầy đủ khi có quyền xem dữ liệu nhạy cảm, có ghi log)",
+                    "ID number (in full only with the sensitive-data permission, audited)", "001090000123"),
+            MergeField.text("employee.address", "Nơi cư trú của người lao động", "Employee's address",
+                    "12 Phố Huế, Phường Hai Bà Trưng, Thành phố Hà Nội"),
+            MergeField.text("contract.workplace", "Địa điểm làm việc", "Workplace", "Văn phòng Hà Nội"),
+            MergeField.text("contract.working_time", "Thời giờ làm việc, nghỉ ngơi", "Working and rest time",
+                    "08:00–17:00, Thứ Hai–Thứ Sáu"),
+            MergeField.text("contract.pay_basis_vi", "Hình thức lương (tiếng Việt)", "Pay basis (Vietnamese)",
+                    "Lương gộp (GROSS)"),
+            MergeField.text("contract.pay_basis_en", "Hình thức lương (tiếng Anh)", "Pay basis (English)",
+                    "Gross salary"),
+            MergeField.text("contract.salary_amount", "Mức lương", "Salary", "15.000.000"),
+            MergeField.text("contract.currency", "Đơn vị tiền tệ", "Currency", "VND"),
+            MergeField.text("contract.payment_method", "Hình thức trả lương", "Payment method", "Chuyển khoản"),
+            MergeField.text("contract.payment_timing", "Kỳ hạn trả lương", "Payment timing",
+                    "Ngày 05 hằng tháng"),
+            MergeField.text("contract.allowances", "Phụ cấp và các khoản bổ sung", "Allowances",
+                    "Phụ cấp ăn trưa: 730.000"),
+            MergeField.text("contract.social_insurance", "Bảo hiểm xã hội, y tế, thất nghiệp",
+                    "Social, health and unemployment insurance", "Tham gia theo quy định của pháp luật"));
 
     static final List<MergeField> APPENDIX_FIELDS = List.of(
             MergeField.text("appendix.no", "Số phụ lục", "Appendix number", "001/2026/HĐLĐ-HQ/PL01"),

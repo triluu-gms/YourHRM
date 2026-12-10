@@ -20,7 +20,11 @@
   "statutory": {
     "title": "Statutory reports",
     "intro": "Labour reports to the labour authority: the 6-monthly labour change report, the monthly fluctuation notice and the labour book export.",
-    "tabs": { "register": "Register", "labourChange": "6-monthly labour change", "fluctuation": "Monthly fluctuation" },
+    "tabs": {
+      "register": "Register",
+      "labourChange": "6-monthly labour change",
+      "fluctuation": "Monthly fluctuation"
+    },
     "allTypes": "All report types",
     "generate": "Generate report",
     "generated": "Report generated",
@@ -50,7 +54,12 @@
       "ACKNOWLEDGED": "Acknowledged",
       "CANCELLED": "Cancelled"
     },
-    "channels": { "PORTAL": "Online portal", "PAPER": "Paper", "EMAIL": "E-mail", "OTHER": "Other" },
+    "channels": {
+      "PORTAL": "Online portal",
+      "PAPER": "Paper",
+      "EMAIL": "E-mail",
+      "OTHER": "Other"
+    },
     "preview": {
       "load": "Show",
       "headcountStart": "Headcount at start",
@@ -102,7 +111,17 @@
     "size": "Size",
     "createdAt": "Created at",
     "notes": "HR notes",
-    "noFile": "No file generated yet."
+    "noFile": "No file generated yet.",
+    "editNotes": "Review notes",
+    "notesSaved": "Notes saved and the report regenerated",
+    "notesHint": "Notes per line are printed in the report's \"Notes\" column; saving regenerates the report file (new version).",
+    "noteLines": {
+      "HEADCOUNT_START": "Headcount at period start",
+      "HIRES": "Employees added in the period",
+      "TERMINATIONS": "Employees leaving in the period",
+      "HEADCOUNT_END": "Headcount at period end",
+      "FEMALE_END": "Of which: female employees"
+    }
   },
   "labourBook": {
     "title": "Labour book",
@@ -115,6 +134,13 @@
     "contract": "Contract",
     "contractPeriod": "Contract period",
     "salary": "Salary",
+    "payForm": "Pay form",
+    "payForms": {
+      "TIME": "Time-based",
+      "PIECE": "Product-based",
+      "OTHER": "Other"
+    },
+    "salaryHistory": "Salary history",
     "si": "Social insurance",
     "hireDate": "Hire date",
     "terminationDate": "Termination date",
@@ -172,7 +198,12 @@
     "lastError": "Last error",
     "receivedAt": "Received",
     "processedAt": "Processed",
-    "statuses": { "RECEIVED": "Received", "PROCESSED": "Processed", "FAILED": "Failed", "SKIPPED": "Skipped" }
+    "statuses": {
+      "RECEIVED": "Received",
+      "PROCESSED": "Processed",
+      "FAILED": "Failed",
+      "SKIPPED": "Skipped"
+    }
   },
   "errors": {
     "invalid-period": "The period is invalid.",
@@ -186,5 +217,17 @@
     "report-already-submitted": "The report of this period was already submitted and cannot be regenerated.",
     "report-type-not-supported": "This report type is not supported yet.",
     "invalid-status": "Unknown inbox status."
+  },
+  "codes": {
+    "unspecified": "Unspecified",
+    "movement": {
+      "HIRE": "Hire",
+      "TERMINATION": "Termination"
+    },
+    "change": {
+      "REGISTER": "New registration",
+      "END": "End",
+      "CHANGE": "Change"
+    }
   }
 }

@@ -65,7 +65,7 @@ export function SettingDrawer({ settingKey, onClose }: { settingKey: string; onC
               },
               { label: t('settings.field.effectiveDated'), value: tc(s.effectiveDated ? 'common.yes' : 'common.no') },
               ...(s.valueType === 'ENUM'
-                ? [{ label: t('settings.field.allowedValues'), value: s.allowedValues.join(', '), span: 2 }]
+                ? [{ label: t('settings.field.allowedValues'), value: s.allowedValues.map((v) => t(`enumValue.${v}`, { defaultValue: v })).join(', '), span: 2 }]
                 : []),
             ]}
           />

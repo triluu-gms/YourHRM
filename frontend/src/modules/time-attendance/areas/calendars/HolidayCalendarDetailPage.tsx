@@ -14,6 +14,7 @@ import { useApplyTemplate, useCancelDate, useHolidayCalendar, useHolidayDates, u
 import { AssignDrawer, DateDrawer, EditCalendarDrawer, EndAssignmentModal } from './CalendarForms';
 import { DayTypeTag, lunarLabel, ReasonModal, useName } from './helpers';
 import { CALENDARS_NS } from './i18n';
+import { LunarDraftsTab } from './LunarDraftsTab';
 
 /** One holiday calendar: dates per year, template differences (TENANT_COPY) and legal-entity assignments. */
 export function HolidayCalendarDetailPage({ calendarId }: { calendarId: UUID }) {
@@ -60,6 +61,7 @@ export function HolidayCalendarDetailPage({ calendarId }: { calendarId: UUID }) 
               ...(c.source === 'TENANT_COPY'
                 ? [{ key: 'template', label: tc('diff.tab'), children: <TemplateTab calendar={c} /> }]
                 : []),
+              { key: 'lunar', label: tc('lunar.tab'), children: <LunarDraftsTab calendar={c} /> },
               { key: 'assignments', label: tc('assignment.tab'), children: <AssignmentsTab calendar={c} /> },
             ]}
           />
@@ -271,11 +273,11 @@ function AssignmentsTab({ calendar }: { calendar: HolidayCalendar }) {
   const locations = useLocations();
   const [assigning, setAssigning] = useState(false);
   const [ending, setEnding] = useState<CalendarAssignment | null>(null);
-  const leLabel = (id: UUID) => legalEntityLabel(legalEntities.data?.find((le) => le.id === id), i18n.language) || id;
+  const leLabel = (id: UUID) => legalEntityLabel(legalEntities.data?.find((le) => le.id === id), i18n.language) || '—';
   const locLabel = (id?: UUID | null) => {
     if (!id) return tc('assignment.wholeLegalEntity');
     const l = locations.data?.find((x) => x.id === id);
-    return l ? (l.current?.name ? `${l.code} – ${l.current.name}` : l.code) : id;
+    return l ? (l.current?.name ? `${l.code} – ${l.current.name}` : l.code) : '—';
   };
   const rows = [...calendar.assignments].sort((a, b) => (a.validFrom < b.validFrom ? 1 : -1));
 

@@ -34,7 +34,11 @@
     "at": "Time",
     "localTime": "Device time",
     "direction": "Direction",
-    "directions": { "IN": "In", "OUT": "Out", "UNKNOWN": "Unknown" },
+    "directions": {
+      "IN": "In",
+      "OUT": "Out",
+      "UNKNOWN": "Unknown"
+    },
     "terminal": "Terminal",
     "status": "Status",
     "statuses": {
@@ -77,7 +81,11 @@
     "intro": "Shifts, weekly rest days, public holidays and substitute days off of the month.",
     "dayKind": "Day kind",
     "unscheduled": "No schedule",
-    "kinds": { "WORK": "Working day", "REST": "Weekly rest", "OFF": "Day off" },
+    "kinds": {
+      "WORK": "Working day",
+      "REST": "Weekly rest",
+      "OFF": "Day off"
+    },
     "shift": "Shift",
     "stdHours": "Standard h",
     "holiday": "Holiday / substitute",
@@ -118,7 +126,11 @@
       "ADJUST": "Adjustment"
     },
     "quantity": "Quantity",
-    "units": { "DAY": "days", "HALF_DAY": "half days", "HOUR": "hours" },
+    "units": {
+      "DAY": "days",
+      "HALF_DAY": "half days",
+      "HOUR": "hours"
+    },
     "expiresOn": "Expires on",
     "reason": "Reason"
   },
@@ -137,7 +149,11 @@
     "endDate": "To",
     "endPart": "Ends",
     "endBeforeStart": "The end date cannot be before the start date.",
-    "parts": { "FULL": "Full day", "AM": "Morning", "PM": "Afternoon" },
+    "parts": {
+      "FULL": "Full day",
+      "AM": "Morning",
+      "PM": "Afternoon"
+    },
     "reason": "Reason",
     "previewTitle": "Expected duration",
     "durationDays": "Days",
@@ -147,6 +163,31 @@
     "warningCodes": {
       "insufficient-balance": "Insufficient balance in {year}.",
       "eligibility-gender-unverified": "Gender eligibility could not be verified; HR checks it on approval."
+    },
+    "unit": "Unit",
+    "units": {
+      "DAY": "Days",
+      "HALF_DAY": "Half days",
+      "HOUR": "Hours"
+    },
+    "date": "Date",
+    "startTime": "From (time)",
+    "endTime": "To (time)",
+    "timeRequired": "Choose the time.",
+    "endTimeBeforeStart": "The end time must be after the start time.",
+    "hoursHint": "Hourly leave lies within your shift on that day; breaks are not counted.",
+    "attachments": "Supporting documents",
+    "attachmentsHint": "PDF, JPG or PNG: e.g. the SI sick-leave certificate, discharge paper or birth certificate.",
+    "attachmentRequired": "This leave type needs a supporting document.",
+    "siTitle": "Data for the social insurance claim",
+    "noBalanceNote": "This leave type does not deduct from a leave balance.",
+    "rules": {
+      "deducts": "Deducts from your balance",
+      "noBalance": "No balance deducted",
+      "calendarDays": "Counted in calendar days",
+      "maxPerRequest": "At most {n} days per request",
+      "attachment": "Supporting document required",
+      "siClaim": "SI claim data required"
     }
   },
   "overtime": {
@@ -154,11 +195,21 @@
     "intro": "Use of the monthly and yearly overtime caps (approved, pending and opening hours).",
     "date": "As of",
     "none": "No overtime data yet.",
-    "kinds": { "MONTH": "This month", "YEAR": "This year" },
-    "levels": { "OK": "Within cap", "WARN": "Near the cap", "EXCEEDED": "Above the cap" },
+    "kinds": {
+      "MONTH": "This month",
+      "YEAR": "This year"
+    },
+    "levels": {
+      "OK": "Within cap",
+      "WARN": "Near the cap",
+      "EXCEEDED": "Above the cap"
+    },
     "usedOfCap": "{used} / {cap} h",
     "regime": "Cap regime",
-    "regimes": { "STANDARD_200": "Up to 200 h/year", "EXTENDED_300": "Up to 300 h/year" },
+    "regimes": {
+      "STANDARD_200": "Up to 200 h/year",
+      "EXTENDED_300": "Up to 300 h/year"
+    },
     "opening": "Opening (h)",
     "approved": "Approved (h)",
     "pending": "Pending (h)",
@@ -172,7 +223,11 @@
     "range": "Date range",
     "kind": "Request type",
     "allKinds": "All request types",
-    "kinds": { "LEAVE": "Leave", "OVERTIME": "Overtime", "CORRECTION": "Correction" },
+    "kinds": {
+      "LEAVE": "Leave",
+      "OVERTIME": "Overtime",
+      "CORRECTION": "Correction"
+    },
     "dates": "Dates",
     "subject": "Subject",
     "quantity": "Quantity",

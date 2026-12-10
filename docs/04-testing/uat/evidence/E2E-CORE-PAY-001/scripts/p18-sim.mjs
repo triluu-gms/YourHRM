@@ -1,0 +1,17 @@
+import { open, step, shot, go, text, close, scan, pick, fi, log } from './lib.mjs';
+import fs from 'node:fs';
+const R = JSON.parse(fs.readFileSync('run.json'));
+const { page } = await open('admin');
+step('E2E-31b', 'payslip simulation full month (PIT with 1 dependant)');
+await go(page, '/payroll/simulation');
+const f = page.locator('main');
+await pick(page, f, 'Nhân viên', R.empNo, R.empNo);
+await page.waitForTimeout(1500);
+await pick(page, f, 'Nhóm trả lương', null, 'HQ_MONTHLY').catch(e => log('note', { msg: 'pg ' + e.message.slice(0, 60) }));
+await pick(page, f, 'Kỳ lương', '12/2026', '12/2026 (').catch(e => log('note', { msg: 'period ' + e.message.slice(0, 60) }));
+await f.getByText('Bỏ qua bảng công').click().catch(e => log('note', { msg: 'skip ts ' + e.message.slice(0, 60) }));
+await shot(page, 'E2E-31b-form');
+await page.getByRole('button', { name: 'Mô phỏng' }).click(); await page.waitForTimeout(5000); await scan(page);
+await shot(page, 'E2E-31b');
+console.log((await text(page)).split('Mô phỏng').slice(-1)[0].replace(/\n+/g, ' | ').slice(0, 3500));
+await close();

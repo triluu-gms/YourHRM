@@ -70,8 +70,12 @@ public class PitDeclarationService {
     private final ObjectProvider<LegalParameters> legal;
     private final ObjectProvider<LegalEntityProfiles> profiles;
 
+    private final TemplateSchemas schemas;
+
     PitDeclarationService(PitDeclarationStore store, PitStore pit, CasualStore casual, AuthorizationService authz,
-            ObjectProvider<LegalParameters> legal, ObjectProvider<LegalEntityProfiles> profiles) {
+            ObjectProvider<LegalParameters> legal, ObjectProvider<LegalEntityProfiles> profiles,
+            TemplateSchemas schemas) {
+        this.schemas = schemas;
         this.store = store;
         this.pit = pit;
         this.casual = casual;
@@ -238,7 +242,8 @@ public class PitDeclarationService {
     }
 
     private String xsd(UUID le, LocalDate asOf, String version) {
-        return HtkkXml.schemaFor(value(le, XSD_KEY, asOf).orElse(null), version, XSD_KEY);
+        return schemas.xsd(FORM, asOf, version,
+                HtkkXml.schemaFor(value(le, XSD_KEY, asOf).orElse(null), version, XSD_KEY));
     }
 
     private Optional<Object> value(UUID le, String key, LocalDate asOf) {

@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import type { UUID } from '@/shared/api';
-import { shortId } from '../../common';
+import { UnknownRef } from '@/shared/components';
 import { usePersonLink } from './queries';
 
 /**
@@ -9,7 +9,7 @@ import { usePersonLink } from './queries';
  */
 export function PersonLink({ personId, name }: { personId: UUID; name?: string | null }) {
   const q = usePersonLink(personId);
-  const label = name ?? q.data?.person.fullName ?? shortId(personId);
+  const label = name ?? q.data?.person.fullName ?? (q.isPending ? '…' : <UnknownRef />);
   const employments = q.data?.employments ?? [];
   const target = employments.find((e) => e.pitPrimary) ?? employments[0];
   if (!target) return <>{label}</>;

@@ -31,8 +31,16 @@
     "givenNameRequired": "Cần nhập tên.",
     "birthDateMasked": "Ngày sinh hiển thị có thể đã bị che (ngày 1 tháng 1). Khi lưu, giá trị trong ô sẽ được ghi nên hãy tải ngày sinh thật hoặc sửa lại trước.",
     "loadBirthDate": "Tải ngày sinh thật",
-    "idTypes": { "CCCD": "CCCD (căn cước)", "CMND": "CMND (cũ)", "PASSPORT": "Hộ chiếu" },
-    "custody": { "EMPLOYER": "Công ty giữ", "EMPLOYEE": "Người lao động giữ", "RETURNED": "Đã trả người lao động" },
+    "idTypes": {
+      "CCCD": "CCCD (căn cước)",
+      "CMND": "CMND (cũ)",
+      "PASSPORT": "Hộ chiếu"
+    },
+    "custody": {
+      "EMPLOYER": "Công ty giữ",
+      "EMPLOYEE": "Người lao động giữ",
+      "RETURNED": "Đã trả người lao động"
+    },
     "fields": {
       "NATIONAL_ID": "Số định danh",
       "TAX_CODE": "Mã số thuế",
@@ -102,7 +110,12 @@
       "BIRTH_PLACE": "Nơi sinh"
     },
     "saved": "Đã lưu địa chỉ",
-    "ended": "Đã kết thúc địa chỉ"
+    "ended": "Đã kết thúc địa chỉ",
+    "mappingStatuses": {
+      "NOT_NEEDED": "Không cần chuyển đổi",
+      "MAPPED": "Đã chuyển đổi sang địa giới mới",
+      "UNMAPPED": "Chưa chuyển đổi được"
+    }
   },
   "contacts": {
     "title": "Liên hệ",
@@ -161,7 +174,12 @@
       "OLD_CCCD": "CCCD cũ",
       "OTHER": "Khác"
     },
-    "statuses": { "ACTIVE": "Còn hiệu lực", "EXPIRED": "Hết hạn", "REVOKED": "Bị thu hồi", "SUPERSEDED": "Đã thay thế" },
+    "statuses": {
+      "ACTIVE": "Còn hiệu lực",
+      "EXPIRED": "Hết hạn",
+      "REVOKED": "Bị thu hồi",
+      "SUPERSEDED": "Đã thay thế"
+    },
     "saved": "Đã lưu giấy tờ"
   },
   "qualifications": {
@@ -181,7 +199,13 @@
   },
   "hire": {
     "title": "Tiếp nhận nhân viên",
-    "steps": { "identify": "Định danh", "person": "Cá nhân", "employment": "Quan hệ lao động", "contract": "Hợp đồng & lương", "review": "Xem lại" },
+    "steps": {
+      "identify": "Định danh",
+      "person": "Cá nhân",
+      "employment": "Quan hệ lao động",
+      "contract": "Hợp đồng & lương",
+      "review": "Xem lại"
+    },
     "identifyHint": "Nhập số định danh để kiểm tra hồ sơ đã có trước khi tiếp nhận.",
     "check": "Kiểm tra",
     "noMatch": "Không tìm thấy hồ sơ. Hệ thống sẽ tạo hồ sơ cá nhân mới.",
@@ -217,7 +241,12 @@
     "workerCategory": "Loại người lao động",
     "workerCategoryRequired": "Chọn loại người lao động.",
     "workingRegime": "Mã chế độ làm việc",
-    "workerCategories": { "EMPLOYEE": "Người lao động", "EXPAT": "Người nước ngoài", "APPRENTICE": "Học nghề", "COLLABORATOR": "Cộng tác viên" },
+    "workerCategories": {
+      "EMPLOYEE": "Người lao động",
+      "EXPAT": "Người nước ngoài",
+      "APPRENTICE": "Học nghề",
+      "COLLABORATOR": "Cộng tác viên"
+    },
     "assignment": "Phân công đầu tiên",
     "orgUnitRequired": "Chọn đơn vị.",
     "costCentre": "Trung tâm chi phí",
@@ -241,13 +270,23 @@
     "probationPayPct": "Lương thử việc (%)",
     "probationLevel": "Cấp thử việc",
     "probationLevelHint": "Quyết định thời gian thử việc tối đa. Bỏ trống thì lấy theo ngạch bậc (thiết lập hr.probation_level_by_grade).",
-    "probationLevels": {"ENTERPRISE_MANAGER": "Quản lý doanh nghiệp (≤ 180 ngày)", "COLLEGE_OR_ABOVE": "Cao đẳng trở lên (≤ 60 ngày)", "INTERMEDIATE": "Trung cấp, CNKT, nhân viên nghiệp vụ (≤ 30 ngày)", "OTHER": "Công việc khác (≤ 6 ngày làm việc)"},
+    "probationLevels": {
+      "ENTERPRISE_MANAGER": "Quản lý doanh nghiệp (≤ 180 ngày)",
+      "COLLEGE_OR_ABOVE": "Cao đẳng trở lên (≤ 60 ngày)",
+      "INTERMEDIATE": "Trung cấp, CNKT, nhân viên nghiệp vụ (≤ 30 ngày)",
+      "OTHER": "Công việc khác (≤ 6 ngày làm việc)"
+    },
     "signatoryName": "Người ký phía công ty",
     "signatoryTitle": "Chức vụ người ký",
     "salary": "Lương thỏa thuận",
     "payBasis": "Hình thức lương",
     "salaryKind": "Kỳ trả lương",
-    "salaryKinds": { "MONTHLY": "Theo tháng", "DAILY": "Theo ngày", "HOURLY": "Theo giờ", "PIECE": "Theo sản phẩm" },
+    "salaryKinds": {
+      "MONTHLY": "Theo tháng",
+      "DAILY": "Theo ngày",
+      "HOURLY": "Theo giờ",
+      "PIECE": "Theo sản phẩm"
+    },
     "baseSalary": "Lương cơ bản",
     "baseSalaryRequired": "Nhập lương cơ bản.",
     "agreedNet": "Lương NET thỏa thuận",
@@ -267,7 +306,11 @@
     "doneSubtitle": "Trạng thái {status}. Quyết định {decisionNo}.",
     "warnings": "Cảnh báo",
     "missingData": "Dữ liệu còn thiếu",
-    "hireStatus": { "PENDING_APPROVAL": "chờ phê duyệt", "APPROVED": "đã duyệt", "ACTIVE": "đang làm việc" },
+    "hireStatus": {
+      "PENDING_APPROVAL": "chờ phê duyệt",
+      "APPROVED": "đã duyệt",
+      "ACTIVE": "đang làm việc"
+    },
     "missingItem": {
       "NATIONAL_ID": "số định danh",
       "BIRTH_DATE": "ngày sinh",

@@ -1,0 +1,351 @@
+[
+ {
+  "ts": "2026-12-05T01:36:16.194Z",
+  "step": "E2E-00",
+  "role": "",
+  "type": "http",
+  "status": 401,
+  "method": "GET",
+  "url": "http://localhost:8081/api/v1/core/me",
+  "body": "{\"type\":\"urn:yourhrm:problem:unauthenticated\",\"title\":\"unauthenticated\",\"status\":401,\"detail\":\"No browser session; sign in first\",\"code\":\"unauthenticated\"}",
+  "page": "http://localhost:8081/login?redirect=%2F&reason=unauthenticated"
+ },
+ {
+  "ts": "2026-12-05T01:36:32.377Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "reqfailed",
+  "url": "http://localhost:8081/api/v1/core/notifications/stream",
+  "err": "net::ERR_ABORTED"
+ },
+ {
+  "ts": "2026-12-05T01:36:36.892Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "reqfailed",
+  "url": "http://localhost:8081/api/v1/core/notifications/stream",
+  "err": "net::ERR_ABORTED"
+ },
+ {
+  "ts": "2026-12-05T01:36:41.084Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "reqfailed",
+  "url": "http://localhost:8081/api/v1/core/notifications/stream",
+  "err": "net::ERR_ABORTED"
+ },
+ {
+  "ts": "2026-12-05T01:36:44.723Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "reqfailed",
+  "url": "http://localhost:8081/api/v1/core/notifications/stream",
+  "err": "net::ERR_ABORTED"
+ },
+ {
+  "ts": "2026-12-05T01:36:48.882Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "reqfailed",
+  "url": "http://localhost:8081/api/v1/core/notifications/stream",
+  "err": "net::ERR_ABORTED"
+ },
+ {
+  "ts": "2026-12-05T01:36:53.449Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "reqfailed",
+  "url": "http://localhost:8081/api/v1/core/notifications/stream",
+  "err": "net::ERR_ABORTED"
+ },
+ {
+  "ts": "2026-12-05T01:36:57.333Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "reqfailed",
+  "url": "http://localhost:8081/api/v1/core/notifications/stream",
+  "err": "net::ERR_ABORTED"
+ },
+ {
+  "ts": "2026-12-05T01:37:02.039Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "reqfailed",
+  "url": "http://localhost:8081/api/v1/core/notifications/stream",
+  "err": "net::ERR_ABORTED"
+ },
+ {
+  "ts": "2026-12-05T01:37:06.192Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "reqfailed",
+  "url": "http://localhost:8081/api/v1/core/notifications/stream",
+  "err": "net::ERR_ABORTED"
+ },
+ {
+  "ts": "2026-12-05T01:37:10.396Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "reqfailed",
+  "url": "http://localhost:8081/api/v1/core/notifications/stream",
+  "err": "net::ERR_ABORTED"
+ },
+ {
+  "ts": "2026-12-05T01:37:14.522Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "reqfailed",
+  "url": "http://localhost:8081/api/v1/core/notifications/stream",
+  "err": "net::ERR_ABORTED"
+ },
+ {
+  "ts": "2026-12-05T01:37:18.570Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "reqfailed",
+  "url": "http://localhost:8081/api/v1/core/notifications/stream",
+  "err": "net::ERR_ABORTED"
+ },
+ {
+  "ts": "2026-12-05T01:49:48.333Z",
+  "step": "init",
+  "role": "admin",
+  "type": "http",
+  "status": 404,
+  "method": "GET",
+  "url": "http://localhost:8081/api/v1/people/employments/01a243e3-04c1-76e9-b94f-9ece703e50e5/contracts/current?asOf=2026-12-05",
+  "body": "{\"detail\":\"Contract in force on 2026-12-05 of employment 01a243e3-04c1-76e9-b94f-9ece703e50e5 not found\",\"instance\":\"/api/v1/people/employments/01a243e3-04c1-76e9-b94f-9ece703e50e5/contracts/current\",\"status\":404,\"title\":\"Not Found\",\"type\":\"urn:yourhrm:problem:not-found\",\"code\":\"not-found\"}",
+  "page": "http://localhost:8081/people/employees/01a243e3-04c1-76e9-b94f-9ece703e50e5?tab=contracts"
+ },
+ {
+  "ts": "2026-12-05T01:52:09.781Z",
+  "step": "E2E-15",
+  "role": "admin",
+  "type": "http",
+  "status": 404,
+  "method": "GET",
+  "url": "http://localhost:8081/api/v1/people/employments/01a243e3-04c1-76e9-b94f-9ece703e50e5/contracts/current?asOf=2026-12-05",
+  "body": "{\"detail\":\"Contract in force on 2026-12-05 of employment 01a243e3-04c1-76e9-b94f-9ece703e50e5 not found\",\"instance\":\"/api/v1/people/employments/01a243e3-04c1-76e9-b94f-9ece703e50e5/contracts/current\",\"status\":404,\"title\":\"Not Found\",\"type\":\"urn:yourhrm:problem:not-found\",\"code\":\"not-found\"}",
+  "page": "http://localhost:8081/people/employees/01a243e3-04c1-76e9-b94f-9ece703e50e5?tab=contracts"
+ },
+ {
+  "ts": "2026-12-05T01:53:46.652Z",
+  "step": "E2E-18b",
+  "role": "admin",
+  "type": "http",
+  "status": 422,
+  "method": "POST",
+  "url": "http://localhost:8081/api/v1/people/persons/01a243e3-049f-7e4e-9718-79f14641839b/dependants",
+  "body": "{\"detail\":\"The family member cannot be registered as a dependant for these months: A child under 18 is a dependant until 2038-05 at the latest; give that end month\",\"instance\":\"/api/v1/people/persons/01a243e3-049f-7e4e-9718-79f14641839b/dependants\",\"status\":422,\"title\":\"Unprocessable Content\",\"type\":\"urn:yourhrm:problem:dependant-ineligible\",\"code\":\"dependant-ineligible\",\"violations\":[{\"code\":\"end-month-required\",\"message\":\"A child under 18 is a dependant until 2038-05 at the latest; give that e",
+  "page": "http://localhost:8081/people/employees/01a243e3-04c1-76e9-b94f-9ece703e50e5?tab=dependants"
+ },
+ {
+  "ts": "2026-12-05T01:54:17.578Z",
+  "step": "E2E-15",
+  "role": "admin",
+  "type": "http",
+  "status": 404,
+  "method": "GET",
+  "url": "http://localhost:8081/api/v1/people/employments/01a243e3-04c1-76e9-b94f-9ece703e50e5/contracts/current?asOf=2026-12-05",
+  "body": "{\"detail\":\"Contract in force on 2026-12-05 of employment 01a243e3-04c1-76e9-b94f-9ece703e50e5 not found\",\"instance\":\"/api/v1/people/employments/01a243e3-04c1-76e9-b94f-9ece703e50e5/contracts/current\",\"status\":404,\"title\":\"Not Found\",\"type\":\"urn:yourhrm:problem:not-found\",\"code\":\"not-found\"}",
+  "page": "http://localhost:8081/people/employees/01a243e3-04c1-76e9-b94f-9ece703e50e5?tab=contracts"
+ },
+ {
+  "ts": "2026-12-05T01:54:41.443Z",
+  "step": "E2E-18b",
+  "role": "admin",
+  "type": "http",
+  "status": 422,
+  "method": "POST",
+  "url": "http://localhost:8081/api/v1/people/persons/01a243e3-049f-7e4e-9718-79f14641839b/dependants",
+  "body": "{\"detail\":\"A dependant registration needs at least one evidence document\",\"instance\":\"/api/v1/people/persons/01a243e3-049f-7e4e-9718-79f14641839b/dependants\",\"status\":422,\"title\":\"Unprocessable Content\",\"type\":\"urn:yourhrm:problem:evidence-required\",\"code\":\"evidence-required\"}",
+  "page": "http://localhost:8081/people/employees/01a243e3-04c1-76e9-b94f-9ece703e50e5?tab=dependants"
+ },
+ {
+  "ts": "2026-12-05T01:56:27.753Z",
+  "step": "E2E-17b",
+  "role": "manager.it",
+  "type": "http",
+  "status": 403,
+  "method": "GET",
+  "url": "http://localhost:8081/api/v1/core/process-types",
+  "body": "{\"detail\":\"You do not have the permission required for this operation\",\"instance\":\"/api/v1/core/process-types\",\"status\":403,\"title\":\"Forbidden\",\"type\":\"urn:yourhrm:problem:forbidden\",\"code\":\"forbidden\"}",
+  "page": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T01:56:42.999Z",
+  "step": "E2E-17b",
+  "role": "manager.it",
+  "type": "http",
+  "status": 403,
+  "method": "GET",
+  "url": "http://localhost:8081/api/v1/core/process-types",
+  "body": "{\"detail\":\"You do not have the permission required for this operation\",\"instance\":\"/api/v1/core/process-types\",\"status\":403,\"title\":\"Forbidden\",\"type\":\"urn:yourhrm:problem:forbidden\",\"code\":\"forbidden\"}",
+  "page": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T01:56:47.585Z",
+  "step": "E2E-17b",
+  "role": "manager.it",
+  "type": "http",
+  "status": 403,
+  "method": "GET",
+  "url": "http://localhost:8081/api/v1/core/process-types",
+  "body": "{\"detail\":\"You do not have the permission required for this operation\",\"instance\":\"/api/v1/core/process-types\",\"status\":403,\"title\":\"Forbidden\",\"type\":\"urn:yourhrm:problem:forbidden\",\"code\":\"forbidden\"}",
+  "page": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T01:56:50.706Z",
+  "step": "E2E-17b",
+  "role": "manager.it",
+  "type": "http",
+  "status": 403,
+  "method": "GET",
+  "url": "http://localhost:8081/api/v1/core/process-types",
+  "body": "{\"detail\":\"You do not have the permission required for this operation\",\"instance\":\"/api/v1/core/process-types\",\"status\":403,\"title\":\"Forbidden\",\"type\":\"urn:yourhrm:problem:forbidden\",\"code\":\"forbidden\"}",
+  "page": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T01:56:54.572Z",
+  "step": "E2E-17b",
+  "role": "manager.it",
+  "type": "http",
+  "status": 403,
+  "method": "GET",
+  "url": "http://localhost:8081/api/v1/core/process-types",
+  "body": "{\"detail\":\"You do not have the permission required for this operation\",\"instance\":\"/api/v1/core/process-types\",\"status\":403,\"title\":\"Forbidden\",\"type\":\"urn:yourhrm:problem:forbidden\",\"code\":\"forbidden\"}",
+  "page": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T01:57:27.736Z",
+  "step": "E2E-17c",
+  "role": "hr.admin",
+  "type": "http",
+  "status": 500,
+  "method": "POST",
+  "url": "http://localhost:8081/api/v1/core/workflow/tasks/01a243eb-1799-7e01-a7ca-a2bcf2153517/actions",
+  "body": "{\"detail\":\"Unexpected error\",\"instance\":\"/api/v1/core/workflow/tasks/01a243eb-1799-7e01-a7ca-a2bcf2153517/actions\",\"status\":500,\"title\":\"Internal Server Error\",\"type\":\"urn:yourhrm:problem:internal-error\",\"code\":\"internal-error\"}",
+  "page": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T02:05:35.269Z",
+  "step": "E2E-22b",
+  "role": "manager.it",
+  "type": "http",
+  "status": 403,
+  "method": "GET",
+  "url": "http://localhost:8081/api/v1/core/process-types",
+  "body": "{\"detail\":\"You do not have the permission required for this operation\",\"instance\":\"/api/v1/core/process-types\",\"status\":403,\"title\":\"Forbidden\",\"type\":\"urn:yourhrm:problem:forbidden\",\"code\":\"forbidden\"}",
+  "page": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T02:05:39.187Z",
+  "step": "E2E-22b",
+  "role": "manager.it",
+  "type": "http",
+  "status": 403,
+  "method": "GET",
+  "url": "http://localhost:8081/api/v1/core/process-types",
+  "body": "{\"detail\":\"You do not have the permission required for this operation\",\"instance\":\"/api/v1/core/process-types\",\"status\":403,\"title\":\"Forbidden\",\"type\":\"urn:yourhrm:problem:forbidden\",\"code\":\"forbidden\"}",
+  "page": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T02:05:42.038Z",
+  "step": "E2E-22b",
+  "role": "manager.it",
+  "type": "http",
+  "status": 500,
+  "method": "POST",
+  "url": "http://localhost:8081/api/v1/core/workflow/tasks/01a243f1-55eb-7d53-a5c4-da1d80638a05/actions",
+  "body": "{\"detail\":\"Unexpected error\",\"instance\":\"/api/v1/core/workflow/tasks/01a243f1-55eb-7d53-a5c4-da1d80638a05/actions\",\"status\":500,\"title\":\"Internal Server Error\",\"type\":\"urn:yourhrm:problem:internal-error\",\"code\":\"internal-error\"}",
+  "page": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T02:05:46.138Z",
+  "step": "E2E-22b",
+  "role": "manager.it",
+  "type": "http",
+  "status": 403,
+  "method": "GET",
+  "url": "http://localhost:8081/api/v1/core/process-types",
+  "body": "{\"detail\":\"You do not have the permission required for this operation\",\"instance\":\"/api/v1/core/process-types\",\"status\":403,\"title\":\"Forbidden\",\"type\":\"urn:yourhrm:problem:forbidden\",\"code\":\"forbidden\"}",
+  "page": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T02:05:55.549Z",
+  "step": "E2E-23c",
+  "role": "manager.it",
+  "type": "http",
+  "status": 403,
+  "method": "GET",
+  "url": "http://localhost:8081/api/v1/core/process-types",
+  "body": "{\"detail\":\"You do not have the permission required for this operation\",\"instance\":\"/api/v1/core/process-types\",\"status\":403,\"title\":\"Forbidden\",\"type\":\"urn:yourhrm:problem:forbidden\",\"code\":\"forbidden\"}",
+  "page": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T02:05:59.381Z",
+  "step": "E2E-23c",
+  "role": "manager.it",
+  "type": "http",
+  "status": 403,
+  "method": "GET",
+  "url": "http://localhost:8081/api/v1/core/process-types",
+  "body": "{\"detail\":\"You do not have the permission required for this operation\",\"instance\":\"/api/v1/core/process-types\",\"status\":403,\"title\":\"Forbidden\",\"type\":\"urn:yourhrm:problem:forbidden\",\"code\":\"forbidden\"}",
+  "page": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T02:06:02.464Z",
+  "step": "E2E-23c",
+  "role": "manager.it",
+  "type": "http",
+  "status": 403,
+  "method": "GET",
+  "url": "http://localhost:8081/api/v1/core/process-types",
+  "body": "{\"detail\":\"You do not have the permission required for this operation\",\"instance\":\"/api/v1/core/process-types\",\"status\":403,\"title\":\"Forbidden\",\"type\":\"urn:yourhrm:problem:forbidden\",\"code\":\"forbidden\"}",
+  "page": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T02:06:06.020Z",
+  "step": "E2E-23c",
+  "role": "manager.it",
+  "type": "http",
+  "status": 403,
+  "method": "GET",
+  "url": "http://localhost:8081/api/v1/core/process-types",
+  "body": "{\"detail\":\"You do not have the permission required for this operation\",\"instance\":\"/api/v1/core/process-types\",\"status\":403,\"title\":\"Forbidden\",\"type\":\"urn:yourhrm:problem:forbidden\",\"code\":\"forbidden\"}",
+  "page": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T02:16:45.655Z",
+  "step": "E2E-34",
+  "role": "hr.admin",
+  "type": "http",
+  "status": 500,
+  "method": "POST",
+  "url": "http://localhost:8081/api/v1/core/workflow/tasks/01a243fc-1ae1-79df-9767-e51719833638/actions",
+  "body": "{\"detail\":\"Unexpected error\",\"instance\":\"/api/v1/core/workflow/tasks/01a243fc-1ae1-79df-9767-e51719833638/actions\",\"status\":500,\"title\":\"Internal Server Error\",\"type\":\"urn:yourhrm:problem:internal-error\",\"code\":\"internal-error\"}",
+  "page": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T02:20:02.377Z",
+  "step": "E2E-37",
+  "role": "admin",
+  "type": "http",
+  "status": 422,
+  "method": "POST",
+  "url": "http://localhost:8081/api/v1/payroll/runs/01a243fa-83cb-7732-acbd-92e4d0db37a8/bank-files",
+  "body": "{\"detail\":\"The pay group has no payer bank account; give one\",\"instance\":\"/api/v1/payroll/runs/01a243fa-83cb-7732-acbd-92e4d0db37a8/bank-files\",\"status\":422,\"title\":\"Unprocessable Content\",\"type\":\"urn:yourhrm:problem:payer-account-required\",\"code\":\"payer-account-required\"}",
+  "page": "http://localhost:8081/payroll/bank-files"
+ },
+ {
+  "ts": "2026-12-05T02:30:04.328Z",
+  "step": "FE-EVID",
+  "role": "admin",
+  "type": "http",
+  "status": 422,
+  "method": "POST",
+  "url": "http://localhost:8081/api/v1/people/persons/01a243e3-049f-7e4e-9718-79f14641839b/dependants",
+  "body": "{\"detail\":\"The family member cannot be registered as a dependant for these months: A child under 18 is a dependant until 2038-05 at the latest; give that end month\",\"instance\":\"/api/v1/people/persons/01a243e3-049f-7e4e-9718-79f14641839b/dependants\",\"status\":422,\"title\":\"Unprocessable Content\",\"type\":\"urn:yourhrm:problem:dependant-ineligible\",\"code\":\"dependant-ineligible\",\"violations\":[{\"code\":\"end-month-required\",\"message\":\"A child under 18 is a dependant until 2038-05 at the latest; give that e",
+  "page": "http://localhost:8081/people/employees/01a243e3-04c1-76e9-b94f-9ece703e50e5?tab=dependants"
+ }
+]

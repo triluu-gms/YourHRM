@@ -1,0 +1,149 @@
+package vn.yourhrm.saas.api;
+
+/**
+ * Permission codes owned by SaaS Platform (registered through the SaaS {@code PermissionCatalogue}; owner module
+ * {@code saas}, so every code starts with {@code saas.}). Operator back-office access is not a tenant permission and
+ * is not listed here.
+ */
+public final class SaasPermissions {
+
+    private SaasPermissions() {
+    }
+
+    /**
+     * The published legal parameter packs, the values in effect for a date and scope (pack and tenant overrides) and
+     * the tenant's override sets (BR-SAAS-032, US-SAAS-034, US-SAAS-037).
+     */
+    public static final String LEGAL_PARAM_VIEW = "saas.legal_param.view";
+
+    /**
+     * Draft a set of tenant overrides of the parameters the law lets a company improve on, and submit it for approval
+     * through the Core workflow {@code saas.LEGAL_PARAM_OVERRIDE} (BR-SAAS-032, US-SAAS-034).
+     */
+    public static final String LEGAL_PARAM_OVERRIDE = "saas.legal_param_override.update";
+
+    /** Change the tenant's language, time zone, formats, currency, fiscal year and week start (BR-SAAS-025). */
+    public static final String TENANT_SETTINGS_UPDATE = "saas.tenant_settings.update";
+
+    /**
+     * The platform support grants of the tenant: requested, approved, active, ended (BR-SAAS-033, US-SAAS-016).
+     * Privileged: never granted inside a support session.
+     */
+    public static final String SUPPORT_GRANT_VIEW = "saas.support_grant.view";
+
+    /** Revoke an approved or active support grant before it expires (US-SAAS-016). Privileged. */
+    public static final String SUPPORT_GRANT_REVOKE = "saas.support_grant.update";
+
+    /** The log of every operator access to the tenant (BR-SAAS-037, US-SAAS-019, R3-08 minimal). Privileged. */
+    public static final String OPERATOR_ACCESS_LOG_VIEW = "saas.operator_access_log.view";
+
+    /** Export the operator access log to Excel (US-SAAS-019). Privileged. */
+    public static final String OPERATOR_ACCESS_LOG_EXPORT = "saas.operator_access_log.export";
+
+    /** The tenant's password, MFA, session and activation policy and its push status (BR-SAAS-038/039/043). */
+    public static final String IDENTITY_POLICY_VIEW = "saas.identity_policy.view";
+
+    /** Change the tenant's identity policy; pushed to Keycloak, row-audited (US-SAAS-022/024/025). */
+    public static final String IDENTITY_POLICY_UPDATE = "saas.identity_policy.update";
+
+    /** Force a user or the whole tenant out of every session (US-SAAS-025). */
+    public static final String USER_SESSION_REVOKE = "saas.user_session.delete";
+
+    /** Reset a user's MFA enrolment and re-apply MFA-by-role (US-SAAS-023/024); needs step-up. */
+    public static final String USER_MFA_RESET = "saas.user_mfa.update";
+
+    /** See ESS activations and the "no e-mail, printed payslip" list (US-SAAS-028). */
+    public static final String ESS_ACTIVATION_VIEW = "saas.ess_activation.view";
+
+    /** Send or resend ESS activation e-mails in bulk (US-SAAS-028; never without an e-mail, R3-05). */
+    public static final String ESS_ACTIVATION_EXECUTE = "saas.ess_activation.execute";
+
+    /** The security and login activity report (US-SAAS-029). */
+    public static final String SECURITY_REPORT_VIEW = "saas.security_report.view";
+
+    /** Export the security and login activity report as CSV (US-SAAS-029). */
+    public static final String SECURITY_REPORT_EXPORT = "saas.security_report.export";
+
+    /**
+     * The privacy registers of the tenant (BR-SAAS-079..084): personal-data inventory and its Excel export, retention
+     * register, DPIA template, consent purposes / notices / register, data subject requests and the security incidents
+     * the tenant was notified of.
+     */
+    public static final String PRIVACY_VIEW = "saas.privacy.view";
+
+    /** Define consent purposes and draft / publish versioned consent notices (BR-SAAS-080, US-SAAS-040). */
+    public static final String CONSENT_NOTICE_UPDATE = "saas.consent_notice.update";
+
+    /**
+     * Run data subject requests as DPO (BR-SAAS-081, US-SAAS-042/043): log, verify identity, approve or reject (which
+     * fans the request out to every module), record a consent on paper, download the export archive and complete with
+     * evidence. Privileged: the export holds the subject's decrypted identifiers.
+     */
+    public static final String DSR_MANAGE = "saas.dsr.execute";
+
+    /**
+     * The employee's own privacy page in ESS (SELF scope, US-SAAS-041): read the notices, give and withdraw consent,
+     * and file a data subject request about oneself.
+     */
+    public static final String PRIVACY_SELF = "saas.privacy_self.update";
+
+    /**
+     * The report catalogue: see and preview the reports of the modules (BR-SAAS-046, US-SAAS-046); each report also
+     * needs its own permission, whose data scope and masking apply.
+     */
+    public static final String REPORT_VIEW = "saas.report.view";
+
+    /** Download a report or a list screen as xlsx / PDF / CSV (US-SAAS-047..049); audited. */
+    public static final String REPORT_EXPORT = "saas.report.export";
+
+    /** The output file centre: list and download bank, GL and tax files (US-SAAS-052); each kind needs its own. */
+    public static final String OUTPUT_FILE_VIEW = "saas.output_file.view";
+
+    /** Mark an output file uploaded to the bank / eTax / the accounting system (US-SAAS-052). */
+    public static final String OUTPUT_FILE_UPDATE = "saas.output_file.update";
+
+    /** The published statutory templates and XML validation against their XSD (US-SAAS-050 / 051). */
+    public static final String STATUTORY_TEMPLATE_VIEW = "saas.statutory_template.view";
+
+    /**
+     * The go-live onboarding of the tenant (EP-SAAS-09): template catalogue, cut-over plans, onboarding dashboard,
+     * reconciliation report, adjustment batches and payroll comparison (US-SAAS-059..070).
+     */
+    public static final String GOLIVE_VIEW = "saas.golive.view";
+
+    /**
+     * Maintain the cut-over plans, the customer control totals, the explanations of differences, the reconciliation
+     * runs, draft adjustment batches and comparison notes (US-SAAS-060/064/065/068/070).
+     */
+    public static final String GOLIVE_UPDATE = "saas.golive.update";
+
+    /** Sign the go-live reconciliation as the customer's HR/C&amp;B or finance lead (BR-SAAS-072, US-SAAS-066). */
+    public static final String GOLIVE_SIGNOFF = "saas.golive_signoff.approve";
+
+    /** Approve or reject an opening-balance adjustment batch after the lock (BR-SAAS-088, US-SAAS-068). */
+    public static final String GOLIVE_ADJUSTMENT_APPROVE = "saas.golive_adjustment.approve";
+
+    /** Release notes and maintenance notices of the vendor, and their notifications (US-SAAS-073). */
+    public static final String RELEASE_NOTICE_VIEW = "saas.release_notice.view";
+
+    /** The tenant's own background jobs: type, state, progress, errors (US-SAAS-071). */
+    public static final String JOB_VIEW = "saas.job.view";
+
+    /** Retry or cancel the tenant's jobs where the job type allows it (US-SAAS-071). */
+    public static final String JOB_UPDATE = "saas.job.update";
+
+    /** Opt the tenant in early to a calculation toggle that allows it (US-SAAS-072). */
+    public static final String FEATURE_TOGGLE_UPDATE = "saas.feature_toggle.update";
+
+    /** The tenant's support tickets and their SLA clock (US-SAAS-074). */
+    public static final String SUPPORT_TICKET_VIEW = "saas.support_ticket.view";
+
+    /** Open a support ticket or add to it (US-SAAS-074). */
+    public static final String SUPPORT_TICKET_CREATE = "saas.support_ticket.create";
+
+    /** The sender identity of the tenant's system e-mail (US-SAAS-058). */
+    public static final String MAIL_SETTINGS_VIEW = "saas.mail_settings.view";
+
+    /** Change the sender name / Reply-To of the tenant's system e-mail (US-SAAS-058). */
+    public static final String MAIL_SETTINGS_UPDATE = "saas.mail_settings.update";
+}

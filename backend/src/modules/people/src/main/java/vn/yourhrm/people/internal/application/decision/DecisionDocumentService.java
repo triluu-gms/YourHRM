@@ -65,6 +65,7 @@ public class DecisionDocumentService {
         f.put("decision.type_en", name[1]);
         f.put("decision.effective_date", VN.format(d.effectiveDate()));
         f.put("decision.sign_date", d.signDate() == null ? "" : VN.format(d.signDate()));
+        f.put("decision.legal_basis", nz(d.legalBasis()));
         f.put("signatory.name", nz(d.signatoryName()));
         f.put("signatory.title", nz(d.signatoryTitle()));
         f.put("employee.full_name", "");

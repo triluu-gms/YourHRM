@@ -6,11 +6,11 @@ import type { UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
 import { ConfirmButton, DataTable, DescriptionList, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
 import { formatDate, formatDateTime, formatNumber } from '@/shared/format';
-import { ATT_NS, EmployeeSelect, PayGroupName } from '../../common';
+import { ATT_NS, EmployeeLabel, EmployeeSelect, PayGroupName, PayrollRunLink } from '../../common';
 import { AttendancePermissions as P } from '../../permissions';
 import type { AttendanceResult, Hold, PeriodView, RetroCandidate } from './api';
 import { useChecklist, usePeriod, usePeriodActions, usePeriodHolds, usePeriodResults, useRetroRequests } from './queries';
-import { AreaStatusTag, ChecklistSummary, ChecklistTable, CloseDialog, LegalEntityName, NS, range, ReasonDialog, ShortId } from './components';
+import { AreaStatusTag, ChecklistSummary, ChecklistTable, CloseDialog, LegalEntityName, NS, range, ReasonDialog } from './components';
 
 type Dialog = 'close' | 'reopen' | 'earlyClose' | null;
 
@@ -174,7 +174,7 @@ function ResultsTab({ periodId }: { periodId: UUID }) {
         { title: t('field.kind'), dataIndex: 'kind', render: (s: string) => t(`kind.${s}`, { defaultValue: s }) },
         { title: t('field.status'), dataIndex: 'status', render: (s: string) => <AreaStatusTag status={s} /> },
         { title: t('field.closeCause'), dataIndex: 'closeCause', render: (s: string) => t(`cause.${s}`, { defaultValue: s }) },
-        { title: t('field.employee'), dataIndex: 'employmentId', render: (id: UUID | null) => <ShortId id={id} /> },
+        { title: t('field.employee'), dataIndex: 'employmentId', render: (id: UUID | null) => (id ? <EmployeeLabel id={id} /> : null) },
         { title: t('field.attRange'), key: 'att', render: (_: unknown, r: AttendanceResult) => range(r.attDateFrom, r.attDateTo) },
         { title: t('field.lineCount'), dataIndex: 'lineCount', render: (n: number | null) => formatNumber(n) },
         { title: t('field.publishedAt'), dataIndex: 'publishedAt', render: (d: string) => formatDateTime(d) },
@@ -194,7 +194,7 @@ function HoldsTab({ periodId }: { periodId: UUID }) {
       columns={[
         { title: t('field.status'), dataIndex: 'status', render: (s: string) => <AreaStatusTag status={s} /> },
         { title: t('field.scope'), dataIndex: 'scope', render: (s: string) => t(`scope.${s}`, { defaultValue: s }) },
-        { title: t('field.employee'), dataIndex: 'employmentId', render: (id: UUID | null) => <ShortId id={id} /> },
+        { title: t('field.employee'), dataIndex: 'employmentId', render: (id: UUID | null) => (id ? <EmployeeLabel id={id} /> : null) },
         {
           title: t('field.resultVersion'),
           dataIndex: 'resultVersion',
@@ -204,10 +204,10 @@ function HoldsTab({ periodId }: { periodId: UUID }) {
             </Link>
           ),
         },
-        { title: t('field.payrollRun'), dataIndex: 'payrollRunId', render: (id: UUID) => <ShortId id={id} /> },
+        { title: t('field.payrollRun'), dataIndex: 'payrollRunId', render: (id: UUID) => <PayrollRunLink id={id} /> },
         { title: t('field.heldAt'), dataIndex: 'heldAt', render: (d: string) => formatDateTime(d) },
         { title: t('field.releasedAt'), dataIndex: 'releasedAt', render: (d: string) => formatDateTime(d) },
-        { title: t('field.releaseReason'), dataIndex: 'releaseReason' },
+        { title: t('field.releaseReason'), dataIndex: 'releaseReason', render: (r: string | null) => (r ? t(`releaseReason.${r}`, { defaultValue: r }) : '—') },
         { title: t('field.consumedAt'), dataIndex: 'consumedAt', render: (d: string) => formatDateTime(d) },
       ]}
     />
@@ -223,7 +223,7 @@ function RetroTab({ periodId }: { periodId: UUID }) {
       isLoading={q.isLoading}
       error={q.error}
       columns={[
-        { title: t('field.employee'), dataIndex: 'employmentId', render: (id: UUID) => <ShortId id={id} /> },
+        { title: t('field.employee'), dataIndex: 'employmentId', render: (id: UUID) => <EmployeeLabel id={id} /> },
         { title: t('field.period'), key: 'period', render: (_: unknown, r: RetroCandidate) => range(r.periodStart, r.periodEnd) },
         { title: t('field.firstDate'), dataIndex: 'firstDate', render: (d: string) => formatDate(d) },
         { title: t('field.lastDate'), dataIndex: 'lastDate', render: (d: string) => formatDate(d) },

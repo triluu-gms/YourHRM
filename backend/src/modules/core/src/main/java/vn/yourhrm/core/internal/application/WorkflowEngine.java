@@ -20,6 +20,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.core.api.CorePermissions;
 import vn.yourhrm.core.internal.application.ApproverChainResolver.ResolvedStep;
 import vn.yourhrm.core.internal.application.WorkflowDefinitionService.Selected;
+import vn.yourhrm.core.internal.domain.SystemRoleCodes;
 import vn.yourhrm.core.internal.infra.CoreJson;
 import vn.yourhrm.shared.auth.api.AuthorizationTarget;
 import vn.yourhrm.shared.common.error.ApiException;
@@ -50,6 +51,7 @@ public class WorkflowEngine implements WorkflowService {
 
     static final Set<String> OPEN = Set.of("IN_PROGRESS", "RETURNED", "INFO_REQUESTED");
     private static final int MAX_CALLBACK_ATTEMPTS = 5;
+    static final int MAX_ATTACHMENTS = 10;
 
     private final JdbcClient jdbc;
     private final CoreJson json;
@@ -116,8 +118,28 @@ public class WorkflowEngine implements WorkflowService {
     @Override
     @Transactional
     public StartResult start(StartRequest r) {
+        return start(r, requireUser(), null);
+    }
+
+    /**
+     * A request of someone outside the tenant (a platform operator asking for a support grant, BR-SAAS-033): no
+     * tenant user account is bound, the requester is named by {@code requesterName}; the approvers come from the
+     * process type's resolvers as usual (never from the requester's line).
+     */
+    @Override
+    @Transactional
+    public StartResult startForExternalRequester(StartRequest r, String requesterName) {
+        if (requesterName == null || requesterName.isBlank()) {
+            throw ApiException.unprocessable("requester-required", "An external request needs the requester's name");
+        }
+        if (TenantContext.current().userAccountId() != null) {
+            throw new IllegalStateException("An external request is started without a tenant user");
+        }
+        return start(r, null, requesterName.strip());
+    }
+
+    private StartResult start(StartRequest r, UUID requester, String externalRequester) {
         UUID tenant = TenantContext.current().tenantId();
-        UUID requester = requireUser();
         Optional<StartResult> existing = jdbc.sql("""
                         select id, status from core.workflow_instance
                          where tenant_id = :t and process_type_code = :p and idempotency_key = :k""")
@@ -152,20 +174,24 @@ public class WorkflowEngine implements WorkflowService {
         jdbc.sql("""
                         insert into core.workflow_instance (tenant_id, id, definition_version_id, process_type_code,
                                owner_module, subject_type, subject_id, subject_version, idempotency_key,
-                               requester_user_id, on_behalf_of_user_id, subject_person_id, legal_entity_id, org_unit_id,
-                               request_summary, approver_chain_snapshot, status, created_by, updated_by)
-                        values (:t, :id, :dv, :p, :m, :st, :s, :sv, :k, :req, :obo, :person, :le, :ou,
+                               requester_user_id, external_requester, on_behalf_of_user_id, subject_person_id,
+                               legal_entity_id, org_unit_id, request_summary, approver_chain_snapshot, status,
+                               created_by, updated_by)
+                        values (:t, :id, :dv, :p, :m, :st, :s, :sv, :k, :req, :ext, :obo, :person, :le, :ou,
                                 cast(:summary as jsonb), cast(:chain as jsonb), 'IN_PROGRESS', :req, :req)""")
                 .param("t", tenant).param("id", id).param("dv", definition.versionId()).param("p", r.processTypeCode())
                 .param("m", ownerModule).param("st", r.subjectType()).param("s", r.subjectId())
                 .param("sv", r.subjectVersion()).param("k", r.idempotencyKey()).param("req", requester)
+                .param("ext", externalRequester)
                 .param("obo", r.onBehalfOfUserId()).param("person", r.subjectPersonId())
                 .param("le", r.legalEntityId()).param("ou", r.orgUnitId())
                 .param("summary", json.write(r.requestSummary()))
                 .param("chain", json.write(chain.stream().map(ResolvedStep::toMap).toList()))
                 .update();
         log(tenant, id, null, "SUBMIT", requester, r.onBehalfOfUserId(), null, "IN_PROGRESS",
-                "Definition " + definition.code(), List.of(), ClientInfo.api());
+                "Definition " + definition.code()
+                        + (externalRequester == null ? "" : "; requested by " + externalRequester + " (external)"),
+                List.of(), ClientInfo.api());
         chain.stream().filter(ResolvedStep::skipped).forEach(s -> log(tenant, id, null, "SKIP", null, null, null, null,
                 "Step " + s.stepKey() + " skipped: " + s.reason(), List.of(), ClientInfo.api()));
         events.publishEvent(new WorkflowSubmitted(tenant, id, r.processTypeCode(), r.subjectType(), r.subjectId(),
@@ -217,7 +243,7 @@ public class WorkflowEngine implements WorkflowService {
             throw ApiException.conflict("instance-not-in-progress", "The request is " + inst.status()
                     + "; the requester must act first");
         }
-        checkAttachments(tenant, cmd.attachmentIds());
+        checkAttachments(tenant, inst.id(), cmd.attachmentIds());
         switch (action) {
             case APPROVE -> {
                 completeTask(task, "APPROVED", user, cmd.comment());
@@ -314,7 +340,7 @@ public class WorkflowEngine implements WorkflowService {
         UUID user = requireUser();
         Instance inst = load(instanceId, true);
         List<UUID> docs = attachments == null ? List.of() : attachments;
-        checkAttachments(tenant, docs);
+        checkAttachments(tenant, inst.id(), docs);
         if (action == WorkflowAction.COMMENT) {
             if (!inst.isRequester(user) && !isParticipant(tenant, inst.id(), user)) {
                 throw ApiException.notFound("Workflow instance", instanceId);
@@ -407,6 +433,99 @@ public class WorkflowEngine implements WorkflowService {
         return moved;
     }
 
+    /** What happened to one open task of a departing user ({@link #handOverTasksOf}). */
+    public record HandOver(UUID taskId, UUID instanceId, UUID to, String outcome) {
+    }
+
+    /**
+     * System hand-over of every open task of a user whose access ends (P-04 step 5, BR-CORE-056, US-CORE-032): a task
+     * of a pool step whose other members are still pending is released (CANCELLED); any other task goes to the first
+     * active manager above the request's org unit (as of today), else to the HR Admins covering the request
+     * ({@code assigned_via = FALLBACK}, trail action REASSIGN by SYSTEM). A task nobody can take stays with the user
+     * and is reported as UNASSIGNED for the workflow console. Runs in the caller's transaction.
+     */
+    public List<HandOver> handOverTasksOf(UUID leaver, String reason) {
+        UUID tenant = TenantContext.current().tenantId();
+        LocalDate today = clock.today();
+        List<UUID> tasks = jdbc.sql("""
+                        select id from core.workflow_task where tenant_id = :t and assignee_user_id = :u
+                           and status = 'PENDING' order by created_at""")
+                .param("t", tenant).param("u", leaver).query(UUID.class).list();
+        List<HandOver> out = new ArrayList<>();
+        for (UUID taskId : tasks) {
+            Task task = task(taskId);
+            Instance inst = load(task.instanceId(), true);
+            boolean poolCovered = jdbc.sql("""
+                            select exists (select 1 from core.workflow_task t
+                                             join core.user_account u on u.tenant_id = t.tenant_id
+                                                                     and u.id = t.assignee_user_id
+                                            where t.tenant_id = :t and t.workflow_instance_id = :i and t.step_no = :n
+                                              and t.status = 'PENDING' and t.id <> :task and u.status = 'ACTIVE')""")
+                    .param("t", tenant).param("i", inst.id()).param("n", task.stepNo()).param("task", taskId)
+                    .query(Boolean.class).single();
+            String note = "Handed over from " + leaver + ": " + reason;
+            if (poolCovered) {
+                jdbc.sql("""
+                                update core.workflow_task set status = 'CANCELLED', version = version + 1
+                                 where tenant_id = :t and id = :id""")
+                        .param("t", tenant).param("id", taskId).update();
+                log(tenant, inst.id(), taskId, "REASSIGN", null, null, inst.status(), inst.status(),
+                        note + " (released; other approvers of the step remain)", List.of(), ClientInfo.api());
+                out.add(new HandOver(taskId, inst.id(), null, "RELEASED"));
+                continue;
+            }
+            Optional<UUID> to = handOverTarget(tenant, inst, leaver, today);
+            if (to.isEmpty()) {
+                out.add(new HandOver(taskId, inst.id(), null, "UNASSIGNED"));
+                continue;
+            }
+            reassignTask(task, to.get(), "FALLBACK");
+            log(tenant, inst.id(), taskId, "REASSIGN", null, null, inst.status(), inst.status(),
+                    note + " -> " + to.get(), List.of(), ClientInfo.api());
+            events.publishEvent(new StepAssigned(tenant, inst.id(), taskId, task.stepNo(), task.stepKey(), to.get(),
+                    "FALLBACK"));
+            out.add(new HandOver(taskId, inst.id(), to.get(), "REASSIGNED"));
+        }
+        return out;
+    }
+
+    /** First active manager walking up from the request's unit, else an HR Admin covering the request. */
+    private Optional<UUID> handOverTarget(UUID tenant, Instance inst, UUID leaver, LocalDate today) {
+        Set<UUID> excluded = new java.util.HashSet<>();
+        excluded.add(leaver);
+        excluded.add(inst.requester());
+        if (inst.onBehalfOf() != null) {
+            excluded.add(inst.onBehalfOf());
+        }
+        UUID unit = inst.orgUnitId();
+        Set<UUID> seen = new java.util.HashSet<>();
+        while (unit != null && seen.add(unit)) {
+            record Row(UUID manager, UUID parent) {
+            }
+            Optional<Row> row = jdbc.sql("""
+                            select manager_user_id, parent_id from core.org_unit_version
+                             where tenant_id = :t and org_unit_id = :u and valid_during @> cast(:d as date)""")
+                    .param("t", tenant).param("u", unit).param("d", today)
+                    .query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class))).optional();
+            if (row.isEmpty()) {
+                break;
+            }
+            UUID m = row.get().manager();
+            if (m != null && !excluded.contains(m) && activeUser(tenant, m)) {
+                return Optional.of(m);
+            }
+            unit = row.get().parent();
+        }
+        return authz.usersWithRoleCovering(SystemRoleCodes.HR_ADMIN, target(inst), today).stream()
+                .filter(u -> !excluded.contains(u)).filter(u -> activeUser(tenant, u)).sorted().findFirst();
+    }
+
+    private boolean activeUser(UUID tenant, UUID user) {
+        return exists("""
+                select 1 from core.user_account where tenant_id = :t and id = :id
+                   and status = 'ACTIVE' and (expires_at is null or expires_at > now())""", tenant, user);
+    }
+
     /** Cancels an open instance with a reason (workflow console, US-CORE-061). */
     @Transactional
     public void cancel(UUID instanceId, String reason, ClientInfo client) {
@@ -429,8 +548,13 @@ public class WorkflowEngine implements WorkflowService {
     public void cancelByOwner(UUID instanceId, String reason) {
         Instance inst = load(instanceId, true);
         if (OPEN.contains(inst.status())) {
-            cancel(instanceId, reason == null || reason.isBlank() ? "Cancelled by the owner module" : reason,
+            // the owner module may act without a user (a job, a platform operator): the log entry is then SYSTEM
+            UUID actor = TenantContext.current().userAccountId();
+            cancelPendingTasks(inst.id());
+            log(TenantContext.current().tenantId(), inst.id(), null, "CANCEL", actor, null, inst.status(), "CANCELLED",
+                    reason == null || reason.isBlank() ? "Cancelled by the owner module" : reason, List.of(),
                     ClientInfo.api());
+            complete(inst, "CANCELLED");
         }
     }
 
@@ -636,11 +760,28 @@ public class WorkflowEngine implements WorkflowService {
         return AuthorizationTarget.tenant();
     }
 
-    private void checkAttachments(UUID tenant, List<UUID> docs) {
+    /**
+     * An action may cite only files uploaded to this request (WorkflowAttachmentService), at most
+     * {@value #MAX_ATTACHMENTS}; a file still being scanned may be cited (it is downloadable once clean), a quarantined
+     * one may not.
+     */
+    private void checkAttachments(UUID tenant, UUID instanceId, List<UUID> docs) {
+        if (docs.size() > MAX_ATTACHMENTS || Set.copyOf(docs).size() != docs.size()) {
+            throw ApiException.unprocessable("too-many-attachments",
+                    "An action cites at most " + MAX_ATTACHMENTS + " distinct files");
+        }
         for (UUID doc : docs) {
-            if (!exists("select 1 from core.document where tenant_id = :t and id = :id and status = 'ACTIVE'", tenant,
-                    doc)) {
-                throw ApiException.unprocessable("unknown-document", "Attachment " + doc + " not found");
+            boolean ok = jdbc.sql("""
+                            select exists (select 1 from core.document
+                                            where tenant_id = :t and id = :id and owner_entity_type = :owner
+                                              and owner_entity_id = :i and document_type_code = :type
+                                              and status in ('ACTIVE', 'PENDING_SCAN'))""")
+                    .param("t", tenant).param("id", doc).param("owner", CoreDocumentTypes.WORKFLOW_INSTANCE)
+                    .param("i", instanceId).param("type", CoreDocumentTypes.WORKFLOW_ATTACHMENT)
+                    .query(Boolean.class).single();
+            if (!ok) {
+                throw ApiException.unprocessable("unknown-document", "Attachment " + doc
+                        + " is not a file of this request (upload it to the request first)");
             }
         }
     }

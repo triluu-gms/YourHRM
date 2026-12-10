@@ -5,7 +5,7 @@ import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
-import { ConfirmButton, DataTable, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
+import { ConfirmButton, DataTable, EmployeeName, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
 import { formatDateTime } from '@/shared/format';
 import { EmployeeSelect } from '../../common';
 import { PayrollPermissions as P } from '../../permissions';
@@ -26,7 +26,7 @@ export function PitCommitmentsPage() {
   const payees = useCasualPayees({});
   const revoke = usePitMutation(pitApi.revokeCommitment);
   const [creating, setCreating] = useState(false);
-  const payeeName = (id?: UUID | null) => payees.data?.find((p) => p.id === id)?.fullName ?? id;
+  const payeeName = (id?: UUID | null) => (id ? (payees.data?.find((p) => p.id === id)?.fullName ?? '—') : null);
 
   return (
     <div>
@@ -58,7 +58,7 @@ export function PitCommitmentsPage() {
           {
             title: tt('field.payee'),
             key: 'payee',
-            render: (_, c) => (c.payeeKind === 'CASUAL' ? payeeName(c.casualPayeeId) : <code title={c.employmentId ?? ''}>{c.employmentId?.slice(-8)}</code>),
+            render: (_, c) => (c.payeeKind === 'CASUAL' ? payeeName(c.casualPayeeId) : <EmployeeName id={c.employmentId} />),
           },
           { title: tt('field.taxYear'), dataIndex: 'taxYear' },
           { title: tt('field.estimatedIncome'), dataIndex: 'estimatedIncome', align: 'right', render: money },

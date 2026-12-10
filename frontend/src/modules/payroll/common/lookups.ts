@@ -45,6 +45,14 @@ export interface EmployeeLookup {
   status: string;
 }
 
+export interface NamedLookup {
+  id: UUID;
+  code: string;
+  name?: string | null;
+  nameVi?: string | null;
+  nameEn?: string | null;
+}
+
 interface PageOf<T> {
   items: T[];
   total?: number;
@@ -55,6 +63,8 @@ export const lookupApi = {
   locations: () => http.get<LocationLookup[]>('/core/locations'),
   employeeCategories: () => http.get<EmployeeCategoryLookup[]>('/core/employee-categories'),
   users: (q?: string) => http.get<PageOf<UserLookup>>('/core/users', { params: { q, size: 20 } }),
+  orgUnits: () => http.get<NamedLookup[]>('/core/org-units', { params: { includeClosed: true } }),
+  costCentres: () => http.get<NamedLookup[]>('/core/cost-centres'),
   user: (id: UUID) => http.get<UserLookup>(`/core/users/${id}`),
   employees: (params: { q?: string; legalEntityId?: UUID; size?: number }) =>
     http.get<PageOf<EmployeeLookup>>('/people/employees', { params: { ...params } }),
@@ -66,6 +76,8 @@ const key = (...parts: unknown[]) => ['pay', 'lookup', ...parts] as const;
 export const useLegalEntities = () =>
   useQuery({ queryKey: key('legal-entities'), queryFn: lookupApi.legalEntities, staleTime: LONG });
 export const useLocations = () => useQuery({ queryKey: key('locations'), queryFn: lookupApi.locations, staleTime: LONG });
+export const useOrgUnits = () => useQuery({ queryKey: key('org-units'), queryFn: lookupApi.orgUnits, staleTime: LONG });
+export const useCostCentres = () => useQuery({ queryKey: key('cost-centres'), queryFn: lookupApi.costCentres, staleTime: LONG });
 export const useEmployeeCategories = () =>
   useQuery({ queryKey: key('employee-categories'), queryFn: lookupApi.employeeCategories, staleTime: LONG });
 

@@ -218,6 +218,8 @@ export interface AssignmentView {
   supersededBy?: UUID | null;
   correctionReason?: string | null;
   source?: string | null;
+  /** Temporary transfer: the employee's written consent (Core document `HR_TEMP_TRANSFER_CONSENT`, BR-PPL-035). */
+  consentDocumentId?: UUID | null;
 }
 
 /** `AssignmentController.ChangeRequestBody`. */
@@ -293,6 +295,12 @@ export interface Allowance {
   inSiSalary: boolean;
 }
 
+/**
+ * Why People wrote a salary version itself from the contract's probation (BR-PPL-051, decision PPL-Q1):
+ * `PROBATION_PAY` aligned to the contract's probation %, `PROBATION_END` full pay from the day after the probation.
+ */
+export type SalaryAutoOrigin = 'PROBATION_PAY' | 'PROBATION_END';
+
 /** `SalaryService.SalaryView`; amounts are null when `amountsMasked`. */
 export interface SalaryView {
   id: UUID;
@@ -324,6 +332,10 @@ export interface SalaryView {
   appendixNo?: string | null;
   appendixDocumentId?: UUID | null;
   amountsMasked: boolean;
+  /** Set when People generated the version from the probation of contract `originContractNo`. */
+  autoOrigin?: SalaryAutoOrigin | null;
+  originContractId?: UUID | null;
+  originContractNo?: string | null;
 }
 
 /** `SalaryService.SalaryListItem` (GET /people/salary-records). */

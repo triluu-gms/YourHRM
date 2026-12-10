@@ -6,6 +6,7 @@ import type { UUID } from '@/shared/api';
 import { FormDrawer, ProblemAlert, useFeedback } from '@/shared/components';
 import { DATE_FORMAT } from '@/shared/format';
 import { fromExclusiveEnd, iso, LegalEntitySelect, PAY_NS, PayComponentSelect, toExclusiveEnd } from '../../common';
+import { useComponentName } from './components';
 import { CHARTS, COST_CATEGORIES, LINE_KINDS, SEGMENTS, SIDES, type GlMapping, type Journal } from './api';
 import { usePreviewJournal, useSaveMapping } from './queries';
 import { GL_NS } from './i18n';
@@ -28,6 +29,7 @@ const ACCOUNT = /^[A-Za-z0-9._-]{1,30}$/;
 /** Creates or changes a GL mapping (end-dating included: set the last day). */
 export function MappingDrawer({ mapping, onClose }: { mapping?: GlMapping; onClose: () => void }) {
   const { t } = useTranslation(GL_NS);
+  const componentName = useComponentName();
   const { t: tc } = useTranslation();
   const { t: tp } = useTranslation(PAY_NS);
   const fb = useFeedback();
@@ -72,7 +74,7 @@ export function MappingDrawer({ mapping, onClose }: { mapping?: GlMapping; onClo
       open
       width={640}
       onClose={onClose}
-      title={mapping ? t('mapping.editTitle', { code: mapping.componentCode }) : t('mapping.createTitle')}
+      title={mapping ? t('mapping.editTitle', { code: componentName(mapping.componentCode) }) : t('mapping.createTitle')}
       onSubmit={() => void submit()}
       submitting={save.isPending}
       error={save.error}

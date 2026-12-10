@@ -138,5 +138,14 @@
     "invalid-pattern": "The pattern is not valid.",
     "unknown-sequence": "The series does not exist or is inactive.",
     "legal-entity-required": "This series needs a legal entity."
+  },
+  "enumValue": {
+    "STANDARD_200": "Up to 200 hours/year",
+    "EXTENDED_300": "Up to 300 hours/year (permitted sectors)",
+    "WARN": "Warn only",
+    "BLOCK": "Block",
+    "ALL_PAIRS": "Pair every in/out",
+    "BY_DIRECTION": "Pair by direction",
+    "FIRST_LAST": "First and last punch of the day"
   }
 }

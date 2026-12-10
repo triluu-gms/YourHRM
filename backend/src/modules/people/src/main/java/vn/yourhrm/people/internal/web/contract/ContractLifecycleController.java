@@ -62,8 +62,9 @@ class ContractLifecycleController {
         this.documents = documents;
     }
 
+    /** {@code endsOn}: PASS of a probation clause confirmed early, the last probation day (BR-PPL-051). */
     record ProbationResultRequest(@NotBlank String result, LocalDate resultDate, @Size(max = 200) String signatoryName,
-            @Size(max = 200) String signatoryTitle, @Valid TermsRequest nextContract) {
+            @Size(max = 200) String signatoryTitle, @Valid TermsRequest nextContract, LocalDate endsOn) {
     }
 
     record AppendixRequest(@NotNull LocalDate effectiveDate, @NotEmpty Map<String, Object> changes) {
@@ -87,7 +88,7 @@ class ContractLifecycleController {
     public Recorded probationResult(@PathVariable UUID contractId, @Valid @RequestBody ProbationResultRequest req) {
         return probation.record(contractId, new ProbationService.Result(req.result(), req.resultDate(),
                 req.signatoryName(), req.signatoryTitle(), req.nextContract() == null ? null
-                        : req.nextContract().toTerms()));
+                        : req.nextContract().toTerms(), req.endsOn()));
     }
 
     // ------------------------------------------------------------------------------------------ expiry list

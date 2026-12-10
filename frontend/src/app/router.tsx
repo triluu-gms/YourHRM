@@ -5,10 +5,12 @@ import { coreRoutes } from '@/modules/core';
 import { peopleRoutes } from '@/modules/people';
 import { attendanceRoutes } from '@/modules/time-attendance';
 import { payrollRoutes } from '@/modules/payroll';
+import { saasPublicRoutes, saasRoutes } from '@/modules/saas';
+import { platformRouteTree } from '@/modules/platform';
 
 /** Composes the route tree: every module's routes hang under the admin shell. */
 export function buildRouteTree() {
-  return rootRoute.addChildren([loginRoute, adminRoute.addChildren([forbiddenRoute, ...coreRoutes, ...peopleRoutes, ...attendanceRoutes, ...payrollRoutes])]);
+  return rootRoute.addChildren([loginRoute, ...saasPublicRoutes, platformRouteTree, adminRoute.addChildren([forbiddenRoute, ...coreRoutes, ...peopleRoutes, ...attendanceRoutes, ...payrollRoutes, ...saasRoutes])]);
 }
 
 export function createAppRouter(queryClient: QueryClient) {

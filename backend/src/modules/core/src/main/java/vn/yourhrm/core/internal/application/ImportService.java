@@ -43,6 +43,7 @@ import vn.yourhrm.shared.auth.api.AuthorizationService;
 import vn.yourhrm.shared.auth.api.AuthorizationTarget;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.id.Ids;
+import vn.yourhrm.shared.common.onboarding.OpeningBalanceLoadGate;
 import vn.yourhrm.shared.common.onboarding.OpeningBalanceLocks;
 import vn.yourhrm.shared.common.tenancy.RequestOrigin;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
@@ -75,7 +76,16 @@ public class ImportService {
             UUID legalEntityId, LocalDate asOfDate, UUID fileDocumentId, String fileSha256, int rowCount,
             int errorCount, int warningCount, int processedCount, String failureReason, UUID dependsOnJobId,
             Instant createdAt, UUID createdBy, Instant committedAt, Instant rollbackUntil, Instant rolledBackAt,
-            UUID signedOffBy, Instant signedOffAt, List<ReconciliationView> reconciliation) {
+            UUID signedOffBy, Instant signedOffAt, List<ReconciliationView> reconciliation,
+            List<Map<String, Object>> columnMappings) {
+    }
+
+    /**
+     * The mapping of an unknown column of an opening-balance file (US-SAAS-062): {@code target} is
+     * {@code FIELD:<template column key>} (its values load into that field) or {@code DOCUMENT} (kept in the file
+     * attached to the job as go-live evidence, not loaded).
+     */
+    public record ColumnMapping(Integer index, String header, String target) {
     }
 
     public record RowView(int rowNo, String status, String businessKey, Map<String, Object> preview,
@@ -95,6 +105,7 @@ public class ImportService {
     private final DocumentTypeRegistry documentTypes;
     private final AuthorizationService authorization;
     private final ObjectProvider<OpeningBalanceLocks> locks;
+    private final ObjectProvider<OpeningBalanceLoadGate> gate;
     private final AuditWriter audit;
     private final CoreJson json;
     private final ApplicationEventPublisher events;
@@ -106,7 +117,8 @@ public class ImportService {
             ImportWorkbooks workbooks, DocumentService documents, DocumentTypeRegistry documentTypes,
             AuthorizationService authorization, ObjectProvider<OpeningBalanceLocks> locks, AuditWriter audit,
             CoreJson json, ApplicationEventPublisher events, BusinessClock clock,
-            PlatformTransactionManager txManager) {
+            PlatformTransactionManager txManager, ObjectProvider<OpeningBalanceLoadGate> gate) {
+        this.gate = gate;
         this.jdbc = jdbc;
         this.registry = registry;
         this.processor = processor;
@@ -190,6 +202,11 @@ public class ImportService {
                                 "Load " + dep + " first: " + d.code() + " depends on it"));
                 dependsOn = dependsOn == null ? depJob : dependsOn;
             }
+            // the go-live plan of the legal entity: P9 load order, go-live date, lock (BR-SAAS-070/071/088)
+            OpeningBalanceLoadGate g = gate.getIfAvailable();
+            if (g != null) {
+                g.check("CREATE", u.legalEntityId(), d.code(), u.asOfDate());
+            }
         } else if (!"STANDARD".equals(mode)) {
             throw ApiException.unprocessable("invalid-mode", "Mode is STANDARD or OPENING_BALANCE");
         }
@@ -266,6 +283,13 @@ public class ImportService {
             throw ApiException.conflict("job-has-errors", errors
                     + " rows have errors; fix the file and upload it again (this import commits all rows or none)");
         }
+        if ("OPENING_BALANCE".equals(job.mode())) {
+            requireColumnsMapped(jobId);
+            OpeningBalanceLoadGate g = gate.getIfAvailable();
+            if (g != null) {
+                g.check("COMMIT", job.legalEntityId(), d.code(), job.asOfDate());
+            }
+        }
         jdbc.sql("update core.import_job set status = 'COMMITTING', processed_count = 0 where tenant_id = :t and id = :id")
                 .param("t", tenant()).param("id", jobId).update();
         TenantContext ctx = TenantContext.current();
@@ -305,6 +329,10 @@ public class ImportService {
         if (clock.now().isAfter(committedAt.plus(ROLLBACK_WINDOW))) {
             throw ApiException.conflict("rollback-window-expired",
                     "A job can be rolled back only within 24 hours of its commit; correct the data instead");
+        }
+        OpeningBalanceLoadGate g = gate.getIfAvailable();
+        if ("OPENING_BALANCE".equals(job.mode()) && g != null) {
+            g.check("ROLLBACK", job.legalEntityId(), job.importType(), job.asOfDate()); // US-SAAS-061: while open
         }
         byte[] key = processor.unwrap(job);
         List<CommittedRow> rows = new ArrayList<>();
@@ -385,11 +413,86 @@ public class ImportService {
         if (errors > 0 && !d.partialCommit()) {
             throw ApiException.conflict("job-has-errors", errors + " rows have errors");
         }
+        requireColumnsMapped(jobId);
         jdbc.sql("""
                 update core.import_job set status = 'SIGNED_OFF', signed_off_by = :by, signed_off_at = now()
                  where tenant_id = :t and id = :id""")
                 .param("by", TenantContext.current().userAccountId()).param("t", tenant()).param("id", jobId).update();
         return get(jobId);
+    }
+
+    /**
+     * Maps the unknown columns of an opening-balance file (US-SAAS-062, BR-SAAS-071 / R3-09) before sign-off. A
+     * mapping to a template field re-runs the validation (the values load into that field); DOCUMENT keeps the column
+     * only in the uploaded file attached to the job. Every unknown column needs a mapping before sign-off and commit.
+     */
+    @Transactional
+    public JobView mapColumns(UUID jobId, List<ColumnMapping> mappings) {
+        Job job = processor.job(jobId, true);
+        Definition d = runnable(job.importType()).definition();
+        requireLegalEntity(d, job);
+        if (!List.of("VALIDATED", "RECONCILED").contains(job.status())) {
+            throw ApiException.conflict("job-not-validated", "Columns are mapped after the check of the file and"
+                    + " before sign-off (the job is " + job.status() + ")");
+        }
+        String current = jdbc.sql("select column_mapping::text from core.import_job where tenant_id = :t and id = :id")
+                .param("t", tenant()).param("id", jobId).query(String.class).optional().orElse(null);
+        List<Map<String, Object>> columns = json.listOfMaps(current);
+        if (columns.isEmpty()) {
+            throw ApiException.unprocessable("no-unknown-columns", "The file has no column outside the template");
+        }
+        java.util.Set<String> known = new java.util.HashSet<>();
+        d.columns().forEach(c -> known.add(c.key()));
+        boolean fieldChanged = false;
+        for (ColumnMapping m : mappings == null ? List.<ColumnMapping>of() : mappings) {
+            Map<String, Object> col = columns.stream().filter(c -> m.index() != null
+                            ? m.index().equals(((Number) c.get("index")).intValue())
+                            : m.header() != null && m.header().strip().equalsIgnoreCase(String.valueOf(c.get("header"))))
+                    .findFirst().orElseThrow(() -> ApiException.unprocessable("unknown-column",
+                            "Column " + (m.index() != null ? "#" + m.index() : m.header()) + " is not an unknown"
+                                    + " column of the file"));
+            String target = m.target() == null ? null : m.target().strip();
+            if (target != null && target.startsWith(ImportProcessor.FIELD_PREFIX)) {
+                String key = target.substring(ImportProcessor.FIELD_PREFIX.length());
+                if (!known.contains(key)) {
+                    throw ApiException.unprocessable("unknown-field", "The template of " + d.code()
+                            + " has no field " + key);
+                }
+                long sameTarget = columns.stream().filter(c -> c != col && target.equals(c.get("target"))).count();
+                if (sameTarget > 0) {
+                    throw ApiException.unprocessable("field-already-mapped", "Field " + key
+                            + " is already mapped from another column");
+                }
+                fieldChanged |= !target.equals(col.get("target"));
+            } else if (target != null && !"DOCUMENT".equals(target)) {
+                throw ApiException.unprocessable("invalid-column-target", "A column maps to FIELD:<key> or DOCUMENT");
+            } else {
+                fieldChanged |= col.get("target") instanceof String t && t.startsWith(ImportProcessor.FIELD_PREFIX);
+            }
+            col.put("target", target);
+            col.put("mappedBy", TenantContext.current().userAccountId());
+            col.put("mappedAt", clock.now().toString());
+        }
+        jdbc.sql("update core.import_job set column_mapping = cast(:m as jsonb) where tenant_id = :t and id = :id")
+                .param("m", json.write(columns)).param("t", tenant()).param("id", jobId).update();
+        if (fieldChanged) {
+            processor.setStatus(jobId, "VALIDATING");
+            TenantContext ctx = TenantContext.current();
+            afterCommit(() -> dispatch(ctx, jobId, () -> processor.revalidate(jobId)));
+        }
+        return get(jobId);
+    }
+
+    private void requireColumnsMapped(UUID jobId) {
+        String mapping = jdbc.sql("select column_mapping::text from core.import_job where tenant_id = :t and id = :id")
+                .param("t", tenant()).param("id", jobId).query(String.class).optional().orElse(null);
+        List<String> open = json.listOfMaps(mapping).stream().filter(m -> m.get("target") == null)
+                .map(m -> String.valueOf(m.get("header"))).toList();
+        if (!open.isEmpty()) {
+            throw new ApiException(HttpStatus.CONFLICT, "unmapped-columns", open.size() + " column(s) of the file are"
+                    + " not in the template: map each to a field or to the attached document first",
+                    Map.of("columns", open));
+        }
     }
 
     // --------------------------------------------------------------------------------------------------- reads
@@ -485,6 +588,13 @@ public class ImportService {
         header.add(new String[] {english ? "As of (go-live)" : "Ngày go-live", String.valueOf(v.asOfDate())});
         header.add(new String[] {english ? "Status" : "Trạng thái", v.status()});
         header.add(new String[] {english ? "Rows / errors" : "Số dòng / lỗi", v.rowCount() + " / " + v.errorCount()});
+        for (Map<String, Object> m : v.columnMappings()) {
+            Object target = m.get("target");
+            header.add(new String[] {(english ? "Column " : "Cột ") + m.get("header"), target == null
+                    ? (english ? "NOT MAPPED (blocks commit)" : "CHƯA ÁNH XẠ (chặn commit)")
+                    : "DOCUMENT".equals(target) ? (english ? "Attached document" : "Tài liệu đính kèm")
+                    : (english ? "Field " : "Trường ") + target.toString().substring(ImportProcessor.FIELD_PREFIX.length())});
+        }
         List<ReconciliationLine> lines = v.reconciliation().stream().map(r -> new ReconciliationLine(r.checkCode(),
                 labels.get(r.checkCode()), r.grainKey(), r.controlValue(), r.stagedValue(), r.committedValue(),
                 r.tolerance(), r.status(), r.waiverReason())).toList();
@@ -523,7 +633,7 @@ public class ImportService {
                 select id, import_type, owner_module, mode, status, legal_entity_id, as_of_date, file_document_id,
                        file_sha256, row_count, error_count, warning_count, processed_count, failure_reason,
                        depends_on_job_id, created_at, created_by, committed_at, rolled_back_at, signed_off_by,
-                       signed_off_at
+                       signed_off_at, column_mapping::text
                   from core.import_job where tenant_id = :t and id = :id""")
                 .param("t", tenant()).param("id", id)
                 .query((rs, n) -> {
@@ -535,7 +645,7 @@ public class ImportService {
                             instant(rs.getObject(16, OffsetDateTime.class)), rs.getObject(17, UUID.class), committed,
                             committed == null ? null : committed.plus(ROLLBACK_WINDOW),
                             instant(rs.getObject(19, OffsetDateTime.class)), rs.getObject(20, UUID.class),
-                            instant(rs.getObject(21, OffsetDateTime.class)), rec);
+                            instant(rs.getObject(21, OffsetDateTime.class)), rec, json.listOfMaps(rs.getString(22)));
                 })
                 .optional().orElseThrow(() -> ApiException.notFound("Import job", id));
     }

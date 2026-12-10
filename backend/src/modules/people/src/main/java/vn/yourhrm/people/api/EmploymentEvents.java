@@ -22,16 +22,39 @@ public final class EmploymentEvents {
      * @param hireType    NEW, REHIRE or CONCURRENT
      * @param missingData mandatory data still missing (the employment is "incomplete", US-PPL-018); codes such as
      *                    NATIONAL_ID, TAX_CODE, SI_NUMBER, BIRTH_DATE, SIGNED_CONTRACT, BANK_ACCOUNT
+     * @param nationalityCode the person's nationality (P1, not P3) when the event is published, null when not
+     *                    recorded. Q12 (2026-12-10): T&A keys the foreign-worker holidays (ATT-005, Labour Code
+     *                    Art. 112(2)) on it; later changes travel in {@code people.PersonalDataChanged}
+     *                    ({@code changedFields} contains {@code nationality_code})
      */
     public record EmployeeHired(UUID tenantId, UUID legalEntityId, UUID personId, UUID employmentId,
             LocalDate effectiveDate, boolean preview, String hireType, String employeeNo, String fullName,
             LocalDate hireDate, LocalDate originalHireDate, LocalDate seniorityDate, String workerCategoryCode,
             String employeeCategoryCode, String workingRegimeCode, UUID previousEmploymentId, UUID orgUnitId,
             UUID positionId, UUID jobTitleId, UUID locationId, UUID managerEmploymentId, UUID decisionId,
-            String decisionNo, List<String> missingData) implements PeopleEvent {
+            String decisionNo, List<String> missingData, String nationalityCode) implements PeopleEvent {
 
         public EmployeeHired {
             missingData = missingData == null ? List.of() : List.copyOf(missingData);
+        }
+
+        /** Without the nationality (publishers and tests that predate Q12). */
+        public EmployeeHired(UUID tenantId, UUID legalEntityId, UUID personId, UUID employmentId,
+                LocalDate effectiveDate, boolean preview, String hireType, String employeeNo, String fullName,
+                LocalDate hireDate, LocalDate originalHireDate, LocalDate seniorityDate, String workerCategoryCode,
+                String employeeCategoryCode, String workingRegimeCode, UUID previousEmploymentId, UUID orgUnitId,
+                UUID positionId, UUID jobTitleId, UUID locationId, UUID managerEmploymentId, UUID decisionId,
+                String decisionNo, List<String> missingData) {
+            this(tenantId, legalEntityId, personId, employmentId, effectiveDate, preview, hireType, employeeNo,
+                    fullName, hireDate, originalHireDate, seniorityDate, workerCategoryCode, employeeCategoryCode,
+                    workingRegimeCode, previousEmploymentId, orgUnitId, positionId, jobTitleId, locationId,
+                    managerEmploymentId, decisionId, decisionNo, missingData, null);
+        }
+
+        /** v2 (2026-12-10, Q12): + nationalityCode. */
+        @Override
+        public int schemaVersion() {
+            return 2;
         }
 
         @Override

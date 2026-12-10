@@ -83,13 +83,15 @@ public class CoreUserAccountResolver implements UserAccountResolver {
             details.put("reason", refusal);
             log.warn("Support access refused for operator {} in tenant {}: {}", operatorId, tenantId, refusal);
         }
-        auditTx.executeWithoutResult(s -> audit.append(new AuditWriter.Event(tenantId, "OPERATOR", null, operatorId,
-                supportGrantId, refusal == null ? "SUPPORT_ACCESS" : "SUPPORT_ACCESS_DENIED", "http_request", null,
-                null, details, false)));
+        UUID auditEventId = auditTx.execute(s -> audit.append(new AuditWriter.Event(tenantId, "OPERATOR", null,
+                operatorId, supportGrantId, refusal == null ? "SUPPORT_ACCESS" : "SUPPORT_ACCESS_DENIED",
+                "http_request", null, null, details, false)));
         if (refusal != null) {
             return Optional.empty();
         }
         Grant g = grant.get();
+        // the operator access log the tenant sees (BR-SAAS-037); the audit row above is its Core counterpart
+        grants.recordAccess(g, new SupportGrants.Access(method, path, auditEventId));
         return Optional.of(new SupportSession(operatorId, g.id(), g.modules(), g.readWrite(), g.includesSensitive(),
                 g.validTo()));
     }

@@ -1,0 +1,63 @@
+import { open, step, shot, go, text, close, scan, pick, date, fill, fi, log } from './lib.mjs';
+import fs from 'node:fs';
+const R = JSON.parse(fs.readFileSync('run.json'));
+const sfx = R.id.slice(-6); // e.g. 050839
+R.cccd ??= '001195' + sfx; R.tax ??= '80' + sfx + '17'; R.si ??= '01' + sfx + '25';
+R.given ??= 'Thử ' + sfx; R.fullName = 'Lê Kiểm ' + R.given;
+fs.writeFileSync('run.json', JSON.stringify(R, null, 1));
+const { page } = await open('admin');
+step('E2E-11', 'hire wizard: identify');
+await go(page, '/people/hires/new');
+const f = page.locator('main form, form.ant-form').last();
+await pick(page, f, 'Pháp nhân', 'HQ', 'HQ');
+await date(page, f, 'Ngày vào làm', '01/12/2026');
+await fill(f, 'Số định danh', R.cccd);
+await fill(f, 'Mã số thuế cá nhân', R.tax);
+await fill(f, 'Mã số BHXH', R.si);
+await page.getByRole('button', { name: 'Kiểm tra' }).click(); await page.waitForTimeout(2000);
+await scan(page); await shot(page, 'E2E-11-identify');
+console.log((await text(page)).split('Nhập số định danh')[1]?.replace(/\n+/g, ' | ').slice(0, 600));
+await page.getByRole('button', { name: 'Tiếp' }).click(); await page.waitForTimeout(800);
+step('E2E-11b', 'person');
+await fill(f, 'Họ', 'Lê'); await fill(f, 'Tên đệm', 'Kiểm'); await fill(f, 'Tên', R.given);
+await date(page, f, 'Ngày sinh', '15/03/1995');
+await pick(page, f, 'Giới tính', null, 'Nữ');
+await shot(page, 'E2E-11-person');
+await page.getByRole('button', { name: 'Tiếp' }).click(); await page.waitForTimeout(800);
+await scan(page);
+step('E2E-11c', 'employment + assignment');
+await pick(page, f, 'Nhóm nhân viên', null, 'OFFICIAL').catch(e => log('note', { msg: 'employee category pick failed ' + e.message.slice(0, 100) }));
+await pick(page, f, 'Đơn vị', 'QA', 'DEV-IT-QA');
+await pick(page, f, 'Chức danh', 'E2E', R.id.replace(/-/g, '_')).catch(async () => pick(page, f, 'Chức danh', null, 'E2E'));
+await pick(page, f, 'Ngạch bậc', null, 'G3').catch(e => log('note', { msg: 'grade pick failed ' + e.message.slice(0, 100) }));
+await pick(page, f, 'Địa điểm làm việc', null, 'HN-HO').catch(e => log('note', { msg: 'location pick failed ' + e.message.slice(0, 100) }));
+await pick(page, f, 'Trung tâm chi phí', null, 'CC-HQ-IT').catch(e => log('note', { msg: 'cc pick failed ' + e.message.slice(0, 100) }));
+await pick(page, f, 'Quản lý trực tiếp', 'Hùng', 'Hùng').catch(e => log('note', { msg: 'manager pick failed ' + e.message.slice(0, 100) }));
+await fill(f, 'Tỷ lệ làm việc (FTE)', '1').catch(() => {});
+await shot(page, 'E2E-11-employment');
+await page.getByRole('button', { name: 'Tiếp' }).click(); await page.waitForTimeout(800);
+await scan(page);
+step('E2E-11d', 'contract + salary');
+await pick(page, f, 'Loại hợp đồng', null, 'Xác định thời hạn');
+await date(page, f, 'Ngày kết thúc', '30/11/2027');
+await fill(f, 'Người ký phía công ty', 'Nguyễn Văn Giám Đốc');
+await fill(f, 'Chức vụ người ký', 'Tổng Giám đốc');
+await fill(f, 'Lương cơ bản', '30000000');
+await fill(f, 'Lương đóng BHXH', '30000000');
+for (const [code, amt] of [['ALW_LUNCH', '730000'], ['ALW_PHONE', '500000']]) {
+  await page.getByRole('button', { name: 'Thêm phụ cấp' }).click(); await page.waitForTimeout(300);
+  await page.getByLabel('Mã thành phần').last().fill(code).catch(async () => page.locator('input[placeholder*="Mã"]').last().fill(code));
+  await page.getByLabel('Số tiền').last().fill(amt).catch(async () => page.locator('input[placeholder*="Số tiền"]').last().fill(amt));
+}
+await shot(page, 'E2E-11-contract-salary');
+await page.getByRole('button', { name: 'Tiếp' }).click(); await page.waitForTimeout(1000);
+await scan(page);
+step('E2E-11e', 'review + submit');
+await shot(page, 'E2E-11-review');
+console.log((await text(page)).split('Xem lại')[1]?.replace(/\n+/g, ' | ').slice(0, 2000));
+if (process.argv[2] === 'submit') {
+  await page.getByRole('button', { name: /Gửi|Tiếp nhận/ }).last().click(); await page.waitForTimeout(3000);
+  await scan(page); await shot(page, 'E2E-11-result');
+  console.log('RESULT', (await text(page)).replace(/\n+/g, ' | ').slice(-1200));
+}
+await close();

@@ -48,7 +48,15 @@
     "forwardTo": "Chuyển tiếp cho",
     "forwardToRequired": "Chọn người nhận chuyển tiếp",
     "done": "Đã xử lý việc",
-    "submit": "Thực hiện"
+    "submit": "Thực hiện",
+    "COMPLETE": "Hoàn tất",
+    "SKIP": "Bỏ qua bước",
+    "ATTACH": "Đính kèm",
+    "DELEGATE": "Ủy quyền",
+    "REMIND": "Nhắc việc",
+    "AUTO_APPROVE": "Tự động duyệt",
+    "AUTO_REJECT": "Tự động từ chối",
+    "RERESOLVE": "Xác định lại người duyệt"
   },
   "reassign": {
     "title": "Chuyển giao việc",
@@ -124,7 +132,10 @@
     "cancelled": "Đã hủy yêu cầu",
     "actionTitle": "{action}",
     "pending": "Chờ xử lý",
-    "notFound": "Không tìm thấy yêu cầu hoặc bạn không có quyền xem"
+    "notFound": "Không tìm thấy yêu cầu hoặc bạn không có quyền xem",
+    "trailDefinition": "Theo định nghĩa {code}",
+    "trailOutcome": "Kết quả: {outcome}",
+    "printTrail": "In vết phê duyệt"
   },
   "subjectType": {
     "att": {
@@ -165,7 +176,8 @@
     "retryConfirm": "Thử lại callback này?",
     "reassignAll": "Chuyển giao việc của một người",
     "noCallbacks": "Không có callback nào đang chờ",
-    "open": "Mở"
+    "open": "Mở",
+    "openInstance": "Xem yêu cầu"
   },
   "definitions": {
     "title": "Định nghĩa workflow",
@@ -270,7 +282,19 @@
     "ACKED": "Đã xác nhận",
     "SKIPPED": "Bỏ qua",
     "FORWARDED": "Đã chuyển tiếp",
-    "REASSIGNED": "Đã chuyển giao"
+    "REASSIGNED": "Đã chuyển giao",
+    "RESOLVER": "Theo quy tắc",
+    "FALLBACK": "Người duyệt dự phòng",
+    "SKIP": "Bỏ qua",
+    "PENDING": "Chờ xử lý",
+    "APPROVED": "Đã duyệt",
+    "REJECTED": "Từ chối",
+    "CANCELLED": "Đã hủy",
+    "COMPLETED": "Hoàn thành",
+    "EXPIRED": "Hết hạn",
+    "DELEGATION": "Ủy quyền",
+    "MANUAL": "Chỉ định thủ công",
+    "ESCALATION": "Chuyển cấp trên"
   },
   "common": {
     "noName": "(không tên)",
@@ -346,7 +370,12 @@
     "subjectLabel": "Đối tượng",
     "payGroupName": "Tên nhóm trả lương",
     "legalEntityCode": "Pháp nhân",
-    "periodLabel": "Kỳ"
+    "periodLabel": "Kỳ",
+    "actionCode": "Hình thức",
+    "basis": "Căn cứ",
+    "channel": "Kênh gửi",
+    "legalGroundCode": "Căn cứ chấm dứt",
+    "correctionType": "Loại điều chỉnh"
   },
   "summaryValue": {
     "runType": {
@@ -357,6 +386,170 @@
       "FINAL_SETTLEMENT": "Quyết toán nghỉ việc",
       "PIT_FINALISATION": "Quyết toán thuế TNCN",
       "SIMULATION": "Mô phỏng"
+    },
+    "hireType": {
+      "NEW": "Tuyển mới",
+      "REHIRE": "Tái tuyển dụng",
+      "CONCURRENT": "Kiêm nhiệm (quan hệ lao động song song)",
+      "TRANSFER_IN": "Điều chuyển từ pháp nhân khác"
+    },
+    "contractTypeCode": {
+      "INDEFINITE": "Không xác định thời hạn",
+      "DEFINITE": "Xác định thời hạn",
+      "PROBATION": "Hợp đồng thử việc",
+      "SEASONAL": "Thời vụ",
+      "SERVICE": "Hợp đồng dịch vụ",
+      "APPRENTICE": "Học nghề"
+    },
+    "workerCategoryCode": {
+      "EMPLOYEE": "Người lao động",
+      "EXPAT": "Người lao động nước ngoài",
+      "APPRENTICE": "Người học nghề",
+      "COLLABORATOR": "Cộng tác viên"
+    },
+    "basis": {
+      "DAYS_183": "Có mặt từ 183 ngày",
+      "PERMANENT_RESIDENCE": "Có nơi ở thường xuyên",
+      "RENTED_HOUSE": "Thuê nhà từ 183 ngày",
+      "NOT_MET": "Không đáp ứng điều kiện cư trú"
+    },
+    "status": {
+      "RESIDENT": "Cư trú",
+      "NON_RESIDENT": "Không cư trú"
+    },
+    "action": {
+      "REGISTER": "Đăng ký",
+      "END": "Kết thúc",
+      "CHANGE": "Thay đổi"
+    },
+    "actionCode": {
+      "INCREASE": "Tăng lương",
+      "DECREASE": "Giảm lương",
+      "ADJUSTMENT": "Điều chỉnh",
+      "PROMOTION": "Thăng chức"
+    },
+    "reasonCode": {
+      "EMPLOYEE_REGISTRATION": "Người lao động đăng ký",
+      "PROMOTION": "Thăng chức",
+      "TRANSFER": "Điều chuyển",
+      "TEMPORARY_TRANSFER": "Điều chuyển tạm thời",
+      "CHILD_UNDER_AGE": "Con dưới 18 tuổi",
+      "CHILD_STUDENT": "Con đang đi học",
+      "CHILD_DISABLED": "Con khuyết tật",
+      "SPOUSE": "Vợ/chồng",
+      "PARENT": "Cha/mẹ",
+      "OTHER_SUPPORTED": "Người khác phải trực tiếp nuôi dưỡng",
+      "CORRECTION": "Điều chỉnh sai sót",
+      "CONCURRENT_HIRE": "Mặc định khi có quan hệ lao động thứ hai",
+      "PRIMARY_ENDED": "Nơi chính đã kết thúc, chuyển sang quan hệ còn lại",
+      "FIRST_EMPLOYMENT": "Quan hệ lao động đầu tiên"
+    },
+    "relationshipCode": {
+      "CHILD": "Con",
+      "FATHER": "Bố",
+      "MOTHER": "Mẹ",
+      "SPOUSE": "Vợ/chồng",
+      "SIBLING": "Anh/chị/em"
+    },
+    "channel": {
+      "HR": "Nhân sự nhập",
+      "ESS": "Nhân viên tự gửi"
+    },
+    "splitType": {
+      "REMAINDER": "Phần còn lại (tài khoản mặc định)",
+      "PERCENT": "Theo tỷ lệ %",
+      "FIXED": "Số tiền cố định"
+    },
+    "legalGroundCode": {
+      "EMPLOYEE_RESIGNATION": "Người lao động đơn phương chấm dứt",
+      "MUTUAL_AGREEMENT": "Hai bên thỏa thuận chấm dứt"
+    },
+    "startPart": {
+      "FULL": "Cả ngày",
+      "AM": "Buổi sáng",
+      "PM": "Buổi chiều"
+    },
+    "endPart": {
+      "FULL": "Cả ngày",
+      "AM": "Buổi sáng",
+      "PM": "Buổi chiều"
+    },
+    "leaveCategory": {
+      "ANNUAL": "Phép năm",
+      "SICK": "Nghỉ ốm (BHXH)",
+      "PERSONAL_PAID": "Nghỉ việc riêng có lương",
+      "PERSONAL_UNPAID": "Nghỉ việc riêng không lương",
+      "MATERNITY": "Nghỉ thai sản (BHXH)",
+      "CHILD_SICK": "Nghỉ con ốm (BHXH)",
+      "WORK_ACCIDENT": "Nghỉ tai nạn lao động",
+      "TOIL": "Nghỉ bù"
+    },
+    "correctionType": {
+      "MISSING_PUNCH": "Quên chấm công",
+      "WRONG_PUNCH": "Chấm công sai",
+      "CODE_CHANGE": "Đổi ký hiệu công"
+    },
+    "loanType": {
+      "SALARY_ADVANCE": "Tạm ứng lương",
+      "LOAN": "Khoản vay"
     }
+  },
+  "channel": {
+    "WEB": "Web",
+    "MOBILE": "Ứng dụng di động",
+    "EMAIL_LINK": "Liên kết email",
+    "ZALO_LINK": "Liên kết Zalo",
+    "API": "Tích hợp (API)",
+    "SYSTEM": "Hệ thống"
+  },
+  "resolver": {
+    "LINE_MANAGER": "Quản lý trực tiếp",
+    "MANAGER_N_UP": "Quản lý cấp trên",
+    "ORG_UNIT_MANAGER": "Trưởng đơn vị",
+    "POSITION_HOLDER": "Người giữ vị trí",
+    "ROLE_IN_SCOPE": "Vai trò trong phạm vi",
+    "USER": "Người dùng chỉ định",
+    "REQUESTER_PICK": "Người yêu cầu chọn",
+    "REQUEST_FIELD": "Theo trường của yêu cầu",
+    "FUNCTIONAL_MANAGER": "Quản lý chuyên môn"
+  },
+  "reason": {
+    "managerOfUnit": "quản lý của đơn vị yêu cầu hoặc đơn vị cấp trên gần nhất",
+    "noManager": "đơn vị và các cấp trên chưa có quản lý",
+    "fewerManagers": "không đủ {n} cấp quản lý phía trên",
+    "levelsUp": "quản lý {n} cấp phía trên",
+    "managerOfNamedUnit": "quản lý của đơn vị được chỉ định",
+    "roleHolders": "người giữ vai trò {role} trong phạm vi yêu cầu",
+    "namedUser": "người dùng được chỉ định",
+    "pickedNobody": "người yêu cầu chưa chọn người duyệt",
+    "pickedNotInRole": "người được chọn không giữ vai trò {role} trong phạm vi yêu cầu",
+    "pickedByRequester": "do người yêu cầu chọn",
+    "fieldEmpty": "trường dữ liệu xác định người duyệt đang trống",
+    "fromField": "theo trường dữ liệu của yêu cầu",
+    "notAvailable": "chưa hỗ trợ ở giai đoạn này",
+    "nobodyFound": "không tìm thấy người duyệt",
+    "onlyExcluded": "chỉ có người yêu cầu / người được đề cập hoặc người dùng đã ngừng hoạt động",
+    "fallback": "chuyển sang phương án dự phòng: {rule}",
+    "sameAsPrevious": "trùng người duyệt với bước trước"
+  },
+  "fallback": {
+    "SKIP": "bỏ qua bước",
+    "ESCALATE_UP": "chuyển lên quản lý cấp trên",
+    "LE_HR_ADMIN": "quản trị nhân sự của pháp nhân",
+    "FAIL": "dừng quy trình"
+  },
+  "attachments": {
+    "label": "Tệp đính kèm",
+    "add": "Đính kèm tệp",
+    "hint": "Tối đa {max} tệp: PDF, Word, Excel, ảnh PNG/JPEG hoặc CSV, trong giới hạn dung lượng của công ty. Tệp được quét mã độc trước khi mở được.",
+    "remove": "Bỏ tệp {name}",
+    "scanning": "Đang quét mã độc",
+    "open": "Mở tệp (liên kết có hiệu lực 15 phút)",
+    "notReady": "Chưa mở được: tệp đang được quét mã độc hoặc quét thất bại"
+  },
+  "errors": {
+    "not-a-participant": "Chỉ người đề nghị và người duyệt của yêu cầu mới được đính kèm tệp.",
+    "too-many-attachments": "Mỗi thao tác đính kèm tối đa 10 tệp khác nhau.",
+    "unknown-document": "Tệp đính kèm không thuộc yêu cầu này. Hãy tải tệp lên lại."
   }
 }

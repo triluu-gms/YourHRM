@@ -73,6 +73,8 @@ export const EXCEPTIONS = ['MISSING_IN', 'MISSING_OUT', 'ABSENT_NO_CODE', 'LATE'
 export interface CodeQty {
   code: string;
   qty: number;
+  /** Set on the code of an hourly leave (its hours on the day). */
+  hours?: number | null;
 }
 
 /** `TimesheetStore.DayRow`. Decimal hours arrive as JSON numbers. */

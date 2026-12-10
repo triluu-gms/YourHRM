@@ -39,13 +39,13 @@ public class WorkflowNotifier {
         record Info(String requester, String processVi, String processEn, String stepVi, String stepEn) {
         }
         Info info = jdbc.sql("""
-                        select coalesce(u.display_name, u.login), pt.name_vi, pt.name_en,
+                        select coalesce(u.display_name, u.login, i.external_requester), pt.name_vi, pt.name_en,
                                i.approver_chain_snapshot -> (:n - 1) ->> 'nameVi',
                                coalesce(i.approver_chain_snapshot -> (:n - 1) ->> 'nameEn',
                                         i.approver_chain_snapshot -> (:n - 1) ->> 'nameVi')
                           from core.workflow_instance i
                           join core.process_type pt on pt.process_type_code = i.process_type_code
-                          join core.user_account u on u.tenant_id = i.tenant_id and u.id = i.requester_user_id
+                          left join core.user_account u on u.tenant_id = i.tenant_id and u.id = i.requester_user_id
                          where i.tenant_id = :t and i.id = :i""")
                 .param("t", e.tenantId()).param("i", e.instanceId()).param("n", e.stepNo())
                 .query((rs, n) -> new Info(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
@@ -85,6 +85,9 @@ public class WorkflowNotifier {
                          where i.tenant_id = :t and i.id = :i""")
                 .param("t", tenant).param("i", instanceId)
                 .query((rs, n) -> new Info(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3))).single();
+        if (info.requester() == null) {
+            return; // an external requester (platform operator) has no inbox in the tenant
+        }
         boolean en = english(tenant, info.requester());
         Map<String, Object> payload = outcome == null
                 ? Map.of("processName", en ? info.processEn() : info.processVi())

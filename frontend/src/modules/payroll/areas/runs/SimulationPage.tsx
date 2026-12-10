@@ -8,8 +8,9 @@ import { formatDate, formatMoney, formatNumber, formatPercent, formatRate, isPer
 import { EmployeeSelect, PAY_NS, PayComponentSelect, PayGroupPicker, PayPeriodSelect } from '../../common';
 import type { Contribution, SimLine, SimulationRequest, SimulationView } from './api';
 import { useSimulate } from './queries';
-import { ComponentLabel, ExceptionMessage, money, SeverityTag } from './components';
+import { ComponentLabel, ExceptionMessage, money, SeverityTag, useContributionLabels, useLineDetail } from './components';
 import { RUNS_NS } from './i18n';
+import { ResidencyTag } from '../pit/components';
 
 /** Attendance categories the kernel reads (`CalcInput`); others may be typed. */
 const ATT_CATEGORIES = [
@@ -284,6 +285,8 @@ function formatQuantity(l: SimLine): string {
 
 function SimulationResult({ view }: { view: SimulationView }) {
   const { t: tr } = useTranslation(RUNS_NS);
+  const contribution = useContributionLabels();
+  const lineDetail = useLineDetail();
   const r = view.result;
   const tot = r.totals;
   return (
@@ -338,7 +341,7 @@ function SimulationResult({ view }: { view: SimulationView }) {
             { title: tr('field.amount'), dataIndex: 'amount', align: 'right', render: (v?: number | null) => <b>{money(v)}</b> },
             { title: tr('field.taxable'), dataIndex: 'taxable', align: 'right', render: money },
             { title: tr('field.exempt'), dataIndex: 'exempt', align: 'right', render: money },
-            { title: tr('field.detail'), dataIndex: 'detail', render: (d?: string | null) => (d ? <Typography.Text type="secondary">{d}</Typography.Text> : null) },
+            { title: tr('field.detail'), dataIndex: 'detail', render: (d?: string | null) => (d ? <Typography.Text type="secondary">{lineDetail(d)}</Typography.Text> : null) },
           ]}
         />
       </Card>
@@ -350,12 +353,12 @@ function SimulationResult({ view }: { view: SimulationView }) {
             pagination={false}
             dataSource={r.contributions}
             columns={[
-              { title: tr('field.contributionType'), dataIndex: 'type' },
+              { title: tr('field.contributionType'), dataIndex: 'type', render: (c: string) => contribution.type(c) },
               { title: tr('field.basis'), dataIndex: 'basis', align: 'right', render: money },
               { title: tr('sim.rates'), key: 'r', align: 'right', render: (_, c) => `${formatPercent(c.eeRatePct ?? 0)} / ${formatPercent(c.erRatePct ?? 0)}` },
               { title: tr('field.employee'), dataIndex: 'employee', align: 'right', render: money },
               { title: tr('field.employer'), dataIndex: 'employer', align: 'right', render: money },
-              { title: tr('field.contributionStatus'), key: 's', render: (_, c) => <Tag title={c.reason ?? undefined}>{c.status}</Tag> },
+              { title: tr('field.contributionStatus'), key: 's', render: (_, c) => <Tag title={c.reason ?? undefined}>{contribution.status(c.status)}</Tag> },
             ]}
           />
         </Card>
@@ -379,8 +382,8 @@ function SimulationResult({ view }: { view: SimulationView }) {
         <Card size="small" title={tr('sim.pit')}>
           <DescriptionList
             items={[
-              { label: tr('sim.residency'), value: r.pit.residency, hideEmpty: true },
-              { label: tr('sim.method'), value: r.pit.method, hideEmpty: true },
+              { label: tr('sim.residency'), value: r.pit.residency ? <ResidencyTag residency={r.pit.residency} /> : null, hideEmpty: true },
+              { label: tr('sim.method'), value: r.pit.method ? tr(`sim.methods.${r.pit.method}`, { defaultValue: r.pit.method }) : null, hideEmpty: true },
               { label: tr('field.taxable'), value: money(r.pit.taxable) },
               { label: tr('field.exempt'), value: money(r.pit.exempt) },
               { label: tr('sim.employeeInsurance'), value: money(r.pit.insurance) },

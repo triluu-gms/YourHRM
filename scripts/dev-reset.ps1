@@ -54,6 +54,11 @@ if ($LASTEXITCODE -ne 0) {
     throw "Docker daemon not reachable. Start Docker Desktop, wait until it reports 'Running', then re-run this script.`n  $hint"
 }
 
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw 'node not found on PATH (Node 22+ configures the Keycloak realm).' }
+Write-Host '   building the Keycloak extensions (e-mail one-time code, login theme)...'
+& (Join-Path $root 'backend/gradlew.bat') -q -p (Join-Path $root 'infra/keycloak-extensions') jar
+if ($LASTEXITCODE -ne 0) { throw 'Keycloak extension build failed' }
+
 docker compose -f $compose down -v
 $up = (docker compose -f $compose up -d 2>&1 | Out-String).Trim()
 if ($LASTEXITCODE -ne 0) { throw "docker compose up failed:`n`n$up" }
@@ -87,6 +92,8 @@ do {
     Start-Sleep -Seconds 3
     try { $ok = (Invoke-WebRequest -UseBasicParsing 'http://localhost:8180/realms/yourhrm/.well-known/openid-configuration').StatusCode -eq 200 } catch { $ok = $false }
 } until ($ok)
+node (Join-Path $root 'infra/docker/keycloak/configure-sp8.mjs') | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Keycloak SP-8 configuration failed' }
 
 if ($SampleData) {
     if (-not (Get-Command node -ErrorAction SilentlyContinue)) {

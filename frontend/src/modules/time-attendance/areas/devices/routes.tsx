@@ -6,6 +6,7 @@ import { AttendancePermissions as P } from '../../permissions';
 import { DevicesPage } from './DevicesPage';
 import { EnrolmentMappingsPage } from './EnrolmentMappingsPage';
 import { QuarantinePage } from './QuarantinePage';
+import { PunchImportsPage } from './PunchImportsPage';
 import './i18n';
 
 /** Punch sources (BRD 03 §4.3). Paths are linked from `menu.ts`. */
@@ -34,4 +35,16 @@ export const punchQuarantineRoute = createRoute({
   component: QuarantinePage,
 });
 
-export const devicesRoutes = [devicesRoute, enrolmentMappingsRoute, punchQuarantineRoute];
+/** Punch import batches and their void (US-ATT-020); `importJobId` comes from Core's import job page. */
+export const punchImportsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/attendance/punch-imports',
+  validateSearch: z.object({ importJobId: z.string().uuid().optional() }),
+  beforeLoad: requirePermission(P.PUNCH_VIEW),
+  component: function PunchImportsRoute() {
+    const { importJobId } = punchImportsRoute.useSearch();
+    return <PunchImportsPage key={importJobId ?? ''} importJobId={importJobId} />;
+  },
+});
+
+export const devicesRoutes = [devicesRoute, enrolmentMappingsRoute, punchQuarantineRoute, punchImportsRoute];

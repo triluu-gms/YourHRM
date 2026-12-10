@@ -1,17 +1,17 @@
 import { useState } from 'react';
-import { Alert, Button, Input, Space, Tabs, Tag } from 'antd';
+import { Alert, Button, Space, Tabs, Tag } from 'antd';
 import { EditOutlined, PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { PermissionGate, usePermission } from '@/shared/auth';
 import { AsOfPicker, DataTable, PageHeader } from '@/shared/components';
 import { today } from '@/shared/format';
-import { LegalEntityName, LegalEntitySelect, Validity } from '../../common';
+import { LegalEntityName, LegalEntitySelect, PayComponentSelect, Validity } from '../../common';
 import { PayrollPermissions as P } from '../../permissions';
 import type { GlMapping, Journal, UnmappedComponent } from './api';
 import { useGlMappings, useUnmapped } from './queries';
 import { MappingDrawer, PreviewForm } from './forms';
-import { JournalLines, UnmappedAlert } from './components';
+import { ComponentName, JournalLines, UnmappedAlert } from './components';
 import { GL_NS } from './i18n';
 
 /** GL mappings (US-PAY-101, BR-PAY-113): the mappings in force, the components still unmapped, a journal preview. */
@@ -48,15 +48,15 @@ function MappingsTab({ onEdit }: { onEdit: (m: GlMapping) => void }) {
   const { t } = useTranslation(GL_NS);
   const canUpdate = usePermission(P.GL_UPDATE);
   const [legalEntityId, setLegalEntityId] = useState<UUID | undefined>();
-  const [componentCode, setComponentCode] = useState('');
+  const [componentCode, setComponentCode] = useState<string | undefined>();
   const [asOf, setAsOf] = useState(today());
-  const q = useGlMappings({ legalEntityId, componentCode: componentCode.trim().toUpperCase() || undefined, asOf });
+  const q = useGlMappings({ legalEntityId, componentCode, asOf });
   const rows = [...(q.data ?? [])].sort((a, b) => a.componentCode.localeCompare(b.componentCode) || b.validFrom.localeCompare(a.validFrom));
   return (
     <>
       <Space wrap style={{ marginBottom: 12 }}>
         <LegalEntitySelect aria-label={t('field.legalEntity')} placeholder={t('field.legalEntity')} style={{ width: 280 }} value={legalEntityId} onChange={setLegalEntityId} />
-        <Input.Search allowClear placeholder={t('field.component')} style={{ width: 200 }} onSearch={setComponentCode} />
+        <PayComponentSelect valueKind="code" allowClear aria-label={t('field.component')} placeholder={t('field.component')} style={{ width: 280 }} value={componentCode} onChange={setComponentCode} />
         <AsOfPicker value={asOf} onChange={setAsOf} />
       </Space>
       <DataTable<GlMapping>
@@ -65,7 +65,7 @@ function MappingsTab({ onEdit }: { onEdit: (m: GlMapping) => void }) {
         error={q.error}
         locale={{ emptyText: t('mappings.empty') }}
         columns={[
-          { title: t('field.component'), dataIndex: 'componentCode', render: (c: string) => <code>{c}</code> },
+          { title: t('field.component'), dataIndex: 'componentCode', render: (c: string) => <ComponentName code={c} /> },
           { title: t('field.legalEntity'), dataIndex: 'legalEntityId', render: (id?: UUID | null) => (id ? <LegalEntityName id={id} /> : <Tag>{t('mapping.allEntities')}</Tag>) },
           { title: t('field.costCategory'), dataIndex: 'costCategory', render: (c: string) => t(`costCategory.${c}`, { defaultValue: c }) },
           { title: t('field.debitAccount'), dataIndex: 'debitAccount', render: (a: string) => <code>{a}</code> },
@@ -110,8 +110,8 @@ function UnmappedTab() {
           error={q.error}
           locale={{ emptyText: t('unmapped.none') }}
           columns={[
-            { title: t('field.component'), dataIndex: 'componentCode', render: (c: string) => <code>{c}</code> },
-            { title: t('field.componentType'), dataIndex: 'componentType' },
+            { title: t('field.component'), dataIndex: 'componentCode', render: (c: string) => <ComponentName code={c} /> },
+            { title: t('field.componentType'), dataIndex: 'componentType', render: (k: string) => t(`kind.${k}`, { defaultValue: k }) },
             { title: t('field.system'), dataIndex: 'system', render: (s: boolean) => (s ? <Tag>{t('unmapped.system')}</Tag> : null) },
           ]}
         />

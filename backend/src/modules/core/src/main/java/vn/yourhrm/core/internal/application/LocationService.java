@@ -51,16 +51,19 @@ public class LocationService {
     private final AuthorizationService authz;
     private final EffectiveDatedVersions versions;
     private final MinWageRegionService regions;
+    private final PayrollLockGuard payrollLocks;
     private final ApplicationEventPublisher events;
     private final AuditLog audit;
     private final BusinessClock clock;
 
     public LocationService(JdbcClient jdbc, AuthorizationService authz, EffectiveDatedVersions versions,
-            MinWageRegionService regions, ApplicationEventPublisher events, AuditLog audit, BusinessClock clock) {
+            MinWageRegionService regions, PayrollLockGuard payrollLocks, ApplicationEventPublisher events,
+            AuditLog audit, BusinessClock clock) {
         this.jdbc = jdbc;
         this.authz = authz;
         this.versions = versions;
         this.regions = regions;
+        this.payrollLocks = payrollLocks;
         this.events = events;
         this.audit = audit;
         this.clock = clock;
@@ -160,6 +163,18 @@ public class LocationService {
         UUID legalEntityId = legalEntityOf(tenant, id);
         Attributes valid = validate(tenant, id, legalEntityId, effectiveFrom, a);
         String previousAdminUnit = adminUnitOf(tenant, slot.covering().id());
+        String previousDependentTaxCode = jdbc.sql(
+                        "select dependent_tax_code from core.location_version where tenant_id = :t and id = :id")
+                .param("t", tenant).param("id", slot.covering().id())
+                .query((rs, n) -> Optional.ofNullable(rs.getString(1))).single().orElse(null);
+        List<String> statutory = new java.util.ArrayList<>();
+        if (!java.util.Objects.equals(previousAdminUnit, valid.adminUnitCode())) {
+            statutory.add("adminUnitCode");   // drives the minimum-wage region (BR-CORE-006)
+        }
+        if (!java.util.Objects.equals(previousDependentTaxCode, valid.dependentTaxCode())) {
+            statutory.add("dependentTaxCode");
+        }
+        payrollLocks.requireUnlocked(legalEntityId, effectiveFrom, statutory);
         if (slot.split()) {
             versions.closeAt(EffectiveDatedVersions.LOCATION, tenant, slot.covering().id(), effectiveFrom);
             insertVersion(tenant, id, effectiveFrom, slot.covering().validTo(), valid);

@@ -166,6 +166,9 @@ export const statutoryReportsApi = {
   submit: (id: UUID, body: SubmitReportRequest) => http.post<StatutoryReportView>(`/people/statutory-reports/${id}/submit`, body),
   receipt: (id: UUID, body: FormData) => http.post<StatutoryReportView>(`/people/statutory-reports/${id}/receipt`, body),
   cancel: (id: UUID, version: number) => http.post<StatutoryReportView>(`/people/statutory-reports/${id}/cancel`, { version }),
+  /** HR's review notes of a 6-monthly report: stored and printed in a regenerated file version (US-PPL-069). */
+  updateNotes: (id: UUID, notes: Record<string, string>) =>
+    http.put<StatutoryReportGeneration>(`/people/statutory-reports/${id}/notes`, { notes }),
   pdf: (id: UUID, notes?: Record<string, string>) =>
     http.post<GeneratedDocument>(`/people/statutory-reports/${id}/pdf`, notes ? { notes } : undefined),
 };
@@ -179,6 +182,8 @@ export interface LabourBookSalary {
   baseAmount?: number | null;
   currencyCode?: string | null;
   validFrom?: ISODate | null;
+  /** Statutory pay form (Vietnamese text, from `salaryKind`); GROSS/NET is `payBasis`, not the pay form. */
+  payForm?: string | null;
 }
 
 /** `LabourBookService.Entry` (national id masked on screen). */
@@ -213,6 +218,8 @@ export interface LabourBookEntry {
   terminationDate?: ISODate | null;
   separationType?: string | null;
   legalGroundCode?: string | null;
+  /** Salary history (diễn biến lương) up to the book date, oldest first; empty without the compensation view. */
+  salaryHistory?: LabourBookSalary[] | null;
 }
 
 /** `LabourBookService.Book`. */
@@ -223,6 +230,7 @@ export interface LabourBook {
   salaryColumns: number;
   entries: LabourBookEntry[];
   notes?: string[] | null;
+  legalEntityName?: string | null;
 }
 
 export const labourBookApi = {

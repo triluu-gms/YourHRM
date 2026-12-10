@@ -100,7 +100,7 @@ function AddressText({ address: a }: { address: AddressView }) {
       ) : null}
       {a.mappingStatus ? (
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          {t('addresses.mapping')}: {a.mappingStatus}
+          {t('addresses.mapping')}: {t(`addresses.mappingStatuses.${a.mappingStatus}`, { defaultValue: a.mappingStatus })}
         </Typography.Text>
       ) : null}
     </Space>

@@ -3,6 +3,7 @@ import { Select, Tag, type FormInstance, type SelectProps } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { isProblem, type UUID } from '@/shared/api';
+import { UnknownRef } from '@/shared/components';
 import { legalEntityLabel, lookupApi, useLegalEntities, useLocations } from '../../common';
 import { useDevices } from './queries';
 import { DEVICES_NS } from './i18n';
@@ -38,21 +39,19 @@ export function useEmployeeLabels(): Map<UUID, string> {
   );
 }
 
-export const shortId = (id: string | null | undefined) => (id ? id.slice(0, 8) : '');
-
 export function LegalEntityName({ id }: { id: UUID | null | undefined }) {
   const { i18n } = useTranslation();
   const q = useLegalEntities();
   if (!id) return null;
   const le = q.data?.find((x) => x.id === id);
-  return <>{le ? legalEntityLabel(le, i18n.language) : shortId(id)}</>;
+  return <>{le ? legalEntityLabel(le, i18n.language) : q.isPending ? null : <UnknownRef />}</>;
 }
 
 export function LocationName({ id }: { id: UUID | null | undefined }) {
   const q = useLocations();
   if (!id) return null;
   const l = q.data?.find((x) => x.id === id);
-  return <>{l ? (l.current?.name ? `${l.code} – ${l.current.name}` : l.code) : shortId(id)}</>;
+  return <>{l ? (l.current?.name ? `${l.code} – ${l.current.name}` : l.code) : q.isPending ? null : <UnknownRef />}</>;
 }
 
 const PUNCH_COLOURS: Record<string, string> = {

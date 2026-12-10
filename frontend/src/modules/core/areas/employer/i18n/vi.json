@@ -218,7 +218,8 @@
       "manager": "Người quản lý",
       "sortOrder": "Thứ tự",
       "depth": "Cấp"
-    }
+    },
+    "locationNotVisible": "Bạn không có quyền xem danh sách địa điểm"
   },
   "planned": {
     "title": "Phiên bản đã lên kế hoạch (chưa hiệu lực)",

@@ -9,6 +9,8 @@ export const CONTRACT_TYPES: ContractTypeCode[] = ['PROBATION', 'DEFINITE', 'IND
 export const END_DATE_REQUIRED: ContractTypeCode[] = ['PROBATION', 'DEFINITE', 'SEASONAL'];
 /** Types that may carry a probation clause (`ContractType.probationClauseAllowed`). */
 export const PROBATION_CLAUSE_ALLOWED: ContractTypeCode[] = ['DEFINITE', 'INDEFINITE'];
+/** Keys of the legal parameter contract.probation.max_days (Labour Code Art. 25). */
+export const PROBATION_LEVELS = ['ENTERPRISE_MANAGER', 'COLLEGE_OR_ABOVE', 'INTERMEDIATE', 'OTHER'] as const;
 /** Labour contracts (appendix / suspension allowed, `ContractType.labourContract`). */
 export const LABOUR_CONTRACT_TYPES: ContractTypeCode[] = ['DEFINITE', 'INDEFINITE', 'SEASONAL'];
 
@@ -82,6 +84,10 @@ export interface ContractView {
   endDate?: ISODate | null;
   probationDays?: number | null;
   probationLevelCode?: string | null;
+  /** Agreed probation pay, % of the job's salary. */
+  probationPayPct?: number | null;
+  /** Job title written in the contract; null = the primary assignment's. */
+  jobTitleId?: UUID | null;
   probationEndDate?: ISODate | null;
   probationResult?: 'PASS' | 'FAIL' | null;
   probationResultDate?: ISODate | null;
@@ -98,6 +104,32 @@ export interface ContractView {
   createdAt?: ISOInstant | null;
   updatedAt?: ISOInstant | null;
   version: number;
+  /** Authorisation letter (giấy ủy quyền) of the employer's signer (BR-PPL-057, entered by hand). */
+  signatoryAuthorisationNo?: string | null;
+  signatoryAuthorisationDate?: ISODate | null;
+  /** Labour Code art. 21 terms; frozen at `termsSnapshotAt` (signing). Never contains the CCCD. */
+  terms?: LabourTerms | null;
+  termsSnapshotAt?: ISOInstant | null;
+  /** Pay terms hidden: the caller lacks `hr.compensation.view`. */
+  payTermsMasked?: boolean;
+  /** Mandatory art. 21 terms not filled in (keys of `LabourTerms`). */
+  missingTerms?: string[] | null;
+}
+
+/** `LabourTerms` (`hr.contract.terms`); pay terms are P2. */
+export interface LabourTerms {
+  workplace?: string | null;
+  workingTime?: string | null;
+  payBasis?: 'GROSS' | 'NET' | null;
+  salaryAmount?: number | null;
+  currencyCode?: string | null;
+  paymentMethod?: string | null;
+  paymentTiming?: string | null;
+  allowances?: { name: string; amount?: number | null }[] | null;
+  socialInsurance?: string | null;
+  employeeAddress?: string | null;
+  /** Keys completed from master data at signing. */
+  defaulted?: string[] | null;
 }
 
 /** `ContractController.TermsRequest` (create, renew, convert, next contract after probation). */
@@ -113,6 +145,9 @@ export interface TermsRequest {
   jobTitleId?: UUID | null;
   definiteExceptionCode?: string | null;
   definiteExceptionNote?: string | null;
+  signatoryAuthorisationNo?: string | null;
+  signatoryAuthorisationDate?: ISODate | null;
+  labourTerms?: Omit<LabourTerms, 'defaulted'> | null;
 }
 
 /** `ContractLifecycleController.ProbationResultRequest`. */
@@ -122,6 +157,8 @@ export interface ProbationResultRequest {
   signatoryName?: string | null;
   signatoryTitle?: string | null;
   nextContract?: TermsRequest | null;
+  /** PASS of a probation clause confirmed early: the last probation day; full pay from the next day (BR-PPL-051). */
+  endsOn?: ISODate | null;
 }
 
 /** `ProbationService.Recorded`. */
@@ -238,24 +275,43 @@ export interface DecisionView {
   workflowInstanceId?: UUID | null;
   status: DecisionStatus;
   version: number;
+  /** Legal basis lines (căn cứ pháp lý, BR-PPL-130), one per line; editable until SIGNED. */
+  legalBasis?: string | null;
+  /** Number trail of a re-issue (US-PPL-057): the cancelled decision this one re-issues, and the reverse. */
+  replacesDecisionId?: UUID | null;
+  replacedByDecisionId?: UUID | null;
 }
 
-/** `DecisionController.IssueRequest`. */
+/** `DecisionController.IssueRequest`. `legalBasis` blank = the catalogue text of the type. */
 export interface IssueDecisionRequest {
   employmentId: UUID;
   decisionTypeCode: DecisionType;
   effectiveDate: ISODate;
   signatoryName?: string | null;
   signatoryTitle?: string | null;
+  legalBasis?: string | null;
 }
 
-/** `DecisionController.ReissueRequest`. */
+/** `DecisionController.ReissueRequest`. `legalBasis` null keeps the replaced decision's text. */
 export interface ReissueDecisionRequest {
   effectiveDate?: ISODate | null;
   signatoryName?: string | null;
   signatoryTitle?: string | null;
   version: number;
+  legalBasis?: string | null;
 }
+
+/** `DecisionLegalBasis.Entry`: `builtIn` = no tenant text, the generic default applies (`verifyLegal`). */
+export interface DecisionLegalBasisEntry {
+  decisionTypeCode: DecisionType;
+  legalBasis?: string | null;
+  builtIn: boolean;
+  verifyLegal: boolean;
+  version?: number | null;
+}
+
+/** Longest legal basis text (`DecisionLegalBasis.MAX_LENGTH`). */
+export const LEGAL_BASIS_MAX = 4000;
 
 /** Minimal `SeparationService.SeparationResult` (the separation area owns the full type). */
 export interface SeparationResultLite {
@@ -335,6 +391,16 @@ export const decisionsApi = {
   cancel: (decisionId: UUID, version: number) => http.post<DecisionView>(`/people/decisions/${decisionId}/cancel`, { version }),
   reissue: (decisionId: UUID, body: ReissueDecisionRequest) =>
     http.post<DecisionView>(`/people/decisions/${decisionId}/reissue`, body),
+  updateLegalBasis: (decisionId: UUID, legalBasis: string | null, version: number) =>
+    http.put<DecisionView>(`/people/decisions/${decisionId}/legal-basis`, { legalBasis, version }),
+};
+
+/** Legal basis catalogue per decision type (BR-PPL-130, review Q11): tenant text or the generic default. */
+export const decisionLegalBasesApi = {
+  list: () => http.get<DecisionLegalBasisEntry[]>('/people/decision-legal-bases'),
+  save: (type: DecisionType, legalBasis: string, version?: number | null) =>
+    http.put<DecisionLegalBasisEntry>(`/people/decision-legal-bases/${type}`, { legalBasis, version: version ?? null }),
+  reset: (type: DecisionType) => http.delete<DecisionLegalBasisEntry>(`/people/decision-legal-bases/${type}`),
 };
 
 /** Core document service: signed download URL (the document's owner permission is checked by Core). */

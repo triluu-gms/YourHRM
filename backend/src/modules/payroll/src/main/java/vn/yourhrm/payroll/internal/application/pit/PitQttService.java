@@ -88,10 +88,14 @@ public class PitQttService {
     private final ObjectProvider<AuditLog> audit;
     private final PayAccess access;
 
+    private final TemplateSchemas schemas;
+
     PitQttService(PitFinalisationStore store, PitFinalisationService finalisations, PitDeclarationStore declarations,
             CasualStore casual, PayPiiCipher cipher, AuthorizationService authz, BusinessClock clock,
             ObjectProvider<LegalParameters> legal, ObjectProvider<LegalEntityProfiles> profiles,
-            ObjectProvider<StatutoryIdentities> identities, ObjectProvider<AuditLog> audit, PayAccess access) {
+            ObjectProvider<StatutoryIdentities> identities, ObjectProvider<AuditLog> audit, PayAccess access,
+            TemplateSchemas schemas) {
+        this.schemas = schemas;
         this.access = access;
         this.store = store;
         this.finalisations = finalisations;
@@ -208,8 +212,8 @@ public class PitQttService {
         byte[] xml = Pit05QttXml.write(new Pit05QttXml.Header(fv.formId(), fv.version(), f.supplementary(),
                 f.supplementSeq(), f.taxYear(), f.taxAuthorityCode(), f.leTaxCode(), le.legalNameVi(), clock.today()),
                 indicators, residents, flats, dependants);
-        Pit05QttXml.validate(xml, HtkkXml.schemaFor(value(f.legalEntityId(), XSD_KEY, asOf).orElse(null),
-                fv.version(), XSD_KEY));
+        Pit05QttXml.validate(xml, schemas.xsd(FORM, asOf, fv.version(),
+                HtkkXml.schemaFor(value(f.legalEntityId(), XSD_KEY, asOf).orElse(null), fv.version(), XSD_KEY)));
         store.markExported(id, fv.version(), sha256(xml));
         AuditLog log = audit.getIfAvailable();
         if (log != null) {

@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { AutoComplete, Button, Checkbox, Col, DatePicker, Empty, Form, Input, InputNumber, Row, Select, Space, Tabs, Tag, Typography } from 'antd';
+import { Button, Checkbox, Col, DatePicker, Empty, Form, Input, InputNumber, Row, Select, Space, Tabs, Tag, Typography } from 'antd';
 import { PlusOutlined, SyncOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
+import { Link } from '@tanstack/react-router';
 import type { UUID } from '@/shared/api';
 import { PermissionGate, usePermission } from '@/shared/auth';
-import { ConfirmButton, DataTable, DescriptionList, FormDrawer, PageHeader, ProblemAlert, StatusTag, useFeedback } from '@/shared/components';
+import { ConfirmButton, DataTable, DescriptionList, FormDrawer, PageHeader, ProblemAlert, StatusTag, UnknownRef, useFeedback } from '@/shared/components';
 import { DATE_FORMAT, formatDate, formatValidity, ISO_DATE, localizedName } from '@/shared/format';
 import { AttendancePermissions as P } from '../../permissions';
 import { EmployeeSelect } from '../../common';
@@ -27,7 +28,7 @@ import {
   useStandardDaysPreview,
   useWorkPlan,
 } from './queries';
-import { iso, toExclusiveEnd, useLookupLabels } from './helpers';
+import { iso, toExclusiveEnd, useAssignmentLines, useLookupLabels } from './helpers';
 import { SCHEDULES_NS } from './i18n';
 
 const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
@@ -51,7 +52,17 @@ export function ScheduleAssignmentsPage({
   const { t: ts } = useTranslation(SCHEDULES_NS);
   return (
     <div>
-      <PageHeader title={ts('assignment.title')} subTitle={ts('assignment.subtitle')}>
+      <PageHeader
+        title={ts('assignment.title')}
+        subTitle={ts('assignment.subtitle')}
+        extra={
+          <PermissionGate anyOf={P.SCHEDULE_ASSIGNMENT_IMPORT}>
+            <Link to="/core/imports" search={{ type: 'ATT_SCHEDULE_ASSIGNMENT' }}>
+              <Button>{ts('assignment.importExcel')}</Button>
+            </Link>
+          </PermissionGate>
+        }
+      >
         <Space wrap>
           <Typography.Text>{ts('common.employee')}</Typography.Text>
           <EmployeeSelect
@@ -93,7 +104,8 @@ function AssignmentsTab({ employmentId, prefillKey }: { employmentId: UUID; pref
   const query = useScheduleAssignments(employmentId, includeCancelled);
   const actions = useAssignmentActions(employmentId);
   const rows = [...(query.data ?? [])].sort((a, b) => (a.validFrom < b.validFrom ? 1 : -1));
-  const knownKeys = Array.from(new Set([...(prefillKey ? [prefillKey] : []), ...rows.map((r) => r.assignmentKey)]));
+  const lines = useAssignmentLines(employmentId);
+  const knownKeys = Array.from(new Set([...(prefillKey ? [prefillKey] : []), ...lines.keys, ...rows.map((r) => r.assignmentKey)]));
 
   return (
     <div>
@@ -128,10 +140,10 @@ function AssignmentsTab({ employmentId, prefillKey }: { employmentId: UUID; pref
         error={query.error}
         locale={{ emptyText: ts('assignment.empty') }}
         columns={[
-          { title: ts('assignment.field.patternCode'), dataIndex: 'patternCode', render: (c?: string | null, r?: ScheduleAssignment) => <code>{c ?? r?.patternId}</code> },
+          { title: ts('assignment.field.patternCode'), dataIndex: 'patternCode', render: (c?: string | null) => (c ? <code>{c}</code> : <UnknownRef />) },
           { title: ts('common.validity'), key: 'validity', render: (_, r) => formatValidity(r.validFrom, r.validTo, t('common.openEnded')) },
           { title: ts('assignment.field.source'), dataIndex: 'source', render: (s: string) => <Tag color={SOURCE_COLOURS[s]}>{ts(`source.${s}`, { defaultValue: s })}</Tag> },
-          { title: ts('assignment.field.assignmentKey'), dataIndex: 'assignmentKey', render: (k: string) => <Typography.Text code copyable={{ text: k }}>{k.slice(0, 8)}</Typography.Text> },
+          { title: ts('assignment.field.assignmentKey'), dataIndex: 'assignmentKey', render: (k: UUID) => lines.label(k) },
           { title: t('field.status'), dataIndex: 'status', render: (s: string) => <StatusTag status={s} /> },
           ...(canUpdate
             ? [
@@ -193,6 +205,7 @@ function ManualAssignmentDrawer({
   const [form] = Form.useForm<ManualValues>();
   const { create } = useAssignmentActions(employmentId);
   const patterns = usePatterns();
+  const lines = useAssignmentLines(employmentId);
 
   const submit = async () => {
     let v: ManualValues;
@@ -203,7 +216,7 @@ function ManualAssignmentDrawer({
     }
     try {
       await create.mutateAsync({
-        assignmentKey: v.assignmentKey.trim(),
+        assignmentKey: v.assignmentKey,
         patternId: v.patternId,
         validFrom: iso(v.validFrom) as string,
         validTo: toExclusiveEnd(v.lastDay),
@@ -227,12 +240,9 @@ function ManualAssignmentDrawer({
           name="assignmentKey"
           label={ts('assignment.field.assignmentKey')}
           extra={ts('assignment.assignmentKeyHint')}
-          rules={[
-            { required: true, message: ts('assignment.assignmentKeyRequired') },
-            { pattern: UUID_RE, message: ts('assignment.assignmentKeyInvalid') },
-          ]}
+          rules={[{ required: true, message: ts('assignment.assignmentKeyRequired') }]}
         >
-          <AutoComplete options={knownKeys.map((k) => ({ value: k }))} style={{ fontFamily: 'monospace' }} />
+          <Select<UUID> loading={lines.isLoading} options={knownKeys.map((k) => ({ value: k, label: lines.label(k) }))} />
         </Form.Item>
         <Form.Item name="patternId" label={ts('assignment.field.patternCode')} rules={[{ required: true, message: ts('rule.patternRequired') }]}>
           <Select

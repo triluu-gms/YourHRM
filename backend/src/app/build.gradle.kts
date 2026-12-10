@@ -3,10 +3,63 @@ plugins {
     id("org.springframework.boot")
 }
 
+springBoot {
+    // vn.yourhrm.migration.SchemaMigrationMain is a second main class (the migration job), not the application.
+    mainClass = "vn.yourhrm.YourHrmApplication"
+}
+
+// Schema migrations (ADR-0031, database/postgresql/migrations/README.md). Each frozen DDL baseline file becomes
+// db/migration/<location>/V1__baseline.sql (psql meta-commands commented out, line numbers kept), next to the
+// location's migrations from database/postgresql/migrations/<location>/.
+val dbDir = rootProject.projectDir.resolve("../database/postgresql")
+val dbBaselines = mapOf(
+    "bootstrap" to "000_extensions_roles.sql",
+    "saas" to "001_saas.sql",
+    "core" to "002_core.sql",
+    "hr" to "003_hr.sql",
+    "att" to "004_att.sql",
+    "pay" to "005_pay.sql",
+    "rec" to "006_rec.sql",
+    "publications" to "007_publications.sql",
+)
+val generateDbMigrations = tasks.register<Sync>("generateDbMigrations") {
+    description = "Packages the frozen DDL baseline and the migrations as Flyway locations."
+    into(layout.buildDirectory.dir("generated/db-migration"))
+    filteringCharset = "UTF-8"
+    dbBaselines.forEach { (location, file) ->
+        from(dbDir.resolve("ddl/$file")) {
+            rename { "V1__baseline.sql" }
+            into("db/migration/$location")
+            filter { line: String -> if (line.startsWith("\\")) "-- (psql only) $line" else line }
+        }
+    }
+    from(dbDir.resolve("migrations")) {
+        include("*/V*.sql", "*/R__*.sql", "*/*.sql.conf")
+        into("db/migration")
+    }
+}
+sourceSets["main"].resources.srcDir(generateDbMigrations)
+
+// Applies pending migrations to the local stack (infra/docker): ./gradlew :app:dbMigrate [-PbaselineExisting]
+tasks.register<JavaExec>("dbMigrate") {
+    description = "Applies the schema migrations (Flyway, ADR-0031) to YHRM_DB_URL (default: local docker stack)."
+    group = "database"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "vn.yourhrm.migration.SchemaMigrationMain"
+    fun env(name: String, dflt: String) = providers.environmentVariable(name).getOrElse(dflt)
+    systemProperty("yhrm.db.url", env("YHRM_DB_URL", "jdbc:postgresql://localhost:5432/yhrm"))
+    systemProperty("yhrm.db.admin.user", env("YHRM_DB_ADMIN_USER", "postgres"))
+    systemProperty("yhrm.db.admin.password", env("YHRM_DB_ADMIN_PASSWORD", "postgres_dev"))
+    systemProperty("yhrm.db.migrator.user", env("YHRM_DB_MIGRATOR_USER", "yhrm_migrator"))
+    systemProperty("yhrm.db.migrator.password", env("YHRM_DB_MIGRATOR_PASSWORD", "yhrm_dev"))
+    systemProperty("yhrm.migration.baselineExisting", providers.gradleProperty("baselineExisting").isPresent.toString())
+}
+
 dependencies {
     implementation(project(":shared:common"))
     implementation(project(":shared:auth"))
     implementation(project(":shared:workflow"))
+    implementation(project(":modules:saas-platform"))
     implementation(project(":modules:core"))
     implementation(project(":modules:people"))
     implementation(project(":modules:time-attendance"))
@@ -21,6 +74,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-cache")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.modulith:spring-modulith-starter-core")
+    implementation("org.flywaydb:flyway-core")                 // schema migrations (ADR-0031), vn.yourhrm.migration
+    implementation("org.flywaydb:flyway-database-postgresql")
     runtimeOnly("org.postgresql:postgresql")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
@@ -38,7 +93,7 @@ dependencies {
 }
 
 tasks.withType<Test>().configureEach {
-    // The DDL baseline (database/postgresql/ddl) is loaded into a throw-away Testcontainers PostgreSQL 17.
+    // A throw-away Testcontainers PostgreSQL 17 is built by the Flyway runner (frozen DDL baseline + migrations).
     systemProperty("yhrm.ddl.dir", rootProject.projectDir.resolve("../database/postgresql/ddl").canonicalPath)
     systemProperty("yhrm.seed.file", projectDir.resolve("src/main/resources/dev/seed-dev-tenant.sql").canonicalPath)
     inputs.dir(rootProject.projectDir.resolve("../database/postgresql/ddl")).withPropertyName("ddl").withPathSensitivity(PathSensitivity.RELATIVE)

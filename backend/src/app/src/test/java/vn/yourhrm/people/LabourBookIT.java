@@ -95,8 +95,13 @@ class LabourBookIT extends SeparationTestBase {
                 w.tenant(), Ids.newId(), w.emp().personId(), emp, Date.valueOf("2024-01-01"));
         ADMIN.update("""
                 insert into hr.salary_record (tenant_id, id, employment_id, pay_basis, base_salary_amount, action_code,
-                       valid_from) values (?, ?, ?, 'GROSS', 20000000, 'HIRE', ?)""",
-                w.tenant(), Ids.newId(), emp, Date.valueOf("2024-01-01"));
+                       valid_from, valid_to) values (?, ?, ?, 'GROSS', 18000000, 'HIRE', ?, ?)""",
+                w.tenant(), Ids.newId(), emp, Date.valueOf("2024-01-01"), Date.valueOf("2025-07-01"));
+        // salary history (diễn biến lương): a raise from 2025-07-01
+        ADMIN.update("""
+                insert into hr.salary_record (tenant_id, id, employment_id, pay_basis, salary_kind, base_salary_amount,
+                       action_code, valid_from) values (?, ?, ?, 'GROSS', 'MONTHLY', 20000000, 'SALARY_CHANGE', ?)""",
+                w.tenant(), Ids.newId(), emp, Date.valueOf("2025-07-01"));
         // a later hire and a leaver
         Employee later = PPL.employee(w.tenant(), w.le(), w.unit(), "Trần", "Bình", LocalDate.of(2026, 6, 1));
         Employee leaver = PPL.employee(w.tenant(), w.le(), w.unit(), "Lê", "Chi", LocalDate.of(2024, 3, 1));
@@ -120,6 +125,10 @@ class LabourBookIT extends SeparationTestBase {
                 .andExpect(jsonPath("$.entries[0].contractTypeCode").value("INDEFINITE"))
                 .andExpect(jsonPath("$.entries[0].siParticipating").value(true))
                 .andExpect(jsonPath("$.entries[0].salary.baseAmount").value(20000000))
+                .andExpect(jsonPath("$.entries[0].salary.payForm").value("Theo thời gian"))
+                .andExpect(jsonPath("$.entries[0].salaryHistory", hasSize(2)))
+                .andExpect(jsonPath("$.entries[0].salaryHistory[0].baseAmount").value(18000000))
+                .andExpect(jsonPath("$.legalEntityName").value(org.hamcrest.Matchers.startsWith("Pháp nhân LE")))
                 .andExpect(jsonPath("$.entries[0].training", hasSize(0)))
                 .andExpect(jsonPath("$.entries[1].employmentStatus").value("ACTIVE"))
                 .andExpect(jsonPath("$.entries[1].terminationDate").doesNotExist());
@@ -148,7 +157,16 @@ class LabourBookIT extends SeparationTestBase {
         byte[] clear = mvc.perform(get(BOOK + "/export").param("legalEntityId", w.le().toString())
                         .param("asOf", "2026-01-31").with(as(w.hr())))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
-        assertThat(sheetText(clear)).contains("001090000123").contains("2.0E7");
+        // printed labels, not codes (review 2026-12-07 §3.2): legal entity name, gender, nationality, id and contract
+        // type, the statutory pay form (not GROSS/NET), Có/Không and the salary history
+        String sheet = sheetText(clear);
+        assertThat(sheet).contains("001090000123").contains("2.0E7")
+                .contains("Pháp nhân: Pháp nhân LE").doesNotContain(w.le().toString())
+                .contains("|Nữ|").contains("|Việt Nam|").contains("Căn cước công dân")
+                .contains("HĐLĐ không xác định thời hạn").contains("|Theo thời gian|").contains("|Có|")
+                .contains("01/01/2024: 18.000.000 VND").contains("01/07/2025: 20.000.000 VND (Theo thời gian)")
+                .doesNotContain("|GROSS|").doesNotContain("|INDEFINITE|").doesNotContain("|TRUE|")
+                .doesNotContain("|F|").doesNotContain("|VN|");
         assertThat(ADMIN.queryForObject("""
                 select count(*) from audit.audit_event where tenant_id = ? and action = 'READ_SENSITIVE'
                    and object_id = ?""", Integer.class, w.tenant(), w.emp().personId())).isPositive();
@@ -179,7 +197,7 @@ class LabourBookIT extends SeparationTestBase {
         try (PDDocument d = Loader.loadPDF(stored(w.tenant(), doc))) {
             String text = new PDFTextStripper().getText(d).replaceAll("\\R", " ");
             assertThat(text).contains("SỔ QUẢN LÝ LAO ĐỘNG").contains("Nguyễn An").contains("079190004567")
-                    .contains("INDEFINITE").contains("01/01/2024").contains("01/03/2026");
+                    .contains("HĐLĐ không xác định thời hạn").contains("01/01/2024").contains("01/03/2026");
         }
         assertThat(ADMIN.queryForObject("select owner_entity_type from core.document where id = ?", String.class, doc))
                 .isEqualTo("hr.labour_book_entry");

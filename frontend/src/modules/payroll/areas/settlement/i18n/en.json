@@ -44,7 +44,9 @@
   },
   "initiatedBy": {
     "EMPLOYEE": "Employee",
-    "EMPLOYER": "Employer"
+    "EMPLOYER": "Employer",
+    "MUTUAL": "Both parties",
+    "AUTOMATIC": "Automatic"
   },
   "kind": {
     "EARNING": "Earning",
@@ -120,5 +122,20 @@
   "run": {
     "create": "Create settlement run",
     "open": "Open settlement run"
+  },
+  "separationType": {
+    "RESIGNATION": "Resignation",
+    "CONTRACT_EXPIRY": "Contract expiry",
+    "MUTUAL_AGREEMENT": "Mutual agreement",
+    "EMPLOYEE_UNILATERAL": "Unilateral termination by the employee",
+    "EMPLOYER_UNILATERAL": "Unilateral termination by the employer",
+    "REDUNDANCY": "Redundancy",
+    "DISMISSAL": "Dismissal",
+    "PROBATION_FAILED": "Probation not passed",
+    "RETIREMENT": "Retirement",
+    "DEATH": "Death of the employee",
+    "MISSING_DECLARED": "Declared missing",
+    "ENTITY_CLOSURE": "Entity closure",
+    "OTHER": "Other"
   }
 }

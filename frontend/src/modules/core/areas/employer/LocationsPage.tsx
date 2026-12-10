@@ -83,7 +83,7 @@ export function LocationsPage() {
             dataIndex: 'legalEntityId',
             render: (id: UUID) => {
               const le = leById.get(id);
-              return le ? legalEntityLabel(le) : <code>{id}</code>;
+              return le ? legalEntityLabel(le) : '—';
             },
           },
           { title: te('location.field.adminUnitCode'), key: 'admin', render: (_, row) => <AdminUnitName code={row.current?.adminUnitCode} /> },

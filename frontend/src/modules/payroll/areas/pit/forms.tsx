@@ -182,7 +182,6 @@ export function DecisionModal({ legalEntityId, taxYear, onClose }: { legalEntity
         taxYear,
         decision: v.decision,
         otherIncome: v.decision === 'AUTHORISE' ? (v.otherIncome ?? null) : null,
-        stepUpRef: null,
       });
       if (r.status === 'NOT_ELIGIBLE') fb.done(tt('auth.notEligibleSaved'));
       else fb.saved();
@@ -246,7 +245,6 @@ export function CommitmentDrawer({ taxYear, onClose }: { taxYear: number; onClos
         casualPayeeId: v.payeeKind === 'CASUAL' ? (v.casualPayeeId ?? null) : null,
         taxYear: v.taxYear,
         estimatedIncome: v.estimatedIncome,
-        stepUpRef: null,
       });
       fb.created();
       onClose();

@@ -1,10 +1,11 @@
-import { Select, Space, Tooltip, Typography } from 'antd';
+import { Select, Space, Typography } from 'antd';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { StatusTag } from '@/shared/components';
 import { formatDate, formatDateTime, localizedName } from '@/shared/format';
 import { useUserSearch } from './queries';
+import { useRoles } from '../access/queries';
 import type { Summary, UserRef } from './api';
 import './i18n';
 
@@ -158,12 +159,11 @@ export function subjectName(summary: Summary | null | undefined): string | null 
 }
 
 /**
- * The record a request is about: its name from the summary with the record type as a hint, never the raw id —
- * the id stays available as the tooltip for support. Renders nothing when the request has no subject.
+ * The record a request is about: its name from the summary with the record type as a hint, never the raw id.
+ * Renders nothing when the request has no subject.
  */
 export function SubjectLabel({
   subjectType,
-  subjectId,
   summary,
 }: {
   subjectType?: string | null;
@@ -182,7 +182,7 @@ export function SubjectLabel({
       </Space>
     </span>
   );
-  return subjectId ? <Tooltip title={subjectId}>{body}</Tooltip> : body;
+  return body;
 }
 
 /** Instance / task / callback status with the workflow-specific labels on top of the common ones. */
@@ -192,6 +192,62 @@ export function WorkflowStatusTag({ status }: { status: string | null | undefine
   const key = `status.${status}`;
   const labels = i18n.exists(key, { ns: 'core-workflow' }) ? { [status]: t(key) } : undefined;
   return <StatusTag status={status} labels={labels} />;
+}
+
+/** Translated workflow status (own `status.<CODE>`, else the common one), falling back to the code. */
+export function useWorkflowStatusLabel() {
+  const { t, i18n } = useTranslation('core-workflow');
+  const { t: tc } = useTranslation();
+  return (status: string) =>
+    i18n.exists(`status.${status}`, { ns: 'core-workflow' }) ? t(`status.${status}`) : tc(`status.${status}`, { defaultValue: status });
+}
+
+/** Translated channel of a trail entry (WEB, API, SYSTEM…). */
+export function useChannelLabel() {
+  const { t } = useTranslation('core-workflow');
+  return (channel: string) => t(`channel.${channel}`, { defaultValue: channel });
+}
+
+/**
+ * The approver-chain note the resolver writes in English (`ApproverChainResolver`: "LINE_MANAGER: manager of the
+ * request's unit…; nobody found; fallback LE_HR_ADMIN"), translated part by part; an unknown part stays as written.
+ */
+export function useChainReason() {
+  const { t, i18n } = useTranslation('core-workflow');
+  const roles = useRoles();
+  const role = (code: string) => {
+    const r = roles.data?.find((x) => x.code === code);
+    return r ? localizedName(r, i18n.language) : code;
+  };
+  const RULES: [RegExp, (m: RegExpMatchArray) => string][] = [
+    [/^manager of the request's unit or nearest ancestor$/, () => t('reason.managerOfUnit')],
+    [/^no manager above the org unit$/, () => t('reason.noManager')],
+    [/^fewer than (\d+) managers above$/, (m) => t('reason.fewerManagers', { n: m[1] })],
+    [/^(\d+) level\(s\) up$/, (m) => t('reason.levelsUp', { n: m[1] })],
+    [/^manager of unit .+$/, () => t('reason.managerOfNamedUnit')],
+    [/^holders of (\S+) covering the request$/, (m) => t('reason.roleHolders', { role: role(m[1] ?? '') })],
+    [/^named user$/, () => t('reason.namedUser')],
+    [/^the requester picked nobody$/, () => t('reason.pickedNobody')],
+    [/^picked user is not a (\S+) covering the request$/, (m) => t('reason.pickedNotInRole', { role: role(m[1] ?? '') })],
+    [/^picked by the requester$/, () => t('reason.pickedByRequester')],
+    [/^field (\S+) is empty$/, () => t('reason.fieldEmpty')],
+    [/^request field (\S+)$/, () => t('reason.fromField')],
+    [/^not available in Phase 1/, () => t('reason.notAvailable')],
+    [/^nobody found$/, () => t('reason.nobodyFound')],
+    [/^only the requester \/ subject or inactive users/, () => t('reason.onlyExcluded')],
+    [/^fallback (\S+)$/, (m) => t('reason.fallback', { rule: t(`fallback.${m[1]}`, { defaultValue: m[1] }) })],
+    [/^same approver as the previous step$/, () => t('reason.sameAsPrevious')],
+  ];
+  const part = (text: string): string => {
+    const typed = /^([A-Z][A-Z_]+): (.*)$/.exec(text);
+    if (typed) return `${t(`resolver.${typed[1]}`, { defaultValue: typed[1] })}: ${part(typed[2] ?? '')}`;
+    for (const [re, fn] of RULES) {
+      const m = re.exec(text);
+      if (m) return fn(m);
+    }
+    return text;
+  };
+  return (reason: string | null | undefined) => (reason ? reason.split('; ').map(part).join('; ') : null);
 }
 
 /** Translated action label (`action.<ACTION>`), falling back to the code. */

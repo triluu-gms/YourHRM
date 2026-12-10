@@ -105,6 +105,10 @@
 --         and the daily job). An employment without rows uses the hr.employment values.
 --         People publishes people.EmploymentChanged per version; people.AssignmentChanged
 --         carries the values in force on its valid_from.
+-- FROZEN BASELINE (2026-12-07). This file is Flyway's hr V1__baseline (ADR-0031,
+--   ../migrations/README.md): do not edit it. Every later change is a migration in
+--   database/postgresql/migrations/hr/. The first one, V202612071200, adds what was
+--   drafted here as v0.8: hr.contract.job_title_id and probation_pay_pct.
 -- =============================================================================
 
 \set ON_ERROR_STOP on

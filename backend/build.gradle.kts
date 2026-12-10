@@ -39,6 +39,8 @@ subprojects {
         maxParallelForks = 1
         maxHeapSize = "768m"
         jvmArgs("-XX:+EnableDynamicAgentLoading", "-Xshare:off", "-Duser.timezone=UTC")
+        // SP-8: opt-in test of the Keycloak adapters against a running Keycloak (-Dyhrm.keycloak.live=http://…)
+        providers.systemProperty("yhrm.keycloak.live").orNull?.let { systemProperty("yhrm.keycloak.live", it) }
         // The user's environment sets JAVA_TOOL_OPTIONS=-Djava.vendor=...; do not leak it into test JVMs.
         environment("JAVA_TOOL_OPTIONS", "")
         testLogging {

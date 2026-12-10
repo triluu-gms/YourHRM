@@ -6,12 +6,13 @@ import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
 import { DataTable, FormDrawer, useFeedback } from '@/shared/components';
-import { applyFieldErrors, CodeLabel, type EmployeeProfile, type ProfileTabProps } from '../../common';
+import { applyFieldErrors, CodeLabel, fileForm, type EmployeeProfile, type ProfileTabProps } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
 import { DEPENDANT_REASONS, type DependantStatus, type DependantView, type EligibilityResult, type RegistrationRequest } from './api';
+import { FilePickButton } from '../compliance/evidence';
 import { RELATIONSHIP_LIST } from './FamilyMemberDrawer';
 import { employmentOptions, formatMonth, MONTH_FORMAT, toYearMonth } from './months';
-import { useDependants, useEndDependant, useFamilyMembers, useMemberDocuments, useRegisterDependant, useValidateDependant } from './queries';
+import { useDependants, useEndDependant, useFamilyMembers, useMemberDocuments, useRegisterDependant, useUploadMemberEvidence, useValidateDependant } from './queries';
 import './i18n';
 
 const STATUS_COLOURS: Record<DependantStatus, string> = { PENDING: 'gold', APPROVED: 'green', REJECTED: 'red', ENDED: 'default' };
@@ -125,6 +126,7 @@ function RegisterDependantDrawer({
   const docs = useMemberDocuments(memberId);
   const validate = useValidateDependant(personId);
   const register = useRegisterDependant(personId);
+  const upload = useUploadMemberEvidence(personId);
   const [check, setCheck] = useState<EligibilityResult | null>(null);
   const close = () => {
     setCheck(null);
@@ -175,6 +177,20 @@ function RegisterDependantDrawer({
       setCheck(await validate.mutateAsync(toBody(v)));
     } catch (e) {
       applyFieldErrors(form, e);
+    }
+  };
+
+  // Evidence is a document of the family member: upload it right here and tick it for this claim.
+  const onUpload = async (file: File) => {
+    if (!memberId) return;
+    try {
+      const doc = await upload.mutateAsync({ memberId, form: fileForm(file, { title: file.name }) });
+      const picked: UUID[] = form.getFieldValue('evidenceDocumentIds') ?? [];
+      form.setFieldValue('evidenceDocumentIds', [...picked, doc.id]);
+      void form.validateFields(['evidenceDocumentIds']).catch(() => undefined);
+      fb.done(tf('members.uploaded'));
+    } catch (e) {
+      fb.failed(e);
     }
   };
 
@@ -261,6 +277,11 @@ function RegisterDependantDrawer({
             options={(docs.data ?? []).map((d) => ({ value: d.id, label: d.title ?? d.documentTypeCode }))}
             style={{ display: 'flex', flexDirection: 'column' }}
           />
+        </Form.Item>
+        <Form.Item style={{ marginTop: -16 }} extra={memberId ? undefined : tf('dependants.pickMemberFirst')}>
+          <FilePickButton size="small" disabled={!memberId} loading={upload.isPending} onFile={(f) => void onUpload(f)}>
+            {tf('members.uploadEvidence')}
+          </FilePickButton>
         </Form.Item>
         <Form.Item name="taxRegistrationRef" label={tf('dependants.taxRef')} rules={[{ max: 100 }]}>
           <Input />

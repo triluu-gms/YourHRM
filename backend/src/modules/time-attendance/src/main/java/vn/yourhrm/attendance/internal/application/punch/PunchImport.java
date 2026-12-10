@@ -41,7 +41,8 @@ import vn.yourhrm.shared.common.error.ApiException;
  * Rows that cannot be read are errors and skipped (partial commit); duplicates in the file or of an earlier import,
  * quarantine, days outside the employment and days of a closed / locked attendance period are warnings. The
  * device-export layouts refuse photo and biometric columns (NFR-ATT-008). Daily processing (BRD §4.4) reads the stored
- * punches; there is no undo, since raw punches are never deleted (BR-ATT-027).
+ * punches; there is no undo, since raw punches are never deleted (BR-ATT-027): a wrong batch is voided instead
+ * ({@link PunchBatchService}, US-ATT-020), and a punch only a voided batch stored is stored again on re-import.
  */
 abstract class PunchImport implements ImportType {
 
@@ -208,7 +209,18 @@ abstract class PunchImport implements ImportType {
             warnings.add(RowMessage.warning(null, "duplicate-in-file", "Trùng với một dòng trước trong tệp; bỏ qua",
                     "Duplicate of an earlier row of the file; skipped"));
         }
-        Optional<UUID> existing = store.punchByKey(n.dedupKey(), n.workDateHint()).map(PunchStore.PunchRow::id);
+        Optional<PunchStore.PunchRow> found = store.punchByKey(n.dedupKey(), n.workDateHint());
+        Normalised key = n;
+        if (found.isPresent() && store.voided(found.get().importJobId())) {
+            // US-ATT-020: the punch was stored by a batch voided since; a live re-import of it counts as the punch,
+            // otherwise it is stored again under a key salted with this job (the voided row stays as evidence)
+            found = store.livePunch(terminal, enrolId, n.punchAt(), n.workDateHint());
+            if (found.isEmpty()) {
+                key = PunchParsing.reimported(n, ctx.jobId());
+            }
+        }
+        Normalised stored = key;
+        Optional<UUID> existing = found.map(PunchStore.PunchRow::id);
         if (existing.isPresent()) {
             if (dryRun) {
                 warnings.add(RowMessage.warning(null, "already-imported", "Lượt chấm đã có từ lần import trước; bỏ qua",
@@ -216,9 +228,9 @@ abstract class PunchImport implements ImportType {
             }
             return new Written(CommitResult.updated("att.raw_punch", existing.get()), warnings);
         }
-        UUID id = store.insertPunch(new NewPunch(n, device == null ? null : device.id(), terminal, enrolId,
+        UUID id = store.insertPunch(new NewPunch(stored, device == null ? null : device.id(), terminal, enrolId,
                 line.direction(), line.verifyMethod(), ctx.jobId(), row.rowNo(), employmentId, placement, mappingId,
-                status)).orElseGet(() -> store.punchByKey(n.dedupKey(), n.workDateHint()).orElseThrow().id());
+                status)).orElseGet(() -> store.punchByKey(stored.dedupKey(), stored.workDateHint()).orElseThrow().id());
         if (!dryRun && device != null && ((Set<UUID>) st.computeIfAbsent("$devices", k -> new HashSet<UUID>()))
                 .add(device.id())) {
             store.touchLastImport(device.id());

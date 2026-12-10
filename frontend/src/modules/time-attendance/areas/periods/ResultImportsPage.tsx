@@ -1,17 +1,31 @@
-import { useState } from 'react';
-import { Alert, Card, Empty, Input, Skeleton, Space } from 'antd';
+import { Card, Empty, Select, Skeleton } from 'antd';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import type { UUID } from '@/shared/api';
+import { http, type ISOInstant, type UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
 import { ConfirmButton, DataTable, DescriptionList, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
-import { formatDate } from '@/shared/format';
+import { formatDate, formatDateTime } from '@/shared/format';
 import { AttendancePermissions as P } from '../../permissions';
 import type { PublishedPeriod } from './api';
 import { useImportJob, usePublishImport } from './queries';
 import { AreaStatusTag, NS } from './components';
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+interface ImportJobRow {
+  id: UUID;
+  status: string;
+  rowCount: number;
+  createdAt: ISOInstant;
+}
+
+/** Core's `ATT_RESULT_IMPORT` jobs, newest first, so the user picks one by time and size instead of typing its id. */
+function useResultImportJobs() {
+  return useQuery({
+    queryKey: ['att', 'periods', 'result-import-jobs'],
+    queryFn: () => http.get<ImportJobRow[]>('/core/imports/jobs', { params: { importType: 'ATT_RESULT_IMPORT' } }),
+    staleTime: 30_000,
+  });
+}
 
 /**
  * `/attendance/result-imports?jobId=…`: the T&A side of an `ATT_RESULT_IMPORT` job (US-ATT-019) — staged and
@@ -20,25 +34,9 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export function ResultImportsPage({ jobId, onJobChange }: { jobId?: UUID; onJobChange: (jobId: UUID | undefined) => void }) {
   const { t } = useTranslation(NS);
   const fb = useFeedback();
-  const [input, setInput] = useState(jobId ?? '');
-  const [invalid, setInvalid] = useState(false);
+  const jobs = useResultImportJobs();
   const q = useImportJob(jobId);
   const publish = usePublishImport();
-
-  const onSearch = (value: string) => {
-    const v = value.trim();
-    if (!v) {
-      setInvalid(false);
-      onJobChange(undefined);
-      return;
-    }
-    if (!UUID_RE.test(v)) {
-      setInvalid(true);
-      return;
-    }
-    setInvalid(false);
-    onJobChange(v);
-  };
 
   const onPublish = async () => {
     if (!jobId) return;
@@ -56,19 +54,21 @@ export function ResultImportsPage({ jobId, onJobChange }: { jobId?: UUID; onJobC
     <div>
       <PageHeader title={t('imports.title')} subTitle={t('imports.subTitle')} />
       <Card size="small" style={{ marginBottom: 16 }}>
-        <Space direction="vertical" style={{ width: '100%' }}>
-          <Input.Search
-            style={{ maxWidth: 480 }}
-            aria-label={t('imports.jobId')}
-            placeholder={t('imports.jobId')}
-            enterButton={t('imports.find')}
-            value={input}
-            status={invalid ? 'error' : undefined}
-            onChange={(e) => setInput(e.target.value)}
-            onSearch={onSearch}
-          />
-          {invalid ? <Alert type="error" showIcon message={t('imports.invalidJob')} /> : null}
-        </Space>
+        <Select<UUID>
+          style={{ width: '100%', maxWidth: 480 }}
+          aria-label={t('imports.job')}
+          placeholder={t('imports.job')}
+          allowClear
+          loading={jobs.isLoading}
+          value={jobId}
+          onChange={(v) => onJobChange(v ?? undefined)}
+          options={[...(jobs.data ?? [])]
+            .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
+            .map((j) => ({
+              value: j.id,
+              label: t('imports.jobLabel', { at: formatDateTime(j.createdAt), rows: j.rowCount, status: t(`status.${j.status}`, { defaultValue: j.status }) }),
+            }))}
+        />
       </Card>
 
       {!jobId ? (
@@ -95,7 +95,6 @@ export function ResultImportsPage({ jobId, onJobChange }: { jobId?: UUID; onJobC
           <DescriptionList
             style={{ marginBottom: 16 }}
             items={[
-              { label: t('imports.jobId'), value: job.importJobId },
               { label: t('imports.staged'), value: job.stagedLines },
               { label: t('imports.published'), value: job.publishedLines },
             ]}

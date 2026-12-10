@@ -27,8 +27,12 @@ import vn.yourhrm.attendance.internal.domain.timesheet.Intervals.Span;
  * <p><b>Day status and codes</b> in order of precedence (US-ATT-027): not employed (NE) / suspended (TH) → a full-day
  * code of an approved correction or admin edit (e.g. CT, WFH; a worked code applies on a working day only, and X counts the
  * shift's standard hours as worked) → holiday or substitute day (L / NB, when paid) → rest
- * day (no code) → approved leave (full or half day) → the punches: X for the worked part, V for the uncovered part of
- * the working day. A half day is two codes of 0.5.
+ * day (no code) → approved leave (full or half day, or hours) → the punches: X for the worked part, V for the uncovered
+ * part of the working day. A half day is two codes of 0.5. Hourly leave (BR-ATT-061) is the shift's working time
+ * inside its window (unpaid breaks are not leave) as that share of the day value, with its hours on the code; the rest
+ * of the shift is X when worked (the full-day minimum scaled to the rest), else X pro rata to the minutes worked and V
+ * for what is left; presence during the leave hours is not work, and leave at the start / end of the shift moves the
+ * expected arrival / departure for late and early. On a rest day, holiday or suspended day the leave has no effect.
  *
  * <p><b>Quantities</b> on a working day: worked = presence inside the shift minus unpaid breaks (fixed breaks where
  * they lie, flexible breaks by duration), rounded by the shift's rule ({@code ROUND_DOWN|UP|NEAREST_<n>}); paid breaks
@@ -59,10 +63,15 @@ public final class DayCalculator {
 
     public static DayResult compute(DayInput in) {
         String dayType = in.dayType();
-        if ("NOT_EMPLOYED".equals(in.employment()) || "SUSPENDED".equals(in.employment())) {
-            boolean ne = "NOT_EMPLOYED".equals(in.employment());
-            return empty(dayType, in.employment(), ne ? NOT_EMPLOYED_CODE : SUSPENDED_CODE, BigDecimal.ONE,
-                    List.of(), in.manualOverride());
+        if ("NOT_EMPLOYED".equals(in.employment())) {
+            return empty(dayType, in.employment(), NOT_EMPLOYED_CODE, BigDecimal.ONE, List.of(), in.manualOverride());
+        }
+        if ("SUSPENDED".equals(in.employment())) {
+            // ATT-039: a suspended day is never absent; only a scheduled working day counts as a suspended (unpaid)
+            // day, so weekly rest days and holidays inside the suspension do not inflate UNPAID / SI non-work days
+            BigDecimal qty = "WORKDAY".equals(dayType) && in.shift() != null && in.shift().dayValue() != null
+                    ? in.shift().dayValue() : BigDecimal.ZERO;
+            return empty(dayType, in.employment(), SUSPENDED_CODE, qty, List.of(), in.manualOverride());
         }
         Shift shift = in.shift();
         boolean workday = "WORKDAY".equals(dayType) && shift != null;
@@ -167,14 +176,36 @@ public final class DayCalculator {
         // working day
         int workingMin = shift.layout().workingMinutes();
         BigDecimal leaveQty = BigDecimal.ZERO;
+        long leaveMin = 0;
+        boolean halfLeave = false;
+        List<Span> hourLeave = new ArrayList<>();
         List<CodeQty> codes = new ArrayList<>();
         for (Leave l : in.leaves()) {
-            BigDecimal q = "FULL".equals(l.part()) ? dv : half(dv);
             BigDecimal room = dv.subtract(leaveQty);
-            q = q.min(room);
+            if (DayModel.HOURS.equals(l.part())) {
+                // hourly leave (BR-ATT-061): the shift's working time inside the window (unpaid breaks are not
+                // leave), valued as that share of the day; the rest of the shift is worked or absent
+                Span window = hourSpan(shift, s, l);
+                List<Span> inside = window == null ? List.of()
+                        : Intervals.subtract(Intervals.intersect(List.of(window), shiftSpan), unpaidFixed);
+                long min = Math.min(Intervals.length(inside), Math.max(0, workingMin - leaveMin));
+                if (min <= 0 || room.signum() <= 0 || workingMin <= 0) {
+                    continue;
+                }
+                BigDecimal q = dv.multiply(BigDecimal.valueOf(min))
+                        .divide(BigDecimal.valueOf(workingMin), 4, RoundingMode.HALF_UP).min(room);
+                codes.add(new CodeQty(l.code().code(), q, hours(min)));
+                leaveQty = leaveQty.add(q);
+                leaveMin += min;
+                hourLeave.addAll(inside);
+                continue;
+            }
+            BigDecimal q = ("FULL".equals(l.part()) ? dv : half(dv)).min(room);
             if (q.signum() > 0) {
                 codes.add(new CodeQty(l.code().code(), q));
                 leaveQty = leaveQty.add(q);
+                leaveMin = Math.min(workingMin, leaveMin + ("FULL".equals(l.part()) ? workingMin : workingMin / 2));
+                halfLeave = true;
             }
         }
         BigDecimal scheduled = shift.stdHours();
@@ -183,8 +214,11 @@ public final class DayCalculator {
                     BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, 0, BigDecimal.ZERO, BigDecimal.ZERO,
                     (int) presenceMin, BigDecimal.ZERO, exceptions, false, in.manualOverride(), spans(in, presence));
         }
-        boolean halfLeave = leaveQty.signum() > 0;
-        int requiredMin = halfLeave ? workingMin / 2 : workingMin;
+        boolean partLeave = leaveQty.signum() > 0;
+        boolean hourlyOnly = partLeave && !halfLeave;
+        int requiredMin = (int) Math.max(0, workingMin - leaveMin);
+        // presence during the hours on leave is neither work nor overtime
+        work = Intervals.subtract(work, hourLeave);
 
         long worked = Math.max(0, Intervals.length(work) - Math.min(flexUnpaid, Intervals.length(work)));
         worked = round(worked, shift.roundingRule());
@@ -195,20 +229,23 @@ public final class DayCalculator {
         long gracedLate = 0;
         long gracedEarly = 0;
         if (!presence.isEmpty() && !halfLeave) {
+            // hourly leave at the start or the end of the shift moves the expected arrival / departure
+            long expectedIn = expectedIn(s, e, hourLeave, unpaidFixed);
+            long expectedOut = expectedOut(s, e, hourLeave, unpaidFixed);
             long in0 = presence.getFirst().start();
             long out0 = presence.getLast().end();
-            if (in0 > s) {
-                if (in0 - s > shift.graceInMin()) {
-                    late = in0 - s;
+            if (in0 > expectedIn) {
+                if (in0 - expectedIn > shift.graceInMin()) {
+                    late = in0 - expectedIn;
                 } else {
-                    gracedLate = in0 - s;
+                    gracedLate = in0 - expectedIn;
                 }
             }
-            if (out0 < e) {
-                if (e - out0 > shift.graceOutMin()) {
-                    early = e - out0;
+            if (out0 < expectedOut) {
+                if (expectedOut - out0 > shift.graceOutMin()) {
+                    early = expectedOut - out0;
                 } else {
-                    gracedEarly = e - out0;
+                    gracedEarly = expectedOut - out0;
                 }
             }
         }
@@ -240,6 +277,14 @@ public final class DayCalculator {
         BigDecimal workValue;
         if (halfLeave) {
             workValue = worked >= halfMin ? dv.subtract(leaveQty) : BigDecimal.ZERO;
+        } else if (hourlyOnly) {
+            // the rest of the shift: worked in full (the full-day minimum scaled to the rest) or pro rata to the
+            // minutes worked; what is not worked is absent
+            long restFull = workingMin <= 0 ? 0 : (long) fullMin * requiredMin / workingMin;
+            BigDecimal rest = dv.subtract(leaveQty);
+            workValue = worked >= restFull ? rest
+                    : dv.multiply(BigDecimal.valueOf(worked)).divide(BigDecimal.valueOf(workingMin), 4,
+                            RoundingMode.DOWN).min(rest);
         } else {
             workValue = worked >= fullMin ? dv : worked >= halfMin ? half(dv) : BigDecimal.ZERO;
         }
@@ -250,7 +295,7 @@ public final class DayCalculator {
         boolean incomplete = exceptions.contains("MISSING_IN") || exceptions.contains("MISSING_OUT");
         if (uncovered.signum() > 0 && !incomplete) {
             codes.add(new CodeQty(ABSENT_CODE, uncovered));
-            if (workValue.signum() == 0 && !halfLeave) {
+            if (workValue.signum() == 0 && !partLeave) {
                 exceptions.add("ABSENT_NO_CODE");
             }
         }
@@ -264,7 +309,7 @@ public final class DayCalculator {
         if (incomplete) {
             status = "INCOMPLETE";
         } else if (workValue.signum() == 0) {
-            status = halfLeave ? "PARTIAL" : "ABSENT";
+            status = partLeave ? "PARTIAL" : "ABSENT";
         } else {
             status = uncovered.signum() == 0 ? "PRESENT" : "PARTIAL";
         }
@@ -342,6 +387,65 @@ public final class DayCalculator {
     }
 
     // ------------------------------------------------------------------------------------------------ helpers
+
+    /** The window of an hourly leave on the work date's timeline (anchored at the shift start {@code s}). */
+    static Span hourSpan(Shift shift, long s, Leave l) {
+        if (l.from() == null || l.to() == null) {
+            return null;
+        }
+        int shiftStart = shift.layout().start().toSecondOfDay() / 60;
+        long from = s + Math.floorMod(l.from().toSecondOfDay() / 60 - shiftStart, 1440);
+        long len = Math.floorMod(l.to().toSecondOfDay() / 60 - l.from().toSecondOfDay() / 60, 1440);
+        return len == 0 ? null : new Span(from, from + len);
+    }
+
+    /** The shift start, moved past hourly leave (and the unpaid breaks right after it) that opens the shift. */
+    static long expectedIn(long s, long e, List<Span> leave, List<Span> breaks) {
+        long at = s;
+        boolean moved = true;
+        while (moved && !leave.isEmpty()) {
+            moved = false;
+            for (Span x : leave) {
+                if (x.start() <= at && x.end() > at) {
+                    at = x.end();
+                    moved = true;
+                }
+            }
+            if (at > s) {
+                for (Span b : breaks) {
+                    if (b.start() <= at && b.end() > at) {
+                        at = b.end();
+                        moved = true;
+                    }
+                }
+            }
+        }
+        return Math.min(at, e);
+    }
+
+    /** The shift end, moved before hourly leave (and the unpaid breaks right before it) that closes the shift. */
+    static long expectedOut(long s, long e, List<Span> leave, List<Span> breaks) {
+        long at = e;
+        boolean moved = true;
+        while (moved && !leave.isEmpty()) {
+            moved = false;
+            for (Span x : leave) {
+                if (x.start() < at && x.end() >= at) {
+                    at = x.start();
+                    moved = true;
+                }
+            }
+            if (at < e) {
+                for (Span b : breaks) {
+                    if (b.start() < at && b.end() >= at) {
+                        at = b.start();
+                        moved = true;
+                    }
+                }
+            }
+        }
+        return Math.max(at, s);
+    }
 
     /** The night windows touching {@code [s - 1 day, e + 1 day]} on the work date's timeline. */
     static List<Span> night(DayInput in, long s, long e) {

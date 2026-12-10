@@ -59,8 +59,14 @@ services:
       - "${KEYCLOAK_PORT:-8180}:8080"
     volumes:
       - keycloak-data:/opt/keycloak/data
-      # Dev realm "yourhrm" (client yourhrm-web, users admin / employee); imported only when the realm does not exist yet
-      - ./keycloak:/opt/keycloak/data/import:ro
+      # Every realm-*.json of ./keycloak is imported by --import-realm, only when the realm does not exist yet:
+      #   realm-yourhrm.json      tenant realm "yourhrm" (client yourhrm-web, users admin / employee)
+      #   realm-yourhrm-ops.json  operator realm "yourhrm-ops" (client yourhrm-ops-web, one op.* user per role group)
+      - ./keycloak/realm-yourhrm.json:/opt/keycloak/data/import/realm-yourhrm.json:ro
+      - ./keycloak/realm-yourhrm-ops.json:/opt/keycloak/data/import/realm-yourhrm-ops.json:ro
+      # SP-8 extensions (e-mail one-time code authenticator, "yourhrm" login / e-mail theme): build them first with
+      #   backend/gradlew -p infra/keycloak-extensions jar
+      - ../keycloak-extensions/build/libs:/opt/keycloak/providers:ro
     mem_limit: 768m
     restart: unless-stopped
 

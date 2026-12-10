@@ -264,6 +264,40 @@ export const CORE_MERGE_FIELDS: MergeField[] = [
   { key: 'le.seal', labelVi: 'Con dấu', labelEn: 'Seal', sample: null, image: true },
 ];
 
+/**
+ * Core's approval-trail fields (`DocumentTemplateRegistry.WORKFLOW_FIELDS`, BR-CORE-061): filled when the module
+ * generating the document names the approval request. `wf.trail` is a table in HTML and one line per action in DOCX.
+ */
+export const WORKFLOW_MERGE_FIELDS: MergeField[] = [
+  { key: 'wf.process_name', labelVi: 'Quy trình phê duyệt', labelEn: 'Approval process', sample: 'Nghỉ phép năm', image: false },
+  { key: 'wf.requester', labelVi: 'Người đề nghị', labelEn: 'Requester', sample: 'Nguyễn Văn A', image: false },
+  { key: 'wf.submitted_at', labelVi: 'Thời điểm gửi', labelEn: 'Submitted at', sample: '02/01/2026 08:30', image: false },
+  { key: 'wf.status', labelVi: 'Kết quả phê duyệt', labelEn: 'Approval outcome', sample: 'Đã phê duyệt', image: false },
+  { key: 'wf.completed_at', labelVi: 'Thời điểm quyết định', labelEn: 'Decided at', sample: '03/01/2026 09:15', image: false },
+  { key: 'wf.final_approver', labelVi: 'Người phê duyệt cuối', labelEn: 'Final approver', sample: 'Trần Thị B', image: false },
+  {
+    key: 'wf.trail',
+    labelVi: 'Vết phê duyệt',
+    labelEn: 'Approval trail',
+    sample: '02/01/2026 08:30 – Nguyễn Văn A – Gửi đề nghị; 03/01/2026 09:15 – Trần Thị B – Phê duyệt',
+    image: false,
+  },
+];
+
+/** `DocumentTemplateService.Capabilities`: without a converter, DOCX templates meant for PDF produce DOCX (Q6). */
+export interface TemplateCapabilities {
+  docxToPdf: boolean;
+}
+
+/** `DocumentTemplateService.LetterheadView` (BR-CORE-002/102). */
+export interface LetterheadView {
+  legalEntityId: UUID;
+  letterheadDocumentId?: UUID | null;
+  sealDocumentId?: UUID | null;
+}
+
+export const DOCX_MEDIA_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
 /** The placeholder as it is written in a template: `{{key}}`, or `{{@key}}` for a picture in a DOCX. */
 export function placeholderOf(field: MergeField, source: SourceFormat = 'HTML'): string {
   return field.image && source === 'DOCX' ? `{{@${field.key}}}` : `{{${field.key}}}`;
@@ -296,4 +330,12 @@ export const documentTemplatesApi = {
     http.post<Blob>(`/core/document-templates/${templateId}/versions/${versionId}/preview`),
   publish: (templateId: UUID, versionId: UUID) =>
     http.post<TemplateView>(`/core/document-templates/${templateId}/versions/${versionId}/publish`),
+  capabilities: () => http.get<TemplateCapabilities>('/core/document-templates/capabilities'),
+  /** The legal entity's letterhead and seal (`LE_LETTERHEAD` / `LE_SEAL` documents of that legal entity). */
+  letterhead: (legalEntityId: UUID) => http.get<LetterheadView>(`/core/legal-entities/${legalEntityId}/letterhead`),
+  /** Replaces both; `null` unassigns. Each must be a clean image document of this legal entity. */
+  setLetterhead: (
+    legalEntityId: UUID,
+    body: { letterheadDocumentId: UUID | null; sealDocumentId: UUID | null },
+  ) => http.put<void>(`/core/legal-entities/${legalEntityId}/letterhead`, body),
 };

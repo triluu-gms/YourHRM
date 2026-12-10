@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Card, DatePicker, Form, Input, Result, Select, Skeleton, Typography, Upload } from 'antd';
-import { CloudDownloadOutlined, FilePdfOutlined, SendOutlined, UploadOutlined } from '@ant-design/icons';
+import { CloudDownloadOutlined, EditOutlined, FilePdfOutlined, SendOutlined, UploadOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
@@ -30,6 +30,7 @@ import {
   useReportPdf,
   useStatutoryReport,
   useSubmitReport,
+  useUpdateReportNotes,
   useUploadReceipt,
 } from './queries';
 import { periodLabel, ReportStatusTag } from './shared';
@@ -50,6 +51,7 @@ export function StatutoryReportDetailPage({ reportId }: { reportId: UUID }) {
   const openDoc = useOpenDocument();
   const [submitting, setSubmitting] = useState(false);
   const [receipt, setReceipt] = useState(false);
+  const [editingNotes, setEditingNotes] = useState(false);
 
   const r = query.data;
   if (query.isLoading) return <Skeleton active />;
@@ -104,6 +106,11 @@ export function StatutoryReportDetailPage({ reportId }: { reportId: UUID }) {
                   onClick={() => void run(() => pdf.mutateAsync(), tr('common.pdfReady'))}
                 >
                   {tr('detail.pdf')}
+                </Button>
+              ) : null}
+              {notesEditable(r) ? (
+                <Button icon={<EditOutlined />} onClick={() => setEditingNotes(true)}>
+                  {tr('detail.editNotes')}
                 </Button>
               ) : null}
               {r.status === 'GENERATED' ? (
@@ -169,7 +176,7 @@ export function StatutoryReportDetailPage({ reportId }: { reportId: UUID }) {
             style={{ marginTop: 12 }}
             title={tr('detail.notes')}
             column={1}
-            items={Object.entries(r.hrNotes).map(([k, v]) => ({ label: k, value: v }))}
+            items={Object.entries(r.hrNotes).map(([k, v]) => ({ label: tr(`detail.noteLines.${k}`, { defaultValue: k }), value: v }))}
           />
         ) : null}
       </Card>
@@ -217,7 +224,65 @@ export function StatutoryReportDetailPage({ reportId }: { reportId: UUID }) {
       {submitting ? <SubmitDrawer report={r} open onClose={() => setSubmitting(false)} /> : null}
       {/* Mounted only while open so the chosen file and errors start fresh each time. */}
       {receipt ? <ReceiptDrawer report={r} open onClose={() => setReceipt(false)} /> : null}
+      {editingNotes ? <NotesDrawer report={r} onClose={() => setEditingNotes(false)} /> : null}
     </div>
+  );
+}
+
+/** Report lines HR usually annotates on the 6-monthly report (keys of `hr_notes`, see LabourReportService). */
+const NOTE_LINES = ['HEADCOUNT_START', 'HIRES', 'TERMINATIONS', 'HEADCOUNT_END', 'FEMALE_END'] as const;
+
+/** Review notes are adjusted on a 6-monthly report until it is submitted (US-PPL-069). */
+function notesEditable(r: StatutoryReportView) {
+  return r.reportType === 'LABOUR_CHANGE_6M' && (r.status === 'DRAFT' || r.status === 'GENERATED');
+}
+
+/**
+ * HR's review notes per report line (US-PPL-069, BR-PPL-141): saving regenerates the report file with the notes; an
+ * emptied line drops its note. Lines with stored notes beyond the usual ones are kept editable.
+ */
+function NotesDrawer({ report, onClose }: { report: StatutoryReportView; onClose: () => void }) {
+  const { t: tr } = useTranslation('people-reports');
+  const fb = useFeedback();
+  const update = useUpdateReportNotes(report.id);
+  const stored = report.hrNotes ?? {};
+  const lines = [...NOTE_LINES, ...Object.keys(stored).filter((k) => !(NOTE_LINES as readonly string[]).includes(k))];
+  const [form] = Form.useForm<Record<string, string | undefined>>();
+
+  const onSubmit = async () => {
+    const values = form.getFieldsValue();
+    const notes: Record<string, string> = {};
+    for (const k of lines) {
+      const v = values[k]?.trim();
+      if (v) notes[k] = v;
+    }
+    try {
+      await update.mutateAsync(notes);
+      fb.done(tr('detail.notesSaved'));
+      onClose();
+    } catch {
+      /* shown in the drawer */
+    }
+  };
+
+  return (
+    <FormDrawer
+      open
+      title={tr('detail.editNotes')}
+      onClose={onClose}
+      onSubmit={() => void onSubmit()}
+      submitting={update.isPending}
+      error={update.error}
+    >
+      <Typography.Paragraph type="secondary">{tr('detail.notesHint')}</Typography.Paragraph>
+      <Form form={form} layout="vertical" initialValues={stored}>
+        {lines.map((k) => (
+          <Form.Item key={k} name={k} label={tr(`detail.noteLines.${k}`, { defaultValue: k })} rules={[{ max: 1000 }]}>
+            <Input.TextArea rows={2} maxLength={1000} />
+          </Form.Item>
+        ))}
+      </Form>
+    </FormDrawer>
   );
 }
 

@@ -1,0 +1,15 @@
+{
+  "button": "Xuất danh sách",
+  "title": "Xuất danh sách ra tệp",
+  "hint": "Tệp gồm các bản ghi khớp với bộ lọc hiện tại và các cột đang hiển thị, theo phạm vi dữ liệu và mức che giấu của bạn. Việc xuất được ghi nhật ký kiểm toán.",
+  "format": "Định dạng",
+  "formatXlsx": "Excel (.xlsx)",
+  "formatCsv": "CSV (.csv)",
+  "language": "Ngôn ngữ tiêu đề cột",
+  "vi": "Tiếng Việt",
+  "en": "Tiếng Anh",
+  "columns": "Cột xuất: {count, plural, =0 {tất cả} other {# cột đang hiển thị}}",
+  "filters": "Bộ lọc áp dụng: {count, plural, =0 {không có} other {# bộ lọc}}",
+  "submit": "Xuất tệp",
+  "done": "Đã xuất {fileName}"
+}

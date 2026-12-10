@@ -45,6 +45,13 @@ export function TasksPage() {
     return [...fromTasks.entries()].map(([code, n]) => ({ value: code, label: localizedName(n, i18n.language) || code }));
   }, [tasks.data, processTypes.data, i18n.language]);
 
+  const taskLabel = (taskId: UUID) => {
+    const task = tasks.data?.find((x) => x.taskId === taskId);
+    if (!task) return tc('common.unknownRef');
+    const process = localizedName({ nameVi: task.processNameVi, nameEn: task.processNameEn }, i18n.language) || task.processTypeCode;
+    return [process, task.requesterName, formatDateTime(task.submittedAt)].filter(Boolean).join(' · ');
+  };
+
   const runBulk = async () => {
     try {
       const results = await bulk.mutateAsync({ taskIds: selected, comment: bulkComment.trim() || null });
@@ -58,7 +65,7 @@ export function TasksPage() {
             <ul style={{ paddingLeft: 16 }}>
               {failed.map((r) => (
                 <li key={r.taskId}>
-                  <code>{r.taskId.slice(0, 8)}</code>: {r.error ?? tc('error.generic')}
+                  {taskLabel(r.taskId)}: {r.error ?? tc('error.generic')}
                 </li>
               ))}
             </ul>

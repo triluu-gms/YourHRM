@@ -22,10 +22,13 @@ import org.springframework.test.web.servlet.ResultActions;
 import vn.yourhrm.attendance.api.AttendancePeriodClosed;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.people.api.EmploymentEvents.EmployeeHired;
+import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.api.EmploymentEvents.InsuranceParticipationChanged;
 import vn.yourhrm.people.api.SalaryEvents.SalaryChanged;
 import vn.yourhrm.shared.common.id.Ids;
 import vn.yourhrm.support.IntegrationTest;
+import vn.yourhrm.support.PeopleFixtures;
+import vn.yourhrm.support.PeopleFixtures.Employee;
 import vn.yourhrm.support.TestFixtures;
 import vn.yourhrm.support.TestFixtures.TestUser;
 
@@ -310,6 +313,47 @@ class PayrollRunIT extends IntegrationTest {
                 .andExpect(jsonPath("$.status").value("CLOSED"));
         postJson(w.pay(), BASE + "/" + run + "/reproduce", "").andExpect(status().isOk())
                 .andExpect(jsonPath("$.matched").value(1));
+    }
+
+    /**
+     * BR-PAY-022/024, BR-PPL-051 (decision PPL-Q1): a probation % still in force after the probation end of the
+     * employee's signed contract (People's read API) is a run exception (WARN by default).
+     */
+    @Test
+    void aProbationPercentageAfterTheProbationEndIsARunWarning() throws Exception {
+        World base = world("pay-run-probation");
+        // a payroll user who also reads People's employee API (location, contract, probation end) in its scope
+        UUID payRole = ADMIN.queryForObject("select id from core.role where tenant_id = ? and code = 'PAY_RUN'",
+                UUID.class, base.tenant());
+        UUID viewRole = FIX.role(base.tenant(), "HR_VIEW", false, PeoplePermissions.EMPLOYEE_VIEW);
+        TestUser payHr = FIX.user(base.tenant(), "run-payhr-" + base.tenant().toString().substring(24) + "@test.local");
+        FIX.assign(payHr, payRole, "TENANT", List.of(), true, TestFixtures.EPOCH, null);
+        FIX.assign(payHr, viewRole, "TENANT", List.of(), true, TestFixtures.EPOCH, null);
+        World w = new World(base.tenant(), base.le(), base.group(), base.period(), base.person(), base.employment(),
+                base.attPeriod(), base.attResult(), payHr, base.hr(), base.owner(), base.otherLe());
+        TestFixtures.OrgUnit unit = FIX.orgUnit(w.tenant(), "PRB", null, w.le(), null, TestFixtures.EPOCH, null);
+        Employee e = new PeopleFixtures(ADMIN, FIX).employee(w.tenant(), w.le(), unit, "Đỗ", "Thử",
+                JAN1.minusYears(1));
+        // signed contract from 1 Dec 2026 with a 30-day probation: last probation day 30 Dec 2026
+        ADMIN.update("""
+                insert into hr.contract (tenant_id, employment_id, contract_no, contract_type_code, definite_seq,
+                       sign_date, start_date, end_date, probation_days, probation_pay_pct, status)
+                values (?, ?, ?, 'DEFINITE', 1, date '2026-12-01', date '2026-12-01', date '2028-11-30', 30, 85,
+                        'ACTIVE')""", w.tenant(), e.employmentId(), "PRB-" + w.tenant().toString().substring(24));
+        hire(w.tenant(), w.le(), w.group(), w.pay(), e.personId(), e.employmentId(), "P-"
+                + w.tenant().toString().substring(24), "20000000");
+        // the salary version still carries the probation % for the whole of January (no 100 % version)
+        ADMIN.update("update pay.ext_hr_salary set probation_pct = 85 where employment_id = ?", e.employmentId());
+
+        UUID run = create(w, "REGULAR");
+        calculate(w, run).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CALCULATED"));
+        String report = mvc.perform(get(BASE + "/" + run + "/exceptions").with(as(w.pay())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.blocking").value(false))
+                .andReturn().getResponse().getContentAsString();
+        List<String> flagged = JsonPath.read(report, "$.employees[?(@.code=='PROBATION_PAY_AFTER_END')].employmentId");
+        assertThat(flagged).containsExactly(e.employmentId().toString());
+        List<String> severity = JsonPath.read(report, "$.employees[?(@.code=='PROBATION_PAY_AFTER_END')].severity");
+        assertThat(severity).containsExactly("WARN");
     }
 
     /** BR-PAY-084 (P21-01): the nightly job reconciles run states with T&amp;A holds and reports drifts only. */

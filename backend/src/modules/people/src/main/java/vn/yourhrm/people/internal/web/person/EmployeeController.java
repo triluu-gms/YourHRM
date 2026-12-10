@@ -1,6 +1,7 @@
 package vn.yourhrm.people.internal.web.person;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,6 +29,8 @@ class EmployeeController {
     /**
      * Employments in scope on {@code asOf} (default today; pre-hires starting later included), filtered and sorted by
      * Vietnamese name. {@code q} matches the name without accents ("nguyen van an") or an employee-number prefix.
+     * {@code ids} (at most 200) looks up given employments whatever their status or dates, still within scope: other
+     * screens use it to show "NV00020 – Họ tên" instead of an id.
      */
     @GetMapping
     @RequiresPermission(PeoplePermissions.EMPLOYEE_VIEW)
@@ -39,9 +42,10 @@ class EmployeeController {
             @RequestParam(name = "employeeCategoryCode", required = false) String employeeCategoryCode,
             @RequestParam(name = "asOf", required = false) LocalDate asOf,
             @RequestParam(name = "page", required = false) Integer page,
-            @RequestParam(name = "size", required = false) Integer size) {
+            @RequestParam(name = "size", required = false) Integer size,
+            @RequestParam(name = "ids", required = false) List<UUID> ids) {
         return directory.list(new Query(q, legalEntityId, orgUnitId, status, workerCategoryCode, employeeCategoryCode,
-                asOf, page, size));
+                asOf, page, size, ids));
     }
 
     @GetMapping("/{employmentId}")

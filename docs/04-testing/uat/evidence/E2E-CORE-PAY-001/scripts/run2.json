@@ -1,0 +1,73 @@
+{
+ "id": "E2E-R2-12051921",
+ "A": {
+  "key": "A",
+  "hireDate": "01/11/2026",
+  "cccd": "079196051921",
+  "tax": "079196051921",
+  "si": "7905192131",
+  "family": "Phạm",
+  "middle": "Kiểm",
+  "given": "Thử A051921",
+  "birth": "20/07/1996",
+  "gender": "Nữ",
+  "org": "SGN-SALES",
+  "orgSearch": "SGN",
+  "loc": "HCM-HO",
+  "cc": "CC-SGN",
+  "job": "SALES_EXEC",
+  "grade": "G5",
+  "mgr": "Mai",
+  "contract": "Xác định thời hạn",
+  "end": "31/10/2027",
+  "base": "60000000",
+  "siSal": "60000000",
+  "allow": [
+   [
+    "ALW_LUNCH",
+    "730000"
+   ],
+   [
+    "ALW_PHONE",
+    "500000"
+   ]
+  ],
+  "empNo": "NV00020",
+  "profileUrl": "/people/employees/01a2462d-6f6f-7b82-98c4-9122fc6f440a"
+ },
+ "B": {
+  "key": "B",
+  "hireDate": "16/11/2026",
+  "cccd": "079197051921",
+  "tax": "079197051921",
+  "si": "7905192147",
+  "family": "Võ",
+  "middle": "Kiểm",
+  "given": "Thử B051921",
+  "birth": "02/02/1997",
+  "gender": "Nam",
+  "org": "SGN-SALES",
+  "orgSearch": "SGN",
+  "loc": "HCM-HO",
+  "cc": "CC-SGN",
+  "job": "SALES_EXEC",
+  "grade": "G2",
+  "mgr": "Mai",
+  "contract": "Xác định thời hạn",
+  "end": "15/11/2027",
+  "base": "12000000",
+  "siSal": "12000000",
+  "allow": [
+   [
+    "ALW_LUNCH",
+    "730000"
+   ]
+  ],
+  "empNo": "NV00021",
+  "profileUrl": "/people/employees/01a2462e-1514-7929-8043-659b845566b5"
+ },
+ "periodUrl": "/attendance/periods/01a24621-4b68-793f-86e3-733daf09bc81",
+ "runUrl": "/payroll/runs/01a24623-9be7-726a-a8c6-6657f0fdb9ed",
+ "resultUrl": "/attendance/attendance-results/01a24639-dc10-749d-8aea-1cc1a120d8ce",
+ "otUrl": "/attendance/overtime-requests/01a24648-169c-70a5-85f4-5df226431ed7"
+}

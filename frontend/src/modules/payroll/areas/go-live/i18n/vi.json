@@ -57,7 +57,18 @@
     "empty": "Chưa ánh xạ cột nào.",
     "unknown": "Đang ánh xạ tới phần tử không tồn tại: {codes}",
     "unknownTag": "Không tồn tại",
-    "elements": "Phần tử có thể dùng ({count})"
+    "elements": "Phần tử có thể dùng ({count})",
+    "total": {
+      "ASSESSABLE": "Thu nhập tính thuế trước giảm trừ",
+      "DEDUCTIONS": "Tổng khấu trừ",
+      "EMPLOYEE_INSURANCE": "Bảo hiểm người lao động đóng",
+      "EMPLOYER_INSURANCE": "Bảo hiểm doanh nghiệp đóng",
+      "FAMILY_DEDUCTION": "Giảm trừ gia cảnh",
+      "GROSS": "Tổng thu nhập",
+      "NET": "Thực lĩnh",
+      "PIT": "Thuế TNCN",
+      "TAXABLE_INCOME": "Thu nhập chịu thuế"
+    }
   },
   "golden": {
     "title": "Xác minh golden pack",
@@ -145,6 +156,12 @@
     "archiveBefore": "Kỳ chạy trước",
     "archive": "Lưu trữ",
     "archiveConfirm": "Lưu trữ dòng kết quả của các kỳ chạy trước {month}?",
-    "archived": "{runs, plural, =0 {Không có gì để lưu trữ} other {Đã lưu trữ # kỳ chạy}} ({employees} nhân viên)."
+    "archived": "{runs, plural, =0 {Không có gì để lưu trữ} other {Đã lưu trữ # kỳ chạy}} ({employees} nhân viên).",
+    "param": {
+      "PAYROLL_RECORD_YEARS": "Thời hạn lưu hồ sơ lương",
+      "TAX_RETURN_YEARS": "Thời hạn lưu hồ sơ thuế TNCN",
+      "SI_RECORD_YEARS": "Thời hạn lưu hồ sơ BHXH",
+      "ACCOUNTING_DOCUMENT_YEARS": "Thời hạn lưu chứng từ kế toán"
+    }
   }
 }

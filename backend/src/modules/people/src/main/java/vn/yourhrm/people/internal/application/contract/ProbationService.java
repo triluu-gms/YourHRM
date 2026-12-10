@@ -25,7 +25,9 @@ import vn.yourhrm.shared.common.time.BusinessClock;
  *   <li>FAIL: the event is the hook of the separation flow (US-PPL-061), which opens the separation.</li>
  * </ul>
  * The result, its date and the decision are stored on the contract ({@code hr.contract.probation_result},
- * {@code probation_result_date}, {@code probation_result_decision_id}).
+ * {@code probation_result_date}, {@code probation_result_decision_id}). A probation clause can be confirmed early with
+ * PASS ({@code probation_ended_on}): the probation then ends that day and the salary line gets full pay from the next
+ * day ({@link ProbationPaySync}, BR-PPL-051).
  */
 @Service
 public class ProbationService {
@@ -33,9 +35,18 @@ public class ProbationService {
     public static final String PASS = "PASS";
     public static final String FAIL = "FAIL";
 
-    /** {@code nextContract}: PASS of a probation agreement only, the labour contract to draft. */
+    /**
+     * {@code nextContract}: PASS of a probation agreement only, the labour contract to draft. {@code endsOn}: PASS of a
+     * probation clause only, the employer confirms the probation early and it ends on that day (on or after the result
+     * date, before the agreed end); full pay from the next day (BR-PPL-051, decision PPL-Q1). Null = agreed end.
+     */
     public record Result(String result, LocalDate resultDate, String signatoryName, String signatoryTitle,
-            ContractTerms nextContract) {
+            ContractTerms nextContract, LocalDate endsOn) {
+
+        public Result(String result, LocalDate resultDate, String signatoryName, String signatoryTitle,
+                ContractTerms nextContract) {
+            this(result, resultDate, signatoryName, signatoryTitle, nextContract, null);
+        }
     }
 
     public record Recorded(ContractView contract, UUID decisionId, String decisionNo, ContractView nextContract) {
@@ -47,9 +58,11 @@ public class ProbationService {
     private final DecisionService decisions;
     private final HrOutbox outbox;
     private final BusinessClock clock;
+    private final ProbationPaySync probationPay;
 
     public ProbationService(HrDb db, ContractRecords records, ContractService contracts, DecisionService decisions,
-            HrOutbox outbox, BusinessClock clock) {
+            HrOutbox outbox, BusinessClock clock, ProbationPaySync probationPay) {
+        this.probationPay = probationPay;
         this.db = db;
         this.records = records;
         this.contracts = contracts;
@@ -96,15 +109,28 @@ public class ProbationService {
             throw ApiException.unprocessable("next-contract-required",
                     "A passed probation agreement leads to a labour contract: give its terms (BR-PPL-052)");
         }
+        LocalDate lastDay = c.probationEndDate();
+        if (r.endsOn() != null) {
+            if (!PASS.equals(r.result()) || agreement) {
+                throw ApiException.unprocessable("invalid-early-end", "Only a passed probation clause can be "
+                        + "confirmed early; a probation agreement ends with its own term");
+            }
+            if (r.endsOn().isBefore(date) || !r.endsOn().isBefore(c.probationEndDate())) {
+                throw ApiException.unprocessable("invalid-early-end", "The early end must be on or after the result "
+                        + "date and before the agreed end of the probation (" + c.probationEndDate() + ")");
+            }
+            lastDay = r.endsOn();
+        }
         // Core calls first (ADR-0021): the decision number is drawn in Core's own transaction.
         DecisionService.Decision decision = decisions.issue(new DecisionService.Issue(c.legalEntityId(),
-                "PROBATION_RESULT", c.employmentId(), c.probationEndDate().plusDays(1), r.signatoryName(),
+                "PROBATION_RESULT", c.employmentId(), lastDay.plusDays(1), r.signatoryName(),
                 r.signatoryTitle(), null));
         int updated = db.jdbc().sql("""
                         update hr.contract set probation_result = :r, probation_result_date = :d,
-                               probation_result_decision_id = :dec, version = version + 1, updated_by = :actor
+                               probation_result_decision_id = :dec, probation_ended_on = :early,
+                               version = version + 1, updated_by = :actor
                          where tenant_id = :t and id = :id and version = :v and probation_result is null""")
-                .param("r", r.result()).param("d", date).param("dec", decision.id())
+                .param("r", r.result()).param("d", date).param("dec", decision.id()).param("early", r.endsOn())
                 .param("actor", TenantContext.current().userAccountId()).param("t", TenantContext.current().tenantId())
                 .param("id", c.id()).param("v", c.version())
                 .update();
@@ -116,8 +142,12 @@ public class ProbationService {
             next = contracts.afterProbation(c, r.nextContract());
         }
         outbox.publish(new ProbationCompleted(TenantContext.current().tenantId(), c.legalEntityId(), c.personId(),
-                c.employmentId(), c.probationEndDate().plusDays(1), c.id(), c.contractNo(), r.result(), date,
-                c.probationEndDate(), decision.id(), next == null ? null : next.id()));
-        return new Recorded(records.require(contractId), decision.id(), decision.decisionNo(), next);
+                c.employmentId(), lastDay.plusDays(1), c.id(), c.contractNo(), r.result(), date,
+                lastDay, decision.id(), next == null ? null : next.id()));
+        if (PASS.equals(r.result())) {
+            probationPay.sync(c.employmentId()); // an early end moves full pay forward (BR-PPL-051)
+        }
+        return new Recorded(contracts.visible(records.require(contractId)), decision.id(), decision.decisionNo(),
+                next == null ? null : contracts.visible(next));
     }
 }

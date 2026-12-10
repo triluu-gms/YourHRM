@@ -3,6 +3,7 @@ import { Button, Card, Col, Drawer, Row, Skeleton, Statistic, Table, Tabs, Tag, 
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import type { ISODate } from '@/shared/api';
+import { usePermission } from '@/shared/auth';
 import { DataTable, DescriptionList, ProblemAlert, StatusTag } from '@/shared/components';
 import { formatDate, formatDateTime } from '@/shared/format';
 import type { MyCorrection, MyDay, MyPunch } from './api';
@@ -10,6 +11,9 @@ import { useEmploymentChoice, useMyDay, useMyExceptions, useMyPunches, useMyTime
 import { EssFrame, ExceptionTags, MonthPicker, monthRange, qty, thisMonth, useLang } from './shared';
 import { ESS_NS } from './i18n';
 import './i18n';
+import { AttendancePermissions as P } from '../../permissions';
+import { RequestCorrectionDrawer } from './RequestCorrectionDrawer';
+import { ESS_REQUESTS_NS } from './requestsI18n';
 
 const time = (v: string | null | undefined) => (v ? formatDateTime(v).slice(11) : '');
 
@@ -170,9 +174,32 @@ function DayDrawer({ date, onClose }: { date: ISODate | null; onClose: () => voi
   const choice = useEmploymentChoice();
   const q = useMyDay(date, { employmentId: choice.employmentId, lang }, choice.ready);
   const d = q.data?.day;
+  const { t: tr } = useTranslation(ESS_REQUESTS_NS);
+  const canCorrect = usePermission(P.TIMESHEET_CORRECTION_REQUEST);
+  const [correcting, setCorrecting] = useState(false);
+  const past = date !== null && !dayjs(date).isAfter(dayjs(), 'day');
 
   return (
-    <Drawer open={date !== null} onClose={onClose} width={640} title={t('day.title', { date: formatDate(date) })} destroyOnHidden>
+    <Drawer
+      open={date !== null}
+      onClose={onClose}
+      width={640}
+      title={t('day.title', { date: formatDate(date) })}
+      destroyOnHidden
+      extra={
+        canCorrect && past ? (
+          <Button type="primary" onClick={() => setCorrecting(true)}>
+            {tr('correction.action')}
+          </Button>
+        ) : null
+      }
+    >
+      <RequestCorrectionDrawer
+        open={correcting}
+        onClose={() => setCorrecting(false)}
+        employmentId={choice.employmentId}
+        workDate={date}
+      />
       {q.isLoading ? <Skeleton active /> : null}
       {q.error ? <ProblemAlert error={q.error} /> : null}
       {d ? (

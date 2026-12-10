@@ -138,5 +138,14 @@
     "invalid-pattern": "Mẫu số không hợp lệ.",
     "unknown-sequence": "Dãy số không tồn tại hoặc đã ngừng dùng.",
     "legal-entity-required": "Dãy số này cần chọn pháp nhân."
+  },
+  "enumValue": {
+    "STANDARD_200": "Tối đa 200 giờ/năm",
+    "EXTENDED_300": "Tối đa 300 giờ/năm (ngành được phép)",
+    "WARN": "Chỉ cảnh báo",
+    "BLOCK": "Chặn",
+    "ALL_PAIRS": "Ghép mọi cặp vào/ra",
+    "BY_DIRECTION": "Ghép theo chiều vào/ra",
+    "FIRST_LAST": "Lần chấm đầu và cuối ngày"
   }
 }

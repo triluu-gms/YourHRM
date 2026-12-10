@@ -1,4 +1,12 @@
 {
+  "attachments": {
+    "label": "Tệp đính kèm",
+    "add": "Đính kèm tệp",
+    "hint": "Tối đa {max} tệp (PDF, Word, Excel, ảnh PNG/JPEG hoặc CSV) trong giới hạn dung lượng của công ty. Tệp được đính kèm vào yêu cầu phê duyệt và được quét virus trước khi mở được.",
+    "remove": "Bỏ {name}",
+    "comment": "Tài liệu kèm theo",
+    "failed": "Yêu cầu đã được gửi nhưng không đính kèm được các tệp: {names}. Hãy bổ sung từ yêu cầu phê duyệt."
+  },
   "codes": {
     "title": "Ký hiệu chấm công",
     "subtitle": "Danh mục ký hiệu chấm công (X, P, Ô, TS, L, CT, WFH, KL, V…) và nhóm kết quả công chuyển sang tính lương.",
@@ -262,5 +270,12 @@
   "direction": {
     "IN": "Vào",
     "OUT": "Ra"
+  },
+  "verifyMethod": {
+    "FINGERPRINT": "Vân tay",
+    "FACE": "Khuôn mặt",
+    "CARD": "Thẻ",
+    "PASSWORD": "Mật khẩu",
+    "UNKNOWN": "Không xác định"
   }
 }

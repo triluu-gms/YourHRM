@@ -193,6 +193,44 @@ describe('DependantsTab', () => {
     expect(await within(drawer).findByText('Choose at least one evidence document.')).toBeInTheDocument();
     expect(posted).toBe(false);
   });
+  it('uploads evidence from the registration form and ticks it for the claim', async () => {
+    const DOC = '018f0000-0000-7000-8000-0000000000d1';
+    let docs: { id: string; documentTypeCode: string; title: string; status: string }[] = [];
+    let body: unknown;
+    server.use(
+      http.get(`${P}/dependants`, () => HttpResponse.json([])),
+      http.get(`${P}/family-members`, () => HttpResponse.json([member])),
+      http.get(`${API}/core/documents`, () => HttpResponse.json(docs)),
+      http.post(`${P}/family-members/${MEMBER}/documents`, () => {
+        docs = [{ id: DOC, documentTypeCode: 'DEPENDANT_EVIDENCE', title: 'khai-sinh.pdf', status: 'ACTIVE' }];
+        return HttpResponse.json(docs[0]);
+      }),
+      http.post(`${P}/dependants`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({});
+      }),
+      ...lookups,
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<DependantsTab {...props} />);
+
+    await user.click(await screen.findByRole('button', { name: /Register dependant/ }));
+    const drawer = await screen.findByRole('dialog');
+    expect(within(drawer).getByRole('button', { name: /Upload evidence/ })).toBeDisabled();
+    await user.click(within(drawer).getByLabelText('Family member'));
+    await user.click(await screen.findByTitle('Nguyễn Minh Khôi'));
+    await user.click(within(drawer).getByLabelText('Reason'));
+    await user.click(await screen.findByTitle('Child under 18'));
+    const from = within(drawer).getByLabelText('Deduction from month');
+    await user.click(from);
+    await user.type(from, '01/2026{Enter}');
+    const input = drawer.querySelector('input[type=file]') as HTMLInputElement;
+    await user.upload(input, new File(['%PDF'], 'khai-sinh.pdf', { type: 'application/pdf' }));
+    expect(await within(drawer).findByRole('checkbox', { name: 'khai-sinh.pdf' })).toBeChecked();
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(body).toMatchObject({ familyMemberId: MEMBER, evidenceDocumentIds: [DOC] }));
+  });
 });
 
 describe('BankAccountsTab', () => {

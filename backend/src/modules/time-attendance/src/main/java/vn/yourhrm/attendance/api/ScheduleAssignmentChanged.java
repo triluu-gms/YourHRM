@@ -12,7 +12,7 @@ import java.util.UUID;
  *
  * <p>Not in event catalogue v1.1 (T&amp;A proposal, to be added). No PII in the payload.
  *
- * @param cause     RULE, MANUAL, PEOPLE_ASSIGNMENT or EMPLOYMENT
+ * @param cause     RULE, MANUAL, IMPORT (Excel bulk assignment, US-ATT-011), PEOPLE_ASSIGNMENT or EMPLOYMENT
  * @param rangeFrom first day whose schedule changed (inclusive)
  * @param rangeTo   last day whose schedule changed (inclusive); null = open-ended
  */

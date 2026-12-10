@@ -16,11 +16,13 @@ import {
   EmployeeSelect,
   fromIsoDate,
   MaskedValue,
+  RecordSource,
   toIsoDate,
   type PersonView,
   type ProfileTabProps,
 } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
+import { ConsentLink } from '../compliance/ConsentLink';
 import {
   CLEARABLE_FIELDS,
   CodeLists,
@@ -99,6 +101,7 @@ export function PersonTab({ personId, profile }: ProfileTabProps) {
 
 function PersonDetails({ person: p }: { person: PersonView }) {
   const { t } = useTranslation('people-person');
+  const { t: tp } = useTranslation('people');
   const recorded = (v: boolean) => (v ? <Tag color="blue">{t('person.recorded')}</Tag> : <Tag>{t('person.notRecorded')}</Tag>);
   return (
     <DescriptionList
@@ -117,15 +120,15 @@ function PersonDetails({ person: p }: { person: PersonView }) {
         { label: t('person.taxCode'), value: <MaskedValue value={p.taxCodeMasked} /> },
         { label: t('person.siNumber'), value: <MaskedValue value={p.siNumberMasked} /> },
         { label: t('person.hiCardNo'), value: <MaskedValue value={p.hiCardNoMasked} /> },
-        { label: t('person.hiFacility'), value: p.hiFacilityCode, hideEmpty: true },
+        { label: t('person.hiFacility'), value: p.hiFacilityCode ? <CodeLabel list={CodeLists.HI_FACILITY} code={p.hiFacilityCode} /> : null, hideEmpty: true },
         {
           label: t('person.siBookCustody'),
           value: p.siBookCustody ? t(`person.custody.${p.siBookCustody}`, { defaultValue: p.siBookCustody }) : null,
         },
         { label: t('person.ethnicity'), value: recorded(p.ethnicityRecorded) },
         { label: t('person.religion'), value: recorded(p.religionRecorded) },
-        { label: t('person.verificationStatus'), value: p.verificationStatus, hideEmpty: true },
-        { label: t('person.source'), value: p.source, hideEmpty: true },
+        { label: t('person.verificationStatus'), value: p.verificationStatus ? tp(`verification.${p.verificationStatus}`, { defaultValue: p.verificationStatus }) : null, hideEmpty: true },
+        { label: t('person.source'), value: p.source ? <RecordSource source={p.source} /> : null, hideEmpty: true },
       ]}
     />
   );
@@ -293,8 +296,8 @@ function PersonEditDrawer({ open, person, onClose }: { open: boolean; person: Pe
         <Form.Item name="nationalityCode" label={t('person.nationality')}>
           <CountrySelect nationality />
         </Form.Item>
-        <Form.Item name="hiFacilityCode" label={t('person.hiFacility')} rules={[{ max: 32 }]}>
-          <Input />
+        <Form.Item name="hiFacilityCode" label={t('person.hiFacility')}>
+          <CodeValueSelect list={CodeLists.HI_FACILITY} />
         </Form.Item>
         <Form.Item name="siBookCustody" label={t('person.siBookCustody')}>
           <Select allowClear options={SI_BOOK_CUSTODY.map((c) => ({ value: c, label: t(`person.custody.${c}`) }))} />
@@ -367,7 +370,7 @@ function IdentifiersDrawer({ open, person, onClose }: { open: boolean; person: P
         <Form.Item name="ethnicityCode" label={t('person.ethnicity')}>
           <CodeValueSelect list={CodeLists.ETHNICITY} />
         </Form.Item>
-        <Form.Item name="religionCode" label={t('person.religion')}>
+        <Form.Item name="religionCode" label={t('person.religion')} extra={<ConsentLink personId={person.id} />}>
           <CodeValueSelect list={CodeLists.RELIGION} />
         </Form.Item>
         <Form.Item name="clear" label={t('person.clear')}>

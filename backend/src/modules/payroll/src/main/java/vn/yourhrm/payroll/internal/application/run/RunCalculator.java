@@ -344,6 +344,8 @@ public class RunCalculator {
                 header.put("variableInputIds", a.variableInputIds());
                 header.put("insuranceKnown", a.insuranceKnown());
                 header.put("costCentreId", a.costCentreId());
+                header.put("probationPayAfterEnd", a.probationPayAfterEnd() == null ? null
+                        : a.probationPayAfterEnd().toString());
                 header.put("notes", a.notes());
                 sources.put("salary_records", a.salaryRecordIds());
                 sources.put("attendance", a.attResultId() == null ? List.of()
@@ -433,7 +435,8 @@ public class RunCalculator {
                         !identitiesKnown || id != null && id.siNumber() != null && !id.siNumber().isBlank(), insured,
                         Boolean.TRUE.equals(header.get("leftBeforePeriod")),
                         Boolean.TRUE.equals(header.get("insuranceKnown")), previousNets.get(m.employmentId()),
-                        regular);
+                        regular, header.get("probationPayAfterEnd") == null ? null
+                                : LocalDate.parse(header.get("probationPayAfterEnd").toString()));
                 findings = RunChecks.employee(r, facts, plan.thresholds(), plan.levels());
                 status = RunChecks.status(false, findings);
             }

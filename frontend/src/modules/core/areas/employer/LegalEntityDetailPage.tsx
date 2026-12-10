@@ -15,6 +15,7 @@ import {
   StatusTag,
   useFeedback,
 } from '@/shared/components';
+import { DocumentRef } from '../documents/DocumentRef';
 import { formatDate, formatValidity, today } from '@/shared/format';
 import { CorePermissions as P } from '../../permissions';
 import { LEGAL_ENTITY_STATUSES, type LegalEntityStatus, type LegalEntityVersion, type Location } from './api';
@@ -26,6 +27,7 @@ import {
   useLocations,
 } from './queries';
 import { LegalEntityBankAccounts } from './LegalEntityBankAccounts';
+import { LegalEntityLetterheadCard } from '../documents/LegalEntityLetterheadCard';
 import { LegalEntityForm } from './LegalEntityForm';
 import { AdminUnitName, MinWageRegionTag } from './widgets';
 import { EMPLOYER_NS } from './i18n';
@@ -112,6 +114,8 @@ export function LegalEntityDetailPage({ legalEntityId }: { legalEntityId: string
 
       <LegalEntityBankAccounts legalEntityId={le.id} readOnly={le.status === 'DISSOLVED'} />
 
+      <LegalEntityLetterheadCard legalEntityId={le.id} readOnly={le.status === 'DISSOLVED'} />
+
       <PermissionGate anyOf={P.LOCATION_VIEW}>
         <LegalEntityLocations legalEntityId={le.id} asOf={asOf} />
       </PermissionGate>
@@ -163,7 +167,7 @@ function LegalEntityVersionCard({ version: v }: { version: LegalEntityVersion })
             },
             { label: f('oaOdRate'), value: v.oaOdRate != null ? `${Number((v.oaOdRate * 100).toFixed(4))}%` : null },
             { label: f('oaOdDecisionRef'), value: v.oaOdDecisionRef },
-            { label: f('oaOdDecisionDocId'), value: v.oaOdDecisionDocId ? <code>{v.oaOdDecisionDocId}</code> : null, hideEmpty: true },
+            { label: f('oaOdDecisionDocId'), value: v.oaOdDecisionDocId ? <DocumentRef id={v.oaOdDecisionDocId} /> : null, hideEmpty: true },
           ]}
         />
       </Card>

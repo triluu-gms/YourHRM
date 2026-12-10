@@ -1,12 +1,23 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Col, DatePicker, Descriptions, Form, Input, InputNumber, Row, Select, Switch, TimePicker, Typography } from 'antd';
+import { Alert, Button, Col, DatePicker, Descriptions, Form, Input, InputNumber, Radio, Row, Select, Switch, TimePicker, Typography } from 'antd';
 import type { Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { DataTable, FormDrawer, useFeedback } from '@/shared/components';
 import { DATE_FORMAT, formatDate } from '@/shared/format';
 import { EmployeeSelect } from '../../common';
-import { DAY_PARTS, TREATMENT_TYPES, type DayPart, type LeavePreview, type LeaveRequestBody, type LeaveRequestRow, type SiClaimInput } from './api';
+import {
+  DAY_PARTS,
+  TREATMENT_TYPES,
+  unitsOf,
+  type DayPart,
+  type LeavePreview,
+  type LeaveRequestBody,
+  type LeaveRequestRow,
+  type RequestUnit,
+  type SiClaimInput,
+} from './api';
+import { LeaveAttachmentsField } from './LeaveAttachmentsField';
 import { useLeaveTypes, usePreviewLeave, useSubmitLeave } from './queries';
 import { applyFieldErrors, enumOptions, formatQty, LeaveTypeSelect, NS, toIso, useEnumLabel, useWarningText } from './components';
 
@@ -28,6 +39,7 @@ interface SiForm {
 interface RequestForm {
   employmentId: UUID;
   leaveTypeId: UUID;
+  unit?: RequestUnit;
   startDate: Dayjs;
   endDate?: Dayjs | null;
   startPart?: DayPart;
@@ -168,12 +180,15 @@ export function NewLeaveRequestDrawer({
   const [result, setResult] = useState<LeavePreview | null>(null);
   const typeId = Form.useWatch('leaveTypeId', form);
   const type = types.data?.find((x) => x.id === typeId);
-  const unit = type?.data.minUnit ?? 'DAY';
+  const units = unitsOf(type?.data.minUnit);
+  const chosenUnit = Form.useWatch('unit', form);
+  const unit: RequestUnit = chosenUnit && units.includes(chosenUnit) ? chosenUnit : 'DAY';
+  const chosenEmployment = Form.useWatch('employmentId', form);
 
   useEffect(() => {
     if (open) {
       form.resetFields();
-      form.setFieldsValue({ employmentId, startPart: 'FULL', endPart: 'FULL' });
+      form.setFieldsValue({ employmentId, unit: 'DAY', startPart: 'FULL', endPart: 'FULL' });
     }
   }, [open, employmentId, form]);
 
@@ -186,12 +201,13 @@ export function NewLeaveRequestDrawer({
 
   const body = (v: RequestForm): LeaveRequestBody => {
     const hourly = unit === 'HOUR';
+    const half = unit === 'HALF_DAY';
     return {
       leaveTypeId: v.leaveTypeId,
       startDate: toIso(v.startDate) as string,
       endDate: hourly ? toIso(v.startDate) : (toIso(v.endDate) ?? toIso(v.startDate)),
-      startPart: hourly ? null : (v.startPart ?? 'FULL'),
-      endPart: hourly ? null : (v.endPart ?? 'FULL'),
+      startPart: hourly ? null : half ? (v.startPart ?? 'FULL') : 'FULL',
+      endPart: hourly ? null : half ? (v.endPart ?? 'FULL') : 'FULL',
       startTime: hourly && v.startTime ? v.startTime.format('HH:mm') : null,
       endTime: hourly && v.endTime ? v.endTime.format('HH:mm') : null,
       reason: v.reason || null,
@@ -250,6 +266,11 @@ export function NewLeaveRequestDrawer({
         <Form.Item name="leaveTypeId" label={t('field.leaveType')} rules={[required]}>
           <LeaveTypeSelect activeOnly />
         </Form.Item>
+        {units.length > 1 ? (
+          <Form.Item name="unit" label={t('field.unit')}>
+            <Radio.Group optionType="button" options={enumOptions(label, 'unit', units)} />
+          </Form.Item>
+        ) : null}
         <Row gutter={12}>
           <Col span={unit === 'HOUR' ? 8 : 12}>
             <Form.Item name="startDate" label={unit === 'HOUR' ? t('field.date') : t('field.startDate')} rules={[required]}>
@@ -300,7 +321,7 @@ export function NewLeaveRequestDrawer({
           extra={t('requests.attachmentsHint')}
           rules={type?.data.requiresAttachment ? [{ required: true, type: 'array', min: 1, message: t('requests.attachmentRequired') }] : undefined}
         >
-          <Select mode="tags" tokenSeparators={[',', ' ']} open={false} />
+          <LeaveAttachmentsField employmentId={chosenEmployment} disabled={!!result} />
         </Form.Item>
         {type?.data.requiresSiClaimData ? (
           <>

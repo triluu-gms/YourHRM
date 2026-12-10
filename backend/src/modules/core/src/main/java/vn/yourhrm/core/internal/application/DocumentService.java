@@ -325,6 +325,25 @@ public class DocumentService implements Documents, DocumentScanResults {
         return link(d, d.currentVersionNo());
     }
 
+    /**
+     * A signed URL of a clean version without the owner-record check, for Core engines that authorised the caller on
+     * the owner record themselves (the workflow engine: requester, approvers and viewers of the request). The scan,
+     * TTL and download audit rules still apply.
+     */
+    @Transactional
+    public DownloadLink trustedLink(UUID documentId, Integer versionNo) {
+        Row d = row(documentId, false);
+        return link(d, versionNo == null ? d.currentVersionNo() : versionNo);
+    }
+
+    /** The documents of an owner record without the access check, for Core engines that authorised the caller. */
+    @Transactional(readOnly = true)
+    public List<DocumentView> listTrusted(String ownerEntityType, UUID ownerEntityId) {
+        return jdbc.sql(ROW_SQL + " where tenant_id = :t and owner_entity_type = :type and owner_entity_id = :id and status <> 'PURGED' order by created_at")
+                .param("t", TenantContext.current().tenantId()).param("type", ownerEntityType).param("id", ownerEntityId)
+                .query(DocumentService::mapRow).list().stream().map(this::view).toList();
+    }
+
     private DownloadLink link(Row d, int no) {
         record V(String key, String fileName, String media, String scan) {
         }

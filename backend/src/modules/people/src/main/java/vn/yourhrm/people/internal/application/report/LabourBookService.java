@@ -57,16 +57,21 @@ public class LabourBookService {
             String contractTypeCode, String contractNo, LocalDate contractStartDate, LocalDate contractEndDate,
             Salary salary, boolean siParticipating, List<String> training, List<String> discipline,
             LocalDate hireDate, String employmentStatus, LocalDate terminationDate, String separationType,
-            String legalGroundCode) {
+            String legalGroundCode, List<Salary> salaryHistory) {
     }
 
-    /** The agreed salary in force on the book date (P2), present only for holders of the compensation view. */
+    /**
+     * An agreed salary version (P2), present only for holders of the compensation view. {@code payForm}: the statutory
+     * pay form (hình thức trả lương: theo thời gian / theo sản phẩm) derived from {@code salaryKind}; {@code payBasis}
+     * is GROSS/NET, which is not the statutory pay form.
+     */
     public record Salary(String payBasis, String salaryKind, BigDecimal baseAmount, String currencyCode,
-            LocalDate validFrom) {
+            LocalDate validFrom, String payForm) {
     }
 
+    /** {@code legalEntityName}: the printed name of the legal entity (Core profile), its id only if Core has none. */
     public record Book(UUID legalEntityId, LocalDate asOf, boolean identityRevealed, int salaryColumns,
-            List<Entry> entries, List<String> notes) {
+            List<Entry> entries, List<String> notes, String legalEntityName) {
     }
 
     /** An exported file. */
@@ -90,10 +95,12 @@ public class LabourBookService {
     private final DocumentGeneration generation;
     private final AuditLog audit;
     private final BusinessClock clock;
+    private final ReportLabels labels;
 
     public LabourBookService(HrDb db, EmployeeAccess access, AuthorizationService authz, HrMasking masking,
             SensitiveDataAccess sensitive, PiiCipher cipher, JobCatalogue jobs, DocumentGeneration generation,
-            AuditLog audit, BusinessClock clock) {
+            AuditLog audit, BusinessClock clock, ReportLabels labels) {
+        this.labels = labels;
         this.db = db;
         this.access = access;
         this.authz = authz;
@@ -130,8 +137,10 @@ public class LabourBookService {
         List<String> headers = List.of("STT", "Mã NV", "Họ và tên", "Giới tính", "Ngày sinh", "Quốc tịch",
                 "Loại giấy tờ", "Số CCCD / hộ chiếu", "Nơi cư trú", "Trình độ chuyên môn kỹ thuật",
                 "Bậc trình độ kỹ năng nghề", "Vị trí việc làm", "Loại hợp đồng", "Số hợp đồng", "Ngày bắt đầu HĐ",
-                "Ngày kết thúc HĐ", "Hình thức trả lương", "Mức lương", "Tham gia BHXH", "Học nghề, đào tạo",
-                "Kỷ luật, trách nhiệm vật chất", "Ngày bắt đầu làm việc", "Ngày chấm dứt", "Lý do chấm dứt");
+                "Ngày kết thúc HĐ", "Hình thức trả lương", "Mức lương", "Diễn biến lương", "Tham gia BHXH",
+                "Học nghề, đào tạo", "Kỷ luật, trách nhiệm vật chất", "Ngày bắt đầu làm việc", "Ngày chấm dứt",
+                "Lý do chấm dứt");
+        ReportLabels.Labels l = labels.load(book.asOf());
         List<List<Object>> rows = new ArrayList<>();
         int i = 1;
         for (Entry e : book.entries()) {
@@ -139,32 +148,60 @@ public class LabourBookService {
             r.add(i++);
             r.add(e.employeeNo());
             r.add(e.fullName());
-            r.add(e.genderCode());
+            r.add(l.gender(e.genderCode()));
             r.add(e.birthDate());
-            r.add(e.nationalityCode());
-            r.add(e.nationalIdType());
+            r.add(l.nationality(e.nationalityCode()));
+            r.add(ReportLabels.label(ReportLabels.ID_TYPES, e.nationalIdType()));
             r.add(e.nationalId());
             r.add(e.residenceAddress());
-            r.add(e.qualificationLevelCode());
-            r.add(e.vocationalSkillLevelCode());
+            r.add(l.qualification(e.qualificationLevelCode()));
+            r.add(l.skill(e.vocationalSkillLevelCode()));
             r.add(e.jobTitle());
-            r.add(e.contractTypeCode());
+            r.add(ReportLabels.label(ReportLabels.CONTRACT_TYPES, e.contractTypeCode()));
             r.add(e.contractNo());
             r.add(e.contractStartDate());
             r.add(e.contractEndDate());
-            r.add(e.salary() == null ? null : e.salary().payBasis());
+            r.add(e.salary() == null ? null : e.salary().payForm());
             r.add(e.salary() == null ? null : e.salary().baseAmount());
+            r.add(salaryHistory(e.salaryHistory(), "; "));
             r.add(e.siParticipating());
             r.add(String.join("; ", e.training()));
             r.add(String.join("; ", e.discipline()));
             r.add(e.hireDate());
             r.add(e.terminationDate());
-            r.add(e.legalGroundCode());
+            r.add(termination(e));
             rows.add(r);
         }
         return ExcelSheet.write("So quan ly lao dong", List.of("SỔ QUẢN LÝ LAO ĐỘNG",
-                "Pháp nhân: " + book.legalEntityId(), "Tại ngày: " + ExcelSheet.date(book.asOf()),
+                "Pháp nhân: " + book.legalEntityName(), "Tại ngày: " + ExcelSheet.date(book.asOf()),
                 "Căn cứ: Nghị định 145/2020/NĐ-CP, Điều 3"), headers, rows);
+    }
+
+    /** "dd/MM/yyyy: 20.000.000 VND (Theo thời gian)" per salary version, oldest first. */
+    static String salaryHistory(List<Salary> history, String separator) {
+        List<String> parts = new ArrayList<>();
+        for (Salary s : history) {
+            parts.add(ExcelSheet.date(s.validFrom()) + ": " + money(s.baseAmount()) + " " + nz(s.currencyCode())
+                    + (s.payForm() == null ? "" : " (" + s.payForm() + ")"));
+        }
+        return String.join(separator, parts);
+    }
+
+    /** Separation type label, with the statutory legal ground code when recorded. */
+    private static String termination(Entry e) {
+        if (e.terminationDate() == null) {
+            return null;
+        }
+        String type = ReportLabels.label(ReportLabels.SEPARATION_TYPES, e.separationType());
+        if (e.legalGroundCode() == null) {
+            return type;
+        }
+        return type == null ? e.legalGroundCode() : type + " (căn cứ: " + e.legalGroundCode() + ")";
+    }
+
+    private static String money(BigDecimal amount) {
+        return amount == null ? "" : NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN"))
+                .format(amount.setScale(0, RoundingMode.HALF_UP));
     }
 
     /**
@@ -181,32 +218,32 @@ public class LabourBookService {
         Book book = build(le, d, PeoplePermissions.STATUTORY_REPORT_EXECUTE, true, employmentId);
         Entry e = book.entries().stream().findFirst().orElseThrow(() -> ApiException.unprocessable(
                 "not-in-labour-book", "The employment is not in the labour book on " + d + " (not started or cancelled)"));
+        ReportLabels.Labels l = labels.load(d);
         Map<String, Object> f = new HashMap<>();
         f.put("book.as_of", ExcelSheet.date(d));
         f.put("employee.no", nz(e.employeeNo()));
         f.put("employee.full_name", nz(e.fullName()));
-        f.put("employee.gender", "F".equals(e.genderCode()) ? "Nữ" : "M".equals(e.genderCode()) ? "Nam" : nz(e.genderCode()));
+        f.put("employee.gender", nz(l.gender(e.genderCode())));
         f.put("employee.birth_date", ExcelSheet.date(e.birthDate()));
-        f.put("employee.nationality", nz(e.nationalityCode()));
+        f.put("employee.nationality", nz(l.nationality(e.nationalityCode())));
         f.put("employee.national_id", nz(e.nationalId()));
         f.put("employee.residence", nz(e.residenceAddress()));
-        f.put("qualification.level", nz(e.qualificationLevelCode()));
-        f.put("qualification.skill", nz(e.vocationalSkillLevelCode()));
+        f.put("qualification.level", nz(l.qualification(e.qualificationLevelCode())));
+        f.put("qualification.skill", nz(l.skill(e.vocationalSkillLevelCode())));
         f.put("job.title", nz(e.jobTitle()));
-        f.put("contract.type", nz(e.contractTypeCode()));
+        f.put("contract.type", nz(ReportLabels.label(ReportLabels.CONTRACT_TYPES, e.contractTypeCode())));
         f.put("contract.no", nz(e.contractNo()));
         f.put("contract.start", ExcelSheet.date(e.contractStartDate()));
         f.put("contract.end", ExcelSheet.date(e.contractEndDate()));
-        f.put("salary.basis", e.salary() == null ? "" : e.salary().payBasis());
-        f.put("salary.amount", e.salary() == null || e.salary().baseAmount() == null ? ""
-                : NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN"))
-                        .format(e.salary().baseAmount().setScale(0, RoundingMode.HALF_UP)));
+        f.put("salary.basis", e.salary() == null ? "" : nz(e.salary().payForm()));
+        f.put("salary.amount", e.salary() == null ? "" : money(e.salary().baseAmount()));
+        f.put("salary.history", salaryHistory(e.salaryHistory(), "\n"));
         f.put("si.participating", e.siParticipating() ? "Có" : "Không");
         f.put("training", e.training().isEmpty() ? "—" : String.join("; ", e.training()));
         f.put("discipline", e.discipline().isEmpty() ? "—" : String.join("; ", e.discipline()));
         f.put("employment.hire_date", ExcelSheet.date(e.hireDate()));
         f.put("termination.date", ExcelSheet.date(e.terminationDate()));
-        f.put("termination.ground", nz(e.legalGroundCode()));
+        f.put("termination.ground", nz(termination(e)));
         UUID person = db.jdbc().sql("select person_id from hr.employment where tenant_id = :t and id = :e")
                 .param("t", tenant()).param("e", employmentId).query(UUID.class).single();
         audit.record(new BusinessAction("EXPORT_LABOUR_BOOK_ENTRY", "hr", "employment", employmentId, le,
@@ -288,9 +325,13 @@ public class LabourBookService {
                         legalEntityId);
             }
             Salary salary = null;
+            List<Salary> history = List.of();
             if (salaryAccess && access.can(PeoplePermissions.COMPENSATION_VIEW, r.employmentId(), asOf)) {
-                salary = salary(r.employmentId(), asOf);
-                if (salary != null) {
+                List<SalaryRow> rows = salaryRows(r.employmentId(), asOf);
+                history = rows.stream().map(SalaryRow::salary).toList();
+                salary = rows.stream().filter(s -> s.validTo() == null || s.validTo().isAfter(asOf))
+                        .reduce((a, b) -> b).map(SalaryRow::salary).orElse(null);
+                if (!rows.isEmpty()) {
                     salaries++;
                 }
             }
@@ -303,7 +344,7 @@ public class LabourBookService {
                     r.orgUnit(), r.position(), r.jobTitle(), r.jobTitle() == null ? null : titles.get(r.jobTitle()),
                     r.contractType(), r.contractNo(), r.contractStart(), r.contractEnd(), salary, r.si(), List.of(),
                     List.of(), r.hireDate(), status, termination, termination == null ? null : r.sepType(),
-                    termination == null ? null : r.ground()));
+                    termination == null ? null : r.ground(), history));
         }
         if (salaries > 0) {
             audit.record(new BusinessAction("VIEW_SALARY", "hr", "legal_entity", legalEntityId, legalEntityId,
@@ -317,7 +358,7 @@ public class LabourBookService {
         if (export && !reveal) {
             notes.add("national id numbers are masked: hr.person.view_sensitive is required to export them");
         }
-        return new Book(legalEntityId, asOf, reveal, salaries, entries, notes);
+        return new Book(legalEntityId, asOf, reveal, salaries, entries, notes, labels.legalEntity(legalEntityId, asOf));
     }
 
     private String nationalId(UUID personId) {
@@ -330,17 +371,25 @@ public class LabourBookService {
                 .optional().orElse(null);
     }
 
-    private Salary salary(UUID employmentId, LocalDate asOf) {
+    /** A salary version with its (exclusive) end. */
+    private record SalaryRow(Salary salary, LocalDate validTo) {
+    }
+
+    /**
+     * The salary history (diễn biến lương, Decree 145/2020 Art. 3 [verify-legal]) up to the book date: every version
+     * of current knowledge that started on or before it, oldest first; read through the masking view (fail closed).
+     */
+    private List<SalaryRow> salaryRows(UUID employmentId, LocalDate asOf) {
         return db.jdbc().sql("""
-                        select pay_basis, salary_kind, base_salary_amount, currency_code, valid_from
+                        select pay_basis, salary_kind, base_salary_amount, currency_code, valid_from, valid_to
                           from hr.v_salary_record_masked
                          where tenant_id = :t and employment_id = :e and superseded_at is null and valid_from <= :d
-                           and (valid_to is null or valid_to > :d)
-                         order by valid_from desc limit 1""")
+                         order by valid_from""")
                 .param("t", tenant()).param("e", employmentId).param("d", asOf)
-                .query((rs, n) -> rs.getBigDecimal(3) == null ? null : new Salary(rs.getString(1), rs.getString(2),
-                        rs.getBigDecimal(3), rs.getString(4), rs.getObject(5, LocalDate.class)))
-                .optional().orElse(null);
+                .query((rs, n) -> new SalaryRow(new Salary(rs.getString(1), rs.getString(2), rs.getBigDecimal(3),
+                        rs.getString(4), rs.getObject(5, LocalDate.class), ReportLabels.payForm(rs.getString(2))),
+                        rs.getObject(6, LocalDate.class)))
+                .list().stream().filter(r -> r.salary().baseAmount() != null).toList();
     }
 
     private static Raw raw(ResultSet rs, int n) throws SQLException {

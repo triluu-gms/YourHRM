@@ -1,17 +1,35 @@
 import { useMemo, useState } from 'react';
 import { Alert, Badge, Button, Card, Form, Input, Modal, Result, Skeleton, Space, Table, Tag, Timeline, Tooltip, Typography } from 'antd';
-import { CheckOutlined, PaperClipOutlined } from '@ant-design/icons';
+import { CheckOutlined, PaperClipOutlined, PrinterOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import type { UUID } from '@/shared/api';
+import i18n from 'i18next';
+import { saveBlob, type UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
 import { DescriptionList, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
 import { formatDateTime, localizedName } from '@/shared/format';
 import { CorePermissions as P } from '../../permissions';
-import { instanceQuery, processTypesQuery, useCancelInstance, useInstanceAction } from './queries';
-import { SubjectLabel, SummaryList, WorkflowStatusTag, useActionLabel } from './common';
+import {
+  instanceQuery,
+  processTypesQuery,
+  useAttachmentLink,
+  useAttachments,
+  useCancelInstance,
+  useInstanceAction,
+} from './queries';
+import { SubjectLabel, SummaryList, WorkflowStatusTag, useActionLabel, useChainReason, useChannelLabel, useWorkflowStatusLabel } from './common';
 import { TaskActionDrawer } from './TaskActionDrawer';
-import type { InstanceDetail, ResolvedStep, TaskItem, TaskView, TrailEntry, WorkflowAction } from './api';
+import { AttachmentInput } from './AttachmentInput';
+import {
+  workflowApi,
+  type DocumentView,
+  type InstanceDetail,
+  type ResolvedStep,
+  type TaskItem,
+  type TaskView,
+  type TrailEntry,
+  type WorkflowAction,
+} from './api';
 import './i18n';
 
 /** Instance-level actions of the requester (`WorkflowQueryService.allowed`); everything else acts on a task. */
@@ -20,10 +38,10 @@ export const REQUESTER_ACTIONS: WorkflowAction[] = ['WITHDRAW', 'PROVIDE_INFO', 
 /** Statuses an admin can still cancel (`WorkflowEngine.OPEN`). */
 const OPEN_STATUSES: ReadonlySet<string> = new Set(['IN_PROGRESS', 'RETURNED', 'INFO_REQUESTED']);
 
-/** Looks a user id up in `InstanceDetail.userNames`; an id the map misses shows shortened. */
+/** Looks a user id up in `InstanceDetail.userNames`; an id the map misses shows as a neutral text, never the id. */
 export type UserName = (id: UUID | null | undefined) => string | null;
 export function nameLookup(userNames: Record<UUID, string>): UserName {
-  return (id) => (id ? (userNames[id] ?? id.slice(0, 8)) : null);
+  return (id) => (id ? (userNames[id] ?? i18n.t('common.unknownRef')) : null);
 }
 
 /**
@@ -84,9 +102,10 @@ export function InstanceDetailPage({ instanceId }: { instanceId: string }) {
       <PageHeader
         title={t('instance.title', { code: processLabel })}
         subTitle={<WorkflowStatusTag status={detail.status} />}
-        breadcrumb={[{ label: t('instance.breadcrumbRequests'), to: '/core/workflow/requests' }, { label: detail.instanceId.slice(0, 8) }]}
+        breadcrumb={[{ label: t('instance.breadcrumbRequests'), to: '/core/workflow/requests' }, { label: processLabel }]}
         extra={
           <>
+            <PrintTrailButton instanceId={detail.instanceId} />
             <RequesterActions detail={detail} actions={requesterActions} />
             <CancelButton detail={detail} />
           </>
@@ -155,7 +174,7 @@ export function InstanceDetailPage({ instanceId }: { instanceId: string }) {
         </Card>
 
         <Card title={t('instance.trail')} size="small" extra={<Typography.Text type="secondary">{t('instance.trailHint')}</Typography.Text>}>
-          <Trail trail={detail.trail} name={name} />
+          <Trail trail={detail.trail} name={name} instanceId={detail.instanceId} />
         </Card>
       </Space>
 
@@ -168,6 +187,7 @@ export function InstanceDetailPage({ instanceId }: { instanceId: string }) {
 
 function ApproverChain({ chain, currentStep, name }: { chain: ResolvedStep[]; currentStep?: number | null; name: UserName }) {
   const { t, i18n } = useTranslation('core-workflow');
+  const reason = useChainReason();
   return (
     <Table<ResolvedStep>
       size="small"
@@ -202,7 +222,7 @@ function ApproverChain({ chain, currentStep, name }: { chain: ResolvedStep[]; cu
             ),
         },
         { title: t('instance.chainVia'), dataIndex: 'via', render: (v: string | null) => (v ? <WorkflowStatusTag status={v} /> : null) },
-        { title: t('instance.chainReason'), dataIndex: 'reason' },
+        { title: t('instance.chainReason'), dataIndex: 'reason', render: (r: string | null) => reason(r) },
         {
           title: t('instance.chainAllowReturn'),
           dataIndex: 'allowReturn',
@@ -247,9 +267,14 @@ function TasksTable({ tasks, name }: { tasks: TaskView[]; name: UserName }) {
 
 // ------------------------------------------------------------------------------------------------ trail
 
-function Trail({ trail, name }: { trail: TrailEntry[]; name: UserName }) {
+function Trail({ trail, name, instanceId }: { trail: TrailEntry[]; name: UserName; instanceId: UUID }) {
   const { t } = useTranslation('core-workflow');
   const label = useActionLabel();
+  const status = useWorkflowStatusLabel();
+  const channel = useChannelLabel();
+  const cited = trail.some((e) => e.attachmentIds.length > 0);
+  const files = useAttachments(instanceId, cited);
+  const byId = new Map((files.data ?? []).map((d) => [d.id, d]));
   if (trail.length === 0) return <Typography.Text type="secondary">—</Typography.Text>;
   return (
     <Timeline
@@ -266,20 +291,36 @@ function Trail({ trail, name }: { trail: TrailEntry[]; name: UserName }) {
               ) : null}
               {e.stepNo ? <Tag>{t('instance.trailStep', { stepNo: e.stepNo })}</Tag> : null}
               {e.fromStatus && e.toStatus ? (
-                <Typography.Text type="secondary">{t('instance.trailTransition', { from: e.fromStatus, to: e.toStatus })}</Typography.Text>
+                <Typography.Text type="secondary">{t('instance.trailTransition', { from: status(e.fromStatus), to: status(e.toStatus) })}</Typography.Text>
               ) : null}
             </Space>
             <div>
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                 {formatDateTime(e.occurredAt)}
-                {e.channel ? ` · ${e.channel}` : ''}
+                {e.channel ? ` · ${channel(e.channel)}` : ''}
               </Typography.Text>
             </div>
-            {e.comment ? <Typography.Paragraph style={{ margin: '4px 0 0', whiteSpace: 'pre-line' }}>{e.comment}</Typography.Paragraph> : null}
+            {e.comment ? (
+              <Typography.Paragraph style={{ margin: '4px 0 0', whiteSpace: 'pre-line' }}>
+                {/* the engine's own notes: the definition picked on SUBMIT, the outcome on COMPLETE */}
+                {/^Definition \S+$/.test(e.comment)
+                  ? t('instance.trailDefinition', { code: e.comment.slice('Definition '.length) })
+                  : /^Outcome [A-Z_]+$/.test(e.comment)
+                    ? t('instance.trailOutcome', { outcome: status(e.comment.slice('Outcome '.length)) })
+                    : e.comment}
+              </Typography.Paragraph>
+            ) : null}
             {e.attachmentIds.length > 0 ? (
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                <PaperClipOutlined /> {t('instance.trailAttachments', { count: e.attachmentIds.length })}
-              </Typography.Text>
+              <div>
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  <PaperClipOutlined /> {t('instance.trailAttachments', { count: e.attachmentIds.length })}
+                </Typography.Text>
+                <Space size={[4, 4]} wrap style={{ marginLeft: 8 }}>
+                  {e.attachmentIds.map((id) => (
+                    <AttachmentLink key={id} instanceId={instanceId} documentId={id} document={byId.get(id)} />
+                  ))}
+                </Space>
+              </div>
             ) : null}
           </div>
         ),
@@ -296,12 +337,12 @@ function RequesterActions({ detail, actions }: { detail: InstanceDetail; actions
   const fb = useFeedback();
   const label = useActionLabel();
   const [action, setAction] = useState<WorkflowAction | null>(null);
-  const [form] = Form.useForm<{ comment?: string }>();
+  const [form] = Form.useForm<{ comment?: string; attachments?: DocumentView[] }>();
   const mutation = useInstanceAction();
 
   const run = async () => {
     if (!action) return;
-    let values: { comment?: string };
+    let values: { comment?: string; attachments?: DocumentView[] };
     try {
       values = await form.validateFields();
     } catch {
@@ -310,7 +351,11 @@ function RequesterActions({ detail, actions }: { detail: InstanceDetail; actions
     try {
       await mutation.mutateAsync({
         instanceId: detail.instanceId,
-        body: { action, comment: values.comment?.trim() || null },
+        body: {
+          action,
+          comment: values.comment?.trim() || null,
+          attachmentIds: values.attachments?.length ? values.attachments.map((d) => d.id) : undefined,
+        },
       });
       fb.done(t('instance.actionDone'));
       setAction(null);
@@ -353,9 +398,66 @@ function RequesterActions({ detail, actions }: { detail: InstanceDetail; actions
           >
             <Input.TextArea rows={4} maxLength={4000} showCount />
           </Form.Item>
+          {action !== 'WITHDRAW' ? (
+            <Form.Item name="attachments" label={t('attachments.label')}>
+              <AttachmentInput instanceId={detail.instanceId} disabled={mutation.isPending} />
+            </Form.Item>
+          ) : null}
         </Form>
       </Modal>
     </>
+  );
+}
+
+// ------------------------------------------------------------------------------------------------ files + print
+
+/** One cited file: opens a 15-minute link once its scan is clean (CONFIDENTIAL: every download is audited). */
+function AttachmentLink({ instanceId, documentId, document }: { instanceId: UUID; documentId: UUID; document?: DocumentView }) {
+  const { t } = useTranslation('core-workflow');
+  const fb = useFeedback();
+  const link = useAttachmentLink(instanceId);
+  const fileName = document?.versions.at(-1)?.fileName ?? document?.title ?? documentId.slice(0, 8);
+  const ready = !!document && document.currentVersionNo > 0;
+  const open = async () => {
+    try {
+      const l = await link.mutateAsync(documentId);
+      window.open(l.url, '_blank', 'noopener');
+    } catch (e) {
+      fb.failed(e);
+    }
+  };
+  return (
+    <Tooltip title={ready ? t('attachments.open') : t('attachments.notReady')}>
+      <Button size="small" type="link" style={{ padding: 0 }} disabled={!ready} loading={link.isPending} onClick={() => void open()}>
+        {fileName}
+      </Button>
+    </Tooltip>
+  );
+}
+
+/**
+ * Downloads the approval trail as PDF/A (BR-CORE-061): rendered by the backend in Vietnamese with the legal entity's
+ * letterhead; the print is audited.
+ */
+function PrintTrailButton({ instanceId }: { instanceId: UUID }) {
+  const { t } = useTranslation('core-workflow');
+  const fb = useFeedback();
+  const [busy, setBusy] = useState(false);
+  const print = async () => {
+    setBusy(true);
+    try {
+      const { blob, fileName } = await workflowApi.trailPdf(instanceId);
+      saveBlob(blob, fileName ?? `vet-phe-duyet-${instanceId.slice(0, 8)}.pdf`);
+    } catch (e) {
+      fb.failed(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Button icon={<PrinterOutlined />} loading={busy} onClick={() => void print()}>
+      {t('instance.printTrail')}
+    </Button>
   );
 }
 

@@ -43,9 +43,19 @@
     "reason": "Reason",
     "range": "Date range"
   },
-  "deviceStatus": { "ACTIVE": "Active", "INACTIVE": "Inactive", "RETIRED": "Retired" },
-  "layout": { "STANDARD": "YourHRM standard", "ZKTECO": "ZKTeco", "HIKVISION": "Hikvision" },
-  "connector": { "FILE_IMPORT": "File import" },
+  "deviceStatus": {
+    "ACTIVE": "Active",
+    "INACTIVE": "Inactive",
+    "RETIRED": "Retired"
+  },
+  "layout": {
+    "STANDARD": "YourHRM standard",
+    "ZKTECO": "ZKTeco",
+    "HIKVISION": "Hikvision"
+  },
+  "connector": {
+    "FILE_IMPORT": "File import"
+  },
   "mappings": {
     "title": "Employee enrolment IDs",
     "subtitle": "Map each time-clock enrolment ID to an employee for a validity period. Punches without a matching ID are quarantined.",
@@ -61,7 +71,12 @@
     "on": "Valid on",
     "empty": "No enrolment IDs yet."
   },
-  "source": { "MANUAL": "Manual", "IMPORT": "Import", "OPENING_LOAD": "Opening load" },
+  "source": {
+    "MANUAL": "Manual",
+    "IMPORT": "Import",
+    "OPENING_LOAD": "Opening load",
+    "APP": "Entered in the app"
+  },
   "quarantine": {
     "title": "Unmatched punches",
     "subtitle": "Punches that match no time clock or employee enrolment ID. Add the clock or ID and re-match, or ignore them with a reason.",
@@ -87,9 +102,13 @@
     "QUARANTINED_EXPIRED": "Enrolment ID expired",
     "QUARANTINED_UNKNOWN_DEVICE": "Unknown clock",
     "VALID": "Valid",
-    "IGNORED": "Ignored"
+    "IGNORED": "Ignored",
+    "VOIDED": "In a voided batch"
   },
-  "direction": { "IN": "In", "OUT": "Out" },
+  "direction": {
+    "IN": "In",
+    "OUT": "Out"
+  },
   "errors": {
     "device-code-taken": "The clock code is already used.",
     "terminal-code-taken": "The terminal code is already used by another clock.",
@@ -108,5 +127,30 @@
     "punch-resolved": "The punch was already resolved.",
     "name-required": "Enter a name.",
     "legal-entity-not-in-scope": "You have no access to this legal entity."
+  },
+  "imports": {
+    "title": "Punch import batches",
+    "subtitle": "Each batch is one Core import job of punch files. Void a wrong batch: its raw punches are kept as evidence but no longer count, and the affected days are recalculated.",
+    "empty": "No import batch in this date range.",
+    "jobFilter": "Import job ID",
+    "clearJob": "Show all batches",
+    "importJob": "Import job",
+    "receivedAt": "Imported at",
+    "dates": "Punch dates",
+    "punches": "Punches",
+    "valid": "Matched",
+    "quarantined": "Unmatched",
+    "ignored": "Ignored",
+    "employees": "Employees",
+    "state": "State",
+    "active": "Active",
+    "voided": "Voided",
+    "voidedAt": "Voided at {at}",
+    "void": "Void batch",
+    "voidTitle": "Void import batch",
+    "voidHelp": "The raw punches stay stored (they are evidence) but are excluded from processing; the days they touched are recalculated. A day in a closed attendance period blocks the void: reopen the period first. Voiding cannot be undone; re-import the corrected file instead.",
+    "voidSummary": "{punches} punches of {employees} employees, {from} – {to}",
+    "voidDone": "Batch voided; {count} employees are being recalculated.",
+    "rangeTooLong": "Choose at most {days} days."
   }
 }

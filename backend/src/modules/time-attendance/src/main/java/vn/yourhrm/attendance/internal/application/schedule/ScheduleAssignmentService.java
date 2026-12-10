@@ -81,6 +81,17 @@ public class ScheduleAssignmentService {
     public ScheduleAssignmentView assignManual(UUID employmentId, UUID assignmentKey, UUID patternId,
             LocalDate validFrom, LocalDate validTo) {
         requireEmployment(AttendancePermissions.SCHEDULE_ASSIGNMENT_UPDATE, employmentId);
+        return view(place(employmentId, assignmentKey, patternId, validFrom, validTo, "MANUAL"));
+    }
+
+    /**
+     * The effective-dated placement shared by the manual API and the Excel import (US-ATT-011, source IMPORT), without
+     * the caller's authorisation: the period must lie within the assignment line, the pattern must be active, an
+     * overlapping MANUAL / IMPORT row is refused ({@code schedule-assignment-overlap}) and overlapping RULE rows are
+     * cancelled, the rules then regenerating around the new row. Runs in the caller's T&amp;A transaction.
+     */
+    UUID place(UUID employmentId, UUID assignmentKey, UUID patternId, LocalDate validFrom, LocalDate validTo,
+            String source) {
         if (assignmentKey == null || patternId == null || validFrom == null) {
             throw invalid("schedule-assignment-incomplete", "The assignment line, pattern and start date are required");
         }
@@ -115,9 +126,9 @@ public class ScheduleAssignmentService {
             }
             store.cancelAssignment(a.id());
         }
-        UUID id = store.insertAssignment(employmentId, assignmentKey, patternId, null, validFrom, validTo, "MANUAL");
-        generator.regenerate(assignmentKey, store.activeRules(), "MANUAL", List.of(range));
-        return view(id);
+        UUID id = store.insertAssignment(employmentId, assignmentKey, patternId, null, validFrom, validTo, source);
+        generator.regenerate(assignmentKey, store.activeRules(), source, List.of(range));
+        return id;
     }
 
     /** Cancels a manual row; the rules regenerate the period. */

@@ -30,7 +30,7 @@ import {
 } from './api';
 import { useLabourChange, useLabourFluctuation, useStatutoryReports } from './queries';
 import { GenerateReportDrawer } from './GenerateReportDrawer';
-import { CountMap, IdentityNotice, periodLabel, ReportStatusTag, useLegalEntityChoice } from './shared';
+import { CountMap, IdentityNotice, periodLabel, ReportStatusTag, useLegalEntityChoice, useReportCodeLabels } from './shared';
 import './i18n';
 
 /**
@@ -188,6 +188,7 @@ function Register({ legalEntityId }: { legalEntityId: UUID }) {
 
 function LabourChangePreview({ legalEntityId }: { legalEntityId: UUID }) {
   const { t } = useTranslation('people-reports');
+  const codes = useReportCodeLabels();
   const [year, setYear] = useState<number>(dayjs().year());
   const [period, setPeriod] = useState<string>(dayjs().month() < 6 ? 'JUNE' : 'DECEMBER');
   const [applied, setApplied] = useState<{ year: number; period: string } | null>(null);
@@ -237,14 +238,14 @@ function LabourChangePreview({ legalEntityId }: { legalEntityId: UUID }) {
           <DescriptionList
             column={1}
             items={[
-              { label: t('statutory.preview.hiresByType'), value: <CountMap value={r.hiresByType} /> },
+              { label: t('statutory.preview.hiresByType'), value: <CountMap value={r.hiresByType} label={codes.hireType} /> },
               {
                 label: t('statutory.preview.terminationsByType'),
-                value: <CountMap value={r.terminationsByType} />,
+                value: <CountMap value={r.terminationsByType} label={codes.separationType} />,
               },
               {
                 label: t('statutory.preview.contractTypesEnd'),
-                value: <CountMap value={r.contractTypesEnd} />,
+                value: <CountMap value={r.contractTypesEnd} label={codes.contractType} />,
               },
               {
                 label: t('statutory.preview.qualificationsEnd'),
@@ -260,6 +261,7 @@ function LabourChangePreview({ legalEntityId }: { legalEntityId: UUID }) {
 
 function FluctuationPreview({ legalEntityId }: { legalEntityId: UUID }) {
   const { t } = useTranslation('people-reports');
+  const codes = useReportCodeLabels();
   const [month, setMonth] = useState<Dayjs | null>(dayjs().subtract(1, 'month'));
   const query = useLabourFluctuation(legalEntityId, month ? month.format('YYYY-MM') : undefined);
   const r = query.data;
@@ -295,7 +297,7 @@ function FluctuationPreview({ legalEntityId }: { legalEntityId: UUID }) {
             columns={[
               { title: t('common.employeeNo'), dataIndex: 'employeeNo' },
               { title: t('common.fullName'), dataIndex: 'fullName' },
-              { title: t('statutory.preview.movementType'), dataIndex: 'movementType' },
+              { title: t('statutory.preview.movementType'), dataIndex: 'movementType', render: (c: string) => codes.movementType(c) },
               {
                 title: t('statutory.preview.movementDate'),
                 dataIndex: 'movementDate',
@@ -317,9 +319,9 @@ function FluctuationPreview({ legalEntityId }: { legalEntityId: UUID }) {
                 render: (v: string | null) => (v ? <code>{v}</code> : '—'),
               },
               { title: t('statutory.preview.jobTitle'), dataIndex: 'jobTitle' },
-              { title: t('statutory.preview.contractType'), dataIndex: 'contractTypeCode' },
-              { title: t('statutory.preview.reason'), dataIndex: 'reasonCode' },
-              { title: t('statutory.preview.legalGround'), dataIndex: 'legalGroundCode' },
+              { title: t('statutory.preview.contractType'), dataIndex: 'contractTypeCode', render: (c: string | null) => (c ? codes.contractType(c) : '—') },
+              { title: t('statutory.preview.reason'), dataIndex: 'reasonCode', render: (c: string | null, m) => (c ? codes.movementReason(m.movementType, c) : '—') },
+              { title: t('statutory.preview.legalGround'), dataIndex: 'legalGroundCode', render: (c: string | null) => (c ? codes.legalGround(c) : '—') },
             ]}
           />
         </>

@@ -43,9 +43,19 @@
     "reason": "Lý do",
     "range": "Khoảng ngày"
   },
-  "deviceStatus": { "ACTIVE": "Đang dùng", "INACTIVE": "Tạm ngưng", "RETIRED": "Đã thanh lý" },
-  "layout": { "STANDARD": "Mẫu chuẩn YourHRM", "ZKTECO": "ZKTeco", "HIKVISION": "Hikvision" },
-  "connector": { "FILE_IMPORT": "Import file" },
+  "deviceStatus": {
+    "ACTIVE": "Đang dùng",
+    "INACTIVE": "Tạm ngưng",
+    "RETIRED": "Đã thanh lý"
+  },
+  "layout": {
+    "STANDARD": "Mẫu chuẩn YourHRM",
+    "ZKTECO": "ZKTeco",
+    "HIKVISION": "Hikvision"
+  },
+  "connector": {
+    "FILE_IMPORT": "Import file"
+  },
   "mappings": {
     "title": "Mã chấm công nhân viên",
     "subtitle": "Gán mã chấm công trên máy cho nhân viên theo thời gian hiệu lực. Lượt chấm không khớp mã sẽ vào danh sách chưa khớp.",
@@ -61,7 +71,12 @@
     "on": "Hiệu lực tại ngày",
     "empty": "Chưa có mã chấm công nào."
   },
-  "source": { "MANUAL": "Nhập tay", "IMPORT": "Import", "OPENING_LOAD": "Dữ liệu ban đầu" },
+  "source": {
+    "MANUAL": "Nhập tay",
+    "IMPORT": "Import",
+    "OPENING_LOAD": "Dữ liệu ban đầu",
+    "APP": "Nhập trên ứng dụng"
+  },
   "quarantine": {
     "title": "Dữ liệu chấm công chưa khớp",
     "subtitle": "Lượt chấm công không khớp máy hoặc mã chấm công của nhân viên. Bổ sung máy / mã rồi khớp lại, hoặc bỏ qua kèm lý do.",
@@ -87,9 +102,13 @@
     "QUARANTINED_EXPIRED": "Mã chấm công hết hiệu lực",
     "QUARANTINED_UNKNOWN_DEVICE": "Máy chưa đăng ký",
     "VALID": "Hợp lệ",
-    "IGNORED": "Đã bỏ qua"
+    "IGNORED": "Đã bỏ qua",
+    "VOIDED": "Thuộc lô import đã hủy"
   },
-  "direction": { "IN": "Vào", "OUT": "Ra" },
+  "direction": {
+    "IN": "Vào",
+    "OUT": "Ra"
+  },
   "errors": {
     "device-code-taken": "Mã máy đã được dùng.",
     "terminal-code-taken": "Mã thiết bị trong file đã được dùng cho máy khác.",
@@ -108,5 +127,30 @@
     "punch-resolved": "Lượt chấm công đã được xử lý.",
     "name-required": "Nhập tên.",
     "legal-entity-not-in-scope": "Bạn không có quyền với pháp nhân này."
+  },
+  "imports": {
+    "title": "Lô import chấm công",
+    "subtitle": "Mỗi lô là một lần import file chấm công qua Core. Hủy lô sai: dữ liệu gốc vẫn được lưu làm bằng chứng nhưng không còn được tính, các ngày liên quan được tính lại.",
+    "empty": "Không có lô import nào trong khoảng ngày này.",
+    "jobFilter": "Mã lần import",
+    "clearJob": "Xem tất cả các lô",
+    "importJob": "Lần import",
+    "receivedAt": "Thời điểm import",
+    "dates": "Ngày chấm công",
+    "punches": "Lượt chấm",
+    "valid": "Đã khớp",
+    "quarantined": "Chưa khớp",
+    "ignored": "Đã bỏ qua",
+    "employees": "Nhân viên",
+    "state": "Trạng thái",
+    "active": "Đang dùng",
+    "voided": "Đã hủy",
+    "voidedAt": "Hủy lúc {at}",
+    "void": "Hủy lô",
+    "voidTitle": "Hủy lô import chấm công",
+    "voidHelp": "Dữ liệu chấm công gốc vẫn được lưu (là bằng chứng) nhưng bị loại khỏi xử lý; các ngày liên quan được tính lại. Không hủy được nếu có ngày thuộc kỳ công đã chốt: hãy mở lại kỳ trước. Không hoàn tác được việc hủy; hãy import lại file đã sửa.",
+    "voidSummary": "{punches} lượt chấm của {employees} nhân viên, {from} – {to}",
+    "voidDone": "Đã hủy lô; đang tính lại công cho {count} nhân viên.",
+    "rangeTooLong": "Chọn tối đa {days} ngày."
   }
 }

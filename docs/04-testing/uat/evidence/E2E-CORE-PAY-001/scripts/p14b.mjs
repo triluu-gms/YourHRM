@@ -1,0 +1,20 @@
+import { open, step, shot, go, text, close, scan, pick, fi, log } from './lib.mjs';
+const { page } = await open('admin');
+step('E2E-37', 'bank file: payer account options');
+await go(page, '/payroll/bank-files');
+const s = page.locator('main .ant-select').first(); await s.click(); await page.waitForTimeout(800);
+await page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option').filter({ hasText: '202612' }).first().click(); await page.waitForTimeout(2500);
+await page.getByRole('button', { name: 'Tạo file' }).click(); await page.waitForTimeout(1500);
+const d = page.locator('.ant-modal-wrap:visible, .ant-drawer-open').last();
+await pick(page, d, 'Mẫu', null, 'VCB');
+await fi(d, 'Tài khoản chi').locator('.ant-select').click(); await page.waitForTimeout(2000);
+const dd = page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)');
+console.log('PAYER OPTS', (await dd.innerText().catch(() => 'none')).replace(/\n+/g, ' | '));
+await shot(page, 'E2E-37-payer-options');
+const o = dd.locator('.ant-select-item-option');
+if (await o.count()) { await o.first().click(); await page.waitForTimeout(500);
+  await d.getByRole('button', { name: 'Tạo' }).last().click(); await page.waitForTimeout(4000); await scan(page);
+  await shot(page, 'E2E-37');
+  console.log((await text(page)).replace(/\n+/g, ' | ').slice(800, 2200));
+}
+await close();

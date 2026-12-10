@@ -1,0 +1,901 @@
+[
+ {
+  "ts": "2026-12-05T01:36:36.713Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "i18n",
+  "keys": [
+   "dev.yourhrm.local"
+  ],
+  "url": "http://localhost:8081/core/legal-entities"
+ },
+ {
+  "ts": "2026-12-05T01:36:40.936Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "i18n",
+  "keys": [
+   "dev.yourhrm.local"
+  ],
+  "url": "http://localhost:8081/core/locations"
+ },
+ {
+  "ts": "2026-12-05T01:36:44.577Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "i18n",
+  "keys": [
+   "dev.yourhrm.local"
+  ],
+  "url": "http://localhost:8081/core/org-units"
+ },
+ {
+  "ts": "2026-12-05T01:36:48.720Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "i18n",
+  "keys": [
+   "dev.yourhrm.local"
+  ],
+  "url": "http://localhost:8081/core/job-titles"
+ },
+ {
+  "ts": "2026-12-05T01:36:53.342Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "i18n",
+  "keys": [
+   "dev.yourhrm.local"
+  ],
+  "url": "http://localhost:8081/core/grade-structures"
+ },
+ {
+  "ts": "2026-12-05T01:36:57.190Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "i18n",
+  "keys": [
+   "dev.yourhrm.local"
+  ],
+  "url": "http://localhost:8081/core/cost-centres"
+ },
+ {
+  "ts": "2026-12-05T01:37:01.851Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "i18n",
+  "keys": [
+   "dev.yourhrm.local"
+  ],
+  "url": "http://localhost:8081/core/employee-categories"
+ },
+ {
+  "ts": "2026-12-05T01:37:06.014Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "i18n",
+  "keys": [
+   "dev.yourhrm.local"
+  ],
+  "url": "http://localhost:8081/core/roles"
+ },
+ {
+  "ts": "2026-12-05T01:37:10.241Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "i18n",
+  "keys": [
+   "dev.yourhrm.local"
+  ],
+  "url": "http://localhost:8081/core/users"
+ },
+ {
+  "ts": "2026-12-05T01:37:14.370Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "i18n",
+  "keys": [
+   "dev.yourhrm.local"
+  ],
+  "url": "http://localhost:8081/core/workflow-definitions"
+ },
+ {
+  "ts": "2026-12-05T01:37:18.468Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "i18n",
+  "keys": [
+   "dev.yourhrm.local"
+  ],
+  "url": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T01:37:23.129Z",
+  "step": "SWEEP",
+  "role": "admin",
+  "type": "i18n",
+  "keys": [
+   "dev.yourhrm.local"
+  ],
+  "url": "http://localhost:8081/core/notifications"
+ },
+ {
+  "ts": "2026-12-05T01:42:53.384Z",
+  "step": "E2E-11b",
+  "role": "admin",
+  "type": "ui-error",
+  "alerts": [
+   "Cần nhập tên."
+  ],
+  "url": "http://localhost:8081/people/hires/new"
+ },
+ {
+  "ts": "2026-12-05T01:43:23.388Z",
+  "step": "E2E-11c",
+  "role": "admin",
+  "type": "note",
+  "msg": "employee category pick failed locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('main form, form.ant-"
+ },
+ {
+  "ts": "2026-12-05T01:52:45.759Z",
+  "step": "E2E-15",
+  "role": "admin",
+  "type": "script-error",
+  "msg": "locator.click: Timeout 30000ms exceeded."
+ },
+ {
+  "ts": "2026-12-05T01:57:29.628Z",
+  "step": "E2E-17c",
+  "role": "hr.admin",
+  "type": "ui-error",
+  "alerts": [
+   "Unexpected error"
+  ],
+  "url": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T02:00:27.980Z",
+  "step": "E2E-21b",
+  "role": "admin",
+  "type": "script-error",
+  "msg": "locator.click: Error: strict mode violation: locator('.ant-drawer-open').last().getByRole('button', { name: 'Điều chỉnh' }) resolved to 2 elements:"
+ },
+ {
+  "ts": "2026-12-05T02:01:10.544Z",
+  "step": "E2E-22a",
+  "role": "admin",
+  "type": "script-error",
+  "msg": "locator.click: Timeout 30000ms exceeded."
+ },
+ {
+  "ts": "2026-12-05T02:03:24.284Z",
+  "step": "E2E-21b",
+  "role": "admin",
+  "type": "script-error",
+  "msg": "locator.click: Timeout 30000ms exceeded."
+ },
+ {
+  "ts": "2026-12-05T02:05:43.889Z",
+  "step": "E2E-22b",
+  "role": "manager.it",
+  "type": "ui-error",
+  "alerts": [
+   "Unexpected error"
+  ],
+  "url": "http://localhost:8081/core/workflow/tasks"
+ },
+ {
+  "ts": "2026-12-05T02:12:50.212Z",
+  "step": "E2E-29",
+  "role": "admin",
+  "type": "note",
+  "msg": "period pick locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.ant-select-dropdown:"
+ },
+ {
+  "ts": "2026-12-05T02:12:53.500Z",
+  "step": "E2E-29",
+  "role": "admin",
+  "type": "ui-error",
+  "alerts": [
+   "Chọn kỳ lương."
+  ],
+  "url": "http://localhost:8081/payroll/runs"
+ },
+ {
+  "ts": "2026-12-05T02:18:40.728Z",
+  "step": "E2E-37",
+  "role": "admin",
+  "type": "note",
+  "msg": "template locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - w"
+ },
+ {
+  "ts": "2026-12-05T02:18:59.296Z",
+  "step": "E2E-37",
+  "role": "admin",
+  "type": "note",
+  "msg": "payer locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - wa"
+ },
+ {
+  "ts": "2026-12-05T02:19:03.034Z",
+  "step": "E2E-37",
+  "role": "admin",
+  "type": "ui-error",
+  "alerts": [
+   "Chọn mẫu"
+  ],
+  "url": "http://localhost:8081/payroll/bank-files"
+ },
+ {
+  "ts": "2026-12-05T02:20:02.015Z",
+  "step": "E2E-37",
+  "role": "admin",
+  "type": "note",
+  "msg": "payer locator.click: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - wa"
+ },
+ {
+  "ts": "2026-12-05T02:23:39.012Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "url": "/payroll/runs/01a243fa-83cb-7732-acbd-92e4d0db37a8",
+  "vietnameseChars": 213,
+  "sample": [
+   "TIỀN LƯƠNG",
+   "Cấu hình lương",
+   "Nhóm trả lương",
+   "Chế độ lương",
+   "Xử lý lương",
+   "Dữ liệu biến động",
+   "Bảng lương",
+   "Mô phỏng phiếu lương",
+   "Quyết toán nghỉ việc",
+   "Vận hành lương",
+   "Thuế và bảo hiểm",
+   "Chi trả và kế toán"
+  ]
+ },
+ {
+  "ts": "2026-12-05T02:23:44.353Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "url": "/payroll/payslips",
+  "vietnameseChars": 153,
+  "sample": [
+   "TIỀN LƯƠNG",
+   "Cấu hình lương",
+   "Nhóm trả lương",
+   "Chế độ lương",
+   "Xử lý lương",
+   "Vận hành lương",
+   "Thuế và bảo hiểm",
+   "Chi trả và kế toán",
+   "Phiếu lương",
+   "File chi lương",
+   "Mẫu file ngân hàng",
+   "Bút toán lương"
+  ]
+ },
+ {
+  "ts": "2026-12-05T02:23:48.812Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "url": "/people/hires/new",
+  "vietnameseChars": 96,
+  "sample": [
+   "NHÂN SỰ",
+   "Nhân sự",
+   "Danh sách nhân viên",
+   "Tiếp nhận nhân viên",
+   "Diễn biến lương",
+   "Nghỉ việc",
+   "Hợp đồng",
+   "Tuân thủ",
+   "Báo cáo nhân sự",
+   "Của tôi",
+   "Nhân sự",
+   "Chấm công"
+  ]
+ },
+ {
+  "ts": "2026-12-05T02:23:54.305Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "url": "/people/employees/01a243e3-04c1-76e9-b94f-9ece703e50e5",
+  "vietnameseChars": 287,
+  "sample": [
+   "NHÂN SỰ",
+   "Nhân sự",
+   "Danh sách nhân viên",
+   "Tiếp nhận nhân viên",
+   "Diễn biến lương",
+   "Nghỉ việc",
+   "Hợp đồng",
+   "Tuân thủ",
+   "Báo cáo nhân sự",
+   "Của tôi",
+   "Nhân sự",
+   "Chấm công"
+  ]
+ },
+ {
+  "ts": "2026-12-05T02:23:59.355Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "url": "/attendance/employee-timesheet",
+  "vietnameseChars": 90,
+  "sample": [
+   "CHẤM CÔNG",
+   "Thiết lập chấm công",
+   "Chấm công",
+   "Phân lịch làm việc",
+   "Nhân viên chưa có lịch",
+   "Mã chấm công nhân viên",
+   "Dữ liệu chấm công chưa khớp",
+   "Bảng công",
+   "Bảng công nhân viên",
+   "Làm thêm giờ",
+   "Chốt công",
+   "Báo cáo chấm công"
+  ]
+ },
+ {
+  "ts": "2026-12-05T02:24:04.700Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "url": "/attendance/periods/01a243d6-d343-711b-9a86-fc891d7ee9aa",
+  "vietnameseChars": 176,
+  "sample": [
+   "CHẤM CÔNG",
+   "Thiết lập chấm công",
+   "Chấm công",
+   "Làm thêm giờ",
+   "Chốt công",
+   "Kỳ chấm công",
+   "Import kết quả công",
+   "Báo cáo chấm công",
+   "Của tôi",
+   "Nhân sự",
+   "Chấm công",
+   "Tiền lương"
+  ]
+ },
+ {
+  "ts": "2026-12-05T02:24:09.719Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "url": "/attendance/attendance-results/01a243f6-0faa-7acf-8496-c4f2b5b7a304",
+  "vietnameseChars": 135,
+  "sample": [
+   "CHẤM CÔNG",
+   "Thiết lập chấm công",
+   "Chấm công",
+   "Làm thêm giờ",
+   "Chốt công",
+   "Báo cáo chấm công",
+   "Của tôi",
+   "Nhân sự",
+   "Chấm công",
+   "Tiền lương",
+   "Tổ chức",
+   "Hệ thống"
+  ]
+ },
+ {
+  "ts": "2026-12-05T02:24:14.148Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "url": "/core/workflow/tasks",
+  "vietnameseChars": 79,
+  "sample": [
+   "CỦA TÔI",
+   "Công việc của tôi",
+   "Việc của tôi",
+   "Yêu cầu của tôi",
+   "Hộp thư thông báo",
+   "Hồ sơ của tôi",
+   "Chấm công của tôi",
+   "Lương của tôi",
+   "Của tôi",
+   "Nhân sự",
+   "Chấm công",
+   "Tiền lương"
+  ]
+ },
+ {
+  "ts": "2026-12-05T02:24:18.581Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "url": "/payroll/legal-values",
+  "vietnameseChars": 68,
+  "sample": [
+   "TIỀN LƯƠNG",
+   "Cấu hình lương",
+   "Thành phần lương",
+   "Công thức",
+   "Bảng tra cứu",
+   "Giá trị pháp lý",
+   "Nhóm trả lương",
+   "Chế độ lương",
+   "Xử lý lương",
+   "Vận hành lương",
+   "Thuế và bảo hiểm",
+   "Chi trả và kế toán"
+  ]
+ },
+ {
+  "ts": "2026-12-05T02:24:23.524Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "url": "/payroll/gl-journals",
+  "vietnameseChars": 84,
+  "sample": [
+   "TIỀN LƯƠNG",
+   "Cấu hình lương",
+   "Nhóm trả lương",
+   "Chế độ lương",
+   "Xử lý lương",
+   "Vận hành lương",
+   "Thuế và bảo hiểm",
+   "Chi trả và kế toán",
+   "Phiếu lương",
+   "File chi lương",
+   "Mẫu file ngân hàng",
+   "Bút toán lương"
+  ]
+ },
+ {
+  "ts": "2026-12-05T02:25:37.792Z",
+  "step": "E2E-41b",
+  "role": "hr.viewer",
+  "type": "i18n",
+  "keys": [
+   "pay.bankfile.generate"
+  ],
+  "url": "http://localhost:8081/forbidden?permission=pay.bankfile.generate"
+ },
+ {
+  "ts": "2026-12-05T02:25:37.792Z",
+  "step": "E2E-41b",
+  "role": "hr.viewer",
+  "type": "ui-error",
+  "alerts": [
+   "403\nBạn không có quyền thực hiện thao tác này.\nCần quyền: pay.bankfile.generate\nTrang chủ"
+  ],
+  "url": "http://localhost:8081/forbidden?permission=pay.bankfile.generate"
+ },
+ {
+  "ts": "2026-12-05T02:26:13.543Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "url": "/payroll/runs/01a243fa-83cb-7732-acbd-92e4d0db37a8",
+  "vietnameseChars": 213,
+  "sample": [
+   "TIỀN LƯƠNG",
+   "Cấu hình lương",
+   "Nhóm trả lương",
+   "Chế độ lương",
+   "Xử lý lương",
+   "Dữ liệu biến động",
+   "Bảng lương",
+   "Mô phỏng phiếu lương",
+   "Quyết toán nghỉ việc",
+   "Vận hành lương",
+   "Thuế và bảo hiểm",
+   "Chi trả và kế toán"
+  ]
+ },
+ {
+  "ts": "2026-12-05T02:26:18.112Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "url": "/payroll/payslips",
+  "vietnameseChars": 153,
+  "sample": [
+   "TIỀN LƯƠNG",
+   "Cấu hình lương",
+   "Nhóm trả lương",
+   "Chế độ lương",
+   "Xử lý lương",
+   "Vận hành lương",
+   "Thuế và bảo hiểm",
+   "Chi trả và kế toán",
+   "Phiếu lương",
+   "File chi lương",
+   "Mẫu file ngân hàng",
+   "Bút toán lương"
+  ]
+ },
+ {
+  "ts": "2026-12-05T02:26:22.631Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "url": "/people/hires/new",
+  "vietnameseChars": 96,
+  "sample": [
+   "NHÂN SỰ",
+   "Nhân sự",
+   "Danh sách nhân viên",
+   "Tiếp nhận nhân viên",
+   "Diễn biến lương",
+   "Nghỉ việc",
+   "Hợp đồng",
+   "Tuân thủ",
+   "Báo cáo nhân sự",
+   "Của tôi",
+   "Nhân sự",
+   "Chấm công"
+  ]
+ },
+ {
+  "ts": "2026-12-05T02:26:28.336Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "url": "/people/employees/01a243e3-04c1-76e9-b94f-9ece703e50e5",
+  "vietnameseChars": 287,
+  "sample": [
+   "NHÂN SỰ",
+   "Nhân sự",
+   "Danh sách nhân viên",
+   "Tiếp nhận nhân viên",
+   "Diễn biến lương",
+   "Nghỉ việc",
+   "Hợp đồng",
+   "Tuân thủ",
+   "Báo cáo nhân sự",
+   "Của tôi",
+   "Nhân sự",
+   "Chấm công"
+  ]
+ },
+ {
+  "ts": "2026-12-05T02:26:33.413Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "url": "/attendance/employee-timesheet",
+  "vietnameseChars": 90,
+  "sample": [
+   "CHẤM CÔNG",
+   "Thiết lập chấm công",
+   "Chấm công",
+   "Phân lịch làm việc",
+   "Nhân viên chưa có lịch",
+   "Mã chấm công nhân viên",
+   "Dữ liệu chấm công chưa khớp",
+   "Bảng công",
+   "Bảng công nhân viên",
+   "Làm thêm giờ",
+   "Chốt công",
+   "Báo cáo chấm công"
+  ]
+ },
+ {
+  "ts": "2026-12-05T02:26:38.774Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "url": "/attendance/periods/01a243d6-d343-711b-9a86-fc891d7ee9aa",
+  "vietnameseChars": 176,
+  "sample": [
+   "CHẤM CÔNG",
+   "Thiết lập chấm công",
+   "Chấm công",
+   "Làm thêm giờ",
+   "Chốt công",
+   "Kỳ chấm công",
+   "Import kết quả công",
+   "Báo cáo chấm công",
+   "Của tôi",
+   "Nhân sự",
+   "Chấm công",
+   "Tiền lương"
+  ]
+ },
+ {
+  "ts": "2026-12-05T02:26:43.757Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "url": "/attendance/attendance-results/01a243f6-0faa-7acf-8496-c4f2b5b7a304",
+  "vietnameseChars": 135,
+  "sample": [
+   "CHẤM CÔNG",
+   "Thiết lập chấm công",
+   "Chấm công",
+   "Làm thêm giờ",
+   "Chốt công",
+   "Báo cáo chấm công",
+   "Của tôi",
+   "Nhân sự",
+   "Chấm công",
+   "Tiền lương",
+   "Tổ chức",
+   "Hệ thống"
+  ]
+ },
+ {
+  "ts": "2026-12-05T02:26:48.202Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "url": "/core/workflow/tasks",
+  "vietnameseChars": 79,
+  "sample": [
+   "CỦA TÔI",
+   "Công việc của tôi",
+   "Việc của tôi",
+   "Yêu cầu của tôi",
+   "Hộp thư thông báo",
+   "Hồ sơ của tôi",
+   "Chấm công của tôi",
+   "Lương của tôi",
+   "Của tôi",
+   "Nhân sự",
+   "Chấm công",
+   "Tiền lương"
+  ]
+ },
+ {
+  "ts": "2026-12-05T02:26:52.752Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "url": "/payroll/legal-values",
+  "vietnameseChars": 68,
+  "sample": [
+   "TIỀN LƯƠNG",
+   "Cấu hình lương",
+   "Thành phần lương",
+   "Công thức",
+   "Bảng tra cứu",
+   "Giá trị pháp lý",
+   "Nhóm trả lương",
+   "Chế độ lương",
+   "Xử lý lương",
+   "Vận hành lương",
+   "Thuế và bảo hiểm",
+   "Chi trả và kế toán"
+  ]
+ },
+ {
+  "ts": "2026-12-05T02:26:57.720Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "url": "/payroll/gl-journals",
+  "vietnameseChars": 84,
+  "sample": [
+   "TIỀN LƯƠNG",
+   "Cấu hình lương",
+   "Nhóm trả lương",
+   "Chế độ lương",
+   "Xử lý lương",
+   "Vận hành lương",
+   "Thuế và bảo hiểm",
+   "Chi trả và kế toán",
+   "Phiếu lương",
+   "File chi lương",
+   "Mẫu file ngân hàng",
+   "Bút toán lương"
+  ]
+ },
+ {
+  "ts": "2026-12-05T02:27:36.105Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "name": "runs-list",
+  "url": "http://localhost:8081/payroll/runs",
+  "viLines": [],
+  "count": 0
+ },
+ {
+  "ts": "2026-12-05T02:27:38.885Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "name": "run-detail",
+  "url": "http://localhost:8081/payroll/runs/01a243fa-83cb-7732-acbd-92e4d0db37a8",
+  "viLines": [
+   "Pay group\tHQ_MONTHLY – Lương tháng - Trụ sở Hà Nội\tMonth\t12/2026\tRun type\tRegular",
+   "Trần Văn Hùng\tGROSS\t8.556.087\t7.826.087\t4.725.000\t0\t0\t3.831.087\t19.131.087\tWarning",
+   "Lê Thị Mai\tGROSS\t7.686.522\t6.956.522\t4.200.000\t0\t0\t3.486.522\t17.086.522\tWarning",
+   "Phạm Thị Thu\tGROSS\t5.599.565\t4.869.565\t2.940.000\t0\t0\t2.659.565\t12.179.565\tWarning",
+   "Phan Văn Đức\tGROSS\t6.816.957\t6.086.957\t3.675.000\t0\t0\t3.141.957\t15.041.957\tWarning",
+   "Cao Thị Ngọc\tGROSS\t4.903.913\t4.173.913\t2.520.000\t0\t0\t2.383.913\t10.543.913\tWarning",
+   "Nguyễn Văn An\tGROSS\t4.121.304\t3.391.304\t2.310.000\t0\t0\t1.811.304\t9.291.304\tWarning",
+   "Hoàng Thị Bình\tGROSS\t3.512.609\t2.782.609\t1.680.000\t0\t0\t1.832.609\t7.272.609\tWarning",
+   "Vũ Thị Hạnh\tGROSS\t3.860.435\t3.130.435\t1.890.000\t0\t0\t1.970.435\t8.090.435\tWarning",
+   "Bùi Văn Long\tGROSS\t3.164.783\t2.434.783\t1.470.000\t0\t0\t1.694.783\t6.454.783\tWarning",
+   "Ngô Thị Lan\tGROSS\t730.000\t0\t682.500\t0\t0\t47.500\t2.257.500\tWarning",
+   "Mai Văn Kiên\tGROSS\t3.686.522\t2.956.522\t1.785.000\t0\t0\t1.901.522\t7.681.522\tWarning",
+   "Kiều Thị Nga\tGROSS\t2.947.391\t2.217.391\t1.575.000\t0\t0\t1.372.391\t6.472.391\tWarning",
+   "Đỗ Minh Quân\tGROSS\t2.503.913\t1.773.913\t1.680.000\t0\t0\t823.913\t6.263.913\tWarning",
+   "Lê Kiểm Thử 050839\tGROSS\t7.632.173\t6.239.130\t3.150.000\t0\t0\t4.482.173\t14.682.173\tWarning"
+  ],
+  "count": 15
+ },
+ {
+  "ts": "2026-12-05T02:27:41.713Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "name": "run-line-drawer",
+  "url": "http://localhost:8081/payroll/runs/01a243fa-83cb-7732-acbd-92e4d0db37a8",
+  "viLines": [
+   "Pay group\tHQ_MONTHLY – Lương tháng - Trụ sở Hà Nội\tMonth\t12/2026\tRun type\tRegular",
+   "Trần Văn Hùng\tGROSS\t8.556.087\t7.826.087\t4.725.000\t0\t0\t3.831.087\t19.131.087\tWarning",
+   "Lê Thị Mai\tGROSS\t7.686.522\t6.956.522\t4.200.000\t0\t0\t3.486.522\t17.086.522\tWarning",
+   "Phạm Thị Thu\tGROSS\t5.599.565\t4.869.565\t2.940.000\t0\t0\t2.659.565\t12.179.565\tWarning",
+   "Phan Văn Đức\tGROSS\t6.816.957\t6.086.957\t3.675.000\t0\t0\t3.141.957\t15.041.957\tWarning",
+   "Cao Thị Ngọc\tGROSS\t4.903.913\t4.173.913\t2.520.000\t0\t0\t2.383.913\t10.543.913\tWarning",
+   "Nguyễn Văn An\tGROSS\t4.121.304\t3.391.304\t2.310.000\t0\t0\t1.811.304\t9.291.304\tWarning",
+   "Hoàng Thị Bình\tGROSS\t3.512.609\t2.782.609\t1.680.000\t0\t0\t1.832.609\t7.272.609\tWarning",
+   "Vũ Thị Hạnh\tGROSS\t3.860.435\t3.130.435\t1.890.000\t0\t0\t1.970.435\t8.090.435\tWarning",
+   "Bùi Văn Long\tGROSS\t3.164.783\t2.434.783\t1.470.000\t0\t0\t1.694.783\t6.454.783\tWarning",
+   "Ngô Thị Lan\tGROSS\t730.000\t0\t682.500\t0\t0\t47.500\t2.257.500\tWarning",
+   "Mai Văn Kiên\tGROSS\t3.686.522\t2.956.522\t1.785.000\t0\t0\t1.901.522\t7.681.522\tWarning",
+   "Kiều Thị Nga\tGROSS\t2.947.391\t2.217.391\t1.575.000\t0\t0\t1.372.391\t6.472.391\tWarning",
+   "Đỗ Minh Quân\tGROSS\t2.503.913\t1.773.913\t1.680.000\t0\t0\t823.913\t6.263.913\tWarning",
+   "Lê Kiểm Thử 050839\tGROSS\t7.632.173\t6.239.130\t3.150.000\t0\t0\t4.482.173\t14.682.173\tWarning"
+  ],
+  "count": 15
+ },
+ {
+  "ts": "2026-12-05T02:27:44.598Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "name": "run-exceptions",
+  "url": "http://localhost:8081/payroll/runs/01a243fa-83cb-7732-acbd-92e4d0db37a8",
+  "viLines": [
+   "Pay group\tHQ_MONTHLY – Lương tháng - Trụ sở Hà Nội\tMonth\t12/2026\tRun type\tRegular",
+   "WARN\tNV00001\tTrần Văn Hùng\tVARIANCE_ABOVE_THRESHOLD\tThe net pay differs by 91.20% from the last approved regular run",
+   "WARN\tNV00001\tTrần Văn Hùng\tBANK_MISSING\tNo bank account is known for the employee",
+   "WARN\tNV00002\tLê Thị Mai\tVARIANCE_ABOVE_THRESHOLD\tThe net pay differs by 90.97% from the last approved regular run",
+   "WARN\tNV00002\tLê Thị Mai\tBANK_MISSING\tNo bank account is known for the employee",
+   "WARN\tNV00003\tPhạm Thị Thu\tVARIANCE_ABOVE_THRESHOLD\tThe net pay differs by 90.20% from the last approved regular run",
+   "WARN\tNV00003\tPhạm Thị Thu\tBANK_MISSING\tNo bank account is known for the employee",
+   "WARN\tNV00004\tPhan Văn Đức\tVARIANCE_ABOVE_THRESHOLD\tThe net pay differs by 90.98% from the last approved regular run",
+   "WARN\tNV00004\tPhan Văn Đức\tBANK_MISSING\tNo bank account is known for the employee",
+   "WARN\tNV00005\tCao Thị Ngọc\tVARIANCE_ABOVE_THRESHOLD\tThe net pay differs by 89.12% from the last approved regular run",
+   "WARN\tNV00005\tCao Thị Ngọc\tBANK_MISSING\tNo bank account is known for the employee",
+   "WARN\tNV00006\tNguyễn Văn An\tVARIANCE_ABOVE_THRESHOLD\tThe net pay differs by 93.12% from the last approved regular run",
+   "WARN\tNV00006\tNguyễn Văn An\tBANK_MISSING\tNo bank account is known for the employee",
+   "WARN\tNV00010\tHoàng Thị Bình\tVARIANCE_ABOVE_THRESHOLD\tThe net pay differs by 87.82% from the last approved regular run",
+   "WARN\tNV00010\tHoàng Thị Bình\tBANK_MISSING\tNo bank account is known for the employee",
+   "WARN\tNV00011\tVũ Thị Hạnh\tVARIANCE_ABOVE_THRESHOLD\tThe net pay differs by 88.30% from the last approved regular run",
+   "WARN\tNV00011\tVũ Thị Hạnh\tBANK_MISSING\tNo bank account is known for the employee",
+   "WARN\tNV00012\tBùi Văn Long\tVARIANCE_ABOVE_THRESHOLD\tThe net pay differs by 87.64% from the last approved regular run",
+   "WARN\tNV00012\tBùi Văn Long\tBANK_MISSING\tNo bank account is known for the employee",
+   "WARN\tNV00013\tNgô Thị Lan\tVARIANCE_ABOVE_THRESHOLD\tThe net pay differs by 93.49% from the last approved regular run",
+   "WARN\tNV00013\tNgô Thị Lan\tBANK_MISSING\tNo bank account is known for the employee",
+   "WARN\tNV00014\tMai Văn Kiên\tVARIANCE_ABOVE_THRESHOLD\tThe net pay differs by 88.07% from the last approved regular run",
+   "WARN\tNV00014\tMai Văn Kiên\tBANK_MISSING\tNo bank account is known for the employee",
+   "WARN\tNV00016\tKiều Thị Nga\tVARIANCE_ABOVE_THRESHOLD\tThe net pay differs by 88.47% from the last approved regular run",
+   "WARN\tNV00016\tKiều Thị Nga\tBANK_MISSING\tNo bank account is known for the employee"
+  ],
+  "count": 29
+ },
+ {
+  "ts": "2026-12-05T02:27:48.262Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "name": "payslips",
+  "url": "http://localhost:8081/payroll/payslips",
+  "viLines": [
+   "Trần Văn Hùng\tScheduled\t05/01/2027 08:00\t\t—",
+   "Lê Thị Mai\tScheduled\t05/01/2027 08:00\t\t—",
+   "Phạm Thị Thu\tScheduled\t05/01/2027 08:00\t\t—",
+   "Phan Văn Đức\tScheduled\t05/01/2027 08:00\t\t—",
+   "Cao Thị Ngọc\tScheduled\t05/01/2027 08:00\t\t—",
+   "Nguyễn Văn An\tScheduled\t05/01/2027 08:00\t\t—",
+   "Hoàng Thị Bình\tScheduled\t05/01/2027 08:00\t\t—",
+   "Vũ Thị Hạnh\tScheduled\t05/01/2027 08:00\t\t—",
+   "Bùi Văn Long\tScheduled\t05/01/2027 08:00\t\t—",
+   "Ngô Thị Lan\tScheduled\t05/01/2027 08:00\t\t—",
+   "Mai Văn Kiên\tScheduled\t05/01/2027 08:00\t\t—",
+   "Kiều Thị Nga\tScheduled\t05/01/2027 08:00\t\t—",
+   "Đỗ Minh Quân\tScheduled\t05/01/2027 08:00\t\t—",
+   "Lê Kiểm Thử 050839\tScheduled\t05/01/2027 08:00\t\t—"
+  ],
+  "count": 14
+ },
+ {
+  "ts": "2026-12-05T02:27:51.122Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "name": "payslip-drawer",
+  "url": "http://localhost:8081/payroll/payslips",
+  "viLines": [
+   "Trần Văn Hùng\tScheduled\t05/01/2027 08:00\t\t—",
+   "Lê Thị Mai\tScheduled\t05/01/2027 08:00\t\t—",
+   "Phạm Thị Thu\tScheduled\t05/01/2027 08:00\t\t—",
+   "Phan Văn Đức\tScheduled\t05/01/2027 08:00\t\t—",
+   "Cao Thị Ngọc\tScheduled\t05/01/2027 08:00\t\t—",
+   "Nguyễn Văn An\tScheduled\t05/01/2027 08:00\t\t—",
+   "Hoàng Thị Bình\tScheduled\t05/01/2027 08:00\t\t—",
+   "Vũ Thị Hạnh\tScheduled\t05/01/2027 08:00\t\t—",
+   "Bùi Văn Long\tScheduled\t05/01/2027 08:00\t\t—",
+   "Ngô Thị Lan\tScheduled\t05/01/2027 08:00\t\t—",
+   "Mai Văn Kiên\tScheduled\t05/01/2027 08:00\t\t—",
+   "Kiều Thị Nga\tScheduled\t05/01/2027 08:00\t\t—",
+   "Đỗ Minh Quân\tScheduled\t05/01/2027 08:00\t\t—",
+   "Lê Kiểm Thử 050839\tScheduled\t05/01/2027 08:00\t\t—"
+  ],
+  "count": 14
+ },
+ {
+  "ts": "2026-12-05T02:27:56.086Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "name": "employees",
+  "url": "http://localhost:8081/people/employees",
+  "viLines": [
+   "NV00012\tBùi Văn Long\t••••1233\tHQ – YourHRM HQ\tDEV-SALES-DN – Da Nang Sales Team\tSALES_EXEC – Sales Executive\tActive\t01/11/2025",
+   "NV00005\tCao Thị Ngọc\t••••2310\tHQ – YourHRM HQ\tDEV-FIN – Finance Department\tACCOUNTANT – Accountant\tActive\t15/07/2025",
+   "NV00019\tCao Thị Ngọc\t••••2310\tMFG – YourHRM MFG\tMFG-QC – Quality Control\tQC_INSP – QC Inspector\tActive\t05/01/2026",
+   "NV00007\tĐặng Văn Tùng\t••••1455\tMFG – YourHRM MFG\tMFG-PRD – Production Workshop\tOPERATOR – Machine Operator\tActive\t01/08/2025",
+   "NV00017\tĐỗ Minh Quân\t••••0567\tHQ – YourHRM HQ\tDEV-IT-QA – QA Team\tQA_ENG – QA Engineer\tActive\t05/11/2026",
+   "NV00010\tHoàng Thị Bình\t••••4890\tHQ – YourHRM HQ\tDEV-SALES – Sales Department\tSALES_EXEC – Sales Executive\tActive\t15/09/2025",
+   "NV00018\tHồ Quang Minh\t••••0789\tHQ – YourHRM HQ\tDEV-IT-DEV – Software Development Team\tSWE – Software Engineer\tPre-hire\t04/12/2026",
+   "NV00016\tKiều Thị Nga\t••••0234\tHQ – YourHRM HQ\tDEV-HR – HR Department\tHR_SPEC – HR Specialist\tActive\t03/08/2026",
+   "NV00020\tLê Kiểm Thử 050839\t••••0839\tHQ – YourHRM HQ\tDEV-IT-QA – QA Team\tE2E_12050839_QA – E2E QA Engineer E2E-12050839\tActive\t01/12/2026",
+   "NV00002\tLê Thị Mai\t••••7733\tHQ – YourHRM HQ\tDEV-SALES – Sales Department\tDEPT_HEAD – Head of Department\tActive\t01/07/2025",
+   "NV00009\tLý Văn Hải\t••••0112\tMFG – YourHRM MFG\tMFG-PRD – Production Workshop\tWELDER – Welder\tActive\t01/09/2025",
+   "NV00014\tMai Văn Kiên\t••••1578\tHQ – YourHRM HQ\tDEV-IT-QA – QA Team\tQA_ENG – QA Engineer\tActive\t01/12/2025",
+   "NV00013\tNgô Thị Lan\t••••0456\tHQ – YourHRM HQ\tDEV-WH – Ba Vi Warehouse\tWAREHOUSE – Storekeeper\tSuspended\t01/12/2025",
+   "NV00006\tNguyễn Văn An\t••••2345\tHQ – YourHRM HQ\tDEV-IT-DEV – Software Development Team\tSWE – Software Engineer\tActive\t01/08/2025",
+   "NV00003\tPhạm Thị Thu\t••••1876\tHQ – YourHRM HQ\tDEV-HR – HR Department\tHR_SPEC – HR Specialist\tActive\t01/07/2025",
+   "NV00004\tPhan Văn Đức\t••••9244\tHQ – YourHRM HQ\tDEV-IT-QA – QA Team\tSWE – Software Engineer\tActive\t01/07/2025",
+   "NV00001\tTrần Văn Hùng\t••••4521\tHQ – YourHRM HQ\tDEV-IT – Technology Division\tDEPT_HEAD – Head of Department\tActive\t01/07/2025",
+   "NV00015\tTrịnh Thị Yến\t••••0811\tSGN – YourHRM SGN\tSGN-SALES – Southern Sales\tSALES_EXEC – Sales Executive\tActive\t05/01/2026",
+   "NV00011\tVũ Thị Hạnh\t••••0067\tHQ – YourHRM HQ\tDEV-FIN – Finance Department\tACCOUNTANT – Accountant\tActive\t01/10/2025"
+  ],
+  "count": 19
+ },
+ {
+  "ts": "2026-12-05T02:27:58.934Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "name": "profile",
+  "url": "http://localhost:8081/people/employees/01a243e3-04c1-76e9-b94f-9ece703e50e5",
+  "viLines": [
+   "Lê Kiểm Thử 050839",
+   "Org unit\tDEV-IT-QA – QA Team\tJob title\tE2E_12050839_QA – E2E QA Engineer E2E-12050839\tGrade\tG3 – Bậc 3 - Chuyên viên chính",
+   "Location\tHN-HO – Trụ sở Hà Nội\tManager\tTrần Văn Hùng\tHire date\t01/12/2026",
+   "Working regime\t—\tHire decision\t009/2026/QĐ-HQ\tHire approval\tAPPROVED",
+   "Occupational accident & disease (TNLĐ-BNN)\tParticipating\t01/12/2026 – open-ended\tEACH_EMPLOYER\t\t\tv1 · 05/12/2026 08:49"
+  ],
+  "count": 5
+ },
+ {
+  "ts": "2026-12-05T02:28:03.412Z",
+  "step": "E2E-40",
+  "role": "admin",
+  "type": "lang-check",
+  "name": "attendance-home",
+  "url": "http://localhost:8081/attendance/holiday-calendars",
+  "viLines": [
+   "Public holidays, Tết, substitute days and company days per legal entity / location"
+  ],
+  "count": 1
+ }
+]

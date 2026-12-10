@@ -30,7 +30,12 @@ public final class PersonEvents {
      *
      * @param changedFields  minimised field names, e.g. {@code family_name}, {@code tax_code}, {@code address.PERMANENT},
      *                       {@code tax_residency}, {@code vn_presence}
-     * @param nationalityCode the nationality in effect, sent when it changed (P1)
+     * @param nationalityCode the nationality in effect, sent when it changed (P1). A consumer applies it only when
+     *                       {@code changedFields} contains {@code nationality_code} (then null = cleared); for any
+     *                       other change it is null and means "unchanged". With {@code people.EmployeeHired}'s
+     *                       {@code nationalityCode} this is the nationality contract for T&A's foreign-worker
+     *                       holidays (Q12, ATT-005); the as-of value is also on
+     *                       {@code EmployeeDirectory.PersonSummary.nationalityCode}
      * @param taxResidency   when {@code tax_residency} changed: the approved status row
      * @param presencePeriod when {@code vn_presence} changed: the period
      * @param reason         PERSON_CREATED, PERSON_UPDATED, IDENTIFIERS_UPDATED, ADDRESS_CHANGED, TAX_RESIDENCY_APPROVED,

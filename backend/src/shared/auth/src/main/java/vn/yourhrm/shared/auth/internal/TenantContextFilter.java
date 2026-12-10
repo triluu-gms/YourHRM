@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,6 +23,7 @@ import vn.yourhrm.shared.auth.api.spi.UserAccountResolver.ResolvedUser;
 import vn.yourhrm.shared.common.tenancy.RequestOrigin;
 import vn.yourhrm.shared.common.tenancy.SupportSession;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
+import vn.yourhrm.shared.common.tenancy.TenantRealms;
 
 /**
  * Binds the {@link TenantContext} for an authenticated request (ADR-0003 decision 1-2, US-CORE-041).
@@ -32,6 +34,11 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
  * tenant user account through Core ({@link UserAccountResolver}); unknown or deactivated users get 403.
  * The rest of the filter chain and the handler run inside the {@link ScopedValue} binding, together with the
  * {@link RequestOrigin} of the request for the audit trail (BR-CORE-090: client address, user agent, correlation id).
+ *
+ * <p>Realm check (SP-8 decision c): a DEDICATED tenant signs in through its own Keycloak realm. A user token is accepted
+ * only when its issuer is the realm of the tenant it names ({@link TenantRealms}): the tenant's own realm for a
+ * dedicated tenant, never a dedicated realm ({@code yhrm-t-*}) for any other tenant. So a token minted by one tenant's
+ * realm can never act for another tenant, whatever its {@code tenant_id} claim says.
  */
 public class TenantContextFilter extends OncePerRequestFilter {
 
@@ -40,14 +47,26 @@ public class TenantContextFilter extends OncePerRequestFilter {
     /** Claims of a platform support operator token (BR-CORE-041). */
     public static final String OPERATOR_CLAIM = "operator_id";
     public static final String SUPPORT_GRANT_CLAIM = "support_grant_id";
+    /** Response header of every request of a support session (the client shows a persistent banner from it). */
+    public static final String SUPPORT_SESSION_HEADER = "X-Support-Session";
     private static final Pattern SAFE_REQUEST_ID = Pattern.compile("^[A-Za-z0-9._-]{1,64}$");
     private static final int MAX_USER_AGENT = 512;
     private static final Logger log = LoggerFactory.getLogger(TenantContextFilter.class);
 
+    /** Realm-name prefix of a dedicated tenant (SP-8 decision c). */
+    public static final String DEDICATED_REALM_PREFIX = "yhrm-t-";
+
     private final UserAccountResolver userAccountResolver;
+    private final Supplier<TenantRealms> realms;
 
     public TenantContextFilter(UserAccountResolver userAccountResolver) {
+        this(userAccountResolver, () -> null);
+    }
+
+    /** {@code realms} may supply null (no SaaS module): then no tenant has a dedicated realm. */
+    public TenantContextFilter(UserAccountResolver userAccountResolver, Supplier<TenantRealms> realms) {
         this.userAccountResolver = userAccountResolver;
+        this.realms = realms;
     }
 
     @Override
@@ -67,6 +86,10 @@ public class TenantContextFilter extends OncePerRequestFilter {
         }
         if (jwt.hasClaim(OPERATOR_CLAIM) || jwt.hasClaim(SUPPORT_GRANT_CLAIM)) {
             supportSession(request, response, chain, jwt, tenantId.get());
+            return;
+        }
+        if (!issuedByTenantRealm(jwt, tenantId.get())) {
+            writeProblem(response, "wrong-realm", "The access token was not issued by the tenant's identity realm");
             return;
         }
         Optional<UUID> identityId = parseUuid(jwt.getSubject());
@@ -117,10 +140,13 @@ public class TenantContextFilter extends OncePerRequestFilter {
         Optional<UUID> grantId = parseUuid(jwt.getClaimAsString(SUPPORT_GRANT_CLAIM));
         String requestId = requestId(request);
         TenantContext ctx = new TenantContext(tenantId, null, jwt.getSubject(), requestId, null);
+        RequestOrigin origin = origin(request, requestId);
         try {
+            // the origin is bound already while the grant is checked, so the access is logged with the client address
             Optional<SupportSession> session = operatorId.isEmpty() || grantId.isEmpty() ? Optional.empty()
-                    : TenantContext.callWith(ctx, () -> userAccountResolver.resolveSupport(tenantId, operatorId.get(),
-                            grantId.get(), request.getMethod(), request.getRequestURI()));
+                    : TenantContext.callWith(ctx, () -> RequestOrigin.callWith(origin,
+                            () -> userAccountResolver.resolveSupport(tenantId, operatorId.get(), grantId.get(),
+                                    request.getMethod(), request.getRequestURI())));
             if (session.isEmpty()) {
                 writeProblem(response, "support-grant-invalid",
                         "No valid, tenant-approved support grant covers this operator access");
@@ -129,7 +155,11 @@ public class TenantContextFilter extends OncePerRequestFilter {
             MDC.put("tenant_id", tenantId.toString());
             MDC.put("request_id", requestId);
             response.setHeader("X-Request-Id", requestId);
-            RequestOrigin origin = origin(request, requestId);
+            // what the persistent support banner shows (US-SAAS-017): grant, mode, masking, end of the window
+            SupportSession s = session.get();
+            response.setHeader(SUPPORT_SESSION_HEADER, "grant=" + s.supportGrantId() + "; mode="
+                    + (s.readWrite() ? "READ_WRITE" : "READ") + "; masked=" + !s.includesSensitive() + "; expires="
+                    + s.validTo());
             TenantContext.callWith(ctx, () -> SupportSession.callWith(session.get(), () -> RequestOrigin.callWith(
                     origin, () -> {
                         chain.doFilter(request, response);
@@ -143,6 +173,33 @@ public class TenantContextFilter extends OncePerRequestFilter {
             MDC.remove("tenant_id");
             MDC.remove("request_id");
         }
+    }
+
+    /**
+     * True when the token's issuer is the realm the tenant signs in through: its dedicated realm when it has one,
+     * otherwise any realm that is not a dedicated one. A token without issuer (tests) counts as the shared realm.
+     */
+    boolean issuedByTenantRealm(Jwt jwt, UUID tenantId) {
+        String issuerRealm = realmOf(jwt.getClaimAsString("iss"));
+        TenantRealms r = realms.get();
+        Optional<String> dedicated = r == null ? Optional.empty() : r.dedicatedRealm(tenantId);
+        if (dedicated.isPresent()) {
+            return dedicated.get().equals(issuerRealm);
+        }
+        return issuerRealm == null || !issuerRealm.startsWith(DEDICATED_REALM_PREFIX);
+    }
+
+    /** {@code https://host/realms/<realm>} → {@code <realm>}; null when the issuer names no realm. */
+    static String realmOf(String issuer) {
+        if (issuer == null) {
+            return null;
+        }
+        int i = issuer.lastIndexOf("/realms/");
+        if (i < 0) {
+            return null;
+        }
+        String realm = issuer.substring(i + "/realms/".length());
+        return realm.endsWith("/") ? realm.substring(0, realm.length() - 1) : realm;
     }
 
     private static String requestId(HttpServletRequest request) {

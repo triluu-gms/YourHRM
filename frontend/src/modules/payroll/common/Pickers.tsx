@@ -3,14 +3,17 @@ import { Select, type SelectProps } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
+import { UnknownRef } from '@/shared/components';
 import { formatDate, localizedName } from '@/shared/format';
 import {
   legalEntityLabel,
   lookupApi,
+  useCostCentres,
   useEmployeeCategories,
   useGrades,
   useLegalEntities,
   useLocations,
+  useOrgUnits,
   usePayComponents,
   usePayFormulas,
   usePayGroupsLookup,
@@ -36,7 +39,7 @@ export function LegalEntityName({ id }: { id: UUID | null | undefined }) {
   const q = useLegalEntities();
   if (!id) return null;
   const le = q.data?.find((x) => x.id === id);
-  return <>{le ? legalEntityLabel(le, i18n.language) : id}</>;
+  return <>{le ? legalEntityLabel(le, i18n.language) : q.isPending ? null : <UnknownRef />}</>;
 }
 
 export function LocationSelect({ legalEntityId, ...props }: Base<UUID> & { legalEntityId?: UUID | null }) {
@@ -51,7 +54,7 @@ export function LocationName({ id }: { id: UUID | null | undefined }) {
   const q = useLocations();
   if (!id) return null;
   const l = q.data?.find((x) => x.id === id);
-  return <>{l ? (l.current?.name ? `${l.code} – ${l.current.name}` : l.code) : id}</>;
+  return <>{l ? (l.current?.name ? `${l.code} – ${l.current.name}` : l.code) : q.isPending ? null : <UnknownRef />}</>;
 }
 
 /** Value: the category `code` (pay-group rules match by code). */
@@ -131,7 +134,7 @@ export function FormulaSelect(props: Base<UUID>) {
   return <Select<UUID> {...common} loading={q.isLoading} options={options} {...props} />;
 }
 
-/** The display name of a user account (GET /core/users/{id}); falls back to the id when it cannot be read. */
+/** The display name of a user account (GET /core/users/{id}); a neutral text, never the id, when it cannot be read. */
 export function UserName({ id }: { id: UUID | null | undefined }) {
   const q = useQuery({
     queryKey: ['pay', 'lookup', 'user', id ?? ''],
@@ -142,7 +145,7 @@ export function UserName({ id }: { id: UUID | null | undefined }) {
   });
   if (!id) return null;
   const u = q.data;
-  return <>{u ? (u.displayName ? `${u.displayName} (${u.login})` : u.login) : id}</>;
+  return <>{u ? (u.displayName ? `${u.displayName} (${u.login})` : u.login) : q.isPending ? null : <UnknownRef />}</>;
 }
 
 export function GradeSelect(props: Base<UUID>) {
@@ -157,7 +160,7 @@ export function GradeName({ id }: { id: UUID | null | undefined }) {
   const q = useGrades();
   if (!id) return null;
   const g = q.data?.find((x) => x.id === id);
-  return <>{g ? `${g.code} – ${g.name}` : id}</>;
+  return <>{g ? `${g.code} – ${g.name}` : q.isPending ? null : <UnknownRef />}</>;
 }
 
 /** Pay components; `valueKind` picks the value: the id (default) or the code. */
@@ -188,3 +191,19 @@ export function PayPeriodSelect({ payGroupId, ...props }: Base<UUID> & { payGrou
   }));
   return <Select<UUID> {...common} disabled={!payGroupId} loading={q.isLoading} options={options} {...props} />;
 }
+
+/** "CODE – Name" of a Core org unit or cost centre by id; a neutral text, never the id, when unknown. */
+function NamedRef({ id, kind }: { id: UUID | null | undefined; kind: 'orgUnit' | 'costCentre' }) {
+  const { i18n } = useTranslation();
+  const ous = useOrgUnits();
+  const ccs = useCostCentres();
+  const q = kind === 'orgUnit' ? ous : ccs;
+  if (!id) return null;
+  const x = q.data?.find((v) => v.id === id);
+  if (!x) return q.isPending ? null : <UnknownRef />;
+  const name = x.name ?? localizedName(x, i18n.language);
+  return <>{name ? `${x.code} – ${name}` : x.code}</>;
+}
+
+export const OrgUnitName = ({ id }: { id: UUID | null | undefined }) => <NamedRef id={id} kind="orgUnit" />;
+export const CostCentreName = ({ id }: { id: UUID | null | undefined }) => <NamedRef id={id} kind="costCentre" />;

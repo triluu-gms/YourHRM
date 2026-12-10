@@ -41,7 +41,8 @@ public class LeaveTypeService {
     public record TypeInput(String code, String nameVi, String nameEn, String category, String paidBy, String minUnit,
             String countingBasis, Boolean tracksBalance, Boolean requiresSiClaimData, Boolean requiresAttachment,
             BigDecimal maxDaysPerRequest, BigDecimal maxDaysPerYear, Boolean countsAsService, String attendanceCode,
-            String payrollCategory, Map<String, Object> eligibility, String status, Integer version) {
+            String payrollCategory, Map<String, Object> eligibility, String status, Integer version,
+            Boolean essRequestable) {
     }
 
     public record PolicyInput(UUID leaveTypeId, String code, UUID legalEntityId, String employeeCategoryCode,
@@ -127,7 +128,7 @@ public class LeaveTypeService {
             }
             store.insertType(new TypeData(s.code(), s.nameVi(), s.nameEn(), s.category(), s.paidBy(), s.minUnit(),
                     s.basis(), s.tracksBalance(), s.siClaim(), s.attachment(), max, null, s.countsAsService(),
-                    s.attendanceCode(), s.payrollCategory(), s.eligibility(), true, s.status()));
+                    s.attendanceCode(), s.payrollCategory(), s.eligibility(), true, s.status(), true));
             created.add(s.code());
         }
         return new SeedResult(created, existing, warnings);
@@ -173,12 +174,18 @@ public class LeaveTypeService {
         }
         boolean tracks = in.tracksBalance() != null ? in.tracksBalance()
                 : cur != null ? cur.data().tracksBalance() : false;
+        // ATT-061 / Q5: a type without a balance (sick, maternity ...) is always requestable on ESS
+        boolean ess = in.essRequestable() != null ? in.essRequestable() : cur == null || cur.data().essRequestable();
+        if (!tracks && !ess) {
+            throw invalid("ess-requestable-required", "A leave type without a balance stays requestable on "
+                    + "self-service (sick, maternity ... leave is requested by the employee)");
+        }
         return new TypeData(code, nameVi, LeaveInputs.text(in.nameEn()), category, paidBy, unit, basis, tracks,
                 bool(in.requiresSiClaimData(), cur == null ? null : cur.data().requiresSiClaimData()),
                 bool(in.requiresAttachment(), cur == null ? null : cur.data().requiresAttachment()),
                 in.maxDaysPerRequest(), in.maxDaysPerYear(),
                 in.countsAsService() != null ? in.countsAsService() : cur == null || cur.data().countsAsService(),
-                code2, payroll, elig, cur != null && cur.data().statutory(), status);
+                code2, payroll, elig, cur != null && cur.data().statutory(), status, ess);
     }
 
     // ---------------------------------------------------------------------------------------------- policies

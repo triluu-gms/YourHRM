@@ -5,7 +5,11 @@
     "create": "Tạo lịch nghỉ lễ",
     "editTitle": "Sửa lịch {code}",
     "empty": "Chưa có lịch nghỉ lễ nào",
-    "tab": { "calendars": "Lịch nghỉ lễ", "byLegalEntity": "Theo pháp nhân", "templates": "Mẫu của hệ thống" },
+    "tab": {
+      "calendars": "Lịch nghỉ lễ",
+      "byLegalEntity": "Theo pháp nhân",
+      "templates": "Mẫu của hệ thống"
+    },
     "field": {
       "source": "Nguồn",
       "templateYear": "Năm đã đồng bộ mẫu",
@@ -15,7 +19,10 @@
       "year": "Năm",
       "country": "Quốc gia"
     },
-    "kind": { "TEMPLATE": "Sao chép từ mẫu của hệ thống", "CUSTOM": "Tự định nghĩa" },
+    "kind": {
+      "TEMPLATE": "Sao chép từ mẫu của hệ thống",
+      "CUSTOM": "Tự định nghĩa"
+    },
     "templateRequired": "Chọn mẫu lịch",
     "yearHint": "Ngày lễ của năm này được sao chép ngay khi tạo.",
     "codeHint": "Chữ in hoa, chữ số, dấu '-' hoặc '_'; không đổi được sau khi tạo.",
@@ -38,7 +45,10 @@
     "SWAP_OFF": "Hoán đổi – nghỉ",
     "SWAP_WORK": "Hoán đổi – làm bù"
   },
-  "eligibility": { "ALL": "Tất cả người lao động", "FOREIGNERS": "Người lao động nước ngoài" },
+  "eligibility": {
+    "ALL": "Tất cả người lao động",
+    "FOREIGNERS": "Người lao động nước ngoài"
+  },
   "date": {
     "tab": "Ngày nghỉ",
     "create": "Thêm ngày nghỉ",
@@ -83,7 +93,11 @@
     "applied": "{count, plural, =0 {Không có thay đổi nào được áp dụng} other {Đã áp dụng # thay đổi}}",
     "apply": "{count, plural, =0 {Áp dụng} other {Áp dụng # thay đổi}}",
     "reasonPlaceholder": "Lý do (không bắt buộc)",
-    "field": { "kind": "Khác biệt", "template": "Theo mẫu", "current": "Trong lịch" },
+    "field": {
+      "kind": "Khác biệt",
+      "template": "Theo mẫu",
+      "current": "Trong lịch"
+    },
     "kind": {
       "ADDED": "Mới trong mẫu",
       "CHANGED": "Đã thay đổi",
@@ -141,5 +155,31 @@
     "substitute-for-unknown": "Không có ngày lễ đang hiệu lực vào ngày được nghỉ bù.",
     "unknown-template-difference": "Khác biệt với mẫu đã thay đổi; tải lại danh sách rồi thử lại.",
     "version-required": "Thiếu phiên bản bản ghi; tải lại và thử lại."
+  },
+  "lunar": {
+    "tab": "Ngày lễ âm lịch (dự thảo)",
+    "notice": "Công cụ tính Tết Nguyên đán và Giỗ Tổ Hùng Vương (10/3 âm lịch) theo âm lịch Việt Nam (UTC+7). Kết quả là bản nháp, không phải lịch nghỉ đã được Chính phủ công bố: đối chiếu thông báo chính thức của năm (các ngày nghỉ Tết, ngày nghỉ bù) trước khi áp dụng [verify-legal].",
+    "year": "Năm cần tính",
+    "tetDaysBefore": "Số ngày nghỉ trước mùng 1 Tết",
+    "generate": "Tạo bản nháp",
+    "generated": "Đã tạo bản nháp năm {year}.",
+    "empty": "Chưa có bản nháp ngày lễ âm lịch.",
+    "draftTitle": "Ngày lễ âm lịch {year}",
+    "decidedAt": "Quyết định lúc {at}",
+    "inCalendar": "Trong lịch",
+    "existing": "Đã có (bỏ qua)",
+    "new": "Sẽ thêm",
+    "note": "Ghi chú khi duyệt (không bắt buộc)",
+    "apply": "{count, plural, =0 {Áp dụng} other {Áp dụng (thêm # ngày)}}",
+    "applyConfirm": "{count, plural, =0 {Đánh dấu đã áp dụng? Không thêm ngày nào.} other {Thêm # ngày nghỉ lễ vào lịch này?}}",
+    "applied": "{added, plural, =0 {Không thêm ngày nào} other {Đã thêm # ngày}}; {skipped, number} ngày đã có.",
+    "discard": "Bỏ bản nháp",
+    "discardConfirm": "Bỏ bản nháp này?",
+    "discarded": "Đã bỏ bản nháp.",
+    "status": {
+      "DRAFT": "Nháp",
+      "APPLIED": "Đã áp dụng",
+      "DISCARDED": "Đã bỏ"
+    }
   }
 }

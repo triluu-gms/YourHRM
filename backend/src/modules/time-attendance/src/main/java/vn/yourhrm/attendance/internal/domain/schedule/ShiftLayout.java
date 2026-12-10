@@ -35,6 +35,31 @@ public record ShiftLayout(LocalTime start, LocalTime end, List<Break> breaks) {
         return spanMinutes() - breaks.stream().filter(b -> !b.paid()).mapToInt(Break::durationMin).sum();
     }
 
+    /**
+     * Working minutes of the shift inside the window {@code [from, to)} (hourly leave, BR-ATT-061): the window's length
+     * minus the parts of unpaid fixed breaks in it, at most {@link #workingMinutes()} (flexible breaks have no place,
+     * so only that cap applies to them). Returns -1 when the window does not lie inside the shift.
+     */
+    public int workingMinutesWithin(LocalTime from, LocalTime to) {
+        int s = offset(from);
+        int e = offset(to);
+        if (e <= s) {
+            e += 1440;
+        }
+        if (s >= spanMinutes() || e > spanMinutes()) {
+            return -1;
+        }
+        int minutes = e - s;
+        for (Break b : breaks) {
+            if (!b.paid() && !b.flexible() && b.start() != null && b.end() != null && b.durationMin() > 0) {
+                int bs = offset(b.start());
+                int be = bs + b.durationMin();
+                minutes -= Math.max(0, Math.min(e, be) - Math.max(s, bs));
+            }
+        }
+        return Math.min(Math.max(minutes, 0), workingMinutes());
+    }
+
     /** Longest stretch of work without any break, in minutes (flexible breaks are not placed and not counted). */
     public int longestContinuousMinutes() {
         List<int[]> fixed = placedBreaks();

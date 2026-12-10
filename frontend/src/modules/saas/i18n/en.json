@@ -1,0 +1,46 @@
+{
+  "nav": {
+    "saas": {
+      "privacy": {
+        "group": "Personal data protection",
+        "dsr": "Data subject requests",
+        "inventory": "Personal data inventory",
+        "retention": "Retention register",
+        "consents": "Consents",
+        "dpia": "Impact assessment (DPIA)",
+        "incidents": "Data breaches",
+        "securityGroup": "Sign-in security",
+        "policy": "Sign-in policy",
+        "users": "User sessions and MFA",
+        "essActivation": "ESS activation",
+        "report": "Security report",
+        "supportGroup": "Support access",
+        "grants": "Support grants",
+        "accessLog": "Operator access log"
+      },
+      "files": {
+        "group": "Reports & files",
+        "reports": "Report catalogue",
+        "outputFiles": "Output file centre",
+        "statutoryTemplates": "Statutory templates"
+      },
+      "golive": {
+        "group": "Go-live",
+        "plans": "Go-live programme",
+        "ops": "Tenant operations",
+        "settings": "Tenant settings",
+        "mail": "E-mail sender",
+        "jobs": "Job monitor",
+        "tickets": "Support tickets",
+        "notices": "Releases & maintenance",
+        "toggles": "Feature toggles",
+        "provenance": "Legal parameter provenance"
+      },
+      "ess": {
+        "group": "Account and privacy",
+        "account": "Account and security",
+        "privacy": "My privacy"
+      }
+    }
+  }
+}

@@ -3,7 +3,8 @@ import { API, HttpResponse, mswHttp as http, problem, server } from '@/test/serv
 import { renderPage, screen, userEvent, waitFor, within } from '@/test/render';
 import { changeLanguage } from '@/shared/i18n';
 import type { BankAccountView, DependantView, FamilyMemberView, MyDocument, MyEmployment, MyProfile, SeparationView } from './api';
-import { MyProfilePage } from './MyProfilePage';
+import { meFixture } from '@/test/fixtures';
+import { MY_PRIVACY_PATH, MyProfilePage, PRIVACY_SELF_PERMISSION } from './MyProfilePage';
 import { MyFamilyPage } from './MyFamilyPage';
 import { MyBankAccountsPage } from './MyBankAccountsPage';
 import { MyDocumentsPage } from './MyDocumentsPage';
@@ -100,6 +101,28 @@ describe('MyProfilePage', () => {
       expect(screen.getByText('HD-001')).toBeInTheDocument();
     });
     expect(screen.getByText('Your employer does not show salary details here.')).toBeInTheDocument();
+    // without the SaaS self-service privacy permission there is no link to "My privacy"
+    expect(screen.queryByText('Privacy and my personal data')).not.toBeInTheDocument();
+  });
+
+  it('links to the SaaS "My privacy" page for consent and data-subject requests', async () => {
+    const me = {
+      ...meFixture,
+      permissions: [
+        ...meFixture.permissions,
+        { code: PRIVACY_SELF_PERMISSION, scopes: [{ scopeType: 'SELF' as const, scopeIds: [], includeSubtree: false, fieldMaskLevel: 'NONE' as const }] },
+      ],
+    };
+    server.use(
+      ...lookups,
+      http.get(`${API}/core/me`, () => HttpResponse.json(me)),
+      http.get(`${API}/people/me/profile`, () => HttpResponse.json(myProfile)),
+      http.get(`${API}/people/me/employments`, () => HttpResponse.json([])),
+    );
+    await changeLanguage('vi');
+    renderPage(<MyProfilePage />);
+    expect(await screen.findByText('Quyền riêng tư và dữ liệu cá nhân')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Mở trang Quyền riêng tư/ })).toHaveAttribute('href', MY_PRIVACY_PATH);
   });
 });
 

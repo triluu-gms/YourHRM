@@ -57,7 +57,7 @@ describe('GlMappingsPage', () => {
     await changeLanguage('en');
     const user = userEvent.setup();
     renderPage(<GlMappingsPage />);
-    expect(await screen.findByText('BASE_SALARY')).toBeInTheDocument();
+    expect(await screen.findByText('Base salary')).toBeInTheDocument();
     expect(screen.getByText('All legal entities')).toBeInTheDocument();
     expect(screen.getByText('Administration (642)')).toBeInTheDocument();
 
@@ -117,7 +117,7 @@ describe('GlMappingsPage', () => {
     server.use(...lookups, http.get(`${API}/core/me`, () => HttpResponse.json(meWith(P.GL_VIEW))), http.get(`${API}/payroll/gl-mappings`, () => HttpResponse.json([mapping])));
     await changeLanguage('en');
     renderPage(<GlMappingsPage />);
-    expect(await screen.findByText('BASE_SALARY')).toBeInTheDocument();
+    expect(await screen.findByText('Base salary')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /New mapping/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
   });

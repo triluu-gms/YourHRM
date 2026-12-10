@@ -45,7 +45,7 @@ public class TimesheetReports {
     static final int MAX_EXPORT_ROWS = 5000;
     private static final Set<String> EXCEPTION_TYPES = Set.of("LATE", "EARLY", "MISSING_PUNCH", "ABSENT");
     private static final Set<String> PUNCH_STATUSES = Set.of("PENDING", "VALID", "QUARANTINED", "QUARANTINED_UNMAPPED",
-            "QUARANTINED_EXPIRED", "QUARANTINED_UNKNOWN_DEVICE", "IGNORED");
+            "QUARANTINED_EXPIRED", "QUARANTINED_UNKNOWN_DEVICE", "IGNORED", "VOIDED");
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MM/yyyy");
 
     public record GridQuery(UUID legalEntityId, UUID orgUnitId, UUID periodId, LocalDate from, LocalDate to,

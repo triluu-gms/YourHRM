@@ -86,11 +86,15 @@ public class RunApprovalService {
     private final BusinessClock clock;
     private final vn.yourhrm.payroll.internal.infra.retro.RetroStore retro;
 
+    private final ObjectProvider<vn.yourhrm.shared.common.onboarding.GoLiveReadiness> goLive;
+
     RunApprovalService(RunStore store, RunService runs, RunHolds holds, RunSupport support, PayGroupStore groups,
             ProjectionStore projections, SiLedgerService si, AuthorizationService authz,
             ObjectProvider<WorkflowService> workflow, ObjectProvider<LegalEntityProfiles> profiles,
             RecoveryLedger recoveries, BusinessClock clock, vn.yourhrm.payroll.internal.infra.retro.RetroStore retro,
-            @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager) {
+            @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager,
+            ObjectProvider<vn.yourhrm.shared.common.onboarding.GoLiveReadiness> goLive) {
+        this.goLive = goLive;
         this.retro = retro;
         this.store = store;
         this.runs = runs;
@@ -130,6 +134,7 @@ public class RunApprovalService {
             gate(run);
             store.renewReleased(runId);
         });
+        goLiveGate(run);
         List<AttVersion> versions = tx.execute(s -> store.attVersions(runId, true));
         List<RunHolds.Granted> granted = holds.acquire(runId, versions == null ? List.of() : versions);
         RunRow submitted;
@@ -197,6 +202,16 @@ public class RunApprovalService {
                             .map(x -> x.code()).findFirst().orElse("employee-error"));
             throw ApiException.conflict("run-has-blocking-exceptions", "The exception report blocks the submit ("
                     + first + ")");
+        }
+    }
+
+    /** SaaS go-live gate (BR-SAAS-072/089, US-SAAS-063/066): a planned legal entity pays regularly once signed off. */
+    private void goLiveGate(RunRow r) {
+        var g = goLive.getIfAvailable();
+        if (g != null && RunTypes.REGULAR.equals(r.runType())) {
+            g.regularRunBlocker(r.legalEntityId(), r.periodMonth()).ifPresent(reason -> {
+                throw ApiException.conflict("go-live-blocked", reason);
+            });
         }
     }
 

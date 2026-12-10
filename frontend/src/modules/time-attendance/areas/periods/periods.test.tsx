@@ -217,6 +217,11 @@ describe('AttendanceResultPage', () => {
       { employmentId: EMP, segmentFrom: '2026-10-01', segmentTo: '2026-10-31', legalEntityId: LE, category: 'RETRO.UNPAID_DAYS', unit: 'DAYS', quantity: -1, precededByDayOt: false, retro: true, originalSegmentFrom: '2026-09-01', retroReason: 'RECALCULATION' },
     ];
     server.use(
+      http.get(`${API}/people/employees`, ({ request }) => {
+        const ids = new URL(request.url).searchParams.getAll('ids');
+        const items = ids.includes(EMP) ? [{ employmentId: EMP, employeeNo: 'NV0007', fullName: 'Phạm Thu' }] : [];
+        return HttpResponse.json({ items, total: items.length, page: 0, size: 200 });
+      }),
       ...lookups,
       http.get(`${API}/attendance/attendance-results/${RES}`, () => HttpResponse.json(result)),
       http.get(`${API}/attendance/attendance-results/${RES}/lines`, () => HttpResponse.json(lines)),
@@ -229,9 +234,9 @@ describe('AttendanceResultPage', () => {
     expect(screen.getByText('21,5')).toBeInTheDocument();
     expect(screen.getByText('RETRO.UNPAID_DAYS')).toBeInTheDocument();
     expect(screen.getByText('RECALCULATION')).toBeInTheDocument();
-    // FE-BUG-005: employee number and name, pay group code and name (a line without a label keeps a short id)
-    expect(screen.getByText('NV0007 – Phạm Thu')).toBeInTheDocument();
-    expect(screen.getByText(EMP.slice(-8))).toBeInTheDocument();
+    // FE-BUG-005: employee number and name, pay group code and name; a line without a label is looked up by id
+    await waitFor(() => expect(screen.getAllByText('NV0007 – Phạm Thu')).toHaveLength(2));
+    expect(screen.queryByText(new RegExp(EMP.slice(-8)))).not.toBeInTheDocument();
     expect(await screen.findByText('HQ_MONTHLY – HQ monthly')).toBeInTheDocument();
   });
 });
@@ -257,13 +262,20 @@ describe('ResultImportsPage', () => {
     expect(await screen.findByText('Imported results published')).toBeInTheDocument();
   });
 
-  it('refuses an invalid job id', async () => {
-    let changed = false;
+  it('picks an import from Core\'s list instead of typing its id', async () => {
+    let picked: string | undefined;
+    server.use(
+      http.get(`${API}/core/imports/jobs`, () =>
+        HttpResponse.json([{ id: JOB, status: 'STAGED', rowCount: 12, createdAt: '2026-11-03T02:15:00Z' }]),
+      ),
+    );
     await changeLanguage('en');
     const user = userEvent.setup();
-    renderPage(<ResultImportsPage onJobChange={() => (changed = true)} />);
-    await user.type(await screen.findByPlaceholderText('Import job id (UUID)'), 'abc{Enter}');
-    expect(await screen.findByText('Invalid import job id.')).toBeInTheDocument();
-    expect(changed).toBe(false);
+    renderPage(<ResultImportsPage onJobChange={(id) => (picked = id)} />);
+    await user.click(await screen.findByRole('combobox', { name: 'Import' }));
+    await user.click(await screen.findByText(/12 rows/));
+    expect(picked).toBe(JOB);
+    // the picker lists imports by time and size; the id is only its hidden value
+    expect(screen.getAllByText(/12 rows/).length).toBeGreaterThan(0);
   });
 });

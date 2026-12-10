@@ -19,6 +19,11 @@ public class RecordingDataSourceConfig {
     }
 
     @Bean
+    TestBusProbe busProbe() {
+        return new TestBusProbe();
+    }
+
+    @Bean
     TestTenantLimits tenantLimits() {
         return new TestTenantLimits();
     }

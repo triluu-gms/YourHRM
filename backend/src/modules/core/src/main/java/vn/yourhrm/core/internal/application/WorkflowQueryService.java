@@ -91,12 +91,12 @@ public class WorkflowQueryService {
         return jdbc.sql("""
                         select t.id, i.id, i.process_type_code, pt.name_vi, pt.name_en, t.step_no, t.step_key,
                                i.approver_chain_snapshot -> (t.step_no - 1) ->> 'nameVi', i.requester_user_id,
-                               coalesce(u.display_name, u.login), i.submitted_at, t.created_at, i.status,
+                               coalesce(u.display_name, u.login, i.external_requester), i.submitted_at, t.created_at, i.status,
                                i.request_summary::text
                           from core.workflow_task t
                           join core.workflow_instance i on i.tenant_id = t.tenant_id and i.id = t.workflow_instance_id
                           join core.process_type pt on pt.process_type_code = i.process_type_code
-                          join core.user_account u on u.tenant_id = i.tenant_id and u.id = i.requester_user_id
+                          left join core.user_account u on u.tenant_id = i.tenant_id and u.id = i.requester_user_id
                          where t.tenant_id = :t and t.assignee_user_id = :u and t.status = 'PENDING'
                            and (cast(:p as text) is null or i.process_type_code = :p)
                          order by t.created_at""")
@@ -141,16 +141,32 @@ public class WorkflowQueryService {
                 .list();
     }
 
+    /**
+     * The instance if the caller may see it: requester / subject, a task holder, or {@code core.workflow.view} in
+     * scope; otherwise 404 (its existence is not revealed). {@code contributor} additionally requires the requester or
+     * a task holder (those who may comment and attach files, BR-CORE-054), 403 for a viewer only.
+     */
+    Instance visible(UUID instanceId, boolean contributor) {
+        UUID user = user();
+        Instance inst = engine.load(instanceId, false);
+        boolean involved = inst.isRequester(user) || engine.isParticipant(tenant(), inst.id(), user);
+        if (!involved && !authz.can(CorePermissions.WORKFLOW_VIEW, target(inst))) {
+            throw ApiException.notFound("Workflow instance", instanceId);
+        }
+        if (contributor && !involved) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "not-a-participant",
+                    "Only the requester and the request's approvers may add files");
+        }
+        return inst;
+    }
+
     @Transactional(readOnly = true)
     public InstanceDetail detail(UUID instanceId) {
         UUID tenant = tenant();
         UUID user = user();
-        Instance inst = engine.load(instanceId, false);
+        Instance inst = visible(instanceId, false);
         boolean requester = inst.isRequester(user);
         boolean participant = engine.isParticipant(tenant, inst.id(), user);
-        if (!requester && !participant && !authz.can(CorePermissions.WORKFLOW_VIEW, target(inst))) {
-            throw ApiException.notFound("Workflow instance", instanceId);
-        }
         record Head(String outcome, Instant submittedAt, Instant completedAt, String summary) {
         }
         Head head = jdbc.sql("""
@@ -214,7 +230,8 @@ public class WorkflowQueryService {
         return detail(instanceId).trail();
     }
 
-    private List<TrailEntry> trail(UUID instanceId) {
+    /** The trail without the visibility check, for Core engines that checked it (or need it for a document). */
+    List<TrailEntry> trail(UUID instanceId) {
         return jdbc.sql("""
                         select l.occurred_at, l.action, l.actor_type, l.actor_user_id, coalesce(u.display_name, u.login),
                                l.on_behalf_of_user_id, t.step_no, l.from_status, l.to_status, l.comment,
@@ -272,9 +289,9 @@ public class WorkflowQueryService {
         return jdbc.sql("""
                         select i.id, i.process_type_code, i.status, i.submitted_at,
                                floor(extract(epoch from now() - i.submitted_at) / 3600)::bigint, i.requester_user_id,
-                               coalesce(u.display_name, u.login), c.status, c.last_error
+                               coalesce(u.display_name, u.login, i.external_requester), c.status, c.last_error
                           from core.workflow_instance i
-                          join core.user_account u on u.tenant_id = i.tenant_id and u.id = i.requester_user_id
+                          left join core.user_account u on u.tenant_id = i.tenant_id and u.id = i.requester_user_id
                           left join core.workflow_callback c on c.tenant_id = i.tenant_id and c.workflow_instance_id = i.id
                          where i.tenant_id = :t
                            and (cast(:s as text) is null or i.status = :s)

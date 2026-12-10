@@ -1,0 +1,172 @@
+package vn.yourhrm.saas.internal.web.identity;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import vn.yourhrm.saas.api.SaasPermissions;
+import vn.yourhrm.saas.internal.application.identity.EssActivationService;
+import vn.yourhrm.saas.internal.application.identity.EssActivationService.BatchResult;
+import vn.yourhrm.saas.internal.application.identity.EssActivationService.Item;
+import vn.yourhrm.saas.internal.application.identity.IdentityAccessService;
+import vn.yourhrm.saas.internal.application.identity.IdentityAccessService.MyIdentity;
+import vn.yourhrm.saas.internal.application.identity.IdentityAccessService.LogoutResult;
+import vn.yourhrm.saas.internal.application.identity.IdentityAccessService.PolicyView;
+import vn.yourhrm.saas.internal.application.identity.IdentityAccessService.TenantLogoutResult;
+import vn.yourhrm.saas.internal.application.identity.IdentitySyncService.Enforcement;
+import vn.yourhrm.saas.internal.application.identity.SecurityReportService;
+import vn.yourhrm.saas.internal.application.identity.SecurityReportService.Report;
+import vn.yourhrm.saas.internal.domain.identity.IdentityPolicy;
+import vn.yourhrm.shared.auth.api.PublicEndpoint;
+import vn.yourhrm.shared.auth.api.RequiresPermission;
+
+/**
+ * Identity and access as the tenant sees it (EP-SAAS-04, US-SAAS-022..029). Credentials, MFA and sessions stay in
+ * Keycloak (ADR-0005); these endpoints set the tenant's policy, drive Keycloak through the identity-provider SPI and
+ * report on it.
+ */
+@RestController
+@RequestMapping("/api/v1/saas/identity")
+class IdentityController {
+
+    record ActivationRequest(List<UUID> userAccountIds) {
+    }
+
+    private final IdentityAccessService access;
+    private final EssActivationService activations;
+    private final SecurityReportService reports;
+
+    IdentityController(IdentityAccessService access, EssActivationService activations, SecurityReportService reports) {
+        this.access = access;
+        this.activations = activations;
+        this.reports = reports;
+    }
+
+    // ------------------------------------------------------------------ policy (US-SAAS-022 / 024 / 025)
+
+    @GetMapping("/policy")
+    @RequiresPermission(value = SaasPermissions.IDENTITY_POLICY_VIEW, tenantWide = true)
+    public PolicyView policy() {
+        return access.policy();
+    }
+
+    /** Replaces the policy; {@code version} is the version read (0 while the tenant still runs on the defaults). */
+    @PutMapping("/policy")
+    @RequiresPermission(value = SaasPermissions.IDENTITY_POLICY_UPDATE, tenantWide = true)
+    public PolicyView updatePolicy(@RequestParam int version, @RequestBody IdentityPolicy policy) {
+        return access.update(policy, version);
+    }
+
+    @PostMapping("/policy/push")
+    @RequiresPermission(value = SaasPermissions.IDENTITY_POLICY_UPDATE, tenantWide = true)
+    public PolicyView pushPolicy() {
+        return access.push();
+    }
+
+    // ------------------------------------------------------------------ sessions (US-SAAS-025)
+
+    @PostMapping("/users/{userAccountId}/logout")
+    @RequiresPermission(value = SaasPermissions.USER_SESSION_REVOKE, tenantWide = true)
+    public LogoutResult forceLogout(@PathVariable UUID userAccountId) {
+        return access.forceLogout(userAccountId);
+    }
+
+    @PostMapping("/sessions/logout-all")
+    @RequiresPermission(value = SaasPermissions.USER_SESSION_REVOKE, tenantWide = true)
+    public TenantLogoutResult forceLogoutTenant() {
+        return access.forceLogoutTenant();
+    }
+
+    @GetMapping("/me")
+    @PublicEndpoint(reason = "Every signed-in user sees the security state of their own account (US-SAAS-054)")
+    public MyIdentity me() {
+        return access.me();
+    }
+
+    @DeleteMapping("/me/sessions/{sessionId}")
+    @PublicEndpoint(reason = "Every signed-in user may end one of their own sessions (US-SAAS-025/054)")
+    public MyIdentity endMySession(@PathVariable String sessionId) {
+        return access.endMySession(sessionId);
+    }
+
+    @PostMapping("/me/logout-everywhere")
+    @PublicEndpoint(reason = "Every signed-in user may end their own sessions on every device (US-SAAS-025)")
+    public LogoutResult logoutEverywhere() {
+        return access.logoutEverywhere();
+    }
+
+    // ------------------------------------------------------------------ MFA (US-SAAS-023 / 024)
+
+    @PostMapping("/users/{userAccountId}/mfa/reset")
+    @RequiresPermission(value = SaasPermissions.USER_MFA_RESET, tenantWide = true)
+    public void resetMfa(@PathVariable UUID userAccountId) {
+        access.resetMfa(userAccountId);
+    }
+
+    @PostMapping("/mfa/enforce")
+    @RequiresPermission(value = SaasPermissions.USER_MFA_RESET, tenantWide = true)
+    public Enforcement enforceMfa() {
+        return access.enforceMfa();
+    }
+
+    // ------------------------------------------------------------------ ESS activation (US-SAAS-028)
+
+    @PostMapping("/ess-activations")
+    @RequiresPermission(value = SaasPermissions.ESS_ACTIVATION_EXECUTE, tenantWide = true)
+    public BatchResult activate(@RequestBody ActivationRequest request) {
+        return activations.activate(request.userAccountIds());
+    }
+
+    @PostMapping("/ess-activations/{userAccountId}/resend")
+    @RequiresPermission(value = SaasPermissions.ESS_ACTIVATION_EXECUTE, tenantWide = true)
+    public Item resend(@PathVariable UUID userAccountId) {
+        return activations.resend(userAccountId);
+    }
+
+    @GetMapping("/ess-activations")
+    @RequiresPermission(value = SaasPermissions.ESS_ACTIVATION_VIEW, tenantWide = true)
+    public List<Item> activations(@RequestParam(required = false) UUID batchId,
+            @RequestParam(required = false) String status) {
+        return activations.list(batchId, status);
+    }
+
+    /** Employees without e-mail: no ESS in Phase 1, they get a printed payslip (R3-05). */
+    @GetMapping("/ess-activations/without-email")
+    @RequiresPermission(value = SaasPermissions.ESS_ACTIVATION_VIEW, tenantWide = true)
+    public List<Item> withoutEmail() {
+        return activations.withoutEmail();
+    }
+
+    // ------------------------------------------------------------------ report (US-SAAS-029)
+
+    @GetMapping("/security-report")
+    @RequiresPermission(value = SaasPermissions.SECURITY_REPORT_VIEW, tenantWide = true)
+    public Report report(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
+        return reports.report(from, to);
+    }
+
+    @GetMapping("/security-report.csv")
+    @RequiresPermission(value = SaasPermissions.SECURITY_REPORT_EXPORT, tenantWide = true)
+    public ResponseEntity<byte[]> export(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"security-report.csv\"")
+                .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                .body(reports.csv(from, to).getBytes(StandardCharsets.UTF_8));
+    }
+}
