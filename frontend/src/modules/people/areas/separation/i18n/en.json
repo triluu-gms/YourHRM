@@ -84,7 +84,7 @@
     "cancelReason": "Cancellation reason",
     "evidenceTitle": "Document title",
     "file": "File",
-    "contractId": "Contract id",
+    "contractId": "Contract",
     "requestRef": "DSR request reference"
   },
   "days": "{count, plural, one {# day} other {# days}}",
@@ -183,7 +183,8 @@
   "contractExpiry": {
     "title": "Separate at contract expiry",
     "hint": "Opens a separation for a fixed-term contract ending without renewal.",
-    "created": "Separation opened for {name}"
+    "created": "Separation opened for {name}",
+    "contractRequired": "Choose the contract that ends"
   },
   "errors": {
     "separation-exists": "This employment already has a separation in progress.",

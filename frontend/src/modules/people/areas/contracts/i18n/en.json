@@ -279,5 +279,14 @@
     "FOREIGN_WORKER": "Foreign worker",
     "SOE_MANAGER": "State-owned enterprise manager",
     "UNION_OFFICER_TERM": "Trade union officer (term of office)"
+  },
+  "pickers": {
+    "appendixPlaceholder": "Search by appendix or contract number",
+    "noAppendices": "This employment has no appendix yet",
+    "expiringPlaceholder": "Search by employee or contract number",
+    "noExpiring": "No fixed-term contract ending within a year",
+    "endsOn": "ends {date}",
+    "daysLeft": "{days} days left",
+    "expiredDaysAgo": "expired {days} days ago"
   }
 }

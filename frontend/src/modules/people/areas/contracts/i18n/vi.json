@@ -279,5 +279,14 @@
     "FOREIGN_WORKER": "Người lao động nước ngoài",
     "SOE_MANAGER": "Người quản lý doanh nghiệp nhà nước",
     "UNION_OFFICER_TERM": "Cán bộ công đoàn (theo nhiệm kỳ)"
+  },
+  "pickers": {
+    "appendixPlaceholder": "Tìm theo số phụ lục hoặc số hợp đồng",
+    "noAppendices": "Quan hệ lao động này chưa có phụ lục",
+    "expiringPlaceholder": "Tìm theo mã nhân viên hoặc số hợp đồng",
+    "noExpiring": "Không có hợp đồng xác định thời hạn nào hết hạn trong vòng một năm",
+    "endsOn": "hết hạn {date}",
+    "daysLeft": "còn {days} ngày",
+    "expiredDaysAgo": "đã hết hạn {days} ngày"
   }
 }

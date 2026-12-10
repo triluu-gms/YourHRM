@@ -8,6 +8,7 @@ import { PermissionGate } from '@/shared/auth';
 import { DataTable, DescriptionList, FormDrawer, MoneyInput, ProblemAlert, useFeedback } from '@/shared/components';
 import { DATE_FORMAT, formatDate, formatMoney, formatValidity } from '@/shared/format';
 import { applyFieldErrors, toIsoDate, type ProfileTabProps } from '../../common';
+import { AppendixSelect } from '../contracts/pickers';
 import { PeoplePermissions as P } from '../../permissions';
 import {
   PAY_BASES,
@@ -326,7 +327,7 @@ function SalaryChangeDrawer({
             .filter((a) => a?.componentCode)
             .map((a) => ({ componentCode: a.componentCode.trim(), amount: a.amount, inSiSalary: !!a.inSiSalary })),
         },
-        contractAppendixId: v.contractAppendixId?.trim() || null,
+        contractAppendixId: v.contractAppendixId || null,
         bandOverrideReason: v.bandOverrideReason?.trim() || null,
         signatoryName: v.signatoryName?.trim() || null,
         signatoryTitle: v.signatoryTitle?.trim() || null,
@@ -437,7 +438,7 @@ function SalaryChangeDrawer({
         </Form.List>
 
         <Form.Item name="contractAppendixId" label={te('salary.contractAppendixId')}>
-          <Input style={{ fontFamily: 'monospace' }} />
+          <AppendixSelect employmentId={employmentId} />
         </Form.Item>
         <Form.Item name="bandOverrideReason" label={te('salary.bandOverrideReason')} rules={[{ max: 1000 }]}>
           <Input.TextArea rows={2} />

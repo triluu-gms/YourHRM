@@ -21,6 +21,7 @@ import {
 } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
 import type { AssignmentChangeResult, AssignmentView } from './api';
+import { AppendixSelect } from '../contracts/pickers';
 import { AssignmentFields, attributesFrom, toAttributes, type AttributesFormValues } from './AssignmentFields';
 import {
   useAssignmentHistory,
@@ -30,6 +31,8 @@ import {
   useCorrectAssignment,
   useRequestAssignmentChange,
 } from './queries';
+import { DocumentLink } from '../compliance/evidence';
+import { TransferConsentField } from './TransferConsentField';
 import './i18n';
 
 const NS = 'people-employment';
@@ -53,7 +56,7 @@ function useAssignmentLabels() {
   return { type, action, reason };
 }
 
-export function AssignmentsTab({ employmentId, profile }: ProfileTabProps) {
+export function AssignmentsTab({ employmentId, personId, profile }: ProfileTabProps) {
   const { t: te } = useTranslation(NS);
   const labels = useAssignmentLabels();
   const { t: tp } = useTranslation('people');
@@ -167,6 +170,7 @@ export function AssignmentsTab({ employmentId, profile }: ProfileTabProps) {
         open={changing}
         onClose={() => setChanging(false)}
         employmentId={employmentId}
+        personId={personId}
         legalEntityId={legalEntityId}
         base={primary}
         onDone={setLastResult}
@@ -261,6 +265,11 @@ function AssignmentDetailDrawer({ assignment: a, onClose }: { assignment: Assign
             { label: te('assignments.action'), value: labels.action(a.actionCode) },
             { label: te('assignments.reason'), value: labels.reason(a.reasonCode) },
             { label: te('assignments.decision'), value: a.decisionNo, hideEmpty: true },
+            {
+              label: te('assignments.consentDocumentId'),
+              value: a.consentDocumentId ? <DocumentLink documentId={a.consentDocumentId} /> : null,
+              hideEmpty: true,
+            },
             { label: te('assignments.known'), value: `${formatDateTime(a.knownFrom)}${a.knownTo ? ` – ${formatDateTime(a.knownTo)}` : ''}` },
             { label: te('assignments.correctionReason'), value: a.correctionReason, hideEmpty: true },
             { label: te('assignments.source'), value: a.source ? <RecordSource source={a.source} /> : null, hideEmpty: true },
@@ -279,8 +288,8 @@ interface ChangeValues {
   endDate?: Dayjs | null;
   attributes: AttributesFormValues;
   noticeDate?: Dayjs | null;
-  consentDocumentId?: string;
-  contractAppendixId?: string;
+  consentDocumentId?: string | null;
+  contractAppendixId?: string | null;
   signatoryName?: string;
   signatoryTitle?: string;
   comment?: string;
@@ -290,6 +299,7 @@ function ChangeAssignmentDrawer({
   open,
   onClose,
   employmentId,
+  personId,
   legalEntityId,
   base,
   onDone,
@@ -297,6 +307,7 @@ function ChangeAssignmentDrawer({
   open: boolean;
   onClose: () => void;
   employmentId: string;
+  personId?: string;
   legalEntityId: string;
   base: AssignmentView | null;
   onDone: (r: AssignmentChangeResult) => void;
@@ -333,8 +344,8 @@ function ChangeAssignmentDrawer({
         endDate: toIsoDate(v.endDate),
         attributes: toAttributes(v.attributes),
         noticeDate: toIsoDate(v.noticeDate),
-        consentDocumentId: v.consentDocumentId?.trim() || null,
-        contractAppendixId: v.contractAppendixId?.trim() || null,
+        consentDocumentId: v.consentDocumentId || null,
+        contractAppendixId: v.contractAppendixId || null,
         signatoryName: v.signatoryName?.trim() || null,
         signatoryTitle: v.signatoryTitle?.trim() || null,
         comment: v.comment?.trim() || null,
@@ -378,13 +389,13 @@ function ChangeAssignmentDrawer({
         </Space>
         <AssignmentFields legalEntityId={legalEntityId} employmentId={employmentId} />
         {temporary ? (
-          <Form.Item name="consentDocumentId" label={te('assignments.consentDocumentId')}>
-            <Input style={{ fontFamily: 'monospace' }} />
+          <Form.Item name="consentDocumentId" label={te('assignments.consentDocumentId')} extra={te('assignments.consentHint')}>
+            <TransferConsentField employmentId={employmentId} personId={personId} />
           </Form.Item>
         ) : null}
         {reason?.documentKind === 'APPENDIX' ? (
           <Form.Item name="contractAppendixId" label={te('assignments.contractAppendixId')}>
-            <Input style={{ fontFamily: 'monospace' }} />
+            <AppendixSelect employmentId={employmentId} />
           </Form.Item>
         ) : null}
         <Space wrap>

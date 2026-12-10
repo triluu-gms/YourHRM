@@ -99,6 +99,19 @@ class SchemaMigrationIT {
     }
 
     @Test
+    void hr_assignment_has_the_temporary_transfer_consent() {
+        JdbcTemplate db = admin(pg.getDatabaseName());
+        assertThat(db.queryForList("""
+                select attname from pg_attribute where attrelid = 'hr.assignment'::regclass and attnum > 0
+                   and not attisdropped and attname = 'consent_document_id'
+                """, String.class)).containsExactly("consent_document_id");
+        assertThat(db.queryForObject("""
+                select convalidated from pg_constraint
+                 where conrelid = 'hr.assignment'::regclass and conname = 'assignment_consent_type_ck'
+                """, Boolean.class)).isTrue();
+    }
+
+    @Test
     void a_database_loaded_from_ddl_by_psql_is_baselined_and_upgraded_to_the_same_catalog() throws Exception {
         admin(pg.getDatabaseName()).execute("drop database if exists " + LEGACY_DB);
         admin(pg.getDatabaseName()).execute("create database " + LEGACY_DB);
@@ -113,7 +126,8 @@ class SchemaMigrationIT {
         List<SchemaMigrator.Applied> applied = migrator(LEGACY_DB, true).migrate();
         assertThat(applied).allSatisfy(a -> assertThat(a.baselinedAt()).as(a.location()).isEqualTo("1"));
         assertThat(applied).filteredOn(a -> a.location().equals("hr"))
-                .singleElement().satisfies(a -> assertThat(a.migrationsExecuted()).isEqualTo(1));
+                // every hr migration after the baseline runs (their number grows; the catalog check below is exact)
+                .singleElement().satisfies(a -> assertThat(a.migrationsExecuted()).isPositive());
         JdbcTemplate legacyDb = admin(LEGACY_DB);
         for (SchemaMigrator.Location l : SchemaMigrator.LOCATIONS) {
             assertThat(legacyDb.queryForList("select type from " + l.history() + " where version = '1'", String.class))
