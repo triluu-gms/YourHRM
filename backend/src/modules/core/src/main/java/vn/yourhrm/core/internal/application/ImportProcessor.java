@@ -311,9 +311,11 @@ public class ImportProcessor {
         tx.executeWithoutResult(s -> setStatus(job.id(), "VALIDATING"));
         Definition d = type.definition();
         Set<String> seen = new HashSet<>();
+        Set<String> seenView = java.util.Collections.unmodifiableSet(seen); // a copy per row is quadratic
         Map<String, Integer> firstRowOfKey = new HashMap<>();
         Map<String, List<ImportLookups.Entry>> lookupCache = new HashMap<>();
         List<ImportRow> valid = new ArrayList<>();
+        boolean keepValid = "OPENING_BALANCE".equals(job.mode());
         int[] counts = {0, 0, 0}; // errors, warnings, processed
         int[] after = {0};
         while (true) {
@@ -335,7 +337,7 @@ public class ImportProcessor {
                             values);
                     if (messages.stream().noneMatch(m -> "ERROR".equals(m.severity()))) {
                         ImportContext ctx = new ImportContext(tenant, job.id(), d.code(), job.mode(),
-                                job.legalEntityId(), job.asOfDate(), Set.copyOf(seen));
+                                job.legalEntityId(), job.asOfDate(), seenView);
                         messages.addAll(type.validate(ctx, row));
                     }
                     String status = messages.stream().anyMatch(m -> "ERROR".equals(m.severity())) ? "ERROR"
@@ -346,7 +348,9 @@ public class ImportProcessor {
                         if ("WARNING".equals(status)) {
                             counts[1]++;
                         }
-                        valid.add(row);
+                        if (keepValid) {
+                            valid.add(row); // only the reconciliation needs them: keep a STANDARD job's memory flat
+                        }
                     }
                     if (businessKey != null) {
                         seen.add(businessKey);
@@ -439,6 +443,7 @@ public class ImportProcessor {
                 }
                 Map<String, List<ImportLookups.Entry>> lookupCache = new HashMap<>();
                 Set<String> seen = new HashSet<>();
+                Set<String> seenView = java.util.Collections.unmodifiableSet(seen); // a copy per row is quadratic
                 List<CommittedRow> done = new ArrayList<>();
                 int after = 0;
                 int chunkStart = 0;
@@ -459,7 +464,7 @@ public class ImportProcessor {
                         ImportRow row = new ImportRow(r.rowNo(), businessKey, r.raw().get(ImportWorkbooks.EXTERNAL_REF),
                                 values);
                         ImportContext ctx = new ImportContext(tenant, job.id(), d.code(), job.mode(),
-                                job.legalEntityId(), job.asOfDate(), Set.copyOf(seen));
+                                job.legalEntityId(), job.asOfDate(), seenView);
                         CommitResult result = type.commit(ctx, row);
                         jdbc.sql("""
                                 update core.import_row set status = 'COMMITTED', target_entity = :e, target_id = :tid,
