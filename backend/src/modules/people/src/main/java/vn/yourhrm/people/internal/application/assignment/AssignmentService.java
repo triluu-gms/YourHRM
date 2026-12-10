@@ -23,6 +23,7 @@ import vn.yourhrm.people.api.AssignmentEvents.TemporaryTransferChanged;
 import vn.yourhrm.people.api.AssignmentEvents.WageProtection;
 import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.internal.application.DecisionService;
+import vn.yourhrm.people.internal.application.person.WorkPermitGuard;
 import vn.yourhrm.people.internal.application.integration.HireApprovalGate;
 import vn.yourhrm.people.internal.application.EmployeeAccess;
 import vn.yourhrm.people.internal.application.employment.EmploymentClassificationService;
@@ -113,12 +114,15 @@ public class AssignmentService {
     private final HireApprovalGate hireGate;
     /** D3: the employee category / working regime in force on a version's start, carried by AssignmentChanged v2. */
     private final EmploymentClassificationService classifications;
+    /** BR-PPL-020: a foreign worker's assignment may not start or end beyond the work-permit validity. */
+    private final WorkPermitGuard permits;
 
     public AssignmentService(HrDb db, AssignmentStore store, ProcessedMarkers markers, EmploymentFacts employments,
             EmployeeAccess access, ChangeReasonCatalogue reasons, AssignmentReferences references,
             TemporaryTransferPolicy transfers, DecisionService decisions, WorkflowService workflow, HrOutbox outbox,
             RetroFlags retro, AuditLog audit, BusinessClock clock, HireApprovalGate hireGate,
-            EmploymentClassificationService classifications) {
+            EmploymentClassificationService classifications, WorkPermitGuard permits) {
+        this.permits = permits;
         this.classifications = classifications;
         this.hireGate = hireGate;
         this.db = db;
@@ -267,6 +271,9 @@ public class AssignmentService {
             }
             key = primary.assignmentKey();
         }
+        // US-PPL-011 (AC audit 2026-12-10): the guard existed but no flow called it. A temporary transfer must end,
+        // any other change must start, within the foreign worker's permit unless a renewal is recorded.
+        permits.requireCoverage(employmentId, req.endDate() != null ? req.endDate() : req.effectiveDate());
         UUID proposalId = Ids.newId();
         AssignmentRow proposal = newRow(proposalId, key, emp, reason.assignmentType(), resolved.attributes(),
                 reason.actionCode(), reason.code(), null, req.effectiveDate(), validTo, "APP",
