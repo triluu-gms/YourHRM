@@ -76,13 +76,19 @@ Kết luận:
 
 | BR | Tóm tắt | Trạng thái | Backend thiếu | Frontend thiếu | Ưu tiên |
 |---|---|---|---|---|---|
-| PPL-057 | Văn bản HĐLĐ song ngữ, người ký được ủy quyền | PARTIAL | Merge field thiếu nội dung bắt buộc theo BLLĐ Đ21: CCCD, địa chỉ, địa điểm làm việc, thời giờ làm việc, lương, phụ cấp, BHXH. `hr.contract` không có các cột này. Chưa có danh sách người ký được ủy quyền. | Form hợp đồng chưa có các điều khoản này | M |
-| PPL-130 | Quyết định có văn bản căn cứ pháp lý | PARTIAL | `hr.decision`, service và merge field đều chưa có trường căn cứ | Chi tiết quyết định chưa hiện căn cứ | M |
-| PPL-140 | Sổ quản lý lao động | PARTIAL | Excel in mã thô thay vì nhãn (giới tính, quốc tịch, loại HĐ, TRUE/FALSE) và UUID pháp nhân ở header. Cột "Hình thức trả lương" lấy GROSS/NET thay vì thời gian/sản phẩm/khoán. Chưa có diễn biến lương. | – | M |
-| PPL-035 | Tạm chuyển việc (Đ29), văn bản đồng ý | PARTIAL | `consentDocumentId` không lưu trên `hr.assignment` | Văn bản đồng ý nhập bằng ô UUID, không có upload hay picker | M |
-| PPL-151 | Consent theo mục đích | PARTIAL, chờ SaaS | Đang dùng stub `PersonConsentRegistry.NONE`, chặn ghi tôn giáo và đảng viên/đoàn viên | Màn ghi consent (thuộc SaaS) | M |
-| PPL-153 | DSR qua bộ điều phối SaaS | PARTIAL, chờ SaaS | Đã có handler export và anonymise; thiếu bộ điều phối và điểm vào ESS | Trang DSR trên ESS | M |
-| *Lỗi phụ* | PPL-141/142, 040/055/054 | – | Excel 141/142 in UUID pháp nhân ở header | Ô chọn phụ lục và hợp đồng hết hạn bắt dán UUID thô | – |
+| PPL-057 | Văn bản HĐLĐ song ngữ, người ký được ủy quyền | **Xong 2026-12-10** | Merge field thiếu nội dung bắt buộc theo BLLĐ Đ21: CCCD, địa chỉ, địa điểm làm việc, thời giờ làm việc, lương, phụ cấp, BHXH. `hr.contract` không có các cột này. Chưa có danh sách người ký được ủy quyền. | Form hợp đồng chưa có các điều khoản này | M |
+| PPL-130 | Quyết định có văn bản căn cứ pháp lý | **Xong 2026-12-10** | `hr.decision`, service và merge field đều chưa có trường căn cứ | Chi tiết quyết định chưa hiện căn cứ | M |
+| PPL-140 | Sổ quản lý lao động | **Xong 2026-12-10** | Excel in mã thô thay vì nhãn (giới tính, quốc tịch, loại HĐ, TRUE/FALSE) và UUID pháp nhân ở header. Cột "Hình thức trả lương" lấy GROSS/NET thay vì thời gian/sản phẩm/khoán. Chưa có diễn biến lương. | – | M |
+| PPL-035 | Tạm chuyển việc (Đ29), văn bản đồng ý | **Xong 2026-12-10** | `consentDocumentId` không lưu trên `hr.assignment` | Văn bản đồng ý nhập bằng ô UUID, không có upload hay picker | M |
+| PPL-151 | Consent theo mục đích | **Xong 2026-12-10** (dùng consent registry của SaaS) | Đang dùng stub `PersonConsentRegistry.NONE`, chặn ghi tôn giáo và đảng viên/đoàn viên | Màn ghi consent (thuộc SaaS) | M |
+| PPL-153 | DSR qua bộ điều phối SaaS | **Xong 2026-12-10** (trang "Quyền riêng tư" trên ESS) | Đã có handler export và anonymise; thiếu bộ điều phối và điểm vào ESS | Trang DSR trên ESS | M |
+| *Lỗi phụ* | PPL-141/142, 040/055/054 | **Xong 2026-12-10** | Excel 141/142 in UUID pháp nhân ở header | Ô chọn phụ lục và hợp đồng hết hạn bắt dán UUID thô | – |
+
+**Cập nhật 2026-12-10** (nhánh `core-people/phase1-gaps`):
+- Toàn bộ hạng mục trên đã làm xong. Q1 (lương thử việc, BR-PPL-051/PAY-022/024), Q2, Q10, Q12 được cài theo đề xuất mặc định ở §4 và **chờ PO xác nhận** ([decision-log](../decision-log.md) §16).
+- Q12 phía People: `people.EmployeeHired` v2 mang `nationalityCode`; `people.ContractChanged` v2 mang khoảng tạm hoãn (`suspendedFrom`, `suspendedUntil`). T&A chưa tiêu thụ (ATT-005/039).
+- Đối chiếu acceptance criteria của 93 story People Phase 1: 66 DONE, 25 PARTIAL, 0 MISSING, 2 thuộc module khác. Chi tiết, thiếu sót R1–R14 và câu hỏi cho PO ở [2026-12-10-people-ac-audit.md](2026-12-10-people-ac-audit.md).
+- Hai lỗi nghiêm trọng mà test cũ không bắt được, đã sửa: job hằng ngày của People chưa được lên lịch; vai trò hệ thống ESS và FORMER_EMPLOYEE thiếu quyền People.
 
 Kiểm lại các nhận định của đợt rà soát DB trước:
 - Bằng chứng người phụ thuộc **đã có**: qua `hr.hr_document`, và đăng ký bị chặn khi thiếu bằng chứng.
@@ -154,8 +160,8 @@ Ghi chú: có 221 kịch bản golden PASS (đọc từ báo cáo build), nhưng
 | 3 | Chốt SaaS tối thiểu hoặc phương án tạm: LPS chạy production, adapter email | X1, Q4 | |
 | 4 | Lên lịch các job còn thiếu (việc nhỏ) | X4 | |
 | 5 | Sửa 2 lỗi sai luật định của T&A: ngày lễ người nước ngoài, ngày tạm hoãn | ATT-005, ATT-039 | |
-| 6 | Chốt Q1/Q2, rồi làm migration `hr` cho điều khoản HĐLĐ và đồng bộ lương thử việc | PPL-057, PAY-022 | |
-| 7 | Văn bản luật định của People: căn cứ quyết định, nhãn trong sổ lao động và báo cáo | PPL-130/140/141/142 | |
+| 6 | Chốt Q1/Q2, rồi làm migration `hr` cho điều khoản HĐLĐ và đồng bộ lương thử việc | PPL-057, PAY-022 | **Xong 2026-12-10** theo đề xuất mặc định, chờ PO xác nhận (decision-log §16) |
+| 7 | Văn bản luật định của People: căn cứ quyết định, nhãn trong sổ lao động và báo cáo | PPL-130/140/141/142 | **Xong 2026-12-10** |
 | 8 | Các phần ESS còn thiếu của T&A | ATT-036/040/061 | |
 | 9 | Nạp dữ liệu master thật và lịch ngày lễ | X5 | |
 | 10 | Payroll: xuất Excel bảng lương, mẫu file ngân hàng của pilot, UAT vòng 3, chữ ký golden | PAY-075/110 | |
