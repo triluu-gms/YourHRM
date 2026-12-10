@@ -98,14 +98,14 @@ Kiểm lại các nhận định của đợt rà soát DB trước:
 
 | BR | Tóm tắt | Trạng thái | Backend thiếu | Frontend thiếu | Ưu tiên |
 |---|---|---|---|---|---|
-| ATT-005 | Ngày lễ của lao động nước ngoài (Đ112(2)) | **Đã sửa 2026-12-10** (nhánh `ta/devA-holidays-suspension`) | Projection `att.ext_hr_person` (EmployeeHired v2, PersonalDataChanged, backfill `EmployeeDirectory`); lịch dự kiến (xử lý ngày, số ngày nghỉ phép, loại ngày OT) dùng quốc tịch; `PeopleStatusFeedIT` | – | M |
-| ATT-039 | Đánh dấu ngày Not employed / Suspended | **Đã sửa 2026-12-10** (nhánh `ta/devA-holidays-suspension`) | Tiêu thụ `ContractChanged` v2 SUSPENDED/RESUMED → `att.ext_hr_contract_suspension`; ngày tạm hoãn = SUSPENDED (TH), xử lý lại (kỳ CLOSED giữ nguyên, kỳ LOCKED → retro), không tính hưởng phép [verify-legal]; NOT_EMPLOYED đã có sẵn; `PeopleStatusFeedIT`. Còn lại: phép đã tích lũy của tháng cũ không tự tính lại | – | M |
-| ATT-036 | Nhân viên gửi điều chỉnh chấm công | PARTIAL | – | ESS chưa có form gửi điều chỉnh; drawer admin không cho đính kèm tệp | M |
-| ATT-040 | Đăng ký OT có sự đồng ý | PARTIAL | – | ESS chưa cho tự đăng ký OT hay tự xác nhận đồng ý | M |
-| ATT-061 | Đơn nghỉ theo ngày, nửa ngày, giờ | PARTIAL | – | ESS chỉ cho chọn loại nghỉ có theo dõi số dư (không xin được nghỉ ốm, thai sản); chưa có đơn vị giờ; chưa đính kèm tệp | M |
-| ATT-002 | Pack ngày lễ VN (âm lịch) | PARTIAL | Cơ chế đã có nhưng **chưa có dữ liệu** 2026–2030; chưa có công cụ đổi âm sang dương lịch | – | M |
-| ATT-025 | Import chấm công / bảng công | PARTIAL | Chưa có ánh xạ cột do tenant định nghĩa (US-ATT-017); chưa hủy được lô import sai (US-ATT-020). UI phụ thuộc X2. | – | M |
-| ATT-015 | Gán lịch theo ngày hiệu lực | PARTIAL | Chưa có import Excel gán lịch hàng loạt (US-ATT-011) | – | S |
+| ATT-005 | Ngày lễ của lao động nước ngoài (Đ112(2)) | **Xong 2026-12-11** (đã gộp vào `core-people/phase1-gaps`) | Projection `att.ext_hr_person` (EmployeeHired v2, PersonalDataChanged, backfill `EmployeeDirectory`); lịch dự kiến (xử lý ngày, số ngày nghỉ phép, loại ngày OT) dùng quốc tịch; `PeopleStatusFeedIT` | – | M |
+| ATT-039 | Đánh dấu ngày Not employed / Suspended | **Xong 2026-12-11** (đã gộp vào `core-people/phase1-gaps`) | Tiêu thụ `ContractChanged` v2 SUSPENDED/RESUMED → `att.ext_hr_contract_suspension`; ngày tạm hoãn = SUSPENDED (TH), xử lý lại (kỳ CLOSED giữ nguyên, kỳ LOCKED → retro), không tính hưởng phép [verify-legal]; NOT_EMPLOYED đã có sẵn; `PeopleStatusFeedIT`. Còn lại: phép đã tích lũy của tháng cũ không tự tính lại | – | M |
+| ATT-036 | Nhân viên gửi điều chỉnh chấm công | **Xong 2026-12-11** | – | Còn: ở luồng ESS, tệp lưu trên yêu cầu phê duyệt, chưa lưu vào `timesheet_correction.attachment_document_ids` | M |
+| ATT-040 | Đăng ký OT có sự đồng ý | **Xong 2026-12-11** | Còn: chưa báo quản lý khi nhân viên từ chối OT | – | M |
+| ATT-061 | Đơn nghỉ theo ngày, nửa ngày, giờ | **Xong 2026-12-11** (ESS: loại nghỉ không số dư, đơn vị giờ, đính kèm) | Nghỉ theo giờ lên bảng công ngày: đang làm (`ta/devB-hourly-leave`). Quản lý trực tiếp chưa có quyền xem tệp đính kèm | – | M |
+| ATT-002 | Pack ngày lễ VN (âm lịch) | PARTIAL | Đã có công cụ đổi âm → dương (UTC+7) và tạo **bản nháp** Tết, Giỗ Tổ theo năm. Vẫn **chưa có dữ liệu phát hành** 2026–2030 (X5/Q7, cần pháp lý ký). Lưu ý: Tết 2030 ở VN là 02/02/2030 (TQ là 03/02) | – | M |
+| ATT-025 | Import chấm công / bảng công | **Xong P1 2026-12-11** | Hủy lô (VOID, chặn khi kỳ CLOSED/LOCKED) đã có, trang `/attendance/punch-imports`. Ánh xạ cột theo tenant (US-ATT-017) chuyển P2 (Q9, decision-log §16) | – | M |
+| ATT-015 | Gán lịch theo ngày hiệu lực | **Xong 2026-12-11** (import `ATT_SCHEDULE_ASSIGNMENT` qua Core) | – | – | S |
 
 ### 3.4 Module 04 Payroll
 
@@ -159,10 +159,10 @@ Ghi chú: có 221 kịch bản golden PASS (đọc từ báo cáo build), nhưng
 | 2 | UI import engine của Core: upload, dry-run, file lỗi, đối chiếu, sign-off | X2 | **Xong 2026-12-07** (`/core/imports`, `/core/imports/$jobId`) |
 | 3 | Chốt SaaS tối thiểu hoặc phương án tạm: LPS chạy production, adapter email | X1, Q4 | |
 | 4 | Lên lịch các job còn thiếu (việc nhỏ) | X4 | |
-| 5 | Sửa 2 lỗi sai luật định của T&A: ngày lễ người nước ngoài, ngày tạm hoãn | ATT-005, ATT-039 | |
+| 5 | Sửa 2 lỗi sai luật định của T&A: ngày lễ người nước ngoài, ngày tạm hoãn | ATT-005, ATT-039 | **Xong 2026-12-11** (loại ngày tạm hoãn khỏi thời gian hưởng phép: chờ pháp lý) |
 | 6 | Chốt Q1/Q2, rồi làm migration `hr` cho điều khoản HĐLĐ và đồng bộ lương thử việc | PPL-057, PAY-022 | **Xong 2026-12-10** theo đề xuất mặc định, chờ PO xác nhận (decision-log §16) |
 | 7 | Văn bản luật định của People: căn cứ quyết định, nhãn trong sổ lao động và báo cáo | PPL-130/140/141/142 | **Xong 2026-12-10** |
-| 8 | Các phần ESS còn thiếu của T&A | ATT-036/040/061 | |
+| 8 | Các phần ESS còn thiếu của T&A | ATT-036/040/061 | **Xong 2026-12-11** (còn nghỉ theo giờ lên bảng công) |
 | 9 | Nạp dữ liệu master thật và lịch ngày lễ | X5 | |
 | 10 | Payroll: xuất Excel bảng lương, mẫu file ngân hàng của pilot, UAT vòng 3, chữ ký golden | PAY-075/110 | |
 
