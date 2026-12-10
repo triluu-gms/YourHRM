@@ -130,13 +130,15 @@ class AccessControlIT extends IntegrationTest {
         assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id = ?",
                 String.class, systemRole(tenant, "ESS")))
                 .contains("pay.payslip.self", "pay.payslip.view", "pay.pit.self", "pay.pit_submit.self",
-                        "pay.loan.self")
-                .doesNotContain("pay.payslip.send", "pay.payslip.print", "pay.run.view");
+                        "pay.loan.self", "hr.ess.view", "hr.ess.request", "hr.contract.view", "hr.decision.view")
+                .doesNotContain("pay.payslip.send", "pay.payslip.print", "pay.run.view", "hr.contract.update",
+                        "hr.employee.view", "hr.compensation.view");
         // former employees keep their payslips and PIT certificates, not the loan pages (GAP-036)
         assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id = ?",
                 String.class, systemRole(tenant, "FORMER_EMPLOYEE")))
-                .contains("pay.payslip.self", "pay.payslip.view", "pay.pit.self")
-                .doesNotContain("pay.loan.self", "pay.pit_submit.self");
+                .contains("pay.payslip.self", "pay.payslip.view", "pay.pit.self", "hr.contract.view",
+                        "hr.decision.view")
+                .doesNotContain("pay.loan.self", "pay.pit_submit.self", "hr.ess.view", "hr.ess.request");
 
         // a tampered or outdated matrix is brought back in line by the next sync (release job / provisioning)
         ADMIN.update("delete from core.role_permission where role_id = ? and permission_code = 'core.org_unit.view'",
@@ -215,6 +217,13 @@ class AccessControlIT extends IntegrationTest {
         assertThat(asUser(employee, () -> authz.can("pay.payslip.view",
                 new AuthorizationTarget.Employee(employment, null, null, null)))).isTrue();
         assertThat(asUser(employee, () -> authz.can("pay.payslip.view",
+                new AuthorizationTarget.Employee(UUID.randomUUID(), null, null, null)))).isFalse();
+        // People ESS (US-PPL-072..077): own profile and own signed contracts / decisions, nobody else's
+        assertThat(asUser(employee, () -> authz.can("hr.ess.view",
+                new AuthorizationTarget.Employee(employment, null, null, null)))).isTrue();
+        assertThat(asUser(employee, () -> authz.can("hr.contract.view",
+                new AuthorizationTarget.Employee(employment, null, null, null)))).isTrue();
+        assertThat(asUser(employee, () -> authz.can("hr.contract.view",
                 new AuthorizationTarget.Employee(UUID.randomUUID(), null, null, null)))).isFalse();
 
         // after termination the same user keeps only the former-employee self-service
