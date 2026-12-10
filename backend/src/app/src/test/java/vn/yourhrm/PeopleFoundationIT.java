@@ -80,6 +80,22 @@ class PeopleFoundationIT extends IntegrationTest {
         T run();
     }
 
+    /** US-PPL-001 (AC audit 2026-12-10): every hr table, migrations included, has ENABLE + FORCE row level security. */
+    @Test
+    void everyHrTableHasForcedRowLevelSecurity() {
+        List<String> tables = ADMIN.queryForList("""
+                select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+                 where n.nspname = 'hr' and c.relkind in ('r', 'p') and not c.relispartition
+                   and not (c.relrowsecurity and c.relforcerowsecurity)
+                   and c.relname <> 'flyway_schema_history'   -- migration bookkeeping, owner-only (ADR-0031)
+                 order by 1""", String.class);
+        assertThat(tables).as("hr tables without ENABLE + FORCE row level security").isEmpty();
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+                 where n.nspname = 'hr' and c.relkind in ('r', 'p') and not c.relispartition""", Integer.class))
+                .isGreaterThan(35);
+    }
+
     @Test
     void peoplePermissionsAreRegistered() {
         assertThat(PPL.allHrPermissions()).contains(PeoplePermissions.EMPLOYEE_VIEW,

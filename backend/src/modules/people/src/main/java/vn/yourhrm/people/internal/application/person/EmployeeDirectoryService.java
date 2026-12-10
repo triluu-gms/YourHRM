@@ -14,8 +14,10 @@ import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.internal.application.EmployeeAccess;
 import vn.yourhrm.people.internal.application.HrMasking;
 import vn.yourhrm.people.internal.application.person.PersonService.PersonView;
+import vn.yourhrm.people.internal.domain.person.PersonRules;
 import vn.yourhrm.people.internal.infra.HrDb;
 import vn.yourhrm.people.internal.infra.HrTransactional;
+import vn.yourhrm.people.internal.infra.PiiCipher;
 import vn.yourhrm.shared.auth.api.ScopePredicate.SqlFragment;
 import vn.yourhrm.shared.common.error.ApiException;
 
@@ -73,9 +75,14 @@ public class EmployeeDirectoryService {
     private final EmployeeAccess access;
     private final HrMasking masking;
     private final PersonService persons;
+    private final PiiCipher cipher;
+
+    /** A CMND (9 digits) or CCCD / personal id (12 digits) typed in the search box: exact match by blind index. */
+    private static final java.util.regex.Pattern NATIONAL_ID = java.util.regex.Pattern.compile("\\d{9}|\\d{12}");
 
     public EmployeeDirectoryService(HrDb db, PersonSupport support, EmployeeAccess access, HrMasking masking,
-            PersonService persons) {
+            PersonService persons, PiiCipher cipher) {
+        this.cipher = cipher;
         this.db = db;
         this.support = support;
         this.access = access;
@@ -100,6 +107,11 @@ public class EmployeeDirectoryService {
         }
         SqlFragment scope = access.scope(PeoplePermissions.EMPLOYEE_VIEW, asOf, "s");
         String search = q.q() == null || q.q().isBlank() ? null : q.q().trim();
+        // NFR-PPL-005 / US-PPL-086 (AC audit 2026-12-10): exact CCCD search through the blind index; the number itself
+        // is never compared in clear nor logged, and the rows still show only the masked last 4 digits
+        String digits = search == null ? null : PersonRules.normalise(search);
+        byte[] idBidx = digits != null && NATIONAL_ID.matcher(digits).matches()
+                ? cipher.blindIndex(support.tenant(), digits) : null;
         List<Long> total = new ArrayList<>();
         List<EmployeeRow> rows = db.jdbc().sql("select e.id, e.person_id, e.employee_no, e.legal_entity_id, e.status,"
                         + " e.hire_date, e.end_date, e.worker_category_code, e.employee_category_code, pa.org_unit_id,"
@@ -108,7 +120,7 @@ public class EmployeeDirectoryService {
                         + " join hr.person p on p.tenant_id = e.tenant_id and p.id = e.person_id"
                         + " where e.tenant_id = :t and " + scope.sql()
                         + " and (cast(:q as text) is null or p.full_name_search like '%' || sys.search_key(:q) || '%'"
-                        + "      or e.employee_no ilike :q || '%')"
+                        + "      or e.employee_no ilike :q || '%' or p.national_id_bidx = :idb)"
                         + " and (cast(:le as uuid) is null or e.legal_entity_id = :le)"
                         + " and (cast(:ou as uuid) is null or pa.org_unit_id = :ou)"
                         + " and (cast(:wc as text) is null or e.worker_category_code = :wc)"
@@ -121,7 +133,7 @@ public class EmployeeDirectoryService {
                         + " limit :size offset :off")
                 .param("t", support.tenant()).param("asOf", asOf).param("q", search).param("le", q.legalEntityId())
                 .param("ou", q.orgUnitId()).param("wc", q.workerCategoryCode()).param("ec", q.employeeCategoryCode())
-                .param("st", q.status()).param("byIds", ids != null)
+                .param("st", q.status()).param("byIds", ids != null).param("idb", idBidx)
                 .param("ids", ids == null ? new UUID[0] : ids.toArray(UUID[]::new)).param("size", size).param("off", (long) page * size).params(scope.params())
                 .query((rs, n) -> {
                     if (total.isEmpty()) {
