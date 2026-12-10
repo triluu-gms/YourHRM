@@ -222,7 +222,7 @@ class ChangeRequestApprovalTest {
                 clock, mock(PlatformTransactionManager.class), mock(AttOutbox.class), mock(ObjectProvider.class),
                 changes, approvals, workflow);
         TypeData data = new TypeData("ANNUAL", "Phép năm", "Annual", "ANNUAL", "EMPLOYER", "HALF_DAY", "WORKING_DAY",
-                true, false, false, null, null, true, "P", "PAID_LEAVE_DAYS", Map.of(), true, "ACTIVE");
+                true, false, false, null, null, true, "P", "PAID_LEAVE_DAYS", Map.of(), true, "ACTIVE", true);
         when(leave.type(TYPE)).thenReturn(Optional.of(new TypeRow(TYPE, data, 0)));
         when(punches.placement(EMP, TODAY)).thenReturn(Optional.of(new PunchStore.Placement(LE, null, null)));
         when(leave.employment(EMP, TODAY)).thenReturn(Optional.of(new EmploymentFacts(EMP, UUID.randomUUID(), LE,

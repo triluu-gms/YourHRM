@@ -38,7 +38,8 @@ public class LeaveStore {
     public record TypeData(String code, String nameVi, String nameEn, String category, String paidBy, String minUnit,
             String countingBasis, boolean tracksBalance, boolean requiresSiClaimData, boolean requiresAttachment,
             BigDecimal maxDaysPerRequest, BigDecimal maxDaysPerYear, boolean countsAsService, String attendanceCode,
-            String payrollCategory, Map<String, Object> eligibility, boolean statutory, String status) {
+            String payrollCategory, Map<String, Object> eligibility, boolean statutory, String status,
+            boolean essRequestable) {
     }
 
     public record TypeRow(UUID id, TypeData data, int version) {
@@ -152,7 +153,7 @@ public class LeaveStore {
             select id, code, name_vi, name_en, leave_category, paid_by, min_unit, counting_basis, tracks_balance,
                    requires_si_claim_data, requires_attachment, max_days_per_request, max_days_per_year,
                    counts_as_service, attendance_code, payroll_category, eligibility::text as eligibility,
-                   is_statutory, status, version
+                   is_statutory, status, ess_requestable, version
               from att.leave_type
             """;
 
@@ -177,9 +178,10 @@ public class LeaveStore {
                         insert into att.leave_type (tenant_id, id, code, name_vi, name_en, leave_category, paid_by,
                                min_unit, counting_basis, tracks_balance, requires_si_claim_data, requires_attachment,
                                max_days_per_request, max_days_per_year, counts_as_service, attendance_code,
-                               payroll_category, eligibility, is_statutory, status, created_by, updated_by)
+                               payroll_category, eligibility, is_statutory, status, ess_requestable, created_by,
+                               updated_by)
                         values (:t, :id, :code, :vi, :en, :cat, :paid, :unit, :basis, :tb, :si, :att, :mpr, :mpy, :svc,
-                               :ac, :pc, cast(:elig as jsonb), :stat, :st, :by, :by)""")
+                               :ac, :pc, cast(:elig as jsonb), :stat, :st, :ess, :by, :by)""")
                 .param("t", tenant()).param("id", id).params(typeParams(d)).param("by", actor()).update();
         return id;
     }
@@ -192,7 +194,7 @@ public class LeaveStore {
                                requires_si_claim_data = :si, requires_attachment = :att, max_days_per_request = :mpr,
                                max_days_per_year = :mpy, counts_as_service = :svc, attendance_code = :ac,
                                payroll_category = :pc, eligibility = cast(:elig as jsonb), status = :st,
-                               updated_at = now(), updated_by = :by, version = version + 1
+                               ess_requestable = :ess, updated_at = now(), updated_by = :by, version = version + 1
                          where tenant_id = :t and id = :id and version = :v""")
                 .param("t", tenant()).param("id", id).param("v", version).params(typeParams(d)).param("by", actor())
                 .update() == 1;
@@ -218,6 +220,7 @@ public class LeaveStore {
         p.put("elig", json.writeValueAsString(d.eligibility() == null ? Map.of() : d.eligibility()));
         p.put("stat", d.statutory());
         p.put("st", d.status());
+        p.put("ess", d.essRequestable());
         return p;
     }
 
@@ -231,7 +234,8 @@ public class LeaveStore {
                 rs.getBoolean("requires_si_claim_data"), rs.getBoolean("requires_attachment"),
                 rs.getBigDecimal("max_days_per_request"), rs.getBigDecimal("max_days_per_year"),
                 rs.getBoolean("counts_as_service"), rs.getString("attendance_code"), rs.getString("payroll_category"),
-                elig, rs.getBoolean("is_statutory"), rs.getString("status")), rs.getInt("version"));
+                elig, rs.getBoolean("is_statutory"), rs.getString("status"), rs.getBoolean("ess_requestable")),
+                rs.getInt("version"));
     }
 
     // ---------------------------------------------------------------------------------------------- policies

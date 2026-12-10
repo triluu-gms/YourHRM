@@ -130,9 +130,11 @@ class AccessControlIT extends IntegrationTest {
         assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id = ?",
                 String.class, systemRole(tenant, "ESS")))
                 .contains("pay.payslip.self", "pay.payslip.view", "pay.pit.self", "pay.pit_submit.self",
-                        "pay.loan.self", "hr.ess.view", "hr.ess.request", "hr.contract.view", "hr.decision.view")
+                        "pay.loan.self", "hr.ess.view", "hr.ess.request", "hr.contract.view", "hr.decision.view",
+                        "att.ess.view", "att.leave_request.create", "att.leave_request.view")
                 .doesNotContain("pay.payslip.send", "pay.payslip.print", "pay.run.view", "hr.contract.update",
-                        "hr.employee.view", "hr.compensation.view");
+                        "hr.employee.view", "hr.compensation.view", "att.leave_request.manage",
+                        "att.leave_request.view_si_data");
         // former employees keep their payslips and PIT certificates, not the loan pages (GAP-036)
         assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id = ?",
                 String.class, systemRole(tenant, "FORMER_EMPLOYEE")))

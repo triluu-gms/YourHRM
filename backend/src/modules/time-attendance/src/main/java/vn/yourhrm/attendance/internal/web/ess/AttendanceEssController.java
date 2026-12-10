@@ -18,6 +18,7 @@ import vn.yourhrm.attendance.internal.application.ess.AttendanceEssService.MyDay
 import vn.yourhrm.attendance.internal.application.ess.AttendanceEssService.MyDayDetail;
 import vn.yourhrm.attendance.internal.application.ess.AttendanceEssService.MyEmployment;
 import vn.yourhrm.attendance.internal.application.ess.AttendanceEssService.MyLedgerEntry;
+import vn.yourhrm.attendance.internal.application.ess.AttendanceEssService.MyLeaveType;
 import vn.yourhrm.attendance.internal.application.ess.AttendanceEssService.MyPunch;
 import vn.yourhrm.attendance.internal.application.ess.AttendanceEssService.MyRequest;
 import vn.yourhrm.attendance.internal.application.overtime.OvertimeService.CapView;
@@ -91,6 +92,13 @@ class AttendanceEssController {
             @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate asOf,
             @RequestParam(required = false) String lang) {
         return ess.balances(employmentId, asOf, lang);
+    }
+
+    @GetMapping("/leave-types")
+    @RequiresPermission(AttendancePermissions.ESS_VIEW)
+    public List<MyLeaveType> leaveTypes(@RequestParam(required = false) UUID employmentId,
+            @RequestParam(required = false) String lang) {
+        return ess.leaveTypes(employmentId, lang);
     }
 
     @GetMapping("/leave-ledger")

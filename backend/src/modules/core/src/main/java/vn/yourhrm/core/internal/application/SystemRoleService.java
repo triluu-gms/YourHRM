@@ -54,6 +54,13 @@ public class SystemRoleService implements SystemRoles {
      */
     static final Set<String> PEOPLE_ESS = Set.of("hr.ess.view", "hr.ess.request");
 
+    /**
+     * Time &amp; Attendance self-service leave (ATT-061, review 2026-12-07 Q5): my attendance pages, requesting leave and
+     * seeing my requests (also the evidence files, which Core re-checks with {@code att.leave_request.view}).
+     */
+    static final Set<String> ATTENDANCE_LEAVE_ESS = Set.of("att.ess.view", "att.leave_request.create",
+            "att.leave_request.view");
+
     /** Self-service a former employee keeps: own payslips and PIT certificates / annual income summary. */
     static final Set<String> FORMER_EMPLOYEE_SELF = Set.of("pay.payslip.self", "pay.pit.self");
 
@@ -75,7 +82,8 @@ public class SystemRoleService implements SystemRoles {
             new Template(SystemRoleCodes.ESS, "Nhân viên tự phục vụ", "Employee self-service", FieldMaskLevel.NONE,
                     p -> p.code().equals(CorePermissions.COMPANY_GROUP_VIEW)
                             || p.code().equals(CorePermissions.ORG_UNIT_VIEW) || p.code().endsWith(SELF_SUFFIX)
-                            || SELF_DOCUMENT_VIEW.contains(p.code()) || PEOPLE_ESS.contains(p.code())),
+                            || SELF_DOCUMENT_VIEW.contains(p.code()) || PEOPLE_ESS.contains(p.code())
+                            || ATTENDANCE_LEAVE_ESS.contains(p.code())),
             new Template(SystemRoleCodes.LINE_MANAGER, "Quản lý trực tiếp", "Line manager", FieldMaskLevel.PII,
                     p -> p.code().equals(CorePermissions.ORG_UNIT_VIEW) || p.code().equals(CorePermissions.LOCATION_VIEW)
                             || p.code().equals(CorePermissions.JOB_CATALOGUE_VIEW)),

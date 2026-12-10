@@ -50,7 +50,7 @@
     "endTime": "Đến giờ",
     "startPart": "Buổi bắt đầu",
     "endPart": "Buổi kết thúc",
-    "attachments": "Chứng từ đính kèm (mã tài liệu)",
+    "attachments": "Giấy tờ đính kèm",
     "duration": "Thời lượng",
     "unit": "Đơn vị",
     "leaveYear": "Năm phép",
@@ -70,7 +70,8 @@
     "reference": "Tham chiếu",
     "reason": "Lý do",
     "source": "Nguồn",
-    "recordedAt": "Ghi nhận lúc"
+    "recordedAt": "Ghi nhận lúc",
+    "essRequestable": "Cho phép xin trên ESS"
   },
   "types": {
     "title": "Loại nghỉ",
@@ -84,7 +85,9 @@
     "codeRule": "Mã gồm 1–30 chữ, số hoặc _",
     "attendanceCodeHint": "Ký hiệu chấm công loại \"nghỉ\" hiển thị trên bảng công.",
     "eligibility": "Điều kiện áp dụng",
-    "categoriesHint": "Để trống = mọi loại nhân viên. Nhập mã, phân cách bằng dấu phẩy."
+    "categoriesHint": "Để trống = mọi loại nhân viên. Nhập mã, phân cách bằng dấu phẩy.",
+    "essRequestableHint": "Nhân viên tự gửi đơn loại nghỉ này trên cổng tự phục vụ.",
+    "essRequestableRequired": "Loại nghỉ không theo dõi số dư (ốm, thai sản…) luôn được xin trên cổng tự phục vụ."
   },
   "policies": {
     "title": "Chính sách nghỉ",
@@ -108,7 +111,7 @@
     "preview": "Xem trước",
     "editAgain": "Sửa lại",
     "endDateHint": "Để trống = nghỉ một ngày.",
-    "attachmentsHint": "Nhập mã tài liệu đã tải lên kho tài liệu, nhấn Enter sau mỗi mã.",
+    "attachmentsHint": "PDF, JPG hoặc PNG: giấy chứng nhận nghỉ việc hưởng BHXH, giấy khai sinh… Tệp được quét virus trước khi mở được.",
     "attachmentRequired": "Loại nghỉ này cần chứng từ.",
     "previewTitle": "Kết quả tính",
     "hoursValue": "{value} giờ",
@@ -393,6 +396,18 @@
     "unknown-leave-type": "Không tìm thấy loại nghỉ.",
     "valid-from-required": "Cần nhập ngày hiệu lực.",
     "version-conflict": "Dữ liệu đã bị thay đổi; hãy tải lại.",
-    "legal-entity-not-in-scope": "Pháp nhân nằm ngoài phạm vi dữ liệu của bạn."
+    "legal-entity-not-in-scope": "Pháp nhân nằm ngoài phạm vi dữ liệu của bạn.",
+    "ess-requestable-required": "Loại nghỉ không theo dõi số dư phải luôn được xin trên cổng tự phục vụ.",
+    "not-ess-requestable": "Loại nghỉ này do HR lập đơn.",
+    "hours-outside-shift": "Giờ nghỉ phải nằm trong ca làm việc.",
+    "no-working-time": "Giờ nghỉ rơi vào giờ nghỉ giữa ca.",
+    "invalid-attachment": "Có tệp đính kèm không phải giấy tờ đã tải lên cho nhân viên này.",
+    "too-many-attachments": "Tối đa 10 tệp."
+  },
+  "attach": {
+    "upload": "Tải tệp lên",
+    "scanning": "Đang quét",
+    "remove": "Gỡ",
+    "uploaded": "Đã tải tệp lên."
   }
 }

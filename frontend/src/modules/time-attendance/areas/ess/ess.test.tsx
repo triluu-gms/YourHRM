@@ -4,7 +4,7 @@ import { meWith } from '@/test/fixtures';
 import { renderPage, screen, userEvent, waitFor, within } from '@/test/render';
 import { changeLanguage } from '@/shared/i18n';
 import { AttendancePermissions as P } from '../../permissions';
-import type { CapView, MyBalance, MyDay, MyDayDetail, MyEmployment } from './api';
+import type { CapView, MyBalance, MyDay, MyDayDetail, MyEmployment, MyLeaveType } from './api';
 import { MyTimesheetPage } from './MyTimesheetPage';
 import { MyLeavePage } from './MyLeavePage';
 import { MyOvertimePage } from './MyOvertimePage';
@@ -14,6 +14,9 @@ const LE2 = '018f0000-0000-7000-8000-0000000000b2';
 const EMP1 = '018f0000-0000-7000-8000-0000000000b3';
 const EMP2 = '018f0000-0000-7000-8000-0000000000b4';
 const TYPE = '018f0000-0000-7000-8000-0000000000b5';
+const SICK = '018f0000-0000-7000-8000-0000000000b6';
+const HOURLY = '018f0000-0000-7000-8000-0000000000b7';
+const DOC = '018f0000-0000-7000-8000-0000000000b8';
 
 const lookups = [
   http.get(`${API}/core/legal-entities`, () =>
@@ -109,8 +112,16 @@ const balance: MyBalance = {
   available: 9,
 };
 
+const rules = { paidBy: 'EMPLOYER', countingBasis: 'WORKING_DAY', maxDaysPerRequest: null, maxDaysPerYear: null };
+const leaveTypes: MyLeaveType[] = [
+  { ...rules, id: TYPE, code: 'AL', label: 'Annual leave', category: 'ANNUAL', minUnit: 'HALF_DAY', units: ['DAY', 'HALF_DAY'], tracksBalance: true, requiresAttachment: false, requiresSiClaimData: false },
+  { ...rules, id: SICK, code: 'SICK', label: 'Sick leave (SI)', category: 'SICK', paidBy: 'SI_FUND', minUnit: 'HALF_DAY', units: ['DAY', 'HALF_DAY'], tracksBalance: false, requiresAttachment: true, requiresSiClaimData: true },
+  { ...rules, id: HOURLY, code: 'HR', label: 'Hourly leave', category: 'COMPANY_PAID', minUnit: 'HOUR', units: ['DAY', 'HALF_DAY', 'HOUR'], tracksBalance: false, requiresAttachment: false, requiresSiClaimData: false, maxDaysPerRequest: 1 },
+];
+
 const leaveHandlers = [
   ...lookups,
+  http.get(`${API}/attendance/me/leave-types`, () => HttpResponse.json(leaveTypes)),
   http.get(`${API}/attendance/me/employments`, () => HttpResponse.json([employments[0]])),
   http.get(`${API}/attendance/me/leave-balances`, () => HttpResponse.json([balance])),
   http.get(`${API}/attendance/me/leave-ledger`, () =>
@@ -164,6 +175,97 @@ describe('MyLeavePage', () => {
     await waitFor(() =>
       expect(submitted).toMatchObject({ leaveTypeId: TYPE, startDate: '2026-12-02', startPart: 'FULL', endPart: 'FULL' }),
     );
+  });
+
+  it('requests sick leave without a balance, by half day, with an uploaded certificate and SI data', async () => {
+    let submitted: Record<string, unknown> | undefined;
+    let uploaded: FormData | undefined;
+    server.use(
+      ...leaveHandlers,
+      http.post(`${API}/core/documents`, async ({ request }) => {
+        uploaded = await request.formData();
+        return HttpResponse.json({ id: DOC, title: 'c65.pdf', status: 'PENDING_SCAN', documentTypeCode: 'ATT_LEAVE_EVIDENCE' }, { status: 201 });
+      }),
+      http.post(`${API}/attendance/employments/${EMP1}/leave-requests`, async ({ request }) => {
+        submitted = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ id: 'r2', status: 'PENDING' }, { status: 201 });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<MyLeavePage />);
+    await user.click(await screen.findByRole('button', { name: /Request leave/ }));
+    const drawer = await screen.findByRole('dialog');
+    await user.click(within(drawer).getByRole('combobox', { name: /Leave type/ }));
+    await user.click(await screen.findByTitle('SICK – Sick leave (SI)'));
+    const rulesBox = await within(drawer).findByTestId('leave-type-rules');
+    expect(within(rulesBox).getByText('No balance deducted')).toBeInTheDocument();
+    expect(within(rulesBox).getByText('Supporting document required')).toBeInTheDocument();
+
+    await user.click(within(drawer).getByText('Half days'));
+    const from = within(drawer).getByRole('textbox', { name: /From/ });
+    await user.click(from);
+    await user.type(from, '03/12/2026{Enter}');
+    await user.click(within(drawer).getByRole('combobox', { name: /Starts/ }));
+    await user.click(await screen.findByTitle('Afternoon'));
+
+    // the certificate is required before submitting
+    await user.click(within(drawer).getByRole('button', { name: /Submit/ }));
+    expect(await within(drawer).findByText('This leave type needs a supporting document.')).toBeInTheDocument();
+    expect(submitted).toBeUndefined();
+
+    const input = drawer.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(input, new File(['%PDF-1.7'], 'c65.pdf', { type: 'application/pdf' }));
+    expect(await within(drawer).findByText('c65.pdf')).toBeInTheDocument();
+    expect(uploaded?.get('documentTypeCode')).toBe('ATT_LEAVE_EVIDENCE');
+    expect(uploaded?.get('ownerEntityId')).toBe(EMP1);
+
+    await user.type(within(drawer).getByRole('textbox', { name: /Certificate type/ }), 'C65');
+    await user.click(within(drawer).getByRole('button', { name: /Submit/ }));
+    await waitFor(() =>
+      expect(submitted).toMatchObject({
+        leaveTypeId: SICK,
+        startDate: '2026-12-03',
+        startPart: 'PM',
+        attachmentDocumentIds: [DOC],
+        siClaim: { certificateType: 'C65' },
+      }),
+    );
+  });
+
+  it('requests hourly leave with start and end times', async () => {
+    let submitted: Record<string, unknown> | undefined;
+    server.use(
+      ...leaveHandlers,
+      http.post(`${API}/attendance/employments/${EMP1}/leave-requests`, async ({ request }) => {
+        submitted = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ id: 'r3', status: 'PENDING' }, { status: 201 });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<MyLeavePage />);
+    await user.click(await screen.findByRole('button', { name: /Request leave/ }));
+    const drawer = await screen.findByRole('dialog');
+    await user.click(within(drawer).getByRole('combobox', { name: /Leave type/ }));
+    await user.click(await screen.findByTitle('HR – Hourly leave'));
+    expect(within(drawer).getByText('At most 1 days per request')).toBeInTheDocument();
+    await user.click(within(drawer).getByText('Hours'));
+    const date = within(drawer).getByRole('textbox', { name: /^Date/ });
+    await user.click(date);
+    await user.type(date, '04/12/2026{Enter}');
+    const start = within(drawer).getByRole('textbox', { name: /From \(time\)/ });
+    await user.click(start);
+    await user.type(start, '10:00{Enter}');
+    const end = within(drawer).getByRole('textbox', { name: /To \(time\)/ });
+    await user.click(end);
+    await user.type(end, '14:00{Enter}');
+    expect(within(drawer).queryByRole('textbox', { name: /^To$/ })).not.toBeInTheDocument();
+    await user.click(within(drawer).getByRole('button', { name: /Submit/ }));
+    await waitFor(() =>
+      expect(submitted).toMatchObject({ leaveTypeId: HOURLY, startDate: '2026-12-04', startTime: '10:00', endTime: '14:00' }),
+    );
+    expect(submitted?.startPart).toBeUndefined();
   });
 
   it('hides "Request leave" without att.leave_request.create', async () => {

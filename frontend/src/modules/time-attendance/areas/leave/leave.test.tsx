@@ -38,6 +38,7 @@ const annual: LeaveTypeRow = {
     eligibility: {},
     statutory: true,
     status: 'ACTIVE',
+    essRequestable: true,
   },
 };
 const sick: LeaveTypeRow = {
@@ -176,6 +177,9 @@ describe('NewLeaveRequestDrawer', () => {
     renderPage(<NewLeaveRequestDrawer open employmentId={EMP} onClose={() => {}} onCreated={(r) => (created = r)} />);
     await screen.findByText('New leave request');
     await pick(user, 'Leave type', 'ANNUAL – Annual leave');
+    // ANNUAL allows half days: the unit choice shows the day parts
+    expect(screen.queryByLabelText('End part')).not.toBeInTheDocument();
+    await user.click(screen.getByText('Half day'));
     await typeDate(user, 'Start date', '01/12/2026');
     await typeDate(user, 'End date', '02/12/2026');
     await pick(user, 'End part', 'Morning');

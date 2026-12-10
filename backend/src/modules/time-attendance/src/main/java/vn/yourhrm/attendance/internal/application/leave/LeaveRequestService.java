@@ -2,7 +2,6 @@ package vn.yourhrm.attendance.internal.application.leave;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -26,6 +25,7 @@ import vn.yourhrm.attendance.api.WorkSchedules.PlannedDay;
 import vn.yourhrm.attendance.internal.application.EmploymentLabels;
 import vn.yourhrm.attendance.internal.application.AttendanceLegalParameters;
 import vn.yourhrm.attendance.internal.domain.leave.LeaveRules;
+import vn.yourhrm.attendance.internal.domain.schedule.ShiftLayout;
 import vn.yourhrm.attendance.internal.domain.leave.LeaveRules.CountedDay;
 import vn.yourhrm.attendance.internal.domain.leave.LeaveRules.PlanDay;
 import vn.yourhrm.attendance.internal.infra.AttCipher;
@@ -42,6 +42,7 @@ import vn.yourhrm.attendance.internal.infra.leave.LeaveStore.SiClaim;
 import vn.yourhrm.attendance.internal.infra.leave.LeaveStore.StoredSiClaim;
 import vn.yourhrm.attendance.internal.infra.leave.LeaveStore.TypeRow;
 import vn.yourhrm.attendance.internal.infra.punch.PunchStore;
+import vn.yourhrm.attendance.internal.infra.schedule.ShiftPatternStore;
 import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.AuditLog.BusinessAction;
 import vn.yourhrm.people.api.EmployeeDirectory;
@@ -107,12 +108,17 @@ public class LeaveRequestService {
     private final AuditLog audit;
     private final BusinessClock clock;
     private final EmploymentLabels labels;
+    private final ShiftPatternStore shifts;
+    private final LeaveDocuments evidence;
 
     public LeaveRequestService(LeaveStore store, PunchStore punches, LeaveEntitlements entitlements,
             LeaveBalanceService balances, WorkflowService workflow, AttOutbox outbox, AttCipher cipher,
             AttendanceLegalParameters legal, ObjectProvider<EmployeeDirectory> directory, AuthorizationService authz,
-            AuditLog audit, BusinessClock clock, EmploymentLabels labels) {
+            AuditLog audit, BusinessClock clock, EmploymentLabels labels, ShiftPatternStore shifts,
+            LeaveDocuments evidence) {
         this.labels = labels;
+        this.shifts = shifts;
+        this.evidence = evidence;
         this.store = store;
         this.punches = punches;
         this.entitlements = entitlements;
@@ -357,6 +363,12 @@ public class LeaveRequestService {
                 .filter(t -> "ACTIVE".equals(t.data().status()))
                 .orElseThrow(() -> invalid("unknown-leave-type", "The leave type does not exist or is inactive"));
         var where = requireEmployee(AttendancePermissions.LEAVE_REQUEST_CREATE, employmentId, in.startDate());
+        // self-service (no manage right on the employment): only the types offered on ESS (ATT-061, Q5)
+        if (!type.data().essRequestable() && !authz.can(AttendancePermissions.LEAVE_REQUEST_MANAGE,
+                new AuthorizationTarget.Employee(employmentId, where.legalEntityId(), where.orgUnitId(),
+                        where.locationId()), in.startDate())) {
+            throw invalid("not-ess-requestable", type.data().code() + " is requested through HR");
+        }
         EmploymentFacts facts = store.employment(employmentId, in.startDate())
                 .orElseThrow(() -> ApiException.notFound("Employment", employmentId));
         boolean hourly = in.startTime() != null || in.endTime() != null;
@@ -402,12 +414,26 @@ public class LeaveRequestService {
                 throw invalid("invalid-hours", "Hourly leave is one day with an end time after the start time");
             }
             PlannedDay p = entitlements.planned(employmentId, in.startDate(), in.startDate()).getFirst();
-            if (!p.isWorkingDay() || p.stdHours() == null || p.stdHours().signum() <= 0) {
+            ShiftLayout layout = p.isWorkingDay() && p.shiftId() != null ? shifts.shift(p.shiftId())
+                    .map(LeaveRequestService::layout).orElse(null) : null;
+            if (layout == null || layout.workingMinutes() <= 0) {
                 throw invalid("no-working-day", "Hourly leave is taken on a working day of the schedule");
             }
-            hours = BigDecimal.valueOf(Duration.between(in.startTime(), in.endTime()).toMinutes())
-                    .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
-            days = hours.divide(p.stdHours(), 2, RoundingMode.HALF_UP).min(BigDecimal.ONE);
+            // the hours are the shift's working time inside the window: unpaid breaks are not leave (BR-ATT-061)
+            int minutes = layout.workingMinutesWithin(in.startTime(), in.endTime());
+            if (minutes < 0) {
+                throw invalid("hours-outside-shift", "Hourly leave lies within the shift " + p.shiftCode() + " ("
+                        + layout.start() + "-" + layout.end() + ")");
+            }
+            if (minutes == 0) {
+                throw invalid("no-working-time", "The hours fall in a break of the shift");
+            }
+            BigDecimal std = p.stdHours() != null && p.stdHours().signum() > 0 ? p.stdHours()
+                    : BigDecimal.valueOf(layout.workingMinutes()).divide(BigDecimal.valueOf(60), 4,
+                            RoundingMode.HALF_UP);
+            hours = BigDecimal.valueOf(minutes).divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
+            days = BigDecimal.valueOf(minutes).divide(BigDecimal.valueOf(60), 6, RoundingMode.HALF_UP)
+                    .divide(std, 4, RoundingMode.HALF_UP).min(BigDecimal.ONE);
             counted = List.of(new CountedDay(in.startDate(), days, "FULL"));
             if (store.hourOverlap(employmentId, in.startDate(), in.startTime(), in.endTime())) {
                 throw ApiException.conflict("leave-overlap", "Another pending or approved leave covers this time");
@@ -454,6 +480,9 @@ public class LeaveRequestService {
         if (submit && type.data().requiresAttachment()
                 && (in.attachmentDocumentIds() == null || in.attachmentDocumentIds().isEmpty())) {
             throw invalid("attachment-required", type.data().code() + " needs a supporting document");
+        }
+        if (submit) {
+            evidence.check(employmentId, in.attachmentDocumentIds());
         }
         if (submit) {
             checkSi(type, in.siClaim());
@@ -603,6 +632,12 @@ public class LeaveRequestService {
     }
 
     // ------------------------------------------------------------------------------------------------ helpers
+
+    private static ShiftLayout layout(ShiftPatternStore.ShiftRow r) {
+        return new ShiftLayout(r.data().startTime(), r.data().endTime(), r.breaks().stream()
+                .map(b -> new ShiftLayout.Break(b.start(), b.end(), b.durationMin(), b.paid(), b.flexible()))
+                .toList());
+    }
 
     private PunchStore.Placement requireEmployee(String permission, UUID employmentId, LocalDate date) {
         PunchStore.Placement p = punches.placement(employmentId, date)

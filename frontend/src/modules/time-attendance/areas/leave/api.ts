@@ -35,6 +35,15 @@ export const PRORATION_RULES = ['ND145_HALF_MONTH', 'CALENDAR_DAYS', 'NONE'] as 
 export const EXPIRY_ACTIONS = ['FORFEIT', 'ENCASH', 'FLAG'] as const;
 export const REQUEST_STATUSES = ['DRAFT', 'PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'WITHDRAWN'] as const;
 export type LeaveRequestStatus = (typeof REQUEST_STATUSES)[number];
+export type RequestUnit = (typeof MIN_UNITS)[number];
+
+/** Units a request of a type may use: its minimum unit and every larger one (BR-ATT-061). */
+export function unitsOf(minUnit: string | null | undefined): RequestUnit[] {
+  if (minUnit === 'HOUR') return ['DAY', 'HALF_DAY', 'HOUR'];
+  if (minUnit === 'HALF_DAY') return ['DAY', 'HALF_DAY'];
+  return ['DAY'];
+}
+
 export const DAY_PARTS = ['FULL', 'AM', 'PM'] as const;
 export type DayPart = (typeof DAY_PARTS)[number];
 export const TXN_TYPES = ['OPENING', 'ACCRUE', 'TAKE', 'CANCEL', 'CARRY', 'EXPIRE', 'ENCASH', 'ADJUST'] as const;
@@ -69,6 +78,8 @@ export interface LeaveTypeData {
   eligibility: LeaveEligibility;
   statutory: boolean;
   status: string;
+  /** Offered on ESS (ATT-061); always true for a type without a balance. */
+  essRequestable: boolean;
 }
 
 /** `LeaveStore.TypeRow`. */
@@ -98,6 +109,7 @@ export interface LeaveTypeInput {
   eligibility?: LeaveEligibility | null;
   status?: string | null;
   version?: number | null;
+  essRequestable?: boolean | null;
 }
 
 /** `LeaveTypeService.SeedResult`. */

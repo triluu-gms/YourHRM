@@ -78,6 +78,9 @@ export const useMyExceptions = (p: Base & { from: ISODate; to: ISODate }, enable
 export const useMyBalances = (p: Base & { asOf?: ISODate }, enabled: boolean) =>
   useQuery({ queryKey: key('balances', p), queryFn: () => essApi.balances(p), enabled, placeholderData: keepPreviousData });
 
+export const useMyLeaveTypes = (p: Base, enabled: boolean) =>
+  useQuery({ queryKey: key('leave-types', p), queryFn: () => essApi.leaveTypes(p), enabled, staleTime: 5 * 60_000 });
+
 export const useMyLedger = (p: Base & { leaveTypeId?: UUID; leaveYear?: number }, enabled: boolean) =>
   useQuery({ queryKey: key('ledger', p), queryFn: () => essApi.ledger(p), enabled, placeholderData: keepPreviousData });
 

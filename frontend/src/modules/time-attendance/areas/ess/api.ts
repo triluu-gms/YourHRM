@@ -126,6 +126,26 @@ export interface CapView {
   level: 'OK' | 'WARN' | 'EXCEEDED' | string;
 }
 
+/**
+ * `AttendanceEssService.MyLeaveType`: a leave type the caller may request (ATT-061), with balance-tracked types and the
+ * ones without a balance (sick, maternity …). `units` are the units the type allows.
+ */
+export interface MyLeaveType {
+  id: UUID;
+  code: string;
+  label: string;
+  category: string;
+  paidBy: string;
+  minUnit: string;
+  units: ('DAY' | 'HALF_DAY' | 'HOUR')[];
+  countingBasis: string;
+  tracksBalance: boolean;
+  requiresAttachment: boolean;
+  requiresSiClaimData: boolean;
+  maxDaysPerRequest: number | null;
+  maxDaysPerYear: number | null;
+}
+
 /** `kind` LEAVE | OVERTIME | CORRECTION. */
 export interface MyRequest {
   kind: string;
@@ -180,7 +200,23 @@ export interface PlannedDay {
 
 export type DayPart = 'FULL' | 'AM' | 'PM';
 
-/** `LeaveController.LeaveRequestBody` (SI claim data and attachments are not offered in ESS here). */
+/** `LeaveRequestService.SiClaimInput` (BR-ATT-063). */
+export interface EssSiClaim {
+  certificateType?: string | null;
+  certificateNo?: string | null;
+  certificateDate?: ISODate | null;
+  issuingFacility?: string | null;
+  diagnosisCategory?: string | null;
+  longTermIllness?: boolean | null;
+  treatmentType?: string | null;
+  childBirthDate?: ISODate | null;
+  childId?: string | null;
+  confinementDate?: ISODate | null;
+  childrenBornCount?: number | null;
+  caesarean?: boolean | null;
+}
+
+/** `LeaveController.LeaveRequestBody`; attachments are Core documents of type `ATT_LEAVE_EVIDENCE`. */
 export interface LeaveRequestBody {
   leaveTypeId?: UUID;
   leaveTypeCode?: string;
@@ -192,6 +228,7 @@ export interface LeaveRequestBody {
   endTime?: string;
   reason?: string;
   attachmentDocumentIds?: UUID[];
+  siClaim?: EssSiClaim | null;
 }
 
 export interface CountedDay {
@@ -247,6 +284,7 @@ export const essApi = {
   timesheets: (p: Range & Lang) => http.get<MyDay[]>(`${ME}/timesheets`, { params: { ...p } }),
   day: (date: ISODate, p: Who & Lang) => http.get<MyDayDetail>(`${ME}/timesheets/${date}`, { params: { ...p } }),
   exceptions: (p: Range & Lang) => http.get<MyDay[]>(`${ME}/exceptions`, { params: { ...p } }),
+  leaveTypes: (p: Who & Lang) => http.get<MyLeaveType[]>(`${ME}/leave-types`, { params: { ...p } }),
   balances: (p: Who & Lang & { asOf?: ISODate }) => http.get<MyBalance[]>(`${ME}/leave-balances`, { params: { ...p } }),
   ledger: (p: Who & Lang & { leaveTypeId?: UUID; leaveYear?: number }) =>
     http.get<MyLedgerEntry[]>(`${ME}/leave-ledger`, { params: { ...p } }),
