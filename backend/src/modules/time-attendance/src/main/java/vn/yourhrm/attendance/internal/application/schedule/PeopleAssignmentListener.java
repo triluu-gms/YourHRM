@@ -11,10 +11,13 @@ import vn.yourhrm.attendance.internal.infra.AttInbox.Outcome;
 import vn.yourhrm.attendance.internal.infra.schedule.ScheduleAssignmentStore.LineVersion;
 import vn.yourhrm.people.api.AssignmentEvents.AssignmentChangeCancelled;
 import vn.yourhrm.people.api.AssignmentEvents.AssignmentChanged;
+import vn.yourhrm.people.api.ContractEvents;
+import vn.yourhrm.people.api.ContractEvents.ContractChanged;
 import vn.yourhrm.people.api.EmploymentEvents.EmployeeHired;
 import vn.yourhrm.people.api.EmploymentEvents.EmploymentChanged;
 import vn.yourhrm.people.api.EmploymentEvents.HireCancelled;
 import vn.yourhrm.people.api.PeopleEvent;
+import vn.yourhrm.people.api.PersonEvents.PersonalDataChanged;
 import vn.yourhrm.people.api.SeparationEvents.EmployeeTerminated;
 import vn.yourhrm.people.api.SeparationEvents.TerminationCancelled;
 import vn.yourhrm.people.api.SeparationEvents.TerminationScheduled;
@@ -32,7 +35,12 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
  *   <li>{@code people.EmploymentChanged} (D3): the dated employee category / working regime
  *       ({@code att.ext_hr_employment_classification}), then the employment's lines are regenerated;</li>
  *   <li>{@code people.EmployeeHired}, {@code HireCancelled}, {@code TerminationScheduled}, {@code EmployeeTerminated},
- *       {@code TerminationCancelled} feed {@code att.ext_hr_employment} ({@link EmploymentProjection}).</li>
+ *       {@code TerminationCancelled} feed {@code att.ext_hr_employment} ({@link EmploymentProjection});</li>
+ *   <li>Q12 ({@link PeopleStatusProjection}): the nationality of {@code people.EmployeeHired} v2 and of
+ *       {@code people.PersonalDataChanged} (only when {@code nationality_code} changed) feeds {@code att.ext_hr_person}
+ *       (foreign-worker holidays, ATT-005); {@code people.ContractChanged} v2 SUSPENDED / RESUMED feeds
+ *       {@code att.ext_hr_contract_suspension} (suspended days, ATT-039). Other contract subtypes and other personal
+ *       data changes never enter the inbox.</li>
  * </ul>
  * In-process events carry no envelope id; the inbox key is a content id, so a redelivered identical event is a
  * DUPLICATE. A failure never affects People's committed change; the dead letter shows it and the employment can be
@@ -47,12 +55,14 @@ class PeopleAssignmentListener {
     private final PeopleInbound inbound;
     private final AssignmentProjection assignments;
     private final EmploymentProjection employments;
+    private final PeopleStatusProjection status;
 
     PeopleAssignmentListener(PeopleInbound inbound, AssignmentProjection assignments,
-            EmploymentProjection employments) {
+            EmploymentProjection employments, PeopleStatusProjection status) {
         this.inbound = inbound;
         this.assignments = assignments;
         this.employments = employments;
+        this.status = status;
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
@@ -84,7 +94,28 @@ class PeopleAssignmentListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     void on(EmployeeHired e) {
         if (sameTenant(e)) {
-            receive(PeopleInbound.EMPLOYMENT_CONSUMER, e, () -> employments.hired(e));
+            receive(PeopleInbound.EMPLOYMENT_CONSUMER, e, () -> {
+                boolean applied = employments.hired(e);
+                status.hired(e);
+                return applied;
+            });
+        }
+    }
+
+    /** Q12 / ATT-005: only a change of the nationality is applied. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    void on(PersonalDataChanged e) {
+        if (sameTenant(e) && e.changedFields().contains(PeopleStatusProjection.NATIONALITY_FIELD)) {
+            receive(PeopleInbound.EMPLOYMENT_CONSUMER, e, () -> status.personalDataChanged(e));
+        }
+    }
+
+    /** Q12 / ATT-039: suspension start and return. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    void on(ContractChanged e) {
+        if (sameTenant(e) && (ContractEvents.SUSPENDED.equals(e.subtype())
+                || ContractEvents.RESUMED.equals(e.subtype()))) {
+            receive(PeopleInbound.EMPLOYMENT_CONSUMER, e, () -> status.contractChanged(e));
         }
     }
 

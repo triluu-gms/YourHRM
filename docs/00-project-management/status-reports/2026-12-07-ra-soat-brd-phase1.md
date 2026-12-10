@@ -98,8 +98,8 @@ Kiểm lại các nhận định của đợt rà soát DB trước:
 
 | BR | Tóm tắt | Trạng thái | Backend thiếu | Frontend thiếu | Ưu tiên |
 |---|---|---|---|---|---|
-| ATT-005 | Ngày lễ của lao động nước ngoài (Đ112(2)) | PARTIAL | Resolver luôn truyền `nationalityCode = null`; chưa có projection quốc tịch từ People. Ngày lễ đã cấu hình nhưng **không bao giờ được áp dụng**, nên sai luật định. | – | M |
-| ATT-039 | Đánh dấu ngày Not employed / Suspended | PARTIAL | Chưa tiêu thụ `ContractChanged` SUSPENDED/RESUMED; ngày tạm hoãn có thể bị tính vắng; chưa có test | – | M |
+| ATT-005 | Ngày lễ của lao động nước ngoài (Đ112(2)) | **Đã sửa 2026-12-10** (nhánh `ta/devA-holidays-suspension`) | Projection `att.ext_hr_person` (EmployeeHired v2, PersonalDataChanged, backfill `EmployeeDirectory`); lịch dự kiến (xử lý ngày, số ngày nghỉ phép, loại ngày OT) dùng quốc tịch; `PeopleStatusFeedIT` | – | M |
+| ATT-039 | Đánh dấu ngày Not employed / Suspended | **Đã sửa 2026-12-10** (nhánh `ta/devA-holidays-suspension`) | Tiêu thụ `ContractChanged` v2 SUSPENDED/RESUMED → `att.ext_hr_contract_suspension`; ngày tạm hoãn = SUSPENDED (TH), xử lý lại (kỳ CLOSED giữ nguyên, kỳ LOCKED → retro), không tính hưởng phép [verify-legal]; NOT_EMPLOYED đã có sẵn; `PeopleStatusFeedIT`. Còn lại: phép đã tích lũy của tháng cũ không tự tính lại | – | M |
 | ATT-036 | Nhân viên gửi điều chỉnh chấm công | PARTIAL | – | ESS chưa có form gửi điều chỉnh; drawer admin không cho đính kèm tệp | M |
 | ATT-040 | Đăng ký OT có sự đồng ý | PARTIAL | – | ESS chưa cho tự đăng ký OT hay tự xác nhận đồng ý | M |
 | ATT-061 | Đơn nghỉ theo ngày, nửa ngày, giờ | PARTIAL | – | ESS chỉ cho chọn loại nghỉ có theo dõi số dư (không xin được nghỉ ốm, thai sản); chưa có đơn vị giờ; chưa đính kèm tệp | M |

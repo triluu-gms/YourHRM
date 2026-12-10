@@ -59,10 +59,15 @@ public final class DayCalculator {
 
     public static DayResult compute(DayInput in) {
         String dayType = in.dayType();
-        if ("NOT_EMPLOYED".equals(in.employment()) || "SUSPENDED".equals(in.employment())) {
-            boolean ne = "NOT_EMPLOYED".equals(in.employment());
-            return empty(dayType, in.employment(), ne ? NOT_EMPLOYED_CODE : SUSPENDED_CODE, BigDecimal.ONE,
-                    List.of(), in.manualOverride());
+        if ("NOT_EMPLOYED".equals(in.employment())) {
+            return empty(dayType, in.employment(), NOT_EMPLOYED_CODE, BigDecimal.ONE, List.of(), in.manualOverride());
+        }
+        if ("SUSPENDED".equals(in.employment())) {
+            // ATT-039: a suspended day is never absent; only a scheduled working day counts as a suspended (unpaid)
+            // day, so weekly rest days and holidays inside the suspension do not inflate UNPAID / SI non-work days
+            BigDecimal qty = "WORKDAY".equals(dayType) && in.shift() != null && in.shift().dayValue() != null
+                    ? in.shift().dayValue() : BigDecimal.ZERO;
+            return empty(dayType, in.employment(), SUSPENDED_CODE, qty, List.of(), in.manualOverride());
         }
         Shift shift = in.shift();
         boolean workday = "WORKDAY".equals(dayType) && shift != null;

@@ -18,6 +18,7 @@ import vn.yourhrm.attendance.api.WorkSchedules;
 import vn.yourhrm.attendance.internal.domain.holiday.SubstituteHolidays;
 import vn.yourhrm.attendance.internal.domain.schedule.StandardDays;
 import vn.yourhrm.attendance.internal.infra.AttTransactional;
+import vn.yourhrm.attendance.internal.infra.schedule.PeopleStatusStore;
 import vn.yourhrm.attendance.internal.infra.schedule.ScheduleAssignmentStore;
 import vn.yourhrm.attendance.internal.infra.schedule.ScheduleAssignmentStore.AssignmentRow;
 import vn.yourhrm.attendance.internal.infra.schedule.ScheduleAssignmentStore.EmploymentDates;
@@ -36,6 +37,10 @@ import vn.yourhrm.shared.common.error.ApiException;
  * and location on that day, and the substitute day derived against the employee's own weekly rest days (BR-ATT-003):
  * a public paid holiday on a REST day moves to the next scheduled WORK day that is not itself a holiday. Holidays up to
  * {@link #LOOKBACK_DAYS} days before the range are considered, so a substitute inside the range is found.
+ *
+ * <p>ATT-005 (Labour Code Art. 112(2), Q12): the holidays are resolved with the nationality of the employment's person
+ * ({@code att.ext_hr_person}), so a foreign employee also gets the FOREIGNERS rows of the calendar for that
+ * nationality (and their substitute days); without a known nationality only the days for everyone apply.
  */
 @Service
 public class WorkScheduleResolver implements WorkSchedules {
@@ -45,12 +50,14 @@ public class WorkScheduleResolver implements WorkSchedules {
     private final ScheduleAssignmentStore assignments;
     private final ShiftPatternStore patterns;
     private final HolidayCalendars holidays;
+    private final PeopleStatusStore people;
 
     WorkScheduleResolver(ScheduleAssignmentStore assignments, ShiftPatternStore patterns,
-            HolidayCalendars holidays) {
+            HolidayCalendars holidays, PeopleStatusStore people) {
         this.assignments = assignments;
         this.patterns = patterns;
         this.holidays = holidays;
+        this.people = people;
     }
 
     @Override
@@ -121,7 +128,7 @@ public class WorkScheduleResolver implements WorkSchedules {
 
     private record Context(LocalDate from, List<AssignmentRow> rows, List<LineVersion> lines,
             Map<UUID, PatternRow> patterns, Map<UUID, ShiftRow> shifts, Map<String, List<Holiday>> holidayCache,
-            LocalDate holidayFrom, LocalDate holidayTo) {
+            LocalDate holidayFrom, LocalDate holidayTo, String nationalityCode) {
     }
 
     private Context load(UUID employmentId, LocalDate from, LocalDate to) {
@@ -130,7 +137,8 @@ public class WorkScheduleResolver implements WorkSchedules {
         Map<UUID, PatternRow> pats = patterns.patterns(rows.stream().map(AssignmentRow::patternId).distinct().toList());
         Map<UUID, ShiftRow> shifts = patterns.shifts(pats.values().stream().flatMap(p -> p.days().stream())
                 .map(PatternDay::shiftId).filter(Objects::nonNull).distinct().toList());
-        return new Context(from, rows, lines, pats, shifts, new HashMap<>(), from, to);
+        return new Context(from, rows, lines, pats, shifts, new HashMap<>(), from, to,
+                people.nationalityOfEmployment(employmentId));
     }
 
     private PlannedDay day(Context ctx, LocalDate d) {
@@ -147,7 +155,8 @@ public class WorkScheduleResolver implements WorkSchedules {
         Holiday holiday = null;
         if (line != null) {
             holiday = holidaysOf(ctx, line.legalEntityId(), line.locationId()).stream()
-                    .filter(h -> h.date().equals(d) && !h.foreignersOnly() && !"SUBSTITUTE".equals(h.dayType()))
+                    // the resolver returns only the days this employee is entitled to (foreigners' days included)
+                    .filter(h -> h.date().equals(d) && !"SUBSTITUTE".equals(h.dayType()))
                     .min(Comparator.comparing(h -> "PUBLIC".equals(h.dayType()) ? 0 : 1)).orElse(null);
         }
         return new PlannedDay(d, true, a.id(), a.assignmentKey(), a.patternId(),
@@ -160,7 +169,8 @@ public class WorkScheduleResolver implements WorkSchedules {
 
     private List<Holiday> holidaysOf(Context ctx, UUID legalEntityId, UUID locationId) {
         return ctx.holidayCache.computeIfAbsent(legalEntityId + "|" + locationId,
-                k -> holidays.holidays(legalEntityId, locationId, ctx.holidayFrom, ctx.holidayTo, null));
+                k -> holidays.holidays(legalEntityId, locationId, ctx.holidayFrom, ctx.holidayTo,
+                        ctx.nationalityCode));
     }
 
     /** The covering row; several lines: the one that started last (then the higher id, deterministic). */
