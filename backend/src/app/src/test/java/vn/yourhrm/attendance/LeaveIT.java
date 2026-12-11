@@ -11,8 +11,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
@@ -102,7 +105,8 @@ class LeaveIT extends IntegrationTest {
         String no = ADMIN.queryForObject("select employee_no from hr.employment where id = ?", String.class,
                 emp.employmentId());
         TestUser ess = PPL.userWith(tenant, "SELF", List.of(), AttendancePermissions.LEAVE_REQUEST_CREATE,
-                AttendancePermissions.LEAVE_REQUEST_VIEW, AttendancePermissions.LEAVE_BALANCE_VIEW);
+                AttendancePermissions.LEAVE_REQUEST_VIEW, AttendancePermissions.LEAVE_BALANCE_VIEW,
+                AttendancePermissions.ESS_VIEW);
         PPL.link(ess, emp);
         TestUser manager = PPL.userWith(tenant, "TENANT", List.of(), AttendancePermissions.LEAVE_REQUEST_VIEW);
         ADMIN.update("update core.org_unit_version set manager_user_id = ? where tenant_id = ? and org_unit_id = ?",
@@ -191,6 +195,18 @@ class LeaveIT extends IntegrationTest {
     UUID request(World w, TestUser who, String json) throws Exception {
         return UUID.fromString(JsonPath.read(body(postJson(who, "/employments/" + w.e() + "/leave-requests", json)
                 .andExpect(status().isCreated())), "$.id"));
+    }
+
+    static final byte[] PDF = "%PDF-1.7\n1 0 obj << >> endobj\n%%EOF".getBytes(StandardCharsets.US_ASCII);
+
+    /** Uploads a leave evidence file of the employment through Core's document service (ATT-061). */
+    UUID evidence(World w, TestUser who) throws Exception {
+        String b = body(mvc.perform(multipart("/api/v1/core/documents")
+                        .file(new MockMultipartFile("file", "giay-nghi-om.pdf", "application/pdf", PDF))
+                        .param("documentTypeCode", "ATT_LEAVE_EVIDENCE").param("ownerEntityId", w.e().toString())
+                        .with(as(who)))
+                .andExpect(status().isCreated()));
+        return UUID.fromString(JsonPath.read(b, "$.id"));
     }
 
     String requestStatus(UUID id) {
@@ -301,7 +317,12 @@ class LeaveIT extends IntegrationTest {
         postJson(w.ess(), "/employments/" + w.e() + "/leave-requests", sick.formatted(MON, MON.plusDays(1), ""))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("attachment-required"));
-        String att = ",\"attachmentDocumentIds\":[\"" + Ids.newId() + "\"]";
+        // an attachment is a leave evidence document of the employee's own employment
+        String unknown = ",\"attachmentDocumentIds\":[\"" + Ids.newId() + "\"]";
+        postJson(w.ess(), "/employments/" + w.e() + "/leave-requests", sick.formatted(MON, MON.plusDays(1), unknown
+                + ",\"siClaim\":{\"certificateType\":\"C65\"}")).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("invalid-attachment"));
+        String att = ",\"attachmentDocumentIds\":[\"" + evidence(w, w.ess()) + "\"]";
         postJson(w.ess(), "/employments/" + w.e() + "/leave-requests", sick.formatted(MON, MON.plusDays(1), att))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("si-claim-required"));
@@ -347,6 +368,187 @@ class LeaveIT extends IntegrationTest {
         assertThat(ADMIN.queryForObject("""
                 select count(*) from att.outbox_event where tenant_id = ? and event_type = 'att.AbsenceChanged'
                    and payload ->> 'status' = 'SHORTENED'""", Integer.class, w.tenant())).isEqualTo(1);
+    }
+
+    /**
+     * ATT-061 on ESS: the types without a balance (sick, maternity ...) are offered next to the balance-tracked ones,
+     * a balance-tracked type can be kept off ESS, hourly leave is the shift's working time inside the window (unpaid
+     * break excluded) and does not touch a balance when the type has none, and the evidence is uploaded by the
+     * employee.
+     */
+    @Test
+    void essOffersTypesWithoutBalanceHourlyLeaveWithinTheShiftAndEvidence() throws Exception {
+        World w = world("att-lv-ess");
+        // a type without a balance cannot be taken off ESS (Q5); a balance-tracked one can
+        postJson(w.admin(), "/leave-types", """
+                {"code":"STUDY","nameVi":"Nghỉ học","category":"OTHER","paidBy":"EMPLOYER","tracksBalance":false,
+                 "attendanceCode":"R","payrollCategory":"PAID_LEAVE_DAYS","essRequestable":false}""")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("ess-requestable-required"));
+        postJson(w.admin(), "/leave-types", """
+                {"code":"PERK","nameVi":"Phép thưởng","category":"COMPANY_PAID","paidBy":"EMPLOYER",
+                 "tracksBalance":true,"attendanceCode":"P","payrollCategory":"PAID_LEAVE_DAYS",
+                 "essRequestable":false}""").andExpect(status().isCreated());
+        postJson(w.admin(), "/leave-types", """
+                {"code":"HOURLY","nameVi":"Nghỉ việc riêng theo giờ","nameEn":"Hourly personal leave",
+                 "category":"COMPANY_PAID","paidBy":"EMPLOYER","minUnit":"HOUR","tracksBalance":false,
+                 "attendanceCode":"R","payrollCategory":"PAID_LEAVE_DAYS","maxDaysPerRequest":1}""")
+                .andExpect(status().isCreated());
+
+        String types = body(mvc.perform(get(BASE + "/me/leave-types").param("lang", "en").with(as(w.ess())))
+                .andExpect(status().isOk()));
+        List<String> codes = JsonPath.read(types, "$[*].code");
+        assertThat(codes).contains("ANNUAL", "SICK", "CHILD_SICK", "MATERNITY", "HOURLY")
+                .doesNotContain("PERK", "TOIL");
+        assertThat((List<Object>) JsonPath.read(types, "$[?(@.code == 'SICK')].units[*]"))
+                .containsExactly("DAY", "HALF_DAY");
+        assertThat((List<Object>) JsonPath.read(types, "$[?(@.code == 'HOURLY')].units[*]"))
+                .containsExactly("DAY", "HALF_DAY", "HOUR");
+        assertThat((List<Object>) JsonPath.read(types, "$[?(@.code == 'SICK')].requiresAttachment"))
+                .containsExactly(true);
+        assertThat((List<Object>) JsonPath.read(types, "$[?(@.code == 'HOURLY')].label"))
+                .containsExactly("Hourly personal leave");
+
+        // a type kept off ESS: the employee cannot file it, HR can on the employee's behalf
+        LocalDate day = MON.plusDays(7);
+        String perk = """
+                {"leaveTypeCode":"PERK","startDate":"%s"}""".formatted(day);
+        postJson(w.ess(), "/employments/" + w.e() + "/leave-requests", perk)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("not-ess-requestable"));
+        postJson(w.admin(), "/employments/" + w.e() + "/leave-requests/preview", perk).andExpect(status().isOk());
+
+        // hourly: shift 08:00-17:00 with an unpaid break 12:00-13:00; 10:00-14:00 is 3 working hours = 3/8 day
+        String hourly = """
+                {"leaveTypeCode":"%s","startDate":"%s","startTime":"%s","endTime":"%s"}""";
+        postJson(w.ess(), "/employments/" + w.e() + "/leave-requests/preview",
+                hourly.formatted("HOURLY", day, "10:00", "14:00")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.requestUnit").value("HOUR"))
+                .andExpect(jsonPath("$.durationHours").value(3.0))
+                .andExpect(jsonPath("$.durationDays").value(0.375));
+        postJson(w.ess(), "/employments/" + w.e() + "/leave-requests/preview",
+                hourly.formatted("HOURLY", day, "16:00", "18:00")).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("hours-outside-shift"));
+        postJson(w.ess(), "/employments/" + w.e() + "/leave-requests/preview",
+                hourly.formatted("HOURLY", day, "12:00", "13:00")).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("no-working-time"));
+        postJson(w.ess(), "/employments/" + w.e() + "/leave-requests/preview",
+                hourly.formatted("HOURLY", day.plusDays(5), "10:00", "11:00"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("no-working-day")); // Saturday: rest day
+        postJson(w.ess(), "/employments/" + w.e() + "/leave-requests/preview",
+                hourly.formatted("SICK", day, "10:00", "11:00")).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("unit-not-allowed"));
+        UUID hours = request(w, w.ess(), hourly.formatted("HOURLY", day, "10:00", "14:00"));
+        approve(w, hours);
+        assertThat(requestStatus(hours)).isEqualTo("APPROVED");
+        assertThat(ADMIN.queryForObject("select count(*) from att.leave_balance_ledger where leave_request_id = ?",
+                Integer.class, hours)).isZero();
+
+        // sick leave, half a day, with the employee's own certificate and the SI claim data
+        UUID doc = evidence(w, w.ess());
+        UUID sick = request(w, w.ess(), """
+                {"leaveTypeCode":"SICK","startDate":"%s","startPart":"PM","endPart":"FULL",
+                 "attachmentDocumentIds":["%s"],"siClaim":{"certificateType":"C65","certificateNo":"AB123456"}}"""
+                .formatted(day.plusDays(1), doc));
+        assertThat(ADMIN.queryForObject("select duration_days from att.leave_request where id = ?", BigDecimal.class,
+                sick)).isEqualByComparingTo("0.5");
+        mvc.perform(get("/api/v1/core/documents/" + doc).with(as(w.ess()))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.documentTypeCode").value("ATT_LEAVE_EVIDENCE"));
+        mvc.perform(get(BASE + "/me/requests").param("from", day.toString()).param("to", day.plusDays(2).toString())
+                        .with(as(w.ess()))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.subject == 'HOURLY')].unit").value(hasItem("HOUR")))
+                .andExpect(jsonPath("$[?(@.subject == 'SICK')].quantity").value(hasItem(0.5)));
+    }
+
+    void punch(World w, LocalDate d, String hhmm, String dir) {
+        LocalDateTime local = LocalDateTime.of(d, LocalTime.parse(hhmm));
+        ADMIN.update("""
+                insert into att.raw_punch (tenant_id, work_date_hint, punch_at, local_ts, tz_name, source,
+                       terminal_code, enrol_id, direction, dedup_key, import_job_id, employment_id, legal_entity_id,
+                       validation_status)
+                values (?, ?, ?, ?, 'Asia/Ho_Chi_Minh', 'IMPORT', 'T01', '101', ?, ?, ?, ?, ?, 'VALID')""",
+                w.tenant(), d, java.sql.Timestamp.from(local.atZone(VN).toInstant()), local, dir,
+                UUID.randomUUID().toString(), Ids.newId(), w.e(), w.le());
+    }
+
+    String dayCodes(World w, LocalDate d) {
+        return ADMIN.queryForObject("""
+                select codes::text from att.daily_timesheet where tenant_id = ? and employment_id = ?
+                   and work_date = ?""", String.class, w.tenant(), w.e(), d);
+    }
+
+    static BigDecimal qty(String codes, String code, String field) {
+        List<Object> v = JsonPath.read(codes, "$[?(@.code == '" + code + "')]." + field);
+        return v.isEmpty() ? null : new BigDecimal(String.valueOf(v.getFirst()));
+    }
+
+    @Test
+    void approvedHourlyLeaveReachesTheDayWithItsHoursAndTheRestIsWorkedOrAbsent() throws Exception {
+        World w = world("att-lv-hourly");
+        postJson(w.admin(), "/leave-types", """
+                {"code":"HOURLY","nameVi":"Nghỉ việc riêng theo giờ","category":"COMPANY_PAID","paidBy":"EMPLOYER",
+                 "minUnit":"HOUR","tracksBalance":false,"attendanceCode":"R","payrollCategory":"PAID_LEAVE_DAYS"}""")
+                .andExpect(status().isCreated());
+        postJson(w.admin(), "/leave-types", """
+                {"code":"HOURLY_UNPAID","nameVi":"Nghỉ không lương theo giờ","category":"PERSONAL_UNPAID",
+                 "paidBy":"UNPAID","minUnit":"HOUR","tracksBalance":false,"attendanceCode":"KL",
+                 "payrollCategory":"UNPAID_DAYS"}""").andExpect(status().isCreated());
+        LocalDate mon = MON.plusDays(7);
+        LocalDate tue = mon.plusDays(1);
+        // Monday: 2h of paid leave at the start, then worked from 10:00 to 17:00
+        punch(w, mon, "10:00", "IN");
+        punch(w, mon, "17:00", "OUT");
+        String hourly = """
+                {"leaveTypeCode":"%s","startDate":"%s","startTime":"%s","endTime":"%s"}""";
+        UUID paid = request(w, w.ess(), hourly.formatted("HOURLY", mon, "08:00", "10:00"));
+        // pending: not on the timesheet yet
+        recompute(w, mon, tue).andExpect(status().isOk());
+        assertThat(dayCodes(w, mon)).doesNotContain("\"R\"");
+        // approval re-processes the day (att.AbsenceChanged): R 0.25 with its 2 hours, the rest worked
+        approve(w, paid);
+        String codes = dayCodes(w, mon);
+        assertThat(qty(codes, "R", "qty")).isEqualByComparingTo("0.25");
+        assertThat(qty(codes, "R", "hours")).isEqualByComparingTo("2");
+        assertThat(qty(codes, "X", "qty")).isEqualByComparingTo("0.75");
+        assertThat(qty(codes, "X", "hours")).isNull();
+        assertThat(qty(codes, "V", "qty")).isNull();
+        Map<String, Object> day = ADMIN.queryForMap("""
+                select day_status, late_min, worked_hours, day_value from att.daily_timesheet
+                 where tenant_id = ? and employment_id = ? and work_date = ?""", w.tenant(), w.e(), mon);
+        assertThat(day.get("day_status")).isEqualTo("PRESENT");
+        assertThat(day.get("late_min")).isEqualTo(0);
+        assertThat((BigDecimal) day.get("worked_hours")).isEqualByComparingTo("6");
+        assertThat((BigDecimal) day.get("day_value")).isEqualByComparingTo("0.75");
+        // the day reads back through the timesheet API with the leave hours
+        mvc.perform(get(BASE + "/employments/" + w.e() + "/timesheets/" + mon).with(as(w.admin())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$..codes[?(@.code == 'R')].hours").value(hasItem(2.0)));
+
+        // Tuesday: 2h of unpaid leave at the end and no punches: the rest is absent
+        UUID unpaid = request(w, w.admin(), hourly.formatted("HOURLY_UNPAID", tue, "15:00", "17:00"));
+        approve(w, unpaid);
+        String tueCodes = dayCodes(w, tue);
+        assertThat(qty(tueCodes, "KL", "qty")).isEqualByComparingTo("0.25");
+        assertThat(qty(tueCodes, "KL", "hours")).isEqualByComparingTo("2");
+        assertThat(qty(tueCodes, "V", "qty")).isEqualByComparingTo("0.75");
+        assertThat(ADMIN.queryForObject("""
+                select has_blocking_exception from att.daily_timesheet where tenant_id = ? and employment_id = ?
+                   and work_date = ?""", Boolean.class, w.tenant(), w.e(), tue)).isFalse();
+
+        // once the leave no longer stands (cancellation of an approved leave is BR-ATT-066, phase 2), re-processing
+        // gives the day back to the punches
+        ADMIN.update("update att.leave_request set status = 'CANCELLED' where id = ?", paid);
+        recompute(w, mon, mon).andExpect(status().isOk());
+        String after = dayCodes(w, mon);
+        assertThat(qty(after, "R", "qty")).isNull();
+        assertThat(qty(after, "X", "qty")).isEqualByComparingTo("0.5"); // 10:00-17:00 = 6h: half a day
+        assertThat(qty(after, "V", "qty")).isEqualByComparingTo("0.5");
+    }
+
+    ResultActions recompute(World w, LocalDate from, LocalDate to) throws Exception {
+        return postJson(w.admin(), "/timesheets/recompute", """
+                {"employmentIds":["%s"],"from":"%s","to":"%s"}""".formatted(w.e(), from, to));
     }
 
     @Test

@@ -236,12 +236,16 @@ public class ContractSuspensionService {
                 .param("e", employmentId).update();
     }
 
+    /**
+     * SUSPENDED / RESUMED carry the whole range (Q12, ATT-039): {@code suspendedFrom} = first suspended day,
+     * {@code suspendedUntil} = planned (SUSPENDED) or recorded (RESUMED: {@code s} is read after the update) last day.
+     */
     private void publish(ContractView c, String subtype, SuspensionView s, LocalDate effective) {
         // retro flag: US-PPL-080 (integration stream)
         outbox.publish(contracts.flagRetro(new ContractChanged(tenant(), c.legalEntityId(), c.personId(),
                 c.employmentId(), effective, subtype, c.id(), c.contractNo(), c.contractTypeCode(), c.startDate(),
                 c.endDate(), c.definiteSeq(), c.previousContractId(), null, null, null, List.of(), s.id(),
-                s.reasonCode(), s.plannedEndDate(), false)));
+                s.reasonCode(), s.plannedEndDate(), false, false, null, s.validFrom())));
     }
 
     private SuspensionView find(UUID id) {

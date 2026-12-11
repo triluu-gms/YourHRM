@@ -3,6 +3,7 @@ import { Button, Checkbox, Col, DatePicker, Empty, Form, Input, InputNumber, Row
 import { PlusOutlined, SyncOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
+import { Link } from '@tanstack/react-router';
 import type { UUID } from '@/shared/api';
 import { PermissionGate, usePermission } from '@/shared/auth';
 import { ConfirmButton, DataTable, DescriptionList, FormDrawer, PageHeader, ProblemAlert, StatusTag, UnknownRef, useFeedback } from '@/shared/components';
@@ -51,7 +52,17 @@ export function ScheduleAssignmentsPage({
   const { t: ts } = useTranslation(SCHEDULES_NS);
   return (
     <div>
-      <PageHeader title={ts('assignment.title')} subTitle={ts('assignment.subtitle')}>
+      <PageHeader
+        title={ts('assignment.title')}
+        subTitle={ts('assignment.subtitle')}
+        extra={
+          <PermissionGate anyOf={P.SCHEDULE_ASSIGNMENT_IMPORT}>
+            <Link to="/core/imports" search={{ type: 'ATT_SCHEDULE_ASSIGNMENT' }}>
+              <Button>{ts('assignment.importExcel')}</Button>
+            </Link>
+          </PermissionGate>
+        }
+      >
         <Space wrap>
           <Typography.Text>{ts('common.employee')}</Typography.Text>
           <EmployeeSelect

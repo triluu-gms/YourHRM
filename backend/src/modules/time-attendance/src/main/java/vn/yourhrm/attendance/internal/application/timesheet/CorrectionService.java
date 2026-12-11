@@ -347,6 +347,15 @@ public class CorrectionService {
 
     // ------------------------------------------------------------------------------------------------ helpers
 
+    /** The active codes an employee may request for a day ({@link #REQUESTABLE_KINDS}), in display order. */
+    @AttTransactional(readOnly = true)
+    public List<CodeRow> requestableCodes() {
+        return store.effectiveCodes().values().stream()
+                .filter(c -> "ACTIVE".equals(c.status()) && REQUESTABLE_KINDS.contains(c.kind()))
+                .sorted(java.util.Comparator.comparingInt(CodeRow::displayOrder).thenComparing(CodeRow::code))
+                .toList();
+    }
+
     private void requireCode(String code, Set<String> kinds) {
         CodeRow r = store.effectiveCodes().get(code);
         if (r == null || !"ACTIVE".equals(r.status())) {

@@ -9,6 +9,7 @@ import { TaxResidencyTab } from './TaxResidencyTab';
 import { SpecialStatusesTab } from './SpecialStatusesTab';
 import { ResidencyProposalsPage } from './ResidencyProposalsPage';
 import { ExpiringDocumentsPage } from './ExpiringDocumentsPage';
+import { ConsentLink, PRIVACY_VIEW_PERMISSION } from './ConsentLink';
 
 const EMP = '018f0000-0000-7000-8000-0000000000e1';
 const PERSON = '018f0000-0000-7000-8000-0000000000e2';
@@ -206,5 +207,25 @@ describe('ExpiringDocumentsPage', () => {
 
     await user.click(screen.getByRole('tab', { name: 'Work permits (1)' }));
     expect(await screen.findByText('Renewal in progress')).toBeInTheDocument();
+  });
+});
+
+describe('ConsentLink', () => {
+  it('links HR to the SaaS consent screen of the person, only with the privacy permission', async () => {
+    await changeLanguage('en');
+    const privacyView = { code: PRIVACY_VIEW_PERMISSION, scopes: [{ scopeType: 'TENANT' as const, scopeIds: [], includeSubtree: true, fieldMaskLevel: 'NONE' as const }] };
+    server.use(http.get(`${API}/core/me`, () => HttpResponse.json({ ...meFixture, permissions: [...meFixture.permissions, privacyView] })));
+    const { unmount } = renderPage(<ConsentLink personId={PERSON} />);
+    const link = await screen.findByRole('link', { name: /Record \/ withdraw consent/ });
+    expect(link.getAttribute('href')).toBe(`/saas/privacy/consents?person=${PERSON}`);
+    unmount();
+  });
+
+  it('is hidden without the privacy permission', async () => {
+    await changeLanguage('en');
+    server.use(http.get(`${API}/core/me`, () => HttpResponse.json(meFixture)));
+    renderPage(<ConsentLink personId={PERSON} />);
+    await waitFor(() => expect(screen.queryByRole('link')).not.toBeInTheDocument());
+    expect(screen.queryByText('Record / withdraw consent')).not.toBeInTheDocument();
   });
 });

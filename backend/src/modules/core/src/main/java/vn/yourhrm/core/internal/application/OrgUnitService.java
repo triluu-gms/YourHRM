@@ -244,6 +244,41 @@ public class OrgUnitService {
     }
 
     /**
+     * Effective-date job (NFR-CORE-015, P-02 step 5 for P1 direct edits): publishes {@code core.OrgUnitChanged} again
+     * on the day a change saved in advance takes effect, so consumers that act on the organisation of "today" (the
+     * authorisation cache, derived LINE_MANAGER scopes) follow it at 00:00 instead of only at save time. One event per
+     * unit with a version starting on {@code day} that was recorded before that day: {@code change} =
+     * {@code EFFECTIVE_CLOSED} for a planned closure, {@code EFFECTIVE_MOVED} when its ancestry changes that day
+     * ({@code movedUnits} = the unit), else {@code EFFECTIVE}. Idempotent: a re-run publishes the same events again.
+     *
+     * @return the number of events published
+     */
+    @Transactional(readOnly = true)
+    public int publishTakingEffect(LocalDate day) {
+        UUID tenant = TenantContext.current().tenantId();
+        record Due(UUID unit, String status, boolean moved) {
+        }
+        List<Due> due = jdbc.sql("""
+                        select v.org_unit_id, v.status,
+                               (prev.id is not null and prev.path is distinct from v.path) as moved
+                          from core.org_unit_version v
+                          left join core.org_unit_version prev
+                                 on prev.tenant_id = v.tenant_id and prev.org_unit_id = v.org_unit_id
+                                and prev.valid_to = v.valid_from
+                         where v.tenant_id = :t and v.valid_from = :d and v.created_at < :start
+                         order by v.org_unit_id""")
+                .param("t", tenant).param("d", day)
+                .param("start", java.sql.Timestamp.from(day.atStartOfDay(BusinessClock.VIETNAM).toInstant()))
+                .query((rs, n) -> new Due(rs.getObject(1, UUID.class), rs.getString(2), rs.getBoolean(3))).list();
+        for (Due d : due) {
+            String change = "CLOSED".equals(d.status()) ? "EFFECTIVE_CLOSED" : d.moved() ? "EFFECTIVE_MOVED" : "EFFECTIVE";
+            events.publishEvent(new OrgUnitChanged(tenant, d.unit(), change, day,
+                    d.moved() ? Set.of(d.unit()) : Set.of()));
+        }
+        return due.size();
+    }
+
+    /**
      * Closes a unit from {@code effectiveFrom} (status CLOSED, US-CORE-012). Refused while it has active child units
      * or People reports active assignments in it on or after that date, and when versions already exist after the
      * one covering that date (conflicting future changes must be removed first).

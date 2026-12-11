@@ -38,11 +38,11 @@ public class SalaryStore {
             tenant_id, id, employment_id, pay_basis, salary_kind, base_salary_amount, agreed_net_amount,
             net_guaranteed_scope, si_salary_amount, currency_code, pay_scale_code, pay_scale_step_code, probation_pct,
             action_code, reason_code, decision_id, contract_appendix_id, valid_from, valid_to, source,
-            correction_reason, created_by, updated_by""";
+            correction_reason, created_by, updated_by, auto_origin, origin_contract_id""";
 
     private static final String VALUES = """
             :t, :id, :emp, :basis, :kind, :base, :net, cast(:scope as jsonb), :si, :cur, :scale, :step, :prob,
-            :action, :reason, :decision, :appendix, :vf, :vt, :source, :corr, :actor, :actor""";
+            :action, :reason, :decision, :appendix, :vf, :vt, :source, :corr, :actor, :actor, :origin, :ocontract""";
 
     private final HrDb db;
     private final HrJson json;
@@ -128,7 +128,8 @@ public class SalaryStore {
                     r.agreedNetAmount(), r.netGuaranteedScope(), r.siSalaryAmount(), r.currencyCode(),
                     r.payScaleCode(), r.payScaleStepCode(), r.probationPct(), r.actionCode(), r.reasonCode(),
                     r.decisionId(), r.contractAppendixId(), r.validFrom(), r.validTo(), r.source(), r.recordedAt(),
-                    r.supersededAt(), r.supersededBy(), r.correctionReason(), byRecord.getOrDefault(r.id(), List.of())));
+                    r.supersededAt(), r.supersededBy(), r.correctionReason(), byRecord.getOrDefault(r.id(), List.of()),
+                    r.autoOrigin(), r.originContractId()));
         }
         return out;
     }
@@ -159,7 +160,8 @@ public class SalaryStore {
                 rs.getObject("decision_id", UUID.class), rs.getObject("contract_appendix_id", UUID.class),
                 rs.getObject("valid_from", LocalDate.class), rs.getObject("valid_to", LocalDate.class),
                 rs.getString("source"), instant(rs, "recorded_at"), instant(rs, "superseded_at"),
-                rs.getObject("superseded_by", UUID.class), rs.getString("correction_reason"), List.of());
+                rs.getObject("superseded_by", UUID.class), rs.getString("correction_reason"), List.of(),
+                rs.getString("auto_origin"), rs.getObject("origin_contract_id", UUID.class));
     }
 
     private static Instant instant(ResultSet rs, String col) throws SQLException {
@@ -177,6 +179,7 @@ public class SalaryStore {
                 .param("step", r.payScaleStepCode()).param("prob", r.probationPct()).param("action", r.actionCode())
                 .param("reason", r.reasonCode()).param("decision", r.decisionId())
                 .param("appendix", r.contractAppendixId()).param("vf", r.validFrom()).param("vt", r.validTo())
-                .param("source", r.source()).param("corr", r.correctionReason()).param("actor", ctx.userAccountId());
+                .param("source", r.source()).param("corr", r.correctionReason()).param("actor", ctx.userAccountId())
+                .param("origin", r.autoOrigin()).param("ocontract", r.originContractId());
     }
 }

@@ -38,6 +38,10 @@ Event envelope, outbox/inbox and transport are covered in **yhrm-conventions**. 
 
 Also consumed (catalogue §6): `core.ReorgPackageStatusChanged` (re-evaluate schedule rules once `ACTIVE`), `core.JobCatalogueChanged`, `people.EmployeeHired`, `people.HireCancelled`, `people.StartDateChanged`, `people.ContractChanged` (SUSPENDED/RESUMED), `people.ProbationCompleted`, `people.SecondmentChanged`, `people.PersonalDataChanged`, `saas.ConsentChanged`.
 
+People's contract for T&A (Q12, decision-log §16, 2026-12-10; the T&A consumers are not built yet):
+- **Nationality (ATT-005, foreign-worker holidays, Labour Code Art. 112(2)):** `people.EmployeeHired` v2 carries `nationalityCode` (also the opening-load copy); later changes arrive in `people.PersonalDataChanged` (person-level: apply `nationalityCode` only when `changedFields` contains `nationality_code`, null then = cleared). As-of read: `EmployeeDirectory.PersonSummary.nationalityCode`.
+- **Suspension range (ATT-039):** `people.ContractChanged` v2 SUSPENDED/RESUMED carry `suspensionId`, `suspendedFrom`, `suspendedUntil` (both inclusive). SUSPENDED: `effectiveDate` = `suspendedFrom`, `suspendedUntil` = planned end or null (open). RESUMED: `effectiveDate` = return date, `suspendedUntil` = recorded last suspended day. Mark those days Suspended (not absent); they do not count toward annual-leave service [verify-legal].
+
 ## 2. Provided (ATT-P)
 | ID | What | To | When | MoSCoW |
 |---|---|---|---|---|

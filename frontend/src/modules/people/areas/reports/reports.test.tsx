@@ -89,6 +89,44 @@ describe('StatutoryReportDetailPage', () => {
     expect((body as { submittedOn: string }).submittedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
+  it('edits the review notes of a 6-monthly report per line (US-PPL-069)', async () => {
+    let body: unknown;
+    server.use(
+      ...lookups,
+      http.get(`${API}/people/statutory-reports/${REPORT}`, () => HttpResponse.json({ ...report, hrNotes: { HIRES: 'Kho mới' } })),
+      http.put(`${API}/people/statutory-reports/${REPORT}/notes`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ report: { ...report, version: 3 } });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<StatutoryReportDetailPage reportId={REPORT} />);
+
+    // stored notes show with the line label, not the key
+    expect(await screen.findByText('Kho mới')).toBeInTheDocument();
+    expect(screen.getByText('Employees added in the period')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Review notes/ }));
+    const dialog = await screen.findByRole('dialog');
+    const hires = within(dialog).getByLabelText('Employees added in the period');
+    expect(hires).toHaveValue('Kho mới');
+    await user.clear(hires);
+    await user.type(within(dialog).getByLabelText('Employees leaving in the period'), 'Nghỉ theo nguyện vọng');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(body).toEqual({ notes: { TERMINATIONS: 'Nghỉ theo nguyện vọng' } }));
+  });
+
+  it('offers no notes editing once the report is submitted', async () => {
+    server.use(
+      ...lookups,
+      http.get(`${API}/people/statutory-reports/${REPORT}`, () => HttpResponse.json({ ...report, status: 'SUBMITTED' })),
+    );
+    await changeLanguage('en');
+    renderPage(<StatutoryReportDetailPage reportId={REPORT} />);
+    expect(await screen.findByRole('button', { name: /Upload receipt/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Review notes/ })).not.toBeInTheDocument();
+  });
+
   it('shows the translated problem when cancelling fails', async () => {
     server.use(
       ...lookups,
@@ -120,6 +158,11 @@ describe('LabourBookPage', () => {
           fullName: 'Nguyễn Văn An',
           nationalId: '••••1234',
           siParticipating: true,
+          salary: { payBasis: 'NET', salaryKind: 'MONTHLY', baseAmount: 20000000, currencyCode: 'VND', validFrom: '2025-07-01' },
+          salaryHistory: [
+            { payBasis: 'GROSS', salaryKind: 'MONTHLY', baseAmount: 18000000, currencyCode: 'VND', validFrom: '2024-01-01' },
+            { payBasis: 'NET', salaryKind: 'MONTHLY', baseAmount: 20000000, currencyCode: 'VND', validFrom: '2025-07-01' },
+          ],
         },
       ],
     };
@@ -132,6 +175,10 @@ describe('LabourBookPage', () => {
     expect(await screen.findByText('Nguyễn Văn An')).toBeInTheDocument();
     expect(screen.getByText('••••1234')).toBeInTheDocument();
     expect(screen.getByText(/Identifiers are masked/)).toBeInTheDocument();
+    // the statutory pay form, not GROSS/NET, and the salary history (BR-PPL-140)
+    expect(screen.getByText('Time-based')).toBeInTheDocument();
+    expect(screen.queryByText('NET')).not.toBeInTheDocument();
+    expect(screen.getByText(/01\/01\/2024/)).toBeInTheDocument();
   });
 });
 

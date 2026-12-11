@@ -123,6 +123,7 @@
     }
   },
   "assignment": {
+    "importExcel": "Import từ Excel",
     "title": "Lịch làm việc của nhân viên",
     "subtitle": "Lịch được phân theo quy tắc hoặc thủ công, lịch làm việc theo ngày và ngày công chuẩn",
     "tab": "Phân lịch",

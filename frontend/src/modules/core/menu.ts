@@ -45,6 +45,7 @@ export const coreMenu: MenuEntry[] = [
     icon: 'safety',
     children: [
       { key: 'users', labelKey: 'nav.users', path: '/core/users', permissions: [P.USER_VIEW] },
+      { key: 'user-provisioning', labelKey: 'nav.userProvisioning', path: '/core/user-provisioning', permissions: [P.USER_VIEW] },
       { key: 'roles', labelKey: 'nav.roles', path: '/core/roles', permissions: [P.ROLE_VIEW] },
       { key: 'permissions', labelKey: 'nav.permissions', path: '/core/permissions', permissions: [P.PERMISSION_VIEW] },
       { key: 'support-sessions', labelKey: 'nav.supportSessions', path: '/core/support-sessions', permissions: [P.SUPPORT_SESSION_VIEW] },

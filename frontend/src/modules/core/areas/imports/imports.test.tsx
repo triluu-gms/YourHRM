@@ -263,7 +263,7 @@ describe('ImportJobPage', () => {
       http.get(`${API}/core/imports/jobs/${OB_JOB}/rows`, () => HttpResponse.json([])),
       http.post(`${API}/core/imports/jobs/${OB_JOB}/reconciliation/${RECON}/waive`, async ({ request }) => {
         reason = ((await request.json()) as { reason: string }).reason;
-        current = { ...current, reconciliation: [{ ...current.reconciliation[0], status: 'WAIVED', waiverReason: reason }] };
+        current = { ...current, reconciliation: [{ ...current.reconciliation[0]!, status: 'WAIVED', waiverReason: reason }] };
         return HttpResponse.json(current);
       }),
       http.post(`${API}/core/imports/jobs/${OB_JOB}/sign-off`, () => {
@@ -296,6 +296,40 @@ describe('ImportJobPage', () => {
     expect(await screen.findByRole('button', { name: /Ghi dữ liệu/ })).toBeInTheDocument();
   });
 
+  it('offers the reconciliation report without control totals and blocks the sign-off while rows have errors', async () => {
+    const gradeType: ImportTypeView = {
+      ...empType,
+      code: 'CORE_GRADE',
+      ownerModule: 'core',
+      nameVi: 'Ngạch bậc',
+      nameEn: 'Grades',
+      openingBalance: true,
+    };
+    const reports: string[] = [];
+    server.use(
+      http.get(`${API}/core/imports/types`, () => HttpResponse.json([empType, gradeType])),
+      http.get(`${API}/core/imports/jobs/${OB_JOB}`, () =>
+        HttpResponse.json(
+          job({ id: OB_JOB, importType: 'CORE_GRADE', ownerModule: 'core', mode: 'OPENING_BALANCE', status: 'RECONCILED', asOfDate: '2026-07-01', errorCount: 1 }),
+        ),
+      ),
+      http.get(`${API}/core/imports/jobs/${OB_JOB}/rows`, () => HttpResponse.json(rows)),
+      http.get(`${API}/core/imports/jobs/${OB_JOB}/reconciliation-report`, ({ request }) => {
+        reports.push(new URL(request.url).searchParams.get('lang') ?? '');
+        return new HttpResponse(new Blob(['x']), {
+          headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage(<ImportJobPage jobId={OB_JOB} />, { path: '/core/imports/x' });
+
+    expect(await screen.findByText(/Còn 1 dòng lỗi/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Ký xác nhận đối chiếu/ })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: /Tải báo cáo đối chiếu/ }));
+    await waitFor(() => expect(reports).toEqual(['vi']));
+  });
+
   it('hides the actions from a viewer without the run permission', async () => {
     server.use(
       http.get(`${API}/core/me`, () => HttpResponse.json(meWith('core.import.view'))),
@@ -306,5 +340,17 @@ describe('ImportJobPage', () => {
     expect(await screen.findByText(/Kiểm tra thử xong/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Ghi dữ liệu/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Hủy lần nhập/ })).not.toBeInTheDocument();
+  });
+
+  it('links a committed punch import to its T&A batch (void) by URL', async () => {
+    server.use(
+      http.get(`${API}/core/imports/jobs/${JOB}`, () =>
+        HttpResponse.json(job({ importType: 'ATT_PUNCH_EXCEL', ownerModule: 'att', status: 'COMMITTED', committedAt: '2026-12-07T03:00:00Z' })),
+      ),
+      http.get(`${API}/core/imports/jobs/${JOB}/rows`, () => HttpResponse.json([])),
+    );
+    renderPage(<ImportJobPage jobId={JOB} />, { path: '/core/imports/x' });
+    const button = await screen.findByRole('button', { name: /Xem lô chấm công/ });
+    expect(button.closest('a')?.getAttribute('href')).toBe(`/attendance/punch-imports?importJobId=${JOB}`);
   });
 });

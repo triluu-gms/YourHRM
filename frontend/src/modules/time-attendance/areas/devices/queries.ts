@@ -3,7 +3,9 @@ import type { ISODate, UUID } from '@/shared/api';
 import {
   devicesApi,
   mappingsApi,
+  punchImportsApi,
   quarantineApi,
+  type BatchQuery,
   type DeviceRequest,
   type MappingQuery,
   type MappingRequest,
@@ -19,6 +21,8 @@ export const deviceKeys = {
   device: (id: UUID) => ['att', 'devices', 'device', id] as const,
   mappings: (q: MappingQuery) => ['att', 'devices', 'mappings', q] as const,
   quarantine: (q: QuarantineQuery) => ['att', 'devices', 'quarantine', q] as const,
+  batches: (q: BatchQuery) => ['att', 'devices', 'punch-imports', q] as const,
+  batch: (id: UUID) => ['att', 'devices', 'punch-import', id] as const,
   counts: (q: { legalEntityId?: UUID; from: ISODate; to: ISODate }) => ['att', 'devices', 'quarantine-counts', q] as const,
 };
 
@@ -85,5 +89,23 @@ export function useIgnorePunches() {
   return useMutation({
     mutationFn: ({ punches, reason }: { punches: PunchRef[]; reason: string }) => quarantineApi.ignore(punches, reason),
     onSuccess: invalidate,
+  });
+}
+
+export const usePunchImports = (q: BatchQuery, enabled = true) =>
+  useQuery({ queryKey: deviceKeys.batches(q), queryFn: () => punchImportsApi.list(q), placeholderData: keepPreviousData, enabled });
+
+export const usePunchImport = (id: UUID | undefined) =>
+  useQuery({ queryKey: deviceKeys.batch(id ?? ''), queryFn: () => punchImportsApi.get(id as UUID), enabled: !!id });
+
+/** Voiding recomputes days: timesheets are refreshed too. */
+export function useVoidPunchImport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ importJobId, reason }: { importJobId: UUID; reason: string }) => punchImportsApi.void(importJobId, reason),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: deviceKeys.all });
+      void qc.invalidateQueries({ queryKey: ['att', 'timesheets'] });
+    },
   });
 }

@@ -118,7 +118,7 @@
     "title": "Các phiên bản",
     "upload": "Tải lên phiên bản",
     "uploadTitle": "Phiên bản mẫu mới",
-    "uploadHint": "Tệp .html được kết xuất ra PDF/A với phông tiếng Việt. Tệp .docx được trộn bằng poi-tl và hiện chỉ xuất ra .docx.",
+    "uploadHint": "Tệp .html được kết xuất ra PDF/A với phông tiếng Việt. Tệp .docx được trộn bằng poi-tl và xuất ra .docx, hoặc PDF khi máy chủ có dịch vụ chuyển đổi.",
     "uploaded": "Đã tải lên ở trạng thái nháp. Hãy xem thử rồi ban hành.",
     "published": "Đã ban hành phiên bản.",
     "publishConfirm": "Ban hành phiên bản này?",
@@ -141,10 +141,13 @@
     "previewLabel": "Xem thử phiên bản {no}",
     "previewOpened": "Bản xem thử đã mở ở tab mới.",
     "previewBlocked": "Trình duyệt chặn tab xem thử nên tệp đã được tải xuống.",
+    "previewDownloaded": "Đã tải xuống bản xem thử.",
     "publish": "Ban hành",
     "publishLabel": "Ban hành phiên bản {no}",
     "none": "Chưa tải lên phiên bản nào.",
-    "noFields": "Phiên bản này không dùng trường trộn nào."
+    "noFields": "Phiên bản này không dùng trường trộn nào.",
+    "docxFallback": "Máy chủ chưa có dịch vụ chuyển DOCX sang PDF. Phiên bản xuất PDF từ mẫu DOCX sẽ tạm sinh tệp DOCX; văn bản chuẩn nên dùng mẫu HTML.",
+    "previewDocx": "Đã tải xuống bản xem thử dạng DOCX (chưa có dịch vụ chuyển sang PDF)."
   },
   "fields": {
     "title": "Các trường có thể dùng",
@@ -153,7 +156,8 @@
     "fromCore": "Dùng được trong mọi mẫu",
     "image": "Ảnh",
     "sample": "Giá trị xem thử",
-    "copied": "Đã sao chép trường."
+    "copied": "Đã sao chép trường.",
+    "fromWorkflow": "Vết phê duyệt (khi văn bản gắn với một yêu cầu phê duyệt)"
   },
   "purpose": {
     "LABOUR_CONTRACT": "Hợp đồng lao động",
@@ -188,13 +192,16 @@
     "no-published-template": "Chưa có phiên bản nào của mẫu này được ban hành cho ngày đó.",
     "no-template": "Công ty chưa có mẫu với mã đó.",
     "template-not-numbered": "Mẫu có in số văn bản nhưng chưa gắn số hiệu.",
-    "pdf-converter-unavailable": "Chuyển mẫu DOCX sang PDF cần dịch vụ chuyển đổi hiện chưa chạy. Hãy ban hành phiên bản xuất ra DOCX.",
+    "pdf-converter-unavailable": "Máy chủ chưa có dịch vụ chuyển DOCX sang PDF; văn bản sẽ được xuất ở dạng DOCX.",
     "empty-file": "Tệp rỗng.",
     "file-too-large": "Tệp vượt quá dung lượng cho phép.",
     "media-type-not-allowed": "Loại tệp này không được chấp nhận cho loại tài liệu đã chọn.",
     "file-type-mismatch": "Nội dung hoặc phần mở rộng của tệp không khớp với loại tệp.",
     "document-access-denied": "Bạn không có quyền trên bản ghi sở hữu tài liệu này.",
-    "document-not-ready": "Tệp chưa dùng được: đang quét mã độc hoặc quét thất bại."
+    "document-not-ready": "Tệp chưa dùng được: đang quét mã độc hoặc quét thất bại.",
+    "pdf-conversion-failed": "Dịch vụ chuyển đổi PDF tạm thời không phản hồi. Hãy thử lại sau hoặc dùng phiên bản xuất DOCX.",
+    "invalid-letterhead-document": "Hãy chọn ảnh tiêu đề thư / con dấu của chính pháp nhân này và đã quét mã độc sạch.",
+    "missing-workflow-instance": "Mẫu có in vết phê duyệt (wf.*) nhưng văn bản không gắn với yêu cầu phê duyệt nào."
   },
   "retentionClass": {
     "COMPANY_RECORDS": "Hồ sơ doanh nghiệp",
@@ -208,5 +215,20 @@
     "CHECKIN_PHOTO": "Ảnh chấm công",
     "CANDIDATE": "Hồ sơ ứng viên",
     "EVIDENCE": "Hồ sơ chứng minh"
+  },
+  "letterhead": {
+    "title": "Tiêu đề thư và con dấu",
+    "hint": "Ảnh PNG/JPEG, tối đa 2 MB, dùng trong mẫu văn bản qua trường le.letterhead và le.seal. Ảnh dùng được sau khi quét mã độc sạch.",
+    "letterhead": "Tiêu đề thư",
+    "seal": "Con dấu",
+    "none": "Chưa gán",
+    "upload": "Tải ảnh lên",
+    "replace": "Thay ảnh",
+    "remove": "Bỏ gán",
+    "open": "Xem ảnh",
+    "scanning": "Đang quét mã độc, ảnh sẽ được gán khi quét xong.",
+    "assigned": "Đã cập nhật tiêu đề thư / con dấu.",
+    "sealRestricted": "Ảnh con dấu là dữ liệu hạn chế: mỗi lần xem đều được ghi nhật ký.",
+    "removeConfirm": "Bỏ gán ảnh này khỏi pháp nhân?"
   }
 }

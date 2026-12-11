@@ -5,6 +5,7 @@ import { PeoplePermissions as P } from '../../permissions';
 import { ContractDetailPage } from './ContractDetailPage';
 import { DecisionDetailPage } from './DecisionDetailPage';
 import { ExpiringContractsPage, ProbationsEndingPage } from './ExpiryListPages';
+import { DecisionLegalBasesPage } from './legalBasis';
 
 /** Contracts & decisions area (EP-PPL-06, US-PPL-047..058). Paths are linked from `menu.ts` and other areas. */
 export const expiringContractsRoute = createRoute({
@@ -36,4 +37,18 @@ export const decisionDetailRoute = createRoute({
   },
 });
 
-export const contractsRoutes = [expiringContractsRoute, probationsEndingRoute, contractDetailRoute, decisionDetailRoute];
+/** Legal basis catalogue per decision type (BR-PPL-130, review Q11). */
+export const decisionLegalBasesRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/people/decisions/legal-bases',
+  beforeLoad: requirePermission(P.DECISION_VIEW),
+  component: DecisionLegalBasesPage,
+});
+
+export const contractsRoutes = [
+  expiringContractsRoute,
+  probationsEndingRoute,
+  contractDetailRoute,
+  decisionDetailRoute,
+  decisionLegalBasesRoute,
+];

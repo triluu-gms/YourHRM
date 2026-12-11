@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, DatePicker, Input, Space } from 'antd';
+import { Button, DatePicker, Input, Select, Space } from 'antd';
 import { UserAddOutlined } from '@ant-design/icons';
 import { Link, useNavigate } from '@tanstack/react-router';
 import type { Dayjs } from 'dayjs';
@@ -9,6 +9,7 @@ import { DataTable, ListExportButton, PageHeader, usePaging } from '@/shared/com
 import { DATE_FORMAT, formatDate } from '@/shared/format';
 import type { UUID } from '@/shared/api';
 import {
+  EmployeeCategorySelect,
   EmploymentStatusSelect,
   EmploymentStatusTag,
   JobTitleName,
@@ -22,6 +23,7 @@ import {
   type EmploymentStatus,
 } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
+import { WORKER_CATEGORIES } from '../person/api';
 import { useEmployeeSearch } from './queries';
 
 /** Employee directory (US-PPL-015): scoped and masked by the backend; accent-insensitive name or number search. */
@@ -34,6 +36,8 @@ export function EmployeesListPage() {
   const [status, setStatus] = useState<EmploymentStatus | undefined>();
   const [legalEntityId, setLegalEntityId] = useState<UUID | undefined>();
   const [orgUnitId, setOrgUnitId] = useState<UUID | undefined>();
+  const [workerCategoryCode, setWorkerCategoryCode] = useState<string | undefined>();
+  const [employeeCategoryCode, setEmployeeCategoryCode] = useState<string | undefined>();
   const [asOf, setAsOf] = useState<Dayjs | null>(null);
 
   const query = useEmployeeSearch({
@@ -41,6 +45,8 @@ export function EmployeesListPage() {
     status,
     legalEntityId,
     orgUnitId,
+    workerCategoryCode,
+    employeeCategoryCode,
     asOf: toIsoDate(asOf) ?? undefined,
     page: paging.page,
     size: paging.size,
@@ -61,7 +67,7 @@ export function EmployeesListPage() {
             <ListExportButton
               listCode="hr.employees"
               fileName="employees"
-              filters={{ q: q || undefined, status, legalEntityId, orgUnitId, asOf: toIsoDate(asOf) ?? undefined }}
+              filters={{ q: q || undefined, status, legalEntityId, orgUnitId, workerCategoryCode, employeeCategoryCode, asOf: toIsoDate(asOf) ?? undefined }}
               columns={['employeeNo', 'fullName', 'nationalIdMasked', 'legalEntityId', 'orgUnitId', 'status', 'hireDate', 'endDate']}
             />
             <PermissionGate anyOf={P.EMPLOYMENT_CREATE}>
@@ -106,6 +112,23 @@ export function EmployeesListPage() {
             legalEntityId={legalEntityId}
             value={orgUnitId}
             onChange={filterChanged(setOrgUnitId)}
+          />
+          {/* US-PPL-015: the category filters the backend and the list export already accept */}
+          <Select<string>
+            allowClear
+            aria-label={tp('directory.workerCategory')}
+            placeholder={tp('directory.allWorkerCategories')}
+            style={{ width: 200 }}
+            value={workerCategoryCode}
+            onChange={filterChanged(setWorkerCategoryCode)}
+            options={WORKER_CATEGORIES.map((c) => ({ value: c, label: tp(`directory.workerCategories.${c}`, { defaultValue: c }) }))}
+          />
+          <EmployeeCategorySelect
+            aria-label={tp('directory.employeeCategory')}
+            placeholder={tp('directory.allEmployeeCategories')}
+            style={{ width: 220 }}
+            value={employeeCategoryCode}
+            onChange={filterChanged(setEmployeeCategoryCode)}
           />
           <DatePicker
             aria-label={tp('common.asOf')}

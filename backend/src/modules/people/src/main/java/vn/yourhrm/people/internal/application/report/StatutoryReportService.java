@@ -9,6 +9,7 @@ import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -120,6 +121,34 @@ public class StatutoryReportService {
         reports.requireLegalEntity(PeoplePermissions.STATUTORY_REPORT_VIEW, PeoplePermissions.STATUTORY_REPORT_EXECUTE,
                 r.legalEntityId());
         return withDocuments(r);
+    }
+
+    /**
+     * HR's review notes of a 6-monthly report (US-PPL-141 "HR xem xét và điều chỉnh ghi chú"; AC audit 2026-12-10):
+     * regenerates the report of the same period with {@code notes} (stored and printed; empty clears them). The period
+     * code is found again from the legal pack by the report's start and end. Not after submission (cancel first).
+     */
+    @HrTransactional
+    public Generation updateNotes(UUID id, Map<String, String> notes) {
+        ReportView r = get(id);
+        if (!"LABOUR_CHANGE_6M".equals(r.reportType())) {
+            throw ApiException.unprocessable("report-notes-not-supported", "Review notes are kept for the 6-monthly "
+                    + "labour change report only");
+        }
+        if ("CANCELLED".equals(r.status())) {
+            throw ApiException.unprocessable("invalid-status-transition", "The report is cancelled");
+        }
+        for (int year : new LinkedHashSet<>(List.of(r.periodEnd().getYear(), r.periodStart().getYear()))) {
+            for (String code : reports.sixMonthCodes(r.legalEntityId(), year)) {
+                LabourReportService.Period p = reports.sixMonthPeriod(r.legalEntityId(), year, code);
+                if (p.start().equals(r.periodStart()) && p.end().equals(r.periodEnd())) {
+                    return generate(new GenerateRequest(r.legalEntityId(), r.reportType(), year, code, null, null,
+                            notes == null ? Map.of() : notes));
+                }
+            }
+        }
+        throw ApiException.unprocessable("invalid-report-period", "The report's period " + r.periodStart() + " - "
+                + r.periodEnd() + " is no longer a 6-monthly period of the legal pack");
     }
 
     /** Generates (or regenerates as a new file version) the live report of the legal entity, type and period. */

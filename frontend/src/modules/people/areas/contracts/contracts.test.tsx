@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import dayjs from 'dayjs';
 import { API, HttpResponse, mswHttp as http, problem, server } from '@/test/server';
 import { renderPage, screen, userEvent, waitFor, within } from '@/test/render';
 import { changeLanguage } from '@/shared/i18n';
 import type { EmployeeProfile } from '../../common';
-import type { ContractView, DecisionView, ExpiringContract } from './api';
+import type { ContractView, DecisionLegalBasisEntry, DecisionView, ExpiringContract } from './api';
+import { DecisionLegalBasesPage } from './legalBasis';
 import { ContractsTab, DecisionsTab } from './tabs';
 import { ContractDetailPage } from './ContractDetailPage';
+import { termsToRequest } from './components';
 import { DecisionDetailPage } from './DecisionDetailPage';
 import { ExpiringContractsPage } from './ExpiryListPages';
 
@@ -48,6 +51,11 @@ const decision: DecisionView = {
   status: 'APPROVED',
   version: 1,
 };
+
+const legalBases: DecisionLegalBasisEntry[] = [
+  { decisionTypeCode: 'PROMOTION', legalBasis: 'Căn cứ Bộ luật Lao động;\nCăn cứ bổ nhiệm;', builtIn: true, verifyLegal: true, version: null },
+  { decisionTypeCode: 'TRANSFER', legalBasis: 'Căn cứ quy chế điều chuyển;', builtIn: false, verifyLegal: false, version: 3 },
+];
 
 const lookupHandlers = [
   ...['legal-entities', 'org-units', 'job-titles', 'locations', 'grade-structures'].map((p) =>
@@ -192,6 +200,42 @@ describe('ContractDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'Cancel contract' })).not.toBeInTheDocument();
     expect(screen.getByText('Appendices')).toBeInTheDocument();
   });
+
+  it('shows the art. 21 terms, the authorisation letter, masked pay and missing terms', async () => {
+    server.use(
+      ...handlers({
+        ...contract,
+        signatoryName: 'Lê Văn Giám',
+        signatoryAuthorisationNo: '05/2026/GUQ',
+        signatoryAuthorisationDate: '2026-01-02',
+        terms: { workplace: 'Văn phòng Hà Nội', workingTime: '40h/week', allowances: [{ name: 'Lunch' }], defaulted: ['workplace'] },
+        payTermsMasked: true,
+        missingTerms: ['socialInsurance'],
+      }),
+    );
+    await changeLanguage('en');
+    renderPage(<ContractDetailPage contractId={C1} />);
+    expect(await screen.findByText('05/2026/GUQ')).toBeInTheDocument();
+    expect(screen.getByText('Contract terms (Labour Code art. 21)')).toBeInTheDocument();
+    expect(screen.getByText('Văn phòng Hà Nội')).toBeInTheDocument();
+    expect(screen.getByText('from records')).toBeInTheDocument();
+    expect(screen.getAllByText('Hidden (pay permission required)').length).toBe(2);
+    expect(screen.getByText('Mandatory terms still missing: Social, health and unemployment insurance.')).toBeInTheDocument();
+  });
+});
+
+describe('termsToRequest', () => {
+  it('sends the art. 21 terms and the authorisation letter, dropping blank allowance rows', () => {
+    const body = termsToRequest({
+      contractTypeCode: 'INDEFINITE',
+      signatoryAuthorisationNo: '05/2026/GUQ',
+      signatoryAuthorisationDate: dayjs('2026-01-02'),
+      labourTerms: { workplace: ' ', workingTime: '40h', salaryAmount: 15000000, allowances: [{ name: 'Lunch', amount: 730000 }, { name: '' }] },
+    });
+    expect(body.signatoryAuthorisationDate).toBe('2026-01-02');
+    expect(body.labourTerms).toMatchObject({ workplace: null, workingTime: '40h', salaryAmount: 15000000, allowances: [{ name: 'Lunch', amount: 730000 }] });
+    expect(termsToRequest({ contractTypeCode: 'INDEFINITE', labourTerms: { allowances: [] } }).labourTerms).toBeNull();
+  });
 });
 
 describe('Decisions', () => {
@@ -199,6 +243,7 @@ describe('Decisions', () => {
     let body: Record<string, unknown> | undefined;
     server.use(
       http.get(`${API}/people/employments/${EMP}/decisions`, () => HttpResponse.json([decision])),
+      http.get(`${API}/people/decision-legal-bases`, () => HttpResponse.json(legalBases)),
       http.post(`${API}/people/decisions`, async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>;
         return HttpResponse.json({ ...decision, id: 'd2', decisionNo: 'QD-008' }, { status: 201 });
@@ -212,19 +257,101 @@ describe('Decisions', () => {
     const drawer = await screen.findByRole('dialog');
     await user.click(within(drawer).getByRole('combobox', { name: 'Decision type' }));
     await user.click(await screen.findByTitle('Promotion'));
+    // the legal basis follows the catalogue of the chosen type (BR-PPL-130)
+    await waitFor(() =>
+      expect(within(drawer).getByRole('textbox', { name: 'Legal basis' })).toHaveValue('Căn cứ Bộ luật Lao động;\nCăn cứ bổ nhiệm;'),
+    );
     await user.click(within(drawer).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(body).toMatchObject({ employmentId: EMP, decisionTypeCode: 'PROMOTION' }));
+    await waitFor(() =>
+      expect(body).toMatchObject({ employmentId: EMP, decisionTypeCode: 'PROMOTION', legalBasis: 'Căn cứ Bộ luật Lao động;\nCăn cứ bổ nhiệm;' }),
+    );
     expect(typeof body?.effectiveDate).toBe('string');
   });
 
-  it('shows a decision with sign / cancel / reissue', async () => {
-    server.use(...lookupHandlers, http.get(`${API}/people/decisions/${D1}`, () => HttpResponse.json(decision)));
+  it('shows a decision with sign / cancel / reissue and edits its legal basis', async () => {
+    let put: Record<string, unknown> | undefined;
+    server.use(
+      ...lookupHandlers,
+      http.get(`${API}/people/decisions/${D1}`, () => HttpResponse.json({ ...decision, legalBasis: 'Căn cứ A;\nCăn cứ B.' })),
+      http.put(`${API}/people/decisions/${D1}/legal-basis`, async ({ request }) => {
+        put = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ ...decision, legalBasis: put.legalBasis, version: 2 });
+      }),
+    );
     await changeLanguage('en');
+    const user = userEvent.setup();
     renderPage(<DecisionDetailPage decisionId={D1} />);
     expect(await screen.findByText('Decision QD-007')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Record signature' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel decision' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reissue' })).toBeInTheDocument();
+    expect(screen.getByText(/Căn cứ A;/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Edit legal basis' }));
+    const drawer = await screen.findByRole('dialog');
+    const box = within(drawer).getByRole('textbox', { name: 'Legal basis' });
+    await user.clear(box);
+    await user.type(box, 'Căn cứ C;');
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(put).toEqual({ legalBasis: 'Căn cứ C;', version: 1 }));
+  });
+
+  it('hides the legal basis edit once the decision is signed', async () => {
+    server.use(...lookupHandlers, http.get(`${API}/people/decisions/${D1}`, () => HttpResponse.json({ ...decision, status: 'SIGNED', legalBasis: 'Căn cứ A;' })));
+    await changeLanguage('en');
+    renderPage(<DecisionDetailPage decisionId={D1} />);
+    expect(await screen.findByText(/Căn cứ A;/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit legal basis' })).not.toBeInTheDocument();
+  });
+
+  it('links a cancelled decision to the one that re-issued it (number trail)', async () => {
+    const D2 = '018f0000-0000-7000-8000-0000000000d2';
+    server.use(
+      ...lookupHandlers,
+      http.get(`${API}/people/decisions/${D1}`, () => HttpResponse.json({ ...decision, status: 'CANCELLED', replacedByDecisionId: D2 })),
+      http.get(`${API}/people/decisions/${D2}`, () => HttpResponse.json({ ...decision, id: D2, decisionNo: 'QD-008', replacesDecisionId: D1 })),
+    );
+    await changeLanguage('en');
+    renderPage(<DecisionDetailPage decisionId={D1} />);
+    expect(await screen.findByText('Replaced by')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'QD-008' })).toBeInTheDocument();
+    expect(screen.queryByText('Replaces decision')).not.toBeInTheDocument();
+  });
+});
+
+describe('DecisionLegalBasesPage', () => {
+  it('lists the catalogue with the verify-legal flag, edits a type and resets it', async () => {
+    let saved: Record<string, unknown> | undefined;
+    let resetType: string | undefined;
+    server.use(
+      http.get(`${API}/people/decision-legal-bases`, () => HttpResponse.json(legalBases)),
+      http.put(`${API}/people/decision-legal-bases/:type`, async ({ request, params }) => {
+        saved = { type: params.type, ...((await request.json()) as Record<string, unknown>) };
+        return HttpResponse.json({ ...legalBases[0], builtIn: false, version: 0 });
+      }),
+      http.delete(`${API}/people/decision-legal-bases/:type`, ({ params }) => {
+        resetType = params.type as string;
+        return HttpResponse.json(legalBases[0]);
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<DecisionLegalBasesPage />);
+    expect(await screen.findByText('Legal basis by decision type')).toBeInTheDocument();
+    expect(screen.getByText(/verify-legal/)).toBeInTheDocument();
+    expect(await screen.findByText('Generic sample, needs legal review')).toBeInTheDocument();
+    expect(screen.getByText('Customised for the company')).toBeInTheDocument();
+
+    await user.click(screen.getAllByRole('button', { name: 'Edit' })[0] as HTMLElement);
+    const drawer = await screen.findByRole('dialog');
+    const box = within(drawer).getByRole('textbox', { name: 'Legal basis' });
+    await user.clear(box);
+    await user.type(box, 'Căn cứ mới;');
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(saved).toEqual({ type: 'PROMOTION', legalBasis: 'Căn cứ mới;', version: null }));
+
+    await user.click(screen.getByRole('button', { name: 'Back to default' }));
+    await user.click(await screen.findByRole('button', { name: /OK|Confirm|Yes/ }));
+    await waitFor(() => expect(resetType).toBe('TRANSFER'));
   });
 });
 

@@ -134,7 +134,8 @@
     "pending": "Pending",
     "notFound": "Request not found or not visible to you",
     "trailDefinition": "Using definition {code}",
-    "trailOutcome": "Outcome: {outcome}"
+    "trailOutcome": "Outcome: {outcome}",
+    "printTrail": "Print approval trail"
   },
   "subjectType": {
     "att": {
@@ -536,5 +537,19 @@
     "ESCALATE_UP": "escalate to the next manager",
     "LE_HR_ADMIN": "HR admins of the legal entity",
     "FAIL": "stop the request"
+  },
+  "attachments": {
+    "label": "Attachments",
+    "add": "Attach file",
+    "hint": "Up to {max} files: PDF, Word, Excel, PNG/JPEG images or CSV, within the company's size limit. Files are virus-scanned before they can be opened.",
+    "remove": "Remove {name}",
+    "scanning": "Virus scan pending",
+    "open": "Open file (link valid for 15 minutes)",
+    "notReady": "Not available yet: the file is being virus-scanned or the scan failed"
+  },
+  "errors": {
+    "not-a-participant": "Only the requester and the approvers of the request can attach files.",
+    "too-many-attachments": "An action can cite at most 10 distinct files.",
+    "unknown-document": "The attachment does not belong to this request. Upload the file again."
   }
 }

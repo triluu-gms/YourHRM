@@ -16,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -129,6 +130,13 @@ class StatutoryReportController {
     @RequiresPermission(PeoplePermissions.STATUTORY_REPORT_EXECUTE)
     public ReportView cancel(@PathVariable UUID id, @Valid @RequestBody VersionBody body) {
         return register.cancel(id, body.version());
+    }
+
+    /** HR's review notes of a 6-monthly report: stored and printed in a regenerated file version (US-PPL-069). */
+    @PutMapping("/{id}/notes")
+    @RequiresPermission(PeoplePermissions.STATUTORY_REPORT_EXECUTE)
+    public Generation notes(@PathVariable UUID id, @Valid @RequestBody NotesBody body) {
+        return register.updateNotes(id, body.notes());
     }
 
     @PostMapping("/{id}/pdf")

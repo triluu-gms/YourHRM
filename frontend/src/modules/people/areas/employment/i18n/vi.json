@@ -145,8 +145,13 @@
     "effectiveDate": "Ngày hiệu lực",
     "endDate": "Ngày kết thúc (điều chuyển tạm thời)",
     "noticeDate": "Ngày thông báo",
-    "consentDocumentId": "Văn bản đồng ý của người lao động (id)",
-    "contractAppendixId": "Phụ lục hợp đồng (id)",
+    "consentDocumentId": "Văn bản đồng ý của người lao động (Điều 29 BLLĐ)",
+    "consentHint": "Bắt buộc khi tổng số ngày tạm chuyển việc vượt giới hạn trong năm. Chọn văn bản đã tải lên hoặc tải bản scan có chữ ký.",
+    "consentPick": "Chọn văn bản đồng ý đã tải lên",
+    "consentNone": "Chưa có văn bản đồng ý nào cho quan hệ lao động này",
+    "consentScanning": "đang quét virus",
+    "consentUpload": "Tải văn bản đồng ý",
+    "contractAppendixId": "Phụ lục hợp đồng",
     "signatoryName": "Người ký",
     "signatoryTitle": "Chức vụ người ký",
     "comment": "Ghi chú",
@@ -248,7 +253,7 @@
     "agreedNetRequired": "Lương NET cần số tiền NET thỏa thuận.",
     "correctionReasonRequired": "Cần nhập lý do đính chính.",
     "bandOverrideReason": "Lý do vượt khung lương",
-    "contractAppendixId": "Phụ lục hợp đồng (id)",
+    "contractAppendixId": "Phụ lục hợp đồng",
     "signatoryName": "Người ký",
     "signatoryTitle": "Chức vụ người ký",
     "requestStatus": {
@@ -256,7 +261,19 @@
       "APPLIED": "Đã áp dụng thay đổi lương",
       "SCHEDULED": "Đã duyệt, có hiệu lực vào ngày đã chọn"
     },
-    "approvalHint": "Không sửa lương trực tiếp: mọi thay đổi hay đính chính đều qua phê duyệt và được ban hành bằng quyết định hoặc phụ lục hợp đồng."
+    "approvalHint": "Không sửa lương trực tiếp: mọi thay đổi hay đính chính đều qua phê duyệt và được ban hành bằng quyết định hoặc phụ lục hợp đồng.",
+    "autoOrigin": "Tạo tự động",
+    "originContract": "Hợp đồng {no}",
+    "autoOrigins": {
+      "PROBATION_PAY": {
+        "label": "Theo % thử việc của hợp đồng",
+        "hint": "Hệ thống điều chỉnh % lương thử việc theo hợp đồng đã ký (hợp đồng là nguồn chuẩn)."
+      },
+      "PROBATION_END": {
+        "label": "Tự sinh khi hết thử việc",
+        "hint": "Hệ thống tự tạo phiên bản 100% lương từ ngày sau ngày kết thúc thử việc của hợp đồng."
+      }
+    }
   },
   "salaryList": {
     "title": "Diễn biến lương",
@@ -326,6 +343,7 @@
     "appendix-required": "Thay đổi này cần phụ lục hợp đồng.",
     "unknown-appendix": "Phụ lục hợp đồng không tồn tại.",
     "unknown-consent-document": "Văn bản đồng ý không tồn tại.",
+    "invalid-consent-document": "Văn bản đồng ý phải là văn bản đồng ý tạm chuyển việc được tải lên cho quan hệ lao động này và không bị cách ly.",
     "invalid-action": "Hành động thay đổi lương không hợp lệ.",
     "invalid-pay-basis": "Hình thức lương phải là GROSS hoặc NET.",
     "invalid-salary-kind": "Hình thức trả lương không hợp lệ.",

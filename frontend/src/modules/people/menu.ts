@@ -26,6 +26,7 @@ export const peopleMenu: MenuEntry[] = [
     children: [
       { key: 'people-contracts-expiring', labelKey: 'nav.people.contractsExpiring', path: '/people/contracts/expiring', permissions: [P.CONTRACT_VIEW] },
       { key: 'people-probations-ending', labelKey: 'nav.people.probationsEnding', path: '/people/contracts/probations-ending', permissions: [P.CONTRACT_VIEW] },
+      { key: 'people-decision-legal-bases', labelKey: 'nav.people.decisionLegalBases', path: '/people/decisions/legal-bases', permissions: [P.DECISION_VIEW] },
     ],
   },
   {

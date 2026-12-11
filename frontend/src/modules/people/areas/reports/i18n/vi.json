@@ -111,7 +111,17 @@
     "size": "Dung lượng",
     "createdAt": "Thời điểm tạo",
     "notes": "Ghi chú của nhân sự",
-    "noFile": "Chưa lập tệp báo cáo."
+    "noFile": "Chưa lập tệp báo cáo.",
+    "editNotes": "Ghi chú rà soát",
+    "notesSaved": "Đã lưu ghi chú và tạo lại báo cáo",
+    "notesHint": "Ghi chú theo từng chỉ tiêu được in vào cột \"Ghi chú\" của báo cáo; lưu sẽ tạo lại tệp báo cáo (phiên bản mới).",
+    "noteLines": {
+      "HEADCOUNT_START": "Số lao động đầu kỳ",
+      "HIRES": "Số lao động tăng trong kỳ",
+      "TERMINATIONS": "Số lao động giảm trong kỳ",
+      "HEADCOUNT_END": "Số lao động cuối kỳ",
+      "FEMALE_END": "Trong đó: lao động nữ"
+    }
   },
   "labourBook": {
     "title": "Sổ quản lý lao động",
@@ -124,6 +134,13 @@
     "contract": "Hợp đồng",
     "contractPeriod": "Thời hạn hợp đồng",
     "salary": "Tiền lương",
+    "payForm": "Hình thức trả lương",
+    "payForms": {
+      "TIME": "Theo thời gian",
+      "PIECE": "Theo sản phẩm",
+      "OTHER": "Khác"
+    },
+    "salaryHistory": "Diễn biến lương",
     "si": "Tham gia BHXH",
     "hireDate": "Ngày vào làm",
     "terminationDate": "Ngày nghỉ việc",

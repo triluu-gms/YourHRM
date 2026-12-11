@@ -10,6 +10,7 @@ import { LegalEntityName } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
 import { useDecision, useDecisionActions } from './queries';
 import { AreaStatusTag, DecisionDrawer, DocumentLinkButton, NS, SignDrawer } from './components';
+import { LegalBasisDrawer, LegalBasisText } from './legalBasis';
 
 /** One HR decision (BR-PPL-130, US-PPL-057/058): document, paper signature, cancel, reissue under a new number. */
 export function DecisionDetailPage({ decisionId }: { decisionId: UUID }) {
@@ -20,7 +21,7 @@ export function DecisionDetailPage({ decisionId }: { decisionId: UUID }) {
   const fb = useFeedback();
   const q = useDecision(decisionId);
   const { document, sign, cancel, reissue } = useDecisionActions(decisionId);
-  const [drawer, setDrawer] = useState<'sign' | 'reissue' | null>(null);
+  const [drawer, setDrawer] = useState<'sign' | 'reissue' | 'legalBasis' | null>(null);
 
   const d = q.data;
   if (q.isLoading) return <Skeleton active />;
@@ -31,6 +32,7 @@ export function DecisionDetailPage({ decisionId }: { decisionId: UUID }) {
   const no = d.decisionNo ?? t('contracts.draftNo');
   const signable = d.status === 'APPROVED' || d.status === 'DRAFT';
   const cancellable = d.status !== 'CANCELLED';
+  const basisEditable = d.status !== 'SIGNED' && d.status !== 'CANCELLED';
 
   const generate = async () => {
     try {
@@ -104,7 +106,32 @@ export function DecisionDetailPage({ decisionId }: { decisionId: UUID }) {
             { label: t('field.signDate'), value: formatDate(d.signDate) },
             { label: t('field.signatoryName'), value: d.signatoryName },
             { label: t('field.signatoryTitle'), value: d.signatoryTitle },
+            {
+              label: t('legalBasis.label'),
+              value: (
+                <Space direction="vertical" size={4}>
+                  <LegalBasisText text={d.legalBasis} />
+                  {basisEditable ? (
+                    <PermissionGate anyOf={P.DECISION_UPDATE}>
+                      <Button size="small" onClick={() => setDrawer('legalBasis')}>
+                        {t('legalBasis.edit')}
+                      </Button>
+                    </PermissionGate>
+                  ) : null}
+                </Space>
+              ),
+            },
             { label: tc('field.status'), value: <AreaStatusTag status={d.status} /> },
+            {
+              label: t('decisions.replaces'),
+              hideEmpty: true,
+              value: d.replacesDecisionId ? <DecisionLink id={d.replacesDecisionId} /> : null,
+            },
+            {
+              label: t('decisions.replacedBy'),
+              hideEmpty: true,
+              value: d.replacedByDecisionId ? <DecisionLink id={d.replacedByDecisionId} /> : null,
+            },
             {
               label: t('decisions.workflow'),
               hideEmpty: true,
@@ -130,6 +157,7 @@ export function DecisionDetailPage({ decisionId }: { decisionId: UUID }) {
         error={sign.error}
         successText={t('decisions.signed')}
       />
+      <LegalBasisDrawer open={drawer === 'legalBasis'} decision={d} onClose={() => setDrawer(null)} />
       <DecisionDrawer
         open={drawer === 'reissue'}
         reissueOf={d}
@@ -142,5 +170,15 @@ export function DecisionDetailPage({ decisionId }: { decisionId: UUID }) {
         error={reissue.error}
       />
     </div>
+  );
+}
+
+/** Link to another decision of the re-issue trail, labelled with its number. */
+function DecisionLink({ id }: { id: UUID }) {
+  const q = useDecision(id);
+  return (
+    <Link to="/people/decisions/$decisionId" params={{ decisionId: id }}>
+      {q.data?.decisionNo ?? '…'}
+    </Link>
   );
 }

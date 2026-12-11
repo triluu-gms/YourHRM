@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -23,6 +24,7 @@ import vn.yourhrm.core.api.DocumentTemplateDefinition.MergeField;
 import vn.yourhrm.core.api.DocumentTypeDefinition;
 import vn.yourhrm.core.internal.infra.AuditWriter;
 import vn.yourhrm.core.internal.infra.CoreJson;
+import vn.yourhrm.core.internal.infra.DocxPdfConverter;
 import vn.yourhrm.core.internal.infra.TemplateRenderer;
 import vn.yourhrm.core.internal.infra.TemplateRenderer.Tag;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
@@ -42,6 +44,7 @@ import vn.yourhrm.shared.common.time.BusinessClock;
 @Service
 public class DocumentTemplateService implements DocumentGeneration {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(DocumentTemplateService.class);
     private static final DateTimeFormatter VN_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     public record TemplateVersionView(UUID id, int versionNo, String sourceFormat, String outputFormat, String status,
@@ -52,7 +55,23 @@ public class DocumentTemplateService implements DocumentGeneration {
             UUID legalEntityId, String numberingSequenceCode, String status, List<TemplateVersionView> versions) {
     }
 
-    public record Rendered(byte[] content, String mediaType, String fileExtension) {
+    /**
+     * {@code pdfFallback}: the version asks for PDF from a DOCX source but no converter is configured, so the merged
+     * DOCX is returned instead (PO default for Q6, 2026-12-07 review: P1 accepts DOCX output).
+     */
+    public record Rendered(byte[] content, String mediaType, String fileExtension, boolean pdfFallback) {
+
+        public Rendered(byte[] content, String mediaType, String fileExtension) {
+            this(content, mediaType, fileExtension, false);
+        }
+    }
+
+    /** What this installation can render, for the template screens. */
+    public record Capabilities(boolean docxToPdf) {
+    }
+
+    /** The legal entity's current letterhead and seal documents (BR-CORE-002/102). */
+    public record LetterheadView(UUID legalEntityId, UUID letterheadDocumentId, UUID sealDocumentId) {
     }
 
     private record TemplateRow(UUID tenantId, UUID id, String code, UUID legalEntityId, String sequenceCode) {
@@ -72,10 +91,15 @@ public class DocumentTemplateService implements DocumentGeneration {
     private final AuditWriter audit;
     private final CoreJson json;
     private final BusinessClock clock;
+    private final ObjectProvider<DocxPdfConverter> converter;
+    private final ApprovalTrailService trails;
 
     public DocumentTemplateService(JdbcClient jdbc, DocumentTemplateRegistry registry, DocumentTypeRegistry types,
             DocumentService documents, SequenceService numbering, TemplateRenderer renderer,
-            AuthorizationService authorization, AuditWriter audit, CoreJson json, BusinessClock clock) {
+            AuthorizationService authorization, AuditWriter audit, CoreJson json, BusinessClock clock,
+            ObjectProvider<DocxPdfConverter> converter, ApprovalTrailService trails) {
+        this.converter = converter;
+        this.trails = trails;
         this.jdbc = jdbc;
         this.registry = registry;
         this.types = types;
@@ -196,6 +220,7 @@ public class DocumentTemplateService implements DocumentGeneration {
                 values.put(f.key(), f.sample());
             }
         }
+        values.putAll(ApprovalTrailService.sampleValues());
         LocalDate today = clock.today();
         if (t.legalEntityId() != null) {
             values.putAll(legalEntityFields(t.legalEntityId(), today));
@@ -261,6 +286,24 @@ public class DocumentTemplateService implements DocumentGeneration {
         }
     }
 
+    /** The letterhead and seal currently assigned to the legal entity (viewing needs the LE in scope). */
+    @Transactional(readOnly = true)
+    public LetterheadView letterhead(UUID legalEntityId) {
+        if (!authorization.can(CorePermissions.LEGAL_ENTITY_VIEW, new AuthorizationTarget.LegalEntity(legalEntityId))) {
+            throw ApiException.notFound("Legal entity", legalEntityId);
+        }
+        return jdbc.sql("select letterhead_doc_id, seal_doc_id from core.legal_entity where tenant_id = :t and id = :le")
+                .param("t", tenant()).param("le", legalEntityId)
+                .query((rs, n) -> new LetterheadView(legalEntityId, rs.getObject(1, UUID.class),
+                        rs.getObject(2, UUID.class)))
+                .optional().orElseThrow(() -> ApiException.notFound("Legal entity", legalEntityId));
+    }
+
+    /** Whether DOCX templates can produce PDF here (a converter is configured); otherwise they produce DOCX. */
+    public Capabilities capabilities() {
+        return new Capabilities(converter.getIfAvailable() != null);
+    }
+
     private void checkImage(UUID documentId, String type, UUID legalEntityId) {
         if (documentId == null) {
             return;
@@ -295,9 +338,16 @@ public class DocumentTemplateService implements DocumentGeneration {
         if (number != null) {
             values.put("doc.number", number);
         }
+        if (v.mergeFields().stream().anyMatch(k -> k.startsWith("wf."))) {
+            if (r.workflowInstanceId() == null) {
+                throw ApiException.unprocessable("missing-workflow-instance",
+                        "The template prints the approval trail (wf.*) but no workflow instance was given");
+            }
+            values.putAll(trails.mergeValues(r.workflowInstanceId()));
+        }
         List<String> missing = new ArrayList<>();
         for (String key : v.mergeFields()) {
-            if (key.startsWith("le.") || key.startsWith("doc.")) {
+            if (key.startsWith("le.") || key.startsWith("doc.") || key.startsWith("wf.")) {
                 continue;
             }
             Object value = r.data().get(key);
@@ -322,9 +372,16 @@ public class DocumentTemplateService implements DocumentGeneration {
                 + "." + out.fileExtension();
         UUID documentId = documents.storeGenerated(type, r.ownerEntityId(), r.legalEntityId(), r.subjectPersonId(),
                 title, fileName, out.mediaType(), out.content(), v.id());
+        Map<String, String> details = new HashMap<>(Map.of("template", r.templateCode(), "templateVersionId",
+                v.id().toString(), "documentNumber", number == null ? "" : number));
+        if (out.pdfFallback()) {
+            details.put("pdfFallback", "DOCX");
+        }
+        if (r.workflowInstanceId() != null) {
+            details.put("workflowInstanceId", r.workflowInstanceId().toString());
+        }
         audit.append(AuditWriter.Event.ofCurrentActor("GENERATE", d.ownerModule(), "document", documentId,
-                r.legalEntityId(), Map.of("template", r.templateCode(), "templateVersionId", v.id().toString(),
-                        "documentNumber", number == null ? "" : number), false));
+                r.legalEntityId(), details, false));
         return new Generated(documentId, number, v.id(), out.mediaType());
     }
 
@@ -338,9 +395,19 @@ public class DocumentTemplateService implements DocumentGeneration {
         if ("DOCX".equals(v.outputFormat())) {
             return new Rendered(docx, DocumentService.DOCX, "docx");
         }
-        // DOCX -> PDF/A runs in the Gotenberg (LibreOffice) service of ADR-0015, not deployed yet
-        throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "pdf-converter-unavailable",
-                "Converting DOCX templates to PDF needs the document converter service; publish a DOCX-output version");
+        // DOCX -> PDF/A runs in the Gotenberg (LibreOffice) service of ADR-0015 when configured; without it P1 hands
+        // out the DOCX (PO default for Q6): the caller sees the media type, nobody gets a raw 503
+        DocxPdfConverter pdf = converter.getIfAvailable();
+        if (pdf == null) {
+            return new Rendered(docx, DocumentService.DOCX, "docx", true);
+        }
+        try {
+            return new Rendered(pdf.toPdf(docx, t.code() + ".docx"), DocumentService.PDF, "pdf");
+        } catch (DocxPdfConverter.ConversionFailedException e) {
+            log.warn("DOCX to PDF conversion of template {} failed: {}", t.code(), e.getMessage());
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "pdf-conversion-failed",
+                    "The document converter did not produce a PDF; try again later or use a DOCX-output version");
+        }
     }
 
     /** The legal entity's template, else the tenant-wide one, else the global template (copied on first use). */

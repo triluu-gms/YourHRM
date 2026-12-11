@@ -100,6 +100,16 @@ public class AttendanceEssService {
             String reason) {
     }
 
+    /**
+     * A leave type the caller may request on ESS (ATT-061): the balance-tracked ones and every type without a balance
+     * (sick, maternity ...), unless the tenant switched a balance-tracked type off. {@code units} are the units the
+     * type allows (DAY ⊂ HALF_DAY ⊂ HOUR); the rules are checked again on submit.
+     */
+    public record MyLeaveType(UUID id, String code, String label, String category, String paidBy, String minUnit,
+            List<String> units, String countingBasis, boolean tracksBalance, boolean requiresAttachment,
+            boolean requiresSiClaimData, BigDecimal maxDaysPerRequest, BigDecimal maxDaysPerYear) {
+    }
+
     /** A request of the caller: {@code kind} LEAVE, OVERTIME or CORRECTION. */
     public record MyRequest(String kind, String kindLabel, UUID id, LocalDate fromDate, LocalDate toDate,
             String subject, String subjectLabel, BigDecimal quantity, String unit, String status,
@@ -160,7 +170,7 @@ public class AttendanceEssService {
      * The employment to show: the requested one when it is the caller's, else the caller's only one, else the one
      * employed today (most recent hire). 404 for an employment that is not the caller's.
      */
-    private UUID employment(UUID requested) {
+    UUID employment(UUID requested) {
         List<UUID> own = mine();
         if (requested != null) {
             if (!own.contains(requested)) {
@@ -226,6 +236,24 @@ public class AttendanceEssService {
         String l = EssLabels.lang(lang);
         Map<UUID, TypeRow> types = types();
         return balances.balancesOf(employment(employmentId), asOf).stream().map(b -> balance(b, types, l)).toList();
+    }
+
+    /** The active leave types the caller may request on ESS, by code (ATT-061). */
+    @AttTransactional(readOnly = true)
+    public List<MyLeaveType> leaveTypes(UUID employmentId, String lang) {
+        employment(employmentId);
+        String l = EssLabels.lang(lang);
+        return leave.types().stream()
+                .filter(t -> "ACTIVE".equals(t.data().status()) && t.data().essRequestable())
+                .map(t -> new MyLeaveType(t.id(), t.data().code(), EssLabels.pick(t.data().nameVi(),
+                        t.data().nameEn(), l), t.data().category(), t.data().paidBy(), t.data().minUnit(),
+                        switch (t.data().minUnit()) {
+                            case "HOUR" -> List.of("DAY", "HALF_DAY", "HOUR");
+                            case "HALF_DAY" -> List.of("DAY", "HALF_DAY");
+                            default -> List.of("DAY");
+                        }, t.data().countingBasis(), t.data().tracksBalance(), t.data().requiresAttachment(),
+                        t.data().requiresSiClaimData(), t.data().maxDaysPerRequest(), t.data().maxDaysPerYear()))
+                .toList();
     }
 
     @AttTransactional(readOnly = true)

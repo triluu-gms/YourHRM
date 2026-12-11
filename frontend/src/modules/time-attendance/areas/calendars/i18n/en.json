@@ -5,7 +5,11 @@
     "create": "New holiday calendar",
     "editTitle": "Edit calendar {code}",
     "empty": "No holiday calendars yet",
-    "tab": { "calendars": "Calendars", "byLegalEntity": "By legal entity", "templates": "Platform templates" },
+    "tab": {
+      "calendars": "Calendars",
+      "byLegalEntity": "By legal entity",
+      "templates": "Platform templates"
+    },
     "field": {
       "source": "Source",
       "templateYear": "Template year synced",
@@ -15,7 +19,10 @@
       "year": "Year",
       "country": "Country"
     },
-    "kind": { "TEMPLATE": "Copy of a platform template", "CUSTOM": "Custom calendar" },
+    "kind": {
+      "TEMPLATE": "Copy of a platform template",
+      "CUSTOM": "Custom calendar"
+    },
     "templateRequired": "Select a template",
     "yearHint": "The holidays of this year are copied on creation.",
     "codeHint": "Upper-case letters, digits, '-' or '_'; cannot be changed later.",
@@ -38,7 +45,10 @@
     "SWAP_OFF": "Swap – day off",
     "SWAP_WORK": "Swap – working day"
   },
-  "eligibility": { "ALL": "All employees", "FOREIGNERS": "Foreign employees" },
+  "eligibility": {
+    "ALL": "All employees",
+    "FOREIGNERS": "Foreign employees"
+  },
   "date": {
     "tab": "Dates",
     "create": "Add date",
@@ -83,7 +93,11 @@
     "applied": "{count, plural, =0 {No changes applied} one {# change applied} other {# changes applied}}",
     "apply": "{count, plural, =0 {Apply} one {Apply # change} other {Apply # changes}}",
     "reasonPlaceholder": "Reason (optional)",
-    "field": { "kind": "Difference", "template": "Template", "current": "Calendar" },
+    "field": {
+      "kind": "Difference",
+      "template": "Template",
+      "current": "Calendar"
+    },
     "kind": {
       "ADDED": "New in template",
       "CHANGED": "Changed",
@@ -141,5 +155,31 @@
     "substitute-for-unknown": "There is no active public holiday on the replaced date.",
     "unknown-template-difference": "The template differences changed; reload and try again.",
     "version-required": "The record version is missing; reload and try again."
+  },
+  "lunar": {
+    "tab": "Lunar holidays (draft)",
+    "notice": "The tool computes Tết Nguyên đán and the Hùng Kings Commemoration (10/3 lunar) from the Vietnamese lunar calendar (UTC+7). The result is a draft, not the government's released holiday schedule: check the official notice for the year (which Tết days are off, substitute days) before applying [verify-legal].",
+    "year": "Year to generate",
+    "tetDaysBefore": "Tết days before New Year's Day",
+    "generate": "Generate draft",
+    "generated": "Draft for {year} generated.",
+    "empty": "No lunar holiday draft yet.",
+    "draftTitle": "Lunar holidays {year}",
+    "decidedAt": "Decided at {at}",
+    "inCalendar": "In calendar",
+    "existing": "Already present (skipped)",
+    "new": "Will be added",
+    "note": "Review note (optional)",
+    "apply": "{count, plural, =0 {Apply} one {Apply (add # date)} other {Apply (add # dates)}}",
+    "applyConfirm": "{count, plural, =0 {Mark the draft applied? No date is added.} one {Add # public holiday to this calendar?} other {Add # public holidays to this calendar?}}",
+    "applied": "{added, plural, =0 {No date added} one {# date added} other {# dates added}}; {skipped, number} already present.",
+    "discard": "Discard",
+    "discardConfirm": "Discard this draft?",
+    "discarded": "Draft discarded.",
+    "status": {
+      "DRAFT": "Draft",
+      "APPLIED": "Applied",
+      "DISCARDED": "Discarded"
+    }
   }
 }

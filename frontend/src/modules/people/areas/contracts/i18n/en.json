@@ -88,7 +88,12 @@
     "daysLeft": "Days left",
     "employee": "Employee",
     "followingContract": "Next contract",
-    "withinDays": "Within (days)"
+    "withinDays": "Within (days)",
+    "signatoryAuthorisationNo": "Signer's authorisation letter no.",
+    "signatoryAuthorisationDate": "Authorisation letter date",
+    "signatoryAuthorisationHint": "Fill in when the signer is not the legal entity's legal representative.",
+    "signatoryAuthorisationNoRequired": "Enter the letter number when a letter date is given.",
+    "probationEndsOn": "Probation ended early on"
   },
   "changeKey": {
     "salary": "Salary",
@@ -137,7 +142,8 @@
     "probationNextContract": "Next labour contract",
     "probationNextHint": "On PASS of a probation agreement the labour contract is drafted from these terms.",
     "decisionIssued": "Decision {no} issued",
-    "openEmployee": "Open employee"
+    "openEmployee": "Open employee",
+    "probationEndsOnHint": "Leave empty when the probation runs to its agreed end. When confirmed early, full pay applies from the next day."
   },
   "probationLevel": {
     "ENTERPRISE_MANAGER": "Enterprise manager (≤ 180 days)",
@@ -187,6 +193,23 @@
     "cancelled": "Suspension cancelled",
     "overdue": "Return overdue"
   },
+  "legalBasis": {
+    "label": "Legal basis",
+    "hint": "One basis per line, printed on the decision in this order. Editable until the decision is signed.",
+    "edit": "Edit legal basis",
+    "editTitle": "Legal basis of decision {{no}}",
+    "editTypeTitle": "Default legal basis: {{type}}",
+    "saved": "Legal basis saved",
+    "required": "Enter the legal basis",
+    "catalogueTitle": "Legal basis by decision type",
+    "catalogueSubtitle": "The default text copied onto every new decision of the type; edit a single decision on its detail page.",
+    "verifyLegalNotice": "The system's default texts are generic samples only [verify-legal]: HR / legal must review them and add the specific basis (articles, implementing decrees, internal regulations) before decisions are printed.",
+    "builtIn": "Generic sample, needs legal review",
+    "tenant": "Customised for the company",
+    "reset": "Back to default",
+    "confirmReset": "Drop the customised text and use the generic sample again?",
+    "resetDone": "Generic sample restored"
+  },
   "decisions": {
     "title": "Decisions",
     "create": "Issue decision",
@@ -203,7 +226,9 @@
     "signed": "Decision signed",
     "cancelled": "Decision cancelled",
     "reissued": "Decision reissued",
-    "workflow": "Approval request"
+    "workflow": "Approval request",
+    "replaces": "Replaces decision",
+    "replacedBy": "Replaced by"
   },
   "expiring": {
     "title": "Expiring contracts",
@@ -272,12 +297,60 @@
     "seasonal-term-too-long": "A seasonal contract exceeds the short-term threshold.",
     "start-date-required": "The start date is required.",
     "suspension-outside-contract": "The suspension must lie within the contract term.",
-    "suspension-overlap": "The suspension overlaps another suspension."
+    "suspension-overlap": "The suspension overlaps another suspension.",
+    "compensation-not-permitted": "Pay terms in a contract need the agreed-pay update permission.",
+    "authorisation-no-required": "Enter the authorisation letter number when a letter date is given.",
+    "signatory-required": "An authorisation letter needs the name of the authorised signer.",
+    "invalid-authorisation-date": "The authorisation letter cannot be dated in the future.",
+    "invalid-pay-basis": "The pay basis must be GROSS or NET.",
+    "invalid-salary-amount": "The salary cannot be negative.",
+    "allowance-name-required": "Every allowance needs a name.",
+    "invalid-allowance-amount": "An allowance cannot be negative.",
+    "too-many-allowances": "Too many allowance lines."
   },
   "definiteExceptions": {
     "ELDERLY_WORKER": "Elderly worker",
     "FOREIGN_WORKER": "Foreign worker",
     "SOE_MANAGER": "State-owned enterprise manager",
     "UNION_OFFICER_TERM": "Trade union officer (term of office)"
+  },
+  "labourTerms": {
+    "section": "Contract terms (Labour Code art. 21)",
+    "workplace": "Workplace",
+    "workplaceHint": "Leave empty to use the primary assignment's location at signing.",
+    "workingTime": "Working and rest time",
+    "payBasis": "Pay basis",
+    "payBasisOption": {
+      "GROSS": "Gross salary",
+      "NET": "Net salary"
+    },
+    "salaryAmount": "Salary",
+    "salaryHint": "Leave empty to use the salary record in force at signing.",
+    "paymentMethod": "Payment method",
+    "paymentTiming": "Payment timing",
+    "allowances": "Allowances and other supplements",
+    "allowanceName": "Allowance",
+    "allowanceNameRequired": "Enter the allowance name.",
+    "allowanceAmount": "Amount",
+    "addAllowance": "Add allowance",
+    "removeAllowance": "Remove allowance",
+    "socialInsurance": "Social, health and unemployment insurance",
+    "employeeAddress": "Employee's address",
+    "employeeAddressHint": "Leave empty to use the permanent (or current) address at signing.",
+    "payNeedsPermission": "Pay terms need the agreed-pay update permission; existing pay terms are kept.",
+    "masked": "Hidden (pay permission required)",
+    "fromMasterData": "from records",
+    "missing": "Mandatory terms still missing: {terms}.",
+    "snapshotAt": "Terms frozen at",
+    "notFrozen": "Not frozen (contract not signed)"
+  },
+  "pickers": {
+    "appendixPlaceholder": "Search by appendix or contract number",
+    "noAppendices": "This employment has no appendix yet",
+    "expiringPlaceholder": "Search by employee or contract number",
+    "noExpiring": "No fixed-term contract ending within a year",
+    "endsOn": "ends {date}",
+    "daysLeft": "{days} days left",
+    "expiredDaysAgo": "expired {days} days ago"
   }
 }

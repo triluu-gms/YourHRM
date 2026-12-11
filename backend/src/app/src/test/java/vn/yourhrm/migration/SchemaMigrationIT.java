@@ -98,6 +98,35 @@ class SchemaMigrationIT {
                 """, Boolean.class)).isTrue();
     }
 
+    /** BR-PPL-051 (decision PPL-Q1): generated salary versions and the early probation end. */
+    @Test
+    void hr_salary_record_knows_its_probation_origin() {
+        JdbcTemplate db = admin(pg.getDatabaseName());
+        assertThat(db.queryForList("""
+                select attname from pg_attribute where attrelid = 'hr.salary_record'::regclass and attnum > 0
+                   and not attisdropped and attname in ('auto_origin','origin_contract_id')
+                """, String.class)).containsExactlyInAnyOrder("auto_origin", "origin_contract_id");
+        assertThat(db.queryForList("""
+                select conname from pg_constraint where convalidated
+                   and conname in ('salary_record_auto_origin_ck','salary_record_origin_contract_fk',
+                                   'contract_probation_ended_on_ck')
+                """, String.class)).containsExactlyInAnyOrder("salary_record_auto_origin_ck",
+                "salary_record_origin_contract_fk", "contract_probation_ended_on_ck");
+    }
+
+    @Test
+    void hr_assignment_has_the_temporary_transfer_consent() {
+        JdbcTemplate db = admin(pg.getDatabaseName());
+        assertThat(db.queryForList("""
+                select attname from pg_attribute where attrelid = 'hr.assignment'::regclass and attnum > 0
+                   and not attisdropped and attname = 'consent_document_id'
+                """, String.class)).containsExactly("consent_document_id");
+        assertThat(db.queryForObject("""
+                select convalidated from pg_constraint
+                 where conrelid = 'hr.assignment'::regclass and conname = 'assignment_consent_type_ck'
+                """, Boolean.class)).isTrue();
+    }
+
     @Test
     void a_database_loaded_from_ddl_by_psql_is_baselined_and_upgraded_to_the_same_catalog() throws Exception {
         admin(pg.getDatabaseName()).execute("drop database if exists " + LEGACY_DB);
@@ -113,7 +142,7 @@ class SchemaMigrationIT {
         List<SchemaMigrator.Applied> applied = migrator(LEGACY_DB, true).migrate();
         assertThat(applied).allSatisfy(a -> assertThat(a.baselinedAt()).as(a.location()).isEqualTo("1"));
         assertThat(applied).filteredOn(a -> a.location().equals("hr"))
-                .singleElement().satisfies(a -> assertThat(a.migrationsExecuted()).isEqualTo(1));
+                .singleElement().satisfies(a -> assertThat(a.migrationsExecuted()).isEqualTo(hrMigrations()));
         JdbcTemplate legacyDb = admin(LEGACY_DB);
         for (SchemaMigrator.Location l : SchemaMigrator.LOCATIONS) {
             assertThat(legacyDb.queryForList("select type from " + l.history() + " where version = '1'", String.class))
@@ -123,6 +152,19 @@ class SchemaMigrationIT {
         List<String> fresh = catalog(admin(pg.getDatabaseName()));
         List<String> legacy = catalog(admin(LEGACY_DB));
         assertThat(legacy).as("psql baseline + migrations == Flyway from scratch").containsExactlyElementsOf(fresh);
+    }
+
+    /** Versioned hr migrations after the baseline (every file under db/migration/hr except V1__baseline). */
+    static int hrMigrations() {
+        try {
+            return (int) java.util.Arrays.stream(new org.springframework.core.io.support.PathMatchingResourcePatternResolver()
+                            .getResources("classpath:db/migration/hr/V*__*.sql"))
+                    .map(org.springframework.core.io.Resource::getFilename)
+                    .filter(n -> n != null && !n.startsWith("V1__"))
+                    .count();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     /** Columns (without their position), constraints, indexes, policies, functions, comments, grants, publications. */

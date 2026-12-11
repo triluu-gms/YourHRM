@@ -50,7 +50,7 @@
     "endTime": "End time",
     "startPart": "Start part",
     "endPart": "End part",
-    "attachments": "Attachments (document ids)",
+    "attachments": "Supporting documents",
     "duration": "Duration",
     "unit": "Unit",
     "leaveYear": "Leave year",
@@ -70,7 +70,8 @@
     "reference": "Reference",
     "reason": "Reason",
     "source": "Source",
-    "recordedAt": "Recorded at"
+    "recordedAt": "Recorded at",
+    "essRequestable": "Requestable on ESS"
   },
   "types": {
     "title": "Leave types",
@@ -84,7 +85,9 @@
     "codeRule": "1–30 letters, digits or _",
     "attendanceCodeHint": "A LEAVE attendance code shown on the timesheet.",
     "eligibility": "Eligibility",
-    "categoriesHint": "Empty = every category. Type codes separated by commas."
+    "categoriesHint": "Empty = every category. Type codes separated by commas.",
+    "essRequestableHint": "Employees can request this type themselves on self-service.",
+    "essRequestableRequired": "Leave without a balance (sick, maternity…) is always requestable on self-service."
   },
   "policies": {
     "title": "Leave policies",
@@ -108,7 +111,7 @@
     "preview": "Preview",
     "editAgain": "Edit again",
     "endDateHint": "Empty = a single day.",
-    "attachmentsHint": "Type the ids of documents uploaded to the document library, Enter after each.",
+    "attachmentsHint": "PDF, JPG or PNG: medical certificate, birth certificate… Files are virus-scanned before they can be opened.",
     "attachmentRequired": "This leave type needs a supporting document.",
     "previewTitle": "Calculated",
     "hoursValue": "{value} h",
@@ -393,6 +396,18 @@
     "unknown-leave-type": "Unknown leave type.",
     "valid-from-required": "The start of validity is required.",
     "version-conflict": "The record was changed meanwhile; reload it.",
-    "legal-entity-not-in-scope": "The legal entity is outside your data scope."
+    "legal-entity-not-in-scope": "The legal entity is outside your data scope.",
+    "ess-requestable-required": "Leave without a balance must stay requestable on self-service.",
+    "not-ess-requestable": "This leave type is requested through HR.",
+    "hours-outside-shift": "The hours must lie within your shift.",
+    "no-working-time": "The hours fall in a break of the shift.",
+    "invalid-attachment": "An attachment is not a supporting document uploaded for this employee.",
+    "too-many-attachments": "At most 10 files."
+  },
+  "attach": {
+    "upload": "Upload file",
+    "scanning": "Scanning",
+    "remove": "Remove",
+    "uploaded": "File uploaded."
   }
 }

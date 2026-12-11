@@ -4,7 +4,7 @@ import { renderPage, screen, userEvent, waitFor, within } from '@/test/render';
 import { meWith } from '@/test/fixtures';
 import { changeLanguage } from '@/shared/i18n';
 import { AttendancePermissions as P } from '../../permissions';
-import type { DiffItem, HolidayCalendar, HolidayDate } from './api';
+import type { DiffItem, HolidayCalendar, HolidayDate, LunarDraft } from './api';
 import { HolidayCalendarsPage } from './HolidayCalendarsPage';
 import { HolidayCalendarDetailPage } from './HolidayCalendarDetailPage';
 
@@ -174,4 +174,77 @@ describe('HolidayCalendarDetailPage', () => {
     await user.click(screen.getByRole('tab', { name: 'Legal entities' }));
     expect(screen.queryByRole('button', { name: 'Set end date' })).not.toBeInTheDocument();
   });
+});
+
+describe('Lunar holiday drafts', () => {
+  const DRAFT = '018f0000-0000-7000-8000-0000000000c1';
+  const draft: LunarDraft = {
+    id: DRAFT,
+    calendarId: CAL,
+    year: 2027,
+    generator: 'LUNAR_VN',
+    tzOffsetHours: 7,
+    tetDaysBefore: 1,
+    status: 'DRAFT',
+    lines: [
+      { holidayDate: '2027-02-06', holidayCode: 'TET_AL', nameVi: 'Tết Âm lịch (mùng 1)', nameEn: 'Lunar New Year (day 1)', lunarMonth: 1, lunarDay: 1, lunarLeapMonth: false, legalRef: null, existing: false },
+      { holidayDate: '2027-04-16', holidayCode: 'HUNG_KINGS', nameVi: 'Giỗ Tổ Hùng Vương', nameEn: 'Hung Kings Commemoration', lunarMonth: 3, lunarDay: 10, lunarLeapMonth: false, legalRef: null, existing: true },
+    ],
+    noticeVi: 'Dự thảo [verify-legal]',
+    noticeEn: 'Draft computed from the lunar calendar [verify-legal]',
+    createdAt: '2026-12-01T00:00:00Z',
+    version: 0,
+  };
+
+  it('generates a draft, shows which dates exist and applies it with its version', async () => {
+    let generated: unknown;
+    let applied: unknown;
+    server.use(
+      ...lookups,
+      http.get(`${API}/attendance/holiday-calendars/${CAL}`, () => HttpResponse.json(calendar)),
+      http.get(`${API}/attendance/holiday-calendars/${CAL}/dates`, () => HttpResponse.json([date])),
+      http.get(`${API}/attendance/holiday-calendars/${CAL}/lunar-drafts`, () => HttpResponse.json([draft])),
+      http.post(`${API}/attendance/holiday-calendars/${CAL}/lunar-drafts`, async ({ request }) => {
+        generated = await request.json();
+        return problem(409, 'holiday-draft-exists');
+      }),
+      http.post(`${API}/attendance/holiday-calendars/${CAL}/lunar-drafts/${DRAFT}/apply`, async ({ request }) => {
+        applied = await request.json();
+        return HttpResponse.json({ draft: { ...draft, status: 'APPLIED' }, added: ['2027-02-06'], skipped: ['2027-04-16'] });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<HolidayCalendarDetailPage calendarId={CAL} />);
+    await user.click(await screen.findByRole('tab', { name: 'Lunar holidays (draft)' }));
+    expect(await screen.findByText('Lunar New Year (day 1)')).toBeInTheDocument();
+    expect(screen.getByText('Draft computed from the lunar calendar [verify-legal]')).toBeInTheDocument();
+    expect(screen.getByText('Already present (skipped)')).toBeInTheDocument();
+    expect(screen.getByText('Will be added')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Generate draft' }));
+    await waitFor(() => expect(generated).toMatchObject({ tetDaysBefore: 1 }));
+    expect(await screen.findByText(/already has an open draft/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Apply (add 1 date)' }));
+    await user.click(await screen.findByRole('button', { name: /OK|Confirm|Yes/ }));
+    await waitFor(() => expect(applied).toEqual({ version: 0, note: null }));
+  }, 30_000);
+
+  it('hides generate and apply for a read-only user', async () => {
+    server.use(
+      ...lookups,
+      http.get(`${API}/core/me`, () => HttpResponse.json(meWith(P.HOLIDAY_CALENDAR_VIEW))),
+      http.get(`${API}/attendance/holiday-calendars/${CAL}`, () => HttpResponse.json(calendar)),
+      http.get(`${API}/attendance/holiday-calendars/${CAL}/dates`, () => HttpResponse.json([date])),
+      http.get(`${API}/attendance/holiday-calendars/${CAL}/lunar-drafts`, () => HttpResponse.json([draft])),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<HolidayCalendarDetailPage calendarId={CAL} />);
+    await user.click(await screen.findByRole('tab', { name: 'Lunar holidays (draft)' }));
+    expect(await screen.findByText('Lunar New Year (day 1)')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Generate draft' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Apply/ })).not.toBeInTheDocument();
+  }, 30_000);
 });

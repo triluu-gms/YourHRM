@@ -8,6 +8,7 @@ import { RolesListPage } from './RolesListPage';
 import { RoleDetailPage } from './RoleDetailPage';
 import { PermissionsPage } from './PermissionsPage';
 import { SupportSessionsPage } from './SupportSessionsPage';
+import { UserProvisioningPage } from './UserProvisioningPage';
 
 /** Users & access area (US-CORE-030..035, 042). Paths are linked from `menu.ts`; the backend stays authoritative. */
 export const usersRoute = createRoute({
@@ -51,8 +52,16 @@ export const supportSessionsRoute = createRoute({
   component: SupportSessionsPage,
 });
 
+export const userProvisioningRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/core/user-provisioning',
+  beforeLoad: requirePermission(P.USER_VIEW),
+  component: UserProvisioningPage,
+});
+
 export const accessRoutes = [
   usersRoute,
+  userProvisioningRoute,
   userDetailRoute,
   rolesRoute,
   roleDetailRoute,

@@ -38,7 +38,12 @@
     "basis": "Basis",
     "approvalStatus": "Approval",
     "validity": "Validity",
-    "correctionHint": "Something wrong? Contact HR to correct your personal details."
+    "correctionHint": "Something wrong? Contact HR to correct your personal details.",
+    "privacy": {
+      "title": "Privacy and my personal data",
+      "body": "Give or withdraw your consent for optional data (religion, party or youth-union membership), and ask to access or export, correct or erase your personal data. You can follow the status and deadline of each request.",
+      "open": "Open My privacy"
+    }
   },
   "employment": {
     "title": "My employment",

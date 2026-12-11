@@ -54,7 +54,17 @@
     "allStatuses": "All statuses",
     "allLegalEntities": "All legal entities",
     "allOrgUnits": "All org units",
-    "hire": "Hire employee"
+    "hire": "Hire employee",
+    "allWorkerCategories": "All worker categories",
+    "allEmployeeCategories": "All employee categories",
+    "workerCategory": "Worker category",
+    "employeeCategory": "Employee category",
+    "workerCategories": {
+      "EMPLOYEE": "Employee",
+      "EXPAT": "Foreign worker",
+      "APPRENTICE": "Apprentice",
+      "COLLABORATOR": "Collaborator"
+    }
   },
   "profile": {
     "notFound": "Employee not found or outside your data scope.",

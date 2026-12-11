@@ -115,6 +115,48 @@ export interface ResolvedHoliday {
   calendarId: UUID;
 }
 
+/** `LunarHolidayDraftService.DraftLineView`; `existing` = the calendar already has that PUBLIC date (skipped on apply). */
+export interface LunarDraftLine {
+  holidayDate: ISODate;
+  holidayCode: string;
+  nameVi: string;
+  nameEn?: string | null;
+  lunarMonth: number;
+  lunarDay: number;
+  lunarLeapMonth: boolean;
+  legalRef?: string | null;
+  existing: boolean;
+}
+
+export type LunarDraftStatus = 'DRAFT' | 'APPLIED' | 'DISCARDED';
+
+/** `LunarHolidayDraftService.DraftView` (ATT-002): computed lunar holidays awaiting review, never released legal data. */
+export interface LunarDraft {
+  id: UUID;
+  calendarId: UUID;
+  year: number;
+  generator: string;
+  tzOffsetHours: number;
+  tetDaysBefore: number;
+  status: LunarDraftStatus;
+  lines: LunarDraftLine[];
+  noticeVi: string;
+  noticeEn: string;
+  decidedAt?: string | null;
+  decidedBy?: UUID | null;
+  decisionNote?: string | null;
+  createdAt: string;
+  createdBy?: UUID | null;
+  version: number;
+}
+
+/** `LunarHolidayDraftService.ApplyResult`. */
+export interface LunarDraftApplyResult {
+  draft: LunarDraft;
+  added: ISODate[];
+  skipped: ISODate[];
+}
+
 // ------------------------------------------------------------------------------------------------ requests
 
 /** `CreateCalendarRequest`: CUSTOM, or (with `templateId`) a TENANT_COPY filled for `year`. */
@@ -218,4 +260,15 @@ export const calendarsApi = {
     http.get<CalendarAssignment[]>(`${BASE}/legal-entities/${legalEntityId}/holiday-calendar-assignments`),
   resolvedHolidays: (legalEntityId: UUID, p: ResolvedHolidaysParams) =>
     http.get<ResolvedHoliday[]>(`${BASE}/legal-entities/${legalEntityId}/holidays`, { params: { ...p } }),
+};
+
+/** Lunar holiday drafts of one calendar (ATT-002). Apply adds the PUBLIC dates the calendar lacks. */
+export const lunarDraftsApi = {
+  list: (calendarId: UUID) => http.get<LunarDraft[]>(`${BASE}/holiday-calendars/${calendarId}/lunar-drafts`),
+  generate: (calendarId: UUID, year: number, tetDaysBefore?: number | null) =>
+    http.post<LunarDraft>(`${BASE}/holiday-calendars/${calendarId}/lunar-drafts`, { year, tetDaysBefore: tetDaysBefore ?? null }),
+  apply: (calendarId: UUID, draftId: UUID, version: number, note?: string | null) =>
+    http.post<LunarDraftApplyResult>(`${BASE}/holiday-calendars/${calendarId}/lunar-drafts/${draftId}/apply`, { version, note: note ?? null }),
+  discard: (calendarId: UUID, draftId: UUID, version: number, note?: string | null) =>
+    http.post<LunarDraft>(`${BASE}/holiday-calendars/${calendarId}/lunar-drafts/${draftId}/discard`, { version, note: note ?? null }),
 };

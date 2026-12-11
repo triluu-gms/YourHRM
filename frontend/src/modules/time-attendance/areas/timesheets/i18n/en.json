@@ -1,4 +1,12 @@
 {
+  "attachments": {
+    "label": "Attachments",
+    "add": "Attach file",
+    "hint": "Up to {max} files (PDF, Word, Excel, PNG/JPEG or CSV) within the company's size limit. They are attached to the approval request and virus-scanned before they can be opened.",
+    "remove": "Remove {name}",
+    "comment": "Supporting documents",
+    "failed": "The request was submitted, but these files could not be attached: {names}. Add them from the approval request."
+  },
   "codes": {
     "title": "Attendance codes",
     "subtitle": "Attendance code catalogue (X, P, Ô, TS, L, CT, WFH, KL, V…) and the result category handed to payroll.",

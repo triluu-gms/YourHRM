@@ -10,6 +10,7 @@ import { DATE_FORMAT, formatDate } from '@/shared/format';
 import { applyFieldErrors, CodeLabel, CodeValueSelect, fromIsoDate, toIsoDate, type EmployeeProfile, type ProfileTabProps } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
 import { CONSENT_STATUS_TYPES, DERIVED_STATUS_TYPES, SPECIAL_STATUS_TYPES, type StatusView } from './api';
+import { ConsentLink } from './ConsentLink';
 import { EvidenceCell } from './EvidenceCell';
 import { useAddSpecialStatus, useCancelSpecialStatus, useChangeSpecialStatus, useSpecialStatuses } from './queries';
 import './i18n';
@@ -216,7 +217,9 @@ function StatusDrawer({
             options={SPECIAL_STATUS_TYPES.filter((s) => !DERIVED_STATUS_TYPES.includes(s)).map((s) => ({ value: s, label: tc(`statuses.types.${s}`) }))}
           />
         </Form.Item>
-        {CONSENT_STATUS_TYPES.includes(type ?? '') ? <Alert type="warning" showIcon message={tc('statuses.consentHint')} style={{ marginBottom: 16 }} /> : null}
+        {CONSENT_STATUS_TYPES.includes(type ?? '') ? (
+          <Alert type="warning" showIcon message={tc('statuses.consentHint')} action={<ConsentLink personId={personId} />} style={{ marginBottom: 16 }} />
+        ) : null}
         {hazardous ? (
           <>
             <Form.Item name="employmentId" label={tc('statuses.employment')} rules={[{ required: true, message: tc('statuses.employmentRequired') }]}>

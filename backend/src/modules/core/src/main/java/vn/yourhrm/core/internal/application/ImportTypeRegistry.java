@@ -21,7 +21,8 @@ import vn.yourhrm.core.internal.infra.ImportWorkbooks;
 @Component
 public class ImportTypeRegistry {
 
-    private static final Set<String> LOOKUPS = Set.of("LEGAL_ENTITY", "LOCATION", "ORG_UNIT", "ORG_UNIT_TYPE");
+    private static final Set<String> LOOKUPS = Set.of("LEGAL_ENTITY", "LOCATION", "ORG_UNIT", "ORG_UNIT_TYPE",
+            ImportLookups.LOCATION_TYPE, "JOB_FAMILY", "GRADE_STRUCTURE");
 
     private final Map<String, ImportType> types = new HashMap<>();
 

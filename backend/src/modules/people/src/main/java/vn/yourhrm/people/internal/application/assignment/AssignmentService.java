@@ -23,6 +23,7 @@ import vn.yourhrm.people.api.AssignmentEvents.TemporaryTransferChanged;
 import vn.yourhrm.people.api.AssignmentEvents.WageProtection;
 import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.internal.application.DecisionService;
+import vn.yourhrm.people.internal.application.person.WorkPermitGuard;
 import vn.yourhrm.people.internal.application.integration.HireApprovalGate;
 import vn.yourhrm.people.internal.application.EmployeeAccess;
 import vn.yourhrm.people.internal.application.employment.EmploymentClassificationService;
@@ -77,7 +78,7 @@ public class AssignmentService {
             UUID gradeId, UUID managerEmploymentId, UUID locationId, UUID costCentreId, List<CostShare> costSplit,
             BigDecimal fte, String actionCode, String reasonCode, UUID decisionId, String decisionNo,
             LocalDate validFrom, LocalDate validTo, Instant knownFrom, Instant knownTo, UUID supersededBy,
-            String correctionReason, String source) {
+            String correctionReason, String source, UUID consentDocumentId) {
     }
 
     /**
@@ -113,12 +114,15 @@ public class AssignmentService {
     private final HireApprovalGate hireGate;
     /** D3: the employee category / working regime in force on a version's start, carried by AssignmentChanged v2. */
     private final EmploymentClassificationService classifications;
+    /** BR-PPL-020: a foreign worker's assignment may not start or end beyond the work-permit validity. */
+    private final WorkPermitGuard permits;
 
     public AssignmentService(HrDb db, AssignmentStore store, ProcessedMarkers markers, EmploymentFacts employments,
             EmployeeAccess access, ChangeReasonCatalogue reasons, AssignmentReferences references,
             TemporaryTransferPolicy transfers, DecisionService decisions, WorkflowService workflow, HrOutbox outbox,
             RetroFlags retro, AuditLog audit, BusinessClock clock, HireApprovalGate hireGate,
-            EmploymentClassificationService classifications) {
+            EmploymentClassificationService classifications, WorkPermitGuard permits) {
+        this.permits = permits;
         this.classifications = classifications;
         this.hireGate = hireGate;
         this.db = db;
@@ -267,9 +271,13 @@ public class AssignmentService {
             }
             key = primary.assignmentKey();
         }
+        // US-PPL-011 (AC audit 2026-12-10): the guard existed but no flow called it. A temporary transfer must end,
+        // any other change must start, within the foreign worker's permit unless a renewal is recorded.
+        permits.requireCoverage(employmentId, req.endDate() != null ? req.endDate() : req.effectiveDate());
         UUID proposalId = Ids.newId();
         AssignmentRow proposal = newRow(proposalId, key, emp, reason.assignmentType(), resolved.attributes(),
-                reason.actionCode(), reason.code(), null, req.effectiveDate(), validTo, "APP");
+                reason.actionCode(), reason.code(), null, req.effectiveDate(), validTo, "APP",
+                reason.temporaryTransfer() ? req.consentDocumentId() : null);
         store.insertProposal(proposal, payload);
 
         if (reason.processTypeCode() == null) {
@@ -404,7 +412,7 @@ public class AssignmentService {
                 p.assignmentType(), p.legalEntityId(), p.payingLegalEntityId(), p.positionId(), p.orgUnitId(),
                 p.jobTitleId(), p.gradeId(), p.managerEmploymentId(), p.locationId(), p.costCentreId(), p.costSplit(),
                 p.fte(), p.actionCode(), p.reasonCode(), decisionId, d, p.validTo(), p.source(), null, null, null,
-                null);
+                null, consentOf(p));
         if ("TEMP_TRANSFER".equals(p.assignmentType())) {
             requireNoOtherTransfer(emp.id(), d, p.validTo());
             store.insert(row);
@@ -449,7 +457,7 @@ public class AssignmentService {
                 v.assignmentType(), v.legalEntityId(), v.payingLegalEntityId(), a.positionId(), a.orgUnitId(),
                 a.jobTitleId(), a.gradeId(), a.managerEmploymentId(), a.locationId(), a.costCentreId(), a.costSplit(),
                 a.fte(), v.actionCode(), v.reasonCode(), v.decisionId(), v.validFrom(), v.validTo(), v.source(), null,
-                null, null, reason);
+                null, null, reason, consentForView(v));
         store.replace(v.id(), reason, replacement);
         audit.record(new BusinessAction("CORRECT", "hr", "assignment", replacement.id(), emp.legalEntityId(),
                 details("employmentId", employmentId, "supersededId", v.id(), "reason", reason)));
@@ -579,7 +587,8 @@ public class AssignmentService {
                 : new WageProtection(((Number) x.get("previousWageWorkingDays")).intValue(),
                         new BigDecimal(x.get("wageFloorPct").toString()), true);
         int days = x.get("workingDaysInYear") == null ? 0 : ((Number) x.get("workingDaysInYear")).intValue();
-        UUID consent = x.get("consentDocumentId") == null ? null : UUID.fromString(x.get("consentDocumentId").toString());
+        UUID consent = row.consentDocumentId() != null ? row.consentDocumentId()
+                : x.get("consentDocumentId") == null ? null : UUID.fromString(x.get("consentDocumentId").toString());
         LocalDate effective = "ENDED".equals(status) ? row.validTo() : row.validFrom();
         return new TemporaryTransferChanged(ctx.tenantId(), emp.legalEntityId(), emp.personId(), emp.id(), effective,
                 status, row.id(), row.assignmentKey(), row.validFrom(),
@@ -647,10 +656,30 @@ public class AssignmentService {
 
     private static AssignmentRow newRow(UUID id, UUID key, Employment emp, String type, Attributes a, String action,
             String reasonCode, UUID decisionId, LocalDate from, LocalDate to, String source) {
+        return newRow(id, key, emp, type, a, action, reasonCode, decisionId, from, to, source, null);
+    }
+
+    private static AssignmentRow newRow(UUID id, UUID key, Employment emp, String type, Attributes a, String action,
+            String reasonCode, UUID decisionId, LocalDate from, LocalDate to, String source, UUID consentDocumentId) {
         return new AssignmentRow(id, key, emp.id(), type, emp.legalEntityId(), emp.legalEntityId(), a.positionId(),
                 a.orgUnitId(), a.jobTitleId(), a.gradeId(), a.managerEmploymentId(), a.locationId(), a.costCentreId(),
                 a.costSplit(), a.fte() == null ? BigDecimal.ONE : a.fte(), action, reasonCode, decisionId, from, to,
-                source, null, null, null, null);
+                source, null, null, null, null, consentDocumentId);
+    }
+
+    /**
+     * The consent of a temporary-transfer proposal: its own column, else (requests made before the column existed)
+     * the request payload.
+     */
+    private UUID consentOf(AssignmentRow proposal) {
+        if (!"TEMP_TRANSFER".equals(proposal.assignmentType())) {
+            return null;
+        }
+        if (proposal.consentDocumentId() != null) {
+            return proposal.consentDocumentId();
+        }
+        Object c = store.proposalPayload(proposal).map(m -> m.get("consentDocumentId")).orElse(null);
+        return c == null ? null : UUID.fromString(c.toString());
     }
 
     private static void put(Map<String, Object> m, String k, Object v) {
@@ -683,9 +712,18 @@ public class AssignmentService {
                     r.gradeId(), r.managerEmploymentId(), r.locationId(), r.costCentreId(), r.costSplit(), r.fte(),
                     r.actionCode(), r.reasonCode(), r.decisionId(), numbers.get(r.decisionId()), r.validFrom(),
                     r.validTo(), r.recordedAt(), r.supersededAt(), r.supersededBy(), r.correctionReason(),
-                    r.source()));
+                    r.source(), consentForView(r)));
         }
         return out;
+    }
+
+    /** Versions applied before the column existed carry the consent only in their request payload. */
+    private UUID consentForView(AssignmentRow r) {
+        if (r.consentDocumentId() != null || !"TEMP_TRANSFER".equals(r.assignmentType())) {
+            return r.consentDocumentId();
+        }
+        Object c = proposalOf(r).map(m -> m.get("consentDocumentId")).orElse(null);
+        return c == null ? null : UUID.fromString(c.toString());
     }
 
     private Map<UUID, String> decisionNumbers(Collection<UUID> ids) {

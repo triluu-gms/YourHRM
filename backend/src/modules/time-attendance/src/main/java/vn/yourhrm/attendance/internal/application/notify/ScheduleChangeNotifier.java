@@ -18,9 +18,10 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
 import vn.yourhrm.shared.common.time.BusinessClock;
 
 /**
- * Tells the employee that HR assigned them a schedule by hand (BR-ATT-082 "công bố phân ca"; P1 has no rostering, so
- * a MANUAL schedule assignment is the published schedule). Only changes that reach today or later are announced;
- * rule regeneration and People-driven changes are not (they follow structure changes and would flood the inbox).
+ * Tells the employee that HR assigned them a schedule by hand or by Excel import (BR-ATT-082 "công bố phân ca"; P1
+ * has no rostering, so a MANUAL or IMPORT schedule assignment is the published schedule). Only changes that reach
+ * today or later are announced; rule regeneration and People-driven changes are not (they follow structure changes
+ * and would flood the inbox).
  * After commit; a failure is logged and never undoes the assignment.
  */
 @Component
@@ -39,7 +40,8 @@ class ScheduleChangeNotifier {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     void onSchedule(ScheduleAssignmentChanged e) {
-        if (!"MANUAL".equals(e.cause()) || !e.scheduled() || e.employmentId() == null || e.rangeFrom() == null
+        boolean published = "MANUAL".equals(e.cause()) || "IMPORT".equals(e.cause());
+        if (!published || !e.scheduled() || e.employmentId() == null || e.rangeFrom() == null
                 || (e.rangeTo() != null && e.rangeTo().isBefore(clock.today()))) {
             return;
         }

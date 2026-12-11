@@ -450,6 +450,13 @@ public class HolidayCalendarService {
                 .orElseThrow(() -> ApiException.notFound("Holiday calendar assignment", id));
     }
 
+    /** A tenant calendar the caller may change (scope on every legal entity using it); for the lunar drafts. */
+    CalendarRow loadForUpdate(UUID id) {
+        CalendarRow c = load(id);
+        requireCalendarScope(c);
+        return c;
+    }
+
     /** The permission's scope must cover every legal entity that uses (or used) the calendar. */
     private void requireCalendarScope(CalendarRow c) {
         store.assignments(c.id()).stream().map(AssignmentRow::legalEntityId).distinct()

@@ -69,6 +69,8 @@ export type JobStatus =
 
 /** Statuses during which a worker is busy: the page polls the job. */
 export const RUNNING_STATUSES: readonly JobStatus[] = ['UPLOADED', 'PARSING', 'PARSED', 'VALIDATING', 'COMMITTING'];
+/** Statuses of an opening-balance job that has been reconciled: its reconciliation report can be downloaded. */
+export const RECONCILED_STATUSES: readonly JobStatus[] = ['RECONCILED', 'SIGNED_OFF', 'COMMITTING', 'COMMITTED', 'ROLLED_BACK'];
 /** Statuses from which the job can be cancelled. */
 export const CANCELLABLE_STATUSES: readonly JobStatus[] = [
   'UPLOADED',

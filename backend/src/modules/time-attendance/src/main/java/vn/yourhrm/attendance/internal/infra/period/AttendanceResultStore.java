@@ -462,6 +462,8 @@ public class AttendanceResultStore {
         return db.jdbc().sql("""
                         select count(*) from att.raw_punch r
                          where r.tenant_id = :t and r.validation_status like 'QUARANTINED%'
+                           and not exists (select 1 from att.punch_import_void pv
+                                            where pv.tenant_id = r.tenant_id and pv.import_job_id = r.import_job_id)
                            and r.work_date_hint between :f and :to
                            and (r.legal_entity_id = :le or exists (select 1 from att.device v
                                  where v.tenant_id = r.tenant_id and v.id = r.device_id and v.legal_entity_id = :le))""")

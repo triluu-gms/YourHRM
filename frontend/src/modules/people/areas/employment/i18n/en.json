@@ -145,8 +145,13 @@
     "effectiveDate": "Effective date",
     "endDate": "End date (temporary transfer)",
     "noticeDate": "Notice given on",
-    "consentDocumentId": "Employee consent document (id)",
-    "contractAppendixId": "Contract appendix (id)",
+    "consentDocumentId": "Employee consent (Labour Code art. 29)",
+    "consentHint": "Needed when temporary transfers exceed the yearly limit. Pick an uploaded consent or upload the signed scan.",
+    "consentPick": "Choose an uploaded consent",
+    "consentNone": "No consent uploaded for this employment yet",
+    "consentScanning": "virus scan pending",
+    "consentUpload": "Upload consent",
+    "contractAppendixId": "Contract appendix",
     "signatoryName": "Signatory name",
     "signatoryTitle": "Signatory title",
     "comment": "Comment",
@@ -248,7 +253,7 @@
     "agreedNetRequired": "NET pay needs the agreed net amount.",
     "correctionReasonRequired": "A correction needs a reason.",
     "bandOverrideReason": "Reason for exceeding the salary band",
-    "contractAppendixId": "Contract appendix (id)",
+    "contractAppendixId": "Contract appendix",
     "signatoryName": "Signatory name",
     "signatoryTitle": "Signatory title",
     "requestStatus": {
@@ -256,7 +261,19 @@
       "APPLIED": "Salary change applied",
       "SCHEDULED": "Salary change approved, effective on its date"
     },
-    "approvalHint": "Salary is never edited directly: every change or correction goes through approval and is issued by a decision or a contract appendix."
+    "approvalHint": "Salary is never edited directly: every change or correction goes through approval and is issued by a decision or a contract appendix.",
+    "autoOrigin": "Generated automatically",
+    "originContract": "Contract {no}",
+    "autoOrigins": {
+      "PROBATION_PAY": {
+        "label": "Contract probation %",
+        "hint": "The system aligned the probation pay % with the signed contract (the contract is the source)."
+      },
+      "PROBATION_END": {
+        "label": "Generated at end of probation",
+        "hint": "The system created this 100% pay version from the day after the contract's probation ended."
+      }
+    }
   },
   "salaryList": {
     "title": "Salary records",
@@ -326,6 +343,7 @@
     "appendix-required": "This change needs a contract appendix.",
     "unknown-appendix": "Unknown contract appendix.",
     "unknown-consent-document": "Unknown consent document.",
+    "invalid-consent-document": "The consent document must be a temporary-transfer consent uploaded for this employment and not quarantined.",
     "invalid-action": "Unknown salary action.",
     "invalid-pay-basis": "Pay basis must be GROSS or NET.",
     "invalid-salary-kind": "Unknown salary kind.",

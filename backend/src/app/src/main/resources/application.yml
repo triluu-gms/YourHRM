@@ -61,11 +61,26 @@ yhrm:
       # https://id.yourhrm.vn/realms/yhrm-t- ; each token must come from the realm of the tenant it names. Blank =
       # only the shared realm (spring.security.oauth2.resourceserver.jwt.issuer-uri).
       dedicated-issuer-prefix: ${YHRM_JWT_DEDICATED_ISSUER_PREFIX:}
+  core:
+    # Core's scheduled user lifecycle (BR-CORE-030, US-CORE-032) and effective-date org events: daily run 00:05,
+    # due access revocations every 15 minutes (VN). Enable it on ONE instance only.
+    jobs:
+      enabled: ${YHRM_CORE_JOBS_ENABLED:true}
+  # DOCX -> PDF/A for document templates (BR-CORE-102, ADR-0015) through Gotenberg. Off unless set; without it DOCX
+  # templates meant for PDF are handed out as DOCX (PO default Q6). Example:
+  # documents:
+  #   gotenberg:
+  #     url: ${YHRM_GOTENBERG_URL}
+  #     timeout-seconds: 30
   people:
     datasource:
       username: ${YHRM_DB_HR_USER:yhrm_app_hr}
       password: ${YHRM_DB_HR_PASSWORD:}
       maximum-pool-size: ${YHRM_DB_HR_POOL_SIZE:10}
+    # People's daily run (hire activation, due assignment/salary changes, contract expiry and suspensions,
+    # terminations at LWD + 1, document/report alerts) at 00:20 (VN). Enable it on ONE instance only.
+    jobs:
+      enabled: ${YHRM_PEOPLE_JOBS_ENABLED:true}
   attendance:
     # Time & Attendance's own pool (ADR-0021): login role yhrm_app_att, url defaults to spring.datasource.url.
     datasource:
@@ -166,6 +181,14 @@ yhrm:
         # Offline breached-password list in Keycloak's data dir (passwordBlacklist policy); empty = no check.
         breached-password-list: ${YHRM_KEYCLOAK_BREACHED_LIST:}
         timeout: 10s
+      # BR-CORE-091: copy Keycloak's sign-in / MFA / password events of every tenant into Core's audit store
+      # (IdentityEventCopyService). The realm must keep its events (eventsEnabled, eventsExpiration > interval).
+      event-copy:
+        enabled: ${YHRM_SAAS_IDENTITY_EVENT_COPY_ENABLED:true}
+        interval: 60s
+        initial-lookback: P1D
+        lag: PT2M
+        batch: 2000
     # Go-live onboarding (EP-SAAS-09): the SaaS cut-over plan is the OpeningBalanceLocks of the owner modules.
     # false = leave that port to a stand-in (tests).
     golive:

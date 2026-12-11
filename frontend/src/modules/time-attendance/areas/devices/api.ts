@@ -142,6 +142,41 @@ export interface PunchRef {
   workDateHint: ISODate;
 }
 
+/** `PunchBatchService.BatchView`: one Core punch-import job and what it stored (US-ATT-020). */
+export interface BatchView {
+  importJobId: UUID;
+  receivedAt?: ISOInstant | null;
+  punchCount: number;
+  validCount: number;
+  quarantinedCount: number;
+  ignoredCount: number;
+  employmentCount: number;
+  firstDate?: ISODate | null;
+  lastDate?: ISODate | null;
+  voided: boolean;
+  voidReason?: string | null;
+  voidedAt?: ISOInstant | null;
+  voidedBy?: UUID | null;
+}
+
+/** `PunchBatchService.VoidResult`. */
+export interface VoidResult {
+  batch: BatchView;
+  employmentsRecomputed: number;
+  recomputeFrom?: ISODate | null;
+  recomputeTo?: ISODate | null;
+}
+
+export interface BatchQuery {
+  from: ISODate;
+  to: ISODate;
+  limit?: number;
+  offset?: number;
+}
+
+/** The backend refuses a batch-list range longer than this (`PunchBatchService.MAX_RANGE_DAYS`). */
+export const MAX_BATCH_RANGE_DAYS = 92;
+
 const BASE = '/attendance';
 
 export const devicesApi = {
@@ -166,4 +201,11 @@ export const quarantineApi = {
   rematch: (body: RematchRequest) => http.post<RematchResult>(`${BASE}/punches/quarantine/rematch`, body),
   ignore: (punches: PunchRef[], reason: string) =>
     http.post<{ ignored: number }>(`${BASE}/punches/quarantine/ignore`, { punches, reason }),
+};
+
+export const punchImportsApi = {
+  list: (q: BatchQuery) => http.get<BatchView[]>(`${BASE}/punch-imports`, { params: { ...q } }),
+  get: (importJobId: UUID) => http.get<BatchView>(`${BASE}/punch-imports/${importJobId}`),
+  /** Raw punches stay; the batch is excluded from processing and its days are recomputed (period must not be CLOSED). */
+  void: (importJobId: UUID, reason: string) => http.post<VoidResult>(`${BASE}/punch-imports/${importJobId}/void`, { reason }),
 };

@@ -6,6 +6,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -19,6 +20,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
+import vn.yourhrm.attendance.internal.domain.timesheet.DayModel;
 import vn.yourhrm.attendance.internal.domain.timesheet.DayModel.CodeQty;
 import vn.yourhrm.attendance.internal.domain.timesheet.DayModel.DayResult;
 import vn.yourhrm.attendance.internal.infra.AttDb;
@@ -69,8 +71,15 @@ public class TimesheetStore {
             String status) {
     }
 
-    /** An approved leave request covering a day: the code and the part of that day (FULL, AM, PM). */
-    public record LeaveDay(LocalDate date, String code, String part) {
+    /**
+     * An approved leave request covering a day: the code and the part of that day (FULL, AM, PM, or HOURS from
+     * {@code from} to {@code to} for hourly leave).
+     */
+    public record LeaveDay(LocalDate date, String code, String part, LocalTime from, LocalTime to) {
+
+        public LeaveDay(LocalDate date, String code, String part) {
+            this(date, code, part, null, null);
+        }
     }
 
     public record Period(UUID id, String status) {
@@ -218,24 +227,36 @@ public class TimesheetStore {
                 .orElse(new boolean[] {false, false});
     }
 
-    /** Approved day / half-day leave of the employment per date in {@code [from, to]} (hourly leave: P1 not read). */
+    /**
+     * Approved leave of the employment per date in {@code [from, to]}: day and half-day leave per covered date, hourly
+     * leave (one day, BR-ATT-061) with its start and end time.
+     */
     public List<LeaveDay> approvedLeave(UUID employmentId, LocalDate from, LocalDate to) {
-        record Req(LocalDate start, LocalDate end, String startPart, String endPart, String code) {
+        record Req(LocalDate start, LocalDate end, String startPart, String endPart, String code, String unit,
+                LocalTime startTime, LocalTime endTime) {
         }
         List<Req> reqs = db.jdbc().sql("""
                         select r.start_date, least(r.end_date, coalesce(r.actual_return_date - 1, r.end_date)),
-                               r.start_part, r.end_part, t.attendance_code
+                               r.start_part, r.end_part, t.attendance_code, r.request_unit, r.start_time, r.end_time
                           from att.leave_request r
                           join att.leave_type t on t.tenant_id = r.tenant_id and t.id = r.leave_type_id
                          where r.tenant_id = :t and r.employment_id = :e and r.status = 'APPROVED'
-                           and r.request_unit <> 'HOUR' and r.start_date <= :to and r.end_date >= :f
-                         order by r.start_date, r.id""")
+                           and r.start_date <= :to and r.end_date >= :f
+                         order by r.start_date, r.start_time nulls first, r.id""")
                 .param("t", tenant()).param("e", employmentId).param("f", from).param("to", to)
                 .query((rs, n) -> new Req(rs.getObject(1, LocalDate.class), rs.getObject(2, LocalDate.class),
-                        rs.getString(3), rs.getString(4), rs.getString(5)))
+                        rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6),
+                        rs.getObject(7, LocalTime.class), rs.getObject(8, LocalTime.class)))
                 .list();
         List<LeaveDay> out = new ArrayList<>();
         for (Req r : reqs) {
+            if ("HOUR".equals(r.unit())) {
+                if (!r.start().isBefore(from) && !r.start().isAfter(to) && r.startTime() != null
+                        && r.endTime() != null) {
+                    out.add(new LeaveDay(r.start(), r.code(), DayModel.HOURS, r.startTime(), r.endTime()));
+                }
+                continue;
+            }
             for (LocalDate d = r.start().isBefore(from) ? from : r.start(); !d.isAfter(r.end()) && !d.isAfter(to);
                     d = d.plusDays(1)) {
                 String part = "FULL";
@@ -351,7 +372,16 @@ public class TimesheetStore {
      */
     public Optional<Integer> upsertDay(UUID employmentId, LocalDate date, Placement p, DayResult r, String hash,
             UUID legalPackId, String ruleVersion) {
-        String codes = json.writeValueAsString(r.codes());
+        // {"code","qty"} as before; "hours" only on the code of an hourly leave
+        String codes = json.writeValueAsString(r.codes().stream().map(c -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("code", c.code());
+            m.put("qty", c.qty());
+            if (c.hours() != null) {
+                m.put("hours", c.hours());
+            }
+            return m;
+        }).toList());
         return db.jdbc().sql("""
                         insert into att.daily_timesheet as d (tenant_id, id, employment_id, work_date, assignment_key,
                                legal_entity_id, org_unit_id, location_id, pay_group_id, period_id, shift_id, day_type,

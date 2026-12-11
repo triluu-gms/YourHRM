@@ -8,6 +8,8 @@ import { PermissionGate } from '@/shared/auth';
 import { DataTable, DescriptionList, FormDrawer, MoneyInput, ProblemAlert, useFeedback } from '@/shared/components';
 import { DATE_FORMAT, formatDate, formatMoney, formatValidity } from '@/shared/format';
 import { applyFieldErrors, toIsoDate, type ProfileTabProps } from '../../common';
+import { AppendixSelect } from '../contracts/pickers';
+import { DocumentLinkButton } from '../contracts/components';
 import { PeoplePermissions as P } from '../../permissions';
 import {
   PAY_BASES,
@@ -124,7 +126,16 @@ function CompensationContent({
               render: (_, r) =>
                 [r.actionCode ? te(`salary.actions.${r.actionCode}`, { defaultValue: r.actionCode }) : null, r.reasonCode].filter(Boolean).join(' · '),
             },
-            { title: te('salary.issuedBy'), key: 'issued', render: (_, r) => <IssuedBy salary={r} /> },
+            {
+              title: te('salary.issuedBy'),
+              key: 'issued',
+              render: (_, r) => (
+                <Space size={4} wrap>
+                  <IssuedBy salary={r} />
+                  <AutoOriginTag salary={r} />
+                </Space>
+              ),
+            },
             {
               title: t('field.actions'),
               key: 'actions',
@@ -172,7 +183,30 @@ function IssuedBy({ salary: s }: { salary: SalaryView }) {
         </Link>
       ) : null}
       {s.appendixNo ? <span>{te('salary.appendix', { no: s.appendixNo })}</span> : null}
+      {/* US-PPL-046: the signed appendix scan opens from the history (the decision's from its page) */}
+      {s.appendixNo ? <DocumentLinkButton documentId={s.appendixDocumentId} /> : null}
     </Space>
+  );
+}
+
+/** BR-PPL-051: marks a version People generated from the contract's probation. */
+function AutoOriginTag({ salary: s }: { salary: SalaryView }) {
+  const { t: te } = useTranslation(NS);
+  if (!s.autoOrigin) return null;
+  return (
+    <Tag color={s.autoOrigin === 'PROBATION_END' ? 'green' : 'gold'} title={te(`salary.autoOrigins.${s.autoOrigin}.hint`)}>
+      {te(`salary.autoOrigins.${s.autoOrigin}.label`)}
+    </Tag>
+  );
+}
+
+function OriginContract({ salary: s }: { salary: SalaryView }) {
+  const { t: te } = useTranslation(NS);
+  if (!s.originContractId) return null;
+  return (
+    <Link to="/people/contracts/$contractId" params={{ contractId: s.originContractId }}>
+      {te('salary.originContract', { no: s.originContractNo ?? '' })}
+    </Link>
   );
 }
 
@@ -220,6 +254,16 @@ export function SalaryDetails({ salary: s }: { salary: SalaryView }) {
           { label: te('salary.action'), value: s.actionCode ? te(`salary.actions.${s.actionCode}`, { defaultValue: s.actionCode }) : null, hideEmpty: true },
           { label: te('salary.reasonCode'), value: s.reasonCode, hideEmpty: true },
           { label: te('salary.issuedBy'), value: s.decisionId || s.appendixNo ? <IssuedBy salary={s} /> : null, hideEmpty: true },
+          {
+            label: te('salary.autoOrigin'),
+            value: s.autoOrigin ? (
+              <Space size={4} wrap>
+                <AutoOriginTag salary={s} />
+                <OriginContract salary={s} />
+              </Space>
+            ) : null,
+            hideEmpty: true,
+          },
           { label: te('salary.correctionReason'), value: s.correctionReason, hideEmpty: true },
         ]}
       />
@@ -326,7 +370,7 @@ function SalaryChangeDrawer({
             .filter((a) => a?.componentCode)
             .map((a) => ({ componentCode: a.componentCode.trim(), amount: a.amount, inSiSalary: !!a.inSiSalary })),
         },
-        contractAppendixId: v.contractAppendixId?.trim() || null,
+        contractAppendixId: v.contractAppendixId || null,
         bandOverrideReason: v.bandOverrideReason?.trim() || null,
         signatoryName: v.signatoryName?.trim() || null,
         signatoryTitle: v.signatoryTitle?.trim() || null,
@@ -437,7 +481,7 @@ function SalaryChangeDrawer({
         </Form.List>
 
         <Form.Item name="contractAppendixId" label={te('salary.contractAppendixId')}>
-          <Input style={{ fontFamily: 'monospace' }} />
+          <AppendixSelect employmentId={employmentId} />
         </Form.Item>
         <Form.Item name="bandOverrideReason" label={te('salary.bandOverrideReason')} rules={[{ max: 1000 }]}>
           <Input.TextArea rows={2} />

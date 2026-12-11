@@ -57,6 +57,23 @@ class ScheduleDomainTest {
         }
 
         @Test
+        void hourlyLeaveCountsTheWorkingMinutesInsideTheShift() {
+            ShiftLayout office = new ShiftLayout(t("08:00"), t("17:00"),
+                    List.of(new Break(t("12:00"), t("13:00"), 60, false, false)));
+            assertThat(office.workingMinutesWithin(t("08:00"), t("10:00"))).isEqualTo(120);
+            assertThat(office.workingMinutesWithin(t("10:00"), t("14:00"))).isEqualTo(180); // unpaid lunch out
+            assertThat(office.workingMinutesWithin(t("12:15"), t("12:45"))).isZero();
+            assertThat(office.workingMinutesWithin(t("08:00"), t("17:00"))).isEqualTo(480);
+            assertThat(office.workingMinutesWithin(t("07:00"), t("09:00"))).isEqualTo(-1);
+            assertThat(office.workingMinutesWithin(t("16:00"), t("18:00"))).isEqualTo(-1);
+            // a paid break is working time, and an overnight shift is read on its own timeline
+            ShiftLayout night = new ShiftLayout(t("22:00"), t("06:00"),
+                    List.of(new Break(t("02:00"), t("02:45"), 45, true, false)));
+            assertThat(night.workingMinutesWithin(t("01:00"), t("04:00"))).isEqualTo(180);
+            assertThat(night.workingMinutesWithin(t("21:00"), t("23:00"))).isEqualTo(-1);
+        }
+
+        @Test
         void equalStartAndEndIsA24HourShift() {
             assertThat(new ShiftLayout(t("07:00"), t("07:00"), List.of()).spanMinutes()).isEqualTo(1440);
         }

@@ -162,3 +162,33 @@ export function usePreviewVersion(templateId: UUID) {
     mutationFn: (versionId: UUID) => documentTemplatesApi.preview(templateId, versionId),
   });
 }
+
+/** Whether DOCX templates can render to PDF here; rarely changes, cached for the session. */
+export function useTemplateCapabilities(enabled = true) {
+  return useQuery({
+    queryKey: ['core', 'document-templates', 'capabilities'] as const,
+    queryFn: documentTemplatesApi.capabilities,
+    staleTime: Infinity,
+    enabled,
+  });
+}
+
+export const letterheadKey = (legalEntityId: UUID) => ['core', 'legal-entities', legalEntityId, 'letterhead'] as const;
+
+/** The letterhead and seal assigned to a legal entity (BR-CORE-002/102). */
+export function useLetterhead(legalEntityId: UUID | undefined) {
+  return useQuery({
+    queryKey: letterheadKey(legalEntityId ?? ''),
+    queryFn: () => documentTemplatesApi.letterhead(legalEntityId!),
+    enabled: !!legalEntityId,
+  });
+}
+
+export function useSetLetterhead(legalEntityId: UUID) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { letterheadDocumentId: UUID | null; sealDocumentId: UUID | null }) =>
+      documentTemplatesApi.setLetterhead(legalEntityId, body),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: letterheadKey(legalEntityId) }),
+  });
+}

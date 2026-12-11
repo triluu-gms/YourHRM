@@ -19,6 +19,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Pure rules for one punch line of an import file (BR-ATT-020/025): date / time parsing, direction and verify-method
@@ -167,6 +168,21 @@ public final class PunchParsing {
             byte[] h = md.digest((terminalCode + "|" + enrolId + "|" + punchAt.truncatedTo(ChronoUnit.SECONDS))
                     .getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(h);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Dedup key of a punch imported again after the batch that first stored it was voided (US-ATT-020): the raw
+     * punch of the voided batch keeps its key (evidence is immutable), so the new row is stored under
+     * {@code hex sha256(dedupKey|importJobId)}; it is found again by its identity, not by this key.
+     */
+    public static Normalised reimported(Normalised n, UUID importJobId) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] h = md.digest((n.dedupKey() + "|" + importJobId).getBytes(StandardCharsets.UTF_8));
+            return new Normalised(n.punchAt(), n.localTs(), n.tzName(), n.workDateHint(), HexFormat.of().formatHex(h));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }

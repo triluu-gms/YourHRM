@@ -201,7 +201,7 @@ class PersonApiIT extends IntegrationTest {
     @Test
     void religionIsOptionalSensitiveDataAndNeedsConsent() throws Exception {
         World w = world("ppl-person-consent");
-        // the consent registry stub (SaaS not built) grants nothing: religion is refused (BR-PPL-151)
+        // no consent in the SaaS registry: religion is refused (BR-PPL-151; the consent path is PersonConsentDsrIT)
         postJson(w.hr(), PERSONS, person("Võ", "Em", "001090077777", ", \"religionCode\": \"BUDDHISM\""))
                 .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("consent-required"));
         postJson(w.hr(), PERSONS, person("Võ", "Em", "001090077777", ", \"religionCode\": \"NO_SUCH\""))

@@ -15,6 +15,7 @@
       "unscheduled": "Nhân viên chưa có lịch",
       "enrolmentMappings": "Mã chấm công nhân viên",
       "punchQuarantine": "Dữ liệu chấm công chưa khớp",
+      "punchImports": "Lô import chấm công",
       "timesheets": "Bảng công",
       "employeeTimesheet": "Bảng công nhân viên",
       "leaveGroup": "Nghỉ phép",
@@ -36,7 +37,9 @@
       "mySchedule": "Lịch làm việc của tôi",
       "myLeave": "Nghỉ phép của tôi",
       "myOvertime": "Làm thêm của tôi",
-      "myRequests": "Yêu cầu của tôi"
+      "myRequests": "Yêu cầu của tôi",
+      "myCorrections": "Điều chỉnh chấm công",
+      "myOvertimeRequests": "Đăng ký làm thêm của tôi"
     }
   }
 }

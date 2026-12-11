@@ -15,6 +15,15 @@ import { useExportLabourBook, useLabourBook, useLabourBookEntryPdf } from './que
 import { IdentityNotice, useLegalEntityChoice, useReportCodeLabels } from './shared';
 import './i18n';
 
+/**
+ * Statutory pay form (hình thức trả lương: time / product / lump-sum) from the salary kind; GROSS/NET is not the pay
+ * form. Lump-sum has no salary kind yet (open PO question), so it is never derived.
+ */
+function payForm(salaryKind: string): 'TIME' | 'PIECE' | 'OTHER' {
+  if (salaryKind === 'PIECE') return 'PIECE';
+  return salaryKind === 'MONTHLY' || salaryKind === 'DAILY' || salaryKind === 'HOURLY' ? 'TIME' : 'OTHER';
+}
+
 /** Electronic labour book of a legal entity as of a date (US-PPL-068): masked on screen, Excel export, entry PDF. */
 export function LabourBookPage() {
   const { t } = useTranslation();
@@ -144,6 +153,27 @@ export function LabourBookPage() {
                   e.salary?.baseAmount != null
                     ? formatMoney(e.salary.baseAmount, e.salary.currencyCode ?? 'VND')
                     : '—',
+              },
+              {
+                title: tr('labourBook.payForm'),
+                key: 'payForm',
+                render: (_, e) => (e.salary?.salaryKind ? tr(`labourBook.payForms.${payForm(e.salary.salaryKind)}`) : '—'),
+              },
+              {
+                title: tr('labourBook.salaryHistory'),
+                key: 'salaryHistory',
+                render: (_, e) =>
+                  e.salaryHistory && e.salaryHistory.length > 0 ? (
+                    <div style={{ whiteSpace: 'nowrap' }}>
+                      {e.salaryHistory.map((s, i) => (
+                        <div key={i}>
+                          {formatDate(s.validFrom)}: {s.baseAmount != null ? formatMoney(s.baseAmount, s.currencyCode ?? 'VND') : '—'}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    '—'
+                  ),
               },
               {
                 title: tr('labourBook.si'),

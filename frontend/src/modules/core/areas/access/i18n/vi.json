@@ -169,7 +169,32 @@
     "noEvents": "Không có sự kiện nào được ghi nhận.",
     "operatorN": "Nhân viên hỗ trợ {n}"
   },
+  "provisioning": {
+    "title": "Tài khoản theo tuyển dụng / nghỉ việc",
+    "intro": "Tài khoản được tạo sẵn trước ngày vào làm và lịch thu hồi quyền truy cập của người nghỉ việc, theo sự kiện từ Nhân sự.",
+    "kind": {
+      "UPCOMING": "Sắp vào làm",
+      "REVOCATIONS": "Sắp thu hồi truy cập",
+      "RECENT": "Thay đổi gần đây"
+    },
+    "empty": {
+      "UPCOMING": "Không có tài khoản nào đang chờ ngày vào làm.",
+      "REVOCATIONS": "Không có lịch thu hồi truy cập nào.",
+      "RECENT": "Không có thay đổi nào trong 30 ngày qua."
+    },
+    "legalEntity": "Pháp nhân",
+    "hireDate": "Ngày vào làm",
+    "revocationAt": "Thu hồi truy cập lúc",
+    "link": "Quan hệ lao động",
+    "linkStatus": {
+      "PREVIEW": "Chờ vào làm",
+      "ACTIVE": "Đang làm việc",
+      "ENDED": "Đã kết thúc",
+      "CANCELLED": "Đã hủy tuyển"
+    }
+  },
   "errors": {
+    "tenant-scope-required": "Cần quyền xem người dùng trên toàn tenant.",
     "role-code-taken": "Đã có vai trò dùng mã này.",
     "role-in-use": "Vai trò đang (hoặc đã từng) được gán nên không thể xóa. Hãy giữ lại để lưu vết.",
     "system-role-immutable": "Không thể thay đổi vai trò hệ thống. Hãy sao chép để tùy chỉnh.",

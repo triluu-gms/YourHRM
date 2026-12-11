@@ -25,6 +25,8 @@ import vn.yourhrm.attendance.internal.infra.leave.LeaveStore.JobFlags;
 import vn.yourhrm.attendance.internal.infra.leave.LeaveStore.LeaveSpan;
 import vn.yourhrm.attendance.internal.infra.leave.LeaveStore.PolicyData;
 import vn.yourhrm.attendance.internal.infra.leave.LeaveStore.TypeRow;
+import vn.yourhrm.attendance.internal.infra.schedule.PeopleStatusStore;
+import vn.yourhrm.attendance.internal.infra.schedule.PeopleStatusStore.Suspension;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.legal.LegalParameters.Scope;
 import vn.yourhrm.shared.common.legal.LegalParameters.Value;
@@ -42,11 +44,14 @@ public class LeaveEntitlements {
     private final LeaveStore store;
     private final WorkSchedules schedules;
     private final AttendanceLegalParameters legal;
+    private final PeopleStatusStore people;
 
-    public LeaveEntitlements(LeaveStore store, WorkSchedules schedules, AttendanceLegalParameters legal) {
+    public LeaveEntitlements(LeaveStore store, WorkSchedules schedules, AttendanceLegalParameters legal,
+            PeopleStatusStore people) {
         this.store = store;
         this.schedules = schedules;
         this.legal = legal;
+        this.people = people;
     }
 
     /** Planned days of {@code [from, to]} as the leave rules see them. */
@@ -123,7 +128,17 @@ public class LeaveEntitlements {
         if (empTo.isBefore(empFrom) || "CANCELLED".equals(e.status())) {
             return new MonthFacts(m, 0, 0, calendarDays, 0);
         }
-        int employedDays = (int) (empTo.toEpochDay() - empFrom.toEpochDay() + 1);
+        // Q12 / ATT-039 [verify-legal]: days of a contract suspension do not count towards the leave entitlement:
+        // they are neither service days (ND145) nor employed days (calendar-day / any-day rules)
+        List<Suspension> suspensions = people.suspensions(e.employmentId(), empFrom, empTo);
+        int suspendedDays = 0;
+        for (LocalDate d = empFrom; !d.isAfter(empTo); d = d.plusDays(1)) {
+            LocalDate day = d;
+            if (suspensions.stream().anyMatch(s -> s.covers(day))) {
+                suspendedDays++;
+            }
+        }
+        int employedDays = (int) (empTo.toEpochDay() - empFrom.toEpochDay() + 1) - suspendedDays;
         List<PlannedDay> plan = schedules.plan(e.employmentId(), first, last);
         Set<DayOfWeek> workingDow = EnumSet.noneOf(DayOfWeek.class);
         Set<LocalDate> employedWorking = new HashSet<>();
@@ -132,7 +147,7 @@ public class LeaveEntitlements {
             if (employed && p.scheduled() && "WORK".equals(p.dayKind())) {
                 workingDow.add(p.date().getDayOfWeek());
             }
-            if (employed && p.isWorkingDay()) {
+            if (employed && p.isWorkingDay() && suspensions.stream().noneMatch(s -> s.covers(p.date()))) {
                 employedWorking.add(p.date());
             }
         }

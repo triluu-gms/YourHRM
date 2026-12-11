@@ -174,6 +174,39 @@ class RunDomainTest {
         assertThat(RunChecks.status(true, List.of())).isEqualTo("ERROR");
     }
 
+    /** BR-PAY-022/024, decision PPL-Q1: a probation % in force after the probation end is a warning. */
+    @Test
+    void probationPayAfterTheProbationEndIsWarned() {
+        LocalDate jan1 = LocalDate.of(2027, 1, 1);
+        LocalDate jan31 = LocalDate.of(2027, 1, 31);
+        LocalDate end = LocalDate.of(2027, 1, 14);
+        SalaryTerms open = new SalaryTerms(LocalDate.of(2026, 11, 15), null, "GROSS", "MONTHLY", d("20000000"),
+                null, null, d("85"), List.of());
+        SalaryTerms closed = new SalaryTerms(LocalDate.of(2026, 11, 15), end.plusDays(1), "GROSS", "MONTHLY",
+                d("20000000"), null, null, d("85"), List.of());
+        SalaryTerms full = new SalaryTerms(end.plusDays(1), null, "GROSS", "MONTHLY", d("20000000"), null, null,
+                null, List.of());
+        assertThat(RunChecks.probationPayAfterEnd(List.of(open), end, jan1, jan31)).isTrue();
+        // People split the line the day after the probation: nothing to warn
+        assertThat(RunChecks.probationPayAfterEnd(List.of(closed, full), end, jan1, jan31)).isFalse();
+        // the probation ends after the period, or is unknown
+        assertThat(RunChecks.probationPayAfterEnd(List.of(open), jan31, jan1, jan31)).isFalse();
+        assertThat(RunChecks.probationPayAfterEnd(List.of(open), null, jan1, jan31)).isFalse();
+
+        CalcResult r = PayrollKernel.calculate(input());
+        RunChecks.EmployeeFacts facts = new RunChecks.EmployeeFacts(true, null, true, true, false, true, null, true,
+                end);
+        List<RunChecks.Finding> f = RunChecks.employee(r, facts, RunChecks.Thresholds.DEFAULT, Map.of());
+        assertThat(f).filteredOn(x -> x.code().equals(RunChecks.PROBATION_PAY_AFTER_END))
+                .singleElement().satisfies(x -> {
+                    assertThat(x.severity()).isEqualTo(RunChecks.WARN);
+                    assertThat(x.message()).contains("2027-01-14");
+                });
+        assertThat(RunChecks.employee(r, facts, RunChecks.Thresholds.DEFAULT,
+                Map.of(RunChecks.PROBATION_PAY_AFTER_END, "BLOCK")))
+                .anyMatch(x -> x.code().equals(RunChecks.PROBATION_PAY_AFTER_END) && x.severity().equals("BLOCK"));
+    }
+
     @Test
     void changesAndFinalisationAdjustment() {
         CalcResult r = PayrollKernel.calculate(input());

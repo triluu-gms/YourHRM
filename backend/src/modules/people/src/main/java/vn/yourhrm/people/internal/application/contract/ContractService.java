@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.Documents;
@@ -26,6 +27,7 @@ import vn.yourhrm.people.internal.application.contract.ContractRecords.ContractV
 import vn.yourhrm.people.internal.application.contract.ContractRecords.Employment;
 import vn.yourhrm.people.internal.domain.contract.ContractType;
 import vn.yourhrm.people.internal.infra.HrDb;
+import vn.yourhrm.people.internal.infra.HrJson;
 import vn.yourhrm.people.internal.infra.HrOutbox;
 import vn.yourhrm.people.internal.infra.HrTransactional;
 import vn.yourhrm.shared.common.error.ApiException;
@@ -87,11 +89,19 @@ public class ContractService {
     private final BusinessClock clock;
     /** US-PPL-080 (integration stream): retro flag of {@code ContractChanged}. */
     private final RetroFlags retro;
+    private final HrJson json;
+    private final ContractTermsSnapshot snapshot;
+    /** BR-PPL-051 (decision PPL-Q1): the salary line follows the probation of the signed contract. */
+    private final ProbationPaySync probationPay;
 
     public ContractService(HrDb db, ContractRecords records, ProbationRules probation, PeopleLegalParameters legal,
             Settings settings, Numbering numbering, Documents documents, AuditLog audit, HrOutbox outbox,
-            EmployeeAccess access, BusinessClock clock, RetroFlags retro) {
+            EmployeeAccess access, BusinessClock clock, RetroFlags retro, HrJson json, ContractTermsSnapshot snapshot,
+            ProbationPaySync probationPay) {
+        this.probationPay = probationPay;
         this.retro = retro;
+        this.json = json;
+        this.snapshot = snapshot;
         this.db = db;
         this.records = records;
         this.probation = probation;
@@ -111,14 +121,14 @@ public class ContractService {
     @HrTransactional(readOnly = true)
     public List<ContractView> list(UUID employmentId) {
         access.require(PeoplePermissions.CONTRACT_VIEW, employmentId, clock.today());
-        return records.ofEmployment(employmentId);
+        return records.ofEmployment(employmentId).stream().map(this::visible).toList();
     }
 
     @HrTransactional(readOnly = true)
     public ContractView get(UUID contractId) {
         ContractView c = records.require(contractId);
         requireScope(PeoplePermissions.CONTRACT_VIEW, c);
-        return c;
+        return visible(c);
     }
 
     /**
@@ -134,7 +144,18 @@ public class ContractService {
                 .filter(c -> ContractRecords.LIVE.contains(c.status()))
                 .filter(c -> asKnownAt == null || !c.createdAt().isAfter(asKnownAt))
                 .filter(c -> !c.startDate().isAfter(date) && (c.endDate() == null || !c.endDate().isBefore(date)))
-                .reduce((a, b) -> b);
+                .reduce((a, b) -> b).map(this::visible);
+    }
+
+    /**
+     * The contract as the current user may see it: the pay terms of {@code terms} (P2) are hidden without
+     * {@code hr.compensation.view} on the employee (BR-PPL-044).
+     */
+    public ContractView visible(ContractView c) {
+        if (!c.terms().hasPay() || access.can(PeoplePermissions.COMPENSATION_VIEW, c.employmentId(), clock.today())) {
+            return c;
+        }
+        return c.withoutPay();
     }
 
     // ------------------------------------------------------------------------------------------------ create
@@ -143,7 +164,7 @@ public class ContractService {
     @HrTransactional
     public ContractView create(UUID employmentId, ContractTerms terms) {
         access.require(PeoplePermissions.CONTRACT_CREATE, employmentId, clock.today());
-        return insert(records.requireEmployment(employmentId), terms, null, InitialSource.app());
+        return visible(insert(records.requireEmployment(employmentId), terms, null, InitialSource.app()));
     }
 
     /**
@@ -173,8 +194,8 @@ public class ContractService {
         requireScope(PeoplePermissions.CONTRACT_CREATE, prev);
         requireFollowUp(prev);
         LocalDate start = terms.startDate() != null ? terms.startDate() : prev.endDate().plusDays(1);
-        return insert(records.requireEmployment(prev.employmentId()),
-                terms.withTerm(ContractType.DEFINITE.name(), start, terms.endDate()), prev.id(), InitialSource.app());
+        return visible(insert(records.requireEmployment(prev.employmentId()),
+                terms.withTerm(ContractType.DEFINITE.name(), start, terms.endDate()), prev.id(), InitialSource.app()));
     }
 
     /** Conversion from the expiry list (US-PPL-052): an INDEFINITE contract following {@code contractId}. */
@@ -184,8 +205,8 @@ public class ContractService {
         requireScope(PeoplePermissions.CONTRACT_CREATE, prev);
         requireFollowUp(prev);
         LocalDate start = terms.startDate() != null ? terms.startDate() : prev.endDate().plusDays(1);
-        return insert(records.requireEmployment(prev.employmentId()),
-                terms.withTerm(ContractType.INDEFINITE.name(), start, null), prev.id(), InitialSource.app());
+        return visible(insert(records.requireEmployment(prev.employmentId()),
+                terms.withTerm(ContractType.INDEFINITE.name(), start, null), prev.id(), InitialSource.app()));
     }
 
     /**
@@ -304,15 +325,20 @@ public class ContractService {
         UUID id = Ids.newId();
         // the exception is stored (and audited) only when it actually allowed a further definite contract
         boolean exception = applyException(emp, t, k, id, number);
+        LabourTerms labour = checkLabourTerms(emp.id(), t, null);
+        checkAuthorisation(t);
         try {
             db.jdbc().sql("""
                             insert into hr.contract (tenant_id, id, employment_id, contract_no, contract_type_code,
                                    definite_seq, sign_date, start_date, end_date, probation_days, probation_level_code,
                                    signatory_name, signatory_title, previous_contract_id, definite_exception_code,
                                    definite_exception_note, source, status, created_by, updated_by, job_title_id,
-                                   probation_pay_pct)
+                                   probation_pay_pct, signatory_authorisation_no, signatory_authorisation_date, terms)
                             values (:t, :id, :e, :no, :type, :seq, :sd, :start, :end, :pd, :pl, :sn, :st, :prev,
-                                    :exc, :excNote, :source, :status, :actor, :actor, :job, :ppct)""")
+                                    :exc, :excNote, :source, :status, :actor, :actor, :job, :ppct, :ano, :adate,
+                                    cast(:terms as jsonb))""")
+                    .param("ano", trim(t.signatoryAuthorisationNo())).param("adate", t.signatoryAuthorisationDate())
+                    .param("terms", labour.nothingEntered() ? null : json.write(labour))
                     .param("job", t.jobTitleId()).param("ppct", prob == null ? null : t.probationPayPct())
                     .param("t", tenant()).param("id", id).param("e", emp.id()).param("no", number)
                     .param("type", type.name()).param("seq", seq).param("sd", active ? source.signDate() : null)
@@ -328,6 +354,7 @@ public class ContractService {
         }
         ContractView created = records.require(id);
         if (active) {
+            created = freezeTerms(created, source.signDate());
             publish(created, ContractEvents.SIGNED, "OPENING_LOAD".equals(source.source()));
         }
         return created;
@@ -451,7 +478,8 @@ public class ContractService {
     /**
      * Records the paper signature (US-PPL-056, R2-10): the signed scan goes to Core's document service (type
      * {@link ContractDocuments#CONTRACT_DOC}), the contract becomes ACTIVE, and {@code ContractChanged} is published
-     * (RENEWED / CONVERTED when it follows a definite contract, else SIGNED).
+     * (RENEWED / CONVERTED when it follows a definite contract, else SIGNED). A contract with probation then aligns
+     * the salary line with its probation pay and end ({@link ProbationPaySync}, BR-PPL-051).
      */
     @HrTransactional
     public ContractView sign(UUID contractId, LocalDate signDate, String fileName, String mediaType, byte[] scan,
@@ -505,7 +533,7 @@ public class ContractService {
         if (updated == 0) {
             throw stale(c);
         }
-        ContractView signed = records.require(c.id());
+        ContractView signed = freezeTerms(records.require(c.id()), signDate);
         String subtype = ContractEvents.SIGNED;
         if (c.previousContractId() != null) {
             ContractView prev = records.require(c.previousContractId());
@@ -514,7 +542,72 @@ public class ContractService {
             }
         }
         publish(signed, subtype, false);
-        return signed;
+        if (signed.hasProbation()) {
+            probationPay.sync(signed.employmentId());
+        }
+        return visible(signed);
+    }
+
+    // --------------------------------------------------------------------------------- art. 21 terms (057)
+
+    /**
+     * Validates the art. 21 terms of new / edited contract terms (BR-PPL-057). Setting or changing a pay term needs
+     * {@code hr.compensation.update}; a caller without {@code hr.compensation.view} cannot see the stored pay terms,
+     * so on an edit they are kept as stored ({@code stored} = the draft's current terms, null for a new contract).
+     */
+    private LabourTerms checkLabourTerms(UUID employmentId, ContractTerms t, LabourTerms stored) {
+        LabourTerms incoming = LabourTerms.orEmpty(t.labourTerms()).validated();
+        LabourTerms current = LabourTerms.orEmpty(stored);
+        if (stored != null && current.hasPay()
+                && !access.can(PeoplePermissions.COMPENSATION_VIEW, employmentId, clock.today())) {
+            incoming = incoming.withPayOf(current);
+        }
+        if (!incoming.payPart().equals(current.payPart()) && (incoming.hasPay() || current.hasPay())
+                && !access.can(PeoplePermissions.COMPENSATION_UPDATE, employmentId, clock.today())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "compensation-not-permitted",
+                    "Pay terms in a contract need " + PeoplePermissions.COMPENSATION_UPDATE);
+        }
+        return incoming;
+    }
+
+    /** The authorisation letter of the employer's signer (review Q3: entered by hand, no signer matrix). */
+    private void checkAuthorisation(ContractTerms t) {
+        String no = trim(t.signatoryAuthorisationNo());
+        if (t.signatoryAuthorisationDate() != null && no == null) {
+            throw ApiException.unprocessable("authorisation-no-required",
+                    "The authorisation letter date needs the letter number");
+        }
+        if (no != null && (t.signatoryName() == null || t.signatoryName().isBlank())) {
+            throw ApiException.unprocessable("signatory-required",
+                    "An authorisation letter needs the name of the signer it authorises");
+        }
+        if (t.signatoryAuthorisationDate() != null && t.signatoryAuthorisationDate().isAfter(clock.today())) {
+            throw ApiException.unprocessable("invalid-authorisation-date",
+                    "The authorisation letter cannot be dated in the future");
+        }
+    }
+
+    /**
+     * Freezes the art. 21 terms at signing (review Q2): completed from master data (address on the sign date,
+     * workplace and salary record on the contract start) and stamped {@code terms_snapshot_at}. The national id is
+     * not part of the snapshot. Terms still missing are recorded in the audit, not blocked [verify-legal].
+     */
+    private ContractView freezeTerms(ContractView c, LocalDate signDate) {
+        LabourTerms frozen = snapshot.complete(c, signDate == null ? c.startDate() : signDate);
+        db.jdbc().sql("""
+                        update hr.contract set terms = cast(:terms as jsonb), terms_snapshot_at = now()
+                         where tenant_id = :t and id = :id""")
+                .param("terms", json.write(frozen)).param("t", tenant()).param("id", c.id()).update();
+        if (LabourTerms.appliesTo(c.contractTypeCode()) && !frozen.missing().isEmpty()) {
+            audit.record(new AuditLog.BusinessAction("SIGN_WITH_MISSING_TERMS", "hr", "contract", c.id(),
+                    c.legalEntityId(), Map.of("contractNo", c.contractNo(), "missing",
+                            String.join(",", frozen.missing()))));
+        }
+        return records.require(c.id());
+    }
+
+    private static String trim(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
     }
 
     // ------------------------------------------------------------------------------------------------ edit draft
@@ -540,6 +633,8 @@ public class ContractService {
                 terms.startDate() != null ? terms.startDate() : c.startDate(), terms.endDate());
         Checked k = check(emp, t, 0);
         boolean exception = applyException(emp, t, k, c.id(), c.contractNo());
+        LabourTerms labour = checkLabourTerms(emp.id(), t, c.terms());
+        checkAuthorisation(t);
         int updated;
         try {
             updated = db.jdbc().sql("""
@@ -547,7 +642,8 @@ public class ContractService {
                                    end_date = :end, probation_days = :pd, probation_level_code = :pl,
                                    signatory_name = :sn, signatory_title = :st, definite_exception_code = :exc,
                                    definite_exception_note = :excNote, job_title_id = :job, probation_pay_pct = :ppct,
-                                   version = version + 1, updated_by = :actor
+                                   signatory_authorisation_no = :ano, signatory_authorisation_date = :adate,
+                                   terms = cast(:terms as jsonb), version = version + 1, updated_by = :actor
                              where tenant_id = :t and id = :id and version = :v and status = 'DRAFT'""")
                     .param("type", k.type().name()).param("seq", k.seq()).param("start", k.start())
                     .param("end", k.end()).param("pd", k.probation() == null ? null : k.probation().days())
@@ -557,6 +653,8 @@ public class ContractService {
                     .param("excNote", exception ? t.definiteExceptionNote() : null).param("actor", actor())
                     .param("job", t.jobTitleId())
                     .param("ppct", k.probation() == null ? null : t.probationPayPct())
+                    .param("ano", trim(t.signatoryAuthorisationNo())).param("adate", t.signatoryAuthorisationDate())
+                    .param("terms", labour.nothingEntered() ? null : json.write(labour))
                     .param("t", tenant()).param("id", c.id()).param("v", expectedVersion)
                     .update();
         } catch (DataIntegrityViolationException ex) {
@@ -565,7 +663,7 @@ public class ContractService {
         if (updated == 0) {
             throw stale(c);
         }
-        return records.require(c.id());
+        return visible(records.require(c.id()));
     }
 
     /** Cancels a DRAFT contract; it keeps its number (the series has no holes to explain). */
@@ -585,7 +683,7 @@ public class ContractService {
         if (updated == 0) {
             throw stale(c);
         }
-        return records.require(contractId);
+        return visible(records.require(contractId));
     }
 
     // ------------------------------------------------------------------------------------------------ helpers

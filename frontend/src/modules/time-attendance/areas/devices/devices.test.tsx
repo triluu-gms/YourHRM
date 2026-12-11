@@ -4,10 +4,11 @@ import { meWith } from '@/test/fixtures';
 import { renderPage, screen, userEvent, waitFor, within } from '@/test/render';
 import { changeLanguage } from '@/shared/i18n';
 import { AttendancePermissions as P } from '../../permissions';
-import type { DeviceView, MappingView, PunchRow } from './api';
+import type { BatchView, DeviceView, MappingView, PunchRow } from './api';
 import { DevicesPage } from './DevicesPage';
 import { EnrolmentMappingsPage } from './EnrolmentMappingsPage';
 import { QuarantinePage } from './QuarantinePage';
+import { PunchImportsPage } from './PunchImportsPage';
 
 const DEV = '018f0000-0000-7000-8000-0000000000d1';
 const EMP = '018f0000-0000-7000-8000-0000000000e1';
@@ -250,5 +251,80 @@ describe('QuarantinePage', () => {
     expect(await screen.findByText('7001')).toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Re-match/ })).not.toBeInTheDocument();
+  }, 20_000);
+});
+
+describe('PunchImportsPage', () => {
+  const JOB = '018f0000-0000-7000-8000-0000000000b1';
+  const JOB2 = '018f0000-0000-7000-8000-0000000000b2';
+  const batch = (id: string, voided = false): BatchView => ({
+    importJobId: id,
+    receivedAt: '2026-11-21T02:00:00Z',
+    punchCount: 12,
+    validCount: 10,
+    quarantinedCount: 2,
+    ignoredCount: 0,
+    employmentCount: 3,
+    firstDate: '2026-11-18',
+    lastDate: '2026-11-20',
+    voided,
+    voidReason: voided ? 'Sai file' : null,
+    voidedAt: voided ? '2026-11-22T03:00:00Z' : null,
+    voidedBy: null,
+  });
+
+  it('lists the batches and voids one with a reason', async () => {
+    let body: unknown;
+    server.use(
+      http.get(`${API}/attendance/punch-imports`, () => HttpResponse.json([batch(JOB), batch(JOB2, true)])),
+      http.post(`${API}/attendance/punch-imports/${JOB}/void`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ batch: batch(JOB, true), employmentsRecomputed: 3, recomputeFrom: '2026-11-17', recomputeTo: '2026-11-21' });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<PunchImportsPage />);
+
+    expect(await screen.findByText('Voided')).toBeInTheDocument();
+    expect(screen.getByText('Active')).toBeInTheDocument();
+    // only the active batch can be voided
+    expect(screen.getAllByRole('button', { name: /Void batch/ })).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: /Void batch/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(JOB)).toBeInTheDocument();
+    const ok = within(dialog).getByRole('button', { name: /Void batch/ });
+    expect(ok).toBeDisabled();
+    await user.type(within(dialog).getByLabelText('Reason'), 'Wrong file');
+    await user.click(ok);
+    await waitFor(() => expect(body).toEqual({ reason: 'Wrong file' }));
+  }, 30_000);
+
+  it('shows the closed-period refusal and opens one job from Core', async () => {
+    server.use(
+      http.get(`${API}/attendance/punch-imports/${JOB}`, () => HttpResponse.json(batch(JOB))),
+      http.post(`${API}/attendance/punch-imports/${JOB}/void`, () => problem(409, 'period-closed')),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<PunchImportsPage importJobId={JOB} />);
+    expect(await screen.findByText('Active')).toBeInTheDocument();
+    expect(screen.getByText(JOB)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Void batch/ }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Reason'), 'x');
+    await user.click(within(dialog).getByRole('button', { name: /Void batch/ }));
+    expect(await within(dialog).findByText('This date is in a closed attendance period.')).toBeInTheDocument();
+  }, 30_000);
+
+  it('offers no void without att.punch.void', async () => {
+    server.use(
+      http.get(`${API}/core/me`, () => HttpResponse.json(meWith(P.PUNCH_VIEW))),
+      http.get(`${API}/attendance/punch-imports`, () => HttpResponse.json([batch(JOB)])),
+    );
+    await changeLanguage('en');
+    renderPage(<PunchImportsPage />);
+    expect(await screen.findByText('Active')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Void batch/ })).not.toBeInTheDocument();
   }, 20_000);
 });

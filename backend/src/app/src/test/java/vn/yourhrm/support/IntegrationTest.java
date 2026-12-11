@@ -41,6 +41,8 @@ import vn.yourhrm.support.TestFixtures.TestUser;
         "yhrm.bus.backoff=0s",
         "yhrm.platform.jwt.issuer-uri=" + IntegrationTest.OPERATOR_ISSUER,
         "yhrm.attendance.jobs.enabled=false",
+        "yhrm.core.jobs.enabled=false",
+        "yhrm.people.jobs.enabled=false",
         "yhrm.authz.cache-ttl=60s",
         "yhrm.saas.identity.provider=in-memory",
         "yhrm.saas.golive.locks.enabled=false",

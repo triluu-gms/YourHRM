@@ -262,6 +262,34 @@ public class MasterDataService implements MasterData {
                 .query(Boolean.class).single();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Map<String, Label> codeLabels(String listCode, LocalDate asOf) {
+        Map<String, Label> labels = new LinkedHashMap<>();
+        jdbc.sql("""
+                        select value_code, label_vi, label_en from core.v_code_value_effective
+                         where list_code = :l and valid_from <= :d and (valid_to is null or valid_to > :d)
+                         order by sort_order, label_vi""")
+                .param("l", listCode).param("d", asOf == null ? clock.today() : asOf)
+                .query(rs -> {
+                    labels.putIfAbsent(rs.getString(1), new Label(rs.getString(2), rs.getString(3)));
+                });
+        return labels;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<String, Label> nationalities() {
+        Map<String, Label> labels = new LinkedHashMap<>();
+        jdbc.sql("""
+                        select country_code, coalesce(nationality_vi, name_vi), coalesce(nationality_en, name_en)
+                          from core.country order by country_code""")
+                .query(rs -> {
+                    labels.put(rs.getString(1).strip(), new Label(rs.getString(2), rs.getString(3)));
+                });
+        return labels;
+    }
+
     // ------------------------------------------------------------------------------------ countries, currencies, banks
 
     @Transactional(readOnly = true)

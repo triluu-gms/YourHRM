@@ -70,9 +70,11 @@ public class LabourReportService {
     private final PiiCipher cipher;
     private final SensitiveDataAccess sensitive;
     private final JobCatalogue jobs;
+    private final ReportLabels labels;
 
     public LabourReportService(HrDb db, AuthorizationService authz, PeopleLegalParameters legal, PiiCipher cipher,
-            SensitiveDataAccess sensitive, JobCatalogue jobs) {
+            SensitiveDataAccess sensitive, JobCatalogue jobs, ReportLabels labels) {
+        this.labels = labels;
         this.db = db;
         this.authz = authz;
         this.legal = legal;
@@ -188,19 +190,22 @@ public class LabourReportService {
             rows.add(r);
         };
         row.accept("HEADCOUNT_START", new Object[] {"Số lao động đầu kỳ", c.headcountStart()});
+        ReportLabels.Labels l = labels.load(c.periodEnd());
         row.accept("HIRES", new Object[] {"Số lao động tăng trong kỳ", c.hires()});
-        c.hiresByType().forEach((k, v) -> row.accept("HIRES_" + k, new Object[] {"  - Tăng (" + k + ")", v}));
+        c.hiresByType().forEach((k, v) -> row.accept("HIRES_" + k,
+                new Object[] {"  - Tăng: " + movementReason(k), v}));
         row.accept("TERMINATIONS", new Object[] {"Số lao động giảm trong kỳ", c.terminations()});
         c.terminationsByType().forEach((k, v) -> row.accept("TERMINATIONS_" + k,
-                new Object[] {"  - Giảm (" + k + ")", v}));
+                new Object[] {"  - Giảm: " + movementReason(k), v}));
         row.accept("HEADCOUNT_END", new Object[] {"Số lao động cuối kỳ", c.headcountEnd()});
         row.accept("FEMALE_END", new Object[] {"  Trong đó: lao động nữ", c.femaleEnd()});
         c.contractTypesEnd().forEach((k, v) -> row.accept("CONTRACT_" + k,
-                new Object[] {"  Theo loại hợp đồng: " + k, v}));
+                new Object[] {"  Theo loại hợp đồng: " + ReportLabels.label(ReportLabels.CONTRACT_TYPES, k), v}));
         c.qualificationsEnd().forEach((k, v) -> row.accept("QUALIFICATION_" + k,
-                new Object[] {"  Theo trình độ chuyên môn kỹ thuật: " + k, v}));
+                new Object[] {"  Theo trình độ chuyên môn kỹ thuật: " + l.qualification(k), v}));
         return ExcelSheet.write("Mau " + nz(c.formCode()).replace('/', '-'), List.of(
-                        nz(c.titleVi()).toUpperCase(), "Mẫu số: " + c.formCode(), "Pháp nhân: " + c.legalEntityId(),
+                        nz(c.titleVi()).toUpperCase(), "Mẫu số: " + c.formCode(),
+                        "Pháp nhân: " + labels.legalEntity(c.legalEntityId(), c.periodEnd()),
                         "Kỳ báo cáo: " + ExcelSheet.date(c.periodStart()) + " - " + ExcelSheet.date(c.periodEnd()),
                         "Hạn nộp: " + ExcelSheet.date(c.dueDate())),
                 List.of("STT", "Chỉ tiêu", "Số lượng", "Ghi chú"), rows);
@@ -309,37 +314,47 @@ public class LabourReportService {
         headers.add("STT");
         f.columns().forEach(c -> headers.add(FLUCTUATION_COLUMNS.get(c)[0]));
         List<List<Object>> rows = new ArrayList<>();
+        ReportLabels.Labels l = labels.load(f.periodEnd());
         int i = 1;
         for (Movement m : f.rows()) {
             List<Object> r = new ArrayList<>();
             r.add(i++);
             for (String c : f.columns()) {
-                r.add(value(m, c));
+                r.add(value(m, c, l));
             }
             rows.add(r);
         }
         return ExcelSheet.write("Bien dong lao dong", List.of(nz(f.titleVi()).toUpperCase(),
-                "Mẫu số: " + nz(f.formCode()), "Pháp nhân: " + f.legalEntityId(), "Tháng: " + f.month(),
+                "Mẫu số: " + nz(f.formCode()), "Pháp nhân: " + labels.legalEntity(f.legalEntityId(), f.periodEnd()),
+                "Tháng: " + f.month(),
                 "Hạn nộp: " + ExcelSheet.date(f.dueDate()), "Tăng: " + f.hires() + ", giảm: " + f.terminations()),
                 headers, rows);
     }
 
-    private static Object value(Movement m, String column) {
+    private static Object value(Movement m, String column, ReportLabels.Labels l) {
         return switch (column) {
             case "employee_no" -> m.employeeNo();
             case "full_name" -> m.fullName();
             case "birth_date" -> m.birthDate();
-            case "gender" -> m.genderCode();
+            case "gender" -> l.gender(m.genderCode());
             case "national_id" -> m.nationalId();
             case "si_number" -> m.siNumber();
             case "job_title" -> m.jobTitle();
             case "movement_type" -> "HIRE".equals(m.movementType()) ? "Tăng" : "Giảm";
             case "movement_date" -> m.movementDate();
-            case "contract_type" -> m.contractTypeCode();
-            case "reason" -> m.reasonCode();
+            case "contract_type" -> ReportLabels.label(ReportLabels.CONTRACT_TYPES, m.contractTypeCode());
+            case "reason" -> m.reasonCode() == null ? null : movementReason(m.reasonCode());
             case "legal_ground" -> m.legalGroundCode();
             default -> null;
         };
+    }
+
+    /** A hire type (NEW, REHIRE ...) or a separation type (RESIGNATION ...) of {@code hr.v_labour_movement}. */
+    private static String movementReason(String code) {
+        if ("UNSPECIFIED".equals(code)) {
+            return "Không xác định";
+        }
+        return ReportLabels.HIRE_TYPES.getOrDefault(code, ReportLabels.label(ReportLabels.SEPARATION_TYPES, code));
     }
 
     private static Map<String, String[]> columns() {

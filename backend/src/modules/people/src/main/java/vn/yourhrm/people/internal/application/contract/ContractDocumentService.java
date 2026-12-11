@@ -1,13 +1,18 @@
 package vn.yourhrm.people.internal.application.contract;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
+import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.DocumentGeneration;
 import vn.yourhrm.core.api.DocumentGeneration.GenerateRequest;
 import vn.yourhrm.core.api.DocumentGeneration.Generated;
@@ -18,6 +23,9 @@ import vn.yourhrm.people.internal.application.contract.ContractAppendixService.A
 import vn.yourhrm.people.internal.application.contract.ContractRecords.ContractView;
 import vn.yourhrm.people.internal.infra.HrDb;
 import vn.yourhrm.people.internal.infra.HrTransactional;
+import vn.yourhrm.people.internal.infra.PiiCipher;
+import vn.yourhrm.people.internal.infra.PiiCipher.Subject;
+import vn.yourhrm.shared.auth.api.SensitiveDataAccess;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 import vn.yourhrm.shared.common.time.BusinessClock;
@@ -29,9 +37,16 @@ import vn.yourhrm.shared.common.time.BusinessClock;
  * legal representative, letterhead, seal) and renders PDF/A with Vietnamese fonts; the file is stored on the contract
  * / appendix. The contract number is the People one ({@code contract.no}); templates should have no number series.
  *
- * <p>No P3 value is merged (no national id): a template needing it must wait for a sensitive-field provider.
- * Signatory: the one recorded on the contract, else the template falls back to Core's {@code le.legal_rep_*} (Core
- * keeps no list of authorised signatories per legal entity yet).
+ * <p>Art. 21 terms (BR-PPL-057, review Q2): workplace, working time, pay, allowances, the SI clause and the employee's
+ * address come from {@code hr.contract.terms}, frozen at signing; a draft is previewed with the same completion from
+ * master data the signing applies ({@link ContractTermsSnapshot}). Pay terms are printed, so they need
+ * {@code hr.compensation.view}. The national id (CCCD, P3) is the only P3 value merged: in clear only for holders of
+ * {@code hr.person.view_sensitive} on the employee, each use audited (sensitive read + business action); otherwise
+ * masked to its last four digits. It is never stored in the terms snapshot.
+ *
+ * <p>Signatory: the one recorded on the contract with the number / date of their authorisation letter (review Q3,
+ * entered by hand); without one the template falls back to Core's {@code le.legal_rep_*} (Core keeps no list of
+ * authorised signatories per legal entity).
  */
 @Service
 public class ContractDocumentService {
@@ -46,6 +61,10 @@ public class ContractDocumentService {
             "APPRENTICE", new String[] {"Hợp đồng học nghề", "Apprenticeship contract"},
             "INTERNSHIP", new String[] {"Hợp đồng thực tập", "Internship agreement"},
             "SERVICE", new String[] {"Hợp đồng dịch vụ / cộng tác viên", "Service / collaborator agreement"});
+
+    private static final Map<String, String[]> PAY_BASES = Map.of(
+            "GROSS", new String[] {"Lương gộp (GROSS)", "Gross salary"},
+            "NET", new String[] {"Lương thực nhận (NET)", "Net salary"});
 
     private static final Map<String, String[]> CHANGE_LABELS = Map.of(
             "salary", new String[] {"Tiền lương", "Salary"},
@@ -65,9 +84,18 @@ public class ContractDocumentService {
     private final DocumentGeneration generation;
     private final JobCatalogue jobs;
     private final BusinessClock clock;
+    private final ContractTermsSnapshot snapshot;
+    private final PiiCipher cipher;
+    private final SensitiveDataAccess sensitive;
+    private final AuditLog audit;
 
     public ContractDocumentService(HrDb db, ContractRecords records, ContractAppendixService appendices,
-            EmployeeAccess access, DocumentGeneration generation, JobCatalogue jobs, BusinessClock clock) {
+            EmployeeAccess access, DocumentGeneration generation, JobCatalogue jobs, BusinessClock clock,
+            ContractTermsSnapshot snapshot, PiiCipher cipher, SensitiveDataAccess sensitive, AuditLog audit) {
+        this.snapshot = snapshot;
+        this.cipher = cipher;
+        this.sensitive = sensitive;
+        this.audit = audit;
         this.db = db;
         this.records = records;
         this.appendices = appendices;
@@ -82,6 +110,7 @@ public class ContractDocumentService {
     public Generated generateContract(UUID contractId) {
         ContractView c = records.require(contractId);
         access.require(PeoplePermissions.CONTRACT_UPDATE, c.employmentId(), clock.today());
+        requirePayView(c);
         return generation.generate(new GenerateRequest(ContractDocuments.CONTRACT_TEMPLATE, c.legalEntityId(), c.id(),
                 c.personId(), "HĐLĐ " + c.contractNo(), clock.today(), contractFields(c)));
     }
@@ -95,6 +124,7 @@ public class ContractDocumentService {
             access.require(PeoplePermissions.COMPENSATION_VIEW, a.employmentId(), clock.today());
         }
         ContractView c = records.require(a.contractId());
+        requirePayView(c);
         Map<String, Object> data = contractFields(c);
         data.put("appendix.no", a.appendixNo());
         data.put("appendix.effective_date", VN.format(a.effectiveDate()));
@@ -129,6 +159,11 @@ public class ContractDocumentService {
         f.put("contract.sign_date", c.signDate() == null ? "" : VN.format(c.signDate()));
         f.put("signatory.name", nz(c.signatoryName()));
         f.put("signatory.title", nz(c.signatoryTitle()));
+        f.put("signatory.authorisation_no", nz(c.signatoryAuthorisationNo()));
+        f.put("signatory.authorisation_date", c.signatoryAuthorisationDate() == null ? ""
+                : VN.format(c.signatoryAuthorisationDate()));
+        nationalId(c, f);
+        termFields(terms(c), f);
         UUID jobTitle = c.jobTitleId() != null ? c.jobTitleId() : db.jdbc().sql("""
                         select job_title_id from hr.assignment
                          where tenant_id = :t and employment_id = :e and assignment_type = 'PRIMARY' and superseded_at is null
@@ -139,6 +174,72 @@ public class ContractDocumentService {
         f.put("job.title_vi", jt == null ? "" : nz(jt.nameVi()));
         f.put("job.title_en", jt == null ? "" : nz(jt.nameEn() != null ? jt.nameEn() : jt.nameVi()));
         return f;
+    }
+
+    /** The art. 21 terms as printed: frozen at signing, else the draft completed as signing would. */
+    private LabourTerms terms(ContractView c) {
+        return c.termsSnapshotAt() != null ? c.terms() : snapshot.complete(c, clock.today());
+    }
+
+    /** Pay terms are printed: {@code hr.compensation.view} is needed when the contract carries any. */
+    private void requirePayView(ContractView c) {
+        if (terms(c).hasPay()) {
+            access.require(PeoplePermissions.COMPENSATION_VIEW, c.employmentId(), clock.today());
+        }
+    }
+
+    static void termFields(LabourTerms t, Map<String, Object> f) {
+        f.put("employee.address", nz(t.employeeAddress()));
+        f.put("contract.workplace", nz(t.workplace()));
+        f.put("contract.working_time", nz(t.workingTime()));
+        String[] basis = t.payBasis() == null ? new String[] {"", ""} : PAY_BASES.getOrDefault(t.payBasis(),
+                new String[] {t.payBasis(), t.payBasis()});
+        f.put("contract.pay_basis_vi", basis[0]);
+        f.put("contract.pay_basis_en", basis[1]);
+        f.put("contract.salary_amount", money(t.salaryAmount()));
+        f.put("contract.currency", nz(t.currencyCode()));
+        f.put("contract.payment_method", nz(t.paymentMethod()));
+        f.put("contract.payment_timing", nz(t.paymentTiming()));
+        f.put("contract.allowances", t.allowances() == null ? "" : t.allowances().stream()
+                .map(a -> a.amount() == null ? a.name() : a.name() + ": " + money(a.amount()))
+                .collect(Collectors.joining("; ")));
+        f.put("contract.social_insurance", nz(t.socialInsurance()));
+    }
+
+    /**
+     * CCCD / national id (P3): in clear only for holders of {@code hr.person.view_sensitive} on the employee, each use
+     * audited; otherwise its last four digits. Never stored in the contract.
+     */
+    private void nationalId(ContractView c, Map<String, Object> f) {
+        record Id(String type, byte[] enc, int keyVersion, String last4) {
+        }
+        UUID t = TenantContext.current().tenantId();
+        Id id = db.jdbc().sql("""
+                        select national_id_type, national_id_enc, subject_key_version, national_id_last4 from hr.person
+                         where tenant_id = :t and id = :p""")
+                .param("t", t).param("p", c.personId())
+                .query((rs, n) -> new Id(rs.getString(1), rs.getBytes(2), rs.getInt(3), rs.getString(4)))
+                .optional().orElse(null);
+        f.put("employee.national_id_type", id == null ? "" : nz(id.type()));
+        if (id == null || id.enc() == null) {
+            f.put("employee.national_id", "");
+            return;
+        }
+        if (!access.can(PeoplePermissions.PERSON_VIEW_SENSITIVE, c.employmentId(), clock.today())) {
+            f.put("employee.national_id", id.last4() == null ? "" : "••••" + id.last4());
+            return;
+        }
+        f.put("employee.national_id", nz(cipher.decrypt(Subject.person(t, c.personId()), "national_id", id.enc(),
+                id.keyVersion())));
+        sensitive.recordSensitiveRead(PeoplePermissions.PERSON_VIEW_SENSITIVE, "hr.person", c.personId(),
+                c.legalEntityId());
+        audit.record(new AuditLog.BusinessAction("MERGE_NATIONAL_ID", "hr", "contract", c.id(), c.legalEntityId(),
+                Map.of("contractNo", c.contractNo(), "purpose", "LABOUR_CONTRACT_DOCUMENT")));
+    }
+
+    private static String money(BigDecimal amount) {
+        return amount == null ? "" : NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN"))
+                .format(amount.setScale(0, RoundingMode.HALF_UP));
     }
 
     private static String changes(Map<String, Object> changes, int lang) {

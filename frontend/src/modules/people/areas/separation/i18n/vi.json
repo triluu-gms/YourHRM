@@ -84,7 +84,7 @@
     "cancelReason": "Lý do hủy",
     "evidenceTitle": "Tiêu đề tài liệu",
     "file": "Tệp",
-    "contractId": "Mã hợp đồng (id)",
+    "contractId": "Hợp đồng",
     "requestRef": "Mã yêu cầu của chủ thể dữ liệu"
   },
   "days": "{count} ngày",
@@ -183,7 +183,8 @@
   "contractExpiry": {
     "title": "Chấm dứt do hết hạn hợp đồng",
     "hint": "Mở hồ sơ nghỉ việc cho hợp đồng xác định thời hạn kết thúc mà không gia hạn.",
-    "created": "Đã mở hồ sơ nghỉ việc cho {name}"
+    "created": "Đã mở hồ sơ nghỉ việc cho {name}",
+    "contractRequired": "Chọn hợp đồng kết thúc"
   },
   "errors": {
     "separation-exists": "Quan hệ lao động này đã có hồ sơ nghỉ việc đang xử lý.",

@@ -83,8 +83,9 @@ public interface ImportType {
 
     /**
      * A template column. CODE columns name a {@code lookup}, which accepts a code or an (accent-insensitive) name and
-     * yields: {@code CODE_LIST:<list>} the value code; {@code LEGAL_ENTITY}, {@code LOCATION}, {@code ORG_UNIT},
-     * {@code ORG_UNIT_TYPE} the record id. Sensitive columns (P2/P3) never appear in the preview grid.
+     * yields: {@code CODE_LIST:<list>} and {@code LOCATION_TYPE} the value code; {@code LEGAL_ENTITY},
+     * {@code LOCATION}, {@code ORG_UNIT}, {@code ORG_UNIT_TYPE}, {@code JOB_FAMILY}, {@code GRADE_STRUCTURE} the record
+     * id. Sensitive columns (P2/P3) never appear in the preview grid.
      */
     record Column(String key, String headerVi, String headerEn, ColumnType type, boolean required, String lookup,
             boolean sensitive, String hintVi, String hintEn) {
@@ -113,7 +114,9 @@ public interface ImportType {
 
     /**
      * @param seenKeys business keys of the rows before this one in the file (dependency order inside one file,
-     *                 e.g. a parent unit listed above its children)
+     *                 e.g. a parent unit listed above its children); a read-only view that the engine keeps growing
+     *                 during the pass, so read it during the call and do not keep it (copying it per row would make a
+     *                 50,000-row file quadratic, BR-CORE-111)
      */
     record ImportContext(UUID tenantId, UUID jobId, String importType, String mode, UUID legalEntityId,
             LocalDate asOfDate, Set<String> seenKeys) {

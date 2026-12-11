@@ -33,6 +33,7 @@ import vn.yourhrm.payroll.internal.domain.calc.CalcInput.ComponentDef;
 import vn.yourhrm.payroll.internal.domain.calc.CalcInput.ContractAllowance;
 import vn.yourhrm.payroll.internal.domain.calc.CalcInput.LookupSource;
 import vn.yourhrm.payroll.internal.domain.calc.CalcInput.SalaryTerms;
+import vn.yourhrm.payroll.internal.domain.run.RunChecks;
 import vn.yourhrm.payroll.internal.domain.calc.CalcInput.VariableInput;
 import vn.yourhrm.payroll.internal.domain.calc.PayrollLegalKeys;
 import vn.yourhrm.payroll.internal.domain.component.CalcMethod;
@@ -80,10 +81,14 @@ public class CalcInputAssembler {
     private static final Set<String> DEFAULT_INSURED = Set.of("SI", "HI", "UI", "OA_OD");
     private static final String NORMAL_HOURS_DAY = "LABOUR.NORMAL_HOURS.MAX_DAY";
 
-    /** An assembled input and what it was built from. */
+    /**
+     * An assembled input and what it was built from. {@code probationPayAfterEnd}: the last probation day (People's
+     * contract) when a salary version paid in the period still carries a probation % after it, else null
+     * (BR-PAY-022/024, decision PPL-Q1).
+     */
     public record Assembled(CalcInput input, UUID legalEntityId, UUID attResultId, Integer attResultVersion,
             List<UUID> salaryRecordIds, List<String> notes, Map<String, RunSnapshot.FormulaRef> formulas,
-            List<UUID> variableInputIds, boolean insuranceKnown, UUID costCentreId) {
+            List<UUID> variableInputIds, boolean insuranceKnown, UUID costCentreId, LocalDate probationPayAfterEnd) {
     }
 
     /**
@@ -405,8 +410,14 @@ public class CalcInputAssembler {
         }
         // FE-BUG-029: the primary assignment's default cost centre at the period end (GL export, BR-PAY-114 P1)
         UUID costCentre = snap.map(EmployeeSnapshot::primaryAssignment).map(x -> x.costCentreId()).orElse(null);
+        LocalDate probationEnd = snap.map(EmployeeSnapshot::employment).map(x -> x.probationEndDate()).orElse(null);
+        LocalDate probationPayAfterEnd = RunChecks.probationPayAfterEnd(salaries, probationEnd, start, end)
+                ? probationEnd : null;
+        if (probationPayAfterEnd != null) {
+            notes.add("probation-pay-after-end: " + probationPayAfterEnd);
+        }
         return new Assembled(in, le, resultId, resultVersion, salaryIds, notes, formulaRefs, inputIds,
-                insuranceKnown, costCentre);
+                insuranceKnown, costCentre, probationPayAfterEnd);
     }
 
     // ------------------------------------------------------------------------------------------ parts

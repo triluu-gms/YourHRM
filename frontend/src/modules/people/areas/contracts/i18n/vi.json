@@ -88,7 +88,12 @@
     "daysLeft": "Còn lại (ngày)",
     "employee": "Nhân viên",
     "followingContract": "Hợp đồng tiếp theo",
-    "withinDays": "Trong vòng (ngày)"
+    "withinDays": "Trong vòng (ngày)",
+    "signatoryAuthorisationNo": "Số giấy ủy quyền của người ký",
+    "signatoryAuthorisationDate": "Ngày giấy ủy quyền",
+    "signatoryAuthorisationHint": "Nhập khi người ký không phải người đại diện theo pháp luật của pháp nhân.",
+    "signatoryAuthorisationNoRequired": "Nhập số giấy ủy quyền khi có ngày ủy quyền.",
+    "probationEndsOn": "Kết thúc thử việc sớm vào ngày"
   },
   "changeKey": {
     "salary": "Mức lương",
@@ -137,7 +142,8 @@
     "probationNextContract": "Hợp đồng lao động tiếp theo",
     "probationNextHint": "Khi thử việc ĐẠT theo hợp đồng thử việc, hệ thống lập nháp HĐLĐ theo các điều khoản này.",
     "decisionIssued": "Đã ban hành quyết định {no}",
-    "openEmployee": "Mở hồ sơ nhân viên"
+    "openEmployee": "Mở hồ sơ nhân viên",
+    "probationEndsOnHint": "Bỏ trống nếu thử việc kết thúc đúng hạn. Khi xác nhận sớm, lương 100% áp dụng từ ngày hôm sau."
   },
   "probationLevel": {
     "ENTERPRISE_MANAGER": "Quản lý doanh nghiệp (≤ 180 ngày)",
@@ -187,6 +193,23 @@
     "cancelled": "Đã hủy tạm hoãn",
     "overdue": "Quá hạn trở lại"
   },
+  "legalBasis": {
+    "label": "Căn cứ pháp lý",
+    "hint": "Mỗi căn cứ một dòng, in vào quyết định theo đúng thứ tự. Sửa được cho đến khi quyết định được ký.",
+    "edit": "Sửa căn cứ",
+    "editTitle": "Căn cứ pháp lý của quyết định {{no}}",
+    "editTypeTitle": "Căn cứ mặc định: {{type}}",
+    "saved": "Đã lưu căn cứ pháp lý",
+    "required": "Nhập căn cứ pháp lý",
+    "catalogueTitle": "Căn cứ pháp lý theo loại quyết định",
+    "catalogueSubtitle": "Văn bản mặc định chép vào mỗi quyết định mới của loại đó; sửa riêng từng quyết định trên trang chi tiết.",
+    "verifyLegalNotice": "Văn bản mặc định của hệ thống chỉ là mẫu chung [cần rà soát pháp lý]: bộ phận Nhân sự / pháp chế cần kiểm tra và bổ sung căn cứ cụ thể (điều, khoản, văn bản hướng dẫn, quy chế nội bộ) trước khi in quyết định.",
+    "builtIn": "Mẫu chung, cần rà soát pháp lý",
+    "tenant": "Đã chỉnh cho công ty",
+    "reset": "Về mặc định",
+    "confirmReset": "Bỏ văn bản đã chỉnh và dùng lại mẫu chung?",
+    "resetDone": "Đã dùng lại mẫu chung"
+  },
   "decisions": {
     "title": "Quyết định",
     "create": "Ban hành quyết định",
@@ -203,7 +226,9 @@
     "signed": "Đã ghi nhận quyết định đã ký",
     "cancelled": "Đã hủy quyết định",
     "reissued": "Đã ban hành lại quyết định",
-    "workflow": "Yêu cầu phê duyệt"
+    "workflow": "Yêu cầu phê duyệt",
+    "replaces": "Thay thế quyết định",
+    "replacedBy": "Được thay thế bởi"
   },
   "expiring": {
     "title": "Hợp đồng sắp hết hạn",
@@ -272,12 +297,60 @@
     "seasonal-term-too-long": "Hợp đồng thời vụ vượt ngưỡng ngắn hạn.",
     "start-date-required": "Cần nhập ngày bắt đầu.",
     "suspension-outside-contract": "Thời gian tạm hoãn phải nằm trong thời hạn hợp đồng.",
-    "suspension-overlap": "Thời gian tạm hoãn chồng lấn đợt tạm hoãn khác."
+    "suspension-overlap": "Thời gian tạm hoãn chồng lấn đợt tạm hoãn khác.",
+    "compensation-not-permitted": "Điều khoản lương trong hợp đồng cần quyền cập nhật lương thỏa thuận.",
+    "authorisation-no-required": "Nhập số giấy ủy quyền khi có ngày ủy quyền.",
+    "signatory-required": "Giấy ủy quyền cần tên người ký được ủy quyền.",
+    "invalid-authorisation-date": "Ngày giấy ủy quyền không được ở tương lai.",
+    "invalid-pay-basis": "Hình thức lương phải là GROSS hoặc NET.",
+    "invalid-salary-amount": "Mức lương không được âm.",
+    "allowance-name-required": "Mỗi phụ cấp cần có tên.",
+    "invalid-allowance-amount": "Số tiền phụ cấp không được âm.",
+    "too-many-allowances": "Quá nhiều dòng phụ cấp."
   },
   "definiteExceptions": {
     "ELDERLY_WORKER": "Người lao động cao tuổi",
     "FOREIGN_WORKER": "Người lao động nước ngoài",
     "SOE_MANAGER": "Người quản lý doanh nghiệp nhà nước",
     "UNION_OFFICER_TERM": "Cán bộ công đoàn (theo nhiệm kỳ)"
+  },
+  "labourTerms": {
+    "section": "Nội dung hợp đồng (Điều 21 BLLĐ)",
+    "workplace": "Địa điểm làm việc",
+    "workplaceHint": "Để trống thì khi ký lấy địa điểm của phân công chính.",
+    "workingTime": "Thời giờ làm việc, nghỉ ngơi",
+    "payBasis": "Hình thức lương",
+    "payBasisOption": {
+      "GROSS": "Lương gộp (GROSS)",
+      "NET": "Lương thực nhận (NET)"
+    },
+    "salaryAmount": "Mức lương",
+    "salaryHint": "Để trống thì khi ký lấy theo hồ sơ lương đang hiệu lực.",
+    "paymentMethod": "Hình thức trả lương",
+    "paymentTiming": "Kỳ hạn trả lương",
+    "allowances": "Phụ cấp và các khoản bổ sung",
+    "allowanceName": "Tên phụ cấp",
+    "allowanceNameRequired": "Nhập tên phụ cấp.",
+    "allowanceAmount": "Số tiền",
+    "addAllowance": "Thêm phụ cấp",
+    "removeAllowance": "Xóa phụ cấp",
+    "socialInsurance": "Bảo hiểm xã hội, y tế, thất nghiệp",
+    "employeeAddress": "Nơi cư trú của người lao động",
+    "employeeAddressHint": "Để trống thì khi ký lấy địa chỉ thường trú (hoặc nơi ở hiện tại).",
+    "payNeedsPermission": "Điều khoản lương cần quyền cập nhật lương thỏa thuận; các điều khoản lương đã có sẽ được giữ nguyên.",
+    "masked": "Đã ẩn (cần quyền xem lương)",
+    "fromMasterData": "lấy từ hồ sơ",
+    "missing": "Còn thiếu nội dung bắt buộc: {terms}.",
+    "snapshotAt": "Chốt điều khoản lúc",
+    "notFrozen": "Chưa chốt (hợp đồng chưa ký)"
+  },
+  "pickers": {
+    "appendixPlaceholder": "Tìm theo số phụ lục hoặc số hợp đồng",
+    "noAppendices": "Quan hệ lao động này chưa có phụ lục",
+    "expiringPlaceholder": "Tìm theo mã nhân viên hoặc số hợp đồng",
+    "noExpiring": "Không có hợp đồng xác định thời hạn nào hết hạn trong vòng một năm",
+    "endsOn": "hết hạn {date}",
+    "daysLeft": "còn {days} ngày",
+    "expiredDaysAgo": "đã hết hạn {days} ngày"
   }
 }

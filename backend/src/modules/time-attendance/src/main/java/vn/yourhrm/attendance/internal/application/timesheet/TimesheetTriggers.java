@@ -19,6 +19,7 @@ import vn.yourhrm.attendance.api.AbsenceChanged;
 import vn.yourhrm.attendance.api.HolidayCalendarChanged;
 import vn.yourhrm.attendance.api.ScheduleAssignmentChanged;
 import vn.yourhrm.attendance.internal.application.punch.PunchesMatched;
+import vn.yourhrm.attendance.internal.application.schedule.EmploymentDaysChanged;
 import vn.yourhrm.attendance.internal.infra.AttDb;
 import vn.yourhrm.attendance.internal.infra.timesheet.TimesheetStore;
 import vn.yourhrm.core.api.CoreEvents.ImportCommitted;
@@ -114,6 +115,21 @@ class TimesheetTriggers {
         }
         inTenant(e.tenantId(), () -> run(e.employmentId(), e.startDate(),
                 e.endDate().isAfter(today) ? today : e.endDate()));
+    }
+
+    /**
+     * A contract suspension (ATT-039) or the person's nationality (ATT-005) changed (Q12): the affected days up to
+     * today are recomputed. CLOSED days stay frozen (reopen and re-close); LOCKED days become retro requests.
+     */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    void onEmploymentDays(EmploymentDaysChanged e) {
+        LocalDate today = clock.today();
+        LocalDate to = e.to() == null || e.to().isAfter(today) ? today : e.to();
+        LocalDate from = e.from() == null ? today.minusDays(MAX_LOOKBACK_DAYS) : e.from();
+        if (from.isAfter(today)) {
+            return; // future days are computed when they come
+        }
+        inTenant(e.tenantId(), () -> run(e.employmentId(), from, to));
     }
 
     /** A menstrual-break day declared or withdrawn (BR-ATT-035): that day is recomputed (future days when they come). */

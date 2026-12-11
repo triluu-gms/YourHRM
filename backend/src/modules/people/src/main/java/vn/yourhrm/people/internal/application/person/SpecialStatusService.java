@@ -176,6 +176,7 @@ public class SpecialStatusService {
         if ("HAZARDOUS_JOB".equals(row.type()) && (c.overrideReason() == null || c.overrideReason().isBlank())) {
             throw ApiException.unprocessable("hazardous-override-incomplete", "A hazardous-job override needs a reason");
         }
+        requireConsentToKeepProcessing(personId, row.type());
         checkPeriod(row.validFrom(), c.validTo());
         Sealed detail = seal(support.tenant(), personId, c.details());
         int updated;
@@ -219,7 +220,7 @@ public class SpecialStatusService {
     @HrTransactional
     public StatusView attachEvidence(UUID personId, UUID id, UUID documentId) {
         support.requirePerson(PeoplePermissions.SPECIAL_STATUS_UPDATE, personId);
-        row(personId, id);
+        requireConsentToKeepProcessing(personId, row(personId, id).type());
         support.requireDocument(documentId, PersonKeys.DOC_SPECIAL_STATUS_EVIDENCE, PersonKeys.OWNER_SPECIAL_STATUS, id);
         db.jdbc().sql("""
                         update hr.special_status set evidence_document_id = :d, version = version + 1, updated_by = :a
@@ -294,6 +295,17 @@ public class SpecialStatusService {
     }
 
     // ---------------------------------------------------------------------------------------------------------------
+
+    /**
+     * A consent-based status (party / youth-union membership) is changed or given evidence only while the person's
+     * consent holds: after a withdrawal ({@code saas.ConsentChanged} WITHDRAWN) the record is no longer processed, only
+     * cancelled (BR-PPL-151). Whether a withdrawal must also erase the stored record is open {@code [verify-legal]}.
+     */
+    private void requireConsentToKeepProcessing(UUID personId, String type) {
+        if (CONSENT_REQUIRED.contains(type)) {
+            support.requireConsent(personId, PersonConsentRegistry.PURPOSE_POLITICAL_MEMBERSHIP);
+        }
+    }
 
     private record StatusRow(String type, UUID employmentId, LocalDate validFrom, LocalDate validTo, boolean derived) {
     }
