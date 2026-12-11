@@ -16,4 +16,9 @@ class SaasEntitlements implements Entitlements {
     public boolean isEnabled(String featureKey, UUID legalEntityId) {
         return entitlements.capabilities(legalEntityId, null).isEnabled(featureKey);
     }
+
+    @Override
+    public Access access(String featureKey, UUID legalEntityId) {
+        return entitlements.access(featureKey, legalEntityId);
+    }
 }

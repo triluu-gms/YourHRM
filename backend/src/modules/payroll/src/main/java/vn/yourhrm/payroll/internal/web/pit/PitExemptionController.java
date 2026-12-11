@@ -17,12 +17,14 @@ import vn.yourhrm.payroll.internal.application.component.ComponentPresetService.
 import vn.yourhrm.payroll.internal.application.component.ComponentPresetService.PresetResult;
 import vn.yourhrm.payroll.internal.application.pit.PitSplitPreviewService;
 import vn.yourhrm.payroll.internal.application.pit.PitSplitPreviewService.Preview;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
  * Partially PIT-exempt allowances (BRD 04 BR-PAY-003, US-PAY-012): the preset components and a what-if split of a
  * component amount. Dates are ISO {@code yyyy-MM-dd}; amounts are decimal VND, never floating point on the server.
  */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll/components")
 class PitExemptionController {

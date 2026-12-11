@@ -25,9 +25,11 @@ import vn.yourhrm.core.api.DocumentGeneration.Generated;
 import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.internal.application.DecisionService.Decision;
 import vn.yourhrm.people.internal.application.decision.DecisionRegister;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /** HR decisions (BR-PPL-130, US-PPL-057/058). Scope: the employee's (404 when out of scope). */
+@Entitled(value = "module.hr", legalEntityOf = "hr.employment", recordParam = "employmentId")
 @RestController
 @RequestMapping("/api/v1/people")
 class DecisionController {

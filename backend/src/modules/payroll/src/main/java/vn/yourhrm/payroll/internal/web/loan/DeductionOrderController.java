@@ -17,9 +17,11 @@ import vn.yourhrm.payroll.internal.application.loan.DeductionOrderService;
 import vn.yourhrm.payroll.internal.application.loan.DeductionOrderService.OrderRequest;
 import vn.yourhrm.payroll.internal.application.loan.DeductionOrderService.OrderView;
 import vn.yourhrm.payroll.internal.infra.loan.DeductionStore.Order;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /** Deduction orders (US-PAY-091/092): court orders, damage compensation and other deductions from the net pay. */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll/deduction-orders")
 class DeductionOrderController {

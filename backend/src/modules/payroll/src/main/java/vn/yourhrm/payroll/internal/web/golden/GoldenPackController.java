@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.payroll.api.PayrollGoldenPack;
 import vn.yourhrm.payroll.api.PayrollGoldenPack.Verification;
 import vn.yourhrm.payroll.api.PayrollPermissions;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.common.error.ApiException;
 
@@ -22,6 +23,7 @@ import vn.yourhrm.shared.common.error.ApiException;
  * values, see the latest verification, and record the consultant's sign-off. The platform's LPS publish flow calls
  * {@link PayrollGoldenPack} in-process; these endpoints serve the consultant and tenant override drafts.
  */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll/golden-pack/verifications")
 class GoldenPackController {

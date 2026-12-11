@@ -1,15 +1,17 @@
 package vn.yourhrm.attendance.internal.application.jobs;
 
-import org.springframework.beans.factory.ObjectProvider;
-import vn.yourhrm.shared.common.tenancy.TenantStates;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import vn.yourhrm.attendance.api.AttendanceJobs;
@@ -22,8 +24,10 @@ import vn.yourhrm.attendance.internal.application.period.PeriodService;
 import vn.yourhrm.attendance.internal.application.timesheet.TimesheetProcessor;
 import vn.yourhrm.attendance.internal.infra.jobs.AttendanceJobStore;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
+import vn.yourhrm.shared.auth.api.EntitlementCheck;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
+import vn.yourhrm.shared.common.tenancy.TenantStates;
 
 /**
  * {@link AttendanceJobs}: the nightly run of T&amp;A, per tenant, as a system actor (no user, so the audit shows
@@ -52,9 +56,13 @@ public class NightlyJobService implements AttendanceJobs {
     private final AuthorizationService authz;
     private final ObjectProvider<TenantStates> tenantStates;
 
+    private static final String MODULE = "module.att";
+    private final EntitlementCheck entitlement;
+
     NightlyJobService(AttendanceJobStore store, PeriodService periods, TimesheetProcessor processor,
             LeaveBalanceService leave, CloseHoldService holds, AttendanceReminderJobs reminders,
-            AuthorizationService authz, ObjectProvider<TenantStates> tenantStates) {
+            AuthorizationService authz, ObjectProvider<TenantStates> tenantStates, EntitlementCheck entitlement) {
+        this.entitlement = entitlement;
         this.store = store;
         this.periods = periods;
         this.processor = processor;
@@ -77,17 +85,27 @@ public class NightlyJobService implements AttendanceJobs {
     @Override
     public NightlySummary runNightly(LocalDate today) {
         List<StepResult> steps = new ArrayList<>();
-        steps.add(step("PERIOD_REVIEW", () -> new StepResult("PERIOD_REVIEW", periods.moveEndedPeriodsToReview(),
-                List.of())));
-        steps.add(step("RECALCULATION", () -> recalculate(today)));
-        steps.add(step("LEAVE_CARRY_EXPIRY", () -> leaveStep("LEAVE_CARRY_EXPIRY",
-                leave.systemExpireCarried(today))));
-        if (today.getDayOfMonth() <= MONTH_START_DAYS) {
-            YearMonth current = YearMonth.from(today);
-            steps.add(step("LEAVE_ACCRUAL", () -> leaveStep("LEAVE_ACCRUAL", leave.systemAccrual(current.minusMonths(1)))));
-            steps.add(step("LEAVE_ACCRUAL", () -> leaveStep("LEAVE_ACCRUAL", leave.systemAccrual(current))));
-            steps.add(step("LEAVE_YEAR_END", () -> leaveStep("LEAVE_YEAR_END",
-                    leave.systemYearEnd(today.getYear() - 1))));
+        // new work only where T&A is entitled (BR-SAAS-008); the hold reconciliation keeps existing data consistent
+        List<UUID> les = entitledLegalEntities();
+        if (les == null || !les.isEmpty()) {
+            steps.add(step("PERIOD_REVIEW", () -> new StepResult("PERIOD_REVIEW",
+                    periods.moveEndedPeriodsToReview(les), List.of())));
+            steps.add(step("RECALCULATION", () -> recalculate(today, les)));
+            steps.add(step("LEAVE_CARRY_EXPIRY", () -> leaveStep("LEAVE_CARRY_EXPIRY", perLegalEntity(les,
+                    le -> le == null ? leave.systemExpireCarried(today) : leave.systemExpireCarried(today, le)))));
+            if (today.getDayOfMonth() <= MONTH_START_DAYS) {
+                YearMonth current = YearMonth.from(today);
+                for (YearMonth m : List.of(current.minusMonths(1), current)) {
+                    steps.add(step("LEAVE_ACCRUAL", () -> leaveStep("LEAVE_ACCRUAL", perLegalEntity(les,
+                            le -> le == null ? leave.systemAccrual(m) : leave.systemAccrual(m, le)))));
+                }
+                int year = today.getYear() - 1;
+                steps.add(step("LEAVE_YEAR_END", () -> leaveStep("LEAVE_YEAR_END", perLegalEntity(les,
+                        le -> le == null ? leave.systemYearEnd(year) : leave.systemYearEnd(year, le)))));
+            }
+        } else {
+            log.info("T&A nightly run of tenant {}: T&A is not entitled, only the hold reconciliation runs",
+                    TenantContext.current().tenantId());
         }
         steps.add(step("HOLD_RECONCILIATION", () -> {
             List<String> incidents = holds.reconcile();
@@ -132,6 +150,10 @@ public class NightlyJobService implements AttendanceJobs {
     public void remindAllTenants(LocalDate today) {
         for (UUID tenant : runnable(store.tenants())) {
             inTenant(tenant, () -> {
+                if (!entitlement.isEnabled(MODULE, null)) {
+                    log.info("T&A reminders of tenant {} skipped: T&A is not entitled", tenant);
+                    return;
+                }
                 var s = reminders.runDaily(today);
                 log.info("T&A reminders of tenant {} on {}: {}", tenant, today, s);
             });
@@ -140,14 +162,49 @@ public class NightlyJobService implements AttendanceJobs {
 
     // ------------------------------------------------------------------------------------------------ steps
 
-    private StepResult recalculate(LocalDate today) {
+    /**
+     * The legal entities T&amp;A is entitled for today, or null when that is every one of them (the runs then go
+     * tenant-wide, as before entitlements); empty when none.
+     */
+    private List<UUID> entitledLegalEntities() {
+        List<UUID> all = store.legalEntities();
+        List<UUID> on = all.stream().filter(le -> entitlement.isEnabled(MODULE, le)).toList();
+        if (all.isEmpty()) {
+            return entitlement.isEnabled(MODULE, null) ? null : List.of();
+        }
+        return on.size() == all.size() ? null : on;
+    }
+
+    /** {@code run} tenant-wide (null) or once per entitled legal entity, as one summary. */
+    private static RunSummary perLegalEntity(List<UUID> les, Function<UUID, RunSummary> run) {
+        if (les == null) {
+            return run.apply(null);
+        }
+        RunSummary total = null;
+        for (UUID le : les) {
+            RunSummary r = run.apply(le);
+            if (total == null) {
+                total = r;
+                continue;
+            }
+            List<String> flagged = new ArrayList<>(total.flagged());
+            flagged.addAll(r.flagged());
+            Map<UUID, String> failures = new LinkedHashMap<>(total.failures());
+            failures.putAll(r.failures());
+            total = new RunSummary(total.run(), total.employments() + r.employments(), total.written() + r.written(),
+                    total.skipped() + r.skipped(), flagged, failures);
+        }
+        return total != null ? total : new RunSummary(null, 0, 0, 0, List.of(), Map.of());
+    }
+
+    private StepResult recalculate(LocalDate today, List<UUID> les) {
         LocalDate floor = today.minusDays(NIGHTLY_MAX_DAYS);
         LocalDate from = store.earliestOpenPeriodStart().orElse(today.minusDays(NIGHTLY_DEFAULT_DAYS));
         if (from.isBefore(floor)) {
             from = floor;
         }
         LocalDate start = from;
-        List<UUID> emps = store.employmentsBetween(start, today);
+        List<UUID> emps = store.employmentsBetween(start, today, les);
         var summary = processor.recomputeAll(emps, from, today);
         return new StepResult("RECALCULATION", emps.size(), summary.failures());
     }

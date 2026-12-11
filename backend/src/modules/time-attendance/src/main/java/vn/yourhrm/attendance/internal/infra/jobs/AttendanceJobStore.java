@@ -46,13 +46,28 @@ public class AttendanceJobStore {
      * read transaction).
      */
     public List<UUID> employmentsBetween(LocalDate from, LocalDate to) {
+        return employmentsBetween(from, to, null);
+    }
+
+    /** {@link #employmentsBetween(LocalDate, LocalDate)} of {@code legalEntities} only (null = every one). */
+    public List<UUID> employmentsBetween(LocalDate from, LocalDate to, List<UUID> legalEntities) {
         return tx.execute(s -> db.jdbc().sql("""
                         select employment_id from att.ext_hr_employment
                          where tenant_id = :t and status <> 'CANCELLED' and hire_date <= :to
                            and (termination_date is null or termination_date >= :f)
+                           and (cast(:les as uuid[]) is null or legal_entity_id = any(cast(:les as uuid[])))
                          order by employment_id""")
                 .param("t", TenantContext.current().tenantId()).param("f", from).param("to", to)
+                .param("les", legalEntities == null ? null : legalEntities.toArray(UUID[]::new))
                 .query(UUID.class).list());
+    }
+
+    /** The legal entities of the employments projected into T&amp;A (current tenant; own read transaction). */
+    public List<UUID> legalEntities() {
+        return tx.execute(s -> db.jdbc().sql("""
+                        select distinct legal_entity_id from att.ext_hr_employment
+                         where tenant_id = :t order by legal_entity_id""")
+                .param("t", TenantContext.current().tenantId()).query(UUID.class).list());
     }
 
     /** Start of the earliest OPEN / IN_REVIEW period of the current tenant (own read transaction). */

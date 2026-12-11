@@ -21,12 +21,14 @@ import vn.yourhrm.payroll.internal.application.structure.SalaryStructureService.
 import vn.yourhrm.payroll.internal.application.structure.SalaryStructureService.ResolutionView;
 import vn.yourhrm.payroll.internal.application.structure.SalaryStructureService.StructureInput;
 import vn.yourhrm.payroll.internal.application.structure.SalaryStructureService.StructureView;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
  * Salary structures (BRD 04 §4.1 BR-PAY-007, US-PAY-014): lines with default values or formula overrides, assignment
  * criteria with a priority, and the resolution for criteria or for one employee. Dates ISO; end dates exclusive.
  */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll/salary-structures")
 class SalaryStructureController {

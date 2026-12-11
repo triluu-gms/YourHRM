@@ -35,12 +35,14 @@ import vn.yourhrm.people.internal.application.family.FamilyMemberService;
 import vn.yourhrm.people.internal.application.family.FamilyMemberService.Attributes;
 import vn.yourhrm.people.internal.application.family.FamilyMemberService.FamilyMemberView;
 import vn.yourhrm.people.internal.application.family.FamilyMemberService.Identifiers;
+import vn.yourhrm.shared.auth.api.Baseline;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
  * Family members and PIT dependants of an employee-person, HR side (BR-PPL-016/017, US-PPL-027/028/029). Scope: the
  * person is in scope when one of their employments is. Months are {@code yyyy-MM}.
  */
+@Baseline("baseline.people.master")
 @RestController
 @RequestMapping("/api/v1/people/persons/{personId}")
 class FamilyController {

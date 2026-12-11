@@ -32,12 +32,14 @@ import vn.yourhrm.people.internal.application.person.WorkPermitService;
 import vn.yourhrm.people.internal.application.person.WorkPermitService.Expiring;
 import vn.yourhrm.people.internal.application.person.WorkPermitService.PermitData;
 import vn.yourhrm.people.internal.application.person.WorkPermitService.PermitView;
+import vn.yourhrm.shared.auth.api.Baseline;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
  * Tax residency + VN presence (US-PPL-013/014), special statuses (US-PPL-012) and work permits (US-PPL-011) of a
  * person. Payroll's residency proposals are reviewed under {@code /residency-proposals}.
  */
+@Baseline("baseline.people.master")
 @RestController
 @RequestMapping("/api/v1/people/persons")
 class PersonComplianceController {

@@ -31,6 +31,7 @@ import vn.yourhrm.attendance.internal.application.report.TimesheetReports.Except
 import vn.yourhrm.attendance.internal.application.report.TimesheetReports.GridQuery;
 import vn.yourhrm.attendance.internal.application.report.TimesheetReports.GridReport;
 import vn.yourhrm.attendance.internal.application.report.TimesheetReports.PunchLine;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -38,6 +39,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * R-01 / R-04 / R-06 with {@code att.report.export}. Rows are limited to the caller's data scope of each report's view
  * permission, like the list endpoints. {@code lang} = vi | en (default: the user's locale, else vi).
  */
+@Entitled("module.att")
 @RestController
 @RequestMapping("/api/v1/attendance/reports")
 class AttendanceReportController {

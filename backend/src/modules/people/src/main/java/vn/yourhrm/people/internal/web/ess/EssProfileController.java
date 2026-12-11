@@ -12,12 +12,14 @@ import vn.yourhrm.people.internal.application.ess.EssService;
 import vn.yourhrm.people.internal.application.ess.EssService.Document;
 import vn.yourhrm.people.internal.application.ess.EssService.MyEmployment;
 import vn.yourhrm.people.internal.application.ess.EssService.MyProfile;
+import vn.yourhrm.shared.auth.api.Baseline;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
  * People ESS pages (EP-PPL-10): "my profile" (US-PPL-072), "my employment" (US-PPL-073) and "my documents" with signed
  * download links (US-PPL-073 / US-PPL-077 former employees). Read-only; the employee is always the caller.
  */
+@Baseline("baseline.people.master")
 @RestController
 @RequestMapping("/api/v1/people/me")
 class EssProfileController {

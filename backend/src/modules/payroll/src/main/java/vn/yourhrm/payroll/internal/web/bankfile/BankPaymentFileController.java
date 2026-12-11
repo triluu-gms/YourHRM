@@ -20,12 +20,14 @@ import vn.yourhrm.payroll.internal.application.bankfile.BankPaymentFileService.F
 import vn.yourhrm.payroll.internal.application.bankfile.BankPaymentFileService.FileView;
 import vn.yourhrm.payroll.internal.application.bankfile.BankPaymentFileService.GenerateRequest;
 import vn.yourhrm.payroll.internal.application.bankfile.BankPaymentFileService.Generation;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
  * Bank payment files of an approved run (US-PAY-100): generate per payer account, list, see (masked account
  * numbers), download (audited) and mark sent.
  */
+@Entitled(value = "module.pay", legalEntityOf = "pay.run", recordParam = "runId")
 @RestController
 @RequestMapping("/api/v1/payroll")
 class BankPaymentFileController {

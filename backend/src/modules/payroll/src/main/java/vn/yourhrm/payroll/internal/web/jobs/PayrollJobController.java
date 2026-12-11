@@ -12,10 +12,12 @@ import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.application.jobs.PayrollNightlyJob;
 import vn.yourhrm.payroll.internal.application.jobs.PayrollNightlyJob.NightlyReport;
 import vn.yourhrm.payroll.internal.infra.jobs.PayJobStore.Report;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.common.time.BusinessClock;
 
 /** The payroll nightly job: its reports and a manual run (BR-PAY-084, BR-PAY-123; P21-01/P21-02). */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll/jobs")
 class PayrollJobController {

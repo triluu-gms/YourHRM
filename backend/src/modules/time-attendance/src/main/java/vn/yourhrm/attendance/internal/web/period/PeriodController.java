@@ -23,6 +23,7 @@ import vn.yourhrm.attendance.internal.application.period.PeriodService.Checklist
 import vn.yourhrm.attendance.internal.application.period.PeriodService.PeriodView;
 import vn.yourhrm.attendance.internal.application.period.PeriodService.ReopenOutcome;
 import vn.yourhrm.attendance.internal.infra.period.AttendanceResultStore.RetroCandidate;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -31,6 +32,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * their lines, the holds and the pending retro requests. Payroll itself uses the in-process API
  * {@code AttendanceResults} (ATT-P-17), not these endpoints.
  */
+@Entitled(value = "module.att", legalEntityOf = "att.period")
 @RestController
 @RequestMapping("/api/v1/attendance")
 class PeriodController {
@@ -123,12 +125,14 @@ class PeriodController {
         return periods.pendingRetro(id);
     }
 
+    @Entitled(value = "module.att", legalEntityOf = "att.result")
     @GetMapping("/attendance-results/{id}")
     @RequiresPermission(AttendancePermissions.PERIOD_VIEW)
     public Result result(@PathVariable UUID id) {
         return periods.result(id);
     }
 
+    @Entitled(value = "module.att", legalEntityOf = "att.result")
     @GetMapping("/attendance-results/{id}/lines")
     @RequiresPermission(AttendancePermissions.PERIOD_VIEW)
     public List<EmployeeLabelled<Line>> lines(@PathVariable UUID id,

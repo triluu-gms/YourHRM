@@ -29,12 +29,14 @@ import vn.yourhrm.people.internal.application.employment.HireService.PersonInput
 import vn.yourhrm.people.internal.application.person.PersonService;
 import vn.yourhrm.people.internal.application.person.PersonService.MatchQuery;
 import vn.yourhrm.people.internal.application.salary.SalaryService.SalaryTerms;
+import vn.yourhrm.shared.auth.api.Baseline;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
  * Direct-hire wizard (US-PPL-018/020/021): person match, submission (employment + first assignment + contract +
  * salary in one transaction, approved through {@code hr.HIRE}) and cancellation of a pre-hire.
  */
+@Baseline("baseline.people.master")
 @RestController
 @RequestMapping("/api/v1/people/hires")
 class HireController {

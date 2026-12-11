@@ -48,6 +48,40 @@ public class EntitlementStore {
                 .list();
     }
 
+    /**
+     * Every feature key the bound tenant was entitled to on some day up to {@code asOf}: the modules of every
+     * subscription started by then (its module items, else its plan's modules), its plan's features that were on, and
+     * the enabled entitlement rows, tenant-wide plus those of {@code legalEntityId} (null = of every legal entity).
+     * What is in here but off today has ended: read-only (US-SAAS-007). A legal entity a tenant-wide module was
+     * switched off for also counts as having had it (its rows can be read, which is harmless: there are none).
+     */
+    public List<String> everOnUntil(LocalDate asOf, UUID legalEntityId) {
+        return db.jdbc().sql("""
+                        select 'module.' || i.item_code
+                          from saas.subscription_item i
+                         where i.start_date <= :d
+                        union
+                        select 'module.' || m.code
+                          from saas.subscription s
+                          join saas.plan_version pv on pv.id = s.plan_version_id
+                          cross join lateral jsonb_array_elements_text(pv.modules) as m(code)
+                         where s.start_date <= :d
+                           and not exists (select 1 from saas.subscription_item i
+                                            where i.tenant_id = s.tenant_id and i.subscription_id = s.id)
+                        union
+                        select f.key
+                          from saas.subscription s
+                          join saas.plan_version pv on pv.id = s.plan_version_id
+                          cross join lateral jsonb_each_text(pv.features) as f(key, value)
+                         where s.start_date <= :d and f.value = 'true'
+                        union
+                        select feature_key
+                          from saas.entitlement
+                         where is_enabled and lower(valid_during) <= cast(:d as date)
+                           and (legal_entity_id is null or cast(:le as uuid) is null or legal_entity_id = :le)""")
+                .param("d", asOf).param("le", legalEntityId).query(String.class).list();
+    }
+
     public List<String> baselineOn(LocalDate asOf) {
         return db.jdbc().sql("""
                         select feature_key from saas.baseline_capability

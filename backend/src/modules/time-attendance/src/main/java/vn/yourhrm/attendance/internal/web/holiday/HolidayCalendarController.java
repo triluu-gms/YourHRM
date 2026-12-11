@@ -29,20 +29,26 @@ import vn.yourhrm.attendance.internal.application.holiday.HolidayCalendarService
 import vn.yourhrm.attendance.internal.application.holiday.HolidayCalendarService.HolidayDateView;
 import vn.yourhrm.attendance.internal.application.holiday.HolidayCalendarService.TemplateView;
 import vn.yourhrm.attendance.internal.infra.holiday.HolidayCalendarStore.DateEntry;
+import vn.yourhrm.shared.auth.api.Baseline;
+import vn.yourhrm.shared.auth.api.Entitled;
+import vn.yourhrm.shared.auth.api.EntitlementCheck;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
  * Holiday calendars (BRD 03 §4.1: BR-ATT-001/002/005/006; US-ATT-001/002/005/006/007). Dates are ISO
  * {@code yyyy-MM-dd}; assignment end dates are exclusive.
  */
+@Entitled("module.att")
 @RestController
 @RequestMapping("/api/v1/attendance")
 class HolidayCalendarController {
 
     private final HolidayCalendarService calendars;
     private final HolidayCalendars resolved;
+    private final EntitlementCheck entitlement;
 
-    HolidayCalendarController(HolidayCalendarService calendars, HolidayCalendars resolved) {
+    HolidayCalendarController(HolidayCalendarService calendars, HolidayCalendars resolved, EntitlementCheck entitlement) {
+        this.entitlement = entitlement;
         this.calendars = calendars;
         this.resolved = resolved;
     }
@@ -95,6 +101,7 @@ class HolidayCalendarController {
 
     // ------------------------------------------------------------------------------------------- calendars
 
+    @Baseline("ATT-P-16: the holiday calendar read API is always on")
     @GetMapping("/holiday-calendars")
     @RequiresPermission(AttendancePermissions.HOLIDAY_CALENDAR_VIEW)
     public List<CalendarView> list() {
@@ -111,6 +118,7 @@ class HolidayCalendarController {
                 .body(created);
     }
 
+    @Baseline("ATT-P-16: the holiday calendar read API is always on")
     @GetMapping("/holiday-calendars/{id}")
     @RequiresPermission(AttendancePermissions.HOLIDAY_CALENDAR_VIEW)
     public CalendarView get(@PathVariable UUID id) {
@@ -125,6 +133,7 @@ class HolidayCalendarController {
 
     // ------------------------------------------------------------------------------------------- dates
 
+    @Baseline("ATT-P-16: the holiday calendar read API is always on")
     @GetMapping("/holiday-calendars/{id}/dates")
     @RequiresPermission(AttendancePermissions.HOLIDAY_CALENDAR_VIEW)
     public List<HolidayDateView> dates(@PathVariable UUID id, @RequestParam int year,
@@ -161,18 +170,21 @@ class HolidayCalendarController {
 
     // ------------------------------------------------------------------------------------------- templates
 
+    @Baseline("ATT-P-16: the holiday calendar read API is always on")
     @GetMapping("/holiday-calendar-templates")
     @RequiresPermission(AttendancePermissions.HOLIDAY_CALENDAR_VIEW)
     public List<TemplateView> templates() {
         return calendars.templates();
     }
 
+    @Baseline("ATT-P-16: the holiday calendar read API is always on")
     @GetMapping("/holiday-calendar-templates/{templateId}/dates")
     @RequiresPermission(AttendancePermissions.HOLIDAY_CALENDAR_VIEW)
     public List<HolidayDateView> templateDates(@PathVariable UUID templateId, @RequestParam int year) {
         return calendars.templateDates(templateId, year);
     }
 
+    @Baseline("ATT-P-16: the holiday calendar read API is always on")
     @GetMapping("/holiday-calendars/{id}/template-diff")
     @RequiresPermission(AttendancePermissions.HOLIDAY_CALENDAR_VIEW)
     public List<DiffItem> templateDiff(@PathVariable UUID id, @RequestParam int year) {
@@ -191,6 +203,7 @@ class HolidayCalendarController {
     @PostMapping("/holiday-calendars/{id}/assignments")
     @RequiresPermission(AttendancePermissions.HOLIDAY_CALENDAR_UPDATE)
     public ResponseEntity<AssignmentView> assign(@PathVariable UUID id, @Valid @RequestBody AssignRequest req) {
+        entitlement.requireChange("module.att", req.legalEntityId());
         AssignmentView created = calendars.assign(id, req.legalEntityId(), req.locationId(), req.validFrom(),
                 req.validTo());
         return ResponseEntity.status(201).body(created);
@@ -203,6 +216,7 @@ class HolidayCalendarController {
         return calendars.endAssignment(id, assignmentId, req.validTo(), req.version());
     }
 
+    @Baseline("ATT-P-16: the holiday calendar read API is always on")
     @GetMapping("/legal-entities/{legalEntityId}/holiday-calendar-assignments")
     @RequiresPermission(AttendancePermissions.HOLIDAY_CALENDAR_VIEW)
     public List<AssignmentView> assignmentsOfLegalEntity(@PathVariable UUID legalEntityId) {
@@ -210,6 +224,7 @@ class HolidayCalendarController {
     }
 
     /** The resolved holidays of a legal entity / location (ATT-P-16 over HTTP), e.g. for the ESS calendar. */
+    @Baseline("ATT-P-16: the holiday calendar read API is always on")
     @GetMapping("/legal-entities/{legalEntityId}/holidays")
     @RequiresPermission(AttendancePermissions.HOLIDAY_CALENDAR_VIEW)
     public List<Holiday> holidays(@PathVariable UUID legalEntityId,

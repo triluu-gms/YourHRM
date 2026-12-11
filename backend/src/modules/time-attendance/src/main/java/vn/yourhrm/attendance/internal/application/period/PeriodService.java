@@ -214,7 +214,13 @@ public class PeriodService {
     /** The day after its end an OPEN period goes to IN_REVIEW (gap §7.2 "D+1"); a job of the current tenant. */
     @AttTransactional
     public int moveEndedPeriodsToReview() {
-        List<UUID> ids = periods.endedOpen(clock.today());
+        return moveEndedPeriodsToReview(null);
+    }
+
+    /** {@link #moveEndedPeriodsToReview()} for the periods of {@code legalEntities} only (null = every one). */
+    @AttTransactional
+    public int moveEndedPeriodsToReview(List<UUID> legalEntities) {
+        List<UUID> ids = periods.endedOpen(clock.today(), legalEntities);
         ids.forEach(id -> periods.toStatus(id, "IN_REVIEW"));
         return ids.size();
     }

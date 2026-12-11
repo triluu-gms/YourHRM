@@ -18,6 +18,7 @@ import vn.yourhrm.payroll.internal.application.payslip.PayslipPasswordService.Pr
 import vn.yourhrm.payroll.internal.application.payslip.PayslipSelfService;
 import vn.yourhrm.payroll.internal.application.payslip.PayslipService.PayslipView;
 import vn.yourhrm.payroll.internal.web.EssStepUp;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -25,6 +26,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * channel (US-PAY-095; setting and resetting the password need a step-up). SELF scope on the employment; anyone else's
  * is not found. The password is write-only: no endpoint returns it.
  */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll/payslips/ess")
 @AllowedWhileSuspended(reason = "the employee's own payslip (US-SAAS-002 allow-list)")

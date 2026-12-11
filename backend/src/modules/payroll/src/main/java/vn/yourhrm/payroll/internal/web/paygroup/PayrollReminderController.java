@@ -9,10 +9,12 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.api.PayrollReminderJobs.Summary;
 import vn.yourhrm.payroll.internal.application.paygroup.PayCalendarReminderService;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.common.time.BusinessClock;
 
 /** Runs the daily pay calendar reminders by hand (US-PAY-019) until the platform job scheduler exists. */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll/reminders")
 class PayrollReminderController {

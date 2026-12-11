@@ -17,9 +17,11 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.application.pit.PitDeclarationService;
 import vn.yourhrm.payroll.internal.application.pit.PitDeclarationService.DeclarationView;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /** 05/KK-TNCN returns of a legal entity (US-PAY-078): generate, list, XML for eTax, mark submitted, cancel. */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll/pit/declarations")
 class PitDeclarationController {

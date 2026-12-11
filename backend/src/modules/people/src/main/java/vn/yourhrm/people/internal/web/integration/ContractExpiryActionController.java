@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.internal.application.separation.SeparationService;
 import vn.yourhrm.people.internal.application.separation.SeparationService.SeparationResult;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -20,6 +21,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * service as {@code POST /api/v1/people/separations/contract-expiry}); the scope check on the employment and every
  * separation rule stay in the separation stream.
  */
+@Entitled("module.hr")
 @RestController
 @RequestMapping("/api/v1/people/contracts")
 class ContractExpiryActionController {

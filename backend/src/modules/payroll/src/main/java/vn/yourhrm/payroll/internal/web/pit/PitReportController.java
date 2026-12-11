@@ -15,12 +15,14 @@ import vn.yourhrm.payroll.internal.application.pit.PitLedgerService;
 import vn.yourhrm.payroll.internal.application.pit.PitLedgerService.MonthlyReport;
 import vn.yourhrm.payroll.internal.application.pit.PitLedgerService.Recalculation;
 import vn.yourhrm.payroll.internal.application.pit.PitLedgerService.YtdStatement;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
  * PIT reports (US-PAY-071, US-PAY-083): the monthly PIT report of a legal entity (JSON or Excel), the year-to-date
  * statement of an employment and the recalculation report of a residency change.
  */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll/pit")
 class PitReportController {

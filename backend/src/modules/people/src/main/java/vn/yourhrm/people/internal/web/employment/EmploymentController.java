@@ -31,12 +31,14 @@ import vn.yourhrm.people.internal.application.employment.PrimaryEmploymentServic
 import vn.yourhrm.people.internal.application.employment.PrimaryEmploymentService.ChangeRequest;
 import vn.yourhrm.people.internal.application.employment.PrimaryEmploymentService.ChangeResult;
 import vn.yourhrm.people.internal.application.employment.PrimaryEmploymentService.PrimaryView;
+import vn.yourhrm.shared.auth.api.Baseline;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
  * Employment records (US-PPL-017), PIT primary employment (US-PPL-022), insurance participation (US-PPL-023) and the
  * concurrent-employment exception report (US-PPL-025). Reads need {@code hr.employee.view} in scope (404 otherwise).
  */
+@Baseline("baseline.people.master")
 @RestController
 @RequestMapping("/api/v1/people")
 class EmploymentController {

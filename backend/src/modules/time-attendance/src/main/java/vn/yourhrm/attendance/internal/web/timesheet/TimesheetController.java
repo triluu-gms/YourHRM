@@ -31,6 +31,8 @@ import vn.yourhrm.attendance.internal.application.timesheet.TimesheetQueries.Day
 import vn.yourhrm.attendance.internal.infra.timesheet.TimesheetStore.CodeRow;
 import vn.yourhrm.attendance.internal.infra.timesheet.TimesheetStore.CorrectionRow;
 import vn.yourhrm.attendance.internal.infra.timesheet.TimesheetStore.DayRow;
+import vn.yourhrm.shared.auth.api.Entitled;
+import vn.yourhrm.shared.auth.api.EntitlementCheck;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -38,6 +40,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * recalculation, admin / bulk edits with a reason and correction requests through Core's workflow. A computed day is
  * never edited directly: edits and approved requests are inputs that every recalculation applies.
  */
+@Entitled(value = "module.att", legalEntityOf = "hr.employment", recordParam = "employmentId")
 @RestController
 @RequestMapping("/api/v1/attendance")
 class TimesheetController {
@@ -45,8 +48,11 @@ class TimesheetController {
     private final AttendanceCodeService codes;
     private final TimesheetQueries timesheets;
     private final CorrectionService corrections;
+    private final EntitlementCheck entitlement;
 
-    TimesheetController(AttendanceCodeService codes, TimesheetQueries timesheets, CorrectionService corrections) {
+    TimesheetController(AttendanceCodeService codes, TimesheetQueries timesheets, CorrectionService corrections,
+            EntitlementCheck entitlement) {
+        this.entitlement = entitlement;
         this.codes = codes;
         this.timesheets = timesheets;
         this.corrections = corrections;
@@ -128,6 +134,7 @@ class TimesheetController {
     @PostMapping("/timesheets/recompute")
     @RequiresPermission(AttendancePermissions.TIMESHEET_UPDATE)
     public Summary recompute(@Valid @RequestBody RecomputeRequest req) {
+        entitlement.requireChange("module.att", req.legalEntityId());
         return timesheets.recompute(req.legalEntityId(), req.employmentIds(), req.from(), req.to());
     }
 

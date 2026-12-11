@@ -194,7 +194,11 @@
     "unknown-user": "Your account is not linked to this tenant.",
     "user-inactive": "Your account is deactivated.",
     "invalid-credentials": "Wrong username or password.",
-    "idp-unreachable": "Cannot reach the authentication server."
+    "idp-unreachable": "Cannot reach the authentication server.",
+    "feature-not-entitled": "Your subscription does not include this feature. Contact your administrator to add the module.",
+    "feature-read-only": "This module is no longer in your subscription: its data stays readable but cannot be changed.",
+    "tenant-read-only": "Your organisation's account is suspended (read-only): changes are not accepted.",
+    "tenant-locked": "Your organisation's account is locked: only the Tenant Owner can sign in."
   },
   "login": {
     "title": "Sign in to YourHRM",

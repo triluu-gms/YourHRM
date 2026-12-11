@@ -29,6 +29,7 @@ import vn.yourhrm.payroll.internal.application.lookup.LookupTableService.TableVi
 import vn.yourhrm.payroll.internal.application.lookup.LookupTableService.VersionInput;
 import vn.yourhrm.payroll.internal.application.lookup.LookupTableService.VersionView;
 import vn.yourhrm.payroll.internal.domain.lookup.LookupRules.RowInput;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.common.error.ApiException;
 
@@ -38,6 +39,7 @@ import vn.yourhrm.shared.common.error.ApiException;
  * RETIRED}; a published version's rows never change. Keys and values are sent as JSON strings (numbers written as text
  * stay exact); band bounds, rates and fixed amounts as decimal numbers.
  */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll/lookup-tables")
 class LookupTableController {

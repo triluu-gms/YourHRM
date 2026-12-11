@@ -13,9 +13,11 @@ import vn.yourhrm.people.internal.application.person.EmployeeDirectoryService;
 import vn.yourhrm.people.internal.application.person.EmployeeDirectoryService.Page;
 import vn.yourhrm.people.internal.application.person.EmployeeDirectoryService.Profile;
 import vn.yourhrm.people.internal.application.person.EmployeeDirectoryService.Query;
+import vn.yourhrm.shared.auth.api.Baseline;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /** Employee list and profile (US-PPL-015/016); scoped, masked. */
+@Baseline("baseline.people.master")
 @RestController
 @RequestMapping("/api/v1/people/employees")
 class EmployeeController {

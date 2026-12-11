@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.application.legal.RunConfigSnapshotService;
 import vn.yourhrm.payroll.internal.application.legal.RunConfigSnapshotService.LegalValuesView;
+import vn.yourhrm.shared.auth.api.Baseline;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -18,6 +19,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * (BR-PAY-010, US-PAY-024): read-only preview from the Legal Parameter Service, with the pack stamp, the keys missing
  * in the pack and those that change inside the period.
  */
+@Baseline("baseline.legal_params")
 @RestController
 @RequestMapping("/api/v1/payroll/legal-values")
 class LegalValuesController {

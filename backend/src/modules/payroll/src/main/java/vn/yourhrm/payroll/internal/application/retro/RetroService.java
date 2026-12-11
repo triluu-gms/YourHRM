@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -20,6 +21,7 @@ import vn.yourhrm.payroll.internal.infra.retro.RetroStore.Detection;
 import vn.yourhrm.payroll.internal.infra.retro.RetroStore.Origin;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
 import vn.yourhrm.shared.auth.api.AuthorizationTarget;
+import vn.yourhrm.shared.auth.api.EntitlementCheck;
 import vn.yourhrm.shared.common.error.ApiException;
 
 /**
@@ -60,7 +62,11 @@ public class RetroService {
     private final JsonMapper json;
     private final PayAccess access;
 
-    RetroService(RetroStore store, AuthorizationService authz, JsonMapper json, PayAccess access) {
+    private final EntitlementCheck entitlement;
+
+    RetroService(RetroStore store, AuthorizationService authz, JsonMapper json, PayAccess access,
+            EntitlementCheck entitlement) {
+        this.entitlement = entitlement;
         this.store = store;
         this.authz = authz;
         this.json = json;
@@ -78,7 +84,7 @@ public class RetroService {
         for (Detection d : scan(legalEntityId, null)) {
             if (authz.can(PayrollPermissions.RUN_UPDATE, new AuthorizationTarget.LegalEntity(
                     d.origin().legalEntityId()))) {
-                store.record(d).ifPresent(touched::add);
+                record(d).ifPresent(touched::add);
             }
         }
         List<Case> found = new ArrayList<>();
@@ -94,11 +100,19 @@ public class RetroService {
     public int detectSystem(UUID legalEntityId, UUID employmentId) {
         int n = 0;
         for (Detection d : scan(legalEntityId, employmentId)) {
-            if (store.record(d).isPresent()) {
+            if (record(d).isPresent()) {
                 n++;
             }
         }
         return n;
+    }
+
+    /**
+     * Records the detection unless payroll is no longer entitled for the origin run's legal entity (BR-SAAS-008): an
+     * ended or never bought module gets no new retro work, whatever event or scan found it.
+     */
+    private Optional<UUID> record(Detection d) {
+        return entitlement.isEnabled("module.pay", d.origin().legalEntityId()) ? store.record(d) : Optional.empty();
     }
 
     private List<Detection> scan(UUID le, UUID employment) {
@@ -116,7 +130,7 @@ public class RetroService {
                 continue;
             }
             for (Origin o : store.originsByTaxMonth(e, validFrom, validTo)) {
-                any |= store.record(new Detection(o, "PRIMARY_EMPLOYMENT", ref, Map.of("validFrom",
+                any |= record(new Detection(o, "PRIMARY_EMPLOYMENT", ref, Map.of("validFrom",
                         validFrom.toString()))).isPresent();
             }
         }
@@ -127,7 +141,7 @@ public class RetroService {
     public boolean interruptionChanged(UUID employment, LocalDate from, LocalDate to, String cause, String ref) {
         boolean any = false;
         for (Origin o : store.originsOverlapping(employment, from, to)) {
-            any |= store.record(new Detection(o, cause, ref, Map.of("from", from.toString()))).isPresent();
+            any |= record(new Detection(o, cause, ref, Map.of("from", from.toString()))).isPresent();
         }
         return any;
     }
@@ -142,7 +156,7 @@ public class RetroService {
                 detail.put("originalResultId", originalResultId.toString());
             }
             detail.put("items", items);
-            return store.record(new Detection(o, "ATTENDANCE", "att:" + targetResultId + ":" + originalPeriodStart,
+            return record(new Detection(o, "ATTENDANCE", "att:" + targetResultId + ":" + originalPeriodStart,
                     detail)).isPresent();
         }).orElse(false);
     }
@@ -151,7 +165,7 @@ public class RetroService {
     public int legalPackChanged(List<UUID> runIds, long packVersion, LocalDate from) {
         int n = 0;
         for (Origin o : store.originsOfRuns(runIds)) {
-            if (store.record(new Detection(o, "LEGAL_PACK", "pack:" + packVersion, Map.of("packVersion",
+            if (record(new Detection(o, "LEGAL_PACK", "pack:" + packVersion, Map.of("packVersion",
                     packVersion, "changedFrom", from.toString()))).isPresent()) {
                 n++;
             }
@@ -166,7 +180,7 @@ public class RetroService {
     public int legalOverrideChanged(List<UUID> runIds, int overrideVersion, LocalDate from) {
         int n = 0;
         for (Origin o : store.originsOfRuns(runIds)) {
-            if (store.record(new Detection(o, "LEGAL_PACK", "override:" + overrideVersion, Map.of("overrideVersion",
+            if (record(new Detection(o, "LEGAL_PACK", "override:" + overrideVersion, Map.of("overrideVersion",
                     overrideVersion, "changedFrom", from.toString()))).isPresent()) {
                 n++;
             }

@@ -31,6 +31,8 @@ import vn.yourhrm.people.internal.application.report.StatutoryReportService;
 import vn.yourhrm.people.internal.application.report.StatutoryReportService.GenerateRequest;
 import vn.yourhrm.people.internal.application.report.StatutoryReportService.Generation;
 import vn.yourhrm.people.internal.application.report.StatutoryReportService.ReportView;
+import vn.yourhrm.shared.auth.api.Entitled;
+import vn.yourhrm.shared.auth.api.EntitlementCheck;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -38,14 +40,17 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * labour change report and the monthly fluctuation notice, generation into the register (file versions in Core's
  * document service), submission with date / channel / reference, the authority's receipt, cancel, the 6-monthly PDF.
  */
+@Entitled("module.hr")
 @RestController
 @RequestMapping("/api/v1/people/statutory-reports")
 class StatutoryReportController {
 
     private final StatutoryReportService register;
     private final LabourReportService reports;
+    private final EntitlementCheck entitlement;
 
-    StatutoryReportController(StatutoryReportService register, LabourReportService reports) {
+    StatutoryReportController(StatutoryReportService register, LabourReportService reports, EntitlementCheck entitlement) {
+        this.entitlement = entitlement;
         this.register = register;
         this.reports = reports;
     }
@@ -102,6 +107,7 @@ class StatutoryReportController {
     @PostMapping
     @RequiresPermission(PeoplePermissions.STATUTORY_REPORT_EXECUTE)
     public ResponseEntity<Generation> generate(@Valid @RequestBody GenerateBody body) {
+        entitlement.requireChange("module.hr", body.legalEntityId());
         return ResponseEntity.status(201).body(register.generate(new GenerateRequest(body.legalEntityId(),
                 body.reportType(), body.year(), body.period(), body.month(), body.asOf(), body.notes())));
     }

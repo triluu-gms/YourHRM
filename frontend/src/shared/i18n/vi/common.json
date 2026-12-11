@@ -194,7 +194,11 @@
     "unknown-user": "Tài khoản của bạn chưa được liên kết với tenant này.",
     "user-inactive": "Tài khoản của bạn đang bị vô hiệu hóa.",
     "invalid-credentials": "Tên đăng nhập hoặc mật khẩu không đúng.",
-    "idp-unreachable": "Không kết nối được máy chủ xác thực."
+    "idp-unreachable": "Không kết nối được máy chủ xác thực.",
+    "feature-not-entitled": "Gói thuê bao của bạn chưa có tính năng này. Liên hệ quản trị viên để đăng ký thêm module.",
+    "feature-read-only": "Module này đã hết hạn trong gói thuê bao: dữ liệu vẫn xem được nhưng không thể thay đổi.",
+    "tenant-read-only": "Tài khoản tổ chức đang bị tạm ngưng (chỉ xem): không thể lưu thay đổi.",
+    "tenant-locked": "Tài khoản tổ chức đang bị khóa: chỉ Chủ sở hữu tenant được đăng nhập."
   },
   "login": {
     "title": "Đăng nhập YourHRM",

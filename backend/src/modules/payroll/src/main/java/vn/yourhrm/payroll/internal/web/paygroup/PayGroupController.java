@@ -25,6 +25,8 @@ import vn.yourhrm.payroll.internal.application.paygroup.PayGroupService.MethodCh
 import vn.yourhrm.payroll.internal.application.paygroup.PayGroupService.PayGroupView;
 import vn.yourhrm.payroll.internal.application.paygroup.PayGroupService.SaveResult;
 import vn.yourhrm.payroll.internal.domain.paygroup.PayGroupSpec;
+import vn.yourhrm.shared.auth.api.Entitled;
+import vn.yourhrm.shared.auth.api.EntitlementCheck;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -32,14 +34,17 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * {@code yyyy-MM-dd}; period ends are inclusive. Publishing a calendar emits {@code pay.PayCalendarPublished}, which
  * opens the attendance periods in T&amp;A with the standard-day method.
  */
+@Entitled(value = "module.pay", legalEntityOf = "pay.pay-group")
 @RestController
 @RequestMapping("/api/v1/payroll/pay-groups")
 class PayGroupController {
 
     private final PayGroupService groups;
     private final PayCalendarService calendars;
+    private final EntitlementCheck entitlement;
 
-    PayGroupController(PayGroupService groups, PayCalendarService calendars) {
+    PayGroupController(PayGroupService groups, PayCalendarService calendars, EntitlementCheck entitlement) {
+        this.entitlement = entitlement;
         this.groups = groups;
         this.calendars = calendars;
     }
@@ -81,6 +86,7 @@ class PayGroupController {
     @PostMapping
     @RequiresPermission(PayrollPermissions.PAYGROUP_UPDATE)
     public ResponseEntity<PayGroupView> create(@Valid @RequestBody PayGroupRequest req) {
+        entitlement.requireChange("module.pay", req.legalEntityId());
         PayGroupView v = groups.create(req.toInput());
         return ResponseEntity.created(URI.create("/api/v1/payroll/pay-groups/" + v.id())).body(v);
     }
@@ -89,6 +95,7 @@ class PayGroupController {
     @PutMapping("/{id}")
     @RequiresPermission(PayrollPermissions.PAYGROUP_UPDATE)
     public SaveResult update(@PathVariable UUID id, @Valid @RequestBody PayGroupRequest req) {
+        entitlement.requireChange("module.pay", req.legalEntityId());
         return groups.update(id, req.toInput(), req.status(), req.version());
     }
 

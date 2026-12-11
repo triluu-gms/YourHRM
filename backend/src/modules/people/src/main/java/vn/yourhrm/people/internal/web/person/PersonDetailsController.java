@@ -35,12 +35,14 @@ import vn.yourhrm.people.internal.application.person.PersonContactService.Contac
 import vn.yourhrm.people.internal.application.person.QualificationService;
 import vn.yourhrm.people.internal.application.person.QualificationService.QualificationData;
 import vn.yourhrm.people.internal.application.person.QualificationService.QualificationView;
+import vn.yourhrm.shared.auth.api.Baseline;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
  * Addresses, contacts, identity documents and qualification of a person (US-PPL-005/006/007/010). Reads need
  * {@code hr.employee.view}, writes {@code hr.person.update}, both in scope of one of the person's employments.
  */
+@Baseline("baseline.people.master")
 @RestController
 @RequestMapping("/api/v1/people/persons")
 class PersonDetailsController {

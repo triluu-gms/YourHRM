@@ -22,12 +22,14 @@ import vn.yourhrm.payroll.internal.application.pit.PitCertificateService.Certifi
 import vn.yourhrm.payroll.internal.application.pit.PitCertificateService.IssueRequest;
 import vn.yourhrm.payroll.internal.application.pit.PitCertificateService.SeriesRequest;
 import vn.yourhrm.payroll.internal.application.pit.PitCertificateService.SeriesView;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
  * PIT withholding certificates (US-PAY-082): number series per legal entity × symbol, issue (blocked on an invalid tax
  * code), cancel / replace, data XML, UNSIGNED PDF through Core's document service.
  */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll/pit")
 class PitCertificateController {
