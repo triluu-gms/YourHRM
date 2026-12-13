@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.attendance.api.AttendancePermissions;
+import vn.yourhrm.attendance.internal.application.AttachmentFiles;
 import vn.yourhrm.attendance.internal.application.timesheet.AttendanceCodeService;
 import vn.yourhrm.attendance.internal.application.timesheet.AttendanceCodeService.CodeInput;
 import vn.yourhrm.attendance.internal.application.timesheet.CorrectionService;
@@ -31,6 +32,7 @@ import vn.yourhrm.attendance.internal.application.timesheet.TimesheetQueries.Day
 import vn.yourhrm.attendance.internal.infra.timesheet.TimesheetStore.CodeRow;
 import vn.yourhrm.attendance.internal.infra.timesheet.TimesheetStore.CorrectionRow;
 import vn.yourhrm.attendance.internal.infra.timesheet.TimesheetStore.DayRow;
+import vn.yourhrm.core.api.Documents;
 import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.EntitlementCheck;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
@@ -153,5 +155,19 @@ class TimesheetController {
         return ResponseEntity.status(201).body(corrections.request(employmentId, new RequestInput(req.workDate(),
                 req.correctionType(), req.requestedIn(), req.requestedOut(), req.requestedCode(), req.reasonCode(),
                 req.reasonText(), req.attachmentDocumentIds())));
+    }
+
+    /** The supporting files a correction cites (BR-ATT-036), for HR and payroll. */
+    @GetMapping("/timesheet-corrections/{correctionId}/attachments")
+    @RequiresPermission(AttendancePermissions.TIMESHEET_VIEW)
+    public List<AttachmentFiles.FileView> attachments(@PathVariable UUID correctionId) {
+        return corrections.attachments(correctionId);
+    }
+
+    /** A short-lived link to one of them (audited). */
+    @PostMapping("/timesheet-corrections/{correctionId}/attachments/{documentId}/download-link")
+    @RequiresPermission(AttendancePermissions.TIMESHEET_VIEW)
+    public Documents.DownloadLink attachmentLink(@PathVariable UUID correctionId, @PathVariable UUID documentId) {
+        return corrections.attachmentLink(correctionId, documentId);
     }
 }
