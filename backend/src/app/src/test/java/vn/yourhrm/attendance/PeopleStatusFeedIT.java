@@ -26,6 +26,7 @@ import vn.yourhrm.attendance.api.AttendancePermissions;
 import vn.yourhrm.attendance.api.WorkSchedules;
 import vn.yourhrm.attendance.api.WorkSchedules.PlannedDay;
 import vn.yourhrm.attendance.internal.application.AttendanceLegalParameters;
+import vn.yourhrm.attendance.internal.application.leave.LeaveBalanceService;
 import vn.yourhrm.attendance.internal.application.schedule.AssignmentProjection;
 import vn.yourhrm.attendance.internal.infra.schedule.ScheduleAssignmentStore.LineVersion;
 import vn.yourhrm.people.api.ContractEvents;
@@ -49,7 +50,8 @@ import vn.yourhrm.support.TestLegalParameters;
  *       the employee's planned days (daily processing, leave-day count, OT day type);</li>
  *   <li>ATT-039: {@code people.ContractChanged} v2 SUSPENDED / RESUMED marks the suspended days SUSPENDED (code TH)
  *       instead of absent, re-processes them (CLOSED periods stay frozen, LOCKED ones get a retro request) and keeps
- *       them out of the leave accrual; days before the hire are NOT_EMPLOYED.</li>
+ *       them out of the leave accrual, recomputing the accrual already booked for past months (an ADJUST correction;
+ *       dated today when the month is in a CLOSED / LOCKED period); days before the hire are NOT_EMPLOYED.</li>
  * </ul>
  * Events are published in-process outside a transaction, as People's after-commit delivery does.
  */
@@ -72,6 +74,9 @@ class PeopleStatusFeedIT extends IntegrationTest {
 
     @Autowired
     WorkSchedules schedules;
+
+    @Autowired
+    LeaveBalanceService balances;
 
     record World(UUID tenant, TestUser admin, UUID le, Employee emp) {
         UUID e() {
@@ -382,5 +387,89 @@ class PeopleStatusFeedIT extends IntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.written").value(0));
         postJson(w.admin(), "/leave-balances/accrual", acc.formatted(w.le(), workedMonth))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.written").value(1));
+    }
+
+    /** What is booked for the month: its ACCRUE row plus the corrections of a later recompute. */
+    static BigDecimal booked(World w, YearMonth m) {
+        return ADMIN.queryForObject("""
+                select coalesce(sum(quantity), 0) from att.leave_balance_ledger
+                 where tenant_id = ? and employment_id = ? and accrual_month = ?
+                   and (txn_type = 'ACCRUE' or ref_type = 'ACCRUAL_RECALC')""", BigDecimal.class, w.tenant(), w.e(),
+                m.atDay(1));
+    }
+
+    @Test
+    void accrualAlreadyBookedIsRecomputedWhenASuspensionArrivesLate() throws Exception {
+        World w = world("att-q12-recalc");
+        YearMonth m3 = YearMonth.from(TODAY).minusMonths(1);
+        YearMonth m2 = m3.minusMonths(1);
+        YearMonth m1 = m2.minusMonths(1);
+        schedule(w, m1.atDay(1).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)));
+        postJson(w.admin(), "/leave-types/statutory", "{}").andExpect(status().isOk());
+        UUID annual = ADMIN.queryForObject("select id from att.leave_type where tenant_id = ? and code = 'ANNUAL'",
+                UUID.class, w.tenant());
+        postJson(w.admin(), "/leave-policies", """
+                {"leaveTypeId":"%s","code":"AN-ALL","accrualMethod":"MONTHLY","carryOverMaxDays":5,
+                 "carryOverExpiryMonths":3,"expiryAction":"FORFEIT","validFrom":"2020-01-01"}"""
+                .formatted(annual)).andExpect(status().isCreated());
+        String acc = "{\"legalEntityId\":\"%s\",\"month\":\"%s\"}";
+        for (YearMonth m : List.of(m1, m2, m3)) {
+            postJson(w.admin(), "/leave-balances/accrual", acc.formatted(w.le(), m))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.written").value(1));
+        }
+        BigDecimal a1 = booked(w, m1);
+        BigDecimal a2 = booked(w, m2);
+        BigDecimal a3 = booked(w, m3);
+        assertThat(a2).isPositive();
+        // the payroll of m2 is already locked (its month end is a day of a LOCKED period)
+        UUID locked = Ids.newId();
+        ADMIN.update("""
+                insert into att.attendance_period (tenant_id, id, legal_entity_id, pay_group_id, period_start,
+                       period_end, status, current_version, locked_version)
+                values (?, ?, ?, ?, ?, ?, 'LOCKED', 1, 1)""", w.tenant(), locked, w.le(), Ids.newId(), m2.atDay(1),
+                m2.atEndOfMonth());
+        ADMIN.update("update att.daily_timesheet set period_id = ? where tenant_id = ? and employment_id = ?"
+                + " and work_date between ? and ?", locked, w.tenant(), w.e(), m2.atDay(1), m2.atEndOfMonth());
+
+        // People reports late that the whole of m2 was a suspension [verify-legal: earns no annual leave]
+        UUID suspension = Ids.newId();
+        publish(w, suspension(w, ContractEvents.SUSPENDED, suspension, m2.atDay(1), m2.atDay(1), m2.atEndOfMonth()));
+
+        // the ledger is never rewritten: the ACCRUE rows stay, corrections are ADJUST rows with a reason
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from att.leave_balance_ledger where tenant_id = ? and employment_id = ?
+                   and txn_type = 'ACCRUE'""", Integer.class, w.tenant(), w.e())).isEqualTo(3);
+        assertThat(booked(w, m1)).isEqualByComparingTo(a1);
+        assertThat(booked(w, m2)).isEqualByComparingTo(BigDecimal.ZERO);
+        Map<String, Object> fix = ADMIN.queryForMap("""
+                select quantity, txn_date, reason, source from att.leave_balance_ledger
+                 where tenant_id = ? and employment_id = ? and txn_type = 'ADJUST' and ref_type = 'ACCRUAL_RECALC'
+                   and accrual_month = ?""", w.tenant(), w.e(), m2.atDay(1));
+        assertThat((BigDecimal) fix.get("quantity")).isEqualByComparingTo(a2.negate());
+        // m2 is in a LOCKED period: the correction is dated today (current period), never back in the locked one
+        assertThat(fix.get("txn_date").toString()).isEqualTo(TODAY.toString());
+        assertThat((String) fix.get("reason")).contains(m2.toString()).contains("[verify-legal]");
+        assertThat(fix).containsEntry("source", "SYSTEM");
+        if (m1.getYear() == m3.getYear()) {
+            // m3 is now the 2nd counted month of the year after m1, the step m2 had before (same leave year)
+            assertThat(booked(w, m3)).isEqualByComparingTo(a2);
+            // and its correction stays in m3 (no period there)
+            assertThat(ADMIN.queryForObject("""
+                    select txn_date from att.leave_balance_ledger where tenant_id = ? and employment_id = ?
+                       and ref_type = 'ACCRUAL_RECALC' and accrual_month = ?""", LocalDate.class, w.tenant(), w.e(),
+                    m3.atDay(1))).isEqualTo(m3.atEndOfMonth());
+        }
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from audit.audit_event where tenant_id = ? and action = 'ACCRUAL_RECOMPUTE'""",
+                Integer.class, w.tenant())).isPositive();
+
+        // idempotent: nothing more to correct for the same facts
+        assertThat(call(w, () -> balances.recomputeAccrual(w.e(), m1.atDay(1), null))).isZero();
+
+        // the suspension ends after one day: m2 earns leave again (ND145 half-month) and m3 returns to its step
+        publish(w, suspension(w, ContractEvents.RESUMED, suspension, m2.atDay(2), m2.atDay(1), m2.atDay(1)));
+        assertThat(booked(w, m2)).isEqualByComparingTo(a2);
+        assertThat(booked(w, m3)).isEqualByComparingTo(a3);
+        assertThat(booked(w, m1)).isEqualByComparingTo(a1);
     }
 }

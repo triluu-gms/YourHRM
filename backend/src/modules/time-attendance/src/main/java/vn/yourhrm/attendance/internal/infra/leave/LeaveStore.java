@@ -635,6 +635,39 @@ public class LeaveStore {
         return out;
     }
 
+    /**
+     * What is booked as the accrual of {@code month} (first day): its ACCRUE row plus the ADJUST rows that corrected it
+     * after a suspension change ({@code ref_type} ACCRUAL_RECALC, carrying the month in {@code accrual_month}).
+     */
+    public BigDecimal accrualBooked(UUID employmentId, UUID leaveTypeId, LocalDate month) {
+        return db.jdbc().sql("""
+                        select coalesce(sum(quantity), 0) from att.leave_balance_ledger
+                         where tenant_id = :t and employment_id = :e and leave_type_id = :lt and accrual_month = :m
+                           and (txn_type = 'ACCRUE' or (txn_type = 'ADJUST' and ref_type = 'ACCRUAL_RECALC'))""")
+                .param("t", tenant()).param("e", employmentId).param("lt", leaveTypeId).param("m", month)
+                .query(BigDecimal.class).single();
+    }
+
+    /** The last month with an ACCRUE row in the leave year (how far the accrual run got). */
+    public Optional<LocalDate> lastAccrualMonth(UUID employmentId, UUID leaveTypeId, int leaveYear) {
+        return Optional.ofNullable(db.jdbc().sql("""
+                        select max(accrual_month) from att.leave_balance_ledger
+                         where tenant_id = :t and employment_id = :e and leave_type_id = :lt and leave_year = :y
+                           and txn_type = 'ACCRUE'""")
+                .param("t", tenant()).param("e", employmentId).param("lt", leaveTypeId).param("y", leaveYear)
+                .query(LocalDate.class).single());
+    }
+
+    /** The sum of the accrual corrections (ADJUST, ACCRUAL_RECALC) of the leave year. */
+    public BigDecimal accrualRecalculated(UUID employmentId, UUID leaveTypeId, int leaveYear) {
+        return db.jdbc().sql("""
+                        select coalesce(sum(quantity), 0) from att.leave_balance_ledger
+                         where tenant_id = :t and employment_id = :e and leave_type_id = :lt and leave_year = :y
+                           and txn_type = 'ADJUST' and ref_type = 'ACCRUAL_RECALC'""")
+                .param("t", tenant()).param("e", employmentId).param("lt", leaveTypeId).param("y", leaveYear)
+                .query(BigDecimal.class).single();
+    }
+
     public BigDecimal balance(UUID employmentId, UUID leaveTypeId, int leaveYear) {
         return sums(employmentId, leaveTypeId, leaveYear).values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
     }
