@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -13,6 +14,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import vn.yourhrm.payroll.PayslipWorld.World;
 import vn.yourhrm.payroll.api.PayrollPermissions;
+import vn.yourhrm.payroll.internal.application.jobs.PayrollPeriodicJobs;
+import vn.yourhrm.payroll.internal.application.jobs.PayrollPeriodicJobs.JobRun;
+import vn.yourhrm.shared.common.tenancy.TenantContext;
 import vn.yourhrm.support.IntegrationTest;
 import vn.yourhrm.support.PeopleFixtures;
 import vn.yourhrm.support.TestFixtures.TestUser;
@@ -29,6 +33,9 @@ class PayslipPublishIT extends IntegrationTest {
 
     @Autowired
     ApplicationEventPublisher events;
+
+    @Autowired
+    PayrollPeriodicJobs periodic;
 
     static UUID slip(UUID run, UUID employment) {
         return ADMIN.queryForObject("""
@@ -94,5 +101,51 @@ class PayslipPublishIT extends IntegrationTest {
         // C&B without SELF: the ESS pages are not theirs
         mvc.perform(get(BASE + "/ess").param("employmentId", w.employment().toString()).with(as(w.pay())))
                 .andExpect(status().isForbidden());
+    }
+
+    /**
+     * The hourly publication job (BR-PAY-101, review X4) in a tenant context without a user, as the scheduler runs it:
+     * nothing due = no report; the due payslips are published once with a PAYSLIP_PUBLISH report; a second run
+     * publishes and reports nothing (idempotent).
+     */
+    @Test
+    void theScheduledJobPublishesOnceAndReports() throws Exception {
+        World w = PayslipWorld.world(mvc, events, ADMIN, FIX, "pay-slip-job", 2);
+        UUID run = PayslipWorld.approvedRun(mvc, ADMIN, w);
+        PayslipWorld.template(mvc, w.pay(), "PAY_PAYSLIP");
+        UUID a = slip(run, w.employment());
+
+        JobRun early = scheduled(w.tenant(), Instant.parse("2027-02-05T00:59:00Z"));
+        assertThat(early.id()).isNull();
+        assertThat(reports(w.tenant())).isZero();
+
+        JobRun due = scheduled(w.tenant(), Instant.parse("2027-02-05T01:00:00Z"));
+        assertThat(due.id()).isNotNull();
+        assertThat(due.outcome()).isEqualTo("OK");
+        assertThat(due.step().count()).isEqualTo(2);
+        assertThat(due.step().items().getFirst()).containsEntry("published", 2).containsEntry("needsPrint", 1);
+        assertThat(ADMIN.queryForObject("select status from pay.payslip where id = ?", String.class, a))
+                .isEqualTo("PUBLISHED");
+        assertThat(ADMIN.queryForObject("""
+                select trigger_type || ':' || outcome || ':' || run_on || ':' || (created_by is null)
+                  from pay.job_report where tenant_id = ? and job_code = 'PAYSLIP_PUBLISH'""", String.class,
+                w.tenant())).isEqualTo("SCHEDULED:OK:2027-02-05:true");
+
+        JobRun again = scheduled(w.tenant(), Instant.parse("2027-02-05T02:00:00Z"));
+        assertThat(again.id()).isNull();
+        assertThat(reports(w.tenant())).isOne();
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from core.notification where event_code = 'pay.PayslipPublished' and deep_link = ?""",
+                Integer.class, "/ess/payroll/payslips/" + a)).isOne();
+    }
+
+    JobRun scheduled(UUID tenant, Instant at) throws Exception {
+        return TenantContext.callWith(new TenantContext(tenant, null, "pay-payslip-job", null, null),
+                () -> periodic.publishPayslips(at));
+    }
+
+    static int reports(UUID tenant) {
+        return ADMIN.queryForObject("select count(*) from pay.job_report where tenant_id = ? and job_code = ?",
+                Integer.class, tenant, PayrollPeriodicJobs.PAYSLIP_PUBLISH);
     }
 }

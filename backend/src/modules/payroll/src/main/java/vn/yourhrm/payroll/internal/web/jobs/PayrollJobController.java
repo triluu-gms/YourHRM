@@ -15,7 +15,10 @@ import vn.yourhrm.payroll.internal.infra.jobs.PayJobStore.Report;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.common.time.BusinessClock;
 
-/** The payroll nightly job: its reports and a manual run (BR-PAY-084, BR-PAY-123; P21-01/P21-02). */
+/**
+ * The payroll jobs: the reports of the nightly job (BR-PAY-084, BR-PAY-123; P21-01/P21-02) and of the scheduled payslip
+ * publication and residency check ({@code ?job=PAYSLIP_PUBLISH|RESIDENCY_CHECK}), and a manual nightly run.
+ */
 @RestController
 @RequestMapping("/api/v1/payroll/jobs")
 class PayrollJobController {
@@ -30,8 +33,9 @@ class PayrollJobController {
 
     @GetMapping("/reports")
     @RequiresPermission(PayrollPermissions.JOB_VIEW)
-    public List<Report> reports(@RequestParam(required = false) Integer limit) {
-        return jobs.reports(limit);
+    public List<Report> reports(@RequestParam(required = false) String job,
+            @RequestParam(required = false) Integer limit) {
+        return jobs.reports(job, limit);
     }
 
     @GetMapping("/reports/{id}")

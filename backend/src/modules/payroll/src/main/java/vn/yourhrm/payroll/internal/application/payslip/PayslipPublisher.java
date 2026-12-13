@@ -74,7 +74,10 @@ public class PayslipPublisher implements PayslipJobs {
                 if (p.documentId() == null) {
                     payslips.render(p.id());
                 }
-                tx.executeWithoutResult(s -> store.published(p.id(), now));
+                Integer marked = tx.execute(s -> store.published(p.id(), now));
+                if (marked == null || marked == 0) {
+                    continue;   // published meanwhile by a concurrent run of the job: delivered by that run
+                }
                 published++;
                 Payslip current = tx.execute(s -> store.find(p.id(), false).orElseThrow());
                 PayslipDelivery.Outcome o = delivery.deliver(current, false);

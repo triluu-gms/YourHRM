@@ -138,8 +138,9 @@ public class PayslipStore {
                 .param("s", status).param("by", actor()).param("t", tenant()).param("id", id).update();
     }
 
-    public void published(UUID id, Instant at) {
-        db.jdbc().sql("""
+    /** Marks a PENDING payslip published; 0 when it no longer is (another run of the job got there first). */
+    public int published(UUID id, Instant at) {
+        return db.jdbc().sql("""
                         update pay.payslip set status = 'PUBLISHED', published_at = :at, updated_by = :by,
                                version = version + 1
                          where tenant_id = :t and id = :id and status = 'PENDING'""")
