@@ -30,7 +30,7 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
 @Service
 public class SystemRoleService implements SystemRoles {
 
-    public static final int TEMPLATE_VERSION = 2;
+    public static final int TEMPLATE_VERSION = 3; // 3: LINE_MANAGER gains att.leave_request.view_attachment (ATT-061)
 
     private static final Logger log = LoggerFactory.getLogger(SystemRoleService.class);
 

@@ -382,7 +382,22 @@ class LeaveIT extends IntegrationTest {
     @Test
     void theLineManagerOpensTheEvidenceOfALeaveRequestOfTheirUnit() throws Exception {
         World w = world("att-lv-lm");
+        // an existing tenant synced with template version 2 (before ATT-061): no view_attachment on its system roles
         TenantContext.callWith(new TenantContext(w.tenant(), null, null, "t", null), systemRoles::syncSystemRoles);
+        ADMIN.update("""
+                delete from core.role_permission rp using core.role r
+                 where r.tenant_id = rp.tenant_id and r.id = rp.role_id and r.tenant_id = ?
+                   and r.code in ('LINE_MANAGER', 'HR_ADMIN') and rp.permission_code = ?""",
+                w.tenant(), AttendancePermissions.LEAVE_REQUEST_VIEW_ATTACHMENT);
+        ADMIN.update("update core.role set template_version = 2 where tenant_id = ? and is_system", w.tenant());
+        assertThat(TenantContext.callWith(new TenantContext(w.tenant(), null, null, "t", null),
+                systemRoles::syncSystemRoles)).isPositive();
+        assertThat(ADMIN.queryForList("""
+                select r.code from core.role_permission rp join core.role r
+                    on r.tenant_id = rp.tenant_id and r.id = rp.role_id
+                 where r.tenant_id = ? and r.is_system and r.template_version = 3 and rp.permission_code = ?""",
+                String.class, w.tenant(), AttendancePermissions.LEAVE_REQUEST_VIEW_ATTACHMENT))
+                .contains("LINE_MANAGER", "HR_ADMIN");
         assertThat(ADMIN.queryForList("""
                 select rp.permission_code from core.role_permission rp join core.role r
                     on r.tenant_id = rp.tenant_id and r.id = rp.role_id
