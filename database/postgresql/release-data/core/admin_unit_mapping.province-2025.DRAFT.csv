@@ -1,0 +1,34 @@
+# title: Ánh xạ tỉnh cũ sang tỉnh mới từ 01/7/2025 (các mã cũ không còn dùng)
+# status: DRAFT [verify-legal] - chờ ký duyệt (X5/Q7), KHÔNG phát hành
+# source: NQ 202/2025/QH15; QĐ 19/2025/QĐ-TTg Phụ lục I; QĐ 124/2004/QĐ-TTg (mã số); NQ 15/2008/QH12 (63 tỉnh từ 01/8/2008)
+# note: Mã tỉnh mới dùng lại mã của một tỉnh cũ; một dòng cho mỗi mã (khóa chính = mã), tên cũ của mã dùng lại xem reference/province_63_to_34.DRAFT.csv
+old_code,new_code,effective_date,mapping_type,share_note,status,source
+02,08,2025-07-01,MERGE,Toàn bộ Tỉnh Hà Giang vào Tỉnh Tuyên Quang (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 1),DRAFT,NQ 202/2025/QH15 Điều 1
+06,19,2025-07-01,MERGE,Toàn bộ Tỉnh Bắc Kạn vào Tỉnh Thái Nguyên (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 3),DRAFT,NQ 202/2025/QH15 Điều 1
+10,15,2025-07-01,MERGE,Toàn bộ Tỉnh Lào Cai vào Tỉnh Lào Cai (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 2),DRAFT,NQ 202/2025/QH15 Điều 1
+17,25,2025-07-01,MERGE,Toàn bộ Tỉnh Hoà Bình vào Tỉnh Phú Thọ (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 4),DRAFT,NQ 202/2025/QH15 Điều 1
+26,25,2025-07-01,MERGE,Toàn bộ Tỉnh Vĩnh Phúc vào Tỉnh Phú Thọ (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 4),DRAFT,NQ 202/2025/QH15 Điều 1
+27,24,2025-07-01,MERGE,Toàn bộ Tỉnh Bắc Ninh vào Tỉnh Bắc Ninh (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 5),DRAFT,NQ 202/2025/QH15 Điều 1
+30,31,2025-07-01,MERGE,Toàn bộ Tỉnh Hải Dương vào Thành phố Hải Phòng (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 7),DRAFT,NQ 202/2025/QH15 Điều 1
+34,33,2025-07-01,MERGE,Toàn bộ Tỉnh Thái Bình vào Tỉnh Hưng Yên (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 6),DRAFT,NQ 202/2025/QH15 Điều 1
+35,37,2025-07-01,MERGE,Toàn bộ Tỉnh Hà Nam vào Tỉnh Ninh Bình (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 8),DRAFT,NQ 202/2025/QH15 Điều 1
+36,37,2025-07-01,MERGE,Toàn bộ Tỉnh Nam Định vào Tỉnh Ninh Bình (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 8),DRAFT,NQ 202/2025/QH15 Điều 1
+45,44,2025-07-01,MERGE,Toàn bộ Tỉnh Quảng Trị vào Tỉnh Quảng Trị (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 9),DRAFT,NQ 202/2025/QH15 Điều 1
+49,48,2025-07-01,MERGE,Toàn bộ Tỉnh Quảng Nam vào Thành phố Đà Nẵng (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 10),DRAFT,NQ 202/2025/QH15 Điều 1
+54,66,2025-07-01,MERGE,Toàn bộ Tỉnh Phú Yên vào Tỉnh Đắk Lắk (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 15),DRAFT,NQ 202/2025/QH15 Điều 1
+58,56,2025-07-01,MERGE,Toàn bộ Tỉnh Ninh Thuận vào Tỉnh Khánh Hòa (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 13),DRAFT,NQ 202/2025/QH15 Điều 1
+60,68,2025-07-01,MERGE,Toàn bộ Tỉnh Bình Thuận vào Tỉnh Lâm Đồng (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 14),DRAFT,NQ 202/2025/QH15 Điều 1
+62,51,2025-07-01,MERGE,Toàn bộ Tỉnh Kon Tum vào Tỉnh Quảng Ngãi (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 11),DRAFT,NQ 202/2025/QH15 Điều 1
+64,52,2025-07-01,MERGE,Toàn bộ Tỉnh Gia Lai vào Tỉnh Gia Lai (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 12),DRAFT,NQ 202/2025/QH15 Điều 1
+67,68,2025-07-01,MERGE,Toàn bộ Tỉnh Đắk Nông vào Tỉnh Lâm Đồng (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 14),DRAFT,NQ 202/2025/QH15 Điều 1
+70,75,2025-07-01,MERGE,Toàn bộ Tỉnh Bình Phước vào Tỉnh Đồng Nai (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 17),DRAFT,NQ 202/2025/QH15 Điều 1
+72,80,2025-07-01,MERGE,Toàn bộ Tỉnh Tây Ninh vào Tỉnh Tây Ninh (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 18),DRAFT,NQ 202/2025/QH15 Điều 1
+74,79,2025-07-01,MERGE,Toàn bộ Tỉnh Bình Dương vào Thành phố Hồ Chí Minh (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 16),DRAFT,NQ 202/2025/QH15 Điều 1
+77,79,2025-07-01,MERGE,Toàn bộ Tỉnh Bà Rịa - Vũng Tàu vào Thành phố Hồ Chí Minh (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 16),DRAFT,NQ 202/2025/QH15 Điều 1
+83,86,2025-07-01,MERGE,Toàn bộ Tỉnh Bến Tre vào Tỉnh Vĩnh Long (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 20),DRAFT,NQ 202/2025/QH15 Điều 1
+84,86,2025-07-01,MERGE,Toàn bộ Tỉnh Trà Vinh vào Tỉnh Vĩnh Long (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 20),DRAFT,NQ 202/2025/QH15 Điều 1
+87,82,2025-07-01,MERGE,Toàn bộ Tỉnh Đồng Tháp vào Tỉnh Đồng Tháp (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 21),DRAFT,NQ 202/2025/QH15 Điều 1
+89,91,2025-07-01,MERGE,Toàn bộ Tỉnh An Giang vào Tỉnh An Giang (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 23),DRAFT,NQ 202/2025/QH15 Điều 1
+93,92,2025-07-01,MERGE,Toàn bộ Tỉnh Hậu Giang vào Thành phố Cần Thơ (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 19),DRAFT,NQ 202/2025/QH15 Điều 1
+94,92,2025-07-01,MERGE,Toàn bộ Tỉnh Sóc Trăng vào Thành phố Cần Thơ (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 19),DRAFT,NQ 202/2025/QH15 Điều 1
+95,96,2025-07-01,MERGE,Toàn bộ Tỉnh Bạc Liêu vào Tỉnh Cà Mau (NQ 202/2025/QH15 Điều 1 khoản 1 điểm 22),DRAFT,NQ 202/2025/QH15 Điều 1
