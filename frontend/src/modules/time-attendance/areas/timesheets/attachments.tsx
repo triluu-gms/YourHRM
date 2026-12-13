@@ -6,10 +6,13 @@ import { formatNumber } from '@/shared/format';
 import { TIMESHEETS_NS } from './i18n';
 
 /**
- * Files attached to a correction request (BR-ATT-036). They live on the request's Core workflow instance, like the
- * files of Core's TaskActionDrawer (BR-CORE-054): the request is created first, then each file is uploaded to the
- * instance (`POST /core/workflow/instances/{id}/attachments`, where the tenant's size / type limits and the antivirus
- * scan apply) and the requester cites them in one comment, so the approver sees them on the request and in the trail.
+ * Files attached to a correction request (BR-ATT-036). Each file is stored twice, for two readers:
+ * - first as correction evidence of the employment (`POST /core/documents`, type `ATT_CORRECTION_EVIDENCE`), cited by
+ *   the request in `attachmentDocumentIds`, so they stay on the correction for HR and payroll;
+ * - then on the request's Core workflow instance, like the files of Core's TaskActionDrawer (BR-CORE-054): uploaded
+ *   once the request exists (`POST /core/workflow/instances/{id}/attachments`) and cited by the requester in one
+ *   comment, so the approver sees them on the request and in the trail.
+ * The tenant's size / type limits and the antivirus scan apply to both.
  */
 
 /** What Core's document service accepts by default (`DocumentService.DEFAULT_MEDIA_TYPES`); the server decides. */
@@ -19,7 +22,19 @@ export const MAX_ATTACHMENTS = 10;
 
 const WF = '/core/workflow/instances';
 
+/** Core's document type of correction evidence (`CorrectionDocuments.EVIDENCE`), owned by the employment. */
+export const CORRECTION_EVIDENCE_TYPE = 'ATT_CORRECTION_EVIDENCE';
+
 export const requestFilesApi = {
+  /** Uploads one file as correction evidence of `employmentId`. */
+  evidence: (employmentId: UUID, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('documentTypeCode', CORRECTION_EVIDENCE_TYPE);
+    form.append('ownerEntityId', employmentId);
+    form.append('title', file.name);
+    return http.post<{ id: UUID }>('/core/documents', form);
+  },
   upload: (instanceId: UUID, file: File) => {
     const form = new FormData();
     form.append('file', file);
@@ -34,6 +49,30 @@ export interface AttachOutcome {
   attached: number;
   /** File names that could not be uploaded (type, size or scan refused) or cited. */
   failed: string[];
+}
+
+export interface EvidenceOutcome {
+  /** Document ids the request cites in `attachmentDocumentIds`. */
+  ids: UUID[];
+  /** The files accepted (also attached to the workflow request afterwards). */
+  accepted: File[];
+  /** File names Core refused (type, size, content). */
+  failed: string[];
+}
+
+/** Uploads the files as correction evidence of the employment, before the request is created. Never throws. */
+export async function uploadCorrectionEvidence(employmentId: UUID | undefined, files: File[]): Promise<EvidenceOutcome> {
+  const out: EvidenceOutcome = { ids: [], accepted: [], failed: [] };
+  if (!employmentId) return { ...out, failed: files.map((f) => f.name) };
+  for (const f of files.slice(0, MAX_ATTACHMENTS)) {
+    try {
+      out.ids.push((await requestFilesApi.evidence(employmentId, f)).id);
+      out.accepted.push(f);
+    } catch {
+      out.failed.push(f.name);
+    }
+  }
+  return out;
 }
 
 /** Uploads the files to the request and cites the ones accepted in one comment. Never throws. */

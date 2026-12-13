@@ -297,19 +297,26 @@ describe('EmployeeTimesheetPage', () => {
     );
   }, 40_000);
 
-  it('attaches supporting files to the correction request in the workflow', async () => {
+  it('keeps supporting files on the correction and attaches them to the request in the workflow', async () => {
     const WF = '018f0000-0000-7000-8000-0000000000f1';
     let uploads = 0;
+    let evidence = 0;
     let cited: unknown;
+    let body: Record<string, unknown> | undefined;
     server.use(
       ...handlers(),
-      http.post(`${API}/attendance/employments/${EMP}/timesheet-corrections`, () =>
-        HttpResponse.json({ id: 'c1', status: 'PENDING', workflowInstanceId: WF }, { status: 201 }),
-      ),
       // the second file is refused by the document service (size / type / content check)
+      http.post(`${API}/core/documents`, () => {
+        evidence++;
+        return evidence === 2 ? problem(422, 'file-too-large') : HttpResponse.json({ id: `e${evidence}` }, { status: 201 });
+      }),
+      http.post(`${API}/attendance/employments/${EMP}/timesheet-corrections`, async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ id: 'c1', status: 'PENDING', workflowInstanceId: WF }, { status: 201 });
+      }),
       http.post(`${API}/core/workflow/instances/${WF}/attachments`, () => {
         uploads++;
-        return uploads === 2 ? problem(422, 'file-too-large') : HttpResponse.json({ id: `d${uploads}` }, { status: 201 });
+        return HttpResponse.json({ id: `d${uploads}` }, { status: 201 });
       }),
       http.post(`${API}/core/workflow/instances/${WF}/actions`, async ({ request }) => {
         cited = await request.json();
@@ -334,7 +341,10 @@ describe('EmployeeTimesheetPage', () => {
     await user.click(within(form).getByRole('button', { name: 'Request correction' }));
 
     await waitFor(() => expect(cited).toEqual({ action: 'COMMENT', comment: 'Forgot to punch out', attachmentIds: ['d1'] }));
-    expect(uploads).toBe(2);
+    // the accepted file is cited by the correction and attached to the workflow; the refused one nowhere
+    expect(body).toMatchObject({ attachmentDocumentIds: ['e1'] });
+    expect(evidence).toBe(2);
+    expect(uploads).toBe(1);
     expect(await screen.findByText(/these files could not be attached: scan-50mb.pdf/)).toBeInTheDocument();
   }, 40_000);
 

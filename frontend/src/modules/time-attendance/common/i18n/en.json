@@ -18,5 +18,13 @@
   },
   "payrollRunLink": "Open the payroll run",
   "importRow": "Row {row}",
-  "importFile": "File import"
+  "importFile": "File import",
+  "files": {
+    "none": "No attached files",
+    "open": "Open {name}",
+    "openShort": "Open",
+    "scanning": "Being virus-scanned",
+    "title": "Attached files",
+    "openLeaveRequest": "Open the leave request"
+  }
 }

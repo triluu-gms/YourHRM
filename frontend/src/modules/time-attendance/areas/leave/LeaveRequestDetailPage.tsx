@@ -14,6 +14,7 @@ import { useEarlyReturn, useLeaveRequest, useLeaveTypes, useSiClaim, useUpdateSi
 import { EmploymentRef, formatQty, fromIso, LeaveTypeName, LegalEntityName, NS, RequestStatusTag, toIso, useEnumLabel } from './components';
 import { leaveDateRange } from './LeaveRequestsPage';
 import { SiClaimFields, siFormToInput } from './NewLeaveRequestDrawer';
+import { LeaveRequestFiles } from './LeaveRequestFiles';
 
 /** One leave request: facts, withdraw (pending), maternity early return (approved) and the SI claim data (P3). */
 export function LeaveRequestDetailPage({ requestId }: { requestId: UUID }) {
@@ -81,7 +82,10 @@ export function LeaveRequestDetailPage({ requestId }: { requestId: UUID }) {
             { label: t('field.parts'), value: r.requestUnit === 'HOUR' ? '' : <Parts r={r} />, hideEmpty: true },
             { label: tc('field.reason'), value: r.reason },
             { label: t('field.actualReturnDate'), value: formatDate(r.actualReturnDate), hideEmpty: true },
-            { label: t('field.attachments'), value: r.attachmentDocumentIds?.length ? r.attachmentDocumentIds.join(', ') : '' },
+            {
+              label: t('field.attachments'),
+              value: r.attachmentDocumentIds?.length ? <LeaveRequestFiles requestId={r.id} documentIds={r.attachmentDocumentIds} /> : '',
+            },
             { label: tc('field.createdAt'), value: formatDateTime(r.createdAt) },
             { label: t('field.decidedAt'), value: formatDateTime(r.decidedAt), hideEmpty: true },
             { label: t('field.cancelledAt'), value: formatDateTime(r.cancelledAt), hideEmpty: true },
