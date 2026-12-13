@@ -339,6 +339,12 @@ export interface SimulationView {
   };
 }
 
+/** The payroll register and variance report of a run as Excel (US-PAY-035, BR-PAY-075). */
+export const registerApi = {
+  registerPath: (id: UUID) => `${R}/${id}/register/xlsx`,
+  variancePath: (id: UUID) => `${R}/${id}/variance/xlsx`,
+};
+
 export const simulationApi = {
   run: (body: SimulationRequest) => http.post<SimulationView>('/payroll/simulations', body),
 };

@@ -14,6 +14,7 @@ import { useDeleteRun, useRun, useRunActions } from './queries';
 import { PaidModal, PopulationDrawer, ReasonModal } from './forms';
 import { RunStatusTag, RunTypeLabel, TotalsCards } from './components';
 import { AttendanceTab, AuditTab, ChangesTab, EmployeesTab, ExceptionsTab, ReproduceButton, UnlocksTab } from './RunTabs';
+import { RunExports } from './RunExports';
 import { RUNS_NS } from './i18n';
 
 type Dialog = 'cancel' | 'unlock' | 'release' | 'paid' | 'population' | null;
@@ -109,6 +110,8 @@ export function RunDetailPage({ runId }: { runId: UUID }) {
       </ConfirmButton>
     ) : null,
     hasResults ? <ReproduceButton key="repro" runId={run.id} /> : null,
+    // US-PAY-035: only for a caller who sees the amounts (masked totals are null)
+    hasResults && !busy && run.totals?.gross != null ? <RunExports key="export" run={run} /> : null,
     canUpdate && neverApproved && ['DRAFT', 'CALCULATED', 'REJECTED'].includes(run.status) && !busy ? (
       <Button key="cancel" danger onClick={() => setDialog('cancel')}>
         {tr('action.cancel')}
