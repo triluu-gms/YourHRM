@@ -28,6 +28,8 @@ public class AttendanceNotifications implements NotificationTemplateCatalogue, S
     public static final String OT_YEAR_CAP = "att.OvertimeYearCapThreshold";
     /** To the employee: a manager / HR planned overtime for them and waits for their consent in ESS (BR-ATT-040). */
     public static final String OT_CONSENT_REQUESTED = "att.OvertimeConsentRequested";
+    /** To the user who planned the overtime: the employee declined it in ESS and the draft is cancelled (BR-ATT-040). */
+    public static final String OT_CONSENT_DECLINED = "att.OvertimeConsentDeclined";
     /** To the employee: an HR manual schedule assignment changes their schedule from a date (P1 "phân ca"). */
     public static final String SCHEDULE_CHANGED = "att.ScheduleChanged";
     /** To the employee: carried leave days expire soon (default 30 days before). */
@@ -87,6 +89,13 @@ public class AttendanceNotifications implements NotificationTemplateCatalogue, S
                 "Overtime on {{workDate}} waits for your consent",
                 "Your manager planned overtime for you on {{workDate}}. Overtime needs your consent: please confirm "
                         + "or decline it in My overtime.");
+        add(out, OT_CONSENT_DECLINED, List.of(WORK_DATE),
+                "Nhân viên từ chối làm thêm giờ ngày {{workDate}}",
+                "Nhân viên đã từ chối đề nghị làm thêm giờ ngày {{workDate}} mà bạn lên kế hoạch; đề nghị đã bị hủy. "
+                        + "Xem đề nghị và lý do từ chối trong mục Làm thêm giờ.",
+                "Overtime on {{workDate}} declined by the employee",
+                "The employee declined the overtime on {{workDate}} you planned; the request is cancelled. See the "
+                        + "request and the reason in Overtime.");
         add(out, SCHEDULE_CHANGED, List.of(FROM_DATE),
                 "Lịch làm việc của bạn thay đổi từ {{fromDate}}",
                 "Lịch làm việc của bạn đã được cập nhật, có hiệu lực từ ngày {{fromDate}}. Xem lịch làm việc mới "
