@@ -12,6 +12,8 @@
     "finishedAt": "Finished at",
     "open": "Open",
     "limit": "Reports",
+    "job": "Job",
+    "emptyOther": "No report yet for this job. It only writes a report when it had something to do.",
     "empty": "No run yet. The job runs at 02:30 every night when enabled, or click \"Run now\"."
   },
   "detail": {
@@ -35,6 +37,11 @@
   "trigger": {
     "SCHEDULED": "Scheduled",
     "MANUAL": "Manual"
+  },
+  "jobCode": {
+    "NIGHTLY": "Nightly (hold reconciliation, archive, retention)",
+    "PAYSLIP_PUBLISH": "Payslip publication (hourly)",
+    "RESIDENCY_CHECK": "183-day residency check (monthly)"
   },
   "step": {
     "HOLD_RECONCILIATION": {
