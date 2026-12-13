@@ -55,6 +55,19 @@ tasks.register<JavaExec>("dbMigrate") {
     systemProperty("yhrm.migration.baselineExisting", providers.gradleProperty("baselineExisting").isPresent.toString())
 }
 
+// Checks that YHRM_DB_URL has every migration of this build, as the application role (US-TECH-027/028; the same
+// comparison the application makes at start-up, vn.yourhrm.migration.SchemaVersionGuard). Exit 1 = behind.
+tasks.register<JavaExec>("dbCheck") {
+    description = "Fails when the database (YHRM_DB_URL, default: local docker stack) lacks migrations of this build."
+    group = "database"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "vn.yourhrm.migration.SchemaVersionCheckMain"
+    fun env(name: String, dflt: String) = providers.environmentVariable(name).getOrElse(dflt)
+    systemProperty("yhrm.db.url", env("YHRM_DB_URL", "jdbc:postgresql://localhost:5432/yhrm"))
+    systemProperty("yhrm.db.app.user", env("YHRM_DB_USER", "yhrm_app_core"))
+    systemProperty("yhrm.db.app.password", env("YHRM_DB_PASSWORD", "yhrm_dev"))
+}
+
 dependencies {
     implementation(project(":shared:common"))
     implementation(project(":shared:auth"))

@@ -49,6 +49,11 @@ management:
         enabled: true
 
 yhrm:
+  # US-TECH-028: at start-up compare the migrations shipped in this build (db/migration/**) with the database
+  # (sys.schema_migrations_applied()). fail = refuse to start on a database that is behind (run the migration job
+  # first); warn = log and start; off = skip.
+  schema-check:
+    mode: ${YHRM_SCHEMA_CHECK_MODE:fail}
   permissions:
     # auto: upsert core.permission when the DB role allows it, otherwise log the SQL for the release job
     # verify: only compare and log; off: skip
