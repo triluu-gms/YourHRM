@@ -31,7 +31,8 @@ task `generateDbMigrations`). The runner is `vn.yourhrm.migration.SchemaMigrator
   - Never rename a column and never `ALTER COLUMN TYPE` on a large table.
   - Add constraints `NOT VALID`, then `VALIDATE`.
   - Make `NOT NULL` a validated `CHECK`.
-  - Start every file with `SET lock_timeout = '3s';`.
+  - Start every file with `SET lock_timeout = '3s';` and a `SET statement_timeout = '…';` (squawk rule
+    `require-statement-timeout`).
 - **Concurrent index builds:** `CREATE INDEX CONCURRENTLY` cannot run inside a transaction, so it
   needs its own file with the matching `.sql.conf` (`executeInTransaction=false`).
 - **Classify new columns:** every new column gets `COMMENT ON COLUMN … IS 'pii:Px …'` in the same file.
@@ -59,6 +60,17 @@ development values.
 as `1` (baseline), then applies the newer migrations. Use it only on a database that was loaded
 from the **frozen** baseline. A database loaded from an older `ddl/` must first be compared with a
 fresh one (catalog diff) or recreated.
+
+## Checks (US-TECH-027/028)
+
+- **CI** (`.github/workflows/ci.yml`): squawk (rules in `/.squawk.toml`) and the naming/ordering rules run on every
+  migration file a change adds (`scripts/ci/lint-new-migrations.sh <base>`); a changed merged migration fails. The
+  upgrade test loads `ddl/000–007` by psql (infra/docker initdb), runs `./gradlew :app:dbMigrate -PbaselineExisting`,
+  a second (no-op) run and `./gradlew :app:dbCheck`.
+- **Start-up:** the application compares the migrations it ships with `sys.schema_migrations_applied()`
+  (`bootstrap/V202612221000`) and refuses to start on a database that is behind (`yhrm.schema-check.mode`: `fail`
+  default, `warn` in the dev profile, `off`). `./gradlew :app:dbCheck` runs the same check from the command line
+  (exit 1 = behind), e.g. as a pre-rollout step.
 
 Integration tests (`PostgresTestDatabase`) build their database with the same runner, so every
 build applies the baseline and all migrations from scratch. `SchemaMigrationIT` also upgrades a
