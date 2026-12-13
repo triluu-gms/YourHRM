@@ -30,6 +30,7 @@ import vn.yourhrm.payroll.internal.infra.jobs.PayJobStore;
 import vn.yourhrm.payroll.internal.infra.jobs.PayJobStore.Expired;
 import vn.yourhrm.payroll.internal.infra.jobs.PayJobStore.Report;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
+import vn.yourhrm.shared.auth.api.EntitlementCheck;
 import vn.yourhrm.shared.auth.api.AuthorizationTarget;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
@@ -48,6 +49,10 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
  * deleted here: disposal belongs to the SaaS retention scheduler (legal holds, DSR, archive manifest).</li>
  * </ol>
  * Each run writes one {@code pay.job_report}; a report with incidents notifies the holders of {@code pay.job.view}.
+ *
+ * <p>These steps keep existing data consistent and retained, so they run whatever the subscription says (an ended
+ * module's data stays read-only, not unattended). The pay-calendar reminders create new work: only where payroll is
+ * entitled (BR-SAAS-008).
  */
 @Service
 public class PayrollNightlyJob {
@@ -79,9 +84,12 @@ public class PayrollNightlyJob {
     private final PayrollJobSupport tenants;
     private final JsonMapper json;
 
+    private final EntitlementCheck entitlement;
+
     PayrollNightlyJob(PayJobStore store, HoldReconciliation holds, PayrollRetentionService retention,
             PayCalendarReminderService reminders, ObjectProvider<Notifications> notifications,
-            AuthorizationService authz, JsonMapper json, PayrollJobSupport tenants) {
+            AuthorizationService authz, JsonMapper json, PayrollJobSupport tenants, EntitlementCheck entitlement) {
+        this.entitlement = entitlement;
         this.store = store;
         this.holds = holds;
         this.retention = retention;
@@ -115,8 +123,13 @@ public class PayrollNightlyJob {
 
     /** The pay-calendar approval reminders of every tenant (US-PAY-019), until the SaaS scheduler exists. */
     public void remindAllTenants(LocalDate today) {
-        tenants.forEach(ACTOR, tenant -> log.info("Payroll reminders of tenant {} on {}: {}", tenant, today,
-                reminders.runDaily(today)));
+        tenants.forEach(ACTOR, tenant -> {
+            if (!entitlement.isEnabled("module.pay", null)) {
+                log.info("Payroll reminders of tenant {} skipped: payroll is not entitled", tenant);
+                return;
+            }
+            log.info("Payroll reminders of tenant {} on {}: {}", tenant, today, reminders.runDaily(today));
+        });
     }
 
     public List<Report> reports(Integer limit) {

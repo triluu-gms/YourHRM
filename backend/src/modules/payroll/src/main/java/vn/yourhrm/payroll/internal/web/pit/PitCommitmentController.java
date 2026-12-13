@@ -19,12 +19,14 @@ import vn.yourhrm.payroll.internal.application.pit.PitCommitmentService.Commitme
 import vn.yourhrm.payroll.internal.application.pit.PitCommitmentService.CommitmentView;
 import vn.yourhrm.payroll.internal.application.pit.TaxCodeCheckService;
 import vn.yourhrm.payroll.internal.web.EssStepUp;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
  * 08/CK-TNCN commitments (US-PAY-076): submitted on ESS by the employee ({@code pay.pit.self}, SELF scope) or entered by
  * C&amp;B ({@code pay.pit.update}); the service decides which applies. Also the tax code check (US-PAY-074).
  */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll/pit")
 class PitCommitmentController {

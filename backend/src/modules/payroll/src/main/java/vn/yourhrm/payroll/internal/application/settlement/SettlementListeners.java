@@ -9,6 +9,7 @@ import vn.yourhrm.payroll.internal.application.settlement.FinalSettlementService
 import vn.yourhrm.people.api.SeparationEvents.EmployeeTerminated;
 import vn.yourhrm.people.api.SeparationEvents.TerminationCancelled;
 import vn.yourhrm.people.api.SeparationEvents.TerminationScheduled;
+import vn.yourhrm.shared.auth.api.EntitlementCheck;
 
 /**
  * People's separation stream opens and maintains the final settlement (US-PAY-087/088, ADR-0019
@@ -25,7 +26,11 @@ class SettlementListeners {
     private final FinalSettlementService settlements;
     private final SeveranceService severance;
 
-    SettlementListeners(Inbound inbound, FinalSettlementService settlements, SeveranceService severance) {
+    private final EntitlementCheck entitlement;
+
+    SettlementListeners(Inbound inbound, FinalSettlementService settlements, SeveranceService severance,
+            EntitlementCheck entitlement) {
+        this.entitlement = entitlement;
         this.inbound = inbound;
         this.settlements = settlements;
         this.severance = severance;
@@ -34,6 +39,9 @@ class SettlementListeners {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     void on(TerminationScheduled e) {
         inbound.receive(CONSUMER, e.tenantId(), e.eventType(), e, id -> {
+            if (!payrollEntitled(e.legalEntityId())) {
+                return false;
+            }
             settlements.fromPeople(new Separation(e.employmentId(), e.personId(), e.legalEntityId(), e.separationId(),
                     e.terminationDate() != null ? e.terminationDate() : e.effectiveDate(), e.lastWorkingDate(),
                     e.reasonCode(), e.separationType(), e.initiatedBy(), e.noticeShortfallDays()));
@@ -44,6 +52,9 @@ class SettlementListeners {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     void on(EmployeeTerminated e) {
         inbound.receive(CONSUMER, e.tenantId(), e.eventType(), e, id -> {
+            if (!payrollEntitled(e.legalEntityId())) {
+                return false;
+            }
             UUID settlementId = settlements.fromPeople(new Separation(e.employmentId(), e.personId(),
                     e.legalEntityId(), e.separationId(), e.terminationDate() != null ? e.terminationDate()
                             : e.effectiveDate(), e.lastWorkingDate(), e.legalGroundCode(), e.separationType(), null,
@@ -52,6 +63,14 @@ class SettlementListeners {
             severance.terminated(settlementId, e.severanceType(), e.severanceEligibility(), e.servicePeriods());
             return true;
         });
+    }
+
+    /**
+     * No settlement case is opened where payroll is not entitled for the legal entity (BR-SAAS-008): never bought, or
+     * ended (its data is read-only). A cancellation still reaches the cases that exist.
+     */
+    private boolean payrollEntitled(UUID legalEntityId) {
+        return entitlement.isEnabled("module.pay", legalEntityId);
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)

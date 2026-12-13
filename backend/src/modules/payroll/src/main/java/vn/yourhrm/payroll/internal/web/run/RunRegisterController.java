@@ -15,6 +15,7 @@ import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.application.run.RunRegisterService;
 import vn.yourhrm.payroll.internal.application.run.RunRegisterService.Register;
 import vn.yourhrm.payroll.internal.application.run.RunRegisterService.Variance;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -22,6 +23,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * picks and orders the component columns of the register; {@code thresholdPct} overrides the variance threshold of
  * the run exception setting; {@code lang=en} writes the Excel files in English.
  */
+@Entitled(value = "module.pay", legalEntityOf = "pay.run")
 @RestController
 @RequestMapping("/api/v1/payroll/runs/{id}")
 class RunRegisterController {

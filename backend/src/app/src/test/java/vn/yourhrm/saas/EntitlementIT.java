@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import vn.yourhrm.saas.internal.application.entitlement.EntitlementService;
 import vn.yourhrm.shared.common.id.Ids;
+import vn.yourhrm.shared.common.entitlement.Entitlements.Access;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 import vn.yourhrm.support.IntegrationTest;
 import vn.yourhrm.support.TestFixtures.TestUser;
@@ -100,6 +101,82 @@ class EntitlementIT extends IntegrationTest {
                 select count(*) from audit.audit_event
                  where tenant_id = ? and object_schema = 'saas' and object_type in ('entitlement', 'subscription')""",
                 Integer.class, tenant)).isEqualTo(5);
+    }
+
+    @Test
+    void anEndedModuleOrAddOnIsReadOnlyAndANeverBoughtOneIsNot() throws Exception {
+        String suffix = Ids.newId().toString().substring(24);
+        UUID tenant = FIX.tenant("ent-ro-" + suffix);
+        TestUser owner = FIX.owner(tenant);
+        UUID plan = Ids.newId();
+        ADMIN.update("insert into saas.plan (id, code, name_vi, name_en) values (?, ?, 'Gói IT', 'IT plan')",
+                plan, "ITRO-" + suffix);
+        UUID planVersion = Ids.newId();
+        ADMIN.update("""
+                insert into saas.plan_version (id, plan_id, plan_version, modules, valid_from)
+                values (?, ?, 1, '["core","hr","att","pay"]', date '2021-01-01')""", planVersion, plan);
+        UUID sub = Ids.newId();
+        ADMIN.update("""
+                insert into saas.subscription (tenant_id, id, plan_version_id, billing_cycle, start_date, status)
+                values (?, ?, ?, 'MONTHLY', date '2021-01-01', 'ACTIVE')""", tenant, sub, planVersion);
+        // module items replace the plan's list: hr runs, pay ended, att was never subscribed
+        item(tenant, sub, "core", "2021-01-01", null);
+        item(tenant, sub, "hr", "2021-01-01", null);
+        item(tenant, sub, "pay", "2021-01-01", "2021-06-30");
+        ADMIN.update("""
+                insert into saas.entitlement (tenant_id, id, feature_key, is_enabled, source, valid_from, valid_to)
+                values (?, ?, 'feature.pay.net_to_gross', true, 'ADDON', date '2021-01-01', date '2021-07-01')""",
+                tenant, Ids.newId());
+
+        TenantContext ctx = new TenantContext(tenant, owner.userId(), owner.identityId().toString(), "ent-it", null);
+        assertThat(TenantContext.callWith(ctx, () -> entitlements.access("module.hr", null))).isEqualTo(Access.ENABLED);
+        assertThat(TenantContext.callWith(ctx, () -> entitlements.access("module.pay", null)))
+                .isEqualTo(Access.READ_ONLY);
+        assertThat(TenantContext.callWith(ctx, () -> entitlements.access("feature.pay.net_to_gross", null)))
+                .isEqualTo(Access.READ_ONLY);
+        assertThat(TenantContext.callWith(ctx, () -> entitlements.access("module.att", null))).isEqualTo(Access.NONE);
+        assertThat(TenantContext.callWith(ctx, () -> entitlements.access("module.rec", null))).isEqualTo(Access.NONE);
+    }
+
+    @Test
+    void aModuleBoughtForOneLegalEntityIsCheckedForTheLegalEntityTheRequestNames() throws Exception {
+        String suffix = Ids.newId().toString().substring(24);
+        UUID tenant = FIX.tenant("ent-le-" + suffix);
+        TestUser owner = FIX.owner(tenant);
+        UUID plan = Ids.newId();
+        ADMIN.update("insert into saas.plan (id, code, name_vi, name_en) values (?, ?, 'Gói IT', 'IT plan')",
+                plan, "ITLE-" + suffix);
+        UUID planVersion = Ids.newId();
+        ADMIN.update("""
+                insert into saas.plan_version (id, plan_id, plan_version, modules, valid_from)
+                values (?, ?, 1, '["core","hr","att"]', date '2021-01-01')""", planVersion, plan);
+        ADMIN.update("""
+                insert into saas.subscription (tenant_id, id, plan_version_id, billing_cycle, start_date, status)
+                values (?, ?, ?, 'MONTHLY', date '2021-01-01', 'ACTIVE')""", tenant, Ids.newId(), planVersion);
+        UUID leA = Ids.newId();
+        UUID leB = Ids.newId();
+        entitlement(tenant, leA, "module.pay", true, null, "ADDON");      // payroll bought for A only
+        entitlement(tenant, leB, "module.att", false, null, "OVERRIDE");  // T&A switched off for B
+
+        TenantContext ctx = new TenantContext(tenant, owner.userId(), owner.identityId().toString(), "ent-it", null);
+        assertThat(TenantContext.callWith(ctx, () -> entitlements.access("module.pay", leA))).isEqualTo(Access.ENABLED);
+        assertThat(TenantContext.callWith(ctx, () -> entitlements.access("module.pay", leB))).isEqualTo(Access.NONE);
+        // a request that names no legal entity: on for at least one
+        assertThat(TenantContext.callWith(ctx, () -> entitlements.access("module.pay", null))).isEqualTo(Access.ENABLED);
+        assertThat(TenantContext.callWith(ctx, () -> entitlements.access("module.att", leA))).isEqualTo(Access.ENABLED);
+        // switched off for B: B's (absent) T&A data stays readable, changes are refused
+        assertThat(TenantContext.callWith(ctx, () -> entitlements.access("module.att", leB)))
+                .isEqualTo(Access.READ_ONLY);
+        assertThat(TenantContext.callWith(ctx, () -> entitlements.access("module.att", null))).isEqualTo(Access.ENABLED);
+        assertThat(TenantContext.callWith(ctx, () -> entitlements.access("module.rec", leA))).isEqualTo(Access.NONE);
+    }
+
+    static void item(UUID tenant, UUID sub, String code, String from, String to) {
+        ADMIN.update("""
+                insert into saas.subscription_item (tenant_id, id, subscription_id, item_code, quantity_basis, start_date,
+                                                    end_date)
+                values (?, ?, ?, ?, 'PEPM', cast(? as date), cast(? as date))""",
+                tenant, Ids.newId(), sub, code, from, to);
     }
 
     static void entitlement(UUID tenant, UUID le, String key, boolean enabled, String limit, String source) {

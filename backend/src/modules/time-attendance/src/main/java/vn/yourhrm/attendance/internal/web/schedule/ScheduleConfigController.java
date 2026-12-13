@@ -34,6 +34,9 @@ import vn.yourhrm.attendance.internal.application.schedule.ShiftService.BreakInp
 import vn.yourhrm.attendance.internal.application.schedule.ShiftService.ShiftInput;
 import vn.yourhrm.attendance.internal.application.schedule.ShiftService.ShiftResult;
 import vn.yourhrm.attendance.internal.application.schedule.ShiftService.ShiftView;
+import vn.yourhrm.shared.auth.api.Baseline;
+import vn.yourhrm.shared.auth.api.Entitled;
+import vn.yourhrm.shared.auth.api.EntitlementCheck;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -41,6 +44,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * 009/010). Times are local {@code HH:mm}; end dates are exclusive. Create / update responses carry the statutory
  * {@code warnings} ({@code [verify-legal]}).
  */
+@Entitled("module.att")
 @RestController
 @RequestMapping("/api/v1/attendance")
 class ScheduleConfigController {
@@ -48,8 +52,11 @@ class ScheduleConfigController {
     private final ShiftService shifts;
     private final SchedulePatternService patterns;
     private final ScheduleRuleService rules;
+    private final EntitlementCheck entitlement;
 
-    ScheduleConfigController(ShiftService shifts, SchedulePatternService patterns, ScheduleRuleService rules) {
+    ScheduleConfigController(ShiftService shifts, SchedulePatternService patterns, ScheduleRuleService rules,
+            EntitlementCheck entitlement) {
+        this.entitlement = entitlement;
         this.shifts = shifts;
         this.patterns = patterns;
         this.rules = rules;
@@ -109,12 +116,14 @@ class ScheduleConfigController {
 
     // ------------------------------------------------------------------------------------------- shifts
 
+    @Baseline("ATT-P-16: the work schedule read API is always on")
     @GetMapping("/shifts")
     @RequiresPermission(AttendancePermissions.SCHEDULE_CONFIG_VIEW)
     public List<ShiftView> listShifts() {
         return shifts.list();
     }
 
+    @Baseline("ATT-P-16: the work schedule read API is always on")
     @GetMapping("/shifts/{id}")
     @RequiresPermission(AttendancePermissions.SCHEDULE_CONFIG_VIEW)
     public ShiftView getShift(@PathVariable UUID id) {
@@ -136,12 +145,14 @@ class ScheduleConfigController {
 
     // ------------------------------------------------------------------------------------------- patterns
 
+    @Baseline("ATT-P-16: the work schedule read API is always on")
     @GetMapping("/schedule-patterns")
     @RequiresPermission(AttendancePermissions.SCHEDULE_CONFIG_VIEW)
     public List<PatternView> listPatterns() {
         return patterns.list();
     }
 
+    @Baseline("ATT-P-16: the work schedule read API is always on")
     @GetMapping("/schedule-patterns/{id}")
     @RequiresPermission(AttendancePermissions.SCHEDULE_CONFIG_VIEW)
     public PatternView getPattern(@PathVariable UUID id) {
@@ -164,12 +175,14 @@ class ScheduleConfigController {
 
     // ------------------------------------------------------------------------------------------- rules
 
+    @Baseline("ATT-P-16: the work schedule read API is always on")
     @GetMapping("/schedule-rules")
     @RequiresPermission(AttendancePermissions.SCHEDULE_CONFIG_VIEW)
     public List<RuleView> listRules() {
         return rules.list();
     }
 
+    @Baseline("ATT-P-16: the work schedule read API is always on")
     @GetMapping("/schedule-rules/{id}")
     @RequiresPermission(AttendancePermissions.SCHEDULE_CONFIG_VIEW)
     public RuleView getRule(@PathVariable UUID id) {
@@ -180,6 +193,7 @@ class ScheduleConfigController {
     @PostMapping("/schedule-rules")
     @RequiresPermission(AttendancePermissions.SCHEDULE_CONFIG_UPDATE)
     public ResponseEntity<RuleResult> createRule(@Valid @RequestBody RuleRequest req) {
+        entitlement.requireChange("module.att", req.legalEntityId());
         RuleResult r = rules.create(req.toInput());
         return ResponseEntity.created(URI.create("/api/v1/attendance/schedule-rules/" + r.rule().id())).body(r);
     }
@@ -187,6 +201,7 @@ class ScheduleConfigController {
     @PutMapping("/schedule-rules/{id}")
     @RequiresPermission(AttendancePermissions.SCHEDULE_CONFIG_UPDATE)
     public RuleResult updateRule(@PathVariable UUID id, @Valid @RequestBody RuleRequest req) {
+        entitlement.requireChange("module.att", req.legalEntityId());
         return rules.update(id, req.toInput(), req.status(), requireVersion(req.version()));
     }
 
@@ -195,6 +210,7 @@ class ScheduleConfigController {
     @RequiresPermission(AttendancePermissions.SCHEDULE_CONFIG_UPDATE)
     public RegenerateResult regenerate(@RequestBody(required = false) RegenerateRequest req,
             @RequestParam(required = false) UUID legalEntityId) {
+        entitlement.requireChange("module.att", req == null ? null : req.legalEntityId());
         UUID le = legalEntityId != null ? legalEntityId : req == null ? null : req.legalEntityId();
         return new RegenerateResult(rules.regenerateAll(le));
     }

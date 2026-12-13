@@ -14,12 +14,14 @@ import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.internal.application.family.DependantRegistrationReport;
 import vn.yourhrm.people.internal.application.family.DependantRegistrationReport.PdfResult;
 import vn.yourhrm.people.internal.application.family.DependantRegistrationReport.Report;
+import vn.yourhrm.shared.auth.api.Baseline;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
  * Dependant registration declaration / list per legal entity and period (US-PPL-030): on-screen (masked), Excel and
  * PDF (Core template). Restricted to the caller's data scope of the statutory-report permission.
  */
+@Baseline("baseline.people.master")
 @RestController
 @RequestMapping("/api/v1/people/reports/dependant-registrations")
 class DependantReportController {

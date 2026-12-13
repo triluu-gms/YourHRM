@@ -16,6 +16,8 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import vn.yourhrm.payroll.api.PayrollPermissions;
+import vn.yourhrm.shared.common.entitlement.Entitlements.Access;
+import vn.yourhrm.support.TestEntitlements;
 import vn.yourhrm.support.TestFixtures;
 import vn.yourhrm.support.TestFixtures.TestUser;
 
@@ -79,6 +81,14 @@ class RunRegisterIT extends PayoutTestBase {
             assertThat(lines).anyMatch(l -> l.contains("NGƯỜI LẬP BIỂU") && l.contains("NGƯỜI PHÊ DUYỆT"));
             assertThat(text(wb, 1)).contains("Theo pháp nhân", "Theo phòng ban", "Theo trung tâm chi phí");
         }
+
+        // an ended payroll subscription still answers the reports (read-only); never subscribed: refused
+        TestEntitlements.set(w.tenant(), "module.pay", w.le(), Access.READ_ONLY);
+        mvc.perform(get(run + "/register").with(as(w.pay()))).andExpect(status().isOk());
+        TestEntitlements.set(w.tenant(), "module.pay", w.le(), Access.NONE);
+        mvc.perform(get(run + "/variance").with(as(w.pay()))).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("feature-not-entitled"));
+        TestEntitlements.set(w.tenant(), "module.pay", w.le(), Access.ENABLED);
 
         // outside the scope: the run looks unknown
         mvc.perform(get(run + "/register").with(as(w.otherLe()))).andExpect(status().isNotFound());

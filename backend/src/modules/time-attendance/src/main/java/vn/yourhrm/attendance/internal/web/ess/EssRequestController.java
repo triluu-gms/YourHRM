@@ -26,6 +26,7 @@ import vn.yourhrm.attendance.internal.application.overtime.OvertimeService.Outco
 import vn.yourhrm.attendance.internal.application.overtime.OvertimeService.RequestView;
 import vn.yourhrm.attendance.internal.application.timesheet.CorrectionService.RequestInput;
 import vn.yourhrm.attendance.internal.infra.timesheet.TimesheetStore.CorrectionRow;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -33,6 +34,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * caller; {@code employmentId} only picks one of the caller's own concurrent employments.
  */
 @RestController
+@Entitled("module.att")
 @RequestMapping("/api/v1/attendance/me")
 class EssRequestController {
 

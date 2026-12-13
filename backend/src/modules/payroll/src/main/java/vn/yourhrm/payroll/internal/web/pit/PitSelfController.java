@@ -14,12 +14,14 @@ import vn.yourhrm.payroll.internal.application.pit.PitCertificateService.Certifi
 import vn.yourhrm.payroll.internal.application.pit.PitSelfService;
 import vn.yourhrm.payroll.internal.application.pit.PitSelfService.DependantDeductions;
 import vn.yourhrm.payroll.internal.application.pit.PitSelfService.IncomeSummary;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
  * The employee's own PIT pages on ESS (US-PAY-098): withholding certificates and their PDF, the annual income summary
  * and the dependant deductions applied. SELF scope on the employment; anyone else's is not found.
  */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll/pit/ess")
 @AllowedWhileSuspended(reason = "the employee's own PIT withholding certificate (US-SAAS-002 allow-list)")

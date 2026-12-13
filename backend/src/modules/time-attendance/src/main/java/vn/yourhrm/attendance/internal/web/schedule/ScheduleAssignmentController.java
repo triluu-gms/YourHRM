@@ -21,12 +21,14 @@ import vn.yourhrm.attendance.internal.application.schedule.ScheduleAssignmentSer
 import vn.yourhrm.attendance.internal.application.schedule.ScheduleAssignmentService.ScheduleAssignmentView;
 import vn.yourhrm.attendance.internal.application.schedule.ScheduleAssignmentService.Unscheduled;
 import vn.yourhrm.attendance.internal.domain.schedule.StandardDays;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
  * Schedule assignment per employment (BR-ATT-015/016, US-ATT-010/011/012): list, manual override, cancel,
  * regenerate, planned days, standard days, and the "no schedule" list of a legal entity.
  */
+@Entitled(value = "module.att", legalEntityOf = "hr.employment", recordParam = "employmentId")
 @RestController
 @RequestMapping("/api/v1/attendance")
 class ScheduleAssignmentController {

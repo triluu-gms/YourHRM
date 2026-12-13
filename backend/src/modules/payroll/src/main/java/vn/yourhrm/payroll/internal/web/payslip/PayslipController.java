@@ -22,6 +22,7 @@ import vn.yourhrm.payroll.internal.application.payslip.PayslipPublisher;
 import vn.yourhrm.payroll.internal.application.payslip.PayslipService;
 import vn.yourhrm.payroll.internal.application.payslip.PayslipService.IssueSummary;
 import vn.yourhrm.payroll.internal.application.payslip.PayslipService.PayslipView;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.common.time.BusinessClock;
 
@@ -29,6 +30,7 @@ import vn.yourhrm.shared.common.time.BusinessClock;
  * Payslips of approved runs for C&amp;B (US-PAY-093/094): list per run, content, PDF link, (re)issue and render the
  * missing PDFs, publish the due payslips. Scoped by the run's legal entity; anything else is not found.
  */
+@Entitled(value = "module.pay", legalEntityOf = "pay.run", recordParam = "runId")
 @RestController
 @RequestMapping("/api/v1/payroll/payslips")
 class PayslipController {

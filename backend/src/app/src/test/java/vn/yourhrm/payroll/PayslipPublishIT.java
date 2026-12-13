@@ -16,7 +16,9 @@ import vn.yourhrm.payroll.PayslipWorld.World;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.application.jobs.PayrollPeriodicJobs;
 import vn.yourhrm.payroll.internal.application.jobs.PayrollPeriodicJobs.JobRun;
+import vn.yourhrm.shared.common.entitlement.Entitlements.Access;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
+import vn.yourhrm.support.TestEntitlements;
 import vn.yourhrm.support.IntegrationTest;
 import vn.yourhrm.support.PeopleFixtures;
 import vn.yourhrm.support.TestFixtures.TestUser;
@@ -118,6 +120,13 @@ class PayslipPublishIT extends IntegrationTest {
         JobRun early = scheduled(w.tenant(), Instant.parse("2027-02-05T00:59:00Z"));
         assertThat(early.id()).isNull();
         assertThat(reports(w.tenant())).isZero();
+
+        // payroll of the legal entity ended (read-only): no new work, the payslips stay PENDING (BR-SAAS-010)
+        TestEntitlements.set(w.tenant(), "module.pay", w.le(), Access.READ_ONLY);
+        assertThat(scheduled(w.tenant(), Instant.parse("2027-02-05T01:00:00Z")).id()).isNull();
+        assertThat(ADMIN.queryForObject("select status from pay.payslip where id = ?", String.class, a))
+                .isEqualTo("PENDING");
+        TestEntitlements.set(w.tenant(), "module.pay", w.le(), Access.ENABLED);
 
         JobRun due = scheduled(w.tenant(), Instant.parse("2027-02-05T01:00:00Z"));
         assertThat(due.id()).isNotNull();

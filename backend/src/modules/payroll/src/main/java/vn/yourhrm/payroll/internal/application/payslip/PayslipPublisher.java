@@ -17,6 +17,7 @@ import vn.yourhrm.payroll.internal.infra.PayDb;
 import vn.yourhrm.payroll.internal.infra.payslip.PayslipStore;
 import vn.yourhrm.payroll.internal.infra.payslip.PayslipStore.Payslip;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
+import vn.yourhrm.shared.auth.api.EntitlementCheck;
 import vn.yourhrm.shared.common.error.ApiException;
 
 /**
@@ -37,9 +38,12 @@ public class PayslipPublisher implements PayslipJobs {
     private final PayslipDelivery delivery;
     private final AuthorizationService authz;
     private final TransactionTemplate tx;
+    private final EntitlementCheck entitlement;
 
     PayslipPublisher(PayslipStore store, PayslipService payslips, PayslipDelivery delivery,
-            AuthorizationService authz, @Qualifier(PayDb.TX) PlatformTransactionManager payTm) {
+            AuthorizationService authz, @Qualifier(PayDb.TX) PlatformTransactionManager payTm,
+            EntitlementCheck entitlement) {
+        this.entitlement = entitlement;
         this.store = store;
         this.payslips = payslips;
         this.delivery = delivery;
@@ -62,6 +66,10 @@ public class PayslipPublisher implements PayslipJobs {
         List<UUID> runs = tx.execute(s -> store.approvedRunsWithoutPayslips());
         int issuedRuns = 0;
         for (UUID run : runs) {
+            // no new work where payroll is not entitled today (ended or never subscribed, BR-SAAS-010)
+            if (!entitled(entitlement.legalEntityOf("pay.run", run).orElse(null))) {
+                continue;
+            }
             payslips.onApproved(run);
             issuedRuns++;
         }
@@ -70,6 +78,9 @@ public class PayslipPublisher implements PayslipJobs {
         int print = 0;
         int failures = 0;
         for (Payslip p : due) {
+            if (!entitled(p.legalEntityId())) {
+                continue;   // stays PENDING; published once payroll is entitled again
+            }
             try {
                 if (p.documentId() == null) {
                     payslips.render(p.id());
@@ -93,6 +104,10 @@ public class PayslipPublisher implements PayslipJobs {
             }
         }
         return new Summary(now, issuedRuns, published, print, failures);
+    }
+
+    private boolean entitled(UUID legalEntityId) {
+        return legalEntityId != null && entitlement.isEnabled("module.pay", legalEntityId);
     }
 
 }

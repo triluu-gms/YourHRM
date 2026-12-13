@@ -20,12 +20,14 @@ import vn.yourhrm.payroll.internal.application.bankfile.BankFileRenderer.Rendere
 import vn.yourhrm.payroll.internal.application.bankfile.BankFileTemplateService;
 import vn.yourhrm.payroll.internal.application.bankfile.BankFileTemplateService.TemplateInput;
 import vn.yourhrm.payroll.internal.application.bankfile.BankFileTemplateService.TemplateView;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
  * Bank file templates (US-PAY-099, BR-PAY-110): list (tenant and platform templates), create, add a version,
  * activate / deactivate and preview the file on sample data. Templates are tenant-wide configuration.
  */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll/bank-file-templates")
 class BankFileTemplateController {

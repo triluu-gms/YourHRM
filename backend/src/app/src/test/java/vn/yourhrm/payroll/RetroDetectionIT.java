@@ -16,9 +16,11 @@ import vn.yourhrm.attendance.api.RetroDeltaCreated;
 import vn.yourhrm.payroll.api.PayrollLegalPackJobs;
 import vn.yourhrm.people.api.EmploymentEvents.PrimaryEmploymentChanged;
 import vn.yourhrm.people.api.FamilyEvents.DependantChanged;
+import vn.yourhrm.shared.common.entitlement.Entitlements.Access;
 import vn.yourhrm.shared.common.id.Ids;
 import vn.yourhrm.shared.common.legal.LegalParameterPackPublished;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
+import vn.yourhrm.support.TestEntitlements;
 
 /**
  * Automatic retro detection (US-PAY-085, decision P14-02): after January is approved, a salary change from mid
@@ -37,6 +39,32 @@ class RetroDetectionIT extends RunWorldSupport {
         return "select string_agg(array_to_string(causes, '+') || ':' || status, ',' order by detected_at)"
                 + " from pay.retro_case where tenant_id = '" + w.tenant() + "' and employment_id = '" + employment
                 + "'";
+    }
+
+    @Test
+    void noRetroWorkIsCreatedWherePayrollEnded() throws Exception {
+        World w = world("pay-retro-ended", "20000000");
+        Emp a = w.emps().get(0);
+        closeAttendance(w, JAN1, 26, null);
+        approve(w, run(w, JAN1, "REGULAR"));
+        // BR-SAAS-008 / US-SAAS-007: payroll ended for the legal entity, its runs stay readable
+        TestEntitlements.set(w.tenant(), "module.pay", w.le(), Access.READ_ONLY);
+
+        salaryChange(w, a, LocalDate.of(2027, 1, 16), "22000000");
+        postJson(w.pay(), RETRO + "/detect", "{\"legalEntityId\":\"" + w.le() + "\"}")
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("feature-read-only"));
+        in(w.pay(), () -> events.publishEvent(new RetroDeltaCreated(w.tenant(), w.le(), a.employment(), Ids.newId(),
+                JAN1, Ids.newId(), Ids.newId(), Ids.newId(), 1, List.of(new RetroDeltaCreated.Item(JAN1,
+                        "WORKED_DAYS", "DAY", new BigDecimal("-2"), false)))));
+        TenantContext.callWith(new TenantContext(w.tenant(), null, null, "pack", null),
+                () -> jobs.onLegalPackPublished(new LegalParameterPackPublished(999, 998, Set.of("PIT.BRACKETS"),
+                        List.of(JAN1))));
+        assertThat(ADMIN.queryForObject(cases(w, a.employment()), String.class)).isNull();
+
+        // entitled again: the scan finds the salary change
+        TestEntitlements.set(w.tenant(), "module.pay", w.le(), Access.ENABLED);
+        postJson(w.pay(), RETRO + "/detect", "{\"legalEntityId\":\"" + w.le() + "\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.detected").value(1));
     }
 
     @Test

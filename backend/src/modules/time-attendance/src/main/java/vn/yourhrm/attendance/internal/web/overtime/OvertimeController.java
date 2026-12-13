@@ -24,12 +24,14 @@ import vn.yourhrm.attendance.internal.application.overtime.OvertimeService.Outco
 import vn.yourhrm.attendance.internal.application.overtime.OvertimeService.RegimeView;
 import vn.yourhrm.attendance.internal.application.overtime.OvertimeService.RequestView;
 import vn.yourhrm.attendance.internal.infra.overtime.OvertimeStore.ResultView;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
  * Pre-approved overtime (BR-ATT-040..046, 048, 049): requests (single or a manager's group request), the employee's
  * consent, submit with the legal checks, cancel; the paid results per category; cap usage and the annual regime.
  */
+@Entitled(value = "module.att", legalEntityOf = "hr.employment", recordParam = "employmentId")
 @RestController
 @RequestMapping("/api/v1/attendance")
 class OvertimeController {

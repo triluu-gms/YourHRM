@@ -20,6 +20,7 @@ import vn.yourhrm.payroll.internal.application.loan.LoanService.PauseRequest;
 import vn.yourhrm.payroll.internal.application.loan.LoanService.RepaymentRequest;
 import vn.yourhrm.payroll.internal.application.loan.LoanService.ResumeRequest;
 import vn.yourhrm.payroll.internal.application.loan.LoanService.WriteOffRequest;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -27,6 +28,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * repayments and writes off; the balance of an employment (IF-PAY-P-09) and the employee's own loans on ESS
  * (US-PAY-090, SELF scope).
  */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll")
 class LoanController {

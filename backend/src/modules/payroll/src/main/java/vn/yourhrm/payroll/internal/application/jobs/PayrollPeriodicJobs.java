@@ -15,6 +15,7 @@ import vn.yourhrm.payroll.api.PayrollResidencyJobs;
 import vn.yourhrm.payroll.api.PayslipJobs;
 import vn.yourhrm.payroll.internal.application.jobs.PayrollNightlyJob.Step;
 import vn.yourhrm.payroll.internal.infra.jobs.PayJobStore;
+import vn.yourhrm.shared.auth.api.EntitlementCheck;
 
 /**
  * The scheduled payroll jobs besides the nightly one (review 2026-12-07 X4), run per tenant by
@@ -29,6 +30,9 @@ import vn.yourhrm.payroll.internal.infra.jobs.PayJobStore;
  * previous tax year). Re-runnable; always reported. A flagged check (People's residency differs) is an incident for
  * C&amp;B to send or dismiss.</li>
  * </ul>
+ * Background work honours the subscription (BR-SAAS-010, like the nightly reminders): a tenant without
+ * {@code module.pay} today is skipped, and inside a tenant only the legal entities entitled today get new work
+ * (payslips of other legal entities stay PENDING, their residency is not checked).
  * The manual triggers stay where they were: {@code POST /payslips/publish-due} and
  * {@code POST /pit/residency-checks/run} (per legal entity).
  */
@@ -37,6 +41,7 @@ public class PayrollPeriodicJobs {
 
     public static final String PAYSLIP_PUBLISH = "PAYSLIP_PUBLISH";
     public static final String RESIDENCY_CHECK = "RESIDENCY_CHECK";
+    private static final String MODULE = "module.pay";
     private static final ZoneId VN = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final Logger log = LoggerFactory.getLogger(PayrollPeriodicJobs.class);
 
@@ -49,9 +54,11 @@ public class PayrollPeriodicJobs {
     private final PayrollResidencyJobs residency;
     private final PayrollJobSupport tenants;
     private final JsonMapper json;
+    private final EntitlementCheck entitlement;
 
     PayrollPeriodicJobs(PayJobStore store, PayslipJobs payslips, PayrollResidencyJobs residency,
-            PayrollJobSupport tenants, JsonMapper json) {
+            PayrollJobSupport tenants, JsonMapper json, EntitlementCheck entitlement) {
+        this.entitlement = entitlement;
         this.store = store;
         this.payslips = payslips;
         this.residency = residency;
@@ -64,6 +71,10 @@ public class PayrollPeriodicJobs {
     /** The hourly publication of every tenant. */
     public void publishPayslipsAllTenants(Instant now) {
         tenants.forEach("pay-payslip-job", tenant -> {
+            if (!entitlement.isEnabled(MODULE, null)) {
+                log.debug("Payslip publication of tenant {} skipped: payroll is not entitled", tenant);
+                return;
+            }
             JobRun r = publishPayslips(now);
             if (r.id() != null) {
                 log.info("Payslip publication of tenant {} at {}: {} ({})", tenant, now, r.outcome(), r.step());
@@ -103,6 +114,10 @@ public class PayrollPeriodicJobs {
     public void residencyCheckAllTenants(LocalDate today) {
         LocalDate asOf = asOf(today);
         tenants.forEach("pay-residency-job", tenant -> {
+            if (!entitlement.isEnabled(MODULE, null)) {
+                log.info("Residency check of tenant {} skipped: payroll is not entitled", tenant);
+                return;
+            }
             JobRun r = residencyCheck(today, asOf);
             log.info("Residency check of tenant {} as of {}: {} ({} flagged)", tenant, asOf, r.outcome(),
                     r.incidentCount());

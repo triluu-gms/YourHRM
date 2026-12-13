@@ -18,6 +18,7 @@ import vn.yourhrm.payroll.internal.application.pit.PitFinalisationService.Finali
 import vn.yourhrm.payroll.internal.application.pit.PitFinalisationService.LineView;
 import vn.yourhrm.payroll.internal.application.pit.PitQttService;
 import vn.yourhrm.payroll.internal.application.pit.PitQttService.ReturnView;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -25,6 +26,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * adjustments) and the 05/QTT-TNCN return with its annexes (US-PAY-081: indicators and 05/KK reconciliation, XML for
  * eTax, mark submitted; a calculation after export starts a supplementary finalisation).
  */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll/pit/finalisations")
 class PitFinalisationController {

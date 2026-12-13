@@ -27,6 +27,7 @@ import vn.yourhrm.people.internal.application.salary.SalaryService.SalaryListIte
 import vn.yourhrm.people.internal.application.salary.SalaryService.SalaryTerms;
 import vn.yourhrm.people.internal.application.salary.SalaryService.SalaryView;
 import vn.yourhrm.people.internal.web.assignment.AsKnown;
+import vn.yourhrm.shared.auth.api.Baseline;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.common.time.BusinessClock;
 
@@ -36,6 +37,7 @@ import vn.yourhrm.shared.common.time.BusinessClock;
  * update / delete endpoint (US-PPL-042): changes and corrections are change requests approved through
  * {@code hr.SALARY_CHANGE} and issued by a decision or contract appendix.
  */
+@Baseline("baseline.people.master")
 @RestController
 @RequestMapping("/api/v1/people")
 class SalaryController {

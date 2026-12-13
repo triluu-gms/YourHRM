@@ -334,6 +334,11 @@ public class LeaveBalanceService implements LeaveSettlements, LeaveBalances {
         return accrualRun(null, month);
     }
 
+    /** {@link #systemAccrual(YearMonth)} for one legal entity (the nightly job, where T&amp;A is entitled). */
+    public RunSummary systemAccrual(YearMonth month, UUID legalEntityId) {
+        return accrualRun(legalEntityId, month);
+    }
+
     private RunSummary accrualRun(UUID legalEntityId, YearMonth month) {
         if (month == null || month.isAfter(YearMonth.from(clock.today()))) {
             throw invalid("invalid-month", "Give a month that has started");
@@ -425,6 +430,11 @@ public class LeaveBalanceService implements LeaveSettlements, LeaveBalances {
         return yearEndRun(null, year);
     }
 
+    /** {@link #systemYearEnd(int)} for one legal entity (the nightly job, where T&amp;A is entitled). */
+    public RunSummary systemYearEnd(int year, UUID legalEntityId) {
+        return yearEndRun(legalEntityId, year);
+    }
+
     private RunSummary yearEndRun(UUID legalEntityId, int year) {
         LocalDate today = clock.today();
         int written = 0;
@@ -514,6 +524,11 @@ public class LeaveBalanceService implements LeaveSettlements, LeaveBalances {
     /** {@link #expireCarried} for the whole tenant without a permission check (nightly job only). */
     public RunSummary systemExpireCarried(LocalDate asOf) {
         return expiryRun(null, asOf);
+    }
+
+    /** {@link #systemExpireCarried(LocalDate)} for one legal entity (the nightly job, where T&amp;A is entitled). */
+    public RunSummary systemExpireCarried(LocalDate asOf, UUID legalEntityId) {
+        return expiryRun(legalEntityId, asOf);
     }
 
     private RunSummary expiryRun(UUID legalEntityId, LocalDate asOf) {
