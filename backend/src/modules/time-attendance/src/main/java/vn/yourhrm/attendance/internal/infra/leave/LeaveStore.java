@@ -822,6 +822,20 @@ public class LeaveStore {
                 .param("t", tenant()).param("e", employmentId).param("d", date).query(UUID.class).optional();
     }
 
+    /**
+     * Whether any timesheet day of the employment in {@code [from, to]} belongs to a CLOSED / LOCKED period. Unlike
+     * {@link #closedPeriodOf} it does not need a timesheet row on one exact date (a month can end on a rest day).
+     */
+    public boolean anyClosedPeriodIn(UUID employmentId, LocalDate from, LocalDate to) {
+        return Boolean.TRUE.equals(db.jdbc().sql("""
+                        select exists (select 1 from att.daily_timesheet d
+                          join att.attendance_period p on p.tenant_id = d.tenant_id and p.id = d.period_id
+                         where d.tenant_id = :t and d.employment_id = :e and d.work_date between :f and :to
+                           and p.status in ('CLOSED', 'LOCKED'))""")
+                .param("t", tenant()).param("e", employmentId).param("f", from).param("to", to)
+                .query(Boolean.class).single());
+    }
+
     public JobFlags jobFlags(UUID employmentId, LocalDate date) {
         return db.jdbc().sql("select is_minor, is_disabled, hazardous_job from att.protected_flags(:e, :d)")
                 .param("e", employmentId).param("d", date)

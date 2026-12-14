@@ -35,6 +35,7 @@ import vn.yourhrm.people.api.EmploymentEvents.EmployeeHired;
 import vn.yourhrm.people.api.PersonEvents.PersonalDataChanged;
 import vn.yourhrm.shared.common.id.Ids;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
+import vn.yourhrm.shared.common.time.BusinessClock;
 import vn.yourhrm.support.IntegrationTest;
 import vn.yourhrm.support.PeopleFixtures;
 import vn.yourhrm.support.PeopleFixtures.Employee;
@@ -68,6 +69,9 @@ class PeopleStatusFeedIT extends IntegrationTest {
 
     @Autowired
     ApplicationEventPublisher events;
+
+    @Autowired
+    BusinessClock clock;
 
     @Autowired
     AssignmentProjection projection;
@@ -421,15 +425,23 @@ class PeopleStatusFeedIT extends IntegrationTest {
         BigDecimal a2 = booked(w, m2);
         BigDecimal a3 = booked(w, m3);
         assertThat(a2).isPositive();
-        // the payroll of m2 is already locked (its month end is a day of a LOCKED period)
+        // the payroll of m2 is already locked: its days belong to a LOCKED period. The test database only has
+        // daily_timesheet partitions from last month on (the nightly job's window), so m2's partition is added here
+        // and its days are computed explicitly. m2 may end on a rest day, which the lock check must not depend on.
+        ADMIN.execute("call sys.create_range_partitions('att.daily_timesheet', 'month', date '" + m2.atDay(1)
+                + "', 1)");
+        postJson(w.admin(), "/timesheets/recompute", """
+                {"employmentIds":["%s"],"from":"%s","to":"%s"}""".formatted(w.e(), m2.atDay(1), m2.atEndOfMonth()))
+                .andExpect(status().isOk());
         UUID locked = Ids.newId();
         ADMIN.update("""
                 insert into att.attendance_period (tenant_id, id, legal_entity_id, pay_group_id, period_start,
                        period_end, status, current_version, locked_version)
                 values (?, ?, ?, ?, ?, ?, 'LOCKED', 1, 1)""", w.tenant(), locked, w.le(), Ids.newId(), m2.atDay(1),
                 m2.atEndOfMonth());
-        ADMIN.update("update att.daily_timesheet set period_id = ? where tenant_id = ? and employment_id = ?"
-                + " and work_date between ? and ?", locked, w.tenant(), w.e(), m2.atDay(1), m2.atEndOfMonth());
+        assertThat(ADMIN.update("update att.daily_timesheet set period_id = ? where tenant_id = ? and employment_id = ?"
+                + " and work_date between ? and ?", locked, w.tenant(), w.e(), m2.atDay(1), m2.atEndOfMonth()))
+                .isPositive();
 
         // People reports late that the whole of m2 was a suspension [verify-legal: earns no annual leave]
         UUID suspension = Ids.newId();
@@ -447,7 +459,7 @@ class PeopleStatusFeedIT extends IntegrationTest {
                    and accrual_month = ?""", w.tenant(), w.e(), m2.atDay(1));
         assertThat((BigDecimal) fix.get("quantity")).isEqualByComparingTo(a2.negate());
         // m2 is in a LOCKED period: the correction is dated today (current period), never back in the locked one
-        assertThat(fix.get("txn_date").toString()).isEqualTo(TODAY.toString());
+        assertThat(fix.get("txn_date").toString()).isEqualTo(clock.today().toString());
         assertThat((String) fix.get("reason")).contains(m2.toString()).contains("[verify-legal]");
         assertThat(fix).containsEntry("source", "SYSTEM");
         if (m1.getYear() == m3.getYear()) {

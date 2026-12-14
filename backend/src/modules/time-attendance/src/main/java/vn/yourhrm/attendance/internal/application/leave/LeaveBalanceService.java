@@ -504,8 +504,9 @@ public class LeaveBalanceService implements LeaveSettlements, LeaveBalances {
                 if (delta.signum() == 0) {
                     continue;
                 }
-                // never change a month of a CLOSED / LOCKED period in place: the correction goes to today
-                boolean frozen = store.closedPeriodOf(employmentId, d.ref()).isPresent();
+                // never change a month of a CLOSED / LOCKED period in place: the correction goes to today. Any
+                // timesheet day of the month counts (its last day may be a rest day without a timesheet row).
+                boolean frozen = store.anyClosedPeriodIn(employmentId, m.atDay(1), d.ref());
                 LocalDate date = frozen ? today : d.ref();
                 var where = punches.placement(employmentId, date).orElse(null);
                 String reason = "Accrual of " + m + " recomputed after a contract suspension change: "
