@@ -33,7 +33,8 @@ import vn.yourhrm.shared.common.masterdata.ReleaseCsv;
  * <p>Files of the directory itself (sub-directories are reference material and never loaded), named
  * {@code <dataset>.<part>.csv} with dataset one of {@link #DATASETS}; columns are the keys of the SaaS release template
  * ({@code MasterDataExcel}) plus {@code status} (DRAFT / APPROVED) and {@code source}, and for code values
- * {@code attr_<key>} columns that become the attributes. The official commune list is read from
+ * {@code attr_<key>} columns that become the attributes. Columns NOT NULL in the DDL are required here
+ * (e.g. {@code code_value.label_en}, {@code code_list.name_en}). The official commune list is read from
  * {@code gso_commune.<part>.xlsx|csv} by {@link GsoCommuneFile}; it has no status column, so it is APPROVED only when
  * its file name contains {@code .APPROVED.}.
  *
@@ -163,8 +164,8 @@ public final class MasterDataReleaseFiles {
         void add(String dataset, Map<String, String> r) {
             switch (dataset) {
                 case "country" -> countries.add(new Country(req(r, "code"), r.get("iso3"), req(r, "name_vi"),
-                        r.get("name_en"), r.get("nationality_vi"), r.get("nationality_en"), bool(r.get("active"))));
-                case "currency" -> currencies.add(new Currency(req(r, "code"), req(r, "name_vi"), r.get("name_en"),
+                        req(r, "name_en"), r.get("nationality_vi"), r.get("nationality_en"), bool(r.get("active"))));
+                case "currency" -> currencies.add(new Currency(req(r, "code"), req(r, "name_vi"), req(r, "name_en"),
                         Integer.parseInt(req(r, "minor_units"))));
                 case "admin_unit" -> adminUnits.add(new AdminUnit(req(r, "code"), upper(req(r, "level")),
                         req(r, "name_vi"), r.get("name_en"), r.get("parent_code"), date(req(r, "valid_from")),
@@ -177,7 +178,7 @@ public final class MasterDataReleaseFiles {
                 case "bank_branch" -> branches.add(new BankBranch(req(r, "bank_code"), req(r, "branch_code"),
                         req(r, "name_vi"), r.get("province_code"), bool(r.get("active"))));
                 case "code_list" -> codeLists.add(new CodeList(req(r, "list_code"), req(r, "name_vi"),
-                        r.get("name_en"), bool(r.get("is_tenant_extensible")), bool(r.get("is_statutory")),
+                        req(r, "name_en"), bool(r.get("is_tenant_extensible")), bool(r.get("is_statutory")),
                         req(r, "owner_module")));
                 case "code_value" -> {
                     Map<String, Object> attrs = new LinkedHashMap<>();
@@ -187,7 +188,7 @@ public final class MasterDataReleaseFiles {
                         }
                     });
                     codeValues.add(new CodeValue(req(r, "list_code"), req(r, "value_code"), req(r, "label_vi"),
-                            r.get("label_en"), Integer.parseInt(req(r, "sort_order")), attrs, bool(r.get("active")),
+                            req(r, "label_en"), Integer.parseInt(req(r, "sort_order")), attrs, bool(r.get("active")),
                             date(r.get("valid_from")), date(r.get("valid_to"))));
                 }
                 default -> throw new IllegalArgumentException("unknown dataset " + dataset);

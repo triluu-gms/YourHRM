@@ -36,6 +36,7 @@ Phạm vi: rà soát BRD Phase 1 ngày 07/12/2026, mục §2 X5, §3.1 CORE-080/
 - Chưa có cấp huyện cũ (705 đơn vị), xã cũ và ánh xạ xã cũ → xã mới.
 
 **4. Dân tộc**
+- `label_en` bắt buộc (NOT NULL trong DDL) nhưng chưa có nguồn tên tiếng Anh chính thức. Giá trị dự phòng là tên tiếng Việt bỏ dấu (ví dụ Tày → Tay), đã ghi trong cột `source` và cần kiểm tra lại `[verify]`.
 - `value_code` là mã 2 chữ số chính thức. Seed dev và test People đang dùng mã chữ (`KINH`, `TAY`), nên cần thống nhất trước khi nạp vào môi trường có dữ liệu thật.
 - Migration `core/V202612211100__platform_global_code_value.sql` cho `yhrm_platform` ghi các dòng toàn cục của `core.code_value`. Trước migration này, release job không ghi được danh mục.
 
@@ -98,7 +99,7 @@ Phạm vi: rà soát BRD Phase 1 ngày 07/12/2026, mục §2 X5, §3.1 CORE-080/
   - Đủ 63 tỉnh cũ đều được ánh xạ.
   - Mọi dòng là DRAFT và có nguồn.
   - Đọc được file xã theo định dạng GSO (dùng fixture).
-- `ReleaseDataPlatformLoadIT` (nạp với role `yhrm_platform` trong transaction rồi rollback) **chưa chạy được**: Testcontainers không khởi động được vì ổ đĩa của Docker host đầy (`no space left on device`).
+- `ReleaseDataPlatformLoadIT` đạt (3 test, nạp với role `yhrm_platform` trong transaction rồi rollback): pack ngày lễ, 54 dân tộc từ file release, và chặn dòng của tenant. `MasterDataIT` đạt (3 test).
 
 ## 4. Việc còn mở
 

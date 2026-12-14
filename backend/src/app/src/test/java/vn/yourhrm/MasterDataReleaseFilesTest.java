@@ -139,6 +139,9 @@ class MasterDataReleaseFilesTest {
             assertThat(v.labelVi()).isEqualTo("Kinh");
             assertThat(v.attributes()).containsEntry("gso_code", "01");
         });
+        // label_en is NOT NULL in core.code_value: documented fallback = the Vietnamese name without diacritics
+        assertThat(eth).allMatch(v -> v.labelEn() != null && v.labelEn().matches("^[A-Za-z .-]+$"));
+        assertThat(eth.get(1).labelEn()).isEqualTo("Tay");
         assertThat(eth.getLast().labelVi()).isEqualTo("Rơ-măm");
         assertThat(contents.codeLists()).singleElement()
                 .satisfies(l -> assertThat(l.statutory()).isTrue());
