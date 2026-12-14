@@ -113,6 +113,10 @@ class PayslipPublishIT extends IntegrationTest {
     @Test
     void theScheduledJobPublishesOnceAndReports() throws Exception {
         World w = PayslipWorld.world(mvc, events, ADMIN, FIX, "pay-slip-job", 2);
+        // employee A has an ESS user to notify; employee B has none, so B's payslip is flagged for printing
+        TestUser selfA = PPL.userWith(w.tenant(), "SELF", List.of(), PayrollPermissions.PAYSLIP_SELF,
+                PayrollPermissions.PAYSLIP_VIEW);
+        PPL.link(selfA, new PeopleFixtures.Employee(w.person(), w.employment(), null));
         UUID run = PayslipWorld.approvedRun(mvc, ADMIN, w);
         PayslipWorld.template(mvc, w.pay(), "PAY_PAYSLIP");
         UUID a = slip(run, w.employment());
