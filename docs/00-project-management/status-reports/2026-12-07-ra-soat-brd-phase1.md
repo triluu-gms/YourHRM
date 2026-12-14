@@ -218,12 +218,17 @@ Bốn nhánh rẽ từ `pay/pit` (893ad8e), **chưa merge, chưa push**. Thử g
 
 | Nhánh | Phạm vi | Commit | Test đã chạy |
 |---|---|---|---|
-| `dev1/pay-phase1-gaps` | PAY-101, PAY-065, PAY-075 (US-PAY-035), PAY-102/104 (ESS đăng nhập lại), bộ chọn job trên trang báo cáo job, kiểm tra `@Entitled` cho endpoint mới | 6 (gồm 1 merge `pay/pit`) | `:modules:payroll:test` 507/507, Architecture/Modularity, tsc, vitest payroll 113/113 |
-| `dev2/ta-phase1-gaps` | ATT-036, ATT-040, ATT-061, ATT-039 | 6 | Compile; vitest T&A + workflow 104/105 (test lỗi `ess.test.tsx` "Premature close" có sẵn trên `pay/pit`) |
-| `dev3/core-tech-gaps` | Xác minh Core/SaaS, CORE-002 FE, CI, kiểm version schema khi khởi động | 4 | `SchemaVersionCheckTest`, `FrozenBaselineTest`, Architecture/Modularity, vitest employer 21/21, squawk |
-| `dev4/master-legal-data` | Dữ liệu DRAFT: ngày lễ, tỉnh, dân tộc, ngân hàng; loader file xã/phường | 5 | `HolidayPackReleaseTest` 13/13, `LunarCalendarTest` 20/20, `MasterDataReleaseFilesTest` 8/8, Architecture/Modularity |
+| `dev1/pay-phase1-gaps` | PAY-101, PAY-065, PAY-075 (US-PAY-035), PAY-102/104 (ESS đăng nhập lại), bộ chọn job trên trang báo cáo job, kiểm tra `@Entitled` cho endpoint mới | 7 (gồm 1 merge `pay/pit`) | `:modules:payroll:test` 507/507, Architecture/Modularity, tsc, vitest payroll 113/113; IT: `RunRegisterIT` 2/2, `PayslipPublishIT` 2/2, `PayslipIT`/`PayslipEmailIT`/`PayslipPrintIT`/`PayslipPasswordIT`, `ResidencyCheckIT` 1/1, `PayrollRunIT` 5/5, `PayrollRetentionIT` 2/2 |
+| `dev2/ta-phase1-gaps` | ATT-036, ATT-040, ATT-061, ATT-039 | 7 | IT: `EssRequestsIT` 4/4, `LeaveIT` 8/8, `PeopleStatusFeedIT` 7/7; vitest T&A + workflow 104/105 (test lỗi `ess.test.tsx` "Premature close" có sẵn trên `pay/pit`) |
+| `dev3/core-tech-gaps` | Xác minh Core/SaaS, CORE-002 FE, CI, kiểm version schema khi khởi động | 4 | `SchemaVersionCheckTest`, `FrozenBaselineTest`, Architecture/Modularity, vitest employer 21/21, squawk; IT: `SchemaMigrationIT` 8/8, `SchemaVersionGuardIT` 4/4 |
+| `dev4/master-legal-data` | Dữ liệu DRAFT: ngày lễ, tỉnh, dân tộc, ngân hàng; loader file xã/phường | 6 | `HolidayPackReleaseTest` 13/13, `LunarCalendarTest` 20/20, `MasterDataReleaseFilesTest` 8/8, Architecture/Modularity; IT: `ReleaseDataPlatformLoadIT` 3/3, `MasterDataIT` 3/3, `HolidayCalendarIT` 6/6 |
 
-**Chưa kiểm:** toàn bộ test tích hợp (IT) của 4 nhánh, trong đó có `RunRegisterIT`, `PayslipPublishIT`, `ResidencyCheckIT`, `EssRequestsIT`, `LeaveIT`, `PeopleStatusFeedIT`, `SchemaVersionGuardIT`, `ReleaseDataPlatformLoadIT`. Lý do: ổ Docker `/data01` đầy 100%. Phải chạy IT trước khi merge.
+**Test tích hợp (IT):** đã chạy sau khi dọn Docker trên `/data01`. Lần đầu có 3 lỗi, đã sửa:
+- `PayslipPublishIT`: thiết lập test thiếu tài khoản ESS.
+- `ReleaseDataPlatformLoadIT`: thiếu `label_en` của dân tộc; tạm dùng tên bỏ dấu, ghi `[verify]`.
+- `PeopleStatusFeedIT`: test thiếu partition; code xét kỳ khóa chỉ theo ngày cuối tháng, nay xét mọi ngày trong tháng.
+
+Tất cả IT nêu trong bảng pass. Chưa chạy toàn bộ bộ IT của `:app:test` trên từng nhánh; nên chạy đủ sau mỗi lần merge.
 
 **Chặn go-live mới phát hiện**
 - `ObjectStorage`, quét virus và dịch vụ khóa (`DataKeys`, `SubjectKeys`) chỉ có bản dev. Trên production, upload tài liệu trả 503, import lỗi `key-service-unavailable`, People không mã hóa được dữ liệu P3.
