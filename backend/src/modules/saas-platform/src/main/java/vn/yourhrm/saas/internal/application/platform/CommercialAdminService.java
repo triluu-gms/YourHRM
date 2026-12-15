@@ -161,8 +161,10 @@ public class CommercialAdminService {
         PlanVersion pv = store.planVersion(req.planVersionId())
                 .orElseThrow(() -> ApiException.unprocessable("unknown-plan", "No active plan version "
                         + req.planVersionId()));
+        // D-dev1-01: a version off sale is not sold to new customers, but a tenant on it keeps it and renews it
+        boolean renewal = store.subscriptions(t.id(), true).stream().anyMatch(s -> pv.id().equals(s.planVersionId()));
         if (req.startDate().isBefore(pv.validFrom())
-                || (pv.validTo() != null && !req.startDate().isBefore(pv.validTo()))) {
+                || (!renewal && pv.validTo() != null && !req.startDate().isBefore(pv.validTo()))) {
             throw ApiException.unprocessable("plan-not-on-sale", "Plan " + pv.planCode() + " v" + pv.version()
                     + " is not on sale on " + req.startDate());
         }

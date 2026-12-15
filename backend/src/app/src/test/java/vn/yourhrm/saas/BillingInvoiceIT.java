@@ -130,4 +130,34 @@ class BillingInvoiceIT extends BillingTestBase {
         opGet(BIL + "/invoices?tenantId=" + tenant).andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
     }
+
+    /** D-dev1-02/06: a book without a VAT group drafts but never issues; add-ons bill catalogue metrics only. */
+    @Test
+    void aBookWithoutAVatGroupCannotIssueAndAddOnsNeedAKnownMetric() throws Exception {
+        String sfx = sfx();
+        UUID tenant = tenant(sfx, planVersion(sfx));
+        String cat = "/api/v1/platform/billing/catalogue/price-books";
+        String book = read(opPost(cat, """
+                {"code":"NOVAT-%s","name":"Chưa khai báo thuế","validFrom":"2020-01-01","isDefault":false}"""
+                .formatted(sfx)).andExpect(status().isCreated()).andExpect(jsonPath("$.book.vatCategory").doesNotExist()),
+                "$.book.id");
+        opPost(cat + "/" + book + "/entries", "{\"itemCode\":\"addon.fax_sent\",\"pricingModel\":\"PEPM\",\"unitPrice\":100}")
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("unknown-usage-metric"));
+        opPost(cat + "/" + book + "/entries", "{\"itemCode\":\"addon.active_accounts\",\"pricingModel\":\"PEPM\",\"unitPrice\":100}")
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("unknown-usage-metric"));
+        opPost(cat + "/" + book + "/entries", "{\"itemCode\":\"addon.sms_sent\",\"pricingModel\":\"PEPM\",\"unitPrice\":500}")
+                .andExpect(status().isOk());
+        opPost(cat + "/" + book + "/entries", "{\"itemCode\":\"core\",\"pricingModel\":\"FLAT\",\"unitPrice\":500000}")
+                .andExpect(status().isOk());
+        opPost(cat + "/" + book + "/publish", null).andExpect(status().isOk());
+        ADMIN.update("update saas.subscription set price_book_id = ?::uuid where tenant_id = ?", book, tenant);
+
+        YearMonth month = YearMonth.from(today()).minusMonths(1);
+        String id = read(opPost(BIL + "/tenants/" + tenant + "/invoices", "{\"day\":\"" + month.atDay(1) + "\"}")
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.invoice.status").value("DRAFT")), "$.invoice.id");
+        opPost(BIL + "/tenants/" + tenant + "/invoices/" + id + "/issue", null)
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("vat-category-missing"));
+        assertThat(ADMIN.queryForObject("select status from saas.invoice where id = ?::uuid", String.class, id))
+                .isEqualTo("DRAFT");
+    }
 }

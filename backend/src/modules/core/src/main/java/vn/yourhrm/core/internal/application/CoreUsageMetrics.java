@@ -13,7 +13,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import vn.yourhrm.saas.api.UsageMetricSource;
 
 /**
- * Core's usage metrics for SaaS metering (BR-SAAS-013; SPI declared by SaaS): ACTIVE_USER = user accounts in status
+ * Core's usage metrics for SaaS metering (BR-SAAS-013; SPI declared by SaaS): ACTIVE_ACCOUNTS = user accounts in status
  * ACTIVE that day, STORAGE_GB = bytes of every stored document version, in GB (2^30), 4 decimals. Each measurement
  * runs in its own read-only Core transaction under the bound tenant (RLS).
  */
@@ -26,7 +26,7 @@ class CoreUsageMetrics {
         return new UsageMetricSource() {
             @Override
             public String metric() {
-                return "ACTIVE_USER";
+                return "ACTIVE_ACCOUNTS";
             }
 
             @Override

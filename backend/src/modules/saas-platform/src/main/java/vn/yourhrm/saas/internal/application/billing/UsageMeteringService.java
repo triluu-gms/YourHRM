@@ -44,8 +44,11 @@ public class UsageMeteringService {
     private static final Logger log = LoggerFactory.getLogger(UsageMeteringService.class);
 
     /** Metrics whose month value is the last (and peak) daily value rather than the sum. */
-    public static final Set<String> GAUGES = Set.of("BILLABLE_PERSON", "ACTIVE_USER", "STORAGE_GB");
-    public static final List<String> METRICS = List.of("BILLABLE_PERSON", "ACTIVE_USER", "STORAGE_GB", "API_CALL",
+    public static final Set<String> GAUGES = Set.of("BILLABLE_PERSON", "ACTIVE_ACCOUNTS", "ACTIVE_USER", "STORAGE_GB");
+    /** Metrics an add-on price ({@code addon.<metric>}) may bill (D-dev1-06); ACTIVE_ACCOUNTS is reference only. */
+    public static final Set<String> BILLABLE_ADDON_METRICS = Set.of("STORAGE_GB", "API_CALL", "EMAIL_SENT", "SMS_SENT",
+            "ZNS_SENT", "ESIGN_TXN");
+    public static final List<String> METRICS = List.of("BILLABLE_PERSON", "ACTIVE_ACCOUNTS", "STORAGE_GB", "API_CALL",
             "EMAIL_SENT", "SMS_SENT", "ZNS_SENT", "ESIGN_TXN");
 
     public record MeteringReport(LocalDate day, int tenants, int rows, List<String> errors) {

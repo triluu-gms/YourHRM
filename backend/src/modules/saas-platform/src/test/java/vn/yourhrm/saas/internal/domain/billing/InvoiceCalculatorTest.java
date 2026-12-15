@@ -91,4 +91,46 @@ class InvoiceCalculatorTest {
         assertThat(r.lines()).isEmpty();
         assertThat(r.warnings()).singleElement().asString().contains("rec");
     }
+
+    @Test
+    void vatIsComputedOnceOnTheSubtotalNotLineByLine() {
+        // D-dev1-03: lines 3 x 333,333 (hr PEPM 20k with a contract price) at 8 %: per line 26,666.64 -> 26,667 x 3 =
+        // 80,001; on the subtotal 999,999 x 0.08 = 79,999.92 -> 80,000
+        Sub s = new Sub("PRO", JAN, null, 1, List.of(new Item("hr", "PEPM", JAN, null, d(333_333), 1),
+                new Item("att", "PEPM", JAN, null, d(333_333), 1), new Item("rec", "PEPM", JAN, null, d(333_333), 1)));
+        Result r = InvoiceCalculator.calculate(new Input(BillingPeriods.period("MONTHLY", JAN), "MONTHLY", List.of(s),
+                (item, plan) -> Optional.empty(), Map.of(), Map.of(), List.of(), null, new BigDecimal("0.08")));
+        assertThat(r.subtotal()).isEqualByComparingTo("999999");
+        assertThat(r.vat()).isEqualByComparingTo("80000");
+        assertThat(r.total()).isEqualByComparingTo("1079999");
+    }
+
+    @Test
+    void discountsStackButNeverGoBelowTheMinimumFees() {
+        // D-dev1-05: pay 50 x 30k = 1.5M with a minimum fee of 1M; 30 % promotion + 300k off + 5 % prepay would be
+        // 450k + 300k + 75k = 825k, capped at 1.5M - 1M = 500k (prepay gets what is left: nothing)
+        Sub s = new Sub("PRO", JAN, null, 50, List.of(new Item("pay", "PEPM", JAN, null, null, null)));
+        Promo pct = new Promo("P30", "PERCENT", new BigDecimal("0.30"), null, JAN, null);
+        Promo amt = new Promo("A300", "AMOUNT", d(300_000), null, JAN, null);
+        Result r = InvoiceCalculator.calculate(input("MONTHLY", JAN, List.of(s), List.of(pct, amt),
+                new BigDecimal("0.05")));
+        assertThat(r.lines()).extracting(Line::itemCode).containsExactly("pay", "promo.P30", "promo.A300");
+        assertThat(r.lines()).extracting(Line::amount).map(BigDecimal::longValue)
+                .containsExactly(1_500_000L, -450_000L, -50_000L);
+        assertThat(r.subtotal()).isEqualByComparingTo("1000000");
+    }
+
+    @Test
+    void aNonStackablePromotionIsNeverCombinedTheLargerDiscountApplies() {
+        Sub s = new Sub("PRO", JAN, null, null, List.of(new Item("core", "FLAT", JAN, null, null, null)));
+        Promo small = new Promo("SOLO", "PERCENT", new BigDecimal("0.10"), null, JAN, null, false);
+        Promo other = new Promo("WELCOME", "AMOUNT", d(100_000), null, JAN, null);
+        Result r = InvoiceCalculator.calculate(input("MONTHLY", JAN, List.of(s), List.of(small, other), null));
+        // SOLO alone 50k < stack 100k
+        assertThat(r.lines()).extracting(Line::itemCode).containsExactly("core", "promo.WELCOME");
+        Promo big = new Promo("SOLO", "PERCENT", new BigDecimal("0.50"), null, JAN, null, false);
+        r = InvoiceCalculator.calculate(input("MONTHLY", JAN, List.of(s), List.of(big, other), null));
+        assertThat(r.lines()).extracting(Line::itemCode).containsExactly("core", "promo.SOLO");
+        assertThat(r.subtotal()).isEqualByComparingTo("250000");
+    }
 }

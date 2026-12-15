@@ -44,6 +44,25 @@ của máy trỏ sai).
 | D-dev1-15 | 004 | OTP điện thoại khi đăng ký | (a) chỉ e-mail OTP; (b) thêm SMS OTP | (a) cho đến khi kênh SMS (Dev4) có; số điện thoại chỉ lưu | (a) | PM | chờ |
 | D-dev1-16 | 004 | Dữ liệu mẫu cho trial | (a) chỉ ghi nhận mong muốn; (b) SPI nạp dữ liệu mẫu theo module | (a) bây giờ, (b) cần SPI ở Core/People (ngoài phạm vi SaaS) | (a) `sample_data` | PM | chờ |
 
+## Thực hiện quyết định PM/BA (2026-12-15)
+
+| ID | Trạng thái | Bằng chứng |
+|---|---|---|
+| D-dev1-01 | XONG | `CommercialAdminService.assign`: version đã ngừng bán vẫn gia hạn được cho tenant đang dùng; IT `BillingCatalogueIT.aTenantOnAVersionOffSaleKeepsItAndRenewsIt` |
+| D-dev1-02 | XONG | Migration `V202612301400__billing_pricing_decisions.sql` bỏ mặc định `vat_category`; `CatalogueService.bookOf` không còn mặc định RATE; `InvoiceService.issue` chặn `vat-category-missing`; IT `BillingInvoiceIT.aBookWithoutAVatGroup…` |
+| D-dev1-03 | XONG | VAT tính một lần trên tổng nhóm thuế suất (một nhóm/bảng giá), dòng tròn đồng half-up; `InvoiceCalculatorTest.vatIsComputedOnceOnTheSubtotalNotLineByLine` |
+| D-dev1-04 | XONG (giữ nguyên) | Dương lịch, thu sau; dòng ADVANCE/TRUE_UP chưa làm (chờ PO) |
+| D-dev1-05 | XONG | `InvoiceCalculator`: cộng dồn, trần = tổng tiền − phí tối thiểu; cờ `promo_code.stackable` (mặc định true, KM không cộng dồn → lấy mức lợi hơn); `InvoiceCalculatorTest` (2 test mới) |
+| D-dev1-06 | XONG | `CatalogueService.putEntry` từ chối `unknown-usage-metric` (danh mục `UsageMeteringService.BILLABLE_ADDON_METRICS`); IT `BillingInvoiceIT` |
+| D-dev1-07 | XONG | ACTIVE_USER → ACTIVE_ACCOUNTS (Core `CoreUsageMetrics`, `UsageMeteringService`, ràng buộc `usage_record_metric_ck`; dòng đã khóa giữ mã cũ); không bao giờ tính phí |
+| D-dev1-08 | XONG (giữ nguyên) | `auto-issue=false` mặc định; màn duyệt hiện chênh lệch kỳ trước: phần FE |
+| D-dev1-09 | ĐANG LÀM | sổ số dư có (cùng D-dev1-14) |
+| D-dev1-10 | MỘT PHẦN | Interface + stub giữ nguyên; chuyển gọi NCC sang job và cấu hình ký hiệu theo bên bán/năm: chưa làm |
+| D-dev1-11 | ĐANG LÀM | |
+| D-dev1-12 | ĐANG LÀM | |
+| D-dev1-13 | ĐANG LÀM | |
+| D-dev1-14 | ĐANG LÀM | |
+
 ## Việc tiếp theo
 
 1. BR-014/015: `InvoiceService` (tính nháp từ `InvoiceCalculator`, phát hành qua `EInvoiceProvider` stub, điều chỉnh,

@@ -287,7 +287,7 @@ public class InvoiceService {
         }
         List<Promo> promos = catalogue.redemptions(tenantId).stream()
                 .map(r -> new Promo(r.code(), r.discountType(), r.discountValue(), r.appliesTo(), r.validFrom(),
-                        r.validTo()))
+                        r.validTo(), r.stackable()))
                 .toList();
         BigDecimal cycleDiscount = switch (cycle == null ? "MONTHLY" : cycle) {
             case "QUARTERLY" -> book.quarterlyDiscountRate();
@@ -338,6 +338,11 @@ public class InvoiceService {
         List<LineRow> lines = store.lines(tenantId, invoiceId);
         if (lines.isEmpty()) {
             throw ApiException.unprocessable("invoice-empty", "An invoice needs at least one line");
+        }
+        if (i.vatCategory() == null || lines.stream().anyMatch(l -> l.vatCategory() == null)) {
+            // D-dev1-02 [verify-legal]: the price book declares no VAT group; fix the book, then replace the draft
+            throw ApiException.unprocessable("vat-category-missing",
+                    "The price book of invoice " + i.invoiceNo() + " declares no VAT group (vatCategory)");
         }
         Issued issued;
         try {

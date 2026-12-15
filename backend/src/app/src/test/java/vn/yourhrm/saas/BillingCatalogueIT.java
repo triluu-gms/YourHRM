@@ -82,6 +82,41 @@ class BillingCatalogueIT extends BillingTestBase {
         assertThat(plans).contains(v2).doesNotContain(v1);
     }
 
+    /** D-dev1-01: a newer version takes the old one off sale; a tenant on the old one keeps it and renews it. */
+    @Test
+    void aTenantOnAVersionOffSaleKeepsItAndRenewsIt() throws Exception {
+        String sfx = sfx();
+        String planId = read(opPost(CAT + "/plans", """
+                {"code":"old-%s","nameVi":"Cũ","nameEn":"Old"}""".formatted(sfx)).andExpect(status().isCreated()),
+                "$.plan.id");
+        opPost(CAT + "/plans/" + planId + "/versions", "{\"modules\":[\"core\",\"hr\",\"pay\"],\"validFrom\":\"2026-01-01\"}")
+                .andExpect(status().isCreated());
+        String v1 = ADMIN.queryForObject("select id::text from saas.plan_version where plan_id = ?::uuid", String.class,
+                planId);
+        opPost(CAT + "/plan-versions/" + v1 + "/publish", null).andExpect(status().isOk());
+        UUID tenant = tenant(sfx, UUID.fromString(v1));
+        opPost(CAT + "/plans/" + planId + "/versions", "{\"validFrom\":\"2026-07-01\"}").andExpect(status().isCreated());
+        String v2 = ADMIN.queryForObject("select id::text from saas.plan_version where plan_id = ?::uuid and plan_version = 2",
+                String.class, planId);
+        opPost(CAT + "/plan-versions/" + v2 + "/publish", null).andExpect(status().isOk());
+
+        // the running subscription is untouched
+        assertThat(ADMIN.queryForObject("""
+                select plan_version_id::text || '/' || coalesce(end_date::text, 'open') || '/' || status
+                  from saas.subscription where tenant_id = ?""", String.class, tenant)).isEqualTo(v1 + "/open/ACTIVE");
+        // a new customer cannot buy v1 any more
+        UUID other = tenant(sfx() + "x", UUID.fromString(v2), "2026-07-01", false);
+        opPost("/api/v1/platform/commercial/tenants/" + other + "/subscriptions",
+                "{\"planVersionId\":\"" + v1 + "\",\"startDate\":\"2027-01-01\"}")
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("plan-not-on-sale"));
+        // the tenant on v1 renews it for 2027
+        opPost("/api/v1/platform/commercial/tenants/" + tenant + "/subscriptions",
+                "{\"planVersionId\":\"" + v1 + "\",\"startDate\":\"2027-01-01\",\"endDate\":\"2027-12-31\"}")
+                .andExpect(status().isOk());
+        assertThat(count("select count(*) from saas.subscription where tenant_id = ? and plan_version_id = ?::uuid "
+                + "and start_date = date '2027-01-01'", tenant, v1)).isEqualTo(1);
+    }
+
     @Test
     void priceBooksAreTieredImmutableOnceDefaultAndPromotionsAreRedeemedOncePerTenant() throws Exception {
         String sfx = sfx();

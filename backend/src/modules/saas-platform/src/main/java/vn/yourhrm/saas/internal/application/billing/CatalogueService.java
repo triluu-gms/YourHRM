@@ -74,7 +74,7 @@ public class CatalogueService {
 
     public record PromoInput(String code, String description, String discountType, BigDecimal discountValue,
             List<String> appliesTo, Integer durationMonths, Integer maxRedemptions, LocalDate validFrom,
-            LocalDate validTo) {
+            LocalDate validTo, Boolean stackable) {
     }
 
     public record MigrationInput(UUID toVersionId, LocalDate effectiveDate, List<UUID> tenantIds) {
@@ -298,6 +298,13 @@ public class CatalogueService {
         if (!CommercialAdminService.MODULES.contains(item) && !item.matches("^addon\\.[a-z][a-z0-9_]{1,30}$")) {
             throw ApiException.unprocessable("unknown-module", "Unknown module or add-on " + item);
         }
+        if (item.startsWith("addon.") && !UsageMeteringService.BILLABLE_ADDON_METRICS
+                .contains(item.substring(6).toUpperCase(Locale.ROOT))) {
+            // D-dev1-06: addon.<metric> must name a billable metric of the metering catalogue
+            throw ApiException.unprocessable("unknown-usage-metric", "No billable usage metric for " + item
+                    + "; one of addon." + UsageMeteringService.BILLABLE_ADDON_METRICS.stream().sorted()
+                    .map(m -> m.toLowerCase(Locale.ROOT)).toList());
+        }
         String model = in.pricingModel() == null ? "PEPM" : in.pricingModel();
         if (!Pricing.MODELS.contains(model)) {
             throw ApiException.unprocessable("invalid-price", "pricingModel is one of " + Pricing.MODELS);
@@ -397,7 +404,8 @@ public class CatalogueService {
         try {
             store.insertPromoCode(new PromoCode(null, code, in.description().strip(), in.discountType(),
                     in.discountValue(), in.appliesTo() == null || in.appliesTo().isEmpty() ? null : in.appliesTo(),
-                    in.durationMonths(), in.maxRedemptions(), in.validFrom(), in.validTo(), true, 0), operator());
+                    in.durationMonths(), in.maxRedemptions(), in.validFrom(), in.validTo(), true, 0,
+                    in.stackable() == null || in.stackable()), operator());
         } catch (DataIntegrityViolationException e) {
             throw ApiException.conflict("promo-exists", "Promotion code " + code + " exists or is invalid");
         }
@@ -577,8 +585,9 @@ public class CatalogueService {
         if (code == null || !code.matches("^[A-Z][A-Z0-9_-]{1,30}$") || name == null || from == null) {
             throw ApiException.unprocessable("invalid-price-book", "code, name and validFrom are required");
         }
-        String vat = in.vatCategory() != null ? in.vatCategory() : cur == null ? "RATE" : cur.vatCategory();
-        if (!VAT.contains(vat)) {
+        // D-dev1-02 [verify-legal]: no default VAT group; a book without one cannot issue invoices
+        String vat = in.vatCategory() != null ? in.vatCategory() : cur == null ? null : cur.vatCategory();
+        if (vat != null && !VAT.contains(vat)) {
             throw ApiException.unprocessable("invalid-price-book", "vatCategory is one of " + VAT);
         }
         BigDecimal rate = in.vatRate() != null ? in.vatRate() : cur == null ? BigDecimal.ZERO : cur.vatRate();

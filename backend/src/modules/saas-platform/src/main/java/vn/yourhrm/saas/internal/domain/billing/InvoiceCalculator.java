@@ -21,8 +21,12 @@ import vn.yourhrm.saas.internal.domain.billing.Pricing.Price;
  *   <li>PEPM quantity = max(committed seats, billable persons of the module on the last day of the month, D-10);
  *       FLAT = 1; USAGE = the month's metered counter of the add-on ({@code addon.sms_sent} → SMS_SENT);</li>
  *   <li>the contract price of the item replaces the list price; the minimum monthly fee applies;</li>
- *   <li>then the prepay discount of the billing cycle and the promotion codes, as negative lines; VAT at the price
- *       book's rate on the subtotal [verify-legal].</li>
+ *   <li>then the promotion codes and the prepay discount of the billing cycle, each a negative line, both on the
+ *       amount before promotions and stacked (D-dev1-05); all discounts together never exceed the amount, nor take
+ *       it below the items' minimum monthly fees; a non-stackable promotion is never combined: the larger of it and
+ *       the stack applies;</li>
+ *   <li>line amounts are whole dong (half-up); VAT is computed once on the subtotal of the VAT group (one group per
+ *       price book), rounded half-up, never line by line (D-dev1-03) [verify-legal].</li>
  * </ul>
  * Pure: everything it needs is passed in.
  */
@@ -42,7 +46,12 @@ public final class InvoiceCalculator {
 
     /** A promotion applied to the tenant: {@code validTo} exclusive, null = open. */
     public record Promo(String code, String type, BigDecimal value, List<String> appliesTo, LocalDate validFrom,
-            LocalDate validTo) {
+            LocalDate validTo, boolean stackable) {
+
+        public Promo(String code, String type, BigDecimal value, List<String> appliesTo, LocalDate validFrom,
+                LocalDate validTo) {
+            this(code, type, value, appliesTo, validFrom, validTo, true);
+        }
     }
 
     /** Price lookup: (item code, plan code) → list price, empty when the book has none. */
@@ -69,6 +78,7 @@ public final class InvoiceCalculator {
     public static Result calculate(Input in) {
         List<Line> lines = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
+        BigDecimal floor = BigDecimal.ZERO;
         for (YearMonth m : in.period().months()) {
             for (Sub s : in.subscriptions()) {
                 for (Item item : s.items()) {
@@ -84,42 +94,46 @@ public final class InvoiceCalculator {
                     Line l = line(in, s, item, m, days, warnings);
                     if (l != null) {
                         lines.add(l);
+                        if (item.priceOverride() == null) {
+                            BigDecimal min = in.prices().price(item.code(), s.planCode())
+                                    .map(Price::minimumMonthly).orElse(BigDecimal.ZERO);
+                            floor = floor.add(min.multiply(BillingPeriods.monthFraction(days, m)));
+                        }
                     }
                 }
             }
         }
         BigDecimal gross = sum(lines);
-        // promotions, month by month on the lines they apply to
+        BigDecimal allowance = gross.subtract(Pricing.vnd(floor)).max(BigDecimal.ZERO);
+        List<Line> stack = new ArrayList<>();
+        BigDecimal left = allowance;
+        Line best = null;
         for (Promo p : in.promos()) {
-            BigDecimal discount = BigDecimal.ZERO;
-            for (YearMonth m : in.period().months()) {
-                LocalDate last = p.validTo() == null ? null : p.validTo().minusDays(1);
-                long days = BillingPeriods.activeDays(p.validFrom(), last, m);
-                if (days == 0) {
-                    continue;
+            BigDecimal d = promoDiscount(p, in.period(), lines);
+            if (!p.stackable()) {
+                BigDecimal alone = d.min(allowance);
+                if (alone.signum() > 0 && (best == null || alone.compareTo(best.amount().negate()) > 0)) {
+                    best = discountLine("promo." + p.code(), "Khuyến mại " + p.code(), alone);
                 }
-                BigDecimal share = BillingPeriods.monthFraction(days, m);
-                String key = m.format(MONTH);
-                if ("PERCENT".equals(p.type())) {
-                    BigDecimal base = lines.stream().filter(l -> key.equals(l.month()))
-                            .filter(l -> p.appliesTo() == null || p.appliesTo().contains(l.itemCode()))
-                            .map(Line::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
-                    discount = discount.add(base.multiply(p.value()).multiply(share));
-                } else {
-                    discount = discount.add(p.value().multiply(share));
-                }
+                continue;
             }
-            discount = Pricing.vnd(discount).min(sum(lines).max(BigDecimal.ZERO));
-            if (discount.signum() > 0) {
-                lines.add(new Line("promo." + p.code(), "Khuyến mại " + p.code(), BigDecimal.ONE, discount.negate(),
-                        discount.negate(), null));
+            d = d.min(left);
+            if (d.signum() > 0) {
+                stack.add(discountLine("promo." + p.code(), "Khuyến mại " + p.code(), d));
+                left = left.subtract(d);
             }
         }
         BigDecimal rate = in.cycleDiscountRate() == null ? BigDecimal.ZERO : in.cycleDiscountRate();
         if (rate.signum() > 0 && gross.signum() > 0) {
-            BigDecimal d = Pricing.vnd(gross.multiply(rate));
-            lines.add(new Line("discount.prepay", "Chiết khấu trả trước theo kỳ " + in.billingCycle(), BigDecimal.ONE,
-                    d.negate(), d.negate(), null));
+            BigDecimal d = Pricing.vnd(gross.multiply(rate)).min(left);
+            if (d.signum() > 0) {
+                stack.add(discountLine("discount.prepay", "Chiết khấu trả trước theo kỳ " + in.billingCycle(), d));
+            }
+        }
+        if (best != null && best.amount().compareTo(sum(stack)) < 0) {
+            lines.add(best);
+        } else {
+            lines.addAll(stack);
         }
         BigDecimal subtotal = sum(lines);
         BigDecimal vat = Pricing.vnd(subtotal.multiply(in.vatRate() == null ? BigDecimal.ZERO : in.vatRate()));
@@ -171,6 +185,33 @@ public final class InvoiceCalculator {
         }
         BigDecimal amount = Pricing.vnd(monthly.multiply(fraction));
         return new Line(item.code(), desc, BigDecimal.ONE, amount, amount, key);
+    }
+
+    /** A promotion's discount over the period, whole dong, before any cap. */
+    private static BigDecimal promoDiscount(Promo p, Period period, List<Line> lines) {
+        BigDecimal discount = BigDecimal.ZERO;
+        for (YearMonth m : period.months()) {
+            LocalDate last = p.validTo() == null ? null : p.validTo().minusDays(1);
+            long days = BillingPeriods.activeDays(p.validFrom(), last, m);
+            if (days == 0) {
+                continue;
+            }
+            BigDecimal share = BillingPeriods.monthFraction(days, m);
+            String key = m.format(MONTH);
+            if ("PERCENT".equals(p.type())) {
+                BigDecimal base = lines.stream().filter(l -> key.equals(l.month()))
+                        .filter(l -> p.appliesTo() == null || p.appliesTo().contains(l.itemCode()))
+                        .map(Line::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+                discount = discount.add(base.multiply(p.value()).multiply(share));
+            } else {
+                discount = discount.add(p.value().multiply(share));
+            }
+        }
+        return Pricing.vnd(discount).max(BigDecimal.ZERO);
+    }
+
+    private static Line discountLine(String code, String description, BigDecimal discount) {
+        return new Line(code, description, BigDecimal.ONE, discount.negate(), discount.negate(), null);
     }
 
     private static BigDecimal sum(List<Line> lines) {

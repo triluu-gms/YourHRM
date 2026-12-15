@@ -15,7 +15,7 @@ import java.util.UUID;
  */
 public interface UsageMetricSource {
 
-    /** {@code ACTIVE_USER}, {@code STORAGE_GB}, {@code API_CALL}, {@code EMAIL_SENT}, {@code SMS_SENT}, {@code ZNS_SENT} or {@code ESIGN_TXN}. */
+    /** {@code ACTIVE_ACCOUNTS}, {@code STORAGE_GB}, {@code API_CALL}, {@code EMAIL_SENT}, {@code SMS_SENT}, {@code ZNS_SENT} or {@code ESIGN_TXN}. */
     String metric();
 
     /**

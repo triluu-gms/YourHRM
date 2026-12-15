@@ -42,9 +42,9 @@ class UsageMeteringIT extends BillingTestBase {
         assertThat(run).contains("\"tenants\"");
         assertThat(ADMIN.queryForList("""
                 select metric_code from saas.usage_record where tenant_id = ? and measured_on = ? and source = 'SNAPSHOT_JOB'
-                 order by 1""", String.class, tenant, day)).contains("ACTIVE_USER", "EMAIL_SENT", "STORAGE_GB");
+                 order by 1""", String.class, tenant, day)).contains("ACTIVE_ACCOUNTS", "EMAIL_SENT", "STORAGE_GB");
         assertThat(ADMIN.queryForObject("""
-                select quantity::int from saas.usage_record where tenant_id = ? and measured_on = ? and metric_code = 'ACTIVE_USER'""",
+                select quantity::int from saas.usage_record where tenant_id = ? and measured_on = ? and metric_code = 'ACTIVE_ACCOUNTS'""",
                 Integer.class, tenant, day)).isGreaterThanOrEqualTo(0);
 
         // measuring the same day again replaces, never duplicates
@@ -52,14 +52,14 @@ class UsageMeteringIT extends BillingTestBase {
                 .with(asOperator(sales, PLATFORM_OPS)).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"day\":\"" + day + "\"}")).andExpect(status().isOk());
         assertThat(count("""
-                select count(*) from saas.usage_record where tenant_id = ? and measured_on = ? and metric_code = 'ACTIVE_USER'""",
+                select count(*) from saas.usage_record where tenant_id = ? and measured_on = ? and metric_code = 'ACTIVE_ACCOUNTS'""",
                 tenant, day)).isEqualTo(1);
 
         TestUser owner = owner(tenant);
         asGet(owner, "/api/v1/saas/billing/usage?month=" + month).andExpect(status().isOk())
                 .andExpect(jsonPath("$.metrics[?(@.metric == 'BILLABLE_PERSON')].total").value(37))
                 .andExpect(jsonPath("$.metrics[?(@.metric == 'BILLABLE_PERSON')].byModule.pay").value(37))
-                .andExpect(jsonPath("$.metrics[?(@.metric == 'ACTIVE_USER')].gauge").value(true))
+                .andExpect(jsonPath("$.metrics[?(@.metric == 'ACTIVE_ACCOUNTS')].gauge").value(true))
                 .andExpect(jsonPath("$.metrics[?(@.metric == 'EMAIL_SENT')].gauge").value(false));
         opGet("/api/v1/platform/billing/usage/tenants/" + tenant + "?month=" + month).andExpect(status().isOk())
                 .andExpect(jsonPath("$.tenantId").value(tenant.toString()));

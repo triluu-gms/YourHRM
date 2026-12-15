@@ -42,12 +42,12 @@ public class CatalogueStore {
 
     public record PromoCode(UUID id, String code, String description, String discountType, BigDecimal discountValue,
             List<String> appliesTo, Integer durationMonths, Integer maxRedemptions, LocalDate validFrom,
-            LocalDate validTo, boolean active, long redemptions) {
+            LocalDate validTo, boolean active, long redemptions, boolean stackable) {
     }
 
     public record Redemption(UUID tenantId, UUID id, UUID promoCodeId, String code, UUID subscriptionId,
             LocalDate validFrom, LocalDate validTo, String discountType, BigDecimal discountValue,
-            List<String> appliesTo) {
+            List<String> appliesTo, boolean stackable) {
     }
 
     private final PlatformDb db;
@@ -334,7 +334,7 @@ public class CatalogueStore {
     private static final String PROMO_SELECT = """
             select c.id, c.code, c.description, c.discount_type, c.discount_value, c.applies_to, c.duration_months,
                    c.max_redemptions, c.valid_from, c.valid_to, c.is_active,
-                   (select count(*) from saas.promo_redemption r where r.promo_code_id = c.id)
+                   (select count(*) from saas.promo_redemption r where r.promo_code_id = c.id), c.stackable
               from saas.promo_code c""";
 
     private static List<String> strings(Array a) throws SQLException {
@@ -345,7 +345,7 @@ public class CatalogueStore {
         return new PromoCode(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4),
                 rs.getBigDecimal(5), strings(rs.getArray(6)), (Integer) rs.getObject(7), (Integer) rs.getObject(8),
                 rs.getObject(9, LocalDate.class), rs.getObject(10, LocalDate.class), rs.getBoolean(11),
-                rs.getLong(12));
+                rs.getLong(12), rs.getBoolean(13));
     }
 
     public List<PromoCode> promoCodes() {
@@ -367,13 +367,14 @@ public class CatalogueStore {
         UUID id = Ids.newId();
         db.jdbc().sql("""
                         insert into saas.promo_code (id, code, description, discount_type, discount_value, applies_to,
-                               duration_months, max_redemptions, valid_from, valid_to, created_by)
-                        values (:id, :code, :d, :t, :v, cast(:applies as text[]), :dur, :max, :from, :to, :by)""")
+                               duration_months, max_redemptions, valid_from, valid_to, created_by, stackable)
+                        values (:id, :code, :d, :t, :v, cast(:applies as text[]), :dur, :max, :from, :to, :by,
+                                :stack)""")
                 .param("id", id).param("code", p.code()).param("d", p.description()).param("t", p.discountType())
                 .param("v", p.discountValue())
                 .param("applies", p.appliesTo() == null ? null : "{" + String.join(",", p.appliesTo()) + "}")
                 .param("dur", p.durationMonths()).param("max", p.maxRedemptions()).param("from", p.validFrom())
-                .param("to", p.validTo()).param("by", by)
+                .param("to", p.validTo()).param("by", by).param("stack", p.stackable())
                 .update();
         return id;
     }
@@ -398,14 +399,14 @@ public class CatalogueStore {
     public List<Redemption> redemptions(UUID tenantId) {
         return db.jdbc().sql("""
                         select r.tenant_id, r.id, r.promo_code_id, c.code, r.subscription_id, r.valid_from, r.valid_to,
-                               c.discount_type, c.discount_value, c.applies_to
+                               c.discount_type, c.discount_value, c.applies_to, c.stackable
                           from saas.promo_redemption r join saas.promo_code c on c.id = r.promo_code_id
                          where r.tenant_id = :t order by r.valid_from""")
                 .param("t", tenantId)
                 .query((rs, n) -> new Redemption(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
                         rs.getObject(3, UUID.class), rs.getString(4), rs.getObject(5, UUID.class),
                         rs.getObject(6, LocalDate.class), rs.getObject(7, LocalDate.class), rs.getString(8),
-                        rs.getBigDecimal(9), strings(rs.getArray(10))))
+                        rs.getBigDecimal(9), strings(rs.getArray(10)), rs.getBoolean(11)))
                 .list();
     }
 }
