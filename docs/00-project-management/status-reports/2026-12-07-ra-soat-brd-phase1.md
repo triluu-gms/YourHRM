@@ -214,7 +214,11 @@ Ghi chú: có 221 kịch bản golden PASS (đọc từ báo cáo build), nhưng
 
 ## 8. Cập nhật 2026-12-14: đợt hoàn thiện của 4 dev
 
-Bốn nhánh rẽ từ `pay/pit` (893ad8e), **chưa merge, chưa push**. Thử gộp cả 4 vào `pay/pit` không có xung đột.
+Bốn nhánh rẽ từ `pay/pit` (893ad8e). **Đã merge vào `pay/pit` 2026-12-15** theo thứ tự `dev3` (`12601c9`) → `dev4` (`cc255f4`) → `dev2` (`3cc1c3a`) → `dev1` (`d0b3b53`), chưa push. Sau mỗi lần merge đều chạy toàn bộ test. Bản cuối: backend 811/812, frontend 587/592, `tsc` sạch. Toàn bộ 6 test lỗi đều lỗi y hệt trên `pay/pit` trước khi merge:
+- `AssignmentIT.temporaryTransfersFollowArticle29` (People): test chờ `temp-transfer-overlap`, API trả `temp-transfer-consent-required`.
+- 5 test frontend có upload ("Premature close" trên Node 24 + jsdom): `letterhead`, `imports`, `TransferConsentField`, `ess` (T&A), `master-data`.
+
+Khi gộp `dev2` vào sau `dev3`, có 1 lỗi phát sinh: partition test do user `test` sở hữu làm hỏng kiểm tra chủ sở hữu của `SchemaMigrationIT`. Đã sửa ở `157e182`.
 
 | Nhánh | Phạm vi | Commit | Test đã chạy |
 |---|---|---|---|
@@ -257,7 +261,7 @@ Tất cả IT nêu trong bảng pass. Chưa chạy toàn bộ bộ IT của `:ap
 - Q20: ký XSD, mẫu VSS, 221 kịch bản golden, dữ liệu DRAFT.
 - Mới: kỳ so sánh của báo cáo chênh lệch là kỳ đã đóng hay kỳ đã duyệt.
 
-**Thứ tự merge đề xuất:** `dev3` (CI, kiểm schema) → `dev4` → `dev2` → `dev1`, chạy IT sau mỗi lần merge.
+**Việc cần làm tiếp về test:** sửa 6 test lỗi có sẵn nêu trên trước khi bật CI. Nếu không sửa, job `backend` và `frontend` của CI sẽ đỏ ngay lần chạy đầu.
 
 ---
 
