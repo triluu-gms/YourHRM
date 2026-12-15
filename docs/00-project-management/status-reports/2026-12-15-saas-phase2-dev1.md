@@ -20,7 +20,7 @@ của máy trỏ sai).
 | BR-SAAS-017 Nhắc nợ & tạm ngưng tự động | PARTIAL (BE xong) | Migration `V202612301100__billing_dunning.sql` (`saas.dunning_event`); `DunningPolicy` (mặc định D+1/D+15 nhắc, D+30 chỉ đọc, D+60 khóa; bước theo hợp đồng qua `tenant_billing_profile`); `DunningService` (bước đêm của `BillingJobs`, mỗi bước 1 lần, bước bỏ lỡ ghi SKIPPED, chỉ e-mail bước cuối, tạm ngưng qua máy trạng thái tenant, `reactivate` khi hết nợ quá hạn); `POST /api/v1/platform/billing/dunning-runs`, `GET …/tenants/{id}/dunning`; IT `BillingDunningIT` (2) | Màn hình; trạng thái subscription PAST_DUE chưa cập nhật (bảng có row audit, job không có operator) |
 | BR-SAAS-016 Cổng thanh toán & đối soát | PARTIAL (BE xong) | Migration `V202612301200__billing_payments.sql` (`saas.payment` [T], `saas.bank_statement_line` [P]); port `PaymentGateway` + stub `DevPaymentGateway` (HMAC-SHA256); `PaymentService` (thanh toán online số dư HĐ, callback ký số ẩn danh `POST /api/v1/public/payments/{provider}/callback` idempotent, kiểm số tiền; nhập sao kê, tự khớp theo mã `YH…` trong nội dung, khớp tay/bỏ qua có ghi chú, chống nhập trùng; ghi nhận tay; PAID + mở lại tenant bị tạm ngưng do nợ); Tenant Owner `POST /api/v1/saas/billing/invoices/{id}/payments`, `GET /payments` (được phép khi tạm ngưng); operator `/api/v1/platform/billing/payments`, `/reconciliation/*`; `SecurityConfiguration`: `permitAll` cho `/api/v1/public/**` (sửa nhỏ file dùng chung); IT `BillingPaymentIT` (2) | Adapter cổng thật (VNPay/MoMo…); màn hình; trang checkout dev |
 | BR-SAAS-004/005 Tự đăng ký dùng thử, hết hạn trial | PARTIAL (BE xong) | Migration `V202612301300__trial_signup.sql` (`saas.trial_campaign` [P], `saas.signup_request` [P], `saas.trial_tenant` [T]); `SignupRules` (định dạng + số kiểm tra MST 10 số, slug, tên miền e-mail miễn phí) + `SignupRulesTest`; `SignupService` (giới hạn 5 lần/ngày theo e-mail/IP, phát hiện trùng: MST đã là khách / đã dùng thử / e-mail chủ tài khoản / tên miền công ty → REVIEW, OTP e-mail 6 số băm sha256, 10 phút, 5 lần sai khóa, tạo tenant TRIAL qua saga provisioning trên edition của chiến dịch + quyền TRIAL `limit.employees`); `TrialService` (bước đêm: nhắc 7/1 ngày trước hết hạn, hết hạn → SUSPENDED READ_ONLY + ngày xóa, cảnh báo 7/1 ngày trước xóa, đến hạn → TERMINATING; chuyển đổi trả phí → ACTIVE); công khai `POST /api/v1/public/signup`, `/{id}/otp`, `/{id}/verify`; operator `/api/v1/platform/billing/trial-campaigns`, `/signups[/{id}/approve|reject]`, `/trial-runs`; Tenant Owner `GET /api/v1/saas/billing/trial`, đổi gói được phép khi trial hết hạn (chỉ đọc); IT `BillingTrialIT` (2) | Nối port SMS với kênh của Dev4 khi merge; provider dữ liệu mẫu ở Core/People (story riêng); màn hình + trang `/signup` |
-| BR-SAAS-020 Chuyển quyền sở hữu tenant | OPEN | | |
+| BR-SAAS-020 Chuyển quyền sở hữu tenant | PARTIAL (BE xong) | Migration `V202612301800__ownership_transfer.sql` (`saas.ownership_transfer` [T], hai luồng OWNER_INITIATED/VENDOR_VERIFIED, ràng buộc bốn mắt + chứng từ, chỉ một yêu cầu mở/tenant); `OwnershipTransferService`; SPI `saas.api.TenantOwnership` do Core cài (`CoreTenantOwnership`: chuyển vai trò TENANT_OWNER, thu hồi của chủ cũ); `saas.tenant.owner_identity_id` cập nhật; Tenant Owner `POST /api/v1/saas/ownership-transfers` (step-up), người nhận `POST /{id}/accept` (step-up, hạn 7 ngày), `POST /{id}/cancel`; operator `POST /api/v1/platform/billing/tenants/{id}/ownership-transfers` (lý do + tham chiếu chứng từ pháp lý), `/approve` `/reject` bởi operator khác (403 `four-eyes`); thông báo cho chủ mới/chủ cũ; audit `OWNERSHIP_TRANSFERRED`; IT `BillingOwnershipIT` (2) | FE; người nhận chưa có tài khoản (mời qua lời mời Core) – hiện chỉ chuyển cho user ACTIVE |
 
 ## Cần PM/BA chốt
 
@@ -75,12 +75,11 @@ gắn vào các handler sau:
 | `TenantBillingController.change` (`POST /api/v1/saas/billing/plan-change`) | đổi gói/subscription |
 | `TenantBillingController.redeem` (`POST /api/v1/saas/billing/promotions`) | áp mã KM vào subscription |
 | `TenantBillingController.pay` (`POST /api/v1/saas/billing/invoices/{id}/payments`) | thanh toán |
-| Controller chuyển quyền sở hữu (BR-SAAS-020, các `POST` dưới `/api/v1/saas/ownership-transfers`) | chuyển quyền sở hữu |
+| `TenantOwnershipController.start` / `cancel` / `accept` (`POST /api/v1/saas/ownership-transfers…`) | chuyển quyền sở hữu |
 
 ## Việc tiếp theo
 
-1. BR-014/015: `InvoiceService` (tính nháp từ `InvoiceCalculator`, phát hành qua `EInvoiceProvider` stub, điều chỉnh,
-   thay thế, khóa usage), job hằng đêm `BillingScheduling`, IT.
-2. BR-011 đổi gói (xem trước + nâng cấp ngay/hạ cấp cuối kỳ) cho Tenant Owner.
-3. BR-016 thanh toán, BR-017 nhắc nợ, BR-004/005 trial, BR-020 chuyển quyền sở hữu.
-4. Frontend back-office + tenant cho tất cả.
+1. Frontend back-office (`platform/areas/billing`) + Tenant Owner (`saas/areas/billing`) + trang công khai `/signup` cho
+   tất cả BR trên, i18n vi/en, vitest.
+2. HĐ điều chỉnh/thay thế qua dispatcher bất đồng bộ (sau khi PO chọn NCC HĐĐT).
+3. Cài SPI `TrialSampleData` ở Core/People (story riêng); nối `SignupTextMessages` vào kênh SMS của Dev4 khi merge.
