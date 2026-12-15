@@ -39,6 +39,7 @@ import vn.yourhrm.attendance.internal.application.schedule.AssignmentProjection;
 import vn.yourhrm.attendance.internal.domain.leave.LeaveRules;
 import vn.yourhrm.attendance.internal.infra.schedule.ScheduleAssignmentStore.LineVersion;
 import vn.yourhrm.core.api.DocumentScanResults;
+import vn.yourhrm.core.api.SystemRoles;
 import vn.yourhrm.shared.common.id.Ids;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 import vn.yourhrm.support.IntegrationTest;
@@ -76,6 +77,9 @@ class LeaveIT extends IntegrationTest {
 
     @Autowired
     LeaveBalances balances;
+
+    @Autowired
+    SystemRoles systemRoles;
 
     record World(UUID tenant, TestUser admin, TestUser ess, TestUser manager, UUID le, Employee emp,
             String employeeNo) {
@@ -368,6 +372,85 @@ class LeaveIT extends IntegrationTest {
         assertThat(ADMIN.queryForObject("""
                 select count(*) from att.outbox_event where tenant_id = ? and event_type = 'att.AbsenceChanged'
                    and payload ->> 'status' = 'SHORTENED'""", Integer.class, w.tenant())).isEqualTo(1);
+    }
+
+    /**
+     * ATT-061 (BRD review 2026-12-07 §3.3): the direct line manager, who approves the request, opens its evidence
+     * through T&amp;A under the derived LINE_MANAGER role's data scope (the units they manage); every download is audited.
+     * A manager of another unit or a user without the role cannot, and only the files the request cites are served.
+     */
+    @Test
+    void theLineManagerOpensTheEvidenceOfALeaveRequestOfTheirUnit() throws Exception {
+        World w = world("att-lv-lm");
+        // an existing tenant synced with template version 2 (before ATT-061): no view_attachment on its system roles
+        TenantContext.callWith(new TenantContext(w.tenant(), null, null, "t", null), systemRoles::syncSystemRoles);
+        ADMIN.update("""
+                delete from core.role_permission rp using core.role r
+                 where r.tenant_id = rp.tenant_id and r.id = rp.role_id and r.tenant_id = ?
+                   and r.code in ('LINE_MANAGER', 'HR_ADMIN') and rp.permission_code = ?""",
+                w.tenant(), AttendancePermissions.LEAVE_REQUEST_VIEW_ATTACHMENT);
+        ADMIN.update("update core.role set template_version = 2 where tenant_id = ? and is_system", w.tenant());
+        assertThat(TenantContext.callWith(new TenantContext(w.tenant(), null, null, "t", null),
+                systemRoles::syncSystemRoles)).isPositive();
+        assertThat(ADMIN.queryForList("""
+                select r.code from core.role_permission rp join core.role r
+                    on r.tenant_id = rp.tenant_id and r.id = rp.role_id
+                 where r.tenant_id = ? and r.is_system and r.template_version = 3 and rp.permission_code = ?""",
+                String.class, w.tenant(), AttendancePermissions.LEAVE_REQUEST_VIEW_ATTACHMENT))
+                .contains("LINE_MANAGER", "HR_ADMIN");
+        assertThat(ADMIN.queryForList("""
+                select rp.permission_code from core.role_permission rp join core.role r
+                    on r.tenant_id = rp.tenant_id and r.id = rp.role_id
+                 where r.tenant_id = ? and r.code = 'LINE_MANAGER' and r.is_system""", String.class, w.tenant()))
+                .contains(AttendancePermissions.LEAVE_REQUEST_VIEW_ATTACHMENT)
+                .doesNotContain(AttendancePermissions.LEAVE_REQUEST_VIEW, AttendancePermissions.LEAVE_SI_DATA_VIEW);
+        // the unit's manager holds no role of their own: only the derived LINE_MANAGER role
+        TestUser lm = FIX.user(w.tenant(), "lm-" + w.tenant().toString().substring(24) + "@test.local");
+        UUID unit = ADMIN.queryForObject("""
+                select org_unit_id from att.ext_hr_assignment where tenant_id = ? and employment_id = ? limit 1""",
+                UUID.class, w.tenant(), w.e());
+        ADMIN.update("update core.org_unit_version set manager_user_id = ? where tenant_id = ? and org_unit_id = ?",
+                lm.userId(), w.tenant(), unit);
+        var other = FIX.orgUnit(w.tenant(), "U2", null, w.le(), null, TestFixtures.EPOCH, null);
+        TestUser otherManager = FIX.user(w.tenant(), "lm2-" + w.tenant().toString().substring(24) + "@test.local");
+        ADMIN.update("update core.org_unit_version set manager_user_id = ? where tenant_id = ? and org_unit_id = ?",
+                otherManager.userId(), w.tenant(), other.id());
+        TestUser nobody = FIX.user(w.tenant(), "x-" + w.tenant().toString().substring(24) + "@test.local");
+
+        UUID doc = evidence(w, w.ess());
+        UUID stray = evidence(w, w.ess()); // uploaded but not cited by the request
+        UUID id = request(w, w.ess(), """
+                {"leaveTypeCode":"SICK","startDate":"%s","endDate":"%s","attachmentDocumentIds":["%s"],
+                 "siClaim":{"certificateType":"C65","certificateNo":"SO123456789"}}"""
+                .formatted(MON, MON.plusDays(1), doc));
+        // Core's own document check still refuses the manager (no att.leave_request.view) ...
+        mvc.perform(get("/api/v1/core/documents/" + doc).with(as(lm))).andExpect(status().isForbidden());
+        // ... T&A serves the request's files to the manager of the employee's unit
+        mvc.perform(get(BASE + "/leave-requests/" + id + "/attachments").with(as(lm))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(doc.toString()))
+                .andExpect(jsonPath("$[0].fileName").value("giay-nghi-om.pdf"))
+                .andExpect(jsonPath("$[0].downloadable").value(false));
+        String link = BASE + "/leave-requests/" + id + "/attachments/" + doc + "/download-link";
+        mvc.perform(post(link).with(as(lm))).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("document-not-ready"));
+        scans.report(w.tenant(), ADMIN.queryForObject("select object_key from core.document_version"
+                + " where tenant_id = ? and document_id = ?", String.class, w.tenant(), doc), "CLEAN");
+        mvc.perform(post(link).with(as(lm))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.fileName").value("giay-nghi-om.pdf"));
+        assertThat(ADMIN.queryForList("""
+                select change ->> 'basis' from audit.audit_event where tenant_id = ? and action = 'DOWNLOAD_ATTACHMENT'
+                   and object_id = ?""", String.class, w.tenant(), id))
+                .containsExactly("LEAVE_REQUEST_VIEW_ATTACHMENT");
+        // only the cited files; nothing for a manager of another unit or a user without the role
+        mvc.perform(post(BASE + "/leave-requests/" + id + "/attachments/" + stray + "/download-link").with(as(lm)))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(BASE + "/leave-requests/" + id + "/attachments").with(as(otherManager)))
+                .andExpect(status().isNotFound());
+        mvc.perform(post(link).with(as(otherManager))).andExpect(status().isNotFound());
+        mvc.perform(get(BASE + "/leave-requests/" + id + "/attachments").with(as(nobody)))
+                .andExpect(status().isForbidden());
+        // the SI claim data stays HR's
+        mvc.perform(get(BASE + "/leave-requests/" + id + "/si-claim").with(as(lm))).andExpect(status().isForbidden());
     }
 
     /**

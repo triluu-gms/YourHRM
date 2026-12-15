@@ -76,6 +76,8 @@ class AttendancePermissionCatalogue implements PermissionCatalogue {
                         "Create and withdraw leave requests"),
                 of(AttendancePermissions.LEAVE_REQUEST_MANAGE, UPDATE, "Xử lý đơn nghỉ đã duyệt",
                         "Handle approved leave requests"),
+                of(AttendancePermissions.LEAVE_REQUEST_VIEW_ATTACHMENT, VIEW, "Xem tệp đính kèm của đơn nghỉ",
+                        "View the attachments of leave requests"),
                 of(AttendancePermissions.LEAVE_SI_DATA_VIEW, VIEW, "Xem dữ liệu hồ sơ BHXH của đơn nghỉ",
                         "View SI claim data of leave requests"),
                 of(AttendancePermissions.LEAVE_BALANCE_VIEW, VIEW, "Xem số dư phép", "View leave balances"),

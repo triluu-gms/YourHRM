@@ -31,6 +31,8 @@ export const AttendancePermissions = {
   LEAVE_REQUEST_VIEW: 'att.leave_request.view',
   LEAVE_REQUEST_CREATE: 'att.leave_request.create',
   LEAVE_REQUEST_MANAGE: 'att.leave_request.manage',
+  /** The line manager (Core's derived role) opens the files of the leave requests they approve (ATT-061). */
+  LEAVE_REQUEST_VIEW_ATTACHMENT: 'att.leave_request.view_attachment',
   LEAVE_SI_DATA_VIEW: 'att.leave_request.view_si_data',
   LEAVE_BALANCE_VIEW: 'att.leave_balance.view',
   LEAVE_BALANCE_ADJUST: 'att.leave_balance.adjust',

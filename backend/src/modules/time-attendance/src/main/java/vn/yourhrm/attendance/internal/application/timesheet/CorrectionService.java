@@ -15,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
 import vn.yourhrm.attendance.api.AttendancePermissions;
+import vn.yourhrm.attendance.internal.application.AttachmentFiles;
 import vn.yourhrm.attendance.internal.infra.AttTransactional;
 import vn.yourhrm.attendance.internal.infra.punch.PunchStore;
 import vn.yourhrm.attendance.internal.infra.timesheet.TimesheetStore;
@@ -22,6 +23,7 @@ import vn.yourhrm.attendance.internal.infra.timesheet.TimesheetStore.CodeRow;
 import vn.yourhrm.attendance.internal.infra.timesheet.TimesheetStore.CorrectionRow;
 import vn.yourhrm.attendance.internal.infra.timesheet.TimesheetStore.DayRow;
 import vn.yourhrm.attendance.internal.infra.timesheet.TimesheetStore.NewCorrection;
+import vn.yourhrm.core.api.Documents;
 import vn.yourhrm.core.api.Settings;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
 import vn.yourhrm.shared.auth.api.AuthorizationTarget;
@@ -36,7 +38,8 @@ import vn.yourhrm.shared.workflow.api.WorkflowService.StartRequest;
  * every change.
  * <ul>
  *   <li><b>Requests</b> (ESS, or HR on behalf): missing punch, wrong time, forgotten check-in, client site, code change
- *       (CT / WFH in P1), with a reason and attachments; approved through Core's workflow
+ *       (CT / WFH in P1), with a reason and attachments (correction evidence of the employment, see
+ *       {@link CorrectionDocuments}, kept in {@code attachment_document_ids}); approved through Core's workflow
  *       ({@code att.ATT_CORRECTION}); a monthly limit per employee applies ({@code att.correction_monthly_limit}).
  *       On approval the day is recomputed and the request becomes APPLIED.</li>
  *   <li><b>Admin / bulk edits</b>: a code and / or the in / out times of one or many days, with a mandatory reason;
@@ -75,10 +78,14 @@ public class CorrectionService {
     private final AuthorizationService authz;
     private final BusinessClock clock;
     private final JsonMapper json;
+    private final CorrectionDocuments evidence;
+    private final AttachmentFiles files;
 
     public CorrectionService(TimesheetStore store, PunchStore punches, TimesheetProcessor processor,
             WorkflowService workflow, Settings settings, AuthorizationService authz, BusinessClock clock,
-            JsonMapper json) {
+            JsonMapper json, CorrectionDocuments evidence, AttachmentFiles files) {
+        this.evidence = evidence;
+        this.files = files;
         this.store = store;
         this.punches = punches;
         this.processor = processor;
@@ -147,10 +154,12 @@ public class CorrectionService {
             throw ApiException.conflict("correction-limit-reached", "At most " + limit
                     + " correction requests per month are allowed");
         }
+        // BR-ATT-036: the supporting files are kept on the correction itself (HR / payroll views), not only on the
+        // approver's workflow task; each must be correction evidence of this employment
+        List<UUID> attachments = evidence.check(employmentId, in.attachmentDocumentIds());
         UUID id = store.insertCorrection(new NewCorrection(employmentId, in.workDate(), where.legalEntityId(),
                 where.orgUnitId(), type, in.requestedIn(), in.requestedOut(), code, TimesheetInputs.text(in.reasonCode()),
-                in.reasonText().strip(), in.attachmentDocumentIds() == null ? List.of() : in.attachmentDocumentIds(),
-                "ESS", null, "PENDING"));
+                in.reasonText().strip(), attachments, "ESS", null, "PENDING"));
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("workDate", in.workDate().toString());
         summary.put("correctionType", type);
@@ -164,6 +173,9 @@ public class CorrectionService {
             summary.put("requestedCode", code);
         }
         summary.put("reason", in.reasonText().strip());
+        if (!attachments.isEmpty()) {
+            summary.put("attachmentCount", attachments.size());
+        }
         UUID person = punches.personOf(employmentId).orElse(null);
         var started = workflow.start(new StartRequest(TimesheetCatalogues.PROCESS_CORRECTION,
                 TimesheetCatalogues.SUBJECT_CORRECTION, id, 0, "att-correction-" + id, null, person,
@@ -198,6 +210,44 @@ public class CorrectionService {
                 return Map.of("status", "CANCELLED");
             }
         }
+    }
+
+    /**
+     * The files a correction cites (BR-ATT-036), for HR and payroll: needs {@code att.timesheet.view} on the
+     * employment as of the work date, or {@code att.timesheet_correction.request} (the requester, HR on behalf).
+     */
+    @AttTransactional(readOnly = true)
+    public List<AttachmentFiles.FileView> attachments(UUID correctionId) {
+        CorrectionRow c = visibleCorrection(correctionId);
+        return files.list(c.attachmentDocumentIds());
+    }
+
+    /** A short-lived link to one file of a correction; the download is audited. */
+    @AttTransactional
+    public Documents.DownloadLink attachmentLink(UUID correctionId, UUID documentId) {
+        CorrectionRow c = visibleCorrection(correctionId);
+        return files.link(c.attachmentDocumentIds(), documentId, "timesheet_correction", c.id(), c.legalEntityId(),
+                c.employmentId(), authz.can(AttendancePermissions.TIMESHEET_VIEW, target(c), c.workDate())
+                        ? "TIMESHEET_VIEW" : "CORRECTION_REQUEST");
+    }
+
+    private CorrectionRow visibleCorrection(UUID correctionId) {
+        CorrectionRow c = store.correction(correctionId)
+                .orElseThrow(() -> ApiException.notFound("Timesheet correction", correctionId));
+        AuthorizationTarget target = target(c);
+        if (!authz.can(AttendancePermissions.TIMESHEET_VIEW, target, c.workDate())
+                && !authz.can(AttendancePermissions.TIMESHEET_CORRECTION_REQUEST, target, c.workDate())) {
+            // outside the caller's scope: the correction does not exist for them
+            throw ApiException.notFound("Timesheet correction", correctionId);
+        }
+        return c;
+    }
+
+    private AuthorizationTarget target(CorrectionRow c) {
+        return punches.placement(c.employmentId(), c.workDate())
+                .<AuthorizationTarget>map(p -> new AuthorizationTarget.Employee(c.employmentId(), p.legalEntityId(),
+                        p.orgUnitId(), p.locationId()))
+                .orElse(new AuthorizationTarget.LegalEntity(c.legalEntityId()));
     }
 
     // ------------------------------------------------------------------------------------------- admin edits

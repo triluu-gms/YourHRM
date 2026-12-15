@@ -24,7 +24,10 @@ import vn.yourhrm.shared.common.error.ApiException;
  * with the same checks as the HR path, so the employee's SELF-scoped {@code att.timesheet_correction.request},
  * {@code att.overtime.request} and {@code att.overtime.consent} are checked there again.
  *
- * <p>Correction attachments are uploaded to the request's Core workflow instance once it exists
+ * <p>Correction attachments (BR-ATT-036, review 2026-12-07 §3.3) are uploaded before the request as correction evidence
+ * of the employment ({@code POST /core/documents}, type {@code ATT_CORRECTION_EVIDENCE}) and cited in
+ * {@code attachmentDocumentIds}: they are kept on the correction ({@code attachment_document_ids}), so the HR and
+ * payroll views show them. The ESS page also attaches the files to the request's Core workflow instance once it exists
  * ({@code POST /core/workflow/instances/{id}/attachments}, BR-CORE-054), where the approver sees them.
  */
 @Service

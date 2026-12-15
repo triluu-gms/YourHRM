@@ -330,6 +330,7 @@ public class DocumentService implements Documents, DocumentScanResults {
      * the owner record themselves (the workflow engine: requester, approvers and viewers of the request). The scan,
      * TTL and download audit rules still apply.
      */
+    @Override
     @Transactional
     public DownloadLink trustedLink(UUID documentId, Integer versionNo) {
         Row d = row(documentId, false);
@@ -390,7 +391,8 @@ public class DocumentService implements Documents, DocumentScanResults {
         return find(id).orElseThrow();
     }
 
-    /** Metadata of a document without the access check, for Core engines. */
+    /** Metadata of a document without the access check, for Core engines and owning modules. */
+    @Override
     @Transactional(readOnly = true)
     public Optional<DocumentView> find(UUID documentId) {
         return jdbc.sql(ROW_SQL + " where tenant_id = :t and id = :id")

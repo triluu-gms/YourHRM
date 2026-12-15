@@ -20,6 +20,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.attendance.api.AttendancePermissions;
 import vn.yourhrm.attendance.api.LeaveSettlements.Settlement;
+import vn.yourhrm.attendance.internal.application.AttachmentFiles;
+import vn.yourhrm.attendance.internal.application.leave.LeaveAttachmentService;
 import vn.yourhrm.attendance.internal.application.leave.LeaveBalanceService;
 import vn.yourhrm.attendance.internal.application.leave.LeaveBalanceService.AdjustInput;
 import vn.yourhrm.attendance.internal.application.leave.LeaveBalanceService.BalanceView;
@@ -38,6 +40,7 @@ import vn.yourhrm.attendance.internal.infra.leave.LeaveStore.PolicyRow;
 import vn.yourhrm.attendance.internal.application.EmploymentLabels;
 import vn.yourhrm.attendance.internal.infra.leave.LeaveStore.RequestRow;
 import vn.yourhrm.attendance.internal.web.EmployeeLabelled;
+import vn.yourhrm.core.api.Documents;
 import vn.yourhrm.attendance.internal.infra.leave.LeaveStore.TypeRow;
 import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.EntitlementCheck;
@@ -58,9 +61,11 @@ class LeaveController {
     private final LeaveBalanceService balances;
     private final EmploymentLabels labels;
     private final EntitlementCheck entitlement;
+    private final LeaveAttachmentService attachments;
 
     LeaveController(LeaveTypeService types, LeaveRequestService requests, LeaveBalanceService balances,
-            EmploymentLabels labels, EntitlementCheck entitlement) {
+            EmploymentLabels labels, EntitlementCheck entitlement, LeaveAttachmentService attachments) {
+        this.attachments = attachments;
         this.entitlement = entitlement;
         this.labels = labels;
         this.types = types;
@@ -201,6 +206,23 @@ class LeaveController {
     @RequiresPermission(AttendancePermissions.LEAVE_REQUEST_MANAGE)
     public RequestRow updateSiClaim(@PathVariable UUID id, @RequestBody SiClaimInput in) {
         return requests.updateSiClaim(id, in);
+    }
+
+    /**
+     * The supporting files of a request (ATT-061), for the line manager who approves it ({@code view_attachment}
+     * through Core's LINE_MANAGER role) and HR ({@code att.leave_request.view} in scope also passes the service check).
+     */
+    @GetMapping("/leave-requests/{id}/attachments")
+    @RequiresPermission(AttendancePermissions.LEAVE_REQUEST_VIEW_ATTACHMENT)
+    public List<AttachmentFiles.FileView> attachments(@PathVariable UUID id) {
+        return attachments.list(id);
+    }
+
+    /** A short-lived link to one of the request's files; every download is audited. */
+    @PostMapping("/leave-requests/{id}/attachments/{documentId}/download-link")
+    @RequiresPermission(AttendancePermissions.LEAVE_REQUEST_VIEW_ATTACHMENT)
+    public Documents.DownloadLink attachmentLink(@PathVariable UUID id, @PathVariable UUID documentId) {
+        return attachments.link(id, documentId);
     }
 
     /** P3 health data: audited read. */

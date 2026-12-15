@@ -10,10 +10,13 @@ import { periodsRoutes } from './areas/periods/routes';
 import { reportsRoutes } from './areas/reports/routes';
 import { essRoutes } from './areas/ess/routes';
 import './common/i18n';
+import { LeaveWorkflowPanel } from './areas/leave/LeaveRequestFiles';
 
 /** What the Time & Attendance module plugs into the app: menu + routes under the admin shell. */
 export const attendanceRegistry: Partial<ShellRegistry> = {
   menu: attendanceMenu,
+  // ATT-061: the line manager approving a leave request sees its files in Core's task drawer / request detail
+  workflowSubjectPanels: { 'att.leave_request': LeaveWorkflowPanel },
 };
 
 export const attendanceRoutes = [

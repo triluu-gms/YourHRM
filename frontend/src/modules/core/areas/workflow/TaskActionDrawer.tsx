@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { isProblem, type UUID } from '@/shared/api';
 import { FormDrawer, useFeedback } from '@/shared/components';
+import { WorkflowSubjectPanel } from '@/shared/navigation';
 import { instanceQuery, processTypesQuery, useTaskAction } from './queries';
 import { UserPicker, processName, useActionLabel } from './common';
 import { AttachmentInput } from './AttachmentInput';
@@ -133,6 +134,7 @@ export function TaskActionDrawer({
           </Typography.Text>
         </Typography.Paragraph>
       ) : null}
+      <WorkflowSubjectPanel subjectType={detail.data?.subjectType} subjectId={detail.data?.subjectId} />
       <Form<FormValues> form={form} layout="vertical" initialValues={{ action: 'APPROVE' }} requiredMark="optional">
         <Form.Item name="action" label={t('action.type')} rules={[{ required: true }]}>
           <Radio.Group

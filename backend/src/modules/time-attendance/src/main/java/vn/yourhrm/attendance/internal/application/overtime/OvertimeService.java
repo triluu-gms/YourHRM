@@ -230,7 +230,8 @@ public class OvertimeService {
 
     /**
      * The employee declines overtime a manager planned (ESS): only a DRAFT request still waiting for the consent of the
-     * caller themself. The request is cancelled; the reason goes to the audit trail.
+     * caller themself. The request is cancelled; the reason goes to the audit trail and the user who planned it is
+     * notified ({@code att.OvertimeConsentDeclined}, after commit).
      */
     @AttTransactional
     public RequestView decline(UUID id, String reason) {
@@ -251,6 +252,9 @@ public class OvertimeService {
             details.put("reason", blankToNull(reason));
         }
         audit.record(new BusinessAction("DECLINE", "att", "overtime_request", id, r.legalEntityId(), details));
+        if (r.createdBy() != null && !r.createdBy().equals(actor())) {
+            consentNotifier.consentDeclined(r.createdBy(), id, r.workDate());
+        }
         return view(id);
     }
 

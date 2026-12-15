@@ -16,6 +16,12 @@ export interface ShellRegistry {
   brand?: ComponentType<{ tenantName: string; compact: boolean; fallback: ReactNode }>;
   /** Route of the home page after login. */
   homePath: string;
+  /**
+   * Extra content a module shows for a record of its own in Core's approval screens (task drawer, request detail),
+   * keyed by the workflow subject type, e.g. `att.leave_request` → the leave request's attached files (ATT-061).
+   * Renders nothing when the user may not see it.
+   */
+  workflowSubjectPanels?: Record<string, ComponentType<{ subjectId: string }>>;
 }
 
 const ShellRegistryContext = createContext<ShellRegistry>({ menu: [], headerWidgets: [], homePath: '/' });
@@ -34,5 +40,13 @@ export function mergeRegistries(parts: Partial<ShellRegistry>[]): ShellRegistry 
     headerWidgets: parts.flatMap((p) => p.headerWidgets ?? []),
     homePath: parts.find((p) => p.homePath)?.homePath ?? '/',
     brand: parts.find((p) => p.brand)?.brand,
+    workflowSubjectPanels: Object.assign({}, ...parts.map((p) => p.workflowSubjectPanels ?? {})),
   };
+}
+
+/** The module's panel for a workflow subject, if one is registered (see {@link ShellRegistry.workflowSubjectPanels}). */
+export function WorkflowSubjectPanel({ subjectType, subjectId }: { subjectType?: string | null; subjectId?: string | null }) {
+  const registry = useShellRegistry();
+  const Panel = subjectType ? registry.workflowSubjectPanels?.[subjectType] : undefined;
+  return Panel && subjectId ? <Panel subjectId={subjectId} /> : null;
 }

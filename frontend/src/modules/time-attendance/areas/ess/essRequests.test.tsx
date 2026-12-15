@@ -46,9 +46,10 @@ const day: MyDay = {
 };
 
 describe('ESS correction request (BR-ATT-036)', () => {
-  it('requests a correction of a day with a file attached to the approval request', async () => {
+  it('requests a correction of a day with a file kept on the correction and attached to the approval request', async () => {
     let body: Record<string, unknown> | undefined;
     let uploaded = 0;
+    let evidence = 0;
     let cited: Record<string, unknown> | undefined;
     const detail: MyDayDetail = { day, punches: [], corrections: [] };
     server.use(
@@ -67,6 +68,12 @@ describe('ESS correction request (BR-ATT-036)', () => {
       http.post(`${API}/attendance/me/timesheet-corrections`, async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>;
         return HttpResponse.json({ id: 'c1', workDate: '2026-11-03', correctionType: 'CODE_CHANGE', status: 'PENDING', workflowInstanceId: WF }, { status: 201 });
+      }),
+      // first stored as correction evidence of my employment (kept on the correction for HR / payroll)
+      // (the multipart body is not read: request.formData() aborts under Node 24 + jsdom, see the other upload tests)
+      http.post(`${API}/core/documents`, () => {
+        evidence++;
+        return HttpResponse.json({ id: 'e1', status: 'PENDING_SCAN' }, { status: 201 });
       }),
       http.post(`${API}/core/workflow/instances/${WF}/attachments`, () => {
         uploaded++;
@@ -104,7 +111,9 @@ describe('ESS correction request (BR-ATT-036)', () => {
       requestedIn: null,
       requestedOut: null,
       reasonText: 'Visited the Hải Phòng plant',
+      attachmentDocumentIds: ['e1'],
     });
+    expect(evidence).toBe(1);
     expect(uploaded).toBe(1);
     expect(cited).toEqual({ action: 'COMMENT', comment: 'Visited the Hải Phòng plant', attachmentIds: ['d1'] });
     expect(await screen.findByText('Correction request sent for approval.')).toBeInTheDocument();
@@ -259,4 +268,40 @@ describe('ESS menu', () => {
       ]),
     );
   });
+});
+
+describe('ESS my timesheet: hourly leave (ATT-061)', () => {
+  it('shows the hours of approved hourly leave on the day and in its detail', async () => {
+    const leaveDay: MyDay = {
+      ...day,
+      dayStatus: 'PRESENT',
+      dayStatusLabel: 'Present',
+      exceptions: [],
+      codes: [
+        { code: 'R', label: 'Personal leave', quantity: 0.25, hours: 2 },
+        { code: 'X', label: 'Present', quantity: 0.75, hours: null },
+      ],
+    };
+    server.use(
+      ...lookups,
+      http.get(`${API}/core/me`, () => HttpResponse.json(meWith(P.ESS_VIEW))),
+      http.get(`${API}/attendance/me/timesheets`, () => HttpResponse.json([leaveDay])),
+      http.get(`${API}/attendance/me/exceptions`, () => HttpResponse.json([])),
+      http.get(`${API}/attendance/me/punches`, () => HttpResponse.json([])),
+      http.get(`${API}/attendance/me/timesheets/2026-11-03`, () =>
+        HttpResponse.json({ day: leaveDay, punches: [], corrections: [] } satisfies MyDayDetail),
+      ),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<MyTimesheetPage />);
+    expect(await screen.findByRole('columnheader', { name: 'Hourly leave' })).toBeInTheDocument();
+    expect(await screen.findByText('R 2 h')).toBeInTheDocument();
+    expect(screen.queryByText(/^X .* h$/)).not.toBeInTheDocument();
+
+    await user.click(await screen.findByRole('button', { name: /03\/11\/2026/ }));
+    const drawer = await screen.findByRole('dialog');
+    expect(await within(drawer).findByRole('columnheader', { name: 'Hours' })).toBeInTheDocument();
+    expect(within(drawer).getByText('Personal leave')).toBeInTheDocument();
+  }, 30_000);
 });

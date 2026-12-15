@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { Alert, Button, Card, DatePicker, Drawer, Empty, Space, Tabs, Tag, Typography } from 'antd';
-import { DeleteOutlined, EditOutlined, EyeOutlined, FormOutlined, PlusOutlined, SyncOutlined } from '@ant-design/icons';
+import { Alert, Button, Card, DatePicker, Drawer, Empty, Popover, Space, Tabs, Tag, Typography } from 'antd';
+import { DeleteOutlined, EditOutlined, EyeOutlined, FormOutlined, PaperClipOutlined, PlusOutlined, SyncOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import type { ISODate, UUID } from '@/shared/api';
 import { PermissionGate, usePermission } from '@/shared/auth';
 import { ConfirmButton, DataTable, DescriptionList, PageHeader, ProblemAlert, StatusTag, useFeedback } from '@/shared/components';
 import { DATE_FORMAT, formatDate, formatDateTime, ISO_DATE } from '@/shared/format';
-import { ATT_NS, EmployeeSelect } from '../../common';
+import { ATT_NS, EmployeeSelect, RequestFiles } from '../../common';
 import { AttendancePermissions as P } from '../../permissions';
 import type { CorrectionRow, DayRow, MenstrualBreakDeclaration, PunchRow } from './api';
 import {
@@ -246,6 +246,11 @@ function DayDrawer({ employmentId, workDate, onClose }: { employmentId: UUID; wo
             dataIndex: 'status',
             render: (s: string) => <StatusTag status={s} labels={{ [s]: t(`correctionStatus.${s}`, { defaultValue: s }) }} />,
           },
+          {
+            title: t('attachments.label'),
+            key: 'files',
+            render: (_, c) => <CorrectionFiles correction={c} />,
+          },
         ]}
       />
 
@@ -380,5 +385,30 @@ function MenstrualTab({ employmentId, month: initialMonth }: { employmentId: UUI
         ]}
       />
     </Card>
+  );
+}
+
+/** The evidence a correction cites (BR-ATT-036): opened on demand through T&A (scope-checked, download audited). */
+function CorrectionFiles({ correction }: { correction: CorrectionRow }) {
+  const { t } = useTranslation(NS);
+  const [open, setOpen] = useState(false);
+  const n = correction.attachmentDocumentIds?.length ?? 0;
+  if (n === 0) return null;
+  return (
+    <Popover
+      open={open}
+      onOpenChange={setOpen}
+      trigger="click"
+      title={t('attachments.label')}
+      content={
+        <div style={{ width: 360 }}>
+          <RequestFiles of={{ kind: 'correction', correctionId: correction.id }} enabled={open} />
+        </div>
+      }
+    >
+      <Button size="small" icon={<PaperClipOutlined />} aria-label={t('attachments.show', { count: n })}>
+        {n}
+      </Button>
+    </Popover>
   );
 }

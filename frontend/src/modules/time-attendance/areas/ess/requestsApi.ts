@@ -24,6 +24,8 @@ export interface MyCorrectionBody {
   requestedOut?: ISOInstant | null;
   requestedCode?: string | null;
   reasonText: string;
+  /** Correction evidence of the employment (`ATT_CORRECTION_EVIDENCE` Core documents), kept on the correction. */
+  attachmentDocumentIds?: UUID[] | null;
 }
 
 /** `TimesheetStore.CorrectionRow` (fields the ESS confirmation needs). */

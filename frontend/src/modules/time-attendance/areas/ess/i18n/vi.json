@@ -28,7 +28,9 @@
       "days": "Ngày công",
       "exceptions": "Ngoại lệ ({count, number})",
       "punches": "Dữ liệu chấm công"
-    }
+    },
+    "leaveHours": "Nghỉ theo giờ",
+    "leaveHoursValue": "{code} {hours, number} giờ"
   },
   "punch": {
     "at": "Thời điểm",
@@ -74,7 +76,8 @@
     "requestedIn": "Giờ vào đề nghị",
     "requestedOut": "Giờ ra đề nghị",
     "requestedCode": "Ký hiệu đề nghị",
-    "createdAt": "Ngày tạo"
+    "createdAt": "Ngày tạo",
+    "hours": "Số giờ"
   },
   "schedule": {
     "title": "Lịch làm việc của tôi",
