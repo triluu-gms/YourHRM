@@ -38,14 +38,17 @@ import vn.yourhrm.shared.common.time.BusinessClock;
 /**
  * API clients of a tenant (BR-SAAS-056): the Tenant Admin creates an API key or an OAuth 2.0 client-credentials client
  * with scopes per resource (read; {@code webhooks:write} for subscriptions), an optional legal-entity restriction,
- * per-client rate limits and an expiry. The secret is 256 random bits, shown once, stored as its SHA-256 only
- * (D-dev4-01). Rotation issues a new secret and keeps the old one valid for {@code yhrm.saas.api.rotation-grace}
- * (D-dev4-02); revocation is immediate and ends every access token. Every change is row-audited
+ * per-client rate limits and an expiry. Rotation issues a new secret and keeps the old one valid for
+ * {@code yhrm.saas.api.rotation-grace} (D-dev4-02, 24 h); revocation is immediate. Every change is row-audited
  * ({@code audit.audit_event}); usage is counted per client and day.
  *
- * <p>Credentials: an API key is presented as {@code <clientId>.<secret>}; a client-credentials client exchanges
- * {@code client_id} + {@code client_secret} at {@code POST /api/public/oauth/token} for an opaque bearer token valid
- * {@code yhrm.saas.api.token-ttl}. Both resolve to an {@link ApiCaller}.
+ * <p>Credential providers (PM decision D-dev4-01): KEYCLOAK (production) — each secret generation is a Keycloak
+ * confidential client ({@link ApiClientIdentity}); YourHRM stores no secret and no hash; the token endpoint
+ * {@code POST /api/public/oauth/token} and API keys {@code <clientId>.<secret>} are exchanged at Keycloak for a JWT
+ * (lifespan {@code yhrm.saas.api.token-ttl}, 15 min) that is verified against the realm's JWKS, and every request
+ * also checks the client's status (cached 30 s, evicted on change) so a revocation stops a still-signed token. LOCAL
+ * (dev / tests only, start-up refuses it under a production profile) — the secret is 256 random bits kept as its
+ * SHA-256 and the token is opaque. Both resolve to an {@link ApiCaller}.
  */
 @Service
 public class ApiClientService {
@@ -84,11 +87,23 @@ public class ApiClientService {
     private final TransactionTemplate tx;
     private final Duration tokenTtl;
     private final Duration rotationGrace;
+    private final ApiClientIdentity identity;
+    private final ApiClientStatusCache statusCache;
+    private final vn.yourhrm.saas.internal.application.cache.CacheInvalidationBus cacheBus;
+    private final com.github.benmanes.caffeine.cache.Cache<String, ApiClientIdentity.AccessToken> keyTokens =
+            com.github.benmanes.caffeine.cache.Caffeine.newBuilder().maximumSize(10_000)
+                    .expireAfterWrite(Duration.ofMinutes(5)).build();
 
     public ApiClientService(ApiClientStore store, BusinessClock clock,
             @Qualifier(SaasDb.TX) PlatformTransactionManager tm,
             @Value("${yhrm.saas.api.token-ttl:15m}") Duration tokenTtl,
-            @Value("${yhrm.saas.api.rotation-grace:24h}") Duration rotationGrace) {
+            @Value("${yhrm.saas.api.rotation-grace:24h}") Duration rotationGrace,
+            org.springframework.beans.factory.ObjectProvider<ApiClientIdentity> identity,
+            ApiClientStatusCache statusCache,
+            vn.yourhrm.saas.internal.application.cache.CacheInvalidationBus cacheBus) {
+        this.identity = identity.getIfAvailable();
+        this.statusCache = statusCache;
+        this.cacheBus = cacheBus;
         this.store = store;
         this.clock = clock;
         this.tx = new TransactionTemplate(tm);
@@ -136,6 +151,19 @@ public class ApiClientService {
         TenantContext ctx = TenantContext.current();
         UUID id = Ids.newId();
         String clientId = (KIND_API_KEY.equals(kind) ? "yhk_" : "yhc_") + HexFormat.of().formatHex(random(12));
+        if (identity != null) {
+            ApiClientIdentity.Generation g = identity.register(ctx.tenantId(), clientId, n.name().strip(), tokenTtl);
+            try {
+                store.insertKeycloak(ctx.tenantId(), id, n.name().strip(), blankToNull(n.description()), kind,
+                        clientId, g.realm(), g.clientUuid(), g.idpClientId(), scopes, distinct(n.legalEntityIds()),
+                        n.rateLimitPerMinute(), n.dailyQuota(), n.expiresAt(), ctx.userAccountId());
+            } catch (RuntimeException e) {
+                identity.delete(g.realm(), g.clientUuid());        // no orphan client in Keycloak
+                throw e;
+            }
+            return new Issued(get(id), clientId, g.secret(), KIND_API_KEY.equals(kind) ? clientId + "." + g.secret()
+                    : null);
+        }
         String secret = newSecret();
         store.insert(ctx.tenantId(), id, n.name().strip(), blankToNull(n.description()), kind, clientId,
                 sha256(secret), last4(secret), scopes, distinct(n.legalEntityIds()), n.rateLimitPerMinute(),
@@ -156,6 +184,7 @@ public class ApiClientService {
                 ch.scopes() == null ? c.scopes() : validScopes(ch.scopes()),
                 ch.legalEntityIds() == null ? c.legalEntityIds() : distinct(ch.legalEntityIds()),
                 ch.rateLimitPerMinute(), ch.dailyQuota(), ch.expiresAt(), TenantContext.current().userAccountId());
+        changed();
         return get(id);
     }
 
@@ -163,6 +192,22 @@ public class ApiClientService {
     @SaasTransactional
     public Issued rotate(UUID id, boolean immediate) {
         Client c = active(id);
+        if ("KEYCLOAK".equals(c.credentialProvider())) {
+            ApiClientStore.IdpClients old = store.idpClients(id).orElseThrow();
+            ApiClientIdentity.Generation g = requireIdentity().register(c.tenantId(), c.clientId(), c.name(),
+                    tokenTtl);
+            if (old.previousClientUuid() != null) {
+                identity.delete(old.realm(), old.previousClientUuid());   // only one generation in grace
+            }
+            store.rotateKeycloak(id, g.clientUuid(), g.idpClientId(), immediate ? null : clock.now().plus(rotationGrace),
+                    TenantContext.current().userAccountId());
+            if (immediate) {
+                identity.delete(old.realm(), old.clientUuid());
+            }
+            changed();
+            return new Issued(get(id), c.clientId(), g.secret(),
+                    KIND_API_KEY.equals(c.kind()) ? c.clientId() + "." + g.secret() : null);
+        }
         String secret = newSecret();
         store.rotate(id, sha256(secret), last4(secret), immediate ? null : clock.now().plus(rotationGrace),
                 TenantContext.current().userAccountId());
@@ -176,7 +221,16 @@ public class ApiClientService {
         if (reason == null || reason.isBlank()) {
             throw ApiException.unprocessable("reason-required", "A reason is required to revoke an API client");
         }
-        store.revoke(id, reason.strip(), TenantContext.current().userAccountId());
+        Client c = store.find(id, false).orElseThrow();
+        if ("KEYCLOAK".equals(c.credentialProvider())) {
+            ApiClientStore.IdpClients idp = store.idpClients(id).orElseThrow();
+            store.revokeKeycloak(id, reason.strip(), TenantContext.current().userAccountId());
+            requireIdentity().delete(idp.realm(), idp.clientUuid());
+            identity.delete(idp.realm(), idp.previousClientUuid());
+        } else {
+            store.revoke(id, reason.strip(), TenantContext.current().userAccountId());
+        }
+        changed();
         return get(id);
     }
 
@@ -188,7 +242,77 @@ public class ApiClientService {
         if (dot <= 0 || !presented.startsWith("yhk_")) {
             return Optional.empty();
         }
-        return verify(presented.substring(0, dot), presented.substring(dot + 1), KIND_API_KEY);
+        String clientId = presented.substring(0, dot);
+        if (!clientId.matches("^yhk_[a-f0-9]{24}$")) {
+            return Optional.empty();
+        }
+        Optional<ApiClientStore.Idp> idp = platform(() -> store.idp(clientId));
+        if (idp.isPresent() && "KEYCLOAK".equals(idp.get().provider())) {
+            if (!KIND_API_KEY.equals(idp.get().kind())) {
+                return Optional.empty();
+            }
+            String cacheKey = sha256(presented);
+            ApiClientIdentity.AccessToken cached = keyTokens.getIfPresent(cacheKey);
+            if (cached != null) {
+                Optional<ApiCaller> c = authenticateJwt(cached.token());
+                if (c.isPresent()) {
+                    return c;
+                }
+                keyTokens.invalidate(cacheKey);
+            }
+            Optional<ApiClientIdentity.AccessToken> t = exchange(idp.get(), presented.substring(dot + 1));
+            t.filter(x -> x.expiresInSeconds() > 60).ifPresent(x -> keyTokens.put(cacheKey, x));
+            return t.flatMap(x -> authenticateJwt(x.token()));
+        }
+        return verify(clientId, presented.substring(dot + 1), KIND_API_KEY);
+    }
+
+    /**
+     * A Keycloak access token (D-dev4-01): valid signature of an accepted realm, a known secret generation of an
+     * ACTIVE, unexpired client of the token's own tenant ({@code tid}); a previous generation only within its grace
+     * window. Scopes = the client's scopes (narrowed by the token's scope claim when it names API scopes).
+     */
+    public Optional<ApiCaller> authenticateJwt(String jwt) {
+        if (identity == null || jwt == null || jwt.length() > 8192) {
+            return Optional.empty();
+        }
+        Optional<ApiClientIdentity.Verified> v = identity.verify(jwt);
+        if (v.isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<ApiClientStore.IdpOwner> owner = platform(() -> store.byIdpClient(v.get().idpClientId()));
+        if (owner.isEmpty() || !owner.get().tenantId().equals(v.get().tenantId())) {
+            return Optional.empty();
+        }
+        ApiClientStore.IdpOwner o = owner.get();
+        if (!o.currentGeneration() && (o.previousValidUntil() == null || !o.previousValidUntil().isAfter(clock.now()))) {
+            return Optional.empty();
+        }
+        return statusCache.get(o.tenantId(), o.id(), () -> inTenant(o.tenantId(), () -> store.find(o.id(), false)))
+                .filter(this::usable).map(c -> {
+                    ApiCaller caller = caller(c);
+                    Set<String> named = new LinkedHashSet<>(v.get().scopes());
+                    named.retainAll(caller.scopes());
+                    if (named.isEmpty()) {
+                        return caller;
+                    }
+                    return new ApiCaller(caller.tenantId(), caller.apiClientId(), caller.clientId(), caller.name(),
+                            Set.copyOf(named), caller.legalEntityIds(), caller.rateLimitPerMinute(),
+                            caller.dailyQuota());
+                });
+    }
+
+    /** The current generation, else the previous one within its grace window (D-dev4-02). */
+    private Optional<ApiClientIdentity.AccessToken> exchange(ApiClientStore.Idp idp, String secret) {
+        if (!"ACTIVE".equals(idp.status()) || (idp.expiresAt() != null && !idp.expiresAt().isAfter(clock.now()))) {
+            return Optional.empty();
+        }
+        Optional<ApiClientIdentity.AccessToken> t = requireIdentity().token(idp.realm(), idp.idpClientId(), secret);
+        if (t.isEmpty() && idp.previousIdpClientId() != null && idp.previousValidUntil() != null
+                && idp.previousValidUntil().isAfter(clock.now())) {
+            t = identity.token(idp.realm(), idp.previousIdpClientId(), secret);
+        }
+        return t;
     }
 
     /** An opaque access token of the client-credentials grant. */
@@ -207,6 +331,24 @@ public class ApiClientService {
 
     /** {@code grant_type=client_credentials}; {@code scope} narrows the client's scopes (space separated). */
     public Token issueToken(String clientId, String clientSecret, String scope) {
+        Optional<ApiClientStore.Idp> idp = clientId == null || !clientId.matches("^yhc_[a-f0-9]{24}$")
+                ? Optional.empty() : platform(() -> store.idp(clientId));
+        if (idp.isPresent() && "KEYCLOAK".equals(idp.get().provider())) {
+            ApiClientIdentity.AccessToken t = (KIND_OAUTH.equals(idp.get().kind()) && clientSecret != null
+                    ? exchange(idp.get(), clientSecret) : Optional.<ApiClientIdentity.AccessToken>empty())
+                    .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "invalid_client",
+                            "Unknown client, wrong secret, or the client is revoked or expired"));
+            ApiCaller caller = authenticateJwt(t.token()).orElseThrow(() -> new ApiException(
+                    HttpStatus.UNAUTHORIZED, "invalid_client", "The client is revoked or expired"));
+            if (scope != null && !scope.isBlank()
+                    && !caller.scopes().containsAll(List.of(scope.strip().split("\\s+")))) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_scope",
+                        "The client does not hold every requested scope");
+            }
+            // Keycloak tokens carry the client's scopes; narrowing by `scope` is not applied to them (documented)
+            return new Token(t.token(), "Bearer", t.expiresInSeconds(), String.join(" ", new java.util.TreeSet<>(
+                    caller.scopes())));
+        }
         ApiCaller caller = verify(clientId, clientSecret, KIND_OAUTH)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "invalid_client",
                         "Unknown client, wrong secret, or the client is revoked or expired"));
@@ -262,6 +404,25 @@ public class ApiClientService {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    private ApiClientIdentity requireIdentity() {
+        if (identity == null) {
+            throw new IllegalStateException("This API client lives in Keycloak but no Keycloak adapter is configured");
+        }
+        return identity;
+    }
+
+    /** Evicts the status cache of the bound tenant here and on every instance (revocation is immediate). */
+    private void changed() {
+        UUID tenant = TenantContext.current().tenantId();
+        statusCache.evict(tenant);
+        cacheBus.broadcast(new vn.yourhrm.saas.internal.application.cache.CacheInvalidation(
+                vn.yourhrm.saas.internal.application.cache.CacheInvalidation.Kind.API_CLIENTS, tenant));
+    }
+
+    public boolean keycloak() {
+        return identity != null;
+    }
 
     private Client active(UUID id) {
         Client c = store.find(id, true).orElseThrow(() -> ApiException.notFound("API client", id));

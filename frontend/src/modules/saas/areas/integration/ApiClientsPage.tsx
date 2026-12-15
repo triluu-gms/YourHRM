@@ -33,6 +33,9 @@ interface ClientForm {
 }
 
 /** The label of a scope in the UI language. */
+
+/** Scopes that open personal data or pay amounts (D-dev4-03): the form warns before they are granted. */
+export const SENSITIVE_SCOPES = ['personal_data:read', 'pay_data:read'];
 export function scopeLabel(s: ApiScope | undefined, code: string, lang: string): string {
   if (!s) return code;
   return lang.startsWith('vi') ? s.labelVi : s.labelEn;
@@ -117,7 +120,10 @@ export function ApiClientsPage() {
                 <Tag color="green">{t('status.ACTIVE')}</Tag>
               ),
           },
-          { title: t('field.secret'), render: (_, r) => <code>…{r.client.secretLast4}</code> },
+          {
+            title: t('field.secret'),
+            render: (_, r) => (r.client.secretLast4 ? <code>…{r.client.secretLast4}</code> : <Tag>{t('clients.heldInKeycloak')}</Tag>),
+          },
           { title: t('field.requestsToday'), align: 'right', render: (_, r) => formatNumber(r.requestsToday) },
           { title: t('field.requests30d'), align: 'right', render: (_, r) => formatNumber(r.requests30d) },
           { title: t('field.lastUsedAt'), render: (_, r) => (r.lastUsedAt ? formatDateTime(r.lastUsedAt) : '—') },
@@ -185,6 +191,8 @@ function ClientDrawer({
   const les = useLegalEntities();
   const fb = useFeedback();
   const c = editing?.client;
+  const chosen = Form.useWatch('scopes', form) ?? [];
+  const sensitive = chosen.filter((x) => SENSITIVE_SCOPES.includes(x));
   const submit = async () => {
     let v: ClientForm;
     try {
@@ -257,6 +265,9 @@ function ClientDrawer({
             ))}
           </Checkbox.Group>
         </Form.Item>
+        {sensitive.length > 0 ? (
+          <Alert type="warning" showIcon style={{ marginBottom: 16 }} data-testid="sensitive-scope-warning" message={t('clients.sensitiveScopes', { list: sensitive.join(', ') })} />
+        ) : null}
         <Form.Item name="legalEntityIds" label={t('field.legalEntities')} extra={t('clients.legalEntitiesHelp')}>
           <Select
             mode="multiple"

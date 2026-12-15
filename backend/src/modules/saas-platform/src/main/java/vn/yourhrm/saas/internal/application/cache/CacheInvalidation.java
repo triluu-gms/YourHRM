@@ -24,6 +24,8 @@ public record CacheInvalidation(Kind kind, UUID tenantId) {
         TOGGLES,
         /** An operator changed a tenant's quotas. */
         QUOTAS,
+        /** A tenant's API client was changed, rotated or revoked (BR-SAAS-056). */
+        API_CLIENTS,
         /** Everything (after a pub/sub reconnect, when messages may have been missed). */
         ALL
     }

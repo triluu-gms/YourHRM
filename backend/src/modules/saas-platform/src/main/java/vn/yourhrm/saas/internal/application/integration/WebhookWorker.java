@@ -82,7 +82,7 @@ public class WebhookWorker {
      */
     public Duration jitteredDelayAfter(int failedAttempts) {
         Duration d = delayAfter(failedAttempts);
-        long extra = (long) (d.toMillis() * 0.1 * java.util.concurrent.ThreadLocalRandom.current().nextDouble());
+        long extra = java.util.concurrent.ThreadLocalRandom.current().nextLong(d.toMillis() / 10 + 1);
         return d.plusMillis(extra);
     }
 

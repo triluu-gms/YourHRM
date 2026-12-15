@@ -66,6 +66,25 @@ describe('ApiClientsPage', () => {
     expect(screen.getByText('Active')).toBeInTheDocument();
   });
 
+  it('shows a Keycloak-held secret without any fragment (D-dev4-01)', async () => {
+    server.use(http.get(`${API}/saas/api-clients`, () => HttpResponse.json([view({ secretLast4: null, credentialProvider: 'KEYCLOAK' })])));
+    renderPage(<ApiClientsPage />);
+    expect(await screen.findByText('Held in Keycloak')).toBeInTheDocument();
+    expect(screen.queryByText(/…/)).not.toBeInTheDocument();
+  });
+
+  it('warns before personal data or pay scopes are granted (D-dev4-03)', async () => {
+    server.use(http.get(`${API}/saas/api-clients`, () => HttpResponse.json([])));
+    const user = userEvent.setup();
+    renderPage(<ApiClientsPage />);
+    await user.click(await screen.findByRole('button', { name: /New API client/ }));
+    const drawer = await screen.findByRole('dialog');
+    await user.click(within(drawer).getByLabelText(/Read employees/));
+    expect(within(drawer).queryByTestId('sensitive-scope-warning')).not.toBeInTheDocument();
+    await user.click(within(drawer).getByLabelText(/See personal data/));
+    expect(await within(drawer).findByTestId('sensitive-scope-warning')).toHaveTextContent('personal_data:read');
+  });
+
   it('creates an API key and shows the secret once', async () => {
     let sent: unknown = null;
     server.use(

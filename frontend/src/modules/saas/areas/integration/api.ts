@@ -23,7 +23,9 @@ export interface ApiClient {
   description?: string | null;
   kind: ApiClientKind;
   clientId: string;
-  secretLast4: string;
+  /** Null when the secret is held in Keycloak (D-dev4-01). */
+  secretLast4?: string | null;
+  credentialProvider?: 'LOCAL' | 'KEYCLOAK';
   scopes: string[];
   legalEntityIds: UUID[];
   rateLimitPerMinute?: number | null;

@@ -18,9 +18,12 @@ public class CacheEvictions {
     private final EntitlementService entitlements;
     private final FeatureToggleService toggles;
     private final QuotaService quotas;
+    private final vn.yourhrm.saas.internal.application.integration.ApiClientStatusCache apiClients;
 
     public CacheEvictions(LegalParameterResolver resolver, EntitlementService entitlements,
-            FeatureToggleService toggles, QuotaService quotas) {
+            FeatureToggleService toggles, QuotaService quotas,
+            vn.yourhrm.saas.internal.application.integration.ApiClientStatusCache apiClients) {
+        this.apiClients = apiClients;
         this.resolver = resolver;
         this.entitlements = entitlements;
         this.toggles = toggles;
@@ -35,11 +38,13 @@ public class CacheEvictions {
             case ENTITLEMENTS -> entitlements.evict(i.tenantId());
             case TOGGLES -> toggles.evict(i.tenantId());
             case QUOTAS -> quotas.evict(i.tenantId());
+            case API_CLIENTS -> apiClients.evict(i.tenantId());
             case ALL -> {
                 resolver.evictAll();
                 entitlements.evictAll();
                 toggles.evictAll();
                 quotas.evictAll();
+                apiClients.evictAll();
             }
         }
     }
