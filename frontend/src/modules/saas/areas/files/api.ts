@@ -203,6 +203,84 @@ export interface UploadMark {
   reference?: string | null;
 }
 
+// ------------------------------------------------------------------------------- background exports and schedules
+
+export type BackgroundStatus = 'QUEUED' | 'RUNNING' | 'READY' | 'FAILED' | 'EXPIRED';
+
+/** `ReportExportController.ExportView`: one background export of the caller (BR-SAAS-053). */
+export interface BackgroundExport {
+  id: UUID;
+  reportCode: string;
+  kind: ReportKind;
+  parameters: Record<string, unknown>;
+  columns: string[];
+  format: ExportFormat;
+  lang: ExportLang;
+  status: BackgroundStatus | string;
+  scheduleId?: UUID | null;
+  requestedAt: ISOInstant;
+  startedAt?: ISOInstant | null;
+  completedAt?: ISOInstant | null;
+  fileName?: string | null;
+  rowCount?: number | null;
+  sizeBytes?: number | null;
+  sha256?: string | null;
+  expiresAt?: ISOInstant | null;
+  downloadCount: number;
+  errorCode?: string | null;
+  error?: string | null;
+}
+
+/** `ReportExportService.Download`: a short-lived signed link to the caller's own file. */
+export interface BackgroundDownload {
+  url: string;
+  fileName: string;
+  sha256?: string | null;
+  linkExpiresAt: ISOInstant;
+  fileExpiresAt?: ISOInstant | null;
+}
+
+export type ScheduleFrequency = 'DAILY' | 'WEEKLY' | 'MONTHLY';
+export type ScheduleChannel = 'IN_APP' | 'EMAIL';
+
+/** `ReportExportController.ScheduleView` (BR-SAAS-048); `runTime` is `HH:mm[:ss]`, Vietnam time. */
+export interface ReportSchedule {
+  id: UUID;
+  name: string;
+  reportCode: string;
+  parameters: Record<string, unknown>;
+  columns: string[];
+  format: ExportFormat;
+  lang: ExportLang;
+  frequency: ScheduleFrequency | string;
+  dayOfWeek?: number | null;
+  dayOfMonth?: number | null;
+  runTime: string;
+  channel: ScheduleChannel | string;
+  active: boolean;
+  nextRunAt?: ISOInstant | null;
+  lastRunAt?: ISOInstant | null;
+  lastExportId?: UUID | null;
+  lastStatus?: string | null;
+  createdAt: ISOInstant;
+}
+
+/** `ReportScheduleService.ScheduleRequest`. */
+export interface ScheduleRequest {
+  name: string;
+  reportCode: string;
+  parameters: ParameterValues;
+  columns: string[];
+  format: ExportFormat;
+  lang: ExportLang;
+  frequency: ScheduleFrequency;
+  dayOfWeek?: number | null;
+  dayOfMonth?: number | null;
+  runTime: string;
+  channel: ScheduleChannel;
+  active?: boolean;
+}
+
 // ------------------------------------------------------------------------------------------------ calls
 
 /** POSTs a raw XML body (the generic client only sends JSON) and maps a problem answer to {@link ApiProblem}. */
@@ -231,6 +309,16 @@ export const filesApi = {
     saveBlob(blob, name);
     return name;
   },
+
+  queueExport: (code: string, kind: ReportKind, body: ExportRequest) =>
+    http.post<BackgroundExport>(`/saas/report-exports/${kind === 'LIST' ? 'lists' : 'reports'}/${encodeURIComponent(code)}`, body),
+  myExports: () => http.get<BackgroundExport[]>('/saas/report-exports'),
+  exportLink: (id: UUID) => http.get<BackgroundDownload>(`/saas/report-exports/${id}/download`),
+  schedules: () => http.get<ReportSchedule[]>('/saas/report-schedules'),
+  createSchedule: (body: ScheduleRequest) => http.post<ReportSchedule>('/saas/report-schedules', body),
+  updateSchedule: (id: UUID, body: ScheduleRequest) => http.put<ReportSchedule>(`/saas/report-schedules/${id}`, body),
+  setScheduleActive: (id: UUID, active: boolean) => http.post<ReportSchedule>(`/saas/report-schedules/${id}/active`, { active }),
+  runSchedule: (id: UUID) => http.post<BackgroundExport>(`/saas/report-schedules/${id}/run`),
 
   templates: (formCode?: string) => http.get<StatutoryTemplate[]>('/saas/statutory-templates', { params: { formCode } }),
   inForce: (formCode: string, period: ISODate) =>

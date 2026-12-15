@@ -22,6 +22,8 @@
         "group": "Reports & files",
         "reports": "Report catalogue",
         "outputFiles": "Output file centre",
+        "myExports": "My exports",
+        "schedules": "Scheduled reports",
         "statutoryTemplates": "Statutory templates"
       },
       "golive": {

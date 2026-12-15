@@ -22,6 +22,8 @@
         "group": "Báo cáo & tệp",
         "reports": "Danh mục báo cáo",
         "outputFiles": "Trung tâm tệp đầu ra",
+        "myExports": "Bản xuất của tôi",
+        "schedules": "Báo cáo theo lịch",
         "statutoryTemplates": "Mẫu biểu theo luật định"
       },
       "golive": {

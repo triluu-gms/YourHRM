@@ -6,6 +6,8 @@ import { ReportCataloguePage } from './ReportCataloguePage';
 import { ReportPage } from './ReportPage';
 import { StatutoryTemplatesPage } from './StatutoryTemplatesPage';
 import { OutputFilesPage } from './OutputFilesPage';
+import { BackgroundExportsPage } from './BackgroundExportsPage';
+import { ReportSchedulesPage } from './ReportSchedulesPage';
 import './i18n';
 
 /** EP-SAAS-07 screens. Paths match the menu in `index.ts`. */
@@ -40,4 +42,27 @@ export const outputFilesRoute = createRoute({
   component: OutputFilesPage,
 });
 
-export const routes: AnyRoute[] = [reportCatalogueRoute, reportRoute, statutoryTemplatesRoute, outputFilesRoute];
+/** "My exports" (BR-SAAS-053); the "report ready" notification links here. */
+export const backgroundExportsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/saas/report-exports',
+  beforeLoad: requirePermission(P.REPORT_EXPORT),
+  component: BackgroundExportsPage,
+});
+
+/** Scheduled reports (BR-SAAS-048). */
+export const reportSchedulesRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/saas/report-schedules',
+  beforeLoad: requirePermission(P.REPORT_SCHEDULE_UPDATE),
+  component: ReportSchedulesPage,
+});
+
+export const routes: AnyRoute[] = [
+  reportCatalogueRoute,
+  reportRoute,
+  statutoryTemplatesRoute,
+  outputFilesRoute,
+  backgroundExportsRoute,
+  reportSchedulesRoute,
+];

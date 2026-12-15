@@ -67,7 +67,13 @@
     "truncated": "Only the first {count} rows are shown. Export the file to get the full result.",
     "tooLarge": "The result has more than {limit} rows and cannot be exported.",
     "tooLargeHint": "Narrow the parameters (period, legal entity, status…) and export again. Asynchronous exports of large files come with Phase 2.",
-    "tooLargePdf": "PDF files have a lower row limit: choose Excel or CSV, or narrow the parameters."
+    "tooLargePdf": "PDF files have a lower row limit: choose Excel or CSV, or narrow the parameters.",
+    "backgroundButton": "Export in background",
+    "scheduleButton": "Schedule…",
+    "queued": "Export queued: you will be notified when the file is ready",
+    "queuedTitle": "Export queued",
+    "queuedHint": "The file is built in the background with your data scope and masking; download it from",
+    "tooLargeBackground": "Narrow the parameters, or run it as a background export (larger limit, the file is ready in My exports)."
   },
   "templates": {
     "title": "Statutory templates",
@@ -214,6 +220,83 @@
     "step-up-required": "Sign in again with strong authentication, then retry.",
     "statutory-xml-invalid": "The XML file does not match the published statutory template.",
     "invalid-upload-date": "The upload date is required and cannot be in the future.",
-    "invalid-reference": "The reference has at most 200 characters."
+    "invalid-reference": "The reference has at most 200 characters.",
+    "name-required": "Give the schedule a name",
+    "report-required": "Choose a report",
+    "invalid-frequency": "Frequency is daily, weekly or monthly",
+    "invalid-day-of-week": "Choose a day of the week",
+    "invalid-day-of-month": "The day of the month is 1 to 28",
+    "invalid-run-time": "The time is HH:mm",
+    "invalid-channel": "Delivery is in-app or e-mail"
+  },
+  "exports": {
+    "title": "My exports",
+    "subTitle": "Your background and scheduled report exports; files are kept 7 days",
+    "requestedAt": "Requested",
+    "report": "Report",
+    "status": "Status",
+    "rows": "Rows",
+    "expiresAt": "File available until",
+    "download": "Download",
+    "scheduled": "Scheduled",
+    "statusValue": {
+      "QUEUED": "Queued",
+      "RUNNING": "Running",
+      "READY": "Ready",
+      "FAILED": "Failed",
+      "EXPIRED": "Expired"
+    },
+    "error": {
+      "forbidden": "You no longer have the right to export this report",
+      "not-found": "The report no longer exists or you lost access to it",
+      "export-too-large": "The result is larger than the background export limit"
+    }
+  },
+  "schedules": {
+    "title": "Scheduled reports",
+    "subTitle": "Reports that run automatically with your data scope; new schedules start from a report",
+    "name": "Name",
+    "when": "Runs",
+    "channel": "Delivery",
+    "nextRunAt": "Next run",
+    "lastRun": "Last run",
+    "active": "Active",
+    "runNow": "Run now",
+    "edit": "Edit",
+    "paused": "Schedule paused",
+    "resumed": "Schedule resumed",
+    "queued": "Run queued: see My exports",
+    "saved": "Schedule saved",
+    "save": "Save schedule",
+    "newTitle": "Schedule this report",
+    "editTitle": "Edit schedule",
+    "frequency": "Frequency",
+    "frequencyValue": {
+      "DAILY": "Daily",
+      "WEEKLY": "Weekly",
+      "MONTHLY": "Monthly"
+    },
+    "dayOfWeek": "Day of the week",
+    "dayOfMonth": "Day of the month",
+    "dayOfMonthHint": "1 to 28, so that every month has it",
+    "runTime": "Time",
+    "runTimeHint": "Vietnam time (UTC+7)",
+    "channelHint": "E-mail carries a link to My exports, never the file",
+    "channelValue": {
+      "IN_APP": "In-app notification",
+      "EMAIL": "E-mail with link"
+    },
+    "whenDaily": "Every day at {time}",
+    "whenWeekly": "Every {day} at {time}",
+    "whenMonthly": "Day {day} of every month at {time}",
+    "dow": {
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday",
+      "7": "Sunday"
+    }
   }
 }
