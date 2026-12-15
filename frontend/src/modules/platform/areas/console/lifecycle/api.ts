@@ -1,0 +1,159 @@
+import type { ISOInstant, UUID } from '@/shared/api';
+import { platformHttp as http } from '../session';
+
+/**
+ * Tenant data lifecycle in the back-office (`PlatformDataLifecycleController`; P8, BR-SAAS-018/019/082): full
+ * exports, retention days, legal holds (TENANT holds stop the purge), the data footprint and the two-operator purge.
+ */
+
+/** `LifecycleStore.TenantDates`. */
+export interface TenantDates {
+  id: UUID;
+  slug: string;
+  state: string;
+  terminatedAt?: ISOInstant | null;
+  purgeDueAt?: ISOInstant | null;
+  purgedAt?: ISOInstant | null;
+  retentionDays?: number | null;
+  stateChangedAt?: ISOInstant | null;
+}
+
+/** `LifecycleStore.RowCount`. */
+export interface RowCount {
+  table: string;
+  rows: number;
+  exportable: boolean;
+  purgeable: boolean;
+  purgeLevel: number;
+}
+
+/** `TenantPurgeService.Footprint`. */
+export interface Footprint {
+  tenant: TenantDates;
+  purgeWindowOpen: boolean;
+  legalHold: boolean;
+  tables: RowCount[];
+  purgeableRows: number;
+  retainedRows: number;
+}
+
+/** `LifecycleStore.PurgeRun`: `plan` / `deleted` / `certificate` are JSON text. */
+export interface PurgeRun {
+  id: UUID;
+  tenantId: UUID;
+  status: string;
+  reason: string;
+  plannedBy: UUID;
+  plannedAt: ISOInstant;
+  approvedBy?: UUID | null;
+  approvedAt?: ISOInstant | null;
+  startedAt?: ISOInstant | null;
+  finishedAt?: ISOInstant | null;
+  plan?: string | null;
+  deleted?: string | null;
+  totalDeleted: number;
+  objectsDeleted?: number | null;
+  identityStatus?: string | null;
+  keysDestroyed?: number | null;
+  certificate?: string | null;
+  certificateSha256?: string | null;
+  error?: string | null;
+}
+
+/** `LifecycleStore.ExportRow` (restated: modules never import each other). */
+export interface TenantExport {
+  id: UUID;
+  tenantId: UUID;
+  triggerType: string;
+  status: string;
+  requestedByUser?: UUID | null;
+  requestedByOperator?: UUID | null;
+  reason?: string | null;
+  requestedAt: ISOInstant;
+  dueAt: ISOInstant;
+  startedAt?: ISOInstant | null;
+  completedAt?: ISOInstant | null;
+  attempts: number;
+  formatVersion?: string | null;
+  fileName?: string | null;
+  sha256?: string | null;
+  sizeBytes?: number | null;
+  tableCount?: number | null;
+  rowCount?: number | null;
+  documentCount?: number | null;
+  expiresAt?: ISOInstant | null;
+  downloadCount: number;
+  lastDownloadedAt?: ISOInstant | null;
+  error?: string | null;
+  hasPassphrase: boolean;
+}
+
+export interface ExportDownload {
+  url: string;
+  fileName: string;
+  sha256?: string | null;
+  linkExpiresAt: ISOInstant;
+  exportExpiresAt?: ISOInstant | null;
+  decryptCommand: string;
+}
+
+export interface ExportPassphrase {
+  exportId: UUID;
+  passphrase: string;
+  decryptCommand: string;
+}
+
+/** `LifecycleStore.Hold`. */
+export interface LegalHold {
+  id: UUID;
+  tenantId: UUID;
+  scope: string;
+  dataCategory?: string | null;
+  subjectType?: string | null;
+  subjectId?: UUID | null;
+  reason: string;
+  reference?: string | null;
+  placedByType: string;
+  placedBy?: UUID | null;
+  placedAt: ISOInstant;
+  releasedAt?: ISOInstant | null;
+  releasedBy?: UUID | null;
+  releaseReason?: string | null;
+}
+
+export interface OperatorHoldRequest {
+  scope: 'TENANT' | 'CATEGORY' | 'SUBJECT';
+  dataCategory?: string | null;
+  subjectType?: string | null;
+  subjectId?: UUID | null;
+  reason: string;
+  reference?: string | null;
+}
+
+const P = '/platform';
+
+export const lifecycleApi = {
+  allExports: (status?: string) => http.get<TenantExport[]>(`${P}/tenant-exports`, { params: { status } }),
+  exports: (tenantId: UUID) => http.get<TenantExport[]>(`${P}/tenants/${tenantId}/exports`),
+  requestExport: (tenantId: UUID, reason: string) => http.post<TenantExport>(`${P}/tenants/${tenantId}/exports`, { reason }),
+  link: (tenantId: UUID, exportId: UUID, reason: string) =>
+    http.post<ExportDownload>(`${P}/tenants/${tenantId}/exports/${exportId}/link`, { reason }),
+  passphrase: (tenantId: UUID, exportId: UUID, reason: string) =>
+    http.post<ExportPassphrase>(`${P}/tenants/${tenantId}/exports/${exportId}/passphrase`, { reason }),
+
+  setRetention: (tenantId: UUID, retentionDays: number | null) =>
+    http.put<TenantDates>(`${P}/tenants/${tenantId}/retention`, { retentionDays }),
+  holds: (tenantId: UUID) => http.get<LegalHold[]>(`${P}/tenants/${tenantId}/legal-holds`),
+  placeHold: (tenantId: UUID, body: OperatorHoldRequest) => http.post<LegalHold>(`${P}/tenants/${tenantId}/legal-holds`, body),
+  releaseHold: (tenantId: UUID, holdId: UUID, reason: string) =>
+    http.post<LegalHold>(`${P}/tenants/${tenantId}/legal-holds/${holdId}/release`, { reason }),
+
+  footprint: (tenantId: UUID) => http.get<Footprint>(`${P}/tenants/${tenantId}/data-footprint`),
+  allRuns: () => http.get<PurgeRun[]>(`${P}/purge-runs`),
+  runs: (tenantId: UUID) => http.get<PurgeRun[]>(`${P}/tenants/${tenantId}/purge-runs`),
+  plan: (tenantId: UUID, reason: string) => http.post<PurgeRun>(`${P}/tenants/${tenantId}/purge-runs`, { reason }),
+  approve: (tenantId: UUID, runId: UUID) => http.post<PurgeRun>(`${P}/tenants/${tenantId}/purge-runs/${runId}/approve`),
+  cancel: (tenantId: UUID, runId: UUID, reason: string) =>
+    http.post<PurgeRun>(`${P}/tenants/${tenantId}/purge-runs/${runId}/cancel`, { reason }),
+  runJobs: () => http.post<Record<string, number>>(`${P}/ops/lifecycle/run`),
+};

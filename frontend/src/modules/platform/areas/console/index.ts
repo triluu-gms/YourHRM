@@ -30,6 +30,7 @@ export const consoleMenu: PlatformMenuEntry[] = [
       { key: 'platform-ops-tenants', labelKey: 'nav.console.tenantOps', path: '/platform/ops/tenants', roles: [R.PLATFORM_OPS] },
       { key: 'platform-ops-notices', labelKey: 'nav.console.notices', path: '/platform/ops/notices', roles: [R.PLATFORM_OPS] },
       { key: 'platform-ops-translations', labelKey: 'nav.console.translations', path: '/platform/ops/translations', roles: [R.PLATFORM_OPS] },
+      { key: 'platform-ops-lifecycle', labelKey: 'nav.console.lifecycle', path: '/platform/ops/lifecycle', roles: [R.PLATFORM_OPS] },
     ],
   },
 ];

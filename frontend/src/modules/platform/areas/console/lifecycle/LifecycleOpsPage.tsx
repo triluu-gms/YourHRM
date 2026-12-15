@@ -1,0 +1,84 @@
+import { useState } from 'react';
+import { Button, Card, Select, Space, Tag } from 'antd';
+import { Link } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
+import { DataTable, PageHeader } from '@/shared/components';
+import { formatDateTime, formatNumber } from '@/shared/format';
+import { CONSOLE_NS } from '../i18n';
+import { useConsoleFeedback } from '../common';
+import type { PurgeRun, TenantExport } from './api';
+import { useAllExports, useAllPurgeRuns, useRunLifecycleJobs } from './queries';
+import { EXPORT_COLOURS, PURGE_COLOURS } from './DataLifecycleTab';
+
+const STATUSES = ['REQUESTED', 'RUNNING', 'READY', 'FAILED', 'EXPIRED'] as const;
+
+/**
+ * Data lifecycle across tenants (PLATFORM_OPS): every full export (open ones first to watch the 72-hour due date,
+ * NFR-SAAS-019) and every purge run; one pass of the lifecycle jobs on demand.
+ */
+export function LifecycleOpsPage() {
+  const { t } = useTranslation(CONSOLE_NS);
+  const feedback = useConsoleFeedback();
+  const [status, setStatus] = useState<string | undefined>();
+  const exports = useAllExports(status);
+  const runs = useAllPurgeRuns();
+  const jobs = useRunLifecycleJobs();
+  const runNow = async () => {
+    try {
+      const r = await jobs.mutateAsync();
+      feedback.done(t('lifecycle.jobsDone', { summary: Object.entries(r).map(([k, v]) => `${k}: ${v}`).join(', ') }));
+    } catch (e) {
+      feedback.failed(e);
+    }
+  };
+  const tenantLink = (id: string) => (
+    <Link to="/platform/tenants/$tenantId" params={{ tenantId: id }} search={{ tab: 'lifecycle' }}>
+      {id.slice(-12)}
+    </Link>
+  );
+  return (
+    <div>
+      <PageHeader
+        title={t('lifecycle.opsTitle')}
+        subTitle={t('lifecycle.opsSubTitle')}
+        extra={
+          <Button onClick={() => void runNow()} loading={jobs.isPending}>
+            {t('lifecycle.runJobs')}
+          </Button>
+        }
+      />
+      <Space direction="vertical" size={16} style={{ width: '100%' }}>
+        <Card size="small" title={t('lifecycle.exports')} extra={<Select allowClear aria-label={t('lifecycle.status')} placeholder={t('lifecycle.status')} style={{ width: 180 }} value={status} onChange={setStatus} options={STATUSES.map((s) => ({ value: s, label: t(`lifecycle.exportStatus.${s}`) }))} />}>
+          <DataTable<TenantExport>
+            data={exports.data}
+            isLoading={exports.isLoading}
+            error={exports.error}
+            columns={[
+              { title: t('lifecycle.tenant'), dataIndex: 'tenantId', render: tenantLink },
+              { title: t('lifecycle.trigger'), dataIndex: 'triggerType', render: (v: string) => t(`lifecycle.triggerType.${v}`, { defaultValue: v }) },
+              { title: t('lifecycle.status'), dataIndex: 'status', render: (s: string) => <Tag color={EXPORT_COLOURS[s] ?? 'default'}>{t(`lifecycle.exportStatus.${s}`, { defaultValue: s })}</Tag> },
+              { title: t('lifecycle.requestedAt'), dataIndex: 'requestedAt', render: (v: string) => formatDateTime(v) },
+              { title: t('lifecycle.dueAt'), dataIndex: 'dueAt', render: (v: string) => formatDateTime(v) },
+              { title: t('lifecycle.rows'), dataIndex: 'rowCount', render: (v?: number | null) => formatNumber(v) },
+              { title: t('lifecycle.attempts'), dataIndex: 'attempts' },
+            ]}
+          />
+        </Card>
+        <Card size="small" title={t('lifecycle.purgeRuns')}>
+          <DataTable<PurgeRun>
+            data={runs.data}
+            isLoading={runs.isLoading}
+            error={runs.error}
+            columns={[
+              { title: t('lifecycle.tenant'), dataIndex: 'tenantId', render: tenantLink },
+              { title: t('lifecycle.status'), dataIndex: 'status', render: (s: string) => <Tag color={PURGE_COLOURS[s] ?? 'default'}>{t(`lifecycle.purgeStatus.${s}`, { defaultValue: s })}</Tag> },
+              { title: t('lifecycle.plannedAt'), dataIndex: 'plannedAt', render: (v: string) => formatDateTime(v) },
+              { title: t('lifecycle.deletedRows'), dataIndex: 'totalDeleted', render: (n: number) => formatNumber(n) },
+              { title: t('lifecycle.finishedAt'), dataIndex: 'finishedAt', render: (v?: string | null) => formatDateTime(v) },
+            ]}
+          />
+        </Card>
+      </Space>
+    </div>
+  );
+}

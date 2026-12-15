@@ -14,6 +14,7 @@ import { CommercialTab } from './CommercialTab';
 import { UsageTab } from './UsageTab';
 import { ActivationsTab } from './ActivationsTab';
 import { TenantOpsPanel } from '../ops/TenantOpsPanel';
+import { DataLifecycleTab } from '../lifecycle/DataLifecycleTab';
 
 /**
  * One tenant in the back-office (EP-SAAS-01/02): status and its history with state changes (US-SAAS-001), billing
@@ -46,6 +47,7 @@ export function TenantDetailPage() {
     { key: 'activations', label: t('tenant.tab.activations'), children: <ActivationsTab tenantId={tenantId} /> },
     { key: 'runs', label: t('tenant.tab.runs'), children: <RunsTab tenantId={tenantId} /> },
     ...(ops ? [{ key: 'ops', label: t('tenant.tab.ops'), children: <TenantOpsPanel tenantId={tenantId} /> }] : []),
+    { key: 'lifecycle', label: t('tenant.tab.lifecycle'), children: <DataLifecycleTab tenantId={tenantId} /> },
   ];
   const active = tabs.some((x) => x.key === search.tab) ? search.tab : 'overview';
 
