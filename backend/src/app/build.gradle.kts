@@ -110,6 +110,11 @@ tasks.withType<Test>().configureEach {
     systemProperty("yhrm.ddl.dir", rootProject.projectDir.resolve("../database/postgresql/ddl").canonicalPath)
     systemProperty("yhrm.seed.file", projectDir.resolve("src/main/resources/dev/seed-dev-tenant.sql").canonicalPath)
     inputs.dir(rootProject.projectDir.resolve("../database/postgresql/ddl")).withPropertyName("ddl").withPathSensitivity(PathSensitivity.RELATIVE)
+    // Release data files (master data, legal packs; X5 / Q7), checked by ReleaseData* tests.
+    val releaseData = rootProject.projectDir.resolve("../database/postgresql/release-data")
+    systemProperty("yhrm.release-data.dir", releaseData.canonicalPath)
+    inputs.dir(releaseData).withPropertyName("releaseData").withPathSensitivity(PathSensitivity.RELATIVE)
+    System.getProperty("yhrm.release-data.regenerate")?.let { systemProperty("yhrm.release-data.regenerate", it) }
 }
 
 tasks.named<Test>("test") {
