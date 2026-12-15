@@ -428,8 +428,9 @@ class PeopleStatusFeedIT extends IntegrationTest {
         // the payroll of m2 is already locked: its days belong to a LOCKED period. The test database only has
         // daily_timesheet partitions from last month on (the nightly job's window), so m2's partition is added here
         // and its days are computed explicitly. m2 may end on a rest day, which the lock check must not depend on.
-        ADMIN.execute("call sys.create_range_partitions('att.daily_timesheet', 'month', date '" + m2.atDay(1)
-                + "', 1)");
+        // as the schema owner, like the migrations: a partition owned by the test user breaks SchemaMigrationIT
+        ADMIN.execute("SET ROLE yhrm_owner; call sys.create_range_partitions('att.daily_timesheet', 'month', date '"
+                + m2.atDay(1) + "', 1); RESET ROLE");
         postJson(w.admin(), "/timesheets/recompute", """
                 {"employmentIds":["%s"],"from":"%s","to":"%s"}""".formatted(w.e(), m2.atDay(1), m2.atEndOfMonth()))
                 .andExpect(status().isOk());
