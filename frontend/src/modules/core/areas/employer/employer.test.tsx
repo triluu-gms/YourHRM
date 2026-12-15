@@ -370,6 +370,57 @@ describe('LegalEntityForm (new version)', () => {
     const item = rate.closest('.ant-form-item') as HTMLElement;
     expect(await within(item).findByText('must be less than 0.05')).toBeInTheDocument();
   }, 20_000);
+
+  it("uploads the representative's signature (BR-CORE-002) and sends its document id with the version", async () => {
+    const SIG_ID = '018f0000-0000-7000-8000-0000000000e9';
+    const signature = {
+      id: SIG_ID,
+      documentTypeCode: 'LE_REP_SIGNATURE',
+      ownerModule: 'core',
+      ownerEntityType: 'core.legal_entity',
+      ownerEntityId: LE_ID,
+      title: 'chu-ky.png',
+      confidentiality: 'RESTRICTED',
+      retentionClass: 'COMPANY_RECORDS',
+      status: 'ACTIVE',
+      currentVersionNo: 1,
+      versions: [
+        { versionNo: 1, fileName: 'chu-ky.png', mediaType: 'image/png', sizeBytes: 1024, sha256: 'x', source: 'UPLOAD', scanStatus: 'CLEAN', createdAt: '2026-12-13T00:00:00Z' },
+      ],
+    };
+    let uploads = 0;
+    let body: { attributes?: Record<string, unknown> } | undefined;
+    server.use(
+      http.get(`${API}/core/legal-entities/${LE_ID}`, () => HttpResponse.json(legalEntity)),
+      http.get(`${API}/core/legal-entities/${LE_ID}/min-wage-region`, () => problem(503, 'legal-parameters-unavailable')),
+      http.get(`${API}/core/locations`, () => HttpResponse.json([])),
+      http.get(`${API}/core/legal-entities/${LE_ID}/bank-accounts`, () => HttpResponse.json([])),
+      // jsdom cannot read a multipart body back; the type / owner checks are covered by LegalEntityApiIT
+      http.post(`${API}/core/documents`, () => {
+        uploads += 1;
+        return HttpResponse.json(signature, { status: 201 });
+      }),
+      http.get(`${API}/core/documents/${SIG_ID}`, () => HttpResponse.json(signature)),
+      http.post(`${API}/core/legal-entities/${LE_ID}/versions`, async ({ request }) => {
+        body = (await request.json()) as typeof body;
+        return HttpResponse.json(legalEntity);
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<LegalEntityDetailPage legalEntityId={LE_ID} />);
+
+    await user.click(await screen.findByRole('button', { name: /New version/ }));
+    const drawer = await screen.findByRole('dialog');
+    const slot = within(drawer).getByTestId('rep-doc-LE_REP_SIGNATURE');
+    const input = slot.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(input, new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'chu-ky.png', { type: 'image/png' }));
+    await waitFor(() => expect(uploads).toBe(1));
+    expect(await within(slot).findByText('chu-ky.png')).toBeInTheDocument();
+
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(body?.attributes).toMatchObject({ legalRepSignatureDocId: SIG_ID, legalRepIdDocId: null }));
+  }, 20_000);
 });
 
 const ACC_ID = '018f0000-0000-7000-8000-0000000000a1';
