@@ -114,11 +114,20 @@ public class InvoiceService {
     private final JsonMapper json;
     private final int defaultTerms;
     private final CreditService credits;
+    private final vn.yourhrm.saas.internal.infra.billing.EInvoiceSeriesStore seriesStore;
+    private final String sellerTaxCode;
+    private final boolean requireSeries;
 
     public InvoiceService(InvoiceStore store, CommercialStore commercial, CatalogueStore catalogue, UsageStore usage,
             TenantStore tenants, EInvoiceProvider provider, PlatformAudit audit, PlatformOutbox outbox,
             BillingNotices notices, BusinessClock clock, JsonMapper json,
-            @Value("${yhrm.saas.billing.payment-terms-days:15}") int defaultTerms, CreditService credits) {
+            @Value("${yhrm.saas.billing.payment-terms-days:15}") int defaultTerms, CreditService credits,
+            vn.yourhrm.saas.internal.infra.billing.EInvoiceSeriesStore seriesStore,
+            @Value("${yhrm.saas.billing.seller.tax-code:}") String sellerTaxCode,
+            @Value("${yhrm.saas.billing.einvoice.require-series:false}") boolean requireSeries) {
+        this.seriesStore = seriesStore;
+        this.sellerTaxCode = sellerTaxCode;
+        this.requireSeries = requireSeries;
         this.credits = credits;
         this.store = store;
         this.commercial = commercial;
@@ -324,15 +333,22 @@ public class InvoiceService {
             throw ApiException.conflict("invoice-immutable", "Invoice " + i.invoiceNo() + " is " + i.status()
                     + "; an issued invoice is corrected by adjustment or replacement");
         }
+        if ("PENDING".equals(i.einvoiceStatus())) {
+            throw ApiException.conflict("einvoice-pending", "Invoice " + i.invoiceNo()
+                    + " is being issued by the e-invoice provider; wait for the outcome");
+        }
         store.deleteDraft(tenantId, invoiceId);
         audit.record("INVOICE_DRAFT_DELETED", tenantId, Map.of("invoiceNo", i.invoiceNo()));
     }
 
     // ------------------------------------------------------------------------------------------------ issue
 
-    /** Issues a draft through the e-invoice provider; a provider failure is recorded on the draft (FAILED). */
+    /**
+     * Approves a draft for issuing (D-dev1-08: by the commercial admin): checks it and marks the e-invoice PENDING.
+     * The provider is called after this transaction by {@link EInvoiceDispatcher} (D-dev1-10), never inside it.
+     */
     @PlatformTransactional
-    public InvoiceView issue(UUID tenantId, UUID invoiceId) {
+    public InvoiceView approve(UUID tenantId, UUID invoiceId) {
         InvoiceRow i = store.lock(tenantId, invoiceId).orElseThrow(() -> ApiException.notFound("invoice", invoiceId));
         if (!"DRAFT".equals(i.status())) {
             throw ApiException.conflict("invoice-not-draft", "Invoice " + i.invoiceNo() + " is " + i.status());
@@ -346,21 +362,59 @@ public class InvoiceService {
             throw ApiException.unprocessable("vat-category-missing",
                     "The price book of invoice " + i.invoiceNo() + " declares no VAT group (vatCategory)");
         }
-        Issued issued;
-        try {
-            issued = provider.issue(request(i, lines, null));
-        } catch (ProviderException e) {
-            store.markEinvoiceFailed(tenantId, invoiceId, provider.code(), e.getMessage());
-            audit.record("INVOICE_EINVOICE_FAILED", tenantId, Map.of("invoiceNo", i.invoiceNo(),
-                    "error", String.valueOf(e.getMessage())));
-            return view(tenantId, invoiceId);
+        series(clock.today());   // refuses early when a series is required and missing
+        if (!"PENDING".equals(i.einvoiceStatus())) {
+            store.markPending(tenantId, invoiceId, provider.code());
+            audit.record("INVOICE_APPROVED", tenantId, Map.of("invoiceNo", i.invoiceNo()));
+        }
+        return view(tenantId, invoiceId);
+    }
+
+    @PlatformTransactional(readOnly = true)
+    public List<UUID[]> pendingDue(java.time.Instant now) {
+        return store.pendingDue(now, 100);
+    }
+
+    /** The provider request of a pending draft, or null when it is no longer pending. */
+    @PlatformTransactional(readOnly = true)
+    public EInvoiceProvider.Request pendingRequest(UUID tenantId, UUID invoiceId) {
+        InvoiceRow i = store.invoice(tenantId, invoiceId).orElse(null);
+        if (i == null || !"DRAFT".equals(i.status()) || !"PENDING".equals(i.einvoiceStatus())) {
+            return null;
+        }
+        return request(i, store.lines(tenantId, invoiceId), null);
+    }
+
+    /** The provider issued the pending draft. */
+    @PlatformTransactional
+    public void completeIssue(UUID tenantId, UUID invoiceId, Issued issued) {
+        InvoiceRow i = store.lock(tenantId, invoiceId).orElseThrow();
+        if (!"DRAFT".equals(i.status()) || !"PENDING".equals(i.einvoiceStatus())) {
+            return;
         }
         markIssued(i, issued);
         if ("ORIGINAL".equals(i.kind())) {
             usage.freeze(tenantId, i.periodFrom().withDayOfMonth(1), i.periodTo().withDayOfMonth(1), invoiceId);
         }
         credits.allocate(tenantId);   // a credit balance pays the new invoice (D-dev1-14)
-        return view(tenantId, invoiceId);
+    }
+
+    /** The provider refused or failed: retried with back-off, FAILED ("dead") after {@code maxAttempts}. */
+    @PlatformTransactional
+    public void issueFailed(UUID tenantId, UUID invoiceId, String error, int maxAttempts) {
+        InvoiceRow i = store.lock(tenantId, invoiceId).orElseThrow();
+        if (!"DRAFT".equals(i.status()) || !"PENDING".equals(i.einvoiceStatus())) {
+            return;
+        }
+        int attempts = store.attempts(tenantId, invoiceId) + 1;
+        if (attempts >= maxAttempts) {
+            store.markEinvoiceFailed(tenantId, invoiceId, provider.code(), error);
+            audit.record("INVOICE_EINVOICE_FAILED", tenantId, Map.of("invoiceNo", i.invoiceNo(),
+                    "error", String.valueOf(error), "attempts", attempts));
+        } else {
+            store.attemptFailed(tenantId, invoiceId, error,
+                    clock.now().plus(java.time.Duration.ofMinutes(5L << Math.min(attempts - 1, 6))));
+        }
     }
 
     private void markIssued(InvoiceRow i, Issued issued) {
@@ -400,7 +454,27 @@ public class InvoiceService {
                 new Party(i.buyerTaxCode(), i.buyerName(), i.buyerAddress(), i.buyerEmail()),
                 lines.stream().map(l -> new LineItem(l.lineNo(), l.description(), l.quantity(), l.unitPrice(),
                         l.amount(), l.vatCategory(), l.vatRate())).toList(),
-                i.subtotal(), i.vat(), i.total(), i.currency(), ref);
+                i.subtotal(), i.vat(), i.total(), i.currency(), ref, series(clock.today()));
+    }
+
+    /** The seller's active series for the year (D-dev1-10); null = the provider's default unless one is required. */
+    private EInvoiceProvider.Series series(LocalDate day) {
+        if (sellerTaxCode == null || sellerTaxCode.isBlank()) {
+            if (requireSeries) {
+                throw ApiException.unprocessable("einvoice-series-missing", "yhrm.saas.billing.seller.tax-code is not set");
+            }
+            return null;
+        }
+        return seriesStore.active(sellerTaxCode, day.getYear())
+                .map(r -> new EInvoiceProvider.Series(r.sellerTaxCode(), r.templateNo(), r.series(),
+                        r.withTaxAuthorityCode()))
+                .or(() -> {
+                    if (requireSeries) {
+                        throw ApiException.unprocessable("einvoice-series-missing", "No e-invoice series of "
+                                + sellerTaxCode + " for " + day.getYear());
+                    }
+                    return java.util.Optional.empty();
+                }).orElse(null);
     }
 
     // ------------------------------------------------------------------------------------------------ corrections

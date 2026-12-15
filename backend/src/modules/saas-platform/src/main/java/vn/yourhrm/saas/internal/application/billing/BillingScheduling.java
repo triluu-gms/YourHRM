@@ -17,16 +17,31 @@ import vn.yourhrm.shared.common.time.BusinessClock;
 @ConditionalOnProperty(name = "yhrm.saas.maintenance.enabled", havingValue = "true", matchIfMissing = true)
 class BillingScheduling {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(BillingScheduling.class);
+
     private final BillingJobs jobs;
     private final BusinessClock clock;
+    private final EInvoiceDispatcher dispatcher;
 
-    BillingScheduling(BillingJobs jobs, BusinessClock clock) {
+    BillingScheduling(BillingJobs jobs, BusinessClock clock, EInvoiceDispatcher dispatcher) {
         this.jobs = jobs;
+        this.dispatcher = dispatcher;
         this.clock = clock;
     }
 
     @Scheduled(cron = "${yhrm.saas.billing.cron:0 30 2 * * *}", zone = "Asia/Ho_Chi_Minh")
     void nightly() {
         jobs.nightly(clock.today());
+    }
+
+    /** Retries the pending e-invoices (D-dev1-10). */
+    @Scheduled(fixedDelayString = "${yhrm.saas.billing.einvoice.retry-delay:PT5M}",
+            initialDelayString = "${yhrm.saas.billing.einvoice.retry-delay:PT5M}")
+    void einvoices() {
+        try {
+            vn.yourhrm.shared.common.tenancy.PlatformContext.call("einvoice-dispatch", dispatcher::drain);
+        } catch (Exception e) {
+            log.warn("E-invoice dispatch failed", e);
+        }
     }
 }

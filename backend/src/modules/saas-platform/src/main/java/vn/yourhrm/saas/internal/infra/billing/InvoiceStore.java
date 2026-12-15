@@ -218,9 +218,43 @@ public class InvoiceStore {
                 .update();
     }
 
+    /** Approved: the dispatcher calls the provider (D-dev1-10). */
+    public void markPending(UUID tenantId, UUID id, String provider) {
+        db.jdbc().sql("""
+                        update saas.invoice set einvoice_status = 'PENDING', einvoice_provider = :p, einvoice_error = null,
+                               einvoice_attempts = 0, einvoice_next_attempt_at = now()
+                         where tenant_id = :t and id = :id and status = 'DRAFT'""")
+                .param("p", provider).param("t", tenantId).param("id", id).update();
+    }
+
+    public void attemptFailed(UUID tenantId, UUID id, String error, java.time.Instant next) {
+        db.jdbc().sql("""
+                        update saas.invoice set einvoice_attempts = einvoice_attempts + 1, einvoice_error = :e,
+                               einvoice_next_attempt_at = :n
+                         where tenant_id = :t and id = :id and status = 'DRAFT' and einvoice_status = 'PENDING'""")
+                .param("e", error).param("n", java.sql.Timestamp.from(next)).param("t", tenantId).param("id", id)
+                .update();
+    }
+
+    public int attempts(UUID tenantId, UUID id) {
+        return db.jdbc().sql("select einvoice_attempts from saas.invoice where tenant_id = :t and id = :id")
+                .param("t", tenantId).param("id", id).query(Integer.class).single();
+    }
+
+    /** {tenant, invoice} pairs of pending issues due on {@code now}, all tenants (platform pool). */
+    public List<UUID[]> pendingDue(java.time.Instant now, int limit) {
+        return db.jdbc().sql("""
+                        select tenant_id, id from saas.invoice
+                         where einvoice_status = 'PENDING' and status = 'DRAFT' and einvoice_next_attempt_at <= :now
+                         order by einvoice_next_attempt_at limit :lim""")
+                .param("now", java.sql.Timestamp.from(now)).param("lim", limit)
+                .query((rs, n) -> new UUID[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)}).list();
+    }
+
     public void markEinvoiceFailed(UUID tenantId, UUID id, String provider, String error) {
         db.jdbc().sql("""
-                        update saas.invoice set einvoice_status = 'FAILED', einvoice_provider = :p, einvoice_error = :e
+                        update saas.invoice set einvoice_status = 'FAILED', einvoice_provider = :p, einvoice_error = :e,
+                               einvoice_next_attempt_at = null
                          where tenant_id = :t and id = :id and status = 'DRAFT'""")
                 .param("p", provider).param("e", error).param("t", tenantId).param("id", id).update();
     }

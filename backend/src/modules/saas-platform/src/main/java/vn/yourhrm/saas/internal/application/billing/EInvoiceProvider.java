@@ -30,7 +30,15 @@ public interface EInvoiceProvider {
 
     /** {@code kind}: ORIGINAL, ADJUSTMENT or REPLACEMENT; amounts in {@code currency} (VND). */
     record Request(String internalNo, String kind, LocalDate issueDate, Party buyer, List<LineItem> lines,
-            BigDecimal subtotal, BigDecimal vat, BigDecimal total, String currency, Reference original) {
+            BigDecimal subtotal, BigDecimal vat, BigDecimal total, String currency, Reference original,
+            Series series) {
+    }
+
+    /**
+     * The seller's registered template / series for the issue year (D-dev1-10 [verify-legal]); null = the provider's
+     * default. The number is always assigned by the provider.
+     */
+    record Series(String sellerTaxCode, String templateNo, String series, boolean withTaxAuthorityCode) {
     }
 
     record Issued(String series, String number, String taxAuthorityCode, String lookupCode) {

@@ -25,7 +25,10 @@ import vn.yourhrm.saas.internal.application.billing.DunningService.DunningEvent;
 import vn.yourhrm.saas.internal.application.billing.DunningService.DunningReport;
 import vn.yourhrm.saas.internal.application.billing.BillingProfileService.ProfileInput;
 import vn.yourhrm.saas.internal.application.billing.BillingProfileService.ProfileView;
+import vn.yourhrm.saas.internal.application.billing.EInvoiceDispatcher;
+import vn.yourhrm.saas.internal.application.billing.EInvoiceSeriesService;
 import vn.yourhrm.saas.internal.application.billing.InvoiceService;
+import vn.yourhrm.saas.internal.infra.billing.EInvoiceSeriesStore;
 import vn.yourhrm.saas.internal.application.billing.InvoiceService.CorrectionInput;
 import vn.yourhrm.saas.internal.application.billing.InvoiceService.InvoiceView;
 import vn.yourhrm.saas.internal.application.billing.InvoiceService.RunReport;
@@ -51,8 +54,14 @@ class PlatformInvoiceController {
     private final PlanChangeService plans;
     private final DunningService dunning;
 
+    private final EInvoiceDispatcher dispatcher;
+    private final EInvoiceSeriesService seriesAdmin;
+
     PlatformInvoiceController(InvoiceService invoices, BillingJobs jobs, BillingProfileService profiles,
-            PlanChangeService plans, DunningService dunning) {
+            PlanChangeService plans, DunningService dunning, EInvoiceDispatcher dispatcher,
+            EInvoiceSeriesService seriesAdmin) {
+        this.dispatcher = dispatcher;
+        this.seriesAdmin = seriesAdmin;
         this.invoices = invoices;
         this.jobs = jobs;
         this.profiles = profiles;
@@ -129,7 +138,34 @@ class PlatformInvoiceController {
     @PostMapping("/tenants/{tenantId}/invoices/{invoiceId}/issue")
     @RequiresPlatformRole(COMMERCIAL_ADMIN)
     public InvoiceView issue(@PathVariable UUID tenantId, @PathVariable UUID invoiceId) {
-        return BillingOperatorCall.call(() -> invoices.issue(tenantId, invoiceId));
+        return BillingOperatorCall.call(() -> dispatcher.issueNow(tenantId, invoiceId));
+    }
+
+    /** Retries the pending e-invoices now (the scheduler does it every few minutes). */
+    @PostMapping("/einvoice-dispatch")
+    @RequiresPlatformRole({COMMERCIAL_ADMIN, PLATFORM_OPS})
+    public EInvoiceDispatcher.DispatchReport dispatch() {
+        return BillingOperatorCall.call(dispatcher::drain);
+    }
+
+    record SeriesInput(String sellerTaxCode, Integer year, String templateNo, String series,
+            Boolean withTaxAuthorityCode, String provider) {
+    }
+
+    @GetMapping("/einvoice-series")
+    @RequiresPlatformRole({COMMERCIAL_ADMIN, PLATFORM_OPS})
+    public java.util.List<EInvoiceSeriesStore.SeriesRow> series() {
+        return BillingOperatorCall.call(() -> seriesAdmin.list());
+    }
+
+    /** Sets the template / series of a seller for a year (D-dev1-10 [verify-legal]); the number stays the provider's. */
+    @org.springframework.web.bind.annotation.PutMapping("/einvoice-series")
+    @RequiresPlatformRole(COMMERCIAL_ADMIN)
+    public java.util.List<EInvoiceSeriesStore.SeriesRow> saveSeries(@RequestBody SeriesInput body) {
+        return BillingOperatorCall.call(() -> seriesAdmin.save(body == null ? null
+                : new EInvoiceSeriesStore.SeriesRow(null, body.sellerTaxCode(), body.year() == null ? 0 : body.year(),
+                        body.templateNo(), body.series(), body.withTaxAuthorityCode() == null
+                                || body.withTaxAuthorityCode(), body.provider(), true)));
     }
 
     @PostMapping("/tenants/{tenantId}/invoices/{invoiceId}/adjustments")

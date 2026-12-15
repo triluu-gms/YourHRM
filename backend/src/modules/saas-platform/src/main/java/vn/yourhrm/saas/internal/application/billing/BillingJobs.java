@@ -49,7 +49,8 @@ public class BillingJobs {
         return invoices.generateDue(day, t -> {
             Optional<InvoiceView> draft = invoices.draftIfPeriodEnded(t, day.minusDays(1));
             if (autoIssue && draft.isPresent()) {
-                return Optional.of(invoices.issue(t, draft.get().invoice().id()));
+                // approved only: the e-invoice dispatcher calls the provider outside this run (D-dev1-10)
+                return Optional.of(invoices.approve(t, draft.get().invoice().id()));
             }
             return draft;
         });

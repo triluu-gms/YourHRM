@@ -61,11 +61,14 @@ class BillingInvoiceIT extends BillingTestBase {
                 .andExpect(jsonPath("$.effectivePaymentTermsDays").value(30))
                 .andExpect(jsonPath("$.effectiveDunningSteps.length()").value(4));
 
-        // the provider refuses once: the draft stays, FAILED with the error
+        // the provider refuses once: the approved draft stays PENDING for a retry (D-dev1-10), the error kept
         einvoice.failNext();
         opPost(t + "/invoices/" + id + "/issue", null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.invoice.status").value("DRAFT"))
-                .andExpect(jsonPath("$.invoice.einvoiceStatus").value("FAILED"));
+                .andExpect(jsonPath("$.invoice.einvoiceStatus").value("PENDING"));
+        assertThat(ADMIN.queryForObject("select einvoice_attempts || '/' || (einvoice_next_attempt_at > now()) "
+                + "from saas.invoice where id = ?::uuid", String.class, id)).isEqualTo("1/true");
+        opDelete(t + "/invoices/" + id).andExpect(status().isConflict());
         ResultActions issued = opPost(t + "/invoices/" + id + "/issue", null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.invoice.status").value("ISSUED"))
                 .andExpect(jsonPath("$.invoice.einvoiceStatus").value("ISSUED"))
@@ -159,5 +162,34 @@ class BillingInvoiceIT extends BillingTestBase {
                 .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("vat-category-missing"));
         assertThat(ADMIN.queryForObject("select status from saas.invoice where id = ?::uuid", String.class, id))
                 .isEqualTo("DRAFT");
+    }
+
+    /** D-dev1-10: the provider is retried by the dispatcher, FAILED after the last attempt; series per seller/year. */
+    @Test
+    void aRefusedEInvoiceIsRetriedThenDeadAndSeriesAreKeptPerSellerAndYear() throws Exception {
+        String sfx = sfx();
+        UUID tenant = tenant(sfx, planVersion(sfx));
+        priceBook(sfx, tenant);
+        String t = BIL + "/tenants/" + tenant;
+        String id = read(opPost(t + "/invoices", "{\"day\":\"" + YearMonth.from(today()).minusMonths(1).atDay(1) + "\"}")
+                .andExpect(status().isCreated()), "$.invoice.id");
+        einvoice.failNext();
+        opPost(t + "/invoices/" + id + "/issue", null).andExpect(jsonPath("$.invoice.einvoiceStatus").value("PENDING"));
+        // the retry is due and the last attempt fails too: dead
+        ADMIN.update("update saas.invoice set einvoice_attempts = 4, einvoice_next_attempt_at = now() - interval '1 minute' "
+                + "where id = ?::uuid", id);
+        einvoice.failNext();
+        opPost(BIL + "/einvoice-dispatch", null).andExpect(status().isOk());
+        assertThat(ADMIN.queryForObject("select einvoice_status from saas.invoice where id = ?::uuid", String.class, id))
+                .isEqualTo("FAILED");
+        // approved again by the operator: issued
+        opPost(t + "/invoices/" + id + "/issue", null).andExpect(jsonPath("$.invoice.status").value("ISSUED"));
+
+        opPut(BIL + "/einvoice-series", "{\"sellerTaxCode\":\"0100100079\",\"year\":2027,\"templateNo\":\"1\",\"series\":\"C26TYH\"}")
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("invalid-einvoice-series"));
+        opPut(BIL + "/einvoice-series", "{\"sellerTaxCode\":\"0100100079\",\"year\":2027,\"templateNo\":\"1\",\"series\":\"c27tyh\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.year == 2027 && @.active == true)].series").value("C27TYH"))
+                .andExpect(jsonPath("$[?(@.year == 2027 && @.active == true)].withTaxAuthorityCode").value(true));
     }
 }
