@@ -221,10 +221,14 @@ class ArchitectureTest {
         };
     }
 
-    /** A controller of the operator back-office: its class-level mapping is under {@code /api/v1/platform/}. */
+    /**
+     * A controller of the operator back-office: its class-level mapping is {@code /api/v1/platform} or under
+     * {@code /api/v1/platform/} (both are served by the operator security chain only).
+     */
     private static boolean isPlatformController(JavaClass owner) {
         return owner.tryGetAnnotationOfType(RequestMapping.class)
-                .map(m -> java.util.Arrays.stream(m.value()).anyMatch(p -> p.startsWith("/api/v1/platform/")))
+                .map(m -> java.util.Arrays.stream(m.value())
+                        .anyMatch(p -> p.equals("/api/v1/platform") || p.startsWith("/api/v1/platform/")))
                 .orElse(false);
     }
 

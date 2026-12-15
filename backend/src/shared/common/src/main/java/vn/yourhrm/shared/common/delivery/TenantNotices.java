@@ -20,6 +20,14 @@ public interface TenantNotices {
      */
     int notify(Notice notice);
 
+    /**
+     * Notifies the named users of the bound tenant ({@code core.user_account} ids); {@link Notice#permission()} is
+     * informative only. Returns the number of users notified (0 when not supported).
+     */
+    default int notifyUsers(Notice notice, java.util.Collection<UUID> userAccountIds) {
+        return 0;
+    }
+
     /** @param payload placeholder values only: codes, dates, numbers and titles (never personal data, D7) */
     record Notice(String eventCode, String permission, Map<String, Object> payload, String sourceRefType,
             UUID sourceRefId, String deepLink, String dedupeKey) {
@@ -48,6 +56,12 @@ public interface TenantNotices {
     /** The vendor answered a support ticket or changed its status (US-SAAS-074). */
     String SUPPORT_TICKET_UPDATED = "saas.SupportTicketUpdated";
 
+    /** The full tenant export (offboarding) is ready to download (BR-SAAS-018). */
+    String TENANT_EXPORT_READY = "saas.TenantExportReady";
+
+    /** An asynchronous or scheduled report export is ready (BR-SAAS-053 / 048). */
+    String REPORT_EXPORT_READY = "saas.ReportExportReady";
+
     List<Template> TEMPLATES = List.of(
             new Template(LEGAL_PACK_PUBLISHED, "SYSTEM",
                     List.of("packVersion", "title", "effectiveDate", "notice", "changedKeys"),
@@ -68,5 +82,19 @@ public interface TenantNotices {
                     "Yêu cầu hỗ trợ {{ticketNo}}: {{status}}", "Yêu cầu hỗ trợ {{ticketNo}} đã được cập nhật ({{status}}).",
                     "Xem yêu cầu: {{deepLink}}",
                     "Support ticket {{ticketNo}}: {{status}}", "Support ticket {{ticketNo}} was updated ({{status}}).",
-                    "View the ticket: {{deepLink}}"));
+                    "View the ticket: {{deepLink}}"),
+            new Template(TENANT_EXPORT_READY, "SYSTEM", List.of("expiresAt"),
+                    "Bản xuất toàn bộ dữ liệu tenant đã sẵn sàng",
+                    "Bản xuất toàn bộ dữ liệu của tenant đã sẵn sàng để tải về đến {{expiresAt}} (UTC).",
+                    "Tải về: {{deepLink}}",
+                    "The full tenant data export is ready",
+                    "The full export of the tenant's data can be downloaded until {{expiresAt}} (UTC).",
+                    "Download: {{deepLink}}"),
+            new Template(REPORT_EXPORT_READY, "SYSTEM", List.of("report", "rows", "expiresAt"),
+                    "Báo cáo {{report}} đã sẵn sàng",
+                    "Tệp báo cáo {{report}} ({{rows}} dòng) đã sẵn sàng, tải về được đến {{expiresAt}} (UTC).",
+                    "Tải về: {{deepLink}}",
+                    "Report {{report}} is ready",
+                    "The file of report {{report}} ({{rows}} rows) is ready until {{expiresAt}} (UTC).",
+                    "Download: {{deepLink}}"));
 }

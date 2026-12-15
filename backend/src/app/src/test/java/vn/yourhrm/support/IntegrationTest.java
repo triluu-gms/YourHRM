@@ -46,7 +46,8 @@ import vn.yourhrm.support.TestFixtures.TestUser;
         "yhrm.authz.cache-ttl=60s",
         "yhrm.saas.identity.provider=in-memory",
         "yhrm.saas.golive.locks.enabled=false",
-        "yhrm.saas.mail.enabled=false"
+        "yhrm.saas.mail.enabled=false",
+        "yhrm.saas.lifecycle.enabled=false"
 })
 @AutoConfigureMockMvc
 @Import(RecordingDataSourceConfig.class)

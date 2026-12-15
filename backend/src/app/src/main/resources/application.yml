@@ -129,6 +129,25 @@ yhrm:
       enabled: ${YHRM_SAAS_ENTITLEMENTS_ENABLED:true}
       # How long a tenant's resolved capabilities are cached before they are re-read.
       ttl: 30s
+    # Tenant data lifecycle (Phase 2: P8 offboarding export / purge, retention job, async + scheduled reports).
+    lifecycle:
+      enabled: ${YHRM_SAAS_LIFECYCLE_ENABLED:true}
+      interval: 60s
+      # Contract retention after termination when the tenant has none (P8: 90 days) [PO-confirm].
+      retention-days: 90
+      # Full export: requested automatically when the tenant enters TERMINATING; download window; owner only.
+      auto-export: true
+      export-link-days: 30
+      export-owner-only: true
+      export-max-attempts: 3
+      # Purge: rows per DELETE batch; backup retention stated on the certificate (D-05) [verify-legal].
+      purge-batch: 10000
+      backup-retention-days: 35
+      # Retention job (BR-SAAS-082): dry run only until the DPO switches it to apply [PO-confirm].
+      retention-apply: false
+      retention-cron: "0 30 2 * * *"
+      # Asynchronous report exports (BR-SAAS-053): files kept 7 days.
+      report-file-days: 7
     # Nightly housekeeping (DESIGN §9.1, §10.2), also once at start-up: outbox/inbox partitions of every module
     # schema, saas.usage_record partitions, finished jobs. An expired outbox partition is kept while it still holds an
     # unpublished event or one that an unfinished delivery (e.g. a DEAD job) points to.

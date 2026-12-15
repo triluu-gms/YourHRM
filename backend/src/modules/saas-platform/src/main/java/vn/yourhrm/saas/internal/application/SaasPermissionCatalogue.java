@@ -97,6 +97,18 @@ class SaasPermissionCatalogue implements PermissionCatalogue {
                 of(SaasPermissions.MAIL_SETTINGS_VIEW, VIEW, "Xem thiết lập người gửi e-mail",
                         "View the e-mail sender settings"),
                 of(SaasPermissions.MAIL_SETTINGS_UPDATE, UPDATE, "Thay đổi thiết lập người gửi e-mail",
-                        "Change the e-mail sender settings"));
+                        "Change the e-mail sender settings"),
+                of(SaasPermissions.OFFBOARDING_VIEW, VIEW, "Xem offboarding: bản xuất dữ liệu, lưu giữ, chứng nhận xóa",
+                        "View offboarding: data exports, retention, purge certificate"),
+                of(SaasPermissions.TENANT_EXPORT, EXECUTE, "Xuất toàn bộ dữ liệu tenant (Chủ tài khoản)",
+                        "Export all tenant data (Tenant Owner)").asPrivileged(),
+                of(SaasPermissions.LEGAL_HOLD_UPDATE, UPDATE, "Đặt và gỡ lưu giữ theo pháp lý (legal hold)",
+                        "Place and release legal holds").asPrivileged(),
+                of(SaasPermissions.RETENTION_RUN, EXECUTE, "Chạy job lưu trữ và xóa/ẩn danh hóa",
+                        "Run the retention and erasure job").asPrivileged(),
+                of(SaasPermissions.REPORT_SCHEDULE_UPDATE, UPDATE, "Đặt lịch chạy báo cáo",
+                        "Schedule reports"),
+                of(SaasPermissions.SANDBOX_CREATE, CREATE, "Yêu cầu tenant sandbox",
+                        "Request a sandbox tenant").asPrivileged());
     }
 }
