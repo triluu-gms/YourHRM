@@ -45,12 +45,15 @@ export function redirectToIdpLogin(returnTo: string, realm?: string | null) {
  * - `acr: 'step-up'`: ask for the second factor again; the new token carries `acr`=step-up and a fresh `auth_time`
  *   (403 `step-up-required` on bank files, MFA reset, ESS bank account…);
  * - `kcAction`: a Keycloak required action, e.g. `UPDATE_PASSWORD`, `CONFIGURE_TOTP` (credentials never pass the SPA);
- * - `loginHint`: pre-filled user, e.g. a former employee's personal e-mail for the e-mail one-time code (US-SAAS-027).
+ * - `loginHint`: pre-filled user, e.g. a former employee's personal e-mail for the e-mail one-time code (US-SAAS-027);
+ * - `organization`: the tenant (Keycloak Organization alias = tenant slug) to sign in to, for a person whose accounts
+ *   in several tenants are linked (tenant switcher, BR-SAAS-044).
  */
 export interface IdpRedirect {
   acr?: 'step-up';
   kcAction?: string;
   loginHint?: string;
+  organization?: string;
 }
 
 /** The BFF URL of a redirect login that comes back to `returnTo`. */
@@ -59,6 +62,7 @@ export function idpLoginUrl(returnTo: string, ask: IdpRedirect = {}): string {
   if (ask.acr) q.set('acr_values', ask.acr);
   if (ask.kcAction) q.set('kc_action', ask.kcAction);
   if (ask.loginHint) q.set('login_hint', ask.loginHint);
+  if (ask.organization) q.set('organization', ask.organization);
   return `/bff/login?${q.toString()}`;
 }
 

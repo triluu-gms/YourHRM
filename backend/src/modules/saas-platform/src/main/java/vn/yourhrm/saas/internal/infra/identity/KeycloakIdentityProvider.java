@@ -513,6 +513,32 @@ public class KeycloakIdentityProvider implements IdentityProvider {
         updateUser(currentRealm(), identityId, u -> setAttribute(u, SsoConnection.ATTR_SSO_ONLY, String.valueOf(ssoOnly)));
     }
 
+    @Override
+    public void addMember(UUID tenantId, UUID identityId) {
+        String realm = realmOf(tenantId);
+        try {
+            send(realm, http.post().uri(admin.url(realm, "/organizations/" + organization(tenantId) + "/members"))
+                    .contentType(MediaType.APPLICATION_JSON).body(json.writeValueAsString(identityId.toString())));
+        } catch (IdentityProviderException e) {
+            if (e.status() != HttpStatus.CONFLICT.value()) {         // 409 = already a member
+                throw e;
+            }
+        }
+    }
+
+    @Override
+    public void removeMember(UUID tenantId, UUID identityId) {
+        String realm = realmOf(tenantId);
+        try {
+            send(realm, http.delete().uri(admin.url(realm, "/organizations/" + organization(tenantId) + "/members/"
+                    + identityId)));
+        } catch (IdentityProviderException e) {
+            if (e.status() != HttpStatus.NOT_FOUND.value()) {
+                throw e;
+            }
+        }
+    }
+
     private boolean exists(String realm, URI uri) {
         try {
             getJson(realm, uri);

@@ -117,4 +117,16 @@ public interface IdentityProvider {
     default void setSsoOnly(UUID identityId, boolean ssoOnly) {
         throw new UnsupportedOperationException("SSO brokering is not supported by this identity provider");
     }
+
+    // ------------------------------------------------------------------ multi-tenant accounts (BR-SAAS-044)
+
+    /** Makes the identity a member of the tenant's Organization (shared realm); already a member = done. */
+    default void addMember(UUID tenantId, UUID identityId) {
+        throw new UnsupportedOperationException("Organization membership is not supported by this identity provider");
+    }
+
+    /** Removes the identity from the tenant's Organization; not a member = done. */
+    default void removeMember(UUID tenantId, UUID identityId) {
+        throw new UnsupportedOperationException("Organization membership is not supported by this identity provider");
+    }
 }

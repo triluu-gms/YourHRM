@@ -150,8 +150,39 @@ export interface MyIdentity {
   sessions: MySession[];
 }
 
+/** `IdentityLinkService.LinkCode`: a one-time code (15 minutes) to enter from my other account (BR-SAAS-044). */
+export interface LinkCode {
+  code: string;
+  expiresAt: ISOInstant;
+}
+
+/** `IdentityLinkService.LinkView`: my account in `target` uses the identity I sign in with in `home`. */
+export interface IdentityLink {
+  id: UUID;
+  homeTenantId: UUID;
+  homeName?: string | null;
+  targetTenantId: UUID;
+  targetName?: string | null;
+  linkedAt?: ISOInstant | null;
+}
+
+/** `IdentityLinkService.TenantChoice`: a tenant I can switch to (the current one first). */
+export interface TenantChoice {
+  tenantId: UUID;
+  slug?: string | null;
+  name?: string | null;
+  current: boolean;
+}
+
 export const essApi = {
   me: () => http.get<MyIdentity>('/saas/identity/me'),
+  linkCode: () => http.post<LinkCode>('/saas/identity/me/links/code'),
+  /** Needs a fresh MFA sign-in (403 `step-up-required`). */
+  redeemLink: (code: string) => http.post<IdentityLink>('/saas/identity/me/links', { code }),
+  links: () => http.get<IdentityLink[]>('/saas/identity/me/links'),
+  /** Needs a fresh MFA sign-in (403 `step-up-required`). */
+  unlink: (id: UUID) => http.delete<void>(`/saas/identity/me/links/${id}`),
+  tenants: () => http.get<TenantChoice[]>('/saas/identity/me/tenants'),
   endSession: (sessionId: string) => http.delete<MyIdentity>(`/saas/identity/me/sessions/${encodeURIComponent(sessionId)}`),
   logoutEverywhere: () => http.post<LogoutResult>('/saas/identity/me/logout-everywhere'),
 

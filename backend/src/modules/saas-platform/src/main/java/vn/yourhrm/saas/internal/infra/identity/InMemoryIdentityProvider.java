@@ -56,6 +56,26 @@ public class InMemoryIdentityProvider implements IdentityProvider {
     private final Map<UUID, Map<String, vn.yourhrm.saas.internal.domain.identity.SsoConnection.BrokerDefinition>>
             brokers = new ConcurrentHashMap<>();
     private final Set<String> brokerSecrets = ConcurrentHashMap.newKeySet();
+    /** tenant -> identities added as Organization members (BR-SAAS-044 links). */
+    private final Map<UUID, Set<UUID>> members = new ConcurrentHashMap<>();
+
+    /** Whether the identity was added to the tenant's Organization by a link (tests). */
+    public boolean linkedMember(UUID tenantId, UUID identityId) {
+        return members.getOrDefault(tenantId, Set.of()).contains(identityId);
+    }
+
+    @Override
+    public void addMember(UUID tenantId, UUID identityId) {
+        if (failing.contains(tenantId)) {
+            throw new IllegalStateException("identity provider unavailable");
+        }
+        members.computeIfAbsent(tenantId, t -> ConcurrentHashMap.newKeySet()).add(identityId);
+    }
+
+    @Override
+    public void removeMember(UUID tenantId, UUID identityId) {
+        members.getOrDefault(tenantId, Set.of()).remove(identityId);
+    }
 
     /** The tenant's brokers as Keycloak would hold them (tests). */
     public Map<String, vn.yourhrm.saas.internal.domain.identity.SsoConnection.BrokerDefinition> brokers(UUID tenantId) {

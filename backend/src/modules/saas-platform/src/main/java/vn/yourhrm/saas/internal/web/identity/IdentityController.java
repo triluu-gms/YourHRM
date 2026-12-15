@@ -24,6 +24,7 @@ import vn.yourhrm.saas.internal.application.identity.EssActivationService;
 import vn.yourhrm.saas.internal.application.identity.EssActivationService.BatchResult;
 import vn.yourhrm.saas.internal.application.identity.EssActivationService.Item;
 import vn.yourhrm.saas.internal.application.identity.IdentityAccessService;
+import vn.yourhrm.saas.internal.application.identity.IdentityLinkService;
 import vn.yourhrm.saas.internal.application.identity.IdentityAccessService.MyIdentity;
 import vn.yourhrm.saas.internal.application.identity.IdentityAccessService.LogoutResult;
 import vn.yourhrm.saas.internal.application.identity.IdentityAccessService.PolicyView;
@@ -52,9 +53,11 @@ class IdentityController {
     private final EssActivationService activations;
     private final SecurityReportService reports;
     private final SsoService sso;
+    private final IdentityLinkService links;
 
     IdentityController(IdentityAccessService access, EssActivationService activations, SecurityReportService reports,
-            SsoService sso) {
+            SsoService sso, IdentityLinkService links) {
+        this.links = links;
         this.access = access;
         this.activations = activations;
         this.reports = reports;
@@ -153,6 +156,44 @@ class IdentityController {
     @PublicEndpoint(reason = "Every signed-in user may end one of their own sessions (US-SAAS-025/054)")
     public MyIdentity endMySession(@PathVariable String sessionId) {
         return access.endMySession(sessionId);
+    }
+
+    // ------------------------------------------------------------------ accounts in several tenants (BR-SAAS-044)
+
+    /** A link must be the person's own act; a plain body with the code. */
+    public record LinkRedeem(String code) {
+    }
+
+    @PostMapping("/me/links/code")
+    @PublicEndpoint(reason = "A signed-in user asks for a one-time code to link this account to their other tenant account")
+    public IdentityLinkService.LinkCode linkCode() {
+        return links.offer();
+    }
+
+    @PostMapping("/me/links")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PublicEndpoint(reason = "A signed-in user links their account in another tenant by its one-time code (step-up)")
+    public IdentityLinkService.LinkView link(@RequestBody LinkRedeem body) {
+        return links.redeem(body == null ? null : body.code());
+    }
+
+    @GetMapping("/me/links")
+    @PublicEndpoint(reason = "A signed-in user sees the links of their own identity")
+    public List<IdentityLinkService.LinkView> myLinks() {
+        return links.links();
+    }
+
+    @DeleteMapping("/me/links/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PublicEndpoint(reason = "A signed-in user unlinks one of their own accounts (step-up)")
+    public void unlink(@PathVariable UUID id) {
+        links.unlink(id);
+    }
+
+    @GetMapping("/me/tenants")
+    @PublicEndpoint(reason = "A signed-in user sees the tenants they can switch between")
+    public List<IdentityLinkService.TenantChoice> myTenants() {
+        return links.tenants();
     }
 
     @PostMapping("/me/logout-everywhere")
