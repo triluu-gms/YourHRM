@@ -68,6 +68,67 @@ export interface BreakGlass {
   actionsTaken?: string | null;
 }
 
+/** BR-SAAS-036 automated break-glass: `BreakGlassService.BreakGlassRequest`. */
+export interface BreakGlassRequestBody {
+  tenantIds: UUID[];
+  incidentRef: string;
+  reason: string;
+  accessMode: string;
+  includesSensitive: boolean;
+  hours: number;
+}
+
+export type BreakGlassStatus = 'REQUESTED' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | 'ENDED' | 'EXPIRED';
+export const BREAK_GLASS_STATUSES: BreakGlassStatus[] = ['REQUESTED', 'APPROVED', 'REJECTED', 'CANCELLED', 'ENDED', 'EXPIRED'];
+
+/** `BreakGlassStore.AccessRow`: the access opened in one tenant. */
+export interface BreakGlassTenantAccess {
+  tenantId: UUID;
+  requestId: UUID;
+  status: 'OPEN' | 'ENDED';
+  validFrom: ISOInstant;
+  validTo: ISOInstant;
+  firstUsedAt?: ISOInstant | null;
+  notifyDueAt: ISOInstant;
+  notifiedAt?: ISOInstant | null;
+  endReason?: string | null;
+}
+
+/** `BreakGlassService.RequestView`. */
+export interface BreakGlassView {
+  id: UUID;
+  incidentRef: string;
+  reason: string;
+  tenantIds: UUID[];
+  accessMode: string;
+  includesSensitive: boolean;
+  requestedHours: number;
+  requestedBy: UUID;
+  requestedByName: string;
+  status: BreakGlassStatus;
+  decidedBy?: UUID | null;
+  decidedByName?: string | null;
+  decidedAt?: ISOInstant | null;
+  decisionNote?: string | null;
+  validFrom?: ISOInstant | null;
+  validTo?: ISOInstant | null;
+  endedAt?: ISOInstant | null;
+  endReason?: string | null;
+  createdAt: ISOInstant;
+  tenants: BreakGlassTenantAccess[];
+}
+
+/** What the signed-in operator may do with a request (the backend enforces the same: two persons, parties only). */
+export function breakGlassActions(r: BreakGlassView, operatorId: UUID | undefined) {
+  const mine = !!operatorId && r.requestedBy.toLowerCase() === operatorId.toLowerCase();
+  const decidedByMe = !!operatorId && !!r.decidedBy && r.decidedBy.toLowerCase() === operatorId.toLowerCase();
+  return {
+    decide: r.status === 'REQUESTED' && !mine,
+    cancel: r.status === 'REQUESTED' && mine,
+    end: r.status === 'APPROVED' && (mine || decidedByMe),
+  };
+}
+
 /** `OperatorAccessLogService.Entry`. */
 export interface AccessEntry {
   id: UUID;
@@ -145,6 +206,12 @@ export const supportApi = {
   grant: (tenantId: UUID, id: UUID) => http.get<GrantView>(`/platform/support/grants/${tenantId}/${id}`),
   endGrant: (tenantId: UUID, id: UUID) => http.post<GrantView>(`/platform/support/grants/${tenantId}/${id}/end`),
   breakGlass: (body: BreakGlass) => http.post<AccessEntry[]>('/platform/support/break-glass', body),
+  breakGlassRequests: (status?: string) => http.get<BreakGlassView[]>('/platform/support/break-glass/requests', { params: { status } }),
+  requestBreakGlass: (body: BreakGlassRequestBody) => http.post<BreakGlassView>('/platform/support/break-glass/requests', body),
+  decideBreakGlass: (id: UUID, action: 'approve' | 'reject', note?: string) =>
+    http.post<BreakGlassView>(`/platform/support/break-glass/requests/${id}/${action}`, { note: note || null }),
+  cancelBreakGlass: (id: UUID) => http.post<BreakGlassView>(`/platform/support/break-glass/requests/${id}/cancel`),
+  endBreakGlass: (id: UUID) => http.post<BreakGlassView>(`/platform/support/break-glass/requests/${id}/end`),
   tickets: (params: { openOnly: boolean; tenantId?: UUID }) => http.get<TicketView[]>('/platform/support/tickets', { params }),
   ticket: (tenantId: UUID, id: UUID) => http.get<TicketView>(`/platform/support/tickets/${tenantId}/${id}`),
   respond: (tenantId: UUID, id: UUID, body: StatusChange) => http.post<TicketView>(`/platform/support/tickets/${tenantId}/${id}/respond`, body),

@@ -15,6 +15,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import vn.yourhrm.saas.internal.application.support.BreakGlassService;
+import vn.yourhrm.saas.internal.application.support.BreakGlassService.BreakGlassRequest;
+import vn.yourhrm.saas.internal.application.support.BreakGlassService.RequestView;
 import vn.yourhrm.saas.internal.application.support.OperatorAccessLogService;
 import vn.yourhrm.saas.internal.application.support.OperatorAccessLogService.BreakGlass;
 import vn.yourhrm.saas.internal.application.support.OperatorAccessLogService.Entry;
@@ -33,10 +36,17 @@ class PlatformSupportController {
 
     private final SupportGrantService grants;
     private final OperatorAccessLogService accessLog;
+    private final BreakGlassService breakGlass;
 
-    PlatformSupportController(SupportGrantService grants, OperatorAccessLogService accessLog) {
+    PlatformSupportController(SupportGrantService grants, OperatorAccessLogService accessLog,
+            BreakGlassService breakGlass) {
         this.grants = grants;
         this.accessLog = accessLog;
+        this.breakGlass = breakGlass;
+    }
+
+    /** Decision body of a break-glass request (approve / reject). */
+    public record Decision(String note) {
     }
 
     @PostMapping("/grants")
@@ -72,5 +82,53 @@ class PlatformSupportController {
     public List<Entry> breakGlass(@RequestBody BreakGlass body) {
         String name = OperatorName.current();
         return OperatorCall.call(() -> accessLog.recordBreakGlass(body, name));
+    }
+
+    // --------------------------------------------------------------- automated two-person break-glass (BR-SAAS-036)
+
+    @PostMapping("/break-glass/requests")
+    @ResponseStatus(HttpStatus.CREATED)
+    @RequiresPlatformRole(PLATFORM_OPS)
+    public RequestView requestBreakGlass(@RequestBody BreakGlassRequest body) {
+        String name = OperatorName.current();
+        return OperatorCall.call(() -> breakGlass.request(body, name));
+    }
+
+    @GetMapping("/break-glass/requests")
+    @RequiresPlatformRole({PLATFORM_OPS, SECURITY_OFFICER})
+    public List<RequestView> breakGlassRequests(@RequestParam(required = false) String status) {
+        return OperatorCall.call(() -> breakGlass.list(status));
+    }
+
+    @GetMapping("/break-glass/requests/{id}")
+    @RequiresPlatformRole({PLATFORM_OPS, SECURITY_OFFICER})
+    public RequestView breakGlassRequest(@PathVariable UUID id) {
+        return OperatorCall.call(() -> breakGlass.one(id));
+    }
+
+    @PostMapping("/break-glass/requests/{id}/approve")
+    @RequiresPlatformRole({PLATFORM_OPS, SECURITY_OFFICER})
+    public RequestView approveBreakGlass(@PathVariable UUID id, @RequestBody(required = false) Decision body) {
+        String name = OperatorName.current();
+        return OperatorCall.call(() -> breakGlass.approve(id, body == null ? null : body.note(), name));
+    }
+
+    @PostMapping("/break-glass/requests/{id}/reject")
+    @RequiresPlatformRole({PLATFORM_OPS, SECURITY_OFFICER})
+    public RequestView rejectBreakGlass(@PathVariable UUID id, @RequestBody(required = false) Decision body) {
+        String name = OperatorName.current();
+        return OperatorCall.call(() -> breakGlass.reject(id, body == null ? null : body.note(), name));
+    }
+
+    @PostMapping("/break-glass/requests/{id}/cancel")
+    @RequiresPlatformRole(PLATFORM_OPS)
+    public RequestView cancelBreakGlass(@PathVariable UUID id) {
+        return OperatorCall.call(() -> breakGlass.cancel(id));
+    }
+
+    @PostMapping("/break-glass/requests/{id}/end")
+    @RequiresPlatformRole({PLATFORM_OPS, SECURITY_OFFICER})
+    public RequestView endBreakGlass(@PathVariable UUID id) {
+        return OperatorCall.call(() -> breakGlass.end(id));
     }
 }

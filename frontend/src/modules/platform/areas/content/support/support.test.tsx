@@ -3,8 +3,9 @@ import { API, HttpResponse, mswHttp as http, server } from '@/test/server';
 import { renderPage, screen, userEvent, waitFor, within } from '@/test/render';
 import { changeLanguage } from '@/shared/i18n';
 import { PlatformRoles as R } from '../../../menu';
-import { OPERATOR_ID, TENANT_A, TENANT_B, operatorWith, tenantsHandler } from '../shared/testing';
-import { minutesLeft, type GrantView, type TicketView } from './api';
+import { OPERATOR_ID, OTHER_OPERATOR, TENANT_A, TENANT_B, operatorWith, tenantsHandler } from '../shared/testing';
+import { breakGlassActions, minutesLeft, type BreakGlassView, type GrantView, type TicketView } from './api';
+import { BreakGlassRequestsPage } from './BreakGlassRequestsPage';
 import { SupportGrantsPage } from './SupportGrantsPage';
 import { BreakGlassPage } from './BreakGlassPage';
 import { SupportDeskPage } from './SupportDeskPage';
@@ -136,6 +137,59 @@ describe('BreakGlassPage', () => {
     await user.click(screen.getByRole('button', { name: 'Record' }));
     await waitFor(() => expect(body).toMatchObject({ tenantIds: [TENANT_A], incidentRef: 'INC-9', secondApproverId: '018f0000-0000-7000-8000-00000000a009' }));
     expect(await screen.findByText('SESSION_END')).toBeInTheDocument();
+  });
+});
+
+const bgr = (extra: Partial<BreakGlassView> = {}): BreakGlassView => ({
+  id: 'bg1',
+  incidentRef: 'INC-42',
+  reason: 'Payroll queue stuck',
+  tenantIds: [TENANT_A],
+  accessMode: 'READ',
+  includesSensitive: false,
+  requestedHours: 2,
+  requestedBy: OTHER_OPERATOR,
+  requestedByName: 'Lan',
+  status: 'REQUESTED',
+  createdAt: '2026-12-15T01:00:00Z',
+  tenants: [],
+  ...extra,
+});
+
+describe('breakGlassActions', () => {
+  it('lets only a second person decide and only the parties end', () => {
+    expect(breakGlassActions(bgr(), OTHER_OPERATOR)).toEqual({ decide: false, cancel: true, end: false });
+    expect(breakGlassActions(bgr(), OPERATOR_ID)).toEqual({ decide: true, cancel: false, end: false });
+    const open = bgr({ status: 'APPROVED', decidedBy: OPERATOR_ID });
+    expect(breakGlassActions(open, OPERATOR_ID).end).toBe(true);
+    expect(breakGlassActions(open, '018f0000-0000-7000-8000-00000000a099').end).toBe(false);
+  });
+});
+
+describe('BreakGlassRequestsPage', () => {
+  it('approves another operator\'s request with a note and hides approval of my own', async () => {
+    let decided: { url: string; body: unknown } | undefined;
+    server.use(
+      operatorWith(R.SECURITY_OFFICER),
+      tenantsHandler,
+      http.get(`${API}/platform/support/break-glass/requests`, () =>
+        HttpResponse.json([bgr(), bgr({ id: 'bg2', incidentRef: 'INC-43', requestedBy: OPERATOR_ID, requestedByName: 'Me' })]),
+      ),
+      http.post(`${API}/platform/support/break-glass/requests/:id/approve`, async ({ request, params }) => {
+        decided = { url: String(params.id), body: await request.json() };
+        return HttpResponse.json(bgr({ status: 'APPROVED', decidedBy: OPERATOR_ID }));
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage(<BreakGlassRequestsPage />);
+    expect(await screen.findByText('INC-43')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Approve' })).toHaveLength(1);
+    expect(screen.getByText('Waiting for a second person')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+    await user.type(await screen.findByLabelText('Decision note'), 'bridge call');
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(decided).toEqual({ url: 'bg1', body: { note: 'bridge call' } }));
   });
 });
 

@@ -43,6 +43,27 @@ class SupportSessionTemplates implements NotificationTemplateCatalogue {
         out.add(new NotificationTemplateDefinition(SESSION_ENDED, "SECURITY", true, "EMAIL", "en-US",
                 "Support session ended: {{ticketRef}}", bodyEn + "\n\nView the access log: {{deepLink}}", "TEXT", ph,
                 false));
+        // break-glass opened (BR-SAAS-036)
+        List<Placeholder> bg = List.of(new Placeholder("incidentRef", Kind.TEXT), new Placeholder("reason", Kind.TEXT),
+                new Placeholder("operatorName", Kind.TEXT), new Placeholder("approverName", Kind.TEXT),
+                new Placeholder("accessMode", Kind.TEXT), new Placeholder("validTo", Kind.TEXT));
+        String bgVi = "Nhân viên nhà cung cấp {{operatorName}} đã được {{approverName}} duyệt truy cập khẩn cấp "
+                + "(break-glass) vào dữ liệu của công ty cho sự cố {{incidentRef}}: {{reason}}. Chế độ {{accessMode}}, "
+                + "hết hạn {{validTo}}. Mọi thao tác được ghi trong nhật ký truy cập của nhà vận hành.";
+        String bgEn = "Vendor staff {{operatorName}} was approved by {{approverName}} for emergency (break-glass) "
+                + "access to your data for incident {{incidentRef}}: {{reason}}. Mode {{accessMode}}, until {{validTo}}. "
+                + "Every action is in the operator access log.";
+        String bgCode = BreakGlassNotifier.OPENED;
+        out.add(new NotificationTemplateDefinition(bgCode, "SECURITY", true, "IN_APP", "vi-VN",
+                "Truy cập khẩn cấp của nhà cung cấp: {{incidentRef}}", bgVi, "TEXT", bg, false));
+        out.add(new NotificationTemplateDefinition(bgCode, "SECURITY", true, "IN_APP", "en-US",
+                "Vendor emergency access: {{incidentRef}}", bgEn, "TEXT", bg, false));
+        out.add(new NotificationTemplateDefinition(bgCode, "SECURITY", true, "EMAIL", "vi-VN",
+                "Truy cập khẩn cấp của nhà cung cấp: {{incidentRef}}", bgVi + "\n\nXem nhật ký: {{deepLink}}", "TEXT",
+                bg, false));
+        out.add(new NotificationTemplateDefinition(bgCode, "SECURITY", true, "EMAIL", "en-US",
+                "Vendor emergency access: {{incidentRef}}", bgEn + "\n\nView the log: {{deepLink}}", "TEXT", bg,
+                false));
         return out;
     }
 }

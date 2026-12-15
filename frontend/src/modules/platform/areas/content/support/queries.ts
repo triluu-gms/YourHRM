@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { UUID } from '@/shared/api';
-import { supportApi, type BreakGlass, type GrantRequest, type StatusChange } from './api';
+import { supportApi, type BreakGlass, type BreakGlassRequestBody, type GrantRequest, type StatusChange } from './api';
 
 export const supportKeys = {
   grants: (p: unknown) => ['platform', 'support', 'grants', p] as const,
@@ -28,6 +28,32 @@ export function useEndGrant() {
 }
 
 export const useBreakGlass = () => useMutation({ mutationFn: (body: BreakGlass) => supportApi.breakGlass(body) });
+
+const BG_KEY = ['platform', 'support', 'break-glass'] as const;
+
+export const useBreakGlassRequests = (status?: string) =>
+  useQuery({ queryKey: [...BG_KEY, status ?? ''], queryFn: () => supportApi.breakGlassRequests(status), refetchInterval: 30_000 });
+
+/** Request / approve / reject / cancel / end a break-glass access; every change refreshes the list. */
+export function useBreakGlassCommand() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (c: { kind: 'request'; body: BreakGlassRequestBody } | { kind: 'approve' | 'reject'; id: UUID; note?: string } | { kind: 'cancel' | 'end'; id: UUID }) => {
+      switch (c.kind) {
+        case 'request':
+          return supportApi.requestBreakGlass(c.body);
+        case 'approve':
+        case 'reject':
+          return supportApi.decideBreakGlass(c.id, c.kind, c.note);
+        case 'cancel':
+          return supportApi.cancelBreakGlass(c.id);
+        default:
+          return supportApi.endBreakGlass(c.id);
+      }
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: BG_KEY }),
+  });
+}
 
 export const useTickets = (params: { openOnly: boolean; tenantId?: UUID }) =>
   useQuery({ queryKey: supportKeys.tickets(params), queryFn: () => supportApi.tickets(params), refetchInterval: 60_000 });

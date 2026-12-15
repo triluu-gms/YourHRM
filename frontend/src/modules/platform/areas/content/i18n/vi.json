@@ -520,5 +520,28 @@
     "floorYears": "Tối thiểu (năm)",
     "floorMonths": "Tối thiểu (tháng)",
     "periodRequired": "Nhập thời hạn lưu trữ"
+  },
+  "bgr": {
+    "title": "Yêu cầu truy cập khẩn cấp",
+    "subTitle": "Truy cập khẩn cấp của nhà cung cấp, do người thứ hai duyệt (BR-SAAS-036)",
+    "hint": "Chỉ dùng cho sự cố nền tảng. Cần một người khác của nhà cung cấp duyệt; truy cập kéo dài tối đa {hours} giờ, dữ liệu bị che trừ khi yêu cầu dữ liệu nhạy cảm, và mọi tenant liên quan được thông báo ngay khi duyệt.",
+    "request": "Yêu cầu truy cập khẩn cấp",
+    "requested": "Đã gửi yêu cầu; chờ người duyệt thứ hai",
+    "requestedBy": "Người yêu cầu",
+    "decidedBy": "Người duyệt / từ chối",
+    "approve": "Duyệt",
+    "reject": "Từ chối",
+    "approveTitle": "Duyệt truy cập khẩn cấp {incident}",
+    "rejectTitle": "Từ chối truy cập khẩn cấp {incident}",
+    "cancel": "Hủy",
+    "cancelConfirm": "Hủy yêu cầu này?",
+    "end": "Kết thúc ngay",
+    "endConfirm": "Kết thúc truy cập khẩn cấp này ngay?",
+    "waitingSecond": "Chờ người thứ hai duyệt",
+    "status": {
+      "CANCELLED": "Đã hủy",
+      "ENDED": "Đã kết thúc",
+      "APPROVED": "Đang mở"
+    }
   }
 }

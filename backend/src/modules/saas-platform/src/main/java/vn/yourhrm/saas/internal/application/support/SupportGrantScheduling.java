@@ -17,14 +17,17 @@ import org.springframework.scheduling.annotation.Scheduled;
 class SupportGrantScheduling {
 
     private final SupportGrantService grants;
+    private final BreakGlassService breakGlass;
 
-    SupportGrantScheduling(SupportGrantService grants) {
+    SupportGrantScheduling(SupportGrantService grants, BreakGlassService breakGlass) {
         this.grants = grants;
+        this.breakGlass = breakGlass;
     }
 
     @Scheduled(fixedDelayString = "${yhrm.saas.support.expiry-interval:60s}",
             initialDelayString = "${yhrm.saas.support.expiry-interval:60s}")
     void expire() {
         grants.expireDue();
+        breakGlass.expireDue();
     }
 }

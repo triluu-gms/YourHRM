@@ -24,26 +24,38 @@ import vn.yourhrm.shared.common.tenancy.RequestOrigin;
 class SaasSupportGrants implements SupportGrants {
 
     private final SupportGrantStore store;
+    private final BreakGlassService breakGlass;
     private final JsonMapper json;
 
-    SaasSupportGrants(SupportGrantStore store, JsonMapper json) {
+    SaasSupportGrants(SupportGrantStore store, BreakGlassService breakGlass, JsonMapper json) {
         this.store = store;
+        this.breakGlass = breakGlass;
         this.json = json;
     }
 
+    /**
+     * A support grant of the tenant, else an approved two-person break-glass access that names this tenant
+     * (BR-SAAS-036: the operator token carries the request id as {@code support_grant_id}).
+     */
     @Override
     @SaasTransactional(readOnly = true)
     public Optional<Grant> find(UUID tenantId, UUID grantId) {
-        return store.find(tenantId, grantId, false).map(g -> new Grant(g.id(), g.tenantId(), g.operatorId(),
-                g.ticketRef(), g.modules(), g.readWrite(), g.includesSensitive(), g.status(), g.approvedBy(),
-                g.validFrom(), g.validTo()));
+        Optional<Grant> grant = store.find(tenantId, grantId, false).map(g -> new Grant(g.id(), g.tenantId(),
+                g.operatorId(), g.ticketRef(), g.modules(), g.readWrite(), g.includesSensitive(), g.status(),
+                g.approvedBy(), g.validFrom(), g.validTo()));
+        return grant.isPresent() ? grant : Optional.ofNullable(breakGlass.grantFor(tenantId, grantId));
     }
 
     @Override
     @SaasTransactional
     public void recordAccess(Grant grant, Access access) {
-        GrantRow g = store.find(grant.tenantId(), grant.id(), false).orElseThrow();
         String ip = RequestOrigin.optional().map(RequestOrigin::clientIp).orElse(null);
+        GrantRow g = store.find(grant.tenantId(), grant.id(), false).orElse(null);
+        if (g == null) {
+            breakGlass.recordAccess(grant, action(access.method(), access.path()), access.method(), access.path(),
+                    access.auditEventId(), ip);
+            return;
+        }
         if (store.markActive(g.tenantId(), g.id())) {
             store.insertAccess(false, new NewAccess(g.tenantId(), g.operatorId(), SupportGrantService.display(g),
                     "SUPPORT_SESSION", g.id(), g.id(), g.ticketRef(), SupportGrantService.reasonOf(g),
