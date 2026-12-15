@@ -329,7 +329,8 @@
       "concurrent_jobs": "Concurrent jobs",
       "report_runs_per_hour": "Report runs per hour",
       "export_files_per_hour": "Export files per hour",
-      "emails_per_minute": "E-mails per minute"
+      "emails_per_minute": "E-mails per minute",
+      "api_requests_per_minute": "Public API requests per minute"
     }
   },
   "quotaSource": {
