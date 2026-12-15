@@ -47,7 +47,8 @@
         "group": "Data lifecycle",
         "offboarding": "Offboarding and data export",
         "holds": "Legal holds",
-        "retentionRuns": "Retention job"
+        "retentionRuns": "Retention job",
+        "sandbox": "Tenant sandbox"
       }
     }
   }

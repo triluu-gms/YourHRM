@@ -125,6 +125,42 @@
     "outcome": "Kết quả",
     "note": "Ghi chú"
   },
+  "sandboxStatus": {
+    "REQUESTED": "Đã yêu cầu",
+    "PROVISIONING": "Đang chuẩn bị",
+    "READY": "Sẵn sàng",
+    "FAILED": "Lỗi",
+    "EXPIRED": "Đã kết thúc"
+  },
+  "sandbox": {
+    "title": "Tenant sandbox",
+    "subTitle": "Bản sao dữ liệu của tenant để thử cấu hình, import và đào tạo. Sandbox không tính phí và tự kết thúc sau thời hạn.",
+    "new": "Yêu cầu sandbox",
+    "requestTitle": "Yêu cầu tenant sandbox",
+    "requestHint": "Hệ thống tạo một tenant riêng và sao chép dữ liệu nghiệp vụ (tổ chức, nhân sự, chấm công, lương, tuyển dụng). Dữ liệu đã mã hóa (số CCCD, tài khoản ngân hàng…) không được sao chép. Nhật ký kiểm toán và tài liệu không được sao chép.",
+    "maskPii": "Che dữ liệu cá nhân (khuyến nghị)",
+    "maskPiiOffWarning": "Không che: họ tên, ngày sinh và dữ liệu cá nhân khác được sao chép nguyên văn sang sandbox. Chỉ dùng khi có lý do và đã được DPO đồng ý.",
+    "reason": "Lý do",
+    "requested": "Đã gửi yêu cầu sandbox; hệ thống đang chuẩn bị.",
+    "openExists": "Tenant đang có một sandbox chưa kết thúc.",
+    "slug": "Sandbox",
+    "status": "Trạng thái",
+    "masked": "Che dữ liệu cá nhân",
+    "yes": "Có",
+    "no": "Không",
+    "requestedAt": "Yêu cầu lúc",
+    "expiresAt": "Kết thúc lúc",
+    "tables": "Bảng đã sao chép",
+    "rows": "Số dòng",
+    "skipped": "Bảng không sao chép",
+    "details": "Chi tiết",
+    "detailTitle": "Sandbox {slug}",
+    "table": "Bảng",
+    "why": "Lý do",
+    "skippedNote": "Các bảng chứa dữ liệu đã mã hóa (và các bảng tham chiếu tới chúng) không được sao chép: sandbox có khóa riêng.",
+    "error": "Lỗi",
+    "signInNote": "Người dùng đăng nhập vào sandbox bằng tài khoản hiện có khi nhà vận hành mở quyền đăng nhập."
+  },
   "errors": {
     "owner-only": "Chỉ Chủ tài khoản tenant được thực hiện thao tác này.",
     "export-not-ready": "Bản xuất chưa sẵn sàng (hoặc đã hết hạn).",
@@ -140,6 +176,9 @@
     "purge-store-uncovered": "Có kho dữ liệu đã triển khai nhưng chưa có bước xóa",
     "purge-superuser": "Không bao giờ chạy xóa bằng tài khoản superuser của cơ sở dữ liệu",
     "ticket-required": "Nhập mã phiếu thay đổi của cửa sổ purge",
-    "step-up-required": "Đăng nhập lại với MFA để xem mật khẩu"
+    "step-up-required": "Đăng nhập lại với MFA để xem mật khẩu",
+    "sandbox-open": "Tenant đang có một sandbox chưa kết thúc.",
+    "sandbox-of-sandbox": "Không thể yêu cầu sandbox từ một sandbox.",
+    "sandbox-not-ready": "Chỉ kết thúc được sandbox đang sẵn sàng."
   }
 }

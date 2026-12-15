@@ -129,6 +129,10 @@ yhrm:
       enabled: ${YHRM_SAAS_ENTITLEMENTS_ENABLED:true}
       # How long a tenant's resolved capabilities are cached before they are re-read.
       ttl: 30s
+    # BR-SAAS-031: a tenant sandbox lives this many days, then it is terminated and purged [PO-confirm].
+    sandbox:
+      days: 30
+      max-attempts: 3
     # Tenant data lifecycle (Phase 2: P8 offboarding export / purge, retention job, async + scheduled reports).
     lifecycle:
       enabled: ${YHRM_SAAS_LIFECYCLE_ENABLED:true}

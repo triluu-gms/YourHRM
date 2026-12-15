@@ -125,6 +125,42 @@
     "outcome": "Outcome",
     "note": "Note"
   },
+  "sandboxStatus": {
+    "REQUESTED": "Requested",
+    "PROVISIONING": "Preparing",
+    "READY": "Ready",
+    "FAILED": "Failed",
+    "EXPIRED": "Ended"
+  },
+  "sandbox": {
+    "title": "Tenant sandbox",
+    "subTitle": "A copy of the tenant's data to try configuration, imports and training. A sandbox is not billed and ends by itself.",
+    "new": "Request a sandbox",
+    "requestTitle": "Request a tenant sandbox",
+    "requestHint": "A separate tenant is created and the business data is copied (organisation, people, time and attendance, payroll, recruitment). Encrypted data (ID numbers, bank accounts…) is not copied, nor are the audit log and documents.",
+    "maskPii": "Mask personal data (recommended)",
+    "maskPiiOffWarning": "Not masked: names, dates of birth and other personal data are copied as they are. Use only with a reason and the DPO's agreement.",
+    "reason": "Reason",
+    "requested": "Sandbox requested; it is being prepared.",
+    "openExists": "The tenant already has a sandbox that has not ended.",
+    "slug": "Sandbox",
+    "status": "Status",
+    "masked": "Personal data masked",
+    "yes": "Yes",
+    "no": "No",
+    "requestedAt": "Requested at",
+    "expiresAt": "Ends at",
+    "tables": "Tables copied",
+    "rows": "Rows",
+    "skipped": "Tables not copied",
+    "details": "Details",
+    "detailTitle": "Sandbox {slug}",
+    "table": "Table",
+    "why": "Why",
+    "skippedNote": "Tables that hold encrypted data (and the tables that refer to them) are not copied: the sandbox has its own keys.",
+    "error": "Error",
+    "signInNote": "Users sign in to the sandbox with their existing accounts once the operator opens sign-in."
+  },
   "errors": {
     "owner-only": "Only the Tenant Owner can do this.",
     "export-not-ready": "The export is not ready (or has expired).",
@@ -140,6 +176,9 @@
     "purge-store-uncovered": "A deployed data store has no purge participant",
     "purge-superuser": "The purge never runs as a database superuser",
     "ticket-required": "Enter the change ticket of the purge window",
-    "step-up-required": "Sign in again with MFA to see the passphrase"
+    "step-up-required": "Sign in again with MFA to see the passphrase",
+    "sandbox-open": "The tenant already has a sandbox that has not ended.",
+    "sandbox-of-sandbox": "A sandbox cannot request a sandbox.",
+    "sandbox-not-ready": "Only a ready sandbox can be ended."
   }
 }

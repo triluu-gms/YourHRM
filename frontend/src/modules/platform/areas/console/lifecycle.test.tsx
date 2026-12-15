@@ -4,7 +4,7 @@ import { screen, userEvent, waitFor, within } from '@/test/render';
 import { changeLanguage } from '@/shared/i18n';
 import { PlatformRoles as R } from '../../menu';
 import type { TenantView } from './api';
-import type { Footprint, PurgeRun, TenantExport } from './lifecycle/api';
+import type { Footprint, PurgeRun, Sandbox, TenantExport } from './lifecycle/api';
 import { OPERATOR_ID, operator, renderConsole, sessionHandler } from './testing';
 
 const T1 = '018f0000-0000-7000-8000-0000000001a1';
@@ -159,5 +159,46 @@ describe('LifecycleOpsPage', () => {
     expect(screen.getByText('Contract end')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Run lifecycle jobs now' }));
     await waitFor(() => expect(ran).toBe(true));
+  });
+
+  it('lists tenant sandboxes and ends a ready one with a reason', async () => {
+    let ended: unknown;
+    const sbx: Sandbox = {
+      id: '018f0000-0000-7000-8000-00000000s001',
+      tenantId: '018f0000-0000-7000-8000-0000000000a1',
+      sandboxTenantId: '018f0000-0000-7000-8000-00000000s0t1',
+      sandboxSlug: 'acme-sbx-ab12',
+      status: 'READY',
+      maskPii: true,
+      reason: 'Training',
+      requestedAt: '2026-12-10T02:00:00Z',
+      expiresAt: '2027-01-09T02:05:00Z',
+      attempts: 1,
+      copied: JSON.stringify({ 'hr.person': 120, 'core.org_unit': 5 }),
+      skipped: '{}',
+    };
+    server.use(
+      sessionHandler(operator([R.PLATFORM_OPS])),
+      http.get(`${API}/platform/tenant-exports`, () => HttpResponse.json([])),
+      http.get(`${API}/platform/purge-runs`, () => HttpResponse.json([])),
+      http.get(`${API}/platform/sandboxes`, () => HttpResponse.json([sbx, { ...sbx, id: '018f0000-0000-7000-8000-00000000s002', status: 'EXPIRED', sandboxSlug: 'beta-sbx-cd34', copied: '{}' }])),
+      http.post(`${API}/platform/sandboxes/:tenantId/:id/end`, async ({ request, params }) => {
+        ended = { ...((await request.json()) as object), id: params.id };
+        return HttpResponse.json({ ...sbx, status: 'EXPIRED' });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderConsole('/platform/ops/lifecycle');
+    expect(await screen.findByText('acme-sbx-ab12')).toBeInTheDocument();
+    expect(screen.getByText('125')).toBeInTheDocument();
+    // only the ready sandbox can be ended
+    expect(screen.getAllByRole('button', { name: 'End' })).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'End' }));
+    const modal = await screen.findByRole('dialog', { name: 'End the sandbox acme-sbx-ab12' });
+    expect(within(modal).getByText(/no retention period/)).toBeInTheDocument();
+    await user.type(within(modal).getByRole('textbox'), 'Training finished');
+    await user.click(within(modal).getByRole('button', { name: 'End' }));
+    await waitFor(() => expect(ended).toEqual({ reason: 'Training finished', id: sbx.id }));
   });
 });

@@ -63,7 +63,7 @@ public class OffboardingLifecycle {
             TenantDates t = store.tenantDates(tenantId).orElseThrow();
             int days = t.retentionDays() == null ? defaultRetentionDays : t.retentionDays();
             store.setRetention(tenantId, t.retentionDays(), Instant.now().plus(Duration.ofDays(days)));
-            if (autoExport && !TenantLifecycle.PROVISIONING.equals(from)) {
+            if (autoExport && !t.sandbox() && !TenantLifecycle.PROVISIONING.equals(from)) {   // BR-SAAS-031: no hand-over
                 exports.request(tenantId, "CONTRACT_END", null, PlatformContext.operatorId(),
                         "Automatic export at termination");
             }

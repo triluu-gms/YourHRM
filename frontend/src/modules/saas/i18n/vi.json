@@ -47,7 +47,8 @@
         "group": "Vòng đời dữ liệu",
         "offboarding": "Offboarding và xuất dữ liệu",
         "holds": "Lưu giữ pháp lý",
-        "retentionRuns": "Job lưu trữ"
+        "retentionRuns": "Job lưu trữ",
+        "sandbox": "Tenant sandbox"
       }
     }
   }

@@ -62,6 +62,9 @@ public interface TenantNotices {
     /** An asynchronous or scheduled report export is ready (BR-SAAS-053 / 048). */
     String REPORT_EXPORT_READY = "saas.ReportExportReady";
 
+    /** The tenant's sandbox is ready (BR-SAAS-031). */
+    String TENANT_SANDBOX_READY = "saas.TenantSandboxReady";
+
     List<Template> TEMPLATES = List.of(
             new Template(LEGAL_PACK_PUBLISHED, "SYSTEM",
                     List.of("packVersion", "title", "effectiveDate", "notice", "changedKeys"),
@@ -104,5 +107,14 @@ public interface TenantNotices {
                     "Tải về: {{deepLink}}",
                     "Report {{report}} is ready",
                     "The file of report {{report}} ({{rows}} rows) is ready until {{expiresAt}} (UTC).",
-                    "Download: {{deepLink}}"));
+                    "Download: {{deepLink}}"),
+            new Template(TENANT_SANDBOX_READY, "SYSTEM", List.of("sandbox", "expiresAt"),
+                    "Tenant sandbox {{sandbox}} đã sẵn sàng",
+                    "Tenant sandbox {{sandbox}} (bản sao dữ liệu để thử cấu hình, import và đào tạo) đã sẵn sàng, "
+                            + "dùng được đến {{expiresAt}} (UTC); sau đó sandbox bị xóa.",
+                    "Xem sandbox: {{deepLink}}",
+                    "Tenant sandbox {{sandbox}} is ready",
+                    "The tenant sandbox {{sandbox}} (a copy of the data to try configuration, imports and training) "
+                            + "is ready until {{expiresAt}} (UTC); then it is deleted.",
+                    "View the sandbox: {{deepLink}}"));
 }

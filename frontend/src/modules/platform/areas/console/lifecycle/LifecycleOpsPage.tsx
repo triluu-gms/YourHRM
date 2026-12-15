@@ -5,16 +5,26 @@ import { useTranslation } from 'react-i18next';
 import { DataTable, PageHeader } from '@/shared/components';
 import { formatDateTime, formatNumber } from '@/shared/format';
 import { CONSOLE_NS } from '../i18n';
-import { useConsoleFeedback } from '../common';
-import type { PurgeRun, TenantExport } from './api';
-import { useAllExports, useAllPurgeRuns, useRunLifecycleJobs } from './queries';
+import { ReasonModal, useConsoleFeedback } from '../common';
+import type { PurgeRun, Sandbox, TenantExport } from './api';
+import { useAllExports, useAllPurgeRuns, useAllSandboxes, useEndSandbox, useRunLifecycleJobs } from './queries';
 import { EXPORT_COLOURS, PURGE_COLOURS } from './DataLifecycleTab';
 
 const STATUSES = ['REQUESTED', 'RUNNING', 'READY', 'FAILED', 'EXPIRED'] as const;
+const SANDBOX_COLOURS: Record<string, string> = { REQUESTED: 'default', PROVISIONING: 'blue', READY: 'green', FAILED: 'red', EXPIRED: 'default' };
+
+const copiedRows = (s: Sandbox) => {
+  try {
+    return Object.values(JSON.parse(s.copied ?? '{}') as Record<string, number>).reduce((a, b) => a + b, 0);
+  } catch {
+    return 0;
+  }
+};
 
 /**
  * Data lifecycle across tenants (PLATFORM_OPS): every full export (open ones first to watch the 72-hour due date,
- * NFR-SAAS-019) and every purge run; one pass of the lifecycle jobs on demand.
+ * NFR-SAAS-019), every purge run and every tenant sandbox (BR-SAAS-031, ended early with a reason); one pass of the
+ * lifecycle jobs on demand.
  */
 export function LifecycleOpsPage() {
   const { t } = useTranslation(CONSOLE_NS);
@@ -23,6 +33,19 @@ export function LifecycleOpsPage() {
   const exports = useAllExports(status);
   const runs = useAllPurgeRuns();
   const jobs = useRunLifecycleJobs();
+  const sandboxes = useAllSandboxes();
+  const endSandbox = useEndSandbox();
+  const [ending, setEnding] = useState<Sandbox | null>(null);
+  const doEnd = async (reason: string) => {
+    if (!ending) return;
+    try {
+      await endSandbox.mutateAsync({ tenantId: ending.tenantId, id: ending.id, reason });
+      feedback.done(t('lifecycle.sandboxEnded'));
+      setEnding(null);
+    } catch {
+      // shown in the modal
+    }
+  };
   const runNow = async () => {
     try {
       const r = await jobs.mutateAsync();
@@ -78,7 +101,45 @@ export function LifecycleOpsPage() {
             ]}
           />
         </Card>
+        <Card size="small" title={t('lifecycle.sandboxes')}>
+          <DataTable<Sandbox>
+            data={sandboxes.data}
+            isLoading={sandboxes.isLoading}
+            error={sandboxes.error}
+            columns={[
+              { title: t('lifecycle.tenant'), dataIndex: 'tenantId', render: tenantLink },
+              { title: t('lifecycle.sandboxSlug'), dataIndex: 'sandboxSlug', render: (v?: string | null) => v ?? '—' },
+              { title: t('lifecycle.status'), dataIndex: 'status', render: (s: string) => <Tag color={SANDBOX_COLOURS[s] ?? 'default'}>{t(`lifecycle.sandboxStatus.${s}`, { defaultValue: s })}</Tag> },
+              { title: t('lifecycle.masked'), dataIndex: 'maskPii', render: (m: boolean) => (m ? t('lifecycle.yes') : <Tag color="orange">{t('lifecycle.no')}</Tag>) },
+              { title: t('lifecycle.requestedAt'), dataIndex: 'requestedAt', render: (v: string) => formatDateTime(v) },
+              { title: t('lifecycle.copiedRows'), key: 'rows', render: (_, s) => formatNumber(copiedRows(s)) },
+              { title: t('lifecycle.expiresAt'), dataIndex: 'expiresAt', render: (v?: string | null) => formatDateTime(v) },
+              {
+                key: 'actions',
+                render: (_, s) =>
+                  s.status === 'READY' ? (
+                    <Button size="small" danger onClick={() => setEnding(s)}>
+                      {t('lifecycle.endSandbox')}
+                    </Button>
+                  ) : null,
+              },
+            ]}
+          />
+        </Card>
       </Space>
+      <ReasonModal
+        key={ending?.id ?? 'none'}
+        open={!!ending}
+        danger
+        title={t('lifecycle.endSandboxTitle', { slug: ending?.sandboxSlug ?? '' })}
+        okText={t('lifecycle.endSandbox')}
+        onCancel={() => setEnding(null)}
+        onSubmit={(reason) => void doEnd(reason)}
+        submitting={endSandbox.isPending}
+        error={endSandbox.error}
+      >
+        {t('lifecycle.endSandboxHint')}
+      </ReasonModal>
     </div>
   );
 }

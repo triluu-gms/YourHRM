@@ -12,6 +12,7 @@ export const lifecycleKeys = {
   runs: (id: UUID) => ['platform', 'lifecycle', 'tenant', id, 'runs'] as const,
   allExports: (status?: string) => ['platform', 'lifecycle', 'exports', status ?? ''] as const,
   allRuns: ['platform', 'lifecycle', 'runs'] as const,
+  sandboxes: ['platform', 'lifecycle', 'sandboxes'] as const,
 };
 
 export const useTenantExports = (id: UUID) => useQuery({ queryKey: lifecycleKeys.exports(id), queryFn: () => lifecycleApi.exports(id) });
@@ -50,4 +51,14 @@ export const useCancelPurge = (id: UUID) =>
 export function useRunLifecycleJobs() {
   const qc = useQueryClient();
   return useMutation({ mutationFn: lifecycleApi.runJobs, onSuccess: () => qc.invalidateQueries({ queryKey: lifecycleKeys.all }) });
+}
+
+export const useAllSandboxes = () => useQuery({ queryKey: lifecycleKeys.sandboxes, queryFn: lifecycleApi.sandboxes });
+
+export function useEndSandbox() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ tenantId, id, reason }: { tenantId: UUID; id: UUID; reason: string }) => lifecycleApi.endSandbox(tenantId, id, reason),
+    onSuccess: () => qc.invalidateQueries({ queryKey: lifecycleKeys.all }),
+  });
 }

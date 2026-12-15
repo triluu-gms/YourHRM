@@ -2,7 +2,8 @@ import { http, type ISODate, type ISOInstant, type UUID } from '@/shared/api';
 
 /**
  * Tenant data lifecycle, tenant side (Phase 2): offboarding and the full tenant export (`OffboardingController`,
- * BR-SAAS-018), legal holds (`LegalHoldController`) and the retention job (`RetentionRunController`, BR-SAAS-082).
+ * BR-SAAS-018), legal holds (`LegalHoldController`), the retention job (`RetentionRunController`, BR-SAAS-082) and sandboxes
+ * (`SandboxController`, BR-SAAS-031).
  * Types restate the backend records 1:1.
  */
 
@@ -126,6 +127,44 @@ export interface RetentionRunView {
   items: RetentionRunItem[];
 }
 
+export const SANDBOX_STATUSES = ['REQUESTED', 'PROVISIONING', 'READY', 'FAILED', 'EXPIRED'] as const;
+
+/** `SandboxStore.SandboxRow` (BR-SAAS-031); `copied` / `skipped` are JSON objects as text (table -> rows / why). */
+export interface Sandbox {
+  id: UUID;
+  tenantId: UUID;
+  sandboxTenantId?: UUID | null;
+  sandboxSlug?: string | null;
+  status: string;
+  maskPii: boolean;
+  reason?: string | null;
+  requestedBy?: UUID | null;
+  requestedByOperator?: UUID | null;
+  requestedAt: ISOInstant;
+  startedAt?: ISOInstant | null;
+  completedAt?: ISOInstant | null;
+  expiresAt?: ISOInstant | null;
+  attempts: number;
+  copied?: string | null;
+  skipped?: string | null;
+  error?: string | null;
+}
+
+export interface SandboxRequest {
+  maskPii: boolean;
+  reason: string;
+}
+
+/** Parses a `copied` / `skipped` report; an unreadable one is empty. */
+export function sandboxReport<V>(text?: string | null): Record<string, V> {
+  if (!text) return {};
+  try {
+    return JSON.parse(text) as Record<string, V>;
+  } catch {
+    return {};
+  }
+}
+
 export const lifecycleApi = {
   offboarding: () => http.get<Offboarding>('/saas/offboarding'),
   requestExport: (reason?: string) => http.post<TenantExport>('/saas/offboarding/exports', { reason: reason ?? null }),
@@ -139,4 +178,7 @@ export const lifecycleApi = {
   retentionRuns: () => http.get<RetentionRun[]>('/saas/privacy/retention-runs'),
   retentionRun: (id: UUID) => http.get<RetentionRunView>(`/saas/privacy/retention-runs/${id}`),
   startRetentionRun: (dryRun: boolean) => http.post<RetentionRunView>('/saas/privacy/retention-runs', { dryRun }),
+
+  sandboxes: () => http.get<Sandbox[]>('/saas/sandboxes'),
+  requestSandbox: (body: SandboxRequest) => http.post<Sandbox>('/saas/sandboxes', body),
 };

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { UUID } from '@/shared/api';
-import { lifecycleApi, type HoldRequest } from './api';
+import { lifecycleApi, type HoldRequest, type SandboxRequest } from './api';
 
 /** Everything of this area hangs under `['saas', 'lifecycle']`. */
 export const lifecycleKeys = {
@@ -9,6 +9,7 @@ export const lifecycleKeys = {
   holds: (activeOnly: boolean) => ['saas', 'lifecycle', 'holds', activeOnly] as const,
   runs: ['saas', 'lifecycle', 'runs'] as const,
   run: (id: UUID) => ['saas', 'lifecycle', 'runs', id] as const,
+  sandboxes: ['saas', 'lifecycle', 'sandboxes'] as const,
 };
 
 /** Polls while an export is being built (status REQUESTED / RUNNING). */
@@ -61,5 +62,21 @@ export function useStartRetentionRun() {
       qc.setQueryData(lifecycleKeys.run(v.run.id), v);
       return qc.invalidateQueries({ queryKey: lifecycleKeys.runs });
     },
+  });
+}
+
+/** Polls while a sandbox is being prepared (REQUESTED / PROVISIONING). */
+export const useSandboxes = () =>
+  useQuery({
+    queryKey: lifecycleKeys.sandboxes,
+    queryFn: lifecycleApi.sandboxes,
+    refetchInterval: (q) => (q.state.data?.some((s) => s.status === 'REQUESTED' || s.status === 'PROVISIONING') ? 15_000 : false),
+  });
+
+export function useRequestSandbox() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: SandboxRequest) => lifecycleApi.requestSandbox(body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: lifecycleKeys.sandboxes }),
   });
 }

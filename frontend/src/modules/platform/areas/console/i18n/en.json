@@ -496,7 +496,8 @@
     "tenant": "Tenant not found.",
     "tenant-not-terminated": "The identity realm is deleted only once the tenant is TERMINATED.",
     "identity-realm-busy": "The realm is being synced; try again later.",
-    "identity-provider-unavailable": "Keycloak could not open or close the tenant's realm; the state was not changed. Try again."
+    "identity-provider-unavailable": "Keycloak could not open or close the tenant's realm; the state was not changed. Try again.",
+    "sandbox-not-ready": "Only a ready sandbox can be ended."
   },
   "tier": {
     "SHARED": "Shared",
@@ -624,6 +625,23 @@
     "runJobs": "Run lifecycle jobs now",
     "jobsDone": "Lifecycle jobs run: {summary}",
     "purgeRuns": "Purge runs",
-    "tenant": "Tenant"
+    "tenant": "Tenant",
+    "sandboxes": "Tenant sandboxes",
+    "sandboxSlug": "Sandbox",
+    "masked": "Masked",
+    "copiedRows": "Rows copied",
+    "endSandbox": "End",
+    "sandboxEnded": "Sandbox ended",
+    "endSandboxTitle": "End the sandbox {slug}",
+    "endSandboxHint": "The sandbox tenant moves to Terminated – retention with no retention period; the lifecycle jobs then terminate it and it can be purged.",
+    "yes": "Yes",
+    "no": "No",
+    "sandboxStatus": {
+      "REQUESTED": "Requested",
+      "PROVISIONING": "Preparing",
+      "READY": "Ready",
+      "FAILED": "Failed",
+      "EXPIRED": "Ended"
+    }
   }
 }

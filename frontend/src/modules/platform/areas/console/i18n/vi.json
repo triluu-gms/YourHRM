@@ -496,7 +496,8 @@
     "tenant": "Không tìm thấy tenant.",
     "tenant-not-terminated": "Chỉ xóa realm định danh khi tenant đã TERMINATED.",
     "identity-realm-busy": "Realm đang được đồng bộ, hãy thử lại sau.",
-    "identity-provider-unavailable": "Không gọi được Keycloak để đóng/mở realm của tenant; trạng thái chưa đổi, hãy thử lại."
+    "identity-provider-unavailable": "Không gọi được Keycloak để đóng/mở realm của tenant; trạng thái chưa đổi, hãy thử lại.",
+    "sandbox-not-ready": "Chỉ kết thúc được sandbox đang sẵn sàng."
   },
   "tier": {
     "SHARED": "Dùng chung",
@@ -624,6 +625,23 @@
     "runJobs": "Chạy job vòng đời ngay",
     "jobsDone": "Đã chạy job vòng đời: {summary}",
     "purgeRuns": "Các lần xóa dữ liệu",
-    "tenant": "Tenant"
+    "tenant": "Tenant",
+    "sandboxes": "Tenant sandbox",
+    "sandboxSlug": "Sandbox",
+    "masked": "Che dữ liệu",
+    "copiedRows": "Số dòng đã sao chép",
+    "endSandbox": "Kết thúc",
+    "sandboxEnded": "Đã kết thúc sandbox",
+    "endSandboxTitle": "Kết thúc sandbox {slug}",
+    "endSandboxHint": "Tenant sandbox chuyển sang Chấm dứt – lưu giữ với thời hạn lưu giữ 0 ngày; job vòng đời sau đó chuyển sang Đã chấm dứt và có thể xóa.",
+    "yes": "Có",
+    "no": "Không",
+    "sandboxStatus": {
+      "REQUESTED": "Đã yêu cầu",
+      "PROVISIONING": "Đang chuẩn bị",
+      "READY": "Sẵn sàng",
+      "FAILED": "Lỗi",
+      "EXPIRED": "Đã kết thúc"
+    }
   }
 }

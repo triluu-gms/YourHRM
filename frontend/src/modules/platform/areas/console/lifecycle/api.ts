@@ -134,6 +134,24 @@ export interface OperatorHoldRequest {
 
 const P = '/platform';
 
+/** `SandboxStore.SandboxRow` (BR-SAAS-031); `copied` / `skipped` are JSON objects as text (table -> rows / why). */
+export interface Sandbox {
+  id: UUID;
+  tenantId: UUID;
+  sandboxTenantId?: UUID | null;
+  sandboxSlug?: string | null;
+  status: string;
+  maskPii: boolean;
+  reason?: string | null;
+  requestedAt: string;
+  completedAt?: string | null;
+  expiresAt?: string | null;
+  attempts: number;
+  copied?: string | null;
+  skipped?: string | null;
+  error?: string | null;
+}
+
 export const lifecycleApi = {
   allExports: (status?: string) => http.get<TenantExport[]>(`${P}/tenant-exports`, { params: { status } }),
   exports: (tenantId: UUID) => http.get<TenantExport[]>(`${P}/tenants/${tenantId}/exports`),
@@ -159,4 +177,7 @@ export const lifecycleApi = {
   cancel: (tenantId: UUID, runId: UUID, reason: string) =>
     http.post<PurgeRun>(`${P}/tenants/${tenantId}/purge-runs/${runId}/cancel`, { reason }),
   runJobs: () => http.post<Record<string, number>>(`${P}/ops/lifecycle/run`),
+
+  sandboxes: () => http.get<Sandbox[]>(`${P}/sandboxes`),
+  endSandbox: (tenantId: UUID, id: UUID, reason: string) => http.post<Sandbox>(`${P}/sandboxes/${tenantId}/${id}/end`, { reason }),
 };
