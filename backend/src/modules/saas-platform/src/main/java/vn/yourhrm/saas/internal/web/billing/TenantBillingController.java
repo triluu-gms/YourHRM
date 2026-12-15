@@ -46,6 +46,15 @@ class TenantBillingController {
     private final CatalogueService catalogue;
     private final PaymentService payments;
     private final TrialService trials;
+    private final vn.yourhrm.saas.internal.application.billing.CreditService credits;
+
+    /** The credit balance and its ledger (receivables screen, D-dev1-14). */
+    @GetMapping("/credits")
+    @RequiresPermission(value = SaasPermissions.BILLING_VIEW, tenantWide = true)
+    @AllowedWhileSuspended(reason = "The owner of a suspended tenant sees what was credited to settle the invoices")
+    public vn.yourhrm.saas.internal.application.billing.CreditService.CreditView credits() {
+        return credits.own();
+    }
 
     record PromoBody(String code) {
     }
@@ -54,7 +63,9 @@ class TenantBillingController {
     }
 
     TenantBillingController(UsageMeteringService metering, InvoiceService invoices, PlanChangeService plans,
-            CatalogueService catalogue, PaymentService payments, TrialService trials) {
+            CatalogueService catalogue, PaymentService payments, TrialService trials,
+            vn.yourhrm.saas.internal.application.billing.CreditService credits) {
+        this.credits = credits;
         this.trials = trials;
         this.metering = metering;
         this.invoices = invoices;

@@ -41,8 +41,8 @@ của máy trỏ sai).
 | D-dev1-14 | 016 | Chọn cổng thanh toán và xử lý tiền thừa (trả dư) | (a) giữ số dư âm (credit) trừ vào HĐ sau; (b) hoàn tiền | Port + stub, chọn NCC sau; tạm (a) – số dư âm hiển thị trên HĐ, chưa tự trừ HĐ sau | (a) một phần | PM + BA | PM: tiền trả dư = bút toán credit trên sổ công nợ billing party (không phải số âm trên HĐ); ưu tiên đối soát chuyển khoản; chọn cổng chờ PO. BA: số dư có TỰ TRỪ vào HĐ chưa trả cũ nhất, không thành dòng âm trên HĐĐT, chỉ hiện trên bảng kê/e-mail/màn công nợ; hoàn tiền thủ công có lý do + audit |
 | D-dev1-07 | 013 | "Người dùng hoạt động" là tài khoản ACTIVE hay người có đăng nhập trong ngày? | (a) tài khoản ACTIVE; (b) đăng nhập trong ngày (cần dữ liệu Keycloak) | (a) có sẵn dữ liệu Core; (b) làm sau khi có sự kiện đăng nhập | (a) `CoreUsageMetrics` | BA | BA CHỐT: đổi tên chỉ số thành ACTIVE_ACCOUNTS ("Tài khoản đang hoạt động"), chỉ tham khảo, không tính phí |
 
-| D-dev1-15 | 004 | OTP điện thoại khi đăng ký | (a) chỉ e-mail OTP; (b) thêm SMS OTP | (a) cho đến khi kênh SMS (Dev4) có; số điện thoại chỉ lưu | (a) | PM | chờ |
-| D-dev1-16 | 004 | Dữ liệu mẫu cho trial | (a) chỉ ghi nhận mong muốn; (b) SPI nạp dữ liệu mẫu theo module | (a) bây giờ, (b) cần SPI ở Core/People (ngoài phạm vi SaaS) | (a) `sample_data` | PM | chờ |
+| D-dev1-15 | 004 | OTP điện thoại khi đăng ký | (a) chỉ e-mail OTP; (b) thêm SMS OTP | (a) cho đến khi kênh SMS (Dev4) có; số điện thoại chỉ lưu | (a) | PM | PM CHỐT: tạm chỉ OTP e-mail; cờ `yhrm.saas.signup.phone-otp` (mặc định false), `phone_verified`; bước OTP điện thoại dùng chung cơ chế, gửi qua port nhắn tin (stub), nối kênh SMS Dev4 khi merge (mẫu TRANSACTIONAL); xóa số điện thoại khi từ chối/hết hạn |
+| D-dev1-16 | 004 | Dữ liệu mẫu cho trial | (a) chỉ ghi nhận mong muốn; (b) SPI nạp dữ liệu mẫu theo module | (a) bây giờ, (b) cần SPI ở Core/People (ngoài phạm vi SaaS) | (a) `sample_data` | PM | PM CHỐT: SPI `saas.api.TrialSampleData` (load/remove theo batchId), gọi nền sau khi tenant sẵn sàng, lỗi không rollback; nút "Xóa dữ liệu mẫu" cho Tenant Owner; không cài SPI ở Core/People |
 
 ## Thực hiện quyết định PM/BA (2026-12-15)
 
@@ -56,12 +56,24 @@ của máy trỏ sai).
 | D-dev1-06 | XONG | `CatalogueService.putEntry` từ chối `unknown-usage-metric` (danh mục `UsageMeteringService.BILLABLE_ADDON_METRICS`); IT `BillingInvoiceIT` |
 | D-dev1-07 | XONG | ACTIVE_USER → ACTIVE_ACCOUNTS (Core `CoreUsageMetrics`, `UsageMeteringService`, ràng buộc `usage_record_metric_ck`; dòng đã khóa giữ mã cũ); không bao giờ tính phí |
 | D-dev1-08 | XONG (giữ nguyên) | `auto-issue=false` mặc định; màn duyệt hiện chênh lệch kỳ trước: phần FE |
-| D-dev1-09 | ĐANG LÀM | sổ số dư có (cùng D-dev1-14) |
+| D-dev1-09 | XONG | `InvoiceService.adjust`: điều chỉnh tăng = khoản phải thu riêng (HĐ điều chỉnh có hạn và mã thanh toán riêng, không cộng vào HĐ gốc – sửa luôn lỗi đếm trùng trong nhắc nợ); điều chỉnh giảm / thay thế thấp hơn số đã trả → số dư có; IT `BillingCreditIT.anUpwardAdjustment…` |
 | D-dev1-10 | MỘT PHẦN | Interface + stub giữ nguyên; chuyển gọi NCC sang job và cấu hình ký hiệu theo bên bán/năm: chưa làm |
 | D-dev1-11 | XONG | `PlatformOperator.SELF_SERVICE_ID` (= `SelfService.ACTOR`) bị `PlatformOperatorFilter` từ chối; `SelfService.Origin` (tenant, user, request id) được `PlatformAudit` ghi vào `detail.selfService` cùng transaction; thêm `SIGNUP_STARTED`; IT kiểm từng đường ghi: `PLAN_CHANGED`, `PROMO_CODE_REDEEMED` (`BillingPlanChangeIT`), `PAYMENT_STARTED` (`BillingPaymentIT`), `SIGNUP_STARTED`/`TRIAL_SIGNUP_PROVISIONED` (`BillingTrialIT`); job nền không dùng ACTOR |
 | D-dev1-12 | XONG | `PlanChangeService`: nâng cấp chỉ khi phí ≥ và không bớt module/tính năng/giới hạn (`reductions` trong preview); vừa thêm vừa bớt module → `MIXED`: thêm từ hôm nay, module bớt chạy tiếp đến cuối kỳ rồi chỉ đọc (`reductionsEffectiveDate`); IT `BillingPlanChangeIT.aChangeThatAddsAndRemoves…`. Hạn chế: tính năng/giới hạn của gói mới áp dụng từ ngày hiệu lực của gói (không tách theo từng tính năng) |
 | D-dev1-13 | XONG | `DunningService`: từ D+15 và khi chỉ đọc/khóa gửi thêm Tenant Owner (`DUNNING_OWNER_*`); banner: `GET /api/v1/saas/billing/overdue` (được phép khi tạm ngưng); IT `BillingDunningIT` |
-| D-dev1-14 | ĐANG LÀM | |
+| D-dev1-14 | XONG | Migration `V202612301500__billing_credit.sql` (`saas.billing_credit` [T], chỉ ghi thêm: CREDIT/APPLIED/REFUND); `CreditService` (trả dư → số dư có, tự trừ HĐ chưa trả cũ nhất và HĐ mới khi phát hành, hoàn tiền thủ công có lý do + audit); không có dòng âm trên HĐĐT; operator `GET /tenants/{id}/credits`, `POST /tenants/{id}/credits/refunds`; Tenant Owner `GET /api/v1/saas/billing/credits`; e-mail nhận tiền nêu số trả dư; IT `BillingCreditIT` (2). Cổng thanh toán: chờ PO |
+
+## Gắn @BlockedDuringImpersonation khi rebase
+
+Theo D-dev3-13, annotation do Dev3 tạo trong `shared.auth`; nhánh này KHÔNG tự tạo. Khi rebase lên nhánh có annotation,
+gắn vào các handler sau:
+
+| Handler | Thao tác |
+|---|---|
+| `TenantBillingController.change` (`POST /api/v1/saas/billing/plan-change`) | đổi gói/subscription |
+| `TenantBillingController.redeem` (`POST /api/v1/saas/billing/promotions`) | áp mã KM vào subscription |
+| `TenantBillingController.pay` (`POST /api/v1/saas/billing/invoices/{id}/payments`) | thanh toán |
+| Controller chuyển quyền sở hữu (BR-SAAS-020, các `POST` dưới `/api/v1/saas/ownership-transfers`) | chuyển quyền sở hữu |
 
 ## Việc tiếp theo
 

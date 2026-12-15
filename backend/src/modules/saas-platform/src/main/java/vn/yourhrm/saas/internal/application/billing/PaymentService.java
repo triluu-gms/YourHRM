@@ -77,10 +77,12 @@ public class PaymentService {
     private final PlatformAudit audit;
     private final BillingNotices notices;
     private final BusinessClock clock;
+    private final CreditService credits;
 
     public PaymentService(PaymentStore store, InvoiceStore invoices, InvoiceService invoiceService,
             DunningService dunning, ObjectProvider<PaymentGateway> gateways, PlatformAudit audit,
-            BillingNotices notices, BusinessClock clock) {
+            BillingNotices notices, BusinessClock clock, CreditService credits) {
+        this.credits = credits;
         this.store = store;
         this.invoices = invoices;
         this.invoiceService = invoiceService;
@@ -248,6 +250,7 @@ public class PaymentService {
     private void applied(UUID tenantId, UUID invoiceId, BigDecimal amount, String method) {
         invoices.addPaid(tenantId, invoiceId, amount);
         invoiceService.settle(tenantId, invoiceId);
+        BigDecimal credit = credits.takeExcess(tenantId, invoiceId, "OVERPAYMENT", null);
         InvoiceRow i = invoices.invoice(tenantId, invoiceId).orElseThrow();
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("invoiceNo", i.invoiceNo());
@@ -259,11 +262,13 @@ public class PaymentService {
         notices.send(tenantId, "PAYMENT_RECEIVED", invoiceId, i.buyerEmail(),
                 "Đã nhận thanh toán hóa đơn " + i.invoiceNo() + " / Payment received",
                 """
-                        YourHRM đã nhận %s VND cho hóa đơn %s. Số còn phải trả: %s VND.%s
+                        YourHRM đã nhận %s VND cho hóa đơn %s. Số còn phải trả: %s VND.%s%s
 
                         We received %s VND for invoice %s. Remaining balance: %s VND.
                         """.formatted(amount.toBigInteger(), i.invoiceNo(), i.balance().max(BigDecimal.ZERO)
                                 .toBigInteger(), reactivated ? "\nTài khoản đã được mở lại." : "",
+                        credit.signum() > 0 ? "\nSố tiền trả dư " + credit.toBigInteger()
+                                + " VND được ghi vào số dư có của quý khách và tự trừ vào hóa đơn kế tiếp." : "",
                         amount.toBigInteger(), i.invoiceNo(), i.balance().max(BigDecimal.ZERO).toBigInteger()));
     }
 

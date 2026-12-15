@@ -113,11 +113,13 @@ public class InvoiceService {
     private final BusinessClock clock;
     private final JsonMapper json;
     private final int defaultTerms;
+    private final CreditService credits;
 
     public InvoiceService(InvoiceStore store, CommercialStore commercial, CatalogueStore catalogue, UsageStore usage,
             TenantStore tenants, EInvoiceProvider provider, PlatformAudit audit, PlatformOutbox outbox,
             BillingNotices notices, BusinessClock clock, JsonMapper json,
-            @Value("${yhrm.saas.billing.payment-terms-days:15}") int defaultTerms) {
+            @Value("${yhrm.saas.billing.payment-terms-days:15}") int defaultTerms, CreditService credits) {
+        this.credits = credits;
         this.store = store;
         this.commercial = commercial;
         this.catalogue = catalogue;
@@ -357,6 +359,7 @@ public class InvoiceService {
         if ("ORIGINAL".equals(i.kind())) {
             usage.freeze(tenantId, i.periodFrom().withDayOfMonth(1), i.periodTo().withDayOfMonth(1), invoiceId);
         }
+        credits.allocate(tenantId);   // a credit balance pays the new invoice (D-dev1-14)
         return view(tenantId, invoiceId);
     }
 
@@ -413,8 +416,15 @@ public class InvoiceService {
         List<LineRow> lines = correctionLines(tenantId, o, in.lines(), true);
         UUID id = insertCorrection(o, "ADJUSTMENT", reason, lines);
         InvoiceRow adj = issueCorrection(tenantId, id, o);
-        store.addAdjustment(tenantId, o.id(), adj.total());
-        settle(tenantId, o.id());
+        if (adj.total().signum() < 0) {
+            // downward: lowers what the original owes; what it was paid beyond becomes a credit (D-dev1-09)
+            store.addAdjustment(tenantId, o.id(), adj.total());
+            settle(tenantId, o.id());
+            credits.takeExcess(tenantId, o.id(), "ADJUSTMENT", null);
+        } else {
+            // upward: the adjustment invoice is a new receivable, overdue from its own due date (D-dev1-09)
+            credits.allocate(tenantId);
+        }
         outbox.publish(new InvoiceStatusChanged(tenantId, o.id(), o.kind(), "ADJUSTED", clock.today()));
         return view(tenantId, id);
     }
@@ -452,6 +462,7 @@ public class InvoiceService {
         }
         store.setStatus(tenantId, o.id(), "REPLACED");
         settle(tenantId, id);
+        credits.takeExcess(tenantId, id, "REPLACEMENT", null);
         outbox.publish(new InvoiceStatusChanged(tenantId, o.id(), o.kind(), "REPLACED", clock.today()));
         return view(tenantId, id);
     }

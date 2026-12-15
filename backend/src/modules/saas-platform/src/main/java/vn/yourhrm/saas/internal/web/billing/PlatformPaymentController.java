@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import vn.yourhrm.saas.internal.application.billing.CreditService;
+import vn.yourhrm.saas.internal.application.billing.CreditService.CreditView;
 import vn.yourhrm.saas.internal.application.billing.PaymentService;
 import vn.yourhrm.saas.internal.application.billing.PaymentService.ImportReport;
 import vn.yourhrm.saas.internal.application.billing.PaymentService.ManualInput;
@@ -32,8 +34,27 @@ class PlatformPaymentController {
     }
 
     private final PaymentService payments;
+    private final CreditService credits;
 
-    PlatformPaymentController(PaymentService payments) {
+    record Refund(java.math.BigDecimal amount, String reason) {
+    }
+
+    @GetMapping("/tenants/{tenantId}/credits")
+    @RequiresPlatformRole({COMMERCIAL_ADMIN, PLATFORM_OPS})
+    public CreditView credits(@PathVariable UUID tenantId) {
+        return BillingOperatorCall.call(() -> credits.view(tenantId));
+    }
+
+    /** A manual refund of the credit balance on the customer's request (D-dev1-14). */
+    @PostMapping("/tenants/{tenantId}/credits/refunds")
+    @RequiresPlatformRole(COMMERCIAL_ADMIN)
+    public CreditView refund(@PathVariable UUID tenantId, @RequestBody Refund body) {
+        return BillingOperatorCall.call(() -> credits.refund(tenantId, body == null ? null : body.amount(),
+                body == null ? null : body.reason()));
+    }
+
+    PlatformPaymentController(PaymentService payments, CreditService credits) {
+        this.credits = credits;
         this.payments = payments;
     }
 
