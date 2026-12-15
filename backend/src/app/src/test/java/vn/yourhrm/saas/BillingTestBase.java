@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static vn.yourhrm.shared.auth.api.PlatformOperator.COMMERCIAL_ADMIN;
 
 import com.jayway.jsonpath.JsonPath;
+import java.time.YearMonth;
 import java.util.UUID;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
@@ -54,6 +55,17 @@ abstract class BillingTestBase extends IntegrationTest {
         return pv;
     }
 
+    /** Another published plan version (on sale from 2025-01-01) with the given modules. */
+    protected UUID otherPlanVersion(String code, String modulesJson) {
+        UUID plan = Ids.newId();
+        ADMIN.update("insert into saas.plan (id, code, name_vi, name_en) values (?, ?, 'Gói khác', 'Other plan')", plan,
+                code);
+        UUID pv = Ids.newId();
+        ADMIN.update("insert into saas.plan_version (id, plan_id, plan_version, modules, limits, valid_from) "
+                + "values (?, ?, 1, cast(? as jsonb), '{}', date '2025-01-01')", pv, plan, modulesJson);
+        return pv;
+    }
+
     /** Provisions a tenant on {@code pv} (modules core, hr, pay; 50 committed seats) and returns its id. */
     protected UUID tenant(String sfx, UUID pv) throws Exception {
         return tenant(sfx, pv, "2026-01-01", false);
@@ -73,6 +85,34 @@ abstract class BillingTestBase extends IntegrationTest {
                                 .formatted(slug, slug, trial, slug, slug, sfx, slug, pv, startDate, slug)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         return UUID.fromString(JsonPath.read(body, "$.tenantId"));
+    }
+
+    /** A published book: core FLAT 500k, hr PEPM 20k, att PEPM 10k, VAT 8 %, set on the tenant's subscription. */
+    protected String priceBook(String sfx, UUID tenant) throws Exception {
+        String bookId = read(opPost("/api/v1/platform/billing/catalogue/price-books", """
+                {"code":"INV-%s","name":"Bảng giá hóa đơn","vatCategory":"RATE","vatRate":0.08,
+                 "quarterlyDiscountRate":0.05,"validFrom":"2020-01-01","isDefault":false}""".formatted(sfx))
+                .andExpect(status().isCreated()), "$.book.id");
+        opPost("/api/v1/platform/billing/catalogue/price-books/" + bookId + "/entries",
+                "{\"itemCode\":\"core\",\"pricingModel\":\"FLAT\",\"unitPrice\":500000}").andExpect(status().isOk());
+        opPost("/api/v1/platform/billing/catalogue/price-books/" + bookId + "/entries",
+                "{\"itemCode\":\"hr\",\"pricingModel\":\"PEPM\",\"unitPrice\":20000}").andExpect(status().isOk());
+        opPost("/api/v1/platform/billing/catalogue/price-books/" + bookId + "/entries",
+                "{\"itemCode\":\"att\",\"pricingModel\":\"PEPM\",\"unitPrice\":10000}").andExpect(status().isOk());
+        opPost("/api/v1/platform/billing/catalogue/price-books/" + bookId + "/publish", null)
+                .andExpect(status().isOk());
+        ADMIN.update("update saas.subscription set price_book_id = ?::uuid where tenant_id = ?", bookId, tenant);
+        return bookId;
+    }
+
+    protected void billable(UUID tenant, YearMonth month, String module, int quantity, String source) {
+        UUID le = ADMIN.queryForObject("select id from core.legal_entity where tenant_id = ? limit 1", UUID.class,
+                tenant);
+        ADMIN.update("""
+                insert into saas.usage_record (tenant_id, usage_month, measured_on, metric_code, module_code,
+                       legal_entity_id, quantity, source)
+                values (?, ?, ?, 'BILLABLE_PERSON', ?, ?, ?, ?)""", tenant, month.atDay(1), month.atEndOfMonth(),
+                module, le, quantity, source);
     }
 
     /** The provisioned tenant's owner (TENANT_OWNER role, every permission). */

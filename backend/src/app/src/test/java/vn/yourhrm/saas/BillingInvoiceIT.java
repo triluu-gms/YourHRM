@@ -28,32 +28,6 @@ class BillingInvoiceIT extends BillingTestBase {
     @Autowired
     DevEInvoiceProvider einvoice;
 
-    /** A published book: core FLAT 500k, hr PEPM 20k, VAT 8 %, set on the tenant's subscription. */
-    protected String priceBook(String sfx, UUID tenant) throws Exception {
-        String bookId = read(opPost("/api/v1/platform/billing/catalogue/price-books", """
-                {"code":"INV-%s","name":"Bảng giá hóa đơn","vatCategory":"RATE","vatRate":0.08,
-                 "quarterlyDiscountRate":0.05,"validFrom":"2020-01-01","isDefault":false}""".formatted(sfx))
-                .andExpect(status().isCreated()), "$.book.id");
-        opPost("/api/v1/platform/billing/catalogue/price-books/" + bookId + "/entries",
-                "{\"itemCode\":\"core\",\"pricingModel\":\"FLAT\",\"unitPrice\":500000}").andExpect(status().isOk());
-        opPost("/api/v1/platform/billing/catalogue/price-books/" + bookId + "/entries",
-                "{\"itemCode\":\"hr\",\"pricingModel\":\"PEPM\",\"unitPrice\":20000}").andExpect(status().isOk());
-        opPost("/api/v1/platform/billing/catalogue/price-books/" + bookId + "/publish", null)
-                .andExpect(status().isOk());
-        ADMIN.update("update saas.subscription set price_book_id = ?::uuid where tenant_id = ?", bookId, tenant);
-        return bookId;
-    }
-
-    protected void billable(UUID tenant, YearMonth month, String module, int quantity, String source) {
-        UUID le = ADMIN.queryForObject("select id from core.legal_entity where tenant_id = ? limit 1", UUID.class,
-                tenant);
-        ADMIN.update("""
-                insert into saas.usage_record (tenant_id, usage_month, measured_on, metric_code, module_code,
-                       legal_entity_id, quantity, source)
-                values (?, ?, ?, 'BILLABLE_PERSON', ?, ?, ?, ?)""", tenant, month.atDay(1), month.atEndOfMonth(),
-                module, le, quantity, source);
-    }
-
     static BigDecimal num(ResultActions r, String path) throws Exception {
         return new BigDecimal(read(r, path));
     }

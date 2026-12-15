@@ -457,6 +457,12 @@ public class CatalogueService {
         return redeem(tenantId, code, day == null ? LocalDate.now() : day, operator());
     }
 
+    /** The Tenant Owner applies a code to their own subscription today (BR-SAAS-010, self-service). */
+    @PlatformTransactional
+    public Redemption redeemSelfService(UUID tenantId, String code, UUID tenantUserId) {
+        return redeem(tenantId, code, LocalDate.now(), tenantUserId);
+    }
+
     @PlatformTransactional(readOnly = true)
     public List<Redemption> redemptions(UUID tenantId) {
         return store.redemptions(tenantId);

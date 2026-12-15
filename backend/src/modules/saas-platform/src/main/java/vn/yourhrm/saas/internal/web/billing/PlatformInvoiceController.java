@@ -25,6 +25,11 @@ import vn.yourhrm.saas.internal.application.billing.InvoiceService;
 import vn.yourhrm.saas.internal.application.billing.InvoiceService.CorrectionInput;
 import vn.yourhrm.saas.internal.application.billing.InvoiceService.InvoiceView;
 import vn.yourhrm.saas.internal.application.billing.InvoiceService.RunReport;
+import vn.yourhrm.saas.internal.application.billing.PlanChangeService;
+import vn.yourhrm.saas.internal.application.billing.PlanChangeService.ChangeInput;
+import vn.yourhrm.saas.internal.application.billing.PlanChangeService.Preview;
+import vn.yourhrm.saas.internal.application.billing.PlanChangeService.SubscriptionView;
+import vn.yourhrm.shared.auth.api.PlatformOperator;
 import vn.yourhrm.saas.internal.infra.billing.InvoiceStore.InvoiceRow;
 import vn.yourhrm.shared.auth.api.RequiresPlatformRole;
 
@@ -39,11 +44,34 @@ class PlatformInvoiceController {
     private final InvoiceService invoices;
     private final BillingJobs jobs;
     private final BillingProfileService profiles;
+    private final PlanChangeService plans;
 
-    PlatformInvoiceController(InvoiceService invoices, BillingJobs jobs, BillingProfileService profiles) {
+    PlatformInvoiceController(InvoiceService invoices, BillingJobs jobs, BillingProfileService profiles,
+            PlanChangeService plans) {
         this.invoices = invoices;
         this.jobs = jobs;
         this.profiles = profiles;
+        this.plans = plans;
+    }
+
+    @GetMapping("/tenants/{tenantId}/subscription")
+    @RequiresPlatformRole({COMMERCIAL_ADMIN, PLATFORM_OPS})
+    public SubscriptionView subscription(@PathVariable UUID tenantId) {
+        return BillingOperatorCall.call(() -> plans.subscription(tenantId));
+    }
+
+    /** BR-SAAS-011 on behalf of the customer; the operator may set the effective date. */
+    @PostMapping("/tenants/{tenantId}/plan-change/preview")
+    @RequiresPlatformRole(COMMERCIAL_ADMIN)
+    public Preview previewChange(@PathVariable UUID tenantId, @RequestBody ChangeInput body) {
+        return BillingOperatorCall.call(() -> plans.preview(tenantId, body, true));
+    }
+
+    @PostMapping("/tenants/{tenantId}/plan-change")
+    @RequiresPlatformRole(COMMERCIAL_ADMIN)
+    public Preview change(@PathVariable UUID tenantId, @RequestBody ChangeInput body) {
+        String actor = "operator:" + PlatformOperator.current().operatorId();
+        return BillingOperatorCall.call(() -> plans.apply(tenantId, body, true, actor));
     }
 
     @GetMapping("/invoices")
