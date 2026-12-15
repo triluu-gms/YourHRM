@@ -97,6 +97,12 @@ class SaasPermissionCatalogue implements PermissionCatalogue {
                 of(SaasPermissions.MAIL_SETTINGS_VIEW, VIEW, "Xem thiết lập người gửi e-mail",
                         "View the e-mail sender settings"),
                 of(SaasPermissions.MAIL_SETTINGS_UPDATE, UPDATE, "Thay đổi thiết lập người gửi e-mail",
-                        "Change the e-mail sender settings"));
+                        "Change the e-mail sender settings"),
+                of(SaasPermissions.BILLING_VIEW, VIEW, "Xem thuê bao, mức sử dụng, hóa đơn và thanh toán",
+                        "View the subscription, usage, invoices and payments"),
+                of(SaasPermissions.BILLING_UPDATE, UPDATE, "Đổi gói, áp mã khuyến mại, thanh toán hóa đơn",
+                        "Change plan, apply promotion codes, pay invoices").asPrivileged(),
+                of(SaasPermissions.OWNERSHIP_TRANSFER, UPDATE, "Chuyển quyền sở hữu tenant",
+                        "Transfer the tenant ownership").asPrivileged());
     }
 }
