@@ -28,6 +28,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 import vn.yourhrm.saas.internal.domain.identity.IdentityPolicy;
 import vn.yourhrm.saas.internal.domain.identity.IdentityProvider;
+import vn.yourhrm.saas.internal.domain.identity.SsoConnection;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 import vn.yourhrm.shared.common.tenancy.TenantRealms;
 
@@ -423,6 +424,105 @@ public class KeycloakIdentityProvider implements IdentityProvider {
             case "USER_SESSION_DELETED", "LOGOUT_ERROR" -> "SESSION_REVOKED";
             default -> "OTHER";
         };
+    }
+
+    // ------------------------------------------------------------------ SSO brokering (BR-SAAS-040/041)
+
+    @Override
+    public void upsertBroker(UUID tenantId, SsoConnection.BrokerDefinition b, String clientSecret) {
+        String realm = realmOf(tenantId);
+        ObjectNode rep = brokerRepresentation(json.createObjectNode(), b, clientSecret);
+        String path = "/identity-provider/instances/" + b.alias();
+        boolean exists = exists(realm, URI.create(admin.url(realm, path)));
+        if (exists) {
+            if (clientSecret == null || clientSecret.isBlank()) {
+                // keep the stored secret: Keycloak masks it on GET, so send no clientSecret at all
+                ((ObjectNode) rep.get("config")).remove("clientSecret");
+            }
+            send(realm, http.put().uri(admin.url(realm, path)).contentType(MediaType.APPLICATION_JSON)
+                    .body(json.writeValueAsString(rep)));
+        } else {
+            send(realm, http.post().uri(admin.url(realm, "/identity-provider/instances"))
+                    .contentType(MediaType.APPLICATION_JSON).body(json.writeValueAsString(rep)));
+        }
+        // mappers: ours (yhrm-*) are replaced, others left alone
+        for (JsonNode m : getJson(realm, URI.create(admin.url(realm, path + "/mappers")))) {
+            if (m.path("name").asString("").startsWith("yhrm-")) {
+                send(realm, http.delete().uri(admin.url(realm, path + "/mappers/" + m.path("id").asString())));
+            }
+        }
+        for (SsoConnection.BrokerMapper m : b.mappers()) {
+            ObjectNode mr = json.createObjectNode();
+            mr.put("name", m.name());
+            mr.put("identityProviderAlias", b.alias());
+            mr.put("identityProviderMapper", m.type());
+            ObjectNode cfg = mr.putObject("config");
+            m.config().forEach(cfg::put);
+            send(realm, http.post().uri(admin.url(realm, path + "/mappers")).contentType(MediaType.APPLICATION_JSON)
+                    .body(json.writeValueAsString(mr)));
+        }
+        if (!KeycloakAdmin.isDedicated(realm)) {
+            // shared realm: the broker belongs to the tenant's Organization (home-IdP discovery by domain)
+            String org = organization(tenantId);
+            try {
+                send(realm, http.post().uri(admin.url(realm, "/organizations/" + org + "/identity-providers"))
+                        .contentType(MediaType.APPLICATION_JSON).body(json.writeValueAsString(b.alias())));
+            } catch (IdentityProviderException e) {
+                if (e.status() != HttpStatus.CONFLICT.value()) {
+                    throw e;
+                }
+            }
+        }
+    }
+
+    /** The Keycloak identity-provider representation of a broker. */
+    static ObjectNode brokerRepresentation(ObjectNode rep, SsoConnection.BrokerDefinition b, String clientSecret) {
+        rep.put("alias", b.alias());
+        rep.put("providerId", b.providerId());
+        rep.put("displayName", b.displayName());
+        rep.put("enabled", b.enabled());
+        rep.put("trustEmail", false);
+        rep.put("storeToken", false);
+        rep.put("linkOnly", false);
+        rep.put("hideOnLogin", !b.domains().isEmpty());
+        if (b.firstBrokerLoginFlowAlias() != null) {
+            rep.put("firstBrokerLoginFlowAlias", b.firstBrokerLoginFlowAlias());
+        }
+        ObjectNode cfg = rep.putObject("config");
+        b.config().forEach(cfg::put);
+        if (clientSecret != null && !clientSecret.isBlank()) {
+            cfg.put("clientSecret", clientSecret);
+        }
+        return rep;
+    }
+
+    @Override
+    public void removeBroker(UUID tenantId, String alias) {
+        String realm = realmOf(tenantId);
+        try {
+            send(realm, http.delete().uri(admin.url(realm, "/identity-provider/instances/" + alias)));
+        } catch (IdentityProviderException e) {
+            if (e.status() != HttpStatus.NOT_FOUND.value()) {
+                throw e;
+            }
+        }
+    }
+
+    @Override
+    public void setSsoOnly(UUID identityId, boolean ssoOnly) {
+        updateUser(currentRealm(), identityId, u -> setAttribute(u, SsoConnection.ATTR_SSO_ONLY, String.valueOf(ssoOnly)));
+    }
+
+    private boolean exists(String realm, URI uri) {
+        try {
+            getJson(realm, uri);
+            return true;
+        } catch (IdentityProviderException e) {
+            if (e.status() == HttpStatus.NOT_FOUND.value()) {
+                return false;
+            }
+            throw e;
+        }
     }
 
     // ------------------------------------------------------------------ plumbing

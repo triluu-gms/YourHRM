@@ -35,6 +35,7 @@ public class InMemoryIdentityProvider implements IdentityProvider {
         public volatile LoginMode loginMode = LoginMode.PASSWORD;
         public volatile int sessions;
         public volatile int logouts;
+        public volatile boolean ssoOnly;
 
         User(UUID id) {
             this.id = id;
@@ -51,6 +52,45 @@ public class InMemoryIdentityProvider implements IdentityProvider {
     private final List<ActivationMail> mails = java.util.Collections.synchronizedList(new ArrayList<>());
     private final List<Map.Entry<UUID, SecurityEvent>> events = java.util.Collections.synchronizedList(new ArrayList<>());
     private final Set<UUID> failing = ConcurrentHashMap.newKeySet();
+    /** tenant -> broker alias -> broker (SSO, BR-SAAS-040/041); the secret is kept only as "set". */
+    private final Map<UUID, Map<String, vn.yourhrm.saas.internal.domain.identity.SsoConnection.BrokerDefinition>>
+            brokers = new ConcurrentHashMap<>();
+    private final Set<String> brokerSecrets = ConcurrentHashMap.newKeySet();
+
+    /** The tenant's brokers as Keycloak would hold them (tests). */
+    public Map<String, vn.yourhrm.saas.internal.domain.identity.SsoConnection.BrokerDefinition> brokers(UUID tenantId) {
+        return Map.copyOf(brokers.getOrDefault(tenantId, Map.of()));
+    }
+
+    public boolean brokerHasSecret(UUID tenantId, String alias) {
+        return brokerSecrets.contains(tenantId + "/" + alias);
+    }
+
+    @Override
+    public void upsertBroker(UUID tenantId, vn.yourhrm.saas.internal.domain.identity.SsoConnection.BrokerDefinition b,
+            String clientSecret) {
+        if (failing.contains(tenantId)) {
+            throw new IllegalStateException("identity provider unavailable");
+        }
+        brokers.computeIfAbsent(tenantId, t -> new ConcurrentHashMap<>()).put(b.alias(), b);
+        if (clientSecret != null && !clientSecret.isBlank()) {
+            brokerSecrets.add(tenantId + "/" + b.alias());
+        }
+    }
+
+    @Override
+    public void removeBroker(UUID tenantId, String alias) {
+        if (failing.contains(tenantId)) {
+            throw new IllegalStateException("identity provider unavailable");
+        }
+        brokers.getOrDefault(tenantId, new ConcurrentHashMap<>()).remove(alias);
+        brokerSecrets.remove(tenantId + "/" + alias);
+    }
+
+    @Override
+    public void setSsoOnly(UUID identityId, boolean ssoOnly) {
+        user(identityId).ssoOnly = ssoOnly;
+    }
 
     // ------------------------------------------------------------------ test helpers
 

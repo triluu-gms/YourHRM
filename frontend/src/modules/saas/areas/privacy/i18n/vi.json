@@ -193,7 +193,10 @@
     "LOGIN_ENABLED": "Mở đăng nhập",
     "LOGIN_SWITCHED_TO_EMAIL_OTP": "Chuyển sang OTP e-mail",
     "LOGIN_RESTORED_PASSWORD": "Khôi phục đăng nhập mật khẩu",
-    "LEAVER_NO_EMAIL": "Người nghỉ việc không có e-mail"
+    "LEAVER_NO_EMAIL": "Người nghỉ việc không có e-mail",
+    "SSO_CONNECTION_PUSHED": "Đã đẩy kết nối SSO",
+    "SSO_CONNECTION_REMOVED": "Đã gỡ kết nối SSO",
+    "SSO_ONLY_SET": "Đặt chỉ SSO"
   },
   "outcome": {
     "DONE": "Thành công",
@@ -583,5 +586,65 @@
     "what": "Đối tượng",
     "ip": "Địa chỉ IP",
     "endedAt": "Kết thúc lúc"
+  },
+  "sso": {
+    "title": "Đăng nhập một lần (SSO)",
+    "subTitle": "Cho phép người dùng đăng nhập bằng Google Workspace, Microsoft Entra ID hoặc nhà cung cấp OIDC/SAML khác của công ty.",
+    "add": "Thêm kết nối",
+    "edit": "Sửa",
+    "editTitle": "Sửa {name}",
+    "save": "Lưu",
+    "push": "Đẩy lại",
+    "pushed": "Đã đẩy kết nối sang hệ thống định danh",
+    "delete": "Xóa",
+    "deleteConfirm": "Xóa kết nối SSO này? Người dùng sẽ không đăng nhập qua kết nối này được nữa.",
+    "deleted": "Đã xóa kết nối",
+    "status": "Trạng thái",
+    "enabled": "Đang bật",
+    "disabled": "Đang tắt",
+    "redirectUri": "Redirect URI cần khai báo ở nhà cung cấp",
+    "secretKept": "Để trống để giữ secret đã lưu.",
+    "aliasHint": "3-40 ký tự chữ thường, số hoặc gạch ngang; không đổi được về sau.",
+    "claimNameHint": "Tên claim / thuộc tính chứa giá trị (không bắt buộc).",
+    "emailDomainsHint": "Người dùng có e-mail thuộc các tên miền này được chuyển sang nhà cung cấp này khi đăng nhập.",
+    "jitLinkHint": "Lần đăng nhập SSO đầu tiên, liên kết với người dùng hiện có cùng giá trị. Không bao giờ tạo người dùng mới.",
+    "policy": "Chỉ SSO",
+    "policyHint": "Người dùng giữ các vai trò này phải đăng nhập qua SSO; đăng nhập bằng mật khẩu bị tắt.",
+    "noConnection": "Cần thiết lập và bật một kết nối đã đồng bộ trước khi bắt buộc SSO.",
+    "ssoOnlyRoleCodes": "Vai trò bắt buộc dùng SSO",
+    "ownerPasswordKept": "Giữ đăng nhập bằng mật khẩu cho chủ tenant (khuyến nghị, để khôi phục)",
+    "savePolicy": "Lưu chính sách SSO",
+    "policySaved": "Đã lưu chính sách SSO",
+    "preset": {
+      "GOOGLE": "Google Workspace",
+      "ENTRA": "Microsoft Entra ID (Microsoft 365)",
+      "OIDC": "OpenID Connect",
+      "SAML": "SAML 2.0"
+    },
+    "match": {
+      "EMAIL": "E-mail",
+      "UPN": "Tên đăng nhập Microsoft (UPN)",
+      "EMPLOYEE_CODE": "Mã nhân viên"
+    },
+    "field": {
+      "preset": "Nhà cung cấp",
+      "alias": "Bí danh",
+      "displayName": "Nhãn nút đăng nhập",
+      "issuer": "Issuer",
+      "clientId": "Client ID",
+      "clientSecret": "Client secret",
+      "entraTenant": "Directory (tenant) ID",
+      "authorizationUrl": "Authorization URL",
+      "tokenUrl": "Token URL",
+      "jwksUrl": "JWKS URL",
+      "samlEntityId": "Entity ID của IdP",
+      "samlSsoUrl": "URL đăng nhập một lần của IdP",
+      "samlSigningCert": "Chứng thư ký của IdP (PEM)",
+      "matchClaim": "Khớp người dùng theo",
+      "claimName": "Tên claim",
+      "emailDomains": "Tên miền e-mail",
+      "jitLink": "Liên kết người dùng có sẵn khi đăng nhập lần đầu",
+      "enabled": "Bật"
+    }
   }
 }

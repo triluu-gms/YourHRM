@@ -16,7 +16,8 @@
         "report": "Báo cáo bảo mật",
         "supportGroup": "Truy cập hỗ trợ",
         "grants": "Quyền hỗ trợ",
-        "accessLog": "Nhật ký truy cập của nhà cung cấp"
+        "accessLog": "Nhật ký truy cập của nhà cung cấp",
+        "sso": "Đăng nhập một lần (SSO)"
       },
       "files": {
         "group": "Báo cáo & tệp",

@@ -16,7 +16,8 @@
         "report": "Security report",
         "supportGroup": "Support access",
         "grants": "Support grants",
-        "accessLog": "Operator access log"
+        "accessLog": "Operator access log",
+        "sso": "Single sign-on (SSO)"
       },
       "files": {
         "group": "Reports & files",

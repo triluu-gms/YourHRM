@@ -26,5 +26,9 @@
   "purpose-only-for-withdrawal": "Only a consent withdrawal names a purpose.",
   "request-type-required": "Choose the request type.",
   "invalid-request-type": "The request type is not valid.",
-  "grant-not-open": "Only an approved or active support grant can be revoked."
+  "grant-not-open": "Only an approved or active support grant can be revoked.",
+  "invalid-sso-connection": "The SSO connection is not valid.",
+  "sso-alias-taken": "Another connection already uses this alias.",
+  "sso-only-needs-connection": "Keep at least one enabled SSO connection while roles must use SSO.",
+  "sso-connection-required": "Set up and enable a synced SSO connection first."
 }

@@ -30,6 +30,7 @@ export const privacyMenu: MenuEntry[] = [
     workspace: 'system',
     children: [
       { key: 'saas-security-policy', labelKey: 'nav.saas.privacy.policy', path: PATH.policy, permissions: [P.IDENTITY_POLICY_VIEW] },
+      { key: 'saas-security-sso', labelKey: 'nav.saas.privacy.sso', path: PATH.sso, permissions: [P.IDENTITY_POLICY_VIEW] },
       { key: 'saas-security-users', labelKey: 'nav.saas.privacy.users', path: PATH.users, permissions: [P.USER_SESSION_REVOKE, P.USER_MFA_RESET] },
       { key: 'saas-security-ess', labelKey: 'nav.saas.privacy.essActivation', path: PATH.essActivation, permissions: [P.ESS_ACTIVATION_VIEW] },
       { key: 'saas-security-report', labelKey: 'nav.saas.privacy.report', path: PATH.report, permissions: [P.SECURITY_REPORT_VIEW] },

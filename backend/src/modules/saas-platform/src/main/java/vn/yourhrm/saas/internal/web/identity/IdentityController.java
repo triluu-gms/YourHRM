@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.saas.api.SaasPermissions;
 import vn.yourhrm.saas.internal.application.identity.EssActivationService;
@@ -28,6 +30,7 @@ import vn.yourhrm.saas.internal.application.identity.IdentityAccessService.Polic
 import vn.yourhrm.saas.internal.application.identity.IdentityAccessService.TenantLogoutResult;
 import vn.yourhrm.saas.internal.application.identity.IdentitySyncService.Enforcement;
 import vn.yourhrm.saas.internal.application.identity.SecurityReportService;
+import vn.yourhrm.saas.internal.application.identity.SsoService;
 import vn.yourhrm.saas.internal.application.identity.SecurityReportService.Report;
 import vn.yourhrm.saas.internal.domain.identity.IdentityPolicy;
 import vn.yourhrm.shared.auth.api.PublicEndpoint;
@@ -48,11 +51,61 @@ class IdentityController {
     private final IdentityAccessService access;
     private final EssActivationService activations;
     private final SecurityReportService reports;
+    private final SsoService sso;
 
-    IdentityController(IdentityAccessService access, EssActivationService activations, SecurityReportService reports) {
+    IdentityController(IdentityAccessService access, EssActivationService activations, SecurityReportService reports,
+            SsoService sso) {
         this.access = access;
         this.activations = activations;
         this.reports = reports;
+        this.sso = sso;
+    }
+
+    // ------------------------------------------------------------------ SSO (BR-SAAS-040/041); changes need step-up
+
+    @GetMapping("/sso/connections")
+    @RequiresPermission(value = SaasPermissions.IDENTITY_POLICY_VIEW, tenantWide = true)
+    public List<SsoService.ConnectionView> ssoConnections() {
+        return sso.list();
+    }
+
+    @PostMapping("/sso/connections")
+    @ResponseStatus(HttpStatus.CREATED)
+    @RequiresPermission(value = SaasPermissions.IDENTITY_POLICY_UPDATE, tenantWide = true)
+    public SsoService.ConnectionView createSsoConnection(@RequestBody SsoService.ConnectionRequest body) {
+        return sso.create(body);
+    }
+
+    @PutMapping("/sso/connections/{id}")
+    @RequiresPermission(value = SaasPermissions.IDENTITY_POLICY_UPDATE, tenantWide = true)
+    public SsoService.ConnectionView updateSsoConnection(@PathVariable UUID id, @RequestParam int version,
+            @RequestBody SsoService.ConnectionRequest body) {
+        return sso.update(id, version, body);
+    }
+
+    @PostMapping("/sso/connections/{id}/push")
+    @RequiresPermission(value = SaasPermissions.IDENTITY_POLICY_UPDATE, tenantWide = true)
+    public SsoService.ConnectionView pushSsoConnection(@PathVariable UUID id) {
+        return sso.push(id);
+    }
+
+    @DeleteMapping("/sso/connections/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @RequiresPermission(value = SaasPermissions.IDENTITY_POLICY_UPDATE, tenantWide = true)
+    public void deleteSsoConnection(@PathVariable UUID id) {
+        sso.delete(id);
+    }
+
+    @GetMapping("/sso/policy")
+    @RequiresPermission(value = SaasPermissions.IDENTITY_POLICY_VIEW, tenantWide = true)
+    public SsoService.PolicyView ssoPolicy() {
+        return sso.policy();
+    }
+
+    @PutMapping("/sso/policy")
+    @RequiresPermission(value = SaasPermissions.IDENTITY_POLICY_UPDATE, tenantWide = true)
+    public SsoService.PolicyView updateSsoPolicy(@RequestBody SsoService.PolicyRequest body) {
+        return sso.updatePolicy(body);
     }
 
     // ------------------------------------------------------------------ policy (US-SAAS-022 / 024 / 025)

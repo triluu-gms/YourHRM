@@ -15,6 +15,7 @@ import vn.yourhrm.saas.internal.domain.identity.IdentityProvider.IdentityState;
 import vn.yourhrm.saas.internal.domain.identity.IdentityProvider.LoginMode;
 import vn.yourhrm.saas.internal.infra.SaasTransactional;
 import vn.yourhrm.saas.internal.infra.identity.IdentityStore;
+import vn.yourhrm.saas.internal.infra.identity.SsoStore;
 import vn.yourhrm.shared.auth.api.spi.PersonalEmails;
 import vn.yourhrm.shared.auth.api.spi.TenantUserDirectory;
 import vn.yourhrm.shared.auth.api.spi.TenantUserDirectory.DirectoryUser;
@@ -47,13 +48,15 @@ public class IdentitySyncService {
     private final TenantUserDirectory directory;
     private final ObjectProvider<PersonalEmails> personalEmails;
     private final IdentityStore store;
+    private final SsoStore sso;
 
     IdentitySyncService(IdentityProvider idp, TenantUserDirectory directory, ObjectProvider<PersonalEmails> personalEmails,
-            IdentityStore store) {
+            IdentityStore store, SsoStore sso) {
         this.idp = idp;
         this.directory = directory;
         this.personalEmails = personalEmails;
         this.store = store;
+        this.sso = sso;
     }
 
     /** The tenant's policy, or the product defaults. */
@@ -71,7 +74,15 @@ public class IdentitySyncService {
             return false;
         }
         IdentityPolicy policy = policy();
-        return sync(tenant, user.get(), policy, directory.mfaRequiredRoleCodes(tenant), actor);
+        boolean changed = sync(tenant, user.get(), policy, directory.mfaRequiredRoleCodes(tenant), actor);
+        // "SSO only" groups (BR-SAAS-041) follow role and status changes too; tenants without the policy are untouched
+        SsoStore.StoredPolicy ssoPolicy = sso.policy(tenant);
+        if (!ssoPolicy.ssoOnlyRoleCodes().isEmpty()) {
+            boolean anyConnection = sso.list(tenant).stream()
+                    .anyMatch(c -> c.connection().enabled() && "SYNCED".equals(c.syncStatus()));
+            idp.setSsoOnly(user.get().identityId(), anyConnection && SsoService.ssoOnly(user.get(), ssoPolicy));
+        }
+        return changed;
     }
 
     /** Re-applies MFA-by-role (and status) to every user linked to an identity (policy or role matrix change). */

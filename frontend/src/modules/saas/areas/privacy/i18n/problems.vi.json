@@ -26,5 +26,9 @@
   "purpose-only-for-withdrawal": "Chỉ yêu cầu rút lại sự đồng ý mới nêu mục đích.",
   "request-type-required": "Cần chọn loại yêu cầu.",
   "invalid-request-type": "Loại yêu cầu không hợp lệ.",
-  "grant-not-open": "Chỉ quyền hỗ trợ đã phê duyệt hoặc đang sử dụng mới thu hồi được."
+  "grant-not-open": "Chỉ quyền hỗ trợ đã phê duyệt hoặc đang sử dụng mới thu hồi được.",
+  "invalid-sso-connection": "Kết nối SSO không hợp lệ.",
+  "sso-alias-taken": "Bí danh này đã được kết nối khác dùng.",
+  "sso-only-needs-connection": "Phải còn ít nhất một kết nối SSO đang bật khi có vai trò bắt buộc SSO.",
+  "sso-connection-required": "Hãy thiết lập và bật một kết nối SSO đã đồng bộ trước."
 }
