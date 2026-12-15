@@ -543,5 +543,30 @@
       "ENDED": "Đã kết thúc",
       "APPROVED": "Đang mở"
     }
+  },
+  "imp": {
+    "title": "Xem dưới vai trò người dùng",
+    "ask": "Xin phép xem dưới vai trò người dùng",
+    "askHint": "Người duyệt của tenant thấy yêu cầu này; duyệt quyền hỗ trợ là sự đồng ý (BR-SAAS-035).",
+    "allowed": "Cho phép xem dưới vai trò người dùng",
+    "yes": "Có",
+    "no": "Không",
+    "notConsented": "Tenant không cho phép xem dưới vai trò người dùng trong quyền này.",
+    "hint": "Bạn thao tác với chính quyền của người dùng này, giới hạn trong quyền hỗ trợ. Chỉ đọc trừ khi bật ghi; luôn chặn phê duyệt, đổi mật khẩu/MFA, phát hành lương và ký tài liệu. Mọi request được ghi dưới cả hai danh tính.",
+    "userId": "Mã tài khoản người dùng",
+    "readWrite": "Cho phép ghi",
+    "readOnlyGrant": "Quyền hỗ trợ này chỉ đọc",
+    "start": "Xem dưới vai trò người dùng này",
+    "started": "Đang xem dưới vai trò người dùng",
+    "viewingAs": "Đang xem dưới vai trò {user}",
+    "end": "Dừng xem",
+    "user": "Người dùng",
+    "mode": "Chế độ",
+    "startedAt": "Bắt đầu",
+    "endReason": {
+      "ENDED_BY_OPERATOR": "Bạn đã dừng",
+      "REPLACED": "Thay bằng phiên mới",
+      "GRANT_CLOSED": "Quyền hỗ trợ đã kết thúc"
+    }
   }
 }

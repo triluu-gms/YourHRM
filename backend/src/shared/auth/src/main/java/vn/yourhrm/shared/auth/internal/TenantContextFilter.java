@@ -159,8 +159,10 @@ public class TenantContextFilter extends OncePerRequestFilter {
             SupportSession s = session.get();
             response.setHeader(SUPPORT_SESSION_HEADER, "grant=" + s.supportGrantId() + "; mode="
                     + (s.readWrite() ? "READ_WRITE" : "READ") + "; masked=" + !s.includesSensitive() + "; expires="
-                    + s.validTo());
-            TenantContext.callWith(ctx, () -> SupportSession.callWith(session.get(), () -> RequestOrigin.callWith(
+                    + s.validTo() + (s.impersonating() ? "; impersonating=" + s.impersonatedUserId() : ""));
+            // "view as user" (BR-SAAS-035): the request runs as that user AND the operator (both in the audit)
+            TenantContext acting = s.impersonating() ? ctx.withUser(s.impersonatedUserId(), null) : ctx;
+            TenantContext.callWith(acting, () -> SupportSession.callWith(session.get(), () -> RequestOrigin.callWith(
                     origin, () -> {
                         chain.doFilter(request, response);
                         return null;

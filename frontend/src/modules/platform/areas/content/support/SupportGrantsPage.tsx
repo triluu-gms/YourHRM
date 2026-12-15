@@ -11,6 +11,7 @@ import { useStatusLabels } from '../shared/labels';
 import { CONTENT_NS } from '../i18n';
 import { ACCESS_MODES, GRANT_MODULES, GRANT_STATUSES, MAX_GRANT_HOURS, isOpenGrant, type GrantRequest, type GrantView } from './api';
 import { useEndGrant, useMyGrants, useRequestGrant } from './queries';
+import { ImpersonationPanel } from './ImpersonationPanel';
 
 /** The agent's own support grants: request one from a tenant, follow the decision, end or withdraw it (US-SAAS-016). */
 export function SupportGrantsPage() {
@@ -118,9 +119,11 @@ export function SupportGrantsPage() {
                 label: t('support.sessionSummary'),
                 value: detail.sessionSummary ? <pre style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{JSON.stringify(detail.sessionSummary, null, 2)}</pre> : null,
               },
+              { label: t('imp.allowed'), value: detail.allowsImpersonation ? t('imp.yes') : t('imp.no') },
             ]}
           />
         ) : null}
+        {detail ? <ImpersonationPanel grant={detail} /> : null}
       </Drawer>
     </div>
   );
@@ -145,7 +148,7 @@ function RequestDrawer({ onClose }: { onClose: () => void }) {
   };
   return (
     <FormDrawer open onClose={onClose} title={t('support.request')} onSubmit={() => void submit()} submitting={request.isPending} error={request.error} submitLabel={t('support.send')}>
-      <Form form={form} layout="vertical" initialValues={{ accessMode: 'READ', includesSensitive: false, hours: 8, modules: [] }}>
+      <Form form={form} layout="vertical" initialValues={{ accessMode: 'READ', includesSensitive: false, allowsImpersonation: false, hours: 8, modules: [] }}>
         <Form.Item name="tenantId" label={t('support.tenant')} rules={[{ required: true }]}>
           <TenantSelect />
         </Form.Item>
@@ -159,6 +162,9 @@ function RequestDrawer({ onClose }: { onClose: () => void }) {
           <Radio.Group options={ACCESS_MODES.map((m) => ({ value: m, label: t(`support.mode.${m}`) }))} />
         </Form.Item>
         <Form.Item name="includesSensitive" label={t('support.includesSensitive')} valuePropName="checked" extra={t('support.includesSensitiveHint')}>
+          <Switch />
+        </Form.Item>
+        <Form.Item name="allowsImpersonation" label={t('imp.ask')} valuePropName="checked" extra={t('imp.askHint')}>
           <Switch />
         </Form.Item>
         <Form.Item name="hours" label={t('support.hoursLabel')} rules={[{ required: true }]} extra={t('support.hoursHint', { max: MAX_GRANT_HOURS })}>

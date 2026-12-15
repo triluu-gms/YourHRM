@@ -567,7 +567,8 @@
     "changes": "Changes",
     "exports": "Exports",
     "firstAccess": "First access",
-    "lastAccess": "Last access"
+    "lastAccess": "Last access",
+    "impersonation": "View as user allowed"
   },
   "accessLog": {
     "title": "Operator access log",

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { UUID } from '@/shared/api';
-import { supportApi, type BreakGlass, type BreakGlassRequestBody, type GrantRequest, type StatusChange } from './api';
+import { supportApi, type BreakGlass, type BreakGlassRequestBody, type GrantRequest, type ImpersonationStart, type StatusChange } from './api';
 
 export const supportKeys = {
   grants: (p: unknown) => ['platform', 'support', 'grants', p] as const,
@@ -28,6 +28,21 @@ export function useEndGrant() {
 }
 
 export const useBreakGlass = () => useMutation({ mutationFn: (body: BreakGlass) => supportApi.breakGlass(body) });
+
+const impKey = (tenantId: UUID, id: UUID) => ['platform', 'support', 'impersonation', tenantId, id] as const;
+
+export const useImpersonations = (tenantId: UUID, id: UUID, enabled: boolean) =>
+  useQuery({ queryKey: impKey(tenantId, id), queryFn: () => supportApi.impersonations(tenantId, id), enabled });
+
+/** Starts ("view as") or ends the impersonation session of a grant (BR-SAAS-035). */
+export function useImpersonationCommand(tenantId: UUID, id: UUID) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ImpersonationStart | null) =>
+      body ? supportApi.startImpersonation(tenantId, id, body) : supportApi.endImpersonation(tenantId, id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: impKey(tenantId, id) }),
+  });
+}
 
 const BG_KEY = ['platform', 'support', 'break-glass'] as const;
 

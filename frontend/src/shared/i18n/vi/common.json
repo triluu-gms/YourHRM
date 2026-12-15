@@ -312,5 +312,15 @@
   "browser": {
     "unsupported": "Trình duyệt của bạn không được hỗ trợ. Một số trang có thể hoạt động không đúng.",
     "supported": "Hãy dùng một trong hai phiên bản mới nhất của Chrome, Edge, Safari hoặc Firefox."
+  },
+  "supportSession": {
+    "active": "Nhân viên hỗ trợ YourHRM đang thao tác trên dữ liệu công ty theo quyền hỗ trợ đã được duyệt.",
+    "impersonating": "Nhân viên hỗ trợ YourHRM đang xem dưới vai trò người dùng {user}.",
+    "readOnly": "Chỉ đọc",
+    "readWrite": "Đọc và ghi",
+    "masked": "dữ liệu nhạy cảm bị che",
+    "unmasked": "dữ liệu nhạy cảm được hiển thị",
+    "expires": "đến {at}",
+    "blocked": "chặn phê duyệt, đổi mật khẩu/MFA, phát hành lương và ký tài liệu"
   }
 }

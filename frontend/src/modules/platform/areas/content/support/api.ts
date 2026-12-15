@@ -25,6 +25,29 @@ export interface GrantRequest {
   includesSensitive: boolean;
   hours: number;
   reason: string;
+  /** BR-SAAS-035: ask the tenant to allow "view as user" in this grant. */
+  allowsImpersonation?: boolean;
+}
+
+/** `ImpersonationService.SessionView`. */
+export interface ImpersonationView {
+  id: UUID;
+  tenantId: UUID;
+  supportGrantId: UUID;
+  impersonatedUserId: UUID;
+  userName?: string | null;
+  reason: string;
+  readWrite: boolean;
+  startedAt: ISOInstant;
+  endedAt?: ISOInstant | null;
+  endReason?: string | null;
+}
+
+/** `ImpersonationService.StartRequest`. */
+export interface ImpersonationStart {
+  userAccountId: UUID;
+  reason: string;
+  readWrite: boolean;
 }
 
 /** `SupportGrantService.GrantView`. */
@@ -51,6 +74,7 @@ export interface GrantView {
   endReason?: string | null;
   sessionSummary?: Record<string, unknown> | null;
   createdAt: ISOInstant;
+  allowsImpersonation?: boolean;
 }
 
 /** A grant the operator may still close: a request is withdrawn, an approved / active grant ended early. */
@@ -205,6 +229,10 @@ export const supportApi = {
   myGrants: (params: { tenantId?: UUID; status?: string }) => http.get<GrantView[]>('/platform/support/grants', { params }),
   grant: (tenantId: UUID, id: UUID) => http.get<GrantView>(`/platform/support/grants/${tenantId}/${id}`),
   endGrant: (tenantId: UUID, id: UUID) => http.post<GrantView>(`/platform/support/grants/${tenantId}/${id}/end`),
+  impersonations: (tenantId: UUID, id: UUID) => http.get<ImpersonationView[]>(`/platform/support/grants/${tenantId}/${id}/impersonation`),
+  startImpersonation: (tenantId: UUID, id: UUID, body: ImpersonationStart) =>
+    http.post<ImpersonationView>(`/platform/support/grants/${tenantId}/${id}/impersonation`, body),
+  endImpersonation: (tenantId: UUID, id: UUID) => http.post<ImpersonationView>(`/platform/support/grants/${tenantId}/${id}/impersonation/end`),
   breakGlass: (body: BreakGlass) => http.post<AccessEntry[]>('/platform/support/break-glass', body),
   breakGlassRequests: (status?: string) => http.get<BreakGlassView[]>('/platform/support/break-glass/requests', { params: { status } }),
   requestBreakGlass: (body: BreakGlassRequestBody) => http.post<BreakGlassView>('/platform/support/break-glass/requests', body),

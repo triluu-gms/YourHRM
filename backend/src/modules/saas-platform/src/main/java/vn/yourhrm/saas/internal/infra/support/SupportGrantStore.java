@@ -39,7 +39,7 @@ public class SupportGrantStore {
             Set<String> modules, String accessMode, boolean includesSensitive, String reason, int requestedHours,
             String status, UUID approvedBy, UUID decidedBy, Instant decidedAt, String decisionNote,
             Instant validFrom, Instant validTo, UUID workflowInstanceId, Instant firstUsedAt, Instant endedAt,
-            UUID endedBy, String endReason, String sessionSummary, Instant createdAt) {
+            UUID endedBy, String endReason, String sessionSummary, Instant createdAt, boolean allowsImpersonation) {
 
         public boolean readWrite() {
             return "READ_WRITE".equals(accessMode);
@@ -55,7 +55,16 @@ public class SupportGrantStore {
     /** A new access log row. */
     public record NewAccess(UUID tenantId, UUID operatorId, String operatorDisplay, String accessType,
             UUID supportGrantId, UUID sessionId, String ticketRef, String reason, String action, Set<String> modules,
-            String objectType, UUID auditEventId, String detailJson, String clientIp, Instant occurredAt) {
+            String objectType, UUID auditEventId, String detailJson, String clientIp, Instant occurredAt,
+            UUID impersonatedUserId) {
+
+        public NewAccess(UUID tenantId, UUID operatorId, String operatorDisplay, String accessType,
+                UUID supportGrantId, UUID sessionId, String ticketRef, String reason, String action,
+                Set<String> modules, String objectType, UUID auditEventId, String detailJson, String clientIp,
+                Instant occurredAt) {
+            this(tenantId, operatorId, operatorDisplay, accessType, supportGrantId, sessionId, ticketRef, reason,
+                    action, modules, objectType, auditEventId, detailJson, clientIp, occurredAt, null);
+        }
     }
 
     /** Filter of the access log. */
@@ -70,7 +79,8 @@ public class SupportGrantStore {
     private static final String GRANT_COLUMNS = """
             id, tenant_id, operator_id, operator_display, ticket_ref, modules, access_mode, includes_sensitive,
             reason, requested_hours, status, approved_by, decided_by, decided_at, decision_note, valid_from, valid_to,
-            workflow_instance_id, first_used_at, ended_at, ended_by, end_reason, session_summary::text, created_at""";
+            workflow_instance_id, first_used_at, ended_at, ended_by, end_reason, session_summary::text, created_at,
+            allows_impersonation""";
 
     private static final String ACCESS_COLUMNS = """
             id, tenant_id, occurred_at, operator_id, operator_display, access_type, support_grant_id, ticket_ref,
@@ -101,6 +111,12 @@ public class SupportGrantStore {
                 .param("to", Timestamp.from(now.plusSeconds(hours * 3600L)))
                 .update();
         return id;
+    }
+
+    /** The request asks for "view as user" (BR-SAAS-035); the tenant's approval of the grant is the consent. */
+    public void allowImpersonation(UUID tenantId, UUID id) {
+        platform.jdbc().sql("update saas.support_grant set allows_impersonation = true where tenant_id = :t and id = :id")
+                .param("t", tenantId).param("id", id).update();
     }
 
     public Optional<GrantRow> findAsPlatform(UUID tenantId, UUID id, boolean forUpdate) {
@@ -244,10 +260,10 @@ public class SupportGrantStore {
         jdbc.sql("""
                         insert into saas.operator_access_log (tenant_id, id, occurred_at, operator_id, operator_display,
                                access_type, support_grant_id, operator_session_id, ticket_ref, reason, action, modules,
-                               object_type, audit_event_id, detail, client_ip)
+                               object_type, audit_event_id, detail, client_ip, impersonated_user_id)
                         values (:t, :id, coalesce(cast(:at as timestamptz), clock_timestamp()), :op, :disp, :type, :grant, :sess,
                                 :ticket, :reason, :action, cast(:modules as text[]), :otype, :audit,
-                                cast(:detail as jsonb), cast(:ip as inet))""")
+                                cast(:detail as jsonb), cast(:ip as inet), :imp)""")
                 .param("t", a.tenantId()).param("id", id)
                 .param("at", a.occurredAt() == null ? null : Timestamp.from(a.occurredAt()))
                 .param("op", a.operatorId()).param("disp", a.operatorDisplay()).param("type", a.accessType())
@@ -257,6 +273,7 @@ public class SupportGrantStore {
                 .param("otype", a.objectType()).param("audit", a.auditEventId())
                 .param("detail", a.detailJson() == null ? "{}" : a.detailJson())
                 .param("ip", a.clientIp() == null || a.clientIp().isBlank() ? null : a.clientIp())
+                .param("imp", a.impersonatedUserId())
                 .update();
         return id;
     }
@@ -292,7 +309,7 @@ public class SupportGrantStore {
                 rs.getObject(13, UUID.class), instant(rs.getTimestamp(14)), rs.getString(15),
                 instant(rs.getTimestamp(16)), instant(rs.getTimestamp(17)), rs.getObject(18, UUID.class),
                 instant(rs.getTimestamp(19)), instant(rs.getTimestamp(20)), rs.getObject(21, UUID.class),
-                rs.getString(22), rs.getString(23), instant(rs.getTimestamp(24)));
+                rs.getString(22), rs.getString(23), instant(rs.getTimestamp(24)), rs.getBoolean(25));
     }
 
     private static Set<String> strings(Array a) throws SQLException {

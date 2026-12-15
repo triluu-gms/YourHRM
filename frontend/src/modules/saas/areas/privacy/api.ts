@@ -497,6 +497,8 @@ export interface GrantView {
   endReason?: string | null;
   sessionSummary?: SessionSummary | null;
   createdAt: ISOInstant;
+  /** BR-SAAS-035: the operator may view as a user inside this grant. */
+  allowsImpersonation?: boolean;
 }
 
 /** `OperatorAccessLogService.Entry`. */

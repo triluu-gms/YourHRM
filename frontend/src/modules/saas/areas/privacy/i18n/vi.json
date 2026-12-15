@@ -567,7 +567,8 @@
     "changes": "Thay đổi",
     "exports": "Xuất dữ liệu",
     "firstAccess": "Truy cập đầu",
-    "lastAccess": "Truy cập cuối"
+    "lastAccess": "Truy cập cuối",
+    "impersonation": "Cho phép xem dưới vai trò người dùng"
   },
   "accessLog": {
     "title": "Nhật ký truy cập của nhà cung cấp",

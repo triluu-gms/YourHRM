@@ -7,6 +7,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 import vn.yourhrm.saas.internal.infra.SaasTransactional;
+import vn.yourhrm.saas.internal.infra.support.ImpersonationStore;
 import vn.yourhrm.saas.internal.infra.support.SupportGrantStore;
 import vn.yourhrm.saas.internal.infra.support.SupportGrantStore.GrantRow;
 import vn.yourhrm.saas.internal.infra.support.SupportGrantStore.NewAccess;
@@ -25,12 +26,27 @@ class SaasSupportGrants implements SupportGrants {
 
     private final SupportGrantStore store;
     private final BreakGlassService breakGlass;
+    private final ImpersonationStore impersonations;
     private final JsonMapper json;
 
-    SaasSupportGrants(SupportGrantStore store, BreakGlassService breakGlass, JsonMapper json) {
+    SaasSupportGrants(SupportGrantStore store, BreakGlassService breakGlass, ImpersonationStore impersonations,
+            JsonMapper json) {
         this.store = store;
         this.breakGlass = breakGlass;
+        this.impersonations = impersonations;
         this.json = json;
+    }
+
+    /** The open "view as user" session of the grant, only when the tenant approved impersonation (BR-SAAS-035). */
+    @Override
+    @SaasTransactional(readOnly = true)
+    public Optional<Impersonation> impersonation(UUID tenantId, UUID grantId) {
+        boolean consented = store.find(tenantId, grantId, false).map(GrantRow::allowsImpersonation).orElse(false);
+        if (!consented) {
+            return Optional.empty();
+        }
+        return impersonations.open(tenantId, grantId)
+                .map(x -> new Impersonation(x.id(), x.impersonatedUserId(), x.readWrite()));
     }
 
     /**
@@ -67,10 +83,14 @@ class SaasSupportGrants implements SupportGrants {
         detail.put("method", access.method());
         detail.put("path", access.path());
         detail.put("masked", !g.includesSensitive());
+        var imp = g.allowsImpersonation() ? impersonations.open(g.tenantId(), g.id()) : Optional.<ImpersonationStore.SessionRow>empty();
+        imp.ifPresent(x -> detail.put("impersonationId", x.id().toString()));
         store.insertAccess(false, new NewAccess(g.tenantId(), g.operatorId(), SupportGrantService.display(g),
-                "SUPPORT_SESSION", g.id(), g.id(), g.ticketRef(), SupportGrantService.reasonOf(g),
-                action(access.method(), access.path()), g.modules(), "http_request", access.auditEventId(),
-                json.writeValueAsString(detail), ip, null));
+                imp.isPresent() ? "IMPERSONATION" : "SUPPORT_SESSION", g.id(),
+                imp.map(ImpersonationStore.SessionRow::id).orElse(g.id()), g.ticketRef(),
+                SupportGrantService.reasonOf(g), action(access.method(), access.path()), g.modules(), "http_request",
+                access.auditEventId(), json.writeValueAsString(detail), ip, null,
+                imp.map(ImpersonationStore.SessionRow::impersonatedUserId).orElse(null)));
     }
 
     static String action(String method, String path) {

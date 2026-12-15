@@ -43,6 +43,7 @@ import {
 } from '@/shared/navigation';
 import { ErrorBoundary } from '@/shared/components/ErrorBoundary';
 import { BrowserSupportNotice } from '@/shared/components/BrowserSupportNotice';
+import { SupportSessionBanner } from '@/shared/components/SupportSessionBanner';
 import { QuickSearch } from './QuickSearch';
 
 const ICONS: Record<string, React.ReactNode> = {
@@ -305,6 +306,7 @@ export function AdminLayout() {
         </Layout.Header>
         <Layout.Content style={{ padding: isMobile ? 12 : 24 }}>
           <BrowserSupportNotice style={{ marginBottom: 16 }} />
+          <SupportSessionBanner />
           <ErrorBoundary>
             <Suspense fallback={<Spin style={{ display: 'block', marginTop: 80 }} />}>
               <Outlet />

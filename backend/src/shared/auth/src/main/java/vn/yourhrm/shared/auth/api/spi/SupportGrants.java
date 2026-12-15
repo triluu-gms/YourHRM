@@ -24,6 +24,22 @@ public interface SupportGrants {
     }
 
     /**
+     * The open "view as user" session of {@code grantId} (BR-SAAS-035), read in the grant's tenant context. Core asks
+     * it only for a usable grant. Default: none.
+     */
+    default Optional<Impersonation> impersonation(UUID tenantId, UUID grantId) {
+        return Optional.empty();
+    }
+
+    /**
+     * @param sessionId     the impersonation session
+     * @param userAccountId tenant user the operator views as
+     * @param readWrite     writes allowed (only when the grant is READ_WRITE too); default read only
+     */
+    record Impersonation(UUID sessionId, UUID userAccountId, boolean readWrite) {
+    }
+
+    /**
      * @param method       HTTP method
      * @param path         request path (no query string)
      * @param auditEventId the {@code audit.audit_event} row of the request, if known

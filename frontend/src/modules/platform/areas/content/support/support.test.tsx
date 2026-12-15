@@ -6,6 +6,7 @@ import { PlatformRoles as R } from '../../../menu';
 import { OPERATOR_ID, OTHER_OPERATOR, TENANT_A, TENANT_B, operatorWith, tenantsHandler } from '../shared/testing';
 import { breakGlassActions, minutesLeft, type BreakGlassView, type GrantView, type TicketView } from './api';
 import { BreakGlassRequestsPage } from './BreakGlassRequestsPage';
+import { ImpersonationPanel } from './ImpersonationPanel';
 import { SupportGrantsPage } from './SupportGrantsPage';
 import { BreakGlassPage } from './BreakGlassPage';
 import { SupportDeskPage } from './SupportDeskPage';
@@ -90,7 +91,7 @@ describe('SupportGrantsPage', () => {
     await user.type(within(drawer).getByLabelText('Reason'), 'Check the PIT');
     await user.click(within(drawer).getByRole('button', { name: 'Send request' }));
     await waitFor(() =>
-      expect(body).toEqual({ tenantId: TENANT_A, ticketRef: 'SUP-200', modules: ['pay'], accessMode: 'READ', includesSensitive: false, hours: 8, reason: 'Check the PIT' }),
+      expect(body).toEqual({ tenantId: TENANT_A, ticketRef: 'SUP-200', modules: ['pay'], accessMode: 'READ', includesSensitive: false, allowsImpersonation: false, hours: 8, reason: 'Check the PIT' }),
     );
   });
 
@@ -154,6 +155,35 @@ const bgr = (extra: Partial<BreakGlassView> = {}): BreakGlassView => ({
   createdAt: '2026-12-15T01:00:00Z',
   tenants: [],
   ...extra,
+});
+
+describe('ImpersonationPanel', () => {
+  it('says so when the tenant did not allow it', async () => {
+    renderPage(<ImpersonationPanel grant={grant({ status: 'ACTIVE', allowsImpersonation: false })} />);
+    expect(await screen.findByText('The tenant did not allow viewing as a user in this grant.')).toBeInTheDocument();
+  });
+
+  it('starts a read-only session and lists it', async () => {
+    let body: Record<string, unknown> | undefined;
+    const user = userEvent.setup();
+    const sessions: unknown[] = [];
+    server.use(
+      http.get(`${API}/platform/support/grants/${TENANT_A}/g1/impersonation`, () => HttpResponse.json(sessions)),
+      http.post(`${API}/platform/support/grants/${TENANT_A}/g1/impersonation`, async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        const s = { id: 's1', tenantId: TENANT_A, supportGrantId: 'g1', impersonatedUserId: body.userAccountId, userName: 'Hoa', reason: 'repro', readWrite: false, startedAt: '2026-12-15T02:00:00Z' };
+        sessions.push(s);
+        return HttpResponse.json(s, { status: 201 });
+      }),
+    );
+    renderPage(<ImpersonationPanel grant={grant({ status: 'ACTIVE', accessMode: 'READ', allowsImpersonation: true })} />);
+    await user.type(await screen.findByLabelText('User account id'), '018f0000-0000-7000-8000-00000000c001');
+    await user.type(screen.getByLabelText('Reason'), 'repro');
+    expect(screen.getByRole('switch')).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'View as this user' }));
+    await waitFor(() => expect(body).toEqual({ userAccountId: '018f0000-0000-7000-8000-00000000c001', reason: 'repro', readWrite: false }));
+    expect(await screen.findByText('Viewing as Hoa')).toBeInTheDocument();
+  });
 });
 
 describe('breakGlassActions', () => {

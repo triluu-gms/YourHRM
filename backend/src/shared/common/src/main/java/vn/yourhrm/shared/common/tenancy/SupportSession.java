@@ -19,9 +19,11 @@ import java.util.concurrent.Callable;
  * @param readWrite         READ_WRITE grant; otherwise read only
  * @param includesSensitive the grant unmasks sensitive data (P3, pay)
  * @param validTo           end of the grant window
+ * @param impersonatedUserId tenant user the operator views as (BR-SAAS-035), null without impersonation; then the
+ *                           tenant context carries that user too, so the request runs under both identities
  */
 public record SupportSession(UUID operatorId, UUID supportGrantId, Set<String> modules, boolean readWrite,
-        boolean includesSensitive, Instant validTo) {
+        boolean includesSensitive, Instant validTo, UUID impersonatedUserId) {
 
     private static final ScopedValue<SupportSession> CURRENT = ScopedValue.newInstance();
 
@@ -29,6 +31,16 @@ public record SupportSession(UUID operatorId, UUID supportGrantId, Set<String> m
         Objects.requireNonNull(operatorId, "operatorId");
         Objects.requireNonNull(supportGrantId, "supportGrantId");
         modules = Set.copyOf(modules);
+    }
+
+    /** A support session without impersonation. */
+    public SupportSession(UUID operatorId, UUID supportGrantId, Set<String> modules, boolean readWrite,
+            boolean includesSensitive, Instant validTo) {
+        this(operatorId, supportGrantId, modules, readWrite, includesSensitive, validTo, null);
+    }
+
+    public boolean impersonating() {
+        return impersonatedUserId != null;
     }
 
     public static Optional<SupportSession> optional() {

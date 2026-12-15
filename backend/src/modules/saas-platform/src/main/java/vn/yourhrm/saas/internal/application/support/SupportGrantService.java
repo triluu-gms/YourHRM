@@ -27,6 +27,7 @@ import vn.yourhrm.saas.internal.infra.SaasDb;
 import vn.yourhrm.saas.internal.infra.SaasOutbox;
 import vn.yourhrm.saas.internal.infra.SaasTransactional;
 import vn.yourhrm.saas.internal.infra.entitlement.CommercialStore;
+import vn.yourhrm.saas.internal.infra.support.ImpersonationStore;
 import vn.yourhrm.saas.internal.infra.support.SupportGrantStore;
 import vn.yourhrm.saas.internal.infra.support.SupportGrantStore.Counts;
 import vn.yourhrm.saas.internal.infra.support.SupportGrantStore.GrantRow;
@@ -73,7 +74,12 @@ public class SupportGrantService {
 
     /** What an operator asks for. */
     public record GrantRequest(UUID tenantId, String ticketRef, List<String> modules, String accessMode,
-            Boolean includesSensitive, Integer hours, String reason) {
+            Boolean includesSensitive, Integer hours, String reason, Boolean allowsImpersonation) {
+
+        public GrantRequest(UUID tenantId, String ticketRef, List<String> modules, String accessMode,
+                Boolean includesSensitive, Integer hours, String reason) {
+            this(tenantId, ticketRef, modules, accessMode, includesSensitive, hours, reason, null);
+        }
     }
 
     /** A grant as shown to the operator and to the tenant. */
@@ -81,10 +87,11 @@ public class SupportGrantService {
             Set<String> modules, String accessMode, boolean includesSensitive, String reason, int requestedHours,
             String status, UUID decidedBy, Instant decidedAt, String decisionNote, Instant validFrom,
             Instant validTo, UUID workflowInstanceId, Instant firstUsedAt, Instant endedAt, String endReason,
-            Map<String, Object> sessionSummary, Instant createdAt) {
+            Map<String, Object> sessionSummary, Instant createdAt, boolean allowsImpersonation) {
     }
 
     private final SupportGrantStore store;
+    private final ImpersonationStore impersonations;
     private final CommercialStore tenants;
     private final WorkflowService workflow;
     private final PlatformAudit platformAudit;
@@ -95,11 +102,12 @@ public class SupportGrantService {
     private final TransactionTemplate platformTx;
     private final TransactionTemplate saasTx;
 
-    public SupportGrantService(SupportGrantStore store, CommercialStore tenants, WorkflowService workflow,
+    public SupportGrantService(SupportGrantStore store, ImpersonationStore impersonations, CommercialStore tenants, WorkflowService workflow,
             PlatformAudit platformAudit, PlatformOutbox platformOutbox, SaasOutbox saasOutbox, BusinessClock clock,
             JsonMapper json, @Qualifier(PlatformDb.TX) PlatformTransactionManager platformTxManager,
             @Qualifier(SaasDb.TX) PlatformTransactionManager saasTxManager) {
         this.store = store;
+        this.impersonations = impersonations;
         this.tenants = tenants;
         this.workflow = workflow;
         this.platformAudit = platformAudit;
@@ -128,6 +136,10 @@ public class SupportGrantService {
         UUID id = platformTx.execute(s -> {
             UUID g = store.insertRequest(r.tenantId(), operator, name, v.ticketRef(), v.modules(), v.readWrite(),
                     v.sensitive(), v.reason(), v.hours(), now);
+            boolean impersonation = Boolean.TRUE.equals(r.allowsImpersonation());
+            if (impersonation) {
+                store.allowImpersonation(r.tenantId(), g);
+            }
             Map<String, Object> d = new LinkedHashMap<>();
             d.put("support_grant_id", g.toString());
             d.put("ticket_ref", v.ticketRef());
@@ -135,6 +147,7 @@ public class SupportGrantService {
             d.put("access_mode", v.readWrite() ? "READ_WRITE" : "READ");
             d.put("includes_sensitive", v.sensitive());
             d.put("hours", v.hours());
+            d.put("allows_impersonation", impersonation);
             platformAudit.record("support.GrantRequested", r.tenantId(), d);
             return g;
         });
@@ -146,6 +159,8 @@ public class SupportGrantService {
         summary.put("includesSensitive", v.sensitive());
         summary.put("hours", v.hours());
         summary.put("reason", v.reason());
+        // BR-SAAS-035: the approver sees that "view as user" is asked; approving the grant is the tenant's consent
+        summary.put("allowsImpersonation", Boolean.TRUE.equals(r.allowsImpersonation()));
         try {
             StartResult started = inTenant(r.tenantId(), () -> workflow.startForExternalRequester(
                     new StartRequest(SaasProcessTypes.SUPPORT_GRANT, SUBJECT_TYPE, id, null, "support-grant:" + id,
@@ -333,6 +348,7 @@ public class SupportGrantService {
         if (!store.end(asPlatform, g.tenantId(), g.id(), status, endReason, endedBy, summaryJson)) {
             return false;
         }
+        impersonations.endOpen(asPlatform, g.tenantId(), g.id(), "GRANT_CLOSED");
         if (g.approvedBy() != null) {
             store.insertAccess(asPlatform, new NewAccess(g.tenantId(), g.operatorId(), display(g),
                     "SUPPORT_SESSION", g.id(), g.id(), g.ticketRef(), reasonOf(g), "SESSION_END", g.modules(),
@@ -368,7 +384,7 @@ public class SupportGrantService {
         return new GrantView(g.id(), g.tenantId(), g.operatorId(), display(g), g.ticketRef(), g.modules(),
                 g.accessMode(), g.includesSensitive(), g.reason(), g.requestedHours(), g.status(), g.decidedBy(),
                 g.decidedAt(), g.decisionNote(), g.validFrom(), g.validTo(), g.workflowInstanceId(), g.firstUsedAt(),
-                g.endedAt(), g.endReason(), summary, g.createdAt());
+                g.endedAt(), g.endReason(), summary, g.createdAt(), g.allowsImpersonation());
     }
 
     /** Grant oversight is the tenant's own: never inside a support session (defence in depth to privileged perms). */

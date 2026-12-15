@@ -312,5 +312,15 @@
   "browser": {
     "unsupported": "Your browser is not supported. Some pages may not work correctly.",
     "supported": "Use one of the two latest versions of Chrome, Edge, Safari or Firefox."
+  },
+  "supportSession": {
+    "active": "A YourHRM support operator is working in your company's data under an approved support grant.",
+    "impersonating": "A YourHRM support operator is viewing as user {user}.",
+    "readOnly": "Read only",
+    "readWrite": "Read and write",
+    "masked": "sensitive data masked",
+    "unmasked": "sensitive data visible",
+    "expires": "until {at}",
+    "blocked": "approvals, password/MFA, payroll release and signing are blocked"
   }
 }

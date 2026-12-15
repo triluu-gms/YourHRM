@@ -18,6 +18,9 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.saas.internal.application.support.BreakGlassService;
 import vn.yourhrm.saas.internal.application.support.BreakGlassService.BreakGlassRequest;
 import vn.yourhrm.saas.internal.application.support.BreakGlassService.RequestView;
+import vn.yourhrm.saas.internal.application.support.ImpersonationService;
+import vn.yourhrm.saas.internal.application.support.ImpersonationService.SessionView;
+import vn.yourhrm.saas.internal.application.support.ImpersonationService.StartRequest;
 import vn.yourhrm.saas.internal.application.support.OperatorAccessLogService;
 import vn.yourhrm.saas.internal.application.support.OperatorAccessLogService.BreakGlass;
 import vn.yourhrm.saas.internal.application.support.OperatorAccessLogService.Entry;
@@ -37,12 +40,37 @@ class PlatformSupportController {
     private final SupportGrantService grants;
     private final OperatorAccessLogService accessLog;
     private final BreakGlassService breakGlass;
+    private final ImpersonationService impersonation;
 
     PlatformSupportController(SupportGrantService grants, OperatorAccessLogService accessLog,
-            BreakGlassService breakGlass) {
+            BreakGlassService breakGlass, ImpersonationService impersonation) {
         this.grants = grants;
         this.accessLog = accessLog;
         this.breakGlass = breakGlass;
+        this.impersonation = impersonation;
+    }
+
+    // ----------------------------------------------------------------- "view as user" in a grant (BR-SAAS-035)
+
+    @GetMapping("/grants/{tenantId}/{grantId}/impersonation")
+    @RequiresPlatformRole(SUPPORT_AGENT)
+    public List<SessionView> impersonations(@PathVariable UUID tenantId, @PathVariable UUID grantId) {
+        return OperatorCall.call(() -> impersonation.list(tenantId, grantId));
+    }
+
+    @PostMapping("/grants/{tenantId}/{grantId}/impersonation")
+    @ResponseStatus(HttpStatus.CREATED)
+    @RequiresPlatformRole(SUPPORT_AGENT)
+    public SessionView startImpersonation(@PathVariable UUID tenantId, @PathVariable UUID grantId,
+            @RequestBody StartRequest body) {
+        String name = OperatorName.current();
+        return OperatorCall.call(() -> impersonation.start(tenantId, grantId, body, name));
+    }
+
+    @PostMapping("/grants/{tenantId}/{grantId}/impersonation/end")
+    @RequiresPlatformRole(SUPPORT_AGENT)
+    public SessionView endImpersonation(@PathVariable UUID tenantId, @PathVariable UUID grantId) {
+        return OperatorCall.call(() -> impersonation.end(tenantId, grantId));
     }
 
     /** Decision body of a break-glass request (approve / reject). */

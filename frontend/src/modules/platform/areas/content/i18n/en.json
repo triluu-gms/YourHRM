@@ -543,5 +543,30 @@
       "ENDED": "Ended",
       "APPROVED": "Open"
     }
+  },
+  "imp": {
+    "title": "View as user",
+    "ask": "Ask to view as a user",
+    "askHint": "The tenant approver sees this; approving the grant is their consent (BR-SAAS-035).",
+    "allowed": "View as user allowed",
+    "yes": "Yes",
+    "no": "No",
+    "notConsented": "The tenant did not allow viewing as a user in this grant.",
+    "hint": "You act with this user's own permissions, cut to the grant. Read only unless you switch to read-write; approvals, password/MFA, payroll release and signing are always blocked. Every request is logged under both identities.",
+    "userId": "User account id",
+    "readWrite": "Allow writes",
+    "readOnlyGrant": "This grant is read only",
+    "start": "View as this user",
+    "started": "Viewing as the user",
+    "viewingAs": "Viewing as {user}",
+    "end": "Stop viewing as",
+    "user": "User",
+    "mode": "Mode",
+    "startedAt": "Started",
+    "endReason": {
+      "ENDED_BY_OPERATOR": "Stopped by you",
+      "REPLACED": "Replaced by a new session",
+      "GRANT_CLOSED": "Grant ended"
+    }
   }
 }
