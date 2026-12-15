@@ -1,0 +1,231 @@
+package vn.yourhrm.saas.internal.application.billing;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import vn.yourhrm.saas.internal.application.audit.PlatformAudit;
+import vn.yourhrm.saas.internal.application.tenant.TenantLifecycleService;
+import vn.yourhrm.saas.internal.domain.billing.DunningPolicy;
+import vn.yourhrm.saas.internal.domain.billing.DunningPolicy.Step;
+import vn.yourhrm.saas.internal.domain.tenant.TenantLifecycle;
+import vn.yourhrm.saas.internal.domain.tenant.TenantLifecycle.Status;
+import vn.yourhrm.saas.internal.infra.PlatformDb;
+import vn.yourhrm.saas.internal.infra.PlatformTransactional;
+import vn.yourhrm.saas.internal.infra.billing.InvoiceStore;
+import vn.yourhrm.saas.internal.infra.billing.InvoiceStore.InvoiceRow;
+import vn.yourhrm.saas.internal.infra.tenant.TenantStore;
+import vn.yourhrm.saas.internal.infra.tenant.TenantStore.TenantRow;
+
+/**
+ * Automated dunning (BR-SAAS-017, BRD P5): every night, for each tenant with an issued invoice past its due date, the
+ * steps of its contract (default D+1 / D+15 reminder, D+30 read-only, D+60 locked, {@link DunningPolicy}) counted
+ * from the due date of the oldest unpaid invoice are taken once each ({@code saas.dunning_event}). Steps missed while
+ * the job did not run are recorded, but only the latest one sends an e-mail and only the strongest suspension is
+ * applied. Suspension goes through the tenant state machine (SUSPENDED + READ_ONLY / LOCKED; the allow-list stays
+ * open, BR-SAAS-017 / ADR-0011) and only from ACTIVE or a weaker suspension; a TRIAL, TERMINATING … tenant is
+ * skipped. When payment leaves nothing overdue, {@link #reactivate} puts a tenant that dunning suspended back to
+ * ACTIVE at once (P5: within 15 minutes).
+ */
+@Service
+@Order(10)
+public class DunningService implements BillingJobs.NightlyStep {
+
+    private static final Logger log = LoggerFactory.getLogger(DunningService.class);
+
+    public record DunningReport(LocalDate day, int tenants, int steps, List<String> errors) {
+    }
+
+    public record DunningEvent(UUID invoiceId, int stepDay, String action, int daysOverdue, String outcome,
+            String detail, Instant occurredAt) {
+    }
+
+    private final InvoiceStore invoices;
+    private final TenantStore tenants;
+    private final BillingProfileService profiles;
+    private final TenantLifecycleService lifecycle;
+    private final BillingNotices notices;
+    private final PlatformAudit audit;
+    private final PlatformDb db;
+    private final TransactionTemplate tx;
+
+    public DunningService(InvoiceStore invoices, TenantStore tenants, BillingProfileService profiles,
+            TenantLifecycleService lifecycle, BillingNotices notices, PlatformAudit audit, PlatformDb db,
+            @Qualifier(PlatformDb.TX) PlatformTransactionManager tm) {
+        this.invoices = invoices;
+        this.tenants = tenants;
+        this.profiles = profiles;
+        this.lifecycle = lifecycle;
+        this.notices = notices;
+        this.audit = audit;
+        this.db = db;
+        this.tx = new TransactionTemplate(tm);
+    }
+
+    @Override
+    public String name() {
+        return "dunning";
+    }
+
+    @Override
+    public DunningReport run(LocalDate today) {
+        List<UUID> overdue = tx.execute(s -> invoices.tenantsOverdue(today));
+        int steps = 0;
+        List<String> errors = new ArrayList<>();
+        for (UUID t : overdue == null ? List.<UUID>of() : overdue) {
+            try {
+                Integer n = tx.execute(s -> step(t, today));
+                steps += n == null ? 0 : n;
+            } catch (RuntimeException e) {
+                errors.add(t + ": " + e.getMessage());
+                log.warn("Dunning of tenant {} on {} failed", t, today, e);
+            }
+        }
+        return new DunningReport(today, overdue == null ? 0 : overdue.size(), steps, List.copyOf(errors));
+    }
+
+    /** Takes the steps reached by the tenant on {@code today}; returns how many were recorded. */
+    int step(UUID tenantId, LocalDate today) {
+        InvoiceRow oldest = invoices.unpaid(tenantId).stream().filter(i -> i.dueDate().isBefore(today)).findFirst()
+                .orElse(null);
+        if (oldest == null) {
+            return 0;
+        }
+        long days = ChronoUnit.DAYS.between(oldest.dueDate(), today);
+        List<Step> due = new ArrayList<>();
+        for (Step s : profiles.steps(tenantId)) {
+            if (s.day() <= days && !taken(tenantId, oldest.id(), s.day())) {
+                due.add(s);
+            }
+        }
+        if (due.isEmpty()) {
+            return 0;
+        }
+        String suspension = DunningPolicy.suspension(due, days);
+        String suspendOutcome = null;
+        String suspendDetail = null;
+        if (suspension != null) {
+            String[] r = suspend(tenantId, suspension, oldest, days);
+            suspendOutcome = r[0];
+            suspendDetail = r[1];
+        }
+        Step last = due.getLast();
+        for (Step s : due) {
+            boolean isLast = s == last;
+            String outcome;
+            String detail;
+            if (DunningPolicy.REMIND.equals(s.action())) {
+                outcome = isLast ? "DONE" : "SKIPPED";
+                detail = isLast ? null : "superseded by a later step";
+            } else if (s.action().equals(suspension)) {
+                outcome = suspendOutcome;
+                detail = suspendDetail;
+            } else {
+                outcome = "SKIPPED";
+                detail = "superseded by " + suspension;
+            }
+            record(tenantId, oldest.id(), s.day(), s.action(), (int) days, outcome, detail);
+        }
+        notices.send(tenantId, "DUNNING_" + last.action(), oldest.id(), oldest.buyerEmail(),
+                "Nhắc thanh toán hóa đơn " + oldest.invoiceNo() + " / Payment reminder",
+                """
+                        Kính gửi %s,
+
+                        Hóa đơn %s (hạn thanh toán %s) đã quá hạn %d ngày, số tiền còn phải trả %s VND.
+                        Nội dung chuyển khoản: %s.%s
+
+                        Invoice %s (due %s) is %d days overdue; %s VND remain to be paid (transfer reference %s).
+                        """.formatted(oldest.buyerName(), oldest.invoiceNo(), oldest.dueDate(), days,
+                        oldest.balance().toBigInteger(), oldest.paymentRef(),
+                        suspension == null ? "" : "\nTài khoản đã bị tạm ngưng ("
+                                + (DunningPolicy.SUSPEND_LOCKED.equals(suspension) ? "khóa" : "chỉ đọc")
+                                + ") cho đến khi thanh toán.",
+                        oldest.invoiceNo(), oldest.dueDate(), days, oldest.balance().toBigInteger(),
+                        oldest.paymentRef()));
+        return due.size();
+    }
+
+    /** Returns {outcome, detail}. */
+    private String[] suspend(UUID tenantId, String action, InvoiceRow invoice, long days) {
+        TenantRow t = tenants.tenant(tenantId).orElseThrow();
+        String mode = DunningPolicy.SUSPEND_LOCKED.equals(action) ? TenantLifecycle.LOCKED : TenantLifecycle.READ_ONLY;
+        boolean fromActive = TenantLifecycle.ACTIVE.equals(t.state());
+        boolean stronger = TenantLifecycle.SUSPENDED.equals(t.state()) && TenantLifecycle.READ_ONLY.equals(
+                t.suspensionMode()) && TenantLifecycle.LOCKED.equals(mode);
+        if (!fromActive && !stronger) {
+            return new String[] {"SKIPPED", "tenant is " + t.state()
+                    + (t.suspensionMode() == null ? "" : "_" + t.suspensionMode())};
+        }
+        lifecycle.transition(tenantId, new Status(TenantLifecycle.SUSPENDED, mode),
+                "Dunning: invoice " + invoice.invoiceNo() + " " + days + " days overdue", true);
+        invoices.setDunningSuspended(tenantId, true);
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("invoiceNo", invoice.invoiceNo());
+        detail.put("daysOverdue", days);
+        detail.put("mode", mode);
+        audit.record("DUNNING_SUSPENDED", tenantId, detail);
+        return new String[] {"DONE", null};
+    }
+
+    /**
+     * Inside the payment's platform transaction: a tenant that dunning suspended and that no longer has an overdue
+     * invoice goes back to ACTIVE. Returns true when it did.
+     */
+    public boolean reactivate(UUID tenantId, UUID paidInvoiceId, LocalDate today) {
+        boolean overdue = invoices.unpaid(tenantId).stream().anyMatch(i -> i.dueDate().isBefore(today));
+        if (overdue || invoices.profile(tenantId).map(InvoiceStore.Profile::dunningSuspendedAt).isEmpty()) {
+            return false;
+        }
+        TenantRow t = tenants.tenant(tenantId).orElseThrow();
+        invoices.setDunningSuspended(tenantId, false);
+        if (!TenantLifecycle.SUSPENDED.equals(t.state())) {
+            return false;
+        }
+        lifecycle.transition(tenantId, new Status(TenantLifecycle.ACTIVE, null), "Payment received: dunning lifted",
+                true);
+        if (!taken(tenantId, paidInvoiceId, 0)) {
+            record(tenantId, paidInvoiceId, 0, "REACTIVATE", 0, "DONE", null);
+        }
+        audit.record("DUNNING_REACTIVATED", tenantId, Map.of("invoiceId", paidInvoiceId.toString()));
+        return true;
+    }
+
+    @PlatformTransactional(readOnly = true)
+    public List<DunningEvent> events(UUID tenantId) {
+        return db.jdbc().sql("""
+                        select invoice_id, step_day, action, days_overdue, outcome, detail, occurred_at
+                          from saas.dunning_event where tenant_id = :t order by occurred_at desc, step_day desc""")
+                .param("t", tenantId)
+                .query((rs, n) -> new DunningEvent(rs.getObject(1, UUID.class), rs.getInt(2), rs.getString(3),
+                        rs.getInt(4), rs.getString(5), rs.getString(6), rs.getTimestamp(7).toInstant()))
+                .list();
+    }
+
+    private boolean taken(UUID tenantId, UUID invoiceId, int day) {
+        return db.jdbc().sql("""
+                        select exists (select 1 from saas.dunning_event
+                                        where tenant_id = :t and invoice_id = :i and step_day = :d)""")
+                .param("t", tenantId).param("i", invoiceId).param("d", day).query(Boolean.class).single();
+    }
+
+    private void record(UUID tenantId, UUID invoiceId, int day, String action, int days, String outcome,
+            String detail) {
+        db.jdbc().sql("""
+                        insert into saas.dunning_event (tenant_id, invoice_id, step_day, action, days_overdue, outcome,
+                               detail)
+                        values (:t, :i, :d, :a, :days, :o, :detail)""")
+                .param("t", tenantId).param("i", invoiceId).param("d", day).param("a", action).param("days", days)
+                .param("o", outcome).param("detail", detail).update();
+    }
+}

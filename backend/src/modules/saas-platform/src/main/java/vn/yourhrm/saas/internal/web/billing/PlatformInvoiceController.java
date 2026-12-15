@@ -19,6 +19,9 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.saas.internal.application.billing.BillingJobs;
 import vn.yourhrm.saas.internal.application.billing.BillingProfileService;
+import vn.yourhrm.saas.internal.application.billing.DunningService;
+import vn.yourhrm.saas.internal.application.billing.DunningService.DunningEvent;
+import vn.yourhrm.saas.internal.application.billing.DunningService.DunningReport;
 import vn.yourhrm.saas.internal.application.billing.BillingProfileService.ProfileInput;
 import vn.yourhrm.saas.internal.application.billing.BillingProfileService.ProfileView;
 import vn.yourhrm.saas.internal.application.billing.InvoiceService;
@@ -45,13 +48,29 @@ class PlatformInvoiceController {
     private final BillingJobs jobs;
     private final BillingProfileService profiles;
     private final PlanChangeService plans;
+    private final DunningService dunning;
 
     PlatformInvoiceController(InvoiceService invoices, BillingJobs jobs, BillingProfileService profiles,
-            PlanChangeService plans) {
+            PlanChangeService plans, DunningService dunning) {
         this.invoices = invoices;
         this.jobs = jobs;
         this.profiles = profiles;
         this.plans = plans;
+        this.dunning = dunning;
+    }
+
+    /** BR-SAAS-017 on demand (the nightly job runs it every day). */
+    @PostMapping("/dunning-runs")
+    @RequiresPlatformRole({COMMERCIAL_ADMIN, PLATFORM_OPS})
+    public DunningReport dunningRun(@RequestBody(required = false) Day body) {
+        LocalDate day = body == null || body.day() == null ? LocalDate.now() : body.day();
+        return BillingOperatorCall.call(() -> dunning.run(day));
+    }
+
+    @GetMapping("/tenants/{tenantId}/dunning")
+    @RequiresPlatformRole({COMMERCIAL_ADMIN, PLATFORM_OPS})
+    public List<DunningEvent> dunningEvents(@PathVariable UUID tenantId) {
+        return BillingOperatorCall.call(() -> dunning.events(tenantId));
     }
 
     @GetMapping("/tenants/{tenantId}/subscription")
