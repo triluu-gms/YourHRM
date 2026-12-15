@@ -399,7 +399,8 @@
     "accessTypeValue": {
       "SUPPORT_SESSION": "Phiên hỗ trợ",
       "IMPERSONATION": "Mạo danh",
-      "BREAK_GLASS": "Khẩn cấp"
+      "BREAK_GLASS": "Khẩn cấp",
+      "OFFBOARDING_HANDOVER": "Bàn giao dữ liệu khi chấm dứt"
     },
     "objectType": "Đối tượng"
   },

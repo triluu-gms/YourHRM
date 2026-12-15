@@ -70,11 +70,12 @@ public class OffboardingStore {
                 .param("due", Timestamp.from(dueAt)).query(UUID.class).single();
     }
 
-    public String passphrase(UUID id) {
+    /** The sealed passphrase of a READY, unexpired export ({@link ExportSecretCipher}), or null. */
+    public byte[] passphrase(UUID id) {
         return db.jdbc().sql("""
-                        select passphrase from saas.tenant_export
+                        select passphrase_enc from saas.tenant_export
                          where tenant_id = :t and id = :id and status = 'READY' and expires_at > now()""")
-                .param("t", tenant()).param("id", id).query(String.class).optional().orElse(null);
+                .param("t", tenant()).param("id", id).query((rs, n) -> rs.getBytes(1)).optional().orElse(null);
     }
 
     public void countDownload(UUID id) {

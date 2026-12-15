@@ -29,15 +29,20 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 import vn.yourhrm.saas.api.ExportAuditTrail;
 import vn.yourhrm.saas.internal.application.audit.PlatformAudit;
+import vn.yourhrm.saas.internal.application.identity.StepUp;
 import vn.yourhrm.saas.internal.domain.lifecycle.ArchiveCipher;
 import vn.yourhrm.saas.internal.domain.tenant.TenantLifecycle;
 import vn.yourhrm.saas.internal.infra.PlatformDb;
 import vn.yourhrm.saas.internal.infra.SaasDb;
+import vn.yourhrm.saas.internal.infra.lifecycle.ExportSecretCipher;
 import vn.yourhrm.saas.internal.infra.lifecycle.LifecycleStore;
 import vn.yourhrm.saas.internal.infra.lifecycle.LifecycleStore.DataTable;
 import vn.yourhrm.saas.internal.infra.lifecycle.LifecycleStore.ExportRow;
 import vn.yourhrm.saas.internal.infra.lifecycle.OffboardingStore;
 import vn.yourhrm.saas.internal.infra.lifecycle.OffboardingStore.OwnTenant;
+import vn.yourhrm.saas.internal.infra.support.SupportGrantStore;
+import vn.yourhrm.saas.internal.infra.support.SupportGrantStore.NewAccess;
+import vn.yourhrm.shared.common.id.Ids;
 import vn.yourhrm.shared.common.delivery.TenantNotices;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.storage.ObjectStorage;
@@ -59,7 +64,9 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
  * column comments, and the documents the rows point to, in the documented archive format
  * ({@link TenantExportWriter#FORMAT}).</li>
  * <li><b>Protection.</b> The archive is encrypted with a random passphrase (OpenSSL format, {@link ArchiveCipher});
- * the passphrase is shown to the owner on a separate call; the file is downloaded through a short-lived signed link
+ * the passphrase is stored only sealed with the tenant's key ({@link ExportSecretCipher}, D-dev2-03), is shown to the
+ * owner on a separate call after an MFA step-up ({@link StepUp}, acr >= 2) and to an operator only with a reason
+ * (operator access log + platform audit); the file is downloaded through a short-lived signed link
  * (5 minutes) during {@code export-link-days} (default 30, P8 step 2), then the export EXPIRES and its file and
  * passphrase are deleted.</li>
  * <li><b>Audit.</b> Every request, completion, link and passphrase reveal: Core's audit (tenant side, through
@@ -89,6 +96,9 @@ public class TenantExportService {
     private final ObjectProvider<ExportAuditTrail> auditTrail;
     private final ObjectProvider<TenantNotices> notices;
     private final PlatformAudit platformAudit;
+    private final ExportSecretCipher cipher;
+    private final StepUp stepUp;
+    private final SupportGrantStore accessLog;
     private final JsonMapper json;
     private final TransactionTemplate platformTx;
     private final TransactionTemplate saasTx;
@@ -98,7 +108,8 @@ public class TenantExportService {
 
     public TenantExportService(LifecycleStore store, OffboardingStore tenantStore, ObjectProvider<ObjectStorage> storage,
             ObjectProvider<ExportAuditTrail> auditTrail, ObjectProvider<TenantNotices> notices,
-            PlatformAudit platformAudit, JsonMapper json,
+            PlatformAudit platformAudit, ExportSecretCipher cipher, StepUp stepUp, SupportGrantStore accessLog,
+            JsonMapper json,
             @Qualifier(PlatformDb.TX) PlatformTransactionManager platformTm,
             @Qualifier(SaasDb.TX) PlatformTransactionManager saasTm,
             @Value("${yhrm.saas.lifecycle.export-owner-only:true}") boolean ownerOnly,
@@ -110,6 +121,9 @@ public class TenantExportService {
         this.auditTrail = auditTrail;
         this.notices = notices;
         this.platformAudit = platformAudit;
+        this.cipher = cipher;
+        this.stepUp = stepUp;
+        this.accessLog = accessLog;
         this.json = json;
         this.platformTx = new TransactionTemplate(platformTm);
         this.saasTx = new TransactionTemplate(saasTm);
@@ -156,9 +170,9 @@ public class TenantExportService {
         return link;
     }
 
-    /** The archive passphrase (owner only), audited. */
+    /** The archive passphrase (owner only, MFA step-up acr >= 2 within the step-up age), audited. */
     public Passphrase passphraseAsOwner(UUID exportId) {
-        record Found(ExportRow row, String passphrase) {
+        record Found(ExportRow row, byte[] sealed) {
         }
         Found f = saasTx.execute(st -> {
             requireOwner();
@@ -166,11 +180,13 @@ public class TenantExportService {
             requireReady(r);
             return new Found(r, tenantStore.passphrase(exportId));
         });
-        if (f.passphrase() == null) {
+        if (f.sealed() == null) {
             throw ApiException.conflict("export-not-ready", "The export has no passphrase (expired)");
         }
-        audit("PASSPHRASE_REVEALED", f.row(), Map.of());
-        return new Passphrase(exportId, f.passphrase(), ArchiveCipher.COMMAND);
+        String evidence = stepUp.require();
+        String passphrase = cipher.open(f.row().tenantId(), exportId, f.sealed());
+        audit("PASSPHRASE_REVEALED", f.row(), Map.of("stepUp", evidence));
+        return new Passphrase(exportId, passphrase, ArchiveCipher.COMMAND);
     }
 
     private void requireOwner() {
@@ -232,37 +248,64 @@ public class TenantExportService {
                 : store.allExports(status, limit == null ? 100 : Math.clamp(limit, 1, 500)));
     }
 
-    /** A signed link for the operator to hand to the owner (e.g. once sign-in is closed); platform-audited. */
-    public Link linkAsOperator(UUID tenantId, UUID exportId, String reason) {
-        if (reason == null || reason.isBlank()) {
-            throw ApiException.unprocessable("reason-required", "A reason is required");
-        }
+    /**
+     * A signed link for the operator to hand to the owner (e.g. once sign-in is closed): a reason, an EXPORT row in
+     * the tenant-visible operator access log and the platform audit.
+     */
+    public Link linkAsOperator(UUID tenantId, UUID exportId, String reason, String operatorName) {
+        String why = requireReason(reason);
         ExportRow row = platformTx.execute(st -> {
             ExportRow r = store.export(tenantId, exportId).orElseThrow(() -> ApiException.notFound("export", exportId));
             requireReady(r);
             store.countDownload(tenantId, exportId);
+            logOperatorAccess(tenantId, exportId, "EXPORT", why, operatorName, "LINK_ISSUED");
             platformAudit.record("TENANT_EXPORT_LINK_ISSUED", tenantId,
-                    Map.of("exportId", exportId.toString(), "reason", reason.strip()));
+                    Map.of("exportId", exportId.toString(), "reason", why));
             return r;
         });
         return link(row);
     }
 
-    public Passphrase passphraseAsOperator(UUID tenantId, UUID exportId, String reason) {
+    /**
+     * The passphrase for the operator to hand over out of band (D-dev2-05): a reason, an UNMASK row in the
+     * tenant-visible operator access log and the platform audit, in the same transaction as the read.
+     */
+    public Passphrase passphraseAsOperator(UUID tenantId, UUID exportId, String reason, String operatorName) {
+        String why = requireReason(reason);
+        byte[] sealed = platformTx.execute(st -> {
+            ExportRow r = store.export(tenantId, exportId).orElseThrow(() -> ApiException.notFound("export", exportId));
+            requireReady(r);
+            byte[] p = store.passphrase(tenantId, exportId);
+            if (p == null) {
+                throw ApiException.conflict("export-not-ready", "The export has no passphrase (expired)");
+            }
+            logOperatorAccess(tenantId, exportId, "UNMASK", why, operatorName, "PASSPHRASE_REVEALED");
+            platformAudit.record("TENANT_EXPORT_PASSPHRASE_REVEALED", tenantId,
+                    Map.of("exportId", exportId.toString(), "reason", why));
+            return p;
+        });
+        return new Passphrase(exportId, cipher.open(tenantId, exportId, sealed), ArchiveCipher.COMMAND);
+    }
+
+    private static String requireReason(String reason) {
         if (reason == null || reason.isBlank()) {
             throw ApiException.unprocessable("reason-required", "A reason is required");
         }
-        String p = platformTx.execute(st -> {
-            ExportRow r = store.export(tenantId, exportId).orElseThrow(() -> ApiException.notFound("export", exportId));
-            requireReady(r);
-            platformAudit.record("TENANT_EXPORT_PASSPHRASE_REVEALED", tenantId,
-                    Map.of("exportId", exportId.toString(), "reason", reason.strip()));
-            return store.passphrase(tenantId, exportId);
-        });
-        if (p == null) {
-            throw ApiException.conflict("export-not-ready", "The export has no passphrase (expired)");
+        return reason.strip();
+    }
+
+    /** One row of the tenant-visible operator access log (no support grant: the offboarding hand-over). */
+    private void logOperatorAccess(UUID tenantId, UUID exportId, String action, String reason, String operatorName,
+            String event) {
+        UUID operator = PlatformContext.operatorId();
+        if (operator == null) {
+            throw new IllegalStateException("A signed-in platform operator is required");
         }
-        return new Passphrase(exportId, p, ArchiveCipher.COMMAND);
+        String name = operatorName == null || operatorName.isBlank() ? operator.toString() : operatorName.strip();
+        accessLog.insertAccessAsPlatform(new NewAccess(tenantId, operator, name, "OFFBOARDING_HANDOVER", null,
+                Ids.newId(), null, reason, action, java.util.Set.of("saas"), "tenant_export", null,
+                json.writeValueAsString(Map.of("exportId", exportId.toString(), "event", event)), null,
+                Instant.now()));
     }
 
     private static void requireReady(ExportRow r) {
@@ -369,6 +412,7 @@ public class TenantExportService {
                 writer.finish(r.id(), t.slug(), Instant.now());
             }
             String passphrase = ArchiveCipher.newPassphrase();
+            byte[] sealed = cipher.seal(tenant, r.id(), passphrase);
             MessageDigest sha = TenantExportWriter.sha256();
             try (InputStream in = Files.newInputStream(zipFile);
                     OutputStream out = new DigestOutputStream(Files.newOutputStream(encFile), sha)) {
@@ -382,7 +426,7 @@ public class TenantExportService {
             Instant expires = Instant.now().plus(Duration.ofDays(linkDays));
             platformTx.executeWithoutResult(st -> {
                 store.exportReady(tenant, r.id(), TenantExportWriter.FORMAT, key, fileName, hash, size,
-                        w.tableCount(), w.totalRows(), w.documentCount(), passphrase, expires);
+                        w.tableCount(), w.totalRows(), w.documentCount(), sealed, expires);
                 Map<String, Object> d = new LinkedHashMap<>();
                 d.put("exportId", r.id().toString());
                 d.put("tables", w.tableCount());

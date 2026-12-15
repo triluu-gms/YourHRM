@@ -83,14 +83,17 @@ class PlatformDataLifecycleController {
     @PostMapping("/tenants/{tenantId}/exports/{exportId}/link")
     @RequiresPlatformRole(PLATFORM_OPS)
     public Link link(@PathVariable UUID tenantId, @PathVariable UUID exportId, @RequestBody Reason body) {
-        return OperatorCall.call(() -> exports.linkAsOperator(tenantId, exportId, body == null ? null : body.reason()));
+        String name = OperatorName.current();
+        return OperatorCall.call(() -> exports.linkAsOperator(tenantId, exportId, body == null ? null : body.reason(),
+                name));
     }
 
     @PostMapping("/tenants/{tenantId}/exports/{exportId}/passphrase")
     @RequiresPlatformRole(PLATFORM_OPS)
     public Passphrase passphrase(@PathVariable UUID tenantId, @PathVariable UUID exportId, @RequestBody Reason body) {
+        String name = OperatorName.current();
         return OperatorCall.call(() -> exports.passphraseAsOperator(tenantId, exportId,
-                body == null ? null : body.reason()));
+                body == null ? null : body.reason(), name));
     }
 
     // ------------------------------------------------------------------------------------ retention / holds

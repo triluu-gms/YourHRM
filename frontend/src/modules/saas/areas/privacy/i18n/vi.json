@@ -223,7 +223,8 @@
   },
   "accessType": {
     "SUPPORT_SESSION": "Phiên hỗ trợ",
-    "BREAK_GLASS": "Truy cập khẩn cấp"
+    "BREAK_GLASS": "Truy cập khẩn cấp",
+    "OFFBOARDING_HANDOVER": "Bàn giao dữ liệu khi chấm dứt"
   },
   "accessAction": {
     "SESSION_START": "Bắt đầu phiên",

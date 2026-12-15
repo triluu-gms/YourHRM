@@ -53,7 +53,7 @@ public class LifecycleStore {
     static final String EXPORT_COLS = """
             id, tenant_id, trigger_type, status, requested_by_user, requested_by_operator, reason, requested_at, due_at,
             started_at, completed_at, attempts, format_version, object_key, file_name, sha256, size_bytes, table_count,
-            row_count, document_count, expires_at, download_count, last_downloaded_at, error, passphrase is not null
+            row_count, document_count, expires_at, download_count, last_downloaded_at, error, passphrase_enc is not null
             """;
 
     static final String PURGE_COLS = """
@@ -214,17 +214,17 @@ public class LifecycleStore {
     }
 
     public void exportReady(UUID tenant, UUID id, String formatVersion, String objectKey, String fileName,
-            String sha256, long size, int tables, long rows, int documents, String passphrase, Instant expiresAt) {
+            String sha256, long size, int tables, long rows, int documents, byte[] passphraseEnc, Instant expiresAt) {
         db.jdbc().sql("""
                         update saas.tenant_export
                            set status = 'READY', completed_at = now(), format_version = :fv, object_key = :k,
                                file_name = :f, sha256 = :sha, size_bytes = :size, table_count = :tables,
-                               row_count = :rows, document_count = :docs, passphrase = :p, expires_at = :exp,
+                               row_count = :rows, document_count = :docs, passphrase_enc = :p, expires_at = :exp,
                                error = null, version = version + 1
                          where tenant_id = :t and id = :id""")
                 .param("fv", formatVersion).param("k", objectKey).param("f", fileName).param("sha", sha256)
                 .param("size", size).param("tables", tables).param("rows", rows).param("docs", documents)
-                .param("p", passphrase).param("exp", Timestamp.from(expiresAt)).param("t", tenant).param("id", id)
+                .param("p", passphraseEnc).param("exp", Timestamp.from(expiresAt)).param("t", tenant).param("id", id)
                 .update();
     }
 
@@ -239,17 +239,18 @@ public class LifecycleStore {
     /** READY exports past their link expiry: EXPIRED, passphrase cleared; returns (tenant, object key). */
     public List<String[]> expireExports() {
         return db.jdbc().sql("""
-                        update saas.tenant_export set status = 'EXPIRED', passphrase = null, version = version + 1
+                        update saas.tenant_export set status = 'EXPIRED', passphrase_enc = null, version = version + 1
                          where status = 'READY' and expires_at <= now()
                         returning tenant_id::text, object_key""")
                 .query((rs, n) -> new String[] {rs.getString(1), rs.getString(2)}).list();
     }
 
-    public String passphrase(UUID tenant, UUID id) {
+    /** The sealed passphrase of a READY export ({@link ExportSecretCipher}), or null. */
+    public byte[] passphrase(UUID tenant, UUID id) {
         return db.jdbc().sql("""
-                        select passphrase from saas.tenant_export
+                        select passphrase_enc from saas.tenant_export
                          where tenant_id = :t and id = :id and status = 'READY'""")
-                .param("t", tenant).param("id", id).query(String.class).optional().orElse(null);
+                .param("t", tenant).param("id", id).query((rs, n) -> rs.getBytes(1)).optional().orElse(null);
     }
 
     public void countDownload(UUID tenant, UUID id) {
@@ -263,8 +264,8 @@ public class LifecycleStore {
     public void closeExports(UUID tenant) {
         db.jdbc().sql("""
                         update saas.tenant_export set status = case when status = 'READY' then 'EXPIRED' else status end,
-                               passphrase = null, version = version + 1
-                         where tenant_id = :t and (passphrase is not null or status = 'READY')""")
+                               passphrase_enc = null, version = version + 1
+                         where tenant_id = :t and (passphrase_enc is not null or status = 'READY')""")
                 .param("t", tenant).update();
     }
 

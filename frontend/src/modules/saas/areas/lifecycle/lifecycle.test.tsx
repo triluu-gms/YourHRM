@@ -73,6 +73,20 @@ describe('OffboardingPage', () => {
     expect(await screen.findByText('correct-horse-battery')).toBeInTheDocument();
   });
 
+  it('asks for a fresh MFA sign-in before showing the passphrase', async () => {
+    server.use(
+      http.get(`${API}/saas/offboarding`, () => HttpResponse.json(overview(true))),
+      http.get(`${API}/saas/offboarding/exports/${EXP}/passphrase`, () =>
+        problem(403, 'step-up-required', 'The session is not MFA authenticated'),
+      ),
+    );
+    const user = userEvent.setup();
+    renderPage(<OffboardingPage />);
+    await user.click(await screen.findByRole('button', { name: 'Show passphrase' }));
+    expect(await screen.findByText('Sign in again')).toBeInTheDocument();
+    expect(screen.queryByTestId('export-passphrase')).not.toBeInTheDocument();
+  });
+
   it('requests a new export as the owner', async () => {
     let body: unknown;
     server.use(

@@ -7,6 +7,7 @@ import { formatDate, formatDateTime, formatNumber } from '@/shared/format';
 import { SaasPermissions as P } from '../../permissions';
 import type { ExportPassphrase, TenantExport } from './api';
 import { useExportLink, useExportPassphrase, useOffboarding, useRequestExport } from './queries';
+import { useStepUp } from '../privacy/components';
 import { LIFECYCLE_NS } from './i18n';
 
 export const EXPORT_COLOURS: Record<string, string> = {
@@ -20,7 +21,8 @@ export const EXPORT_COLOURS: Record<string, string> = {
 /**
  * Offboarding, tenant side (P8; BR-SAAS-018, NFR-SAAS-019): the tenant status and retention date, the full exports
  * with their status; the Tenant Owner requests a new export, downloads it through a short-lived signed link and reads
- * the passphrase on a separate call (both audited).
+ * the passphrase on a separate call (both audited). The passphrase needs a fresh MFA sign-in (403 `step-up-required`
+ * sends the owner through Keycloak and back, D-dev2-03).
  */
 export function OffboardingPage() {
   const { t } = useTranslation(LIFECYCLE_NS);
@@ -28,6 +30,7 @@ export function OffboardingPage() {
   const q = useOffboarding();
   const link = useExportLink();
   const secret = useExportPassphrase();
+  const stepUp = useStepUp();
   const [requesting, setRequesting] = useState(false);
   const [passphrase, setPassphrase] = useState<ExportPassphrase | null>(null);
   const o = q.data;
@@ -45,7 +48,7 @@ export function OffboardingPage() {
     try {
       setPassphrase(await secret.mutateAsync(e.id));
     } catch (err) {
-      feedback.failed(err);
+      if (!stepUp(err)) feedback.failed(err);
     }
   };
 

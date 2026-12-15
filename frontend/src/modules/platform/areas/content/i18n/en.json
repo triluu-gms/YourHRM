@@ -399,7 +399,8 @@
     "accessTypeValue": {
       "SUPPORT_SESSION": "Support session",
       "IMPERSONATION": "Impersonation",
-      "BREAK_GLASS": "Break-glass"
+      "BREAK_GLASS": "Break-glass",
+      "OFFBOARDING_HANDOVER": "Offboarding hand-over"
     },
     "objectType": "Object"
   },

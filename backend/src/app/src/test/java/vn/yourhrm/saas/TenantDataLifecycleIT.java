@@ -94,6 +94,12 @@ class TenantDataLifecycleIT extends IntegrationTest {
         return new World(tenant, owner, admin, doc, key);
     }
 
+    static org.springframework.test.web.servlet.request.RequestPostProcessor stepUp(TestUser user) {
+        return org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt()
+                .jwt(j -> j.subject(user.identityId().toString()).claim("tenant_id", user.tenantId().toString())
+                        .claim("acr", "2").claim("auth_time", java.time.Instant.now().getEpochSecond()));
+    }
+
     ResultActions op(String method, String path, UUID operator, String body) throws Exception {
         var req = "GET".equals(method) ? get(path) : post(path);
         return mvc.perform(req.with(asOperator(operator, PLATFORM_OPS, COMMERCIAL_ADMIN))
@@ -149,9 +155,43 @@ class TenantDataLifecycleIT extends IntegrationTest {
         mvc.perform(get("/api/v1/saas/offboarding/exports/" + exportId + "/link").with(as(w.owner())))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.url").isNotEmpty())
                 .andExpect(jsonPath("$.decryptCommand").value(org.hamcrest.Matchers.containsString("-pbkdf2")));
+        // D-dev2-03: the passphrase needs an MFA step-up, and is stored sealed only
+        mvc.perform(get("/api/v1/saas/offboarding/exports/" + exportId + "/passphrase").with(as(w.owner())))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("step-up-required"));
         String pass = json.readTree(mvc.perform(get("/api/v1/saas/offboarding/exports/" + exportId + "/passphrase")
-                        .with(as(w.owner()))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
-                .path("passphrase").asString();
+                        .with(stepUp(w.owner()))).andExpect(status().isOk()).andReturn().getResponse()
+                        .getContentAsString()).path("passphrase").asString();
+        assertThat(pass).hasSizeGreaterThan(20);
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from information_schema.columns
+                 where table_schema = 'saas' and table_name = 'tenant_export' and column_name = 'passphrase'""",
+                Integer.class)).isZero();
+        byte[] sealed = ADMIN.queryForObject("select passphrase_enc from saas.tenant_export where id = ?",
+                byte[].class, exportId);
+        assertThat(sealed).isNotNull();
+        assertThat(new String(sealed, StandardCharsets.ISO_8859_1)).doesNotContain(pass)
+                .doesNotContain(pass.replace("-", ""));
+        // no SQL over the row finds the clear value
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from saas.tenant_export t
+                 where t.id = ? and (position(convert_to(?, 'UTF8') in t.passphrase_enc) > 0
+                                     or row_to_json(t)::text like '%' || ? || '%')""", Integer.class,
+                exportId, pass, pass)).isZero();
+        // an operator sees it only with a reason, logged for the tenant and in the platform chain
+        op("POST", "/api/v1/platform/tenants/" + w.tenant() + "/exports/" + exportId + "/passphrase", ops1, "{}")
+                .andExpect(status().isUnprocessableEntity());
+        op("POST", "/api/v1/platform/tenants/" + w.tenant() + "/exports/" + exportId + "/passphrase", ops1,
+                "{\"reason\":\"Chủ tài khoản không còn đăng nhập được, ticket SUP-9\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.passphrase").value(pass));
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from saas.operator_access_log
+                 where tenant_id = ? and operator_id = ? and access_type = 'OFFBOARDING_HANDOVER' and action = 'UNMASK'
+                   and object_type = 'tenant_export' and reason like 'Chủ tài khoản%'""", Integer.class,
+                w.tenant(), ops1)).isEqualTo(1);
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from saas.platform_audit_event
+                 where tenant_id = ? and action = 'TENANT_EXPORT_PASSPHRASE_REVEALED'""", Integer.class,
+                w.tenant())).isEqualTo(1);
         String objectKey = ADMIN.queryForObject("select object_key from saas.tenant_export where id = ?", String.class,
                 exportId);
         Map<String, byte[]> files = unzip(ArchiveCipher.decrypt(storage.get(w.tenant(), objectKey), pass));
@@ -207,6 +247,15 @@ class TenantDataLifecycleIT extends IntegrationTest {
         // operator overview
         op("GET", "/api/v1/platform/tenants/" + w.tenant() + "/exports", ops1, null).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(exportId.toString()));
+        // the link window ends: EXPIRED, file deleted, sealed passphrase cleared
+        ADMIN.update("update saas.tenant_export set expires_at = now() - interval '1 minute' where id = ?", exportId);
+        assertThat(PlatformContext.call("test", exports::expire)).isGreaterThanOrEqualTo(1);
+        Map<String, Object> expired = ADMIN.queryForMap(
+                "select status, passphrase_enc is null as cleared from saas.tenant_export where id = ?", exportId);
+        assertThat(expired.get("status")).isEqualTo("EXPIRED");
+        assertThat(expired.get("cleared")).isEqualTo(true);
+        mvc.perform(get("/api/v1/saas/offboarding/exports/" + exportId + "/passphrase").with(stepUp(w.owner())))
+                .andExpect(status().isConflict());
     }
 
     @Test
@@ -246,6 +295,9 @@ class TenantDataLifecycleIT extends IntegrationTest {
         // not yet: in retention
         op("POST", "/api/v1/platform/tenants/" + w.tenant() + "/purge-runs", ops1, "{\"reason\":\"T-1\"}")
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("tenant-not-terminated"));
+        exports.drain(); // the automatic CONTRACT_END export is built: a sealed passphrase exists
+        assertThat(ADMIN.queryForObject("select count(*) from saas.tenant_export where tenant_id = ? "
+                + "and passphrase_enc is not null", Integer.class, w.tenant())).isEqualTo(1);
         op("POST", "/api/v1/platform/tenants/" + w.tenant() + "/state", ops1,
                 "{\"target\":\"TERMINATED\",\"reason\":\"Retention over\"}").andExpect(status().isOk());
         op("POST", "/api/v1/platform/tenants/" + w.tenant() + "/purge-runs", ops1, "{\"reason\":\"T-1\"}")
@@ -310,6 +362,8 @@ class TenantDataLifecycleIT extends IntegrationTest {
                 .isInstanceOf(IllegalStateException.class);
         Map<String, Object> t = ADMIN.queryForMap("select state, purged_at from saas.tenant where id = ?", w.tenant());
         assertThat(t.get("state")).isEqualTo("PURGED");
+        assertThat(ADMIN.queryForObject("select count(*) from saas.tenant_export where tenant_id = ? "
+                + "and passphrase_enc is not null", Integer.class, w.tenant())).isZero();
         assertThat(t.get("purged_at")).isNotNull();
         // the other tenant: every table, row for row
         assertThat(counts(other.tenant())).isEqualTo(otherBefore);
