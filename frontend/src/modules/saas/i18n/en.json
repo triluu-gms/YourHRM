@@ -40,6 +40,12 @@
         "group": "Account and privacy",
         "account": "Account and security",
         "privacy": "My privacy"
+      },
+      "lifecycle": {
+        "group": "Data lifecycle",
+        "offboarding": "Offboarding and data export",
+        "holds": "Legal holds",
+        "retentionRuns": "Retention job"
       }
     }
   }

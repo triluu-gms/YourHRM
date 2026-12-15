@@ -68,7 +68,8 @@
     "PAYROLL_RESULT": "Kết quả tính lương",
     "RAW_PUNCH": "Dữ liệu chấm công gốc",
     "CHECKIN_PHOTO": "Ảnh chấm công",
-    "CANDIDATE": "Ứng viên"
+    "CANDIDATE": "Ứng viên",
+    "PRIVACY_DSR_RECORD": "Yêu cầu của chủ thể dữ liệu đã đóng"
   },
   "subjectType": {
     "PERSON": "Nhân viên",

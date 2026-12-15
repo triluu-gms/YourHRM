@@ -40,6 +40,12 @@
         "group": "Tài khoản và quyền riêng tư",
         "account": "Tài khoản và bảo mật",
         "privacy": "Quyền riêng tư của tôi"
+      },
+      "lifecycle": {
+        "group": "Vòng đời dữ liệu",
+        "offboarding": "Offboarding và xuất dữ liệu",
+        "holds": "Lưu giữ pháp lý",
+        "retentionRuns": "Job lưu trữ"
       }
     }
   }
