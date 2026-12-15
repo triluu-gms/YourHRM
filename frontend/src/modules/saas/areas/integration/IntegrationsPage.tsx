@@ -9,6 +9,7 @@ import type { UUID } from '@/shared/api';
 import { SaasPermissions as P } from '../../permissions';
 import type { ConnectionView, Connector, ConnectorField, RunView } from './api';
 import {
+  useAssessTransfer,
   useConnections,
   useConnectors,
   useCreateConnection,
@@ -24,6 +25,13 @@ import { INTEGRATION_NS } from './i18n';
 
 const fieldLabel = (f: ConnectorField, lang: string) => (lang.startsWith('vi') ? f.labelVi : f.labelEn);
 const connectorName = (c: Connector | undefined, lang: string, fallback: string) => (c ? (lang.startsWith('vi') ? c.nameVi : c.nameEn) : fallback);
+
+/** D-dev4-15: the run was queued for the integration worker, or it ended (stub answers in tests / older servers). */
+function reportRun(run: RunView, t: (k: string, o?: Record<string, unknown>) => string, fb: ReturnType<typeof useFeedback>, ok: string) {
+  if (run.status === 'RUNNING') fb.done(t('hub.queued'));
+  else if (run.status === 'SUCCEEDED') fb.done(ok);
+  else fb.failed(new Error(run.error ?? t('hub.testFailed')));
+}
 
 /** Parses the JSON input of a manual run; null when it is not a JSON object. */
 export function parseInput(text: string): Record<string, unknown> | null {
@@ -60,6 +68,7 @@ function Connections() {
   const [creating, setCreating] = useState(false);
   const [credentialsOf, setCredentialsOf] = useState<ConnectionView | null>(null);
   const [runOf, setRunOf] = useState<ConnectionView | null>(null);
+  const [assessOf, setAssessOf] = useState<ConnectionView | null>(null);
   const update = useUpdateConnection();
   const remove = useDeleteConnection();
   const test = useTestConnection();
@@ -84,6 +93,11 @@ function Connections() {
               <Space>
                 {connectorName(byCode.get(r.connectorCode), i18n.language, r.connectorName)}
                 {r.stub ? <Tag>{t('hub.stub')}</Tag> : null}
+                {r.dataResidency === 'OUTSIDE_VN' ? (
+                  <Tag color={r.transferAssessmentRequired ? 'orange' : 'blue'} title={r.transferAssessmentRef ?? undefined}>
+                    {r.transferAssessmentRequired ? t('hub.assessmentRequired') : t('hub.assessed')}
+                  </Tag>
+                ) : null}
               </Space>
             ),
           },
@@ -112,13 +126,17 @@ function Connections() {
                   <Button size="small" onClick={() => setCredentialsOf(r)}>
                     {t('hub.setCredentials')}
                   </Button>
+                  {r.transferAssessmentRequired ? (
+                    <Button size="small" type="primary" ghost onClick={() => setAssessOf(r)}>
+                      {t('hub.recordAssessment')}
+                    </Button>
+                  ) : null}
                   <Button
                     size="small"
+                    disabled={!!r.transferAssessmentRequired}
                     onClick={async () => {
                       try {
-                        const run = await test.mutateAsync(r.id);
-                        if (run.status === 'SUCCEEDED') fb.done(t('hub.testOk'));
-                        else fb.failed(new Error(run.error ?? t('hub.testFailed')));
+                        reportRun(await test.mutateAsync(r.id), t, fb, t('hub.testOk'));
                       } catch (e) {
                         fb.failed(e);
                       }
@@ -131,6 +149,7 @@ function Connections() {
                   </Button>
                   <Button
                     size="small"
+                    disabled={r.status !== 'ACTIVE' && !!r.transferAssessmentRequired}
                     onClick={() => void update.mutateAsync({ id: r.id, body: { status: r.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE' } }).catch(fb.failed)}
                   >
                     {r.status === 'ACTIVE' ? t('hub.disable') : t('hub.enable')}
@@ -145,6 +164,7 @@ function Connections() {
       />
       {creating ? <CreateDrawer connectors={connectors.data ?? []} onClose={() => setCreating(false)} /> : null}
       {credentialsOf ? <CredentialsDrawer connection={credentialsOf} connector={byCode.get(credentialsOf.connectorCode)} onClose={() => setCredentialsOf(null)} /> : null}
+      {assessOf ? <AssessmentModal connection={assessOf} onClose={() => setAssessOf(null)} /> : null}
       {runOf ? <RunModal connection={runOf} connector={byCode.get(runOf.connectorCode)} onClose={() => setRunOf(null)} /> : null}
     </>
   );
@@ -189,6 +209,9 @@ function CreateDrawer({ connectors, onClose }: { connectors: Connector[]; onClos
         <Form.Item name="alertOnFailure" label={t('hub.alertOnFailure')} valuePropName="checked">
           <Switch />
         </Form.Item>
+        {connector?.dataResidency === 'OUTSIDE_VN' ? (
+          <Alert type="warning" showIcon style={{ marginBottom: 12 }} data-testid="outside-vn-warning" message={t('hub.outsideVnHelp')} />
+        ) : null}
         {connector?.stub ? <Alert type="info" showIcon message={t('hub.stubHelp')} /> : null}
       </Form>
     </FormDrawer>
@@ -251,8 +274,7 @@ function RunModal({ connection, connector, onClose }: { connection: ConnectionVi
       onOk={async () => {
         try {
           const r = await run.mutateAsync({ id: connection.id, operation: operation as string, input: parsed ?? {} });
-          if (r.status === 'SUCCEEDED') fb.done(t('hub.runOk', { ref: r.externalRef ?? '' }));
-          else fb.failed(new Error(r.error ?? t('hub.testFailed')));
+          reportRun(r, t, fb, t('hub.runOk', { ref: r.externalRef ?? '' }));
           onClose();
         } catch (e) {
           fb.failed(e);
@@ -265,6 +287,39 @@ function RunModal({ connection, connector, onClose }: { connection: ConnectionVi
         </Form.Item>
         <Form.Item label={t('hub.input')} validateStatus={parsed === null ? 'error' : undefined} help={parsed === null ? t('hub.inputInvalid') : t('hub.inputHelp')}>
           <Input.TextArea aria-label={t('hub.input')} rows={6} value={input} onChange={(e) => setInput(e.target.value)} style={{ fontFamily: 'monospace' }} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+/** D-dev4-15: the Tenant Admin records the cross-border transfer assessment of a connector hosted abroad. */
+function AssessmentModal({ connection, onClose }: { connection: ConnectionView; onClose: () => void }) {
+  const { t } = useTranslation(INTEGRATION_NS);
+  const [reference, setReference] = useState('');
+  const assess = useAssessTransfer();
+  const fb = useFeedback();
+  return (
+    <Modal
+      open
+      title={t('hub.assessmentTitle', { name: connection.name })}
+      onCancel={onClose}
+      okText={t('hub.recordAssessment')}
+      okButtonProps={{ disabled: !reference.trim(), loading: assess.isPending }}
+      onOk={async () => {
+        try {
+          await assess.mutateAsync({ id: connection.id, reference: reference.trim() });
+          fb.saved();
+          onClose();
+        } catch (e) {
+          fb.failed(e);
+        }
+      }}
+    >
+      <Alert type="warning" showIcon style={{ marginBottom: 16 }} message={t('hub.assessmentHelp')} />
+      <Form layout="vertical">
+        <Form.Item label={t('hub.assessmentReference')} required>
+          <Input aria-label={t('hub.assessmentReference')} maxLength={200} value={reference} onChange={(e) => setReference(e.target.value)} />
         </Form.Item>
       </Form>
     </Modal>
@@ -315,7 +370,7 @@ function Runs() {
                     size="small"
                     onClick={async () => {
                       try {
-                        await retry.mutateAsync(r.id);
+                        reportRun(await retry.mutateAsync(r.id), t, fb, t('hub.runOk', { ref: '' }));
                       } catch (e) {
                         fb.failed(e);
                       }

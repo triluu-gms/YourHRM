@@ -177,6 +177,9 @@ export interface Connector {
   configFields: ConnectorField[];
   credentialFields: ConnectorField[];
   operations: string[];
+  /** D-dev4-15: OUTSIDE_VN connections wait for the cross-border transfer assessment. */
+  dataResidency: 'VN' | 'OUTSIDE_VN';
+  egressHosts: string[];
 }
 
 /** `IntegrationHubService.ConnectionView`: never a credential value. */
@@ -196,6 +199,11 @@ export interface ConnectionView {
   lastRunAt?: ISOInstant | null;
   lastRunStatus?: 'SUCCEEDED' | 'FAILED' | null;
   createdAt: ISOInstant;
+  dataResidency?: 'VN' | 'OUTSIDE_VN' | null;
+  /** True while a connector hosted abroad has no recorded transfer assessment: it can be neither enabled nor run. */
+  transferAssessmentRequired?: boolean;
+  transferAssessedAt?: ISOInstant | null;
+  transferAssessmentRef?: string | null;
 }
 
 /** `IntegrationHubService.RunView` (request / response masked by the hub). */
@@ -254,9 +262,13 @@ export const integrationApi = {
   setCredentials: (id: UUID, values: Record<string, string>) =>
     http.put<ConnectionView>(`/saas/integrations/connections/${id}/credentials`, values),
   deleteConnection: (id: UUID) => http.delete<void>(`/saas/integrations/connections/${id}`),
+  assessTransfer: (id: UUID, reference: string) =>
+    http.put<ConnectionView>(`/saas/integrations/connections/${id}/transfer-assessment`, { reference }),
+  /** Test / run / retry answer the queued (RUNNING) run; the integration worker executes it. */
   testConnection: (id: UUID) => http.post<RunView>(`/saas/integrations/connections/${id}/test`),
   runConnection: (id: UUID, operation: string, input: Record<string, unknown>) =>
     http.post<RunView>(`/saas/integrations/connections/${id}/runs`, { operation, input }),
   runs: (connectionId?: UUID) => http.get<RunView[]>('/saas/integrations/runs', { params: { connectionId, limit: 200 } }),
   retryRun: (id: UUID) => http.post<RunView>(`/saas/integrations/runs/${id}/retry`, { input: {} }),
+  run: (id: UUID) => http.get<RunView>(`/saas/integrations/runs/${id}`),
 };

@@ -25,6 +25,21 @@ const misa: Connector = {
     { name: 'accessCode', labelVi: 'Mã truy cập', labelEn: 'Access code', required: true },
   ],
   operations: ['gl.push', 'ping'],
+  dataResidency: 'VN',
+  egressHosts: [],
+};
+const abroad: Connector = {
+  code: 'intl-esign',
+  category: 'E_SIGNATURE',
+  nameVi: 'Ký điện tử quốc tế',
+  nameEn: 'International e-signature',
+  vendor: 'International provider',
+  stub: true,
+  configFields: [],
+  credentialFields: [{ name: 'apiKey', labelVi: 'API key', labelEn: 'API key', required: true }],
+  operations: ['send_for_signature'],
+  dataResidency: 'OUTSIDE_VN',
+  egressHosts: [],
 };
 const conn: ConnectionView = {
   id: CONN,
@@ -120,7 +135,7 @@ describe('IntegrationsPage', () => {
     server.use(
       http.post(`${API}/saas/integrations/connections/${CONN}/runs`, async ({ request }) => {
         sent = await request.json();
-        return HttpResponse.json({ ...failed, status: 'SUCCEEDED', error: null, externalRef: 'STUB-1' });
+        return HttpResponse.json({ ...failed, status: 'RUNNING', error: null }, { status: 202 });
       }),
     );
     const user = userEvent.setup();
@@ -132,6 +147,52 @@ describe('IntegrationsPage', () => {
     await user.type(input, '{{"period":"2026-11"}');
     await user.click(within(modal).getByRole('button', { name: 'Run' }));
     await waitFor(() => expect(sent).toEqual({ operation: 'gl.push', input: { period: '2026-11' } }));
+    expect(await screen.findByText(/The run is queued/)).toBeInTheDocument();
+  });
+
+  it('keeps a connector hosted abroad disabled until the transfer assessment is recorded', async () => {
+    const intl: ConnectionView = {
+      ...conn,
+      id: '018f0000-0000-7000-8000-00000000e002',
+      connectorCode: 'intl-esign',
+      connectorName: 'International e-signature',
+      name: 'Intl sign',
+      status: 'DISABLED',
+      dataResidency: 'OUTSIDE_VN',
+      transferAssessmentRequired: true,
+    };
+    let sent: unknown = null;
+    server.use(
+      http.get(`${API}/saas/integrations/connectors`, () => HttpResponse.json([misa, abroad])),
+      http.get(`${API}/saas/integrations/connections`, () => HttpResponse.json([intl])),
+      http.put(`${API}/saas/integrations/connections/${intl.id}/transfer-assessment`, async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json({ ...intl, transferAssessmentRequired: false, transferAssessmentRef: 'TIA-1' });
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage(<IntegrationsPage />);
+    expect(await screen.findByText('Transfer assessment required')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Enable' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Test' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Record assessment' }));
+    const modal = await screen.findByRole('dialog');
+    const ok = within(modal).getByRole('button', { name: 'Record assessment' });
+    expect(ok).toBeDisabled();
+    await user.type(within(modal).getByLabelText('Reference of the assessment document'), ' TIA-1 ');
+    await user.click(ok);
+    await waitFor(() => expect(sent).toEqual({ reference: 'TIA-1' }));
+  });
+
+  it('warns when creating a connection to a connector hosted abroad', async () => {
+    server.use(http.get(`${API}/saas/integrations/connectors`, () => HttpResponse.json([misa, abroad])));
+    const user = userEvent.setup();
+    renderPage(<IntegrationsPage />);
+    await user.click(await screen.findByRole('button', { name: /New connection/ }));
+    const drawer = await screen.findByRole('dialog');
+    await user.click(within(drawer).getByLabelText('Connector'));
+    await user.click(await screen.findByText('International e-signature (International provider)'));
+    expect(await within(drawer).findByTestId('outside-vn-warning')).toBeInTheDocument();
   });
 
   it('retries a failed run from the run log', async () => {

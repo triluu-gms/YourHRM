@@ -24,17 +24,30 @@ public interface IntegrationConnector {
     record Field(String name, String labelVi, String labelEn, boolean required) {
     }
 
+    /** Where a connector sends data (D-dev4-15). */
+    String RESIDENCY_VN = "VN";
+    String RESIDENCY_OUTSIDE_VN = "OUTSIDE_VN";
+
     /**
-     * @param category ACCOUNTING, BANK, SOCIAL_INSURANCE, E_SIGNATURE, ...
-     * @param stub     a certified-connector stub: it never calls the vendor (Phase 2 ships stubs only)
+     * @param category      ACCOUNTING, BANK, SOCIAL_INSURANCE, E_SIGNATURE, ...
+     * @param stub          a certified-connector stub: it never calls the vendor (Phase 2 ships stubs only)
+     * @param dataResidency {@link #RESIDENCY_VN} or {@link #RESIDENCY_OUTSIDE_VN}: a connection of the latter is
+     *                      activated only after the cross-border transfer assessment is recorded (D-dev4-15)
+     * @param egressHosts   the only hosts the connector may call ({@code host} or {@code *.domain}); every call also
+     *                      passes the SSRF checks of D-dev4-08 ({@link Context#egress})
      */
     record Descriptor(String code, String category, String nameVi, String nameEn, String vendor, boolean stub,
-            List<Field> configFields, List<Field> credentialFields, List<String> operations) {
+            List<Field> configFields, List<Field> credentialFields, List<String> operations, String dataResidency,
+            List<String> egressHosts) {
     }
 
-    /** What a call sees: the connection's settings and its decrypted credentials (in memory only). */
+    /**
+     * What a call sees: the connection's settings, its decrypted credentials (in memory only) and the egress check
+     * every outbound URL must pass (allow-list of the descriptor + {@code OutboundUrlPolicy}; connect to the checked
+     * addresses only, as {@code HttpWebhookTransport} does).
+     */
     record Context(UUID tenantId, UUID connectionId, UUID legalEntityId, Map<String, Object> config,
-            Map<String, String> credentials) {
+            Map<String, String> credentials, ConnectorEgress egress) {
 
         @Override
         public String toString() {

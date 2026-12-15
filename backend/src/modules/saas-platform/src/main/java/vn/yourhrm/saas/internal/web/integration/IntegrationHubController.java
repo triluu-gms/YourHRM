@@ -23,7 +23,10 @@ import vn.yourhrm.saas.internal.application.integration.IntegrationHubService.Ne
 import vn.yourhrm.saas.internal.application.integration.IntegrationHubService.RunView;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
-/** Tenant Admin screens of the integration hub (BR-SAAS-068): connectors, connections, credentials, runs. */
+/**
+ * Tenant Admin screens of the integration hub (BR-SAAS-068): connectors, connections, credentials, runs. Test / run /
+ * retry answer 202 with the queued (RUNNING) run; {@code GET /runs/{id}} follows it (D-dev4-15).
+ */
 @RestController
 @RequestMapping("/api/v1/saas/integrations")
 class IntegrationHubController {
@@ -32,6 +35,9 @@ class IntegrationHubController {
     }
 
     record RetryRequest(Map<String, Object> input) {
+    }
+
+    record TransferAssessment(String reference) {
     }
 
     private final IntegrationHubService hub;
@@ -78,6 +84,13 @@ class IntegrationHubController {
         return hub.setCredentials(id, body);
     }
 
+    /** Records the cross-border transfer assessment of a connector hosted outside Vietnam (D-dev4-15). */
+    @PutMapping("/connections/{id}/transfer-assessment")
+    @RequiresPermission(SaasPermissions.INTEGRATION_UPDATE)
+    public ConnectionView transferAssessment(@PathVariable UUID id, @RequestBody TransferAssessment body) {
+        return hub.assessTransfer(id, body == null ? null : body.reference());
+    }
+
     @DeleteMapping("/connections/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @RequiresPermission(SaasPermissions.INTEGRATION_UPDATE)
@@ -86,12 +99,14 @@ class IntegrationHubController {
     }
 
     @PostMapping("/connections/{id}/test")
+    @ResponseStatus(HttpStatus.ACCEPTED)
     @RequiresPermission(SaasPermissions.INTEGRATION_UPDATE)
     public RunView test(@PathVariable UUID id) {
         return hub.test(id);
     }
 
     @PostMapping("/connections/{id}/runs")
+    @ResponseStatus(HttpStatus.ACCEPTED)
     @RequiresPermission(SaasPermissions.INTEGRATION_UPDATE)
     public RunView run(@PathVariable UUID id, @RequestBody RunRequest body) {
         return hub.run(id, body == null ? null : body.operation(), body == null ? null : body.input());
@@ -104,7 +119,14 @@ class IntegrationHubController {
         return hub.runs(connectionId, status, limit);
     }
 
+    @GetMapping("/runs/{runId}")
+    @RequiresPermission(SaasPermissions.INTEGRATION_VIEW)
+    public RunView runById(@PathVariable UUID runId) {
+        return hub.run(runId);
+    }
+
     @PostMapping("/runs/{runId}/retry")
+    @ResponseStatus(HttpStatus.ACCEPTED)
     @RequiresPermission(SaasPermissions.INTEGRATION_UPDATE)
     public RunView retry(@PathVariable UUID runId, @RequestBody(required = false) RetryRequest body) {
         return hub.retry(runId, body == null ? null : body.input());

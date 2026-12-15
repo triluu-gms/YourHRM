@@ -12,22 +12,43 @@ import com.jayway.jsonpath.JsonPath;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 import vn.yourhrm.saas.api.SaasPermissions;
+import vn.yourhrm.saas.internal.application.integration.IntegrationWorker;
 import vn.yourhrm.support.IntegrationTest;
 import vn.yourhrm.support.PeopleFixtures;
 import vn.yourhrm.support.TestFixtures.TestUser;
 
 /**
  * Integration hub (BR-SAAS-068): connections per tenant, credentials encrypted and never returned, masked execution
- * log, retry, failure alert to the Tenant Admins, tenant isolation.
+ * log, retry, failure alert to the Tenant Admins, tenant isolation; runs go through the integration worker and a
+ * connector hosted outside Vietnam waits for the transfer assessment (D-dev4-15).
  */
 class IntegrationHubIT extends IntegrationTest {
 
     static final PeopleFixtures PPL = new PeopleFixtures(ADMIN, FIX);
 
+    @Autowired
+    IntegrationWorker worker;
+
     record World(UUID tenant, TestUser admin) {
+    }
+
+    /** A test / run / retry answers 202 with the RUNNING run; the worker executes it; the run as it ended. */
+    ResultActions executed(TestUser user, ResultActions queued) throws Exception {
+        String body = queued.andExpect(status().isAccepted()).andExpect(jsonPath("$.status").value("RUNNING"))
+                .andReturn().getResponse().getContentAsString();
+        String runId = JsonPath.read(body, "$.id");
+        assertThat(ADMIN.queryForObject("select input_enc is not null and job_id is not null from saas.integration_run"
+                + " where id = ?::uuid", Boolean.class, runId)).isTrue();
+        worker.drain(10);
+        assertThat(ADMIN.queryForObject("select input_enc is null from saas.integration_run where id = ?::uuid",
+                Boolean.class, runId)).as("the queued input is erased").isTrue();
+        assertThat(ADMIN.queryForObject("select j.state from saas.job j join saas.integration_run r on r.job_id = j.id"
+                + " where r.id = ?::uuid", String.class, runId)).isEqualTo("SUCCEEDED");
+        return mvc.perform(get("/api/v1/saas/integrations/runs/" + runId).with(as(user))).andExpect(status().isOk());
     }
 
     World world(String slug) {
@@ -61,8 +82,8 @@ class IntegrationHubIT extends IntegrationTest {
                 "{\"config\":{\"companyCode\":\"CTY01\",\"accessCode\":\"x\"}}")
                 .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("unknown-config-field"));
         // without credentials the test fails
-        mvc.perform(post("/api/v1/saas/integrations/connections/" + id + "/test").with(as(a.admin())))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("FAILED"));
+        executed(a.admin(), mvc.perform(post("/api/v1/saas/integrations/connections/" + id + "/test")
+                .with(as(a.admin())))).andExpect(jsonPath("$.status").value("FAILED"));
 
         json(a.admin(), put("/api/v1/saas/integrations/connections/" + id + "/credentials"),
                 "{\"appId\":\"app-123\",\"accessCode\":\"TOP-SECRET-CODE\"}").andExpect(status().isOk())
@@ -77,13 +98,14 @@ class IntegrationHubIT extends IntegrationTest {
         json(a.admin(), put("/api/v1/saas/integrations/connections/" + id + "/credentials"), "{\"pin\":\"1\"}")
                 .andExpect(status().isUnprocessableContent());
 
-        mvc.perform(post("/api/v1/saas/integrations/connections/" + id + "/test").with(as(a.admin())))
-                .andExpect(jsonPath("$.status").value("SUCCEEDED"));
+        executed(a.admin(), mvc.perform(post("/api/v1/saas/integrations/connections/" + id + "/test")
+                .with(as(a.admin())))).andExpect(jsonPath("$.status").value("SUCCEEDED"));
         // a run: the log masks personal data (name, national id, long digit runs) but keeps amounts
-        json(a.admin(), post("/api/v1/saas/integrations/connections/" + id + "/runs"),
+        executed(a.admin(), json(a.admin(), post("/api/v1/saas/integrations/connections/" + id + "/runs"),
                 "{\"operation\":\"push_gl_journal\",\"input\":{\"period\":\"2027-01\",\"items\":[{\"account\":\"334\","
-                        + "\"amount\":15000000,\"employeeName\":\"Nguyễn Văn A\",\"note\":\"CCCD 001095000777\"}]}}")
-                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SUCCEEDED"))
+                        + "\"amount\":15000000,\"employeeName\":\"Nguyễn Văn A\",\"note\":\"CCCD 001095000777\"}]}}"))
+                .andExpect(jsonPath("$.status").value("SUCCEEDED"))
+                .andExpect(jsonPath("$.response.items").value(1))
                 .andExpect(jsonPath("$.externalRef").isNotEmpty())
                 .andExpect(jsonPath("$.request.items[0].amount").value(15000000))
                 .andExpect(jsonPath("$.request.items[0].employeeName").value("***"))
@@ -114,8 +136,8 @@ class IntegrationHubIT extends IntegrationTest {
                 .andReturn().getResponse().getContentAsString(), "$.id");
         json(w.admin(), put("/api/v1/saas/integrations/connections/" + id + "/credentials"),
                 "{\"username\":\"u\",\"password\":\"p\"}").andExpect(status().isOk());
-        String failed = json(w.admin(), post("/api/v1/saas/integrations/connections/" + id + "/runs"),
-                "{\"operation\":\"submit_declaration\",\"input\":{\"simulate\":\"FAIL\"}}")
+        String failed = executed(w.admin(), json(w.admin(), post("/api/v1/saas/integrations/connections/" + id
+                + "/runs"), "{\"operation\":\"submit_declaration\",\"input\":{\"simulate\":\"FAIL\"}}"))
                 .andExpect(jsonPath("$.status").value("FAILED")).andExpect(jsonPath("$.error").isNotEmpty())
                 .andReturn().getResponse().getContentAsString();
         String runId = JsonPath.read(failed, "$.id");
@@ -123,8 +145,8 @@ class IntegrationHubIT extends IntegrationTest {
                 + "'saas.IntegrationRunFailed' and recipient_user_id = ?", Integer.class, w.tenant(),
                 w.admin().userId())).isEqualTo(1);
 
-        json(w.admin(), post("/api/v1/saas/integrations/runs/" + runId + "/retry"), "{\"input\":{}}")
-                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SUCCEEDED"))
+        executed(w.admin(), json(w.admin(), post("/api/v1/saas/integrations/runs/" + runId + "/retry"),
+                "{\"input\":{}}")).andExpect(jsonPath("$.status").value("SUCCEEDED"))
                 .andExpect(jsonPath("$.attempt").value(2)).andExpect(jsonPath("$.retryOf").value(runId));
         json(w.admin(), post("/api/v1/saas/integrations/runs/" + runId + "/retry"), "{}")
                 .andExpect(status().isConflict());
@@ -143,5 +165,53 @@ class IntegrationHubIT extends IntegrationTest {
         TestUser viewer = PPL.userWith(w.tenant(), "TENANT", List.of(), SaasPermissions.INTEGRATION_VIEW);
         json(viewer, post("/api/v1/saas/integrations/connections"), "{\"connectorCode\":\"esign\",\"name\":\"x\"}")
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aConnectorHostedAbroadWaitsForTheTransferAssessment() throws Exception {
+        World w = world("hub-abroad");
+        mvc.perform(get("/api/v1/saas/integrations/connectors").with(as(w.admin())))
+                .andExpect(jsonPath("$[?(@.code == 'intl-esign')].dataResidency").value("OUTSIDE_VN"))
+                .andExpect(jsonPath("$[?(@.code == 'misa-amis')].dataResidency").value("VN"));
+        String id = JsonPath.read(json(w.admin(), post("/api/v1/saas/integrations/connections"),
+                "{\"connectorCode\":\"intl-esign\",\"name\":\"Intl\"}").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("DISABLED"))
+                .andExpect(jsonPath("$.transferAssessmentRequired").value(true))
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        json(w.admin(), put("/api/v1/saas/integrations/connections/" + id + "/credentials"), "{\"apiKey\":\"k\"}")
+                .andExpect(status().isOk());
+        json(w.admin(), put("/api/v1/saas/integrations/connections/" + id), "{\"status\":\"ACTIVE\"}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("transfer-assessment-required"));
+        mvc.perform(post("/api/v1/saas/integrations/connections/" + id + "/test").with(as(w.admin())))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("transfer-assessment-required"));
+        json(w.admin(), put("/api/v1/saas/integrations/connections/" + id + "/transfer-assessment"),
+                "{\"reference\":\" \"}").andExpect(status().isUnprocessableContent());
+
+        json(w.admin(), put("/api/v1/saas/integrations/connections/" + id + "/transfer-assessment"),
+                "{\"reference\":\"TIA-2027-001\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.transferAssessmentRequired").value(false))
+                .andExpect(jsonPath("$.transferAssessmentRef").value("TIA-2027-001"))
+                .andExpect(jsonPath("$.status").value("DISABLED"));
+        json(w.admin(), put("/api/v1/saas/integrations/connections/" + id), "{\"status\":\"ACTIVE\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ACTIVE"));
+        executed(w.admin(), json(w.admin(), post("/api/v1/saas/integrations/connections/" + id + "/runs"),
+                "{\"operation\":\"send_for_signature\",\"input\":{}}")).andExpect(jsonPath("$.status").value("SUCCEEDED"));
+
+        // a connector of Vietnam needs no assessment
+        String vn = JsonPath.read(json(w.admin(), post("/api/v1/saas/integrations/connections"),
+                "{\"connectorCode\":\"esign\",\"name\":\"VN\"}").andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        json(w.admin(), put("/api/v1/saas/integrations/connections/" + vn + "/transfer-assessment"),
+                "{\"reference\":\"x\"}").andExpect(status().isUnprocessableContent());
+        // a run queued before the connection is disabled fails in the worker
+        json(w.admin(), put("/api/v1/saas/integrations/connections/" + vn + "/credentials"), "{\"apiKey\":\"k\"}");
+        String queued = json(w.admin(), post("/api/v1/saas/integrations/connections/" + vn + "/runs"),
+                "{\"operation\":\"send_for_signature\"}").andExpect(status().isAccepted())
+                .andReturn().getResponse().getContentAsString();
+        json(w.admin(), put("/api/v1/saas/integrations/connections/" + vn), "{\"status\":\"DISABLED\"}");
+        worker.drain(10);
+        mvc.perform(get("/api/v1/saas/integrations/runs/" + JsonPath.read(queued, "$.id")).with(as(w.admin())))
+                .andExpect(jsonPath("$.status").value("FAILED"))
+                .andExpect(jsonPath("$.error").value("The connection is disabled"));
     }
 }

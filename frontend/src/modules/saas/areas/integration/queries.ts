@@ -63,7 +63,12 @@ export const useReplayDelivery = () => useWebhookMutation((id: UUID) => integrat
 export const useConnectors = () => useQuery({ queryKey: integrationKeys.connectors, queryFn: integrationApi.connectors, staleTime: LONG });
 export const useConnections = () => useQuery({ queryKey: integrationKeys.connections, queryFn: integrationApi.connections });
 export const useRuns = (connectionId?: UUID) =>
-  useQuery({ queryKey: integrationKeys.runs(connectionId), queryFn: () => integrationApi.runs(connectionId) });
+  useQuery({
+    queryKey: integrationKeys.runs(connectionId),
+    queryFn: () => integrationApi.runs(connectionId),
+    // runs are executed by the integration worker: follow the queued ones until they end
+    refetchInterval: (q) => (q.state.data?.some((r) => r.status === 'RUNNING') ? 3000 : false),
+  });
 
 function useHubMutation<V, R>(fn: (v: V) => Promise<R>) {
   const qc = useQueryClient();
@@ -75,6 +80,8 @@ export const useUpdateConnection = () =>
   useHubMutation((v: { id: UUID; body: ConnectionRequest }) => integrationApi.updateConnection(v.id, v.body));
 export const useSetCredentials = () =>
   useHubMutation((v: { id: UUID; values: Record<string, string> }) => integrationApi.setCredentials(v.id, v.values));
+export const useAssessTransfer = () =>
+  useHubMutation((v: { id: UUID; reference: string }) => integrationApi.assessTransfer(v.id, v.reference));
 export const useDeleteConnection = () => useHubMutation((id: UUID) => integrationApi.deleteConnection(id));
 export const useTestConnection = () => useHubMutation((id: UUID) => integrationApi.testConnection(id));
 export const useRunConnection = () =>

@@ -194,6 +194,14 @@
     "retry": "Retry",
     "maskedHelp": "Personal data and amounts are masked in the log.",
     "request": "Request",
-    "response": "Response"
+    "response": "Response",
+    "queued": "The run is queued; the integration worker executes it. Follow it in the run log.",
+    "assessmentRequired": "Transfer assessment required",
+    "assessed": "Transfer assessed",
+    "recordAssessment": "Record assessment",
+    "assessmentTitle": "Cross-border transfer assessment of {name}",
+    "assessmentReference": "Reference of the assessment document",
+    "assessmentHelp": "This connector sends data outside Vietnam. Record the transfer impact assessment approved for it; the connection can then be enabled and run.",
+    "outsideVnHelp": "This connector is hosted outside Vietnam: the connection starts disabled and can be enabled only after the cross-border transfer assessment is recorded."
   }
 }

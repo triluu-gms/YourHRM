@@ -11,8 +11,8 @@
 | BR-SAAS-056 API key / OAuth client credentials | DONE | `saas.api_client`, `api_access_token` (migration `saas/V202701021000`, row audit `core/V202701021005`); `ApiClientService` (tạo, sửa, xoay vòng có ân hạn 24h / ngay, thu hồi có lý do, hết hạn), `/api/v1/saas/api-clients/*`; token `POST /api/public/oauth/token`; chuỗi security riêng `PublicApiSecurityConfiguration` (opaque bearer, không JWT người dùng); FE `/saas/api-clients` (`ApiClientsPage`, `apiClients.test.tsx`); `PublicApiIT` | Theo D-dev4-01 đã chuyển sang Keycloak (xem dòng quyết định); cần quyền `manage-clients` cho service account `yhrm-backend-admin` trên Keycloak đang chạy (đã thêm vào `realm-yourhrm.json`, chưa áp được lên stack dev vì không có quyền) và chạy `KeycloakLiveTest.apiClientsAreKeycloakConfidentialClients` |
 | BR-SAAS-055 Public REST API `/api/public/v1` | DONE | SPI `saas.api.PublicDataProvider`; facade `CorePublicData` (org-units, positions), `PeoplePublicData` (employees, assignments, contracts), `AttendancePublicData` (daily-timesheets, leave-requests, leave-balances), `PayrollPublicData` (payroll-results của kỳ đã duyệt); `PublicApiService` (scope, entitlement, giới hạn pháp nhân, phân trang cursor, che PII/lương); OpenAPI 3 `/api/public/v1/openapi.json`; lỗi RFC 9457; `PublicApiIT` (cô lập tenant, scope, che dữ liệu, cursor) | Idempotency key áp cho endpoint ghi duy nhất (`POST /webhooks`) dùng header chuẩn `Idempotency-Key` (D-dev4-14 đã chốt); ứng viên ghi "chưa hỗ trợ" trong OpenAPI `x-not-supported` (D-dev4-13) |
 | BR-SAAS-057 Giới hạn tần suất API | DONE | `ApiRateLimiter`: theo client/phút, tenant/phút (quota `quota.api_requests_per_minute`), client/ngày (`saas.api_usage`); 429 + `Retry-After`, `X-RateLimit-*`; đếm usage theo client ; cửa sổ phút dùng chung qua Valkey (`MinuteCounter` → `ValkeyMinuteCounter`, script INCR+EXPIRE nguyên tử, `ValkeyMinuteCounterIT` với Valkey thật), mất Valkey thì đếm theo instance và cảnh báo | Số theo gói chờ PO (D-dev4-04); dùng script Valkey tự viết thay vì Bucket4j (không thêm thư viện, cùng client RESP của cache bus) |
-| BR-SAAS-058 Webhook | DONE | migration `saas/V202701021100` (`webhook_subscription`, `webhook_delivery`, `webhook_attempt`), row audit `core/V202701021105`; consumer bus `saas.Webhooks` (`WebhookConsumer`, ánh xạ `WebhookEvents`), `WebhookWorker` (queue `webhook`, HMAC-SHA256 `X-YourHRM-Signature`, backoff 1m→6h, 12 lần rồi DEAD), khóa ký mã hóa phong bì qua keyring (`SecretEnvelope`/`DataKeys`), chặn SSRF `OutboundUrlPolicy`; `/api/v1/saas/webhooks/*` (đăng ký, tạm dừng, xoay khóa, gửi thử, nhật ký, dead-letter, phát lại); API công khai `GET/POST/DELETE /api/public/v1/webhooks` (scope `webhooks:*`, idempotency key); FE `/saas/webhooks` (`WebhooksPage`, `webhooks.test.tsx`); `WebhookIT`, `OutboundUrlPolicyTest`, `WebhookEventsTest` | `applicant.hired` (chưa có Recruitment) |
-| BR-SAAS-068 Integration hub | PARTIAL | migration `saas/V202701021200` (`integration_connection`, `integration_run`), row audit `core/V202701021205`; SPI `IntegrationConnector` (descriptor, trường cấu hình/xác thực, thao tác); connector mô phỏng `misa-amis`, `bank-h2h`, `vss-ivan`, `esign` (`StubConnectors`, không gửi dữ liệu ra ngoài); thông tin xác thực mã hóa phong bì qua keyring (`SecretEnvelope`), không bao giờ trả về, xóa khi xóa kết nối; nhật ký chạy che PII/số tiền (`PayloadMasker`); kiểm tra, chạy thủ công, chạy lại 1 lần, cảnh báo `saas.IntegrationRunFailed` (1 lần/kết nối/ngày) qua `TenantNotices`; `/api/v1/saas/integrations/*`; webhook DEAD cũng cảnh báo `saas.WebhookDeliveryDead`; FE `/saas/integrations` (`IntegrationsPage`, `integrations.test.tsx`); `IntegrationHubIT`, `PayloadMaskerTest` | Connector thật (MISA, ngân hàng H2H, I-VAN, CA ký số) cần hợp đồng/sandbox nhà cung cấp (D-dev4-15); phân hệ chưa gọi hub (trigger MODULE/SCHEDULE chưa dùng) |
+| BR-SAAS-058 Webhook | DONE | migration `saas/V202701021100` (`webhook_subscription`, `webhook_delivery`, `webhook_attempt`), row audit `core/V202701021105`; consumer bus `saas.Webhooks` (`WebhookConsumer`, ánh xạ `WebhookEvents`), `WebhookWorker` (queue `webhook`, HMAC-SHA256 `X-YourHRM-Signature`, backoff 1m→6h, 13 lần (lần đầu + 12 lần thử lại, ≥ 24h) rồi DEAD), khóa ký mã hóa phong bì qua keyring (`SecretEnvelope`/`DataKeys`), chặn SSRF `OutboundUrlPolicy`; `/api/v1/saas/webhooks/*` (đăng ký, tạm dừng, xoay khóa, gửi thử, nhật ký, dead-letter, phát lại); API công khai `GET/POST/DELETE /api/public/v1/webhooks` (scope `webhooks:*`, idempotency key); FE `/saas/webhooks` (`WebhooksPage`, `webhooks.test.tsx`); `WebhookIT`, `OutboundUrlPolicyTest`, `WebhookEventsTest` | `applicant.hired` (chưa có Recruitment) |
+| BR-SAAS-068 Integration hub | DONE (connector mô phỏng) | migration `saas/V202701021200` (`integration_connection`, `integration_run`), row audit `core/V202701021205`; SPI `IntegrationConnector` (descriptor, trường cấu hình/xác thực, thao tác); connector mô phỏng `misa-amis`, `bank-h2h`, `vss-ivan`, `esign` (`StubConnectors`, không gửi dữ liệu ra ngoài); thông tin xác thực mã hóa phong bì qua keyring (`SecretEnvelope`), không bao giờ trả về, xóa khi xóa kết nối; nhật ký chạy che PII/số tiền (`PayloadMasker`); kiểm tra, chạy thủ công, chạy lại 1 lần, cảnh báo `saas.IntegrationRunFailed` (1 lần/kết nối/ngày) qua `TenantNotices`; `/api/v1/saas/integrations/*`; webhook DEAD cũng cảnh báo `saas.WebhookDeliveryDead`; FE `/saas/integrations` (`IntegrationsPage`, `integrations.test.tsx`); `IntegrationHubIT`, `PayloadMaskerTest`; D-dev4-15: chạy qua worker tích hợp (`IntegrationWorker`, queue `integration`, job `integration.Run` trỏ `run_id`; test/run/retry trả 202 kèm run RUNNING, `GET /runs/{id}`; input mã hóa phong bì trên run `input_enc`, xóa khi kết thúc), allow-list egress theo connector (`Descriptor.egressHosts` + `ConnectorEgress` = allow-list + `OutboundUrlPolicy`, kết nối đúng IP đã kiểm), `Descriptor.dataResidency` (VN/OUTSIDE_VN): connector ngoài VN tạo ở trạng thái DISABLED, bật/chạy/kiểm tra trả 409 `transfer-assessment-required` tới khi ghi nhận đánh giá (`PUT /connections/{id}/transfer-assessment`, cột `transfer_assessed_*`, migration `saas/V202701021400`); stub `intl-esign` minh họa; `ConnectorEgressTest`, `IntegrationHubIT` 3 test; FE nhãn/nút ghi nhận đánh giá, cảnh báo khi tạo, thông báo "đã vào hàng đợi", tự làm mới run RUNNING | Connector thật chờ hợp đồng/sandbox và thứ tự do PO chốt (D-dev4-15); phân hệ chưa gọi hub (trigger MODULE/SCHEDULE chưa dùng) |
 | BR-SAAS-066 (P2) SMS brandname, Zalo OA/ZNS, push | OPEN | | |
 | BR-SAAS-049 Công cụ thiết kế báo cáo | OPEN | | |
 | BR-SAAS-050 Dashboard theo vai trò | OPEN | | |
@@ -21,9 +21,8 @@
 ## Việc tiếp theo
 
 1. Ops: cấp `manage-clients` cho `service-account-yhrm-backend-admin` trên Keycloak dev (hoặc chạy lại `configure-sp8.mjs`), rồi chạy `KeycloakLiveTest`.
-3. BR-SAAS-066 SMS/Zalo/push theo D-dev4-09/10/11.
-4. BR-SAAS-049/050/051 nếu còn thời gian.
-3. BR-SAAS-057: chuyển cửa sổ đếm phút sang Valkey.
+2. BR-SAAS-066 SMS/Zalo/push theo D-dev4-09/10/11 (cổng gửi SMS đơn giản cho OTP đăng ký của Dev1, D-dev1-15).
+3. BR-SAAS-049/050/051 nếu còn thời gian.
 
 ## Quyết định PM/BA đã nhận (2026-12-16)
 
@@ -46,6 +45,25 @@ Nguồn: `2026-12-15-saas-phase2-decisions-pm.md`, `2026-12-15-saas-phase2-decis
 | D-dev4-13 | CHỐT để sau | XONG: `WebhookEvents.NOT_YET_SUPPORTED`, OpenAPI `x-not-supported` |
 | D-dev4-14 | CHỐT (b) header | XONG: `IdempotencyKeyResolver` + miễn trừ ArchUnit có trích nguồn; bỏ tham số query; test khóa trùng ở hai tenant |
 
+### Vòng 2 (PM, 2026-12-16)
+
+| ID | Kết quả | Trạng thái thực hiện |
+|---|---|---|
+| D-dev4-15 | CHỐT (a): chỉ connector mô phỏng tới khi có hợp đồng/sandbox; chạy trong worker tích hợp qua job; allow-list egress theo connector + kiểm SSRF D-dev4-08; trường `dataResidency`; chặn kích hoạt connector gửi ra ngoài VN tới khi có cờ "đã đánh giá chuyển dữ liệu"; thứ tự connector thật CHỜ PO | XONG: `IntegrationWorker` (queue `integration`), `ConnectorEgress`, `Descriptor.dataResidency`/`egressHosts`, cột `transfer_assessed_*` + `PUT /connections/{id}/transfer-assessment`, kết nối ngoài VN tạo DISABLED, 409 `transfer-assessment-required` khi bật/chạy/kiểm tra; run đã xếp hàng mà kết nối bị tắt thì worker đánh FAILED. Thứ tự connector thật: CHỜ PO |
+| D-dev3-13 | Không tạo `@BlockedDuringImpersonation` (Dev3 sở hữu trong `shared.auth`) | Tuân thủ: chưa tạo annotation; danh sách handler cần gắn ở mục "Gắn @BlockedDuringImpersonation khi rebase" |
+| D-dev1-15 | Dev1 gửi OTP đăng ký qua kênh SMS của Dev4 (mẫu TRANSACTIONAL) | Sẽ làm cùng BR-066: cổng gửi SMS đơn giản (một số điện thoại, mã mẫu TRANSACTIONAL, tham số), OTP được miễn khung giờ gửi |
+
+## Gắn @BlockedDuringImpersonation khi rebase
+
+Annotation do Dev3 tạo trong `shared.auth` (D-dev3-13). Khi rebase lên nhánh có annotation, gắn vào các handler ghi sau (đều đổi bí mật hoặc đường dữ liệu ra ngoài):
+
+| Controller | Handler |
+|---|---|
+| `ApiClientController` | `create` (POST `/api/v1/saas/api-clients`), `update` (PUT `/{id}`), `rotate` (POST `/{id}/rotate`), `revoke` (POST `/{id}/revoke`) |
+| `WebhookController` | `create`, `update`, `rotateSecret`, `delete`, `test`, `replay` (`/api/v1/saas/webhooks/*`) |
+| `PublicApiController` | POST/DELETE webhook công khai (`/api/public/v1/webhooks`) — chỉ khi chuỗi public cũng áp dụng mạo danh (client máy không mạo danh được, có thể bỏ qua) |
+| `IntegrationHubController` | `create`, `update`, `credentials`, `transferAssessment`, `delete`, `test`, `run`, `retry` (`/api/v1/saas/integrations/*`) |
+
 ## Cần PM/BA chốt
 
 | ID | BR | Câu hỏi | Các phương án | Đề xuất + lý do | Đang tạm làm | Người chốt |
@@ -64,7 +82,7 @@ Nguồn: `2026-12-15-saas-phase2-decisions-pm.md`, `2026-12-15-saas-phase2-decis
 | D-dev4-12 | 049/050 | Nguồn dữ liệu của công cụ thiết kế báo cáo / dashboard | (a) reporting store (Dev2, BR-047); (b) OLTP qua `ReportProvider` (danh mục báo cáo hiện có, đã áp phạm vi + che dữ liệu) | (b) cho tới khi reporting store sẵn sàng, tổng hợp trong bộ nhớ có giới hạn dòng; đổi nguồn qua interface `DatasetSource` | (b) | PM |
 | D-dev4-14 | 055 | Idempotency key gửi qua header `Idempotency-Key` (chuẩn IETF draft) hay tham số? ArchUnit `tenantIsNeverReadFromRequestHeaders` (ADR-0003) cấm code đọc header | (a) query `idempotencyKey`; (b) thêm lớp `IdempotencyKeyResolver` vào danh sách miễn trừ của rule (như `ClientInfoResolver`) và dùng header chuẩn | (b) về lâu dài (chuẩn ngành, khóa không phải định danh tenant); chưa sửa test vì quy tắc "không sửa test để cho qua" | (a) | Architect + PM |
 | D-dev4-13 | 055 | Ứng viên (Recruitment) trong Public API | làm ngay; để sau | Để sau: module Recruitment chưa có code | để sau | PM |
-| D-dev4-15 | 068 | Connector thật nào làm trước và chạy ở đâu? | (a) chỉ connector mô phỏng tới khi có hợp đồng/sandbox nhà cung cấp; (b) làm ngay connector MISA AMIS thật | (a): connector thật cần tài khoản sandbox, chứng thư và đánh giá chuyển dữ liệu; khung SPI đã sẵn, thêm connector = một bean `IntegrationConnector` | (a) | PM |
+| D-dev4-15 | 068 | Connector thật nào làm trước và chạy ở đâu? | (a) chỉ connector mô phỏng tới khi có hợp đồng/sandbox nhà cung cấp; (b) làm ngay connector MISA AMIS thật | (a): connector thật cần tài khoản sandbox, chứng thư và đánh giá chuyển dữ liệu; khung SPI đã sẵn, thêm connector = một bean `IntegrationConnector` | ĐÃ CHỐT (a) vòng 2, xem trên; còn chờ PO thứ tự connector thật | PM |
 
 ## Lỗi phát hiện thêm
 

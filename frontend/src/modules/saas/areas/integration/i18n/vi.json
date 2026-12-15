@@ -194,6 +194,14 @@
     "retry": "Chạy lại",
     "maskedHelp": "Dữ liệu cá nhân và số tiền được che trong nhật ký.",
     "request": "Yêu cầu",
-    "response": "Phản hồi"
+    "response": "Phản hồi",
+    "queued": "Lượt chạy đã vào hàng đợi; tiến trình tích hợp sẽ thực hiện. Theo dõi trong nhật ký chạy.",
+    "assessmentRequired": "Cần đánh giá chuyển dữ liệu ra nước ngoài",
+    "assessed": "Đã đánh giá chuyển dữ liệu",
+    "recordAssessment": "Ghi nhận đánh giá",
+    "assessmentTitle": "Đánh giá chuyển dữ liệu ra nước ngoài của {name}",
+    "assessmentReference": "Số hiệu hồ sơ đánh giá",
+    "assessmentHelp": "Kết nối này gửi dữ liệu ra ngoài Việt Nam. Ghi nhận hồ sơ đánh giá tác động chuyển dữ liệu đã được duyệt; sau đó mới bật và chạy được kết nối.",
+    "outsideVnHelp": "Kết nối này đặt máy chủ ngoài Việt Nam: kết nối được tạo ở trạng thái tắt và chỉ bật được sau khi ghi nhận đánh giá chuyển dữ liệu ra nước ngoài."
   }
 }

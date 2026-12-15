@@ -26,7 +26,7 @@ class StubConnectors {
                 List.of(new Field("companyCode", "Mã công ty trên AMIS", "AMIS company code", true)),
                 List.of(new Field("appId", "App ID", "App ID", true),
                         new Field("accessCode", "Mã truy cập", "Access code", true)),
-                List.of("push_gl_journal")));
+                List.of("push_gl_journal"), IntegrationConnector.RESIDENCY_VN, List.of()));
     }
 
     @Bean
@@ -39,7 +39,7 @@ class StubConnectors {
                 List.of(new Field("clientId", "Client ID", "Client ID", true),
                         new Field("clientSecret", "Client secret", "Client secret", true),
                         new Field("signingKey", "Khóa ký", "Signing key", false)),
-                List.of("submit_payment_batch", "fetch_payment_status")));
+                List.of("submit_payment_batch", "fetch_payment_status"), IntegrationConnector.RESIDENCY_VN, List.of()));
     }
 
     @Bean
@@ -49,7 +49,7 @@ class StubConnectors {
                 List.of(new Field("siUnitCode", "Mã đơn vị BHXH", "SI unit code", true)),
                 List.of(new Field("username", "Tên đăng nhập I-VAN", "I-VAN user name", true),
                         new Field("password", "Mật khẩu I-VAN", "I-VAN password", true)),
-                List.of("submit_declaration", "fetch_result")));
+                List.of("submit_declaration", "fetch_result"), IntegrationConnector.RESIDENCY_VN, List.of()));
     }
 
     @Bean
@@ -57,10 +57,22 @@ class StubConnectors {
         return new Stub(new IntegrationConnector.Descriptor("esign", "E_SIGNATURE", "Ký số hợp đồng điện tử",
                 "Electronic contract signature", "eContract provider", true, List.of(),
                 List.of(new Field("apiKey", "API key", "API key", true)),
-                List.of("send_for_signature", "fetch_signature_status")));
+                List.of("send_for_signature", "fetch_signature_status"), IntegrationConnector.RESIDENCY_VN, List.of()));
     }
 
-    /** A stub connector: validates, never calls out. */
+    /**
+     * A provider hosted outside Vietnam (simulated): its connections stay DISABLED until the cross-border transfer
+     * assessment is recorded (D-dev4-15).
+     */
+    @Bean
+    IntegrationConnector internationalESignatureConnector() {
+        return new Stub(new IntegrationConnector.Descriptor("intl-esign", "E_SIGNATURE",
+                "Ký điện tử quốc tế (máy chủ ngoài Việt Nam)", "International e-signature (hosted outside Vietnam)",
+                "International provider", true, List.of(), List.of(new Field("apiKey", "API key", "API key", true)),
+                List.of("send_for_signature"), IntegrationConnector.RESIDENCY_OUTSIDE_VN, List.of()));
+    }
+
+    /** A stub connector: validates, never calls out (no egress host). */
     static final class Stub implements IntegrationConnector {
 
         private final Descriptor descriptor;

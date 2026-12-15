@@ -32,6 +32,13 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
  * credentials envelope-encrypted under the tenant's keyring and never returned, only the names of the fields set),
  * test / run / retry with an execution log whose summaries are masked ({@link PayloadMasker}), and an in-app + e-mail
  * alert to the users holding {@code saas.integration.update} when a run fails (once per connection and day).
+ * <p>
+ * D-dev4-15: test / run / retry only queue the run (RUNNING, the caller's input envelope-encrypted on the run, a job of
+ * queue {@code integration}); {@link IntegrationWorker} executes it ({@link #prepare} → connector → {@link #complete})
+ * and the input is erased when the run finishes. A connector whose descriptor sends data outside Vietnam
+ * ({@code dataResidency = OUTSIDE_VN}) is created DISABLED and neither activated nor run until the Tenant Admin
+ * records the cross-border transfer assessment ({@link #assessTransfer}). Every outbound call of a connector passes
+ * its egress allow-list and the SSRF checks ({@link ConnectorEgress}).
  */
 @Service
 public class IntegrationHubService {
@@ -43,7 +50,13 @@ public class IntegrationHubService {
     public record ConnectionView(UUID id, String connectorCode, String connectorName, boolean stub, String name,
             UUID legalEntityId, Map<String, Object> config, List<String> credentialFields, Instant credentialsSetAt,
             boolean credentialsComplete, String status, boolean alertOnFailure, Instant lastRunAt,
-            String lastRunStatus, Instant createdAt) {
+            String lastRunStatus, Instant createdAt, String dataResidency, boolean transferAssessmentRequired,
+            Instant transferAssessedAt, String transferAssessmentRef) {
+    }
+
+    /** What the worker needs to call the connector outside any transaction. */
+    public record Prepared(UUID runId, UUID jobId, Connection connection, IntegrationConnector connector,
+            String operation, String trigger, Context context, Map<String, Object> input) {
     }
 
     public record NewConnection(String connectorCode, String name, UUID legalEntityId, Map<String, Object> config,
@@ -70,14 +83,16 @@ public class IntegrationHubService {
     private final SecretEnvelope envelope;
     private final ObjectProvider<TenantNotices> notices;
     private final JsonMapper json;
+    private final OutboundUrlPolicy urls;
 
     public IntegrationHubService(IntegrationStore store, List<IntegrationConnector> connectors,
-            SecretEnvelope envelope, ObjectProvider<TenantNotices> notices, JsonMapper json) {
+            SecretEnvelope envelope, ObjectProvider<TenantNotices> notices, JsonMapper json, OutboundUrlPolicy urls) {
         this.store = store;
         this.connectors = List.copyOf(connectors);
         this.envelope = envelope;
         this.notices = notices;
         this.json = json;
+        this.urls = urls;
     }
 
     public List<Descriptor> catalogue() {
@@ -103,12 +118,10 @@ public class IntegrationHubService {
         IntegrationConnector c = connector(n.connectorCode());
         TenantContext ctx = TenantContext.current();
         UUID id = Ids.newId();
+        // a connector sending data abroad starts DISABLED: it waits for the transfer assessment (D-dev4-15)
         store.insert(ctx.tenantId(), id, c.descriptor().code(), name(n.name()), n.legalEntityId(),
-                configJson(c.descriptor(), n.config()), ctx.userAccountId());
-        if (Boolean.FALSE.equals(n.alertOnFailure())) {
-            store.update(id, name(n.name()), n.legalEntityId(), configJson(c.descriptor(), n.config()), "ACTIVE",
-                    false, ctx.userAccountId());
-        }
+                configJson(c.descriptor(), n.config()), outsideVn(c.descriptor()) ? "DISABLED" : "ACTIVE",
+                !Boolean.FALSE.equals(n.alertOnFailure()), ctx.userAccountId());
         return get(id);
     }
 
@@ -123,6 +136,9 @@ public class IntegrationHubService {
             throw ApiException.unprocessable("invalid-status", "status is ACTIVE or DISABLED");
         }
         Descriptor d = connector(conn.connectorCode()).descriptor();
+        if ("ACTIVE".equals(status) && !"ACTIVE".equals(conn.status())) {
+            requireTransferAssessed(d, conn);
+        }
         store.update(id, ch.name() == null ? conn.name() : name(ch.name()),
                 ch.legalEntityId() == null ? conn.legalEntityId() : ch.legalEntityId(),
                 ch.config() == null ? conn.configJson() : configJson(d, ch.config()), status,
@@ -164,20 +180,41 @@ public class IntegrationHubService {
         return get(id);
     }
 
+    /**
+     * Records that the cross-border transfer of the connection's data was assessed (PDPL 2025 / Decree 13 transfer
+     * impact assessment; D-dev4-15): {@code reference} names the assessment document. It does not activate the
+     * connection.
+     */
+    @SaasTransactional
+    public ConnectionView assessTransfer(UUID id, String reference) {
+        Connection conn = connection(id);
+        if (!outsideVn(connector(conn.connectorCode()).descriptor())) {
+            throw ApiException.unprocessable("transfer-assessment-not-applicable",
+                    "The connector keeps the data in Vietnam");
+        }
+        if (reference == null || reference.isBlank() || reference.strip().length() > 200) {
+            throw ApiException.unprocessable("reference-required",
+                    "The reference of the assessment (at most 200 characters) is required");
+        }
+        store.assessTransfer(id, reference.strip(), TenantContext.current().userAccountId());
+        return get(id);
+    }
+
     @SaasTransactional
     public void delete(UUID id) {
         connection(id);
         store.delete(id, TenantContext.current().userAccountId());
     }
 
-    /** Checks the connection (trigger TEST). */
+    /** Queues a check of the connection (trigger TEST). */
     @SaasTransactional
     public RunView test(UUID id) {
         Connection conn = connection(id);
-        return execute(conn, "connection_test", Map.of(), 1, null, "TEST");
+        requireTransferAssessed(connector(conn.connectorCode()).descriptor(), conn);
+        return queue(conn, "connection_test", Map.of(), 1, null, "TEST");
     }
 
-    /** Runs {@code operation} now (trigger MANUAL). */
+    /** Queues {@code operation} (trigger MANUAL). */
     @SaasTransactional
     public RunView run(UUID id, String operation, Map<String, Object> input) {
         Connection conn = connection(id);
@@ -189,7 +226,7 @@ public class IntegrationHubService {
             throw ApiException.unprocessable("unknown-operation", "The connector has no operation " + operation,
                     Map.of("operations", d.operations()));
         }
-        return execute(conn, operation, input == null ? Map.of() : input, 1, null, "MANUAL");
+        return queue(conn, operation, input == null ? Map.of() : input, 1, null, "MANUAL");
     }
 
     /** Runs a FAILED run again with its original input (attempt + 1); a run is retried once. */
@@ -204,7 +241,12 @@ public class IntegrationHubService {
             throw ApiException.conflict("connection-disabled", "The connection is disabled");
         }
         // the log keeps a masked summary only: the caller (module or admin) supplies the input again
-        return execute(conn, r.operation(), input == null ? Map.of() : input, r.attempt() + 1, r.id(), "RETRY");
+        return queue(conn, r.operation(), input == null ? Map.of() : input, r.attempt() + 1, r.id(), "RETRY");
+    }
+
+    @SaasTransactional(readOnly = true)
+    public RunView run(UUID runId) {
+        return view(store.run(runId).orElseThrow(() -> ApiException.notFound("integration run", runId)));
     }
 
     @SaasTransactional(readOnly = true)
@@ -217,30 +259,75 @@ public class IntegrationHubService {
 
     // ---------------------------------------------------------------- execution
 
-    private RunView execute(Connection conn, String operation, Map<String, Object> input, int attempt, UUID retryOf,
+    private RunView queue(Connection conn, String operation, Map<String, Object> input, int attempt, UUID retryOf,
             String trigger) {
-        IntegrationConnector connector = connector(conn.connectorCode());
         TenantContext ctx = TenantContext.current();
         UUID runId = store.startRun(ctx.tenantId(), conn.id(), operation, attempt, retryOf, trigger,
                 json.writeValueAsString(PayloadMasker.mask(input)), ctx.userAccountId());
-        Context context = new Context(ctx.tenantId(), conn.id(), conn.legalEntityId(), parse(conn.configJson()),
-                credentialsOf(conn));
-        Result result;
+        store.queueRun(ctx.tenantId(), runId, envelope.seal(ctx.tenantId(), inputContext(runId),
+                json.writeValueAsString(input)));
+        return view(store.run(runId).orElseThrow());
+    }
+
+    /**
+     * The worker's first step (tenant context of the job): the RUNNING run with its decrypted input, connection
+     * settings and credentials; empty when the run is finished already or does not belong to the job (the job then
+     * just finishes). A connection disabled (or not assessed for a transfer abroad) since queueing fails the run.
+     */
+    @SaasTransactional
+    public java.util.Optional<Prepared> prepare(UUID runId, UUID jobId) {
+        UUID tenant = TenantContext.current().tenantId();
+        Run r = store.run(runId).orElse(null);
+        if (r == null || !"RUNNING".equals(r.status())) {
+            store.finishJob(tenant, jobId, "SUCCEEDED", null);
+            return java.util.Optional.empty();
+        }
+        Connection conn = store.find(r.connectionId()).orElse(null);
+        IntegrationConnector connector = conn == null ? null : connectors.stream()
+                .filter(c -> c.descriptor().code().equals(conn.connectorCode())).findFirst().orElse(null);
+        String refused = conn == null ? "The connection was deleted"
+                : connector == null ? "Unknown connector " + conn.connectorCode()
+                : !"ACTIVE".equals(conn.status()) && !"TEST".equals(r.trigger()) ? "The connection is disabled"
+                : outsideVn(connector.descriptor()) && conn.transferAssessedAt() == null
+                        ? "The cross-border transfer assessment is not recorded" : null;
+        if (refused != null) {
+            store.finishRun(runId, r.connectionId(), "FAILED", null, "{}", refused);
+            store.finishJob(tenant, jobId, "SUCCEEDED", null);
+            return java.util.Optional.empty();
+        }
+        byte[] sealed = store.runInput(runId).orElse(null);
+        Map<String, Object> input = sealed == null ? Map.of()
+                : json.readValue(envelope.open(tenant, inputContext(runId), sealed), MAP);
+        Context context = new Context(tenant, conn.id(), conn.legalEntityId(), parse(conn.configJson()),
+                credentialsOf(conn), new ConnectorEgress(connector.descriptor().egressHosts(), urls));
+        return java.util.Optional.of(new Prepared(runId, jobId, conn, connector, r.operation(), r.trigger(), context,
+                input));
+    }
+
+    /** Calls the connector of a prepared run (no transaction held: a live connector waits on the network). */
+    public static Result call(Prepared p) {
         try {
-            result = "connection_test".equals(operation) ? connector.test(context)
-                    : connector.run(context, operation, input);
+            Result result = "connection_test".equals(p.operation()) ? p.connector().test(p.context())
+                    : p.connector().run(p.context(), p.operation(), p.input());
+            return result == null ? Result.failed("The connector answered nothing") : result;
         } catch (RuntimeException e) {
-            result = Result.failed(e.getClass().getSimpleName() + (e.getMessage() == null ? "" : ": "
+            return Result.failed(e.getClass().getSimpleName() + (e.getMessage() == null ? "" : ": "
                     + e.getMessage()));
         }
+    }
+
+    /** The worker's last step: the run's outcome (masked), its input erased, its job finished, the alert. */
+    @SaasTransactional
+    public RunView complete(Prepared p, Result result) {
         String error = result.ok() ? null : truncate(result.error());
-        store.finishRun(runId, conn.id(), result.ok() ? "SUCCEEDED" : "FAILED", result.externalRef(),
+        store.finishRun(p.runId(), p.connection().id(), result.ok() ? "SUCCEEDED" : "FAILED", result.externalRef(),
                 json.writeValueAsString(PayloadMasker.mask(result.response() == null ? Map.of() : result.response())),
                 error);
-        if (!result.ok() && conn.alertOnFailure() && !"TEST".equals(trigger)) {
-            alert(conn, operation, runId);
+        store.finishJob(TenantContext.current().tenantId(), p.jobId(), "SUCCEEDED", null);
+        if (!result.ok() && p.connection().alertOnFailure() && !"TEST".equals(p.trigger())) {
+            alert(p.connection(), p.operation(), p.runId());
         }
-        return view(store.run(runId).orElseThrow());
+        return view(store.run(p.runId()).orElseThrow());
     }
 
     private void alert(Connection conn, String operation, UUID runId) {
@@ -255,6 +342,17 @@ public class IntegrationHubService {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    private static boolean outsideVn(Descriptor d) {
+        return IntegrationConnector.RESIDENCY_OUTSIDE_VN.equals(d.dataResidency());
+    }
+
+    private static void requireTransferAssessed(Descriptor d, Connection conn) {
+        if (outsideVn(d) && conn.transferAssessedAt() == null) {
+            throw ApiException.conflict("transfer-assessment-required", "The connector sends data outside Vietnam:"
+                    + " record the cross-border transfer assessment first");
+        }
+    }
 
     private Connection connection(UUID id) {
         return store.find(id).orElseThrow(() -> ApiException.notFound("integration connection", id));
@@ -297,13 +395,18 @@ public class IntegrationHubService {
         return new ConnectionView(c.id(), c.connectorCode(), d == null ? c.connectorCode() : d.nameEn(),
                 d != null && d.stub(), c.name(), c.legalEntityId(), parse(c.configJson()), c.credentialFields(),
                 c.credentialsSetAt(), complete, c.status(), c.alertOnFailure(), c.lastRunAt(), c.lastRunStatus(),
-                c.createdAt());
+                c.createdAt(), d == null ? null : d.dataResidency(), d != null && outsideVn(d)
+                        && c.transferAssessedAt() == null, c.transferAssessedAt(), c.transferAssessmentRef());
     }
 
     private RunView view(Run r) {
         return new RunView(r.id(), r.connectionId(), r.operation(), r.status(), r.attempt(), r.retryOf(), r.trigger(),
                 parse(r.requestSummary()), parse(r.responseSummary()), r.externalRef(), r.error(), r.startedAt(),
                 r.finishedAt(), "FAILED".equals(r.status()) && store.retried(r.id()));
+    }
+
+    private static String inputContext(UUID runId) {
+        return "saas.integration_run|" + runId + "|input";
     }
 
     private static String context(UUID id) {

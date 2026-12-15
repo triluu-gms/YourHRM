@@ -19,8 +19,16 @@ public class IntegrationStore {
 
     public record Connection(UUID tenantId, UUID id, String connectorCode, String name, UUID legalEntityId,
             String configJson, List<String> credentialFields, Instant credentialsSetAt, String status,
-            boolean alertOnFailure, Instant lastRunAt, String lastRunStatus, Instant createdAt, Instant updatedAt) {
+            boolean alertOnFailure, Instant lastRunAt, String lastRunStatus, Instant createdAt, Instant updatedAt,
+            Instant transferAssessedAt, String transferAssessmentRef) {
     }
+
+    /** A claimed {@code integration.Run} job. */
+    public record Job(UUID tenantId, UUID id, int attempts, String payload) {
+    }
+
+    public static final String QUEUE = "integration";
+    public static final String JOB_TYPE = "integration.Run";
 
     public record Run(UUID id, UUID connectionId, String operation, String status, int attempt, UUID retryOf,
             String trigger, String requestSummary, String responseSummary, String externalRef, String error,
@@ -29,7 +37,8 @@ public class IntegrationStore {
 
     private static final String CONN = """
             tenant_id, id, connector_code, name, legal_entity_id, config::text, credential_fields, credentials_set_at,
-            status, alert_on_failure, last_run_at, last_run_status, created_at, updated_at""";
+            status, alert_on_failure, last_run_at, last_run_status, created_at, updated_at, transfer_assessed_at,
+            transfer_assessment_ref""";
     private static final String RUN = """
             id, connection_id, operation, status, attempt, retry_of, trigger, request_summary::text,
             response_summary::text, external_ref, error, started_at, finished_at, started_by""";
@@ -40,13 +49,24 @@ public class IntegrationStore {
         this.saas = saas;
     }
 
-    public void insert(UUID tenantId, UUID id, String code, String name, UUID le, String configJson, UUID userId) {
+    public void insert(UUID tenantId, UUID id, String code, String name, UUID le, String configJson, String status,
+            boolean alert, UUID userId) {
         saas.jdbc().sql("""
                         insert into saas.integration_connection (tenant_id, id, connector_code, name, legal_entity_id,
-                               config, created_by, updated_by)
-                        values (:t, :id, :c, :n, :le, cast(:cfg as jsonb), :u, :u)""")
+                               config, status, alert_on_failure, created_by, updated_by)
+                        values (:t, :id, :c, :n, :le, cast(:cfg as jsonb), :s, :a, :u, :u)""")
                 .param("t", tenantId).param("id", id).param("c", code).param("n", name).param("le", le)
-                .param("cfg", configJson).param("u", userId).update();
+                .param("cfg", configJson).param("s", status).param("a", alert).param("u", userId).update();
+    }
+
+    /** Records the cross-border transfer assessment of a connection (D-dev4-15). */
+    public void assessTransfer(UUID id, String reference, UUID userId) {
+        saas.jdbc().sql("""
+                        update saas.integration_connection set transfer_assessed_at = now(),
+                               transfer_assessed_by = :u, transfer_assessment_ref = :r, updated_at = now(),
+                               updated_by = :u, version = version + 1
+                         where id = :id and status <> 'DELETED'""")
+                .param("u", userId).param("r", reference).param("id", id).update();
     }
 
     public List<Connection> list() {
@@ -102,11 +122,49 @@ public class IntegrationStore {
                 .query(UUID.class).single();
     }
 
+    /**
+     * Queues a RUNNING run for the integration worker: its input waits envelope-encrypted on the run and a job of
+     * queue {@code integration} points at it.
+     */
+    public UUID queueRun(UUID tenantId, UUID runId, byte[] inputEnc) {
+        UUID job = saas.jdbc().sql("""
+                        insert into saas.job (tenant_id, queue, job_type, priority, payload, idempotency_key)
+                        values (:t, :q, :type, 5, jsonb_build_object('run_id', cast(:r as text)), :k)
+                        returning id""")
+                .param("t", tenantId).param("q", QUEUE).param("type", JOB_TYPE).param("r", runId)
+                .param("k", "integration-run:" + runId).query(UUID.class).single();
+        saas.jdbc().sql("update saas.integration_run set input_enc = :i, job_id = :j where id = :id")
+                .param("i", inputEnc).param("j", job).param("id", runId).update();
+        return job;
+    }
+
+    public Optional<byte[]> runInput(UUID runId) {
+        return saas.jdbc().sql("select input_enc from saas.integration_run where id = :id").param("id", runId)
+                .query((rs, n) -> rs.getBytes(1)).optional();
+    }
+
+    public List<Job> claim(String worker, int limit, int tenantCap) {
+        return saas.jdbc().sql("select tenant_id, id, attempts, payload::text from saas.claim_jobs(:q, :w, :n, :cap)")
+                .param("q", QUEUE).param("w", worker).param("n", limit).param("cap", tenantCap)
+                .query((rs, n) -> new Job(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getInt(3),
+                        rs.getString(4)))
+                .list();
+    }
+
+    public void finishJob(UUID tenantId, UUID jobId, String state, String error) {
+        saas.jdbc().sql("""
+                        update saas.job set state = :s, finished_at = now(), last_error = :e
+                         where tenant_id = :t and id = :id""")
+                .param("s", state).param("e", error).param("t", tenantId).param("id", jobId).update();
+    }
+
+    /** Finishes a run; its queued input is erased. */
     public void finishRun(UUID runId, UUID connectionId, String status, String externalRef, String responseJson,
             String error) {
         saas.jdbc().sql("""
                         update saas.integration_run set status = :s, external_ref = :ref,
-                               response_summary = cast(:resp as jsonb), error = :e, finished_at = now()
+                               response_summary = cast(:resp as jsonb), error = :e, finished_at = now(),
+                               input_enc = null
                          where id = :id""")
                 .param("s", status).param("ref", externalRef).param("resp", responseJson).param("e", error)
                 .param("id", runId).update();
@@ -137,7 +195,8 @@ public class IntegrationStore {
         return new Connection(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3),
                 rs.getString(4), rs.getObject(5, UUID.class), rs.getString(6), strings(rs.getArray(7)),
                 instant(rs.getTimestamp(8)), rs.getString(9), rs.getBoolean(10), instant(rs.getTimestamp(11)),
-                rs.getString(12), instant(rs.getTimestamp(13)), instant(rs.getTimestamp(14)));
+                rs.getString(12), instant(rs.getTimestamp(13)), instant(rs.getTimestamp(14)),
+                instant(rs.getTimestamp(15)), rs.getString(16));
     }
 
     static Run run(ResultSet rs, int n) throws SQLException {
