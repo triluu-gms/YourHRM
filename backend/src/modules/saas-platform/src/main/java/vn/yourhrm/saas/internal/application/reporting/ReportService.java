@@ -59,9 +59,10 @@ import vn.yourhrm.shared.common.time.BusinessClock;
  * cannot see on screen (US-SAAS-047).</li>
  * <li><b>Masking.</b> {@code PII} / {@code PAY} columns are replaced by {@value Cells#MASKED} unless the caller's
  * field-mask level of the report permission shows them, in previews and files alike.</li>
- * <li><b>Limits.</b> Exports are synchronous in Phase 1 (asynchronous exports are BR-SAAS-053, P2): above
- * {@code yhrm.reporting.max-rows} rows (PDF: {@code yhrm.reporting.max-pdf-rows}) the export is refused with 422
- * {@code export-too-large} and the caller narrows the parameters.</li>
+ * <li><b>Limits.</b> A synchronous export above {@code yhrm.reporting.max-rows} rows (PDF:
+ * {@code yhrm.reporting.max-pdf-rows}) is refused with 422 {@code export-too-large} ({@code background: true}): the
+ * caller narrows the parameters or queues it as a background export ({@link ReportExportService}, BR-SAAS-053,
+ * limit {@code yhrm.reporting.async-max-rows}).</li>
  * <li><b>Audit.</b> Every export is recorded in Core's audit as a personal-data export: who, report, parameters,
  * format, row count and whether values were unmasked (through {@link ExportAuditTrail}).</li>
  * <li><b>Data as of.</b> Every result carries the time the data was read (OLTP: real time).</li>
@@ -114,11 +115,13 @@ public class ReportService {
     private final BusinessClock clock;
     private final int maxRows;
     private final int maxPdfRows;
+    private final int asyncMaxRows;
 
     ReportService(ReportCatalogue catalogue, AuthorizationService authz, SensitiveDataAccess sensitive,
             ObjectProvider<Entitlements> entitlements, ObjectProvider<ExportAuditTrail> auditTrail,
             BusinessClock clock, @Value("${yhrm.reporting.max-rows:50000}") int maxRows,
-            @Value("${yhrm.reporting.max-pdf-rows:5000}") int maxPdfRows) {
+            @Value("${yhrm.reporting.max-pdf-rows:5000}") int maxPdfRows,
+            @Value("${yhrm.reporting.async-max-rows:1000000}") int asyncMaxRows) {
         this.catalogue = catalogue;
         this.authz = authz;
         this.sensitive = sensitive;
@@ -127,6 +130,7 @@ public class ReportService {
         this.clock = clock;
         this.maxRows = maxRows;
         this.maxPdfRows = maxPdfRows;
+        this.asyncMaxRows = asyncMaxRows;
     }
 
     // ============================================================================================ catalogue
@@ -186,17 +190,48 @@ public class ReportService {
         return export(code, Kind.LIST, request);
     }
 
+    /**
+     * Checks, in the caller's context, everything an export of {@code code} needs before it is queued (BR-SAAS-053 /
+     * 048): the report exists and is visible, the caller may export it, the format, parameters and columns are valid.
+     * Returns the normalised format (XLSX / CSV / PDF).
+     */
+    public String validateExport(String code, Kind kind, ExportRequest request) {
+        ExportRequest r = request == null ? new ExportRequest(Map.of(), null, null, List.of()) : request;
+        TableWriter.Format format = TableWriter.Format.parse(r.format());
+        Prepared p = prepare(code, kind, r.parameters(), r.columns());
+        requireExport(p.entry().definition());
+        return format.name();
+    }
+
+    /**
+     * The export run in the background as its requester (the bound {@code TenantContext} carries the requester's
+     * user, so scope, masking and permissions are evaluated now, not when it was queued); limited by
+     * {@code yhrm.reporting.async-max-rows} instead of the synchronous limit (BR-SAAS-053).
+     */
+    public ExportFile exportInBackground(String code, Kind kind, ExportRequest request) {
+        return export(code, kind, request, true);
+    }
+
+    private void requireExport(ReportDefinition d) {
+        if (!canExport(d)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "export-not-permitted", "Exporting " + d.code() + " needs "
+                    + d.exportPermission(), Map.of("permission", d.exportPermission()));
+        }
+    }
+
     private ExportFile export(String code, Kind kind, ExportRequest request) {
+        return export(code, kind, request, false);
+    }
+
+    private ExportFile export(String code, Kind kind, ExportRequest request, boolean background) {
         ExportRequest r = request == null ? new ExportRequest(Map.of(), null, null, List.of()) : request;
         TableWriter.Format format = TableWriter.Format.parse(r.format());
         boolean english = "en".equalsIgnoreCase(r.lang());
         Prepared p = prepare(code, kind, r.parameters(), r.columns());
         ReportDefinition d = p.entry().definition();
-        if (!canExport(d)) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "export-not-permitted", "Exporting " + code + " needs "
-                    + d.exportPermission(), Map.of("permission", d.exportPermission()));
-        }
-        int limit = format == TableWriter.Format.PDF ? Math.min(maxRows, maxPdfRows) : maxRows;
+        requireExport(d);
+        int base = background ? asyncMaxRows : maxRows;
+        int limit = format == TableWriter.Format.PDF ? Math.min(base, maxPdfRows) : base;
         Instant dataAsOf = clock.now();
         Path path;
         try {
@@ -230,8 +265,9 @@ public class ReportService {
         } catch (ReportLimitReached e) {
             delete(path);
             throw ApiException.unprocessable("export-too-large", "The result has more than " + e.limit()
-                    + " rows: narrow the parameters (larger asynchronous exports come with Phase 2)",
-                    Map.of("limit", e.limit()));
+                    + (background || format == TableWriter.Format.PDF ? " rows: narrow the parameters"
+                            : " rows: run it as a background export or narrow the parameters"),
+                    Map.of("limit", e.limit(), "background", !background && format != TableWriter.Format.PDF));
         } catch (IOException e) {
             delete(path);
             throw new UncheckedIOException(e);
@@ -246,7 +282,7 @@ public class ReportService {
             throw new UncheckedIOException(e);
         }
         String hash = HexFormat.of().formatHex(sha.digest());
-        audit(d, p.query(), format, count[0], hash, r.columns());
+        audit(d, p.query(), format, count[0], hash, r.columns(), background);
         String stamp = LocalDateTime.ofInstant(dataAsOf, Cells.VIETNAM).format(STAMP);
         return new ExportFile(path, d.code().replace('.', '-') + "-" + stamp + "." + extension, mediaType, size,
                 count[0], hash);
@@ -413,9 +449,12 @@ public class ReportService {
     }
 
     private void audit(ReportDefinition d, ReportProvider.Query q, TableWriter.Format format, int rows, String sha,
-            Collection<String> columns) {
+            Collection<String> columns, boolean background) {
         Map<String, String> details = new LinkedHashMap<>();
         details.put("report", d.code());
+        if (background) {
+            details.put("mode", "BACKGROUND");
+        }
         details.put("kind", d.kind().name());
         details.put("format", format.name());
         details.put("rows", String.valueOf(rows));

@@ -1,0 +1,216 @@
+package vn.yourhrm.saas;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
+import vn.yourhrm.people.api.PeoplePermissions;
+import vn.yourhrm.saas.api.SaasPermissions;
+import vn.yourhrm.saas.internal.application.reporting.ReportExportService;
+import vn.yourhrm.saas.internal.application.reporting.ReportScheduleService;
+import vn.yourhrm.support.IntegrationTest;
+import vn.yourhrm.support.PeopleFixtures;
+import vn.yourhrm.support.TestFixtures;
+import vn.yourhrm.support.TestFixtures.OrgUnit;
+import vn.yourhrm.support.TestFixtures.TestUser;
+import vn.yourhrm.support.TestObjectStorage;
+
+/**
+ * BR-SAAS-053 background exports and BR-SAAS-048 scheduled reports through the REST API: everything is checked when
+ * queued, the worker runs the export AS THE REQUESTER (scope and masking of the requester at run time; a requester who
+ * lost the right gets a FAILED export, no data), the file is the requester's only (others get 404), downloads and the
+ * export itself are audited, files expire; a schedule queues its export as its owner and moves to its next slot.
+ */
+class ReportExportIT extends IntegrationTest {
+
+    static final PeopleFixtures PPL = new PeopleFixtures(ADMIN, FIX);
+
+    @Autowired
+    ReportExportService exports;
+
+    @Autowired
+    ReportScheduleService schedules;
+
+    @Autowired
+    tools.jackson.databind.json.JsonMapper json;
+
+    @Autowired
+    vn.yourhrm.core.internal.application.AuthorisationCache authCache;
+
+    @Autowired
+    vn.yourhrm.shared.common.storage.ObjectStorage storage;
+
+    record World(UUID tenant, UUID le, TestUser admin, TestUser scoped, TestUser noExport) {
+    }
+
+    World world(String slug) {
+        UUID tenant = FIX.tenant(slug);
+        UUID le = FIX.legalEntity(tenant, "LE1");
+        UUID le2 = FIX.legalEntity(tenant, "LE2");
+        OrgUnit u1 = FIX.orgUnit(tenant, "U1", null, le, null, TestFixtures.EPOCH, null);
+        OrgUnit u2 = FIX.orgUnit(tenant, "U2", null, le2, null, TestFixtures.EPOCH, null);
+        PPL.employee(tenant, le, u1, "Nguyễn Thị", "Ánh", LocalDate.of(2025, 1, 6));
+        PPL.employee(tenant, le2, u2, "Trần Văn", "Đức", LocalDate.of(2025, 1, 6));
+        List<String> all = new ArrayList<>(FIX.allCorePermissions());
+        all.addAll(PPL.allHrPermissions());
+        all.add(SaasPermissions.REPORT_VIEW);
+        all.add(SaasPermissions.REPORT_EXPORT);
+        all.add(SaasPermissions.REPORT_SCHEDULE_UPDATE);
+        UUID adminRole = FIX.role(tenant, "REPORT_ALL", false, all.toArray(String[]::new));
+        TestUser admin = FIX.user(tenant, "rx-admin-" + tenant.toString().substring(24) + "@test.local");
+        FIX.assign(admin, adminRole, "TENANT", List.of(), true, TestFixtures.EPOCH, null);
+        TestUser scoped = PPL.userWith(tenant, "LEGAL_ENTITY", List.of(le), PeoplePermissions.EMPLOYEE_VIEW,
+                PeoplePermissions.EMPLOYEE_EXPORT, SaasPermissions.REPORT_VIEW, SaasPermissions.REPORT_EXPORT,
+                SaasPermissions.REPORT_SCHEDULE_UPDATE);
+        ADMIN.update("""
+                update core.role_permission set field_mask_level = 'PII' where tenant_id = ? and role_id in
+                  (select role_id from core.role_assignment where tenant_id = ? and user_id = ?)""", tenant, tenant,
+                scoped.userId());
+        TestUser noExport = PPL.userWith(tenant, "TENANT", List.of(), PeoplePermissions.EMPLOYEE_VIEW,
+                SaasPermissions.REPORT_VIEW, SaasPermissions.REPORT_EXPORT);
+        return new World(tenant, le, admin, scoped, noExport);
+    }
+
+    ResultActions postJson(TestUser u, String path, String json) throws Exception {
+        return mvc.perform(post(path).with(as(u)).contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    String id(ResultActions r) throws Exception {
+        return json.readTree(r.andReturn().getResponse().getContentAsString()).path("id").asString();
+    }
+
+    String objectKey(UUID tenant, String exportId) {
+        return ADMIN.queryForObject("select object_key from saas.report_export where tenant_id = ? and id = ?::uuid",
+                String.class, tenant, exportId);
+    }
+
+    @Test
+    void aBackgroundExportRunsAsTheRequesterAndOnlyTheRequesterDownloadsIt() throws Exception {
+        World w = world("rx-run");
+        String all = id(postJson(w.admin(), "/api/v1/saas/report-exports/reports/hr.employee_roster",
+                "{\"format\":\"csv\"}").andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.status").value("QUEUED")).andExpect(jsonPath("$.format").value("CSV")));
+        String mine = id(postJson(w.scoped(), "/api/v1/saas/report-exports/lists/hr.employees",
+                "{\"format\":\"csv\",\"columns\":[\"fullName\",\"birthDate\"]}").andExpect(status().isAccepted()));
+        // checked when queued: unknown parameter, list without its export permission
+        postJson(w.admin(), "/api/v1/saas/report-exports/reports/hr.employee_roster",
+                "{\"parameters\":{\"colour\":\"red\"}}").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("unknown-parameter"));
+        postJson(w.noExport(), "/api/v1/saas/report-exports/lists/hr.employees", "{}")
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("export-not-permitted"));
+
+        assertThat(exports.drain()).isGreaterThanOrEqualTo(2); // the worker serves every tenant
+
+        mvc.perform(get("/api/v1/saas/report-exports").with(as(w.admin()))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].status").value("READY")).andExpect(jsonPath("$[0].rowCount").value(2))
+                .andExpect(jsonPath("$[0].expiresAt").isNotEmpty());
+        // the scoped requester: their LE only, personal data masked (their rights when it ran)
+        mvc.perform(get("/api/v1/saas/report-exports").with(as(w.scoped()))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].rowCount").value(1));
+        String csv = new String(storage.get(w.tenant(), objectKey(w.tenant(), mine)),
+                StandardCharsets.UTF_8);
+        assertThat(csv.split("\r\n")).containsExactly("﻿Họ và tên,Ngày sinh", "Nguyễn Thị Ánh,••••");
+
+        // someone else's export is not found; one's own gives a short signed link, counted
+        mvc.perform(get("/api/v1/saas/report-exports/" + all + "/download").with(as(w.scoped())))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/saas/report-exports/" + all + "/download").with(as(w.admin())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.url").isNotEmpty())
+                .andExpect(jsonPath("$.fileName").value(org.hamcrest.Matchers.endsWith(".csv")));
+        assertThat(ADMIN.queryForObject("select download_count from saas.report_export where id = ?::uuid",
+                Integer.class, all)).isEqualTo(1);
+
+        // the export (mode BACKGROUND, as the requester) and the download are audited
+        assertThat(ADMIN.queryForList("""
+                select (change ->> 'report') || ':' || (change ->> 'rows') from audit.audit_event
+                 where tenant_id = ? and action = 'PERSONAL_DATA_EXPORTED' and change ->> 'mode' = 'BACKGROUND'
+                 order by occurred_at, id""", String.class, w.tenant()))
+                .containsExactlyInAnyOrder("hr.employee_roster:2", "hr.employees:1");
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from audit.audit_event where tenant_id = ? and change ->> 'event' = 'DOWNLOAD'
+                   and change ->> 'report' = 'hr.employee_roster'""", Long.class, w.tenant())).isEqualTo(1);
+
+        // after 7 days the file is gone and the link refused
+        String key = objectKey(w.tenant(), all);
+        ADMIN.update("update saas.report_export set expires_at = now() - interval '1 minute' where id = ?::uuid", all);
+        assertThat(exports.expire()).isEqualTo(1);
+        assertThat(TestObjectStorage.contains(key)).isFalse();
+        mvc.perform(get("/api/v1/saas/report-exports/" + all + "/download").with(as(w.admin())))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("export-not-ready"));
+    }
+
+    @Test
+    void aRequesterWhoLostTheRightGetsAFailedExportAndNoData() throws Exception {
+        World w = world("rx-lost");
+        String queued = id(postJson(w.scoped(), "/api/v1/saas/report-exports/reports/hr.employee_roster", "{}")
+                .andExpect(status().isAccepted()));
+        ADMIN.update("delete from core.role_assignment where tenant_id = ? and user_id = ?", w.tenant(),
+                w.scoped().userId());
+        authCache.evictTenant(w.tenant());
+        exports.drain();
+        assertThat(ADMIN.queryForMap("select status, error_code, object_key from saas.report_export where id = ?::uuid",
+                queued)).containsEntry("status", "FAILED").containsEntry("error_code", "not-found")
+                .containsEntry("object_key", null);
+    }
+
+    @Test
+    void aScheduleQueuesItsExportAsItsOwnerAndMovesToTheNextSlot() throws Exception {
+        World w = world("rx-sched");
+        String sched = id(postJson(w.admin(), "/api/v1/saas/report-schedules", """
+                {"name":"Danh sách hằng tuần","reportCode":"hr.employee_roster","format":"xlsx",
+                 "frequency":"WEEKLY","dayOfWeek":1,"runTime":"07:30"}""").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.active").value(true)).andExpect(jsonPath("$.nextRunAt").isNotEmpty())
+                .andExpect(jsonPath("$.format").value("XLSX")));
+        postJson(w.admin(), "/api/v1/saas/report-schedules", """
+                {"name":"x","reportCode":"hr.employee_roster","frequency":"HOURLY"}""")
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("invalid-frequency"));
+        postJson(w.admin(), "/api/v1/saas/report-schedules", """
+                {"name":"x","reportCode":"hr.employee_roster","frequency":"MONTHLY","dayOfMonth":31}""")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("invalid-day-of-month"));
+        // a schedule is its owner's
+        mvc.perform(get("/api/v1/saas/report-schedules").with(as(w.scoped()))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(put("/api/v1/saas/report-schedules/" + sched).with(as(w.scoped()))
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"name":"mine","reportCode":"hr.employee_roster","frequency":"DAILY"}"""))
+                .andExpect(status().isNotFound());
+
+        // due: the runner queues one export as the owner and moves the schedule a week on
+        ADMIN.update("update saas.report_schedule set next_run_at = now() - interval '1 minute' where id = ?::uuid",
+                sched);
+        assertThat(schedules.runOnce()).isTrue();
+        assertThat(schedules.runOnce()).isFalse();
+        assertThat(ADMIN.queryForObject("""
+                select next_run_at > now() and next_run_at <= now() + interval '7 days'
+                   and extract(isodow from next_run_at at time zone 'Asia/Ho_Chi_Minh') = 1
+                   and to_char(next_run_at at time zone 'Asia/Ho_Chi_Minh', 'HH24:MI') = '07:30'
+                  from saas.report_schedule where id = ?::uuid""", Boolean.class, sched)).isTrue();
+        assertThat(exports.drain()).isGreaterThanOrEqualTo(1);
+        mvc.perform(get("/api/v1/saas/report-exports").with(as(w.admin()))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].scheduleId").value(sched)).andExpect(jsonPath("$[0].status").value("READY"))
+                .andExpect(jsonPath("$[0].rowCount").value(2));
+        mvc.perform(get("/api/v1/saas/report-schedules").with(as(w.admin()))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].lastStatus").value("READY"));
+
+        // pause, then run now by hand
+        postJson(w.admin(), "/api/v1/saas/report-schedules/" + sched + "/active", "{\"active\":false}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(false))
+                .andExpect(jsonPath("$.nextRunAt").doesNotExist());
+        postJson(w.admin(), "/api/v1/saas/report-schedules/" + sched + "/run", "{}")
+                .andExpect(status().isAccepted()).andExpect(jsonPath("$.status").value("QUEUED"));
+    }
+}
