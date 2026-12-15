@@ -12,6 +12,8 @@
     "finishedAt": "Kết thúc lúc",
     "open": "Xem",
     "limit": "Số báo cáo",
+    "job": "Job",
+    "emptyOther": "Job này chưa có báo cáo nào. Job chỉ ghi báo cáo khi có việc để làm.",
     "empty": "Chưa có lần chạy nào. Job chạy lúc 02:30 mỗi đêm khi được bật, hoặc bấm \"Chạy ngay\"."
   },
   "detail": {
@@ -35,6 +37,11 @@
   "trigger": {
     "SCHEDULED": "Theo lịch",
     "MANUAL": "Chạy tay"
+  },
+  "jobCode": {
+    "NIGHTLY": "Hằng đêm (đối chiếu kỳ công, nén kết quả, lưu trữ)",
+    "PAYSLIP_PUBLISH": "Phát hành phiếu lương (hằng giờ)",
+    "RESIDENCY_CHECK": "Kiểm tra cư trú 183 ngày (hằng tháng)"
   },
   "step": {
     "HOLD_RECONCILIATION": {

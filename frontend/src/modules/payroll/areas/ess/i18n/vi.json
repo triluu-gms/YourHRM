@@ -124,5 +124,10 @@
     "NONE": "Không có thu nhập khác",
     "CASUAL_WITHHELD_WITHIN_LIMIT": "Chỉ có thu nhập vãng lai đã khấu trừ tại nguồn, trong hạn mức",
     "OTHER": "Có thu nhập khác"
+  },
+  "stepUp": {
+    "title": "Cần xác thực mạnh",
+    "message": "Thao tác này cần một lần đăng nhập xác thực mạnh gần đây. Đăng nhập lại rồi bạn sẽ quay về trang này để thực hiện lại.",
+    "action": "Đăng nhập lại (xác thực mạnh)"
   }
 }

@@ -10,6 +10,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
@@ -28,6 +30,7 @@ import vn.yourhrm.payroll.internal.infra.pit.ResidencyStore.Check;
 import vn.yourhrm.payroll.internal.infra.pit.ResidencyStore.Subject;
 import vn.yourhrm.people.api.PersonResidencyProposals;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
+import vn.yourhrm.shared.auth.api.EntitlementCheck;
 import vn.yourhrm.shared.auth.api.AuthorizationTarget;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.legal.LegalParameters;
@@ -45,6 +48,8 @@ import vn.yourhrm.shared.common.legal.LegalParameters;
  */
 @Service
 public class ResidencyCheckService implements PayrollResidencyJobs {
+
+    private static final Logger log = LoggerFactory.getLogger(ResidencyCheckService.class);
 
     private static final ZoneId VN = ZoneId.of("Asia/Ho_Chi_Minh");
 
@@ -65,11 +70,14 @@ public class ResidencyCheckService implements PayrollResidencyJobs {
     private final ObjectProvider<PersonResidencyProposals> proposals;
     private final TransactionTemplate tx;
     private final PayAccess access;
+    private final EntitlementCheck entitlement;
 
     ResidencyCheckService(ResidencyStore store, ProjectionStore projections, AuthorizationService authz,
             ObjectProvider<LegalParameters> legal, ObjectProvider<PersonResidencyProposals> proposals,
-            @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager, PayAccess access) {
+            @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager, PayAccess access,
+            EntitlementCheck entitlement) {
         this.access = access;
+        this.entitlement = entitlement;
         this.store = store;
         this.projections = projections;
         this.authz = authz;
@@ -93,18 +101,34 @@ public class ResidencyCheckService implements PayrollResidencyJobs {
                 access.visible(out, CheckView::employmentId, v -> PayAccess.Window.year(year)));
     }
 
-    /** The scheduler's monthly run: every legal entity, the tax year of {@code asOf}; no user scope. */
+    /**
+     * The scheduler's monthly run: every legal entity where payroll is entitled today (BR-SAAS-010: an ended
+     * subscription gets no new work), the tax year of {@code asOf}; no user scope.
+     */
     @Override
     public Summary runMonthly(LocalDate asOf) {
-        List<UUID> les = tx.execute(s -> store.legalEntities());
+        List<UUID> all = tx.execute(s -> store.legalEntities());
+        List<UUID> les = all == null ? List.of()
+                : all.stream().filter(le -> entitlement.isEnabled("module.pay", le)).toList();
+        if (all != null && les.size() < all.size()) {
+            log.info("Residency check as of {}: {} legal entities skipped, payroll not entitled", asOf,
+                    all.size() - les.size());
+        }
         int checked = 0;
         int flagged = 0;
+        List<UUID> failed = new ArrayList<>();
         for (UUID le : les == null ? List.<UUID>of() : les) {
-            List<CheckView> out = tx.execute(s -> compute(le, asOf.getYear(), asOf));
-            checked += out.size();
-            flagged += (int) out.stream().filter(v -> "OPEN".equals(v.status())).count();
+            try {
+                List<CheckView> out = tx.execute(s -> compute(le, asOf.getYear(), asOf));
+                checked += out.size();
+                flagged += (int) out.stream().filter(v -> "OPEN".equals(v.status())).count();
+            } catch (RuntimeException e) {
+                // one legal entity (e.g. its LPS value is missing) never stops the others
+                log.warn("Residency check of legal entity {} as of {} failed: {}", le, asOf, e.toString());
+                failed.add(le);
+            }
         }
-        return new Summary(asOf, les == null ? 0 : les.size(), checked, flagged);
+        return new Summary(asOf, les == null ? 0 : les.size(), checked, flagged, List.copyOf(failed));
     }
 
     @PayTransactional(readOnly = true)
