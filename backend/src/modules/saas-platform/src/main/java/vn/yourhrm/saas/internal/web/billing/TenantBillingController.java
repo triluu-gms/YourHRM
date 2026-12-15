@@ -17,6 +17,7 @@ import vn.yourhrm.saas.internal.application.billing.PlanChangeService;
 import vn.yourhrm.saas.internal.application.billing.PlanChangeService.ChangeInput;
 import vn.yourhrm.saas.internal.application.billing.PlanChangeService.Preview;
 import vn.yourhrm.saas.internal.application.billing.PlanChangeService.SubscriptionView;
+import vn.yourhrm.saas.internal.application.billing.DunningService;
 import vn.yourhrm.saas.internal.application.billing.SelfService;
 import vn.yourhrm.saas.internal.application.billing.TrialService;
 import vn.yourhrm.saas.internal.infra.billing.TrialStore.TrialTenant;
@@ -139,6 +140,28 @@ class TenantBillingController {
     @AllowedWhileSuspended(reason = "The owner of a suspended tenant sees what is billed in order to settle it")
     public UsageSummary usage(@RequestParam YearMonth month) {
         return metering.own(month);
+    }
+
+    /** The overdue banner of the admins (D-dev1-13): from D+15 on the oldest unpaid invoice, else null. */
+    record OverdueBanner(String invoiceNo, java.time.LocalDate dueDate, long daysOverdue, java.math.BigDecimal balance,
+            String level) {
+    }
+
+    @GetMapping("/overdue")
+    @RequiresPermission(value = SaasPermissions.BILLING_VIEW, tenantWide = true)
+    @AllowedWhileSuspended(reason = "A tenant suspended for non-payment shows why and what to pay")
+    public OverdueBanner overdue() {
+        java.time.LocalDate today = java.time.LocalDate.now(vn.yourhrm.shared.common.time.BusinessClock.VIETNAM);
+        return invoices.own().stream()
+                .filter(i -> i.dueDate() != null && i.dueDate().isBefore(today) && i.balance().signum() > 0
+                        && java.util.Set.of("ISSUED", "SENT").contains(i.status()))
+                .min(java.util.Comparator.comparing(InvoiceRow::dueDate))
+                .map(i -> {
+                    long days = java.time.temporal.ChronoUnit.DAYS.between(i.dueDate(), today);
+                    return new OverdueBanner(i.invoiceNo(), i.dueDate(), days, i.balance(),
+                            days >= 60 ? "LOCKED" : days >= 30 ? "READ_ONLY" : "WARNING");
+                })
+                .filter(b -> b.daysOverdue() >= DunningService.WARNING_DAYS).orElse(null);
     }
 
     @GetMapping("/invoices")

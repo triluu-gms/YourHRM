@@ -95,6 +95,11 @@ class BillingTrialIT extends BillingTestBase {
                 "{\"code\":\"" + CODE + "\",\"address\":\"Q3, HCM\"}", ip).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PROVISIONED")), "$.tenantSlug");
         assertThat(slug).startsWith("thu-" + sfx);
+        // anonymous self-service: audited under the reserved actor with the request id (D-dev1-11)
+        assertThat(count("""
+                select count(*) from saas.platform_audit_event where action in ('SIGNUP_STARTED', 'TRIAL_SIGNUP_PROVISIONED')
+                   and actor_id = '00000000-0000-7000-8000-000000005e1f' and detail ->> 'signupId' = ?
+                   and detail -> 'selfService' ->> 'requestId' is not null""", id)).isEqualTo(2);
         pub("/api/v1/public/signup/" + id + "/verify", "{\"code\":\"" + CODE + "\"}", ip)
                 .andExpect(status().isConflict());
 

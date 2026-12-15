@@ -33,6 +33,15 @@ abstract class BillingTestBase extends IntegrationTest {
         return java.time.LocalDate.now(vn.yourhrm.shared.common.time.BusinessClock.VIETNAM);
     }
 
+    /** Platform audit events of a self-service write that name the tenant user who asked (D-dev1-11). */
+    protected static long selfServiceAudits(String action, UUID tenant, UUID tenantUser) {
+        return count("""
+                select count(*) from saas.platform_audit_event
+                 where action = ? and tenant_id = ? and actor_id = '00000000-0000-7000-8000-000000005e1f'
+                   and detail -> 'selfService' ->> 'tenantUserId' = ?
+                   and detail -> 'selfService' ->> 'requestId' is not null""", action, tenant, tenantUser.toString());
+    }
+
     protected static String sfx() {
         return Ids.newId().toString().substring(26);
     }

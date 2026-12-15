@@ -46,8 +46,11 @@ class BillingDunningIT extends BillingTestBase {
                 .andExpect(jsonPath("$[0].stepDay").value(30))
                 .andExpect(jsonPath("$[0].outcome").value("DONE"))
                 .andExpect(jsonPath("$[1].outcome").value("SKIPPED"));
-        assertThat(count("select count(*) from saas.billing_notice where tenant_id = ? and kind like 'DUNNING_%'",
+        // the buyer's accounting e-mail and, from D+15 (D-dev1-13), the Tenant Owner
+        assertThat(count("select count(*) from saas.billing_notice where tenant_id = ? and kind = 'DUNNING_SUSPEND_READ_ONLY'",
                 tenant)).isEqualTo(1);
+        assertThat(count("select count(*) from saas.billing_notice where tenant_id = ? "
+                + "and kind = 'DUNNING_OWNER_SUSPEND_READ_ONLY' and to_masked like 'o%'", tenant)).isEqualTo(1);
         assertThat(ADMIN.queryForObject("select dunning_suspended_at is not null from saas.tenant_billing_profile "
                 + "where tenant_id = ?", Boolean.class, tenant)).isTrue();
 
@@ -58,6 +61,8 @@ class BillingDunningIT extends BillingTestBase {
         // the suspended owner still sees the invoices
         TestUser owner = owner(tenant);
         asGet(owner, "/api/v1/saas/billing/invoices").andExpect(status().isOk());
+        asGet(owner, "/api/v1/saas/billing/overdue").andExpect(status().isOk())
+                .andExpect(jsonPath("$.daysOverdue").value(31)).andExpect(jsonPath("$.level").value("READ_ONLY"));
     }
 
     @Test

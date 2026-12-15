@@ -44,6 +44,9 @@ public class DunningService implements BillingJobs.NightlyStep {
 
     private static final Logger log = LoggerFactory.getLogger(DunningService.class);
 
+    /** From this many days overdue the Tenant Owner is told and the admins see a banner (D-dev1-13). */
+    public static final int WARNING_DAYS = 15;
+
     public record DunningReport(LocalDate day, int tenants, int steps, List<String> errors) {
     }
 
@@ -153,6 +156,24 @@ public class DunningService implements BillingJobs.NightlyStep {
                                 + ") cho đến khi thanh toán.",
                         oldest.invoiceNo(), oldest.dueDate(), days, oldest.balance().toBigInteger(),
                         oldest.paymentRef()));
+        // D-dev1-13: from the warning step (D+15) and on read-only / locked, the Tenant Owner is told too
+        String owner = tenants.activations(tenantId).stream().map(TenantStore.Activation::email)
+                .filter(e -> e != null && !e.isBlank()).reduce((a, b) -> b).orElse(null);
+        if ((days >= WARNING_DAYS || suspension != null) && owner != null
+                && !owner.equalsIgnoreCase(oldest.buyerEmail())) {
+            notices.send(tenantId, "DUNNING_OWNER_" + last.action(), oldest.id(), owner,
+                    "Thuê bao YourHRM quá hạn thanh toán / Your YourHRM subscription is overdue",
+                    """
+                            Hóa đơn %s đã quá hạn %d ngày (còn phải trả %s VND).%s
+                            Vui lòng nhắc bộ phận kế toán thanh toán, hoặc thanh toán trực tuyến trong mục Thuê bao.
+
+                            Invoice %s is %d days overdue (%s VND remain). Please have it paid, or pay online under
+                            Subscription.
+                            """.formatted(oldest.invoiceNo(), days, oldest.balance().toBigInteger(),
+                            suspension == null ? "" : " Tài khoản đã bị tạm ngưng ("
+                                    + (DunningPolicy.SUSPEND_LOCKED.equals(suspension) ? "khóa" : "chỉ đọc") + ").",
+                            oldest.invoiceNo(), days, oldest.balance().toBigInteger()));
+        }
         return due.size();
     }
 

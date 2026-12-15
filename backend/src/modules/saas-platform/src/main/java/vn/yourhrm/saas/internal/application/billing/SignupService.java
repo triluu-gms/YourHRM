@@ -161,6 +161,8 @@ public class SignupService {
                     clientIp);
             Instant expires = clock.now().plus(OTP_TTL);
             store.setOtp(id, hash(id, code), expires);
+            audit.record("SIGNUP_STARTED", null, Map.of("signupId", id.toString(), "campaign", c.code(),
+                    "review", reason != null));
             afterCommit(() -> sendCode(email, in.fullName().strip(), code));
             return new SignupView(id, "PENDING_OTP", expires, null);
         });

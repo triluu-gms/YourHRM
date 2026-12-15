@@ -58,9 +58,9 @@ của máy trỏ sai).
 | D-dev1-08 | XONG (giữ nguyên) | `auto-issue=false` mặc định; màn duyệt hiện chênh lệch kỳ trước: phần FE |
 | D-dev1-09 | ĐANG LÀM | sổ số dư có (cùng D-dev1-14) |
 | D-dev1-10 | MỘT PHẦN | Interface + stub giữ nguyên; chuyển gọi NCC sang job và cấu hình ký hiệu theo bên bán/năm: chưa làm |
-| D-dev1-11 | ĐANG LÀM | |
-| D-dev1-12 | ĐANG LÀM | |
-| D-dev1-13 | ĐANG LÀM | |
+| D-dev1-11 | XONG | `PlatformOperator.SELF_SERVICE_ID` (= `SelfService.ACTOR`) bị `PlatformOperatorFilter` từ chối; `SelfService.Origin` (tenant, user, request id) được `PlatformAudit` ghi vào `detail.selfService` cùng transaction; thêm `SIGNUP_STARTED`; IT kiểm từng đường ghi: `PLAN_CHANGED`, `PROMO_CODE_REDEEMED` (`BillingPlanChangeIT`), `PAYMENT_STARTED` (`BillingPaymentIT`), `SIGNUP_STARTED`/`TRIAL_SIGNUP_PROVISIONED` (`BillingTrialIT`); job nền không dùng ACTOR |
+| D-dev1-12 | XONG | `PlanChangeService`: nâng cấp chỉ khi phí ≥ và không bớt module/tính năng/giới hạn (`reductions` trong preview); vừa thêm vừa bớt module → `MIXED`: thêm từ hôm nay, module bớt chạy tiếp đến cuối kỳ rồi chỉ đọc (`reductionsEffectiveDate`); IT `BillingPlanChangeIT.aChangeThatAddsAndRemoves…`. Hạn chế: tính năng/giới hạn của gói mới áp dụng từ ngày hiệu lực của gói (không tách theo từng tính năng) |
+| D-dev1-13 | XONG | `DunningService`: từ D+15 và khi chỉ đọc/khóa gửi thêm Tenant Owner (`DUNNING_OWNER_*`); banner: `GET /api/v1/saas/billing/overdue` (được phép khi tạm ngưng); IT `BillingDunningIT` |
 | D-dev1-14 | ĐANG LÀM | |
 
 ## Việc tiếp theo

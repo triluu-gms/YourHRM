@@ -58,6 +58,7 @@ class BillingPaymentIT extends BillingTestBase {
                 "{\"returnUrl\":\"https://app/billing\"}").andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PENDING")).andExpect(jsonPath("$.provider").value("DEV"));
         String txn = read(started, "$.providerTxnId");
+        assertThat(selfServiceAudits("PAYMENT_STARTED", tenant, owner.userId())).isEqualTo(1);
         assertThat(read(started, "$.checkoutUrl")).contains(txn);
         String amount = read(started, "$.amount");
 

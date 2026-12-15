@@ -50,6 +50,7 @@ class BillingPlanChangeIT extends BillingTestBase {
 
         asPost(owner, "/api/v1/saas/billing/plan-change", "{\"planVersionId\":\"" + pro + "\"}")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.mode").value("UPGRADE"));
+        assertThat(selfServiceAudits("PLAN_CHANGED", tenant, owner.userId())).isEqualTo(1);
         UUID newSub = ADMIN.queryForObject("""
                 select id from saas.subscription where tenant_id = ? and plan_version_id = ? and status = 'ACTIVE'""",
                 UUID.class, tenant, pro);
@@ -85,5 +86,45 @@ class BillingPlanChangeIT extends BillingTestBase {
         asPost(owner, "/api/v1/saas/billing/promotions", "{\"code\":\"own-" + sfx + "\"}").andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("OWN-" + sfx.toUpperCase()));
         asGet(owner, "/api/v1/saas/billing/subscription").andExpect(jsonPath("$.promotions.length()").value(1));
+        assertThat(selfServiceAudits("PROMO_CODE_REDEEMED", tenant, owner.userId())).isEqualTo(1);
+    }
+
+    /** D-dev1-12: taking anything away is never an upgrade; adding and removing modules is split. */
+    @Test
+    void aChangeThatAddsAndRemovesModulesIsSplitAndALowerLimitIsADowngrade() throws Exception {
+        String sfx = sfx();
+        UUID tenant = tenant(sfx, planVersion(sfx));
+        priceBook(sfx, tenant);
+        TestUser owner = owner(tenant);
+        LocalDate today = today();
+        LocalDate periodEnd = today.withDayOfMonth(1).plusMonths(1);
+
+        // same modules, more expensive is impossible here, but one limit lower: a downgrade at the period end
+        UUID fewerPlan = vn.yourhrm.shared.common.id.Ids.newId();
+        ADMIN.update("insert into saas.plan (id, code, name_vi, name_en) values (?, ?, 'Ít', 'Fewer')", fewerPlan,
+                "FEWER-" + sfx);
+        UUID fewer = vn.yourhrm.shared.common.id.Ids.newId();
+        ADMIN.update("""
+                insert into saas.plan_version (id, plan_id, plan_version, modules, limits, valid_from)
+                values (?, ?, 1, '["core","hr","att","pay"]', '{"legal_entities":1}', date '2025-01-01')""",
+                fewer, fewerPlan);
+        asPost(owner, "/api/v1/saas/billing/plan-change/preview", "{\"planVersionId\":\"" + fewer + "\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.mode").value("DOWNGRADE"))
+                .andExpect(jsonPath("$.reductions[0]").value("limit.legal_entities"))
+                .andExpect(jsonPath("$.effectiveDate").value(periodEnd.toString()));
+
+        // adds rec, removes att and pay: rec from today, pay (contract price) runs on until the period ends
+        UUID mix = otherPlanVersion("MIX-" + sfx, "[\"core\",\"hr\",\"rec\"]");
+        asPost(owner, "/api/v1/saas/billing/plan-change", "{\"planVersionId\":\"" + mix + "\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.mode").value("MIXED"))
+                .andExpect(jsonPath("$.effectiveDate").value(today.toString()))
+                .andExpect(jsonPath("$.reductionsEffectiveDate").value(periodEnd.toString()));
+        UUID newSub = ADMIN.queryForObject("select id from saas.subscription where tenant_id = ? and plan_version_id = ?",
+                UUID.class, tenant, mix);
+        assertThat(ADMIN.queryForList("""
+                select item_code || ':' || coalesce(price_override_amount::int::text, '-') || ':'
+                       || coalesce(end_date::text, 'open') from saas.subscription_item
+                 where tenant_id = ? and subscription_id = ? order by 1""", String.class, tenant, newSub))
+                .containsExactly("core:-:open", "hr:-:open", "pay:30000:" + periodEnd.minusDays(1), "rec:-:open");
     }
 }

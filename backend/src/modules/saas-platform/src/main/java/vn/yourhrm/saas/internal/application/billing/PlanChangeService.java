@@ -64,7 +64,8 @@ public class PlanChangeService {
 
     public record Preview(String mode, LocalDate effectiveDate, String fromPlan, String toPlan, String fromCycle,
             String toCycle, Quote currentPeriod, Quote changedPeriod, BigDecimal proratedDifference,
-            BigDecimal monthlyBefore, BigDecimal monthlyAfter) {
+            BigDecimal monthlyBefore, BigDecimal monthlyAfter, List<String> reductions,
+            LocalDate reductionsEffectiveDate) {
     }
 
     private static final Set<String> RUNNING = Set.of("TRIAL", "ACTIVE", "PAST_DUE");
@@ -210,11 +211,21 @@ public class PlanChangeService {
         List<SubscriptionItem> probeItems = items(tenantId, cur, target, next.atDay(1), newEnd);
         Quote after = invoices.quote(tenantId, nextMonth, "MONTHLY",
                 hypothetical(stored, cur, target, next.atDay(1), seats, probeItems, newEnd));
-        boolean upgrade = trial || (cycle.equals(cur.billingCycle())
-                && after.subtotal().compareTo(before.subtotal()) >= 0);
-        String mode = trial ? "TRIAL_CONVERSION" : !cycle.equals(cur.billingCycle()) ? "CYCLE_CHANGE"
-                : upgrade ? "UPGRADE" : "DOWNGRADE";
-        LocalDate eff = upgrade ? today : BillingPeriods.nextPeriodStart(cur.billingCycle(), today);
+        // D-dev1-12: an upgrade costs at least as much AND takes nothing away (module, feature, limit); a change that
+        // adds and removes modules is split: the additions from today, the removals at the end of the period
+        PlanVersionRow curVersion = catalogue.version(cur.planVersionId()).orElseThrow();
+        List<String> reductions = trial ? List.of() : reductions(curVersion, target);
+        List<String> removedModules = trial ? List.of() : modules(curVersion).stream()
+                .filter(m -> !modules(target).contains(m)).toList();
+        boolean addsModules = modules(target).stream().anyMatch(m -> !modules(curVersion).contains(m));
+        boolean sameCycle = cycle.equals(cur.billingCycle());
+        boolean upgrade = trial || (sameCycle && after.subtotal().compareTo(before.subtotal()) >= 0
+                && reductions.isEmpty());
+        boolean mixed = !trial && sameCycle && !upgrade && addsModules && !removedModules.isEmpty();
+        String mode = trial ? "TRIAL_CONVERSION" : !sameCycle ? "CYCLE_CHANGE"
+                : upgrade ? "UPGRADE" : mixed ? "MIXED" : "DOWNGRADE";
+        LocalDate periodEnd = BillingPeriods.nextPeriodStart(cur.billingCycle(), today);
+        LocalDate eff = upgrade || mixed ? today : periodEnd;
         if (operator && in.effectiveDate() != null) {
             if (in.effectiveDate().isBefore(today.withDayOfMonth(1))) {
                 throw ApiException.unprocessable("invalid-plan-change", "The effective date cannot be in a closed month");
@@ -224,7 +235,19 @@ public class PlanChangeService {
         if (trial) {
             eff = today;
         }
-        List<SubscriptionItem> newItems = items(tenantId, cur, target, eff, newEnd);
+        List<SubscriptionItem> newItems = new ArrayList<>(items(tenantId, cur, target, eff, newEnd));
+        if (mixed) {
+            // removed modules run on (at their price) until the period ends, then become read-only (BR-011)
+            LocalDate lastDay = periodEnd.minusDays(1);
+            for (SubscriptionItem i : commercial.items(tenantId)) {
+                if (i.subscriptionId().equals(cur.id()) && removedModules.contains(i.itemCode())
+                        && (i.endDate() == null || !i.endDate().isBefore(eff))) {
+                    newItems.add(new SubscriptionItem(null, null, i.itemCode(), i.quantityBasis(), eff,
+                            i.endDate() == null || i.endDate().isAfter(lastDay) ? lastDay : i.endDate(),
+                            i.priceOverrideAmount(), "VND", i.committedSeats()));
+                }
+            }
+        }
         Period period = BillingPeriods.period(cur.billingCycle(), eff);
         Quote current = invoices.quote(tenantId, period, cur.billingCycle(), stored);
         Quote changed = invoices.quote(tenantId, period, cur.billingCycle(),
@@ -232,7 +255,8 @@ public class PlanChangeService {
         PlanVersionRow from = catalogue.version(cur.planVersionId()).orElseThrow();
         Preview preview = new Preview(mode, eff, from.planCode() + " v" + from.version(),
                 target.planCode() + " v" + target.version(), cur.billingCycle(), cycle, current, changed,
-                changed.total().subtract(current.total()), before.subtotal(), after.subtotal());
+                changed.total().subtract(current.total()), before.subtotal(), after.subtotal(), reductions,
+                reductions.isEmpty() ? null : mixed || !upgrade ? (mixed ? periodEnd : eff) : null);
         return new Plan(cur, target, cycle, seats, newItems, preview, newEnd);
     }
 
@@ -286,6 +310,31 @@ public class PlanChangeService {
         return subs.stream().filter(s -> RUNNING.contains(s.status()))
                 .filter(s -> !s.startDate().isAfter(day) && (s.endDate() == null || !s.endDate().isBefore(day)))
                 .findFirst().orElse(null);
+    }
+
+    /** What the target takes away from the current version: modules, enabled features, lower limits. */
+    private List<String> reductions(PlanVersionRow from, PlanVersionRow to) {
+        List<String> out = new ArrayList<>();
+        List<String> toModules = modules(to);
+        modules(from).stream().filter(m -> !toModules.contains(m)).forEach(m -> out.add("module." + m));
+        var fromFeatures = json.readTree(from.features() == null ? "{}" : from.features());
+        var toFeatures = json.readTree(to.features() == null ? "{}" : to.features());
+        fromFeatures.propertyNames().forEach(k -> {
+            if (fromFeatures.get(k).asBoolean() && (toFeatures.get(k) == null || !toFeatures.get(k).asBoolean())) {
+                out.add(k);
+            }
+        });
+        var fromLimits = json.readTree(from.limits() == null ? "{}" : from.limits());
+        var toLimits = json.readTree(to.limits() == null ? "{}" : to.limits());
+        fromLimits.propertyNames().forEach(k -> {
+            var t = toLimits.get(k);
+            // a missing limit = unlimited, never a reduction
+            if (t != null && t.isNumber() && fromLimits.get(k).isNumber()
+                    && t.decimalValue().compareTo(fromLimits.get(k).decimalValue()) < 0) {
+                out.add("limit." + k);
+            }
+        });
+        return out;
     }
 
     private List<String> modules(PlanVersionRow v) {
