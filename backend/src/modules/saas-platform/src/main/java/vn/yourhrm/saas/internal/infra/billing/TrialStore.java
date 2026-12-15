@@ -24,11 +24,17 @@ public class TrialStore {
     public record Signup(UUID id, String email, String emailDomain, String phone, String fullName, String companyName,
             String taxCode, String campaignCode, boolean sampleData, String otpHash, Instant otpExpiresAt,
             int otpAttempts, String status, String duplicateReason, UUID duplicateTenantId, UUID tenantId,
-            String error, Instant createdAt, Instant verifiedAt) {
+            String error, Instant createdAt, Instant verifiedAt, boolean phoneVerified) {
+
+        /** A marker carrying only a status (and an expiry), for the service's own flow control. */
+        public static Signup marker(String status, Instant otpExpiresAt) {
+            return new Signup(null, null, null, null, null, null, null, null, false, null, otpExpiresAt, 0, status,
+                    null, null, null, null, null, null, false);
+        }
     }
 
     public record TrialTenant(UUID tenantId, String campaignCode, UUID signupRequestId, LocalDate trialEndsOn,
-            LocalDate expiredOn, LocalDate purgeOn, Instant convertedAt) {
+            LocalDate expiredOn, LocalDate purgeOn, Instant convertedAt, UUID sampleBatchId, String sampleStatus) {
     }
 
     private static final String C_COLS = """
@@ -38,10 +44,11 @@ public class TrialStore {
     private static final String S_COLS = """
             id, email, email_domain, phone, full_name, company_name, tax_code, campaign_code, sample_data, otp_hash,
             otp_expires_at, otp_attempts, status, duplicate_reason, duplicate_tenant_id, tenant_id, error, created_at,
-            verified_at from saas.signup_request""";
+            verified_at, phone_verified from saas.signup_request""";
 
     private static final String T_COLS = """
-            tenant_id, campaign_code, signup_request_id, trial_ends_on, expired_on, purge_on, converted_at
+            tenant_id, campaign_code, signup_request_id, trial_ends_on, expired_on, purge_on, converted_at,
+            sample_batch_id, sample_status
               from saas.trial_tenant""";
 
     private final PlatformDb db;
@@ -67,13 +74,13 @@ public class TrialStore {
                 rs.getString(5), rs.getString(6), rs.getString(7), rs.getString(8), rs.getBoolean(9), rs.getString(10),
                 instant(rs.getTimestamp(11)), rs.getInt(12), rs.getString(13), rs.getString(14),
                 rs.getObject(15, UUID.class), rs.getObject(16, UUID.class), rs.getString(17),
-                instant(rs.getTimestamp(18)), instant(rs.getTimestamp(19)));
+                instant(rs.getTimestamp(18)), instant(rs.getTimestamp(19)), rs.getBoolean(20));
     }
 
     private static TrialTenant trial(ResultSet rs, int n) throws SQLException {
         return new TrialTenant(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class),
                 rs.getObject(4, LocalDate.class), rs.getObject(5, LocalDate.class), rs.getObject(6, LocalDate.class),
-                instant(rs.getTimestamp(7)));
+                instant(rs.getTimestamp(7)), rs.getObject(8, UUID.class), rs.getString(9));
     }
 
     // ------------------------------------------------------------------------------------------------ campaigns
@@ -154,10 +161,32 @@ public class TrialStore {
         db.jdbc().sql("""
                         update saas.signup_request
                            set status = :s, error = :e, tenant_id = coalesce(:t, tenant_id),
+                               phone = case when :s in ('REJECTED', 'EXPIRED') then null else phone end,
                                decided_by = coalesce(:by, decided_by)
                          where id = :id""")
                 .param("s", status).param("e", error).param("t", tenantId).param("by", decidedBy).param("id", id)
                 .update();
+    }
+
+    /** The e-mail code was right: the phone code step starts (D-dev1-15). */
+    public void phoneStep(UUID id, String otpHash, Instant expires) {
+        db.jdbc().sql("""
+                        update saas.signup_request
+                           set status = 'PENDING_PHONE_OTP', otp_hash = :h, otp_expires_at = :x, otp_attempts = 0
+                         where id = :id""")
+                .param("h", otpHash).param("x", java.sql.Timestamp.from(expires)).param("id", id).update();
+    }
+
+    public void phoneVerified(UUID id) {
+        db.jdbc().sql("update saas.signup_request set phone_verified = true, otp_hash = null where id = :id")
+                .param("id", id).update();
+    }
+
+    public void setSample(UUID tenantId, UUID batchId, String status) {
+        db.jdbc().sql("""
+                        update saas.trial_tenant set sample_batch_id = coalesce(:b, sample_batch_id), sample_status = :s
+                         where tenant_id = :t""")
+                .param("b", batchId).param("s", status).param("t", tenantId).update();
     }
 
     public void verified(UUID id) {

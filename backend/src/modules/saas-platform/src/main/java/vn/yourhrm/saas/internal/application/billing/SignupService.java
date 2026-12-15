@@ -94,13 +94,21 @@ public class SignupService {
     private final SecureRandom random = new SecureRandom();
     private final int maxPerDay;
     private final boolean checksum;
+    private final boolean phoneOtp;
+    private final SignupTextMessages texts;
+    private final TrialSampleDataService samples;
 
     public SignupService(TrialStore store, TenantStore tenants, CatalogueStore catalogue,
             ProvisioningService provisioning, CommercialAdminService commercial, MailTransport mail,
             PlatformAudit audit, BusinessClock clock, JsonMapper json,
             @Qualifier(PlatformDb.TX) PlatformTransactionManager tm,
             @Value("${yhrm.saas.signup.max-per-day:5}") int maxPerDay,
-            @Value("${yhrm.saas.signup.mst-checksum:true}") boolean checksum) {
+            @Value("${yhrm.saas.signup.mst-checksum:true}") boolean checksum,
+            @Value("${yhrm.saas.signup.phone-otp:false}") boolean phoneOtp, SignupTextMessages texts,
+            TrialSampleDataService samples) {
+        this.phoneOtp = phoneOtp;
+        this.texts = texts;
+        this.samples = samples;
         this.store = store;
         this.tenants = tenants;
         this.catalogue = catalogue;
@@ -173,7 +181,7 @@ public class SignupService {
         String code = String.format("%06d", random.nextInt(1_000_000));
         return tx.execute(s -> {
             Signup su = store.lockSignup(signupId).orElseThrow(() -> ApiException.notFound("signup", signupId));
-            if (!"PENDING_OTP".equals(su.status())) {
+            if (!"PENDING_OTP".equals(su.status()) && !"PENDING_PHONE_OTP".equals(su.status())) {
                 throw ApiException.conflict("signup-not-pending", "The sign-up is " + su.status());
             }
             if (su.createdAt().isBefore(clock.now().minus(Duration.ofHours(24)))) {
@@ -181,8 +189,12 @@ public class SignupService {
             }
             Instant expires = clock.now().plus(OTP_TTL);
             store.setOtp(signupId, hash(signupId, code), expires);
-            afterCommit(() -> sendCode(su.email(), su.fullName(), code));
-            return new SignupView(signupId, "PENDING_OTP", expires, null);
+            if ("PENDING_PHONE_OTP".equals(su.status())) {
+                afterCommit(() -> sendPhoneCode(su.phone(), code));
+            } else {
+                afterCommit(() -> sendCode(su.email(), su.fullName(), code));
+            }
+            return new SignupView(signupId, su.status(), expires, null);
         });
     }
 
@@ -190,7 +202,7 @@ public class SignupService {
     public SignupView verify(UUID signupId, String code, String address) {
         Signup su = tx.execute(s -> {
             Signup x = store.lockSignup(signupId).orElseThrow(() -> ApiException.notFound("signup", signupId));
-            if (!"PENDING_OTP".equals(x.status())) {
+            if (!"PENDING_OTP".equals(x.status()) && !"PENDING_PHONE_OTP".equals(x.status())) {
                 throw ApiException.conflict("signup-not-pending", "The sign-up is " + x.status());
             }
             if (x.otpAttempts() >= MAX_ATTEMPTS) {
@@ -203,10 +215,21 @@ public class SignupService {
             if (code == null || !MessageDigest.isEqual(hash(signupId, code.strip()).getBytes(StandardCharsets.UTF_8),
                     x.otpHash().getBytes(StandardCharsets.UTF_8))) {
                 store.failedAttempt(signupId);
-                return x.otpAttempts() + 1 >= MAX_ATTEMPTS ? null : new Signup(null, null, null, null, null, null,
-                        null, null, false, null, null, 0, "WRONG", null, null, null, null, null, null);
+                return x.otpAttempts() + 1 >= MAX_ATTEMPTS ? null : Signup.marker("WRONG", null);
             }
-            store.verified(signupId);
+            if ("PENDING_PHONE_OTP".equals(x.status())) {
+                store.phoneVerified(signupId);
+            } else {
+                store.verified(signupId);
+                if (phoneOtp && x.phone() != null && !x.phone().isBlank()) {
+                    // D-dev1-15: the phone code, same mechanism as the e-mail code
+                    String phoneCode = String.format("%06d", random.nextInt(1_000_000));
+                    Instant expires = clock.now().plus(OTP_TTL);
+                    store.phoneStep(signupId, hash(signupId, phoneCode), expires);
+                    afterCommit(() -> sendPhoneCode(x.phone(), phoneCode));
+                    return Signup.marker("PHONE", expires);
+                }
+            }
             if (x.duplicateReason() != null) {
                 store.setStatus(signupId, "REVIEW", null, null, null);
                 audit.record("SIGNUP_REVIEW", null, Map.of("signupId", signupId.toString(),
@@ -221,6 +244,9 @@ public class SignupService {
         }
         if ("WRONG".equals(su.status())) {
             throw ApiException.unprocessable("invalid-otp", "The code is not correct");
+        }
+        if ("PHONE".equals(su.status())) {
+            return new SignupView(signupId, "PENDING_PHONE_OTP", su.otpExpiresAt(), null);
         }
         if (su.duplicateReason() != null) {
             return new SignupView(signupId, "REVIEW", null, null);
@@ -253,7 +279,8 @@ public class SignupService {
         }
         return tx.execute(s -> {
             Signup x = store.lockSignup(signupId).orElseThrow(() -> ApiException.notFound("signup", signupId));
-            if (!"REVIEW".equals(x.status()) && !"PENDING_OTP".equals(x.status())) {
+            if (!"REVIEW".equals(x.status()) && !"PENDING_OTP".equals(x.status())
+                    && !"PENDING_PHONE_OTP".equals(x.status())) {
                 throw ApiException.conflict("signup-done", "The sign-up is " + x.status());
             }
             store.setStatus(signupId, "REJECTED", reason.strip(), null, PlatformContext.operatorId());
@@ -336,6 +363,9 @@ public class SignupService {
             audit.record("TRIAL_SIGNUP_PROVISIONED", tenantId, Map.of("signupId", su.id().toString(),
                     "campaign", c.code(), "trialEndsOn", last.toString()));
         });
+        if (su.sampleData()) {
+            samples.loadInBackground(tenantId);   // D-dev1-16: never blocks nor rolls back the trial
+        }
         return new SignupView(su.id(), "PROVISIONED", null, slug);
     }
 
@@ -375,6 +405,14 @@ public class SignupService {
                             """.formatted(name, code, code), false, null, null, null));
         } catch (RuntimeException e) {
             log.warn("The sign-up code e-mail could not be sent: {}", e.toString());
+        }
+    }
+
+    private void sendPhoneCode(String phone, String code) {
+        try {
+            texts.send(phone, "YourHRM: ma xac minh dang ky dung thu " + code + " (10 phut). Khong chia se ma nay.");
+        } catch (RuntimeException e) {
+            log.warn("The sign-up phone code could not be sent: {}", e.toString());
         }
     }
 

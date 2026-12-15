@@ -15,6 +15,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 import vn.yourhrm.saas.internal.domain.billing.SignupRules;
+import org.springframework.beans.factory.annotation.Autowired;
+import vn.yourhrm.support.RecordingTrialSampleData;
 import vn.yourhrm.support.TestFixtures.TestUser;
 
 /**
@@ -27,6 +29,9 @@ class BillingTrialIT extends BillingTestBase {
 
     static final String BIL = "/api/v1/platform/billing";
     static final String CODE = "424242";
+
+    @Autowired
+    RecordingTrialSampleData sampleData;
 
     static String taxCode() {
         while (true) {
@@ -184,5 +189,41 @@ class BillingTrialIT extends BillingTestBase {
                 .andExpect(status().isConflict());
         assertThat(ADMIN.queryForObject("select status from saas.signup_request where id = ?::uuid", String.class,
                 third)).isEqualTo("EXPIRED");
+    }
+
+    /** D-dev1-16: sample data asked for at sign-up is loaded in the background and removed by the owner. */
+    @Test
+    void sampleDataIsLoadedInTheBackgroundAndRemovedByTheOwner() throws Exception {
+        String sfx = sfx();
+        String campaign = campaign(sfx, planVersion(sfx));
+        String ip = ip();
+        String id = read(pub("/api/v1/public/signup", """
+                {"email":"mau@thu-%s.vn","fullName":"Lê C","companyName":"Công ty Mẫu %s","taxCode":"%s",
+                 "campaign":"%s","sampleData":true}""".formatted(sfx, sfx, taxCode(), campaign), ip)
+                .andExpect(status().isCreated()), "$.signupId");
+        ADMIN.update("update saas.signup_request set otp_hash = ? where id = ?::uuid", sha256(id + ":" + CODE), id);
+        pub("/api/v1/public/signup/" + id + "/verify", "{\"code\":\"" + CODE + "\"}", ip).andExpect(status().isOk());
+        UUID tenant = ADMIN.queryForObject("select tenant_id from saas.signup_request where id = ?::uuid", UUID.class,
+                id);
+        String state = "NONE";
+        for (int i = 0; i < 100 && !"LOADED".equals(state); i++) {
+            Thread.sleep(100);
+            state = ADMIN.queryForObject("select sample_status from saas.trial_tenant where tenant_id = ?",
+                    String.class, tenant);
+        }
+        assertThat(state).isEqualTo("LOADED");
+        assertThat(sampleData.calls(tenant)).singleElement()
+                .satisfies(c -> assertThat(c.boundTenant()).isEqualTo(tenant));
+
+        TestUser owner = owner(tenant);
+        asGet(owner, "/api/v1/saas/billing/trial").andExpect(jsonPath("$.sampleStatus").value("LOADED"));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/v1/saas/billing/trial/sample-data").with(as(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.sampleStatus").value("REMOVED"));
+        assertThat(sampleData.calls(tenant)).extracting(RecordingTrialSampleData.Call::op)
+                .containsExactly("load", "remove");
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/v1/saas/billing/trial/sample-data").with(as(owner)))
+                .andExpect(status().isConflict());
     }
 }

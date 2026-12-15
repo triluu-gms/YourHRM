@@ -46,6 +46,7 @@ class TenantBillingController {
     private final CatalogueService catalogue;
     private final PaymentService payments;
     private final TrialService trials;
+    private final vn.yourhrm.saas.internal.application.billing.TrialSampleDataService samples;
     private final vn.yourhrm.saas.internal.application.billing.CreditService credits;
 
     /** The credit balance and its ledger (receivables screen, D-dev1-14). */
@@ -64,7 +65,9 @@ class TenantBillingController {
 
     TenantBillingController(UsageMeteringService metering, InvoiceService invoices, PlanChangeService plans,
             CatalogueService catalogue, PaymentService payments, TrialService trials,
-            vn.yourhrm.saas.internal.application.billing.CreditService credits) {
+            vn.yourhrm.saas.internal.application.billing.CreditService credits,
+            vn.yourhrm.saas.internal.application.billing.TrialSampleDataService samples) {
+        this.samples = samples;
         this.credits = credits;
         this.trials = trials;
         this.metering = metering;
@@ -124,6 +127,14 @@ class TenantBillingController {
     @AllowedWhileSuspended(reason = "An expired trial is read-only; its owner sees when it will be deleted")
     public TrialTenant trial() {
         return trials.own().orElse(null);
+    }
+
+    /** The Tenant Owner removes the sample data of the trial (D-dev1-16). */
+    @org.springframework.web.bind.annotation.DeleteMapping("/trial/sample-data")
+    @RequiresPermission(value = SaasPermissions.BILLING_UPDATE, tenantWide = true)
+    public TrialTenant removeSampleData() {
+        UUID t = TenantContext.current().tenantId();
+        return SelfService.call("sample-data", () -> samples.remove(t));
     }
 
     @PostMapping("/plan-change")
