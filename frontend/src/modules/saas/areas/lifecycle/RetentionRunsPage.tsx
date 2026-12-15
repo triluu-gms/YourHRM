@@ -12,7 +12,7 @@ import { useRetentionRun, useRetentionRuns, useStartRetentionRun } from './queri
 import { LIFECYCLE_NS } from './i18n';
 
 const RUN_COLOURS: Record<string, string> = { RUNNING: 'blue', COMPLETED: 'green', FAILED: 'red' };
-const OUTCOME_COLOURS: Record<string, string> = { DRY_RUN: 'default', APPLIED: 'green', NO_HANDLER: 'gold', HELD: 'purple', FAILED: 'red' };
+const OUTCOME_COLOURS: Record<string, string> = { DRY_RUN: 'default', APPLIED: 'green', APPLY_DISABLED: 'default', NO_HANDLER: 'gold', HELD: 'purple', FAILED: 'red' };
 
 /**
  * The retention job of the tenant (BR-SAAS-082): runs (scheduled nightly, or started by the DPO) with counts per data

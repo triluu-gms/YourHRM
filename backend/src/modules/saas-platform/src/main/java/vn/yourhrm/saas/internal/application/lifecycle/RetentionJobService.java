@@ -41,7 +41,9 @@ import vn.yourhrm.shared.common.time.BusinessClock;
  * the DPO sees). Every run is kept with an item per category × handler ({@code saas.retention_run[_item]}).
  *
  * <p>Dry run by default: the nightly job applies only when {@code yhrm.saas.lifecycle.retention-apply} is true, and a
- * manual apply by the DPO is refused otherwise ({@code retention-apply-disabled}).
+ * manual apply by the DPO is refused otherwise ({@code retention-apply-disabled}). Even then a category is applied
+ * only when its effective policy has {@code apply_enabled} (D-dev2-12, switched on per category once PO + DPO agree);
+ * otherwise its item is APPLY_DISABLED with the counts.
  */
 @Service
 public class RetentionJobService {
@@ -152,14 +154,17 @@ public class RetentionJobService {
                 items.add(new Object[] {p, null, cutoff, "NO_HANDLER", 0L, 0L, 0L, "no module applies this category"});
                 continue;
             }
+            // D-dev2-12: applied only when the category itself is switched on, otherwise counted
+            boolean countOnly = dryRun || !p.applyEnabled();
+            String outcome = dryRun ? "DRY_RUN" : countOnly ? "APPLY_DISABLED" : "APPLIED";
             for (RetentionHandler h : mine) {
                 try {
                     Result r = h.apply(new Request(p.category(), p.action(), p.anchorEvent(), cutoff, heldSubjects,
-                            dryRun));
+                            countOnly));
                     eligible += r.eligible();
                     applied += r.applied();
                     held += r.held();
-                    items.add(new Object[] {p, h.module(), cutoff, dryRun ? "DRY_RUN" : "APPLIED", r.eligible(),
+                    items.add(new Object[] {p, h.module(), cutoff, outcome, r.eligible(),
                             r.applied(), r.held(), cut(r.detail())});
                 } catch (RuntimeException e) {
                     log.warn("Retention handler {} failed on {}: {}", h.module(), p.category(),

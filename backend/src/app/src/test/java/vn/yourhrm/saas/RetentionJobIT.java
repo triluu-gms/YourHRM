@@ -102,6 +102,17 @@ class RetentionJobIT extends IntegrationTest {
 
         ReflectionTestUtils.setField(retention, "applyEnabled", true);
         try {
+            // D-dev2-12: the category itself must be switched on, otherwise it is only counted
+            mvc.perform(post("/api/v1/saas/privacy/retention-runs").with(as(w.dpo()))
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"dryRun\":false}")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items[?(@.dataCategory == 'PRIVACY_DSR_RECORD')].outcome")
+                            .value("APPLY_DISABLED"))
+                    .andExpect(jsonPath("$.items[?(@.dataCategory == 'PRIVACY_DSR_RECORD')].eligible").value(2))
+                    .andExpect(jsonPath("$.items[?(@.dataCategory == 'PRIVACY_DSR_RECORD')].applied").value(0));
+            assertThat(description(old)).isNotNull();
+            ADMIN.update("""
+                    update saas.retention_policy set apply_enabled = true
+                     where tenant_id = sys.global_tenant_id() and data_category = 'PRIVACY_DSR_RECORD'""");
             mvc.perform(post("/api/v1/saas/privacy/retention-runs").with(as(w.dpo()))
                     .contentType(MediaType.APPLICATION_JSON).content("{\"dryRun\":false}")).andExpect(status().isOk())
                     .andExpect(jsonPath("$.items[?(@.dataCategory == 'PRIVACY_DSR_RECORD')].outcome")
@@ -109,6 +120,9 @@ class RetentionJobIT extends IntegrationTest {
                     .andExpect(jsonPath("$.items[?(@.dataCategory == 'PRIVACY_DSR_RECORD')].applied").value(1));
         } finally {
             ReflectionTestUtils.setField(retention, "applyEnabled", false);
+            ADMIN.update("""
+                    update saas.retention_policy set apply_enabled = false
+                     where tenant_id = sys.global_tenant_id() and data_category = 'PRIVACY_DSR_RECORD'""");
         }
         assertThat(description(old)).isNull();
         assertThat(description(heldOld)).isNotNull();
@@ -116,7 +130,7 @@ class RetentionJobIT extends IntegrationTest {
         assertThat(description(otherOld)).as("another tenant").isNotNull();
 
         mvc.perform(get("/api/v1/saas/privacy/retention-runs").with(as(w.dpo()))).andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2));
+                .andExpect(jsonPath("$.length()").value(3));
     }
 
     @Test

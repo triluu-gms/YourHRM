@@ -19,7 +19,7 @@ public class RetentionRunStore {
 
     /** An effective policy: retention / floor as ISO-8601 periods. */
     public record Policy(String category, String retentionPeriod, String legalFloor, String anchorEvent,
-            String action, boolean tenantOverride) {
+            String action, boolean tenantOverride, boolean applyEnabled) {
     }
 
     public record Run(UUID id, boolean dryRun, String triggerType, UUID requestedBy, LocalDate asOf, String status,
@@ -44,13 +44,13 @@ public class RetentionRunStore {
     public List<Policy> effectivePolicies() {
         return db.jdbc().sql("""
                         select distinct on (data_category) data_category, saas.retention_iso(retention_period),
-                               saas.retention_iso(legal_floor), anchor_event, action, tenant_id = :t
+                               saas.retention_iso(legal_floor), anchor_event, action, tenant_id = :t, apply_enabled
                           from saas.retention_policy
                          where tenant_id in (:t, sys.global_tenant_id())
                          order by data_category, (tenant_id = :t) desc""")
                 .param("t", tenant())
                 .query((rs, n) -> new Policy(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
-                        rs.getString(5), rs.getBoolean(6)))
+                        rs.getString(5), rs.getBoolean(6), rs.getBoolean(7)))
                 .list();
     }
 
