@@ -40,6 +40,12 @@ public final class WebhookEvents {
 
     public static final String TEST = "webhook.test";
 
+    /**
+     * Public types reserved but not supported yet (D-dev4-13): {@code applicant.hired} comes with the Recruitment
+     * module's public api and {@code rec.CandidateHired} (thin payload, D7). Listed in the OpenAPI document.
+     */
+    public static final List<String> NOT_YET_SUPPORTED = List.of("applicant.hired");
+
     private static final Map<String, EventType> TYPES = new LinkedHashMap<>();
     private static final Map<String, Function<Source, Optional<PublicEvent>>> MAPPINGS = new LinkedHashMap<>();
 

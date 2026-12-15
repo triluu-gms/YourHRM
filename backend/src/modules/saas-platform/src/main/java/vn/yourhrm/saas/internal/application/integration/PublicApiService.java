@@ -328,7 +328,10 @@ public class PublicApiService {
         doc.put("openapi", "3.0.3");
         doc.put("info", Map.of("title", "YourHRM public API", "version", "v1", "description",
                 "Read-only access to the tenant's HR data. Errors are RFC 9457 problem details; POST requests need an "
-                        + "idempotencyKey query parameter; pages are cursor based; limits answer 429 with Retry-After."));
+                        + "Idempotency-Key header; pages are cursor based; limits answer 429 with Retry-After. Not supported yet: "
+                        + "candidates / applicants (resource and webhook " + String.join(", ", vn.yourhrm.saas.internal.domain.integration.WebhookEvents.NOT_YET_SUPPORTED) + ")."));
+        doc.put("x-not-supported", Map.of("resources", List.of("candidates"), "webhookEvents",
+                vn.yourhrm.saas.internal.domain.integration.WebhookEvents.NOT_YET_SUPPORTED));
         doc.put("servers", List.of(Map.of("url", serverUrl)));
         doc.put("paths", paths);
         doc.put("components", Map.of("schemas", schemas, "securitySchemes", Map.of(

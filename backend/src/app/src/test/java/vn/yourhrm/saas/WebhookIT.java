@@ -152,6 +152,8 @@ class WebhookIT extends IntegrationTest {
         // thin payload: ids and the API path, never a name (D-dev4-05)
         assertThat(r.body()).contains(employment.toString()).contains("/employees/" + employment)
                 .doesNotContain("Nguyễn");
+        assertThat(JsonPath.<Integer>read(r.body(), "$.schemaVersion")).isEqualTo(WebhookService.SCHEMA_VERSION);
+        assertThat(JsonPath.<String>read(r.body(), "$.legalEntityId")).isNotBlank();
         long t = Long.parseLong(r.headers().get("signature").substring(2, r.headers().get("signature").indexOf(',')));
         assertThat(r.headers().get("signature")).isEqualTo(WebhookService.signature(subA[1], t, r.body()));
         assertThat(deliveryOf(a.tenant(), subA[0])).containsEntry("status", "SUCCEEDED").containsEntry("attempts", 1)
@@ -191,6 +193,17 @@ class WebhookIT extends IntegrationTest {
         assertThat(worker.delayAfter(1)).hasMinutes(1);
         assertThat(worker.delayAfter(3)).hasMinutes(4);
         assertThat(worker.delayAfter(12)).hasHours(6);
+        // the whole retry window (without and with jitter, which only lengthens) is at least 24 h (D-dev4-06)
+        java.time.Duration window = java.time.Duration.ZERO;
+        java.time.Duration jittered = java.time.Duration.ZERO;
+        for (int n = 1; n < worker.maxAttempts(); n++) {
+            window = window.plus(worker.delayAfter(n));
+            jittered = jittered.plus(worker.jitteredDelayAfter(n));
+            assertThat(worker.jitteredDelayAfter(n)).isBetween(worker.delayAfter(n),
+                    worker.delayAfter(n).multipliedBy(11).dividedBy(10));
+        }
+        assertThat(window).isGreaterThanOrEqualTo(java.time.Duration.ofHours(24));
+        assertThat(jittered).isGreaterThanOrEqualTo(window);
         assertThat(worker.drain(100)).isZero();           // not before the back-off
         for (int i = 1; i < worker.maxAttempts(); i++) {
             ADMIN.update("update saas.job set not_before = now() where tenant_id = ? and queue = 'webhook' "
@@ -265,22 +278,38 @@ class WebhookIT extends IntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("idempotency-key-required"));
-        String first = mvc.perform(post("/api/public/v1/webhooks?idempotencyKey=create-hook-0001")
+        String first = mvc.perform(post("/api/public/v1/webhooks").header("Idempotency-Key", "create-hook-0001")
                         .header("Authorization", "Bearer " + key).contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        String again = mvc.perform(post("/api/public/v1/webhooks?idempotencyKey=create-hook-0001")
+        String again = mvc.perform(post("/api/public/v1/webhooks").header("Idempotency-Key", "create-hook-0001")
                         .header("Authorization", "Bearer " + key).contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isCreated()).andExpect(header().string("Idempotent-Replayed", "true"))
                 .andReturn().getResponse().getContentAsString();
         assertThat(again).isEqualTo(first);
-        mvc.perform(post("/api/public/v1/webhooks?idempotencyKey=create-hook-0001")
+        mvc.perform(post("/api/public/v1/webhooks").header("Idempotency-Key", "create-hook-0001")
                 .header("Authorization", "Bearer " + key).contentType(MediaType.APPLICATION_JSON)
                 .content(body.replace("iPaaS hook", "other"))).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("idempotency-key-reused"));
         assertThat(ADMIN.queryForObject("select count(*) from saas.webhook_subscription where tenant_id = ?",
                 Integer.class, w.tenant())).isEqualTo(1);
+
+        // the same key in another tenant is another request: keys are kept per tenant and client (D-dev4-14)
+        World other = world("wh-api-2");
+        String otherKey = JsonPath.read(mvc.perform(post("/api/v1/saas/api-clients").with(as(other.admin()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"iPaaS\",\"scopes\":[\"webhooks:write\"]}"))
+                .andReturn().getResponse().getContentAsString(), "$.apiKey");
+        String otherFirst = mvc.perform(post("/api/public/v1/webhooks").header("Idempotency-Key", "create-hook-0001")
+                        .header("Authorization", "Bearer " + otherKey).contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated()).andExpect(header().doesNotExist("Idempotent-Replayed"))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<String>read(otherFirst, "$.subscription.id"))
+                .isNotEqualTo(JsonPath.<String>read(first, "$.subscription.id"));
+        assertThat(ADMIN.queryForObject("select count(*) from saas.webhook_subscription where tenant_id = ?",
+                Integer.class, other.tenant())).isEqualTo(1);
 
         // the client sees its own subscriptions only; a Tenant Admin subscription is not its business
         subscription(w.admin(), "\"employee.created\"", null);
@@ -295,7 +324,7 @@ class WebhookIT extends IntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"ro\",\"scopes\":[\"employees:read\"]}"))
                 .andReturn().getResponse().getContentAsString(), "$.apiKey");
-        mvc.perform(post("/api/public/v1/webhooks?idempotencyKey=create-hook-0002")
+        mvc.perform(post("/api/public/v1/webhooks").header("Idempotency-Key", "create-hook-0002")
                 .header("Authorization", "Bearer " + readOnly).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("insufficient-scope"));
     }

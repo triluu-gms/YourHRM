@@ -30,7 +30,7 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
  * Sends the webhook deliveries ({@code webhook.Deliver} jobs of queue {@code webhook}, claimed fairly across tenants
  * with {@code saas.claim_jobs}). Per delivery, in the tenant's context: a 2xx answer is SUCCEEDED; anything else (no
  * answer, timeout, non-2xx) is logged and retried after {@code backoff × 2^(n-1)} capped at {@code max-backoff}
- * (default 1 min … 6 h), and after {@code max-attempts} (default 12, ≈ 30 h ≥ 24 h, D-dev4-06) parked DEAD for the
+ * (default 1 min … 6 h), and after {@code max-attempts} (default 13 = the first attempt and 12 retries, waits summing to ≈ 26.5 h ≥ 24 h, D-dev4-06; 12 attempts would wait only ≈ 20.5 h) parked DEAD for the
  * dead-letter list. A delivery that is no longer PENDING (subscription deleted, replayed elsewhere) or whose
  * subscription is paused finishes its job without sending (paused: CANCELLED, replayable).
  */
@@ -55,7 +55,7 @@ public class WebhookWorker {
     public WebhookWorker(WebhookStore store, WebhookService webhooks, WebhookTransport transport,
             OutboundUrlPolicy urls, JsonMapper json, ObjectProvider<TenantNotices> notices,
             @Qualifier(SaasDb.TX) PlatformTransactionManager tm,
-            @Value("${yhrm.saas.webhooks.max-attempts:12}") int maxAttempts,
+            @Value("${yhrm.saas.webhooks.max-attempts:13}") int maxAttempts,
             @Value("${yhrm.saas.webhooks.backoff:1m}") Duration backoff,
             @Value("${yhrm.saas.webhooks.max-backoff:6h}") Duration maxBackoff) {
         this.store = store;
@@ -70,10 +70,20 @@ public class WebhookWorker {
         this.maxBackoff = maxBackoff;
     }
 
-    /** The wait before attempt {@code n + 1} after {@code n} failed attempts. */
+    /** The wait before attempt {@code n + 1} after {@code n} failed attempts, without jitter. */
     public Duration delayAfter(int failedAttempts) {
         Duration d = backoff.multipliedBy(1L << Math.min(Math.max(failedAttempts - 1, 0), 20));
         return d.compareTo(maxBackoff) > 0 ? maxBackoff : d;
+    }
+
+    /**
+     * {@link #delayAfter} plus a random 0..10 % (D-dev4-06: jitter spreads the retries of many deliveries; it only
+     * lengthens the wait, so the total retry window stays at least the documented 24 h).
+     */
+    public Duration jitteredDelayAfter(int failedAttempts) {
+        Duration d = delayAfter(failedAttempts);
+        long extra = (long) (d.toMillis() * 0.1 * java.util.concurrent.ThreadLocalRandom.current().nextDouble());
+        return d.plusMillis(extra);
     }
 
     public int maxAttempts() {
@@ -186,7 +196,7 @@ public class WebhookWorker {
                 }
             }
         } else {
-            Instant next = Instant.now().plus(delayAfter(attempt - maxAttempts * d.replays()));
+            Instant next = Instant.now().plus(jitteredDelayAfter(attempt - maxAttempts * d.replays()));
             tx.executeWithoutResult(st -> {
                 store.recordAttempt(tenant, deliveryId, attempt, httpStatus, ms, err, "PENDING", next);
                 store.retryJob(tenant, job.id(), next, err);

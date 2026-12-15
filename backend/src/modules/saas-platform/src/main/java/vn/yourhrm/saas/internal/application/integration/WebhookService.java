@@ -183,13 +183,20 @@ public class WebhookService {
 
     // ---------------------------------------------------------------- delivery helpers (consumer, worker)
 
-    /** The thin JSON body of a delivery (D-dev4-05). */
+    /** Version of the delivery body layout (D-dev4-05); raised on an incompatible change. */
+    public static final int SCHEMA_VERSION = 1;
+
+    /** The thin JSON body of a delivery (D-dev4-05): ids only, with the legal entity and the schema version. */
     public String payload(UUID eventId, PublicEvent e, Instant occurredAt) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("id", eventId.toString());
         body.put("type", e.type());
         body.put("occurredAt", occurredAt.toString());
         body.put("apiVersion", "v1");
+        body.put("schemaVersion", SCHEMA_VERSION);
+        if (e.legalEntityId() != null) {
+            body.put("legalEntityId", e.legalEntityId().toString());
+        }
         body.put("data", e.data());
         return json.writeValueAsString(body);
     }

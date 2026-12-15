@@ -62,20 +62,16 @@ class PublicApiController {
     }
 
     /**
-     * Registers a subscription owned by the API client; the idempotency key is required (query parameter
-     * {@code idempotencyKey}: request headers are not read by application code, ArchUnit rule of ADR-0003,
+     * Registers a subscription owned by the API client; the {@code Idempotency-Key} header is required (ADR-0014 §3,
      * D-dev4-14): the same key with the same body answers the stored response (the secret included), with another
-     * body 422.
+     * body 422. Keys are kept per tenant and client.
      */
     @PostMapping(value = "/v1/webhooks", consumes = MediaType.APPLICATION_JSON_VALUE)
     @PublicEndpoint(reason = "Public API: registers a webhook of the API client, scope webhooks:write")
-    public ResponseEntity<String> createWebhook(@RequestParam(value = "idempotencyKey", required = false) String key,
+    public ResponseEntity<String> createWebhook(jakarta.servlet.http.HttpServletRequest request,
             @RequestBody String body) {
         ApiCaller c = require(ApiScopes.WEBHOOKS_WRITE);
-        if (key == null || !key.matches("^[A-Za-z0-9._:-]{8,128}$")) {
-            throw ApiException.unprocessable("idempotency-key-required",
-                    "An idempotencyKey of 8..128 characters [A-Za-z0-9._:-] is required");
-        }
+        String key = IdempotencyKeyResolver.require(request);
         String hash = ApiClientService.sha256("POST /v1/webhooks\n" + body);
         var stored = idempotency.find(c, key);
         if (stored.isPresent()) {

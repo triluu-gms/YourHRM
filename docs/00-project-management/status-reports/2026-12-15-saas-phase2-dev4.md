@@ -9,7 +9,7 @@
 | BR | Trạng thái | Bằng chứng (class, endpoint, route FE, test) | Còn thiếu |
 |---|---|---|---|
 | BR-SAAS-056 API key / OAuth client credentials | DONE | `saas.api_client`, `api_access_token` (migration `saas/V202701021000`, row audit `core/V202701021005`); `ApiClientService` (tạo, sửa, xoay vòng có ân hạn 24h / ngay, thu hồi có lý do, hết hạn), `/api/v1/saas/api-clients/*`; token `POST /api/public/oauth/token`; chuỗi security riêng `PublicApiSecurityConfiguration` (opaque bearer, không JWT người dùng); FE `/saas/api-clients` (`ApiClientsPage`, `apiClients.test.tsx`); `PublicApiIT` | Bí mật lưu SHA-256 tại YourHRM thay vì Keycloak (D-dev4-01) |
-| BR-SAAS-055 Public REST API `/api/public/v1` | DONE | SPI `saas.api.PublicDataProvider`; facade `CorePublicData` (org-units, positions), `PeoplePublicData` (employees, assignments, contracts), `AttendancePublicData` (daily-timesheets, leave-requests, leave-balances), `PayrollPublicData` (payroll-results của kỳ đã duyệt); `PublicApiService` (scope, entitlement, giới hạn pháp nhân, phân trang cursor, che PII/lương); OpenAPI 3 `/api/public/v1/openapi.json`; lỗi RFC 9457; `PublicApiIT` (cô lập tenant, scope, che dữ liệu, cursor) | Idempotency key áp cho endpoint ghi duy nhất (`POST /webhooks`) qua query `idempotencyKey` thay vì header (D-dev4-14); chưa có ứng viên (D-dev4-13) |
+| BR-SAAS-055 Public REST API `/api/public/v1` | DONE | SPI `saas.api.PublicDataProvider`; facade `CorePublicData` (org-units, positions), `PeoplePublicData` (employees, assignments, contracts), `AttendancePublicData` (daily-timesheets, leave-requests, leave-balances), `PayrollPublicData` (payroll-results của kỳ đã duyệt); `PublicApiService` (scope, entitlement, giới hạn pháp nhân, phân trang cursor, che PII/lương); OpenAPI 3 `/api/public/v1/openapi.json`; lỗi RFC 9457; `PublicApiIT` (cô lập tenant, scope, che dữ liệu, cursor) | Idempotency key áp cho endpoint ghi duy nhất (`POST /webhooks`) dùng header chuẩn `Idempotency-Key` (D-dev4-14 đã chốt); ứng viên ghi "chưa hỗ trợ" trong OpenAPI `x-not-supported` (D-dev4-13) |
 | BR-SAAS-057 Giới hạn tần suất API | PARTIAL | `ApiRateLimiter`: theo client/phút, tenant/phút (quota `quota.api_requests_per_minute`), client/ngày (`saas.api_usage`); 429 + `Retry-After`, `X-RateLimit-*`; đếm usage theo client | Cửa sổ phút đếm trong bộ nhớ mỗi instance (cần Valkey khi chạy nhiều instance) |
 | BR-SAAS-058 Webhook | DONE | migration `saas/V202701021100` (`webhook_subscription`, `webhook_delivery`, `webhook_attempt`), row audit `core/V202701021105`; consumer bus `saas.Webhooks` (`WebhookConsumer`, ánh xạ `WebhookEvents`), `WebhookWorker` (queue `webhook`, HMAC-SHA256 `X-YourHRM-Signature`, backoff 1m→6h, 12 lần rồi DEAD), khóa ký mã hóa phong bì qua keyring (`SecretEnvelope`/`DataKeys`), chặn SSRF `OutboundUrlPolicy`; `/api/v1/saas/webhooks/*` (đăng ký, tạm dừng, xoay khóa, gửi thử, nhật ký, dead-letter, phát lại); API công khai `GET/POST/DELETE /api/public/v1/webhooks` (scope `webhooks:*`, idempotency key); FE `/saas/webhooks` (`WebhooksPage`, `webhooks.test.tsx`); `WebhookIT`, `OutboundUrlPolicyTest`, `WebhookEventsTest` | `applicant.hired` (chưa có Recruitment) |
 | BR-SAAS-068 Integration hub | PARTIAL | migration `saas/V202701021200` (`integration_connection`, `integration_run`), row audit `core/V202701021205`; SPI `IntegrationConnector` (descriptor, trường cấu hình/xác thực, thao tác); connector mô phỏng `misa-amis`, `bank-h2h`, `vss-ivan`, `esign` (`StubConnectors`, không gửi dữ liệu ra ngoài); thông tin xác thực mã hóa phong bì qua keyring (`SecretEnvelope`), không bao giờ trả về, xóa khi xóa kết nối; nhật ký chạy che PII/số tiền (`PayloadMasker`); kiểm tra, chạy thủ công, chạy lại 1 lần, cảnh báo `saas.IntegrationRunFailed` (1 lần/kết nối/ngày) qua `TenantNotices`; `/api/v1/saas/integrations/*`; webhook DEAD cũng cảnh báo `saas.WebhookDeliveryDead`; FE `/saas/integrations` (`IntegrationsPage`, `integrations.test.tsx`); `IntegrationHubIT`, `PayloadMaskerTest` | Connector thật (MISA, ngân hàng H2H, I-VAN, CA ký số) cần hợp đồng/sandbox nhà cung cấp (D-dev4-15); phân hệ chưa gọi hub (trigger MODULE/SCHEDULE chưa dùng) |
@@ -20,9 +20,32 @@
 
 ## Việc tiếp theo
 
-1. BR-SAAS-066 SMS/Zalo/push.
-2. BR-SAAS-049/050/051 nếu còn thời gian.
+1. D-dev4-01/02: API client thành confidential client Keycloak (port + adapter Keycloak/in-memory, verifier JWT/JWKS + kiểm trạng thái).
+2. D-dev4-04 bộ đếm Valkey; D-dev4-03 cảnh báo UI.
+3. BR-SAAS-066 SMS/Zalo/push theo D-dev4-09/10/11.
+4. BR-SAAS-049/050/051 nếu còn thời gian.
 3. BR-SAAS-057: chuyển cửa sổ đếm phút sang Valkey.
+
+## Quyết định PM/BA đã nhận (2026-12-16)
+
+Nguồn: `2026-12-15-saas-phase2-decisions-pm.md`, `2026-12-15-saas-phase2-decisions-ba.md`.
+
+| ID | Kết quả | Trạng thái thực hiện |
+|---|---|---|
+| D-dev4-01 | CHỐT, ĐỔI sang (a) Keycloak confidential client | ĐANG LÀM (xem Việc tiếp theo) |
+| D-dev4-02 | CHỐT: TTL 15 phút, ân hạn 24h, thu hồi ngay | Áp vào cấu hình client Keycloak cùng D-dev4-01 |
+| D-dev4-03 | CHỐT (b); P3 không qua API; cảnh báo UI khi chọn `personal_data:read` / `pay_data:read` | Backend đã đúng; cảnh báo UI: chưa làm |
+| D-dev4-04 | CHỐT mặc định 120/600/50.000; Bucket4j/Valkey; số theo gói CHỜ PO | Mặc định đã đúng; bộ đếm dùng chung Valkey: chưa làm |
+| D-dev4-05 | CHỐT: thêm `legalEntityId`, `schemaVersion` | XONG (`WebhookService.payload`, `WebhookIT`) |
+| D-dev4-06 | CHỐT: 12 lần, trần 6h, tổng ≥ 24h, jitter, báo DEAD, không tự tắt | XONG: jitter 0–10 % chỉ kéo dài (`jitteredDelayAfter`); test tổng ≥ 24h phát hiện 12 lần thử chỉ chờ ≈ 20,5h (1m…256m + 6h + 6h) nên mặc định đổi thành 13 = lần đầu + 12 lần thử lại (≈ 26,5h); báo DEAD gom theo ngày đã có; không tự tắt subscription |
+| D-dev4-07 | ĐỔI nhỏ: lọc theo trạng thái | Đã đúng: contract.signed chỉ SIGNED/RENEWED/CONVERTED, leave.approved chỉ APPROVED, payroll.* chỉ APPROVED/PAID, khử trùng lặp theo id sự kiện nguồn (unique subscription × event) |
+| D-dev4-08 | CHỐT + bổ sung (1)–(5) | XONG: `OutboundUrlPolicy.resolveChecked` (phân giải 1 lần, kiểm mọi IP, IPv6 riêng tư/NAT64/link-local, metadata, `yhrm.saas.outbound.blocked-cidrs` cho dải K8s), `HttpWebhookTransport` kết nối đúng IP đã kiểm (TLS vẫn kiểm tên qua SNI), không theo redirect, timeout 5s/10s, chỉ đọc dòng trạng thái; từ chối khởi động khi allow-insecure + profile prod; test `OutboundUrlPolicyTest` (gồm DNS rebinding), `HttpWebhookTransportTest`. Connector hiện là stub (không gọi ra ngoài); connector thật phải dùng cùng policy |
+| D-dev4-09 | [verify-legal] push nội dung chung, device token vào danh mục DLCN, cờ tắt push | Làm cùng BR-066 |
+| D-dev4-10 | [verify-legal] chỉ TRANSACTIONAL, khung giờ theo tenant, từ chối nhận | Làm cùng BR-066 |
+| D-dev4-11 | CHỐT: SPI `ContactPhones`, People cài (PM phân công), SPI theo từng người | Làm cùng BR-066 (chỉ SPI + stub) |
+| D-dev4-12 | CHỐT (b) + rào chắn tải | Làm cùng BR-049/050 |
+| D-dev4-13 | CHỐT để sau | XONG: `WebhookEvents.NOT_YET_SUPPORTED`, OpenAPI `x-not-supported` |
+| D-dev4-14 | CHỐT (b) header | XONG: `IdempotencyKeyResolver` + miễn trừ ArchUnit có trích nguồn; bỏ tham số query; test khóa trùng ở hai tenant |
 
 ## Cần PM/BA chốt
 
