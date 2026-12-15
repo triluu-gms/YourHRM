@@ -3,11 +3,9 @@ package vn.yourhrm.saas.internal.web.billing;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
-import org.springframework.http.HttpHeaders;
+import org.springframework.http.RequestEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.saas.internal.application.billing.PaymentService;
@@ -31,10 +29,11 @@ class PublicPaymentController {
 
     @PostMapping("/{provider}/callback")
     @PublicEndpoint(reason = "Called by the payment gateway, which signs the body; the adapter verifies the signature")
-    public Ack callback(@PathVariable String provider, @RequestBody String body, @RequestHeader HttpHeaders headers)
-            throws Exception {
+    public Ack callback(@PathVariable String provider, RequestEntity<String> request) throws Exception {
+        // the gateway's signature header only (never a tenant or user: those come from the payment row)
+        String body = request.getBody() == null ? "" : request.getBody();
         Map<String, String> h = new HashMap<>();
-        headers.forEach((k, v) -> h.put(k.toLowerCase(Locale.ROOT), v.isEmpty() ? null : v.getFirst()));
+        request.getHeaders().forEach((k, v) -> h.put(k.toLowerCase(Locale.ROOT), v.isEmpty() ? null : v.getFirst()));
         PaymentRow p = PlatformContext.call("payment-callback", () -> payments.callback(provider, body, h));
         return new Ack(p.status());
     }

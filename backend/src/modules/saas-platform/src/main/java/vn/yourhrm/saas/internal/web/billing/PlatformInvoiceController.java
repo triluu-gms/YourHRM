@@ -1,5 +1,6 @@
 package vn.yourhrm.saas.internal.web.billing;
 
+import vn.yourhrm.shared.common.time.BusinessClock;
 import static vn.yourhrm.shared.auth.api.PlatformOperator.COMMERCIAL_ADMIN;
 import static vn.yourhrm.shared.auth.api.PlatformOperator.PLATFORM_OPS;
 
@@ -63,7 +64,7 @@ class PlatformInvoiceController {
     @PostMapping("/dunning-runs")
     @RequiresPlatformRole({COMMERCIAL_ADMIN, PLATFORM_OPS})
     public DunningReport dunningRun(@RequestBody(required = false) Day body) {
-        LocalDate day = body == null || body.day() == null ? LocalDate.now() : body.day();
+        LocalDate day = body == null || body.day() == null ? LocalDate.now(BusinessClock.VIETNAM) : body.day();
         return BillingOperatorCall.call(() -> dunning.run(day));
     }
 
@@ -105,7 +106,7 @@ class PlatformInvoiceController {
     @ResponseStatus(HttpStatus.CREATED)
     @RequiresPlatformRole(COMMERCIAL_ADMIN)
     public InvoiceView generate(@PathVariable UUID tenantId, @RequestBody(required = false) Day body) {
-        LocalDate day = body == null || body.day() == null ? LocalDate.now().minusMonths(1) : body.day();
+        LocalDate day = body == null || body.day() == null ? LocalDate.now(BusinessClock.VIETNAM).minusMonths(1) : body.day();
         return BillingOperatorCall.call(() -> invoices.generate(tenantId, day));
     }
 
@@ -151,7 +152,7 @@ class PlatformInvoiceController {
     @PostMapping("/invoice-runs")
     @RequiresPlatformRole({COMMERCIAL_ADMIN, PLATFORM_OPS})
     public RunReport run(@RequestBody(required = false) Day body) {
-        LocalDate day = body == null || body.day() == null ? LocalDate.now().withDayOfMonth(1) : body.day();
+        LocalDate day = body == null || body.day() == null ? LocalDate.now(BusinessClock.VIETNAM).withDayOfMonth(1) : body.day();
         return BillingOperatorCall.call(() -> jobs.invoiceRun(day));
     }
 

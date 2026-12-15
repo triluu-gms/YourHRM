@@ -1,5 +1,6 @@
 package vn.yourhrm.saas.internal.web.billing;
 
+import vn.yourhrm.shared.common.time.BusinessClock;
 import static vn.yourhrm.shared.auth.api.PlatformOperator.COMMERCIAL_ADMIN;
 import static vn.yourhrm.shared.auth.api.PlatformOperator.PLATFORM_OPS;
 
@@ -42,7 +43,7 @@ class PlatformBillingController {
     @PostMapping("/metering-runs")
     @RequiresPlatformRole(PLATFORM_OPS)
     public MeteringReport meter(@RequestBody(required = false) Day body) {
-        LocalDate day = body == null || body.day() == null ? LocalDate.now().minusDays(1) : body.day();
+        LocalDate day = body == null || body.day() == null ? LocalDate.now(BusinessClock.VIETNAM).minusDays(1) : body.day();
         return BillingOperatorCall.call(() -> metering.meterDay(day));
     }
 }

@@ -1,5 +1,6 @@
 package vn.yourhrm.saas.internal.application.billing;
 
+import vn.yourhrm.shared.common.time.BusinessClock;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -188,7 +189,7 @@ public class CatalogueService {
         if (!"PUBLISHED".equals(v.status())) {
             throw ApiException.conflict("not-published", "Only a published version is retired");
         }
-        LocalDate to = validTo == null ? LocalDate.now() : validTo;
+        LocalDate to = validTo == null ? LocalDate.now(BusinessClock.VIETNAM) : validTo;
         if (!to.isAfter(v.validFrom())) {
             throw ApiException.unprocessable("invalid-period", "validTo must be after " + v.validFrom());
         }
@@ -356,7 +357,7 @@ public class CatalogueService {
         if (!"PUBLISHED".equals(b.status())) {
             throw ApiException.conflict("not-published", "Only a published price book is retired");
         }
-        LocalDate to = validTo == null ? LocalDate.now() : validTo;
+        LocalDate to = validTo == null ? LocalDate.now(BusinessClock.VIETNAM) : validTo;
         if (!to.isAfter(b.validFrom())) {
             throw ApiException.unprocessable("invalid-period", "validTo must be after " + b.validFrom());
         }
@@ -454,13 +455,13 @@ public class CatalogueService {
     @PlatformTransactional
     public Redemption redeemAsOperator(UUID tenantId, String code, LocalDate day) {
         commercialStore.tenant(tenantId).orElseThrow(() -> ApiException.notFound("tenant", tenantId));
-        return redeem(tenantId, code, day == null ? LocalDate.now() : day, operator());
+        return redeem(tenantId, code, day == null ? LocalDate.now(BusinessClock.VIETNAM) : day, operator());
     }
 
     /** The Tenant Owner applies a code to their own subscription today (BR-SAAS-010, self-service). */
     @PlatformTransactional
     public Redemption redeemSelfService(UUID tenantId, String code, UUID tenantUserId) {
-        return redeem(tenantId, code, LocalDate.now(), tenantUserId);
+        return redeem(tenantId, code, LocalDate.now(BusinessClock.VIETNAM), tenantUserId);
     }
 
     @PlatformTransactional(readOnly = true)
@@ -499,7 +500,7 @@ public class CatalogueService {
             throw ApiException.unprocessable("invalid-plan-version", "supportLevel is one of " + SUPPORT);
         }
         LocalDate validFrom = in != null && in.validFrom() != null ? in.validFrom()
-                : base != null && "DRAFT".equals(base.status()) ? base.validFrom() : LocalDate.now();
+                : base != null && "DRAFT".equals(base.status()) ? base.validFrom() : LocalDate.now(BusinessClock.VIETNAM);
         return new Content(json.writeValueAsString(modules), json.writeValueAsString(features),
                 json.writeValueAsString(limits), support, validFrom);
     }

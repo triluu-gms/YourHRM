@@ -22,7 +22,7 @@ class BillingDunningIT extends BillingTestBase {
     UUID issuedTenant(String sfx) throws Exception {
         UUID tenant = tenant(sfx, planVersion(sfx));
         priceBook(sfx, tenant);
-        YearMonth month = YearMonth.now().minusMonths(1);
+        YearMonth month = YearMonth.from(today()).minusMonths(1);
         String id = read(opPost(BIL + "/tenants/" + tenant + "/invoices", "{\"day\":\"" + month.atDay(1) + "\"}")
                 .andExpect(status().isCreated()), "$.invoice.id");
         opPost(BIL + "/tenants/" + tenant + "/invoices/" + id + "/issue", null).andExpect(status().isOk());
@@ -35,7 +35,7 @@ class BillingDunningIT extends BillingTestBase {
         UUID tenant = issuedTenant(sfx);
         assertThat(ADMIN.queryForObject("select state from saas.tenant where id = ?", String.class, tenant))
                 .isEqualTo("ACTIVE");
-        LocalDate today = LocalDate.now();
+        LocalDate today = today();
         ADMIN.update("update saas.invoice set due_date = ? where tenant_id = ?", today.minusDays(31), tenant);
 
         opPost(BIL + "/dunning-runs", "{\"day\":\"" + today + "\"}").andExpect(status().isOk());
@@ -68,7 +68,7 @@ class BillingDunningIT extends BillingTestBase {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.effectiveDunningSteps.length()").value(1));
         opPut(BIL + "/tenants/" + tenant + "/profile", "{\"dunningSteps\":[{\"day\":3,\"action\":\"NOPE\"}]}")
                 .andExpect(status().isUnprocessableEntity());
-        LocalDate today = LocalDate.now();
+        LocalDate today = today();
         ADMIN.update("update saas.invoice set due_date = ? where tenant_id = ?", today.minusDays(2), tenant);
         opPost(BIL + "/dunning-runs", "{\"day\":\"" + today + "\"}").andExpect(status().isOk());
         assertThat(ADMIN.queryForObject("select state from saas.tenant where id = ?", String.class, tenant))

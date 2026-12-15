@@ -30,7 +30,7 @@ class BillingPlanChangeIT extends BillingTestBase {
         UUID pro = otherPlanVersion("PRO-" + sfx, "[\"core\",\"hr\",\"att\",\"pay\"]");
         UUID lite = otherPlanVersion("LITE-" + sfx, "[\"core\",\"hr\"]");
         TestUser owner = owner(tenant);
-        LocalDate today = LocalDate.now();
+        LocalDate today = today();
 
         asGet(owner, "/api/v1/saas/billing/subscription").andExpect(status().isOk())
                 .andExpect(jsonPath("$.current.planVersionId").value(pv.toString()))

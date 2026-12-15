@@ -29,7 +29,7 @@ class BillingPaymentIT extends BillingTestBase {
     DevPaymentGateway gateway;
 
     String issue(UUID tenant) throws Exception {
-        YearMonth month = YearMonth.now().minusMonths(1);
+        YearMonth month = YearMonth.from(today()).minusMonths(1);
         String id = read(opPost(BIL + "/tenants/" + tenant + "/invoices", "{\"day\":\"" + month.atDay(1) + "\"}")
                 .andExpect(status().isCreated()), "$.invoice.id");
         opPost(BIL + "/tenants/" + tenant + "/invoices/" + id + "/issue", null).andExpect(status().isOk());
@@ -47,7 +47,7 @@ class BillingPaymentIT extends BillingTestBase {
         UUID tenant = tenant(sfx, planVersion(sfx));
         priceBook(sfx, tenant);
         String invoice = issue(tenant);
-        LocalDate today = LocalDate.now();
+        LocalDate today = today();
         ADMIN.update("update saas.invoice set due_date = ? where tenant_id = ?", today.minusDays(31), tenant);
         opPost(BIL + "/dunning-runs", "{\"day\":\"" + today + "\"}").andExpect(status().isOk());
         assertThat(ADMIN.queryForObject("select state from saas.tenant where id = ?", String.class, tenant))
@@ -95,7 +95,7 @@ class BillingPaymentIT extends BillingTestBase {
                   {"bankTxnRef":"FT-%1$s-1","valueDate":"%2$s","amount":1000000,"content":"CONG TY %1$s TT HD %3$s"},
                   {"bankTxnRef":"FT-%1$s-2","valueDate":"%2$s","amount":2240000,"content":"CK THANH TOAN PHI"},
                   {"bankTxnRef":"FT-%1$s-3","valueDate":"%2$s","amount":50000,"content":"LAI TIEN GUI"}]}"""
-                .formatted(sfx, LocalDate.now(), spaced);
+                .formatted(sfx, today(), spaced);
         opPost(BIL + "/reconciliation/statements", statement).andExpect(status().isOk())
                 .andExpect(jsonPath("$.imported").value(3)).andExpect(jsonPath("$.matched").value(1));
         opPost(BIL + "/reconciliation/statements", statement).andExpect(status().isOk())

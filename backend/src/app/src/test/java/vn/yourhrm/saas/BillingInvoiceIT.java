@@ -37,7 +37,7 @@ class BillingInvoiceIT extends BillingTestBase {
         String sfx = sfx();
         UUID tenant = tenant(sfx, planVersion(sfx));
         priceBook(sfx, tenant);
-        YearMonth month = YearMonth.now().minusMonths(1);
+        YearMonth month = YearMonth.from(today()).minusMonths(1);
         billable(tenant, month, "hr", 37, "SNAPSHOT_JOB");
         billable(tenant, month, "pay", 60, "SNAPSHOT_JOB");
         String t = BIL + "/tenants/" + tenant;
@@ -69,7 +69,7 @@ class BillingInvoiceIT extends BillingTestBase {
         ResultActions issued = opPost(t + "/invoices/" + id + "/issue", null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.invoice.status").value("ISSUED"))
                 .andExpect(jsonPath("$.invoice.einvoiceStatus").value("ISSUED"))
-                .andExpect(jsonPath("$.invoice.dueDate").value(LocalDate.now().plusDays(30).toString()));
+                .andExpect(jsonPath("$.invoice.dueDate").value(today().plusDays(30).toString()));
         assertThat(read(issued, "$.invoice.einvoiceNo")).isNotBlank();
         assertThat(read(issued, "$.invoice.paymentRef")).startsWith("YH");
         assertThat(count("select count(*) from saas.usage_record where tenant_id = ? and usage_month = ? and not is_frozen",
@@ -122,7 +122,7 @@ class BillingInvoiceIT extends BillingTestBase {
         String sfx = sfx();
         UUID tenant = tenant(sfx, planVersion(sfx));
         priceBook(sfx, tenant);
-        YearMonth month = YearMonth.now().minusMonths(1);
+        YearMonth month = YearMonth.from(today()).minusMonths(1);
         opPost(BIL + "/invoice-runs", "{\"day\":\"" + month.plusMonths(1).atDay(1) + "\"}").andExpect(status().isOk());
         assertThat(ADMIN.queryForObject("""
                 select status from saas.invoice where tenant_id = ? and kind = 'ORIGINAL' and period_from = ?""",

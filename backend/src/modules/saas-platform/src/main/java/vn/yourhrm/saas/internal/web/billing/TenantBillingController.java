@@ -18,6 +18,8 @@ import vn.yourhrm.saas.internal.application.billing.PlanChangeService.ChangeInpu
 import vn.yourhrm.saas.internal.application.billing.PlanChangeService.Preview;
 import vn.yourhrm.saas.internal.application.billing.PlanChangeService.SubscriptionView;
 import vn.yourhrm.saas.internal.application.billing.SelfService;
+import vn.yourhrm.saas.internal.application.billing.TrialService;
+import vn.yourhrm.saas.internal.infra.billing.TrialStore.TrialTenant;
 import vn.yourhrm.saas.internal.infra.billing.CatalogueStore.Redemption;
 import vn.yourhrm.saas.internal.application.billing.InvoiceService.InvoiceView;
 import vn.yourhrm.saas.internal.application.billing.PaymentService;
@@ -42,6 +44,7 @@ class TenantBillingController {
     private final PlanChangeService plans;
     private final CatalogueService catalogue;
     private final PaymentService payments;
+    private final TrialService trials;
 
     record PromoBody(String code) {
     }
@@ -50,7 +53,8 @@ class TenantBillingController {
     }
 
     TenantBillingController(UsageMeteringService metering, InvoiceService invoices, PlanChangeService plans,
-            CatalogueService catalogue, PaymentService payments) {
+            CatalogueService catalogue, PaymentService payments, TrialService trials) {
+        this.trials = trials;
         this.metering = metering;
         this.invoices = invoices;
         this.plans = plans;
@@ -94,6 +98,7 @@ class TenantBillingController {
 
     @PostMapping("/plan-change/preview")
     @RequiresPermission(value = SaasPermissions.BILLING_UPDATE, tenantWide = true)
+    @AllowedWhileSuspended(reason = "An expired (read-only) trial previews the paid plans")
     public Preview preview(@RequestBody ChangeInput body) {
         UUID t = tenant();
         ChangeInput in = body == null ? null : new ChangeInput(body.planVersionId(), body.billingCycle(),
@@ -101,8 +106,17 @@ class TenantBillingController {
         return SelfService.call("plan-change", () -> plans.preview(t, in, false));
     }
 
+    /** The trial dates (BR-SAAS-005) for the owner's banner; 204-like null when not a trial tenant. */
+    @GetMapping("/trial")
+    @RequiresPermission(value = SaasPermissions.BILLING_VIEW, tenantWide = true)
+    @AllowedWhileSuspended(reason = "An expired trial is read-only; its owner sees when it will be deleted")
+    public TrialTenant trial() {
+        return trials.own().orElse(null);
+    }
+
     @PostMapping("/plan-change")
     @RequiresPermission(value = SaasPermissions.BILLING_UPDATE, tenantWide = true)
+    @AllowedWhileSuspended(reason = "An expired (read-only) trial converts to a paid plan to be reactivated")
     public Preview change(@RequestBody ChangeInput body) {
         UUID t = tenant();
         String actor = actor();

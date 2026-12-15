@@ -74,14 +74,16 @@ public class PlanChangeService {
     private final CatalogueStore catalogue;
     private final InvoiceService invoices;
     private final TenantLifecycleService lifecycle;
+    private final TrialService trials;
     private final PlatformAudit audit;
     private final BillingNotices notices;
     private final BusinessClock clock;
     private final JsonMapper json;
 
     public PlanChangeService(CommercialStore commercial, CommercialAdminService admin, CatalogueStore catalogue,
-            InvoiceService invoices, TenantLifecycleService lifecycle, PlatformAudit audit, BillingNotices notices,
-            BusinessClock clock, JsonMapper json) {
+            InvoiceService invoices, TenantLifecycleService lifecycle, TrialService trials, PlatformAudit audit,
+            BillingNotices notices, BusinessClock clock, JsonMapper json) {
+        this.trials = trials;
         this.commercial = commercial;
         this.admin = admin;
         this.catalogue = catalogue;
@@ -130,7 +132,7 @@ public class PlanChangeService {
         Plan p = plan(tenantId, in, operator);
         LocalDate eff = p.preview().effectiveDate();
         boolean trial = "TRIAL".equals(p.current().status());
-        admin.assign(tenantId, new AssignSubscription(p.target().id(), p.cycle(), eff, p.current().endDate(),
+        admin.assign(tenantId, new AssignSubscription(p.target().id(), p.cycle(), eff, p.newEnd(),
                 p.seats(), false));
         Subscription created = commercial.subscriptions(tenantId, false).stream()
                 .filter(s -> s.planVersionId().equals(p.target().id()) && s.startDate().equals(eff)
@@ -144,6 +146,9 @@ public class PlanChangeService {
         UUID book = commercial.priceBookOf(tenantId, p.current().id());
         if (book != null) {
             commercial.setPriceBook(tenantId, created.id(), book);
+        }
+        if (trial) {
+            trials.converted(tenantId);
         }
         if (trial && TenantLifecycle.TRIAL.equals(commercial.tenant(tenantId).orElseThrow().state())) {
             lifecycle.transition(tenantId, new Status(TenantLifecycle.ACTIVE, null),
@@ -160,7 +165,7 @@ public class PlanChangeService {
     }
 
     private record Plan(Subscription current, PlanVersionRow target, String cycle, Integer seats,
-            List<SubscriptionItem> newItems, Preview preview) {
+            List<SubscriptionItem> newItems, Preview preview, LocalDate newEnd) {
     }
 
     private Plan plan(UUID tenantId, ChangeInput in, boolean operator) {
@@ -170,6 +175,11 @@ public class PlanChangeService {
         LocalDate today = clock.today();
         List<Subscription> subs = commercial.subscriptions(tenantId, false);
         Subscription cur = running(subs, today);
+        if (cur == null) {
+            // an expired trial converts too (BR-SAAS-005): its trial subscription ended
+            cur = subs.stream().filter(s -> "TRIAL".equals(s.status()) && s.endDate() != null
+                    && s.endDate().isBefore(today)).findFirst().orElse(null);
+        }
         if (cur == null) {
             throw ApiException.unprocessable("no-subscription", "The tenant has no running subscription to change");
         }
@@ -195,10 +205,11 @@ public class PlanChangeService {
         Period nextMonth = new Period(next.atDay(1), next.atEndOfMonth());
         List<Sub> stored = invoices.subs(tenantId);
         Quote before = invoices.quote(tenantId, nextMonth, "MONTHLY", stored);
-        List<SubscriptionItem> probeItems = items(tenantId, cur, target, next.atDay(1));
-        Quote after = invoices.quote(tenantId, nextMonth, "MONTHLY",
-                hypothetical(stored, cur, target, next.atDay(1), seats, probeItems));
         boolean trial = "TRIAL".equals(cur.status());
+        LocalDate newEnd = trial ? null : cur.endDate();
+        List<SubscriptionItem> probeItems = items(tenantId, cur, target, next.atDay(1), newEnd);
+        Quote after = invoices.quote(tenantId, nextMonth, "MONTHLY",
+                hypothetical(stored, cur, target, next.atDay(1), seats, probeItems, newEnd));
         boolean upgrade = trial || (cycle.equals(cur.billingCycle())
                 && after.subtotal().compareTo(before.subtotal()) >= 0);
         String mode = trial ? "TRIAL_CONVERSION" : !cycle.equals(cur.billingCycle()) ? "CYCLE_CHANGE"
@@ -210,35 +221,40 @@ public class PlanChangeService {
             }
             eff = in.effectiveDate();
         }
-        List<SubscriptionItem> newItems = items(tenantId, cur, target, eff);
+        if (trial) {
+            eff = today;
+        }
+        List<SubscriptionItem> newItems = items(tenantId, cur, target, eff, newEnd);
         Period period = BillingPeriods.period(cur.billingCycle(), eff);
         Quote current = invoices.quote(tenantId, period, cur.billingCycle(), stored);
         Quote changed = invoices.quote(tenantId, period, cur.billingCycle(),
-                hypothetical(stored, cur, target, eff, seats, newItems));
+                hypothetical(stored, cur, target, eff, seats, newItems, newEnd));
         PlanVersionRow from = catalogue.version(cur.planVersionId()).orElseThrow();
         Preview preview = new Preview(mode, eff, from.planCode() + " v" + from.version(),
                 target.planCode() + " v" + target.version(), cur.billingCycle(), cycle, current, changed,
                 changed.total().subtract(current.total()), before.subtotal(), after.subtotal());
-        return new Plan(cur, target, cycle, seats, newItems, preview);
+        return new Plan(cur, target, cycle, seats, newItems, preview, newEnd);
     }
 
     /** The items of the new subscription from {@code eff}: kept modules with their contract price, new modules. */
-    private List<SubscriptionItem> items(UUID tenantId, Subscription cur, PlanVersionRow target, LocalDate eff) {
+    private List<SubscriptionItem> items(UUID tenantId, Subscription cur, PlanVersionRow target, LocalDate eff,
+            LocalDate newEnd) {
+        boolean trial = "TRIAL".equals(cur.status());
         List<String> modules = modules(target);
         List<SubscriptionItem> old = commercial.items(tenantId).stream()
                 .filter(i -> i.subscriptionId().equals(cur.id()))
-                .filter(i -> i.endDate() == null || !i.endDate().isBefore(eff)).toList();
+                .filter(i -> trial || i.endDate() == null || !i.endDate().isBefore(eff)).toList();
         List<SubscriptionItem> out = new ArrayList<>();
         for (SubscriptionItem i : old) {
             if (modules.contains(i.itemCode()) || i.itemCode().startsWith("addon.")) {
                 out.add(new SubscriptionItem(null, null, i.itemCode(), i.quantityBasis(),
-                        i.startDate().isAfter(eff) ? i.startDate() : eff, i.endDate(), i.priceOverrideAmount(), "VND",
-                        i.committedSeats()));
+                        i.startDate().isAfter(eff) ? i.startDate() : eff, trial ? newEnd : i.endDate(),
+                        i.priceOverrideAmount(), "VND", i.committedSeats()));
             }
         }
         for (String m : modules) {
             if (out.stream().noneMatch(i -> i.itemCode().equals(m))) {
-                out.add(new SubscriptionItem(null, null, m, "core".equals(m) ? "FLAT" : "PEPM", eff, cur.endDate(),
+                out.add(new SubscriptionItem(null, null, m, "core".equals(m) ? "FLAT" : "PEPM", eff, newEnd,
                         null, "VND", null));
             }
         }
@@ -246,7 +262,7 @@ public class PlanChangeService {
     }
 
     private static List<Sub> hypothetical(List<Sub> stored, Subscription cur, PlanVersionRow target, LocalDate eff,
-            Integer seats, List<SubscriptionItem> newItems) {
+            Integer seats, List<SubscriptionItem> newItems, LocalDate newEnd) {
         List<Sub> out = new ArrayList<>();
         for (Sub s : stored) {
             boolean isCurrent = s.startDate().equals(cur.startDate()) && s.planCode().equals(cur.planCode());
@@ -259,7 +275,7 @@ public class PlanChangeService {
                 out.add(s);   // earlier subscriptions; later ones are cancelled by the change
             }
         }
-        out.add(new Sub(target.planCode(), eff, cur.endDate(), seats, newItems.stream()
+        out.add(new Sub(target.planCode(), eff, newEnd, seats, newItems.stream()
                 .map(i -> new Item(i.itemCode(), i.quantityBasis(), i.startDate(), i.endDate(),
                         i.priceOverrideAmount(), i.committedSeats()))
                 .toList()));

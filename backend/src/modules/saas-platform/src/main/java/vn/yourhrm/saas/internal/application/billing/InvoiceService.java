@@ -256,6 +256,10 @@ public class InvoiceService {
         List<Subscription> stored = billedSubscriptions(tenantId, period.start(), period.end());
         PriceBook book = stored.stream().map(s -> commercial.priceBookOf(tenantId, s.id()))
                 .filter(java.util.Objects::nonNull).findFirst().flatMap(catalogue::book)
+                // e.g. converting an expired trial: the book agreed on the tenant's latest subscription
+                .or(() -> commercial.subscriptions(tenantId, false).stream()
+                        .map(s -> commercial.priceBookOf(tenantId, s.id())).filter(java.util.Objects::nonNull)
+                        .findFirst().flatMap(catalogue::book))
                 .or(() -> catalogue.defaultBook(period.start()))
                 .orElseThrow(() -> ApiException.unprocessable("no-price-book",
                         "No price book applies on " + period.start() + "; publish a default price book"));

@@ -211,7 +211,7 @@ public class CatalogueStore {
 
     /** The default published book on {@code day}. */
     public Optional<PriceBook> defaultBook(LocalDate day) {
-        return db.jdbc().sql(BOOK_SELECT + """
+        return db.jdbc().sql(BOOK_SELECT + " " + """
                          where is_default and status = 'PUBLISHED' and valid_from <= :d
                            and (valid_to is null or valid_to > :d)""")
                 .param("d", day).query((rs, n) -> book(rs)).optional();

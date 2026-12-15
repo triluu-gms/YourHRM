@@ -28,6 +28,11 @@ abstract class BillingTestBase extends IntegrationTest {
         return asOperator(sales, COMMERCIAL_ADMIN);
     }
 
+    /** The business date (Vietnam), as the services see it; the JVM runs in UTC. */
+    protected static java.time.LocalDate today() {
+        return java.time.LocalDate.now(vn.yourhrm.shared.common.time.BusinessClock.VIETNAM);
+    }
+
     protected static String sfx() {
         return Ids.newId().toString().substring(26);
     }
