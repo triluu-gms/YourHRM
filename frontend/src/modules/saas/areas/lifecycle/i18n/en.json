@@ -34,6 +34,7 @@
   "outcome": {
     "DRY_RUN": "Dry run",
     "APPLIED": "Applied",
+    "APPLY_DISABLED": "Counted only (category not switched on)",
     "NO_HANDLER": "No module applies it",
     "HELD": "On legal hold",
     "FAILED": "Failed"
@@ -65,7 +66,14 @@
     "retentionInfo": "After the contract ends the data stays read-only until {date}, then it is deleted from every store and a deletion certificate is issued.",
     "noExports": "No export yet",
     "trigger": "Origin",
-    "status": "Status"
+    "status": "Status",
+    "checklistTitle": "Before your data is deleted",
+    "checklist": {
+      "export": "The Tenant Owner downloads the full export (all data, documents and the audit log) and keeps the passphrase separately.",
+      "download": "Each export can be downloaded for {days} days; request a new one if it expires.",
+      "retentionDuty": "Your company remains responsible for keeping its records as the law requires (payroll, accounting, social insurance, labour contracts...): YourHRM does not keep them for you after the deletion.",
+      "deletion": "Your data is planned to be deleted permanently from {date}; you receive a deletion certificate."
+    }
   },
   "holds": {
     "title": "Legal holds",
@@ -127,6 +135,11 @@
     "reason-required": "Enter a reason.",
     "retention-apply-disabled": "Applying the retention job is not enabled yet; run a dry run.",
     "legal-hold": "The tenant is under a legal hold.",
-    "tenant-purged": "The tenant's data has already been deleted."
+    "tenant-purged": "The tenant's data has already been deleted.",
+    "purge-blocked-pending-legal": "This live customer tenant cannot be purged until the legal decision on its audit log (D-dev2-08)",
+    "purge-store-uncovered": "A deployed data store has no purge participant",
+    "purge-superuser": "The purge never runs as a database superuser",
+    "ticket-required": "Enter the change ticket of the purge window",
+    "step-up-required": "Sign in again with MFA to see the passphrase"
   }
 }

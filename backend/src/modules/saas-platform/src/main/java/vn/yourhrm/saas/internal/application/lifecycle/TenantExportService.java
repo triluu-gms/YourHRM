@@ -23,11 +23,13 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 import vn.yourhrm.saas.api.ExportAuditTrail;
+import vn.yourhrm.saas.api.TenantExportContributor;
 import vn.yourhrm.saas.internal.application.audit.PlatformAudit;
 import vn.yourhrm.saas.internal.application.identity.StepUp;
 import vn.yourhrm.saas.internal.domain.lifecycle.ArchiveCipher;
@@ -60,8 +62,10 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
  * {@link #runOnce} (scheduler or {@code POST /api/v1/platform/ops/lifecycle/run}); a failed attempt is retried up to
  * {@code max-attempts} times.</li>
  * <li><b>What.</b> Every row of the tenant in every module schema (the {@code saas.tenant_data_tables} plan, read
- * through {@code saas.export_tenant_rows}: one tenant only, no ciphertext, no P3 column), the data dictionary from the
- * column comments, and the documents the rows point to, in the documented archive format
+ * through {@code saas.export_tenant_rows}: one tenant only, no ciphertext, no P3 column), the clear values of the
+ * encrypted / P3 columns that their modules supply ({@link TenantExportContributor}, D-dev2-02; the rest is listed as
+ * omitted), the tenant's audit log, the data dictionary from the column comments, and the documents the rows point
+ * to, in the documented archive format
  * ({@link TenantExportWriter#FORMAT}).</li>
  * <li><b>Protection.</b> The archive is encrypted with a random passphrase (OpenSSL format, {@link ArchiveCipher});
  * the passphrase is stored only sealed with the tenant's key ({@link ExportSecretCipher}, D-dev2-03), is shown to the
@@ -95,6 +99,7 @@ public class TenantExportService {
     private final ObjectProvider<ObjectStorage> storage;
     private final ObjectProvider<ExportAuditTrail> auditTrail;
     private final ObjectProvider<TenantNotices> notices;
+    private final ObjectProvider<TenantExportContributor> contributors;
     private final PlatformAudit platformAudit;
     private final ExportSecretCipher cipher;
     private final StepUp stepUp;
@@ -108,18 +113,21 @@ public class TenantExportService {
 
     public TenantExportService(LifecycleStore store, OffboardingStore tenantStore, ObjectProvider<ObjectStorage> storage,
             ObjectProvider<ExportAuditTrail> auditTrail, ObjectProvider<TenantNotices> notices,
+            ObjectProvider<TenantExportContributor> contributors,
             PlatformAudit platformAudit, ExportSecretCipher cipher, StepUp stepUp, SupportGrantStore accessLog,
             JsonMapper json,
             @Qualifier(PlatformDb.TX) PlatformTransactionManager platformTm,
             @Qualifier(SaasDb.TX) PlatformTransactionManager saasTm,
             @Value("${yhrm.saas.lifecycle.export-owner-only:true}") boolean ownerOnly,
             @Value("${yhrm.saas.lifecycle.export-link-days:30}") int linkDays,
-            @Value("${yhrm.saas.lifecycle.export-max-attempts:3}") int maxAttempts) {
+            @Value("${yhrm.saas.lifecycle.export-max-attempts:3}") int maxAttempts, Environment env) {
+        requireOwnerOnlyOutsideDev(ownerOnly, env);
         this.store = store;
         this.tenantStore = tenantStore;
         this.storage = storage;
         this.auditTrail = auditTrail;
         this.notices = notices;
+        this.contributors = contributors;
         this.platformAudit = platformAudit;
         this.cipher = cipher;
         this.stepUp = stepUp;
@@ -130,6 +138,17 @@ public class TenantExportService {
         this.ownerOnly = ownerOnly;
         this.linkDays = linkDays;
         this.maxAttempts = maxAttempts;
+    }
+
+    /**
+     * D-dev2-01 (BA 2026-12-15): only the Tenant Owner exports the whole tenant. {@code export-owner-only=false} is
+     * for local development and tests only; any other environment refuses to start with it.
+     */
+    static void requireOwnerOnlyOutsideDev(boolean ownerOnly, Environment env) {
+        if (!ownerOnly && !env.matchesProfiles("dev | test")) {
+            throw new IllegalStateException("yhrm.saas.lifecycle.export-owner-only=false is allowed only with the dev "
+                    + "or test profile (D-dev2-01): the full tenant export is for the Tenant Owner only");
+        }
     }
 
     // ============================================================================================ tenant side
@@ -388,16 +407,25 @@ public class TenantExportService {
                 for (DataTable table : tables) {
                     var columns = platformTx.execute(st -> store.columns(table.name()));
                     String comment = platformTx.execute(st -> store.tableComment(table.name()));
-                    writer.table(table.name(), comment, columns, sink -> {
+                    List<TenantExportContributor> mine = table.hasId() ? contributors.orderedStream()
+                            .filter(c -> table.name().equals(c.table())).toList() : List.of();
+                    java.util.Set<String> clear = new java.util.HashSet<>();
+                    mine.forEach(c -> clear.addAll(c.columns()));
+                    writer.table(table.name(), comment, columns, clear, sink -> {
                         UUID[] after = {null};
                         int n;
                         do {
                             UUID from = after[0];
+                            List<String> lines = new java.util.ArrayList<>();
+                            List<UUID> ids = new java.util.ArrayList<>();
                             n = platformTx.execute(st -> store.rows(tenant, table.name(), from,
                                     table.hasId() ? PAGE : null, (line, id) -> {
-                                        sink.accept(line);
+                                        lines.add(line);
+                                        ids.add(id);
                                         after[0] = id;
                                     }));
+                            ExportRowMerger.merge(json, lines, ids, contributed(tenant, mine, ids), clear)
+                                    .forEach(sink);
                         } while (table.hasId() && n == PAGE);
                     });
                     platformTx.executeWithoutResult(st -> store.heartbeat(tenant, r.id()));
@@ -438,7 +466,7 @@ public class TenantExportService {
             });
             log.info("Tenant export {} of {} ready: {} tables, {} rows, {} documents, {} bytes", r.id(), t.slug(),
                     w.tableCount(), w.totalRows(), w.documentCount(), size);
-            notifyReady(tenant, r.id(), expires);
+            notifyReady(tenant, r.id(), expires, t.purgeDueAt());
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         } finally {
@@ -447,7 +475,28 @@ public class TenantExportService {
         }
     }
 
-    private void notifyReady(UUID tenant, UUID exportId, Instant expires) {
+    /** The clear values of one page from the table's contributors, each called in the tenant's context. */
+    private Map<UUID, Map<String, Object>> contributed(UUID tenant, List<TenantExportContributor> mine, List<UUID> ids) {
+        if (mine.isEmpty() || ids.isEmpty()) {
+            return Map.of();
+        }
+        List<UUID> rowIds = ids.stream().filter(java.util.Objects::nonNull).toList();
+        Map<UUID, Map<String, Object>> all = new java.util.HashMap<>();
+        for (TenantExportContributor c : mine) {
+            try {
+                ExportRowMerger.add(all, TenantContext.callWith(
+                        new TenantContext(tenant, null, "tenant-export", "tenant-export", null),
+                        () -> c.values(tenant, rowIds)));
+            } catch (RuntimeException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new IllegalStateException("Export contributor of " + c.table() + " failed", e);
+            }
+        }
+        return all;
+    }
+
+    private void notifyReady(UUID tenant, UUID exportId, Instant expires, Instant purgeDueAt) {
         TenantNotices n = notices.getIfAvailable();
         if (n == null) {
             return;
@@ -456,7 +505,8 @@ public class TenantExportService {
             TenantContext.callWith(new TenantContext(tenant, null, "lifecycle", exportId.toString(), null), () ->
                     n.notify(new TenantNotices.Notice(TenantNotices.TENANT_EXPORT_READY,
                             vn.yourhrm.saas.api.SaasPermissions.TENANT_EXPORT,
-                            Map.of("expiresAt", expires.toString()), "saas.tenant_export", exportId,
+                            Map.of("expiresAt", expires.toString(), "purgeDueAt",
+                                    purgeDueAt == null ? "-" : purgeDueAt.toString()), "saas.tenant_export", exportId,
                             "/saas/offboarding", "tenant-export:" + exportId)));
         } catch (Exception e) {
             log.warn("Could not notify tenant {} that export {} is ready: {}", tenant, exportId,

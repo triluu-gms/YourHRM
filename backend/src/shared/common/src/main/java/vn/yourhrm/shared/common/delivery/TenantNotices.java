@@ -83,12 +83,20 @@ public interface TenantNotices {
                     "Xem yêu cầu: {{deepLink}}",
                     "Support ticket {{ticketNo}}: {{status}}", "Support ticket {{ticketNo}} was updated ({{status}}).",
                     "View the ticket: {{deepLink}}"),
-            new Template(TENANT_EXPORT_READY, "SYSTEM", List.of("expiresAt"),
+            // D-dev2-09: the hand-over states the tenant's own statutory retention duty, the download deadline and the
+            // planned deletion date; the wording lives in this template so that legal can change it [verify-legal].
+            new Template(TENANT_EXPORT_READY, "SYSTEM", List.of("expiresAt", "purgeDueAt"),
                     "Bản xuất toàn bộ dữ liệu tenant đã sẵn sàng",
-                    "Bản xuất toàn bộ dữ liệu của tenant đã sẵn sàng để tải về đến {{expiresAt}} (UTC).",
+                    "Bản xuất toàn bộ dữ liệu của tenant đã sẵn sàng để tải về đến {{expiresAt}} (UTC). "
+                            + "Dữ liệu của tenant dự kiến bị xóa vĩnh viễn từ {{purgeDueAt}} (UTC). Doanh nghiệp tự "
+                            + "chịu trách nhiệm lưu trữ hồ sơ theo quy định của pháp luật (hồ sơ lương, kế toán, BHXH, "
+                            + "hợp đồng lao động...) bằng bản xuất này.",
                     "Tải về: {{deepLink}}",
                     "The full tenant data export is ready",
-                    "The full export of the tenant's data can be downloaded until {{expiresAt}} (UTC).",
+                    "The full export of the tenant's data can be downloaded until {{expiresAt}} (UTC). The tenant's "
+                            + "data is planned to be deleted permanently from {{purgeDueAt}} (UTC). The company remains "
+                            + "responsible for keeping its records as the law requires (payroll, accounting, social "
+                            + "insurance, labour contracts...) using this export.",
                     "Download: {{deepLink}}"),
             new Template(REPORT_EXPORT_READY, "SYSTEM", List.of("report", "rows", "expiresAt"),
                     "Báo cáo {{report}} đã sẵn sàng",

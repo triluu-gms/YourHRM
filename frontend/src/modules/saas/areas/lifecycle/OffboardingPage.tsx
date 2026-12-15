@@ -81,6 +81,22 @@ export function OffboardingPage() {
           {o.purgeDueAt && !o.purgedAt ? (
             <Alert type="warning" showIcon message={t('offboarding.retentionInfo', { date: formatDate(o.purgeDueAt) })} />
           ) : null}
+          {o.state === 'TERMINATING' || o.state === 'TERMINATED' ? (
+            <Alert
+              type="info"
+              showIcon
+              data-testid="offboarding-checklist"
+              message={t('offboarding.checklistTitle')}
+              description={
+                <ul style={{ margin: 0, paddingInlineStart: 18 }}>
+                  <li>{t('offboarding.checklist.export')}</li>
+                  <li>{t('offboarding.checklist.download', { days: 30 })}</li>
+                  <li>{t('offboarding.checklist.retentionDuty')}</li>
+                  <li>{t('offboarding.checklist.deletion', { date: formatDate(o.purgeDueAt) })}</li>
+                </ul>
+              }
+            />
+          ) : null}
           {!o.owner ? <Alert type="info" showIcon message={t('offboarding.notOwner')} /> : null}
           <Typography.Title level={5}>{t('offboarding.exports')}</Typography.Title>
           <DataTable<TenantExport>

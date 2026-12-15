@@ -34,6 +34,7 @@
   "outcome": {
     "DRY_RUN": "Chạy thử",
     "APPLIED": "Đã áp dụng",
+    "APPLY_DISABLED": "Chỉ đếm (nhóm dữ liệu chưa được bật xóa)",
     "NO_HANDLER": "Chưa module nào xử lý",
     "HELD": "Đang lưu giữ pháp lý",
     "FAILED": "Lỗi"
@@ -65,7 +66,14 @@
     "retentionInfo": "Sau khi hết hợp đồng, dữ liệu ở chế độ chỉ đọc đến {date}, sau đó bị xóa khỏi mọi kho và được cấp chứng nhận xóa.",
     "noExports": "Chưa có bản xuất nào",
     "trigger": "Nguồn yêu cầu",
-    "status": "Trạng thái"
+    "status": "Trạng thái",
+    "checklistTitle": "Trước khi dữ liệu bị xóa",
+    "checklist": {
+      "export": "Chủ tài khoản tải bản xuất đầy đủ (toàn bộ dữ liệu, tài liệu và nhật ký kiểm toán) và cất mật khẩu giải nén ở nơi riêng.",
+      "download": "Mỗi bản xuất tải về được trong {days} ngày; hết hạn thì yêu cầu bản mới.",
+      "retentionDuty": "Doanh nghiệp tự chịu trách nhiệm lưu trữ hồ sơ theo quy định của pháp luật (hồ sơ lương, kế toán, BHXH, hợp đồng lao động...): YourHRM không lưu thay sau khi xóa.",
+      "deletion": "Dữ liệu dự kiến bị xóa vĩnh viễn từ {date}; bạn sẽ nhận chứng nhận xóa dữ liệu."
+    }
   },
   "holds": {
     "title": "Lưu giữ theo pháp lý (legal hold)",
@@ -127,6 +135,11 @@
     "reason-required": "Nhập lý do.",
     "retention-apply-disabled": "Chưa bật chế độ áp dụng job lưu trữ; hãy chạy thử.",
     "legal-hold": "Tenant đang được lưu giữ theo pháp lý.",
-    "tenant-purged": "Dữ liệu của tenant đã bị xóa."
+    "tenant-purged": "Dữ liệu của tenant đã bị xóa.",
+    "purge-blocked-pending-legal": "Tenant khách hàng thật chưa được xóa cho tới khi pháp lý chốt cách xử lý nhật ký kiểm toán (D-dev2-08)",
+    "purge-store-uncovered": "Có kho dữ liệu đã triển khai nhưng chưa có bước xóa",
+    "purge-superuser": "Không bao giờ chạy xóa bằng tài khoản superuser của cơ sở dữ liệu",
+    "ticket-required": "Nhập mã phiếu thay đổi của cửa sổ purge",
+    "step-up-required": "Đăng nhập lại với MFA để xem mật khẩu"
   }
 }

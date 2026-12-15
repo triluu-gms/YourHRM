@@ -67,6 +67,11 @@ describe('OffboardingPage', () => {
     expect(await screen.findByText('Terminating (retention period)')).toBeInTheDocument();
     expect(screen.getByText('Contract end')).toBeInTheDocument();
     expect(screen.getByText('120 tables, 5.400 rows, 7 documents')).toBeInTheDocument();
+    // D-dev2-09: the checklist states the tenant's own retention duty, the download window and the deletion date
+    const checklist = screen.getByTestId('offboarding-checklist');
+    expect(checklist).toHaveTextContent('responsible for keeping its records');
+    expect(checklist).toHaveTextContent('downloaded for 30 days');
+    expect(checklist).toHaveTextContent('deleted permanently from 01/03/2027');
     await user.click(screen.getByRole('button', { name: 'Download' }));
     await waitFor(() => expect(opened).toBe('https://files.test/signed'));
     await user.click(screen.getByRole('button', { name: 'Show passphrase' }));

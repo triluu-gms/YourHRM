@@ -38,16 +38,18 @@ import vn.yourhrm.saas.internal.infra.lifecycle.LifecycleStore.ColumnInfo;
  * documents/&lt;object key&gt;         the files the rows point to ({@code object_key} of the tenant's prefix)
  * </pre>
  *
- * Columns holding ciphertext or blind indexes ({@code bytea}) and columns classified {@code pii:P3} are not written
- * (listed in the manifest as omitted; see the data dictionary): their plain values are not readable by the platform
- * without the module's keys.
+ * Columns holding ciphertext or blind indexes ({@code bytea}) and columns classified {@code pii:P3} are not readable
+ * by the platform: the owning module supplies their clear values through a {@code TenantExportContributor} (listed in
+ * the manifest as {@code decryptedColumns}); the others are not written and are listed as {@code omittedColumns}
+ * (D-dev2-02: the export is complete only when none is omitted).
  */
 final class TenantExportWriter implements AutoCloseable {
 
     static final String FORMAT = "yhrm-tenant-export/1";
     private static final Pattern PII = Pattern.compile("^pii:(P[0-3])\\b\\s*(.*)$", Pattern.DOTALL);
 
-    record TableEntry(String table, String file, long rows, String sha256, List<String> omittedColumns) {
+    record TableEntry(String table, String file, long rows, String sha256, List<String> omittedColumns,
+            List<String> decryptedColumns) {
     }
 
     private final ZipOutputStream zip;
@@ -68,11 +70,18 @@ final class TenantExportWriter implements AutoCloseable {
 
     /** One table: its dictionary entry, then its rows from {@code rows} (which calls the sink once per row). */
     void table(String table, String description, List<ColumnInfo> columns, RowSource rows) throws IOException {
+        table(table, description, columns, Set.of(), rows);
+    }
+
+    /** As above; {@code decrypted} are the columns a module contributor supplies in clear (merged into the rows). */
+    void table(String table, String description, List<ColumnInfo> columns, Set<String> decrypted, RowSource rows)
+            throws IOException {
         Map<String, Object> entry = new LinkedHashMap<>();
         entry.put("table", table);
         entry.put("description", description);
         List<Map<String, Object>> cols = new ArrayList<>();
         List<String> omitted = new ArrayList<>();
+        List<String> clear = new ArrayList<>();
         for (ColumnInfo c : columns) {
             Map<String, Object> col = new LinkedHashMap<>();
             col.put("name", c.name());
@@ -89,8 +98,12 @@ final class TenantExportWriter implements AutoCloseable {
             }
             col.put("piiClass", piiClass);
             col.put("description", text);
-            col.put("exported", c.exported());
-            if (!c.exported()) {
+            boolean byModule = !c.exported() && decrypted.contains(c.name());
+            col.put("exported", c.exported() || byModule);
+            if (byModule) {
+                col.put("decrypted", true);
+                clear.add(c.name());
+            } else if (!c.exported()) {
                 omitted.add(c.name());
             }
             cols.add(col);
@@ -115,7 +128,7 @@ final class TenantExportWriter implements AutoCloseable {
         });
         zip.closeEntry();
         totalRows += n[0];
-        tables.add(new TableEntry(table, file, n[0], HexFormat.of().formatHex(sha.digest()), omitted));
+        tables.add(new TableEntry(table, file, n[0], HexFormat.of().formatHex(sha.digest()), omitted, clear));
     }
 
     /** Adds the documents the rows pointed to; {@code fetch} returns null for a missing object. */
@@ -157,13 +170,20 @@ final class TenantExportWriter implements AutoCloseable {
             if (!e.omittedColumns().isEmpty()) {
                 m.put("omittedColumns", e.omittedColumns());
             }
+            if (!e.decryptedColumns().isEmpty()) {
+                m.put("decryptedColumns", e.decryptedColumns());
+            }
             t.add(m);
         }
+        long omittedCount = tables.stream().mapToLong(e -> e.omittedColumns().size()).sum();
         manifest.put("tables", t);
         manifest.put("totalRows", totalRows);
         manifest.put("documents", Map.of("count", documents, "missing", missingDocuments));
-        manifest.put("omittedColumnsNote", "Encrypted (bytea) and pii:P3 columns are not exported by the platform; "
-                + "their masked forms (e.g. *_last4) are.");
+        manifest.put("omittedColumnsCount", omittedCount);
+        manifest.put("complete", omittedCount == 0);
+        manifest.put("omittedColumnsNote", "Encrypted (bytea) and pii:P3 columns are written in clear when their module "
+                + "supplies them (decryptedColumns); the others are omitted (omittedColumns), their masked forms "
+                + "(e.g. *_last4) are exported.");
         put("manifest.json", json.writerWithDefaultPrettyPrinter().writeValueAsBytes(manifest));
         put("data-dictionary.json", json.writerWithDefaultPrettyPrinter()
                 .writeValueAsBytes(Map.of("format", FORMAT, "tables", dictionary)));
