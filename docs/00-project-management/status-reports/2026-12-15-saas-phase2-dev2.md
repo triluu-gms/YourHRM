@@ -40,6 +40,21 @@ Migration của nhánh chỉ dùng dải `V20261231xxxx`.
 2. BR-SAAS-047: ghi phương án (D-dev2-17); participant reporting store khi có store.
 3. People cài `TenantExportContributor` cho cột P3 `hr` và `RetentionHandler` (PM phân công).
 
+## Gắn @BlockedDuringImpersonation khi rebase
+
+Theo D-dev3-13 (PM vòng 2): annotation do Dev3 tạo trong `shared.auth`; nhánh này **không** tự tạo. Khi rebase lên nhánh có annotation, gắn vào các handler phía tenant sau (endpoint `/api/v1/platform/**` là realm operator, không có phiên mạo danh):
+
+| Handler | Endpoint | Lý do |
+|---|---|---|
+| `OffboardingController#request` | `POST /api/v1/saas/offboarding/exports` | yêu cầu xuất toàn tenant |
+| `OffboardingController#link` | `GET /api/v1/saas/offboarding/exports/{id}/link` | cấp link tải bản xuất toàn tenant |
+| `OffboardingController#passphrase` | `GET /api/v1/saas/offboarding/exports/{id}/passphrase` | xem mật khẩu bản xuất |
+| `LegalHoldController` (đặt / gỡ legal hold) | `POST /api/v1/saas/privacy/legal-holds`, `POST …/{id}/release` | ảnh hưởng tới xóa dữ liệu (purge / job lưu trữ) |
+| `RetentionRunController#run` (khi `dryRun=false`) | `POST /api/v1/saas/privacy/retention-runs` | xóa / ẩn danh dữ liệu |
+| (sandbox) `POST /api/v1/saas/sandboxes` | khi BR-031 xong | sao chép toàn bộ dữ liệu tenant |
+
+Purge chỉ chạy từ back-office operator (`PlatformDataLifecycleController`), không có đường tenant để chặn.
+
 ## Cần PM/BA chốt
 
 Nguồn quyết định: `2026-12-15-saas-phase2-decisions-pm.md`, `2026-12-15-saas-phase2-decisions-ba.md`.
