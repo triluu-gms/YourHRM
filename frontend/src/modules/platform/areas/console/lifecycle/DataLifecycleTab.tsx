@@ -26,13 +26,13 @@ import {
 export const EXPORT_COLOURS: Record<string, string> = { REQUESTED: 'gold', RUNNING: 'blue', READY: 'green', FAILED: 'red', EXPIRED: 'default' };
 export const PURGE_COLOURS: Record<string, string> = { PLANNED: 'gold', RUNNING: 'blue', COMPLETED: 'green', FAILED: 'red', CANCELLED: 'default' };
 
-type Pending = { kind: 'request' } | { kind: 'link' | 'passphrase'; exportId: string } | { kind: 'plan' } | { kind: 'cancel'; runId: string } | { kind: 'release'; holdId: string };
+type Pending = { kind: 'request' } | { kind: 'link' | 'passphrase'; exportId: string } | { kind: 'plan' } | { kind: 'cancel' | 'approve'; runId: string } | { kind: 'release'; holdId: string };
 
 /**
  * Data lifecycle of one tenant in the back-office (P8; BR-SAAS-018/019, BR-SAAS-082): retention after termination
  * (COMMERCIAL_ADMIN), full exports with an audited link / passphrase hand-over (PLATFORM_OPS, reason required, D-dev2-05),
  * legal holds (a TENANT hold stops the purge), the data footprint and the purge run planned by one operator and
- * approved by another inside the purge window, with its certificate.
+ * approved by another inside the purge window (naming the window's change ticket, D-dev2-11), with its certificate.
  */
 export function DataLifecycleTab({ tenantId }: { tenantId: string }) {
   const { t } = useTranslation(CONSOLE_NS);
@@ -57,7 +57,7 @@ export function DataLifecycleTab({ tenantId }: { tenantId: string }) {
   const [certificate, setCertificate] = useState<PurgeRun | null>(null);
 
   const mutationOf = (p: Pending | null) =>
-    p?.kind === 'request' ? requestExport : p?.kind === 'link' ? link : p?.kind === 'passphrase' ? passphrase : p?.kind === 'plan' ? plan : p?.kind === 'cancel' ? cancel : release;
+    p?.kind === 'request' ? requestExport : p?.kind === 'link' ? link : p?.kind === 'passphrase' ? passphrase : p?.kind === 'plan' ? plan : p?.kind === 'cancel' ? cancel : p?.kind === 'approve' ? approve : release;
   const active = mutationOf(pending);
 
   const submit = async (reason: string) => {
@@ -81,6 +81,10 @@ export function DataLifecycleTab({ tenantId }: { tenantId: string }) {
           await plan.mutateAsync(reason);
           feedback.done(t('lifecycle.purgePlanned'));
           break;
+        case 'approve':
+          await approve.mutateAsync({ runId: pending.runId, ticket: reason });
+          feedback.done(t('lifecycle.purgeApproved'));
+          break;
         case 'cancel':
           await cancel.mutateAsync({ runId: pending.runId, reason });
           feedback.done(t('lifecycle.purgeCancelled'));
@@ -93,15 +97,6 @@ export function DataLifecycleTab({ tenantId }: { tenantId: string }) {
       setPending(null);
     } catch {
       // shown in the modal
-    }
-  };
-
-  const doApprove = async (r: PurgeRun) => {
-    try {
-      await approve.mutateAsync(r.id);
-      feedback.done(t('lifecycle.purgeApproved'));
-    } catch (e) {
-      feedback.failed(e);
     }
   };
 
@@ -205,7 +200,7 @@ export function DataLifecycleTab({ tenantId }: { tenantId: string }) {
                 render: (_, r) => (
                   <Space>
                     {r.status === 'PLANNED' && r.plannedBy !== me.operatorId ? (
-                      <Button size="small" type="primary" danger loading={approve.isPending} onClick={() => void doApprove(r)}>
+                      <Button size="small" type="primary" danger onClick={() => setPending({ kind: 'approve', runId: r.id })}>
                         {t('lifecycle.approve')}
                       </Button>
                     ) : null}
@@ -229,9 +224,11 @@ export function DataLifecycleTab({ tenantId }: { tenantId: string }) {
       ) : null}
 
       <ReasonModal
+        key={pending ? `${pending.kind}-${'runId' in pending ? pending.runId : 'exportId' in pending ? pending.exportId : ''}` : 'closed'}
         open={!!pending}
         title={pending ? t(`lifecycle.reasonTitle.${pending.kind}`) : ''}
-        danger={pending?.kind === 'plan'}
+        danger={pending?.kind === 'plan' || pending?.kind === 'approve'}
+        label={pending?.kind === 'approve' ? t('lifecycle.windowTicket') : undefined}
         onCancel={() => {
           setPending(null);
           active.reset();
@@ -241,6 +238,7 @@ export function DataLifecycleTab({ tenantId }: { tenantId: string }) {
         error={active.error}
       >
         {pending?.kind === 'plan' ? <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={t('lifecycle.planWarning')} /> : null}
+        {pending?.kind === 'approve' ? <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={t('lifecycle.approveWarning')} /> : null}
       </ReasonModal>
       <Modal open={!!secret} title={t('lifecycle.passphrase')} footer={null} onCancel={() => setSecret(null)} destroyOnHidden>
         {secret ? (

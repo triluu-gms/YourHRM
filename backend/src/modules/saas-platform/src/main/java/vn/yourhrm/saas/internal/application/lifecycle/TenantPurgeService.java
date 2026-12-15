@@ -28,11 +28,13 @@ import vn.yourhrm.saas.internal.application.audit.PlatformAudit;
 import vn.yourhrm.saas.internal.application.identity.TenantIdentityPurgeService;
 import vn.yourhrm.saas.internal.application.identity.TenantIdentityPurgeService.IdentityPurge;
 import vn.yourhrm.saas.internal.application.tenant.TenantLifecycleService;
+import vn.yourhrm.saas.internal.domain.lifecycle.PurgeGate;
 import vn.yourhrm.saas.internal.domain.tenant.TenantLifecycle;
 import vn.yourhrm.saas.internal.domain.tenant.TenantLifecycle.Status;
 import vn.yourhrm.saas.internal.infra.PlatformDb;
 import vn.yourhrm.saas.internal.infra.lifecycle.LifecycleStore;
 import vn.yourhrm.saas.internal.infra.lifecycle.LifecycleStore.PurgeRun;
+import vn.yourhrm.saas.internal.infra.lifecycle.LifecycleStore.RoleStatus;
 import vn.yourhrm.saas.internal.infra.lifecycle.LifecycleStore.RowCount;
 import vn.yourhrm.saas.internal.infra.lifecycle.LifecycleStore.TenantDates;
 import vn.yourhrm.shared.common.error.ApiException;
@@ -56,6 +58,12 @@ import vn.yourhrm.shared.common.tenancy.PlatformContext;
  * ({@code TENANT_PURGE_CERTIFICATE}) and served to the operator and to the owner's contact.</li>
  * </ol>
  * A failure leaves the run FAILED with the error; a second operator resumes it (every step is idempotent).
+ * <p>
+ * Safeguards of 2026-12-15 ({@link PurgeGate}): a real tenant is not purged while D-dev2-08 waits for legal
+ * ({@code purge-block-real-tenants}); every deployed store must have a participant ({@code purge-required-stores},
+ * D-dev2-10); the approval names the window ticket, recorded with the platform audit at start and end; the job refuses
+ * to run as a superuser and warns when {@code yhrm_purger} is still granted afterwards (D-dev2-11). Runbook:
+ * {@code docs/05-deployment/runbooks/tenant-purge.md}.
  */
 @Service
 public class TenantPurgeService {
@@ -73,13 +81,17 @@ public class TenantPurgeService {
     private final TransactionTemplate tx;
     private final int batch;
     private final String backupStatement;
+    private final java.util.Set<String> requiredStores;
+    private final boolean blockRealTenants;
 
     public TenantPurgeService(LifecycleStore store, TenantIdentityPurgeService identity,
             ObjectProvider<TenantLifecycleService> lifecycle, ObjectProvider<ObjectStorage> storage,
             ObjectProvider<TenantPurgeParticipant> participants, PlatformAudit audit, JsonMapper json,
             @Qualifier(PlatformDb.TX) PlatformTransactionManager tm,
             @Value("${yhrm.saas.lifecycle.purge-batch:10000}") int batch,
-            @Value("${yhrm.saas.lifecycle.backup-retention-days:35}") int backupDays) {
+            @Value("${yhrm.saas.lifecycle.backup-retention-days:35}") int backupDays,
+            @Value("${yhrm.saas.lifecycle.purge-required-stores:}") List<String> requiredStores,
+            @Value("${yhrm.saas.lifecycle.purge-block-real-tenants:true}") boolean blockRealTenants) {
         this.store = store;
         this.identity = identity;
         this.lifecycle = lifecycle;
@@ -90,6 +102,8 @@ public class TenantPurgeService {
         this.tx = new TransactionTemplate(tm);
         this.batch = batch;
         this.backupStatement = "Encrypted backups expire within " + backupDays + " days of the purge [verify-legal]";
+        this.requiredStores = PurgeGate.stores(requiredStores);
+        this.blockRealTenants = blockRealTenants;
     }
 
     /** What the purge would delete and keep, without changing anything. */
@@ -125,6 +139,11 @@ public class TenantPurgeService {
         UUID operator = requireOperator();
         return tx.execute(st -> {
             TenantDates t = purgeable(tenantId);
+            if (PurgeGate.blockedPendingLegal(blockRealTenants, t.sandbox(), t.activatedAt())) {
+                throw ApiException.conflict("purge-blocked-pending-legal", "Tenant " + t.slug()
+                        + " is a live customer tenant: its purge waits for the legal decision on the audit log "
+                        + "(D-dev2-08)");
+            }
             Map<String, Long> plan = new LinkedHashMap<>();
             store.rowCounts(tenantId).stream().filter(c -> c.purgeable() && c.rows() > 0)
                     .forEach(c -> plan.put(c.table(), c.rows()));
@@ -140,9 +159,17 @@ public class TenantPurgeService {
         });
     }
 
-    /** Operator B (never the planner) approves; the worker runs it. Also resumes a FAILED run. */
-    public PurgeRun approve(UUID tenantId, UUID runId) {
+    /**
+     * Operator B (never the planner) approves, naming the change ticket of the purge window; the worker runs it.
+     * Also resumes a FAILED run.
+     */
+    public PurgeRun approve(UUID tenantId, UUID runId, String ticket) {
         UUID operator = requireOperator();
+        if (ticket == null || ticket.isBlank()) {
+            throw ApiException.unprocessable("ticket-required",
+                    "Name the change ticket of the purge window (GRANT yhrm_purger, two-person)");
+        }
+        String tk = ticket.strip();
         return tx.execute(st -> {
             PurgeRun r = store.lockPurgeRun(tenantId, runId)
                     .orElseThrow(() -> ApiException.notFound("purge run", runId));
@@ -153,12 +180,16 @@ public class TenantPurgeService {
             if ("PLANNED".equals(r.status())) {
                 purgeable(tenantId);
                 requireWindow();
-                store.purgeApproved(tenantId, runId, operator);
-                audit.record("TENANT_PURGE_APPROVED", tenantId, Map.of("runId", runId.toString()));
+                requireSafeRoles();
+                requireStoresCovered();
+                store.purgeApproved(tenantId, runId, operator, tk);
+                audit.record("TENANT_PURGE_APPROVED", tenantId, Map.of("runId", runId.toString(), "ticket", tk));
             } else if ("FAILED".equals(r.status())) {
                 requireWindow();
-                store.purgeRestarted(tenantId, runId);
-                audit.record("TENANT_PURGE_RESUMED", tenantId, Map.of("runId", runId.toString()));
+                requireSafeRoles();
+                requireStoresCovered();
+                store.purgeRestarted(tenantId, runId, tk);
+                audit.record("TENANT_PURGE_RESUMED", tenantId, Map.of("runId", runId.toString(), "ticket", tk));
             } else {
                 throw ApiException.conflict("invalid-state", "The purge run is " + r.status());
             }
@@ -202,6 +233,25 @@ public class TenantPurgeService {
         if (!store.purgeWindowOpen()) {
             throw ApiException.conflict("purge-window-closed",
                     "The purge window is closed: ops must grant yhrm_purger to yhrm_owner (two-person) first");
+        }
+    }
+
+    private void requireSafeRoles() {
+        RoleStatus roles = store.roleStatus();
+        String problem = PurgeGate.superuserProblem(roles.ownerRole(), roles.ownerSuperuser(), roles.sessionRole(),
+                roles.sessionSuperuser());
+        if (problem != null) {
+            throw ApiException.conflict("purge-superuser", "The purge never runs as a superuser: " + problem);
+        }
+    }
+
+    private void requireStoresCovered() {
+        List<String> missing = PurgeGate.uncovered(requiredStores,
+                participants.orderedStream().map(TenantPurgeParticipant::store).toList(),
+                storage.getIfAvailable() != null);
+        if (!missing.isEmpty()) {
+            throw new ApiException(HttpStatus.CONFLICT, "purge-store-uncovered",
+                    "Deployed stores without a purge participant: " + missing, Map.of("stores", missing));
         }
     }
 
@@ -252,6 +302,12 @@ public class TenantPurgeService {
     private void execute(PurgeRun r) {
         UUID tenant = r.tenantId();
         TenantDates before = tx.execute(st -> store.tenantDates(tenant).orElseThrow());
+        String ticket = tx.execute(st -> {
+            requireSafeRoles();
+            String tk = String.valueOf(store.windowTicket(tenant, r.id()));
+            audit.record("TENANT_PURGE_STARTED", tenant, Map.of("runId", r.id().toString(), "ticket", tk));
+            return tk;
+        });
         // 1. identities (idempotent)
         IdentityPurge ip = identity.purge(tenant, "Tenant purge " + r.id() + ": " + r.reason());
         if ("FAILED".equals(ip.status())) {
@@ -284,8 +340,14 @@ public class TenantPurgeService {
         // 3. object storage
         ObjectStorage s = storage.getIfAvailable();
         int objects = s == null ? -1 : s.deletePrefix(tenant, tenant + "/");
+        if (objects < 0 && requiredStores.contains(PurgeGate.OBJECT_STORAGE)) {
+            throw new IllegalStateException("The object storage adapter cannot delete a prefix (D-dev2-10)");
+        }
         // 4. other stores
         Map<String, Object> others = new LinkedHashMap<>();
+        if (objects >= 0) {
+            others.put(PurgeGate.OBJECT_STORAGE, objects);
+        }
         for (TenantPurgeParticipant p : participants.orderedStream().toList()) {
             others.put(p.store(), p.purge(tenant));
         }
@@ -323,14 +385,15 @@ public class TenantPurgeService {
             cert.put("keysDestroyed", keysDestroyed);
             cert.put("objectStorage", objectsDeleted < 0 ? "NOT_SUPPORTED_BY_STORE" : objectsDeleted + " objects");
             cert.put("identity", ip.status());
-            cert.put("otherStores", others);
+            cert.put("windowTicket", ticket);
+            cert.put("otherStores", PurgeGate.coverage(others));
             cert.put("retainedVendorRecords", retained);
-            cert.put("auditLog", "audit.audit_event is retained (legal record, never purged) [verify-legal]");
+            cert.put("auditLog", "audit.audit_event of the tenant is retained pending the legal decision D-dev2-08 "
+                    + "(a copy was in the offboarding export) [verify-legal]");
+            cert.put("operatorAccessLog", "saas.operator_access_log and saas.support_grant are kept as vendor "
+                    + "records for RETENTION.OPERATOR_ACCESS_LOG_YEARS (D-dev2-07) [verify-legal]");
             cert.put("backups", backupStatement);
-            List<String> notCovered = new ArrayList<>();
-            if (others.isEmpty()) {
-                notCovered.add("reporting store / search / cache: no participant registered");
-            }
+            List<String> notCovered = new ArrayList<>(PurgeGate.notCovered(others.keySet()));
             cert.put("notCovered", notCovered);
             String canonical = json.writeValueAsString(cert);
             String sha = sha256(canonical);
@@ -342,6 +405,15 @@ public class TenantPurgeService {
         });
         log.info("Tenant {} purged: {} rows, {} objects", before.slug(),
                 deleted.values().stream().mapToLong(Long::longValue).sum(), objects);
+        tx.executeWithoutResult(st -> {
+            boolean open = store.roleStatus().purgerGranted();
+            if (open) {
+                log.warn("Purge {} done but yhrm_purger is still granted to the owner: ops must REVOKE it now "
+                        + "(ticket {})", r.id(), ticket);
+            }
+            audit.record("TENANT_PURGE_FINISHED", tenant, Map.of("runId", r.id().toString(), "ticket", ticket,
+                    "status", "COMPLETED", "purgeWindowStillOpen", open));
+        });
     }
 
     static String sha256(String s) {

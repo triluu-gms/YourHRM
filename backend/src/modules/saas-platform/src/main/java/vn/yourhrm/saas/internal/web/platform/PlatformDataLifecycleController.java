@@ -41,6 +41,9 @@ class PlatformDataLifecycleController {
     record Reason(String reason) {
     }
 
+    record Ticket(String ticket) {
+    }
+
     record Retention(Integer retentionDays) {
     }
 
@@ -157,8 +160,9 @@ class PlatformDataLifecycleController {
 
     @PostMapping("/tenants/{tenantId}/purge-runs/{runId}/approve")
     @RequiresPlatformRole(PLATFORM_OPS)
-    public PurgeRun approve(@PathVariable UUID tenantId, @PathVariable UUID runId) {
-        return OperatorCall.call(() -> purge.approve(tenantId, runId));
+    public PurgeRun approve(@PathVariable UUID tenantId, @PathVariable UUID runId,
+            @RequestBody(required = false) Ticket body) {
+        return OperatorCall.call(() -> purge.approve(tenantId, runId, body == null ? null : body.ticket()));
     }
 
     @PostMapping("/tenants/{tenantId}/purge-runs/{runId}/cancel")

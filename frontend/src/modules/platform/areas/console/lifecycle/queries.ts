@@ -43,7 +43,7 @@ export const useOperatorPlaceHold = (id: UUID) => useTenantMutation(id, (body: O
 export const useOperatorReleaseHold = (id: UUID) =>
   useTenantMutation(id, ({ holdId, reason }: { holdId: UUID; reason: string }) => lifecycleApi.releaseHold(id, holdId, reason));
 export const usePlanPurge = (id: UUID) => useTenantMutation(id, (reason: string) => lifecycleApi.plan(id, reason));
-export const useApprovePurge = (id: UUID) => useTenantMutation(id, (runId: UUID) => lifecycleApi.approve(id, runId));
+export const useApprovePurge = (id: UUID) => useTenantMutation(id, ({ runId, ticket }: { runId: UUID; ticket: string }) => lifecycleApi.approve(id, runId, ticket));
 export const useCancelPurge = (id: UUID) =>
   useTenantMutation(id, ({ runId, reason }: { runId: UUID; reason: string }) => lifecycleApi.cancel(id, runId, reason));
 

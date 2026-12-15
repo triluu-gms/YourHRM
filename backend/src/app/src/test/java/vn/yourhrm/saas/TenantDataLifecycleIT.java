@@ -179,7 +179,7 @@ class TenantDataLifecycleIT extends IntegrationTest {
                 exportId, pass, pass)).isZero();
         // an operator sees it only with a reason, logged for the tenant and in the platform chain
         op("POST", "/api/v1/platform/tenants/" + w.tenant() + "/exports/" + exportId + "/passphrase", ops1, "{}")
-                .andExpect(status().isUnprocessableEntity());
+                .andExpect(status().isUnprocessableContent());
         op("POST", "/api/v1/platform/tenants/" + w.tenant() + "/exports/" + exportId + "/passphrase", ops1,
                 "{\"reason\":\"Chủ tài khoản không còn đăng nhập được, ticket SUP-9\"}")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.passphrase").value(pass));
@@ -203,6 +203,8 @@ class TenantDataLifecycleIT extends IntegrationTest {
         manifest.path("tables").forEach(t -> rows.put(t.path("table").asString(), t.path("rows").asLong()));
         assertThat(rows.get("hr.person")).isEqualTo(2L);
         assertThat(rows.get("core.legal_entity")).isEqualTo(1L);
+        // D-dev2-08: the tenant gets a copy of its own audit log
+        assertThat(rows.get("audit.audit_event")).isPositive();
         assertThat(rows).doesNotContainKeys("saas.tenant_key", "saas.subject_key", "saas.job",
                 "saas.platform_audit_event", "hr.outbox_event");
         // every row of every table is the owner's tenant, never the other one
@@ -279,6 +281,15 @@ class TenantDataLifecycleIT extends IntegrationTest {
                 Boolean.class, w.tenant())).isTrue();
         // window over -> TERMINATED by the lifecycle pass
         ADMIN.update("update saas.tenant set purge_due_at = now() - interval '1 minute' where id = ?", w.tenant());
+        // D-dev2-06: a TENANT legal hold keeps it in retention
+        String hold = op("POST", "/api/v1/platform/tenants/" + w.tenant() + "/legal-holds", ops1,
+                "{\"scope\":\"TENANT\",\"reason\":\"Tranh chấp lao động\",\"reference\":\"TA-7\"}")
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        PlatformContext.call("test", jobs::runAll);
+        assertThat(ADMIN.queryForObject("select state from saas.tenant where id = ?", String.class, w.tenant()))
+                .isEqualTo("TERMINATING");
+        op("POST", "/api/v1/platform/tenants/" + w.tenant() + "/legal-holds/" + json.readTree(hold).path("id")
+                .asString() + "/release", ops1, "{\"reason\":\"Đã xong\"}").andExpect(status().isOk());
         PlatformContext.call("test", jobs::runAll);
         assertThat(ADMIN.queryForObject("select state from saas.tenant where id = ?", String.class, w.tenant()))
                 .isEqualTo("TERMINATED");
@@ -313,6 +324,19 @@ class TenantDataLifecycleIT extends IntegrationTest {
         op("POST", "/api/v1/platform/tenants/" + w.tenant() + "/legal-holds/" + json.readTree(hold).path("id")
                 .asString() + "/release", ops1, "{\"reason\":\"Đã xong thanh tra\"}").andExpect(status().isOk());
 
+        // D-dev2-08: a live customer tenant (activated once) waits for the legal decision on its audit log
+        ADMIN.update("update saas.tenant set activated_at = now() - interval '2 years' where id = ?", w.tenant());
+        op("POST", "/api/v1/platform/tenants/" + w.tenant() + "/purge-runs", ops1, "{\"reason\":\"T-1\"}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("purge-blocked-pending-legal"));
+        // from here on the tenant is a trial that never went live
+        ADMIN.update("update saas.tenant set activated_at = null where id = ?", w.tenant());
+        // D-dev2-07: operator access stays a vendor record after the purge
+        ADMIN.update("""
+                insert into saas.operator_access_log (tenant_id, operator_id, operator_display, access_type, reason,
+                       action, object_type)
+                values (?, ?, 'Ops One', 'OFFBOARDING_HANDOVER', 'Bàn giao bản xuất', 'EXPORT', 'tenant_export')""",
+                w.tenant(), ops1);
+
         Map<String, Long> otherBefore = counts(other.tenant());
         long auditBefore = ADMIN.queryForObject("select count(*) from audit.audit_event where tenant_id = ?",
                 Long.class, w.tenant());
@@ -325,8 +349,12 @@ class TenantDataLifecycleIT extends IntegrationTest {
         String runId = json.readTree(run).path("id").asString();
         assertThat(json.readTree(run).path("plan").asString()).contains("hr.person");
         String approve = "/api/v1/platform/tenants/" + w.tenant() + "/purge-runs/" + runId + "/approve";
-        op("POST", approve, ops1, null).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("four-eyes"));
-        op("POST", approve, ops2, null).andExpect(status().isConflict())
+        String ticket = "{\"ticket\":\"CHG-2026-118\"}";
+        op("POST", approve, ops1, ticket).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("four-eyes"));
+        op("POST", approve, ops2, null).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("ticket-required"));
+        op("POST", approve, ops2, ticket).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("purge-window-closed"));
         // the purge function itself refuses outside the window, even for the platform role
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> ADMIN.queryForObject(
@@ -335,7 +363,9 @@ class TenantDataLifecycleIT extends IntegrationTest {
 
         ADMIN.execute("GRANT yhrm_purger TO yhrm_owner");
         try {
-            op("POST", approve, ops2, null).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("RUNNING"));
+            op("POST", approve, ops2, ticket).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("RUNNING"))
+                    .andExpect(jsonPath("$.windowTicket").value("CHG-2026-118"));
             // the window does not let the platform purge a tenant that is not TERMINATED
             org.assertj.core.api.Assertions.assertThatThrownBy(() -> ADMIN.queryForObject(
                     "select saas.purge_tenant_rows(?, 'hr.person', 10)", Long.class, other.tenant()))
@@ -375,6 +405,19 @@ class TenantDataLifecycleIT extends IntegrationTest {
         assertThat(c.path("deletedRows").path("hr.person").asLong()).isEqualTo(2);
         assertThat(c.path("approvedBy").asString()).isEqualTo(ops2.toString());
         assertThat(c.path("retainedVendorRecords").has("saas.tenant_state_transition")).isTrue();
+        assertThat(c.path("retainedVendorRecords").path("saas.operator_access_log").asLong()).isEqualTo(1);
+        assertThat(c.path("windowTicket").asString()).isEqualTo("CHG-2026-118");
+        assertThat(c.path("otherStores").path("object-storage").asInt()).isPositive();
+        assertThat(c.path("otherStores").path("local-cache").asInt()).isEqualTo(4);
+        assertThat(c.path("otherStores").path("search").asString()).contains("PostgreSQL");
+        assertThat(c.path("notCovered").toString()).contains("valkey: not deployed")
+                .contains("reporting-store: not deployed").doesNotContain("object-storage");
+        // D-dev2-11: platform audit at start and end, with the window ticket
+        assertThat(ADMIN.queryForList("""
+                select action from saas.platform_audit_event
+                 where tenant_id = ? and action in ('TENANT_PURGE_STARTED', 'TENANT_PURGE_FINISHED')
+                   and detail->>'ticket' = 'CHG-2026-118' order by occurred_at""", String.class, w.tenant()))
+                .containsExactly("TENANT_PURGE_STARTED", "TENANT_PURGE_FINISHED");
     }
 
     @Test

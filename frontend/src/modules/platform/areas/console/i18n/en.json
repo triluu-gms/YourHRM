@@ -600,8 +600,11 @@
       "FAILED": "Failed",
       "CANCELLED": "Cancelled"
     },
+    "approveWarning": "Approve only inside the purge window granted by ops (GRANT yhrm_purger, two-person). The ticket is recorded with the run and in the platform audit at start and end.",
+    "windowTicket": "Change ticket of the purge window",
     "planWarning": "The purge deletes every row of the tenant in every module schema, its files and identities; it cannot be undone.",
     "reasonTitle": {
+      "approve": "Approve and run the purge",
       "request": "Request a full export",
       "link": "Issue a download link for the owner",
       "passphrase": "Reveal the passphrase for the owner",

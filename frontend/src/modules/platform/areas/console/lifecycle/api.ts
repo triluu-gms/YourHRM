@@ -58,6 +58,8 @@ export interface PurgeRun {
   certificate?: string | null;
   certificateSha256?: string | null;
   error?: string | null;
+  /** Change ticket of the purge window, given at approval (D-dev2-11). */
+  windowTicket?: string | null;
 }
 
 /** `LifecycleStore.ExportRow` (restated: modules never import each other). */
@@ -152,7 +154,8 @@ export const lifecycleApi = {
   allRuns: () => http.get<PurgeRun[]>(`${P}/purge-runs`),
   runs: (tenantId: UUID) => http.get<PurgeRun[]>(`${P}/tenants/${tenantId}/purge-runs`),
   plan: (tenantId: UUID, reason: string) => http.post<PurgeRun>(`${P}/tenants/${tenantId}/purge-runs`, { reason }),
-  approve: (tenantId: UUID, runId: UUID) => http.post<PurgeRun>(`${P}/tenants/${tenantId}/purge-runs/${runId}/approve`),
+  approve: (tenantId: UUID, runId: UUID, ticket: string) =>
+    http.post<PurgeRun>(`${P}/tenants/${tenantId}/purge-runs/${runId}/approve`, { ticket }),
   cancel: (tenantId: UUID, runId: UUID, reason: string) =>
     http.post<PurgeRun>(`${P}/tenants/${tenantId}/purge-runs/${runId}/cancel`, { reason }),
   runJobs: () => http.post<Record<string, number>>(`${P}/ops/lifecycle/run`),

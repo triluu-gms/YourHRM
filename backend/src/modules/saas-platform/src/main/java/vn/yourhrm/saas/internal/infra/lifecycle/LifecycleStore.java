@@ -42,7 +42,7 @@ public class LifecycleStore {
     public record PurgeRun(UUID id, UUID tenantId, String status, String reason, UUID plannedBy, Instant plannedAt,
             UUID approvedBy, Instant approvedAt, Instant startedAt, Instant finishedAt, String plan, String deleted,
             long totalDeleted, Integer objectsDeleted, String identityStatus, Integer keysDestroyed,
-            String certificate, String certificateSha256, String error) {
+            String certificate, String certificateSha256, String error, String windowTicket) {
     }
 
     public record Hold(UUID id, UUID tenantId, String scope, String dataCategory, String subjectType, UUID subjectId,
@@ -59,7 +59,7 @@ public class LifecycleStore {
     static final String PURGE_COLS = """
             id, tenant_id, status, reason, planned_by, planned_at, approved_by, approved_at, started_at, finished_at,
             plan::text, deleted::text, total_deleted, objects_deleted, identity_status, keys_destroyed,
-            certificate::text, certificate_sha256, error
+            certificate::text, certificate_sha256, error, window_ticket
             """;
 
     static final String HOLD_COLS = """
@@ -307,19 +307,38 @@ public class LifecycleStore {
                 .param("t", tenant).query(LifecycleStore::purge).list();
     }
 
-    public void purgeApproved(UUID tenant, UUID id, UUID approvedBy) {
+    public void purgeApproved(UUID tenant, UUID id, UUID approvedBy, String ticket) {
         db.jdbc().sql("""
                         update saas.tenant_purge_run set status = 'RUNNING', approved_by = :by, approved_at = now(),
-                               started_at = now(), error = null
+                               started_at = now(), error = null, window_ticket = :ticket
                          where tenant_id = :t and id = :id""")
-                .param("by", approvedBy).param("t", tenant).param("id", id).update();
+                .param("by", approvedBy).param("ticket", ticket).param("t", tenant).param("id", id).update();
     }
 
-    public void purgeRestarted(UUID tenant, UUID id) {
+    public void purgeRestarted(UUID tenant, UUID id, String ticket) {
         db.jdbc().sql("""
-                        update saas.tenant_purge_run set status = 'RUNNING', error = null
+                        update saas.tenant_purge_run set status = 'RUNNING', error = null, window_ticket = :ticket
                          where tenant_id = :t and id = :id""")
-                .param("t", tenant).param("id", id).update();
+                .param("ticket", ticket).param("t", tenant).param("id", id).update();
+    }
+
+    /** The roles of the purge (D-dev2-11): superusers are refused, a window left open is reported. */
+    public record RoleStatus(String ownerRole, boolean ownerSuperuser, String sessionRole, boolean sessionSuperuser,
+            boolean purgerGranted) {
+    }
+
+    public RoleStatus roleStatus() {
+        return db.jdbc().sql("""
+                        select owner_role, owner_superuser, session_role, session_superuser, purger_granted
+                          from saas.purge_role_status()""")
+                .query((rs, n) -> new RoleStatus(rs.getString(1), rs.getBoolean(2), rs.getString(3),
+                        rs.getBoolean(4), rs.getBoolean(5))).single();
+    }
+
+    /** The window ticket of a run (given at approval). */
+    public String windowTicket(UUID tenant, UUID id) {
+        return db.jdbc().sql("select window_ticket from saas.tenant_purge_run where tenant_id = :t and id = :id")
+                .param("t", tenant).param("id", id).query(String.class).optional().orElse(null);
     }
 
     public void purgeProgress(UUID tenant, UUID id, String deletedJson, long total) {
@@ -353,19 +372,21 @@ public class LifecycleStore {
                 rs.getString(4), rs.getObject(5, UUID.class), instant(rs, 6), rs.getObject(7, UUID.class),
                 instant(rs, 8), instant(rs, 9), instant(rs, 10), rs.getString(11), rs.getString(12), rs.getLong(13),
                 rs.getObject(14, Integer.class), rs.getString(15),
-                rs.getObject(16, Integer.class), rs.getString(17), rs.getString(18), rs.getString(19));
+                rs.getObject(16, Integer.class), rs.getString(17), rs.getString(18), rs.getString(19),
+                rs.getString(20));
     }
 
     // ============================================================================================ tenants
 
     /** Tenant columns the lifecycle needs: state, terminated / purge dates, retention days. */
     public record TenantDates(UUID id, String slug, String state, Instant terminatedAt, Instant purgeDueAt,
-            Instant purgedAt, Integer retentionDays, Instant stateChangedAt) {
+            Instant purgedAt, Integer retentionDays, Instant stateChangedAt, boolean sandbox, Instant activatedAt) {
     }
 
     public Optional<TenantDates> tenantDates(UUID tenant) {
         return db.jdbc().sql("""
-                        select id, slug, state, terminated_at, purge_due_at, purged_at, retention_days, state_changed_at
+                        select id, slug, state, terminated_at, purge_due_at, purged_at, retention_days, state_changed_at,
+                               is_sandbox, activated_at
                           from saas.tenant where id = :id""")
                 .param("id", tenant).query(LifecycleStore::dates).optional();
     }
@@ -373,8 +394,11 @@ public class LifecycleStore {
     /** TERMINATING tenants whose retention window ended (purge_due_at passed). */
     public List<TenantDates> retentionEnded() {
         return db.jdbc().sql("""
-                        select id, slug, state, terminated_at, purge_due_at, purged_at, retention_days, state_changed_at
+                        select id, slug, state, terminated_at, purge_due_at, purged_at, retention_days, state_changed_at,
+                               is_sandbox, activated_at
                           from saas.tenant where state = 'TERMINATING' and purge_due_at <= now()
+                           and not exists (select 1 from saas.legal_hold h where h.tenant_id = tenant.id
+                                              and h.scope = 'TENANT' and h.released_at is null)
                          order by purge_due_at limit 100""")
                 .query(LifecycleStore::dates).list();
     }
@@ -387,7 +411,8 @@ public class LifecycleStore {
 
     static TenantDates dates(ResultSet rs, int n) throws SQLException {
         return new TenantDates(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), instant(rs, 4),
-                instant(rs, 5), instant(rs, 6), rs.getObject(7, Integer.class), instant(rs, 8));
+                instant(rs, 5), instant(rs, 6), rs.getObject(7, Integer.class), instant(rs, 8), rs.getBoolean(9),
+                instant(rs, 10));
     }
 
     // ============================================================================================ legal holds

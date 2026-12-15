@@ -600,8 +600,11 @@
       "FAILED": "Lỗi",
       "CANCELLED": "Đã hủy"
     },
+    "approveWarning": "Chỉ phê duyệt trong cửa sổ purge do vận hành mở (GRANT yhrm_purger, hai người). Mã phiếu được ghi vào lần chạy và vào platform audit lúc bắt đầu và kết thúc.",
+    "windowTicket": "Mã phiếu thay đổi của cửa sổ purge",
     "planWarning": "Việc xóa sẽ xóa mọi dòng của tenant trong mọi schema module, tệp và danh tính; không thể hoàn tác.",
     "reasonTitle": {
+      "approve": "Phê duyệt và chạy xóa dữ liệu",
       "request": "Yêu cầu xuất toàn bộ",
       "link": "Cấp liên kết tải cho chủ tài khoản",
       "passphrase": "Xem mật khẩu để bàn giao cho chủ tài khoản",

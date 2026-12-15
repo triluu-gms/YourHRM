@@ -65,6 +65,7 @@ describe('DataLifecycleTab', () => {
   it('hands the owner a download link with a reason and approves a purge planned by another operator', async () => {
     let linkBody: unknown;
     let approved = false;
+    let approveBody: unknown;
     let opened = '';
     window.open = ((url: string) => {
       opened = url;
@@ -77,8 +78,9 @@ describe('DataLifecycleTab', () => {
         linkBody = await request.json();
         return HttpResponse.json({ url: 'https://files.test/x', fileName: 'x.enc', linkExpiresAt: '2026-12-15T02:05:00Z', decryptCommand: 'openssl' });
       }),
-      http.post(`${API}/platform/tenants/${T1}/purge-runs/${RUN}/approve`, () => {
+      http.post(`${API}/platform/tenants/${T1}/purge-runs/${RUN}/approve`, async ({ request }) => {
         approved = true;
+        approveBody = await request.json();
         return HttpResponse.json(run({ status: 'RUNNING', approvedBy: OPERATOR_ID }));
       }),
     );
@@ -95,7 +97,11 @@ describe('DataLifecycleTab', () => {
 
     expect(await screen.findByText('Open')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Approve and run' }));
+    const approveModal = await screen.findByRole('dialog', { name: 'Approve and run the purge' });
+    await user.type(within(approveModal).getByLabelText('Change ticket of the purge window'), 'CHG-118');
+    await user.click(within(approveModal).getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(approved).toBe(true));
+    expect(approveBody).toEqual({ ticket: 'CHG-118' });
   });
 
   it('does not offer approval to the operator who planned the purge', async () => {

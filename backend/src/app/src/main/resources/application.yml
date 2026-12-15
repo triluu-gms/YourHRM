@@ -138,12 +138,19 @@ yhrm:
       # Full export: requested automatically when the tenant enters TERMINATING; download window; owner only.
       auto-export: true
       export-link-days: 30
+      # D-dev2-01: only the Tenant Owner; false is refused at start-up outside the dev / test profiles.
       export-owner-only: true
       export-max-attempts: 3
       # Purge: rows per DELETE batch; backup retention stated on the certificate (D-05) [verify-legal].
       purge-batch: 10000
       backup-retention-days: 35
-      # Retention job (BR-SAAS-082): dry run only until the DPO switches it to apply [PO-confirm].
+      # D-dev2-10: stores deployed here that must have a purge participant before an approval (production:
+      # object-storage,valkey and reporting-store once BR-047 ships). Empty = none required (dev, test).
+      purge-required-stores: ${YHRM_SAAS_PURGE_REQUIRED_STORES:}
+      # D-dev2-08 [verify-legal]: live customer tenants are not purged until legal + Architect settle the audit log.
+      purge-block-real-tenants: true
+      # Retention job (BR-SAAS-082): dry run only until the DPO switches it to apply [PO-confirm]; then each category
+      # also needs saas.retention_policy.apply_enabled (D-dev2-12).
       retention-apply: false
       retention-cron: "0 30 2 * * *"
       # Asynchronous report exports (BR-SAAS-053): files kept 7 days.
