@@ -16,6 +16,7 @@ export const integrationMenu: MenuEntry[] = [
     children: [
       { key: 'saas-api-clients', labelKey: 'nav.saas.integration.apiClients', path: '/saas/api-clients', permissions: [P.API_CLIENT_VIEW] },
       { key: 'saas-webhooks', labelKey: 'nav.saas.integration.webhooks', path: '/saas/webhooks', permissions: [P.WEBHOOK_VIEW] },
+      { key: 'saas-integrations', labelKey: 'nav.saas.integration.integrations', path: '/saas/integrations', permissions: [P.INTEGRATION_VIEW] },
     ],
   },
 ];

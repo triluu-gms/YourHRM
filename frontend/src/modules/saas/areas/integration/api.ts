@@ -155,6 +155,74 @@ export interface WebhookIssued {
   secret: string;
 }
 
+// ------------------------------------------------------------------------------------------------ hub (BR-SAAS-068)
+
+export interface ConnectorField {
+  name: string;
+  labelVi: string;
+  labelEn: string;
+  required: boolean;
+}
+
+/** `IntegrationConnector.Descriptor`. */
+export interface Connector {
+  code: string;
+  category: string;
+  nameVi: string;
+  nameEn: string;
+  vendor: string;
+  stub: boolean;
+  configFields: ConnectorField[];
+  credentialFields: ConnectorField[];
+  operations: string[];
+}
+
+/** `IntegrationHubService.ConnectionView`: never a credential value. */
+export interface ConnectionView {
+  id: UUID;
+  connectorCode: string;
+  connectorName: string;
+  stub: boolean;
+  name: string;
+  legalEntityId?: UUID | null;
+  config: Record<string, unknown>;
+  credentialFields: string[];
+  credentialsSetAt?: ISOInstant | null;
+  credentialsComplete: boolean;
+  status: 'ACTIVE' | 'DISABLED';
+  alertOnFailure: boolean;
+  lastRunAt?: ISOInstant | null;
+  lastRunStatus?: 'SUCCEEDED' | 'FAILED' | null;
+  createdAt: ISOInstant;
+}
+
+/** `IntegrationHubService.RunView` (request / response masked by the hub). */
+export interface RunView {
+  id: UUID;
+  connectionId: UUID;
+  operation: string;
+  status: 'RUNNING' | 'SUCCEEDED' | 'FAILED';
+  attempt: number;
+  retryOf?: UUID | null;
+  trigger: string;
+  request: Record<string, unknown>;
+  response: Record<string, unknown>;
+  externalRef?: string | null;
+  error?: string | null;
+  startedAt: ISOInstant;
+  finishedAt?: ISOInstant | null;
+  retried: boolean;
+}
+
+export interface ConnectionRequest {
+  connectorCode?: string;
+  name?: string;
+  legalEntityId?: UUID | null;
+  config?: Record<string, unknown>;
+  status?: 'ACTIVE' | 'DISABLED';
+  alertOnFailure?: boolean;
+}
+
 export const integrationApi = {
   scopes: () => http.get<ApiScope[]>('/saas/api-clients/scopes'),
   clients: () => http.get<ApiClientView[]>('/saas/api-clients'),
@@ -176,4 +244,17 @@ export const integrationApi = {
     http.get<WebhookDelivery[]>('/saas/webhooks/deliveries', { params: { ...f, limit: 200 } }),
   delivery: (id: UUID) => http.get<{ delivery: WebhookDelivery; attempts: WebhookAttempt[] }>(`/saas/webhooks/deliveries/${id}`),
   replay: (id: UUID) => http.post<WebhookDelivery>(`/saas/webhooks/deliveries/${id}/replay`),
+
+  connectors: () => http.get<Connector[]>('/saas/integrations/connectors'),
+  connections: () => http.get<ConnectionView[]>('/saas/integrations/connections'),
+  createConnection: (body: ConnectionRequest) => http.post<ConnectionView>('/saas/integrations/connections', body),
+  updateConnection: (id: UUID, body: ConnectionRequest) => http.put<ConnectionView>(`/saas/integrations/connections/${id}`, body),
+  setCredentials: (id: UUID, values: Record<string, string>) =>
+    http.put<ConnectionView>(`/saas/integrations/connections/${id}/credentials`, values),
+  deleteConnection: (id: UUID) => http.delete<void>(`/saas/integrations/connections/${id}`),
+  testConnection: (id: UUID) => http.post<RunView>(`/saas/integrations/connections/${id}/test`),
+  runConnection: (id: UUID, operation: string, input: Record<string, unknown>) =>
+    http.post<RunView>(`/saas/integrations/connections/${id}/runs`, { operation, input }),
+  runs: (connectionId?: UUID) => http.get<RunView[]>('/saas/integrations/runs', { params: { connectionId, limit: 200 } }),
+  retryRun: (id: UUID) => http.post<RunView>(`/saas/integrations/runs/${id}/retry`, { input: {} }),
 };

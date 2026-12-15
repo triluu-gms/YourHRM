@@ -90,7 +90,15 @@
     "invalid-status": "Trạng thái không hợp lệ.",
     "delivery-not-replayable": "Chỉ phát lại được lần gửi thất bại hoặc đã hủy.",
     "webhook-deleted": "Webhook đã bị xóa.",
-    "key-service-unavailable": "Dịch vụ khóa chưa sẵn sàng; vui lòng thử lại sau."
+    "key-service-unavailable": "Dịch vụ khóa chưa sẵn sàng; vui lòng thử lại sau.",
+    "connection-disabled": "Kết nối đang bị tắt.",
+    "credentials-required": "Hãy nhập đủ các thông tin xác thực bắt buộc trước.",
+    "invalid-request": "Yêu cầu không hợp lệ.",
+    "run-not-retryable": "Chỉ chạy lại được lần chạy lỗi chưa được chạy lại.",
+    "unknown-config-field": "Có thiết lập không thuộc connector này.",
+    "unknown-connector": "Connector không tồn tại.",
+    "unknown-credential-field": "Có thông tin xác thực không thuộc connector này.",
+    "unknown-operation": "Thao tác không tồn tại."
   },
   "webhookStatus": {
     "ACTIVE": "Đang hoạt động",
@@ -129,5 +137,61 @@
     "replay": "Phát lại",
     "replayed": "Đã xếp hàng gửi lại.",
     "payload": "Nội dung đã gửi"
+  },
+  "connectionStatus": {
+    "ACTIVE": "Đang bật",
+    "DISABLED": "Đã tắt"
+  },
+  "runStatus": {
+    "RUNNING": "Đang chạy",
+    "SUCCEEDED": "Thành công",
+    "FAILED": "Lỗi"
+  },
+  "trigger": {
+    "MANUAL": "Thủ công",
+    "TEST": "Kiểm tra",
+    "RETRY": "Chạy lại",
+    "MODULE": "Phân hệ",
+    "SCHEDULE": "Theo lịch"
+  },
+  "hub": {
+    "title": "Trung tâm tích hợp",
+    "subTitle": "Kết nối kế toán, ngân hàng, BHXH (I-VAN) và ký điện tử",
+    "tabConnections": "Kết nối",
+    "tabRuns": "Nhật ký chạy",
+    "create": "Thêm kết nối",
+    "connector": "Connector",
+    "connectorRequired": "Hãy chọn connector.",
+    "stub": "Mô phỏng",
+    "stubHelp": "Connector này là bản mô phỏng: không gửi dữ liệu ra ngoài YourHRM. Nhập \"simulate\": \"FAIL\" vào dữ liệu chạy để thử trường hợp lỗi.",
+    "credentials": "Thông tin xác thực",
+    "credentialsSet": "Đầy đủ",
+    "credentialsMissing": "Còn thiếu",
+    "setCredentials": "Xác thực",
+    "credentialsTitle": "Thông tin xác thực của {{name}}",
+    "credentialsHelp": "Giá trị được mã hóa và không bao giờ hiển thị lại. Để trống một ô để giữ giá trị hiện tại.",
+    "fieldSet": "Đã lưu giá trị.",
+    "fieldRequired": "Bắt buộc.",
+    "lastRun": "Lần chạy gần nhất",
+    "test": "Kiểm tra",
+    "testOk": "Kết nối hoạt động.",
+    "testFailed": "Lần chạy bị lỗi.",
+    "run": "Chạy",
+    "runTitle": "Chạy {{name}}",
+    "runOk": "Chạy thành công. Mã tham chiếu: {{ref}}",
+    "operation": "Thao tác",
+    "input": "Dữ liệu (JSON)",
+    "inputHelp": "Một đối tượng JSON. Dữ liệu cá nhân trong nhật ký được che.",
+    "inputInvalid": "Hãy nhập một đối tượng JSON.",
+    "enable": "Bật",
+    "disable": "Tắt",
+    "deleteConfirm": "Xóa kết nối này? Thông tin xác thực sẽ bị xóa.",
+    "alertOnFailure": "Cảnh báo quản trị viên khi lần chạy bị lỗi",
+    "connection": "Kết nối",
+    "trigger": "Nguồn chạy",
+    "retry": "Chạy lại",
+    "maskedHelp": "Dữ liệu cá nhân và số tiền được che trong nhật ký.",
+    "request": "Yêu cầu",
+    "response": "Phản hồi"
   }
 }

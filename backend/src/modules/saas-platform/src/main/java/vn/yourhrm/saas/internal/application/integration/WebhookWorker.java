@@ -10,6 +10,7 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -21,6 +22,7 @@ import vn.yourhrm.saas.internal.infra.integration.WebhookStore;
 import vn.yourhrm.saas.internal.infra.integration.WebhookStore.Delivery;
 import vn.yourhrm.saas.internal.infra.integration.WebhookStore.Job;
 import vn.yourhrm.saas.internal.infra.integration.WebhookStore.Subscription;
+import vn.yourhrm.shared.common.delivery.TenantNotices;
 import vn.yourhrm.shared.common.tenancy.PlatformContext;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 
@@ -43,6 +45,7 @@ public class WebhookWorker {
     private final WebhookTransport transport;
     private final OutboundUrlPolicy urls;
     private final JsonMapper json;
+    private final ObjectProvider<TenantNotices> notices;
     private final TransactionTemplate tx;
     private final String workerId = "webhook-" + UUID.randomUUID().toString().substring(0, 8);
     private final int maxAttempts;
@@ -50,7 +53,8 @@ public class WebhookWorker {
     private final Duration maxBackoff;
 
     public WebhookWorker(WebhookStore store, WebhookService webhooks, WebhookTransport transport,
-            OutboundUrlPolicy urls, JsonMapper json, @Qualifier(SaasDb.TX) PlatformTransactionManager tm,
+            OutboundUrlPolicy urls, JsonMapper json, ObjectProvider<TenantNotices> notices,
+            @Qualifier(SaasDb.TX) PlatformTransactionManager tm,
             @Value("${yhrm.saas.webhooks.max-attempts:12}") int maxAttempts,
             @Value("${yhrm.saas.webhooks.backoff:1m}") Duration backoff,
             @Value("${yhrm.saas.webhooks.max-backoff:6h}") Duration maxBackoff) {
@@ -59,6 +63,7 @@ public class WebhookWorker {
         this.transport = transport;
         this.urls = urls;
         this.json = json;
+        this.notices = notices;
         this.tx = new TransactionTemplate(tm);
         this.maxAttempts = maxAttempts;
         this.backoff = backoff;
@@ -168,6 +173,18 @@ public class WebhookWorker {
                 store.recordAttempt(tenant, deliveryId, attempt, httpStatus, ms, err, "DEAD", null);
                 store.finishJob(tenant, job.id(), "DEAD", err);
             });
+            TenantNotices n = notices.getIfAvailable();
+            if (n != null) {
+                try {
+                    n.notify(new TenantNotices.Notice(TenantNotices.WEBHOOK_DELIVERY_DEAD,
+                            vn.yourhrm.saas.api.SaasPermissions.WEBHOOK_UPDATE, Map.of("webhook",
+                                    prep.subscription().name(), "eventType", d.eventType()), "webhook_delivery",
+                            deliveryId, "/saas/webhooks?tab=dead", "webhook-dead:" + prep.subscription().id() + ":"
+                                    + java.time.LocalDate.now()));
+                } catch (RuntimeException e) {
+                    log.warn("Dead-letter notice of webhook delivery {} failed: {}", deliveryId, e.toString());
+                }
+            }
         } else {
             Instant next = Instant.now().plus(delayAfter(attempt - maxAttempts * d.replays()));
             tx.executeWithoutResult(st -> {

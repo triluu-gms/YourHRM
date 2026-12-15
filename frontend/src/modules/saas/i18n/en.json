@@ -44,7 +44,8 @@
       "integration": {
         "group": "Integrations & API",
         "apiClients": "API clients",
-        "webhooks": "Webhooks"
+        "webhooks": "Webhooks",
+        "integrations": "Integration hub"
       }
     }
   }

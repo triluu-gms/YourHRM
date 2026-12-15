@@ -90,7 +90,15 @@
     "invalid-status": "Unknown status.",
     "delivery-not-replayable": "Only a failed or cancelled delivery can be replayed.",
     "webhook-deleted": "The webhook was deleted.",
-    "key-service-unavailable": "The key service is not available; try again later."
+    "key-service-unavailable": "The key service is not available; try again later.",
+    "connection-disabled": "The connection is disabled.",
+    "credentials-required": "Enter every required credential first.",
+    "invalid-request": "The request is not valid.",
+    "run-not-retryable": "Only a failed run that was not retried yet can be retried.",
+    "unknown-config-field": "One of the settings is not known to this connector.",
+    "unknown-connector": "Unknown connector.",
+    "unknown-credential-field": "One of the credentials is not known to this connector.",
+    "unknown-operation": "Unknown operation."
   },
   "webhookStatus": {
     "ACTIVE": "Active",
@@ -129,5 +137,61 @@
     "replay": "Replay",
     "replayed": "The delivery is queued again.",
     "payload": "Body sent"
+  },
+  "connectionStatus": {
+    "ACTIVE": "Active",
+    "DISABLED": "Disabled"
+  },
+  "runStatus": {
+    "RUNNING": "Running",
+    "SUCCEEDED": "Succeeded",
+    "FAILED": "Failed"
+  },
+  "trigger": {
+    "MANUAL": "Manual",
+    "TEST": "Test",
+    "RETRY": "Retry",
+    "MODULE": "Module",
+    "SCHEDULE": "Schedule"
+  },
+  "hub": {
+    "title": "Integration hub",
+    "subTitle": "Connections to accounting, banks, social insurance (I-VAN) and e-signature",
+    "tabConnections": "Connections",
+    "tabRuns": "Run log",
+    "create": "New connection",
+    "connector": "Connector",
+    "connectorRequired": "Choose a connector.",
+    "stub": "Simulated",
+    "stubHelp": "This connector is a simulation: it sends nothing outside YourHRM. Enter \"simulate\": \"FAIL\" in a run input to try the failure path.",
+    "credentials": "Credentials",
+    "credentialsSet": "Complete",
+    "credentialsMissing": "Missing",
+    "setCredentials": "Credentials",
+    "credentialsTitle": "Credentials of {{name}}",
+    "credentialsHelp": "Values are encrypted and never shown again. Leave a field empty to keep its current value.",
+    "fieldSet": "A value is stored.",
+    "fieldRequired": "Required.",
+    "lastRun": "Last run",
+    "test": "Test",
+    "testOk": "The connection works.",
+    "testFailed": "The run failed.",
+    "run": "Run",
+    "runTitle": "Run {{name}}",
+    "runOk": "The run succeeded. Reference: {{ref}}",
+    "operation": "Operation",
+    "input": "Input (JSON)",
+    "inputHelp": "A JSON object. Personal data in the run log is masked.",
+    "inputInvalid": "Enter a JSON object.",
+    "enable": "Enable",
+    "disable": "Disable",
+    "deleteConfirm": "Delete this connection? Its credentials are erased.",
+    "alertOnFailure": "Alert administrators when a run fails",
+    "connection": "Connection",
+    "trigger": "Trigger",
+    "retry": "Retry",
+    "maskedHelp": "Personal data and amounts are masked in the log.",
+    "request": "Request",
+    "response": "Response"
   }
 }

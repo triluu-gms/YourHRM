@@ -12,7 +12,7 @@
 | BR-SAAS-055 Public REST API `/api/public/v1` | DONE | SPI `saas.api.PublicDataProvider`; facade `CorePublicData` (org-units, positions), `PeoplePublicData` (employees, assignments, contracts), `AttendancePublicData` (daily-timesheets, leave-requests, leave-balances), `PayrollPublicData` (payroll-results của kỳ đã duyệt); `PublicApiService` (scope, entitlement, giới hạn pháp nhân, phân trang cursor, che PII/lương); OpenAPI 3 `/api/public/v1/openapi.json`; lỗi RFC 9457; `PublicApiIT` (cô lập tenant, scope, che dữ liệu, cursor) | Idempotency key áp cho endpoint ghi duy nhất (`POST /webhooks`) qua query `idempotencyKey` thay vì header (D-dev4-14); chưa có ứng viên (D-dev4-13) |
 | BR-SAAS-057 Giới hạn tần suất API | PARTIAL | `ApiRateLimiter`: theo client/phút, tenant/phút (quota `quota.api_requests_per_minute`), client/ngày (`saas.api_usage`); 429 + `Retry-After`, `X-RateLimit-*`; đếm usage theo client | Cửa sổ phút đếm trong bộ nhớ mỗi instance (cần Valkey khi chạy nhiều instance) |
 | BR-SAAS-058 Webhook | DONE | migration `saas/V202701021100` (`webhook_subscription`, `webhook_delivery`, `webhook_attempt`), row audit `core/V202701021105`; consumer bus `saas.Webhooks` (`WebhookConsumer`, ánh xạ `WebhookEvents`), `WebhookWorker` (queue `webhook`, HMAC-SHA256 `X-YourHRM-Signature`, backoff 1m→6h, 12 lần rồi DEAD), khóa ký mã hóa phong bì qua keyring (`SecretEnvelope`/`DataKeys`), chặn SSRF `OutboundUrlPolicy`; `/api/v1/saas/webhooks/*` (đăng ký, tạm dừng, xoay khóa, gửi thử, nhật ký, dead-letter, phát lại); API công khai `GET/POST/DELETE /api/public/v1/webhooks` (scope `webhooks:*`, idempotency key); FE `/saas/webhooks` (`WebhooksPage`, `webhooks.test.tsx`); `WebhookIT`, `OutboundUrlPolicyTest`, `WebhookEventsTest` | `applicant.hired` (chưa có Recruitment) |
-| BR-SAAS-068 Integration hub | OPEN | | |
+| BR-SAAS-068 Integration hub | PARTIAL | migration `saas/V202701021200` (`integration_connection`, `integration_run`), row audit `core/V202701021205`; SPI `IntegrationConnector` (descriptor, trường cấu hình/xác thực, thao tác); connector mô phỏng `misa-amis`, `bank-h2h`, `vss-ivan`, `esign` (`StubConnectors`, không gửi dữ liệu ra ngoài); thông tin xác thực mã hóa phong bì qua keyring (`SecretEnvelope`), không bao giờ trả về, xóa khi xóa kết nối; nhật ký chạy che PII/số tiền (`PayloadMasker`); kiểm tra, chạy thủ công, chạy lại 1 lần, cảnh báo `saas.IntegrationRunFailed` (1 lần/kết nối/ngày) qua `TenantNotices`; `/api/v1/saas/integrations/*`; webhook DEAD cũng cảnh báo `saas.WebhookDeliveryDead`; FE `/saas/integrations` (`IntegrationsPage`, `integrations.test.tsx`); `IntegrationHubIT`, `PayloadMaskerTest` | Connector thật (MISA, ngân hàng H2H, I-VAN, CA ký số) cần hợp đồng/sandbox nhà cung cấp (D-dev4-15); phân hệ chưa gọi hub (trigger MODULE/SCHEDULE chưa dùng) |
 | BR-SAAS-066 (P2) SMS brandname, Zalo OA/ZNS, push | OPEN | | |
 | BR-SAAS-049 Công cụ thiết kế báo cáo | OPEN | | |
 | BR-SAAS-050 Dashboard theo vai trò | OPEN | | |
@@ -20,7 +20,8 @@
 
 ## Việc tiếp theo
 
-1. BR-SAAS-068 integration hub; BR-SAAS-066 SMS/Zalo/push.
+1. BR-SAAS-066 SMS/Zalo/push.
+2. BR-SAAS-049/050/051 nếu còn thời gian.
 3. BR-SAAS-057: chuyển cửa sổ đếm phút sang Valkey.
 
 ## Cần PM/BA chốt
@@ -41,3 +42,4 @@
 | D-dev4-12 | 049/050 | Nguồn dữ liệu của công cụ thiết kế báo cáo / dashboard | (a) reporting store (Dev2, BR-047); (b) OLTP qua `ReportProvider` (danh mục báo cáo hiện có, đã áp phạm vi + che dữ liệu) | (b) cho tới khi reporting store sẵn sàng, tổng hợp trong bộ nhớ có giới hạn dòng; đổi nguồn qua interface `DatasetSource` | (b) | PM |
 | D-dev4-14 | 055 | Idempotency key gửi qua header `Idempotency-Key` (chuẩn IETF draft) hay tham số? ArchUnit `tenantIsNeverReadFromRequestHeaders` (ADR-0003) cấm code đọc header | (a) query `idempotencyKey`; (b) thêm lớp `IdempotencyKeyResolver` vào danh sách miễn trừ của rule (như `ClientInfoResolver`) và dùng header chuẩn | (b) về lâu dài (chuẩn ngành, khóa không phải định danh tenant); chưa sửa test vì quy tắc "không sửa test để cho qua" | (a) | Architect + PM |
 | D-dev4-13 | 055 | Ứng viên (Recruitment) trong Public API | làm ngay; để sau | Để sau: module Recruitment chưa có code | để sau | PM |
+| D-dev4-15 | 068 | Connector thật nào làm trước và chạy ở đâu? | (a) chỉ connector mô phỏng tới khi có hợp đồng/sandbox nhà cung cấp; (b) làm ngay connector MISA AMIS thật | (a): connector thật cần tài khoản sandbox, chứng thư và đánh giá chuyển dữ liệu; khung SPI đã sẵn, thêm connector = một bean `IntegrationConnector` | (a) | PM |

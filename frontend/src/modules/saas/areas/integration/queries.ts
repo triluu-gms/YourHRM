@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { UUID } from '@/shared/api';
-import { integrationApi, type ApiClientRequest, type DeliveryStatus, type WebhookRequest } from './api';
+import { integrationApi, type ApiClientRequest, type ConnectionRequest, type DeliveryStatus, type WebhookRequest } from './api';
 
 const LONG = 10 * 60_000;
 
@@ -15,6 +15,9 @@ export const integrationKeys = {
   webhookEventTypes: ['saas', 'integration', 'webhook-event-types'] as const,
   deliveries: (f: { subscriptionId?: UUID; status?: DeliveryStatus }) => ['saas', 'integration', 'webhooks', 'deliveries', f] as const,
   delivery: (id: UUID) => ['saas', 'integration', 'webhooks', 'delivery', id] as const,
+  connectors: ['saas', 'integration', 'connectors'] as const,
+  connections: ['saas', 'integration', 'connections'] as const,
+  runs: (connectionId?: UUID) => ['saas', 'integration', 'connections', 'runs', connectionId ?? null] as const,
 };
 
 export const useApiClients = () => useQuery({ queryKey: integrationKeys.clients, queryFn: integrationApi.clients });
@@ -56,3 +59,24 @@ export const useRotateWebhookSecret = () => useWebhookMutation((id: UUID) => int
 export const useDeleteWebhook = () => useWebhookMutation((id: UUID) => integrationApi.deleteWebhook(id));
 export const useTestWebhook = () => useWebhookMutation((id: UUID) => integrationApi.testWebhook(id));
 export const useReplayDelivery = () => useWebhookMutation((id: UUID) => integrationApi.replay(id));
+
+export const useConnectors = () => useQuery({ queryKey: integrationKeys.connectors, queryFn: integrationApi.connectors, staleTime: LONG });
+export const useConnections = () => useQuery({ queryKey: integrationKeys.connections, queryFn: integrationApi.connections });
+export const useRuns = (connectionId?: UUID) =>
+  useQuery({ queryKey: integrationKeys.runs(connectionId), queryFn: () => integrationApi.runs(connectionId) });
+
+function useHubMutation<V, R>(fn: (v: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ queryKey: integrationKeys.connections }) });
+}
+
+export const useCreateConnection = () => useHubMutation((v: ConnectionRequest) => integrationApi.createConnection(v));
+export const useUpdateConnection = () =>
+  useHubMutation((v: { id: UUID; body: ConnectionRequest }) => integrationApi.updateConnection(v.id, v.body));
+export const useSetCredentials = () =>
+  useHubMutation((v: { id: UUID; values: Record<string, string> }) => integrationApi.setCredentials(v.id, v.values));
+export const useDeleteConnection = () => useHubMutation((id: UUID) => integrationApi.deleteConnection(id));
+export const useTestConnection = () => useHubMutation((id: UUID) => integrationApi.testConnection(id));
+export const useRunConnection = () =>
+  useHubMutation((v: { id: UUID; operation: string; input: Record<string, unknown> }) => integrationApi.runConnection(v.id, v.operation, v.input));
+export const useRetryRun = () => useHubMutation((id: UUID) => integrationApi.retryRun(id));

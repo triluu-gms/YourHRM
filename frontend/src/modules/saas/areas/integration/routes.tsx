@@ -5,6 +5,7 @@ import { SaasPermissions as P } from '../../permissions';
 import { z } from 'zod';
 import { ApiClientsPage } from './ApiClientsPage';
 import { WebhooksPage } from './WebhooksPage';
+import { IntegrationsPage } from './IntegrationsPage';
 import './i18n';
 
 /** Integration screens (Phase 2). Paths match `index.ts` (menu). */
@@ -25,4 +26,11 @@ export const webhooksRoute = createRoute({
   },
 });
 
-export const integrationRouteList: AnyRoute[] = [apiClientsRoute, webhooksRoute];
+export const integrationsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/saas/integrations',
+  beforeLoad: requirePermission(P.INTEGRATION_VIEW),
+  component: IntegrationsPage,
+});
+
+export const integrationRouteList: AnyRoute[] = [apiClientsRoute, webhooksRoute, integrationsRoute];

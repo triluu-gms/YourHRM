@@ -48,6 +48,12 @@ public interface TenantNotices {
     /** The vendor answered a support ticket or changed its status (US-SAAS-074). */
     String SUPPORT_TICKET_UPDATED = "saas.SupportTicketUpdated";
 
+    /** A run of the integration hub failed (BR-SAAS-068). */
+    String INTEGRATION_RUN_FAILED = "saas.IntegrationRunFailed";
+
+    /** A webhook delivery failed every retry and was parked as a dead letter (BR-SAAS-058). */
+    String WEBHOOK_DELIVERY_DEAD = "saas.WebhookDeliveryDead";
+
     List<Template> TEMPLATES = List.of(
             new Template(LEGAL_PACK_PUBLISHED, "SYSTEM",
                     List.of("packVersion", "title", "effectiveDate", "notice", "changedKeys"),
@@ -68,5 +74,23 @@ public interface TenantNotices {
                     "Yêu cầu hỗ trợ {{ticketNo}}: {{status}}", "Yêu cầu hỗ trợ {{ticketNo}} đã được cập nhật ({{status}}).",
                     "Xem yêu cầu: {{deepLink}}",
                     "Support ticket {{ticketNo}}: {{status}}", "Support ticket {{ticketNo}} was updated ({{status}}).",
-                    "View the ticket: {{deepLink}}"));
+                    "View the ticket: {{deepLink}}"),
+            new Template(INTEGRATION_RUN_FAILED, "SYSTEM", List.of("connection", "connector", "operation"),
+                    "Tích hợp {{connection}} gặp lỗi",
+                    "Lần chạy {{operation}} của kết nối {{connection}} ({{connector}}) thất bại. Kiểm tra nhật ký và "
+                            + "chạy lại.",
+                    "Xem nhật ký: {{deepLink}}",
+                    "Integration {{connection}} failed",
+                    "The {{operation}} run of connection {{connection}} ({{connector}}) failed. Check the log and "
+                            + "retry.",
+                    "View the log: {{deepLink}}"),
+            new Template(WEBHOOK_DELIVERY_DEAD, "SYSTEM", List.of("webhook", "eventType"),
+                    "Webhook {{webhook}} không gửi được",
+                    "Sự kiện {{eventType}} không gửi được tới webhook {{webhook}} sau mọi lần thử lại. Sửa hệ thống "
+                            + "nhận rồi phát lại.",
+                    "Xem danh sách gửi thất bại: {{deepLink}}",
+                    "Webhook {{webhook}} cannot be delivered",
+                    "Event {{eventType}} could not be delivered to webhook {{webhook}} after every retry. Fix the "
+                            + "receiving system, then replay.",
+                    "View the dead letters: {{deepLink}}"));
 }
