@@ -20,6 +20,8 @@ import vn.yourhrm.saas.internal.application.billing.PlanChangeService.Subscripti
 import vn.yourhrm.saas.internal.application.billing.SelfService;
 import vn.yourhrm.saas.internal.infra.billing.CatalogueStore.Redemption;
 import vn.yourhrm.saas.internal.application.billing.InvoiceService.InvoiceView;
+import vn.yourhrm.saas.internal.application.billing.PaymentService;
+import vn.yourhrm.saas.internal.infra.billing.PaymentStore.PaymentRow;
 import vn.yourhrm.saas.internal.application.billing.UsageMeteringService;
 import vn.yourhrm.saas.internal.application.billing.UsageMeteringService.UsageSummary;
 import vn.yourhrm.saas.internal.infra.billing.InvoiceStore.InvoiceRow;
@@ -39,16 +41,39 @@ class TenantBillingController {
     private final InvoiceService invoices;
     private final PlanChangeService plans;
     private final CatalogueService catalogue;
+    private final PaymentService payments;
 
     record PromoBody(String code) {
     }
 
+    record PayBody(String returnUrl) {
+    }
+
     TenantBillingController(UsageMeteringService metering, InvoiceService invoices, PlanChangeService plans,
-            CatalogueService catalogue) {
+            CatalogueService catalogue, PaymentService payments) {
         this.metering = metering;
         this.invoices = invoices;
         this.plans = plans;
         this.catalogue = catalogue;
+        this.payments = payments;
+    }
+
+    /** BR-SAAS-016: pays the invoice's balance online; the answer carries the gateway's checkout URL. */
+    @PostMapping("/invoices/{invoiceId}/payments")
+    @RequiresPermission(value = SaasPermissions.BILLING_UPDATE, tenantWide = true)
+    @AllowedWhileSuspended(reason = "A tenant suspended for non-payment must be able to pay to be reactivated")
+    public PaymentRow pay(@PathVariable UUID invoiceId, @RequestBody(required = false) PayBody body) {
+        UUID t = tenant();
+        UUID user = TenantContext.current().userAccountId();
+        String back = body == null ? null : body.returnUrl();
+        return SelfService.call("payment", () -> payments.startOnline(t, invoiceId, user, back));
+    }
+
+    @GetMapping("/payments")
+    @RequiresPermission(value = SaasPermissions.BILLING_VIEW, tenantWide = true)
+    @AllowedWhileSuspended(reason = "The owner of a suspended tenant sees the payments made")
+    public List<PaymentRow> payments() {
+        return payments.own();
     }
 
     private static java.util.UUID tenant() {

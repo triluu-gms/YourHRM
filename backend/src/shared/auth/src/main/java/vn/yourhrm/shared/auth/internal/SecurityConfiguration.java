@@ -65,6 +65,9 @@ public class SecurityConfiguration implements WebMvcConfigurer {
     /** Path of the operator back-office API; served by {@link #platformSecurityFilterChain} only. */
     public static final String PLATFORM_PATHS = "/api/v1/platform/**";
 
+    /** Anonymous endpoints (no token): {@code /api/v1/public/**}, served by the tenant chain without a tenant. */
+    public static final String PUBLIC_PATHS = "/api/v1/public/**";
+
     /**
      * Operator back-office ({@code /api/v1/platform/**}, BR-SAAS-033): tokens of the operator realm only
      * ({@code yhrm.platform.jwt.issuer-uri}, JWKS at {@code yhrm.platform.jwt.jwk-set-uri}, default the Keycloak
@@ -117,6 +120,9 @@ public class SecurityConfiguration implements WebMvcConfigurer {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
+                        // anonymous self-service of the SaaS billing: trial sign-up, signed gateway callbacks
+                        // (BR-SAAS-004/016); every handler there is a @PublicEndpoint that checks its own proof
+                        .requestMatchers(PUBLIC_PATHS).permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint(entryPoint))
                 // The TenantContextFilter must not be a bean: Boot would also register it as a servlet filter.

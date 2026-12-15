@@ -160,7 +160,7 @@ public class InvoiceStore {
 
     /** The ORIGINAL (not cancelled) invoice of a tenant's period, if any. */
     public Optional<InvoiceRow> original(UUID tenantId, LocalDate periodFrom) {
-        return db.jdbc().sql("select " + COLS + """
+        return db.jdbc().sql("select " + COLS + " " + """
                          from saas.invoice i
                         where i.tenant_id = :t and i.period_from = :from and i.kind = 'ORIGINAL'
                           and i.status <> 'CANCELLED' for update""")
@@ -175,7 +175,7 @@ public class InvoiceStore {
 
     /** Invoices of every tenant (or one), newest first. */
     public List<InvoiceRow> list(UUID tenantId, String status, int limit) {
-        return db.jdbc().sql("select " + COLS + """
+        return db.jdbc().sql("select " + COLS + " " + """
                          from saas.invoice i
                         where (cast(:t as uuid) is null or i.tenant_id = :t)
                           and (cast(:s as text) is null or i.status = :s)
@@ -185,7 +185,7 @@ public class InvoiceStore {
 
     /** Issued invoices still owing money (dunning, BR-SAAS-017). */
     public List<InvoiceRow> unpaid(UUID tenantId) {
-        return db.jdbc().sql("select " + COLS + """
+        return db.jdbc().sql("select " + COLS + " " + """
                          from saas.invoice i
                         where i.tenant_id = :t and i.status in ('ISSUED', 'SENT') and i.due_date is not null
                           and i.total_amount + i.adjusted_amount - i.paid_amount > 0
@@ -284,7 +284,7 @@ public class InvoiceStore {
     // ------------------------------------------------------------------------------------------------ tenant (RLS)
 
     public List<InvoiceRow> own(int limit) {
-        return saas.jdbc().sql("select " + COLS + """
+        return saas.jdbc().sql("select " + COLS + " " + """
                          from saas.invoice i where i.status <> 'DRAFT' and i.status <> 'CANCELLED'
                         order by i.period_from desc, i.created_at desc limit :lim""")
                 .param("lim", limit).query(InvoiceStore::row).list();
