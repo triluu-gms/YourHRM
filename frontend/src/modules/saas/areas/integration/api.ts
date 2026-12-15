@@ -85,6 +85,76 @@ export interface LegalEntityRef {
   current?: { legalNameVi?: string | null; legalNameEn?: string | null; shortName?: string | null } | null;
 }
 
+// ------------------------------------------------------------------------------------------------ webhooks (BR-SAAS-058)
+
+/** `WebhookEvents.EventType`. */
+export interface WebhookEventType {
+  code: string;
+  labelVi: string;
+  labelEn: string;
+  readScope?: string | null;
+}
+
+export type WebhookStatus = 'ACTIVE' | 'PAUSED';
+
+/** `WebhookStore.Subscription` (never the secret: only its last 4 characters). */
+export interface WebhookSubscription {
+  tenantId: UUID;
+  id: UUID;
+  name: string;
+  url: string;
+  eventTypes: string[];
+  legalEntityIds: UUID[];
+  secretLast4: string;
+  status: WebhookStatus;
+  apiClientId?: UUID | null;
+  createdAt: ISOInstant;
+  updatedAt: ISOInstant;
+}
+
+export const DELIVERY_STATUSES = ['PENDING', 'SUCCEEDED', 'DEAD', 'CANCELLED'] as const;
+export type DeliveryStatus = (typeof DELIVERY_STATUSES)[number];
+
+/** `WebhookStore.Delivery`. */
+export interface WebhookDelivery {
+  id: UUID;
+  subscriptionId: UUID;
+  eventId: UUID;
+  eventType: string;
+  sourceEventType?: string | null;
+  payload: string;
+  status: DeliveryStatus;
+  attempts: number;
+  replays: number;
+  nextAttemptAt?: ISOInstant | null;
+  lastAttemptAt?: ISOInstant | null;
+  lastHttpStatus?: number | null;
+  lastError?: string | null;
+  deliveredAt?: ISOInstant | null;
+  createdAt: ISOInstant;
+}
+
+export interface WebhookAttempt {
+  attemptNo: number;
+  attemptedAt: ISOInstant;
+  httpStatus?: number | null;
+  durationMs?: number | null;
+  error?: string | null;
+}
+
+export interface WebhookRequest {
+  name: string;
+  url: string;
+  eventTypes: string[];
+  legalEntityIds?: UUID[];
+  status?: WebhookStatus;
+}
+
+export interface WebhookIssued {
+  subscription: WebhookSubscription;
+  secret: string;
+}
+
 export const integrationApi = {
   scopes: () => http.get<ApiScope[]>('/saas/api-clients/scopes'),
   clients: () => http.get<ApiClientView[]>('/saas/api-clients'),
@@ -94,4 +164,16 @@ export const integrationApi = {
   rotate: (id: UUID, immediate: boolean) => http.post<Issued>(`/saas/api-clients/${id}/rotate`, { immediate }),
   revoke: (id: UUID, reason: string) => http.post<ApiClientView>(`/saas/api-clients/${id}/revoke`, { reason }),
   legalEntities: () => http.get<LegalEntityRef[]>('/core/legal-entities'),
+
+  webhookEventTypes: () => http.get<WebhookEventType[]>('/saas/webhooks/event-types'),
+  webhooks: () => http.get<WebhookSubscription[]>('/saas/webhooks'),
+  createWebhook: (body: WebhookRequest) => http.post<WebhookIssued>('/saas/webhooks', body),
+  updateWebhook: (id: UUID, body: Partial<WebhookRequest>) => http.put<WebhookSubscription>(`/saas/webhooks/${id}`, body),
+  rotateWebhookSecret: (id: UUID) => http.post<WebhookIssued>(`/saas/webhooks/${id}/rotate-secret`),
+  deleteWebhook: (id: UUID) => http.delete<void>(`/saas/webhooks/${id}`),
+  testWebhook: (id: UUID) => http.post<WebhookDelivery>(`/saas/webhooks/${id}/test`),
+  deliveries: (f: { subscriptionId?: UUID; status?: DeliveryStatus }) =>
+    http.get<WebhookDelivery[]>('/saas/webhooks/deliveries', { params: { ...f, limit: 200 } }),
+  delivery: (id: UUID) => http.get<{ delivery: WebhookDelivery; attempts: WebhookAttempt[] }>(`/saas/webhooks/deliveries/${id}`),
+  replay: (id: UUID) => http.post<WebhookDelivery>(`/saas/webhooks/deliveries/${id}/replay`),
 };

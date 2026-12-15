@@ -43,7 +43,8 @@
       },
       "integration": {
         "group": "Tích hợp & API",
-        "apiClients": "API client"
+        "apiClients": "API client",
+        "webhooks": "Webhook"
       }
     }
   }

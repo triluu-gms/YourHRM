@@ -328,7 +328,7 @@ public class PublicApiService {
         doc.put("openapi", "3.0.3");
         doc.put("info", Map.of("title", "YourHRM public API", "version", "v1", "description",
                 "Read-only access to the tenant's HR data. Errors are RFC 9457 problem details; POST requests need an "
-                        + "Idempotency-Key header; pages are cursor based; limits answer 429 with Retry-After."));
+                        + "idempotencyKey query parameter; pages are cursor based; limits answer 429 with Retry-After."));
         doc.put("servers", List.of(Map.of("url", serverUrl)));
         doc.put("paths", paths);
         doc.put("components", Map.of("schemas", schemas, "securitySchemes", Map.of(

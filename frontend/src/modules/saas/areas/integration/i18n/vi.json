@@ -18,7 +18,18 @@
     "date": "Ngày",
     "requests": "Lượt gọi",
     "errors": "Lỗi",
-    "throttled": "Bị giới hạn (429)"
+    "throttled": "Bị giới hạn (429)",
+    "url": "URL nhận",
+    "eventTypes": "Sự kiện",
+    "eventType": "Sự kiện",
+    "origin": "Tạo bởi",
+    "createdAt": "Thời điểm tạo",
+    "attempts": "Số lần gửi",
+    "lastHttpStatus": "Phản hồi gần nhất",
+    "nextAttemptAt": "Lần gửi tiếp",
+    "attemptedAt": "Thời điểm gửi",
+    "durationMs": "Thời gian (ms)",
+    "error": "Lỗi"
   },
   "kind": {
     "API_KEY": "API key",
@@ -71,6 +82,52 @@
     "invalid-expiry": "Ngày hết hạn phải ở tương lai.",
     "too-many-api-clients": "Công ty đã đạt số API client hoạt động tối đa.",
     "api-client-revoked": "API client đã bị thu hồi.",
-    "reason-required": "Cần nhập lý do."
+    "reason-required": "Cần nhập lý do.",
+    "invalid-url": "URL không được chấp nhận (chỉ https, không dùng địa chỉ nội bộ/riêng).",
+    "event-types-required": "Chọn ít nhất một sự kiện.",
+    "unknown-event-type": "Có sự kiện không hợp lệ.",
+    "too-many-webhooks": "Công ty đã đạt số webhook tối đa.",
+    "invalid-status": "Trạng thái không hợp lệ.",
+    "delivery-not-replayable": "Chỉ phát lại được lần gửi thất bại hoặc đã hủy.",
+    "webhook-deleted": "Webhook đã bị xóa.",
+    "key-service-unavailable": "Dịch vụ khóa chưa sẵn sàng; vui lòng thử lại sau."
+  },
+  "webhookStatus": {
+    "ACTIVE": "Đang hoạt động",
+    "PAUSED": "Tạm dừng"
+  },
+  "deliveryStatus": {
+    "PENDING": "Đang chờ gửi",
+    "SUCCEEDED": "Đã gửi",
+    "DEAD": "Thất bại (dead letter)",
+    "CANCELLED": "Đã hủy"
+  },
+  "webhooks": {
+    "title": "Webhook",
+    "subTitle": "Báo cho hệ thống khác khi có sự kiện nhân sự",
+    "tabSubscriptions": "Đăng ký",
+    "tabDeliveries": "Nhật ký gửi",
+    "tabDead": "Gửi thất bại",
+    "create": "Tạo webhook",
+    "signatureHelp": "Mỗi request có header X-YourHRM-Signature: t=<thời điểm unix>,v1=<HMAC-SHA256 của t.body với khóa ký>. Nội dung chỉ chứa mã định danh; xem chi tiết qua API công khai.",
+    "byApiClient": "API client",
+    "byAdmin": "Quản trị viên",
+    "pause": "Tạm dừng",
+    "resume": "Tiếp tục",
+    "test": "Gửi thử",
+    "testQueued": "Đã xếp hàng sự kiện thử.",
+    "rotateConfirm": "Cấp khóa ký mới? Khóa hiện tại ngừng hiệu lực ngay.",
+    "delete": "Xóa",
+    "deleteConfirm": "Xóa webhook này? Các lần gửi đang chờ sẽ bị hủy.",
+    "deleted": "Đã xóa webhook.",
+    "signingSecret": "Khóa ký",
+    "urlHelp": "Chỉ chấp nhận https; không chấp nhận địa chỉ nội bộ/riêng.",
+    "urlRequired": "Cần URL https.",
+    "eventsRequired": "Chọn ít nhất một sự kiện.",
+    "deadHelp": "Các lần gửi đã thử lại hết (trong hơn 24 giờ) vẫn thất bại. Sửa hệ thống nhận rồi phát lại.",
+    "log": "Nhật ký",
+    "replay": "Phát lại",
+    "replayed": "Đã xếp hàng gửi lại.",
+    "payload": "Nội dung đã gửi"
   }
 }

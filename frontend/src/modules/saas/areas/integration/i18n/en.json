@@ -18,7 +18,18 @@
     "date": "Date",
     "requests": "Requests",
     "errors": "Errors",
-    "throttled": "Throttled (429)"
+    "throttled": "Throttled (429)",
+    "url": "Endpoint URL",
+    "eventTypes": "Events",
+    "eventType": "Event",
+    "origin": "Created by",
+    "createdAt": "Created",
+    "attempts": "Attempts",
+    "lastHttpStatus": "Last answer",
+    "nextAttemptAt": "Next attempt",
+    "attemptedAt": "Attempted at",
+    "durationMs": "Duration (ms)",
+    "error": "Error"
   },
   "kind": {
     "API_KEY": "API key",
@@ -71,6 +82,52 @@
     "invalid-expiry": "The expiry must be in the future.",
     "too-many-api-clients": "The company already has the maximum number of active API clients.",
     "api-client-revoked": "The API client is revoked.",
-    "reason-required": "A reason is required."
+    "reason-required": "A reason is required.",
+    "invalid-url": "The URL is not accepted (https only, no local or private address).",
+    "event-types-required": "Choose at least one event.",
+    "unknown-event-type": "One of the events is unknown.",
+    "too-many-webhooks": "The company already has the maximum number of webhooks.",
+    "invalid-status": "Unknown status.",
+    "delivery-not-replayable": "Only a failed or cancelled delivery can be replayed.",
+    "webhook-deleted": "The webhook was deleted.",
+    "key-service-unavailable": "The key service is not available; try again later."
+  },
+  "webhookStatus": {
+    "ACTIVE": "Active",
+    "PAUSED": "Paused"
+  },
+  "deliveryStatus": {
+    "PENDING": "Pending",
+    "SUCCEEDED": "Delivered",
+    "DEAD": "Failed (dead letter)",
+    "CANCELLED": "Cancelled"
+  },
+  "webhooks": {
+    "title": "Webhooks",
+    "subTitle": "Notify other systems when HR events happen",
+    "tabSubscriptions": "Subscriptions",
+    "tabDeliveries": "Delivery log",
+    "tabDead": "Dead letters",
+    "create": "New webhook",
+    "signatureHelp": "Each request carries X-YourHRM-Signature: t=<unix time>,v1=<HMAC-SHA256 of t.body with the signing secret>. The body holds ids only; read details through the public API.",
+    "byApiClient": "API client",
+    "byAdmin": "Administrator",
+    "pause": "Pause",
+    "resume": "Resume",
+    "test": "Send test",
+    "testQueued": "A test event is queued.",
+    "rotateConfirm": "Issue a new signing secret? The current one stops at once.",
+    "delete": "Delete",
+    "deleteConfirm": "Delete this webhook? Pending deliveries are cancelled.",
+    "deleted": "The webhook is deleted.",
+    "signingSecret": "Signing secret",
+    "urlHelp": "https only; local and private addresses are refused.",
+    "urlRequired": "An https URL is required.",
+    "eventsRequired": "Choose at least one event.",
+    "deadHelp": "Deliveries that failed every retry (over more than 24 hours). Fix the receiving system, then replay.",
+    "log": "Log",
+    "replay": "Replay",
+    "replayed": "The delivery is queued again.",
+    "payload": "Body sent"
   }
 }

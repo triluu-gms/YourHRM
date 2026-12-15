@@ -13,7 +13,10 @@ export const integrationMenu: MenuEntry[] = [
     labelKey: 'nav.saas.integration.group',
     icon: 'thunderbolt',
     workspace: 'system',
-    children: [{ key: 'saas-api-clients', labelKey: 'nav.saas.integration.apiClients', path: '/saas/api-clients', permissions: [P.API_CLIENT_VIEW] }],
+    children: [
+      { key: 'saas-api-clients', labelKey: 'nav.saas.integration.apiClients', path: '/saas/api-clients', permissions: [P.API_CLIENT_VIEW] },
+      { key: 'saas-webhooks', labelKey: 'nav.saas.integration.webhooks', path: '/saas/webhooks', permissions: [P.WEBHOOK_VIEW] },
+    ],
   },
 ];
 
