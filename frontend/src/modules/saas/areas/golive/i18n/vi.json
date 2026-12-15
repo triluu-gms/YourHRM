@@ -414,7 +414,7 @@
   "jobState": { "READY": "Chờ chạy", "RUNNING": "Đang chạy", "DONE": "Xong", "FAILED": "Lỗi", "DEAD": "Ngừng thử", "PAUSED": "Tạm dừng", "CANCELLED": "Đã hủy" },
   "jobType": { "mail_Send": "Gửi e-mail" },
   "ring": { "PILOT": "thí điểm", "EARLY": "sớm", "GENERAL": "chung" },
-  "toggleReason": { "RING": "theo vòng phát hành", "DATE": "theo ngày đã thông báo", "OPT_IN": "đã tham gia sớm", "OFF": "chưa áp dụng" },
+  "toggleReason": { "RING": "theo vòng phát hành", "DATE": "theo ngày đã thông báo", "OPT_IN": "đã tham gia sớm", "OFF": "chưa áp dụng", "KILLED": "nhà cung cấp tạm tắt (kill-switch)", "TENANT": "bật riêng cho công ty bạn", "TENANT_OFF": "tắt riêng cho công ty bạn", "USER_GROUP": "bật cho nhóm người dùng của bạn", "GLOBAL": "bật cho mọi tenant", "PLAN": "thuộc gói dịch vụ của bạn", "PERCENT": "đang triển khai dần" },
   "noticeKind": { "RELEASE": "Phát hành", "MAINTENANCE": "Bảo trì" },
   "noticeWarning": { "OUTSIDE_QUIET_HOURS": "Ngoài khung 22:00–05:00", "PAYROLL_PERIOD": "Trong giai đoạn tính lương (ngày 25–5)" },
   "severity": { "S1": "S1 – Nghiêm trọng", "S2": "S2 – Cao", "S3": "S3 – Trung bình", "S4": "S4 – Thấp" },

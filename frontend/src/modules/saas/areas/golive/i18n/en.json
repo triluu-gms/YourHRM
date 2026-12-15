@@ -414,7 +414,7 @@
   "jobState": { "READY": "Waiting", "RUNNING": "Running", "DONE": "Done", "FAILED": "Failed", "DEAD": "Gave up", "PAUSED": "Paused", "CANCELLED": "Cancelled" },
   "jobType": { "mail_Send": "Send e-mail" },
   "ring": { "PILOT": "pilot", "EARLY": "early", "GENERAL": "general" },
-  "toggleReason": { "RING": "by release ring", "DATE": "by announced date", "OPT_IN": "opted in", "OFF": "not yet" },
+  "toggleReason": { "RING": "by release ring", "DATE": "by announced date", "OPT_IN": "opted in", "OFF": "not yet", "KILLED": "switched off by the vendor (kill-switch)", "TENANT": "switched on for your company", "TENANT_OFF": "switched off for your company", "USER_GROUP": "on for your user group", "GLOBAL": "on for everyone", "PLAN": "included in your plan", "PERCENT": "gradual rollout" },
   "noticeKind": { "RELEASE": "Release", "MAINTENANCE": "Maintenance" },
   "noticeWarning": { "OUTSIDE_QUIET_HOURS": "Outside 22:00–05:00", "PAYROLL_PERIOD": "During the payroll period (25th–5th)" },
   "severity": { "S1": "S1 – Critical", "S2": "S2 – High", "S3": "S3 – Medium", "S4": "S4 – Low" },

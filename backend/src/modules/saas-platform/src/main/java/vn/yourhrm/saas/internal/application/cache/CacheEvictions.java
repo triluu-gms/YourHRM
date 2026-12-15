@@ -34,6 +34,7 @@ public class CacheEvictions {
             case LEGAL_OVERRIDES -> resolver.evictActiveSet(i.tenantId());
             case ENTITLEMENTS -> entitlements.evict(i.tenantId());
             case TOGGLES -> toggles.evict(i.tenantId());
+            case FLAGS -> toggles.evictAll();
             case QUOTAS -> quotas.evict(i.tenantId());
             case ALL -> {
                 resolver.evictAll();
