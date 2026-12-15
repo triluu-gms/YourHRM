@@ -4,9 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
-import java.util.Map;
 import java.util.OptionalLong;
-import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -22,9 +20,8 @@ import vn.yourhrm.shared.common.time.BusinessClock;
  * {@code yhrm.saas.api.default-client-per-minute}, 120), per tenant per minute (quota
  * {@code quota.api_requests_per_minute} of the tenant, set by the operator per plan; default 20 % of the pool) and per
  * client per day (the client's {@code daily_quota}, else {@code yhrm.saas.api.default-client-per-day}, 50 000; counted
- * in {@code saas.api_usage}, so it holds across instances). The minute windows are counted in this instance's memory
- * (fixed one-minute windows): with N instances behind the balancer the effective minute limit is up to N times higher
- * until the counters move to Valkey (noted in the progress file).
+ * in {@code saas.api_usage}, so it holds across instances). The fixed one-minute windows are counted by a
+ * {@link MinuteCounter}: Valkey shared by every instance (ADR-0003 §6), in memory only for dev / tests.
  *
  * <p>Called with the tenant bound. Every request is counted in {@code saas.api_usage}, throttled ones too.
  */
@@ -41,10 +38,7 @@ public class ApiRateLimiter {
         }
     }
 
-    private record Window(long minute, int count) {
-    }
-
-    private final Map<String, Window> windows = new ConcurrentHashMap<>();
+    private final MinuteCounter windows;
     private final ApiClientStore store;
     private final QuotaService quotas;
     private final BusinessClock clock;
@@ -52,10 +46,11 @@ public class ApiRateLimiter {
     private final int defaultPerMinute;
     private final int defaultPerDay;
 
-    public ApiRateLimiter(ApiClientStore store, QuotaService quotas, BusinessClock clock,
+    public ApiRateLimiter(ApiClientStore store, QuotaService quotas, BusinessClock clock, MinuteCounter windows,
             @Qualifier(SaasDb.TX) PlatformTransactionManager tm,
             @Value("${yhrm.saas.api.default-client-per-minute:120}") int defaultPerMinute,
             @Value("${yhrm.saas.api.default-client-per-day:50000}") int defaultPerDay) {
+        this.windows = windows;
         this.store = store;
         this.quotas = quotas;
         this.clock = clock;
@@ -75,8 +70,8 @@ public class ApiRateLimiter {
         long tenantLimit = tq.isPresent() ? tq.getAsLong() : Long.MAX_VALUE;
         long dailyLimit = caller.dailyQuota() != null ? caller.dailyQuota() : defaultPerDay;
 
-        int clientCount = increment("c:" + caller.apiClientId(), minute);
-        int tenantCount = increment("t:" + caller.tenantId(), minute);
+        long clientCount = windows.increment("c:" + caller.apiClientId(), minute);
+        long tenantCount = windows.increment("t:" + caller.tenantId(), minute);
         Decision d;
         if (clientCount > clientLimit) {
             d = new Decision(false, retry, "client-per-minute", clientLimit, 0);
@@ -104,17 +99,8 @@ public class ApiRateLimiter {
         tx.executeWithoutResult(st -> store.markOutcome(caller.apiClientId(), clock.today(), true, false));
     }
 
-    private int increment(String key, long minute) {
-        Window w = windows.compute(key, (k, old) -> old == null || old.minute() != minute ? new Window(minute, 1)
-                : new Window(minute, old.count() + 1));
-        if (windows.size() > 100_000) {
-            windows.entrySet().removeIf(e -> e.getValue().minute() < minute);
-        }
-        return w.count();
-    }
-
     /** Test hook: forget the minute windows. */
     public void reset() {
-        windows.clear();
+        windows.reset();
     }
 }
