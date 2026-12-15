@@ -261,7 +261,12 @@ Tất cả IT nêu trong bảng pass. Chưa chạy toàn bộ bộ IT của `:ap
 - Q20: ký XSD, mẫu VSS, 221 kịch bản golden, dữ liệu DRAFT.
 - Mới: kỳ so sánh của báo cáo chênh lệch là kỳ đã đóng hay kỳ đã duyệt.
 
-**Việc cần làm tiếp về test:** sửa 6 test lỗi có sẵn nêu trên trước khi bật CI. Nếu không sửa, job `backend` và `frontend` của CI sẽ đỏ ngay lần chạy đầu.
+**Đã sửa 6 test lỗi có sẵn (2026-12-15):**
+- `AssignmentIT`: lỗi ở code, không phải ở test. `AssignmentService` kiểm tra tổng ngày tạm chuyển trong năm trước khi kiểm tra trùng khoảng. Với một đợt trùng đợt đang có, tổng ngày cộng cả đợt cũ nên API đòi văn bản đồng ý thay vì từ chối vì trùng. Nay kiểm tra trùng chạy trước.
+- 5 test upload frontend: `File`/`Blob` của jsdom không serialize được bằng `FormData`/`fetch` của Node (undici). `src/test/setup.ts` nay đổi các file đó sang `File` của Node trước khi request đi (bọc ngoài MSW).
+- Vì 5 test upload nay chạy hết luồng, máy bị tải thêm và test khác thỉnh thoảng quá thời gian chờ khi mỗi lõi CPU chạy một worker. Vitest nay giới hạn `maxWorkers: '50%'`.
+
+Kết quả sau khi sửa: backend 812/812 (module `app`; 1514/1514 tính cả các module), frontend 592/592 (pass 4 lần liên tiếp), `tsc` sạch. CI có thể bật mà không đỏ do các test này.
 
 ---
 

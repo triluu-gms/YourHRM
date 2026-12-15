@@ -70,7 +70,6 @@ describe('ESS correction request (BR-ATT-036)', () => {
         return HttpResponse.json({ id: 'c1', workDate: '2026-11-03', correctionType: 'CODE_CHANGE', status: 'PENDING', workflowInstanceId: WF }, { status: 201 });
       }),
       // first stored as correction evidence of my employment (kept on the correction for HR / payroll)
-      // (the multipart body is not read: request.formData() aborts under Node 24 + jsdom, see the other upload tests)
       http.post(`${API}/core/documents`, () => {
         evidence++;
         return HttpResponse.json({ id: 'e1', status: 'PENDING_SCAN' }, { status: 201 });
