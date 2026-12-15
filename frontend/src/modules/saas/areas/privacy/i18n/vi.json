@@ -571,7 +571,10 @@
     "exports": "Xuất dữ liệu",
     "firstAccess": "Truy cập đầu",
     "lastAccess": "Truy cập cuối",
-    "impersonation": "Cho phép xem dưới vai trò người dùng"
+    "impersonation": "Cho phép xem dưới vai trò người dùng",
+    "impersonatedUsers": "Người dùng đã bị mạo danh",
+    "noneImpersonated": "Không có",
+    "impersonationIncluded": "Bao gồm: operator có thể xem dưới danh nghĩa bất kỳ người dùng nào, kể cả Owner và Admin"
   },
   "accessLog": {
     "title": "Nhật ký truy cập của nhà cung cấp",

@@ -53,13 +53,15 @@ export const useBreakGlassRequests = (status?: string) =>
 export function useBreakGlassCommand() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (c: { kind: 'request'; body: BreakGlassRequestBody } | { kind: 'approve' | 'reject'; id: UUID; note?: string } | { kind: 'cancel' | 'end'; id: UUID }) => {
+    mutationFn: (c: { kind: 'request'; body: BreakGlassRequestBody } | { kind: 'approve' | 'reject' | 'review'; id: UUID; note?: string } | { kind: 'cancel' | 'end'; id: UUID }) => {
       switch (c.kind) {
         case 'request':
           return supportApi.requestBreakGlass(c.body);
         case 'approve':
         case 'reject':
           return supportApi.decideBreakGlass(c.id, c.kind, c.note);
+        case 'review':
+          return supportApi.reviewBreakGlass(c.id, c.note ?? '');
         case 'cancel':
           return supportApi.cancelBreakGlass(c.id);
         default:

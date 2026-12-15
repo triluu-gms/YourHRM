@@ -188,15 +188,49 @@ describe('ImpersonationPanel', () => {
 
 describe('breakGlassActions', () => {
   it('lets only a second person decide and only the parties end', () => {
-    expect(breakGlassActions(bgr(), OTHER_OPERATOR)).toEqual({ decide: false, cancel: true, end: false });
-    expect(breakGlassActions(bgr(), OPERATOR_ID)).toEqual({ decide: true, cancel: false, end: false });
+    expect(breakGlassActions(bgr(), OTHER_OPERATOR)).toEqual({ decide: false, cancel: true, end: false, review: false });
+    expect(breakGlassActions(bgr(), OPERATOR_ID)).toEqual({ decide: true, cancel: false, end: false, review: false });
     const open = bgr({ status: 'APPROVED', decidedBy: OPERATOR_ID });
     expect(breakGlassActions(open, OPERATOR_ID).end).toBe(true);
     expect(breakGlassActions(open, '018f0000-0000-7000-8000-00000000a099').end).toBe(false);
   });
+
+  it('offers the post-review only to an independent SECURITY_OFFICER (D-dev3-04)', () => {
+    const due = bgr({ status: 'APPROVED', decidedBy: OPERATOR_ID, securityReviewRequired: true });
+    const outsider = '018f0000-0000-7000-8000-00000000a099';
+    expect(breakGlassActions(due, outsider, true).review).toBe(true);
+    expect(breakGlassActions(due, outsider, false).review).toBe(false);
+    expect(breakGlassActions(due, OPERATOR_ID, true).review).toBe(false);
+    expect(breakGlassActions({ ...due, reviewedAt: '2026-12-15T05:00:00Z' }, outsider, true).review).toBe(false);
+  });
 });
 
 describe('BreakGlassRequestsPage', () => {
+  it('shows an overdue security review and sends the review note', async () => {
+    let reviewed: unknown;
+    server.use(
+      operatorWith(R.SECURITY_OFFICER),
+      tenantsHandler,
+      http.get(`${API}/platform/support/break-glass/requests`, () =>
+        HttpResponse.json([
+          bgr({ status: 'APPROVED', decidedBy: '018f0000-0000-7000-8000-00000000a077', decidedByName: 'Minh', securityReviewRequired: true, reviewOverdue: true }),
+        ]),
+      ),
+      http.post(`${API}/platform/support/break-glass/requests/bg1/review`, async ({ request }) => {
+        reviewed = await request.json();
+        return HttpResponse.json(bgr({ status: 'APPROVED', securityReviewRequired: true, reviewedAt: '2026-12-15T05:00:00Z', reviewedByName: 'Me' }));
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage(<BreakGlassRequestsPage />);
+    expect(await screen.findByText('Review overdue')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Review' }));
+    await user.type(await screen.findByLabelText('Decision note'), 'access log checked');
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Review' }));
+    await waitFor(() => expect(reviewed).toEqual({ note: 'access log checked' }));
+  });
+
   it('approves another operator\'s request with a note and hides approval of my own', async () => {
     let decided: { url: string; body: unknown } | undefined;
     server.use(

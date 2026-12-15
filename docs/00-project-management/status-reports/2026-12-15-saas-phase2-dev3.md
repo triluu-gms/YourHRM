@@ -24,6 +24,21 @@
 | BR-SAAS-028 Tùy biến biểu mẫu/template | OPEN | | |
 | BR-SAAS-022 Tier Dedicated (metadata/quy trình) | OPEN | | |
 
+## Quyết định đã chốt (PM 2026-12-16, BA 2026-12-16) và việc đã làm
+
+Nguồn: `2026-12-15-saas-phase2-decisions-pm.md`, `2026-12-15-saas-phase2-decisions-ba.md`.
+
+| ID | Người chốt | Quyết định | Trạng thái thực hiện | Bằng chứng |
+|---|---|---|---|---|
+| D-dev3-01 | BA | CHỐT (a) nhóm = mã vai trò Core; quy tắc không khớp ai thì báo trên màn hình flag | DONE | `FlagView.unmatchedGroups` (vai trò không người dùng nào giữ, qua `TenantUserDirectory.withIdentity`); console: thẻ "n quy tắc không khớp ai" + dòng cảnh báo; `FeatureFlagIT.tenantSeesOptInFlagsOnlyAndOperatorsSeeUnmatchedGroups`, vitest governance |
+| D-dev3-02 | PM | CHỐT (a) bản ghi DB thay hẳn toggle cấu hình; hiển thị "đang ghi đè"; xóa bản ghi thì về cấu hình | DONE | `FlagView.overridesConfig`; `DELETE /api/v1/platform/ops/flags/{key}?reason=` (`resetToConfig`, 409 `flag-not-overriding` với flag chỉ có trong DB, audit `flag.FlagResetToConfig`); migration `V202701011300` (GRANT DELETE); `FeatureFlagIT.operatorRowOverridesTheConfiguredToggleUntilReset` (hai chiều); nút "Về cấu hình mặc định" |
+| D-dev3-03 | PM | CHỐT (a) Tenant Admin chỉ opt-in, chỉ thấy flag opt-in | DONE | `FeatureToggleService.mine()` chỉ trả flag `optIn`; 3 kiểm tra cũ của `FeatureFlagIT` đọc lý do quyết định qua màn tenant được chuyển sang API operator `/platform/ops/tenants/{id}/toggles` (đổi do quyết định, không nới test) |
+| D-dev3-04 | PM | CHỐT (a) + thông báo SECURITY_OFFICER khi không có SO tham gia, hậu kiểm ≤ 24 h, cảnh báo quá hạn, giữ 4 h | DONE (một phần kênh thông báo) | Cột `requester_security_officer`, `security_review_*`, `reviewed_*` (CHECK người hậu kiểm ≠ hai bên); `POST .../break-glass/requests/{id}/review` (SECURITY_OFFICER, ghi chú bắt buộc); `alertOverdue()` trong job hết hạn; audit `support.BreakGlassSecurityReviewRequired/ReviewOverdue/Reviewed`; FE cột "Hậu kiểm bảo mật" + nút; `BreakGlassIT.securityOfficerPostReviewAndOverdueAlerts`. "Thông báo" SO hiện là log `SECURITY ALERT` + bản ghi platform audit + hàng đợi trên console (chưa có kênh thông báo cho operator, xem D-dev3-12) |
+| D-dev3-05 | BA | CHỐT (a) + tóm tắt phiên khi kết thúc/hết 4 h; cảnh báo quá `notify_due_at`; người nhận Owner + Admin | DONE | Sự kiện `saas.BreakGlassAccessEnded` → Core `BreakGlassNotifier` gửi `core.BreakGlassEnded` (vi/en, IN_APP/EMAIL); người nhận cả hai thông báo = vai trò `TENANT_OWNER` + người có `saas.operator_access_log.view` (Tenant Admin/DPO); cảnh báo `support.BreakGlassNoticeOverdue` một lần; `BreakGlassIT` |
+| D-dev3-06 | BA | CHỐT (a) + nổi bật "Bao gồm mạo danh" khi duyệt; grant thường trực mặc định false; tóm tắt phiên liệt kê người bị mạo danh | DONE | Tóm tắt workflow có khóa đầu tiên `impersonation=INCLUDED`, hộp thư Core tô đỏ (`WARNING_KEYS`), ghi rõ có thể mạo danh cả Owner/Admin; `session_summary.impersonatedUsers`; màn tenant hiện danh sách; cờ mặc định false (chưa có loại "grant thường trực" trong code, mọi grant đều mặc định không mạo danh); `ImpersonationIT` |
+| D-dev3-07 | BA | ĐỔI: chặn thêm mọi xuất dữ liệu và tạo/xoay/thu hồi API key, OAuth secret, webhook; 403 `blocked-during-impersonation`; vẫn ghi log | DONE | `ImpersonationGuard` nhóm EXPORT (cả GET: export/download/bank-file/.csv/.xlsx/.zip) và CREDENTIAL (api-client(s)/api-key(s)/oauth-client(s)/secret(s)/rotate/webhook(s)) theo đoạn đường dẫn, không sửa code Dev4; `SupportAccessRefused` → 403 `blocked-during-impersonation`; lần thử ghi `operator_access_log` (EXPORT/CHANGE, `detail.blocked`) + `IMPERSONATION_DENIED`; `ListExportButton` vô hiệu khi có banner mạo danh; `ImpersonationGuardTest`, `ImpersonationIT.viewAsOwner…` |
+| D-dev3-08 | BA | CHỐT (a) + khi mạo danh Owner chặn offboarding, chuyển quyền sở hữu, đổi gói/thanh toán, duyệt grant | DONE | Nhóm OWNER_ONLY (offboarding/termination/ownership…/subscription(s)/plan(s)/billing/payment-methods/checkout/invoice(s)) chặn với MỌI phiên mạo danh (người không phải Owner vốn không làm được, nên không cần tra vai trò); duyệt grant = tác vụ workflow, đã chặn; test "mạo danh Owner duyệt grant → 403" trong `ImpersonationIT` |
+
 ## Cần PM/BA chốt
 
 | ID | BR | Câu hỏi | Các phương án | Đề xuất + lý do | Đang tạm làm | Người chốt |
@@ -39,8 +54,9 @@
 | D-dev3-09 | BR-SAAS-040/041 | "Chỉ SSO theo nhóm": nhóm là gì, và Owner có bị buộc SSO không? | (a) mã vai trò Core, Owner giữ đăng nhập mật khẩu để khôi phục; (b) mã vai trò, Owner cũng bị buộc | (a): như D-dev3-01; nếu IdP lỗi thì Owner vẫn vào sửa được cấu hình | (a), cờ `ownerPasswordKept` (mặc định true) đổi được | BA |
 | D-dev3-10 | BR-SAAS-040/041 | Quyền cấu hình SSO: dùng lại quyền chính sách định danh hay quyền riêng? | (a) dùng lại `saas.identity_policy.view/update`; (b) quyền mới `saas.sso.*` | (a): cùng người quản trị bảo mật, ít vai trò phải cấp thêm | (a) | PM |
 | D-dev3-11 | BR-SAAS-040/041 | JIT: lần đăng nhập SSO đầu tiên có được tạo user mới không? | (a) chỉ liên kết user có sẵn (khớp email/UPN/mã NV); (b) tạo user mới | (a): Core sở hữu user_account và việc cấp quyền; tạo user ngoài Core sẽ sinh tài khoản không vai trò | (a) | BA |
+| D-dev3-12 | BR-SAAS-036 | Kênh thông báo cho operator (SECURITY_OFFICER cần hậu kiểm, quá hạn thông báo tenant): hiện chưa có hộp thư/thông báo cho realm operator | (a) log cảnh báo + platform audit + hàng đợi trên console (đang làm); (b) e-mail tới hộp thư nhóm bảo mật cấu hình sẵn; (c) tích hợp kênh trực sự cố (chat/pager) | (b) sớm, (c) khi có hạ tầng trực: (a) dễ bị bỏ sót ngoài giờ | (a) | PM |
+| D-dev3-13 | BR-SAAS-035 | Danh sách chặn khi mạo danh dựa trên đoạn đường dẫn (export, api-clients, webhooks, offboarding, subscription…). Các endpoint của Dev1/Dev2/Dev4 phải dùng đúng các tên đoạn này | (a) quy ước đường dẫn (đang làm); (b) annotation `@BlockedDuringImpersonation` trên handler, guard đọc annotation | (b) khi các nhánh merge: rõ ràng, không phụ thuộc tên đường dẫn | (a) | PM (kiến trúc) |
 
 ## Việc tiếp theo
 
-1. Áp quyết định PM/BA cho D-dev3-01..08.
-2. BR-SAAS-044; 074; 029/030; 028; 022.
+1. BR-SAAS-044; 074; 029/030; 028; 022.

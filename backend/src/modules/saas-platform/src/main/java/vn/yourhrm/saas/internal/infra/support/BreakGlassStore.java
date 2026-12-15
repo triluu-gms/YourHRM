@@ -25,7 +25,9 @@ public class BreakGlassStore {
     public record RequestRow(UUID id, String incidentRef, String reason, List<UUID> tenantIds, String accessMode,
             boolean includesSensitive, int requestedHours, UUID requestedBy, String requestedByDisplay, String status,
             UUID decidedBy, String decidedByDisplay, Instant decidedAt, String decisionNote, Instant validFrom,
-            Instant validTo, Instant endedAt, UUID endedBy, String endReason, Instant createdAt) {
+            Instant validTo, Instant endedAt, UUID endedBy, String endReason, Instant createdAt,
+            boolean requesterSecurityOfficer, boolean securityReviewRequired, Instant securityReviewDueAt,
+            Instant reviewedAt, UUID reviewedBy, String reviewedByDisplay, String reviewNote) {
     }
 
     public record AccessRow(UUID tenantId, UUID id, UUID requestId, UUID operatorId, String operatorDisplay,
@@ -37,7 +39,9 @@ public class BreakGlassStore {
     private static final String REQUEST_COLUMNS = """
             id, incident_ref, reason, tenant_ids, access_mode, includes_sensitive, requested_hours, requested_by,
             requested_by_display, status, decided_by, decided_by_display, decided_at, decision_note, valid_from,
-            valid_to, ended_at, ended_by, end_reason, created_at""";
+            valid_to, ended_at, ended_by, end_reason, created_at, requester_security_officer,
+            security_review_required, security_review_due_at, reviewed_at, reviewed_by, reviewed_by_display,
+            review_note""";
     private static final String ACCESS_COLUMNS = """
             tenant_id, id, request_id, operator_id, operator_display, approved_by, incident_ref, reason, access_mode,
             includes_sensitive, valid_from, valid_to, status, first_used_at, ended_at, end_reason, notify_due_at,
@@ -54,15 +58,16 @@ public class BreakGlassStore {
     // ------------------------------------------------------------------------------------------------ platform
 
     public UUID insertRequest(String incidentRef, String reason, List<UUID> tenants, String mode, boolean sensitive,
-            int hours, UUID by, String byDisplay) {
+            int hours, UUID by, String byDisplay, boolean bySecurityOfficer) {
         UUID id = Ids.newId();
         platform.jdbc().sql("""
                         insert into saas.break_glass_request (id, incident_ref, reason, tenant_ids, access_mode,
-                               includes_sensitive, requested_hours, requested_by, requested_by_display)
-                        values (:id, :inc, :why, cast(:tenants as uuid[]), :mode, :sens, :h, :by, :disp)""")
+                               includes_sensitive, requested_hours, requested_by, requested_by_display,
+                               requester_security_officer)
+                        values (:id, :inc, :why, cast(:tenants as uuid[]), :mode, :sens, :h, :by, :disp, :so)""")
                 .param("id", id).param("inc", incidentRef).param("why", reason)
                 .param("tenants", tenants.toArray(UUID[]::new)).param("mode", mode).param("sens", sensitive)
-                .param("h", hours).param("by", by).param("disp", byDisplay).update();
+                .param("h", hours).param("by", by).param("disp", byDisplay).param("so", bySecurityOfficer).update();
         return id;
     }
 
@@ -79,14 +84,52 @@ public class BreakGlassStore {
                 .param("s", status).param("n", limit).query(BreakGlassStore::requestRow).list();
     }
 
-    public void approve(UUID id, UUID by, String byDisplay, String note, Instant from, Instant to) {
+    /** {@code reviewDue} non-null: no SECURITY_OFFICER took part, one must review by then (D-dev3-04). */
+    public void approve(UUID id, UUID by, String byDisplay, String note, Instant from, Instant to, Instant reviewDue) {
         platform.jdbc().sql("""
                         update saas.break_glass_request
                            set status = 'APPROVED', decided_by = :by, decided_by_display = :disp, decided_at = now(),
-                               decision_note = :note, valid_from = :from, valid_to = :to
+                               decision_note = :note, valid_from = :from, valid_to = :to,
+                               security_review_required = :rev, security_review_due_at = :due
                          where id = :id and status = 'REQUESTED'""")
                 .param("id", id).param("by", by).param("disp", byDisplay).param("note", note)
-                .param("from", Timestamp.from(from)).param("to", Timestamp.from(to)).update();
+                .param("from", Timestamp.from(from)).param("to", Timestamp.from(to))
+                .param("rev", reviewDue != null).param("due", reviewDue == null ? null : Timestamp.from(reviewDue))
+                .update();
+    }
+
+    /** The SECURITY_OFFICER's post-review; false when not required, already done, or by a party (DB CHECK too). */
+    public boolean review(UUID id, UUID by, String byDisplay, String note) {
+        return platform.jdbc().sql("""
+                        update saas.break_glass_request
+                           set reviewed_at = now(), reviewed_by = :by, reviewed_by_display = :disp, review_note = :note
+                         where id = :id and security_review_required and reviewed_at is null
+                           and requested_by <> :by and decided_by is distinct from :by""")
+                .param("id", id).param("by", by).param("disp", byDisplay).param("note", note).update() == 1;
+    }
+
+    /** Reviews past their due time not alerted yet; marks them alerted (once). */
+    public List<RequestRow> claimOverdueReviews(Instant now, int limit) {
+        return platform.jdbc().sql("""
+                        update saas.break_glass_request set review_overdue_alerted_at = now()
+                         where id in (select id from saas.break_glass_request
+                                       where security_review_required and reviewed_at is null
+                                         and review_overdue_alerted_at is null and security_review_due_at < :now
+                                       order by security_review_due_at limit :n for update skip locked)
+                        returning """ + " " + REQUEST_COLUMNS)
+                .param("now", Timestamp.from(now)).param("n", limit).query(BreakGlassStore::requestRow).list();
+    }
+
+    /** Tenant notices not recorded by their 24 h deadline, not alerted yet; marks them alerted (D-dev3-05). */
+    public List<AccessRow> claimOverdueNotices(Instant now, int limit) {
+        return platform.jdbc().sql("""
+                        update saas.break_glass_access set notify_overdue_alerted_at = now()
+                         where (tenant_id, id) in (select tenant_id, id from saas.break_glass_access
+                                       where notified_at is null and notify_overdue_alerted_at is null
+                                         and notify_due_at < :now
+                                       order by notify_due_at limit :n for update skip locked)
+                        returning """ + " " + ACCESS_COLUMNS)
+                .param("now", Timestamp.from(now)).param("n", limit).query(BreakGlassStore::accessRow).list();
     }
 
     public void decideClosed(UUID id, String status, UUID by, String byDisplay, String note) {
@@ -190,7 +233,8 @@ public class BreakGlassStore {
                 rs.getString(10), rs.getObject(11, UUID.class), rs.getString(12), instant(rs.getTimestamp(13)),
                 rs.getString(14), instant(rs.getTimestamp(15)), instant(rs.getTimestamp(16)),
                 instant(rs.getTimestamp(17)), rs.getObject(18, UUID.class), rs.getString(19),
-                instant(rs.getTimestamp(20)));
+                instant(rs.getTimestamp(20)), rs.getBoolean(21), rs.getBoolean(22), instant(rs.getTimestamp(23)),
+                instant(rs.getTimestamp(24)), rs.getObject(25, UUID.class), rs.getString(26), rs.getString(27));
     }
 
     private static AccessRow accessRow(ResultSet rs, int n) throws SQLException {

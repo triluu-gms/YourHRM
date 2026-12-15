@@ -87,9 +87,10 @@ class FeatureFlagIT extends IntegrationTest {
         assertThat(on(pilot, key)).isTrue();
         assertThat(on(plain, key)).isFalse();
         assertThat(on(outsider, key)).isFalse();
+        // D-dev3-03: a flag not open to opt-in is not listed to the tenant (the decision above still applies)
         mvc.perform(get("/api/v1/saas/me/toggles").with(as(pilot)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.toggles[?(@.key=='" + key + "')].reason").value("USER_GROUP"));
+                .andExpect(jsonPath("$.toggles[?(@.key=='" + key + "')]").isEmpty());
 
         // global on: every tenant, ...
         mvc.perform(put("/api/v1/platform/ops/flags").with(asOperator(ops, PLATFORM_OPS))
@@ -123,7 +124,7 @@ class FeatureFlagIT extends IntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.killed").value(true));
         assertThat(on(pilot, key)).isFalse();
         assertThat(on(outsider, key)).isFalse();
-        mvc.perform(get("/api/v1/saas/me/toggles").with(as(plain)))
+        mvc.perform(get("/api/v1/platform/ops/tenants/" + tenant + "/toggles").with(asOperator(ops, PLATFORM_OPS)))
                 .andExpect(jsonPath("$.toggles[?(@.key=='" + key + "')].reason").value("KILLED"));
         mvc.perform(post("/api/v1/platform/ops/flags/" + key + "/kill-switch").with(asOperator(ops, PLATFORM_OPS))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"killed\":false,\"reason\":\"fixed\"}"))
@@ -148,7 +149,7 @@ class FeatureFlagIT extends IntegrationTest {
                                 + "\"descriptionEn\":\"A\",\"rolloutPercent\":100,\"reason\":\"canary\"}"))
                 .andExpect(status().isOk());
         assertThat(on(u, key)).isTrue();
-        mvc.perform(get("/api/v1/saas/me/toggles").with(as(u)))
+        mvc.perform(get("/api/v1/platform/ops/tenants/" + tenant + "/toggles").with(asOperator(ops, PLATFORM_OPS)))
                 .andExpect(jsonPath("$.toggles[?(@.key=='" + key + "')].reason").value("PERCENT"));
         mvc.perform(put("/api/v1/platform/ops/flags").with(asOperator(ops, PLATFORM_OPS))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -164,7 +165,72 @@ class FeatureFlagIT extends IntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"key\":\"" + key + "\",\"status\":\"ARCHIVED\",\"version\":2,\"reason\":\"done\"}"))
                 .andExpect(status().isOk());
-        mvc.perform(get("/api/v1/saas/me/toggles").with(as(u)))
+        mvc.perform(get("/api/v1/platform/ops/tenants/" + tenant + "/toggles").with(asOperator(ops, PLATFORM_OPS)))
                 .andExpect(jsonPath("$.toggles[?(@.key=='" + key + "')]").isEmpty());
+    }
+
+    /** D-dev3-01/03: the tenant lists only opt-in flags; a user-group rule nobody matches is flagged to operators. */
+    @Test
+    void tenantSeesOptInFlagsOnlyAndOperatorsSeeUnmatchedGroups() throws Exception {
+        UUID tenant = FIX.tenant("ff-g-" + sfx());
+        TestUser u = user(tenant, "FF_G_" + sfx().toUpperCase());
+        String optIn = "pay.ff_opt_" + sfx();
+        mvc.perform(put("/api/v1/platform/ops/flags").with(asOperator(ops, PLATFORM_OPS))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"key\":\"" + optIn + "\",\"module\":\"pay\",\"descriptionVi\":\"A\","
+                                + "\"descriptionEn\":\"A\",\"optIn\":true,\"rings\":[\"PILOT\"],\"reason\":\"early\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/saas/me/toggles").with(as(u)))
+                .andExpect(jsonPath("$.toggles[?(@.key=='" + optIn + "')].optInAllowed").value(true))
+                .andExpect(jsonPath("$.toggles[?(@.key=='core.it_configured')]").isEmpty());
+
+        mvc.perform(put("/api/v1/platform/ops/flags/" + optIn + "/tenants/" + tenant).with(asOperator(ops, PLATFORM_OPS))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"enabled\":true,\"userGroups\":[\"NO_SUCH_ROLE\"],\"reason\":\"beta\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/platform/ops/flags/" + optIn).with(asOperator(ops, PLATFORM_OPS)))
+                .andExpect(jsonPath("$.unmatchedGroups['" + tenant + "'][0]").value("NO_SUCH_ROLE"));
+    }
+
+    /** D-dev3-02: an operator row overrides the configured toggle; removing it goes back to the configuration. */
+    @Test
+    void operatorRowOverridesTheConfiguredToggleUntilReset() throws Exception {
+        UUID tenant = FIX.tenant("ff-c-" + sfx());
+        TestUser u = user(tenant, "FF_C_" + sfx().toUpperCase());
+        String key = "core.it_configured";
+        String url = "/api/v1/platform/ops/flags/" + key;
+        mvc.perform(get(url).with(asOperator(ops, PLATFORM_OPS)))
+                .andExpect(jsonPath("$.source").value("CONFIG")).andExpect(jsonPath("$.overridesConfig").value(false));
+        assertThat(on(u, key)).isFalse();
+        // nothing to go back from yet
+        mvc.perform(delete(url).param("reason", "x").with(asOperator(ops, PLATFORM_OPS)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("flag-not-overriding"));
+
+        mvc.perform(put("/api/v1/platform/ops/flags").with(asOperator(ops, PLATFORM_OPS))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"key\":\"" + key + "\",\"enabledGlobally\":true,\"reason\":\"GA early\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.source").value("DATABASE"))
+                .andExpect(jsonPath("$.overridesConfig").value(true));
+        assertThat(on(u, key)).isTrue();
+
+        mvc.perform(delete(url).with(asOperator(ops, PLATFORM_OPS)))
+                .andExpect(status().isUnprocessableContent());
+        mvc.perform(delete(url).param("reason", "back to the release plan").with(asOperator(ops, PLATFORM_OPS)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.source").value("CONFIG"))
+                .andExpect(jsonPath("$.overridesConfig").value(false)).andExpect(jsonPath("$.version").isEmpty());
+        assertThat(on(u, key)).isFalse();
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from saas.platform_audit_event where action = 'flag.FlagResetToConfig'
+                   and detail ->> 'flag_key' = ?""", Long.class, key)).isEqualTo(1L);
+
+        // a flag that exists only in the database is archived, never "reset"
+        String dbOnly = "core.ff_db_" + sfx();
+        mvc.perform(put("/api/v1/platform/ops/flags").with(asOperator(ops, PLATFORM_OPS))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"key\":\"" + dbOnly + "\",\"module\":\"core\",\"descriptionVi\":\"A\","
+                                + "\"descriptionEn\":\"A\",\"reason\":\"x\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.overridesConfig").value(false));
+        mvc.perform(delete("/api/v1/platform/ops/flags/" + dbOnly).param("reason", "x").with(asOperator(ops, PLATFORM_OPS)))
+                .andExpect(status().isConflict());
     }
 }

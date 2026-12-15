@@ -29,6 +29,36 @@ const flag = (over: Partial<FlagView> = {}): FlagView => ({
 });
 
 describe('FeatureFlagsPage', () => {
+  it('shows an override of the configured default, goes back to it with a reason and flags rules nobody matches', async () => {
+    let reset: string | undefined;
+    server.use(
+      sessionHandler(operator([R.PLATFORM_OPS])),
+      http.get(`${API}/platform/ops/flags`, () =>
+        HttpResponse.json([
+          flag({
+            overridesConfig: true,
+            targets: [{ tenantId: T1, flagKey: 'pay.new_ot_rule', target: { enabled: true, userGroups: ['OLD_ROLE'], reason: 'beta' }, updatedAt: '2026-12-01T00:00:00Z' }],
+            unmatchedGroups: { [T1]: ['OLD_ROLE'] },
+          }),
+        ]),
+      ),
+      http.delete(`${API}/platform/ops/flags/pay.new_ot_rule`, ({ request }) => {
+        reset = new URL(request.url).searchParams.get('reason') ?? undefined;
+        return HttpResponse.json(flag({ source: 'CONFIG', version: null }));
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderConsole('/platform/ops/flags');
+    expect(await screen.findByText('Overrides the configured default')).toBeInTheDocument();
+    expect(screen.getByText('1 rule matches no one')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Back to configuration' }));
+    const modal = await screen.findByRole('dialog');
+    await user.type(within(modal).getByLabelText('Reason'), 'release plan');
+    await user.click(within(modal).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(reset).toBe('release plan'));
+  });
+
   it('lists flags with their scopes and pulls the kill-switch with a reason', async () => {
     let killBody: unknown;
     server.use(

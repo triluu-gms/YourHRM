@@ -73,7 +73,7 @@ class BreakGlassIT extends IntegrationTest {
     @Test
     void twoPersonApprovalWindowTenantBoundaryLogAndNotice() throws Exception {
         UUID tenant = FIX.tenant("bg-a");
-        FIX.owner(tenant);
+        TestUser owner = FIX.owner(tenant);
         FIX.legalEntity(tenant, "LE");
         TestUser dpo = FIX.user(tenant, "dpo@bg.local");
         UUID oversight = FIX.role(tenant, "R_BG_OVERSIGHT", false, "saas.operator_access_log.view");
@@ -161,6 +161,81 @@ class BreakGlassIT extends IntegrationTest {
         assertThat(ADMIN.queryForObject("""
                 select session_summary ->> 'requests' from saas.break_glass_access
                  where tenant_id = ? and request_id = ?""", String.class, tenant, id)).isEqualTo("2");
+        // D-dev3-05: the session summary goes to the Tenant Owner and the operator-access overseers
+        relay.drain(500);
+        worker.drain(50);
+        assertThat(ADMIN.queryForList("""
+                select recipient_user_id from core.notification
+                 where tenant_id = ? and event_code = 'core.BreakGlassEnded'""", UUID.class, tenant))
+                .contains(dpo.userId(), owner.userId());
+        assertThat(ADMIN.queryForList("""
+                select recipient_user_id from core.notification
+                 where tenant_id = ? and event_code = 'core.BreakGlassOpened'""", UUID.class, tenant))
+                .contains(owner.userId());
+        // a SECURITY_OFFICER approved: no post-review due
+        mvc.perform(get("/api/v1/platform/support/break-glass/requests/" + id).with(asOperator(approver, PLATFORM_OPS)))
+                .andExpect(jsonPath("$.securityReviewRequired").value(false));
+    }
+
+    /** D-dev3-04/05: two ops without a SECURITY_OFFICER -> post-review within 24 h; overdue review / notice alerts. */
+    @Test
+    void securityOfficerPostReviewAndOverdueAlerts() throws Exception {
+        UUID tenant = FIX.tenant("bg-r");
+        FIX.owner(tenant);
+        UUID id = request(tenant, "READ", 1);
+        mvc.perform(post("/api/v1/platform/support/break-glass/requests/" + id + "/approve")
+                        .with(asOperator(approver, PLATFORM_OPS)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"note\":\"night shift\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.securityReviewRequired").value(true))
+                .andExpect(jsonPath("$.securityReviewDueAt").isNotEmpty())
+                .andExpect(jsonPath("$.reviewOverdue").value(false));
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from saas.platform_audit_event where action = 'support.BreakGlassSecurityReviewRequired'
+                   and detail ->> 'break_glass_id' = ?""", Integer.class, id.toString())).isEqualTo(1);
+
+        String review = "/api/v1/platform/support/break-glass/requests/" + id + "/review";
+        mvc.perform(post(review).with(asOperator(Ids.newId(), PLATFORM_OPS)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"note\":\"ok\"}"))
+                .andExpect(status().isForbidden());
+        // a party to the access never reviews it, even holding SECURITY_OFFICER
+        mvc.perform(post(review).with(asOperator(approver, SECURITY_OFFICER)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"note\":\"ok\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("independent-reviewer-required"));
+        UUID officer = Ids.newId();
+        mvc.perform(post(review).with(asOperator(officer, SECURITY_OFFICER)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnprocessableContent());
+
+        // overdue: one alert, once
+        ADMIN.update("update saas.break_glass_request set security_review_due_at = now() - interval '1 minute' where id = ?", id);
+        assertThat(breakGlass.alertOverdue()).isGreaterThanOrEqualTo(1);
+        breakGlass.alertOverdue();
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from saas.platform_audit_event where action = 'support.BreakGlassReviewOverdue'
+                   and detail ->> 'break_glass_id' = ?""", Integer.class, id.toString())).isEqualTo(1);
+        mvc.perform(get("/api/v1/platform/support/break-glass/requests/" + id).with(asOperator(officer, SECURITY_OFFICER)))
+                .andExpect(jsonPath("$.reviewOverdue").value(true));
+
+        mvc.perform(post(review).with(asOperator(officer, SECURITY_OFFICER)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"note\":\"checked the access log: read-only queue inspection\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reviewedBy").value(officer.toString()))
+                .andExpect(jsonPath("$.reviewOverdue").value(false));
+        mvc.perform(post(review).with(asOperator(Ids.newId(), SECURITY_OFFICER)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"note\":\"again\"}"))
+                .andExpect(status().isConflict());
+
+        // the tenant notice not recorded by its deadline: an operations alert, once
+        ADMIN.update("""
+                update saas.break_glass_access set notified_at = null, notify_due_at = valid_from
+                 where tenant_id = ? and request_id = ?""", tenant, id);
+        breakGlass.alertOverdue();
+        breakGlass.alertOverdue();
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from saas.platform_audit_event where action = 'support.BreakGlassNoticeOverdue'
+                   and detail ->> 'break_glass_id' = ?""", Integer.class, id.toString())).isEqualTo(1);
     }
 
     @Test

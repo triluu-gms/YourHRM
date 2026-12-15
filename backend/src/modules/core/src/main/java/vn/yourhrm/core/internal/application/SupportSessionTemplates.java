@@ -64,6 +64,26 @@ class SupportSessionTemplates implements NotificationTemplateCatalogue {
         out.add(new NotificationTemplateDefinition(bgCode, "SECURITY", true, "EMAIL", "en-US",
                 "Vendor emergency access: {{incidentRef}}", bgEn + "\n\nView the log: {{deepLink}}", "TEXT", bg,
                 false));
+        // break-glass ended: session summary (D-dev3-05)
+        List<Placeholder> be = List.of(new Placeholder("incidentRef", Kind.TEXT),
+                new Placeholder("operatorName", Kind.TEXT), new Placeholder("endReason", Kind.TEXT),
+                new Placeholder("requests", Kind.NUMBER), new Placeholder("changes", Kind.NUMBER),
+                new Placeholder("exports", Kind.NUMBER));
+        String beVi = "Truy cập khẩn cấp (break-glass) của {{operatorName}} cho sự cố {{incidentRef}} đã kết thúc "
+                + "({{endReason}}): {{requests}} truy cập, {{changes}} thay đổi, {{exports}} lần xuất dữ liệu.";
+        String beEn = "The emergency (break-glass) access of {{operatorName}} for incident {{incidentRef}} ended "
+                + "({{endReason}}): {{requests}} accesses, {{changes}} changes, {{exports}} exports.";
+        String beCode = BreakGlassNotifier.ENDED;
+        out.add(new NotificationTemplateDefinition(beCode, "SECURITY", true, "IN_APP", "vi-VN",
+                "Truy cập khẩn cấp đã kết thúc: {{incidentRef}}", beVi, "TEXT", be, false));
+        out.add(new NotificationTemplateDefinition(beCode, "SECURITY", true, "IN_APP", "en-US",
+                "Emergency access ended: {{incidentRef}}", beEn, "TEXT", be, false));
+        out.add(new NotificationTemplateDefinition(beCode, "SECURITY", true, "EMAIL", "vi-VN",
+                "Truy cập khẩn cấp đã kết thúc: {{incidentRef}}", beVi + "\n\nXem nhật ký: {{deepLink}}", "TEXT",
+                be, false));
+        out.add(new NotificationTemplateDefinition(beCode, "SECURITY", true, "EMAIL", "en-US",
+                "Emergency access ended: {{incidentRef}}", beEn + "\n\nView the log: {{deepLink}}", "TEXT", be,
+                false));
         return out;
     }
 }

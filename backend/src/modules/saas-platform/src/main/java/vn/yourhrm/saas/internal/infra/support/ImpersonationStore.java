@@ -66,6 +66,15 @@ public class ImpersonationStore {
                 .param("t", tenantId).param("g", grantId).query(ImpersonationStore::row).list();
     }
 
+    /** Users viewed as within the grant, first viewed first (the session summary, D-dev3-06). */
+    public List<UUID> impersonatedUsers(boolean asPlatform, UUID tenantId, UUID grantId) {
+        return (asPlatform ? platform.jdbc() : saas.jdbc()).sql("""
+                        select impersonated_user_id from saas.impersonation_session
+                         where tenant_id = :t and support_grant_id = :g
+                         group by impersonated_user_id order by min(started_at)""")
+                .param("t", tenantId).param("g", grantId).query(UUID.class).list();
+    }
+
     /** The open session of the grant in the bound tenant (RLS). */
     public Optional<SessionRow> open(UUID tenantId, UUID grantId) {
         return saas.jdbc().sql("select " + COLUMNS + """

@@ -152,6 +152,10 @@ public class SupportGrantService {
             return g;
         });
         Map<String, Object> summary = new LinkedHashMap<>();
+        if (Boolean.TRUE.equals(r.allowsImpersonation())) {
+            // D-dev3-06/08: first, so the inbox shows it prominently; Core's inbox renders it as a warning
+            summary.put("impersonation", "INCLUDED");
+        }
         summary.put("operatorName", name);
         summary.put("ticketRef", v.ticketRef());
         summary.put("modules", String.join(", ", v.modules()));
@@ -344,6 +348,11 @@ public class SupportGrantService {
         summary.put("firstAccessAt", c.firstAt() == null ? null : c.firstAt().toString());
         summary.put("lastAccessAt", c.lastAt() == null ? null : c.lastAt().toString());
         summary.put("endReason", endReason);
+        if (g.allowsImpersonation()) {
+            // D-dev3-06: the tenant sees whom the operator viewed as
+            summary.put("impersonatedUsers", impersonations.impersonatedUsers(asPlatform, g.tenantId(), g.id())
+                    .stream().map(UUID::toString).toList());
+        }
         String summaryJson = json.writeValueAsString(summary);
         if (!store.end(asPlatform, g.tenantId(), g.id(), status, endReason, endedBy, summaryJson)) {
             return false;

@@ -22,3 +22,4 @@ export const useSetFlagTarget = () =>
   useFlagMutation((v: { key: string; tenantId: UUID; body: TargetChange }) => flagsApi.setTarget(v.key, v.tenantId, v.body));
 export const useRemoveFlagTarget = () =>
   useFlagMutation((v: { key: string; tenantId: UUID; reason: string }) => flagsApi.removeTarget(v.key, v.tenantId, v.reason));
+export const useResetFlag = () => useFlagMutation((v: { key: string; reason: string }) => flagsApi.resetToConfig(v.key, v.reason));

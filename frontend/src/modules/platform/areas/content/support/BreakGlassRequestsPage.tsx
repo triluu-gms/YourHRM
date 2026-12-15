@@ -6,7 +6,7 @@ import type { UUID } from '@/shared/api';
 import { ConfirmButton, DataTable, FormDrawer, PageHeader, StatusTag, useFeedback } from '@/shared/components';
 import { formatDateTime } from '@/shared/format';
 import { PlatformRoles as R } from '../../../menu';
-import { RoleGate, TenantSelect, useOperator, useTenantName } from '../shared/operator';
+import { RoleGate, TenantSelect, hasRole, useOperator, useTenantName } from '../shared/operator';
 import { useStatusLabels } from '../shared/labels';
 import { CONTENT_NS } from '../i18n';
 import { ACCESS_MODES, BREAK_GLASS_STATUSES, MAX_BREAK_GLASS_HOURS, breakGlassActions, type BreakGlassRequestBody, type BreakGlassView } from './api';
@@ -27,7 +27,7 @@ export function BreakGlassRequestsPage() {
   const q = useBreakGlassRequests(status);
   const cmd = useBreakGlassCommand();
   const [requesting, setRequesting] = useState(false);
-  const [deciding, setDeciding] = useState<{ r: BreakGlassView; action: 'approve' | 'reject' } | null>(null);
+  const [deciding, setDeciding] = useState<{ r: BreakGlassView; action: 'approve' | 'reject' | 'review' } | null>(null);
   const [note, setNote] = useState('');
   const run = async (c: Parameters<typeof cmd.mutateAsync>[0]) => {
     try {
@@ -85,6 +85,22 @@ export function BreakGlassRequestsPage() {
           { title: t('bgr.decidedBy'), dataIndex: 'decidedByName', render: (v?: string | null) => v ?? '—' },
           { title: t('common.status'), dataIndex: 'status', render: (s: string) => <StatusTag status={s} labels={labels} /> },
           {
+            title: t('bgr.securityReview'),
+            key: 'review',
+            render: (_: unknown, r) =>
+              !r.securityReviewRequired ? (
+                '—'
+              ) : r.reviewedAt ? (
+                <Tag color="green" title={r.reviewNote ?? undefined}>
+                  {t('bgr.reviewedBy', { name: r.reviewedByName ?? '' })}
+                </Tag>
+              ) : r.reviewOverdue ? (
+                <Tag color="red">{t('bgr.reviewOverdue')}</Tag>
+              ) : (
+                <Tag color="gold">{t('bgr.reviewDue', { at: formatDateTime(r.securityReviewDueAt) })}</Tag>
+              ),
+          },
+          {
             title: t('support.window'),
             key: 'window',
             render: (_: unknown, r) => (r.validFrom ? `${formatDateTime(r.validFrom)} – ${formatDateTime(r.validTo)}` : t('support.hours', { count: r.requestedHours })),
@@ -93,7 +109,7 @@ export function BreakGlassRequestsPage() {
             title: '',
             key: 'actions',
             render: (_: unknown, r) => {
-              const a = breakGlassActions(r, me?.operatorId);
+              const a = breakGlassActions(r, me?.operatorId, hasRole(me, R.SECURITY_OFFICER));
               return (
                 <Space>
                   {a.decide ? (
@@ -116,6 +132,11 @@ export function BreakGlassRequestsPage() {
                       {t('bgr.end')}
                     </ConfirmButton>
                   ) : null}
+                  {a.review ? (
+                    <Button size="small" onClick={() => setDeciding({ r, action: 'review' })}>
+                      {t('bgr.review')}
+                    </Button>
+                  ) : null}
                   {r.status === 'REQUESTED' && !a.decide ? <Tag>{t('bgr.waitingSecond')}</Tag> : null}
                 </Space>
               );
@@ -126,9 +147,15 @@ export function BreakGlassRequestsPage() {
       {requesting ? <RequestDrawer onClose={() => setRequesting(false)} /> : null}
       <Modal
         open={!!deciding}
-        title={deciding ? t(deciding.action === 'approve' ? 'bgr.approveTitle' : 'bgr.rejectTitle', { incident: deciding.r.incidentRef }) : ''}
-        okText={deciding?.action === 'approve' ? t('bgr.approve') : t('bgr.reject')}
-        okButtonProps={{ danger: deciding?.action === 'approve', loading: cmd.isPending }}
+        title={
+          deciding
+            ? t(deciding.action === 'approve' ? 'bgr.approveTitle' : deciding.action === 'review' ? 'bgr.reviewTitle' : 'bgr.rejectTitle', {
+                incident: deciding.r.incidentRef,
+              })
+            : ''
+        }
+        okText={deciding?.action === 'approve' ? t('bgr.approve') : deciding?.action === 'review' ? t('bgr.review') : t('bgr.reject')}
+        okButtonProps={{ danger: deciding?.action === 'approve', loading: cmd.isPending, disabled: deciding?.action === 'review' && !note.trim() }}
         onCancel={() => setDeciding(null)}
         onOk={async () => {
           if (!deciding) return;

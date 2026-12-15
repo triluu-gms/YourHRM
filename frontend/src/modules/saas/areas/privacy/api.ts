@@ -529,6 +529,8 @@ export interface SessionSummary {
   firstAccessAt?: string | null;
   lastAccessAt?: string | null;
   endReason?: string | null;
+  /** D-dev3-06: users the operator viewed as (grants allowing impersonation). */
+  impersonatedUsers?: string[] | null;
   [k: string]: unknown;
 }
 

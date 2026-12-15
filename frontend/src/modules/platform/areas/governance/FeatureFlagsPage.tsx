@@ -7,7 +7,7 @@ import { DataTable, PageHeader } from '@/shared/components';
 import { ConsoleProblem, ReasonModal, TenantPicker, useConsoleFeedback, useTarget } from '../console/common';
 import { FLAG_MODULES, RINGS, type FlagView } from './api';
 import { GOV_NS } from './i18n';
-import { useFlags, useKillFlag, useRemoveFlagTarget, useSaveFlag, useSetFlagTarget } from './queries';
+import { useFlags, useKillFlag, useRemoveFlagTarget, useResetFlag, useSaveFlag, useSetFlagTarget } from './queries';
 
 interface FlagForm {
   key: string;
@@ -46,6 +46,8 @@ export function FeatureFlagsPage() {
   const [editing, setEditing] = useState<FlagView | 'new' | null>(null);
   const [ruleFor, setRuleFor] = useState<FlagView | null>(null);
   const killTarget = useTarget<FlagView>();
+  const resetTarget = useTarget<FlagView>();
+  const reset = useResetFlag();
   const [form] = Form.useForm<FlagForm>();
   const [ruleForm] = Form.useForm<RuleForm>();
   const english = i18n.language.startsWith('en');
@@ -142,6 +144,10 @@ export function FeatureFlagsPage() {
                   <code>{k}</code> · {f.module} · {t(`flags.source.${f.source}`)}
                   {f.status === 'ARCHIVED' ? ` · ${t('flags.archived')}` : ''}
                 </Typography.Text>
+                {f.overridesConfig ? <Tag color="orange">{t('flags.overridesConfig')}</Tag> : null}
+                {Object.keys(f.unmatchedGroups ?? {}).length > 0 ? (
+                  <Tag color="red">{t('flags.unmatchedGroups', { count: Object.keys(f.unmatchedGroups ?? {}).length })}</Tag>
+                ) : null}
               </Space>
             ),
           },
@@ -176,6 +182,11 @@ export function FeatureFlagsPage() {
                 >
                   {t('flags.addRule')}
                 </Button>
+                {f.overridesConfig ? (
+                  <Button size="small" onClick={() => resetTarget.open(f)}>
+                    {t('flags.resetToConfig')}
+                  </Button>
+                ) : null}
                 <Button size="small" danger={!f.killed} onClick={() => killTarget.open(f)}>
                   {f.killed ? t('flags.release') : t('flags.kill')}
                 </Button>
@@ -194,12 +205,20 @@ export function FeatureFlagsPage() {
                 {
                   title: t('flags.rule'),
                   key: 'rule',
-                  render: (_: unknown, r: FlagView['targets'][number]) =>
-                    r.target.enabled
-                      ? r.target.userGroups.length
-                        ? t('flags.onForGroups', { groups: r.target.userGroups.join(', ') })
-                        : t('flags.onForTenant')
-                      : t('flags.offForTenant'),
+                  render: (_: unknown, r: FlagView['targets'][number]) => (
+                    <Space direction="vertical" size={0}>
+                      {r.target.enabled
+                        ? r.target.userGroups.length
+                          ? t('flags.onForGroups', { groups: r.target.userGroups.join(', ') })
+                          : t('flags.onForTenant')
+                        : t('flags.offForTenant')}
+                      {f.unmatchedGroups?.[r.tenantId]?.length ? (
+                        <Typography.Text type="danger">
+                          {t('flags.noOneHolds', { groups: f.unmatchedGroups[r.tenantId]!.join(', ') })}
+                        </Typography.Text>
+                      ) : null}
+                    </Space>
+                  ),
                 },
                 { title: t('flags.reason'), key: 'reason', render: (_: unknown, r: FlagView['targets'][number]) => r.target.reason },
                 {
@@ -301,6 +320,25 @@ export function FeatureFlagsPage() {
           </Form.Item>
         </Form>
       </Modal>
+
+      <ReasonModal
+        open={resetTarget.target !== null}
+        title={t('flags.resetTitle', { key: resetTarget.target?.key })}
+        submitting={reset.isPending}
+        error={reset.error}
+        onCancel={resetTarget.close}
+        onSubmit={(reason) => {
+          const f = resetTarget.target;
+          if (!f) return;
+          void reset
+            .mutateAsync({ key: f.key, reason })
+            .then(() => {
+              fb.done(t('flags.resetDone'));
+              resetTarget.close();
+            })
+            .catch(() => undefined);
+        }}
+      />
 
       <ReasonModal
         open={killTarget.target !== null}

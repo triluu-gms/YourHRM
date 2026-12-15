@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
+import vn.yourhrm.saas.api.BreakGlassAccessEnded;
 import vn.yourhrm.saas.api.BreakGlassAccessOpened;
 import vn.yourhrm.saas.internal.application.audit.PlatformAudit;
 import vn.yourhrm.saas.internal.infra.PlatformDb;
@@ -29,6 +30,7 @@ import vn.yourhrm.saas.internal.infra.support.BreakGlassStore.AccessRow;
 import vn.yourhrm.saas.internal.infra.support.BreakGlassStore.RequestRow;
 import vn.yourhrm.saas.internal.infra.support.SupportGrantStore;
 import vn.yourhrm.saas.internal.infra.support.SupportGrantStore.NewAccess;
+import vn.yourhrm.shared.auth.api.PlatformOperator;
 import vn.yourhrm.shared.auth.api.spi.SupportGrants.Grant;
 import vn.yourhrm.shared.common.audit.TenantAuditTrail;
 import vn.yourhrm.shared.common.error.ApiException;
@@ -57,6 +59,8 @@ public class BreakGlassService {
 
     /** BR-SAAS-036: at most 4 hours (also a CHECK). Vendor policy, not a legal value. */
     public static final int MAX_HOURS = 4;
+    /** D-dev3-04: post-review by a SECURITY_OFFICER within 24 h of approval (same mark as the tenant notice). */
+    static final Duration REVIEW_WITHIN = Duration.ofHours(24);
     static final Set<String> ALL_MODULES = SupportGrantService.MODULES;
 
     public record BreakGlassRequest(List<UUID> tenantIds, String incidentRef, String reason, String accessMode,
@@ -66,7 +70,9 @@ public class BreakGlassService {
     public record RequestView(UUID id, String incidentRef, String reason, List<UUID> tenantIds, String accessMode,
             boolean includesSensitive, int requestedHours, UUID requestedBy, String requestedByName, String status,
             UUID decidedBy, String decidedByName, Instant decidedAt, String decisionNote, Instant validFrom,
-            Instant validTo, Instant endedAt, String endReason, Instant createdAt, List<AccessRow> tenants) {
+            Instant validTo, Instant endedAt, String endReason, Instant createdAt, List<AccessRow> tenants,
+            boolean securityReviewRequired, Instant securityReviewDueAt, Instant reviewedAt, UUID reviewedBy,
+            String reviewedByName, String reviewNote, boolean reviewOverdue) {
     }
 
     private final BreakGlassStore store;
@@ -121,7 +127,8 @@ public class BreakGlassService {
                 tenants.tenant(t).orElseThrow(() -> ApiException.notFound("tenant", t));
             }
             UUID req = store.insertRequest(r.incidentRef().strip(), r.reason().strip(), ids, mode,
-                    Boolean.TRUE.equals(r.includesSensitive()), hours, op, name(operatorName, op));
+                    Boolean.TRUE.equals(r.includesSensitive()), hours, op, name(operatorName, op),
+                    isSecurityOfficer());
             audit.record("support.BreakGlassRequested", null, Map.of("break_glass_id", req.toString(),
                     "incident_ref", r.incidentRef().strip(), "tenants", ids.stream().map(UUID::toString).toList(),
                     "access_mode", mode, "includes_sensitive", Boolean.TRUE.equals(r.includesSensitive()),
@@ -152,8 +159,17 @@ public class BreakGlassService {
             Instant from = clock.now();
             Instant to = from.plus(Duration.ofHours(r.requestedHours()));
             String approver = name(approverName, op);
-            store.approve(id, op, approver, trim(note), from, to);
+            // D-dev3-04: two ops without a SECURITY_OFFICER -> a SECURITY_OFFICER reviews it afterwards (24 h)
+            boolean officerTookPart = r.requesterSecurityOfficer() || isSecurityOfficer();
+            Instant reviewDue = officerTookPart ? null : from.plus(REVIEW_WITHIN);
+            store.approve(id, op, approver, trim(note), from, to, reviewDue);
             RequestRow approved = store.request(id, false).orElseThrow();
+            if (reviewDue != null) {
+                log.warn("SECURITY ALERT: break-glass {} (incident {}) approved without a SECURITY_OFFICER; "
+                        + "post-review due by {}", id, approved.incidentRef(), reviewDue);
+                audit.record("support.BreakGlassSecurityReviewRequired", null, Map.of("break_glass_id", id.toString(),
+                        "incident_ref", approved.incidentRef(), "review_due_at", reviewDue.toString()));
+            }
             for (UUID tenant : approved.tenantIds()) {
                 store.insertAccess(tenant, approved, from, to, from.plus(notifyWithin));
                 UUID auditId = appendTenantAudit(tenant, approved.requestedBy(), "BREAK_GLASS_OPENED", approved,
@@ -243,6 +259,66 @@ public class BreakGlassService {
         return n;
     }
 
+    /**
+     * D-dev3-04: a SECURITY_OFFICER who neither asked for nor approved the access confirms the post-review (note
+     * required). 409 {@code review-not-required} when no review is due or it is done; 422 when a party reviews.
+     */
+    public RequestView review(UUID id, String note, String reviewerName) {
+        UUID op = requireOperator();
+        if (!isSecurityOfficer()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "security-officer-required",
+                    "Only a SECURITY_OFFICER reviews a break-glass access");
+        }
+        if (blank(note)) {
+            throw ApiException.unprocessable("review-note-required", "Say what was checked in the review");
+        }
+        platformTx.executeWithoutResult(s -> {
+            RequestRow r = store.request(id, true).orElseThrow(() -> ApiException.notFound("break-glass request", id));
+            if (!r.securityReviewRequired() || r.reviewedAt() != null) {
+                throw ApiException.conflict("review-not-required", "No post-review is due for this break-glass access");
+            }
+            if (op.equals(r.requestedBy()) || op.equals(r.decidedBy())) {
+                throw ApiException.unprocessable("independent-reviewer-required",
+                        "The requester or the approver cannot review their own break-glass access");
+            }
+            store.review(id, op, name(reviewerName, op), note.strip());
+            audit.record("support.BreakGlassReviewed", null, Map.of("break_glass_id", id.toString(),
+                    "late", r.securityReviewDueAt() != null && clock.now().isAfter(r.securityReviewDueAt())));
+        });
+        return view(id);
+    }
+
+    /**
+     * Raises, once each, the alerts of D-dev3-04 (post-review overdue) and D-dev3-05 (tenant notice not recorded by
+     * its 24 h deadline): error log + platform audit. Called by the support expiry job. Returns the alerts raised.
+     */
+    public int alertOverdue() {
+        Instant now = clock.now();
+        return PlatformContext.isBound() ? overdue(now)
+                : call(() -> PlatformContext.call("BREAK_GLASS_MONITOR", () -> overdue(now)));
+    }
+
+    private int overdue(Instant now) {
+        return platformTx.execute(s -> {
+            int n = 0;
+            for (RequestRow r : store.claimOverdueReviews(now, 100)) {
+                log.error("SECURITY ALERT: break-glass {} (incident {}) not reviewed by a SECURITY_OFFICER since {}",
+                        r.id(), r.incidentRef(), r.securityReviewDueAt());
+                audit.record("support.BreakGlassReviewOverdue", null, Map.of("break_glass_id", r.id().toString(),
+                        "review_due_at", String.valueOf(r.securityReviewDueAt())));
+                n++;
+            }
+            for (AccessRow a : store.claimOverdueNotices(now, 100)) {
+                log.error("OPERATOR ALERT: break-glass {} notice to tenant {} not recorded by {}", a.requestId(),
+                        a.tenantId(), a.notifyDueAt());
+                audit.record("support.BreakGlassNoticeOverdue", a.tenantId(), Map.of("break_glass_id",
+                        a.requestId().toString(), "notify_due_at", String.valueOf(a.notifyDueAt())));
+                n++;
+            }
+            return n;
+        });
+    }
+
     // ============================================================================== Core's grant check (tenant)
 
     /**
@@ -292,6 +368,9 @@ public class BreakGlassService {
                 accessLog.insertAccessAsPlatform(new NewAccess(a.tenantId(), r.requestedBy(), r.requestedByDisplay(),
                         "BREAK_GLASS", null, id, r.incidentRef(), r.reason(), "SESSION_END", ALL_MODULES,
                         "break_glass_request", auditId, summaryJson, null, null));
+                // D-dev3-05: the tenant gets the session summary when the access ends
+                outbox.publish(new BreakGlassAccessEnded(a.tenantId(), id, r.incidentRef(), r.requestedByDisplay(),
+                        endReason, c[0], c[1], c[2], a.validFrom(), clock.now(), clock.today()));
             }
             audit.record("support.BreakGlassEnded", null, Map.of("break_glass_id", id.toString(),
                     "end_reason", endReason));
@@ -323,13 +402,20 @@ public class BreakGlassService {
         return new RequestView(r.id(), r.incidentRef(), r.reason(), r.tenantIds(), r.accessMode(),
                 r.includesSensitive(), r.requestedHours(), r.requestedBy(), r.requestedByDisplay(), r.status(),
                 r.decidedBy(), r.decidedByDisplay(), r.decidedAt(), r.decisionNote(), r.validFrom(), r.validTo(),
-                r.endedAt(), r.endReason(), r.createdAt(), rows);
+                r.endedAt(), r.endReason(), r.createdAt(), rows, r.securityReviewRequired(), r.securityReviewDueAt(),
+                r.reviewedAt(), r.reviewedBy(), r.reviewedByDisplay(), r.reviewNote(),
+                r.securityReviewRequired() && r.reviewedAt() == null && r.securityReviewDueAt() != null
+                        && clock.now().isAfter(r.securityReviewDueAt()));
     }
 
     private static void requireRequested(RequestRow r) {
         if (!"REQUESTED".equals(r.status())) {
             throw ApiException.conflict("break-glass-decided", "The break-glass request is already " + r.status());
         }
+    }
+
+    private static boolean isSecurityOfficer() {
+        return PlatformOperator.optional().map(o -> o.hasAnyRole(PlatformOperator.SECURITY_OFFICER)).orElse(false);
     }
 
     private static UUID requireOperator() {

@@ -75,7 +75,7 @@ public class FeatureToggleService implements FeatureToggles {
     public record FlagView(String key, String module, String descriptionVi, String descriptionEn,
             boolean enabledGlobally, List<String> rings, List<String> plans, LocalDate effectiveFrom, boolean optIn,
             int rolloutPercent, boolean killed, String killReason, String source, String status, Integer version,
-            List<TargetRow> targets) {
+            List<TargetRow> targets, boolean overridesConfig, Map<UUID, List<String>> unmatchedGroups) {
     }
 
     /** The operator's change of a flag (create or update); {@code version} required on update. */
@@ -144,7 +144,14 @@ public class FeatureToggleService implements FeatureToggles {
         Ring r = store.ring().orElse(null);
         State s = new State(r == null ? DEFAULT_RING : r.ring(), flags.planCode(clock.today()).orElse(null),
                 store.choices(), flags.targets());
-        return toggles(ctx.tenantId(), r, s, merged(flags.flagRows()), () -> groupsOf(ctx));
+        // D-dev3-03: the tenant sees (and may choose) only the flags open to early opt-in
+        Map<String, Flag> optIn = new TreeMap<>();
+        merged(flags.flagRows()).forEach((k, f) -> {
+            if (f.optIn()) {
+                optIn.put(k, f);
+            }
+        });
+        return toggles(ctx.tenantId(), r, s, optIn, () -> groupsOf(ctx));
     }
 
     /** Early opt-in (or withdrawal of it) of the bound tenant. */
@@ -258,6 +265,25 @@ public class FeatureToggleService implements FeatureToggles {
         audit.append(null, "flag.FlagChanged", d);
         changed(new CacheInvalidation(CacheInvalidation.Kind.FLAGS, null));
         return flag(next.key());
+    }
+
+    /**
+     * D-dev3-02: removes the operator row of a CONFIGURED toggle, so the configuration applies again (tenant rules
+     * stay). A flag that exists only in the database is archived instead (409 {@code flag-not-overriding}).
+     */
+    @PlatformTransactional
+    public FlagView resetToConfig(String key, String reason) {
+        String why = requireReason(reason, "A reason is required to go back to the configured default");
+        FlagRow row = flags.flag(key, true).orElse(null);
+        if (row == null || !configured().containsKey(key)) {
+            throw ApiException.conflict("flag-not-overriding",
+                    "Only a flag that overrides a configured toggle can go back to the configuration");
+        }
+        flags.delete(key);
+        audit.append(null, "flag.FlagResetToConfig", Map.of("flag_key", key, "reason", why,
+                "previous_version", row.version()));
+        changed(new CacheInvalidation(CacheInvalidation.Kind.FLAGS, null));
+        return flag(key);
     }
 
     /** Kill-switch on / off: off everywhere at once, whatever the other rules say. Needs a reason. */
@@ -379,9 +405,43 @@ public class FeatureToggleService implements FeatureToggles {
     }
 
     private FlagView view(Flag f, FlagRow row) {
+        List<TargetRow> targets = flags.targetsOf(f.key());
         return new FlagView(f.key(), f.module(), f.descriptionVi(), f.descriptionEn(), f.enabledGlobally(), f.rings(),
                 f.plans(), f.effectiveFrom(), f.optIn(), f.rolloutPercent(), f.killed(), f.killReason(), f.source(),
-                row == null ? "ACTIVE" : row.status(), row == null ? null : row.version(), flags.targetsOf(f.key()));
+                row == null ? "ACTIVE" : row.status(), row == null ? null : row.version(), targets,
+                row != null && configured().containsKey(f.key()), unmatched(targets));
+    }
+
+    /**
+     * D-dev3-01: user groups (Core role codes) of the tenant rules that no user of that tenant holds (a role deleted or
+     * renamed): the rule then matches no one and the console says so. Empty when the directory is not available.
+     */
+    private Map<UUID, List<String>> unmatched(List<TargetRow> targets) {
+        TenantUserDirectory dir = directory.getIfAvailable();
+        Map<UUID, List<String>> out = new LinkedHashMap<>();
+        if (dir == null) {
+            return out;
+        }
+        for (TargetRow t : targets) {
+            Set<String> groups = t.target().userGroups();
+            if (groups == null || groups.isEmpty()) {
+                continue;
+            }
+            Set<String> held = new java.util.HashSet<>();
+            try {
+                TenantContext.callWith(new TenantContext(t.tenantId(), null, null, null, null), () -> {
+                    dir.withIdentity(t.tenantId()).forEach(u -> held.addAll(u.roleCodes()));
+                    return null;
+                });
+            } catch (Exception ex) {
+                continue;
+            }
+            List<String> missing = groups.stream().filter(gr -> !held.contains(gr)).sorted().toList();
+            if (!missing.isEmpty()) {
+                out.put(t.tenantId(), missing);
+            }
+        }
+        return out;
     }
 
     private static Flag apply(Flag base, FlagChange c) {

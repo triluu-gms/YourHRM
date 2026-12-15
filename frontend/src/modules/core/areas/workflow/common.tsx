@@ -88,6 +88,9 @@ function useSummaryEntries(
   return out;
 }
 
+/** Summary keys an approver must not miss (e.g. a support grant that lets the operator view as users). */
+const WARNING_KEYS = new Set(['impersonation']);
+
 /** Renders the request `summary` map (module-defined key/value pairs) as compact, labelled lines. */
 export function SummaryCell({
   summary,
@@ -107,7 +110,7 @@ export function SummaryCell({
       {shown.map((e) => (
         <Typography.Text key={e.key} ellipsis style={{ fontSize: 13 }}>
           <Typography.Text type="secondary">{e.label}: </Typography.Text>
-          {e.value}
+          {WARNING_KEYS.has(e.key) ? <Typography.Text type="danger" strong>{e.value}</Typography.Text> : e.value}
         </Typography.Text>
       ))}
       {entries.length > max ? <Typography.Text type="secondary">+{entries.length - max}</Typography.Text> : null}
@@ -124,7 +127,9 @@ export function SummaryList({ summary }: { summary: Summary | null | undefined }
       {entries.map((e) => (
         <div key={e.key} style={{ display: 'contents' }}>
           <dt style={{ color: 'rgba(0,0,0,.45)' }}>{e.label}</dt>
-          <dd style={{ margin: 0, wordBreak: 'break-word' }}>{e.value}</dd>
+          <dd style={{ margin: 0, wordBreak: 'break-word' }}>
+            {WARNING_KEYS.has(e.key) ? <Typography.Text type="danger" strong>{e.value}</Typography.Text> : e.value}
+          </dd>
         </div>
       ))}
     </dl>

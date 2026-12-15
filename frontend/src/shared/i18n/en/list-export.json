@@ -11,5 +11,6 @@
   "columns": "Columns: {count, plural, =0 {all} one {# visible column} other {# visible columns}}",
   "filters": "Filters applied: {count, plural, =0 {none} one {# filter} other {# filters}}",
   "submit": "Export",
-  "done": "Exported {fileName}"
+  "done": "Exported {fileName}",
+  "blockedDuringImpersonation": "Exports are blocked while a platform operator views as a user"
 }

@@ -83,6 +83,9 @@ class SaasSupportGrants implements SupportGrants {
         detail.put("method", access.method());
         detail.put("path", access.path());
         detail.put("masked", !g.includesSensitive());
+        if (access.refusal() != null) {
+            detail.put("blocked", access.refusal());
+        }
         var imp = g.allowsImpersonation() ? impersonations.open(g.tenantId(), g.id()) : Optional.<ImpersonationStore.SessionRow>empty();
         imp.ifPresent(x -> detail.put("impersonationId", x.id().toString()));
         store.insertAccess(false, new NewAccess(g.tenantId(), g.operatorId(), SupportGrantService.display(g),
@@ -95,7 +98,8 @@ class SaasSupportGrants implements SupportGrants {
 
     static String action(String method, String path) {
         String p = path == null ? "" : path.toLowerCase();
-        if (p.contains("/export") || p.endsWith(".xlsx") || p.endsWith(".csv")) {
+        if (p.contains("/export") || p.contains("/download") || p.contains("/bank-file") || p.endsWith(".xlsx")
+                || p.endsWith(".csv") || p.endsWith(".zip")) {
             return "EXPORT";
         }
         return "GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method) || "OPTIONS".equalsIgnoreCase(method)

@@ -9,7 +9,11 @@
       "domains": "Custom domains"
     }
   },
-  "ring": { "PILOT": "Pilot", "EARLY": "Early adopters", "GENERAL": "General" },
+  "ring": {
+    "PILOT": "Pilot",
+    "EARLY": "Early adopters",
+    "GENERAL": "General"
+  },
   "flags": {
     "title": "Feature flags & kill-switches",
     "subTitle": "Scopes: global, plan, release ring, announced date, percentage, tenant and user group. Changes apply within 60 seconds.",
@@ -37,7 +41,10 @@
     "from": "from {date}",
     "percent": "{pct}% of tenants",
     "tenantRules": "{count} tenant rule(s)",
-    "source": { "CONFIG": "configuration", "DATABASE": "operator" },
+    "source": {
+      "CONFIG": "configuration",
+      "DATABASE": "operator"
+    },
     "killSwitch": "Kill-switch",
     "killed": "KILLED",
     "live": "Live",
@@ -61,6 +68,12 @@
     "ruleSaved": "Tenant rule saved",
     "removeRule": "Remove",
     "removeReason": "Rule removed in the operator console",
-    "ruleRemoved": "Tenant rule removed"
+    "ruleRemoved": "Tenant rule removed",
+    "overridesConfig": "Overrides the configured default",
+    "resetToConfig": "Back to configuration",
+    "resetTitle": "Go back to the configured default of {key}",
+    "resetDone": "The configured default applies again",
+    "unmatchedGroups": "{count, plural, one {# rule matches no one} other {# rules match no one}}",
+    "noOneHolds": "No user holds {groups}: this rule is off for those groups"
   }
 }

@@ -148,6 +148,14 @@ class PlatformSupportController {
         return OperatorCall.call(() -> breakGlass.reject(id, body == null ? null : body.note(), name));
     }
 
+    /** D-dev3-04: the SECURITY_OFFICER's post-review of an access approved without one (note required). */
+    @PostMapping("/break-glass/requests/{id}/review")
+    @RequiresPlatformRole(SECURITY_OFFICER)
+    public RequestView reviewBreakGlass(@PathVariable UUID id, @RequestBody(required = false) Decision body) {
+        String name = OperatorName.current();
+        return OperatorCall.call(() -> breakGlass.review(id, body == null ? null : body.note(), name));
+    }
+
     @PostMapping("/break-glass/requests/{id}/cancel")
     @RequiresPlatformRole(PLATFORM_OPS)
     public RequestView cancelBreakGlass(@PathVariable UUID id) {

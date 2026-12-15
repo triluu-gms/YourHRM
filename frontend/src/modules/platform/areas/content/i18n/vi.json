@@ -542,7 +542,13 @@
       "CANCELLED": "Đã hủy",
       "ENDED": "Đã kết thúc",
       "APPROVED": "Đang mở"
-    }
+    },
+    "securityReview": "Hậu kiểm bảo mật",
+    "reviewedBy": "Đã hậu kiểm bởi {name}",
+    "reviewOverdue": "Quá hạn hậu kiểm",
+    "reviewDue": "Hậu kiểm trước {at}",
+    "review": "Hậu kiểm",
+    "reviewTitle": "Hậu kiểm bảo mật sự cố {incident}"
   },
   "imp": {
     "title": "Xem dưới vai trò người dùng",

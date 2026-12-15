@@ -140,16 +140,26 @@ export interface BreakGlassView {
   endReason?: string | null;
   createdAt: ISOInstant;
   tenants: BreakGlassTenantAccess[];
+  /** D-dev3-04: no SECURITY_OFFICER took part, one reviews it within 24 h. */
+  securityReviewRequired?: boolean;
+  securityReviewDueAt?: ISOInstant | null;
+  reviewedAt?: ISOInstant | null;
+  reviewedBy?: UUID | null;
+  reviewedByName?: string | null;
+  reviewNote?: string | null;
+  reviewOverdue?: boolean;
 }
 
 /** What the signed-in operator may do with a request (the backend enforces the same: two persons, parties only). */
-export function breakGlassActions(r: BreakGlassView, operatorId: UUID | undefined) {
+export function breakGlassActions(r: BreakGlassView, operatorId: UUID | undefined, securityOfficer = false) {
   const mine = !!operatorId && r.requestedBy.toLowerCase() === operatorId.toLowerCase();
   const decidedByMe = !!operatorId && !!r.decidedBy && r.decidedBy.toLowerCase() === operatorId.toLowerCase();
   return {
     decide: r.status === 'REQUESTED' && !mine,
     cancel: r.status === 'REQUESTED' && mine,
     end: r.status === 'APPROVED' && (mine || decidedByMe),
+    // D-dev3-04: an independent SECURITY_OFFICER (neither party) reviews afterwards
+    review: !!r.securityReviewRequired && !r.reviewedAt && securityOfficer && !mine && !decidedByMe,
   };
 }
 
@@ -240,6 +250,7 @@ export const supportApi = {
     http.post<BreakGlassView>(`/platform/support/break-glass/requests/${id}/${action}`, { note: note || null }),
   cancelBreakGlass: (id: UUID) => http.post<BreakGlassView>(`/platform/support/break-glass/requests/${id}/cancel`),
   endBreakGlass: (id: UUID) => http.post<BreakGlassView>(`/platform/support/break-glass/requests/${id}/end`),
+  reviewBreakGlass: (id: UUID, note: string) => http.post<BreakGlassView>(`/platform/support/break-glass/requests/${id}/review`, { note }),
   tickets: (params: { openOnly: boolean; tenantId?: UUID }) => http.get<TicketView[]>('/platform/support/tickets', { params }),
   ticket: (tenantId: UUID, id: UUID) => http.get<TicketView>(`/platform/support/tickets/${tenantId}/${id}`),
   respond: (tenantId: UUID, id: UUID, body: StatusChange) => http.post<TicketView>(`/platform/support/tickets/${tenantId}/${id}/respond`, body),

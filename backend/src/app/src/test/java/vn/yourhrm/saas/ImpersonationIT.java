@@ -170,7 +170,58 @@ class ImpersonationIT extends IntegrationTest {
         assertThat(ADMIN.queryForObject("""
                 select count(*) from saas.impersonation_session where tenant_id = ? and support_grant_id = ?
                    and ended_at is null""", Integer.class, tenant, g)).isZero();
+        // D-dev3-06: the session summary names the users viewed as
+        assertThat(ADMIN.queryForObject("""
+                select session_summary -> 'impersonatedUsers' ->> 0 from saas.support_grant
+                 where tenant_id = ? and id = ?""", String.class, tenant, g)).isEqualTo(clerk.userId().toString());
+        // D-dev3-06/08: the approver's inbox shows "impersonation included" first
+        assertThat(ADMIN.queryForObject("""
+                select request_summary ->> 'impersonation' from core.workflow_instance where subject_id = ?""",
+                String.class, g)).isEqualTo("INCLUDED");
         mvc.perform(get("/api/v1/core/legal-entities").with(operatorInTenant(tenant, agent, g)))
                 .andExpect(status().isForbidden());
+    }
+
+    /** D-dev3-07/08: viewing as the Owner is allowed, but exports, credentials and owner-only actions never run. */
+    @Test
+    void viewAsOwnerRefusesExportsCredentialsAndOwnerActionsButLogsTheAttempt() throws Exception {
+        UUID tenant = FIX.tenant("imp-o");
+        TestUser owner = FIX.owner(tenant);
+        UUID g = grant(tenant, owner, true);
+        mvc.perform(post(impersonationUrl(tenant, g)).with(asOperator(agent, SUPPORT_AGENT))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userAccountId\":\"%s\",\"reason\":\"owner screen\",\"readWrite\":true}"
+                                .formatted(owner.userId())))
+                .andExpect(status().isCreated());
+
+        for (String path : List.of("/api/v1/saas/identity/security-report.csv",
+                "/api/v1/saas/reports/core.users/export")) {
+            mvc.perform(get(path).with(operatorInTenant(tenant, agent, g)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("blocked-during-impersonation"));
+        }
+        for (String path : List.of("/api/v1/saas/api-clients", "/api/v1/saas/webhooks",
+                "/api/v1/saas/lifecycle/offboarding", "/api/v1/saas/ownership-transfers",
+                "/api/v1/core/workflow/tasks/" + Ids.newId() + "/actions")) {
+            mvc.perform(post(path).with(operatorInTenant(tenant, agent, g))
+                            .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("blocked-during-impersonation"));
+        }
+        // every refused attempt is in the tenant's operator access log, exports as EXPORT
+        assertThat(ADMIN.queryForList("""
+                select action || ':' || (detail ->> 'blocked') from saas.operator_access_log
+                 where tenant_id = ? and access_type = 'IMPERSONATION' and detail ->> 'blocked' is not null
+                 order by occurred_at, id""", String.class, tenant)).containsExactly(
+                "EXPORT:IMPERSONATION_BLOCKED_EXPORT", "EXPORT:IMPERSONATION_BLOCKED_EXPORT",
+                "CHANGE:IMPERSONATION_BLOCKED_CREDENTIAL", "CHANGE:IMPERSONATION_BLOCKED_CREDENTIAL",
+                "CHANGE:IMPERSONATION_BLOCKED_OWNER_ACTION", "CHANGE:IMPERSONATION_BLOCKED_OWNER_ACTION",
+                "CHANGE:IMPERSONATION_BLOCKED_ACTION");
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from audit.audit_event where tenant_id = ? and action = 'IMPERSONATION_DENIED'""",
+                Integer.class, tenant)).isEqualTo(7);
+        // ordinary reads still work as the owner
+        mvc.perform(get("/api/v1/core/roles").with(operatorInTenant(tenant, agent, g)))
+                .andExpect(status().isOk());
     }
 }

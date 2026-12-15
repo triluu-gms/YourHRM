@@ -119,6 +119,11 @@ public class FlagStore {
                 .param("st", status).param("v", version).param("op", operator).update() == 1;
     }
 
+    /** Removes the operator row (back to the configured toggle, D-dev3-02); tenant rules are kept. */
+    public void delete(String key) {
+        platform.jdbc().sql("delete from saas.feature_flag where flag_key = :k").param("k", key).update();
+    }
+
     public void kill(String key, boolean killed, String reason, UUID operator) {
         platform.jdbc().sql("""
                         update saas.feature_flag

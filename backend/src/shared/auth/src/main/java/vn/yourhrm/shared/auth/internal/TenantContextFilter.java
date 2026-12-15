@@ -18,6 +18,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.filter.OncePerRequestFilter;
+import vn.yourhrm.shared.auth.api.spi.SupportAccessRefused;
 import vn.yourhrm.shared.auth.api.spi.UserAccountResolver;
 import vn.yourhrm.shared.auth.api.spi.UserAccountResolver.ResolvedUser;
 import vn.yourhrm.shared.common.tenancy.RequestOrigin;
@@ -143,10 +144,16 @@ public class TenantContextFilter extends OncePerRequestFilter {
         RequestOrigin origin = origin(request, requestId);
         try {
             // the origin is bound already while the grant is checked, so the access is logged with the client address
-            Optional<SupportSession> session = operatorId.isEmpty() || grantId.isEmpty() ? Optional.empty()
-                    : TenantContext.callWith(ctx, () -> RequestOrigin.callWith(origin,
-                            () -> userAccountResolver.resolveSupport(tenantId, operatorId.get(), grantId.get(),
-                                    request.getMethod(), request.getRequestURI())));
+            Optional<SupportSession> session;
+            try {
+                session = operatorId.isEmpty() || grantId.isEmpty() ? Optional.empty()
+                        : TenantContext.callWith(ctx, () -> RequestOrigin.callWith(origin,
+                                () -> userAccountResolver.resolveSupport(tenantId, operatorId.get(), grantId.get(),
+                                        request.getMethod(), request.getRequestURI())));
+            } catch (SupportAccessRefused refused) {
+                writeProblem(response, refused.code(), refused.getMessage());
+                return;
+            }
             if (session.isEmpty()) {
                 writeProblem(response, "support-grant-invalid",
                         "No valid, tenant-approved support grant covers this operator access");

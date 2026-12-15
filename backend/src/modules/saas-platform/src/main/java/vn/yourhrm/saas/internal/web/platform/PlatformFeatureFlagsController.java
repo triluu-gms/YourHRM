@@ -56,6 +56,13 @@ class PlatformFeatureFlagsController {
         return OperatorCall.call(() -> flags.save(body));
     }
 
+    /** D-dev3-02: drop the override of a configured toggle (the configuration applies again); reason required. */
+    @DeleteMapping("/{key}")
+    @RequiresPlatformRole(PLATFORM_OPS)
+    public FlagView resetToConfig(@PathVariable String key, @RequestParam(required = false) String reason) {
+        return OperatorCall.call(() -> flags.resetToConfig(key, reason));
+    }
+
     @PostMapping("/{key}/kill-switch")
     @RequiresPlatformRole(PLATFORM_OPS)
     public FlagView kill(@PathVariable String key, @RequestBody KillRequest body) {

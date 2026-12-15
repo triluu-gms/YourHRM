@@ -20,17 +20,22 @@ import vn.yourhrm.shared.common.bus.BusEvent;
 
 /**
  * Tells the tenant that vendor staff opened break-glass access to it (BR-SAAS-036: within 24 h; SaaS publishes
- * {@code saas.BreakGlassAccessOpened} at approval): a notification to the holders of
- * {@code saas.operator_access_log.view}, tenant-wide, with incident, requester, approver, mode and window. Deduplicated
- * per request.
+ * {@code saas.BreakGlassAccessOpened} at approval) and, when it ends, the session summary
+ * ({@code saas.BreakGlassAccessEnded}, D-dev3-05): a notification to the Tenant Owner and the holders of
+ * {@code saas.operator_access_log.view}, tenant-wide. Deduplicated per request and kind.
  */
 @Component
 class BreakGlassNotifier implements BusConsumer {
 
     static final String NAME = "core.BreakGlassNotice";
     static final String EVENT_TYPE = "saas.BreakGlassAccessOpened";
-    /** Notification event code. */
+    /** The access ended: session summary (D-dev3-05). */
+    static final String ENDED_EVENT_TYPE = "saas.BreakGlassAccessEnded";
+    /** Notification event codes. */
     static final String OPENED = "core.BreakGlassOpened";
+    static final String ENDED = "core.BreakGlassEnded";
+    /** Core's owner role: D-dev3-05 names the Tenant Owner next to the tenant's operator-access overseers. */
+    static final String OWNER_ROLE = "TENANT_OWNER";
 
     private final Notifications notifications;
     private final JsonMapper json;
@@ -49,24 +54,34 @@ class BreakGlassNotifier implements BusConsumer {
 
     @Override
     public Set<String> eventTypes() {
-        return Set.of(EVENT_TYPE);
+        return Set.of(EVENT_TYPE, ENDED_EVENT_TYPE);
     }
 
     @Override
     public void handle(BusEvent event) {
         JsonNode p = json.readTree(event.payload());
         UUID requestId = UUID.fromString(p.path("requestId").asString());
+        boolean ended = ENDED_EVENT_TYPE.equals(event.eventType());
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("incidentRef", p.path("incidentRef").asString(""));
-        payload.put("reason", p.path("reason").asString(""));
         payload.put("operatorName", p.path("operatorName").asString(""));
-        payload.put("approverName", p.path("approverName").asString(""));
-        payload.put("accessMode", p.path("accessMode").asString(""));
-        payload.put("validTo", p.path("validTo").asString(""));
-        tx.executeWithoutResult(s -> notifications.send(new SendRequest(OPENED, "core",
-                new Recipients(Set.of(), List.of(Audience.permission(SupportSessionSummaryNotifier.ACCESS_LOG_VIEW,
-                        AuthorizationTarget.tenant()))),
+        if (ended) {
+            payload.put("endReason", p.path("endReason").asString(""));
+            payload.put("requests", p.path("requests").asLong(0));
+            payload.put("changes", p.path("changes").asLong(0));
+            payload.put("exports", p.path("exports").asLong(0));
+        } else {
+            payload.put("reason", p.path("reason").asString(""));
+            payload.put("approverName", p.path("approverName").asString(""));
+            payload.put("accessMode", p.path("accessMode").asString(""));
+            payload.put("validTo", p.path("validTo").asString(""));
+        }
+        // Tenant Owner + the tenant's overseers of operator access (Tenant Admin / DPO), D-dev3-05
+        Recipients to = new Recipients(Set.of(), List.of(
+                Audience.role(OWNER_ROLE, AuthorizationTarget.tenant()),
+                Audience.permission(SupportSessionSummaryNotifier.ACCESS_LOG_VIEW, AuthorizationTarget.tenant())));
+        tx.executeWithoutResult(s -> notifications.send(new SendRequest(ended ? ENDED : OPENED, "core", to,
                 payload, "saas.break_glass_request", requestId, "/settings/support-access",
-                "break-glass:" + requestId, null)));
+                (ended ? "break-glass-ended:" : "break-glass:") + requestId, null)));
     }
 }

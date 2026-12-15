@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button, Modal, Radio, Space, Typography } from 'antd';
+import { Alert, Button, Modal, Radio, Space, Tooltip, Typography } from 'antd';
 import { DownloadOutlined } from '@ant-design/icons';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +7,7 @@ import { http, saveBlob } from '@/shared/api';
 import { usePermission } from '@/shared/auth';
 import { registerNamespace, registerProblemMessages, toUiLanguage, type UiLanguage } from '@/shared/i18n';
 import { ProblemAlert } from './ProblemAlert';
+import { useSupportSession } from './SupportSessionBanner';
 import vi from '@/shared/i18n/vi/list-export.json';
 import en from '@/shared/i18n/en/list-export.json';
 import viErrors from '@/shared/i18n/vi/list-export-errors.json';
@@ -62,6 +63,7 @@ export function ListExportButton({ listCode, filters, columns = [], fileName, la
   const [lang, setLang] = useState<UiLanguage>(toUiLanguage(i18n.language));
   const [saved, setSaved] = useState<string | null>(null);
   const params = exportFilters(filters);
+  const impersonating = !!useSupportSession()?.impersonating;
 
   const exporter = useMutation({
     mutationFn: async () => {
@@ -77,6 +79,16 @@ export function ListExportButton({ listCode, filters, columns = [], fileName, la
   });
 
   if (!allowed) return null;
+  // D-dev3-07: no export while a platform operator views as a user (the backend refuses it too)
+  if (impersonating) {
+    return (
+      <Tooltip title={t('blockedDuringImpersonation')}>
+        <Button icon={<DownloadOutlined />} disabled>
+          {label ?? t('button')}
+        </Button>
+      </Tooltip>
+    );
+  }
 
   const show = () => {
     exporter.reset();

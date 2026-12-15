@@ -14,6 +14,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.core.internal.infra.AuditWriter;
 import vn.yourhrm.core.internal.infra.UserAccountRepository;
 import vn.yourhrm.core.internal.domain.authz.ImpersonationGuard;
+import vn.yourhrm.shared.auth.api.spi.SupportAccessRefused;
 import vn.yourhrm.shared.auth.api.spi.SupportGrants;
 import vn.yourhrm.shared.auth.api.spi.SupportGrants.Grant;
 import vn.yourhrm.shared.auth.api.spi.UserAccountResolver;
@@ -103,6 +104,12 @@ public class CoreUserAccountResolver implements UserAccountResolver {
                 : (imp.isPresent() ? "IMPERSONATION_DENIED" : "SUPPORT_ACCESS_DENIED");
         UUID auditEventId = auditTx.execute(s -> audit.append(new AuditWriter.Event(tenantId, "OPERATOR", actorUser,
                 operatorId, supportGrantId, action, "http_request", null, null, details, false)));
+        if (refusal != null && imp.isPresent() && ImpersonationGuard.BLOCKED.contains(refusal)) {
+            // D-dev3-07/08: the attempt is in the tenant's operator access log too, then 403 blocked-during-impersonation
+            grants.recordAccess(grant.get(), new SupportGrants.Access(method, path, auditEventId, refusal));
+            throw new SupportAccessRefused("blocked-during-impersonation",
+                    "This action is not allowed while viewing as a user (" + refusal + ")");
+        }
         if (refusal != null) {
             return Optional.empty();
         }

@@ -30,5 +30,6 @@
   "invalid-sso-connection": "Kết nối SSO không hợp lệ.",
   "sso-alias-taken": "Bí danh này đã được kết nối khác dùng.",
   "sso-only-needs-connection": "Phải còn ít nhất một kết nối SSO đang bật khi có vai trò bắt buộc SSO.",
-  "sso-connection-required": "Hãy thiết lập và bật một kết nối SSO đã đồng bộ trước."
+  "sso-connection-required": "Hãy thiết lập và bật một kết nối SSO đã đồng bộ trước.",
+  "blocked-during-impersonation": "Không được thực hiện thao tác này khi nhân viên nhà vận hành đang xem dưới danh nghĩa người dùng."
 }

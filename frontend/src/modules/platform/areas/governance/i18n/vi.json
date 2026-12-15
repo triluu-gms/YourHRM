@@ -9,7 +9,11 @@
       "domains": "Tên miền riêng"
     }
   },
-  "ring": { "PILOT": "Thí điểm", "EARLY": "Dùng sớm", "GENERAL": "Đại trà" },
+  "ring": {
+    "PILOT": "Thí điểm",
+    "EARLY": "Dùng sớm",
+    "GENERAL": "Đại trà"
+  },
   "flags": {
     "title": "Feature flag & kill-switch",
     "subTitle": "Phạm vi: toàn cục, gói, vòng phát hành, ngày đã thông báo, tỷ lệ phần trăm, tenant và nhóm người dùng. Thay đổi có hiệu lực trong 60 giây.",
@@ -37,7 +41,10 @@
     "from": "từ {date}",
     "percent": "{pct}% tenant",
     "tenantRules": "{count} quy tắc theo tenant",
-    "source": { "CONFIG": "cấu hình", "DATABASE": "nhà vận hành" },
+    "source": {
+      "CONFIG": "cấu hình",
+      "DATABASE": "nhà vận hành"
+    },
     "killSwitch": "Kill-switch",
     "killed": "ĐÃ TẮT KHẨN",
     "live": "Đang chạy",
@@ -61,6 +68,12 @@
     "ruleSaved": "Đã lưu quy tắc tenant",
     "removeRule": "Xóa",
     "removeReason": "Xóa quy tắc trên bàn điều khiển nhà vận hành",
-    "ruleRemoved": "Đã xóa quy tắc tenant"
+    "ruleRemoved": "Đã xóa quy tắc tenant",
+    "overridesConfig": "Đang ghi đè cấu hình mặc định",
+    "resetToConfig": "Về cấu hình mặc định",
+    "resetTitle": "Quay về cấu hình mặc định của {key}",
+    "resetDone": "Cấu hình mặc định đã áp dụng lại",
+    "unmatchedGroups": "{count} quy tắc không khớp ai",
+    "noOneHolds": "Không người dùng nào giữ {groups}: quy tắc này coi như tắt với các nhóm đó"
   }
 }

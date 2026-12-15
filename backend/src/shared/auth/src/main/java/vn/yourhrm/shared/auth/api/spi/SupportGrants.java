@@ -43,8 +43,13 @@ public interface SupportGrants {
      * @param method       HTTP method
      * @param path         request path (no query string)
      * @param auditEventId the {@code audit.audit_event} row of the request, if known
+     * @param refusal      why the request was refused (logged attempt, D-dev3-07), null when it runs
      */
-    record Access(String method, String path, UUID auditEventId) {
+    record Access(String method, String path, UUID auditEventId, String refusal) {
+
+        public Access(String method, String path, UUID auditEventId) {
+            this(method, path, auditEventId, null);
+        }
     }
 
     /**

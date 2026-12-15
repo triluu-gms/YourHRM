@@ -29,5 +29,6 @@ class SupportGrantScheduling {
     void expire() {
         grants.expireDue();
         breakGlass.expireDue();
+        breakGlass.alertOverdue();
     }
 }

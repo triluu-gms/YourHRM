@@ -67,6 +67,11 @@ export interface SupportSessionInfo {
   impersonating?: string;
 }
 const supportSessionListeners = new Set<(s: SupportSessionInfo | null) => void>();
+let lastSupportSession: SupportSessionInfo | null = null;
+/** The support session of the latest API response (null outside one). */
+export function currentSupportSession(): SupportSessionInfo | null {
+  return lastSupportSession;
+}
 export function onSupportSession(listener: (s: SupportSessionInfo | null) => void): () => void {
   supportSessionListeners.add(listener);
   return () => supportSessionListeners.delete(listener);
@@ -114,8 +119,9 @@ async function request<T>(method: string, path: string, options: RequestOptions 
     credentials: 'same-origin',
     signal: options.signal,
   });
-  if (supportSessionListeners.size) {
-    const session = parseSupportSession(response.headers?.get?.('X-Support-Session') ?? null);
+  const session = parseSupportSession(response.headers?.get?.('X-Support-Session') ?? null);
+  if (session !== null || lastSupportSession !== null) {
+    lastSupportSession = session;
     supportSessionListeners.forEach((l) => l(session));
   }
 

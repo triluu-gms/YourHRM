@@ -542,7 +542,13 @@
       "CANCELLED": "Cancelled",
       "ENDED": "Ended",
       "APPROVED": "Open"
-    }
+    },
+    "securityReview": "Security review",
+    "reviewedBy": "Reviewed by {name}",
+    "reviewOverdue": "Review overdue",
+    "reviewDue": "Review due by {at}",
+    "review": "Review",
+    "reviewTitle": "Security review of {incident}"
   },
   "imp": {
     "title": "View as user",

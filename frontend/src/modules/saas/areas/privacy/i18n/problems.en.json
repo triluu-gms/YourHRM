@@ -30,5 +30,6 @@
   "invalid-sso-connection": "The SSO connection is not valid.",
   "sso-alias-taken": "Another connection already uses this alias.",
   "sso-only-needs-connection": "Keep at least one enabled SSO connection while roles must use SSO.",
-  "sso-connection-required": "Set up and enable a synced SSO connection first."
+  "sso-connection-required": "Set up and enable a synced SSO connection first.",
+  "blocked-during-impersonation": "This action is not allowed while a platform operator views as a user."
 }

@@ -571,7 +571,10 @@
     "exports": "Exports",
     "firstAccess": "First access",
     "lastAccess": "Last access",
-    "impersonation": "View as user allowed"
+    "impersonation": "View as user allowed",
+    "impersonatedUsers": "Users viewed as",
+    "noneImpersonated": "None",
+    "impersonationIncluded": "Included: the operator may view as any user, Owner and Admin included"
   },
   "accessLog": {
     "title": "Operator access log",
