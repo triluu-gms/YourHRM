@@ -40,6 +40,10 @@
         "group": "Tài khoản và quyền riêng tư",
         "account": "Tài khoản và bảo mật",
         "privacy": "Quyền riêng tư của tôi"
+      },
+      "integration": {
+        "group": "Tích hợp & API",
+        "apiClients": "API client"
       }
     }
   }

@@ -1,0 +1,76 @@
+{
+  "field": {
+    "name": "Name",
+    "description": "Description",
+    "kind": "Type",
+    "scopes": "Scopes",
+    "status": "Status",
+    "secret": "Secret",
+    "clientId": "Client ID",
+    "legalEntities": "Legal entities",
+    "rateLimitPerMinute": "Requests per minute",
+    "dailyQuota": "Requests per day",
+    "expiresAt": "Expires on",
+    "requestsToday": "Requests today",
+    "requests30d": "Requests (30 days)",
+    "lastUsedAt": "Last used",
+    "reason": "Reason",
+    "date": "Date",
+    "requests": "Requests",
+    "errors": "Errors",
+    "throttled": "Throttled (429)"
+  },
+  "kind": {
+    "API_KEY": "API key",
+    "OAUTH_CLIENT": "OAuth client (client credentials)"
+  },
+  "status": {
+    "ACTIVE": "Active",
+    "EXPIRED": "Expired",
+    "REVOKED": "Revoked"
+  },
+  "clients": {
+    "title": "API clients",
+    "subTitle": "Read-only access of other systems to the public API",
+    "docs": "API reference (OpenAPI 3):",
+    "create": "New API client",
+    "createTitle": "New API client",
+    "editTitle": "Change {{name}}",
+    "edit": "Change",
+    "usage": "Usage",
+    "usageTitle": "Usage of {{name}} (30 days)",
+    "rotate": "Rotate secret",
+    "rotateConfirm": "Issue a new secret? The current one keeps working for 24 hours.",
+    "rotateNow": "Rotate now",
+    "rotateNowConfirm": "Issue a new secret and stop the current one immediately?",
+    "revoke": "Revoke",
+    "revokeTitle": "Revoke {{name}}",
+    "revokeHelp": "The client and all its access tokens stop working immediately. This cannot be undone.",
+    "revoked": "The API client is revoked.",
+    "nameRequired": "A name is required.",
+    "scopesRequired": "Choose at least one scope.",
+    "kindHelp": "An API key is sent as a bearer token; an OAuth client exchanges its client ID and secret for short-lived tokens.",
+    "legalEntitiesHelp": "Empty = every legal entity of the company.",
+    "defaultHelp": "Empty = the default of your plan."
+  },
+  "secret": {
+    "title": "Copy the secret now",
+    "once": "The secret is shown only once. Store it in your secret manager; YourHRM keeps only a fingerprint.",
+    "apiKey": "API key",
+    "clientSecret": "Client secret",
+    "keyUsage": "Send it as: Authorization: Bearer <API key>",
+    "oauthUsage": "Exchange it at POST /api/public/oauth/token (grant_type=client_credentials).",
+    "done": "I have stored it"
+  },
+  "errors": {
+    "invalid-kind": "The type must be an API key or an OAuth client.",
+    "scopes-required": "Choose at least one scope.",
+    "unknown-scope": "One of the scopes is unknown.",
+    "name-required": "A name of at most 120 characters is required.",
+    "invalid-limit": "Limits must be positive numbers.",
+    "invalid-expiry": "The expiry must be in the future.",
+    "too-many-api-clients": "The company already has the maximum number of active API clients.",
+    "api-client-revoked": "The API client is revoked.",
+    "reason-required": "A reason is required."
+  }
+}

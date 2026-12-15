@@ -4,14 +4,15 @@ import { privacyMenu, privacyRoutes } from './areas/privacy';
 import { filesMenu, filesRoutes } from './areas/files';
 import { goliveHeaderWidgets, goliveMenu, goliveRoutes } from './areas/golive';
 import { essMenu, essPublicRoutes, essRoutes } from './areas/ess';
+import { integrationMenu, integrationRoutes } from './areas/integration';
 
 /** What the SaaS Platform module plugs into the tenant app: menu + routes under the admin shell. */
 export const saasRegistry: Partial<ShellRegistry> = {
-  menu: [...privacyMenu, ...filesMenu, ...goliveMenu, ...essMenu],
+  menu: [...privacyMenu, ...filesMenu, ...goliveMenu, ...essMenu, ...integrationMenu],
   headerWidgets: [...goliveHeaderWidgets],
 };
 
-export const saasRoutes = [...privacyRoutes, ...filesRoutes, ...goliveRoutes, ...essRoutes];
+export const saasRoutes = [...privacyRoutes, ...filesRoutes, ...goliveRoutes, ...essRoutes, ...integrationRoutes];
 
 /** Public routes (no session) next to `/login`: the former-employee code sign-in (US-SAAS-027). */
 export const saasPublicRoutes = [...essPublicRoutes];

@@ -1,0 +1,76 @@
+{
+  "field": {
+    "name": "Tên",
+    "description": "Mô tả",
+    "kind": "Loại",
+    "scopes": "Phạm vi truy cập",
+    "status": "Trạng thái",
+    "secret": "Khóa bí mật",
+    "clientId": "Mã client",
+    "legalEntities": "Pháp nhân",
+    "rateLimitPerMinute": "Số lượt gọi mỗi phút",
+    "dailyQuota": "Số lượt gọi mỗi ngày",
+    "expiresAt": "Hết hạn ngày",
+    "requestsToday": "Lượt gọi hôm nay",
+    "requests30d": "Lượt gọi (30 ngày)",
+    "lastUsedAt": "Dùng lần cuối",
+    "reason": "Lý do",
+    "date": "Ngày",
+    "requests": "Lượt gọi",
+    "errors": "Lỗi",
+    "throttled": "Bị giới hạn (429)"
+  },
+  "kind": {
+    "API_KEY": "API key",
+    "OAUTH_CLIENT": "OAuth client (client credentials)"
+  },
+  "status": {
+    "ACTIVE": "Đang hoạt động",
+    "EXPIRED": "Hết hạn",
+    "REVOKED": "Đã thu hồi"
+  },
+  "clients": {
+    "title": "API client",
+    "subTitle": "Quyền đọc dữ liệu qua API công khai cho hệ thống khác",
+    "docs": "Tài liệu API (OpenAPI 3):",
+    "create": "Tạo API client",
+    "createTitle": "Tạo API client",
+    "editTitle": "Sửa {{name}}",
+    "edit": "Sửa",
+    "usage": "Sử dụng",
+    "usageTitle": "Số liệu sử dụng của {{name}} (30 ngày)",
+    "rotate": "Xoay vòng khóa",
+    "rotateConfirm": "Cấp khóa bí mật mới? Khóa hiện tại vẫn dùng được trong 24 giờ.",
+    "rotateNow": "Xoay vòng ngay",
+    "rotateNowConfirm": "Cấp khóa mới và vô hiệu khóa hiện tại ngay lập tức?",
+    "revoke": "Thu hồi",
+    "revokeTitle": "Thu hồi {{name}}",
+    "revokeHelp": "Client và mọi token truy cập của nó ngừng hoạt động ngay. Không thể hoàn tác.",
+    "revoked": "Đã thu hồi API client.",
+    "nameRequired": "Cần nhập tên.",
+    "scopesRequired": "Chọn ít nhất một phạm vi.",
+    "kindHelp": "API key được gửi như bearer token; OAuth client đổi mã client và khóa bí mật lấy token ngắn hạn.",
+    "legalEntitiesHelp": "Để trống = mọi pháp nhân của công ty.",
+    "defaultHelp": "Để trống = mặc định của gói dịch vụ."
+  },
+  "secret": {
+    "title": "Sao chép khóa bí mật ngay",
+    "once": "Khóa bí mật chỉ hiển thị một lần. Hãy lưu vào kho bí mật của bạn; YourHRM chỉ giữ dấu vân tay của khóa.",
+    "apiKey": "API key",
+    "clientSecret": "Client secret",
+    "keyUsage": "Gửi kèm header: Authorization: Bearer <API key>",
+    "oauthUsage": "Đổi lấy token tại POST /api/public/oauth/token (grant_type=client_credentials).",
+    "done": "Tôi đã lưu"
+  },
+  "errors": {
+    "invalid-kind": "Loại phải là API key hoặc OAuth client.",
+    "scopes-required": "Chọn ít nhất một phạm vi.",
+    "unknown-scope": "Có phạm vi không hợp lệ.",
+    "name-required": "Cần tên tối đa 120 ký tự.",
+    "invalid-limit": "Giới hạn phải là số dương.",
+    "invalid-expiry": "Ngày hết hạn phải ở tương lai.",
+    "too-many-api-clients": "Công ty đã đạt số API client hoạt động tối đa.",
+    "api-client-revoked": "API client đã bị thu hồi.",
+    "reason-required": "Cần nhập lý do."
+  }
+}

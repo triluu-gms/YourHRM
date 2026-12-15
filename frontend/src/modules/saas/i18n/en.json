@@ -40,6 +40,10 @@
         "group": "Account and privacy",
         "account": "Account and security",
         "privacy": "My privacy"
+      },
+      "integration": {
+        "group": "Integrations & API",
+        "apiClients": "API clients"
       }
     }
   }

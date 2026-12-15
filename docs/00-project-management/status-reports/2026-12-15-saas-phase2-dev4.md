@@ -8,9 +8,9 @@
 
 | BR | Trạng thái | Bằng chứng (class, endpoint, route FE, test) | Còn thiếu |
 |---|---|---|---|
-| BR-SAAS-056 API key / OAuth client credentials | OPEN | | |
-| BR-SAAS-055 Public REST API `/api/public/v1` | OPEN | | |
-| BR-SAAS-057 Giới hạn tần suất API | OPEN | | |
+| BR-SAAS-056 API key / OAuth client credentials | DONE | `saas.api_client`, `api_access_token` (migration `saas/V202701021000`, row audit `core/V202701021005`); `ApiClientService` (tạo, sửa, xoay vòng có ân hạn 24h / ngay, thu hồi có lý do, hết hạn), `/api/v1/saas/api-clients/*`; token `POST /api/public/oauth/token`; chuỗi security riêng `PublicApiSecurityConfiguration` (opaque bearer, không JWT người dùng); FE `/saas/api-clients` (`ApiClientsPage`, `apiClients.test.tsx`); `PublicApiIT` | Bí mật lưu SHA-256 tại YourHRM thay vì Keycloak (D-dev4-01) |
+| BR-SAAS-055 Public REST API `/api/public/v1` | PARTIAL | SPI `saas.api.PublicDataProvider`; facade `CorePublicData` (org-units, positions), `PeoplePublicData` (employees, assignments, contracts), `AttendancePublicData` (daily-timesheets, leave-requests, leave-balances), `PayrollPublicData` (payroll-results của kỳ đã duyệt); `PublicApiService` (scope, entitlement, giới hạn pháp nhân, phân trang cursor, che PII/lương); OpenAPI 3 `/api/public/v1/openapi.json`; lỗi RFC 9457; `PublicApiIT` (cô lập tenant, scope, che dữ liệu, cursor) | Idempotency-Key mới có bảng + service, chỉ áp cho endpoint ghi (webhook); chưa có ứng viên (D-dev4-13) |
+| BR-SAAS-057 Giới hạn tần suất API | PARTIAL | `ApiRateLimiter`: theo client/phút, tenant/phút (quota `quota.api_requests_per_minute`), client/ngày (`saas.api_usage`); 429 + `Retry-After`, `X-RateLimit-*`; đếm usage theo client | Cửa sổ phút đếm trong bộ nhớ mỗi instance (cần Valkey khi chạy nhiều instance) |
 | BR-SAAS-058 Webhook | OPEN | | |
 | BR-SAAS-068 Integration hub | OPEN | | |
 | BR-SAAS-066 (P2) SMS brandname, Zalo OA/ZNS, push | OPEN | | |
@@ -20,7 +20,9 @@
 
 ## Việc tiếp theo
 
-1. BR-SAAS-056: migration `saas.api_client`, service, màn hình Tenant Admin.
+1. BR-SAAS-058 webhook (đăng ký, HMAC, retry/backoff, dead-letter, nhật ký) từ event bus.
+2. BR-SAAS-068 integration hub; BR-SAAS-066 SMS/Zalo/push.
+3. BR-SAAS-057: chuyển cửa sổ đếm phút sang Valkey.
 
 ## Cần PM/BA chốt
 
