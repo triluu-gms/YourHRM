@@ -48,7 +48,8 @@
         "integrations": "Integration hub",
         "messaging": "Messaging channels",
         "myMessaging": "My notification channels"
-      }
+      },
+      "analytics": "Reports and analytics"
     }
   }
 }

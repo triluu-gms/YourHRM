@@ -176,6 +176,49 @@ public class ReportService {
                 p.query().maskLevel().name());
     }
 
+    /** What a dataset read returned (BR-SAAS-049/050/051, D-dev4-12). */
+    public record DatasetRead(String code, List<Column> columns, String maskLevel, boolean truncated) {
+    }
+
+    /** The read stopped: it ran past its time budget (D-dev4-12 load guard). */
+    public static final class DatasetTimeout extends RuntimeException {
+
+        private static final long serialVersionUID = 1L;
+
+        DatasetTimeout() {
+            super("dataset time budget exceeded", null, false, false);
+        }
+    }
+
+    /**
+     * The rows of a report or list as a governed dataset for the designer, dashboards and analytics (D-dev4-12 (b)):
+     * the same permission, entitlement, data scope and masking as a preview (masked cells are {@code Cells.MASKED}),
+     * at most {@code maxRows} rows (then {@code truncated}), stopped with {@link DatasetTimeout} past {@code budget}.
+     * Values keep their Java types (numbers, dates) for aggregation.
+     */
+    public DatasetRead dataset(String code, Map<String, Object> parameters, int maxRows, java.time.Duration budget,
+            java.util.function.Consumer<List<Object>> sink) {
+        Prepared p = prepare(code, null, parameters, List.of());
+        long deadline = System.nanoTime() + budget.toNanos();
+        int[] count = {0};
+        boolean truncated = false;
+        try {
+            p.entry().provider().run(p.query(), values -> {
+                if (count[0] == maxRows) {
+                    throw new ReportLimitReached(maxRows);
+                }
+                if (System.nanoTime() > deadline) {
+                    throw new DatasetTimeout();
+                }
+                count[0]++;
+                sink.accept(project(p, values));
+            });
+        } catch (ReportLimitReached e) {
+            truncated = true;
+        }
+        return new DatasetRead(code, p.columns(), p.query().maskLevel().name(), truncated);
+    }
+
     /** A catalogue report as a file. */
     public ExportFile exportReport(String code, ExportRequest request) {
         return export(code, Kind.REPORT, request);
