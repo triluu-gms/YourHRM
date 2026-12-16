@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Form, Input, InputNumber, Select, Space, Switch, Tag, TimePicker } from 'antd';
+import { Alert, Button, Form, Input, InputNumber, Select, Space, Switch, Tag, TimePicker, Tooltip } from 'antd';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { DataTable, FormDrawer, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
@@ -11,6 +11,8 @@ import { FILES_NS } from './i18n';
 
 const FREQUENCIES: ScheduleFrequency[] = ['DAILY', 'WEEKLY', 'MONTHLY'];
 const CHANNELS: ScheduleChannel[] = ['IN_APP', 'EMAIL'];
+/** D-dev2-14: the runner paused the schedule because its owner may no longer run the report. */
+const PAUSED = 'PAUSED_OWNER_INELIGIBLE';
 
 /** What a new schedule copies from the report screen (the parameters, columns, format and language in use). */
 export interface ScheduleSeed {
@@ -36,7 +38,8 @@ export function useWhen() {
 /**
  * The caller's scheduled reports (BR-SAAS-048): when each runs (Vietnam time), the next and last run, pause / resume,
  * run now and edit. A run is a background export of the owner's own data scope and masking (see "My exports");
- * delivery is in-app, or an e-mail with the link (never the file). New schedules start from a report screen.
+ * delivery is in-app, or an e-mail with the link (never the file). New schedules start from a report screen. A
+ * schedule whose owner may no longer run it is paused by the runner and shown as such; it never resumes by itself.
  */
 export function ReportSchedulesPage() {
   const { t } = useTranslation(FILES_NS);
@@ -45,6 +48,10 @@ export function ReportSchedulesPage() {
   const active = useSetScheduleActive();
   const run = useRunSchedule();
   const when = useWhen();
+  const pausedWhy = (reason?: string | null) => {
+    const key = reason?.startsWith('user-') ? 'user' : reason === 'not-found' || reason === 'export-not-permitted' ? reason : 'other';
+    return t(`schedules.pausedWhy.${key}`);
+  };
   const [editing, setEditing] = useState<ReportSchedule | null>(null);
 
   const toggle = async (s: ReportSchedule, on: boolean) => {
@@ -68,6 +75,9 @@ export function ReportSchedulesPage() {
     <div>
       <PageHeader title={t('schedules.title')} subTitle={t('schedules.subTitle')} />
       {q.error ? <ProblemAlert error={q.error} style={{ marginBottom: 12 }} /> : null}
+      {(q.data ?? []).some((s) => s.lastStatus === PAUSED) ? (
+        <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={t('schedules.pausedAlert')} data-testid="schedules-paused" />
+      ) : null}
       <DataTable<ReportSchedule>
         data={q.data}
         isLoading={q.isLoading}
@@ -81,7 +91,11 @@ export function ReportSchedulesPage() {
             title: t('schedules.lastRun'),
             key: 'last',
             render: (_, s) =>
-              s.lastRunAt ? (
+              s.lastStatus === PAUSED ? (
+                <Tooltip title={pausedWhy(s.pausedReason)}>
+                  <Tag color="red">{t('schedules.pausedIneligible')}</Tag>
+                </Tooltip>
+              ) : s.lastRunAt ? (
                 <Space size={4}>
                   {formatDateTime(s.lastRunAt)}
                   {s.lastStatus ? <Tag color={BACKGROUND_COLOURS[s.lastStatus] ?? 'default'}>{t(`exports.statusValue.${s.lastStatus}`, { defaultValue: s.lastStatus })}</Tag> : null}

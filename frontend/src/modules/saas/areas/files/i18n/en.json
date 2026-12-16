@@ -297,6 +297,14 @@
       "5": "Friday",
       "6": "Saturday",
       "7": "Sunday"
+    },
+    "pausedIneligible": "Paused: you may no longer run this report",
+    "pausedAlert": "Some schedules were paused because you may no longer run their report. They do not resume by themselves: resume them once you have the access again.",
+    "pausedWhy": {
+      "user": "Your account is not active",
+      "not-found": "The report is no longer available to you",
+      "export-not-permitted": "You may no longer export this report",
+      "other": "You may no longer run this report"
     }
   }
 }

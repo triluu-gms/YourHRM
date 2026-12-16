@@ -23,6 +23,7 @@ import vn.yourhrm.saas.api.ExportAuditTrail;
 import vn.yourhrm.saas.api.ReportDefinition.Kind;
 import vn.yourhrm.saas.internal.application.lifecycle.LifecycleJobs;
 import vn.yourhrm.saas.internal.application.reporting.ReportService.ExportRequest;
+import vn.yourhrm.saas.internal.domain.reporting.ReportNoticeFields;
 import vn.yourhrm.saas.internal.infra.PlatformDb;
 import vn.yourhrm.saas.internal.infra.SaasDb;
 import vn.yourhrm.saas.internal.infra.reporting.ReportExportStore;
@@ -66,6 +67,7 @@ public class ReportExportService implements LifecycleJobs.LifecycleTask {
     }
 
     private final ReportService reports;
+    private final ReportCatalogue catalogue;
     private final ReportExportStore store;
     private final ObjectProvider<ObjectStorage> storage;
     private final ObjectProvider<ExportAuditTrail> auditTrail;
@@ -75,12 +77,13 @@ public class ReportExportService implements LifecycleJobs.LifecycleTask {
     private final TransactionTemplate platformTx;
     private final int fileDays;
 
-    ReportExportService(ReportService reports, ReportExportStore store, ObjectProvider<ObjectStorage> storage,
+    ReportExportService(ReportService reports, ReportCatalogue catalogue, ReportExportStore store, ObjectProvider<ObjectStorage> storage,
             ObjectProvider<ExportAuditTrail> auditTrail, ObjectProvider<TenantNotices> notices, JsonMapper json,
             @Qualifier(SaasDb.TX) PlatformTransactionManager saasTm,
             @Qualifier(PlatformDb.TX) PlatformTransactionManager platformTm,
             @Value("${yhrm.saas.lifecycle.report-file-days:7}") int fileDays) {
         this.reports = reports;
+        this.catalogue = catalogue;
         this.store = store;
         this.storage = storage;
         this.auditTrail = auditTrail;
@@ -215,7 +218,7 @@ public class ReportExportService implements LifecycleJobs.LifecycleTask {
             }
             return null;
         }));
-        notifyReady(r, f.rows(), expires);
+        notifyReady(r, params, expires);
         log.info("Report export {} of {} ready: {} rows, {} bytes", r.id(), r.reportCode(), f.rows(), f.size());
     }
 
@@ -230,7 +233,8 @@ public class ReportExportService implements LifecycleJobs.LifecycleTask {
         }));
     }
 
-    private void notifyReady(ExportRow r, int rows, Instant expires) {
+    /** D-dev2-15: the report's name, the data period and the link; no figures (not even the row count), no names. */
+    private void notifyReady(ExportRow r, Map<String, Object> params, Instant expires) {
         TenantNotices n = notices.getIfAvailable();
         if (n == null || r.requestedBy() == null) {
             return;
@@ -239,12 +243,19 @@ public class ReportExportService implements LifecycleJobs.LifecycleTask {
             TenantContext.callWith(new TenantContext(r.tenantId(), null, "report-export", r.id().toString(), null),
                     () -> n.notifyUsers(new TenantNotices.Notice(TenantNotices.REPORT_EXPORT_READY,
                             vn.yourhrm.saas.api.SaasPermissions.REPORT_EXPORT,
-                            Map.of("report", r.reportCode(), "rows", rows, "expiresAt", expires.toString()),
+                            Map.of("report", reportName(r), "period", ReportNoticeFields.period(params,
+                                    java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"))),
+                                    "expiresAt", expires.toString()),
                             "saas.report_export", r.id(), "/saas/report-exports", "report-export:" + r.id()),
                             List.of(r.requestedBy())));
         } catch (Exception e) {
             log.warn("Could not notify the requester of report export {}: {}", r.id(), e.getClass().getSimpleName());
         }
+    }
+
+    private String reportName(ExportRow r) {
+        return catalogue.find(r.reportCode()).map(e -> "en".equals(r.lang()) ? e.definition().nameEn()
+                : e.definition().nameVi()).orElse(r.reportCode());
     }
 
     /** READY files past their window: EXPIRED and deleted. Returns how many. */

@@ -261,8 +261,12 @@ export interface ReportSchedule {
   nextRunAt?: ISOInstant | null;
   lastRunAt?: ISOInstant | null;
   lastExportId?: UUID | null;
+  /** QUEUED | READY | FAILED of the last run, or PAUSED_OWNER_INELIGIBLE (D-dev2-14). */
   lastStatus?: string | null;
   createdAt: ISOInstant;
+  pausedAt?: ISOInstant | null;
+  /** `user-<status>` or the report's refusal code. */
+  pausedReason?: string | null;
 }
 
 /** `ReportScheduleService.ScheduleRequest`. */

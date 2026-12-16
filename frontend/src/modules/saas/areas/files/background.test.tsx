@@ -203,4 +203,20 @@ describe('ReportSchedulesPage', () => {
     await user.click(within(drawer).getByRole('button', { name: /Save schedule/ }));
     expect(await within(drawer).findByText('The day of the month is 1 to 28')).toBeInTheDocument();
   });
+
+  it('shows a schedule paused because its owner may no longer run the report', async () => {
+    server.use(
+      asMe(...Object.values(P)),
+      http.get(`${API}/saas/report-schedules`, () =>
+        HttpResponse.json([schedule({ active: false, nextRunAt: null, lastStatus: 'PAUSED_OWNER_INELIGIBLE', pausedReason: 'export-not-permitted', pausedAt: '2026-12-16T00:00:00Z' })]),
+      ),
+    );
+    const user = userEvent.setup();
+    renderPage(<ReportSchedulesPage />);
+    expect(await screen.findByText('Paused: you may no longer run this report')).toBeInTheDocument();
+    expect(screen.getByTestId('schedules-paused')).toHaveTextContent('They do not resume by themselves');
+    expect(screen.getByRole('switch', { name: 'Active' })).not.toBeChecked();
+    await user.hover(screen.getByText('Paused: you may no longer run this report'));
+    expect(await screen.findByText('You may no longer export this report')).toBeInTheDocument();
+  });
 });

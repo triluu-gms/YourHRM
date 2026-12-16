@@ -62,6 +62,9 @@ public interface TenantNotices {
     /** An asynchronous or scheduled report export is ready (BR-SAAS-053 / 048). */
     String REPORT_EXPORT_READY = "saas.ReportExportReady";
 
+    /** A scheduled report was paused: its owner may no longer run it (BR-SAAS-048, D-dev2-14). */
+    String REPORT_SCHEDULE_PAUSED = "saas.ReportSchedulePaused";
+
     /** The tenant's sandbox is ready (BR-SAAS-031). */
     String TENANT_SANDBOX_READY = "saas.TenantSandboxReady";
 
@@ -101,13 +104,26 @@ public interface TenantNotices {
                             + "responsible for keeping its records as the law requires (payroll, accounting, social "
                             + "insurance, labour contracts...) using this export.",
                     "Download: {{deepLink}}"),
-            new Template(REPORT_EXPORT_READY, "SYSTEM", List.of("report", "rows", "expiresAt"),
+            // D-dev2-15: the report's name, the data period and the link only: no figures, no names of people; the
+            // link needs a sign-in and the permission, the file expires after 7 days and each download is audited.
+            new Template(REPORT_EXPORT_READY, "SYSTEM", List.of("report", "period", "expiresAt"),
                     "Báo cáo {{report}} đã sẵn sàng",
-                    "Tệp báo cáo {{report}} ({{rows}} dòng) đã sẵn sàng, tải về được đến {{expiresAt}} (UTC).",
-                    "Tải về: {{deepLink}}",
+                    "Tệp báo cáo {{report}} (kỳ dữ liệu {{period}}) đã sẵn sàng trong \"Bản xuất của tôi\", tải về "
+                            + "được đến {{expiresAt}} (UTC) sau khi đăng nhập.",
+                    "Mở bản xuất: {{deepLink}}",
                     "Report {{report}} is ready",
-                    "The file of report {{report}} ({{rows}} rows) is ready until {{expiresAt}} (UTC).",
-                    "Download: {{deepLink}}"),
+                    "The file of report {{report}} (data period {{period}}) is ready in \"My exports\" until "
+                            + "{{expiresAt}} (UTC); sign in to download it.",
+                    "Open the export: {{deepLink}}"),
+            new Template(REPORT_SCHEDULE_PAUSED, "SYSTEM", List.of("schedule", "reason"),
+                    "Lịch báo cáo {{schedule}} đã tạm dừng",
+                    "Lịch báo cáo {{schedule}} đã tự tạm dừng vì người tạo lịch không còn được chạy báo cáo này "
+                            + "({{reason}}). Lịch không tự bật lại.",
+                    "Xem lịch: {{deepLink}}",
+                    "Report schedule {{schedule}} was paused",
+                    "Report schedule {{schedule}} was paused because its owner may no longer run this report "
+                            + "({{reason}}). It is not resumed automatically.",
+                    "View the schedule: {{deepLink}}"),
             new Template(TENANT_SANDBOX_READY, "SYSTEM", List.of("sandbox", "expiresAt"),
                     "Tenant sandbox {{sandbox}} đã sẵn sàng",
                     "Tenant sandbox {{sandbox}} (bản sao dữ liệu để thử cấu hình, import và đào tạo) đã sẵn sàng, "

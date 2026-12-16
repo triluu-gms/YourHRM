@@ -39,7 +39,7 @@ public class ReportExportStore {
     public record ScheduleRow(UUID id, UUID tenantId, String name, String reportCode, String parameters,
             List<String> columns, String format, String lang, String frequency, Integer dayOfWeek, Integer dayOfMonth,
             LocalTime runTime, String channel, UUID ownerUser, boolean active, Instant nextRunAt, Instant lastRunAt,
-            UUID lastExportId, String lastStatus, Instant createdAt) {
+            UUID lastExportId, String lastStatus, Instant createdAt, Instant pausedAt, String pausedReason) {
     }
 
     public record ScheduleData(String name, String reportCode, String parameters, List<String> columns,
@@ -56,7 +56,7 @@ public class ReportExportStore {
     static final String SCHEDULE_COLS = """
             id, tenant_id, name, report_code, parameters::text, columns, format, lang, frequency, day_of_week,
             day_of_month, run_time, channel, owner_user, active, next_run_at, last_run_at, last_export_id,
-            last_status, created_at
+            last_status, created_at, paused_at, paused_reason
             """;
 
     private final SaasDb db;
@@ -187,6 +187,10 @@ public class ReportExportStore {
                                parameters = cast(:params as jsonb), columns = cast(:cols as text[]), format = :format,
                                lang = :lang, frequency = :freq, day_of_week = :dow, day_of_month = :dom,
                                run_time = :time, channel = :channel, active = :active, next_run_at = :next,
+                               paused_at = case when :active then null else paused_at end,
+                               paused_reason = case when :active then null else paused_reason end,
+                               last_status = case when :active and last_status = 'PAUSED_OWNER_INELIGIBLE' then null
+                                                  else last_status end,
                                updated_by = :by, version = version + 1
                          where tenant_id = :t and id = :id""")
                 .params(scheduleParams(d)).param("t", tenant()).param("id", id).param("by", by).update();
@@ -233,6 +237,18 @@ public class ReportExportStore {
                 .param("next", Timestamp.from(next)).param("e", id).param("t", s.tenantId()).param("id", s.id())
                 .update();
         return id;
+    }
+
+    /**
+     * D-dev2-14: the owner may no longer run the schedule; paused (never resumed automatically). False when it was
+     * not active any more.
+     */
+    public boolean pauseOwnerIneligible(UUID tenantId, UUID scheduleId, String reason) {
+        return platform.jdbc().sql("""
+                        update saas.report_schedule set active = false, next_run_at = null, paused_at = now(),
+                               paused_reason = :r, last_status = 'PAUSED_OWNER_INELIGIBLE', version = version + 1
+                         where tenant_id = :t and id = :id and active""")
+                .param("r", reason).param("t", tenantId).param("id", scheduleId).update() > 0;
     }
 
     /** The outcome of a scheduled export on its schedule. */
@@ -309,6 +325,6 @@ public class ReportExportStore {
                 rs.getString(4), rs.getString(5), strings(rs.getArray(6)), rs.getString(7), rs.getString(8),
                 rs.getString(9), integer(rs, 10), integer(rs, 11), time == null ? null : time.toLocalTime(),
                 rs.getString(13), rs.getObject(14, UUID.class), rs.getBoolean(15), instant(rs, 16), instant(rs, 17),
-                rs.getObject(18, UUID.class), rs.getString(19), instant(rs, 20));
+                rs.getObject(18, UUID.class), rs.getString(19), instant(rs, 20), instant(rs, 21), rs.getString(22));
     }
 }

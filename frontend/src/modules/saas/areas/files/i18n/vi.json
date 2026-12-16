@@ -297,6 +297,14 @@
       "5": "Thứ Sáu",
       "6": "Thứ Bảy",
       "7": "Chủ Nhật"
+    },
+    "pausedIneligible": "Tạm dừng: bạn không còn được chạy báo cáo này",
+    "pausedAlert": "Một số lịch đã tự tạm dừng vì bạn không còn được chạy báo cáo của lịch. Lịch không tự bật lại: hãy bật lại khi bạn có quyền trở lại.",
+    "pausedWhy": {
+      "user": "Tài khoản của bạn không còn hoạt động",
+      "not-found": "Báo cáo không còn khả dụng với bạn",
+      "export-not-permitted": "Bạn không còn được xuất báo cáo này",
+      "other": "Bạn không còn được chạy báo cáo này"
     }
   }
 }

@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,6 +52,9 @@ class ReportExportIT extends IntegrationTest {
 
     @Autowired
     vn.yourhrm.shared.common.storage.ObjectStorage storage;
+
+    @Autowired
+    vn.yourhrm.core.internal.application.NotificationTemplateRegistry templates;
 
     record World(UUID tenant, UUID le, TestUser admin, TestUser scoped, TestUser noExport) {
     }
@@ -212,5 +216,92 @@ class ReportExportIT extends IntegrationTest {
                 .andExpect(jsonPath("$.nextRunAt").doesNotExist());
         postJson(w.admin(), "/api/v1/saas/report-schedules/" + sched + "/run", "{}")
                 .andExpect(status().isAccepted()).andExpect(jsonPath("$.status").value("QUEUED"));
+    }
+
+    String schedule(TestUser owner, String name) throws Exception {
+        String sched = id(postJson(owner, "/api/v1/saas/report-schedules", """
+                {"name":"%s","reportCode":"hr.employee_roster","format":"xlsx","frequency":"DAILY","runTime":"07:00"}"""
+                .formatted(name)).andExpect(status().isCreated()));
+        ADMIN.update("update saas.report_schedule set next_run_at = now() - interval '1 minute' where id = ?::uuid",
+                sched);
+        return sched;
+    }
+
+    @Test
+    void aScheduleWhoseOwnerMayNoLongerRunItIsPausedNotifiedAuditedAndNotResumed() throws Exception {
+        World w = world("rx-pause");
+        // the owner's account is deactivated
+        String deactivated = schedule(w.scoped(), "Theo pháp nhân");
+        ADMIN.update("update core.user_account set status = 'DEACTIVATED' where tenant_id = ? and id = ?", w.tenant(),
+                w.scoped().userId());
+        long exportsBefore = ADMIN.queryForObject("select count(*) from saas.report_export where tenant_id = ?",
+                Long.class, w.tenant());
+        assertThat(schedules.runOnce()).isTrue();
+        assertThat(ADMIN.queryForMap("select active, next_run_at, last_status, paused_reason, paused_at is not null"
+                + " as paused from saas.report_schedule where id = ?::uuid", deactivated))
+                .containsEntry("active", false).containsEntry("next_run_at", null)
+                .containsEntry("last_status", "PAUSED_OWNER_INELIGIBLE")
+                .containsEntry("paused_reason", "user-DEACTIVATED").containsEntry("paused", true);
+        assertThat(ADMIN.queryForObject("select count(*) from saas.report_export where tenant_id = ?", Long.class,
+                w.tenant())).isEqualTo(exportsBefore);
+        // a deactivated account receives no notice (the notification centre skips it); the pause is audited
+        assertThat(ADMIN.queryForObject("select count(*) from audit.audit_event where tenant_id = ?"
+                + " and action = 'REPORT_SCHEDULE_PAUSED' and object_id = ?::uuid", Long.class, w.tenant(), deactivated))
+                .isEqualTo(1);
+        // never resumed by the runner, even when the account is active again
+        ADMIN.update("update core.user_account set status = 'ACTIVE' where tenant_id = ? and id = ?", w.tenant(),
+                w.scoped().userId());
+        assertThat(schedules.runOnce()).isFalse();
+        assertThat(ADMIN.queryForObject("select active from saas.report_schedule where id = ?::uuid", Boolean.class,
+                deactivated)).isFalse();
+        // the owner resumes it by hand: the pause is cleared
+        postJson(w.scoped(), "/api/v1/saas/report-schedules/" + deactivated + "/active", "{\"active\":true}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(true))
+                .andExpect(jsonPath("$.pausedReason").doesNotExist());
+
+        // the owner lost the permission to export the report: paused with the report's refusal
+        String lost = schedule(w.admin(), "Toàn công ty");
+        ADMIN.update("delete from core.role_assignment where tenant_id = ? and user_id = ?", w.tenant(),
+                w.admin().userId());
+        authCache.evictTenant(w.tenant());
+        assertThat(schedules.runOnce()).isTrue();
+        Map<String, Object> s = ADMIN.queryForMap(
+                "select active, last_status, paused_reason from saas.report_schedule where id = ?::uuid", lost);
+        assertThat(s).containsEntry("active", false).containsEntry("last_status", "PAUSED_OWNER_INELIGIBLE");
+        assertThat((String) s.get("paused_reason")).isIn("not-found", "export-not-permitted", "forbidden");
+        // the owner (still an active user) is told in-app; the notice names the schedule, no data
+        Map<String, Object> notice = ADMIN.queryForMap("select title, body from core.notification where tenant_id = ?"
+                + " and recipient_user_id = ? and event_code = 'saas.ReportSchedulePaused'", w.tenant(),
+                w.admin().userId());
+        assertThat(notice.get("title") + " " + notice.get("body")).contains("Toàn công ty").doesNotContain("Nguyễn");
+        assertThat(ADMIN.queryForObject("select count(*) from audit.audit_event where tenant_id = ?"
+                + " and action = 'REPORT_SCHEDULE_PAUSED' and object_id = ?::uuid", Long.class, w.tenant(), lost))
+                .isEqualTo(1);
+        assertThat(ADMIN.queryForObject("select count(*) from saas.report_export where tenant_id = ?", Long.class,
+                w.tenant())).isEqualTo(exportsBefore);
+    }
+
+    @Test
+    void theReadyNoticeHasTheReportNameThePeriodAndTheLinkOnly() throws Exception {
+        World w = world("rx-mail");
+        String sched = schedule(w.admin(), "Hằng ngày");
+        assertThat(schedules.runOnce()).isTrue();
+        assertThat(exports.drain()).isGreaterThanOrEqualTo(1);
+        String exportId = ADMIN.queryForObject("select last_export_id::text from saas.report_schedule where id = ?::uuid",
+                String.class, sched);
+        Map<String, Object> n = ADMIN.queryForMap("select title, body, deep_link from core.notification"
+                + " where tenant_id = ? and event_code = 'saas.ReportExportReady' and source_ref_id = ?::uuid",
+                w.tenant(), exportId);
+        String text = n.get("title") + "\n" + n.get("body");
+        assertThat(text).doesNotContain("Nguyễn", "Trần", "Ánh", "Đức", "{{");
+        assertThat(text).doesNotContainPattern("\\b2 (dòng|rows)\\b");
+        assertThat(text).containsPattern("\\d{4}-\\d{2}-\\d{2}");   // the data period (run date: no period parameter)
+        assertThat((String) n.get("deep_link")).isEqualTo("/saas/report-exports");
+        // every channel's template (in-app and e-mail, vi and en) uses only the name, the period, the expiry and the link
+        List<String> bodies = templates.all().stream().filter(t -> t.eventCode().equals("saas.ReportExportReady"))
+                .map(t -> t.subject() + " " + t.body()).toList();
+        assertThat(bodies).isNotEmpty().allSatisfy(b -> assertThat(
+                java.util.regex.Pattern.compile("\\{\\{(\\w+)}}").matcher(b).results().map(m -> m.group(1)).toList())
+                .isSubsetOf("report", "period", "expiresAt", "deepLink"));
     }
 }
