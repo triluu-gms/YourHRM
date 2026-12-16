@@ -1,6 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { UUID } from '@/shared/api';
-import { integrationApi, type ApiClientRequest, type ConnectionRequest, type DeliveryStatus, type WebhookRequest } from './api';
+import {
+  integrationApi,
+  type ApiClientRequest,
+  type ChannelChange,
+  type ConnectionRequest,
+  type DeliveryStatus,
+  type MessageStatus,
+  type MessagingChannel,
+  type OptOut,
+  type WebhookRequest,
+} from './api';
 
 const LONG = 10 * 60_000;
 
@@ -18,6 +28,11 @@ export const integrationKeys = {
   connectors: ['saas', 'integration', 'connectors'] as const,
   connections: ['saas', 'integration', 'connections'] as const,
   runs: (connectionId?: UUID) => ['saas', 'integration', 'connections', 'runs', connectionId ?? null] as const,
+  messagingProviders: ['saas', 'integration', 'messaging-providers'] as const,
+  messagingChannels: ['saas', 'integration', 'messaging', 'channels'] as const,
+  messages: (f: { channel?: MessagingChannel; status?: MessageStatus }) => ['saas', 'integration', 'messaging', 'messages', f] as const,
+  myOptOuts: ['saas', 'integration', 'messaging-me', 'opt-outs'] as const,
+  myDevices: ['saas', 'integration', 'messaging-me', 'devices'] as const,
 };
 
 export const useApiClients = () => useQuery({ queryKey: integrationKeys.clients, queryFn: integrationApi.clients });
@@ -87,3 +102,30 @@ export const useTestConnection = () => useHubMutation((id: UUID) => integrationA
 export const useRunConnection = () =>
   useHubMutation((v: { id: UUID; operation: string; input: Record<string, unknown> }) => integrationApi.runConnection(v.id, v.operation, v.input));
 export const useRetryRun = () => useHubMutation((id: UUID) => integrationApi.retryRun(id));
+
+export const useMessagingProviders = () =>
+  useQuery({ queryKey: integrationKeys.messagingProviders, queryFn: integrationApi.messagingProviders, staleTime: LONG });
+export const useMessagingChannels = () => useQuery({ queryKey: integrationKeys.messagingChannels, queryFn: integrationApi.messagingChannels });
+export const useMessages = (f: { channel?: MessagingChannel; status?: MessageStatus }) =>
+  useQuery({ queryKey: integrationKeys.messages(f), queryFn: () => integrationApi.messages(f) });
+
+function useMessagingMutation<V, R>(fn: (v: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ queryKey: ['saas', 'integration', 'messaging'] }) });
+}
+
+export const useUpdateChannel = () =>
+  useMessagingMutation((v: { channel: MessagingChannel; body: ChannelChange }) => integrationApi.updateChannel(v.channel, v.body));
+export const useSetChannelCredentials = () =>
+  useMessagingMutation((v: { channel: MessagingChannel; values: Record<string, string> }) =>
+    integrationApi.setChannelCredentials(v.channel, v.values),
+  );
+
+export const useMyOptOuts = () => useQuery({ queryKey: integrationKeys.myOptOuts, queryFn: integrationApi.myOptOuts });
+export const useMyDevices = () => useQuery({ queryKey: integrationKeys.myDevices, queryFn: integrationApi.myDevices });
+function useMeMutation<V, R>(fn: (v: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ queryKey: ['saas', 'integration', 'messaging-me'] }) });
+}
+export const useSaveMyOptOuts = () => useMeMutation((v: OptOut[]) => integrationApi.saveMyOptOuts(v));
+export const useRemoveDevice = () => useMeMutation((id: UUID) => integrationApi.removeDevice(id));

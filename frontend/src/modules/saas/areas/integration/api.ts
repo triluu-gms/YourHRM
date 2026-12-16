@@ -233,6 +233,79 @@ export interface ConnectionRequest {
   alertOnFailure?: boolean;
 }
 
+// ------------------------------------------------------------------------------------------------ messaging (BR-SAAS-066)
+
+export const MESSAGING_CHANNELS = ['SMS', 'ZALO_ZNS', 'PUSH'] as const;
+export type MessagingChannel = (typeof MESSAGING_CHANNELS)[number];
+
+/** `MessagingProvider.Descriptor`. */
+export interface MessagingProvider {
+  code: string;
+  channel: MessagingChannel;
+  nameVi: string;
+  nameEn: string;
+  simulated: boolean;
+  dataResidency: 'VN' | 'OUTSIDE_VN';
+  credentialFields: ConnectorField[];
+}
+
+/** `MessagingService.ChannelView`: never a credential value. */
+export interface ChannelView {
+  channel: MessagingChannel;
+  providerCode: string;
+  enabled: boolean;
+  senderName?: string | null;
+  senderRegistered: boolean;
+  credentialFields: string[];
+  credentialsComplete: boolean;
+  eventCodes: string[];
+  windowStart: string;
+  windowEnd: string;
+  updatedAt?: ISOInstant | null;
+}
+
+export interface ChannelChange {
+  providerCode?: string;
+  enabled?: boolean;
+  senderName?: string | null;
+  senderRegistered?: boolean;
+  eventCodes?: string[];
+  windowStart?: string;
+  windowEnd?: string;
+}
+
+export type MessageStatus = 'QUEUED' | 'SENT' | 'DELIVERED' | 'FAILED' | 'SUPPRESSED';
+
+/** `MessagingService.MessageView` (destination masked). */
+export interface MessageView {
+  id: UUID;
+  channel: MessagingChannel;
+  purpose: 'NOTIFICATION' | 'OTP' | 'TRANSACTIONAL';
+  eventCode?: string | null;
+  category?: string | null;
+  recipientMasked?: string | null;
+  status: MessageStatus;
+  suppressedReason?: string | null;
+  providerCode?: string | null;
+  attempts: number;
+  lastError?: string | null;
+  notBefore?: ISOInstant | null;
+  createdAt: ISOInstant;
+  sentAt?: ISOInstant | null;
+}
+
+export interface OptOut {
+  channel: MessagingChannel;
+  category: string;
+}
+
+export interface PushDevice {
+  id: UUID;
+  platform: 'ANDROID' | 'IOS' | 'WEB';
+  createdAt: ISOInstant;
+  lastSeenAt: ISOInstant;
+}
+
 export const integrationApi = {
   scopes: () => http.get<ApiScope[]>('/saas/api-clients/scopes'),
   clients: () => http.get<ApiClientView[]>('/saas/api-clients'),
@@ -271,4 +344,16 @@ export const integrationApi = {
   runs: (connectionId?: UUID) => http.get<RunView[]>('/saas/integrations/runs', { params: { connectionId, limit: 200 } }),
   retryRun: (id: UUID) => http.post<RunView>(`/saas/integrations/runs/${id}/retry`, { input: {} }),
   run: (id: UUID) => http.get<RunView>(`/saas/integrations/runs/${id}`),
+
+  messagingProviders: () => http.get<MessagingProvider[]>('/saas/messaging/providers'),
+  messagingChannels: () => http.get<ChannelView[]>('/saas/messaging/channels'),
+  updateChannel: (channel: MessagingChannel, body: ChannelChange) => http.put<ChannelView>(`/saas/messaging/channels/${channel}`, body),
+  setChannelCredentials: (channel: MessagingChannel, values: Record<string, string>) =>
+    http.put<ChannelView>(`/saas/messaging/channels/${channel}/credentials`, values),
+  messages: (f: { channel?: MessagingChannel; status?: MessageStatus }) =>
+    http.get<MessageView[]>('/saas/messaging/messages', { params: { ...f, limit: 200 } }),
+  myOptOuts: () => http.get<OptOut[]>('/saas/messaging/me/opt-outs'),
+  saveMyOptOuts: (optOuts: OptOut[]) => http.put<OptOut[]>('/saas/messaging/me/opt-outs', optOuts),
+  myDevices: () => http.get<PushDevice[]>('/saas/messaging/me/push-devices'),
+  removeDevice: (id: UUID) => http.delete<void>(`/saas/messaging/me/push-devices/${id}`),
 };

@@ -30,6 +30,7 @@ import vn.yourhrm.core.api.NotificationTemplateDefinition;
 import vn.yourhrm.core.api.Notifications;
 import vn.yourhrm.core.internal.infra.AuditWriter;
 import vn.yourhrm.shared.common.delivery.EmailDeliveryAdapter;
+import vn.yourhrm.shared.common.delivery.MessageDeliveryAdapter;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.id.Ids;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
@@ -37,7 +38,9 @@ import vn.yourhrm.shared.common.time.BusinessClock;
 
 /**
  * The notification centre (BR-CORE-070/074, US-CORE-071/073/074). P1 channels: IN_APP (Core's inbox, delivered on
- * insert) and EMAIL (handed to the SaaS delivery adapter after commit; the adapter reports the status back).
+ * insert) and EMAIL (handed to the SaaS delivery adapter after commit; the adapter reports the status back). P2
+ * (BR-SAAS-066): SMS, ZALO_ZNS and PUSH when the tenant switched the channel on for the event
+ * ({@link MessageDeliveryAdapter}); the adapter resolves the destination itself and reports like e-mail.
  *
  * <p>BR-CORE-074 is enforced in three places: templates cannot carry sensitive or money placeholders
  * ({@link NotificationTemplateRegistry}), values are inserted as text (HTML-escaped in HTML bodies), and an attachment
@@ -50,12 +53,14 @@ public class NotificationService implements Notifications, NotificationDeliveryS
 
     private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
     private static final Set<String> MODULES = Set.of("saas", "core", "hr", "att", "pay", "rec");
-    private static final Set<String> REPORTED = Set.of("SENT", "DELIVERED", "OPENED", "FAILED", "BOUNCED");
+    private static final Set<String> REPORTED = Set.of("SENT", "DELIVERED", "OPENED", "FAILED", "BOUNCED",
+            "SUPPRESSED");
 
     private final JdbcClient jdbc;
     private final NotificationTemplateRegistry templates;
     private final CoreAuthorizationService authz;
     private final ObjectProvider<EmailDeliveryAdapter> emailAdapter;
+    private final ObjectProvider<MessageDeliveryAdapter> messageAdapter;
     private final NotificationStreams streams;
     private final AuditWriter audit;
     private final BusinessClock clock;
@@ -63,13 +68,15 @@ public class NotificationService implements Notifications, NotificationDeliveryS
     private final String baseUrl;
 
     public NotificationService(JdbcClient jdbc, NotificationTemplateRegistry templates, CoreAuthorizationService authz,
-            ObjectProvider<EmailDeliveryAdapter> emailAdapter, NotificationStreams streams, AuditWriter audit,
-            BusinessClock clock, PlatformTransactionManager transactionManager,
+            ObjectProvider<EmailDeliveryAdapter> emailAdapter, ObjectProvider<MessageDeliveryAdapter> messageAdapter,
+            NotificationStreams streams, AuditWriter audit, BusinessClock clock,
+            PlatformTransactionManager transactionManager,
             @Value("${yhrm.app.base-url:http://localhost:5173}") String baseUrl) {
         this.jdbc = jdbc;
         this.templates = templates;
         this.authz = authz;
         this.emailAdapter = emailAdapter;
+        this.messageAdapter = messageAdapter;
         this.streams = streams;
         this.audit = audit;
         this.clock = clock;
@@ -79,7 +86,7 @@ public class NotificationService implements Notifications, NotificationDeliveryS
     }
 
     /** A recipient as needed for rendering and delivery. */
-    private record Recipient(UUID id, String locale, String email) {
+    private record Recipient(UUID id, String locale, String email, UUID employmentId) {
     }
 
     /** A rendered text. */
@@ -158,9 +165,50 @@ public class NotificationService implements Notifications, NotificationDeliveryS
                         mail.bodyFormat(), file));
             }
         }
+        deliverMessages(tenant, r, to, id, created, inApp);
         UUID recipient = to.id();
         afterCommit(() -> streams.push(tenant, recipient, id, inApp.subject()));
         return id;
+    }
+
+    /** P2 channels switched on by the tenant for the event (BR-SAAS-066): one QUEUED delivery each, sent after commit. */
+    private void deliverMessages(UUID tenant, SendRequest r, Recipient to, UUID id, Timestamp created, Rendered inApp) {
+        MessageDeliveryAdapter adapter = messageAdapter.getIfAvailable();
+        if (adapter == null) {
+            return;
+        }
+        Set<String> channels = adapter.channelsFor(tenant, r.eventCode());
+        if (channels.isEmpty()) {
+            return;
+        }
+        boolean mandatory = templates.find(r.eventCode(), "IN_APP", to.locale())
+                .map(NotificationTemplateDefinition::mandatory).orElse(false);
+        for (String channel : new TreeSet<>(channels)) {
+            UUID deliveryId = insertDelivery(tenant, id, created, channel, null, "QUEUED", false, null);
+            MessageDeliveryAdapter.Message m = new MessageDeliveryAdapter.Message(channel, to.id(), to.employmentId(),
+                    to.locale(), r.eventCode(), inApp.category(), mandatory, inApp.subject(), r.deepLink());
+            afterCommit(() -> dispatchMessage(adapter, tenant, deliveryId, m));
+        }
+    }
+
+    private void dispatchMessage(MessageDeliveryAdapter adapter, UUID tenant, UUID deliveryId,
+            MessageDeliveryAdapter.Message m) {
+        try {
+            MessageDeliveryAdapter.Enqueued q = adapter.enqueue(tenant, deliveryId, m);
+            afterCommitTx.executeWithoutResult(s -> jdbc.sql("""
+                            update core.notification_delivery set adapter_job_id = :j, attempts = attempts + 1,
+                                   status = case when cast(:reason as text) is null then status else 'SUPPRESSED' end,
+                                   last_error = coalesce(cast(:reason as text), last_error), updated_at = now()
+                             where tenant_id = :t and id = :id""")
+                    .param("j", q.jobId()).param("reason", q.suppressedReason()).param("t", tenant)
+                    .param("id", deliveryId).update());
+        } catch (RuntimeException e) {
+            log.warn("{} delivery {} could not be queued", m.channel(), deliveryId, e);
+            afterCommitTx.executeWithoutResult(s -> jdbc.sql("""
+                            update core.notification_delivery set status = 'FAILED', failed_at = now(), last_error = :e,
+                                   attempts = attempts + 1, updated_at = now() where tenant_id = :t and id = :id""")
+                    .param("e", String.valueOf(e.getMessage())).param("t", tenant).param("id", deliveryId).update());
+        }
     }
 
     /** Hands one e-mail to the SaaS adapter (after commit, so a rolled-back change never sends anything). */
@@ -197,7 +245,8 @@ public class NotificationService implements Notifications, NotificationDeliveryS
         int updated = jdbc.sql("""
                         update core.notification_delivery
                            set status = :s, provider_message_id = coalesce(:p, provider_message_id),
-                               last_error = case when :s in ('FAILED', 'BOUNCED') then :e else last_error end,
+                               last_error = case when :s in ('FAILED', 'BOUNCED', 'SUPPRESSED') then :e
+                                                 else last_error end,
                                sent_at = case when :s = 'SENT' then now() else sent_at end,
                                delivered_at = case when :s = 'DELIVERED' then now() else delivered_at end,
                                opened_at = case when :s = 'OPENED' then now() else opened_at end,
@@ -321,12 +370,13 @@ public class NotificationService implements Notifications, NotificationDeliveryS
             return List.of();
         }
         return jdbc.sql("""
-                        select id, locale, email from core.user_account
+                        select id, locale, email, employment_id from core.user_account
                          where tenant_id = :t and id in (:ids) and status in ('ACTIVE', 'FORMER_EMPLOYEE')
                            and (expires_at is null or expires_at > now())
                          order by id""")
                 .param("t", tenant).param("ids", List.copyOf(ids))
-                .query((rs, n) -> new Recipient(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3)))
+                .query((rs, n) -> new Recipient(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
+                        rs.getObject(4, UUID.class)))
                 .list();
     }
 

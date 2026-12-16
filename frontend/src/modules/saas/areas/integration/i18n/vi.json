@@ -100,7 +100,22 @@
     "unknown-config-field": "Có thiết lập không thuộc connector này.",
     "unknown-connector": "Connector không tồn tại.",
     "unknown-credential-field": "Có thông tin xác thực không thuộc connector này.",
-    "unknown-operation": "Thao tác không tồn tại."
+    "unknown-operation": "Thao tác không tồn tại.",
+    "transfer-assessment-required": "Kết nối gửi dữ liệu ra ngoài Việt Nam: cần ghi nhận đánh giá chuyển dữ liệu ra nước ngoài trước.",
+    "transfer-assessment-not-applicable": "Kết nối này giữ dữ liệu trong Việt Nam, không cần đánh giá chuyển dữ liệu.",
+    "reference-required": "Cần số hiệu hồ sơ đánh giá (tối đa 200 ký tự).",
+    "invalid-channel": "Kênh không hợp lệ.",
+    "unknown-provider": "Nhà cung cấp không hợp lệ với kênh này.",
+    "provider-outside-vn": "Nhà cung cấp SMS và Zalo phải đặt máy chủ tại Việt Nam.",
+    "sender-not-registered": "SMS cần brandname đã đăng ký.",
+    "sender-required": "Zalo ZNS cần mã OA.",
+    "credentials-incomplete": "Nhập thông tin xác thực nhà cung cấp trước khi bật kênh.",
+    "invalid-window": "Khung giờ gửi phải bắt đầu trước khi kết thúc (HH:mm).",
+    "invalid-sender": "Tên người gửi tối đa 40 ký tự.",
+    "invalid-event-code": "Có mã sự kiện thông báo không hợp lệ.",
+    "invalid-category": "Loại thông báo không hợp lệ.",
+    "invalid-platform": "Nền tảng thiết bị không hợp lệ.",
+    "invalid-token": "Cần mã thiết bị."
   },
   "webhookStatus": {
     "ACTIVE": "Đang hoạt động",
@@ -203,5 +218,78 @@
     "assessmentReference": "Số hiệu hồ sơ đánh giá",
     "assessmentHelp": "Kết nối này gửi dữ liệu ra ngoài Việt Nam. Ghi nhận hồ sơ đánh giá tác động chuyển dữ liệu đã được duyệt; sau đó mới bật và chạy được kết nối.",
     "outsideVnHelp": "Kết nối này đặt máy chủ ngoài Việt Nam: kết nối được tạo ở trạng thái tắt và chỉ bật được sau khi ghi nhận đánh giá chuyển dữ liệu ra nước ngoài."
+  },
+  "messaging": {
+    "title": "Kênh nhắn tin",
+    "subTitle": "SMS brandname, Zalo ZNS và thông báo đẩy",
+    "tabChannels": "Kênh",
+    "tabLog": "Nhật ký gửi",
+    "rulesHelp": "Chỉ gửi thông báo giao dịch HR (không quảng cáo). SMS và Zalo chờ khung giờ gửi; mã OTP được miễn. Thông báo đẩy chỉ mang câu chung.",
+    "channel": "Kênh",
+    "provider": "Nhà cung cấp",
+    "on": "Bật",
+    "off": "Tắt",
+    "sender": "Người gửi",
+    "events": "Sự kiện thông báo",
+    "eventsHelp": "Mã sự kiện kênh sẽ gửi, ví dụ pay.PayrollApprovalDue.",
+    "window": "Khung giờ gửi",
+    "windowStart": "Từ",
+    "windowEnd": "Đến",
+    "timeInvalid": "Nhập giờ dạng HH:mm.",
+    "edit": "Thiết lập",
+    "editTitle": "Thiết lập {channel}",
+    "enabled": "Bật kênh",
+    "brandname": "Brandname",
+    "oaId": "Mã Zalo OA",
+    "brandnameRegistered": "Brandname đã đăng ký với nhà mạng",
+    "smsHelp": "Chỉ tin giao dịch; số điện thoại của nhân viên được lấy lúc gửi và không lưu lại.",
+    "pushHelp": "Dịch vụ push đặt ở nước ngoài: thông báo đẩy chỉ có câu \"Bạn có thông báo mới\" và đường dẫn, không có nội dung.",
+    "purpose": "Mục đích",
+    "event": "Sự kiện",
+    "recipient": "Người nhận",
+    "reason": "Lý do / lỗi",
+    "waitingWindow": "Chờ khung giờ gửi ({at})",
+    "channels": {
+      "SMS": "SMS brandname",
+      "ZALO_ZNS": "Zalo ZNS",
+      "PUSH": "Thông báo đẩy"
+    },
+    "status": {
+      "QUEUED": "Đang chờ",
+      "SENT": "Đã gửi",
+      "DELIVERED": "Đã nhận",
+      "FAILED": "Thất bại",
+      "SUPPRESSED": "Không gửi"
+    },
+    "purposes": {
+      "NOTIFICATION": "Thông báo",
+      "OTP": "Mã OTP",
+      "TRANSACTIONAL": "Giao dịch"
+    },
+    "reasons": {
+      "channel-disabled": "Kênh tắt cho sự kiện này",
+      "not-transactional": "Không phải thông báo giao dịch",
+      "promotional-content": "Nội dung mang tính quảng cáo",
+      "opted-out": "Người dùng đã từ chối nhận",
+      "no-mobile-number": "Chưa có số di động",
+      "no-push-device": "Chưa đăng ký thiết bị"
+    }
+  },
+  "preferences": {
+    "title": "Kênh nhận thông báo của tôi",
+    "subTitle": "Chọn nơi nhận các thông báo không bắt buộc",
+    "optOutTitle": "Thông báo không bắt buộc",
+    "mandatoryHelp": "Thông báo bảo mật, phiếu lương và các thông báo bắt buộc khác luôn được gửi.",
+    "category": "Loại thông báo",
+    "categories": {
+      "REMINDER": "Nhắc việc",
+      "WORKFLOW": "Phê duyệt và công việc"
+    },
+    "save": "Lưu",
+    "devicesTitle": "Thiết bị nhận thông báo đẩy",
+    "platform": "Nền tảng",
+    "lastSeen": "Lần cuối",
+    "remove": "Gỡ",
+    "removeConfirm": "Ngừng nhận thông báo đẩy trên thiết bị này?"
   }
 }

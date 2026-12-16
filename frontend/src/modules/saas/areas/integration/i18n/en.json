@@ -100,7 +100,22 @@
     "unknown-config-field": "One of the settings is not known to this connector.",
     "unknown-connector": "Unknown connector.",
     "unknown-credential-field": "One of the credentials is not known to this connector.",
-    "unknown-operation": "Unknown operation."
+    "unknown-operation": "Unknown operation.",
+    "transfer-assessment-required": "The connector sends data outside Vietnam: record the cross-border transfer assessment first.",
+    "transfer-assessment-not-applicable": "This connector keeps the data in Vietnam: no transfer assessment is needed.",
+    "reference-required": "The reference of the assessment is required (at most 200 characters).",
+    "invalid-channel": "Unknown channel.",
+    "unknown-provider": "Unknown provider for this channel.",
+    "provider-outside-vn": "SMS and Zalo providers must be hosted in Vietnam.",
+    "sender-not-registered": "SMS needs a brandname declared as registered.",
+    "sender-required": "Zalo ZNS needs the OA id.",
+    "credentials-incomplete": "Enter the provider credentials before switching the channel on.",
+    "invalid-window": "The sending window must start before it ends (HH:mm).",
+    "invalid-sender": "The sender name has at most 40 characters.",
+    "invalid-event-code": "One of the notification events is not valid.",
+    "invalid-category": "Unknown notification category.",
+    "invalid-platform": "Unknown device platform.",
+    "invalid-token": "A device token is required."
   },
   "webhookStatus": {
     "ACTIVE": "Active",
@@ -203,5 +218,78 @@
     "assessmentReference": "Reference of the assessment document",
     "assessmentHelp": "This connector sends data outside Vietnam. Record the transfer impact assessment approved for it; the connection can then be enabled and run.",
     "outsideVnHelp": "This connector is hosted outside Vietnam: the connection starts disabled and can be enabled only after the cross-border transfer assessment is recorded."
+  },
+  "messaging": {
+    "title": "Messaging channels",
+    "subTitle": "SMS brandname, Zalo ZNS and push notifications",
+    "tabChannels": "Channels",
+    "tabLog": "Delivery log",
+    "rulesHelp": "Only transactional HR notifications are sent (no advertising). SMS and Zalo wait for the sending window; one-time codes are exempt. Push carries a generic text only.",
+    "channel": "Channel",
+    "provider": "Provider",
+    "on": "On",
+    "off": "Off",
+    "sender": "Sender",
+    "events": "Notification events",
+    "eventsHelp": "Event codes carried by the channel, e.g. pay.PayrollApprovalDue.",
+    "window": "Sending window",
+    "windowStart": "From",
+    "windowEnd": "To",
+    "timeInvalid": "Enter a time as HH:mm.",
+    "edit": "Settings",
+    "editTitle": "Settings of {channel}",
+    "enabled": "Channel on",
+    "brandname": "Brandname",
+    "oaId": "Zalo OA id",
+    "brandnameRegistered": "The brandname is registered with the carriers",
+    "smsHelp": "Transactional messages only; the number of each employee is looked up at send time and never stored.",
+    "pushHelp": "Push services are hosted abroad: a push carries \"You have a new notification\" and the link only, never the content.",
+    "purpose": "Purpose",
+    "event": "Event",
+    "recipient": "Recipient",
+    "reason": "Reason / error",
+    "waitingWindow": "Waits for the sending window ({at})",
+    "channels": {
+      "SMS": "SMS brandname",
+      "ZALO_ZNS": "Zalo ZNS",
+      "PUSH": "Push"
+    },
+    "status": {
+      "QUEUED": "Queued",
+      "SENT": "Sent",
+      "DELIVERED": "Delivered",
+      "FAILED": "Failed",
+      "SUPPRESSED": "Not sent"
+    },
+    "purposes": {
+      "NOTIFICATION": "Notification",
+      "OTP": "One-time code",
+      "TRANSACTIONAL": "Transactional"
+    },
+    "reasons": {
+      "channel-disabled": "Channel off for this event",
+      "not-transactional": "Not a transactional notification",
+      "promotional-content": "Promotional wording",
+      "opted-out": "The user opted out",
+      "no-mobile-number": "No mobile number known",
+      "no-push-device": "No registered device"
+    }
+  },
+  "preferences": {
+    "title": "My notification channels",
+    "subTitle": "Choose where you receive optional notifications",
+    "optOutTitle": "Optional notifications",
+    "mandatoryHelp": "Security, payslip and other mandatory notifications are always delivered.",
+    "category": "Notification type",
+    "categories": {
+      "REMINDER": "Reminders",
+      "WORKFLOW": "Approvals and tasks"
+    },
+    "save": "Save",
+    "devicesTitle": "Devices receiving push notifications",
+    "platform": "Platform",
+    "lastSeen": "Last seen",
+    "remove": "Remove",
+    "removeConfirm": "Stop push notifications on this device?"
   }
 }

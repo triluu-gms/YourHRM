@@ -45,7 +45,9 @@
         "group": "Tích hợp & API",
         "apiClients": "API client",
         "webhooks": "Webhook",
-        "integrations": "Trung tâm tích hợp"
+        "integrations": "Trung tâm tích hợp",
+        "messaging": "Kênh nhắn tin",
+        "myMessaging": "Kênh nhận thông báo của tôi"
       }
     }
   }

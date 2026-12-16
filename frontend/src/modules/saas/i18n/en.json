@@ -45,7 +45,9 @@
         "group": "Integrations & API",
         "apiClients": "API clients",
         "webhooks": "Webhooks",
-        "integrations": "Integration hub"
+        "integrations": "Integration hub",
+        "messaging": "Messaging channels",
+        "myMessaging": "My notification channels"
       }
     }
   }
