@@ -254,10 +254,14 @@ class ReportExportIT extends IntegrationTest {
         assertThat(schedules.runOnce()).isFalse();
         assertThat(ADMIN.queryForObject("select active from saas.report_schedule where id = ?::uuid", Boolean.class,
                 deactivated)).isFalse();
+        mvc.perform(get("/api/v1/saas/report-schedules").with(as(w.scoped()))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].lastStatus").value("PAUSED_OWNER_INELIGIBLE"))
+                .andExpect(jsonPath("$[0].pausedReason").value("user-DEACTIVATED"))
+                .andExpect(jsonPath("$[0].pausedAt").isNotEmpty());
         // the owner resumes it by hand: the pause is cleared
         postJson(w.scoped(), "/api/v1/saas/report-schedules/" + deactivated + "/active", "{\"active\":true}")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(true))
-                .andExpect(jsonPath("$.pausedReason").doesNotExist());
+                .andExpect(jsonPath("$.pausedReason").isEmpty()).andExpect(jsonPath("$.lastStatus").isEmpty());
 
         // the owner lost the permission to export the report: paused with the report's refusal
         String lost = schedule(w.admin(), "Toàn công ty");
@@ -303,5 +307,59 @@ class ReportExportIT extends IntegrationTest {
         assertThat(bodies).isNotEmpty().allSatisfy(b -> assertThat(
                 java.util.regex.Pattern.compile("\\{\\{(\\w+)}}").matcher(b).results().map(m -> m.group(1)).toList())
                 .isSubsetOf("report", "period", "expiresAt", "deepLink"));
+    }
+
+    @Autowired
+    List<vn.yourhrm.shared.common.bus.BusConsumer> consumers;
+
+    static vn.yourhrm.shared.common.bus.BusEvent runEvent(UUID tenant, UUID le, String runType, String status) {
+        UUID runId = vn.yourhrm.shared.common.id.Ids.newId();
+        String payload = """
+                {"runId":"%s","runNo":"PR-1","legalEntityId":"%s","runType":"%s","status":"%s","periodMonth":"2026-11-01"}"""
+                .formatted(runId, le, runType, status);
+        return new vn.yourhrm.shared.common.bus.BusEvent(vn.yourhrm.shared.common.id.Ids.newId(),
+                "pay.PayrollRunStatusChanged", 1, "pay", tenant, le, "payroll_run", runId, java.time.Instant.now(),
+                LocalDate.of(2026, 11, 1), null, false, false, payload);
+    }
+
+    @Test
+    void aScheduleOnPayrollCloseRunsWhenItsLegalEntitysRunIsApprovedOnlyOnce() throws Exception {
+        World w = world("rx-close");
+        UUID le2 = ADMIN.queryForObject("select id from core.legal_entity where tenant_id = ? and code = 'LE2'",
+                UUID.class, w.tenant());
+        postJson(w.admin(), "/api/v1/saas/report-schedules", """
+                {"name":"x","reportCode":"hr.employee_roster","frequency":"ON_PAYROLL_CLOSE"}""")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("legal-entity-required"));
+        String forA = id(postJson(w.admin(), "/api/v1/saas/report-schedules", """
+                {"name":"Sau chốt lương A","reportCode":"hr.employee_roster","frequency":"ON_PAYROLL_CLOSE",
+                 "legalEntityId":"%s"}""".formatted(w.le())).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.frequency").value("ON_PAYROLL_CLOSE"))
+                .andExpect(jsonPath("$.legalEntityId").value(w.le().toString()))
+                .andExpect(jsonPath("$.nextRunAt").doesNotExist()));
+        String forB = id(postJson(w.admin(), "/api/v1/saas/report-schedules", """
+                {"name":"Sau chốt lương B","reportCode":"hr.employee_roster","frequency":"ON_PAYROLL_CLOSE",
+                 "legalEntityId":"%s"}""".formatted(le2)).andExpect(status().isCreated()));
+        // the timed runner never picks an event-driven schedule
+        assertThat(schedules.runOnce()).isFalse();
+
+        var consumer = consumers.stream().filter(c -> c.name().equals("saas.ReportScheduleOnPayrollClose"))
+                .findFirst().orElseThrow();
+        var ctx = new vn.yourhrm.shared.common.tenancy.TenantContext(w.tenant(), null, null, "t", "vi-VN");
+        var approvedA = runEvent(w.tenant(), w.le(), "REGULAR", "APPROVED");
+        vn.yourhrm.shared.common.tenancy.TenantContext.callWith(ctx, () -> {
+            consumer.handle(runEvent(w.tenant(), w.le(), "REGULAR", "SUBMITTED"));
+            consumer.handle(runEvent(w.tenant(), w.le(), "COMPARISON", "APPROVED"));
+            consumer.handle(approvedA);
+            consumer.handle(approvedA);   // redelivered: deduped by the inbox
+            return null;
+        });
+        assertThat(ADMIN.queryForList("select schedule_id::text from saas.report_export where tenant_id = ?"
+                + " and schedule_id is not null", String.class, w.tenant())).containsExactly(forA);
+        assertThat(ADMIN.queryForObject("select last_status from saas.report_schedule where id = ?::uuid",
+                String.class, forB)).isNull();
+        assertThat(exports.drain()).isGreaterThanOrEqualTo(1);
+        mvc.perform(get("/api/v1/saas/report-schedules").with(as(w.admin()))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == '" + forA + "')].lastStatus").value("READY"));
     }
 }

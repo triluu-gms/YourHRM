@@ -240,7 +240,8 @@ export interface BackgroundDownload {
   fileExpiresAt?: ISOInstant | null;
 }
 
-export type ScheduleFrequency = 'DAILY' | 'WEEKLY' | 'MONTHLY';
+/** ON_PAYROLL_CLOSE: when payroll of `legalEntityId` is closed (D-dev2-16), no time slot. */
+export type ScheduleFrequency = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'ON_PAYROLL_CLOSE';
 export type ScheduleChannel = 'IN_APP' | 'EMAIL';
 
 /** `ReportExportController.ScheduleView` (BR-SAAS-048); `runTime` is `HH:mm[:ss]`, Vietnam time. */
@@ -267,6 +268,7 @@ export interface ReportSchedule {
   pausedAt?: ISOInstant | null;
   /** `user-<status>` or the report's refusal code. */
   pausedReason?: string | null;
+  legalEntityId?: UUID | null;
 }
 
 /** `ReportScheduleService.ScheduleRequest`. */
@@ -283,6 +285,7 @@ export interface ScheduleRequest {
   runTime: string;
   channel: ScheduleChannel;
   active?: boolean;
+  legalEntityId?: UUID | null;
 }
 
 // ------------------------------------------------------------------------------------------------ calls

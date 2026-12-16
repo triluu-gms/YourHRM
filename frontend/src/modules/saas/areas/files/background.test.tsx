@@ -129,6 +129,35 @@ describe('ReportPage background export and schedule', () => {
     );
   });
 
+  it('schedules the report on payroll close of a legal entity', async () => {
+    let created: Record<string, unknown> | undefined;
+    server.use(
+      asMe(...Object.values(P)),
+      http.get(`${API}/saas/reports/hr.employee_roster`, () => HttpResponse.json(form)),
+      http.get(`${API}/core/legal-entities`, () =>
+        HttpResponse.json([{ id: '018f0000-0000-7000-8000-0000000000e1', code: 'LE1', current: { shortName: 'Công ty A' } }]),
+      ),
+      http.post(`${API}/saas/report-schedules`, async ({ request }) => {
+        created = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(schedule({ frequency: 'ON_PAYROLL_CLOSE' }), { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage(<ReportPage code="hr.employee_roster" />);
+    await user.click(await screen.findByRole('button', { name: /Schedule/ }));
+    const drawer = await screen.findByRole('dialog');
+    await user.click(within(drawer).getByRole('combobox', { name: 'Frequency' }));
+    await user.click(await screen.findByTitle('When payroll is closed'));
+    expect(within(drawer).queryByLabelText('Time')).not.toBeInTheDocument();
+    expect(within(drawer).getByText('Runs when a regular payroll run of this legal entity is approved')).toBeInTheDocument();
+    await user.click(within(drawer).getByRole('combobox', { name: 'Legal entity' }));
+    await user.click(await screen.findByTitle('Công ty A'));
+    await user.click(within(drawer).getByRole('button', { name: /Save schedule/ }));
+    await waitFor(() =>
+      expect(created).toMatchObject({ frequency: 'ON_PAYROLL_CLOSE', legalEntityId: '018f0000-0000-7000-8000-0000000000e1', dayOfWeek: null, dayOfMonth: null }),
+    );
+  });
+
   it('hides scheduling without saas.report_schedule.update', async () => {
     server.use(asMe(P.REPORT_VIEW, P.REPORT_EXPORT), http.get(`${API}/saas/reports/hr.employee_roster`, () => HttpResponse.json(form)));
     renderPage(<ReportPage code="hr.employee_roster" />);

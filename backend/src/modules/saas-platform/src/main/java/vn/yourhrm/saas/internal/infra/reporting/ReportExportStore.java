@@ -39,12 +39,13 @@ public class ReportExportStore {
     public record ScheduleRow(UUID id, UUID tenantId, String name, String reportCode, String parameters,
             List<String> columns, String format, String lang, String frequency, Integer dayOfWeek, Integer dayOfMonth,
             LocalTime runTime, String channel, UUID ownerUser, boolean active, Instant nextRunAt, Instant lastRunAt,
-            UUID lastExportId, String lastStatus, Instant createdAt, Instant pausedAt, String pausedReason) {
+            UUID lastExportId, String lastStatus, Instant createdAt, Instant pausedAt, String pausedReason,
+            UUID legalEntityId) {
     }
 
     public record ScheduleData(String name, String reportCode, String parameters, List<String> columns,
             String format, String lang, String frequency, Integer dayOfWeek, Integer dayOfMonth, LocalTime runTime,
-            String channel, boolean active, Instant nextRunAt) {
+            String channel, boolean active, Instant nextRunAt, UUID legalEntityId) {
     }
 
     static final String EXPORT_COLS = """
@@ -56,7 +57,7 @@ public class ReportExportStore {
     static final String SCHEDULE_COLS = """
             id, tenant_id, name, report_code, parameters::text, columns, format, lang, frequency, day_of_week,
             day_of_month, run_time, channel, owner_user, active, next_run_at, last_run_at, last_export_id,
-            last_status, created_at, paused_at, paused_reason
+            last_status, created_at, paused_at, paused_reason, legal_entity_id
             """;
 
     private final SaasDb db;
@@ -173,9 +174,9 @@ public class ReportExportStore {
         return db.jdbc().sql("""
                         insert into saas.report_schedule (tenant_id, name, report_code, parameters, columns, format,
                                lang, frequency, day_of_week, day_of_month, run_time, channel, owner_user, active,
-                               next_run_at, created_by, updated_by)
+                               next_run_at, legal_entity_id, created_by, updated_by)
                         values (:t, :name, :code, cast(:params as jsonb), cast(:cols as text[]), :format, :lang,
-                                :freq, :dow, :dom, :time, :channel, :owner, :active, :next, :owner, :owner)
+                                :freq, :dow, :dom, :time, :channel, :owner, :active, :next, :le, :owner, :owner)
                         returning id""")
                 .params(scheduleParams(d)).param("t", tenant()).param("owner", owner)
                 .query(UUID.class).single();
@@ -187,6 +188,7 @@ public class ReportExportStore {
                                parameters = cast(:params as jsonb), columns = cast(:cols as text[]), format = :format,
                                lang = :lang, frequency = :freq, day_of_week = :dow, day_of_month = :dom,
                                run_time = :time, channel = :channel, active = :active, next_run_at = :next,
+                               legal_entity_id = :le,
                                paused_at = case when :active then null else paused_at end,
                                paused_reason = case when :active then null else paused_reason end,
                                last_status = case when :active and last_status = 'PAUSED_OWNER_INELIGIBLE' then null
@@ -251,6 +253,42 @@ public class ReportExportStore {
                 .param("r", reason).param("t", tenantId).param("id", scheduleId).update() > 0;
     }
 
+    /** D-dev2-16: the bound tenant's active schedules triggered by the payroll close of {@code legalEntityId}. */
+    public List<ScheduleRow> payrollCloseSchedules(UUID legalEntityId) {
+        return db.jdbc().sql("select " + SCHEDULE_COLS + """
+                         from saas.report_schedule
+                        where tenant_id = :t and frequency = 'ON_PAYROLL_CLOSE' and active and legal_entity_id = :le
+                        order by created_at""")
+                .param("t", tenant()).param("le", legalEntityId).query(ReportExportStore::scheduleRow).list();
+    }
+
+    /** Queues an event-driven schedule's export as its owner, in the bound tenant's transaction (saas pool). */
+    public UUID queueTriggered(ScheduleRow s) {
+        UUID id = db.jdbc().sql("""
+                        insert into saas.report_export (tenant_id, report_code, kind, parameters, columns, format,
+                               lang, requested_by, schedule_id)
+                        values (:t, :code, 'REPORT', cast(:params as jsonb), cast(:cols as text[]), :format, :lang,
+                                :by, :schedule)
+                        returning id""")
+                .param("t", tenant()).param("code", s.reportCode()).param("params", s.parameters())
+                .param("cols", textArray(s.columns())).param("format", s.format()).param("lang", s.lang())
+                .param("by", s.ownerUser()).param("schedule", s.id()).query(UUID.class).single();
+        db.jdbc().sql("""
+                        update saas.report_schedule set last_run_at = now(), last_export_id = :e, last_status = 'QUEUED'
+                         where tenant_id = :t and id = :id""")
+                .param("e", id).param("t", tenant()).param("id", s.id()).update();
+        return id;
+    }
+
+    /** {@link #pauseOwnerIneligible} in the bound tenant's transaction (saas pool). */
+    public boolean pauseOwnerIneligibleHere(UUID scheduleId, String reason) {
+        return db.jdbc().sql("""
+                        update saas.report_schedule set active = false, next_run_at = null, paused_at = now(),
+                               paused_reason = :r, last_status = 'PAUSED_OWNER_INELIGIBLE', version = version + 1
+                         where tenant_id = :t and id = :id and active""")
+                .param("r", reason).param("t", tenant()).param("id", scheduleId).update() > 0;
+    }
+
     /** The outcome of a scheduled export on its schedule. */
     public void scheduleOutcome(UUID tenantId, UUID scheduleId, UUID exportId, String status) {
         platform.jdbc().sql("""
@@ -276,6 +314,7 @@ public class ReportExportStore {
         p.put("channel", d.channel());
         p.put("active", d.active());
         p.put("next", d.nextRunAt() == null ? null : Timestamp.from(d.nextRunAt()));
+        p.put("le", d.legalEntityId());
         return p;
     }
 
@@ -325,6 +364,7 @@ public class ReportExportStore {
                 rs.getString(4), rs.getString(5), strings(rs.getArray(6)), rs.getString(7), rs.getString(8),
                 rs.getString(9), integer(rs, 10), integer(rs, 11), time == null ? null : time.toLocalTime(),
                 rs.getString(13), rs.getObject(14, UUID.class), rs.getBoolean(15), instant(rs, 16), instant(rs, 17),
-                rs.getObject(18, UUID.class), rs.getString(19), instant(rs, 20), instant(rs, 21), rs.getString(22));
+                rs.getObject(18, UUID.class), rs.getString(19), instant(rs, 20), instant(rs, 21), rs.getString(22),
+                rs.getObject(23, UUID.class));
     }
 }

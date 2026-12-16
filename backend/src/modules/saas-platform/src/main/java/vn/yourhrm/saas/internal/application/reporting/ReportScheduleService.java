@@ -52,7 +52,7 @@ public class ReportScheduleService implements LifecycleJobs.LifecycleTask {
     /** A schedule as the caller enters it ({@code runTime} HH:mm, Vietnam time). */
     public record ScheduleRequest(String name, String reportCode, Map<String, Object> parameters, List<String> columns,
             String format, String lang, String frequency, Integer dayOfWeek, Integer dayOfMonth, String runTime,
-            String channel, Boolean active) {
+            String channel, Boolean active, UUID legalEntityId) {
     }
 
     private final ReportService reports;
@@ -111,7 +111,7 @@ public class ReportScheduleService implements LifecycleJobs.LifecycleTask {
                     s.runTime(), Instant.now()) : null;
             store.updateSchedule(id, new ScheduleData(s.name(), s.reportCode(), s.parameters(), s.columns(),
                     s.format(), s.lang(), s.frequency(), s.dayOfWeek(), s.dayOfMonth(), s.runTime(), s.channel(),
-                    active, next), user);
+                    active, next, s.legalEntityId()), user);
             return store.schedule(id).orElseThrow();
         });
     }
@@ -148,7 +148,13 @@ public class ReportScheduleService implements LifecycleJobs.LifecycleTask {
         }
         String frequency = r.frequency() == null ? "" : r.frequency().strip().toUpperCase(java.util.Locale.ROOT);
         if (!ReportScheduleCalendar.FREQUENCIES.contains(frequency)) {
-            throw ApiException.unprocessable("invalid-frequency", "frequency is DAILY, WEEKLY or MONTHLY");
+            throw ApiException.unprocessable("invalid-frequency",
+                    "frequency is DAILY, WEEKLY, MONTHLY or ON_PAYROLL_CLOSE");
+        }
+        UUID legalEntity = ReportScheduleCalendar.ON_PAYROLL_CLOSE.equals(frequency) ? r.legalEntityId() : null;
+        if (ReportScheduleCalendar.ON_PAYROLL_CLOSE.equals(frequency) && legalEntity == null) {
+            throw ApiException.unprocessable("legal-entity-required",
+                    "A schedule on payroll close names the legal entity whose payroll triggers it");
         }
         Integer dow = "WEEKLY".equals(frequency) ? r.dayOfWeek() : null;
         Integer dom = "MONTHLY".equals(frequency) ? r.dayOfMonth() : null;
@@ -175,7 +181,7 @@ public class ReportScheduleService implements LifecycleJobs.LifecycleTask {
         boolean active = r.active() == null || r.active();
         Instant next = active ? ReportScheduleCalendar.next(frequency, dow, dom, time, Instant.now()) : null;
         return new ScheduleData(r.name().strip(), r.reportCode().strip(), exports.write(e.parameters()), e.columns(),
-                format, e.lang(), frequency, dow, dom, time, channel, active, next);
+                format, e.lang(), frequency, dow, dom, time, channel, active, next, legalEntity);
     }
 
     // ============================================================================================ runner
@@ -223,6 +229,45 @@ public class ReportScheduleService implements LifecycleJobs.LifecycleTask {
             }
         });
         return done.isPresent();
+    }
+
+    /**
+     * D-dev2-16: the payroll of {@code legalEntityId} was closed: queues the export of every active ON_PAYROLL_CLOSE
+     * schedule of that legal entity in the bound tenant (as its owner, after the owner check; an ineligible owner's
+     * schedule is paused instead). Runs in the caller's saas transaction (the consumer's inbox transaction), so a
+     * redelivered event queues nothing twice. Returns how many schedules were handled.
+     */
+    public int runOnPayrollClose(UUID legalEntityId, UUID runId) {
+        List<Outcome> outcomes = new java.util.ArrayList<>();
+        for (ScheduleRow s : store.payrollCloseSchedules(legalEntityId)) {
+            String refusal = ownerRefusal(s);
+            if (refusal != null) {
+                store.pauseOwnerIneligibleHere(s.id(), refusal);
+                outcomes.add(new Outcome(s, null, refusal));
+            } else {
+                outcomes.add(new Outcome(s, store.queueTriggered(s), null));
+            }
+        }
+        Runnable after = () -> outcomes.forEach(o -> {
+            if (o.pausedFor() != null) {
+                paused(o.schedule(), o.pausedFor());
+            } else {
+                log.info("Report schedule {} queued export {} on the payroll close of run {}", o.schedule().id(),
+                        o.exportId(), runId);
+            }
+        });
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            after.run();
+                        }
+                    });
+        } else {
+            after.run();
+        }
+        return outcomes.size();
     }
 
     /**

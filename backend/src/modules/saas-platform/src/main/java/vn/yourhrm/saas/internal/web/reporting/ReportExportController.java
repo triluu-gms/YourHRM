@@ -44,7 +44,7 @@ class ReportExportController {
     record ScheduleView(UUID id, String name, String reportCode, Map<String, Object> parameters, List<String> columns,
             String format, String lang, String frequency, Integer dayOfWeek, Integer dayOfMonth, LocalTime runTime,
             String channel, boolean active, Instant nextRunAt, Instant lastRunAt, UUID lastExportId,
-            String lastStatus, Instant createdAt) {
+            String lastStatus, Instant createdAt, Instant pausedAt, String pausedReason, UUID legalEntityId) {
     }
 
     record Active(boolean active) {
@@ -138,6 +138,7 @@ class ReportExportController {
     private ScheduleView view(ScheduleRow s) {
         return new ScheduleView(s.id(), s.name(), s.reportCode(), map(s.parameters()), s.columns(), s.format(),
                 s.lang(), s.frequency(), s.dayOfWeek(), s.dayOfMonth(), s.runTime(), s.channel(), s.active(),
-                s.nextRunAt(), s.lastRunAt(), s.lastExportId(), s.lastStatus(), s.createdAt());
+                s.nextRunAt(), s.lastRunAt(), s.lastExportId(), s.lastStatus(), s.createdAt(), s.pausedAt(),
+                s.pausedReason(), s.legalEntityId());
     }
 }

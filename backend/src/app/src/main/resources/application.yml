@@ -129,6 +129,9 @@ yhrm:
       enabled: ${YHRM_SAAS_ENTITLEMENTS_ENABLED:true}
       # How long a tenant's resolved capabilities are cached before they are re-read.
       ttl: 30s
+    # BR-SAAS-048 / D-dev2-16: run statuses that count as "payroll closed" for ON_PAYROLL_CLOSE schedules [BA-confirm].
+    reporting:
+      payroll-close-statuses: APPROVED
     # BR-SAAS-031: a tenant sandbox lives this many days, then it is terminated and purged [PO-confirm].
     sandbox:
       days: 30

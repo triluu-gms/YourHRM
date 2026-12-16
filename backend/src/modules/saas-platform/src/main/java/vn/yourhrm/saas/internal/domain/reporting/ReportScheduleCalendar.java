@@ -16,14 +16,25 @@ import java.util.Set;
 public final class ReportScheduleCalendar {
 
     public static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
-    public static final Set<String> FREQUENCIES = Set.of("DAILY", "WEEKLY", "MONTHLY");
+    /** Event-driven: run when payroll of the schedule's legal entity is closed (D-dev2-16); no time slot. */
+    public static final String ON_PAYROLL_CLOSE = "ON_PAYROLL_CLOSE";
+
+    public static final Set<String> FREQUENCIES = Set.of("DAILY", "WEEKLY", "MONTHLY", ON_PAYROLL_CLOSE);
+
+    /** True for the schedules with a time slot (DAILY / WEEKLY / MONTHLY). */
+    public static boolean timed(String frequency) {
+        return !ON_PAYROLL_CLOSE.equals(frequency);
+    }
 
     private ReportScheduleCalendar() {
     }
 
-    /** The first run strictly after {@code after}. */
+    /** The first run strictly after {@code after}; null for an event-driven schedule. */
     public static Instant next(String frequency, Integer dayOfWeek, Integer dayOfMonth, LocalTime runTime,
             Instant after) {
+        if (!timed(frequency)) {
+            return null;
+        }
         ZonedDateTime now = after.atZone(VIETNAM);
         LocalDate day = now.toLocalDate();
         for (int i = 0; i < 2; i++) {

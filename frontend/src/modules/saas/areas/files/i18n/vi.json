@@ -227,7 +227,8 @@
     "invalid-day-of-week": "Hãy chọn thứ trong tuần",
     "invalid-day-of-month": "Ngày trong tháng từ 1 đến 28",
     "invalid-run-time": "Giờ chạy có dạng HH:mm",
-    "invalid-channel": "Cách gửi là thông báo trong ứng dụng hoặc e-mail"
+    "invalid-channel": "Cách gửi là thông báo trong ứng dụng hoặc e-mail",
+    "legal-entity-required": "Chọn pháp nhân mà việc chốt lương sẽ chạy lịch"
   },
   "exports": {
     "title": "Bản xuất của tôi",
@@ -274,7 +275,8 @@
     "frequencyValue": {
       "DAILY": "Hằng ngày",
       "WEEKLY": "Hằng tuần",
-      "MONTHLY": "Hằng tháng"
+      "MONTHLY": "Hằng tháng",
+      "ON_PAYROLL_CLOSE": "Khi chốt lương"
     },
     "dayOfWeek": "Thứ trong tuần",
     "dayOfMonth": "Ngày trong tháng",
@@ -305,6 +307,9 @@
       "not-found": "Báo cáo không còn khả dụng với bạn",
       "export-not-permitted": "Bạn không còn được xuất báo cáo này",
       "other": "Bạn không còn được chạy báo cáo này"
-    }
+    },
+    "whenPayrollClose": "Khi chốt lương",
+    "legalEntity": "Pháp nhân",
+    "payrollCloseHint": "Chạy khi kỳ lương chính thức của pháp nhân này được duyệt"
   }
 }

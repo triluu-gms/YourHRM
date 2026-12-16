@@ -227,7 +227,8 @@
     "invalid-day-of-week": "Choose a day of the week",
     "invalid-day-of-month": "The day of the month is 1 to 28",
     "invalid-run-time": "The time is HH:mm",
-    "invalid-channel": "Delivery is in-app or e-mail"
+    "invalid-channel": "Delivery is in-app or e-mail",
+    "legal-entity-required": "Choose the legal entity whose payroll close runs the schedule"
   },
   "exports": {
     "title": "My exports",
@@ -274,7 +275,8 @@
     "frequencyValue": {
       "DAILY": "Daily",
       "WEEKLY": "Weekly",
-      "MONTHLY": "Monthly"
+      "MONTHLY": "Monthly",
+      "ON_PAYROLL_CLOSE": "When payroll is closed"
     },
     "dayOfWeek": "Day of the week",
     "dayOfMonth": "Day of the month",
@@ -305,6 +307,9 @@
       "not-found": "The report is no longer available to you",
       "export-not-permitted": "You may no longer export this report",
       "other": "You may no longer run this report"
-    }
+    },
+    "whenPayrollClose": "When payroll is closed",
+    "legalEntity": "Legal entity",
+    "payrollCloseHint": "Runs when a regular payroll run of this legal entity is approved"
   }
 }

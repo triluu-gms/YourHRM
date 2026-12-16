@@ -6,10 +6,10 @@ import { DataTable, FormDrawer, PageHeader, ProblemAlert, useFeedback } from '@/
 import { formatDateTime } from '@/shared/format';
 import type { ExportFormat, ExportLang, ParameterValues, ReportSchedule, ScheduleChannel, ScheduleFrequency, ScheduleRequest } from './api';
 import { BACKGROUND_COLOURS } from './BackgroundExportsPage';
-import { useCreateSchedule, useRunSchedule, useSchedules, useSetScheduleActive, useUpdateSchedule } from './queries';
+import { useCreateSchedule, useLegalEntities, useRunSchedule, useSchedules, useSetScheduleActive, useUpdateSchedule } from './queries';
 import { FILES_NS } from './i18n';
 
-const FREQUENCIES: ScheduleFrequency[] = ['DAILY', 'WEEKLY', 'MONTHLY'];
+const FREQUENCIES: ScheduleFrequency[] = ['DAILY', 'WEEKLY', 'MONTHLY', 'ON_PAYROLL_CLOSE'];
 const CHANNELS: ScheduleChannel[] = ['IN_APP', 'EMAIL'];
 /** D-dev2-14: the runner paused the schedule because its owner may no longer run the report. */
 const PAUSED = 'PAUSED_OWNER_INELIGIBLE';
@@ -31,6 +31,7 @@ export function useWhen() {
     const time = (s.runTime ?? '').slice(0, 5);
     if (s.frequency === 'WEEKLY') return t('schedules.whenWeekly', { day: t(`schedules.dow.${s.dayOfWeek ?? 1}`), time });
     if (s.frequency === 'MONTHLY') return t('schedules.whenMonthly', { day: s.dayOfMonth ?? 1, time });
+    if (s.frequency === 'ON_PAYROLL_CLOSE') return t('schedules.whenPayrollClose');
     return t('schedules.whenDaily', { time });
   };
 }
@@ -132,8 +133,9 @@ interface ScheduleFormValues {
   frequency: ScheduleFrequency;
   dayOfWeek?: number;
   dayOfMonth?: number;
-  runTime: dayjs.Dayjs;
+  runTime?: dayjs.Dayjs;
   channel: ScheduleChannel;
+  legalEntityId?: string;
 }
 
 /** New schedule (from a report screen, `seed`) or edit of an existing one (`schedule`). */
@@ -145,6 +147,8 @@ export function ScheduleDrawer({ seed, schedule, onClose }: { seed?: ScheduleSee
   const [form] = Form.useForm<ScheduleFormValues>();
   const frequency = Form.useWatch('frequency', form);
   const mutation = schedule ? update : create;
+  const legalEntities = useLegalEntities();
+  const payrollClose = frequency === 'ON_PAYROLL_CLOSE';
 
   const initial: Partial<ScheduleFormValues> = schedule
     ? {
@@ -154,6 +158,7 @@ export function ScheduleDrawer({ seed, schedule, onClose }: { seed?: ScheduleSee
         dayOfMonth: schedule.dayOfMonth ?? 1,
         runTime: dayjs(schedule.runTime.slice(0, 5), 'HH:mm'),
         channel: schedule.channel as ScheduleChannel,
+        legalEntityId: schedule.legalEntityId ?? undefined,
       }
     : { name: seed?.reportName ?? '', frequency: 'WEEKLY', dayOfWeek: 1, dayOfMonth: 1, runTime: dayjs('07:00', 'HH:mm'), channel: 'IN_APP' };
 
@@ -180,8 +185,9 @@ export function ScheduleDrawer({ seed, schedule, onClose }: { seed?: ScheduleSee
       frequency: v.frequency,
       dayOfWeek: v.frequency === 'WEEKLY' ? v.dayOfWeek : null,
       dayOfMonth: v.frequency === 'MONTHLY' ? v.dayOfMonth : null,
-      runTime: v.runTime.format('HH:mm'),
+      runTime: (v.runTime ?? (form.getFieldValue('runTime') as dayjs.Dayjs | undefined) ?? dayjs('06:00', 'HH:mm')).format('HH:mm'),
       channel: v.channel,
+      legalEntityId: v.frequency === 'ON_PAYROLL_CLOSE' ? v.legalEntityId : null,
     };
     try {
       if (schedule) await update.mutateAsync({ id: schedule.id, body });
@@ -220,9 +226,19 @@ export function ScheduleDrawer({ seed, schedule, onClose }: { seed?: ScheduleSee
             <InputNumber min={1} max={28} precision={0} />
           </Form.Item>
         ) : null}
-        <Form.Item name="runTime" label={t('schedules.runTime')} extra={t('schedules.runTimeHint')} rules={[{ required: true }]}>
-          <TimePicker format="HH:mm" minuteStep={5} needConfirm={false} />
-        </Form.Item>
+        {payrollClose ? (
+          <Form.Item name="legalEntityId" label={t('schedules.legalEntity')} extra={t('schedules.payrollCloseHint')} rules={[{ required: true, message: t('report.required') }]}>
+            <Select
+              aria-label={t('schedules.legalEntity')}
+              loading={legalEntities.isLoading}
+              options={(legalEntities.data ?? []).map((le) => ({ value: le.id, label: le.current?.shortName ?? le.current?.legalNameVi ?? le.code }))}
+            />
+          </Form.Item>
+        ) : (
+          <Form.Item name="runTime" label={t('schedules.runTime')} extra={t('schedules.runTimeHint')} rules={[{ required: true }]}>
+            <TimePicker format="HH:mm" minuteStep={5} needConfirm={false} />
+          </Form.Item>
+        )}
         <Form.Item name="channel" label={t('schedules.channel')} extra={t('schedules.channelHint')} rules={[{ required: true }]}>
           <Select aria-label={t('schedules.channel')} options={CHANNELS.map((c) => ({ value: c, label: t(`schedules.channelValue.${c}`) }))} />
         </Form.Item>
