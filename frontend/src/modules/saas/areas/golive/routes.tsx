@@ -12,6 +12,7 @@ import { NoticesPage } from './NoticesPage';
 import { FeatureTogglesPage } from './FeatureTogglesPage';
 import { MailSettingsPage } from './MailSettingsPage';
 import { ProvenancePage } from './ProvenancePage';
+import { OnboardingPage } from './OnboardingPage';
 import './i18n';
 
 /** Go-live (EP-SAAS-09) and tenant operations (EP-SAAS-01/10). Paths match `index.ts` (menu). */
@@ -105,7 +106,15 @@ export const provenanceRoute = createRoute({
   },
 });
 
+export const onboardingRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/saas/onboarding',
+  beforeLoad: requirePermission(P.GOLIVE_VIEW),
+  component: OnboardingPage,
+});
+
 export const goliveRouteList: AnyRoute[] = [
+  onboardingRoute,
   goLivePlansRoute,
   goLivePlanRoute,
   tenantSettingsRoute,

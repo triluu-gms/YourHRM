@@ -223,16 +223,31 @@
     "subTitle": "Mặc định mọi người dùng thấy; người dùng vẫn có thể chọn ngôn ngữ riêng",
     "defaultLocale": "Ngôn ngữ mặc định",
     "localeHint": "Mỗi người dùng có thể ghi đè trong hồ sơ của mình.",
-    "locale": { "vi-VN": "Tiếng Việt", "en-US": "English" },
+    "locale": {
+      "vi-VN": "Tiếng Việt",
+      "en-US": "English"
+    },
     "timeZone": "Múi giờ",
     "dateFormat": "Định dạng ngày",
     "numberFormat": "Định dạng số",
-    "number": { "DOT_COMMA": "1.234.567,89", "COMMA_DOT": "1,234,567.89", "SPACE_COMMA": "1 234 567,89" },
+    "number": {
+      "DOT_COMMA": "1.234.567,89",
+      "COMMA_DOT": "1,234,567.89",
+      "SPACE_COMMA": "1 234 567,89"
+    },
     "currency": "Tiền tệ",
     "fiscalYearStart": "Năm tài chính bắt đầu từ",
     "month": "Tháng {m}",
     "weekStart": "Tuần bắt đầu vào",
-    "weekday": { "1": "Thứ Hai", "2": "Thứ Ba", "3": "Thứ Tư", "4": "Thứ Năm", "5": "Thứ Sáu", "6": "Thứ Bảy", "7": "Chủ Nhật" },
+    "weekday": {
+      "1": "Thứ Hai",
+      "2": "Thứ Ba",
+      "3": "Thứ Tư",
+      "4": "Thứ Năm",
+      "5": "Thứ Sáu",
+      "6": "Thứ Bảy",
+      "7": "Chủ Nhật"
+    },
     "save": "Lưu thiết lập",
     "updatedAt": "Thay đổi lần cuối {at}",
     "defaults": "Mặc định của nền tảng (chưa thay đổi)"
@@ -358,8 +373,17 @@
     "set": "Gói / bộ ghi đè",
     "validity": "Hiệu lực"
   },
-  "planStatus": { "OPEN": "Đang mở", "LOCKED": "Đã khóa" },
-  "stepStatus": { "DONE": "Xong", "SKIPPED": "Không có dữ liệu", "NOT_REQUIRED": "Không bắt buộc", "IN_PROGRESS": "Đang làm", "NOT_STARTED": "Chưa bắt đầu" },
+  "planStatus": {
+    "OPEN": "Đang mở",
+    "LOCKED": "Đã khóa"
+  },
+  "stepStatus": {
+    "DONE": "Xong",
+    "SKIPPED": "Không có dữ liệu",
+    "NOT_REQUIRED": "Không bắt buộc",
+    "IN_PROGRESS": "Đang làm",
+    "NOT_STARTED": "Chưa bắt đầu"
+  },
   "jobStatus": {
     "NONE": "Chưa nạp",
     "UPLOADED": "Đã tải lên",
@@ -379,13 +403,42 @@
     "CALCULATED": "Đã tính",
     "CALCULATING": "Đang tính"
   },
-  "lineStatus": { "MATCHED": "Khớp", "EXPLAINED": "Đã giải trình", "UNEXPLAINED": "Chưa giải trình" },
-  "lineSource": { "CONTROL_SHEET": "Sheet kiểm soát", "CUSTOMER_TOTAL": "Tổng của khách hàng" },
-  "runStatus": { "PENDING": "Chờ ký", "SIGNED": "Đã ký", "SUPERSEDED": "Đã thay thế" },
-  "batchStatus": { "DRAFT": "Nháp", "SUBMITTED": "Chờ duyệt", "APPROVED": "Đã duyệt", "REJECTED": "Từ chối", "APPLIED": "Đã áp dụng" },
-  "rowStatus": { "MATCHED": "Khớp", "DIFFERENT": "Chênh lệch", "UNMAPPED": "Chưa ánh xạ" },
-  "role": { "HR": "HR/C&B", "FINANCE": "Tài chính" },
-  "ledger": { "YTD": "Lũy kế", "SI": "Lịch sử BHXH", "LEAVE": "Phép", "LOAN": "Khoản vay" },
+  "lineStatus": {
+    "MATCHED": "Khớp",
+    "EXPLAINED": "Đã giải trình",
+    "UNEXPLAINED": "Chưa giải trình"
+  },
+  "lineSource": {
+    "CONTROL_SHEET": "Sheet kiểm soát",
+    "CUSTOMER_TOTAL": "Tổng của khách hàng"
+  },
+  "runStatus": {
+    "PENDING": "Chờ ký",
+    "SIGNED": "Đã ký",
+    "SUPERSEDED": "Đã thay thế"
+  },
+  "batchStatus": {
+    "DRAFT": "Nháp",
+    "SUBMITTED": "Chờ duyệt",
+    "APPROVED": "Đã duyệt",
+    "REJECTED": "Từ chối",
+    "APPLIED": "Đã áp dụng"
+  },
+  "rowStatus": {
+    "MATCHED": "Khớp",
+    "DIFFERENT": "Chênh lệch",
+    "UNMAPPED": "Chưa ánh xạ"
+  },
+  "role": {
+    "HR": "HR/C&B",
+    "FINANCE": "Tài chính"
+  },
+  "ledger": {
+    "YTD": "Lũy kế",
+    "SI": "Lịch sử BHXH",
+    "LEAVE": "Phép",
+    "LOAN": "Khoản vay"
+  },
   "blocker": {
     "STEP_NOT_DONE": "Bước chưa nạp",
     "UNMAPPED_COLUMNS": "Cột chưa ánh xạ",
@@ -410,19 +463,89 @@
     "LOAN_REGISTER": "Sổ khoản vay",
     "OTHER": "Khác"
   },
-  "module": { "core": "Core", "people": "Nhân sự", "hr": "Nhân sự", "time-attendance": "Chấm công", "att": "Chấm công", "payroll": "Tính lương", "pay": "Tính lương", "saas": "Nền tảng" },
-  "jobState": { "READY": "Chờ chạy", "RUNNING": "Đang chạy", "DONE": "Xong", "FAILED": "Lỗi", "DEAD": "Ngừng thử", "PAUSED": "Tạm dừng", "CANCELLED": "Đã hủy" },
-  "jobType": { "mail_Send": "Gửi e-mail" },
-  "ring": { "PILOT": "thí điểm", "EARLY": "sớm", "GENERAL": "chung" },
-  "toggleReason": { "RING": "theo vòng phát hành", "DATE": "theo ngày đã thông báo", "OPT_IN": "đã tham gia sớm", "OFF": "chưa áp dụng", "KILLED": "nhà cung cấp tạm tắt (kill-switch)", "TENANT": "bật riêng cho công ty bạn", "TENANT_OFF": "tắt riêng cho công ty bạn", "USER_GROUP": "bật cho nhóm người dùng của bạn", "GLOBAL": "bật cho mọi tenant", "PLAN": "thuộc gói dịch vụ của bạn", "PERCENT": "đang triển khai dần" },
-  "noticeKind": { "RELEASE": "Phát hành", "MAINTENANCE": "Bảo trì" },
-  "noticeWarning": { "OUTSIDE_QUIET_HOURS": "Ngoài khung 22:00–05:00", "PAYROLL_PERIOD": "Trong giai đoạn tính lương (ngày 25–5)" },
-  "severity": { "S1": "S1 – Nghiêm trọng", "S2": "S2 – Cao", "S3": "S3 – Trung bình", "S4": "S4 – Thấp" },
-  "ticketModule": { "saas": "Nền tảng", "core": "Core", "hr": "Nhân sự", "att": "Chấm công", "pay": "Tính lương", "rec": "Tuyển dụng" },
-  "ticketStatus": { "OPEN": "Mở", "IN_PROGRESS": "Đang xử lý", "WAITING_CUSTOMER": "Chờ bạn phản hồi", "RESOLVED": "Đã giải quyết", "CLOSED": "Đã đóng" },
-  "actor": { "USER": "Bạn", "OPERATOR": "Hỗ trợ" },
-  "provSource": { "PACK": "Gói", "OVERRIDE": "Ghi đè", "NONE": "Không có giá trị" },
-  "overrideLevel": { "TENANT": "Tenant", "LEGAL_ENTITY": "Pháp nhân", "LOCATION": "Chi nhánh" },
+  "module": {
+    "core": "Core",
+    "people": "Nhân sự",
+    "hr": "Nhân sự",
+    "time-attendance": "Chấm công",
+    "att": "Chấm công",
+    "payroll": "Tính lương",
+    "pay": "Tính lương",
+    "saas": "Nền tảng"
+  },
+  "jobState": {
+    "READY": "Chờ chạy",
+    "RUNNING": "Đang chạy",
+    "DONE": "Xong",
+    "FAILED": "Lỗi",
+    "DEAD": "Ngừng thử",
+    "PAUSED": "Tạm dừng",
+    "CANCELLED": "Đã hủy"
+  },
+  "jobType": {
+    "mail_Send": "Gửi e-mail"
+  },
+  "ring": {
+    "PILOT": "thí điểm",
+    "EARLY": "sớm",
+    "GENERAL": "chung"
+  },
+  "toggleReason": {
+    "RING": "theo vòng phát hành",
+    "DATE": "theo ngày đã thông báo",
+    "OPT_IN": "đã tham gia sớm",
+    "OFF": "chưa áp dụng",
+    "KILLED": "nhà cung cấp tạm tắt (kill-switch)",
+    "TENANT": "bật riêng cho công ty bạn",
+    "TENANT_OFF": "tắt riêng cho công ty bạn",
+    "USER_GROUP": "bật cho nhóm người dùng của bạn",
+    "GLOBAL": "bật cho mọi tenant",
+    "PLAN": "thuộc gói dịch vụ của bạn",
+    "PERCENT": "đang triển khai dần"
+  },
+  "noticeKind": {
+    "RELEASE": "Phát hành",
+    "MAINTENANCE": "Bảo trì"
+  },
+  "noticeWarning": {
+    "OUTSIDE_QUIET_HOURS": "Ngoài khung 22:00–05:00",
+    "PAYROLL_PERIOD": "Trong giai đoạn tính lương (ngày 25–5)"
+  },
+  "severity": {
+    "S1": "S1 – Nghiêm trọng",
+    "S2": "S2 – Cao",
+    "S3": "S3 – Trung bình",
+    "S4": "S4 – Thấp"
+  },
+  "ticketModule": {
+    "saas": "Nền tảng",
+    "core": "Core",
+    "hr": "Nhân sự",
+    "att": "Chấm công",
+    "pay": "Tính lương",
+    "rec": "Tuyển dụng"
+  },
+  "ticketStatus": {
+    "OPEN": "Mở",
+    "IN_PROGRESS": "Đang xử lý",
+    "WAITING_CUSTOMER": "Chờ bạn phản hồi",
+    "RESOLVED": "Đã giải quyết",
+    "CLOSED": "Đã đóng"
+  },
+  "actor": {
+    "USER": "Bạn",
+    "OPERATOR": "Hỗ trợ"
+  },
+  "provSource": {
+    "PACK": "Gói",
+    "OVERRIDE": "Ghi đè",
+    "NONE": "Không có giá trị"
+  },
+  "overrideLevel": {
+    "TENANT": "Tenant",
+    "LEGAL_ENTITY": "Pháp nhân",
+    "LOCATION": "Chi nhánh"
+  },
   "errors": {
     "plan-exists": "Pháp nhân này đã có kế hoạch go-live.",
     "plan-fields-required": "Cần chọn pháp nhân và tháng go-live.",
@@ -463,5 +586,64 @@
     "invalid-time-zone": "Múi giờ không hợp lệ.",
     "invalid-settings": "Có thiết lập không hợp lệ.",
     "legal-entity-required": "Chi nhánh cần đi kèm pháp nhân."
+  },
+  "onboarding": {
+    "title": "Bắt đầu sử dụng",
+    "subtitle": "Thiết lập công ty theo từng bước; mỗi bước mở đúng màn hình thực hiện.",
+    "summary": "Đã xong {done}/{total} bước",
+    "next": "Tiếp theo: {step}",
+    "allDone": "Đã xong tất cả các bước",
+    "count": "Đã có {count} (cần: {needed})",
+    "noSignal": "Phân hệ này chưa báo trạng thái thiết lập về đây: hãy tự đánh dấu hoàn thành khi đã sẵn sàng.",
+    "setAt": "Cập nhật lúc {at}",
+    "open": "Mở",
+    "markDone": "Đánh dấu đã xong",
+    "skip": "Bỏ qua",
+    "reopen": "Mở lại",
+    "marked": "Đã đánh dấu bước hoàn thành",
+    "skipped": "Đã bỏ qua bước",
+    "reopened": "Đã mở lại bước",
+    "skipTitle": "Bỏ qua \"{step}\"",
+    "skipReason": "Lý do bỏ qua bước này?",
+    "status": {
+      "DONE": "Đã xong",
+      "MANUAL_DONE": "Đánh dấu đã xong",
+      "SKIPPED": "Bỏ qua",
+      "TODO": "Chưa làm"
+    },
+    "step": {
+      "COMPANY": {
+        "title": "Công ty & pháp nhân",
+        "hint": "MST, địa chỉ và thông tin pháp lý của từng pháp nhân."
+      },
+      "ORG_STRUCTURE": {
+        "title": "Cơ cấu tổ chức",
+        "hint": "Phòng ban, đơn vị và người quản lý."
+      },
+      "WORK_SCHEDULE": {
+        "title": "Lịch làm việc",
+        "hint": "Ca làm việc và mẫu lịch (Chấm công)."
+      },
+      "LEAVE_POLICY": {
+        "title": "Chính sách nghỉ phép",
+        "hint": "Loại nghỉ và quy tắc hưởng phép (Chấm công)."
+      },
+      "PAY_CALENDAR": {
+        "title": "Chu kỳ lương",
+        "hint": "Nhóm trả lương và kỳ lương (Tính lương)."
+      },
+      "EMPLOYEE_IMPORT": {
+        "title": "Import nhân viên",
+        "hint": "Hồ sơ nhân viên gốc từ mẫu import."
+      },
+      "USER_INVITES": {
+        "title": "Mời người dùng",
+        "hint": "Tài khoản cho nhân sự, quản lý; kích hoạt ESS cho nhân viên."
+      },
+      "GO_LIVE": {
+        "title": "Checklist go-live",
+        "hint": "Số dư đầu kỳ, đối chiếu và ký duyệt kế hoạch go-live."
+      }
+    }
   }
 }
