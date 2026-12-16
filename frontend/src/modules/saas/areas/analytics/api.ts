@@ -76,6 +76,7 @@ export interface Widget {
 export interface DashboardView {
   id: UUID;
   name: string;
+  audienceRoles: string[];
   audiencePermissions: string[];
   widgets: Widget[];
   mine: boolean;
@@ -87,6 +88,19 @@ export interface RenderedWidget {
   visualization?: Visualization | null;
   result?: Rendered | null;
   error?: string | null;
+}
+
+/** A Core role the dashboard can be shared with (D-dev4-16 (c)). */
+export interface RoleOption {
+  code: string;
+  nameVi: string;
+  nameEn: string;
+}
+export interface DashboardRequest {
+  name: string;
+  audienceRoles: string[];
+  audiencePermissions: string[];
+  widgets: Widget[];
 }
 
 export interface MonthMetrics {
@@ -112,8 +126,8 @@ export const analyticsApi = {
   deleteDesign: (id: UUID) => http.delete<void>(`/saas/analytics/designs/${id}`),
   runDesign: (id: UUID) => http.post<Rendered>(`/saas/analytics/designs/${id}/run`),
   dashboards: () => http.get<DashboardView[]>('/saas/analytics/dashboards'),
-  createDashboard: (body: { name: string; audiencePermissions: string[]; widgets: Widget[] }) =>
-    http.post<DashboardView>('/saas/analytics/dashboards', body),
+  createDashboard: (body: DashboardRequest) => http.post<DashboardView>('/saas/analytics/dashboards', body),
+  audienceRoles: () => http.get<RoleOption[]>('/saas/analytics/dashboards/audience-roles'),
   renderDashboard: (id: UUID) => http.get<RenderedWidget[]>(`/saas/analytics/dashboards/${id}/render`),
   hrMetrics: (from?: string, to?: string) => http.get<HrMetricsView>('/saas/analytics/hr-metrics', { params: { from, to } }),
 };

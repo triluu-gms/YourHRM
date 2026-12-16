@@ -25,6 +25,7 @@ import vn.yourhrm.saas.internal.application.analytics.AnalyticsService.Rendered;
 import vn.yourhrm.saas.internal.application.analytics.AnalyticsService.RenderedWidget;
 import vn.yourhrm.saas.internal.application.reporting.ReportService;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
+import vn.yourhrm.shared.auth.api.spi.TenantUserDirectory;
 
 /** Report designer (BR-SAAS-049), role dashboards (BR-SAAS-050) and HR analytics (BR-SAAS-051). */
 @RestController
@@ -97,6 +98,13 @@ class AnalyticsController {
     @RequiresPermission(SaasPermissions.DASHBOARD_VIEW)
     public List<DashboardView> dashboards() {
         return analytics.dashboards();
+    }
+
+    /** Roles a dashboard can be shared with (D-dev4-16 (c)). */
+    @GetMapping("/dashboards/audience-roles")
+    @RequiresPermission(SaasPermissions.DASHBOARD_UPDATE)
+    public List<TenantUserDirectory.RoleOption> audienceRoles() {
+        return analytics.audienceRoles();
     }
 
     @GetMapping("/dashboards/{id}/render")

@@ -23,14 +23,15 @@ public class AnalyticsStore {
     }
 
     public record Dashboard(UUID id, String name, List<String> audiencePermissions, String widgetsJson,
-            UUID ownerUserId, Instant createdAt, Instant updatedAt, int version) {
+            UUID ownerUserId, Instant createdAt, Instant updatedAt, int version, List<String> audienceRoles) {
     }
 
     private static final String DESIGN = """
             id, name, description, dataset_code, parameters::text, visualization, spec::text, visibility,
             owner_user_id, created_at, updated_at, version""";
     private static final String DASHBOARD = """
-            id, name, audience_permissions, widgets::text, owner_user_id, created_at, updated_at, version""";
+            id, name, audience_permissions, widgets::text, owner_user_id, created_at, updated_at, version,
+            audience_roles""";
 
     private final SaasDb saas;
 
@@ -76,20 +77,25 @@ public class AnalyticsStore {
                 .param("u", userId).query(AnalyticsStore::design).list();
     }
 
-    public UUID insertDashboard(UUID tenantId, String name, List<String> audience, String widgets, UUID owner) {
+    public UUID insertDashboard(UUID tenantId, String name, List<String> roles, List<String> audience,
+            String widgets, UUID owner) {
         return saas.jdbc().sql("""
-                        insert into saas.dashboard (tenant_id, name, audience_permissions, widgets, owner_user_id)
-                        values (:t, :n, cast(:a as text[]), cast(:w as jsonb), :o) returning id""")
-                .param("t", tenantId).param("n", name).param("a", textArray(audience)).param("w", widgets)
+                        insert into saas.dashboard (tenant_id, name, audience_roles, audience_permissions, widgets,
+                               owner_user_id)
+                        values (:t, :n, cast(:r as text[]), cast(:a as text[]), cast(:w as jsonb), :o) returning id""")
+                .param("t", tenantId).param("n", name).param("r", textArray(roles)).param("a", textArray(audience))
+                .param("w", widgets)
                 .param("o", owner).query(UUID.class).single();
     }
 
-    public void updateDashboard(UUID id, String name, List<String> audience, String widgets) {
+    public void updateDashboard(UUID id, String name, List<String> roles, List<String> audience, String widgets) {
         saas.jdbc().sql("""
-                        update saas.dashboard set name = :n, audience_permissions = cast(:a as text[]),
+                        update saas.dashboard set name = :n, audience_roles = cast(:r as text[]),
+                               audience_permissions = cast(:a as text[]),
                                widgets = cast(:w as jsonb), updated_at = now(), version = version + 1
                          where id = :id""")
-                .param("n", name).param("a", textArray(audience)).param("w", widgets).param("id", id).update();
+                .param("n", name).param("r", textArray(roles)).param("a", textArray(audience)).param("w", widgets)
+                .param("id", id).update();
     }
 
     public void deleteDashboard(UUID id) {
@@ -114,6 +120,7 @@ public class AnalyticsStore {
 
     static Dashboard dashboard(ResultSet rs, int n) throws SQLException {
         return new Dashboard(rs.getObject(1, UUID.class), rs.getString(2), strings(rs.getArray(3)), rs.getString(4),
-                rs.getObject(5, UUID.class), instant(rs.getTimestamp(6)), instant(rs.getTimestamp(7)), rs.getInt(8));
+                rs.getObject(5, UUID.class), instant(rs.getTimestamp(6)), instant(rs.getTimestamp(7)), rs.getInt(8),
+                strings(rs.getArray(9)));
     }
 }

@@ -12,9 +12,11 @@ import com.jayway.jsonpath.JsonPath;
 import java.sql.Date;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -25,6 +27,8 @@ import vn.yourhrm.support.PeopleFixtures;
 import vn.yourhrm.support.TestFixtures;
 import vn.yourhrm.support.TestFixtures.OrgUnit;
 import vn.yourhrm.support.TestFixtures.TestUser;
+import vn.yourhrm.shared.common.bus.BusConsumer;
+import vn.yourhrm.shared.common.bus.BusEvent;
 
 /**
  * Report designer (BR-SAAS-049), role dashboards (BR-SAAS-050) and HR analytics (BR-SAAS-051) on governed datasets
@@ -115,6 +119,67 @@ class AnalyticsIT extends IntegrationTest {
                 .andExpect(status().isNotFound());
         mvc.perform(delete("/api/v1/saas/analytics/designs/" + priv).with(as(w.designer())))
                 .andExpect(status().isNoContent());
+    }
+
+    @Autowired
+    List<BusConsumer> consumers;
+
+    /** Delivers a Core role event to {@code saas.AnalyticsRoles} as the bus would (the bus is off in tests). */
+    void roleEvent(UUID tenant, String type, String payload) throws Exception {
+        BusConsumer c = consumers.stream().filter(x -> x.name().equals("saas.AnalyticsRoles")).findFirst().orElseThrow();
+        c.handle(new BusEvent(UUID.randomUUID(), type, 1, "core", tenant, null, "core.user_account", null,
+                Instant.now(), null, null, false, false, payload));
+    }
+
+    @Test
+    void aDashboardSharedWithARoleIsSeenByItsHoldersOnly() throws Exception {
+        World w = world("an-roles");
+        String id = JsonPath.read(json(w.designer(), post("/api/v1/saas/analytics/designs"), BY_LE)
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        // the viewer may open dashboards (role A) and holds the audience role CEO_AN (role B), scoped to LE1
+        TestUser viewer = PPL.userWith(w.tenant(), "LEGAL_ENTITY", List.of(w.le1()), SaasPermissions.DASHBOARD_VIEW);
+        UUID ceo = FIX.role(w.tenant(), "CEO_AN", false, PeoplePermissions.EMPLOYEE_VIEW);
+        UUID assignment = FIX.assign(viewer, ceo, "LEGAL_ENTITY", List.of(w.le1()), true, TestFixtures.EPOCH, null);
+        TestUser outsider = PPL.userWith(w.tenant(), "TENANT", List.of(), SaasPermissions.DASHBOARD_VIEW,
+                PeoplePermissions.EMPLOYEE_VIEW);
+
+        mvc.perform(get("/api/v1/saas/analytics/dashboards/audience-roles").with(as(w.designer())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[*].code", org.hamcrest.Matchers.hasItem("CEO_AN")));
+        String dash = JsonPath.read(json(w.designer(), post("/api/v1/saas/analytics/dashboards"),
+                "{\"name\":\"CEO\",\"audienceRoles\":[\"CEO_AN\"],\"widgets\":[{\"designId\":\"" + id + "\"}]}")
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.audienceRoles[0]").value("CEO_AN"))
+                .andReturn().getResponse().getContentAsString(), "$.id");
+
+        mvc.perform(get("/api/v1/saas/analytics/dashboards").with(as(viewer)))
+                .andExpect(jsonPath("$[?(@.id == '" + dash + "')]").exists());
+        // the widget still runs with the viewer's own scope: legal entity 1 only
+        mvc.perform(get("/api/v1/saas/analytics/dashboards/" + dash + "/render").with(as(viewer)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].result.rows.length()").value(1))
+                .andExpect(jsonPath("$[0].result.rows[0][0]").value(w.le1().toString()));
+        mvc.perform(get("/api/v1/saas/analytics/dashboards").with(as(outsider)))
+                .andExpect(jsonPath("$[?(@.id == '" + dash + "')]").doesNotExist());
+        mvc.perform(get("/api/v1/saas/analytics/dashboards/" + dash + "/render").with(as(outsider)))
+                .andExpect(status().isNotFound());
+
+        // the role is revoked: Core publishes core.RoleAssignmentChanged, the cached role codes are dropped
+        ADMIN.update("delete from core.role_assignment where tenant_id = ? and id = ?", w.tenant(), assignment);
+        roleEvent(w.tenant(), "core.RoleAssignmentChanged", "{\"tenantId\":\"" + w.tenant() + "\",\"userAccountId\":\""
+                + viewer.userId() + "\",\"assignmentId\":\"" + assignment + "\",\"change\":\"REVOKED\"}");
+        mvc.perform(get("/api/v1/saas/analytics/dashboards").with(as(viewer)))
+                .andExpect(jsonPath("$[?(@.id == '" + dash + "')]").doesNotExist());
+        mvc.perform(get("/api/v1/saas/analytics/dashboards/" + dash + "/render").with(as(viewer)))
+                .andExpect(status().isNotFound());
+
+        // granted again: core.RoleChanged evicts the whole tenant
+        FIX.assign(viewer, ceo, "LEGAL_ENTITY", List.of(w.le1()), true, TestFixtures.EPOCH, null);
+        roleEvent(w.tenant(), "core.RoleChanged", "{\"tenantId\":\"" + w.tenant() + "\",\"roleId\":\"" + ceo + "\"}");
+        mvc.perform(get("/api/v1/saas/analytics/dashboards").with(as(viewer)))
+                .andExpect(jsonPath("$[?(@.id == '" + dash + "')]").exists());
+
+        // a role code is a code, not free text
+        json(w.designer(), post("/api/v1/saas/analytics/dashboards"), "{\"name\":\"x\",\"audienceRoles\":[\"a b;\"],"
+                + "\"widgets\":[{\"designId\":\"" + id + "\"}]}").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("invalid-audience"));
     }
 
     @Test

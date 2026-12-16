@@ -39,6 +39,7 @@ const design: DesignView = {
 const dashboard: DashboardView = {
   id: '018f0000-0000-7000-8000-00000000d001',
   name: 'HR board',
+  audienceRoles: ['HR_HEAD'],
   audiencePermissions: ['saas.analytics.view'],
   widgets: [{ designId: design.id }, { designId: '018f0000-0000-7000-8000-00000000a002' }],
   mine: true,
@@ -71,6 +72,9 @@ beforeEach(async () => {
     http.get(`${API}/saas/analytics/dashboards`, () => HttpResponse.json([dashboard])),
     http.get(`${API}/saas/analytics/dashboards/${dashboard.id}/render`, () => HttpResponse.json(widgets)),
     http.get(`${API}/saas/analytics/hr-metrics`, () => HttpResponse.json(metrics)),
+    http.get(`${API}/saas/analytics/dashboards/audience-roles`, () =>
+      HttpResponse.json([{ code: 'CEO', nameVi: 'Tổng giám đốc', nameEn: 'Chief executive' }, { code: 'HR_HEAD', nameVi: 'HR_HEAD', nameEn: 'HR_HEAD' }]),
+    ),
   );
   await changeLanguage('en');
 });
@@ -121,6 +125,32 @@ describe('AnalyticsPage', () => {
     expect(within(bars).getAllByRole('listitem')).toHaveLength(2);
     expect(within(bars).getByText('ACTIVE')).toBeInTheDocument();
     expect(screen.getByText('This widget cannot be shown (unknown-design).')).toBeInTheDocument();
+  });
+
+  it('shares a new dashboard with a Core role by default, permissions only when asked', async () => {
+    server.use(asMe(meSaas(P.DASHBOARD_VIEW, P.DASHBOARD_UPDATE, P.REPORT_DESIGN_CREATE)));
+    let sent: unknown = null;
+    server.use(
+      http.post(`${API}/saas/analytics/dashboards`, async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json(dashboard);
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage(<AnalyticsPage />);
+    expect(await screen.findByText('New dashboard')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Also shown to holders of these permissions')).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Dashboard name'), 'CEO board');
+    await user.click(screen.getByLabelText('Shown to these roles'));
+    await user.click(await screen.findByText('Chief executive (CEO)'));
+    await user.click(screen.getByLabelText('Designs'));
+    await user.click(await screen.findByText('Users by status', { selector: '.ant-select-item-option-content' }));
+    await user.click(screen.getByRole('button', { name: 'Save design' }));
+    await waitFor(() =>
+      expect(sent).toEqual({ name: 'CEO board', audienceRoles: ['CEO'], audiencePermissions: [], widgets: [{ designId: design.id }] }),
+    );
+    await user.click(screen.getByRole('switch', { name: /Also share by permission/ }));
+    expect(screen.getByLabelText('Also shown to holders of these permissions')).toBeInTheDocument();
   });
 
   it('lists monthly headcount, hires, leavers and turnover', async () => {

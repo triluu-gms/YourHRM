@@ -63,11 +63,16 @@ public class AnalyticsService {
     public record Widget(UUID designId, String title, Integer width) {
     }
 
-    public record DashboardRequest(String name, List<String> audiencePermissions, List<Widget> widgets) {
+    /**
+     * @param audienceRoles       Core role codes whose holders see the dashboard (D-dev4-16 (c), the default)
+     * @param audiencePermissions permission codes whose holders see it (groups that are not an assigned role)
+     */
+    public record DashboardRequest(String name, List<String> audienceRoles, List<String> audiencePermissions,
+            List<Widget> widgets) {
     }
 
-    public record DashboardView(UUID id, String name, List<String> audiencePermissions, List<Widget> widgets,
-            boolean mine, Instant updatedAt) {
+    public record DashboardView(UUID id, String name, List<String> audienceRoles, List<String> audiencePermissions,
+            List<Widget> widgets, boolean mine, Instant updatedAt) {
     }
 
     public record RenderedWidget(Widget widget, String designName, String visualization, Rendered result,
@@ -87,12 +92,13 @@ public class AnalyticsService {
     private final DatasetSource datasets;
     private final ReportService reports;
     private final AuthorizationService authz;
+    private final ViewerRoles roles;
     private final JsonMapper json;
     private final Cache<String, Rendered> cache;
     private final org.springframework.transaction.support.TransactionTemplate readTx;
 
     public AnalyticsService(AnalyticsStore store, DatasetSource datasets, ReportService reports,
-            AuthorizationService authz, JsonMapper json,
+            AuthorizationService authz, ViewerRoles roles, JsonMapper json,
             @org.springframework.beans.factory.annotation.Qualifier(vn.yourhrm.saas.internal.infra.SaasDb.TX)
             org.springframework.transaction.PlatformTransactionManager tm,
             @Value("${yhrm.saas.analytics.dashboard-cache:5m}") Duration cacheTtl) {
@@ -100,6 +106,7 @@ public class AnalyticsService {
         this.datasets = datasets;
         this.reports = reports;
         this.authz = authz;
+        this.roles = roles;
         this.json = json;
         this.cache = Caffeine.newBuilder().maximumSize(5_000).expireAfterWrite(cacheTtl).build();
         this.readTx = new org.springframework.transaction.support.TransactionTemplate(tm);
@@ -167,7 +174,7 @@ public class AnalyticsService {
 
     // ================================================================================================ dashboards
 
-    /** The dashboards of the viewer: own ones and those whose audience permissions the viewer holds. */
+    /** The dashboards of the viewer: own ones and those shown to a role or a permission the viewer holds. */
     @SaasTransactional(readOnly = true)
     public List<DashboardView> dashboards() {
         UUID me = me();
@@ -177,8 +184,8 @@ public class AnalyticsService {
     @SaasTransactional
     public DashboardView createDashboard(DashboardRequest r) {
         DashboardRequest c = check(r);
-        UUID id = store.insertDashboard(TenantContext.current().tenantId(), c.name(), c.audiencePermissions(),
-                json.writeValueAsString(c.widgets()), me());
+        UUID id = store.insertDashboard(TenantContext.current().tenantId(), c.name(), c.audienceRoles(),
+                c.audiencePermissions(), json.writeValueAsString(c.widgets()), me());
         return view(store.dashboard(id).orElseThrow(), me());
     }
 
@@ -186,7 +193,8 @@ public class AnalyticsService {
     public DashboardView updateDashboard(UUID id, DashboardRequest r) {
         ownDashboard(id);
         DashboardRequest c = check(r);
-        store.updateDashboard(id, c.name(), c.audiencePermissions(), json.writeValueAsString(c.widgets()));
+        store.updateDashboard(id, c.name(), c.audienceRoles(), c.audiencePermissions(),
+                json.writeValueAsString(c.widgets()));
         return view(store.dashboard(id).orElseThrow(), me());
     }
 
@@ -317,6 +325,14 @@ public class AnalyticsService {
                 throw ApiException.unprocessable("invalid-audience", "Unknown permission " + p);
             }
         }
+        List<String> roleCodes = r.audienceRoles() == null ? List.of() : r.audienceRoles().stream()
+                .filter(x -> x != null && !x.isBlank()).map(String::strip).distinct().toList();
+        for (String code : roleCodes) {
+            if (!code.matches("[A-Za-z0-9_.\\-]{1,64}")) {
+                throw ApiException.unprocessable("invalid-audience", "Unknown role " + code);
+            }
+        }
+        boolean shared = !audience.isEmpty() || !roleCodes.isEmpty();
         List<Widget> widgets = r.widgets() == null ? List.of() : r.widgets();
         if (widgets.size() > 12) {
             throw ApiException.unprocessable("too-many-widgets", "At most 12 widgets");
@@ -328,7 +344,7 @@ public class AnalyticsService {
             if (d == null || !d.ownerUserId().equals(me) && !"TENANT".equals(d.visibility())) {
                 throw ApiException.unprocessable("unknown-design", "Unknown design " + w.designId());
             }
-            if (!audience.isEmpty() && !"TENANT".equals(d.visibility())) {
+            if (shared && !"TENANT".equals(d.visibility())) {
                 throw ApiException.unprocessable("design-not-shared",
                         "A dashboard shown to others may only use designs shared with the company");
             }
@@ -336,11 +352,26 @@ public class AnalyticsService {
             clean.add(new Widget(w.designId(), w.title() == null || w.title().isBlank() ? null : w.title().strip(),
                     width));
         }
-        return new DashboardRequest(name(r.name()), audience, clean);
+        return new DashboardRequest(name(r.name()), roleCodes, audience, clean);
     }
 
+    /** Owner, or holder of one of the audience roles (today), or of one of the audience permissions. */
     private boolean visible(Dashboard d, UUID me) {
-        return d.ownerUserId().equals(me) || d.audiencePermissions().stream().anyMatch(authz::hasPermission);
+        if (d.ownerUserId().equals(me)) {
+            return true;
+        }
+        if (!d.audienceRoles().isEmpty()) {
+            Set<String> held = roles.of(TenantContext.current().tenantId(), me);
+            if (d.audienceRoles().stream().anyMatch(held::contains)) {
+                return true;
+            }
+        }
+        return d.audiencePermissions().stream().anyMatch(authz::hasPermission);
+    }
+
+    /** The roles the share picker offers (Core's catalogue, else the role codes held in the tenant today). */
+    public List<vn.yourhrm.shared.auth.api.spi.TenantUserDirectory.RoleOption> audienceRoles() {
+        return roles.catalogue(TenantContext.current().tenantId());
     }
 
     /** A short read-only saas transaction (no transaction is held while a dataset is read). */
@@ -383,8 +414,8 @@ public class AnalyticsService {
     }
 
     private DashboardView view(Dashboard d, UUID me) {
-        return new DashboardView(d.id(), d.name(), d.audiencePermissions(), json.readValue(d.widgetsJson(), WIDGETS),
-                d.ownerUserId().equals(me), d.updatedAt());
+        return new DashboardView(d.id(), d.name(), d.audienceRoles(), d.audiencePermissions(),
+                json.readValue(d.widgetsJson(), WIDGETS), d.ownerUserId().equals(me), d.updatedAt());
     }
 
     private Map<String, Object> parse(String text) {

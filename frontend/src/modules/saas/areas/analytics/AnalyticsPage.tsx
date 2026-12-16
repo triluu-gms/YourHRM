@@ -20,6 +20,7 @@ import {
   type Visualization,
 } from './api';
 import {
+  useAudienceRoles,
   useCreateDashboard,
   useCreateDesign,
   useDashboards,
@@ -351,25 +352,36 @@ function DashboardRender({ id }: { id: UUID }) {
   );
 }
 
-/** BR-SAAS-050: dashboards shown to holders of an audience permission (role proxy, D-dev4-16). */
+/** BR-SAAS-050: dashboards shown to the holders of Core roles (default) or of permissions (D-dev4-16 (c)). */
 function Dashboards({ canEdit, canDesign }: { canEdit: boolean; canDesign: boolean }) {
-  const { t } = useTranslation(ANALYTICS_NS);
+  const { t, i18n } = useTranslation(ANALYTICS_NS);
   const fb = useFeedback();
   const dashboards = useDashboards();
   const designs = useDesigns(canEdit && canDesign);
   const create = useCreateDashboard();
+  const roleOptions = useAudienceRoles(canEdit && canDesign);
   const [open, setOpen] = useState<UUID>();
   const [name, setName] = useState('');
+  const [roles, setRoles] = useState<string[]>([]);
+  const [byPermission, setByPermission] = useState(false);
   const [audience, setAudience] = useState<string[]>([]);
+  const permissions = byPermission ? audience : [];
+  const shared = roles.length > 0 || permissions.length > 0;
   const [widgets, setWidgets] = useState<UUID[]>([]);
   const designOptions = (designs.data ?? [])
-    .filter((d) => audience.length === 0 || d.visibility === 'TENANT')
+    .filter((d) => !shared || d.visibility === 'TENANT')
     .map((d) => ({ value: d.id, label: d.name }));
   const submit = async () => {
     try {
-      await create.mutateAsync({ name: name.trim(), audiencePermissions: audience, widgets: widgets.map((designId) => ({ designId })) });
+      await create.mutateAsync({
+        name: name.trim(),
+        audienceRoles: roles,
+        audiencePermissions: permissions,
+        widgets: widgets.map((designId) => ({ designId })),
+      });
       fb.created();
       setName('');
+      setRoles([]);
       setAudience([]);
       setWidgets([]);
     } catch (e) {
@@ -386,6 +398,7 @@ function Dashboards({ canEdit, canDesign }: { canEdit: boolean; canDesign: boole
         pagination={false}
         columns={[
           { title: t('dashboardName'), dataIndex: 'name' },
+          { title: t('audienceRoles'), render: (_, d) => (d.audienceRoles ?? []).join(', ') },
           { title: t('audience'), render: (_, d) => d.audiencePermissions.join(', ') },
           { title: t('widgets'), render: (_, d) => d.widgets.length },
           {
@@ -405,9 +418,31 @@ function Dashboards({ canEdit, canDesign }: { canEdit: boolean; canDesign: boole
             <Form.Item label={t('dashboardName')} htmlFor="dashboard-name">
               <Input id="dashboard-name" value={name} onChange={(e) => setName(e.target.value)} />
             </Form.Item>
-            <Form.Item label={t('audience')} htmlFor="dashboard-audience">
-              <Select id="dashboard-audience" mode="tags" value={audience} onChange={setAudience} tokenSeparators={[',', ' ']} />
+            <Form.Item label={t('audienceRoles')} htmlFor="dashboard-roles" extra={t('audienceRolesHelp')}>
+              <Select
+                id="dashboard-roles"
+                mode="multiple"
+                loading={roleOptions.isLoading}
+                value={roles}
+                onChange={setRoles}
+                optionFilterProp="label"
+                options={(roleOptions.data ?? []).map((r) => ({
+                  value: r.code,
+                  label: (i18n.language === 'vi' ? r.nameVi : r.nameEn) === r.code ? r.code : `${i18n.language === 'vi' ? r.nameVi : r.nameEn} (${r.code})`,
+                }))}
+              />
             </Form.Item>
+            <Form.Item>
+              <Space>
+                <Switch aria-label={t('byPermission')} checked={byPermission} onChange={setByPermission} />
+                <span>{t('byPermission')}</span>
+              </Space>
+            </Form.Item>
+            {byPermission && (
+              <Form.Item label={t('audience')} htmlFor="dashboard-audience">
+                <Select id="dashboard-audience" mode="tags" value={audience} onChange={setAudience} tokenSeparators={[',', ' ']} />
+              </Form.Item>
+            )}
             <Form.Item label={t('widgets')} htmlFor="dashboard-widgets">
               <Select id="dashboard-widgets" mode="multiple" maxCount={12} value={widgets} onChange={setWidgets} options={designOptions} />
             </Form.Item>
