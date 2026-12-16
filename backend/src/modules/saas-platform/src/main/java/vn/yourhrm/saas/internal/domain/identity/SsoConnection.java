@@ -205,6 +205,11 @@ public record SsoConnection(String alias, Preset preset, String displayName, Str
         }
     }
 
+    /** The base64 body of a PEM certificate (comparisons). */
+    public static String pemBodyOf(String pem) {
+        return pemBody(pem);
+    }
+
     static String pemBody(String pem) {
         return pem == null ? "" : pem.replaceAll("-----(BEGIN|END) CERTIFICATE-----", "").replaceAll("\\s", "");
     }

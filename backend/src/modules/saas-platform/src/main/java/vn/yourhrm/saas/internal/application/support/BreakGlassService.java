@@ -85,12 +85,15 @@ public class BreakGlassService {
     private final JsonMapper json;
     private final Duration notifyWithin;
     private final TransactionTemplate platformTx;
+    private final OperatorAlerts alerts;
+    private static final String CONSOLE_LINK = "/platform/support/break-glass/requests";
 
     public BreakGlassService(BreakGlassStore store, SupportGrantStore accessLog, CommercialStore tenants,
             PlatformAudit audit, PlatformOutbox outbox, ObjectProvider<TenantAuditTrail> tenantAudit,
             BusinessClock clock, JsonMapper json,
             @Value("${yhrm.saas.break-glass.notify-within:24h}") Duration notifyWithin,
-            @Qualifier(PlatformDb.TX) PlatformTransactionManager platformTxManager) {
+            @Qualifier(PlatformDb.TX) PlatformTransactionManager platformTxManager, OperatorAlerts alerts) {
+        this.alerts = alerts;
         this.store = store;
         this.accessLog = accessLog;
         this.tenants = tenants;
@@ -169,6 +172,8 @@ public class BreakGlassService {
                         + "post-review due by {}", id, approved.incidentRef(), reviewDue);
                 audit.record("support.BreakGlassSecurityReviewRequired", null, Map.of("break_glass_id", id.toString(),
                         "incident_ref", approved.incidentRef(), "review_due_at", reviewDue.toString()));
+                alerts.raise(new OperatorAlerts.Alert(OperatorAlerts.Type.BREAK_GLASS_REVIEW_REQUIRED, id,
+                        approved.incidentRef(), approved.tenantIds(), reviewDue, CONSOLE_LINK));
             }
             for (UUID tenant : approved.tenantIds()) {
                 store.insertAccess(tenant, approved, from, to, from.plus(notifyWithin));
@@ -306,6 +311,8 @@ public class BreakGlassService {
                         r.id(), r.incidentRef(), r.securityReviewDueAt());
                 audit.record("support.BreakGlassReviewOverdue", null, Map.of("break_glass_id", r.id().toString(),
                         "review_due_at", String.valueOf(r.securityReviewDueAt())));
+                alerts.raise(new OperatorAlerts.Alert(OperatorAlerts.Type.BREAK_GLASS_REVIEW_OVERDUE, r.id(),
+                        r.incidentRef(), r.tenantIds(), r.securityReviewDueAt(), CONSOLE_LINK));
                 n++;
             }
             for (AccessRow a : store.claimOverdueNotices(now, 100)) {
@@ -313,6 +320,8 @@ public class BreakGlassService {
                         a.tenantId(), a.notifyDueAt());
                 audit.record("support.BreakGlassNoticeOverdue", a.tenantId(), Map.of("break_glass_id",
                         a.requestId().toString(), "notify_due_at", String.valueOf(a.notifyDueAt())));
+                alerts.raise(new OperatorAlerts.Alert(OperatorAlerts.Type.BREAK_GLASS_NOTICE_OVERDUE, a.requestId(),
+                        null, java.util.List.of(a.tenantId()), a.notifyDueAt(), CONSOLE_LINK));
                 n++;
             }
             return n;

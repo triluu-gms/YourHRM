@@ -31,9 +31,11 @@ import vn.yourhrm.saas.internal.application.identity.IdentityAccessService.Polic
 import vn.yourhrm.saas.internal.application.identity.IdentityAccessService.TenantLogoutResult;
 import vn.yourhrm.saas.internal.application.identity.IdentitySyncService.Enforcement;
 import vn.yourhrm.saas.internal.application.identity.SecurityReportService;
+import vn.yourhrm.saas.internal.application.identity.SsoJitLinkService;
 import vn.yourhrm.saas.internal.application.identity.SsoService;
 import vn.yourhrm.saas.internal.application.identity.SecurityReportService.Report;
 import vn.yourhrm.saas.internal.domain.identity.IdentityPolicy;
+import vn.yourhrm.shared.auth.api.BlockedDuringImpersonation;
 import vn.yourhrm.shared.auth.api.PublicEndpoint;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
@@ -54,9 +56,11 @@ class IdentityController {
     private final SecurityReportService reports;
     private final SsoService sso;
     private final IdentityLinkService links;
+    private final SsoJitLinkService ssoLinks;
 
     IdentityController(IdentityAccessService access, EssActivationService activations, SecurityReportService reports,
-            SsoService sso, IdentityLinkService links) {
+            SsoService sso, IdentityLinkService links, SsoJitLinkService ssoLinks) {
+        this.ssoLinks = ssoLinks;
         this.links = links;
         this.access = access;
         this.activations = activations;
@@ -72,6 +76,7 @@ class IdentityController {
         return sso.list();
     }
 
+    @BlockedDuringImpersonation("CREDENTIAL")
     @PostMapping("/sso/connections")
     @ResponseStatus(HttpStatus.CREATED)
     @RequiresPermission(value = SaasPermissions.IDENTITY_POLICY_UPDATE, tenantWide = true)
@@ -79,6 +84,7 @@ class IdentityController {
         return sso.create(body);
     }
 
+    @BlockedDuringImpersonation("CREDENTIAL")
     @PutMapping("/sso/connections/{id}")
     @RequiresPermission(value = SaasPermissions.IDENTITY_POLICY_UPDATE, tenantWide = true)
     public SsoService.ConnectionView updateSsoConnection(@PathVariable UUID id, @RequestParam int version,
@@ -86,12 +92,34 @@ class IdentityController {
         return sso.update(id, version, body);
     }
 
+    @BlockedDuringImpersonation("CREDENTIAL")
     @PostMapping("/sso/connections/{id}/push")
     @RequiresPermission(value = SaasPermissions.IDENTITY_POLICY_UPDATE, tenantWide = true)
     public SsoService.ConnectionView pushSsoConnection(@PathVariable UUID id) {
         return sso.push(id);
     }
 
+    /** D-dev3-11: a Tenant Admin removes a user's SSO link (the user cannot). */
+    @BlockedDuringImpersonation("CREDENTIAL")
+    @DeleteMapping("/sso/connections/{id}/links/{userAccountId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @RequiresPermission(value = SaasPermissions.IDENTITY_POLICY_UPDATE, tenantWide = true)
+    public void removeSsoLink(@PathVariable UUID id, @PathVariable UUID userAccountId) {
+        ssoLinks.removeLink(id, userAccountId);
+    }
+
+    /** D-dev3-09: the admin just signed in through the connection (token claim {@code identity_provider}). */
+    @BlockedDuringImpersonation("CREDENTIAL")
+    @PostMapping("/sso/connections/{id}/test-login")
+    @RequiresPermission(value = SaasPermissions.IDENTITY_POLICY_UPDATE, tenantWide = true)
+    public SsoService.ConnectionView recordSsoTestLogin(@PathVariable UUID id) {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        String broker = auth instanceof org.springframework.security.oauth2.server.resource.authentication
+                .JwtAuthenticationToken t ? t.getToken().getClaimAsString("identity_provider") : null;
+        return sso.recordTestLogin(id, broker);
+    }
+
+    @BlockedDuringImpersonation("CREDENTIAL")
     @DeleteMapping("/sso/connections/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @RequiresPermission(value = SaasPermissions.IDENTITY_POLICY_UPDATE, tenantWide = true)
@@ -105,6 +133,7 @@ class IdentityController {
         return sso.policy();
     }
 
+    @BlockedDuringImpersonation("CREDENTIAL")
     @PutMapping("/sso/policy")
     @RequiresPermission(value = SaasPermissions.IDENTITY_POLICY_UPDATE, tenantWide = true)
     public SsoService.PolicyView updateSsoPolicy(@RequestBody SsoService.PolicyRequest body) {
@@ -120,6 +149,7 @@ class IdentityController {
     }
 
     /** Replaces the policy; {@code version} is the version read (0 while the tenant still runs on the defaults). */
+    @BlockedDuringImpersonation("PASSWORD_MFA")
     @PutMapping("/policy")
     @RequiresPermission(value = SaasPermissions.IDENTITY_POLICY_UPDATE, tenantWide = true)
     public PolicyView updatePolicy(@RequestParam int version, @RequestBody IdentityPolicy policy) {
@@ -164,12 +194,14 @@ class IdentityController {
     public record LinkRedeem(String code) {
     }
 
+    @BlockedDuringImpersonation("CREDENTIAL")
     @PostMapping("/me/links/code")
     @PublicEndpoint(reason = "A signed-in user asks for a one-time code to link this account to their other tenant account")
     public IdentityLinkService.LinkCode linkCode() {
         return links.offer();
     }
 
+    @BlockedDuringImpersonation("CREDENTIAL")
     @PostMapping("/me/links")
     @ResponseStatus(HttpStatus.CREATED)
     @PublicEndpoint(reason = "A signed-in user links their account in another tenant by its one-time code (step-up)")
@@ -183,6 +215,7 @@ class IdentityController {
         return links.links();
     }
 
+    @BlockedDuringImpersonation("CREDENTIAL")
     @DeleteMapping("/me/links/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PublicEndpoint(reason = "A signed-in user unlinks one of their own accounts (step-up)")
@@ -204,12 +237,14 @@ class IdentityController {
 
     // ------------------------------------------------------------------ MFA (US-SAAS-023 / 024)
 
+    @BlockedDuringImpersonation("PASSWORD_MFA")
     @PostMapping("/users/{userAccountId}/mfa/reset")
     @RequiresPermission(value = SaasPermissions.USER_MFA_RESET, tenantWide = true)
     public void resetMfa(@PathVariable UUID userAccountId) {
         access.resetMfa(userAccountId);
     }
 
+    @BlockedDuringImpersonation("PASSWORD_MFA")
     @PostMapping("/mfa/enforce")
     @RequiresPermission(value = SaasPermissions.USER_MFA_RESET, tenantWide = true)
     public Enforcement enforceMfa() {
@@ -253,6 +288,7 @@ class IdentityController {
         return reports.report(from, to);
     }
 
+    @BlockedDuringImpersonation("EXPORT")
     @GetMapping("/security-report.csv")
     @RequiresPermission(value = SaasPermissions.SECURITY_REPORT_EXPORT, tenantWide = true)
     public ResponseEntity<byte[]> export(

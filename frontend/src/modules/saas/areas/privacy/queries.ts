@@ -176,6 +176,7 @@ export function useSsoCommands() {
       onSuccess: done,
     }),
     push: useMutation({ mutationFn: (id: UUID) => identityApi.pushSso(id), onSuccess: done }),
+    test: useMutation({ mutationFn: (id: UUID) => identityApi.testSso(id), onSuccess: done }),
     remove: useMutation({ mutationFn: (id: UUID) => identityApi.deleteSso(id), onSuccess: done }),
     policy: useMutation({ mutationFn: identityApi.updateSsoPolicy, onSuccess: done }),
   };

@@ -539,6 +539,19 @@ public class KeycloakIdentityProvider implements IdentityProvider {
         }
     }
 
+    @Override
+    public void removeBrokerLink(UUID tenantId, UUID identityId, String brokerAlias) {
+        String realm = realmOf(tenantId);
+        try {
+            send(realm, http.delete().uri(admin.url(realm, "/users/" + identityId + "/federated-identity/"
+                    + brokerAlias)));
+        } catch (IdentityProviderException e) {
+            if (e.status() != HttpStatus.NOT_FOUND.value()) {
+                throw e;
+            }
+        }
+    }
+
     private boolean exists(String realm, URI uri) {
         try {
             getJson(realm, uri);

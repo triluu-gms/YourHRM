@@ -49,9 +49,11 @@ public class IdentitySyncService {
     private final ObjectProvider<PersonalEmails> personalEmails;
     private final IdentityStore store;
     private final SsoStore sso;
+    private final ObjectProvider<SsoService> ssoService;
 
     IdentitySyncService(IdentityProvider idp, TenantUserDirectory directory, ObjectProvider<PersonalEmails> personalEmails,
-            IdentityStore store, SsoStore sso) {
+            IdentityStore store, SsoStore sso, ObjectProvider<SsoService> ssoService) {
+        this.ssoService = ssoService;
         this.idp = idp;
         this.directory = directory;
         this.personalEmails = personalEmails;
@@ -81,6 +83,8 @@ public class IdentitySyncService {
             boolean anyConnection = sso.list(tenant).stream()
                     .anyMatch(c -> c.connection().enabled() && "SYNCED".equals(c.syncStatus()));
             idp.setSsoOnly(user.get().identityId(), anyConnection && SsoService.ssoOnly(user.get(), ssoPolicy));
+            // D-dev3-09: the last local admin with MFA disabled or demoted: warn, never block Core
+            ssoService.getObject().warnWithoutLocalAdmin(tenant, actor);
         }
         return changed;
     }

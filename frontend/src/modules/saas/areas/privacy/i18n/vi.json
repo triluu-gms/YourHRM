@@ -648,6 +648,13 @@
       "emailDomains": "Tên miền e-mail",
       "jitLink": "Liên kết người dùng có sẵn khi đăng nhập lần đầu",
       "enabled": "Bật"
-    }
+    },
+    "tested": "Đã đăng nhập thử {at}",
+    "untested": "Chưa đăng nhập thử",
+    "testLogin": "Đăng nhập thử",
+    "testRecorded": "Đã ghi nhận lần đăng nhập thử",
+    "needTest": "Trước khi đặt nhóm chỉ dùng SSO, hãy đăng nhập thử một lần qua một kết nối đang bật (\"Đăng nhập thử\").",
+    "noLocalAdmin": "Không còn Chủ tài khoản hoặc Quản trị tenant nào có MFA đăng nhập được bằng mật khẩu: nếu nhà cung cấp định danh lỗi, sẽ không ai vào sửa được SSO.",
+    "localAdmins": "Quản trị viên cục bộ có MFA (đăng nhập khẩn cấp): {count}"
   }
 }

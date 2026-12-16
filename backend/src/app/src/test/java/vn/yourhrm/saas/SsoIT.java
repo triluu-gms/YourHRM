@@ -18,6 +18,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import vn.yourhrm.saas.api.SaasPermissions;
+import vn.yourhrm.saas.internal.application.identity.SsoJitLinkService;
 import vn.yourhrm.saas.internal.domain.identity.SsoConnection;
 import vn.yourhrm.saas.internal.infra.identity.InMemoryIdentityProvider;
 import vn.yourhrm.support.IntegrationTest;
@@ -35,6 +36,25 @@ class SsoIT extends IntegrationTest {
 
     @Autowired
     InMemoryIdentityProvider idp;
+
+    @Autowired
+    vn.yourhrm.saas.internal.application.bus.OutboxRelay relay;
+
+    @Autowired
+    vn.yourhrm.saas.internal.application.bus.DeliveryWorker worker;
+
+    @Autowired
+    vn.yourhrm.saas.internal.application.identity.SsoService ssoService;
+
+    @Autowired
+    vn.yourhrm.saas.internal.application.identity.SsoJitLinkService jit;
+
+    /** Step-up token of a sign-in that came through the broker {@code broker} (Keycloak claim identity_provider). */
+    private static RequestPostProcessor viaBroker(TestUser user, String broker) {
+        return SecurityMockMvcRequestPostProcessors.jwt().jwt(j -> j.subject(user.identityId().toString())
+                .claim("tenant_id", user.tenantId().toString()).claim("acr", "2")
+                .claim("auth_time", Instant.now().getEpochSecond()).claim("identity_provider", broker));
+    }
 
     private static RequestPostProcessor stepUp(TestUser user) {
         return SecurityMockMvcRequestPostProcessors.jwt().jwt(j -> j.subject(user.identityId().toString())
@@ -110,14 +130,48 @@ class SsoIT extends IntegrationTest {
                                 .formatted(CERT)))
                 .andExpect(status().isCreated());
 
+        // D-dev3-09: no group goes "SSO only" before a successful test sign-in through a connection
+        String policy = "{\"ssoOnlyRoleCodes\":[\"R_SSO_STAFF\"],\"version\":0}";
+        mvc.perform(put("/api/v1/saas/identity/sso/policy").with(stepUp(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content(policy))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("sso-test-login-required"));
+        String testLogin = "/api/v1/saas/identity/sso/connections/" + entraId + "/test-login";
+        mvc.perform(post(testLogin).with(stepUp(owner)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("sso-test-login-not-seen"));
+        mvc.perform(post(testLogin).with(viaBroker(owner, broker)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.testLoginAt").isNotEmpty())
+                .andExpect(jsonPath("$.testLoginUrl").value(org.hamcrest.Matchers.containsString("kc_idp_hint=" + broker)));
+        // ... and never without a local Owner / Tenant Admin with MFA (the owner has not set MFA up yet)
+        mvc.perform(put("/api/v1/saas/identity/sso/policy").with(stepUp(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content(policy))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("sso-no-local-admin"));
+        idp.user(owner.identityId()).mfaEnrolled = true;
+        // the owner forced to SSO too leaves no local admin
+        mvc.perform(put("/api/v1/saas/identity/sso/policy").with(stepUp(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ssoOnlyRoleCodes\":[\"R_SSO_STAFF\"],\"ownerPasswordKept\":false}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("sso-no-local-admin"));
+
         // "SSO only" for the staff role: the clerk, not the owner (password kept as break-glass)
         mvc.perform(put("/api/v1/saas/identity/sso/policy").with(stepUp(owner)).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"ssoOnlyRoleCodes\":[\"R_SSO_STAFF\"],\"version\":0}"))
+                        .content(policy))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.testedConnections").value(1))
+                .andExpect(jsonPath("$.localAdmins").value(1))
                 .andExpect(jsonPath("$.ssoOnlyRoleCodes[0]").value("R_SSO_STAFF"))
                 .andExpect(jsonPath("$.enabledConnections").value(1));
         assertThat(idp.user(clerk.identityId()).ssoOnly).isTrue();
         assertThat(idp.user(owner.identityId()).ssoOnly).isFalse();
+
+        // the last local admin loses MFA: a warning, never a block
+        idp.user(owner.identityId()).mfaEnrolled = false;
+        assertThat(vn.yourhrm.shared.common.tenancy.TenantContext.callWith(
+                new vn.yourhrm.shared.common.tenancy.TenantContext(tenant, null, null, null, null),
+                () -> ssoService.warnWithoutLocalAdmin(tenant, null))).isTrue();
+        idp.user(owner.identityId()).mfaEnrolled = true;
 
         // the last enabled connection cannot go while "SSO only" holds
         mvc.perform(delete("/api/v1/saas/identity/sso/connections/" + entraId).with(stepUp(owner)))
@@ -149,9 +203,90 @@ class SsoIT extends IntegrationTest {
         // every push is logged and the tables are row-audited
         assertThat(ADMIN.queryForList("""
                 select distinct action from saas.identity_action where tenant_id = ? and action like 'SSO_%'""",
-                String.class, tenant)).contains("SSO_CONNECTION_PUSHED", "SSO_CONNECTION_REMOVED", "SSO_ONLY_SET");
+                String.class, tenant)).contains("SSO_CONNECTION_PUSHED", "SSO_CONNECTION_REMOVED", "SSO_ONLY_SET",
+                "SSO_TEST_LOGIN", "SSO_NO_LOCAL_ADMIN");
+        // D-dev3-10: each takeover-sensitive change is in the tenant audit and the owner is told
+        assertThat(ADMIN.queryForList("""
+                select change ->> 'settings' from audit.audit_event where tenant_id = ? and action = 'SSO_SETTING_CHANGED'
+                 order by occurred_at""", String.class, tenant))
+                .contains("IDENTITY_PROVIDER,CLAIM_MAPPING,JIT_LINK,EMAIL_DOMAINS", "SSO_ONLY", "IDENTITY_PROVIDER");
+        relay.drain(500);
+        worker.drain(50);
+        assertThat(ADMIN.queryForList("""
+                select distinct recipient_user_id from core.notification
+                 where tenant_id = ? and event_code = 'core.SsoSettingChanged'""", UUID.class, tenant))
+                .containsExactly(owner.userId());
         assertThat(ADMIN.queryForObject("""
                 select count(*) from audit.audit_event where tenant_id = ? and object_type = 'identity_provider_config'""",
                 Integer.class, tenant)).isPositive();
+    }
+    /** D-dev3-11: JIT link only to exactly one ACTIVE user of the same tenant; claim type only in the log. */
+    @Test
+    void jitLinksExistingUsersOnlyAndOnlyAdminsRemoveLinks() throws Exception {
+        UUID tenant = FIX.tenant("sso-jit");
+        TestUser owner = FIX.owner(tenant);
+        UUID adminRole = FIX.role(tenant, "R_JIT_ADMIN", false, SaasPermissions.IDENTITY_POLICY_VIEW,
+                SaasPermissions.IDENTITY_POLICY_UPDATE);
+        FIX.assign(owner, adminRole, "TENANT", List.of(), true, TestFixtures.EPOCH, null);
+        UUID other = FIX.tenant("sso-jit2");
+        TestUser lan = FIX.user(tenant, "lan@jit.vn");
+        TestUser twin1 = FIX.user(tenant, "twin@jit.vn");
+        FIX.user(other, "minh@jit.vn"); // another tenant's user: never a candidate
+        ADMIN.update("update core.user_account set email = login where tenant_id in (?, ?)", tenant, other);
+        TestUser twin2 = FIX.user(tenant, "twin2@jit.vn");
+        ADMIN.update("update core.user_account set email = 'twin@jit.vn' where tenant_id = ? and id = ?", tenant,
+                twin2.userId());
+        TestUser gone = FIX.user(tenant, "gone@jit.vn");
+        ADMIN.update("update core.user_account set email = login, status = 'DEACTIVATED' where tenant_id = ? and id = ?",
+                tenant, gone.userId());
+        String res = mvc.perform(post("/api/v1/saas/identity/sso/connections").with(stepUp(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"alias":"gws","preset":"GOOGLE","displayName":"Google","clientId":"g-1",
+                                 "clientSecret":"x","matchClaim":"EMAIL","emailDomains":["jit.vn"],"enabled":true}"""))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        UUID id = UUID.fromString(JsonPath.read(res, "$.id"));
+        String broker = JsonPath.read(res, "$.brokerAlias");
+
+        var ctx = new vn.yourhrm.shared.common.tenancy.TenantContext(tenant, null, null, null, null);
+        java.util.function.Function<SsoJitLinkService.SignIn, SsoJitLinkService.Decision> decide = in -> {
+            try {
+                return vn.yourhrm.shared.common.tenancy.TenantContext.callWith(ctx, () -> jit.decide(in));
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        };
+        SsoJitLinkService.Decision ok = decide.apply(new SsoJitLinkService.SignIn(broker, "LAN@jit.vn", true));
+        assertThat(ok.linked()).isTrue();
+        assertThat(ok.identityId()).isEqualTo(lan.identityId());
+        assertThat(decide.apply(new SsoJitLinkService.SignIn(broker, "lan@jit.vn", false)).reason())
+                .isEqualTo("EMAIL_NOT_VERIFIED");
+        assertThat(decide.apply(new SsoJitLinkService.SignIn(broker, "twin@jit.vn", true)).reason())
+                .isEqualTo("AMBIGUOUS");
+        assertThat(decide.apply(new SsoJitLinkService.SignIn(broker, "gone@jit.vn", true)).reason())
+                .isEqualTo("NO_MATCH");
+        assertThat(decide.apply(new SsoJitLinkService.SignIn(broker, "minh@jit.vn", true)).reason())
+                .isEqualTo("NO_MATCH");
+        assertThat(decide.apply(new SsoJitLinkService.SignIn("t000000000000-nope", "lan@jit.vn", true)).reason())
+                .isEqualTo("UNKNOWN_CONNECTION");
+        // the log keeps the claim type and reason, never the e-mail
+        assertThat(ADMIN.queryForList("""
+                select action || ':' || coalesce(detail ->> 'reason', '-') || ':' || (detail ->> 'claimType')
+                  from saas.identity_action where tenant_id = ? and action in ('SSO_LINKED', 'SSO_LINK_REJECTED')
+                 order by occurred_at, id""", String.class, tenant)).containsExactly("SSO_LINKED:-:EMAIL",
+                "SSO_LINK_REJECTED:EMAIL_NOT_VERIFIED:EMAIL", "SSO_LINK_REJECTED:AMBIGUOUS:EMAIL",
+                "SSO_LINK_REJECTED:NO_MATCH:EMAIL", "SSO_LINK_REJECTED:NO_MATCH:EMAIL", "SSO_LINK_REJECTED:UNKNOWN_CONNECTION:-");
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from saas.identity_action where tenant_id = ? and detail::text like '%jit.vn%'""",
+                Integer.class, tenant)).isZero();
+
+        // only a Tenant Admin removes a link (the user's own token has no permission), with step-up
+        idp.linkBroker(lan.identityId(), broker);
+        String unlink = "/api/v1/saas/identity/sso/connections/" + id + "/links/" + lan.userId();
+        mvc.perform(delete(unlink).with(stepUp(lan))).andExpect(status().isForbidden());
+        mvc.perform(delete(unlink).with(as(owner)))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("step-up-required"));
+        mvc.perform(delete(unlink).with(stepUp(owner))).andExpect(status().isNoContent());
+        assertThat(idp.brokerLinked(lan.identityId(), broker)).isFalse();
+        assertThat(twin1.identityId()).isNotNull();
     }
 }

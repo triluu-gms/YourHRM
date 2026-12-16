@@ -1,33 +1,41 @@
 package vn.yourhrm.saas.internal.application.identity;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import vn.yourhrm.saas.api.SsoSettingChanged;
 import vn.yourhrm.saas.internal.domain.identity.IdentityProvider;
 import vn.yourhrm.saas.internal.domain.identity.SsoConnection;
 import vn.yourhrm.saas.internal.domain.identity.SsoConnection.MatchClaim;
 import vn.yourhrm.saas.internal.domain.identity.SsoConnection.Preset;
 import vn.yourhrm.saas.internal.infra.SaasDb;
+import vn.yourhrm.saas.internal.infra.SaasOutbox;
 import vn.yourhrm.saas.internal.infra.identity.IdentityStore;
 import vn.yourhrm.saas.internal.infra.identity.SsoStore;
 import vn.yourhrm.saas.internal.infra.identity.SsoStore.StoredConnection;
 import vn.yourhrm.saas.internal.infra.identity.SsoStore.StoredPolicy;
 import vn.yourhrm.shared.auth.api.spi.TenantUserDirectory;
 import vn.yourhrm.shared.auth.api.spi.TenantUserDirectory.DirectoryUser;
+import vn.yourhrm.shared.common.audit.TenantAuditTrail;
 import vn.yourhrm.shared.common.error.ApiException;
+import vn.yourhrm.shared.common.id.Ids;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 import vn.yourhrm.shared.common.tenancy.TenantRealms;
+import vn.yourhrm.shared.common.time.BusinessClock;
 
 /**
  * Tenant SSO (BR-SAAS-040 Google Workspace / Microsoft Entra ID, BR-SAAS-041 any OIDC / SAML 2.0 IdP): the tenant
@@ -62,14 +70,19 @@ public class SsoService {
 
     /** A connection as the admin sees it, with the URL to register at the IdP. */
     public record ConnectionView(UUID id, String brokerAlias, SsoConnection connection, boolean clientSecretSet,
-            String syncStatus, String syncError, Instant syncedAt, int version, String redirectUri) {
+            String syncStatus, String syncError, Instant syncedAt, int version, String redirectUri,
+            Instant testLoginAt, String testLoginUrl) {
     }
 
     public record PolicyRequest(List<String> ssoOnlyRoleCodes, Boolean ownerPasswordKept, Integer version) {
     }
 
+    /**
+     * @param testedConnections enabled connections with a successful test sign-in ("SSO only" needs one, D-dev3-09)
+     * @param localAdmins       Owners / Tenant Admins who can still sign in locally, ACTIVE, with MFA set up
+     */
     public record PolicyView(List<String> ssoOnlyRoleCodes, boolean ownerPasswordKept, int version,
-            int enabledConnections) {
+            int enabledConnections, int testedConnections, int localAdmins) {
     }
 
     public record Enforcement(int users, int ssoOnly) {
@@ -85,12 +98,21 @@ public class SsoService {
     private final String keycloakBase;
     private final String sharedRealm;
     private final String firstLoginFlow;
+    private final ObjectProvider<TenantAuditTrail> audit;
+    private final SaasOutbox outbox;
+    private final BusinessClock clock;
+    /** Core's Tenant Admin system role (string: SaaS does not depend on Core). */
+    static final String TENANT_ADMIN = "HR_ADMIN";
 
     SsoService(SsoStore store, IdentityStore actions, IdentityProvider idp, TenantUserDirectory directory,
             TenantRealms realms, StepUp stepUp, @Qualifier(SaasDb.TX) PlatformTransactionManager tm,
             @Value("${yhrm.saas.identity.keycloak.base-url:}") String keycloakBase,
             @Value("${yhrm.saas.identity.keycloak.realm:yourhrm}") String sharedRealm,
-            @Value("${yhrm.saas.identity.sso.first-broker-login-flow:yhrm sso link existing}") String firstLoginFlow) {
+            @Value("${yhrm.saas.identity.sso.first-broker-login-flow:yhrm sso link existing}") String firstLoginFlow,
+            ObjectProvider<TenantAuditTrail> audit, SaasOutbox outbox, BusinessClock clock) {
+        this.audit = audit;
+        this.outbox = outbox;
+        this.clock = clock;
         this.store = store;
         this.actions = actions;
         this.idp = idp;
@@ -120,7 +142,16 @@ public class SsoService {
             if (store.aliasTaken(tenant, c.alias())) {
                 throw ApiException.conflict("sso-alias-taken", "An SSO connection " + c.alias() + " exists already");
             }
-            return store.insert(tenant, broker, c, !blank(r.clientSecret()), actor);
+            UUID inserted = store.insert(tenant, broker, c, !blank(r.clientSecret()), actor);
+            List<String> changed = new ArrayList<>(List.of(IDENTITY_PROVIDER, CLAIM_MAPPING));
+            if (c.jitLink()) {
+                changed.add(JIT_LINK);
+            }
+            if (!c.emailDomains().isEmpty()) {
+                changed.add(EMAIL_DOMAINS);
+            }
+            settingChanged(tenant, inserted, changed, c.alias(), actor);
+            return inserted;
         });
         return push(tenant, id, r.clientSecret(), actor);
     }
@@ -139,7 +170,12 @@ public class SsoService {
             if (!c.enabled() && current.connection().enabled()) {
                 requireAnotherEnabled(tenant, id);
             }
-            store.update(tenant, id, c, current.clientSecretSet() || !blank(r.clientSecret()), actor);
+            List<String> changed = changes(current.connection(), c, !blank(r.clientSecret()));
+            boolean retest = changed.contains(IDENTITY_PROVIDER) || changed.contains(CLAIM_MAPPING);
+            store.update(tenant, id, c, current.clientSecretSet() || !blank(r.clientSecret()), actor, retest);
+            if (!changed.isEmpty()) {
+                settingChanged(tenant, id, changed, c.alias(), actor);
+            }
         });
         return push(tenant, id, r.clientSecret(), actor);
     }
@@ -164,6 +200,7 @@ public class SsoService {
             store.delete(tenant, id);
             actions.action(tenant, "SSO_CONNECTION_REMOVED", null, actor, "DONE",
                     Map.of("alias", c.connection().alias(), "brokerAlias", c.brokerAlias()));
+            settingChanged(tenant, id, List.of(IDENTITY_PROVIDER), c.connection().alias(), actor);
         });
     }
 
@@ -217,7 +254,22 @@ public class SsoService {
                 throw ApiException.unprocessable("sso-connection-required",
                         "\"SSO only\" needs an enabled SSO connection that reached Keycloak");
             }
+            // D-dev3-09: a group goes "SSO only" only after one successful test sign-in through a connection
+            List<String> added = roles.stream().filter(x -> !current.ssoOnlyRoleCodes().contains(x)).toList();
+            if (!added.isEmpty() && testedConnections(tenant) == 0) {
+                throw ApiException.unprocessable("sso-test-login-required",
+                        "Sign in once through the SSO connection (test sign-in) before making a group \"SSO only\"");
+            }
+            StoredPolicy next = new StoredPolicy(roles, ownerKept, current.version());
+            // D-dev3-09: at least one Owner / Tenant Admin keeps a local sign-in with MFA (break-glass admin)
+            if (!roles.isEmpty() && localAdmins(tenant, next) == 0) {
+                throw ApiException.unprocessable("sso-no-local-admin",
+                        "At least one active Owner or Tenant Admin with MFA set up must keep signing in with a password");
+            }
             store.savePolicy(tenant, roles, ownerKept, actor);
+            if (!roles.equals(current.ssoOnlyRoleCodes()) || ownerKept != current.ownerPasswordKept()) {
+                settingChanged(tenant, null, List.of(SSO_ONLY), null, actor);
+            }
         });
         enforceAll(actor);
         return policy();
@@ -256,6 +308,115 @@ public class SsoService {
         return u.roleCodes().stream().anyMatch(policy.ssoOnlyRoleCodes()::contains);
     }
 
+    // ------------------------------------------------------------------ test sign-in, local admins
+
+    /**
+     * Records a successful test sign-in through the connection (D-dev3-09): the caller just signed in through it, which
+     * Keycloak states in the token claim {@code identity_provider} (the broker alias, session-note mapper of the realm
+     * template). 422 {@code sso-test-login-not-seen} otherwise.
+     */
+    public ConnectionView recordTestLogin(UUID id, String identityProviderClaim) {
+        UUID tenant = tenant();
+        UUID actor = TenantContext.current().userAccountId();
+        StoredConnection c = tx.execute(s -> store.find(tenant, id, false))
+                .orElseThrow(() -> ApiException.notFound("SSO connection", id));
+        if (identityProviderClaim == null || !identityProviderClaim.equals(c.brokerAlias())) {
+            throw ApiException.unprocessable("sso-test-login-not-seen",
+                    "This sign-in did not come through the connection " + c.connection().alias()
+                            + ": use \"Test sign-in\" and sign in at the identity provider");
+        }
+        tx.executeWithoutResult(s -> {
+            store.markTestLogin(tenant, id, actor);
+            actions.action(tenant, "SSO_TEST_LOGIN", actor, actor, "DONE", Map.of("alias", c.connection().alias()));
+        });
+        return view(tenant, tx.execute(s -> store.find(tenant, id, false)).orElseThrow());
+    }
+
+    /**
+     * Owners / Tenant Admins who can still sign in locally under {@code policy}: ACTIVE, not "SSO only", MFA set up
+     * in the identity provider.
+     */
+    int localAdmins(UUID tenant, StoredPolicy policy) {
+        int n = 0;
+        for (DirectoryUser u : directory.withIdentity(tenant)) {
+            if (!"ACTIVE".equals(u.status())
+                    || (!u.roleCodes().contains(TENANT_OWNER) && !u.roleCodes().contains(TENANT_ADMIN))
+                    || ssoOnly(u, policy)) {
+                continue;
+            }
+            if (idp.state(u.identityId()).map(IdentityProvider.IdentityState::mfaEnrolled).orElse(false)) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /**
+     * After a user lost a role or was deactivated (identity sync): warns, never blocks Core (D-dev3-09), when "SSO
+     * only" is on and no local admin with MFA is left. @return whether the warning was raised
+     */
+    public boolean warnWithoutLocalAdmin(UUID tenant, UUID actor) {
+        return Boolean.TRUE.equals(tx.execute(s -> {
+            StoredPolicy p = store.policy(tenant);
+            if (p.ssoOnlyRoleCodes().isEmpty() || localAdmins(tenant, p) > 0) {
+                return false;
+            }
+            log.warn("Tenant {} has \"SSO only\" groups and no local Owner / Tenant Admin with MFA left", tenant);
+            actions.action(tenant, "SSO_NO_LOCAL_ADMIN", null, actor, "DONE", Map.of("roles", p.ssoOnlyRoleCodes()));
+            return true;
+        }));
+    }
+
+    // ------------------------------------------------------------------ D-dev3-10: audit + Owner notice
+
+    static final String SSO_ONLY = "SSO_ONLY";
+    static final String JIT_LINK = "JIT_LINK";
+    static final String CLAIM_MAPPING = "CLAIM_MAPPING";
+    static final String IDENTITY_PROVIDER = "IDENTITY_PROVIDER";
+    static final String EMAIL_DOMAINS = "EMAIL_DOMAINS";
+
+    /** The takeover-sensitive settings an update changes (display name alone is not one). */
+    static List<String> changes(SsoConnection a, SsoConnection b, boolean secretChanged) {
+        List<String> out = new ArrayList<>();
+        boolean idpChanged = secretChanged || a.preset() != b.preset() || a.enabled() != b.enabled()
+                || !Objects.equals(a.issuer(), b.issuer()) || !Objects.equals(a.clientId(), b.clientId())
+                || !Objects.equals(a.entraTenant(), b.entraTenant())
+                || !Objects.equals(a.authorizationUrl(), b.authorizationUrl())
+                || !Objects.equals(a.tokenUrl(), b.tokenUrl()) || !Objects.equals(a.jwksUrl(), b.jwksUrl())
+                || !Objects.equals(a.samlEntityId(), b.samlEntityId())
+                || !Objects.equals(a.samlSsoUrl(), b.samlSsoUrl())
+                || !Objects.equals(SsoConnection.pemBodyOf(a.samlSigningCert()),
+                        SsoConnection.pemBodyOf(b.samlSigningCert()));
+        if (idpChanged) {
+            out.add(IDENTITY_PROVIDER);
+        }
+        if (a.matchClaim() != b.matchClaim() || !Objects.equals(a.claimName(), b.claimName())) {
+            out.add(CLAIM_MAPPING);
+        }
+        if (a.jitLink() != b.jitLink()) {
+            out.add(JIT_LINK);
+        }
+        if (!Objects.equals(a.emailDomains(), b.emailDomains())) {
+            out.add(EMAIL_DOMAINS);
+        }
+        return out;
+    }
+
+    /** In the SaaS transaction: the tenant audit event and the Owner notice (through Core). */
+    private void settingChanged(UUID tenant, UUID connectionId, List<String> settings, String alias, UUID actor) {
+        TenantAuditTrail trail = audit.getIfAvailable();
+        if (trail != null) {
+            Map<String, String> d = new LinkedHashMap<>();
+            d.put("settings", String.join(",", settings));
+            if (alias != null) {
+                d.put("alias", alias);
+            }
+            trail.append(tenant, null, null, "SSO_SETTING_CHANGED",
+                    connectionId == null ? "sso_policy" : "identity_provider_config", connectionId, d);
+        }
+        outbox.publish(new SsoSettingChanged(tenant, Ids.newId(), settings, alias, actor, clock.today()));
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private SsoConnection validated(ConnectionRequest r, String alias, boolean secretNeeded) {
@@ -290,10 +451,17 @@ public class SsoService {
                 .filter(x -> x.connection().enabled() && "SYNCED".equals(x.syncStatus())).count();
     }
 
+    private int testedConnections(UUID tenant) {
+        return (int) store.list(tenant).stream()
+                .filter(x -> x.connection().enabled() && "SYNCED".equals(x.syncStatus()) && x.testLoginAt() != null)
+                .count();
+    }
+
     private PolicyView policyView(UUID tenant) {
         StoredPolicy p = store.policy(tenant);
         int enabled = (int) store.list(tenant).stream().filter(x -> x.connection().enabled()).count();
-        return new PolicyView(p.ssoOnlyRoleCodes(), p.ownerPasswordKept(), p.version(), enabled);
+        return new PolicyView(p.ssoOnlyRoleCodes(), p.ownerPasswordKept(), p.version(), enabled,
+                testedConnections(tenant), localAdmins(tenant, p));
     }
 
     /** Keycloak alias, unique platform-wide: the random tail of the tenant id + the tenant's alias. */
@@ -305,8 +473,11 @@ public class SsoService {
     private ConnectionView view(UUID tenant, StoredConnection c) {
         String realm = realms == null ? sharedRealm : realms.dedicatedRealm(tenant).orElse(sharedRealm);
         String redirect = keycloakBase + "/realms/" + realm + "/broker/" + c.brokerAlias() + "/endpoint";
+        // the test sign-in: the BFF login with Keycloak's IdP hint, back to the SSO screen which records it
+        String test = "/bff/login?redirect=" + java.net.URLEncoder.encode("/saas/security/sso?tested=" + c.id(),
+                java.nio.charset.StandardCharsets.UTF_8) + "&kc_idp_hint=" + c.brokerAlias();
         return new ConnectionView(c.id(), c.brokerAlias(), c.connection(), c.clientSecretSet(), c.syncStatus(),
-                c.syncError(), c.syncedAt(), c.version(), redirect);
+                c.syncError(), c.syncedAt(), c.version(), redirect, c.testLoginAt(), test);
     }
 
     private static boolean blank(String s) {

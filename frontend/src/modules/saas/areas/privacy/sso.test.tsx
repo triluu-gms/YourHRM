@@ -35,8 +35,17 @@ const google: SsoConnectionView = {
   syncedAt: null,
   version: 3,
   redirectUri: 'https://id.example.test/realms/yourhrm/broker/t0000000000a1-google/endpoint',
+  testLoginAt: null,
+  testLoginUrl: '/bff/login?redirect=%2Fsaas%2Fsecurity%2Fsso%3Ftested%3Dc001&kc_idp_hint=t0000000000a1-google',
 };
-const policy: SsoPolicyView = { ssoOnlyRoleCodes: [], ownerPasswordKept: true, version: 0, enabledConnections: 1 };
+const policy: SsoPolicyView = {
+  ssoOnlyRoleCodes: [],
+  ownerPasswordKept: true,
+  version: 0,
+  enabledConnections: 1,
+  testedConnections: 0,
+  localAdmins: 1,
+};
 
 beforeEach(async () => {
   await changeLanguage('en');
@@ -116,6 +125,30 @@ describe('SsoPage', () => {
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Sign in again' }));
     await waitFor(() => expect(reauthenticate).toHaveBeenCalledWith('/saas/security/sso', { acr: 'step-up' }));
+  });
+
+  it('offers a test sign-in, records it on return and warns without a local admin (D-dev3-09)', async () => {
+    let tested: string | undefined;
+    const synced = { ...google, syncStatus: 'SYNCED', syncError: null };
+    server.use(
+      http.get(`${SSO}/connections`, () => HttpResponse.json([tested ? { ...synced, testLoginAt: '2026-12-16T02:00:00Z' } : synced])),
+      http.get(`${SSO}/policy`, () =>
+        HttpResponse.json({ ...policy, ssoOnlyRoleCodes: ['HR_STAFF'], localAdmins: 0, testedConnections: tested ? 1 : 0 }),
+      ),
+      http.post(`${SSO}/connections/:id/test-login`, ({ params }) => {
+        tested = params.id as string;
+        return HttpResponse.json({ ...synced, testLoginAt: '2026-12-16T02:00:00Z' });
+      }),
+    );
+    window.history.replaceState(null, '', '/saas/security/sso?tested=' + C1);
+    renderPage(<SsoPage />, { path: '/saas/security/sso' });
+    await waitFor(() => expect(tested).toBe(C1));
+    expect(window.location.search).toBe('');
+    expect(await screen.findByText('Test sign-in recorded')).toBeInTheDocument();
+    expect(await screen.findByText(/Test sign-in OK/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Test sign-in' })).toHaveAttribute('href', synced.testLoginUrl);
+    expect(screen.getByText(/nobody can get in to fix SSO/)).toBeInTheDocument();
+    expect(screen.getByText('Local admins with MFA (emergency sign-in): 0')).toBeInTheDocument();
   });
 
   it('is read-only without the update permission', async () => {

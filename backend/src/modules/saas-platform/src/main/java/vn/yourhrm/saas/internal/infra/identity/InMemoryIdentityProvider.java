@@ -59,6 +59,23 @@ public class InMemoryIdentityProvider implements IdentityProvider {
     /** tenant -> identities added as Organization members (BR-SAAS-044 links). */
     private final Map<UUID, Set<UUID>> members = new ConcurrentHashMap<>();
 
+    /** identity -> broker aliases it is linked to (SSO, D-dev3-11). */
+    private final Map<UUID, Set<String>> brokerLinks = new ConcurrentHashMap<>();
+
+    /** Links the identity to a broker, as Keycloak's first-broker-login would (tests). */
+    public void linkBroker(UUID identityId, String brokerAlias) {
+        brokerLinks.computeIfAbsent(identityId, i -> ConcurrentHashMap.newKeySet()).add(brokerAlias);
+    }
+
+    public boolean brokerLinked(UUID identityId, String brokerAlias) {
+        return brokerLinks.getOrDefault(identityId, Set.of()).contains(brokerAlias);
+    }
+
+    @Override
+    public void removeBrokerLink(UUID tenantId, UUID identityId, String brokerAlias) {
+        brokerLinks.getOrDefault(identityId, Set.of()).remove(brokerAlias);
+    }
+
     /** Whether the identity was added to the tenant's Organization by a link (tests). */
     public boolean linkedMember(UUID tenantId, UUID identityId) {
         return members.getOrDefault(tenantId, Set.of()).contains(identityId);

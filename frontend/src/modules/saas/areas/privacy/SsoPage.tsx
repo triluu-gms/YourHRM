@@ -47,6 +47,17 @@ export function SsoPage() {
     if (policy.data) policyForm.setFieldsValue({ ssoOnlyRoleCodes: policy.data.ssoOnlyRoleCodes, ownerPasswordKept: policy.data.ownerPasswordKept });
   }, [policy.data, policyForm]);
 
+  // back from the test sign-in (`?tested=<id>`): record it once, then drop the parameter
+  useEffect(() => {
+    const tested = new URLSearchParams(window.location.search).get('tested');
+    if (!tested) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('tested');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search);
+    cmd.test.mutateAsync(tested).then(() => feedback.done(t('sso.testRecorded')), (e: unknown) => feedback.failed(e));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     if (!editing) return;
     form.resetFields();
@@ -144,6 +155,9 @@ export function SsoPage() {
                   {t(`sync.${r.syncStatus}`, { defaultValue: r.syncStatus })}
                 </Tag>
                 {r.syncedAt ? <Typography.Text type="secondary">{formatDateTime(r.syncedAt)}</Typography.Text> : null}
+                <Tag color={r.testLoginAt ? 'green' : 'default'}>
+                  {r.testLoginAt ? t('sso.tested', { at: formatDateTime(r.testLoginAt) }) : t('sso.untested')}
+                </Tag>
               </Space>
             ),
           },
@@ -155,6 +169,11 @@ export function SsoPage() {
                   <Button size="small" onClick={() => setEditing(r)}>
                     {t('sso.edit')}
                   </Button>
+                  {r.connection.enabled && r.syncStatus === 'SYNCED' ? (
+                    <Button size="small" href={r.testLoginUrl}>
+                      {t('sso.testLogin')}
+                    </Button>
+                  ) : null}
                   <Button size="small" loading={cmd.push.isPending} onClick={() => void run(() => cmd.push.mutateAsync(r.id), t('sso.pushed'))}>
                     {t('sso.push')}
                   </Button>
@@ -180,6 +199,15 @@ export function SsoPage() {
         <Typography.Paragraph type="secondary">{t('sso.policyHint')}</Typography.Paragraph>
         {policy.data && policy.data.enabledConnections === 0 ? (
           <Alert type="info" showIcon style={{ marginBottom: 12 }} message={t('sso.noConnection')} />
+        ) : null}
+        {policy.data && policy.data.enabledConnections > 0 && policy.data.testedConnections === 0 ? (
+          <Alert type="info" showIcon style={{ marginBottom: 12 }} message={t('sso.needTest')} />
+        ) : null}
+        {policy.data && policy.data.ssoOnlyRoleCodes.length > 0 && policy.data.localAdmins === 0 ? (
+          <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={t('sso.noLocalAdmin')} />
+        ) : null}
+        {policy.data ? (
+          <Typography.Paragraph type="secondary">{t('sso.localAdmins', { count: policy.data.localAdmins })}</Typography.Paragraph>
         ) : null}
         <Form form={policyForm} layout="vertical" disabled={!canEdit || !policy.data}>
           <Form.Item name="ssoOnlyRoleCodes" label={t('sso.ssoOnlyRoleCodes')}>

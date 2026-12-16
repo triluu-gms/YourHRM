@@ -129,4 +129,11 @@ public interface IdentityProvider {
     default void removeMember(UUID tenantId, UUID identityId) {
         throw new UnsupportedOperationException("Organization membership is not supported by this identity provider");
     }
+
+    // ------------------------------------------------------------------ SSO links (D-dev3-11)
+
+    /** Removes the link of the identity to the tenant's broker {@code brokerAlias}; no link = done. */
+    default void removeBrokerLink(UUID tenantId, UUID identityId, String brokerAlias) {
+        throw new UnsupportedOperationException("SSO links are not supported by this identity provider");
+    }
 }

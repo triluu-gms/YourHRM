@@ -84,6 +84,21 @@ class SupportSessionTemplates implements NotificationTemplateCatalogue {
         out.add(new NotificationTemplateDefinition(beCode, "SECURITY", true, "EMAIL", "en-US",
                 "Emergency access ended: {{incidentRef}}", beEn + "\n\nView the log: {{deepLink}}", "TEXT", be,
                 false));
+        // sign-in setting changed (D-dev3-10)
+        List<Placeholder> so = List.of(new Placeholder("settings", Kind.TEXT), new Placeholder("alias", Kind.TEXT));
+        String soVi = "Cấu hình đăng nhập SSO của công ty vừa thay đổi ({{settings}}; kết nối {{alias}}). "
+                + "Nếu bạn không biết thay đổi này, hãy kiểm tra ngay màn hình SSO và nhật ký kiểm toán.";
+        String soEn = "Your company's SSO sign-in settings changed ({{settings}}; connection {{alias}}). "
+                + "If you do not know about this change, check the SSO screen and the audit log now.";
+        String soCode = SsoSettingNotifier.CODE;
+        out.add(new NotificationTemplateDefinition(soCode, "SECURITY", true, "IN_APP", "vi-VN",
+                "Cấu hình SSO đã thay đổi", soVi, "TEXT", so, false));
+        out.add(new NotificationTemplateDefinition(soCode, "SECURITY", true, "IN_APP", "en-US",
+                "SSO settings changed", soEn, "TEXT", so, false));
+        out.add(new NotificationTemplateDefinition(soCode, "SECURITY", true, "EMAIL", "vi-VN",
+                "Cấu hình SSO đã thay đổi", soVi + "\n\nXem cấu hình: {{deepLink}}", "TEXT", so, false));
+        out.add(new NotificationTemplateDefinition(soCode, "SECURITY", true, "EMAIL", "en-US",
+                "SSO settings changed", soEn + "\n\nView the settings: {{deepLink}}", "TEXT", so, false));
         return out;
     }
 }

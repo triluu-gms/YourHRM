@@ -31,5 +31,8 @@
   "sso-alias-taken": "Bí danh này đã được kết nối khác dùng.",
   "sso-only-needs-connection": "Phải còn ít nhất một kết nối SSO đang bật khi có vai trò bắt buộc SSO.",
   "sso-connection-required": "Hãy thiết lập và bật một kết nối SSO đã đồng bộ trước.",
-  "blocked-during-impersonation": "Không được thực hiện thao tác này khi nhân viên nhà vận hành đang xem dưới danh nghĩa người dùng."
+  "blocked-during-impersonation": "Không được thực hiện thao tác này khi nhân viên nhà vận hành đang xem dưới danh nghĩa người dùng.",
+  "sso-test-login-required": "Hãy đăng nhập thử một lần qua kết nối SSO (\"Đăng nhập thử\") trước khi đặt nhóm chỉ dùng SSO.",
+  "sso-no-local-admin": "Phải còn ít nhất một Chủ tài khoản hoặc Quản trị tenant đang hoạt động, đã đăng ký MFA, đăng nhập được bằng mật khẩu.",
+  "sso-test-login-not-seen": "Lần đăng nhập này không đi qua kết nối SSO đó. Hãy bấm \"Đăng nhập thử\" và đăng nhập tại nhà cung cấp định danh."
 }

@@ -30,6 +30,7 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import vn.yourhrm.shared.auth.api.EntitlementCheck;
 import vn.yourhrm.shared.auth.api.spi.LegalEntityLookup;
+import vn.yourhrm.shared.auth.api.spi.SupportGrants;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.auth.api.spi.UserAccountResolver;
@@ -53,9 +54,12 @@ public class SecurityConfiguration implements WebMvcConfigurer {
     private final ObjectProvider<TenantRealms> tenantRealms;
     private final ObjectProvider<EntitlementCheck> entitlementCheck;
 
+    private final ObjectProvider<SupportGrants> supportGrants;
+
     public SecurityConfiguration(ObjectProvider<Entitlements> entitlements,
             ObjectProvider<TenantStates> tenantStates, ObjectProvider<TenantRealms> tenantRealms,
-            ObjectProvider<EntitlementCheck> entitlementCheck) {
+            ObjectProvider<EntitlementCheck> entitlementCheck, ObjectProvider<SupportGrants> supportGrants) {
+        this.supportGrants = supportGrants;
         this.entitlementCheck = entitlementCheck;
         this.entitlements = entitlements;
         this.tenantStates = tenantStates;
@@ -171,6 +175,9 @@ public class SecurityConfiguration implements WebMvcConfigurer {
         registry.addInterceptor(new PlatformRoleGuard()).addPathPatterns(PLATFORM_PATHS);
         registry.addInterceptor(new EntitlementGuard(entitlements, entitlementCheck))
                 .addPathPatterns("/api/**")
+                .excludePathPatterns(PLATFORM_PATHS);
+        // BR-SAAS-035 / D-dev3-13: @BlockedDuringImpersonation
+        registry.addInterceptor(new ImpersonationBlockGuard(supportGrants)).addPathPatterns("/api/**")
                 .excludePathPatterns(PLATFORM_PATHS);
         // US-SAAS-002: suspended / locked / unavailable tenants (BR-SAAS-001)
         registry.addInterceptor(new TenantStateGuard(tenantStates)).addPathPatterns("/api/**")

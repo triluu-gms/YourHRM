@@ -41,6 +41,13 @@ class BreakGlassIT extends IntegrationTest {
     OutboxRelay relay;
 
     @Autowired
+    vn.yourhrm.saas.internal.infra.support.MailOperatorAlerts alerts;
+
+    private long alerted(UUID id, vn.yourhrm.saas.internal.application.support.OperatorAlerts.Type type) {
+        return alerts.recent().stream().filter(a -> a.requestId().equals(id) && a.type() == type).count();
+    }
+
+    @Autowired
     DeliveryWorker worker;
 
     final UUID requester = Ids.newId();
@@ -193,6 +200,9 @@ class BreakGlassIT extends IntegrationTest {
         assertThat(ADMIN.queryForObject("""
                 select count(*) from saas.platform_audit_event where action = 'support.BreakGlassSecurityReviewRequired'
                    and detail ->> 'break_glass_id' = ?""", Integer.class, id.toString())).isEqualTo(1);
+        // D-dev3-12: the security mailbox is alerted, after the commit
+        assertThat(alerted(id, vn.yourhrm.saas.internal.application.support.OperatorAlerts.Type.BREAK_GLASS_REVIEW_REQUIRED))
+                .isEqualTo(1);
 
         String review = "/api/v1/platform/support/break-glass/requests/" + id + "/review";
         mvc.perform(post(review).with(asOperator(Ids.newId(), PLATFORM_OPS)).contentType(MediaType.APPLICATION_JSON)
@@ -215,6 +225,8 @@ class BreakGlassIT extends IntegrationTest {
         assertThat(ADMIN.queryForObject("""
                 select count(*) from saas.platform_audit_event where action = 'support.BreakGlassReviewOverdue'
                    and detail ->> 'break_glass_id' = ?""", Integer.class, id.toString())).isEqualTo(1);
+        assertThat(alerted(id, vn.yourhrm.saas.internal.application.support.OperatorAlerts.Type.BREAK_GLASS_REVIEW_OVERDUE))
+                .isEqualTo(1);
         mvc.perform(get("/api/v1/platform/support/break-glass/requests/" + id).with(asOperator(officer, SECURITY_OFFICER)))
                 .andExpect(jsonPath("$.reviewOverdue").value(true));
 
@@ -236,6 +248,8 @@ class BreakGlassIT extends IntegrationTest {
         assertThat(ADMIN.queryForObject("""
                 select count(*) from saas.platform_audit_event where action = 'support.BreakGlassNoticeOverdue'
                    and detail ->> 'break_glass_id' = ?""", Integer.class, id.toString())).isEqualTo(1);
+        assertThat(alerted(id, vn.yourhrm.saas.internal.application.support.OperatorAlerts.Type.BREAK_GLASS_NOTICE_OVERDUE))
+                .isEqualTo(1);
     }
 
     @Test

@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -208,6 +210,14 @@ class ImpersonationIT extends IntegrationTest {
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("blocked-during-impersonation"));
         }
+        // D-dev3-13: handlers marked @BlockedDuringImpersonation, whatever their path
+        mvc.perform(put("/api/v1/saas/identity/sso/policy").with(operatorInTenant(tenant, agent, g))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"ssoOnlyRoleCodes\":[]}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("blocked-during-impersonation"));
+        mvc.perform(delete("/api/v1/saas/identity/sso/connections/" + Ids.newId()).with(operatorInTenant(tenant, agent, g)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("blocked-during-impersonation"));
         // every refused attempt is in the tenant's operator access log, exports as EXPORT
         assertThat(ADMIN.queryForList("""
                 select action || ':' || (detail ->> 'blocked') from saas.operator_access_log
@@ -216,7 +226,7 @@ class ImpersonationIT extends IntegrationTest {
                 "EXPORT:IMPERSONATION_BLOCKED_EXPORT", "EXPORT:IMPERSONATION_BLOCKED_EXPORT",
                 "CHANGE:IMPERSONATION_BLOCKED_CREDENTIAL", "CHANGE:IMPERSONATION_BLOCKED_CREDENTIAL",
                 "CHANGE:IMPERSONATION_BLOCKED_OWNER_ACTION", "CHANGE:IMPERSONATION_BLOCKED_OWNER_ACTION",
-                "CHANGE:IMPERSONATION_BLOCKED_ACTION");
+                "CHANGE:IMPERSONATION_BLOCKED_ACTION", "CHANGE:BLOCKED:CREDENTIAL", "CHANGE:BLOCKED:CREDENTIAL");
         assertThat(ADMIN.queryForObject("""
                 select count(*) from audit.audit_event where tenant_id = ? and action = 'IMPERSONATION_DENIED'""",
                 Integer.class, tenant)).isEqualTo(7);

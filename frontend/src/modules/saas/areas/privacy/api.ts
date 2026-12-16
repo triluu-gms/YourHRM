@@ -476,6 +476,10 @@ export interface SsoConnectionView {
   syncedAt?: ISOInstant | null;
   version: number;
   redirectUri: string;
+  /** Last successful test sign-in through the connection ("SSO only" needs one, D-dev3-09). */
+  testLoginAt?: ISOInstant | null;
+  /** BFF login with Keycloak's IdP hint, back to this screen with `?tested=<id>`. */
+  testLoginUrl: string;
 }
 
 /** `SsoService.PolicyView`: roles whose users must sign in through SSO. */
@@ -484,6 +488,9 @@ export interface SsoPolicyView {
   ownerPasswordKept: boolean;
   version: number;
   enabledConnections: number;
+  testedConnections: number;
+  /** Owners / Tenant Admins who can still sign in with a password and MFA (D-dev3-09). */
+  localAdmins: number;
 }
 
 const IDENTITY = '/saas/identity';
@@ -509,6 +516,8 @@ export const identityApi = {
   updateSso: (id: UUID, version: number, body: SsoConnectionRequest) =>
     http.put<SsoConnectionView>(`${IDENTITY}/sso/connections/${id}`, body, { params: { version } }),
   pushSso: (id: UUID) => http.post<SsoConnectionView>(`${IDENTITY}/sso/connections/${id}/push`),
+  /** Records the test sign-in the caller just made through the connection (token claim `identity_provider`). */
+  testSso: (id: UUID) => http.post<SsoConnectionView>(`${IDENTITY}/sso/connections/${id}/test-login`),
   deleteSso: (id: UUID) => http.delete<void>(`${IDENTITY}/sso/connections/${id}`),
   ssoPolicy: () => http.get<SsoPolicyView>(`${IDENTITY}/sso/policy`),
   updateSsoPolicy: (body: { ssoOnlyRoleCodes: string[]; ownerPasswordKept: boolean; version: number }) =>

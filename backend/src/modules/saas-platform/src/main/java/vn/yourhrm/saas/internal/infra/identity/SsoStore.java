@@ -25,7 +25,8 @@ public class SsoStore {
 
     /** One stored connection. */
     public record StoredConnection(UUID id, String brokerAlias, SsoConnection connection, boolean clientSecretSet,
-            String syncStatus, String syncError, Instant syncedAt, int version, Instant updatedAt) {
+            String syncStatus, String syncError, Instant syncedAt, int version, Instant updatedAt,
+            Instant testLoginAt) {
     }
 
     /** The tenant's "SSO only" groups. */
@@ -38,7 +39,7 @@ public class SsoStore {
             id, broker_alias, alias, preset, display_name, issuer, client_id, entra_tenant, authorization_url,
             token_url, jwks_url, saml_entity_id, saml_sso_url, saml_signing_cert, match_claim, claim_name,
             email_domains, jit_link, enabled, client_secret_set, sync_status, sync_error, synced_at, version,
-            updated_at""";
+            updated_at, test_login_at""";
 
     private final SaasDb db;
 
@@ -77,7 +78,11 @@ public class SsoStore {
         return id;
     }
 
-    public void update(UUID tenant, UUID id, SsoConnection c, boolean secretSet, UUID actor) {
+    /**
+     * Updates the connection; {@code retest}: the IdP or the claim mapping changed, so the test sign-in must be
+     * repeated before "SSO only" is switched on again (D-dev3-09).
+     */
+    public void update(UUID tenant, UUID id, SsoConnection c, boolean secretSet, UUID actor, boolean retest) {
         db.jdbc().sql("""
                         update saas.identity_provider_config
                            set preset = :preset, protocol = :protocol, display_name = :name, client_id = :client,
@@ -85,10 +90,20 @@ public class SsoStore {
                                authorization_url = :auth, token_url = :token, jwks_url = :jwks, saml_entity_id = :entity,
                                saml_sso_url = :sso, saml_signing_cert = :cert, match_claim = :match, claim_name = :claim,
                                email_domains = cast(:domains as text[]), jit_link = :jit, enabled = :enabled,
-                               version = version + 1, sync_status = 'PENDING', updated_by = :actor, updated_at = now()
+                               version = version + 1, sync_status = 'PENDING', updated_by = :actor, updated_at = now(),
+                               test_login_at = case when :retest then null else test_login_at end,
+                               test_login_by = case when :retest then null else test_login_by end
                          where tenant_id = :t and id = :id""")
                 .paramSource(params(c).addValue("t", tenant).addValue("id", id).addValue("secret", secretSet)
-                        .addValue("actor", actor)).update();
+                        .addValue("actor", actor).addValue("retest", retest)).update();
+    }
+
+    /** A successful test sign-in through the connection by {@code actor}. */
+    public void markTestLogin(UUID tenant, UUID id, UUID actor) {
+        db.jdbc().sql("""
+                        update saas.identity_provider_config set test_login_at = now(), test_login_by = :a
+                         where tenant_id = :t and id = :id""")
+                .param("t", tenant).param("id", id).param("a", actor).update();
     }
 
     public void markSync(UUID tenant, UUID id, String status, String error) {
@@ -143,7 +158,7 @@ public class SsoStore {
                 rs.getBoolean(19));
         return new StoredConnection(rs.getObject(1, UUID.class), rs.getString(2), c, rs.getBoolean(20),
                 rs.getString(21), rs.getString(22), instant(rs.getTimestamp(23)), rs.getInt(24),
-                instant(rs.getTimestamp(25)));
+                instant(rs.getTimestamp(25)), instant(rs.getTimestamp(26)));
     }
 
     private static List<String> strings(Array a) throws SQLException {

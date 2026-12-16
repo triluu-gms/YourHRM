@@ -648,6 +648,13 @@
       "emailDomains": "E-mail domains",
       "jitLink": "Link existing users on first sign-in",
       "enabled": "Enabled"
-    }
+    },
+    "tested": "Test sign-in OK {at}",
+    "untested": "Not tested",
+    "testLogin": "Test sign-in",
+    "testRecorded": "Test sign-in recorded",
+    "needTest": "Before making a group SSO-only, sign in once through an enabled connection (\"Test sign-in\").",
+    "noLocalAdmin": "No active Owner or Tenant Admin with MFA can sign in with a password: if the identity provider fails, nobody can get in to fix SSO.",
+    "localAdmins": "Local admins with MFA (emergency sign-in): {count}"
   }
 }
