@@ -21,7 +21,8 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
 
 /**
  * JIT link of a first SSO sign-in (D-dev3-11, BR-SAAS-041 "link to an existing user"): never creates a user (that is
- * SCIM, BR-SAAS-042). The connection's claim (e-mail / UPN = login / employee code) must match exactly ONE ACTIVE user
+ * SCIM, BR-SAAS-042). The connection's claim (e-mail / UPN = login / employee code of the linked employment,
+ * D-dev3-16) must match exactly ONE ACTIVE user
  * of the connection's own tenant that already has an identity; by e-mail only when the IdP verified it. Never another
  * tenant: the directory searched is the tenant's. Every decision is in {@code saas.identity_action}
  * ({@code SSO_LINKED} / {@code SSO_LINK_REJECTED}) with the claim TYPE and the reason, never the claim value. A link
@@ -88,13 +89,13 @@ public class SsoJitLinkService {
         if (claim == MatchClaim.EMAIL && !in.emailVerified()) {
             return Decision.rejected("EMAIL_NOT_VERIFIED");
         }
-        if (claim == MatchClaim.EMPLOYEE_CODE) {
-            // the directory holds no employee code yet: refused rather than guessed (D-dev3-15)
+        if (claim == MatchClaim.EMPLOYEE_CODE && users.stream().allMatch(u -> u.employeeCode() == null)) {
+            // D-dev3-16: until Core provides the employee code, refused rather than guessed from the login
             return Decision.rejected("EMPLOYEE_CODE_NOT_SUPPORTED");
         }
         List<DirectoryUser> matches = users.stream()
                 .filter(u -> "ACTIVE".equals(u.status()) && u.identityId() != null)
-                .filter(u -> value.equals(lower(claim == MatchClaim.EMAIL ? u.email() : u.login())))
+                .filter(u -> value.equals(lower(key(claim, u))))
                 .toList();
         if (matches.isEmpty()) {
             return Decision.rejected("NO_MATCH");
@@ -118,6 +119,15 @@ public class SsoJitLinkService {
         idp.removeBrokerLink(tenant, u.identityId(), c.brokerAlias());
         tx.executeWithoutResult(s -> actions.action(tenant, "SSO_LINK_REMOVED", userAccountId, ctx.userAccountId(),
                 "DONE", Map.of("alias", c.connection().alias())));
+    }
+
+    /** The user's value for the claim; by employee code only an account linked to an employment has one. */
+    private static String key(MatchClaim claim, DirectoryUser u) {
+        return switch (claim) {
+            case EMAIL -> u.email();
+            case UPN -> u.login();
+            case EMPLOYEE_CODE -> u.employmentId() == null ? null : u.employeeCode();
+        };
     }
 
     private static String lower(String s) {
