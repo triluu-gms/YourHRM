@@ -99,6 +99,9 @@ class KeycloakLiveTest {
                     JsonMapper.builder().build());
             assertThat(idp.ensureIdentity(tenant, new NewIdentity("sp8o." + suffix + "@demo.local",
                     "sp8o." + suffix + "@demo.local", "Both", "vi-VN"))).isEqualTo(both);   // joins org as well
+            // D-dev2-19: an existing identity joins another Organization; twice is harmless
+            provisioning.addOrganizationMember(null, org, both);
+            provisioning.addOrganizationMember(null, org, both);
 
             // TERMINATING closes the tenant's own accounts (marked), a member of another tenant stays open, a leaver
             // disabled before stays disabled when the tenant comes back; ACTIVE opens only what it closed
