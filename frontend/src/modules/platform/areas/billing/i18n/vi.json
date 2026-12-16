@@ -1,19 +1,69 @@
 {
-  "action": { "approve": "Duyệt", "reject": "Từ chối", "confirm": "Xác nhận", "cancel": "Hủy" },
-  "common": { "yes": "Có", "no": "Không" },
+  "action": {
+    "approve": "Duyệt",
+    "reject": "Từ chối",
+    "confirm": "Xác nhận",
+    "cancel": "Hủy"
+  },
+  "common": {
+    "yes": "Có",
+    "no": "Không"
+  },
   "field": {
-    "tenant": "Tenant", "status": "Trạng thái", "invoiceNo": "Số hóa đơn", "invoiceId": "ID hóa đơn", "buyer": "Người mua",
-    "taxCode": "Mã số thuế", "period": "Kỳ", "kind": "Loại", "total": "Tổng tiền", "subtotal": "Tiền trước thuế", "vat": "Thuế GTGT",
-    "balance": "Còn phải thu", "dueDate": "Hạn thanh toán", "einvoice": "Hóa đơn điện tử", "vatCategory": "Loại thuế GTGT",
-    "lookupCode": "Mã tra cứu", "item": "Nội dung", "quantity": "Số lượng", "unitPrice": "Đơn giá", "amount": "Số tiền",
-    "vatRate": "Thuế suất %", "createdAt": "Thời điểm tạo", "occurredAt": "Thời điểm", "method": "Hình thức", "reference": "Tham chiếu",
-    "valueDate": "Ngày giá trị", "bankTxnRef": "Mã giao dịch NH", "content": "Nội dung", "note": "Ghi chú", "reason": "Lý do",
-    "entryType": "Bút toán", "source": "Nguồn", "plan": "Gói", "version": "Phiên bản", "modules": "Phân hệ",
-    "validity": "Hiệu lực", "validFrom": "Hiệu lực từ", "validTo": "Hiệu lực đến", "subscriptions": "Số thuê bao",
-    "code": "Mã", "name": "Tên", "description": "Mô tả", "discount": "Giảm giá", "discountType": "Hình thức giảm",
-    "discountValue": "Mức giảm", "appliesTo": "Áp dụng cho", "durationMonths": "Số tháng áp dụng",
-    "maxRedemptions": "Số lần dùng tối đa", "redemptions": "Đã dùng", "stackable": "Cộng dồn", "active": "Đang dùng",
-    "company": "Công ty", "email": "E-mail", "fullName": "Họ tên"
+    "tenant": "Tenant",
+    "status": "Trạng thái",
+    "invoiceNo": "Số hóa đơn",
+    "invoiceId": "ID hóa đơn",
+    "buyer": "Người mua",
+    "taxCode": "Mã số thuế",
+    "period": "Kỳ",
+    "kind": "Loại",
+    "total": "Tổng tiền",
+    "subtotal": "Tiền trước thuế",
+    "vat": "Thuế GTGT",
+    "balance": "Còn phải thu",
+    "dueDate": "Hạn thanh toán",
+    "einvoice": "Hóa đơn điện tử",
+    "vatCategory": "Loại thuế GTGT",
+    "lookupCode": "Mã tra cứu",
+    "item": "Nội dung",
+    "quantity": "Số lượng",
+    "unitPrice": "Đơn giá",
+    "amount": "Số tiền",
+    "vatRate": "Thuế suất %",
+    "createdAt": "Thời điểm tạo",
+    "occurredAt": "Thời điểm",
+    "method": "Hình thức",
+    "reference": "Tham chiếu",
+    "valueDate": "Ngày giá trị",
+    "bankTxnRef": "Mã giao dịch NH",
+    "content": "Nội dung",
+    "note": "Ghi chú",
+    "reason": "Lý do",
+    "entryType": "Bút toán",
+    "source": "Nguồn",
+    "plan": "Gói",
+    "version": "Phiên bản",
+    "modules": "Phân hệ",
+    "validity": "Hiệu lực",
+    "validFrom": "Hiệu lực từ",
+    "validTo": "Hiệu lực đến",
+    "subscriptions": "Số thuê bao",
+    "code": "Mã",
+    "name": "Tên",
+    "description": "Mô tả",
+    "discount": "Giảm giá",
+    "discountType": "Hình thức giảm",
+    "discountValue": "Mức giảm",
+    "appliesTo": "Áp dụng cho",
+    "durationMonths": "Số tháng áp dụng",
+    "maxRedemptions": "Số lần dùng tối đa",
+    "redemptions": "Đã dùng",
+    "stackable": "Cộng dồn",
+    "active": "Đang dùng",
+    "company": "Công ty",
+    "email": "E-mail",
+    "fullName": "Họ tên"
   },
   "validation": {
     "required": "Bắt buộc nhập",
@@ -21,20 +71,64 @@
     "taxCode": "10 chữ số, hoặc 10 chữ số-3 chữ số với chi nhánh"
   },
   "status": {
-    "DRAFT": "Nháp", "PENDING": "Đang phát hành", "ISSUED": "Đã phát hành", "SENT": "Đã gửi", "PAID": "Đã thanh toán", "CANCELLED": "Đã hủy",
-    "REPLACED": "Đã thay thế", "FAILED": "Lỗi", "SUCCEEDED": "Thành công", "UNMATCHED": "Chưa đối chiếu", "MATCHED": "Đã đối chiếu",
-    "IGNORED": "Bỏ qua", "REVIEW": "Chờ xem xét", "PENDING_OTP": "Chờ mã e-mail",
-    "PENDING_PHONE_OTP": "Chờ mã điện thoại", "PROVISIONED": "Đã tạo tenant", "REJECTED": "Từ chối", "EXPIRED": "Hết hạn",
-    "LOCKED": "Bị khóa", "PENDING_ACCEPTANCE": "Chờ chấp nhận", "PENDING_APPROVAL": "Chờ duyệt",
-    "COMPLETED": "Hoàn tất", "PUBLISHED": "Đã công bố", "RETIRED": "Ngừng bán", "ACTIVE": "Đang dùng", "CREDIT": "Ghi có",
-    "APPLIED": "Đã cấn trừ", "REFUND": "Hoàn tiền"
+    "DRAFT": "Nháp",
+    "PENDING": "Đang phát hành",
+    "ISSUED": "Đã phát hành",
+    "SENT": "Đã gửi",
+    "PAID": "Đã thanh toán",
+    "CANCELLED": "Đã hủy",
+    "REPLACED": "Đã thay thế",
+    "FAILED": "Lỗi",
+    "SUCCEEDED": "Thành công",
+    "UNMATCHED": "Chưa đối chiếu",
+    "MATCHED": "Đã đối chiếu",
+    "IGNORED": "Bỏ qua",
+    "REVIEW": "Chờ xem xét",
+    "PENDING_OTP": "Chờ mã e-mail",
+    "PENDING_PHONE_OTP": "Chờ mã điện thoại",
+    "PROVISIONED": "Đã tạo tenant",
+    "REJECTED": "Từ chối",
+    "EXPIRED": "Hết hạn",
+    "LOCKED": "Bị khóa",
+    "PENDING_ACCEPTANCE": "Chờ chấp nhận",
+    "PENDING_APPROVAL": "Chờ duyệt",
+    "COMPLETED": "Hoàn tất",
+    "PUBLISHED": "Đã công bố",
+    "RETIRED": "Ngừng bán",
+    "ACTIVE": "Đang dùng",
+    "CREDIT": "Ghi có",
+    "APPLIED": "Đã cấn trừ",
+    "REFUND": "Hoàn tiền"
   },
-  "kind": { "REGULAR": "Thông thường", "ADJUSTMENT": "Điều chỉnh", "REPLACEMENT": "Thay thế" },
-  "method": { "ONLINE": "Trực tuyến", "BANK_TRANSFER": "Chuyển khoản", "MANUAL": "Ghi nhận tay" },
-  "source": { "OVERPAYMENT": "Trả thừa", "ADJUSTMENT": "Điều chỉnh giảm", "REPLACEMENT": "Hóa đơn thay thế" },
-  "path": { "OWNER_INITIATED": "Chủ sở hữu khởi tạo", "VENDOR_VERIFIED": "Nhà cung cấp xác minh" },
-  "discountType": { "PERCENT": "Phần trăm", "AMOUNT": "Số tiền cố định", "FREE_MONTHS": "Tháng miễn phí" },
-  "discount": { "PERCENT": "{value}%", "AMOUNT": "{value} đ", "FREE_MONTHS": "{value} tháng miễn phí" },
+  "kind": {
+    "REGULAR": "Thông thường",
+    "ADJUSTMENT": "Điều chỉnh",
+    "REPLACEMENT": "Thay thế"
+  },
+  "method": {
+    "ONLINE": "Trực tuyến",
+    "BANK_TRANSFER": "Chuyển khoản",
+    "MANUAL": "Ghi nhận tay"
+  },
+  "source": {
+    "OVERPAYMENT": "Trả thừa",
+    "ADJUSTMENT": "Điều chỉnh giảm",
+    "REPLACEMENT": "Hóa đơn thay thế"
+  },
+  "path": {
+    "OWNER_INITIATED": "Chủ sở hữu khởi tạo",
+    "VENDOR_VERIFIED": "Nhà cung cấp xác minh"
+  },
+  "discountType": {
+    "PERCENT": "Phần trăm",
+    "AMOUNT": "Số tiền cố định",
+    "FREE_MONTHS": "Tháng miễn phí"
+  },
+  "discount": {
+    "PERCENT": "{value}%",
+    "AMOUNT": "{value} đ",
+    "FREE_MONTHS": "{value} tháng miễn phí"
+  },
   "duplicate": {
     "TAX_CODE_EXISTS": "MST đã là khách hàng",
     "TAX_CODE_TRIAL_USED": "MST đã dùng thử",
@@ -42,7 +136,10 @@
     "DOMAIN_EXISTS": "Tên miền e-mail của khách hàng hiện có"
   },
   "dunningAction": {
-    "REMIND": "Nhắc nợ", "SUSPEND_READ_ONLY": "Chỉ đọc", "SUSPEND_LOCKED": "Khóa", "REACTIVATE": "Mở lại"
+    "REMIND": "Nhắc nợ",
+    "SUSPEND_READ_ONLY": "Chỉ đọc",
+    "SUSPEND_LOCKED": "Khóa",
+    "REACTIVATE": "Mở lại"
   },
   "invoices": {
     "title": "Hóa đơn",
@@ -59,14 +156,37 @@
     "issueFailed": "Không phát hành được hóa đơn điện tử; xem lỗi",
     "delete": "Xóa nháp",
     "deleteConfirm": "Xóa hóa đơn nháp này?",
-    "deleted": "Đã xóa hóa đơn nháp"
+    "deleted": "Đã xóa hóa đơn nháp",
+    "run": "Lập hóa đơn kỳ",
+    "runConfirm": "Lập hóa đơn nháp cho mọi tenant có kỳ kết thúc hôm qua?",
+    "runDone": "Lập hóa đơn: {drafts} nháp, {skipped} bỏ qua, {errors} lỗi",
+    "dunning": "Chạy nhắc nợ",
+    "dunningConfirm": "Chạy các bước nhắc nợ hôm nay (nhắc, chỉ đọc, khóa)?",
+    "dunningDone": "Nhắc nợ: {tenants} tenant, {steps} bước, {errors} lỗi",
+    "recordPayment": "Ghi nhận thanh toán",
+    "paymentRecorded": "Đã ghi nhận thanh toán",
+    "adjust": "Điều chỉnh",
+    "adjusted": "Đã tạo hóa đơn điều chỉnh",
+    "adjustHint": "Số âm thành số dư có; số dương là khoản phải thu mới với hạn thanh toán riêng.",
+    "adjustAmount": "Số tiền (âm để giảm)"
   },
   "payments": {
     "title": "Thanh toán & công nợ",
     "subTitle": "Thanh toán trực tuyến và ghi nhận tay, đối chiếu sao kê, số dư có và nhắc nợ",
     "tab": "Thanh toán"
   },
-  "reconciliation": { "tab": "Đối chiếu sao kê", "match": "Đối chiếu", "ignore": "Bỏ qua", "matched": "Đã đối chiếu dòng sao kê" },
+  "reconciliation": {
+    "tab": "Đối chiếu sao kê",
+    "match": "Đối chiếu",
+    "ignore": "Bỏ qua",
+    "matched": "Đã đối chiếu dòng sao kê",
+    "import": "Nhập sao kê",
+    "imported": "Sao kê: {imported} dòng, {matched} đã khớp, {unmatched} chưa khớp, {duplicates} đã nhập trước",
+    "statementRef": "Số hiệu sao kê",
+    "lines": "Các dòng",
+    "linesHint": "mã GD;yyyy-mm-dd;số tiền;nội dung, mỗi dòng một giao dịch (đọc được {count})",
+    "badLines": "Dòng không đọc được: {lines}"
+  },
   "credits": {
     "tab": "Số dư có",
     "balance": "Số dư có",
@@ -74,7 +194,12 @@
     "refunded": "Đã ghi nhận hoàn tiền",
     "amountRange": "Từ 1 đến số dư có"
   },
-  "dunning": { "title": "Nhắc nợ", "action": "Bước", "daysOverdue": "Số ngày quá hạn", "outcome": "Kết quả" },
+  "dunning": {
+    "title": "Nhắc nợ",
+    "action": "Bước",
+    "daysOverdue": "Số ngày quá hạn",
+    "outcome": "Kết quả"
+  },
   "catalogue": {
     "title": "Danh mục gói & giá",
     "subTitle": "Phiên bản gói, bảng giá và mã khuyến mại",

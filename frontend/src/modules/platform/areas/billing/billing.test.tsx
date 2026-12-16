@@ -4,7 +4,7 @@ import { screen, userEvent, waitFor, within } from '@/test/render';
 import { changeLanguage } from '@/shared/i18n';
 import { PlatformRoles as R } from '../../menu';
 import { OPERATOR_ID, operator, renderConsole, sessionHandler } from '../console/testing';
-import { previousInvoice, totalDelta, type InvoiceRow, type Transfer } from './api';
+import { parseStatement, previousInvoice, totalDelta, type InvoiceRow, type Transfer } from './api';
 import { seriesMatchesYear } from './SeriesPage';
 
 const T1 = '018f0000-0000-7000-8000-0000000003a1';
@@ -44,6 +44,15 @@ describe('helpers', () => {
     expect(totalDelta(draft, october)).toEqual({ amount: 1800000, percent: 20 });
     expect(totalDelta(draft, undefined)).toBeNull();
     expect(previousInvoice(october, [draft, october])).toBeUndefined();
+  });
+
+  it('reads pasted statement lines', () => {
+    const r = parseStatement('FT1;2026-12-15;10.800.000;YHRM INV-1\n\nFT2\t2026-12-16\t500000\nbad line\nFT3;15/12/2026;1;x');
+    expect(r.lines).toEqual([
+      { bankTxnRef: 'FT1', valueDate: '2026-12-15', amount: 10800000, content: 'YHRM INV-1' },
+      { bankTxnRef: 'FT2', valueDate: '2026-12-16', amount: 500000, content: null },
+    ]);
+    expect(r.bad).toEqual([4, 5]);
   });
 
   it('checks the series against the year like the backend', () => {
@@ -114,6 +123,44 @@ describe('InvoicesPage', () => {
     expect(await within(drawer).findByText('Payroll – 50 employees')).toBeInTheDocument();
     expect(within(drawer).queryByRole('button', { name: /Approve and issue/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Send pending e-invoices/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('Issued invoice actions', () => {
+  it('records a manual payment of the balance', async () => {
+    const issued = inv({ status: 'ISSUED', einvoiceNo: '0000123', einvoiceSeries: 'C26TAA' });
+    let body: unknown;
+    server.use(
+      sessionHandler(operator([R.COMMERCIAL_ADMIN])),
+      http.get(`${B}/invoices`, () => HttpResponse.json([issued])),
+      http.get(`${B}/tenants/${T1}/invoices/${I1}`, () => HttpResponse.json({ invoice: issued, balance: 10800000, lines: [] })),
+      http.post(`${B}/tenants/${T1}/invoices/${I1}/payments`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ id: 'p', invoiceId: I1, method: 'MANUAL', amount: 10800000, status: 'SUCCEEDED', createdAt: '2026-12-16T00:00:00Z' }, { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderConsole('/platform/billing/invoices');
+    await user.click(await screen.findByText('INV-2026-12-0001'));
+    const drawer = await screen.findByRole('dialog');
+    await user.click(await within(drawer).findByRole('button', { name: 'Record a payment' }));
+    const modal = (await screen.findAllByRole('dialog')).at(-1) as HTMLElement;
+    await user.type(within(modal).getByLabelText('Reference'), 'UNC 0912');
+    await user.click(within(modal).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(body).toEqual({ amount: 10800000, reference: 'UNC 0912' }));
+  });
+
+  it('runs the invoices of the period', async () => {
+    server.use(
+      sessionHandler(operator([R.COMMERCIAL_ADMIN])),
+      http.get(`${B}/invoices`, () => HttpResponse.json([])),
+      http.post(`${B}/invoice-runs`, () => HttpResponse.json({ periodFrom: '2026-11-01', drafts: 3, skipped: 1, errors: [] })),
+    );
+    const user = userEvent.setup();
+    renderConsole('/platform/billing/invoices');
+    await user.click(await screen.findByRole('button', { name: /Run invoices/ }));
+    await user.click(await screen.findByRole('button', { name: 'Confirm' }));
+    expect(await screen.findByText('Invoice run: 3 drafts, 1 skipped, 0 errors')).toBeInTheDocument();
   });
 });
 

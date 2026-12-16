@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { UUID } from '@/shared/api';
-import { billingApi, type CampaignInput, type PromoInput, type SeriesInput, type TransferRequest } from './api';
+import { billingApi, type CorrectionInput, type StatementInput, type CampaignInput, type PromoInput, type SeriesInput, type TransferRequest } from './api';
 
 /** Operator billing data hangs under `['platform', 'billing']`. */
 export const billingKeys = {
@@ -82,3 +82,13 @@ export const useRequestTransfer = () =>
 export const useApproveTransfer = () => useAction(({ tenantId, id }: { tenantId: UUID; id: UUID }) => billingApi.approveTransfer(tenantId, id));
 export const useRejectTransfer = () =>
   useAction(({ tenantId, id, note }: { tenantId: UUID; id: UUID; note: string }) => billingApi.rejectTransfer(tenantId, id, note));
+
+export const useInvoiceRun = () => useAction((_: void) => billingApi.invoiceRun());
+export const useDunningRun = () => useAction((_: void) => billingApi.dunningRun());
+export const useAdjust = () =>
+  useAction(({ tenantId, id, body }: { tenantId: UUID; id: UUID; body: CorrectionInput }) => billingApi.adjust(tenantId, id, body));
+export const useManualPayment = () =>
+  useAction(({ tenantId, id, amount, reference }: { tenantId: UUID; id: UUID; amount: number; reference: string }) =>
+    billingApi.manualPayment(tenantId, id, amount, reference),
+  );
+export const useImportStatement = () => useAction((body: StatementInput) => billingApi.importStatement(body));

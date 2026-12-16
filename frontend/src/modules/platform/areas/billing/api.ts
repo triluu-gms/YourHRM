@@ -322,6 +322,58 @@ export interface TransferRequest {
   evidenceRef: string;
 }
 
+export interface RunReport {
+  periodFrom: ISODate;
+  drafts: number;
+  skipped: number;
+  errors: string[];
+}
+
+export interface DunningReport {
+  day: ISODate;
+  tenants: number;
+  steps: number;
+  errors: string[];
+}
+
+export interface CorrectionInput {
+  reason: string;
+  lines: { itemCode: string; description: string; quantity: number; unitPrice: number; amount: number }[];
+}
+
+export interface StatementInput {
+  statementRef: string;
+  lines: { bankTxnRef: string; valueDate: ISODate; amount: number; content?: string | null }[];
+}
+
+export interface ImportReport {
+  statementRef: string;
+  imported: number;
+  duplicates: number;
+  matched: number;
+  unmatched: number;
+}
+
+/**
+ * Bank statement lines pasted as `reference;yyyy-mm-dd;amount;content`, one per line (`,` also separates). Returns the
+ * lines and the 1-based numbers of the lines that could not be read.
+ */
+export function parseStatement(text: string): { lines: StatementInput['lines']; bad: number[] } {
+  const lines: StatementInput['lines'] = [];
+  const bad: number[] = [];
+  text.split(/\r?\n/).forEach((raw, i) => {
+    if (!raw.trim()) return;
+    const [ref, date, amount, ...rest] = raw.split(/[;\t]/).map((x) => x.trim());
+    const n = Number((amount ?? '').replace(/[.\s]/g, '').replace(',', '.'));
+    if (!ref || !/^\d{4}-\d{2}-\d{2}$/.test(date ?? '') || !Number.isFinite(n) || n <= 0) {
+      bad.push(i + 1);
+      return;
+    }
+    lines.push({ bankTxnRef: ref, valueDate: date as ISODate, amount: n, content: rest.join(' ') || null });
+  });
+  return { lines, bad };
+}
+
 // ------------------------------------------------------------------------------------------------ calls
 
 const q = (params: QueryParams) => ({ params });
@@ -345,6 +397,12 @@ export const billingApi = {
   series: () => http.get<SeriesRow[]>(`${B}/einvoice-series`),
   saveSeries: (body: SeriesInput) => http.put<SeriesRow[]>(`${B}/einvoice-series`, body),
   dunning: (tenantId: UUID) => http.get<DunningEvent[]>(`${B}/tenants/${tenantId}/dunning`),
+  invoiceRun: (day?: ISODate) => http.post<RunReport>(`${B}/invoice-runs`, day ? { day } : {}),
+  dunningRun: (day?: ISODate) => http.post<DunningReport>(`${B}/dunning-runs`, day ? { day } : {}),
+  adjust: (tenantId: UUID, id: UUID, body: CorrectionInput) => http.post<InvoiceView>(`${B}/tenants/${tenantId}/invoices/${id}/adjustments`, body),
+  manualPayment: (tenantId: UUID, id: UUID, amount: number, reference: string) =>
+    http.post<PaymentRow>(`${B}/tenants/${tenantId}/invoices/${id}/payments`, { amount, reference }),
+  importStatement: (body: StatementInput) => http.post<ImportReport>(`${B}/reconciliation/statements`, body),
 
   payments: (f: { tenantId?: UUID; status?: string; limit?: number }) => http.get<PaymentRow[]>(`${B}/payments`, q(f)),
   statementLines: (status?: string) => http.get<StatementLine[]>(`${B}/reconciliation/lines`, q({ status })),

@@ -6,9 +6,9 @@ import { DataTable, PageHeader } from '@/shared/components';
 import { formatDate, formatDateTime } from '@/shared/format';
 import { ReasonModal, TenantPicker, useConsoleFeedback, useTarget } from '../console/common';
 import { usePlatformRole } from '../console/session';
-import type { CreditEntry, DunningEvent, PaymentRow, StatementLine } from './api';
+import { parseStatement, type CreditEntry, type DunningEvent, type PaymentRow, type StatementLine } from './api';
 import { BillingProblem, BillingRoles, BillingStatus, money } from './common';
-import { useCredits, useDunning, useIgnoreLine, useMatchLine, usePayments, useRefund, useStatementLines } from './queries';
+import { useCredits, useDunning, useIgnoreLine, useImportStatement, useMatchLine, usePayments, useRefund, useStatementLines } from './queries';
 import { BILLING_NS } from './i18n';
 
 /** Payments, bank reconciliation, credit balance / refunds and dunning of a tenant (BR-SAAS-016/017, D-dev1-09/14). */
@@ -89,6 +89,10 @@ function ReconciliationTab() {
   };
   return (
     <>
+      <Space style={{ marginBottom: 12 }}>
+        {canEdit ? <ImportStatement /> : null}
+      </Space>
+      <br />
       <Select
         allowClear
         style={{ width: 200, marginBottom: 12 }}
@@ -158,6 +162,58 @@ function ReconciliationTab() {
           ignore.mutate({ lineId: line.id, note }, { onSuccess: () => ignoring.close() });
         }}
       />
+    </>
+  );
+}
+
+/** Imports bank statement lines (pasted from the bank's export); lines whose content carries an invoice number match. */
+function ImportStatement() {
+  const { t } = useTranslation(BILLING_NS);
+  const [open, setOpen] = useState(false);
+  const [ref, setRef] = useState('');
+  const [text, setText] = useState('');
+  const run = useImportStatement();
+  const fb = useConsoleFeedback();
+  const parsed = parseStatement(text);
+  const submit = async () => {
+    try {
+      const r = await run.mutateAsync({ statementRef: ref.trim(), lines: parsed.lines });
+      fb.done(t('reconciliation.imported', { imported: r.imported, matched: r.matched, unmatched: r.unmatched, duplicates: r.duplicates }));
+      setOpen(false);
+      setText('');
+      setRef('');
+    } catch {
+      // shown in the modal
+    }
+  };
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>{t('reconciliation.import')}</Button>
+      <Modal
+        open={open}
+        width={640}
+        title={t('reconciliation.import')}
+        onCancel={() => setOpen(false)}
+        onOk={() => void submit()}
+        okText={t('action.confirm')}
+        cancelText={t('action.cancel')}
+        okButtonProps={{ loading: run.isPending, disabled: !ref.trim() || parsed.lines.length === 0 || parsed.bad.length > 0 }}
+        destroyOnHidden
+      >
+        <BillingProblem error={run.error} style={{ marginBottom: 12 }} />
+        <Form layout="vertical">
+          <Form.Item label={t('reconciliation.statementRef')} required>
+            <Input aria-label={t('reconciliation.statementRef')} value={ref} onChange={(e) => setRef(e.target.value)} maxLength={100} />
+          </Form.Item>
+          <Form.Item
+            label={t('reconciliation.lines')}
+            extra={parsed.bad.length ? t('reconciliation.badLines', { lines: parsed.bad.join(', ') }) : t('reconciliation.linesHint', { count: parsed.lines.length })}
+            validateStatus={parsed.bad.length ? 'error' : undefined}
+          >
+            <Input.TextArea aria-label={t('reconciliation.lines')} rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder="FT26350001;2026-12-15;10800000;YHRM INV-2026-12-0001" />
+          </Form.Item>
+        </Form>
+      </Modal>
     </>
   );
 }

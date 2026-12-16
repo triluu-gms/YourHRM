@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Alert, Button, Drawer, Popconfirm, Select, Space, Table, Typography } from 'antd';
-import { CloudUploadOutlined, DeleteOutlined, SendOutlined } from '@ant-design/icons';
+import { Alert, Button, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Typography } from 'antd';
+import { CloudUploadOutlined, DeleteOutlined, FileAddOutlined, NotificationOutlined, SendOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { DataTable, DescriptionList, PageHeader } from '@/shared/components';
@@ -9,7 +9,7 @@ import { TenantPicker, useConsoleFeedback } from '../console/common';
 import { usePlatformRole } from '../console/session';
 import { balanceOf, previousInvoice, totalDelta, type InvoiceLine, type InvoiceRow } from './api';
 import { BillingProblem, BillingRoles, BillingStatus, money } from './common';
-import { useDeleteDraft, useDispatch, useInvoice, useInvoices, useIssueInvoice } from './queries';
+import { useAdjust, useDeleteDraft, useDispatch, useDunningRun, useInvoice, useInvoiceRun, useInvoices, useIssueInvoice, useManualPayment } from './queries';
 import { BILLING_NS } from './i18n';
 
 const STATUSES = ['DRAFT', 'PENDING', 'ISSUED', 'SENT', 'PAID', 'FAILED', 'CANCELLED', 'REPLACED'];
@@ -26,7 +26,25 @@ export function InvoicesPage() {
   const q = useInvoices({ tenantId, status, limit: 500 });
   const all = useInvoices({ tenantId, limit: 500 });
   const dispatch = useDispatch();
+  const invoiceRun = useInvoiceRun();
+  const dunningRun = useDunningRun();
   const fb = useConsoleFeedback();
+  const runInvoices = async () => {
+    try {
+      const r = await invoiceRun.mutateAsync();
+      fb.done(t('invoices.runDone', { drafts: r.drafts, skipped: r.skipped, errors: r.errors.length }));
+    } catch (e) {
+      fb.failed(e);
+    }
+  };
+  const runDunning = async () => {
+    try {
+      const r = await dunningRun.mutateAsync();
+      fb.done(t('invoices.dunningDone', { tenants: r.tenants, steps: r.steps, errors: r.errors.length }));
+    } catch (e) {
+      fb.failed(e);
+    }
+  };
   const canEdit = usePlatformRole(...BillingRoles.EDIT);
   const runDispatch = async () => {
     try {
@@ -43,9 +61,21 @@ export function InvoicesPage() {
         subTitle={t('invoices.subTitle')}
         extra={
           canEdit ? (
-            <Button icon={<CloudUploadOutlined />} loading={dispatch.isPending} onClick={() => void runDispatch()}>
-              {t('invoices.dispatch')}
-            </Button>
+            <Space wrap>
+              <Popconfirm title={t('invoices.runConfirm')} okText={t('action.confirm')} cancelText={t('action.cancel')} onConfirm={() => void runInvoices()}>
+                <Button icon={<FileAddOutlined />} loading={invoiceRun.isPending}>
+                  {t('invoices.run')}
+                </Button>
+              </Popconfirm>
+              <Popconfirm title={t('invoices.dunningConfirm')} okText={t('action.confirm')} cancelText={t('action.cancel')} onConfirm={() => void runDunning()}>
+                <Button icon={<NotificationOutlined />} loading={dunningRun.isPending}>
+                  {t('invoices.dunning')}
+                </Button>
+              </Popconfirm>
+              <Button icon={<CloudUploadOutlined />} loading={dispatch.isPending} onClick={() => void runDispatch()}>
+                {t('invoices.dispatch')}
+              </Button>
+            </Space>
           ) : null
         }
       />
@@ -179,6 +209,93 @@ function InvoiceDrawer({ invoice, all, canEdit, onClose }: { invoice: InvoiceRow
           </Popconfirm>
         </Space>
       ) : null}
+      {canEdit && ['ISSUED', 'SENT', 'PAID'].includes(inv.status) ? <IssuedActions invoice={inv} /> : null}
     </Drawer>
+  );
+}
+
+interface PaymentForm {
+  amount: number;
+  reference: string;
+}
+
+interface AdjustForm {
+  reason: string;
+  description: string;
+  amount: number;
+}
+
+/** Manual payment (bank transfer seen outside the statements) and adjustment of an issued invoice (BR-SAAS-015/016). */
+function IssuedActions({ invoice }: { invoice: InvoiceRow }) {
+  const { t } = useTranslation(BILLING_NS);
+  const [open, setOpen] = useState<'pay' | 'adjust' | null>(null);
+  const pay = useManualPayment();
+  const adjust = useAdjust();
+  const fb = useConsoleFeedback();
+  const [payForm] = Form.useForm<PaymentForm>();
+  const [adjustForm] = Form.useForm<AdjustForm>();
+  const balance = balanceOf(invoice);
+  const submit = async () => {
+    try {
+      if (open === 'pay') {
+        const v = await payForm.validateFields();
+        await pay.mutateAsync({ tenantId: invoice.tenantId, id: invoice.id, amount: v.amount, reference: v.reference.trim() });
+        fb.done(t('invoices.paymentRecorded'));
+      } else {
+        const v = await adjustForm.validateFields();
+        await adjust.mutateAsync({
+          tenantId: invoice.tenantId,
+          id: invoice.id,
+          body: { reason: v.reason.trim(), lines: [{ itemCode: 'ADJUSTMENT', description: v.description.trim(), quantity: 1, unitPrice: v.amount, amount: v.amount }] },
+        });
+        fb.done(t('invoices.adjusted'));
+      }
+      setOpen(null);
+    } catch {
+      // validation or problem shown in the modal
+    }
+  };
+  return (
+    <>
+      <Space style={{ marginTop: 16 }}>
+        {balance > 0 ? <Button onClick={() => setOpen('pay')}>{t('invoices.recordPayment')}</Button> : null}
+        {invoice.kind === 'REGULAR' ? <Button onClick={() => setOpen('adjust')}>{t('invoices.adjust')}</Button> : null}
+      </Space>
+      <Modal
+        open={!!open}
+        title={open === 'pay' ? t('invoices.recordPayment') : t('invoices.adjust')}
+        onCancel={() => setOpen(null)}
+        onOk={() => void submit()}
+        okText={t('action.confirm')}
+        cancelText={t('action.cancel')}
+        okButtonProps={{ loading: pay.isPending || adjust.isPending }}
+        destroyOnHidden
+      >
+        <BillingProblem error={open === 'pay' ? pay.error : adjust.error} style={{ marginBottom: 12 }} />
+        {open === 'pay' ? (
+          <Form<PaymentForm> form={payForm} layout="vertical" preserve={false} initialValues={{ amount: balance }}>
+            <Form.Item name="amount" label={t('field.amount')} rules={[{ required: true, type: 'number', min: 1, message: t('validation.required') }]}>
+              <InputNumber style={{ width: '100%' }} min={1} />
+            </Form.Item>
+            <Form.Item name="reference" label={t('field.reference')} rules={[{ required: true, whitespace: true, message: t('validation.required') }]}>
+              <Input maxLength={100} />
+            </Form.Item>
+          </Form>
+        ) : (
+          <Form<AdjustForm> form={adjustForm} layout="vertical" preserve={false}>
+            <Alert type="info" showIcon style={{ marginBottom: 12 }} message={t('invoices.adjustHint')} />
+            <Form.Item name="reason" label={t('field.reason')} rules={[{ required: true, whitespace: true, message: t('validation.required') }]}>
+              <Input.TextArea rows={2} maxLength={500} />
+            </Form.Item>
+            <Form.Item name="description" label={t('field.item')} rules={[{ required: true, whitespace: true, message: t('validation.required') }]}>
+              <Input maxLength={200} />
+            </Form.Item>
+            <Form.Item name="amount" label={t('invoices.adjustAmount')} rules={[{ required: true, type: 'number', validator: (_, v: number) => (v ? Promise.resolve() : Promise.reject(new Error(t('validation.required')))) }]}>
+              <InputNumber style={{ width: '100%' }} />
+            </Form.Item>
+          </Form>
+        )}
+      </Modal>
+    </>
   );
 }

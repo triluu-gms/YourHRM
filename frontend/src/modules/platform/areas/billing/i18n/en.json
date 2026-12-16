@@ -1,19 +1,69 @@
 {
-  "action": { "approve": "Approve", "reject": "Reject", "confirm": "Confirm", "cancel": "Cancel" },
-  "common": { "yes": "Yes", "no": "No" },
+  "action": {
+    "approve": "Approve",
+    "reject": "Reject",
+    "confirm": "Confirm",
+    "cancel": "Cancel"
+  },
+  "common": {
+    "yes": "Yes",
+    "no": "No"
+  },
   "field": {
-    "tenant": "Tenant", "status": "Status", "invoiceNo": "Invoice no.", "invoiceId": "Invoice ID", "buyer": "Buyer",
-    "taxCode": "Tax code", "period": "Period", "kind": "Kind", "total": "Total", "subtotal": "Subtotal", "vat": "VAT",
-    "balance": "Balance", "dueDate": "Due date", "einvoice": "E-invoice", "vatCategory": "VAT category",
-    "lookupCode": "Lookup code", "item": "Item", "quantity": "Quantity", "unitPrice": "Unit price", "amount": "Amount",
-    "vatRate": "VAT %", "createdAt": "Created", "occurredAt": "When", "method": "Method", "reference": "Reference",
-    "valueDate": "Value date", "bankTxnRef": "Bank reference", "content": "Content", "note": "Note", "reason": "Reason",
-    "entryType": "Entry", "source": "Source", "plan": "Plan", "version": "Version", "modules": "Modules",
-    "validity": "Validity", "validFrom": "Valid from", "validTo": "Valid to", "subscriptions": "Subscriptions",
-    "code": "Code", "name": "Name", "description": "Description", "discount": "Discount", "discountType": "Discount type",
-    "discountValue": "Discount value", "appliesTo": "Applies to", "durationMonths": "Duration (months)",
-    "maxRedemptions": "Maximum redemptions", "redemptions": "Redemptions", "stackable": "Stackable", "active": "Active",
-    "company": "Company", "email": "E-mail", "fullName": "Full name"
+    "tenant": "Tenant",
+    "status": "Status",
+    "invoiceNo": "Invoice no.",
+    "invoiceId": "Invoice ID",
+    "buyer": "Buyer",
+    "taxCode": "Tax code",
+    "period": "Period",
+    "kind": "Kind",
+    "total": "Total",
+    "subtotal": "Subtotal",
+    "vat": "VAT",
+    "balance": "Balance",
+    "dueDate": "Due date",
+    "einvoice": "E-invoice",
+    "vatCategory": "VAT category",
+    "lookupCode": "Lookup code",
+    "item": "Item",
+    "quantity": "Quantity",
+    "unitPrice": "Unit price",
+    "amount": "Amount",
+    "vatRate": "VAT %",
+    "createdAt": "Created",
+    "occurredAt": "When",
+    "method": "Method",
+    "reference": "Reference",
+    "valueDate": "Value date",
+    "bankTxnRef": "Bank reference",
+    "content": "Content",
+    "note": "Note",
+    "reason": "Reason",
+    "entryType": "Entry",
+    "source": "Source",
+    "plan": "Plan",
+    "version": "Version",
+    "modules": "Modules",
+    "validity": "Validity",
+    "validFrom": "Valid from",
+    "validTo": "Valid to",
+    "subscriptions": "Subscriptions",
+    "code": "Code",
+    "name": "Name",
+    "description": "Description",
+    "discount": "Discount",
+    "discountType": "Discount type",
+    "discountValue": "Discount value",
+    "appliesTo": "Applies to",
+    "durationMonths": "Duration (months)",
+    "maxRedemptions": "Maximum redemptions",
+    "redemptions": "Redemptions",
+    "stackable": "Stackable",
+    "active": "Active",
+    "company": "Company",
+    "email": "E-mail",
+    "fullName": "Full name"
   },
   "validation": {
     "required": "Required",
@@ -21,20 +71,64 @@
     "taxCode": "10 digits, or 10 digits-3 digits for a branch"
   },
   "status": {
-    "DRAFT": "Draft", "PENDING": "Issuing", "ISSUED": "Issued", "SENT": "Sent", "PAID": "Paid", "CANCELLED": "Cancelled",
-    "REPLACED": "Replaced", "FAILED": "Failed", "SUCCEEDED": "Succeeded", "UNMATCHED": "Unmatched", "MATCHED": "Matched",
-    "IGNORED": "Ignored", "REVIEW": "In review", "PENDING_OTP": "Awaiting e-mail code",
-    "PENDING_PHONE_OTP": "Awaiting phone code", "PROVISIONED": "Provisioned", "REJECTED": "Rejected", "EXPIRED": "Expired",
-    "LOCKED": "Locked", "PENDING_ACCEPTANCE": "Awaiting acceptance", "PENDING_APPROVAL": "Awaiting approval",
-    "COMPLETED": "Completed", "PUBLISHED": "Published", "RETIRED": "Retired", "ACTIVE": "Active", "CREDIT": "Credit",
-    "APPLIED": "Applied", "REFUND": "Refund"
+    "DRAFT": "Draft",
+    "PENDING": "Issuing",
+    "ISSUED": "Issued",
+    "SENT": "Sent",
+    "PAID": "Paid",
+    "CANCELLED": "Cancelled",
+    "REPLACED": "Replaced",
+    "FAILED": "Failed",
+    "SUCCEEDED": "Succeeded",
+    "UNMATCHED": "Unmatched",
+    "MATCHED": "Matched",
+    "IGNORED": "Ignored",
+    "REVIEW": "In review",
+    "PENDING_OTP": "Awaiting e-mail code",
+    "PENDING_PHONE_OTP": "Awaiting phone code",
+    "PROVISIONED": "Provisioned",
+    "REJECTED": "Rejected",
+    "EXPIRED": "Expired",
+    "LOCKED": "Locked",
+    "PENDING_ACCEPTANCE": "Awaiting acceptance",
+    "PENDING_APPROVAL": "Awaiting approval",
+    "COMPLETED": "Completed",
+    "PUBLISHED": "Published",
+    "RETIRED": "Retired",
+    "ACTIVE": "Active",
+    "CREDIT": "Credit",
+    "APPLIED": "Applied",
+    "REFUND": "Refund"
   },
-  "kind": { "REGULAR": "Regular", "ADJUSTMENT": "Adjustment", "REPLACEMENT": "Replacement" },
-  "method": { "ONLINE": "Online", "BANK_TRANSFER": "Bank transfer", "MANUAL": "Manual" },
-  "source": { "OVERPAYMENT": "Overpayment", "ADJUSTMENT": "Negative adjustment", "REPLACEMENT": "Replacement" },
-  "path": { "OWNER_INITIATED": "By the owner", "VENDOR_VERIFIED": "Vendor-verified" },
-  "discountType": { "PERCENT": "Percent", "AMOUNT": "Fixed amount", "FREE_MONTHS": "Free months" },
-  "discount": { "PERCENT": "{value}%", "AMOUNT": "{value} VND", "FREE_MONTHS": "{value} free month(s)" },
+  "kind": {
+    "REGULAR": "Regular",
+    "ADJUSTMENT": "Adjustment",
+    "REPLACEMENT": "Replacement"
+  },
+  "method": {
+    "ONLINE": "Online",
+    "BANK_TRANSFER": "Bank transfer",
+    "MANUAL": "Manual"
+  },
+  "source": {
+    "OVERPAYMENT": "Overpayment",
+    "ADJUSTMENT": "Negative adjustment",
+    "REPLACEMENT": "Replacement"
+  },
+  "path": {
+    "OWNER_INITIATED": "By the owner",
+    "VENDOR_VERIFIED": "Vendor-verified"
+  },
+  "discountType": {
+    "PERCENT": "Percent",
+    "AMOUNT": "Fixed amount",
+    "FREE_MONTHS": "Free months"
+  },
+  "discount": {
+    "PERCENT": "{value}%",
+    "AMOUNT": "{value} VND",
+    "FREE_MONTHS": "{value} free month(s)"
+  },
   "duplicate": {
     "TAX_CODE_EXISTS": "Tax code already a customer",
     "TAX_CODE_TRIAL_USED": "Tax code already had a trial",
@@ -42,7 +136,10 @@
     "DOMAIN_EXISTS": "E-mail domain of an existing customer"
   },
   "dunningAction": {
-    "REMIND": "Reminder", "SUSPEND_READ_ONLY": "Read-only", "SUSPEND_LOCKED": "Locked", "REACTIVATE": "Reactivated"
+    "REMIND": "Reminder",
+    "SUSPEND_READ_ONLY": "Read-only",
+    "SUSPEND_LOCKED": "Locked",
+    "REACTIVATE": "Reactivated"
   },
   "invoices": {
     "title": "Invoices",
@@ -59,14 +156,37 @@
     "issueFailed": "The e-invoice could not be issued; see the error",
     "delete": "Delete draft",
     "deleteConfirm": "Delete this draft?",
-    "deleted": "Draft deleted"
+    "deleted": "Draft deleted",
+    "run": "Run invoices",
+    "runConfirm": "Draft the invoices of every tenant whose period ended yesterday?",
+    "runDone": "Invoice run: {drafts} drafts, {skipped} skipped, {errors} errors",
+    "dunning": "Run dunning",
+    "dunningConfirm": "Run today's dunning steps (reminders, read-only, lock)?",
+    "dunningDone": "Dunning: {tenants} tenants, {steps} steps, {errors} errors",
+    "recordPayment": "Record a payment",
+    "paymentRecorded": "Payment recorded",
+    "adjust": "Adjust",
+    "adjusted": "Adjustment invoice created",
+    "adjustHint": "A negative amount becomes a credit; a positive amount is a new receivable with its own due date.",
+    "adjustAmount": "Amount (negative to reduce)"
   },
   "payments": {
     "title": "Payments & receivables",
     "subTitle": "Online and manual payments, bank statement matching, credit balances and dunning",
     "tab": "Payments"
   },
-  "reconciliation": { "tab": "Bank reconciliation", "match": "Match", "ignore": "Ignore", "matched": "Statement line matched" },
+  "reconciliation": {
+    "tab": "Bank reconciliation",
+    "match": "Match",
+    "ignore": "Ignore",
+    "matched": "Statement line matched",
+    "import": "Import a statement",
+    "imported": "Statement: {imported} lines, {matched} matched, {unmatched} unmatched, {duplicates} already imported",
+    "statementRef": "Statement reference",
+    "lines": "Lines",
+    "linesHint": "reference;yyyy-mm-dd;amount;content, one per line ({count} read)",
+    "badLines": "Lines that cannot be read: {lines}"
+  },
   "credits": {
     "tab": "Credit balance",
     "balance": "Credit balance",
@@ -74,7 +194,12 @@
     "refunded": "Refund recorded",
     "amountRange": "Between 1 and the credit balance"
   },
-  "dunning": { "title": "Dunning", "action": "Step", "daysOverdue": "Days overdue", "outcome": "Outcome" },
+  "dunning": {
+    "title": "Dunning",
+    "action": "Step",
+    "daysOverdue": "Days overdue",
+    "outcome": "Outcome"
+  },
   "catalogue": {
     "title": "Plans & prices",
     "subTitle": "Plan versions, price books and promotion codes",
