@@ -69,9 +69,11 @@ public class UsageMeteringService {
     private final UsageStore usage;
     private final JsonMapper json;
     private final TransactionTemplate saasTx;
+    private final BillingExclusions exclusions;
 
     public UsageMeteringService(ObjectProvider<UsageMetricSource> sources, UsageStore usage, JsonMapper json,
-            @Qualifier(SaasDb.TX) PlatformTransactionManager saasTm) {
+            @Qualifier(SaasDb.TX) PlatformTransactionManager saasTm, BillingExclusions exclusions) {
+        this.exclusions = exclusions;
         this.sources = sources;
         this.usage = usage;
         this.json = json;
@@ -83,7 +85,8 @@ public class UsageMeteringService {
         List<UsageMetricSource> all = sources.orderedStream().toList();
         List<String> errors = new ArrayList<>();
         int rows = 0;
-        List<UUID> tenants = usage.liveTenants();
+        // tenants excluded from billing (sandbox, D-dev2-20) are not metered
+        List<UUID> tenants = usage.liveTenants().stream().filter(t -> !exclusions.excluded(t)).toList();
         String ref = "metering:" + day;
         for (UUID tenant : tenants) {
             TenantContext ctx = new TenantContext(tenant, null, null, Ids.newId().toString(), null);
@@ -113,7 +116,7 @@ public class UsageMeteringService {
     @SaasTransactional(readOnly = true)
     public UsageSummary own(YearMonth month) {
         UUID tenant = TenantContext.current().tenantId();
-        return summary(tenant, month, usage.ownMonth(month.atDay(1)));
+        return summary(tenant, month, exclusions.excluded(tenant) ? List.of() : usage.ownMonth(month.atDay(1)));
     }
 
     /** Any tenant's month (operator back-office). */
@@ -122,7 +125,7 @@ public class UsageMeteringService {
         if (tenantId == null) {
             throw ApiException.unprocessable("invalid-tenant", "A tenant is required");
         }
-        return summary(tenantId, month, usage.month(tenantId, month.atDay(1)));
+        return summary(tenantId, month, exclusions.excluded(tenantId) ? List.of() : usage.month(tenantId, month.atDay(1)));
     }
 
     static UsageSummary summary(UUID tenant, YearMonth month, List<UsageRow> rows) {

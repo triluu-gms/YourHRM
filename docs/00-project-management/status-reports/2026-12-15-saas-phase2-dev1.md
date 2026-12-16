@@ -77,6 +77,19 @@ gắn vào các handler sau:
 | `TenantBillingController.pay` (`POST /api/v1/saas/billing/invoices/{id}/payments`) | thanh toán |
 | `TenantOwnershipController.start` / `cancel` / `accept` (`POST /api/v1/saas/ownership-transfers…`) | chuyển quyền sở hữu |
 
+## Thực hiện quyết định PM vòng 3 (2026-12-16)
+
+| Mã | Trạng thái | Bằng chứng |
+|---|---|---|
+| D-dev2-20 | XONG (phần Dev1) | Port nội bộ `internal.application.billing.BillingExclusions` (`excluded(tenantId)`) + bean mặc định `NoBillingExclusions` (`@ConditionalOnMissingBean`, luôn false). Gọi ở 4 điểm: consumer `saas.BillableHeadcount` (không ghi `usage_record`), báo cáo usage (`UsageMeteringService.own/of`, `CommercialAdminService.usage` trả rỗng), chạy hóa đơn cuối kỳ (`InvoiceService.generateDue` bỏ qua, `generate` từ chối 422 `billing-excluded`), metering add-on (`meterDay` bỏ qua tenant). Không tham chiếu `is_sandbox`. Unit test với bean giả: `BillingExclusionsTest` (5), `BillableHeadcountExclusionTest` (2) |
+
+## Việc khi rebase
+
+- D-dev2-20: người merge sau viết bean thật `SandboxBillingExclusions` (đọc `saas.tenant.is_sandbox`, implements
+  `BillingExclusions`) + IT "tenant sandbox không có dòng usage/hóa đơn". Nếu thứ tự nạp bean làm `NoBillingExclusions`
+  vẫn được tạo, gắn `@Primary` cho bean thật.
+- Gắn `@BlockedDuringImpersonation` theo bảng ở trên khi annotation của Dev3 đã có.
+
 ## Việc tiếp theo
 
 1. Frontend back-office (`platform/areas/billing`) + Tenant Owner (`saas/areas/billing`) + trang công khai `/signup` cho

@@ -111,6 +111,7 @@ public class InvoiceService {
     private final PlatformOutbox outbox;
     private final BillingNotices notices;
     private final BusinessClock clock;
+    private final BillingExclusions exclusions;
     private final JsonMapper json;
     private final int defaultTerms;
     private final CreditService credits;
@@ -124,7 +125,9 @@ public class InvoiceService {
             @Value("${yhrm.saas.billing.payment-terms-days:15}") int defaultTerms, CreditService credits,
             vn.yourhrm.saas.internal.infra.billing.EInvoiceSeriesStore seriesStore,
             @Value("${yhrm.saas.billing.seller.tax-code:}") String sellerTaxCode,
-            @Value("${yhrm.saas.billing.einvoice.require-series:false}") boolean requireSeries) {
+            @Value("${yhrm.saas.billing.einvoice.require-series:false}") boolean requireSeries,
+            BillingExclusions exclusions) {
+        this.exclusions = exclusions;
         this.seriesStore = seriesStore;
         this.sellerTaxCode = sellerTaxCode;
         this.requireSeries = requireSeries;
@@ -149,6 +152,9 @@ public class InvoiceService {
     @PlatformTransactional
     public InvoiceView generate(UUID tenantId, LocalDate day) {
         commercial.tenant(tenantId).orElseThrow(() -> ApiException.notFound("tenant", tenantId));
+        if (exclusions.excluded(tenantId)) {
+            throw ApiException.unprocessable("billing-excluded", "The tenant is not billed (sandbox)");
+        }
         return draft(tenantId, day).orElseThrow(() -> ApiException.unprocessable("nothing-to-invoice",
                 "The tenant has no billable subscription in the period of " + day));
     }
@@ -165,6 +171,11 @@ public class InvoiceService {
         int skipped = 0;
         List<String> errors = new ArrayList<>();
         for (UUID t : store.billableTenants(from, lastDay)) {
+            // a tenant excluded from billing (sandbox, D-dev2-20) gets no invoice
+            if (exclusions.excluded(t)) {
+                skipped++;
+                continue;
+            }
             try {
                 if (perTenant.apply(t).isPresent()) {
                     drafts++;

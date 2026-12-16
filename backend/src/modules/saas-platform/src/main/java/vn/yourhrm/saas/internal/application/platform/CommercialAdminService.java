@@ -94,8 +94,11 @@ public class CommercialAdminService {
     private final EntitlementService entitlements;
     private final UsageStore usage;
 
+    private final vn.yourhrm.saas.internal.application.billing.BillingExclusions exclusions;
+
     public CommercialAdminService(CommercialStore store, PlatformOutbox outbox, EntitlementService entitlements,
-            UsageStore usage) {
+            UsageStore usage, vn.yourhrm.saas.internal.application.billing.BillingExclusions exclusions) {
+        this.exclusions = exclusions;
         this.store = store;
         this.outbox = outbox;
         this.entitlements = entitlements;
@@ -107,7 +110,8 @@ public class CommercialAdminService {
         Tenant t = store.tenant(tenantId).orElseThrow(() -> ApiException.notFound("tenant", tenantId));
         LocalDate first = month.atDay(1);
         LocalDate last = month.atEndOfMonth();
-        List<UsageRow> rows = usage.month(t.id(), first);
+        // a tenant excluded from billing (sandbox, D-dev2-20) reports no billable usage
+        List<UsageRow> rows = exclusions.excluded(t.id()) ? List.of() : usage.month(t.id(), first);
         Subscription sub = store.subscriptions(t.id(), false).stream()
                 .filter(s -> Set.of("TRIAL", "ACTIVE", "PAST_DUE", "CANCELLED", "EXPIRED").contains(s.status()))
                 .filter(s -> !s.startDate().isAfter(last) && (s.endDate() == null || !s.endDate().isBefore(last)))
