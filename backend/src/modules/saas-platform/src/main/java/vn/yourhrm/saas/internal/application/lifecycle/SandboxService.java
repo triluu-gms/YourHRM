@@ -22,8 +22,10 @@ import tools.jackson.databind.json.JsonMapper;
 import vn.yourhrm.saas.api.ExportAuditTrail;
 import vn.yourhrm.saas.api.SaasPermissions;
 import vn.yourhrm.saas.internal.application.audit.PlatformAudit;
+import vn.yourhrm.saas.internal.application.entitlement.EntitlementService;
 import vn.yourhrm.saas.internal.application.lifecycle.LifecycleJobs.LifecycleTask;
 import vn.yourhrm.saas.internal.application.tenant.TenantLifecycleService;
+import vn.yourhrm.saas.internal.domain.entitlement.Capabilities;
 import vn.yourhrm.saas.internal.domain.tenant.TenantLifecycle;
 import vn.yourhrm.saas.internal.domain.tenant.TenantLifecycle.Status;
 import vn.yourhrm.saas.internal.infra.PlatformDb;
@@ -53,6 +55,9 @@ public class SandboxService implements LifecycleTask {
 
     private static final Logger log = LoggerFactory.getLogger(SandboxService.class);
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final java.time.ZoneId VIETNAM = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
+    /** The plan limit {@code sandbox.days} as resolved (D-dev2-21). */
+    static final String SANDBOX_DAYS = "limit.sandbox.days";
 
     public record SandboxRequest(Boolean maskPii, String reason) {
     }
@@ -67,13 +72,14 @@ public class SandboxService implements LifecycleTask {
     private final TransactionTemplate platformTx;
     private final TransactionTemplate saasTx;
     private final int days;
+    private final ObjectProvider<EntitlementService> entitlements;
     private final int maxAttempts;
     private final String sharedCluster;
 
     public SandboxService(SandboxStore store, LifecycleStore lifecycleStore,
             ObjectProvider<TenantLifecycleService> lifecycle, ObjectProvider<TenantNotices> notices,
             ObjectProvider<AuthorizationService> authz, ObjectProvider<ExportAuditTrail> auditTrail,
-            PlatformAudit audit, @Qualifier(PlatformDb.TX) PlatformTransactionManager platformTm,
+            ObjectProvider<EntitlementService> entitlements, PlatformAudit audit, @Qualifier(PlatformDb.TX) PlatformTransactionManager platformTm,
             @Qualifier(SaasDb.TX) PlatformTransactionManager saasTm,
             @Value("${yhrm.saas.sandbox.days:30}") int days,
             @Value("${yhrm.saas.sandbox.max-attempts:3}") int maxAttempts,
@@ -83,6 +89,7 @@ public class SandboxService implements LifecycleTask {
         this.lifecycle = lifecycle;
         this.notices = notices;
         this.authz = authz;
+        this.entitlements = entitlements;
         this.auditTrail = auditTrail;
         this.audit = audit;
         this.platformTx = new TransactionTemplate(platformTm);
@@ -191,6 +198,7 @@ public class SandboxService implements LifecycleTask {
             provision(next.get());
             n++;
         }
+        n += remind();
         for (SandboxRow s : call(() -> platformTx.execute(st -> store.due()))) {
             try {
                 end(s, "Sandbox period ended");
@@ -204,7 +212,7 @@ public class SandboxService implements LifecycleTask {
 
     private void provision(SandboxRow r) {
         try {
-            call(() -> platformTx.execute(st -> {
+            Provisioned done = call(() -> platformTx.execute(st -> {
                 Source src = store.source(r.tenantId()).orElseThrow(() -> new IllegalStateException("source gone"));
                 if (!TenantLifecycle.ACTIVE.equals(lifecycleStore.tenantDates(r.tenantId()).orElseThrow().state())
                         && !"TRIAL".equals(lifecycleStore.tenantDates(r.tenantId()).orElseThrow().state())) {
@@ -237,7 +245,11 @@ public class SandboxService implements LifecycleTask {
                         }
                     }
                 }
-                Instant expires = Instant.now().plus(Duration.ofDays(days));
+                // D-dev2-21: the plan's sandbox.days when the source's plan has one, else the configured days
+                Capabilities caps = sourceCapabilities(r.tenantId());
+                int lifetime = caps == null ? days : caps.limit(SANDBOX_DAYS).map(v -> v.intValue())
+                        .filter(v -> v > 0 && v <= 365).orElse(days);
+                Instant expires = Instant.now().plus(Duration.ofDays(lifetime));
                 store.ready(r.tenantId(), r.id(), JSON.writeValueAsString(copied), JSON.writeValueAsString(skipped),
                         r.maskPii() ? JSON.writeValueAsString(unmasked) : null, expires);
                 Map<String, Object> detail = new LinkedHashMap<>();
@@ -248,16 +260,19 @@ public class SandboxService implements LifecycleTask {
                 detail.put("rows", copied.values().stream().mapToLong(Long::longValue).sum());
                 detail.put("skipped", skipped.keySet());
                 detail.put("unmaskedColumns", unmasked.size());
+                detail.put("days", lifetime);
                 detail.put("expiresAt", expires.toString());
                 audit.record("TENANT_SANDBOX_CREATED", r.tenantId(), detail);
-                return sandbox;
+                return new Provisioned(sandbox, caps, expires);
             }));
+            copyEntitlements(done.sandbox(), done.caps(), done.expires());
             notifyReady(r.tenantId(), r.id());
         } catch (RuntimeException e) {
             boolean last = r.attempts() >= maxAttempts;
             log.warn("Sandbox {} of tenant {} failed (attempt {}): {}", r.id(), r.tenantId(), r.attempts(),
-                    e.getMessage());
-            String msg = e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage());
+                    org.springframework.core.NestedExceptionUtils.getMostSpecificCause(e).getMessage());
+            Throwable cause = org.springframework.core.NestedExceptionUtils.getMostSpecificCause(e);
+            String msg = cause.getClass().getSimpleName() + ": " + String.valueOf(cause.getMessage());
             call(() -> {
                 platformTx.executeWithoutResult(st -> store.failed(r.tenantId(), r.id(),
                         msg.length() > 500 ? msg.substring(0, 500) : msg, last));
@@ -281,10 +296,114 @@ public class SandboxService implements LifecycleTask {
                 }
             }
             store.expired(s.tenantId(), s.id());
+            if (s.sandboxTenantId() != null) {
+                inSandbox(s.sandboxTenantId(), () -> saasTx.execute(st2 -> store.endOverrides()));
+            }
             audit.record("TENANT_SANDBOX_ENDED", s.tenantId(), Map.of("sandboxId", s.id().toString(),
                     "sandboxTenantId", String.valueOf(s.sandboxTenantId()), "reason", reason));
             return null;
         }));
+    }
+
+    /** The source's tenant-wide capabilities today (null without an entitlement service: tests / stand-ins). */
+    private Capabilities sourceCapabilities(UUID source) {
+        EntitlementService e = entitlements.getIfAvailable();
+        if (e == null) {
+            return null;
+        }
+        try {
+            return TenantContext.callWith(new TenantContext(source, null, "sandbox", "sandbox-entitlements", null),
+                    () -> e.capabilities(null, null));
+        } catch (RuntimeException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    /**
+     * D-dev2-20: the sandbox has no subscription (never billed). It gets the source's capabilities (plan, add-ons,
+     * overrides; not the baseline, which every tenant resolves anyway) as OVERRIDE entitlements that end with the
+     * sandbox. Tenant-wide only: a module the source has for some legal entities only is not opened.
+     */
+    private int copyEntitlements(UUID sandbox, Capabilities caps, Instant expires) {
+        if (caps == null) {
+            return 0;
+        }
+        java.time.LocalDate today = java.time.LocalDate.now(VIETNAM);
+        java.time.LocalDate end = expires.atZone(VIETNAM).toLocalDate().plusDays(1);
+        int n = inSandbox(sandbox, () -> saasTx.execute(st -> {
+            if (store.hasOverrides()) {
+                return 0;      // a retried copy: written already
+            }
+            int count = 0;
+            for (var f : caps.features().entrySet()) {
+                if (!Capabilities.SOURCE_BASELINE.equals(f.getValue().source())) {
+                    store.insertOverride(f.getKey(), f.getValue().enabled(), null, today, end);
+                    count++;
+                }
+            }
+            for (var l : caps.limits().entrySet()) {
+                store.insertOverride(l.getKey(), true, l.getValue().value(), today, end);
+                count++;
+            }
+            return count;
+        }));
+        log.info("Sandbox tenant {}: {} entitlement override(s) until {}", sandbox, n, end);
+        EntitlementService e = entitlements.getIfAvailable();
+        if (e != null) {
+            e.evict(sandbox);
+        }
+        return n;
+    }
+
+    private record Provisioned(UUID sandbox, Capabilities caps, Instant expires) {
+    }
+
+    /** Runs {@code op} in the sandbox tenant's context, as the system (saas pool writes, audited in the sandbox). */
+    private static <T> T inSandbox(UUID sandbox, Callable<T> op) {
+        try {
+            return TenantContext.callWith(new TenantContext(sandbox, null, "sandbox", "sandbox:" + sandbox, null), op);
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** D-dev2-21: reminds the requester 7 days and 1 day before the sandbox ends (once each). */
+    int remind() {
+        int n = 0;
+        for (int step : new int[] {1, 7}) {
+            for (SandboxRow s : call(() -> platformTx.execute(st -> store.toRemind(step)))) {
+                call(() -> {
+                    platformTx.executeWithoutResult(st -> store.reminded(s.tenantId(), s.id(), step));
+                    return null;
+                });
+                notifyExpiring(s, step);
+                n++;
+            }
+        }
+        return n;
+    }
+
+    private void notifyExpiring(SandboxRow s, int step) {
+        TenantNotices n = notices.getIfAvailable();
+        if (n == null || s.requestedBy() == null) {
+            return;
+        }
+        try {
+            TenantContext.callWith(new TenantContext(s.tenantId(), null, "lifecycle", s.id().toString(), null), () ->
+                    n.notifyUsers(new TenantNotices.Notice(TenantNotices.TENANT_SANDBOX_EXPIRING,
+                            vn.yourhrm.saas.api.SaasPermissions.SANDBOX_CREATE,
+                            Map.of("sandbox", String.valueOf(s.sandboxSlug()), "days", String.valueOf(step),
+                                    "expiresAt", String.valueOf(s.expiresAt())),
+                            "saas.tenant_sandbox", s.id(), "/saas/sandbox", "tenant-sandbox-expiring:" + s.id() + ":"
+                                    + step), List.of(s.requestedBy())));
+        } catch (Exception e) {
+            log.warn("Could not remind tenant {} that sandbox {} ends: {}", s.tenantId(), s.id(),
+                    e.getClass().getSimpleName());
+        }
     }
 
     /** {@code <source>-sbx-<4 hex>}, within the slug rule (3..42 chars, [a-z0-9-]). */

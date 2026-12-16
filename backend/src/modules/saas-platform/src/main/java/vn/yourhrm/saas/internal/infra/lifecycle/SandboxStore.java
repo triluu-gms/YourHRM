@@ -197,6 +197,59 @@ public class SandboxStore {
                 .param("last", last).param("e", error).param("t", tenantId).param("id", id).update();
     }
 
+    /**
+     * D-dev2-20: a capability of the source as an OVERRIDE entitlement of the sandbox, from {@code from} until
+     * {@code to} (exclusive, the sandbox's end). Saas pool, in the SANDBOX's tenant context: the row audit of
+     * {@code saas.entitlement} is written as the system in the sandbox (the platform pool may write a tenant's audit
+     * trail only for an operator).
+     */
+    public void insertOverride(String featureKey, boolean enabled, java.math.BigDecimal limit,
+            java.time.LocalDate from, java.time.LocalDate to) {
+        UUID sandboxTenantId = tenant();
+        saas.jdbc().sql("""
+                        insert into saas.entitlement (tenant_id, feature_key, is_enabled, limit_value, source, valid_from,
+                               valid_to)
+                        values (:t, :k, :on, :lim, 'OVERRIDE', :from, :to)""")
+                .param("t", sandboxTenantId).param("k", featureKey).param("on", enabled).param("lim", limit)
+                .param("from", from).param("to", to).update();
+    }
+
+    /** True when the bound (sandbox) tenant already has OVERRIDE entitlements (a retried copy). */
+    public boolean hasOverrides() {
+        return Boolean.TRUE.equals(saas.jdbc().sql(
+                        "select exists (select 1 from saas.entitlement where tenant_id = :t and source = 'OVERRIDE')")
+                .param("t", tenant()).query(Boolean.class).single());
+    }
+
+    /**
+     * Ends the bound (sandbox) tenant's OVERRIDE entitlements tomorrow at the latest (the sandbox ended early); saas
+     * pool, in the sandbox's tenant context.
+     */
+    public int endOverrides() {
+        UUID sandboxTenantId = tenant();
+        return saas.jdbc().sql("""
+                        update saas.entitlement set valid_to = greatest(valid_from + 1, current_date + 1)
+                         where tenant_id = :t and source = 'OVERRIDE'
+                           and (valid_to is null or valid_to > greatest(valid_from + 1, current_date + 1))""")
+                .param("t", sandboxTenantId).update();
+    }
+
+    /** READY sandboxes ending within {@code days} days whose reminder for that step was not sent yet. */
+    public List<SandboxRow> toRemind(int days) {
+        String col = days <= 1 ? "reminded_1d_at" : "reminded_7d_at";
+        return platform.jdbc().sql("select " + COLS + " where s.status = 'READY' and s.expires_at > now()"
+                        + " and s.expires_at <= now() + make_interval(days => :d) and s." + col + " is null")
+                .param("d", days).query(SandboxStore::row).list();
+    }
+
+    public void reminded(UUID tenantId, UUID id, int days) {
+        String col = days <= 1 ? "reminded_1d_at" : "reminded_7d_at";
+        platform.jdbc().sql("update saas.tenant_sandbox set " + col + " = now(),"
+                        + (days <= 1 ? " reminded_7d_at = coalesce(reminded_7d_at, now())," : "")
+                        + " version = version + 1 where tenant_id = :t and id = :id")
+                .param("t", tenantId).param("id", id).update();
+    }
+
     /** READY sandboxes past their end (or the one an operator ends now). */
     public List<SandboxRow> due() {
         return platform.jdbc().sql("select " + COLS + " where s.status = 'READY' and s.expires_at <= now()")

@@ -68,6 +68,9 @@ public interface TenantNotices {
     /** The tenant's sandbox is ready (BR-SAAS-031). */
     String TENANT_SANDBOX_READY = "saas.TenantSandboxReady";
 
+    /** The tenant's sandbox ends in 7 days / 1 day (BR-SAAS-031, D-dev2-21). */
+    String TENANT_SANDBOX_EXPIRING = "saas.TenantSandboxExpiring";
+
     List<Template> TEMPLATES = List.of(
             new Template(LEGAL_PACK_PUBLISHED, "SYSTEM",
                     List.of("packVersion", "title", "effectiveDate", "notice", "changedKeys"),
@@ -132,5 +135,14 @@ public interface TenantNotices {
                     "Tenant sandbox {{sandbox}} is ready",
                     "The tenant sandbox {{sandbox}} (a copy of the data to try configuration, imports and training) "
                             + "is ready until {{expiresAt}} (UTC); then it is deleted.",
+                    "View the sandbox: {{deepLink}}"),
+            new Template(TENANT_SANDBOX_EXPIRING, "SYSTEM", List.of("sandbox", "days", "expiresAt"),
+                    "Tenant sandbox {{sandbox}} sẽ kết thúc sau {{days}} ngày",
+                    "Tenant sandbox {{sandbox}} kết thúc lúc {{expiresAt}} (UTC); sau đó sandbox và dữ liệu trong đó bị "
+                            + "xóa. Sandbox không gia hạn được: nếu cần tiếp, hãy yêu cầu một sandbox mới.",
+                    "Xem sandbox: {{deepLink}}",
+                    "Tenant sandbox {{sandbox}} ends in {{days}} day(s)",
+                    "Tenant sandbox {{sandbox}} ends at {{expiresAt}} (UTC); then the sandbox and its data are deleted. "
+                            + "It cannot be extended: request a new sandbox if you need one.",
                     "View the sandbox: {{deepLink}}"));
 }

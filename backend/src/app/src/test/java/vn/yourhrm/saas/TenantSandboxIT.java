@@ -71,6 +71,10 @@ class TenantSandboxIT extends IntegrationTest {
         // every name column of hr.person filled in the source (only full_name has a pii comment today)
         ADMIN.update("update hr.person set middle_name = 'Thị', latin_name = 'Nguyen Thi Anh', preferred_name = 'Ánh'"
                 + " where tenant_id = ?", w.tenant());
+        // the source's capabilities: a module and the plan's sandbox lifetime (D-dev2-20 / 21)
+        ADMIN.update("insert into saas.entitlement (tenant_id, feature_key, is_enabled, limit_value, source, valid_from)"
+                + " values (?, 'module.pay', true, null, 'OVERRIDE', current_date - 10),"
+                + " (?, 'limit.sandbox.days', true, 45, 'OVERRIDE', current_date - 10)", w.tenant(), w.tenant());
         List<String> sourceNames = ADMIN.queryForList(
                 "select family_name || ' ' || given_name from hr.person where tenant_id = ? order by id", String.class,
                 w.tenant());
@@ -109,6 +113,20 @@ class TenantSandboxIT extends IntegrationTest {
         assertThat(t.get("identity_realm")).isNull();
         assertThat(t.get("owner_identity_id")).isEqualTo(w.admin().identityId());
         assertThat((String) t.get("slug")).contains("-sbx-");
+        // D-dev2-21: lifetime from the plan limit sandbox.days (45), not the configured 30
+        assertThat(ADMIN.queryForObject("select expires_at between now() + interval '44 days' and now() + interval"
+                + " '46 days' from saas.tenant_sandbox where tenant_id = ? and id = ?", Boolean.class, w.tenant(), id))
+                .isTrue();
+        // D-dev2-20: no subscription; the source's capabilities as OVERRIDE entitlements ending with the sandbox
+        List<Map<String, Object>> ents = ADMIN.queryForList("select feature_key, source, limit_value,"
+                + " valid_to = ((select expires_at from saas.tenant_sandbox where tenant_id = ? and id = ?)"
+                + " at time zone 'Asia/Ho_Chi_Minh')::date + 1 as ends_with_sandbox"
+                + " from saas.entitlement where tenant_id = ? order by feature_key", w.tenant(), id, sbx);
+        assertThat(ents).extracting(e -> e.get("feature_key")).containsExactly("limit.sandbox.days", "module.pay");
+        assertThat(ents).allSatisfy(e -> {
+            assertThat(e.get("source")).isEqualTo("OVERRIDE");
+            assertThat(e.get("ends_with_sandbox")).isEqualTo(true);
+        });
         assertThat(ADMIN.queryForObject("select count(*) from saas.subscription where tenant_id = ?", Long.class, sbx))
                 .isZero();
 
@@ -140,7 +158,7 @@ class TenantSandboxIT extends IntegrationTest {
         assertThat(skipped.path("hr.bank_account").asString()).contains("ciphertext");
         assertThat(skipped.path("hr.person_identity_doc").asString()).contains("ciphertext");
         // D-dev2-18: the report lists the personal data kept as it is (copied tables only), for the DPO
-        JsonNode unmasked = json.readTree((String) ADMIN.queryForObject(
+        JsonNode unmasked = json.readTree(ADMIN.queryForObject(
                 "select unmasked::text from saas.tenant_sandbox where tenant_id = ? and id = ?", String.class,
                 w.tenant(), id));
         List<String> expected = ADMIN.queryForList("select table_name || '.' || column_name from"
@@ -192,6 +210,20 @@ class TenantSandboxIT extends IntegrationTest {
                         .with(asOperator(ops, PLATFORM_OPS, COMMERCIAL_ADMIN)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].sandboxSlug").value(t.get("slug")));
 
+        // D-dev2-21: the requester is reminded 7 days and 1 day before the end, once each
+        String reminders = "select count(*) from core.notification where tenant_id = ? and recipient_user_id = ?"
+                + " and event_code = 'saas.TenantSandboxExpiring'";
+        ADMIN.update("update saas.tenant_sandbox set expires_at = now() + interval '6 days' where tenant_id = ? and id = ?",
+                w.tenant(), id);
+        sandboxes.run();
+        sandboxes.run();
+        assertThat(ADMIN.queryForObject(reminders, Long.class, w.tenant(), w.admin().userId())).isEqualTo(1);
+        ADMIN.update("update saas.tenant_sandbox set expires_at = now() + interval '20 hours' where tenant_id = ? and id = ?",
+                w.tenant(), id);
+        sandboxes.run();
+        sandboxes.run();
+        assertThat(ADMIN.queryForObject(reminders, Long.class, w.tenant(), w.admin().userId())).isEqualTo(2);
+
         // the operator ends it (reason required): EXPIRED, the sandbox tenant TERMINATING with no retention and no export
         String end = "/api/v1/platform/sandboxes/" + w.tenant() + "/" + id + "/end";
         mvc.perform(post(end).with(asOperator(ops, PLATFORM_OPS)).contentType(MediaType.APPLICATION_JSON)
@@ -205,6 +237,8 @@ class TenantSandboxIT extends IntegrationTest {
         assertThat(ended.get("retention_days")).isEqualTo(0);
         assertThat(ended.get("due")).isEqualTo(true);
         assertThat(count("saas.tenant_export", sbx)).isZero();
+        assertThat(ADMIN.queryForObject("select count(*) from saas.entitlement where tenant_id = ?"
+                + " and (valid_to is null or valid_to > current_date + 1)", Long.class, sbx)).isZero();
         // the source can request a new one now
         // without masking: only the Tenant Owner or a Tenant Admin, with a reason, audited
         UUID role = ADMIN.queryForObject("select role_id from core.role_assignment where tenant_id = ? and user_id = ?",
