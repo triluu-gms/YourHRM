@@ -23,7 +23,7 @@ public class SandboxStore {
     public record SandboxRow(UUID id, UUID tenantId, UUID sandboxTenantId, String sandboxSlug, String status,
             boolean maskPii, String reason, UUID requestedBy, UUID requestedByOperator, Instant requestedAt,
             Instant startedAt, Instant completedAt, Instant expiresAt, int attempts, String copied, String skipped,
-            String error) {
+            String error, String unmasked) {
     }
 
     public record PlanRow(String table, int level, boolean copyable, String skipReason) {
@@ -37,7 +37,7 @@ public class SandboxStore {
     static final String COLS = """
             s.id, s.tenant_id, s.sandbox_tenant_id, t.slug, s.status, s.mask_pii, s.reason, s.requested_by,
             s.requested_by_operator, s.requested_at, s.started_at, s.completed_at, s.expires_at, s.attempts,
-            s.copied::text, s.skipped::text, s.error
+            s.copied::text, s.skipped::text, s.error, s.unmasked::text
               from saas.tenant_sandbox s left join saas.tenant t on t.id = s.sandbox_tenant_id
             """;
 
@@ -58,7 +58,7 @@ public class SandboxStore {
     public List<SandboxRow> mine() {
         return saas.jdbc().sql("select s.id, s.tenant_id, s.sandbox_tenant_id, null, s.status, s.mask_pii, s.reason,"
                         + " s.requested_by, s.requested_by_operator, s.requested_at, s.started_at, s.completed_at,"
-                        + " s.expires_at, s.attempts, s.copied::text, s.skipped::text, s.error"
+                        + " s.expires_at, s.attempts, s.copied::text, s.skipped::text, s.error, s.unmasked::text"
                         + " from saas.tenant_sandbox s where s.tenant_id = :t order by s.requested_at desc limit 50")
                 .param("t", tenant()).query(SandboxStore::row).list();
     }
@@ -76,6 +76,12 @@ public class SandboxStore {
                         values (:t, :m, :r, :u) returning id""")
                 .param("t", tenant()).param("m", mask).param("r", reason).param("u", user).query(UUID.class)
                 .single();
+    }
+
+    /** The Keycloak identity of the bound tenant's owner. */
+    public Optional<UUID> ownerIdentity() {
+        return saas.jdbc().sql("select owner_identity_id from saas.tenant where id = :t").param("t", tenant())
+                .query(UUID.class).optional();
     }
 
     /** The bound tenant's own row (true when it is a sandbox: a sandbox cannot request a sandbox). */
@@ -167,12 +173,19 @@ public class SandboxStore {
                 .single();
     }
 
-    public void ready(UUID tenantId, UUID id, String copied, String skipped, Instant expiresAt) {
+    /** D-dev2-18: personal-data columns a masked copy keeps as they are ({@code table.column} -> why). */
+    public List<String[]> unmaskedColumns() {
+        return platform.jdbc().sql("select table_name, column_name, why from saas.sandbox_unmasked_columns()")
+                .query((rs, n) -> new String[] {rs.getString(1), rs.getString(2), rs.getString(3)}).list();
+    }
+
+    public void ready(UUID tenantId, UUID id, String copied, String skipped, String unmasked, Instant expiresAt) {
         platform.jdbc().sql("""
                         update saas.tenant_sandbox set status = 'READY', completed_at = now(), copied = cast(:c as jsonb),
-                               skipped = cast(:s as jsonb), expires_at = :exp, error = null, version = version + 1
+                               skipped = cast(:s as jsonb), unmasked = cast(:u as jsonb), expires_at = :exp,
+                               error = null, version = version + 1
                          where tenant_id = :t and id = :id""")
-                .param("c", copied).param("s", skipped).param("exp", Timestamp.from(expiresAt))
+                .param("c", copied).param("s", skipped).param("u", unmasked).param("exp", Timestamp.from(expiresAt))
                 .param("t", tenantId).param("id", id).update();
     }
 
@@ -203,6 +216,6 @@ public class SandboxStore {
                 rs.getString(4), rs.getString(5), rs.getBoolean(6), rs.getString(7), rs.getObject(8, UUID.class),
                 rs.getObject(9, UUID.class), LifecycleStore.instant(rs, 10), LifecycleStore.instant(rs, 11),
                 LifecycleStore.instant(rs, 12), LifecycleStore.instant(rs, 13), rs.getInt(14), rs.getString(15),
-                rs.getString(16), rs.getString(17));
+                rs.getString(16), rs.getString(17), rs.getString(18));
     }
 }

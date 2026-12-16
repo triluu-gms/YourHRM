@@ -87,7 +87,7 @@ function RequestDrawer({ onClose }: { onClose: () => void }) {
         <Form.Item name="maskPii" label={t('sandbox.maskPii')} valuePropName="checked">
           <Switch aria-label={t('sandbox.maskPii')} />
         </Form.Item>
-        {!mask ? <Alert type="warning" showIcon style={{ marginBottom: 16 }} message={t('sandbox.maskPiiOffWarning')} /> : null}
+        {!mask ? <Alert type="warning" showIcon style={{ marginBottom: 16 }} message={t('sandbox.maskPiiOffWarning')} description={t('sandbox.maskPiiOffWho')} /> : null}
         <Form.Item name="reason" label={t('sandbox.reason')} rules={[{ required: true, whitespace: true }]}>
           <Input.TextArea rows={3} maxLength={500} />
         </Form.Item>
@@ -100,6 +100,7 @@ function DetailDrawer({ sandbox, onClose }: { sandbox: Sandbox | null; onClose: 
   const { t } = useTranslation(LIFECYCLE_NS);
   const copied = Object.entries(sandboxReport<number>(sandbox?.copied)).map(([table, rows]) => ({ table, rows }));
   const skipped = Object.entries(sandboxReport<string>(sandbox?.skipped)).map(([table, why]) => ({ table, why }));
+  const unmasked = Object.entries(sandboxReport<string>(sandbox?.unmasked)).map(([column, why]) => ({ column, why }));
   return (
     <Drawer open={!!sandbox} width={760} onClose={onClose} destroyOnHidden title={sandbox ? t('sandbox.detailTitle', { slug: sandbox.sandboxSlug ?? '' }) : ''}>
       {sandbox ? (
@@ -126,6 +127,20 @@ function DetailDrawer({ sandbox, onClose }: { sandbox: Sandbox | null; onClose: 
               { title: t('sandbox.rows'), dataIndex: 'rows', render: (n: number) => formatNumber(n) },
             ]}
           />
+          {sandbox.maskPii && sandbox.status === 'READY' ? (
+            <>
+              <Typography.Title level={5}>{t('sandbox.unmasked')}</Typography.Title>
+              <Typography.Paragraph type="secondary">{t('sandbox.unmaskedNote')}</Typography.Paragraph>
+              <DataTable<{ column: string; why: string }>
+                data={unmasked}
+                rowKey="column"
+                columns={[
+                  { title: t('sandbox.column'), dataIndex: 'column' },
+                  { title: t('sandbox.why'), dataIndex: 'why' },
+                ]}
+              />
+            </>
+          ) : null}
           <Typography.Title level={5}>{t('sandbox.skipped')}</Typography.Title>
           <Typography.Paragraph type="secondary">{t('sandbox.skippedNote')}</Typography.Paragraph>
           <DataTable<{ table: string; why: string }>

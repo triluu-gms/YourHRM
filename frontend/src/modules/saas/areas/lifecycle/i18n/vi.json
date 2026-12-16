@@ -159,7 +159,11 @@
     "why": "Lý do",
     "skippedNote": "Các bảng chứa dữ liệu đã mã hóa (và các bảng tham chiếu tới chúng) không được sao chép: sandbox có khóa riêng.",
     "error": "Lỗi",
-    "signInNote": "Người dùng đăng nhập vào sandbox bằng tài khoản hiện có khi nhà vận hành mở quyền đăng nhập."
+    "signInNote": "Người dùng đăng nhập vào sandbox bằng tài khoản hiện có khi nhà vận hành mở quyền đăng nhập.",
+    "unmasked": "Dữ liệu cá nhân không che được",
+    "unmaskedNote": "Việc che thay dữ liệu cá nhân bằng giá trị giả, nhưng các cột này được sao chép nguyên văn để bản sao còn hợp lệ (mã trong danh mục đóng, tham chiếu, ngày bắt buộc). Sandbox vẫn chứa dữ liệu cá nhân và được bảo vệ như môi trường thật.",
+    "column": "Cột",
+    "maskPiiOffWho": "Chỉ Chủ tài khoản hoặc Quản trị tenant được làm việc này; yêu cầu và lý do được ghi vào nhật ký kiểm toán."
   },
   "errors": {
     "owner-only": "Chỉ Chủ tài khoản tenant được thực hiện thao tác này.",
@@ -179,6 +183,7 @@
     "step-up-required": "Đăng nhập lại với MFA để xem mật khẩu",
     "sandbox-open": "Tenant đang có một sandbox chưa kết thúc.",
     "sandbox-of-sandbox": "Không thể yêu cầu sandbox từ một sandbox.",
-    "sandbox-not-ready": "Chỉ kết thúc được sandbox đang sẵn sàng."
+    "sandbox-not-ready": "Chỉ kết thúc được sandbox đang sẵn sàng.",
+    "unmask-owner-or-admin": "Chỉ Chủ tài khoản hoặc Quản trị tenant được yêu cầu sandbox không che dữ liệu."
   }
 }

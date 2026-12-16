@@ -159,7 +159,11 @@
     "why": "Why",
     "skippedNote": "Tables that hold encrypted data (and the tables that refer to them) are not copied: the sandbox has its own keys.",
     "error": "Error",
-    "signInNote": "Users sign in to the sandbox with their existing accounts once the operator opens sign-in."
+    "signInNote": "Users sign in to the sandbox with their existing accounts once the operator opens sign-in.",
+    "unmasked": "Personal data not masked",
+    "unmaskedNote": "Masking replaces personal data with placeholders, but these columns are copied as they are so that the copy stays valid (a code from a closed list, a reference, a required date). The sandbox still holds personal data and is protected like production.",
+    "column": "Column",
+    "maskPiiOffWho": "Only the Tenant Owner or a Tenant Admin can do this; the request and its reason are recorded in the audit log."
   },
   "errors": {
     "owner-only": "Only the Tenant Owner can do this.",
@@ -179,6 +183,7 @@
     "step-up-required": "Sign in again with MFA to see the passphrase",
     "sandbox-open": "The tenant already has a sandbox that has not ended.",
     "sandbox-of-sandbox": "A sandbox cannot request a sandbox.",
-    "sandbox-not-ready": "Only a ready sandbox can be ended."
+    "sandbox-not-ready": "Only a ready sandbox can be ended.",
+    "unmask-owner-or-admin": "Only the Tenant Owner or a Tenant Admin can request a sandbox without masking."
   }
 }

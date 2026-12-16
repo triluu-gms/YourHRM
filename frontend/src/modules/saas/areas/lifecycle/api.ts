@@ -148,6 +148,8 @@ export interface Sandbox {
   copied?: string | null;
   skipped?: string | null;
   error?: string | null;
+  /** D-dev2-18: personal-data columns copied unmasked (`table.column` -> why); null when masking was off. */
+  unmasked?: string | null;
 }
 
 export interface SandboxRequest {

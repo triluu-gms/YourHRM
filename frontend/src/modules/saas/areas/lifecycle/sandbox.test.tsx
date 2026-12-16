@@ -27,6 +27,7 @@ const sandbox = (over: Partial<Sandbox> = {}): Sandbox => ({
   attempts: 1,
   copied: JSON.stringify({ 'core.org_unit': 12, 'hr.person': 120000 }),
   skipped: JSON.stringify({ 'hr.bank_account': 'NOT NULL ciphertext column account_no_enc' }),
+  unmasked: JSON.stringify({ 'hr.special_status.status_type': 'constrained by a CHECK or a foreign key' }),
   error: null,
   ...over,
 });
@@ -51,6 +52,7 @@ describe('SandboxPage', () => {
     // turning masking off shows the warning; back on hides it
     await user.click(mask);
     expect(await within(drawer).findByText(/Not masked: names, dates of birth/)).toBeInTheDocument();
+    expect(within(drawer).getByText(/Only the Tenant Owner or a Tenant Admin can do this/)).toBeInTheDocument();
     await user.click(mask);
     await waitFor(() => expect(within(drawer).queryByText(/Not masked/)).not.toBeInTheDocument());
     // the reason is required
@@ -78,6 +80,10 @@ describe('SandboxPage', () => {
     expect(within(drawer).getByText('120.000')).toBeInTheDocument();
     expect(within(drawer).getByText('hr.bank_account')).toBeInTheDocument();
     expect(within(drawer).getByText('NOT NULL ciphertext column account_no_enc')).toBeInTheDocument();
+    // the personal data the masked copy keeps as it is
+    expect(within(drawer).getByText('Personal data not masked')).toBeInTheDocument();
+    expect(within(drawer).getByText('hr.special_status.status_type')).toBeInTheDocument();
+    expect(within(drawer).getByText('constrained by a CHECK or a foreign key')).toBeInTheDocument();
   });
 
   it('explains a refused request', async () => {
@@ -93,5 +99,20 @@ describe('SandboxPage', () => {
     await user.type(within(drawer).getByLabelText('Reason'), 'Again');
     await user.click(within(drawer).getAllByRole('button', { name: 'Request a sandbox' }).at(-1)!);
     expect((await within(drawer).findAllByText('The tenant already has a sandbox that has not ended.')).length).toBeGreaterThan(0);
+  });
+
+  it('explains that only the owner or a tenant admin may turn masking off', async () => {
+    server.use(
+      http.get(`${API}/saas/sandboxes`, () => HttpResponse.json([])),
+      http.post(`${API}/saas/sandboxes`, () => problem(403, 'unmask-owner-or-admin', 'no')),
+    );
+    const user = userEvent.setup();
+    renderPage(<SandboxPage />);
+    await user.click(await screen.findByRole('button', { name: 'Request a sandbox' }));
+    const drawer = await screen.findByRole('dialog');
+    await user.click(within(drawer).getByRole('switch', { name: 'Mask personal data (recommended)' }));
+    await user.type(within(drawer).getByLabelText('Reason'), 'Reconcile');
+    await user.click(within(drawer).getAllByRole('button', { name: 'Request a sandbox' }).at(-1)!);
+    expect(await within(drawer).findByText('Only the Tenant Owner or a Tenant Admin can request a sandbox without masking.')).toBeInTheDocument();
   });
 });

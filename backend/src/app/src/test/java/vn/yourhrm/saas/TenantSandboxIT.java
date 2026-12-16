@@ -68,6 +68,9 @@ class TenantSandboxIT extends IntegrationTest {
         World w = world("sbx-a");
         World other = world("sbx-b");
         long otherPersons = count("hr.person", other.tenant());
+        // every name column of hr.person filled in the source (only full_name has a pii comment today)
+        ADMIN.update("update hr.person set middle_name = 'Thị', latin_name = 'Nguyen Thi Anh', preferred_name = 'Ánh'"
+                + " where tenant_id = ?", w.tenant());
         List<String> sourceNames = ADMIN.queryForList(
                 "select family_name || ' ' || given_name from hr.person where tenant_id = ? order by id", String.class,
                 w.tenant());
@@ -117,12 +120,14 @@ class TenantSandboxIT extends IntegrationTest {
                 .isEqualTo(ADMIN.queryForList("select id from hr.person where tenant_id = ? order by id", UUID.class,
                         w.tenant()));
         List<Map<String, Object>> masked = ADMIN.queryForList(
-                "select family_name, given_name, full_name, birth_date, national_id_enc from hr.person where tenant_id = ?",
-                sbx);
+                "select family_name, middle_name, given_name, full_name, latin_name, preferred_name, birth_date,"
+                        + " national_id_enc from hr.person where tenant_id = ?", sbx);
         assertThat(masked).allSatisfy(p -> {
-            assertThat((String) p.get("full_name")).startsWith("SBX-");
-            assertThat((String) p.get("family_name")).startsWith("SBX-");
-            assertThat((String) p.get("given_name")).startsWith("SBX-");
+            // D-dev2-18: every name column is masked, with or without a pii comment
+            for (String c : List.of("family_name", "middle_name", "given_name", "full_name", "latin_name",
+                    "preferred_name")) {
+                assertThat((String) p.get(c)).as(c).startsWith("SBX-");
+            }
             assertThat(p.get("birth_date")).isNull();
             assertThat(p.get("national_id_enc")).isNull();
         });
@@ -134,6 +139,18 @@ class TenantSandboxIT extends IntegrationTest {
         assertThat(copied.path("hr.person").asLong()).isEqualTo(2);
         assertThat(skipped.path("hr.bank_account").asString()).contains("ciphertext");
         assertThat(skipped.path("hr.person_identity_doc").asString()).contains("ciphertext");
+        // D-dev2-18: the report lists the personal data kept as it is (copied tables only), for the DPO
+        JsonNode unmasked = json.readTree((String) ADMIN.queryForObject(
+                "select unmasked::text from saas.tenant_sandbox where tenant_id = ? and id = ?", String.class,
+                w.tenant(), id));
+        List<String> expected = ADMIN.queryForList("select table_name || '.' || column_name from"
+                + " saas.sandbox_unmasked_columns() order by 1", String.class).stream()
+                .filter(c -> copied.has(c.substring(0, c.lastIndexOf('.')))).toList();
+        assertThat(unmasked.propertyNames()).containsExactlyInAnyOrderElementsOf(expected);
+        assertThat(ADMIN.queryForList("select table_name || '.' || column_name || ' ' || why from"
+                + " saas.sandbox_unmasked_columns()", String.class))
+                .contains("hr.tax_residency.status constrained by a CHECK or a foreign key")
+                .noneMatch(c -> c.startsWith("hr.person.family_name") || c.startsWith("hr.person.given_name"));
         // nothing outside the module schemas
         assertThat(copied.propertyNames()).allMatch(n -> n.matches("^(core|hr|att|pay|rec)\\..*"));
         // the source's audit log is not copied: the sandbox's own audit log has only the copy's inserts, and they
@@ -189,9 +206,22 @@ class TenantSandboxIT extends IntegrationTest {
         assertThat(ended.get("due")).isEqualTo(true);
         assertThat(count("saas.tenant_export", sbx)).isZero();
         // the source can request a new one now
-        mvc.perform(post("/api/v1/saas/sandboxes").with(as(w.admin())).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"reason\":\"Lần hai\",\"maskPii\":false}")).andExpect(status().isCreated())
-                .andExpect(jsonPath("$.maskPii").value(false));
+        // without masking: only the Tenant Owner or a Tenant Admin, with a reason, audited
+        UUID role = ADMIN.queryForObject("select role_id from core.role_assignment where tenant_id = ? and user_id = ?",
+                UUID.class, w.tenant(), w.admin().userId());
+        TestUser plainAdmin = FIX.user(w.tenant(), "sbx2-" + w.tenant().toString().substring(24) + "@test.local");
+        FIX.assign(plainAdmin, role, "TENANT", List.of(), true, TestFixtures.EPOCH, null);
+        mvc.perform(post("/api/v1/saas/sandboxes").with(as(plainAdmin)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"Đối chiếu\",\"maskPii\":false}")).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("unmask-owner-or-admin"));
+        String unmaskedBody = mvc.perform(post("/api/v1/saas/sandboxes").with(as(w.admin()))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Lần hai\",\"maskPii\":false}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.maskPii").value(false))
+                .andReturn().getResponse().getContentAsString();
+        UUID second = UUID.fromString(json.readTree(unmaskedBody).path("id").asString());
+        assertThat(ADMIN.queryForObject("select count(*) from audit.audit_event where tenant_id = ?"
+                + " and action = 'SANDBOX_UNMASKED_REQUESTED' and object_id = ?", Long.class, w.tenant(), second))
+                .isEqualTo(1);
     }
 
     @Test

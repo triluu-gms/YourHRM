@@ -1,6 +1,5 @@
 package vn.yourhrm.saas.internal.application.lifecycle;
 
-import tools.jackson.databind.json.JsonMapper;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -15,9 +14,13 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.json.JsonMapper;
+import vn.yourhrm.saas.api.ExportAuditTrail;
+import vn.yourhrm.saas.api.SaasPermissions;
 import vn.yourhrm.saas.internal.application.audit.PlatformAudit;
 import vn.yourhrm.saas.internal.application.lifecycle.LifecycleJobs.LifecycleTask;
 import vn.yourhrm.saas.internal.application.tenant.TenantLifecycleService;
@@ -30,6 +33,7 @@ import vn.yourhrm.saas.internal.infra.lifecycle.SandboxStore;
 import vn.yourhrm.saas.internal.infra.lifecycle.SandboxStore.PlanRow;
 import vn.yourhrm.saas.internal.infra.lifecycle.SandboxStore.SandboxRow;
 import vn.yourhrm.saas.internal.infra.lifecycle.SandboxStore.Source;
+import vn.yourhrm.shared.auth.api.AuthorizationService;
 import vn.yourhrm.shared.common.delivery.TenantNotices;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.id.Ids;
@@ -57,6 +61,8 @@ public class SandboxService implements LifecycleTask {
     private final LifecycleStore lifecycleStore;
     private final ObjectProvider<TenantLifecycleService> lifecycle;
     private final ObjectProvider<TenantNotices> notices;
+    private final ObjectProvider<AuthorizationService> authz;
+    private final ObjectProvider<ExportAuditTrail> auditTrail;
     private final PlatformAudit audit;
     private final TransactionTemplate platformTx;
     private final TransactionTemplate saasTx;
@@ -66,6 +72,7 @@ public class SandboxService implements LifecycleTask {
 
     public SandboxService(SandboxStore store, LifecycleStore lifecycleStore,
             ObjectProvider<TenantLifecycleService> lifecycle, ObjectProvider<TenantNotices> notices,
+            ObjectProvider<AuthorizationService> authz, ObjectProvider<ExportAuditTrail> auditTrail,
             PlatformAudit audit, @Qualifier(PlatformDb.TX) PlatformTransactionManager platformTm,
             @Qualifier(SaasDb.TX) PlatformTransactionManager saasTm,
             @Value("${yhrm.saas.sandbox.days:30}") int days,
@@ -75,6 +82,8 @@ public class SandboxService implements LifecycleTask {
         this.lifecycleStore = lifecycleStore;
         this.lifecycle = lifecycle;
         this.notices = notices;
+        this.authz = authz;
+        this.auditTrail = auditTrail;
         this.audit = audit;
         this.platformTx = new TransactionTemplate(platformTm);
         this.saasTx = new TransactionTemplate(saasTm);
@@ -94,6 +103,9 @@ public class SandboxService implements LifecycleTask {
             throw ApiException.unprocessable("reason-required", "A reason is required");
         }
         boolean mask = r.maskPii() == null || r.maskPii();
+        if (!mask) {
+            requireOwnerOrAdmin();
+        }
         UUID id = saasTx.execute(st -> {
             if (store.iAmSandbox()) {
                 throw ApiException.conflict("sandbox-of-sandbox", "A sandbox cannot request a sandbox");
@@ -107,7 +119,37 @@ public class SandboxService implements LifecycleTask {
                 throw ApiException.conflict("sandbox-open", "The tenant already has an open sandbox");
             }
         });
+        if (!mask) {
+            auditUnmasked(id, r.reason().strip());
+        }
         return saasTx.execute(st -> store.mine().stream().filter(s -> s.id().equals(id)).findFirst().orElseThrow());
+    }
+
+    /**
+     * D-dev2-18: an unmasked copy is requested only by the Tenant Owner (the tenant's owner identity) or a Tenant
+     * Admin (tenant-wide {@code saas.tenant_settings.update}).
+     */
+    private void requireOwnerOrAdmin() {
+        TenantContext ctx = TenantContext.current();
+        boolean owner = ctx.identityId() != null && saasTx.execute(st -> store.ownerIdentity())
+                .map(o -> o.toString().equalsIgnoreCase(ctx.identityId())).orElse(false);
+        AuthorizationService a = authz.getIfAvailable();
+        boolean admin = a != null && a.hasTenantWidePermission(SaasPermissions.TENANT_SETTINGS_UPDATE);
+        if (!owner && !admin) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "unmask-owner-or-admin",
+                    "Only the Tenant Owner or a Tenant Admin may request a sandbox without masking");
+        }
+    }
+
+    /** The unmasked request in the tenant audit (as the requester): personal data copied in clear. */
+    private void auditUnmasked(UUID id, String reason) {
+        ExportAuditTrail trail = auditTrail.getIfAvailable();
+        if (trail == null) {
+            log.warn("No tenant audit trail: unmasked sandbox request {} not audited", id);
+            return;
+        }
+        trail.record(new ExportAuditTrail.Entry("SANDBOX_UNMASKED_REQUESTED", "saas", "tenant_sandbox", id, null,
+                false, Map.of("maskPii", "false", "reason", reason)));
     }
 
     // ------------------------------------------------------------------------------------------ operator
@@ -186,9 +228,18 @@ public class SandboxService implements LifecycleTask {
                         copied.put(p.table(), rows);
                     }
                 }
+                // D-dev2-18: the personal data the masked copy keeps as it is, for the DPO (copied tables only)
+                Map<String, String> unmasked = new LinkedHashMap<>();
+                if (r.maskPii()) {
+                    for (String[] c : store.unmaskedColumns()) {
+                        if (copied.containsKey(c[0])) {
+                            unmasked.put(c[0] + "." + c[1], c[2]);
+                        }
+                    }
+                }
                 Instant expires = Instant.now().plus(Duration.ofDays(days));
                 store.ready(r.tenantId(), r.id(), JSON.writeValueAsString(copied), JSON.writeValueAsString(skipped),
-                        expires);
+                        r.maskPii() ? JSON.writeValueAsString(unmasked) : null, expires);
                 Map<String, Object> detail = new LinkedHashMap<>();
                 detail.put("sandboxId", r.id().toString());
                 detail.put("sandboxTenantId", sandbox.toString());
@@ -196,6 +247,7 @@ public class SandboxService implements LifecycleTask {
                 detail.put("tables", copied.size());
                 detail.put("rows", copied.values().stream().mapToLong(Long::longValue).sum());
                 detail.put("skipped", skipped.keySet());
+                detail.put("unmaskedColumns", unmasked.size());
                 detail.put("expiresAt", expires.toString());
                 audit.record("TENANT_SANDBOX_CREATED", r.tenantId(), detail);
                 return sandbox;
