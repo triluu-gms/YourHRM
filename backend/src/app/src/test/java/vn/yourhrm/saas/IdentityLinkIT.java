@@ -43,6 +43,16 @@ class IdentityLinkIT extends IntegrationTest {
                 .claim("tenant_id", tenant.toString()));
     }
 
+    /** A token of a sign-in with the Keycloak organization scope (claim {@code organization}), no tenant_id. */
+    private static RequestPostProcessor inOrganizations(UUID identity, java.util.Map<String, Object> orgs) {
+        return SecurityMockMvcRequestPostProcessors.jwt().jwt(j -> j.subject(identity.toString())
+                .claim("organization", orgs));
+    }
+
+    private static UUID other() {
+        return UUID.randomUUID();
+    }
+
     private String offer(TestUser user) throws Exception {
         String body = mvc.perform(post(BASE + "/links/code").with(as(user)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.code").isString())
@@ -120,6 +130,22 @@ class IdentityLinkIT extends IntegrationTest {
         mvc.perform(get(BASE + "/links").with(as(inA)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].id").value(linkId));
+
+        // D-dev3-14: sign-in with the Organization chosen (scope organization:<alias>): the claim names the tenant
+        mvc.perform(get(BASE + "/tenants").with(inOrganizations(inA.identityId(), java.util.Map.of(
+                        "lnkb", java.util.Map.of("yhrm_tenant_id", java.util.List.of(b.toString()))))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].tenantId").value(b.toString()))
+                .andExpect(jsonPath("$[0].current").value(true));
+        mvc.perform(get(BASE + "/tenants").with(inOrganizations(inA.identityId(), java.util.Map.of(
+                        "lnka", java.util.Map.of("yhrm_tenant_id", java.util.List.of(a.toString())),
+                        "lnkb", java.util.Map.of("yhrm_tenant_id", java.util.List.of(b.toString()))))))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("organization-ambiguous"));
+        mvc.perform(get(BASE + "/tenants").with(inOrganizations(inA.identityId(), java.util.Map.of())))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("organization-required"));
+        // an Organization the identity has no account in: no user account there
+        mvc.perform(get(BASE + "/tenants").with(inOrganizations(other(), java.util.Map.of(
+                        "lnkb", java.util.Map.of("yhrm_tenant_id", java.util.List.of(b.toString()))))))
+                .andExpect(status().isForbidden());
 
         // a second account of B cannot be linked to the same identity
         TestUser other = FIX.user(b, "lan2@b.local");

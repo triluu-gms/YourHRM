@@ -54,6 +54,39 @@ public class TenantContextFilter extends OncePerRequestFilter {
     private static final int MAX_USER_AGENT = 512;
     private static final Logger log = LoggerFactory.getLogger(TenantContextFilter.class);
 
+    /**
+     * Keycloak's Organization Membership mapper (scope {@code organization}, D-dev3-14): a map alias → attributes,
+     * whose {@code yhrm_tenant_id} names the tenant. When present it must hold exactly one Organization, which then
+     * names the tenant (the person chose it at sign-in); absent, {@code tenant_id} / {@code tid} apply as before.
+     */
+    public static final String ORGANIZATION_CLAIM = "organization";
+    public static final String ORGANIZATION_TENANT_ATTRIBUTE = "yhrm_tenant_id";
+
+    /** The tenant of the organization claim, or the problem code + detail. */
+    record OrganizationTenant(UUID tenantId, String problem, String detail) {
+    }
+
+    static OrganizationTenant organizationTenant(Object claim) {
+        int size = claim instanceof java.util.Map<?, ?> m ? m.size()
+                : claim instanceof java.util.Collection<?> c ? c.size() : 0;
+        if (size == 0) {
+            return new OrganizationTenant(null, "organization-required",
+                    "The access token names no Organization: sign in to one of your companies");
+        }
+        if (size > 1) {
+            return new OrganizationTenant(null, "organization-ambiguous",
+                    "The access token names several Organizations: choose one company at sign-in");
+        }
+        Object attrs = claim instanceof java.util.Map<?, ?> m ? m.values().iterator().next() : null;
+        Object value = attrs instanceof java.util.Map<?, ?> a ? a.get(ORGANIZATION_TENANT_ATTRIBUTE) : null;
+        if (value instanceof java.util.Collection<?> c && c.size() == 1) {
+            value = c.iterator().next();
+        }
+        Optional<UUID> tenant = value instanceof String v ? parseUuid(v) : Optional.empty();
+        return tenant.map(t -> new OrganizationTenant(t, null, null)).orElseGet(() -> new OrganizationTenant(null,
+                "organization-tenant-unknown", "The Organization in the access token names no tenant"));
+    }
+
     /** Realm-name prefix of a dedicated tenant (SP-8 decision c). */
     public static final String DEDICATED_REALM_PREFIX = "yhrm-t-";
 
@@ -79,8 +112,19 @@ public class TenantContextFilter extends OncePerRequestFilter {
             return;
         }
         Jwt jwt = jwtAuth.getToken();
-        Optional<UUID> tenantId = parseUuid(Optional.ofNullable(jwt.getClaimAsString(TENANT_CLAIM))
+        Optional<UUID> claimed = parseUuid(Optional.ofNullable(jwt.getClaimAsString(TENANT_CLAIM))
                 .orElse(jwt.getClaimAsString(TENANT_CLAIM_ADR)));
+        if (jwt.hasClaim(ORGANIZATION_CLAIM)) {
+            // D-dev3-14: a person in several tenants chose one Organization at sign-in (scope organization:<alias>);
+            // exactly one, never guessed
+            OrganizationTenant org = organizationTenant(jwt.getClaim(ORGANIZATION_CLAIM));
+            if (org.problem() != null) {
+                writeProblem(response, org.problem(), org.detail());
+                return;
+            }
+            claimed = Optional.of(org.tenantId());
+        }
+        Optional<UUID> tenantId = claimed;
         if (tenantId.isEmpty()) {
             writeProblem(response, "no-tenant", "The access token carries no valid tenant claim");
             return;

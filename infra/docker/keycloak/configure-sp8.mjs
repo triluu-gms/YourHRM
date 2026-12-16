@@ -14,6 +14,11 @@
  *   - in realm `master`: the realm-administration client yhrm-realm-admin (client credentials, role create-realm;
  *     dev secret yhrm_realm_admin_dev). SP-8 decision c: the backend creates the own realm yhrm-t-<slug> of every
  *     DEDICATED tenant with it (copied from this realm) and, as the creator, administers it;
+ *   - client scope `organization` (D-dev3-14): its built-in Organization Membership mapper emits the claim
+ *     `organization` as JSON {alias: {id, yhrm_tenant_id: [...]}} (attributes + id on), optional on yourhrm-web. The
+ *     BFF asks for scope `organization:<slug>` so a person in several Organizations gets exactly the chosen one;
+ *     the backend's TenantContextFilter takes the tenant from it (0 or 2+ Organizations -> 403, never a guess). A
+ *     DEDICATED realm copies the scope from this realm's partial export;
  *   - browser flow "yhrm browser" (bound as the realm's browser flow):
  *
  *       Cookie                                                      ALTERNATIVE
@@ -140,6 +145,40 @@ async function realmAdminClient() {
   await req('POST', `/users/${sa.id}/role-mappings/realm`, [role], master);
 }
 
+/**
+ * D-dev3-14: the Organization Membership mapper of the `organization` scope with the Organization's attributes (the
+ * tenant id, ATTR yhrm_tenant_id) and id, as JSON; the scope optional on the web client (requested per login).
+ */
+async function organizationScope() {
+  let [scope] = (await req('GET', '/client-scopes')).filter((s) => s.name === 'organization');
+  if (!scope) {
+    await req('POST', '/client-scopes', {
+      name: 'organization', protocol: 'openid-connect',
+      description: 'Additional claims about the organization a subject belongs to',
+      attributes: { 'include.in.token.scope': 'true', 'display.on.consent.screen': 'false' },
+    });
+    [scope] = (await req('GET', '/client-scopes')).filter((s) => s.name === 'organization');
+  }
+  const config = {
+    'claim.name': 'organization', 'jsonType.label': 'JSON', multivalued: 'true',
+    addOrganizationAttributes: 'true', addOrganizationId: 'true',
+    'id.token.claim': 'true', 'access.token.claim': 'true', 'introspection.token.claim': 'true',
+  };
+  const mappers = await req('GET', `/client-scopes/${scope.id}/protocol-mappers/models`);
+  const mapper = mappers.find((m) => m.protocolMapper === 'oidc-organization-membership-mapper');
+  if (mapper) {
+    await req('PUT', `/client-scopes/${scope.id}/protocol-mappers/models/${mapper.id}`, { ...mapper, config });
+  } else {
+    await req('POST', `/client-scopes/${scope.id}/protocol-mappers/models`, {
+      name: 'organization', protocol: 'openid-connect', protocolMapper: 'oidc-organization-membership-mapper', config,
+    });
+  }
+  const [web] = await req('GET', '/clients?clientId=yourhrm-web');
+  if (web && !(await req('GET', `/clients/${web.id}/optional-client-scopes`)).some((s) => s.name === 'organization')) {
+    await req('PUT', `/clients/${web.id}/optional-client-scopes/${scope.id}`);
+  }
+}
+
 const executions = (flow) => req('GET', `/authentication/flows/${q(flow)}/executions`);
 
 async function setRequirement(parent, match, requirement) {
@@ -217,6 +256,7 @@ async function buildFlow() {
 await realmSettings();
 await backendAdminClient();
 await realmAdminClient();
+await organizationScope();
 await buildFlow();
 for (const e of await executions(FLOW)) console.log(`${'  '.repeat(e.level)}${e.displayName}  [${e.requirement}]`);
 console.log(`Realm ${args.realm}: SP-8 configuration applied.`);
