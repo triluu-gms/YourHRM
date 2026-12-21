@@ -18,7 +18,7 @@ import {
 } from '@/shared/components';
 import { formatDate, formatDateTime, formatMoney } from '@/shared/format';
 import { RecruitmentPermissions as P } from '../../permissions';
-import { candidatesApi, FILE_TYPES, SENSITIVE_FILE_TYPES, type ApplicationView, type DuplicateView, type FileView, type TimelineEntry } from './api';
+import { candidatesApi, FILE_TYPES, SENSITIVE_FILE_TYPES, type CandidateView, type ApplicationView, type DuplicateView, type FileView, type TimelineEntry } from './api';
 import {
   useApplications,
   useCandidate,
@@ -27,6 +27,7 @@ import {
   useCandidateTimeline,
   useRecMutation,
 } from './queries';
+import { ParseReviewDrawer } from './ParseReviewDrawer';
 import { MessageTemplateSelect, NS, StageTag, useCodeLabel } from './components';
 
 /** Send one templated message (BR-REC-030); the body is rendered and delivered by the server, only the log is kept. */
@@ -82,7 +83,10 @@ export function SendMessageDrawer({
   );
 }
 
-function FilesTab({ candidateId }: { candidateId: UUID }) {
+function FilesTab({ candidate }: { candidate: CandidateView }) {
+  const candidateId = candidate.id;
+  const [reviewing, setReviewing] = useState<UUID>();
+  const canManage = usePermission(P.CANDIDATE_MANAGE);
   const { t } = useTranslation(NS);
   const feedback = useFeedback();
   const files = useCandidateFiles(candidateId);
@@ -132,7 +136,13 @@ function FilesTab({ candidateId }: { candidateId: UUID }) {
             title: '',
             key: 'actions',
             render: (_: unknown, f) => (
-              <Button
+              <Space>
+                {canManage && f.parseStatus === 'PARSED' ? (
+                  <Button size="small" type="primary" onClick={() => setReviewing(f.id)}>
+                    {t('parse.review')}
+                  </Button>
+                ) : null}
+                <Button
                 size="small"
                 onClick={() =>
                   void candidatesApi
@@ -142,11 +152,13 @@ function FilesTab({ candidateId }: { candidateId: UUID }) {
                 }
               >
                 {t('file.download')}
-              </Button>
+                </Button>
+              </Space>
             ),
           },
         ]}
       />
+      <ParseReviewDrawer candidate={candidate} fileId={reviewing} onClose={() => setReviewing(undefined)} />
     </Space>
   );
 }
@@ -325,7 +337,7 @@ export function CandidateDetailPage({ candidateId }: { candidateId: UUID }) {
                 />
               ),
             },
-            { key: 'files', label: t('tab.files'), children: <FilesTab candidateId={candidateId} /> },
+            { key: 'files', label: t('tab.files'), children: <FilesTab candidate={c} /> },
             { key: 'timeline', label: t('tab.timeline'), children: <TimelineTab candidateId={candidateId} /> },
             { key: 'duplicates', label: t('tab.duplicates'), children: <DuplicatesTab candidateId={candidateId} /> },
           ]}

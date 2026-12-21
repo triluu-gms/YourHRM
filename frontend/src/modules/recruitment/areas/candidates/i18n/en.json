@@ -8,7 +8,8 @@
         "talentPools": "Talent pools",
         "reports": "Pipeline reports",
         "pipelineConfig": "Pipeline settings",
-        "messageTemplates": "Candidate message templates"
+        "messageTemplates": "Candidate message templates",
+        "assigned": "Applications assigned to me"
       }
     }
   },
@@ -82,7 +83,8 @@
       "lastStage": "Last stage",
       "addedAt": "Added at",
       "consent": "Consent",
-      "description": "Description"
+      "description": "Description",
+      "seq": "Position"
     },
     "message": {
       "send": "Send message",
@@ -153,7 +155,9 @@
       "subTitle": "Move applications through the stages; rejecting needs a reason",
       "moveTo": "Move to…",
       "moveSelectedTo": "Move selected to…",
-      "closed": "Closed"
+      "closed": "Closed",
+      "addStage": "Add stage to opening",
+      "seqHint": "Leave empty to append"
     },
     "action": {
       "reject": "Reject",
@@ -259,6 +263,22 @@
       "REJECTION": "Rejection",
       "OFFER": "Offer",
       "GENERAL": "General"
+    },
+    "parse": {
+      "review": "Review parsing",
+      "title": "Confirm the parsed CV data",
+      "hint": "Check and correct before confirming. An empty field keeps the profile value.",
+      "confirm": "Confirm and update profile",
+      "confirmed": "Profile updated from the CV",
+      "parser": "Parser: {name}",
+      "confidence": "Confidence {value}%",
+      "languages": "Languages"
+    },
+    "assigned": {
+      "title": "Applications assigned to me",
+      "subTitle": "Openings where you are on the hiring team or an interview panel",
+      "history": "Stage history",
+      "inStage": "Time in previous stage: {value}"
     }
   },
   "errors": {
@@ -273,6 +293,8 @@
     "merge-after-hire": "A hired candidate cannot be merged.",
     "conflicting-applications": "Both candidates applied to the same opening; they cannot be merged.",
     "no-address": "The candidate has no e-mail address.",
-    "id-doc-before-offer": "Identity documents are collected from the offer stage only."
+    "id-doc-before-offer": "Identity documents are collected from the offer stage only.",
+    "not-parsed": "This file has no parse result to confirm.",
+    "stage-type-not-addable": "This stage type comes from the template and cannot be added."
   }
 }

@@ -10,6 +10,7 @@ import { PipelineConfigPage } from './PipelineConfigPage';
 import { MessageTemplatesPage } from './MessageTemplatesPage';
 import { TalentPoolsPage } from './TalentPoolsPage';
 import { PipelineReportsPage } from './PipelineReportsPage';
+import { AssignedApplicationsPage } from './AssignedApplicationsPage';
 import './i18n';
 
 export const candidatesRoute = createRoute({
@@ -73,6 +74,14 @@ export const pipelineReportsRoute = createRoute({
   component: PipelineReportsPage,
 });
 
+/** Hiring managers / interviewers: their assigned applications only (BR-REC-032). */
+export const assignedApplicationsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/recruitment/assigned-applications',
+  beforeLoad: requirePermission(P.APPLICATION_VIEW_ASSIGNED),
+  component: AssignedApplicationsPage,
+});
+
 /** Routes of the recruitment area 'candidates' (Dev2, BR-REC-020..032, R-03/R-04/R-09). Paths start with /recruitment/. */
 export const candidatesRoutes: AnyRoute[] = [
   candidatesRoute,
@@ -83,4 +92,5 @@ export const candidatesRoutes: AnyRoute[] = [
   messageTemplatesRoute,
   talentPoolsRoute,
   pipelineReportsRoute,
+  assignedApplicationsRoute,
 ];

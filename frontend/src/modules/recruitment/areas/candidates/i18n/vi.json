@@ -8,7 +8,8 @@
         "talentPools": "Nguồn ứng viên tiềm năng",
         "reports": "Báo cáo quy trình tuyển",
         "pipelineConfig": "Cấu hình quy trình",
-        "messageTemplates": "Mẫu thư ứng viên"
+        "messageTemplates": "Mẫu thư ứng viên",
+        "assigned": "Hồ sơ được giao cho tôi"
       }
     }
   },
@@ -82,7 +83,8 @@
       "lastStage": "Vòng gần nhất",
       "addedAt": "Thêm lúc",
       "consent": "Đồng ý",
-      "description": "Mô tả"
+      "description": "Mô tả",
+      "seq": "Thứ tự"
     },
     "message": {
       "send": "Gửi thư",
@@ -153,7 +155,9 @@
       "subTitle": "Kéo hồ sơ qua các vòng; loại cần chọn lý do",
       "moveTo": "Chuyển tới…",
       "moveSelectedTo": "Chuyển hồ sơ đã chọn tới…",
-      "closed": "Đã kết thúc"
+      "closed": "Đã kết thúc",
+      "addStage": "Thêm vòng cho vị trí",
+      "seqHint": "Để trống để thêm vào cuối"
     },
     "action": {
       "reject": "Loại",
@@ -259,6 +263,22 @@
       "REJECTION": "Từ chối",
       "OFFER": "Đề nghị",
       "GENERAL": "Chung"
+    },
+    "parse": {
+      "review": "Xác nhận bóc tách",
+      "title": "Xác nhận thông tin bóc tách từ CV",
+      "hint": "Kiểm tra và sửa trước khi xác nhận. Ô để trống giữ nguyên giá trị hiện có của hồ sơ.",
+      "confirm": "Xác nhận và cập nhật hồ sơ",
+      "confirmed": "Đã cập nhật hồ sơ từ CV",
+      "parser": "Bộ bóc tách: {name}",
+      "confidence": "Độ tin cậy {value}%",
+      "languages": "Ngoại ngữ"
+    },
+    "assigned": {
+      "title": "Hồ sơ được giao cho tôi",
+      "subTitle": "Các vị trí bạn thuộc nhóm tuyển dụng hoặc hội đồng phỏng vấn",
+      "history": "Lịch sử các vòng",
+      "inStage": "Thời gian ở vòng trước: {value}"
     }
   },
   "errors": {
@@ -273,6 +293,8 @@
     "merge-after-hire": "Không gộp được ứng viên đã được tuyển.",
     "conflicting-applications": "Hai ứng viên cùng ứng tuyển một vị trí, không gộp được.",
     "no-address": "Ứng viên không có địa chỉ e-mail.",
-    "id-doc-before-offer": "Chỉ thu giấy tờ tùy thân từ vòng đề nghị."
+    "id-doc-before-offer": "Chỉ thu giấy tờ tùy thân từ vòng đề nghị.",
+    "not-parsed": "Tệp này chưa có kết quả bóc tách để xác nhận.",
+    "stage-type-not-addable": "Loại vòng này lấy từ mẫu quy trình, không thêm riêng được."
   }
 }

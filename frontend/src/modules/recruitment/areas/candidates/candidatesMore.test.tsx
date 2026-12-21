@@ -1,0 +1,149 @@
+import { describe, expect, it } from 'vitest';
+import { API, HttpResponse, mswHttp as http, problem, server } from '@/test/server';
+import { renderPage, screen, userEvent, waitFor, within } from '@/test/render';
+import { meFixture } from '@/test/fixtures';
+import type { Me } from '@/shared/auth';
+import { changeLanguage } from '@/shared/i18n';
+import { RecruitmentPermissions as P } from '../../permissions';
+import type { ApplicationView, CandidateView, StageView } from './api';
+import { AssignedApplicationsPage } from './AssignedApplicationsPage';
+import { CandidateDetailPage } from './CandidateDetailPage';
+import { PipelineBoardPage } from './PipelineBoardPage';
+
+const C1 = '018f0000-0000-7000-8000-0000000000c1';
+const O1 = '018f0000-0000-7000-8000-0000000000d1';
+const A1 = '018f0000-0000-7000-8000-0000000000a1';
+const F1 = '018f0000-0000-7000-8000-0000000000e1';
+const S_NEW = '018f0000-0000-7000-8000-0000000000f1';
+
+function meRec(...codes: string[]): Me {
+  return {
+    ...meFixture,
+    permissions: codes.map((code) => ({ code, scopes: [{ scopeType: 'TENANT' as const, scopeIds: [], includeSubtree: true, fieldMaskLevel: 'NONE' }] })),
+  };
+}
+
+const candidate: CandidateView = {
+  id: C1,
+  fullName: 'Nguyễn Thị Lan',
+  emailMasked: 'l***@example.com',
+  phoneMasked: null,
+  hasAddress: false,
+  skills: ['SQL'],
+  tags: [],
+  compensationMasked: false,
+  rehireIneligible: false,
+  status: 'ACTIVE',
+  createdAt: '2026-12-01T02:00:00Z',
+  version: 4,
+};
+
+const application: ApplicationView = {
+  id: A1,
+  candidateId: C1,
+  candidateName: 'Nguyễn Thị Lan',
+  openingId: O1,
+  openingCode: 'OP-01',
+  openingTitle: 'Java developer',
+  sourceChannel: 'TOPCV',
+  status: 'ACTIVE',
+  stage: { id: S_NEW, code: 'SCREENING', nameVi: 'Sàng lọc', nameEn: 'Screening', stageType: 'SCREENING' },
+  knockoutFlag: false,
+  internal: false,
+  appliedAt: '2026-12-02T02:00:00Z',
+  version: 2,
+};
+
+describe('AssignedApplicationsPage', () => {
+  it('lists assigned applications without a candidate link and shows the stage history', async () => {
+    server.use(
+      http.get(`${API}/core/me`, () => HttpResponse.json(meRec(P.APPLICATION_VIEW_ASSIGNED))),
+      http.get(`${API}/recruitment/assigned/applications`, () => HttpResponse.json({ items: [application], hasMore: false })),
+      http.get(`${API}/recruitment/assigned/applications/${A1}/history`, () =>
+        HttpResponse.json([
+          {
+            id: 'h2', fromStage: null, toStage: application.stage, fromStatus: 'ACTIVE', toStatus: 'ACTIVE',
+            changedAt: '2026-12-04T02:00:00Z', bulk: false, secondsInStage: 2 * 86400 + 3 * 3600,
+          },
+        ]),
+      ),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<AssignedApplicationsPage />);
+    const name = await screen.findByRole('button', { name: 'Nguyễn Thị Lan' });
+    expect(screen.queryByRole('link', { name: 'Nguyễn Thị Lan' })).not.toBeInTheDocument();
+    await user.click(name);
+    const drawer = await screen.findByRole('dialog');
+    expect(await within(drawer).findByText('Time in previous stage: 2 d 3 h')).toBeInTheDocument();
+  });
+});
+
+describe('CV parse review', () => {
+  it('confirms the corrected fields and keeps empty ones', async () => {
+    let body: unknown;
+    server.use(
+      http.get(`${API}/core/me`, () => HttpResponse.json(meRec(P.CANDIDATE_VIEW, P.CANDIDATE_MANAGE))),
+      http.get(`${API}/recruitment/candidates/${C1}`, () => HttpResponse.json(candidate)),
+      http.get(`${API}/recruitment/applications`, () => HttpResponse.json({ items: [], hasMore: false })),
+      http.get(`${API}/recruitment/candidates/${C1}/files`, () =>
+        HttpResponse.json([{ id: F1, fileType: 'CV', documentId: 'd1', fileName: 'cv.txt', sensitive: false, parseStatus: 'PARSED', uploadedAt: '2026-12-02T02:00:00Z', version: 1 }]),
+      ),
+      http.get(`${API}/recruitment/candidates/${C1}/files/${F1}/parsed`, () =>
+        HttpResponse.json({
+          fileId: F1,
+          parser: 'stub',
+          parsed: { status: 'PARSED', fullName: 'Nguyen Thi Lan', email: 'lan@example.com', phone: null, birthDate: null, skills: ['Java'], languages: ['English'], confidence: { fullName: 0.6, email: 0.95 }, overallConfidence: 0.7 },
+        }),
+      ),
+      http.post(`${API}/recruitment/candidates/${C1}/files/${F1}/confirm`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(candidate);
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<CandidateDetailPage candidateId={C1} />);
+    await user.click(await screen.findByRole('tab', { name: 'Files' }));
+    await user.click(await screen.findByRole('button', { name: 'Review parsing' }));
+    const drawer = await screen.findByRole('dialog');
+    const name = await within(drawer).findByLabelText(/Full name/);
+    await waitFor(() => expect(name).toHaveValue('Nguyen Thi Lan'));
+    expect(within(drawer).getByText('Confidence 95%')).toBeInTheDocument();
+    await user.clear(name);
+    await user.type(name, 'Nguyễn Thị Lan');
+    await user.click(within(drawer).getByRole('button', { name: 'Confirm and update profile' }));
+    await waitFor(() =>
+      expect(body).toEqual({
+        fields: { fullName: 'Nguyễn Thị Lan', email: 'lan@example.com', phone: null, birthDate: null, skills: ['SQL', 'Java'] },
+        candidateVersion: 4,
+      }),
+    );
+  });
+});
+
+describe('PipelineBoardPage add stage', () => {
+  it('adds a stage to the opening and shows a refused type', async () => {
+    let body: unknown;
+    const pipeline: StageView[] = [{ id: S_NEW, seq: 10, code: 'NEW', nameVi: 'Mới', nameEn: 'New', stageType: 'NEW', active: true, version: 0 }];
+    server.use(
+      http.get(`${API}/core/me`, () => HttpResponse.json(meRec(P.APPLICATION_VIEW, P.APPLICATION_MANAGE))),
+      http.get(`${API}/recruitment/openings/${O1}/pipeline`, () => HttpResponse.json(pipeline)),
+      http.get(`${API}/recruitment/applications`, () => HttpResponse.json({ items: [], hasMore: false })),
+      http.post(`${API}/recruitment/openings/${O1}/stages`, async ({ request }) => {
+        body = await request.json();
+        return problem(422, 'stage-type-not-addable', 'x');
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<PipelineBoardPage openingId={O1} />);
+    await user.click(await screen.findByRole('button', { name: 'Add stage to opening' }));
+    const drawer = await screen.findByRole('dialog');
+    await user.type(within(drawer).getByLabelText('Code'), 'TECH_TEST');
+    await user.type(within(drawer).getByLabelText('Name (Vietnamese)'), 'Bài test kỹ thuật');
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(body).toEqual({ code: 'TECH_TEST', nameVi: 'Bài test kỹ thuật', stageType: 'INTERVIEW', seq: null }));
+    expect(await within(drawer).findByText('This stage type comes from the template and cannot be added.')).toBeInTheDocument();
+  });
+});

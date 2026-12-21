@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { UUID } from '@/shared/api';
 import {
   applicationsApi,
+  assignedApi,
   candidatesApi,
   pipelineApi,
   reportsApi,
@@ -19,6 +20,9 @@ export const recKeys = {
   candidate: (id: UUID) => ['rec', 'candidates', 'candidate', id] as const,
   sub: (id: UUID, what: string) => ['rec', 'candidates', 'candidate', id, what] as const,
   applications: (q: ApplicationQuery) => ['rec', 'candidates', 'applications', q] as const,
+  assigned: (q: object) => ['rec', 'candidates', 'assigned', q] as const,
+  assignedHistory: (id: UUID) => ['rec', 'candidates', 'assigned-history', id] as const,
+  parsed: (fileId: UUID) => ['rec', 'candidates', 'parsed', fileId] as const,
   history: (id: UUID) => ['rec', 'candidates', 'history', id] as const,
   pipeline: (openingId: UUID) => ['rec', 'candidates', 'pipeline', openingId] as const,
   templates: ['rec', 'candidates', 'templates'] as const,
@@ -73,3 +77,16 @@ export const useTimeToFill = (f: ReportFilter) =>
   useQuery({ queryKey: recKeys.report('ttf', f), queryFn: () => reportsApi.timeToFill(f) });
 export const useRejections = (f: ReportFilter) =>
   useQuery({ queryKey: recKeys.report('rejections', f), queryFn: () => reportsApi.rejections(f) });
+
+export const useAssignedApplications = (q: { openingId?: UUID; status?: string; limit?: number; offset?: number }) =>
+  useQuery({ queryKey: recKeys.assigned(q), queryFn: () => assignedApi.list(q) });
+export const useAssignedHistory = (id: UUID | undefined) =>
+  useQuery({ queryKey: recKeys.assignedHistory(id ?? ''), queryFn: () => assignedApi.history(id as UUID), enabled: !!id });
+/** Fetched only when the recruiter opens the review (the read is audited). */
+export const useParseProposal = (candidateId: UUID, fileId: UUID | undefined) =>
+  useQuery({
+    queryKey: recKeys.parsed(fileId ?? ''),
+    queryFn: () => candidatesApi.parsed(candidateId, fileId as UUID),
+    enabled: !!fileId,
+    staleTime: 0,
+  });

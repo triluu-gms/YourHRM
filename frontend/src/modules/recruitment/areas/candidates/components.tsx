@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Form, Modal, Select, Tag, type SelectProps } from 'antd';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import type { ReasonKind, StageRef, StageView } from './api';
 import { useMessageTemplates, useReasonCodes } from './queries';
 import { NS } from './i18n';
@@ -106,7 +107,7 @@ export function ReasonModal({
 }
 
 /** Seconds → "2 d 3 h" style duration. */
-export function formatDuration(seconds: number | null | undefined, t: (k: string, o?: object) => string): string {
+export function formatDuration(seconds: number | null | undefined, t: TFunction): string {
   if (seconds === null || seconds === undefined) return '—';
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);

@@ -154,6 +154,26 @@ export interface FileView {
   version: number;
 }
 
+/** `CvParser.ParsedCv`: the stub parser's proposal; nothing reaches the profile until the recruiter confirms. */
+export interface ParsedCv {
+  status: string;
+  failureCode?: string | null;
+  fullName?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  birthDate?: ISODate | null;
+  skills?: string[] | null;
+  languages?: string[] | null;
+  confidence?: Record<string, number> | null;
+  overallConfidence?: number | null;
+}
+
+export interface ParseProposal {
+  fileId: UUID;
+  parser: string;
+  parsed: ParsedCv;
+}
+
 export interface MergeView {
   id: UUID;
   survivorId: UUID;
@@ -415,6 +435,11 @@ export const candidatesApi = {
   },
   download: (id: UUID, fileId: UUID) =>
     http.get<{ url: string; expiresAt: ISOInstant; fileName: string }>(`${BASE}/candidates/${id}/files/${fileId}/download`),
+  /** The parse proposal (contains contacts: audited on the server). */
+  parsed: (id: UUID, fileId: UUID) => http.get<ParseProposal>(`${BASE}/candidates/${id}/files/${fileId}/parsed`),
+  /** Applies the confirmed fields (null = keep) and marks the file CONFIRMED (BR-REC-022). */
+  confirmParsed: (id: UUID, fileId: UUID, fields: CandidateInput, candidateVersion: number) =>
+    http.post<CandidateView>(`${BASE}/candidates/${id}/files/${fileId}/confirm`, { fields, candidateVersion }),
   merge: (survivorId: UUID, mergedId: UUID) => http.post<MergeView>(`${BASE}/candidates/${survivorId}/merge`, { mergedId }),
   merges: (id: UUID) => http.get<MergeView[]>(`${BASE}/candidates/${id}/merges`),
   revertMerge: (mergeId: UUID) => http.post<MergeView>(`${BASE}/candidates/merges/${mergeId}/revert`),
@@ -442,6 +467,14 @@ export const applicationsApi = {
     http.post<BulkResult>(`${BASE}/applications/bulk`, body),
   bulkMessage: (body: { templateCode: string; applicationIds: UUID[]; locale?: string | null }) =>
     http.post<BulkMessageItem[]>(`${BASE}/applications/bulk-message`, body),
+};
+
+/** Hiring managers and interviewers: only the applications they are assigned to (BR-REC-032). */
+export const assignedApi = {
+  list: (q: { openingId?: UUID; status?: string; limit?: number; offset?: number }) =>
+    http.get<ApplicationPage>(`${BASE}/assigned/applications`, { params: { ...q } }),
+  get: (id: UUID) => http.get<ApplicationView>(`${BASE}/assigned/applications/${id}`),
+  history: (id: UUID) => http.get<HistoryEntry[]>(`${BASE}/assigned/applications/${id}/history`),
 };
 
 export const pipelineApi = {
