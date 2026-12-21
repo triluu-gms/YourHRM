@@ -40,11 +40,16 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
 class CandidateController {
 
     private final CandidateService candidates;
+    private final CandidateFileService files;
     private final AuthorizationService authz;
 
-    CandidateController(CandidateService candidates, AuthorizationService authz) {
+    CandidateController(CandidateService candidates, CandidateFileService files, AuthorizationService authz) {
         this.candidates = candidates;
+        this.files = files;
         this.authz = authz;
+    }
+
+    record ConfirmParseRequest(@Valid @NotNull CandidateRequest fields, @NotNull Integer candidateVersion) {
     }
 
     record CandidateRequest(@Size(max = 100) String familyName, @Size(max = 100) String middleName,
@@ -122,6 +127,45 @@ class CandidateController {
     @RequiresPermission(RecruitmentPermissions.CANDIDATE_VIEW)
     public DuplicatesView duplicates(@PathVariable UUID id) {
         return new DuplicatesView(candidates.duplicatesOf(id, true), candidates.employeeMatchAvailable());
+    }
+
+    // ------------------------------------------------------------------------------------------------ files
+
+    /** Uploads a file (CV parsed at once; BR-REC-022). */
+    @PostMapping(path = "/{id}/files", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @RequiresPermission(RecruitmentPermissions.CANDIDATE_MANAGE)
+    public ResponseEntity<CandidateFileService.FileView> upload(@PathVariable UUID id,
+            @RequestParam("file") org.springframework.web.multipart.MultipartFile file,
+            @RequestParam(defaultValue = "CV") String fileType) throws java.io.IOException {
+        return ResponseEntity.status(org.springframework.http.HttpStatus.CREATED)
+                .body(files.upload(id, fileType, file.getOriginalFilename(), file.getContentType(), file.getBytes()));
+    }
+
+    @GetMapping("/{id}/files")
+    @RequiresPermission(RecruitmentPermissions.CANDIDATE_VIEW)
+    public List<CandidateFileService.FileView> files(@PathVariable UUID id) {
+        return files.list(id);
+    }
+
+    /** The parser's proposal (contacts inside: audited). */
+    @GetMapping("/{id}/files/{fileId}/parsed")
+    @RequiresPermission(RecruitmentPermissions.CANDIDATE_MANAGE)
+    public CandidateFileService.ParseProposal parsed(@PathVariable UUID id, @PathVariable UUID fileId) {
+        return files.proposal(id, fileId);
+    }
+
+    /** The recruiter confirms the (corrected) parsed fields; only then the profile changes. */
+    @PostMapping("/{id}/files/{fileId}/confirm")
+    @RequiresPermission(RecruitmentPermissions.CANDIDATE_MANAGE)
+    public CandidateView confirm(@PathVariable UUID id, @PathVariable UUID fileId,
+            @Valid @RequestBody ConfirmParseRequest req) {
+        return files.confirm(id, fileId, req.fields().input(), req.candidateVersion());
+    }
+
+    @GetMapping("/{id}/files/{fileId}/download")
+    @RequiresPermission(RecruitmentPermissions.CANDIDATE_VIEW)
+    public vn.yourhrm.core.api.Documents.DownloadLink download(@PathVariable UUID id, @PathVariable UUID fileId) {
+        return files.download(id, fileId);
     }
 
     private boolean comp() {
