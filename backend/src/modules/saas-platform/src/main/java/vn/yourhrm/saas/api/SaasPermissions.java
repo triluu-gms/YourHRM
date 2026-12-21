@@ -146,4 +146,21 @@ public final class SaasPermissions {
 
     /** Change the sender name / Reply-To of the tenant's system e-mail (US-SAAS-058). */
     public static final String MAIL_SETTINGS_UPDATE = "saas.mail_settings.update";
+
+    /**
+     * The tenant's subscription, plan, metered usage, invoices and payments (BR-SAAS-006/011/013/014/016, Phase 2).
+     */
+    public static final String BILLING_VIEW = "saas.billing.view";
+
+    /**
+     * Change plan or billing cycle (prorated, BR-SAAS-011), apply a promotion code (010), pay an invoice online (016).
+     * Privileged.
+     */
+    public static final String BILLING_UPDATE = "saas.billing.update";
+
+    /**
+     * Start, accept or cancel a transfer of the tenant's ownership (BR-SAAS-020); only the current Tenant Owner starts
+     * one, only the named new owner accepts it. Privileged.
+     */
+    public static final String OWNERSHIP_TRANSFER = "saas.tenant_ownership.update";
 }

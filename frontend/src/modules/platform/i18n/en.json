@@ -26,6 +26,15 @@
       "audit": "Platform audit",
       "incidents": "Security incidents",
       "retention": "Retention policies"
+    },
+    "billing": {
+      "group": "Commercial & billing",
+      "invoices": "Invoices",
+      "payments": "Payments & receivables",
+      "catalogue": "Plans & prices",
+      "trials": "Trials & sign-ups",
+      "ownership": "Ownership transfers",
+      "series": "E-invoice series"
     }
   },
   "shell": {

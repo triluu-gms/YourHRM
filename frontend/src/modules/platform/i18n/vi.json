@@ -26,6 +26,15 @@
       "audit": "Nhật ký kiểm toán nền tảng",
       "incidents": "Sự cố bảo mật",
       "retention": "Chính sách lưu trữ"
+    },
+    "billing": {
+      "group": "Thương mại & tính phí",
+      "invoices": "Hóa đơn",
+      "payments": "Thanh toán & công nợ",
+      "catalogue": "Danh mục gói & giá",
+      "trials": "Dùng thử & đăng ký",
+      "ownership": "Chuyển quyền sở hữu",
+      "series": "Ký hiệu hóa đơn điện tử"
     }
   },
   "shell": {

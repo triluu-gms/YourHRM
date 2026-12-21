@@ -42,6 +42,13 @@
         "group": "Account and privacy",
         "account": "Account and security",
         "privacy": "My privacy"
+      },
+      "billing": {
+        "group": "Subscription & billing",
+        "subscription": "Plan",
+        "invoices": "Invoices & payments",
+        "usage": "Usage",
+        "ownership": "Ownership transfer"
       }
     }
   }

@@ -36,4 +36,7 @@ export const SaasPermissions = {
   SUPPORT_TICKET_CREATE: 'saas.support_ticket.create',
   MAIL_SETTINGS_VIEW: 'saas.mail_settings.view',
   MAIL_SETTINGS_UPDATE: 'saas.mail_settings.update',
+  BILLING_VIEW: 'saas.billing.view',
+  BILLING_UPDATE: 'saas.billing.update',
+  OWNERSHIP_TRANSFER: 'saas.tenant_ownership.update',
 } as const;

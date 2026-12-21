@@ -42,6 +42,13 @@
         "group": "Tài khoản và quyền riêng tư",
         "account": "Tài khoản và bảo mật",
         "privacy": "Quyền riêng tư của tôi"
+      },
+      "billing": {
+        "group": "Thuê bao & thanh toán",
+        "subscription": "Gói dịch vụ",
+        "invoices": "Hóa đơn & thanh toán",
+        "usage": "Mức sử dụng",
+        "ownership": "Chuyển quyền sở hữu"
       }
     }
   }

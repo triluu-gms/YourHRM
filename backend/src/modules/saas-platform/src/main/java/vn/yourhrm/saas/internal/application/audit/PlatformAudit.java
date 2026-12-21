@@ -45,6 +45,23 @@ public class PlatformAudit {
             throw new IllegalStateException("Platform audit events are written inside the platform transaction");
         }
         UUID operator = PlatformContext.operatorId();
+        if (vn.yourhrm.saas.internal.application.billing.SelfService.ACTOR.equals(operator)) {
+            // D-dev1-11: a self-service write names who asked, in the same transaction
+            Map<String, Object> d = new java.util.LinkedHashMap<>(detail == null ? Map.of() : detail);
+            vn.yourhrm.saas.internal.application.billing.SelfService.origin().ifPresent(o -> {
+                Map<String, Object> who = new java.util.LinkedHashMap<>();
+                who.put("purpose", o.purpose());
+                if (o.tenantId() != null) {
+                    who.put("tenantId", o.tenantId().toString());
+                }
+                if (o.tenantUserId() != null) {
+                    who.put("tenantUserId", o.tenantUserId().toString());
+                }
+                who.put("requestId", o.requestId());
+                d.put("selfService", who);
+            });
+            detail = d;
+        }
         db.jdbc().sql("""
                         insert into saas.platform_audit_event (actor_type, actor_id, tenant_id, action, detail, client_ip)
                         values (:type, :actor, :t, :action, cast(:detail as jsonb),

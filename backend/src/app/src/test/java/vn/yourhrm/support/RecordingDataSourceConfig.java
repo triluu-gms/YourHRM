@@ -29,6 +29,11 @@ public class RecordingDataSourceConfig {
     }
 
     @Bean
+    RecordingTrialSampleData trialSampleData() {
+        return new RecordingTrialSampleData();
+    }
+
+    @Bean
     TestEntitlements entitlements() {
         return new TestEntitlements();
     }
