@@ -32,8 +32,8 @@ public final class RecruitmentPermissions {
     public static final String OPENING_UPDATE = "rec.opening.update";
     /** Publish / unpublish postings per channel, record manual postings (BR-REC-016, 017, 019). */
     public static final String POSTING_PUBLISH = "rec.posting.publish";
-    /** Internal job board in ESS (BR-REC-015). */
-    public static final String INTERNAL_BOARD_VIEW = "rec.internal_board.view";
+    /** Internal job board in ESS, scope SELF through the ESS role (".self" convention): browse and apply (BR-REC-015). */
+    public static final String INTERNAL_BOARD_SELF = "rec.internal_board.self";
     /** Career-site backend (the SSR app's service account): published openings and the apply form (BR-REC-014). */
     public static final String CAREER_SITE_SERVE = "rec.career_site.serve";
     /** Reports R-01 (plan vs actual) and R-02 (requisition status and ageing). */

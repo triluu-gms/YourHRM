@@ -29,10 +29,12 @@ class OpeningController {
 
     private final OpeningService openings;
     private final PostingService postings;
+    private final CareerSiteService site;
 
-    OpeningController(OpeningService openings, PostingService postings) {
+    OpeningController(OpeningService openings, PostingService postings, CareerSiteService site) {
         this.openings = openings;
         this.postings = postings;
+        this.site = site;
     }
 
     record EndRequest(String status, String reason) {
@@ -111,6 +113,13 @@ class OpeningController {
     @RequiresPermission(RecruitmentPermissions.POSTING_PUBLISH)
     public PostingView unpublish(@PathVariable UUID id) {
         return postings.unpublish(id);
+    }
+
+    /** BR-REC-017: imports the board's applications for this posting. */
+    @PostMapping("/postings/{id}/import-applications")
+    @RequiresPermission(RecruitmentPermissions.POSTING_PUBLISH)
+    public CareerSiteService.ImportResult importApplications(@PathVariable UUID id) {
+        return site.importFromBoard(id);
     }
 
     /** Expires PUBLISHED postings whose window has passed (also meant for a scheduled job). */

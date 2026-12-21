@@ -34,7 +34,7 @@ record PlanningWorld(UUID tenant, UUID le, TestFixtures.OrgUnit unit, TestFixtur
             RecruitmentPermissions.REQUISITION_CREATE, RecruitmentPermissions.REQUISITION_UPDATE,
             RecruitmentPermissions.REQUISITION_COMPENSATION_VIEW, RecruitmentPermissions.OPENING_VIEW,
             RecruitmentPermissions.OPENING_UPDATE, RecruitmentPermissions.POSTING_PUBLISH,
-            RecruitmentPermissions.INTERNAL_BOARD_VIEW, RecruitmentPermissions.CAREER_SITE_SERVE,
+            RecruitmentPermissions.INTERNAL_BOARD_SELF, RecruitmentPermissions.CAREER_SITE_SERVE,
             RecruitmentPermissions.PLANNING_REPORT_VIEW);
 
     static PlanningWorld create(JdbcTemplate admin, TestFixtures fix, String slug) {
