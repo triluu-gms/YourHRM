@@ -41,7 +41,7 @@ public class SelectionContexts {
         this.authz = authz;
     }
 
-    static UUID tenant() {
+    public static UUID tenant() {
         return TenantContext.current().tenantId();
     }
 
@@ -80,7 +80,7 @@ public class SelectionContexts {
     }
 
     /** The current user (null for jobs). */
-    static UUID currentUser() {
+    public static UUID currentUser() {
         return TenantContext.current().userAccountId();
     }
 }
