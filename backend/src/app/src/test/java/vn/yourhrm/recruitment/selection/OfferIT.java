@@ -49,6 +49,9 @@ class OfferIT extends IntegrationTest {
     @Autowired
     OfferService service;
 
+    @Autowired
+    vn.yourhrm.recruitment.internal.offer.SelectionJobRunner runner;
+
     @BeforeAll
     static void adminUnit() {
         ADMIN.update("""
@@ -303,7 +306,8 @@ class OfferIT extends IntegrationTest {
                 .andExpect(jsonPath("$.expiresOn").value(LocalDate.now(VN).plusDays(3).toString()));
         TenantContext ctx = new TenantContext(w.tenant, null, "rec-job-it", null, null);
         assertThat(TenantContext.callWith(ctx, () -> service.expire(LocalDate.now(VN).plusDays(3)))).isZero();
-        assertThat(TenantContext.callWith(ctx, () -> service.expire(LocalDate.now(VN).plusDays(4)))).isEqualTo(1);
+        // the daily job of every tenant (scheduler stand-in) expires it
+        assertThat(runner.runDaily(LocalDate.now(VN).plusDays(4), java.time.Instant.now())).isPositive();
         call(r, "GET", "/offers/" + offer, null).andExpect(jsonPath("$.status").value("EXPIRED"));
         call(r, "POST", "/offers/" + offer + "/response", "{\"response\":\"ACCEPT\"}")
                 .andExpect(status().isConflict());

@@ -40,8 +40,10 @@ AS $$
   SELECT tenant_id FROM rec.interview
   UNION
   SELECT tenant_id FROM rec.offer
+  UNION
+  SELECT tenant_id FROM rec.assessment
 $$;
 REVOKE EXECUTE ON FUNCTION rec.selection_job_tenants() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION rec.selection_job_tenants() TO yhrm_app_rec;
 COMMENT ON FUNCTION rec.selection_job_tenants() IS
-  'Tenant ids with interviews or offers, for the selection jobs (reminders, scorecard chase, offer expiry); ids only.';
+  'Tenant ids with interviews, offers or assessments, for the selection jobs (reminders, scorecard chase, offer and assessment expiry); ids only.';
