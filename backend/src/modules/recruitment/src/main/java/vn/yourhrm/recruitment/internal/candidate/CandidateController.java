@@ -41,12 +41,18 @@ class CandidateController {
 
     private final CandidateService candidates;
     private final CandidateFileService files;
+    private final CandidateMergeService merges;
     private final AuthorizationService authz;
 
-    CandidateController(CandidateService candidates, CandidateFileService files, AuthorizationService authz) {
+    CandidateController(CandidateService candidates, CandidateFileService files, CandidateMergeService merges,
+            AuthorizationService authz) {
         this.candidates = candidates;
         this.files = files;
+        this.merges = merges;
         this.authz = authz;
+    }
+
+    record MergeRequest(@NotNull UUID mergedId) {
     }
 
     record ConfirmParseRequest(@Valid @NotNull CandidateRequest fields, @NotNull Integer candidateVersion) {
@@ -166,6 +172,28 @@ class CandidateController {
     @RequiresPermission(RecruitmentPermissions.CANDIDATE_VIEW)
     public vn.yourhrm.core.api.Documents.DownloadLink download(@PathVariable UUID id, @PathVariable UUID fileId) {
         return files.download(id, fileId);
+    }
+
+    // ------------------------------------------------------------------------------------------------ merge
+
+    /** Merges {@code mergedId} into this candidate (human-confirmed, audited; BR-REC-023). */
+    @PostMapping("/{id}/merge")
+    @RequiresPermission(RecruitmentPermissions.CANDIDATE_MERGE)
+    public CandidateMergeService.MergeView merge(@PathVariable UUID id, @Valid @RequestBody MergeRequest req) {
+        return merges.merge(id, req.mergedId());
+    }
+
+    @GetMapping("/{id}/merges")
+    @RequiresPermission(RecruitmentPermissions.CANDIDATE_VIEW)
+    public List<CandidateMergeService.MergeView> mergesOf(@PathVariable UUID id) {
+        return merges.ofCandidate(id);
+    }
+
+    /** Reverts a merge within 30 days (RK-06). */
+    @PostMapping("/merges/{mergeId}/revert")
+    @RequiresPermission(RecruitmentPermissions.CANDIDATE_MERGE)
+    public CandidateMergeService.MergeView revert(@PathVariable UUID mergeId) {
+        return merges.revert(mergeId);
     }
 
     private boolean comp() {

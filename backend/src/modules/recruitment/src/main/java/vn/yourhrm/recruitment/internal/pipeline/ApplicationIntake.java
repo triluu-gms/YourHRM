@@ -11,6 +11,7 @@ import tools.jackson.databind.json.JsonMapper;
 import vn.yourhrm.recruitment.internal.candidate.CandidateService;
 import vn.yourhrm.recruitment.internal.candidate.CandidateService.CandidateInput;
 import vn.yourhrm.recruitment.internal.candidate.CandidateService.DuplicateView;
+import vn.yourhrm.recruitment.internal.candidate.TalentPoolService;
 import vn.yourhrm.recruitment.internal.infra.RecDb;
 import vn.yourhrm.recruitment.internal.infra.RecTransactional;
 import vn.yourhrm.recruitment.internal.pipeline.ScreeningRules.Evaluation;
@@ -63,11 +64,13 @@ public class ApplicationIntake {
     private final CandidateService candidates;
     private final ApplicationStages stages;
     private final ApplicationVisibility visibility;
+    private final TalentPoolService pools;
     private final JsonMapper json;
 
     public ApplicationIntake(RecDb db, CandidateService candidates, ApplicationStages stages,
-            ApplicationVisibility visibility, JsonMapper json) {
+            ApplicationVisibility visibility, TalentPoolService pools, JsonMapper json) {
         this.db = db;
+        this.pools = pools;
         this.candidates = candidates;
         this.stages = stages;
         this.visibility = visibility;
@@ -108,6 +111,9 @@ public class ApplicationIntake {
                 created = true;
                 dups = r.possibleDuplicates();
             }
+        }
+        if ("TALENT_POOL".equals(source)) {
+            pools.requireConsent(candidateId);      // BR-REC-024: inviting from a pool needs valid pool consent
         }
         Optional<UUID> existing = db.jdbc().sql("""
                 select id from rec.application where candidate_id = :c and job_opening_id = :o""")
