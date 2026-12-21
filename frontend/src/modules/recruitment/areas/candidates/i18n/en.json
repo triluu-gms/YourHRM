@@ -1,0 +1,278 @@
+{
+  "nav": {
+    "rec": {
+      "candidates": {
+        "group": "Candidates & pipeline",
+        "candidates": "Candidates",
+        "applications": "Applications",
+        "talentPools": "Talent pools",
+        "reports": "Pipeline reports",
+        "pipelineConfig": "Pipeline settings",
+        "messageTemplates": "Candidate message templates"
+      }
+    }
+  },
+  "area": {
+    "candidates": {
+      "title": "Candidates",
+      "subTitle": "Search by name (accent-insensitive), e-mail or phone",
+      "searchPlaceholder": "Name, e-mail, phone"
+    },
+    "candidate": {
+      "create": "Add candidate",
+      "possibleDuplicates": "{count} possible duplicates — check the Duplicates tab",
+      "duplicateEmail": "This e-mail already belongs to a candidate.",
+      "openExisting": "Open the existing candidate",
+      "mergedInto": "This candidate was merged — open the surviving record",
+      "compensationMasked": "Hidden"
+    },
+    "candidateStatus": {
+      "MERGED": "Merged"
+    },
+    "tab": {
+      "profile": "Profile",
+      "applications": "Applications",
+      "files": "Files",
+      "timeline": "Timeline",
+      "duplicates": "Duplicates"
+    },
+    "field": {
+      "fullName": "Full name",
+      "email": "E-mail",
+      "phone": "Phone",
+      "birthDate": "Date of birth",
+      "source": "Source",
+      "skills": "Skills",
+      "tags": "Tags",
+      "applications": "Applications",
+      "lastApplied": "Last applied",
+      "status": "Status",
+      "template": "Template",
+      "application": "Application",
+      "locale": "Language",
+      "fileType": "File type",
+      "fileName": "File name",
+      "parseStatus": "CV parsing",
+      "uploadedAt": "Uploaded at",
+      "kind": "Kind",
+      "matchedOn": "Matched on",
+      "nationality": "Nationality",
+      "idDocument": "Identity document",
+      "expectedSalary": "Expected salary",
+      "noticePeriod": "Notice period (days)",
+      "createdAt": "Created at",
+      "opening": "Opening",
+      "stage": "Stage",
+      "stageType": "Stage type",
+      "appliedAt": "Applied at",
+      "candidate": "Candidate",
+      "knockout": "Knock-out",
+      "reason": "Reason",
+      "code": "Code",
+      "active": "Active",
+      "name": "Name",
+      "nameVi": "Name (Vietnamese)",
+      "nameEn": "Name (English)",
+      "sortOrder": "Order",
+      "purpose": "Purpose",
+      "subjectVi": "Subject (Vietnamese)",
+      "subjectEn": "Subject (English)",
+      "bodyVi": "Body (Vietnamese)",
+      "bodyEn": "Body (English)",
+      "lastStage": "Last stage",
+      "addedAt": "Added at",
+      "consent": "Consent",
+      "description": "Description"
+    },
+    "message": {
+      "send": "Send message",
+      "sendAction": "Send",
+      "stubNote": "The message is queued for delivery; only a log entry is kept, not the body."
+    },
+    "messageStatus": {
+      "QUEUED": "Queued",
+      "SENT": "Sent",
+      "DELIVERED": "Delivered",
+      "SKIPPED": "Skipped (no address)",
+      "FAILED": "Failed"
+    },
+    "file": {
+      "upload": "Upload file",
+      "download": "Download"
+    },
+    "fileType": {
+      "CV": "CV",
+      "COVER_LETTER": "Cover letter",
+      "DEGREE": "Degree",
+      "CERTIFICATE": "Certificate",
+      "PHOTO": "Photo",
+      "OFFER_LETTER": "Offer letter",
+      "OTHER": "Other",
+      "HEALTH_CERT": "Health certificate",
+      "JUDICIAL_RECORD": "Judicial record",
+      "ID_SCAN": "Identity document scan"
+    },
+    "parseStatus": {
+      "PENDING": "Pending",
+      "PARSED": "Awaiting confirmation",
+      "CONFIRMED": "Confirmed",
+      "FAILED": "Could not parse",
+      "SKIPPED": "Not parsed"
+    },
+    "timeline": {
+      "STAGE": "Stage change",
+      "MESSAGE": "Message",
+      "FILE": "File"
+    },
+    "duplicates": {
+      "noEmployeeCheck": "Not checked against employees (the People service is not available yet).",
+      "kind": {
+        "CANDIDATE": "Candidate",
+        "EMPLOYEE": "Employee"
+      },
+      "merge": "Merge into this record",
+      "mergeConfirm": "Merge that candidate into this one? It can be reverted within 30 days.",
+      "merged": "Candidates merged"
+    },
+    "applications": {
+      "title": "Applications",
+      "subTitle": "All applications in your scope"
+    },
+    "bulk": {
+      "outcome": "{ok} succeeded, {failed} failed",
+      "message": "Message ({count})",
+      "reject": "Reject ({count})",
+      "move": "Move ({count})"
+    },
+    "knockout": {
+      "flagged": "Knock-out flagged",
+      "clear": "Passed"
+    },
+    "board": {
+      "title": "Pipeline",
+      "subTitle": "Move applications through the stages; rejecting needs a reason",
+      "moveTo": "Move to…",
+      "moveSelectedTo": "Move selected to…",
+      "closed": "Closed"
+    },
+    "action": {
+      "reject": "Reject",
+      "edit": "Edit"
+    },
+    "config": {
+      "title": "Pipeline settings",
+      "subTitle": "Pipeline templates and reason codes",
+      "templates": "Templates",
+      "rejectionReasons": "Rejection reasons",
+      "withdrawalReasons": "Withdrawal reasons",
+      "newTemplate": "New template",
+      "newReason": "New reason",
+      "reason": "Reason",
+      "default": "Default",
+      "builtIn": "Built-in"
+    },
+    "templates": {
+      "title": "Candidate message templates",
+      "subTitle": "Bilingual templates for acknowledgements, invitations, rejections…",
+      "new": "New template",
+      "edit": "Message template",
+      "inactive": "Inactive",
+      "placeholders": "Available placeholders: {list}"
+    },
+    "pools": {
+      "title": "Talent pools",
+      "subTitle": "Only candidates who consented can be added",
+      "new": "New pool",
+      "list": "Pools",
+      "pickPool": "Select a pool to see its members",
+      "pickCandidate": "Find a candidate",
+      "addMember": "Add to pool",
+      "showLapsed": "Show lapsed consent",
+      "consentValid": "Valid",
+      "consentLapsed": "Lapsed",
+      "remove": "Remove"
+    },
+    "reports": {
+      "title": "Pipeline reports",
+      "subTitle": "Funnel, time to fill, rejection reasons",
+      "period": "Applied between",
+      "funnel": "Funnel ({count} applications)",
+      "reached": "Reached",
+      "conversion": "Conversion",
+      "bySource": "By source",
+      "hired": "Hired",
+      "hireRate": "Hire rate",
+      "timeToFill": "Time to hire / fill",
+      "hires": "Hires",
+      "avgToHire": "Avg. application to hire",
+      "avgToFill": "Avg. approval to hire",
+      "days": "{value} days",
+      "transitions": "Transitions",
+      "avgHours": "Avg. hours in stage",
+      "rejections": "Rejection reasons",
+      "fromStage": "Rejected at",
+      "count": "Count"
+    },
+    "duration": {
+      "daysHours": "{days} d {hours} h",
+      "hours": "{hours} h"
+    },
+    "source": {
+      "CAREER_SITE": "Career site",
+      "INTERNAL_BOARD": "Internal job board",
+      "TOPCV": "TopCV",
+      "VIETNAMWORKS": "VietnamWorks",
+      "ITVIEC": "ITviec",
+      "LINKEDIN": "LinkedIn",
+      "FACEBOOK": "Facebook",
+      "EMAIL_INBOX": "Recruiting inbox",
+      "AGENCY": "Agency",
+      "REFERRAL": "Referral",
+      "MANUAL": "Manual",
+      "TALENT_POOL": "Talent pool",
+      "OTHER": "Other"
+    },
+    "stageType": {
+      "NEW": "New",
+      "SCREENING": "Screening",
+      "ASSESSMENT": "Assessment",
+      "INTERVIEW": "Interview",
+      "OFFER": "Offer",
+      "PREBOARDING": "Pre-boarding",
+      "HIRED": "Hired",
+      "REJECTED": "Rejected",
+      "WITHDRAWN": "Withdrawn"
+    },
+    "appStatus": {
+      "ACTIVE": "Active",
+      "ON_HOLD": "On hold",
+      "OFFERED": "Offered",
+      "READY_TO_HIRE": "Ready to hire",
+      "HIRED": "Hired",
+      "REJECTED": "Rejected",
+      "WITHDRAWN": "Withdrawn",
+      "CLOSED": "Closed"
+    },
+    "purpose": {
+      "ACKNOWLEDGEMENT": "Acknowledgement",
+      "INVITATION": "Invitation",
+      "REJECTION": "Rejection",
+      "OFFER": "Offer",
+      "GENERAL": "General"
+    }
+  },
+  "errors": {
+    "duplicate-candidate": "A candidate with this e-mail already exists.",
+    "already-applied": "The candidate has already applied to this opening.",
+    "application-closed": "The application is closed and cannot be changed.",
+    "invalid-reason-code": "The reason code is not valid.",
+    "use-dedicated-action": "Use the reject / withdraw action for this stage.",
+    "unknown-placeholder": "The template uses an unsupported placeholder.",
+    "no-consent": "The candidate has not consented to talent pool storage.",
+    "sensitive-file": "You are not allowed to handle this sensitive file type.",
+    "merge-after-hire": "A hired candidate cannot be merged.",
+    "conflicting-applications": "Both candidates applied to the same opening; they cannot be merged.",
+    "no-address": "The candidate has no e-mail address.",
+    "id-doc-before-offer": "Identity documents are collected from the offer stage only."
+  }
+}
