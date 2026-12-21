@@ -290,6 +290,32 @@ public class PreboardingService {
         });
     }
 
+    /**
+     * Every pre-boarding item of the candidate with its decrypted value, for the candidate's own access request
+     * (DSR export, BR-REC-060) only: code → {status, value fields}. A shredded key yields no values.
+     */
+    public List<Map<String, Object>> exportOf(UUID candidateId) {
+        List<ItemRow> rows = db.jdbc().sql(ITEM_SQL + """
+                         join rec.application ap on ap.tenant_id = i.tenant_id and ap.id = i.application_id
+                        where i.tenant_id = :t and ap.candidate_id = :c order by i.item_type_code""")
+                .param("t", tenant()).param("c", candidateId).query(ItemRow::map).list();
+        List<Map<String, Object>> out = new java.util.ArrayList<>();
+        for (ItemRow r : rows) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("applicationId", r.applicationId());
+            m.put("item", r.itemTypeCode());
+            m.put("status", r.status());
+            m.put("documentId", r.documentId());
+            try {
+                m.put("value", decrypt(candidateId, r));
+            } catch (RuntimeException e) {
+                m.put("value", null);
+            }
+            out.add(m);
+        }
+        return out;
+    }
+
     /** Items of an application (inside a Recruitment transaction). */
     List<ItemRow> items(UUID applicationId) {
         return db.jdbc().sql(ITEM_SQL + " where i.tenant_id = :t and i.application_id = :a order by ty.sort_order, "

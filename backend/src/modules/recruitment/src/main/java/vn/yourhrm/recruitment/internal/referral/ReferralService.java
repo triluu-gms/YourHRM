@@ -8,7 +8,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.event.EventListener;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -24,11 +23,11 @@ import vn.yourhrm.recruitment.internal.hire.HiringOutcome;
 import vn.yourhrm.recruitment.internal.infra.RecDb;
 import vn.yourhrm.recruitment.internal.infra.RecTransactional;
 import vn.yourhrm.recruitment.internal.privacy.CandidateCipher;
+import vn.yourhrm.recruitment.internal.privacy.CandidateConsents;
 import vn.yourhrm.recruitment.internal.privacy.CandidateCipher.Sealed;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
 import vn.yourhrm.shared.auth.api.AuthorizationTarget;
 import vn.yourhrm.shared.common.error.ApiException;
-import vn.yourhrm.shared.common.privacy.ConsentChecks;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 import vn.yourhrm.shared.common.time.BusinessClock;
 
@@ -80,13 +79,13 @@ public class ReferralService {
     private final CandidateCipher cipher;
     private final HireOutbox outbox;
     private final AuthorizationService authz;
-    private final ObjectProvider<ConsentChecks> consents;
+    private final CandidateConsents consents;
     private final AuditLog audit;
     private final BusinessClock clock;
     private final JsonMapper json;
 
     public ReferralService(RecDb db, CandidateCipher cipher, HireOutbox outbox, AuthorizationService authz,
-            ObjectProvider<ConsentChecks> consents, AuditLog audit, BusinessClock clock, JsonMapper json) {
+            CandidateConsents consents, AuditLog audit, BusinessClock clock, JsonMapper json) {
         this.db = db;
         this.cipher = cipher;
         this.outbox = outbox;
@@ -261,11 +260,8 @@ public class ReferralService {
         if (!List.of("SUBMITTED", "CONSENT_PENDING").contains(r.status())) {
             throw ApiException.conflict("referral-not-pending", "The referral is " + r.status());
         }
-        ConsentChecks checks = consents.getIfAvailable();
-        Instant now = clock.now();
-        boolean consent = checks != null && (checks.hasConsent(tenant(), CandidateCipher.SUBJECT_TYPE,
-                r.candidateId(), PURPOSE, now) || checks.hasConsent(tenant(), CandidateCipher.SUBJECT_TYPE,
-                r.candidateId(), "APPLICATION_PROCESSING", now));
+        boolean consent = consents.hasConsent(r.candidateId(), PURPOSE)
+                || consents.hasConsent(r.candidateId(), "APPLICATION_PROCESSING");
         if (!consent) {
             throw ApiException.conflict("consent-missing",
                     "The referred person has not given consent in the registry yet (BR-REC-059)");

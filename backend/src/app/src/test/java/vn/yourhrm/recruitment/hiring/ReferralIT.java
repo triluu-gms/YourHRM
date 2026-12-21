@@ -93,7 +93,7 @@ class ReferralIT extends IntegrationTest {
         ADMIN.update("""
                 insert into saas.consent_record (tenant_id, subject_type, subject_id, purpose_code, notice_version,
                        status, channel, given_at)
-                values (?, 'CANDIDATE', ?, 'REFERRAL_CONTACT', '1', 'GIVEN', 'WEB', now() - interval '1 minute')""",
+                values (?, 'CANDIDATE', ?, 'rec.referral_contact', '1', 'GIVEN', 'WEB', now() - interval '1 minute')""",
                 w.tenant(), candidate);
         String accepted = body(mvc.perform(post(BASE + "/referrals/" + referral + "/accept").with(as(w.hr())))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("IN_PROCESS"))
