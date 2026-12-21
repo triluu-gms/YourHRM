@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { API, HttpResponse, mswHttp as http, server } from '@/test/server';
+import { renderPage, screen, userEvent, waitFor, within } from '@/test/render';
+import { changeLanguage } from '@/shared/i18n';
+import './i18n';
+import type { Handoff, MyReferral } from './api';
+import { MyReferralsPage } from './MyReferralsPage';
+import { HiringReportsPage } from './HiringReportsPage';
+import { HandoffsPage } from './HandoffsPage';
+
+const OPENING = '018f0000-0000-7000-8000-00000000a001';
+
+const mine: MyReferral[] = [
+  { id: '018f0000-0000-7000-8000-00000000b001', candidateName: 'Lê Văn An', openingTitle: 'Kế toán', submittedAt: '2026-12-01T03:00:00Z', stage: 'IN_PROCESS', bonusAmount: null },
+];
+
+describe('hiring area', () => {
+  it('ESS: shows only the coarse stage and submits a referral with a contact', async () => {
+    let submitted: unknown;
+    server.use(
+      http.get(`${API}/recruitment/referrals/mine`, () => HttpResponse.json(mine)),
+      http.post(`${API}/recruitment/referrals`, async ({ request }) => {
+        submitted = await request.json();
+        return HttpResponse.json({ ...mine[0], id: '018f0000-0000-7000-8000-00000000b002', stage: 'SUBMITTED' }, { status: 201 });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<MyReferralsPage />, { path: '/recruitment/my-referrals' });
+
+    const row = (await screen.findByText('Lê Văn An')).closest('tr')!;
+    expect(within(row).getByText('In process')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Refer a candidate' }));
+    const drawer = await screen.findByRole('dialog');
+    await user.type(within(drawer).getByLabelText('Opening id'), OPENING);
+    await user.type(within(drawer).getByLabelText('Full name of the referred person'), 'Phạm Thị Hoa');
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }));
+    expect(await within(drawer).findByText('An e-mail or a phone is required')).toBeInTheDocument();
+
+    await user.type(within(drawer).getByLabelText('Phone'), '0901234567');
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(submitted).toBeDefined());
+    expect(submitted).toMatchObject({ jobOpeningId: OPENING, fullName: 'Phạm Thị Hoa', phone: '0901234567' });
+  }, 30_000);
+
+  it('R-11: hides counts of groups below the minimum size', async () => {
+    server.use(
+      http.get(`${API}/recruitment/reports/:code`, ({ params }) =>
+        HttpResponse.json({
+          code: params.code,
+          from: '2026-01-01',
+          to: '2026-12-23',
+          totals: { hires: 12 },
+          rows: [
+            { dimension: 'GENDER', value: 'F', count: 8, suppressed: false },
+            { dimension: 'GENDER', value: 'X', count: null, suppressed: true },
+          ],
+          notes: [],
+        }),
+      ),
+    );
+    await changeLanguage('en');
+    renderPage(<HiringReportsPage />, { path: '/recruitment/hiring-reports' });
+
+    expect(await screen.findByText('8')).toBeInTheDocument();
+    expect(screen.getByText('< 5 (hidden)')).toBeInTheDocument();
+    expect(screen.getByText('12')).toBeInTheDocument();
+  }, 30_000);
+
+  it('lists failed and pending hand-offs with the People error', async () => {
+    const seen: URLSearchParams[] = [];
+    const failed = {
+      id: '018f0000-0000-7000-8000-00000000c001',
+      handoffType: 'NEW_HIRE',
+      candidateName: 'Ngô Minh Tú',
+      peopleStatus: 'FAILED',
+      peopleErrorCode: 'POSITION_FULL',
+      peopleErrorMessage: 'Position has no free headcount',
+      startDate: '2027-01-04',
+      resendCount: 1,
+      amendSeq: 0,
+      createdAt: '2026-12-20T02:00:00Z',
+    } as unknown as Handoff;
+    server.use(
+      http.get(`${API}/recruitment/hire-handoffs`, ({ request }) => {
+        seen.push(new URL(request.url).searchParams);
+        return HttpResponse.json([failed]);
+      }),
+    );
+    await changeLanguage('en');
+    renderPage(<HandoffsPage />, { path: '/recruitment/hire-handoffs' });
+
+    const row = (await screen.findByText('Ngô Minh Tú')).closest('tr')!;
+    expect(within(row).getByText('Failed')).toBeInTheDocument();
+    expect(within(row).getByText('Position has no free headcount')).toBeInTheDocument();
+    expect(seen[0]!.getAll('status').join(',')).toContain('FAILED');
+  }, 30_000);
+});

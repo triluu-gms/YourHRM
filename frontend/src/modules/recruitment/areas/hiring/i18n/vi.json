@@ -1,0 +1,177 @@
+{
+  "common": {
+    "reason": "Lý do",
+    "reasonRequired": "Cần nhập lý do",
+    "actions": "Thao tác",
+    "status": "Trạng thái",
+    "candidate": "Ứng viên",
+    "opening": "Vị trí tuyển dụng",
+    "amount": "Số tiền",
+    "date": "Ngày",
+    "save": "Lưu"
+  },
+  "preboarding": {
+    "title": "Hồ sơ tiền nhận việc",
+    "subTitle": "Ứng viên nộp qua cổng ứng viên, HR xác minh từng mục (chỉ nhận bản scan, không nhận đặt cọc / bản gốc)",
+    "open": "Mở danh mục hồ sơ",
+    "notOpened": "Chưa mở danh mục hồ sơ cho hồ sơ ứng tuyển này.",
+    "portalLink": "Tạo link cổng ứng viên",
+    "linkCreated": "Link cổng ứng viên (hiệu lực 7 ngày) — gửi cho ứng viên:",
+    "item": "Mục",
+    "mandatory": "Bắt buộc",
+    "value": "Giá trị",
+    "verify": "Xác minh",
+    "reject": "Từ chối",
+    "waive": "Miễn",
+    "ready": "Đủ điều kiện tuyển",
+    "notReady": "Chưa đủ hồ sơ",
+    "hire": "Bàn giao cho Nhân sự",
+    "hireTitle": "Bàn giao ứng viên cho Nhân sự",
+    "overrideReason": "Lý do tuyển trước khi đủ hồ sơ (nếu có)",
+    "workPermitStatus": "Trạng thái giấy phép lao động (người nước ngoài)",
+    "hired": "Đã gửi bàn giao cho Nhân sự"
+  },
+  "itemStatus": {
+    "PENDING": "Chờ nộp",
+    "SUBMITTED": "Đã nộp",
+    "VERIFIED": "Đã xác minh",
+    "REJECTED": "Bị từ chối",
+    "WAIVED": "Được miễn"
+  },
+  "handoffs": {
+    "title": "Bàn giao tuyển dụng",
+    "subTitle": "Theo dõi kết quả xử lý của Nhân sự; gửi lại cùng mã tuyển khi lỗi",
+    "filter": "Trạng thái",
+    "hireId": "Mã tuyển",
+    "type": "Loại",
+    "startDate": "Ngày bắt đầu",
+    "error": "Lỗi",
+    "resendCount": "Số lần gửi lại",
+    "resend": "Gửi lại",
+    "resent": "Đã gửi lại",
+    "withdraw": "Rút bàn giao",
+    "withdrawConfirm": "Ứng viên từ chối nhận việc? Nhân sự sẽ hủy hồ sơ chuẩn bị.",
+    "withdrawn": "Đã rút bàn giao"
+  },
+  "peopleStatus": {
+    "PENDING": "Chờ Nhân sự xử lý",
+    "ACCEPTED": "Nhân sự đã tiếp nhận",
+    "FAILED": "Lỗi",
+    "CANCELLED": "Không nhận việc",
+    "WITHDRAWN": "Đã rút"
+  },
+  "handoffType": {
+    "NEW_HIRE": "Tuyển mới",
+    "INTERNAL_TRANSFER": "Điều chuyển nội bộ"
+  },
+  "referrals": {
+    "title": "Ứng viên được giới thiệu",
+    "subTitle": "Chỉ mở hồ sơ khi người được giới thiệu đã đồng ý",
+    "programs": "Chương trình",
+    "referrals": "Giới thiệu",
+    "accept": "Mở hồ sơ ứng tuyển",
+    "accepted": "Đã mở hồ sơ ứng tuyển",
+    "reject": "Từ chối",
+    "bonus": "Thưởng",
+    "program": "Chương trình",
+    "newProgram": "Thêm chương trình",
+    "code": "Mã",
+    "name": "Tên",
+    "condition": "Điều kiện thưởng",
+    "days": "Số ngày sau khi bắt đầu",
+    "validFrom": "Hiệu lực từ",
+    "validTo": "Đến (không gồm)",
+    "component": "Mã khoản thu nhập (Payroll)"
+  },
+  "condition": {
+    "HIRED": "Khi được tuyển",
+    "PASSED_PROBATION": "Khi đạt thử việc",
+    "DAYS_AFTER_START": "Sau N ngày làm việc"
+  },
+  "referralStatus": {
+    "SUBMITTED": "Đã gửi",
+    "CONSENT_PENDING": "Chờ đồng ý",
+    "IN_PROCESS": "Đang xét tuyển",
+    "HIRED": "Đã tuyển",
+    "QUALIFIED": "Đủ điều kiện thưởng",
+    "BONUS_INSTRUCTED": "Đã chuyển Payroll",
+    "BONUS_PAID": "Đã trả thưởng",
+    "NOT_QUALIFIED": "Không đủ điều kiện",
+    "REJECTED": "Từ chối",
+    "WITHDRAWN": "Đã rút"
+  },
+  "my": {
+    "title": "Giới thiệu của tôi",
+    "subTitle": "Giới thiệu người quen; bạn chỉ thấy giai đoạn, không thấy đánh giá",
+    "submit": "Giới thiệu ứng viên",
+    "submitted": "Đã gửi giới thiệu",
+    "openingId": "Mã vị trí tuyển dụng",
+    "fullName": "Họ tên người được giới thiệu",
+    "email": "Email",
+    "phone": "Số điện thoại",
+    "relationship": "Quan hệ",
+    "contactRequired": "Cần email hoặc số điện thoại",
+    "stage": "Giai đoạn"
+  },
+  "stage": {
+    "SUBMITTED": "Đã gửi",
+    "IN_PROCESS": "Đang xét tuyển",
+    "HIRED": "Đã tuyển",
+    "BONUS_PENDING": "Chờ trả thưởng",
+    "BONUS_PAID": "Đã trả thưởng",
+    "CLOSED": "Đã đóng"
+  },
+  "costs": {
+    "title": "Chi phí tuyển dụng",
+    "subTitle": "Ghi nhận chi phí theo tin đăng, vị trí, kênh (VND); hủy có lý do, không xóa",
+    "create": "Ghi nhận chi phí",
+    "category": "Loại chi phí",
+    "incurredOn": "Ngày phát sinh",
+    "channel": "Kênh",
+    "vendor": "Nhà cung cấp",
+    "description": "Diễn giải",
+    "void": "Hủy",
+    "voided": "Đã hủy chi phí"
+  },
+  "category": {
+    "JOB_BOARD": "Trang tuyển dụng",
+    "AGENCY": "Công ty tuyển dụng",
+    "REFERRAL_BONUS": "Thưởng giới thiệu",
+    "ASSESSMENT": "Đánh giá năng lực",
+    "EVENT": "Sự kiện",
+    "ADVERTISING": "Quảng cáo",
+    "OTHER": "Khác"
+  },
+  "reports": {
+    "title": "Báo cáo tuyển dụng",
+    "report": "Báo cáo",
+    "period": "Kỳ",
+    "totals": "Tổng hợp",
+    "suppressed": "< 5 (ẩn)",
+    "notes": "Ghi chú"
+  },
+  "report": {
+    "source-effectiveness": "R-05 Hiệu quả nguồn tuyển",
+    "cost": "R-06 Chi phí tuyển dụng",
+    "referrals": "R-10 Chương trình giới thiệu",
+    "diversity": "R-11 Đa dạng (ẩn danh, nhóm tối thiểu 5)",
+    "quality-of-hire": "R-13 Chất lượng tuyển dụng",
+    "privacy": "R-12 Tuân thủ bảo vệ dữ liệu"
+  },
+  "privacy": {
+    "title": "Quyền riêng tư ứng viên",
+    "subTitle": "Giữ dữ liệu theo yêu cầu pháp lý và ẩn danh hóa khi hết hạn lưu giữ",
+    "holds": "Lệnh giữ dữ liệu đang hiệu lực",
+    "placeHold": "Giữ dữ liệu ứng viên",
+    "candidateId": "Mã ứng viên",
+    "reviewOn": "Ngày rà soát",
+    "placed": "Đã đặt lệnh giữ dữ liệu",
+    "release": "Gỡ lệnh",
+    "released": "Đã gỡ lệnh giữ dữ liệu",
+    "retention": "Hết hạn lưu giữ",
+    "dryRun": "Kiểm tra (không xóa)",
+    "apply": "Ẩn danh hóa ngay",
+    "applyConfirm": "Hủy khóa mã hóa và xóa dữ liệu cá nhân của các ứng viên hết hạn lưu giữ? Không thể hoàn tác.",
+    "result": "{eligible} ứng viên hết hạn, {held} đang bị giữ, đã ẩn danh {applied}."
+  }
+}
