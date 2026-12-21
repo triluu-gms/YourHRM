@@ -9,6 +9,8 @@ dependencies {
     implementation(project(":modules:core"))
     // consumer of People's published API only (assignment events, EmployeeDirectory, SPIs T&A implements)
     implementation(project(":modules:people"))
+    // SaaS published API only: the public REST API SPI (PublicDataProvider, BR-SAAS-055)
+    implementation(project(":modules:saas-platform"))
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")

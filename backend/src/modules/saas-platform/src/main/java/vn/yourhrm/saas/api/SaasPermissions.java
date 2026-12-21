@@ -187,4 +187,42 @@ public final class SaasPermissions {
 
     /** Request a sandbox copy of the tenant (BR-SAAS-031). Privileged. */
     public static final String SANDBOX_CREATE = "saas.sandbox.create";
+
+    // ---------------------------------------------------------------- Phase 2: integration and analytics (dev4)
+
+    /** The tenant's API clients (API keys, OAuth client-credentials clients) and their usage (BR-SAAS-056). */
+    public static final String API_CLIENT_VIEW = "saas.api_client.view";
+
+    /** Create, rotate, change and revoke API clients; the secret is shown once (BR-SAAS-056). Privileged. */
+    public static final String API_CLIENT_UPDATE = "saas.api_client.update";
+
+    /** Webhook subscriptions, the delivery log and the dead-letter list (BR-SAAS-058). */
+    public static final String WEBHOOK_VIEW = "saas.webhook.view";
+
+    /** Register, change, pause and delete webhook subscriptions; replay deliveries (BR-SAAS-058). Privileged. */
+    public static final String WEBHOOK_UPDATE = "saas.webhook.update";
+
+    /** The integration hub: connector catalogue, the tenant's connections and their runs (BR-SAAS-068). */
+    public static final String INTEGRATION_VIEW = "saas.integration.view";
+
+    /** Configure connections and their credentials, run and retry them (BR-SAAS-068). Privileged. */
+    public static final String INTEGRATION_UPDATE = "saas.integration.update";
+
+    /** The messaging channels (SMS brandname, Zalo OA / ZNS, push) and their delivery status (BR-SAAS-066). */
+    public static final String MESSAGING_CHANNEL_VIEW = "saas.messaging_channel.view";
+
+    /** Configure the messaging channels, provider credentials and templates (BR-SAAS-066). Privileged. */
+    public static final String MESSAGING_CHANNEL_UPDATE = "saas.messaging_channel.update";
+
+    /** Build, save and share designed reports (table / pivot / chart) on the governed datasets (BR-SAAS-049). */
+    public static final String REPORT_DESIGN_CREATE = "saas.report_design.create";
+
+    /** Role dashboards: see the dashboards shared with one's roles (BR-SAAS-050). */
+    public static final String DASHBOARD_VIEW = "saas.dashboard.view";
+
+    /** Create and change dashboards and share them with roles (BR-SAAS-050). */
+    public static final String DASHBOARD_UPDATE = "saas.dashboard.update";
+
+    /** The HR analytics pack: headcount trend, hires / leavers, turnover (BR-SAAS-051). */
+    public static final String ANALYTICS_VIEW = "saas.analytics.view";
 }

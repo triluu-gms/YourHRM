@@ -115,6 +115,27 @@ class SaasPermissionCatalogue implements PermissionCatalogue {
                 of(SaasPermissions.REPORT_SCHEDULE_UPDATE, UPDATE, "Đặt lịch chạy báo cáo",
                         "Schedule reports"),
                 of(SaasPermissions.SANDBOX_CREATE, CREATE, "Yêu cầu tenant sandbox",
-                        "Request a sandbox tenant").asPrivileged());
+                        "Request a sandbox tenant").asPrivileged(),
+                of(SaasPermissions.API_CLIENT_VIEW, VIEW, "Xem API client và số liệu sử dụng",
+                        "View API clients and their usage"),
+                of(SaasPermissions.API_CLIENT_UPDATE, UPDATE, "Tạo, xoay vòng và thu hồi API client",
+                        "Create, rotate and revoke API clients").asPrivileged(),
+                of(SaasPermissions.WEBHOOK_VIEW, VIEW, "Xem webhook và nhật ký gửi", "View webhooks and deliveries"),
+                of(SaasPermissions.WEBHOOK_UPDATE, UPDATE, "Quản lý webhook và phát lại",
+                        "Manage webhooks and replay deliveries").asPrivileged(),
+                of(SaasPermissions.INTEGRATION_VIEW, VIEW, "Xem kết nối tích hợp và lịch sử chạy",
+                        "View integration connections and runs"),
+                of(SaasPermissions.INTEGRATION_UPDATE, UPDATE, "Cấu hình kết nối tích hợp và thông tin xác thực",
+                        "Configure integration connections and credentials").asPrivileged(),
+                of(SaasPermissions.MESSAGING_CHANNEL_VIEW, VIEW, "Xem kênh nhắn tin và trạng thái gửi",
+                        "View messaging channels and delivery status"),
+                of(SaasPermissions.MESSAGING_CHANNEL_UPDATE, UPDATE, "Cấu hình kênh SMS, Zalo, push",
+                        "Configure the SMS, Zalo and push channels").asPrivileged(),
+                of(SaasPermissions.REPORT_DESIGN_CREATE, CREATE, "Thiết kế, lưu và chia sẻ báo cáo",
+                        "Design, save and share reports"),
+                of(SaasPermissions.DASHBOARD_VIEW, VIEW, "Xem dashboard theo vai trò", "View role dashboards"),
+                of(SaasPermissions.DASHBOARD_UPDATE, UPDATE, "Tạo và chia sẻ dashboard",
+                        "Create and share dashboards"),
+                of(SaasPermissions.ANALYTICS_VIEW, VIEW, "Xem phân tích nhân sự", "View HR analytics").asSensitive());
     }
 }

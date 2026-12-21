@@ -58,7 +58,16 @@
         "holds": "Lưu giữ pháp lý",
         "retentionRuns": "Job lưu trữ",
         "sandbox": "Tenant sandbox"
-      }
+      },
+      "integration": {
+        "group": "Tích hợp & API",
+        "apiClients": "API client",
+        "webhooks": "Webhook",
+        "integrations": "Trung tâm tích hợp",
+        "messaging": "Kênh nhắn tin",
+        "myMessaging": "Kênh nhận thông báo của tôi"
+      },
+      "analytics": "Báo cáo và phân tích"
     }
   }
 }

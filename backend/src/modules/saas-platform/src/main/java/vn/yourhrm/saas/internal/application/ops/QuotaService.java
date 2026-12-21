@@ -54,6 +54,7 @@ public class QuotaService {
             p.put("quota.report_runs_per_hour", 500);
             p.put("quota.export_files_per_hour", 200);
             p.put("quota.emails_per_minute", 300);
+            p.put("quota.api_requests_per_minute", 3000);   // public API, BR-SAAS-057 (20 % = 600 per tenant)
             if (pool != null) {
                 pool.forEach((k, v) -> p.put(k.startsWith("quota.") ? k : "quota." + k, v));
             }

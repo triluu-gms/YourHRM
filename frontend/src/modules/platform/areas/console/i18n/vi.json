@@ -330,7 +330,8 @@
       "concurrent_jobs": "Job chạy đồng thời",
       "report_runs_per_hour": "Lần chạy báo cáo mỗi giờ",
       "export_files_per_hour": "File xuất mỗi giờ",
-      "emails_per_minute": "E-mail mỗi phút"
+      "emails_per_minute": "E-mail mỗi phút",
+      "api_requests_per_minute": "Lượt gọi API công khai mỗi phút"
     }
   },
   "quotaSource": {

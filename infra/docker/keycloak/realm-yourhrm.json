@@ -161,7 +161,8 @@
           "manage-realm",
           "view-realm",
           "view-events",
-          "view-clients"
+          "view-clients",
+          "manage-clients"
         ]
       }
     }

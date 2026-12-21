@@ -26,6 +26,8 @@ public record CacheInvalidation(Kind kind, UUID tenantId) {
         QUOTAS,
         /** An operator changed a feature flag or kill-switch (BR-SAAS-009): every tenant's flag state. */
         FLAGS,
+        /** A tenant's API client was changed, rotated or revoked (BR-SAAS-056). */
+        API_CLIENTS,
         /** Everything (after a pub/sub reconnect, when messages may have been missed). */
         ALL
     }

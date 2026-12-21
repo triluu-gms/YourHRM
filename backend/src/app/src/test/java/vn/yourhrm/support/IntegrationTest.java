@@ -51,7 +51,8 @@ import vn.yourhrm.support.TestFixtures.TestUser;
         "yhrm.saas.toggles.definitions[core.it_configured].module=core",
         "yhrm.saas.toggles.definitions[core.it_configured].description-vi=Toggle cấu hình (test)",
         "yhrm.saas.toggles.definitions[core.it_configured].description-en=Configured toggle (test)",
-        "yhrm.saas.lifecycle.enabled=false"
+        "yhrm.saas.lifecycle.enabled=false",
+        "yhrm.saas.webhooks.allow-insecure=true"
 })
 @AutoConfigureMockMvc
 @Import(RecordingDataSourceConfig.class)
