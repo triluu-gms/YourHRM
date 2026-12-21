@@ -39,4 +39,10 @@ export const SaasPermissions = {
   BILLING_VIEW: 'saas.billing.view',
   BILLING_UPDATE: 'saas.billing.update',
   OWNERSHIP_TRANSFER: 'saas.tenant_ownership.update',
+  OFFBOARDING_VIEW: 'saas.offboarding.view',
+  TENANT_EXPORT: 'saas.tenant_export.execute',
+  LEGAL_HOLD_UPDATE: 'saas.legal_hold.update',
+  RETENTION_RUN: 'saas.retention_run.execute',
+  REPORT_SCHEDULE_UPDATE: 'saas.report_schedule.update',
+  SANDBOX_CREATE: 'saas.sandbox.create',
 } as const;

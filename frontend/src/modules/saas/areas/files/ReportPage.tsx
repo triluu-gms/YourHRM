@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Alert, Button, Card, Checkbox, DatePicker, Form, Input, InputNumber, Radio, Select, Space, Spin, Tag, Typography } from 'antd';
-import { DownloadOutlined, EyeOutlined } from '@ant-design/icons';
+import { CloudUploadOutlined, DownloadOutlined, EyeOutlined, ScheduleOutlined } from '@ant-design/icons';
+import { Link } from '@tanstack/react-router';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { ApiProblem } from '@/shared/api';
@@ -9,9 +10,10 @@ import { DataTable, PageHeader, ProblemAlert, useFeedback } from '@/shared/compo
 import { DATE_FORMAT, formatDate, formatDateTime } from '@/shared/format';
 import { toUiLanguage } from '@/shared/i18n';
 import { SaasPermissions as P } from '../../permissions';
-import { PREVIEW_LIMIT, type ExportFormat, type ExportLang, type ParameterValues, type Preview, type ReportColumn, type ReportParameter } from './api';
+import { PREVIEW_LIMIT, type ExportFormat, type ExportLang, type ExportRequest, type ParameterValues, type Preview, type ReportColumn, type ReportParameter } from './api';
 import { LegalEntityPicker, PreviewCell, useBilingual, useModuleName } from './common';
-import { useExportReport, usePreview, useReportForm } from './queries';
+import { useExportReport, usePreview, useQueueExport, useReportForm } from './queries';
+import { ScheduleDrawer, type ScheduleSeed } from './ReportSchedulesPage';
 import { FILES_NS } from './i18n';
 
 type FieldValue = string | number | boolean | Dayjs | null | undefined;
@@ -50,7 +52,11 @@ export function toParameters(parameters: ReportParameter[], values: Record<strin
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** One report (US-SAAS-046..048): the parameter form from the typed parameters, a masked preview and the export. */
+/**
+ * One report (US-SAAS-046..048): the parameter form from the typed parameters, a masked preview and the export —
+ * immediate, or in the background (BR-SAAS-053: large results, offered when the immediate export is too large), or on a
+ * schedule (BR-SAAS-048) with the parameters in use.
+ */
 export function ReportPage({ code }: { code: string }) {
   const { t, i18n } = useTranslation(FILES_NS);
   const { t: tc } = useTranslation();
@@ -60,6 +66,8 @@ export function ReportPage({ code }: { code: string }) {
   const q = useReportForm(code);
   const preview = usePreview(code);
   const exporter = useExportReport(code);
+  const queue = useQueueExport(code, q.data?.report.kind ?? 'REPORT');
+  const [scheduling, setScheduling] = useState<ScheduleSeed | null>(null);
   const [form] = Form.useForm<Record<string, FieldValue>>();
   const [format, setFormat] = useState<ExportFormat>('xlsx');
   const [lang, setLang] = useState<ExportLang>(toUiLanguage(i18n.language));
@@ -85,15 +93,37 @@ export function ReportPage({ code }: { code: string }) {
     if (p) preview.mutate({ parameters: p, limit: PREVIEW_LIMIT });
   };
 
+  const request = (p: ParameterValues): ExportRequest => ({ parameters: p, format, lang, columns: chosen.length === allColumns.length ? [] : orderBy(allColumns, chosen) });
+
   const runExport = async () => {
     const p = await values();
     if (!p) return;
+    queue.reset();
     try {
-      const name = await exporter.mutateAsync({ parameters: p, format, lang, columns: chosen.length === allColumns.length ? [] : orderBy(allColumns, chosen) });
+      const name = await exporter.mutateAsync(request(p));
       fb.done(t('report.exported', { fileName: name }));
     } catch {
       // shown in the export card
     }
+  };
+
+  const runInBackground = async () => {
+    const p = await values();
+    if (!p) return;
+    exporter.reset();
+    try {
+      await queue.mutateAsync(request(p));
+      fb.done(t('report.queued'));
+    } catch {
+      // shown in the export card
+    }
+  };
+
+  const openSchedule = async () => {
+    const p = await values();
+    if (!p) return;
+    const r = request(p);
+    setScheduling({ reportCode: code, reportName: pick(report.nameVi, report.nameEn, report.code), parameters: r.parameters, columns: r.columns, format, lang });
   };
 
   return (
@@ -185,16 +215,38 @@ export function ReportPage({ code }: { code: string }) {
                 </div>
               </Space>
               <Typography.Text type="secondary">{t('report.exportHint')}</Typography.Text>
-              <div>
+              <Space wrap>
                 <Button type="primary" icon={<DownloadOutlined />} loading={exporter.isPending} disabled={chosen.length === 0} onClick={runExport}>
                   {t('report.exportButton')}
                 </Button>
-              </div>
-              {exporter.error ? <ExportProblem error={exporter.error} format={format} /> : null}
+                <Button icon={<CloudUploadOutlined />} loading={queue.isPending} disabled={chosen.length === 0} onClick={() => void runInBackground()}>
+                  {t('report.backgroundButton')}
+                </Button>
+                <PermissionGate anyOf={P.REPORT_SCHEDULE_UPDATE}>
+                  <Button icon={<ScheduleOutlined />} disabled={chosen.length === 0} onClick={() => void openSchedule()}>
+                    {t('report.scheduleButton')}
+                  </Button>
+                </PermissionGate>
+              </Space>
+              {exporter.error ? <ExportProblem error={exporter.error} format={format} onBackground={() => void runInBackground()} /> : null}
+              {queue.error ? <ProblemAlert error={queue.error} /> : null}
+              {queue.data ? (
+                <Alert
+                  type="success"
+                  showIcon
+                  message={t('report.queuedTitle')}
+                  description={
+                    <span>
+                      {t('report.queuedHint')} <Link to="/saas/report-exports">{t('exports.title')}</Link>
+                    </span>
+                  }
+                />
+              ) : null}
             </Space>
           )}
         </Card>
       </PermissionGate>
+      {scheduling ? <ScheduleDrawer seed={scheduling} onClose={() => setScheduling(null)} /> : null}
     </div>
   );
 }
@@ -284,16 +336,24 @@ function PreviewTable({ preview }: { preview: Preview }) {
 }
 
 /** 422 `export-too-large` names the row limit: say it, and suggest narrowing (or CSV / xlsx when PDF). */
-function ExportProblem({ error, format }: { error: unknown; format: ExportFormat }) {
+function ExportProblem({ error, format, onBackground }: { error: unknown; format: ExportFormat; onBackground: () => void }) {
   const { t } = useTranslation(FILES_NS);
   if (error instanceof ApiProblem && error.code === 'export-too-large') {
     const limit = typeof error.problem.limit === 'number' ? error.problem.limit : undefined;
+    const background = error.problem.background === true;
     return (
       <Alert
         type="warning"
         showIcon
         message={t('report.tooLarge', { limit: limit ?? '?' })}
-        description={format === 'pdf' ? t('report.tooLargePdf') : t('report.tooLargeHint')}
+        description={format === 'pdf' ? t('report.tooLargePdf') : background ? t('report.tooLargeBackground') : t('report.tooLargeHint')}
+        action={
+          background ? (
+            <Button size="small" type="primary" onClick={onBackground}>
+              {t('report.backgroundButton')}
+            </Button>
+          ) : undefined
+        }
       />
     );
   }

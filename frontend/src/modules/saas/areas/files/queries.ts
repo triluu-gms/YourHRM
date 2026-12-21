@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http, type ISODate, type UUID } from '@/shared/api';
-import { filesApi, type ExportRequest, type OutputFileFilters, type ParameterValues, type UploadMark } from './api';
+import { filesApi, type ExportRequest, type OutputFileFilters, type ParameterValues, type ReportKind, type ScheduleRequest, type UploadMark } from './api';
 
 /** EP-SAAS-07 data hangs under `['saas', 'files']`. */
 export const filesKeys = {
@@ -12,6 +12,8 @@ export const filesKeys = {
   kinds: () => ['saas', 'files', 'kinds'] as const,
   outputs: (f?: OutputFileFilters) => (f ? (['saas', 'files', 'outputs', f] as const) : (['saas', 'files', 'outputs'] as const)),
   legalEntities: () => ['saas', 'files', 'legal-entities'] as const,
+  exports: () => ['saas', 'files', 'report-exports'] as const,
+  schedules: () => ['saas', 'files', 'report-schedules'] as const,
 };
 
 export const useCatalogue = (module?: string) =>
@@ -72,3 +74,49 @@ export const useLegalEntities = () =>
     queryFn: () => http.get<LegalEntityOption[]>('/core/legal-entities'),
     staleTime: 10 * 60_000,
   });
+
+// ------------------------------------------------------------------------- background exports / schedules (053 / 048)
+
+/** "My exports": polls while one is queued or running. */
+export const useMyExports = () =>
+  useQuery({
+    queryKey: filesKeys.exports(),
+    queryFn: filesApi.myExports,
+    refetchInterval: (q) => (q.state.data?.some((e) => e.status === 'QUEUED' || e.status === 'RUNNING') ? 5_000 : false),
+  });
+
+export function useQueueExport(code: string, kind: ReportKind) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ExportRequest) => filesApi.queueExport(code, kind, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: filesKeys.exports() }),
+  });
+}
+
+export function useExportLink() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: UUID) => filesApi.exportLink(id),
+    onSettled: () => qc.invalidateQueries({ queryKey: filesKeys.exports() }),
+  });
+}
+
+export const useSchedules = () => useQuery({ queryKey: filesKeys.schedules(), queryFn: filesApi.schedules });
+
+function useScheduleMutation<V, R>(fn: (v: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: filesKeys.schedules() });
+      void qc.invalidateQueries({ queryKey: filesKeys.exports() });
+    },
+  });
+}
+
+export const useCreateSchedule = () => useScheduleMutation((body: ScheduleRequest) => filesApi.createSchedule(body));
+export const useUpdateSchedule = () =>
+  useScheduleMutation(({ id, body }: { id: UUID; body: ScheduleRequest }) => filesApi.updateSchedule(id, body));
+export const useSetScheduleActive = () =>
+  useScheduleMutation(({ id, active }: { id: UUID; active: boolean }) => filesApi.setScheduleActive(id, active));
+export const useRunSchedule = () => useScheduleMutation((id: UUID) => filesApi.runSchedule(id));

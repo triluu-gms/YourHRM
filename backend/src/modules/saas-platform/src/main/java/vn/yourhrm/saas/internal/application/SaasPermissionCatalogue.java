@@ -103,6 +103,18 @@ class SaasPermissionCatalogue implements PermissionCatalogue {
                 of(SaasPermissions.BILLING_UPDATE, UPDATE, "Đổi gói, áp mã khuyến mại, thanh toán hóa đơn",
                         "Change plan, apply promotion codes, pay invoices").asPrivileged(),
                 of(SaasPermissions.OWNERSHIP_TRANSFER, UPDATE, "Chuyển quyền sở hữu tenant",
-                        "Transfer the tenant ownership").asPrivileged());
+                        "Transfer the tenant ownership").asPrivileged(),
+                of(SaasPermissions.OFFBOARDING_VIEW, VIEW, "Xem offboarding: bản xuất dữ liệu, lưu giữ, chứng nhận xóa",
+                        "View offboarding: data exports, retention, purge certificate"),
+                of(SaasPermissions.TENANT_EXPORT, EXECUTE, "Xuất toàn bộ dữ liệu tenant (Chủ tài khoản)",
+                        "Export all tenant data (Tenant Owner)").asPrivileged(),
+                of(SaasPermissions.LEGAL_HOLD_UPDATE, UPDATE, "Đặt và gỡ lưu giữ theo pháp lý (legal hold)",
+                        "Place and release legal holds").asPrivileged(),
+                of(SaasPermissions.RETENTION_RUN, EXECUTE, "Chạy job lưu trữ và xóa/ẩn danh hóa",
+                        "Run the retention and erasure job").asPrivileged(),
+                of(SaasPermissions.REPORT_SCHEDULE_UPDATE, UPDATE, "Đặt lịch chạy báo cáo",
+                        "Schedule reports"),
+                of(SaasPermissions.SANDBOX_CREATE, CREATE, "Yêu cầu tenant sandbox",
+                        "Request a sandbox tenant").asPrivileged());
     }
 }

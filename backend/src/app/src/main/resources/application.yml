@@ -129,6 +129,39 @@ yhrm:
       enabled: ${YHRM_SAAS_ENTITLEMENTS_ENABLED:true}
       # How long a tenant's resolved capabilities are cached before they are re-read.
       ttl: 30s
+    # BR-SAAS-048 / D-dev2-16: run statuses that count as "payroll closed" for ON_PAYROLL_CLOSE schedules [BA-confirm].
+    reporting:
+      payroll-close-statuses: APPROVED
+    # BR-SAAS-031: a tenant sandbox lives this many days, then it is terminated and purged [PO-confirm].
+    sandbox:
+      days: 30
+      max-attempts: 3
+    # Tenant data lifecycle (Phase 2: P8 offboarding export / purge, retention job, async + scheduled reports).
+    lifecycle:
+      enabled: ${YHRM_SAAS_LIFECYCLE_ENABLED:true}
+      interval: 60s
+      # Contract retention after termination when the tenant has none (P8: 90 days) [PO-confirm].
+      retention-days: 90
+      # Full export: requested automatically when the tenant enters TERMINATING; download window; owner only.
+      auto-export: true
+      export-link-days: 30
+      # D-dev2-01: only the Tenant Owner; false is refused at start-up outside the dev / test profiles.
+      export-owner-only: true
+      export-max-attempts: 3
+      # Purge: rows per DELETE batch; backup retention stated on the certificate (D-05) [verify-legal].
+      purge-batch: 10000
+      backup-retention-days: 35
+      # D-dev2-10: stores deployed here that must have a purge participant before an approval (production:
+      # object-storage,valkey and reporting-store once BR-047 ships). Empty = none required (dev, test).
+      purge-required-stores: ${YHRM_SAAS_PURGE_REQUIRED_STORES:}
+      # D-dev2-08 [verify-legal]: live customer tenants are not purged until legal + Architect settle the audit log.
+      purge-block-real-tenants: true
+      # Retention job (BR-SAAS-082): dry run only until the DPO switches it to apply [PO-confirm]; then each category
+      # also needs saas.retention_policy.apply_enabled (D-dev2-12).
+      retention-apply: false
+      retention-cron: "0 30 2 * * *"
+      # Asynchronous report exports (BR-SAAS-053): files kept 7 days.
+      report-file-days: 7
     # Nightly housekeeping (DESIGN §9.1, §10.2), also once at start-up: outbox/inbox partitions of every module
     # schema, saas.usage_record partitions, finished jobs. An expired outbox partition is kept while it still holds an
     # unpublished event or one that an unfinished delivery (e.g. a DEAD job) points to.

@@ -68,7 +68,8 @@
     "PAYROLL_RESULT": "Kết quả tính lương",
     "RAW_PUNCH": "Dữ liệu chấm công gốc",
     "CHECKIN_PHOTO": "Ảnh chấm công",
-    "CANDIDATE": "Ứng viên"
+    "CANDIDATE": "Ứng viên",
+    "PRIVACY_DSR_RECORD": "Yêu cầu của chủ thể dữ liệu đã đóng"
   },
   "subjectType": {
     "PERSON": "Nhân viên",
@@ -225,7 +226,8 @@
   },
   "accessType": {
     "SUPPORT_SESSION": "Phiên hỗ trợ",
-    "BREAK_GLASS": "Truy cập khẩn cấp"
+    "BREAK_GLASS": "Truy cập khẩn cấp",
+    "OFFBOARDING_HANDOVER": "Bàn giao dữ liệu khi chấm dứt"
   },
   "accessAction": {
     "SESSION_START": "Bắt đầu phiên",

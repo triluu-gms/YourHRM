@@ -23,6 +23,8 @@
         "group": "Reports & files",
         "reports": "Report catalogue",
         "outputFiles": "Output file centre",
+        "myExports": "My exports",
+        "schedules": "Scheduled reports",
         "statutoryTemplates": "Statutory templates"
       },
       "golive": {
@@ -49,6 +51,13 @@
         "invoices": "Invoices & payments",
         "usage": "Usage",
         "ownership": "Ownership transfer"
+      },
+      "lifecycle": {
+        "group": "Data lifecycle",
+        "offboarding": "Offboarding and data export",
+        "holds": "Legal holds",
+        "retentionRuns": "Retention job",
+        "sandbox": "Tenant sandbox"
       }
     }
   }

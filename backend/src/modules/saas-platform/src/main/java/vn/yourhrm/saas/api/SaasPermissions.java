@@ -163,4 +163,28 @@ public final class SaasPermissions {
      * one, only the named new owner accepts it. Privileged.
      */
     public static final String OWNERSHIP_TRANSFER = "saas.tenant_ownership.update";
+
+    /**
+     * Offboarding of the tenant (P8): the full exports and their status, the retention date, legal holds and the purge
+     * certificate (BR-SAAS-018/019).
+     */
+    public static final String OFFBOARDING_VIEW = "saas.offboarding.view";
+
+    /**
+     * Request the full tenant export and download it with its passphrase (BR-SAAS-018). Privileged; by default only
+     * the Tenant Owner may use it ({@code yhrm.saas.lifecycle.export-owner-only}).
+     */
+    public static final String TENANT_EXPORT = "saas.tenant_export.execute";
+
+    /** Place or release a legal hold on a data category or a data subject (BR-SAAS-082). Privileged. */
+    public static final String LEGAL_HOLD_UPDATE = "saas.legal_hold.update";
+
+    /** Run the retention job of the tenant as a dry run (report) or apply it (BR-SAAS-082). Privileged. */
+    public static final String RETENTION_RUN = "saas.retention_run.execute";
+
+    /** Schedule reports the user may run, delivered in-app or by e-mail (BR-SAAS-048). */
+    public static final String REPORT_SCHEDULE_UPDATE = "saas.report_schedule.update";
+
+    /** Request a sandbox copy of the tenant (BR-SAAS-031). Privileged. */
+    public static final String SANDBOX_CREATE = "saas.sandbox.create";
 }

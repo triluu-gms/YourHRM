@@ -68,7 +68,8 @@
     "PAYROLL_RESULT": "Payroll results",
     "RAW_PUNCH": "Raw punches",
     "CHECKIN_PHOTO": "Check-in photos",
-    "CANDIDATE": "Candidates"
+    "CANDIDATE": "Candidates",
+    "PRIVACY_DSR_RECORD": "Closed data subject requests"
   },
   "subjectType": {
     "PERSON": "Employee",
@@ -225,7 +226,8 @@
   },
   "accessType": {
     "SUPPORT_SESSION": "Support session",
-    "BREAK_GLASS": "Break-glass"
+    "BREAK_GLASS": "Break-glass",
+    "OFFBOARDING_HANDOVER": "Offboarding hand-over"
   },
   "accessAction": {
     "SESSION_START": "Session start",

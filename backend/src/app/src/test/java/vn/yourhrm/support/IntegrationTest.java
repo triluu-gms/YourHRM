@@ -50,7 +50,8 @@ import vn.yourhrm.support.TestFixtures.TestUser;
         // one configured toggle, so an operator flag can override it and go back to it (FeatureFlagIT, D-dev3-02)
         "yhrm.saas.toggles.definitions[core.it_configured].module=core",
         "yhrm.saas.toggles.definitions[core.it_configured].description-vi=Toggle cấu hình (test)",
-        "yhrm.saas.toggles.definitions[core.it_configured].description-en=Configured toggle (test)"
+        "yhrm.saas.toggles.definitions[core.it_configured].description-en=Configured toggle (test)",
+        "yhrm.saas.lifecycle.enabled=false"
 })
 @AutoConfigureMockMvc
 @Import(RecordingDataSourceConfig.class)

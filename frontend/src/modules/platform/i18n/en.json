@@ -10,7 +10,8 @@
       "maintenance": "Maintenance",
       "tenantOps": "Rings, toggles & quotas",
       "notices": "Release & maintenance notices",
-      "translations": "Translation bundles"
+      "translations": "Translation bundles",
+      "lifecycle": "Data lifecycle"
     },
     "content": {
       "legal": "Legal content",

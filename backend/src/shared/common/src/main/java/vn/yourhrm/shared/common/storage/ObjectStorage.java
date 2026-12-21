@@ -26,4 +26,13 @@ public interface ObjectStorage {
 
     /** A signed download URL valid for {@code ttl} (at most 15 minutes, NFR-CORE-010); expired URLs are refused. */
     URI signedDownloadUrl(UUID tenantId, String objectKey, String fileName, String contentType, Duration ttl);
+
+    /**
+     * Deletes the objects whose key starts with {@code prefix} (itself under {@code <tenantId>/}); returns how many were
+     * deleted, or -1 when the store cannot delete (the tenant purge then reports the prefix as not purged). Used by the
+     * tenant purge (BR-SAAS-019) and the expiry of export files (BR-SAAS-018 / 053).
+     */
+    default int deletePrefix(UUID tenantId, String prefix) {
+        return -1;
+    }
 }
