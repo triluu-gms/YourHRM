@@ -9,7 +9,7 @@ import java.util.UUID;
  * pack-published or override event via Valkey pub/sub"). Carries keys only, never values.
  *
  * @param kind     what changed
- * @param tenantId the tenant whose entries go; {@code null} for {@link Kind#LEGAL_PACKS} and {@link Kind#ALL}
+ * @param tenantId the tenant whose entries go; {@code null} for {@link Kind#LEGAL_PACKS}, {@link Kind#FLAGS} and {@link Kind#ALL}
  */
 public record CacheInvalidation(Kind kind, UUID tenantId) {
 
@@ -24,13 +24,15 @@ public record CacheInvalidation(Kind kind, UUID tenantId) {
         TOGGLES,
         /** An operator changed a tenant's quotas. */
         QUOTAS,
+        /** An operator changed a feature flag or kill-switch (BR-SAAS-009): every tenant's flag state. */
+        FLAGS,
         /** Everything (after a pub/sub reconnect, when messages may have been missed). */
         ALL
     }
 
     public CacheInvalidation {
         Objects.requireNonNull(kind, "kind");
-        if ((kind == Kind.LEGAL_PACKS || kind == Kind.ALL) != (tenantId == null)) {
+        if ((kind == Kind.LEGAL_PACKS || kind == Kind.FLAGS || kind == Kind.ALL) != (tenantId == null)) {
             throw new IllegalArgumentException(kind + (tenantId == null ? " needs a tenant" : " is not per tenant"));
         }
     }

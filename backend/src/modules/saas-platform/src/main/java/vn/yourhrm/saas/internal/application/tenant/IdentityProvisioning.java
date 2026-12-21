@@ -76,6 +76,13 @@ public interface IdentityProvisioning {
      */
     UUID inviteOwner(String realm, String organizationId, String email, String fullName, String locale);
 
+    /**
+     * Makes an EXISTING identity a member of the Organization as well (D-dev2-19: the owner of a source tenant joins
+     * its sandbox with the same account; BR-SAAS-044: one identity, several tenants). Already a member = done; the
+     * identity keeps its other memberships, credentials and MFA.
+     */
+    void addOrganizationMember(String realm, String organizationId, UUID identityId);
+
     /** Removes a user created by {@link #inviteOwner} (compensation). */
     void removeUser(String realm, UUID identityId);
 

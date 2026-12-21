@@ -11,5 +11,6 @@
   "columns": "Cột xuất: {count, plural, =0 {tất cả} other {# cột đang hiển thị}}",
   "filters": "Bộ lọc áp dụng: {count, plural, =0 {không có} other {# bộ lọc}}",
   "submit": "Xuất tệp",
-  "done": "Đã xuất {fileName}"
+  "done": "Đã xuất {fileName}",
+  "blockedDuringImpersonation": "Không được xuất dữ liệu khi nhân viên nhà vận hành đang xem dưới danh nghĩa người dùng"
 }

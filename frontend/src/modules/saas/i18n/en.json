@@ -16,7 +16,8 @@
         "report": "Security report",
         "supportGroup": "Support access",
         "grants": "Support grants",
-        "accessLog": "Operator access log"
+        "accessLog": "Operator access log",
+        "sso": "Single sign-on (SSO)"
       },
       "files": {
         "group": "Reports & files",
@@ -34,7 +35,8 @@
         "tickets": "Support tickets",
         "notices": "Releases & maintenance",
         "toggles": "Feature toggles",
-        "provenance": "Legal parameter provenance"
+        "provenance": "Legal parameter provenance",
+        "onboarding": "Getting started"
       },
       "ess": {
         "group": "Account and privacy",

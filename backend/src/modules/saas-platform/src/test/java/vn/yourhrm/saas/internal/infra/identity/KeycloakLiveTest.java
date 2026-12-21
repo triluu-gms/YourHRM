@@ -99,6 +99,9 @@ class KeycloakLiveTest {
                     JsonMapper.builder().build());
             assertThat(idp.ensureIdentity(tenant, new NewIdentity("sp8o." + suffix + "@demo.local",
                     "sp8o." + suffix + "@demo.local", "Both", "vi-VN"))).isEqualTo(both);   // joins org as well
+            // D-dev2-19: an existing identity joins another Organization; twice is harmless
+            provisioning.addOrganizationMember(null, org, both);
+            provisioning.addOrganizationMember(null, org, both);
 
             // TERMINATING closes the tenant's own accounts (marked), a member of another tenant stays open, a leaver
             // disabled before stays disabled when the tenant comes back; ACTIVE opens only what it closed
@@ -139,6 +142,72 @@ class KeycloakLiveTest {
             provisioning.purgeOrganization(null, tenant);
             provisioning.deleteOrganization(null, otherOrg);
         }
+    }
+
+    /**
+     * D-dev3-14 / D-dev2-19: a person in two tenants' Organizations. With scope {@code organization:<alias>} (what the
+     * BFF asks for) the token names exactly that Organization and its tenant id (the claim TenantContextFilter reads);
+     * {@code organization:*} names both, which the filter refuses (organization-ambiguous). Needs configure-sp8.mjs
+     * (the mapper with attributes, as JSON) and direct grants on yourhrm-web (dev).
+     */
+    @Test
+    void aMemberOfTwoOrganizationsGetsTheChosenOneInTheToken() {
+        KeycloakIdentityProvisioning provisioning = new KeycloakIdentityProvisioning(RestClient.builder(), url,
+                "yourhrm", "yourhrm", "yhrm-backend-admin", secret, "yourhrm-web");
+        KeycloakIdentityProvider idp = new KeycloakIdentityProvider(url, "yourhrm", "yhrm-backend-admin", secret,
+                "master", "", "", "yourhrm-web", "", t -> Optional.empty(), Duration.ofSeconds(10),
+                JsonMapper.builder().build());
+        UUID a = UUID.randomUUID();
+        UUID b = UUID.randomUUID();
+        String suffix = a.toString().substring(0, 8);
+        String orgA = provisioning.createOrganization(null, a, "sp8a-" + suffix, "SP-8 org A " + suffix);
+        String orgB = provisioning.createOrganization(null, b, "sp8b-" + suffix, "SP-8 org B " + suffix);
+        UUID user = null;
+        try {
+            String login = "sp8m." + suffix + "@demo.local";
+            user = idp.ensureIdentity(a, new NewIdentity(login, login, "Two Orgs", "vi-VN"));
+            provisioning.addOrganizationMember(null, orgB, user);
+            String password = "Sp8-" + UUID.randomUUID();
+            ObjectNode cred = JsonMapper.builder().build().createObjectNode()
+                    .put("type", "password").put("value", password).put("temporary", false);
+            RestClient.create().put().uri(url + "/admin/realms/yourhrm/users/" + user + "/reset-password")
+                    .header("Authorization", "Bearer " + adminToken()).contentType(MediaType.APPLICATION_JSON)
+                    .body(cred.toString()).retrieve().toBodilessEntity();
+            RestClient.create().put().uri(url + "/admin/realms/yourhrm/users/" + user)
+                    .header("Authorization", "Bearer " + adminToken()).contentType(MediaType.APPLICATION_JSON)
+                    .body(JsonMapper.builder().build().createObjectNode().put("username", login).put("email", login)
+                            .put("firstName", "Two").put("lastName", "Orgs").put("emailVerified", true)
+                            .set("requiredActions", JsonMapper.builder().build().createArrayNode()).toString())
+                    .retrieve().toBodilessEntity();
+
+            JsonNode chosen = organizationClaim(login, password, "openid organization:sp8b-" + suffix);
+            assertThat(chosen.propertyNames()).containsExactly("sp8b-" + suffix);
+            assertThat(chosen.path("sp8b-" + suffix).path("yhrm_tenant_id").get(0).asString()).isEqualTo(b.toString());
+            assertThat(chosen.path("sp8b-" + suffix).path("id").asString()).isEqualTo(orgB);
+
+            JsonNode both = organizationClaim(login, password, "openid organization:*");
+            assertThat(both.propertyNames()).containsExactlyInAnyOrder("sp8a-" + suffix, "sp8b-" + suffix);
+        } finally {
+            if (user != null) {
+                provisioning.removeUser(null, user);
+            }
+            provisioning.deleteOrganization(null, orgA);
+            provisioning.deleteOrganization(null, orgB);
+        }
+    }
+
+    private JsonNode organizationClaim(String username, String password, String scope) {
+        org.springframework.util.LinkedMultiValueMap<String, String> form = new org.springframework.util.LinkedMultiValueMap<>();
+        form.add("grant_type", "password");
+        form.add("client_id", "yourhrm-web");
+        form.add("username", username);
+        form.add("password", password);
+        form.add("scope", scope);
+        String token = RestClient.create().post().uri(url + "/realms/yourhrm/protocol/openid-connect/token")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED).body(form).retrieve()
+                .body(JsonNode.class).path("access_token").asString();
+        byte[] payload = java.util.Base64.getUrlDecoder().decode(token.split("\\.")[1]);
+        return JsonMapper.builder().build().readTree(new String(payload, StandardCharsets.UTF_8)).path("organization");
     }
 
     /**

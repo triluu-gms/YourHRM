@@ -436,6 +436,63 @@ export interface SecurityReport {
   actions: SecurityActionRow[];
 }
 
+// ------------------------------------------------------------------------------------------------ SSO (BR-SAAS-040/041)
+
+export const SSO_PRESETS = ['GOOGLE', 'ENTRA', 'OIDC', 'SAML'] as const;
+export const SSO_MATCH_CLAIMS = ['EMAIL', 'UPN', 'EMPLOYEE_CODE'] as const;
+
+/** `SsoConnection`: the client secret is never returned. */
+export interface SsoConnection {
+  alias: string;
+  preset: (typeof SSO_PRESETS)[number];
+  displayName: string;
+  issuer?: string | null;
+  clientId?: string | null;
+  entraTenant?: string | null;
+  authorizationUrl?: string | null;
+  tokenUrl?: string | null;
+  jwksUrl?: string | null;
+  samlEntityId?: string | null;
+  samlSsoUrl?: string | null;
+  samlSigningCert?: string | null;
+  matchClaim: (typeof SSO_MATCH_CLAIMS)[number];
+  claimName?: string | null;
+  emailDomains: string[];
+  jitLink: boolean;
+  enabled: boolean;
+}
+
+/** `SsoService.ConnectionRequest`; `clientSecret` null on update = keep the stored one. */
+export type SsoConnectionRequest = SsoConnection & { clientSecret?: string | null };
+
+/** `SsoService.ConnectionView`. */
+export interface SsoConnectionView {
+  id: UUID;
+  brokerAlias: string;
+  connection: SsoConnection;
+  clientSecretSet: boolean;
+  syncStatus: string;
+  syncError?: string | null;
+  syncedAt?: ISOInstant | null;
+  version: number;
+  redirectUri: string;
+  /** Last successful test sign-in through the connection ("SSO only" needs one, D-dev3-09). */
+  testLoginAt?: ISOInstant | null;
+  /** BFF login with Keycloak's IdP hint, back to this screen with `?tested=<id>`. */
+  testLoginUrl: string;
+}
+
+/** `SsoService.PolicyView`: roles whose users must sign in through SSO. */
+export interface SsoPolicyView {
+  ssoOnlyRoleCodes: string[];
+  ownerPasswordKept: boolean;
+  version: number;
+  enabledConnections: number;
+  testedConnections: number;
+  /** Owners / Tenant Admins who can still sign in with a password and MFA (D-dev3-09). */
+  localAdmins: number;
+}
+
 const IDENTITY = '/saas/identity';
 
 export const identityApi = {
@@ -454,6 +511,17 @@ export const identityApi = {
   withoutEmail: () => http.get<ActivationItem[]>(`${IDENTITY}/ess-activations/without-email`),
   report: (params: { from?: ISOInstant; to?: ISOInstant }) => http.get<SecurityReport>(`${IDENTITY}/security-report`, { params: { ...params } }),
   reportCsv: (params: { from?: ISOInstant; to?: ISOInstant }) => http.download(`${IDENTITY}/security-report.csv`, { params: { ...params } }),
+  ssoConnections: () => http.get<SsoConnectionView[]>(`${IDENTITY}/sso/connections`),
+  createSso: (body: SsoConnectionRequest) => http.post<SsoConnectionView>(`${IDENTITY}/sso/connections`, body),
+  updateSso: (id: UUID, version: number, body: SsoConnectionRequest) =>
+    http.put<SsoConnectionView>(`${IDENTITY}/sso/connections/${id}`, body, { params: { version } }),
+  pushSso: (id: UUID) => http.post<SsoConnectionView>(`${IDENTITY}/sso/connections/${id}/push`),
+  /** Records the test sign-in the caller just made through the connection (token claim `identity_provider`). */
+  testSso: (id: UUID) => http.post<SsoConnectionView>(`${IDENTITY}/sso/connections/${id}/test-login`),
+  deleteSso: (id: UUID) => http.delete<void>(`${IDENTITY}/sso/connections/${id}`),
+  ssoPolicy: () => http.get<SsoPolicyView>(`${IDENTITY}/sso/policy`),
+  updateSsoPolicy: (body: { ssoOnlyRoleCodes: string[]; ownerPasswordKept: boolean; version: number }) =>
+    http.put<SsoPolicyView>(`${IDENTITY}/sso/policy`, body),
 };
 
 // ================================================================================================ support access
@@ -470,6 +538,8 @@ export interface SessionSummary {
   firstAccessAt?: string | null;
   lastAccessAt?: string | null;
   endReason?: string | null;
+  /** D-dev3-06: users the operator viewed as (grants allowing impersonation). */
+  impersonatedUsers?: string[] | null;
   [k: string]: unknown;
 }
 
@@ -497,6 +567,8 @@ export interface GrantView {
   endReason?: string | null;
   sessionSummary?: SessionSummary | null;
   createdAt: ISOInstant;
+  /** BR-SAAS-035: the operator may view as a user inside this grant. */
+  allowsImpersonation?: boolean;
 }
 
 /** `OperatorAccessLogService.Entry`. */

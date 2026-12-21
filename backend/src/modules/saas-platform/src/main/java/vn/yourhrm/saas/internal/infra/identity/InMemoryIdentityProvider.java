@@ -35,6 +35,7 @@ public class InMemoryIdentityProvider implements IdentityProvider {
         public volatile LoginMode loginMode = LoginMode.PASSWORD;
         public volatile int sessions;
         public volatile int logouts;
+        public volatile boolean ssoOnly;
 
         User(UUID id) {
             this.id = id;
@@ -51,6 +52,82 @@ public class InMemoryIdentityProvider implements IdentityProvider {
     private final List<ActivationMail> mails = java.util.Collections.synchronizedList(new ArrayList<>());
     private final List<Map.Entry<UUID, SecurityEvent>> events = java.util.Collections.synchronizedList(new ArrayList<>());
     private final Set<UUID> failing = ConcurrentHashMap.newKeySet();
+    /** tenant -> broker alias -> broker (SSO, BR-SAAS-040/041); the secret is kept only as "set". */
+    private final Map<UUID, Map<String, vn.yourhrm.saas.internal.domain.identity.SsoConnection.BrokerDefinition>>
+            brokers = new ConcurrentHashMap<>();
+    private final Set<String> brokerSecrets = ConcurrentHashMap.newKeySet();
+    /** tenant -> identities added as Organization members (BR-SAAS-044 links). */
+    private final Map<UUID, Set<UUID>> members = new ConcurrentHashMap<>();
+
+    /** identity -> broker aliases it is linked to (SSO, D-dev3-11). */
+    private final Map<UUID, Set<String>> brokerLinks = new ConcurrentHashMap<>();
+
+    /** Links the identity to a broker, as Keycloak's first-broker-login would (tests). */
+    public void linkBroker(UUID identityId, String brokerAlias) {
+        brokerLinks.computeIfAbsent(identityId, i -> ConcurrentHashMap.newKeySet()).add(brokerAlias);
+    }
+
+    public boolean brokerLinked(UUID identityId, String brokerAlias) {
+        return brokerLinks.getOrDefault(identityId, Set.of()).contains(brokerAlias);
+    }
+
+    @Override
+    public void removeBrokerLink(UUID tenantId, UUID identityId, String brokerAlias) {
+        brokerLinks.getOrDefault(identityId, Set.of()).remove(brokerAlias);
+    }
+
+    /** Whether the identity was added to the tenant's Organization by a link (tests). */
+    public boolean linkedMember(UUID tenantId, UUID identityId) {
+        return members.getOrDefault(tenantId, Set.of()).contains(identityId);
+    }
+
+    @Override
+    public void addMember(UUID tenantId, UUID identityId) {
+        if (failing.contains(tenantId)) {
+            throw new IllegalStateException("identity provider unavailable");
+        }
+        members.computeIfAbsent(tenantId, t -> ConcurrentHashMap.newKeySet()).add(identityId);
+    }
+
+    @Override
+    public void removeMember(UUID tenantId, UUID identityId) {
+        members.getOrDefault(tenantId, Set.of()).remove(identityId);
+    }
+
+    /** The tenant's brokers as Keycloak would hold them (tests). */
+    public Map<String, vn.yourhrm.saas.internal.domain.identity.SsoConnection.BrokerDefinition> brokers(UUID tenantId) {
+        return Map.copyOf(brokers.getOrDefault(tenantId, Map.of()));
+    }
+
+    public boolean brokerHasSecret(UUID tenantId, String alias) {
+        return brokerSecrets.contains(tenantId + "/" + alias);
+    }
+
+    @Override
+    public void upsertBroker(UUID tenantId, vn.yourhrm.saas.internal.domain.identity.SsoConnection.BrokerDefinition b,
+            String clientSecret) {
+        if (failing.contains(tenantId)) {
+            throw new IllegalStateException("identity provider unavailable");
+        }
+        brokers.computeIfAbsent(tenantId, t -> new ConcurrentHashMap<>()).put(b.alias(), b);
+        if (clientSecret != null && !clientSecret.isBlank()) {
+            brokerSecrets.add(tenantId + "/" + b.alias());
+        }
+    }
+
+    @Override
+    public void removeBroker(UUID tenantId, String alias) {
+        if (failing.contains(tenantId)) {
+            throw new IllegalStateException("identity provider unavailable");
+        }
+        brokers.getOrDefault(tenantId, new ConcurrentHashMap<>()).remove(alias);
+        brokerSecrets.remove(tenantId + "/" + alias);
+    }
+
+    @Override
+    public void setSsoOnly(UUID identityId, boolean ssoOnly) {
+        user(identityId).ssoOnly = ssoOnly;
+    }
 
     // ------------------------------------------------------------------ test helpers
 

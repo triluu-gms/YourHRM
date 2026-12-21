@@ -193,7 +193,10 @@
     "LOGIN_ENABLED": "Sign-in enabled",
     "LOGIN_SWITCHED_TO_EMAIL_OTP": "Switched to e-mail OTP",
     "LOGIN_RESTORED_PASSWORD": "Password sign-in restored",
-    "LEAVER_NO_EMAIL": "Leaver without e-mail"
+    "LEAVER_NO_EMAIL": "Leaver without e-mail",
+    "SSO_CONNECTION_PUSHED": "SSO connection pushed",
+    "SSO_CONNECTION_REMOVED": "SSO connection removed",
+    "SSO_ONLY_SET": "SSO-only set"
   },
   "outcome": {
     "DONE": "Done",
@@ -567,7 +570,11 @@
     "changes": "Changes",
     "exports": "Exports",
     "firstAccess": "First access",
-    "lastAccess": "Last access"
+    "lastAccess": "Last access",
+    "impersonation": "View as user allowed",
+    "impersonatedUsers": "Users viewed as",
+    "noneImpersonated": "None",
+    "impersonationIncluded": "Included: the operator may view as any user, Owner and Admin included"
   },
   "accessLog": {
     "title": "Operator access log",
@@ -582,5 +589,72 @@
     "what": "What",
     "ip": "IP address",
     "endedAt": "Ended at"
+  },
+  "sso": {
+    "title": "Single sign-on (SSO)",
+    "subTitle": "Let users sign in with Google Workspace, Microsoft Entra ID or another OIDC/SAML provider of your company.",
+    "add": "Add connection",
+    "edit": "Edit",
+    "editTitle": "Edit {name}",
+    "save": "Save",
+    "push": "Push again",
+    "pushed": "Connection pushed to the identity provider",
+    "delete": "Delete",
+    "deleteConfirm": "Delete this SSO connection? Users will no longer be able to sign in through it.",
+    "deleted": "Connection deleted",
+    "status": "Status",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "redirectUri": "Redirect URI to register at your provider",
+    "secretKept": "Leave empty to keep the stored secret.",
+    "aliasHint": "3-40 lower-case letters, digits or hyphens; cannot be changed later.",
+    "claimNameHint": "Name of the claim / attribute holding the value (optional).",
+    "emailDomainsHint": "Users with these e-mail domains are sent to this provider at sign-in.",
+    "jitLinkHint": "On the first SSO sign-in, link to the existing user with the same value. Never creates new users.",
+    "policy": "SSO only",
+    "policyHint": "Users holding these roles must sign in through SSO; their password sign-in is turned off.",
+    "noConnection": "Set up and enable a synced connection before requiring SSO.",
+    "ssoOnlyRoleCodes": "Roles that must use SSO",
+    "ownerPasswordKept": "Keep password sign-in for the tenant owner (recommended, as a recovery path)",
+    "savePolicy": "Save SSO policy",
+    "policySaved": "SSO policy saved",
+    "preset": {
+      "GOOGLE": "Google Workspace",
+      "ENTRA": "Microsoft Entra ID (Microsoft 365)",
+      "OIDC": "OpenID Connect",
+      "SAML": "SAML 2.0"
+    },
+    "match": {
+      "EMAIL": "E-mail",
+      "UPN": "User principal name (UPN)",
+      "EMPLOYEE_CODE": "Employee code"
+    },
+    "field": {
+      "preset": "Provider",
+      "alias": "Alias",
+      "displayName": "Button label",
+      "issuer": "Issuer",
+      "clientId": "Client ID",
+      "clientSecret": "Client secret",
+      "entraTenant": "Directory (tenant) ID",
+      "authorizationUrl": "Authorization URL",
+      "tokenUrl": "Token URL",
+      "jwksUrl": "JWKS URL",
+      "samlEntityId": "IdP entity ID",
+      "samlSsoUrl": "IdP single sign-on URL",
+      "samlSigningCert": "IdP signing certificate (PEM)",
+      "matchClaim": "Match users by",
+      "claimName": "Claim name",
+      "emailDomains": "E-mail domains",
+      "jitLink": "Link existing users on first sign-in",
+      "enabled": "Enabled"
+    },
+    "tested": "Test sign-in OK {at}",
+    "untested": "Not tested",
+    "testLogin": "Test sign-in",
+    "testRecorded": "Test sign-in recorded",
+    "needTest": "Before making a group SSO-only, sign in once through an enabled connection (\"Test sign-in\").",
+    "noLocalAdmin": "No active Owner or Tenant Admin with MFA can sign in with a password: if the identity provider fails, nobody can get in to fix SSO.",
+    "localAdmins": "Local admins with MFA (emergency sign-in): {count}"
   }
 }

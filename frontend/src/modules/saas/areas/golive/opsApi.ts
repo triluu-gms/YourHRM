@@ -74,6 +74,9 @@ export interface ToggleView {
   optedIn: boolean;
   on: boolean;
   reason: string;
+  /** BR-SAAS-009: switched off everywhere by the vendor. */
+  killed?: boolean;
+  userGroups?: string[];
 }
 
 export interface TenantToggles {

@@ -44,11 +44,32 @@
       "webOrigins": [
         "http://localhost:5173"
       ],
+      "optionalClientScopes": [
+        "address",
+        "phone",
+        "organization",
+        "offline_access",
+        "microprofile-jwt"
+      ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "http://localhost:5173/*"
       },
       "protocolMappers": [
+        {
+          "name": "identity_provider (session note)",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usersessionmodel-note-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.session.note": "identity_provider",
+            "claim.name": "identity_provider",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        },
         {
           "name": "tenant_id (dev tenant)",
           "protocol": "openid-connect",
@@ -65,6 +86,20 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "yhrm-keycloak-callback",
+      "name": "YourHRM Keycloak callback (dev)",
+      "description": "D-dev3-15: the first-broker-login step yhrm-sso-jit-link calls the backend's /internal/keycloak with this client's token. No roles. Dev secret only.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "yhrm_kc_callback_dev",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false
     },
     {
       "clientId": "yhrm-backend-admin",
