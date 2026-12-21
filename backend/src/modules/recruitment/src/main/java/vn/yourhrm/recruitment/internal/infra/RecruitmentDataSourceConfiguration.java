@@ -16,7 +16,7 @@ import vn.yourhrm.shared.common.tenancy.TenantAwareDataSourceTransactionManager;
 class RecruitmentDataSourceConfiguration {
 
     @Bean(destroyMethod = "close")
-    RecDb attDb(Environment env) {
+    RecDb recDb(Environment env) {
         HikariDataSource ds = new HikariDataSource();
         ds.setPoolName("yhrm-rec");
         ds.setJdbcUrl(env.getProperty("yhrm.recruitment.datasource.url",
