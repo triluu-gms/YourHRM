@@ -17,9 +17,8 @@ Chi tiết từng BR: báo cáo `2026-12-15-saas-phase2-dev1..dev4.md` trên nh�
 
 | Trạng thái | BR |
 |---|---|
-| DONE | 004/005, 009, 011, 013, 016, 017, 020 (Dev1); 053 (Dev2); 009, 035, 036, 040, 041, 044, 074 (Dev3); 049, 050, 051, 055, 056, 057, 058, 066 (mô phỏng), 068 (mô phỏng) (Dev4) |
+| DONE | 004/005, 009, 011, 013, 016, 017, 020 (Dev1); 053 (Dev2); 009, 022, 028 (phần biểu mẫu), 029, 030, 035, 036, 040, 041, 044, 074 (Dev3); 049, 050, 051, 055, 056, 057, 058, 066 (mô phỏng), 068 (mô phỏng) (Dev4) |
 | PARTIAL | 006, 010 (thiếu màn soạn gói/bảng giá), 014/015 (NCC HĐĐT thật chờ PO) (Dev1); 018 (People chưa cài `TenantExportContributor`), 019 (adapter S3 production), 082 (handler module, chờ PO+DPO), 048 (SFTP), 031 (chờ DPO/PO) (Dev2) |
-| OPEN | 028 tùy biến biểu mẫu, 029 white-label, 030 tên miền riêng, 022 tier Dedicated (Dev3) |
 | DEFERRED | 047 reporting store (D-dev2-17, chờ PO/R4-04) |
 
 ## 2. Việc đã làm hôm nay
@@ -46,6 +45,16 @@ Thứ tự Dev3 → Dev1 → Dev2 → Dev4. Xung đột chỉ ở danh sách c�
 | BR-SAAS-017: subscription `PAST_DUE` | Quá hạn → PAST_DUE (giữ quyền sử dụng), trả hết → ACTIVE ngay sau commit, job đêm đối chiếu lại. Ghi qua pool saas (row audit của pool platform chỉ nhận operator) |
 | FE Dev4 | Sửa 11 lỗi `tsc` (`noUncheckedIndexedAccess`, kiểu `TFunction`) |
 
+### 2.4 Bốn BR còn lại của Dev3 (cùng ngày, trên `saas/p2-integration`)
+
+| Commit | BR | Tóm tắt | Giới hạn |
+|---|---|---|---|
+| b4b5864 | 029, 030 | Thương hiệu tenant (tên, màu, logo, tên miền gửi thư SPF/DKIM), tên miền riêng (TXT + CNAME, chứng chỉ on-demand qua `/api/v1/public/edge/domain-check`), kiểm tra lại định kỳ, FE `/saas/white-label` | Trang đăng nhập Keycloak và BFF chưa theo tenant; cấu hình edge là việc DevOps; không có mobile/đại lý |
+| 7f4e054 | 028 | Bố cục biểu mẫu có phiên bản (nháp → công bố → quay lại), FE `/saas/form-layouts`, thành phần dùng chung `FormLayout`; biểu mẫu người thân của People là biểu mẫu đầu tiên | Mới 1 biểu mẫu; khôi phục mẫu văn bản là việc Core |
+| 7f18ebf | 022 | Danh mục cụm và quy trình chuyển tier: diễn tập bắt buộc, ngoài kỳ lương, đóng băng chỉ đọc, đối chiếu số dòng, chuyển/quay lui, audit | Sao chép dữ liệu, chuyển realm là runbook thủ công; chưa định tuyến theo placement; chưa có FE operator |
+
+Test: `WhiteLabelIT`, `FormLayoutIT`, `TierMoveIT`, `WhiteLabelRulesTest`; chạy lại toàn bộ IT `vn.yourhrm.saas.*` + `PermissionCatalogueIT` (145), `ArchitectureTest`, `SchemaMigrationIT`, `BlockedDuringImpersonationCoverageIT`, `IdentityAuditTrailIT`, `PlatformOperationsIT`: **0 lỗi**. Frontend: `tsc` sạch, eslint sạch trên file mới, vitest whitelabel/forms/FormLayout/people family 20/20.
+
 ## 3. Kết quả test trên `saas/p2-integration`
 
 - Backend sau gộp: `:modules:saas-platform:test` 120 (10 bỏ qua: live test Keycloak), `:shared:auth:test` 23, `:app:test` các IT `vn.yourhrm.saas.*` + `ArchitectureTest` + `ModularityTest` + `SchemaMigrationIT` + `PermissionCatalogueIT` 164: **0 lỗi**.
@@ -59,7 +68,7 @@ Thứ tự Dev3 → Dev1 → Dev2 → Dev4. Xung đột chỉ ở danh sách c�
 
 | Việc | BR | Ghi chú |
 |---|---|---|
-| White-label, tên miền riêng, tùy biến biểu mẫu, tier Dedicated | 029, 030, 028, 022 | OPEN, chưa bắt đầu (Dev3) |
+| Theme Keycloak + BFF dùng thương hiệu/tên miền của tenant; màn hình operator tier move; nối thêm biểu mẫu tùy biến ở các module | 029, 030, 022, 028 | Backend đã có (xem §2.4) |
 | Màn soạn gói/phiên bản và bảng giá (FE operator), FE HĐ thay thế + hồ sơ thanh toán tenant | 006, 010, 015 | Backend đã có (Dev1) |
 | Gửi báo cáo theo lịch qua SFTP | 048 | Nay đã có `IntegrationConnector` của Dev4 (D-dev2-16) |
 | Nút "Xuất nền" cho danh sách | 053 | API `/report-exports/lists/{code}` đã có |
