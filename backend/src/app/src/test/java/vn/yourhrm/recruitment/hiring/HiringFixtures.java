@@ -92,6 +92,26 @@ final class HiringFixtures {
         return new Hiring(req, opening, candidate, app, offer);
     }
 
+    /** An accepted offer for an existing application, which becomes READY_TO_HIRE; reserves the vacancy. */
+    UUID readyWithOffer(World w, UUID app, UUID req) {
+        UUID offer = UUID.randomUUID();
+        admin.update("""
+                insert into rec.offer (tenant_id, id, application_id, legal_entity_id, org_unit_id, start_date,
+                       contract_type_code, probation_days, probation_pct, salary_basis, base_salary_amount,
+                       sim_legal_pack_id, sim_override_version, simulated_at, status, expires_on, sent_at,
+                       responded_at)
+                values (?, ?, ?, ?, ?, ?, 'DEFINITE', 60, 85, 'GROSS', 25000000, ?, 0, now(), 'ACCEPTED', ?, now(),
+                        now())""",
+                w.tenant(), offer, app, w.le(), w.unit().id(), LocalDate.of(2027, 2, 1), UUID.randomUUID(),
+                LocalDate.of(2027, 1, 15));
+        admin.update("""
+                update rec.application set status = 'READY_TO_HIRE', preboarding_status = 'READY'
+                 where tenant_id = ? and id = ?""", w.tenant(), app);
+        admin.update("update rec.requisition set reserved_count = reserved_count + 1 where tenant_id = ? and id = ?",
+                w.tenant(), req);
+        return offer;
+    }
+
     String applicationStatus(World w, UUID app) {
         return admin.queryForObject("select status from rec.application where tenant_id = ? and id = ?",
                 String.class, w.tenant(), app);
