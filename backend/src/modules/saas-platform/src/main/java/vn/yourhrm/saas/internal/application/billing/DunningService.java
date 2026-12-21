@@ -14,6 +14,8 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.saas.internal.application.audit.PlatformAudit;
 import vn.yourhrm.saas.internal.application.tenant.TenantLifecycleService;
@@ -23,10 +25,12 @@ import vn.yourhrm.saas.internal.domain.tenant.TenantLifecycle;
 import vn.yourhrm.saas.internal.domain.tenant.TenantLifecycle.Status;
 import vn.yourhrm.saas.internal.infra.PlatformDb;
 import vn.yourhrm.saas.internal.infra.PlatformTransactional;
+import vn.yourhrm.saas.internal.infra.SaasDb;
 import vn.yourhrm.saas.internal.infra.billing.InvoiceStore;
 import vn.yourhrm.saas.internal.infra.billing.InvoiceStore.InvoiceRow;
 import vn.yourhrm.saas.internal.infra.tenant.TenantStore;
 import vn.yourhrm.saas.internal.infra.tenant.TenantStore.TenantRow;
+import vn.yourhrm.shared.common.tenancy.TenantContext;
 
 /**
  * Automated dunning (BR-SAAS-017, BRD P5): every night, for each tenant with an issued invoice past its due date, the
@@ -37,6 +41,11 @@ import vn.yourhrm.saas.internal.infra.tenant.TenantStore.TenantRow;
  * open, BR-SAAS-017 / ADR-0011) and only from ACTIVE or a weaker suspension; a TRIAL, TERMINATING … tenant is
  * skipped. When payment leaves nothing overdue, {@link #reactivate} puts a tenant that dunning suspended back to
  * ACTIVE at once (P5: within 15 minutes).
+ *
+ * <p>The running subscription follows the same standing: PAST_DUE while an invoice is overdue, ACTIVE again once
+ * nothing is (at payment, after its commit, and reconciled every night). PAST_DUE keeps the capabilities; only the
+ * tenant state restricts access. Written through the SaaS pool in the tenant's context: the row audit of
+ * {@code saas.subscription} names the system, as the platform pool may only write rows attributed to an operator.
  */
 @Service
 @Order(10)
@@ -62,10 +71,13 @@ public class DunningService implements BillingJobs.NightlyStep {
     private final PlatformAudit audit;
     private final PlatformDb db;
     private final TransactionTemplate tx;
+    private final SaasDb saas;
+    private final TransactionTemplate saasTx;
 
     public DunningService(InvoiceStore invoices, TenantStore tenants, BillingProfileService profiles,
             TenantLifecycleService lifecycle, BillingNotices notices, PlatformAudit audit, PlatformDb db,
-            @Qualifier(PlatformDb.TX) PlatformTransactionManager tm) {
+            @Qualifier(PlatformDb.TX) PlatformTransactionManager tm, SaasDb saas,
+            @Qualifier(SaasDb.TX) PlatformTransactionManager saasTm) {
         this.invoices = invoices;
         this.tenants = tenants;
         this.profiles = profiles;
@@ -74,6 +86,8 @@ public class DunningService implements BillingJobs.NightlyStep {
         this.audit = audit;
         this.db = db;
         this.tx = new TransactionTemplate(tm);
+        this.saas = saas;
+        this.saasTx = new TransactionTemplate(saasTm);
     }
 
     @Override
@@ -90,9 +104,25 @@ public class DunningService implements BillingJobs.NightlyStep {
             try {
                 Integer n = tx.execute(s -> step(t, today));
                 steps += n == null ? 0 : n;
+                standing(t, true);
             } catch (RuntimeException e) {
                 errors.add(t + ": " + e.getMessage());
                 log.warn("Dunning of tenant {} on {} failed", t, today, e);
+            }
+        }
+        // a PAST_DUE subscription whose tenant has nothing overdue any more (paid, credited, cancelled) is ACTIVE again
+        List<UUID> pastDue = tx.execute(s -> db.jdbc()
+                .sql("select distinct tenant_id from saas.subscription where status = 'PAST_DUE'").query(UUID.class)
+                .list());
+        for (UUID t : pastDue == null ? List.<UUID>of() : pastDue) {
+            if (overdue != null && overdue.contains(t)) {
+                continue;
+            }
+            try {
+                standing(t, false);
+            } catch (RuntimeException e) {
+                errors.add(t + ": " + e.getMessage());
+                log.warn("Subscription standing of tenant {} on {} failed", t, today, e);
             }
         }
         return new DunningReport(today, overdue == null ? 0 : overdue.size(), steps, List.copyOf(errors));
@@ -205,6 +235,9 @@ public class DunningService implements BillingJobs.NightlyStep {
      */
     public boolean reactivate(UUID tenantId, UUID paidInvoiceId, LocalDate today) {
         boolean overdue = invoices.unpaid(tenantId).stream().anyMatch(i -> i.dueDate().isBefore(today));
+        if (!overdue) {
+            afterCommit(() -> standing(tenantId, false));
+        }
         if (overdue || invoices.profile(tenantId).map(InvoiceStore.Profile::dunningSuspendedAt).isEmpty()) {
             return false;
         }
@@ -220,6 +253,47 @@ public class DunningService implements BillingJobs.NightlyStep {
         }
         audit.record("DUNNING_REACTIVATED", tenantId, Map.of("invoiceId", paidInvoiceId.toString()));
         return true;
+    }
+
+    /**
+     * The running subscription's standing: {@code overdue} moves ACTIVE to PAST_DUE, otherwise PAST_DUE goes back to
+     * ACTIVE. Returns the rows changed (TRIAL, CANCELLED, EXPIRED are never touched).
+     */
+    int standing(UUID tenantId, boolean overdue) {
+        String from = overdue ? "ACTIVE" : "PAST_DUE";
+        String to = overdue ? "PAST_DUE" : "ACTIVE";
+        try {
+            Integer n = TenantContext.callWith(new TenantContext(tenantId, null, "dunning", "dunning:" + tenantId, null),
+                    () -> saasTx.execute(s -> saas.jdbc()
+                            .sql("update saas.subscription set status = :to where status = :from")
+                            .param("to", to).param("from", from).update()));
+            if (n != null && n > 0) {
+                log.info("Tenant {}: {} subscription(s) {} -> {}", tenantId, n, from, to);
+            }
+            return n == null ? 0 : n;
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static void afterCommit(Runnable r) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            r.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                try {
+                    r.run();
+                } catch (RuntimeException e) {
+                    // the nightly run reconciles it
+                    log.warn("Subscription standing after payment failed: {}", e.getMessage());
+                }
+            }
+        });
     }
 
     @PlatformTransactional(readOnly = true)

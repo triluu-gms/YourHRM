@@ -63,6 +63,22 @@ class BillingDunningIT extends BillingTestBase {
         asGet(owner, "/api/v1/saas/billing/invoices").andExpect(status().isOk());
         asGet(owner, "/api/v1/saas/billing/overdue").andExpect(status().isOk())
                 .andExpect(jsonPath("$.daysOverdue").value(31)).andExpect(jsonPath("$.level").value("READ_ONLY"));
+
+        // the running subscription is PAST_DUE while an invoice is overdue (capabilities kept)
+        String standing = "select string_agg(status, ',') from saas.subscription where tenant_id = ?";
+        assertThat(ADMIN.queryForObject(standing, String.class, tenant)).isEqualTo("PAST_DUE");
+        // paid in full: ACTIVE again at once, the tenant reactivated
+        var inv = ADMIN.queryForMap("select id, total_amount - paid_amount as due from saas.invoice where tenant_id = ?",
+                tenant);
+        opPost(BIL + "/tenants/" + tenant + "/invoices/" + inv.get("id") + "/payments",
+                "{\"amount\":" + inv.get("due") + ",\"reference\":\"UNC-1\"}").andExpect(status().isCreated());
+        assertThat(ADMIN.queryForObject(standing, String.class, tenant)).isEqualTo("ACTIVE");
+        assertThat(ADMIN.queryForObject("select state from saas.tenant where id = ?", String.class, tenant))
+                .isEqualTo("ACTIVE");
+        // a PAST_DUE left behind (e.g. the after-commit step failed) is reconciled by the next night
+        ADMIN.update("update saas.subscription set status = 'PAST_DUE' where tenant_id = ?", tenant);
+        opPost(BIL + "/dunning-runs", "{\"day\":\"" + today + "\"}").andExpect(status().isOk());
+        assertThat(ADMIN.queryForObject(standing, String.class, tenant)).isEqualTo("ACTIVE");
     }
 
     @Test
