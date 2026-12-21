@@ -32,7 +32,12 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
 public class SsoJitLinkService {
 
     /** The IdP's sign-in as Keycloak hands it over: the connection, the claim value, whether the e-mail is verified. */
-    public record SignIn(String brokerAlias, String claimValue, boolean emailVerified) {
+    public record SignIn(String brokerAlias, String claimType, String claimValue, boolean emailVerified) {
+
+        /** Without the claim type (it is then not checked against the connection). */
+        public SignIn(String brokerAlias, String claimValue, boolean emailVerified) {
+            this(brokerAlias, null, claimValue, emailVerified);
+        }
     }
 
     /** Linked to {@code identityId} (the user's identity), or rejected with {@code reason}. */
@@ -86,6 +91,10 @@ public class SsoJitLinkService {
             return Decision.rejected("CLAIM_MISSING");
         }
         MatchClaim claim = c.connection().matchClaim();
+        if (in.claimType() != null && !in.claimType().equals(claim.name())) {
+            // Keycloak sent another claim than the connection matches on (its mapper did not fill the attribute)
+            return Decision.rejected("CLAIM_MISSING");
+        }
         if (claim == MatchClaim.EMAIL && !in.emailVerified()) {
             return Decision.rejected("EMAIL_NOT_VERIFIED");
         }

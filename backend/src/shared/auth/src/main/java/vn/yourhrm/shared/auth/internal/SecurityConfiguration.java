@@ -26,6 +26,11 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.server.resource.authentication.JwtIssuerAuthenticationManagerResolver;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import vn.yourhrm.shared.auth.api.EntitlementCheck;
@@ -90,6 +95,45 @@ public class SecurityConfiguration implements WebMvcConfigurer {
                 .exceptionHandling(e -> e.authenticationEntryPoint(entryPoint))
                 .addFilterAfter(new PlatformOperatorFilter(issuer), BearerTokenAuthenticationFilter.class);
         return http.build();
+    }
+
+    /** Path of Keycloak's internal callbacks (D-dev3-15); served by {@link #keycloakCallbackFilterChain} only. */
+    public static final String KEYCLOAK_CALLBACK_PATHS = "/internal/keycloak/**";
+
+    /**
+     * Keycloak's internal callbacks ({@code /internal/keycloak/**}, D-dev3-15): only a service-account token of the
+     * client {@code yhrm.auth.keycloak-callback.client-id} (default {@code yhrm-keycloak-callback}) issued by the shared
+     * realm; not a user token, not the backend's admin client. Blank client id = closed. No tenant is bound here: the
+     * endpoint binds it from the request. Cluster-internal only (network policy, DevOps).
+     */
+    @Bean
+    @Order(0)
+    SecurityFilterChain keycloakCallbackFilterChain(HttpSecurity http,
+            @Value("${yhrm.auth.keycloak-callback.client-id:yhrm-keycloak-callback}") String clientId)
+            throws Exception {
+        ProblemAuthenticationEntryPoint entryPoint = new ProblemAuthenticationEntryPoint();
+        http.securityMatcher(KEYCLOAK_CALLBACK_PATHS)
+                .csrf(csrf -> csrf.disable())
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(a -> a.anyRequest().access(callbackClient(clientId)))
+                .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()).authenticationEntryPoint(entryPoint))
+                .exceptionHandling(e -> e.authenticationEntryPoint(entryPoint));
+        return http.build();
+    }
+
+    /** Granted to a client-credentials token of {@code clientId} only (azp and client_id, no user session). */
+    static AuthorizationManager<RequestAuthorizationContext> callbackClient(String clientId) {
+        return (auth, ctx) -> new AuthorizationDecision(isCallbackClient(auth.get(), clientId));
+    }
+
+    static boolean isCallbackClient(Authentication auth, String clientId) {
+        if (clientId == null || clientId.isBlank() || !(auth instanceof JwtAuthenticationToken jwt)) {
+            return false;
+        }
+        String azp = jwt.getToken().getClaimAsString("azp");
+        String client = jwt.getToken().getClaimAsString("client_id");
+        return clientId.equals(azp) && clientId.equals(client) && !jwt.getToken().hasClaim("tenant_id")
+                && !jwt.getToken().hasClaim("organization");
     }
 
     static JwtDecoder platformDecoder(String issuer, String jwkSetUri) {

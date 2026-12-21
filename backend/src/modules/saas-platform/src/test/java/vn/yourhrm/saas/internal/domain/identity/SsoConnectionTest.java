@@ -51,7 +51,7 @@ class SsoConnectionTest {
     }
 
     @Test
-    void samlMatchesByAttributeAndJitOffKeepsTheDefaultFlow() {
+    void samlMatchesByAttributeAndJitOffStillUsesTheLinkFlow() {
         SsoConnection saml = new SsoConnection("adfs", Preset.SAML, "ADFS", null, null, null, null, null, null,
                 "urn:adfs", "https://adfs.acme.vn/adfs/ls", CERT, MatchClaim.EMPLOYEE_CODE, "employeeID", List.of(),
                 false, true);
@@ -59,7 +59,8 @@ class SsoConnectionTest {
         assertThat(b.providerId()).isEqualTo("saml");
         assertThat(b.config()).containsEntry("principalType", "ATTRIBUTE").containsEntry("principalAttribute",
                 "employeeID").containsEntry("signingCertificate", CERT);
-        assertThat(b.firstBrokerLoginFlowAlias()).isNull();
+        // D-dev3-15: JIT off still goes through the yhrm link flow (the backend refuses), never Keycloak's default
+        assertThat(b.firstBrokerLoginFlowAlias()).isEqualTo("flow");
         assertThat(b.mappers().get(1).type()).isEqualTo("saml-user-attribute-idp-mapper");
         assertThat(b.mappers().get(1).config()).containsEntry("user.attribute", SsoConnection.ATTR_EMPLOYEE_CODE);
     }

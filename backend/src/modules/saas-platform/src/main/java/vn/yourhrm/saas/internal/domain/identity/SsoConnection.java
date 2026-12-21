@@ -166,7 +166,9 @@ public record SsoConnection(String alias, Preset preset, String displayName, Str
             c.put("kc.org.domain", emailDomains.get(0));
             c.put("kc.org.broker.redirect.mode.email-matches", "true");
         }
-        return new BrokerDefinition(brokerAlias, providerId, displayName.strip(), enabled, jitLink ? firstLoginFlow : null,
+        // D-dev3-15: every broker uses the yhrm link flow, which never creates a user (JIT off = the backend refuses);
+        // Keycloak's default first-broker-login flow would create one
+        return new BrokerDefinition(brokerAlias, providerId, displayName.strip(), enabled, firstLoginFlow,
                 c, mappers(), emailDomains);
     }
 
