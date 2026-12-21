@@ -22,6 +22,7 @@ import vn.yourhrm.saas.internal.infra.SaasDb;
 import vn.yourhrm.saas.internal.infra.mail.MailStore;
 import vn.yourhrm.saas.internal.infra.mail.MailStore.Job;
 import vn.yourhrm.saas.internal.infra.mail.MailStore.Message;
+import vn.yourhrm.saas.internal.application.whitelabel.WhiteLabelService;
 import vn.yourhrm.saas.internal.infra.mail.MailStore.Sender;
 import vn.yourhrm.shared.common.delivery.EmailAttachments;
 import vn.yourhrm.shared.common.entitlement.TenantLimits;
@@ -52,13 +53,16 @@ public class MailWorker {
     private final int maxAttempts;
     private final Duration backoff;
     private final String defaultSender;
+    private final ObjectProvider<WhiteLabelService> whiteLabel;
 
     public MailWorker(MailStore store, SaasMailService mail, ObjectProvider<MailTransport> transport,
             ObjectProvider<EmailAttachments> attachments, QuotaService quotas, JsonMapper json,
             @Qualifier(SaasDb.TX) PlatformTransactionManager tm,
             @Value("${yhrm.saas.mail.max-attempts:5}") int maxAttempts,
             @Value("${yhrm.saas.mail.backoff:30s}") Duration backoff,
-            @Value("${yhrm.saas.mail.default-sender-name:YourHRM}") String defaultSender) {
+            @Value("${yhrm.saas.mail.default-sender-name:YourHRM}") String defaultSender,
+            ObjectProvider<WhiteLabelService> whiteLabel) {
+        this.whiteLabel = whiteLabel;
         this.store = store;
         this.mail = mail;
         this.transport = transport;
@@ -106,7 +110,7 @@ public class MailWorker {
             tx.executeWithoutResult(st -> store.deadJob(tenant, job.id(), "malformed mail.Send payload"));
             return;
         }
-        record Prepared(Message message, Sender sender, boolean limited) {
+        record Prepared(Message message, Sender sender, boolean limited, String fromAddress) {
         }
         Prepared prep = tx.execute(st -> {
             Message m = store.message(mailId).orElse(null);
@@ -118,9 +122,13 @@ public class MailWorker {
             if (store.sentLastMinute() >= quota) {
                 store.retryJob(tenant, job.id(), Instant.now().plusSeconds(60), "rate limited ("
                         + quota + " per minute)", true);
-                return new Prepared(m, null, true);
+                return new Prepared(m, null, true, null);
             }
-            return new Prepared(m, mail.senderOrDefault(defaultSender), false);
+            // white-label (BR-SAAS-029): the product name as default sender name, a verified domain as From
+            WhiteLabelService wl = whiteLabel.getIfAvailable();
+            String name = wl == null ? defaultSender : wl.productName().orElse(defaultSender);
+            String fromAddress = wl == null ? null : wl.verifiedFromAddress().orElse(null);
+            return new Prepared(m, mail.senderOrDefault(name), false, fromAddress);
         });
         if (prep == null || prep.limited()) {
             return;
@@ -150,7 +158,7 @@ public class MailWorker {
             }
             String providerId = t.send(new MailTransport.OutgoingMail(prep.sender().displayName(),
                     prep.sender().replyTo(), m.toAddress(), m.subject(), m.body(), "HTML".equals(m.bodyFormat()),
-                    name, type, file));
+                    name, type, file, prep.fromAddress()));
             tx.executeWithoutResult(st -> {
                 store.finish(tenant, mailId, "SENT", providerId, null);
                 store.succeedJob(tenant, job.id());

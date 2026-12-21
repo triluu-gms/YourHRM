@@ -225,4 +225,10 @@ public final class SaasPermissions {
 
     /** The HR analytics pack: headcount trend, hires / leavers, turnover (BR-SAAS-051). */
     public static final String ANALYTICS_VIEW = "saas.analytics.view";
+
+    /** White-label and custom domain settings (BR-SAAS-029/030): view. */
+    public static final String WHITE_LABEL_VIEW = "saas.white_label.view";
+
+    /** White-label branding, sender domain and custom domain (BR-SAAS-029/030): change. */
+    public static final String WHITE_LABEL_UPDATE = "saas.white_label.update";
 }

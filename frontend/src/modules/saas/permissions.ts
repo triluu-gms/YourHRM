@@ -57,4 +57,6 @@ export const SaasPermissions = {
   DASHBOARD_VIEW: 'saas.dashboard.view',
   DASHBOARD_UPDATE: 'saas.dashboard.update',
   ANALYTICS_VIEW: 'saas.analytics.view',
+  WHITE_LABEL_VIEW: 'saas.white_label.view',
+  WHITE_LABEL_UPDATE: 'saas.white_label.update',
 } as const;

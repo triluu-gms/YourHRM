@@ -67,7 +67,8 @@
         "messaging": "Messaging channels",
         "myMessaging": "My notification channels"
       },
-      "analytics": "Reports and analytics"
+      "analytics": "Reports and analytics",
+      "whiteLabel": "Branding and domains"
     }
   }
 }

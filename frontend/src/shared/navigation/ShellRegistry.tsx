@@ -14,6 +14,13 @@ export interface ShellRegistry {
    * (the tenant name) while there is nothing to show; `compact` on narrow screens.
    */
   brand?: ComponentType<{ tenantName: string; compact: boolean; fallback: ReactNode }>;
+  /**
+   * White-label (BR-SAAS-029, SaaS): the product name / logo at the top of the side menu in place of "YourHRM"
+   * (`collapsed`: the narrow menu), and the tenant's primary colour. Both fall back to the YourHRM look.
+   */
+  productBrand?: ComponentType<{ collapsed: boolean; fallback: ReactNode }>;
+  /** Hook returning the tenant's primary colour (`#rrggbb`) or undefined; called once per render of the shell. */
+  useBrandColor?: () => string | undefined;
   /** Route of the home page after login. */
   homePath: string;
   /**
@@ -40,6 +47,8 @@ export function mergeRegistries(parts: Partial<ShellRegistry>[]): ShellRegistry 
     headerWidgets: parts.flatMap((p) => p.headerWidgets ?? []),
     homePath: parts.find((p) => p.homePath)?.homePath ?? '/',
     brand: parts.find((p) => p.brand)?.brand,
+    productBrand: parts.find((p) => p.productBrand)?.productBrand,
+    useBrandColor: parts.find((p) => p.useBrandColor)?.useBrandColor,
     workflowSubjectPanels: Object.assign({}, ...parts.map((p) => p.workflowSubjectPanels ?? {})),
   };
 }

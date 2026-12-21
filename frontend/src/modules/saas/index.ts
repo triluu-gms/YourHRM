@@ -8,6 +8,7 @@ import { billingHeaderWidgets, billingMenu, billingPublicRoutes, billingRoutes }
 import { lifecycleMenu, lifecycleRoutes } from './areas/lifecycle';
 import { integrationMenu, integrationRoutes } from './areas/integration';
 import { analyticsMenu, analyticsRoutes } from './areas/analytics';
+import { ProductBrand, useBrandColor, whiteLabelMenu, whiteLabelRoutes } from './areas/whitelabel';
 
 /** What the SaaS Platform module plugs into the tenant app: menu + routes under the admin shell. */
 export const saasRegistry: Partial<ShellRegistry> = {
@@ -20,8 +21,11 @@ export const saasRegistry: Partial<ShellRegistry> = {
     ...lifecycleMenu,
     ...integrationMenu,
     ...analyticsMenu,
+    ...whiteLabelMenu,
   ],
   headerWidgets: [...goliveHeaderWidgets, ...billingHeaderWidgets],
+  productBrand: ProductBrand,
+  useBrandColor,
 };
 
 export const saasRoutes = [
@@ -33,6 +37,7 @@ export const saasRoutes = [
   ...lifecycleRoutes,
   ...integrationRoutes,
   ...analyticsRoutes,
+  ...whiteLabelRoutes,
 ];
 
 /** Public routes (no session) next to `/login`: the former-employee code sign-in (US-SAAS-027), the trial sign-up (BR-SAAS-004). */

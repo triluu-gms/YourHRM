@@ -83,7 +83,12 @@ class BlockedDuringImpersonationCoverageIT extends IntegrationTest {
             "DELETE /api/v1/saas/analytics/designs/{id}",
             "POST /api/v1/saas/analytics/dashboards",
             "PUT /api/v1/saas/analytics/dashboards/{id}",
-            "DELETE /api/v1/saas/analytics/dashboards/{id}");
+            "DELETE /api/v1/saas/analytics/dashboards/{id}",
+            // white-label / custom domain (BR-SAAS-029/030): where the tenant's mail and sign-in page come from
+            "PUT /api/v1/saas/white-label/sender-domain",
+            "DELETE /api/v1/saas/white-label/sender-domain",
+            "PUT /api/v1/saas/white-label/custom-domain",
+            "DELETE /api/v1/saas/white-label/custom-domain");
 
     @Autowired
     @Qualifier("requestMappingHandlerMapping")

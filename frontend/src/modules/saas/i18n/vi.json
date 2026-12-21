@@ -67,7 +67,8 @@
         "messaging": "Kênh nhắn tin",
         "myMessaging": "Kênh nhận thông báo của tôi"
       },
-      "analytics": "Báo cáo và phân tích"
+      "analytics": "Báo cáo và phân tích",
+      "whiteLabel": "Thương hiệu và tên miền"
     }
   }
 }

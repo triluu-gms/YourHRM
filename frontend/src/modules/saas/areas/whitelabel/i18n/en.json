@@ -1,0 +1,92 @@
+{
+  "title": "Branding and domains",
+  "subTitle": "Logo, colour and product name in the app and e-mail; sender domain; custom domain",
+  "save": "Save",
+  "cancel": "Cancel",
+  "change": "Change",
+  "remove": "Remove",
+  "status": "Status",
+  "checkNow": "Check now",
+  "lastChecked": "Last checked",
+  "addOn": {
+    "NONE": "Your plan does not include this add-on (Enterprise). Contact sales to add it.",
+    "READ_ONLY": "The add-on has ended: the app is back to the YourHRM look, your settings are kept."
+  },
+  "branding": {
+    "title": "White-label",
+    "productName": "Product name",
+    "productNameHelp": "Shown instead of \"YourHRM\" in the menu, the browser tab and as the sender name of system e-mail.",
+    "primaryColor": "Primary colour",
+    "primaryColorHelp": "Colour of primary buttons and the selected menu item. White text on it must stay readable (contrast at least 3:1).",
+    "logo": "Logo",
+    "noLogo": "No logo yet",
+    "uploadLogo": "Upload logo",
+    "logoRule": "PNG, JPEG or WebP, at most 256 KB. SVG is not accepted.",
+    "removeLogo": "Remove logo",
+    "removeLogoConfirm": "Remove the company logo?",
+    "reset": "Back to the default look",
+    "resetConfirm": "Remove the product name, colour and logo and go back to the YourHRM look?"
+  },
+  "sender": {
+    "title": "Sender domain",
+    "help": "System e-mail is sent from an address in your company's domain once the three DNS records below are found. Until then, and if a record goes away later, e-mail is sent from the YourHRM address.",
+    "from": "From address",
+    "localPart": "Mailbox",
+    "domain": "Domain",
+    "none": "Sending from the YourHRM address.",
+    "failed": "A DNS record is gone: e-mail is sent from the YourHRM address.",
+    "removeConfirm": "Stop sending e-mail from this domain?",
+    "status": {
+      "PENDING": "Waiting for DNS records",
+      "VERIFIED": "Verified",
+      "FAILED": "Verification failed"
+    }
+  },
+  "domain": {
+    "title": "Custom domain",
+    "defaultHost": "Default address:",
+    "help": "Create the two DNS records below, then click Check now. Once verified, the platform obtains and renews the TLS certificate for this domain.",
+    "hostname": "Host name",
+    "certificate": "TLS certificate",
+    "expires": " expires {{at}}",
+    "none": "No custom domain.",
+    "failed": "The DNS records are no longer right: the domain is not served and its certificate will not be renewed.",
+    "removeConfirm": "Remove the custom domain? Users will have to use the default address.",
+    "status": {
+      "PENDING": "Waiting for DNS records",
+      "VERIFIED": "Verified, certificate on its way",
+      "ACTIVE": "Active",
+      "FAILED": "Failed"
+    },
+    "cert": {
+      "NONE": "None",
+      "PENDING": "Being issued",
+      "ISSUED": "Valid",
+      "EXPIRING": "Expiring soon",
+      "FAILED": "Not served"
+    }
+  },
+  "dns": {
+    "type": "Type",
+    "name": "Name",
+    "value": "Value",
+    "found": "Found",
+    "yes": "Found",
+    "no": "Not found"
+  },
+  "errors": {
+    "invalid-product-name": "The product name is 1–60 characters without < > \" or line breaks.",
+    "invalid-brand-color": "The colour must be #rrggbb.",
+    "brand-color-low-contrast": "White text on this colour is hard to read; pick a darker colour.",
+    "logo-empty": "No image chosen.",
+    "logo-too-large": "The logo is at most 256 KB.",
+    "logo-unsupported-type": "The logo must be a PNG, JPEG or WebP image.",
+    "invalid-sender-domain": "Not a valid domain.",
+    "invalid-sender-local-part": "The mailbox is letters, digits, dot, dash or underscore.",
+    "sender-domain-taken": "This domain is used by another customer.",
+    "invalid-custom-domain": "Not a valid domain.",
+    "custom-domain-apex": "Use a sub-domain such as hr.company.vn: a CNAME cannot be set on the domain itself.",
+    "custom-domain-taken": "This domain is used by another customer.",
+    "domain-of-the-platform": "A YourHRM domain cannot be used."
+  }
+}

@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
-import { Avatar, Dropdown, Grid, Layout, Menu, Space, Spin, Typography } from 'antd';
+import { Avatar, ConfigProvider, Dropdown, Grid, Layout, Menu, Space, Spin, Typography } from 'antd';
 import {
   ApartmentOutlined,
   AuditOutlined,
@@ -46,6 +46,9 @@ import { BrowserSupportNotice } from '@/shared/components/BrowserSupportNotice';
 import { SupportSessionBanner } from '@/shared/components/SupportSessionBanner';
 import { QuickSearch } from './QuickSearch';
 
+/** No white-label colour (the registry has no SaaS part, e.g. in tests). */
+const useNoBrandColor = (): string | undefined => undefined;
+
 const ICONS: Record<string, React.ReactNode> = {
   bank: <BankOutlined />,
   apartment: <ApartmentOutlined />,
@@ -85,6 +88,18 @@ export function AdminLayout() {
   const { t, i18n } = useTranslation();
   const me = useMe();
   const registry = useShellRegistry();
+  const useBrandColor = registry.useBrandColor ?? useNoBrandColor;
+  const brandColor = useBrandColor();
+  const brandTheme = useMemo(
+    () =>
+      brandColor
+        ? {
+            token: { colorPrimary: brandColor, colorInfo: brandColor, colorLink: brandColor },
+            components: { Menu: { darkItemSelectedBg: brandColor } },
+          }
+        : undefined,
+    [brandColor],
+  );
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const location = useLocation();
@@ -166,154 +181,164 @@ export function AdminLayout() {
   );
 
   return (
-    <Layout style={{ minHeight: '100vh' }}>
-      <Layout.Sider
-        theme="dark"
-        collapsible
-        collapsed={collapsed}
-        onCollapse={setCollapsed}
-        breakpoint="lg"
-        collapsedWidth={isMobile ? 0 : 64}
-        width={240}
-        trigger={null}
-        style={{ position: 'sticky', top: 0, height: '100vh', overflow: 'auto' }}
-      >
-        <div
-          style={{
-            height: 56,
-            display: 'flex',
-            alignItems: 'center',
-            padding: '0 16px',
-            color: '#fff',
-            fontWeight: 700,
-            fontSize: 18,
-            letterSpacing: 0.5,
-          }}
+    <ConfigProvider theme={brandTheme}>
+      <Layout style={{ minHeight: '100vh' }}>
+        <Layout.Sider
+          theme="dark"
+          collapsible
+          collapsed={collapsed}
+          onCollapse={setCollapsed}
+          breakpoint="lg"
+          collapsedWidth={isMobile ? 0 : 64}
+          width={240}
+          trigger={null}
+          style={{ position: 'sticky', top: 0, height: '100vh', overflow: 'auto' }}
         >
-          <Link to={registry.homePath} style={{ color: 'inherit' }}>
-            {collapsed ? 'Y' : t('app.name')}
-          </Link>
-        </div>
-        {active && !collapsed ? (
           <div
             style={{
-              padding: '8px 24px 4px',
-              color: 'rgba(255,255,255,0.45)',
-              fontSize: 12,
-              textTransform: 'uppercase',
-              letterSpacing: 0.6,
+              height: 56,
+              display: 'flex',
+              alignItems: 'center',
+              padding: '0 16px',
+              color: '#fff',
+              fontWeight: 700,
+              fontSize: 18,
+              letterSpacing: 0.5,
             }}
           >
-            {t(active.workspace.labelKey)}
+            <Link to={registry.homePath} style={{ color: 'inherit' }}>
+              {registry.productBrand ? (
+                <ErrorBoundary compact>
+                  <registry.productBrand collapsed={collapsed} fallback={collapsed ? 'Y' : t('app.name')} />
+                </ErrorBoundary>
+              ) : collapsed ? (
+                'Y'
+              ) : (
+                t('app.name')
+              )}
+            </Link>
           </div>
-        ) : null}
-        <Menu
-          theme="dark"
-          mode="inline"
-          items={items}
-          selectedKeys={selectedKeys}
-          openKeys={collapsed ? undefined : openKeys}
-          onOpenChange={onOpenChange}
-        />
-      </Layout.Sider>
-      <Layout>
-        <Layout.Header
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            borderBottom: '1px solid #d0d7de',
-            position: 'sticky',
-            top: 0,
-            zIndex: 10,
-          }}
-        >
-          <Space style={{ flex: 1, minWidth: 0 }}>
-            <span
-              role="button"
-              aria-label="toggle menu"
-              style={{ fontSize: 18, cursor: 'pointer' }}
-              onClick={() => setCollapsed((c) => !c)}
+          {active && !collapsed ? (
+            <div
+              style={{
+                padding: '8px 24px 4px',
+                color: 'rgba(255,255,255,0.45)',
+                fontSize: 12,
+                textTransform: 'uppercase',
+                letterSpacing: 0.6,
+              }}
             >
-              {collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-            </span>
-            {registry.brand ? (
-              <ErrorBoundary compact>
-                <registry.brand tenantName={tenantName} compact={isMobile} fallback={tenantLabel} />
-              </ErrorBoundary>
-            ) : (
-              tenantLabel
-            )}
-          </Space>
+              {t(active.workspace.labelKey)}
+            </div>
+          ) : null}
           <Menu
-            mode="horizontal"
-            aria-label={t('nav.workspaces')}
-            items={workspaceItems}
-            selectedKeys={activeKey ? [activeKey] : []}
-            onClick={({ key }) => onWorkspace(key)}
-            style={{
-              flex: 2,
-              minWidth: 0,
-              borderBottom: 'none',
-              lineHeight: '62px',
-              background: 'transparent',
-            }}
+            theme="dark"
+            mode="inline"
+            items={items}
+            selectedKeys={selectedKeys}
+            openKeys={collapsed ? undefined : openKeys}
+            onOpenChange={onOpenChange}
           />
-          <Space size="middle" style={{ flex: 'none' }}>
-            <QuickSearch entries={visible} compact={isMobile} />
-            {registry.headerWidgets.map((Widget, i) => (
-              <ErrorBoundary key={i} compact>
-                <Widget />
-              </ErrorBoundary>
-            ))}
-            <Dropdown
-              menu={{
-                selectedKeys: [lang],
-                items: [
-                  { key: 'vi', label: t('common.vietnamese'), onClick: () => onLanguage('vi') },
-                  { key: 'en', label: t('common.english'), onClick: () => onLanguage('en') },
-                ],
-              }}
-            >
-              <span style={{ cursor: 'pointer' }} aria-label={t('common.language')}>
-                <GlobalOutlined /> {lang.toUpperCase()}
+        </Layout.Sider>
+        <Layout>
+          <Layout.Header
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              borderBottom: '1px solid #d0d7de',
+              position: 'sticky',
+              top: 0,
+              zIndex: 10,
+            }}
+          >
+            <Space style={{ flex: 1, minWidth: 0 }}>
+              <span
+                role="button"
+                aria-label="toggle menu"
+                style={{ fontSize: 18, cursor: 'pointer' }}
+                onClick={() => setCollapsed((c) => !c)}
+              >
+                {collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
               </span>
-            </Dropdown>
-            <Dropdown
-              menu={{
-                items: [
-                  {
-                    key: 'profile',
-                    icon: <UserOutlined />,
-                    label: <Link to="/core/me">{t('nav.profile')}</Link>,
-                  },
-                  { type: 'divider' },
-                  {
-                    key: 'logout',
-                    icon: <LogoutOutlined />,
-                    label: t('action.signOut'),
-                    onClick: () => void onLogout(),
-                  },
-                ],
+              {registry.brand ? (
+                <ErrorBoundary compact>
+                  <registry.brand tenantName={tenantName} compact={isMobile} fallback={tenantLabel} />
+                </ErrorBoundary>
+              ) : (
+                tenantLabel
+              )}
+            </Space>
+            <Menu
+              mode="horizontal"
+              aria-label={t('nav.workspaces')}
+              items={workspaceItems}
+              selectedKeys={activeKey ? [activeKey] : []}
+              onClick={({ key }) => onWorkspace(key)}
+              style={{
+                flex: 2,
+                minWidth: 0,
+                borderBottom: 'none',
+                lineHeight: '62px',
+                background: 'transparent',
               }}
-            >
-              <Space style={{ cursor: 'pointer' }}>
-                <Avatar size="small" icon={<UserOutlined />} />
-                {!isMobile ? <span>{me.user.login}</span> : null}
-              </Space>
-            </Dropdown>
-          </Space>
-        </Layout.Header>
-        <Layout.Content style={{ padding: isMobile ? 12 : 24 }}>
-          <BrowserSupportNotice style={{ marginBottom: 16 }} />
-          <SupportSessionBanner />
-          <ErrorBoundary>
-            <Suspense fallback={<Spin style={{ display: 'block', marginTop: 80 }} />}>
-              <Outlet />
-            </Suspense>
-          </ErrorBoundary>
-        </Layout.Content>
+            />
+            <Space size="middle" style={{ flex: 'none' }}>
+              <QuickSearch entries={visible} compact={isMobile} />
+              {registry.headerWidgets.map((Widget, i) => (
+                <ErrorBoundary key={i} compact>
+                  <Widget />
+                </ErrorBoundary>
+              ))}
+              <Dropdown
+                menu={{
+                  selectedKeys: [lang],
+                  items: [
+                    { key: 'vi', label: t('common.vietnamese'), onClick: () => onLanguage('vi') },
+                    { key: 'en', label: t('common.english'), onClick: () => onLanguage('en') },
+                  ],
+                }}
+              >
+                <span style={{ cursor: 'pointer' }} aria-label={t('common.language')}>
+                  <GlobalOutlined /> {lang.toUpperCase()}
+                </span>
+              </Dropdown>
+              <Dropdown
+                menu={{
+                  items: [
+                    {
+                      key: 'profile',
+                      icon: <UserOutlined />,
+                      label: <Link to="/core/me">{t('nav.profile')}</Link>,
+                    },
+                    { type: 'divider' },
+                    {
+                      key: 'logout',
+                      icon: <LogoutOutlined />,
+                      label: t('action.signOut'),
+                      onClick: () => void onLogout(),
+                    },
+                  ],
+                }}
+              >
+                <Space style={{ cursor: 'pointer' }}>
+                  <Avatar size="small" icon={<UserOutlined />} />
+                  {!isMobile ? <span>{me.user.login}</span> : null}
+                </Space>
+              </Dropdown>
+            </Space>
+          </Layout.Header>
+          <Layout.Content style={{ padding: isMobile ? 12 : 24 }}>
+            <BrowserSupportNotice style={{ marginBottom: 16 }} />
+            <SupportSessionBanner />
+            <ErrorBoundary>
+              <Suspense fallback={<Spin style={{ display: 'block', marginTop: 80 }} />}>
+                <Outlet />
+              </Suspense>
+            </ErrorBoundary>
+          </Layout.Content>
+        </Layout>
       </Layout>
-    </Layout>
+    </ConfigProvider>
   );
 }
