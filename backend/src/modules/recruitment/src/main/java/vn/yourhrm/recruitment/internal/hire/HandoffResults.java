@@ -108,6 +108,7 @@ public class HandoffResults {
         if (h == null) {
             return false;
         }
+        store.probation(h.id(), "PASS".equals(result) ? "PASS" : "FAIL", date);
         events.publishEvent(new HiringOutcome("PASS".equals(result) ? "PROBATION_PASSED" : "PROBATION_FAILED",
                 h.id(), h.applicationId(), employmentId, date));
         return true;
@@ -119,6 +120,7 @@ public class HandoffResults {
         if (h == null) {
             return false;
         }
+        store.terminatedOn(h.id(), date);
         events.publishEvent(new HiringOutcome("TERMINATED", h.id(), h.applicationId(), employmentId, date));
         return true;
     }

@@ -144,6 +144,21 @@ public class HandoffStore {
                 .param("d", startedOn).param("u", user()).param("t", tenant()).param("id", hireId).update();
     }
 
+    /** People's probation result of the hire (R-13 quality of hire). */
+    public void probation(UUID hireId, String result, LocalDate on) {
+        db.jdbc().sql("""
+                        update rec.hire_handoff set probation_result = :r, probation_result_on = :d, updated_by = :u
+                         where tenant_id = :t and id = :id""")
+                .param("r", result).param("d", on).param("u", user()).param("t", tenant()).param("id", hireId)
+                .update();
+    }
+
+    /** The hired employee left (R-13 retention). */
+    public void terminatedOn(UUID hireId, LocalDate on) {
+        db.jdbc().sql("update rec.hire_handoff set terminated_on = :d, updated_by = :u where tenant_id = :t and id = :id")
+                .param("d", on).param("u", user()).param("t", tenant()).param("id", hireId).update();
+    }
+
     private static Handoff map(ResultSet rs, int n) throws SQLException {
         return new Handoff(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class), rs.getString(4),
                 rs.getObject(5, UUID.class), rs.getObject(6, UUID.class), rs.getInt(7), rs.getObject(8, UUID.class),
