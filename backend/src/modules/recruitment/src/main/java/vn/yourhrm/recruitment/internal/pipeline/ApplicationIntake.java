@@ -1,0 +1,149 @@
+package vn.yourhrm.recruitment.internal.pipeline;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+import vn.yourhrm.recruitment.internal.candidate.CandidateService;
+import vn.yourhrm.recruitment.internal.candidate.CandidateService.CandidateInput;
+import vn.yourhrm.recruitment.internal.candidate.CandidateService.DuplicateView;
+import vn.yourhrm.recruitment.internal.infra.RecDb;
+import vn.yourhrm.recruitment.internal.infra.RecTransactional;
+import vn.yourhrm.recruitment.internal.pipeline.ScreeningRules.Evaluation;
+import vn.yourhrm.shared.common.error.ApiException;
+import vn.yourhrm.shared.common.id.Ids;
+
+/**
+ * Application intake (P-REC-04; BR-REC-020/023/026/028): the one entry point for every new application, used by the
+ * recruiter screen, Dev1's career-site apply endpoint and job-board / e-mail-inbox imports, and the talent-pool
+ * "invite to opening".
+ *
+ * <p>Contract ({@link #submit}, runs in the caller's Recruitment transaction or its own):
+ * <ol>
+ *   <li>The opening must exist and be OPEN (422 {@code opening-not-open}).</li>
+ *   <li>Candidate: {@code candidateId} when given (must be ACTIVE); otherwise the ACTIVE candidate with the same e-mail
+ *       is re-used (one profile per person, BR-REC-020; the profile is not overwritten); otherwise a new profile is
+ *       created from {@code candidate}. Phone / name + birth-date matches are returned as {@code possibleDuplicates}
+ *       for a human to merge, never merged here.</li>
+ *   <li>One application per candidate and opening (409 {@code already-applied} with {@code applicationId}).</li>
+ *   <li>Screening answers are evaluated against the opening's questions ({@link ScreeningRules}); a knock-out only sets
+ *       {@code knockout_flag} (BR-REC-026/028).</li>
+ *   <li>The application starts ACTIVE in the pipeline's NEW stage with a {@code stage_history} row.</li>
+ * </ol>
+ * Consent references (APPLICATION_PROCESSING) are written by the privacy slice (Dev4) around this call; the intake
+ * itself does not decide on consent.
+ */
+@Service
+public class ApplicationIntake {
+
+    /**
+     * @param candidateId          an existing candidate, or null to find / create from {@code candidate}
+     * @param sourceChannel        CAREER_SITE, INTERNAL_BOARD, TOPCV, ..., MANUAL, TALENT_POOL, REFERRAL, OTHER
+     * @param jobPostingId         the posting the application came through (optional)
+     * @param referralId           the referral (Dev4, optional)
+     * @param internalEmploymentId an internal applicant's employment (BR-REC-015/053, optional)
+     * @param screeningAnswers     question code → answer
+     * @param selfService          the candidate submitted it (career site / import): may state an expected salary
+     *                             without the compensation permission
+     */
+    public record IntakeRequest(UUID candidateId, CandidateInput candidate, UUID openingId, String sourceChannel,
+            UUID jobPostingId, UUID referralId, UUID internalEmploymentId, Map<String, Object> screeningAnswers,
+            boolean selfService) {
+    }
+
+    public record IntakeResult(UUID candidateId, boolean candidateCreated, UUID applicationId, UUID stageId,
+            boolean knockoutFlag, List<String> knockoutCodes, List<DuplicateView> possibleDuplicates) {
+    }
+
+    private final RecDb db;
+    private final CandidateService candidates;
+    private final ApplicationStages stages;
+    private final ApplicationVisibility visibility;
+    private final JsonMapper json;
+
+    public ApplicationIntake(RecDb db, CandidateService candidates, ApplicationStages stages,
+            ApplicationVisibility visibility, JsonMapper json) {
+        this.db = db;
+        this.candidates = candidates;
+        this.stages = stages;
+        this.visibility = visibility;
+        this.json = json;
+    }
+
+    @RecTransactional
+    public IntakeResult submit(IntakeRequest req) {
+        String source = req.sourceChannel() == null ? "MANUAL" : req.sourceChannel();
+        CandidateService.requireSource(source);
+        Map<String, Object> opening = db.jdbc().sql("""
+                select id, status, screening_questions::text as questions from rec.job_opening where id = :id""")
+                .param("id", req.openingId()).query().listOfRows().stream().findFirst()
+                .orElseThrow(() -> ApiException.notFound("Job opening", req.openingId()));
+        if (!"OPEN".equals(opening.get("status"))) {
+            throw ApiException.unprocessable("opening-not-open", "The opening does not accept applications");
+        }
+        UUID candidateId = req.candidateId();
+        boolean created = false;
+        List<DuplicateView> dups = List.of();
+        if (candidateId != null) {
+            CandidateService.CandidateView c = candidates.get(candidateId);
+            if (!"ACTIVE".equals(c.status())) {
+                throw ApiException.conflict("candidate-not-active", "The candidate is " + c.status());
+            }
+        } else {
+            if (req.candidate() == null) {
+                throw ApiException.unprocessable("candidate-required", "candidateId or candidate data is required");
+            }
+            Optional<UUID> byEmail = req.candidate().email() == null ? Optional.empty()
+                    : candidatesByEmail(req.candidate().email());
+            if (byEmail.isPresent()) {
+                candidateId = byEmail.get();
+            } else {
+                CandidateInput in = withSource(req.candidate(), source);
+                var r = candidates.create(in, req.selfService() || visibility.compensationVisible());
+                candidateId = r.candidate().id();
+                created = true;
+                dups = r.possibleDuplicates();
+            }
+        }
+        Optional<UUID> existing = db.jdbc().sql("""
+                select id from rec.application where candidate_id = :c and job_opening_id = :o""")
+                .param("c", candidateId).param("o", req.openingId()).query(UUID.class).optional();
+        if (existing.isPresent()) {
+            throw new ApiException(HttpStatus.CONFLICT, "already-applied",
+                    "The candidate already applied to this opening",
+                    Map.of("applicationId", existing.get().toString(), "candidateId", candidateId.toString()));
+        }
+        List<Map<String, Object>> questions = json.readValue((String) opening.get("questions"),
+                new TypeReference<List<Map<String, Object>>>() { });
+        Evaluation ev = ScreeningRules.evaluate(questions, req.screeningAnswers());
+        UUID id = Ids.newId();
+        UUID user = PipelineTemplateService.user();
+        db.jdbc().sql("""
+                insert into rec.application (tenant_id, id, candidate_id, job_opening_id, job_posting_id, source_channel,
+                       referral_id, is_internal, internal_employment_id, knockout_flag, screening_answers, created_by,
+                       updated_by)
+                values (:t, :id, :c, :o, :p, :src, :ref, :internal, :emp, :ko, cast(:answers as jsonb), :u, :u)""")
+                .param("t", PipelineTemplateService.tenant()).param("id", id).param("c", candidateId)
+                .param("o", req.openingId()).param("p", req.jobPostingId()).param("src", source)
+                .param("ref", req.referralId()).param("internal", req.internalEmploymentId() != null)
+                .param("emp", req.internalEmploymentId()).param("ko", ev.knockout())
+                .param("answers", json.writeValueAsString(ev.answers())).param("u", user).update();
+        ApplicationStages.Moved m = stages.start(id, req.openingId(), user);
+        return new IntakeResult(candidateId, created, id, m.toStageId(), ev.knockout(), ev.knockoutCodes(), dups);
+    }
+
+    private Optional<UUID> candidatesByEmail(String email) {
+        return candidates.findActiveByEmail(email);
+    }
+
+    private static CandidateInput withSource(CandidateInput c, String source) {
+        return new CandidateInput(c.familyName(), c.middleName(), c.givenName(), c.fullName(), c.birthDate(),
+                c.genderCode(), c.nationalityCode(), c.email(), c.phone(), c.address(), c.profile(), c.skills(),
+                c.tags(), c.expectedSalaryAmount(), c.expectedSalaryBasis(), c.noticePeriodDays(),
+                c.sourceChannel() == null ? source : c.sourceChannel());
+    }
+}
