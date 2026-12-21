@@ -106,9 +106,13 @@ public class ApplicationLifecycle {
                         update rec.application
                            set status = :s,
                                hired_at = case when :s = 'HIRED' then now() else null end,
+                               withdrawal_reason_code = case when :s = 'WITHDRAWN' then cast(:r as text)
+                                                             else withdrawal_reason_code end,
+                               closed_at = case when :s in ('WITHDRAWN','CLOSED') then now() else closed_at end,
                                updated_by = :u
                          where tenant_id = :t and id = :id""")
-                .param("s", toStatus).param("u", user()).param("t", tenant()).param("id", applicationId).update();
+                .param("s", toStatus).param("r", reasonCode).param("u", user()).param("t", tenant())
+                .param("id", applicationId).update();
         db.jdbc().sql("""
                         insert into rec.stage_history (tenant_id, application_id, from_status, to_status, reason_code,
                                changed_by, created_by)
@@ -128,6 +132,35 @@ public class ApplicationLifecycle {
                                              else status end
                          where tenant_id = :t and id = :id and filled_count < vacancies""")
                 .param("t", tenant()).param("id", requisitionId).update();
+    }
+
+    /** The reservation of an accepted offer is released (renege before People accepted the hire). */
+    public void requisitionReservationReleased(UUID requisitionId) {
+        db.jdbc().sql("update rec.requisition set reserved_count = greatest(reserved_count - 1, 0) "
+                        + "where tenant_id = :t and id = :id")
+                .param("t", tenant()).param("id", requisitionId).update();
+    }
+
+    /** Dev2's candidate row: what the hand-off needs (non-P3 plaintext + the P3 ciphertexts). */
+    public record CandidateFacts(UUID id, String familyName, String middleName, String givenName, String fullName,
+            LocalDate birthDate, String genderCode, String nationalityCode, UUID employeePersonId,
+            UUID employeeEmploymentId, String status, int subjectKeyVersion, byte[] emailEnc, byte[] phoneEnc,
+            byte[] addressEnc, String idDocType, byte[] idDocEnc) {
+    }
+
+    public Optional<CandidateFacts> candidate(UUID candidateId) {
+        return db.jdbc().sql("""
+                        select id, family_name, middle_name, given_name, full_name, birth_date, gender_code,
+                               nationality_code, employee_person_id, employee_employment_id, status,
+                               subject_key_version, email_enc, phone_enc, address_enc, id_doc_type, id_doc_enc
+                          from rec.candidate where tenant_id = :t and id = :id""")
+                .param("t", tenant()).param("id", candidateId)
+                .query((rs, n) -> new CandidateFacts(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
+                        rs.getString(4), rs.getString(5), rs.getObject(6, LocalDate.class), rs.getString(7),
+                        rs.getString(8), rs.getObject(9, UUID.class), rs.getObject(10, UUID.class), rs.getString(11),
+                        rs.getInt(12), rs.getBytes(13), rs.getBytes(14), rs.getBytes(15), rs.getString(16),
+                        rs.getBytes(17)))
+                .optional();
     }
 
     /** A hire accepted by People was cancelled (no-show) or withdrawn: the vacancy reopens (BR-REC-052). */
