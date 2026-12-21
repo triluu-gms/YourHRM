@@ -48,7 +48,7 @@
     "help": "Tạo hai bản ghi DNS bên dưới rồi bấm Kiểm tra ngay. Sau khi xác minh, nền tảng tự cấp và gia hạn chứng chỉ TLS cho tên miền này.",
     "hostname": "Tên miền",
     "certificate": "Chứng chỉ TLS",
-    "expires": " hết hạn {{at}}",
+    "expires": " hết hạn {at}",
     "none": "Chưa dùng tên miền riêng.",
     "failed": "Bản ghi DNS không còn đúng: tên miền không được phục vụ và chứng chỉ sẽ không được gia hạn.",
     "removeConfirm": "Gỡ tên miền riêng? Người dùng sẽ phải dùng địa chỉ mặc định.",

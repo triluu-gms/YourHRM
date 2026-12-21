@@ -23,7 +23,8 @@
     "uploaded": "Evidence uploaded",
     "documents": "{count, plural, =0 {No documents} one {# document} other {# documents}}",
     "relationshipRequired": "Select the relationship.",
-    "nameRequired": "Enter the full name."
+    "nameRequired": "Enter the full name.",
+    "formName": "Family member"
   },
   "dependants": {
     "title": "PIT dependants",

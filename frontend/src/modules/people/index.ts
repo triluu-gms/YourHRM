@@ -9,11 +9,13 @@ import { complianceRoutes } from './areas/compliance/routes';
 import { separationRoutes } from './areas/separation/routes';
 import { reportsRoutes } from './areas/reports/routes';
 import { essRoutes } from './areas/ess/routes';
+import { familyMemberForm } from './areas/family/forms';
 import './common/i18n';
 
 /** What the People module plugs into the app: menu + routes under the admin shell. */
 export const peopleRegistry: Partial<ShellRegistry> = {
   menu: peopleMenu,
+  customizableForms: [familyMemberForm],
 };
 
 export const peopleRoutes = [

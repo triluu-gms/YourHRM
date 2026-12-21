@@ -68,7 +68,8 @@
         "myMessaging": "Kênh nhận thông báo của tôi"
       },
       "analytics": "Báo cáo và phân tích",
-      "whiteLabel": "Thương hiệu và tên miền"
+      "whiteLabel": "Thương hiệu và tên miền",
+      "formLayouts": "Tùy biến biểu mẫu"
     }
   }
 }

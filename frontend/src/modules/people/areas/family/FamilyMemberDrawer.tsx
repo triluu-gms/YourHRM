@@ -3,11 +3,12 @@ import { Checkbox, DatePicker, Form, Input, Select } from 'antd';
 import type { Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
-import { FormDrawer, MoneyInput, useFeedback } from '@/shared/components';
+import { FormDrawer, LayoutField, LayoutFields, MoneyInput, useFeedback } from '@/shared/components';
 import { DATE_FORMAT } from '@/shared/format';
 import { applyFieldErrors, CodeValueSelect, fromIsoDate, toIsoDate } from '../../common';
 import type { FamilyMemberRequest, FamilyMemberView } from './api';
 import { useSaveFamilyMember } from './queries';
+import { familyMemberForm } from './forms';
 import './i18n';
 
 /** Core code list of family relationships (validated by `FamilyMemberService`). */
@@ -104,43 +105,81 @@ export function FamilyMemberDrawer({
       error={save.error}
     >
       <Form<FormValues> form={form} layout="vertical">
-        <Form.Item name="relationshipCode" label={tf('members.relationship')} rules={[{ required: true, message: tf('members.relationshipRequired') }]}>
-          <CodeValueSelect list={RELATIONSHIP_LIST} />
-        </Form.Item>
-        <Form.Item
-          name="fullName"
-          label={tf('members.fullName')}
-          rules={[{ required: true, whitespace: true, message: tf('members.nameRequired') }, { max: 200 }]}
-        >
-          <Input />
-        </Form.Item>
-        <Form.Item name="birthDate" label={tf('members.birthDate')}>
-          <DatePicker format={DATE_FORMAT} style={{ width: '100%' }} />
-        </Form.Item>
-        <Form.Item name="nationalId" label={tf('members.nationalId')} extra={keep} rules={[{ max: 32 }]}>
-          <Input autoComplete="off" placeholder={member?.nationalIdMasked ?? undefined} />
-        </Form.Item>
-        <Form.Item name="taxCode" label={tf('members.taxCode')} extra={keep} rules={[{ max: 20 }]}>
-          <Input autoComplete="off" placeholder={member?.taxCodeMasked ?? undefined} />
-        </Form.Item>
-        <Form.Item name="hasIncomeAboveThreshold" label={tf('members.income')}>
-          <Select
-            allowClear
-            options={[
-              { value: 'yes', label: t('common.yes') },
-              { value: 'no', label: t('common.no') },
-            ]}
-          />
-        </Form.Item>
-        <Form.Item name="averageMonthlyIncome" label={tf('members.averageIncome')} extra={tf('members.averageIncomeHint')}>
-          <MoneyInput />
-        </Form.Item>
-        <Form.Item name="disabled" valuePropName="checked">
-          <Checkbox>{tf('members.disabled')}</Checkbox>
-        </Form.Item>
-        <Form.Item name="deceased" valuePropName="checked">
-          <Checkbox>{tf('members.deceased')}</Checkbox>
-        </Form.Item>
+        <LayoutFields form={familyMemberForm}>
+          <LayoutField name="relationshipCode" label={tf('members.relationship')}>
+            {(label) => (
+              <Form.Item name="relationshipCode" label={label} rules={[{ required: true, message: tf('members.relationshipRequired') }]}>
+                <CodeValueSelect list={RELATIONSHIP_LIST} />
+              </Form.Item>
+            )}
+          </LayoutField>
+          <LayoutField name="fullName" label={tf('members.fullName')}>
+            {(label) => (
+              <Form.Item
+                name="fullName"
+                label={label}
+                rules={[{ required: true, whitespace: true, message: tf('members.nameRequired') }, { max: 200 }]}
+              >
+                <Input />
+              </Form.Item>
+            )}
+          </LayoutField>
+          <LayoutField name="birthDate" label={tf('members.birthDate')}>
+            {(label) => (
+              <Form.Item name="birthDate" label={label}>
+                <DatePicker format={DATE_FORMAT} style={{ width: '100%' }} />
+              </Form.Item>
+            )}
+          </LayoutField>
+          <LayoutField name="nationalId" label={tf('members.nationalId')}>
+            {(label) => (
+              <Form.Item name="nationalId" label={label} extra={keep} rules={[{ max: 32 }]}>
+                <Input autoComplete="off" placeholder={member?.nationalIdMasked ?? undefined} />
+              </Form.Item>
+            )}
+          </LayoutField>
+          <LayoutField name="taxCode" label={tf('members.taxCode')}>
+            {(label) => (
+              <Form.Item name="taxCode" label={label} extra={keep} rules={[{ max: 20 }]}>
+                <Input autoComplete="off" placeholder={member?.taxCodeMasked ?? undefined} />
+              </Form.Item>
+            )}
+          </LayoutField>
+          <LayoutField name="hasIncomeAboveThreshold" label={tf('members.income')}>
+            {(label) => (
+              <Form.Item name="hasIncomeAboveThreshold" label={label}>
+                <Select
+                  allowClear
+                  options={[
+                    { value: 'yes', label: t('common.yes') },
+                    { value: 'no', label: t('common.no') },
+                  ]}
+                />
+              </Form.Item>
+            )}
+          </LayoutField>
+          <LayoutField name="averageMonthlyIncome" label={tf('members.averageIncome')}>
+            {(label) => (
+              <Form.Item name="averageMonthlyIncome" label={label} extra={tf('members.averageIncomeHint')}>
+                <MoneyInput />
+              </Form.Item>
+            )}
+          </LayoutField>
+          <LayoutField name="disabled" label={tf('members.disabled')}>
+            {(label) => (
+              <Form.Item name="disabled" valuePropName="checked">
+                <Checkbox>{label}</Checkbox>
+              </Form.Item>
+            )}
+          </LayoutField>
+          <LayoutField name="deceased" label={tf('members.deceased')}>
+            {(label) => (
+              <Form.Item name="deceased" valuePropName="checked">
+                <Checkbox>{label}</Checkbox>
+              </Form.Item>
+            )}
+          </LayoutField>
+        </LayoutFields>
       </Form>
     </FormDrawer>
   );

@@ -23,7 +23,8 @@
     "uploaded": "Đã tải hồ sơ chứng minh",
     "documents": "{count, plural, =0 {Chưa có tài liệu} other {# tài liệu}}",
     "relationshipRequired": "Chọn quan hệ.",
-    "nameRequired": "Nhập họ và tên."
+    "nameRequired": "Nhập họ và tên.",
+    "formName": "Thành viên gia đình"
   },
   "dependants": {
     "title": "Người phụ thuộc (giảm trừ gia cảnh)",

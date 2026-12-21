@@ -1,5 +1,6 @@
 import { createContext, useContext, type ComponentType, type ReactNode } from 'react';
 import type { MenuEntry } from './menu';
+import type { FormDefinition } from '@/shared/components/FormLayout';
 
 /**
  * What a module plugs into the shell (ADR-0013 §3 "shell registry"): menu entries and header widgets
@@ -21,6 +22,8 @@ export interface ShellRegistry {
   productBrand?: ComponentType<{ collapsed: boolean; fallback: ReactNode }>;
   /** Hook returning the tenant's primary colour (`#rrggbb`) or undefined; called once per render of the shell. */
   useBrandColor?: () => string | undefined;
+  /** Forms a module lets the tenant admin customise (BR-SAAS-028), listed in the SaaS form editor. */
+  customizableForms?: FormDefinition[];
   /** Route of the home page after login. */
   homePath: string;
   /**
@@ -49,6 +52,7 @@ export function mergeRegistries(parts: Partial<ShellRegistry>[]): ShellRegistry 
     brand: parts.find((p) => p.brand)?.brand,
     productBrand: parts.find((p) => p.productBrand)?.productBrand,
     useBrandColor: parts.find((p) => p.useBrandColor)?.useBrandColor,
+    customizableForms: parts.flatMap((p) => p.customizableForms ?? []),
     workflowSubjectPanels: Object.assign({}, ...parts.map((p) => p.workflowSubjectPanels ?? {})),
   };
 }

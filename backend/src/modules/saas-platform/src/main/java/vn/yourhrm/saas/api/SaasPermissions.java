@@ -231,4 +231,10 @@ public final class SaasPermissions {
 
     /** White-label branding, sender domain and custom domain (BR-SAAS-029/030): change. */
     public static final String WHITE_LABEL_UPDATE = "saas.white_label.update";
+
+    /** Form layouts of the tenant (BR-SAAS-028): view the versions. */
+    public static final String FORM_LAYOUT_VIEW = "saas.form_layout.view";
+
+    /** Form layouts of the tenant (BR-SAAS-028): edit, publish, revert. */
+    public static final String FORM_LAYOUT_UPDATE = "saas.form_layout.update";
 }

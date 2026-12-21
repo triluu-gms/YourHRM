@@ -59,4 +59,6 @@ export const SaasPermissions = {
   ANALYTICS_VIEW: 'saas.analytics.view',
   WHITE_LABEL_VIEW: 'saas.white_label.view',
   WHITE_LABEL_UPDATE: 'saas.white_label.update',
+  FORM_LAYOUT_VIEW: 'saas.form_layout.view',
+  FORM_LAYOUT_UPDATE: 'saas.form_layout.update',
 } as const;

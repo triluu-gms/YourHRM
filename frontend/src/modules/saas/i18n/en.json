@@ -68,7 +68,8 @@
         "myMessaging": "My notification channels"
       },
       "analytics": "Reports and analytics",
-      "whiteLabel": "Branding and domains"
+      "whiteLabel": "Branding and domains",
+      "formLayouts": "Form customisation"
     }
   }
 }

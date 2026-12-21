@@ -48,7 +48,7 @@
     "help": "Create the two DNS records below, then click Check now. Once verified, the platform obtains and renews the TLS certificate for this domain.",
     "hostname": "Host name",
     "certificate": "TLS certificate",
-    "expires": " expires {{at}}",
+    "expires": " expires {at}",
     "none": "No custom domain.",
     "failed": "The DNS records are no longer right: the domain is not served and its certificate will not be renewed.",
     "removeConfirm": "Remove the custom domain? Users will have to use the default address.",
