@@ -12,6 +12,7 @@ import vn.yourhrm.saas.api.SaasPermissions;
 import vn.yourhrm.saas.internal.application.lifecycle.SandboxService;
 import vn.yourhrm.saas.internal.application.lifecycle.SandboxService.SandboxRequest;
 import vn.yourhrm.saas.internal.infra.lifecycle.SandboxStore.SandboxRow;
+import vn.yourhrm.shared.auth.api.BlockedDuringImpersonation;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /** The Tenant Admin's sandboxes (BR-SAAS-031): request one (copy of the data, masked by default) and follow it. */
@@ -31,7 +32,7 @@ class SandboxController {
         return sandboxes.mine();
     }
 
-    // D-dev3-13: gets @BlockedDuringImpersonation once Dev3's annotation is merged (see the progress file).
+    @BlockedDuringImpersonation("EXPORT")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @RequiresPermission(SaasPermissions.SANDBOX_CREATE)

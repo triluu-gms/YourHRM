@@ -44,8 +44,9 @@ function useHeader(columns: DatasetColumn[] | undefined) {
       return c ? (i18n.language === 'vi' ? c.labelVi : c.labelEn) : k;
     };
     const m = /^([A-Z]+)(?:\((.+)\))?$/.exec(key);
-    if (m && (AGGREGATES as readonly string[]).includes(m[1])) {
-      const agg = t(`aggregates.${m[1]}`);
+    const fn = m?.[1];
+    if (m && fn && (AGGREGATES as readonly string[]).includes(fn)) {
+      const agg = t(`aggregates.${fn}`);
       return m[2] ? `${agg} ${label(m[2])}` : agg;
     }
     return label(key);
@@ -68,7 +69,7 @@ export function ResultView({ result, visualization, columns }: { result: Rendere
       ) : chart ? (
         <div role="list" aria-label={t(`visualizations.${visualization}`)}>
           {result.rows.map((r, i) => {
-            const v = values[i];
+            const v = values[i] ?? Number.NaN;
             const masked = r[r.length - 1] === MASKED;
             return (
               <div role="listitem" key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
@@ -125,7 +126,8 @@ function Designer() {
 
   const all = useMemo(() => (datasets.data ?? []).flatMap((m) => m.reports), [datasets.data]);
   useEffect(() => {
-    if (!code && all.length > 0) setCode(all[0].code);
+    const first = all[0];
+    if (!code && first) setCode(first.code);
   }, [all, code]);
   const columns = dataset.data?.columns ?? [];
   const columnOptions = columns.map((c) => ({ value: c.key, label: i18n.language === 'vi' ? c.labelVi : c.labelEn }));

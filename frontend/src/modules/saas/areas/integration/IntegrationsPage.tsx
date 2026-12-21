@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Alert, Button, Form, Input, Modal, Select, Space, Switch, Tabs, Tag, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { PermissionGate, usePermission } from '@/shared/auth';
 import { ConfirmButton, DataTable, FormDrawer, PageHeader, useFeedback } from '@/shared/components';
@@ -27,7 +28,7 @@ const fieldLabel = (f: ConnectorField, lang: string) => (lang.startsWith('vi') ?
 const connectorName = (c: Connector | undefined, lang: string, fallback: string) => (c ? (lang.startsWith('vi') ? c.nameVi : c.nameEn) : fallback);
 
 /** D-dev4-15: the run was queued for the integration worker, or it ended (stub answers in tests / older servers). */
-function reportRun(run: RunView, t: (k: string, o?: Record<string, unknown>) => string, fb: ReturnType<typeof useFeedback>, ok: string) {
+function reportRun(run: RunView, t: TFunction<'saas-integration'>, fb: ReturnType<typeof useFeedback>, ok: string) {
   if (run.status === 'RUNNING') fb.done(t('hub.queued'));
   else if (run.status === 'SUCCEEDED') fb.done(ok);
   else fb.failed(new Error(run.error ?? t('hub.testFailed')));

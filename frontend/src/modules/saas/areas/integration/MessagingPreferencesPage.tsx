@@ -64,7 +64,7 @@ export function MessagingPreferencesPage() {
                 await save.mutateAsync(
                   [...off].map((k) => {
                     const [channel, category] = k.split(':');
-                    return { channel: channel as MessagingChannel, category };
+                    return { channel: channel as MessagingChannel, category: category ?? '' };
                   }),
                 );
                 fb.saved();

@@ -15,6 +15,7 @@ import vn.yourhrm.saas.api.SaasPermissions;
 import vn.yourhrm.saas.internal.application.lifecycle.LegalHoldService;
 import vn.yourhrm.saas.internal.application.lifecycle.LegalHoldService.HoldRequest;
 import vn.yourhrm.saas.internal.infra.lifecycle.LifecycleStore.Hold;
+import vn.yourhrm.shared.auth.api.BlockedDuringImpersonation;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /** The DPO's legal holds on a data category or a data subject (BR-SAAS-082: the retention job skips them). */
@@ -37,6 +38,7 @@ class LegalHoldController {
         return holds.myHolds(activeOnly);
     }
 
+    @BlockedDuringImpersonation("OWNER_ONLY")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @RequiresPermission(SaasPermissions.LEGAL_HOLD_UPDATE)
@@ -44,6 +46,7 @@ class LegalHoldController {
         return holds.placeAsTenant(body);
     }
 
+    @BlockedDuringImpersonation("OWNER_ONLY")
     @PostMapping("/{id}/release")
     @RequiresPermission(SaasPermissions.LEGAL_HOLD_UPDATE)
     public Hold release(@PathVariable UUID id, @RequestBody Reason body) {

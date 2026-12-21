@@ -13,6 +13,7 @@ import vn.yourhrm.saas.api.SaasPermissions;
 import vn.yourhrm.saas.internal.application.lifecycle.RetentionJobService;
 import vn.yourhrm.saas.internal.application.lifecycle.RetentionJobService.RunView;
 import vn.yourhrm.saas.internal.infra.lifecycle.RetentionRunStore.Run;
+import vn.yourhrm.shared.auth.api.BlockedDuringImpersonation;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /** The DPO's view of the retention job (BR-SAAS-082): runs with their report per category, and a manual run. */
@@ -42,6 +43,7 @@ class RetentionRunController {
     }
 
     /** Dry run unless {@code dryRun} is false (refused while applying is not enabled). */
+    @BlockedDuringImpersonation("ERASURE")
     @PostMapping
     @RequiresPermission(SaasPermissions.RETENTION_RUN)
     public RunView start(@RequestBody(required = false) RunRequest body) {

@@ -20,6 +20,7 @@ import vn.yourhrm.saas.internal.infra.lifecycle.OffboardingStore;
 import vn.yourhrm.saas.internal.infra.lifecycle.OffboardingStore.OwnTenant;
 import vn.yourhrm.saas.internal.infra.SaasTransactional;
 import vn.yourhrm.shared.auth.api.AllowedWhileSuspended;
+import vn.yourhrm.shared.auth.api.BlockedDuringImpersonation;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
@@ -60,6 +61,7 @@ class OffboardingController {
         return new Overview(t.state(), t.purgeDueAt(), t.purgedAt(), owner, store.exports());
     }
 
+    @BlockedDuringImpersonation("EXPORT")
     @PostMapping("/exports")
     @ResponseStatus(HttpStatus.ACCEPTED)
     @RequiresPermission(SaasPermissions.TENANT_EXPORT)
@@ -68,6 +70,7 @@ class OffboardingController {
         return exports.requestAsOwner(body == null ? null : body.reason());
     }
 
+    @BlockedDuringImpersonation("EXPORT")
     @GetMapping("/exports/{id}/link")
     @RequiresPermission(SaasPermissions.TENANT_EXPORT)
     @AllowedWhileSuspended(reason = "owner data export")
@@ -75,6 +78,7 @@ class OffboardingController {
         return exports.linkAsOwner(id);
     }
 
+    @BlockedDuringImpersonation("EXPORT")
     @GetMapping("/exports/{id}/passphrase")
     @RequiresPermission(SaasPermissions.TENANT_EXPORT)
     @AllowedWhileSuspended(reason = "owner data export")

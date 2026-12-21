@@ -21,6 +21,7 @@ import vn.yourhrm.saas.internal.application.integration.IntegrationHubService.Ch
 import vn.yourhrm.saas.internal.application.integration.IntegrationHubService.ConnectionView;
 import vn.yourhrm.saas.internal.application.integration.IntegrationHubService.NewConnection;
 import vn.yourhrm.saas.internal.application.integration.IntegrationHubService.RunView;
+import vn.yourhrm.shared.auth.api.BlockedDuringImpersonation;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -64,6 +65,7 @@ class IntegrationHubController {
         return hub.get(id);
     }
 
+    @BlockedDuringImpersonation("CREDENTIAL")
     @PostMapping("/connections")
     @ResponseStatus(HttpStatus.CREATED)
     @RequiresPermission(SaasPermissions.INTEGRATION_UPDATE)
@@ -71,6 +73,7 @@ class IntegrationHubController {
         return hub.create(body);
     }
 
+    @BlockedDuringImpersonation("CREDENTIAL")
     @PutMapping("/connections/{id}")
     @RequiresPermission(SaasPermissions.INTEGRATION_UPDATE)
     public ConnectionView update(@PathVariable UUID id, @RequestBody Change body) {
@@ -78,6 +81,7 @@ class IntegrationHubController {
     }
 
     /** Credentials go in, never out. */
+    @BlockedDuringImpersonation("CREDENTIAL")
     @PutMapping("/connections/{id}/credentials")
     @RequiresPermission(SaasPermissions.INTEGRATION_UPDATE)
     public ConnectionView credentials(@PathVariable UUID id, @RequestBody Map<String, String> body) {
@@ -85,12 +89,14 @@ class IntegrationHubController {
     }
 
     /** Records the cross-border transfer assessment of a connector hosted outside Vietnam (D-dev4-15). */
+    @BlockedDuringImpersonation("CREDENTIAL")
     @PutMapping("/connections/{id}/transfer-assessment")
     @RequiresPermission(SaasPermissions.INTEGRATION_UPDATE)
     public ConnectionView transferAssessment(@PathVariable UUID id, @RequestBody TransferAssessment body) {
         return hub.assessTransfer(id, body == null ? null : body.reference());
     }
 
+    @BlockedDuringImpersonation("CREDENTIAL")
     @DeleteMapping("/connections/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @RequiresPermission(SaasPermissions.INTEGRATION_UPDATE)
@@ -98,6 +104,7 @@ class IntegrationHubController {
         hub.delete(id);
     }
 
+    @BlockedDuringImpersonation("CREDENTIAL")
     @PostMapping("/connections/{id}/test")
     @ResponseStatus(HttpStatus.ACCEPTED)
     @RequiresPermission(SaasPermissions.INTEGRATION_UPDATE)
@@ -105,6 +112,7 @@ class IntegrationHubController {
         return hub.test(id);
     }
 
+    @BlockedDuringImpersonation("CREDENTIAL")
     @PostMapping("/connections/{id}/runs")
     @ResponseStatus(HttpStatus.ACCEPTED)
     @RequiresPermission(SaasPermissions.INTEGRATION_UPDATE)
@@ -125,6 +133,7 @@ class IntegrationHubController {
         return hub.run(runId);
     }
 
+    @BlockedDuringImpersonation("CREDENTIAL")
     @PostMapping("/runs/{runId}/retry")
     @ResponseStatus(HttpStatus.ACCEPTED)
     @RequiresPermission(SaasPermissions.INTEGRATION_UPDATE)

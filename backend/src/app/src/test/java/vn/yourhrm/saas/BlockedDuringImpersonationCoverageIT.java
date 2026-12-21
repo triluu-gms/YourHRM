@@ -39,7 +39,51 @@ class BlockedDuringImpersonationCoverageIT extends IntegrationTest {
             "POST /api/v1/saas/identity/me/links",
             "DELETE /api/v1/saas/identity/me/links/{id}",
             // exports
-            "GET /api/v1/saas/identity/security-report.csv");
+            "GET /api/v1/saas/identity/security-report.csv",
+            // Dev1: plan / payment / promotion / sample data, ownership transfer (BR-SAAS-011/010/016/004/020)
+            "POST /api/v1/saas/billing/invoices/{invoiceId}/payments",
+            "POST /api/v1/saas/billing/plan-change",
+            "POST /api/v1/saas/billing/promotions",
+            "DELETE /api/v1/saas/billing/trial/sample-data",
+            "POST /api/v1/saas/ownership-transfers",
+            "POST /api/v1/saas/ownership-transfers/{transferId}/cancel",
+            "POST /api/v1/saas/ownership-transfers/{transferId}/accept",
+            // Dev2: full tenant export, legal holds, retention job, sandbox copy (BR-SAAS-018/082/031)
+            "POST /api/v1/saas/offboarding/exports",
+            "GET /api/v1/saas/offboarding/exports/{id}/link",
+            "GET /api/v1/saas/offboarding/exports/{id}/passphrase",
+            "POST /api/v1/saas/privacy/legal-holds",
+            "POST /api/v1/saas/privacy/legal-holds/{id}/release",
+            "POST /api/v1/saas/privacy/retention-runs",
+            "POST /api/v1/saas/sandboxes",
+            // Dev4: API clients, webhooks, connectors, messaging credentials, designed reports and dashboards
+            // (BR-SAAS-056/058/068/066/049/050)
+            "POST /api/v1/saas/api-clients",
+            "PUT /api/v1/saas/api-clients/{id}",
+            "POST /api/v1/saas/api-clients/{id}/rotate",
+            "POST /api/v1/saas/api-clients/{id}/revoke",
+            "POST /api/v1/saas/webhooks",
+            "PUT /api/v1/saas/webhooks/{id}",
+            "POST /api/v1/saas/webhooks/{id}/rotate-secret",
+            "DELETE /api/v1/saas/webhooks/{id}",
+            "POST /api/v1/saas/webhooks/{id}/test",
+            "POST /api/v1/saas/webhooks/deliveries/{deliveryId}/replay",
+            "POST /api/v1/saas/integrations/connections",
+            "PUT /api/v1/saas/integrations/connections/{id}",
+            "PUT /api/v1/saas/integrations/connections/{id}/credentials",
+            "PUT /api/v1/saas/integrations/connections/{id}/transfer-assessment",
+            "DELETE /api/v1/saas/integrations/connections/{id}",
+            "POST /api/v1/saas/integrations/connections/{id}/test",
+            "POST /api/v1/saas/integrations/connections/{id}/runs",
+            "POST /api/v1/saas/integrations/runs/{runId}/retry",
+            "PUT /api/v1/saas/messaging/channels/{channel}",
+            "PUT /api/v1/saas/messaging/channels/{channel}/credentials",
+            "POST /api/v1/saas/analytics/designs",
+            "PUT /api/v1/saas/analytics/designs/{id}",
+            "DELETE /api/v1/saas/analytics/designs/{id}",
+            "POST /api/v1/saas/analytics/dashboards",
+            "PUT /api/v1/saas/analytics/dashboards/{id}",
+            "DELETE /api/v1/saas/analytics/dashboards/{id}");
 
     @Autowired
     @Qualifier("requestMappingHandlerMapping")

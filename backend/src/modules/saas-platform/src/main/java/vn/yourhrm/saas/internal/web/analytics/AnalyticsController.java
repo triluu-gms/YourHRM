@@ -24,6 +24,7 @@ import vn.yourhrm.saas.internal.application.analytics.AnalyticsService.PreviewRe
 import vn.yourhrm.saas.internal.application.analytics.AnalyticsService.Rendered;
 import vn.yourhrm.saas.internal.application.analytics.AnalyticsService.RenderedWidget;
 import vn.yourhrm.saas.internal.application.reporting.ReportService;
+import vn.yourhrm.shared.auth.api.BlockedDuringImpersonation;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.auth.api.spi.TenantUserDirectory;
 
@@ -62,6 +63,7 @@ class AnalyticsController {
         return analytics.designs();
     }
 
+    @BlockedDuringImpersonation("EXPORT")
     @PostMapping("/designs")
     @ResponseStatus(HttpStatus.CREATED)
     @RequiresPermission(SaasPermissions.REPORT_DESIGN_CREATE)
@@ -75,12 +77,14 @@ class AnalyticsController {
         return analytics.design(id);
     }
 
+    @BlockedDuringImpersonation("EXPORT")
     @PutMapping("/designs/{id}")
     @RequiresPermission(SaasPermissions.REPORT_DESIGN_CREATE)
     public DesignView update(@PathVariable UUID id, @RequestBody DesignRequest body) {
         return analytics.update(id, body);
     }
 
+    @BlockedDuringImpersonation("EXPORT")
     @DeleteMapping("/designs/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @RequiresPermission(SaasPermissions.REPORT_DESIGN_CREATE)
@@ -113,6 +117,7 @@ class AnalyticsController {
         return analytics.render(id);
     }
 
+    @BlockedDuringImpersonation("EXPORT")
     @PostMapping("/dashboards")
     @ResponseStatus(HttpStatus.CREATED)
     @RequiresPermission(SaasPermissions.DASHBOARD_UPDATE)
@@ -120,12 +125,14 @@ class AnalyticsController {
         return analytics.createDashboard(body);
     }
 
+    @BlockedDuringImpersonation("EXPORT")
     @PutMapping("/dashboards/{id}")
     @RequiresPermission(SaasPermissions.DASHBOARD_UPDATE)
     public DashboardView updateDashboard(@PathVariable UUID id, @RequestBody DashboardRequest body) {
         return analytics.updateDashboard(id, body);
     }
 
+    @BlockedDuringImpersonation("EXPORT")
     @DeleteMapping("/dashboards/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @RequiresPermission(SaasPermissions.DASHBOARD_UPDATE)

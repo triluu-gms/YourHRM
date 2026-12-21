@@ -20,6 +20,7 @@ import vn.yourhrm.saas.internal.application.integration.ApiClientService.Issued;
 import vn.yourhrm.saas.internal.application.integration.ApiClientService.NewClient;
 import vn.yourhrm.saas.internal.domain.integration.ApiScopes;
 import vn.yourhrm.saas.internal.infra.integration.ApiClientStore.Usage;
+import vn.yourhrm.shared.auth.api.BlockedDuringImpersonation;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /** Tenant Admin screen of the API clients (BR-SAAS-056): create, rotate, change, revoke, usage per client. */
@@ -63,6 +64,7 @@ class ApiClientController {
         return clients.usage(id, days);
     }
 
+    @BlockedDuringImpersonation("CREDENTIAL")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @RequiresPermission(SaasPermissions.API_CLIENT_UPDATE)
@@ -70,18 +72,21 @@ class ApiClientController {
         return clients.create(body);
     }
 
+    @BlockedDuringImpersonation("CREDENTIAL")
     @PutMapping("/{id}")
     @RequiresPermission(SaasPermissions.API_CLIENT_UPDATE)
     public ClientView update(@PathVariable UUID id, @RequestBody Change body) {
         return clients.update(id, body);
     }
 
+    @BlockedDuringImpersonation("CREDENTIAL")
     @PostMapping("/{id}/rotate")
     @RequiresPermission(SaasPermissions.API_CLIENT_UPDATE)
     public Issued rotate(@PathVariable UUID id, @RequestBody(required = false) Rotate body) {
         return clients.rotate(id, body != null && Boolean.TRUE.equals(body.immediate()));
     }
 
+    @BlockedDuringImpersonation("CREDENTIAL")
     @PostMapping("/{id}/revoke")
     @RequiresPermission(SaasPermissions.API_CLIENT_UPDATE)
     public ClientView revoke(@PathVariable UUID id, @RequestBody Revoke body) {

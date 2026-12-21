@@ -73,7 +73,7 @@ describe('MessagingPage', () => {
     renderPage(<MessagingPage />);
     expect(await screen.findByText('SMS brandname')).toBeInTheDocument();
     expect(screen.getByText('07:00–21:00')).toBeInTheDocument();
-    await user.click(screen.getAllByRole('button', { name: 'Settings' })[0]);
+    await user.click(screen.getAllByRole('button', { name: 'Settings' })[0]!);
     const drawer = await screen.findByRole('dialog');
     expect(within(drawer).getByText(/Transactional messages only/)).toBeInTheDocument();
     await user.click(within(drawer).getByRole('switch'));
@@ -99,7 +99,7 @@ describe('MessagingPage', () => {
   it('refuses a malformed window time', async () => {
     const user = userEvent.setup();
     renderPage(<MessagingPage />);
-    await user.click((await screen.findAllByRole('button', { name: 'Settings' }))[0]);
+    await user.click((await screen.findAllByRole('button', { name: 'Settings' }))[0]!);
     const drawer = await screen.findByRole('dialog');
     const end = within(drawer).getByLabelText('To');
     await user.clear(end);
@@ -111,7 +111,7 @@ describe('MessagingPage', () => {
   it('shows the push warning and the suppression reason in the log', async () => {
     const user = userEvent.setup();
     renderPage(<MessagingPage />);
-    await user.click((await screen.findAllByRole('button', { name: 'Settings' }))[1]);
+    await user.click((await screen.findAllByRole('button', { name: 'Settings' }))[1]!);
     expect(await screen.findByText(/a push carries "You have a new notification"/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Cancel/ }));
     await user.click(screen.getByRole('tab', { name: 'Delivery log' }));
@@ -135,7 +135,7 @@ describe('MessagingPreferencesPage', () => {
       http.get(`${API}/saas/messaging/me/push-devices`, () => HttpResponse.json([])),
       http.put(`${API}/saas/messaging/me/opt-outs`, async ({ request }) => {
         sent = await request.json();
-        return HttpResponse.json(sent);
+        return HttpResponse.json(sent as object);
       }),
     );
     const user = userEvent.setup();

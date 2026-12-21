@@ -22,6 +22,7 @@ import vn.yourhrm.saas.internal.application.messaging.MessagingService.ChannelVi
 import vn.yourhrm.saas.internal.application.messaging.MessagingService.DeviceView;
 import vn.yourhrm.saas.internal.application.messaging.MessagingService.MessageView;
 import vn.yourhrm.saas.internal.infra.messaging.MessagingStore.OptOut;
+import vn.yourhrm.shared.auth.api.BlockedDuringImpersonation;
 import vn.yourhrm.shared.auth.api.PublicEndpoint;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
@@ -54,6 +55,7 @@ class MessagingController {
         return messaging.channels();
     }
 
+    @BlockedDuringImpersonation("CREDENTIAL")
     @PutMapping("/channels/{channel}")
     @RequiresPermission(SaasPermissions.MESSAGING_CHANNEL_UPDATE)
     public ChannelView update(@PathVariable String channel, @RequestBody ChannelChange body) {
@@ -61,6 +63,7 @@ class MessagingController {
     }
 
     /** Credentials go in, never out. */
+    @BlockedDuringImpersonation("CREDENTIAL")
     @PutMapping("/channels/{channel}/credentials")
     @RequiresPermission(SaasPermissions.MESSAGING_CHANNEL_UPDATE)
     public ChannelView credentials(@PathVariable String channel, @RequestBody Map<String, String> body) {

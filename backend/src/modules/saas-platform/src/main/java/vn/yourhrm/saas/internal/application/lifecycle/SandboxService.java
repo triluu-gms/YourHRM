@@ -24,6 +24,7 @@ import vn.yourhrm.saas.api.SaasPermissions;
 import vn.yourhrm.saas.internal.application.audit.PlatformAudit;
 import vn.yourhrm.saas.internal.application.entitlement.EntitlementService;
 import vn.yourhrm.saas.internal.application.lifecycle.LifecycleJobs.LifecycleTask;
+import vn.yourhrm.saas.internal.application.tenant.IdentityProvisioning;
 import vn.yourhrm.saas.internal.application.tenant.TenantLifecycleService;
 import vn.yourhrm.saas.internal.domain.entitlement.Capabilities;
 import vn.yourhrm.saas.internal.domain.tenant.TenantLifecycle;
@@ -75,6 +76,7 @@ public class SandboxService implements LifecycleTask {
     private final ObjectProvider<EntitlementService> entitlements;
     private final int maxAttempts;
     private final String sharedCluster;
+    private final ObjectProvider<IdentityProvisioning> identity;
 
     public SandboxService(SandboxStore store, LifecycleStore lifecycleStore,
             ObjectProvider<TenantLifecycleService> lifecycle, ObjectProvider<TenantNotices> notices,
@@ -83,7 +85,8 @@ public class SandboxService implements LifecycleTask {
             @Qualifier(SaasDb.TX) PlatformTransactionManager saasTm,
             @Value("${yhrm.saas.sandbox.days:30}") int days,
             @Value("${yhrm.saas.sandbox.max-attempts:3}") int maxAttempts,
-            @Value("${yhrm.saas.provisioning.cluster-id:pool-hcm-01}") String sharedCluster) {
+            @Value("${yhrm.saas.provisioning.cluster-id:pool-hcm-01}") String sharedCluster,
+            ObjectProvider<IdentityProvisioning> identity) {
         this.store = store;
         this.lifecycleStore = lifecycleStore;
         this.lifecycle = lifecycle;
@@ -97,6 +100,7 @@ public class SandboxService implements LifecycleTask {
         this.days = days;
         this.maxAttempts = maxAttempts;
         this.sharedCluster = sharedCluster;
+        this.identity = identity;
     }
 
     // ------------------------------------------------------------------------------------------ tenant
@@ -263,9 +267,10 @@ public class SandboxService implements LifecycleTask {
                 detail.put("days", lifetime);
                 detail.put("expiresAt", expires.toString());
                 audit.record("TENANT_SANDBOX_CREATED", r.tenantId(), detail);
-                return new Provisioned(sandbox, caps, expires);
+                return new Provisioned(sandbox, caps, expires, src);
             }));
             copyEntitlements(done.sandbox(), done.caps(), done.expires());
+            openOwnerSignIn(r, done);
             notifyReady(r.tenantId(), r.id());
         } catch (RuntimeException e) {
             boolean last = r.attempts() >= maxAttempts;
@@ -357,7 +362,46 @@ public class SandboxService implements LifecycleTask {
         return n;
     }
 
-    private record Provisioned(UUID sandbox, Capabilities caps, Instant expires) {
+    private record Provisioned(UUID sandbox, Capabilities caps, Instant expires, Source source) {
+    }
+
+    /**
+     * D-dev2-19: the source's owner, and only the owner, signs in to the sandbox with the same account: the sandbox
+     * gets its own Organization in the shared realm and the owner's identity becomes a member (BR-SAAS-044: one
+     * identity, several tenants; at sign-in the person picks the Organization). Nobody else's account is copied. A
+     * source in a DEDICATED realm has its owner there, not in the shared realm: no sign-in is opened (audited). Runs
+     * once, after the copy is READY; a failure is logged and audited, the copy stays (the operator may end it and the
+     * tenant request a new one).
+     */
+    private void openOwnerSignIn(SandboxRow r, Provisioned done) {
+        IdentityProvisioning idp = identity.getIfAvailable();
+        Source src = done.source();
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("sandboxId", r.id().toString());
+        detail.put("sandboxTenantId", done.sandbox().toString());
+        String outcome;
+        if (idp == null || src.ownerIdentityId() == null) {
+            outcome = "NO_OWNER";
+        } else if (src.identityRealm() != null) {
+            outcome = "DEDICATED_REALM";
+        } else {
+            try {
+                String slug = slug(src.slug(), done.sandbox());
+                String org = idp.createOrganization(null, done.sandbox(), slug, src.name() + " (sandbox)");
+                idp.addOrganizationMember(null, org, src.ownerIdentityId());
+                detail.put("organizationId", org);
+                outcome = "OPENED";
+            } catch (RuntimeException e) {
+                log.warn("Sandbox {} of tenant {}: the owner's sign-in could not be opened: {}", r.id(), r.tenantId(),
+                        e.getClass().getSimpleName());
+                outcome = "FAILED";
+            }
+        }
+        detail.put("outcome", outcome);
+        call(() -> platformTx.execute(st -> {
+            audit.record("TENANT_SANDBOX_SIGN_IN", r.tenantId(), detail);
+            return null;
+        }));
     }
 
     /** Runs {@code op} in the sandbox tenant's context, as the system (saas pool writes, audited in the sandbox). */

@@ -15,6 +15,7 @@ import vn.yourhrm.saas.internal.application.billing.OwnershipTransferService;
 import vn.yourhrm.saas.internal.application.billing.SelfService;
 import vn.yourhrm.saas.internal.application.identity.StepUp;
 import vn.yourhrm.saas.internal.infra.billing.OwnershipTransferStore.Transfer;
+import vn.yourhrm.shared.auth.api.BlockedDuringImpersonation;
 import vn.yourhrm.shared.auth.api.PublicEndpoint;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
@@ -46,6 +47,7 @@ class TenantOwnershipController {
                 .toList();
     }
 
+    @BlockedDuringImpersonation("OWNER_ONLY")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @RequiresPermission(value = SaasPermissions.OWNERSHIP_TRANSFER, tenantWide = true)
@@ -56,6 +58,7 @@ class TenantOwnershipController {
                 body == null ? null : body.toUserAccountId(), body == null ? null : body.reason(), evidence));
     }
 
+    @BlockedDuringImpersonation("OWNER_ONLY")
     @PostMapping("/{transferId}/cancel")
     @RequiresPermission(value = SaasPermissions.OWNERSHIP_TRANSFER, tenantWide = true)
     public Transfer cancel(@PathVariable UUID transferId) {
@@ -64,6 +67,7 @@ class TenantOwnershipController {
     }
 
     /** The named user accepts (step-up); only the addressee can, whatever their role. */
+    @BlockedDuringImpersonation("OWNER_ONLY")
     @PostMapping("/{transferId}/accept")
     @PublicEndpoint(reason = "Only the user the offer names may accept it (checked), after step-up authentication")
     public Transfer accept(@PathVariable UUID transferId) {

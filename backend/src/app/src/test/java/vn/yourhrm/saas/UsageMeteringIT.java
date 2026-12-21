@@ -34,6 +34,23 @@ class UsageMeteringIT extends BillingTestBase {
                 values (?, ?, ?, 'BILLABLE_PERSON', 'pay', ?, 37, 'SNAPSHOT_JOB')""",
                 tenant, month.atDay(1), month.atEndOfMonth(), le);
 
+        // the integration slice's counters (Dev4): 120 + 5 public API calls, 2 SMS and 1 ZNS handed to the provider;
+        // a queued, a suppressed and a failed SMS are not billed
+        String clientId = "yhk_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 24);
+        UUID apiClient = ADMIN.queryForObject("""
+                insert into saas.api_client (tenant_id, name, kind, client_id, secret_bidx, secret_last4, scopes)
+                values (?, 'ERP', 'API_KEY', ?, repeat('a', 64), 'aaaa', '{employees:read}') returning id""",
+                UUID.class, tenant, clientId);
+        ADMIN.update("insert into saas.api_usage (tenant_id, api_client_id, usage_date, requests, throttled)"
+                + " values (?, ?, ?, 125, 7), (?, ?, ? - 1, 999, 0)", tenant, apiClient, day, tenant, apiClient, day);
+        java.sql.Timestamp noon = java.sql.Timestamp.from(day.atTime(12, 0).atZone(java.time.ZoneId.of(
+                "Asia/Ho_Chi_Minh")).toInstant());
+        ADMIN.update("""
+                insert into saas.message (tenant_id, channel, status, suppressed_reason, sent_at) values
+                  (?, 'SMS', 'SENT', null, ?), (?, 'SMS', 'DELIVERED', null, ?), (?, 'ZALO_ZNS', 'DELIVERED', null, ?),
+                  (?, 'SMS', 'FAILED', null, ?), (?, 'SMS', 'SUPPRESSED', 'NO_PHONE', null)""",
+                tenant, noon, tenant, noon, tenant, noon, tenant, noon, tenant);
+
         String run = mvc.perform(MockMvcRequestBuilders.post("/api/v1/platform/billing/usage/metering-runs")
                         .with(asOperator(sales, PLATFORM_OPS)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"day\":\"" + day + "\"}"))
@@ -43,6 +60,10 @@ class UsageMeteringIT extends BillingTestBase {
         assertThat(ADMIN.queryForList("""
                 select metric_code from saas.usage_record where tenant_id = ? and measured_on = ? and source = 'SNAPSHOT_JOB'
                  order by 1""", String.class, tenant, day)).contains("ACTIVE_ACCOUNTS", "EMAIL_SENT", "STORAGE_GB");
+        assertThat(ADMIN.queryForList("""
+                select metric_code || '=' || quantity::int from saas.usage_record where tenant_id = ? and measured_on = ?
+                   and metric_code in ('API_CALL', 'SMS_SENT', 'ZNS_SENT') order by 1""", String.class, tenant, day))
+                .containsExactly("API_CALL=125", "SMS_SENT=2", "ZNS_SENT=1");
         assertThat(ADMIN.queryForObject("""
                 select quantity::int from saas.usage_record where tenant_id = ? and measured_on = ? and metric_code = 'ACTIVE_ACCOUNTS'""",
                 Integer.class, tenant, day)).isGreaterThanOrEqualTo(0);

@@ -108,6 +108,25 @@ public class UsageStore {
                 .param("d", day).query(Long.class).single();
     }
 
+    /** API_CALL: the public API requests the tenant's clients made on {@code day} (429 answers not counted). */
+    public long apiCalls(LocalDate day) {
+        return db.jdbc().sql("select coalesce(sum(requests), 0) from saas.api_usage where usage_date = :d")
+                .param("d", day).query(Long.class).single();
+    }
+
+    /**
+     * SMS_SENT / ZNS_SENT: the messages of {@code channel} (SMS, ZALO_ZNS) handed to the provider on {@code day}
+     * (SENT or DELIVERED; queued, suppressed and failed ones are not billed).
+     */
+    public long messagesSent(String channel, LocalDate day) {
+        return db.jdbc().sql("""
+                        select count(*) from saas.message
+                         where channel = :c and status in ('SENT', 'DELIVERED')
+                           and sent_at >= (cast(:d as date)::timestamp at time zone 'Asia/Ho_Chi_Minh')
+                           and sent_at < ((cast(:d as date) + 1)::timestamp at time zone 'Asia/Ho_Chi_Minh')""")
+                .param("c", channel).param("d", day).query(Long.class).single();
+    }
+
     /** Tenants the metering job measures: TRIAL, ACTIVE, SUSPENDED (platform pool). */
     public List<UUID> liveTenants() {
         return platform.jdbc().sql("select id from saas.tenant where state in ('TRIAL', 'ACTIVE', 'SUSPENDED') order by id")

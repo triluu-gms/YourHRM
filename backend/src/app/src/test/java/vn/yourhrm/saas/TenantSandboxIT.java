@@ -43,6 +43,12 @@ class TenantSandboxIT extends IntegrationTest {
     @Autowired
     JsonMapper json;
 
+    @Autowired
+    vn.yourhrm.saas.internal.application.billing.BillingExclusions exclusions;
+
+    @Autowired
+    vn.yourhrm.saas.internal.infra.identity.InMemoryIdentityProvisioning idp;
+
     record World(UUID tenant, TestUser admin) {
     }
 
@@ -129,6 +135,26 @@ class TenantSandboxIT extends IntegrationTest {
         });
         assertThat(ADMIN.queryForObject("select count(*) from saas.subscription where tenant_id = ?", Long.class, sbx))
                 .isZero();
+        // D-dev2-19: the source's owner (and nobody else) signs in to the sandbox with the same account
+        String sbxOrg = idp.organizationOf(sbx).orElseThrow();
+        assertThat(idp.isMember(sbxOrg, w.admin().identityId())).isTrue();
+        assertThat(idp.isMember(sbxOrg, other.admin().identityId())).isFalse();
+        assertThat(ADMIN.queryForObject("select detail ->> 'outcome' from saas.platform_audit_event where tenant_id = ?"
+                + " and action = 'TENANT_SANDBOX_SIGN_IN'", String.class, w.tenant())).isEqualTo("OPENED");
+        // D-dev2-20: the real exclusion bean (SandboxBillingExclusions): a sandbox is never metered nor invoiced
+        assertThat(exclusions.excluded(sbx)).isTrue();
+        assertThat(exclusions.excluded(w.tenant())).isFalse();
+        UUID billingOps = Ids.newId();
+        mvc.perform(post("/api/v1/platform/billing/usage/metering-runs")
+                        .with(asOperator(billingOps, PLATFORM_OPS)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk());
+        assertThat(ADMIN.queryForObject("select count(*) from saas.usage_record where tenant_id = ?", Long.class, sbx))
+                .isZero();
+        mvc.perform(post("/api/v1/platform/billing/tenants/{t}/invoices", sbx)
+                        .with(asOperator(billingOps, COMMERCIAL_ADMIN)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("billing-excluded"));
 
         // the module data is copied with the same ids, personal data masked, no ciphertext
         assertThat(count("hr.person", sbx)).isEqualTo(count("hr.person", w.tenant())).isEqualTo(2);

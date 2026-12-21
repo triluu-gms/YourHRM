@@ -29,6 +29,7 @@ import vn.yourhrm.saas.internal.application.billing.UsageMeteringService;
 import vn.yourhrm.saas.internal.application.billing.UsageMeteringService.UsageSummary;
 import vn.yourhrm.saas.internal.infra.billing.InvoiceStore.InvoiceRow;
 import vn.yourhrm.shared.auth.api.AllowedWhileSuspended;
+import vn.yourhrm.shared.auth.api.BlockedDuringImpersonation;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 
@@ -78,6 +79,7 @@ class TenantBillingController {
     }
 
     /** BR-SAAS-016: pays the invoice's balance online; the answer carries the gateway's checkout URL. */
+    @BlockedDuringImpersonation("OWNER_ONLY")
     @PostMapping("/invoices/{invoiceId}/payments")
     @RequiresPermission(value = SaasPermissions.BILLING_UPDATE, tenantWide = true)
     @AllowedWhileSuspended(reason = "A tenant suspended for non-payment must be able to pay to be reactivated")
@@ -130,6 +132,7 @@ class TenantBillingController {
     }
 
     /** The Tenant Owner removes the sample data of the trial (D-dev1-16). */
+    @BlockedDuringImpersonation("OWNER_ONLY")
     @org.springframework.web.bind.annotation.DeleteMapping("/trial/sample-data")
     @RequiresPermission(value = SaasPermissions.BILLING_UPDATE, tenantWide = true)
     public TrialTenant removeSampleData() {
@@ -137,6 +140,7 @@ class TenantBillingController {
         return SelfService.call("sample-data", () -> samples.remove(t));
     }
 
+    @BlockedDuringImpersonation("OWNER_ONLY")
     @PostMapping("/plan-change")
     @RequiresPermission(value = SaasPermissions.BILLING_UPDATE, tenantWide = true)
     @AllowedWhileSuspended(reason = "An expired (read-only) trial converts to a paid plan to be reactivated")
@@ -148,6 +152,7 @@ class TenantBillingController {
         return SelfService.call("plan-change", () -> plans.apply(t, in, false, actor));
     }
 
+    @BlockedDuringImpersonation("OWNER_ONLY")
     @PostMapping("/promotions")
     @RequiresPermission(value = SaasPermissions.BILLING_UPDATE, tenantWide = true)
     public Redemption redeem(@RequestBody PromoBody body) {

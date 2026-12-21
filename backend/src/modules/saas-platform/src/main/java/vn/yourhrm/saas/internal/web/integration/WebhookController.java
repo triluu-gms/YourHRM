@@ -22,6 +22,7 @@ import vn.yourhrm.saas.internal.application.integration.WebhookService.NewSubscr
 import vn.yourhrm.saas.internal.domain.integration.WebhookEvents;
 import vn.yourhrm.saas.internal.infra.integration.WebhookStore.Delivery;
 import vn.yourhrm.saas.internal.infra.integration.WebhookStore.Subscription;
+import vn.yourhrm.shared.auth.api.BlockedDuringImpersonation;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /** Tenant Admin screen of the webhooks (BR-SAAS-058): subscriptions, delivery log, dead-letter list, replay, test. */
@@ -53,6 +54,7 @@ class WebhookController {
         return webhooks.get(id, null);
     }
 
+    @BlockedDuringImpersonation("CREDENTIAL")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @RequiresPermission(SaasPermissions.WEBHOOK_UPDATE)
@@ -60,18 +62,21 @@ class WebhookController {
         return webhooks.create(body, null);
     }
 
+    @BlockedDuringImpersonation("CREDENTIAL")
     @PutMapping("/{id}")
     @RequiresPermission(SaasPermissions.WEBHOOK_UPDATE)
     public Subscription update(@PathVariable UUID id, @RequestBody Change body) {
         return webhooks.update(id, body, null);
     }
 
+    @BlockedDuringImpersonation("CREDENTIAL")
     @PostMapping("/{id}/rotate-secret")
     @RequiresPermission(SaasPermissions.WEBHOOK_UPDATE)
     public Issued rotate(@PathVariable UUID id) {
         return webhooks.rotateSecret(id, null);
     }
 
+    @BlockedDuringImpersonation("CREDENTIAL")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @RequiresPermission(SaasPermissions.WEBHOOK_UPDATE)
@@ -79,6 +84,7 @@ class WebhookController {
         webhooks.delete(id, null);
     }
 
+    @BlockedDuringImpersonation("CREDENTIAL")
     @PostMapping("/{id}/test")
     @RequiresPermission(SaasPermissions.WEBHOOK_UPDATE)
     public Delivery test(@PathVariable UUID id) {
@@ -99,6 +105,7 @@ class WebhookController {
         return webhooks.delivery(deliveryId);
     }
 
+    @BlockedDuringImpersonation("CREDENTIAL")
     @PostMapping("/deliveries/{deliveryId}/replay")
     @RequiresPermission(SaasPermissions.WEBHOOK_UPDATE)
     public Delivery replay(@PathVariable UUID deliveryId) {
