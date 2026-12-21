@@ -77,6 +77,7 @@ dependencies {
     implementation(project(":modules:people"))
     implementation(project(":modules:time-attendance"))
     implementation(project(":modules:payroll"))
+    implementation(project(":modules:recruitment"))
 
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-security")

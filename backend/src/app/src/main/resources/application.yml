@@ -102,6 +102,12 @@ yhrm:
       username: ${YHRM_DB_PAY_USER:yhrm_app_pay}
       password: ${YHRM_DB_PAY_PASSWORD:}
       maximum-pool-size: ${YHRM_DB_PAY_POOL_SIZE:10}
+  recruitment:
+    # Recruitment's own pool (ADR-0021): login role yhrm_app_rec, url defaults to spring.datasource.url.
+    datasource:
+      username: ${YHRM_DB_REC_USER:yhrm_app_rec}
+      password: ${YHRM_DB_REC_PASSWORD:}
+      maximum-pool-size: ${YHRM_DB_REC_POOL_SIZE:10}
   saas:
     # SaaS Platform's own pool (ADR-0021): login role yhrm_app_saas, url defaults to spring.datasource.url.
     datasource:

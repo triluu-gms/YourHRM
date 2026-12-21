@@ -69,6 +69,8 @@ public abstract class IntegrationTest {
         registry.add("yhrm.attendance.datasource.password", () -> PostgresTestDatabase.ATT_PASSWORD);
         registry.add("yhrm.payroll.datasource.username", () -> PostgresTestDatabase.PAY_ROLE);
         registry.add("yhrm.payroll.datasource.password", () -> PostgresTestDatabase.PAY_PASSWORD);
+        registry.add("yhrm.recruitment.datasource.username", () -> PostgresTestDatabase.REC_ROLE);
+        registry.add("yhrm.recruitment.datasource.password", () -> PostgresTestDatabase.REC_PASSWORD);
         registry.add("yhrm.saas.datasource.username", () -> PostgresTestDatabase.SAAS_ROLE);
         registry.add("yhrm.saas.datasource.password", () -> PostgresTestDatabase.SAAS_PASSWORD);
         registry.add("yhrm.saas.platform-datasource.username", () -> PostgresTestDatabase.PLATFORM_ROLE);
