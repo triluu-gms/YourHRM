@@ -75,6 +75,14 @@ public class PlanActualService {
         return planActual(planId, RecruitmentPermissions.PLAN_VIEW);
     }
 
+    /** R-01 for the APPROVED plan of the legal entity whose period covers {@code date}. */
+    @RecTransactional(readOnly = true)
+    public PlanActual approvedPlanActual(UUID legalEntityId, LocalDate date, String permission) {
+        UUID id = store.approvedCovering(legalEntityId, date).stream().findFirst().map(PlanRow::id)
+                .orElseThrow(() -> ApiException.notFound("Approved staffing plan", legalEntityId));
+        return planActual(id, permission);
+    }
+
     @RecTransactional(readOnly = true)
     public PlanActual planActual(UUID planId, String permission) {
         PlanRow p = store.plan(planId).orElseThrow(() -> ApiException.notFound("Staffing plan", planId));
