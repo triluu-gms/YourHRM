@@ -103,6 +103,17 @@ public final class CorePermissions {
     public static final String CONFIG_EXPORT = "core.config.export";
     public static final String CONFIG_IMPORT = "core.config.import";
     // end Dev3 core-p2
+    // Dev1 core-p2: positions (BR-CORE-022..024), reorg packages (BR-CORE-013..015), org chart (BR-CORE-016)
+    public static final String POSITION_VIEW = "core.position.view";
+    public static final String POSITION_CREATE = "core.position.create";
+    public static final String POSITION_UPDATE = "core.position.update";
+    public static final String REORG_VIEW = "core.reorg.view";
+    public static final String REORG_MANAGE = "core.reorg.manage";
+    /** BRD {@code CORE_REORG_BACKDATE}: a package effective before today (BR-CORE-015). */
+    public static final String REORG_BACKDATE = "core.reorg.backdate";
+    /** The interactive org chart with holders and vacancy flags (BR-CORE-016). */
+    public static final String ORG_CHART_VIEW = "core.org_chart.view";
+    // end Dev1 core-p2
 
     private CorePermissions() {
     }

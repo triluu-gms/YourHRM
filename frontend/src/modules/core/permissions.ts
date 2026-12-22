@@ -65,6 +65,16 @@ export const CorePermissions = {
   CUSTOM_FIELD_MANAGE: 'core.custom_field.manage',
   CONFIG_EXPORT: 'core.config.export',
   CONFIG_IMPORT: 'core.config.import',
+  // end Dev3 core-p2
+  // Dev1 core-p2: positions (BR-CORE-022..024), restructuring packages (013..015), org chart (016)
+  POSITION_VIEW: 'core.position.view',
+  POSITION_CREATE: 'core.position.create',
+  POSITION_UPDATE: 'core.position.update',
+  REORG_VIEW: 'core.reorg.view',
+  REORG_MANAGE: 'core.reorg.manage',
+  REORG_BACKDATE: 'core.reorg.backdate',
+  ORG_CHART_VIEW: 'core.org_chart.view',
+  // end Dev1 core-p2
 } as const;
 
 export type CorePermission = (typeof CorePermissions)[keyof typeof CorePermissions];

@@ -26,6 +26,10 @@ export const coreMenu: MenuEntry[] = [
       { key: 'locations', labelKey: 'nav.locations', path: '/core/locations', permissions: [P.LOCATION_VIEW] },
       { key: 'org-units', labelKey: 'nav.orgUnits', path: '/core/org-units', permissions: [P.ORG_UNIT_VIEW] },
       { key: 'org-unit-types', labelKey: 'nav.orgUnitTypes', path: '/core/org-unit-types', permissions: [P.ORG_UNIT_VIEW] },
+      // Dev1 core-p2
+      { key: 'org-chart', labelKey: 'nav.orgChart', path: '/core/org-chart', permissions: [P.ORG_CHART_VIEW] },
+      { key: 'positions', labelKey: 'nav.positions', path: '/core/positions', permissions: [P.POSITION_VIEW] },
+      { key: 'reorg-packages', labelKey: 'nav.reorgPackages', path: '/core/reorg-packages', permissions: [P.REORG_VIEW] },
     ],
   },
   {

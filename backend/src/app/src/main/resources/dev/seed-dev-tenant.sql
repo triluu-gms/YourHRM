@@ -147,6 +147,36 @@ ON CONFLICT (setting_key) DO UPDATE
        description_vi = excluded.description_vi, description_en = excluded.description_en, is_active = true;
 -- end Dev3 core-p2
 
+-- 1c. Dev1 core-p2: positions, position control, reorg packages, org chart (BR-CORE-013..016, 022..024).
+--     Mirror of the "Dev1 core-p2" block of CorePermissionCatalogue and of PositionCatalogues.
+INSERT INTO core.permission (permission_code, owner_module, function_code, action, name_vi, name_en,
+                             is_sensitive, is_privileged, requires_step_up, is_active) VALUES
+  ('core.position.view',          'core', 'core.position',        'VIEW',   'Xem vị trí và mức lấp đầy', 'View positions and occupancy', false, false, false, true),
+  ('core.position.create',        'core', 'core.position',        'CREATE', 'Tạo vị trí', 'Create positions', false, false, false, true),
+  ('core.position.update',        'core', 'core.position',        'UPDATE', 'Sửa / đóng băng / đóng vị trí', 'Change / freeze / close positions', false, false, false, true),
+  ('core.reorg.view',             'core', 'core.reorg',           'VIEW',   'Xem gói tái cơ cấu', 'View reorganisation packages', false, false, false, true),
+  ('core.reorg.manage',           'core', 'core.reorg',           'UPDATE', 'Lập và trình gói tái cơ cấu', 'Prepare and submit reorganisation packages', false, false, false, true),
+  ('core.reorg.backdate',         'core', 'core.reorg',           'UPDATE', 'Tái cơ cấu hồi tố', 'Retroactive reorganisation', false, true, false, true),
+  ('core.org_chart.view',         'core', 'core.org_chart',       'VIEW',   'Xem sơ đồ tổ chức', 'View the org chart', false, false, false, true)
+ON CONFLICT (permission_code) DO UPDATE
+   SET owner_module = excluded.owner_module, function_code = excluded.function_code, action = excluded.action,
+       name_vi = excluded.name_vi, name_en = excluded.name_en, is_sensitive = excluded.is_sensitive,
+       is_privileged = excluded.is_privileged, requires_step_up = excluded.requires_step_up, is_active = true;
+INSERT INTO core.setting_definition (setting_key, owner_module, value_type, json_schema, default_value, allowed_levels,
+                                     is_effective_dated, is_sensitive, description_vi, description_en) VALUES
+  ('core.position_control', 'core', 'ENUM', '{"enum":["OFF","SOFT","STRICT"]}', '"OFF"', ARRAY['LEGAL_ENTITY','TENANT'],
+   false, false, 'Kiểm soát vị trí khi phân công (OFF: chỉ chức danh, SOFT: cảnh báo, STRICT: cần vị trí trống)',
+   'Position control on assignment (OFF: job titles only, SOFT: warn, STRICT: a vacant position is required)'),
+  ('core.org_change_mode', 'core', 'ENUM', '{"enum":["DIRECT","PACKAGE","PACKAGE_EXCEPT_RENAME"]}', '"DIRECT"',
+   ARRAY['TENANT'], false, false,
+   'Cách thay đổi cơ cấu tổ chức (DIRECT: sửa trực tiếp, PACKAGE: qua gói tái cơ cấu, PACKAGE_EXCEPT_RENAME: gói trừ đổi tên)',
+   'How the org structure changes (DIRECT edits, PACKAGE only, PACKAGE except simple renames)')
+ON CONFLICT (setting_key) DO UPDATE
+   SET owner_module = excluded.owner_module, value_type = excluded.value_type, json_schema = excluded.json_schema,
+       default_value = excluded.default_value, allowed_levels = excluded.allowed_levels,
+       is_effective_dated = excluded.is_effective_dated, is_sensitive = excluded.is_sensitive,
+       description_vi = excluded.description_vi, description_en = excluded.description_en, is_active = true;
+
 -- 2. Tenant (control-plane row; replicated read-only into pool clusters in real environments)
 INSERT INTO saas.tenant (id, slug, name, state, default_locale, time_zone, activated_at)
 VALUES ('01900000-0000-7000-8000-000000000001', 'dev', 'YourHRM Dev Tenant', 'ACTIVE', 'vi-VN',

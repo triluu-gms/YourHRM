@@ -90,7 +90,17 @@ public class CorePermissionCatalogue implements PermissionCatalogue {
                 PermissionDefinition.of(CorePermissions.CUSTOM_FIELD_VIEW, VIEW, "Xem định nghĩa trường tùy chỉnh", "View custom field definitions"),
                 PermissionDefinition.of(CorePermissions.CUSTOM_FIELD_MANAGE, UPDATE, "Quản lý trường tùy chỉnh", "Manage custom fields"),
                 PermissionDefinition.of(CorePermissions.CONFIG_EXPORT, EXPORT, "Xuất cấu hình tenant", "Export tenant configuration"),
-                PermissionDefinition.of(CorePermissions.CONFIG_IMPORT, IMPORT, "Nhập cấu hình tenant từ môi trường khác", "Import tenant configuration from another environment").asPrivileged());
+                PermissionDefinition.of(CorePermissions.CONFIG_IMPORT, IMPORT, "Nhập cấu hình tenant từ môi trường khác", "Import tenant configuration from another environment").asPrivileged(),
                 // end Dev3 core-p2
+                // Dev1 core-p2
+                PermissionDefinition.of(CorePermissions.POSITION_VIEW, VIEW, "Xem vị trí và mức lấp đầy", "View positions and occupancy"),
+                PermissionDefinition.of(CorePermissions.POSITION_CREATE, CREATE, "Tạo vị trí", "Create positions"),
+                PermissionDefinition.of(CorePermissions.POSITION_UPDATE, UPDATE, "Sửa / đóng băng / đóng vị trí", "Change / freeze / close positions"),
+                PermissionDefinition.of(CorePermissions.REORG_VIEW, VIEW, "Xem gói tái cơ cấu", "View reorganisation packages"),
+                PermissionDefinition.of(CorePermissions.REORG_MANAGE, UPDATE, "Lập và trình gói tái cơ cấu", "Prepare and submit reorganisation packages"),
+                PermissionDefinition.of(CorePermissions.REORG_BACKDATE, UPDATE, "Tái cơ cấu hồi tố", "Retroactive reorganisation").asPrivileged(),
+                PermissionDefinition.of(CorePermissions.ORG_CHART_VIEW, VIEW, "Xem sơ đồ tổ chức", "View the org chart")
+                // end Dev1 core-p2
+                );
     }
 }

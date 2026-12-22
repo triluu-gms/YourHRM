@@ -1,0 +1,298 @@
+package vn.yourhrm;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import java.math.BigDecimal;
+import java.sql.Date;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
+import tools.jackson.databind.json.JsonMapper;
+import vn.yourhrm.core.api.OrgUnitMembers.Member;
+import vn.yourhrm.core.api.PositionHolders.Holder;
+import vn.yourhrm.shared.common.bus.BusConsumer;
+import vn.yourhrm.shared.common.bus.BusEvent;
+import vn.yourhrm.shared.common.id.Ids;
+import vn.yourhrm.shared.common.tenancy.TenantContext;
+import vn.yourhrm.support.IntegrationTest;
+import vn.yourhrm.support.OrgPositionTestBeans;
+import vn.yourhrm.support.TestFixtures.OrgUnit;
+import vn.yourhrm.support.TestFixtures.TestUser;
+
+/**
+ * Restructuring packages (BR-CORE-013..015): draft, mapping, impact dry run, approval through core.REORG, atomic
+ * activation, People's mapping result, retro rights and the direct-edit guard.
+ */
+@Import(OrgPositionTestBeans.class)
+class ReorgPackageIT extends IntegrationTest {
+
+    static final LocalDate TODAY = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+    static final LocalDate START = LocalDate.of(2026, 1, 1);
+
+    @Autowired
+    List<BusConsumer> consumers;
+
+    @Autowired
+    JsonMapper json;
+
+    record World(UUID tenant, TestUser owner, UUID le, OrgUnit root, OrgUnit a, OrgUnit b, UUID jobTitle, UUID type) {
+    }
+
+    static World world(String name) {
+        UUID tenant = FIX.tenant(name);
+        TestUser owner = FIX.owner(tenant);
+        UUID le = FIX.legalEntity(tenant, "LE");
+        OrgUnit root = FIX.orgUnit(tenant, "ROOT", null, le, null, START, null);
+        OrgUnit a = FIX.orgUnit(tenant, "A", root, le, null, START, null);
+        OrgUnit b = FIX.orgUnit(tenant, "B", root, le, null, START, null);
+        UUID job = Ids.newId();
+        ADMIN.update("insert into core.job_title (tenant_id, id, code, name_vi) values (?, ?, 'STAFF', 'Nhân viên')",
+                tenant, job);
+        UUID type = ADMIN.queryForObject("select id from core.org_unit_type where tenant_id = ? and code = 'UNIT'",
+                UUID.class, tenant);
+        return new World(tenant, owner, le, root, a, b, job, type);
+    }
+
+    UUID position(World w, String code, UUID unit) throws Exception {
+        String body = mvc.perform(post("/api/v1/core/positions").with(as(w.owner()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"" + code + "\",\"validFrom\":\"" + START + "\",\"attributes\":{\"jobTitleId\":\""
+                                + w.jobTitle() + "\",\"orgUnitId\":\"" + unit + "\",\"fteBudget\":1,\"status\":\"ACTIVE\"}}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return UUID.fromString(JsonPath.read(body, "$.id"));
+    }
+
+    ResultActions createPackage(TestUser user, World w, String code, LocalDate eff) throws Exception {
+        return mvc.perform(post("/api/v1/core/reorg-packages").with(as(user)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"code\":\"" + code + "\",\"name\":\"Tái cơ cấu " + code + "\",\"effectiveDate\":\"" + eff
+                        + "\",\"legalEntityId\":\"" + w.le() + "\"}"));
+    }
+
+    UUID pkg(TestUser user, World w, String code, LocalDate eff) throws Exception {
+        String body = createPackage(user, w, code, eff).andExpect(status().isCreated()).andReturn().getResponse()
+                .getContentAsString();
+        return UUID.fromString(JsonPath.read(body, "$.id"));
+    }
+
+    ResultActions change(TestUser user, UUID pkg, String body) throws Exception {
+        return mvc.perform(post("/api/v1/core/reorg-packages/" + pkg + "/changes").with(as(user))
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    static int version(UUID pkg) {
+        return ADMIN.queryForObject("select version from core.reorg_package where id = ?", Integer.class, pkg);
+    }
+
+    static String pkgStatus(UUID pkg) {
+        return ADMIN.queryForObject("select status from core.reorg_package where id = ?", String.class, pkg);
+    }
+
+    ResultActions submit(TestUser user, UUID pkg, String retroReason) throws Exception {
+        return mvc.perform(post("/api/v1/core/reorg-packages/" + pkg + "/submit").with(as(user))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"retroReason\":" + (retroReason == null ? "null" : "\"" + retroReason + "\"")
+                        + ",\"version\":" + version(pkg) + "}"));
+
+    }
+
+    UUID pendingTask(TestUser user) throws Exception {
+        String body = mvc.perform(get("/api/v1/core/workflow/tasks").with(as(user)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        List<String> ids = JsonPath.read(body, "$[*].taskId");
+        assertThat(ids).hasSize(1);
+        return UUID.fromString(ids.getFirst());
+    }
+
+    /** A user who may plan and submit packages but is not a Tenant Owner (CORE-P2-01: needs the owner's approval). */
+    static TestUser planner(World w) {
+        UUID role = FIX.role(w.tenant(), "REORG_PLANNER", false, "core.reorg.view", "core.reorg.manage",
+                "core.org_unit.view", "core.position.view");
+        TestUser u = FIX.user(w.tenant(), "planner-" + w.tenant().toString().substring(24) + "@test.local");
+        FIX.assign(u, role, "TENANT", List.of(), true, START, null);
+        return u;
+    }
+
+    @Test
+    void aMergeIsAnalysedApprovedActivatedAndCompletedByPeople() throws Exception {
+        World w = world("reorg-merge");
+        UUID pa = position(w, "PA", w.a().id());
+        UUID pb = position(w, "PB", w.b().id());
+        UUID e1 = UUID.randomUUID();
+        OrgPositionTestBeans.MEMBERS.put(w.a().id(), List.of(new Member(e1, UUID.randomUUID(), "E1", "Nguyễn Văn A", pa)));
+        OrgPositionTestBeans.HOLDERS.put(pa, List.of(new Holder(e1, "E1", "Nguyễn Văn A", BigDecimal.ONE, "PRIMARY", null)));
+        try {
+            UUID p = pkg(w.owner(), w, "RO-2026-01", TODAY);
+            createPackage(w.owner(), w, "RO-2026-01", TODAY).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("reorg-code-taken"));
+
+            change(w.owner(), p, "{\"changeType\":\"MERGE\",\"orgUnitId\":\"" + w.a().id() + "\",\"targetOrgUnitId\":\""
+                    + w.b().id() + "\"}").andExpect(status().isOk()).andExpect(jsonPath("$.changes", hasSize(1)));
+            change(w.owner(), p, "{\"changeType\":\"DISSOLVE\",\"orgUnitId\":\"" + w.a().id() + "\"}")
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("unit-already-closing"));
+
+            // a new unit reserves its code until the change is removed
+            String withCreate = change(w.owner(), p, "{\"changeType\":\"CREATE\",\"newParentId\":\"" + w.root().id()
+                    + "\",\"attributes\":{\"code\":\"NEWU\",\"nameVi\":\"Đơn vị mới\",\"typeId\":\"" + w.type() + "\"}}")
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            assertThat(ADMIN.queryForObject("select count(*) from core.org_unit where tenant_id = ? and code = 'NEWU'",
+                    Integer.class, w.tenant())).isEqualTo(1);
+            String createId = JsonPath.read(withCreate, "$.changes[1].id");
+            mvc.perform(delete("/api/v1/core/reorg-packages/" + p + "/changes/" + createId).with(as(w.owner())))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.changes", hasSize(1)));
+            assertThat(ADMIN.queryForObject("select count(*) from core.org_unit where tenant_id = ? and code = 'NEWU'",
+                    Integer.class, w.tenant())).isZero();
+
+            // without mappings the employee of A blocks the package
+            mvc.perform(post("/api/v1/core/reorg-packages/" + p + "/impact").with(as(w.owner())))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.valid").value(false))
+                    .andExpect(jsonPath("$.affectedEmployees").value(1))
+                    .andExpect(jsonPath("$.issues[*].code", hasItem("unmapped-employee")));
+            submit(w.owner(), p, null).andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.code").value("reorg-not-valid"));
+
+            mvc.perform(get("/api/v1/core/reorg-packages/" + p + "/mapping-candidates").with(as(w.owner())))
+                    .andExpect(jsonPath("$[0].positions[0].code").value("PA"))
+                    .andExpect(jsonPath("$[0].employees[0].employeeNo").value("E1"));
+            mvc.perform(post("/api/v1/core/reorg-packages/" + p + "/mappings/auto").with(as(w.owner())))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.mappings", hasSize(2)));
+            mvc.perform(post("/api/v1/core/reorg-packages/" + p + "/impact").with(as(w.owner())))
+                    .andExpect(jsonPath("$.valid").value(true));
+            // the dry run changed nothing
+            assertThat(ADMIN.queryForObject("""
+                    select count(*) from core.org_unit_version where org_unit_id = ? and valid_to is null""",
+                    Integer.class, w.a().id())).isEqualTo(1);
+
+            // submitted by a planner (not a Tenant Owner): it waits for the Tenant Owner's approval
+            TestUser planner = planner(w);
+            submit(planner, p, null).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"))
+                    .andExpect(jsonPath("$.workflowInstanceId").isNotEmpty());
+            mvc.perform(post("/api/v1/core/workflow/tasks/" + pendingTask(w.owner()) + "/actions").with(as(w.owner()))
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"APPROVE\"}"))
+                    .andExpect(status().isNoContent());
+
+            // effective today: activated right after the approval; People still has to move the employee
+            assertThat(pkgStatus(p)).isEqualTo("ACTIVATING");
+            // A is closed from the effective date (a CLOSED version, like a direct close)
+            assertThat(ADMIN.queryForObject("""
+                    select status from core.org_unit_version where org_unit_id = ? and valid_from = ?""",
+                    String.class, w.a().id(), Date.valueOf(TODAY))).isEqualTo("CLOSED");
+            assertThat(ADMIN.queryForObject("""
+                    select org_unit_id from core.position_version where position_id = ? and valid_from = ?""",
+                    UUID.class, pa, Date.valueOf(TODAY))).isEqualTo(w.b().id());
+            assertThat(ADMIN.queryForObject("""
+                    select count(*) from core.outbox_event where tenant_id = ? and event_type = 'core.ReorgActivated'""",
+                    Integer.class, w.tenant())).isEqualTo(1);
+            mvc.perform(get("/api/v1/core/positions?orgUnitId=" + w.b().id()).with(as(w.owner())))
+                    .andExpect(jsonPath("$", hasSize(2)));
+
+            deliverMappingCompleted(w, p, 1);
+            assertThat(pkgStatus(p)).isEqualTo("ACTIVE");
+            mvc.perform(get("/api/v1/core/reorg-packages/" + p).with(as(w.owner())))
+                    .andExpect(jsonPath("$.movedCount").value(1))
+                    .andExpect(jsonPath("$.changes[0].status").value("APPLIED"));
+            assertThat(pb).isNotNull();
+        } finally {
+            OrgPositionTestBeans.MEMBERS.remove(w.a().id());
+            OrgPositionTestBeans.HOLDERS.remove(pa);
+        }
+    }
+
+    @Test
+    void aTenantOwnersRetroPackageNeedsAReasonAndIsSelfApproved() throws Exception {
+        World w = world("reorg-retro");
+        TestUser planner = planner(w);
+
+        UUID p = pkg(planner, w, "RO-RETRO", TODAY.minusDays(10));
+        change(planner, p, "{\"changeType\":\"RENAME\",\"orgUnitId\":\"" + w.b().id()
+                + "\",\"attributes\":{\"nameVi\":\"Phòng B mới\"}}").andExpect(status().isOk());
+        submit(planner, p, "Quyết định ký trễ").andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("reorg-backdate-forbidden"));
+        submit(w.owner(), p, null).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("retro-reason-required"));
+
+        // CORE-P2-01: the Tenant Owner's own package is approved at once (no approver needed) and, being due,
+        // activated right after the submit
+        submit(w.owner(), p, "Quyết định ký trễ").andExpect(status().isOk())
+                .andExpect(jsonPath("$.retro").value(true))
+                .andExpect(jsonPath("$.workflowInstanceId").isEmpty());
+        assertThat(pkgStatus(p)).isEqualTo("ACTIVE");
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from audit.audit_event where tenant_id = ? and action = 'REORG_SELF_APPROVE'""",
+                Integer.class, w.tenant())).isEqualTo(1);
+        assertThat(ADMIN.queryForObject("""
+                select name_vi from core.org_unit_version where org_unit_id = ? and valid_from = ?""",
+                String.class, w.b().id(), Date.valueOf(TODAY.minusDays(10)))).isEqualTo("Phòng B mới");
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from core.workflow_instance where tenant_id = ? and subject_id = ?""",
+                Integer.class, w.tenant(), p)).isZero();
+    }
+
+    @Test
+    void aPlannersPackageWaitsForTheTenantOwnerAndCanBeCancelled() throws Exception {
+        World w = world("reorg-pending");
+        TestUser planner = planner(w);
+        UUID p = pkg(planner, w, "RO-LATER", TODAY.plusMonths(1));
+        change(planner, p, "{\"changeType\":\"RENAME\",\"orgUnitId\":\"" + w.b().id()
+                + "\",\"attributes\":{\"nameVi\":\"Phòng B mới\"}}").andExpect(status().isOk());
+        submit(planner, p, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"));
+        assertThat(pendingTask(w.owner())).isNotNull();
+
+        // cancelling a pending package also cancels its approval
+        mvc.perform(post("/api/v1/core/reorg-packages/" + p + "/cancel").with(as(w.owner()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Đổi phương án\",\"version\":" + version(p) + "}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
+        assertThat(ADMIN.queryForObject("""
+                select i.status from core.workflow_instance i join core.reorg_package p on p.workflow_instance_id = i.id
+                 where p.id = ?""", String.class, p)).isEqualTo("CANCELLED");
+    }
+
+    @Test
+    void packageModeBlocksDirectOrgEdits() throws Exception {
+        World w = world("reorg-mode");
+        mvc.perform(put("/api/v1/core/settings/core.org_change_mode").with(as(w.owner()))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"level\":\"TENANT\",\"value\":\"PACKAGE\"}"))
+                .andExpect(status().isOk());
+        int v = ADMIN.queryForObject("select version from core.org_unit where id = ?", Integer.class, w.b().id());
+        mvc.perform(post("/api/v1/core/org-units/" + w.b().id() + "/close").with(as(w.owner()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"effectiveFrom\":\"" + TODAY.plusDays(1) + "\",\"version\":" + v + "}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("reorg-package-required"));
+    }
+
+    private void deliverMappingCompleted(World w, UUID pkg, int moved) throws Exception {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("packageId", pkg);
+        payload.put("moved", moved);
+        payload.put("failures", List.of());
+        BusEvent e = new BusEvent(Ids.newId(), "people.ReorgMappingCompleted", 1, "hr", w.tenant(), w.le(),
+                "reorg_package", pkg, Instant.now(), TODAY, null, false, false, json.writeValueAsString(payload));
+        BusConsumer consumer = consumers.stream().filter(c -> c.name().equals("core.ReorgMapping")).findFirst()
+                .orElseThrow();
+        TenantContext.callWith(new TenantContext(w.tenant(), null, "bus", "t", null), () -> {
+            consumer.handle(e);
+            return null;
+        });
+    }
+}

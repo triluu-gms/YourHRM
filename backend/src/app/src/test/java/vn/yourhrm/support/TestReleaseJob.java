@@ -41,7 +41,9 @@ public class TestReleaseJob {
         if (!perms.isEmpty()) {
             admin.execute(PermissionCatalogueRegistrar.renderUpsertSql(perms));
         }
-        processTypes.declared().values().stream().filter(d -> MODULES.contains(d.module()))
+        // Dev1 core-p2: Core's own process types are not mirrored by the dev seed either (core.REORG)
+        processTypes.declared().values().stream()
+                .filter(d -> MODULES.contains(d.module()) || "core".equals(d.module()))
                 .forEach(d -> admin.execute(processTypes.upsertSqlLiteral(d)));
         NamedParameterJdbcTemplate named = new NamedParameterJdbcTemplate(admin);
         settings.declared().stream().filter(d -> MODULES.contains(d.module()))

@@ -17,6 +17,7 @@ import { importsRoutes } from './areas/imports/routes';
 import { configurationRoutes } from './areas/configuration/routes';
 import { masterDataRoutes } from './areas/masterData/routes';
 import { auditRoutes } from './areas/audit/routes';
+import { positionsRoutes } from './areas/positions/routes';
 import './i18n';
 
 /** What the Core module plugs into the app: shell registry + routes under the admin shell. */
@@ -42,4 +43,5 @@ export const coreRoutes = [
   ...configurationRoutes,
   ...masterDataRoutes,
   ...auditRoutes,
+  ...positionsRoutes,
 ];
