@@ -92,6 +92,17 @@ public final class CorePermissions {
     /** Document retention (BR-CORE-104): legal hold on / off, retention anchors, the due list and the run log. */
     public static final String DOCUMENT_RETENTION_MANAGE = "core.document_retention.manage";
     // end Dev4 core-p2
+    // Dev3 core-p2: SoD (BR-CORE-037), template overrides (BR-CORE-071), tenant code lists (BR-CORE-083), custom fields
+    // (BR-CORE-086), configuration transfer (NFR-CORE-013). Time-bound grants (BR-CORE-036) reuse role_assignment.*.
+    public static final String SOD_RULE_VIEW = "core.sod_rule.view";
+    public static final String SOD_RULE_MANAGE = "core.sod_rule.manage";
+    public static final String NOTIFICATION_TEMPLATE_MANAGE = "core.notification_template.manage";
+    public static final String CODE_LIST_MANAGE = "core.code_list.manage";
+    public static final String CUSTOM_FIELD_VIEW = "core.custom_field.view";
+    public static final String CUSTOM_FIELD_MANAGE = "core.custom_field.manage";
+    public static final String CONFIG_EXPORT = "core.config.export";
+    public static final String CONFIG_IMPORT = "core.config.import";
+    // end Dev3 core-p2
 
     private CorePermissions() {
     }

@@ -3,6 +3,8 @@ package vn.yourhrm.core.internal.application;
 import static vn.yourhrm.shared.auth.api.PermissionAction.ADMIN;
 import static vn.yourhrm.shared.auth.api.PermissionAction.CREATE;
 import static vn.yourhrm.shared.auth.api.PermissionAction.DELETE;
+import static vn.yourhrm.shared.auth.api.PermissionAction.EXPORT;
+import static vn.yourhrm.shared.auth.api.PermissionAction.IMPORT;
 import static vn.yourhrm.shared.auth.api.PermissionAction.UPDATE;
 import static vn.yourhrm.shared.auth.api.PermissionAction.VIEW;
 
@@ -78,7 +80,17 @@ public class CorePermissionCatalogue implements PermissionCatalogue {
                 PermissionDefinition.of(CorePermissions.MASTER_DATA_RELEASE_VIEW, VIEW, "Xem thông báo cập nhật danh mục", "View master data release notices"),
                 PermissionDefinition.of(CorePermissions.EXCHANGE_RATE_VIEW, VIEW, "Xem bảng tỷ giá", "View exchange rates"),
                 PermissionDefinition.of(CorePermissions.EXCHANGE_RATE_UPDATE, UPDATE, "Quản lý tỷ giá của doanh nghiệp", "Manage the tenant's exchange rates"),
-                PermissionDefinition.of(CorePermissions.DOCUMENT_RETENTION_MANAGE, ADMIN, "Quản lý lưu trữ tài liệu và giữ theo yêu cầu pháp lý", "Manage document retention and legal hold").asPrivileged());
+                PermissionDefinition.of(CorePermissions.DOCUMENT_RETENTION_MANAGE, ADMIN, "Quản lý lưu trữ tài liệu và giữ theo yêu cầu pháp lý", "Manage document retention and legal hold").asPrivileged(),
                 // end Dev4 core-p2
+                // Dev3 core-p2
+                PermissionDefinition.of(CorePermissions.SOD_RULE_VIEW, VIEW, "Xem quy tắc phân tách nhiệm vụ và xung đột", "View segregation-of-duties rules and conflicts"),
+                PermissionDefinition.of(CorePermissions.SOD_RULE_MANAGE, UPDATE, "Quản lý quy tắc phân tách nhiệm vụ", "Manage segregation-of-duties rules").asPrivileged(),
+                PermissionDefinition.of(CorePermissions.NOTIFICATION_TEMPLATE_MANAGE, UPDATE, "Ghi đè mẫu thông báo của tenant", "Override notification templates for the tenant"),
+                PermissionDefinition.of(CorePermissions.CODE_LIST_MANAGE, UPDATE, "Quản lý danh mục mã của tenant", "Manage the tenant's code lists"),
+                PermissionDefinition.of(CorePermissions.CUSTOM_FIELD_VIEW, VIEW, "Xem định nghĩa trường tùy chỉnh", "View custom field definitions"),
+                PermissionDefinition.of(CorePermissions.CUSTOM_FIELD_MANAGE, UPDATE, "Quản lý trường tùy chỉnh", "Manage custom fields"),
+                PermissionDefinition.of(CorePermissions.CONFIG_EXPORT, EXPORT, "Xuất cấu hình tenant", "Export tenant configuration"),
+                PermissionDefinition.of(CorePermissions.CONFIG_IMPORT, IMPORT, "Nhập cấu hình tenant từ môi trường khác", "Import tenant configuration from another environment").asPrivileged());
+                // end Dev3 core-p2
     }
 }

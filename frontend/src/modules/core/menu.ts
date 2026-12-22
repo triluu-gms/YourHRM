@@ -12,6 +12,7 @@ export const coreMenu: MenuEntry[] = [
       { key: 'my-tasks', labelKey: 'nav.myTasks', path: '/core/workflow/tasks' },
       { key: 'my-requests', labelKey: 'nav.myRequests', path: '/core/workflow/requests' },
       { key: 'notification-inbox', labelKey: 'nav.notificationInbox', path: '/core/notifications' },
+      { key: 'notification-preferences', labelKey: 'nav.notificationPreferences', path: '/core/me/notification-preferences' }, // Dev3 core-p2
     ],
   },
   {
@@ -49,6 +50,9 @@ export const coreMenu: MenuEntry[] = [
       { key: 'roles', labelKey: 'nav.roles', path: '/core/roles', permissions: [P.ROLE_VIEW] },
       { key: 'permissions', labelKey: 'nav.permissions', path: '/core/permissions', permissions: [P.PERMISSION_VIEW] },
       { key: 'support-sessions', labelKey: 'nav.supportSessions', path: '/core/support-sessions', permissions: [P.SUPPORT_SESSION_VIEW] },
+      // Dev3 core-p2
+      { key: 'grant-requests', labelKey: 'nav.grantRequests', path: '/core/access/grant-requests', permissions: [P.ROLE_ASSIGNMENT_VIEW] },
+      { key: 'sod-rules', labelKey: 'nav.sodRules', path: '/core/sod-rules', permissions: [P.SOD_RULE_VIEW] },
     ],
   },
   {
@@ -67,6 +71,8 @@ export const coreMenu: MenuEntry[] = [
     children: [
       { key: 'notification-deliveries', labelKey: 'nav.notificationDeliveries', path: '/core/notification-deliveries', permissions: [P.NOTIFICATION_ADMIN] },
       { key: 'notification-templates', labelKey: 'nav.notificationTemplates', path: '/core/notification-templates', permissions: [P.NOTIFICATION_TEMPLATE_VIEW] },
+      // Dev3 core-p2
+      { key: 'notification-template-overrides', labelKey: 'nav.notificationTemplateOverrides', path: '/core/notification-template-overrides', permissions: [P.NOTIFICATION_TEMPLATE_VIEW] },
     ],
   },
   {
@@ -90,6 +96,10 @@ export const coreMenu: MenuEntry[] = [
       { key: 'master-data', labelKey: 'nav.masterData', path: '/core/master-data' },
       { key: 'master-data-releases', labelKey: 'nav.masterDataReleases', path: '/core/master-data/releases', permissions: [P.MASTER_DATA_RELEASE_VIEW] },
       { key: 'exchange-rates', labelKey: 'nav.exchangeRates', path: '/core/master-data/exchange-rates', permissions: [P.EXCHANGE_RATE_VIEW] },
+      // Dev3 core-p2
+      { key: 'code-lists', labelKey: 'nav.codeLists', path: '/core/code-lists', permissions: [P.CODE_LIST_MANAGE] },
+      { key: 'custom-fields', labelKey: 'nav.customFields', path: '/core/custom-fields', permissions: [P.CUSTOM_FIELD_VIEW] },
+      { key: 'config-transfer', labelKey: 'nav.configTransfer', path: '/core/config-transfer', permissions: [P.CONFIG_EXPORT] },
     ],
   },
   {

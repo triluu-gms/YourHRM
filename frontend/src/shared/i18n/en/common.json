@@ -60,7 +60,14 @@
       "empty": "No matching page",
       "hint": "↑ ↓ to move · Enter to open · Esc to close"
     },
-    "workspaces": "Workspaces"
+    "workspaces": "Workspaces",
+    "grantRequests": "Privileged role requests",
+    "sodRules": "Segregation of duties",
+    "notificationTemplateOverrides": "Template overrides",
+    "notificationPreferences": "Notification preferences",
+    "codeLists": "Company code lists",
+    "customFields": "Custom fields",
+    "configTransfer": "Configuration transfer"
   },
   "action": {
     "create": "Create",

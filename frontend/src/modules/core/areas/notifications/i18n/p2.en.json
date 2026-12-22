@@ -1,0 +1,77 @@
+{
+  "overrides": {
+    "title": "Notification template overrides",
+    "subtitle": "The company's own texts instead of the vendor templates, per event, channel and language",
+    "search": "Search by event code",
+    "field": {
+      "event": "Event",
+      "channel": "Channel",
+      "locale": "Language",
+      "text": "Text in use",
+      "source": "Source",
+      "subject": "E-mail subject",
+      "title": "Title",
+      "body": "Body"
+    },
+    "tenant": "Company (v{version})",
+    "vendor": "Vendor default",
+    "missing": "None",
+    "edit": "Edit",
+    "revert": "Revert",
+    "revertConfirm": "Drop the company text and use the vendor template again?",
+    "reverted": "Vendor template restored",
+    "saved": "Override saved",
+    "bodyRequired": "Enter the body",
+    "placeholders": "Placeholders",
+    "preview": "Preview",
+    "previewFailed": "Preview failed: check the placeholders and format",
+    "unknownPlaceholders": "Placeholders the event does not provide: {names}"
+  },
+  "preferences": {
+    "title": "Notification preferences",
+    "subtitle": "Channels per kind of notification, quiet hours and the digest",
+    "categories": "Kinds of notification",
+    "delivery": "When to send",
+    "field": {
+      "category": "Kind",
+      "channels": "Channels",
+      "digest": "In the digest",
+      "quietFrom": "Quiet from",
+      "quietTo": "to",
+      "digestTime": "Digest time",
+      "fallbackChannel": "Fallback channel"
+    },
+    "category": {
+      "SECURITY": "Security",
+      "WORKFLOW": "Approvals",
+      "PAYSLIP": "Payslips",
+      "REMINDER": "Reminders",
+      "SYSTEM": "System",
+      "ANNOUNCEMENT": "Announcements"
+    },
+    "mandatory": "Mandatory",
+    "channelsOf": "Channels for {category}",
+    "digestOf": "Put {category} in the digest",
+    "problem": {
+      "mandatory": "Mandatory: keep at least one channel",
+      "digest": "Mandatory: always sent at once"
+    },
+    "quietHint": "During quiet hours non-mandatory e-mails are held until the end; in-app notifications still show at once. When an e-mail cannot be delivered the fallback channel is used (default: in-app).",
+    "save": "Save preferences",
+    "saved": "Notification preferences saved"
+  },
+  "deliveriesP2": {
+    "fallback": "Fallback",
+    "scheduled": "Scheduled {at}",
+    "digest": "Digest"
+  },
+  "errors": {
+    "invalid-template": "Invalid template: use only the event's placeholders.",
+    "unknown-category": "Unknown kind of notification.",
+    "channel-not-available": "This channel is not available for that kind of notification.",
+    "mandatory-category": "A mandatory kind of notification needs at least one channel.",
+    "digest-not-allowed": "Mandatory notifications are never put in the digest.",
+    "invalid-quiet-hours": "Quiet hours need a start and a different end.",
+    "invalid-channel": "Unknown channel."
+  }
+}

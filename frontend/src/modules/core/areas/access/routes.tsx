@@ -9,6 +9,8 @@ import { RoleDetailPage } from './RoleDetailPage';
 import { PermissionsPage } from './PermissionsPage';
 import { SupportSessionsPage } from './SupportSessionsPage';
 import { UserProvisioningPage } from './UserProvisioningPage';
+import { GrantRequestsPage } from './GrantRequestsPage';
+import { SodRulesPage } from './SodRulesPage';
 
 /** Users & access area (US-CORE-030..035, 042). Paths are linked from `menu.ts`; the backend stays authoritative. */
 export const usersRoute = createRoute({
@@ -59,6 +61,20 @@ export const userProvisioningRoute = createRoute({
   component: UserProvisioningPage,
 });
 
+// Dev3 core-p2: privileged grant requests (linked from the approval notifications) and SoD rules.
+export const grantRequestsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/core/access/grant-requests',
+  beforeLoad: requirePermission(P.ROLE_ASSIGNMENT_VIEW),
+  component: GrantRequestsPage,
+});
+export const sodRulesRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/core/sod-rules',
+  beforeLoad: requirePermission(P.SOD_RULE_VIEW),
+  component: SodRulesPage,
+});
+
 export const accessRoutes = [
   usersRoute,
   userProvisioningRoute,
@@ -67,4 +83,6 @@ export const accessRoutes = [
   roleDetailRoute,
   permissionsRoute,
   supportSessionsRoute,
+  grantRequestsRoute,
+  sodRulesRoute,
 ];

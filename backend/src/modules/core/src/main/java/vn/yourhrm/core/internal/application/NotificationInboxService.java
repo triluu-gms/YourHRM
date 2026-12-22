@@ -42,9 +42,15 @@ public class NotificationInboxService {
     public record Inbox(List<InboxItem> items, long unread, int page, int size) {
     }
 
+    /**
+     * One delivery with its tracking (BR-CORE-073): sent / delivered / read (the inbox item's read time) / failed,
+     * when it is scheduled for, whether it went in a digest and which failed delivery it falls back from.
+     */
     public record DeliveryItem(UUID deliveryId, UUID notificationId, String eventCode, UUID recipientUserId,
             String channel, String destinationMasked, String status, int attempts, String lastError,
-            boolean hasAttachment, Instant createdAt, Instant sentAt, Instant deliveredAt, Instant failedAt) {
+            boolean hasAttachment, Instant createdAt, Instant sentAt, Instant deliveredAt, Instant failedAt,
+            Instant readAt, Instant scheduledFor, Instant dispatchedAt, boolean digest, UUID fallbackOfDeliveryId,
+            Instant openedAt) {
     }
 
     public record TemplateItem(String eventCode, String category, boolean mandatory, String channel, String locale,
@@ -65,6 +71,7 @@ public class NotificationInboxService {
                         select id, created_at, event_code, category, title, body, deep_link, read_at
                           from core.notification
                          where tenant_id = :t and recipient_user_id = :u and archived_at is null
+                           and (scheduled_at is null or scheduled_at <= now())
                            and (read_at is null or (not :unread and read_at > now() - make_interval(days => :keep)))
                          order by created_at desc limit :limit offset :offset""")
                 .param("t", tenant).param("u", user).param("unread", unreadOnly).param("keep", READ_RETENTION_DAYS)
@@ -79,7 +86,8 @@ public class NotificationInboxService {
     public long unreadCount() {
         return jdbc.sql("""
                         select count(*) from core.notification
-                         where tenant_id = :t and recipient_user_id = :u and read_at is null and archived_at is null""")
+                         where tenant_id = :t and recipient_user_id = :u and read_at is null and archived_at is null
+                           and (scheduled_at is null or scheduled_at <= now())""")
                 .param("t", tenant()).param("u", user()).query(Long.class).single();
     }
 
@@ -106,22 +114,33 @@ public class NotificationInboxService {
 
     @Transactional(readOnly = true)
     public List<DeliveryItem> deliveries(String status, String channel, int page, int size) {
+        return deliveries(status, channel, null, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public List<DeliveryItem> deliveries(String status, String channel, UUID notificationId, UUID recipientUserId,
+            int page, int size) {
         return jdbc.sql("""
                         select d.id, d.notification_id, n.event_code, n.recipient_user_id, d.channel, d.destination_masked,
                                d.status, d.attempts, d.last_error, d.has_attachment, d.created_at, d.sent_at,
-                               d.delivered_at, d.failed_at
+                               d.delivered_at, d.failed_at, n.read_at, d.scheduled_for, d.dispatched_at, d.digest,
+                               d.fallback_of_delivery_id, d.opened_at
                           from core.notification_delivery d
                           join core.notification n on n.tenant_id = d.tenant_id and n.id = d.notification_id
                                                   and n.created_at = d.notification_created_at
                          where d.tenant_id = :t and (cast(:s as text) is null or d.status = :s)
                            and (cast(:c as text) is null or d.channel = :c)
+                           and (cast(:n as uuid) is null or d.notification_id = :n)
+                           and (cast(:r as uuid) is null or n.recipient_user_id = :r)
                          order by d.created_at desc limit :limit offset :offset""")
-                .param("t", tenant()).param("s", status).param("c", channel).param("limit", size)
+                .param("t", tenant()).param("s", status).param("c", channel).param("n", notificationId)
+                .param("r", recipientUserId).param("limit", size)
                 .param("offset", (long) page * size)
                 .query((rs, n) -> new DeliveryItem(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
                         rs.getString(3), rs.getObject(4, UUID.class), rs.getString(5), rs.getString(6), rs.getString(7),
                         rs.getInt(8), rs.getString(9), rs.getBoolean(10), instant(rs, 11), instant(rs, 12),
-                        instant(rs, 13), instant(rs, 14)))
+                        instant(rs, 13), instant(rs, 14), instant(rs, 15), instant(rs, 16), instant(rs, 17),
+                        rs.getBoolean(18), rs.getObject(19, UUID.class), instant(rs, 20)))
                 .list();
     }
 

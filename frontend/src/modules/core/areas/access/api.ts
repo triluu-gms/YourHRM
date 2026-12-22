@@ -1,3 +1,4 @@
+import type { GrantRequestView, SodConflict } from './p2Api';
 import { http, type ISODate, type ISOInstant, type Page, type UUID } from '@/shared/api';
 
 // ------------------------------------------------------------------------------------------------ users
@@ -100,6 +101,9 @@ export interface AssignmentView {
   activeToday: boolean;
   grantedBy?: UUID | null;
   createdAt?: ISOInstant | null;
+  /** Dev3 core-p2: the approved request behind a time-bound grant, and WARN-level SoD conflicts of the grant. */
+  grantRequestId?: UUID | null;
+  sodWarnings?: SodConflict[] | null;
 }
 
 /** `RoleAssignmentController.GrantRequest`; `validTo` is exclusive, null = open-ended. */
@@ -110,12 +114,14 @@ export interface GrantRequest {
   includeSubtree?: boolean;
   validFrom?: ISODate | null;
   validTo?: ISODate | null;
+  /** Dev3 core-p2: required for a privileged role, which is then sent for approval (202). */
+  reason?: string | null;
 }
 
 export const roleAssignmentsApi = {
   list: (userId: UUID, includeHistory = false) =>
     http.get<AssignmentView[]>(`/core/users/${userId}/role-assignments`, { params: { includeHistory } }),
-  grant: (userId: UUID, body: GrantRequest) => http.post<AssignmentView>(`/core/users/${userId}/role-assignments`, body),
+  grant: (userId: UUID, body: GrantRequest) => http.post<AssignmentView | GrantRequestView>(`/core/users/${userId}/role-assignments`, body),
   revoke: (userId: UUID, assignmentId: UUID) => http.delete(`/core/users/${userId}/role-assignments/${assignmentId}`),
 };
 
