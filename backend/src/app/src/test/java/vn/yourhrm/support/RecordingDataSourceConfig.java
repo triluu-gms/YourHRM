@@ -69,6 +69,11 @@ public class RecordingDataSourceConfig {
     }
 
     @Bean
+    TestESignatureProvider esignatureProvider() {
+        return new TestESignatureProvider();
+    }
+
+    @Bean
     TestDataKeys dataKeys() {
         return new TestDataKeys();
     }
