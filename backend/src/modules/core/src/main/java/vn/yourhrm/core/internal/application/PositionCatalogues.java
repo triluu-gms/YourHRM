@@ -82,7 +82,7 @@ public class PositionCatalogues implements SettingCatalogue, ProcessTypeCatalogu
                 false, false,
                 List.of(new StepTemplate("leadership", "Ban lãnh đạo (chủ sở hữu tenant)", "Company leadership",
                         ApproverResolver.of(ApproverResolver.Type.ROLE_IN_SCOPE, "roleCode", REORG_APPROVER_ROLE),
-                        true))));
+                        true))).withSelfApproval());
     }
 
     @Override

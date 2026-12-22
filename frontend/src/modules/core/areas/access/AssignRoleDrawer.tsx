@@ -81,7 +81,7 @@ export function AssignRoleDrawer({ userId, open, onClose }: { userId: UUID; open
         reason: values.reason?.trim() || null,
       });
       if (isGrantRequest(result)) {
-        // CORE-P2-01: a Tenant Owner's own request comes back already APPROVED (self-approved)
+        // CORE-P2-01/02: a Tenant Owner's own request is self-approved in the workflow engine and comes back APPROVED
         fb.done(tp(result.status === 'APPROVED' ? 'assignP2.selfApproved' : 'assignP2.submitted'));
       } else if (result.sodWarnings?.length) {
         fb.done(tp('assignP2.sodWarning', { rules: result.sodWarnings.map((w) => w.ruleCode).join(', ') }));

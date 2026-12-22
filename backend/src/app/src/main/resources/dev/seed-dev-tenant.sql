@@ -125,15 +125,23 @@ ON CONFLICT (permission_code) DO UPDATE
    SET owner_module = excluded.owner_module, function_code = excluded.function_code, action = excluded.action,
        name_vi = excluded.name_vi, name_en = excluded.name_en, is_sensitive = excluded.is_sensitive,
        is_privileged = excluded.is_privileged, requires_step_up = excluded.requires_step_up, is_active = true;
+-- core.ROLE_GRANT and core.REORG (Dev1 PositionCatalogues) allow Tenant Owner self-approval in the engine
+-- (CORE-P2-01/02): an owner requester approves the TENANT_OWNER step at once (SELF_APPROVE in the trail).
 INSERT INTO core.process_type (process_type_code, owner_module, name_vi, name_en, summary_schema, condition_fields,
-                               allowed_actions, allows_auto_approve, requires_step_up) VALUES
+                               allowed_actions, allows_auto_approve, requires_step_up, allows_self_approval) VALUES
   ('core.ROLE_GRANT', 'core', 'Cấp vai trò đặc quyền', 'Privileged role grant', '{"type":"object"}'::jsonb,
-   '["roleCode","scopeType"]'::jsonb, ARRAY['APPROVE','COMMENT','REJECT','REQUEST_INFO','RETURN','WITHDRAW'], false, false)
+   '["roleCode","scopeType"]'::jsonb, ARRAY['APPROVE','COMMENT','REJECT','REQUEST_INFO','RETURN','WITHDRAW'], false, false,
+   true),
+  ('core.REORG', 'core', 'Tái cơ cấu tổ chức', 'Reorganisation',
+   '{"type":"object","properties":{"code":{"type":"string"},"name":{"type":"string"},"effectiveDate":{"type":"string"},"retro":{"type":"boolean"},"changeCount":{"type":"integer"},"affectedUnits":{"type":"integer"},"affectedEmployees":{"type":"integer"},"affectedPositions":{"type":"integer"},"openRequisitions":{"type":"integer"}}}'::jsonb,
+   '["legalEntityId","retro","changeCount","affectedEmployees","hasDissolution"]'::jsonb,
+   ARRAY['APPROVE','COMMENT','FORWARD','REJECT','REQUEST_INFO','RETURN','WITHDRAW'], false, false, true)
 ON CONFLICT (process_type_code) DO UPDATE
    SET owner_module = excluded.owner_module, name_vi = excluded.name_vi, name_en = excluded.name_en,
        summary_schema = excluded.summary_schema, condition_fields = excluded.condition_fields,
        allowed_actions = excluded.allowed_actions, allows_auto_approve = excluded.allows_auto_approve,
-       requires_step_up = excluded.requires_step_up, is_active = true;
+       requires_step_up = excluded.requires_step_up, allows_self_approval = excluded.allows_self_approval,
+       is_active = true;
 INSERT INTO core.setting_definition (setting_key, owner_module, value_type, json_schema, default_value, allowed_levels,
                                      is_effective_dated, is_sensitive, description_vi, description_en) VALUES
   ('core.role_grant_approval_required', 'core', 'BOOL', NULL, 'true', ARRAY['TENANT'], false, false,

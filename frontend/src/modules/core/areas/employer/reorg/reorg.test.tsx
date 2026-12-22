@@ -181,6 +181,22 @@ describe('ReorgPackageDetailPage', () => {
     expect(await within(dialog).findByText('You may not make retroactive restructuring changes.')).toBeInTheDocument();
     expect(body).toEqual({ retroReason: 'Quyết định ký trễ', version: 4 });
   }, 30_000);
+
+  it('tells a Tenant Owner that the package was self-approved (CORE-P2-01/02)', async () => {
+    server.use(
+      ...handlers(draft('2027-01-01')),
+      http.post(`${API}/core/reorg-packages/${PKG}/submit`, () =>
+        HttpResponse.json({ ...draft('2027-01-01'), status: 'SCHEDULED', version: 6 }),
+      ),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<ReorgPackageDetailPage packageId={PKG} />, { path: `/core/reorg-packages/${PKG}` });
+
+    await user.click(await screen.findByRole('button', { name: 'Submit for approval' }));
+    expect(await screen.findByText(/self-approved by you as the Tenant Owner/)).toBeInTheDocument();
+    expect(screen.queryByText('Submitted for approval')).not.toBeInTheDocument();
+  }, 30_000);
 });
 
 describe('OrgChartPage', () => {

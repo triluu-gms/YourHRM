@@ -31,7 +31,7 @@
     "reasonHint": "Bắt buộc với vai trò đặc quyền: yêu cầu sẽ được gửi duyệt",
     "submitted": "Đã gửi yêu cầu duyệt. Vai trò được cấp khi yêu cầu được duyệt.",
     "sodWarning": "Đã cấp, có cảnh báo SoD: {rules}",
-    "selfApproved": "Đã cấp vai trò: Chủ sở hữu tenant tự duyệt (lý do được lưu vào nhật ký)."
+    "selfApproved": "Đã cấp vai trò: Chủ sở hữu tenant tự duyệt (ghi vào lịch sử phê duyệt và nhật ký kiểm toán)."
   },
   "sod": {
     "title": "Phân tách nhiệm vụ (SoD)",

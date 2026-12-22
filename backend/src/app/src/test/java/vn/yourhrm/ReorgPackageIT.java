@@ -230,21 +230,29 @@ class ReorgPackageIT extends IntegrationTest {
         submit(w.owner(), p, null).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("retro-reason-required"));
 
-        // CORE-P2-01: the Tenant Owner's own package is approved at once (no approver needed) and, being due,
+        // CORE-P2-01/02: the Tenant Owner's own package is self-approved in the workflow engine and, being due,
         // activated right after the submit
-        submit(w.owner(), p, "Quyết định ký trễ").andExpect(status().isOk())
+        String body = submit(w.owner(), p, "Quyết định ký trễ").andExpect(status().isOk())
                 .andExpect(jsonPath("$.retro").value(true))
-                .andExpect(jsonPath("$.workflowInstanceId").isEmpty());
+                .andReturn().getResponse().getContentAsString();
+        UUID instance = UUID.fromString(JsonPath.read(body, "$.workflowInstanceId"));
         assertThat(pkgStatus(p)).isEqualTo("ACTIVE");
         assertThat(ADMIN.queryForObject("""
+                select status from core.workflow_instance where tenant_id = ? and id = ? and subject_id = ?""",
+                String.class, w.tenant(), instance, p)).isEqualTo("APPROVED");
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from core.workflow_action_log where tenant_id = ? and workflow_instance_id = ?
+                   and action = 'SELF_APPROVE' and actor_user_id = ?""", Integer.class,
+                w.tenant(), instance, w.owner().userId())).isOne();
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from audit.audit_event where tenant_id = ? and action = 'WORKFLOW_SELF_APPROVE'
+                   and object_id = ?""", Integer.class, w.tenant(), instance)).isOne();
+        assertThat(ADMIN.queryForObject("""
                 select count(*) from audit.audit_event where tenant_id = ? and action = 'REORG_SELF_APPROVE'""",
-                Integer.class, w.tenant())).isEqualTo(1);
+                Integer.class, w.tenant())).isZero();
         assertThat(ADMIN.queryForObject("""
                 select name_vi from core.org_unit_version where org_unit_id = ? and valid_from = ?""",
                 String.class, w.b().id(), Date.valueOf(TODAY.minusDays(10)))).isEqualTo("Phòng B mới");
-        assertThat(ADMIN.queryForObject("""
-                select count(*) from core.workflow_instance where tenant_id = ? and subject_id = ?""",
-                Integer.class, w.tenant(), p)).isZero();
     }
 
     @Test

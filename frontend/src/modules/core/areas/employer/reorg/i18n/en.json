@@ -82,6 +82,7 @@
     "cancel": "Cancel package",
     "activate": "Activate now",
     "submitted": "Submitted for approval",
+    "selfApproved": "Approved: self-approved by you as the Tenant Owner (recorded in the approval history and the audit log).",
     "cancelled": "Package cancelled",
     "activated": "Package activated",
     "progress": "{moved} employees moved, {failed} failed",

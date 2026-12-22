@@ -141,8 +141,9 @@ function PackageActions({ pkg }: { pkg: ReorgPackage }) {
   const doSubmit = async () => {
     if (retro && !text.trim()) return;
     try {
-      await submit.mutateAsync({ retroReason: retro ? text.trim() : null, version: pkg.version });
-      fb.done(t('detail.submitted'));
+      const result = await submit.mutateAsync({ retroReason: retro ? text.trim() : null, version: pkg.version });
+      // CORE-P2-01/02: a Tenant Owner's package is self-approved in the workflow engine and comes back decided
+      fb.done(t(result.status === 'PENDING_APPROVAL' ? 'detail.submitted' : 'detail.selfApproved'));
       setDialog(null);
     } catch {
       // shown in the dialog

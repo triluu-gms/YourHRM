@@ -82,6 +82,7 @@
     "cancel": "Hủy gói",
     "activate": "Kích hoạt ngay",
     "submitted": "Đã trình phê duyệt",
+    "selfApproved": "Đã duyệt: Chủ sở hữu tenant tự duyệt (ghi vào lịch sử phê duyệt và nhật ký kiểm toán).",
     "cancelled": "Đã hủy gói",
     "activated": "Đã kích hoạt gói",
     "progress": "Đã chuyển {moved} nhân viên, lỗi {failed}",

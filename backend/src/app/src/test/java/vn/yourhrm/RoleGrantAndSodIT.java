@@ -147,7 +147,10 @@ class RoleGrantAndSodIT extends IntegrationTest {
                 u.userId())).isZero();
     }
 
-    /** PM decision CORE-P2-01: a Tenant Owner's own request is approved at once, still with a reason and SoD. */
+    /**
+     * PM decisions CORE-P2-01/02: a Tenant Owner's own request is self-approved through the workflow engine (an
+     * APPROVED instance with a SELF_APPROVE trail entry and a WORKFLOW_SELF_APPROVE audit), still with a reason and SoD.
+     */
     @Test
     void aTenantOwnersRequestIsSelfApprovedButStillNeedsAReasonAndPassesSod() throws Exception {
         TestUser u = FIX.user(tenant, "so-" + UUID.randomUUID() + "@test.local");
@@ -158,17 +161,26 @@ class RoleGrantAndSodIT extends IntegrationTest {
                 {"roleId":"%s","scopeType":"TENANT","reason":"Owner grants a deputy"}""".formatted(userAdmin))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.status").value("APPROVED"))
-                .andExpect(jsonPath("$.decisionNote").value("Self-approved by the Tenant Owner (CORE-P2-01)"))
                 .andReturn().getResponse().getContentAsString();
         String id = JsonPath.read(body, "$.id");
-        assertThat((Object) JsonPath.read(body, "$.workflowInstanceId")).isNull();
+        UUID instance = UUID.fromString(JsonPath.read(body, "$.workflowInstanceId"));
         UUID assignment = UUID.fromString(JsonPath.read(body, "$.assignmentId"));
         assertThat(ADMIN.queryForObject("select grant_request_id from core.role_assignment where id = ?", UUID.class,
                 assignment)).isEqualTo(UUID.fromString(id));
         assertThat(ADMIN.queryForObject("""
-                select count(*) from audit.audit_event where tenant_id = ? and action = 'SELF_APPROVE'
-                   and object_type = 'role_grant_request' and object_id = ? and actor_id = ?""", Integer.class,
-                tenant, UUID.fromString(id), owner.userId())).isOne();
+                select status from core.workflow_instance where tenant_id = ? and id = ? and subject_id = ?""",
+                String.class, tenant, instance, UUID.fromString(id))).isEqualTo("APPROVED");
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from core.workflow_action_log where tenant_id = ? and workflow_instance_id = ?
+                   and action = 'SELF_APPROVE' and actor_user_id = ?""", Integer.class,
+                tenant, instance, owner.userId())).isOne();
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from audit.audit_event where tenant_id = ? and action = 'WORKFLOW_SELF_APPROVE'
+                   and object_type = 'workflow_instance' and object_id = ? and actor_id = ?""", Integer.class,
+                tenant, instance, owner.userId())).isOne();
+        assertThat(ADMIN.queryForObject("""
+                select status from core.workflow_callback where tenant_id = ? and workflow_instance_id = ?""",
+                String.class, tenant, instance)).isEqualTo("ACKED");
 
         // SoD BLOCK still refuses, even for the owner
         UUID locViewer = FIX.role(tenant, "LOC_VIEWER", false, "core.location.view");

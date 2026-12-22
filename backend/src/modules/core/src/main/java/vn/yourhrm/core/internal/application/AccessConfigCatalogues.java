@@ -37,7 +37,7 @@ public class AccessConfigCatalogues implements ProcessTypeCatalogue, SettingCata
     public static final String EVENT_GRANT_EXPIRED = "core.RoleGrantExpired";
     public static final String EVENT_DIGEST = "core.NotificationDigest";
 
-    /** Approvers of a privileged grant: the tenant owners (the requester is never their own approver). */
+    /** Approvers of a privileged grant: the tenant owners; an owner requester self-approves (CORE-P2-01/02). */
     public static final String APPROVER_ROLE = "TENANT_OWNER";
 
     @Override
@@ -51,7 +51,8 @@ public class AccessConfigCatalogues implements ProcessTypeCatalogue, SettingCata
                 Map.of("type", "object"), List.of("roleCode", "scopeType"),
                 Set.of(WorkflowAction.RETURN, WorkflowAction.REQUEST_INFO), false, false,
                 List.of(new StepTemplate("owner", "Chủ sở hữu tenant duyệt", "Tenant owner approval",
-                        ApproverResolver.of(ApproverResolver.Type.ROLE_IN_SCOPE, "roleCode", APPROVER_ROLE), true))));
+                        ApproverResolver.of(ApproverResolver.Type.ROLE_IN_SCOPE, "roleCode", APPROVER_ROLE), true)))
+                .withSelfApproval());
     }
 
     @Override
