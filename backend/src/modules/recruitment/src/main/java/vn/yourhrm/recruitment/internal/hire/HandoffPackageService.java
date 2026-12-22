@@ -19,7 +19,7 @@ import vn.yourhrm.recruitment.internal.hire.HandoffStore.Handoff;
 import vn.yourhrm.recruitment.internal.hire.PreboardingService.ItemRow;
 import vn.yourhrm.recruitment.internal.infra.RecDb;
 import vn.yourhrm.recruitment.internal.infra.RecTransactional;
-import vn.yourhrm.recruitment.internal.privacy.CandidateCipher;
+import vn.yourhrm.recruitment.internal.candidate.CandidateCipher;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
 import vn.yourhrm.shared.auth.api.AuthorizationTarget;
 import vn.yourhrm.shared.common.error.ApiException;
@@ -139,16 +139,16 @@ class HandoffPackageService implements HireHandoffs {
     }
 
     /**
-     * REC-INTEGRATE: the candidate profile's P3 columns are written by Dev2's candidate slice. Assumed sealing: the
-     * {@link CandidateCipher} with column {@code candidate.<column>} and the row's {@code subject_key_version}. A value
-     * sealed otherwise is left out of the package (People asks HR), never guessed.
+     * The candidate profile's P3 columns as the candidate service sealed them: {@link CandidateCipher} with the bare
+     * column name ({@code email_enc} → {@code email}) and the row's {@code subject_key_version}. A value that does not
+     * decrypt is left out of the package (People asks HR), never guessed.
      */
     private String candidateValue(CandidateFacts c, String column, byte[] sealed) {
         if (sealed == null) {
             return null;
         }
         try {
-            return cipher.decrypt(tenant(), c.id(), "candidate." + column, sealed, c.subjectKeyVersion());
+            return cipher.decrypt(tenant(), c.id(), column.replace("_enc", ""), sealed, c.subjectKeyVersion());
         } catch (RuntimeException e) {
             log.warn("candidate {} {} not readable for the hand-off package: {}", c.id(), column,
                     e.getClass().getSimpleName());

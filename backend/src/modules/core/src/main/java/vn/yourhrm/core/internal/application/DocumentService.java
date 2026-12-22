@@ -383,6 +383,12 @@ public class DocumentService implements Documents, DocumentScanResults {
 
     @Override
     @Transactional
+    public DocumentView trustedUpload(Upload u) {
+        return find(storeUpload(type(u.documentTypeCode()), u, true)).orElseThrow();
+    }
+
+    @Override
+    @Transactional
     public DocumentView storeProduced(Upload u) {
         DocumentTypeDefinition type = type(u.documentTypeCode());
         String title = u.title() == null || u.title().isBlank() ? fileName(u.fileName()) : u.title().strip();

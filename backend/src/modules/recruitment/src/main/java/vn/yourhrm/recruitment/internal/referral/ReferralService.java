@@ -18,13 +18,15 @@ import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.AuditLog.BusinessAction;
 import vn.yourhrm.recruitment.api.RecruitmentPermissions;
 import vn.yourhrm.recruitment.api.ReferralBonusInstructed;
+import vn.yourhrm.recruitment.internal.candidate.CandidateService;
+import vn.yourhrm.recruitment.internal.candidate.CandidateService.CandidateInput;
 import vn.yourhrm.recruitment.internal.hire.HireOutbox;
 import vn.yourhrm.recruitment.internal.hire.HiringOutcome;
 import vn.yourhrm.recruitment.internal.infra.RecDb;
 import vn.yourhrm.recruitment.internal.infra.RecTransactional;
-import vn.yourhrm.recruitment.internal.privacy.CandidateCipher;
+import vn.yourhrm.recruitment.internal.pipeline.ApplicationIntake;
+import vn.yourhrm.recruitment.internal.pipeline.ApplicationIntake.IntakeRequest;
 import vn.yourhrm.recruitment.internal.privacy.CandidateConsents;
-import vn.yourhrm.recruitment.internal.privacy.CandidateCipher.Sealed;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
 import vn.yourhrm.shared.auth.api.AuthorizationTarget;
 import vn.yourhrm.shared.common.error.ApiException;
@@ -76,7 +78,8 @@ public class ReferralService {
     }
 
     private final RecDb db;
-    private final CandidateCipher cipher;
+    private final CandidateService candidates;
+    private final ApplicationIntake intake;
     private final HireOutbox outbox;
     private final AuthorizationService authz;
     private final CandidateConsents consents;
@@ -84,10 +87,11 @@ public class ReferralService {
     private final BusinessClock clock;
     private final JsonMapper json;
 
-    public ReferralService(RecDb db, CandidateCipher cipher, HireOutbox outbox, AuthorizationService authz,
+    public ReferralService(RecDb db, CandidateService candidates, ApplicationIntake intake, HireOutbox outbox, AuthorizationService authz,
             CandidateConsents consents, AuditLog audit, BusinessClock clock, JsonMapper json) {
         this.db = db;
-        this.cipher = cipher;
+        this.candidates = candidates;
+        this.intake = intake;
         this.outbox = outbox;
         this.authz = authz;
         this.consents = consents;
@@ -183,17 +187,7 @@ public class ReferralService {
         } catch (DuplicateKeyException e) {
             throw ApiException.conflict("already-referred", "This person was already referred for the opening");
         }
-        boolean hasRef = db.jdbc().sql("""
-                        select count(*) > 0 from rec.candidate_consent_ref
-                         where tenant_id = :t and candidate_id = :c and purpose_code = :p""")
-                .param("t", tenant()).param("c", candidate).param("p", PURPOSE).query(Boolean.class).single();
-        if (!hasRef) {
-            db.jdbc().sql("""
-                            insert into rec.candidate_consent_ref (tenant_id, candidate_id, purpose_code, cached_status,
-                                   created_by, updated_by)
-                            values (:t, :c, :p, 'PENDING', :u, :u)""")
-                    .param("t", tenant()).param("c", candidate).param("p", PURPOSE).param("u", user()).update();
-        }
+        consents.pending(candidate, PURPOSE);
         audit.record(new BusinessAction("REFERRAL_SUBMIT", "rec", "referral", id, o.legalEntityId(),
                 Map.of("opening", o.id().toString())));
         return mine(Set.of(referrer)).stream().filter(m -> m.id().equals(id)).findFirst().orElseThrow();
@@ -266,19 +260,16 @@ public class ReferralService {
             throw ApiException.conflict("consent-missing",
                     "The referred person has not given consent in the registry yet (BR-REC-059)");
         }
-        // REC-INTEGRATE: the application row belongs to Dev2's pipeline slice; created here with the referral link.
+        // The application goes through Dev2's intake (pipeline NEW stage, stage history); an application the person
+        // already made for the opening keeps its own source and only gains the referral link.
         UUID app = db.jdbc().sql("""
                         select id from rec.application where tenant_id = :t and candidate_id = :c
                            and job_opening_id = :o""")
                 .param("t", tenant()).param("c", r.candidateId()).param("o", r.jobOpeningId()).query(UUID.class)
                 .optional().orElse(null);
         if (app == null) {
-            db.jdbc().sql("""
-                            insert into rec.application (tenant_id, candidate_id, job_opening_id, source_channel,
-                                   referral_id, created_by, updated_by)
-                            values (:t, :c, :o, 'REFERRAL', :r, :u, :u)""")
-                    .param("t", tenant()).param("c", r.candidateId()).param("o", r.jobOpeningId()).param("r", id)
-                    .param("u", user()).update();
+            intake.submit(new IntakeRequest(r.candidateId(), null, r.jobOpeningId(), "REFERRAL", null, id, null,
+                    Map.of(), false));
         } else {
             db.jdbc().sql("""
                             update rec.application set referral_id = coalesce(referral_id, :r), updated_by = :u
@@ -496,38 +487,20 @@ public class ReferralService {
     }
 
     /**
-     * REC-INTEGRATE: candidate profiles belong to Dev2's slice. The referred person is matched by the e-mail blind
-     * index (kind {@code email}, lower case) else created minimal (names + contacts under the candidate key).
+     * The referred person: the ACTIVE candidate with the same e-mail (Dev2's blind index, BR-REC-020), else a new
+     * profile through the candidate service (source REFERRAL). Phone / name matches are left to the recruiter's
+     * duplicate review (BR-REC-023).
      */
     private UUID findOrCreateCandidate(SubmitCommand c) {
-        String email = blank(c.email()) ? null : c.email().strip().toLowerCase();
-        String phone = blank(c.phone()) ? null : c.phone().replaceAll("[^0-9+]", "");
-        byte[] emailBidx = cipher.blindIndex(tenant(), "email", email);
-        if (emailBidx != null) {
-            Optional<UUID> existing = db.jdbc().sql("""
-                            select id from rec.candidate where tenant_id = :t and email_bidx = :b and status = 'ACTIVE'
-                             order by created_at limit 1""")
-                    .param("t", tenant()).param("b", emailBidx).query(UUID.class).optional();
+        if (!blank(c.email())) {
+            Optional<UUID> existing = candidates.findActiveByEmail(c.email());
             if (existing.isPresent()) {
                 return existing.get();
             }
         }
-        UUID id = vn.yourhrm.shared.common.id.Ids.newId();
-        Sealed e = cipher.encrypt(tenant(), id, "candidate.email_enc", email);
-        Sealed p = cipher.encrypt(tenant(), id, "candidate.phone_enc", phone);
-        int keyVersion = e != null ? e.keyVersion() : p != null ? p.keyVersion() : 1;
-        db.jdbc().sql("""
-                        insert into rec.candidate (tenant_id, id, family_name, given_name, full_name, email_enc,
-                               email_bidx, phone_enc, phone_bidx, phone_last4, subject_key_version, source_channel,
-                               created_by, updated_by)
-                        values (:t, :id, :fam, :giv, :full, :ee, :eb, :pe, :pb, :p4, :kv, 'REFERRAL', :u, :u)""")
-                .param("t", tenant()).param("id", id).param("fam", c.familyName()).param("giv", c.givenName())
-                .param("full", c.fullName().strip()).param("ee", e == null ? null : e.ciphertext())
-                .param("eb", emailBidx).param("pe", p == null ? null : p.ciphertext())
-                .param("pb", cipher.blindIndex(tenant(), "phone", phone))
-                .param("p4", phone == null ? null : CandidateCipher.last4(phone)).param("kv", keyVersion)
-                .param("u", user()).update();
-        return id;
+        return candidates.create(new CandidateInput(c.familyName(), null, c.givenName(), c.fullName().strip(), null,
+                null, null, blank(c.email()) ? null : c.email(), blank(c.phone()) ? null : c.phone(), null, null,
+                null, null, null, null, null, "REFERRAL"), false).candidate().id();
     }
 
     private void setStatus(UUID id, String status, String reason) {

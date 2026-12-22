@@ -16,6 +16,7 @@ import vn.yourhrm.core.api.AuditLog.BusinessAction;
 import vn.yourhrm.core.api.Documents;
 import vn.yourhrm.core.api.Documents.DownloadLink;
 import vn.yourhrm.recruitment.api.RecruitmentPermissions;
+import vn.yourhrm.recruitment.internal.candidate.CandidateCipher;
 import vn.yourhrm.recruitment.internal.hire.PreboardingService;
 import vn.yourhrm.recruitment.internal.infra.RecDb;
 import vn.yourhrm.recruitment.internal.infra.RecTransactional;
@@ -309,7 +310,7 @@ public class CandidatePrivacyService {
             String plain = null;
             if (sealed != null) {
                 try {
-                    plain = cipher.decrypt(tenant(), candidateId, "candidate." + col, sealed, kv);
+                    plain = cipher.decrypt(tenant(), candidateId, col.replace("_enc", ""), sealed, kv);
                 } catch (RuntimeException e) {
                     plain = null;
                 }

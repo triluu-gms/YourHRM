@@ -208,8 +208,9 @@ public class InterviewService {
                 .param("t", SelectionContexts.tenant()).param("old", interviewId).update();
         db.jdbc().sql("""
                         insert into rec.interview_panel (tenant_id, id, interview_id, user_account_id, employment_id,
-                               panel_role, created_by, updated_by)
-                        select tenant_id, sys.uuid_v7(), :id, user_account_id, employment_id, panel_role, :u, :u
+                               panel_role, created_at, created_by, updated_by)
+                        select tenant_id, sys.uuid_v7(), :id, user_account_id, employment_id, panel_role, created_at,
+                               :u, :u
                           from rec.interview_panel where tenant_id = :t and interview_id = :old""")
                 .param("id", id).param("u", SelectionContexts.currentUser()).param("t", SelectionContexts.tenant())
                 .param("old", interviewId).update();
@@ -571,12 +572,13 @@ public class InterviewService {
         return out;
     }
 
+    /** Keeps the panel in the order given: each row gets its own clock time (the views sort by created_at). */
     private void insertPanel(UUID interviewId, List<DirectoryUser> panel, Map<UUID, String> roles) {
         for (DirectoryUser u : panel) {
             db.jdbc().sql("""
                             insert into rec.interview_panel (tenant_id, id, interview_id, user_account_id, employment_id,
-                                   panel_role, created_by, updated_by)
-                            values (:t, :id, :i, :u, :e, :r, :by, :by)""")
+                                   panel_role, created_at, created_by, updated_by)
+                            values (:t, :id, :i, :u, :e, :r, clock_timestamp(), :by, :by)""")
                     .param("t", SelectionContexts.tenant()).param("id", Ids.newId()).param("i", interviewId)
                     .param("u", u.userAccountId()).param("e", u.employmentId()).param("r", roles.get(u.userAccountId()))
                     .param("by", SelectionContexts.currentUser()).update();
