@@ -62,7 +62,14 @@ public class DecisionLegalBasis {
             Map.entry("TERMINATION", lines(LABOUR_CODE, CHARTER, AUTHORITY, CONTRACT,
                     "Căn cứ văn bản đề nghị / thông báo chấm dứt hợp đồng lao động;", PROPOSAL)),
             Map.entry("RETIREMENT", lines(LABOUR_CODE, CHARTER, AUTHORITY,
-                    "Căn cứ quy định của pháp luật về tuổi nghỉ hưu và hồ sơ của người lao động;", PROPOSAL)));
+                    "Căn cứ quy định của pháp luật về tuổi nghỉ hưu và hồ sơ của người lao động;", PROPOSAL)),
+            // Dev1 ppl-p2
+            Map.entry("SECONDMENT", lines(LABOUR_CODE, CHARTER, AUTHORITY, CONTRACT,
+                    "Căn cứ thỏa thuận giữa các pháp nhân về việc biệt phái người lao động;", PROPOSAL)),
+            Map.entry("CONCURRENT_POSITION", lines(LABOUR_CODE, CHARTER, AUTHORITY,
+                    "Căn cứ nhu cầu tổ chức và năng lực của người lao động;", PROPOSAL)),
+            Map.entry("REORG", lines(LABOUR_CODE, CHARTER, AUTHORITY,
+                    "Căn cứ quyết định tái cơ cấu tổ chức của Công ty;", PROPOSAL)));
 
     /** One catalogue line. {@code builtIn}: no tenant row, the built-in generic text applies. */
     public record Entry(String decisionTypeCode, String legalBasis, boolean builtIn, boolean verifyLegal,

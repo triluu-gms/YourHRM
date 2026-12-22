@@ -53,8 +53,15 @@ public class AssignmentReferences {
     }
 
     public Resolved resolve(Employment emp, Attributes a, LocalDate date) {
+        return resolve(emp, a, date, emp.legalEntityId());
+    }
+
+    /**
+     * Dev1 ppl-p2: the references of a secondment line (BR-PPL-034) belong to the host legal entity {@code le}, not to
+     * the employment's.
+     */
+    public Resolved resolve(Employment emp, Attributes a, LocalDate date, UUID le) {
         List<Warning> warnings = new ArrayList<>();
-        UUID le = emp.legalEntityId();
         if (a.orgUnitId() == null) {
             throw ApiException.unprocessable("org-unit-required", "An assignment needs an org unit");
         }

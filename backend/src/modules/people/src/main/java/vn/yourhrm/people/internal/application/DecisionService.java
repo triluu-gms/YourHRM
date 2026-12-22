@@ -29,9 +29,21 @@ public class DecisionService {
     /** Core number series of decisions (BR-CORE-085); configured per tenant. */
     public static final String SEQUENCE = "DECISION_NO";
 
-    /** P1 decision types (US-PPL-058); reward, discipline, secondment and concurrent-position decisions are P2. */
-    public static final Set<String> TYPES = Set.of("HIRE", "PROBATION_RESULT", "TRANSFER", "PROMOTION", "DEMOTION",
-            "TEMPORARY_TRANSFER", "JOB_CHANGE", "SALARY_CHANGE", "CONTRACT_SUSPENSION", "TERMINATION", "RETIREMENT");
+    /** P1 decision types (US-PPL-058); reward and discipline decisions are P2. */
+    private static final Set<String> P1_TYPES = Set.of("HIRE", "PROBATION_RESULT", "TRANSFER", "PROMOTION",
+            "DEMOTION", "TEMPORARY_TRANSFER", "JOB_CHANGE", "SALARY_CHANGE", "CONTRACT_SUSPENSION", "TERMINATION",
+            "RETIREMENT");
+    // Dev1 ppl-p2: secondment (BR-PPL-034), concurrent position (BR-PPL-033), reorganisation (BR-PPL-039)
+    private static final Set<String> DEV1_P2_TYPES = Set.of("SECONDMENT", "CONCURRENT_POSITION", "REORG");
+
+    /** Every decision type a change flow may issue. */
+    public static final Set<String> TYPES = union(P1_TYPES, DEV1_P2_TYPES);
+
+    private static Set<String> union(Set<String> a, Set<String> b) {
+        java.util.Set<String> out = new java.util.HashSet<>(a);
+        out.addAll(b);
+        return Set.copyOf(out);
+    }
 
     /**
      * What a change flow issues. {@code employmentId} is null only for collective decisions. {@code legalBasis}: the
