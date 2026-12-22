@@ -19,6 +19,7 @@ import vn.yourhrm.core.api.Locations;
 import vn.yourhrm.core.api.OrgStructureLabels;
 import vn.yourhrm.people.api.EmployeeDirectory;
 import vn.yourhrm.recruitment.api.RecruitmentPermissions;
+import vn.yourhrm.recruitment.internal.candidate.CandidateCipher;
 import vn.yourhrm.recruitment.internal.infra.RecTransactional;
 import vn.yourhrm.recruitment.internal.opening.CareerApplicationIntake.Receipt;
 import vn.yourhrm.recruitment.internal.opening.CareerApplicationIntake.Submission;
@@ -156,7 +157,7 @@ public class CareerSiteService {
         String clientIp = RequestOrigin.optional().map(RequestOrigin::clientIp).orElse(null);
         guard.captcha(form.captchaToken(), clientIp);
         guard.rateLimit(TenantContext.current().tenantId() + "|" + (clientIp != null ? clientIp
-                : CandidateCipher.email(form.email())) + "|" + openingId);
+                : CandidateCipher.normaliseEmail(form.email())) + "|" + openingId);
         OpeningRow o = publishedOpening(openingId, CAREER_SITE);
         PostingRow p = live(o.id(), CAREER_SITE).orElseThrow();
         if (!form.consent() || blank(form.consentNoticeVersion()) == null) {

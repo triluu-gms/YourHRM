@@ -73,6 +73,22 @@ public class CandidateFileService {
 
     @RecTransactional
     public FileView upload(UUID candidateId, String fileType, String fileName, String mediaType, byte[] content) {
+        UUID id = store(candidateId, fileType, fileName, mediaType, content, false);
+        return list(candidateId).stream().filter(f -> f.id().equals(id)).findFirst().orElseThrow();
+    }
+
+    /**
+     * The CV of an application the intake just took (career site, internal board, job-board import): the caller was
+     * authorised by its own channel (service account, SELF scope), not on the candidate, so the document is stored
+     * without the owner-record check (still validated and scanned). Returns the candidate file id.
+     */
+    @RecTransactional
+    public UUID attachIntakeCv(UUID candidateId, String fileName, String mediaType, byte[] content) {
+        return store(candidateId, "CV", fileName, mediaType, content, true);
+    }
+
+    private UUID store(UUID candidateId, String fileType, String fileName, String mediaType, byte[] content,
+            boolean intake) {
         if (!FILE_TYPES.contains(fileType)) {
             throw ApiException.unprocessable("invalid-file-type", "Unknown file type " + fileType);
         }
@@ -81,13 +97,16 @@ public class CandidateFileService {
             throw ApiException.conflict("candidate-not-active", "The candidate is " + c.status());
         }
         boolean sensitive = SENSITIVE_TYPES.contains(fileType);
+        if (sensitive && intake) {
+            throw new IllegalArgumentException("The intake attaches CVs only");
+        }
         if (sensitive && !authz.hasPermission(RecruitmentPermissions.CANDIDATE_VIEW_SENSITIVE)) {
             throw new ApiException(org.springframework.http.HttpStatus.FORBIDDEN, "sensitive-file",
                     "Health certificates, judicial records and ID scans need the sensitive-data permission");
         }
-        DocumentView doc = documents.getObject().upload(new Documents.Upload(
-                sensitive ? CandidateDocuments.SENSITIVE : CandidateDocuments.FILE, candidateId, null, null,
-                fileType, null, fileName, mediaType, content));
+        Documents.Upload upload = new Documents.Upload(sensitive ? CandidateDocuments.SENSITIVE
+                : CandidateDocuments.FILE, candidateId, null, null, fileType, null, fileName, mediaType, content);
+        DocumentView doc = intake ? documents.getObject().trustedUpload(upload) : documents.getObject().upload(upload);
         UUID id = Ids.newId();
         byte[] parsedEnc = null;
         BigDecimal confidence = null;
@@ -108,7 +127,7 @@ public class CandidateFileService {
                 .param("t", CandidateService.tenant()).param("id", id).param("c", candidateId).param("type", fileType)
                 .param("doc", doc.id()).param("sens", sensitive).param("parsed", parsedEnc).param("conf", confidence)
                 .param("st", status).param("u", CandidateService.user()).update();
-        return list(candidateId).stream().filter(f -> f.id().equals(id)).findFirst().orElseThrow();
+        return id;
     }
 
     @RecTransactional(readOnly = true)

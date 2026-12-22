@@ -90,4 +90,21 @@ public class CandidateConsents {
         }
         return true;
     }
+
+    /**
+     * A PENDING reference for {@code purpose} unless the candidate already has one (any status): the consent was asked
+     * for (career site notice, board import, referral) and the registry's ConsentChanged confirms it. Returns true when
+     * a reference was created.
+     */
+    public boolean pending(UUID candidateId, String purpose) {
+        UUID user = TenantContext.current().userAccountId();
+        return db.jdbc().sql("""
+                        insert into rec.candidate_consent_ref (tenant_id, candidate_id, purpose_code, cached_status,
+                               created_by, updated_by)
+                        select :t, :c, :p, 'PENDING', :u, :u
+                         where not exists (select 1 from rec.candidate_consent_ref
+                                            where tenant_id = :t and candidate_id = :c and purpose_code = :p)""")
+                .param("t", TenantContext.current().tenantId()).param("c", candidateId).param("p", purpose)
+                .param("u", user).update() > 0;
+    }
 }

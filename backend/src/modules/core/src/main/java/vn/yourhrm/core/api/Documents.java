@@ -80,6 +80,14 @@ public interface Documents {
     DownloadLink trustedLink(UUID documentId, Integer versionNo);
 
     /**
+     * Stores a user upload without the owner-record check, for the owning module after it authorised the caller itself
+     * (e.g. Recruitment: the career-site service account or an employee applying on the internal board attaches a CV
+     * to the candidate profile the application intake created). Validated and antivirus-scanned like {@link #upload}.
+     * Must only be used for documents of the types the calling module owns.
+     */
+    DocumentView trustedUpload(Upload upload);
+
+    /**
      * Stores a file the calling module produced itself (not a user upload): ACTIVE at once, no antivirus scan, no
      * owner-record access check (the calling module has authorised its action), the type's default confidentiality.
      * For document types the calling module owns (e.g. the encrypted payslip of an e-mail, a payslip print batch).

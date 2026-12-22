@@ -16,7 +16,8 @@ import vn.yourhrm.shared.common.error.ApiException;
  * "options", "knockout_answer", "knockout_min", "knockout_max"}} with type YES_NO (answer true/false), CHOICE (one of
  * {@code options}), NUMBER, TEXT. Knock-out: YES_NO / CHOICE when the answer equals {@code knockout_answer} (a value
  * or a list of values); NUMBER when below {@code knockout_min} or above {@code knockout_max} (a bare numeric
- * {@code knockout_answer} counts as the minimum); TEXT never.
+ * {@code knockout_answer} counts as the minimum); TEXT never. The opening editor writes the same keys in camel case
+ * ({@code knockoutAnswer}, {@code knockoutMin}, {@code knockoutMax}); both spellings are read.
  *
  * <p>Stored answers (application {@code screening_answers}): {@code [{"code", "answer", "knockout"}]}.
  */
@@ -105,7 +106,7 @@ public final class ScreeningRules {
     }
 
     private static boolean knockout(String type, Object answer, Map<String, Object> q) {
-        Object ko = q.get("knockout_answer");
+        Object ko = key(q, "knockout_answer", "knockoutAnswer");
         switch (type) {
             case "YES_NO", "CHOICE" -> {
                 if (ko == null) {
@@ -116,8 +117,9 @@ public final class ScreeningRules {
             }
             case "NUMBER" -> {
                 BigDecimal n = (BigDecimal) answer;
-                BigDecimal min = number(q.containsKey("knockout_min") ? q.get("knockout_min") : ko);
-                BigDecimal max = number(q.get("knockout_max"));
+                Object minKey = key(q, "knockout_min", "knockoutMin");
+                BigDecimal min = number(minKey != null ? minKey : ko);
+                BigDecimal max = number(key(q, "knockout_max", "knockoutMax"));
                 return (min != null && n.compareTo(min) < 0) || (max != null && n.compareTo(max) > 0);
             }
             default -> {
@@ -128,10 +130,25 @@ public final class ScreeningRules {
 
     private static boolean equal(String type, Object koValue, Object answer) {
         if ("YES_NO".equals(type)) {
-            return Boolean.valueOf(koValue.toString()).equals(answer)
-                    || (koValue instanceof Boolean b && b.equals(answer));
+            Boolean ko = koValue instanceof Boolean b ? b : yesNo(koValue.toString());
+            return ko != null && ko.equals(answer);
         }
         return koValue.toString().equals(answer.toString());
+    }
+
+    private static Boolean yesNo(String value) {
+        String s = value.strip().toLowerCase();
+        if (List.of("true", "yes", "có", "co").contains(s)) {
+            return true;
+        }
+        if (List.of("false", "no", "không", "khong").contains(s)) {
+            return false;
+        }
+        return null;
+    }
+
+    private static Object key(Map<String, Object> q, String snake, String camel) {
+        return q.get(snake) != null ? q.get(snake) : q.get(camel);
     }
 
     private static BigDecimal number(Object o) {

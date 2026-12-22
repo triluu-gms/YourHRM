@@ -25,6 +25,10 @@ import vn.yourhrm.shared.common.error.ApiException;
  * {@code candidateId|column} as associated data. Destroying the candidate's key crypto-shreds every value (retention,
  * NFR-REC-009). Blind indexes are HMAC-SHA256 under the TENANT blind-index key over the normalised value (they survive
  * the key destruction, so the anonymiser nulls them). Plain values never reach logs, events or exceptions.
+ *
+ * <p>The one cipher of the module: AAD columns are the bare column names {@code email}, {@code phone},
+ * {@code address}, {@code id_doc} and {@code parsed} (candidate files); other slices' own tables use their own column
+ * names (pre-boarding items).
  */
 @Component
 public class CandidateCipher {
@@ -68,12 +72,22 @@ public class CandidateCipher {
         }
     }
 
-    /** Decrypts a value of {@link #encrypt}; null stays null. */
+    /**
+     * Decrypts a value of {@link #encrypt}; null stays null.
+     *
+     * @throws ApiException 410 {@code candidate-shredded} when the candidate's key was destroyed
+     */
     public String decrypt(UUID tenantId, UUID candidateId, String column, byte[] sealed, int keyVersion) {
         if (sealed == null) {
             return null;
         }
-        byte[] key = keys().key(tenantId, SUBJECT_TYPE, candidateId, keyVersion);
+        byte[] key;
+        try {
+            key = keys().key(tenantId, SUBJECT_TYPE, candidateId, keyVersion);
+        } catch (IllegalStateException destroyed) {
+            throw new ApiException(org.springframework.http.HttpStatus.GONE, "candidate-shredded",
+                    "The candidate's personal data was erased");
+        }
         try {
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
             c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"),
@@ -85,6 +99,11 @@ public class CandidateCipher {
         } finally {
             Arrays.fill(key, (byte) 0);
         }
+    }
+
+    /** Destroys the candidate's subject key: every value it encrypted is unreadable from now on (NFR-REC-009). */
+    public void shred(UUID tenantId, UUID candidateId) {
+        keys().destroy(tenantId, SUBJECT_TYPE, candidateId);
     }
 
     /** Blind index of an already {@linkplain #normaliseEmail normalised} value; null stays null. */

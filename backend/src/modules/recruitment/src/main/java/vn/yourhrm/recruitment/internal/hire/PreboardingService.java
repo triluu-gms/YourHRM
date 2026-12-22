@@ -18,8 +18,8 @@ import vn.yourhrm.recruitment.internal.hire.ApplicationLifecycle.ApplicationFact
 import vn.yourhrm.recruitment.internal.hire.PreboardingRules.ItemType;
 import vn.yourhrm.recruitment.internal.infra.RecDb;
 import vn.yourhrm.recruitment.internal.infra.RecTransactional;
-import vn.yourhrm.recruitment.internal.privacy.CandidateCipher;
-import vn.yourhrm.recruitment.internal.privacy.CandidateCipher.Sealed;
+import vn.yourhrm.recruitment.internal.candidate.CandidateCipher;
+import vn.yourhrm.recruitment.internal.candidate.CandidateCipher.Sealed;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
 import vn.yourhrm.shared.auth.api.AuthorizationTarget;
 import vn.yourhrm.shared.common.error.ApiException;

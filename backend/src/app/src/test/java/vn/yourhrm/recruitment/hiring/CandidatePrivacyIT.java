@@ -17,7 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 import vn.yourhrm.recruitment.api.RecruitmentPermissions;
-import vn.yourhrm.recruitment.internal.privacy.CandidateCipher;
+import vn.yourhrm.recruitment.internal.candidate.CandidateCipher;
 import vn.yourhrm.shared.common.bus.BusConsumer;
 import vn.yourhrm.shared.common.bus.BusEvent;
 import vn.yourhrm.shared.common.privacy.DataSubjectRequestHandler;
@@ -160,7 +160,7 @@ class CandidatePrivacyIT extends IntegrationTest {
     }
 
     void sealEmail(HiringFixtures.World w, UUID candidate, String email) throws Exception {
-        CandidateCipher.Sealed s = inTenant(w, () -> cipher.encrypt(w.tenant(), candidate, "candidate.email_enc",
+        CandidateCipher.Sealed s = inTenant(w, () -> cipher.encrypt(w.tenant(), candidate, "email",
                 email));
         ADMIN.update("""
                 update rec.candidate set email_enc = ?, email_bidx = ?, subject_key_version = ?
