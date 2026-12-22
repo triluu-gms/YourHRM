@@ -1,0 +1,16 @@
+{
+  "nav": {
+    "rec": {
+      "hiring": {
+        "group": "Onboarding and referrals",
+        "handoffs": "Hire hand-offs",
+        "referrals": "Referred candidates",
+        "referralPrograms": "Referral programmes",
+        "myReferrals": "My referrals",
+        "costs": "Recruitment cost",
+        "reports": "Hiring reports",
+        "privacy": "Candidate privacy"
+      }
+    }
+  }
+}

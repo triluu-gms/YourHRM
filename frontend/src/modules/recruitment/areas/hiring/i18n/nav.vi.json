@@ -1,0 +1,16 @@
+{
+  "nav": {
+    "rec": {
+      "hiring": {
+        "group": "Nhận việc và giới thiệu",
+        "handoffs": "Bàn giao tuyển dụng",
+        "referrals": "Ứng viên được giới thiệu",
+        "referralPrograms": "Chương trình giới thiệu",
+        "myReferrals": "Giới thiệu của tôi",
+        "costs": "Chi phí tuyển dụng",
+        "reports": "Báo cáo tuyển dụng",
+        "privacy": "Quyền riêng tư ứng viên"
+      }
+    }
+  }
+}

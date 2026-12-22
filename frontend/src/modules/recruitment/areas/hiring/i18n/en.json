@@ -1,0 +1,177 @@
+{
+  "common": {
+    "reason": "Reason",
+    "reasonRequired": "A reason is required",
+    "actions": "Actions",
+    "status": "Status",
+    "candidate": "Candidate",
+    "opening": "Opening",
+    "amount": "Amount",
+    "date": "Date",
+    "save": "Save"
+  },
+  "preboarding": {
+    "title": "Pre-boarding",
+    "subTitle": "The candidate submits through the portal, HR verifies each item (scans only, no deposits or originals)",
+    "open": "Open the checklist",
+    "notOpened": "The checklist of this application is not open yet.",
+    "portalLink": "Create a portal link",
+    "linkCreated": "Candidate portal link (valid 7 days) — send it to the candidate:",
+    "item": "Item",
+    "mandatory": "Mandatory",
+    "value": "Value",
+    "verify": "Verify",
+    "reject": "Reject",
+    "waive": "Waive",
+    "ready": "Ready to hire",
+    "notReady": "Not complete",
+    "hire": "Hand off to People",
+    "hireTitle": "Hand the candidate off to People",
+    "overrideReason": "Reason to hire before pre-boarding is complete (optional)",
+    "workPermitStatus": "Work-permit status (foreign worker)",
+    "hired": "Hand-off sent to People"
+  },
+  "itemStatus": {
+    "PENDING": "Pending",
+    "SUBMITTED": "Submitted",
+    "VERIFIED": "Verified",
+    "REJECTED": "Rejected",
+    "WAIVED": "Waived"
+  },
+  "handoffs": {
+    "title": "Hire hand-offs",
+    "subTitle": "People's processing results; re-send the same hire id after a failure",
+    "filter": "Status",
+    "hireId": "Hire id",
+    "type": "Type",
+    "startDate": "Start date",
+    "error": "Error",
+    "resendCount": "Re-sends",
+    "resend": "Re-send",
+    "resent": "Hand-off re-sent",
+    "withdraw": "Withdraw",
+    "withdrawConfirm": "The candidate reneged? People cancels what it prepared.",
+    "withdrawn": "Hand-off withdrawn"
+  },
+  "peopleStatus": {
+    "PENDING": "Waiting for People",
+    "ACCEPTED": "Accepted by People",
+    "FAILED": "Failed",
+    "CANCELLED": "No-show",
+    "WITHDRAWN": "Withdrawn"
+  },
+  "handoffType": {
+    "NEW_HIRE": "New hire",
+    "INTERNAL_TRANSFER": "Internal transfer"
+  },
+  "referrals": {
+    "title": "Referred candidates",
+    "subTitle": "An application is opened only after the referred person consented",
+    "programs": "Programmes",
+    "referrals": "Referrals",
+    "accept": "Open the application",
+    "accepted": "Application opened",
+    "reject": "Reject",
+    "bonus": "Bonus",
+    "program": "Programme",
+    "newProgram": "Add a programme",
+    "code": "Code",
+    "name": "Name",
+    "condition": "Qualifying condition",
+    "days": "Days after start",
+    "validFrom": "Valid from",
+    "validTo": "Until (exclusive)",
+    "component": "Pay component (Payroll)"
+  },
+  "condition": {
+    "HIRED": "When hired",
+    "PASSED_PROBATION": "When probation is passed",
+    "DAYS_AFTER_START": "N days after the start"
+  },
+  "referralStatus": {
+    "SUBMITTED": "Submitted",
+    "CONSENT_PENDING": "Waiting for consent",
+    "IN_PROCESS": "In process",
+    "HIRED": "Hired",
+    "QUALIFIED": "Qualified",
+    "BONUS_INSTRUCTED": "Sent to Payroll",
+    "BONUS_PAID": "Bonus paid",
+    "NOT_QUALIFIED": "Not qualified",
+    "REJECTED": "Rejected",
+    "WITHDRAWN": "Withdrawn"
+  },
+  "my": {
+    "title": "My referrals",
+    "subTitle": "Refer someone you know; you see the stage only, never the evaluation",
+    "submit": "Refer a candidate",
+    "submitted": "Referral sent",
+    "openingId": "Opening id",
+    "fullName": "Full name of the referred person",
+    "email": "E-mail",
+    "phone": "Phone",
+    "relationship": "Relationship",
+    "contactRequired": "An e-mail or a phone is required",
+    "stage": "Stage"
+  },
+  "stage": {
+    "SUBMITTED": "Submitted",
+    "IN_PROCESS": "In process",
+    "HIRED": "Hired",
+    "BONUS_PENDING": "Bonus pending",
+    "BONUS_PAID": "Bonus paid",
+    "CLOSED": "Closed"
+  },
+  "costs": {
+    "title": "Recruitment cost",
+    "subTitle": "Costs per posting, opening, channel (VND); voided with a reason, never deleted",
+    "create": "Record a cost",
+    "category": "Category",
+    "incurredOn": "Incurred on",
+    "channel": "Channel",
+    "vendor": "Vendor",
+    "description": "Description",
+    "void": "Void",
+    "voided": "Cost voided"
+  },
+  "category": {
+    "JOB_BOARD": "Job board",
+    "AGENCY": "Agency",
+    "REFERRAL_BONUS": "Referral bonus",
+    "ASSESSMENT": "Assessment",
+    "EVENT": "Event",
+    "ADVERTISING": "Advertising",
+    "OTHER": "Other"
+  },
+  "reports": {
+    "title": "Hiring reports",
+    "report": "Report",
+    "period": "Period",
+    "totals": "Totals",
+    "suppressed": "< 5 (hidden)",
+    "notes": "Notes"
+  },
+  "report": {
+    "source-effectiveness": "R-05 Source effectiveness",
+    "cost": "R-06 Recruitment cost",
+    "referrals": "R-10 Referral programme",
+    "diversity": "R-11 Diversity (anonymised, min group 5)",
+    "quality-of-hire": "R-13 Quality of hire",
+    "privacy": "R-12 Privacy compliance"
+  },
+  "privacy": {
+    "title": "Candidate privacy",
+    "subTitle": "Legal holds and anonymisation when retention ends",
+    "holds": "Active legal holds",
+    "placeHold": "Place a legal hold",
+    "candidateId": "Candidate id",
+    "reviewOn": "Review on",
+    "placed": "Legal hold placed",
+    "release": "Release",
+    "released": "Legal hold released",
+    "retention": "Retention",
+    "dryRun": "Check (no deletion)",
+    "apply": "Anonymise now",
+    "applyConfirm": "Destroy the keys and erase the personal data of every candidate whose retention ended? This cannot be undone.",
+    "result": "{eligible} candidates expired, {held} on hold, {applied} anonymised."
+  }
+}
