@@ -12,6 +12,8 @@ import vn.yourhrm.people.internal.domain.checklist.ChecklistRules.Candidate;
 import vn.yourhrm.people.internal.domain.checklist.ChecklistRules.TaskState;
 import vn.yourhrm.people.internal.domain.checklist.TaskDefinition;
 import vn.yourhrm.people.internal.domain.offboarding.ObligationRules;
+import vn.yourhrm.people.internal.domain.preboarding.PreboardingCatalogue;
+import vn.yourhrm.people.internal.domain.preboarding.PreboardingCatalogue.ItemState;
 
 /** Pure rules of checklists (BR-PPL-060/063) and post-separation obligations (BR-PPL-076). */
 class LifecycleRulesTest {
@@ -82,5 +84,25 @@ class LifecycleRulesTest {
         assertThat(ObligationRules.due(monday, null, (d, n) -> d)).isNull();
         assertThat(ObligationRules.anchorOf(ObligationRules.PIT_WITHHOLDING_CERT)).isEqualTo("REQUEST");
         assertThat(ObligationRules.anchorOf(ObligationRules.SI_BOOK_RETURN)).isEqualTo("TERMINATION");
+    }
+
+    @Test
+    void preboardingValuesAreValidatedAndCompletionNeedsEveryMandatoryItemSettled() {
+        var mobile = PreboardingCatalogue.find("MOBILE").orElseThrow();
+        assertThat(PreboardingCatalogue.validate(mobile, " 0912 345.678 ")).isEqualTo("0912345678");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> PreboardingCatalogue.validate(mobile, "12ab"))
+                .isInstanceOf(IllegalArgumentException.class);
+        var si = PreboardingCatalogue.find("SI_NUMBER").orElseThrow();
+        assertThat(PreboardingCatalogue.validate(si, "01234 56789")).isEqualTo("0123456789");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> PreboardingCatalogue.validate(si, "123"))
+                .isInstanceOf(IllegalArgumentException.class);
+        var items = java.util.List.of(new ItemState("MOBILE", true, "SUBMITTED"),
+                new ItemState("ID_SCAN", true, "REJECTED"), new ItemState("DEGREE", false, "PENDING"));
+        assertThat(PreboardingCatalogue.missingForSubmit(items)).containsExactly("ID_SCAN");
+        assertThat(PreboardingCatalogue.complete(items)).isFalse();
+        assertThat(PreboardingCatalogue.complete(java.util.List.of(new ItemState("MOBILE", true, "VERIFIED"),
+                new ItemState("ID_SCAN", true, "WAIVED"), new ItemState("DEGREE", false, "PENDING")))).isTrue();
+        assertThat(PreboardingCatalogue.editable("VERIFIED")).isFalse();
+        assertThat(PreboardingCatalogue.ITEMS).hasSize(11);
     }
 }
