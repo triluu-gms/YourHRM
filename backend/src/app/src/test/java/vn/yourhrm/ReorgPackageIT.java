@@ -121,11 +121,11 @@ class ReorgPackageIT extends IntegrationTest {
         return UUID.fromString(ids.getFirst());
     }
 
-    /** A second tenant owner (the requester cannot approve their own package). */
-    static TestUser approver(World w) {
-        UUID role = ADMIN.queryForObject("select id from core.role where tenant_id = ? and code = 'TENANT_OWNER'",
-                UUID.class, w.tenant());
-        TestUser u = FIX.user(w.tenant(), "approver-" + w.tenant().toString().substring(24) + "@test.local");
+    /** A user who may plan and submit packages but is not a Tenant Owner (CORE-P2-01: needs the owner's approval). */
+    static TestUser planner(World w) {
+        UUID role = FIX.role(w.tenant(), "REORG_PLANNER", false, "core.reorg.view", "core.reorg.manage",
+                "core.org_unit.view", "core.position.view");
+        TestUser u = FIX.user(w.tenant(), "planner-" + w.tenant().toString().substring(24) + "@test.local");
         FIX.assign(u, role, "TENANT", List.of(), true, START, null);
         return u;
     }
@@ -181,10 +181,12 @@ class ReorgPackageIT extends IntegrationTest {
                     select count(*) from core.org_unit_version where org_unit_id = ? and valid_to is null""",
                     Integer.class, w.a().id())).isEqualTo(1);
 
-            TestUser approver = approver(w);
-            submit(w.owner(), p, null).andExpect(status().isOk())
-                    .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"));
-            mvc.perform(post("/api/v1/core/workflow/tasks/" + pendingTask(approver) + "/actions").with(as(approver))
+            // submitted by a planner (not a Tenant Owner): it waits for the Tenant Owner's approval
+            TestUser planner = planner(w);
+            submit(planner, p, null).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"))
+                    .andExpect(jsonPath("$.workflowInstanceId").isNotEmpty());
+            mvc.perform(post("/api/v1/core/workflow/tasks/" + pendingTask(w.owner()) + "/actions").with(as(w.owner()))
                             .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"APPROVE\"}"))
                     .andExpect(status().isNoContent());
 
@@ -216,14 +218,10 @@ class ReorgPackageIT extends IntegrationTest {
     }
 
     @Test
-    void retroPackagesNeedTheBackdateRightAndAReason() throws Exception {
+    void aTenantOwnersRetroPackageNeedsAReasonAndIsSelfApproved() throws Exception {
         World w = world("reorg-retro");
-        UUID role = FIX.role(w.tenant(), "REORG_PLANNER", false, "core.reorg.view", "core.reorg.manage",
-                "core.org_unit.view");
-        TestUser planner = FIX.user(w.tenant(), "planner@test.local");
-        FIX.assign(planner, role, "TENANT", List.of(), true, START, null);
+        TestUser planner = planner(w);
 
-        approver(w);
         UUID p = pkg(planner, w, "RO-RETRO", TODAY.minusDays(10));
         change(planner, p, "{\"changeType\":\"RENAME\",\"orgUnitId\":\"" + w.b().id()
                 + "\",\"attributes\":{\"nameVi\":\"Phòng B mới\"}}").andExpect(status().isOk());
@@ -231,8 +229,34 @@ class ReorgPackageIT extends IntegrationTest {
                 .andExpect(jsonPath("$.code").value("reorg-backdate-forbidden"));
         submit(w.owner(), p, null).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("retro-reason-required"));
+
+        // CORE-P2-01: the Tenant Owner's own package is approved at once (no approver needed) and, being due,
+        // activated right after the submit
         submit(w.owner(), p, "Quyết định ký trễ").andExpect(status().isOk())
-                .andExpect(jsonPath("$.retro").value(true));
+                .andExpect(jsonPath("$.retro").value(true))
+                .andExpect(jsonPath("$.workflowInstanceId").isEmpty());
+        assertThat(pkgStatus(p)).isEqualTo("ACTIVE");
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from audit.audit_event where tenant_id = ? and action = 'REORG_SELF_APPROVE'""",
+                Integer.class, w.tenant())).isEqualTo(1);
+        assertThat(ADMIN.queryForObject("""
+                select name_vi from core.org_unit_version where org_unit_id = ? and valid_from = ?""",
+                String.class, w.b().id(), Date.valueOf(TODAY.minusDays(10)))).isEqualTo("Phòng B mới");
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from core.workflow_instance where tenant_id = ? and subject_id = ?""",
+                Integer.class, w.tenant(), p)).isZero();
+    }
+
+    @Test
+    void aPlannersPackageWaitsForTheTenantOwnerAndCanBeCancelled() throws Exception {
+        World w = world("reorg-pending");
+        TestUser planner = planner(w);
+        UUID p = pkg(planner, w, "RO-LATER", TODAY.plusMonths(1));
+        change(planner, p, "{\"changeType\":\"RENAME\",\"orgUnitId\":\"" + w.b().id()
+                + "\",\"attributes\":{\"nameVi\":\"Phòng B mới\"}}").andExpect(status().isOk());
+        submit(planner, p, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"));
+        assertThat(pendingTask(w.owner())).isNotNull();
 
         // cancelling a pending package also cancels its approval
         mvc.perform(post("/api/v1/core/reorg-packages/" + p + "/cancel").with(as(w.owner()))

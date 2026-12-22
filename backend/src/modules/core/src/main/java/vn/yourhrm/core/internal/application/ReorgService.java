@@ -796,6 +796,15 @@ public class ReorgService implements ReorgMappings {
             conditions.put("affectedEmployees", impact.affectedEmployees());
             conditions.put("hasDissolution", store.changes(id).stream().anyMatch(c -> "DISSOLVE".equals(c.changeType())));
             conditions.values().removeIf(Objects::isNull);
+            if (isTenantOwner(TenantContext.current().userAccountId())) {
+                // PM decision CORE-P2-01: a Tenant Owner's package is approved at once (self-approval, audited);
+                // then it continues as after a normal approval (activation now if due, else the daily job).
+                audit.record(new BusinessAction("REORG_SELF_APPROVE", "core", "reorg_package", id, p.legalEntityId(),
+                        Map.of("code", p.code(), "approver", "TENANT_OWNER", "retro", String.valueOf(retro),
+                                "effectiveDate", p.effectiveDate().toString())));
+                applyOutcome(id, "APPROVED");
+                return view(store.find(id).orElseThrow(), true);
+            }
             int version = store.find(id).orElseThrow().version();
             StartResult started = workflow.getObject().start(new StartRequest(PositionCatalogues.PROCESS_REORG,
                     PositionCatalogues.SUBJECT_REORG, id, version, "reorg:" + id + ":" + version, null, null,
@@ -804,6 +813,24 @@ public class ReorgService implements ReorgMappings {
                     .param("w", started.instanceId()).param("t", tenant).param("id", id).update();
             return view(store.find(id).orElseThrow(), true);
         });
+    }
+
+    /**
+     * Whether the user holds the system role TENANT_OWNER with tenant scope today (CORE-P2-01 self-approval).
+     */
+    // CORE-INTEGRATE: share Tenant Owner self-approval with Dev3 (core.ROLE_GRANT) / Dev2 (workflow) as one helper.
+    private boolean isTenantOwner(UUID userId) {
+        if (userId == null) {
+            return false;
+        }
+        return jdbc.sql("""
+                        select exists (select 1 from core.role_assignment ra
+                                         join core.role r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
+                                        where ra.tenant_id = :t and ra.user_id = :u and r.code = 'TENANT_OWNER'
+                                          and r.is_system and ra.scope_type = 'TENANT'
+                                          and ra.valid_from <= :d and (ra.valid_to is null or ra.valid_to > :d))""")
+                .param("t", TenantContext.current().tenantId()).param("u", userId).param("d", clock.today())
+                .query(Boolean.class).single();
     }
 
     /**
