@@ -321,7 +321,10 @@ class AuditChainJobsIT extends IntegrationTest {
         Map<String, Object> logRow = ADMIN.queryForMap("""
                 select event_count, min_seq, max_seq, categories::text as categories
                   from audit.retention_purge_log where tenant_id = ?""", tenant);
-        assertThat(logRow).containsEntry("event_count", 7L).containsEntry("min_seq", 1L).containsEntry("max_seq", 7L);
+        assertThat(logRow).containsEntry("event_count", 7L);
+        // the seq range depends on what the fixtures sealed before the back-dated events (shared test context)
+        long maxSeq = ((Number) logRow.get("max_seq")).longValue();
+        assertThat(maxSeq - ((Number) logRow.get("min_seq")).longValue()).isEqualTo(6L);
         assertThat((String) logRow.get("categories")).contains("\"SECURITY\": {\"years\": 2, \"events\": 2}");
         assertThat(ADMIN.queryForObject(
                 "select count(*) from audit.audit_event where tenant_id = ? and action = 'AUDIT_RETENTION_PURGED'",
@@ -334,8 +337,8 @@ class AuditChainJobsIT extends IntegrationTest {
         AuditChainVerifier.Report r = verifier.verify(sealerDb, tenant,
                 new AuditChainVerifier.Request(AuditChainVerifier.SCHEDULED, AuditChainVerifier.FULL, null, null, null));
         assertThat(r.intact()).isTrue();
-        assertThat(r.purgedThroughSeq()).isEqualTo(7);
-        assertThat(r.fromSeq()).isEqualTo(8);
+        assertThat(r.purgedThroughSeq()).isEqualTo(maxSeq);
+        assertThat(r.fromSeq()).isEqualTo(maxSeq + 1);
         mvc.perform(get("/api/v1/core/audit/retention/purges").with(as(viewer)))
                 .andExpect(jsonPath("$[0].eventCount").value(7));
     }
