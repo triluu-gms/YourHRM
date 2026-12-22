@@ -1,0 +1,11 @@
+{
+  "nav": {
+    "rec": {
+      "planningGroup": "Planning and hiring",
+      "plans": "Staffing plans",
+      "requisitions": "Requisitions",
+      "openings": "Job openings",
+      "planningReports": "Planning reports"
+    }
+  }
+}
