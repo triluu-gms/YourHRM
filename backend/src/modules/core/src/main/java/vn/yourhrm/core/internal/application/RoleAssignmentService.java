@@ -39,14 +39,12 @@ public class RoleAssignmentService {
     private final ApplicationEventPublisher events;
     private final BusinessClock clock;
     private final SodService sod;
-    private final RoleGrantPolicy grantPolicy;
     private final AuditWriter audit;
 
     public RoleAssignmentService(RoleAssignmentRepository assignments, RoleRepository roles,
             UserAccountRepository users, MasterDataQueries masterData, ApplicationEventPublisher events,
-            BusinessClock clock, SodService sod, RoleGrantPolicy grantPolicy, AuditWriter audit) {
+            BusinessClock clock, SodService sod, AuditWriter audit) {
         this.sod = sod;
-        this.grantPolicy = grantPolicy;
         this.audit = audit;
         this.assignments = assignments;
         this.roles = roles;
@@ -81,19 +79,15 @@ public class RoleAssignmentService {
     }
 
     /**
-     * Direct grant (US-CORE-035). A privileged role needs an approved grant request when
-     * {@code core.role_grant_approval_required} is on (BR-CORE-036): refused here with 422 {@code approval-required};
-     * the controller routes such grants to {@link RoleGrantService}. SoD BLOCK rules refuse the grant, WARN rules are
+     * Direct grant (US-CORE-035), also used by system flows (tenant bootstrap). Users grant through
+     * {@link RoleGrantService#grantOrRequest}, which sends a privileged role for approval when
+     * {@code core.role_grant_approval_required} is on (BR-CORE-036). SoD BLOCK rules refuse the grant, WARN rules are
      * returned with it and audited (BR-CORE-037).
      */
     @Transactional
     public AssignmentView grant(UUID userId, GrantCommand cmd) {
         UUID tenant = TenantContext.current().tenantId();
         Validated v = validate(tenant, userId, cmd);
-        if (grantPolicy.requiresApproval(v.role().getId())) {
-            throw ApiException.unprocessable("approval-required",
-                    "Role " + v.role().getCode() + " is privileged: submit a grant request for approval");
-        }
         return apply(tenant, userId, v, null);
     }
 

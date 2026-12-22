@@ -54,11 +54,17 @@ BEGIN
   IF v_code IS NULL OR EXISTS (SELECT 1 FROM core.code_list WHERE list_code = v_code) THEN
     RETURN NEW;
   END IF;
-  IF NEW.tenant_id <> sys.global_tenant_id()
-     AND EXISTS (SELECT 1 FROM core.tenant_code_list WHERE tenant_id = NEW.tenant_id AND list_code = v_code) THEN
-    RETURN NEW;
+  IF NEW.tenant_id <> sys.global_tenant_id() THEN
+    BEGIN
+      IF EXISTS (SELECT 1 FROM core.tenant_code_list WHERE tenant_id = NEW.tenant_id AND list_code = v_code) THEN
+        RETURN NEW;
+      END IF;
+    EXCEPTION WHEN insufficient_privilege THEN
+      NULL; -- roles without access to tenant lists (e.g. the platform release role) see vendor lists only
+    END;
   END IF;
-  RAISE EXCEPTION 'unknown code list %', v_code USING ERRCODE = 'foreign_key_violation';
+  RAISE EXCEPTION 'insert or update on table % violates code list reference: unknown list %', TG_TABLE_NAME, v_code
+    USING ERRCODE = 'foreign_key_violation';
 END $$;
 REVOKE EXECUTE ON FUNCTION core.tg_code_list_ref() FROM PUBLIC;
 
