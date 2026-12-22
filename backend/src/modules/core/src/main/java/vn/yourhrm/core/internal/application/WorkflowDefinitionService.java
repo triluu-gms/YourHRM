@@ -44,9 +44,8 @@ import vn.yourhrm.shared.workflow.api.WorkflowService.StartRequest;
 @Service
 public class WorkflowDefinitionService {
 
-    /** Step resolvers that need data Phase 1 does not have; they resolve to nothing (fallback applies). */
-    static final Set<ApproverResolver.Type> UNSUPPORTED = Set.of(ApproverResolver.Type.POSITION_HOLDER,
-            ApproverResolver.Type.FUNCTIONAL_MANAGER);
+    /** Step resolvers that need data not built yet (functional managers, P3); they resolve to nothing. */
+    static final Set<ApproverResolver.Type> UNSUPPORTED = Set.of(ApproverResolver.Type.FUNCTIONAL_MANAGER);
 
     private final JdbcClient jdbc;
     private final CoreJson json;
@@ -591,6 +590,7 @@ public class WorkflowDefinitionService {
                     case ROLE_IN_SCOPE -> res.params().containsKey("roleCode") ? null : "roleCode";
                     case USER -> res.params().containsKey("userId") ? null : "userId";
                     case REQUEST_FIELD -> res.params().containsKey("field") ? null : "field";
+                    case POSITION_HOLDER -> res.params().containsKey("positionId") ? null : "positionId";
                     default -> null;
                 };
                 if (missing != null) {

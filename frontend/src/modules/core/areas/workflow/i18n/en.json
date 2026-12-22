@@ -624,6 +624,7 @@
     "param": {
       "levels": "Levels up",
       "orgUnitId": "Org unit (id)",
+      "positionId": "Position (id)",
       "roleCode": "Role code",
       "userId": "Approver",
       "field": "Request field"

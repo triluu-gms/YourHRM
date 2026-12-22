@@ -7,11 +7,14 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import vn.yourhrm.core.api.PositionHolders;
 import vn.yourhrm.core.internal.domain.SystemRoleCodes;
 import vn.yourhrm.core.internal.infra.AuthorisationQueries;
 import vn.yourhrm.shared.auth.api.AuthorizationTarget;
@@ -42,9 +45,11 @@ public class ApproverChainResolver {
     private final JdbcClient jdbc;
     private final AuthorisationQueries queries;
     private final CoreAuthorizationService authorization;
+    private final ObjectProvider<PositionHolders> positionHolders;
 
     public ApproverChainResolver(JdbcClient jdbc, AuthorisationQueries queries,
-            CoreAuthorizationService authorization) {
+            CoreAuthorizationService authorization, ObjectProvider<PositionHolders> positionHolders) {
+        this.positionHolders = positionHolders;
         this.jdbc = jdbc;
         this.queries = queries;
         this.authorization = authorization;
@@ -344,10 +349,27 @@ public class ApproverChainResolver {
                 yield v == null ? new Found(List.of(), "field " + p.get("field") + " is empty")
                         : new Found(List.of(UUID.fromString(String.valueOf(v))), "request field " + p.get("field"));
             }
-            // CORE-INTEGRATE: Dev1 positions (BR-CORE-022..024) - resolve POSITION_HOLDER to the position's holder
-            case POSITION_HOLDER, FUNCTIONAL_MANAGER ->
-                    new Found(List.of(), "not available in Phase 1 (positions P2, functional managers P3)");
+            case POSITION_HOLDER -> positionHolders(tenant, UUID.fromString(p.get("positionId")), date);
+            case FUNCTIONAL_MANAGER -> new Found(List.of(), "not available (functional managers P3)");
         };
+    }
+
+    /**
+     * BR-CORE-022..024: the user accounts of the holders of a position on {@code date}, from People's
+     * {@link PositionHolders} SPI (no implementation yet: nobody holds a seat, so the step's fallback applies).
+     */
+    private Found positionHolders(UUID tenant, UUID positionId, LocalDate date) {
+        List<UUID> employments = positionHolders.getIfAvailable(() -> PositionHolders.NONE)
+                .holders(List.of(positionId), date).getOrDefault(positionId, List.of()).stream()
+                .map(PositionHolders.Holder::employmentId).filter(Objects::nonNull).distinct().toList();
+        if (employments.isEmpty()) {
+            return new Found(List.of(), "position " + positionId + " has no holder");
+        }
+        List<UUID> users = jdbc.sql("""
+                        select id from core.user_account
+                         where tenant_id = :t and employment_id in (:e) order by login""")
+                .param("t", tenant).param("e", employments).query(UUID.class).list();
+        return new Found(users, "holder(s) of position " + positionId);
     }
 
     /** Distinct managers walking up from {@code orgUnitId}, skipping units without a manager or managed by excluded users. */

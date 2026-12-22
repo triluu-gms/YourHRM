@@ -624,6 +624,7 @@
     "param": {
       "levels": "Số cấp lên trên",
       "orgUnitId": "Mã đơn vị (id)",
+      "positionId": "Mã vị trí (id)",
       "roleCode": "Mã vai trò",
       "userId": "Người duyệt",
       "field": "Trường của yêu cầu"

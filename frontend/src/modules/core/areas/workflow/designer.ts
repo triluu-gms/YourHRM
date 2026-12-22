@@ -12,9 +12,10 @@ export const RESOLVER_PARAMS: Partial<Record<ApproverResolverType, string[]>> = 
   ROLE_IN_SCOPE: ['roleCode'],
   USER: ['userId'],
   REQUEST_FIELD: ['field'],
+  POSITION_HOLDER: ['positionId'],
 };
 
-/** Resolver types an admin can pick (POSITION_HOLDER / FUNCTIONAL_MANAGER resolve to nobody until positions exist). */
+/** Resolver types an admin can pick (POSITION_HOLDER finds nobody until People reports position holders). */
 export const DESIGNER_RESOLVERS: ApproverResolverType[] = [
   'LINE_MANAGER',
   'MANAGER_N_UP',
@@ -23,6 +24,7 @@ export const DESIGNER_RESOLVERS: ApproverResolverType[] = [
   'USER',
   'REQUESTER_PICK',
   'REQUEST_FIELD',
+  'POSITION_HOLDER',
 ];
 
 /** Request attributes every process type has (`StepCondition.BUILT_IN`). */

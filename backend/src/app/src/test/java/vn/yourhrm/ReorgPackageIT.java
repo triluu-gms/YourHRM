@@ -267,6 +267,47 @@ class ReorgPackageIT extends IntegrationTest {
                 String.class, started.instanceId())).hasSize(1).first().asString().contains("RO-RERESOLVE");
     }
 
+    /** Approver resolver POSITION_HOLDER (BR-CORE-022..024): the user accounts of the holders from People's SPI. */
+    @Test
+    void aPositionHolderStepGoesToTheHolderOfThePosition() throws Exception {
+        World w = world("wf-position-holder");
+        TestProcessTypes.register(ADMIN);
+        UUID pa = position(w, "PH", w.a().id());
+        TestUser holder = FIX.user(w.tenant(), "holder@test.local");
+        TestUser employee = FIX.user(w.tenant(), "emp@test.local");
+        UUID employment = UUID.randomUUID();
+        ADMIN.update("update core.user_account set employment_id = ? where id = ?", employment, holder.userId());
+        OrgPositionTestBeans.HOLDERS.put(pa, List.of(new Holder(employment, "E9", "Lê Văn C", BigDecimal.ONE,
+                "PRIMARY", null)));
+        try {
+            mvc.perform(post("/api/v1/core/workflow-definitions/drafts").with(as(w.owner()))
+                            .contentType(MediaType.APPLICATION_JSON).content("""
+                                    {"processTypeCode":"att.TEST_OT","code":"OT-POS","nameVi":"OT",
+                                     "steps":[{"stepKey":"pos","nameVi":"Người giữ vị trí",
+                                               "resolver":{"type":"POSITION_HOLDER"},"allowReturn":true}]}"""))
+                    .andExpect(status().isUnprocessableContent());
+            String draft = mvc.perform(post("/api/v1/core/workflow-definitions/drafts").with(as(w.owner()))
+                            .contentType(MediaType.APPLICATION_JSON).content("""
+                                    {"processTypeCode":"att.TEST_OT","code":"OT-POS","nameVi":"OT",
+                                     "steps":[{"stepKey":"pos","nameVi":"Người giữ vị trí",
+                                               "resolver":{"type":"POSITION_HOLDER","params":{"positionId":"%s"}},
+                                               "allowReturn":true}]}""".formatted(pa)))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            mvc.perform(post("/api/v1/core/workflow-definitions/" + JsonPath.read(draft, "$.id") + "/versions/"
+                            + JsonPath.read(draft, "$.versions[0].id") + "/publish").with(as(w.owner()))
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"validFrom\":\"2020-01-01\"}"))
+                    .andExpect(status().isOk());
+            UUID subject = UUID.randomUUID();
+            StartResult started = TenantContext.callWith(new TenantContext(w.tenant(), employee.userId(),
+                    employee.identityId().toString(), "t", "vi-VN"), () -> workflow.start(new StartRequest(
+                    TestProcessTypes.OVERTIME, "att.overtime_request", subject, 1, "ot-" + subject, null, null, w.le(),
+                    w.a().id(), null, null, Map.of(), Map.of("otType", "WEEKDAY"), Map.of())));
+            assertThat(pendingAssignees(started.instanceId())).containsExactly(holder.userId().toString());
+        } finally {
+            OrgPositionTestBeans.HOLDERS.remove(pa);
+        }
+    }
+
     private static List<String> pendingAssignees(UUID instanceId) {
         return ADMIN.queryForList("""
                 select assignee_user_id::text from core.workflow_task
