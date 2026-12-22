@@ -221,7 +221,11 @@ public class MasterDataService implements MasterData {
     public List<CodeListView> codeLists() {
         return jdbc.sql("""
                         select list_code, name_vi, name_en, is_tenant_extensible, is_statutory, owner_module
-                          from core.code_list order by list_code""")
+                          from core.code_list
+                        union all -- Dev3 core-p2: the tenant's own lists (BR-CORE-083)
+                        select list_code, name_vi, name_en, true, false, 'tenant'
+                          from core.tenant_code_list where is_active
+                         order by 1""")
                 .query((rs, n) -> new CodeListView(rs.getString(1), rs.getString(2), rs.getString(3), rs.getBoolean(4),
                         rs.getBoolean(5), rs.getString(6)))
                 .list();
@@ -231,8 +235,10 @@ public class MasterDataService implements MasterData {
     @Transactional(readOnly = true)
     public List<CodeValueView> codeValues(String listCode, LocalDate asOf, String query, boolean includeInactive) {
         LocalDate date = asOf == null ? clock.today() : asOf;
-        if (!jdbc.sql("select exists (select 1 from core.code_list where list_code = :l)").param("l", listCode)
-                .query(Boolean.class).single()) {
+        if (!jdbc.sql("""
+                        select exists (select 1 from core.code_list where list_code = :l)
+                            or exists (select 1 from core.tenant_code_list where list_code = :l)""")
+                .param("l", listCode).query(Boolean.class).single()) {
             throw ApiException.notFound("Code list", listCode);
         }
         return jdbc.sql("""
