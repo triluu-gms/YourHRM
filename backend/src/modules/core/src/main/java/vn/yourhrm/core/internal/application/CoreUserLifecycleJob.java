@@ -20,7 +20,8 @@ import vn.yourhrm.shared.common.tenancy.TenantStates;
 
 /**
  * Core's scheduled effective-date work per tenant (NFR-CORE-015: 00:00 Asia/Ho_Chi_Minh, idempotent, re-runnable),
- * run by {@code CoreJobScheduling}. Each step is isolated, so one failure never stops the others or another tenant:
+ * run by the {@code core.DailyLifecycle} task ({@code CoreJobTasks}). Each step is isolated, so one failure never
+ * stops the others or another tenant:
  * <ol>
  *   <li>{@code EXPIRED_USERS}: {@link UserLifecycle#deactivateExpiredUsers} (non-employee users past
  *       {@code expires_at}, BR-CORE-030);</li>

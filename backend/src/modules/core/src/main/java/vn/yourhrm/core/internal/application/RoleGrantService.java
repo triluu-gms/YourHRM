@@ -37,8 +37,8 @@ import vn.yourhrm.shared.workflow.api.WorkflowService.StartRequest;
  * Time-bound grants of privileged roles with approval (BR-CORE-036). A grant request keeps the full grant (role,
  * scope, period, reason); it is approved through the workflow engine (process type {@code core.ROLE_GRANT}, tenant
  * owners approve; a Tenant Owner requester self-approves in the engine, CORE-P2-01/02) and becomes a
- * {@code core.role_assignment} when the workflow is APPROVED. SoD BLOCK rules are checked at request and again at approval (BR-CORE-037). The end of a
- * time-bound assignment is handled by {@link RoleGrantExpiryJob}.
+ * {@code core.role_assignment} when the workflow is APPROVED. SoD BLOCK rules are checked at request and again at
+ * approval (BR-CORE-037). The end of a time-bound assignment is handled by {@link RoleGrantExpiryJob}.
  */
 @Service
 public class RoleGrantService {
