@@ -24,6 +24,8 @@ import vn.yourhrm.core.api.Notifications.SendRequest;
 import vn.yourhrm.core.internal.application.RoleAssignmentService.AssignmentView;
 import vn.yourhrm.core.internal.application.RoleAssignmentService.GrantCommand;
 import vn.yourhrm.core.internal.application.RoleAssignmentService.Validated;
+import vn.yourhrm.core.internal.domain.SystemRoleCodes;
+import vn.yourhrm.core.internal.infra.AuditWriter;
 import vn.yourhrm.core.internal.infra.CoreJson;
 import vn.yourhrm.shared.auth.api.ScopeType;
 import vn.yourhrm.shared.common.error.ApiException;
@@ -54,9 +56,12 @@ public class RoleGrantService {
     private final Notifications notifications;
     private final CoreJson json;
     private final BusinessClock clock;
+    private final AuditWriter audit;
 
     public RoleGrantService(JdbcClient jdbc, RoleAssignmentService assignments, RoleGrantPolicy policy, SodService sod,
-            WorkflowService workflow, Notifications notifications, CoreJson json, BusinessClock clock) {
+            WorkflowService workflow, Notifications notifications, CoreJson json, BusinessClock clock,
+            AuditWriter audit) {
+        this.audit = audit;
         this.jdbc = jdbc;
         this.assignments = assignments;
         this.policy = policy;
@@ -123,6 +128,10 @@ public class RoleGrantService {
                 .param("st", v.scopeType().name()).param("ids", uuidArray(v.scopeIds()))
                 .param("sub", v.includeSubtree()).param("from", v.validFrom()).param("to", v.validTo())
                 .param("reason", reason.trim()).param("warn", json.write(warnings)).param("by", requester).update();
+
+        if (requesterIsTenantOwner(tenant, requester)) {
+            return selfApprove(tenant, userId, v, id, reason.trim());
+        }
 
         String login = jdbc.sql("select login from core.user_account where tenant_id = :t and id = :u")
                 .param("t", tenant).param("u", userId).query(String.class).single();
@@ -240,6 +249,42 @@ public class RoleGrantService {
         notify(AccessConfigCatalogues.EVENT_GRANT_APPROVED, r, r.userId());
         return Map.of("grantRequestStatus", "APPROVED", "assignmentId", a.id().toString());
     }
+
+    /**
+     * PM decision CORE-P2-01: a grant requested by a holder of the Tenant Owner role is approved at once (nobody above
+     * the owner to route it to). SoD was enforced before this point, the reason is kept, and the self-approval is
+     * written to the audit trail. CORE-INTEGRATE: share Tenant Owner self-approval with Dev1/Dev2 (core.REORG uses the
+     * same rule; a shared helper in the workflow engine would record it as a workflow step instead of an audit event).
+     */
+    private boolean requesterIsTenantOwner(UUID tenant, UUID requester) {
+        return requester != null && jdbc.sql("""
+                        select exists (select 1 from core.role_assignment ra
+                                         join core.role r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
+                                        where ra.tenant_id = :t and ra.user_id = :u and r.code = :owner and r.is_system
+                                          and ra.valid_from <= :d and (ra.valid_to is null or ra.valid_to > :d))""")
+                .param("t", tenant).param("u", requester).param("owner", SystemRoleCodes.TENANT_OWNER)
+                .param("d", clock.today()).query(Boolean.class).single();
+    }
+
+    private RequestView selfApprove(UUID tenant, UUID userId, Validated v, UUID requestId, String reason) {
+        GrantCommand cmd = new GrantCommand(v.role().getId(), v.scopeType(), v.scopeIds(), v.includeSubtree(),
+                v.validFrom(), v.validTo());
+        AssignmentView a = assignments.applyApproved(userId, cmd, requestId);
+        jdbc.sql("""
+                        update core.role_grant_request set status = 'APPROVED', assignment_id = :a, decided_at = now(),
+                               decision_note = :n
+                         where tenant_id = :t and id = :id""")
+                .param("a", a.id()).param("n", SELF_APPROVED_NOTE).param("t", tenant).param("id", requestId).update();
+        audit.append(AuditWriter.Event.ofCurrentActor("SELF_APPROVE", "core", "role_grant_request", requestId, null,
+                Map.of("decision", "CORE-P2-01", "approvedAs", "TENANT_OWNER", "userId", userId.toString(),
+                        "roleCode", v.role().getCode(), "assignmentId", a.id().toString(), "reason", reason),
+                false));
+        RequestView r = get(requestId);
+        notify(AccessConfigCatalogues.EVENT_GRANT_APPROVED, r, userId);
+        return r;
+    }
+
+    static final String SELF_APPROVED_NOTE = "Self-approved by the Tenant Owner (CORE-P2-01)";
 
     private Map<String, Object> fail(RequestView r, String why) {
         jdbc.sql("""

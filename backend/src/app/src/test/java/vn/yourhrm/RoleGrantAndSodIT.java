@@ -41,6 +41,7 @@ class RoleGrantAndSodIT extends IntegrationTest {
     static UUID tenant;
     static TestUser owner;
     static TestUser approver;
+    static TestUser requester; // an HR delegate who may grant roles but is not a Tenant Owner
     static UUID userAdmin; // privileged
     static UUID leViewer;
     static UUID orgViewer;
@@ -54,12 +55,20 @@ class RoleGrantAndSodIT extends IntegrationTest {
         approver = FIX.user(tenant, "approver-" + UUID.randomUUID() + "@test.local");
         FIX.assign(approver, ownerRole, "TENANT", List.of(), true, TestFixtures.EPOCH, null);
         userAdmin = FIX.role(tenant, "USER_ADMIN", false, "core.role_assignment.create", "core.user.view");
+        UUID delegate = FIX.role(tenant, "HR_DELEGATE", false, "core.role_assignment.create", "core.role_assignment.view",
+                "core.user.view");
+        requester = FIX.user(tenant, "delegate-" + UUID.randomUUID() + "@test.local");
+        FIX.assign(requester, delegate, "TENANT", List.of(), true, TestFixtures.EPOCH, null);
         leViewer = FIX.role(tenant, "LE_VIEWER", false, "core.legal_entity.view");
         orgViewer = FIX.role(tenant, "ORG_VIEWER", false, "core.org_unit.view");
     }
 
     private ResultActions grant(TestUser u, String body) throws Exception {
-        return mvc.perform(post("/api/v1/core/users/" + u.userId() + "/role-assignments").with(as(owner))
+        return grantAs(requester, u, body);
+    }
+
+    private ResultActions grantAs(TestUser actor, TestUser u, String body) throws Exception {
+        return mvc.perform(post("/api/v1/core/users/" + u.userId() + "/role-assignments").with(as(actor))
                 .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
@@ -132,10 +141,51 @@ class RoleGrantAndSodIT extends IntegrationTest {
                 .andExpect(jsonPath("$.status").value("REJECTED"));
 
         String withdrawn = privilegedRequest(u);
-        mvc.perform(post("/api/v1/core/role-grant-requests/" + withdrawn + "/withdraw").with(as(owner)))
+        mvc.perform(post("/api/v1/core/role-grant-requests/" + withdrawn + "/withdraw").with(as(requester)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("WITHDRAWN"));
         assertThat(ADMIN.queryForObject("select count(*) from core.role_assignment where user_id = ?", Integer.class,
                 u.userId())).isZero();
+    }
+
+    /** PM decision CORE-P2-01: a Tenant Owner's own request is approved at once, still with a reason and SoD. */
+    @Test
+    void aTenantOwnersRequestIsSelfApprovedButStillNeedsAReasonAndPassesSod() throws Exception {
+        TestUser u = FIX.user(tenant, "so-" + UUID.randomUUID() + "@test.local");
+        grantAs(owner, u, "{\"roleId\":\"%s\",\"scopeType\":\"TENANT\"}".formatted(userAdmin))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("reason-required"));
+        String body = grantAs(owner, u, """
+                {"roleId":"%s","scopeType":"TENANT","reason":"Owner grants a deputy"}""".formatted(userAdmin))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.status").value("APPROVED"))
+                .andExpect(jsonPath("$.decisionNote").value("Self-approved by the Tenant Owner (CORE-P2-01)"))
+                .andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(body, "$.id");
+        assertThat((Object) JsonPath.read(body, "$.workflowInstanceId")).isNull();
+        UUID assignment = UUID.fromString(JsonPath.read(body, "$.assignmentId"));
+        assertThat(ADMIN.queryForObject("select grant_request_id from core.role_assignment where id = ?", UUID.class,
+                assignment)).isEqualTo(UUID.fromString(id));
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from audit.audit_event where tenant_id = ? and action = 'SELF_APPROVE'
+                   and object_type = 'role_grant_request' and object_id = ? and actor_id = ?""", Integer.class,
+                tenant, UUID.fromString(id), owner.userId())).isOne();
+
+        // SoD BLOCK still refuses, even for the owner
+        UUID locViewer = FIX.role(tenant, "LOC_VIEWER", false, "core.location.view");
+        TestUser blocked = FIX.user(tenant, "sb-" + UUID.randomUUID() + "@test.local");
+        FIX.assign(blocked, locViewer, "TENANT", List.of(), true, TODAY.minusDays(1), null);
+        mvc.perform(post("/api/v1/core/sod-rules").with(as(owner)).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"code":"OWNER_SOD","name":"Users vs locations","ruleType":"PERMISSION_PAIR",
+                                 "permissionA":"core.user.view","permissionB":"core.location.view",
+                                 "enforcement":"BLOCK","status":"ACTIVE"}"""))
+                .andExpect(status().isCreated());
+        grantAs(owner, blocked, """
+                {"roleId":"%s","scopeType":"TENANT","reason":"Owner grants"}""".formatted(userAdmin))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("sod-conflict"));
+        assertThat(ADMIN.queryForObject("select count(*) from core.role_assignment where user_id = ? and role_id = ?",
+                Integer.class, blocked.userId(), userAdmin)).isZero();
     }
 
     @Test

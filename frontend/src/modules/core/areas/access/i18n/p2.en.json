@@ -30,7 +30,8 @@
     "reason": "Reason",
     "reasonHint": "Required for privileged roles: the grant is sent for approval",
     "submitted": "Sent for approval. The role is granted once the request is approved.",
-    "sodWarning": "Granted with SoD warnings: {rules}"
+    "sodWarning": "Granted with SoD warnings: {rules}",
+    "selfApproved": "Role granted: self-approved by the Tenant Owner (the reason is kept in the audit trail)."
   },
   "sod": {
     "title": "Segregation of duties (SoD)",
