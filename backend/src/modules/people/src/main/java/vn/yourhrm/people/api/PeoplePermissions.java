@@ -83,4 +83,20 @@ public final class PeoplePermissions {
      */
     public static final String ESS_VIEW = "hr.ess.view";
     public static final String ESS_REQUEST = "hr.ess.request";
+
+    // Dev2 ppl-p2 -------------------------------------------------------------------------------------------------
+    /** Employee document repository (BR-PPL-133): view and manage filed documents in scope. */
+    public static final String EMPLOYEE_DOCUMENT_VIEW = "hr.employee_document.view";
+    public static final String EMPLOYEE_DOCUMENT_MANAGE = "hr.employee_document.manage";
+    /** Document categories with retention and confidentiality (BR-PPL-133, NFR-PPL-012); tenant-wide. */
+    public static final String DOCUMENT_CATEGORY_MANAGE = "hr.document_category.manage";
+    /** Place / release a legal hold (NFR-PPL-012, BR-PPL-154); privileged, audited. */
+    public static final String LEGAL_HOLD_MANAGE = "hr.legal_hold.manage";
+    /** Retention purge review and run (BR-PPL-154); privileged. */
+    public static final String RETENTION_EXECUTE = "hr.retention.execute";
+    /** HR letters on request (BR-PPL-132): view the requests, issue / reject them. */
+    public static final String LETTER_VIEW = "hr.letter.view";
+    public static final String LETTER_ISSUE = "hr.letter.issue";
+    /** Send contracts / decisions / letters for e-signature and follow their envelopes (BR-PPL-058/134). */
+    public static final String ESIGN_SEND = "hr.esign.send";
 }

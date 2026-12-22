@@ -77,6 +77,9 @@ public class EmployeeAccess {
      * pre-hire data) needs a tenant-wide grant. Throws 404 "Person" otherwise.
      */
     public void requirePerson(String permission, UUID personId, LocalDate asOf) {
+        if (TRUSTED_PERSON.isBound() && TRUSTED_PERSON.get().equals(personId)) {
+            return; // Dev2 ppl-p2: an approved / directly allowed ESS change request writes the person's own data
+        }
         UUID tenant = TenantContext.current().tenantId();
         var employments = db.jdbc().sql("select id from hr.employment where tenant_id = :t and person_id = :p")
                 .param("t", tenant).param("p", personId).query(UUID.class).list();
@@ -86,6 +89,19 @@ public class EmployeeAccess {
         if (!allowed) {
             throw ApiException.notFound("Person", personId);
         }
+    }
+
+    // Dev2 ppl-p2 (BR-PPL-022) ------------------------------------------------------------------------------------
+    /** Bound to the person whose approved change request is being applied: person-level checks pass for them only. */
+    private static final ScopedValue<UUID> TRUSTED_PERSON = ScopedValue.newInstance();
+
+    /**
+     * Runs {@code work} with the person-level checks ({@link #requirePerson}) waived for {@code personId}: the caller
+     * (the ESS change-request flow, BR-PPL-022) has authorised the change itself (employee on their own record for a
+     * directly allowed field, or the Core approval). Employment-level checks are unaffected.
+     */
+    public static <T> T asTrustedPersonChange(UUID personId, java.util.function.Supplier<T> work) {
+        return ScopedValue.where(TRUSTED_PERSON, personId).call(work::get);
     }
 
     /** The user's scope of {@code permission} on {@code asOf} as SQL over {@link #EMPLOYMENT_SCOPE_JOIN}. */

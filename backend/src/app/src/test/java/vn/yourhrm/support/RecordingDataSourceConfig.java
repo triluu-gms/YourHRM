@@ -99,6 +99,12 @@ public class RecordingDataSourceConfig {
         return new TestReleaseJob(permissions, processTypes, settings);
     }
 
+    // Dev2 ppl-p2: fake connectors of the People phase-2 ports (VNeID, e-signature)
+    @Bean
+    TestVneidConnector testVneidConnector() {
+        return new TestVneidConnector();
+    }
+
     @Bean
     RecordedEvents recordedEvents() {
         return new RecordedEvents();
