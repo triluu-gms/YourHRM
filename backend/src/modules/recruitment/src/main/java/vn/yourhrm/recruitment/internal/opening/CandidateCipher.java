@@ -23,7 +23,7 @@ import vn.yourhrm.shared.common.crypto.SubjectKeys.SubjectKey;
  * HMAC under the tenant key. Same layout as People's cipher (12-byte IV in front, AAD {@code subjectId|column}).
  * {@code // REC-INTEGRATE}: used by the career-site intake writer only; Dev2's candidate module owns the canonical one.
  */
-@Component
+@Component("openingCandidateCipher")
 class CandidateCipher {
 
     static final String CANDIDATE = "CANDIDATE";
