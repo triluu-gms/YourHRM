@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Alert,
   Button,
@@ -473,8 +473,15 @@ function MappingsCard({ pkg, editable }: { pkg: ReorgPackage; editable: boolean 
   const tree = useOrgTree({ asOf: pkg.effectiveDate });
   const autoMap = useAutoMap(pkg.id);
   const save = useSaveMappings(pkg.id);
-  const [targets, setTargets] = useState<Targets>({});
-  useEffect(() => setTargets(initialTargets(candidates.data ?? [])), [candidates.data]);
+  // the user's edits apply on top of the stored / proposed targets of the candidates they were made on
+  const [edits, setEdits] = useState<{ source?: MappingCandidates[]; values: Targets }>({ values: {} });
+  const targets = useMemo(() => {
+    const base = initialTargets(candidates.data ?? []);
+    const own = edits.source === candidates.data ? edits.values : {};
+    const merged: Targets = { ...base };
+    for (const [k, v] of Object.entries(own)) merged[k] = { ...base[k], ...v };
+    return merged;
+  }, [candidates.data, edits]);
 
   const unitName = useMemo(() => {
     const m = new Map((tree.data ?? []).map((u) => [u.id, orgUnitLabel(u, i18n.language)]));
@@ -512,7 +519,10 @@ function MappingsCard({ pkg, editable }: { pkg: ReorgPackage; editable: boolean 
   }
 
   const set = (key: string, patch: { to?: UUID; toPosition?: UUID }) =>
-    setTargets((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }));
+    setEdits((prev) => {
+      const values = prev.source === candidates.data ? prev.values : {};
+      return { source: candidates.data, values: { ...values, [key]: { ...values[key], ...patch } } };
+    });
 
   const doSave = () => {
     const mappings: MappingRequest[] = [];
