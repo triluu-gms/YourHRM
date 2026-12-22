@@ -189,7 +189,7 @@ public class CustomFieldService implements CustomFields {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional // not read-only: a P3 read writes a READ_SENSITIVE audit event
     public Map<UUID, Map<String, Value>> values(String schema, String table, Collection<UUID> recordIds) {
         Registered reg = registered(schema, table);
         List<Definition> defs = list(schema, table, false);
