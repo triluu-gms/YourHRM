@@ -52,9 +52,11 @@ public class WorkflowDefinitionService {
     private final CoreJson json;
     private final ProcessTypeRegistrar processTypes;
     private final BusinessClock clock;
+    private final ApproverChainResolver resolver;
 
     public WorkflowDefinitionService(JdbcClient jdbc, CoreJson json, ProcessTypeRegistrar processTypes,
-            BusinessClock clock) {
+            BusinessClock clock, ApproverChainResolver resolver) {
+        this.resolver = resolver;
         this.jdbc = jdbc;
         this.json = json;
         this.processTypes = processTypes;
@@ -319,6 +321,49 @@ public class WorkflowDefinitionService {
                 .param("sha", sha256(conditionsJson + "\n" + stepsJson + "\n" + c.onResolverFailure() + "\n"
                         + c.reresolveOnOrgChange()))
                 .param("t", tenant).param("id", versionId).update();
+    }
+
+    /** A sample request for the designer's preview: who would approve it with these steps today. */
+    public record PreviewRequest(String processTypeCode, List<StepTemplate> steps, String onResolverFailure,
+            UUID requesterUserId, UUID legalEntityId, UUID orgUnitId, UUID locationId, UUID employeeCategoryId,
+            Map<String, Object> conditionValues) {
+    }
+
+    public record PreviewResult(List<ApproverChainResolver.ResolvedStep> chain, Map<UUID, String> userNames,
+            String error) {
+    }
+
+    /** Resolves {@code steps} for a sample request without starting anything (BR-CORE-051 designer). */
+    @Transactional(readOnly = true)
+    public PreviewResult preview(PreviewRequest p) {
+        String fallback = p.onResolverFailure() == null ? "ESCALATE_UP" : p.onResolverFailure();
+        validate(Conditions.none(), p.steps(), fallback, processType(p.processTypeCode()));
+        StartRequest r = new StartRequest(p.processTypeCode(), "preview", UUID.randomUUID(), null, "preview", null,
+                null, p.legalEntityId(), p.orgUnitId(), p.locationId(), p.employeeCategoryId(), Map.of(),
+                p.conditionValues(), Map.of());
+        UUID requester = p.requesterUserId() == null ? TenantContext.current().userAccountId() : p.requesterUserId();
+        try {
+            List<ApproverChainResolver.ResolvedStep> chain = resolver.resolve(p.steps(), fallback, r, requester,
+                    clock.today());
+            Set<UUID> ids = new HashSet<>();
+            chain.forEach(s -> {
+                ids.addAll(s.approvers());
+                s.branches().forEach(b -> b.steps().forEach(bs -> ids.addAll(bs.approvers())));
+            });
+            Map<UUID, String> names = new LinkedHashMap<>();
+            if (!ids.isEmpty()) {
+                jdbc.sql("""
+                                select id, coalesce(display_name, login) from core.user_account
+                                 where tenant_id = :t and id in (:ids)""")
+                        .param("t", TenantContext.current().tenantId()).param("ids", List.copyOf(ids))
+                        .query(rs -> {
+                            names.put(rs.getObject(1, UUID.class), rs.getString(2));
+                        });
+            }
+            return new PreviewResult(chain, names, null);
+        } catch (ApiException e) {
+            return new PreviewResult(List.of(), Map.of(), e.code() + ": " + e.getMessage());
+        }
     }
 
     /** Materialises the process type's vendor default for this tenant if it has no definition (US-CORE-051). */
