@@ -175,8 +175,11 @@ public class ApproverChainResolver {
 
     /** Resolution state shared by the steps of one chain. */
     private record Ctx(UUID tenant, StartRequest request, Set<UUID> excluded, List<UUID> managerChain,
-            Map<String, Object> values, String onFailure, LocalDate date) {
+            Map<String, Object> values, String onFailure, LocalDate date, UUID selfApprover) {
     }
+
+    /** {@code via} of a step the requester approves at once (process type with self-approval, CORE-P2-01/02). */
+    public static final String VIA_SELF = "SELF";
 
     public List<ResolvedStep> resolve(List<StepTemplate> steps, String onFailure, StartRequest r, UUID requester,
             LocalDate date) {
@@ -188,8 +191,10 @@ public class ApproverChainResolver {
         if (r.onBehalfOfUserId() != null) {
             excluded.add(r.onBehalfOfUserId());
         }
+        // CORE-P2-01/02: on a self-approval type the requester (never a proxy submitter) may be their own approver
+        UUID self = requester != null && allowsSelfApproval(r.processTypeCode()) ? requester : null;
         Ctx ctx = new Ctx(tenant, r, excluded, managerChain(tenant, r.orgUnitId(), excluded, date),
-                conditionContext(r), onFailure, date);
+                conditionContext(r), onFailure, date, self);
         return resolveSequence(ctx, steps);
     }
 
@@ -200,7 +205,8 @@ public class ApproverChainResolver {
         for (StepTemplate s : steps) {
             stepNo++;
             ResolvedStep step = resolveStep(ctx, s, stepNo);
-            boolean dedupe = s.stepType() == StepType.SINGLE || s.stepType() == StepType.ANY_OF;
+            boolean dedupe = (s.stepType() == StepType.SINGLE || s.stepType() == StepType.ANY_OF)
+                    && !VIA_SELF.equals(step.via());
             if (!step.skipped() && dedupe) {
                 if (step.approvers().equals(previous)) {
                     step = step.withApprovers(step.approvers(), "SKIPPED",
@@ -238,6 +244,11 @@ public class ApproverChainResolver {
             reasons.add(res.type() + ": " + f.reason());
             level = Math.max(level, levelOf(res));
         }
+        if (ctx.selfApprover() != null && s.stepType() != StepType.FYI && found.contains(ctx.selfApprover())
+                && queries.mayAccess(ctx.tenant(), ctx.selfApprover())) {
+            return base.withApprovers(List.of(ctx.selfApprover()), VIA_SELF,
+                    String.join(" + ", reasons) + "; the requester is an approver: self-approval");
+        }
         List<UUID> usable = found.stream().filter(u -> !ctx.excluded().contains(u))
                 .filter(u -> queries.mayAccess(ctx.tenant(), u)).distinct().toList();
         String reason = String.join(" + ", reasons);
@@ -268,6 +279,11 @@ public class ApproverChainResolver {
                     + " has no usable approver (" + why + ") and the fallback " + onFailure + " found none");
         }
         return base.withApprovers(usable, "FALLBACK", reason);
+    }
+
+    private boolean allowsSelfApproval(String processTypeCode) {
+        return jdbc.sql("select allows_self_approval from core.process_type where process_type_code = :c")
+                .param("c", processTypeCode).query(Boolean.class).optional().orElse(false);
     }
 
     private static String describe(List<StepCondition> conditions) {

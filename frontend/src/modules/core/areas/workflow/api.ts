@@ -362,6 +362,8 @@ export interface ProcessTypeView {
   requiresStepUp: boolean;
   active: boolean;
   hasVendorDefault: boolean;
+  /** CORE-P2-01/02: a requester who is an approver of a step approves it at once (SELF_APPROVE). */
+  allowsSelfApproval?: boolean;
 }
 
 /** `WorkflowDefinitionController.PublishDefinitionRequest`. */

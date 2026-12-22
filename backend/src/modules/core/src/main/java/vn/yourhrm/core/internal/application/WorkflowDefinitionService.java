@@ -385,7 +385,7 @@ public class WorkflowDefinitionService {
 
     public record ProcessTypeView(String code, String ownerModule, String nameVi, String nameEn,
             List<String> conditionFields, List<String> allowedActions, boolean allowsAutoApprove,
-            boolean requiresStepUp, boolean active, boolean hasVendorDefault) {
+            boolean requiresStepUp, boolean active, boolean hasVendorDefault, boolean allowsSelfApproval) {
     }
 
     /** The registry of process types (US-CORE-050 AC: visible to support). */
@@ -393,13 +393,13 @@ public class WorkflowDefinitionService {
     public List<ProcessTypeView> processTypes() {
         return jdbc.sql("""
                         select process_type_code, owner_module, name_vi, name_en, condition_fields::text, allowed_actions,
-                               allows_auto_approve, requires_step_up, is_active
+                               allows_auto_approve, requires_step_up, is_active, allows_self_approval
                           from core.process_type order by process_type_code""")
                 .query((rs, n) -> new ProcessTypeView(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
                         json.listOfStrings(rs.getString(5)), List.of((String[]) rs.getArray(6).getArray()),
                         rs.getBoolean(7), rs.getBoolean(8), rs.getBoolean(9),
                         processTypes.declared(rs.getString(1)).map(d -> !d.def().defaultSteps().isEmpty())
-                                .orElse(false)))
+                                .orElse(false), rs.getBoolean(10)))
                 .list();
     }
 

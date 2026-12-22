@@ -64,7 +64,8 @@
     "AUTO_APPROVE": "Auto-approve",
     "AUTO_REJECT": "Auto-reject",
     "RERESOLVE": "Re-resolve approvers",
-    "ACKNOWLEDGE": "Acknowledge"
+    "ACKNOWLEDGE": "Acknowledge",
+    "SELF_APPROVE": "Self-approved (Tenant Owner)"
   },
   "reassign": {
     "title": "Reassign task",
@@ -310,7 +311,8 @@
     "INACTIVE": "Inactive",
     "ACKNOWLEDGED": "Acknowledged",
     "AUTO_APPROVED": "Auto-approved",
-    "AUTO_REJECTED": "Auto-rejected"
+    "AUTO_REJECTED": "Auto-rejected",
+    "SELF": "Self-approved (Tenant Owner)"
   },
   "common": {
     "noName": "(unnamed)",
@@ -546,7 +548,8 @@
     "nobodyFound": "nobody found",
     "onlyExcluded": "only the requester / subject or inactive users",
     "fallback": "fallback: {rule}",
-    "sameAsPrevious": "same approver as the previous step"
+    "sameAsPrevious": "same approver as the previous step",
+    "selfApproval": "the requester is an approver: self-approval"
   },
   "fallback": {
     "SKIP": "skip the step",

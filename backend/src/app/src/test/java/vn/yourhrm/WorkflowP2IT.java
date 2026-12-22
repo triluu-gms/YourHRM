@@ -30,6 +30,7 @@ import vn.yourhrm.core.internal.application.WorkflowReresolutionService;
 import vn.yourhrm.core.internal.application.WorkflowSlaService;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 import vn.yourhrm.shared.workflow.api.WorkflowEvents.SlaBreached;
+import vn.yourhrm.shared.workflow.api.WorkflowEvents.WorkflowCompleted;
 import vn.yourhrm.shared.workflow.api.WorkflowService;
 import vn.yourhrm.shared.workflow.api.WorkflowService.StartRequest;
 import vn.yourhrm.shared.workflow.api.WorkflowService.StartResult;
@@ -64,6 +65,15 @@ class WorkflowP2IT extends IntegrationTest {
     @BeforeAll
     static void processTypes() {
         TestProcessTypes.register(ADMIN);
+        // CORE-P2-01/02: the same approval with and without self-approval (as core.REORG / core.ROLE_GRANT register it)
+        ADMIN.update("""
+                insert into core.process_type (process_type_code, owner_module, name_vi, name_en, condition_fields,
+                                               allowed_actions, allows_self_approval)
+                values ('att.TEST_SELF', 'att', 'Tự duyệt (test)', 'Self-approval (test)', '[]',
+                        ARRAY['APPROVE','COMMENT','REJECT','WITHDRAW'], true),
+                       ('att.TEST_NOSELF', 'att', 'Không tự duyệt (test)', 'No self-approval (test)', '[]',
+                        ARRAY['APPROVE','COMMENT','REJECT','WITHDRAW'], false)
+                on conflict do nothing""");
     }
 
     record World(UUID tenant, UUID le, TestFixtures.OrgUnit root, TestFixtures.OrgUnit sales, TestUser owner,
@@ -443,6 +453,61 @@ class WorkflowP2IT extends IntegrationTest {
 
         mvc.perform(get("/api/v1/core/workflow/channels").with(as(w.employee())))
                 .andExpect(jsonPath("$", hasItem("EMAIL_LINK")));
+    }
+
+    @Test
+    void aTenantOwnerSelfApprovesOnlyWhereTheProcessTypeAllowsIt() throws Exception {
+        World w = world("wf2-self");
+        String steps = """
+                [{"stepKey":"owner","nameVi":"Chủ sở hữu","allowReturn":false,
+                  "resolver":{"type":"ROLE_IN_SCOPE","params":{"roleCode":"TENANT_OWNER"}}},
+                 {"stepKey":"owner2","nameVi":"Chủ sở hữu xác nhận","allowReturn":false,"stepType":"ALL_OF",
+                  "resolver":{"type":"ROLE_IN_SCOPE","params":{"roleCode":"TENANT_OWNER"}}}]""";
+        for (String type : List.of("att.TEST_SELF", "att.TEST_NOSELF")) {
+            postJson(w.owner(), "/api/v1/core/workflow-definitions", """
+                    {"processTypeCode":"%s","code":"%s","nameVi":"Owner","validFrom":"2020-01-01","steps":%s}"""
+                    .formatted(type, type.substring(4), steps)).andExpect(status().isCreated());
+        }
+
+        // option ON + the owner submits: every owner step is approved at once by the owner, the request is APPROVED
+        StartResult own = submit(w, w.owner(), "att.TEST_SELF", UUID.randomUUID());
+        assertThat(own.status()).isEqualTo("APPROVED");
+        assertThat(instanceStatus(own.instanceId())).isEqualTo("APPROVED");
+        assertThat(trail(own.instanceId())).containsSubsequence("SUBMIT", "SELF_APPROVE", "SELF_APPROVE", "COMPLETE");
+        assertThat(ADMIN.queryForList("""
+                select actor_user_id from core.workflow_action_log where workflow_instance_id = ? and action = 'SELF_APPROVE'""",
+                UUID.class, own.instanceId())).containsOnly(w.owner().userId());
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from core.workflow_task where workflow_instance_id = ? and status = 'COMPLETED'
+                   and outcome = 'APPROVED' and acted_by_user_id = ?""", Integer.class, own.instanceId(),
+                w.owner().userId())).isEqualTo(2);
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from audit.audit_event where tenant_id = ? and action = 'WORKFLOW_SELF_APPROVE'
+                   and object_id = ? and actor_id = ?""", Integer.class, w.tenant(), own.instanceId(),
+                w.owner().userId())).isEqualTo(2);
+        assertThat(RecordedEvents.of(WorkflowCompleted.class)).filteredOn(e -> e.instanceId().equals(own.instanceId()))
+                .singleElement().satisfies(e -> {
+                    assertThat(e.outcome()).isEqualTo("APPROVED");
+                    assertThat(e.history()).isNotEmpty();
+                });
+        assertThat(ADMIN.queryForObject("select outcome from core.workflow_callback where workflow_instance_id = ?",
+                String.class, own.instanceId())).isEqualTo("APPROVED");
+        mvc.perform(get("/api/v1/core/workflow/instances/" + own.instanceId()).with(as(w.owner())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.trail[*].action", hasItem("SELF_APPROVE")))
+                .andExpect(jsonPath("$.approverChain[0].via").value("SELF"));
+
+        // option ON + somebody else submits: the owner gets a normal task
+        StartResult other = submit(w, w.employee(), "att.TEST_SELF", UUID.randomUUID());
+        assertThat(other.status()).isEqualTo("IN_PROGRESS");
+        assertThat(pendingAssignees(other.instanceId())).containsExactly(w.owner().userId().toString());
+        assertThat(trail(other.instanceId())).doesNotContain("SELF_APPROVE");
+
+        // option OFF + the owner submits: P1 rule, the requester never approves their own request
+        StartResult off = submit(w, w.owner(), "att.TEST_NOSELF", UUID.randomUUID());
+        assertThat(instanceStatus(off.instanceId())).isNotEqualTo("APPROVED");
+        assertThat(trail(off.instanceId())).doesNotContain("SELF_APPROVE");
+        assertThat(pendingAssignees(off.instanceId())).doesNotContain(w.owner().userId().toString());
     }
 
     /** The approval-link token of the last task e-mail sent to {@code address} in this world. */

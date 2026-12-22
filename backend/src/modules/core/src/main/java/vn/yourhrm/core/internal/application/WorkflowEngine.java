@@ -17,6 +17,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.CorePermissions;
 import vn.yourhrm.core.internal.application.ApproverChainResolver.ResolvedBranch;
 import vn.yourhrm.core.internal.application.ApproverChainResolver.ResolvedStep;
@@ -62,6 +63,7 @@ public class WorkflowEngine implements WorkflowService {
     static final int MAX_ATTACHMENTS = 10;
 
     private final JdbcClient jdbc;
+    private final AuditLog audit;
     private final CoreJson json;
     private final WorkflowDefinitionService definitions;
     private final ApproverChainResolver resolver;
@@ -75,7 +77,8 @@ public class WorkflowEngine implements WorkflowService {
     public WorkflowEngine(JdbcClient jdbc, CoreJson json, WorkflowDefinitionService definitions,
             ApproverChainResolver resolver, CoreAuthorizationService authz, ApplicationEventPublisher events,
             BusinessClock clock, DelegationLookup delegations, WorkflowSlaClock sla,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager, AuditLog audit) {
+        this.audit = audit;
         this.jdbc = jdbc;
         this.json = json;
         this.definitions = definitions;
@@ -784,8 +787,8 @@ public class WorkflowEngine implements WorkflowService {
             if (step.stepNo() < from || step.skipped()) {
                 continue;
             }
-            if (step.fyi()) {
-                openSlot(inst, step, null, null);
+            if (step.fyi() || isSelf(step)) {
+                openSlot(inst, step, null, null); // FYI tasks are sent, a self-approved step is approved: move on
                 continue;
             }
             if (step.parallel()) {
@@ -813,7 +816,7 @@ public class WorkflowEngine implements WorkflowService {
                 continue;
             }
             openSlot(inst, step.stepNo(), step.stepKey(), sub, branch.branchKey(), sub.stepNo());
-            if (!sub.fyi()) {
+            if (!sub.fyi() && !isSelf(sub)) {
                 return true;
             }
         }
@@ -830,6 +833,10 @@ public class WorkflowEngine implements WorkflowService {
      */
     void openSlot(Instance inst, int stepNo, String stepKey, ResolvedStep slot, String branchKey,
             Integer branchStepNo) {
+        if (isSelf(slot)) {
+            selfApprove(inst, stepNo, stepKey, slot, branchKey, branchStepNo);
+            return;
+        }
         openSlot(inst, stepNo, stepKey, slot, slot.approvers(), branchKey, branchStepNo,
                 "FALLBACK".equals(slot.via()) ? "FALLBACK" : "RESOLVER");
     }
@@ -884,6 +891,39 @@ public class WorkflowEngine implements WorkflowService {
             events.publishEvent(new StepAssigned(tenant, inst.id(), taskId, stepNo,
                     branchKey == null ? stepKey : slot.stepKey(), to, via));
         }
+    }
+
+    private static boolean isSelf(ResolvedStep slot) {
+        return ApproverChainResolver.VIA_SELF.equals(slot.via());
+    }
+
+    /**
+     * CORE-P2-01/02: the requester is an approver of this slot on a process type with self-approval (e.g. the Tenant
+     * Owner's REORG / ROLE_GRANT request). The slot gets a task already approved by the requester, the trail says
+     * SELF_APPROVE, the audit log records it, and the caller moves the flow on.
+     */
+    private void selfApprove(Instance inst, int stepNo, String stepKey, ResolvedStep slot, String branchKey,
+            Integer branchStepNo) {
+        UUID tenant = TenantContext.current().tenantId();
+        UUID requester = inst.requester();
+        String key = branchKey == null ? stepKey : slot.stepKey();
+        String note = "Self-approved (Tenant Owner): the requester is an approver of step " + key;
+        UUID taskId = Ids.newId();
+        jdbc.sql("""
+                        insert into core.workflow_task (tenant_id, id, workflow_instance_id, step_no, step_key, step_type,
+                               branch_key, branch_step_no, assignee_user_id, assigned_via, status, outcome,
+                               acted_by_user_id, acted_at, comment, updated_by, created_at)
+                        values (:t, :id, :i, :n, :k, 'SINGLE', :b, :bn, :a, 'RESOLVER', 'COMPLETED', 'APPROVED',
+                                :a, now(), :c, :a, :now)""")
+                .param("t", tenant).param("id", taskId).param("i", inst.id()).param("n", stepNo).param("k", key)
+                .param("b", branchKey).param("bn", branchStepNo).param("a", requester).param("c", note)
+                .param("now", java.sql.Timestamp.from(clock.now())).update();
+        log(tenant, inst.id(), taskId, "SELF_APPROVE", requester, null, inst.status(), inst.status(), note, List.of(),
+                ClientInfo.api());
+        audit.record(new AuditLog.BusinessAction("WORKFLOW_SELF_APPROVE", "core", "workflow_instance", inst.id(),
+                inst.legalEntityId(), Map.of("processType", inst.processTypeCode(), "step", key,
+                        "taskId", taskId.toString(), "requester", String.valueOf(requester))));
+        events.publishEvent(new StepCompleted(tenant, inst.id(), stepNo, key, "APPROVED", requester));
     }
 
     /**

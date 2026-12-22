@@ -11,6 +11,7 @@ import { DelegationsPage } from './DelegationsPage';
 import { ApprovalLinkPage, tokenFromHash } from './ApprovalLinkPage';
 import { DefinitionDetailPage } from './DefinitionDetailPage';
 import { DesignerDrawer } from './DesignerDrawer';
+import { InstanceDetailPage } from './InstanceDetailPage';
 
 const INSTANCE = '018f0000-0000-7000-8000-0000000005a1';
 const TASK = '018f0000-0000-7000-8000-0000000005a2';
@@ -396,4 +397,69 @@ describe('DesignerDrawer', () => {
       steps: [{ stepKey: 'lm', nameVi: 'Quản lý', stepType: 'SINGLE', slaHours: 8, reminderHours: [4] }],
     });
   }, 40_000);
+});
+
+// ---------------------------------------------------------------------------------------------- self-approval (CORE-P2-01/02)
+
+describe('InstanceDetailPage (Tenant Owner self-approval)', () => {
+  it('labels the self-approved step and its trail entry in both languages', async () => {
+    const OWNER = USER_ID;
+    server.use(
+      http.get(`${API}/core/process-types`, () => HttpResponse.json(processTypes)),
+      http.get(`${API}/core/workflow/instances/${INSTANCE}`, () =>
+        HttpResponse.json({
+          instanceId: INSTANCE,
+          processTypeCode: 'att.LEAVE_REQUEST',
+          ownerModule: 'att',
+          requesterUserId: OWNER,
+          status: 'APPROVED',
+          outcome: 'APPROVED',
+          currentStep: null,
+          submittedAt: '2026-12-22T01:00:00Z',
+          completedAt: '2026-12-22T01:00:00Z',
+          summary: {},
+          approverChain: [
+            {
+              stepNo: 1,
+              stepKey: 'owner',
+              nameVi: 'Chủ sở hữu',
+              nameEn: 'Owner',
+              approvers: [OWNER],
+              via: 'SELF',
+              reason: 'the requester is an approver: self-approval',
+              allowReturn: false,
+            },
+          ],
+          tasks: [],
+          trail: [
+            {
+              occurredAt: '2026-12-22T01:00:00Z',
+              action: 'SELF_APPROVE',
+              actorType: 'USER',
+              actorUserId: OWNER,
+              actorName: 'Chủ Doanh Nghiệp',
+              stepNo: 1,
+              comment: 'Self-approved (Tenant Owner): the requester is an approver of step owner',
+              attachmentIds: [],
+              channel: 'API',
+            },
+          ],
+          allowedActions: [],
+          myPendingTaskId: null,
+          userNames: { [OWNER]: 'Chủ Doanh Nghiệp' },
+        }),
+      ),
+      http.get(`${API}/core/workflow/instances/${INSTANCE}/attachments`, () => HttpResponse.json([])),
+    );
+    await changeLanguage('en');
+    const { unmount } = renderPage(<InstanceDetailPage instanceId={INSTANCE} />, { path: `/core/workflow/instances/${INSTANCE}` });
+    expect((await screen.findAllByText('Self-approved (Tenant Owner)')).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('the requester is an approver: self-approval')).toBeInTheDocument();
+    unmount();
+
+    await changeLanguage('vi');
+    renderPage(<InstanceDetailPage instanceId={INSTANCE} />, { path: `/core/workflow/instances/${INSTANCE}` });
+    expect((await screen.findAllByText('Tự duyệt (Tenant Owner)')).length).toBeGreaterThanOrEqual(2);
+    await changeLanguage('en');
+  }, 30_000);
 });

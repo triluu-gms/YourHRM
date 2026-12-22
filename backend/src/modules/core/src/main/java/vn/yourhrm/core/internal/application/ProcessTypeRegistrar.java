@@ -129,6 +129,7 @@ public class ProcessTypeRegistrar {
                                           and condition_fields = cast(:fields as jsonb)
                                           and allowed_actions = cast(:actions as text[])
                                           and allows_auto_approve = :auto and requires_step_up = :stepup
+                                          and allows_self_approval = :self
                                           and is_active)""")
                 .params(params(d)).query(Boolean.class).single();
     }
@@ -149,6 +150,7 @@ public class ProcessTypeRegistrar {
         m.put("actions", actions(p));
         m.put("auto", p.allowsAutoApprove());
         m.put("stepup", p.requiresStepUp());
+        m.put("self", p.allowSelfApproval());
         return m;
     }
 
@@ -164,15 +166,16 @@ public class ProcessTypeRegistrar {
     public String upsertSqlLiteral(Declared d) {
         ProcessTypeDefinition p = d.def();
         return "insert into core.process_type (process_type_code, owner_module, name_vi, name_en, summary_schema, "
-                + "condition_fields, allowed_actions, allows_auto_approve, requires_step_up) values ("
+                + "condition_fields, allowed_actions, allows_auto_approve, requires_step_up, allows_self_approval) values ("
                 + lit(p.code()) + ", " + lit(d.module()) + ", " + lit(p.nameVi()) + ", " + lit(p.nameEn()) + ", "
                 + lit(json.write(p.summarySchema())) + "::jsonb, " + lit(json.write(p.conditionFields())) + "::jsonb, "
                 + "ARRAY[" + String.join(", ", Arrays.stream(actions(p)).map(ProcessTypeRegistrar::lit).toList())
-                + "], " + p.allowsAutoApprove() + ", " + p.requiresStepUp() + ") on conflict (process_type_code) do update "
+                + "], " + p.allowsAutoApprove() + ", " + p.requiresStepUp() + ", " + p.allowSelfApproval() + ") on conflict (process_type_code) do update "
                 + "set owner_module = excluded.owner_module, name_vi = excluded.name_vi, name_en = excluded.name_en, "
                 + "summary_schema = excluded.summary_schema, condition_fields = excluded.condition_fields, "
                 + "allowed_actions = excluded.allowed_actions, allows_auto_approve = excluded.allows_auto_approve, "
-                + "requires_step_up = excluded.requires_step_up, is_active = true;";
+                + "requires_step_up = excluded.requires_step_up, allows_self_approval = excluded.allows_self_approval, "
+                + "is_active = true;";
     }
 
     private static String lit(String s) {
@@ -181,14 +184,16 @@ public class ProcessTypeRegistrar {
 
     private static final String UPSERT = """
             insert into core.process_type (process_type_code, owner_module, name_vi, name_en, summary_schema,
-                                           condition_fields, allowed_actions, allows_auto_approve, requires_step_up)
+                                           condition_fields, allowed_actions, allows_auto_approve, requires_step_up,
+                                           allows_self_approval)
             values (:c, :m, :vi, :en, cast(:schema as jsonb), cast(:fields as jsonb), cast(:actions as text[]),
-                    :auto, :stepup)
+                    :auto, :stepup, :self)
             on conflict (process_type_code) do update
                set owner_module = excluded.owner_module, name_vi = excluded.name_vi, name_en = excluded.name_en,
                    summary_schema = excluded.summary_schema, condition_fields = excluded.condition_fields,
                    allowed_actions = excluded.allowed_actions, allows_auto_approve = excluded.allows_auto_approve,
-                   requires_step_up = excluded.requires_step_up, is_active = true""";
+                   requires_step_up = excluded.requires_step_up, allows_self_approval = excluded.allows_self_approval,
+                   is_active = true""";
 
     public record Declared(String module, ProcessTypeDefinition def) {
     }

@@ -64,7 +64,8 @@
     "AUTO_APPROVE": "Tự động duyệt",
     "AUTO_REJECT": "Tự động từ chối",
     "RERESOLVE": "Xác định lại người duyệt",
-    "ACKNOWLEDGE": "Xác nhận đã xem"
+    "ACKNOWLEDGE": "Xác nhận đã xem",
+    "SELF_APPROVE": "Tự duyệt (Tenant Owner)"
   },
   "reassign": {
     "title": "Chuyển giao việc",
@@ -310,7 +311,8 @@
     "INACTIVE": "Ngừng dùng",
     "ACKNOWLEDGED": "Đã xem",
     "AUTO_APPROVED": "Tự động duyệt",
-    "AUTO_REJECTED": "Tự động từ chối"
+    "AUTO_REJECTED": "Tự động từ chối",
+    "SELF": "Tự duyệt (Tenant Owner)"
   },
   "common": {
     "noName": "(không tên)",
@@ -546,7 +548,8 @@
     "nobodyFound": "không tìm thấy người duyệt",
     "onlyExcluded": "chỉ có người yêu cầu / người được đề cập hoặc người dùng đã ngừng hoạt động",
     "fallback": "chuyển sang phương án dự phòng: {rule}",
-    "sameAsPrevious": "trùng người duyệt với bước trước"
+    "sameAsPrevious": "trùng người duyệt với bước trước",
+    "selfApproval": "người đề nghị là người duyệt: tự duyệt"
   },
   "fallback": {
     "SKIP": "bỏ qua bước",
