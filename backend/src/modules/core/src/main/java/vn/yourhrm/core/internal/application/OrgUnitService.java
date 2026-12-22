@@ -473,7 +473,7 @@ public class OrgUnitService {
         Set<UUID> moved = normalisePaths(tenant);
         versions.checkAndBump(EffectiveDatedVersions.ORG_UNIT, tenant, id, null,
                 TenantContext.current().userAccountId(), "Org unit " + id);
-        events.publishEvent(new OrgUnitChanged(tenant, id, "CREATED", from, Set.copyOf(moved)));
+        publishUnlessSimulated(new OrgUnitChanged(tenant, id, "CREATED", from, Set.copyOf(moved)));
         return moved;
     }
 
@@ -509,7 +509,7 @@ public class OrgUnitService {
         Set<UUID> moved = normalisePaths(tenant);
         bumpOthers(tenant, id, moved);
         String change = Objects.equals(before.parentId(), a.parentId()) ? "CHANGED" : "MOVED";
-        events.publishEvent(new OrgUnitChanged(tenant, id, change, from, Set.copyOf(moved)));
+        publishUnlessSimulated(new OrgUnitChanged(tenant, id, change, from, Set.copyOf(moved)));
         return moved;
     }
 
@@ -551,7 +551,13 @@ public class OrgUnitService {
                     .param("actor", TenantContext.current().userAccountId()).param("t", tenant)
                     .param("pkg", packageId).param("vid", slot.covering().id()).update();
         }
-        events.publishEvent(new OrgUnitChanged(tenant, id, "CLOSED", from, Set.of()));
+        publishUnlessSimulated(new OrgUnitChanged(tenant, id, "CLOSED", from, Set.of()));
+    }
+
+    private void publishUnlessSimulated(OrgUnitChanged event) {
+        if (!ReorgSimulation.active()) {
+            events.publishEvent(event);
+        }
     }
 
     // ------------------------------------------------------------------------------------------------ pickers

@@ -594,6 +594,9 @@ public class PositionService implements Positions {
     }
 
     private void publish(PositionView v, String change, LocalDate from) {
+        if (ReorgSimulation.active()) {
+            return;
+        }
         events.publishEvent(new PositionChanged(TenantContext.current().tenantId(), v.id(), v.code(), change, from,
                 v.legalEntityId(), v.orgUnitId(), v.jobTitleId(), v.status(), v.fteBudget(), v.reorgPackageId()));
     }
