@@ -83,4 +83,31 @@ public final class PeoplePermissions {
      */
     public static final String ESS_VIEW = "hr.ess.view";
     public static final String ESS_REQUEST = "hr.ess.request";
+
+    // Dev4 ppl-p2: performance appraisal, training, expenses and cash advances (BR-PPL-090..094, 100..102, 110..113)
+
+    /** Appraisal results of employees in scope (BR-PPL-090..094). Scores and ratings are P2. */
+    public static final String APPRAISAL_VIEW = "hr.appraisal.view";
+    /** HR: templates, cycles (launch, phases, finalise), KPI library, probation appraisals. */
+    public static final String APPRAISAL_UPDATE = "hr.appraisal.update";
+    /** Line manager: goals and the manager review of the appraisals in scope (usually DIRECT_REPORTS). */
+    public static final String APPRAISAL_REVIEW = "hr.appraisal.review";
+    /** Calibration sessions and calibrated ratings (BR-PPL-092). */
+    public static final String APPRAISAL_CALIBRATE = "hr.appraisal.calibrate";
+
+    /** Course catalogue, classes, enrolments, attendance and results; mandatory training compliance (BR-PPL-100/102). */
+    public static final String TRAINING_VIEW = "hr.training.view";
+    public static final String TRAINING_UPDATE = "hr.training.update";
+    /** Training commitments / contracts and their refund on early leave (BR-PPL-101, Labour Code Art. 62). */
+    public static final String TRAINING_BOND_UPDATE = "hr.training_bond.update";
+
+    /** Expense claims and cash advances of employees in scope (BR-PPL-110..113). */
+    public static final String EXPENSE_VIEW = "hr.expense.view";
+    /** Finance: record advance payouts, settle advances, request deductions, export reimbursements. */
+    public static final String EXPENSE_UPDATE = "hr.expense.update";
+    /** Expense types, policy limits and reimbursement routes (BR-PPL-110/112). */
+    public static final String EXPENSE_CONFIG = "hr.expense.config";
+    /** Finance export file of reimbursements routed to accounting (BR-PPL-112). */
+    public static final String EXPENSE_EXPORT = "hr.expense.export";
+    // end Dev4 ppl-p2
 }
