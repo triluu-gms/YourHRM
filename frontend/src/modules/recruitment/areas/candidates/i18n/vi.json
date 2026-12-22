@@ -1,0 +1,300 @@
+{
+  "nav": {
+    "rec": {
+      "candidates": {
+        "group": "Ứng viên & quy trình",
+        "candidates": "Ứng viên",
+        "applications": "Hồ sơ ứng tuyển",
+        "talentPools": "Nguồn ứng viên tiềm năng",
+        "reports": "Báo cáo quy trình tuyển",
+        "pipelineConfig": "Cấu hình quy trình",
+        "messageTemplates": "Mẫu thư ứng viên",
+        "assigned": "Hồ sơ được giao cho tôi"
+      }
+    }
+  },
+  "area": {
+    "candidates": {
+      "title": "Ứng viên",
+      "subTitle": "Tìm theo tên (không dấu), e-mail hoặc số điện thoại",
+      "searchPlaceholder": "Tên, e-mail, số điện thoại"
+    },
+    "candidate": {
+      "create": "Thêm ứng viên",
+      "possibleDuplicates": "Có {count} hồ sơ có thể trùng — kiểm tra tab Trùng lặp",
+      "duplicateEmail": "E-mail này đã thuộc một ứng viên khác.",
+      "openExisting": "Mở hồ sơ hiện có",
+      "mergedInto": "Hồ sơ đã được gộp — mở hồ sơ còn lại",
+      "compensationMasked": "Đã ẩn"
+    },
+    "candidateStatus": {
+      "MERGED": "Đã gộp"
+    },
+    "tab": {
+      "profile": "Hồ sơ",
+      "applications": "Ứng tuyển",
+      "files": "Tệp đính kèm",
+      "timeline": "Dòng thời gian",
+      "duplicates": "Trùng lặp"
+    },
+    "field": {
+      "fullName": "Họ và tên",
+      "email": "E-mail",
+      "phone": "Điện thoại",
+      "birthDate": "Ngày sinh",
+      "source": "Nguồn",
+      "skills": "Kỹ năng",
+      "tags": "Nhãn",
+      "applications": "Số hồ sơ",
+      "lastApplied": "Ứng tuyển gần nhất",
+      "status": "Trạng thái",
+      "template": "Mẫu thư",
+      "application": "Hồ sơ ứng tuyển",
+      "locale": "Ngôn ngữ",
+      "fileType": "Loại tệp",
+      "fileName": "Tên tệp",
+      "parseStatus": "Bóc tách CV",
+      "uploadedAt": "Tải lên lúc",
+      "kind": "Loại",
+      "matchedOn": "Trùng theo",
+      "nationality": "Quốc tịch",
+      "idDocument": "Giấy tờ tùy thân",
+      "expectedSalary": "Lương mong muốn",
+      "noticePeriod": "Thời gian báo trước (ngày)",
+      "createdAt": "Tạo lúc",
+      "opening": "Vị trí tuyển",
+      "stage": "Vòng",
+      "stageType": "Loại vòng",
+      "appliedAt": "Ngày ứng tuyển",
+      "candidate": "Ứng viên",
+      "knockout": "Câu hỏi loại",
+      "reason": "Lý do",
+      "code": "Mã",
+      "active": "Đang dùng",
+      "name": "Tên",
+      "nameVi": "Tên (tiếng Việt)",
+      "nameEn": "Tên (tiếng Anh)",
+      "sortOrder": "Thứ tự",
+      "purpose": "Mục đích",
+      "subjectVi": "Tiêu đề (tiếng Việt)",
+      "subjectEn": "Tiêu đề (tiếng Anh)",
+      "bodyVi": "Nội dung (tiếng Việt)",
+      "bodyEn": "Nội dung (tiếng Anh)",
+      "lastStage": "Vòng gần nhất",
+      "addedAt": "Thêm lúc",
+      "consent": "Đồng ý",
+      "description": "Mô tả",
+      "seq": "Thứ tự"
+    },
+    "message": {
+      "send": "Gửi thư",
+      "sendAction": "Gửi",
+      "stubNote": "Thư được đưa vào hàng đợi gửi; hệ thống chỉ lưu nhật ký, không lưu nội dung."
+    },
+    "messageStatus": {
+      "QUEUED": "Đã xếp hàng gửi",
+      "SENT": "Đã gửi",
+      "DELIVERED": "Đã nhận",
+      "SKIPPED": "Bỏ qua (không có địa chỉ)",
+      "FAILED": "Gửi lỗi"
+    },
+    "file": {
+      "upload": "Tải tệp lên",
+      "download": "Tải về"
+    },
+    "fileType": {
+      "CV": "CV",
+      "COVER_LETTER": "Thư xin việc",
+      "DEGREE": "Bằng cấp",
+      "CERTIFICATE": "Chứng chỉ",
+      "PHOTO": "Ảnh",
+      "OFFER_LETTER": "Thư mời nhận việc",
+      "OTHER": "Khác",
+      "HEALTH_CERT": "Giấy khám sức khỏe",
+      "JUDICIAL_RECORD": "Lý lịch tư pháp",
+      "ID_SCAN": "Bản chụp giấy tờ tùy thân"
+    },
+    "parseStatus": {
+      "PENDING": "Đang chờ",
+      "PARSED": "Chờ xác nhận",
+      "CONFIRMED": "Đã xác nhận",
+      "FAILED": "Không bóc tách được",
+      "SKIPPED": "Không bóc tách"
+    },
+    "timeline": {
+      "STAGE": "Chuyển vòng",
+      "MESSAGE": "Thư",
+      "FILE": "Tệp"
+    },
+    "duplicates": {
+      "noEmployeeCheck": "Chưa kiểm tra trùng với nhân viên (dịch vụ Nhân sự chưa sẵn sàng).",
+      "kind": {
+        "CANDIDATE": "Ứng viên",
+        "EMPLOYEE": "Nhân viên"
+      },
+      "merge": "Gộp vào hồ sơ này",
+      "mergeConfirm": "Gộp ứng viên kia vào hồ sơ này? Có thể hoàn tác trong 30 ngày.",
+      "merged": "Đã gộp ứng viên"
+    },
+    "applications": {
+      "title": "Hồ sơ ứng tuyển",
+      "subTitle": "Mọi hồ sơ trong phạm vi của bạn"
+    },
+    "bulk": {
+      "outcome": "{ok} thành công, {failed} lỗi",
+      "message": "Gửi thư ({count})",
+      "reject": "Loại ({count})",
+      "move": "Chuyển ({count})"
+    },
+    "knockout": {
+      "flagged": "Không đạt câu hỏi loại",
+      "clear": "Đạt"
+    },
+    "board": {
+      "title": "Quy trình tuyển",
+      "subTitle": "Kéo hồ sơ qua các vòng; loại cần chọn lý do",
+      "moveTo": "Chuyển tới…",
+      "moveSelectedTo": "Chuyển hồ sơ đã chọn tới…",
+      "closed": "Đã kết thúc",
+      "addStage": "Thêm vòng cho vị trí",
+      "seqHint": "Để trống để thêm vào cuối"
+    },
+    "action": {
+      "reject": "Loại",
+      "edit": "Sửa"
+    },
+    "config": {
+      "title": "Cấu hình quy trình tuyển",
+      "subTitle": "Mẫu quy trình và danh mục lý do",
+      "templates": "Mẫu quy trình",
+      "rejectionReasons": "Lý do loại",
+      "withdrawalReasons": "Lý do rút hồ sơ",
+      "newTemplate": "Thêm mẫu quy trình",
+      "newReason": "Thêm lý do",
+      "reason": "Lý do",
+      "default": "Mặc định",
+      "builtIn": "Có sẵn"
+    },
+    "templates": {
+      "title": "Mẫu thư ứng viên",
+      "subTitle": "Mẫu song ngữ cho thư xác nhận, mời phỏng vấn, từ chối…",
+      "new": "Thêm mẫu thư",
+      "edit": "Mẫu thư",
+      "inactive": "Ngừng dùng",
+      "placeholders": "Biến dùng được: {list}"
+    },
+    "pools": {
+      "title": "Nguồn ứng viên tiềm năng",
+      "subTitle": "Chỉ thêm ứng viên đã đồng ý lưu hồ sơ",
+      "new": "Thêm nguồn",
+      "list": "Danh sách nguồn",
+      "pickPool": "Chọn một nguồn để xem thành viên",
+      "pickCandidate": "Tìm ứng viên",
+      "addMember": "Thêm vào nguồn",
+      "showLapsed": "Hiện cả ứng viên hết hạn đồng ý",
+      "consentValid": "Còn hiệu lực",
+      "consentLapsed": "Hết hiệu lực",
+      "remove": "Bỏ khỏi nguồn"
+    },
+    "reports": {
+      "title": "Báo cáo quy trình tuyển",
+      "subTitle": "Phễu tuyển dụng, thời gian tuyển, lý do loại",
+      "period": "Thời gian ứng tuyển",
+      "funnel": "Phễu tuyển dụng ({count} hồ sơ)",
+      "reached": "Đã tới",
+      "conversion": "Tỷ lệ chuyển",
+      "bySource": "Theo nguồn",
+      "hired": "Đã tuyển",
+      "hireRate": "Tỷ lệ tuyển",
+      "timeToFill": "Thời gian tuyển",
+      "hires": "Số người tuyển",
+      "avgToHire": "TB từ ứng tuyển tới nhận",
+      "avgToFill": "TB từ duyệt yêu cầu tới nhận",
+      "days": "{value} ngày",
+      "transitions": "Lượt chuyển",
+      "avgHours": "TB giờ trong vòng",
+      "rejections": "Lý do loại",
+      "fromStage": "Loại ở vòng",
+      "count": "Số lượng"
+    },
+    "duration": {
+      "daysHours": "{days} ngày {hours} giờ",
+      "hours": "{hours} giờ"
+    },
+    "source": {
+      "CAREER_SITE": "Trang tuyển dụng",
+      "INTERNAL_BOARD": "Bảng tin nội bộ",
+      "TOPCV": "TopCV",
+      "VIETNAMWORKS": "VietnamWorks",
+      "ITVIEC": "ITviec",
+      "LINKEDIN": "LinkedIn",
+      "FACEBOOK": "Facebook",
+      "EMAIL_INBOX": "Hộp thư tuyển dụng",
+      "AGENCY": "Công ty tuyển dụng",
+      "REFERRAL": "Giới thiệu",
+      "MANUAL": "Nhập tay",
+      "TALENT_POOL": "Nguồn tiềm năng",
+      "OTHER": "Khác"
+    },
+    "stageType": {
+      "NEW": "Mới",
+      "SCREENING": "Sàng lọc",
+      "ASSESSMENT": "Đánh giá",
+      "INTERVIEW": "Phỏng vấn",
+      "OFFER": "Đề nghị",
+      "PREBOARDING": "Chuẩn bị nhận việc",
+      "HIRED": "Đã tuyển",
+      "REJECTED": "Bị loại",
+      "WITHDRAWN": "Rút hồ sơ"
+    },
+    "appStatus": {
+      "ACTIVE": "Đang xử lý",
+      "ON_HOLD": "Tạm dừng",
+      "OFFERED": "Đã gửi đề nghị",
+      "READY_TO_HIRE": "Sẵn sàng nhận việc",
+      "HIRED": "Đã tuyển",
+      "REJECTED": "Bị loại",
+      "WITHDRAWN": "Rút hồ sơ",
+      "CLOSED": "Đã đóng"
+    },
+    "purpose": {
+      "ACKNOWLEDGEMENT": "Xác nhận nhận hồ sơ",
+      "INVITATION": "Mời phỏng vấn",
+      "REJECTION": "Từ chối",
+      "OFFER": "Đề nghị",
+      "GENERAL": "Chung"
+    },
+    "parse": {
+      "review": "Xác nhận bóc tách",
+      "title": "Xác nhận thông tin bóc tách từ CV",
+      "hint": "Kiểm tra và sửa trước khi xác nhận. Ô để trống giữ nguyên giá trị hiện có của hồ sơ.",
+      "confirm": "Xác nhận và cập nhật hồ sơ",
+      "confirmed": "Đã cập nhật hồ sơ từ CV",
+      "parser": "Bộ bóc tách: {name}",
+      "confidence": "Độ tin cậy {value}%",
+      "languages": "Ngoại ngữ"
+    },
+    "assigned": {
+      "title": "Hồ sơ được giao cho tôi",
+      "subTitle": "Các vị trí bạn thuộc nhóm tuyển dụng hoặc hội đồng phỏng vấn",
+      "history": "Lịch sử các vòng",
+      "inStage": "Thời gian ở vòng trước: {value}"
+    }
+  },
+  "errors": {
+    "duplicate-candidate": "Đã có ứng viên với e-mail này.",
+    "already-applied": "Ứng viên đã ứng tuyển vị trí này.",
+    "application-closed": "Hồ sơ đã kết thúc, không thể thay đổi.",
+    "invalid-reason-code": "Lý do không hợp lệ.",
+    "use-dedicated-action": "Dùng thao tác Loại / Rút hồ sơ cho bước này.",
+    "unknown-placeholder": "Mẫu thư dùng biến không được hỗ trợ.",
+    "no-consent": "Ứng viên chưa đồng ý lưu vào nguồn ứng viên tiềm năng.",
+    "sensitive-file": "Bạn không có quyền với loại tệp nhạy cảm này.",
+    "merge-after-hire": "Không gộp được ứng viên đã được tuyển.",
+    "conflicting-applications": "Hai ứng viên cùng ứng tuyển một vị trí, không gộp được.",
+    "no-address": "Ứng viên không có địa chỉ e-mail.",
+    "id-doc-before-offer": "Chỉ thu giấy tờ tùy thân từ vòng đề nghị.",
+    "not-parsed": "Tệp này chưa có kết quả bóc tách để xác nhận.",
+    "stage-type-not-addable": "Loại vòng này lấy từ mẫu quy trình, không thêm riêng được."
+  }
+}

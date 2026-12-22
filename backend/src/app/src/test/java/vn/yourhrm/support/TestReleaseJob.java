@@ -20,7 +20,7 @@ import vn.yourhrm.core.internal.application.SettingRegistrar;
  */
 public class TestReleaseJob {
 
-    private static final List<String> MODULES = List.of("saas", "hr", "att", "pay");
+    private static final List<String> MODULES = List.of("saas", "hr", "att", "pay", "rec");
 
     private final PermissionCatalogueRegistrar permissions;
     private final ProcessTypeRegistrar processTypes;
