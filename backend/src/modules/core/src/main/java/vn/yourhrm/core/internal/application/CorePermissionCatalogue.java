@@ -71,6 +71,14 @@ public class CorePermissionCatalogue implements PermissionCatalogue {
                 PermissionDefinition.of(CorePermissions.DOCUMENT_TEMPLATE_VIEW, VIEW, "Xem và xem trước mẫu văn bản", "View and preview document templates"),
                 PermissionDefinition.of(CorePermissions.DOCUMENT_TEMPLATE_MANAGE, UPDATE, "Quản lý mẫu văn bản, tiêu đề thư và con dấu", "Manage document templates, letterhead and seal"),
                 PermissionDefinition.of(CorePermissions.IMPORT_VIEW, VIEW, "Xem lịch sử import", "View import history"),
-                PermissionDefinition.of(CorePermissions.IMPORT_RUN, CREATE, "Import dữ liệu cơ cấu tổ chức", "Import organisation data"));
+                PermissionDefinition.of(CorePermissions.IMPORT_RUN, CREATE, "Import dữ liệu cơ cấu tổ chức", "Import organisation data"),
+                // Dev4 core-p2
+                PermissionDefinition.of(CorePermissions.AUDIT_RETENTION_VIEW, VIEW, "Xem thời hạn lưu nhật ký kiểm toán", "View audit retention"),
+                PermissionDefinition.of(CorePermissions.AUDIT_RETENTION_UPDATE, UPDATE, "Sửa thời hạn lưu nhật ký kiểm toán", "Change audit retention").asPrivileged(),
+                PermissionDefinition.of(CorePermissions.MASTER_DATA_RELEASE_VIEW, VIEW, "Xem thông báo cập nhật danh mục", "View master data release notices"),
+                PermissionDefinition.of(CorePermissions.EXCHANGE_RATE_VIEW, VIEW, "Xem bảng tỷ giá", "View exchange rates"),
+                PermissionDefinition.of(CorePermissions.EXCHANGE_RATE_UPDATE, UPDATE, "Quản lý tỷ giá của doanh nghiệp", "Manage the tenant's exchange rates"),
+                PermissionDefinition.of(CorePermissions.DOCUMENT_RETENTION_MANAGE, ADMIN, "Quản lý lưu trữ tài liệu và giữ theo yêu cầu pháp lý", "Manage document retention and legal hold").asPrivileged());
+                // end Dev4 core-p2
     }
 }

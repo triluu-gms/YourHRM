@@ -37,6 +37,14 @@ INSERT INTO core.permission (permission_code, owner_module, function_code, actio
   ('core.document_template.manage','core', 'core.document_template','UPDATE', 'Quản lý mẫu văn bản, tiêu đề thư và con dấu', 'Manage document templates, letterhead and seal', false, false, false, true),
   ('core.document_template.view', 'core', 'core.document_template','VIEW',  'Xem và xem trước mẫu văn bản', 'View and preview document templates', false, false, false, true),
   ('core.import.run',             'core', 'core.import',          'CREATE', 'Import dữ liệu cơ cấu tổ chức', 'Import organisation data', false, false, false, true),
+  -- Dev4 core-p2
+  ('core.audit_retention.view',   'core', 'core.audit_retention', 'VIEW',   'Xem thời hạn lưu nhật ký kiểm toán', 'View audit retention', false, false, false, true),
+  ('core.audit_retention.update', 'core', 'core.audit_retention', 'UPDATE', 'Sửa thời hạn lưu nhật ký kiểm toán', 'Change audit retention', false, true, false, true),
+  ('core.master_data_release.view','core', 'core.master_data_release','VIEW', 'Xem thông báo cập nhật danh mục', 'View master data release notices', false, false, false, true),
+  ('core.exchange_rate.view',     'core', 'core.exchange_rate',   'VIEW',   'Xem bảng tỷ giá', 'View exchange rates', false, false, false, true),
+  ('core.exchange_rate.update',   'core', 'core.exchange_rate',   'UPDATE', 'Quản lý tỷ giá của doanh nghiệp', 'Manage the tenant''s exchange rates', false, false, false, true),
+  ('core.document_retention.manage','core', 'core.document_retention','ADMIN', 'Quản lý lưu trữ tài liệu và giữ theo yêu cầu pháp lý', 'Manage document retention and legal hold', false, true, false, true),
+  -- end Dev4 core-p2
   ('core.import.view',            'core', 'core.import',          'VIEW',   'Xem lịch sử import', 'View import history', false, false, false, true),
   ('core.cost_centre.update',     'core', 'core.cost_centre',     'UPDATE', 'Sửa trung tâm chi phí', 'Update cost centres', false, false, false, true),
   ('core.cost_centre.view',       'core', 'core.cost_centre',     'VIEW',   'Xem trung tâm chi phí', 'View cost centres', false, false, false, true),

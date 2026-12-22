@@ -25,7 +25,7 @@ import vn.yourhrm.shared.common.error.ApiException;
  *
  * <p>REC-INTEGRATE: the same scheme as Dev2's candidate contact columns (one cipher for the module).
  */
-@Component
+@Component("privacyCandidateCipher")
 public class CandidateCipher {
 
     public static final String SUBJECT_TYPE = "CANDIDATE";
