@@ -71,6 +71,16 @@ public class CorePermissionCatalogue implements PermissionCatalogue {
                 PermissionDefinition.of(CorePermissions.DOCUMENT_TEMPLATE_VIEW, VIEW, "Xem và xem trước mẫu văn bản", "View and preview document templates"),
                 PermissionDefinition.of(CorePermissions.DOCUMENT_TEMPLATE_MANAGE, UPDATE, "Quản lý mẫu văn bản, tiêu đề thư và con dấu", "Manage document templates, letterhead and seal"),
                 PermissionDefinition.of(CorePermissions.IMPORT_VIEW, VIEW, "Xem lịch sử import", "View import history"),
-                PermissionDefinition.of(CorePermissions.IMPORT_RUN, CREATE, "Import dữ liệu cơ cấu tổ chức", "Import organisation data"));
+                PermissionDefinition.of(CorePermissions.IMPORT_RUN, CREATE, "Import dữ liệu cơ cấu tổ chức", "Import organisation data"),
+                // Dev1 core-p2
+                PermissionDefinition.of(CorePermissions.POSITION_VIEW, VIEW, "Xem vị trí và mức lấp đầy", "View positions and occupancy"),
+                PermissionDefinition.of(CorePermissions.POSITION_CREATE, CREATE, "Tạo vị trí", "Create positions"),
+                PermissionDefinition.of(CorePermissions.POSITION_UPDATE, UPDATE, "Sửa / đóng băng / đóng vị trí", "Change / freeze / close positions"),
+                PermissionDefinition.of(CorePermissions.REORG_VIEW, VIEW, "Xem gói tái cơ cấu", "View reorganisation packages"),
+                PermissionDefinition.of(CorePermissions.REORG_MANAGE, UPDATE, "Lập và trình gói tái cơ cấu", "Prepare and submit reorganisation packages"),
+                PermissionDefinition.of(CorePermissions.REORG_BACKDATE, UPDATE, "Tái cơ cấu hồi tố", "Retroactive reorganisation").asPrivileged(),
+                PermissionDefinition.of(CorePermissions.ORG_CHART_VIEW, VIEW, "Xem sơ đồ tổ chức", "View the org chart")
+                // end Dev1 core-p2
+                );
     }
 }

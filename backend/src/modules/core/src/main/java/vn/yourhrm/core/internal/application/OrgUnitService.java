@@ -22,6 +22,7 @@ import vn.yourhrm.core.api.AuditLog.BusinessAction;
 import vn.yourhrm.core.api.CoreEvents.OrgUnitChanged;
 import vn.yourhrm.core.api.CorePermissions;
 import vn.yourhrm.core.api.OrgUnitAssignments;
+import vn.yourhrm.core.api.Settings;
 import vn.yourhrm.core.internal.infra.EffectiveDatedVersions;
 import vn.yourhrm.core.internal.infra.EffectiveDatedVersions.Removal;
 import vn.yourhrm.core.internal.infra.EffectiveDatedVersions.Slot;
@@ -60,10 +61,11 @@ public class OrgUnitService {
     private final ApplicationEventPublisher events;
     private final AuditLog audit;
     private final BusinessClock clock;
+    private final ObjectProvider<Settings> settings;
 
     public OrgUnitService(JdbcClient jdbc, AuthorizationService authz, EffectiveDatedVersions versions,
             ObjectProvider<OrgUnitAssignments> assignments, ApplicationEventPublisher events, AuditLog audit,
-            BusinessClock clock) {
+            BusinessClock clock, ObjectProvider<Settings> settings) {
         this.jdbc = jdbc;
         this.authz = authz;
         this.versions = versions;
@@ -72,11 +74,19 @@ public class OrgUnitService {
         this.events = events;
         this.audit = audit;
         this.clock = clock;
+        this.settings = settings;
     }
 
     /** The full attribute set of one version (PUT semantics). {@code parentId} null = root of its legal entity. */
     public record Attributes(String nameVi, String nameEn, UUID typeId, UUID parentId, UUID legalEntityId,
-            UUID locationId, UUID costCentreId, UUID managerUserId, Integer sortOrder) {
+            UUID locationId, UUID costCentreId, UUID managerUserId, Integer sortOrder, UUID managerPositionId) {
+
+        /** P1 attributes (no manager position, BR-CORE-022 is P2). */
+        public Attributes(String nameVi, String nameEn, UUID typeId, UUID parentId, UUID legalEntityId,
+                UUID locationId, UUID costCentreId, UUID managerUserId, Integer sortOrder) {
+            this(nameVi, nameEn, typeId, parentId, legalEntityId, locationId, costCentreId, managerUserId, sortOrder,
+                    null);
+        }
     }
 
     /**
@@ -89,7 +99,14 @@ public class OrgUnitService {
             UUID parentId, UUID legalEntityId, String legalEntityCode, String legalEntityName,
             UUID locationId, String locationCode, String locationName,
             UUID costCentreId, String costCentreCode, String costCentreName,
-            UUID managerUserId, String managerName, int sortOrder, String status, int depth, int version) {
+            UUID managerUserId, String managerName, int sortOrder, String status, int depth, int version,
+            UUID managerPositionId, String managerPositionCode, UUID reorgPackageId) {
+
+        /** The attributes of this version (input of a change that keeps everything else). */
+        public Attributes attributes() {
+            return new Attributes(nameVi, nameEn, typeId, parentId, legalEntityId, locationId, costCentreId,
+                    managerUserId, sortOrder, managerPositionId);
+        }
     }
 
     /** Minimal picker entry (id + code + display name): nothing else leaves the server. */
@@ -231,8 +248,9 @@ public class OrgUnitService {
                             update core.org_unit_version
                                set name_vi = :nameVi, name_en = :nameEn, org_unit_type_id = :type, parent_id = :parent,
                                    legal_entity_id = :le, location_id = :loc, cost_centre_id = :cc,
-                                   manager_user_id = :mgr, sort_order = :sort, updated_by = :actor,
-                                   version = version + 1
+                                   manager_user_id = :mgr, sort_order = :sort, manager_position_id = :mpos,
+                                   reorg_package_id = coalesce(cast(:pkg as uuid), reorg_package_id),
+                                   updated_by = :actor, version = version + 1
                              where tenant_id = :t and id = :vid""")
                     .params(p).update();
         }
@@ -344,7 +362,7 @@ public class OrgUnitService {
             validate(tenant, id, removal.removed().validFrom(), removal.removed().validTo(), new Attributes(
                     extended.nameVi(), extended.nameEn(), extended.typeId(), extended.parentId(),
                     extended.legalEntityId(), extended.locationId(), extended.costCentreId(), extended.managerUserId(),
-                    extended.sortOrder()));
+                    extended.sortOrder(), extended.managerPositionId()));
         }
         Set<UUID> moved = normalisePaths(tenant);
         bumpOthers(tenant, id, moved);
@@ -353,6 +371,187 @@ public class OrgUnitService {
         events.publishEvent(new OrgUnitChanged(tenant, id, "VERSION_REMOVED", removal.removed().validFrom(),
                 Set.copyOf(moved)));
         return find(id, removal.removed().validFrom()).orElseThrow();
+    }
+
+    // ------------------------------------------------------------------------------------------------ reorg (P2)
+    // Dev1 core-p2: BR-CORE-013..015. Reorg packages apply their changes through the methods below, as the system
+    // (the package was authorised when it was prepared and approved through the workflow).
+
+    /**
+     * BR-CORE-013 note "Đổi tên đơn giản có thể không cần gói khi cấu hình tenant cho phép": tenant setting
+     * {@code core.org_change_mode}. DIRECT (default, the P1 behaviour) allows every direct edit; PACKAGE refuses them
+     * (409 {@code reorg-package-required}); PACKAGE_EXCEPT_RENAME allows a direct change of names / sort order only.
+     *
+     * @param id the unit changed ({@code null} for a create or a close: never a simple rename)
+     */
+    public void requireDirectEditAllowed(UUID id, LocalDate effectiveFrom, Attributes a) {
+        String mode = orgChangeMode();
+        if ("DIRECT".equals(mode)) {
+            return;
+        }
+        if ("PACKAGE_EXCEPT_RENAME".equals(mode) && id != null && a != null) {
+            Optional<OrgUnitView> before = find(id, effectiveFrom);
+            if (before.isPresent()) {
+                Attributes b = before.get().attributes();
+                Attributes renamed = new Attributes(a.nameVi(), a.nameEn(), b.typeId(), b.parentId(), b.legalEntityId(),
+                        b.locationId(), b.costCentreId(), b.managerUserId(), a.sortOrder() == null ? 0 : a.sortOrder(),
+                        b.managerPositionId());
+                Attributes asked = new Attributes(a.nameVi(), a.nameEn(), a.typeId(), a.parentId(), a.legalEntityId(),
+                        a.locationId(), a.costCentreId(), a.managerUserId(), a.sortOrder() == null ? 0 : a.sortOrder(),
+                        a.managerPositionId() == null ? b.managerPositionId() : a.managerPositionId());
+                if (renamed.equals(asked)) {
+                    return;
+                }
+            }
+        }
+        throw ApiException.conflict("reorg-package-required", "Org structure changes of this tenant go through a "
+                + "reorganisation package (setting core.org_change_mode = " + mode + ")");
+    }
+
+    private String orgChangeMode() {
+        Settings s = settings.getIfAvailable();
+        if (s == null) {
+            return "DIRECT";
+        }
+        try {
+            return s.stringValue(PositionCatalogues.ORG_CHANGE_MODE, Settings.Scope.tenant(), clock.today());
+        } catch (ApiException ex) {
+            return "DIRECT"; // definition not registered yet (release job pending): keep the P1 behaviour
+        }
+    }
+
+    /** Serialises org-tree writes of the current tenant (also used by the reorg activation). */
+    void lockTree() {
+        lockTenantTree(TenantContext.current().tenantId());
+    }
+
+    /** True when a unit with this code exists (or is reserved by a draft package). */
+    boolean codeTaken(String code) {
+        return jdbc.sql("select exists (select 1 from core.org_unit where tenant_id = :t and code = :c)")
+                .param("t", TenantContext.current().tenantId()).param("c", code).query(Boolean.class).single();
+    }
+
+    /**
+     * Reserves the code of a unit a reorg package will create: an anchor without versions, invisible to every tree
+     * query until the package is activated. Referenced by the package's changes (parent, merge / split target).
+     */
+    UUID reserveUnit(String code) {
+        TenantContext ctx = TenantContext.current();
+        if (codeTaken(code)) {
+            throw ApiException.conflict("org-unit-code-taken", "An org unit with code " + code + " already exists");
+        }
+        UUID id = Ids.newId();
+        jdbc.sql("insert into core.org_unit (tenant_id, id, code, created_by) values (:t, :id, :code, :actor)")
+                .param("t", ctx.tenantId()).param("id", id).param("code", code).param("actor", ctx.userAccountId())
+                .update();
+        return id;
+    }
+
+    /** Frees a reserved code (anchor without versions); a unit that has versions is kept. */
+    void releaseReservedUnit(UUID id) {
+        jdbc.sql("""
+                        delete from core.org_unit u where u.tenant_id = :t and u.id = :id
+                           and not exists (select 1 from core.org_unit_version v where v.tenant_id = u.tenant_id
+                                            and v.org_unit_id = u.id)""")
+                .param("t", TenantContext.current().tenantId()).param("id", id).update();
+    }
+
+    /** The version of a unit in effect on {@code date}, without a permission check (reorg analysis). */
+    Optional<OrgUnitView> findAt(UUID id, LocalDate date) {
+        return find(id, date);
+    }
+
+    /** Creates the first version of a reserved unit from {@code from} for package {@code packageId}. */
+    Set<UUID> applyCreate(UUID id, LocalDate from, Attributes a, UUID packageId) {
+        UUID tenant = TenantContext.current().tenantId();
+        lockTenantTree(tenant);
+        if (versions.covering(EffectiveDatedVersions.ORG_UNIT, tenant, id, from).isPresent()) {
+            throw ApiException.conflict("org-unit-exists", "Org unit " + id + " already exists on " + from);
+        }
+        validate(tenant, id, from, null, a);
+        insertVersion(tenant, id, from, null, "ACTIVE", a, packageId);
+        Set<UUID> moved = normalisePaths(tenant);
+        versions.checkAndBump(EffectiveDatedVersions.ORG_UNIT, tenant, id, null,
+                TenantContext.current().userAccountId(), "Org unit " + id);
+        events.publishEvent(new OrgUnitChanged(tenant, id, "CREATED", from, Set.copyOf(moved)));
+        return moved;
+    }
+
+    /** Applies {@code a} to a unit from {@code from} for package {@code packageId}; returns the re-pathed units. */
+    Set<UUID> applyChange(UUID id, LocalDate from, Attributes a, UUID packageId) {
+        UUID tenant = TenantContext.current().tenantId();
+        lockTenantTree(tenant);
+        versions.checkAndBump(EffectiveDatedVersions.ORG_UNIT, tenant, id, null,
+                TenantContext.current().userAccountId(), "Org unit " + id);
+        Slot slot = versions.slotFor(EffectiveDatedVersions.ORG_UNIT, tenant, id, from);
+        OrgUnitView before = find(id, from).orElseThrow();
+        if ("CLOSED".equals(before.status())) {
+            throw ApiException.unprocessable("org-unit-closed", "Org unit " + before.code() + " is closed on " + from);
+        }
+        validate(tenant, id, from, slot.covering().validTo(), a);
+        if (slot.split()) {
+            versions.closeAt(EffectiveDatedVersions.ORG_UNIT, tenant, slot.covering().id(), from);
+            insertVersion(tenant, id, from, slot.covering().validTo(), before.status(), a, packageId);
+        } else {
+            Map<String, Object> p = attributeParams(tenant, a);
+            p.put("vid", slot.covering().id());
+            p.put("pkg", packageId);
+            jdbc.sql("""
+                            update core.org_unit_version
+                               set name_vi = :nameVi, name_en = :nameEn, org_unit_type_id = :type, parent_id = :parent,
+                                   legal_entity_id = :le, location_id = :loc, cost_centre_id = :cc,
+                                   manager_user_id = :mgr, sort_order = :sort, manager_position_id = :mpos,
+                                   reorg_package_id = coalesce(cast(:pkg as uuid), reorg_package_id),
+                                   updated_by = :actor, version = version + 1
+                             where tenant_id = :t and id = :vid""")
+                    .params(p).update();
+        }
+        Set<UUID> moved = normalisePaths(tenant);
+        bumpOthers(tenant, id, moved);
+        String change = Objects.equals(before.parentId(), a.parentId()) ? "CHANGED" : "MOVED";
+        events.publishEvent(new OrgUnitChanged(tenant, id, change, from, Set.copyOf(moved)));
+        return moved;
+    }
+
+    /**
+     * Closes a unit from {@code from} for package {@code packageId} (MERGE / SPLIT / DISSOLVE). Its employees are
+     * moved by People from the package's mappings, so People's assignment check is not asked; active child units
+     * and planned later versions still refuse it.
+     */
+    void applyClose(UUID id, LocalDate from, UUID packageId) {
+        UUID tenant = TenantContext.current().tenantId();
+        lockTenantTree(tenant);
+        versions.checkAndBump(EffectiveDatedVersions.ORG_UNIT, tenant, id, null,
+                TenantContext.current().userAccountId(), "Org unit " + id);
+        Slot slot = versions.slotFor(EffectiveDatedVersions.ORG_UNIT, tenant, id, from);
+        OrgUnitView current = find(id, from).orElseThrow();
+        if ("CLOSED".equals(current.status())) {
+            throw ApiException.unprocessable("org-unit-already-closed", "Org unit " + current.code() + " is already closed");
+        }
+        if (slot.covering().validTo() != null) {
+            throw ApiException.conflict("future-versions-exist", "Org unit " + current.code()
+                    + " has changes planned from " + slot.covering().validTo() + "; remove them first");
+        }
+        if (jdbc.sql("""
+                        select exists (select 1 from core.org_unit_version
+                                        where tenant_id = :t and parent_id = :id and status = 'ACTIVE'
+                                          and (valid_to is null or valid_to > :d))""")
+                .param("t", tenant).param("id", id).param("d", from).query(Boolean.class).single()) {
+            throw ApiException.conflict("org-unit-has-children",
+                    "Move or close the child units of " + current.code() + " in the package first");
+        }
+        if (slot.split()) {
+            versions.closeAt(EffectiveDatedVersions.ORG_UNIT, tenant, slot.covering().id(), from);
+            copyVersion(tenant, slot.covering().id(), from, null, "CLOSED", packageId);
+        } else {
+            jdbc.sql("""
+                            update core.org_unit_version set status = 'CLOSED', updated_by = :actor, version = version + 1,
+                                   reorg_package_id = :pkg
+                             where tenant_id = :t and id = :vid""")
+                    .param("actor", TenantContext.current().userAccountId()).param("t", tenant)
+                    .param("pkg", packageId).param("vid", slot.covering().id()).update();
+        }
+        events.publishEvent(new OrgUnitChanged(tenant, id, "CLOSED", from, Set.of()));
     }
 
     // ------------------------------------------------------------------------------------------------ pickers
@@ -473,6 +672,13 @@ public class OrgUnitService {
                 with(w, "mgr", a.managerUserId()))) {
             throw ApiException.unprocessable("invalid-manager", "Manager " + a.managerUserId() + " is not an active user");
         }
+        if (a.managerPositionId() != null && !exists("""
+                        select 1 from core.position_version where tenant_id = :t and position_id = :mpos
+                           and status in ('ACTIVE', 'FROZEN', 'PROPOSED') and valid_during @> cast(:from as date)""",
+                with(w, "mpos", a.managerPositionId()))) {
+            throw ApiException.unprocessable("invalid-manager-position",
+                    "Manager position " + a.managerPositionId() + " is not an open position on " + from);
+        }
         String window = "daterange(cast(:from as date), cast(:to as date), '[)')";
         if (a.parentId() == null) {
             // One root per legal entity (DDL: "NULL = root (one root per legal entity)").
@@ -581,7 +787,13 @@ public class OrgUnitService {
     }
 
     private void insertVersion(UUID tenant, UUID id, LocalDate from, LocalDate to, String status, Attributes a) {
+        insertVersion(tenant, id, from, to, status, a, null);
+    }
+
+    private void insertVersion(UUID tenant, UUID id, LocalDate from, LocalDate to, String status, Attributes a,
+            UUID packageId) {
         Map<String, Object> p = attributeParams(tenant, a);
+        p.put("pkg", packageId);
         p.put("vid", Ids.newId());
         p.put("id", id);
         p.put("from", from);
@@ -592,14 +804,19 @@ public class OrgUnitService {
         jdbc.sql("""
                         insert into core.org_unit_version (tenant_id, id, org_unit_id, valid_from, valid_to, name_vi,
                                name_en, org_unit_type_id, parent_id, path, legal_entity_id, location_id, cost_centre_id,
-                               manager_user_id, sort_order, status, created_by, updated_by)
+                               manager_user_id, sort_order, status, manager_position_id, reorg_package_id,
+                               created_by, updated_by)
                         values (:t, :vid, :id, :from, :to, :nameVi, :nameEn, :type, :parent, text2ltree(:label), :le,
-                                :loc, :cc, :mgr, :sort, :status, :actor, :actor)""")
+                                :loc, :cc, :mgr, :sort, :status, :mpos, :pkg, :actor, :actor)""")
                 .params(p).update();
     }
 
     /** Copies a version to start at {@code from} (status changed when {@code status} is not null). */
     private void copyVersion(UUID tenant, UUID versionId, LocalDate from, LocalDate to, String status) {
+        copyVersion(tenant, versionId, from, to, status, null);
+    }
+
+    private void copyVersion(UUID tenant, UUID versionId, LocalDate from, LocalDate to, String status, UUID packageId) {
         jdbc.sql("""
                         insert into core.org_unit_version (tenant_id, id, org_unit_id, valid_from, valid_to, name_vi,
                                name_en, org_unit_type_id, parent_id, path, legal_entity_id, location_id, cost_centre_id,
@@ -607,9 +824,11 @@ public class OrgUnitService {
                                created_by, updated_by)
                         select tenant_id, :nid, org_unit_id, :from, :to, name_vi, name_en, org_unit_type_id, parent_id,
                                path, legal_entity_id, location_id, cost_centre_id, manager_position_id, manager_user_id,
-                               sort_order, coalesce(cast(:status as text), status), reorg_package_id, :actor, :actor
+                               sort_order, coalesce(cast(:status as text), status),
+                               coalesce(cast(:pkg as uuid), reorg_package_id), :actor, :actor
                           from core.org_unit_version where tenant_id = :t and id = :vid""")
                 .param("nid", Ids.newId()).param("from", from).param("to", to).param("status", status)
+                .param("pkg", packageId)
                 .param("actor", TenantContext.current().userAccountId()).param("t", tenant).param("vid", versionId)
                 .update();
     }
@@ -626,6 +845,8 @@ public class OrgUnitService {
         p.put("cc", a.costCentreId());
         p.put("mgr", a.managerUserId());
         p.put("sort", a.sortOrder() == null ? 0 : a.sortOrder());
+        p.put("mpos", a.managerPositionId());
+        p.put("pkg", null);
         p.put("actor", TenantContext.current().userAccountId());
         return p;
     }
@@ -669,7 +890,8 @@ public class OrgUnitService {
     private static final String SELECT = """
             select u.code as unit_code, u.version as unit_version, t.code as type_code, t.name_vi as type_name_vi,
                    t.name_en as type_name_en, le.code as le_code, lev.le_name, loc.code as loc_code, locv.loc_name,
-                   cc.code as cc_code, cc.name as cc_name, coalesce(mgr.display_name, mgr.login) as mgr_name, v.*
+                   cc.code as cc_code, cc.name as cc_name, coalesce(mgr.display_name, mgr.login) as mgr_name,
+                   mpos.code as mpos_code, v.*
               from core.org_unit_version v
               join core.org_unit u on u.tenant_id = v.tenant_id and u.id = v.org_unit_id
               join core.org_unit_type t on t.tenant_id = v.tenant_id and t.id = v.org_unit_type_id
@@ -687,6 +909,7 @@ public class OrgUnitService {
                      limit 1) locv on true
               left join core.cost_centre cc on cc.tenant_id = v.tenant_id and cc.id = v.cost_centre_id
               left join core.user_account mgr on mgr.tenant_id = v.tenant_id and mgr.id = v.manager_user_id
+              left join core.position mpos on mpos.tenant_id = v.tenant_id and mpos.id = v.manager_position_id
             """;
 
     private static OrgUnitView map(ResultSet rs) throws SQLException {
@@ -700,6 +923,8 @@ public class OrgUnitService {
                 rs.getObject("location_id", UUID.class), rs.getString("loc_code"), rs.getString("loc_name"),
                 rs.getObject("cost_centre_id", UUID.class), rs.getString("cc_code"), rs.getString("cc_name"),
                 rs.getObject("manager_user_id", UUID.class), rs.getString("mgr_name"), rs.getInt("sort_order"),
-                rs.getString("status"), rs.getInt("depth"), rs.getInt("unit_version"));
+                rs.getString("status"), rs.getInt("depth"), rs.getInt("unit_version"),
+                rs.getObject("manager_position_id", UUID.class), rs.getString("mpos_code"),
+                rs.getObject("reorg_package_id", UUID.class));
     }
 }
