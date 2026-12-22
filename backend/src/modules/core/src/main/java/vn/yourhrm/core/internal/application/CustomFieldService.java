@@ -528,7 +528,8 @@ public class CustomFieldService implements CustomFields {
             select id, target_schema, target_table, field_code, label_vi, label_en, help_vi, help_en, data_type,
                    code_list_code, validation::text, is_required, pii_class, view_permission_code,
                    edit_permission_code, mask_style, is_exportable, is_reportable, sort_order, status, version
-              from core.custom_field_def""";
+              from core.custom_field_def
+            """;
 
     private Definition map(ResultSet rs, int n) throws SQLException {
         return new Definition(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4),

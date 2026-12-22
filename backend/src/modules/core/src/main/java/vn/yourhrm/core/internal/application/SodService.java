@@ -298,7 +298,8 @@ public class SodService implements SegregationOfDuties {
     private static final String SELECT = """
             select id, code, name, rule_type, permission_code_a, permission_code_b, process_type_code, enforcement,
                    is_system, status, version
-              from core.sod_rule""";
+              from core.sod_rule
+            """;
 
     private static RuleView map(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
         return new RuleView(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4),

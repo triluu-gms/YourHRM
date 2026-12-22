@@ -100,7 +100,7 @@ public class RoleGrantExpiryJob {
                         select ra.id, ra.user_id, r.name_vi, ra.valid_to
                           from core.role_assignment ra
                           join core.role r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
-                         where ra.tenant_id = :t and ra.valid_to is not null""" + where + " order by ra.valid_to, ra.id")
+                         where ra.tenant_id = :t and ra.valid_to is not null""" + " " + where + " order by ra.valid_to, ra.id")
                 .param("t", tenant).param("d", today).param("days", (int) days)
                 .query((rs, n) -> new Due(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3),
                         rs.getDate(4).toLocalDate()))

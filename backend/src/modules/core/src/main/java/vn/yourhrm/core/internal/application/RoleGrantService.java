@@ -171,14 +171,15 @@ public class RoleGrantService {
         if (!"PENDING".equals(r.status())) {
             throw ApiException.conflict("not-pending", "Only a pending request can be withdrawn");
         }
-        if (r.workflowInstanceId() != null) {
-            workflow.cancelByOwner(r.workflowInstanceId(), "Withdrawn by " + TenantContext.current().userAccountId());
-        }
-        // cancelByOwner publishes CANCELLED synchronously; make sure the request is closed even without an instance
+        // Close the request first: cancelByOwner publishes CANCELLED synchronously and applyOutcome leaves a request
+        // that is no longer PENDING alone.
         jdbc.sql("""
                         update core.role_grant_request set status = 'WITHDRAWN', decided_at = now()
                          where tenant_id = :t and id = :id and status = 'PENDING'""")
                 .param("t", tenant()).param("id", id).update();
+        if (r.workflowInstanceId() != null) {
+            workflow.cancelByOwner(r.workflowInstanceId(), "Withdrawn by " + TenantContext.current().userAccountId());
+        }
         return get(id);
     }
 
@@ -277,7 +278,8 @@ public class RoleGrantService {
                    g.sod_warnings::text, g.requested_by, g.created_at, g.decided_at, g.decision_note
               from core.role_grant_request g
               join core.user_account u on u.tenant_id = g.tenant_id and u.id = g.user_id
-              join core.role r on r.tenant_id = g.tenant_id and r.id = g.role_id""";
+              join core.role r on r.tenant_id = g.tenant_id and r.id = g.role_id
+            """;
 
     private RequestView map(ResultSet rs, int n) throws SQLException {
         UUID[] ids = (UUID[]) rs.getArray(8).getArray();
