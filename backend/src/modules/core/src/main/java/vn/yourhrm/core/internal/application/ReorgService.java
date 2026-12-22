@@ -643,7 +643,7 @@ public class ReorgService implements ReorgMappings {
                         select org_unit_id, count(*) from core.ext_rec_requisition
                          where tenant_id = :t and org_unit_id in (:units) and status in ('APPROVED', 'ON_HOLD')
                          group by org_unit_id""", tenant, units);
-        // CORE-INTEGRATE: Dev2 (workflow) re-resolves these instances on core.ReorgActivated (BR-CORE-058).
+        // re-resolved after activation by WorkflowReresolutionService (core.ReorgActivated, BR-CORE-058)
         Map<UUID, Integer> workflows = countBy("""
                         select org_unit_id, count(*) from core.workflow_instance
                          where tenant_id = :t and org_unit_id in (:units)

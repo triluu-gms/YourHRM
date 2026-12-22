@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -12,15 +13,17 @@ import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.core.api.CoreEvents;
+import vn.yourhrm.core.api.OrgRestructured;
 import vn.yourhrm.core.internal.application.ApproverChainResolver.ResolvedBranch;
 import vn.yourhrm.core.internal.application.ApproverChainResolver.ResolvedStep;
 import vn.yourhrm.core.internal.application.WorkflowEngine.ClientInfo;
@@ -43,8 +46,8 @@ import vn.yourhrm.shared.workflow.api.WorkflowService.StartRequest;
  *   <li>later steps take the new resolution; the snapshot is rewritten and the trail gets RERESOLVE.</li>
  * </ul>
  * A re-resolution that cannot find approvers (fallback FAIL) leaves the instance unchanged and says so in the trail.
- * Triggered after commit of {@link CoreEvents.OrgUnitChanged} (P1 org edits) and, through
- * {@link #onOrgRestructured}, by the reorg package activation of Phase 2.
+ * Triggered once after the commit of a transaction that published {@link CoreEvents.OrgUnitChanged} (P1 org edits)
+ * or {@link OrgRestructured} ({@code core.ReorgActivated}, reorg package activation of Phase 2).
  */
 @Service
 public class WorkflowReresolutionService {
@@ -74,19 +77,98 @@ public class WorkflowReresolutionService {
     public record Outcome(UUID instanceId, String result, String detail) {
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    /**
+     * Org units changed in one transaction, re-resolved once after its commit. Kept as the transaction's
+     * synchronization (suspended with it by REQUIRES_NEW, unlike a bound resource).
+     */
+    private final class Batch implements TransactionSynchronization {
+        final UUID tenantId;
+        final UUID userId;
+        final Set<UUID> units = new LinkedHashSet<>();
+        final List<String> reasons = new ArrayList<>();
+
+        Batch(UUID tenantId, UUID userId) {
+            this.tenantId = tenantId;
+            this.userId = userId;
+        }
+
+        @Override
+        public void afterCompletion(int status) {
+            if (status == STATUS_COMMITTED) {
+                run(this);
+            }
+        }
+    }
+
+    /**
+     * A P1 org edit or one unit of a reorg package activation. The units are collected per transaction and
+     * re-resolved once after commit, so a package that changes many units does one pass (with the package as the
+     * reason, see {@link #on(OrgRestructured)}). Nothing happens when the transaction rolls back (simulation).
+     */
+    @EventListener
     void on(CoreEvents.OrgUnitChanged e) {
         if (e.effectiveFrom() != null && e.effectiveFrom().isAfter(clock.today())) {
             return; // a future change is applied by the daily effective-date event
         }
-        Set<UUID> units = new HashSet<>(e.movedUnits() == null ? Set.of() : e.movedUnits());
-        units.add(e.orgUnitId());
+        Batch b = batch(e.tenantId());
+        if (b == null) {
+            return;
+        }
+        b.units.add(e.orgUnitId());
+        if (e.movedUnits() != null) {
+            b.units.addAll(e.movedUnits());
+        }
+        if (b.reasons.isEmpty()) {
+            b.reasons.add("Org unit " + e.orgUnitId() + " " + e.change());
+        }
+    }
+
+    /**
+     * {@code core.ReorgActivated} (BR-CORE-014/015/058): every unit the package created, moved, changed the manager
+     * of or mapped closed units to is re-resolved after the activation commits, in the same single pass as the
+     * package's own {@link CoreEvents.OrgUnitChanged} events. Closed units have no version today, so requests still
+     * filed on them are not found here (People moves the people, the requester resubmits).
+     */
+    @EventListener
+    void on(OrgRestructured e) {
+        if (e.effectiveDate().isAfter(clock.today())) {
+            return;
+        }
+        Batch b = batch(e.tenantId());
+        if (b == null) {
+            return;
+        }
+        b.units.addAll(e.affectedOrgUnitIds());
+        b.units.addAll(e.createdOrgUnitIds());
+        b.units.addAll(e.movedOrgUnitIds());
+        b.units.addAll(e.managerChangedOrgUnitIds());
+        e.unitMappings().stream().map(OrgRestructured.UnitMapping::toOrgUnitId).filter(Objects::nonNull)
+                .forEach(b.units::add);
+        b.reasons.clear();
+        b.reasons.add("Reorg package " + e.packageCode() + " activated");
+    }
+
+    /** The batch of the current transaction (registered for after commit on first use), or null without one. */
+    private Batch batch(UUID tenantId) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            return null; // like an after-commit listener: no transaction, no trigger
+        }
+        for (TransactionSynchronization sync : TransactionSynchronizationManager.getSynchronizations()) {
+            if (sync instanceof Batch b) {
+                return b;
+            }
+        }
+        Batch created = new Batch(tenantId, TenantContext.optional().map(TenantContext::userAccountId).orElse(null));
+        TransactionSynchronizationManager.registerSynchronization(created);
+        return created;
+    }
+
+    private void run(Batch b) {
         try {
-            TenantContext.runWith(new TenantContext(e.tenantId(), TenantContext.optional()
-                    .map(TenantContext::userAccountId).orElse(null), "workflow-reresolution", null, null),
-                    () -> onOrgRestructured(units, "Org unit " + e.orgUnitId() + " " + e.change()));
+            TenantContext.runWith(new TenantContext(b.tenantId, b.userId, "workflow-reresolution", null, null),
+                    () -> onOrgRestructured(b.units, String.join("; ", b.reasons)));
         } catch (RuntimeException ex) {
-            log.warn("Approver re-resolution after org change of {} failed: {}", e.orgUnitId(), ex.toString());
+            log.warn("Approver re-resolution after org change of {} failed: {}", b.units, ex.toString());
         }
     }
 
@@ -94,8 +176,6 @@ public class WorkflowReresolutionService {
      * Re-resolves the open instances of the bound tenant whose org unit is one of {@code orgUnitIds} or below them
      * and whose definition version asks for it. Each instance in its own transaction.
      */
-    // CORE-INTEGRATE: Dev1 OrgRestructured - reorg package activation (BR-CORE-014/015) calls this after commit with
-    // every unit the package created, moved, merged or dissolved (or publishes an event that a listener maps to it)
     public List<Outcome> onOrgRestructured(Collection<UUID> orgUnitIds, String reason) {
         if (orgUnitIds.isEmpty()) {
             return List.of();

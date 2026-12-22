@@ -32,10 +32,14 @@ import vn.yourhrm.shared.common.bus.BusConsumer;
 import vn.yourhrm.shared.common.bus.BusEvent;
 import vn.yourhrm.shared.common.id.Ids;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
+import vn.yourhrm.shared.workflow.api.WorkflowService;
+import vn.yourhrm.shared.workflow.api.WorkflowService.StartRequest;
+import vn.yourhrm.shared.workflow.api.WorkflowService.StartResult;
 import vn.yourhrm.support.IntegrationTest;
 import vn.yourhrm.support.OrgPositionTestBeans;
 import vn.yourhrm.support.TestFixtures.OrgUnit;
 import vn.yourhrm.support.TestFixtures.TestUser;
+import vn.yourhrm.support.TestProcessTypes;
 
 /**
  * Restructuring packages (BR-CORE-013..015): draft, mapping, impact dry run, approval through core.REORG, atomic
@@ -52,6 +56,9 @@ class ReorgPackageIT extends IntegrationTest {
 
     @Autowired
     JsonMapper json;
+
+    @Autowired
+    WorkflowService workflow;
 
     record World(UUID tenant, TestUser owner, UUID le, OrgUnit root, OrgUnit a, OrgUnit b, UUID jobTitle, UUID type) {
     }
@@ -215,6 +222,56 @@ class ReorgPackageIT extends IntegrationTest {
             OrgPositionTestBeans.MEMBERS.remove(w.a().id());
             OrgPositionTestBeans.HOLDERS.remove(pa);
         }
+    }
+
+    /**
+     * BR-CORE-058: activating a package (core.ReorgActivated) re-resolves, once after commit, the open approvals filed
+     * under the changed units whose definition asks for it; here the new manager of unit B takes the open step.
+     */
+    @Test
+    void anActivatedPackageReResolvesOpenApprovalsUnderTheChangedUnits() throws Exception {
+        World w = world("reorg-reresolve");
+        TestProcessTypes.register(ADMIN);
+        TestUser oldManager = FIX.user(w.tenant(), "old-mgr@test.local");
+        TestUser newManager = FIX.user(w.tenant(), "new-mgr@test.local");
+        TestUser employee = FIX.user(w.tenant(), "emp@test.local");
+        ADMIN.update("update core.org_unit_version set manager_user_id = ? where org_unit_id = ?", oldManager.userId(),
+                w.b().id());
+        String draft = mvc.perform(post("/api/v1/core/workflow-definitions/drafts").with(as(w.owner()))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"processTypeCode":"att.TEST_OT","code":"OT-REORG","nameVi":"OT",
+                                 "reresolveOnOrgChange":true,
+                                 "steps":[{"stepKey":"lm","nameVi":"QL","resolver":{"type":"LINE_MANAGER"},
+                                           "allowReturn":true}]}"""))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        mvc.perform(post("/api/v1/core/workflow-definitions/" + JsonPath.read(draft, "$.id") + "/versions/"
+                        + JsonPath.read(draft, "$.versions[0].id") + "/publish").with(as(w.owner()))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"validFrom\":\"2020-01-01\"}"))
+                .andExpect(status().isOk());
+        UUID subject = UUID.randomUUID();
+        StartResult started = TenantContext.callWith(new TenantContext(w.tenant(), employee.userId(),
+                employee.identityId().toString(), "t", "vi-VN"), () -> workflow.start(new StartRequest(
+                TestProcessTypes.OVERTIME, "att.overtime_request", subject, 1, "ot-" + subject, null, null, w.le(),
+                w.b().id(), null, null, Map.of(), Map.of("otType", "WEEKDAY"), Map.of())));
+        assertThat(pendingAssignees(started.instanceId())).containsExactly(oldManager.userId().toString());
+
+        UUID p = pkg(w.owner(), w, "RO-RERESOLVE", TODAY);
+        change(w.owner(), p, "{\"changeType\":\"CHANGE_MANAGER\",\"orgUnitId\":\"" + w.b().id()
+                + "\",\"attributes\":{\"managerUserId\":\"" + newManager.userId() + "\"}}").andExpect(status().isOk());
+        submit(w.owner(), p, null).andExpect(status().isOk());
+        assertThat(pkgStatus(p)).isIn("ACTIVE", "ACTIVATED", "AWAITING_MAPPING");
+
+        assertThat(pendingAssignees(started.instanceId())).containsExactly(newManager.userId().toString());
+        assertThat(ADMIN.queryForList("""
+                select comment from core.workflow_action_log where workflow_instance_id = ? and action = 'RERESOLVE'""",
+                String.class, started.instanceId())).hasSize(1).first().asString().contains("RO-RERESOLVE");
+    }
+
+    private static List<String> pendingAssignees(UUID instanceId) {
+        return ADMIN.queryForList("""
+                select assignee_user_id::text from core.workflow_task
+                 where workflow_instance_id = ? and status = 'PENDING' order by assignee_user_id""",
+                String.class, instanceId);
     }
 
     @Test
