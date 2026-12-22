@@ -91,6 +91,9 @@ class OpeningPostingIT extends IntegrationTest {
                 .andExpect(jsonPath("$.code").value(org.hamcrest.Matchers.startsWith("JOB-")))
                 .andExpect(jsonPath("$.jdVi").value("Phát triển phần mềm"))
                 .andExpect(jsonPath("$.hiringTeam[0].role").value("HIRING_MANAGER"));
+        // stored as the DDL documents it, so the pipeline's "assigned openings" visibility matches the team
+        assertThat(ADMIN.queryForObject("select jsonb_exists(hiring_team -> 0, 'user_account_id') from rec.job_opening where id = ?",
+                Boolean.class, first)).isTrue();
 
         // a DRAFT opening is not posted
         UUID site = posting(w, first, "CAREER_SITE", "");

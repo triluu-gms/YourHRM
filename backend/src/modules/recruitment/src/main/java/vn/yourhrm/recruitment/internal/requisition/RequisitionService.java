@@ -14,7 +14,6 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.AuditLog.BusinessAction;
@@ -391,8 +390,9 @@ public class RequisitionService {
         }
         Check check = coverage.check(le, ou, position, vacancies, start, current == null ? null : current.id(),
                 today());
-        String team = json.writeValueAsString(in.hiringTeam() != null ? in.hiringTeam()
-                : current == null ? List.of() : team(current.hiringTeamJson()));
+        String team = HiringTeamJson.write(json, in.hiringTeam() != null ? in.hiringTeam()
+                : current == null ? List.<TeamMember>of() : team(current.hiringTeamJson()), TeamMember::userAccountId,
+                TeamMember::role);
         return new Values(le, ou, position, jobTitle, grade, check.lineId(), check.classification(), vacancies, reason,
                 replaced, empType, pick(in.contractTypeCode(), current == null ? null : current.contractTypeCode()),
                 pick(in.workLocationId(), current == null ? null : current.workLocationId()), start, basis, min, max,
@@ -485,10 +485,7 @@ public class RequisitionService {
     }
 
     List<TeamMember> team(String jsonText) {
-        if (jsonText == null || jsonText.isBlank()) {
-            return List.of();
-        }
-        return json.readValue(jsonText, new TypeReference<List<TeamMember>>() { });
+        return HiringTeamJson.read(json, jsonText, TeamMember::new);
     }
 
     private static PlanCheckView checkView(Check c) {

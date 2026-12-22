@@ -21,6 +21,7 @@ import vn.yourhrm.recruitment.internal.opening.ContentChecker.Finding;
 import vn.yourhrm.recruitment.internal.opening.OpeningStore.OpeningRow;
 import vn.yourhrm.recruitment.internal.opening.OpeningStore.OpeningValues;
 import vn.yourhrm.recruitment.internal.opening.OpeningStore.PostingRow;
+import vn.yourhrm.recruitment.internal.requisition.HiringTeamJson;
 import vn.yourhrm.recruitment.internal.requisition.RequisitionStore;
 import vn.yourhrm.recruitment.internal.requisition.RequisitionStore.RequisitionRow;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
@@ -224,8 +225,8 @@ public class OpeningService {
         }
         String questions = in.screeningQuestions() != null ? json.writeValueAsString(in.screeningQuestions())
                 : cur == null ? "[]" : cur.screeningQuestionsJson();
-        String team = in.hiringTeam() != null ? json.writeValueAsString(in.hiringTeam())
-                : cur == null ? json.writeValueAsString(defaultTeam(r)) : cur.hiringTeamJson();
+        String team = in.hiringTeam() != null ? writeTeam(in.hiringTeam())
+                : cur == null ? writeTeam(defaultTeam(r)) : cur.hiringTeamJson();
         return new OpeningValues(titleVi, pick(blank(in.titleEn()), cur == null ? null : cur.titleEn()),
                 pick(blank(in.jdVi()), cur == null ? r.jdText() : cur.jdVi()),
                 pick(blank(in.jdEn()), cur == null ? null : cur.jdEn()),
@@ -237,10 +238,11 @@ public class OpeningService {
 
     /** The requisition's hiring team carries over to its openings. */
     private List<TeamMember> defaultTeam(RequisitionRow r) {
-        if (r.hiringTeamJson() == null) {
-            return List.of();
-        }
-        return json.readValue(r.hiringTeamJson(), new TypeReference<List<TeamMember>>() { });
+        return HiringTeamJson.read(json, r.hiringTeamJson(), TeamMember::new);
+    }
+
+    private String writeTeam(List<TeamMember> team) {
+        return HiringTeamJson.write(json, team, TeamMember::userAccountId, TeamMember::role);
     }
 
     private String nextCode(UUID le) {
@@ -281,7 +283,7 @@ public class OpeningService {
                 o.requirements(), o.vacancies(), o.pipelineTemplateId(), o.salaryDisplay(), o.visibility(),
                 o.workLocationId(), o.jobLevelCode(),
                 json.readValue(o.screeningQuestionsJson(), new TypeReference<List<ScreeningQuestion>>() { }),
-                json.readValue(o.hiringTeamJson(), new TypeReference<List<TeamMember>>() { }), o.status(),
+                HiringTeamJson.read(json, o.hiringTeamJson(), TeamMember::new), o.status(),
                 o.openedAt(), o.closedAt(), o.version(), warnings, ps);
     }
 
