@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
+import vn.yourhrm.people.internal.application.position.PositionIncumbencyService;
 import vn.yourhrm.core.api.JobCatalogue;
 import vn.yourhrm.core.api.MinWageRegions;
 import vn.yourhrm.people.api.AssignmentEvents.CostShare;
@@ -41,9 +42,12 @@ public class AssignmentReferences {
     private final OrgStructureLookup org;
     private final AssignmentStore store;
     private final EmploymentFacts employments;
+    /** Dev1 ppl-p2: position control (BR-PPL-038 / BR-CORE-023). */
+    private final PositionIncumbencyService positions;
 
     public AssignmentReferences(JobCatalogue jobs, MinWageRegions regions, ObjectProvider<OrgStructureLookup> org,
-            AssignmentStore store, EmploymentFacts employments) {
+            AssignmentStore store, EmploymentFacts employments, PositionIncumbencyService positions) {
+        this.positions = positions;
         this.jobs = jobs;
         this.regions = regions;
         // Core does not publish an org / position lookup yet: documented stub (references unvalidated).
@@ -169,6 +173,13 @@ public class AssignmentReferences {
                         "No incumbent found up the position hierarchy; the assignment has no line manager"));
             }
         }
+        // Dev1 ppl-p2 (BR-PPL-038): STRICT position control blocks a full / frozen seat, SOFT warns
+        var control = positions.check(a.positionId(), fte, date, emp.id());
+        if ("BLOCK".equals(control.decision())) {
+            throw ApiException.unprocessable(control.reasons().getFirst(), "Position " + a.positionId()
+                    + " cannot take this assignment on " + date + ": " + String.join(", ", control.reasons()));
+        }
+        control.reasons().forEach(r -> warnings.add(new Warning(r, "Position control (" + control.mode() + "): " + r)));
         Attributes resolved = new Attributes(a.orgUnitId(), a.positionId(), a.jobTitleId(), a.gradeId(), manager,
                 a.locationId(), costCentre, split, fte);
         return new Resolved(resolved, derived, warnings);

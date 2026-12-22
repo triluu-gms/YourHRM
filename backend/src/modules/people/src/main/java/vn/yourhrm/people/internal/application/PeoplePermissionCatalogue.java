@@ -68,6 +68,20 @@ class PeoplePermissionCatalogue implements PermissionCatalogue {
                 of(PeoplePermissions.DSR_EXECUTE, EXECUTE, "Xử lý yêu cầu chủ thể dữ liệu",
                         "Process data subject requests").asPrivileged(),
                 of(PeoplePermissions.ESS_VIEW, VIEW, "Xem hồ sơ của tôi", "View my HR data"),
-                of(PeoplePermissions.ESS_REQUEST, CREATE, "Gửi yêu cầu nhân sự", "Submit my HR requests"));
+                of(PeoplePermissions.ESS_REQUEST, CREATE, "Gửi yêu cầu nhân sự", "Submit my HR requests"),
+                // Dev1 ppl-p2
+                of(PeoplePermissions.POSITION_INCUMBENCY_VIEW, VIEW, "Xem người đương nhiệm vị trí",
+                        "View position incumbents"),
+                of(PeoplePermissions.MASS_CHANGE_MANAGE, EXECUTE, "Thay đổi hàng loạt", "Run mass changes"),
+                of(PeoplePermissions.TIMELINE_VIEW, VIEW, "Xem dòng thời gian nhân viên", "View employee timeline"),
+                of(PeoplePermissions.GRADE_PROGRESSION_VIEW, VIEW, "Xem lộ trình nâng bậc", "View step increases"),
+                of(PeoplePermissions.GRADE_PROGRESSION_MANAGE, UPDATE, "Quản lý quy tắc nâng bậc",
+                        "Manage step-increase rules"),
+                of(PeoplePermissions.MSS_TEAM_VIEW, VIEW, "Xem nhóm của tôi (quản lý)", "View my team (manager)"),
+                of(PeoplePermissions.MSS_CHANGE_INITIATE, CREATE, "Đề xuất thay đổi cho nhân viên cấp dưới",
+                        "Initiate changes for my reports"),
+                of(PeoplePermissions.MSS_DELEGATION_MANAGE, UPDATE, "Ủy quyền phê duyệt khi vắng mặt",
+                        "Delegate my approvals"));
+                // end Dev1 ppl-p2
     }
 }
