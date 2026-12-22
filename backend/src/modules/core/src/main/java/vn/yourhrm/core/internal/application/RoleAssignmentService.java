@@ -14,6 +14,7 @@ import vn.yourhrm.core.api.CoreEvents.RoleAssignmentChanged;
 import vn.yourhrm.core.internal.domain.Role;
 import vn.yourhrm.core.internal.domain.RoleAssignment;
 import vn.yourhrm.core.internal.domain.SystemRoleCodes;
+import vn.yourhrm.core.internal.infra.AuditWriter;
 import vn.yourhrm.core.internal.infra.MasterDataQueries;
 import vn.yourhrm.core.internal.infra.RoleAssignmentRepository;
 import vn.yourhrm.core.internal.infra.RoleRepository;
@@ -37,10 +38,16 @@ public class RoleAssignmentService {
     private final MasterDataQueries masterData;
     private final ApplicationEventPublisher events;
     private final BusinessClock clock;
+    private final SodService sod;
+    private final RoleGrantPolicy grantPolicy;
+    private final AuditWriter audit;
 
     public RoleAssignmentService(RoleAssignmentRepository assignments, RoleRepository roles,
             UserAccountRepository users, MasterDataQueries masterData, ApplicationEventPublisher events,
-            BusinessClock clock) {
+            BusinessClock clock, SodService sod, RoleGrantPolicy grantPolicy, AuditWriter audit) {
+        this.sod = sod;
+        this.grantPolicy = grantPolicy;
+        this.audit = audit;
         this.assignments = assignments;
         this.roles = roles;
         this.users = users;
@@ -51,7 +58,7 @@ public class RoleAssignmentService {
 
     public record AssignmentView(UUID id, UUID userId, UUID roleId, String roleCode, ScopeType scopeType,
             Set<UUID> scopeIds, boolean includeSubtree, LocalDate validFrom, LocalDate validTo, boolean activeToday,
-            UUID grantedBy, Instant createdAt) {
+            UUID grantedBy, Instant createdAt, UUID grantRequestId, List<SodService.Conflict> sodWarnings) {
     }
 
     public record GrantCommand(UUID roleId, ScopeType scopeType, Set<UUID> scopeIds, Boolean includeSubtree,
@@ -69,10 +76,53 @@ public class RoleAssignmentService {
                 .toList();
     }
 
+    /** A grant command checked against master data (shared with grant requests, BR-CORE-036). */
+    record Validated(Role role, ScopeType scopeType, Set<UUID> scopeIds, LocalDate validFrom, LocalDate validTo, boolean includeSubtree) {
+    }
+
+    /**
+     * Direct grant (US-CORE-035). A privileged role needs an approved grant request when
+     * {@code core.role_grant_approval_required} is on (BR-CORE-036): refused here with 422 {@code approval-required};
+     * the controller routes such grants to {@link RoleGrantService}. SoD BLOCK rules refuse the grant, WARN rules are
+     * returned with it and audited (BR-CORE-037).
+     */
     @Transactional
     public AssignmentView grant(UUID userId, GrantCommand cmd) {
+        UUID tenant = TenantContext.current().tenantId();
+        Validated v = validate(tenant, userId, cmd);
+        if (grantPolicy.requiresApproval(v.role().getId())) {
+            throw ApiException.unprocessable("approval-required",
+                    "Role " + v.role().getCode() + " is privileged: submit a grant request for approval");
+        }
+        return apply(tenant, userId, v, null);
+    }
+
+    /** Applies an approved grant request (BR-CORE-036): same checks, no approval gate. */
+    @Transactional
+    public AssignmentView applyApproved(UUID userId, GrantCommand cmd, UUID requestId) {
+        UUID tenant = TenantContext.current().tenantId();
+        return apply(tenant, userId, validate(tenant, userId, cmd), requestId);
+    }
+
+    private AssignmentView apply(UUID tenant, UUID userId, Validated v, UUID requestId) {
         TenantContext ctx = TenantContext.current();
-        UUID tenant = ctx.tenantId();
+        List<SodService.Conflict> warnings = sod.enforceGrant(userId, v.role().getId(), v.validFrom(), v.validTo());
+        RoleAssignment a = RoleAssignment.grant(tenant, Ids.newId(), userId, v.role().getId(), v.scopeType(), v.scopeIds(),
+                v.includeSubtree(), v.validFrom(), v.validTo(), ctx.userAccountId(), clock.now())
+                .fromGrantRequest(requestId);
+        assignments.saveAndFlush(a);
+        if (!warnings.isEmpty()) {
+            audit.append(AuditWriter.Event.ofCurrentActor("SOD_WARNING", "core", "role_assignment",
+                    a.getAssignmentId(), null, Map.of("userId", userId.toString(), "roleCode", v.role().getCode(),
+                            "rules", String.join(",", warnings.stream().map(SodService.Conflict::ruleCode).toList())),
+                    false));
+        }
+        events.publishEvent(new RoleAssignmentChanged(tenant, userId, a.getAssignmentId(), "GRANTED"));
+        return view(a, clock.today(), v.role().getCode(), warnings);
+    }
+
+    /** Checks the user, the role (no derived role), the scope ids and the period. */
+    Validated validate(UUID tenant, UUID userId, GrantCommand cmd) {
         requireUser(tenant, userId);
         Role role = roles.findByTenantIdAndId(tenant, cmd.roleId())
                 .orElseThrow(() -> ApiException.unprocessable("unknown-role", "Role " + cmd.roleId() + " not found"));
@@ -100,11 +150,7 @@ public class RoleAssignmentService {
             throw ApiException.unprocessable("invalid-period", "validTo must be after validFrom (end is exclusive)");
         }
         boolean subtree = cmd.includeSubtree() == null || cmd.includeSubtree();
-        RoleAssignment a = RoleAssignment.grant(tenant, Ids.newId(), userId, role.getId(), cmd.scopeType(), ids,
-                subtree, validFrom, cmd.validTo(), ctx.userAccountId(), clock.now());
-        assignments.saveAndFlush(a);
-        events.publishEvent(new RoleAssignmentChanged(tenant, userId, a.getAssignmentId(), "GRANTED"));
-        return view(a, clock.today(), role.getCode());
+        return new Validated(role, cmd.scopeType(), ids, validFrom, cmd.validTo(), subtree);
     }
 
     /**
@@ -122,6 +168,7 @@ public class RoleAssignmentService {
             assignments.delete(a);
         } else {
             a.endBefore(today);
+            a.markEndProcessed(clock.now());
             assignments.save(a);
         }
         assignments.flush();
@@ -136,12 +183,13 @@ public class RoleAssignmentService {
 
     private AssignmentView view(RoleAssignment a, LocalDate today) {
         String code = roles.findByTenantIdAndId(a.getTenantId(), a.getRoleId()).map(Role::getCode).orElse(null);
-        return view(a, today, code);
+        return view(a, today, code, List.of());
     }
 
-    private static AssignmentView view(RoleAssignment a, LocalDate today, String roleCode) {
+    private static AssignmentView view(RoleAssignment a, LocalDate today, String roleCode,
+            List<SodService.Conflict> warnings) {
         return new AssignmentView(a.getAssignmentId(), a.getUserId(), a.getRoleId(), roleCode, a.getScopeType(),
                 a.getScopeIds(), a.isIncludeSubtree(), a.getValidFrom(), a.getValidTo(), a.isActiveOn(today),
-                a.getGrantedBy(), a.getCreatedAt());
+                a.getGrantedBy(), a.getCreatedAt(), a.getGrantRequestId(), warnings);
     }
 }

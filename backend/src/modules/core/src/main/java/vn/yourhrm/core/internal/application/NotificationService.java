@@ -1,6 +1,7 @@
 package vn.yourhrm.core.internal.application;
 
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -61,11 +62,14 @@ public class NotificationService implements Notifications, NotificationDeliveryS
     private final BusinessClock clock;
     private final TransactionTemplate afterCommitTx;
     private final String baseUrl;
+    private final NotificationPreferenceService preferences;
 
     public NotificationService(JdbcClient jdbc, NotificationTemplateRegistry templates, CoreAuthorizationService authz,
             ObjectProvider<EmailDeliveryAdapter> emailAdapter, NotificationStreams streams, AuditWriter audit,
             BusinessClock clock, PlatformTransactionManager transactionManager,
-            @Value("${yhrm.app.base-url:http://localhost:5173}") String baseUrl) {
+            @Value("${yhrm.app.base-url:http://localhost:5173}") String baseUrl,
+            NotificationPreferenceService preferences) {
+        this.preferences = preferences;
         this.jdbc = jdbc;
         this.templates = templates;
         this.authz = authz;
@@ -110,39 +114,78 @@ public class NotificationService implements Notifications, NotificationDeliveryS
                 deduplicated.add(to.id());
                 continue;
             }
-            ids.add(deliver(tenant, r, to));
+            UUID id = deliver(tenant, r, to);
+            if (id != null) {
+                ids.add(id);
+            }
         }
         return new SendResult(ids, deduplicated);
     }
 
+    /**
+     * One recipient. BR-CORE-072: a recipient who switched a non-mandatory category off gets nothing (null); without
+     * IN_APP the inbox item is kept archived (the record of the notification), without EMAIL no e-mail. BR-CORE-073:
+     * a scheduled send is hidden / held until {@code scheduledAt}; e-mails of digest categories wait for the user's
+     * digest time, other non-mandatory e-mails wait for the end of the user's quiet hours.
+     */
     private UUID deliver(UUID tenant, SendRequest r, Recipient to) {
         Rendered inApp = render(r.eventCode(), "IN_APP", to.locale(), r.payload(), r.deepLink(), false)
                 .orElseThrow(() -> new IllegalStateException("No IN_APP template for " + r.eventCode()));
+        NotificationPreferenceService.Effective pref = preferences.effective(tenant, to.id(), inApp.category());
+        if (pref.channels().isEmpty()) {
+            return null;
+        }
+        Instant now = clock.now();
+        Instant scheduled = r.scheduledAt() != null && r.scheduledAt().isAfter(now) ? r.scheduledAt() : null;
+        boolean inAppOn = pref.channels().contains("IN_APP");
         UUID id = Ids.newId();
-        Timestamp created = Timestamp.from(clock.now());
+        Timestamp created = Timestamp.from(now);
         jdbc.sql("""
                         insert into core.notification (tenant_id, id, created_at, recipient_user_id, event_code, category,
                                source_module, source_ref_type, source_ref_id, template_id, template_version, title, body,
-                               deep_link, dedupe_key, correlation_id)
+                               deep_link, dedupe_key, correlation_id, scheduled_at, archived_at)
                         values (:t, :id, :at, :to, :e, :cat, :m, :refType, :refId, :tpl, :tplv, :title, :body, :link,
-                                :dedupe, :corr)""")
+                                :dedupe, :corr, :sched, :arch)""")
                 .param("t", tenant).param("id", id).param("at", created).param("to", to.id())
                 .param("e", r.eventCode()).param("cat", inApp.category()).param("m", r.sourceModule())
                 .param("refType", r.sourceRefType()).param("refId", r.sourceRefId()).param("tpl", inApp.templateId())
                 .param("tplv", inApp.templateVersion()).param("title", inApp.subject()).param("body", inApp.body())
                 .param("link", r.deepLink()).param("dedupe", r.dedupeKey())
                 .param("corr", TenantContext.current().requestId())
+                .param("sched", scheduled == null ? null : Timestamp.from(scheduled))
+                .param("arch", inAppOn ? null : created)
                 .update();
-        insertDelivery(tenant, id, created, "IN_APP", null, "DELIVERED", false, null);
+        if (!inAppOn) {
+            insertDelivery(tenant, id, created, "IN_APP", null, "SUPPRESSED", false, "opted-out", null, false, null);
+        } else if (scheduled != null) {
+            insertDelivery(tenant, id, created, "IN_APP", null, "QUEUED", false, null, scheduled, false, null);
+        } else {
+            insertDelivery(tenant, id, created, "IN_APP", null, "DELIVERED", false, null);
+        }
 
         Optional<Rendered> email = render(r.eventCode(), "EMAIL", to.locale(), r.payload(), r.deepLink(), true);
         if (email.isPresent()) {
             boolean withAttachment = r.attachment() != null;
-            if (to.email() == null || to.email().isBlank()) {
-                insertDelivery(tenant, id, created, "EMAIL", null, "SUPPRESSED", false, "No e-mail address");
+            if (!pref.channels().contains("EMAIL")) {
+                insertDelivery(tenant, id, created, "EMAIL", null, "SUPPRESSED", false, "opted-out");
+            } else if (to.email() == null || to.email().isBlank()) {
+                UUID suppressed = insertDelivery(tenant, id, created, "EMAIL", null, "SUPPRESSED", false,
+                        "No e-mail address");
+                fallback(tenant, suppressed);
             } else {
+                boolean digest = pref.digest() && !withAttachment;
+                Instant due = scheduled;
+                if (digest) {
+                    due = DeliveryTiming.nextDigest(scheduled == null ? now : scheduled, pref.settings().digestTime());
+                } else if (!pref.mandatory() && !withAttachment) {
+                    Instant quietEnd = DeliveryTiming.endOfQuietHours(scheduled == null ? now : scheduled,
+                            pref.settings().quietFrom(), pref.settings().quietTo());
+                    if (quietEnd != null) {
+                        due = quietEnd;
+                    }
+                }
                 UUID deliveryId = insertDelivery(tenant, id, created, "EMAIL", mask(to.email()), "QUEUED",
-                        withAttachment, null);
+                        withAttachment, null, due, digest, null);
                 if (withAttachment) {
                     audit.append(new AuditWriter.Event(tenant, "USER", TenantContext.current().userAccountId(), null,
                             null, "NOTIFICATION_ATTACHMENT_SENT", "notification", id, null, Map.of(
@@ -150,17 +193,190 @@ public class NotificationService implements Notifications, NotificationDeliveryS
                                     r.attachment().documentId().toString(), "sha256", r.attachment().sha256(),
                                     "eventCode", r.eventCode()), false));
                 }
-                Rendered mail = email.get();
-                EmailDeliveryAdapter.Attachment file = withAttachment ? new EmailDeliveryAdapter.Attachment(
-                        r.attachment().documentId(), r.attachment().fileName(), r.attachment().mediaType(),
-                        r.attachment().sha256()) : null;
-                afterCommit(() -> dispatchEmail(tenant, deliveryId, to.email(), mail.subject(), mail.body(),
-                        mail.bodyFormat(), file));
+                if (due == null) {
+                    Rendered mail = email.get();
+                    EmailDeliveryAdapter.Attachment file = withAttachment ? new EmailDeliveryAdapter.Attachment(
+                            r.attachment().documentId(), r.attachment().fileName(), r.attachment().mediaType(),
+                            r.attachment().sha256()) : null;
+                    afterCommit(() -> dispatchEmail(tenant, deliveryId, to.email(), mail.subject(), mail.body(),
+                            mail.bodyFormat(), file));
+                }
             }
         }
-        UUID recipient = to.id();
-        afterCommit(() -> streams.push(tenant, recipient, id, inApp.subject()));
+        if (inAppOn && scheduled == null) {
+            UUID recipient = to.id();
+            afterCommit(() -> streams.push(tenant, recipient, id, inApp.subject()));
+        }
         return id;
+    }
+
+    // ================================================================================================ BR-CORE-073
+
+    /**
+     * Channel fallback: when a delivery failed (or could not leave: no address), the recipient's fallback channel is
+     * tried once (default IN_APP for an external channel). IN_APP brings an opted-out inbox item back; EMAIL is handed
+     * to the adapter; PUSH / ZALO_ZNS / SMS have no adapter yet and are recorded SUPPRESSED.
+     */
+    void fallback(UUID tenant, UUID failedDeliveryId) {
+        record Failed(String channel, UUID notificationId, Timestamp notificationCreated, UUID recipient,
+                boolean archived, String title, String body, String link, String email) {
+        }
+        Optional<Failed> f = jdbc.sql("""
+                        select d.channel, d.notification_id, d.notification_created_at, n.recipient_user_id,
+                               n.archived_at is not null, n.title, n.body, n.deep_link, u.email
+                          from core.notification_delivery d
+                          join core.notification n on n.tenant_id = d.tenant_id and n.id = d.notification_id
+                                                  and n.created_at = d.notification_created_at
+                          join core.user_account u on u.tenant_id = n.tenant_id and u.id = n.recipient_user_id
+                         where d.tenant_id = :t and d.id = :id and d.has_attachment = false""")
+                .param("t", tenant).param("id", failedDeliveryId)
+                .query((rs, n) -> new Failed(rs.getString(1), rs.getObject(2, UUID.class), rs.getTimestamp(3),
+                        rs.getObject(4, UUID.class), rs.getBoolean(5), rs.getString(6), rs.getString(7),
+                        rs.getString(8), rs.getString(9)))
+                .optional();
+        if (f.isEmpty()) {
+            return;
+        }
+        Failed d = f.get();
+        String configured = preferences.settings(tenant, d.recipient()).fallbackChannel();
+        String channel = configured != null ? configured : ("IN_APP".equals(d.channel()) ? null : "IN_APP");
+        if (channel == null || channel.equals(d.channel())) {
+            return;
+        }
+        boolean done = jdbc.sql("""
+                        select exists (select 1 from core.notification_delivery
+                                        where tenant_id = :t and fallback_of_delivery_id = :id)""")
+                .param("t", tenant).param("id", failedDeliveryId).query(Boolean.class).single();
+        if (done) {
+            return;
+        }
+        switch (channel) {
+            case "IN_APP" -> {
+                if (!d.archived()) {
+                    return; // already in the inbox
+                }
+                jdbc.sql("""
+                                update core.notification set archived_at = null
+                                 where tenant_id = :t and id = :id and created_at = :at""")
+                        .param("t", tenant).param("id", d.notificationId()).param("at", d.notificationCreated())
+                        .update();
+                insertDelivery(tenant, d.notificationId(), d.notificationCreated(), "IN_APP", null, "DELIVERED",
+                        false, null, null, false, failedDeliveryId);
+                UUID recipient = d.recipient();
+                afterCommit(() -> streams.push(tenant, recipient, d.notificationId(), d.title()));
+            }
+            case "EMAIL" -> {
+                if (d.email() == null || d.email().isBlank()) {
+                    return;
+                }
+                UUID id = insertDelivery(tenant, d.notificationId(), d.notificationCreated(), "EMAIL", mask(d.email()),
+                        "QUEUED", false, null, null, false, failedDeliveryId);
+                String body = d.body() + (d.link() == null ? "" : "\n\n" + baseUrl + d.link());
+                afterCommit(() -> dispatchEmail(tenant, id, d.email(), d.title(), body, "TEXT", null));
+            }
+            default -> // CORE-INTEGRATE: SaaS delivery adapters for PUSH / ZALO_ZNS / SMS (BR-CORE-073, R2-02 §5 #14)
+                insertDelivery(tenant, d.notificationId(), d.notificationCreated(), channel, null, "SUPPRESSED",
+                        false, "No delivery adapter for " + channel, null, false, failedDeliveryId);
+        }
+    }
+
+    /**
+     * Hands over what became due (scheduled sends, the end of quiet hours, digests) for the bound tenant. Run every
+     * minute by the scheduler; idempotent (a delivery is handed over once, marked {@code dispatched_at}).
+     *
+     * @return number of deliveries handled
+     */
+    @Transactional
+    public int dispatchDue() {
+        UUID tenant = TenantContext.current().tenantId();
+        Timestamp now = Timestamp.from(clock.now());
+        // 1. scheduled in-app items become visible
+        record InApp(UUID id, UUID notificationId, UUID recipient, String title) {
+        }
+        List<InApp> inApp = jdbc.sql("""
+                        select d.id, d.notification_id, n.recipient_user_id, n.title
+                          from core.notification_delivery d
+                          join core.notification n on n.tenant_id = d.tenant_id and n.id = d.notification_id
+                                                  and n.created_at = d.notification_created_at
+                         where d.tenant_id = :t and d.channel = 'IN_APP' and d.status = 'QUEUED'
+                           and d.scheduled_for <= :now""")
+                .param("t", tenant).param("now", now)
+                .query((rs, n) -> new InApp(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                        rs.getObject(3, UUID.class), rs.getString(4)))
+                .list();
+        for (InApp i : inApp) {
+            jdbc.sql("""
+                            update core.notification_delivery set status = 'DELIVERED', delivered_at = :now,
+                                   dispatched_at = :now, updated_at = now() where tenant_id = :t and id = :id""")
+                    .param("now", now).param("t", tenant).param("id", i.id()).update();
+            afterCommit(() -> streams.push(tenant, i.recipient(), i.notificationId(), i.title()));
+        }
+        // 2. single e-mails due
+        record Mail(UUID id, UUID recipient, String locale, String email, String title, String body, String link,
+                boolean digest) {
+        }
+        List<Mail> due = jdbc.sql("""
+                        select d.id, n.recipient_user_id, u.locale, u.email, n.title, n.body, n.deep_link, d.digest
+                          from core.notification_delivery d
+                          join core.notification n on n.tenant_id = d.tenant_id and n.id = d.notification_id
+                                                  and n.created_at = d.notification_created_at
+                          join core.user_account u on u.tenant_id = n.tenant_id and u.id = n.recipient_user_id
+                         where d.tenant_id = :t and d.channel = 'EMAIL' and d.status = 'QUEUED'
+                           and d.dispatched_at is null and d.scheduled_for <= :now and d.has_attachment = false
+                         order by n.recipient_user_id, d.created_at""")
+                .param("t", tenant).param("now", now)
+                .query((rs, n) -> new Mail(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3),
+                        rs.getString(4), rs.getString(5), rs.getString(6), rs.getString(7), rs.getBoolean(8)))
+                .list();
+        Map<UUID, List<Mail>> digests = new LinkedHashMap<>();
+        int handled = inApp.size();
+        for (Mail m : due) {
+            jdbc.sql("""
+                            update core.notification_delivery set dispatched_at = :now, updated_at = now()
+                             where tenant_id = :t and id = :id""")
+                    .param("now", now).param("t", tenant).param("id", m.id()).update();
+            handled++;
+            if (m.digest()) {
+                digests.computeIfAbsent(m.recipient(), k -> new ArrayList<>()).add(m);
+                continue;
+            }
+            if (m.email() == null || m.email().isBlank()) {
+                continue;
+            }
+            String body = m.body() + (m.link() == null ? "" : "\n\n" + baseUrl + m.link());
+            afterCommit(() -> dispatchEmail(tenant, m.id(), m.email(), m.title(), body, "TEXT", null));
+        }
+        // 3. one digest e-mail per recipient; the first delivery carries it, the others are marked SENT with it
+        digests.forEach((recipient, items) -> {
+            Mail carrier = items.getFirst();
+            if (carrier.email() == null || carrier.email().isBlank()) {
+                return;
+            }
+            StringBuilder list = new StringBuilder();
+            for (Mail m : items) {
+                list.append("- ").append(m.title());
+                if (m.link() != null) {
+                    list.append(" (").append(baseUrl).append(m.link()).append(")");
+                }
+                list.append('\n');
+            }
+            Optional<Rendered> mail = render(AccessConfigCatalogues.EVENT_DIGEST, "EMAIL", carrier.locale(),
+                    Map.of("count", items.size(), "items", list.toString().strip()), "/notifications", true);
+            if (mail.isEmpty()) {
+                return;
+            }
+            for (Mail m : items.subList(1, items.size())) {
+                jdbc.sql("""
+                                update core.notification_delivery set status = 'SENT', sent_at = :now,
+                                       provider_message_id = :p, updated_at = now() where tenant_id = :t and id = :id""")
+                        .param("now", now).param("p", "digest:" + carrier.id()).param("t", tenant).param("id", m.id())
+                        .update();
+            }
+            Rendered r = mail.get();
+            afterCommit(() -> dispatchEmail(tenant, carrier.id(), carrier.email(), r.subject(), r.body(),
+                    r.bodyFormat(), null));
+        });
+        return handled;
     }
 
     /** Hands one e-mail to the SaaS adapter (after commit, so a rolled-back change never sends anything). */
@@ -175,14 +391,17 @@ public class NotificationService implements Notifications, NotificationDeliveryS
             UUID job = adapter.enqueue(tenant, deliveryId, to, subject, body, format, attachment);
             afterCommitTx.executeWithoutResult(s -> jdbc.sql("""
                             update core.notification_delivery set adapter_job_id = :j, attempts = attempts + 1,
-                                   updated_at = now() where tenant_id = :t and id = :id""")
+                                   dispatched_at = coalesce(dispatched_at, now()), updated_at = now()
+                             where tenant_id = :t and id = :id""")
                     .param("j", job).param("t", tenant).param("id", deliveryId).update());
         } catch (RuntimeException e) {
             log.warn("E-mail delivery {} could not be queued", deliveryId, e);
             afterCommitTx.executeWithoutResult(s -> jdbc.sql("""
                             update core.notification_delivery set status = 'FAILED', failed_at = now(), last_error = :e,
-                                   attempts = attempts + 1, updated_at = now() where tenant_id = :t and id = :id""")
+                                   attempts = attempts + 1, dispatched_at = coalesce(dispatched_at, now()),
+                                   updated_at = now() where tenant_id = :t and id = :id""")
                     .param("e", String.valueOf(e.getMessage())).param("t", tenant).param("id", deliveryId).update());
+            afterCommitTx.executeWithoutResult(s -> fallback(tenant, deliveryId));
         }
     }
 
@@ -208,6 +427,9 @@ public class NotificationService implements Notifications, NotificationDeliveryS
                 .param("t", TenantContext.current().tenantId()).param("id", deliveryId).update();
         if (updated == 0) {
             throw ApiException.notFound("Notification delivery", deliveryId);
+        }
+        if ("FAILED".equals(status) || "BOUNCED".equals(status)) {
+            fallback(TenantContext.current().tenantId(), deliveryId);
         }
     }
 
@@ -244,7 +466,8 @@ public class NotificationService implements Notifications, NotificationDeliveryS
         }
         jdbc.sql("""
                         update core.notification_delivery set status = 'QUEUED', destination_masked = :dest, last_error = null,
-                               failed_at = null, updated_at = now() where tenant_id = :t and id = :id""")
+                               failed_at = null, scheduled_for = null, updated_at = now()
+                         where tenant_id = :t and id = :id""")
                 .param("dest", mask(d.email())).param("t", tenant).param("id", deliveryId).update();
         String body = d.body() + (d.link() == null ? "" : "\n\n" + baseUrl + d.link());
         afterCommit(() -> dispatchEmail(tenant, deliveryId, d.email(), d.title(), body, "TEXT", null));
@@ -267,8 +490,10 @@ public class NotificationService implements Notifications, NotificationDeliveryS
         }
         Optional<Db> db = jdbc.sql("""
                         select id, template_version, subject, body, body_format from core.v_notification_template_effective
-                         where event_code = :e and channel = :c and locale = :l""")
+                         where event_code = :e and channel = :c and locale in (:req, :l)
+                         order by (locale = :req) desc limit 1""")
                 .param("e", eventCode).param("c", channel).param("l", t.locale())
+                .param("req", locale == null ? t.locale() : locale)
                 .query((rs, n) -> new Db(rs.getObject(1, UUID.class), rs.getInt(2), rs.getString(3), rs.getString(4),
                         rs.getString(5)))
                 .optional();
@@ -281,7 +506,7 @@ public class NotificationService implements Notifications, NotificationDeliveryS
                 fill(subject, values, false), fill(body, values, "HTML".equals(format)), format));
     }
 
-    private static String fill(String text, Map<String, Object> values, boolean html) {
+    static String fill(String text, Map<String, Object> values, boolean html) {
         if (text == null) {
             return null;
         }
@@ -368,16 +593,25 @@ public class NotificationService implements Notifications, NotificationDeliveryS
 
     private UUID insertDelivery(UUID tenant, UUID notificationId, Timestamp notificationCreated, String channel,
             String destination, String status, boolean attachment, String error) {
+        return insertDelivery(tenant, notificationId, notificationCreated, channel, destination, status, attachment,
+                error, null, false, null);
+    }
+
+    UUID insertDelivery(UUID tenant, UUID notificationId, Timestamp notificationCreated, String channel,
+            String destination, String status, boolean attachment, String error, Instant scheduledFor,
+            boolean digest, UUID fallbackOf) {
         UUID id = Ids.newId();
         jdbc.sql("""
                         insert into core.notification_delivery (tenant_id, id, created_at, notification_id,
                                notification_created_at, channel, destination_masked, status, has_attachment, last_error,
-                               delivered_at)
+                               delivered_at, scheduled_for, digest, fallback_of_delivery_id)
                         values (:t, :id, :at, :n, :nat, :c, :dest, :s, :att, :err,
-                                case when :s = 'DELIVERED' then cast(:at as timestamptz) end)""")
+                                case when :s = 'DELIVERED' then cast(:now as timestamptz) end, :sched, :digest, :fb)""")
                 .param("t", tenant).param("id", id).param("at", notificationCreated).param("n", notificationId)
                 .param("nat", notificationCreated).param("c", channel).param("dest", destination).param("s", status)
-                .param("att", attachment).param("err", error)
+                .param("att", attachment).param("err", error).param("now", Timestamp.from(clock.now()))
+                .param("sched", scheduledFor == null ? null : Timestamp.from(scheduledFor)).param("digest", digest)
+                .param("fb", fallbackOf)
                 .update();
         return id;
     }

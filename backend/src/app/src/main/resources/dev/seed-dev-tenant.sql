@@ -100,6 +100,45 @@ ON CONFLICT (setting_key) DO UPDATE
        is_effective_dated = excluded.is_effective_dated, is_sensitive = excluded.is_sensitive,
        description_vi = excluded.description_vi, description_en = excluded.description_en, is_active = true;
 
+-- 1c. Dev3 core-p2: permissions, the core.ROLE_GRANT process type and settings of time-bound grants / SoD /
+--     notification overrides / tenant code lists / custom fields / configuration transfer
+--     (mirror of CorePermissionCatalogue and AccessConfigCatalogues; written by the release job in real environments)
+INSERT INTO core.permission (permission_code, owner_module, function_code, action, name_vi, name_en,
+                             is_sensitive, is_privileged, requires_step_up, is_active) VALUES
+  ('core.sod_rule.view',          'core', 'core.sod_rule',        'VIEW',   'Xem quy tắc phân tách nhiệm vụ và xung đột', 'View segregation-of-duties rules and conflicts', false, false, false, true),
+  ('core.sod_rule.manage',        'core', 'core.sod_rule',        'UPDATE', 'Quản lý quy tắc phân tách nhiệm vụ', 'Manage segregation-of-duties rules', false, true, false, true),
+  ('core.notification_template.manage','core', 'core.notification_template','UPDATE', 'Ghi đè mẫu thông báo của tenant', 'Override notification templates for the tenant', false, false, false, true),
+  ('core.code_list.manage',       'core', 'core.code_list',       'UPDATE', 'Quản lý danh mục mã của tenant', 'Manage the tenant''s code lists', false, false, false, true),
+  ('core.custom_field.view',      'core', 'core.custom_field',    'VIEW',   'Xem định nghĩa trường tùy chỉnh', 'View custom field definitions', false, false, false, true),
+  ('core.custom_field.manage',    'core', 'core.custom_field',    'UPDATE', 'Quản lý trường tùy chỉnh', 'Manage custom fields', false, false, false, true),
+  ('core.config.export',          'core', 'core.config',          'EXPORT', 'Xuất cấu hình tenant', 'Export tenant configuration', false, false, false, true),
+  ('core.config.import',          'core', 'core.config',          'IMPORT', 'Nhập cấu hình tenant từ môi trường khác', 'Import tenant configuration from another environment', false, true, false, true)
+ON CONFLICT (permission_code) DO UPDATE
+   SET owner_module = excluded.owner_module, function_code = excluded.function_code, action = excluded.action,
+       name_vi = excluded.name_vi, name_en = excluded.name_en, is_sensitive = excluded.is_sensitive,
+       is_privileged = excluded.is_privileged, requires_step_up = excluded.requires_step_up, is_active = true;
+INSERT INTO core.process_type (process_type_code, owner_module, name_vi, name_en, summary_schema, condition_fields,
+                               allowed_actions, allows_auto_approve, requires_step_up) VALUES
+  ('core.ROLE_GRANT', 'core', 'Cấp vai trò đặc quyền', 'Privileged role grant', '{"type":"object"}'::jsonb,
+   '["roleCode","scopeType"]'::jsonb, ARRAY['APPROVE','COMMENT','REJECT','REQUEST_INFO','RETURN','WITHDRAW'], false, false)
+ON CONFLICT (process_type_code) DO UPDATE
+   SET owner_module = excluded.owner_module, name_vi = excluded.name_vi, name_en = excluded.name_en,
+       summary_schema = excluded.summary_schema, condition_fields = excluded.condition_fields,
+       allowed_actions = excluded.allowed_actions, allows_auto_approve = excluded.allows_auto_approve,
+       requires_step_up = excluded.requires_step_up, is_active = true;
+INSERT INTO core.setting_definition (setting_key, owner_module, value_type, json_schema, default_value, allowed_levels,
+                                     is_effective_dated, is_sensitive, description_vi, description_en) VALUES
+  ('core.role_grant_approval_required', 'core', 'BOOL', NULL, 'true', ARRAY['TENANT'], false, false,
+   'Cấp vai trò đặc quyền phải được phê duyệt', 'Grants of privileged roles need approval'),
+  ('core.role_grant_expiry_reminder_days', 'core', 'INT', NULL, '7', ARRAY['TENANT'], false, false,
+   'Số ngày nhắc trước khi vai trò có thời hạn hết hiệu lực', 'Days before the end of a time-bound role to remind the holder')
+ON CONFLICT (setting_key) DO UPDATE
+   SET owner_module = excluded.owner_module, value_type = excluded.value_type, json_schema = excluded.json_schema,
+       default_value = excluded.default_value, allowed_levels = excluded.allowed_levels,
+       is_effective_dated = excluded.is_effective_dated, is_sensitive = excluded.is_sensitive,
+       description_vi = excluded.description_vi, description_en = excluded.description_en, is_active = true;
+-- end Dev3 core-p2
+
 -- 2. Tenant (control-plane row; replicated read-only into pool clusters in real environments)
 INSERT INTO saas.tenant (id, slug, name, state, default_locale, time_zone, activated_at)
 VALUES ('01900000-0000-7000-8000-000000000001', 'dev', 'YourHRM Dev Tenant', 'ACTIVE', 'vi-VN',

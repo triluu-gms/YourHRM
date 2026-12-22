@@ -1,5 +1,6 @@
 package vn.yourhrm.core.api;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -26,15 +27,24 @@ public interface Notifications {
      * @param deepLink     app-relative link to the record, e.g. {@code /workflow/tasks/<id>}
      * @param dedupeKey    the same key for the same recipient within 24 hours is sent once (BR-CORE-073)
      * @param attachment   only for event codes registered as the payslip exception (BR-CORE-074), one recipient
+     * @param scheduledAt  BR-CORE-073: not shown / sent before this time ({@code null} = now)
      */
     record SendRequest(String eventCode, String sourceModule, Recipients recipients, Map<String, Object> payload,
-            String sourceRefType, UUID sourceRefId, String deepLink, String dedupeKey, Attachment attachment) {
+            String sourceRefType, UUID sourceRefId, String deepLink, String dedupeKey, Attachment attachment,
+            Instant scheduledAt) {
 
         public SendRequest {
             Objects.requireNonNull(eventCode, "eventCode");
             Objects.requireNonNull(sourceModule, "sourceModule");
             Objects.requireNonNull(recipients, "recipients");
             payload = payload == null ? Map.of() : Map.copyOf(payload);
+        }
+
+        /** Sent now (the Phase-1 form). */
+        public SendRequest(String eventCode, String sourceModule, Recipients recipients, Map<String, Object> payload,
+                String sourceRefType, UUID sourceRefId, String deepLink, String dedupeKey, Attachment attachment) {
+            this(eventCode, sourceModule, recipients, payload, sourceRefType, sourceRefId, deepLink, dedupeKey,
+                    attachment, null);
         }
     }
 
