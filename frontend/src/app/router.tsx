@@ -1,7 +1,7 @@
 import { createRouter } from '@tanstack/react-router';
 import type { QueryClient } from '@tanstack/react-query';
 import { adminRoute, forbiddenRoute, loginRoute, rootRoute } from '@/shared/routing';
-import { coreRoutes } from '@/modules/core';
+import { corePublicRoutes, coreRoutes } from '@/modules/core';
 import { peopleRoutes } from '@/modules/people';
 import { attendanceRoutes } from '@/modules/time-attendance';
 import { payrollRoutes } from '@/modules/payroll';
@@ -11,7 +11,7 @@ import { platformRouteTree } from '@/modules/platform';
 
 /** Composes the route tree: every module's routes hang under the admin shell. */
 export function buildRouteTree() {
-  return rootRoute.addChildren([loginRoute, ...saasPublicRoutes, platformRouteTree, adminRoute.addChildren([forbiddenRoute, ...coreRoutes, ...peopleRoutes, ...attendanceRoutes, ...payrollRoutes, ...recruitmentRoutes, ...saasRoutes])]);
+  return rootRoute.addChildren([loginRoute, ...corePublicRoutes, ...saasPublicRoutes, platformRouteTree, adminRoute.addChildren([forbiddenRoute, ...coreRoutes, ...peopleRoutes, ...attendanceRoutes, ...payrollRoutes, ...recruitmentRoutes, ...saasRoutes])]);
 }
 
 export function createAppRouter(queryClient: QueryClient) {

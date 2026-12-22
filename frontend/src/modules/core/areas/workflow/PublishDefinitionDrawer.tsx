@@ -28,7 +28,8 @@ export function parseSteps(raw: string, t: TFn): { error: string } | { steps: St
   if (parsed.length === 0) return { error: t('publish.stepsRequired') };
   for (let i = 0; i < parsed.length; i++) {
     const step = parsed[i] as Partial<StepTemplate> | null;
-    if (!step || typeof step !== 'object' || !step.stepKey || !step.nameVi || !step.resolver?.type) {
+    const parallel = step?.stepType === 'PARALLEL';
+    if (!step || typeof step !== 'object' || !step.stepKey || !step.nameVi || (!parallel && !step.resolver?.type)) {
       return { error: t('publish.stepInvalid', { index: i + 1 }) };
     }
   }

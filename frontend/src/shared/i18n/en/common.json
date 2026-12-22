@@ -27,6 +27,7 @@
     "workflow": "Workflow & approvals",
     "myTasks": "My tasks",
     "myRequests": "My requests",
+    "myDelegations": "Approval delegation",
     "workflowConsole": "Workflow console",
     "workflowDefinitions": "Workflow definitions",
     "notifications": "Notifications",

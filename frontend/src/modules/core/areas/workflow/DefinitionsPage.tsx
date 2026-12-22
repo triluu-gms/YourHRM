@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Button, Select, Space, Tabs, Tag, Typography } from 'antd';
-import { CheckOutlined, PlusOutlined } from '@ant-design/icons';
-import { Link } from '@tanstack/react-router';
+import { CheckOutlined, NodeIndexOutlined, PlusOutlined } from '@ant-design/icons';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { PermissionGate } from '@/shared/auth';
@@ -11,6 +11,7 @@ import { CorePermissions as P } from '../../permissions';
 import { definitionsQuery, processTypesQuery } from './queries';
 import { WorkflowStatusTag, useActionLabel } from './common';
 import { PublishDefinitionDrawer } from './PublishDefinitionDrawer';
+import { DesignerDrawer } from './DesignerDrawer';
 import type { DefinitionView, ProcessTypeView, VersionView } from './api';
 import './i18n';
 
@@ -26,6 +27,8 @@ export function DefinitionsPage() {
   const { t, i18n } = useTranslation('core-workflow');
   const [processType, setProcessType] = useState<string | undefined>();
   const [publishing, setPublishing] = useState(false);
+  const [designing, setDesigning] = useState(false);
+  const navigate = useNavigate();
   const definitions = useQuery(definitionsQuery(processType));
   const processTypes = useQuery(processTypesQuery);
 
@@ -45,9 +48,14 @@ export function DefinitionsPage() {
         subTitle={t('definitions.subtitle')}
         extra={
           <PermissionGate anyOf={P.WORKFLOW_DEFINITION_MANAGE}>
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => setPublishing(true)}>
-              {t('definitions.new')}
-            </Button>
+            <Space wrap>
+              <Button type="primary" icon={<NodeIndexOutlined />} onClick={() => setDesigning(true)}>
+                {t('designer.new')}
+              </Button>
+              <Button icon={<PlusOutlined />} onClick={() => setPublishing(true)}>
+                {t('definitions.new')}
+              </Button>
+            </Space>
           </PermissionGate>
         }
       />
@@ -87,6 +95,11 @@ export function DefinitionsPage() {
       />
 
       <PublishDefinitionDrawer open={publishing} onClose={() => setPublishing(false)} />
+      <DesignerDrawer
+        open={designing}
+        onClose={() => setDesigning(false)}
+        onSaved={(saved) => void navigate({ to: '/core/workflow-definitions/$definitionId', params: { definitionId: saved.id } })}
+      />
     </div>
   );
 }
