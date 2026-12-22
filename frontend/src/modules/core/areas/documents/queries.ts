@@ -2,11 +2,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ISODate, UUID } from '@/shared/api';
 import {
   currentVersion,
+  documentRetentionApi,
   documentTemplatesApi,
   documentsApi,
+  esignApi,
   isDownloadable,
   isScanPending,
   type DocumentView,
+  type EsignRequest,
+  type EsignSignerInput,
   type CreateTemplateRequest,
   type OutputFormat,
   type TemplateView,
@@ -191,4 +195,92 @@ export function useSetLetterhead(legalEntityId: UUID) {
       documentTemplatesApi.setLetterhead(legalEntityId, body),
     onSuccess: () => void qc.invalidateQueries({ queryKey: letterheadKey(legalEntityId) }),
   });
+}
+
+// ------------------------------------------------------------------------------------------------ e-signature
+
+export const esignKeys = {
+  all: ['core', 'esign-requests'] as const,
+  byDocument: (documentId: UUID) => ['core', 'esign-requests', documentId] as const,
+};
+
+export function useEsignRequests(documentId: UUID | undefined) {
+  return useQuery({
+    queryKey: esignKeys.byDocument(documentId ?? ''),
+    queryFn: () => esignApi.list(documentId!),
+    enabled: !!documentId,
+  });
+}
+
+/** E-sign mutations refresh the requests and the documents (a signed request adds the signed PDF as a version). */
+function useEsignMutation<V>(fn: (v: V) => Promise<EsignRequest>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: esignKeys.all });
+      void qc.invalidateQueries({ queryKey: ['core', 'documents'] });
+    },
+  });
+}
+
+export function useSendForEsign() {
+  return useEsignMutation(
+    ({ documentId, signers, message }: { documentId: UUID; signers: EsignSignerInput[]; message?: string | null }) =>
+      esignApi.send(documentId, { signers, message }),
+  );
+}
+
+export function useRefreshEsign() {
+  return useEsignMutation((requestId: UUID) => esignApi.refresh(requestId));
+}
+
+export function useCancelEsign() {
+  return useEsignMutation(({ requestId, reason }: { requestId: UUID; reason?: string | null }) =>
+    esignApi.cancel(requestId, reason),
+  );
+}
+
+// ------------------------------------------------------------------------------------------------ retention
+
+export const retentionKeys = {
+  all: ['core', 'document-retention'] as const,
+  policies: ['core', 'document-retention', 'policies'] as const,
+  due: (withinDays: number) => ['core', 'document-retention', 'due', withinDays] as const,
+};
+
+export function useRetentionClassPolicies() {
+  return useQuery({ queryKey: retentionKeys.policies, queryFn: documentRetentionApi.policies });
+}
+
+export function useDueDocuments(withinDays: number) {
+  return useQuery({ queryKey: retentionKeys.due(withinDays), queryFn: () => documentRetentionApi.due(withinDays, 200) });
+}
+
+/** Hold, release and anchor changes refresh the retention screen and the document lists. */
+function useRetentionMutation<V, R>(fn: (v: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: retentionKeys.all });
+      void qc.invalidateQueries({ queryKey: ['core', 'documents'] });
+    },
+  });
+}
+
+export function useLegalHold() {
+  return useRetentionMutation(({ documentId, reason, release }: { documentId: UUID; reason: string; release: boolean }) =>
+    release ? documentRetentionApi.release(documentId, reason) : documentRetentionApi.hold(documentId, reason),
+  );
+}
+
+export function useSetRetentionAnchor() {
+  return useRetentionMutation(({ documentId, anchorDate }: { documentId: UUID; anchorDate: ISODate | null }) =>
+    documentRetentionApi.setAnchor(documentId, anchorDate),
+  );
+}
+
+export function useRunRetention() {
+  return useRetentionMutation((_: void) => documentRetentionApi.run());
 }

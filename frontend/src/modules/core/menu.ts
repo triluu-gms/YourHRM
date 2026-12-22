@@ -76,6 +76,7 @@ export const coreMenu: MenuEntry[] = [
     children: [
       { key: 'document-library', labelKey: 'nav.documentLibrary', path: '/core/documents' },
       { key: 'document-templates', labelKey: 'nav.documentTemplates', path: '/core/document-templates', permissions: [P.DOCUMENT_TEMPLATE_VIEW] },
+      { key: 'document-retention', labelKey: 'nav.documentRetention', path: '/core/documents/retention', permissions: [P.DOCUMENT_RETENTION_MANAGE] },
     ],
   },
   { key: 'imports', labelKey: 'nav.imports', icon: 'import', path: '/core/imports', permissions: [P.IMPORT_VIEW] },
@@ -87,7 +88,18 @@ export const coreMenu: MenuEntry[] = [
       { key: 'settings', labelKey: 'nav.settings', path: '/core/settings', permissions: [P.SETTING_VIEW] },
       { key: 'sequences', labelKey: 'nav.sequences', path: '/core/sequences', permissions: [P.SEQUENCE_VIEW] },
       { key: 'master-data', labelKey: 'nav.masterData', path: '/core/master-data' },
+      { key: 'master-data-releases', labelKey: 'nav.masterDataReleases', path: '/core/master-data/releases', permissions: [P.MASTER_DATA_RELEASE_VIEW] },
+      { key: 'exchange-rates', labelKey: 'nav.exchangeRates', path: '/core/master-data/exchange-rates', permissions: [P.EXCHANGE_RATE_VIEW] },
     ],
   },
-  { key: 'audit', labelKey: 'nav.audit', icon: 'audit', path: '/core/audit', permissions: [P.AUDIT_VIEW] },
+  {
+    key: 'audit',
+    labelKey: 'nav.audit',
+    icon: 'audit',
+    children: [
+      { key: 'audit-log', labelKey: 'nav.auditLog', path: '/core/audit', permissions: [P.AUDIT_VIEW] },
+      { key: 'audit-verifications', labelKey: 'nav.auditVerifications', path: '/core/audit/verifications', permissions: [P.AUDIT_VIEW] },
+      { key: 'audit-retention', labelKey: 'nav.auditRetention', path: '/core/audit/retention', permissions: [P.AUDIT_RETENTION_VIEW] },
+    ],
+  },
 ];

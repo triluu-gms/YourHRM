@@ -140,6 +140,122 @@
     "invalid-channel": "Kênh không hợp lệ.",
     "invalid-filter": "Một giá trị lọc không đúng định dạng (ví dụ địa chỉ IP).",
     "invalid-page": "Trang hoặc cỡ trang không hợp lệ.",
-    "tenant-wide-required": "Nhật ký kiểm toán cần quyền xem nhật ký trên toàn tenant."
+    "tenant-wide-required": "Nhật ký kiểm toán cần quyền xem nhật ký trên toàn tenant.",
+    "unknown-category": "Nhóm thời hạn lưu không tồn tại.",
+    "invalid-years": "Số năm không hợp lệ.",
+    "legal-floor-unavailable": "Chưa có mức tối thiểu theo luật cho nhóm này nên không thể thay đổi thời hạn.",
+    "below-legal-floor": "Thời hạn ngắn hơn mức tối thiểu theo luật."
+  },
+  "nav": {
+    "auditLog": "Nhật ký kiểm toán",
+    "auditVerifications": "Kiểm tra chuỗi nhật ký",
+    "auditRetention": "Thời hạn lưu nhật ký"
+  },
+  "verification": {
+    "title": "Kiểm tra chuỗi nhật ký",
+    "subtitle": "Các lần kiểm tra định kỳ và theo yêu cầu của chuỗi nhật ký chống sửa đổi: liên kết băm, khoảng trống số thứ tự, mốc neo hằng ngày và bản sao WORM.",
+    "detailTitle": "Báo cáo kiểm tra",
+    "verifyNow": "Kiểm tra ngay",
+    "verifiedIntact": "Chuỗi nhật ký toàn vẹn.",
+    "verifiedBroken": "Chuỗi nhật ký bị đứt: phát hiện {count} điểm gãy. Xem báo cáo mới.",
+    "intact": "Toàn vẹn",
+    "broken": "Bị đứt",
+    "intactHint": "Mọi liên kết, mốc neo và bản sao WORM được kiểm tra đều khớp.",
+    "brokenHint": "Chuỗi không xác minh được. Hãy điều tra các điểm gãy dưới đây và giữ báo cáo này làm bằng chứng.",
+    "empty": "Chưa có báo cáo kiểm tra",
+    "system": "Hệ thống (định kỳ)",
+    "noBreaks": "Không có điểm gãy",
+    "noMismatches": "Không có sai lệch",
+    "breaksTitle": "Điểm gãy của chuỗi ({count})",
+    "anchorTitle": "Sai lệch mốc neo hằng ngày ({count})",
+    "wormTitle": "Sai lệch bản sao WORM ({count})",
+    "filter": {
+      "all": "Tất cả",
+      "intact": "Toàn vẹn",
+      "broken": "Bị đứt"
+    },
+    "field": {
+      "startedAt": "Bắt đầu",
+      "finishedAt": "Kết thúc",
+      "status": "Kết quả",
+      "trigger": "Kích hoạt",
+      "mode": "Chế độ",
+      "range": "Số thứ tự đã kiểm tra",
+      "issues": "Vấn đề",
+      "anchors": "Mốc neo / WORM đã kiểm tra",
+      "lastSealedSeq": "Số thứ tự đã niêm phong cuối",
+      "unsealedCount": "Sự kiện chưa niêm phong",
+      "anchorsChecked": "Mốc neo đã kiểm tra",
+      "wormChecked": "Bản sao WORM đã kiểm tra",
+      "requestedBy": "Người yêu cầu",
+      "seq": "Số thứ tự",
+      "toSeq": "Đến số thứ tự",
+      "kind": "Loại",
+      "meaning": "Ý nghĩa",
+      "date": "Ngày mốc neo",
+      "lastSeq": "Số thứ tự cuối",
+      "reason": "Lý do"
+    },
+    "trigger": {
+      "SCHEDULED": "Định kỳ",
+      "MANUAL": "Thủ công"
+    },
+    "mode": {
+      "FULL": "Toàn bộ",
+      "INCREMENTAL": "Tăng dần"
+    },
+    "breakKind": {
+      "GAP": "Khoảng trống số thứ tự",
+      "LINK": "Đứt liên kết",
+      "CONTENT": "Nội dung bị thay đổi"
+    },
+    "breakHint": {
+      "GAP": "Thiếu sự kiện trong dãy số thứ tự.",
+      "LINK": "Mã băm của sự kiện không nối với sự kiện trước.",
+      "CONTENT": "Sự kiện bị sửa sau khi đã niêm phong."
+    },
+    "reason": {
+      "MISSING_ROW": "Thiếu sự kiện được neo",
+      "HASH_MISMATCH": "Mã băm mốc neo khác",
+      "WORM_MISSING": "Thiếu bản sao WORM",
+      "WORM_CONTENT": "Bản sao WORM khác"
+    }
+  },
+  "retention": {
+    "title": "Thời hạn lưu nhật ký",
+    "subtitle": "Thời gian lưu sự kiện kiểm toán theo từng nhóm. Mức tối thiểu theo luật lấy từ gói tham số pháp lý; công ty chỉ được lưu lâu hơn.",
+    "policiesTitle": "Thời hạn lưu theo nhóm",
+    "purgesTitle": "Nhật ký xóa",
+    "noPurges": "Chưa xóa dữ liệu nào",
+    "unresolved": "Chưa có mức tối thiểu theo luật",
+    "unresolvedTitle": "Chưa có mức tối thiểu theo luật: không xóa dữ liệu nào của các nhóm này",
+    "unresolvedHint": "Gói tham số pháp lý chưa có mức lưu tối thiểu cho nhóm này nên không xóa dữ liệu nào.",
+    "keptForever": "Giữ lại (không xóa)",
+    "years": "{count} năm",
+    "edit": "Thay đổi",
+    "editLabel": "Thay đổi thời hạn lưu của {category}",
+    "editTitle": "Thời hạn lưu: {category}",
+    "save": "Lưu",
+    "floorHint": "Tối thiểu bằng mức luật định {count} năm.",
+    "yearsRequired": "Nhập số năm.",
+    "category": {
+      "SECURITY": "Sự kiện bảo mật",
+      "PAYROLL_ACCOUNTING": "Lương và kế toán",
+      "GENERAL": "Chung"
+    },
+    "field": {
+      "category": "Nhóm",
+      "floor": "Mức tối thiểu theo luật",
+      "tenant": "Thiết lập của công ty",
+      "effective": "Áp dụng",
+      "updatedAt": "Cập nhật",
+      "years": "Số năm lưu",
+      "partition": "Phân vùng",
+      "period": "Kỳ",
+      "eventCount": "Số sự kiện",
+      "seqRange": "Số thứ tự",
+      "categories": "Nhóm",
+      "purgedAt": "Thời điểm xóa"
+    }
   }
 }

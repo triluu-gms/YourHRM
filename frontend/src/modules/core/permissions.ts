@@ -48,6 +48,14 @@ export const CorePermissions = {
   IMPORT_VIEW: 'core.import.view',
   IMPORT_RUN: 'core.import.run',
   SUPPORT_SESSION_VIEW: 'core.support_session.view',
+  // Dev4 core-p2
+  AUDIT_RETENTION_VIEW: 'core.audit_retention.view',
+  AUDIT_RETENTION_UPDATE: 'core.audit_retention.update',
+  MASTER_DATA_RELEASE_VIEW: 'core.master_data_release.view',
+  EXCHANGE_RATE_VIEW: 'core.exchange_rate.view',
+  EXCHANGE_RATE_UPDATE: 'core.exchange_rate.update',
+  DOCUMENT_RETENTION_MANAGE: 'core.document_retention.manage',
+  // end Dev4 core-p2
 } as const;
 
 export type CorePermission = (typeof CorePermissions)[keyof typeof CorePermissions];
