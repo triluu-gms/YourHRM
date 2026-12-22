@@ -59,8 +59,23 @@ class ConfigTransferIT extends IntegrationTest {
                 {"targetSchema":"core","targetTable":"location","code":"cfg_zone","labelVi":"Khu","labelEn":"Zone",
                  "dataType":"CODE","codeListCode":"T_CFG","piiClass":"P1"}""").andExpect(status().isCreated());
 
+        String draft = json(uatOwner, post("/api/v1/core/workflow-definitions/drafts"), """
+                {"processTypeCode":"core.ROLE_GRANT","code":"CFG-GRANT","nameVi":"Cấp quyền (2 bước)",
+                 "reresolveOnOrgChange":true,"steps":[
+                   {"stepKey":"owner","nameVi":"Chủ sở hữu","resolver":{"type":"ROLE_IN_SCOPE",
+                    "params":{"roleCode":"TENANT_OWNER"}},"allowReturn":true}]}""")
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        json(uatOwner, post("/api/v1/core/workflow-definitions/" + JsonPath.read(draft, "$.id") + "/versions/"
+                + JsonPath.read(draft, "$.versions[0].id") + "/publish"), "{\"validFrom\":\"2020-01-01\"}")
+                .andExpect(status().isOk());
+
         String bundle = export(uatOwner);
         assertThat((List<?>) JsonPath.read(bundle, "$.sections.ROLES[?(@.code == 'PAYROLL_CLERK')]")).hasSize(1);
+        assertThat((List<?>) JsonPath.read(bundle, "$.sections.WORKFLOW_DEFINITIONS[?(@.code == 'CFG-GRANT')]"))
+                .hasSize(1);
+        // the source environment already has it as published: nothing to import there
+        importBundle(uatOwner, bundle, true).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.key == 'CFG-GRANT')].action", hasItem("UNCHANGED")));
         assertThat((List<?>) JsonPath.read(bundle, "$.sections.ROLES[?(@.code == 'TENANT_OWNER')]")).isEmpty();
 
         UUID prod = FIX.tenant("cfg-prod");
@@ -71,7 +86,8 @@ class ConfigTransferIT extends IntegrationTest {
                 .andExpect(jsonPath("$.applied").value(false))
                 .andExpect(jsonPath("$.items[?(@.key == 'PAYROLL_CLERK')].action", hasItem("CREATE")))
                 .andExpect(jsonPath("$.items[?(@.key == 'CFG_SERIES')].action", hasItem("CREATE")))
-                .andExpect(jsonPath("$.items[?(@.key == 'core.location.cfg_zone')].action", hasItem("CREATE")));
+                .andExpect(jsonPath("$.items[?(@.key == 'core.location.cfg_zone')].action", hasItem("CREATE")))
+                .andExpect(jsonPath("$.items[?(@.key == 'CFG-GRANT')].action", hasItem("CREATE")));
         assertThat(ADMIN.queryForObject("select count(*) from core.role where tenant_id = ? and code = 'PAYROLL_CLERK'",
                 Integer.class, prod)).isZero();
 
@@ -88,12 +104,20 @@ class ConfigTransferIT extends IntegrationTest {
                 select value::text from core.setting_value where tenant_id = ?
                    and setting_key = 'core.role_grant_expiry_reminder_days' and valid_to is null""", String.class, prod))
                 .isEqualTo("3");
+        // the workflow definition arrives as a designer draft (BR-CORE-051), never published by the import
+        assertThat(ADMIN.queryForList("""
+                select v.status from core.workflow_definition d
+                  join core.workflow_definition_version v on v.tenant_id = d.tenant_id and v.workflow_definition_id = d.id
+                 where d.tenant_id = ? and d.code = 'CFG-GRANT'""", String.class, prod)).containsExactly("DRAFT");
 
         // importing the same bundle again changes nothing
         String again = importBundle(prodOwner, bundle, true).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         List<String> actions = JsonPath.read(again, "$.items[?(@.section != 'WORKFLOW_DEFINITIONS')].action");
         assertThat(actions).isNotEmpty().allMatch(a -> a.equals("UNCHANGED") || a.equals("SKIPPED"));
+        // the draft is not in force yet: the definition would update the draft again
+        assertThat((List<String>) JsonPath.read(again, "$.items[?(@.key == 'CFG-GRANT')].action"))
+                .containsExactly("UPDATE");
 
         mvc.perform(get("/api/v1/core/config-transfer/history").with(as(prodOwner)))
                 .andExpect(status().isOk())

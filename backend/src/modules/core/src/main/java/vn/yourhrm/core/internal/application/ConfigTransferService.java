@@ -64,10 +64,13 @@ public class ConfigTransferService {
     private final SequenceService sequences;
     private final TenantCodeListService codeLists;
     private final CustomFieldService customFields;
+    private final WorkflowDefinitionService workflowDefinitions;
 
     public ConfigTransferService(JdbcClient jdbc, CoreJson json, BusinessClock clock, RoleService roles,
             SodService sod, NotificationTemplateOverrideService templates, SettingsService settings,
-            SequenceService sequences, TenantCodeListService codeLists, CustomFieldService customFields) {
+            SequenceService sequences, TenantCodeListService codeLists, CustomFieldService customFields,
+            WorkflowDefinitionService workflowDefinitions) {
+        this.workflowDefinitions = workflowDefinitions;
         this.jdbc = jdbc;
         this.json = json;
         this.clock = clock;
@@ -172,10 +175,11 @@ public class ConfigTransferService {
     }
 
     private List<Map<String, Object>> exportWorkflowDefinitions() {
-        // Read-only: the published versions in force today. Import is Dev2's (designer) — see importSection.
+        // The published versions in force today; imported back as designer drafts (planWorkflowDefinitions).
         return jdbc.sql("""
                         select d.process_type_code, d.code, d.name_vi, d.name_en, d.match_priority, d.status,
-                               v.conditions::text, v.steps::text, v.on_resolver_failure, v.valid_from
+                               v.conditions::text, v.steps::text, v.on_resolver_failure, v.valid_from,
+                               v.reresolve_on_org_change
                           from core.workflow_definition d
                           join core.workflow_definition_version v on v.tenant_id = d.tenant_id
                                                                   and v.workflow_definition_id = d.id
@@ -187,7 +191,7 @@ public class ConfigTransferService {
                         rs.getString(3), "nameEn", rs.getString(4), "matchPriority", rs.getInt(5), "status",
                         rs.getString(6), "conditions", json.value(rs.getString(7)), "steps",
                         json.value(rs.getString(8)), "onResolverFailure", rs.getString(9), "validFrom",
-                        rs.getDate(10).toLocalDate().toString()))
+                        rs.getDate(10).toLocalDate().toString(), "reresolveOnOrgChange", rs.getBoolean(11)))
                 .list();
     }
 
@@ -223,8 +227,7 @@ public class ConfigTransferService {
                 case "SEQUENCES" -> planSequences(items);
                 case "CODE_LISTS" -> planCodeLists(items);
                 case "CUSTOM_FIELDS" -> planCustomFields(items);
-                case "WORKFLOW_DEFINITIONS" -> items.stream().map(i -> new PlanItem(s, String.valueOf(i.get("code")),
-                        "SKIPPED", "Workflow definitions are exported for review; import with the designer")).toList();
+                case "WORKFLOW_DEFINITIONS" -> planWorkflowDefinitions(items);
                 default -> List.of();
             });
         }
@@ -252,6 +255,42 @@ public class ConfigTransferService {
     }
 
     // ------------------------------------------------------------------------------------ plans
+
+    /**
+     * Workflow definitions are imported as drafts of the designer (BR-CORE-051), never published by the import: the
+     * admin reviews and publishes them with an activation date. Ids in conditions or resolver parameters (legal
+     * entities, units, users, positions) come from the source environment and are flagged for review.
+     */
+    private List<PlanItem> planWorkflowDefinitions(List<Map<String, Object>> items) {
+        List<PlanItem> out = new ArrayList<>();
+        for (Map<String, Object> i : items) {
+            String key = String.valueOf(i.get("code"));
+            try {
+                WorkflowDefinitionService.DefinitionContent c = workflowDefinitions.bundleContent(i);
+                boolean exists = workflowDefinitions.checkDraft(c);
+                if (exists && workflowDefinitions.matchesPublished(c)) {
+                    out.add(new PlanItem("WORKFLOW_DEFINITIONS", key, "UNCHANGED", null));
+                    continue;
+                }
+                String note = exists ? "Saved as the definition's draft; publish it in the designer"
+                        : "Created as a draft; publish it in the designer";
+                if (mentionsIds(i.get("conditions")) || mentionsIds(i.get("steps"))) {
+                    note += "; it refers to ids of the source environment (conditions or approvers), review them";
+                }
+                out.add(new PlanItem("WORKFLOW_DEFINITIONS", key, exists ? "UPDATE" : "CREATE", note));
+            } catch (ApiException e) {
+                out.add(new PlanItem("WORKFLOW_DEFINITIONS", key, "ERROR", e.getMessage()));
+            }
+        }
+        return out;
+    }
+
+    private static final java.util.regex.Pattern UUID_TEXT = java.util.regex.Pattern.compile(
+            "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+
+    private boolean mentionsIds(Object value) {
+        return value != null && UUID_TEXT.matcher(json.write(value)).find();
+    }
 
     private List<PlanItem> planRoles(List<Map<String, Object>> items) {
         List<PlanItem> out = new ArrayList<>();
@@ -572,9 +611,16 @@ public class ConfigTransferService {
                     }
                 }
             }
+            case "WORKFLOW_DEFINITIONS" -> {
+                // through the designer (BR-CORE-051): saved as the definition's DRAFT, published there by an admin
+                for (Map<String, Object> i : items) {
+                    if (todo.contains(String.valueOf(i.get("code")))) {
+                        workflowDefinitions.saveDraft(workflowDefinitions.bundleContent(i));
+                    }
+                }
+            }
             default -> {
-                // WORKFLOW_DEFINITIONS: CORE-INTEGRATE: Dev2 (workflow designer, BR-CORE-051) — import definitions as
-                // new DRAFT versions through the designer service instead of skipping them.
+                // unknown section: nothing to apply
             }
         }
     }

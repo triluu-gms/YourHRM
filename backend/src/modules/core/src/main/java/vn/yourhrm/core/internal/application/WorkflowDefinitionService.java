@@ -177,6 +177,70 @@ public class WorkflowDefinitionService {
         return get(defId);
     }
 
+    /**
+     * A definition of a configuration bundle (NFR-CORE-013 config transfer, as exported by
+     * {@code ConfigTransferService}) as draft content. Throws 422 when the item is malformed.
+     */
+    public DefinitionContent bundleContent(Map<String, Object> item) {
+        try {
+            Object steps = item.get("steps");
+            if (!(steps instanceof List<?> list) || list.isEmpty()) {
+                throw ApiException.unprocessable("invalid-steps", "The definition has no steps");
+            }
+            Object priority = item.get("matchPriority");
+            return new DefinitionContent(String.valueOf(item.get("processTypeCode")), String.valueOf(item.get("code")),
+                    String.valueOf(item.get("nameVi")), item.get("nameEn") == null ? null : String.valueOf(item.get("nameEn")),
+                    priority instanceof Number n ? n.intValue() : null,
+                    conditions(item.get("conditions") == null ? null : json.write(item.get("conditions"))),
+                    json.steps(json.write(steps)),
+                    item.get("onResolverFailure") == null ? null : String.valueOf(item.get("onResolverFailure")),
+                    Boolean.TRUE.equals(item.get("reresolveOnOrgChange")));
+        } catch (ApiException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            throw ApiException.unprocessable("invalid-steps", "Malformed workflow definition: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Checks draft content as {@link #saveDraft} would, without saving; returns whether a definition with the code
+     * exists already (its draft would be updated).
+     */
+    @Transactional(readOnly = true)
+    public boolean checkDraft(DefinitionContent c) {
+        validate(c.conditions(), c.steps(), c.onResolverFailure(), processType(c.processTypeCode()));
+        Optional<String> existing = jdbc.sql("""
+                        select process_type_code from core.workflow_definition where tenant_id = :t and code = :c""")
+                .param("t", TenantContext.current().tenantId()).param("c", c.code()).query(String.class).optional();
+        if (existing.isPresent() && !existing.get().equals(c.processTypeCode())) {
+            throw ApiException.conflict("workflow-definition-code-taken",
+                    "Definition " + c.code() + " belongs to process type " + existing.get());
+        }
+        return existing.isPresent();
+    }
+
+    /** Whether the version of definition {@code c.code()} in force today already has exactly this content. */
+    @Transactional(readOnly = true)
+    public boolean matchesPublished(DefinitionContent c) {
+        return jdbc.sql("""
+                        select exists (select 1 from core.workflow_definition d
+                                         join core.workflow_definition_version v
+                                           on v.tenant_id = d.tenant_id and v.workflow_definition_id = d.id
+                                        where d.tenant_id = :t and d.code = :c and d.process_type_code = :pt
+                                          and d.name_vi = :vi and d.name_en is not distinct from :en
+                                          and d.match_priority = :p and v.status = 'PUBLISHED'
+                                          and v.valid_from <= :d and (v.valid_to is null or v.valid_to > :d)
+                                          and v.steps = cast(:steps as jsonb) and v.conditions = cast(:cond as jsonb)
+                                          and v.on_resolver_failure = :fallback
+                                          and v.reresolve_on_org_change = :rr)""")
+                .param("t", TenantContext.current().tenantId()).param("c", c.code()).param("pt", c.processTypeCode())
+                .param("vi", c.nameVi()).param("en", c.nameEn())
+                .param("p", c.matchPriority() == null ? 100 : c.matchPriority()).param("d", clock.today())
+                .param("steps", json.write(c.steps())).param("cond", json.write(c.conditions()))
+                .param("fallback", c.onResolverFailure()).param("rr", c.reresolveOnOrgChange())
+                .query(Boolean.class).single();
+    }
+
     /** Publishes the draft {@code versionId} of a definition from {@code validFrom} (its activation date). */
     @Transactional
     public DefinitionView publishDraft(UUID definitionId, UUID versionId, LocalDate validFrom) {

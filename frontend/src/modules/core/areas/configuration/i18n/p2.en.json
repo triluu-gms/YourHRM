@@ -121,7 +121,7 @@
       "SEQUENCES": "Numbering",
       "CODE_LISTS": "Code lists",
       "CUSTOM_FIELDS": "Custom fields",
-      "WORKFLOW_DEFINITIONS": "Approval workflows (export only)"
+      "WORKFLOW_DEFINITIONS": "Approval workflows (imported as drafts)"
     },
     "field": {
       "at": "When",

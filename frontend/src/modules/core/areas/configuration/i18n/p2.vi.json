@@ -121,7 +121,7 @@
       "SEQUENCES": "Đánh số",
       "CODE_LISTS": "Danh mục",
       "CUSTOM_FIELDS": "Trường tùy chỉnh",
-      "WORKFLOW_DEFINITIONS": "Quy trình duyệt (chỉ xuất)"
+      "WORKFLOW_DEFINITIONS": "Quy trình duyệt (nhập thành bản nháp)"
     },
     "field": {
       "at": "Thời điểm",
