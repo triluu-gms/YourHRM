@@ -197,6 +197,9 @@ public class SodService implements SegregationOfDuties {
     public List<Rule> sameActorRules(String processTypeCode) {
         // CORE-INTEGRATE: Dev2 (workflow) — the engine should exclude, per step, approvers that already acted on the
         // instance with permissionA of an ACTIVE SAME_ACTOR rule of the process type (today it excludes the requester).
+        // Not wired at the P2 integration: a workflow step carries no permission, so the engine cannot tell which
+        // permission an earlier approval exercised. Needs a step -> permission mapping in ProcessTypeDefinition /
+        // StepTemplate (PM/BA decision); until then owner modules call checkSameActor around their own actions.
         return activeRules("SAME_ACTOR", processTypeCode).stream().map(SodService::toApi).toList();
     }
 
