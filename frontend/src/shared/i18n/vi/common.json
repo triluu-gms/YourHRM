@@ -60,7 +60,14 @@
       "empty": "Không tìm thấy chức năng phù hợp",
       "hint": "↑ ↓ để chọn · Enter để mở · Esc để đóng"
     },
-    "workspaces": "Phân hệ"
+    "workspaces": "Phân hệ",
+    "grantRequests": "Yêu cầu cấp quyền đặc quyền",
+    "sodRules": "Phân tách nhiệm vụ (SoD)",
+    "notificationTemplateOverrides": "Tùy chỉnh mẫu thông báo",
+    "notificationPreferences": "Tùy chọn thông báo",
+    "codeLists": "Danh mục của công ty",
+    "customFields": "Trường tùy chỉnh",
+    "configTransfer": "Chuyển cấu hình"
   },
   "action": {
     "create": "Tạo mới",

@@ -1,0 +1,78 @@
+{
+  "grantRequests": {
+    "title": "Yêu cầu cấp vai trò đặc quyền",
+    "subtitle": "Vai trò có quyền đặc quyền được cấp sau khi duyệt và tự hết hạn",
+    "allStatuses": "Mọi trạng thái",
+    "field": {
+      "user": "Người dùng",
+      "role": "Vai trò",
+      "period": "Hiệu lực",
+      "reason": "Lý do",
+      "status": "Trạng thái",
+      "createdAt": "Ngày gửi",
+      "note": "Ghi chú"
+    },
+    "openEnded": "không thời hạn",
+    "withdraw": "Rút yêu cầu",
+    "withdrawConfirm": "Rút yêu cầu này? Luồng duyệt sẽ bị hủy.",
+    "withdrawn": "Đã rút yêu cầu",
+    "status": {
+      "PENDING": "Chờ duyệt",
+      "APPROVED": "Đã duyệt",
+      "REJECTED": "Từ chối",
+      "WITHDRAWN": "Đã rút",
+      "CANCELLED": "Đã hủy",
+      "FAILED": "Không áp dụng được"
+    },
+    "sodWarnings": "Cảnh báo SoD: {rules}"
+  },
+  "assignP2": {
+    "reason": "Lý do cấp",
+    "reasonHint": "Bắt buộc với vai trò đặc quyền: yêu cầu sẽ được gửi duyệt",
+    "submitted": "Đã gửi yêu cầu duyệt. Vai trò được cấp khi yêu cầu được duyệt.",
+    "sodWarning": "Đã cấp, có cảnh báo SoD: {rules}"
+  },
+  "sod": {
+    "title": "Phân tách nhiệm vụ (SoD)",
+    "subtitle": "Cặp quyền không được cùng nằm trong tay một người",
+    "tabRules": "Quy tắc",
+    "tabConflicts": "Xung đột hiện có",
+    "add": "Thêm quy tắc",
+    "edit": "Sửa quy tắc",
+    "field": {
+      "code": "Mã",
+      "name": "Tên",
+      "ruleType": "Loại",
+      "permissionA": "Quyền A",
+      "permissionB": "Quyền B",
+      "processTypeCode": "Loại quy trình",
+      "enforcement": "Xử lý",
+      "status": "Trạng thái",
+      "user": "Người dùng",
+      "rolesA": "Vai trò có quyền A",
+      "rolesB": "Vai trò có quyền B"
+    },
+    "ruleType": {
+      "PERMISSION_PAIR": "Cặp quyền",
+      "SAME_ACTOR": "Cùng người trong một quy trình"
+    },
+    "enforcement": {
+      "BLOCK": "Chặn",
+      "WARN": "Cảnh báo"
+    },
+    "system": "Hệ thống",
+    "saved": "Đã lưu quy tắc",
+    "deleted": "Đã xóa quy tắc",
+    "deleteConfirm": "Xóa quy tắc này?",
+    "required": "Bắt buộc",
+    "noConflicts": "Không có xung đột"
+  },
+  "errors": {
+    "approval-required": "Vai trò đặc quyền cần được duyệt: hãy nhập lý do để gửi yêu cầu.",
+    "reason-required": "Cần nhập lý do cấp vai trò.",
+    "grant-request-pending": "Người dùng đã có yêu cầu đang chờ duyệt cho vai trò này.",
+    "sod-conflict": "Vi phạm quy tắc phân tách nhiệm vụ (SoD).",
+    "not-pending": "Yêu cầu không còn ở trạng thái chờ duyệt.",
+    "system-rule": "Quy tắc hệ thống không thể xóa."
+  }
+}

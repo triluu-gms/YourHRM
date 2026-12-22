@@ -48,6 +48,15 @@ export const CorePermissions = {
   IMPORT_VIEW: 'core.import.view',
   IMPORT_RUN: 'core.import.run',
   SUPPORT_SESSION_VIEW: 'core.support_session.view',
+  // Dev3 core-p2
+  SOD_RULE_VIEW: 'core.sod_rule.view',
+  SOD_RULE_MANAGE: 'core.sod_rule.manage',
+  NOTIFICATION_TEMPLATE_MANAGE: 'core.notification_template.manage',
+  CODE_LIST_MANAGE: 'core.code_list.manage',
+  CUSTOM_FIELD_VIEW: 'core.custom_field.view',
+  CUSTOM_FIELD_MANAGE: 'core.custom_field.manage',
+  CONFIG_EXPORT: 'core.config.export',
+  CONFIG_IMPORT: 'core.config.import',
 } as const;
 
 export type CorePermission = (typeof CorePermissions)[keyof typeof CorePermissions];
