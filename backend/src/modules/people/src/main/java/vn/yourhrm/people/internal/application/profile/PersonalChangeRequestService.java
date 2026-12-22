@@ -297,7 +297,8 @@ public class PersonalChangeRequestService {
             return Map.of("status", found.map(RequestView::status).orElse("GONE"));
         }
         RequestView r = found.get();
-        String comment = e.history().stream().filter(h -> h.comment() != null && !h.comment().isBlank())
+        String comment = e.history().stream()
+                .filter(h -> !"COMPLETE".equals(h.action()) && h.comment() != null && !h.comment().isBlank())
                 .reduce((a, b) -> b).map(h -> h.comment()).orElse(null);
         if (!"APPROVED".equals(e.outcome())) {
             String status = "REJECTED".equals(e.outcome()) ? "REJECTED" : "CANCELLED";
@@ -532,7 +533,7 @@ public class PersonalChangeRequestService {
                           join hr.person p on p.tenant_id = r.tenant_id and p.id = r.person_id
                           left join """ + " " + EmployeeAccess.EMPLOYMENT_SCOPE_JOIN + " " + """
                                on e.tenant_id = r.tenant_id and e.id = r.employment_id
-                         where r.tenant_id = :t and """ + where + " and " + scope.sql()
+                         where r.tenant_id = :t and """ + " " + where + " and " + scope.sql()
                         + " order by r.created_at desc limit 500")
                 .params(scope.params()).params(params).param("t", t).param("asOf", support.today())
                 .query((rs, n) -> view(rs, t)).list();
