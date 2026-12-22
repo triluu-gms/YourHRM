@@ -11,6 +11,7 @@ export const coreMenu: MenuEntry[] = [
     children: [
       { key: 'my-tasks', labelKey: 'nav.myTasks', path: '/core/workflow/tasks' },
       { key: 'my-requests', labelKey: 'nav.myRequests', path: '/core/workflow/requests' },
+      { key: 'my-delegations', labelKey: 'nav.myDelegations', path: '/core/workflow/delegations' },
       { key: 'notification-inbox', labelKey: 'nav.notificationInbox', path: '/core/notifications' },
       { key: 'notification-preferences', labelKey: 'nav.notificationPreferences', path: '/core/me/notification-preferences' }, // Dev3 core-p2
     ],

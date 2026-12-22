@@ -10,7 +10,7 @@ import { jobCatalogueRoutes } from './areas/jobCatalogue/routes';
 import { employeeCategoriesRoutes } from './areas/employeeCategories/routes';
 import { costCentresRoutes } from './areas/costCentres/routes';
 import { accessRoutes } from './areas/access/routes';
-import { workflowRoutes } from './areas/workflow/routes';
+import { workflowPublicRoutes, workflowRoutes } from './areas/workflow/routes';
 import { notificationsRoutes } from './areas/notifications/routes';
 import { documentsRoutes } from './areas/documents/routes';
 import { importsRoutes } from './areas/imports/routes';
@@ -27,6 +27,9 @@ export const coreRegistry: Partial<ShellRegistry> = {
   brand: CompanyBrand,
   homePath: '/',
 };
+
+/** Core routes outside the admin shell (no session): the e-mail approval link page (BR-CORE-059). */
+export const corePublicRoutes = [...workflowPublicRoutes];
 
 export const coreRoutes = [
   ...homeRoutes,

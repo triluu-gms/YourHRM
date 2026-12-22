@@ -3,6 +3,7 @@ package vn.yourhrm.core.internal.application;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -21,12 +22,17 @@ import vn.yourhrm.core.internal.infra.CoreJson;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.id.Ids;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
+import vn.yourhrm.shared.common.time.BusinessClock;
 import vn.yourhrm.shared.workflow.api.ApproverResolver;
+import vn.yourhrm.shared.workflow.api.StepCondition;
+import vn.yourhrm.shared.workflow.api.StepTemplate.BreachAction;
+import vn.yourhrm.shared.workflow.api.StepTemplate.StepType;
 import vn.yourhrm.shared.workflow.api.StepTemplate;
 import vn.yourhrm.shared.workflow.api.WorkflowService.StartRequest;
 
 /**
- * Workflow definitions (US-CORE-051; the no-code designer of BR-CORE-051 is P2). Two sources:
+ * Workflow definitions (US-CORE-051; the no-code designer of BR-CORE-051 saves drafts and publishes them, P2).
+ * Sources:
  * <ul>
  *   <li>the vendor default of each process type, materialised for a tenant on its first submit;</li>
  *   <li>tenant flows loaded by support through the API (no code change).</li>
@@ -45,11 +51,16 @@ public class WorkflowDefinitionService {
     private final JdbcClient jdbc;
     private final CoreJson json;
     private final ProcessTypeRegistrar processTypes;
+    private final BusinessClock clock;
+    private final ApproverChainResolver resolver;
 
-    public WorkflowDefinitionService(JdbcClient jdbc, CoreJson json, ProcessTypeRegistrar processTypes) {
+    public WorkflowDefinitionService(JdbcClient jdbc, CoreJson json, ProcessTypeRegistrar processTypes,
+            BusinessClock clock, ApproverChainResolver resolver) {
+        this.resolver = resolver;
         this.jdbc = jdbc;
         this.json = json;
         this.processTypes = processTypes;
+        this.clock = clock;
     }
 
     /**
@@ -57,7 +68,8 @@ public class WorkflowDefinitionService {
      * with their subtree; {@code fields} keys must be condition fields of the process type.
      */
     public record Conditions(Set<UUID> legalEntityIds, Set<UUID> orgUnitIds, Set<UUID> locationIds,
-            Set<UUID> employeeCategoryIds, Map<String, List<String>> fields) {
+            Set<UUID> employeeCategoryIds, Map<String, List<String>> fields, Set<UUID> gradeIds,
+            List<StepCondition> rules) {
 
         public Conditions {
             legalEntityIds = legalEntityIds == null ? Set.of() : Set.copyOf(legalEntityIds);
@@ -65,15 +77,23 @@ public class WorkflowDefinitionService {
             locationIds = locationIds == null ? Set.of() : Set.copyOf(locationIds);
             employeeCategoryIds = employeeCategoryIds == null ? Set.of() : Set.copyOf(employeeCategoryIds);
             fields = fields == null ? Map.of() : Map.copyOf(fields);
+            gradeIds = gradeIds == null ? Set.of() : Set.copyOf(gradeIds);
+            rules = rules == null ? List.of() : List.copyOf(rules);
+        }
+
+        public Conditions(Set<UUID> legalEntityIds, Set<UUID> orgUnitIds, Set<UUID> locationIds,
+                Set<UUID> employeeCategoryIds, Map<String, List<String>> fields) {
+            this(legalEntityIds, orgUnitIds, locationIds, employeeCategoryIds, fields, null, null);
         }
 
         public static Conditions none() {
-            return new Conditions(null, null, null, null, null);
+            return new Conditions(null, null, null, null, null, null, null);
         }
 
         int specificity() {
             return (legalEntityIds.isEmpty() ? 0 : 1) + (orgUnitIds.isEmpty() ? 0 : 1) + (locationIds.isEmpty() ? 0 : 1)
-                    + (employeeCategoryIds.isEmpty() ? 0 : 1) + fields.size();
+                    + (employeeCategoryIds.isEmpty() ? 0 : 1) + fields.size() + (gradeIds.isEmpty() ? 0 : 1)
+                    + rules.size();
         }
     }
 
@@ -82,7 +102,8 @@ public class WorkflowDefinitionService {
     }
 
     public record VersionView(UUID id, int versionNo, String status, LocalDate validFrom, LocalDate validTo,
-            Conditions conditions, List<StepTemplate> steps, String onResolverFailure) {
+            Conditions conditions, List<StepTemplate> steps, String onResolverFailure, boolean reresolveOnOrgChange,
+            Instant publishedAt) {
     }
 
     /** The definition version chosen for a request. */
@@ -91,48 +112,168 @@ public class WorkflowDefinitionService {
 
     // ------------------------------------------------------------------------------------ publishing
 
+    /** What a designer saves: the definition header and the content of a version (BR-CORE-051). */
+    public record DefinitionContent(String processTypeCode, String code, String nameVi, String nameEn,
+            Integer matchPriority, Conditions conditions, List<StepTemplate> steps, String onResolverFailure,
+            boolean reresolveOnOrgChange) {
+
+        public DefinitionContent {
+            conditions = conditions == null ? Conditions.none() : conditions;
+            onResolverFailure = onResolverFailure == null ? "ESCALATE_UP" : onResolverFailure;
+        }
+    }
+
     /** Creates the definition if needed and publishes a new version of it from {@code validFrom}. */
     @Transactional
     public DefinitionView publish(String processTypeCode, String code, String nameVi, String nameEn,
             Integer matchPriority, Conditions conditions, List<StepTemplate> steps, String onResolverFailure,
             LocalDate validFrom) {
+        return publish(new DefinitionContent(processTypeCode, code, nameVi, nameEn, matchPriority, conditions, steps,
+                onResolverFailure, false), validFrom);
+    }
+
+    /** Creates the definition if needed and publishes a new version of it from {@code validFrom}. */
+    @Transactional
+    public DefinitionView publish(DefinitionContent c, LocalDate validFrom) {
         UUID tenant = TenantContext.current().tenantId();
-        List<String> conditionFields = processTypeFields(processTypeCode);
-        validate(conditions, steps, onResolverFailure, conditionFields);
+        validate(c.conditions(), c.steps(), c.onResolverFailure(), processType(c.processTypeCode()));
+        lockDefinitions(tenant);
+        UUID defId = upsertHeader(tenant, c);
+        closeRunningVersion(tenant, defId, c.code(), validFrom);
+        UUID versionId = Ids.newId();
+        insertVersion(tenant, defId, versionId, c, "DRAFT", clock.today());
+        markPublished(tenant, versionId, c, validFrom);
+        return get(defId);
+    }
+
+    /**
+     * Saves the draft of a definition (the no-code designer, BR-CORE-051): creates the definition by code if needed,
+     * then updates its open DRAFT version or creates one. A draft is validated like a published version but never
+     * matched; publishing it gives it its activation date.
+     */
+    @Transactional
+    public DefinitionView saveDraft(DefinitionContent c) {
+        UUID tenant = TenantContext.current().tenantId();
+        validate(c.conditions(), c.steps(), c.onResolverFailure(), processType(c.processTypeCode()));
+        lockDefinitions(tenant);
+        UUID defId = upsertHeader(tenant, c);
+        Optional<UUID> draft = jdbc.sql("""
+                        select id from core.workflow_definition_version
+                         where tenant_id = :t and workflow_definition_id = :d and status = 'DRAFT'""")
+                .param("t", tenant).param("d", defId).query(UUID.class).optional();
+        if (draft.isPresent()) {
+            jdbc.sql("""
+                            update core.workflow_definition_version
+                               set conditions = cast(:cond as jsonb), steps = cast(:steps as jsonb),
+                                   on_resolver_failure = :fallback, reresolve_on_org_change = :rr,
+                                   updated_by = :actor, version = version + 1
+                             where tenant_id = :t and id = :id""")
+                    .param("cond", json.write(c.conditions())).param("steps", json.write(c.steps()))
+                    .param("fallback", c.onResolverFailure()).param("rr", c.reresolveOnOrgChange())
+                    .param("actor", TenantContext.current().userAccountId()).param("t", tenant)
+                    .param("id", draft.get()).update();
+        } else {
+            insertVersion(tenant, defId, Ids.newId(), c, "DRAFT", clock.today());
+        }
+        return get(defId);
+    }
+
+    /** Publishes the draft {@code versionId} of a definition from {@code validFrom} (its activation date). */
+    @Transactional
+    public DefinitionView publishDraft(UUID definitionId, UUID versionId, LocalDate validFrom) {
+        UUID tenant = TenantContext.current().tenantId();
+        lockDefinitions(tenant);
+        DefinitionView def = get(definitionId);
+        VersionView v = def.versions().stream().filter(x -> x.id().equals(versionId)).findFirst()
+                .orElseThrow(() -> ApiException.notFound("Workflow definition version", versionId));
+        if (!"DRAFT".equals(v.status())) {
+            throw ApiException.conflict("version-not-draft", "Version " + v.versionNo() + " is " + v.status());
+        }
+        DefinitionContent c = new DefinitionContent(def.processTypeCode(), def.code(), def.nameVi(), def.nameEn(),
+                def.matchPriority(), v.conditions(), v.steps(), v.onResolverFailure(), v.reresolveOnOrgChange());
+        validate(c.conditions(), c.steps(), c.onResolverFailure(), processType(c.processTypeCode()));
+        closeRunningVersion(tenant, definitionId, def.code(), validFrom);
+        markPublished(tenant, versionId, c, validFrom);
+        jdbc.sql("update core.workflow_definition set status = 'ACTIVE', updated_by = :a, version = version + 1 "
+                        + "where tenant_id = :t and id = :id")
+                .param("a", TenantContext.current().userAccountId()).param("t", tenant).param("id", definitionId)
+                .update();
+        return get(definitionId);
+    }
+
+    /** Discards a draft version. */
+    @Transactional
+    public DefinitionView deleteDraft(UUID definitionId, UUID versionId) {
+        UUID tenant = TenantContext.current().tenantId();
+        int deleted = jdbc.sql("""
+                        delete from core.workflow_definition_version
+                         where tenant_id = :t and workflow_definition_id = :d and id = :id and status = 'DRAFT'""")
+                .param("t", tenant).param("d", definitionId).param("id", versionId).update();
+        if (deleted == 0) {
+            throw ApiException.conflict("version-not-draft", "Only a draft version can be discarded");
+        }
+        return get(definitionId);
+    }
+
+    /**
+     * Switches a definition on or off (INACTIVE definitions are not matched; running instances keep their version).
+     * The vendor default cannot be switched off while it is the only definition of its process type.
+     */
+    @Transactional
+    public DefinitionView setStatus(UUID definitionId, String status) {
+        if (!List.of("ACTIVE", "INACTIVE").contains(status)) {
+            throw ApiException.unprocessable("invalid-status", "status must be ACTIVE or INACTIVE");
+        }
+        UUID tenant = TenantContext.current().tenantId();
+        DefinitionView def = get(definitionId);
+        jdbc.sql("""
+                        update core.workflow_definition set status = :s, updated_by = :a, version = version + 1
+                         where tenant_id = :t and id = :id""")
+                .param("s", status).param("a", TenantContext.current().userAccountId()).param("t", tenant)
+                .param("id", def.id()).update();
+        return get(definitionId);
+    }
+
+    private void lockDefinitions(UUID tenant) {
         jdbc.sql("select pg_advisory_xact_lock(hashtextextended('core.workflow_definition:' || cast(:t as text), 0))")
                 .param("t", tenant).query((rs, n) -> 1).single();
+    }
 
+    private UUID upsertHeader(UUID tenant, DefinitionContent c) {
         record Def(UUID id, String processType) {
         }
         Optional<Def> existing = jdbc.sql("""
                         select id, process_type_code from core.workflow_definition where tenant_id = :t and code = :c""")
-                .param("t", tenant).param("c", code)
+                .param("t", tenant).param("c", c.code())
                 .query((rs, n) -> new Def(rs.getObject(1, UUID.class), rs.getString(2))).optional();
-        UUID defId;
+        UUID actor = TenantContext.current().userAccountId();
+        int priority = c.matchPriority() == null ? 100 : c.matchPriority();
         if (existing.isPresent()) {
-            if (!existing.get().processType().equals(processTypeCode)) {
+            if (!existing.get().processType().equals(c.processTypeCode())) {
                 throw ApiException.conflict("workflow-definition-code-taken",
-                        "Definition " + code + " belongs to process type " + existing.get().processType());
+                        "Definition " + c.code() + " belongs to process type " + existing.get().processType());
             }
-            defId = existing.get().id();
             jdbc.sql("""
                             update core.workflow_definition set name_vi = :vi, name_en = :en, match_priority = :p,
                                    status = 'ACTIVE', updated_by = :actor, version = version + 1
                              where tenant_id = :t and id = :id""")
-                    .param("vi", nameVi).param("en", nameEn).param("p", matchPriority == null ? 100 : matchPriority)
-                    .param("actor", TenantContext.current().userAccountId()).param("t", tenant).param("id", defId)
-                    .update();
-        } else {
-            defId = Ids.newId();
-            jdbc.sql("""
-                            insert into core.workflow_definition (tenant_id, id, process_type_code, code, name_vi, name_en,
-                                   match_priority, created_by, updated_by)
-                            values (:t, :id, :pt, :c, :vi, :en, :p, :actor, :actor)""")
-                    .param("t", tenant).param("id", defId).param("pt", processTypeCode).param("c", code)
-                    .param("vi", nameVi).param("en", nameEn).param("p", matchPriority == null ? 100 : matchPriority)
-                    .param("actor", TenantContext.current().userAccountId())
-                    .update();
+                    .param("vi", c.nameVi()).param("en", c.nameEn()).param("p", priority).param("actor", actor)
+                    .param("t", tenant).param("id", existing.get().id()).update();
+            return existing.get().id();
         }
+        UUID defId = Ids.newId();
+        jdbc.sql("""
+                        insert into core.workflow_definition (tenant_id, id, process_type_code, code, name_vi, name_en,
+                               match_priority, created_by, updated_by)
+                        values (:t, :id, :pt, :c, :vi, :en, :p, :actor, :actor)""")
+                .param("t", tenant).param("id", defId).param("pt", c.processTypeCode()).param("c", c.code())
+                .param("vi", c.nameVi()).param("en", c.nameEn()).param("p", priority).param("actor", actor)
+                .update();
+        return defId;
+    }
+
+    /** The running version ends where the new one starts (published versions only change valid_to / status). */
+    private void closeRunningVersion(UUID tenant, UUID defId, String code, LocalDate validFrom) {
         if (jdbc.sql("""
                         select exists (select 1 from core.workflow_definition_version
                                         where tenant_id = :t and workflow_definition_id = :d and status = 'PUBLISHED'
@@ -141,31 +282,88 @@ public class WorkflowDefinitionService {
             throw ApiException.conflict("future-version-exists",
                     "A version of " + code + " already starts on or after " + validFrom);
         }
-        // the running version ends where the new one starts (published versions only change valid_to / status)
         jdbc.sql("""
                         update core.workflow_definition_version set valid_to = :from, updated_by = :actor
                          where tenant_id = :t and workflow_definition_id = :d and status = 'PUBLISHED'
                            and (valid_to is null or valid_to > :from)""")
                 .param("from", validFrom).param("actor", TenantContext.current().userAccountId())
                 .param("t", tenant).param("d", defId).update();
+    }
+
+    private void insertVersion(UUID tenant, UUID defId, UUID versionId, DefinitionContent c, String status,
+            LocalDate validFrom) {
         int versionNo = jdbc.sql("""
                         select coalesce(max(version_no), 0) + 1 from core.workflow_definition_version
                          where tenant_id = :t and workflow_definition_id = :d""")
                 .param("t", tenant).param("d", defId).query(Integer.class).single();
-        String stepsJson = json.write(steps);
-        String conditionsJson = json.write(conditions);
         jdbc.sql("""
                         insert into core.workflow_definition_version (tenant_id, id, workflow_definition_id, version_no,
-                               status, conditions, steps, on_resolver_failure, valid_from, published_at, published_by,
-                               content_sha256, created_by, updated_by)
-                        values (:t, :id, :d, :n, 'PUBLISHED', cast(:cond as jsonb), cast(:steps as jsonb), :fallback,
-                                :from, now(), :actor, :sha, :actor, :actor)""")
-                .param("t", tenant).param("id", Ids.newId()).param("d", defId).param("n", versionNo)
-                .param("cond", conditionsJson).param("steps", stepsJson).param("fallback", onResolverFailure)
+                               status, conditions, steps, on_resolver_failure, reresolve_on_org_change, valid_from,
+                               created_by, updated_by)
+                        values (:t, :id, :d, :n, :status, cast(:cond as jsonb), cast(:steps as jsonb), :fallback, :rr,
+                                :from, :actor, :actor)""")
+                .param("t", tenant).param("id", versionId).param("d", defId).param("n", versionNo)
+                .param("status", status).param("cond", json.write(c.conditions())).param("steps", json.write(c.steps()))
+                .param("fallback", c.onResolverFailure()).param("rr", c.reresolveOnOrgChange())
                 .param("from", validFrom).param("actor", TenantContext.current().userAccountId())
-                .param("sha", sha256(conditionsJson + "\n" + stepsJson + "\n" + onResolverFailure))
                 .update();
-        return get(defId);
+    }
+
+    private void markPublished(UUID tenant, UUID versionId, DefinitionContent c, LocalDate validFrom) {
+        String stepsJson = json.write(c.steps());
+        String conditionsJson = json.write(c.conditions());
+        jdbc.sql("""
+                        update core.workflow_definition_version
+                           set status = 'PUBLISHED', valid_from = :from, published_at = now(), published_by = :actor,
+                               content_sha256 = :sha, updated_by = :actor, version = version + 1
+                         where tenant_id = :t and id = :id""")
+                .param("from", validFrom).param("actor", TenantContext.current().userAccountId())
+                .param("sha", sha256(conditionsJson + "\n" + stepsJson + "\n" + c.onResolverFailure() + "\n"
+                        + c.reresolveOnOrgChange()))
+                .param("t", tenant).param("id", versionId).update();
+    }
+
+    /** A sample request for the designer's preview: who would approve it with these steps today. */
+    public record PreviewRequest(String processTypeCode, List<StepTemplate> steps, String onResolverFailure,
+            UUID requesterUserId, UUID legalEntityId, UUID orgUnitId, UUID locationId, UUID employeeCategoryId,
+            Map<String, Object> conditionValues) {
+    }
+
+    public record PreviewResult(List<ApproverChainResolver.ResolvedStep> chain, Map<UUID, String> userNames,
+            String error) {
+    }
+
+    /** Resolves {@code steps} for a sample request without starting anything (BR-CORE-051 designer). */
+    @Transactional(readOnly = true)
+    public PreviewResult preview(PreviewRequest p) {
+        String fallback = p.onResolverFailure() == null ? "ESCALATE_UP" : p.onResolverFailure();
+        validate(Conditions.none(), p.steps(), fallback, processType(p.processTypeCode()));
+        StartRequest r = new StartRequest(p.processTypeCode(), "preview", UUID.randomUUID(), null, "preview", null,
+                null, p.legalEntityId(), p.orgUnitId(), p.locationId(), p.employeeCategoryId(), Map.of(),
+                p.conditionValues(), Map.of());
+        UUID requester = p.requesterUserId() == null ? TenantContext.current().userAccountId() : p.requesterUserId();
+        try {
+            List<ApproverChainResolver.ResolvedStep> chain = resolver.resolve(p.steps(), fallback, r, requester,
+                    clock.today());
+            Set<UUID> ids = new HashSet<>();
+            chain.forEach(s -> {
+                ids.addAll(s.approvers());
+                s.branches().forEach(b -> b.steps().forEach(bs -> ids.addAll(bs.approvers())));
+            });
+            Map<UUID, String> names = new LinkedHashMap<>();
+            if (!ids.isEmpty()) {
+                jdbc.sql("""
+                                select id, coalesce(display_name, login) from core.user_account
+                                 where tenant_id = :t and id in (:ids)""")
+                        .param("t", TenantContext.current().tenantId()).param("ids", List.copyOf(ids))
+                        .query(rs -> {
+                            names.put(rs.getObject(1, UUID.class), rs.getString(2));
+                        });
+            }
+            return new PreviewResult(chain, names, null);
+        } catch (ApiException e) {
+            return new PreviewResult(List.of(), Map.of(), e.code() + ": " + e.getMessage());
+        }
     }
 
     /** Materialises the process type's vendor default for this tenant if it has no definition (US-CORE-051). */
@@ -187,7 +385,7 @@ public class WorkflowDefinitionService {
 
     public record ProcessTypeView(String code, String ownerModule, String nameVi, String nameEn,
             List<String> conditionFields, List<String> allowedActions, boolean allowsAutoApprove,
-            boolean requiresStepUp, boolean active, boolean hasVendorDefault) {
+            boolean requiresStepUp, boolean active, boolean hasVendorDefault, boolean allowsSelfApproval) {
     }
 
     /** The registry of process types (US-CORE-050 AC: visible to support). */
@@ -195,13 +393,13 @@ public class WorkflowDefinitionService {
     public List<ProcessTypeView> processTypes() {
         return jdbc.sql("""
                         select process_type_code, owner_module, name_vi, name_en, condition_fields::text, allowed_actions,
-                               allows_auto_approve, requires_step_up, is_active
+                               allows_auto_approve, requires_step_up, is_active, allows_self_approval
                           from core.process_type order by process_type_code""")
                 .query((rs, n) -> new ProcessTypeView(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
                         json.listOfStrings(rs.getString(5)), List.of((String[]) rs.getArray(6).getArray()),
                         rs.getBoolean(7), rs.getBoolean(8), rs.getBoolean(9),
                         processTypes.declared(rs.getString(1)).map(d -> !d.def().defaultSteps().isEmpty())
-                                .orElse(false)))
+                                .orElse(false), rs.getBoolean(10)))
                 .list();
     }
 
@@ -219,13 +417,14 @@ public class WorkflowDefinitionService {
         UUID tenant = TenantContext.current().tenantId();
         List<VersionView> versions = jdbc.sql("""
                         select id, version_no, status, valid_from, valid_to, conditions::text, steps::text,
-                               on_resolver_failure
+                               on_resolver_failure, reresolve_on_org_change, published_at
                           from core.workflow_definition_version where tenant_id = :t and workflow_definition_id = :d
                          order by version_no""")
                 .param("t", tenant).param("d", id)
                 .query((rs, n) -> new VersionView(rs.getObject(1, UUID.class), rs.getInt(2), rs.getString(3),
                         rs.getObject(4, LocalDate.class), rs.getObject(5, LocalDate.class), conditions(rs.getString(6)),
-                        json.steps(rs.getString(7)), rs.getString(8)))
+                        json.steps(rs.getString(7)), rs.getString(8), rs.getBoolean(9),
+                        rs.getTimestamp(10) == null ? null : rs.getTimestamp(10).toInstant()))
                 .list();
         return jdbc.sql("""
                         select id, process_type_code, code, name_vi, name_en, match_priority, status
@@ -273,6 +472,15 @@ public class WorkflowDefinitionService {
         if (!c.employeeCategoryIds().isEmpty() && !c.employeeCategoryIds().contains(r.employeeCategoryId())) {
             return false;
         }
+        if (!c.gradeIds().isEmpty()) {
+            Object grade = r.conditionValues().get("gradeId");
+            if (grade == null || c.gradeIds().stream().noneMatch(g -> g.toString().equals(String.valueOf(grade)))) {
+                return false;
+            }
+        }
+        if (!StepCondition.all(c.rules(), ApproverChainResolver.conditionContext(r))) {
+            return false;
+        }
         for (Map.Entry<String, List<String>> f : c.fields().entrySet()) {
             Object value = r.conditionValues().get(f.getKey());
             if (value == null || !f.getValue().contains(String.valueOf(value))) {
@@ -296,53 +504,191 @@ public class WorkflowDefinitionService {
 
     // ------------------------------------------------------------------------------------ validation
 
-    private List<String> processTypeFields(String processTypeCode) {
-        return jdbc.sql("select condition_fields::text from core.process_type where process_type_code = :p and is_active")
-                .param("p", processTypeCode).query(String.class).optional()
-                .map(json::listOfStrings)
+    /** What validation needs to know about a process type. */
+    record ProcessTypeInfo(String code, List<String> conditionFields, boolean allowsAutoApprove) {
+    }
+
+    private ProcessTypeInfo processType(String processTypeCode) {
+        return jdbc.sql("""
+                        select condition_fields::text, allows_auto_approve from core.process_type
+                         where process_type_code = :p and is_active""")
+                .param("p", processTypeCode)
+                .query((rs, n) -> new ProcessTypeInfo(processTypeCode, json.listOfStrings(rs.getString(1)),
+                        rs.getBoolean(2)))
+                .optional()
                 .orElseThrow(() -> ApiException.unprocessable("unknown-process-type",
                         "Process type " + processTypeCode + " is not registered or inactive"));
     }
 
-    private static void validate(Conditions c, List<StepTemplate> steps, String fallback, List<String> fields) {
+    /** Longest SLA a step may have (working hours, i.e. about one working year). */
+    static final int MAX_SLA_HOURS = 2000;
+
+    /**
+     * The rules a definition must follow (BR-CORE-051/053/057), checked when a draft is saved and when it is
+     * published: unique step and branch keys, resolver parameters, PARALLEL steps with at least two non-empty branches
+     * of non-parallel steps, conditions on known fields with fitting values, SLA / reminders / breach action
+     * consistent, AUTO_APPROVE only for process types that allow it.
+     */
+    static void validate(Conditions c, List<StepTemplate> steps, String fallback, ProcessTypeInfo pt) {
         if (steps == null || steps.isEmpty()) {
             throw ApiException.unprocessable("invalid-steps", "A definition needs at least one step");
         }
         Set<String> keys = new HashSet<>();
         for (StepTemplate s : steps) {
-            if (!keys.add(s.stepKey())) {
-                throw ApiException.unprocessable("invalid-steps", "Duplicate step key " + s.stepKey());
-            }
-            ApproverResolver res = s.resolver();
-            String missing = switch (res.type()) {
-                case MANAGER_N_UP -> res.params().containsKey("levels") ? null : "levels";
-                case ORG_UNIT_MANAGER -> res.params().containsKey("orgUnitId") ? null : "orgUnitId";
-                case ROLE_IN_SCOPE -> res.params().containsKey("roleCode") ? null : "roleCode";
-                case USER -> res.params().containsKey("userId") ? null : "userId";
-                case REQUEST_FIELD -> res.params().containsKey("field") ? null : "field";
-                default -> null;
-            };
-            if (missing != null) {
-                throw ApiException.unprocessable("invalid-steps",
-                        "Step " + s.stepKey() + ": resolver " + res.type() + " needs parameter " + missing);
-            }
+            validateStep(s, keys, pt, false);
         }
         if (!List.of("SKIP", "ESCALATE_UP", "LE_HR_ADMIN", "FAIL").contains(fallback)) {
             throw ApiException.unprocessable("invalid-fallback", "onResolverFailure must be SKIP, ESCALATE_UP, "
                     + "LE_HR_ADMIN or FAIL");
         }
         List<String> unknown = new ArrayList<>(c.fields().keySet());
-        unknown.removeAll(fields);
+        unknown.removeAll(pt.conditionFields());
         if (!unknown.isEmpty()) {
             throw ApiException.unprocessable("unknown-condition-field",
                     "Not condition fields of the process type: " + unknown, Map.of("fields", unknown));
+        }
+        validateConditions(c.rules(), pt, "conditions");
+    }
+
+    private static void validateStep(StepTemplate s, Set<String> keys, ProcessTypeInfo pt, boolean inBranch) {
+        if (!keys.add(s.stepKey())) {
+            throw ApiException.unprocessable("invalid-steps", "Duplicate step key " + s.stepKey());
+        }
+        if (s.stepType() == StepType.PARALLEL) {
+            if (inBranch) {
+                throw ApiException.unprocessable("invalid-steps",
+                        "Step " + s.stepKey() + ": parallel steps cannot be nested in a branch");
+            }
+            if (s.branches().size() < 2) {
+                throw ApiException.unprocessable("invalid-steps",
+                        "Step " + s.stepKey() + ": a parallel step needs at least two branches");
+            }
+            if (s.slaHours() != null) {
+                throw ApiException.unprocessable("invalid-steps",
+                        "Step " + s.stepKey() + ": set the SLA on the branch steps, not on the parallel step");
+            }
+            for (StepTemplate.Branch b : s.branches()) {
+                if (!keys.add("branch:" + b.branchKey())) {
+                    throw ApiException.unprocessable("invalid-steps", "Duplicate branch key " + b.branchKey());
+                }
+                if (b.steps().isEmpty()) {
+                    throw ApiException.unprocessable("invalid-steps",
+                            "Step " + s.stepKey() + ": branch " + b.branchKey() + " has no step");
+                }
+                for (StepTemplate bs : b.steps()) {
+                    validateStep(bs, keys, pt, true);
+                }
+            }
+        } else {
+            if (!s.branches().isEmpty()) {
+                throw ApiException.unprocessable("invalid-steps",
+                        "Step " + s.stepKey() + ": only a parallel step has branches");
+            }
+            for (ApproverResolver res : s.allResolvers()) {
+                String missing = switch (res.type()) {
+                    case MANAGER_N_UP -> res.params().containsKey("levels") ? null : "levels";
+                    case ORG_UNIT_MANAGER -> res.params().containsKey("orgUnitId") ? null : "orgUnitId";
+                    case ROLE_IN_SCOPE -> res.params().containsKey("roleCode") ? null : "roleCode";
+                    case USER -> res.params().containsKey("userId") ? null : "userId";
+                    case REQUEST_FIELD -> res.params().containsKey("field") ? null : "field";
+                    default -> null;
+                };
+                if (missing != null) {
+                    throw ApiException.unprocessable("invalid-steps",
+                            "Step " + s.stepKey() + ": resolver " + res.type() + " needs parameter " + missing);
+                }
+                if (res.type() == ApproverResolver.Type.MANAGER_N_UP) {
+                    BigDecimalCheck.positiveInt(res.params().get("levels"), "Step " + s.stepKey() + ": levels");
+                }
+            }
+        }
+        validateConditions(s.skipIf(), pt, "step " + s.stepKey() + " skipIf");
+        validateSla(s);
+        if (s.onBreach() == BreachAction.AUTO_APPROVE && !pt.allowsAutoApprove()) {
+            throw ApiException.unprocessable("auto-approve-not-allowed",
+                    "Process type " + pt.code() + " does not allow automatic approval on SLA breach");
+        }
+    }
+
+    private static void validateSla(StepTemplate s) {
+        if (s.stepType() == StepType.FYI && (s.slaHours() != null || !s.reminderHours().isEmpty())) {
+            throw ApiException.unprocessable("invalid-sla", "Step " + s.stepKey() + ": an FYI step has no SLA");
+        }
+        if (s.slaHours() == null) {
+            if (!s.reminderHours().isEmpty() || s.onBreach() != BreachAction.NONE) {
+                throw ApiException.unprocessable("invalid-sla",
+                        "Step " + s.stepKey() + ": reminders and a breach action need an SLA");
+            }
+            return;
+        }
+        if (s.slaHours() < 1 || s.slaHours() > MAX_SLA_HOURS) {
+            throw ApiException.unprocessable("invalid-sla",
+                    "Step " + s.stepKey() + ": the SLA is 1.." + MAX_SLA_HOURS + " working hours");
+        }
+        int last = 0;
+        for (Integer h : s.reminderHours()) {
+            if (h == null || h <= last || h >= s.slaHours()) {
+                throw ApiException.unprocessable("invalid-sla", "Step " + s.stepKey()
+                        + ": reminders must be ascending working hours below the SLA");
+            }
+            last = h;
+        }
+        if (s.reminderHours().size() > 5) {
+            throw ApiException.unprocessable("invalid-sla", "Step " + s.stepKey() + ": at most 5 reminders");
+        }
+    }
+
+    private static void validateConditions(List<StepCondition> conditions, ProcessTypeInfo pt, String where) {
+        for (StepCondition c : conditions) {
+            if (!pt.conditionFields().contains(c.field()) && !StepCondition.BUILT_IN.contains(c.field())) {
+                throw ApiException.unprocessable("unknown-condition-field",
+                        where + ": " + c.field() + " is not a condition field of the process type",
+                        Map.of("fields", List.of(c.field())));
+            }
+            boolean ok = switch (c.op()) {
+                case EMPTY, NOT_EMPTY -> c.values().isEmpty();
+                case IN, NOT_IN -> !c.values().isEmpty();
+                default -> c.values().size() == 1;
+            };
+            if (!ok) {
+                throw ApiException.unprocessable("invalid-condition",
+                        where + ": " + c.field() + " " + c.op() + " has the wrong number of values");
+            }
+        }
+    }
+
+    /** Small numeric checks for resolver parameters. */
+    private static final class BigDecimalCheck {
+
+        private BigDecimalCheck() {
+        }
+
+        static void positiveInt(String value, String what) {
+            try {
+                if (Integer.parseInt(value) < 1) {
+                    throw new NumberFormatException();
+                }
+            } catch (NumberFormatException e) {
+                throw ApiException.unprocessable("invalid-steps", what + " must be a positive whole number");
+            }
         }
     }
 
     private Conditions conditions(String value) {
         Map<String, Object> m = json.map(value);
+        List<StepCondition> rules = new ArrayList<>();
+        if (m.get("rules") instanceof List<?> list) {
+            for (Object o : list) {
+                if (o instanceof Map<?, ?> r) {
+                    List<String> values = r.get("values") instanceof List<?> v
+                            ? v.stream().map(String::valueOf).toList() : List.of();
+                    rules.add(new StepCondition(String.valueOf(r.get("field")),
+                            StepCondition.Op.valueOf(String.valueOf(r.get("op"))), values));
+                }
+            }
+        }
         return new Conditions(uuids(m.get("legalEntityIds")), uuids(m.get("orgUnitIds")), uuids(m.get("locationIds")),
-                uuids(m.get("employeeCategoryIds")), fieldMap(m.get("fields")));
+                uuids(m.get("employeeCategoryIds")), fieldMap(m.get("fields")), uuids(m.get("gradeIds")), rules);
     }
 
     private static Set<UUID> uuids(Object o) {
