@@ -2,6 +2,7 @@ package vn.yourhrm.core.internal.application;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -17,7 +18,9 @@ import vn.yourhrm.shared.auth.api.AuthorizationTarget;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 import vn.yourhrm.shared.workflow.api.ApproverResolver;
+import vn.yourhrm.shared.workflow.api.StepCondition;
 import vn.yourhrm.shared.workflow.api.StepTemplate;
+import vn.yourhrm.shared.workflow.api.StepTemplate.StepType;
 import vn.yourhrm.shared.workflow.api.WorkflowService.StartRequest;
 
 /**
@@ -27,7 +30,11 @@ import vn.yourhrm.shared.workflow.api.WorkflowService.StartRequest;
  * <p>Fallback (BR-CORE-056, US-CORE-056): when a step yields nobody usable (no one found, inactive, or only the
  * requester / the subject), the definition's {@code on_resolver_failure} applies: SKIP the step, ESCALATE_UP to the
  * next manager above the step's level, LE_HR_ADMIN (holders of the HR Admin role covering the request), or FAIL the
- * submit. A step whose approvers equal the previous step's is skipped (duplicate approver).
+ * submit. A SINGLE / ANY_OF step whose approvers equal the previous such step's is skipped (duplicate approver).
+ *
+ * <p>Phase 2 (BR-CORE-053): a step whose {@code skipIf} conditions all hold is skipped ("condition"); the approvers of
+ * a step are the union of its resolvers; a PARALLEL step resolves each branch as its own little chain (duplicate
+ * approvers are checked inside a branch only) and is skipped when every branch step is.
  */
 @Component
 public class ApproverChainResolver {
@@ -43,12 +50,45 @@ public class ApproverChainResolver {
         this.authorization = authorization;
     }
 
-    /** One resolved step of the chain snapshot. {@code via}: RESOLVER, FALLBACK or SKIPPED. */
+    /**
+     * One resolved step of the chain snapshot. {@code via}: RESOLVER, FALLBACK or SKIPPED. A PARALLEL step has no
+     * approvers of its own; its {@code branches} hold the resolved branch steps.
+     */
     public record ResolvedStep(int stepNo, String stepKey, String nameVi, String nameEn, List<UUID> approvers,
-            String via, String reason, boolean allowReturn) {
+            String via, String reason, boolean allowReturn, String stepType, List<ResolvedBranch> branches,
+            Integer slaHours, List<Integer> reminderHours, String onBreach) {
+
+        public ResolvedStep {
+            approvers = approvers == null ? List.of() : List.copyOf(approvers);
+            stepType = stepType == null ? StepType.SINGLE.name() : stepType;
+            branches = branches == null ? List.of() : List.copyOf(branches);
+            reminderHours = reminderHours == null ? List.of() : List.copyOf(reminderHours);
+            onBreach = onBreach == null ? StepTemplate.BreachAction.NONE.name() : onBreach;
+        }
 
         public boolean skipped() {
             return "SKIPPED".equals(via);
+        }
+
+        public boolean parallel() {
+            return StepType.PARALLEL.name().equals(stepType);
+        }
+
+        public boolean fyi() {
+            return StepType.FYI.name().equals(stepType);
+        }
+
+        public boolean allOf() {
+            return StepType.ALL_OF.name().equals(stepType);
+        }
+
+        public Optional<ResolvedBranch> branch(String key) {
+            return branches.stream().filter(b -> b.branchKey().equals(key)).findFirst();
+        }
+
+        ResolvedStep withApprovers(List<UUID> users, String newVia, String newReason) {
+            return new ResolvedStep(stepNo, stepKey, nameVi, nameEn, users, newVia, newReason, allowReturn, stepType,
+                    branches, slaHours, reminderHours, onBreach);
         }
 
         Map<String, Object> toMap() {
@@ -61,76 +101,196 @@ public class ApproverChainResolver {
             m.put("via", via);
             m.put("reason", reason);
             m.put("allowReturn", allowReturn);
+            m.put("stepType", stepType);
+            if (!branches.isEmpty()) {
+                m.put("branches", branches.stream().map(ResolvedBranch::toMap).toList());
+            }
+            if (slaHours != null) {
+                m.put("slaHours", slaHours);
+                m.put("reminderHours", reminderHours);
+                m.put("onBreach", onBreach);
+            }
             return m;
         }
 
         @SuppressWarnings("unchecked")
         static ResolvedStep fromMap(Map<String, Object> m) {
+            List<ResolvedBranch> branches = m.get("branches") instanceof List<?> l
+                    ? l.stream().map(b -> ResolvedBranch.fromMap((Map<String, Object>) b)).toList() : List.of();
+            List<Integer> reminders = m.get("reminderHours") instanceof List<?> r
+                    ? r.stream().map(x -> ((Number) x).intValue()).toList() : List.of();
             return new ResolvedStep(((Number) m.get("stepNo")).intValue(), (String) m.get("stepKey"),
                     (String) m.get("nameVi"), (String) m.get("nameEn"),
                     ((List<Object>) m.get("approvers")).stream().map(o -> UUID.fromString(String.valueOf(o))).toList(),
-                    (String) m.get("via"), (String) m.get("reason"), Boolean.TRUE.equals(m.get("allowReturn")));
+                    (String) m.get("via"), (String) m.get("reason"), Boolean.TRUE.equals(m.get("allowReturn")),
+                    (String) m.get("stepType"), branches,
+                    m.get("slaHours") == null ? null : ((Number) m.get("slaHours")).intValue(), reminders,
+                    (String) m.get("onBreach"));
         }
+    }
+
+    /** One branch of a resolved PARALLEL step; its steps are numbered 1..n inside the branch. */
+    public record ResolvedBranch(String branchKey, String nameVi, String nameEn, List<ResolvedStep> steps) {
+
+        public ResolvedBranch {
+            steps = steps == null ? List.of() : List.copyOf(steps);
+        }
+
+        boolean allSkipped() {
+            return steps.stream().allMatch(ResolvedStep::skipped);
+        }
+
+        Map<String, Object> toMap() {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("branchKey", branchKey);
+            m.put("nameVi", nameVi);
+            m.put("nameEn", nameEn);
+            m.put("steps", steps.stream().map(ResolvedStep::toMap).toList());
+            return m;
+        }
+
+        @SuppressWarnings("unchecked")
+        static ResolvedBranch fromMap(Map<String, Object> m) {
+            return new ResolvedBranch((String) m.get("branchKey"), (String) m.get("nameVi"), (String) m.get("nameEn"),
+                    ((List<Object>) m.get("steps")).stream().map(s -> ResolvedStep.fromMap((Map<String, Object>) s))
+                            .toList());
+        }
+    }
+
+    /** The values conditions are evaluated on: the request's condition values plus its built-in attributes. */
+    public static Map<String, Object> conditionContext(StartRequest r) {
+        Map<String, Object> m = new HashMap<>(r.conditionValues());
+        putIfPresent(m, "legalEntityId", r.legalEntityId());
+        putIfPresent(m, "orgUnitId", r.orgUnitId());
+        putIfPresent(m, "locationId", r.locationId());
+        putIfPresent(m, "employeeCategoryId", r.employeeCategoryId());
+        return m;
+    }
+
+    private static void putIfPresent(Map<String, Object> m, String key, Object value) {
+        if (value != null) {
+            m.put(key, value.toString());
+        }
+    }
+
+    /** Resolution state shared by the steps of one chain. */
+    private record Ctx(UUID tenant, StartRequest request, Set<UUID> excluded, List<UUID> managerChain,
+            Map<String, Object> values, String onFailure, LocalDate date) {
     }
 
     public List<ResolvedStep> resolve(List<StepTemplate> steps, String onFailure, StartRequest r, UUID requester,
             LocalDate date) {
         UUID tenant = TenantContext.current().tenantId();
         Set<UUID> excluded = new LinkedHashSet<>();
-        excluded.add(requester);
+        if (requester != null) {
+            excluded.add(requester);
+        }
         if (r.onBehalfOfUserId() != null) {
             excluded.add(r.onBehalfOfUserId());
         }
-        List<UUID> managerChain = managerChain(tenant, r.orgUnitId(), excluded, date);
+        Ctx ctx = new Ctx(tenant, r, excluded, managerChain(tenant, r.orgUnitId(), excluded, date),
+                conditionContext(r), onFailure, date);
+        return resolveSequence(ctx, steps);
+    }
+
+    private List<ResolvedStep> resolveSequence(Ctx ctx, List<StepTemplate> steps) {
         List<ResolvedStep> out = new ArrayList<>();
         List<UUID> previous = List.of();
         int stepNo = 0;
         for (StepTemplate s : steps) {
             stepNo++;
-            ApproverResolver res = s.resolver();
-            Found found = find(tenant, res, s.stepKey(), r, managerChain, date);
-            List<UUID> usable = found.users().stream().filter(u -> !excluded.contains(u))
-                    .filter(u -> queries.mayAccess(tenant, u)).distinct().toList();
-            String via = "RESOLVER";
-            String reason = res.type() + ": " + found.reason();
-            if (usable.isEmpty()) {
-                String why = found.users().isEmpty() ? "nobody found"
-                        : "only the requester / subject or inactive users " + found.users();
-                switch (onFailure) {
-                    case "SKIP" -> {
-                        out.add(new ResolvedStep(stepNo, s.stepKey(), s.nameVi(), s.nameEn(), List.of(), "SKIPPED",
-                                reason + "; " + why + "; fallback SKIP", s.allowReturn()));
-                        continue;
-                    }
-                    case "ESCALATE_UP" -> {
-                        usable = escalate(tenant, managerChain, levelOf(res));
-                        reason = reason + "; " + why + "; fallback ESCALATE_UP";
-                    }
-                    case "LE_HR_ADMIN" -> {
-                        usable = authorization.usersWithRoleCovering(SystemRoleCodes.HR_ADMIN, target(r), date)
-                                .stream().filter(u -> !excluded.contains(u)).toList();
-                        reason = reason + "; " + why + "; fallback LE_HR_ADMIN";
-                    }
-                    default -> {
-                        // FAIL
-                    }
+            ResolvedStep step = resolveStep(ctx, s, stepNo);
+            boolean dedupe = s.stepType() == StepType.SINGLE || s.stepType() == StepType.ANY_OF;
+            if (!step.skipped() && dedupe) {
+                if (step.approvers().equals(previous)) {
+                    step = step.withApprovers(step.approvers(), "SKIPPED",
+                            step.reason() + "; same approver as the previous step");
+                } else {
+                    previous = step.approvers();
                 }
-                if (usable.isEmpty()) {
-                    throw ApiException.unprocessable("approver-unresolved", "Step " + s.stepKey()
-                            + " has no usable approver (" + why + ") and the fallback " + onFailure + " found none");
-                }
-                via = "FALLBACK";
             }
-            if (usable.equals(previous)) {
-                out.add(new ResolvedStep(stepNo, s.stepKey(), s.nameVi(), s.nameEn(), usable, "SKIPPED",
-                        reason + "; same approver as the previous step", s.allowReturn()));
-                continue;
-            }
-            out.add(new ResolvedStep(stepNo, s.stepKey(), s.nameVi(), s.nameEn(), usable, via, reason,
-                    s.allowReturn()));
-            previous = usable;
+            out.add(step);
         }
         return out;
+    }
+
+    private ResolvedStep resolveStep(Ctx ctx, StepTemplate s, int stepNo) {
+        String type = s.stepType().name();
+        ResolvedStep base = new ResolvedStep(stepNo, s.stepKey(), s.nameVi(), s.nameEn(), List.of(), "RESOLVER", null,
+                s.allowReturn(), type, List.of(), s.slaHours(), s.reminderHours(), s.onBreach().name());
+        if (!s.skipIf().isEmpty() && StepCondition.all(s.skipIf(), ctx.values())) {
+            return base.withApprovers(List.of(), "SKIPPED", "condition: " + describe(s.skipIf()));
+        }
+        if (s.stepType() == StepType.PARALLEL) {
+            List<ResolvedBranch> branches = s.branches().stream().map(b -> new ResolvedBranch(b.branchKey(),
+                    b.nameVi(), b.nameEn(), resolveSequence(ctx, b.steps()))).toList();
+            boolean none = branches.stream().allMatch(ResolvedBranch::allSkipped);
+            return new ResolvedStep(stepNo, s.stepKey(), s.nameVi(), s.nameEn(), List.of(),
+                    none ? "SKIPPED" : "RESOLVER", none ? "every branch step was skipped" : "parallel branches",
+                    s.allowReturn(), type, branches, s.slaHours(), s.reminderHours(), s.onBreach().name());
+        }
+        List<UUID> found = new ArrayList<>();
+        List<String> reasons = new ArrayList<>();
+        int level = 0;
+        for (ApproverResolver res : s.allResolvers()) {
+            Found f = find(ctx.tenant(), res, s.stepKey(), ctx.request(), ctx.managerChain(), ctx.date());
+            f.users().stream().filter(u -> !found.contains(u)).forEach(found::add);
+            reasons.add(res.type() + ": " + f.reason());
+            level = Math.max(level, levelOf(res));
+        }
+        List<UUID> usable = found.stream().filter(u -> !ctx.excluded().contains(u))
+                .filter(u -> queries.mayAccess(ctx.tenant(), u)).distinct().toList();
+        String reason = String.join(" + ", reasons);
+        if (!usable.isEmpty()) {
+            return base.withApprovers(usable, "RESOLVER", reason);
+        }
+        String why = found.isEmpty() ? "nobody found" : "only the requester / subject or inactive users " + found;
+        String onFailure = ctx.onFailure();
+        switch (onFailure) {
+            case "SKIP" -> {
+                return base.withApprovers(List.of(), "SKIPPED", reason + "; " + why + "; fallback SKIP");
+            }
+            case "ESCALATE_UP" -> {
+                usable = escalate(ctx.tenant(), ctx.managerChain(), level);
+                reason = reason + "; " + why + "; fallback ESCALATE_UP";
+            }
+            case "LE_HR_ADMIN" -> {
+                usable = authorization.usersWithRoleCovering(SystemRoleCodes.HR_ADMIN, target(ctx.request()),
+                        ctx.date()).stream().filter(u -> !ctx.excluded().contains(u)).toList();
+                reason = reason + "; " + why + "; fallback LE_HR_ADMIN";
+            }
+            default -> {
+                // FAIL
+            }
+        }
+        if (usable.isEmpty()) {
+            throw ApiException.unprocessable("approver-unresolved", "Step " + s.stepKey()
+                    + " has no usable approver (" + why + ") and the fallback " + onFailure + " found none");
+        }
+        return base.withApprovers(usable, "FALLBACK", reason);
+    }
+
+    private static String describe(List<StepCondition> conditions) {
+        return String.join(" and ", conditions.stream().map(c -> c.field() + " " + c.op() + " " + c.values()).toList());
+    }
+
+    /**
+     * Managers above {@code user} in the request's manager chain (as of {@code date}), for SLA escalation: the
+     * managers after {@code user} when {@code user} is in the chain, else the whole chain.
+     */
+    public List<UUID> managersAbove(UUID orgUnitId, UUID user, Set<UUID> excluded, LocalDate date) {
+        UUID tenant = TenantContext.current().tenantId();
+        List<UUID> chain = managerChain(tenant, orgUnitId, excluded, date);
+        int at = chain.indexOf(user);
+        List<UUID> above = at < 0 ? chain : chain.subList(at + 1, chain.size());
+        return above.stream().filter(u -> !u.equals(user)).filter(u -> queries.mayAccess(tenant, u)).toList();
+    }
+
+    /** HR Admins covering the request's organisation (for SLA reassignment). */
+    public List<UUID> hrAdminsCovering(AuthorizationTarget target, LocalDate date) {
+        UUID tenant = TenantContext.current().tenantId();
+        return authorization.usersWithRoleCovering(SystemRoleCodes.HR_ADMIN, target, date).stream()
+                .filter(u -> queries.mayAccess(tenant, u)).toList();
     }
 
     private record Found(List<UUID> users, String reason) {
@@ -168,6 +328,7 @@ public class ApproverChainResolver {
                 yield v == null ? new Found(List.of(), "field " + p.get("field") + " is empty")
                         : new Found(List.of(UUID.fromString(String.valueOf(v))), "request field " + p.get("field"));
             }
+            // CORE-INTEGRATE: Dev1 positions (BR-CORE-022..024) - resolve POSITION_HOLDER to the position's holder
             case POSITION_HOLDER, FUNCTIONAL_MANAGER ->
                     new Found(List.of(), "not available in Phase 1 (positions P2, functional managers P3)");
         };
