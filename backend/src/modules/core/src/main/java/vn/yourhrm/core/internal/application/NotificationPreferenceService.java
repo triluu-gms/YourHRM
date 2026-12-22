@@ -21,9 +21,10 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
 
 /**
  * A user's notification preferences (BR-CORE-072) and delivery settings (BR-CORE-073): channels per category, digest
- * per category, quiet hours, digest time and fallback channel. Mandatory categories (security, payslip, workflow tasks,
- * or any category with a mandatory template) may change channel but never be switched off: at least one channel
- * stays. Without a stored preference every channel of the category's templates is used.
+ * per category, quiet hours, digest time and fallback channel. Mandatory categories (security, payslip, workflow tasks)
+ * may change channel but never be switched off: at least one channel stays. A mandatory event in an ordinary category
+ * (e.g. a statutory reminder) ignores an opt-out and is delivered in-app at least, never held for a digest. Without a
+ * stored preference every channel of the category's templates is used.
  */
 @Service
 public class NotificationPreferenceService {
@@ -139,16 +140,16 @@ public class NotificationPreferenceService {
     // ------------------------------------------------------------------------------------ delivery
 
     /** The recipient's effective preference for a category (in the sender's transaction). */
-    public Effective effective(UUID tenant, UUID user, String category) {
+    public Effective effective(UUID tenant, UUID user, String category, boolean eventMandatory) {
         CategoryInfo info = catalogue().getOrDefault(category,
                 new CategoryInfo(ALWAYS_MANDATORY.contains(category), new TreeSet<>(Set.of("IN_APP", "EMAIL"))));
+        boolean mandatory = info.mandatory() || eventMandatory;
         Stored s = stored(tenant, user).get(category);
         Set<String> channels = s == null ? info.channels() : s.channels();
-        if (info.mandatory() && channels.isEmpty()) {
+        if (mandatory && channels.isEmpty()) {
             channels = Set.of("IN_APP");
         }
-        return new Effective(channels, s != null && s.digest() && !info.mandatory(), info.mandatory(),
-                settings(tenant, user));
+        return new Effective(channels, s != null && s.digest() && !mandatory, mandatory, settings(tenant, user));
     }
 
     public DeliverySettings settings(UUID tenant, UUID user) {
@@ -179,7 +180,7 @@ public class NotificationPreferenceService {
             if (t.category() == null || HIDDEN.contains(t.category())) {
                 continue;
             }
-            mandatory.merge(t.category(), t.mandatory() || ALWAYS_MANDATORY.contains(t.category()), Boolean::logicalOr);
+            mandatory.put(t.category(), ALWAYS_MANDATORY.contains(t.category()));
             channels.computeIfAbsent(t.category(), k -> new TreeSet<>()).add(t.channel());
         }
         Map<String, CategoryInfo> out = new LinkedHashMap<>();

@@ -131,7 +131,9 @@ public class NotificationService implements Notifications, NotificationDeliveryS
     private UUID deliver(UUID tenant, SendRequest r, Recipient to) {
         Rendered inApp = render(r.eventCode(), "IN_APP", to.locale(), r.payload(), r.deepLink(), false)
                 .orElseThrow(() -> new IllegalStateException("No IN_APP template for " + r.eventCode()));
-        NotificationPreferenceService.Effective pref = preferences.effective(tenant, to.id(), inApp.category());
+        NotificationPreferenceService.Effective pref = preferences.effective(tenant, to.id(), inApp.category(),
+                templates.find(r.eventCode(), "IN_APP", "vi-VN").map(NotificationTemplateDefinition::mandatory)
+                        .orElse(false));
         if (pref.channels().isEmpty()) {
             return null;
         }
