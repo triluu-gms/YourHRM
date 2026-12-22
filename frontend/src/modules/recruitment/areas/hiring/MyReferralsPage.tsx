@@ -6,6 +6,7 @@ import { formatDateTime, formatMoney } from '@/shared/format';
 import type { MyReferral, SubmitReferral } from './api';
 import { useMyReferrals, useSubmitReferral } from './queries';
 import { CodeTag, NS } from './components';
+import { OpeningPicker } from './OpeningPicker';
 
 /**
  * `/recruitment/my-referrals` (ESS): the employee refers someone for an opening and follows a coarse stage only
@@ -62,7 +63,7 @@ export function MyReferralsPage() {
       >
         <Form form={form} layout="vertical">
           <Form.Item name="jobOpeningId" label={t('my.openingId')} rules={[{ required: true }]}>
-            <Input />
+            <OpeningPicker source="internal" />
           </Form.Item>
           <Form.Item name="fullName" label={t('my.fullName')} rules={[{ required: true }]}>
             <Input />

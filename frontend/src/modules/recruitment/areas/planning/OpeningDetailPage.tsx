@@ -61,6 +61,14 @@ export function OpeningDetailPage({ openingId }: { openingId: UUID }) {
               </Link>
             ),
           },
+          {
+            label: t('opening.board'),
+            value: (
+              <Link to="/recruitment/openings/$openingId/board" params={{ openingId: o.id }}>
+                {t('opening.board')}
+              </Link>
+            ),
+          },
           { label: t('common.orgUnit'), value: unitName(o.orgUnitId) },
           { label: t('common.vacancies'), value: o.vacancies },
           { label: t('opening.visibility'), value: t(`visibility.${o.visibility}`) },

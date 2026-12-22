@@ -159,7 +159,8 @@
     "import": "Lấy hồ sơ từ trang việc làm",
     "imported": "Nhận {{received}} hồ sơ, thêm {{imported}}",
     "acknowledgeTitle": "Nội dung có từ khóa cần lưu ý",
-    "acknowledge": "Tôi đã xem lại, vẫn đăng"
+    "acknowledge": "Tôi đã xem lại, vẫn đăng",
+    "board": "Bảng pipeline ứng viên"
   },
   "report": {
     "title": "Báo cáo tuyển dụng",

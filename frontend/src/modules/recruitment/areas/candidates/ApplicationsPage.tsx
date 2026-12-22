@@ -9,7 +9,7 @@ import { formatDateTime } from '@/shared/format';
 import { RecruitmentPermissions as P } from '../../permissions';
 import { applicationsApi, SOURCE_CHANNELS, type ApplicationView, type BulkMessageItem, type BulkResult } from './api';
 import { useApplications, useRecMutation } from './queries';
-import { codeOptions, MessageTemplateSelect, NS, ReasonModal, StageTag, useCodeLabel } from './components';
+import { ApplicationLinks, codeOptions, MessageTemplateSelect, NS, ReasonModal, StageTag, useCodeLabel } from './components';
 
 const STATUSES = ['ACTIVE', 'ON_HOLD', 'OFFERED', 'READY_TO_HIRE', 'HIRED', 'REJECTED', 'WITHDRAWN', 'CLOSED'];
 
@@ -141,6 +141,7 @@ export function ApplicationsPage() {
             render: (v: boolean) => (v ? <Tag color="orange">{t('knockout.flagged')}</Tag> : null),
           },
           { title: t('field.appliedAt'), dataIndex: 'appliedAt', render: (v: string) => formatDateTime(v) },
+          { title: t('link.column'), key: 'links', render: (_: unknown, a) => <ApplicationLinks application={a} /> },
         ]}
       />
       <ReasonModal

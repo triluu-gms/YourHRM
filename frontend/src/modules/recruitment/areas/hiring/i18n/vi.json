@@ -105,13 +105,14 @@
     "subTitle": "Giới thiệu người quen; bạn chỉ thấy giai đoạn, không thấy đánh giá",
     "submit": "Giới thiệu ứng viên",
     "submitted": "Đã gửi giới thiệu",
-    "openingId": "Mã vị trí tuyển dụng",
+    "openingId": "Tin tuyển dụng",
     "fullName": "Họ tên người được giới thiệu",
     "email": "Email",
     "phone": "Số điện thoại",
     "relationship": "Quan hệ",
     "contactRequired": "Cần email hoặc số điện thoại",
-    "stage": "Giai đoạn"
+    "stage": "Giai đoạn",
+    "openingPlaceholder": "Chọn tin tuyển dụng đang mở"
   },
   "stage": {
     "SUBMITTED": "Đã gửi",

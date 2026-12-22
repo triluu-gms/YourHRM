@@ -19,6 +19,9 @@ describe('hiring area', () => {
     let submitted: unknown;
     server.use(
       http.get(`${API}/recruitment/referrals/mine`, () => HttpResponse.json(mine)),
+      http.get(`${API}/recruitment/internal-board/jobs`, () =>
+        HttpResponse.json([{ id: OPENING, code: 'OP-001', titleVi: 'Kế toán tổng hợp' }]),
+      ),
       http.post(`${API}/recruitment/referrals`, async ({ request }) => {
         submitted = await request.json();
         return HttpResponse.json({ ...mine[0], id: '018f0000-0000-7000-8000-00000000b002', stage: 'SUBMITTED' }, { status: 201 });
@@ -33,7 +36,8 @@ describe('hiring area', () => {
 
     await user.click(screen.getByRole('button', { name: 'Refer a candidate' }));
     const drawer = await screen.findByRole('dialog');
-    await user.type(within(drawer).getByLabelText('Opening id'), OPENING);
+    await user.click(within(drawer).getByLabelText('Job opening'));
+    await user.click(await screen.findByText('OP-001 · Kế toán tổng hợp'));
     await user.type(within(drawer).getByLabelText('Full name of the referred person'), 'Phạm Thị Hoa');
     await user.click(within(drawer).getByRole('button', { name: 'Save' }));
     expect(await within(drawer).findByText('An e-mail or a phone is required')).toBeInTheDocument();

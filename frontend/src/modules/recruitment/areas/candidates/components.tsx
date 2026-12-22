@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Form, Modal, Select, Tag, type SelectProps } from 'antd';
+import { Link } from '@tanstack/react-router';
+import { Form, Modal, Select, Space, Tag, type SelectProps } from 'antd';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import type { ReasonKind, StageRef, StageView } from './api';
+import type { ApplicationView, ReasonKind, StageRef, StageView } from './api';
 import { useMessageTemplates, useReasonCodes } from './queries';
 import { NS } from './i18n';
 
@@ -112,4 +113,23 @@ export function formatDuration(seconds: number | null | undefined, t: TFunction)
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
   return days > 0 ? t('duration.daysHours', { days, hours }) : t('duration.hours', { hours: Math.max(hours, 0) });
+}
+
+const PREBOARDING_STATUSES = ['OFFERED', 'READY_TO_HIRE', 'HIRED'];
+
+/** Links from an application to the interview / offer page and, once offered, to pre-boarding. */
+export function ApplicationLinks({ application }: { application: ApplicationView }) {
+  const { t } = useTranslation(NS);
+  return (
+    <Space size="small" wrap>
+      <Link to="/recruitment/applications/$applicationId/selection" params={{ applicationId: application.id }}>
+        {t('link.selection')}
+      </Link>
+      {PREBOARDING_STATUSES.includes(application.status) ? (
+        <Link to="/recruitment/applications/$applicationId/preboarding" params={{ applicationId: application.id }}>
+          {t('link.preboarding')}
+        </Link>
+      ) : null}
+    </Space>
+  );
 }

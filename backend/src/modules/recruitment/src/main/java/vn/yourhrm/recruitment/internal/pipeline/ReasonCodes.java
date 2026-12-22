@@ -39,6 +39,7 @@ public class ReasonCodes {
             builtIn("WITHDRAWAL", "SALARY", "Mức lương không phù hợp", "Salary", 30),
             builtIn("WITHDRAWAL", "LOCATION", "Địa điểm làm việc", "Work location", 40),
             builtIn("WITHDRAWAL", "NO_RESPONSE", "Không phản hồi", "No response", 50),
+            builtIn("WITHDRAWAL", "NO_SHOW", "Không đến nhận việc", "Did not start work", 60),
             builtIn("WITHDRAWAL", "OTHER", "Lý do khác", "Other", 90));
 
     private final RecDb db;

@@ -21,7 +21,8 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
  * advisory lock on (consumer, event id), skip an event already PROCESSED / SKIPPED, run the handler in its own
  * Recruitment transaction (a savepoint, so a failure keeps the FAILED row). Handlers never put PII in error messages.
  *
- * <p>REC-INTEGRATE: one module inbox when the four phase-2 slices are merged.
+ * <p>The module's inbox: the only Recruitment consumers of other modules' asynchronous events are the hand-off
+ * ones (People); Core workflow callbacks run synchronously in the deciding transaction and need none.
  */
 @Component
 public class HireInbox {

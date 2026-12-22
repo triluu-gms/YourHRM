@@ -159,7 +159,8 @@
     "import": "Import applications",
     "imported": "{{received}} received, {{imported}} added",
     "acknowledgeTitle": "The text has terms to review",
-    "acknowledge": "Reviewed, publish anyway"
+    "acknowledge": "Reviewed, publish anyway",
+    "board": "Candidate pipeline board"
   },
   "report": {
     "title": "Recruitment reports",

@@ -279,6 +279,11 @@
       "subTitle": "Openings where you are on the hiring team or an interview panel",
       "history": "Stage history",
       "inStage": "Time in previous stage: {value}"
+    },
+    "link": {
+      "selection": "Interviews & offer",
+      "preboarding": "Pre-boarding",
+      "column": "Next steps"
     }
   },
   "errors": {

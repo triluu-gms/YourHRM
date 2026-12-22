@@ -279,6 +279,11 @@
       "subTitle": "Các vị trí bạn thuộc nhóm tuyển dụng hoặc hội đồng phỏng vấn",
       "history": "Lịch sử các vòng",
       "inStage": "Thời gian ở vòng trước: {value}"
+    },
+    "link": {
+      "selection": "Phỏng vấn & offer",
+      "preboarding": "Pre-boarding",
+      "column": "Xử lý tiếp"
     }
   },
   "errors": {

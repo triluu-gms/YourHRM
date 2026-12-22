@@ -105,13 +105,14 @@
     "subTitle": "Refer someone you know; you see the stage only, never the evaluation",
     "submit": "Refer a candidate",
     "submitted": "Referral sent",
-    "openingId": "Opening id",
+    "openingId": "Job opening",
     "fullName": "Full name of the referred person",
     "email": "E-mail",
     "phone": "Phone",
     "relationship": "Relationship",
     "contactRequired": "An e-mail or a phone is required",
-    "stage": "Stage"
+    "stage": "Stage",
+    "openingPlaceholder": "Pick an open job opening"
   },
   "stage": {
     "SUBMITTED": "Submitted",

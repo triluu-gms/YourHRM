@@ -9,6 +9,7 @@ import { RecruitmentPermissions as P } from '../../permissions';
 import { COST_CATEGORIES, type Cost, type CostCommand } from './api';
 import { useCostActions, useCosts } from './queries';
 import { CodeTag, NS, ReasonButton } from './components';
+import { OpeningPicker } from './OpeningPicker';
 
 interface CostForm extends Omit<CostCommand, 'incurredOn'> {
   incurredOn: dayjs.Dayjs;
@@ -102,7 +103,7 @@ export function CostsPage() {
             <DatePicker />
           </Form.Item>
           <Form.Item name="jobOpeningId" label={t('my.openingId')}>
-            <Input />
+            <OpeningPicker source="all" />
           </Form.Item>
           <Form.Item name="sourceChannel" label={t('costs.channel')}>
             <Input />

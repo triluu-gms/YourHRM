@@ -9,7 +9,7 @@ import vn.yourhrm.shared.common.error.ApiException;
 
 /**
  * The vacancy counters of a requisition ({@code filled_count + reserved_count <= vacancies}), for the offer and hire
- * slices (REC-INTEGRATE: Dev3 offers, Dev4 hand-off call these instead of writing {@code rec.requisition}):
+ * slices (Dev3 offers and Dev4's hand-off call these; nothing else writes {@code rec.requisition}'s counters):
  * <ul>
  *   <li>{@link #reserve}: an offer was accepted (BR-REC-047), refused when no vacancy is left;</li>
  *   <li>{@link #releaseReservation}: an accepted offer was reneged / withdrawn before the start;</li>
@@ -31,6 +31,16 @@ public class RequisitionVacancies {
     public RequisitionVacancies(RequisitionStore store, RequisitionService requisitions) {
         this.store = store;
         this.requisitions = requisitions;
+    }
+
+    /** The counters and status of a requisition. */
+    public record Counters(int vacancies, int filled, int reserved, String status) {
+    }
+
+    @RecTransactional(readOnly = true)
+    public Counters counters(UUID requisitionId) {
+        RequisitionRow r = row(requisitionId, false);
+        return new Counters(r.vacancies(), r.filledCount(), r.reservedCount(), r.status());
     }
 
     /** Free vacancies of the requisition now. */

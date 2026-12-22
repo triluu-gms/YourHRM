@@ -8,8 +8,6 @@ import java.util.UUID;
  * {@code rec.outbox_event} in the transaction of the change and published in-process. The record as a whole is the
  * JSON payload. Payloads never carry P3 values (D7, DESIGN §9.1): People pulls them by {@code hire_id} through
  * {@link HireHandoffs}.
- *
- * <p>REC-INTEGRATE: one module-wide event interface when the four phase-2 slices are merged.
  */
 public interface HireEvent {
 

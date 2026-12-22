@@ -182,6 +182,42 @@ public class CandidateMessageService {
             values.put("openingTitle", pick(en, app.get("title_en"), app.get("title_vi")));
             values.put("stageName", pick(en, app.get("name_en"), app.get("name_vi")));
         }
+        UUID id = deliver(t, candidateId, applicationId, loc, values, bulk);
+        return messages(candidateId).stream().filter(m -> m.id().equals(id)).findFirst().orElseThrow();
+    }
+
+    /**
+     * An automatic message of another flow (interview scheduled / rescheduled / cancelled / reminder, assessment
+     * assigned, offer sent) when the tenant has an active template for it: the template code is the event name in
+     * upper snake case ({@code rec.InterviewScheduled} → {@code INTERVIEW_SCHEDULED}). The calling flow authorised its
+     * action, so there is no manage-scope check. {@code refs} become placeholders next to {@code candidateName}
+     * (dates as ISO text). Empty when no template is configured or the candidate is not ACTIVE.
+     */
+    @RecTransactional
+    public Optional<UUID> sendAutomatic(UUID candidateId, String eventCode, Map<String, Object> refs) {
+        String code = templateCode(eventCode);
+        Optional<Template> t = templates().stream().filter(x -> x.code().equals(code) && x.active()).findFirst();
+        if (t.isEmpty()) {
+            return Optional.empty();
+        }
+        CandidateService.CandidateView c = candidates.get(candidateId);
+        if (!"ACTIVE".equals(c.status())) {
+            return Optional.empty();
+        }
+        Map<String, String> values = new HashMap<>();
+        refs.forEach((k, v) -> values.put(k, v == null ? "" : v.toString()));
+        values.put("candidateName", c.fullName());
+        return Optional.of(deliver(t.get(), candidateId, null, "vi-VN", values, false));
+    }
+
+    /** {@code rec.InterviewScheduled} → {@code INTERVIEW_SCHEDULED}. */
+    static String templateCode(String eventCode) {
+        String name = eventCode.startsWith("rec.") ? eventCode.substring(4) : eventCode;
+        return name.replaceAll("([a-z0-9])([A-Z])", "$1_$2").replace('.', '_').toUpperCase(java.util.Locale.ROOT);
+    }
+
+    private UUID deliver(Template t, UUID candidateId, UUID applicationId, String loc, Map<String, String> values,
+            boolean bulk) {
         String subject = render("en-US".equals(loc) ? t.subjectEn() : t.subjectVi(), values);
         String body = render("en-US".equals(loc) ? t.bodyEn() : t.bodyVi(), values);
         Optional<String> to = "EMAIL".equals(t.channel()) ? candidates.emailForDelivery(candidateId)
@@ -198,7 +234,7 @@ public class CandidateMessageService {
                 .param("a", applicationId).param("tpl", t.id()).param("code", t.code()).param("p", t.purpose())
                 .param("ch", t.channel()).param("loc", loc).param("st", d.status()).param("fail", d.failureCode())
                 .param("ref", d.gatewayRef()).param("bulk", bulk).param("u", PipelineTemplateService.user()).update();
-        return messages(candidateId).stream().filter(m -> m.id().equals(id)).findFirst().orElseThrow();
+        return id;
     }
 
     /** The application's candidate, for bulk sends by application. */

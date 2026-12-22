@@ -28,7 +28,7 @@ import {
   useRecMutation,
 } from './queries';
 import { ParseReviewDrawer } from './ParseReviewDrawer';
-import { MessageTemplateSelect, NS, StageTag, useCodeLabel } from './components';
+import { ApplicationLinks, MessageTemplateSelect, NS, StageTag, useCodeLabel } from './components';
 
 /** Send one templated message (BR-REC-030); the body is rendered and delivered by the server, only the log is kept. */
 export function SendMessageDrawer({
@@ -333,6 +333,7 @@ export function CandidateDetailPage({ candidateId }: { candidateId: UUID }) {
                     { title: t('field.stage'), dataIndex: 'stage', render: (s: ApplicationView['stage']) => <StageTag stage={s} /> },
                     { title: t('field.status'), dataIndex: 'status', render: (v: string) => label('appStatus', v) },
                     { title: t('field.appliedAt'), dataIndex: 'appliedAt', render: (v: string) => formatDateTime(v) },
+                    { title: t('link.column'), key: 'links', render: (_: unknown, a) => <ApplicationLinks application={a} /> },
                   ]}
                 />
               ),

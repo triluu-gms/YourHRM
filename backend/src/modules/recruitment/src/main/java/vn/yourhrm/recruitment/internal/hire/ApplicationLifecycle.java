@@ -6,15 +6,17 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 import vn.yourhrm.recruitment.internal.infra.RecDb;
+import vn.yourhrm.recruitment.internal.pipeline.ApplicationStages;
+import vn.yourhrm.recruitment.internal.requisition.RequisitionVacancies;
+import vn.yourhrm.recruitment.internal.requisition.RequisitionVacancies.Counters;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 
 /**
- * Reads and status changes of rows owned by the other phase-2 slices that the hiring slice needs: the application
- * (Dev2: status READY_TO_HIRE / HIRED / back to OFFERED, pre-boarding status, stage history), the accepted offer
- * (Dev3, read only) and the requisition counters (Dev1: filled / reserved).
- *
- * <p>REC-INTEGRATE: replace with the pipeline API of Dev2 (application status + stage history), the offer API of Dev3
- * and the requisition API of Dev1 when the slices are merged. Must be called inside a Recruitment transaction.
+ * What the hiring slice needs from the other parts of the module: reads of the application, candidate and accepted
+ * offer, the application's moves through the pipeline ({@link ApplicationStages}: stage, status and stage history)
+ * and the requisition's vacancy counters ({@link RequisitionVacancies}: FILLED publishes
+ * {@code rec.RequisitionStatusChanged}, so openings and postings come down). Repeated events are no-ops. Must be
+ * called inside a Recruitment transaction.
  */
 @Component
 public class ApplicationLifecycle {
@@ -37,9 +39,13 @@ public class ApplicationLifecycle {
     }
 
     private final RecDb db;
+    private final ApplicationStages stages;
+    private final RequisitionVacancies vacancies;
 
-    public ApplicationLifecycle(RecDb db) {
+    public ApplicationLifecycle(RecDb db, ApplicationStages stages, RequisitionVacancies vacancies) {
         this.db = db;
+        this.stages = stages;
+        this.vacancies = vacancies;
     }
 
     public Optional<ApplicationFacts> facts(UUID applicationId) {
@@ -93,52 +99,40 @@ public class ApplicationLifecycle {
     }
 
     /**
-     * Moves the application to {@code toStatus} and appends the stage-history row (BR-REC-031, no free text). HIRED
-     * sets {@code hired_at}; leaving HIRED clears it. No change when the status is already {@code toStatus}.
+     * Moves the application to {@code toStatus} through the pipeline: READY_TO_HIRE (pre-boarding ready), OFFERED
+     * (pre-boarding reopened), HIRED (People accepted) or WITHDRAWN (hire withdrawn / no-show). False when the
+     * application already has that status.
      */
     public boolean moveTo(UUID applicationId, String toStatus, String reasonCode) {
-        String from = db.jdbc().sql("select status from rec.application where tenant_id = :t and id = :id for update")
+        String from = db.jdbc().sql("select status from rec.application where tenant_id = :t and id = :id")
                 .param("t", tenant()).param("id", applicationId).query(String.class).optional().orElse(null);
         if (from == null || from.equals(toStatus)) {
             return false;
         }
-        db.jdbc().sql("""
-                        update rec.application
-                           set status = :s,
-                               hired_at = case when :s = 'HIRED' then now() else null end,
-                               withdrawal_reason_code = case when :s = 'WITHDRAWN' then cast(:r as text)
-                                                             else withdrawal_reason_code end,
-                               closed_at = case when :s in ('WITHDRAWN','CLOSED') then now() else closed_at end,
-                               updated_by = :u
-                         where tenant_id = :t and id = :id""")
-                .param("s", toStatus).param("r", reasonCode).param("u", user()).param("t", tenant())
-                .param("id", applicationId).update();
-        db.jdbc().sql("""
-                        insert into rec.stage_history (tenant_id, application_id, from_status, to_status, reason_code,
-                               changed_by, created_by)
-                        values (:t, :a, :f, :s, :r, :u, :u)""")
-                .param("t", tenant()).param("a", applicationId).param("f", from).param("s", toStatus)
-                .param("r", reasonCode).param("u", user()).update();
+        UUID actor = user();
+        switch (toStatus) {
+            case "READY_TO_HIRE" -> stages.markReadyToHire(applicationId, actor);
+            case "OFFERED" -> stages.reopen(applicationId, "PREBOARDING", reasonCode, actor);
+            case "HIRED" -> stages.markHired(applicationId, Instant.now(), actor);
+            case "WITHDRAWN" -> stages.withdrawHire(applicationId, reasonCode, actor);
+            default -> throw new IllegalArgumentException("The hiring slice does not move applications to " + toStatus);
+        }
         return true;
     }
 
     /** People accepted the hire: one more filled vacancy, one reservation less (BR-REC-047/050). */
     public void requisitionFilled(UUID requisitionId) {
-        db.jdbc().sql("""
-                        update rec.requisition
-                           set filled_count = filled_count + 1,
-                               reserved_count = greatest(reserved_count - 1, 0),
-                               status = case when filled_count + 1 >= vacancies and status = 'APPROVED' then 'FILLED'
-                                             else status end
-                         where tenant_id = :t and id = :id and filled_count < vacancies""")
-                .param("t", tenant()).param("id", requisitionId).update();
+        Counters c = vacancies.counters(requisitionId);
+        if (c.filled() < c.vacancies()) {
+            vacancies.fill(requisitionId);
+        }
     }
 
-    /** The reservation of an accepted offer is released (renege before People accepted the hire). */
+    /** The reservation of an accepted offer is released (withdrawn before People accepted the hire). */
     public void requisitionReservationReleased(UUID requisitionId) {
-        db.jdbc().sql("update rec.requisition set reserved_count = greatest(reserved_count - 1, 0) "
-                        + "where tenant_id = :t and id = :id")
-                .param("t", tenant()).param("id", requisitionId).update();
+        if (vacancies.counters(requisitionId).reserved() > 0) {
+            vacancies.releaseReservation(requisitionId);
+        }
     }
 
     /** Dev2's candidate row: what the hand-off needs (non-P3 plaintext + the P3 ciphertexts). */
@@ -165,12 +159,9 @@ public class ApplicationLifecycle {
 
     /** A hire accepted by People was cancelled (no-show) or withdrawn: the vacancy reopens (BR-REC-052). */
     public void requisitionReopened(UUID requisitionId) {
-        db.jdbc().sql("""
-                        update rec.requisition
-                           set filled_count = greatest(filled_count - 1, 0),
-                               status = case when status = 'FILLED' then 'APPROVED' else status end
-                         where tenant_id = :t and id = :id""")
-                .param("t", tenant()).param("id", requisitionId).update();
+        if (vacancies.counters(requisitionId).filled() > 0) {
+            vacancies.reopen(requisitionId);
+        }
     }
 
     private static UUID tenant() {

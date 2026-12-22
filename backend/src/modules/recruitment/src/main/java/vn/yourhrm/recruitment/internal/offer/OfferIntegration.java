@@ -2,50 +2,46 @@ package vn.yourhrm.recruitment.internal.offer;
 
 import java.util.UUID;
 import org.springframework.stereotype.Component;
-import vn.yourhrm.recruitment.internal.infra.RecDb;
 import vn.yourhrm.recruitment.internal.interview.SelectionContexts;
-import vn.yourhrm.shared.common.error.ApiException;
+import vn.yourhrm.recruitment.internal.pipeline.ApplicationStages;
+import vn.yourhrm.recruitment.internal.requisition.RequisitionVacancies;
 
 /**
- * REC-INTEGRATE: the only writes of the offer slice to tables another slice owns. Application status belongs to the
- * pipeline slice (Dev2) and the requisition counters to the requisition slice (Dev1). At integration these calls move
- * to their services (a pipeline stage move with its {@code stage_history} row; the requisition's counter method); the
- * offer flow keeps calling the same three operations.
+ * The offer flow's effects on the other parts of the module: the application moves to OFFERED in the OFFER stage
+ * ({@link ApplicationStages}, with its stage history) and the requisition's reservation (BR-REC-047) goes through
+ * {@link RequisitionVacancies}.
  */
 @Component
 class OfferIntegration {
 
-    private final RecDb db;
+    private final ApplicationStages stages;
+    private final RequisitionVacancies vacancies;
 
-    OfferIntegration(RecDb db) {
-        this.db = db;
+    OfferIntegration(ApplicationStages stages, RequisitionVacancies vacancies) {
+        this.stages = stages;
+        this.vacancies = vacancies;
     }
 
-    // REC-INTEGRATE (Dev2 pipeline): sending an offer moves the application to OFFERED (stage OFFER).
+    /** Sending an offer moves an ACTIVE application to OFFERED (stage OFFER); a later version changes nothing. */
     void markOffered(UUID applicationId) {
-        db.jdbc().sql("""
-                        update rec.application set status = 'OFFERED', updated_by = :u, version = version + 1
-                         where tenant_id = :t and id = :id and status = 'ACTIVE'""")
-                .param("u", SelectionContexts.currentUser()).param("t", SelectionContexts.tenant())
-                .param("id", applicationId).update();
-    }
-
-    // REC-INTEGRATE (Dev1 requisition): an accepted offer reserves a vacancy (BR-REC-047).
-    void reserveVacancy(UUID requisitionId) {
-        int n = db.jdbc().sql("""
-                        update rec.requisition set reserved_count = reserved_count + 1, version = version + 1
-                         where tenant_id = :t and id = :id and filled_count + reserved_count < vacancies""")
-                .param("t", SelectionContexts.tenant()).param("id", requisitionId).update();
-        if (n == 0) {
-            throw ApiException.conflict("no-free-vacancy", "The requisition has no free vacancy left to reserve");
+        if (status(applicationId).equals("ACTIVE")) {
+            stages.markOffered(applicationId, SelectionContexts.currentUser());
         }
     }
 
-    // REC-INTEGRATE (Dev1 requisition): a reneged offer releases its reservation and reopens the vacancy.
+    /** An accepted offer reserves a vacancy (BR-REC-047); 409 {@code no-vacancy-left} when none is free. */
+    void reserveVacancy(UUID requisitionId) {
+        vacancies.reserve(requisitionId);
+    }
+
+    /** A reneged offer releases its reservation and reopens the vacancy. */
     void releaseVacancy(UUID requisitionId) {
-        db.jdbc().sql("""
-                        update rec.requisition set reserved_count = reserved_count - 1, version = version + 1
-                         where tenant_id = :t and id = :id and reserved_count > 0""")
-                .param("t", SelectionContexts.tenant()).param("id", requisitionId).update();
+        if (vacancies.counters(requisitionId).reserved() > 0) {
+            vacancies.releaseReservation(requisitionId);
+        }
+    }
+
+    private String status(UUID applicationId) {
+        return stages.status(applicationId);
     }
 }

@@ -85,6 +85,13 @@ public class ApplicationStages {
         return write(c, target.id(), statusFor(stageType, c.status()), reasonCode, actor, false, Map.of());
     }
 
+    /** The application's current status. */
+    @RecTransactional(readOnly = true)
+    public String status(UUID applicationId) {
+        return db.jdbc().sql("select status from rec.application where id = :id").param("id", applicationId)
+                .query(String.class).optional().orElseThrow(() -> ApiException.notFound("Application", applicationId));
+    }
+
     /** OFFERED in the OFFER stage (Dev3: offer sent). */
     @RecTransactional
     public Moved markOffered(UUID applicationId, UUID actor) {
@@ -111,6 +118,28 @@ public class ApplicationStages {
         StageView hired = pipelines.stageOfType(c.openingId(), "HIRED");
         return write(c, hired.id(), "HIRED", null, actor, false,
                 Map.of("hired_at", hiredAt == null ? Instant.now() : hiredAt));
+    }
+
+    /**
+     * WITHDRAWN at the hire hand-off (Dev4): HR withdrew the hire before the start, or People cancelled it (no-show).
+     * Allowed from any open status and from HIRED (the hire is undone, {@code hired_at} cleared). The reason comes
+     * from the hand-off ({@code NO_SHOW} or HR's withdrawal reason) and is recorded as given. Empty when the
+     * application is already WITHDRAWN (a repeated event).
+     */
+    @RecTransactional
+    public java.util.Optional<Moved> withdrawHire(UUID applicationId, String reasonCode, UUID actor) {
+        Current c = lock(applicationId);
+        if ("WITHDRAWN".equals(c.status())) {
+            return java.util.Optional.empty();
+        }
+        if (TERMINAL.contains(c.status()) && !"HIRED".equals(c.status())) {
+            throw ApiException.conflict("application-closed", "The application is " + c.status());
+        }
+        StageView withdrawn = pipelines.stageOfType(c.openingId(), "WITHDRAWN");
+        Map<String, Object> extra = new java.util.HashMap<>();
+        extra.put("withdrawal_reason_code", reasonCode);
+        extra.put("hired_at", null);
+        return java.util.Optional.of(write(c, withdrawn.id(), "WITHDRAWN", reasonCode, actor, false, extra));
     }
 
     /** REJECTED with a configured reason, decided by a human (BR-REC-026/029). */

@@ -185,7 +185,7 @@ public class CandidatePrivacyService {
         cleared.add(count("""
                 update rec.candidate_file set parsed_enc = null where tenant_id = :t and candidate_id = :c""",
                 candidateId, "rec.candidate_file.parsed_enc"));
-        // REC-INTEGRATE: interviews and scorecards belong to Dev3's slice
+        // scorecard free text of the candidate's interviews (ratings stay for the funnel statistics)
         cleared.add(count("""
                 update rec.scorecard s set comment = null from rec.interview v, rec.application a
                  where v.tenant_id = s.tenant_id and v.id = s.interview_id and a.tenant_id = v.tenant_id
