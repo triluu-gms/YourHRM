@@ -296,7 +296,7 @@ public class DelegationService {
                           from core.approval_delegation d
                           join core.user_account a on a.tenant_id = d.tenant_id and a.id = d.delegator_user_id
                           join core.user_account b on b.tenant_id = d.tenant_id and b.id = d.delegate_user_id
-                         where d.tenant_id = :t and (cast(:s as text) is null or d.status = :s) and """ + where + """
+                         where d.tenant_id = :t and (cast(:s as text) is null or d.status = :s) and """ + " " + where + """
 
                          order by d.valid_from desc, d.created_at desc limit 500""")
                 .param("t", TenantContext.current().tenantId()).param("u", user).param("s", status).param("id", id)

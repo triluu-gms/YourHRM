@@ -69,7 +69,7 @@ class WorkflowDefinitionController {
             Conditions conditions,
             @NotEmpty @Size(max = 30) List<@NotNull StepTemplate> steps,
             String onResolverFailure,
-            boolean reresolveOnOrgChange) {
+            Boolean reresolveOnOrgChange) {
     }
 
     record PublishDraftRequest(@NotNull LocalDate validFrom) {
@@ -88,7 +88,7 @@ class WorkflowDefinitionController {
     public DefinitionView saveDraft(@Valid @RequestBody DraftRequest req) {
         return definitions.saveDraft(new DefinitionContent(req.processTypeCode(), req.code(), req.nameVi(),
                 req.nameEn(), req.matchPriority(), req.conditions(), req.steps(), req.onResolverFailure(),
-                req.reresolveOnOrgChange()));
+                Boolean.TRUE.equals(req.reresolveOnOrgChange())));
     }
 
     @PostMapping("/workflow-definitions/{definitionId}/versions/{versionId}/publish")
