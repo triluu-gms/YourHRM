@@ -337,6 +337,54 @@ public class DocumentService implements Documents, DocumentScanResults {
         return link(d, versionNo == null ? d.currentVersionNo() : versionNo);
     }
 
+    /** BR-CORE-103: the current version of a document sent for e-signature. */
+    record SigningSource(UUID documentId, String title, int versionNo, String fileName, String contentType,
+            byte[] content, String ownerModule, UUID legalEntityId) {
+    }
+
+    /** BR-CORE-103: the current clean version of an ACTIVE document the caller may manage. */
+    SigningSource forSigning(UUID documentId) {
+        Row d = row(documentId, true);
+        requireAccess(type(d.typeCode()).managePermission(), d);
+        if (!"ACTIVE".equals(d.status())) {
+            throw ApiException.conflict("document-closed", "The document is " + d.status());
+        }
+        record V(String key, String fileName, String media, String scan) {
+        }
+        V v = jdbc.sql("""
+                select object_key, file_name, content_type, scan_status from core.document_version
+                 where tenant_id = :t and document_id = :d and version_no = :no""")
+                .param("t", TenantContext.current().tenantId()).param("d", documentId).param("no", d.currentVersionNo())
+                .query((rs, n) -> new V(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)))
+                .optional().orElseThrow(() -> ApiException.conflict("document-not-ready", "The document has no file"));
+        if (!"CLEAN".equals(v.scan()) && !"SKIPPED".equals(v.scan())) {
+            throw ApiException.conflict("document-not-ready", "The file's antivirus scan is " + v.scan());
+        }
+        return new SigningSource(documentId, d.title(), d.currentVersionNo(), v.fileName(), v.media(),
+                storage().get(TenantContext.current().tenantId(), v.key()), d.ownerModule(), d.legalEntityId());
+    }
+
+    /** BR-CORE-103: the caller may see the document (view permission of its type on the owner record). */
+    void requireView(UUID documentId) {
+        Row d = row(documentId, false);
+        requireAccess(type(d.typeCode()).viewPermission(), d);
+    }
+
+    /** BR-CORE-103: the provider's signed file becomes the document's next (current) version, source SIGNED. */
+    int storeSigned(UUID documentId, String fileName, String mediaType, byte[] content) {
+        Row d = row(documentId, true);
+        if ("PURGED".equals(d.status())) {
+            throw ApiException.conflict("document-closed", "The document is " + d.status());
+        }
+        int next = jdbc.sql("select coalesce(max(version_no), 0) + 1 from core.document_version where tenant_id = :t and document_id = :d")
+                .param("t", TenantContext.current().tenantId()).param("d", documentId).query(Integer.class).single();
+        storeVersion(type(d.typeCode()), TenantContext.current().tenantId(), documentId, next, fileName, mediaType,
+                content, "SIGNED", null, false);
+        jdbc.sql("update core.document set current_version_no = :no, updated_at = now() where tenant_id = :t and id = :d")
+                .param("no", next).param("t", TenantContext.current().tenantId()).param("d", documentId).update();
+        return next;
+    }
+
     /** The documents of an owner record without the access check, for Core engines that authorised the caller. */
     @Transactional(readOnly = true)
     public List<DocumentView> listTrusted(String ownerEntityType, UUID ownerEntityId) {
