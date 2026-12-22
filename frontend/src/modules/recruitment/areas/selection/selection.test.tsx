@@ -1,0 +1,193 @@
+import { describe, expect, it } from 'vitest';
+import { API, HttpResponse, mswHttp as http, problem, server } from '@/test/server';
+import { renderPage, screen, userEvent, waitFor } from '@/test/render';
+import { meFixture } from '@/test/fixtures';
+import { RecruitmentPermissions as P } from '../../permissions';
+import type { InterviewView, OfferAnalytics, OfferView, ScorecardList } from './api';
+import { MyInterviewPage } from './MyInterviewsPage';
+import { OfferDetailPage } from './OfferPages';
+import { SelectionReportsPage } from './SelectionReportsPage';
+
+const I1 = '018f0000-0000-7000-8000-0000000000c1';
+const O1 = '018f0000-0000-7000-8000-0000000000d1';
+const APP = '018f0000-0000-7000-8000-0000000000a9';
+
+/** The signed-in user with only the given recruitment permissions (tenant-wide). */
+function meWithRec(...codes: string[]) {
+  const me = {
+    ...meFixture,
+    permissions: codes.map((code) => ({
+      code,
+      scopes: [{ scopeType: 'TENANT' as const, scopeIds: [], includeSubtree: true, fieldMaskLevel: 'NONE' }],
+    })),
+  };
+  server.use(http.get(`${API}/core/me`, () => HttpResponse.json(me)));
+}
+
+const interview: InterviewView = {
+  id: I1,
+  applicationId: APP,
+  candidateId: 'c1',
+  candidateName: 'Trần Thị Ứng Viên',
+  openingTitle: 'Kỹ sư phần mềm',
+  roundNo: 1,
+  interviewType: 'ONSITE',
+  scheduledStartAt: '2026-12-01T03:00:00Z',
+  scheduledEndAt: '2026-12-01T04:00:00Z',
+  tzName: 'Asia/Ho_Chi_Minh',
+  locationText: 'Phòng 1',
+  meetingUrl: null,
+  scorecardTemplateCode: null,
+  scorecardDueAt: '2026-12-02T04:00:00Z',
+  rescheduledFromId: null,
+  status: 'SCHEDULED',
+  cancelReasonCode: null,
+  completedAt: null,
+  proposedSlots: [],
+  panel: [
+    {
+      id: 'p1',
+      userAccountId: meFixture.user.id,
+      employmentId: 'e1',
+      displayName: 'Tôi',
+      panelRole: 'INTERVIEWER',
+      responseStatus: 'ACCEPTED',
+      scorecardStatus: null,
+    },
+    { id: 'p2', userAccountId: 'u2', employmentId: 'e2', displayName: 'Bình', panelRole: 'LEAD', responseStatus: 'ACCEPTED', scorecardStatus: 'SUBMITTED' },
+  ],
+};
+
+const blindList: ScorecardList = { scorecards: [], hiddenCount: 1, pending: ['Tôi'], blind: true };
+
+const offer: OfferView = {
+  id: O1,
+  applicationId: APP,
+  offerVersion: 1,
+  previousOfferId: null,
+  status: 'DRAFT',
+  legalEntityId: 'le',
+  orgUnitId: 'ou',
+  gradeId: null,
+  jobLevelCode: 'COLLEGE_OR_ABOVE',
+  workLocationId: null,
+  employmentType: 'FULL_TIME',
+  fte: 1,
+  startDate: '2027-01-15',
+  contractTypeCode: 'INDEFINITE',
+  contractTermMonths: null,
+  probationDays: 90,
+  probationPct: 80,
+  salaryBasis: 'GROSS',
+  amountsVisible: false,
+  baseSalaryAmount: null,
+  agreedNetAmount: null,
+  currencyCode: 'VND',
+  allowances: [],
+  benefits: [],
+  compaRatio: null,
+  outOfBand: false,
+  outOfBandJustification: null,
+  grossEstimate: null,
+  netEstimate: null,
+  employeeInsuranceEstimate: null,
+  pitEstimate: null,
+  employerCostEstimate: null,
+  simLegalPackId: null,
+  simOverrideVersion: null,
+  simEffectiveDate: null,
+  simEngineVersion: null,
+  simulatedAt: null,
+  workPermitRequired: false,
+  minorAtStart: false,
+  expiresOn: null,
+  workflowInstanceId: null,
+  approvedBy: null,
+  approvedAt: null,
+  offerLetterDocumentId: null,
+  sentAt: null,
+  respondedAt: null,
+  declineReasonCode: null,
+  responseComment: null,
+  findings: [],
+};
+
+describe('selection area', () => {
+  it('submits my scorecard and keeps the others blind until then', async () => {
+    meWithRec(P.SCORECARD_SUBMIT);
+    let submitted: unknown = null;
+    server.use(
+      http.get(`${API}/recruitment/my/interviews/${I1}`, () => HttpResponse.json(interview)),
+      http.get(`${API}/recruitment/my/interviews/${I1}/scorecards`, () => HttpResponse.json(blindList)),
+      http.post(`${API}/recruitment/my/interviews/${I1}/scorecard/submit`, async ({ request }) => {
+        submitted = await request.json();
+        return HttpResponse.json({ id: 's1', status: 'SUBMITTED' });
+      }),
+    );
+    renderPage(<MyInterviewPage interviewId={I1} />);
+    expect(await screen.findByText(/Trần Thị Ứng Viên/)).toBeInTheDocument();
+    expect(screen.getByText(/1 phiếu đang ẩn/)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Tiêu chí'), 'Java');
+    await userEvent.type(screen.getByLabelText('Điểm (1–5)'), '4');
+    await userEvent.click(screen.getByRole('button', { name: 'Nộp phiếu' }));
+    await userEvent.click(await screen.findByRole('button', { name: /OK|Đồng ý|Có/ }));
+    await waitFor(() => expect(submitted).not.toBeNull());
+    expect(submitted).toMatchObject({ ratings: [{ criterion: 'Java', rating: 4 }] });
+  });
+
+  it('hides offer amounts without the compensation permission and lists the blocking findings of submit', async () => {
+    meWithRec(P.OFFER_VIEW, P.OFFER_MANAGE);
+    server.use(
+      http.get(`${API}/recruitment/offers/${O1}`, () => HttpResponse.json(offer)),
+      http.post(`${API}/recruitment/offers/${O1}/submit`, () =>
+        problem(422, 'offer-checks-failed', 'The offer does not pass its checks', {
+          findings: [{ code: 'probation-too-long', severity: 'BLOCK', message: 'Probation of 90 days exceeds 60' }],
+        }),
+      ),
+    );
+    renderPage(<OfferDetailPage offerId={O1} />);
+    expect(await screen.findByText('Bạn không có quyền xem số tiền của offer')).toBeInTheDocument();
+    expect(screen.getAllByText('Không có quyền xem').length).toBeGreaterThan(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Gửi duyệt' }));
+    expect(await screen.findByTestId('finding-probation-too-long')).toHaveTextContent('Probation of 90 days exceeds 60');
+  });
+
+  it('shows the offer analytics and interviewer activity', async () => {
+    meWithRec(P.SELECTION_REPORT_VIEW);
+    const analytics: OfferAnalytics = {
+      from: '2026-09-01',
+      to: '2026-11-30',
+      sent: 4,
+      byStatus: { ACCEPTED: 2, DECLINED: 1, EXPIRED: 1 },
+      acceptanceRate: 0.5,
+      declineReasons: { SALARY: 1 },
+      compaRatio: { '<0.8': 0, '1-1.1': 2 },
+      outOfBand: 1,
+      outOfBandShare: 0.25,
+      gross: 3,
+      net: 1,
+      netShare: 0.25,
+    };
+    server.use(
+      http.get(`${API}/recruitment/reports/offer-analytics`, () => HttpResponse.json(analytics)),
+      http.get(`${API}/recruitment/reports/interviewer-activity`, () =>
+        HttpResponse.json({
+          from: '2026-09-01',
+          to: '2026-11-30',
+          interviews: 2,
+          scorecardsExpected: 3,
+          onTime: 1,
+          slaCompliance: 0.3333,
+          interviewers: [
+            { userAccountId: 'u1', name: 'Nhân viên bob', interviews: 2, submitted: 1, onTime: 0, late: 1, missing: 1, slaCompliance: 0 },
+          ],
+        }),
+      ),
+    );
+    renderPage(<SelectionReportsPage />);
+    expect(await screen.findByText('Nhân viên bob')).toBeInTheDocument();
+    expect(screen.getByText('SALARY')).toBeInTheDocument();
+    expect(screen.getAllByText('50 %').length).toBeGreaterThan(0);
+    expect(screen.getByText('33,3 %')).toBeInTheDocument();
+  });
+});

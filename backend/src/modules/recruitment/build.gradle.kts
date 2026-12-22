@@ -10,6 +10,7 @@ dependencies {
     // consumer of People's and Payroll's published APIs only (employee directory, person match, band, gross<->net)
     implementation(project(":modules:people"))
     implementation(project(":modules:payroll"))
+    implementation(project(":modules:time-attendance"))   // published holiday calendar (C27/C28)
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")

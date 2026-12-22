@@ -101,7 +101,29 @@ class RecruitmentPermissionCatalogue implements PermissionCatalogue {
 
     /** Dev3: interviews, scorecards, assessments, offers. */
     private static List<PermissionDefinition> selection() {
-        return List.of();
+        return List.of(
+                PermissionDefinition.of(RecruitmentPermissions.INTERVIEW_VIEW, PermissionAction.VIEW,
+                        "Xem lịch phỏng vấn", "View interviews"),
+                PermissionDefinition.of(RecruitmentPermissions.INTERVIEW_MANAGE, PermissionAction.UPDATE,
+                        "Lên lịch và quản lý phỏng vấn", "Schedule and manage interviews"),
+                PermissionDefinition.of(RecruitmentPermissions.SCORECARD_SUBMIT, PermissionAction.CREATE,
+                        "Chấm phiếu đánh giá phỏng vấn của mình", "Submit own interview scorecards"),
+                PermissionDefinition.of(RecruitmentPermissions.SCORECARD_VIEW, PermissionAction.VIEW,
+                        "Xem tất cả phiếu đánh giá phỏng vấn", "View all interview scorecards"),
+                PermissionDefinition.of(RecruitmentPermissions.ASSESSMENT_VIEW, PermissionAction.VIEW,
+                        "Xem bài đánh giá năng lực", "View assessments"),
+                PermissionDefinition.of(RecruitmentPermissions.ASSESSMENT_MANAGE, PermissionAction.UPDATE,
+                        "Giao và ghi kết quả bài đánh giá", "Assign assessments and record results"),
+                PermissionDefinition.of(RecruitmentPermissions.OFFER_VIEW, PermissionAction.VIEW,
+                        "Xem thư mời nhận việc", "View offers"),
+                PermissionDefinition.of(RecruitmentPermissions.OFFER_MANAGE, PermissionAction.UPDATE,
+                        "Lập và gửi thư mời nhận việc", "Draft and send offers"),
+                PermissionDefinition.of(RecruitmentPermissions.OFFER_COMPENSATION_VIEW, PermissionAction.VIEW_SENSITIVE,
+                        "Xem mức lương trong thư mời nhận việc", "View offer compensation").asSensitive(),
+                PermissionDefinition.of(RecruitmentPermissions.OFFER_RESPOND, PermissionAction.UPDATE,
+                        "Ghi nhận phản hồi của ứng viên với thư mời", "Record candidate responses to offers"),
+                PermissionDefinition.of(RecruitmentPermissions.SELECTION_REPORT_VIEW, PermissionAction.VIEW,
+                        "Xem báo cáo thư mời và hoạt động phỏng vấn", "View offer and interviewer reports"));
     }
 
     /** Dev4: pre-boarding, hire hand-off, referrals, cost, privacy, reports. */
