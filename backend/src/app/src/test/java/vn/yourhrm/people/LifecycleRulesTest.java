@@ -1,0 +1,86 @@
+package vn.yourhrm.people;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import vn.yourhrm.people.internal.domain.checklist.ChecklistRules;
+import vn.yourhrm.people.internal.domain.checklist.ChecklistRules.Candidate;
+import vn.yourhrm.people.internal.domain.checklist.ChecklistRules.TaskState;
+import vn.yourhrm.people.internal.domain.checklist.TaskDefinition;
+import vn.yourhrm.people.internal.domain.offboarding.ObligationRules;
+
+/** Pure rules of checklists (BR-PPL-060/063) and post-separation obligations (BR-PPL-076). */
+class LifecycleRulesTest {
+
+    @Test
+    void taskDefinitionsAreNormalisedAndValidated() {
+        var ok = TaskDefinition.parse(List.of(Map.of("title", " Thu hồi laptop ", "ownerRole", "it",
+                "dueOffsetDays", -2, "category", "clearance")));
+        assertThat(ok.valid()).isTrue();
+        TaskDefinition t = ok.tasks().getFirst();
+        assertThat(t.title()).isEqualTo("Thu hồi laptop");
+        assertThat(t.ownerRole()).isEqualTo("IT");
+        assertThat(t.mandatory()).isTrue();
+        assertThat(t.clearance()).isTrue();
+
+        var bad = TaskDefinition.parse(List.of(Map.of("title", "", "ownerRole", "bad role", "dueOffsetDays", 400,
+                "category", "X")));
+        assertThat(bad.valid()).isFalse();
+        assertThat(bad.problems()).extracting(TaskDefinition.Problem::field)
+                .containsExactly("title", "ownerRole", "dueOffsetDays", "category");
+        assertThat(TaskDefinition.parse(List.of()).valid()).isFalse();
+    }
+
+    @Test
+    void theMostSpecificTemplateWins() {
+        UUID le = UUID.randomUUID();
+        Candidate generic = new Candidate(UUID.randomUUID(), null, null);
+        Candidate forLe = new Candidate(UUID.randomUUID(), le, null);
+        Candidate forCategory = new Candidate(UUID.randomUUID(), null, "STAFF");
+        Candidate both = new Candidate(UUID.randomUUID(), le, "STAFF");
+        Candidate otherLe = new Candidate(UUID.randomUUID(), UUID.randomUUID(), "STAFF");
+        List<Candidate> all = List.of(generic, forLe, forCategory, both, otherLe);
+        assertThat(ChecklistRules.pick(all, le, "STAFF")).contains(both);
+        assertThat(ChecklistRules.pick(all, le, "MANAGER")).contains(forLe);
+        assertThat(ChecklistRules.pick(all, UUID.randomUUID(), "STAFF")).contains(forCategory);
+        assertThat(ChecklistRules.pick(List.of(otherLe), le, "STAFF")).isEmpty();
+    }
+
+    @Test
+    void aChecklistIsCompleteWhenNoMandatoryTaskIsOpen() {
+        LocalDate today = LocalDate.of(2026, 3, 10);
+        List<TaskState> tasks = List.of(new TaskState("DONE", true, today, "CLEARANCE"),
+                new TaskState("OPEN", false, today.minusDays(1), null),
+                new TaskState("WAIVED", true, null, "CLEARANCE"));
+        assertThat(ChecklistRules.complete(tasks)).isTrue();
+        assertThat(ChecklistRules.complete(List.of(new TaskState("OPEN", true, null, null)))).isFalse();
+        assertThat(ChecklistRules.complete(List.of(new TaskState("CANCELLED", true, null, null)))).isFalse();
+        var p = ChecklistRules.progress(tasks, today);
+        assertThat(p.total()).isEqualTo(3);
+        assertThat(p.done()).isEqualTo(2);
+        assertThat(p.overdue()).isEqualTo(1);
+        assertThat(p.clearanceTotal()).isEqualTo(2);
+        assertThat(p.clearanceOpen()).isZero();
+        assertThat(p.percent()).isEqualTo(67);
+        assertThat(ChecklistRules.due(today, -3)).isEqualTo(LocalDate.of(2026, 3, 7));
+    }
+
+    @Test
+    void obligationDueDatesFollowTheLegalParameter() {
+        var rules = ObligationRules.parse(Map.of("si_book_return", Map.of("days", 14, "basis", "WORKING"),
+                "WORK_CONFIRMATION", Map.of("days", "7"), "BROKEN", "x"));
+        assertThat(rules).containsOnlyKeys("SI_BOOK_RETURN", "WORK_CONFIRMATION");
+        LocalDate monday = LocalDate.of(2026, 2, 2);
+        assertThat(ObligationRules.due(monday, rules.get("WORK_CONFIRMATION"), (d, n) -> null))
+                .isEqualTo(LocalDate.of(2026, 2, 9));
+        assertThat(ObligationRules.due(monday, rules.get("SI_BOOK_RETURN"), (d, n) -> d.plusDays(100)))
+                .isEqualTo(monday.plusDays(100));
+        assertThat(ObligationRules.due(monday, null, (d, n) -> d)).isNull();
+        assertThat(ObligationRules.anchorOf(ObligationRules.PIT_WITHHOLDING_CERT)).isEqualTo("REQUEST");
+        assertThat(ObligationRules.anchorOf(ObligationRules.SI_BOOK_RETURN)).isEqualTo("TERMINATION");
+    }
+}

@@ -34,6 +34,26 @@ export const PeoplePermissions = {
   DSR_EXECUTE: 'hr.dsr.execute',
   ESS_VIEW: 'hr.ess.view',
   ESS_REQUEST: 'hr.ess.request',
+  // Dev3 ppl-p2
+  CHECKLIST_TEMPLATE_VIEW: 'hr.checklist_template.view',
+  CHECKLIST_TEMPLATE_UPDATE: 'hr.checklist_template.update',
+  CHECKLIST_VIEW: 'hr.checklist.view',
+  CHECKLIST_UPDATE: 'hr.checklist.update',
+  CHECKLIST_TASK_UPDATE: 'hr.checklist_task.update',
+  PREBOARDING_VIEW: 'hr.preboarding.view',
+  PREBOARDING_MANAGE: 'hr.preboarding.manage',
+  OFFBOARDING_VIEW: 'hr.offboarding.view',
+  OFFBOARDING_UPDATE: 'hr.offboarding.update',
+  EXIT_INTERVIEW_VIEW: 'hr.exit_interview.view',
+  POST_SEPARATION_VIEW: 'hr.post_separation.view',
+  POST_SEPARATION_UPDATE: 'hr.post_separation.update',
+  DISCIPLINE_VIEW: 'hr.discipline.view',
+  DISCIPLINE_UPDATE: 'hr.discipline.update',
+  LIABILITY_VIEW: 'hr.liability.view',
+  LIABILITY_UPDATE: 'hr.liability.update',
+  REWARD_VIEW: 'hr.reward.view',
+  REWARD_UPDATE: 'hr.reward.update',
+  // end Dev3 ppl-p2
 } as const;
 
 export type PeoplePermission = (typeof PeoplePermissions)[keyof typeof PeoplePermissions];

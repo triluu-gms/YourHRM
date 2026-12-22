@@ -68,6 +68,40 @@ class PeoplePermissionCatalogue implements PermissionCatalogue {
                 of(PeoplePermissions.DSR_EXECUTE, EXECUTE, "Xử lý yêu cầu chủ thể dữ liệu",
                         "Process data subject requests").asPrivileged(),
                 of(PeoplePermissions.ESS_VIEW, VIEW, "Xem hồ sơ của tôi", "View my HR data"),
-                of(PeoplePermissions.ESS_REQUEST, CREATE, "Gửi yêu cầu nhân sự", "Submit my HR requests"));
+                of(PeoplePermissions.ESS_REQUEST, CREATE, "Gửi yêu cầu nhân sự", "Submit my HR requests"),
+                // Dev3 ppl-p2
+                of(PeoplePermissions.CHECKLIST_TEMPLATE_VIEW, VIEW, "Xem mẫu checklist", "View checklist templates"),
+                of(PeoplePermissions.CHECKLIST_TEMPLATE_UPDATE, UPDATE, "Cấu hình mẫu checklist",
+                        "Configure checklist templates"),
+                of(PeoplePermissions.CHECKLIST_VIEW, VIEW, "Xem checklist tiếp nhận / nghỉ việc",
+                        "View on/offboarding checklists"),
+                of(PeoplePermissions.CHECKLIST_UPDATE, UPDATE, "Quản lý checklist tiếp nhận / nghỉ việc",
+                        "Manage on/offboarding checklists"),
+                of(PeoplePermissions.CHECKLIST_TASK_UPDATE, UPDATE, "Hoàn thành đầu việc checklist được giao",
+                        "Complete assigned checklist tasks"),
+                of(PeoplePermissions.PREBOARDING_VIEW, VIEW, "Xem thông tin trước khi nhận việc",
+                        "View pre-hire submissions"),
+                of(PeoplePermissions.PREBOARDING_MANAGE, UPDATE, "Mời và xác minh thông tin trước khi nhận việc",
+                        "Invite new hires and verify pre-hire submissions"),
+                of(PeoplePermissions.OFFBOARDING_VIEW, VIEW, "Xem bàn giao nghỉ việc", "View offboarding hand-over"),
+                of(PeoplePermissions.OFFBOARDING_UPDATE, UPDATE, "Quản lý bàn giao nghỉ việc",
+                        "Manage offboarding hand-over"),
+                of(PeoplePermissions.EXIT_INTERVIEW_VIEW, VIEW, "Xem kết quả phỏng vấn nghỉ việc",
+                        "View exit interview answers").asSensitive(),
+                of(PeoplePermissions.POST_SEPARATION_VIEW, VIEW, "Xem nghĩa vụ sau nghỉ việc",
+                        "View post-separation obligations"),
+                of(PeoplePermissions.POST_SEPARATION_UPDATE, UPDATE, "Cập nhật nghĩa vụ sau nghỉ việc",
+                        "Update post-separation obligations"),
+                of(PeoplePermissions.DISCIPLINE_VIEW, VIEW, "Xem hồ sơ kỷ luật", "View discipline cases")
+                        .asSensitive(),
+                of(PeoplePermissions.DISCIPLINE_UPDATE, UPDATE, "Xử lý kỷ luật", "Handle discipline cases")
+                        .asSensitive(),
+                of(PeoplePermissions.LIABILITY_VIEW, VIEW, "Xem bồi thường trách nhiệm vật chất",
+                        "View material liability").asSensitive(),
+                of(PeoplePermissions.LIABILITY_UPDATE, UPDATE, "Xử lý bồi thường trách nhiệm vật chất",
+                        "Handle material liability").asSensitive(),
+                of(PeoplePermissions.REWARD_VIEW, VIEW, "Xem khen thưởng", "View rewards"),
+                of(PeoplePermissions.REWARD_UPDATE, UPDATE, "Đề xuất khen thưởng", "Propose rewards"));
+                // end Dev3 ppl-p2
     }
 }

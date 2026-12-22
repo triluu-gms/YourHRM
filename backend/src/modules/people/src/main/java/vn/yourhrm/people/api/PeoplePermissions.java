@@ -83,4 +83,49 @@ public final class PeoplePermissions {
      */
     public static final String ESS_VIEW = "hr.ess.view";
     public static final String ESS_REQUEST = "hr.ess.request";
+
+    // Dev3 ppl-p2 ---------------------------------------------------------------------------------------------------
+
+    /** Checklist templates per event, legal entity and employee category (BR-PPL-060). */
+    public static final String CHECKLIST_TEMPLATE_VIEW = "hr.checklist_template.view";
+    public static final String CHECKLIST_TEMPLATE_UPDATE = "hr.checklist_template.update";
+
+    /** On/offboarding and transfer checklists of employees, dashboard (BR-PPL-060/063); scope = the employees. */
+    public static final String CHECKLIST_VIEW = "hr.checklist.view";
+    public static final String CHECKLIST_UPDATE = "hr.checklist.update";
+
+    /**
+     * Completing the checklist tasks assigned to me, my role (IT, Finance, Admin ...) or, as line manager, to the
+     * manager of the employee (BR-PPL-060/062). Employees complete their own tasks with {@link #ESS_REQUEST}.
+     */
+    public static final String CHECKLIST_TASK_UPDATE = "hr.checklist_task.update";
+
+    /** Pre-hire portal invitations and verification of what the new hire submitted (BR-PPL-061). */
+    public static final String PREBOARDING_VIEW = "hr.preboarding.view";
+    public static final String PREBOARDING_MANAGE = "hr.preboarding.manage";
+
+    /** Offboarding hand-over: assets, hand-over minutes, department clearances (BR-PPL-062). */
+    public static final String OFFBOARDING_VIEW = "hr.offboarding.view";
+    public static final String OFFBOARDING_UPDATE = "hr.offboarding.update";
+
+    /** Answers of exit interviews (BR-PPL-062); sensitive, audited. */
+    public static final String EXIT_INTERVIEW_VIEW = "hr.exit_interview.view";
+
+    /** Post-separation obligations, rehire eligibility (BR-PPL-076). */
+    public static final String POST_SEPARATION_VIEW = "hr.post_separation.view";
+    public static final String POST_SEPARATION_UPDATE = "hr.post_separation.update";
+
+    /** Discipline cases, work suspensions and expungement (BR-PPL-080..084); sensitive, every view audited. */
+    public static final String DISCIPLINE_VIEW = "hr.discipline.view";
+    public static final String DISCIPLINE_UPDATE = "hr.discipline.update";
+
+    /** Material liability (bồi thường thiệt hại) and its instalment plan (BR-PPL-083); amounts are P2. */
+    public static final String LIABILITY_VIEW = "hr.liability.view";
+    public static final String LIABILITY_UPDATE = "hr.liability.update";
+
+    /** Rewards (khen thưởng) and their hand-off to Payroll (BR-PPL-085); amounts are P2. */
+    public static final String REWARD_VIEW = "hr.reward.view";
+    public static final String REWARD_UPDATE = "hr.reward.update";
+
+    // end Dev3 ppl-p2 -----------------------------------------------------------------------------------------------
 }

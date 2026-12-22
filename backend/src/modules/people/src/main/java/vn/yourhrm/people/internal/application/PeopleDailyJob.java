@@ -15,6 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.people.api.AssignmentJobs;
 import vn.yourhrm.people.api.ContractJobs;
 import vn.yourhrm.people.api.EmploymentJobs;
+import vn.yourhrm.people.api.LifecycleJobs;
 import vn.yourhrm.people.api.PersonJobs;
 import vn.yourhrm.people.api.ReportJobs;
 import vn.yourhrm.people.api.SeparationJobs;
@@ -55,10 +56,11 @@ public class PeopleDailyJob {
     private final PersonJobs persons;
     private final ReportJobs reports;
     private final ObjectProvider<TenantStates> tenantStates;
+    private final ObjectProvider<LifecycleJobs> lifecycle; // Dev3 ppl-p2
 
     PeopleDailyJob(HrDb db, @Qualifier(HrDb.TX) PlatformTransactionManager hrTm, EmploymentJobs employments,
             AssignmentJobs assignments, ContractJobs contracts, SeparationJobs separations, PersonJobs persons,
-            ReportJobs reports, ObjectProvider<TenantStates> tenantStates) {
+            ReportJobs reports, ObjectProvider<TenantStates> tenantStates, ObjectProvider<LifecycleJobs> lifecycle) {
         this.db = db;
         this.tx = new TransactionTemplate(hrTm);
         this.tx.setReadOnly(true);
@@ -69,6 +71,7 @@ public class PeopleDailyJob {
         this.persons = persons;
         this.reports = reports;
         this.tenantStates = tenantStates;
+        this.lifecycle = lifecycle;
     }
 
     /** The daily run of every tenant whose jobs may run. */
@@ -99,6 +102,11 @@ public class PeopleDailyJob {
         steps.add(step("identityDocuments", () -> persons.identityDocumentExpiryAlerts(today)));
         steps.add(step("workPermits", () -> persons.workPermitExpiryAlerts(today)));
         steps.add(step("statutoryReports", () -> reports.runDaily(today)));
+        // Dev3 ppl-p2: checklist / post-separation reminders, pre-hire expiry, suspensions, discipline expungement
+        LifecycleJobs lifecycleJobs = lifecycle.getIfAvailable();
+        if (lifecycleJobs != null) {
+            steps.add(step("lifecycle", () -> lifecycleJobs.runDaily(today)));
+        }
         return steps;
     }
 
