@@ -15,6 +15,8 @@ import vn.yourhrm.shared.common.scheduling.ScheduledTask;
  *   <li>{@code core.MasterDataReleaseNotices} ({@code yhrm.master-data.notice-cron}, default 01:15 VN): announces the
  *       releases of the last {@code yhrm.master-data.notice-catch-up-days} (30) days to tenants that missed them
  *       (BR-CORE-087).</li>
+ *   <li>{@code core.DocumentRetention} ({@code yhrm.documents.retention-cron}, default 03:45 VN): due dates, archive,
+ *       purge of documents past retention and not on legal hold (BR-CORE-104).</li>
  * </ul>
  */
 @Configuration(proxyBeanMethods = false)
@@ -31,6 +33,16 @@ class RecordsTasks {
             if (n > 0) {
                 log.info("Master-data release notices caught up: {}", n);
             }
+        });
+    }
+
+    @Bean
+    ScheduledTask documentRetentionTask(DocumentRetentionService retention,
+            @Value("${yhrm.documents.retention-cron:0 45 3 * * *}") String cron) {
+        return new CoreTask("core.DocumentRetention", cron, null, run -> {
+            var results = retention.runAllTenants();
+            log.info("Document retention: {} tenants, {} purged", results.size(),
+                    results.values().stream().mapToInt(DocumentRetentionService.RunResult::purged).sum());
         });
     }
 }

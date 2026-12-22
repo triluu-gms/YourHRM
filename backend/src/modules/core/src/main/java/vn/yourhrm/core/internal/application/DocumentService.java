@@ -348,6 +348,9 @@ public class DocumentService implements Documents, DocumentScanResults {
     private DownloadLink link(Row d, int no) {
         record V(String key, String fileName, String media, String scan) {
         }
+        if ("PURGED".equals(d.status())) { // BR-CORE-104: the files were deleted after retention
+            throw new ApiException(HttpStatus.GONE, "document-purged", "The document was purged after its retention");
+        }
         V v = jdbc.sql("""
                 select object_key, file_name, content_type, scan_status from core.document_version
                  where tenant_id = :t and document_id = :d and version_no = :no""")
