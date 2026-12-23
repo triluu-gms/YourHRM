@@ -17,7 +17,10 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.CorePermissions;
+import vn.yourhrm.core.api.SegregationOfDuties;
+import vn.yourhrm.core.internal.application.ApproverChainResolver.ResolvedBranch;
 import vn.yourhrm.core.internal.application.ApproverChainResolver.ResolvedStep;
 import vn.yourhrm.core.internal.application.WorkflowDefinitionService.Selected;
 import vn.yourhrm.core.internal.domain.SystemRoleCodes;
@@ -40,6 +43,13 @@ import vn.yourhrm.shared.workflow.api.WorkflowService;
  * The table-driven approval engine (ADR-0007; BR-CORE-050/054/056/060/061, US-CORE-052..057). Phase 1 runs
  * sequential steps; a step with several approvers (a role pool or an HR fallback) is decided by the first to act.
  *
+ * <p>Phase 2 (BR-CORE-053/055/057): a task belongs to a <i>slot</i> = (step, branch, branch step). ANY_OF / SINGLE
+ * slots are decided by the first approval; ALL_OF slots wait for every approver; FYI tasks never block (the reader
+ * acknowledges); a PARALLEL step opens the first step of every branch, each branch advances on its own and the step
+ * ends (join) when no branch has a blocking task left. A rejection anywhere rejects the request. A new task of an
+ * approver with an active delegation goes to the delegate (one level, scope checked), who acts on the delegator's
+ * behalf; the delegator may still act. Tasks get a due time and reminder times in working time from the step's SLA.
+ *
  * <p>Every command locks the instance row first, so two actions on one instance never interleave (a concurrent
  * second action finds its task no longer pending and gets 409). Every state change appends to the immutable
  * {@code workflow_action_log} (who, on behalf of whom, when, action, comment, attachments, channel, IP, device).
@@ -54,17 +64,24 @@ public class WorkflowEngine implements WorkflowService {
     static final int MAX_ATTACHMENTS = 10;
 
     private final JdbcClient jdbc;
+    private final AuditLog audit;
     private final CoreJson json;
     private final WorkflowDefinitionService definitions;
     private final ApproverChainResolver resolver;
     private final CoreAuthorizationService authz;
     private final ApplicationEventPublisher events;
     private final BusinessClock clock;
+    private final DelegationLookup delegations;
+    private final WorkflowSlaClock sla;
     private final TransactionTemplate perTaskTx;
+    private final SodService sod;
 
     public WorkflowEngine(JdbcClient jdbc, CoreJson json, WorkflowDefinitionService definitions,
             ApproverChainResolver resolver, CoreAuthorizationService authz, ApplicationEventPublisher events,
-            BusinessClock clock, PlatformTransactionManager transactionManager) {
+            BusinessClock clock, DelegationLookup delegations, WorkflowSlaClock sla,
+            PlatformTransactionManager transactionManager, AuditLog audit, SodService sod) {
+        this.sod = sod;
+        this.audit = audit;
         this.jdbc = jdbc;
         this.json = json;
         this.definitions = definitions;
@@ -72,6 +89,8 @@ public class WorkflowEngine implements WorkflowService {
         this.authz = authz;
         this.events = events;
         this.clock = clock;
+        this.delegations = delegations;
+        this.sla = sla;
         this.perTaskTx = new TransactionTemplate(transactionManager);
         this.perTaskTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -99,7 +118,7 @@ public class WorkflowEngine implements WorkflowService {
     /** The instance row as the engine needs it. */
     record Instance(UUID id, String processTypeCode, String ownerModule, String subjectType, UUID subjectId,
             Integer subjectVersion, UUID requester, UUID onBehalfOf, UUID legalEntityId, UUID orgUnitId,
-            String status, Integer currentStep, List<ResolvedStep> chain) {
+            String status, Integer currentStep, List<ResolvedStep> chain, Map<String, Object> startContext) {
 
         boolean isRequester(UUID user) {
             return user.equals(requester) || user.equals(onBehalfOf);
@@ -108,9 +127,34 @@ public class WorkflowEngine implements WorkflowService {
         ResolvedStep step(int no) {
             return chain.get(no - 1);
         }
+
+        /** The resolved step a task of (step, branch, branch step) belongs to. */
+        ResolvedStep slot(int stepNo, String branchKey, Integer branchStepNo) {
+            ResolvedStep s = step(stepNo);
+            if (branchKey == null || branchStepNo == null) {
+                return s;
+            }
+            return s.branch(branchKey).map(b -> b.steps().get(branchStepNo - 1)).orElse(s);
+        }
+
+        UUID locationId() {
+            Object v = startContext.get("locationId");
+            return v == null ? null : UUID.fromString(String.valueOf(v));
+        }
     }
 
-    record Task(UUID id, UUID instanceId, int stepNo, String stepKey, UUID assignee, String status) {
+    record Task(UUID id, UUID instanceId, int stepNo, String stepKey, UUID assignee, String status, String stepType,
+            String branchKey, Integer branchStepNo, UUID originalAssignee, UUID delegationId, String assignedVia,
+            Integer escalationLevel) {
+
+        boolean fyi() {
+            return "FYI".equals(stepType);
+        }
+
+        /** The delegator of a delegated task, who may still act on it. */
+        boolean delegatedFrom(UUID user) {
+            return delegationId != null && "DELEGATION".equals(assignedVia) && user.equals(originalAssignee);
+        }
     }
 
     // ================================================================================================ start
@@ -176,9 +220,10 @@ public class WorkflowEngine implements WorkflowService {
                                owner_module, subject_type, subject_id, subject_version, idempotency_key,
                                requester_user_id, external_requester, on_behalf_of_user_id, subject_person_id,
                                legal_entity_id, org_unit_id, request_summary, approver_chain_snapshot, status,
-                               created_by, updated_by)
+                               start_context, created_by, updated_by)
                         values (:t, :id, :dv, :p, :m, :st, :s, :sv, :k, :req, :ext, :obo, :person, :le, :ou,
-                                cast(:summary as jsonb), cast(:chain as jsonb), 'IN_PROGRESS', :req, :req)""")
+                                cast(:summary as jsonb), cast(:chain as jsonb), 'IN_PROGRESS', cast(:ctx as jsonb),
+                                :req, :req)""")
                 .param("t", tenant).param("id", id).param("dv", definition.versionId()).param("p", r.processTypeCode())
                 .param("m", ownerModule).param("st", r.subjectType()).param("s", r.subjectId())
                 .param("sv", r.subjectVersion()).param("k", r.idempotencyKey()).param("req", requester)
@@ -187,18 +232,49 @@ public class WorkflowEngine implements WorkflowService {
                 .param("le", r.legalEntityId()).param("ou", r.orgUnitId())
                 .param("summary", json.write(r.requestSummary()))
                 .param("chain", json.write(chain.stream().map(ResolvedStep::toMap).toList()))
+                .param("ctx", json.write(startContext(r)))
                 .update();
         log(tenant, id, null, "SUBMIT", requester, r.onBehalfOfUserId(), null, "IN_PROGRESS",
                 "Definition " + definition.code()
                         + (externalRequester == null ? "" : "; requested by " + externalRequester + " (external)"),
                 List.of(), ClientInfo.api());
-        chain.stream().filter(ResolvedStep::skipped).forEach(s -> log(tenant, id, null, "SKIP", null, null, null, null,
-                "Step " + s.stepKey() + " skipped: " + s.reason(), List.of(), ClientInfo.api()));
+        logSkips(tenant, id, chain);
         events.publishEvent(new WorkflowSubmitted(tenant, id, r.processTypeCode(), r.subjectType(), r.subjectId(),
                 requester));
         Instance inst = load(id, false);
         String status = startStepFrom(inst, 1);
         return new StartResult(id, status, true);
+    }
+
+    /** What re-resolution needs besides the instance columns (BR-CORE-058). */
+    static Map<String, Object> startContext(StartRequest r) {
+        Map<String, Object> m = new HashMap<>();
+        m.put("conditionValues", r.conditionValues());
+        Map<String, String> picks = new HashMap<>();
+        r.pickedApprovers().forEach((k, v) -> picks.put(k, v.toString()));
+        m.put("pickedApprovers", picks);
+        if (r.locationId() != null) {
+            m.put("locationId", r.locationId().toString());
+        }
+        if (r.employeeCategoryId() != null) {
+            m.put("employeeCategoryId", r.employeeCategoryId().toString());
+        }
+        return m;
+    }
+
+    /** SKIP lines of the trail for the skipped steps of a (new) chain, branch steps included. */
+    void logSkips(UUID tenant, UUID instanceId, List<ResolvedStep> chain) {
+        for (ResolvedStep s : chain) {
+            if (s.skipped()) {
+                log(tenant, instanceId, null, "SKIP", null, null, null, null,
+                        "Step " + s.stepKey() + " skipped: " + s.reason(), List.of(), ClientInfo.api());
+            } else {
+                s.branches().forEach(b -> b.steps().stream().filter(ResolvedStep::skipped).forEach(bs ->
+                        log(tenant, instanceId, null, "SKIP", null, null, null, null, "Step " + s.stepKey() + "/"
+                                + b.branchKey() + "/" + bs.stepKey() + " skipped: " + bs.reason(), List.of(),
+                                ClientInfo.api())));
+            }
+        }
     }
 
     private void checkReferences(UUID tenant, StartRequest r) {
@@ -227,80 +303,165 @@ public class WorkflowEngine implements WorkflowService {
                 .orElseThrow(() -> ApiException.notFound("Task", taskId));
         Instance inst = load(instanceId, true);
         Task task = task(taskId);
-        if (!task.assignee().equals(user)) {
+        if (!task.assignee().equals(user) && !task.delegatedFrom(user)) {
             throw ApiException.notFound("Task", taskId);
         }
         if (!"PENDING".equals(task.status())) {
             throw ApiException.conflict("task-not-pending", "This task was already handled (" + task.status() + ")");
         }
+        // the delegate acts on behalf of the delegator (BR-CORE-055)
+        UUID obo = task.delegationId() != null && user.equals(task.assignee()) ? task.originalAssignee() : null;
         WorkflowAction action = cmd.action();
+        if (task.fyi()) {
+            if (action == WorkflowAction.APPROVE) {
+                action = WorkflowAction.ACKNOWLEDGE; // bulk approval / quick approve acknowledges an FYI task
+            } else if (action != WorkflowAction.ACKNOWLEDGE && action != WorkflowAction.COMMENT) {
+                throw ApiException.unprocessable("fyi-task", "An information-only task can only be acknowledged");
+            }
+        } else if (action == WorkflowAction.ACKNOWLEDGE) {
+            throw ApiException.unprocessable("action-not-allowed", "Only information-only tasks are acknowledged");
+        }
         Set<String> allowed = allowedActions(inst.processTypeCode());
-        if (action != WorkflowAction.COMMENT && !allowed.contains(action.name())) {
+        if (action != WorkflowAction.COMMENT && action != WorkflowAction.ACKNOWLEDGE
+                && !allowed.contains(action.name())) {
             throw ApiException.unprocessable("action-not-allowed",
                     action + " is not allowed for " + inst.processTypeCode());
         }
-        if (action != WorkflowAction.COMMENT && !"IN_PROGRESS".equals(inst.status())) {
+        if (action != WorkflowAction.COMMENT && action != WorkflowAction.ACKNOWLEDGE
+                && !"IN_PROGRESS".equals(inst.status())) {
             throw ApiException.conflict("instance-not-in-progress", "The request is " + inst.status()
                     + "; the requester must act first");
         }
         checkAttachments(tenant, inst.id(), cmd.attachmentIds());
         switch (action) {
+            case ACKNOWLEDGE -> {
+                completeTask(task, "ACKNOWLEDGED", user, cmd.comment());
+                log(tenant, inst.id(), taskId, "ACKNOWLEDGE", user, obo, inst.status(), inst.status(), cmd.comment(),
+                        cmd.attachmentIds(), client);
+            }
             case APPROVE -> {
                 completeTask(task, "APPROVED", user, cmd.comment());
-                log(tenant, inst.id(), taskId, "APPROVE", user, null, inst.status(), inst.status(), cmd.comment(),
+                log(tenant, inst.id(), taskId, "APPROVE", user, obo, inst.status(), inst.status(), cmd.comment(),
                         cmd.attachmentIds(), client);
                 events.publishEvent(new StepCompleted(tenant, inst.id(), task.stepNo(), task.stepKey(), "APPROVED", user));
-                startStepFrom(inst, task.stepNo() + 1);
+                advanceAfter(inst, task);
             }
             case REJECT -> {
                 requireComment(cmd, "A reason is required to reject");
                 completeTask(task, "REJECTED", user, cmd.comment());
-                log(tenant, inst.id(), taskId, "REJECT", user, null, inst.status(), "REJECTED", cmd.comment(),
+                cancelBlockingTasks(inst.id());
+                log(tenant, inst.id(), taskId, "REJECT", user, obo, inst.status(), "REJECTED", cmd.comment(),
                         cmd.attachmentIds(), client);
                 events.publishEvent(new StepCompleted(tenant, inst.id(), task.stepNo(), task.stepKey(), "REJECTED", user));
                 complete(inst, "REJECTED");
             }
             case RETURN -> {
-                if (!inst.step(task.stepNo()).allowReturn()) {
+                if (!inst.slot(task.stepNo(), task.branchKey(), task.branchStepNo()).allowReturn()) {
                     throw ApiException.unprocessable("action-not-allowed", "This step does not allow returning");
                 }
                 requireComment(cmd, "Say what has to change when returning a request");
                 completeTask(task, "RETURNED", user, cmd.comment());
+                cancelBlockingTasks(inst.id());
                 events.publishEvent(new StepCompleted(tenant, inst.id(), task.stepNo(), task.stepKey(), "RETURNED", user));
                 Optional<ResolvedStep> previous = "PREVIOUS".equalsIgnoreCase(cmd.returnTo())
-                        ? inst.chain().stream().filter(s -> s.stepNo() < task.stepNo() && !s.skipped())
+                        ? inst.chain().stream().filter(s -> s.stepNo() < task.stepNo() && !s.skipped() && !s.fyi())
                                 .reduce((a, b) -> b)
                         : Optional.empty();
                 if (previous.isPresent()) {
-                    log(tenant, inst.id(), taskId, "RETURN", user, null, inst.status(), inst.status(),
+                    log(tenant, inst.id(), taskId, "RETURN", user, obo, inst.status(), inst.status(),
                             "To step " + previous.get().stepKey() + ": " + cmd.comment(), cmd.attachmentIds(), client);
                     startStepFrom(inst, previous.get().stepNo());
                 } else {
                     setStatus(inst.id(), "RETURNED", null);
-                    log(tenant, inst.id(), taskId, "RETURN", user, null, inst.status(), "RETURNED", cmd.comment(),
+                    log(tenant, inst.id(), taskId, "RETURN", user, obo, inst.status(), "RETURNED", cmd.comment(),
                             cmd.attachmentIds(), client);
                 }
             }
             case REQUEST_INFO -> {
                 requireComment(cmd, "Say which information is needed");
                 setStatus(inst.id(), "INFO_REQUESTED", inst.currentStep());
-                log(tenant, inst.id(), taskId, "REQUEST_INFO", user, null, inst.status(), "INFO_REQUESTED",
+                log(tenant, inst.id(), taskId, "REQUEST_INFO", user, obo, inst.status(), "INFO_REQUESTED",
                         cmd.comment(), cmd.attachmentIds(), client);
             }
             case FORWARD -> {
                 UUID to = Objects.requireNonNull(cmd.forwardTo(), "forwardTo");
                 checkAssignable(tenant, inst, to);
                 reassignTask(task, to, "REASSIGN");
-                log(tenant, inst.id(), taskId, "FORWARD", user, null, inst.status(), inst.status(),
+                log(tenant, inst.id(), taskId, "FORWARD", user, obo, inst.status(), inst.status(),
                         "Forwarded to " + to + (cmd.comment() == null ? "" : ": " + cmd.comment()),
                         cmd.attachmentIds(), client);
                 events.publishEvent(new StepAssigned(tenant, inst.id(), taskId, task.stepNo(), task.stepKey(), to,
                         "REASSIGN"));
             }
             case COMMENT -> log(tenant, inst.id(), taskId, cmd.attachmentIds().isEmpty() ? "COMMENT" : "ATTACH", user,
-                    null, inst.status(), inst.status(), cmd.comment(), cmd.attachmentIds(), client);
+                    obo, inst.status(), inst.status(), cmd.comment(), cmd.attachmentIds(), client);
             default -> throw ApiException.unprocessable("action-not-allowed", action + " is not an approver action");
         }
+    }
+
+    /**
+     * After an approval (by a user or the SLA job) of {@code task}: an ALL_OF slot waits for its other approvers; a
+     * decided slot releases the rest of its pool; then the branch or the flow moves on (a PARALLEL step joins when no
+     * branch has a blocking task left).
+     */
+    void advanceAfter(Instance inst, Task task) {
+        ResolvedStep slot = inst.slot(task.stepNo(), task.branchKey(), task.branchStepNo());
+        if (slot.allOf() && pendingInSlot(inst.id(), task) > 0) {
+            return;
+        }
+        cancelSlot(inst.id(), task);
+        if (task.branchKey() == null) {
+            startStepFrom(inst, task.stepNo() + 1);
+            return;
+        }
+        ResolvedStep step = inst.step(task.stepNo());
+        Optional<ResolvedBranch> branch = step.branch(task.branchKey());
+        if (branch.isPresent() && openBranchFrom(inst, step, branch.get(), task.branchStepNo() + 1)) {
+            return;
+        }
+        if (pendingBlockingInStep(inst.id(), task.stepNo()) == 0) {
+            startStepFrom(inst, task.stepNo() + 1);
+        }
+    }
+
+    private int pendingInSlot(UUID instanceId, Task task) {
+        return jdbc.sql("""
+                        select count(*) from core.workflow_task
+                         where tenant_id = :t and workflow_instance_id = :i and step_no = :n and status = 'PENDING'
+                           and step_type <> 'FYI' and branch_key is not distinct from :b
+                           and branch_step_no is not distinct from :bn""")
+                .param("t", TenantContext.current().tenantId()).param("i", instanceId).param("n", task.stepNo())
+                .param("b", task.branchKey()).param("bn", task.branchStepNo()).query(Integer.class).single();
+    }
+
+    private int pendingBlockingInStep(UUID instanceId, int stepNo) {
+        return jdbc.sql("""
+                        select count(*) from core.workflow_task
+                         where tenant_id = :t and workflow_instance_id = :i and step_no = :n and status = 'PENDING'
+                           and step_type <> 'FYI'""")
+                .param("t", TenantContext.current().tenantId()).param("i", instanceId).param("n", stepNo)
+                .query(Integer.class).single();
+    }
+
+    /** The other members of a decided slot are released: the first to act decides the step. */
+    private void cancelSlot(UUID instanceId, Task task) {
+        jdbc.sql("""
+                        update core.workflow_task set status = 'CANCELLED', updated_by = :a, version = version + 1
+                         where tenant_id = :t and workflow_instance_id = :i and step_no = :n and status = 'PENDING'
+                           and step_type <> 'FYI' and branch_key is not distinct from :b
+                           and branch_step_no is not distinct from :bn""")
+                .param("a", TenantContext.current().userAccountId()).param("t", TenantContext.current().tenantId())
+                .param("i", instanceId).param("n", task.stepNo()).param("b", task.branchKey())
+                .param("bn", task.branchStepNo()).update();
+    }
+
+    /** A rejection or a return ends every open approval of the request (FYI tasks stay readable). */
+    void cancelBlockingTasks(UUID instanceId) {
+        jdbc.sql("""
+                        update core.workflow_task set status = 'CANCELLED', updated_by = :a, version = version + 1
+                         where tenant_id = :t and workflow_instance_id = :i and status = 'PENDING' and step_type <> 'FYI'""")
+                .param("a", TenantContext.current().userAccountId()).param("t", TenantContext.current().tenantId())
+                .param("i", instanceId).update();
     }
 
     /** Bulk approve (US-CORE-055): each task in its own transaction, so one failure does not undo the others. */
@@ -460,9 +621,14 @@ public class WorkflowEngine implements WorkflowService {
                                              join core.user_account u on u.tenant_id = t.tenant_id
                                                                      and u.id = t.assignee_user_id
                                             where t.tenant_id = :t and t.workflow_instance_id = :i and t.step_no = :n
+                                              and t.branch_key is not distinct from :b
+                                              and t.branch_step_no is not distinct from :bn
                                               and t.status = 'PENDING' and t.id <> :task and u.status = 'ACTIVE')""")
                     .param("t", tenant).param("i", inst.id()).param("n", task.stepNo()).param("task", taskId)
-                    .query(Boolean.class).single();
+                    .param("b", task.branchKey()).param("bn", task.branchStepNo())
+                    .query(Boolean.class).single()
+                    // every ALL_OF approver must act, and an FYI reader is personal: neither is a pool
+                    && !"ALL_OF".equals(task.stepType()) && !task.fyi();
             String note = "Handed over from " + leaver + ": " + reason;
             if (poolCovered) {
                 jdbc.sql("""
@@ -520,7 +686,7 @@ public class WorkflowEngine implements WorkflowService {
                 .filter(u -> !excluded.contains(u)).filter(u -> activeUser(tenant, u)).sorted().findFirst();
     }
 
-    private boolean activeUser(UUID tenant, UUID user) {
+    boolean activeUser(UUID tenant, UUID user) {
         return exists("""
                 select 1 from core.user_account where tenant_id = :t and id = :id
                    and status = 'ACTIVE' and (expires_at is null or expires_at > now())""", tenant, user);
@@ -615,35 +781,253 @@ public class WorkflowEngine implements WorkflowService {
 
     // ================================================================================================ internals
 
-    /** Opens the first non-skipped step at or after {@code from}; completes APPROVED when none is left. */
-    private String startStepFrom(Instance inst, int from) {
-        UUID tenant = TenantContext.current().tenantId();
-        Optional<ResolvedStep> next = inst.chain().stream().filter(s -> s.stepNo() >= from && !s.skipped()).findFirst();
-        if (next.isEmpty()) {
-            complete(inst, "APPROVED");
-            return "APPROVED";
+    /**
+     * Opens the first blocking step at or after {@code from} (FYI steps on the way get their tasks and are passed); a
+     * PARALLEL step opens every branch. Completes APPROVED when nothing blocking is left.
+     */
+    String startStepFrom(Instance inst, int from) {
+        for (ResolvedStep step : inst.chain()) {
+            if (step.stepNo() < from || step.skipped()) {
+                continue;
+            }
+            if (step.fyi() || isSelf(step)) {
+                openSlot(inst, step, null, null); // FYI tasks are sent, a self-approved step is approved: move on
+                continue;
+            }
+            if (step.parallel()) {
+                boolean blocking = false;
+                for (ResolvedBranch b : step.branches()) {
+                    blocking |= openBranchFrom(inst, step, b, 1);
+                }
+                if (!blocking) {
+                    continue;
+                }
+            } else if (!openSlot(inst, step, null, null)) {
+                continue; // CORE-P2-16: every approver kept out by SoD and the fallback is SKIP
+            }
+            setStatus(inst.id(), "IN_PROGRESS", step.stepNo());
+            return "IN_PROGRESS";
         }
-        ResolvedStep step = next.get();
-        String type = step.approvers().size() == 1 ? "SINGLE" : "ANY_OF";
-        for (UUID approver : step.approvers()) {
+        complete(inst, "APPROVED");
+        return "APPROVED";
+    }
+
+    /** Opens the next blocking step of a branch from {@code from}; false when the branch has ended. */
+    boolean openBranchFrom(Instance inst, ResolvedStep step, ResolvedBranch branch, int from) {
+        for (ResolvedStep sub : branch.steps()) {
+            if (sub.stepNo() < from || sub.skipped()) {
+                continue;
+            }
+            boolean opened = openSlot(inst, step.stepNo(), step.stepKey(), sub, branch.branchKey(), sub.stepNo());
+            if (!sub.fyi() && !isSelf(sub) && opened) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean openSlot(Instance inst, ResolvedStep step, String branchKey, Integer branchStepNo) {
+        return openSlot(inst, step.stepNo(), step.stepKey(), step, branchKey, branchStepNo);
+    }
+
+    /**
+     * Creates the tasks of a slot: one per approver (a delegated approver's task goes to the delegate), with the
+     * slot's due time and first reminder time in working time.
+     *
+     * <p>CORE-P2-16 (BR-CORE-037): when the slot exercises a permission, the approvers who acted on an earlier step
+     * of the instance with a permission that an ACTIVE SAME_ACTOR rule (BLOCK) bars from being combined with it are
+     * kept out (trail {@code SOD_EXCLUDE}); with nobody left the definition's fallback applies now (SKIP,
+     * ESCALATE_UP, LE_HR_ADMIN; FAIL refuses the action that opened the step, 422 {@code sod-approver-unresolved}).
+     *
+     * @return false when the slot was skipped (SoD with fallback SKIP): no task was created
+     */
+    boolean openSlot(Instance inst, int stepNo, String stepKey, ResolvedStep slot, String branchKey,
+            Integer branchStepNo) {
+        if (isSelf(slot)) {
+            selfApprove(inst, stepNo, stepKey, slot, branchKey, branchStepNo);
+            return true;
+        }
+        List<UUID> approvers = slot.approvers();
+        String via = "FALLBACK".equals(slot.via()) ? "FALLBACK" : "RESOLVER";
+        Map<UUID, List<String>> barred = slot.fyi() ? Map.of() : sodBarred(inst, stepNo, branchKey, branchStepNo, slot);
+        if (!barred.isEmpty() && approvers.stream().anyMatch(barred::containsKey)) {
+            UUID tenant = TenantContext.current().tenantId();
+            String key = branchKey == null ? stepKey : slot.stepKey();
+            List<UUID> kept = approvers.stream().filter(a -> !barred.containsKey(a)).toList();
+            log(tenant, inst.id(), null, "SOD_EXCLUDE", null, null, inst.status(), inst.status(),
+                    "Step " + key + " (" + slot.permission() + "): kept out by segregation of duties "
+                            + approvers.stream().filter(barred::containsKey).map(a -> a + " " + barred.get(a)).toList(),
+                    List.of(), ClientInfo.api());
+            if (kept.isEmpty()) {
+                String onFailure = onResolverFailure(inst.id());
+                Set<UUID> requesterSide = new java.util.HashSet<>();
+                requesterSide.add(inst.requester());
+                if (inst.onBehalfOf() != null) {
+                    requesterSide.add(inst.onBehalfOf());
+                }
+                requesterSide.remove(null);
+                Set<UUID> excluded = new java.util.HashSet<>(requesterSide);
+                excluded.addAll(barred.keySet());
+                kept = resolver.sodFallback(slot, onFailure, inst.orgUnitId(), target(inst), excluded, requesterSide,
+                        clock.today());
+                if (kept.isEmpty()) {
+                    log(tenant, inst.id(), null, "SKIP", null, null, inst.status(), inst.status(),
+                            "Step " + key + " skipped: no approver left after segregation of duties (fallback SKIP)",
+                            List.of(), ClientInfo.api());
+                    return false;
+                }
+                via = "FALLBACK";
+            }
+            approvers = kept;
+        }
+        openSlot(inst, stepNo, stepKey, slot, approvers, branchKey, branchStepNo, via);
+        return true;
+    }
+
+    /**
+     * CORE-P2-16: users who acted (approved) on an earlier step of the instance with a permission that an ACTIVE
+     * SAME_ACTOR rule (BLOCK) of the process type bars from being combined with the slot's permission, with the codes
+     * of those rules. Empty when the slot exercises no permission.
+     */
+    Map<UUID, List<String>> sodBarred(Instance inst, int stepNo, String branchKey, Integer branchStepNo,
+            ResolvedStep slot) {
+        if (slot.permission() == null) {
+            return Map.of();
+        }
+        record Exercise(UUID actor, String permission) {
+        }
+        List<Exercise> earlier = jdbc.sql("""
+                        select distinct acted_by_user_id, permission_code from core.workflow_task
+                         where tenant_id = :t and workflow_instance_id = :i and status = 'COMPLETED'
+                           and outcome = 'APPROVED' and acted_by_user_id is not null and permission_code is not null
+                           and (step_no < :n or (step_no = :n and cast(:b as text) is not null and branch_key = :b
+                                                 and branch_step_no < :bn))""")
+                .param("t", TenantContext.current().tenantId()).param("i", inst.id()).param("n", stepNo)
+                .param("b", branchKey).param("bn", branchStepNo == null ? 0 : branchStepNo)
+                .query((rs, n) -> new Exercise(rs.getObject(1, UUID.class), rs.getString(2))).list();
+        if (earlier.isEmpty()) {
+            return Map.of();
+        }
+        List<SegregationOfDuties.Rule> rules = sod.sameActorRules(inst.processTypeCode());
+        Map<UUID, List<String>> out = new java.util.LinkedHashMap<>();
+        for (Exercise e : earlier) {
+            List<String> codes = SodService.blocking(rules, e.permission(), slot.permission());
+            if (!codes.isEmpty()) {
+                out.computeIfAbsent(e.actor(), k -> new ArrayList<>()).addAll(codes);
+            }
+        }
+        return out;
+    }
+
+    private String onResolverFailure(UUID instanceId) {
+        return jdbc.sql("""
+                        select v.on_resolver_failure from core.workflow_instance i
+                          join core.workflow_definition_version v on v.tenant_id = i.tenant_id
+                                                                 and v.id = i.definition_version_id
+                         where i.tenant_id = :t and i.id = :id""")
+                .param("t", TenantContext.current().tenantId()).param("id", instanceId)
+                .query(String.class).optional().orElse("FAIL");
+    }
+
+    void openSlot(Instance inst, int stepNo, String stepKey, ResolvedStep slot, List<UUID> approvers,
+            String branchKey, Integer branchStepNo, String assignedVia) {
+        UUID tenant = TenantContext.current().tenantId();
+        String type = slot.fyi() ? "FYI" : slot.allOf() ? "ALL_OF" : approvers.size() == 1 ? "SINGLE" : "ANY_OF";
+        java.time.Instant now = clock.now();
+        LocalDate today = clock.today();
+        java.time.Instant due = slot.fyi() ? null : sla.due(now, slot.slaHours(), inst.legalEntityId(),
+                inst.locationId());
+        java.time.Instant reminder = slot.fyi() ? null : sla.nextReminder(now, slot.reminderHours(), 0,
+                inst.legalEntityId(), inst.locationId()).orElse(null);
+        Set<UUID> assigned = new java.util.HashSet<>();
+        Map<UUID, List<String>> barred = slot.fyi() ? Map.of() : sodBarred(inst, stepNo, branchKey, branchStepNo, slot);
+        for (UUID approver : approvers) {
+            UUID to = approver;
+            String via = assignedVia;
+            UUID delegationId = null;
+            UUID original = null;
+            if (!slot.fyi()) {
+                Optional<DelegationLookup.Delegation> d = delegations.activeFor(approver, inst.processTypeCode(), today);
+                if (d.isPresent() && delegateUsable(tenant, inst, d.get().delegate(), approvers)
+                        && !barred.containsKey(d.get().delegate())) {
+                    to = d.get().delegate();
+                    via = "DELEGATION";
+                    delegationId = d.get().id();
+                    original = approver;
+                }
+            }
+            if (!assigned.add(to)) {
+                continue;
+            }
             UUID taskId = Ids.newId();
             jdbc.sql("""
                             insert into core.workflow_task (tenant_id, id, workflow_instance_id, step_no, step_key, step_type,
-                                   assignee_user_id, assigned_via)
-                            values (:t, :id, :i, :n, :k, :type, :a, :via)""")
-                    .param("t", tenant).param("id", taskId).param("i", inst.id()).param("n", step.stepNo())
-                    .param("k", step.stepKey()).param("type", type).param("a", approver)
-                    .param("via", "FALLBACK".equals(step.via()) ? "FALLBACK" : "RESOLVER")
+                                   branch_key, branch_step_no, assignee_user_id, assigned_via, original_assignee_user_id,
+                                   delegation_id, due_at, next_reminder_at, created_at, permission_code)
+                            values (:t, :id, :i, :n, :k, :type, :b, :bn, :a, :via, :orig, :del, :due, :rem, :now,
+                                    :perm)""")
+                    .param("t", tenant).param("id", taskId).param("i", inst.id()).param("n", stepNo)
+                    .param("k", branchKey == null ? stepKey : slot.stepKey()).param("type", type)
+                    .param("b", branchKey).param("bn", branchStepNo).param("a", to).param("via", via)
+                    .param("orig", original).param("del", delegationId)
+                    .param("due", due == null ? null : java.sql.Timestamp.from(due))
+                    .param("rem", reminder == null ? null : java.sql.Timestamp.from(reminder))
+                    .param("now", java.sql.Timestamp.from(now)).param("perm", slot.permission())
                     .update();
-            events.publishEvent(new StepAssigned(tenant, inst.id(), taskId, step.stepNo(), step.stepKey(), approver,
-                    "FALLBACK".equals(step.via()) ? "FALLBACK" : "RESOLVER"));
+            if (delegationId != null) {
+                log(tenant, inst.id(), taskId, "DELEGATE", null, original, inst.status(), inst.status(),
+                        "Delegated from " + original + " to " + to + " (delegation " + delegationId + ")", List.of(),
+                        ClientInfo.api());
+            }
+            events.publishEvent(new StepAssigned(tenant, inst.id(), taskId, stepNo,
+                    branchKey == null ? stepKey : slot.stepKey(), to, via));
         }
-        setStatus(inst.id(), "IN_PROGRESS", step.stepNo());
-        return "IN_PROGRESS";
+    }
+
+    private static boolean isSelf(ResolvedStep slot) {
+        return ApproverChainResolver.VIA_SELF.equals(slot.via());
+    }
+
+    /**
+     * CORE-P2-01/02: the requester is an approver of this slot on a process type with self-approval (e.g. the Tenant
+     * Owner's REORG / ROLE_GRANT request). The slot gets a task already approved by the requester, the trail says
+     * SELF_APPROVE, the audit log records it, and the caller moves the flow on.
+     */
+    private void selfApprove(Instance inst, int stepNo, String stepKey, ResolvedStep slot, String branchKey,
+            Integer branchStepNo) {
+        UUID tenant = TenantContext.current().tenantId();
+        UUID requester = inst.requester();
+        String key = branchKey == null ? stepKey : slot.stepKey();
+        String note = "Self-approved (Tenant Owner): the requester is an approver of step " + key;
+        UUID taskId = Ids.newId();
+        jdbc.sql("""
+                        insert into core.workflow_task (tenant_id, id, workflow_instance_id, step_no, step_key, step_type,
+                               branch_key, branch_step_no, assignee_user_id, assigned_via, status, outcome,
+                               acted_by_user_id, acted_at, comment, updated_by, created_at, permission_code)
+                        values (:t, :id, :i, :n, :k, 'SINGLE', :b, :bn, :a, 'RESOLVER', 'COMPLETED', 'APPROVED',
+                                :a, now(), :c, :a, :now, :perm)""")
+                .param("t", tenant).param("id", taskId).param("i", inst.id()).param("n", stepNo).param("k", key)
+                .param("b", branchKey).param("bn", branchStepNo).param("a", requester).param("c", note)
+                .param("now", java.sql.Timestamp.from(clock.now())).param("perm", slot.permission()).update();
+        log(tenant, inst.id(), taskId, "SELF_APPROVE", requester, null, inst.status(), inst.status(), note, List.of(),
+                ClientInfo.api());
+        audit.record(new AuditLog.BusinessAction("WORKFLOW_SELF_APPROVE", "core", "workflow_instance", inst.id(),
+                inst.legalEntityId(), Map.of("processType", inst.processTypeCode(), "step", key,
+                        "taskId", taskId.toString(), "requester", String.valueOf(requester))));
+        events.publishEvent(new StepCompleted(tenant, inst.id(), stepNo, key, "APPROVED", requester));
+    }
+
+    /**
+     * A delegate takes a task only if they are an active user, not the requester, not already an approver of the
+     * slot (an ALL_OF would lose a voice) and their data scope covers the request (BR-CORE-055).
+     */
+    boolean delegateUsable(UUID tenant, Instance inst, UUID delegate, List<UUID> slotApprovers) {
+        return !inst.isRequester(delegate) && !slotApprovers.contains(delegate) && activeUser(tenant, delegate)
+                && inScope(inst, delegate);
     }
 
     /** Final outcome: status, callback record, {@link WorkflowCompleted} (BR-CORE-060, US-CORE-052). */
-    private void complete(Instance inst, String outcome) {
+    void complete(Instance inst, String outcome) {
         UUID tenant = TenantContext.current().tenantId();
         jdbc.sql("""
                         update core.workflow_instance
@@ -685,7 +1069,7 @@ public class WorkflowEngine implements WorkflowService {
                 .list();
     }
 
-    private void completeTask(Task task, String outcome, UUID actor, String comment) {
+    void completeTask(Task task, String outcome, UUID actor, String comment) {
         UUID tenant = TenantContext.current().tenantId();
         jdbc.sql("""
                         update core.workflow_task
@@ -694,14 +1078,9 @@ public class WorkflowEngine implements WorkflowService {
                          where tenant_id = :t and id = :id""")
                 .param("o", outcome).param("a", actor).param("c", comment).param("t", tenant).param("id", task.id())
                 .update();
-        // the other members of a pool are released: the first to act decides the step
-        jdbc.sql("""
-                        update core.workflow_task set status = 'CANCELLED', updated_by = :a, version = version + 1
-                         where tenant_id = :t and workflow_instance_id = :i and step_no = :n and status = 'PENDING'""")
-                .param("a", actor).param("t", tenant).param("i", task.instanceId()).param("n", task.stepNo()).update();
     }
 
-    private void cancelPendingTasks(UUID instanceId) {
+    void cancelPendingTasks(UUID instanceId) {
         jdbc.sql("""
                         update core.workflow_task set status = 'CANCELLED', updated_by = :a, version = version + 1
                          where tenant_id = :t and workflow_instance_id = :i and status = 'PENDING'""")
@@ -709,17 +1088,24 @@ public class WorkflowEngine implements WorkflowService {
                 .param("i", instanceId).update();
     }
 
-    private void reassignTask(Task task, UUID to, String via) {
+    void reassignTask(Task task, UUID to, String via) {
+        reassignTask(task, to, via, null);
+    }
+
+    /** Moves a task; {@code delegationId} only for {@code via = DELEGATION} (any other move ends the delegation). */
+    void reassignTask(Task task, UUID to, String via, UUID delegationId) {
         jdbc.sql("""
                         update core.workflow_task
                            set original_assignee_user_id = coalesce(original_assignee_user_id, assignee_user_id),
-                               assignee_user_id = :to, assigned_via = :via, updated_by = :actor, version = version + 1
+                               assignee_user_id = :to, assigned_via = :via, delegation_id = :del,
+                               updated_by = :actor, version = version + 1
                          where tenant_id = :t and id = :id""")
-                .param("to", to).param("via", via).param("actor", TenantContext.current().userAccountId())
+                .param("to", to).param("via", via).param("del", delegationId)
+                .param("actor", TenantContext.current().userAccountId())
                 .param("t", TenantContext.current().tenantId()).param("id", task.id()).update();
     }
 
-    private void setStatus(UUID instanceId, String status, Integer currentStep) {
+    void setStatus(UUID instanceId, String status, Integer currentStep) {
         jdbc.sql("""
                         update core.workflow_instance set status = :s, current_step_no = :n, updated_by = :actor,
                                version = version + 1
@@ -741,16 +1127,21 @@ public class WorkflowEngine implements WorkflowService {
                            and status = 'ACTIVE' and (expires_at is null or expires_at > now())""", tenant, to)) {
             throw ApiException.unprocessable("invalid-assignee", "User " + to + " is not an active user");
         }
-        AuthorizationTarget target = target(inst);
-        String permission = inst.orgUnitId() != null ? CorePermissions.ORG_UNIT_VIEW : CorePermissions.LEGAL_ENTITY_VIEW;
-        if (!(target instanceof AuthorizationTarget.Tenant) && !authz.usersWhoCan(permission, target, clock.today())
-                .contains(to)) {
+        if (!inScope(inst, to)) {
             throw ApiException.unprocessable("assignee-out-of-scope",
                     "User " + to + " has no data scope over this request's organisation");
         }
     }
 
-    private static AuthorizationTarget target(Instance inst) {
+    /** Does {@code user}'s data scope cover the request's organisation (org unit, else legal entity)? */
+    boolean inScope(Instance inst, UUID user) {
+        AuthorizationTarget target = target(inst);
+        String permission = inst.orgUnitId() != null ? CorePermissions.ORG_UNIT_VIEW : CorePermissions.LEGAL_ENTITY_VIEW;
+        return target instanceof AuthorizationTarget.Tenant
+                || authz.usersWhoCan(permission, target, clock.today()).contains(user);
+    }
+
+    static AuthorizationTarget target(Instance inst) {
         if (inst.orgUnitId() != null) {
             return new AuthorizationTarget.OrgUnit(inst.orgUnitId());
         }
@@ -811,29 +1202,35 @@ public class WorkflowEngine implements WorkflowService {
         return jdbc.sql("""
                         select id, process_type_code, owner_module, subject_type, subject_id, subject_version,
                                requester_user_id, on_behalf_of_user_id, legal_entity_id, org_unit_id, status,
-                               current_step_no, approver_chain_snapshot::text
+                               current_step_no, approver_chain_snapshot::text, start_context::text
                           from core.workflow_instance where tenant_id = :t and id = :id""" + (lock ? " for update" : ""))
                 .param("t", tenant).param("id", instanceId)
                 .query((rs, n) -> new Instance(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
                         rs.getString(4), rs.getObject(5, UUID.class), (Integer) rs.getObject(6),
                         rs.getObject(7, UUID.class), rs.getObject(8, UUID.class), rs.getObject(9, UUID.class),
                         rs.getObject(10, UUID.class), rs.getString(11), (Integer) rs.getObject(12),
-                        json.listOfMaps(rs.getString(13)).stream().map(ResolvedStep::fromMap).toList()))
+                        json.listOfMaps(rs.getString(13)).stream().map(ResolvedStep::fromMap).toList(),
+                        json.map(rs.getString(14))))
                 .optional().orElseThrow(() -> ApiException.notFound("Workflow instance", instanceId));
     }
 
-    private Task task(UUID taskId) {
+    Task task(UUID taskId) {
         return jdbc.sql("""
-                        select id, workflow_instance_id, step_no, step_key, assignee_user_id, status
+                        select id, workflow_instance_id, step_no, step_key, assignee_user_id, status, step_type,
+                               branch_key, branch_step_no, original_assignee_user_id, delegation_id, assigned_via,
+                               escalation_level
                           from core.workflow_task where tenant_id = :t and id = :id""")
                 .param("t", TenantContext.current().tenantId()).param("id", taskId)
                 .query((rs, n) -> new Task(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getInt(3),
-                        rs.getString(4), rs.getObject(5, UUID.class), rs.getString(6)))
+                        rs.getString(4), rs.getObject(5, UUID.class), rs.getString(6), rs.getString(7),
+                        rs.getString(8), (Integer) rs.getObject(9), rs.getObject(10, UUID.class),
+                        rs.getObject(11, UUID.class), rs.getString(12),
+                        rs.getObject(13) == null ? null : ((Number) rs.getObject(13)).intValue()))
                 .optional().orElseThrow(() -> ApiException.notFound("Task", taskId));
     }
 
     /** Appends to the immutable trail (BR-CORE-061). {@code actor} null = SYSTEM. */
-    private void log(UUID tenant, UUID instanceId, UUID taskId, String action, UUID actor, UUID onBehalfOf,
+    void log(UUID tenant, UUID instanceId, UUID taskId, String action, UUID actor, UUID onBehalfOf,
             String from, String to, String comment, List<UUID> attachments, ClientInfo client) {
         Map<String, Object> p = new HashMap<>();
         p.put("t", tenant);

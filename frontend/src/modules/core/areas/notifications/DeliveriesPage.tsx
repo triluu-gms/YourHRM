@@ -1,4 +1,4 @@
-import { Select, Space, Tooltip, Typography } from 'antd';
+import { Select, Space, Tag, Tooltip, Typography } from 'antd';
 import { PaperClipOutlined, RedoOutlined } from '@ant-design/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { CHANNELS, DELIVERY_STATUSES, type Channel, type DeliveryItem, type Deli
 import { useDeliveries, useResendDelivery } from './queries';
 import { DeliveryStatusTag, EventName, channelLabel } from './widgets';
 import { NOTIFICATIONS_NS } from './i18n';
+import { NOTIFICATIONS_P2_NS } from './p2i18n';
 
 /** Statuses `NotificationService.resend` accepts: failed, bounced, or never left. */
 const RESENDABLE: ReadonlySet<string> = new Set(['FAILED', 'BOUNCED', 'QUEUED', 'SUPPRESSED']);
@@ -23,6 +24,7 @@ export function resendBlocker(d: Pick<DeliveryItem, 'channel' | 'status' | 'hasA
 /** Delivery monitor (US-CORE-073): every in-app / e-mail delivery with its status, and resend of failed e-mails. */
 export function DeliveriesPage() {
   const { t } = useTranslation(NOTIFICATIONS_NS);
+  const { t: tp } = useTranslation(NOTIFICATIONS_P2_NS);
   const fb = useFeedback();
   const paging = usePaging(50);
   const [status, setStatus] = useState<DeliveryStatus | undefined>();
@@ -108,8 +110,17 @@ export function DeliveriesPage() {
           },
           {
             title: t('deliveries.field.status'),
-            dataIndex: 'status',
-            render: (s: string) => <DeliveryStatusTag status={s} />,
+            key: 'status',
+            render: (_, d) => (
+              <Space size={4} wrap>
+                <DeliveryStatusTag status={d.status} />
+                {d.fallbackOfDeliveryId ? <Tag color="purple">{tp('deliveriesP2.fallback')}</Tag> : null}
+                {d.digest ? <Tag>{tp('deliveriesP2.digest')}</Tag> : null}
+                {d.scheduledFor && !d.dispatchedAt && d.status === 'QUEUED' ? (
+                  <Tag color="blue">{tp('deliveriesP2.scheduled', { at: formatDateTime(d.scheduledFor) })}</Tag>
+                ) : null}
+              </Space>
+            ),
           },
           { title: t('deliveries.field.attempts'), dataIndex: 'attempts', align: 'right' },
           {

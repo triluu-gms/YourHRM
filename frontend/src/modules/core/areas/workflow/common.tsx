@@ -237,6 +237,7 @@ export function useChainReason() {
     [/^only the requester \/ subject or inactive users/, () => t('reason.onlyExcluded')],
     [/^fallback (\S+)$/, (m) => t('reason.fallback', { rule: t(`fallback.${m[1]}`, { defaultValue: m[1] }) })],
     [/^same approver as the previous step$/, () => t('reason.sameAsPrevious')],
+    [/^the requester is an approver: self-approval$/, () => t('reason.selfApproval')],
   ];
   const part = (text: string): string => {
     const typed = /^([A-Z][A-Z_]+): (.*)$/.exec(text);

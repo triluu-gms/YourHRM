@@ -97,7 +97,33 @@ public class CompanyGroupService implements CompanyGroupProvisioning {
         orgUnitTypes.seedDefaults(); // US-CORE-010: default org unit types (idempotent)
         employeeCategories.seedDefaults(); // US-CORE-023: default employee categories (idempotent)
         systemRoles.syncSystemRoles(); // US-CORE-033: system roles from the vendor templates (idempotent)
+        if (inserted == 1) {
+            seedNewTenantSettings(tenant);
+        }
         return inserted == 1;
+    }
+
+    /** CORE-P2-03: the org change mode of a newly provisioned tenant. */
+    static final String NEW_TENANT_ORG_CHANGE_MODE = "PACKAGE_EXCEPT_RENAME";
+
+    /**
+     * CORE-P2-03 (D-core-01): a tenant provisioned from now on starts with {@code core.org_change_mode} =
+     * PACKAGE_EXCEPT_RENAME (BR-CORE-013: org changes go through reorg packages, simple renames stay direct). Only
+     * called when this provisioning created the profile, so tenants that existed before keep their setting (the
+     * definition default stays DIRECT for them). Skipped when the definition is not registered yet (release job) and
+     * when a tenant-level value already exists.
+     */
+    private void seedNewTenantSettings(UUID tenant) {
+        jdbc.sql("""
+                        insert into core.setting_value (tenant_id, setting_key, scope_level, value, created_by, updated_by)
+                        select :t, d.setting_key, 'TENANT', to_jsonb(cast(:v as text)), :actor, :actor
+                          from core.setting_definition d
+                         where d.setting_key = :k
+                           and not exists (select 1 from core.setting_value v
+                                            where v.tenant_id = :t and v.setting_key = :k and v.scope_level = 'TENANT')""")
+                .param("t", tenant).param("k", PositionCatalogues.ORG_CHANGE_MODE)
+                .param("v", NEW_TENANT_ORG_CHANGE_MODE).param("actor", TenantContext.current().userAccountId())
+                .update();
     }
 
     @Transactional(readOnly = true)

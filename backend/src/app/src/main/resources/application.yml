@@ -254,6 +254,14 @@ yhrm:
     max-attempts: 10
     backoff: 1s
 
+  # Platform task scheduler locks (CORE-P2-21): session advisory locks need a DIRECT connection to PostgreSQL, never
+  # PgBouncer in transaction mode. Empty = reuse the SaaS pool (dev/test). username / password default to the SaaS
+  # pool's (yhrm.scheduler.datasource.username/.password), maximum-pool-size to yhrm.saas.scheduler.pool-size + 1.
+  # See docs/05-deployment/runbooks/scheduler-and-audit-jobs.md.
+  scheduler:
+    datasource:
+      url: ${YHRM_DB_SCHEDULER_URL:}
+
   # Operator back-office (BR-SAAS-033): tokens of the operator realm only. Unset = /api/v1/platform/** is closed.
   platform:
     jwt:

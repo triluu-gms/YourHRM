@@ -1,5 +1,5 @@
 import { createRoute } from '@tanstack/react-router';
-import { adminRoute } from '@/shared/routing';
+import { adminRoute, rootRoute } from '@/shared/routing';
 import { requirePermission } from '@/shared/auth';
 import { CorePermissions as P } from '../../permissions';
 import { TasksPage } from './TasksPage';
@@ -8,6 +8,8 @@ import { InstanceDetailPage } from './InstanceDetailPage';
 import { ConsolePage } from './ConsolePage';
 import { DefinitionsPage } from './DefinitionsPage';
 import { DefinitionDetailPage } from './DefinitionDetailPage';
+import { DelegationsPage } from './DelegationsPage';
+import { ApprovalLinkPage } from './ApprovalLinkPage';
 
 /** Workflow area (BR-CORE-050..061). Inbox, requests and the request detail are per-task/per-instance authorised by the backend. */
 export const workflowTasksRoute = createRoute({
@@ -59,7 +61,27 @@ export const workflowDefinitionDetailRoute = createRoute({
   },
 });
 
+/** My approval delegations (BR-CORE-055): every user manages their own; the backend checks ownership. */
+export const workflowDelegationsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/core/workflow/delegations',
+  component: DelegationsPage,
+});
+
+/**
+ * Approve / reject from an e-mail without a session (BR-CORE-059): outside the admin shell, the signed one-time
+ * token in the URL fragment authenticates the call (`WorkflowNotifier.APPROVAL_LINK_ROUTE`).
+ */
+export const approvalLinkRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/approval-link',
+  component: ApprovalLinkPage,
+});
+
+export const workflowPublicRoutes = [approvalLinkRoute];
+
 export const workflowRoutes = [
+  workflowDelegationsRoute,
   workflowTasksRoute,
   workflowRequestsRoute,
   workflowRequestDetailRoute,

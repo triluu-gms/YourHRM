@@ -76,7 +76,9 @@ public class AuditQueryService {
 
     /** {@code firstBrokenSeq} null = the sealed range is intact; anchors whose head hash differs are listed. */
     public record ChainStatus(long lastSealedSeq, long unsealedCount, Instant oldestUnsealedAt, Long firstBrokenSeq,
-            List<String> anchorMismatches, int anchorsChecked, boolean intact) {
+            List<String> anchorMismatches, int anchorsChecked, boolean intact, UUID reportId,
+            List<AuditChainVerifier.Break> breaks, int wormChecked, List<AuditChainVerifier.AnchorIssue> wormMismatches,
+            Long purgedThroughSeq) {
     }
 
     private final JdbcClient jdbc;
@@ -86,9 +88,13 @@ public class AuditQueryService {
     private final BusinessClock clock;
     private final AuditExports exports;
     private final Map<String, Map<String, String>> classification = new ConcurrentHashMap<>();
+    private final AuditChainVerifier verifier;
+    private final javax.sql.DataSource dataSource;
 
     public AuditQueryService(JdbcClient jdbc, AuthorizationService authorization, AuditWriter audit, CoreJson json,
-            BusinessClock clock, AuditExports exports) {
+            BusinessClock clock, AuditExports exports, AuditChainVerifier verifier, javax.sql.DataSource dataSource) {
+        this.verifier = verifier;
+        this.dataSource = dataSource;
         this.exports = exports;
         this.jdbc = jdbc;
         this.authorization = authorization;
@@ -325,53 +331,28 @@ public class AuditQueryService {
 
     /**
      * Chain status and verification (BR-CORE-092, US-CORE-092): recomputes the hash chain of the sealed events
-     * (gaps = deleted rows, changed rows, reordering) and compares the daily anchors with the chain.
+     * (gaps = deleted rows, changed rows, reordering; every break is listed), compares the daily anchors with the chain
+     * and with their WORM copies, and stores the report ({@link AuditChainVerifier}).
      */
     @Transactional
     public ChainStatus verify(Long fromSeq, Long toSeq) {
-        UUID tenant = TenantContext.current().tenantId();
-        long last = jdbc.sql("select coalesce(max(chain_seq), 0) from audit.audit_event where tenant_id = :t")
-                .param("t", tenant).query(Long.class).single();
-        long from = fromSeq == null ? 1 : fromSeq;
-        long to = toSeq == null ? last : Math.min(toSeq, last);
-        if (from < 1 || from > Math.max(to, 1)) {
-            throw ApiException.unprocessable("invalid-range", "1 <= from <= to <= " + last);
+        TenantContext ctx = TenantContext.current();
+        if ((fromSeq != null && fromSeq < 1) || (fromSeq != null && toSeq != null && fromSeq > toSeq)) {
+            throw ApiException.unprocessable("invalid-range", "1 <= from <= to");
         }
-        // verify_chain returns null when the range is intact
-        Long broken = last == 0 ? null : jdbc.sql("select audit.verify_chain(:t, :from, :to)")
-                .param("t", tenant).param("from", from).param("to", to)
-                .query((rs, n) -> Optional.ofNullable((Long) rs.getObject(1))).single().orElse(null);
+        AuditChainVerifier.Report r = verifier.verify(new org.springframework.jdbc.core.JdbcTemplate(dataSource),
+                ctx.tenantId(), new AuditChainVerifier.Request(AuditChainVerifier.MANUAL, AuditChainVerifier.FULL,
+                        fromSeq, toSeq, ctx.userAccountId()));
+        Long firstBroken = r.breaks().isEmpty() ? null : r.breaks().getFirst().seq();
         List<String> anchorMismatches = new ArrayList<>();
-        int[] checked = {0};
-        jdbc.sql("""
-                select a.anchor_date, a.last_seq, (a.head_hash = e.row_hash) as ok
-                  from audit.chain_anchor a
-                  left join audit.audit_event e on e.tenant_id = a.tenant_id and e.chain_seq = a.last_seq
-                 where a.tenant_id = :t and a.last_seq > 0
-                 order by a.anchor_date""")
-                .param("t", tenant)
-                .query((rs, n) -> {
-                    checked[0]++;
-                    if (!Boolean.TRUE.equals(rs.getObject("ok"))) {
-                        anchorMismatches.add(rs.getString("anchor_date") + "@" + rs.getLong("last_seq"));
-                    }
-                    return null;
-                }).list();
-        record Unsealed(long count, Instant oldest) {
-        }
-        Unsealed unsealed = jdbc.sql("""
-                select count(*), min(occurred_at) from audit.audit_event
-                 where tenant_id = :t and sealed_at is null""")
-                .param("t", tenant)
-                .query((rs, n) -> new Unsealed(rs.getLong(1), rs.getObject(2) == null ? null
-                        : rs.getObject(2, OffsetDateTime.class).toInstant()))
-                .single();
-        boolean intact = broken == null && anchorMismatches.isEmpty();
+        r.anchorMismatches().forEach(a -> anchorMismatches.add(a.date() + "@" + a.lastSeq()));
         audit.append(AuditWriter.Event.ofCurrentActor("AUDIT_VERIFY", "core", "audit_event", null, null, Map.of(
-                "from", String.valueOf(from), "to", String.valueOf(to), "intact", String.valueOf(intact),
-                "firstBrokenSeq", broken == null ? "" : broken.toString()), false));
-        return new ChainStatus(last, unsealed.count(), unsealed.oldest(), broken, List.copyOf(anchorMismatches),
-                checked[0], intact);
+                "from", String.valueOf(r.fromSeq()), "to", String.valueOf(r.toSeq()),
+                "intact", String.valueOf(r.intact()), "firstBrokenSeq", firstBroken == null ? "" : firstBroken.toString(),
+                "breaks", String.valueOf(r.breaks().size()), "reportId", r.id().toString()), false));
+        return new ChainStatus(r.lastSealedSeq(), r.unsealedCount(), r.oldestUnsealedAt(), firstBroken,
+                List.copyOf(anchorMismatches), r.anchorsChecked(), r.intact(), r.id(), r.breaks(), r.wormChecked(),
+                r.wormMismatches(), r.purgedThroughSeq());
     }
 
     /** Replaces the old / new values of P2 / P3 columns; returns {@code change} itself when nothing was masked. */

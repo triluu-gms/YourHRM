@@ -86,5 +86,118 @@
     "publishedAt": "Published",
     "loadedAt": "Loaded",
     "empty": "No release has been loaded yet"
+  },
+  "nav": {
+    "masterDataReleases": "Master data releases",
+    "exchangeRates": "Exchange rates"
+  },
+  "notice": {
+    "title": "Master data releases",
+    "subtitle": "Global reference data changes distributed to this company: what was added, changed or retired, and which of your records still use a retired value.",
+    "detailTitle": "Release #{releaseNo}",
+    "empty": "No release notice yet",
+    "acknowledge": "Acknowledge",
+    "acknowledgedDone": "Release acknowledged.",
+    "acknowledged": "Acknowledged",
+    "notAcknowledged": "Not acknowledged",
+    "needsAttention": "Needs attention",
+    "attentionBanner": "{count, plural, one {# release has} other {# releases have}} records still using retired values and {count, plural, one {is} other {are}} not acknowledged.",
+    "referencesHint": "{count, plural, one {# record of this company still uses} other {# records of this company still use}} a value this release retired. Update them to the replacement value, then acknowledge the release.",
+    "referencesTitle": "Records using retired values ({count})",
+    "changesTitle": "Changes ({count})",
+    "noReferences": "No record uses a retired value",
+    "noChanges": "No change",
+    "noSuccessor": "No replacement",
+    "field": {
+      "releaseNo": "Release",
+      "title": "Title",
+      "datasets": "Datasets",
+      "effectiveDate": "Effective",
+      "publishedAt": "Published",
+      "notifiedAt": "Notified",
+      "acknowledgedAt": "Acknowledged at",
+      "changes": "Changes",
+      "retiredReferences": "Records on retired values",
+      "status": "Status",
+      "module": "Module",
+      "entity": "Entity",
+      "record": "Record",
+      "dataset": "Dataset",
+      "retiredCode": "Retired value",
+      "replacedBy": "Replaced by",
+      "itemCode": "Code",
+      "label": "Name",
+      "changeType": "Change"
+    },
+    "changeType": {
+      "ADDED": "Added",
+      "CHANGED": "Changed",
+      "RETIRED": "Retired"
+    },
+    "dataset": {
+      "COUNTRY": "Countries",
+      "CURRENCY": "Currencies",
+      "ADMIN_UNIT": "Administrative units",
+      "BANK": "Banks",
+      "BANK_BRANCH": "Bank branches",
+      "CODE_VALUE": "Code values"
+    }
+  },
+  "rate": {
+    "title": "Exchange rates",
+    "subtitle": "Reference rates published by the platform (read-only) and the company's own rates, by currency pair, rate type and date.",
+    "importHint": "To load many rates at once, use the Excel import with import type {type}.",
+    "import": "Import from Excel",
+    "create": "Add rate",
+    "createTitle": "Add an exchange rate",
+    "editTitle": "Change the exchange rate",
+    "editLabel": "Change rate {pair} of {date}",
+    "deleteLabel": "Delete rate {pair} of {date}",
+    "deleteConfirm": "Delete this rate?",
+    "search": "Search",
+    "empty": "No exchange rate for this filter",
+    "tenant": "Company rate",
+    "reference": "Reference rate",
+    "required": "Required",
+    "rateHint": "Up to 8 decimal places; units of the second currency for one unit of the first.",
+    "field": {
+      "from": "From",
+      "to": "To",
+      "pair": "Pair",
+      "rateType": "Rate type",
+      "period": "Period",
+      "tenantOnly": "Company rates only",
+      "rateDate": "Date",
+      "rate": "Rate",
+      "source": "Source",
+      "origin": "Origin",
+      "note": "Note",
+      "updatedAt": "Updated"
+    },
+    "type": {
+      "SBV_CENTRAL": "SBV central rate",
+      "BANK_BUY": "Bank buying",
+      "BANK_SELL": "Bank selling",
+      "BANK_TRANSFER": "Bank transfer"
+    },
+    "lookup": {
+      "title": "Rate on a date",
+      "from": "Lookup from currency",
+      "to": "Lookup to currency",
+      "date": "On date",
+      "maxAgeDays": "Max age (days)",
+      "run": "Look up",
+      "result": "{pair}: {rate} (rate of {date})"
+    }
+  },
+  "errors": {
+    "no-rate": "There is no rate for this pair and type on or before that date.",
+    "stale-rate": "The latest rate is older than the allowed age.",
+    "duplicate-rate": "A rate for this pair, type and date already exists.",
+    "same-currency": "The two currencies must differ.",
+    "invalid-rate-type": "The rate type is not valid.",
+    "invalid-rate": "The rate must be a positive number with at most 8 decimal places.",
+    "unknown-currency": "Unknown currency code.",
+    "reference-rate": "A platform reference rate cannot be changed or deleted."
   }
 }

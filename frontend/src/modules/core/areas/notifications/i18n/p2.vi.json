@@ -1,0 +1,77 @@
+{
+  "overrides": {
+    "title": "Tùy chỉnh mẫu thông báo",
+    "subtitle": "Nội dung của công ty thay cho mẫu mặc định, theo từng sự kiện, kênh và ngôn ngữ",
+    "search": "Tìm theo mã sự kiện",
+    "field": {
+      "event": "Sự kiện",
+      "channel": "Kênh",
+      "locale": "Ngôn ngữ",
+      "text": "Nội dung đang dùng",
+      "source": "Nguồn",
+      "subject": "Tiêu đề e-mail",
+      "title": "Tiêu đề",
+      "body": "Nội dung"
+    },
+    "tenant": "Của công ty (v{version})",
+    "vendor": "Mặc định",
+    "missing": "Chưa có",
+    "edit": "Sửa",
+    "revert": "Về mặc định",
+    "revertConfirm": "Bỏ nội dung tùy chỉnh và dùng lại mẫu mặc định?",
+    "reverted": "Đã dùng lại mẫu mặc định",
+    "saved": "Đã lưu nội dung tùy chỉnh",
+    "bodyRequired": "Cần nhập nội dung",
+    "placeholders": "Biến được dùng",
+    "preview": "Xem trước",
+    "previewFailed": "Không xem trước được: kiểm tra biến và định dạng",
+    "unknownPlaceholders": "Biến không có trong sự kiện: {names}"
+  },
+  "preferences": {
+    "title": "Tùy chọn thông báo",
+    "subtitle": "Chọn kênh nhận theo từng loại thông báo, giờ yên lặng và bản tin tổng hợp",
+    "categories": "Loại thông báo",
+    "delivery": "Thời điểm gửi",
+    "field": {
+      "category": "Loại",
+      "channels": "Kênh nhận",
+      "digest": "Gộp vào bản tin",
+      "quietFrom": "Yên lặng từ",
+      "quietTo": "đến",
+      "digestTime": "Giờ gửi bản tin",
+      "fallbackChannel": "Kênh dự phòng"
+    },
+    "category": {
+      "SECURITY": "Bảo mật",
+      "WORKFLOW": "Phê duyệt",
+      "PAYSLIP": "Phiếu lương",
+      "REMINDER": "Nhắc việc",
+      "SYSTEM": "Hệ thống",
+      "ANNOUNCEMENT": "Thông báo chung"
+    },
+    "mandatory": "Bắt buộc",
+    "channelsOf": "Kênh nhận cho {category}",
+    "digestOf": "Gộp {category} vào bản tin",
+    "problem": {
+      "mandatory": "Loại bắt buộc: giữ ít nhất một kênh",
+      "digest": "Loại bắt buộc luôn gửi ngay"
+    },
+    "quietHint": "Trong giờ yên lặng, e-mail không bắt buộc được giữ lại và gửi khi hết giờ; thông báo trong ứng dụng vẫn hiện ngay. Khi e-mail không gửi được, thông báo đi qua kênh dự phòng (mặc định: trong ứng dụng).",
+    "save": "Lưu tùy chọn",
+    "saved": "Đã lưu tùy chọn thông báo"
+  },
+  "deliveriesP2": {
+    "fallback": "Dự phòng",
+    "scheduled": "Hẹn gửi {at}",
+    "digest": "Bản tin"
+  },
+  "errors": {
+    "invalid-template": "Mẫu không hợp lệ: chỉ dùng các biến của sự kiện.",
+    "unknown-category": "Loại thông báo không tồn tại.",
+    "channel-not-available": "Kênh này không có cho loại thông báo đã chọn.",
+    "mandatory-category": "Loại thông báo bắt buộc phải giữ ít nhất một kênh.",
+    "digest-not-allowed": "Loại thông báo bắt buộc không gộp vào bản tin.",
+    "invalid-quiet-hours": "Giờ yên lặng cần có giờ bắt đầu và giờ kết thúc khác nhau.",
+    "invalid-channel": "Kênh không hợp lệ."
+  }
+}

@@ -24,6 +24,16 @@ public class RecordingDataSourceConfig {
     }
 
     @Bean
+    TestCustomFieldTargets testCustomFieldTargets() {
+        return new TestCustomFieldTargets();
+    }
+
+    @Bean
+    FlakyRetiredReferences flakyRetiredReferences() {
+        return new FlakyRetiredReferences();
+    }
+
+    @Bean
     TestTenantLimits tenantLimits() {
         return new TestTenantLimits();
     }
@@ -66,6 +76,11 @@ public class RecordingDataSourceConfig {
     @Bean
     TestObjectStorage objectStorage() {
         return new TestObjectStorage();
+    }
+
+    @Bean
+    TestESignatureProvider esignatureProvider() {
+        return new TestESignatureProvider();
     }
 
     @Bean

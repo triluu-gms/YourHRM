@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -27,6 +28,7 @@ import org.springframework.web.multipart.MultipartFile;
 import vn.yourhrm.core.api.CorePermissions;
 import vn.yourhrm.core.api.Documents.DocumentView;
 import vn.yourhrm.core.api.Documents.DownloadLink;
+import vn.yourhrm.core.internal.application.ApprovalChannelGate;
 import vn.yourhrm.core.internal.application.ApprovalTrailService;
 import vn.yourhrm.core.internal.application.WorkflowAttachmentService;
 import vn.yourhrm.core.internal.application.WorkflowEngine;
@@ -40,6 +42,10 @@ import vn.yourhrm.core.internal.application.WorkflowQueryService.InstanceDetail;
 import vn.yourhrm.core.internal.application.WorkflowQueryService.RequestItem;
 import vn.yourhrm.core.internal.application.WorkflowQueryService.TaskItem;
 import vn.yourhrm.core.internal.application.WorkflowQueryService.TrailEntry;
+import vn.yourhrm.core.internal.application.WorkflowReresolutionService;
+import vn.yourhrm.core.internal.application.WorkflowReresolutionService.Outcome;
+import vn.yourhrm.core.internal.application.WorkflowSlaReport;
+import vn.yourhrm.shared.common.tenancy.TenantContext;
 import vn.yourhrm.shared.auth.api.PublicEndpoint;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.workflow.api.WorkflowAction;
@@ -58,12 +64,23 @@ class WorkflowController {
     private final WorkflowAttachmentService attachments;
     private final ApprovalTrailService trails;
 
+    private final WorkflowReresolutionService reresolution;
+    private final WorkflowSlaReport slaReport;
+    private final ApprovalChannelGate channels;
+
     WorkflowController(WorkflowEngine engine, WorkflowQueryService queries, WorkflowAttachmentService attachments,
-            ApprovalTrailService trails) {
+            ApprovalTrailService trails, WorkflowReresolutionService reresolution, WorkflowSlaReport slaReport,
+            ApprovalChannelGate channels) {
         this.engine = engine;
         this.queries = queries;
         this.attachments = attachments;
         this.trails = trails;
+        this.reresolution = reresolution;
+        this.slaReport = slaReport;
+        this.channels = channels;
+    }
+
+    record ReresolveRequest(@NotBlank @Size(max = 1000) String reason) {
     }
 
     record TaskActionRequest(@NotNull WorkflowAction action, @Size(max = 4000) String comment,
@@ -209,6 +226,28 @@ class WorkflowController {
             @RequestParam(name = "processType", required = false) String processType,
             @RequestParam(name = "olderThanHours", required = false) Integer olderThanHours) {
         return queries.console(status, processType, olderThanHours);
+    }
+
+    /** Re-resolves the open steps of a request with today's organisation (BR-CORE-058). */
+    @PostMapping("/instances/{instanceId}/reresolve")
+    @RequiresPermission(value = CorePermissions.WORKFLOW_ADMIN, tenantWide = true)
+    public Outcome reresolve(@PathVariable UUID instanceId, @Valid @RequestBody ReresolveRequest req) {
+        return reresolution.reresolve(instanceId, req.reason());
+    }
+
+    /** SLA report per process type and step (BR-CORE-057). */
+    @GetMapping("/console/sla")
+    @RequiresPermission(value = CorePermissions.WORKFLOW_ADMIN, tenantWide = true)
+    public List<WorkflowSlaReport.Row> sla(@RequestParam("from") LocalDate from, @RequestParam("to") LocalDate to,
+            @RequestParam(name = "processType", required = false) String processType) {
+        return slaReport.report(from, to, processType);
+    }
+
+    /** The approval channels of the tenant (WEB, EMAIL_LINK, ZALO_LINK, MOBILE; BR-CORE-059). */
+    @GetMapping("/channels")
+    @PublicEndpoint(reason = "Channel availability of the caller's tenant; no data")
+    public List<String> channels() {
+        return channels.channels(TenantContext.current().tenantId());
     }
 
     @GetMapping("/console/callbacks")

@@ -2,6 +2,7 @@ package vn.yourhrm.shared.common.storage;
 
 import java.net.URI;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.UUID;
 
 /**
@@ -26,4 +27,34 @@ public interface ObjectStorage {
 
     /** A signed download URL valid for {@code ttl} (at most 15 minutes, NFR-CORE-010); expired URLs are refused. */
     URI signedDownloadUrl(UUID tenantId, String objectKey, String fileName, String contentType, Duration ttl);
+
+    /**
+     * Whether this store offers write-once (WORM) objects with an object-lock retention in compliance mode (S3 Object
+     * Lock or equivalent, in the second VN data centre). Required for the export of the audit chain anchors
+     * (BR-CORE-092, ADR-0027 decision 4). The production adapter is open infrastructure work.
+     */
+    default boolean supportsObjectLock() {
+        return false;
+    }
+
+    /**
+     * Stores {@code content} write-once under {@code objectKey}: neither overwritten nor deleted by anyone (operators
+     * included) before {@code retainUntil}. Storing the same bytes again under a locked key is a no-op; different
+     * bytes are refused with {@link IllegalStateException}.
+     *
+     * @throws UnsupportedOperationException when {@link #supportsObjectLock()} is false
+     */
+    default void putLocked(UUID tenantId, String objectKey, String contentType, byte[] content, LocalDate retainUntil) {
+        throw new UnsupportedOperationException("This object storage has no object lock (WORM) mode");
+    }
+
+    /**
+     * Deletes an object (document retention purge, BR-CORE-104). A locked object is refused before its retention date
+     * with {@link IllegalStateException}; a missing object is not an error.
+     *
+     * @throws UnsupportedOperationException when the store cannot delete
+     */
+    default void delete(UUID tenantId, String objectKey) {
+        throw new UnsupportedOperationException("This object storage cannot delete objects");
+    }
 }

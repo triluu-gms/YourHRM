@@ -1,0 +1,80 @@
+{
+  "grantRequests": {
+    "title": "Privileged role requests",
+    "subtitle": "Privileged roles are granted after approval and expire on their own",
+    "allStatuses": "All statuses",
+    "field": {
+      "user": "User",
+      "role": "Role",
+      "period": "Validity",
+      "reason": "Reason",
+      "status": "Status",
+      "createdAt": "Requested",
+      "note": "Note"
+    },
+    "openEnded": "open-ended",
+    "withdraw": "Withdraw",
+    "withdrawConfirm": "Withdraw this request? Its approval will be cancelled.",
+    "withdrawn": "Request withdrawn",
+    "status": {
+      "PENDING": "Pending",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected",
+      "WITHDRAWN": "Withdrawn",
+      "CANCELLED": "Cancelled",
+      "FAILED": "Could not be applied"
+    },
+    "sodWarnings": "SoD warnings: {rules}"
+  },
+  "assignP2": {
+    "reason": "Reason",
+    "reasonHint": "Required for privileged roles: the grant is sent for approval",
+    "submitted": "Sent for approval. The role is granted once the request is approved.",
+    "sodWarning": "Granted with SoD warnings: {rules}",
+    "selfApproved": "Role granted: self-approved by you as the Tenant Owner (recorded in the approval history and the audit log)."
+  },
+  "sod": {
+    "title": "Segregation of duties (SoD)",
+    "subtitle": "Permission pairs that must not be held by one person",
+    "tabRules": "Rules",
+    "tabConflicts": "Current conflicts",
+    "add": "Add rule",
+    "edit": "Edit rule",
+    "field": {
+      "code": "Code",
+      "name": "Name",
+      "ruleType": "Type",
+      "permissionA": "Permission A",
+      "permissionB": "Permission B",
+      "processTypeCode": "Process type",
+      "enforcement": "Enforcement",
+      "status": "Status",
+      "user": "User",
+      "rolesA": "Roles with A",
+      "rolesB": "Roles with B"
+    },
+    "ruleType": {
+      "PERMISSION_PAIR": "Permission pair",
+      "SAME_ACTOR": "Same actor in one process"
+    },
+    "enforcement": {
+      "BLOCK": "Block",
+      "WARN": "Warn"
+    },
+    "system": "System",
+    "saved": "Rule saved",
+    "deleted": "Rule deleted",
+    "deleteConfirm": "Delete this rule?",
+    "required": "Required",
+    "noConflicts": "No conflicts",
+    "sameActorHint": "Same-actor rules are directional: they stop whoever exercised permission A at an earlier step from exercising permission B at a later step of the same request. To forbid both orders, create two rules (A→B and B→A)."
+  },
+  "errors": {
+    "approval-required": "A privileged role needs approval: enter a reason to send a request.",
+    "reason-required": "Enter the reason for the grant.",
+    "grant-request-pending": "The user already has a pending request for this role.",
+    "sod-conflict": "The grant breaks a segregation-of-duties rule.",
+    "not-pending": "The request is no longer pending.",
+    "system-rule": "System rules cannot be deleted."
+  }
+}

@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Button, Select, Space, Table, Tag, Tooltip, Typography, Upload } from 'antd';
-import { CloudUploadOutlined, DownloadOutlined, UploadOutlined } from '@ant-design/icons';
+import { CloudUploadOutlined, DownloadOutlined, EditOutlined, LockOutlined, UploadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
+import { usePermission } from '@/shared/auth';
 import { DataTable, useFeedback } from '@/shared/components';
 import { formatDateTime } from '@/shared/format';
 import {
@@ -22,6 +23,9 @@ import {
   useDownloadLink,
   useUploadDocument,
 } from './queries';
+import { CorePermissions as P } from '../../permissions';
+import { EsignDrawer } from './EsignDrawer';
+import { LegalHoldModal } from './RetentionActions';
 import { DOCUMENTS_NS } from './i18n';
 
 /** Antivirus state of a file: only CLEAN and SKIPPED can be downloaded (`DocumentService.downloadLink`). */
@@ -70,6 +74,9 @@ export function DocumentsPanel({
   const addVersion = useAddDocumentVersion(ownerEntityType, ownerEntityId);
   const link = useDownloadLink();
   const [newType, setNewType] = useState<string | undefined>(documentTypeCode);
+  const canHold = usePermission(P.DOCUMENT_RETENTION_MANAGE);
+  const [esignFor, setEsignFor] = useState<DocumentView | null>(null);
+  const [holdFor, setHoldFor] = useState<DocumentView | null>(null);
 
   const ownTypes = (types.data ?? []).filter((x) => x.ownerEntityType === ownerEntityType);
   const typeOf = (code: string): DocumentTypeDefinition | undefined =>
@@ -212,21 +219,60 @@ export function DocumentsPanel({
               const v = currentVersion(d);
               const ready = !!v && isDownloadable(v) && d.currentVersionNo > 0;
               return (
-                <Tooltip title={ready ? undefined : t('panel.notReady')}>
-                  <Button
-                    size="small"
-                    icon={<DownloadOutlined />}
-                    disabled={!ready}
-                    loading={link.isPending && link.variables?.documentId === d.id}
-                    aria-label={t('panel.downloadLabel', { title: d.title })}
-                    onClick={() => void open(d.id)}
-                  />
-                </Tooltip>
+                <Space size={4}>
+                  <Tooltip title={ready ? undefined : t('panel.notReady')}>
+                    <Button
+                      size="small"
+                      icon={<DownloadOutlined />}
+                      disabled={!ready}
+                      loading={link.isPending && link.variables?.documentId === d.id}
+                      aria-label={t('panel.downloadLabel', { title: d.title })}
+                      onClick={() => void open(d.id)}
+                    />
+                  </Tooltip>
+                  {canManage ? (
+                    <Tooltip title={t('esign.open')}>
+                      <Button
+                        size="small"
+                        icon={<EditOutlined />}
+                        aria-label={t('esign.openLabel', { title: d.title })}
+                        onClick={() => setEsignFor(d)}
+                      />
+                    </Tooltip>
+                  ) : null}
+                  {canHold ? (
+                    <Tooltip title={t('retention.legalHold')}>
+                      <Button
+                        size="small"
+                        icon={<LockOutlined />}
+                        type={d.legalHold ? 'primary' : 'default'}
+                        aria-label={t('retention.legalHoldLabel', { title: d.title })}
+                        onClick={() => setHoldFor(d)}
+                      />
+                    </Tooltip>
+                  ) : null}
+                </Space>
               );
             },
           },
         ]}
       />
+      {esignFor ? (
+        <EsignDrawer
+          documentId={esignFor.id}
+          title={esignFor.title}
+          canManage={canManage}
+          onClose={() => setEsignFor(null)}
+        />
+      ) : null}
+      {holdFor ? (
+        <LegalHoldModal
+          documentId={holdFor.id}
+          title={holdFor.title}
+          onHold={holdFor.legalHold}
+          onClose={() => setHoldFor(null)}
+        />
+      ) : null}
     </div>
   );
 }

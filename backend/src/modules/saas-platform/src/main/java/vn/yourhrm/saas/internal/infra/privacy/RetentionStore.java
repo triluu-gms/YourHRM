@@ -39,6 +39,19 @@ public class RetentionStore {
                 .list();
     }
 
+    /** The tenant's own row for {@code dataCategory} (not the platform default), if any (C-26, CORE-P2-26). */
+    public java.util.Optional<PolicyRow> tenantOverride(UUID tenant, String dataCategory) {
+        return db.jdbc().sql("""
+                        select data_category, saas.retention_iso(retention_period), saas.retention_iso(legal_floor),
+                               anchor_event, action
+                          from saas.retention_policy
+                         where tenant_id = :t and tenant_id <> sys.global_tenant_id() and data_category = :c""")
+                .param("t", tenant).param("c", dataCategory)
+                .query((rs, n) -> new PolicyRow(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                        rs.getString(5), false))
+                .optional();
+    }
+
     /** The tenant's display name (its own row of {@code saas.tenant}), for document headers. */
     public String tenantName(UUID tenant) {
         return db.jdbc().sql("select name from saas.tenant where id = :t").param("t", tenant).query(String.class)

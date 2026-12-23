@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Button, Input, Modal, Select, Space, Typography } from 'antd';
+import { Button, Input, Modal, Select, Space, Tag, Typography } from 'antd';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -128,6 +128,7 @@ export function TasksPage() {
                   {t('tasks.step')} {row.stepNo}
                   {row.stepNameVi ? ` – ${row.stepNameVi}` : ''}
                 </Typography.Text>
+                <TaskTags task={row} />
               </div>
             ),
           },
@@ -136,6 +137,16 @@ export function TasksPage() {
           { title: t('tasks.summary'), key: 'summary', render: (_, row) => <SummaryCell summary={row.summary} withEmployee={false} /> },
           { title: t('tasks.submittedAt'), key: 'submittedAt', render: (_, row) => formatDateTime(row.submittedAt) },
           { title: t('tasks.assignedAt'), key: 'assignedAt', render: (_, row) => formatDateTime(row.assignedAt) },
+          {
+            title: t('tasks.dueAt'),
+            key: 'dueAt',
+            render: (_, row) =>
+              row.dueAt ? (
+                <Typography.Text type={row.overdue ? 'danger' : undefined}>{formatDateTime(row.dueAt)}</Typography.Text>
+              ) : (
+                '—'
+              ),
+          },
           { title: tc('field.status'), key: 'status', render: (_, row) => <WorkflowStatusTag status={row.instanceStatus} /> },
           {
             title: tc('field.actions'),
@@ -144,7 +155,7 @@ export function TasksPage() {
             render: (_, row) => (
               <Space size="small" wrap>
                 <Button type="primary" size="small" onClick={() => setActing(row)}>
-                  {t('tasks.act')}
+                  {row.stepType === 'FYI' ? t('tasks.acknowledge') : t('tasks.act')}
                 </Button>
                 <PermissionGate anyOf={[P.WORKFLOW_REASSIGN, P.WORKFLOW_ADMIN]}>
                   <Button size="small" onClick={() => setReassigning(row)}>
@@ -178,6 +189,29 @@ export function TasksPage() {
         </label>
         <Input.TextArea id="bulk-comment" rows={3} maxLength={4000} value={bulkComment} onChange={(e) => setBulkComment(e.target.value)} />
       </Modal>
+    </div>
+  );
+}
+
+/** Information-only, delegated and overdue markers of an inbox row (BR-CORE-053/055/057); text, not colour only. */
+export function TaskTags({ task }: { task: TaskItem }) {
+  const { t } = useTranslation('core-workflow');
+  const tags: { key: string; color?: string; text: string }[] = [];
+  if (task.stepType === 'FYI') tags.push({ key: 'fyi', color: 'blue', text: t('tasks.fyi') });
+  if (task.branchKey) tags.push({ key: 'branch', text: t('tasks.branch', { branch: task.branchKey }) });
+  if (task.onBehalfOfName) tags.push({ key: 'obo', color: 'purple', text: t('tasks.onBehalfOf', { name: task.onBehalfOfName }) });
+  if (task.delegatedToName) tags.push({ key: 'to', color: 'geekblue', text: t('tasks.delegatedTo', { name: task.delegatedToName }) });
+  if (task.overdue) tags.push({ key: 'overdue', color: 'red', text: t('tasks.overdue') });
+  if (tags.length === 0) return null;
+  return (
+    <div style={{ marginTop: 4 }}>
+      <Space size={[4, 4]} wrap>
+        {tags.map((x) => (
+          <Tag key={x.key} color={x.color} style={{ marginInlineEnd: 0 }}>
+            {x.text}
+          </Tag>
+        ))}
+      </Space>
     </div>
   );
 }
