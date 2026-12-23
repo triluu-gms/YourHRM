@@ -39,7 +39,11 @@
       "myOvertime": "Làm thêm của tôi",
       "myRequests": "Yêu cầu của tôi",
       "myCorrections": "Điều chỉnh chấm công",
-      "myOvertimeRequests": "Đăng ký làm thêm của tôi"
+      "myOvertimeRequests": "Đăng ký làm thêm của tôi",
+      "rosters": "Phân ca",
+      "shiftSwaps": "Yêu cầu đổi ca",
+      "daySwaps": "Hoán đổi ngày làm việc",
+      "myShiftSwaps": "Đổi ca của tôi"
     }
   }
 }

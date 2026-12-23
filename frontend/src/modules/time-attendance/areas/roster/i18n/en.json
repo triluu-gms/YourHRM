@@ -1,0 +1,131 @@
+{
+  "field": {
+    "name": "Name",
+    "period": "Period",
+    "status": "Status",
+    "findings": "Validation",
+    "employee": "Employee",
+    "workDate": "Date",
+    "dayKind": "Day kind",
+    "shift": "Shift"
+  },
+  "status": {
+    "DRAFT": "Draft",
+    "PUBLISHED": "Published",
+    "CANCELLED": "Cancelled"
+  },
+  "kind": {
+    "WORK": "Working day",
+    "OFF": "Day off",
+    "REST": "Weekly rest"
+  },
+  "kindShort": {
+    "WORK": "Work",
+    "OFF": "Off",
+    "REST": "Rest"
+  },
+  "severity": {
+    "BLOCKING": "Blocking",
+    "WARNING": "Warning"
+  },
+  "finding": {
+    "rest-between-shifts": "Rest between two shifts below the minimum (12 h)",
+    "shift-overlap": "Two shifts overlap",
+    "weekly-rest-missing": "No 24 h of rest in a row within 7 days",
+    "monthly-rest-below-average": "Fewer than 4 days off a month on average",
+    "day-hours-over-max": "Normal hours of the day above the maximum (10 h)",
+    "day-hours-weekly-regime": "Above 8 h a day: only allowed when hours are counted per week",
+    "week-hours-over-max": "Normal hours of the week above 48 h",
+    "protected-night-shift": "Night shift for a protected worker",
+    "protected-night-consent": "Night shift for a protected worker: needs the employee's consent",
+    "not-employed": "Shift planned outside the employment",
+    "no-schedule-assignment": "No schedule assignment on this day, the roster line will not apply",
+    "shift-inactive": "The shift is no longer active",
+    "legal-parameter-missing": "Legal parameter missing, its check is skipped"
+  },
+  "rosters": {
+    "title": "Rosters",
+    "subtitle": "Plan, copy, validate and publish rosters per org unit / location for a period",
+    "new": "New roster",
+    "allUnits": "All org units",
+    "range": "Date range",
+    "empty": "No roster in this range",
+    "findingCount": "{count, number} findings, {blocking, number} blocking"
+  },
+  "detail": {
+    "fill": "Fill from patterns",
+    "filled": "Days filled from the schedule patterns",
+    "addLine": "Add line",
+    "editLine": "Edit shift",
+    "removeLine": "Remove line",
+    "validate": "Validate",
+    "validated": "Validated: {count, number} findings, {blocking, number} blocking",
+    "publish": "Publish",
+    "published": "Roster published, the employees were notified",
+    "cancel": "Cancel roster",
+    "cancelled": "Cancelled: {reason}",
+    "cancelledDone": "Roster cancelled",
+    "overridden": "Published / changed despite blocking findings, reason: {reason}",
+    "findingsTitle": "{count, number} validation findings",
+    "noFindings": "The roster is valid, no findings",
+    "empty": "No lines yet: fill from the patterns or add lines",
+    "overrideTitle": "Continue despite blocking findings?",
+    "overrideIntro": "The roster breaks working / rest time rules (see the findings). You may override them; the reason is kept on the roster and in the audit log.",
+    "overrideConfirm": "Continue with a reason",
+    "copyTitle": "Copy to a new period",
+    "copyStart": "First day of the new period",
+    "copied": "{copied, number} lines copied ({skipped, number} skipped outside the employment)"
+  },
+  "swaps": {
+    "title": "Shift swap requests",
+    "subtitle": "Shift swaps between colleagues: both agree, the shift lead approves",
+    "empty": "No shift swap requests",
+    "requester": "Requester",
+    "requesterDate": "Day given",
+    "partner": "Colleague",
+    "partnerDate": "Day taken"
+  },
+  "swapStatus": {
+    "PENDING_PARTNER": "Waiting for the colleague",
+    "PENDING_APPROVAL": "Waiting for the shift lead",
+    "APPROVED": "Approved",
+    "DECLINED": "Declined by the colleague",
+    "REJECTED": "Rejected",
+    "CANCELLED": "Cancelled",
+    "FAILED": "Could not be applied"
+  },
+  "my": {
+    "title": "My shift swaps",
+    "subtitle": "Ask a colleague of the same roster to swap shifts, answer a colleague's request",
+    "request": "Ask for a swap",
+    "send": "Send",
+    "sent": "Request sent to your colleague",
+    "myDate": "My shift day (given)",
+    "partnerDate": "Colleague's day (taken)",
+    "colleague": "Colleague",
+    "noRoster": "You have no published roster on this day",
+    "accept": "Accept",
+    "accepted": "Accepted, waiting for the shift lead",
+    "decline": "Decline",
+    "declined": "Request declined",
+    "cancel": "Cancel",
+    "cancelConfirm": "Cancel this shift swap request?",
+    "cancelled": "Request cancelled"
+  },
+  "daySwaps": {
+    "title": "Day swaps",
+    "subtitle": "Take a working day off and work a make-up day instead, per legal entity (optionally a location / employee category)",
+    "new": "New day swap",
+    "year": "Year",
+    "includeCancelled": "Show cancelled",
+    "pickLegalEntity": "Choose a legal entity to see its day swaps",
+    "empty": "No day swap this year",
+    "offDate": "Day off",
+    "workDate": "Make-up day",
+    "category": "Employee category",
+    "all": "All",
+    "legalRef": "Reference (notice / decision)",
+    "cancel": "Cancel day swap",
+    "cancelled": "Day swap cancelled"
+  }
+}

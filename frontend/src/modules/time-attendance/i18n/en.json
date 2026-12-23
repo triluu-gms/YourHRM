@@ -39,7 +39,11 @@
       "myOvertime": "My overtime",
       "myRequests": "My requests",
       "myCorrections": "Attendance corrections",
-      "myOvertimeRequests": "My overtime requests"
+      "myOvertimeRequests": "My overtime requests",
+      "rosters": "Rosters",
+      "shiftSwaps": "Shift swap requests",
+      "daySwaps": "Day swaps",
+      "myShiftSwaps": "My shift swaps"
     }
   }
 }
