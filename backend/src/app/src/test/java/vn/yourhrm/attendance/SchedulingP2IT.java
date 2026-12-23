@@ -182,4 +182,170 @@ class SchedulingP2IT extends IntegrationTest {
         assertThat(ADMIN.queryForObject("select count(*) from att.outbox_event where tenant_id = ? and event_type = ?",
                 Integer.class, w.tenant(), "att.DaySwapChanged")).isEqualTo(2);
     }
+
+    // ============================================================================================ BR-ATT-017/018
+
+    ResultActions putJson(TestUser user, String path, String json) throws Exception {
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(BASE + path)
+                .with(as(user)).contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    int rosterVersion(World w, String id) throws Exception {
+        return JsonPath.read(body(mvc.perform(get(BASE + "/rosters/" + id).with(as(w.admin())))
+                .andExpect(status().isOk())), "$.roster.version");
+    }
+
+    @Test
+    void aRosterIsFilledValidatedPublishedCopiedAndCancelled() throws Exception {
+        World w = world("att-p2-roster");
+        TestLegalParameters.define(w.tenant(), AttendanceLegalParameters.REST_MIN_BETWEEN_SHIFTS_HOURS, 12);
+        TestLegalParameters.define(w.tenant(), AttendanceLegalParameters.REST_WEEKLY_MIN_HOURS, 24);
+        TestLegalParameters.define(w.tenant(), AttendanceLegalParameters.REST_MONTHLY_AVG_MIN_DAYS, 4);
+        TestLegalParameters.define(w.tenant(), AttendanceLegalParameters.MAX_NORMAL_HOURS_DAY_WEEKLY, 10);
+        shift(w, "DAY", "08:00", "17:00", LUNCH);
+        shift(w, "NIGHT", "22:00", "06:00", "{\"start\":\"02:00\",\"end\":\"02:45\"}");
+        UUID p5 = pattern(w, "P5D", "DAY", "DAY", "DAY", "DAY", "DAY", "OFF", "REST");
+        UUID a = employee(w, null, "WORKER", p5);
+        UUID b = employee(w, null, "WORKER", p5);
+
+        String created = body(postJson(w.admin(), "/rosters", """
+                {"legalEntityId":"%s","orgUnitId":"%s","periodStart":"2027-02-01","periodEnd":"2027-02-14",
+                 "name":"Phân ca tháng 2"}""".formatted(w.le(), w.orgUnit())).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.roster.status").value("DRAFT")));
+        String id = JsonPath.read(created, "$.roster.id");
+        // longer than 63 days is refused
+        postJson(w.admin(), "/rosters", """
+                {"legalEntityId":"%s","orgUnitId":"%s","periodStart":"2027-02-01","periodEnd":"2027-04-30",
+                 "name":"x"}""".formatted(w.le(), w.orgUnit())).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("roster-too-long"));
+
+        // fill from the patterns: 14 lines per employee
+        String filled = body(postJson(w.admin(), "/rosters/" + id + "/fill", "{\"version\":0}")
+                .andExpect(status().isOk()));
+        assertThat((List<?>) JsonPath.read(filled, "$.lines")).hasSize(28);
+        assertThat((List<String>) JsonPath.read(filled, "$.lines[?(@.workDate=='2027-02-06')].dayKind"))
+                .containsOnly("OFF");
+
+        // a night shift on Monday then the day shift on Tuesday: 2 h of rest
+        int v = rosterVersion(w, id);
+        putJson(w.admin(), "/rosters/" + id + "/lines", """
+                {"version":%d,"lines":[{"employmentId":"%s","workDate":"2027-02-01","dayKind":"WORK",
+                 "shiftCode":"night","note":"Thiếu người ca đêm"}]}""".formatted(v, a)).andExpect(status().isOk());
+        String validation = body(postJson(w.admin(), "/rosters/" + id + "/validate", "{}")
+                .andExpect(status().isOk()));
+        assertThat((List<String>) JsonPath.read(validation, "$.findings[?(@.severity=='BLOCKING')].code"))
+                .contains("rest-between-shifts");
+        assertThat((Integer) JsonPath.read(validation, "$.blockingCount")).isPositive();
+
+        v = rosterVersion(w, id);
+        postJson(w.admin(), "/rosters/" + id + "/publish", "{\"version\":%d}".formatted(v))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("roster-invalid"))
+                .andExpect(jsonPath("$.findings[0].code").exists());
+        // an override needs att.roster.override
+        postJson(w.admin(), "/rosters/" + id + "/publish",
+                "{\"version\":%d,\"overrideReason\":\"Khẩn cấp\"}".formatted(v)).andExpect(status().isForbidden());
+
+        // corrected: Tuesday off after the night
+        putJson(w.admin(), "/rosters/" + id + "/lines", """
+                {"version":%d,"lines":[{"employmentId":"%s","workDate":"2027-02-02","dayKind":"OFF"}]}"""
+                .formatted(v, a)).andExpect(status().isOk());
+        v = rosterVersion(w, id);
+        postJson(w.admin(), "/rosters/" + id + "/publish", "{\"version\":%d}".formatted(v))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.roster.status").value("PUBLISHED"))
+                .andExpect(jsonPath("$.roster.blockingCount").value(0));
+        String pa = plan(w, a, "2027-02-01", "2027-02-02");
+        assertThat((String) JsonPath.read(pa, "$[0].shiftCode")).isEqualTo("NIGHT");
+        assertThat((String) JsonPath.read(pa, "$[0].planSource")).isEqualTo("ROSTER");
+        assertThat((String) JsonPath.read(pa, "$[1].dayKind")).isEqualTo("OFF");
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from att.outbox_event where tenant_id = ? and event_type = 'att.PlannedDaysChanged'
+                   and payload ->> 'cause' = 'ROSTER_PUBLISHED'""", Integer.class, w.tenant())).isEqualTo(2);
+
+        // a published line changes on an open day: line_version goes up, an event for that employment only
+        v = rosterVersion(w, id);
+        String changed = body(putJson(w.admin(), "/rosters/" + id + "/lines", """
+                {"version":%d,"lines":[{"employmentId":"%s","workDate":"2027-02-03","dayKind":"OFF"}]}"""
+                .formatted(v, b)).andExpect(status().isOk()));
+        assertThat((List<Integer>) JsonPath.read(changed,
+                "$.lines[?(@.workDate=='2027-02-03' && @.employmentId=='%s')].lineVersion".formatted(b)))
+                .containsExactly(2);
+        assertThat((String) JsonPath.read(plan(w, b, "2027-02-03", "2027-02-03"), "$[0].dayKind")).isEqualTo("OFF");
+
+        // a second roster with a line for the same day cannot be published
+        String other = JsonPath.read(body(postJson(w.admin(), "/rosters", """
+                {"legalEntityId":"%s","orgUnitId":"%s","periodStart":"2027-02-10","periodEnd":"2027-02-20",
+                 "name":"Trùng"}""".formatted(w.le(), w.orgUnit())).andExpect(status().isCreated())), "$.roster.id");
+        putJson(w.admin(), "/rosters/" + other + "/lines", """
+                {"version":0,"lines":[{"employmentId":"%s","workDate":"2027-02-12","shiftCode":"DAY"}]}"""
+                .formatted(a)).andExpect(status().isOk());
+        postJson(w.admin(), "/rosters/" + other + "/publish", "{\"version\":1}").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("roster-overlap"));
+
+        // copied two weeks later: same lines moved by 14 days, a new draft
+        String copy = body(postJson(w.admin(), "/rosters/" + id + "/copy", """
+                {"periodStart":"2027-02-15"}""").andExpect(status().isCreated()));
+        assertThat((String) JsonPath.read(copy, "$.roster.roster.periodEnd")).isEqualTo("2027-02-28");
+        assertThat((String) JsonPath.read(copy, "$.roster.roster.status")).isEqualTo("DRAFT");
+        assertThat((Integer) JsonPath.read(copy, "$.copiedLines")).isEqualTo(28);
+        assertThat((List<String>) JsonPath.read(copy,
+                "$.roster.lines[?(@.workDate=='2027-02-15' && @.employmentId=='%s')].shiftCode".formatted(a)))
+                .containsExactly("NIGHT");
+
+        // cancelled: the pattern applies again, and a day in a CLOSED period refuses the cancellation
+        v = rosterVersion(w, id);
+        postJson(w.admin(), "/rosters/" + id + "/cancel", "{\"version\":%d,\"reason\":\"Lập lại\"}".formatted(v))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.roster.status").value("CANCELLED"));
+        assertThat((String) JsonPath.read(plan(w, a, "2027-02-01", "2027-02-01"), "$[0].shiftCode"))
+                .isEqualTo("DAY");
+        mvc.perform(get(BASE + "/rosters").with(as(w.admin())).param("orgUnitId", w.orgUnit().toString())
+                .param("from", "2027-02-01").param("to", "2027-02-28")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3));
+    }
+
+    @Test
+    void validationFlagsNightShiftsOfProtectedWorkersAndDaysOutsideTheEmployment() throws Exception {
+        World w = world("att-p2-roster-protected");
+        TestLegalParameters.define(w.tenant(), AttendanceLegalParameters.NIGHT_PROTECTED_RULES,
+                java.util.Map.of("CHILD_UNDER_12M", "CONSENT", "PREGNANCY", "BLOCK"));
+        shift(w, "DAY", "08:00", "17:00", LUNCH);
+        shift(w, "NIGHT", "22:00", "06:00", "{\"start\":\"02:00\",\"end\":\"02:45\"}");
+        UUID p5 = pattern(w, "P5N", "DAY", "DAY", "DAY", "DAY", "DAY", "OFF", "REST");
+        UUID c = employee(w, null, "WORKER", p5);
+        UUID person = Ids.newId();
+        ADMIN.update("""
+                insert into att.ext_hr_employment (tenant_id, employment_id, person_id, legal_entity_id, hire_date,
+                       termination_date, status, worker_category_code, source_event_id, source_version)
+                values (?, ?, ?, ?, '2027-01-01', '2027-02-10', 'ACTIVE', 'EMPLOYEE', ?, 1)""",
+                w.tenant(), c, person, w.le(), Ids.newId());
+        ADMIN.update("""
+                insert into att.ext_hr_special_status (tenant_id, source_record_id, person_id, protection_type,
+                       valid_from, source_event_id, source_version)
+                values (?, ?, ?, 'CHILD_UNDER_12M', '2026-10-01', ?, 1)""", w.tenant(), Ids.newId(), person, Ids.newId());
+
+        String id = JsonPath.read(body(postJson(w.admin(), "/rosters", """
+                {"legalEntityId":"%s","orgUnitId":"%s","periodStart":"2027-02-01","periodEnd":"2027-02-14",
+                 "name":"Ca đêm"}""".formatted(w.le(), w.orgUnit())).andExpect(status().isCreated())), "$.roster.id");
+        putJson(w.admin(), "/rosters/" + id + "/lines", """
+                {"version":0,"lines":[{"employmentId":"%s","workDate":"2027-02-03","shiftCode":"NIGHT"},
+                 {"employmentId":"%s","workDate":"2027-02-12","shiftCode":"DAY"}]}""".formatted(c, c))
+                .andExpect(status().isOk());
+        String v1 = body(postJson(w.admin(), "/rosters/" + id + "/validate", "{}").andExpect(status().isOk()));
+        assertThat((List<String>) JsonPath.read(v1, "$.findings[?(@.workDate=='2027-02-03')].code"))
+                .contains("protected-night-consent");
+        assertThat((List<String>) JsonPath.read(v1, "$.findings[?(@.code=='protected-night-consent')].severity"))
+                .containsOnly("WARNING");
+        assertThat((List<String>) JsonPath.read(v1, "$.findings[?(@.workDate=='2027-02-12')].code"))
+                .contains("not-employed");
+        // the message never names the protection
+        assertThat(v1).doesNotContain("CHILD_UNDER_12M");
+
+        ADMIN.update("""
+                insert into att.ext_hr_special_status (tenant_id, source_record_id, person_id, protection_type,
+                       valid_from, source_event_id, source_version)
+                values (?, ?, ?, 'PREGNANCY', '2027-01-15', ?, 1)""", w.tenant(), Ids.newId(), person, Ids.newId());
+        String v2 = body(postJson(w.admin(), "/rosters/" + id + "/validate", "{}").andExpect(status().isOk()));
+        assertThat((List<String>) JsonPath.read(v2, "$.findings[?(@.code=='protected-night-shift')].severity"))
+                .containsOnly("BLOCKING");
+        assertThat(v2).doesNotContain("PREGNANCY");
+    }
 }
