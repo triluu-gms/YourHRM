@@ -174,6 +174,9 @@ class RecruitmentPermissionCatalogue implements PermissionCatalogue {
                         "View candidate identity and sensitive documents").asSensitive(),
                 PermissionDefinition.of(RecruitmentPermissions.HIRING_REPORT_VIEW, PermissionAction.VIEW,
                         "Xem báo cáo tuyển dụng (nguồn, chi phí, giới thiệu, đa dạng, tuân thủ)",
-                        "View hiring reports"));
+                        "View hiring reports"),
+                PermissionDefinition.of(RecruitmentPermissions.PORTAL_KEY_MANAGE, PermissionAction.ADMIN,
+                        "Quản lý khóa ký cổng ứng viên (xem phiên bản, xoay khóa)",
+                        "Manage candidate portal signing keys (versions, rotation)").asPrivileged());
     }
 }

@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.recruitment.api.RecruitmentPermissions;
 import vn.yourhrm.recruitment.internal.hire.PreboardingRules.ItemType;
+import vn.yourhrm.recruitment.internal.hire.PreboardingRules.ScanLimits;
+import vn.yourhrm.recruitment.internal.hire.PreboardingService.ScanView;
 import vn.yourhrm.recruitment.internal.hire.PreboardingService.ChecklistView;
 import vn.yourhrm.recruitment.internal.hire.PreboardingService.ItemTypeView;
 import vn.yourhrm.recruitment.internal.hire.PreboardingService.ItemValue;
@@ -34,7 +36,20 @@ class PreboardingController {
 
     record ItemTypeRequest(@NotBlank String nameVi, String nameEn, @NotBlank String valueKind,
             @NotBlank String handoffGroup, Boolean requiresDocument, Boolean mandatory, Boolean sensitive,
-            Boolean enabled, String legalBasisNote, Integer sortOrder) {
+            Boolean enabled, String legalBasisNote, Integer sortOrder, Integer scanMaxFiles, Long scanMaxBytes,
+            List<String> scanMediaTypes) {
+
+        /** The scan limits to store: null when none is given; a missing one keeps the current (or default) value. */
+        ScanLimits limits(ItemTypeView current) {
+            if (scanMaxFiles == null && scanMaxBytes == null && scanMediaTypes == null) {
+                return null;
+            }
+            ScanLimits base = current == null ? PreboardingRules.DEFAULT_SCAN_LIMITS
+                    : new ScanLimits(current.scanMaxFiles(), current.scanMaxBytes(), current.scanMediaTypes());
+            return new ScanLimits(scanMaxFiles == null ? base.maxFiles() : scanMaxFiles,
+                    scanMaxBytes == null ? base.maxBytes() : scanMaxBytes,
+                    scanMediaTypes == null ? base.mediaTypes() : scanMediaTypes);
+        }
     }
 
     record ValueRequest(String value, Map<String, String> details, UUID documentId) {
@@ -55,10 +70,20 @@ class PreboardingController {
     @PutMapping("/preboarding-item-types/{code}")
     @RequiresPermission(RecruitmentPermissions.PREBOARDING_CONFIG)
     public ItemTypeView saveType(@PathVariable String code, @Valid @RequestBody ItemTypeRequest r) {
-        return preboarding.saveType(new ItemType(code, r.nameVi(), r.nameEn(), r.valueKind(), r.handoffGroup(),
+        ItemType t = new ItemType(code, r.nameVi(), r.nameEn(), r.valueKind(), r.handoffGroup(),
                 Boolean.TRUE.equals(r.requiresDocument()), !Boolean.FALSE.equals(r.mandatory()),
                 Boolean.TRUE.equals(r.sensitive()), !Boolean.FALSE.equals(r.enabled()), r.legalBasisNote(),
-                r.sortOrder() == null ? 100 : r.sortOrder()));
+                r.sortOrder() == null ? 100 : r.sortOrder());
+        ItemTypeView current = r.scanMaxFiles() == null && r.scanMaxBytes() == null && r.scanMediaTypes() == null
+                ? null : preboarding.types().stream().filter(v -> v.code().equals(code)).findFirst().orElse(null);
+        return preboarding.saveType(t, r.limits(current));
+    }
+
+    /** The current scans of an item (D-rec-dev4-03); a scan opens through the candidate files (audited). */
+    @GetMapping("/applications/{applicationId}/preboarding/items/{itemCode}/scans")
+    @RequiresPermission(RecruitmentPermissions.PREBOARDING_VIEW)
+    public List<ScanView> scans(@PathVariable UUID applicationId, @PathVariable String itemCode) {
+        return preboarding.scans(applicationId, itemCode);
     }
 
     @PostMapping("/applications/{applicationId}/preboarding/open")

@@ -67,4 +67,5 @@ export const RecruitmentPermissions = {
   CANDIDATE_DOCUMENT_VIEW: 'rec.candidate_document.view',
   CANDIDATE_DOCUMENT_VIEW_SENSITIVE: 'rec.candidate_document.view_sensitive',
   HIRING_REPORT_VIEW: 'rec.hiring_report.view',
+  PORTAL_KEY_MANAGE: 'rec.portal_key.manage',
 } as const;

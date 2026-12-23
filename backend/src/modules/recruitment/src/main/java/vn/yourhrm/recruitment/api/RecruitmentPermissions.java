@@ -173,4 +173,6 @@ public final class RecruitmentPermissions {
     public static final String CANDIDATE_DOCUMENT_VIEW_SENSITIVE = "rec.candidate_document.view_sensitive";
     /** Recruitment analytics R-05, R-06, R-10, R-11, R-12, R-13 and the P14 hiring statistics. */
     public static final String HIRING_REPORT_VIEW = "rec.hiring_report.view";
+    /** Candidate portal signing keys: see versions, rotate (scheduled / emergency) (D-rec-dev4-02). */
+    public static final String PORTAL_KEY_MANAGE = "rec.portal_key.manage";
 }
