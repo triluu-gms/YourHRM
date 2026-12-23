@@ -6,6 +6,7 @@ import {
   type HireCommand,
   type PeopleStatus,
   type ProgramCommand,
+  type QualityDimension,
   type ReportCode,
   type SubmitReferral,
 } from './api';
@@ -20,7 +21,8 @@ export const hiringKeys = {
   myReferrals: ['rec', 'hiring', 'referrals', 'mine'] as const,
   referrals: (status?: string) => ['rec', 'hiring', 'referrals', status ?? ''] as const,
   costs: (p: { from?: ISODate; to?: ISODate; category?: string }) => ['rec', 'hiring', 'costs', p] as const,
-  report: (code: ReportCode, from: ISODate, to: ISODate) => ['rec', 'hiring', 'report', code, from, to] as const,
+  report: (code: ReportCode, from: ISODate, to: ISODate, dimension?: QualityDimension) =>
+    ['rec', 'hiring', 'report', code, from, to, dimension ?? null] as const,
   holds: ['rec', 'hiring', 'holds'] as const,
 };
 
@@ -110,8 +112,12 @@ export function useCostActions() {
   };
 }
 
-export const useReport = (code: ReportCode, from: ISODate, to: ISODate) =>
-  useQuery({ queryKey: hiringKeys.report(code, from, to), queryFn: () => hiringApi.report(code, from, to), retry: false });
+export const useReport = (code: ReportCode, from: ISODate, to: ISODate, dimension?: QualityDimension) =>
+  useQuery({
+    queryKey: hiringKeys.report(code, from, to, dimension),
+    queryFn: () => hiringApi.report(code, from, to, dimension),
+    retry: false,
+  });
 
 export const useHolds = () => useQuery({ queryKey: hiringKeys.holds, queryFn: () => hiringApi.holds(true) });
 

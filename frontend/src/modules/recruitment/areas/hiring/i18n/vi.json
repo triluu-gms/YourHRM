@@ -149,7 +149,13 @@
     "period": "Kỳ",
     "totals": "Tổng hợp",
     "suppressed": "< 5 (ẩn)",
-    "notes": "Ghi chú"
+    "notes": "Ghi chú",
+    "dimension": "Nhóm theo",
+    "by": {
+      "source": "Nguồn tuyển",
+      "recruiter": "Người tuyển dụng (recruiter)"
+    },
+    "noRecruiter": "Chưa gán recruiter"
   },
   "report": {
     "source-effectiveness": "R-05 Hiệu quả nguồn tuyển",

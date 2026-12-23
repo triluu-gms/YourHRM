@@ -149,7 +149,13 @@
     "period": "Period",
     "totals": "Totals",
     "suppressed": "< 5 (hidden)",
-    "notes": "Notes"
+    "notes": "Notes",
+    "dimension": "Group by",
+    "by": {
+      "source": "Source",
+      "recruiter": "Recruiter"
+    },
+    "noRecruiter": "No recruiter"
   },
   "report": {
     "source-effectiveness": "R-05 Source effectiveness",
