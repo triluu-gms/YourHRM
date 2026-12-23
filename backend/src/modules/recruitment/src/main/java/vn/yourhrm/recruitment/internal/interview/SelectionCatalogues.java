@@ -50,6 +50,12 @@ public class SelectionCatalogues implements SettingCatalogue, NotificationTempla
     public static final LocalTime DEFAULT_DAY_END = LocalTime.of(17, 30);
 
     public static final String INTERVIEW_SCHEDULED = "rec.InterviewScheduled";
+    /**
+     * Candidate message only (no panel notification): slots were proposed and the candidate is invited to pick one
+     * through the portal ({@code {{portalLink}}}); template code {@code INTERVIEW_SLOTS_PROPOSED}, distinct from the
+     * confirmation {@code INTERVIEW_SCHEDULED} (D-rec-r2-dev3-06).
+     */
+    public static final String INTERVIEW_SLOTS_PROPOSED = "rec.InterviewSlotsProposed";
     public static final String INTERVIEW_RESCHEDULED = "rec.InterviewRescheduled";
     public static final String INTERVIEW_CANCELLED = "rec.InterviewCancelled";
     public static final String INTERVIEW_REMINDER = "rec.InterviewReminder";

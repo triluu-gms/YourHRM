@@ -181,7 +181,8 @@
       "new": "New template",
       "edit": "Message template",
       "inactive": "Inactive",
-      "placeholders": "Available placeholders: {list}"
+      "placeholders": "Available placeholders: {list}",
+      "automaticCodes": "Automatic message codes: use one of these codes for the system to send the message on its own"
     },
     "pools": {
       "title": "Talent pools",
@@ -263,6 +264,16 @@
       "REJECTION": "Rejection",
       "OFFER": "Offer",
       "GENERAL": "General"
+    },
+    "automaticCode": {
+      "INTERVIEW_SLOTS_PROPOSED": "Invitation to pick an interview slot (with portal link)",
+      "INTERVIEW_SCHEDULED": "Interview schedule confirmation",
+      "INTERVIEW_RESCHEDULED": "Interview rescheduled",
+      "INTERVIEW_CANCELLED": "Interview cancelled",
+      "INTERVIEW_REMINDER": "Interview reminder",
+      "ASSESSMENT_ASSIGNED": "Assessment assigned",
+      "ASSESSMENT_REMINDER": "Assessment deadline reminder",
+      "OFFER_SENT": "Offer sent (with portal link)"
     },
     "parse": {
       "review": "Review parsing",

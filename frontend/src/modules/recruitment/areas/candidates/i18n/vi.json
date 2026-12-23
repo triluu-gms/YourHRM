@@ -181,7 +181,8 @@
       "new": "Thêm mẫu thư",
       "edit": "Mẫu thư",
       "inactive": "Ngừng dùng",
-      "placeholders": "Biến dùng được: {list}"
+      "placeholders": "Biến dùng được: {list}",
+      "automaticCodes": "Mã thư tự động: đặt đúng mã để hệ thống tự gửi thư này"
     },
     "pools": {
       "title": "Nguồn ứng viên tiềm năng",
@@ -263,6 +264,16 @@
       "REJECTION": "Từ chối",
       "OFFER": "Đề nghị",
       "GENERAL": "Chung"
+    },
+    "automaticCode": {
+      "INTERVIEW_SLOTS_PROPOSED": "Mời chọn giờ phỏng vấn (có link cổng ứng viên)",
+      "INTERVIEW_SCHEDULED": "Xác nhận lịch phỏng vấn",
+      "INTERVIEW_RESCHEDULED": "Đổi lịch phỏng vấn",
+      "INTERVIEW_CANCELLED": "Hủy phỏng vấn",
+      "INTERVIEW_REMINDER": "Nhắc lịch phỏng vấn",
+      "ASSESSMENT_ASSIGNED": "Giao bài đánh giá",
+      "ASSESSMENT_REMINDER": "Nhắc hạn bài đánh giá",
+      "OFFER_SENT": "Gửi thư mời nhận việc (có link cổng ứng viên)"
     },
     "parse": {
       "review": "Xác nhận bóc tách",
