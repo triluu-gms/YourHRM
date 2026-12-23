@@ -1,5 +1,8 @@
 package vn.yourhrm.attendance.internal.application.timesheet;
 
+import vn.yourhrm.attendance.internal.application.policy.PolicyResolver;
+import vn.yourhrm.attendance.internal.domain.policy.PolicyRules.Tolerance;
+import vn.yourhrm.attendance.internal.domain.policy.ToleranceRules;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -311,13 +314,19 @@ public class TimesheetProcessor {
             int protectedMin = protectedMinutes(employmentId, le, loc, d, menstrualDay);
             String employment = !employed ? "NOT_EMPLOYED"
                     : suspensions.stream().anyMatch(s -> s.covers(day)) ? "SUSPENDED" : "EMPLOYED";
+            // Dev3 ta-p2 (BR-ATT-034, 083): the tolerance policy in force replaces the shift's grace and counts the
+            // late / early minutes; without one the phase-1 rule (the shift's grace) applies
+            PolicyResolver.Resolved<Tolerance> tol = tolerance(employmentId, d);
+            Shift dayShift = tol == null ? shift : ToleranceRules.shift(shift, tol.rules());
             DayInput input = new DayInput(d, zone, employment, dayType, paidHoliday,
-                    shift, dayPunches, dayLeaves, override, manual, mode, night[0], night[1], protectedMin);
-            DayResult result = DayCalculator.compute(input);
+                    dayShift, dayPunches, dayLeaves, override, manual, mode, night[0], night[1], protectedMin);
+            DayResult result = tol == null ? DayCalculator.compute(input)
+                    : ToleranceRules.apply(DayCalculator.compute(input), dayShift, tol.rules());
             Placement placement = new Placement(p == null ? null : p.assignmentKey(), le,
                     pl.map(PunchStore.Placement::orgUnitId).orElse(null), loc, pg,
                     period.map(Period::id).orElse(null), shift == null ? null : shift.id());
-            String hash = sha256(input + "|" + placement + "|" + pack + "|" + DayModel.RULE_VERSION);
+            String hash = sha256(input + "|" + placement + "|" + pack + "|" + DayModel.RULE_VERSION
+                    + (tol == null ? "" : "|" + tol.rules()));
             if (preview != null) {
                 preview.put(d, new Preview(d, result, placement,
                         shift == null ? null : shiftRows.get(p.shiftId()).data().shiftGroupCode()));
@@ -357,6 +366,19 @@ public class TimesheetProcessor {
         }
         return new Summary(written, unchanged, frozen, skipped, failures);
     }
+
+    // Dev3 ta-p2: optional policy resolution (BR-ATT-083); a setter keeps the constructor unchanged for the merge
+    private PolicyResolver policies;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setPolicyResolver(PolicyResolver policies) {
+        this.policies = policies;
+    }
+
+    private PolicyResolver.Resolved<Tolerance> tolerance(UUID employmentId, LocalDate d) {
+        return policies == null ? null : policies.tolerance(employmentId, d).orElse(null);
+    }
+    // end Dev3 ta-p2
 
     private void pushOvertime(UUID employmentId, LocalDate day, DayResult r) {
         List<ActualOvertimeSink.Interval> spans = r.otSpans().stream()

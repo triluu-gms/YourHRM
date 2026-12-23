@@ -33,7 +33,11 @@ import vn.yourhrm.support.TestLegalParameters;
 abstract class PolicyOvertimeP2Support extends IntegrationTest {
 
     static final String BASE = "/api/v1/attendance";
-    static final String ANCHOR = "2027-01-04"; // a Monday
+    static final String ANCHOR = "2026-01-05"; // a Monday
+    static final java.time.ZoneId VN = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
+    /** A Monday of last month: daily processing never computes days after today. */
+    static final LocalDate MON = LocalDate.now(VN).minusMonths(1)
+            .with(java.time.temporal.TemporalAdjusters.firstInMonth(java.time.DayOfWeek.MONDAY));
 
     @Autowired
     AssignmentProjection projection;
@@ -98,7 +102,7 @@ abstract class PolicyOvertimeP2Support extends IntegrationTest {
                 .formatted(ANCHOR, days)).andExpect(status().isCreated())), "$.pattern.id"));
         for (UUID l : List.of(le, le2)) {
             postJson(admin, "/schedule-rules", """
-                    {"code":"LE%s","priority":10,"legalEntityId":"%s","patternId":"%s","validFrom":"2027-01-01"}"""
+                    {"code":"LE%s","priority":10,"legalEntityId":"%s","patternId":"%s","validFrom":"2026-01-01"}"""
                     .formatted(l.toString().substring(30), l, pattern)).andExpect(status().isCreated());
         }
         return w;
@@ -113,11 +117,11 @@ abstract class PolicyOvertimeP2Support extends IntegrationTest {
         UUID e = Ids.newId();
         TenantContext.runWith(ctx(w), () -> projection.apply(new LineVersion(Ids.newId(), Ids.newId(), e, person,
                 "PRIMARY", le, orgUnit, null, null, null, null, null, category, "FULL_TIME", BigDecimal.ONE,
-                LocalDate.parse("2027-01-01"), null), false));
+                LocalDate.parse("2026-01-01"), null), false));
         ADMIN.update("""
                 insert into att.ext_hr_employment (tenant_id, employment_id, person_id, legal_entity_id, hire_date,
                        status, worker_category_code, source_event_id, source_version)
-                values (?, ?, ?, ?, date '2027-01-01', 'ACTIVE', 'EMPLOYEE', ?, 1)""",
+                values (?, ?, ?, ?, date '2026-01-01', 'ACTIVE', 'EMPLOYEE', ?, 1)""",
                 w.tenant(), e, person, le, Ids.newId());
         return new Emp(e, person);
     }
@@ -174,6 +178,29 @@ abstract class PolicyOvertimeP2Support extends IntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"action\":\"" + action + "\",\"comment\":\"ok\"}"))
                 .andExpect(status().isNoContent());
+    }
+
+    void punch(World w, Emp e, LocalDate d, String hhmm, String dir) {
+        java.time.LocalDateTime local = java.time.LocalDateTime.of(d, java.time.LocalTime.parse(hhmm));
+        ADMIN.update("""
+                insert into att.raw_punch (tenant_id, work_date_hint, punch_at, local_ts, tz_name, source,
+                       terminal_code, enrol_id, direction, dedup_key, import_job_id, employment_id, legal_entity_id,
+                       validation_status)
+                values (?, ?, ?, ?, 'Asia/Ho_Chi_Minh', 'IMPORT', 'T01', '101', ?, ?, ?, ?, ?, 'VALID')""",
+                w.tenant(), d, java.sql.Timestamp.from(local.atZone(VN).toInstant()), local, dir,
+                UUID.randomUUID().toString(), Ids.newId(), e.employment(), w.le());
+    }
+
+    ResultActions recompute(World w, Emp e, LocalDate from, LocalDate to) throws Exception {
+        return postJson(w.admin(), "/timesheets/recompute", """
+                {"employmentIds":["%s"],"from":"%s","to":"%s"}""".formatted(e.employment(), from, to));
+    }
+
+    Map<String, Object> day(Emp e, LocalDate d) {
+        return ADMIN.queryForMap("""
+                select day_status, primary_code, codes::text as codes, late_min, early_min, day_value,
+                       exceptions::text as exceptions, calc_version
+                  from att.daily_timesheet where employment_id = ? and work_date = ?""", e.employment(), d);
     }
 
     void setting(World w, String key, String json) throws Exception {
