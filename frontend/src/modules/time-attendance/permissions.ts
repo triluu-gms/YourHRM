@@ -48,6 +48,16 @@ export const AttendancePermissions = {
   INTEGRATION_RESYNC: 'att.integration.resync',
   JOB_RUN: 'att.job.run',
   REPORT_EXPORT: 'att.report.export',
+  // Dev4 ta-p2
+  TRIP_VIEW: 'att.trip.view',
+  TRIP_REQUEST: 'att.trip.request',
+  TRIP_MANAGE: 'att.trip.manage',
+  TEAM_CALENDAR_VIEW: 'att.team_calendar.view',
+  TEAM_CALENDAR_CONFIG: 'att.team_calendar.config',
+  MSS_VIEW: 'att.mss.view',
+  TIMESHEET_CONFIRM: 'att.timesheet.confirm',
+  TIMESHEET_SIGNOFF: 'att.timesheet.signoff',
+  ESCALATION_RUN: 'att.escalation.run',
 } as const;
 
 export type AttendancePermission = (typeof AttendancePermissions)[keyof typeof AttendancePermissions];

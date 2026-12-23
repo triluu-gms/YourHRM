@@ -37,10 +37,13 @@
       "OT_CAP": "Vượt giới hạn làm thêm giờ",
       "PENDING_LEAVE": "Đơn nghỉ phép đang chờ duyệt",
       "PENDING_OVERTIME": "Yêu cầu làm thêm giờ đang chờ duyệt",
-      "PENDING_CORRECTION": "Yêu cầu điều chỉnh công đang chờ duyệt"
+      "PENDING_CORRECTION": "Yêu cầu điều chỉnh công đang chờ duyệt",
+      "PENDING_TRIP": "Công tác / làm việc tại nhà đang chờ duyệt",
+      "SIGNOFF_MISSING": "Đơn vị chưa được quản lý ký duyệt bảng công"
     }
   },
   "actions": {
+    "signoffs": "Ký duyệt bảng công",
     "review": "Chuyển sang rà soát",
     "confirmReview": "Chuyển kỳ công sang trạng thái rà soát?",
     "reviewed": "Kỳ công đã chuyển sang rà soát",

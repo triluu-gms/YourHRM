@@ -37,10 +37,13 @@
       "OT_CAP": "Overtime cap exceeded",
       "PENDING_LEAVE": "Leave requests pending",
       "PENDING_OVERTIME": "Overtime requests pending",
-      "PENDING_CORRECTION": "Timesheet corrections pending"
+      "PENDING_CORRECTION": "Timesheet corrections pending",
+      "PENDING_TRIP": "Business trips / WFH pending",
+      "SIGNOFF_MISSING": "Units without manager sign-off"
     }
   },
   "actions": {
+    "signoffs": "Timesheet sign-off",
     "review": "Move to review",
     "confirmReview": "Move the period to review?",
     "reviewed": "The period is in review",

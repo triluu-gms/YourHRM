@@ -39,7 +39,13 @@
       "myOvertime": "My overtime",
       "myRequests": "My requests",
       "myCorrections": "Attendance corrections",
-      "myOvertimeRequests": "My overtime requests"
+      "myOvertimeRequests": "My overtime requests",
+      "mssGroup": "Team (manager)",
+      "mssDashboard": "Team today",
+      "teamCalendar": "Team calendar",
+      "tripRequests": "Business trips & WFH",
+      "myTeamCalendar": "My team calendar",
+      "myTimesheetConfirmation": "Confirm my timesheet"
     }
   }
 }

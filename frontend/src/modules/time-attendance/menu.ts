@@ -68,6 +68,18 @@ export const attendanceMenu: MenuEntry[] = [
       { key: 'att-result-imports', labelKey: 'nav.att.resultImports', path: '/attendance/result-imports', permissions: [P.RESULT_IMPORT] },
     ],
   },
+  // Dev4 ta-p2: manager self-service (BR-ATT-069, 070, 081)
+  {
+    key: 'att-mss',
+    labelKey: 'nav.att.mssGroup',
+    icon: 'team',
+    workspace: 'attendance',
+    children: [
+      { key: 'att-mss-dashboard', labelKey: 'nav.att.mssDashboard', path: '/attendance/mss', permissions: [P.MSS_VIEW] },
+      { key: 'att-team-calendar', labelKey: 'nav.att.teamCalendar', path: '/attendance/team-calendar', permissions: [P.TEAM_CALENDAR_VIEW] },
+      { key: 'att-trip-requests', labelKey: 'nav.att.tripRequests', path: '/attendance/trip-requests', permissions: [P.TRIP_VIEW] },
+    ],
+  },
   {
     key: 'att-reports',
     labelKey: 'nav.att.reportsGroup',
@@ -92,6 +104,9 @@ export const attendanceMenu: MenuEntry[] = [
       { key: 'att-me-requests', labelKey: 'nav.att.myRequests', path: '/attendance/me/requests', permissions: [P.ESS_VIEW] },
       { key: 'att-me-corrections', labelKey: 'nav.att.myCorrections', path: '/attendance/me/corrections', permissions: [P.ESS_VIEW] },
       { key: 'att-me-overtime-requests', labelKey: 'nav.att.myOvertimeRequests', path: '/attendance/me/overtime-requests', permissions: [P.ESS_VIEW] },
+      // Dev4 ta-p2 (BR-ATT-069, 077)
+      { key: 'att-me-team-calendar', labelKey: 'nav.att.myTeamCalendar', path: '/attendance/me/team-calendar', permissions: [P.ESS_VIEW] },
+      { key: 'att-me-timesheet-confirmation', labelKey: 'nav.att.myTimesheetConfirmation', path: '/attendance/me/timesheet-confirmation', permissions: [P.TIMESHEET_CONFIRM] },
     ],
   },
 ];

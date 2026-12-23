@@ -269,6 +269,14 @@ export function PeriodDetailPage({ periodId }: { periodId: UUID }) {
           </Space>
         }
         breadcrumb={[{ label: t('detail.back'), to: '/attendance/periods' }, { label: range(p.periodStart, p.periodEnd) }]}
+        extra={
+          // Dev4 ta-p2, BR-ATT-078: the managers' sign-off of the period
+          <PermissionGate anyOf={P.TIMESHEET_SIGNOFF}>
+            <Link to="/attendance/periods/$periodId/signoffs" params={{ periodId: p.id }}>
+              {t('actions.signoffs')}
+            </Link>
+          </PermissionGate>
+        }
       />
 
       <Card size="small" style={{ marginBottom: 16 }}>
