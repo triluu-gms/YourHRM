@@ -19,7 +19,9 @@
     "noHolders": "Nobody holds this position",
     "changeStatus": "Change status",
     "removePlanned": "Remove planned change",
-    "proposals": "Headcount proposals"
+    "proposals": "Headcount proposals",
+    "prefilled": "Prefilled from staffing plan line {ref}: check the values, then save. The next approved plan version carries the new position.",
+    "prefilledGrade": "The grade range is set to the grade of the plan line."
   },
   "field": {
     "code": "Position code",
@@ -109,7 +111,7 @@
     "applied": "The FTE budgets were updated.",
     "dismissed": "The proposal was dismissed.",
     "decided": "{status} by {who} on {at}",
-    "proposedPosition": "New position {ref} (create it first)",
+    "proposedPosition": "New position {ref}",
     "status": {
       "PENDING": "Pending",
       "APPLIED": "Applied",
@@ -123,6 +125,8 @@
       "DISMISSED": "Not applied",
       "NO_POSITION": "No position",
       "FAILED": "Failed"
-    }
+    },
+    "createPosition": "Create position",
+    "createPositionFor": "Create position for {ref}"
   }
 }

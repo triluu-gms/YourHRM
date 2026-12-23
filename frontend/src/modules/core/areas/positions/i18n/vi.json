@@ -19,7 +19,9 @@
     "noHolders": "Chưa có ai giữ vị trí này",
     "changeStatus": "Đổi trạng thái",
     "removePlanned": "Xóa thay đổi dự kiến",
-    "proposals": "Đề xuất định biên"
+    "proposals": "Đề xuất định biên",
+    "prefilled": "Điền sẵn từ dòng kế hoạch nhân sự {ref}: kiểm tra lại rồi lưu. Phiên bản kế hoạch được duyệt tiếp theo sẽ mang vị trí mới.",
+    "prefilledGrade": "Khung ngạch bậc lấy theo ngạch bậc của dòng kế hoạch."
   },
   "field": {
     "code": "Mã vị trí",
@@ -109,7 +111,7 @@
     "applied": "Đã cập nhật định biên.",
     "dismissed": "Đã bỏ qua đề xuất.",
     "decided": "{status} bởi {who} lúc {at}",
-    "proposedPosition": "Vị trí mới {ref} (cần tạo vị trí trước)",
+    "proposedPosition": "Vị trí mới {ref}",
     "status": {
       "PENDING": "Chờ xử lý",
       "APPLIED": "Đã áp dụng",
@@ -123,6 +125,8 @@
       "DISMISSED": "Không áp dụng",
       "NO_POSITION": "Chưa có vị trí",
       "FAILED": "Lỗi"
-    }
+    },
+    "createPosition": "Tạo vị trí",
+    "createPositionFor": "Tạo vị trí cho {ref}"
   }
 }

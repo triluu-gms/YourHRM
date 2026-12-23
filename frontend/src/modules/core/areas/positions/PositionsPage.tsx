@@ -210,7 +210,33 @@ interface FormValues {
   critical?: boolean;
 }
 
-function PositionForm({ position, asOf, onClose }: { position: Position | null; asOf: string; onClose: () => void }) {
+/**
+ * CORE-P2-32: values a new position starts from, e.g. a staffing-plan line without a position (NO_POSITION). The admin
+ * still reviews and saves the form: Core never creates positions by itself.
+ */
+export interface PositionPrefill {
+  code?: string;
+  orgUnitId?: UUID | null;
+  jobTitleId?: UUID | null;
+  /** Grade of the plan line: becomes the grade range (min = max) of the new position. */
+  gradeId?: UUID | null;
+  fteBudget?: number | null;
+  /** The plan reference shown in the form's notice. */
+  sourceRef?: string | null;
+}
+
+/** Create (`position` null) or change from a date. */
+export function PositionForm({
+  position,
+  asOf,
+  onClose,
+  prefill,
+}: {
+  position: Position | null;
+  asOf: string;
+  onClose: () => void;
+  prefill?: PositionPrefill;
+}) {
   const { t } = useTranslation(POSITIONS_NS);
   const { i18n } = useTranslation();
   const fb = useFeedback();
@@ -235,8 +261,8 @@ function PositionForm({ position, asOf, onClose }: { position: Position | null; 
       // unit-scoped attributes the form does not edit are kept as they are
       locationId: position?.locationId ?? null,
       costCentreId: position?.costCentreId ?? null,
-      gradeMinId: position?.gradeMinId ?? null,
-      gradeMaxId: position?.gradeMaxId ?? null,
+      gradeMinId: position ? (position.gradeMinId ?? null) : (prefill?.gradeId ?? null),
+      gradeMaxId: position ? (position.gradeMaxId ?? null) : (prefill?.gradeId ?? null),
       fteBudget: v.fteBudget,
       status: v.status,
       critical: !!v.critical,
@@ -290,9 +316,27 @@ function PositionForm({ position, asOf, onClose }: { position: Position | null; 
                 status: position.status as PositionStatus,
                 critical: position.critical,
               }
-            : { date: dayjs(asOf), fteBudget: 1, status: 'ACTIVE', critical: false }
+            : {
+                date: dayjs(asOf),
+                fteBudget: prefill?.fteBudget ?? 1,
+                status: 'ACTIVE',
+                critical: false,
+                code: prefill?.code,
+                orgUnitId: prefill?.orgUnitId ?? undefined,
+                jobTitleId: prefill?.jobTitleId ?? undefined,
+              }
         }
       >
+        {!position && prefill ? (
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginBottom: 12 }}
+            data-testid="position-prefill-notice"
+            message={t('page.prefilled', { ref: prefill.sourceRef ?? '' })}
+            description={prefill.gradeId ? t('page.prefilledGrade') : undefined}
+          />
+        ) : null}
         {position ? null : (
           <Form.Item
             name="code"

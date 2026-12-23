@@ -4,13 +4,16 @@ import { meFixture } from '@/test/fixtures';
 import { renderPage, screen, userEvent, waitFor, within } from '@/test/render';
 import { changeLanguage } from '@/shared/i18n';
 import type { HeadcountProposal } from './api';
-import { HeadcountProposalsPage } from './HeadcountProposalsPage';
+import { HeadcountProposalsPage, prefillFromLine } from './HeadcountProposalsPage';
 
 const LE = '018f0000-0000-7000-8000-000000000ea1';
 const PROPOSAL = '018f0000-0000-7000-8000-000000000ea2';
 const LINE_A = '018f0000-0000-7000-8000-000000000ea3';
 const LINE_B = '018f0000-0000-7000-8000-000000000ea4';
 const LINE_C = '018f0000-0000-7000-8000-000000000ea5';
+const ORG_UNIT = '018f0000-0000-7000-8000-000000000ec1';
+const JOB_TITLE = '018f0000-0000-7000-8000-000000000ec2';
+const GRADE = '018f0000-0000-7000-8000-000000000ec3';
 
 const meWith = (...codes: string[]) => ({
   ...meFixture,
@@ -49,8 +52,9 @@ const proposal: HeadcountProposal = {
       plannedHc: 1, plannedFte: 1.5, currentFte: 1, status: 'PENDING',
     },
     {
-      id: LINE_C, planLineId: '018f0000-0000-7000-8000-000000000eb5', orgUnitName: 'Phòng Kinh doanh',
-      proposedPositionRef: 'NEW-ANALYST', plannedHc: 1, plannedFte: 1, status: 'NO_POSITION',
+      id: LINE_C, planLineId: '018f0000-0000-7000-8000-000000000eb5', orgUnitId: ORG_UNIT, orgUnitName: 'Phòng Kinh doanh',
+      proposedPositionRef: 'NEW-ANALYST', plannedHc: 2, plannedFte: 1.5, status: 'NO_POSITION',
+      jobTitleId: JOB_TITLE, gradeId: GRADE,
     },
   ],
 };
@@ -81,7 +85,7 @@ describe('HeadcountProposalsPage', () => {
 
     await user.click(within(row).getByRole('button', { name: 'Review FY2027' }));
     const drawer = await screen.findByRole('dialog');
-    expect(await within(drawer).findByText('New position NEW-ANALYST (create it first)')).toBeInTheDocument();
+    expect(await within(drawer).findByText('New position NEW-ANALYST')).toBeInTheDocument();
     expect(within(drawer).getByText('No position')).toBeInTheDocument();
 
     const lineRow = within(drawer).getByText('SALES-REP').closest('tr')!;
@@ -127,5 +131,59 @@ describe('HeadcountProposalsPage', () => {
     expect(await within(drawer).findByText('SALES-REP')).toBeInTheDocument();
     expect(within(drawer).queryByRole('button', { name: 'Apply all changes' })).not.toBeInTheDocument();
     expect(within(drawer).queryByRole('checkbox')).not.toBeInTheDocument();
+  }, 20_000);
+
+  it('opens the position form prefilled from a NO_POSITION line and creates it only when saved (CORE-P2-32)', async () => {
+    let created: Record<string, unknown> | undefined;
+    server.use(
+      ...handlers(['core.position.view', 'core.position.update', 'core.position.create']),
+      http.post(`${API}/core/positions`, async ({ request }) => {
+        created = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ id: '018f0000-0000-7000-8000-000000000ec9' }, { status: 201 });
+      }),
+    );
+    await changeLanguage('vi');
+    const user = userEvent.setup();
+    renderPage(<HeadcountProposalsPage proposalId={PROPOSAL} />, {
+      path: `/core/positions/headcount-proposals/${PROPOSAL}`,
+    });
+
+    const drawer = await screen.findByRole('dialog');
+    const lineRow = (await within(drawer).findByText('Vị trí mới NEW-ANALYST')).closest('tr')!;
+    // only the NO_POSITION line offers it
+    expect(within(drawer).getAllByRole('button', { name: /Tạo vị trí/ })).toHaveLength(1);
+    await user.click(within(lineRow).getByRole('button', { name: 'Tạo vị trí cho NEW-ANALYST' }));
+
+    const notice = await screen.findByTestId('position-prefill-notice');
+    expect(notice).toHaveTextContent(/dòng kế hoạch nhân sự NEW-ANALYST/);
+    expect(screen.getByDisplayValue('NEW-ANALYST')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('1.50')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('01/01/2027')).toBeInTheDocument();
+    expect(created).toBeUndefined(); // nothing is created until the admin saves
+
+    const form = (await screen.findAllByRole('dialog')).at(-1)!;
+    await user.click(within(form).getByRole('button', { name: /Lưu|Tạo/ }));
+    await waitFor(() => expect(created).toBeDefined());
+    expect(created).toMatchObject({
+      code: 'NEW-ANALYST',
+      validFrom: '2027-01-01',
+      attributes: { orgUnitId: ORG_UNIT, jobTitleId: JOB_TITLE, gradeMinId: GRADE, gradeMaxId: GRADE, fteBudget: 1.5, status: 'ACTIVE' },
+    });
+  }, 40_000);
+
+  it('hides "Create position" without the create permission and maps a line to the form values', async () => {
+    server.use(...handlers(['core.position.view', 'core.position.update']));
+    await changeLanguage('en');
+    renderPage(<HeadcountProposalsPage proposalId={PROPOSAL} />, {
+      path: `/core/positions/headcount-proposals/${PROPOSAL}`,
+    });
+    const drawer = await screen.findByRole('dialog');
+    expect(await within(drawer).findByText('New position NEW-ANALYST')).toBeInTheDocument();
+    expect(within(drawer).queryByRole('button', { name: /Create position/ })).not.toBeInTheDocument();
+
+    expect(prefillFromLine(proposal.lines[2]!)).toEqual({
+      code: 'NEW-ANALYST', orgUnitId: ORG_UNIT, jobTitleId: JOB_TITLE, gradeId: GRADE, fteBudget: 1.5, sourceRef: 'NEW-ANALYST',
+    });
+    expect(prefillFromLine({ ...proposal.lines[2]!, proposedPositionRef: 'Chuyên viên phân tích' }).code).toBeUndefined();
   }, 20_000);
 });

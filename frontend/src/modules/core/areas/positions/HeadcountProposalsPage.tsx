@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert, Button, Drawer, Form, Input, Modal, Select, Space, Table, Tag, Typography } from 'antd';
-import { EyeOutlined } from '@ant-design/icons';
+import { EyeOutlined, PlusOutlined } from '@ant-design/icons';
 import { Link, useNavigate } from '@tanstack/react-router';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +12,8 @@ import { CorePermissions as P } from '../../permissions';
 import { PROPOSAL_STATUSES, type HeadcountProposal, type HeadcountProposalLine } from './api';
 import { useApplyProposal, useDismissProposal, useHeadcountProposal, useHeadcountProposals } from './queries';
 import { formatFte } from './widgets';
+import { PositionForm, type PositionPrefill } from './PositionsPage';
+import { POSITION_CODE_PATTERN } from './api';
 import { POSITIONS_NS } from './i18n';
 
 const STATUS_COLOR: Record<string, string> = {
@@ -102,6 +104,8 @@ function ProposalDrawer({ id, onClose }: { id?: UUID; onClose: () => void }) {
   const fb = useFeedback();
   const navigate = useNavigate();
   const canUpdate = usePermission(P.POSITION_UPDATE);
+  const canCreate = usePermission(P.POSITION_CREATE);
+  const [creating, setCreating] = useState<PositionPrefill | null>(null);
   const detail = useHeadcountProposal(id);
   const apply = useApplyProposal();
   const dismiss = useDismissProposal();
@@ -237,9 +241,37 @@ function ProposalDrawer({ id, onClose }: { id?: UUID; onClose: () => void }) {
                   <span title={l.errorMessage ?? undefined}>{t(`proposal.line.${s}`)}</span>
                 ),
               },
+              ...(canCreate
+                ? [
+                    {
+                      title: '',
+                      key: 'create',
+                      align: 'right' as const,
+                      render: (_: unknown, l: HeadcountProposalLine) =>
+                        l.status === 'NO_POSITION' ? (
+                          <Button
+                            size="small"
+                            icon={<PlusOutlined />}
+                            aria-label={t('proposal.createPositionFor', { ref: l.proposedPositionRef ?? '' })}
+                            onClick={() => setCreating(prefillFromLine(l))}
+                          >
+                            {t('proposal.createPosition')}
+                          </Button>
+                        ) : null,
+                    },
+                  ]
+                : []),
             ]}
           />
         </>
+      ) : null}
+      {creating && p ? (
+        <PositionForm
+          position={null}
+          asOf={p.effectiveDate}
+          prefill={creating}
+          onClose={() => setCreating(null)}
+        />
       ) : null}
       <Modal
         open={dismissing}
@@ -261,4 +293,20 @@ function ProposalDrawer({ id, onClose }: { id?: UUID; onClose: () => void }) {
       </Modal>
     </Drawer>
   );
+}
+
+/**
+ * CORE-P2-32: the new-position form values from a plan line without a position. The plan reference becomes the
+ * suggested code when it is a valid position code; the effective date is the proposal's (the form's `asOf`).
+ */
+export function prefillFromLine(l: HeadcountProposalLine): PositionPrefill {
+  const ref = l.proposedPositionRef?.trim() || undefined;
+  return {
+    code: ref && POSITION_CODE_PATTERN.test(ref) ? ref : undefined,
+    orgUnitId: l.orgUnitId ?? null,
+    jobTitleId: l.jobTitleId ?? null,
+    gradeId: l.gradeId ?? null,
+    fteBudget: l.plannedFte == null ? null : Number(l.plannedFte),
+    sourceRef: ref ?? null,
+  };
 }

@@ -186,6 +186,9 @@ export interface HeadcountProposalLine {
   status: ProposalLineStatus | string;
   appliedAt?: string | null;
   errorMessage?: string | null;
+  /** Job title and grade the plan line carries (prefill the new position of a NO_POSITION line, CORE-P2-32). */
+  jobTitleId?: UUID | null;
+  gradeId?: UUID | null;
 }
 
 /** `HeadcountProposalService.ProposalView` (lines only in the detail). */
