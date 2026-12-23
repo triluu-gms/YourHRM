@@ -3,6 +3,7 @@ package vn.yourhrm.attendance.internal.application.overtime;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -12,6 +13,7 @@ import vn.yourhrm.attendance.internal.application.overtime.OvertimeDays.DayConte
 import vn.yourhrm.attendance.internal.application.overtime.OvertimePolicy.Limits;
 import vn.yourhrm.attendance.internal.application.policy.PolicyResolver;
 import vn.yourhrm.attendance.internal.application.timesheet.ActualOvertimeSink;
+import vn.yourhrm.attendance.internal.application.toil.ToilService;
 import vn.yourhrm.attendance.internal.domain.overtime.OvertimeClassifier;
 import vn.yourhrm.attendance.internal.domain.overtime.OvertimeClassifier.Bucket;
 import vn.yourhrm.attendance.internal.domain.overtime.OvertimeClassifier.Category;
@@ -42,12 +44,15 @@ public class OvertimeResults implements ActualOvertimeSink {
     private final OvertimeDays days;
     private final OvertimePolicy policy;
     private final PolicyResolver policies;
+    private final ToilService toilService;
 
-    public OvertimeResults(OvertimeStore store, OvertimeDays days, OvertimePolicy policy, PolicyResolver policies) {
+    public OvertimeResults(OvertimeStore store, OvertimeDays days, OvertimePolicy policy, PolicyResolver policies,
+            ToilService toilService) {
         this.store = store;
         this.days = days;
         this.policy = policy;
         this.policies = policies;
+        this.toilService = toilService;
     }
 
     @Override
@@ -106,6 +111,23 @@ public class OvertimeResults implements ActualOvertimeSink {
         UUID requestId = approved.size() == 1 ? approved.getFirst().id() : null;
         store.replaceResults(employmentId, where.legalEntityId(), where.orgUnitId(), workDate, rows, requestId,
                 limits.packId());
+        // Dev3 ta-p2 (BR-ATT-050): the paid minutes of approved TOIL requests become time off, not OT pay
+        List<OvertimeClassifier.Interval> toilIntervals = approved.stream()
+                .filter(r -> "TOIL".equals(r.compChoice()))
+                .map(r -> ctx.local(r.plannedStartAt(), r.plannedEndAt())).toList();
+        Map<String, Integer> toil = new java.util.TreeMap<>();
+        if (!toilIntervals.isEmpty()) {
+            Map<Category, Integer> paidOf = new java.util.EnumMap<>(Category.class);
+            rows.forEach(x -> paidOf.put(x.category(), x.paidMin()));
+            for (ResultRow t : OvertimeRules.paid(classify(toilIntervals, ctx, limits), actual, paidAsApproved)) {
+                int m = Math.min(t.paidMin(), paidOf.getOrDefault(t.category(), 0));
+                if (m > 0) {
+                    toil.put(t.category().code(), m);
+                }
+            }
+        }
+        toilService.syncDay(employmentId, where.legalEntityId(), workDate, toil);
+        // end Dev3 ta-p2
         store.refreshPaid(employmentId, workDate.withDayOfMonth(1), workDate.withDayOfYear(1));
     }
 

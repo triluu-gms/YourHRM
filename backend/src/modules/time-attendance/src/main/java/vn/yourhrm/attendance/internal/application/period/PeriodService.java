@@ -296,6 +296,9 @@ public class PeriodService {
             throw ApiException.conflict("result-held", "Payroll holds the current early-close version of this"
                     + " employment; it must release it first (BR-ATT-087)");
         }
+        if (toil != null) {
+            toil.settleTermination(employmentId, lwd); // Dev3 ta-p2 (BR-ATT-050): TOIL left is paid or forfeited
+        }
         Built days = lines.regular(p, employmentId, lwd, Set.of());
         if (days.lines().isEmpty()) {
             throw ApiException.unprocessable("no-days", "The employment has no computed day in the period up to "
@@ -458,6 +461,15 @@ public class PeriodService {
     }
 
     // ------------------------------------------------------------------------------------------------ internals
+
+    // Dev3 ta-p2 (BR-ATT-050)
+    private vn.yourhrm.attendance.internal.application.toil.ToilService toil;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setToilService(vn.yourhrm.attendance.internal.application.toil.ToilService toil) {
+        this.toil = toil;
+    }
+    // end Dev3 ta-p2
 
     /** [encash, recover] days of the leave settlement (BR-ATT-067), zero without the leave stream. */
     private BigDecimal[] settlement(UUID employmentId) {

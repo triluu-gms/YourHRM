@@ -93,6 +93,12 @@ public class NightlyJobService implements AttendanceJobs {
             steps.add(step("RECALCULATION", () -> recalculate(today, les)));
             steps.add(step("LEAVE_CARRY_EXPIRY", () -> leaveStep("LEAVE_CARRY_EXPIRY", perLegalEntity(les,
                     le -> le == null ? leave.systemExpireCarried(today) : leave.systemExpireCarried(today, le)))));
+            if (toil != null) { // Dev3 ta-p2 (BR-ATT-050): expired TOIL is paid or forfeited
+                steps.add(step("TOIL_EXPIRY", () -> {
+                    var r = toil.systemExpire(today);
+                    return new StepResult("TOIL_EXPIRY", r.lots(), List.of());
+                }));
+            }
             if (today.getDayOfMonth() <= MONTH_START_DAYS) {
                 YearMonth current = YearMonth.from(today);
                 for (YearMonth m : List.of(current.minusMonths(1), current)) {
@@ -115,6 +121,15 @@ public class NightlyJobService implements AttendanceJobs {
         }));
         return new NightlySummary(today, steps);
     }
+
+    // Dev3 ta-p2 (BR-ATT-050)
+    private vn.yourhrm.attendance.internal.application.toil.ToilService toil;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setToilService(vn.yourhrm.attendance.internal.application.toil.ToilService toil) {
+        this.toil = toil;
+    }
+    // end Dev3 ta-p2
 
     /** The manual run for the caller's tenant: {@code att.job.run} with tenant-wide scope. */
     public NightlySummary runInScope(LocalDate today) {

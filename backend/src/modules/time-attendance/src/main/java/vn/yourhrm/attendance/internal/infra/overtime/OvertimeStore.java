@@ -122,6 +122,15 @@ public class OvertimeStore {
         return id;
     }
 
+    /** Sets the compensation choice PAY / TOIL of a request (BR-ATT-050). */
+    public void setCompChoice(UUID id, String compChoice) {
+        db.jdbc().sql("""
+                        update att.overtime_request set comp_choice = :cc, updated_at = now(), updated_by = :actor,
+                               version = version + 1
+                         where tenant_id = :t and id = :id""")
+                .param("cc", compChoice).param("actor", actor()).param("t", tenant()).param("id", id).update();
+    }
+
     public record DetectionRow(UUID id, UUID employmentId, LocalDate workDate, UUID policySetId, String mode,
             int uncoveredMin, int countedMin, int autoApprovedMin, int pendingConfirmMin) {
     }
@@ -387,6 +396,7 @@ public class OvertimeStore {
                                set actual_minutes = excluded.actual_minutes,
                                    approved_minutes = excluded.approved_minutes,
                                    paid_minutes = excluded.paid_minutes,
+                                   toil_minutes = least(att.overtime_result.toil_minutes, excluded.paid_minutes),
                                    preceded_by_day_ot = excluded.preceded_by_day_ot,
                                    overtime_request_id = excluded.overtime_request_id,
                                    legal_entity_id = excluded.legal_entity_id, org_unit_id = excluded.org_unit_id,
