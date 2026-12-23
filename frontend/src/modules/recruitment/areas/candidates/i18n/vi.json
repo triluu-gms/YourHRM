@@ -54,6 +54,7 @@
       "fileType": "Loại tệp",
       "fileName": "Tên tệp",
       "parseStatus": "Bóc tách CV",
+      "scanStatus": "Quét virus",
       "uploadedAt": "Tải lên lúc",
       "kind": "Loại",
       "matchedOn": "Trùng theo",
@@ -100,7 +101,8 @@
     },
     "file": {
       "upload": "Tải tệp lên",
-      "download": "Tải về"
+      "download": "Tải về",
+      "notReady": "Chưa tải về được: tệp đang quét virus hoặc không an toàn"
     },
     "fileType": {
       "CV": "CV",
@@ -113,6 +115,14 @@
       "HEALTH_CERT": "Giấy khám sức khỏe",
       "JUDICIAL_RECORD": "Lý lịch tư pháp",
       "ID_SCAN": "Bản chụp giấy tờ tùy thân"
+    },
+    "scanStatus": {
+      "PENDING": "Đang quét",
+      "CLEAN": "An toàn",
+      "SKIPPED": "Không quét",
+      "INFECTED": "Nhiễm mã độc",
+      "ERROR": "Lỗi quét",
+      "UNKNOWN": "Không rõ"
     },
     "parseStatus": {
       "PENDING": "Đang chờ",

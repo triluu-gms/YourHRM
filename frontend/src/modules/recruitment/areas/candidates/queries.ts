@@ -42,8 +42,13 @@ export function useRecMutation<A, R>(fn: (args: A) => Promise<R>) {
 export const useCandidateSearch = (q: CandidateSearch) =>
   useQuery({ queryKey: recKeys.search(q), queryFn: () => candidatesApi.search(q) });
 export const useCandidate = (id: UUID) => useQuery({ queryKey: recKeys.candidate(id), queryFn: () => candidatesApi.get(id) });
+/** Re-reads the list every 10 s while a file is still being antivirus-scanned (D-rec-r2-dev4-06). */
 export const useCandidateFiles = (id: UUID) =>
-  useQuery({ queryKey: recKeys.sub(id, 'files'), queryFn: () => candidatesApi.files(id) });
+  useQuery({
+    queryKey: recKeys.sub(id, 'files'),
+    queryFn: () => candidatesApi.files(id),
+    refetchInterval: (q) => (q.state.data?.some((f) => f.scanStatus === 'PENDING') ? 10_000 : false),
+  });
 export const useCandidateTimeline = (id: UUID) =>
   useQuery({ queryKey: recKeys.sub(id, 'timeline'), queryFn: () => candidatesApi.timeline(id) });
 export const useCandidateDuplicates = (id: UUID) =>

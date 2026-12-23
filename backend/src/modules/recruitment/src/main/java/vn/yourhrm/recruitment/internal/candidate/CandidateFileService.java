@@ -167,16 +167,34 @@ public class CandidateFileService {
                   from rec.candidate_file where candidate_id = :c order by uploaded_at desc, id""")
                 .param("c", candidateId).query((rs, n) -> {
                     UUID docId = rs.getObject("document_id", UUID.class);
-                    var d = docs.find(docId).orElse(null);
-                    var v = d == null || d.versions() == null ? null : d.versions().stream()
-                            .filter(x -> x.versionNo() == d.currentVersionNo()).findFirst().orElse(null);
+                    var v = shownVersion(docs.find(docId).orElse(null));
                     return new FileView(rs.getObject("id", UUID.class), rs.getString("file_type"), docId,
                             v == null ? null : v.fileName(), v == null ? null : v.mediaType(),
-                            v == null ? null : v.sizeBytes(), v == null ? null : v.scanStatus(),
+                            v == null ? null : v.sizeBytes(), v == null ? UNKNOWN_SCAN : v.scanStatus(),
                             rs.getBoolean("is_sensitive"), rs.getString("parse_status"),
                             rs.getBigDecimal("parse_confidence"), rs.getTimestamp("uploaded_at").toInstant(),
                             rs.getInt("version"));
                 }).list();
+    }
+
+    /** Scan status of a file whose Core document cannot be read (purged, or the document service is absent). */
+    static final String UNKNOWN_SCAN = "UNKNOWN";
+
+    /**
+     * The version a candidate file shows (D-rec-r2-dev4-06): the document's current version, or, while no version
+     * has passed the antivirus scan yet ({@code current_version_no = 0}: PENDING, INFECTED or ERROR), its latest
+     * version, as the pre-boarding scan list reads it. Its {@code scanStatus} (Core: PENDING, CLEAN, INFECTED, ERROR,
+     * SKIPPED) tells the UI the file is still being scanned and cannot be downloaded yet.
+     */
+    static Documents.DocumentVersionView shownVersion(DocumentView d) {
+        if (d == null || d.versions() == null || d.versions().isEmpty()) {
+            return null;
+        }
+        return d.versions().stream().filter(x -> d.currentVersionNo() > 0 && x.versionNo() == d.currentVersionNo())
+                .findFirst()
+                .orElseGet(() -> d.versions().stream()
+                        .max(java.util.Comparator.comparingInt(Documents.DocumentVersionView::versionNo))
+                        .orElseThrow());
     }
 
     /** The decrypted parse proposal of a CV (contains contacts: audited). */
