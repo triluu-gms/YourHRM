@@ -86,6 +86,16 @@ class DisciplineWorkflowListener {
         }
 
         @Bean
+        OutcomeHandler liabilityOutcome(LiabilityService liabilities) {
+            return OutcomeHandler.of(DisciplineCatalogues.PROCESS_LIABILITY, liabilities::applyOutcome);
+        }
+
+        @Bean
+        OutcomeHandler rewardOutcome(RewardService rewards) {
+            return OutcomeHandler.of(DisciplineCatalogues.PROCESS_REWARD, rewards::applyOutcome);
+        }
+
+        @Bean
         LifecycleStep disciplineExpungeStep(DisciplineService discipline) {
             return LifecycleStep.of("disciplineExpunge", 30, discipline::expungeDue);
         }
