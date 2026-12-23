@@ -108,8 +108,8 @@ class PrivacyIT extends IntegrationTest {
 
         String inv = body(mvc.perform(get("/api/v1/saas/privacy/inventory").with(as(w.dpo())))
                 .andExpect(status().isOk()));
-        assertThat(JsonPath.<List<String>>read(inv, "$.registeredModules")).contains("hr");
-        assertThat(JsonPath.<List<String>>read(inv, "$.missingModules")).contains("pay", "att", "core");
+        assertThat(JsonPath.<List<String>>read(inv, "$.registeredModules")).contains("hr", "att");
+        assertThat(JsonPath.<List<String>>read(inv, "$.missingModules")).contains("pay", "core").doesNotContain("att");
         assertThat(JsonPath.<List<String>>read(inv, "$.entries[?(@.code == 'IDENTIFIER_SENSITIVE')].retention"
                 + ".retentionPeriod")).containsOnly("P10Y");
         assertThat(JsonPath.<List<String>>read(inv, "$.entries[?(@.code == 'IDENTIFIER_SENSITIVE')].classification"))
