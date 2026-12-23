@@ -15,7 +15,7 @@
   "breaks-exceed-shift": "The breaks exceed the shift.",
   "breaks-overlap": "The breaks overlap.",
   "calendar-name-required": "Enter the calendar name.",
-  "cancel-approved-not-supported": "An approved leave cannot be cancelled yet; HR adjusts the balance with a reason.",
+  "approved-use-cancel": "An approved leave is cancelled or shortened with a reason.",
   "cap-override-not-allowed": "You may not override the overtime cap.",
   "close-blocked": "Checklist items block the close: resolve or waive them first.",
   "code-not-requestable": "This code cannot be requested.",

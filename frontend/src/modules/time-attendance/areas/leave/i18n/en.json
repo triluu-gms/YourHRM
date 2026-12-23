@@ -348,7 +348,7 @@
     "attachment-required": "This leave type needs a supporting document.",
     "base-required": "An accruing policy of a non-annual type needs its base entitlement.",
     "below-statutory-floor": "The entitlement is below the statutory floor.",
-    "cancel-approved-not-supported": "An approved leave cannot be cancelled yet; HR adjusts the balance with a reason.",
+    "approved-use-cancel": "An approved leave is cancelled or shortened with a reason.",
     "code-required": "The code is required.",
     "insufficient-balance": "Not enough leave balance.",
     "invalid-attendance-code": "The attendance code must be an existing LEAVE code.",

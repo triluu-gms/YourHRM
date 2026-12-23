@@ -61,8 +61,8 @@ import vn.yourhrm.shared.workflow.api.WorkflowService.StartRequest;
  * last working day), frozen attendance periods, unit, maxima, eligibility, notice, attachments, SI claim data, overlap
  * and balance, where PENDING requests of the type reserve their days (BR-ATT-062). Approval goes through Core's
  * workflow ({@code att.LEAVE}); on approval the balance-tracked days become TAKE ledger rows per leave year and
- * {@code att.AbsenceChanged} makes daily processing recompute the days. A PENDING request can be withdrawn; cancelling
- * an APPROVED one (BR-ATT-066) is P2: HR uses a balance adjustment. A maternity leave can end early after the legal
+ * {@code att.AbsenceChanged} makes daily processing recompute the days. A PENDING request can be withdrawn; an
+ * APPROVED one is cancelled or shortened by {@link LeaveCancellationService} (BR-ATT-066). A maternity leave can end early after the legal
  * minimum (BR-ATT-065). SI claim data is P3: encrypted under the person's key, read only through an audited call.
  */
 @Service
@@ -228,7 +228,7 @@ public class LeaveRequestService {
 
     /**
      * Withdraws a PENDING request (the employee or HR in scope); the reserved days are released. An APPROVED request
-     * cannot be cancelled in P1 (BR-ATT-066 is P2): HR adjusts the balance with a reason instead.
+     * is cancelled or shortened through {@link LeaveCancellationService} (BR-ATT-066).
      */
     @AttTransactional
     public RequestRow withdraw(UUID requestId, String reason) {
@@ -236,8 +236,8 @@ public class LeaveRequestService {
                 .orElseThrow(() -> ApiException.notFound("Leave request", requestId));
         requireEmployee(AttendancePermissions.LEAVE_REQUEST_CREATE, r.employmentId(), r.startDate());
         if ("APPROVED".equals(r.status())) {
-            throw ApiException.conflict("cancel-approved-not-supported", "An approved leave cannot be cancelled yet; "
-                    + "HR adjusts the balance with a reason (BR-ATT-066 comes in phase 2)");
+            throw ApiException.conflict("approved-use-cancel", "An approved leave is cancelled or shortened with a "
+                    + "reason (POST /leave-requests/{id}/cancel or /shorten, BR-ATT-066)");
         }
         if (!"PENDING".equals(r.status())) {
             throw ApiException.conflict("not-pending", "Only a pending request can be withdrawn (it is "
