@@ -36,7 +36,11 @@
       "retention": "Retention and deletion",
       "myChangeRequests": "My change requests",
       "myLetters": "My HR letters",
-      "myEmployeeDocuments": "My filed documents"
+      "myEmployeeDocuments": "My filed documents",
+      "checklists": "On/offboarding checklists",
+      "preboarding": "Pre-hire documents",
+      "discipline": "Labour discipline",
+      "rewards": "Rewards"
     }
   }
 }

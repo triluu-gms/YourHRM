@@ -16,6 +16,11 @@ export const peopleMenu: MenuEntry[] = [
       { key: 'people-hire', labelKey: 'nav.people.hire', path: '/people/hires/new', permissions: [P.EMPLOYMENT_CREATE] },
       { key: 'people-salary-records', labelKey: 'nav.people.salaryRecords', path: '/people/salary-records', permissions: [P.COMPENSATION_VIEW] },
       { key: 'people-separations', labelKey: 'nav.people.separations', path: '/people/separations', permissions: [P.SEPARATION_VIEW] },
+      // Dev3 ppl-p2
+      { key: 'people-checklists', labelKey: 'nav.people.checklists', path: '/people/checklists', permissions: [P.CHECKLIST_VIEW] },
+      { key: 'people-preboarding', labelKey: 'nav.people.preboarding', path: '/people/preboarding', permissions: [P.PREBOARDING_VIEW] },
+      { key: 'people-discipline', labelKey: 'nav.people.discipline', path: '/people/discipline', permissions: [P.DISCIPLINE_VIEW] },
+      { key: 'people-rewards', labelKey: 'nav.people.rewards', path: '/people/rewards', permissions: [P.REWARD_VIEW] },
     ],
   },
   {

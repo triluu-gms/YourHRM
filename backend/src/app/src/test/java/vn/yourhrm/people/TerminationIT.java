@@ -68,7 +68,8 @@ class TerminationIT extends SeparationTestBase {
                 () -> dailyJob.runDaily(LocalDate.of(2026, 2, 3)));
         assertThat(steps).extracting(PeopleDailyJob.Step::name).containsExactly("employments", "assignments",
                 "contracts", "separations", "identityDocuments", "workPermits", "statutoryReports",
-                "profileDocuments"); // Dev2 ppl-p2: certificates expiry, e-sign refresh, retention
+                "profileDocuments", // Dev2 ppl-p2: certificates expiry, e-sign refresh, retention
+                "lifecycle"); // Dev3 ppl-p2: checklists, pre-hire, suspensions, expungement
         assertThat(steps).noneMatch(PeopleDailyJob.Step::failed);
     }
 

@@ -24,6 +24,7 @@ import {
   APPENDIX_PAY_KEYS,
   CONTRACT_TYPES,
   DECISION_TYPES,
+  FLOW_ONLY_DECISION_TYPES,
   documentLinkApi,
   END_DATE_REQUIRED,
   PROBATION_CLAUSE_ALLOWED,
@@ -1078,7 +1079,7 @@ export function DecisionDrawer({
       <Form form={form} layout="vertical">
         {!reissueOf ? (
           <Form.Item name="decisionTypeCode" label={t('field.decisionType')} rules={[{ required: true, message: t('decisions.typeRequired') }]}>
-            <Select showSearch optionFilterProp="label" options={DECISION_TYPES.map((d) => ({ value: d, label: t(`decisionType.${d}`) }))} />
+            <Select showSearch optionFilterProp="label" options={DECISION_TYPES.filter((d) => !FLOW_ONLY_DECISION_TYPES.includes(d)).map((d) => ({ value: d, label: t(`decisionType.${d}`) }))} />
           </Form.Item>
         ) : null}
         <Form.Item name="effectiveDate" label={t('field.effectiveDate')} rules={[{ required: !reissueOf, message: t('field.effectiveDate') }]}>

@@ -45,7 +45,11 @@
     "SALARY_CHANGE": "Điều chỉnh lương",
     "CONTRACT_SUSPENSION": "Tạm hoãn hợp đồng",
     "TERMINATION": "Chấm dứt hợp đồng",
-    "RETIREMENT": "Nghỉ hưu"
+    "RETIREMENT": "Nghỉ hưu",
+    "DISCIPLINE": "Kỷ luật lao động",
+    "WORK_SUSPENSION": "Tạm đình chỉ công việc",
+    "MATERIAL_LIABILITY": "Bồi thường trách nhiệm vật chất",
+    "REWARD": "Khen thưởng"
   },
   "field": {
     "contractNo": "Số hợp đồng",

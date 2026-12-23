@@ -30,8 +30,19 @@ public class DecisionService {
     public static final String SEQUENCE = "DECISION_NO";
 
     /** P1 decision types (US-PPL-058); reward, discipline, secondment and concurrent-position decisions are P2. */
-    public static final Set<String> TYPES = Set.of("HIRE", "PROBATION_RESULT", "TRANSFER", "PROMOTION", "DEMOTION",
-            "TEMPORARY_TRANSFER", "JOB_CHANGE", "SALARY_CHANGE", "CONTRACT_SUSPENSION", "TERMINATION", "RETIREMENT");
+    public static final Set<String> TYPES = java.util.stream.Stream.of(
+            Set.of("HIRE", "PROBATION_RESULT", "TRANSFER", "PROMOTION", "DEMOTION", "TEMPORARY_TRANSFER", "JOB_CHANGE",
+                    "SALARY_CHANGE", "CONTRACT_SUSPENSION", "TERMINATION", "RETIREMENT"),
+            // Dev3 ppl-p2: discipline, work suspension, material liability, reward (BR-PPL-080..085)
+            Set.of("DISCIPLINE", "WORK_SUSPENSION", "MATERIAL_LIABILITY", "REWARD"))
+            .flatMap(Set::stream).collect(java.util.stream.Collectors.toUnmodifiableSet());
+
+    /**
+     * Dev3 ppl-p2: types issued only by their own flow (discipline hearing, liability plan, reward approval), never
+     * through the manual decision register.
+     */
+    public static final Set<String> FLOW_ONLY_TYPES = Set.of("DISCIPLINE", "WORK_SUSPENSION", "MATERIAL_LIABILITY",
+            "REWARD");
 
     /**
      * What a change flow issues. {@code employmentId} is null only for collective decisions. {@code legalBasis}: the

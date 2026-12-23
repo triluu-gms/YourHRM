@@ -36,7 +36,11 @@
       "retention": "Lưu trữ và xóa dữ liệu",
       "myChangeRequests": "Yêu cầu thay đổi của tôi",
       "myLetters": "Thư xác nhận của tôi",
-      "myEmployeeDocuments": "Tài liệu hồ sơ của tôi"
+      "myEmployeeDocuments": "Tài liệu hồ sơ của tôi",
+      "checklists": "Checklist tiếp nhận / nghỉ việc",
+      "preboarding": "Hồ sơ trước khi nhận việc",
+      "discipline": "Kỷ luật lao động",
+      "rewards": "Khen thưởng"
     }
   }
 }
