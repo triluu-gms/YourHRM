@@ -21,6 +21,7 @@ import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.domain.calc.CalcError;
 import vn.yourhrm.payroll.internal.domain.calc.CalcInput.LegalSource;
 import vn.yourhrm.payroll.internal.domain.pit.AnnualPit;
+import vn.yourhrm.payroll.internal.application.priorincome.PriorIncomeService;
 import vn.yourhrm.payroll.internal.application.run.PayAccess;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore;
@@ -95,11 +96,14 @@ public class PitFinalisationService {
     private final JsonMapper json;
     private final PitQttAnnexes annexes;
     private final PayAccess access;
+    /** BR-PAY-063 (Dev3 pay-p2): income of a previous employer of the group in the year. */
+    private final PriorIncomeService priorIncome;
 
     PitFinalisationService(PitFinalisationStore store, FinalisationAuthStore auths, PitStore pit,
             ProjectionStore projections, AuthorizationService authz, ObjectProvider<LegalParameters> legal,
             ObjectProvider<LegalEntityProfiles> profiles, JsonMapper json, PitQttAnnexes annexes,
-            PayAccess access) {
+            PayAccess access, PriorIncomeService priorIncome) {
+        this.priorIncome = priorIncome;
         this.access = access;
         this.annexes = annexes;
         this.store = store;
@@ -247,13 +251,28 @@ public class PitFinalisationService {
         }
         // month x source -> amounts
         Map<String, BigDecimal[]> months = new TreeMap<>();
+        // Dev3 pay-p2 (BR-PAY-063): recorded prior-employer income replaces the runs of its source legal entity
+        Set<UUID> covered = new java.util.HashSet<>();
+        for (var p : priorIncome.forFinalisation(a.employmentId(), year)) {
+            if (p.sourceLegalEntityId() != null) {
+                covered.add(p.sourceLegalEntityId());
+            }
+            add(months, p.fromMonth() + "|PRIOR", p.taxable(), p.insurance(), p.other(), p.withheld());
+            notes.add("prior-employer-income: " + ("EXTERNAL".equals(p.sourceKind()) ? p.sourceEmployerName()
+                    : "legal entity " + p.sourceLegalEntityId()) + " " + p.fromMonth().toString().substring(0, 7)
+                    + ".." + p.toMonth().toString().substring(0, 7) + " (BR-PAY-063)");
+        }
         for (Withholding w : pit.ofPersonYear(a.personId(), year)) {
+            if (covered.contains(w.legalEntityId())) {
+                continue;
+            }
             if (groupTransfer || w.legalEntityId().equals(a.legalEntityId())) {
                 add(months, w.taxMonth() + "|RUN", w.taxable(), w.siDeduction(), w.otherDeduction(), w.pit());
             }
         }
         for (Opening o : pit.openingOfPersonYear(a.personId(), year)) {
-            if (!groupTransfer && !o.legalEntityId().equals(a.legalEntityId())) {
+            if (covered.contains(o.legalEntityId())
+                    || !groupTransfer && !o.legalEntityId().equals(a.legalEntityId())) {
                 continue;
             }
             String key = o.month() + "|OPENING";
