@@ -211,4 +211,34 @@ public final class AttendancePermissions {
      * reports need only that view permission.
      */
     public static final String REPORT_EXPORT = "att.report.export";
+
+    // Dev1 ta-p2 ---------------------------------------------------------------------------------------------------
+
+    /** Day swaps with a make-up working day per legal entity (BR-ATT-004). Scoped by the swap's legal entity. */
+    public static final String DAY_SWAP_VIEW = "att.day_swap.view";
+    public static final String DAY_SWAP_UPDATE = "att.day_swap.update";
+
+    /**
+     * Rosters (phân ca) of an org unit / location for a period and their lines (BR-ATT-017/018). Scoped by the roster's
+     * legal entity, org unit and location.
+     */
+    public static final String ROSTER_VIEW = "att.roster.view";
+
+    /** Create, copy, fill and change rosters (draft or published lines), and run the validation (BR-ATT-017/018). */
+    public static final String ROSTER_UPDATE = "att.roster.update";
+
+    /** Publish a roster: its lines override the schedule pattern and the employees are notified (BR-ATT-017). */
+    public static final String ROSTER_PUBLISH = "att.roster.publish";
+
+    /** Publish or change a roster whose validation found blocking problems, with a reason (BR-ATT-018). */
+    public static final String ROSTER_OVERRIDE = "att.roster.override";
+
+    /**
+     * Ask a colleague to swap a published roster shift and answer such a request (BR-ATT-019): granted with SELF scope
+     * to employees (ESS); the shift lead approves through Core's workflow ({@code att.SHIFT_SWAP}).
+     */
+    public static final String SHIFT_SWAP_REQUEST = "att.shift_swap.request";
+
+    /** Shift swap requests of the employees in scope (shift leads, T&amp;A admins). */
+    public static final String SHIFT_SWAP_VIEW = "att.shift_swap.view";
 }

@@ -34,7 +34,40 @@ public final class DayModel {
      */
     public record Shift(UUID id, ShiftLayout layout, int graceInMin, int graceOutMin, String roundingRule,
             int windowBeforeMin, int windowAfterMin, Integer minMinutesHalfDay, Integer minMinutesFullDay,
-            BigDecimal stdHours, BigDecimal dayValue, String shiftGroupCode) {
+            BigDecimal stdHours, BigDecimal dayValue, String shiftGroupCode, String kind, LocalTime coreStart,
+            LocalTime coreEnd) {
+
+        /** A FIXED shift (Phase-1 shape). */
+        public Shift(UUID id, ShiftLayout layout, int graceInMin, int graceOutMin, String roundingRule,
+                int windowBeforeMin, int windowAfterMin, Integer minMinutesHalfDay, Integer minMinutesFullDay,
+                BigDecimal stdHours, BigDecimal dayValue, String shiftGroupCode) {
+            this(id, layout, graceInMin, graceOutMin, roundingRule, windowBeforeMin, windowAfterMin, minMinutesHalfDay,
+                    minMinutesFullDay, stdHours, dayValue, shiftGroupCode, "FIXED", null, null);
+        }
+
+        public Shift {
+            kind = kind == null ? "FIXED" : kind;
+        }
+
+        /** A flexible shift (BR-ATT-012): the layout is the band, {@code stdHours} the hours required. */
+        public boolean flex() {
+            return "FLEX".equals(kind);
+        }
+
+        /**
+         * A FIXED shift keeps its former canonical form, so the inputs hash of existing days does not change
+         * (NFR-ATT-006); the Phase-2 kinds add theirs.
+         */
+        @Override
+        public String toString() {
+            String base = "Shift[id=" + id + ", layout=" + layout + ", graceInMin=" + graceInMin + ", graceOutMin="
+                    + graceOutMin + ", roundingRule=" + roundingRule + ", windowBeforeMin=" + windowBeforeMin
+                    + ", windowAfterMin=" + windowAfterMin + ", minMinutesHalfDay=" + minMinutesHalfDay
+                    + ", minMinutesFullDay=" + minMinutesFullDay + ", stdHours=" + stdHours + ", dayValue=" + dayValue
+                    + ", shiftGroupCode=" + shiftGroupCode;
+            return "FIXED".equals(kind) ? base + "]"
+                    : base + ", kind=" + kind + ", coreStart=" + coreStart + ", coreEnd=" + coreEnd + "]";
+        }
     }
 
     /** A punch on the timeline; {@code source} RAW (a VALID raw punch) or CORRECTION (an approved correction). */

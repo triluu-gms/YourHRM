@@ -40,7 +40,27 @@
       "minMinutesFullDay": "Số phút tối thiểu tính đủ công",
       "roundingRuleCode": "Quy tắc làm tròn",
       "nightWindowStart": "Ban đêm từ",
-      "nightWindowEnd": "Ban đêm đến"
+      "nightWindowEnd": "Ban đêm đến",
+      "shiftKind": "Loại ca",
+      "bandStart": "Khung giờ từ",
+      "bandEnd": "Khung giờ đến",
+      "requiredHours": "Số giờ phải làm",
+      "coreStartTime": "Giờ lõi từ",
+      "coreEndTime": "Giờ lõi đến",
+      "splitGap": "Khoảng gãy"
+    },
+    "coreLabel": "Giờ lõi {from}–{to}",
+    "blocks": "Ca gãy ({n} khối)",
+    "splitGapRequired": "Ca gãy cần ít nhất một khoảng gãy giữa hai khối (giờ nghỉ đánh dấu \"Khoảng gãy\")",
+    "requiredHoursHint": "Số giờ nhân viên phải làm trong ngày, trong khung giờ ở trên.",
+    "requiredHoursRequired": "Nhập số giờ phải làm trong ngày",
+    "coreHint": "Không bắt buộc. Đi muộn / về sớm chỉ tính so với giờ lõi; để trống thì không bao giờ tính đi muộn / về sớm.",
+    "coreBothEnds": "Nhập cả giờ bắt đầu và kết thúc giờ lõi, hoặc để trống cả hai",
+    "splitHint": "Ca gãy: đánh dấu \"Khoảng gãy\" cho giờ nghỉ cố định không lương nằm giữa hai khối làm việc. Có mặt trong khoảng gãy không tính công, không tính làm thêm giờ.",
+    "kindHint": {
+      "FIXED": "Một khối làm việc từ giờ vào đến giờ ra.",
+      "SPLIT": "Hai hoặc nhiều khối làm việc trong ngày, cách nhau bởi khoảng gãy không lương; đi muộn / về sớm tính theo từng khối.",
+      "FLEX": "Nhân viên tự chọn giờ trong khung, phải làm đủ số giờ yêu cầu; có thể đặt giờ lõi bắt buộc có mặt."
     }
   },
   "pattern": {
@@ -66,7 +86,22 @@
       "workDaysWeek": "Ngày làm việc / tuần",
       "day": "Ngày",
       "dayKind": "Loại ngày",
-      "shift": "Ca"
+      "shift": "Ca",
+      "patternType": "Loại mẫu",
+      "weeklyHoursRequired": "Số giờ phải làm / tuần"
+    },
+    "cycleDay": "Ngày {n}",
+    "days": "ngày",
+    "restInCycle": "Theo các ngày nghỉ trong chu kỳ",
+    "cycleRequired": "Nhập độ dài chu kỳ",
+    "rotatingCycleHint": "Chu kỳ xoay ca từ {min} đến {max} ngày, lặp lại từ ngày bắt đầu.",
+    "rotatingAnchorHint": "Ngày 1 của chu kỳ, có thể là bất kỳ ngày nào. Các đội cùng vòng xoay dùng bản sao mẫu với ngày bắt đầu khác nhau.",
+    "rotatingDaysHint": "Làm việc: có ca. Nghỉ hằng tuần: ngày nghỉ theo luật (cần ít nhất một ngày; 7 ngày liền không có ngày nghỉ sẽ được cảnh báo). Không làm việc: ngày không làm nhưng không phải ngày nghỉ hằng tuần.",
+    "weeklyHoursHint": "Số giờ phải làm mỗi tuần; để trống thì lấy tổng giờ của các ca.",
+    "typeHint": {
+      "WEEKLY": "Lịch 7 ngày hoặc tuần chẵn/lẻ 14 ngày, bắt đầu từ thứ Hai.",
+      "ROTATING": "Chu kỳ N ngày (ví dụ 2 ngày, 2 đêm, 4 nghỉ) bắt đầu từ ngày bất kỳ.",
+      "FLEX": "Lịch tuần chỉ dùng ca linh hoạt, kèm số giờ phải làm mỗi tuần."
     }
   },
   "weekday": {
@@ -221,7 +256,9 @@
     "legal-parameter-missing": "Thiếu tham số pháp lý",
     "break-below-legal-minimum": "Thời gian nghỉ giữa ca thấp hơn mức tối thiểu",
     "normal-hours-above-daily-limit": "Giờ làm việc bình thường vượt giới hạn ngày",
-    "normal-hours-above-weekly-limit": "Giờ làm việc bình thường vượt giới hạn tuần"
+    "normal-hours-above-weekly-limit": "Giờ làm việc bình thường vượt giới hạn tuần",
+    "weekly-rest-gap": "Có 7 ngày liền không có ngày nghỉ hằng tuần",
+    "monthly-rest-below-average": "Ngày nghỉ bình quân dưới mức tối thiểu mỗi tháng"
   },
   "common": {
     "min": "phút",
@@ -248,8 +285,8 @@
     "breaks-overlap": "Các khoảng nghỉ bị chồng lên nhau.",
     "breaks-exceed-shift": "Tổng thời gian nghỉ vượt thời gian của ca.",
     "employment-not-in-period": "Nhân viên không có phân công tại pháp nhân của kỳ công này trong kỳ.",
-    "invalid-anchor": "Ngày bắt đầu chu kỳ phải là thứ Hai.",
-    "invalid-cycle": "Mẫu lịch có chu kỳ 7 hoặc 14 ngày (chu kỳ xoay ca N ngày chưa được hỗ trợ).",
+    "invalid-anchor": "Ngày bắt đầu chu kỳ phải là thứ Hai (trừ mẫu xoay ca).",
+    "invalid-cycle": "Mẫu theo tuần có 7 hoặc 14 ngày; mẫu xoay ca có từ 2 đến 62 ngày.",
     "invalid-day-kind": "Loại ngày không hợp lệ.",
     "invalid-day-value": "Số công nằm trong khoảng 0–1.",
     "invalid-days": "Mỗi ngày của chu kỳ phải được khai báo đúng một lần.",
@@ -288,6 +325,29 @@
     "valid-from-required": "Chọn ngày bắt đầu.",
     "weekly-rest-required": "Mỗi tuần cần ít nhất một ngày nghỉ hằng tuần.",
     "invalid-status": "Trạng thái không hợp lệ.",
-    "version-required": "Thiếu phiên bản bản ghi; tải lại và thử lại."
+    "version-required": "Thiếu phiên bản bản ghi; tải lại và thử lại.",
+    "invalid-pattern-type": "Loại mẫu không hợp lệ.",
+    "pattern-type-frozen": "Không đổi được loại mẫu; hãy tạo mẫu mới.",
+    "shift-kind-mismatch": "Mẫu linh hoạt chỉ dùng ca linh hoạt; các mẫu khác dùng ca cố định hoặc ca gãy.",
+    "weekly-hours-flex-only": "Chỉ mẫu linh hoạt có số giờ phải làm mỗi tuần.",
+    "invalid-weekly-hours": "Số giờ phải làm mỗi tuần từ 0 đến 168.",
+    "invalid-shift-kind": "Loại ca không hợp lệ.",
+    "split-gap-split-only": "Chỉ ca gãy mới có khoảng gãy.",
+    "split-gap-required": "Ca gãy cần ít nhất một khoảng gãy giữa hai khối.",
+    "split-gap-unpaid-fixed": "Khoảng gãy là giờ nghỉ cố định, không hưởng lương.",
+    "invalid-core-hours": "Nhập cả hai đầu giờ lõi, hoặc để trống cả hai.",
+    "core-hours-flex-only": "Chỉ ca linh hoạt có giờ lõi.",
+    "core-hours-outside-band": "Giờ lõi phải nằm trong khung giờ của ca, bắt đầu trước khi kết thúc.",
+    "flex-hours-required": "Ca linh hoạt cần số giờ phải làm trong ngày."
+  },
+  "shiftKind": {
+    "FIXED": "Cố định",
+    "SPLIT": "Ca gãy",
+    "FLEX": "Linh hoạt"
+  },
+  "patternType": {
+    "WEEKLY": "Theo tuần",
+    "ROTATING": "Xoay ca",
+    "FLEX": "Linh hoạt"
   }
 }

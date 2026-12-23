@@ -35,6 +35,10 @@ export const attendanceMenu: MenuEntry[] = [
       { key: 'att-punch-imports', labelKey: 'nav.att.punchImports', path: '/attendance/punch-imports', permissions: [P.PUNCH_VIEW] },
       { key: 'att-timesheets', labelKey: 'nav.att.timesheets', path: '/attendance/timesheets', permissions: [P.TIMESHEET_VIEW] },
       { key: 'att-employee-timesheet', labelKey: 'nav.att.employeeTimesheet', path: '/attendance/employee-timesheet', permissions: [P.TIMESHEET_VIEW] },
+      // Dev1 ta-p2: rosters, shift swaps, day swaps (BR-ATT-004/017-019)
+      { key: 'att-rosters', labelKey: 'nav.att.rosters', path: '/attendance/rosters', permissions: [P.ROSTER_VIEW] },
+      { key: 'att-shift-swaps', labelKey: 'nav.att.shiftSwaps', path: '/attendance/shift-swaps', permissions: [P.SHIFT_SWAP_VIEW] },
+      { key: 'att-day-swaps', labelKey: 'nav.att.daySwaps', path: '/attendance/day-swaps', permissions: [P.DAY_SWAP_VIEW] },
     ],
   },
   {
@@ -92,6 +96,8 @@ export const attendanceMenu: MenuEntry[] = [
       { key: 'att-me-requests', labelKey: 'nav.att.myRequests', path: '/attendance/me/requests', permissions: [P.ESS_VIEW] },
       { key: 'att-me-corrections', labelKey: 'nav.att.myCorrections', path: '/attendance/me/corrections', permissions: [P.ESS_VIEW] },
       { key: 'att-me-overtime-requests', labelKey: 'nav.att.myOvertimeRequests', path: '/attendance/me/overtime-requests', permissions: [P.ESS_VIEW] },
+      // Dev1 ta-p2: shift swaps (BR-ATT-019)
+      { key: 'att-me-shift-swaps', labelKey: 'nav.att.myShiftSwaps', path: '/attendance/me/shift-swaps', permissions: [P.SHIFT_SWAP_REQUEST] },
     ],
   },
 ];

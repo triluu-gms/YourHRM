@@ -6,12 +6,16 @@ import { useTranslation } from 'react-i18next';
 import { PermissionGate, usePermission } from '@/shared/auth';
 import { DataTable, FormDrawer, PageHeader, StatusTag, useFeedback } from '@/shared/components';
 import { AttendancePermissions as P } from '../../permissions';
-import { CONFIG_CODE_PATTERN, type ConfigStatus, type Shift, type ShiftResult } from './api';
+import { CONFIG_CODE_PATTERN, SHIFT_KINDS, type ConfigStatus, type Shift, type ShiftKind, type ShiftResult } from './api';
 import { useSaveShift, useShifts } from './queries';
 import { clean, fromTime, hhmm, minutesLabel, TIME_FORMAT, toTime, WarningsAlert } from './helpers';
 import { SCHEDULES_NS } from './i18n';
 
-/** Shift definitions (BR-ATT-010, US-ATT-008): times, breaks, grace, punch windows, standard hours and day value. */
+/**
+ * Shift definitions (BR-ATT-010, US-ATT-008): times, breaks, grace, punch windows, standard hours and day value.
+ * Phase 2 kinds: SPLIT (blocks separated by unpaid gaps, BR-ATT-013) and FLEX (band, required hours, core hours,
+ * BR-ATT-012).
+ */
 export function ShiftsPage() {
   const { t, i18n } = useTranslation();
   const { t: ts } = useTranslation(SCHEDULES_NS);
@@ -50,8 +54,25 @@ export function ShiftsPage() {
               <Space size={4}>
                 {`${hhmm(s.startTime)} – ${hhmm(s.endTime)}`}
                 {s.crossesMidnight ? <Tag color="purple">{ts('shift.crossesMidnight')}</Tag> : null}
+                {s.shiftKind === 'FLEX' && s.coreStartTime ? (
+                  <Tag color="cyan">{ts('shift.coreLabel', { from: hhmm(s.coreStartTime), to: hhmm(s.coreEndTime) })}</Tag>
+                ) : null}
               </Space>
             ),
+          },
+          {
+            title: ts('shift.field.shiftKind'),
+            key: 'kind',
+            render: (_, s) => {
+              const kind = s.shiftKind ?? 'FIXED';
+              return kind === 'FIXED' ? (
+                ts('shiftKind.FIXED')
+              ) : (
+                <Tag color={kind === 'SPLIT' ? 'orange' : 'cyan'}>
+                  {kind === 'SPLIT' ? ts('shift.blocks', { n: s.blockCount ?? 2 }) : ts('shiftKind.FLEX')}
+                </Tag>
+              );
+            },
           },
           { title: ts('shift.field.workingMinutes'), dataIndex: 'workingMinutes', render: (m: number) => minutesLabel(m) },
           { title: ts('shift.field.stdHours'), dataIndex: 'stdHours' },
@@ -91,6 +112,7 @@ interface BreakValues {
   durationMin?: number | null;
   paid?: boolean;
   flexible?: boolean;
+  splitGap?: boolean;
 }
 
 interface ShiftValues {
@@ -113,6 +135,9 @@ interface ShiftValues {
   shiftGroupCode?: string;
   breaks: BreakValues[];
   status?: ConfigStatus;
+  shiftKind: ShiftKind;
+  coreStartTime?: Dayjs | null;
+  coreEndTime?: Dayjs | null;
 }
 
 export function ShiftDrawer({ shift, onClose, onSaved }: { shift?: Shift; onClose: () => void; onSaved: (r: ShiftResult) => void }) {
@@ -122,6 +147,7 @@ export function ShiftDrawer({ shift, onClose, onSaved }: { shift?: Shift; onClos
   const [form] = Form.useForm<ShiftValues>();
   const save = useSaveShift();
   const editing = !!shift;
+  const kind = (Form.useWatch('shiftKind', form) as ShiftKind | undefined) ?? shift?.shiftKind ?? 'FIXED';
 
   const initialValues: Partial<ShiftValues> = shift
     ? {
@@ -141,16 +167,32 @@ export function ShiftDrawer({ shift, onClose, onSaved }: { shift?: Shift; onClos
         nightWindowStart: toTime(shift.nightWindowStart),
         nightWindowEnd: toTime(shift.nightWindowEnd),
         shiftGroupCode: shift.shiftGroupCode ?? undefined,
-        breaks: shift.breaks.map((b) => ({ start: toTime(b.start), end: toTime(b.end), durationMin: b.durationMin, paid: b.paid, flexible: b.flexible })),
+        breaks: shift.breaks.map((b) => ({
+          start: toTime(b.start),
+          end: toTime(b.end),
+          durationMin: b.durationMin,
+          paid: b.paid,
+          flexible: b.flexible,
+          splitGap: !!b.splitGap,
+        })),
         status: shift.status,
+        shiftKind: shift.shiftKind ?? 'FIXED',
+        coreStartTime: toTime(shift.coreStartTime),
+        coreEndTime: toTime(shift.coreEndTime),
       }
-    : { graceInMin: 0, graceOutMin: 0, punchWindowBeforeMin: 120, punchWindowAfterMin: 240, dayValue: 1, breaks: [] };
+    : { graceInMin: 0, graceOutMin: 0, punchWindowBeforeMin: 120, punchWindowAfterMin: 240, dayValue: 1, breaks: [], shiftKind: 'FIXED' };
 
   const submit = async () => {
     let v: ShiftValues;
     try {
       v = await form.validateFields();
     } catch {
+      return;
+    }
+    const shiftKind = v.shiftKind ?? 'FIXED';
+    // BR-ATT-013: a SPLIT shift needs a gap between two blocks (the server says the same)
+    if (shiftKind === 'SPLIT' && !(v.breaks ?? []).some((b) => b.splitGap)) {
+      form.setFields([{ name: 'shiftKind', errors: [ts('shift.splitGapRequired')] }]);
       return;
     }
     try {
@@ -178,11 +220,15 @@ export function ShiftDrawer({ shift, onClose, onSaved }: { shift?: Shift; onClos
             start: b.flexible ? null : fromTime(b.start),
             end: b.flexible ? null : fromTime(b.end),
             durationMin: b.durationMin ?? null,
-            paid: !!b.paid,
-            flexible: !!b.flexible,
+            paid: shiftKind === 'SPLIT' && b.splitGap ? false : !!b.paid,
+            flexible: shiftKind === 'SPLIT' && b.splitGap ? false : !!b.flexible,
+            splitGap: shiftKind === 'SPLIT' && !!b.splitGap,
           })),
           status: editing ? (v.status ?? null) : null,
           version: shift?.version ?? null,
+          shiftKind,
+          coreStartTime: shiftKind === 'FLEX' ? fromTime(v.coreStartTime) : null,
+          coreEndTime: shiftKind === 'FLEX' ? fromTime(v.coreEndTime) : null,
         },
       });
       if (editing) fb.saved();
@@ -221,18 +267,37 @@ export function ShiftDrawer({ shift, onClose, onSaved }: { shift?: Shift; onClos
               <Input />
             </Form.Item>
           </Col>
+          <Col xs={24}>
+            <Form.Item name="shiftKind" label={ts('shift.field.shiftKind')} extra={ts(`shift.kindHint.${kind}`)}>
+              <Select<ShiftKind> options={SHIFT_KINDS.map((k) => ({ value: k, label: ts(`shiftKind.${k}`) }))} />
+            </Form.Item>
+          </Col>
           <Col xs={12} md={6}>
-            <Form.Item name="startTime" label={ts('shift.field.startTime')} rules={[{ required: true, message: ts('shift.timeRequired') }]}>
+            <Form.Item
+              name="startTime"
+              label={ts(kind === 'FLEX' ? 'shift.field.bandStart' : 'shift.field.startTime')}
+              rules={[{ required: true, message: ts('shift.timeRequired') }]}
+            >
               <TimePicker format={TIME_FORMAT} minuteStep={5} style={{ width: '100%' }} />
             </Form.Item>
           </Col>
           <Col xs={12} md={6}>
-            <Form.Item name="endTime" label={ts('shift.field.endTime')} extra={ts('shift.endTimeHint')} rules={[{ required: true, message: ts('shift.timeRequired') }]}>
+            <Form.Item
+              name="endTime"
+              label={ts(kind === 'FLEX' ? 'shift.field.bandEnd' : 'shift.field.endTime')}
+              extra={ts('shift.endTimeHint')}
+              rules={[{ required: true, message: ts('shift.timeRequired') }]}
+            >
               <TimePicker format={TIME_FORMAT} minuteStep={5} style={{ width: '100%' }} />
             </Form.Item>
           </Col>
           <Col xs={12} md={6}>
-            <Form.Item name="stdHours" label={ts('shift.field.stdHours')} extra={ts('shift.stdHoursHint')}>
+            <Form.Item
+              name="stdHours"
+              label={ts(kind === 'FLEX' ? 'shift.field.requiredHours' : 'shift.field.stdHours')}
+              extra={ts(kind === 'FLEX' ? 'shift.requiredHoursHint' : 'shift.stdHoursHint')}
+              rules={kind === 'FLEX' ? [{ required: true, message: ts('shift.requiredHoursRequired') }] : []}
+            >
               <InputNumber min={0} max={24} step={0.5} style={{ width: '100%' }} />
             </Form.Item>
           </Col>
@@ -241,6 +306,33 @@ export function ShiftDrawer({ shift, onClose, onSaved }: { shift?: Shift; onClos
               <InputNumber min={0} max={1} step={0.5} style={{ width: '100%' }} />
             </Form.Item>
           </Col>
+          {kind === 'FLEX' ? (
+            <>
+              <Col xs={12} md={6}>
+                <Form.Item name="coreStartTime" label={ts('shift.field.coreStartTime')}>
+                  <TimePicker format={TIME_FORMAT} minuteStep={5} style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+              <Col xs={12} md={6}>
+                <Form.Item
+                  name="coreEndTime"
+                  label={ts('shift.field.coreEndTime')}
+                  dependencies={['coreStartTime']}
+                  rules={[
+                    ({ getFieldValue }) => ({
+                      validator: (_, end?: Dayjs | null) =>
+                        !!end === !!getFieldValue('coreStartTime') ? Promise.resolve() : Promise.reject(new Error(ts('shift.coreBothEnds'))),
+                    }),
+                  ]}
+                >
+                  <TimePicker format={TIME_FORMAT} minuteStep={5} style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Typography.Paragraph type="secondary">{ts('shift.coreHint')}</Typography.Paragraph>
+              </Col>
+            </>
+          ) : null}
         </Row>
 
         <Divider orientation="left">{ts('shift.section.breaks')}</Divider>
@@ -272,6 +364,11 @@ export function ShiftDrawer({ shift, onClose, onSaved }: { shift?: Shift; onClos
                       <Form.Item name={[f.name, 'flexible']} valuePropName="checked" style={{ marginBottom: 0 }}>
                         <Checkbox>{ts('shift.field.breakFlexible')}</Checkbox>
                       </Form.Item>
+                      {kind === 'SPLIT' ? (
+                        <Form.Item name={[f.name, 'splitGap']} valuePropName="checked" style={{ marginBottom: 0 }}>
+                          <Checkbox>{ts('shift.field.splitGap')}</Checkbox>
+                        </Form.Item>
+                      ) : null}
                     </Space>
                   </Col>
                   <Col xs={24} md={2}>
@@ -280,6 +377,7 @@ export function ShiftDrawer({ shift, onClose, onSaved }: { shift?: Shift; onClos
                 </Row>
               ))}
               <Typography.Paragraph type="secondary">{ts('shift.breaksHint')}</Typography.Paragraph>
+              {kind === 'SPLIT' ? <Typography.Paragraph type="secondary">{ts('shift.splitHint')}</Typography.Paragraph> : null}
               <Button icon={<PlusOutlined />} onClick={() => add({ paid: false, flexible: false })}>
                 {ts('shift.addBreak')}
               </Button>

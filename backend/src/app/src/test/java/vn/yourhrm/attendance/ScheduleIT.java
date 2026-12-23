@@ -480,4 +480,111 @@ class ScheduleIT extends IntegrationTest {
         mvc.perform(get(BASE + "/employments/" + e + "/schedule-assignments").with(as(w.admin())))
                 .andExpect(jsonPath("$", hasSize(1))).andExpect(jsonPath("$[0].patternCode").value("P5"));
     }
+
+    // ============================================================================================ Phase 2 (Dev1 ta-p2)
+
+    @Test
+    void rotatingPatternsCycleFromTheirOwnAnchor() throws Exception {
+        World w = world("att-sch-rotate");
+        shift(w, "DAY12", "07:00", "19:00", LUNCH, "");
+        shift(w, "NIGHT12", "19:00", "07:00", "{\"start\":\"00:00\",\"end\":\"01:00\"}", "");
+        // 2 days, 2 nights, 4 off; team B is the same cycle anchored 4 days later
+        String days = days("DAY12", "DAY12", "NIGHT12", "NIGHT12", "REST", "REST", "REST", "REST");
+        String a = body(postJson(w.admin(), "/schedule-patterns", """
+                {"code":"ROT_A","nameVi":"Xoay A","patternType":"ROTATING","cycleLengthDays":8,
+                 "anchorDate":"2027-01-07","days":%s}""".formatted(days))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.pattern.patternType").value("ROTATING"))
+                .andExpect(jsonPath("$.pattern.weeklyRestDays", hasSize(0))));
+        UUID rotA = UUID.fromString(JsonPath.read(a, "$.pattern.id"));
+        // 44h per 8 days = 38.5h a week on average; no week above 48h, no warning
+        assertThat((List<?>) JsonPath.read(a, "$.warnings")).isEmpty();
+
+        // a cycle without any rest day is refused; a long stretch without rest is a warning
+        postJson(w.admin(), "/schedule-patterns", """
+                {"code":"ROT_BAD","nameVi":"x","patternType":"ROTATING","cycleLengthDays":3,"anchorDate":"2027-01-07",
+                 "days":%s}""".formatted(days("DAY12", "DAY12", "OFF")))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("weekly-rest-required"));
+        postJson(w.admin(), "/schedule-patterns", """
+                {"code":"ROT_LONG","nameVi":"x","patternType":"ROTATING","cycleLengthDays":10,"anchorDate":"2027-01-07",
+                 "days":%s}""".formatted(days("DAY12", "DAY12", "DAY12", "DAY12", "OFF", "DAY12", "DAY12", "OFF",
+                        "REST", "REST")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.warnings[?(@ =~ /weekly-rest-gap.*/)]", hasSize(1)))
+                .andExpect(jsonPath("$.warnings[?(@ =~ /normal-hours-above-weekly-limit.*/)]", hasSize(1)));
+        postJson(w.admin(), "/schedule-patterns", """
+                {"code":"ROT_99","nameVi":"x","patternType":"ROTATING","cycleLengthDays":99,"anchorDate":"2027-01-07",
+                 "days":[]}""").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("invalid-cycle"));
+
+        UUID e = Ids.newId();
+        UUID key = Ids.newId();
+        line(w, Ids.newId(), key, e, null, "2027-01-01", null);
+        postJson(w.admin(), "/employments/" + e + "/schedule-assignments", """
+                {"assignmentKey":"%s","patternId":"%s","validFrom":"2027-01-01"}""".formatted(key, rotA))
+                .andExpect(status().isCreated());
+        String plan = body(mvc.perform(get(BASE + "/employments/" + e + "/work-plan").with(as(w.admin()))
+                .param("from", "2027-01-15").param("to", "2027-01-18")).andExpect(status().isOk()));
+        // 15 Jan = anchor + 8 days = cycle day 0
+        assertThat((List<String>) JsonPath.read(plan, "$[*].shiftCode"))
+                .containsExactly("DAY12", "DAY12", "NIGHT12", "NIGHT12");
+    }
+
+    @Test
+    void flexAndSplitShiftsAreValidated() throws Exception {
+        World w = world("att-sch-kinds");
+        postJson(w.admin(), "/shifts", """
+                {"code":"FLEX8","nameVi":"Linh hoạt","shiftKind":"FLEX","startTime":"07:00","endTime":"19:00",
+                 "stdHours":8,"coreStartTime":"10:00","coreEndTime":"15:00",
+                 "breaks":[{"durationMin":60,"flexible":true}]}""")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.shift.shiftKind").value("FLEX"))
+                .andExpect(jsonPath("$.shift.coreStartTime").value("10:00:00"));
+        postJson(w.admin(), "/shifts", """
+                {"code":"FLEX_NOHOURS","nameVi":"x","shiftKind":"FLEX","startTime":"07:00","endTime":"19:00"}""")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("flex-hours-required"));
+        postJson(w.admin(), "/shifts", """
+                {"code":"FLEX_CORE","nameVi":"x","shiftKind":"FLEX","startTime":"07:00","endTime":"19:00",
+                 "stdHours":8,"coreStartTime":"06:00","coreEndTime":"15:00"}""")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("core-hours-outside-band"));
+        postJson(w.admin(), "/shifts", """
+                {"code":"FIX_CORE","nameVi":"x","startTime":"08:00","endTime":"17:00",
+                 "coreStartTime":"09:00","coreEndTime":"15:00","breaks":[%s]}""".formatted(LUNCH))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("core-hours-flex-only"));
+
+        // split shift 07-11 / 17-21: the 6h gap is not a rest break; 4h blocks need no break (no warning)
+        postJson(w.admin(), "/shifts", """
+                {"code":"SPLIT","nameVi":"Ca gãy","shiftKind":"SPLIT","startTime":"07:00","endTime":"21:00",
+                 "breaks":[{"start":"11:00","end":"17:00","splitGap":true}]}""")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.shift.blockCount").value(2))
+                .andExpect(jsonPath("$.shift.workingMinutes").value(480))
+                .andExpect(jsonPath("$.warnings", hasSize(0)));
+        postJson(w.admin(), "/shifts", """
+                {"code":"SPLIT_NOGAP","nameVi":"x","shiftKind":"SPLIT","startTime":"07:00","endTime":"15:00"}""")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("split-gap-required"));
+        postJson(w.admin(), "/shifts", """
+                {"code":"GAP_FIXED","nameVi":"x","startTime":"07:00","endTime":"21:00",
+                 "breaks":[{"start":"11:00","end":"17:00","splitGap":true}]}""")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("split-gap-split-only"));
+
+        // a FLEX pattern uses flexible shifts only and may carry the required weekly hours
+        shift(w, "OFFICE", "08:00", "17:00", LUNCH, "");
+        postJson(w.admin(), "/schedule-patterns", """
+                {"code":"FLEXWK","nameVi":"Tuần linh hoạt","patternType":"FLEX","anchorDate":"%s","weeklyHoursRequired":40,
+                 "days":%s}""".formatted(ANCHOR, days("FLEX8", "FLEX8", "FLEX8", "FLEX8", "FLEX8", "REST", "REST")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.pattern.stdHoursWeek").value(40));
+        postJson(w.admin(), "/schedule-patterns", """
+                {"code":"FLEXMIX","nameVi":"x","patternType":"FLEX","anchorDate":"%s","days":%s}"""
+                .formatted(ANCHOR, days("FLEX8", "OFFICE", "FLEX8", "FLEX8", "FLEX8", "REST", "REST")))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("shift-kind-mismatch"));
+    }
 }

@@ -40,7 +40,27 @@
       "minMinutesFullDay": "Minimum minutes for a full day",
       "roundingRuleCode": "Rounding rule",
       "nightWindowStart": "Night from",
-      "nightWindowEnd": "Night until"
+      "nightWindowEnd": "Night until",
+      "shiftKind": "Shift kind",
+      "bandStart": "Band from",
+      "bandEnd": "Band to",
+      "requiredHours": "Required hours",
+      "coreStartTime": "Core from",
+      "coreEndTime": "Core to",
+      "splitGap": "Split gap"
+    },
+    "coreLabel": "Core {from}–{to}",
+    "blocks": "Split ({n} blocks)",
+    "splitGapRequired": "A split shift needs at least one gap between two blocks (a break marked \"Split gap\")",
+    "requiredHoursHint": "Hours the employee must work that day, inside the band above.",
+    "requiredHoursRequired": "Enter the hours required per day",
+    "coreHint": "Optional. Late arrival / early departure are measured against the core hours only; without core hours an employee is never late or early.",
+    "coreBothEnds": "Enter both ends of the core hours, or neither",
+    "splitHint": "Split shift: mark the unpaid fixed break between two blocks of work as \"Split gap\". Presence in the gap is neither work nor overtime.",
+    "kindHint": {
+      "FIXED": "One block of work from the start to the end time.",
+      "SPLIT": "Two or more blocks of work a day separated by unpaid gaps; late / early per block.",
+      "FLEX": "The employee picks the hours inside the band and must work the required hours; optional core hours of mandatory presence."
     }
   },
   "pattern": {
@@ -66,7 +86,22 @@
       "workDaysWeek": "Working days / week",
       "day": "Day",
       "dayKind": "Day kind",
-      "shift": "Shift"
+      "shift": "Shift",
+      "patternType": "Pattern type",
+      "weeklyHoursRequired": "Required hours / week"
+    },
+    "cycleDay": "Day {n}",
+    "days": "days",
+    "restInCycle": "The rest days of the cycle",
+    "cycleRequired": "Enter the cycle length",
+    "rotatingCycleHint": "A rotation of {min} to {max} days, repeated from the anchor date.",
+    "rotatingAnchorHint": "Day 1 of the cycle, any weekday. Teams on the same rotation use copies of the pattern with their own anchor.",
+    "rotatingDaysHint": "Work: with a shift. Weekly rest: the statutory rest day (at least one; 7 days in a row without one are flagged). Off: not worked but not a weekly rest day.",
+    "weeklyHoursHint": "Hours required per week; leave empty to use the sum of the shifts.",
+    "typeHint": {
+      "WEEKLY": "A 7-day week or alternating 14-day weeks, starting on a Monday.",
+      "ROTATING": "An N-day cycle (e.g. 2 days, 2 nights, 4 off) starting on any date.",
+      "FLEX": "A week of flexible shifts with the hours required per week."
     }
   },
   "weekday": {
@@ -221,7 +256,9 @@
     "legal-parameter-missing": "Legal parameter missing",
     "break-below-legal-minimum": "Break below the legal minimum",
     "normal-hours-above-daily-limit": "Normal hours above the daily limit",
-    "normal-hours-above-weekly-limit": "Normal hours above the weekly limit"
+    "normal-hours-above-weekly-limit": "Normal hours above the weekly limit",
+    "weekly-rest-gap": "7 days in a row without a weekly rest day",
+    "monthly-rest-below-average": "Average rest days below the monthly minimum"
   },
   "common": {
     "min": "min",
@@ -248,8 +285,8 @@
     "breaks-overlap": "The breaks overlap.",
     "breaks-exceed-shift": "The breaks exceed the shift.",
     "employment-not-in-period": "The employee has no assignment in the period's legal entity during the period.",
-    "invalid-anchor": "The anchor date must be a Monday.",
-    "invalid-cycle": "A pattern has 7 or 14 days (N-day rotations are not available yet).",
+    "invalid-anchor": "The anchor date must be a Monday (except for a rotating pattern).",
+    "invalid-cycle": "A weekly pattern has 7 or 14 days; a rotating pattern 2 to 62 days.",
     "invalid-day-kind": "Invalid day kind.",
     "invalid-day-value": "The day value lies between 0 and 1.",
     "invalid-days": "Give each day of the cycle exactly once.",
@@ -288,6 +325,29 @@
     "valid-from-required": "Select the start date.",
     "weekly-rest-required": "Every week needs at least one weekly rest day.",
     "invalid-status": "Invalid status.",
-    "version-required": "The record version is missing; reload and try again."
+    "version-required": "The record version is missing; reload and try again.",
+    "invalid-pattern-type": "Invalid pattern type.",
+    "pattern-type-frozen": "The pattern type cannot change; create a new pattern.",
+    "shift-kind-mismatch": "A flexible pattern uses flexible shifts only; the other patterns fixed or split shifts.",
+    "weekly-hours-flex-only": "Only a flexible pattern has required weekly hours.",
+    "invalid-weekly-hours": "The required weekly hours lie between 0 and 168.",
+    "invalid-shift-kind": "Invalid shift kind.",
+    "split-gap-split-only": "Only a split shift has split gaps.",
+    "split-gap-required": "A split shift needs at least one gap between two blocks.",
+    "split-gap-unpaid-fixed": "A split gap is an unpaid fixed break.",
+    "invalid-core-hours": "Enter both ends of the core hours, or neither.",
+    "core-hours-flex-only": "Only a flexible shift has core hours.",
+    "core-hours-outside-band": "The core hours lie inside the shift's band, start before end.",
+    "flex-hours-required": "A flexible shift needs the hours required per day."
+  },
+  "shiftKind": {
+    "FIXED": "Fixed",
+    "SPLIT": "Split",
+    "FLEX": "Flexible"
+  },
+  "patternType": {
+    "WEEKLY": "Weekly",
+    "ROTATING": "Rotating",
+    "FLEX": "Flexible"
   }
 }

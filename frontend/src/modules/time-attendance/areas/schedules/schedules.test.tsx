@@ -185,6 +185,176 @@ describe('SchedulePatternsPage', () => {
   });
 });
 
+describe('Phase 2 shift kinds and pattern types (BR-ATT-011/012/013)', () => {
+  const FLEX = '018f0000-0000-7000-8000-0000000000c1';
+  const SPLIT = '018f0000-0000-7000-8000-0000000000c2';
+  const flexShift: Shift = {
+    ...shift,
+    id: FLEX,
+    code: 'FLEX8',
+    nameVi: 'Linh hoạt',
+    nameEn: 'Flexible 8h',
+    startTime: '07:00:00',
+    endTime: '19:00:00',
+    breaks: [{ seq: 1, durationMin: 60, paid: false, flexible: true }],
+    shiftKind: 'FLEX',
+    coreStartTime: '10:00:00',
+    coreEndTime: '15:00:00',
+    blockCount: 1,
+    version: 2,
+  };
+  const splitShift: Shift = {
+    ...shift,
+    id: SPLIT,
+    code: 'GAY',
+    nameVi: 'Ca gãy',
+    nameEn: 'Split 7-11/17-21',
+    startTime: '07:00:00',
+    endTime: '21:00:00',
+    breaks: [{ seq: 1, start: '11:00:00', end: '17:00:00', durationMin: 360, paid: false, flexible: false, splitGap: true }],
+    shiftKind: 'SPLIT',
+    blockCount: 2,
+  };
+  const kindLookups = [
+    ...lookups.slice(0, -2),
+    http.get(`${API}/attendance/shifts`, () => HttpResponse.json([shift, flexShift, splitShift])),
+    http.get(`${API}/attendance/schedule-patterns`, () =>
+      HttpResponse.json([
+        pattern,
+        {
+          ...pattern,
+          id: 'rot',
+          code: 'ROT4',
+          nameVi: 'Xoay 4',
+          nameEn: 'Rotation 4',
+          patternType: 'ROTATING',
+          cycleLengthDays: 4,
+          anchorDate: '2026-01-08',
+          weeklyRestDays: [],
+          days: [0, 1, 2, 3].map((i) => ({
+            dayIndex: i,
+            dayOfWeek: 'MONDAY' as const,
+            dayKind: i < 2 ? ('WORK' as const) : ('REST' as const),
+            shiftId: i < 2 ? SHIFT : null,
+            shiftCode: i < 2 ? 'HC' : null,
+          })),
+        },
+      ]),
+    ),
+  ];
+
+  it('shows the kinds and keeps the core hours and split gaps when a shift is saved', async () => {
+    let body: Record<string, unknown> | undefined;
+    server.use(
+      ...kindLookups,
+      http.put(`${API}/attendance/shifts/${FLEX}`, async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ shift: flexShift, warnings: [] });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<ShiftsPage />);
+    expect(await screen.findByText('Flexible 8h')).toBeInTheDocument();
+    expect(screen.getByText('Core 10:00–15:00')).toBeInTheDocument();
+    expect(screen.getByText('Split (2 blocks)')).toBeInTheDocument();
+
+    const row = screen.getByText('Flexible 8h').closest('tr')!;
+    await user.click(within(row).getByRole('button', { name: 'Edit' }));
+    const drawer = await screen.findByRole('dialog');
+    expect(within(drawer).getByLabelText('Band from')).toBeInTheDocument();
+    expect(within(drawer).getByLabelText('Core from')).toBeInTheDocument();
+    expect(within(drawer).getByLabelText('Required hours')).toBeInTheDocument();
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(body).toBeDefined());
+    expect(body).toMatchObject({
+      shiftKind: 'FLEX',
+      coreStartTime: '10:00',
+      coreEndTime: '15:00',
+      stdHours: 8,
+      breaks: [{ durationMin: 60, flexible: true, splitGap: false }],
+      version: 2,
+    });
+  });
+
+  it('sends the split gap of a split shift', async () => {
+    let body: Record<string, unknown> | undefined;
+    server.use(
+      ...kindLookups,
+      http.put(`${API}/attendance/shifts/${SPLIT}`, async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ shift: splitShift, warnings: [] });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<ShiftsPage />);
+    const row = (await screen.findByText('Split 7-11/17-21')).closest('tr')!;
+    await user.click(within(row).getByRole('button', { name: 'Edit' }));
+    const drawer = await screen.findByRole('dialog');
+    expect(within(drawer).getByRole('checkbox', { name: 'Split gap' })).toBeChecked();
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(body).toBeDefined());
+    expect(body).toMatchObject({
+      shiftKind: 'SPLIT',
+      coreStartTime: null,
+      breaks: [{ start: '11:00', end: '17:00', paid: false, flexible: false, splitGap: true }],
+    });
+  });
+
+  it('lists a rotating pattern by cycle day and creates one with an N-day cycle', async () => {
+    let body: Record<string, unknown> | undefined;
+    server.use(
+      ...kindLookups,
+      http.post(`${API}/attendance/schedule-patterns`, async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(
+          { pattern: { ...pattern, id: 'new', code: 'ROT3', patternType: 'ROTATING' }, warnings: ['weekly-rest-gap: the 7 days from cycle day 0 have no REST day'] },
+          { status: 201 },
+        );
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<SchedulePatternsPage />);
+    const rot = (await screen.findByText('Rotation 4')).closest('tr')!;
+    expect(within(rot).getByText('Rotating')).toBeInTheDocument();
+    expect(within(rot).getByText('The rest days of the cycle')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /New pattern/ }));
+    const drawer = await screen.findByRole('dialog');
+    await user.type(within(drawer).getByLabelText('Code'), 'rot3');
+    await user.type(within(drawer).getByLabelText('Name (VI)'), 'Xoay 3');
+    await user.click(within(drawer).getByRole('combobox', { name: 'Pattern type' }));
+    const types = await screen.findAllByTitle('Rotating');
+    await user.click(types[types.length - 1]!);
+    const cycle = await within(drawer).findByRole('spinbutton', { name: 'Cycle' });
+    await user.clear(cycle);
+    await user.type(cycle, '3');
+    await waitFor(() => expect(within(drawer).getAllByRole('combobox', { name: /^Day kind/ })).toHaveLength(3));
+    expect(within(drawer).getByText(/^Day 1 · /)).toBeInTheDocument();
+    // day 3 is the rest day, days 1-2 work the office shift (flexible shifts are not offered)
+    await user.click(within(drawer).getByRole('combobox', { name: 'Day kind 2' }));
+    const rest = await screen.findAllByTitle('Weekly rest');
+    await user.click(rest[rest.length - 1]!);
+    for (let i = 0; i < 2; i++) {
+      await user.click(within(drawer).getByRole('combobox', { name: `Shift ${i}` }));
+      expect(screen.queryAllByTitle('FLEX8 (07:00–19:00)')).toHaveLength(0);
+      const options = await screen.findAllByTitle('HC (08:00–17:00)');
+      await user.click(options[options.length - 1]!);
+    }
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(body).toBeDefined());
+    expect(body).toMatchObject({ code: 'ROT3', patternType: 'ROTATING', cycleLengthDays: 3, weeklyHoursRequired: null });
+    expect(body!.days).toEqual([
+      { dayIndex: 0, dayKind: 'WORK', shiftId: SHIFT },
+      { dayIndex: 1, dayKind: 'WORK', shiftId: SHIFT },
+      { dayIndex: 2, dayKind: 'REST', shiftId: null },
+    ]);
+    expect(await screen.findByText('7 days in a row without a weekly rest day')).toBeInTheDocument();
+  });
+});
+
 describe('ScheduleRulesPage', () => {
   it('lists rules and regenerates every legal entity', async () => {
     let regenerated: unknown;

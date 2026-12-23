@@ -106,6 +106,18 @@ class AttendancePermissionCatalogue implements PermissionCatalogue {
                         "Import the attendance result"),
                 of(AttendancePermissions.JOB_RUN, UPDATE, "Chạy job đêm của chấm công", "Run the T&A nightly job"),
                 of(AttendancePermissions.REPORT_EXPORT, EXPORT, "Xuất báo cáo chấm công ra Excel",
-                        "Export T&A reports to Excel"));
+                        "Export T&A reports to Excel"),
+                // Dev1 ta-p2
+                of(AttendancePermissions.DAY_SWAP_VIEW, VIEW, "Xem hoán đổi ngày làm việc", "View day swaps"),
+                of(AttendancePermissions.DAY_SWAP_UPDATE, UPDATE, "Cập nhật hoán đổi ngày làm việc và ngày làm bù",
+                        "Change day swaps and make-up days"),
+                of(AttendancePermissions.ROSTER_VIEW, VIEW, "Xem phân ca", "View rosters"),
+                of(AttendancePermissions.ROSTER_UPDATE, UPDATE, "Lập và chỉnh sửa phân ca", "Plan and edit rosters"),
+                of(AttendancePermissions.ROSTER_PUBLISH, UPDATE, "Công bố phân ca", "Publish rosters"),
+                of(AttendancePermissions.ROSTER_OVERRIDE, UPDATE, "Công bố phân ca vi phạm kiểm tra hợp lệ có lý do",
+                        "Publish rosters with validation findings, with a reason").asPrivileged(),
+                of(AttendancePermissions.SHIFT_SWAP_REQUEST, CREATE, "Yêu cầu và trả lời đổi ca",
+                        "Request and answer shift swaps"),
+                of(AttendancePermissions.SHIFT_SWAP_VIEW, VIEW, "Xem yêu cầu đổi ca", "View shift swap requests"));
     }
 }

@@ -48,6 +48,15 @@ export const AttendancePermissions = {
   INTEGRATION_RESYNC: 'att.integration.resync',
   JOB_RUN: 'att.job.run',
   REPORT_EXPORT: 'att.report.export',
+  // Dev1 ta-p2: day swaps, rosters, shift swaps (BR-ATT-004/017-019)
+  DAY_SWAP_VIEW: 'att.day_swap.view',
+  DAY_SWAP_UPDATE: 'att.day_swap.update',
+  ROSTER_VIEW: 'att.roster.view',
+  ROSTER_UPDATE: 'att.roster.update',
+  ROSTER_PUBLISH: 'att.roster.publish',
+  ROSTER_OVERRIDE: 'att.roster.override',
+  SHIFT_SWAP_REQUEST: 'att.shift_swap.request',
+  SHIFT_SWAP_VIEW: 'att.shift_swap.view',
 } as const;
 
 export type AttendancePermission = (typeof AttendancePermissions)[keyof typeof AttendancePermissions];

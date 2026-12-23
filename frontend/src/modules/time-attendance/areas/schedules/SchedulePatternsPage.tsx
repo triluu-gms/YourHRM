@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button, Col, DatePicker, Form, Input, Row, Select, Space, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Col, DatePicker, Form, Input, InputNumber, Row, Select, Space, Table, Tag, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +8,19 @@ import { PermissionGate, usePermission } from '@/shared/auth';
 import { DataTable, FormDrawer, PageHeader, StatusTag, useFeedback } from '@/shared/components';
 import { DATE_FORMAT, formatDate } from '@/shared/format';
 import { AttendancePermissions as P } from '../../permissions';
-import { CYCLE_LENGTHS, DAY_KINDS, type ConfigStatus, type DayKind, type PatternResult, type SchedulePattern, type Shift } from './api';
+import {
+  CYCLE_LENGTHS,
+  DAY_KINDS,
+  PATTERN_TYPES,
+  ROTATING_CYCLE_MAX,
+  ROTATING_CYCLE_MIN,
+  type ConfigStatus,
+  type DayKind,
+  type PatternResult,
+  type PatternType,
+  type SchedulePattern,
+  type Shift,
+} from './api';
 import { usePatterns, useSavePattern, useShifts } from './queries';
 import { clean, hhmm, iso, WarningsAlert } from './helpers';
 import { CodeItem } from './ShiftsPage';
@@ -18,8 +30,14 @@ const KIND_COLOURS: Record<DayKind, string> = { WORK: 'blue', REST: 'red', OFF: 
 
 /** ISO weekday (1 = Monday) of cycle day `i` (the anchor is a Monday). */
 const isoDow = (i: number) => (i % 7) + 1;
+/** ISO weekday of cycle day `i` of a cycle anchored on `anchor` (any weekday for a ROTATING pattern). */
+const dowFrom = (anchor: Dayjs | undefined, i: number) => (anchor ? ((anchor.add(i, 'day').day() + 6) % 7) + 1 : isoDow(i));
 
-/** Weekly schedule patterns (BR-ATT-011/014, US-ATT-009): 7-day or alternating 14-day cycles anchored on a Monday. */
+/**
+ * Schedule patterns (BR-ATT-011/014, US-ATT-009): 7-day or alternating 14-day weekly cycles anchored on a Monday;
+ * Phase 2: ROTATING N-day cycles on any anchor (teams = copies with their own anchor, BR-ATT-011) and FLEX weeks of
+ * flexible shifts with the required weekly hours (BR-ATT-012).
+ */
 export function SchedulePatternsPage() {
   const { t, i18n } = useTranslation();
   const { t: ts } = useTranslation(SCHEDULES_NS);
@@ -52,12 +70,18 @@ export function SchedulePatternsPage() {
         columns={[
           { title: t('field.code'), dataIndex: 'code', render: (c: string) => <code>{c}</code> },
           { title: t('field.name'), key: 'name', render: (_, p) => name(p) },
+          {
+            title: ts('pattern.field.patternType'),
+            dataIndex: 'patternType',
+            render: (type: PatternType) =>
+              type === 'WEEKLY' ? ts('patternType.WEEKLY') : <Tag color={type === 'ROTATING' ? 'geekblue' : 'cyan'}>{ts(`patternType.${type}`)}</Tag>,
+          },
           { title: ts('pattern.field.cycleLengthDays'), dataIndex: 'cycleLengthDays', render: (n: number) => ts('pattern.cycle', { n }) },
           { title: ts('pattern.field.anchorDate'), dataIndex: 'anchorDate', render: (d: string) => formatDate(d) },
           {
             title: ts('pattern.field.weeklyRestDays'),
             dataIndex: 'weeklyRestDays',
-            render: (days: number[]) => days.map((d) => ts(`weekday.${d}`)).join(', '),
+            render: (days: number[], p) => (p.patternType === 'ROTATING' ? ts('pattern.restInCycle') : days.map((d) => ts(`weekday.${d}`)).join(', ')),
           },
           { title: ts('pattern.field.stdHoursWeek'), dataIndex: 'stdHoursWeek' },
           { title: ts('pattern.field.workDaysWeek'), dataIndex: 'workDaysWeek' },
@@ -90,7 +114,20 @@ export function SchedulePatternsPage() {
 
 function PatternDays({ pattern }: { pattern: SchedulePattern }) {
   const { t: ts } = useTranslation(SCHEDULES_NS);
-  const weeks = Array.from({ length: pattern.cycleLengthDays / 7 }, (_, w) => pattern.days.filter((d) => Math.floor(d.dayIndex / 7) === w));
+  if (pattern.patternType === 'ROTATING') {
+    return (
+      <Space wrap>
+        {[...pattern.days]
+          .sort((a, b) => a.dayIndex - b.dayIndex)
+          .map((d) => (
+            <Tag key={d.dayIndex} color={KIND_COLOURS[d.dayKind]}>
+              {ts('pattern.cycleDay', { n: d.dayIndex + 1 })}: {d.dayKind === 'WORK' ? d.shiftCode : ts(`dayKind.${d.dayKind}`)}
+            </Tag>
+          ))}
+      </Space>
+    );
+  }
+  const weeks = Array.from({ length: Math.ceil(pattern.cycleLengthDays / 7) }, (_, w) => pattern.days.filter((d) => Math.floor(d.dayIndex / 7) === w));
   return (
     <Space direction="vertical">
       {weeks.map((days, w) => (
@@ -120,6 +157,8 @@ interface PatternValues {
   anchorDate: Dayjs;
   days: DayValues[];
   status?: ConfigStatus;
+  patternType: PatternType;
+  weeklyHoursRequired?: number | null;
 }
 
 function firstMondayOfYear(): Dayjs {
@@ -155,6 +194,11 @@ export function PatternDrawer({
   const activeShifts = (shifts.data ?? []).filter((s) => s.status === 'ACTIVE' || pattern?.days.some((d) => d.shiftId === s.id));
   const days = Form.useWatch('days', form) as DayValues[] | undefined;
   const editing = !!pattern;
+  const type = (Form.useWatch('patternType', form) as PatternType | undefined) ?? pattern?.patternType ?? 'WEEKLY';
+  const anchor = Form.useWatch('anchorDate', form) as Dayjs | undefined;
+  const rotating = type === 'ROTATING';
+  // a FLEX pattern uses flexible shifts only, the others fixed or split shifts (server: shift-kind-mismatch)
+  const shiftOptions = activeShifts.filter((s) => (type === 'FLEX') === (s.shiftKind === 'FLEX'));
 
   const initialValues: Partial<PatternValues> = pattern
     ? {
@@ -164,13 +208,19 @@ export function PatternDrawer({
         anchorDate: dayjs(pattern.anchorDate),
         days: [...pattern.days].sort((a, b) => a.dayIndex - b.dayIndex).map((d) => ({ dayKind: d.dayKind, shiftId: d.shiftId ?? null })),
         status: pattern.status,
+        patternType: pattern.patternType,
+        weeklyHoursRequired: pattern.patternType === 'FLEX' ? pattern.stdHoursWeek : null,
       }
-    : { cycleLengthDays: 7, anchorDate: firstMondayOfYear(), days: defaultDays(7) };
+    : { patternType: 'WEEKLY', cycleLengthDays: 7, anchorDate: firstMondayOfYear(), days: defaultDays(7) };
 
-  const onCycleChange = (cycle: number) => {
+  const [, setResized] = useState(0);
+  const onCycleChange = (cycle: number | null) => {
+    if (!cycle || cycle < ROTATING_CYCLE_MIN || cycle > ROTATING_CYCLE_MAX) return;
     const current = (form.getFieldValue('days') as DayValues[] | undefined) ?? [];
+    if (current.length === cycle) return;
     const next = Array.from({ length: cycle }, (_, i) => current[i] ?? current[i % 7] ?? defaultDays(cycle)[i]);
     form.setFieldValue('days', next);
+    setResized((n) => n + 1);
   };
 
   const submit = async () => {
@@ -189,6 +239,8 @@ export function PatternDrawer({
           nameEn: clean(v.nameEn),
           cycleLengthDays: v.cycleLengthDays,
           anchorDate: iso(v.anchorDate) as string,
+          patternType: v.patternType ?? 'WEEKLY',
+          weeklyHoursRequired: v.patternType === 'FLEX' ? (v.weeklyHoursRequired ?? null) : null,
           days: v.days.map((d, i) => ({ dayIndex: i, dayKind: d.dayKind, shiftId: d.dayKind === 'WORK' ? (d.shiftId ?? null) : null })),
           status: editing ? (v.status ?? null) : null,
           version: pattern?.version ?? null,
@@ -204,7 +256,10 @@ export function PatternDrawer({
   };
 
   const shiftLabel = (s: Shift) => `${s.code} (${hhmm(s.startTime)}–${hhmm(s.endTime)})`;
-  const rows = (days ?? initialValues.days ?? []).map((d, i) => ({ ...d, index: i }));
+  // useWatch('days') lags behind setFieldValue on a shorter list: once mounted, read the store itself
+  const rows = ((days ? (form.getFieldValue('days') as DayValues[] | undefined) : undefined) ?? days ?? initialValues.days ?? []).map(
+    (d, i) => ({ ...d, index: i }),
+  );
 
   return (
     <FormDrawer
@@ -233,21 +288,67 @@ export function PatternDrawer({
             </Form.Item>
           </Col>
           <Col xs={24} md={8}>
-            <Form.Item name="cycleLengthDays" label={ts('pattern.field.cycleLengthDays')} extra={ts('pattern.cycleHint')}>
-              <Select<number> onChange={onCycleChange} options={CYCLE_LENGTHS.map((n) => ({ value: n, label: ts('pattern.cycle', { n }) }))} />
+            <Form.Item name="patternType" label={ts('pattern.field.patternType')} extra={ts(`pattern.typeHint.${type}`)}>
+              <Select<PatternType>
+                aria-label={ts('pattern.field.patternType')}
+                disabled={editing}
+                onChange={(next) => {
+                  // weekly cycles have 7 or 14 days anchored on a Monday
+                  const cycle = form.getFieldValue('cycleLengthDays') as number;
+                  if (next !== 'ROTATING' && !(CYCLE_LENGTHS as readonly number[]).includes(cycle)) {
+                    form.setFieldValue('cycleLengthDays', 7);
+                    onCycleChange(7);
+                  }
+                  form.setFieldValue('days', ((form.getFieldValue('days') as DayValues[]) ?? []).map((d) => ({ ...d, shiftId: null })));
+                }}
+                options={PATTERN_TYPES.map((k) => ({ value: k, label: ts(`patternType.${k}`) }))}
+              />
             </Form.Item>
           </Col>
           <Col xs={24} md={8}>
             <Form.Item
+              name="cycleLengthDays"
+              label={ts('pattern.field.cycleLengthDays')}
+              extra={ts(rotating ? 'pattern.rotatingCycleHint' : 'pattern.cycleHint', { min: ROTATING_CYCLE_MIN, max: ROTATING_CYCLE_MAX })}
+              rules={[{ required: true, message: ts('pattern.cycleRequired') }]}
+            >
+              {rotating ? (
+                <InputNumber<number>
+                  aria-label={ts('pattern.field.cycleLengthDays')}
+                  min={ROTATING_CYCLE_MIN}
+                  max={ROTATING_CYCLE_MAX}
+                  precision={0}
+                  style={{ width: '100%' }}
+                  addonAfter={ts('pattern.days')}
+                  onChange={onCycleChange}
+                />
+              ) : (
+                <Select<number> onChange={onCycleChange} options={CYCLE_LENGTHS.map((n) => ({ value: n, label: ts('pattern.cycle', { n }) }))} />
+              )}
+            </Form.Item>
+          </Col>
+          {type === 'FLEX' ? (
+            <Col xs={24} md={8}>
+              <Form.Item name="weeklyHoursRequired" label={ts('pattern.field.weeklyHoursRequired')} extra={ts('pattern.weeklyHoursHint')}>
+                <InputNumber min={0.5} max={168} step={0.5} style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+          ) : null}
+          <Col xs={24} md={8}>
+            <Form.Item
               name="anchorDate"
               label={ts('pattern.field.anchorDate')}
-              extra={ts('pattern.anchorHint')}
+              extra={ts(rotating ? 'pattern.rotatingAnchorHint' : 'pattern.anchorHint')}
+              dependencies={['patternType']}
               rules={[
                 { required: true, message: ts('pattern.anchorRequired') },
-                { validator: (_, d?: Dayjs) => (!d || d.day() === 1 ? Promise.resolve() : Promise.reject(new Error(ts('pattern.anchorMonday')))) },
+                {
+                  validator: (_, d?: Dayjs) =>
+                    !d || rotating || d.day() === 1 ? Promise.resolve() : Promise.reject(new Error(ts('pattern.anchorMonday'))),
+                },
               ]}
             >
-              <DatePicker format={DATE_FORMAT} style={{ width: '100%' }} disabledDate={(d) => d.day() !== 1} />
+              <DatePicker format={DATE_FORMAT} style={{ width: '100%' }} disabledDate={(d) => !rotating && d.day() !== 1} />
             </Form.Item>
           </Col>
           {editing ? (
@@ -258,7 +359,7 @@ export function PatternDrawer({
             </Col>
           ) : null}
         </Row>
-        <Typography.Paragraph type="secondary">{ts('pattern.daysHint')}</Typography.Paragraph>
+        <Typography.Paragraph type="secondary">{ts(rotating ? 'pattern.rotatingDaysHint' : 'pattern.daysHint')}</Typography.Paragraph>
         <Table
           size="small"
           rowKey="index"
@@ -269,7 +370,9 @@ export function PatternDrawer({
               title: ts('pattern.field.day'),
               key: 'day',
               render: (_, r) =>
-                (rows.length > 7 ? `${ts('pattern.week', { n: Math.floor(r.index / 7) + 1 })} · ` : '') + ts(`weekdayLong.${isoDow(r.index)}`),
+                rotating
+                  ? `${ts('pattern.cycleDay', { n: r.index + 1 })} · ${ts(`weekdayLong.${dowFrom(anchor, r.index)}`)}`
+                  : (rows.length > 7 ? `${ts('pattern.week', { n: Math.floor(r.index / 7) + 1 })} · ` : '') + ts(`weekdayLong.${isoDow(r.index)}`),
             },
             {
               title: ts('pattern.field.dayKind'),
@@ -298,7 +401,7 @@ export function PatternDrawer({
                       aria-label={`${ts('pattern.field.shift')} ${r.index}`}
                       style={{ width: 240 }}
                       loading={shifts.isLoading}
-                      options={activeShifts.map((s) => ({ value: s.id, label: shiftLabel(s) }))}
+                      options={shiftOptions.map((s) => ({ value: s.id, label: shiftLabel(s) }))}
                     />
                   </Form.Item>
                 ) : null,

@@ -42,6 +42,9 @@ import vn.yourhrm.attendance.internal.domain.timesheet.Intervals.Span;
  * shift, or any presence on a rest day / holiday, is an OT candidate (classified by the OT stream, BRD §4.5). Day value
  * = the shift's value when worked ≥ the full-day minimum (default: working minutes minus grace), half of it when ≥ the
  * half-day minimum (default: half of the full-day minimum), else 0.
+ *
+ * <p>Flexible and split shifts (BR-ATT-012/013, Phase 2) change the required minutes, the late / early anchors and the
+ * pairing of a split day through {@link ShiftKindRules}; FIXED shifts are unchanged.
  */
 public final class DayCalculator {
 
@@ -81,7 +84,8 @@ public final class DayCalculator {
         // pairing (BR-ATT-031)
         List<Punch> punches = new ArrayList<>(in.punches());
         punches.sort(Comparator.comparing(Punch::at).thenComparing(p -> String.valueOf(p.id())));
-        List<Span> presence = pair(punches, in.pairingMode(), in, exceptions);
+        List<Span> presence = pair(punches, ShiftKindRules.pairingMode(in.shift(), in.pairingMode(), punches.size()),
+                in, exceptions);
         Instant firstIn = presence.isEmpty() ? null : instant(in, presence.getFirst().start());
         Instant lastOut = presence.isEmpty() ? null : instant(in, presence.getLast().end());
         long presenceMin = Intervals.length(presence);
@@ -174,7 +178,7 @@ public final class DayCalculator {
         }
 
         // working day
-        int workingMin = shift.layout().workingMinutes();
+        int workingMin = ShiftKindRules.requiredMinutes(shift);
         BigDecimal leaveQty = BigDecimal.ZERO;
         long leaveMin = 0;
         boolean halfLeave = false;
@@ -228,10 +232,11 @@ public final class DayCalculator {
         long early = 0;
         long gracedLate = 0;
         long gracedEarly = 0;
-        if (!presence.isEmpty() && !halfLeave) {
+        long[] anchor = ShiftKindRules.anchors(shift, s, e);
+        if (!presence.isEmpty() && !halfLeave && anchor != null) {
             // hourly leave at the start or the end of the shift moves the expected arrival / departure
-            long expectedIn = expectedIn(s, e, hourLeave, unpaidFixed);
-            long expectedOut = expectedOut(s, e, hourLeave, unpaidFixed);
+            long expectedIn = expectedIn(anchor[0], anchor[1], hourLeave, unpaidFixed);
+            long expectedOut = expectedOut(anchor[0], anchor[1], hourLeave, unpaidFixed);
             long in0 = presence.getFirst().start();
             long out0 = presence.getLast().end();
             if (in0 > expectedIn) {
@@ -249,6 +254,10 @@ public final class DayCalculator {
                 }
             }
         }
+        // split shifts (BR-ATT-013): late return / early leave around the gaps between blocks
+        long[] blockLateEarly = ShiftKindRules.splitLateEarly(shift, s, presence);
+        late += blockLateEarly[0];
+        early += blockLateEarly[1];
         // statutory short paid breaks (BR-ATT-035), only on days with some presence
         int protectedCredit = 0;
         if (!presence.isEmpty() && in.protectedMin() > 0) {
@@ -272,7 +281,7 @@ public final class DayCalculator {
         long absent = Math.max(0, requiredMin - worked - gracedLate - gracedEarly);
 
         int fullMin = shift.minMinutesFullDay() != null ? shift.minMinutesFullDay()
-                : Math.max(0, workingMin - shift.graceInMin() - shift.graceOutMin());
+                : ShiftKindRules.defaultFullMinutes(shift, workingMin);
         int halfMin = shift.minMinutesHalfDay() != null ? shift.minMinutesHalfDay() : fullMin / 2;
         BigDecimal workValue;
         if (halfLeave) {

@@ -14,6 +14,10 @@ import vn.yourhrm.attendance.api.HolidayCalendars.Holiday;
  *
  * <p>When several assignment lines of the employment have a schedule on a day (e.g. a temporary transfer next to the
  * primary line), the line that started last wins.
+ *
+ * <p>Phase 2: a published roster line (BR-ATT-017) replaces the pattern's day kind and shift for that day, else a day
+ * swap of the employee's legal entity (BR-ATT-004) turns a working day off and a day off into the make-up working day;
+ * {@link PlannedDay#planSource()} says which.
  */
 public interface WorkSchedules {
 
@@ -33,7 +37,23 @@ public interface WorkSchedules {
      */
     record PlannedDay(LocalDate date, boolean scheduled, UUID scheduleAssignmentId, UUID assignmentKey,
             UUID patternId, String patternCode, String dayKind, UUID shiftId, String shiftCode, BigDecimal stdHours,
-            BigDecimal dayValue, UUID legalEntityId, UUID locationId, Holiday holiday, LocalDate substituteForDate) {
+            BigDecimal dayValue, UUID legalEntityId, UUID locationId, Holiday holiday, LocalDate substituteForDate,
+            String planSource) {
+
+        /** Where the day kind and shift come from (Phase 2): the pattern, a published roster or a day swap. */
+        public static final String SOURCE_PATTERN = "PATTERN";
+        public static final String SOURCE_ROSTER = "ROSTER";
+        public static final String SOURCE_SWAP_OFF = "SWAP_OFF";
+        public static final String SOURCE_SWAP_WORK = "SWAP_WORK";
+
+        /** A day planned by the schedule pattern (Phase-1 shape). */
+        public PlannedDay(LocalDate date, boolean scheduled, UUID scheduleAssignmentId, UUID assignmentKey,
+                UUID patternId, String patternCode, String dayKind, UUID shiftId, String shiftCode, BigDecimal stdHours,
+                BigDecimal dayValue, UUID legalEntityId, UUID locationId, Holiday holiday, LocalDate substituteForDate) {
+            this(date, scheduled, scheduleAssignmentId, assignmentKey, patternId, patternCode, dayKind, shiftId,
+                    shiftCode, stdHours, dayValue, legalEntityId, locationId, holiday, substituteForDate,
+                    scheduled ? SOURCE_PATTERN : null);
+        }
 
         /** A scheduled working day that is neither a holiday nor a substitute day off. */
         public boolean isWorkingDay() {

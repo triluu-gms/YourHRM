@@ -388,10 +388,12 @@ public class TimesheetProcessor {
     static Shift shift(ShiftRow r) {
         var d = r.data();
         List<ShiftLayout.Break> breaks = r.breaks().stream()
-                .map(b -> new ShiftLayout.Break(b.start(), b.end(), b.durationMin(), b.paid(), b.flexible())).toList();
+                .map(b -> new ShiftLayout.Break(b.start(), b.end(), b.durationMin(), b.paid(), b.flexible(),
+                        b.splitGap())).toList();
         return new Shift(r.id(), new ShiftLayout(d.startTime(), d.endTime(), breaks), d.graceInMin(), d.graceOutMin(),
                 d.roundingRuleCode(), d.punchWindowBeforeMin(), d.punchWindowAfterMin(), d.minMinutesHalfDay(),
-                d.minMinutesFullDay(), d.stdHours(), d.dayValue(), d.shiftGroupCode());
+                d.minMinutesFullDay(), d.stdHours(), d.dayValue(), d.shiftGroupCode(), d.shiftKind(),
+                d.coreStartTime(), d.coreEndTime());
     }
 
     private static Code code(Map<String, CodeRow> codes, String code, String fallbackKind) {

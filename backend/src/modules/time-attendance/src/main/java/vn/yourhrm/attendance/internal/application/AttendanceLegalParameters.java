@@ -87,6 +87,22 @@ public class AttendanceLegalParameters {
      */
     public static final String LEAVE_PERSONAL_DAYS = "LEAVE.PERSONAL.DAYS";
 
+    // Dev1 ta-p2: roster validation (BR-ATT-018), T&A key proposals, all [verify-legal] ----------------------------
+
+    /** VN-04 / BR-ATT-018 (Art. 109): minimum rest between two shifts, hours (BRD default 12). */
+    public static final String REST_MIN_BETWEEN_SHIFTS_HOURS = "LABOUR.REST.MIN_BETWEEN_SHIFTS_HOURS";
+    /** VN-05 / BR-ATT-018 (Art. 111(1)): minimum weekly rest in a row, hours (BRD default 24). */
+    public static final String REST_WEEKLY_MIN_HOURS = "LABOUR.REST.WEEKLY_MIN_HOURS";
+    /** VN-05 / BR-ATT-018 (Art. 111(1)): days off per month on average when weekly rest cannot be given (default 4). */
+    public static final String REST_MONTHLY_AVG_MIN_DAYS = "LABOUR.REST.MONTHLY_AVG_MIN_DAYS";
+    /** VN-01 / BR-ATT-018 (Art. 105(2)): maximum normal hours per day when they are counted per week (default 10). */
+    public static final String MAX_NORMAL_HOURS_DAY_WEEKLY = "LABOUR.NORMAL_HOURS.MAX_DAY_WEEKLY";
+    /**
+     * VN-16 / BR-ATT-018/048: night-work rule per protected-worker type, same shape as {@link #OT_PROTECTED_RULES}
+     * (ALLOW / CONSENT / BLOCK, a type it does not name is BLOCK); when missing, the overtime rules apply.
+     */
+    public static final String NIGHT_PROTECTED_RULES = "LABOUR.NIGHT.PROTECTED_RULES";
+
     private final ObjectProvider<LegalParameters> legalParameters;
 
     public AttendanceLegalParameters(ObjectProvider<LegalParameters> legalParameters) {
