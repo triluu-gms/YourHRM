@@ -144,9 +144,17 @@ class CoreDsrHandler implements DataSubjectRequestHandler {
                 return new Outcome(NOT_APPLICABLE, null, null, List.of(), List.of(), null, Instant.now());
             }
             if (!users.isEmpty()) {
+                // an employment link of the account without a user_employment row (P1 link on user_account) counts as
+                // active while the account is in use: Core cannot see the employment status then, so it fails closed
                 Long active = jdbc.sql("""
-                        select count(*) from core.user_employment
-                         where tenant_id = :t and user_account_id in (:u) and status in ('ACTIVE', 'PREVIEW')""")
+                        select (select count(*) from core.user_employment
+                                 where tenant_id = :t and user_account_id in (:u) and status in ('ACTIVE', 'PREVIEW'))
+                             + (select count(*) from core.user_account a
+                                 where a.tenant_id = :t and a.id in (:u) and a.employment_id is not null
+                                   and a.status in ('ACTIVE', 'INVITED', 'LOCKED')
+                                   and not exists (select 1 from core.user_employment e
+                                                    where e.tenant_id = a.tenant_id and e.user_account_id = a.id
+                                                      and e.employment_id = a.employment_id))""")
                         .param("t", tenant).param("u", users).query(Long.class).single();
                 if (active > 0) {
                     return new Outcome(REFUSED, null, null, List.of(), List.of(),
