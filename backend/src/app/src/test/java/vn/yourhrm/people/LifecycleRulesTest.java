@@ -105,4 +105,28 @@ class LifecycleRulesTest {
         assertThat(PreboardingCatalogue.editable("VERIFIED")).isFalse();
         assertThat(PreboardingCatalogue.ITEMS).hasSize(11);
     }
+
+    @Test
+    void disciplineRulesFollowTheLegalParameter() {
+        var p = vn.yourhrm.people.internal.domain.discipline.DisciplineRules.parse(Map.of(
+                "months", Map.of("GENERAL", 6, "FINANCE_ASSET_SECRET", 12), "extension_days", 60,
+                "max_extend_raise_months", 6,
+                "expunge_months", Map.of("REPRIMAND", 3, "EXTEND_RAISE", 6, "DEMOTION", 36),
+                "max_days", Map.of("STANDARD", 15, "SPECIAL", 90), "advance_pct", 50));
+        var r = vn.yourhrm.people.internal.domain.discipline.DisciplineRules.class;
+        LocalDate v = LocalDate.of(2026, 1, 15);
+        assertThat(vn.yourhrm.people.internal.domain.discipline.DisciplineRules
+                .limitationDeadline(p, "FINANCE_ASSET_SECRET", v)).isEqualTo(LocalDate.of(2027, 1, 15));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> vn.yourhrm.people.internal.domain.discipline
+                .DisciplineRules.sanction("fine")).hasMessage("fine-prohibited");
+        assertThat(vn.yourhrm.people.internal.domain.discipline.DisciplineRules
+                .expungeDate(p, "DISMISSAL", v)).isEmpty();
+        assertThat(vn.yourhrm.people.internal.domain.discipline.DisciplineRules
+                .earlyExpungeAllowed("EXTEND_RAISE", v, v.plusMonths(6), v.plusDays(91))).isTrue();
+        assertThat(vn.yourhrm.people.internal.domain.discipline.DisciplineRules
+                .earlyExpungeAllowed("REPRIMAND", v, v.plusMonths(3), v.plusMonths(3))).isFalse();
+        assertThat(vn.yourhrm.people.internal.domain.discipline.DisciplineRules.maxSuspensionDays(p, true))
+                .isEqualTo(90);
+        assertThat(r).isNotNull();
+    }
 }
