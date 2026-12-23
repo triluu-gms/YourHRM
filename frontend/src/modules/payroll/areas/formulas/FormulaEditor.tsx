@@ -9,6 +9,12 @@ import { fromExclusiveEnd, iso, PAY_NS, toExclusiveEnd } from '../../common';
 import type { Diagnostic, Formula, FormulaCatalogue, FormulaVersion, Validation } from './api';
 import { useFormulaCatalogue, useSaveFormulaVersion, useValidateFormula } from './queries';
 import { FORMULAS_NS } from './i18n';
+// Dev1 pay-p2 (BR-PAY-006): syntax highlighting and trial of the text being written
+import { PermissionGate } from '@/shared/auth';
+import { PayrollPermissions as P } from '../../permissions';
+import { YflCode } from './ide/YflCode';
+import { FormulaTrialDrawer } from './ide/FormulaTrialDrawer';
+import { FORMULA_IDE_NS } from './ide/i18n';
 
 interface Values {
   validFrom: Dayjs;
@@ -66,6 +72,9 @@ export function FormulaEditor({
   const [result, setResult] = useState<Validation | null>(null);
   const textRef = useRef<TextAreaRef>(null);
   const validFrom = Form.useWatch('validFrom', form);
+  const expression = (Form.useWatch('expression', form) as string | undefined) ?? '';
+  const { t: ti } = useTranslation(FORMULA_IDE_NS);
+  const [trying, setTrying] = useState(false);
   const asOf = iso(validFrom) ?? today();
 
   const check = async () => {
@@ -134,6 +143,11 @@ export function FormulaEditor({
           <Button onClick={() => void check()} loading={validate.isPending}>
             {tf('editor.check')}
           </Button>
+          <PermissionGate anyOf={P.FORMULA_TRIAL}>
+            <Button onClick={() => setTrying(true)} disabled={!expression.trim()}>
+              {ti('trial.open')}
+            </Button>
+          </PermissionGate>
           <Button type="primary" onClick={() => void submit()} loading={save.isPending}>
             {t('action.save')}
           </Button>
@@ -181,6 +195,12 @@ export function FormulaEditor({
               />
             </Form.Item>
           </Form>
+          {expression.trim() ? (
+            <div style={{ marginBottom: 12 }}>
+              <Typography.Text type="secondary">{ti('highlight.preview')}</Typography.Text>
+              <YflCode text={expression} />
+            </div>
+          ) : null}
           {validate.error ? <ProblemAlert error={validate.error} /> : null}
           {result ? (
             result.ok ? (
@@ -211,6 +231,7 @@ export function FormulaEditor({
           <CataloguePanel asOf={asOf} onPick={insert} />
         </Col>
       </Row>
+      {trying ? <FormulaTrialDrawer formula={formula} versions={[]} text={expression} onClose={() => setTrying(false)} /> : null}
     </Drawer>
   );
 }

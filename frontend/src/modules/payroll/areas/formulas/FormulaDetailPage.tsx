@@ -13,6 +13,11 @@ import { useDeleteFormulaVersion, useFormula, usePublishFormulaVersion, useRetir
 import { DiagnosticList, FormulaEditor } from './FormulaEditor';
 import { FormulaDrawer, PublishModal } from './forms';
 import { FORMULAS_NS } from './i18n';
+// Dev1 pay-p2 (BR-PAY-006): highlighting, trial and version compare
+import { YflCode } from './ide/YflCode';
+import { FormulaTrialDrawer } from './ide/FormulaTrialDrawer';
+import { FormulaCompareModal } from './ide/FormulaCompareModal';
+import { FORMULA_IDE_NS } from './ide/i18n';
 
 /** One formula: its versions (draft → published → retired), each with its text, dependencies and compile errors. */
 export function FormulaDetailPage({ formulaId }: { formulaId: UUID }) {
@@ -28,6 +33,9 @@ export function FormulaDetailPage({ formulaId }: { formulaId: UUID }) {
   const [editingFormula, setEditingFormula] = useState(false);
   const [editor, setEditor] = useState<FormulaVersion | 'new' | null>(null);
   const [publishing, setPublishing] = useState<FormulaVersion | null>(null);
+  const { t: ti } = useTranslation(FORMULA_IDE_NS);
+  const [trying, setTrying] = useState(false);
+  const [comparing, setComparing] = useState(false);
   const f = query.data?.formula;
   const versions = [...(query.data?.versions ?? [])].sort((a, b) => b.versionNo - a.versionNo);
 
@@ -47,6 +55,13 @@ export function FormulaDetailPage({ formulaId }: { formulaId: UUID }) {
         breadcrumb={[{ label: tf('formula.title'), to: '/payroll/formulas' }, { label: f?.code ?? '…' }]}
         extra={
           f ? (
+            <Space>
+              <Button onClick={() => setComparing(true)}>{ti('compare.open')}</Button>
+              <PermissionGate anyOf={P.FORMULA_TRIAL}>
+                <Button onClick={() => setTrying(true)} disabled={versions.length === 0}>
+                  {ti('trial.open')}
+                </Button>
+              </PermissionGate>
             <PermissionGate anyOf={P.FORMULA_UPDATE}>
               <Space>
                 <Button icon={<EditOutlined />} onClick={() => setEditingFormula(true)}>
@@ -57,6 +72,7 @@ export function FormulaDetailPage({ formulaId }: { formulaId: UUID }) {
                 </Button>
               </Space>
             </PermissionGate>
+            </Space>
           ) : null
         }
       />
@@ -79,7 +95,7 @@ export function FormulaDetailPage({ formulaId }: { formulaId: UUID }) {
             expandable={{
               expandedRowRender: (v) => (
                 <div>
-                  <pre style={{ fontFamily: 'monospace', whiteSpace: 'pre-wrap', margin: 0, marginBottom: 8 }}>{v.expression}</pre>
+                  <YflCode text={v.expression} style={{ marginBottom: 8 }} />
                   <DiagnosticList items={v.diagnostics} />
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                     {tf('version.language', { version: v.languageVersion })} · SHA-256 {v.expressionSha256.slice(0, 12)}…
@@ -156,6 +172,8 @@ export function FormulaDetailPage({ formulaId }: { formulaId: UUID }) {
             ]}
           />
           {editingFormula ? <FormulaDrawer formula={f} onClose={() => setEditingFormula(false)} /> : null}
+          {trying ? <FormulaTrialDrawer formula={f} versions={versions} onClose={() => setTrying(false)} /> : null}
+          {comparing ? <FormulaCompareModal formula={f} versions={versions} onClose={() => setComparing(false)} /> : null}
           {editor ? <FormulaEditor formula={f} version={editor === 'new' ? undefined : editor} onClose={() => setEditor(null)} /> : null}
           {publishing ? (
             <PublishModal
