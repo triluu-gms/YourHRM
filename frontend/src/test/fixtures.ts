@@ -52,6 +52,9 @@ export const meFixture: Me = {
     'hr.special_status.update', 'hr.work_permit.update', 'hr.separation.view', 'hr.separation.create',
     'hr.separation.update', 'hr.statutory_report.view', 'hr.statutory_report.execute', 'hr.import.run',
     'hr.dsr.execute', 'hr.ess.view', 'hr.ess.request',
+    // Dev1 ppl-p2
+    'hr.position_incumbency.view', 'hr.mass_change.manage', 'hr.timeline.view', 'hr.grade_progression.view',
+    'hr.grade_progression.manage', 'hr.mss.team.view', 'hr.mss.change.initiate', 'hr.mss.delegation.manage',
     // Time & Attendance (backend AttendancePermissions)
     ...Object.values(AttendancePermissions),
     // Payroll (backend PayrollPermissions)

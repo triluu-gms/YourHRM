@@ -25,7 +25,11 @@
       "myFamily": "My family & dependants",
       "myBankAccounts": "My bank accounts",
       "myDocuments": "My documents",
-      "myResignation": "Resignation"
+      "myResignation": "Resignation",
+      "massChanges": "Mass changes",
+      "gradeProgression": "Grade steps",
+      "myTeam": "My team",
+      "myDelegations": "Delegate approvals"
     }
   }
 }

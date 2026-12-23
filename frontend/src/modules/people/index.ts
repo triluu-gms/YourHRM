@@ -9,6 +9,7 @@ import { complianceRoutes } from './areas/compliance/routes';
 import { separationRoutes } from './areas/separation/routes';
 import { reportsRoutes } from './areas/reports/routes';
 import { essRoutes } from './areas/ess/routes';
+import { organisationRoutes } from './areas/organisation/routes'; // Dev1 ppl-p2
 import './common/i18n';
 
 /** What the People module plugs into the app: menu + routes under the admin shell. */
@@ -26,4 +27,5 @@ export const peopleRoutes = [
   ...separationRoutes,
   ...reportsRoutes,
   ...essRoutes,
+  ...organisationRoutes, // Dev1 ppl-p2
 ];

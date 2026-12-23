@@ -25,7 +25,11 @@
       "myFamily": "Gia đình & người phụ thuộc",
       "myBankAccounts": "Tài khoản ngân hàng",
       "myDocuments": "Tài liệu của tôi",
-      "myResignation": "Xin nghỉ việc"
+      "myResignation": "Xin nghỉ việc",
+      "massChanges": "Thay đổi hàng loạt",
+      "gradeProgression": "Nâng bậc định kỳ",
+      "myTeam": "Nhóm của tôi",
+      "myDelegations": "Ủy quyền phê duyệt"
     }
   }
 }

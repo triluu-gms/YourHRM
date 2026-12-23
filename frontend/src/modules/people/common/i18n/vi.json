@@ -89,7 +89,10 @@
       "familyMembers": "Gia đình",
       "dependants": "Người phụ thuộc",
       "bankAccounts": "Tài khoản ngân hàng",
-      "separation": "Nghỉ việc"
+      "separation": "Nghỉ việc",
+      "timeline": "Dòng thời gian",
+      "employmentHistory": "Lịch sử làm việc",
+      "assignmentLines": "Kiêm nhiệm & biệt phái"
     },
     "anonymised": "Dữ liệu của người này đã được ẩn danh hóa."
   },

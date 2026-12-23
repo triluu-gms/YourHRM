@@ -121,7 +121,11 @@ export type ProfileTabKey =
   | 'familyMembers'
   | 'dependants'
   | 'bankAccounts'
-  | 'separation';
+  | 'separation'
+  // Dev1 ppl-p2
+  | 'timeline'
+  | 'employmentHistory'
+  | 'assignmentLines';
 
 /** `EmployeeDirectoryService.Profile` (GET /people/employees/{employmentId}). */
 export interface EmployeeProfile {

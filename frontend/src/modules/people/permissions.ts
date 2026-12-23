@@ -34,6 +34,16 @@ export const PeoplePermissions = {
   DSR_EXECUTE: 'hr.dsr.execute',
   ESS_VIEW: 'hr.ess.view',
   ESS_REQUEST: 'hr.ess.request',
+  // Dev1 ppl-p2
+  POSITION_INCUMBENCY_VIEW: 'hr.position_incumbency.view',
+  MASS_CHANGE_MANAGE: 'hr.mass_change.manage',
+  TIMELINE_VIEW: 'hr.timeline.view',
+  GRADE_PROGRESSION_VIEW: 'hr.grade_progression.view',
+  GRADE_PROGRESSION_MANAGE: 'hr.grade_progression.manage',
+  MSS_TEAM_VIEW: 'hr.mss.team.view',
+  MSS_CHANGE_INITIATE: 'hr.mss.change.initiate',
+  MSS_DELEGATION_MANAGE: 'hr.mss.delegation.manage',
+  // end Dev1 ppl-p2
 } as const;
 
 export type PeoplePermission = (typeof PeoplePermissions)[keyof typeof PeoplePermissions];

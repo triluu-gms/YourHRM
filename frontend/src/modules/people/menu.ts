@@ -16,6 +16,9 @@ export const peopleMenu: MenuEntry[] = [
       { key: 'people-hire', labelKey: 'nav.people.hire', path: '/people/hires/new', permissions: [P.EMPLOYMENT_CREATE] },
       { key: 'people-salary-records', labelKey: 'nav.people.salaryRecords', path: '/people/salary-records', permissions: [P.COMPENSATION_VIEW] },
       { key: 'people-separations', labelKey: 'nav.people.separations', path: '/people/separations', permissions: [P.SEPARATION_VIEW] },
+      // Dev1 ppl-p2
+      { key: 'people-mass-changes', labelKey: 'nav.people.massChanges', path: '/people/mass-changes', permissions: [P.MASS_CHANGE_MANAGE] },
+      { key: 'people-grade-progression', labelKey: 'nav.people.gradeProgression', path: '/people/grade-progression', permissions: [P.GRADE_PROGRESSION_VIEW] },
     ],
   },
   {
@@ -64,6 +67,9 @@ export const peopleMenu: MenuEntry[] = [
       { key: 'people-me-bank', labelKey: 'nav.people.myBankAccounts', path: '/people/me/bank-accounts', permissions: [P.ESS_VIEW] },
       { key: 'people-me-documents', labelKey: 'nav.people.myDocuments', path: '/people/me/documents', permissions: [P.CONTRACT_VIEW] },
       { key: 'people-me-resignation', labelKey: 'nav.people.myResignation', path: '/people/me/resignation', permissions: [P.ESS_VIEW] },
+      // Dev1 ppl-p2
+      { key: 'people-mss-team', labelKey: 'nav.people.myTeam', path: '/people/mss/team', permissions: [P.MSS_TEAM_VIEW] },
+      { key: 'people-mss-delegations', labelKey: 'nav.people.myDelegations', path: '/people/mss/delegations', permissions: [P.MSS_DELEGATION_MANAGE] },
     ],
   },
 ];
