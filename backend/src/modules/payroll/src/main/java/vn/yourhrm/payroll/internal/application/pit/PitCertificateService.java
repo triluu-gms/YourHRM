@@ -300,7 +300,8 @@ public class PitCertificateService {
         data.put("cert.symbol", c.symbol());
         data.put("cert.no", PitCertificateXml.number(c.certNo()));
         data.put("cert.issue_date", VN.format(c.issueDate()));
-        data.put("cert.signature_note", "Chưa ký số / Unsigned");
+        data.put("cert.signature_note", "SIGNED".equals(c.signatureStatus()) ? "Đã ký số / Digitally signed"
+                : "Chưa ký số / Unsigned"); // BR-PAY-059 P2 (Dev3 pay-p2)
         data.put("cert.replaces", replaced == null ? ""
                 : replaced.symbol() + " " + PitCertificateXml.number(replaced.certNo()));
         data.put("recipient.full_name", nz(who.name()));
