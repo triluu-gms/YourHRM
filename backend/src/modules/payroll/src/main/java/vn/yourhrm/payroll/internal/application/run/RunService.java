@@ -19,6 +19,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.application.PayMasking;
+import vn.yourhrm.payroll.internal.application.closeblock.CloseBlockPolicy;
 import vn.yourhrm.payroll.internal.application.runscope.RunScopePolicy;
 import vn.yourhrm.payroll.internal.infra.run.ResultArchiveStore;
 import vn.yourhrm.payroll.api.PayrollRuns;
@@ -143,15 +144,18 @@ public class RunService implements PayrollRuns {
     private final ComponentStore componentStore;
 
     private final vn.yourhrm.payroll.internal.infra.retro.RetroStore retro;
-    // Dev2 pay-p2: run scope / simulation (BR-PAY-073)
+    // Dev2 pay-p2: run scope / simulation (BR-PAY-073) and close blockers (BR-PAY-080)
     private final RunScopePolicy scopes;
+    private final CloseBlockPolicy closeBlocks;
 
     RunService(RunStore store, PayGroupStore groups, RunSupport support, RunSettings settings, RunHolds holds,
             AuthorizationService authz, RunAccess access, PayMasking masking, ResultArchiveStore archive,
             ProjectionStore projections, ComponentStore componentStore,
             vn.yourhrm.payroll.internal.infra.retro.RetroStore retro, RunScopePolicy scopes,
+            CloseBlockPolicy closeBlocks,
             @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager) {
         this.scopes = scopes;
+        this.closeBlocks = closeBlocks;
         this.masking = masking;
         this.archive = archive;
         this.retro = retro;
@@ -621,6 +625,7 @@ public class RunService implements PayrollRuns {
         if (!RunLifecycle.PAID.equals(run.status())) {
             throw ApiException.conflict("run-not-paid", "Only a PAID run can be closed");
         }
+        closeBlocks.enforce(run);                              // Dev2 pay-p2: configurable close blockers (BR-PAY-080)
         store.closed(runId);
         RunRow after = store.run(runId, false).orElseThrow();
         support.published(after, RunLifecycle.CLOSED, RunLifecycle.PAID, null);

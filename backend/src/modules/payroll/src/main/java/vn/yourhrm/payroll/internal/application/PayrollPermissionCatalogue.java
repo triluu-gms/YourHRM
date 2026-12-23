@@ -123,6 +123,19 @@ class PayrollPermissionCatalogue implements PermissionCatalogue {
                 of(PayrollPermissions.GOLDEN_VERIFY, EXECUTE, "Chạy bộ golden test lương với gói tham số pháp lý nháp",
                         "Run the payroll golden pack against a draft legal pack"),
                 of(PayrollPermissions.GOLDEN_SIGNOFF, EXECUTE, "Ký xác nhận kết quả golden test của gói tham số pháp lý",
-                        "Sign off the golden-pack result of a legal pack version"));
+                        "Sign off the golden-pack result of a legal pack version"),
+                // Dev2 pay-p2
+                of(PayrollPermissions.RUN_REVERSE, EXECUTE, "Yêu cầu đảo ngược bảng lương đã chi trả",
+                        "Request the reversal of a paid payroll run"),
+                of(PayrollPermissions.CLOSE_RULE_VIEW, VIEW, "Xem quy tắc chặn đóng kỳ lương",
+                        "View the payroll close blockers"),
+                of(PayrollPermissions.CLOSE_RULE_UPDATE, UPDATE, "Cấu hình quy tắc chặn đóng kỳ lương",
+                        "Configure the payroll close blockers"),
+                of(PayrollPermissions.BONUS_RULE_VIEW, VIEW, "Xem quy tắc và danh sách hưởng lương tháng 13 / thưởng Tết",
+                        "View the 13th-month / Tết bonus rules and eligibility lists"),
+                of(PayrollPermissions.BONUS_RULE_UPDATE, UPDATE, "Cấu hình quy tắc, tính danh sách hưởng lương tháng 13 / thưởng Tết",
+                        "Configure the 13th-month / Tết bonus rules and compute their eligibility")
+                // end Dev2 pay-p2
+                );
     }
 }

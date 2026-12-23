@@ -233,4 +233,28 @@ public final class PayrollPermissions {
      * (US-PAY-087/088); the settlement run itself is calculated, submitted and paid with the run permissions.
      */
     public static final String SETTLEMENT_UPDATE = "pay.settlement.update";
+
+    // Dev2 pay-p2 ---------------------------------------------------------------------------------------------------
+
+    /**
+     * Request the reversal of a PAID or CLOSED run (BR-PAY-079): a CORRECTION run with the opposite results, applied
+     * only after a second person approves the request in Core's workflow ({@code pay.RUN_REVERSAL}).
+     */
+    public static final String RUN_REVERSE = "pay.run.reverse";
+
+    /** See the configurable blockers of the payroll close (BR-PAY-080). */
+    public static final String CLOSE_RULE_VIEW = "pay.close_rule.view";
+
+    /** Configure the blockers of the payroll close, tenant-wide or per legal entity (BR-PAY-080). */
+    public static final String CLOSE_RULE_UPDATE = "pay.close_rule.update";
+
+    /** See the 13th-month / Tết bonus rules and their eligibility lists (BR-PAY-070/077, R2-14): amounts, P2. */
+    public static final String BONUS_RULE_VIEW = "pay.bonus_rule.view";
+
+    /**
+     * Configure the 13th-month / Tết bonus rules, compute their eligibility lists and enter the amounts as BONUS
+     * variable inputs (BR-PAY-070/077, R2-14).
+     */
+    public static final String BONUS_RULE_UPDATE = "pay.bonus_rule.update";
+    // end Dev2 pay-p2
 }
