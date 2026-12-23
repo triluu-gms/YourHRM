@@ -9,6 +9,9 @@ import { overtimeRoutes } from './areas/overtime/routes';
 import { periodsRoutes } from './areas/periods/routes';
 import { reportsRoutes } from './areas/reports/routes';
 import { essRoutes } from './areas/ess/routes';
+// Dev3 ta-p2
+import { policyRoutes } from './areas/policy/routes';
+import { toilRoutes } from './areas/toil/routes';
 import './common/i18n';
 import { LeaveWorkflowPanel } from './areas/leave/LeaveRequestFiles';
 
@@ -29,4 +32,7 @@ export const attendanceRoutes = [
   ...periodsRoutes,
   ...reportsRoutes,
   ...essRoutes,
+  // Dev3 ta-p2
+  ...policyRoutes,
+  ...toilRoutes,
 ];

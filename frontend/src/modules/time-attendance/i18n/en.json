@@ -39,7 +39,9 @@
       "myOvertime": "My overtime",
       "myRequests": "My requests",
       "myCorrections": "Attendance corrections",
-      "myOvertimeRequests": "My overtime requests"
+      "myOvertimeRequests": "My overtime requests",
+      "policies": "Attendance policy sets",
+      "toil": "Time off in lieu (TOIL)"
     }
   }
 }

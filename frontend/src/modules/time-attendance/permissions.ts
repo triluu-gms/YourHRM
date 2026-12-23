@@ -48,6 +48,11 @@ export const AttendancePermissions = {
   INTEGRATION_RESYNC: 'att.integration.resync',
   JOB_RUN: 'att.job.run',
   REPORT_EXPORT: 'att.report.export',
+  // Dev3 ta-p2: policy sets (BR-ATT-083) and TOIL (BR-ATT-050)
+  POLICY_VIEW: 'att.policy.view',
+  POLICY_UPDATE: 'att.policy.update',
+  TOIL_VIEW: 'att.toil.view',
+  TOIL_MANAGE: 'att.toil.manage',
 } as const;
 
 export type AttendancePermission = (typeof AttendancePermissions)[keyof typeof AttendancePermissions];

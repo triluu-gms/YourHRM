@@ -20,6 +20,8 @@ export const attendanceMenu: MenuEntry[] = [
       { key: 'att-leave-types', labelKey: 'nav.att.leaveTypes', path: '/attendance/leave-types', permissions: [P.LEAVE_TYPE_VIEW] },
       { key: 'att-leave-policies', labelKey: 'nav.att.leavePolicies', path: '/attendance/leave-policies', permissions: [P.LEAVE_TYPE_VIEW] },
       { key: 'att-devices', labelKey: 'nav.att.devices', path: '/attendance/devices', permissions: [P.DEVICE_VIEW] },
+      // Dev3 ta-p2
+      { key: 'att-policies', labelKey: 'nav.att.policies', path: '/attendance/policies', permissions: [P.POLICY_VIEW] },
     ],
   },
   {
@@ -56,6 +58,8 @@ export const attendanceMenu: MenuEntry[] = [
     children: [
       { key: 'att-overtime-requests', labelKey: 'nav.att.overtimeRequests', path: '/attendance/overtime-requests', permissions: [P.OVERTIME_VIEW] },
       { key: 'att-overtime-caps', labelKey: 'nav.att.overtimeCaps', path: '/attendance/overtime-caps', permissions: [P.OVERTIME_VIEW] },
+      // Dev3 ta-p2
+      { key: 'att-toil', labelKey: 'nav.att.toil', path: '/attendance/toil', permissions: [P.TOIL_VIEW] },
     ],
   },
   {

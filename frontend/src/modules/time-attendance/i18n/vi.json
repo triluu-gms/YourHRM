@@ -39,7 +39,9 @@
       "myOvertime": "Làm thêm của tôi",
       "myRequests": "Yêu cầu của tôi",
       "myCorrections": "Điều chỉnh chấm công",
-      "myOvertimeRequests": "Đăng ký làm thêm của tôi"
+      "myOvertimeRequests": "Đăng ký làm thêm của tôi",
+      "policies": "Bộ chính sách chấm công",
+      "toil": "Nghỉ bù (TOIL)"
     }
   }
 }
