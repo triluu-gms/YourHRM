@@ -72,7 +72,7 @@ public class TimelineService {
         Map<UUID, Boolean> salaryAllowed = new HashMap<>();
         visible.forEach(e -> salaryAllowed.put(e, access.can(PeoplePermissions.COMPENSATION_VIEW, e, today)));
         String where = visible.isEmpty() ? "(te.person_id = :p and te.employment_id is null)"
-                : "te.person_id = :p and (te.employment_id is null or te.employment_id in (:es))";
+                : "((te.employment_id is null and te.person_id = :p) or te.employment_id in (:es))";
         Map<String, Object> params = visible.isEmpty() ? Map.of("p", personId)
                 : Map.of("p", personId, "es", visible);
         return query(where, params, categories, from, to, salaryAllowed);
