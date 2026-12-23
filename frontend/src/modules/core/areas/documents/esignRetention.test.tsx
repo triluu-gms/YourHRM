@@ -245,8 +245,8 @@ describe('document retention page', { timeout: 30000 }, () => {
       http.get(`${API}/core/me`, () => HttpResponse.json(meWithExtra(P.DOCUMENT_RETENTION_MANAGE))),
       http.get(`${API}/core/document-retention/policies`, () =>
         HttpResponse.json([
-          { ...classes[0], retentionClass: 'COMPANY_RECORDS', years: 10, retentionMonths: 150, source: 'TENANT_OVERRIDE', overrideMonths: 150, overrideIgnored: false },
-          { ...classes[0], retentionClass: 'CONTRACT_RECORDS', years: 10, retentionMonths: 120, source: 'LEGAL_FLOOR', overrideMonths: 60, overrideIgnored: true },
+          { ...classes[0]!, retentionClass: 'COMPANY_RECORDS', years: 10, retentionMonths: 150, source: 'TENANT_OVERRIDE', overrideMonths: 150, overrideIgnored: false },
+          { ...classes[0]!, retentionClass: 'CONTRACT_RECORDS', years: 10, retentionMonths: 120, source: 'LEGAL_FLOOR', overrideMonths: 60, overrideIgnored: true },
         ] satisfies RetentionClassPolicy[]),
       ),
       http.get(`${API}/core/document-retention/due`, () => HttpResponse.json([])),
