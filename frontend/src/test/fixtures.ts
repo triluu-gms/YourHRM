@@ -52,6 +52,12 @@ export const meFixture: Me = {
     'hr.special_status.update', 'hr.work_permit.update', 'hr.separation.view', 'hr.separation.create',
     'hr.separation.update', 'hr.statutory_report.view', 'hr.statutory_report.execute', 'hr.import.run',
     'hr.dsr.execute', 'hr.ess.view', 'hr.ess.request',
+    // Dev3 ppl-p2: checklists, pre-hire portal, offboarding, discipline, liability, rewards
+    'hr.checklist_template.view', 'hr.checklist_template.update', 'hr.checklist.view', 'hr.checklist.update',
+    'hr.checklist_task.update', 'hr.preboarding.view', 'hr.preboarding.manage', 'hr.offboarding.view',
+    'hr.offboarding.update', 'hr.exit_interview.view', 'hr.post_separation.view', 'hr.post_separation.update',
+    'hr.discipline.view', 'hr.discipline.update', 'hr.liability.view', 'hr.liability.update', 'hr.reward.view',
+    'hr.reward.update',
     // Time & Attendance (backend AttendancePermissions)
     ...Object.values(AttendancePermissions),
     // Payroll (backend PayrollPermissions)

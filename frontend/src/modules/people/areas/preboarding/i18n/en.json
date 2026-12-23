@@ -1,0 +1,57 @@
+{
+  "title": "Pre-hire documents",
+  "field": {
+    "employee": "Employee",
+    "hireDate": "Start date",
+    "status": "Status",
+    "progress": "Mandatory items settled",
+    "expiresAt": "Link expires",
+    "item": "Item",
+    "value": "Value",
+    "reason": "Reason"
+  },
+  "status": {
+    "PREPARED": "Link not issued",
+    "OPEN": "Waiting for the new hire",
+    "SUBMITTED": "Submitted",
+    "COMPLETED": "Completed",
+    "EXPIRED": "Link expired",
+    "CANCELLED": "Cancelled",
+    "PENDING": "Missing",
+    "VERIFIED": "Verified",
+    "REJECTED": "Rejected",
+    "WAIVED": "Waived"
+  },
+  "allStatuses": "All statuses",
+  "action": {
+    "link": "Issue link",
+    "review": "Review",
+    "verify": "Verify",
+    "reject": "Reject",
+    "waive": "Waive"
+  },
+  "linkTitle": "Portal link",
+  "linkHint": "The link is shown once. Send it to the new hire by e-mail or message; any previous link no longer works.",
+  "mandatory": "Mandatory",
+  "document": "File uploaded",
+  "consent": "Acknowledged",
+  "portal": {
+    "title": "Complete your pre-hire documents",
+    "welcome": "Hello {name}, your start date is {date}. Please provide the information below.",
+    "save": "Save",
+    "upload": "Upload a file",
+    "agree": "I have read and agree",
+    "submit": "Submit",
+    "submitted": "Submitted. HR will review it and contact you if anything is missing.",
+    "invalid": "The link is invalid, expired or was revoked. Please contact HR.",
+    "noToken": "No link found. Open the exact link HR sent you."
+  },
+  "errors": {
+    "preboarding-by-recruitment": "This hire comes from Recruitment: use Recruitment's pre-boarding portal.",
+    "preboarding-incomplete": "Mandatory items are still missing.",
+    "item-locked": "HR already settled this item.",
+    "preboarding-completed": "The pre-hire documents are complete.",
+    "portal-link-invalid": "The link is invalid, expired or was revoked.",
+    "portal-session-expired": "The session expired; open the link again."
+  }
+}

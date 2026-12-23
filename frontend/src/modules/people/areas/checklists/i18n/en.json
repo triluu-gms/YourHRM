@@ -1,0 +1,43 @@
+{
+  "title": "On/offboarding checklists",
+  "field": {
+    "event": "Type",
+    "employee": "Employee",
+    "anchorDate": "Anchor date",
+    "progress": "Progress",
+    "nextDue": "Next due",
+    "status": "Status",
+    "task": "Task",
+    "owner": "Owner",
+    "due": "Due",
+    "reason": "Reason",
+    "note": "Note"
+  },
+  "event": {
+    "ONBOARDING": "Onboarding",
+    "OFFBOARDING": "Offboarding",
+    "TRANSFER": "Transfer"
+  },
+  "status": {
+    "OPEN": "Open",
+    "COMPLETED": "Completed",
+    "CANCELLED": "Cancelled",
+    "DONE": "Done",
+    "WAIVED": "Waived"
+  },
+  "counts": "{open} open · {overdue} overdue · {completed} completed",
+  "overdueOnly": "Overdue only",
+  "includeClosed": "Include closed",
+  "allEvents": "All types",
+  "overdue": "Overdue",
+  "mandatory": "Mandatory",
+  "action": {
+    "complete": "Complete",
+    "waive": "Waive"
+  },
+  "waiveTitle": "Waive task",
+  "errors": {
+    "attachment-required": "Attach a file before completing this task.",
+    "task-not-open": "The task is no longer open."
+  }
+}

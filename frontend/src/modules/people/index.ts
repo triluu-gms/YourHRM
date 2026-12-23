@@ -9,6 +9,13 @@ import { complianceRoutes } from './areas/compliance/routes';
 import { separationRoutes } from './areas/separation/routes';
 import { reportsRoutes } from './areas/reports/routes';
 import { essRoutes } from './areas/ess/routes';
+// Dev3 ppl-p2
+import { checklistsRoutes } from './areas/checklists/routes';
+import { preboardingPublicRoutes, preboardingRoutes } from './areas/preboarding/routes';
+import { disciplineRoutes } from './areas/discipline/routes';
+import './areas/checklists/i18n';
+import './areas/preboarding/i18n';
+import './areas/discipline/i18n';
 import './common/i18n';
 
 /** What the People module plugs into the app: menu + routes under the admin shell. */
@@ -26,4 +33,11 @@ export const peopleRoutes = [
   ...separationRoutes,
   ...reportsRoutes,
   ...essRoutes,
+  // Dev3 ppl-p2
+  ...checklistsRoutes,
+  ...preboardingRoutes,
+  ...disciplineRoutes,
 ];
+
+/** Public People pages outside the admin shell (no session): the pre-hire portal (BR-PPL-061). */
+export const peoplePublicRoutes = [...preboardingPublicRoutes];

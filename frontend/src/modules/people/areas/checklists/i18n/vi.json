@@ -1,0 +1,43 @@
+{
+  "title": "Checklist tiếp nhận / nghỉ việc",
+  "field": {
+    "event": "Loại",
+    "employee": "Nhân viên",
+    "anchorDate": "Ngày mốc",
+    "progress": "Tiến độ",
+    "nextDue": "Hạn gần nhất",
+    "status": "Trạng thái",
+    "task": "Đầu việc",
+    "owner": "Phụ trách",
+    "due": "Hạn",
+    "reason": "Lý do",
+    "note": "Ghi chú"
+  },
+  "event": {
+    "ONBOARDING": "Tiếp nhận",
+    "OFFBOARDING": "Nghỉ việc",
+    "TRANSFER": "Điều chuyển"
+  },
+  "status": {
+    "OPEN": "Đang mở",
+    "COMPLETED": "Hoàn tất",
+    "CANCELLED": "Đã hủy",
+    "DONE": "Đã xong",
+    "WAIVED": "Đã miễn"
+  },
+  "counts": "{open} đang mở · {overdue} quá hạn · {completed} hoàn tất",
+  "overdueOnly": "Chỉ quá hạn",
+  "includeClosed": "Gồm đã đóng",
+  "allEvents": "Tất cả loại",
+  "overdue": "Quá hạn",
+  "mandatory": "Bắt buộc",
+  "action": {
+    "complete": "Hoàn thành",
+    "waive": "Miễn"
+  },
+  "waiveTitle": "Miễn đầu việc",
+  "errors": {
+    "attachment-required": "Đầu việc này cần đính kèm tệp trước khi hoàn thành.",
+    "task-not-open": "Đầu việc không còn mở."
+  }
+}

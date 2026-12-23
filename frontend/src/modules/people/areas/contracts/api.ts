@@ -48,7 +48,7 @@ export const APPENDIX_CHANGE_KEYS = [
 export type AppendixChangeKey = (typeof APPENDIX_CHANGE_KEYS)[number];
 export const APPENDIX_PAY_KEYS: AppendixChangeKey[] = ['salary', 'allowances'];
 
-/** `DecisionService.TYPES` (P1). */
+/** `DecisionService.TYPES` (P1 + Dev3 P2). */
 export const DECISION_TYPES = [
   'HIRE',
   'PROBATION_RESULT',
@@ -61,6 +61,11 @@ export const DECISION_TYPES = [
   'CONTRACT_SUSPENSION',
   'TERMINATION',
   'RETIREMENT',
+  // Dev3 ppl-p2 (BR-PPL-080..085)
+  'DISCIPLINE',
+  'WORK_SUSPENSION',
+  'MATERIAL_LIABILITY',
+  'REWARD',
 ] as const;
 export type DecisionType = (typeof DECISION_TYPES)[number];
 /** `hr.decision.status`. */

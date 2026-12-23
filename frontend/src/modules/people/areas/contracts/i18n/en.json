@@ -45,7 +45,11 @@
     "SALARY_CHANGE": "Salary change",
     "CONTRACT_SUSPENSION": "Contract suspension",
     "TERMINATION": "Termination",
-    "RETIREMENT": "Retirement"
+    "RETIREMENT": "Retirement",
+    "DISCIPLINE": "Labour discipline",
+    "WORK_SUSPENSION": "Work suspension",
+    "MATERIAL_LIABILITY": "Material liability",
+    "REWARD": "Reward"
   },
   "field": {
     "contractNo": "Contract no.",

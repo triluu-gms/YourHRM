@@ -25,7 +25,11 @@
       "myFamily": "Gia đình & người phụ thuộc",
       "myBankAccounts": "Tài khoản ngân hàng",
       "myDocuments": "Tài liệu của tôi",
-      "myResignation": "Xin nghỉ việc"
+      "myResignation": "Xin nghỉ việc",
+      "checklists": "Checklist tiếp nhận / nghỉ việc",
+      "preboarding": "Hồ sơ trước khi nhận việc",
+      "discipline": "Kỷ luật lao động",
+      "rewards": "Khen thưởng"
     }
   }
 }
