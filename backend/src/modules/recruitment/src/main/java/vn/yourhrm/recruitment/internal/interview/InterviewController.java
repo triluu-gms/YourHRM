@@ -143,6 +143,16 @@ class InterviewController {
         return interviews.selectSlot(id, r.start());
     }
 
+    record LinkResponse(String link) {
+    }
+
+    /** A candidate portal link to pick one of the proposed slots, to pass on to the candidate (D-rec-dev3-02). */
+    @PostMapping("/interviews/{id}/portal-link")
+    @RequiresPermission(RecruitmentPermissions.INTERVIEW_MANAGE)
+    public LinkResponse portalLink(@PathVariable UUID id) {
+        return new LinkResponse(interviews.portalLink(id));
+    }
+
     /** The current user's answer to the invitation (panel members only). */
     @PostMapping("/interviews/{id}/response")
     @RequiresPermission(RecruitmentPermissions.SCORECARD_SUBMIT)

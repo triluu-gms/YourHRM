@@ -24,4 +24,9 @@ public class CandidateMessages {
     public void send(UUID candidateId, String messageCode, Map<String, Object> refs) {
         messages.sendAutomatic(candidateId, messageCode, refs);
     }
+
+    /** True when the tenant configured a template for {@code messageCode} (so a portal link is worth issuing). */
+    public boolean configured(String messageCode) {
+        return messages.hasActiveTemplate(messageCode);
+    }
 }

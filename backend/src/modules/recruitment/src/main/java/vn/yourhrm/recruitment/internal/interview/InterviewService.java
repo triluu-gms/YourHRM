@@ -101,10 +101,13 @@ public class InterviewService {
     private final SelectionCatalogues catalogues;
     private final BusinessClock clock;
     private final JsonMapper json;
+    private final SelectionPortal portal;
 
     InterviewService(RecDb db, SelectionContexts contexts, ObjectProvider<TenantUserDirectory> users,
             ObjectProvider<HolidayCalendars> holidays, CalendarConnector calendar, Notifications notifications,
-            CandidateMessages candidates, SelectionCatalogues catalogues, BusinessClock clock, JsonMapper json) {
+            CandidateMessages candidates, SelectionCatalogues catalogues, BusinessClock clock, JsonMapper json,
+            SelectionPortal portal) {
+        this.portal = portal;
         this.db = db;
         this.contexts = contexts;
         this.users = users;
@@ -155,6 +158,9 @@ public class InterviewService {
                 .param("slots", json.writeValueAsString(proposed)).param("u", SelectionContexts.currentUser())
                 .update();
         insertPanel(id, panel, rolesOf(c.panel()));
+        if (slot == null && !proposed.isEmpty()) {
+            offerSlots(id, ctx, proposed);
+        }
         if (slot != null) {
             onScheduled(id, ctx, slot, "VIDEO".equals(type) && blank(c.meetingUrl()) == null,
                     SelectionCatalogues.INTERVIEW_SCHEDULED);
@@ -177,15 +183,7 @@ public class InterviewService {
         }
         if ("PROPOSED".equals(r.status())) {
             List<Warning> warnings = checkSlot(ctx, slot, panelUsers(interviewId), interviewId);
-            db.jdbc().sql("""
-                            update rec.interview set scheduled_start_at = :s, scheduled_end_at = :e,
-                                   scorecard_due_at = :due, status = 'SCHEDULED', updated_by = :u, version = version + 1
-                             where tenant_id = :t and id = :id""")
-                    .param("s", ts(slot.start())).param("e", ts(slot.end())).param("due", ts(due(ctx, slot.end())))
-                    .param("u", SelectionContexts.currentUser()).param("t", SelectionContexts.tenant())
-                    .param("id", interviewId).update();
-            onScheduled(interviewId, ctx, slot, "VIDEO".equals(r.interviewType()) && r.meetingUrl() == null,
-                    SelectionCatalogues.INTERVIEW_SCHEDULED);
+            scheduleProposed(r, ctx, slot);
             return new Outcome(view(interviewId), warnings);
         }
         if (!"SCHEDULED".equals(r.status())) {
@@ -293,7 +291,7 @@ public class InterviewService {
     @RecTransactional
     public InterviewView proposeSlots(UUID interviewId, List<Slot> slots) {
         Row r = row(interviewId);
-        contexts.require(r.applicationId(), RecruitmentPermissions.INTERVIEW_MANAGE);
+        SelectionContext ctx = contexts.require(r.applicationId(), RecruitmentPermissions.INTERVIEW_MANAGE);
         if (!"PROPOSED".equals(r.status())) {
             throw ApiException.conflict("interview-not-proposed", "Slots are proposed for an interview without a slot");
         }
@@ -306,12 +304,14 @@ public class InterviewService {
                                version = version + 1 where tenant_id = :t and id = :id""")
                 .param("s", json.writeValueAsString(valid)).param("u", SelectionContexts.currentUser())
                 .param("t", SelectionContexts.tenant()).param("id", interviewId).update();
+        offerSlots(interviewId, ctx, valid);
         return view(interviewId);
     }
 
     /**
-     * The candidate's choice among the proposed slots (BR-REC-034), recorded by the recruiter until the candidate
-     * portal identity exists (C25, GAP-052); the interview becomes SCHEDULED with a calendar event and video link.
+     * The candidate's choice among the proposed slots (BR-REC-034) recorded by the recruiter (e.g. agreed by phone);
+     * the candidate picks it themselves through the portal ({@link #selectSlotFromPortal}). The interview becomes
+     * SCHEDULED with a calendar event and video link.
      */
     @RecTransactional
     public Outcome selectSlot(UUID interviewId, Instant start) {
@@ -320,6 +320,113 @@ public class InterviewService {
         Slot chosen = r.proposedSlots().stream().filter(s -> s.start().equals(start)).findFirst()
                 .orElseThrow(() -> ApiException.unprocessable("slot-not-proposed", "The slot was not proposed"));
         return reschedule(interviewId, chosen.start(), chosen.end(), null);
+    }
+
+    /**
+     * A new portal link (purpose INTERVIEW) for the candidate of a PROPOSED interview, for the recruiter to pass on
+     * (D-rec-dev3-02); valid until the last proposed slot starts.
+     */
+    @RecTransactional
+    public String portalLink(UUID interviewId) {
+        Row r = row(interviewId);
+        SelectionContext ctx = contexts.require(r.applicationId(), RecruitmentPermissions.INTERVIEW_MANAGE);
+        if (!"PROPOSED".equals(r.status()) || r.proposedSlots().isEmpty()) {
+            throw ApiException.conflict("interview-not-proposed", "The interview has no proposed slots to choose from");
+        }
+        return portal.issueLink(ctx.candidateId(), ctx.applicationId(), ctx.legalEntityId(), SelectionPortal.INTERVIEW,
+                lastStart(r.proposedSlots()));
+    }
+
+    // ============================================================================================ candidate portal
+
+    /** An interview as its candidate sees it in the portal: no panel, no scorecards; future slots only. */
+    public record PortalInterview(UUID id, String openingTitle, int roundNo, String interviewType, String status,
+            Instant scheduledStartAt, Instant scheduledEndAt, String locationText, String meetingUrl,
+            List<Slot> proposedSlots) {
+    }
+
+    /**
+     * The PROPOSED and upcoming SCHEDULED interviews of the portal link's application (D-rec-dev3-02). Inside the
+     * portal's Recruitment transaction; the link authorised the caller for this application only.
+     */
+    public List<PortalInterview> forPortal(UUID applicationId) {
+        return db.jdbc().sql("""
+                        select id from rec.interview where tenant_id = :t and application_id = :a
+                           and (status = 'PROPOSED' or (status = 'SCHEDULED' and scheduled_end_at > :now))
+                         order by round_no, created_at""")
+                .param("t", SelectionContexts.tenant()).param("a", applicationId).param("now", ts(clock.now()))
+                .query(UUID.class).list().stream().map(id -> portalView(row(id))).toList();
+    }
+
+    /**
+     * The candidate of the link picks one of the proposed slots (BR-REC-034, D-rec-dev3-02): the interview becomes
+     * SCHEDULED as when a recruiter records the choice. An interview of another application is unknown (404); a slot
+     * that was not proposed is refused (422), as is one a panelist has meanwhile been booked into (409
+     * {@code slot-no-longer-free}). Inside the portal's Recruitment transaction.
+     */
+    public PortalInterview selectSlotFromPortal(UUID applicationId, UUID interviewId, Instant start) {
+        Row r = db.jdbc().sql("select application_id from rec.interview where tenant_id = :t and id = :id")
+                .param("t", SelectionContexts.tenant()).param("id", interviewId).query(UUID.class).optional()
+                .filter(applicationId::equals).map(a -> row(interviewId))
+                .orElseThrow(() -> ApiException.notFound("interview", interviewId));
+        if (!"PROPOSED".equals(r.status())) {
+            throw ApiException.conflict("interview-not-proposed", "The interview has no slot to choose any more");
+        }
+        SelectionContext ctx = contexts.find(applicationId).orElseThrow();
+        requireActive(ctx);
+        Slot chosen = r.proposedSlots().stream().filter(s -> s.start().equals(start)).findFirst()
+                .orElseThrow(() -> ApiException.unprocessable("slot-not-proposed", "The slot was not proposed"));
+        Slot slot = slot(chosen.start(), chosen.end(), null);
+        if (checkSlot(ctx, slot, panelUsers(interviewId), interviewId).stream()
+                .anyMatch(w -> "panel-busy".equals(w.code()))) {
+            throw ApiException.conflict("slot-no-longer-free", "This slot is no longer free; choose another one");
+        }
+        scheduleProposed(r, ctx, slot);
+        return portalView(row(interviewId));
+    }
+
+    private PortalInterview portalView(Row r) {
+        SelectionContext ctx = contexts.find(r.applicationId()).orElseThrow();
+        String loc = db.jdbc().sql("select location_text from rec.interview where tenant_id = :t and id = :id")
+                .param("t", SelectionContexts.tenant()).param("id", r.id()).query(String.class).optional()
+                .orElse(null);
+        Instant now = clock.now();
+        List<Slot> open = "PROPOSED".equals(r.status())
+                ? r.proposedSlots().stream().filter(s -> s.start().isAfter(now)).toList() : List.of();
+        return new PortalInterview(r.id(), ctx.openingTitle(), r.roundNo(), r.interviewType(), r.status(), r.start(),
+                r.end(), loc, r.meetingUrl(), open);
+    }
+
+    /**
+     * Slots were proposed: when the tenant has a template for the candidate's invitation
+     * ({@code INTERVIEW_SCHEDULED}), a portal link to pick one is issued and sent with it ({@code {{portalLink}}},
+     * D-rec-dev3-02).
+     */
+    private void offerSlots(UUID interviewId, SelectionContext ctx, List<Slot> slots) {
+        if (slots.isEmpty() || !candidates.configured(SelectionCatalogues.INTERVIEW_SCHEDULED)) {
+            return;
+        }
+        String link = portal.issueLink(ctx.candidateId(), ctx.applicationId(), ctx.legalEntityId(),
+                SelectionPortal.INTERVIEW, lastStart(slots));
+        candidates.send(ctx.candidateId(), SelectionCatalogues.INTERVIEW_SCHEDULED, Map.of("interviewId", interviewId,
+                "portalLink", link));
+    }
+
+    private static Instant lastStart(List<Slot> slots) {
+        return slots.stream().map(Slot::start).max(Instant::compareTo).orElseThrow();
+    }
+
+    /** A PROPOSED interview gets its slot: SCHEDULED, calendar event, panel and candidate told. */
+    private void scheduleProposed(Row r, SelectionContext ctx, Slot slot) {
+        db.jdbc().sql("""
+                        update rec.interview set scheduled_start_at = :s, scheduled_end_at = :e,
+                               scorecard_due_at = :due, status = 'SCHEDULED', updated_by = :u, version = version + 1
+                         where tenant_id = :t and id = :id""")
+                .param("s", ts(slot.start())).param("e", ts(slot.end())).param("due", ts(due(ctx, slot.end())))
+                .param("u", SelectionContexts.currentUser()).param("t", SelectionContexts.tenant())
+                .param("id", r.id()).update();
+        onScheduled(r.id(), ctx, slot, "VIDEO".equals(r.interviewType()) && r.meetingUrl() == null,
+                SelectionCatalogues.INTERVIEW_SCHEDULED);
     }
 
     // ============================================================================================ queries

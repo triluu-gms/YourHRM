@@ -201,10 +201,23 @@ class OfferIT extends IntegrationTest {
         call(r, "POST", "/offers/" + offer + "/send", null).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("letter-required"));
         call(r, "POST", "/offers/" + offer + "/letter", null).andExpect(status().isOk());
+        ADMIN.update("""
+                insert into rec.candidate_message_template (tenant_id, code, purpose, channel, subject_vi, body_vi)
+                values (?, 'OFFER_SENT', 'OFFER', 'EMAIL', 'Thư mời nhận việc',
+                        'Chào {{candidateName}}, trả lời thư mời tại {{portalLink}}')""", w.tenant);
         call(r, "POST", "/offers/" + offer + "/send", null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SENT"));
         assertThat(ADMIN.queryForObject("select status from rec.application where id = ?", String.class,
                 app.application())).isEqualTo("OFFERED");
+        // D-rec-dev3-02: the OFFER_SENT message carries a portal link (purpose OFFER) to answer the offer
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from rec.candidate_message where tenant_id = ? and candidate_id = ?
+                   and template_code = 'OFFER_SENT'""", Integer.class, w.tenant, app.candidate())).isEqualTo(1);
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from rec.candidate_portal_token where tenant_id = ? and application_id = ?
+                   and purpose = 'OFFER' and expires_at > now() + interval '6 days'
+                   and expires_at <= now() + interval '8 days'""",
+                Integer.class, w.tenant, app.application())).isEqualTo(1);
         // the frozen terms are enforced by the database too
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> ADMIN.update(
                 "update rec.offer set base_salary_amount = 1 where id = ?", offer)).hasMessageContaining("frozen");
@@ -238,7 +251,8 @@ class OfferIT extends IntegrationTest {
                 .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code")
                         .value("decline-reason-required"));
         call(r, "POST", "/offers/" + v2 + "/response", "{\"response\":\"ACCEPT\"}").andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+                .andExpect(jsonPath("$.status").value("ACCEPTED"))
+                .andExpect(jsonPath("$.responseChannel").value("RECRUITER"));
         assertThat(ADMIN.queryForObject("select reserved_count from rec.requisition where id = ?", Integer.class,
                 app.requisition())).isEqualTo(1);
         assertThat(ADMIN.queryForObject("""

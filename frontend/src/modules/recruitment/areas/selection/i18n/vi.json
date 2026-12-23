@@ -54,6 +54,7 @@
     "outOfBand": "Ngoài khung lương",
     "justification": "Lý do ngoài khung",
     "expiresOn": "Hạn trả lời",
+    "response": "Ứng viên trả lời lúc",
     "simulation": "Mô phỏng (gói tham số)",
     "grossEstimate": "Ước tính GROSS",
     "netEstimate": "Ước tính NET",
@@ -137,6 +138,10 @@
     "responses": { "ACCEPT": "Nhận offer", "DECLINE": "Từ chối", "REQUEST_CHANGE": "Đề nghị thay đổi" },
     "amountsHidden": "Bạn không có quyền xem số tiền của offer",
     "simulationStub": "Mô phỏng Payroll chưa kết nối: số ước tính là tạm thời, dấu tham số là thật"
+  },
+  "responseChannel": {
+    "PORTAL": "ứng viên trả lời qua cổng ứng viên",
+    "RECRUITER": "recruiter ghi nhận thay"
   },
   "reports": {
     "title": "Báo cáo phỏng vấn & offer",

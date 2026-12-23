@@ -237,6 +237,9 @@ export interface OfferView {
   declineReasonCode: string | null;
   responseComment: string | null;
   findings: Finding[];
+  /** D-rec-dev3-02: PORTAL (the candidate answered through the portal) or RECRUITER (recorded on their behalf). */
+  responseChannel?: 'PORTAL' | 'RECRUITER' | null;
+  responsePortalLinkId?: UUID | null;
 }
 
 // ------------------------------------------------------------------------------------------------ reports

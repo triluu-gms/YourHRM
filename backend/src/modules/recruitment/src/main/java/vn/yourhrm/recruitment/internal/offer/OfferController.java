@@ -84,6 +84,16 @@ class OfferController {
         return offers.respond(id, c);
     }
 
+    record LinkResponse(String link) {
+    }
+
+    /** A candidate portal link to answer the SENT offer, to pass on to the candidate (D-rec-dev3-02). */
+    @PostMapping("/offers/{id}/portal-link")
+    @RequiresPermission(RecruitmentPermissions.OFFER_MANAGE)
+    public LinkResponse portalLink(@PathVariable UUID id) {
+        return new LinkResponse(offers.portalLink(id));
+    }
+
     @PostMapping("/offers/{id}/withdraw")
     @RequiresPermission(RecruitmentPermissions.OFFER_MANAGE)
     public OfferView withdraw(@PathVariable UUID id) {

@@ -215,6 +215,13 @@ public class CandidateMessageService {
         return Optional.of(deliver(t.get(), candidateId, null, "vi-VN", values, false));
     }
 
+    /** True when the tenant has an active template for the automatic message {@code eventCode}. */
+    @RecTransactional(readOnly = true)
+    public boolean hasActiveTemplate(String eventCode) {
+        String code = templateCode(eventCode);
+        return templates().stream().anyMatch(x -> x.code().equals(code) && x.active());
+    }
+
     /** {@code rec.InterviewScheduled} → {@code INTERVIEW_SCHEDULED}. */
     static String templateCode(String eventCode) {
         String name = eventCode.startsWith("rec.") ? eventCode.substring(4) : eventCode;

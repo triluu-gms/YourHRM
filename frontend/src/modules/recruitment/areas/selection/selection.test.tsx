@@ -152,6 +152,18 @@ describe('selection area', () => {
     expect(await screen.findByTestId('finding-probation-too-long')).toHaveTextContent('Probation of 90 days exceeds 60');
   });
 
+  it('shows that the candidate answered the offer through the portal (D-rec-dev3-02)', async () => {
+    meWithRec(P.OFFER_VIEW);
+    server.use(
+      http.get(`${API}/recruitment/offers/${O1}`, () =>
+        HttpResponse.json({ ...offer, status: 'ACCEPTED', respondedAt: '2026-12-20T03:00:00Z', responseChannel: 'PORTAL' }),
+      ),
+    );
+    renderPage(<OfferDetailPage offerId={O1} />);
+    expect(await screen.findByText('Ứng viên trả lời lúc')).toBeInTheDocument();
+    expect(screen.getByText(/ứng viên trả lời qua cổng ứng viên/)).toBeInTheDocument();
+  });
+
   it('shows the offer analytics and interviewer activity', async () => {
     meWithRec(P.SELECTION_REPORT_VIEW);
     const analytics: OfferAnalytics = {
