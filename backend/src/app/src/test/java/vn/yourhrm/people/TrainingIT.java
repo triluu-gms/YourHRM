@@ -38,6 +38,20 @@ class TrainingIT extends SeparationTestBase {
         return UUID.fromString(JsonPath.read(body(r), "$.id"));
     }
 
+    @Override
+    World world(String name) {
+        World w = super.world(name);
+        // the certificate type a course issues is a value of code list CERTIFICATE_TYPE (BR-PPL-019)
+        ADMIN.update("""
+                insert into core.code_list (list_code, name_vi, name_en, is_tenant_extensible, owner_module)
+                values ('CERTIFICATE_TYPE', 'CERTIFICATE_TYPE', 'CERTIFICATE_TYPE', true, 'hr') on conflict do nothing""");
+        ADMIN.update("""
+                insert into core.code_value (tenant_id, list_code, value_code, label_vi, label_en)
+                values (?, 'CERTIFICATE_TYPE', 'OSH_CARD', 'Thẻ an toàn lao động', 'OSH card') on conflict do nothing""",
+                w.tenant());
+        return w;
+    }
+
     static int sessionVersion(UUID session) {
         return ADMIN.queryForObject("select version from hr.training_session where id = ?", Integer.class, session);
     }

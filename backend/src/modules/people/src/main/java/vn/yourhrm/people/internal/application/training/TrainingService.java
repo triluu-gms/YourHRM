@@ -201,7 +201,8 @@ public class TrainingService {
         }
         return new CourseInput(code, name, trim(in.category()), mode, trim(in.provider()), in.durationHours(),
                 in.defaultCostAmount(), currency(in.currencyCode()), in.validityMonths(), in.issuesCertificate(),
-                trim(in.certificateTypeCode()), in.safetyTraining(), trim(in.safetyGroupCode()),
+                certificates.certificateType(trim(in.certificateTypeCode())), in.safetyTraining(),
+                trim(in.safetyGroupCode()),
                 trim(in.description()), in.active(), in.version());
     }
 
