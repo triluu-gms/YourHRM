@@ -30,6 +30,7 @@ import vn.yourhrm.attendance.internal.application.capture.CheckInService;
 import vn.yourhrm.attendance.internal.application.schedule.AssignmentProjection;
 import vn.yourhrm.attendance.internal.infra.schedule.ScheduleAssignmentStore.LineVersion;
 import vn.yourhrm.shared.common.id.Ids;
+import vn.yourhrm.shared.common.privacy.DataSubjectRequestHandler;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 import vn.yourhrm.support.IntegrationTest;
 import vn.yourhrm.support.PeopleFixtures;
@@ -59,6 +60,9 @@ class CheckInIT extends IntegrationTest {
 
     @Autowired
     CheckInService checkIns;
+
+    @Autowired
+    List<DataSubjectRequestHandler> dsrHandlers;
 
     record World(UUID tenant, TestUser admin, TestUser ess, TestUser reviewer, UUID le, Employee emp) {
     }
@@ -199,6 +203,40 @@ class CheckInIT extends IntegrationTest {
         mvc.perform(get(BASE + "/me/check-ins?from=" + LocalDate.now().minusDays(1) + "&to=" + LocalDate.now()
                 .plusDays(1)).with(as(w.ess()))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2)).andExpect(jsonPath("$[0].sensitivePurged").value(true));
+    }
+
+    @Test
+    void aDataSubjectRequestExportsTheCheckInsAndErasesTheSealedValues() throws Exception {
+        World w = world("att-ci-dsr");
+        setting(w, CaptureCatalogues.MOBILE_ENABLED, "true");
+        zone(w);
+        consent(w, CaptureCatalogues.CONSENT_LOCATION);
+        consent(w, CaptureCatalogues.CONSENT_SELFIE);
+        String selfie = ",\"selfie\":{\"contentType\":\"image/jpeg\",\"data\":\"%s\"}"
+                .formatted(Base64.getEncoder().encodeToString(new byte[] {(byte) 0xFF, (byte) 0xD8, 1, 2}));
+        mobile(w, "d1", at(LAT + 0.0003, LNG) + selfie).andExpect(jsonPath("$.outcome").value("ACCEPTED"));
+        DataSubjectRequestHandler att = dsrHandlers.stream().filter(h -> "att".equals(h.module())).findFirst()
+                .orElseThrow();
+        var req = new DataSubjectRequestHandler.Request(Ids.newId(), "DSR-1", "PERSON", w.emp().personId());
+        TenantContext ctx = new TenantContext(w.tenant(), null, "dsr", null, null);
+        var export = TenantContext.callWith(ctx, () -> att.export(req));
+        assertThat(export.status()).isEqualTo(DataSubjectRequestHandler.DONE);
+        List<Map<String, Object>> rows = export.data().get("att.punch_capture");
+        assertThat(rows).hasSize(1);
+        assertThat(rows.getFirst()).containsEntry("latitude", LAT + 0.0003).containsEntry("ipAddress", "127.0.0.1")
+                .containsKey("selfie");
+        var outcome = TenantContext.callWith(ctx, () -> att.erase(req));
+        assertThat(outcome.status()).isEqualTo(DataSubjectRequestHandler.RETAINED_LEGAL);
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from att.punch_capture where tenant_id = ? and (geo_enc is not null or ip_enc is not null)""",
+                Integer.class, w.tenant())).isZero();
+        assertThat(ADMIN.queryForObject("select count(*) from att.punch_selfie where tenant_id = ? and photo_enc is not null",
+                Integer.class, w.tenant())).isZero();
+        assertThat(ADMIN.queryForObject("select count(*) from att.raw_punch where tenant_id = ?", Integer.class,
+                w.tenant())).isEqualTo(1); // attendance evidence kept
+        var other = new DataSubjectRequestHandler.Request(Ids.newId(), "DSR-2", "PERSON", Ids.newId());
+        assertThat(TenantContext.callWith(ctx, () -> att.export(other)).status())
+                .isEqualTo(DataSubjectRequestHandler.NOT_APPLICABLE);
     }
 
     @Test

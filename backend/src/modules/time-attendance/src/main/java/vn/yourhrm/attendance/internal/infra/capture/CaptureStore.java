@@ -669,6 +669,43 @@ public class CaptureStore {
                 .param("t", tenant()).param("d", today).param("l", limit).update();
     }
 
+    // ===================================================================================== data subject (DSR)
+
+    /** Every capture of a person (any employment), oldest first. */
+    public List<CaptureRow> capturesOfPerson(UUID personId) {
+        return db.jdbc().sql(CAPTURE_COLUMNS + " where c.tenant_id = :t and c.person_id = :p order by c.captured_at, c.id")
+                .param("t", tenant()).param("p", personId).query(CaptureStore::capture).list();
+    }
+
+    /** {content type, byte size, liveness passed, retain until, purged} of the person's selfies by capture id. */
+    public Map<UUID, Object[]> selfiesOfPerson(UUID personId) {
+        Map<UUID, Object[]> out = new LinkedHashMap<>();
+        db.jdbc().sql("""
+                        select capture_id, content_type, byte_size, liveness_passed, retain_until, purged_at is not null
+                          from att.punch_selfie where tenant_id = :t and person_id = :p""")
+                .param("t", tenant()).param("p", personId)
+                .query((rs, n) -> out.put(rs.getObject(1, UUID.class), new Object[] {rs.getString(2), rs.getInt(3),
+                        bool(rs, "liveness_passed"), rs.getObject(5, LocalDate.class), rs.getBoolean(6)}))
+                .list();
+        return out;
+    }
+
+    /** Purges the sealed position / IP of every capture of the person; the count. */
+    public int purgeCapturesOfPerson(UUID personId) {
+        return db.jdbc().sql("""
+                        update att.punch_capture set geo_enc = null, ip_enc = null, purged_at = now()
+                         where tenant_id = :t and person_id = :p and purged_at is null""")
+                .param("t", tenant()).param("p", personId).update();
+    }
+
+    /** Purges every selfie photo of the person; the count. */
+    public int purgeSelfiesOfPerson(UUID personId) {
+        return db.jdbc().sql("""
+                        update att.punch_selfie set photo_enc = null, purged_at = now()
+                         where tenant_id = :t and person_id = :p and purged_at is null""")
+                .param("t", tenant()).param("p", personId).update();
+    }
+
     /** Purges selfie photos past their retention; the count. */
     public int purgeSelfies(LocalDate today, int limit) {
         return db.jdbc().sql("""
