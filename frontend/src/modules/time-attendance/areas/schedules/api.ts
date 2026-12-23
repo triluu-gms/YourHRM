@@ -15,8 +15,17 @@ export type ConfigStatus = 'ACTIVE' | 'INACTIVE';
 /** `att.schedule_pattern_day.day_kind`. */
 export const DAY_KINDS = ['WORK', 'REST', 'OFF'] as const;
 export type DayKind = (typeof DAY_KINDS)[number];
-/** `SchedulePatternService.CYCLES` (N-day rotation is Phase 2). */
+/** `SchedulePatternService.CYCLES` of WEEKLY / FLEX patterns. */
 export const CYCLE_LENGTHS = [7, 14] as const;
+/** `SchedulePatternService.TYPES`: ROTATING = N-day cycle on any anchor (BR-ATT-011 P2), FLEX = flexible shifts (BR-ATT-012). */
+export const PATTERN_TYPES = ['WEEKLY', 'ROTATING', 'FLEX'] as const;
+export type PatternType = (typeof PATTERN_TYPES)[number];
+/** `SchedulePatternService.MAX_ROTATING_CYCLE`. */
+export const ROTATING_CYCLE_MIN = 2;
+export const ROTATING_CYCLE_MAX = 62;
+/** `ShiftService.KINDS`: SPLIT = blocks separated by unpaid gaps (BR-ATT-013), FLEX = band + required hours + core hours (BR-ATT-012). */
+export const SHIFT_KINDS = ['FIXED', 'SPLIT', 'FLEX'] as const;
+export type ShiftKind = (typeof SHIFT_KINDS)[number];
 /** `att.schedule_assignment.source`. */
 export type AssignmentSource = 'RULE' | 'MANUAL' | 'IMPORT' | 'OPENING_LOAD';
 export type AssignmentStatus = 'ACTIVE' | 'CANCELLED';
@@ -37,6 +46,8 @@ export interface ShiftBreak {
   durationMin: number;
   paid: boolean;
   flexible: boolean;
+  /** The unpaid gap between two blocks of a SPLIT shift. */
+  splitGap?: boolean;
 }
 
 /** `ShiftService.ShiftView`. */
@@ -65,6 +76,10 @@ export interface Shift {
   breaks: ShiftBreak[];
   status: ConfigStatus;
   version: number;
+  shiftKind?: ShiftKind | null;
+  coreStartTime?: LocalTime | null;
+  coreEndTime?: LocalTime | null;
+  blockCount?: number | null;
 }
 
 /** `ShiftService.ShiftResult`: the saved shift plus statutory warnings (`code: detail`). */
@@ -80,6 +95,7 @@ export interface BreakRequest {
   durationMin?: number | null;
   paid?: boolean | null;
   flexible?: boolean | null;
+  splitGap?: boolean | null;
 }
 
 /** `ScheduleConfigController.ShiftRequest` (PUT replaces the shift; the code never changes). */
@@ -104,6 +120,9 @@ export interface ShiftRequest {
   breaks?: BreakRequest[] | null;
   status?: ConfigStatus | null;
   version?: number | null;
+  shiftKind?: ShiftKind | null;
+  coreStartTime?: LocalTime | null;
+  coreEndTime?: LocalTime | null;
 }
 
 // ------------------------------------------------------------------------------------------------ patterns
@@ -125,7 +144,7 @@ export interface SchedulePattern {
   code: string;
   nameVi: string;
   nameEn?: string | null;
-  patternType: string;
+  patternType: PatternType;
   cycleLengthDays: number;
   anchorDate: ISODate;
   weeklyRestDays: number[];
@@ -149,7 +168,7 @@ export interface DayRequest {
   shiftCode?: string | null;
 }
 
-/** `ScheduleConfigController.PatternRequest`: anchor = day 0 of the cycle, a Monday. */
+/** `ScheduleConfigController.PatternRequest`: anchor = day 0 of the cycle (a Monday unless ROTATING); the type never changes. */
 export interface PatternRequest {
   code?: string | null;
   nameVi: string;
@@ -159,6 +178,9 @@ export interface PatternRequest {
   days: DayRequest[];
   status?: ConfigStatus | null;
   version?: number | null;
+  patternType?: PatternType | null;
+  /** FLEX only: hours required per week. */
+  weeklyHoursRequired?: Decimal | null;
 }
 
 // ------------------------------------------------------------------------------------------------ rules
