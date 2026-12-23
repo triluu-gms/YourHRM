@@ -233,4 +233,33 @@ public final class PayrollPermissions {
      * (US-PAY-087/088); the settlement run itself is calculated, submitted and paid with the run permissions.
      */
     public static final String SETTLEMENT_UPDATE = "pay.settlement.update";
+
+    // Dev4 pay-p2 ------------------------------------------------------------------------------------------------
+
+    /** See the People events applied to payroll and what they became (BR-PAY-086 P2, BR-PAY-094): amounts, P2. */
+    public static final String PEOPLE_EVENT_VIEW = "pay.peopleevent.view";
+
+    /** Retry or ignore a People event that could not be applied (no open period, component to fix). */
+    public static final String PEOPLE_EVENT_UPDATE = "pay.peopleevent.update";
+
+    /** See salary advance requests (BR-PAY-090). */
+    public static final String ADVANCE_VIEW = "pay.advance.view";
+
+    /** Request, cancel and mark paid salary advances for employees (BR-PAY-090); approval is the loan workflow. */
+    public static final String ADVANCE_UPDATE = "pay.advance.update";
+
+    /** Employee self-service: request one's own salary advance and follow it (BR-PAY-090), with SELF scope. */
+    public static final String ADVANCE_SELF = "pay.advance.self";
+
+    /** See how employees are paid (transfer / cash / mixed, BR-PAY-111) and the cash pay lists of runs. */
+    public static final String PAYMENT_METHOD_VIEW = "pay.paymentmethod.view";
+
+    /** Set the payment method of employees and mark cash payments paid (BR-PAY-111). */
+    public static final String PAYMENT_METHOD_UPDATE = "pay.paymentmethod.update";
+
+    /** Finance approval of a generated bank payment file before it is sent (BR-PAY-112); never its generator. */
+    public static final String BANKFILE_APPROVE = "pay.bankfile.approve";
+
+    /** Import the bank's payment result file and see the reconciliation of a bank payment file (BR-PAY-112). */
+    public static final String BANKFILE_STATUS = "pay.bankfile.status";
 }

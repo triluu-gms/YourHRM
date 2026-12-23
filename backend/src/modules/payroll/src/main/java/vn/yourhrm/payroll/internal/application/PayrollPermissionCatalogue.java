@@ -123,6 +123,24 @@ class PayrollPermissionCatalogue implements PermissionCatalogue {
                 of(PayrollPermissions.GOLDEN_VERIFY, EXECUTE, "Chạy bộ golden test lương với gói tham số pháp lý nháp",
                         "Run the payroll golden pack against a draft legal pack"),
                 of(PayrollPermissions.GOLDEN_SIGNOFF, EXECUTE, "Ký xác nhận kết quả golden test của gói tham số pháp lý",
-                        "Sign off the golden-pack result of a legal pack version"));
+                        "Sign off the golden-pack result of a legal pack version"),
+                // Dev4 pay-p2
+                of(PayrollPermissions.PEOPLE_EVENT_VIEW, VIEW, "Xem sự kiện Nhân sự đã áp dụng vào lương",
+                        "View the People events applied to payroll"),
+                of(PayrollPermissions.PEOPLE_EVENT_UPDATE, UPDATE, "Xử lý lại hoặc bỏ qua sự kiện Nhân sự chưa áp dụng",
+                        "Retry or ignore People events that were not applied"),
+                of(PayrollPermissions.ADVANCE_VIEW, VIEW, "Xem đề nghị tạm ứng lương", "View salary advance requests"),
+                of(PayrollPermissions.ADVANCE_UPDATE, UPDATE, "Lập, hủy và ghi nhận chi tạm ứng lương",
+                        "Request, cancel and mark paid salary advances"),
+                of(PayrollPermissions.ADVANCE_SELF, EXECUTE, "Đề nghị tạm ứng lương của bản thân",
+                        "Request one's own salary advance"),
+                of(PayrollPermissions.PAYMENT_METHOD_VIEW, VIEW, "Xem hình thức chi trả lương và danh sách chi tiền mặt",
+                        "View payment methods and cash pay lists"),
+                of(PayrollPermissions.PAYMENT_METHOD_UPDATE, UPDATE, "Cấu hình hình thức chi trả và ghi nhận chi tiền mặt",
+                        "Set payment methods and mark cash payments paid"),
+                of(PayrollPermissions.BANKFILE_APPROVE, EXECUTE, "Phê duyệt (tài chính) file chi lương ngân hàng",
+                        "Finance approval of bank payment files"),
+                of(PayrollPermissions.BANKFILE_STATUS, EXECUTE, "Nhập kết quả chi từ ngân hàng và đối chiếu file chi lương",
+                        "Import bank payment results and reconcile payment files"));
     }
 }

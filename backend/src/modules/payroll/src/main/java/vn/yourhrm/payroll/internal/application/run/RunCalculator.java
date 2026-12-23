@@ -141,6 +141,14 @@ public class RunCalculator {
         this.tx = new TransactionTemplate(payTransactionManager);
     }
 
+    // Dev4 pay-p2 (BR-PAY-086): People sources of inputs / orders copied to result_line.source_ref.sources
+    private vn.yourhrm.payroll.internal.application.peopleevents.ResultLineSources lineSources;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void lineSources(vn.yourhrm.payroll.internal.application.peopleevents.ResultLineSources lineSources) {
+        this.lineSources = lineSources;
+    }
+
     /** Chunk size (tests and measurements); a person's employments are never split. */
     void chunkSize(int size) {
         this.chunkSize = size;
@@ -407,6 +415,8 @@ public class RunCalculator {
         Map<UUID, BigDecimal> previousNets = store.previousNets(employments, run.periodMonth());
         boolean regular = RunTypes.REGULAR.equals(run.runType());
         Map<String, UUID> components = new HashMap<>(plan.components());
+        Map<UUID, Map<String, List<Map<String, Object>>>> traced = lineSources == null ? Map.of()
+                : lineSources.sources(run.payPeriodId(), run.periodMonth(), run.runType(), employments);
 
         for (Member m : chunk) {
             RunStore.Snapshot snap = snapshots.get(m.employmentId());
@@ -469,6 +479,10 @@ public class RunCalculator {
                     Map<String, Object> src = new LinkedHashMap<>();
                     src.put("kind", l.kind());
                     src.put("detail", l.detail());
+                    List<Map<String, Object>> people = traced.getOrDefault(m.employmentId(), Map.of()).get(l.code());
+                    if (people != null) {
+                        src.put("sources", people);
+                    }
                     lines.add(new RunStore.NewLine(componentId, l.code(), ++seq, l.segmentFrom(), l.segmentTo(),
                             l.quantity(), l.rate(), l.amount(), l.amountUnrounded(), l.taxable(), l.exempt(), src));
                 }
