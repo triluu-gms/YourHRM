@@ -152,7 +152,7 @@ public class ProfileCatalogues implements ProcessTypeCatalogue, SettingCatalogue
     }
 
     /** The person's most relevant employment (live first, latest hire); the tenant when the person has none. */
-    AuthorizationTarget personTarget(UUID tenant, UUID personId) {
+    public AuthorizationTarget personTarget(UUID tenant, UUID personId) {
         return db.jdbc().sql("""
                         select e.id, e.legal_entity_id, pa.org_unit_id, pa.location_id from hr.employment e
                           left join lateral (select x.org_unit_id, x.location_id from hr.assignment x
