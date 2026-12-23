@@ -15,6 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.people.api.AssignmentJobs;
 import vn.yourhrm.people.api.ContractJobs;
 import vn.yourhrm.people.api.EmploymentJobs;
+import vn.yourhrm.people.api.ExpenseJobs;
 import vn.yourhrm.people.api.LifecycleJobs;
 import vn.yourhrm.people.api.PersonJobs;
 import vn.yourhrm.people.api.ProfileDocumentJobs;
@@ -59,11 +60,14 @@ public class PeopleDailyJob {
     private final ObjectProvider<TenantStates> tenantStates;
     private final ObjectProvider<ProfileDocumentJobs> profileDocuments; // Dev2 ppl-p2
     private final ObjectProvider<LifecycleJobs> lifecycle; // Dev3 ppl-p2
+    private final ExpenseJobs cashAdvances; // Dev4 ppl-p2
 
     PeopleDailyJob(HrDb db, @Qualifier(HrDb.TX) PlatformTransactionManager hrTm, EmploymentJobs employments,
             AssignmentJobs assignments, ContractJobs contracts, SeparationJobs separations, PersonJobs persons,
             ReportJobs reports, ObjectProvider<TenantStates> tenantStates,
-            ObjectProvider<ProfileDocumentJobs> profileDocuments, ObjectProvider<LifecycleJobs> lifecycle) {
+            ObjectProvider<ProfileDocumentJobs> profileDocuments, ObjectProvider<LifecycleJobs> lifecycle,
+            ExpenseJobs cashAdvances) {
+        this.cashAdvances = cashAdvances;
         this.db = db;
         this.tx = new TransactionTemplate(hrTm);
         this.tx.setReadOnly(true);
@@ -113,6 +117,8 @@ public class PeopleDailyJob {
         if (lifecycleJobs != null) {
             steps.add(step("lifecycle", () -> lifecycleJobs.runDaily(today)));
         }
+        // Dev4 ppl-p2 (BR-PPL-151): overdue cash advances with consent go to payroll
+        steps.add(step("cashAdvances", () -> cashAdvances.requestOverdueDeductionsDue(today)));
         return steps;
     }
 

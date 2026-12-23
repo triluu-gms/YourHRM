@@ -38,6 +38,9 @@ class ExpenseIT extends SeparationTestBase {
     static final LocalDate TODAY = LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
 
     @Autowired
+    vn.yourhrm.people.internal.application.PeopleDailyJob dailyJob;
+
+    @Autowired
     BusinessTripFeed feed;
 
     record Setup(World w, TestUser me, UUID perDiem, UUID hotel) {
@@ -243,6 +246,26 @@ class ExpenseIT extends SeparationTestBase {
                 "{\"amount\":1000000,\"version\":" + ver("cash_advance", without) + "}")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SETTLED"));
         mvc.perform(get(BASE + "/me/cash-advances").with(as(s.me()))).andExpect(jsonPath("$.length()").value(2));
+    }
+
+    @Test
+    void theDailyJobSendsOverdueAdvancesWithConsentToPayroll() throws Exception {
+        Setup s = setup("exp-overdue-job");
+        World w = s.w();
+        UUID without = paidAdvance(s, "1000000", null, false);
+        UUID with = paidAdvance(s, "600000", null, true);
+        ADMIN.update("update hr.cash_advance set settle_by_date = ? where id in (?, ?)",
+                java.sql.Date.valueOf(TODAY.minusDays(1)), without, with);
+        for (int run = 0; run < 2; run++) {   // idempotent
+            vn.yourhrm.shared.common.tenancy.TenantContext.callWith(
+                    new vn.yourhrm.shared.common.tenancy.TenantContext(w.tenant(), null, "test-job", null, null),
+                    () -> dailyJob.runDaily(TODAY));
+        }
+        assertThat(ADMIN.queryForObject("select status || ':' || deduction_reason from hr.cash_advance where id = ?",
+                String.class, with)).isEqualTo("DEDUCTION_REQUESTED:OVERDUE");
+        assertThat(ADMIN.queryForObject("select status from hr.cash_advance where id = ?", String.class, without))
+                .isEqualTo("PAID");
+        assertThat(events(w.tenant(), "people.AdvanceDeductionRequested")).hasSize(1);
     }
 
     @Test

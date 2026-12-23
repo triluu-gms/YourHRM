@@ -130,8 +130,8 @@ public class GradeProgressionService {
     }
 
     /**
-     * Extension from a disciplinary sanction (BR-PPL-081/082, Dev3). Idempotent on the case id. PPL-INTEGRATE: Dev3's
-     * discipline service calls it when a sanction with a step-period extension takes effect.
+     * Extension from a disciplinary sanction (BR-PPL-081/082). Idempotent on the case id. Called by
+     * {@code DisciplineService} when an EXTEND_RAISE sanction is approved (from the sanction start).
      */
     @HrTransactional
     public Extension extendForDiscipline(UUID employmentId, int months, LocalDate effectiveDate, UUID caseId,
