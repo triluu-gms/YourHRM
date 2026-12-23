@@ -20,6 +20,9 @@ import vn.yourhrm.core.internal.application.MasterDataReleaseLoader.CodeList;
 import vn.yourhrm.core.internal.application.MasterDataReleaseLoader.CodeValue;
 import vn.yourhrm.core.internal.application.MasterDataReleaseLoader.Release;
 import vn.yourhrm.core.internal.application.MasterDataReleaseNoticeService;
+import vn.yourhrm.saas.internal.application.bus.DeliveryWorker;
+import vn.yourhrm.saas.internal.application.bus.OutboxRelay;
+import vn.yourhrm.support.FlakyRetiredReferences;
 import vn.yourhrm.support.IntegrationTest;
 import vn.yourhrm.support.TestFixtures;
 import vn.yourhrm.support.TestFixtures.TestUser;
@@ -37,6 +40,93 @@ class MasterDataReleaseNoticeIT extends IntegrationTest {
 
     @Autowired
     MasterDataReleaseNoticeService notices;
+
+    @Autowired
+    OutboxRelay relay;
+
+    @Autowired
+    DeliveryWorker worker;
+
+    private static String job(UUID tenant, long releaseNo, String column) {
+        return ADMIN.queryForObject("""
+                select j.%s::text from saas.job j
+                  join core.outbox_event o on o.id = (j.payload ->> 'event_id')::uuid
+                 where j.tenant_id = ? and j.job_type = 'bus.Deliver'
+                   and j.payload ->> 'consumer' = 'core.MasterDataReleaseNotice'
+                   and o.payload ->> 'releaseNo' = ?""".formatted(column), String.class, tenant,
+                Long.toString(releaseNo));
+    }
+
+    private static int notices(UUID tenant, long releaseNo) {
+        return ADMIN.queryForObject("""
+                select count(*) from core.master_data_release_notice where tenant_id = ? and release_no = ?""",
+                Integer.class, tenant, releaseNo);
+    }
+
+    /** CORE-P2-28: one job per tenant on the job queue; a failing tenant is retried / parked alone. */
+    @Test
+    void eachTenantGetsItsOwnRetriedNoticeJob() throws Exception {
+        long base = R1 + 100;
+        String code = "Q" + S;
+        loader.load(ADMIN.getDataSource(), release(base,
+                List.of(new AdminUnit(code, "PROVINCE", "Tỉnh " + code, null, null, FROM, null, null, null)),
+                List.of(), List.of()));
+        relay.drain(500);
+        worker.drain(50);
+
+        UUID a = FIX.tenant("mdr-job-a");
+        UUID b = FIX.tenant("mdr-job-b");
+        UUID flaky = FIX.tenant("mdr-job-flaky");
+        UUID broken = FIX.tenant("mdr-job-broken");
+        for (UUID t : List.of(a, b, flaky, broken)) {
+            FIX.owner(t);
+        }
+        FlakyRetiredReferences.failFor(flaky, 1);
+        FlakyRetiredReferences.failFor(broken, -1);
+        try {
+            long next = base + 1; // the province is retired: every tenant's notice asks the modules for references
+            loader.load(ADMIN.getDataSource(), release(next,
+                    List.of(new AdminUnit(code, "PROVINCE", "Tỉnh " + code, null, null, FROM, CUT, null, null)),
+                    List.of(), List.of()));
+            for (UUID t : List.of(a, b, flaky, broken)) {
+                assertThat(ADMIN.queryForObject("""
+                        select count(*) from core.outbox_event where tenant_id = ? and event_type = ?
+                           and payload ->> 'releaseNo' = ?""", Integer.class, t,
+                        MasterDataReleaseNoticeService.NOTICE_REQUESTED, Long.toString(next))).isEqualTo(1);
+                assertThat(notices(t, next)).isZero();
+            }
+            // a second announcement of the same release queues nothing more
+            assertThat(notices.enqueue(next)).isZero();
+
+            relay.drain(500);
+            for (UUID t : List.of(a, b, flaky, broken)) {
+                assertThat(job(t, next, "state")).isEqualTo("READY");   // one bus.Deliver job per tenant
+            }
+            worker.drain(50);
+            assertThat(notices(a, next)).isEqualTo(1);
+            assertThat(notices(b, next)).isEqualTo(1);
+            assertThat(job(a, next, "attempts")).isEqualTo("1");
+            // the flaky tenant failed once and succeeded on the retry
+            assertThat(notices(flaky, next)).isEqualTo(1);
+            assertThat(job(flaky, next, "state")).isEqualTo("SUCCEEDED");
+            assertThat(job(flaky, next, "attempts")).isEqualTo("2");
+            // the broken tenant is parked DEAD after the last attempt; nobody else waited for it
+            assertThat(notices(broken, next)).isZero();
+            assertThat(job(broken, next, "state")).isEqualTo("DEAD");
+            assertThat(job(broken, next, "last_error")).contains("flaky references told to fail");
+
+            // the daily catch-up stays the safety net once the cause is fixed
+            FlakyRetiredReferences.heal(broken);
+            notices.catchUp(30);
+            assertThat(notices(broken, next)).isEqualTo(1);
+            for (UUID t : List.of(a, b, flaky)) {
+                assertThat(notices(t, next)).isEqualTo(1);
+            }
+        } finally {
+            FlakyRetiredReferences.heal(flaky);
+            FlakyRetiredReferences.heal(broken);
+        }
+    }
 
     private static Release release(long no, List<AdminUnit> units, List<Bank> banks, List<CodeValue> values) {
         return new Release(no, "Release " + no + " " + S, CUT, Instant.parse("2026-06-20T00:00:00Z"), List.of(),
@@ -83,7 +173,13 @@ class MasterDataReleaseNoticeIT extends IntegrationTest {
                 .containsExactlyInAnyOrder("ADMIN_UNIT:P" + S + ":CHANGED", "ADMIN_UNIT:C" + S + ":RETIRED",
                         "ADMIN_UNIT:N" + S + ":ADDED", "BANK:K" + S + ":RETIRED", "CODE_VALUE:L_" + S + "/A:RETIRED");
 
-        // the listener announced it to both tenants (only the first one has references)
+        // CORE-P2-28: the listener only queued one job per tenant; the bus builds the notices
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from core.master_data_release_notice where tenant_id in (?, ?) and release_no = ?""",
+                Integer.class, tenant, untouched, r2)).isZero();
+        relay.drain(500);
+        worker.drain(50);
+        // announced to both tenants (only the first one has references)
         Map<String, Object> notice = ADMIN.queryForMap("""
                 select retired_reference_count, retired_references::text refs from core.master_data_release_notice
                  where tenant_id = ? and release_no = ?""", tenant, r2);

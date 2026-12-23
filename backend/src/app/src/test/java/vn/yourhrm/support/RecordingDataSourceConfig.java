@@ -24,6 +24,11 @@ public class RecordingDataSourceConfig {
     }
 
     @Bean
+    FlakyRetiredReferences flakyRetiredReferences() {
+        return new FlakyRetiredReferences();
+    }
+
+    @Bean
     TestTenantLimits tenantLimits() {
         return new TestTenantLimits();
     }

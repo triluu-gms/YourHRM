@@ -71,7 +71,13 @@ Kết quả đúng: `yhrm_owner`, `true`, ACL chỉ có `yhrm_owner` và `yhrm_a
 
 ## 4. Phân phối thông báo master data (CORE-P2-28)
 
-Sau khi nạp một bản phát hành master data, mỗi tenant đang hoạt động nhận **một job** `core.MasterDataReleaseNotice`
-trên hàng đợi job SaaS (`saas.job`, queue `default`, khóa idempotent `release:<số>`). Job lỗi được thử lại theo
-back-off, quá số lần thì thành DEAD và hiện ở màn vận hành (`/platform/ops`, replay được). Task hằng ngày
-`core.MasterDataReleaseNoticeCatchUp` vẫn chạy làm lưới an toàn: tạo thông báo còn thiếu cho mọi tenant.
+Sau khi nạp một bản phát hành master data, Core chỉ ghi cho mỗi tenant đang hoạt động một sự kiện
+`core.MasterDataReleaseNoticeRequested` vào `core.outbox_event` (một transaction ngắn mỗi tenant). Bus Phase 1 biến mỗi
+sự kiện thành **một job** `bus.Deliver` (queue `events`, consumer `core.MasterDataReleaseNotice`) trên `saas.job`. Job
+dựng thông báo của đúng tenant đó (tìm tham chiếu tới giá trị bị loại, gửi thông báo). Job lỗi được thử lại theo
+back-off (`yhrm.bus.backoff`), quá `yhrm.bus.max-attempts` thì thành DEAD và hiện ở màn vận hành (`/platform/ops`,
+replay được sau khi sửa nguyên nhân). Một tenant lỗi không làm chậm hay hỏng tenant khác.
+
+Task hằng ngày `core.MasterDataReleaseNotices` (`yhrm.master-data.notice-cron`, mặc định 01:15 giờ VN) vẫn chạy làm
+lưới an toàn: tạo đồng bộ thông báo còn thiếu cho mọi tenant (bản phát hành của 30 ngày gần nhất). Nếu bus tắt
+(`yhrm.bus.enabled=false`), thông báo chỉ đến qua task này.
