@@ -233,4 +233,24 @@ public final class PayrollPermissions {
      * (US-PAY-087/088); the settlement run itself is calculated, submitted and paid with the run permissions.
      */
     public static final String SETTLEMENT_UPDATE = "pay.settlement.update";
+
+    // Dev3 pay-p2: statutory SI / PIT (BR-PAY-048, 049, 059 P2, 063, 064)
+
+    /** Detect, record, confirm and dismiss retroactive SI adjustments with late-payment interest (BR-PAY-048). */
+    public static final String SI_RETRO = "pay.si_retro.manage";
+
+    /** See the SI liabilities of a legal entity: payable, paid, outstanding, interest, employee arrears (BR-PAY-049). */
+    public static final String SI_DEBT_VIEW = "pay.si_debt.view";
+
+    /** Record SI payments to VSS and employee SI arrears and their recovery (BR-PAY-049). */
+    public static final String SI_DEBT_UPDATE = "pay.si_debt.update";
+
+    /** Record the income of a previous employer in the tax year for the PIT finalisation (BR-PAY-063). */
+    public static final String PIT_PRIOR_INCOME = "pay.pit_prior.update";
+
+    /** Choose how retro pay is taxed per legal entity and see the origin-month recalculations (BR-PAY-064). */
+    public static final String PIT_RETRO = "pay.pit_retro.configure";
+
+    /** Sign PIT withholding certificates digitally and transmit them to the tax authority (BR-PAY-059 P2). */
+    public static final String PIT_SIGN = "pay.pit_sign.execute";
 }

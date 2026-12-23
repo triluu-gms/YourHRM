@@ -123,6 +123,19 @@ class PayrollPermissionCatalogue implements PermissionCatalogue {
                 of(PayrollPermissions.GOLDEN_VERIFY, EXECUTE, "Chạy bộ golden test lương với gói tham số pháp lý nháp",
                         "Run the payroll golden pack against a draft legal pack"),
                 of(PayrollPermissions.GOLDEN_SIGNOFF, EXECUTE, "Ký xác nhận kết quả golden test của gói tham số pháp lý",
-                        "Sign off the golden-pack result of a legal pack version"));
+                        "Sign off the golden-pack result of a legal pack version"),
+                // Dev3 pay-p2: statutory SI / PIT
+                of(PayrollPermissions.SI_RETRO, EXECUTE, "Điều chỉnh BHXH hồi tố và tính lãi chậm đóng",
+                        "Manage retroactive SI adjustments and late-payment interest"),
+                of(PayrollPermissions.SI_DEBT_VIEW, VIEW, "Xem công nợ BHXH theo pháp nhân và kỳ",
+                        "View SI liabilities by legal entity and month"),
+                of(PayrollPermissions.SI_DEBT_UPDATE, UPDATE, "Ghi nhận nộp BHXH, nợ BHXH của nhân viên và thu hồi",
+                        "Record SI payments, employee SI arrears and their recovery"),
+                of(PayrollPermissions.PIT_PRIOR_INCOME, UPDATE, "Ghi nhận thu nhập từ đơn vị cũ cho quyết toán thuế TNCN",
+                        "Record prior-employer income for the PIT finalisation"),
+                of(PayrollPermissions.PIT_RETRO, UPDATE, "Cấu hình cách tính thuế TNCN cho truy lĩnh",
+                        "Configure how retro pay is taxed"),
+                of(PayrollPermissions.PIT_SIGN, EXECUTE, "Ký số và truyền chứng từ khấu trừ thuế TNCN",
+                        "Sign and transmit PIT withholding certificates"));
     }
 }
