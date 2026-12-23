@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import vn.yourhrm.recruitment.api.HiringStatistics;
@@ -18,6 +19,7 @@ import vn.yourhrm.recruitment.internal.infra.RecTransactional;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
 import vn.yourhrm.shared.auth.api.AuthorizationTarget;
 import vn.yourhrm.shared.auth.api.ScopePredicate;
+import vn.yourhrm.shared.auth.api.spi.TenantUserDirectory;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 import vn.yourhrm.shared.common.time.BusinessClock;
@@ -25,7 +27,8 @@ import vn.yourhrm.shared.common.time.BusinessClock;
 /**
  * Hiring reports of BRD 05 §8 for Dev4's scope, in the caller's data scope (requisition legal entity / org unit):
  * R-05 source effectiveness, R-06 cost, R-10 referral programme, R-11 diversity (aggregated, groups below
- * {@value #MIN_GROUP} suppressed), R-12 privacy compliance (DPO, tenant-wide) and R-13 quality of hire; plus P14 / P16
+ * {@value #MIN_GROUP} suppressed), R-12 privacy compliance (DPO, tenant-wide) and R-13 quality of hire (by source or by
+ * recruiter); plus P14 / P16
  * ({@link HiringStatistics}). Periods are {@code [from, to)} business dates (Asia/Ho_Chi_Minh).
  */
 @Service
@@ -40,11 +43,14 @@ public class HiringReports implements HiringStatistics {
     private final RecDb db;
     private final AuthorizationService authz;
     private final BusinessClock clock;
+    private final ObjectProvider<TenantUserDirectory> users;
 
-    public HiringReports(RecDb db, AuthorizationService authz, BusinessClock clock) {
+    public HiringReports(RecDb db, AuthorizationService authz, BusinessClock clock,
+            ObjectProvider<TenantUserDirectory> users) {
         this.db = db;
         this.authz = authz;
         this.clock = clock;
+        this.users = users;
     }
 
     private static final String APP_JOIN = """
@@ -219,13 +225,43 @@ public class HiringReports implements HiringStatistics {
                 List.of("DSR register and SLA: SaaS privacy centre (saas.data_subject_request)"));
     }
 
-    /** R-13: probation pass rate and 6 / 12-month retention of hires by source channel. */
+    /** R-13 dimensions (D-rec-int-07): by source channel (default) or by recruiter. */
+    public static final java.util.Set<String> QUALITY_DIMENSIONS = java.util.Set.of("source", "recruiter");
+
+    /** R-13 by source channel (signature kept for callers of round 1, e.g. a report-provider registration). */
     @RecTransactional(readOnly = true)
     public Report qualityOfHire(LocalDate from, LocalDate to) {
+        return qualityOfHire(from, to, "source");
+    }
+
+    /**
+     * R-13: probation pass rate and 6 / 12-month retention of hires by source channel or by recruiter
+     * (D-rec-int-07). A recruiter is a user with role {@code RECRUITER} in the opening's {@code hiring_team}, or in
+     * the requisition's team when the opening names no recruiter; a hire with several recruiters counts for each of
+     * them, a hire with none falls in the row {@code recruiter_id = null}. R-13 has no minimum group size (R-11 only).
+     */
+    @RecTransactional(readOnly = true)
+    public Report qualityOfHire(LocalDate from, LocalDate to, String dimension) {
+        String dim = dimension == null || dimension.isBlank() ? "source" : dimension.strip().toLowerCase();
+        if (!QUALITY_DIMENSIONS.contains(dim)) {
+            throw ApiException.unprocessable("invalid-dimension", "R-13 dimension is source or recruiter");
+        }
+        boolean byRecruiter = "recruiter".equals(dim);
         Scope s = scope(RecruitmentPermissions.HIRING_REPORT_VIEW);
         LocalDate today = clock.today();
-        List<Map<String, Object>> rows = new ArrayList<>(period(s.bind(db.jdbc().sql("""
-                        select a.source_channel as source, count(*) as hires,
+        String key = byRecruiter ? "r.recruiter_id" : "a.source_channel";
+        String recruiterJoin = !byRecruiter ? "" : """
+                          left join lateral (
+                                select distinct m ->> 'user_account_id' as recruiter_id
+                                  from jsonb_array_elements(case when exists (
+                                           select 1 from jsonb_array_elements(o.hiring_team) e
+                                            where e ->> 'role' = 'RECRUITER') then o.hiring_team
+                                       else q.hiring_team end) m
+                                 where m ->> 'role' = 'RECRUITER' and m ->> 'user_account_id' is not null) r on true
+                """;
+        List<Map<String, Object>> rows = new ArrayList<>(period(s.bind(db.jdbc().sql("select " + key + " as "
+                + (byRecruiter ? "recruiter_id" : "source") + """
+                               , count(*) as hires,
                                count(*) filter (where h.probation_result = 'PASS') as probation_passed,
                                count(*) filter (where h.probation_result = 'FAIL') as probation_failed,
                                count(*) filter (where h.started_on <= :d6) as eligible_6m,
@@ -239,12 +275,21 @@ public class HiringReports implements HiringStatistics {
                         """ + APP_JOIN + """
                           join rec.hire_handoff h on h.tenant_id = a.tenant_id and h.application_id = a.id
                                and h.people_status = 'ACCEPTED'
+                        """ + recruiterJoin + """
                          where a.tenant_id = :t and a.hired_at >= :fts and a.hired_at < :tts
                            and """ + s.sql("q.legal_entity_id", "q.org_unit_id") + """
-                         group by 1 order by 1""")), from, to)
+                         group by 1 order by 1 nulls last""")), from, to)
                 .param("d6", today.minusMonths(6)).param("d12", today.minusMonths(12)).query().listOfRows());
+        Map<String, String> names = byRecruiter ? recruiterNames(rows) : Map.of();
         for (int i = 0; i < rows.size(); i++) {
-            Map<String, Object> m = new LinkedHashMap<>(rows.get(i));
+            Map<String, Object> m = new LinkedHashMap<>();
+            Map<String, Object> r = rows.get(i);
+            if (byRecruiter) {
+                String id = (String) r.get("recruiter_id");
+                m.put("recruiter_id", id);
+                m.put("recruiter_name", id == null ? null : names.getOrDefault(id, id));
+            }
+            m.putAll(r);
             long passed = n(m, "probation_passed");
             long decided = passed + n(m, "probation_failed");
             m.put("probation_pass_pct", decided == 0 ? null : pct(passed, decided));
@@ -253,8 +298,32 @@ public class HiringReports implements HiringStatistics {
                     : pct(n(m, "retained_12m"), n(m, "eligible_12m")));
             rows.set(i, m);
         }
-        return new Report("R-13", from, to, Map.of(), rows,
-                List.of("By recruiter: needs the recruiter assignment of Dev1/Dev2 (REC-INTEGRATE)"));
+        return new Report("R-13", from, to, Map.of("dimension", dim), rows, byRecruiter
+                ? List.of("A hire with several recruiters counts for each of them; recruiter_id = null: no recruiter "
+                        + "in the opening's or the requisition's hiring team")
+                : List.of());
+    }
+
+    /** Display names of the recruiters (Core user directory); an id that is not a known user keeps the raw value. */
+    private Map<String, String> recruiterNames(List<Map<String, Object>> rows) {
+        TenantUserDirectory dir = users.getIfAvailable();
+        java.util.Set<UUID> ids = new java.util.HashSet<>();
+        for (Map<String, Object> r : rows) {
+            String id = (String) r.get("recruiter_id");
+            if (id != null) {
+                try {
+                    ids.add(UUID.fromString(id));
+                } catch (IllegalArgumentException e) {
+                    // free-text id stored before the role catalogue validation (Dev1): shown as stored
+                }
+            }
+        }
+        Map<String, String> out = new java.util.HashMap<>();
+        if (dir != null && !ids.isEmpty()) {
+            dir.findAll(tenant(), ids).forEach(u -> out.put(u.userAccountId().toString(),
+                    u.displayName() != null ? u.displayName() : u.login()));
+        }
+        return out;
     }
 
     // ------------------------------------------------------------------ P14 / P16

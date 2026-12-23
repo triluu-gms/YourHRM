@@ -72,6 +72,43 @@ describe('hiring area', () => {
     expect(screen.getByText('12')).toBeInTheDocument();
   }, 30_000);
 
+  it('R-13: switches quality of hire from source to recruiter', async () => {
+    const seen: { code: string; dimension: string | null }[] = [];
+    server.use(
+      http.get(`${API}/recruitment/reports/:code`, ({ params, request }) => {
+        const dimension = new URL(request.url).searchParams.get('dimension');
+        seen.push({ code: String(params.code), dimension });
+        const rows =
+          dimension === 'recruiter'
+            ? [
+                { recruiter_id: '018f0000-0000-7000-8000-00000000d001', recruiter_name: 'Trần Thu Hà', hires: 2, probation_pass_pct: 100 },
+                { recruiter_id: null, recruiter_name: null, hires: 1, probation_pass_pct: null },
+              ]
+            : [{ source: 'TOPCV', hires: 3, probation_pass_pct: 66.7 }];
+        return HttpResponse.json({ code: 'R-13', from: '2026-01-01', to: '2026-12-23', totals: {}, rows, notes: [] });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<HiringReportsPage />, { path: '/recruitment/hiring-reports' });
+
+    // the switch is only offered for R-13
+    const reportSelect = await screen.findByRole('combobox', { name: 'Report' });
+    expect(screen.queryByRole('combobox', { name: 'Group by' })).not.toBeInTheDocument();
+    await user.click(reportSelect);
+    await user.click(await screen.findByText('R-13 Quality of hire'));
+    expect(await screen.findByText('TOPCV')).toBeInTheDocument();
+    expect(seen.at(-1)).toEqual({ code: 'quality-of-hire', dimension: 'source' });
+
+    await user.click(screen.getByRole('combobox', { name: 'Group by' }));
+    await user.click(await screen.findByText('Recruiter'));
+    expect(await screen.findByText('Trần Thu Hà')).toBeInTheDocument();
+    expect(screen.getByText('No recruiter')).toBeInTheDocument();
+    expect(screen.queryByText('recruiter_id')).not.toBeInTheDocument();
+    expect(seen.at(-1)).toEqual({ code: 'quality-of-hire', dimension: 'recruiter' });
+    expect(seen.filter((r) => r.code !== 'quality-of-hire').every((r) => r.dimension === null)).toBe(true);
+  }, 30_000);
+
   it('lists failed and pending hand-offs with the People error', async () => {
     const seen: URLSearchParams[] = [];
     const failed = {

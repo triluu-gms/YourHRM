@@ -105,6 +105,68 @@ class CostReportIT extends IntegrationTest {
                 .andExpect(jsonPath("$.rows.length()").value(0));
     }
 
+    /** D-rec-int-07: R-13 by recruiter (opening team, requisition team as fallback, several, none). */
+    @Test
+    void qualityOfHireByRecruiter() throws Exception {
+        HiringFixtures.World w = rec.world("rec-r13", RecruitmentPermissions.HIRING_REPORT_VIEW);
+        TestUser a = FIX.user(w.tenant(), "rec-a-" + w.tenant().toString().substring(24) + "@test.local");
+        TestUser b = FIX.user(w.tenant(), "rec-b-" + w.tenant().toString().substring(24) + "@test.local");
+        ADMIN.update("update core.user_account set display_name = 'Trần Thu Hà' where tenant_id = ? and id = ?",
+                w.tenant(), a.userId());
+        String ra = "{\"user_account_id\":\"" + a.userId() + "\",\"role\":\"RECRUITER\"}";
+        String rb = "{\"user_account_id\":\"" + b.userId() + "\",\"role\":\"RECRUITER\"}";
+        String hm = "{\"user_account_id\":\"" + w.hr().userId() + "\",\"role\":\"HIRING_MANAGER\"}";
+        hire(w, "[" + ra + "," + hm + "]", "[]", "PASS");          // A on the opening
+        hire(w, "[" + hm + "]", "[" + rb + "]", "FAIL");            // no recruiter on the opening: requisition's B
+        hire(w, "[" + ra + "," + rb + "]", "[" + rb + "]", "PASS"); // both: counts for each
+        hire(w, "[]", "[]", null);                                   // nobody
+
+        mvc.perform(get(BASE + "/reports/quality-of-hire" + PERIOD + "&dimension=recruiter").with(as(w.hr())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totals.dimension").value("recruiter"))
+                .andExpect(jsonPath("$.rows.length()").value(3))
+                .andExpect(jsonPath("$.rows[?(@.recruiter_id == '%s')].hires", a.userId()).value(2))
+                .andExpect(jsonPath("$.rows[?(@.recruiter_id == '%s')].recruiter_name", a.userId())
+                        .value("Trần Thu Hà"))
+                .andExpect(jsonPath("$.rows[?(@.recruiter_id == '%s')].probation_pass_pct", a.userId()).value(100.0))
+                .andExpect(jsonPath("$.rows[?(@.recruiter_id == '%s')].hires", b.userId()).value(2))
+                .andExpect(jsonPath("$.rows[?(@.recruiter_id == '%s')].recruiter_name", b.userId()).value(b.login()))
+                .andExpect(jsonPath("$.rows[?(@.recruiter_id == '%s')].probation_pass_pct", b.userId()).value(50.0))
+                .andExpect(jsonPath("$.rows[2].recruiter_id").doesNotExist())
+                .andExpect(jsonPath("$.rows[2].hires").value(1))
+                .andExpect(jsonPath("$.notes[0]").value(org.hamcrest.Matchers.containsString("several recruiters")));
+        // the source view is unchanged and stays the default
+        mvc.perform(get(BASE + "/reports/quality-of-hire" + PERIOD).with(as(w.hr()))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totals.dimension").value("source"))
+                .andExpect(jsonPath("$.rows.length()").value(1))
+                .andExpect(jsonPath("$.rows[0].source").value("CAREER_SITE"))
+                .andExpect(jsonPath("$.rows[0].hires").value(4))
+                .andExpect(jsonPath("$.rows[0].recruiter_id").doesNotExist())
+                .andExpect(jsonPath("$.notes.length()").value(0));
+        mvc.perform(get(BASE + "/reports/quality-of-hire" + PERIOD + "&dimension=manager").with(as(w.hr())))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("invalid-dimension"));
+    }
+
+    /** A hire accepted by People, with the given opening / requisition hiring teams and probation result. */
+    void hire(HiringFixtures.World w, String openingTeam, String requisitionTeam, String probation) {
+        HiringFixtures.Hiring h = rec.accepted(w, "Người được tuyển");
+        UUID t = w.tenant();
+        ADMIN.update("update rec.job_opening set hiring_team = cast(? as jsonb) where tenant_id = ? and id = ?",
+                openingTeam, t, h.opening());
+        ADMIN.update("update rec.requisition set hiring_team = cast(? as jsonb) where tenant_id = ? and id = ?",
+                requisitionTeam, t, h.requisition());
+        ADMIN.update("""
+                update rec.application set status = 'HIRED', hired_at = now() where tenant_id = ? and id = ?""",
+                t, h.application());
+        ADMIN.update("""
+                insert into rec.hire_handoff (tenant_id, candidate_id, application_id, offer_id, offer_version,
+                       requisition_id, people_status, person_id, employment_id, started_on, probation_result)
+                values (?, ?, ?, ?, 1, ?, 'ACCEPTED', ?, ?, current_date - 30, ?)""",
+                t, h.candidate(), h.application(), h.offer(), h.requisition(), UUID.randomUUID(), UUID.randomUUID(),
+                probation);
+    }
+
     ResultActions post(TestUser u, String path, String json) throws Exception {
         return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(BASE + path)
                 .with(as(u)).contentType(MediaType.APPLICATION_JSON).content(json));

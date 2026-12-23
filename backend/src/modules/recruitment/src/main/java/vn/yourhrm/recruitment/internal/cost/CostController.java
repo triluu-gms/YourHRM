@@ -64,7 +64,8 @@ class CostController {
 
     @GetMapping("/reports/{code}")
     @RequiresPermission(RecruitmentPermissions.HIRING_REPORT_VIEW)
-    public Report report(@PathVariable String code, @RequestParam LocalDate from, @RequestParam LocalDate to) {
+    public Report report(@PathVariable String code, @RequestParam LocalDate from, @RequestParam LocalDate to,
+            @RequestParam(required = false, defaultValue = "source") String dimension) {
         if (!to.isAfter(from)) {
             throw ApiException.unprocessable("invalid-period", "to (exclusive) must be after from");
         }
@@ -74,7 +75,7 @@ class CostController {
             case "referrals" -> reports.referrals(from, to);
             case "diversity" -> reports.diversity(from, to);
             case "privacy" -> reports.privacy(from, to);
-            case "quality-of-hire" -> reports.qualityOfHire(from, to);
+            case "quality-of-hire" -> reports.qualityOfHire(from, to, dimension);
             default -> throw ApiException.notFound("Report", code);
         };
     }

@@ -181,6 +181,10 @@ export interface CostCommand {
 export const REPORT_CODES = ['source-effectiveness', 'cost', 'referrals', 'diversity', 'quality-of-hire', 'privacy'] as const;
 export type ReportCode = (typeof REPORT_CODES)[number];
 
+/** R-13 grouping (D-rec-int-07): by source channel (default) or by the opening's recruiter. */
+export const QUALITY_DIMENSIONS = ['source', 'recruiter'] as const;
+export type QualityDimension = (typeof QUALITY_DIMENSIONS)[number];
+
 /** `HiringReports.Report`. */
 export interface Report {
   code: string;
@@ -241,8 +245,8 @@ export const hiringApi = {
   costs: (params: { from?: ISODate; to?: ISODate; category?: string }) => http.get<Cost[]>(`${BASE}/costs`, { params }),
   createCost: (body: CostCommand) => http.post<Cost>(`${BASE}/costs`, body),
   voidCost: (id: UUID, reason: string) => http.post<Cost>(`${BASE}/costs/${id}/void`, { reason }),
-  report: (code: ReportCode, from: ISODate, to: ISODate) =>
-    http.get<Report>(`${BASE}/reports/${code}`, { params: { from, to } }),
+  report: (code: ReportCode, from: ISODate, to: ISODate, dimension?: QualityDimension) =>
+    http.get<Report>(`${BASE}/reports/${code}`, { params: code === 'quality-of-hire' && dimension ? { from, to, dimension } : { from, to } }),
 
   holds: (activeOnly = true) => http.get<LegalHold[]>(`${BASE}/legal-holds`, { params: { activeOnly } }),
   placeHold: (candidateId: UUID, reason: string, reviewOn?: ISODate | null) =>
