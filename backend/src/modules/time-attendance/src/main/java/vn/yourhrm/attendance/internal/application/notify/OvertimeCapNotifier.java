@@ -41,8 +41,9 @@ public class OvertimeCapNotifier {
      */
     public void thresholdReached(UUID employmentId, UUID legalEntityId, UUID orgUnitId, UUID locationId,
             LocalDate workDate, String kind, long percent) {
-        LocalDate periodStart = "YEAR".equals(kind) ? workDate.withDayOfYear(1) : workDate.withDayOfMonth(1);
-        SendRequest r = new SendRequest("YEAR".equals(kind) ? AttendanceNotifications.OT_YEAR_CAP
+        boolean yearly = "YEAR".equals(kind) || "PERSON_YEAR".equals(kind); // PERSON_YEAR: BR-ATT-047, Dev3 ta-p2
+        LocalDate periodStart = yearly ? workDate.withDayOfYear(1) : workDate.withDayOfMonth(1);
+        SendRequest r = new SendRequest(yearly ? AttendanceNotifications.OT_YEAR_CAP
                 : AttendanceNotifications.OT_MONTH_CAP, "att",
                 new Recipients(null, List.of(Audience.employee(employmentId),
                         Audience.permission(AttendancePermissions.OVERTIME_CAP_OVERRIDE,

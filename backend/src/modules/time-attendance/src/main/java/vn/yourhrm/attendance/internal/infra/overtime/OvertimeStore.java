@@ -163,6 +163,26 @@ public class OvertimeStore {
                         rs.getInt(6), rs.getInt(7), rs.getInt(8), rs.getInt(9)))
                 .list();
     }
+
+    /**
+     * Serialises the annual cap checks of one person across employments (BR-ATT-047): a transaction advisory lock
+     * taken before any ledger row lock, so two employments of the person never deadlock.
+     */
+    public void lockPersonYear(UUID personId, LocalDate yearStart) {
+        db.jdbc().sql("select pg_advisory_xact_lock(hashtextextended(:k, 47))")
+                .param("k", tenant() + ":ot-person-year:" + personId + ":" + yearStart).query((rs, n) -> 1).list();
+    }
+
+    /** Opening + approved + pending of the YEAR rows of every employment of the person in the tenant (BR-ATT-047). */
+    public int personYearUsed(UUID personId, LocalDate yearStart) {
+        Integer v = db.jdbc().sql("""
+                        select coalesce(sum(opening_min + approved_min + pending_min), 0)::int from att.ot_cap_ledger
+                         where tenant_id = :t and period_kind = 'YEAR' and period_start = :y
+                           and (person_id = :p or employment_id in (
+                                select employment_id from att.ext_hr_employment where tenant_id = :t and person_id = :p))""")
+                .param("t", tenant()).param("y", yearStart).param("p", personId).query(Integer.class).single();
+        return v == null ? 0 : v;
+    }
     // end Dev3 ta-p2
 
     public Optional<RequestRow> request(UUID id) {

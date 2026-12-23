@@ -75,6 +75,27 @@ public class OvertimePolicy {
                 paidAsApproved, night, rules, dayTotal.packId());
     }
 
+    // Dev3 ta-p2 (BR-ATT-047)
+    public static final String CAP_SCOPE_LE = "LEGAL_ENTITY";
+    public static final String CAP_SCOPE_PERSON = "PERSON";
+    public static final String CAP_SCOPE_BOTH = "BOTH";
+
+    /**
+     * Where the annual cap is measured (BR-ATT-047): {@link #CAP_SCOPE_LE} (phase 1, also when the parameter is not
+     * defined), {@link #CAP_SCOPE_PERSON} or {@link #CAP_SCOPE_BOTH}. An unknown value refuses the check.
+     */
+    public String annualCapScope(UUID legalEntityId, UUID locationId, LocalDate date) {
+        String v = legal.find(AttendanceLegalParameters.OT_ANNUAL_CAP_SCOPE, new Scope(legalEntityId, locationId), date)
+                .map(x -> x.asString().strip().toUpperCase(Locale.ROOT)).orElse(CAP_SCOPE_LE);
+        if (!List.of(CAP_SCOPE_LE, CAP_SCOPE_PERSON, CAP_SCOPE_BOTH).contains(v)) {
+            throw new ApiException(org.springframework.http.HttpStatus.CONFLICT, "legal-parameter-invalid",
+                    AttendanceLegalParameters.OT_ANNUAL_CAP_SCOPE + " must be LEGAL_ENTITY, PERSON or BOTH",
+                    Map.of("parameter", AttendanceLegalParameters.OT_ANNUAL_CAP_SCOPE));
+        }
+        return v;
+    }
+    // end Dev3 ta-p2
+
     /** The night window of the legal pack, or the shift's override when it has one (BR-ATT-032). */
     public static NightWindow night(Limits limits, LocalTime shiftStart, LocalTime shiftEnd) {
         return shiftStart != null && shiftEnd != null ? new NightWindow(shiftStart, shiftEnd) : limits.night();

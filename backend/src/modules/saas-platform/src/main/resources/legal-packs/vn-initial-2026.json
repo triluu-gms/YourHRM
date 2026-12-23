@@ -944,6 +944,17 @@
    "descriptionEn": "[verify-legal] Legal parameter LABOUR.OT.MAX_YEAR_EXTENDED_HOURS"
   },
   {
+   "key": "LABOUR.OT.ANNUAL_CAP_SCOPE",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "TEXT",
+   "unit": null,
+   "overrideRule": "ANY",
+   "overrideScope": "TENANT",
+   "descriptionVi": "[verify-legal] Phạm vi đo giới hạn làm thêm năm: LEGAL_ENTITY | PERSON | BOTH (BR-ATT-047, Q4)",
+   "descriptionEn": "[verify-legal] Scope of the annual overtime cap: LEGAL_ENTITY | PERSON | BOTH (BR-ATT-047, Q4)"
+  },
+  {
    "key": "LABOUR.OT.PROTECTED_RULES",
    "domainCode": "LABOUR",
    "valueType": "TABLE",
@@ -1806,6 +1817,12 @@
    "validFrom": "2026-01-01",
    "value": 300,
    "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.OT.ANNUAL_CAP_SCOPE",
+   "validFrom": "2026-01-01",
+   "value": "LEGAL_ENTITY",
+   "legalRef": "[verify-legal] Q4 / R2-08 pending legal advice; LEGAL_ENTITY keeps the phase-1 behaviour"
   },
   {
    "key": "LABOUR.OT.PROTECTED_RULES",

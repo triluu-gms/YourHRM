@@ -56,6 +56,12 @@ public class AttendanceLegalParameters {
     /** VN-07/08 / BR-ATT-046/049: overtime hours per year in the notified extended regime (BRD default 300). */
     public static final String OT_MAX_YEAR_EXTENDED_HOURS = "LABOUR.OT.MAX_YEAR_EXTENDED_HOURS";
     /**
+     * BR-ATT-047 (Q4 / R2-08, Dev3 ta-p2): where the annual overtime cap is measured, text LEGAL_ENTITY (phase-1, per
+     * legal entity), PERSON (all employments of the person in the tenant) or BOTH. TENANT override allowed; a missing
+     * value means LEGAL_ENTITY.
+     */
+    public static final String OT_ANNUAL_CAP_SCOPE = "LABOUR.OT.ANNUAL_CAP_SCOPE";
+    /**
      * VN-16 / BR-ATT-048: overtime rule per protected-worker type, a JSON object such as
      * {@code {"PREGNANCY":"BLOCK","CHILD_UNDER_12M":"CONSENT","MINOR":"BLOCK","DISABILITY":"CONSENT",
      * "ELDERLY_WORKER":"ALLOW","HAZARDOUS_JOB":"ALLOW"}}; a type it does not name is BLOCK.
