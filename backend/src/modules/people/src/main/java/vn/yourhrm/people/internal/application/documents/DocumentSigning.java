@@ -6,11 +6,10 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * People's port to the platform e-signature service (BR-PPL-058 / 134, IN-25). PPL-INTEGRATE: Dev4 core-p2
- * (BR-CORE-103) — the shape mirrors {@code vn.yourhrm.shared.common.esign.ESignatureProvider} of branch
- * {@code dev4/core-p2-audit-retention} (send / status / fetchSigned / cancel, states SENT / SIGNED / DECLINED /
- * EXPIRED / FAILED, per-signer status); once integrated an adapter delegates to Core's e-signature service. Without a
- * bean People answers 503 {@code esign-unavailable}. Tests register a fake.
+ * People's port to the platform e-signature service (BR-PPL-058 / 134, IN-25). Implemented by
+ * {@code PlatformDocumentSigning} over {@code vn.yourhrm.shared.common.esign.ESignatureProvider}, the port Core's
+ * document e-signature (BR-CORE-103) uses (send / status / fetchSigned / cancel, states SENT / SIGNED / DECLINED /
+ * EXPIRED / FAILED, per-signer status). Without a provider People answers 503 {@code esign-unavailable}.
  */
 public interface DocumentSigning {
 

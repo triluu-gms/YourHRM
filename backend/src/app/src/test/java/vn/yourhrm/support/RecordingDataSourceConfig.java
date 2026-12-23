@@ -121,11 +121,6 @@ public class RecordingDataSourceConfig {
     }
 
     @Bean
-    TestDocumentSigning testDocumentSigning() {
-        return new TestDocumentSigning();
-    }
-
-    @Bean
     TestIncomeSource testIncomeSource() {
         return new TestIncomeSource();
     }

@@ -24,7 +24,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.internal.application.documents.EmployeeDocumentService;
 import vn.yourhrm.support.PeopleFixtures.Employee;
-import vn.yourhrm.support.TestDocumentSigning;
+import vn.yourhrm.support.TestESignatureProvider;
 import vn.yourhrm.support.TestFixtures;
 import vn.yourhrm.support.TestFixtures.TestUser;
 import vn.yourhrm.support.TestLegalParameters;
@@ -39,9 +39,6 @@ class DocumentsP2IT extends ContractTestBase {
 
     static final String API = "/api/v1/people";
     static final String RETENTION = "privacy.retention.labour_records_years";
-
-    @Autowired
-    TestDocumentSigning signing;
 
     @Autowired
     EmployeeDocumentService repository;
@@ -96,16 +93,16 @@ class DocumentsP2IT extends ContractTestBase {
         // one open envelope per contract
         postJson(w.hr(), API + "/contracts/" + c + "/esign", "{\"employerSignerEmail\":\"giam.le@corp.test\"}")
                 .andExpect(status().isConflict());
-        assertThat(signing.sent(env).signers()).extracting(s -> s.email())
+        assertThat(TestESignatureProvider.sent("env-" + env).signers()).extracting(s -> s.email())
                 .containsExactly("an.nguyen@mail.test", "giam.le@corp.test");
 
-        signing.sign(env, "an.nguyen@mail.test");
+        TestESignatureProvider.signBy("env-" + env, "an.nguyen@mail.test");
         postJson(w.hr(), API + "/esign/envelopes/" + env + "/refresh", "{}")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("EMPLOYEE_SIGNED"));
         assertThat(ADMIN.queryForObject("select esign_status from hr.contract where id = ?", String.class, c))
                 .isEqualTo("PARTIALLY_SIGNED");
 
-        signing.sign(env, "giam.le@corp.test");
+        TestESignatureProvider.signBy("env-" + env, "giam.le@corp.test");
         postJson(w.hr(), API + "/esign/envelopes/" + env + "/refresh", "{}")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("COMPLETED"))
                 .andExpect(jsonPath("$.signedDocumentId").exists())
@@ -132,7 +129,7 @@ class DocumentsP2IT extends ContractTestBase {
         UUID env2 = id(postJson(w.hr(), API + "/contracts/" + c2 + "/esign", "{\"employerSignerName\":\"Giám đốc\","
                 + "\"employerSignerEmail\":\"giam.le@corp.test\",\"employeeEmail\":\"binh@mail.test\"}")
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
-        signing.decline(env2, "binh@mail.test");
+        TestESignatureProvider.declineBy("env-" + env2, "binh@mail.test", "Không đồng ý điều khoản");
         postJson(w.hr(), API + "/esign/envelopes/" + env2 + "/refresh", "{}")
                 .andExpect(jsonPath("$.status").value("DECLINED"));
         assertThat(ADMIN.queryForObject("select esign_status from hr.contract where id = ?", String.class, c2))
@@ -180,6 +177,12 @@ class DocumentsP2IT extends ContractTestBase {
         as(w.hr(), () -> repository.computeRetention(LocalDate.now()));
         assertThat(ADMIN.queryForObject("select retention_until from hr.hr_document where id = ?", LocalDate.class, doc))
                 .isEqualTo(LocalDate.of(2024, 12, 31));
+        // Core's copy of the stored files runs from the same anchor (core.api.DocumentRetention, BR-CORE-104)
+        assertThat(ADMIN.queryForList("""
+                select cd.retention_class || ':' || cd.retention_anchor_date from core.document cd
+                  join hr.hr_document d on d.tenant_id = cd.tenant_id and d.document_id = cd.id
+                 where d.person_id = ? order by 1""", String.class, old.personId()))
+                .isNotEmpty().allMatch(v -> v.equals("EMPLOYEE_FILE:2019-12-31"));
 
         // a legal hold keeps everything of the person
         UUID hold = id(postJson(w.hr(), API + "/persons/" + old.personId() + "/legal-holds",
