@@ -125,7 +125,11 @@ export type ProfileTabKey =
   // Dev2 ppl-p2
   | 'emergencyContacts'
   | 'certificates'
-  | 'employeeDocuments';
+  | 'employeeDocuments'
+  // Dev1 ppl-p2
+  | 'timeline'
+  | 'employmentHistory'
+  | 'assignmentLines';
 
 /** `EmployeeDirectoryService.Profile` (GET /people/employees/{employmentId}). */
 export interface EmployeeProfile {

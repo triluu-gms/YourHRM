@@ -169,4 +169,22 @@ public final class PeoplePermissions {
     /** Finance export file of reimbursements routed to accounting (BR-PPL-112). */
     public static final String EXPENSE_EXPORT = "hr.expense.export";
     // end Dev4 ppl-p2
+    // Dev1 ppl-p2 -------------------------------------------------------------------------------------------------
+    /** Who holds which position, vacancy / over-budget against Core's FTE budget (BR-PPL-038). */
+    public static final String POSITION_INCUMBENCY_VIEW = "hr.position_incumbency.view";
+    /** Mass changes (BR-PPL-036): prepare, submit for approval, run, re-run failed rows; reorg mapping fixes (039). */
+    public static final String MASS_CHANGE_MANAGE = "hr.mass_change.manage";
+    /** The employee timeline (BR-PPL-006); salary entries additionally need {@link #COMPENSATION_VIEW}. */
+    public static final String TIMELINE_VIEW = "hr.timeline.view";
+    /** Step-increase schedule and due list (BR-PPL-042). */
+    public static final String GRADE_PROGRESSION_VIEW = "hr.grade_progression.view";
+    /** Step-increase rules and postponements (BR-PPL-042). */
+    public static final String GRADE_PROGRESSION_MANAGE = "hr.grade_progression.manage";
+    /** MSS (BR-PPL-121): my team and its org chart; granted to line managers (role MANAGER). */
+    public static final String MSS_TEAM_VIEW = "hr.mss.team.view";
+    /** MSS (BR-PPL-121): initiate a transfer / promotion for a report (goes through approval). */
+    public static final String MSS_CHANGE_INITIATE = "hr.mss.change.initiate";
+    /** MSS (BR-PPL-122): delegate my approvals while I am away (Core delegation, BR-CORE-055). */
+    public static final String MSS_DELEGATION_MANAGE = "hr.mss.delegation.manage";
+    // end Dev1 ppl-p2
 }

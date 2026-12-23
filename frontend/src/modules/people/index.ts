@@ -23,6 +23,7 @@ import './areas/discipline/i18n';
 import { appraisalRoutes } from './areas/appraisal/routes';
 import { trainingRoutes } from './areas/training/routes';
 import { expenseRoutes } from './areas/expense/routes';
+import { organisationRoutes } from './areas/organisation/routes'; // Dev1 ppl-p2
 import './common/i18n';
 
 /** What the People module plugs into the app: menu + routes under the admin shell. */
@@ -50,6 +51,7 @@ export const peopleRoutes = [
   ...appraisalRoutes,
   ...trainingRoutes,
   ...expenseRoutes,
+  ...organisationRoutes, // Dev1 ppl-p2
 ];
 
 /** Public People pages outside the admin shell (no session): the pre-hire portal (BR-PPL-061). */

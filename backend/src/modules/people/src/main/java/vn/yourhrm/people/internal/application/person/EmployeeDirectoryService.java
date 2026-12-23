@@ -206,6 +206,10 @@ public class EmployeeDirectoryService {
         all.put("emergencyContacts", new String[] {PeoplePermissions.EMPLOYEE_VIEW, p + "/emergency-contacts"});
         all.put("certificates", new String[] {PeoplePermissions.EMPLOYEE_VIEW, p + "/certificates"});
         all.put("employeeDocuments", new String[] {PeoplePermissions.EMPLOYEE_DOCUMENT_VIEW, p + "/documents"});
+        // Dev1 ppl-p2: timeline (BR-PPL-006), employment history and seniority (BR-PPL-005)
+        all.put("timeline", new String[] {PeoplePermissions.TIMELINE_VIEW, e + "/timeline"});
+        all.put("employmentHistory", new String[] {PeoplePermissions.EMPLOYEE_VIEW, p + "/employment-history"});
+        all.put("assignmentLines", new String[] {PeoplePermissions.EMPLOYEE_VIEW, e + "/assignment-lines"});
         Map<String, String> out = new LinkedHashMap<>();
         all.forEach((tab, x) -> {
             if (access.can(x[0], employmentId, asOf)) {

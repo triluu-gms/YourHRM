@@ -92,7 +92,10 @@
       "separation": "Nghỉ việc",
       "emergencyContacts": "Liên hệ khẩn cấp",
       "certificates": "Chứng chỉ",
-      "employeeDocuments": "Tài liệu"
+      "employeeDocuments": "Tài liệu",
+      "timeline": "Dòng thời gian",
+      "employmentHistory": "Lịch sử làm việc",
+      "assignmentLines": "Kiêm nhiệm & biệt phái"
     },
     "anonymised": "Dữ liệu của người này đã được ẩn danh hóa."
   },

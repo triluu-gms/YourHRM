@@ -49,7 +49,11 @@
       "expenseExports": "Xuất chi phí cho kế toán",
       "myAppraisals": "Đánh giá của tôi",
       "myTraining": "Đào tạo của tôi",
-      "myExpenses": "Chi phí & tạm ứng của tôi"
+      "myExpenses": "Chi phí & tạm ứng của tôi",
+      "massChanges": "Thay đổi hàng loạt",
+      "gradeProgression": "Nâng bậc định kỳ",
+      "myTeam": "Nhóm của tôi",
+      "myDelegations": "Ủy quyền phê duyệt"
     }
   }
 }

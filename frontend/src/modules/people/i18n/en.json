@@ -49,7 +49,11 @@
       "expenseExports": "Expense finance export",
       "myAppraisals": "My appraisals",
       "myTraining": "My training",
-      "myExpenses": "My expenses & advances"
+      "myExpenses": "My expenses & advances",
+      "massChanges": "Mass changes",
+      "gradeProgression": "Grade steps",
+      "myTeam": "My team",
+      "myDelegations": "Delegate approvals"
     }
   }
 }

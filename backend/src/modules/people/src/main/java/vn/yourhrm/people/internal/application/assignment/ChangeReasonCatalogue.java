@@ -61,7 +61,7 @@ public class ChangeReasonCatalogue {
                 .orElseThrow(() -> ApiException.unprocessable("invalid-change-reason", "Unknown change reason " + code));
         if (v.phase2()) {
             throw ApiException.unprocessable("invalid-change-reason", "Change reason " + code
-                    + " belongs to a Phase 2 feature (secondment, concurrent position, reorganisation)");
+                    + " is applied by the system only (reorganisation mapping, BR-PPL-039)");
         }
         if (!v.active()) {
             throw ApiException.unprocessable("invalid-change-reason", "Change reason " + code + " is disabled");

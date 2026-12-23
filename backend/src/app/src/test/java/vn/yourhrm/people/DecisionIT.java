@@ -86,7 +86,7 @@ class DecisionIT extends ContractTestBase {
         World w = world("dec-basis");
         String catalogue = mvc.perform(get("/api/v1/people/decision-legal-bases").with(as(w.hr())))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(15)) // 11 P1 types + 4 Dev3 ppl-p2 types
+                .andExpect(jsonPath("$.length()").value(19)) // 11 P1 + 4 Dev3 ppl-p2 + 4 Dev1 ppl-p2 types
                 .andExpect(jsonPath("$[?(@.decisionTypeCode == 'TRANSFER')].builtIn").value(true))
                 .andExpect(jsonPath("$[?(@.decisionTypeCode == 'TRANSFER')].verifyLegal").value(true))
                 .andReturn().getResponse().getContentAsString();

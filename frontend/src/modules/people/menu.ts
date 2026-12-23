@@ -21,6 +21,9 @@ export const peopleMenu: MenuEntry[] = [
       { key: 'people-preboarding', labelKey: 'nav.people.preboarding', path: '/people/preboarding', permissions: [P.PREBOARDING_VIEW] },
       { key: 'people-discipline', labelKey: 'nav.people.discipline', path: '/people/discipline', permissions: [P.DISCIPLINE_VIEW] },
       { key: 'people-rewards', labelKey: 'nav.people.rewards', path: '/people/rewards', permissions: [P.REWARD_VIEW] },
+      // Dev1 ppl-p2
+      { key: 'people-mass-changes', labelKey: 'nav.people.massChanges', path: '/people/mass-changes', permissions: [P.MASS_CHANGE_MANAGE] },
+      { key: 'people-grade-progression', labelKey: 'nav.people.gradeProgression', path: '/people/grade-progression', permissions: [P.GRADE_PROGRESSION_VIEW] },
     ],
   },
   {
@@ -108,6 +111,9 @@ export const peopleMenu: MenuEntry[] = [
       { key: 'people-me-appraisals', labelKey: 'nav.people.myAppraisals', path: '/people/me/appraisals', permissions: [P.ESS_VIEW] },
       { key: 'people-me-training', labelKey: 'nav.people.myTraining', path: '/people/me/training', permissions: [P.ESS_VIEW] },
       { key: 'people-me-expenses', labelKey: 'nav.people.myExpenses', path: '/people/me/expenses', permissions: [P.ESS_VIEW] },
+      // Dev1 ppl-p2
+      { key: 'people-mss-team', labelKey: 'nav.people.myTeam', path: '/people/mss/team', permissions: [P.MSS_TEAM_VIEW] },
+      { key: 'people-mss-delegations', labelKey: 'nav.people.myDelegations', path: '/people/mss/delegations', permissions: [P.MSS_DELEGATION_MANAGE] },
     ],
   },
 ];
