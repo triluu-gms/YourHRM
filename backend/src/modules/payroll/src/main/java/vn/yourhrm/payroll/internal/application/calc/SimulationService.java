@@ -12,6 +12,7 @@ import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.application.calc.CalcInputAssembler.Assembled;
 import vn.yourhrm.payroll.internal.application.calc.CalcInputAssembler.Overrides;
 import vn.yourhrm.payroll.internal.application.calc.CalcInputAssembler.PitOptions;
+import vn.yourhrm.payroll.internal.application.netscope.NetScopeService;
 import vn.yourhrm.payroll.internal.domain.calc.CalcInput;
 import vn.yourhrm.payroll.internal.domain.calc.CalcError;
 import vn.yourhrm.payroll.internal.domain.calc.CalcInput.AttendanceLine;
@@ -145,6 +146,16 @@ public class SimulationService {
      */
     @PayTransactional(readOnly = true)
     public Optional<BigDecimal> grossForNet(UUID employmentId, BigDecimal agreedNet, LocalDate asOf) {
+        return grossForNet(employmentId, agreedNet, null, asOf);
+    }
+
+    /**
+     * As {@link #grossForNet(UUID, BigDecimal, LocalDate)} with People's per-employee net scope (BR-PAY-021):
+     * {@code netGuaranteedScope} empty or null = the scope Payroll resolves (rule or the fixed Phase 1 one).
+     */
+    @PayTransactional(readOnly = true)
+    public Optional<BigDecimal> grossForNet(UUID employmentId, BigDecimal agreedNet, List<String> netGuaranteedScope,
+            LocalDate asOf) {
         if (agreedNet == null || agreedNet.signum() <= 0 || asOf == null) {
             return Optional.empty();
         }
@@ -163,7 +174,9 @@ public class SimulationService {
                 null, List.of());
         try {
             Assembled a = assembler.assemble(fullMonth, period, new Overrides(List.of(net), null, List.of(), true));
-            CalcResult r = PayrollKernel.calculate(a.input());
+            CalcInput.NetScope explicit = NetScopeService.explicit(netGuaranteedScope);
+            CalcResult r = PayrollKernel.calculate(explicit == null ? a.input()
+                    : a.input().withSettings(a.input().settings().withNetScope(explicit)));
             return r.grossedUp() == null ? Optional.empty() : Optional.of(r.grossedUp().base());
         } catch (CalcError | ApiException e) {
             return Optional.empty();

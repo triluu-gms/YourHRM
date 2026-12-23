@@ -162,6 +162,7 @@ public class CalcInputAssembler {
     private final vn.yourhrm.payroll.internal.application.compensation.CompensationCatalogueService scales;
     private final PitStore pit;
     private final vn.yourhrm.payroll.internal.application.loan.RecoverySource recoveries;
+    private final vn.yourhrm.payroll.internal.application.netscope.NetScopeService netScopes;
 
     CalcInputAssembler(ProjectionStore projections, VariableInputStore inputs, ComponentStore components,
             FormulaStore formulas, CompiledFormulaCache compiled, PayrollCatalogService catalogs, LookupStore lookups,
@@ -171,8 +172,10 @@ public class CalcInputAssembler {
             ObjectProvider<Settings> settings,
             vn.yourhrm.payroll.internal.application.compensation.CompensationCatalogueService scales,
             ObjectProvider<LegalEntityProfiles> profiles, PitStore pit,
-            vn.yourhrm.payroll.internal.application.loan.RecoverySource recoveries) {
+            vn.yourhrm.payroll.internal.application.loan.RecoverySource recoveries,
+            vn.yourhrm.payroll.internal.application.netscope.NetScopeService netScopes) {
         this.recoveries = recoveries;
+        this.netScopes = netScopes;
         this.projections = projections;
         this.inputs = inputs;
         this.components = components;
@@ -399,8 +402,11 @@ public class CalcInputAssembler {
 
         Map<String, BigDecimal> ot = otMultipliers(le, end);
         CalcInput.Period p = new CalcInput.Period(start, end, stdDays, stdHours, wd::isWorkingDay, changes);
+        // BR-PAY-021 (Dev1 pay-p2): a configured net scope of NET employees; none = the fixed Phase 1 scope
+        CalcInput.NetScope netScope = salaries.stream().anyMatch(SalaryTerms::net)
+                ? netScopes.resolve(period.payGroupId(), emp, end).orElse(null) : null;
         CalcInput in = new CalcInput(p, employee, salaries, att, vis, defs, legal, lookupSource(),
-                new CalcInput.Settings(ot, deductionOrder(le, end), netPayRounding(le, end)), pitContext,
+                new CalcInput.Settings(ot, deductionOrder(le, end), netPayRounding(le, end), netScope), pitContext,
                 deductions);
         if (!scope.inputsOnly()) {
             List<CalcInput.Interruption> interruptions = interruptions(le, emp, start, end, notes);
