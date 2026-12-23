@@ -155,6 +155,32 @@ class InterviewIT extends IntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(4)));
     }
 
+    /** D-rec-dev3-06: without a day start / end, slots follow the tenant's rec.interview_working_hours. */
+    @Test
+    void freeSlotsFollowTheTenantWorkingHours() throws Exception {
+        SelectionWorld w = new SelectionWorld(ADMIN, FIX, "rec-int4");
+        TestUser a = w.employee("a");
+        SelectionWorld.App app = w.application();
+        LocalDate day = LocalDate.ofInstant(slot(0), java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+        String request = """
+                {"panelUserIds":["%s"],"from":"%s","to":"%s","durationMinutes":60}""".formatted(a.userId(), day, day);
+        // default 08:00-17:30: 08:00 .. 16:30 every 30 minutes
+        List<String> starts = JsonPath.read(body(postJson(w.recruiter, "/applications/" + app.application()
+                + "/interview-slots", request).andExpect(status().isOk())), "$[*].start");
+        assertThat(starts).hasSize(18).first().isEqualTo(local(day, 8, 0));
+        assertThat(starts).last().isEqualTo(local(day, 16, 30));
+
+        ADMIN.update("insert into core.setting_value (tenant_id, setting_key, value) values (?, ?, cast(? as jsonb))",
+                w.tenant, "rec.interview_working_hours", "{\"start\":\"13:00\",\"end\":\"15:00\"}");
+        starts = JsonPath.read(body(postJson(w.recruiter, "/applications/" + app.application() + "/interview-slots",
+                request).andExpect(status().isOk())), "$[*].start");
+        assertThat(starts).containsExactly(local(day, 13, 0), local(day, 13, 30), local(day, 14, 0));
+    }
+
+    static String local(LocalDate day, int h, int m) {
+        return day.atTime(h, m).atZone(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toInstant().toString();
+    }
+
     @Test
     void proposedSlotsFreeBusyAndDataScope() throws Exception {
         SelectionWorld w = new SelectionWorld(ADMIN, FIX, "rec-int3");

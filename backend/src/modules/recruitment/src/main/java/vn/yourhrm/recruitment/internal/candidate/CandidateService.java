@@ -530,7 +530,9 @@ public class CandidateService {
     }
 
     CandidateView view(Row r) {
-        boolean comp = authz.hasPermission(RecruitmentPermissions.COMPENSATION_VIEW);
+        // no user: a job or the candidate portal sending an automatic message (no compensation shown)
+        boolean comp = TenantContext.current().userAccountId() != null
+                && authz.hasPermission(RecruitmentPermissions.COMPENSATION_VIEW);
         return new CandidateView(r.id, r.familyName, r.middleName, r.givenName, r.fullName, r.birthDate, r.genderCode,
                 r.nationalityCode, r.emailEnc == null ? null : "•••@•••", maskPhone(r.phoneLast4),
                 r.addressEnc != null, r.idDocType, r.idDocLast4 == null ? null : "••••" + r.idDocLast4, r.profile,

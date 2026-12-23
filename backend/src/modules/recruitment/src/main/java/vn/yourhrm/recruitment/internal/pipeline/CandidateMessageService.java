@@ -33,7 +33,12 @@ public class CandidateMessageService {
 
     public static final Set<String> PURPOSES = Set.of("ACKNOWLEDGEMENT", "INVITATION", "REJECTION", "OFFER", "GENERAL");
     public static final Set<String> CHANNELS = Set.of("EMAIL", "SMS", "ZALO_OA");
-    static final Set<String> PLACEHOLDERS = Set.of("candidateName", "openingTitle", "stageName");
+    /**
+     * {@code dueAt} (assessment deadline reminder, local time) and {@code portalLink} (candidate portal magic link of
+     * the interview slot choice / offer answer, D-rec-dev3-02/08) are filled by automatic messages only.
+     */
+    static final Set<String> PLACEHOLDERS = Set.of("candidateName", "openingTitle", "stageName", "dueAt",
+            "portalLink");
     static final Pattern PLACEHOLDER = Pattern.compile("\\{\\{\\s*(\\w+)\\s*}}");
 
     public record Template(UUID id, String code, String purpose, String channel, String subjectVi, String bodyVi,
@@ -208,6 +213,13 @@ public class CandidateMessageService {
         refs.forEach((k, v) -> values.put(k, v == null ? "" : v.toString()));
         values.put("candidateName", c.fullName());
         return Optional.of(deliver(t.get(), candidateId, null, "vi-VN", values, false));
+    }
+
+    /** True when the tenant has an active template for the automatic message {@code eventCode}. */
+    @RecTransactional(readOnly = true)
+    public boolean hasActiveTemplate(String eventCode) {
+        String code = templateCode(eventCode);
+        return templates().stream().anyMatch(x -> x.code().equals(code) && x.active());
     }
 
     /** {@code rec.InterviewScheduled} → {@code INTERVIEW_SCHEDULED}. */

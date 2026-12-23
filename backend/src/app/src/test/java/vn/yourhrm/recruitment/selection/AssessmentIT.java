@@ -89,4 +89,56 @@ class AssessmentIT extends IntegrationTest {
         mvc.perform(get(path).with(as(scoped))).andExpect(status().isNotFound());
         mvc.perform(get(BASE + "/assessments/" + id).with(as(scoped))).andExpect(status().isNotFound());
     }
+
+    @Autowired
+    vn.yourhrm.recruitment.internal.offer.SelectionJobRunner runner;
+
+    UUID assign(SelectionWorld w, SelectionWorld.App app, Instant due) throws Exception {
+        String created = mvc.perform(post(BASE + "/applications/" + app.application() + "/assessments")
+                .with(as(w.recruiter)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"assessmentName\":\"Bài test\",\"dueAt\":\"%s\"}".formatted(due)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return UUID.fromString(JsonPath.read(created, "$.id"));
+    }
+
+    int reminders(SelectionWorld w) {
+        return ADMIN.queryForObject("""
+                select count(*) from rec.candidate_message where tenant_id = ? and template_code = 'ASSESSMENT_REMINDER'""",
+                Integer.class, w.tenant);
+    }
+
+    /** D-rec-dev3-08: one reminder per assessment, N hours before the deadline (rec.assessment_reminder_hours). */
+    @Test
+    void remindsTheCandidateOnceBeforeTheDeadline() throws Exception {
+        SelectionWorld w = new SelectionWorld(ADMIN, FIX, "rec-as2");
+        ADMIN.update("""
+                insert into rec.candidate_message_template (tenant_id, code, purpose, channel, subject_vi, body_vi)
+                values (?, 'ASSESSMENT_REMINDER', 'GENERAL', 'EMAIL', 'Nhắc làm bài',
+                        'Chào {{candidateName}}, hạn làm bài là {{dueAt}}.')""", w.tenant);
+        SelectionWorld.App app = w.application();
+        Instant now = Instant.now();
+        UUID later = assign(w, app, now.plus(30, ChronoUnit.HOURS));
+        UUID soon = assign(w, app, now.plus(10, ChronoUnit.HOURS));
+        TenantContext ctx = new TenantContext(w.tenant, null, "rec-job-it", null, null);
+
+        // default 24 h: only the one due in 10 h is reminded, once
+        assertThat(TenantContext.callWith(ctx, () -> service.remind(now))).isEqualTo(1);
+        assertThat(TenantContext.callWith(ctx, () -> service.remind(now.plusSeconds(60)))).isZero();
+        assertThat(reminders(w)).isEqualTo(1);
+        mvc.perform(get(BASE + "/assessments/" + soon).with(as(w.recruiter)))
+                .andExpect(jsonPath("$.reminderSentAt").isNotEmpty());
+        mvc.perform(get(BASE + "/assessments/" + later).with(as(w.recruiter)))
+                .andExpect(jsonPath("$.reminderSentAt").doesNotExist());
+
+        // the frequent job of every tenant reminds the other one when it is 24 h away
+        assertThat(runner.runFrequent(now.plus(7, ChronoUnit.HOURS))).isPositive();
+        assertThat(reminders(w)).isEqualTo(2);
+
+        // a tenant setting of 0 turns the reminder off; a deadline already passed is never reminded
+        ADMIN.update("insert into core.setting_value (tenant_id, setting_key, value) values (?, ?, cast(? as jsonb))",
+                w.tenant, "rec.assessment_reminder_hours", "0");
+        assign(w, app, now.plus(2, ChronoUnit.HOURS));
+        assertThat(TenantContext.callWith(ctx, () -> service.remind(now))).isZero();
+        assertThat(reminders(w)).isEqualTo(2);
+    }
 }

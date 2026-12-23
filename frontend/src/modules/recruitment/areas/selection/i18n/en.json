@@ -54,6 +54,7 @@
     "outOfBand": "Out of band",
     "justification": "Out-of-band justification",
     "expiresOn": "Answer by",
+    "response": "Candidate answered",
     "simulation": "Simulation (parameter pack)",
     "grossEstimate": "Gross estimate",
     "netEstimate": "Net estimate",
@@ -138,12 +139,19 @@
     "amountsHidden": "You are not permitted to see the offer amounts",
     "simulationStub": "Payroll simulation is not connected yet: estimates are placeholders, the parameter stamp is real"
   },
+  "responseChannel": {
+    "PORTAL": "through the candidate portal",
+    "RECRUITER": "recorded by a recruiter"
+  },
   "reports": {
     "title": "Interview & offer reports",
     "offers": "R-07 Offer analytics",
     "interviewers": "R-08 Interviewer activity",
     "sent": "Offers sent",
-    "acceptanceRate": "Acceptance rate",
+    "acceptanceRate": "Acceptance rate (per application)",
+    "applicationsAccepted": "{accepted}/{decided} applications",
+    "renegedRate": "Reneged rate",
+    "outcomesByApplication": "Outcome per application",
     "outOfBand": "Out of band",
     "netShare": "NET share",
     "byStatus": "By status",
