@@ -55,6 +55,7 @@
     "justification": "Lý do ngoài khung",
     "expiresOn": "Hạn trả lời",
     "response": "Ứng viên trả lời lúc",
+    "renegedAt": "Bội ước lúc",
     "simulation": "Mô phỏng (gói tham số)",
     "grossEstimate": "Ước tính GROSS",
     "netEstimate": "Ước tính NET",

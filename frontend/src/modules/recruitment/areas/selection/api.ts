@@ -240,6 +240,8 @@ export interface OfferView {
   /** D-rec-dev3-02: PORTAL (the candidate answered through the portal) or RECRUITER (recorded on their behalf). */
   responseChannel?: 'PORTAL' | 'RECRUITER' | null;
   responsePortalLinkId?: UUID | null;
+  /** D-rec-r2-dev3-01: when the accepted offer was reneged; null before, and for offers reneged before round 3. */
+  renegedAt?: ISOInstant | null;
 }
 
 // ------------------------------------------------------------------------------------------------ reports

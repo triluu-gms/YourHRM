@@ -164,6 +164,23 @@ describe('selection area', () => {
     expect(screen.getByText(/ứng viên trả lời qua cổng ứng viên/)).toBeInTheDocument();
   });
 
+  it('shows when an accepted offer was reneged (D-rec-r2-dev3-01)', async () => {
+    meWithRec(P.OFFER_VIEW);
+    server.use(
+      http.get(`${API}/recruitment/offers/${O1}`, () =>
+        HttpResponse.json({
+          ...offer,
+          status: 'RENEGED',
+          respondedAt: '2026-10-01T03:00:00Z',
+          responseChannel: 'PORTAL',
+          renegedAt: '2026-12-20T03:00:00Z',
+        }),
+      ),
+    );
+    renderPage(<OfferDetailPage offerId={O1} />);
+    expect(await screen.findByText('Bội ước lúc')).toBeInTheDocument();
+  });
+
   it('shows the offer analytics and interviewer activity', async () => {
     meWithRec(P.SELECTION_REPORT_VIEW);
     const analytics: OfferAnalytics = {

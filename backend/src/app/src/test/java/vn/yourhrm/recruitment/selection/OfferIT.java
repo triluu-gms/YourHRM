@@ -272,9 +272,19 @@ class OfferIT extends IntegrationTest {
 
         // renege releases the vacancy
         call(r, "POST", "/offers/" + v2 + "/renege", "{\"reasonCode\":\"counter_offer\"}").andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("RENEGED"));
+                .andExpect(jsonPath("$.status").value("RENEGED")).andExpect(jsonPath("$.renegedAt").isNotEmpty());
         assertThat(ADMIN.queryForObject("select reserved_count from rec.requisition where id = ?", Integer.class,
                 app.requisition())).isZero();
+        // D-rec-r2-dev3-01: the reneging time is stored (the frozen offer allows it), the answer time is kept
+        assertThat(ADMIN.queryForObject("""
+                select reneged_at is not null and responded_at is not null and reneged_at >= responded_at
+                  from rec.offer where id = ?""", Boolean.class, v2)).isTrue();
+        // the terms stay frozen, and reneged_at needs the RENEGED status
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> ADMIN.update(
+                "update rec.offer set base_salary_amount = 1 where id = ?", v2)).hasMessageContaining("frozen");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> ADMIN.update(
+                "update rec.offer set reneged_at = now() where id = ?", offer))
+                .hasMessageContaining("offer_reneged_at_ck");
         call(r, "GET", "/applications/" + app.application() + "/offers", null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2));
     }

@@ -89,7 +89,7 @@ public class OfferService {
             Instant simulatedAt, boolean workPermitRequired, boolean minorAtStart, LocalDate expiresOn,
             UUID workflowInstanceId, UUID approvedBy, Instant approvedAt, UUID offerLetterDocumentId, Instant sentAt,
             Instant respondedAt, String declineReasonCode, String responseComment, List<Finding> findings,
-            String responseChannel, UUID responsePortalLinkId) {
+            String responseChannel, UUID responsePortalLinkId, Instant renegedAt) {
     }
 
     record Row(UUID id, UUID applicationId, int offerVersion, UUID previousOfferId, String status, UUID legalEntityId,
@@ -103,7 +103,7 @@ public class OfferService {
             boolean minor, LocalDate expiresOn, UUID workflowInstanceId, UUID approvedBy, Instant approvedAt,
             UUID letterDocumentId, Instant sentAt, Instant respondedAt, String declineReasonCode,
             String responseComment, UUID createdBy, int version, String responseChannel, String responseClientIp,
-            UUID responsePortalLinkId) {
+            UUID responsePortalLinkId, Instant renegedAt) {
 
         OfferChecks.Terms terms() {
             return new OfferChecks.Terms(startDate, employmentType, contractTermMonths, probationDays, probationPct,
@@ -513,7 +513,10 @@ public class OfferService {
         return view(row(offerId), List.of());
     }
 
-    /** An accepted offer the candidate goes back on (or the employer cancels): releases the vacancy. */
+    /**
+     * An accepted offer the candidate goes back on (or the employer cancels): releases the vacancy. The reneging time
+     * is stored in {@code reneged_at}; R-07 counts the outcome on that date (D-rec-r2-dev3-01).
+     */
     @RecTransactional
     public OfferView renege(UUID offerId, String reasonCode) {
         Row r = manageableOffer(offerId);
@@ -523,10 +526,10 @@ public class OfferService {
             throw ApiException.unprocessable("reason-required", "A reneged offer needs a reason code");
         }
         db.jdbc().sql("""
-                        update rec.offer set status = 'RENEGED', decline_reason_code = :r, updated_by = :u,
-                               version = version + 1 where tenant_id = :t and id = :id""")
-                .param("r", reason).param("u", SelectionContexts.currentUser()).param("t", t()).param("id", offerId)
-                .update();
+                        update rec.offer set status = 'RENEGED', decline_reason_code = :r, reneged_at = :at,
+                               updated_by = :u, version = version + 1 where tenant_id = :t and id = :id""")
+                .param("r", reason).param("at", java.sql.Timestamp.from(clock.now()))
+                .param("u", SelectionContexts.currentUser()).param("t", t()).param("id", offerId).update();
         integration.releaseVacancy(contexts.find(r.applicationId()).orElseThrow().requisitionId());
         return view(row(offerId), List.of());
     }
@@ -774,7 +777,8 @@ public class OfferService {
                 r.workflowInstanceId(), r.approvedBy(), r.approvedAt(), r.letterDocumentId(), r.sentAt(),
                 r.respondedAt(), r.declineReasonCode(), visible ? r.responseComment() : null,
                 visible ? findings : findings.stream().map(f -> new Finding(f.code(), f.severity(), f.code(),
-                        Map.of())).toList(), r.responseChannel(), r.responsePortalLinkId());
+                        Map.of())).toList(), r.responseChannel(), r.responsePortalLinkId(),
+                r.renegedAt());
     }
 
     private List<Allowance> allowances(String raw) {
@@ -809,7 +813,7 @@ public class OfferService {
                                simulated_at, is_work_permit_required, is_minor_at_start, expires_on,
                                workflow_instance_id, approved_by, approved_at, offer_letter_document_id, sent_at,
                                responded_at, decline_reason_code, response_comment, created_by, version,
-                               response_channel, response_client_ip, response_portal_link_id
+                               response_channel, response_client_ip, response_portal_link_id, reneged_at
                           from rec.offer where tenant_id = :t and id = :id""")
                 .param("t", t()).param("id", id).query(OfferService::map).optional();
     }
@@ -829,7 +833,7 @@ public class OfferService {
                 rs.getObject(43, UUID.class), rs.getObject(44, UUID.class), instant(rs.getTimestamp(45)),
                 rs.getObject(46, UUID.class), instant(rs.getTimestamp(47)), instant(rs.getTimestamp(48)),
                 rs.getString(49), rs.getString(50), rs.getObject(51, UUID.class), rs.getInt(52), rs.getString(53),
-                rs.getString(54), rs.getObject(55, UUID.class));
+                rs.getString(54), rs.getObject(55, UUID.class), instant(rs.getTimestamp(56)));
     }
 
     private static Instant instant(java.sql.Timestamp ts) {
