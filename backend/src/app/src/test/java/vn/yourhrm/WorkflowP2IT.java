@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.sql.Date;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -26,6 +27,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 import vn.yourhrm.core.api.CompanyGroupProvisioning;
+import vn.yourhrm.core.internal.application.DelegationService;
 import vn.yourhrm.core.internal.application.WorkflowReresolutionService;
 import vn.yourhrm.core.internal.application.WorkflowSlaService;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
@@ -61,6 +63,9 @@ class WorkflowP2IT extends IntegrationTest {
 
     @Autowired
     WorkflowReresolutionService reresolution;
+
+    @Autowired
+    DelegationService delegations;
 
     @BeforeAll
     static void processTypes() {
@@ -304,6 +309,29 @@ class WorkflowP2IT extends IntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REVOKED"));
         assertThat(pendingAssignees(third.instanceId())).containsExactly(w.manager().userId().toString());
         assertThat(trail(third.instanceId())).contains("DELEGATE");
+        // CORE-P2-10: the delegator is told the tasks are back
+        assertThat(returnedNotifications(w, UUID.fromString(delegationId))).isOne();
+
+        // the end of the period gives them back too, with the same notice
+        String second = postJson(w.manager(), "/api/v1/core/workflow/delegations", """
+                {"delegateUserId":"%s","includePending":true,"validFrom":"%s","validTo":"%s"}"""
+                .formatted(w.hr().userId(), today(), today().plusDays(3)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        UUID secondId = UUID.fromString(JsonPath.read(second, "$.id"));
+        assertThat(pendingAssignees(third.instanceId())).containsExactly(w.hr().userId().toString());
+        ADMIN.update("update core.approval_delegation set valid_from = ?, valid_to = ? where id = ?",
+                Date.valueOf(today().minusDays(2)), Date.valueOf(today()), secondId);
+        TenantContext.runWith(new TenantContext(w.tenant(), null, null, "t", null),
+                () -> delegations.housekeeping());
+        assertThat(pendingAssignees(third.instanceId())).containsExactly(w.manager().userId().toString());
+        assertThat(returnedNotifications(w, secondId)).isOne();
+    }
+
+    private static int returnedNotifications(World w, UUID delegationId) {
+        return ADMIN.queryForObject("""
+                select count(*) from core.notification where tenant_id = ? and recipient_user_id = ?
+                   and event_code = 'core.DelegationTasksReturned' and source_ref_id = ?""", Integer.class,
+                w.tenant(), w.manager().userId(), delegationId);
     }
 
     @Test

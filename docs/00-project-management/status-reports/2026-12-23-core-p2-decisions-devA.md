@@ -19,13 +19,17 @@ Phạm vi Dev A: Q1 (CORE-P2-03), Q2 (CORE-P2-04), Q6 (CORE-P2-08), Q8 (CORE-P2-
 - Khi kích hoạt gói hồi tố: sự kiện mới `core.ReorgRetroActivated` (`core.api.ReorgRetroActivated`, ghi outbox) với `legalEntityIds`, `affectedOrgUnitIds`, `affectedFrom` (= ngày hiệu lực), `affectedThrough` (= hôm qua). Thông báo `core.ReorgRetroActivated` gửi thêm cho người có `pay.run.update` và `att.period.close` trên từng pháp nhân bị ảnh hưởng (ngoài người tạo gói và HR admin), nội dung có khoảng kỳ cần tính lại.
 - Test: `ReorgPackageIT.aRetroPackageCrossingALockedPayrollPeriodIsRefusedAndTheAffectedPeriodsArePublished` (kỳ lương APPROVED thật qua `RunFixtures`, nay public).
 
+### Q8 / CORE-P2-10: thông báo khi task trả về người ủy quyền
+- Trước đây chỉ có thông báo "việc cần phê duyệt" theo từng task (sự kiện `StepAssigned`), và thông báo này có thể bị khử trùng lặp 24 h với lần giao ban đầu, nên người ủy quyền có thể không nhận được gì.
+- Thêm thông báo tổng hợp `core.DelegationTasksReturned` (nhóm WORKFLOW, VI/EN, IN_APP + EMAIL): "Ủy quyền phê duyệt cho {người được ủy quyền} đã kết thúc: N việc đang chờ được trả lại cho bạn", link tới hộp việc. Gửi một lần cho mỗi ủy quyền (dedupe `delegation-returned:<id>`), chỉ khi có ít nhất một task được trả lại, cho cả thu hồi (`revoke`) và hết hạn (`housekeeping`).
+- Test: `WorkflowP2IT.aSelfDelegationMovesPendingAndNewTasksAndRevokingGivesThemBack` mở rộng: thu hồi và hết hạn đều trả task và tạo đúng một thông báo.
+
 ## Test đã chạy và kết quả
-- `ReorgPackageIT` 7/7, `TenantLifecycleIT` 11/11.
+- `ReorgPackageIT` 7/7, `TenantLifecycleIT` 11/11, `WorkflowP2IT` 6/6.
 
 ## Cần PM/BA chốt
 - (chưa có)
 
 ## Việc tiếp theo
 - Q6 / CORE-P2-08: đề xuất định biên từ `rec.StaffingPlanApproved`.
-- Q8 / CORE-P2-10: thông báo khi task trả về người ủy quyền.
 - Q14 / CORE-P2-16: SoD SAME_ACTOR trong engine workflow.
