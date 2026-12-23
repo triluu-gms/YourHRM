@@ -177,5 +177,20 @@
     "bucket": "Age",
     "asOf": "Date",
     "noPlan": "No approved plan covers this date"
+  },
+  "team": {
+    "title": "Hiring team",
+    "user": "User account id",
+    "role": "Role",
+    "add": "Add member",
+    "remove": "Remove member",
+    "userRequired": "Enter the user",
+    "roleRequired": "Pick a role"
+  },
+  "teamRole": {
+    "HIRING_MANAGER": "Hiring manager",
+    "RECRUITER": "Recruiter",
+    "INTERVIEWER": "Interviewer",
+    "COORDINATOR": "Coordinator"
   }
 }

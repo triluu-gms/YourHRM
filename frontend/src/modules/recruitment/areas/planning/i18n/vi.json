@@ -177,5 +177,20 @@
     "bucket": "Nhóm tuổi",
     "asOf": "Ngày",
     "noPlan": "Không có kế hoạch đã duyệt cho ngày này"
+  },
+  "team": {
+    "title": "Đội tuyển dụng",
+    "user": "Mã tài khoản người dùng",
+    "role": "Vai trò",
+    "add": "Thêm thành viên",
+    "remove": "Xóa thành viên",
+    "userRequired": "Nhập tài khoản",
+    "roleRequired": "Chọn vai trò"
+  },
+  "teamRole": {
+    "HIRING_MANAGER": "Quản lý tuyển dụng",
+    "RECRUITER": "Chuyên viên tuyển dụng",
+    "INTERVIEWER": "Người phỏng vấn",
+    "COORDINATOR": "Điều phối"
   }
 }

@@ -9,7 +9,7 @@ import { ConfirmButton, DataTable, DescriptionList, FormDrawer, MoneyInput, Page
 import { formatDateTime, formatMoney } from '@/shared/format';
 import { RecruitmentPermissions as P } from '../../permissions';
 import { BOARD_CHANNELS, CHANNELS, MANUAL_CHANNELS, type Finding, type Opening, type Posting } from './api';
-import { RecStatus, useOrgUnitName } from './components';
+import { HiringTeamTags, RecStatus, useOrgUnitName } from './components';
 import { useAddPosting, useImportApplications, useOpening, useOpeningAction, usePublishPosting, useUnpublishPosting } from './queries';
 import { PLANNING_NS } from './i18n';
 
@@ -74,6 +74,7 @@ export function OpeningDetailPage({ openingId }: { openingId: UUID }) {
           { label: t('opening.visibility'), value: t(`visibility.${o.visibility}`) },
           { label: t('opening.salaryDisplay'), value: t(`salaryDisplay.${o.salaryDisplay}`) },
           { label: t('opening.titleEn'), value: o.titleEn, hideEmpty: true },
+          { label: t('team.title'), value: o.hiringTeam?.length ? <HiringTeamTags team={o.hiringTeam} /> : null, span: 3, hideEmpty: true },
           { label: t('opening.jdVi'), value: o.jdVi, span: 3, hideEmpty: true },
           { label: t('opening.requirements'), value: o.requirements, span: 3, hideEmpty: true },
         ]}

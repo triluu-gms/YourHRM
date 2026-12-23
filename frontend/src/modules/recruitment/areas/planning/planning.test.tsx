@@ -255,6 +255,61 @@ describe('RequisitionDetailPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(held).toBe(true));
   });
+
+  it('shows the hiring team and picks team roles from the fixed catalogue (D-rec-int-07)', async () => {
+    const HM = '018f0000-0000-7000-8000-0000000000c1';
+    const OLD = '018f0000-0000-7000-8000-0000000000c2';
+    let body: Record<string, unknown> | undefined;
+    server.use(
+      ...lookups,
+      http.get(`${API}/core/me`, () => HttpResponse.json(meWithRec(...ALL))),
+      http.get(`${API}/recruitment/requisitions/${REQ}`, () =>
+        HttpResponse.json({
+          ...requisition,
+          status: 'APPROVED',
+          hiringTeam: [
+            { userAccountId: HM, role: 'HIRING_MANAGER' },
+            { userAccountId: OLD, role: 'Trưởng phòng' },
+          ],
+        }),
+      ),
+      http.get(`${API}/recruitment/requisitions/${REQ}/plan-check`, () => HttpResponse.json({ classification: 'OVER_PLAN' })),
+      http.get(`${API}/recruitment/openings`, () => HttpResponse.json([])),
+      http.post(`${API}/recruitment/openings`, async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ ...opening, id: 'new' }, { status: 201 });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<RequisitionDetailPage requisitionId={REQ} />);
+    expect(await screen.findByText(/Hiring manager · 018f0000/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /New job opening/ }));
+    const drawer = await screen.findByRole('dialog');
+    // only the catalogue member carries over; the legacy free-text role is dropped for a re-pick
+    expect(within(drawer).getAllByRole('combobox', { name: 'Role' })).toHaveLength(1);
+    await user.click(within(drawer).getByRole('button', { name: 'Add member' }));
+    const users = within(drawer).getAllByLabelText('User account id');
+    await user.type(users[1] as HTMLElement, OLD);
+    await user.click(within(drawer).getAllByRole('combobox', { name: 'Role' })[1] as HTMLElement);
+    for (const label of ['Hiring manager', 'Interviewer', 'Coordinator']) {
+      expect(document.querySelector(`.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option[title="${label}"]`)).not.toBeNull();
+    }
+    const option = await waitFor(() => {
+      const el = document.querySelector('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option[title="Coordinator"]');
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+    await user.click(option);
+    await user.type(within(drawer).getByLabelText('Title (VI)'), 'Kế toán');
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(body).toBeDefined());
+    expect(body?.hiringTeam).toEqual([
+      { userAccountId: HM, role: 'HIRING_MANAGER' },
+      { userAccountId: OLD, role: 'COORDINATOR' },
+    ]);
+  });
 });
 
 describe('OpeningDetailPage', () => {

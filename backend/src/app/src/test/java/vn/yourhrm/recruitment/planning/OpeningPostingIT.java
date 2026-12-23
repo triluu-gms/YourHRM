@@ -196,4 +196,40 @@ class OpeningPostingIT extends IntegrationTest {
         // out of scope: the other unit's manager does not see the opening
         mvc.perform(get(BASE + "/openings/" + o).with(as(w.manager()))).andExpect(status().is4xxClientError());
     }
+
+    @Test
+    void hiringTeamRolesComeFromTheFixedCatalogue() throws Exception {
+        // D-rec-int-07: HIRING_MANAGER, RECRUITER, INTERVIEWER, COORDINATOR; anything else is 422 invalid-team-role
+        PlanningWorld w = PlanningWorld.create(ADMIN, FIX, "rec-team-roles");
+        String reqBody = """
+                {"legalEntityId":"%s","orgUnitId":"%s","positionId":"%s","gradeId":"%s","vacancies":2,
+                 "reason":"NEW","targetStartDate":"2027-03-01","hiringTeam":[{"userAccountId":"%s","role":"%s"}]}""";
+        send(w.planner(), "POST", "/requisitions", reqBody.formatted(w.le(), w.unit().id(), UUID.randomUUID(),
+                w.grade(), w.manager().userId(), "Trưởng phòng")).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("invalid-team-role"));
+        send(w.planner(), "POST", "/requisitions", reqBody.formatted(w.le(), w.unit().id(), UUID.randomUUID(),
+                w.grade(), w.manager().userId(), "")).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("invalid-team-role"));
+        // the code is normalised (trim, upper case) and stored in the DDL form
+        UUID req = id(send(w.planner(), "POST", "/requisitions", reqBody.formatted(w.le(), w.unit().id(),
+                UUID.randomUUID(), w.grade(), w.planner().userId(), "recruiter ")).andExpect(status().isCreated()));
+        assertThat(ADMIN.queryForObject("select hiring_team ->> 0 from rec.requisition where id = ?", String.class,
+                req)).contains("\"role\": \"RECRUITER\"");
+
+        UUID approved = requisition(w, 2, true);
+        send(w.planner(), "POST", "/openings", """
+                {"requisitionId":"%s","titleVi":"X","hiringTeam":[{"userAccountId":"%s","role":"OWNER"}]}"""
+                .formatted(approved, w.planner().userId())).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("invalid-team-role"));
+        UUID o = opening(w, approved, ",\"hiringTeam\":[{\"userAccountId\":\"%s\",\"role\":\"RECRUITER\"},"
+                .formatted(w.planner().userId()) + "{\"userAccountId\":\"%s\",\"role\":\"COORDINATOR\"}]"
+                .formatted(w.manager().userId()));
+        send(w.planner(), "PUT", "/openings/" + o, """
+                {"hiringTeam":[{"userAccountId":"%s","role":"INTERVIEWER"},{"userAccountId":"%s","role":"LEAD"}]}"""
+                .formatted(w.planner().userId(), w.manager().userId())).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("invalid-team-role"));
+        mvc.perform(get(BASE + "/openings/" + o).with(as(w.planner())))
+                .andExpect(jsonPath("$.hiringTeam[0].role").value("RECRUITER"))
+                .andExpect(jsonPath("$.hiringTeam[1].role").value("COORDINATOR"));
+    }
 }
