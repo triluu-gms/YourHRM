@@ -19,6 +19,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.application.PayMasking;
+import vn.yourhrm.payroll.internal.application.runscope.RunScopePolicy;
 import vn.yourhrm.payroll.internal.infra.run.ResultArchiveStore;
 import vn.yourhrm.payroll.api.PayrollRuns;
 import vn.yourhrm.payroll.internal.domain.calc.KernelCodes;
@@ -142,12 +143,15 @@ public class RunService implements PayrollRuns {
     private final ComponentStore componentStore;
 
     private final vn.yourhrm.payroll.internal.infra.retro.RetroStore retro;
+    // Dev2 pay-p2: run scope / simulation (BR-PAY-073)
+    private final RunScopePolicy scopes;
 
     RunService(RunStore store, PayGroupStore groups, RunSupport support, RunSettings settings, RunHolds holds,
             AuthorizationService authz, RunAccess access, PayMasking masking, ResultArchiveStore archive,
             ProjectionStore projections, ComponentStore componentStore,
-            vn.yourhrm.payroll.internal.infra.retro.RetroStore retro,
+            vn.yourhrm.payroll.internal.infra.retro.RetroStore retro, RunScopePolicy scopes,
             @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager) {
+        this.scopes = scopes;
         this.masking = masking;
         this.archive = archive;
         this.retro = retro;
@@ -171,6 +175,15 @@ public class RunService implements PayrollRuns {
 
     @PayTransactional
     public RunView create(CreateRequest req) {
+        return create(req, false);
+    }
+
+    /**
+     * Creates a run; {@code simulation} (Dev2 pay-p2, BR-PAY-073, called by {@code RunScopeService} which then records
+     * the scope): the run does not count as the live run of the period and is numbered {@code ...-SIM<n>}.
+     */
+    @PayTransactional
+    public RunView create(CreateRequest req, boolean simulation) {
         if (req == null || req.payGroupId() == null || req.payPeriodId() == null || req.runType() == null) {
             throw ApiException.unprocessable("run-fields-required", "The pay group, pay period and run type are"
                     + " required");
@@ -190,8 +203,8 @@ public class RunService implements PayrollRuns {
         PeriodRow period = groups.period(req.payGroupId(), req.payPeriodId())
                 .orElseThrow(() -> ApiException.notFound("pay period", req.payPeriodId()));
         UUID le = group.spec().legalEntityId();
-        if ((RunTypes.REGULAR.equals(type) || RunTypes.COMPARISON.equals(type))
-                && !store.liveRuns(period.id(), type).isEmpty()) {
+        if (!simulation && (RunTypes.REGULAR.equals(type) || RunTypes.COMPARISON.equals(type))
+                && !scopes.live(store.liveRuns(period.id(), type)).isEmpty()) {
             throw ApiException.conflict("run-exists", "The period already has a " + type + " run; correct it with a"
                     + " recalculation, an unlock or a CORRECTION run");
         }
@@ -210,14 +223,16 @@ public class RunService implements PayrollRuns {
         LocalDate taxMonth = ("ACCRUAL_MONTH".equals(mode) || period.payDate() == null ? period.periodMonth()
                 : period.payDate()).withDayOfMonth(1);
         Chosen chosen = chosen(type, le, req.population(), req.components());
-        String runNo = "%s-%s-%s-%d".formatted(group.spec().code(),
-                period.periodMonth().toString().substring(0, 7).replace("-", ""), type,
+        String runNo = "%s-%s-%s-%s%d".formatted(group.spec().code(),
+                period.periodMonth().toString().substring(0, 7).replace("-", ""), type, simulation ? "SIM" : "",
                 store.countRuns(period.id(), type) + 1);
         UUID id = store.insert(new RunStore.NewRun(runNo, group.id(), period.id(), le, period.periodMonth(), type,
                 subtype, mode, taxMonth, period.payDate(), req.finalSettlementId(), chosen.filter().toMap(),
                 chosen.components()));
         RunRow run = store.run(id, false).orElseThrow();
-        support.published(run, RunLifecycle.DRAFT, null, null);
+        if (!simulation) {
+            support.published(run, RunLifecycle.DRAFT, null, null);
+        }
         return view(run);
     }
 
@@ -420,7 +435,8 @@ public class RunService implements PayrollRuns {
             add(runFindings, RunChecks.run("CALCULATION_FAILED", "The last calculation failed: " + run.calcError(),
                     levels));
         }
-        if (RunTypes.requiresAttendance(run.runType()) && !"FINAL".equals(run.calcMode())) {
+        boolean simulation = scopes.simulation(run.id());
+        if (RunTypes.requiresAttendance(run.runType()) && !"FINAL".equals(run.calcMode()) && !simulation) {
             add(runFindings, RunChecks.run(RunChecks.ATTENDANCE_NOT_CLOSED, "The attendance of the period is not"
                     + " closed: the run is PROVISIONAL", levels));
         }
@@ -437,9 +453,10 @@ public class RunService implements PayrollRuns {
             }
         }
         if (RunTypes.REGULAR.equals(run.runType()) && run.calcSeq() > 0) {
-            Set<UUID> now = new HashSet<>();
+            Set<UUID> group = new HashSet<>();
             store.payGroupPopulation(run.payGroupId(), period.periodStart(), period.periodEnd())
-                    .forEach(m -> now.add(m.employmentId()));
+                    .forEach(m -> group.add(m.employmentId()));
+            Set<UUID> now = scopes.inScope(run, group);       // Dev2 pay-p2: a subset run is compared with its scope
             Set<UUID> calculated = new HashSet<>(store.resultSeqs(run.id()).keySet());
             Set<UUID> added = new HashSet<>(now);
             added.removeAll(calculated);
@@ -449,6 +466,9 @@ public class RunService implements PayrollRuns {
                 add(runFindings, RunChecks.run(RunChecks.POPULATION_DIFFERENCE, added.size() + " employment(s) joined"
                         + " and " + removed.size() + " left the pay group since the calculation", levels));
             }
+            runFindings.addAll(scopes.findings(run, group.size() - now.size(), levels));
+        } else if (simulation) {
+            runFindings.addAll(scopes.findings(run, 0, levels));
         }
         List<ExceptionRow> rows = new ArrayList<>();
         Map<String, Integer> byCode = new java.util.TreeMap<>();
