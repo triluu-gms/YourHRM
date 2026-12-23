@@ -390,6 +390,7 @@ public class RequisitionService {
         }
         Check check = coverage.check(le, ou, position, vacancies, start, current == null ? null : current.id(),
                 today());
+        HiringTeamJson.validate(in.hiringTeam(), TeamMember::role);
         String team = HiringTeamJson.write(json, in.hiringTeam() != null ? in.hiringTeam()
                 : current == null ? List.<TeamMember>of() : team(current.hiringTeamJson()), TeamMember::userAccountId,
                 TeamMember::role);

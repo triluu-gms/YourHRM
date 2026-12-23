@@ -1,9 +1,14 @@
 package vn.yourhrm.recruitment.internal.plan;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Component;
+import vn.yourhrm.core.api.NotificationTemplateCatalogue;
+import vn.yourhrm.core.api.NotificationTemplateDefinition;
+import vn.yourhrm.core.api.NotificationTemplateDefinition.Placeholder;
+import vn.yourhrm.core.api.NotificationTemplateDefinition.Placeholder.Kind;
 import vn.yourhrm.core.api.SettingCatalogue;
 import vn.yourhrm.core.api.SettingDefinition;
 import vn.yourhrm.shared.workflow.api.ApproverResolver;
@@ -21,9 +26,12 @@ import vn.yourhrm.shared.workflow.api.WorkflowAction;
  * unit for a requisition. Tenants route the extended chain (over plan / unplanned,
  * out-of-band salary, grade, org unit; BR-REC-009/010) through their own definition with conditions on the
  * {@link #REQUISITION_CONDITIONS} fields.
+ *
+ * <p>Notification event codes of the planning slice (Core notification centre, P12):
+ * {@link #INTERNAL_APPLICATION_SUBMITTED} to the current manager of an internal applicant (BR-REC-015).
  */
 @Component
-public class PlanningCatalogues implements ProcessTypeCatalogue, SettingCatalogue {
+public class PlanningCatalogues implements ProcessTypeCatalogue, SettingCatalogue, NotificationTemplateCatalogue {
 
     public static final String PROCESS_PLAN = "rec.PLAN";
     public static final String PROCESS_REQUISITION = "rec.REQUISITION";
@@ -43,6 +51,10 @@ public class PlanningCatalogues implements ProcessTypeCatalogue, SettingCatalogu
     public static final String SETTING_DISCRIMINATORY_KEYWORDS = "rec.discriminatory_keywords";
     /** BR-REC-015: notify the internal applicant's current manager (tenant policy). */
     public static final String SETTING_NOTIFY_INTERNAL_MANAGER = "rec.internal_applicant_notify_manager";
+    /** D-rec-dev1-16: BA default is on. */
+    public static final boolean NOTIFY_INTERNAL_MANAGER_DEFAULT = true;
+    /** BR-REC-015: an employee applied on the internal job board (to their current line manager). */
+    public static final String INTERNAL_APPLICATION_SUBMITTED = "rec.InternalApplicationSubmitted";
 
     /**
      * Default keyword list (Labour Code 2019 Art. 8, Employment Law 2025 [verify-legal]): a warning only, never a
@@ -107,8 +119,28 @@ public class PlanningCatalogues implements ProcessTypeCatalogue, SettingCatalogu
                         Set.of("TENANT"), false, false,
                         "Từ khóa cảnh báo phân biệt đối xử trong tin tuyển dụng (giới tính, tuổi, hôn nhân, tôn giáo...)",
                         "Keywords that raise a non-discrimination warning in job postings"),
-                new SettingDefinition(SETTING_NOTIFY_INTERNAL_MANAGER, "BOOL", List.of(), false, levels, false, false,
+                new SettingDefinition(SETTING_NOTIFY_INTERNAL_MANAGER, "BOOL", List.of(), NOTIFY_INTERNAL_MANAGER_DEFAULT,
+                        levels, false, false,
                         "Thông báo cho quản lý hiện tại khi nhân viên ứng tuyển nội bộ",
                         "Notify the current manager when an employee applies internally"));
+    }
+
+    @Override
+    public List<NotificationTemplateDefinition> templates() {
+        List<Placeholder> ph = List.of(new Placeholder("employeeNo", Kind.TEXT), new Placeholder("opening", Kind.TEXT));
+        String subjectVi = "Nhân viên {{employeeNo}} ứng tuyển nội bộ";
+        String bodyVi = "Nhân viên {{employeeNo}} do anh/chị quản lý đã ứng tuyển vị trí \"{{opening}}\" trên bảng tin "
+                + "tuyển dụng nội bộ.";
+        String subjectEn = "Employee {{employeeNo}} applied internally";
+        String bodyEn = "Employee {{employeeNo}}, who reports to you, applied for \"{{opening}}\" on the internal job "
+                + "board.";
+        List<NotificationTemplateDefinition> out = new ArrayList<>();
+        for (String channel : List.of("IN_APP", "EMAIL")) {
+            out.add(new NotificationTemplateDefinition(INTERNAL_APPLICATION_SUBMITTED, "ANNOUNCEMENT", false, channel,
+                    "vi-VN", subjectVi, bodyVi, "TEXT", ph, false));
+            out.add(new NotificationTemplateDefinition(INTERNAL_APPLICATION_SUBMITTED, "ANNOUNCEMENT", false, channel,
+                    "en-US", subjectEn, bodyEn, "TEXT", ph, false));
+        }
+        return out;
     }
 }

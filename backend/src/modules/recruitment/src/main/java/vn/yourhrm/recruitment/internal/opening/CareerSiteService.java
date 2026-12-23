@@ -16,6 +16,8 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 import vn.yourhrm.core.api.LegalEntityProfiles;
 import vn.yourhrm.core.api.Locations;
+import vn.yourhrm.core.api.Notifications;
+import vn.yourhrm.core.api.Settings;
 import vn.yourhrm.core.api.OrgStructureLabels;
 import vn.yourhrm.people.api.EmployeeDirectory;
 import vn.yourhrm.recruitment.api.RecruitmentPermissions;
@@ -27,6 +29,7 @@ import vn.yourhrm.recruitment.internal.opening.JobBoardConnector.ImportedApplica
 import vn.yourhrm.recruitment.internal.opening.OpeningService.ScreeningQuestion;
 import vn.yourhrm.recruitment.internal.opening.OpeningStore.OpeningRow;
 import vn.yourhrm.recruitment.internal.opening.OpeningStore.PostingRow;
+import vn.yourhrm.recruitment.internal.plan.PlanningCatalogues;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.tenancy.RequestOrigin;
@@ -87,10 +90,17 @@ public class CareerSiteService {
     private final LegalEntityProfiles legalEntities;
     private final EmployeeDirectory employees;
     private final JsonMapper json;
+    private final Settings settings;
+    private final Notifications notifications;
+    private final InternalApplicantManager managers;
 
     public CareerSiteService(OpeningStore store, CareerApplicationIntake intake, ApplyGuard guard,
             List<JobBoardConnector> connectors, AuthorizationService authz, OrgStructureLabels orgLabels,
-            Locations locations, LegalEntityProfiles legalEntities, EmployeeDirectory employees, JsonMapper json) {
+            Locations locations, LegalEntityProfiles legalEntities, EmployeeDirectory employees, JsonMapper json,
+            Settings settings, Notifications notifications, InternalApplicantManager managers) {
+        this.settings = settings;
+        this.notifications = notifications;
+        this.managers = managers;
         this.store = store;
         this.intake = intake;
         this.guard = guard;
@@ -199,7 +209,44 @@ public class CareerSiteService {
                 null, answers(form.screeningAnswers()), knockout(o, form.screeningAnswers()), "EMPLOYMENT",
                 form.employmentId(), cv == null ? null : cv.fileName(), media, media == null ? null : cv.content(),
                 null, Instant.now()));
+        if (!r.duplicate()) {
+            notifyManager(o, me, r.applicationId());
+        }
         return new ApplyResult(r.applicationId(), r.duplicate());
+    }
+
+    /**
+     * BR-REC-015, D-rec-dev1-16: tell the applicant's current line manager, when the tenant / legal-entity setting
+     * {@code rec.internal_applicant_notify_manager} is on (default on). The text carries the employee number and
+     * the job title only (BR-CORE-074); no link into the application, which the manager may not see.
+     */
+    private void notifyManager(OpeningRow o, EmployeeDirectory.EmployeeLabel me, UUID applicationId) {
+        if (!notifyManagerEnabled(o.legalEntityId())) {
+            return;
+        }
+        Optional<UUID> manager = managers.managerOf(me.employmentId(), OpeningService.today());
+        if (manager.isEmpty()) {
+            return;
+        }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("employeeNo", me.employeeNo() == null ? "" : me.employeeNo());
+        payload.put("opening", o.titleVi() == null ? o.code() : o.titleVi());
+        notifications.send(new Notifications.SendRequest(PlanningCatalogues.INTERNAL_APPLICATION_SUBMITTED, "rec",
+                new Notifications.Recipients(null, List.of(Notifications.Audience.employee(manager.get()))), payload,
+                "rec.application", applicationId, null,
+                // one notice per employee x opening within Core's 24 h de-duplication window
+                PlanningCatalogues.INTERNAL_APPLICATION_SUBMITTED + ":" + me.employmentId() + ":" + o.id(), null));
+    }
+
+    private boolean notifyManagerEnabled(UUID legalEntityId) {
+        Object v;
+        try {
+            v = settings.value(PlanningCatalogues.SETTING_NOTIFY_INTERNAL_MANAGER,
+                    new Settings.Scope(legalEntityId, null), OpeningService.today());
+        } catch (RuntimeException e) {
+            v = null;
+        }
+        return v == null ? PlanningCatalogues.NOTIFY_INTERNAL_MANAGER_DEFAULT : Boolean.parseBoolean(v.toString());
     }
 
     /**

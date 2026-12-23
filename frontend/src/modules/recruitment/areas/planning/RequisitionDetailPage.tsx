@@ -8,8 +8,8 @@ import { PermissionGate } from '@/shared/auth';
 import { ConfirmButton, DataTable, DescriptionList, FormDrawer, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
 import { formatDate, formatMoney } from '@/shared/format';
 import { RecruitmentPermissions as P } from '../../permissions';
-import { SALARY_DISPLAYS, VISIBILITIES, type Opening, type Requisition } from './api';
-import { ClassificationTag, RecStatus, useOrgUnitName } from './components';
+import { SALARY_DISPLAYS, VISIBILITIES, type Opening, type Requisition, type TeamMember } from './api';
+import { catalogueTeam, ClassificationTag, HiringTeamFields, HiringTeamTags, RecStatus, useOrgUnitName } from './components';
 import { useCreateOpening, useOpenings, usePlanCheck, useRequisition, useRequisitionAction } from './queries';
 import { PLANNING_NS } from './i18n';
 
@@ -74,6 +74,7 @@ export function RequisitionDetailPage({ requisitionId }: { requisitionId: UUID }
                 { label: t('requisition.justification'), value: r.outOfBandJustification, hideEmpty: true },
               ]
             : []),
+          { label: t('team.title'), value: r.hiringTeam.length ? <HiringTeamTags team={r.hiringTeam} /> : null, span: 3, hideEmpty: true },
           { label: t('requisition.jd'), value: r.jdText, span: 3, hideEmpty: true },
         ]}
       />
@@ -144,6 +145,7 @@ interface OpeningValues {
   visibility: string;
   jdVi?: string;
   requirements?: string;
+  hiringTeam?: TeamMember[];
 }
 
 function CreateOpeningDrawer({ requisition, onClose }: { requisition: Requisition; onClose: () => void }) {
@@ -169,6 +171,7 @@ function CreateOpeningDrawer({ requisition, onClose }: { requisition: Requisitio
         visibility: v.visibility,
         jdVi: v.jdVi?.trim() || null,
         requirements: v.requirements?.trim() || null,
+        hiringTeam: (v.hiringTeam ?? []).map((m) => ({ userAccountId: m.userAccountId.trim(), role: m.role })),
       });
       fb.created();
       onClose();
@@ -182,7 +185,12 @@ function CreateOpeningDrawer({ requisition, onClose }: { requisition: Requisitio
       <Form<OpeningValues>
         form={form}
         layout="vertical"
-        initialValues={{ salaryDisplay: 'NEGOTIABLE', visibility: 'PUBLIC', jdVi: requisition.jdText ?? undefined }}
+        initialValues={{
+          salaryDisplay: 'NEGOTIABLE',
+          visibility: 'PUBLIC',
+          jdVi: requisition.jdText ?? undefined,
+          hiringTeam: catalogueTeam(requisition.hiringTeam),
+        }}
       >
         <Form.Item name="titleVi" label={t('opening.titleVi')} rules={[{ required: true }]}>
           <Input maxLength={200} />
@@ -207,6 +215,7 @@ function CreateOpeningDrawer({ requisition, onClose }: { requisition: Requisitio
         <Form.Item name="requirements" label={t('opening.requirements')}>
           <Input.TextArea rows={3} />
         </Form.Item>
+        <HiringTeamFields />
       </Form>
     </FormDrawer>
   );

@@ -79,8 +79,18 @@ public class PlanService {
             LocalDate periodEnd, int planVersion, UUID previousVersionId, String changeReason, String currencyCode,
             String status, UUID workflowInstanceId, Instant submittedAt, Instant approvedAt, Instant supersededAt,
             boolean costVisible, int totalPlannedHc, BigDecimal totalPlannedFte, BigDecimal totalCostPeriod,
-            int version, List<LineView> lines) {
+            int version, List<LineView> lines, List<PlanWarning> warnings) {
     }
+
+    /**
+     * A non-blocking warning on a plan version. {@code on-cost-rate-zero} (D-rec-dev1-04, BR-REC-003): the tenant /
+     * legal-entity setting {@code rec.plan_on_cost_rate} is 0 ({@code settingZero}) or lines carry an on-cost rate of
+     * 0 ({@code lineIds}), so the budget leaves out the employer's SI/HI/UI share without anyone noticing.
+     */
+    public record PlanWarning(String code, String message, boolean settingZero, List<UUID> lineIds) {
+    }
+
+    static final String WARNING_ON_COST_ZERO = "on-cost-rate-zero";
 
     public record PrefillResult(boolean actualsAvailable, int linesCreated, int linesUpdated) {
     }
@@ -115,7 +125,8 @@ public class PlanService {
     @RecTransactional(readOnly = true)
     public List<PlanView> list(UUID legalEntityId, String status) {
         ScopePredicate scope = authz.scopeFor(RecruitmentPermissions.PLAN_VIEW, today());
-        return store.list(scope, legalEntityId, status).stream().map(p -> view(p, List.of(), false)).toList();
+        return store.list(scope, legalEntityId, status).stream()
+                .map(p -> view(p, List.of(), false, defaultOnCost(p))).toList();
     }
 
     @RecTransactional(readOnly = true)
@@ -126,13 +137,15 @@ public class PlanService {
             audit.record(new BusinessAction("VIEW_COST", "rec", "staffing_plan", p.id(), p.legalEntityId(),
                     Map.of("planCode", p.planCode(), "planVersion", String.valueOf(p.planVersion()))));
         }
-        return view(p, store.lines(id), cost);
+        return view(p, store.lines(id), cost, defaultOnCost(p));
     }
 
     @RecTransactional(readOnly = true)
     public List<PlanView> versions(UUID id) {
         PlanRow p = visible(id, RecruitmentPermissions.PLAN_VIEW);
-        return store.versions(p.legalEntityId(), p.planCode()).stream().map(v -> view(v, List.of(), false)).toList();
+        BigDecimal onCost = defaultOnCost(p);
+        return store.versions(p.legalEntityId(), p.planCode()).stream().map(v -> view(v, List.of(), false, onCost))
+                .toList();
     }
 
     // ============================================================================================ commands
@@ -532,7 +545,7 @@ public class PlanService {
         return authz.can(RecruitmentPermissions.PLAN_COST_VIEW, new AuthorizationTarget.LegalEntity(p.legalEntityId()));
     }
 
-    private PlanView view(PlanRow p, List<LineRow> lines, boolean cost) {
+    private PlanView view(PlanRow p, List<LineRow> lines, boolean cost, BigDecimal settingOnCost) {
         List<LineView> lv = new ArrayList<>();
         int hc = 0;
         BigDecimal fte = BigDecimal.ZERO;
@@ -546,7 +559,22 @@ public class PlanService {
         return new PlanView(p.id(), p.legalEntityId(), p.planCode(), p.name(), p.periodStart(), p.periodEnd(),
                 p.planVersion(), p.previousVersionId(), p.changeReason(), p.currencyCode(), p.status(),
                 p.workflowInstanceId(), p.submittedAt(), p.approvedAt(), p.supersededAt(), cost, hc, fte,
-                cost && !lines.isEmpty() ? total : null, p.version(), lv);
+                cost && !lines.isEmpty() ? total : null, p.version(), lv, warnings(lines, settingOnCost));
+    }
+
+    /** D-rec-dev1-04: warn while the employer on-cost is not configured; only editable versions can still fix it. */
+    private static List<PlanWarning> warnings(List<LineRow> lines, BigDecimal settingOnCost) {
+        boolean settingZero = settingOnCost == null || settingOnCost.signum() == 0;
+        List<UUID> zeroLines = lines.stream().filter(l -> l.onCostRate() == null || l.onCostRate().signum() == 0)
+                .map(LineRow::id).toList();
+        if (!settingZero && zeroLines.isEmpty()) {
+            return List.of();
+        }
+        String msg = settingZero
+                ? "Chưa cấu hình chi phí NSDLĐ: tỷ lệ " + PlanningCatalogues.SETTING_ON_COST_RATE + " của pháp nhân"
+                        + " đang là 0, ngân sách chưa gồm BHXH/BHYT/BHTN phần người sử dụng lao động"
+                : "Chưa cấu hình chi phí NSDLĐ: " + zeroLines.size() + " dòng kế hoạch có tỷ lệ chi phí NSDLĐ bằng 0";
+        return List.of(new PlanWarning(WARNING_ON_COST_ZERO, msg, settingZero, zeroLines));
     }
 
     private static LineView lineView(LineRow l, boolean cost) {

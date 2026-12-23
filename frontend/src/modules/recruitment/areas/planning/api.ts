@@ -16,6 +16,9 @@ export const REQUISITION_REASONS = ['NEW', 'REPLACEMENT', 'TEMPORARY'] as const;
 export const OPENING_STATUSES = ['DRAFT', 'OPEN', 'ON_HOLD', 'FILLED', 'CLOSED', 'CANCELLED'] as const;
 export const SALARY_DISPLAYS = ['SHOW_RANGE', 'NEGOTIABLE', 'HIDDEN'] as const;
 export const VISIBILITIES = ['PUBLIC', 'INTERNAL', 'REFERRAL_ONLY'] as const;
+/** Hiring-team role catalogue (D-rec-int-07, `HiringTeamJson.ROLES`); the server refuses any other code (422 `invalid-team-role`). */
+export const HIRING_TEAM_ROLES = ['HIRING_MANAGER', 'RECRUITER', 'INTERVIEWER', 'COORDINATOR'] as const;
+export type HiringTeamRole = (typeof HIRING_TEAM_ROLES)[number];
 /** `PostingService` channels: internal, manual (recruiter records the URL) and boards (connector port). */
 export const CHANNELS = ['CAREER_SITE', 'INTERNAL_BOARD', 'TOPCV', 'VIETNAMWORKS', 'ITVIEC', 'LINKEDIN', 'FACEBOOK', 'EMAIL_INBOX', 'AGENCY', 'OTHER'] as const;
 export const MANUAL_CHANNELS = ['FACEBOOK', 'EMAIL_INBOX', 'AGENCY', 'OTHER'];
@@ -68,6 +71,18 @@ export interface StaffingPlan {
   totalCostPeriod?: number | null;
   version: number;
   lines: PlanLine[];
+  /** Non-blocking warnings (D-rec-dev1-04: `on-cost-rate-zero`). */
+  warnings?: PlanWarning[];
+}
+
+/** `PlanService.PlanWarning`. */
+export interface PlanWarning {
+  code: string;
+  message: string;
+  /** The setting `rec.plan_on_cost_rate` of the legal entity is 0. */
+  settingZero: boolean;
+  /** Lines whose own on-cost rate is 0. */
+  lineIds: UUID[];
 }
 
 export interface CreatePlanRequest {
@@ -130,7 +145,8 @@ export interface PlanActual {
 
 export interface TeamMember {
   userAccountId: UUID;
-  role: string;
+  /** A {@link HIRING_TEAM_ROLES} code; rows saved before the catalogue may hold free text. */
+  role: HiringTeamRole | string;
 }
 
 /** `RequisitionService.RequisitionView`. */
@@ -186,6 +202,7 @@ export interface RequisitionRequest {
   salaryMax?: number | null;
   outOfBandJustification?: string | null;
   jdText?: string | null;
+  hiringTeam?: TeamMember[];
 }
 
 /** `RequisitionService.PlanCheckView` (BR-REC-008). */
@@ -251,6 +268,7 @@ export interface Opening {
   version: number;
   contentWarnings: Finding[];
   postings: Posting[];
+  hiringTeam?: TeamMember[];
 }
 
 export interface OpeningRequest {
@@ -262,6 +280,7 @@ export interface OpeningRequest {
   vacancies?: number;
   salaryDisplay?: string;
   visibility?: string;
+  hiringTeam?: TeamMember[];
 }
 
 export interface PostingRequest {

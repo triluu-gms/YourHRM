@@ -9,8 +9,8 @@ import { PermissionGate, usePermission } from '@/shared/auth';
 import { DataTable, FormDrawer, MoneyInput, PageHeader, useFeedback } from '@/shared/components';
 import { DATE_FORMAT, formatDate, ISO_DATE } from '@/shared/format';
 import { RecruitmentPermissions as P } from '../../permissions';
-import { REQUISITION_REASONS, REQUISITION_STATUSES, type Requisition } from './api';
-import { ClassificationTag, LegalEntitySelect, OrgUnitSelect, RecStatus, useOrgUnitName } from './components';
+import { REQUISITION_REASONS, REQUISITION_STATUSES, type Requisition, type TeamMember } from './api';
+import { ClassificationTag, HiringTeamFields, LegalEntitySelect, OrgUnitSelect, RecStatus, useOrgUnitName } from './components';
 import { useCreateRequisition, useRequisitions } from './queries';
 import { PLANNING_NS } from './i18n';
 
@@ -92,6 +92,7 @@ interface Values {
   salaryMax?: number;
   outOfBandJustification?: string;
   jdText?: string;
+  hiringTeam?: TeamMember[];
 }
 
 function CreateRequisitionDrawer({ onClose, onSaved }: { onClose: () => void; onSaved: (r: Requisition) => void }) {
@@ -120,6 +121,7 @@ function CreateRequisitionDrawer({ onClose, onSaved }: { onClose: () => void; on
         salaryMax: v.salaryMax ?? null,
         outOfBandJustification: v.outOfBandJustification?.trim() || null,
         jdText: v.jdText?.trim() || null,
+        hiringTeam: (v.hiringTeam ?? []).map((m) => ({ userAccountId: m.userAccountId.trim(), role: m.role })),
       });
       fb.created();
       onSaved(saved);
@@ -169,6 +171,7 @@ function CreateRequisitionDrawer({ onClose, onSaved }: { onClose: () => void; on
         <Form.Item name="jdText" label={t('requisition.jd')}>
           <Input.TextArea rows={4} />
         </Form.Item>
+        <HiringTeamFields />
       </Form>
     </FormDrawer>
   );

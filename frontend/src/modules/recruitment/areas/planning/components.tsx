@@ -1,8 +1,8 @@
-import { Select, Tag, type SelectProps } from 'antd';
+import { Button, Form, Input, Select, Space, Tag, type SelectProps } from 'antd';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { StatusTag } from '@/shared/components';
-import type { Classification } from './api';
+import { HIRING_TEAM_ROLES, type Classification, type TeamMember } from './api';
 import { useLegalEntities, useOrgUnits } from './queries';
 import { PLANNING_NS } from './i18n';
 
@@ -58,4 +58,58 @@ export function useOrgUnitName() {
     const u = query.data?.find((x) => x.id === id);
     return u ? `${u.code} – ${u.nameVi ?? u.nameEn ?? ''}` : (fallback ?? id.slice(0, 8));
   };
+}
+
+/** Only members whose role is in the catalogue (legacy free-text roles are left for the user to re-pick). */
+export function catalogueTeam(team: TeamMember[] | null | undefined): TeamMember[] {
+  return (team ?? []).filter((m) => (HIRING_TEAM_ROLES as readonly string[]).includes(m.role));
+}
+
+/** D-rec-int-07: hiring-team rows of a form (`hiringTeam`), the role picked from the fixed catalogue. */
+export function HiringTeamFields() {
+  const { t } = useTranslation(PLANNING_NS);
+  return (
+    <Form.Item label={t('team.title')}>
+      <Form.List name="hiringTeam">
+        {(fields, { add, remove }) => (
+          <>
+            {fields.map((f) => (
+              <Space key={f.key} align="baseline" wrap>
+                <Form.Item name={[f.name, 'userAccountId']} rules={[{ required: true, message: t('team.userRequired') }]}>
+                  <Input aria-label={t('team.user')} placeholder={t('team.user')} style={{ width: 300 }} />
+                </Form.Item>
+                <Form.Item name={[f.name, 'role']} rules={[{ required: true, message: t('team.roleRequired') }]}>
+                  <Select
+                    aria-label={t('team.role')}
+                    placeholder={t('team.role')}
+                    style={{ width: 200 }}
+                    options={HIRING_TEAM_ROLES.map((r) => ({ value: r, label: t(`teamRole.${r}`) }))}
+                  />
+                </Form.Item>
+                <Button aria-label={t('team.remove')} onClick={() => remove(f.name)}>
+                  −
+                </Button>
+              </Space>
+            ))}
+            <Button onClick={() => add({ role: 'RECRUITER' })}>{t('team.add')}</Button>
+          </>
+        )}
+      </Form.List>
+    </Form.Item>
+  );
+}
+
+/** The hiring team as role tags. */
+export function HiringTeamTags({ team }: { team: TeamMember[] | null | undefined }) {
+  const { t } = useTranslation(PLANNING_NS);
+  if (!team || team.length === 0) return null;
+  return (
+    <Space size={4} wrap>
+      {team.map((m) => (
+        <Tag key={`${m.userAccountId}-${m.role}`}>
+          {t(`teamRole.${m.role}`, { defaultValue: m.role })} · {m.userAccountId.slice(0, 8)}
+        </Tag>
+      ))}
+    </Space>
+  );
 }
