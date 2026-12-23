@@ -26,6 +26,12 @@ public interface Positions {
     }
 
     /**
+     * The positions of one org unit (not its subtree) in effect on {@code asOf}, vacant ones included, by code. People
+     * lists the seats of a unit with their occupancy (BR-PPL-038, BR-CORE-024).
+     */
+    List<PositionInfo> inOrgUnit(UUID orgUnitId, LocalDate asOf);
+
+    /**
      * {@code decision}: OK, WARN (SOFT mode: the assignment may go ahead, show {@code reasons}) or BLOCK (STRICT).
      * {@code mode} is the effective {@code core.position_control} value for the legal entity on the date.
      */

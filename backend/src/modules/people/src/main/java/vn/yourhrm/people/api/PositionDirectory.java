@@ -9,13 +9,10 @@ import java.util.UUID;
 
 /**
  * Dev1 ppl-p2: Core's positions as People needs them for the incumbency view and position control (BR-PPL-038,
- * BR-CORE-022/023/024): the FTE budget, status and the effective {@code core.position_control} mode. Core P2 publishes
- * {@code vn.yourhrm.core.api.Positions} on branch {@code dev1/core-p2-org-position} (not integrated yet); until then
- * {@link #NONE} applies (no budget known, control OFF) and the integration tests register a fake.
- *
- * <p>// PPL-INTEGRATE: Dev1 Core P2 - adapter over core.api.Positions#find (fteBudget, status) and
- * Positions#checkAssignment (mode); then People implements core.api.PositionHolders / OrgUnitMembers with
- * PositionIncumbencyService#holders / #members.
+ * BR-CORE-022/023/024): the FTE budget, status and the effective {@code core.position_control} mode. Implemented by
+ * {@code CorePositionDirectory} over {@code vn.yourhrm.core.api.Positions} and Core's settings; {@link #NONE} (no
+ * budget known, control OFF) only applies without Core. People implements Core's {@code PositionHolders} /
+ * {@code OrgUnitMembers} in return ({@code PeoplePositionHolders}).
  */
 public interface PositionDirectory {
 

@@ -32,7 +32,7 @@ public class PositionIncumbencyService {
 
     /** One holder of a seat on the date. */
     public record Holder(UUID employmentId, String employeeNo, String displayName, BigDecimal fte,
-            String assignmentType, UUID orgUnitId, LocalDate validFrom, LocalDate validTo) {
+            String assignmentType, UUID orgUnitId, LocalDate validFrom, LocalDate validTo, UUID photoDocumentId) {
     }
 
     /**
@@ -62,16 +62,15 @@ public class PositionIncumbencyService {
 
     public PositionIncumbencyService(HrDb db, ObjectProvider<PositionDirectory> directory, EmployeeAccess access) {
         this.db = db;
-        // PPL-INTEGRATE: Dev1 Core P2 - core.api.Positions adapter; until then the documented stub (no budgets)
+        // CorePositionDirectory (over core.api.Positions); NONE only without Core (no budgets, control OFF)
         this.directory = directory.getIfAvailable(() -> PositionDirectory.NONE);
         this.access = access;
     }
 
     /**
      * Holders by position on {@code asOf}, system-to-system (no permission check), current tenant. Shape of Core's
-     * {@code PositionHolders} SPI.
+     * {@code PositionHolders} SPI (implemented by {@code PeoplePositionHolders}).
      */
-    // PPL-INTEGRATE: Dev1 Core P2 - implement core.api.PositionHolders#holders with this
     @HrTransactional(readOnly = true)
     public Map<UUID, List<Holder>> holders(Collection<UUID> positionIds, LocalDate asOf) {
         Map<UUID, List<Holder>> out = new LinkedHashMap<>();
@@ -80,7 +79,7 @@ public class PositionIncumbencyService {
         }
         db.jdbc().sql("""
                         select a.position_id, a.employment_id, e.employee_no, p.full_name, a.fte, a.assignment_type,
-                               a.org_unit_id, a.valid_from, a.valid_to
+                               a.org_unit_id, a.valid_from, a.valid_to, p.photo_document_id
                           from hr.assignment a
                           join hr.employment e on e.tenant_id = a.tenant_id and e.id = a.employment_id
                           join hr.person p on p.tenant_id = e.tenant_id and p.id = e.person_id
@@ -93,13 +92,16 @@ public class PositionIncumbencyService {
                 .query((rs, n) -> out.computeIfAbsent(rs.getObject(1, UUID.class), k -> new ArrayList<>())
                         .add(new Holder(rs.getObject(2, UUID.class), rs.getString(3), rs.getString(4),
                                 rs.getBigDecimal(5), rs.getString(6), rs.getObject(7, UUID.class),
-                                rs.getObject(8, LocalDate.class), rs.getObject(9, LocalDate.class))))
+                                rs.getObject(8, LocalDate.class), rs.getObject(9, LocalDate.class),
+                                rs.getObject(10, UUID.class))))
                 .list();
         return out;
     }
 
-    /** Employees with an active assignment in {@code orgUnitId} on {@code on} (any type), system-to-system. */
-    // PPL-INTEGRATE: Dev1 Core P2 - implement core.api.OrgUnitMembers#activeIn with this
+    /**
+     * Employees with an active assignment in {@code orgUnitId} on {@code on} (any type), system-to-system. Core's
+     * {@code OrgUnitMembers} SPI (implemented by {@code PeoplePositionHolders}).
+     */
     @HrTransactional(readOnly = true)
     public List<Member> members(UUID orgUnitId, LocalDate on) {
         return db.jdbc().sql("""
