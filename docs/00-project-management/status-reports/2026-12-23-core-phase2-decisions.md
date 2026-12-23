@@ -80,3 +80,19 @@ Câu cần chốt sớm nhất, vì chặn việc khác:
 1. Ghi các dòng đã chốt vào [decision-log.md](../decision-log.md) §17 (CORE-P2-03 trở đi).
 2. Gom các dòng "Cần code" thành một vòng sửa trên `core/p2`: 1, 2, 6, 10, 12, 14, 23, 24, 26.
 3. Chuyển các dòng "Chờ ngoài" cho người phụ trách: pháp lý (15), hạ tầng và DBA (18, 19, 20), PO (25), People (4, và 10 khi People đăng ký trường), T&A (7).
+
+## Phụ lục: câu hỏi mới từ vòng sửa theo quyết định (PO/PM chốt 2026-12-23)
+
+Nguồn: mục "Cần PM/BA chốt" trong `2026-12-23-core-p2-decisions-devA.md` và `2026-12-23-core-p2-decisions-devB.md`. Chi tiết quyết định: decision-log §17, CORE-P2-29..37.
+
+| ID | Câu hỏi | Quyết định | Việc tiếp |
+|---|---|---|---|
+| CORE-P2-29 | WARN có loại người duyệt không | Không; chỉ BLOCK loại | — |
+| CORE-P2-30 | Quy tắc có hướng | Giữ; hai chiều = hai quy tắc | Ghi chú trên màn SoD |
+| CORE-P2-31 | Khai báo quyền của bước duyệt | Ô chọn quyền theo bước trong designer; module khai báo khi cần | **Core làm ngay** |
+| CORE-P2-32 | Dòng kế hoạch chưa có vị trí | Không tự tạo; nút "Tạo vị trí" điền sẵn | **Core làm ngay** |
+| CORE-P2-33 | Phản hồi cho Recruitment | Sự kiện `core.HeadcountProposalResolved` | **Core làm ngay**; Recruitment consume ở vòng sau |
+| CORE-P2-34 | Khoảng kỳ hồi tố | Giữ theo ngày | — |
+| CORE-P2-35 | `mandatory` trong WORKFLOW | Giữ | — |
+| CORE-P2-36 | Việc vận hành | Điều kiện go-live, không chặn merge | Hạ tầng, DBA, release job |
+| CORE-P2-37 | `SubjectKeys` production, target của People | Fail closed là đúng; SaaS và People làm | SaaS, People |
