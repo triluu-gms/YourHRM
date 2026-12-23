@@ -12,6 +12,7 @@ import { RequisitionDetailPage } from './RequisitionDetailPage';
 import { OpeningDetailPage } from './OpeningDetailPage';
 import { PlanningReportsPage } from './PlanningReportsPage';
 import { planningMenu } from './menu';
+import viPlanning from './i18n/vi.json';
 
 const LE = '018f0000-0000-7000-8000-0000000000b1';
 const UNIT = '018f0000-0000-7000-8000-0000000000b2';
@@ -194,6 +195,26 @@ describe('PlanDetailPage', () => {
     await waitFor(() => expect(submitted).toBe(true));
   });
 
+  it('shows how many lines the pre-fill created and updated (D-rec-r2-int-02)', async () => {
+    server.use(
+      ...lookups,
+      http.get(`${API}/core/me`, () => HttpResponse.json(meWithRec(...ALL))),
+      http.get(`${API}/recruitment/staffing-plans/${PLAN}`, () => HttpResponse.json(plan)),
+      http.post(`${API}/recruitment/staffing-plans/${PLAN}/prefill`, () =>
+        HttpResponse.json({ actualsAvailable: true, linesCreated: 4, linesUpdated: 7 }),
+      ),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<PlanDetailPage planId={PLAN} />);
+    await user.click(await screen.findByRole('button', { name: 'Pre-fill actuals from People' }));
+    expect(await screen.findByText('4 lines created, 7 updated')).toBeInTheDocument();
+
+    await changeLanguage('vi');
+    await user.click(await screen.findByRole('button', { name: viPlanning.plan.prefill }));
+    expect(await screen.findByText('Đã tạo 4 dòng, cập nhật 7 dòng')).toBeInTheDocument();
+  });
+
   it('warns while the employer on-cost rate is 0 (D-rec-dev1-04)', async () => {
     const warned: StaffingPlan = {
       ...plan,
@@ -335,6 +356,36 @@ describe('OpeningDetailPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Reviewed, publish anyway' }));
     await waitFor(() => expect(bodies).toHaveLength(2));
     expect(bodies[1]).toMatchObject({ acknowledgeWarnings: true });
+  });
+  it('shows how many board applications were received and added (D-rec-r2-int-02)', async () => {
+    const published: Opening = { ...opening, postings: opening.postings.map((x) => ({ ...x, status: 'PUBLISHED' })) };
+    server.use(
+      ...lookups,
+      http.get(`${API}/core/me`, () => HttpResponse.json(meWithRec(...ALL))),
+      http.get(`${API}/recruitment/openings/${OPEN}`, () => HttpResponse.json(published)),
+      http.post(`${API}/recruitment/postings/${POST}/import-applications`, () =>
+        HttpResponse.json({ received: 5, imported: 3, duplicates: 2 }),
+      ),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<OpeningDetailPage openingId={OPEN} />);
+    await user.click(await screen.findByRole('button', { name: 'Import applications' }));
+    expect(await screen.findByText('5 received, 3 added')).toBeInTheDocument();
+  });
+});
+
+describe('recruitment i18n', () => {
+  it('uses ICU single braces for frontend interpolation, never {{…}} (D-rec-r2-int-02)', () => {
+    const files = import.meta.glob<Record<string, unknown>>('../*/i18n/*.json', { eager: true, import: 'default' });
+    const doubled: string[] = [];
+    const walk = (file: string, path: string, v: unknown) => {
+      if (typeof v === 'string' && v.includes('{{')) doubled.push(`${file}:${path}`);
+      else if (v && typeof v === 'object') Object.entries(v).forEach(([k, c]) => walk(file, path ? `${path}.${k}` : k, c));
+    };
+    Object.entries(files).forEach(([file, json]) => walk(file, '', json));
+    expect(Object.keys(files).length).toBeGreaterThan(4);
+    expect(doubled).toEqual([]);
   });
 });
 

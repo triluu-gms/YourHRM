@@ -81,7 +81,7 @@
     "actuals": "Plan vs actual",
     "addLine": "Add line",
     "prefill": "Pre-fill actuals from People",
-    "prefilled": "{{created}} lines created, {{updated}} updated",
+    "prefilled": "{created} lines created, {updated} updated",
     "submit": "Submit for approval",
     "revise": "New version",
     "reviseReason": "Reason for the change",
@@ -161,7 +161,7 @@
     "republish": "Publish again",
     "unpublish": "Unpublish",
     "import": "Import applications",
-    "imported": "{{received}} received, {{imported}} added",
+    "imported": "{received} received, {imported} added",
     "acknowledgeTitle": "The text has terms to review",
     "acknowledge": "Reviewed, publish anyway",
     "board": "Candidate pipeline board"
