@@ -955,6 +955,17 @@
    "descriptionEn": "[verify-legal] Scope of the annual overtime cap: LEGAL_ENTITY | PERSON | BOTH (BR-ATT-047, Q4)"
   },
   {
+   "key": "LABOUR.OT.MAX_CONSECUTIVE_DAYS",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "days",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Số ngày làm thêm liên tục tối đa trước khi phải bố trí nghỉ bù (BR-ATT-051, NĐ145 Điều 62)",
+   "descriptionEn": "[verify-legal] Consecutive overtime days after which time off is due (BR-ATT-051, Decree 145 Art. 62)"
+  },
+  {
    "key": "LABOUR.OT.PROTECTED_RULES",
    "domainCode": "LABOUR",
    "valueType": "TABLE",
@@ -1823,6 +1834,12 @@
    "validFrom": "2026-01-01",
    "value": "LEGAL_ENTITY",
    "legalRef": "[verify-legal] Q4 / R2-08 pending legal advice; LEGAL_ENTITY keeps the phase-1 behaviour"
+  },
+  {
+   "key": "LABOUR.OT.MAX_CONSECUTIVE_DAYS",
+   "validFrom": "2026-01-01",
+   "value": 7,
+   "legalRef": "[verify-legal] Decree 145/2020 Art. 62, to be confirmed by the VN legal/tax consultant"
   },
   {
    "key": "LABOUR.OT.PROTECTED_RULES",

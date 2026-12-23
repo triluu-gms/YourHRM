@@ -94,6 +94,12 @@ public class OvertimePolicy {
         }
         return v;
     }
+
+    /** BR-ATT-051: consecutive overtime days before time off is due; empty when the pack does not define it. */
+    public java.util.Optional<Integer> maxConsecutiveDays(UUID legalEntityId, UUID locationId, LocalDate date) {
+        return legal.find(AttendanceLegalParameters.OT_MAX_CONSECUTIVE_DAYS, new Scope(legalEntityId, locationId), date)
+                .map(v -> v.asDecimal().intValue());
+    }
     // end Dev3 ta-p2
 
     /** The night window of the legal pack, or the shift's override when it has one (BR-ATT-032). */

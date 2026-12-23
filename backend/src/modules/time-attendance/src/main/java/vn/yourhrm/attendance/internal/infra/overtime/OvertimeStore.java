@@ -131,6 +131,16 @@ public class OvertimeStore {
                 .param("cc", compChoice).param("actor", actor()).param("t", tenant()).param("id", id).update();
     }
 
+    /** Work dates with PENDING / APPROVED overtime of the employment in [from, to], other than {@code exceptId}. */
+    public Set<LocalDate> overtimeDays(UUID employmentId, LocalDate from, LocalDate to, UUID exceptId) {
+        return new HashSet<>(db.jdbc().sql("""
+                        select distinct work_date from att.overtime_request
+                         where tenant_id = :t and employment_id = :emp and status in ('PENDING','APPROVED')
+                           and work_date between :f and :to and id <> :x""")
+                .param("t", tenant()).param("emp", employmentId).param("f", from).param("to", to)
+                .param("x", exceptId).query(LocalDate.class).list());
+    }
+
     public record DetectionRow(UUID id, UUID employmentId, LocalDate workDate, UUID policySetId, String mode,
             int uncoveredMin, int countedMin, int autoApprovedMin, int pendingConfirmMin) {
     }

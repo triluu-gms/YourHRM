@@ -62,6 +62,11 @@ public class AttendanceLegalParameters {
      */
     public static final String OT_ANNUAL_CAP_SCOPE = "LABOUR.OT.ANNUAL_CAP_SCOPE";
     /**
+     * BR-ATT-051 (ND145 Art. 62, Dev3 ta-p2): consecutive calendar days with overtime after which the employee must be
+     * given time off; one more day is warned (BRD default 7, [verify-legal]). Not defined = no warning.
+     */
+    public static final String OT_MAX_CONSECUTIVE_DAYS = "LABOUR.OT.MAX_CONSECUTIVE_DAYS";
+    /**
      * VN-16 / BR-ATT-048: overtime rule per protected-worker type, a JSON object such as
      * {@code {"PREGNANCY":"BLOCK","CHILD_UNDER_12M":"CONSENT","MINOR":"BLOCK","DISABILITY":"CONSENT",
      * "ELDERLY_WORKER":"ALLOW","HAZARDOUS_JOB":"ALLOW"}}; a type it does not name is BLOCK.

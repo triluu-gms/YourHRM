@@ -561,6 +561,19 @@ public class OvertimeService {
             f.add(d);
         }
 
+        // Dev3 ta-p2 (BR-ATT-051): overtime on too many consecutive days without time off (warning only)
+        Integer maxRun = policy.maxConsecutiveDays(r.legalEntityId(), p == null ? null : p.locationId(), r.workDate())
+                .orElse(null);
+        if (maxRun != null && maxRun > 0) {
+            int run = OvertimeRules.consecutiveDays(store.overtimeDays(r.employmentId(),
+                    r.workDate().minusDays(maxRun + 1L), r.workDate().plusDays(maxRun + 1L), r.id()), r.workDate());
+            if (run > maxRun) {
+                f.add(new Finding("ot-consecutive-days", "WARN", "Overtime on " + run + " consecutive days (more than "
+                        + maxRun + "): time off is due (ND145 Art. 62)", Map.of("days", run, "maxDays", maxRun)));
+            }
+        }
+        // end Dev3 ta-p2
+
         // monthly and annual caps per legal entity (BR-ATT-046, 047 P1), 300-hour notice (BR-ATT-049)
         if (limits.noticeMissing()) {
             f.add(Finding.warn("ot-300h-notice-missing", "The legal entity is set to the 300-hour regime but the"
@@ -766,6 +779,9 @@ public class OvertimeService {
             s.put("reason", r.reason());
         }
         s.put("capOverride", c.override());
+        // Dev3 ta-p2 (BR-ATT-051): the approver sees the consecutive-days warning
+        c.findings().stream().filter(x -> "ot-consecutive-days".equals(x.code())).findFirst()
+                .ifPresent(x -> s.put("consecutiveOtDays", x.data().get("days")));
         s.put("protectedWorker", c.protectedWorker());
         return s;
     }
