@@ -106,6 +106,14 @@ class AttendancePermissionCatalogue implements PermissionCatalogue {
                         "Import the attendance result"),
                 of(AttendancePermissions.JOB_RUN, UPDATE, "Chạy job đêm của chấm công", "Run the T&A nightly job"),
                 of(AttendancePermissions.REPORT_EXPORT, EXPORT, "Xuất báo cáo chấm công ra Excel",
-                        "Export T&A reports to Excel"));
+                        "Export T&A reports to Excel"),
+                // Dev3 ta-p2
+                of(AttendancePermissions.POLICY_VIEW, VIEW, "Xem bộ chính sách chấm công", "View T&A policy sets"),
+                of(AttendancePermissions.POLICY_UPDATE, UPDATE, "Cấu hình và gán bộ chính sách chấm công",
+                        "Configure and assign T&A policy sets"),
+                of(AttendancePermissions.TOIL_VIEW, VIEW, "Xem số dư nghỉ bù", "View TOIL balances"),
+                of(AttendancePermissions.TOIL_MANAGE, UPDATE, "Điều chỉnh số dư nghỉ bù, chạy hết hạn nghỉ bù",
+                        "Adjust TOIL balances and run TOIL expiry"));
+                // end Dev3 ta-p2
     }
 }
