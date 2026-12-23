@@ -20,6 +20,7 @@
 --                                the retention (default 90 days). No biometric template is ever stored.
 SET lock_timeout = '3s';
 SET statement_timeout = '120s';
+-- widened CHECKs are added NOT VALID here and validated in V202701031101 (own transaction, squawk)
 
 -- ------------------------------------------------------------------------------------------------ device connector
 ALTER TABLE att.device
@@ -61,11 +62,9 @@ COMMENT ON COLUMN att.device_connector_state.updated_at IS 'pii:P0 last change';
 ALTER TABLE att.device DROP CONSTRAINT IF EXISTS device_connector_ck;
 ALTER TABLE att.device ADD CONSTRAINT device_connector_ck
   CHECK (connector_type IN ('FILE_IMPORT','AGENT_PUSH','AGENT_PULL','DIRECT_PUSH')) NOT VALID;
-ALTER TABLE att.device VALIDATE CONSTRAINT device_connector_ck;
 ALTER TABLE att.device ADD CONSTRAINT device_adapter_ck
   CHECK ((connector_type = 'FILE_IMPORT' AND adapter_code IS NULL)
       OR (connector_type <> 'FILE_IMPORT' AND adapter_code IN ('ZKTECO_ADMS','GENERIC_JSON','FAKE'))) NOT VALID;
-ALTER TABLE att.device VALIDATE CONSTRAINT device_adapter_ck;
 
 -- ---------------------------------------------------------------------------------------------- ingest batches
 CREATE TABLE att.device_ingest_batch (
@@ -146,18 +145,15 @@ COMMENT ON COLUMN att.raw_punch.clock_offset_sec IS 'pii:P0 device clock offset 
 ALTER TABLE att.raw_punch DROP CONSTRAINT IF EXISTS raw_punch_source_ck;
 ALTER TABLE att.raw_punch ADD CONSTRAINT raw_punch_source_ck
   CHECK (source IN ('IMPORT','DEVICE','MOBILE','WEB','API')) NOT VALID;
-ALTER TABLE att.raw_punch VALIDATE CONSTRAINT raw_punch_source_ck;
 ALTER TABLE att.raw_punch DROP CONSTRAINT IF EXISTS raw_punch_validation_ck;
 ALTER TABLE att.raw_punch ADD CONSTRAINT raw_punch_validation_ck CHECK (validation_status IN
   ('PENDING','VALID','QUARANTINED_UNMAPPED','QUARANTINED_EXPIRED','QUARANTINED_UNKNOWN_DEVICE','IGNORED',
    'MERGED','REVIEW')) NOT VALID;
-ALTER TABLE att.raw_punch VALIDATE CONSTRAINT raw_punch_validation_ck;
 ALTER TABLE att.raw_punch ADD CONSTRAINT raw_punch_online_ck
   CHECK ((source NOT IN ('DEVICE','API') OR ingest_batch_id IS NOT NULL)
      AND (source NOT IN ('MOBILE','WEB') OR capture_id IS NOT NULL)
      AND (validation_status <> 'MERGED' OR (merged_into_id IS NOT NULL AND employment_id IS NOT NULL))
      AND (validation_status <> 'REVIEW' OR employment_id IS NOT NULL)) NOT VALID;
-ALTER TABLE att.raw_punch VALIDATE CONSTRAINT raw_punch_online_ck;
 CREATE INDEX IF NOT EXISTS raw_punch_review_ix ON att.raw_punch (tenant_id, work_date_hint)
   WHERE validation_status = 'REVIEW';
 
