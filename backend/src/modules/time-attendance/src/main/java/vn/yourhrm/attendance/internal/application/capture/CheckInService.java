@@ -117,7 +117,7 @@ public class CheckInService {
         }
     }
 
-    /** The sensitive values of one check-in, for a holder of {@code att.capture.sensitive_view} (audited). */
+    /** The sensitive values of one check-in, for a holder of {@code att.punch_capture.view_sensitive} (audited). */
     public record SensitiveView(UUID captureId, Double latitude, Double longitude, Double accuracyM, String ip,
             boolean purged) {
     }

@@ -48,6 +48,13 @@ export const AttendancePermissions = {
   INTEGRATION_RESYNC: 'att.integration.resync',
   JOB_RUN: 'att.job.run',
   REPORT_EXPORT: 'att.report.export',
+  // Dev2 ta-p2: online time capture (BR-ATT-021/023/024/026/085)
+  DEVICE_INGEST: 'att.device.ingest',
+  GEOFENCE_VIEW: 'att.geofence.view',
+  GEOFENCE_UPDATE: 'att.geofence.update',
+  PUNCH_CHECKIN: 'att.punch.checkin',
+  PUNCH_REVIEW: 'att.punch.review',
+  CAPTURE_SENSITIVE_VIEW: 'att.punch_capture.view_sensitive',
 } as const;
 
 export type AttendancePermission = (typeof AttendancePermissions)[keyof typeof AttendancePermissions];

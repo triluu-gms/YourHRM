@@ -39,7 +39,12 @@
       "myOvertime": "My overtime",
       "myRequests": "My requests",
       "myCorrections": "Attendance corrections",
-      "myOvertimeRequests": "My overtime requests"
+      "myOvertimeRequests": "My overtime requests",
+      "captureGroup": "Online time capture",
+      "connectors": "Time clock connectors",
+      "geofences": "Check-in zones",
+      "checkInReview": "Check-in review",
+      "myCheckIn": "Check in"
     }
   }
 }

@@ -39,7 +39,12 @@
       "myOvertime": "Làm thêm của tôi",
       "myRequests": "Yêu cầu của tôi",
       "myCorrections": "Điều chỉnh chấm công",
-      "myOvertimeRequests": "Đăng ký làm thêm của tôi"
+      "myOvertimeRequests": "Đăng ký làm thêm của tôi",
+      "captureGroup": "Chấm công trực tuyến",
+      "connectors": "Connector máy chấm công",
+      "geofences": "Vùng chấm công",
+      "checkInReview": "Rà soát lượt chấm",
+      "myCheckIn": "Chấm công"
     }
   }
 }
