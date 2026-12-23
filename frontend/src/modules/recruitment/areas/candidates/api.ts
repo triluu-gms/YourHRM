@@ -19,7 +19,7 @@ export const TERMINAL_STAGE_TYPES: string[] = ['HIRED', 'REJECTED', 'WITHDRAWN']
 /** `CandidateMessageService.PURPOSES`. */
 export const MESSAGE_PURPOSES = ['ACKNOWLEDGEMENT', 'INVITATION', 'REJECTION', 'OFFER', 'GENERAL'] as const;
 /** Placeholders a template may use (`{{name}}`). */
-export const MESSAGE_PLACEHOLDERS = ['candidateName', 'openingTitle', 'stageName'] as const;
+export const MESSAGE_PLACEHOLDERS = ['candidateName', 'openingTitle', 'stageName', 'dueAt', 'portalLink'] as const;
 
 /** `CandidateFileService.FILE_TYPES` without the sensitive ones (those need `rec.candidate.view_sensitive`). */
 export const FILE_TYPES = ['CV', 'COVER_LETTER', 'DEGREE', 'CERTIFICATE', 'PHOTO', 'OFFER_LETTER', 'OTHER'];

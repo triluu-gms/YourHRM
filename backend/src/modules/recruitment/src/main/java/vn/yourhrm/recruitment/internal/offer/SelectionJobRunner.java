@@ -17,7 +17,8 @@ import vn.yourhrm.shared.common.tenancy.TenantStates;
 
 /**
  * The selection slice's scheduled work for every tenant (stand-in for the SaaS job scheduler, as in T&amp;A): the
- * frequent run (interview reminders, overdue scorecard chasing, BR-REC-035/037) and the daily run (offer expiry,
+ * frequent run (interview reminders, overdue scorecard chasing, assessment deadline reminders, BR-REC-035/037/038)
+ * and the daily run (offer expiry,
  * BR-REC-046; assessment expiry, BR-REC-038). Each tenant runs in its own {@code TenantContext} so RLS confines it;
  * suspended tenants wait (ADR-0011 §6), tenants without the recruitment module are skipped (BR-SAAS-008), and a
  * failing tenant never stops the others.
@@ -44,12 +45,17 @@ public class SelectionJobRunner {
         this.tenantStates = tenantStates;
     }
 
-    /** Reminders and scorecard chasing of every tenant; returns the number of tenants that ran. */
+    /**
+     * Interview reminders, scorecard chasing and assessment deadline reminders (D-rec-dev3-08) of every tenant;
+     * returns the number of tenants that ran.
+     */
     public int runFrequent(Instant now) {
         return eachTenant(tenant -> {
             var s = interviews.run(now);
-            if (s.reminders() + s.chases() > 0) {
-                log.info("Recruitment selection jobs of tenant {}: {}", tenant, s);
+            int assessmentReminders = assessments.remind(now);
+            if (s.reminders() + s.chases() + assessmentReminders > 0) {
+                log.info("Recruitment selection jobs of tenant {}: {}, {} assessment reminder(s)", tenant, s,
+                        assessmentReminders);
             }
         });
     }
