@@ -24,6 +24,11 @@ public class RecordingDataSourceConfig {
     }
 
     @Bean
+    TestCustomFieldTargets testCustomFieldTargets() {
+        return new TestCustomFieldTargets();
+    }
+
+    @Bean
     FlakyRetiredReferences flakyRetiredReferences() {
         return new FlakyRetiredReferences();
     }
