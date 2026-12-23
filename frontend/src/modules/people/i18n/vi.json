@@ -40,7 +40,16 @@
       "checklists": "Checklist tiếp nhận / nghỉ việc",
       "preboarding": "Hồ sơ trước khi nhận việc",
       "discipline": "Kỷ luật lao động",
-      "rewards": "Khen thưởng"
+      "rewards": "Khen thưởng",
+      "talentGroup": "Hiệu suất & phát triển",
+      "appraisalCycles": "Kỳ đánh giá",
+      "trainingSessions": "Lớp đào tạo",
+      "trainingCompliance": "Đào tạo bắt buộc",
+      "expenseClaims": "Chi phí & tạm ứng",
+      "expenseExports": "Xuất chi phí cho kế toán",
+      "myAppraisals": "Đánh giá của tôi",
+      "myTraining": "Đào tạo của tôi",
+      "myExpenses": "Chi phí & tạm ứng của tôi"
     }
   }
 }

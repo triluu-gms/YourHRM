@@ -1,6 +1,7 @@
 package vn.yourhrm.people.internal.application;
 
 import static vn.yourhrm.shared.auth.api.PermissionAction.ADMIN;
+import static vn.yourhrm.shared.auth.api.PermissionAction.APPROVE;
 import static vn.yourhrm.shared.auth.api.PermissionAction.CREATE;
 import static vn.yourhrm.shared.auth.api.PermissionAction.EXECUTE;
 import static vn.yourhrm.shared.auth.api.PermissionAction.EXPORT;
@@ -114,7 +115,25 @@ class PeoplePermissionCatalogue implements PermissionCatalogue {
                 of(PeoplePermissions.LIABILITY_UPDATE, UPDATE, "Xử lý bồi thường trách nhiệm vật chất",
                         "Handle material liability").asSensitive(),
                 of(PeoplePermissions.REWARD_VIEW, VIEW, "Xem khen thưởng", "View rewards"),
-                of(PeoplePermissions.REWARD_UPDATE, UPDATE, "Đề xuất khen thưởng", "Propose rewards"));
+                of(PeoplePermissions.REWARD_UPDATE, UPDATE, "Đề xuất khen thưởng", "Propose rewards"),
                 // end Dev3 ppl-p2
+                // Dev4 ppl-p2
+                of(PeoplePermissions.APPRAISAL_VIEW, VIEW, "Xem kết quả đánh giá", "View appraisals"),
+                of(PeoplePermissions.APPRAISAL_UPDATE, UPDATE, "Quản lý chu kỳ đánh giá", "Manage appraisal cycles"),
+                of(PeoplePermissions.APPRAISAL_REVIEW, UPDATE, "Đánh giá nhân viên (quản lý)",
+                        "Review employees (manager)"),
+                of(PeoplePermissions.APPRAISAL_CALIBRATE, APPROVE, "Hiệu chỉnh xếp loại", "Calibrate ratings"),
+                of(PeoplePermissions.TRAINING_VIEW, VIEW, "Xem đào tạo", "View training"),
+                of(PeoplePermissions.TRAINING_UPDATE, UPDATE, "Quản lý đào tạo", "Manage training"),
+                of(PeoplePermissions.TRAINING_BOND_UPDATE, UPDATE, "Quản lý cam kết đào tạo",
+                        "Manage training commitments"),
+                of(PeoplePermissions.EXPENSE_VIEW, VIEW, "Xem chi phí và tạm ứng", "View expenses and advances"),
+                of(PeoplePermissions.EXPENSE_UPDATE, UPDATE, "Xử lý chi phí và tạm ứng (tài chính)",
+                        "Process expenses and advances (finance)"),
+                of(PeoplePermissions.EXPENSE_CONFIG, ADMIN, "Cấu hình loại chi phí và hạn mức",
+                        "Configure expense types and limits"),
+                of(PeoplePermissions.EXPENSE_EXPORT, EXPORT, "Xuất file hoàn ứng cho kế toán",
+                        "Export reimbursements to accounting"));
+                // end Dev4 ppl-p2
     }
 }

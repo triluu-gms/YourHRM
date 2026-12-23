@@ -1,0 +1,69 @@
+{
+  "cycles": {
+    "title": "Chu kỳ đánh giá",
+    "intro": "Lập chu kỳ, khởi động cho nhân viên trong phạm vi và chuyển giai đoạn.",
+    "empty": "Chưa có chu kỳ đánh giá",
+    "new": "Tạo chu kỳ",
+    "code": "Mã",
+    "name": "Tên chu kỳ",
+    "type": "Loại",
+    "period": "Kỳ đánh giá",
+    "periodStart": "Từ ngày",
+    "periodEnd": "Đến ngày",
+    "template": "Mẫu đánh giá",
+    "phase": "Giai đoạn",
+    "count": "Số phiếu",
+    "goalSettingDue": "Hạn đặt mục tiêu",
+    "selfReviewDue": "Hạn tự đánh giá",
+    "managerReviewDue": "Hạn quản lý đánh giá",
+    "launch": "Khởi động",
+    "launchConfirm": "Tạo phiếu đánh giá cho mọi nhân viên trong đối tượng?",
+    "launched": "Đã tạo {count} phiếu đánh giá",
+    "advance": "Chuyển sang",
+    "advanced": "Đã chuyển giai đoạn",
+    "created": "Đã tạo chu kỳ",
+    "required": "Bắt buộc"
+  },
+  "types": {
+    "ANNUAL": "Hằng năm",
+    "SEMI_ANNUAL": "Nửa năm",
+    "QUARTERLY": "Hằng quý",
+    "MONTHLY_KPI": "KPI hằng tháng",
+    "PROBATION": "Thử việc"
+  },
+  "phases": {
+    "PLANNING": "Lập kế hoạch",
+    "GOAL_SETTING": "Đặt mục tiêu",
+    "MID_REVIEW": "Đánh giá giữa kỳ",
+    "SELF_REVIEW": "Tự đánh giá",
+    "MANAGER_REVIEW": "Quản lý đánh giá",
+    "CALIBRATION": "Hiệu chỉnh",
+    "CLOSED": "Đã chốt",
+    "CANCELLED": "Đã hủy"
+  },
+  "mine": {
+    "title": "Đánh giá của tôi",
+    "intro": "Mục tiêu, tự đánh giá và kết quả đánh giá của bạn.",
+    "empty": "Bạn chưa có phiếu đánh giá",
+    "cycle": "Chu kỳ",
+    "goals": "Mục tiêu",
+    "selfScore": "Điểm tự đánh giá",
+    "score": "Điểm cuối cùng",
+    "rating": "Xếp loại",
+    "acknowledge": "Xác nhận đã xem",
+    "acknowledged": "Đã xác nhận kết quả",
+    "pending": "Chưa chốt"
+  },
+  "goalsStatuses": {
+    "DRAFT": "Đang soạn",
+    "SUBMITTED": "Chờ duyệt",
+    "APPROVED": "Đã duyệt",
+    "RETURNED": "Trả lại"
+  },
+  "errors": {
+    "invalid-phase": "Thao tác không hợp lệ ở giai đoạn hiện tại của chu kỳ",
+    "weights-must-total-100": "Tổng trọng số phải bằng 100",
+    "manager-reviews-missing": "Còn phiếu chưa có đánh giá của quản lý",
+    "goals-locked": "Mục tiêu đã gửi duyệt, không sửa được"
+  }
+}

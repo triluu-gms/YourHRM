@@ -75,6 +75,20 @@ export const peopleMenu: MenuEntry[] = [
       { key: 'people-integration-inbox', labelKey: 'nav.people.integrationInbox', path: '/people/integration-inbox', permissions: [P.IMPORT_RUN] },
     ],
   },
+  // Dev4 ppl-p2
+  {
+    key: 'people-talent',
+    labelKey: 'nav.people.talentGroup',
+    icon: 'audit',
+    workspace: 'people',
+    children: [
+      { key: 'people-appraisal-cycles', labelKey: 'nav.people.appraisalCycles', path: '/people/appraisal-cycles', permissions: [P.APPRAISAL_VIEW] },
+      { key: 'people-training-sessions', labelKey: 'nav.people.trainingSessions', path: '/people/training-sessions', permissions: [P.TRAINING_VIEW] },
+      { key: 'people-training-compliance', labelKey: 'nav.people.trainingCompliance', path: '/people/training-compliance', permissions: [P.TRAINING_VIEW] },
+      { key: 'people-expense-claims', labelKey: 'nav.people.expenseClaims', path: '/people/expense-claims', permissions: [P.EXPENSE_VIEW] },
+      { key: 'people-expense-exports', labelKey: 'nav.people.expenseExports', path: '/people/expense-exports', permissions: [P.EXPENSE_EXPORT] },
+    ],
+  },
   {
     key: 'people-ess',
     labelKey: 'nav.people.essGroup',
@@ -90,6 +104,10 @@ export const peopleMenu: MenuEntry[] = [
       { key: 'people-me-letters', labelKey: 'nav.people.myLetters', path: '/people/me/letters', permissions: [P.ESS_VIEW] },
       { key: 'people-me-employee-documents', labelKey: 'nav.people.myEmployeeDocuments', path: '/people/me/employee-documents', permissions: [P.ESS_VIEW] },
       { key: 'people-me-resignation', labelKey: 'nav.people.myResignation', path: '/people/me/resignation', permissions: [P.ESS_VIEW] },
+      // Dev4 ppl-p2
+      { key: 'people-me-appraisals', labelKey: 'nav.people.myAppraisals', path: '/people/me/appraisals', permissions: [P.ESS_VIEW] },
+      { key: 'people-me-training', labelKey: 'nav.people.myTraining', path: '/people/me/training', permissions: [P.ESS_VIEW] },
+      { key: 'people-me-expenses', labelKey: 'nav.people.myExpenses', path: '/people/me/expenses', permissions: [P.ESS_VIEW] },
     ],
   },
 ];

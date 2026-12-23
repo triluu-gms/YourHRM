@@ -1,0 +1,744 @@
+package vn.yourhrm.people.internal.application.appraisal;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import vn.yourhrm.people.api.PeoplePermissions;
+import vn.yourhrm.people.internal.application.ApprovalSubjects;
+import vn.yourhrm.people.internal.application.EmployeeAccess;
+import vn.yourhrm.people.internal.application.appraisal.AppraisalConfigService.TemplateView;
+import vn.yourhrm.people.internal.application.appraisal.AppraisalCycleService.GoalInput;
+import vn.yourhrm.people.internal.application.appraisal.AppraisalRecords.AppraisalView;
+import vn.yourhrm.people.internal.application.appraisal.AppraisalRecords.CheckinView;
+import vn.yourhrm.people.internal.application.appraisal.AppraisalRecords.CycleView;
+import vn.yourhrm.people.internal.application.appraisal.AppraisalRecords.GoalView;
+import vn.yourhrm.people.internal.application.appraisal.AppraisalRecords.ReviewView;
+import vn.yourhrm.people.internal.application.contract.ContractRecords;
+import vn.yourhrm.people.internal.application.contract.ContractRecords.ContractView;
+import vn.yourhrm.people.internal.application.contract.ContractTerms;
+import vn.yourhrm.people.internal.application.contract.ProbationService;
+import vn.yourhrm.people.internal.application.family.SelfServiceScope;
+import vn.yourhrm.people.internal.domain.appraisal.AppraisalForm;
+import vn.yourhrm.people.internal.domain.appraisal.AppraisalForm.WeightedGoal;
+import vn.yourhrm.people.internal.infra.HrDb;
+import vn.yourhrm.people.internal.infra.HrJson;
+import vn.yourhrm.people.internal.infra.HrTransactional;
+import vn.yourhrm.shared.auth.api.AuthorizationService;
+import vn.yourhrm.shared.common.error.ApiException;
+import vn.yourhrm.shared.common.id.Ids;
+import vn.yourhrm.shared.common.time.BusinessClock;
+import vn.yourhrm.shared.workflow.api.WorkflowService;
+import vn.yourhrm.shared.workflow.api.WorkflowService.StartRequest;
+
+/**
+ * One appraisal (BR-PPL-091/092/094, process P6), acted on by three parties:
+ * <ul>
+ *   <li>the employee (ESS, {@code hr.ess.request} SELF): proposes goals for the manager's approval
+ *       ({@code hr.APPRAISAL_GOALS}), records progress check-ins, writes the self review, acknowledges the final
+ *       result; peers write the peer reviews they were asked for;</li>
+ *   <li>the line manager ({@code hr.appraisal.review}, usually DIRECT_REPORTS): sets goals (approved at once), writes
+ *       the manager review (the score proposes the rating), asks peers for a 360 review;</li>
+ *   <li>HR ({@code hr.appraisal.update}): cancels an appraisal, starts and finalises probation appraisals and turns the
+ *       recommendation into the probation result of BR-PPL-052.</li>
+ * </ul>
+ * A FINALISED appraisal is locked (BR-PPL-092); only the employee's acknowledgement is recorded afterwards.
+ */
+@Service
+public class AppraisalService {
+
+    /** Who acts on an appraisal. */
+    public enum Actor {
+        SELF, MANAGER, HR
+    }
+
+    public record Detail(AppraisalView appraisal, CycleView cycle, TemplateView template, List<GoalView> goals,
+            List<CheckinView> checkins, List<ReviewView> reviews) {
+    }
+
+    public record CheckinInput(LocalDate checkinDate, BigDecimal actualValue, BigDecimal progressPct,
+            String comment) {
+    }
+
+    public record ReviewInput(Map<String, BigDecimal> goalScores, Map<String, BigDecimal> competencyScores,
+            String recommendation, String comment, Integer version) {
+    }
+
+    public record ProbationStart(UUID templateId, UUID reviewerEmploymentId) {
+    }
+
+    public record ProbationResultInput(LocalDate resultDate, String signatoryName, String signatoryTitle,
+            ContractTerms nextContract, LocalDate endsOn, Integer version) {
+    }
+
+    public record ProbationApplied(AppraisalView appraisal, ProbationService.Recorded result) {
+    }
+
+    private final HrDb db;
+    private final HrJson json;
+    private final AppraisalRecords records;
+    private final AppraisalConfigService config;
+    private final AppraisalCycleService cycles;
+    private final EmployeeAccess access;
+    private final SelfServiceScope self;
+    private final AuthorizationService authz;
+    private final WorkflowService workflow;
+    private final ContractRecords contracts;
+    private final ProbationService probation;
+    private final BusinessClock clock;
+
+    public AppraisalService(HrDb db, HrJson json, AppraisalRecords records, AppraisalConfigService config,
+            AppraisalCycleService cycles, EmployeeAccess access, SelfServiceScope self, AuthorizationService authz,
+            WorkflowService workflow, ContractRecords contracts, ProbationService probation, BusinessClock clock) {
+        this.db = db;
+        this.json = json;
+        this.records = records;
+        this.config = config;
+        this.cycles = cycles;
+        this.access = access;
+        this.self = self;
+        this.authz = authz;
+        this.workflow = workflow;
+        this.contracts = contracts;
+        this.probation = probation;
+        this.clock = clock;
+    }
+
+    // ================================================================================================ reads
+
+    /** HR / manager view ({@code hr.appraisal.view} or {@code hr.appraisal.review} on the employee). */
+    @HrTransactional(readOnly = true)
+    public Detail detail(UUID id) {
+        AppraisalView a = records.appraisal(id);
+        LocalDate today = clock.today();
+        if (!access.can(PeoplePermissions.APPRAISAL_VIEW, a.employmentId(), today)
+                && !access.can(PeoplePermissions.APPRAISAL_REVIEW, a.employmentId(), today)) {
+            throw ApiException.notFound("Appraisal", id);
+        }
+        return detail(a, records.reviews(id));
+    }
+
+    /**
+     * The employee's view of an own appraisal: the manager review and the proposed rating only once finalised, peer
+     * reviews never (anonymous 360).
+     */
+    @HrTransactional(readOnly = true)
+    public Detail myDetail(UUID id) {
+        AppraisalView a = requireOwn(id);
+        boolean finalised = "FINALISED".equals(a.status());
+        List<ReviewView> reviews = records.reviews(id).stream()
+                .filter(r -> "SELF".equals(r.reviewerType()) || ("MANAGER".equals(r.reviewerType()) && finalised))
+                .toList();
+        if (!"FINALISED".equals(a.status())) {
+            a = new AppraisalView(a.id(), a.employmentId(), a.personId(), a.legalEntityId(), a.employeeNo(),
+                    a.employeeName(), a.appraisalType(), a.cycleId(), a.cycleCode(), a.templateId(), a.contractId(),
+                    a.periodStart(), a.periodEnd(), a.status(), a.goalsStatus(), a.reviewerEmploymentId(),
+                    a.selfScore(), null, null, null, null, null, null, null, null, null, a.employeeComment(), null,
+                    a.version());
+        }
+        return detail(a, reviews);
+    }
+
+    private Detail detail(AppraisalView a, List<ReviewView> reviews) {
+        CycleView c = a.cycleId() == null ? null : records.cycle(a.cycleId());
+        return new Detail(a, c, config.template(a.templateId()), records.goalsOfAppraisal(a.id()),
+                records.checkins(a.id()), reviews);
+    }
+
+    /** The current user's own appraisals, newest first. */
+    @HrTransactional(readOnly = true)
+    public List<AppraisalView> mine() {
+        List<UUID> employments = self.require(PeoplePermissions.ESS_VIEW).employmentIds();
+        return db.jdbc().sql(AppraisalRecords.APPRAISAL_SELECT + " " + """
+                         where a.tenant_id = :t and a.employment_id in (:e) and a.status <> 'CANCELLED'
+                         order by a.period_end desc, a.created_at desc""")
+                .param("t", tenant()).param("e", employments).query((rs, n) -> AppraisalRecords.appraisal(rs)).list();
+    }
+
+    /** Open appraisals the user reviews as manager ({@code hr.appraisal.review} scope), e.g. the team page. */
+    @HrTransactional(readOnly = true)
+    public List<AppraisalView> team(boolean includeClosed) {
+        LocalDate today = clock.today();
+        var scope = access.scope(PeoplePermissions.APPRAISAL_REVIEW, today, "s");
+        Set<UUID> own = ownEmployments();
+        return db.jdbc().sql(AppraisalRecords.APPRAISAL_SELECT + " " + """
+                          left join lateral (select x.org_unit_id, x.location_id from hr.assignment x
+                                where x.tenant_id = e.tenant_id and x.employment_id = e.id
+                                  and x.assignment_type = 'PRIMARY' and x.superseded_at is null
+                                order by (x.valid_during @> cast(:asOf as date)) desc, x.valid_from desc limit 1) pa on true
+                         where a.tenant_id = :t and (:all or a.status not in ('FINALISED','CANCELLED'))
+                           and""" + " " + scope.sql() + " order by a.period_end desc, e.employee_no")
+                .param("t", tenant()).param("asOf", today).param("all", includeClosed).params(scope.params())
+                .query((rs, n) -> AppraisalRecords.appraisal(rs)).list().stream()
+                .filter(a -> !own.contains(a.employmentId())).toList();
+    }
+
+    /** Peer reviews the current user was asked to write. */
+    @HrTransactional(readOnly = true)
+    public List<Map<String, Object>> myPeerReviews() {
+        List<UUID> employments = self.require(PeoplePermissions.ESS_VIEW).employmentIds();
+        return db.jdbc().sql("""
+                        select r.id as review_id, r.status, r.version, a.id as appraisal_id, a.cycle_code,
+                               a.period_end, p.full_name as employee_name, e.employee_no
+                          from hr.appraisal_review r
+                          join hr.appraisal a on a.tenant_id = r.tenant_id and a.id = r.appraisal_id
+                          join hr.employment e on e.tenant_id = a.tenant_id and e.id = a.employment_id
+                          join hr.person p on p.tenant_id = e.tenant_id and p.id = e.person_id
+                         where r.tenant_id = :t and r.reviewer_type = 'PEER' and r.reviewer_employment_id in (:e)
+                           and a.status not in ('FINALISED','CANCELLED')
+                         order by a.period_end desc""")
+                .param("t", tenant()).param("e", employments).query((rs, n) -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("reviewId", rs.getObject("review_id", UUID.class));
+                    m.put("appraisalId", rs.getObject("appraisal_id", UUID.class));
+                    m.put("cycleCode", rs.getString("cycle_code"));
+                    m.put("periodEnd", rs.getObject("period_end", LocalDate.class));
+                    m.put("employeeName", rs.getString("employee_name"));
+                    m.put("employeeNo", rs.getString("employee_no"));
+                    m.put("status", rs.getString("status"));
+                    m.put("version", rs.getInt("version"));
+                    return m;
+                }).list();
+    }
+
+    // ================================================================================================ goals
+
+    /**
+     * Replaces the individual goals of an appraisal while they are open (goals DRAFT / RETURNED; appraisal not yet
+     * in review). A goal may cascade from a company / org-unit goal of the cycle; a key result belongs to an
+     * objective of the same appraisal (given by its index in the list, {@code parentIndex}).
+     */
+    @HrTransactional
+    public List<GoalView> saveGoals(UUID id, Actor actor, List<GoalItem> goals, Integer version) {
+        AppraisalView a = require(id, actor);
+        AppraisalCycleService.checkVersion(a.version(), version);
+        if (a.closed() || !List.of("DRAFT", "RETURNED").contains(a.goalsStatus())
+                || (!a.probation() && !"DRAFT".equals(a.status()))) {
+            throw ApiException.conflict("goals-locked", "The goals can no longer change (status " + a.status()
+                    + ", goals " + a.goalsStatus() + ")");
+        }
+        List<GoalItem> items = goals == null ? List.of() : goals;
+        db.jdbc().sql("""
+                        delete from hr.kpi_goal g where g.tenant_id = :t and g.appraisal_id = :a
+                           and not exists (select 1 from hr.kpi_goal_checkin c where c.tenant_id = g.tenant_id
+                                            and c.goal_id = g.id)""")
+                .param("t", tenant()).param("a", id).update();
+        if (!records.goalsOfAppraisal(id).isEmpty()) {
+            throw ApiException.conflict("goals-have-checkins", "Goals with progress check-ins cannot be replaced");
+        }
+        List<UUID> ids = new ArrayList<>();
+        int i = 0;
+        for (GoalItem g : items) {
+            String kind = AppraisalCycleService.kind(g.goalKind());
+            UUID parent = g.parentGoalId();
+            if ("KEY_RESULT".equals(kind)) {
+                if (g.parentIndex() == null || g.parentIndex() < 0 || g.parentIndex() >= ids.size()
+                        || !"OBJECTIVE".equals(AppraisalCycleService.kind(items.get(g.parentIndex()).goalKind()))) {
+                    throw ApiException.unprocessable("invalid-parent-goal",
+                            "A key result names an objective listed before it (parentIndex)");
+                }
+                parent = ids.get(g.parentIndex());
+            } else if (parent != null) {
+                GoalView p = records.goal(parent);
+                if (p.appraisalId() != null || a.cycleId() == null || !a.cycleId().equals(p.cycleId())) {
+                    throw ApiException.unprocessable("invalid-parent-goal",
+                            "A goal cascades from a company / org-unit goal of the same cycle");
+                }
+            }
+            ids.add(cycles.insertGoal(a.cycleId(), id, "INDIVIDUAL", null, new GoalInput("INDIVIDUAL", null, parent,
+                    g.kpiId(), kind, g.title(), g.description(), g.unit(), g.targetValue(),
+                    "KEY_RESULT".equals(kind) ? null : g.weight(), g.sortOrder() == null ? i : g.sortOrder()), kind));
+            i++;
+        }
+        touch(id);
+        return records.goalsOfAppraisal(id);
+    }
+
+    /** A goal row of {@link #saveGoals}; {@code parentIndex}: the objective of a key result, by position. */
+    public record GoalItem(String goalKind, String title, String description, UUID kpiId, String unit,
+            BigDecimal targetValue, BigDecimal weight, UUID parentGoalId, Integer parentIndex, Integer sortOrder) {
+    }
+
+    /**
+     * Submits the goals: the employee's proposal goes to the line manager ({@code hr.APPRAISAL_GOALS}); goals set by
+     * the manager or HR are approved at once. Weights of the scored goals (KPIs and objectives) total 100, or are all
+     * empty (equal shares).
+     */
+    @HrTransactional
+    public AppraisalView submitGoals(UUID id, Actor actor, Integer version) {
+        AppraisalView a = require(id, actor);
+        AppraisalCycleService.checkVersion(a.version(), version);
+        if (a.closed() || !List.of("DRAFT", "RETURNED").contains(a.goalsStatus())) {
+            throw ApiException.conflict("goals-locked", "The goals were already submitted");
+        }
+        TemplateView t = config.template(a.templateId());
+        List<GoalView> scored = records.goalsOfAppraisal(id).stream()
+                .filter(g -> !"KEY_RESULT".equals(g.goalKind())).toList();
+        if (t.goalWeight().signum() > 0 && scored.isEmpty()) {
+            throw ApiException.unprocessable("goals-required", "Set at least one goal");
+        }
+        long weighted = scored.stream().filter(g -> g.weight() != null).count();
+        if (weighted > 0 && (weighted != scored.size() || scored.stream().map(GoalView::weight)
+                .reduce(BigDecimal.ZERO, BigDecimal::add).compareTo(AppraisalForm.HUNDRED) != 0)) {
+            throw ApiException.unprocessable("goal-weights-must-total-100",
+                    "Give every goal a weight, totalling 100%, or none (equal shares)");
+        }
+        if (actor != Actor.SELF) {
+            setGoalsStatus(id, "APPROVED");
+            return records.appraisal(id);
+        }
+        setGoalsStatus(id, "SUBMITTED");
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("cycleCode", a.cycleCode());
+        summary.put("goalCount", scored.size());
+        ApprovalSubjects.ofEmployment(db, summary, a.employmentId());
+        UUID[] org = org(a.employmentId());
+        workflow.start(new StartRequest(AppraisalCatalogues.PROCESS_GOALS, AppraisalCatalogues.SUBJECT_TYPE, id,
+                a.version() + 1, "appraisal-goals:" + id + ":" + (a.version() + 1), null, a.personId(),
+                a.legalEntityId(), org[0], org[1], null, summary, Map.of(), Map.of()));
+        return records.appraisal(id);
+    }
+
+    /** Workflow outcome of {@code hr.APPRAISAL_GOALS}. */
+    @HrTransactional
+    public Map<String, Object> applyGoalsOutcome(UUID id, String outcome) {
+        AppraisalView a = records.appraisal(id);
+        if (!"SUBMITTED".equals(a.goalsStatus())) {
+            return Map.of("goalsStatus", a.goalsStatus(), "ignored", true);
+        }
+        String status = switch (outcome) {
+            case "APPROVED" -> "APPROVED";
+            case "REJECTED" -> "RETURNED";
+            default -> "DRAFT";
+        };
+        setGoalsStatus(id, status);
+        return Map.of("goalsStatus", status);
+    }
+
+    private void setGoalsStatus(UUID id, String status) {
+        db.jdbc().sql("""
+                        update hr.appraisal set goals_status = :s, updated_by = :actor, version = version + 1
+                         where tenant_id = :t and id = :id""")
+                .param("s", status).param("actor", actor()).param("t", tenant()).param("id", id).update();
+    }
+
+    /**
+     * A progress check-in of a goal or key result (mid-year review, OKR progress; BR-PPL-091): updates the goal's
+     * actual value and progress; a key result's progress rolls up to its objective (average of its key results).
+     */
+    @HrTransactional
+    public GoalView checkin(UUID id, UUID goalId, Actor actor, CheckinInput in) {
+        AppraisalView a = require(id, actor);
+        if (a.closed()) {
+            throw ApiException.conflict("appraisal-closed", "The appraisal is closed");
+        }
+        GoalView g = records.goal(goalId);
+        if (!id.equals(g.appraisalId())) {
+            throw ApiException.notFound("Goal", goalId);
+        }
+        if (in.progressPct() != null && (in.progressPct().signum() < 0
+                || in.progressPct().compareTo(BigDecimal.valueOf(1000)) > 0)) {
+            throw ApiException.unprocessable("invalid-progress", "Progress lies in 0..1000 %");
+        }
+        BigDecimal progress = in.progressPct();
+        if (progress == null && in.actualValue() != null && g.targetValue() != null && g.targetValue().signum() != 0) {
+            progress = in.actualValue().multiply(AppraisalForm.HUNDRED).divide(g.targetValue(), 2, RoundingMode.HALF_UP)
+                    .max(BigDecimal.ZERO).min(BigDecimal.valueOf(1000));
+        }
+        db.jdbc().sql("""
+                        insert into hr.kpi_goal_checkin (tenant_id, id, goal_id, checkin_date, actual_value,
+                               progress_pct, comment, recorded_by, created_by)
+                        values (:t, :id, :g, :d, :v, :p, :c, :actor, :actor)""")
+                .param("t", tenant()).param("id", Ids.newId()).param("g", goalId)
+                .param("d", in.checkinDate() == null ? clock.today() : in.checkinDate()).param("v", in.actualValue())
+                .param("p", progress).param("c", AppraisalConfigService.trim(in.comment())).param("actor", actor())
+                .update();
+        db.jdbc().sql("""
+                        update hr.kpi_goal set actual_value = coalesce(:v, actual_value),
+                               progress_pct = coalesce(:p, progress_pct), updated_by = :actor, version = version + 1
+                         where tenant_id = :t and id = :g""")
+                .param("v", in.actualValue()).param("p", progress).param("actor", actor()).param("t", tenant())
+                .param("g", goalId).update();
+        if ("KEY_RESULT".equals(g.goalKind()) && g.parentGoalId() != null) {
+            db.jdbc().sql("""
+                            update hr.kpi_goal o set progress_pct = (select round(avg(coalesce(k.progress_pct, 0)), 2)
+                                     from hr.kpi_goal k where k.tenant_id = o.tenant_id and k.parent_goal_id = o.id
+                                      and k.goal_kind = 'KEY_RESULT'),
+                                   updated_by = :actor, version = version + 1
+                             where o.tenant_id = :t and o.id = :p""")
+                    .param("actor", actor()).param("t", tenant()).param("p", g.parentGoalId()).update();
+        }
+        return records.goal(goalId);
+    }
+
+    // ================================================================================================ reviews
+
+    /**
+     * Saves (and with {@code submit} submits) a review. SELF: in the self-review phase (any open state of a probation
+     * appraisal). MANAGER: in the manager-review phase; the submitted score proposes the rating, and a probation
+     * appraisal needs the PASS / FAIL recommendation. PEER: the reviewer named for this appraisal.
+     */
+    @HrTransactional
+    public ReviewView review(UUID id, String reviewerType, ReviewInput in, boolean submit) {
+        String type = reviewerType == null ? "" : reviewerType.toUpperCase(Locale.ROOT);
+        AppraisalView a = switch (type) {
+            case "SELF" -> require(id, Actor.SELF);
+            case "MANAGER" -> require(id, Actor.MANAGER);
+            case "PEER" -> records.appraisal(id);
+            default -> throw ApiException.unprocessable("invalid-reviewer-type", "SELF, MANAGER or PEER");
+        };
+        if (a.closed() || "CALIBRATION".equals(a.status())) {
+            throw ApiException.conflict("appraisal-locked", "The reviews of this appraisal are closed");
+        }
+        if ("SELF".equals(type) && !a.probation() && !"SELF_REVIEW".equals(a.status())) {
+            throw ApiException.conflict("invalid-phase", "The self review is open in the self-review phase");
+        }
+        if ("MANAGER".equals(type) && !a.probation() && !"MANAGER_REVIEW".equals(a.status())) {
+            throw ApiException.conflict("invalid-phase", "The manager review is open in the manager-review phase");
+        }
+        UUID reviewer = switch (type) {
+            case "SELF" -> a.employmentId();
+            case "MANAGER" -> a.reviewerEmploymentId();
+            default -> peerReviewer(a);
+        };
+        ReviewView existing = records.reviews(id).stream()
+                .filter(r -> r.reviewerType().equals(type)
+                        && ("MANAGER".equals(type) || java.util.Objects.equals(r.reviewerEmploymentId(), reviewer)))
+                .findFirst().orElse(null);
+        if ("PEER".equals(type) && existing == null) {
+            throw ApiException.notFound("Peer review", id);
+        }
+        if (existing != null && "SUBMITTED".equals(existing.status())) {
+            throw ApiException.conflict("review-submitted", "The review was already submitted");
+        }
+        if (existing != null) {
+            AppraisalCycleService.checkVersion(existing.version(), in.version());
+        }
+        TemplateView t = config.template(a.templateId());
+        AppraisalForm form = t.form();
+        Map<String, BigDecimal> gs = in.goalScores() == null ? Map.of() : in.goalScores();
+        Map<String, BigDecimal> cs = in.competencyScores() == null ? Map.of() : in.competencyScores();
+        List<GoalView> scored = records.goalsOfAppraisal(id).stream()
+                .filter(g -> !"KEY_RESULT".equals(g.goalKind())).toList();
+        List<WeightedGoal> goals = scored.stream().map(g -> new WeightedGoal(g.id().toString(), g.weight())).toList();
+        for (BigDecimal s : concat(gs, cs)) {
+            if (s != null) {
+                try {
+                    form.checkScore(s);
+                } catch (IllegalArgumentException e) {
+                    throw ApiException.unprocessable("invalid-score", e.getMessage());
+                }
+            }
+        }
+        String rec = in.recommendation() == null ? null : in.recommendation().toUpperCase(Locale.ROOT);
+        if (rec != null && !List.of("PASS", "FAIL").contains(rec)) {
+            throw ApiException.unprocessable("invalid-recommendation", "The recommendation is PASS or FAIL");
+        }
+        BigDecimal overall = null;
+        if (submit) {
+            if (!a.probation() && t.goalWeight().signum() > 0 && !"APPROVED".equals(a.goalsStatus())
+                    && !"PEER".equals(type)) {
+                throw ApiException.unprocessable("goals-not-approved", "The goals are not approved yet");
+            }
+            try {
+                overall = form.overall(goals, gs, cs);
+            } catch (IllegalArgumentException e) {
+                String msg = e.getMessage();
+                int colon = msg.indexOf(':');
+                throw ApiException.unprocessable(colon > 0 ? msg.substring(0, colon) : "invalid-scores", msg);
+            }
+            if ("MANAGER".equals(type) && a.probation() && rec == null) {
+                throw ApiException.unprocessable("recommendation-required",
+                        "A probation appraisal needs the PASS / FAIL recommendation");
+            }
+        }
+        UUID reviewId = existing == null ? Ids.newId() : existing.id();
+        if (existing == null) {
+            db.jdbc().sql("""
+                            insert into hr.appraisal_review (tenant_id, id, appraisal_id, reviewer_type,
+                                   reviewer_employment_id, goal_scores, competency_scores, overall_score,
+                                   recommendation, comment, status, submitted_at, created_by)
+                            values (:t, :id, :a, :type, :rev, cast(:gs as jsonb), cast(:cs as jsonb), :o, :rec, :c,
+                                    :st, case when :sub then now() end, :actor)""")
+                    .param("t", tenant()).param("id", reviewId).param("a", id).param("type", type)
+                    .param("rev", reviewer).param("gs", json.write(gs)).param("cs", json.write(cs))
+                    .param("o", overall).param("rec", rec).param("c", AppraisalConfigService.trim(in.comment()))
+                    .param("st", submit ? "SUBMITTED" : "DRAFT").param("sub", submit).param("actor", actor())
+                    .update();
+        } else {
+            db.jdbc().sql("""
+                            update hr.appraisal_review set goal_scores = cast(:gs as jsonb),
+                                   competency_scores = cast(:cs as jsonb), overall_score = :o, recommendation = :rec,
+                                   comment = :c, status = :st, submitted_at = case when :sub then now() end,
+                                   reviewer_employment_id = :rev, updated_by = :actor, version = version + 1
+                             where tenant_id = :t and id = :id""")
+                    .param("gs", json.write(gs)).param("cs", json.write(cs)).param("o", overall).param("rec", rec)
+                    .param("c", AppraisalConfigService.trim(in.comment())).param("st", submit ? "SUBMITTED" : "DRAFT")
+                    .param("sub", submit).param("rev", reviewer).param("actor", actor()).param("t", tenant())
+                    .param("id", reviewId).update();
+        }
+        if (submit && "SELF".equals(type)) {
+            db.jdbc().sql("""
+                            update hr.appraisal set self_score = :s, updated_by = :actor, version = version + 1
+                             where tenant_id = :t and id = :id""")
+                    .param("s", overall).param("actor", actor()).param("t", tenant()).param("id", id).update();
+        }
+        if (submit && "MANAGER".equals(type)) {
+            String proposed = form.rating(overall).map(AppraisalForm.RatingBand::code).orElse(null);
+            db.jdbc().sql("""
+                            update hr.appraisal set manager_score = :s, proposed_rating_code = :r,
+                                   recommendation = :rec, updated_by = :actor, version = version + 1
+                             where tenant_id = :t and id = :id""")
+                    .param("s", overall).param("r", proposed).param("rec", rec).param("actor", actor())
+                    .param("t", tenant()).param("id", id).update();
+        }
+        return records.reviews(id).stream().filter(r -> r.id().equals(reviewId)).findFirst().orElseThrow();
+    }
+
+    private UUID peerReviewer(AppraisalView a) {
+        List<UUID> mine = self.require(PeoplePermissions.ESS_REQUEST).employmentIds();
+        return db.jdbc().sql("""
+                        select reviewer_employment_id from hr.appraisal_review
+                         where tenant_id = :t and appraisal_id = :a and reviewer_type = 'PEER'
+                           and reviewer_employment_id in (:e) limit 1""")
+                .param("t", tenant()).param("a", a.id()).param("e", mine).query(UUID.class).optional()
+                .orElseThrow(() -> ApiException.notFound("Peer review", a.id()));
+    }
+
+    /** Asks colleagues for a peer / 360 review (cycle with peer reviews enabled; BR-PPL-092, optional). */
+    @HrTransactional
+    public List<ReviewView> addPeers(UUID id, List<UUID> employmentIds) {
+        AppraisalView a = require(id, Actor.MANAGER);
+        if (a.closed() || "CALIBRATION".equals(a.status())) {
+            throw ApiException.conflict("appraisal-locked", "The reviews of this appraisal are closed");
+        }
+        if (a.cycleId() == null || !records.cycle(a.cycleId()).peerReviewEnabled()) {
+            throw ApiException.unprocessable("peer-review-disabled", "Peer reviews are not enabled for this cycle");
+        }
+        for (UUID e : employmentIds == null ? List.<UUID>of() : new HashSet<>(employmentIds)) {
+            if (e.equals(a.employmentId())) {
+                throw ApiException.unprocessable("invalid-peer", "The employee is not their own peer");
+            }
+            boolean live = db.jdbc().sql("""
+                            select exists (select 1 from hr.employment where tenant_id = :t and id = :e
+                                            and status = 'ACTIVE')""")
+                    .param("t", tenant()).param("e", e).query(Boolean.class).single();
+            if (!live) {
+                throw ApiException.unprocessable("invalid-peer", "Peer " + e + " is not an active employee");
+            }
+            db.jdbc().sql("""
+                            insert into hr.appraisal_review (tenant_id, id, appraisal_id, reviewer_type,
+                                   reviewer_employment_id, created_by)
+                            values (:t, :id, :a, 'PEER', :e, :actor) on conflict do nothing""")
+                    .param("t", tenant()).param("id", Ids.newId()).param("a", id).param("e", e)
+                    .param("actor", actor()).update();
+        }
+        return records.reviews(id).stream().filter(r -> "PEER".equals(r.reviewerType())).toList();
+    }
+
+    // ================================================================================================ closing
+
+    /** The employee confirms having seen the final result, with an optional comment. */
+    @HrTransactional
+    public AppraisalView acknowledge(UUID id, String comment) {
+        AppraisalView a = requireOwn(id);
+        if (!"FINALISED".equals(a.status())) {
+            throw ApiException.conflict("not-finalised", "Only a final result can be acknowledged");
+        }
+        if (a.acknowledgedAt() != null) {
+            throw ApiException.conflict("already-acknowledged", "The result was already acknowledged");
+        }
+        db.jdbc().sql("""
+                        update hr.appraisal set acknowledged_at = now(), employee_comment = :c, updated_by = :actor,
+                               version = version + 1 where tenant_id = :t and id = :id""")
+                .param("c", AppraisalConfigService.trim(comment)).param("actor", actor()).param("t", tenant())
+                .param("id", id).update();
+        return records.appraisal(id);
+    }
+
+    @HrTransactional
+    public AppraisalView cancel(UUID id, Integer version) {
+        AppraisalView a = require(id, Actor.HR);
+        AppraisalCycleService.checkVersion(a.version(), version);
+        if (a.closed()) {
+            throw ApiException.conflict("appraisal-closed", "The appraisal is already closed");
+        }
+        db.jdbc().sql("""
+                        update hr.appraisal set status = 'CANCELLED', updated_by = :actor, version = version + 1
+                         where tenant_id = :t and id = :id""")
+                .param("actor", actor()).param("t", tenant()).param("id", id).update();
+        return records.appraisal(id);
+    }
+
+    // ================================================================================================ probation
+
+    /**
+     * Starts the probation appraisal of a contract with probation (BR-PPL-094): a PROBATION template, period = the
+     * probation, reviewer = the line manager unless named. One live probation appraisal per contract.
+     */
+    @HrTransactional
+    public AppraisalView startProbation(UUID contractId, ProbationStart in) {
+        ContractView c = contracts.require(contractId);
+        access.require(PeoplePermissions.APPRAISAL_UPDATE, c.employmentId(), clock.today());
+        if (!c.hasProbation()) {
+            throw ApiException.unprocessable("no-probation", "Contract " + c.contractNo() + " has no probation");
+        }
+        if (c.probationResult() != null) {
+            throw ApiException.conflict("probation-result-recorded", "The probation result is already recorded");
+        }
+        if (!List.of("ACTIVE", "DRAFT").contains(c.status())) {
+            throw ApiException.unprocessable("invalid-contract-status", "The contract is " + c.status());
+        }
+        TemplateView t = in.templateId() == null ? null : config.template(in.templateId());
+        if (t == null || !"PROBATION".equals(t.templateType()) || !t.active()) {
+            throw ApiException.unprocessable("invalid-template", "Use an active PROBATION template");
+        }
+        boolean live = db.jdbc().sql("""
+                        select exists (select 1 from hr.appraisal where tenant_id = :t and contract_id = :c
+                                        and status <> 'CANCELLED')""")
+                .param("t", tenant()).param("c", contractId).query(Boolean.class).single();
+        if (live) {
+            throw ApiException.conflict("probation-appraisal-exists", "The probation of " + c.contractNo()
+                    + " is already being appraised");
+        }
+        UUID reviewer = in.reviewerEmploymentId() != null ? in.reviewerEmploymentId() : db.jdbc().sql(
+                        "select pa.manager_employment_id from " + EmployeeAccess.EMPLOYMENT_SCOPE_JOIN
+                        + " where e.tenant_id = :t and e.id = :e")
+                .param("t", tenant()).param("e", c.employmentId()).param("asOf", clock.today())
+                .query(UUID.class).optional().orElse(null);
+        UUID id = Ids.newId();
+        String code = "PROBATION-" + c.contractNo();
+        long n = db.jdbc().sql("""
+                        select count(*) from hr.appraisal where tenant_id = :t and employment_id = :e
+                           and cycle_code like :code""")
+                .param("t", tenant()).param("e", c.employmentId()).param("code", code + "%").query(Long.class)
+                .single();
+        db.jdbc().sql("""
+                        insert into hr.appraisal (tenant_id, id, employment_id, appraisal_type, cycle_code,
+                               period_start, period_end, reviewer_employment_id, status, template_id, contract_id,
+                               created_by)
+                        values (:t, :id, :e, 'PROBATION', :code, :ps, :pe, :rev, 'MANAGER_REVIEW', :tpl, :c,
+                                :actor)""")
+                .param("t", tenant()).param("id", id).param("e", c.employmentId())
+                .param("code", n == 0 ? code : code + "-" + (n + 1)).param("ps", c.startDate())
+                .param("pe", c.probationEndDate()).param("rev", reviewer).param("tpl", t.id()).param("c", contractId)
+                .param("actor", actor()).update();
+        return records.appraisal(id);
+    }
+
+    /** HR finalises a probation appraisal once the manager review is in; publishes AppraisalFinalised. */
+    @HrTransactional
+    public AppraisalView finaliseProbation(UUID id, Integer version) {
+        AppraisalView a = require(id, Actor.HR);
+        AppraisalCycleService.checkVersion(a.version(), version);
+        if (!a.probation()) {
+            throw ApiException.unprocessable("not-probation", "Cycle appraisals are finalised with their cycle");
+        }
+        if (a.closed()) {
+            throw ApiException.conflict("appraisal-closed", "The appraisal is already closed");
+        }
+        if (a.managerScore() == null || a.recommendation() == null) {
+            throw ApiException.unprocessable("manager-review-missing", "The manager review is not submitted");
+        }
+        db.jdbc().sql("""
+                        update hr.appraisal set status = 'FINALISED', score = manager_score,
+                               rating_code = proposed_rating_code, finalised_at = now(), finalised_by = :actor,
+                               updated_by = :actor, version = version + 1 where tenant_id = :t and id = :id""")
+                .param("actor", actor()).param("t", tenant()).param("id", id).update();
+        AppraisalView done = records.appraisal(id);
+        cycles.publish(done, config.template(done.templateId()));
+        return done;
+    }
+
+    /**
+     * Records the probation result of BR-PPL-052 from a finalised probation appraisal: the result is the appraisal's
+     * recommendation; the PROBATION_RESULT decision, the next contract (passed probation agreement) and
+     * {@code people.ProbationCompleted} follow the contract rules of {@link ProbationService}.
+     */
+    @HrTransactional
+    public ProbationApplied applyProbationResult(UUID id, ProbationResultInput in) {
+        AppraisalView a = require(id, Actor.HR);
+        AppraisalCycleService.checkVersion(a.version(), in.version());
+        if (!a.probation() || !"FINALISED".equals(a.status())) {
+            throw ApiException.conflict("not-finalised", "Finalise the probation appraisal first");
+        }
+        if (a.probationDecisionId() != null) {
+            throw ApiException.conflict("probation-result-recorded", "The probation result is already recorded");
+        }
+        ProbationService.Recorded r = probation.record(a.contractId(), new ProbationService.Result(
+                a.recommendation(), in.resultDate(), in.signatoryName(), in.signatoryTitle(), in.nextContract(),
+                in.endsOn()));
+        db.jdbc().sql("""
+                        update hr.appraisal set probation_decision_id = :d, updated_by = :actor, version = version + 1
+                         where tenant_id = :t and id = :id""")
+                .param("d", r.decisionId()).param("actor", actor()).param("t", tenant()).param("id", id).update();
+        return new ProbationApplied(records.appraisal(id), r);
+    }
+
+    // ================================================================================================ access
+
+    /** Loads the appraisal and checks the actor may act on it (404 when not). */
+    AppraisalView require(UUID id, Actor actor) {
+        if (actor == Actor.SELF) {
+            return requireOwn(id);
+        }
+        AppraisalView a = records.appraisal(id);
+        LocalDate today = clock.today();
+        String permission = actor == Actor.HR ? PeoplePermissions.APPRAISAL_UPDATE : PeoplePermissions.APPRAISAL_REVIEW;
+        if (!access.can(permission, a.employmentId(), today)) {
+            throw ApiException.notFound("Appraisal", id);
+        }
+        if (actor == Actor.MANAGER && ownEmployments().contains(a.employmentId())) {
+            throw ApiException.unprocessable("own-appraisal", "Nobody reviews their own appraisal as manager");
+        }
+        return a;
+    }
+
+    private AppraisalView requireOwn(UUID id) {
+        List<UUID> mine = self.require(PeoplePermissions.ESS_REQUEST).employmentIds();
+        AppraisalView a = records.appraisal(id);
+        if (!mine.contains(a.employmentId())) {
+            throw ApiException.notFound("Appraisal", id);
+        }
+        return a;
+    }
+
+    private Set<UUID> ownEmployments() {
+        return authz.scopeFor(PeoplePermissions.ESS_VIEW, clock.today()).employmentIds();
+    }
+
+    private UUID[] org(UUID employmentId) {
+        return db.jdbc().sql("select pa.org_unit_id, pa.location_id from " + EmployeeAccess.EMPLOYMENT_SCOPE_JOIN
+                        + " where e.tenant_id = :t and e.id = :e")
+                .param("t", tenant()).param("e", employmentId).param("asOf", clock.today())
+                .query((rs, n) -> new UUID[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)}).optional()
+                .orElse(new UUID[2]);
+    }
+
+    private void touch(UUID id) {
+        db.jdbc().sql("update hr.appraisal set updated_by = :actor, version = version + 1 where tenant_id = :t and id = :id")
+                .param("actor", actor()).param("t", tenant()).param("id", id).update();
+    }
+
+    private static List<BigDecimal> concat(Map<String, BigDecimal> a, Map<String, BigDecimal> b) {
+        List<BigDecimal> out = new ArrayList<>(a.values());
+        out.addAll(b.values());
+        return out;
+    }
+
+    private static UUID tenant() {
+        return AppraisalConfigService.tenant();
+    }
+
+    private static UUID actor() {
+        return AppraisalConfigService.actor();
+    }
+}

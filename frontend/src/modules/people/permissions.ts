@@ -63,6 +63,18 @@ export const PeoplePermissions = {
   REWARD_VIEW: 'hr.reward.view',
   REWARD_UPDATE: 'hr.reward.update',
   // end Dev3 ppl-p2
+  // Dev4 ppl-p2: appraisal, training, expenses (BR-PPL-090..113)
+  APPRAISAL_VIEW: 'hr.appraisal.view',
+  APPRAISAL_UPDATE: 'hr.appraisal.update',
+  APPRAISAL_REVIEW: 'hr.appraisal.review',
+  APPRAISAL_CALIBRATE: 'hr.appraisal.calibrate',
+  TRAINING_VIEW: 'hr.training.view',
+  TRAINING_UPDATE: 'hr.training.update',
+  TRAINING_BOND_UPDATE: 'hr.training_bond.update',
+  EXPENSE_VIEW: 'hr.expense.view',
+  EXPENSE_UPDATE: 'hr.expense.update',
+  EXPENSE_CONFIG: 'hr.expense.config',
+  EXPENSE_EXPORT: 'hr.expense.export',
 } as const;
 
 export type PeoplePermission = (typeof PeoplePermissions)[keyof typeof PeoplePermissions];

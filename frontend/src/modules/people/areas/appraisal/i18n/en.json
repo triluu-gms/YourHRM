@@ -1,0 +1,69 @@
+{
+  "cycles": {
+    "title": "Appraisal cycles",
+    "intro": "Plan a cycle, launch it for the employees in scope and move it through its phases.",
+    "empty": "No appraisal cycle yet",
+    "new": "New cycle",
+    "code": "Code",
+    "name": "Cycle name",
+    "type": "Type",
+    "period": "Period",
+    "periodStart": "From",
+    "periodEnd": "To",
+    "template": "Template",
+    "phase": "Phase",
+    "count": "Appraisals",
+    "goalSettingDue": "Goal setting due",
+    "selfReviewDue": "Self review due",
+    "managerReviewDue": "Manager review due",
+    "launch": "Launch",
+    "launchConfirm": "Create an appraisal for every employee in the population?",
+    "launched": "{count} appraisal(s) created",
+    "advance": "Move to",
+    "advanced": "Phase changed",
+    "created": "Cycle created",
+    "required": "Required"
+  },
+  "types": {
+    "ANNUAL": "Annual",
+    "SEMI_ANNUAL": "Semi-annual",
+    "QUARTERLY": "Quarterly",
+    "MONTHLY_KPI": "Monthly KPI",
+    "PROBATION": "Probation"
+  },
+  "phases": {
+    "PLANNING": "Planning",
+    "GOAL_SETTING": "Goal setting",
+    "MID_REVIEW": "Mid-year review",
+    "SELF_REVIEW": "Self review",
+    "MANAGER_REVIEW": "Manager review",
+    "CALIBRATION": "Calibration",
+    "CLOSED": "Closed",
+    "CANCELLED": "Cancelled"
+  },
+  "mine": {
+    "title": "My appraisals",
+    "intro": "Your goals, self review and appraisal results.",
+    "empty": "You have no appraisal yet",
+    "cycle": "Cycle",
+    "goals": "Goals",
+    "selfScore": "Self score",
+    "score": "Final score",
+    "rating": "Rating",
+    "acknowledge": "Acknowledge",
+    "acknowledged": "Result acknowledged",
+    "pending": "Not final yet"
+  },
+  "goalsStatuses": {
+    "DRAFT": "Draft",
+    "SUBMITTED": "Awaiting approval",
+    "APPROVED": "Approved",
+    "RETURNED": "Returned"
+  },
+  "errors": {
+    "invalid-phase": "Not allowed in the cycle's current phase",
+    "weights-must-total-100": "The weights must total 100",
+    "manager-reviews-missing": "Some appraisals have no manager review yet",
+    "goals-locked": "The goals were submitted and can no longer change"
+  }
+}

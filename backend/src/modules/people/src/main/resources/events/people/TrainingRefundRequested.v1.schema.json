@@ -1,0 +1,58 @@
+{
+  "$schema" : "https://json-schema.org/draft/2020-12/schema",
+  "$id" : "https://schemas.yourhrm.vn/events/people/TrainingRefundRequested.v1.schema.json",
+  "title" : "people.TrainingRefundRequested v1",
+  "description" : "Payload of people.TrainingRefundRequested (People outbox, NFR-PPL-002). The envelope (event_id, event_type, schema_version, tenant_id, legal_entity_id, occurred_at, effective_date, producer, correlation_id, causation_id, retro, person_id, employment_id, initial_load header) is carried by hr.outbox_event columns. No P3 value (D7). Generated from TrainingRefundRequested; a breaking change needs a new schema version.",
+  "x-eventType" : "people.TrainingRefundRequested",
+  "x-schemaVersion" : 1,
+  "type" : "object",
+  "additionalProperties" : false,
+  "required" : [ "tenantId", "legalEntityId", "personId", "employmentId", "effectiveDate", "bondId", "separationId", "refundAmount", "currencyCode", "refundMethod", "commitmentStart", "commitmentEnd" ],
+  "properties" : {
+    "tenantId" : {
+      "type" : "string",
+      "format" : "uuid"
+    },
+    "legalEntityId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "personId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "employmentId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "effectiveDate" : {
+      "type" : [ "string", "null" ],
+      "format" : "date"
+    },
+    "bondId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "separationId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "refundAmount" : {
+      "type" : [ "number", "null" ]
+    },
+    "currencyCode" : {
+      "type" : [ "string", "null" ]
+    },
+    "refundMethod" : {
+      "type" : [ "string", "null" ]
+    },
+    "commitmentStart" : {
+      "type" : [ "string", "null" ],
+      "format" : "date"
+    },
+    "commitmentEnd" : {
+      "type" : [ "string", "null" ],
+      "format" : "date"
+    }
+  }
+}

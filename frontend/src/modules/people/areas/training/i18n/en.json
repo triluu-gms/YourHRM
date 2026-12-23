@@ -1,0 +1,92 @@
+{
+  "sessions": {
+    "title": "Training classes",
+    "intro": "Schedule, seats and status of the training classes.",
+    "empty": "No training class yet",
+    "new": "New class",
+    "course": "Course",
+    "code": "Class code",
+    "titleField": "Class title",
+    "dates": "Dates",
+    "hours": "Hours",
+    "capacity": "Capacity",
+    "enrolled": "Enrolled",
+    "cost": "Class cost",
+    "mode": "Enrolment",
+    "minAttendance": "Minimum attendance (%)",
+    "status": "Status",
+    "move": "Change status",
+    "moved": "Class status updated",
+    "created": "Class created",
+    "required": "Required"
+  },
+  "modes": {
+    "NOMINATION": "Nomination",
+    "SELF_SERVICE": "Self-enrolment",
+    "BOTH": "Nomination and self-enrolment"
+  },
+  "statuses": {
+    "PLANNED": "Planned",
+    "OPEN": "Open for enrolment",
+    "IN_PROGRESS": "In progress",
+    "COMPLETED": "Completed",
+    "CANCELLED": "Cancelled",
+    "PENDING_APPROVAL": "Awaiting approval",
+    "ENROLLED": "Enrolled",
+    "REJECTED": "Rejected",
+    "WITHDRAWN": "Withdrawn",
+    "FAILED": "Failed",
+    "DRAFT": "Draft",
+    "ACTIVE": "Active",
+    "REFUND_REVIEW": "Refund under review",
+    "REFUND_REQUESTED": "Refund requested",
+    "WAIVED": "Waived"
+  },
+  "compliance": {
+    "title": "Mandatory training compliance",
+    "intro": "Status of the mandatory training (e.g. occupational safety) of each employee.",
+    "empty": "No data",
+    "asOf": "As of",
+    "status": "Status",
+    "all": "All",
+    "employee": "Employee",
+    "requirement": "Requirement",
+    "lastCompleted": "Last completed",
+    "validUntil": "Valid until",
+    "export": "Export CSV"
+  },
+  "complianceStatuses": {
+    "COMPLIANT": "Compliant",
+    "EXPIRING": "Expiring",
+    "EXPIRED": "Expired",
+    "GRACE": "In grace period",
+    "MISSING": "Missing"
+  },
+  "mine": {
+    "title": "My training",
+    "openTitle": "Classes open for enrolment",
+    "openEmpty": "No class is open",
+    "enrol": "Enrol",
+    "enrolConfirm": "Enrol in this class? Your line manager approves it.",
+    "enrolled": "Enrolment sent",
+    "withdraw": "Withdraw",
+    "withdrawn": "Enrolment withdrawn",
+    "enrolmentsTitle": "My classes",
+    "enrolmentsEmpty": "You are not enrolled in any class",
+    "attendance": "Attendance",
+    "result": "Result",
+    "bondsTitle": "Training commitments",
+    "bondsEmpty": "You have no training commitment",
+    "commitment": "Commitment period",
+    "refund": "Refund amount"
+  },
+  "errors": {
+    "enrolment-closed": "The class no longer takes enrolments",
+    "session-full": "The class is full",
+    "already-enrolled": "The employee is already enrolled in this class",
+    "withdraw-not-allowed": "Only an enrolment of a class not yet started can be withdrawn",
+    "invalid-status-transition": "The class cannot move to this status",
+    "session-not-running": "Attendance and results are recorded while the class runs",
+    "certificate-type-required": "A course that issues a certificate names the certificate type"
+  }
+}

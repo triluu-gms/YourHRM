@@ -40,7 +40,16 @@
       "checklists": "On/offboarding checklists",
       "preboarding": "Pre-hire documents",
       "discipline": "Labour discipline",
-      "rewards": "Rewards"
+      "rewards": "Rewards",
+      "talentGroup": "Performance & development",
+      "appraisalCycles": "Appraisal cycles",
+      "trainingSessions": "Training classes",
+      "trainingCompliance": "Mandatory training",
+      "expenseClaims": "Expenses & advances",
+      "expenseExports": "Expense finance export",
+      "myAppraisals": "My appraisals",
+      "myTraining": "My training",
+      "myExpenses": "My expenses & advances"
     }
   }
 }
