@@ -154,8 +154,7 @@ ALTER TABLE att.raw_punch ADD CONSTRAINT raw_punch_online_ck
      AND (source NOT IN ('MOBILE','WEB') OR capture_id IS NOT NULL)
      AND (validation_status <> 'MERGED' OR (merged_into_id IS NOT NULL AND employment_id IS NOT NULL))
      AND (validation_status <> 'REVIEW' OR employment_id IS NOT NULL)) NOT VALID;
-CREATE INDEX IF NOT EXISTS raw_punch_review_ix ON att.raw_punch (tenant_id, work_date_hint)
-  WHERE validation_status = 'REVIEW';
+-- no index for REVIEW punches: the review list reads att.punch_capture (punch_capture_review_ix)
 
 -- MERGED is a final state like VALID / IGNORED; REVIEW is resolved once (VALID or IGNORED)
 CREATE OR REPLACE FUNCTION att.tg_raw_punch_guard()
