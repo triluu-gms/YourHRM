@@ -123,6 +123,23 @@ class PayrollPermissionCatalogue implements PermissionCatalogue {
                 of(PayrollPermissions.GOLDEN_VERIFY, EXECUTE, "Chạy bộ golden test lương với gói tham số pháp lý nháp",
                         "Run the payroll golden pack against a draft legal pack"),
                 of(PayrollPermissions.GOLDEN_SIGNOFF, EXECUTE, "Ký xác nhận kết quả golden test của gói tham số pháp lý",
-                        "Sign off the golden-pack result of a legal pack version"));
+                        "Sign off the golden-pack result of a legal pack version"),
+                // Dev1 pay-p2
+                of(PayrollPermissions.FORMULA_TRIAL, EXECUTE, "Chạy thử công thức với một nhân viên và kỳ lương",
+                        "Try a formula on one employee and pay period"),
+                of(PayrollPermissions.TEMPLATE_APPLY, EXECUTE, "Áp dụng mẫu cấu hình lương Việt Nam",
+                        "Apply the Vietnamese payroll starter template"),
+                of(PayrollPermissions.FX_VIEW, VIEW, "Xem chính sách tỷ giá và tỷ giá đã dùng khi tính lương",
+                        "View the exchange-rate policies and the rates payroll runs used"),
+                of(PayrollPermissions.FX_UPDATE, UPDATE, "Cấu hình chính sách tỷ giá cho lương ngoại tệ",
+                        "Configure the exchange-rate policies of foreign-currency salaries"),
+                of(PayrollPermissions.ESTIMATE_RUN, EXECUTE, "Ước tính chi phí lương (gross/net, chi phí người sử dụng lao động)",
+                        "Estimate pay cost (gross/net, employer cost)"),
+                of(PayrollPermissions.INPUT_API, EXECUTE, "Đẩy dữ liệu biến đổi qua API",
+                        "Push variable inputs through the API"),
+                of(PayrollPermissions.COSTALLOC_VIEW, VIEW, "Xem quy tắc và kết quả phân bổ chi phí lương",
+                        "View the pay cost allocation rules and results"),
+                of(PayrollPermissions.COSTALLOC_UPDATE, UPDATE, "Cấu hình và thực hiện phân bổ chi phí lương",
+                        "Configure and run the pay cost allocation"));
     }
 }

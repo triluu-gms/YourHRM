@@ -115,6 +115,13 @@ public class RunCalculator {
     private final SettlementPay settlementPay;
     private final vn.yourhrm.payroll.internal.application.retro.RetroService retroDetection;
     private int chunkSize = RunChunks.DEFAULT_SIZE;
+    // BR-PAY-013 (Dev1 pay-p2): rates of foreign-currency salaries kept per run; setter-injected (one touch point)
+    private vn.yourhrm.payroll.internal.application.fx.FxService fx;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void fx(vn.yourhrm.payroll.internal.application.fx.FxService fx) {
+        this.fx = fx;
+    }
 
     RunCalculator(RunStore store, PayGroupStore groups, ProjectionStore projections, CalcInputAssembler assembler,
             RunConfigSnapshotService configs, PitLedgerService pitLedger, PitFinalisationStore finalisations,
@@ -347,6 +354,19 @@ public class RunCalculator {
                 header.put("probationPayAfterEnd", a.probationPayAfterEnd() == null ? null
                         : a.probationPayAfterEnd().toString());
                 header.put("notes", a.notes());
+                if (!a.fx().isEmpty()) { // BR-PAY-013 (Dev1 pay-p2): the rates of foreign-currency salaries
+                    header.put("fx", a.fx().stream().map(f -> {
+                        Map<String, Object> x = new LinkedHashMap<>();
+                        x.put("salaryRecordId", f.salaryRecordId());
+                        x.put("currency", f.fromCurrency());
+                        x.put("rateType", f.rateType());
+                        x.put("rateDate", f.rateDate().toString());
+                        x.put("rate", f.rate());
+                        x.put("source", f.source());
+                        return (Object) x;
+                    }).toList());
+                }
+                fx.record(run.id(), m.employmentId(), plan.calcSeq(), a.fx());
                 sources.put("salary_records", a.salaryRecordIds());
                 sources.put("attendance", a.attResultId() == null ? List.of()
                         : List.of(Map.of("result_id", a.attResultId(), "version", a.attResultVersion())));

@@ -233,4 +233,36 @@ public final class PayrollPermissions {
      * (US-PAY-087/088); the settlement run itself is calculated, submitted and paid with the run permissions.
      */
     public static final String SETTLEMENT_UPDATE = "pay.settlement.update";
+
+    // Dev1 pay-p2 (BR-PAY-006/011/013/029/114/124) -----------------------------------------------------------------
+
+    /**
+     * Try a formula (text or version) on one employee and pay period and see the intermediate values and the effect
+     * on the pay lines (BR-PAY-006); nothing is stored. Scope: the employment's legal entity.
+     */
+    public static final String FORMULA_TRIAL = "pay.formula.trial";
+
+    /** Apply the Vietnamese starter template (components, formulas, structures, GL mapping) to the tenant (BR-PAY-011). */
+    public static final String TEMPLATE_APPLY = "pay.template.apply";
+
+    /** See the exchange-rate policies of foreign-currency salaries and the rates runs used (BR-PAY-013). */
+    public static final String FX_VIEW = "pay.fx.view";
+
+    /** Configure the exchange-rate policies of foreign-currency salaries (BR-PAY-013). */
+    public static final String FX_UPDATE = "pay.fx.update";
+
+    /**
+     * The pay cost estimate (BR-PAY-124, IF-PAY-P-15): gross from net or net from gross and the employer cost of a
+     * hypothetical salary; no employee data. Always on (R2-18), granted with the offer / simulation roles.
+     */
+    public static final String ESTIMATE_RUN = "pay.estimate.run";
+
+    /** Push variable inputs through the API (BR-PAY-029 P2): SaaS API clients, idempotent batches. */
+    public static final String INPUT_API = "pay.input.api";
+
+    /** See cost allocation rules and the allocation of a run's employee cost (BR-PAY-114). */
+    public static final String COSTALLOC_VIEW = "pay.costalloc.view";
+
+    /** Configure cost allocation rules (percent / project time) and allocate a run's employee cost (BR-PAY-114). */
+    public static final String COSTALLOC_UPDATE = "pay.costalloc.update";
 }
