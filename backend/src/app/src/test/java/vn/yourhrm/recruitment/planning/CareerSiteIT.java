@@ -215,4 +215,60 @@ class CareerSiteIT extends IntegrationTest {
         send(w.planner(), "/postings/" + topcv + "/import-applications", null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.received").value(0));
     }
+
+    ResultActions applyInternal(TestUser employee, UUID opening, UUID employment) throws Exception {
+        var b = multipart(BASE + "/internal-board/jobs/" + opening + "/apply")
+                .file(new MockMultipartFile("application", "", MediaType.APPLICATION_JSON_VALUE,
+                        ("{\"employmentId\":\"" + employment + "\"}").getBytes(StandardCharsets.UTF_8)));
+        return mvc.perform(b.with(as(employee)));
+    }
+
+    int managerNotices(PlanningWorld w, TestUser manager) {
+        return ADMIN.queryForObject("""
+                select count(*) from core.notification where tenant_id = ? and recipient_user_id = ?
+                   and event_code = 'rec.InternalApplicationSubmitted'""", Integer.class, w.tenant(), manager.userId());
+    }
+
+    @Test
+    void theCurrentManagerIsNotifiedOfAnInternalApplicationWhileTheSettingIsOn() throws Exception {
+        // BR-REC-015, D-rec-dev1-16: default on; the manager is the applicant's reporting line in People
+        PlanningWorld w = PlanningWorld.create(ADMIN, FIX, "rec-notify-mgr");
+        UUID req = approvedRequisition(w, 3);
+        UUID internal = postedOpening(w, req, ",\"titleVi\":\"Trưởng nhóm kế toán\",\"visibility\":\"INTERNAL\"",
+                "INTERNAL_BOARD");
+        PeopleFixtures people = new PeopleFixtures(ADMIN, FIX);
+        PeopleFixtures.Employee boss = people.employee(w.tenant(), w.le(), w.unit(), "Lê", "Quản Lý",
+                LocalDate.parse("2020-01-01"));
+        people.link(w.manager(), boss);
+        PeopleFixtures.Employee an = people.employee(w.tenant(), w.le(), w.unit(), boss, "Nguyễn", "An",
+                LocalDate.parse("2024-01-01"));
+        PeopleFixtures.Employee binh = people.employee(w.tenant(), w.le(), w.unit(), boss, "Trần", "Bình",
+                LocalDate.parse("2024-01-01"));
+        // interim (D-rec-r2-dev1-01): the applicant sees their own employee record (hr.employee.view on SELF)
+        TestUser anUser = w.userWith(FIX, "SELF", List.of(), RecruitmentPermissions.INTERNAL_BOARD_SELF,
+                "hr.employee.view");
+        people.link(anUser, an);
+        TestUser binhUser = w.userWith(FIX, "SELF", List.of(), RecruitmentPermissions.INTERNAL_BOARD_SELF,
+                "hr.employee.view");
+        people.link(binhUser, binh);
+
+        applyInternal(anUser, internal, an.employmentId()).andExpect(status().isCreated());
+        assertThat(managerNotices(w, w.manager())).isEqualTo(1);
+        String employeeNo = ADMIN.queryForObject("select employee_no from hr.employment where id = ?", String.class,
+                an.employmentId());
+        assertThat(ADMIN.queryForObject("""
+                select title from core.notification where tenant_id = ? and event_code = 'rec.InternalApplicationSubmitted'""",
+                String.class, w.tenant())).contains(employeeNo);
+        // the applicant is not told about themself; applying again to the same job does not notify again
+        assertThat(managerNotices(w, anUser)).isZero();
+        applyInternal(anUser, internal, an.employmentId());
+        assertThat(managerNotices(w, w.manager())).isEqualTo(1);
+
+        // the tenant switches the policy off: no notice for the next applicant
+        ADMIN.update("""
+                insert into core.setting_value (tenant_id, setting_key, value)
+                values (?, 'rec.internal_applicant_notify_manager', 'false')""", w.tenant());
+        applyInternal(binhUser, internal, binh.employmentId()).andExpect(status().isCreated());
+        assertThat(managerNotices(w, w.manager())).isEqualTo(1);
+    }
 }
