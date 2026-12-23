@@ -8,7 +8,8 @@ import { PermissionGate } from '@/shared/auth';
 import { ConfirmButton, DescriptionList, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
 import { DATE_FORMAT, ISO_DATE, formatDateTime, formatValidity, localizedName } from '@/shared/format';
 import { CorePermissions as P } from '../../permissions';
-import { definitionQuery, useDefinitionStatus, useDeleteDraft, usePublishDraft } from './queries';
+import { definitionQuery, processTypesQuery, useDefinitionStatus, useDeleteDraft, usePublishDraft } from './queries';
+import { effectivePermission } from './designer';
 import { WorkflowStatusTag } from './common';
 import { PublishDefinitionDrawer } from './PublishDefinitionDrawer';
 import { DesignerDrawer } from './DesignerDrawer';
@@ -24,7 +25,9 @@ export function DefinitionDetailPage({ definitionId }: { definitionId: string })
   const fb = useFeedback();
   const status = useDefinitionStatus();
 
+  const processTypes = useQuery(processTypesQuery);
   const definition = query.data;
+  const defaultPermission = processTypes.data?.find((p) => p.code === definition?.processTypeCode)?.approvalPermission ?? null;
   if (query.isLoading) return <Skeleton active />;
   if (query.error || !definition) {
     return <Result status="404" title={t('instance.notFound')} extra={query.error ? <ProblemAlert error={query.error} /> : null} />;
@@ -90,7 +93,7 @@ export function DefinitionDetailPage({ definitionId }: { definitionId: string })
                 <Typography.Text type="secondary">{formatValidity(v.validFrom, v.validTo, '…')}</Typography.Text>
               </Space>
             ),
-            children: <VersionPanel version={v} definition={definition} />,
+            children: <VersionPanel version={v} definition={definition} defaultPermission={defaultPermission} />,
           }))}
         />
       </Space>
@@ -103,7 +106,15 @@ export function DefinitionDetailPage({ definitionId }: { definitionId: string })
 
 // ------------------------------------------------------------------------------------------------ version
 
-function VersionPanel({ version, definition }: { version: VersionView; definition: DefinitionView }) {
+function VersionPanel({
+  version,
+  definition,
+  defaultPermission,
+}: {
+  version: VersionView;
+  definition: DefinitionView;
+  defaultPermission: string | null;
+}) {
   const { t } = useTranslation('core-workflow');
   const [showRaw, setShowRaw] = useState(false);
   return (
@@ -141,7 +152,7 @@ function VersionPanel({ version, definition }: { version: VersionView; definitio
           </Button>
         }
       >
-        <StepsTable steps={version.steps} />
+        <StepsTable steps={version.steps} defaultPermission={defaultPermission} />
         {showRaw ? (
           <Typography.Paragraph code style={{ whiteSpace: 'pre-wrap', marginTop: 12 }} data-testid="definition-raw">
             {JSON.stringify({ conditions: version.conditions, steps: version.steps, onResolverFailure: version.onResolverFailure }, null, 2)}
@@ -183,7 +194,25 @@ function ConditionsView({ conditions }: { conditions: Conditions }) {
   );
 }
 
-function StepsTable({ steps }: { steps: StepTemplate[] }) {
+/** CORE-P2-31: the permission a step's approval exercises, marked when it comes from the process type. */
+function PermissionCell({ step, defaultPermission }: { step: StepTemplate; defaultPermission: string | null }) {
+  const { t } = useTranslation('core-workflow');
+  const code = effectivePermission(step, defaultPermission);
+  if (!code) return null;
+  return (
+    <span>
+      <Typography.Text code>{code}</Typography.Text>
+      {step.permission ? null : (
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          {' '}
+          ({t('designer.permissionFromType')})
+        </Typography.Text>
+      )}
+    </span>
+  );
+}
+
+function StepsTable({ steps, defaultPermission }: { steps: StepTemplate[]; defaultPermission: string | null }) {
   const { t, i18n } = useTranslation('core-workflow');
   return (
     <Table<StepTemplate>
@@ -235,6 +264,20 @@ function StepsTable({ steps }: { steps: StepTemplate[] }) {
               </Space>
             ) : null;
           },
+        },
+        {
+          title: t('designer.permission'),
+          key: 'permission',
+          render: (_, step) =>
+            step.stepType === 'PARALLEL' ? (
+              <Space direction="vertical" size={2}>
+                {(step.branches ?? []).flatMap((b) =>
+                  b.steps.map((bs) => <PermissionCell key={bs.stepKey} step={bs} defaultPermission={defaultPermission} />),
+                )}
+              </Space>
+            ) : (
+              <PermissionCell step={step} defaultPermission={defaultPermission} />
+            ),
         },
         {
           title: t('designer.slaHours'),

@@ -1,7 +1,12 @@
 import { useId, type ReactNode } from 'react';
 import { Button, Card, Col, Input, InputNumber, Row, Select, Space, Switch, Tooltip, Typography } from 'antd';
 import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { usePermission } from '@/shared/auth';
+import { localizedName } from '@/shared/format';
+import { CorePermissions as P } from '../../permissions';
+import { permissionCatalogueOptions } from '../access/queries';
 import { UserPicker } from './common';
 import {
   BREACH_ACTIONS,
@@ -15,7 +20,7 @@ import {
   type StepTemplate,
   type StepType,
 } from './api';
-import { BUILT_IN_FIELDS, DESIGNER_RESOLVERS, RESOLVER_PARAMS, allKeys, emptyResolver, newStep, parseHours } from './designer';
+import { BUILT_IN_FIELDS, DESIGNER_RESOLVERS, RESOLVER_PARAMS, allKeys, emptyResolver, hasApprovalPermission, newStep, parseHours } from './designer';
 import './i18n';
 
 /**
@@ -30,11 +35,14 @@ export function StepsEditor({
   allowsAutoApprove,
   nested = false,
   allSteps,
+  defaultPermission,
 }: {
   value: StepTemplate[];
   onChange: (steps: StepTemplate[]) => void;
   conditionFields: string[];
   allowsAutoApprove: boolean;
+  /** CORE-P2-31: the process type's `approvalPermission`, used by steps without their own. */
+  defaultPermission?: string | null;
   /** Inside a parallel branch: no PARALLEL type. */
   nested?: boolean;
   /** The whole design (for unique keys); defaults to `value`. */
@@ -64,6 +72,7 @@ export function StepsEditor({
           root={root}
           conditionFields={conditionFields}
           allowsAutoApprove={allowsAutoApprove}
+          defaultPermission={defaultPermission}
           onChange={(s) => set(i, s)}
           onMove={(by) => move(i, by)}
           onRemove={() => onChange(value.filter((_, j) => j !== i))}
@@ -107,6 +116,7 @@ function StepCard({
   root,
   conditionFields,
   allowsAutoApprove,
+  defaultPermission,
   onChange,
   onMove,
   onRemove,
@@ -118,6 +128,7 @@ function StepCard({
   root: StepTemplate[];
   conditionFields: string[];
   allowsAutoApprove: boolean;
+  defaultPermission?: string | null;
   onChange: (s: StepTemplate) => void;
   onMove: (by: number) => void;
   onRemove: () => void;
@@ -199,6 +210,26 @@ function StepCard({
             </Field>
           </Col>
         ) : null}
+        {hasApprovalPermission(step) ? (
+          <Col xs={24} md={8}>
+            <Field
+              label={t('designer.permission')}
+              id={`${id}-perm`}
+              help={
+                defaultPermission
+                  ? t('designer.permissionHelp', { code: defaultPermission })
+                  : t('designer.permissionHelpNone')
+              }
+            >
+              <PermissionPicker
+                id={`${id}-perm`}
+                value={step.permission ?? undefined}
+                onChange={(v) => patch({ permission: v || null })}
+                placeholder={defaultPermission ?? t('designer.permissionNone')}
+              />
+            </Field>
+          </Col>
+        ) : null}
       </Row>
 
       {type === 'PARALLEL' ? (
@@ -208,6 +239,7 @@ function StepCard({
           root={root}
           conditionFields={conditionFields}
           allowsAutoApprove={allowsAutoApprove}
+          defaultPermission={defaultPermission}
         />
       ) : (
         <>
@@ -296,6 +328,49 @@ function StepCard({
         </Row>
       ) : null}
     </Card>
+  );
+}
+
+/**
+ * CORE-P2-31: the permission a step's approval exercises, picked from the permission catalogue (empty = the process
+ * type's). Without `core.permission.view` the catalogue cannot be listed, so the code is typed instead.
+ */
+function PermissionPicker({
+  id,
+  value,
+  onChange,
+  placeholder,
+}: {
+  id: string;
+  value: string | undefined;
+  onChange: (code: string | undefined) => void;
+  placeholder: string;
+}) {
+  const { i18n } = useTranslation('core-workflow');
+  const canList = usePermission(P.PERMISSION_VIEW);
+  const catalogue = useQuery({ ...permissionCatalogueOptions(false), enabled: canList });
+  if (!canList || catalogue.isError) {
+    return <Input id={id} value={value ?? ''} allowClear placeholder={placeholder} onChange={(e) => onChange(e.target.value.trim() || undefined)} />;
+  }
+  const options = (catalogue.data ?? []).map((p) => ({
+    value: p.code,
+    label: `${p.code} – ${localizedName({ nameVi: p.nameVi, nameEn: p.nameEn }, i18n.language)}`,
+  }));
+  // a code saved earlier that the catalogue no longer lists stays visible
+  if (value && !options.some((o) => o.value === value)) options.unshift({ value, label: value });
+  return (
+    <Select
+      id={id}
+      showSearch
+      allowClear
+      optionFilterProp="label"
+      loading={catalogue.isLoading}
+      value={value}
+      placeholder={placeholder}
+      onChange={(v?: string) => onChange(v ?? undefined)}
+      options={options}
+      style={{ width: '100%' }}
+    />
   );
 }
 
@@ -427,12 +502,14 @@ function BranchesEditor({
   root,
   conditionFields,
   allowsAutoApprove,
+  defaultPermission,
 }: {
   branches: StepBranch[];
   onChange: (b: StepBranch[]) => void;
   root: StepTemplate[];
   conditionFields: string[];
   allowsAutoApprove: boolean;
+  defaultPermission?: string | null;
 }) {
   const { t } = useTranslation('core-workflow');
   const id = useId();
@@ -483,6 +560,7 @@ function BranchesEditor({
                 onChange={(steps) => set(i, { steps })}
                 conditionFields={conditionFields}
                 allowsAutoApprove={allowsAutoApprove}
+                defaultPermission={defaultPermission}
                 nested
                 allSteps={root}
               />

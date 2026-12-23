@@ -66,7 +66,8 @@
     "deleted": "Rule deleted",
     "deleteConfirm": "Delete this rule?",
     "required": "Required",
-    "noConflicts": "No conflicts"
+    "noConflicts": "No conflicts",
+    "sameActorHint": "Same-actor rules are directional: they stop whoever exercised permission A at an earlier step from exercising permission B at a later step of the same request. To forbid both orders, create two rules (A→B and B→A)."
   },
   "errors": {
     "approval-required": "A privileged role needs approval: enter a reason to send a request.",

@@ -84,6 +84,20 @@ export interface DesignContext {
 }
 
 const KEY_PATTERN = /^[A-Za-z0-9_.-]{1,64}$/;
+/** `ProcessTypeDefinition.PERMISSION`: a permission code such as `pay.run.approve`. */
+export const PERMISSION_PATTERN = /^[a-z]+(\.[a-z0-9_]+)+$/;
+
+/** Step types whose approval exercises a permission (FYI only informs; PARALLEL is the join of its branches). */
+export function hasApprovalPermission(s: StepTemplate): boolean {
+  const type = s.stepType ?? 'SINGLE';
+  return type !== 'FYI' && type !== 'PARALLEL';
+}
+
+/** CORE-P2-31: the permission a step's approval exercises: its own, else the process type's (null = no SoD check). */
+export function effectivePermission(s: StepTemplate, processTypePermission?: string | null): string | null {
+  if (!hasApprovalPermission(s)) return null;
+  return s.permission?.trim() || processTypePermission || null;
+}
 
 /** Client-side check of a whole design; empty = nothing found. */
 export function validateDesign(steps: StepTemplate[], ctx: DesignContext): DesignError[] {
@@ -125,6 +139,9 @@ function checkStep(s: StepTemplate, path: string, ctx: DesignContext, errors: De
         errors.push({ path, code: 'levelsPositive', values: { step: path } });
       }
     }
+  }
+  if (s.permission?.trim() && hasApprovalPermission(s) && !PERMISSION_PATTERN.test(s.permission.trim())) {
+    errors.push({ path, code: 'badPermission', values: { step: path } });
   }
   for (const c of s.skipIf ?? []) {
     if (!BUILT_IN_FIELDS.includes(c.field) && !ctx.conditionFields.includes(c.field)) {
@@ -170,6 +187,7 @@ export function cleanStep(s: StepTemplate): StepTemplate {
   };
   if (type !== 'PARALLEL' && s.extraResolvers?.length) out.extraResolvers = s.extraResolvers;
   if (s.skipIf?.length) out.skipIf = s.skipIf;
+  if (hasApprovalPermission(s) && s.permission?.trim()) out.permission = s.permission.trim();
   if (type === 'PARALLEL') {
     out.branches = (s.branches ?? []).map((b) => ({
       branchKey: b.branchKey.trim(),

@@ -310,6 +310,11 @@ export interface StepTemplate {
   slaHours?: number | null;
   reminderHours?: number[] | null;
   onBreach?: BreachAction | null;
+  /**
+   * CORE-P2-31: permission code this step's approval exercises (SoD SAME_ACTOR), overriding the process type's
+   * `approvalPermission`; null/absent = the process type's.
+   */
+  permission?: string | null;
 }
 
 /** `WorkflowDefinitionService.Conditions`; empty sets match anything. */

@@ -700,7 +700,8 @@
       "remindersOrder": "Bước {step}: giờ nhắc phải tăng dần, lớn hơn 0 và nhỏ hơn SLA.",
       "breachNeedsSla": "Bước {step}: xử lý quá hạn cần có SLA.",
       "autoApproveNotAllowed": "Bước {step}: loại quy trình này không cho phép tự động duyệt.",
-      "sampleJson": "Giá trị mẫu phải là một đối tượng JSON hợp lệ."
+      "sampleJson": "Giá trị mẫu phải là một đối tượng JSON hợp lệ.",
+      "badPermission": "Bước {step}: quyền phê duyệt phải là mã quyền, ví dụ pay.run.approve."
     },
     "preview": "Xem trước người duyệt",
     "previewHint": "Ai sẽ duyệt một yêu cầu mẫu hôm nay. Không lưu gì.",
@@ -722,7 +723,13 @@
     "activate": "Bật lại quy trình",
     "deactivate": "Ngừng dùng quy trình",
     "activated": "Đã bật quy trình",
-    "deactivated": "Đã ngừng dùng quy trình"
+    "deactivated": "Đã ngừng dùng quy trình",
+    "permission": "Quyền phê duyệt",
+    "permissionHelp": "Để trống = quyền của loại quy trình ({code}). Dùng cho quy tắc phân tách nhiệm vụ (SoD).",
+    "permissionHelpNone": "Để trống = quyền của loại quy trình (chưa khai báo: không kiểm tra SoD). Dùng cho quy tắc phân tách nhiệm vụ (SoD).",
+    "permissionNone": "Không có (không kiểm tra SoD)",
+    "permissionFromType": "theo loại quy trình",
+    "permissionShort": "quyền {code}"
   },
   "delegation": {
     "title": "Ủy quyền phê duyệt",

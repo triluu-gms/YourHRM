@@ -700,7 +700,8 @@
       "remindersOrder": "Step {step}: reminder hours must be ascending, above 0 and below the SLA.",
       "breachNeedsSla": "Step {step}: a breach action needs an SLA.",
       "autoApproveNotAllowed": "Step {step}: this process type does not allow automatic approval.",
-      "sampleJson": "Sample values must be a valid JSON object."
+      "sampleJson": "Sample values must be a valid JSON object.",
+      "badPermission": "Step {step}: the approval permission must be a permission code such as pay.run.approve."
     },
     "preview": "Approver preview",
     "previewHint": "Who would approve a sample request today. Nothing is stored.",
@@ -722,7 +723,13 @@
     "activate": "Re-activate workflow",
     "deactivate": "Deactivate workflow",
     "activated": "Workflow activated",
-    "deactivated": "Workflow deactivated"
+    "deactivated": "Workflow deactivated",
+    "permission": "Approval permission",
+    "permissionHelp": "Empty = the process type's ({code}). Used by segregation-of-duties (SoD) rules.",
+    "permissionHelpNone": "Empty = the process type's (none declared: no SoD check). Used by segregation-of-duties (SoD) rules.",
+    "permissionNone": "None (no SoD check)",
+    "permissionFromType": "from the process type",
+    "permissionShort": "permission {code}"
   },
   "delegation": {
     "title": "Approval delegation",

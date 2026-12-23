@@ -5,7 +5,7 @@ import { USER_ID } from '@/test/fixtures';
 import { render, renderPage, screen, userEvent, waitFor, within } from '@/test/render';
 import { changeLanguage } from '@/shared/i18n';
 import type { DefinitionView, DelegationView, ProcessTypeView, StepTemplate, TaskItem } from './api';
-import { allKeys, cleanStep, newStep, parseHours, validateDesign } from './designer';
+import { allKeys, cleanStep, effectivePermission, newStep, parseHours, validateDesign } from './designer';
 import { TasksPage } from './TasksPage';
 import { DelegationsPage } from './DelegationsPage';
 import { ApprovalLinkPage, tokenFromHash } from './ApprovalLinkPage';
@@ -397,6 +397,85 @@ describe('DesignerDrawer', () => {
       steps: [{ stepKey: 'lm', nameVi: 'Quản lý', stepType: 'SINGLE', slaHours: 8, reminderHours: [4] }],
     });
   }, 40_000);
+});
+
+// ---------------------------------------------------------------------------------------------- step permission (CORE-P2-31)
+
+describe('step approval permission (CORE-P2-31)', () => {
+  const withPermission: ProcessTypeView[] = [{ ...processTypes[0]!, approvalPermission: 'att.leave.approve' }];
+  const catalogue = [
+    { code: 'att.leave.approve', module: 'att', functionCode: 'leave', action: 'approve', nameVi: 'Duyệt nghỉ phép', nameEn: 'Approve leave', sensitive: false, privileged: false, requiresStepUp: false, active: true },
+    { code: 'pay.run.approve', module: 'pay', functionCode: 'run', action: 'approve', nameVi: 'Duyệt bảng lương', nameEn: 'Approve payroll', sensitive: false, privileged: false, requiresStepUp: false, active: true },
+  ];
+
+  it('keeps a valid step permission, drops it on FYI/PARALLEL and falls back to the process type', () => {
+    expect(cleanStep(step('a', { permission: ' pay.run.approve ' })).permission).toBe('pay.run.approve');
+    expect(cleanStep(step('a', { permission: '' })).permission).toBeUndefined();
+    expect(cleanStep(step('a', { stepType: 'FYI', permission: 'pay.run.approve' })).permission).toBeUndefined();
+    expect(validateDesign([step('a', { permission: 'Pay Run' })], ctx).map((e) => e.code)).toContain('badPermission');
+    expect(validateDesign([step('a', { permission: 'pay.run.approve' })], ctx)).toEqual([]);
+    expect(effectivePermission(step('a'), 'att.leave.approve')).toBe('att.leave.approve');
+    expect(effectivePermission(step('a', { permission: 'pay.run.approve' }), 'att.leave.approve')).toBe('pay.run.approve');
+    expect(effectivePermission(step('a'), null)).toBeNull();
+    expect(effectivePermission(step('a', { stepType: 'FYI' }), 'att.leave.approve')).toBeNull();
+  });
+
+  it('picks a step permission from the catalogue, shows it in the preview and saves it', async () => {
+    let saved: Record<string, unknown> | undefined;
+    server.use(
+      http.get(`${API}/core/process-types`, () => HttpResponse.json(withPermission)),
+      http.get(`${API}/core/permissions`, () => HttpResponse.json(catalogue)),
+      http.post(`${API}/core/workflow-definitions/preview`, () =>
+        HttpResponse.json({
+          chain: [{ stepNo: 1, stepKey: 'lm', nameVi: 'Quản lý', nameEn: null, approvers: [USER_ID], via: 'RESOLVER', reason: null, allowReturn: true, stepType: 'SINGLE' }],
+          userNames: { [USER_ID]: 'Nguyễn Quản Lý' },
+          error: null,
+        }),
+      ),
+      http.post(`${API}/core/workflow-definitions/drafts`, async ({ request }) => {
+        saved = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(definition);
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    const single: DefinitionView = { ...definition, versions: [{ ...definition.versions[0]!, steps: [step('lm', { nameVi: 'Quản lý' })] }] };
+    renderPage(<DesignerDrawer open onClose={() => {}} definition={single} />);
+
+    const drawer = await screen.findByRole('dialog');
+    // empty = the process type's permission
+    expect(await within(drawer).findByText(/Empty = the process type's \(att\.leave\.approve\)/)).toBeInTheDocument();
+    await user.click(within(drawer).getByRole('button', { name: /Preview/ }));
+    expect(await within(drawer).findByText(/permission att\.leave\.approve/)).toBeInTheDocument();
+
+    await user.click(within(drawer).getByLabelText('Approval permission'));
+    await pickOption('pay.run.approve – Approve payroll', user);
+    await user.click(within(drawer).getByRole('button', { name: /Preview/ }));
+    expect(await within(drawer).findByText(/permission pay\.run\.approve/)).toBeInTheDocument();
+
+    await user.click(within(drawer).getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => expect(saved).toBeDefined());
+    expect(saved).toMatchObject({ steps: [{ stepKey: 'lm', permission: 'pay.run.approve' }] });
+  }, 40_000);
+
+  it('shows the effective permission of each step on the definition page', async () => {
+    const own: DefinitionView = {
+      ...definition,
+      versions: [{ ...definition.versions[0]!, steps: [step('lm', { nameVi: 'Quản lý', permission: 'pay.run.approve' }), step('hr', { nameVi: 'HR' })] }],
+    };
+    server.use(
+      http.get(`${API}/core/workflow-definitions/${DEFINITION}`, () => HttpResponse.json(own)),
+      http.get(`${API}/core/process-types`, () => HttpResponse.json(withPermission)),
+    );
+    await changeLanguage('vi');
+    renderPage(<DefinitionDetailPage definitionId={DEFINITION} />, { path: `/core/workflow-definitions/${DEFINITION}` });
+
+    expect(await screen.findByText('pay.run.approve')).toBeInTheDocument();
+    expect(await screen.findByText('att.leave.approve')).toBeInTheDocument();
+    expect(screen.getByText(/theo loại quy trình/)).toBeInTheDocument();
+    expect(screen.getAllByText('Quyền phê duyệt').length).toBeGreaterThan(0);
+    await changeLanguage('en');
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------------------------------------- self-approval (CORE-P2-01/02)
