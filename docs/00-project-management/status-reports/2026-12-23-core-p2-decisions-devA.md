@@ -34,13 +34,28 @@ Phạm vi Dev A: Q1 (CORE-P2-03), Q2 (CORE-P2-04), Q6 (CORE-P2-08), Q8 (CORE-P2-
 - Frontend: nhãn trail `SOD_EXCLUDE` (VI/EN), kiểu `approvalPermission` trong `ProcessTypeView`.
 - Test: `WorkflowP2IT.sameActorSodKeepsTheFirstApproverOutOfTheConflictingStep` (không quy tắc: không đổi; bước pool: người duyệt bước 1 bị loại; bước một người: không bị gộp, fallback ESCALATE_UP lên giám đốc, duyệt xong).
 
+### Q6 / CORE-P2-08: đề xuất thay đổi định biên từ kế hoạch nhân sự
+- Sự kiện công khai của Recruitment: `rec.StaffingPlanApproved` (`vn.yourhrm.recruitment.api.StaffingPlanApproved`: `planId`, `legalEntityId`, `planCode`, `planVersion`, `supersededPlanId`, `periodStart/End`, `lines[]` với `positionId`, `proposedPositionRef`, `plannedHc`, `plannedFte`). Core không phụ thuộc Recruitment (Recruitment đã phụ thuộc Core), nên đọc payload JSON qua bus vào DTO riêng.
+- Migration `V202612261010__headcount_proposals.sql`: `core.headcount_proposal` (một đề xuất cho mỗi phiên bản kế hoạch, unique `(tenant, source, plan_id)`; PENDING / APPLIED / DISMISSED / SUPERSEDED) và `core.headcount_proposal_line` (FTE hiện tại lúc nhận và FTE kế hoạch tuyệt đối; PENDING / APPLIED / UNCHANGED / DISMISSED / NO_POSITION / FAILED). RLS, row audit, comment `pii:` mọi cột.
+- Consumer `core.StaffingPlanHeadcount` (`OrgPositionBusConsumers.StaffingPlanConsumer`) → `HeadcountProposalService.receive`: idempotent (inbox + một đề xuất mỗi phiên bản kế hoạch), hiệu lực = `periodStart`; dòng có FTE bằng hiện tại là UNCHANGED; dòng chưa có vị trí Core (vị trí đề xuất) hoặc vị trí không hiệu lực ngày đó là NO_POSITION (chỉ hiển thị). Phiên bản kế hoạch mới làm đề xuất đang chờ của phiên bản cũ thành SUPERSEDED. Thông báo `core.HeadcountProposalReceived` cho người có `core.position.update` trên pháp nhân. Không tự áp dụng.
+- REST `/api/v1/core/headcount-proposals`: GET danh sách (`?status=`) và chi tiết (`core.position.view` trên pháp nhân), POST `/{id}/apply` (`lineIds` tùy chọn, `note`, `version`), POST `/{id}/dismiss` (`reason` bắt buộc, `version`) cần `core.position.update`. Áp dụng = ghi đè `fte_budget` qua `PositionService.changeFrom` từ ngày hiệu lực (quyền của người áp dụng trên từng vị trí), tất cả hoặc không; dòng chờ không chọn thành DISMISSED. Lỗi: 409 `stale-version`, `proposal-not-pending`; 422 `nothing-to-apply`, `line-not-pending`, `reason-required`. Audit `HEADCOUNT_PROPOSAL_RECEIVED/APPLY/DISMISS`.
+- Frontend (khu vực vị trí): trang `/core/positions/headcount-proposals` (+ `/$proposalId` cho link thông báo), nút "Đề xuất định biên" trên trang Vị trí; drawer chi tiết với chọn dòng, áp dụng, bỏ qua kèm lý do; VI/EN; vitest `headcountProposals.test.tsx` (3 test).
+- Test: `HeadcountProposalIT` (payload thật của record Recruitment; gửi lại cùng sự kiện và cùng phiên bản trong sự kiện khác: một đề xuất; không tự áp dụng; người ngoài 403; version cũ 409; áp dụng ghi đè từ 2027-01-01, trước đó giữ nguyên; áp dụng lần hai 409; v2 bị v3 thay thế; bỏ qua cần lý do).
+
 ## Test đã chạy và kết quả
-- `ReorgPackageIT` 7/7, `TenantLifecycleIT` 11/11, `WorkflowP2IT` 7/7, `WorkflowApiIT` 5/5, `RoleGrantAndSodIT` 6/6.
+Lần chạy cuối (sau mọi thay đổi), tất cả xanh, 0 lỗi, 0 bỏ qua:
+- Backend `:app:test`: `WorkflowApiIT` 5, `WorkflowP2IT` 7, `ReorgPackageIT` 7, `PositionApiIT` 2, `RoleGrantAndSodIT` 6, `ArchitectureTest` 15, `ModularityTest` 2, `HeadcountProposalIT` 1, `TenantLifecycleIT` 11, `CorePayrollLockIT` 1, `StaffingPlanIT` 3, `PermissionCatalogueIT` 2, `WorkflowAttachmentTrailIT` 2, `IntegrationCataloguesIT` 3, `migration.*` (SchemaMigrationIT 8, SchemaVersionCheckTest 7, SchemaVersionGuardIT 4, FrozenBaselineTest 1) = 87 test.
+- Backend `:modules:core:test` (unit): 55 test. Tổng backend 142/142.
+- Frontend: `tsc -b --noEmit` sạch; `vitest run src/modules/core/areas/positions src/modules/core/areas/workflow` 35/35. Chạy cả `src/modules/core src/shared`: 225/226, test hỏng là `employer.test.tsx > LocationDetailPage > closes the location with its version` (không đụng tới; chạy riêng khu vực employer thì 26/26 xanh, nghi chậm khi chạy song song).
 
 ## Cần PM/BA chốt
 - Q14: quy tắc SAME_ACTOR mức **WARN** hiện không loại người duyệt trong engine (chỉ BLOCK loại). Đề xuất giữ: WARN dùng cho cảnh báo của module chủ sở hữu qua `checkSameActor`.
 - Q14: quy tắc có hướng (A ở bước trước, B ở bước sau), đúng với `checkSameActor` hiện có. Muốn cấm cả hai chiều thì tạo hai quy tắc.
 - Q14: chưa có module nào khai báo `approvalPermission` cho loại quy trình thật (ví dụ `pay.RUN_APPROVAL`); mỗi module tự khai báo khi cần. Màn thiết kế quy trình chưa có ô chọn quyền theo bước (API đã nhận trường `permission`).
 
+- Q6: dòng kế hoạch của **vị trí đề xuất** (chưa có trong Core) chỉ hiển thị (NO_POSITION); Core không tự tạo vị trí PROPOSED. Admin tạo vị trí, phiên bản kế hoạch sau sẽ mang `positionId`. Cần BA xác nhận.
+- Q6: Recruitment vẫn để `core_sync_status = PENDING` và Javadoc của `StaffingPlanApproved` vẫn ghi "Core has no position-write API yet". Đề xuất Recruitment cập nhật (hoặc Core phát sự kiện phản hồi khi đề xuất được áp dụng/bỏ qua) ở vòng sau.
+- Q2: khoảng kỳ bị ảnh hưởng gửi đi là `[ngày hiệu lực, hôm qua]` theo ngày, không theo kỳ lương/kỳ công; Payroll và T&A tự ánh xạ sang kỳ của mình.
+
 ## Việc tiếp theo
-- Q6 / CORE-P2-08: đề xuất định biên từ `rec.StaffingPlanApproved`.
+- Không còn việc dở trong phạm vi Dev A. Vòng sau (nếu PM/BA chốt): ô chọn quyền theo bước trong màn thiết kế quy trình; module khai báo `approvalPermission` cho loại quy trình thật; Recruitment cập nhật `core_sync_status` theo kết quả đề xuất.
