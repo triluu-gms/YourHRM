@@ -32,7 +32,7 @@ import vn.yourhrm.core.internal.application.AuditRetentionService;
 import vn.yourhrm.core.internal.application.AuditSealer;
 import vn.yourhrm.saas.internal.application.scheduling.PlatformTaskScheduler;
 import vn.yourhrm.saas.internal.application.scheduling.PlatformTaskScheduler.Outcome;
-import vn.yourhrm.saas.internal.infra.SaasDb;
+import vn.yourhrm.saas.internal.infra.SchedulerLockDb;
 import vn.yourhrm.shared.common.scheduling.ScheduledTask;
 import vn.yourhrm.support.IntegrationTest;
 import vn.yourhrm.support.PostgresTestDatabase;
@@ -60,7 +60,7 @@ class AuditChainJobsIT extends IntegrationTest {
     AuditRetentionService retention;
 
     @Autowired
-    SaasDb saasDb;
+    SchedulerLockDb schedulerLockDb;
 
     private static JdbcTemplate sealerConnection() {
         var c = PostgresTestDatabase.container();
@@ -125,8 +125,19 @@ class AuditChainJobsIT extends IntegrationTest {
         // two scheduler instances (two application nodes) over the same database
         DefaultListableBeanFactory bf = new DefaultListableBeanFactory();
         bf.registerSingleton("task", task);
-        PlatformTaskScheduler nodeA = new PlatformTaskScheduler(bf.getBeanProvider(ScheduledTask.class), saasDb, false, 1);
-        PlatformTaskScheduler nodeB = new PlatformTaskScheduler(bf.getBeanProvider(ScheduledTask.class), saasDb, false, 1);
+        // CORE-P2-21: node A locks on the application's scheduler lock pool (the SaaS pool: no URL set in tests),
+        // node B on a dedicated direct pool of its own, as yhrm.scheduler.datasource.* configures in production
+        assertThat(schedulerLockDb.dedicated()).isFalse();
+        var c = PostgresTestDatabase.container();
+        com.zaxxer.hikari.HikariDataSource direct = new com.zaxxer.hikari.HikariDataSource();
+        direct.setJdbcUrl(c.getJdbcUrl());
+        direct.setUsername(c.getUsername());
+        direct.setPassword(c.getPassword());
+        direct.setMaximumPoolSize(2);
+        PlatformTaskScheduler nodeA = new PlatformTaskScheduler(bf.getBeanProvider(ScheduledTask.class),
+                schedulerLockDb, false, 1);
+        PlatformTaskScheduler nodeB = new PlatformTaskScheduler(bf.getBeanProvider(ScheduledTask.class),
+                SchedulerLockDb.of(direct), false, 1);
         ExecutorService pool = Executors.newSingleThreadExecutor();
         Future<Outcome> first = pool.submit(() -> nodeA.runNow(task.name()));
         assertThat(task.started.await(10, TimeUnit.SECONDS)).isTrue();
@@ -141,6 +152,23 @@ class AuditChainJobsIT extends IntegrationTest {
             assertThat(v.lastOutcome()).isEqualTo(Outcome.SUCCEEDED);
             assertThat(v.runs()).isEqualTo(1);
         });
+        // and the other way round: B holds it, A skips
+        BlockingTask second = new BlockingTask();
+        DefaultListableBeanFactory bf2 = new DefaultListableBeanFactory();
+        bf2.registerSingleton("task", second);
+        PlatformTaskScheduler a2 = new PlatformTaskScheduler(bf2.getBeanProvider(ScheduledTask.class),
+                schedulerLockDb, false, 1);
+        PlatformTaskScheduler b2 = new PlatformTaskScheduler(bf2.getBeanProvider(ScheduledTask.class),
+                SchedulerLockDb.of(direct), false, 1);
+        ExecutorService pool2 = Executors.newSingleThreadExecutor();
+        Future<Outcome> heldByB = pool2.submit(() -> b2.runNow(second.name()));
+        assertThat(second.started.await(10, TimeUnit.SECONDS)).isTrue();
+        assertThat(a2.runNow(second.name())).isEqualTo(Outcome.SKIPPED_LOCKED);
+        second.release.countDown();
+        assertThat(heldByB.get(20, TimeUnit.SECONDS)).isEqualTo(Outcome.SUCCEEDED);
+        pool2.shutdown();
+        assertThat(second.runs.get()).isEqualTo(1);
+        direct.close();
         // bad declarations fail at start-up
         DefaultListableBeanFactory bad = new DefaultListableBeanFactory();
         bad.registerSingleton("bad", new ScheduledTask() {
@@ -153,8 +181,39 @@ class AuditChainJobsIT extends IntegrationTest {
             public void run(Run run) {
             }
         });
-        assertThatThrownBy(() -> new PlatformTaskScheduler(bad.getBeanProvider(ScheduledTask.class), saasDb, false, 1))
+        assertThatThrownBy(() -> new PlatformTaskScheduler(bad.getBeanProvider(ScheduledTask.class), schedulerLockDb,
+                false, 1))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    /** CORE-P2-22: audit.purge_partition is owned by yhrm_owner and callable only by the retention job's role. */
+    @Test
+    void onlyTheRetentionJobRoleMayCallPurgePartition() {
+        Map<String, Object> fn = ADMIN.queryForMap("""
+                select pg_get_userbyid(p.proowner) as owner, p.prosecdef as definer,
+                       has_function_privilege('public', p.oid, 'EXECUTE') as public_exec
+                  from pg_proc p where p.oid = 'audit.purge_partition(text, jsonb)'::regprocedure""");
+        assertThat(fn).containsEntry("owner", "yhrm_owner").containsEntry("definer", true)
+                .containsEntry("public_exec", false);
+        assertThat(ADMIN.queryForObject("select rolbypassrls from pg_roles where rolname = 'yhrm_owner'",
+                Boolean.class)).isTrue();
+        String can = "select has_function_privilege(?, 'audit.purge_partition(text, jsonb)', 'EXECUTE')";
+        assertThat(ADMIN.queryForObject(can, Boolean.class, "yhrm_audit_sealer")).isTrue();
+        for (String role : List.of("yhrm_app_core", "yhrm_app_saas", "yhrm_app_hr", "yhrm_app_att", "yhrm_app_pay",
+                "yhrm_app_rec", "yhrm_platform", "yhrm_relay")) {
+            assertThat(ADMIN.queryForObject(can, Boolean.class, role)).as(role).isFalse();
+        }
+        // the application's role is refused at call time; the sealer gets past the privilege check (and the
+        // function then refuses an unknown partition)
+        var c = PostgresTestDatabase.container();
+        JdbcTemplate app = new JdbcTemplate(new SingleConnectionDataSource(c.getJdbcUrl(), c.getUsername(),
+                c.getPassword(), true));
+        app.execute("set role yhrm_app_core");
+        assertThatThrownBy(() -> app.queryForObject("select audit.purge_partition('audit_event_x', '{}')", Long.class))
+                .rootCause().hasMessageContaining("permission denied for function purge_partition");
+        JdbcTemplate sealer = sealerConnection();
+        assertThatThrownBy(() -> sealer.queryForObject("select audit.purge_partition('audit_event_x', '{}')",
+                Long.class)).rootCause().hasMessageContaining("is not a partition of audit.audit_event");
     }
 
     @Test
@@ -206,8 +265,16 @@ class AuditChainJobsIT extends IntegrationTest {
         rogue.update("update audit.audit_event set change = '{\"n\": 99}' where tenant_id = ? and chain_seq in (3, 8)",
                 tenant);
         rogue.update("delete from audit.audit_event where tenant_id = ? and chain_seq = 5", tenant);
-        List<AuditChainVerifier.Report> all = verifier.verifyAll(sealerDb, LocalDate.now());
+        // CORE-P2-25: a weekday run is incremental (after the last intact report) and does not see the old edits
+        LocalDate sunday = LocalDate.now().with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.SUNDAY));
+        AuditChainVerifier.Report weekday = verifier.verifyAll(sealerDb, sunday.minusDays(3)).stream()
+                .filter(r -> r.tenantId().equals(tenant)).findFirst().orElseThrow();
+        assertThat(weekday.mode()).isEqualTo(AuditChainVerifier.INCREMENTAL);
+        assertThat(weekday.breaks()).isEmpty();
+        // the Sunday run is FULL and finds them
+        List<AuditChainVerifier.Report> all = verifier.verifyAll(sealerDb, sunday);
         AuditChainVerifier.Report broken = all.stream().filter(r -> r.tenantId().equals(tenant)).findFirst().orElseThrow();
+        assertThat(broken.mode()).isEqualTo(AuditChainVerifier.FULL);
         assertThat(broken.intact()).isFalse();
         assertThat(broken.breaks()).containsExactly(new Break(3, "CONTENT", 3), new Break(5, "GAP", 5),
                 new Break(8, "CONTENT", 8));

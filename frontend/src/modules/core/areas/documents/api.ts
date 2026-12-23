@@ -426,11 +426,19 @@ export interface RetentionClassPolicy {
   retentionClass: string;
   paramKey: string;
   anchor: 'EVENT_DATE' | 'RECORD_DATE' | string;
+  /** The legal floor in years. */
   years: number | null;
   resolved: boolean;
   documents: number;
   onHold: number;
   due: number;
+  /** CORE-P2-26: the period applied (the tenant's override when longer than the floor). */
+  retentionMonths?: number | null;
+  source?: 'LEGAL_FLOOR' | 'TENANT_OVERRIDE' | null;
+  /** The tenant's period in the SaaS retention register, in months. */
+  overrideMonths?: number | null;
+  /** True when the tenant's period is not longer than the legal floor and is therefore ignored. */
+  overrideIgnored?: boolean;
 }
 
 export interface RetentionRunResult {

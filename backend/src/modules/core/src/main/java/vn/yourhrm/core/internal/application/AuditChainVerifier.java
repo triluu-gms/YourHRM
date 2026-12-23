@@ -43,9 +43,9 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
  * in {@code audit.retention_purge_log}; anchors inside the purged prefix are skipped.
  *
  * <p>Each run writes {@code audit.chain_verification}. The scheduled job ({@link #verifyAll}) runs on the sealer
- * connection for every tenant: full every day by default; with {@code yhrm.audit.verify.full-day} set to a day of the
- * week (e.g. SUNDAY) only that day is full and the others are incremental (from the last intact report; cheaper, but
- * an old row edited since is then found on the full day only). A run that finds anything records the security event
+ * connection for every tenant. CORE-P2-25: incremental every day (from the last intact report) and FULL on the day of
+ * the week in {@code yhrm.audit.verify.full-day} (default SUNDAY; {@code ALL} = full every day). An old row edited
+ * since the last intact report is therefore found on the next full day at the latest. A run that finds anything records the security event
  * {@code AUDIT_CHAIN_BROKEN} and notifies the holders of {@code core.audit.view}. The manual check
  * ({@code POST /audit/chain/verify}) runs the same code in the caller's transaction.
  */
@@ -87,19 +87,25 @@ public class AuditChainVerifier {
 
     public AuditChainVerifier(ObjectProvider<ObjectStorage> storage, CoreJson json, AuditLog auditLog,
             Notifications notifications, PlatformTransactionManager txManager,
-            @Value("${yhrm.audit.verify.full-day:ALL}") String fullDay) {
+            @Value("${yhrm.audit.verify.full-day:SUNDAY}") String fullDay) {
         this.storage = storage;
         this.json = json;
         this.auditLog = auditLog;
         this.notifications = notifications;
         this.tx = new TransactionTemplate(txManager);
         this.fullDay = fullDay;
+        scheduledMode(fullDay, LocalDate.now()); // fail at start-up on a misspelt day
+    }
+
+    /** CORE-P2-25: FULL on {@code fullDay} (a day of the week, or ALL = every day), otherwise INCREMENTAL. */
+    static String scheduledMode(String fullDay, LocalDate today) {
+        String day = fullDay == null || fullDay.isBlank() ? "SUNDAY" : fullDay.trim().toUpperCase(java.util.Locale.ROOT);
+        return "ALL".equals(day) || today.getDayOfWeek() == DayOfWeek.valueOf(day) ? FULL : INCREMENTAL;
     }
 
     /** The scheduled job: every tenant with a chain. Returns the reports (one per tenant). */
     public List<Report> verifyAll(JdbcTemplate sealer, LocalDate today) {
-        String mode = "ALL".equalsIgnoreCase(fullDay) || today.getDayOfWeek() == DayOfWeek.valueOf(fullDay) ? FULL
-                : INCREMENTAL;
+        String mode = scheduledMode(fullDay, today);
         List<UUID> tenants = sealer.queryForList("select tenant_id from audit.chain_head order by tenant_id",
                 UUID.class);
         List<Report> out = new ArrayList<>();

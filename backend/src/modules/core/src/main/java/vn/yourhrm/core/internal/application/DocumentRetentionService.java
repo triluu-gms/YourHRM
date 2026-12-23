@@ -13,16 +13,17 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.core.api.DocumentRetention;
+import vn.yourhrm.core.api.Settings;
 import vn.yourhrm.core.internal.infra.AuditWriter;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.legal.LegalParameters;
+import vn.yourhrm.shared.common.privacy.RetentionPolicies;
 import vn.yourhrm.shared.common.storage.ObjectStorage;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 import vn.yourhrm.shared.common.time.BusinessClock;
@@ -34,8 +35,11 @@ import vn.yourhrm.shared.common.time.BusinessClock;
  * ([verify-legal]; payroll and tax documents use the payroll keys) counted from the anchor: the employment end for
  * {@code EMPLOYEE_FILE} and candidate files (set by the owner module through {@link DocumentRetention}, else unknown),
  * the anchor date or the creation date for every other class. An unresolved parameter or an unknown anchor leaves the
- * due date empty: the document is kept (fail closed). The daily job per tenant recomputes due dates, archives ACTIVE
- * documents older than {@code yhrm.documents.archive-after-months} (0 = off), and purges due documents that are not on
+ * due date empty: the document is kept (fail closed). CORE-P2-26: the tenant's own period for the class in the SaaS
+ * retention register ({@code saas.retention_policy}, data category = retention class, C-26 {@link RetentionPolicies})
+ * replaces the legal floor when it is LONGER; a shorter or equal one is ignored and logged (the floor is a minimum). The
+ * daily job per tenant recomputes due dates, archives ACTIVE documents older than the tenant setting
+ * {@code core.document.archive_after_months} (0 = off), and purges due documents that are not on
  * legal hold: every version's object is deleted from storage, the row becomes PURGED (metadata kept) and a
  * {@code PURGE} audit event is written. A legal hold blocks purge until released; both are audited with a reason.
  */
@@ -49,9 +53,24 @@ public class DocumentRetentionService implements DocumentRetention {
             "TAX_DECLARATION", "RETENTION.TAX_RETURN_YEARS");
     private static final int PURGE_BATCH = 500;
 
+    /**
+     * @param years           the legal floor in years (null = unresolved: documents are kept)
+     * @param retentionMonths the period applied (the tenant override when longer than the floor), null = kept
+     * @param source          LEGAL_FLOOR or TENANT_OVERRIDE (null when unresolved)
+     * @param overrideMonths  the tenant's period in the SaaS register, null = none
+     * @param overrideIgnored true when the tenant's period is not longer than the floor (CORE-P2-26)
+     */
     public record Policy(String retentionClass, String paramKey, String anchor, Integer years, boolean resolved,
-            long documents, long onHold, long due) {
+            long documents, long onHold, long due, Long retentionMonths, String source, Long overrideMonths,
+            boolean overrideIgnored) {
     }
+
+    /** The period applied to a class. */
+    record Retention(Integer floorYears, Long months, String source, Long overrideMonths, boolean overrideIgnored) {
+    }
+
+    public static final String LEGAL_FLOOR = "LEGAL_FLOOR";
+    public static final String TENANT_OVERRIDE = "TENANT_OVERRIDE";
 
     public record DueDocument(UUID id, String title, String documentTypeCode, String retentionClass,
             LocalDate anchorDate, Instant dueAt, boolean legalHold, String status) {
@@ -67,11 +86,12 @@ public class DocumentRetentionService implements DocumentRetention {
     private final ObjectProvider<ObjectStorage> storage;
     private final TransactionTemplate tx;
     private final CoreUserLifecycleJob tenants;
-    private final int archiveAfterMonths;
+    private final ObjectProvider<RetentionPolicies> overrides;
+    private final Settings settings;
 
     public DocumentRetentionService(JdbcClient jdbc, LegalParameters legal, BusinessClock clock, AuditWriter audit,
             ObjectProvider<ObjectStorage> storage, PlatformTransactionManager txManager, CoreUserLifecycleJob tenants,
-            @Value("${yhrm.documents.archive-after-months:0}") int archiveAfterMonths) {
+            ObjectProvider<RetentionPolicies> overrides, Settings settings) {
         this.jdbc = jdbc;
         this.legal = legal;
         this.clock = clock;
@@ -79,7 +99,8 @@ public class DocumentRetentionService implements DocumentRetention {
         this.storage = storage;
         this.tx = new TransactionTemplate(txManager);
         this.tenants = tenants;
-        this.archiveAfterMonths = archiveAfterMonths;
+        this.overrides = overrides;
+        this.settings = settings;
     }
 
     static String paramKey(String retentionClass) {
@@ -100,6 +121,37 @@ public class DocumentRetentionService implements DocumentRetention {
         }
     }
 
+    /**
+     * CORE-P2-26: the legal floor, then the tenant's override from the SaaS register when it is longer. Without a floor
+     * the documents are kept whatever the override says (nothing proves the override is not shorter than the law).
+     */
+    Retention retention(String retentionClass) {
+        Integer floor = years(retentionClass).orElse(null);
+        Long overrideMonths = null;
+        RetentionPolicies port = overrides.getIfAvailable();
+        if (port != null) {
+            try {
+                overrideMonths = port.tenantOverride(retentionClass)
+                        .map(RetentionPolicies.TenantPeriod::totalMonthsRoundedUp).orElse(null);
+            } catch (RuntimeException e) {
+                log.warn("Tenant retention override of class {} unreadable; the legal floor applies: {}",
+                        retentionClass, e.toString());
+            }
+        }
+        if (floor == null) {
+            return new Retention(null, null, null, overrideMonths, false);
+        }
+        long floorMonths = floor * 12L;
+        if (overrideMonths != null && overrideMonths > floorMonths) {
+            return new Retention(floor, overrideMonths, TENANT_OVERRIDE, overrideMonths, false);
+        }
+        if (overrideMonths != null) {
+            log.warn("Tenant {} retention override of class {} ({} months) is not longer than the legal floor ({} years);"
+                    + " ignored", TenantContext.current().tenantId(), retentionClass, overrideMonths, floor);
+        }
+        return new Retention(floor, floorMonths, LEGAL_FLOOR, overrideMonths, overrideMonths != null);
+    }
+
     /** The classes used by the tenant's documents with their resolved years and counts. */
     @Transactional(readOnly = true)
     public List<Policy> policies() {
@@ -110,9 +162,10 @@ public class DocumentRetentionService implements DocumentRetention {
                   from core.document where status <> 'PURGED' group by retention_class order by retention_class""")
                 .query(rs -> {
                     String c = rs.getString(1);
-                    Integer y = years(c).orElse(null);
-                    out.add(new Policy(c, paramKey(c), anchor(c), y, y != null, rs.getLong(2), rs.getLong(3),
-                            rs.getLong(4)));
+                    Retention r = retention(c);
+                    out.add(new Policy(c, paramKey(c), anchor(c), r.floorYears(), r.floorYears() != null,
+                            rs.getLong(2), rs.getLong(3), rs.getLong(4), r.months(), r.source(), r.overrideMonths(),
+                            r.overrideIgnored()));
                 });
         return out;
     }
@@ -213,10 +266,11 @@ public class DocumentRetentionService implements DocumentRetention {
     /** One tenant's run, in its context: due dates, archive, purge (each purge in its own transaction). */
     public RunResult runTenant() {
         Integer changed = tx.execute(s -> recomputeAll());
+        long archiveAfterMonths = archiveAfterMonths();
         Integer archived = archiveAfterMonths <= 0 ? 0 : tx.execute(s -> jdbc.sql("""
                 update core.document set status = 'ARCHIVED', archived_at = now(), updated_at = now()
                  where status = 'ACTIVE' and created_at < now() - make_interval(months => :m)""")
-                .param("m", archiveAfterMonths).update());
+                .param("m", Math.toIntExact(archiveAfterMonths)).update());
         Integer heldBack = tx.execute(s -> jdbc.sql("""
                 select count(*) from core.document
                  where status <> 'PURGED' and legal_hold and retention_due_at <= now()""").query(Integer.class).single());
@@ -243,6 +297,11 @@ public class DocumentRetentionService implements DocumentRetention {
             log.info("Document retention of tenant {}: {}", TenantContext.current().tenantId(), r);
         }
         return r;
+    }
+
+    /** CORE-P2-26: the tenant setting {@code core.document.archive_after_months} (0 = no archiving). */
+    long archiveAfterMonths() {
+        return settings.longValue(CoreSettings.DOCUMENT_ARCHIVE_AFTER_MONTHS, Settings.Scope.tenant(), clock.today());
     }
 
     /** In a transaction: deletes the objects of every version, then marks the document PURGED (re-checked). */
@@ -284,23 +343,23 @@ public class DocumentRetentionService implements DocumentRetention {
     }
 
     private int recompute(String retentionClass, List<UUID> only) {
-        Integer y = years(retentionClass).orElse(null);
+        Long m = retention(retentionClass).months();
         boolean eventAnchored = EVENT_ANCHORED.contains(retentionClass);
         return jdbc.sql("""
                 update core.document d
                    set retention_due_at = x.due
                   from (select id,
-                               case when cast(:y as int) is null then null
+                               case when cast(:m as int) is null then null
                                     when :event and retention_anchor_date is null then null
                                     else (coalesce(retention_anchor_date, (created_at at time zone 'Asia/Ho_Chi_Minh')::date)
-                                          + make_interval(years => cast(:y as int)))::timestamp
+                                          + make_interval(months => cast(:m as int)))::timestamp
                                          at time zone 'Asia/Ho_Chi_Minh'
                                end as due
                           from core.document
                          where retention_class = :c and status <> 'PURGED'
                            and (cast(:all as boolean) or id = any(cast(:ids as uuid[])))) x
                  where d.id = x.id and d.retention_due_at is distinct from x.due""")
-                .param("y", y).param("event", eventAnchored).param("c", retentionClass)
+                .param("m", m == null ? null : Math.toIntExact(m)).param("event", eventAnchored).param("c", retentionClass)
                 .param("all", only == null).param("ids", only == null ? new UUID[0] : only.toArray(UUID[]::new))
                 .update();
     }
