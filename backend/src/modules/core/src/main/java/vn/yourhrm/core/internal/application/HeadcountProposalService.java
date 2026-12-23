@@ -13,12 +13,15 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.AuditLog.BusinessAction;
 import vn.yourhrm.core.api.CorePermissions;
+import vn.yourhrm.core.api.HeadcountProposalLineOutcome;
+import vn.yourhrm.core.api.HeadcountProposalResolved;
 import vn.yourhrm.core.api.Notifications;
 import vn.yourhrm.core.api.Notifications.Audience;
 import vn.yourhrm.core.api.Notifications.Recipients;
@@ -42,7 +45,11 @@ import vn.yourhrm.shared.common.time.BusinessClock;
  *
  * <p>Lines of proposed positions (no Core position yet) are shown as NO_POSITION: the admin creates the position
  * first; a later plan version then carries its id. Applying is all-or-nothing and uses the admin's own
- * {@code core.position.update} rights on each position.
+ * {@code core.position.update} rights on each position. The "Create position" action of the screen opens the
+ * position form prefilled from such a line (CORE-P2-32): Core never creates positions by itself.
+ *
+ * <p>Applying or dismissing publishes {@code core.HeadcountProposalResolved} through the outbox with the outcome of
+ * every line, for Recruitment (CORE-P2-33).
  */
 @Service
 public class HeadcountProposalService {
@@ -56,15 +63,18 @@ public class HeadcountProposalService {
     private final ObjectProvider<Notifications> notifications;
     private final AuditLog audit;
     private final BusinessClock clock;
+    private final ApplicationEventPublisher events;
 
     public HeadcountProposalService(JdbcClient jdbc, PositionService positions, AuthorizationService authz,
-            ObjectProvider<Notifications> notifications, AuditLog audit, BusinessClock clock) {
+            ObjectProvider<Notifications> notifications, AuditLog audit, BusinessClock clock,
+            ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.positions = positions;
         this.authz = authz;
         this.notifications = notifications;
         this.audit = audit;
         this.clock = clock;
+        this.events = events;
     }
 
     /** {@code rec.StaffingPlanApproved} as Core reads it (its own DTO: Core does not depend on Recruitment). */
@@ -91,7 +101,8 @@ public class HeadcountProposalService {
 
     public record LineView(UUID id, UUID planLineId, UUID orgUnitId, String orgUnitName, UUID positionId,
             String positionCode, String positionTitle, String proposedPositionRef, int plannedHc,
-            BigDecimal plannedFte, BigDecimal currentFte, String status, Instant appliedAt, String errorMessage) {
+            BigDecimal plannedFte, BigDecimal currentFte, String status, Instant appliedAt, String errorMessage,
+            UUID jobTitleId, UUID gradeId) {
     }
 
     // ------------------------------------------------------------------------------------------------ intake
@@ -245,7 +256,8 @@ public class HeadcountProposalService {
         List<LineView> lines = jdbc.sql("""
                         select l.id, l.plan_line_id, l.org_unit_id, ouv.name_vi, l.position_id, pos.code,
                                coalesce(pv.title_override, jt.name_vi), l.proposed_position_ref, l.planned_hc,
-                               l.planned_fte, l.current_fte, l.status, l.applied_at, l.error_message
+                               l.planned_fte, l.current_fte, l.status, l.applied_at, l.error_message,
+                               l.job_title_id, l.grade_id
                           from core.headcount_proposal_line l
                           left join core.org_unit_version ouv on ouv.tenant_id = l.tenant_id and ouv.org_unit_id = l.org_unit_id
                                 and ouv.valid_during @> cast(:d as date)
@@ -260,7 +272,7 @@ public class HeadcountProposalService {
                         rs.getObject(3, UUID.class), rs.getString(4), rs.getObject(5, UUID.class), rs.getString(6),
                         rs.getString(7), rs.getString(8), rs.getInt(9), rs.getBigDecimal(10), rs.getBigDecimal(11),
                         rs.getString(12), rs.getTimestamp(13) == null ? null : rs.getTimestamp(13).toInstant(),
-                        rs.getString(14)))
+                        rs.getString(14), rs.getObject(15, UUID.class), rs.getObject(16, UUID.class)))
                 .list();
         return new ProposalView(head.id(), head.planId(), head.planCode(), head.planVersion(), head.supersededPlanId(),
                 head.legalEntityId(), head.legalEntityCode(), head.effectiveDate(), head.periodEnd(), head.status(),
@@ -313,7 +325,7 @@ public class HeadcountProposalService {
         audit.record(new BusinessAction("HEADCOUNT_PROPOSAL_APPLY", "core", "headcount_proposal", id,
                 p.legalEntityId(), Map.of("planCode", p.planCode(), "planVersion", String.valueOf(p.planVersion()),
                         "applied", String.valueOf(toApply.size()), "effectiveDate", p.effectiveDate().toString())));
-        return view(id, true);
+        return resolved(id);
     }
 
     /** Dismisses the whole proposal with a reason; no FTE budget changes. */
@@ -331,7 +343,28 @@ public class HeadcountProposalService {
         decide(id, "DISMISSED", reason.strip(), TenantContext.current().userAccountId());
         audit.record(new BusinessAction("HEADCOUNT_PROPOSAL_DISMISS", "core", "headcount_proposal", id,
                 p.legalEntityId(), Map.of("planCode", p.planCode(), "planVersion", String.valueOf(p.planVersion()))));
-        return view(id, true);
+        return resolved(id);
+    }
+
+    /** Publishes {@code core.HeadcountProposalResolved} (outboxed in this transaction) and returns the proposal. */
+    private ProposalView resolved(UUID id) {
+        ProposalView v = view(id, true);
+        events.publishEvent(new HeadcountProposalResolved(TenantContext.current().tenantId(), v.id(), v.planId(),
+                v.planCode(), v.planVersion(), v.legalEntityId(), v.effectiveDate(), v.status(), v.decisionNote(),
+                v.lines().stream().map(l -> new HeadcountProposalLineOutcome(l.planLineId(), l.positionId(),
+                        l.positionId() == null ? l.proposedPositionRef() : null, outcome(l.status()),
+                        l.plannedFte())).toList()));
+        return v;
+    }
+
+    /** Line status after the decision to the published outcome: DISMISSED and FAILED lines were not applied. */
+    static String outcome(String lineStatus) {
+        return switch (lineStatus) {
+            case "APPLIED" -> HeadcountProposalLineOutcome.APPLIED;
+            case "UNCHANGED" -> HeadcountProposalLineOutcome.UNCHANGED;
+            case "NO_POSITION" -> HeadcountProposalLineOutcome.NO_POSITION;
+            default -> HeadcountProposalLineOutcome.SKIPPED;
+        };
     }
 
     private ProposalView lockPending(UUID id, int expectedVersion, String permission) {

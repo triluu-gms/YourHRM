@@ -104,7 +104,22 @@ class HeadcountProposalIT extends IntegrationTest {
                 BigDecimal.class, position, on);
     }
 
+    /** The single {@code core.HeadcountProposalResolved} outbox payload of a proposal (CORE-P2-33). */
+    static String resolvedPayload(UUID proposal) {
+        List<String> payloads = ADMIN.queryForList("""
+                select payload::text from core.outbox_event
+                 where event_type = 'core.HeadcountProposalResolved' and aggregate_type = 'core.headcount_proposal'
+                   and aggregate_id = ?""", String.class, proposal);
+        assertThat(payloads).hasSize(1);
+        return payloads.getFirst();
+    }
+
+    static List<String> outcomes(String payload, String path) {
+        return JsonPath.read(payload, path + ".outcome");
+    }
+
     @Test
+    @SuppressWarnings("unchecked")
     void anApprovedPlanBecomesAProposalThatAnAdminAppliesOrDismisses() throws Exception {
         World w = world("hc-proposal");
         UUID p1 = position(w, "P1", 1);
@@ -157,6 +172,21 @@ class HeadcountProposalIT extends IntegrationTest {
         assertThat(fte(p1, PERIOD)).isEqualByComparingTo("3");
         assertThat(fte(p1, PERIOD.minusDays(1))).isEqualByComparingTo("1");
         assertThat(fte(p2, PERIOD)).isEqualByComparingTo("2");
+        // CORE-P2-33: core.HeadcountProposalResolved is outboxed with the outcome of every line
+        String applied = resolvedPayload(proposal);
+        assertThat((String) JsonPath.read(applied, "$.status")).isEqualTo("APPLIED");
+        assertThat((String) JsonPath.read(applied, "$.planId")).isEqualTo(planId.toString());
+        assertThat((Integer) JsonPath.read(applied, "$.planVersion")).isEqualTo(1);
+        assertThat((String) JsonPath.read(applied, "$.legalEntityId")).isEqualTo(w.le().toString());
+        assertThat((String) JsonPath.read(applied, "$.note")).isEqualTo("Theo kế hoạch FY2027");
+        assertThat((String) JsonPath.read(applied, "$.effectiveFrom")).isEqualTo(PERIOD.toString());
+        assertThat(outcomes(applied, "$.lines[?(@.positionId == '" + p1 + "')]")).containsExactly("APPLIED");
+        assertThat((List<String>) JsonPath.read(applied, "$.lines[?(@.positionId == '" + p1 + "')].fte"))
+                .containsExactly("3.00");
+        assertThat(outcomes(applied, "$.lines[?(@.positionId == '" + p2 + "')]")).containsExactly("UNCHANGED");
+        assertThat(outcomes(applied, "$.lines[?(@.proposedPositionRef == 'NEW-ANALYST')]"))
+                .containsExactly("NO_POSITION");
+        assertThat((List<String>) JsonPath.read(applied, "$.lines[*].planLineId")).hasSize(3);
         postJson(w.owner(), "/api/v1/core/headcount-proposals/" + proposal + "/apply",
                 "{\"version\":" + version(proposal) + "}").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("proposal-not-pending"));
@@ -176,5 +206,18 @@ class HeadcountProposalIT extends IntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("DISMISSED"))
                 .andExpect(jsonPath("$.decisionNote").value("Chờ ngân sách"));
         assertThat(fte(p1, PERIOD)).isEqualByComparingTo("3");
+        String dismissed = resolvedPayload(third);
+        assertThat((String) JsonPath.read(dismissed, "$.status")).isEqualTo("DISMISSED");
+        assertThat((String) JsonPath.read(dismissed, "$.planId")).isEqualTo(plan3.toString());
+        assertThat((Integer) JsonPath.read(dismissed, "$.planVersion")).isEqualTo(3);
+        assertThat((String) JsonPath.read(dismissed, "$.note")).isEqualTo("Chờ ngân sách");
+        assertThat(outcomes(dismissed, "$.lines[?(@.positionId == '" + p1 + "')]")).containsExactly("SKIPPED");
+        assertThat(outcomes(dismissed, "$.lines[?(@.proposedPositionRef == 'NEW-ANALYST')]"))
+                .containsExactly("NO_POSITION");
+        // the superseded v2 proposal was never resolved: no event for it
+        UUID second = ADMIN.queryForObject("select id from core.headcount_proposal where plan_id = ?", UUID.class, plan2);
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from core.outbox_event where event_type = 'core.HeadcountProposalResolved'
+                   and aggregate_id = ?""", Integer.class, second)).isZero();
     }
 }
