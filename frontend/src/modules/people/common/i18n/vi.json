@@ -89,7 +89,10 @@
       "familyMembers": "Gia đình",
       "dependants": "Người phụ thuộc",
       "bankAccounts": "Tài khoản ngân hàng",
-      "separation": "Nghỉ việc"
+      "separation": "Nghỉ việc",
+      "emergencyContacts": "Liên hệ khẩn cấp",
+      "certificates": "Chứng chỉ",
+      "employeeDocuments": "Tài liệu"
     },
     "anonymised": "Dữ liệu của người này đã được ẩn danh hóa."
   },
