@@ -14,4 +14,9 @@ public class PeopleOrgTestBeans {
     TestPositionDirectory testPositionDirectory() {
         return new TestPositionDirectory();
     }
+
+    @Bean
+    TestReorgPackageSource testReorgPackageSource() {
+        return new TestReorgPackageSource();
+    }
 }
