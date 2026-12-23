@@ -54,6 +54,7 @@
       "fileType": "File type",
       "fileName": "File name",
       "parseStatus": "CV parsing",
+      "scanStatus": "Virus scan",
       "uploadedAt": "Uploaded at",
       "kind": "Kind",
       "matchedOn": "Matched on",
@@ -100,7 +101,8 @@
     },
     "file": {
       "upload": "Upload file",
-      "download": "Download"
+      "download": "Download",
+      "notReady": "Not available yet: the file is being scanned or is unsafe"
     },
     "fileType": {
       "CV": "CV",
@@ -113,6 +115,14 @@
       "HEALTH_CERT": "Health certificate",
       "JUDICIAL_RECORD": "Judicial record",
       "ID_SCAN": "Identity document scan"
+    },
+    "scanStatus": {
+      "PENDING": "Scanning",
+      "CLEAN": "Clean",
+      "SKIPPED": "Not scanned",
+      "INFECTED": "Infected",
+      "ERROR": "Scan failed",
+      "UNKNOWN": "Unknown"
     },
     "parseStatus": {
       "PENDING": "Pending",

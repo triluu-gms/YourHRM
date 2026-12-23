@@ -12,8 +12,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import vn.yourhrm.core.api.DocumentScanResults;
 import vn.yourhrm.recruitment.api.RecruitmentPermissions;
 import vn.yourhrm.support.IntegrationTest;
 import vn.yourhrm.support.TestFixtures;
@@ -26,6 +28,9 @@ import vn.yourhrm.support.TestFixtures.TestUser;
 class CandidateFilesIT extends IntegrationTest {
 
     static final String BASE = "/api/v1/recruitment/candidates";
+
+    @Autowired
+    DocumentScanResults scanResults;
 
     @Test
     void aParsedCvChangesTheProfileOnlyAfterTheRecruiterConfirms() throws Exception {
@@ -91,5 +96,69 @@ class CandidateFilesIT extends IntegrationTest {
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("sensitive-file"));
         mvc.perform(get(BASE + "/" + cand + "/files").with(as(rec))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2));
+    }
+
+    /**
+     * D-rec-r2-dev4-06: a file still being antivirus-scanned (Core {@code current_version_no = 0}) shows its latest
+     * version (name, media type, size) with scan status PENDING and cannot be downloaded; once CLEAN it shows the
+     * current version and opens; an INFECTED file keeps its name and shows INFECTED.
+     */
+    @Test
+    void aFileBeingScannedShowsItsNameAndScanStatus() throws Exception {
+        UUID tenant = FIX.tenant("rec-cv-scan");
+        UUID role = FIX.role(tenant, "REC_RECRUITER", false, RecruitmentPermissions.CANDIDATE_VIEW,
+                RecruitmentPermissions.CANDIDATE_MANAGE);
+        TestUser rec = FIX.user(tenant, "scan-" + tenant.toString().substring(24) + "@test.local");
+        FIX.assign(rec, role, "TENANT", List.of(), true, TestFixtures.EPOCH, null);
+        String created = mvc.perform(post(BASE).with(as(rec)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fullName\":\"Trần Văn Quét\"}")).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        UUID cand = UUID.fromString(JsonPath.read(created, "$.candidate.id"));
+        byte[] letter = "Thư xin việc".getBytes(StandardCharsets.UTF_8);
+
+        // the upload answer and the list: pending scan, but name, media type and size are shown
+        String up = mvc.perform(multipart(BASE + "/" + cand + "/files").file(new MockMultipartFile("file",
+                "thu-xin-viec.txt", "text/plain", letter)).param("fileType", "COVER_LETTER").with(as(rec)))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.fileName").value("thu-xin-viec.txt"))
+                .andExpect(jsonPath("$.scanStatus").value("PENDING"))
+                .andReturn().getResponse().getContentAsString();
+        UUID file = UUID.fromString(JsonPath.read(up, "$.id"));
+        UUID doc = UUID.fromString(JsonPath.read(up, "$.documentId"));
+        assertThat(ADMIN.queryForObject("select current_version_no from core.document where id = ?", Integer.class,
+                doc)).isZero();
+        mvc.perform(get(BASE + "/" + cand + "/files").with(as(rec))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(file.toString()))
+                .andExpect(jsonPath("$[0].fileName").value("thu-xin-viec.txt"))
+                .andExpect(jsonPath("$[0].mediaType").value("text/plain"))
+                .andExpect(jsonPath("$[0].sizeBytes").value(letter.length))
+                .andExpect(jsonPath("$[0].scanStatus").value("PENDING"));
+        mvc.perform(get(BASE + "/" + cand + "/files/" + file + "/download").with(as(rec)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("document-not-ready"));
+
+        // clean: the current version, downloadable
+        scanResults.report(tenant, objectKey(tenant, doc), "CLEAN");
+        mvc.perform(get(BASE + "/" + cand + "/files").with(as(rec))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].fileName").value("thu-xin-viec.txt"))
+                .andExpect(jsonPath("$[0].scanStatus").value("CLEAN"));
+        mvc.perform(get(BASE + "/" + cand + "/files/" + file + "/download").with(as(rec)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.fileName").value("thu-xin-viec.txt"));
+
+        // infected: still named, INFECTED, never downloadable
+        String bad = mvc.perform(multipart(BASE + "/" + cand + "/files").file(new MockMultipartFile("file",
+                "bang-cap.txt", "text/plain", "x".getBytes(StandardCharsets.UTF_8))).param("fileType", "DEGREE")
+                .with(as(rec))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        UUID badDoc = UUID.fromString(JsonPath.read(bad, "$.documentId"));
+        scanResults.report(tenant, objectKey(tenant, badDoc), "INFECTED");
+        String list = mvc.perform(get(BASE + "/" + cand + "/files").with(as(rec))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2)).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(list, "$[?(@.fileName == 'bang-cap.txt')].scanStatus"))
+                .containsExactly("INFECTED");
+        mvc.perform(get(BASE + "/" + cand + "/files/" + JsonPath.read(bad, "$.id") + "/download").with(as(rec)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("document-not-ready"));
+    }
+
+    private String objectKey(UUID tenant, UUID documentId) {
+        return ADMIN.queryForObject("select object_key from core.document_version where tenant_id = ? and document_id = ?",
+                String.class, tenant, documentId);
     }
 }

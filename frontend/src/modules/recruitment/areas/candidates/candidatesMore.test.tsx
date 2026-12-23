@@ -3,7 +3,7 @@ import { API, HttpResponse, mswHttp as http, problem, server } from '@/test/serv
 import { renderPage, screen, userEvent, waitFor, within } from '@/test/render';
 import { meFixture } from '@/test/fixtures';
 import type { Me } from '@/shared/auth';
-import { changeLanguage } from '@/shared/i18n';
+import { changeLanguage, type UiLanguage } from '@/shared/i18n';
 import { RecruitmentPermissions as P } from '../../permissions';
 import type { ApplicationView, CandidateView, StageView } from './api';
 import { AssignedApplicationsPage } from './AssignedApplicationsPage';
@@ -145,5 +145,34 @@ describe('PipelineBoardPage add stage', () => {
     await user.click(within(drawer).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(body).toEqual({ code: 'TECH_TEST', nameVi: 'Bài test kỹ thuật', stageType: 'INTERVIEW', seq: null }));
     expect(await within(drawer).findByText('This stage type comes from the template and cannot be added.')).toBeInTheDocument();
+  });
+});
+
+describe('Candidate files scan status (D-rec-r2-dev4-06)', () => {
+  const files = [
+    { id: F1, fileType: 'COVER_LETTER', documentId: 'd1', fileName: 'thu-xin-viec.pdf', mediaType: 'application/pdf', sizeBytes: 1200, scanStatus: 'PENDING', sensitive: false, parseStatus: 'NONE', uploadedAt: '2026-12-02T02:00:00Z', version: 1 },
+    { id: 'f2', fileType: 'DEGREE', documentId: 'd2', fileName: 'bang-cap.pdf', mediaType: 'application/pdf', sizeBytes: 900, scanStatus: 'CLEAN', sensitive: false, parseStatus: 'NONE', uploadedAt: '2026-12-01T02:00:00Z', version: 1 },
+  ];
+
+  it.each<[UiLanguage, string, string, string, string]>([
+    ['vi', 'Tệp đính kèm', 'Đang quét', 'An toàn', 'Tải về'],
+    ['en', 'Files', 'Scanning', 'Clean', 'Download'],
+  ])('shows a file being scanned with its name, %s, and no download until clean', async (lang, tab, scanning, clean, download) => {
+    server.use(
+      http.get(`${API}/core/me`, () => HttpResponse.json(meRec(P.CANDIDATE_VIEW))),
+      http.get(`${API}/recruitment/candidates/${C1}`, () => HttpResponse.json(candidate)),
+      http.get(`${API}/recruitment/applications`, () => HttpResponse.json({ items: [], hasMore: false })),
+      http.get(`${API}/recruitment/candidates/${C1}/files`, () => HttpResponse.json(files)),
+    );
+    await changeLanguage(lang);
+    const user = userEvent.setup();
+    renderPage(<CandidateDetailPage candidateId={C1} />);
+    await user.click(await screen.findByRole('tab', { name: tab }));
+    const pendingRow = (await screen.findByText('thu-xin-viec.pdf')).closest('tr')!;
+    expect(within(pendingRow).getByText(scanning)).toBeInTheDocument();
+    expect(within(pendingRow).getByRole('button', { name: download })).toBeDisabled();
+    const cleanRow = screen.getByText('bang-cap.pdf').closest('tr')!;
+    expect(within(cleanRow).getByText(clean)).toBeInTheDocument();
+    expect(within(cleanRow).getByRole('button', { name: download })).toBeEnabled();
   });
 });
