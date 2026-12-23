@@ -107,6 +107,8 @@ public class ProfileCatalogues implements ProcessTypeCatalogue, SettingCatalogue
                 tpl(ProfileKeys.EVENT_CERT_EXPIRING, "REMINDER", "IN_APP", "en-US", "Certificate expiring", certEn, cert),
                 tpl(ProfileKeys.EVENT_CERT_EXPIRING, "REMINDER", "EMAIL", "vi-VN", "Chứng chỉ sắp hết hạn",
                         certVi + " {{deepLink}}", cert),
+                tpl(ProfileKeys.EVENT_CERT_EXPIRING, "REMINDER", "EMAIL", "en-US", "Certificate expiring",
+                        certEn + " {{deepLink}}", cert),
                 tpl(ProfileKeys.EVENT_CHANGE_DECIDED, "WORKFLOW", "IN_APP", "vi-VN", "Kết quả yêu cầu thay đổi thông tin",
                         chVi, change),
                 tpl(ProfileKeys.EVENT_CHANGE_DECIDED, "WORKFLOW", "IN_APP", "en-US", "Personal data change decided",
