@@ -179,7 +179,7 @@ public class NotificationService implements Notifications, NotificationDeliveryS
                 Instant due = scheduled;
                 if (digest) {
                     due = DeliveryTiming.nextDigest(scheduled == null ? now : scheduled, pref.settings().digestTime());
-                } else if (!pref.mandatory() && !withAttachment) {
+                } else if (!bypassesQuietHours(tenant, r, inApp.category(), pref) && !withAttachment) {
                     Instant quietEnd = DeliveryTiming.endOfQuietHours(scheduled == null ? now : scheduled,
                             pref.settings().quietFrom(), pref.settings().quietTo());
                     if (quietEnd != null) {
@@ -210,6 +210,32 @@ public class NotificationService implements Notifications, NotificationDeliveryS
             afterCommit(() -> streams.push(tenant, recipient, id, inApp.subject()));
         }
         return id;
+    }
+
+    /**
+     * CORE-P2-14: which e-mails ignore the recipient's quiet hours. SECURITY and PAYSLIP always, an event registered
+     * {@code mandatory} in another category always; a WORKFLOW notification only when it is about a workflow task
+     * that has an SLA (or is overdue, which needs one). Inside WORKFLOW the template's {@code mandatory} flag does not
+     * count: Core flags all its workflow templates mandatory so they cannot be switched off (BR-CORE-072), which is
+     * unchanged; only the timing is. Ordinary approval mails wait for the end of the quiet window like any other mail.
+     */
+    boolean bypassesQuietHours(UUID tenant, SendRequest r, String category,
+            NotificationPreferenceService.Effective pref) {
+        if (!pref.mandatory()) {
+            return false;
+        }
+        if (!NotificationPreferenceService.WORKFLOW.equals(category)) {
+            return true;
+        }
+        return CoreNotificationTemplates.TASK_OVERDUE.equals(r.eventCode()) || workflowTaskHasSla(tenant, r);
+    }
+
+    private boolean workflowTaskHasSla(UUID tenant, SendRequest r) {
+        if (!"core.workflow_task".equals(r.sourceRefType()) || r.sourceRefId() == null) {
+            return false;
+        }
+        return jdbc.sql("select due_at is not null from core.workflow_task where tenant_id = :t and id = :id")
+                .param("t", tenant).param("id", r.sourceRefId()).query(Boolean.class).optional().orElse(false);
     }
 
     // ================================================================================================ BR-CORE-073

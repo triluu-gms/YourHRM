@@ -306,6 +306,41 @@ class WorkflowP2IT extends IntegrationTest {
         assertThat(trail(third.instanceId())).contains("DELEGATE");
     }
 
+    /** CORE-P2-14: quiet hours hold an ordinary approval e-mail, but not one for a task with an SLA. */
+    @Test
+    void quietHoursHoldWorkflowMailOnlyWhenTheTaskHasNoSla() throws Exception {
+        World w = world("wf2-quiet");
+        postJson(w.owner(), "/api/v1/core/workflow-definitions", """
+                {"processTypeCode":"att.TEST_OT","code":"OT-SLA","nameVi":"OT có SLA","validFrom":"2020-01-01",
+                 "steps":[{"stepKey":"lm","nameVi":"QL","resolver":{"type":"LINE_MANAGER"},"allowReturn":true,
+                           "slaHours":8,"onBreach":"ESCALATE"}]}""")
+                .andExpect(status().isCreated());
+        ADMIN.update("update core.user_account set email = 'quiet-mgr@acme.vn' where id = ?", w.manager().userId());
+        java.time.LocalTime now = java.time.LocalTime.now(ZoneId.of("Asia/Ho_Chi_Minh"))
+                .truncatedTo(java.time.temporal.ChronoUnit.MINUTES);
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .put("/api/v1/core/me/notification-preferences").with(as(w.manager()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"settings\":{\"quietFrom\":\"%s\",\"quietTo\":\"%s\",\"digestTime\":\"08:00\"}}"
+                                .formatted(now.minusHours(1), now.plusHours(2))))
+                .andExpect(status().isOk());
+
+        StartResult withSla = submit(w, w.employee(), TestProcessTypes.OVERTIME, UUID.randomUUID());
+        StartResult plain = submit(w, w.employee(), TestProcessTypes.LEAVE, UUID.randomUUID());
+        UUID slaTask = pending(withSla.instanceId(), w.manager());
+        UUID plainTask = pending(plain.instanceId(), w.manager());
+        assertThat(ADMIN.queryForObject("select due_at is null from core.workflow_task where id = ?", Boolean.class,
+                plainTask)).isTrue();
+
+        String scheduledFor = """
+                select d.scheduled_for is not null from core.notification_delivery d
+                  join core.notification n on n.tenant_id = d.tenant_id and n.id = d.notification_id
+                 where n.source_ref_id = ? and n.event_code = 'core.WorkflowTaskAssigned' and d.channel = 'EMAIL'""";
+        assertThat(ADMIN.queryForObject(scheduledFor, Boolean.class, slaTask)).isFalse();   // sent at once
+        assertThat(ADMIN.queryForObject(scheduledFor, Boolean.class, plainTask)).isTrue();  // waits for quiet end
+        assertThat(TestEmailAdapter.sentTo("quiet-mgr@acme.vn")).hasSize(1);
+    }
+
     @Test
     void theSlaJobRemindsAndAppliesTheBreachAction() throws Exception {
         World w = world("wf2-sla");
