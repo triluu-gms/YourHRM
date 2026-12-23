@@ -58,7 +58,8 @@ abstract class TaPhase2Dev4Base extends IntegrationTest {
     /** A Monday at least a week ahead. */
     static final LocalDate NEXT_MON = TODAY.plusWeeks(1).with(TemporalAdjusters.next(DayOfWeek.MONDAY));
     static final List<String> WAIVE_ALL = List.of("MISSING_PUNCH", "ABSENT_NO_CODE", "PERIOD_NOT_ENDED",
-            "NOT_PROCESSED", "QUARANTINED_PUNCH", "PENDING_LEAVE", "PENDING_OVERTIME", "PENDING_CORRECTION");
+            "NOT_PROCESSED", "QUARANTINED_PUNCH", "PENDING_LEAVE", "PENDING_OVERTIME", "PENDING_CORRECTION",
+            "PENDING_TRIP");
 
     static final PeopleFixtures PPL = new PeopleFixtures(ADMIN, FIX);
 
