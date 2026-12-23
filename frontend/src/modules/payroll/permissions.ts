@@ -62,4 +62,17 @@ export const PayrollPermissions = {
   PAYSLIP_PRINT: 'pay.payslip.print',
   SETTLEMENT_VIEW: 'pay.settlement.view',
   SETTLEMENT_UPDATE: 'pay.settlement.update',
+  // Dev4 pay-p2
+  PEOPLE_EVENT_VIEW: 'pay.peopleevent.view',
+  PEOPLE_EVENT_UPDATE: 'pay.peopleevent.update',
+  /** Salary advance requests (BR-PAY-090). */
+  ADVANCE_VIEW: 'pay.advance.view',
+  ADVANCE_UPDATE: 'pay.advance.update',
+  ADVANCE_SELF: 'pay.advance.self',
+  /** Payment methods (transfer / cash / mixed) and cash pay lists (BR-PAY-111). */
+  PAYMENT_METHOD_VIEW: 'pay.paymentmethod.view',
+  PAYMENT_METHOD_UPDATE: 'pay.paymentmethod.update',
+  /** Finance approval of a bank payment file; bank status import and reconciliation (BR-PAY-112). */
+  BANKFILE_APPROVE: 'pay.bankfile.approve',
+  BANKFILE_STATUS: 'pay.bankfile.status',
 } as const;

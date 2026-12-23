@@ -52,6 +52,8 @@ export const payrollMenu: MenuEntry[] = [
     workspace: 'payroll',
     children: [
       { key: 'pay-inputs', labelKey: 'nav.pay.inputs', path: '/payroll/inputs', permissions: [P.INPUT_VIEW] },
+      // Dev4 pay-p2 (BR-PAY-086 P2, BR-PAY-094)
+      { key: 'pay-people-events', labelKey: 'nav.pay.peopleEvents', path: '/payroll/people-events', permissions: [P.PEOPLE_EVENT_VIEW] },
       { key: 'pay-runs', labelKey: 'nav.pay.runs', path: '/payroll/runs', permissions: [P.RUN_VIEW] },
       { key: 'pay-simulation', labelKey: 'nav.pay.simulation', path: '/payroll/simulation', permissions: [P.SIMULATION_RUN] },
       { key: 'pay-retro', labelKey: 'nav.pay.retro', path: '/payroll/retro', permissions: [P.RUN_VIEW] },
@@ -99,6 +101,8 @@ export const payrollMenu: MenuEntry[] = [
       { key: 'pay-payslips', labelKey: 'nav.pay.payslips', path: '/payroll/payslips', permissions: [P.PAYSLIP_VIEW] },
       { key: 'pay-bank-files', labelKey: 'nav.pay.bankFiles', path: '/payroll/bank-files', permissions: [P.BANKFILE_GENERATE] },
       { key: 'pay-bank-file-templates', labelKey: 'nav.pay.bankFileTemplates', path: '/payroll/bank-file-templates', permissions: [P.BANKFILE_VIEW] },
+      // Dev4 pay-p2 (BR-PAY-111)
+      { key: 'pay-payment-methods', labelKey: 'nav.pay.paymentMethods', path: '/payroll/payment-methods', permissions: [P.PAYMENT_METHOD_VIEW] },
       { key: 'pay-gl-journals', labelKey: 'nav.pay.glJournals', path: '/payroll/gl-journals', permissions: [P.GL_EXPORT] },
       { key: 'pay-gl-mappings', labelKey: 'nav.pay.glMappings', path: '/payroll/gl-mappings', permissions: [P.GL_VIEW] },
     ],
@@ -111,6 +115,8 @@ export const payrollMenu: MenuEntry[] = [
     children: [
       { key: 'pay-loans-list', labelKey: 'nav.pay.loans', path: '/payroll/loans', permissions: [P.LOAN_VIEW] },
       { key: 'pay-deduction-orders', labelKey: 'nav.pay.deductionOrders', path: '/payroll/deduction-orders', permissions: [P.DEDUCTION_VIEW] },
+      // Dev4 pay-p2 (BR-PAY-090)
+      { key: 'pay-advances', labelKey: 'nav.pay.advances', path: '/payroll/advances', permissions: [P.ADVANCE_VIEW] },
     ],
   },
   {
@@ -133,6 +139,8 @@ export const payrollMenu: MenuEntry[] = [
       { key: 'pay-me-payslips', labelKey: 'nav.pay.myPayslips', path: '/payroll/me/payslips', permissions: [P.PAYSLIP_SELF] },
       { key: 'pay-me-tax', labelKey: 'nav.pay.myTax', path: '/payroll/me/tax', permissions: [P.PIT_SELF] },
       { key: 'pay-me-loans', labelKey: 'nav.pay.myLoans', path: '/payroll/me/loans', permissions: [P.LOAN_SELF] },
+      // Dev4 pay-p2 (BR-PAY-090)
+      { key: 'pay-me-advances', labelKey: 'nav.pay.myAdvances', path: '/payroll/me/advances', permissions: [P.ADVANCE_SELF] },
     ],
   },
 ];

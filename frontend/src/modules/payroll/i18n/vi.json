@@ -49,7 +49,11 @@
       "goLiveGroup": "Go-live",
       "openingBalances": "Số dư đầu kỳ",
       "goldenPack": "Xác minh golden pack",
-      "retention": "Lưu trữ"
+      "retention": "Lưu trữ",
+      "paymentMethods": "Hình thức chi trả",
+      "advances": "Tạm ứng lương",
+      "myAdvances": "Tạm ứng lương",
+      "peopleEvents": "Sự kiện Nhân sự"
     }
   }
 }

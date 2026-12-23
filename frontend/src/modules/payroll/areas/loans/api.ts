@@ -187,4 +187,44 @@ export const loansApi = {
   createOrder: (body: OrderBody) => http.post<OrderView>('/payroll/deduction-orders', body),
   updateOrder: (id: UUID, body: OrderBody) => http.put<OrderView>(`/payroll/deduction-orders/${id}`, body),
   actOrder: (id: UUID, action: OrderAction, version: number) => http.post<OrderView>(`/payroll/deduction-orders/${id}/${action}`, undefined, { params: { version } }),
+  // BR-PAY-091 P2 (Dev4 pay-p2)
+  interest: (id: UUID) => http.get<LoanInterestView>(`/payroll/loans/${id}/interest`),
+  setInterest: (id: UUID, body: InterestTermBody) => http.put<LoanInterestView>(`/payroll/loans/${id}/interest`, body),
+  removeInterest: (id: UUID) => http.delete<void>(`/payroll/loans/${id}/interest`),
 };
+
+// ===================================================================== interest (BR-PAY-091 P2, Dev4 pay-p2)
+
+export const INTEREST_METHODS = ['REDUCING', 'FLAT'] as const;
+
+export interface InterestTermBody {
+  method: string;
+  annualRatePct: number;
+  benchmarkRatePct?: number | null;
+  componentCode: string;
+}
+
+/** `LoanInterestStore.Row`: due month = the principal instalment's. */
+export interface InterestRow {
+  id: UUID;
+  installmentNo: number;
+  dueMonth: ISODate;
+  interest: number;
+  paid: number;
+  benefit: number;
+  status: string;
+}
+
+/** `LoanInterestService.InterestView`; `method` null = interest-free. Benefit is information only [verify-legal]. */
+export interface LoanInterestView {
+  loanId: UUID;
+  method?: string | null;
+  annualRatePct?: number | null;
+  benchmarkRatePct?: number | null;
+  componentCode?: string | null;
+  totalInterest: number;
+  paidInterest: number;
+  openInterest: number;
+  totalBenefit: number;
+  schedule: InterestRow[];
+}

@@ -14,7 +14,11 @@
     "sentConfirm": "Mark this file as sent to the bank?",
     "sentHint": "A sent file can no longer be regenerated.",
     "sentDone": "The file is marked as sent",
-    "detailTitle": "File #{seq} · {code}"
+    "detailTitle": "File #{seq} · {code}",
+    "approve": "Approve (finance)",
+    "approveConfirm": "Approve this file for sending to the bank?",
+    "approveHint": "The generator of a file cannot approve it.",
+    "approveDone": "File approved"
   },
   "template": {
     "create": "New template",
@@ -42,7 +46,9 @@
     "interbankHint": "Only when the first template covers same-bank transfers only: interbank (NAPAS / CITAD) lines go to this one.",
     "payerHint": "Leave empty to use the payer account of the pay group.",
     "done": "{count, plural, one {# file generated} other {# files generated}}",
-    "missingTitle": "{count} employees could not be paid by transfer; {skipped} with no positive net pay were skipped"
+    "missingTitle": "{count} employees could not be paid by transfer; {skipped} with no positive net pay were skipped",
+    "reasonRequired": "Give the reason to regenerate",
+    "cashTitle": "{count} cash payments, total {total}"
   },
   "missing": {
     "NO_ACCOUNT": "No salary account",
@@ -95,12 +101,66 @@
     "accountNo": "Account",
     "transferType": "Transfer",
     "amount": "Amount",
-    "reason": "Reason"
+    "reason": "Reason",
+    "regenerationReason": "Reason to regenerate",
+    "financeApprovedAt": "Finance approved at",
+    "fileSha256": "SHA-256 hash",
+    "occurredAt": "When",
+    "action": "Action",
+    "rowNo": "Row",
+    "match": "Match",
+    "receiptNo": "Receipt no"
   },
   "transferType": {
     "SAME_BANK": "Same bank",
     "NAPAS": "NAPAS fast transfer",
     "CITAD": "CITAD interbank",
     "CASH": "Cash"
+  },
+  "control": {
+    "title": "Payment results and reconciliation",
+    "importHint": "Upload the bank's result file (CSV with a header: line no or account + amount, status, bank reference, reason).",
+    "import": "Import bank results",
+    "imported": "Imported: {paid} lines paid, {rejected} rejected",
+    "notSent": "The file was not sent to the bank yet: no results to import.",
+    "paid": "Paid",
+    "rejected": "Rejected",
+    "outstanding": "Not confirmed",
+    "cashPending": "Cash not paid",
+    "cashPaid": "Cash paid",
+    "rejectedLines": "Rejected lines",
+    "trail": "File control trail",
+    "unmatched": "{count} rows of the result file did not match"
+  },
+  "cash": {
+    "title": "Cash pay list ({count} people, {total})",
+    "markPaid": "Paid",
+    "paidConfirm": "Confirm the cash was paid to this person?",
+    "paidDone": "Cash payment recorded"
+  },
+  "cashStatus": {
+    "PENDING": "Not paid",
+    "PAID": "Paid",
+    "CANCELLED": "Cancelled"
+  },
+  "action": {
+    "GENERATED": "Generated",
+    "REGENERATED": "Regenerated",
+    "CANCELLED": "Cancelled",
+    "FINANCE_APPROVED": "Finance approved",
+    "SENT": "Sent",
+    "DOWNLOADED": "Downloaded",
+    "HASH_MISMATCH": "Hash mismatch",
+    "STATUS_IMPORTED": "Results imported",
+    "CONFIRMED": "Confirmed",
+    "PARTIALLY_REJECTED": "Partially rejected"
+  },
+  "match": {
+    "PAID": "Paid",
+    "REJECTED": "Rejected",
+    "UNMATCHED": "No matching line",
+    "AMOUNT_MISMATCH": "Amount / account mismatch",
+    "ALREADY_FINAL": "Line already final",
+    "INVALID": "Unreadable status"
   }
 }

@@ -234,3 +234,64 @@ describe('DeductionOrdersPage', () => {
     await waitFor(() => expect(url?.searchParams.get('version')).toBe('2'));
   });
 });
+
+// ------------------------------------------------------------------ BR-PAY-091 P2 (Dev4 pay-p2)
+
+describe('LoansPage – interest', () => {
+  it('sets reducing-balance interest on a draft loan and shows the benefit for information', async () => {
+    let body: Record<string, unknown> | undefined;
+    const draft: Loan = { ...loan, loanType: 'LOAN', status: 'DRAFT', schedule: [], transactions: [] };
+    let interest: Record<string, unknown> = { loanId: L1, totalInterest: 0, paidInterest: 0, openInterest: 0, totalBenefit: 0, schedule: [] };
+    server.use(
+      ...lookups,
+      http.get(`${API}/payroll/loans`, () => HttpResponse.json([draft])),
+      http.get(`${API}/payroll/loans/${L1}`, () => HttpResponse.json(draft)),
+      http.get(`${API}/payroll/loans/${L1}/interest`, () => HttpResponse.json(interest)),
+      http.put(`${API}/payroll/loans/${L1}/interest`, async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        interest = {
+          loanId: L1,
+          method: 'REDUCING',
+          annualRatePct: 12,
+          benchmarkRatePct: 18,
+          componentCode: 'COURT_DED',
+          totalInterest: 300000,
+          paidInterest: 0,
+          openInterest: 300000,
+          totalBenefit: 150000,
+          schedule: [{ id: 'r1', installmentNo: 1, dueMonth: '2027-01-01', interest: 120000, paid: 0, benefit: 60000, status: 'SCHEDULED' }],
+        };
+        return HttpResponse.json(interest);
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<LoansPage />);
+    await user.click(await screen.findByText('VAY-001'));
+    const drawer = await screen.findByRole('dialog');
+    expect(await within(drawer).findByText('The loan is interest-free.')).toBeInTheDocument();
+    await user.type(within(drawer).getByLabelText('Rate per year'), '12');
+    await user.type(within(drawer).getByLabelText('Benchmark rate per year'), '18');
+    await user.click(within(drawer).getByLabelText('Deduction component'));
+    await pickOption('COURT_DED – Court deduction', user);
+    await user.click(within(drawer).getByRole('button', { name: 'Apply interest' }));
+    await waitFor(() => expect(body).toEqual({ method: 'REDUCING', annualRatePct: 12, benchmarkRatePct: 18, componentCode: 'COURT_DED' }));
+    expect(await within(drawer).findByText(/Preferential-rate benefit against 18/)).toBeInTheDocument();
+  });
+
+  it('shows no interest form for an advance', async () => {
+    server.use(
+      ...lookups,
+      http.get(`${API}/payroll/loans`, () => HttpResponse.json([{ ...loan, schedule: [], transactions: [] }])),
+      http.get(`${API}/payroll/loans/${L1}`, () => HttpResponse.json(loan)),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<LoansPage />);
+    await user.click(await screen.findByText('VAY-001'));
+    const drawer = await screen.findByRole('dialog');
+    expect(await within(drawer).findByText('VAY-001', { exact: false })).toBeInTheDocument();
+    expect(within(drawer).queryByText('Loan interest')).not.toBeInTheDocument();
+  });
+});
+
