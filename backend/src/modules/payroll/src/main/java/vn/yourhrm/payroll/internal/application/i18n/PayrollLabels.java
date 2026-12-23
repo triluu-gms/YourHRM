@@ -63,6 +63,8 @@ public class PayrollLabels {
         put("gl.column.org_unit_id", "Đơn vị", "Org unit");
         put("gl.column.component", "Thành phần lương", "Pay component");
         put("gl.column.description", "Diễn giải", "Description");
+        // Dev1 pay-p2: only when the journal has allocated projects (BR-PAY-114)
+        put("gl.column.project_id", "Dự án", "Project");
         // outputs
         put("bankfile.description", "Lương tháng %s", "Salary for %s");
         put("currency.VND", "₫", "VND");
@@ -92,6 +94,11 @@ public class PayrollLabels {
         Map<String, String> out = new LinkedHashMap<>();
         LABELS.keySet().forEach(k -> out.put(k, label(k, lang)));
         return out;
+    }
+
+    /** The project column, appended when a journal has allocated projects (BR-PAY-114). */
+    public static String glProjectColumn(String lang) {
+        return lang == null ? "project_id" : label("gl.column.project_id", lang);
     }
 
     /** The column headers of the GL journal file for people, in {@code lang}. */

@@ -23,7 +23,8 @@ import java.util.UUID;
  * ({@code gl-mapping-missing}, one per component with the number of lines and the amount) and are left out; the
  * journal is not exportable while any exists. INFORMATION and NET lines post only when mapped (e.g. NET_PAY Dr 334 /
  * Cr 112 for the payment).</li>
- * <li>Journal lines are summed per account, side, cost centre, org unit and component, in a stable order.</li>
+ * <li>Journal lines are summed per account, side, cost centre, org unit, component and project, in a stable order.
+ * The project follows the mapping's cost-centre segment side (BR-PAY-114: allocated lines carry one).</li>
  * </ul>
  */
 public final class GlJournalBuilder {
@@ -41,15 +42,32 @@ public final class GlJournalBuilder {
      * @param kind          the result-line kind (EARNING, ALLOWANCE, DEDUCTION, EMPLOYEE_CONTRIBUTION,
      *                      EMPLOYER_CONTRIBUTION, TAX, INFORMATION, NET)
      * @param costCategory  DIRECT, PRODUCTION_OVERHEAD, SELLING, ADMIN or null (ANY)
-     * @param costCentreId  the employee's default cost centre (P1; allocation is P2, BR-PAY-114)
+     * @param costCentreId  the employee's default cost centre, or the allocated one (BR-PAY-114)
+     * @param projectId     the allocated project (BR-PAY-114, Phase 2), null = none
      */
     public record ResultLine(UUID employmentId, String componentCode, String kind, BigDecimal amount,
-            String costCategory, UUID costCentreId, UUID orgUnitId) {
+            String costCategory, UUID costCentreId, UUID orgUnitId, UUID projectId) {
+
+        public ResultLine(UUID employmentId, String componentCode, String kind, BigDecimal amount,
+                String costCategory, UUID costCentreId, UUID orgUnitId) {
+            this(employmentId, componentCode, kind, amount, costCategory, costCentreId, orgUnitId, null);
+        }
+
+        /** The same line with another amount, cost centre and project (one share of a cost allocation). */
+        public ResultLine allocated(BigDecimal part, UUID costCentre, UUID project) {
+            return new ResultLine(employmentId, componentCode, kind, part, costCategory, costCentre, orgUnitId,
+                    project);
+        }
     }
 
     /** One journal line: exactly one of debit / credit is positive. */
     public record JournalLine(int lineNo, String accountCode, BigDecimal debit, BigDecimal credit,
-            UUID costCentreId, UUID orgUnitId, String componentCode, String description) {
+            UUID costCentreId, UUID orgUnitId, String componentCode, String description, UUID projectId) {
+
+        public JournalLine(int lineNo, String accountCode, BigDecimal debit, BigDecimal credit, UUID costCentreId,
+                UUID orgUnitId, String componentCode, String description) {
+            this(lineNo, accountCode, debit, credit, costCentreId, orgUnitId, componentCode, description, null);
+        }
     }
 
     /** A component without a mapping. */
@@ -68,7 +86,8 @@ public final class GlJournalBuilder {
         }
     }
 
-    private record Key(String account, boolean debit, UUID costCentre, UUID orgUnit, String component) {
+    private record Key(String account, boolean debit, UUID costCentre, UUID orgUnit, String component,
+            UUID project) {
     }
 
     public static Journal build(UUID legalEntityId, LocalDate postingDate, List<GlMapping> mappings,
@@ -103,16 +122,19 @@ public final class GlJournalBuilder {
             String drSide = positive ? "DEBIT" : "CREDIT";
             String crSide = positive ? "CREDIT" : "DEBIT";
             sums.merge(new Key(dr, true, seg(m, "cost_centre", drSide, l.costCentreId()),
-                    seg(m, "org_unit", drSide, l.orgUnitId()), l.componentCode()), abs, BigDecimal::add);
+                    seg(m, "org_unit", drSide, l.orgUnitId()), l.componentCode(),
+                    seg(m, "cost_centre", drSide, l.projectId())), abs, BigDecimal::add);
             sums.merge(new Key(cr, false, seg(m, "cost_centre", crSide, l.costCentreId()),
-                    seg(m, "org_unit", crSide, l.orgUnitId()), l.componentCode()), abs, BigDecimal::add);
+                    seg(m, "org_unit", crSide, l.orgUnitId()), l.componentCode(),
+                    seg(m, "cost_centre", crSide, l.projectId())), abs, BigDecimal::add);
         }
         List<Map.Entry<Key, BigDecimal>> entries = new ArrayList<>(sums.entrySet());
         entries.sort(Comparator.comparing((Map.Entry<Key, BigDecimal> e) -> e.getKey().debit() ? 0 : 1)
                 .thenComparing(e -> e.getKey().account())
                 .thenComparing(e -> e.getKey().component())
                 .thenComparing(e -> Objects.toString(e.getKey().costCentre(), ""))
-                .thenComparing(e -> Objects.toString(e.getKey().orgUnit(), "")));
+                .thenComparing(e -> Objects.toString(e.getKey().orgUnit(), ""))
+                .thenComparing(e -> Objects.toString(e.getKey().project(), "")));
         List<JournalLine> out = new ArrayList<>();
         BigDecimal debit = BigDecimal.ZERO;
         BigDecimal credit = BigDecimal.ZERO;
@@ -121,7 +143,7 @@ public final class GlJournalBuilder {
             Key k = e.getKey();
             BigDecimal a = e.getValue();
             out.add(new JournalLine(++no, k.account(), k.debit() ? a : BigDecimal.ZERO, k.debit() ? BigDecimal.ZERO
-                    : a, k.costCentre(), k.orgUnit(), k.component(), describe.apply(k.component())));
+                    : a, k.costCentre(), k.orgUnit(), k.component(), describe.apply(k.component()), k.project()));
             if (k.debit()) {
                 debit = debit.add(a);
             } else {

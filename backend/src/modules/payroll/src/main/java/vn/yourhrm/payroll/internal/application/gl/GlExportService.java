@@ -15,6 +15,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.payroll.api.PayrollPermissions;
+import vn.yourhrm.payroll.internal.application.costalloc.GlCostAllocation;
 import vn.yourhrm.payroll.internal.application.i18n.PayrollLabels;
 import vn.yourhrm.payroll.internal.application.run.RunAccess;
 import vn.yourhrm.payroll.internal.domain.gl.GlJournalBuilder.Journal;
@@ -61,8 +62,11 @@ public class GlExportService {
     private final GlMappingService mappings;
     private final RunAccess runs;
     private final ObjectProvider<AuditLog> audit;
+    private final GlCostAllocation costAllocation;
 
-    GlExportService(GlJournalStore store, GlMappingService mappings, RunAccess runs, ObjectProvider<AuditLog> audit) {
+    GlExportService(GlJournalStore store, GlMappingService mappings, RunAccess runs, ObjectProvider<AuditLog> audit,
+            GlCostAllocation costAllocation) {
+        this.costAllocation = costAllocation;
         this.store = store;
         this.mappings = mappings;
         this.runs = runs;
@@ -82,8 +86,9 @@ public class GlExportService {
         }
         LocalDate posting = postingDate != null ? postingDate
                 : run.periodMonth().withDayOfMonth(run.periodMonth().lengthOfMonth());
+        // BR-PAY-114 (Dev1 pay-p2): an allocated run posts each cost line per cost centre / project share
         Journal j = mappings.buildJournal(run.legalEntityId(), posting,
-                store.resultLines(runId, run.periodMonth()));
+                costAllocation.split(runId, store.resultLines(runId, run.periodMonth())));
         if (!j.unmapped().isEmpty()) {
             throw ApiException.unprocessable("gl-mapping-missing", j.unmapped().size() + " component(s) that post"
                     + " have no GL mapping for the legal entity on " + posting,
@@ -134,8 +139,12 @@ public class GlExportService {
         }
         String l = lang == null || lang.isBlank() ? null : PayrollLabels.EN.equalsIgnoreCase(lang.strip())
                 ? PayrollLabels.EN : PayrollLabels.VI;
-        byte[] content = GlJournalFile.write(f, l == null ? headers() : PayrollLabels.glColumns(l), l != null,
-                j.journalNo(), j.postingDate(), store.lines(id));
+        List<JournalLine> lines = store.lines(id);
+        List<String> columns = new java.util.ArrayList<>(l == null ? headers() : PayrollLabels.glColumns(l));
+        if (lines.stream().anyMatch(x -> x.projectId() != null)) {
+            columns.add(PayrollLabels.glProjectColumn(l)); // BR-PAY-114 (Dev1 pay-p2)
+        }
+        byte[] content = GlJournalFile.write(f, columns, l != null, j.journalNo(), j.postingDate(), lines);
         store.exported(id, f, sha256(content));
         RunRow run = runs.visible(j.runId(), PayrollPermissions.GL_EXPORT, false);
         record(run, "EXPORT", Map.of("object", "gl_journal", "journalId", id.toString(), "format", f));
