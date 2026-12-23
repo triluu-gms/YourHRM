@@ -1,0 +1,69 @@
+{
+  "$schema" : "https://json-schema.org/draft/2020-12/schema",
+  "$id" : "https://schemas.yourhrm.vn/events/people/ExpenseReimbursementApproved.v1.schema.json",
+  "title" : "people.ExpenseReimbursementApproved v1",
+  "description" : "Payload of people.ExpenseReimbursementApproved (People outbox, NFR-PPL-002). The envelope (event_id, event_type, schema_version, tenant_id, legal_entity_id, occurred_at, effective_date, producer, correlation_id, causation_id, retro, person_id, employment_id, initial_load header) is carried by hr.outbox_event columns. No P3 value (D7). Generated from ExpenseReimbursementApproved; a breaking change needs a new schema version.",
+  "x-eventType" : "people.ExpenseReimbursementApproved",
+  "x-schemaVersion" : 1,
+  "type" : "object",
+  "additionalProperties" : false,
+  "required" : [ "tenantId", "legalEntityId", "personId", "employmentId", "effectiveDate", "claimId", "claimNo", "costCentreId", "currencyCode", "totalAmount", "items" ],
+  "properties" : {
+    "tenantId" : {
+      "type" : "string",
+      "format" : "uuid"
+    },
+    "legalEntityId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "personId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "employmentId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "effectiveDate" : {
+      "type" : [ "string", "null" ],
+      "format" : "date"
+    },
+    "claimId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "claimNo" : {
+      "type" : [ "string", "null" ]
+    },
+    "costCentreId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "currencyCode" : {
+      "type" : [ "string", "null" ]
+    },
+    "totalAmount" : {
+      "type" : [ "number", "null" ]
+    },
+    "items" : {
+      "type" : [ "array", "null" ],
+      "items" : {
+        "type" : "object",
+        "additionalProperties" : false,
+        "required" : [ "payComponentCode", "taxable", "amount" ],
+        "properties" : {
+          "payComponentCode" : {
+            "type" : [ "string", "null" ]
+          },
+          "taxable" : {
+            "type" : "boolean"
+          },
+          "amount" : {
+            "type" : [ "number", "null" ]
+          }
+        }
+      }
+    }
+  }
+}
