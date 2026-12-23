@@ -286,8 +286,34 @@ Nguồn: [rà soát BRD Phase 1 ngày 2026-12-07](status-reports/2026-12-07-ra-s
 | Q13 | Hủy một lô import chấm công sai (ATT-025, US-ATT-020) khi dữ liệu chấm công gốc là bằng chứng bất biến (BR-ATT-027). | **Lô = một import job của Core (`ATT_PUNCH_*`); hủy lô không sửa hay xóa `att.raw_punch`** mà ghi một dòng append-only `att.punch_import_void` (lý do bắt buộc, ≤ 1000 ký tự; số lượt chấm / nhân viên / khoảng ngày). Mọi truy vấn xử lý công, danh sách chưa khớp và số đếm loại trừ lượt chấm của lô đã hủy; nhật ký chấm công R-03 hiện trạng thái `VOIDED`. Sau commit, các ngày bị ảnh hưởng (hint − 1 .. hint + 1 theo từng nhân viên) được tính lại qua `PunchesMatched`. **Chặn (409 `period-closed`) khi có ngày thuộc kỳ công CLOSED/LOCKED** của pháp nhân (đúng nhóm trả lương nếu biết): phải mở lại kỳ trước. Quyền mới `att.punch.void` (đặc quyền), phạm vi dữ liệu phải phủ mọi nhân viên của lô (403 `batch-not-in-scope`), ghi audit `VOID` trên `punch_import_batch`. Không hoàn tác; import lại file đã sửa: lượt chấm trùng với lượt của lô đã hủy được lưu lại với khóa trùng lặp gắn theo job mới. Hạn chế: một lượt chấm chỉ được lưu một lần bởi lô đầu tiên chứa nó (lô sau trùng thì bỏ qua), nên hủy lô đầu làm mất lượt đó dù lô sau cũng có; chưa có workflow phê duyệt của Core cho việc hủy; hủy đồng thời với việc chốt kỳ chưa được khóa chặt. |
 | ATT-002 | Ngày lễ âm lịch (Tết Âm lịch, Giỗ Tổ 10/3) năm 2026–2030 chưa có dữ liệu pháp lý đã phát hành (X5 / Q7). | **Công cụ đổi âm → dương (âm lịch Việt Nam, UTC+7, thuật toán thiên văn Hồ Ngọc Đức) chỉ sinh bản nháp** `att.holiday_draft` (DRAFT → APPLIED / DISCARDED) cho một lịch và một năm; quản trị viên xem lại rồi áp dụng (thêm ngày PUBLIC còn thiếu, bỏ qua ngày đã có) hoặc bỏ. Không ghi vào mẫu của nền tảng, không coi là dữ liệu pháp lý; số ngày nghỉ trước mùng 1 (mặc định 1) và ngày nghỉ bù do người duyệt quyết theo thông báo của Chính phủ [verify-legal]. Lưu ý: Tết 2030 theo giờ Việt Nam là **02/02/2030** (sóc 16:07 UTC ngày 2/2 = 23:07 giờ VN), khác lịch Trung Quốc (03/02/2030). |
 
-## 17. Vòng Core Phase 2 — người duyệt mặc định (người dùng chốt ngày 2026-12-22)
+## 17. Vòng Core Phase 2 (CORE-P2-01/02 người dùng chốt 2026-12-22; CORE-P2-03..28 PO/PM chốt 2026-12-23, chi tiết: status-reports/2026-12-23-core-phase2-decisions.md)
 | ID | Câu hỏi | Quyết định |
 |---|---|---|
 | CORE-P2-01 | Gói tái cơ cấu `core.REORG` (Dev1) và cấp vai trò đặc quyền `core.ROLE_GRANT` (Dev3) mặc định do Tenant Owner duyệt. Tenant chỉ có một Tenant Owner thì không ai duyệt được yêu cầu do chính người đó gửi. | **Tenant Owner mặc định có quyền tự duyệt:** yêu cầu do Tenant Owner gửi được duyệt ngay, không chuyển cho người khác (vẫn ghi vết workflow/audit là tự duyệt bởi Tenant Owner). **Người dùng khác** (dưới quyền Tenant Owner) khi sửa cấu trúc đơn vị hoặc xin cấp vai trò đặc quyền phải gửi yêu cầu để Tenant Owner duyệt. Áp dụng chung cho cả hai loại quy trình. |
 | CORE-P2-02 | Việc Tenant Owner tự duyệt chỉ ghi audit log hay phải hiện trong lịch sử phê duyệt của workflow? | **Phải hiện ở cả hai:** lịch sử phê duyệt của workflow (một instance có bước được hoàn tất bằng hành động tự duyệt, người thực hiện là Tenant Owner) và audit log. Engine workflow (Dev2) hỗ trợ tùy chọn tự duyệt theo loại quy trình; `core.REORG` và `core.ROLE_GRANT` bật tùy chọn này và đi qua workflow như mọi yêu cầu khác. |
+| CORE-P2-03 | Chế độ thay đổi tổ chức mặc định (D-core-01) | Tenant mới `core.org_change_mode` = PACKAGE_EXCEPT_RENAME; tenant hiện có giữ DIRECT. |
+| CORE-P2-04 | Tái cơ cấu hồi tố (D-core-02) | Mọi gói hồi tố cần `core.reorg.backdate` + lý do; gói vượt kỳ đã khóa của pháp nhân (C-16) bị chặn; thông báo kỳ ảnh hưởng cho Payroll/T&A khi kích hoạt. |
+| CORE-P2-05 | SPLIT đóng đơn vị nguồn (D-core-03) | Giữ: mặc định đóng, `closeSource=false` để giữ lại. |
+| CORE-P2-06 | Ảnh và PNG trên sơ đồ tổ chức (D-core-04) | Ảnh qua endpoint có kiểm tra quyền của People (chờ People); PNG hoãn sau P2. |
+| CORE-P2-07 | Tên người giữ vị trí trên sơ đồ (D-core-05) | Người có `core.org_chart.view` thấy tên và chức danh. |
+| CORE-P2-08 | C-25 kế hoạch nhân sự → định biên (D-core-06) | Không tự ghi; tạo đề xuất thay đổi định biên (giá trị tuyệt đối, ghi đè, hiệu lực = đầu kỳ kế hoạch) để admin áp dụng. |
+| CORE-P2-09 | Lịch SLA mặc định (D-core-07) | Giữ T2–T6 08–12, 13–17 đến khi có lịch T&A (C-14). |
+| CORE-P2-10 | Hết/thu hồi ủy quyền (D-core-08) | Task trả về người ủy quyền, có thông báo. |
+| CORE-P2-11 | Trang duyệt qua link e-mail (D-core-09) | Không hiện tóm tắt nội dung. |
+| CORE-P2-12 | Khóa mã hóa trường tùy chỉnh P3 (D-core-10) | Bản ghi gắn với một người dùng subject key (crypto-shred được); bản ghi tổ chức dùng khóa tenant. |
+| CORE-P2-13 | Bản tin tổng hợp (D-core-11) | Giữ: chỉ tiêu đề + link. |
+| CORE-P2-14 | Giờ yên lặng (D-core-12) | Bắt buộc = SECURITY, PAYSLIP, sự kiện `mandatory`; WORKFLOW chỉ bắt buộc khi task có SLA hoặc quá hạn. |
+| CORE-P2-15 | Tắt nhóm thông báo (D-core-13) | Giữ: tắt thì không tạo thông báo; sự kiện bắt buộc không tắt được. |
+| CORE-P2-16 | SoD SAME_ACTOR trong engine (D-core-14) | Loại quy trình khai báo mã quyền của bước duyệt (ghi đè theo bước); engine loại người duyệt xung đột. |
+| CORE-P2-17 | Sàn thời hạn lưu trữ (D-core-15) | Chưa có tham số trong gói pháp lý thì không xóa; giá trị do BA + pháp lý cung cấp [verify-legal]. |
+| CORE-P2-18 | Phân nhóm sự kiện audit (D-core-16) | Giữ; sự kiện chưa phân loại vào nhóm hạn dài nhất. |
+| CORE-P2-19 | Hạn giữ WORM anchor (D-core-17) | 11 năm (sàn lớn nhất + 1). |
+| CORE-P2-20 | Object storage có object lock (D-core-18) | Hạng mục hạ tầng chung (OD-1), chặn go-live. |
+| CORE-P2-21 | Lock của scheduler (D-core-19) | Datasource riêng kết nối thẳng DB cho scheduler; hạ tầng cung cấp endpoint không qua PgBouncer transaction mode. |
+| CORE-P2-22 | Owner của `audit.purge_partition` (D-core-20) | `yhrm_owner`, chỉ role job lưu trữ được EXECUTE; DBA rà. |
+| CORE-P2-23 | Audit chứa dữ liệu P1 khi có DSR (D-core-21) | Giữ vì nghĩa vụ pháp lý; ghi rõ trong phản hồi DSR và danh mục DLCN. |
+| CORE-P2-24 | Nguồn tỷ giá tham chiếu (D-core-22) | Hoãn; tenant tự nhập/import. |
+| CORE-P2-25 | Kiểm tra chuỗi audit (D-core-23) | Hằng ngày phần mới, toàn bộ vào Chủ nhật. |
+| CORE-P2-26 | Lưu trữ tài liệu theo tenant (D-core-24) | Nối ghi đè `saas.retention_policy` (chỉ dài hơn sàn); ngưỡng ARCHIVED thành setting tenant. |
+| CORE-P2-27 | Nhà cung cấp ký điện tử (D-core-25) | Hoãn chọn; giữ interface + provider giả. |
+| CORE-P2-28 | Phân phối thông báo master data (D-core-26) | Chuyển sang job theo tenant có retry; giữ job bù hằng ngày. |
