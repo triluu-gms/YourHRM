@@ -1,7 +1,10 @@
 package vn.yourhrm.recruitment.internal.interview;
 
 import java.util.ArrayList;
+import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -36,6 +39,15 @@ public class SelectionCatalogues implements SettingCatalogue, NotificationTempla
      * offers with recorded legal conditions (default false).
      */
     public static final String SETTING_OFFER_ALLOW_UNDER_MIN_AGE = "rec.offer_allow_under_min_age";
+    /**
+     * Working hours inside which interview slots are proposed (BR-REC-033 "S", D-rec-dev3-06), JSON
+     * {@code {"start":"08:00","end":"17:30"}} in local time; a request may still give its own day start / end.
+     */
+    public static final String SETTING_INTERVIEW_WORKING_HOURS = "rec.interview_working_hours";
+    /** Hours before an assessment deadline at which the candidate is reminded once (BR-REC-038, default 24). */
+    public static final String SETTING_ASSESSMENT_REMINDER_HOURS = "rec.assessment_reminder_hours";
+    public static final LocalTime DEFAULT_DAY_START = LocalTime.of(8, 0);
+    public static final LocalTime DEFAULT_DAY_END = LocalTime.of(17, 30);
 
     public static final String INTERVIEW_SCHEDULED = "rec.InterviewScheduled";
     public static final String INTERVIEW_RESCHEDULED = "rec.InterviewRescheduled";
@@ -82,7 +94,14 @@ public class SelectionCatalogues implements SettingCatalogue, NotificationTempla
                 new SettingDefinition(SETTING_OFFER_ALLOW_UNDER_MIN_AGE, "BOOL", List.of(), false, levels, false,
                         false, "Cho phép mời nhận việc người chưa đủ tuổi lao động tối thiểu (phải ghi nhận điều kiện"
                                 + " pháp lý)",
-                        "Allow offers to candidates under the minimum working age (legal conditions recorded)"));
+                        "Allow offers to candidates under the minimum working age (legal conditions recorded)"),
+                new SettingDefinition(SETTING_INTERVIEW_WORKING_HOURS, "JSON", List.of(),
+                        Map.of("start", "08:00", "end", "17:30"), levels, false, false,
+                        "Giờ làm việc dùng để đề xuất khung giờ phỏng vấn (giờ địa phương)",
+                        "Working hours used to propose interview slots (local time)"),
+                new SettingDefinition(SETTING_ASSESSMENT_REMINDER_HOURS, "INT", List.of(), 24, levels, false, false,
+                        "Nhắc ứng viên trước hạn làm bài đánh giá (giờ; 0 = không nhắc)",
+                        "Remind the candidate this many hours before an assessment deadline (0 = no reminder)"));
     }
 
     // ------------------------------------------------------------------------------------------------ setting reads
@@ -114,6 +133,29 @@ public class SelectionCatalogues implements SettingCatalogue, NotificationTempla
 
     public boolean allowUnderMinimumAge(UUID legalEntityId) {
         return value(SETTING_OFFER_ALLOW_UNDER_MIN_AGE, legalEntityId) instanceof Boolean b && b;
+    }
+
+    /**
+     * The working hours {@code [start, end)} of the legal entity for slot proposals; 08:00-17:30 when the setting is
+     * missing or not a valid pair with the start before the end.
+     */
+    public LocalTime[] interviewWorkingHours(UUID legalEntityId) {
+        LocalTime[] fallback = {DEFAULT_DAY_START, DEFAULT_DAY_END};
+        if (!(value(SETTING_INTERVIEW_WORKING_HOURS, legalEntityId) instanceof Map<?, ?> m)) {
+            return fallback;
+        }
+        try {
+            LocalTime start = LocalTime.parse(String.valueOf(m.get("start")));
+            LocalTime end = LocalTime.parse(String.valueOf(m.get("end")));
+            return start.isBefore(end) ? new LocalTime[] {start, end} : fallback;
+        } catch (DateTimeParseException e) {
+            return fallback;
+        }
+    }
+
+    /** Hours before an assessment deadline for the candidate's reminder; 0 or less: no reminder. */
+    public int assessmentReminderHours(UUID legalEntityId) {
+        return value(SETTING_ASSESSMENT_REMINDER_HOURS, legalEntityId) instanceof Number n ? n.intValue() : 24;
     }
 
     private Object value(String key, UUID legalEntityId) {

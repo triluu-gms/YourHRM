@@ -385,7 +385,8 @@ public class InterviewService {
     /**
      * Free slots of {@code durationMinutes} on the working days (Monday-Friday, not a T&amp;A holiday of the
      * requisition's legal entity / location) of [{@code from}, {@code to}], between {@code dayStart} and
-     * {@code dayEnd} local time, when no panelist is busy (BR-REC-033 "S"). At most 20 slots.
+     * {@code dayEnd} local time (default: the tenant's {@code rec.interview_working_hours}, 08:00-17:30,
+     * D-rec-dev3-06), when no panelist is busy (BR-REC-033 "S"). At most 20 slots.
      */
     @RecTransactional(readOnly = true)
     public List<Slot> freeSlots(UUID applicationId, List<UUID> panelUserIds, LocalDate from, LocalDate to,
@@ -398,8 +399,9 @@ public class InterviewService {
         if (durationMinutes < 15 || durationMinutes > 480) {
             throw ApiException.unprocessable("invalid-duration", "The duration is 15 to 480 minutes");
         }
-        LocalTime open = dayStart == null ? LocalTime.of(8, 0) : dayStart;
-        LocalTime close = dayEnd == null ? LocalTime.of(17, 30) : dayEnd;
+        LocalTime[] hours = catalogues.interviewWorkingHours(ctx.legalEntityId());
+        LocalTime open = dayStart == null ? hours[0] : dayStart;
+        LocalTime close = dayEnd == null ? hours[1] : dayEnd;
         ZoneId zone = BusinessClock.VIETNAM;
         Instant rangeStart = from.atStartOfDay(zone).toInstant();
         Instant rangeEnd = to.plusDays(1).atStartOfDay(zone).toInstant();
