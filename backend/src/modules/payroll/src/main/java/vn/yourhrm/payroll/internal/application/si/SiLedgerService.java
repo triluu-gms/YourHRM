@@ -165,6 +165,37 @@ public class SiLedgerService implements SiContributionHistory {
         return keptOpening;
     }
 
+    // Dev2 pay-p2 (BR-PAY-079) ------------------------------------------------------------------------------------
+
+    /**
+     * The reversal of an approved run: every current row the run posted is superseded; where it had replaced an earlier
+     * row (a previous run, an opening balance or an adjustment), that earlier state comes back as an ADJUSTMENT row
+     * adjusting the reversed one; where it had replaced nothing, the month has no current row any more. Nothing is
+     * deleted. Returns the number of rows superseded.
+     */
+    @PayTransactional
+    public int reverseRun(UUID runId) {
+        List<Row> rows = store.currentOfRun(runId);
+        java.util.Set<String> months = new java.util.LinkedHashSet<>();
+        for (Row r : rows) {
+            Row before = store.predecessor(r.id()).orElse(null);
+            store.retire(r.id());
+            if (before != null) {
+                UUID id = store.insert(new NewRow(before.employmentId(), before.personId(), before.legalEntityId(),
+                        before.siUnitCode(), before.contributionMonth(), before.insuranceType(), "ADJUSTMENT",
+                        before.status(), before.exemptionReasonCode(), before.basisAmount(), before.capAmount(),
+                        before.eeRate(), before.erRate(), before.eeAmount(), before.erAmount(), before.ruleApplied(),
+                        before.legalPackVersion(), null, null, null, r.id()));
+                store.linkSuperseded(r.id(), id);
+            }
+            if (months.add(r.employmentId() + "|" + r.contributionMonth())) {
+                posted(r.legalEntityId(), r.personId(), r.employmentId(), r.contributionMonth(), "ADJUSTMENT", null);
+            }
+        }
+        return rows.size();
+    }
+    // end Dev2 pay-p2
+
     void posted(UUID legalEntityId, UUID personId, UUID employmentId, LocalDate month, String source, UUID runId) {
         List<String> statuses = store.currentOfEmployment(employmentId).stream()
                 .filter(r -> r.contributionMonth().equals(month.withDayOfMonth(1)))
