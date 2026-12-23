@@ -32,7 +32,9 @@ import vn.yourhrm.shared.common.time.BusinessClock;
  *   <li>legal hold (BR-REC-062): suspends anonymisation and erasure while active;</li>
  *   <li>anonymisation (BR-REC-061, NFR-REC-009): destroys the candidate subject key (crypto-shred), nulls every
  *       {@code _enc} / {@code _bidx} / last4 and personal plaintext as {@code candidate_anonymised_ck} requires, the
- *       pre-boarding values, parsed CVs, scorecard comments, screening answers; revokes portal links;</li>
+ *       pre-boarding values, parsed CVs, screening answers, the free text of interviews, scorecards (comment and
+ *       per-criterion notes), assessments (invite link, vendor reference) and offers (candidate's response comment,
+ *       out-of-band justification), D-rec-int-05; ratings, scores and offer amounts stay; revokes portal links;</li>
  *   <li>retention run (local stand-in for the SaaS RetentionHandler SPI, REC-INTEGRATE): candidates past
  *       {@code retention_until}, else unsuccessful applicants inactive for {@code unsuccessful-months} (talent-pool
  *       consent: {@code talent-pool-months});</li>
@@ -191,6 +193,40 @@ public class CandidatePrivacyService {
                  where v.tenant_id = s.tenant_id and v.id = s.interview_id and a.tenant_id = v.tenant_id
                    and a.id = v.application_id and s.tenant_id = :t and a.candidate_id = :c and s.comment is not null""",
                 candidateId, "rec.scorecard.comment"));
+        // D-rec-int-05: free text about the candidate in interviews, assessments and offers. Ratings, scores,
+        // results and offer amounts stay: once the candidate is anonymised they no longer identify a person.
+        cleared.add(count("""
+                update rec.scorecard s
+                   set ratings = (select coalesce(jsonb_agg(e - 'note' order by n), '[]'::jsonb)
+                                    from jsonb_array_elements(s.ratings) with ordinality as r(e, n))
+                  from rec.interview v, rec.application a
+                 where v.tenant_id = s.tenant_id and v.id = s.interview_id and a.tenant_id = v.tenant_id
+                   and a.id = v.application_id and s.tenant_id = :t and a.candidate_id = :c
+                   and jsonb_path_exists(s.ratings, '$[*].note')""",
+                candidateId, "rec.scorecard.ratings[].note"));
+        cleared.add(count("""
+                update rec.interview v set location_text = null, meeting_url = null from rec.application a
+                 where a.tenant_id = v.tenant_id and a.id = v.application_id and v.tenant_id = :t
+                   and a.candidate_id = :c and (v.location_text is not null or v.meeting_url is not null)""",
+                candidateId, "rec.interview.location_text/meeting_url"));
+        cleared.add(count("""
+                update rec.assessment s set invite_url = null, external_ref = null from rec.application a
+                 where a.tenant_id = s.tenant_id and a.id = s.application_id and s.tenant_id = :t
+                   and a.candidate_id = :c and (s.invite_url is not null or s.external_ref is not null)""",
+                candidateId, "rec.assessment.invite_url/external_ref"));
+        cleared.add(count("""
+                update rec.offer o set response_comment = null from rec.application a
+                 where a.tenant_id = o.tenant_id and a.id = o.application_id and o.tenant_id = :t
+                   and a.candidate_id = :c and o.response_comment is not null""",
+                candidateId, "rec.offer.response_comment"));
+        // offer_oob_ck needs a justification on an out-of-band offer: a marker replaces the text (the offer guard
+        // admits exactly this change once the candidate is ANONYMISED, V202612241100)
+        cleared.add(count("""
+                update rec.offer o set out_of_band_justification = 'ANONYMISED' from rec.application a
+                 where a.tenant_id = o.tenant_id and a.id = o.application_id and o.tenant_id = :t
+                   and a.candidate_id = :c and o.out_of_band_justification is not null
+                   and o.out_of_band_justification <> 'ANONYMISED'""",
+                candidateId, "rec.offer.out_of_band_justification"));
         cleared.add(count("""
                 update rec.referral set relationship_code = null where tenant_id = :t and candidate_id = :c""",
                 candidateId, "rec.referral.relationship_code"));
@@ -201,7 +237,14 @@ public class CandidatePrivacyService {
                         select document_id from rec.candidate_file where tenant_id = :t and candidate_id = :c
                         union select i.document_id from rec.preboarding_item i
                           join rec.application a on a.tenant_id = i.tenant_id and a.id = i.application_id
-                         where i.tenant_id = :t and a.candidate_id = :c and i.document_id is not null""")
+                         where i.tenant_id = :t and a.candidate_id = :c and i.document_id is not null
+                        union select s.result_document_id from rec.assessment s
+                          join rec.application a on a.tenant_id = s.tenant_id and a.id = s.application_id
+                         where s.tenant_id = :t and a.candidate_id = :c and s.result_document_id is not null
+                        union select d from rec.offer o
+                          join rec.application a on a.tenant_id = o.tenant_id and a.id = o.application_id
+                          cross join lateral (values (o.offer_letter_document_id), (o.signed_document_id)) x(d)
+                         where o.tenant_id = :t and a.candidate_id = :c and d is not null""")
                 .param("t", t).param("c", candidateId).query(UUID.class).list();
         List<String> retained = files.isEmpty() ? List.of()
                 : List.of("core.document x" + files.size() + " (no delete API in Core's document service yet)");
