@@ -19,10 +19,14 @@ import java.util.Objects;
  * @param slaHours       working hours to act, on the requester's working calendar (null = no SLA)
  * @param reminderHours  reminders this many working hours after assignment (ascending, below {@code slaHours})
  * @param onBreach       what happens when the SLA is breached (null = {@link BreachAction#NONE})
+ * @param permission     the permission code this step's approval exercises, overriding the process type's
+ *                       {@link ProcessTypeDefinition#approvalPermission()} (segregation of duties, CORE-P2-16);
+ *                       null = the process type's
  */
 public record StepTemplate(String stepKey, String nameVi, String nameEn, ApproverResolver resolver,
         boolean allowReturn, StepType stepType, List<ApproverResolver> extraResolvers, List<StepCondition> skipIf,
-        List<Branch> branches, Integer slaHours, List<Integer> reminderHours, BreachAction onBreach) {
+        List<Branch> branches, Integer slaHours, List<Integer> reminderHours, BreachAction onBreach,
+        String permission) {
 
     /** Step types (BR-CORE-053; DDL {@code workflow_task_type_ck}). */
     public enum StepType {
@@ -73,11 +77,29 @@ public record StepTemplate(String stepKey, String nameVi, String nameEn, Approve
         branches = branches == null ? List.of() : List.copyOf(branches);
         reminderHours = reminderHours == null ? List.of() : List.copyOf(reminderHours);
         onBreach = onBreach == null ? BreachAction.NONE : onBreach;
+        if (permission != null && !ProcessTypeDefinition.PERMISSION.matcher(permission).matches()) {
+            throw new IllegalArgumentException("Step " + stepKey + ": permission must look like pay.run.approve: "
+                    + permission);
+        }
+    }
+
+    /** A step without its own approval permission (the process type's applies). */
+    public StepTemplate(String stepKey, String nameVi, String nameEn, ApproverResolver resolver, boolean allowReturn,
+            StepType stepType, List<ApproverResolver> extraResolvers, List<StepCondition> skipIf,
+            List<Branch> branches, Integer slaHours, List<Integer> reminderHours, BreachAction onBreach) {
+        this(stepKey, nameVi, nameEn, resolver, allowReturn, stepType, extraResolvers, skipIf, branches, slaHours,
+                reminderHours, onBreach, null);
+    }
+
+    /** The same step exercising {@code permission} (CORE-P2-16). */
+    public StepTemplate withPermission(String permission) {
+        return new StepTemplate(stepKey, nameVi, nameEn, resolver, allowReturn, stepType, extraResolvers, skipIf,
+                branches, slaHours, reminderHours, onBreach, permission);
     }
 
     /** A Phase-1 step: sequential, single approver (or pool), no SLA. */
     public StepTemplate(String stepKey, String nameVi, String nameEn, ApproverResolver resolver, boolean allowReturn) {
-        this(stepKey, nameVi, nameEn, resolver, allowReturn, StepType.SINGLE, null, null, null, null, null, null);
+        this(stepKey, nameVi, nameEn, resolver, allowReturn, StepType.SINGLE, null, null, null, null, null, null, null);
     }
 
     /** Every resolver of the step: {@code resolver} then {@code extraResolvers}. */

@@ -114,6 +114,66 @@ final class OrgPositionBusConsumers {
     }
 
     /**
+     * {@code core.StaffingPlanHeadcount} (C-25, CORE-P2-08): {@code rec.StaffingPlanApproved} becomes a headcount
+     * change proposal ({@link HeadcountProposalService#receive}); nothing is applied automatically. Replays are
+     * no-ops (inbox, and one proposal per plan version).
+     */
+    @Component
+    static class StaffingPlanConsumer implements BusConsumer {
+
+        static final String NAME = "core.StaffingPlanHeadcount";
+        static final String STAFFING_PLAN_APPROVED = "rec.StaffingPlanApproved";
+
+        private final CoreInbox inbox;
+        private final HeadcountProposalService proposals;
+        private final JsonMapper json;
+
+        StaffingPlanConsumer(CoreInbox inbox, HeadcountProposalService proposals, JsonMapper json) {
+            this.inbox = inbox;
+            this.proposals = proposals;
+            this.json = json;
+        }
+
+        @Override
+        public String name() {
+            return NAME;
+        }
+
+        @Override
+        public Set<String> eventTypes() {
+            return Set.of(STAFFING_PLAN_APPROVED);
+        }
+
+        @Override
+        @Transactional
+        public void handle(BusEvent event) {
+            JsonNode p = json.readTree(event.payload());
+            inbox.handle(NAME, event.eventId(), event.eventType(), () -> {
+                UUID plan = uuid(p, "planId");
+                UUID le = uuid(p, "legalEntityId");
+                LocalDate start = date(p, "periodStart");
+                if (plan == null || le == null || start == null) {
+                    return false;
+                }
+                List<HeadcountProposalService.PlanLine> lines = new ArrayList<>();
+                JsonNode list = p.get("lines");
+                if (list != null && list.isArray()) {
+                    for (JsonNode l : list) {
+                        JsonNode fte = l.get("plannedFte");
+                        lines.add(new HeadcountProposalService.PlanLine(uuid(l, "lineId"), uuid(l, "orgUnitId"),
+                                uuid(l, "positionId"), text(l, "proposedPositionRef"), uuid(l, "jobTitleId"),
+                                uuid(l, "gradeId"), integer(l, "plannedHc"),
+                                fte == null || fte.isNull() ? null : new java.math.BigDecimal(fte.asString())));
+                    }
+                }
+                return proposals.receive(new HeadcountProposalService.PlanApproved(event.eventId(), plan, le,
+                        text(p, "planCode"), integer(p, "planVersion"), uuid(p, "supersededPlanId"), start,
+                        date(p, "periodEnd"), lines));
+            });
+        }
+    }
+
+    /**
      * {@code core.ReorgMapping} (BR-CORE-014, GAP-053): {@code people.ReorgMappingCompleted {packageId, moved,
      * failed | failures[]}} completes an activated package (ACTIVE or ACTIVATED_WITH_ERRORS).
      */

@@ -310,6 +310,11 @@ export interface StepTemplate {
   slaHours?: number | null;
   reminderHours?: number[] | null;
   onBreach?: BreachAction | null;
+  /**
+   * CORE-P2-31: permission code this step's approval exercises (SoD SAME_ACTOR), overriding the process type's
+   * `approvalPermission`; null/absent = the process type's.
+   */
+  permission?: string | null;
 }
 
 /** `WorkflowDefinitionService.Conditions`; empty sets match anything. */
@@ -364,6 +369,8 @@ export interface ProcessTypeView {
   hasVendorDefault: boolean;
   /** CORE-P2-01/02: a requester who is an approver of a step approves it at once (SELF_APPROVE). */
   allowsSelfApproval?: boolean;
+  /** CORE-P2-16: permission code exercised by the approval steps (SoD SAME_ACTOR); null = no check. */
+  approvalPermission?: string | null;
 }
 
 /** `WorkflowDefinitionController.PublishDefinitionRequest`. */

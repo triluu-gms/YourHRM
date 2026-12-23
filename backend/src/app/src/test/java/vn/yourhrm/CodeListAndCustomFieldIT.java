@@ -154,6 +154,76 @@ class CodeListAndCustomFieldIT extends IntegrationTest {
         mvc.perform(get(values).with(as(stranger))).andExpect(status().isForbidden());
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    vn.yourhrm.shared.common.crypto.SubjectKeys subjectKeys;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    vn.yourhrm.core.internal.infra.EnvelopeCipher cipher;
+
+    private static int envelopeFormat(UUID target, String fieldCode) {
+        return ADMIN.queryForObject("""
+                select get_byte(v.value_enc, 0) from core.custom_field_value v join core.custom_field_def d
+                    on d.tenant_id = v.tenant_id and d.id = v.custom_field_def_id
+                 where v.target_id = ? and d.field_code = ?""", Integer.class, target, fieldCode);
+    }
+
+    /**
+     * CORE-P2-12: P3 values of a record tied to one person use that person's subject key; destroying it makes only
+     * that subject's values unreadable. Organisation records keep the tenant key; values sealed before stay readable.
+     */
+    @Test
+    void personValuesUseTheSubjectKeyAndAreCryptoShreddedPerSubject() throws Exception {
+        String defs = "/api/v1/core/custom-fields";
+        mvc.perform(get(defs + "/targets").with(as(owner))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.table == 'test_subject')].subjectType", hasItem("PERSON")))
+                .andExpect(jsonPath("$[?(@.table == 'org_unit')].subjectType", hasItem(nullValue())));
+        send(owner, post(defs), field("tax_ref", "TEXT", null, "P3", "core.custom_field.manage", null)
+                        .replace("\"targetSchema\":\"core\",\"targetTable\":\"org_unit\"",
+                                "\"targetSchema\":\"hr\",\"targetTable\":\"test_subject\""))
+                .andExpect(status().isCreated());
+        send(owner, post(defs), field("org_ref", "TEXT", null, "P3", "core.custom_field.manage", null))
+                .andExpect(status().isCreated());
+
+        UUID alice = UUID.randomUUID();
+        UUID bob = UUID.randomUUID();
+        String person = "/api/v1/core/custom-field-values/hr/test_subject/";
+        send(owner, put(person + alice), "{\"tax_ref\":\"MST-ALICE-01\"}").andExpect(status().isOk());
+        send(owner, put(person + bob), "{\"tax_ref\":\"MST-BOB-02\"}").andExpect(status().isOk());
+        OrgUnit unit = FIX.orgUnit(tenant, "CFS-" + UUID.randomUUID().toString().substring(0, 8), null, le, null,
+                TestFixtures.EPOCH, null);
+        String org = "/api/v1/core/custom-field-values/core/org_unit/" + unit.id();
+        send(owner, put(org), "{\"org_ref\":\"ORG-REF-77\"}").andExpect(status().isOk());
+
+        // format 2 = subject key, format 1 = per-value key under the tenant KEK
+        assertThat(envelopeFormat(alice, "tax_ref")).isEqualTo(2);
+        assertThat(envelopeFormat(bob, "tax_ref")).isEqualTo(2);
+        assertThat(envelopeFormat(unit.id(), "org_ref")).isEqualTo(1);
+
+        // a value sealed under the tenant key before the change (same target) stays readable
+        UUID carol = UUID.randomUUID();
+        UUID defId = ADMIN.queryForObject("""
+                select id from core.custom_field_def where tenant_id = ? and target_schema = 'hr'
+                   and target_table = 'test_subject' and field_code = 'tax_ref'""", UUID.class, tenant);
+        byte[] legacy = cipher.seal(tenant, "core.custom_field_value:" + defId + ":" + carol, "MST-CAROL-03");
+        ADMIN.update("""
+                insert into core.custom_field_value (tenant_id, custom_field_def_id, target_schema, target_table,
+                       target_id, value_enc) values (?, ?, 'hr', 'test_subject', ?, ?)""", tenant, defId, carol, legacy);
+        mvc.perform(get(person + carol).with(as(owner))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.values.tax_ref.value").value("MST-CAROL-03"));
+
+        // erasure of Alice: her key is destroyed; only her value becomes unreadable
+        subjectKeys.destroy(tenant, vn.yourhrm.shared.common.crypto.SubjectKeys.PERSON, alice);
+        mvc.perform(get(person + alice).with(as(owner))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.values.tax_ref.masked").value(true))
+                .andExpect(jsonPath("$.values.tax_ref.value", nullValue()));
+        mvc.perform(get(person + bob).with(as(owner))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.values.tax_ref.value").value("MST-BOB-02"));
+        mvc.perform(get(person + carol).with(as(owner))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.values.tax_ref.value").value("MST-CAROL-03"));
+        mvc.perform(get(org).with(as(owner))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.values.org_ref.value").value("ORG-REF-77"));
+    }
+
     private static String field(String code, String type, String list, String pii, String viewPermission,
             String validation) {
         return """

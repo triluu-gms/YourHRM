@@ -111,9 +111,24 @@ describe('SodRulesPage', () => {
     expect(within(row).getByText('System')).toBeInTheDocument();
     expect(within(row).getByText('Block')).toBeInTheDocument();
     expect(within(row).queryByText('✕')).not.toBeInTheDocument();
+    // CORE-P2-30: SAME_ACTOR rules are directional; the screen says so
+    expect(screen.getByTestId('sod-same-actor-hint')).toHaveTextContent(/directional.*create two rules \(A→B and B→A\)/);
 
     await user.click(screen.getByRole('tab', { name: 'Current conflicts' }));
     expect(await screen.findByText('Nguyễn An')).toBeInTheDocument();
     expect(screen.getByText('PAYROLL_CLERK')).toBeInTheDocument();
+  }, 20_000);
+});
+
+describe('SodRulesPage (VI)', () => {
+  it('explains that same-actor rules are directional (CORE-P2-30)', async () => {
+    server.use(
+      http.get(`${API}/core/sod-rules`, () => HttpResponse.json([])),
+      http.get(`${API}/core/permissions`, () => HttpResponse.json([])),
+    );
+    await changeLanguage('vi');
+    renderPage(<SodRulesPage />, { path: '/core/sod-rules' });
+    expect(await screen.findByTestId('sod-same-actor-hint')).toHaveTextContent(/có hướng.*tạo hai quy tắc/);
+    await changeLanguage('en');
   }, 20_000);
 });

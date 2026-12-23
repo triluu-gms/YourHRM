@@ -31,6 +31,8 @@ public class NotificationPreferenceService {
 
     /** Categories the user may never switch off (BR-CORE-072). */
     static final Set<String> ALWAYS_MANDATORY = Set.of("SECURITY", "WORKFLOW", "PAYSLIP");
+    /** CORE-P2-14: never switched off, but held by quiet hours unless the task has an SLA or is overdue. */
+    static final String WORKFLOW = "WORKFLOW";
     /** Categories that are not user-facing preferences. */
     static final Set<String> HIDDEN = Set.of("DIGEST");
     static final Set<String> CHANNELS = Set.of("IN_APP", "EMAIL", "PUSH", "ZALO_ZNS", "SMS");

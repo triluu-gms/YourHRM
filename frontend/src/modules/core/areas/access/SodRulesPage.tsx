@@ -1,4 +1,4 @@
-import { Button, Form, Input, Select, Space, Tabs, Tag } from 'antd';
+import { Alert, Button, Form, Input, Select, Space, Tabs, Tag } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -52,6 +52,7 @@ export function SodRulesPage() {
           ) : null
         }
       />
+      <Alert type="info" showIcon style={{ marginBottom: 12 }} message={t('sod.sameActorHint')} data-testid="sod-same-actor-hint" />
       <Tabs
         activeKey={tab}
         onChange={setTab}
@@ -201,9 +202,12 @@ function SodRuleDrawer({ rule, onClose }: { rule: SodRule | 'new' | null; onClos
           <Select showSearch options={permissionOptions} loading={permissions.isLoading} />
         </Form.Item>
         {ruleType === 'SAME_ACTOR' ? (
-          <Form.Item name="processTypeCode" label={t('sod.field.processTypeCode')}>
-            <Input />
-          </Form.Item>
+          <>
+            <Alert type="info" showIcon style={{ marginBottom: 12 }} message={t('sod.sameActorHint')} />
+            <Form.Item name="processTypeCode" label={t('sod.field.processTypeCode')}>
+              <Input />
+            </Form.Item>
+          </>
         ) : null}
         <Form.Item name="enforcement" label={t('sod.field.enforcement')} rules={required}>
           <Select options={SOD_ENFORCEMENTS.map((v) => ({ value: v, label: t(`sod.enforcement.${v}`) }))} />

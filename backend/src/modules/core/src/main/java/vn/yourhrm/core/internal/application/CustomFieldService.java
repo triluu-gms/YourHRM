@@ -36,7 +36,10 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
  * VI/EN labels, PII class, field-level view / edit permission, masking, import/export and report exposure) and values
  * keyed by (schema, table, record id). Reads and writes go through the record's permission in scope (the owner module
  * tells where the record sits) and the field's own permission; masked values never leave the server; P3 values are
- * envelope-encrypted and every read of one is audited as a sensitive read.
+ * envelope-encrypted and every read of one is audited as a sensitive read. CORE-P2-12: P3 values of a target
+ * registered as tied to one person ({@code CustomFieldTarget.subjectType}) are sealed with that data subject's key, so
+ * destroying it crypto-shreds them (read back as masked, without a value); organisation targets keep the tenant key;
+ * values sealed under the tenant key before stay readable (the envelope says which key).
  */
 @Service
 public class CustomFieldService implements CustomFields {
@@ -74,7 +77,7 @@ public class CustomFieldService implements CustomFields {
     }
 
     public record TargetView(String schema, String table, String labelVi, String labelEn, String viewPermission,
-            String editPermission) {
+            String editPermission, String subjectType) {
     }
 
     public record Definition(UUID id, String targetSchema, String targetTable, String code, String labelVi,
@@ -97,7 +100,8 @@ public class CustomFieldService implements CustomFields {
         return targets.entrySet().stream().map(e -> {
             String[] k = e.getKey().split("\\.", 2);
             CustomFieldTarget t = e.getValue().target();
-            return new TargetView(k[0], k[1], t.labelVi(), t.labelEn(), t.viewPermission(), t.editPermission());
+            return new TargetView(k[0], k[1], t.labelVi(), t.labelEn(), t.viewPermission(), t.editPermission(),
+                    t.subjectType());
         }).toList();
     }
 
@@ -230,8 +234,14 @@ public class CustomFieldService implements CustomFields {
                         values.put(d.code(), new Value(null, "****", true));
                         continue;
                     }
-                    plain = r.enc() == null ? null
-                            : typed(d, cipher.open(tenant(), context(d.id(), id), r.enc()));
+                    try {
+                        plain = r.enc() == null ? null
+                                : typed(d, cipher.open(tenant(), subject(reg, table, id), context(d.id(), id), r.enc()));
+                    } catch (EnvelopeCipher.SubjectShreddedException shredded) {
+                        // CORE-P2-12: the person's key was destroyed (erasure); only this subject's value is gone
+                        values.put(d.code(), new Value(null, null, true));
+                        continue;
+                    }
                     sensitive.recordSensitiveRead(d.viewPermission() == null ? reg.target().viewPermission()
                             : d.viewPermission(), schema + "." + table + "." + d.code(), id, null);
                 } else {
@@ -299,7 +309,7 @@ public class CustomFieldService implements CustomFields {
                     .param("date", !p3 && "DATE".equals(d.dataType()) ? v : null)
                     .param("bool", !p3 && "BOOL".equals(d.dataType()) ? v : null)
                     .param("code", !p3 && "CODE".equals(d.dataType()) ? v : null)
-                    .param("enc", p3 ? cipher.seal(tenant(), context(d.id(), recordId), String.valueOf(v)) : null)
+                    .param("enc", p3 ? seal(reg, table, recordId, context(d.id(), recordId), String.valueOf(v)) : null)
                     .param("u", user()).update();
         }
     }
@@ -554,6 +564,30 @@ public class CustomFieldService implements CustomFields {
             case "NONE" -> s;
             default -> "****";
         };
+    }
+
+    /**
+     * CORE-P2-12: the key a P3 value is sealed with depends on the target. A record tied to one person (target
+     * registered with a subject type) uses that person's subject key, so an erasure that destroys the key
+     * crypto-shreds the value; an organisation record keeps a per-value key under the tenant KEK.
+     */
+    private byte[] seal(Registered reg, String table, UUID recordId, String context, String plaintext) {
+        EnvelopeCipher.Subject subject = subject(reg, table, recordId);
+        return subject == null ? cipher.seal(tenant(), context, plaintext)
+                : cipher.sealForSubject(tenant(), subject, context, plaintext);
+    }
+
+    /** The data subject of a record of a subject-bound target, null for an organisation record. */
+    private static EnvelopeCipher.Subject subject(Registered reg, String table, UUID recordId) {
+        if (!reg.target().isSubjectBound()) {
+            return null;
+        }
+        UUID subjectId = reg.catalogue().subjectId(table, recordId);
+        if (subjectId == null) {
+            throw new IllegalStateException("No data subject for " + reg.catalogue().module() + "." + table + " "
+                    + recordId);
+        }
+        return new EnvelopeCipher.Subject(reg.target().subjectType(), subjectId);
     }
 
     private static String context(UUID defId, UUID recordId) {

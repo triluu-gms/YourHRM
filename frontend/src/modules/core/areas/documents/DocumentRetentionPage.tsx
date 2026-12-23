@@ -30,6 +30,14 @@ export function DocumentRetentionPage() {
   const [result, setResult] = useState<RetentionRunResult | null>(null);
   const classLabel = (c: string) => t(`retentionClass.${c}`, { defaultValue: c });
   const unresolved = (policies.data ?? []).filter((p) => !p.resolved);
+  /** A period in months as years (and months), e.g. 150 → "12 năm 6 tháng". */
+  const months = (m: number) => {
+    const y = Math.floor(m / 12);
+    const rest = m % 12;
+    return [y > 0 ? t('retention.years', { count: y }) : null, rest > 0 ? t('retention.months', { count: rest }) : null]
+      .filter(Boolean)
+      .join(' ');
+  };
 
   const confirmRun = () =>
     modal.confirm({
@@ -97,9 +105,26 @@ export function DocumentRetentionPage() {
               key: 'years',
               render: (_, p) =>
                 p.resolved && p.years != null ? (
-                  <Tooltip title={p.paramKey}>
-                    <span>{t('retention.years', { count: p.years })}</span>
-                  </Tooltip>
+                  <Space size={4} wrap>
+                    {p.source === 'TENANT_OVERRIDE' && p.retentionMonths != null ? (
+                      <Tooltip title={t('retention.overrideHint', { floor: t('retention.years', { count: p.years }) })}>
+                        <span>
+                          {months(p.retentionMonths)} <Tag color="blue">{t('retention.tenantOverride')}</Tag>
+                        </span>
+                      </Tooltip>
+                    ) : (
+                      <Tooltip title={p.paramKey}>
+                        <span>{t('retention.years', { count: p.years })}</span>
+                      </Tooltip>
+                    )}
+                    {p.overrideIgnored && p.overrideMonths != null ? (
+                      <Tooltip title={t('retention.overrideIgnoredHint', { period: months(p.overrideMonths) })}>
+                        <Tag color="orange" icon={<WarningOutlined />}>
+                          {t('retention.overrideIgnored')}
+                        </Tag>
+                      </Tooltip>
+                    ) : null}
+                  </Space>
                 ) : (
                   <Tooltip title={t('retention.unresolvedHint')}>
                     <Tag color="orange" icon={<WarningOutlined />}>

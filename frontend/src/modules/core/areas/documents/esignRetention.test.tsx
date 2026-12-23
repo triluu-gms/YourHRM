@@ -239,4 +239,23 @@ describe('document retention page', { timeout: 30000 }, () => {
     expect(await screen.findByText(/2 archived, 1 purged, 0 failed, 1 held back/)).toBeInTheDocument();
     expect(runs).toBe(1);
   });
+
+  it('shows a longer tenant period and flags a shorter one as ignored (CORE-P2-26)', async () => {
+    server.use(
+      http.get(`${API}/core/me`, () => HttpResponse.json(meWithExtra(P.DOCUMENT_RETENTION_MANAGE))),
+      http.get(`${API}/core/document-retention/policies`, () =>
+        HttpResponse.json([
+          { ...classes[0]!, retentionClass: 'COMPANY_RECORDS', years: 10, retentionMonths: 150, source: 'TENANT_OVERRIDE', overrideMonths: 150, overrideIgnored: false },
+          { ...classes[0]!, retentionClass: 'CONTRACT_RECORDS', years: 10, retentionMonths: 120, source: 'LEGAL_FLOOR', overrideMonths: 60, overrideIgnored: true },
+        ] satisfies RetentionClassPolicy[]),
+      ),
+      http.get(`${API}/core/document-retention/due`, () => HttpResponse.json([])),
+    );
+    renderPage(<DocumentRetentionPage />, { path: '/core/documents/retention' });
+
+    const longer = (await screen.findByText(/12 years 6 months/)).closest('tr')!;
+    expect(within(longer).getByText('Tenant')).toBeInTheDocument();
+    const shorter = screen.getByText('Tenant period ignored').closest('tr')!;
+    expect(within(shorter).getByText('10 years')).toBeInTheDocument();
+  });
 });

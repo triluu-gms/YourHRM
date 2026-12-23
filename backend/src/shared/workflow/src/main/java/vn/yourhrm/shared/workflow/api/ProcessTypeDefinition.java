@@ -20,12 +20,20 @@ import java.util.regex.Pattern;
  *                        step at once as the requester ({@code SELF_APPROVE} in the trail and an audit event) instead
  *                        of excluding them (decisions CORE-P2-01/02: Tenant Owner requests of {@code core.REORG} and
  *                        {@code core.ROLE_GRANT}). Off by default: a requester never approves their own request.
+ * @param approvalPermission the permission code an approval step of this type exercises (e.g. {@code pay.run.approve})
+ *                        for segregation of duties (BR-CORE-037, CORE-P2-16): a step may override it
+ *                        ({@link StepTemplate#permission()}); the engine keeps out of a step every approver who, on an
+ *                        earlier step of the same request, exercised a permission that a SAME_ACTOR rule (BLOCK) bars
+ *                        from being combined with this step's. {@code null} (the default) = no SoD check.
  */
 public record ProcessTypeDefinition(String code, String nameVi, String nameEn, Map<String, Object> summarySchema,
         List<String> conditionFields, Set<WorkflowAction> allowedActions, boolean allowsAutoApprove,
-        boolean requiresStepUp, List<StepTemplate> defaultSteps, boolean allowSelfApproval) {
+        boolean requiresStepUp, List<StepTemplate> defaultSteps, boolean allowSelfApproval,
+        String approvalPermission) {
 
     private static final Pattern CODE = Pattern.compile("^[a-z]+\\.[A-Z][A-Z0-9_]*$");
+    /** Shape of a permission code (DDL {@code core.permission}). */
+    static final Pattern PERMISSION = Pattern.compile("^[a-z]+(\\.[a-z0-9_]+)+$");
 
     public ProcessTypeDefinition {
         Objects.requireNonNull(code, "code");
@@ -36,6 +44,18 @@ public record ProcessTypeDefinition(String code, String nameVi, String nameEn, M
         conditionFields = conditionFields == null ? List.of() : List.copyOf(conditionFields);
         allowedActions = allowedActions == null ? Set.of() : Set.copyOf(allowedActions);
         defaultSteps = defaultSteps == null ? List.of() : List.copyOf(defaultSteps);
+        if (approvalPermission != null && !PERMISSION.matcher(approvalPermission).matches()) {
+            throw new IllegalArgumentException("Approval permission must look like pay.run.approve: "
+                    + approvalPermission);
+        }
+    }
+
+    /** Phase-2 shape before CORE-P2-16: no approval permission (no SoD check in the engine). */
+    public ProcessTypeDefinition(String code, String nameVi, String nameEn, Map<String, Object> summarySchema,
+            List<String> conditionFields, Set<WorkflowAction> allowedActions, boolean allowsAutoApprove,
+            boolean requiresStepUp, List<StepTemplate> defaultSteps, boolean allowSelfApproval) {
+        this(code, nameVi, nameEn, summarySchema, conditionFields, allowedActions, allowsAutoApprove, requiresStepUp,
+                defaultSteps, allowSelfApproval, null);
     }
 
     /** Phase-1 shape: no self-approval. */
@@ -49,7 +69,13 @@ public record ProcessTypeDefinition(String code, String nameVi, String nameEn, M
     /** The same process type with self-approval on (CORE-P2-01/02). */
     public ProcessTypeDefinition withSelfApproval() {
         return new ProcessTypeDefinition(code, nameVi, nameEn, summarySchema, conditionFields, allowedActions,
-                allowsAutoApprove, requiresStepUp, defaultSteps, true);
+                allowsAutoApprove, requiresStepUp, defaultSteps, true, approvalPermission);
+    }
+
+    /** The same process type whose approval steps exercise {@code permission} (CORE-P2-16). */
+    public ProcessTypeDefinition withApprovalPermission(String permission) {
+        return new ProcessTypeDefinition(code, nameVi, nameEn, summarySchema, conditionFields, allowedActions,
+                allowsAutoApprove, requiresStepUp, defaultSteps, allowSelfApproval, permission);
     }
 
     public String module() {

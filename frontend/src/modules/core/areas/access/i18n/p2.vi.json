@@ -66,7 +66,8 @@
     "deleted": "Đã xóa quy tắc",
     "deleteConfirm": "Xóa quy tắc này?",
     "required": "Bắt buộc",
-    "noConflicts": "Không có xung đột"
+    "noConflicts": "Không có xung đột",
+    "sameActorHint": "Quy tắc \"cùng người thực hiện\" có hướng: người đã dùng quyền A ở bước trước không được dùng quyền B ở bước sau của cùng một yêu cầu. Muốn cấm cả hai chiều, hãy tạo hai quy tắc (A→B và B→A)."
   },
   "errors": {
     "approval-required": "Vai trò đặc quyền cần được duyệt: hãy nhập lý do để gửi yêu cầu.",

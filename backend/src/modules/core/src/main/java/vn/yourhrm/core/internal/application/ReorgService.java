@@ -26,7 +26,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.AuditLog.BusinessAction;
 import vn.yourhrm.core.api.CorePermissions;
-import vn.yourhrm.core.api.LegalEntityPayrollLocks;
 import vn.yourhrm.core.api.Notifications;
 import vn.yourhrm.core.api.Notifications.Recipients;
 import vn.yourhrm.core.api.Notifications.SendRequest;
@@ -83,7 +82,7 @@ public class ReorgService implements ReorgMappings {
     private final PositionService positions;
     private final AuthorizationService authz;
     private final ObjectProvider<OrgUnitMembers> members;
-    private final ObjectProvider<LegalEntityPayrollLocks> locks;
+    private final ReorgPayrollLocks locks;
     private final ObjectProvider<WorkflowService> workflow;
     private final ObjectProvider<Notifications> notifications;
     private final ApplicationEventPublisher events;
@@ -94,7 +93,7 @@ public class ReorgService implements ReorgMappings {
 
     public ReorgService(JdbcClient jdbc, ReorgStore store, ReorgActivation activation, OrgUnitService orgUnits,
             PositionService positions, AuthorizationService authz, ObjectProvider<OrgUnitMembers> members,
-            ObjectProvider<LegalEntityPayrollLocks> locks, ObjectProvider<WorkflowService> workflow,
+            ReorgPayrollLocks locks, ObjectProvider<WorkflowService> workflow,
             ObjectProvider<Notifications> notifications, ApplicationEventPublisher events, AuditLog audit,
             BusinessClock clock, CoreJson json, PlatformTransactionManager transactionManager) {
         this.jdbc = jdbc;
@@ -612,15 +611,17 @@ public class ReorgService implements ReorgMappings {
         }
         // retro and payroll lock (BR-CORE-015)
         boolean retro = e.isBefore(clock.today());
-        LocalDate lockedThrough = lockedThrough(p, changes);
+        LocalDate lockedThrough = locks.lockedThrough(p, changes);
         if (retro) {
             issues.add(new Issue("retro", "WARNING", "The package is effective before today: it needs "
                     + CorePermissions.REORG_BACKDATE + " and a justification; payroll and attendance are notified",
                     null, null));
         }
-        if (lockedThrough != null && !e.isAfter(lockedThrough)) {
-            issues.add(new Issue("payroll-locked", "WARNING", "Payroll of an affected legal entity is locked through "
-                    + lockedThrough + "; the approved periods will need retro processing", null, null));
+        if (ReorgPayrollLocks.crosses(e, lockedThrough)) {
+            // CORE-P2-04: a package crossing a locked payroll period is refused; Payroll must unlock it first
+            issues.add(new Issue(ReorgPayrollLocks.LOCKED, "BLOCKING", "Payroll of an affected legal entity is locked "
+                    + "through " + lockedThrough + "; unlock the payroll period before this package can take effect",
+                    null, null));
         }
         // dry run
         if (sim.error() != null) {
@@ -696,27 +697,6 @@ public class ReorgService implements ReorgMappings {
     }
 
     /** The latest locked payroll day over the legal entities the package touches (C-16). */
-    private LocalDate lockedThrough(Pkg p, List<Change> changes) {
-        Set<UUID> les = new LinkedHashSet<>();
-        if (p.legalEntityId() != null) {
-            les.add(p.legalEntityId());
-        }
-        for (Change c : changes) {
-            if (c.orgUnitId() != null) {
-                orgUnits.findAt(c.orgUnitId(), p.effectiveDate()).ifPresent(v -> les.add(v.legalEntityId()));
-            }
-        }
-        LegalEntityPayrollLocks l = locks.getIfAvailable(() -> LegalEntityPayrollLocks.NONE);
-        LocalDate max = null;
-        for (UUID le : les) {
-            Optional<LocalDate> d = l.lockedThrough(le, p.effectiveDate());
-            if (d.isPresent() && (max == null || d.get().isAfter(max))) {
-                max = d.get();
-            }
-        }
-        return max;
-    }
-
     private static Map<String, Object> summary(Impact i) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("affectedUnits", i.affectedUnits());
@@ -753,6 +733,8 @@ public class ReorgService implements ReorgMappings {
                 throw ApiException.unprocessable("retro-reason-required", "Explain why the package is retroactive");
             }
         }
+        // CORE-P2-04: crossing a locked payroll period is a conflict with Payroll's state (409), not a package error
+        tx.executeWithoutResult(s -> locks.requireUnlocked(before, store.changes(id)));
         Impact impact = impact(id);
         if (!impact.valid()) {
             throw ApiException.unprocessable("reorg-not-valid", "The package has blocking issues",

@@ -89,6 +89,8 @@ export interface CustomFieldTarget {
   labelEn: string;
   viewPermission: string;
   editPermission: string;
+  /** CORE-P2-12: set for records tied to one person (P3 values under that person's key); null = organisation record. */
+  subjectType?: string | null;
 }
 
 /** `CustomFieldService.Definition`. */

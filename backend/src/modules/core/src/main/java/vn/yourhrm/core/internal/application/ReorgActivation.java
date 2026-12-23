@@ -32,6 +32,7 @@ import vn.yourhrm.core.api.OrgRestructured;
 import vn.yourhrm.core.api.OrgRestructured.UnitMapping;
 import vn.yourhrm.core.api.OrgUnitMembers;
 import vn.yourhrm.core.api.ReorgPackageStatusChanged;
+import vn.yourhrm.core.api.ReorgRetroActivated;
 import vn.yourhrm.core.internal.application.OrgUnitService.Attributes;
 import vn.yourhrm.core.internal.application.OrgUnitService.OrgUnitView;
 import vn.yourhrm.core.internal.application.PositionService.PositionView;
@@ -61,6 +62,10 @@ class ReorgActivation {
 
     private static final Logger log = LoggerFactory.getLogger(ReorgActivation.class);
     static final Set<String> CLOSING = Set.of("MERGE", "SPLIT", "DISSOLVE");
+    /** Payroll's {@code pay.run.update} (catalogue code; Core does not depend on Payroll's classes). */
+    static final String PAYROLL_RUN_UPDATE = "pay.run.update";
+    /** T&amp;A's {@code att.period.close}. */
+    static final String ATTENDANCE_PERIOD_CLOSE = "att.period.close";
 
     private final JdbcClient jdbc;
     private final ReorgStore store;
@@ -71,12 +76,14 @@ class ReorgActivation {
     private final ObjectProvider<Notifications> notifications;
     private final AuditLog audit;
     private final BusinessClock clock;
+    private final ReorgPayrollLocks payrollLocks;
     private final TransactionTemplate newTx;
 
     ReorgActivation(JdbcClient jdbc, ReorgStore store, OrgUnitService orgUnits, PositionService positions,
             ObjectProvider<OrgUnitMembers> members, ApplicationEventPublisher events,
             ObjectProvider<Notifications> notifications, AuditLog audit, BusinessClock clock,
-            PlatformTransactionManager transactionManager) {
+            ReorgPayrollLocks payrollLocks, PlatformTransactionManager transactionManager) {
+        this.payrollLocks = payrollLocks;
         this.jdbc = jdbc;
         this.store = store;
         this.orgUnits = orgUnits;
@@ -191,6 +198,8 @@ class ReorgActivation {
         }
         List<Change> changes = store.changes(packageId);
         List<Mapping> mappings = store.mappings(packageId);
+        // CORE-P2-04: Payroll may have locked a period of an affected legal entity since the submit
+        payrollLocks.requireUnlocked(p, changes);
         Applied a = apply(p, changes, mappings, new Tracker());
         jdbc.sql("update core.reorg_change set status = 'APPLIED', error_message = null where tenant_id = :t and reorg_package_id = :p")
                 .param("t", tenant).param("p", packageId).update();
@@ -220,12 +229,18 @@ class ReorgActivation {
         events.publishEvent(new OrgRestructured(tenant, packageId, p.code(), p.effectiveDate(), a.affected,
                 a.created, a.closed, a.moved, a.managerChanged, a.legalEntities, a.unitMappings,
                 (int) employeeMappings, a.positionsMoved.size(), retro, p.payrollLockedThrough()));
+        LocalDate affectedThrough = clock.today().minusDays(1);
+        if (retro && !p.effectiveDate().isAfter(affectedThrough)) {
+            // CORE-P2-04: Payroll and T&A reprocess the periods computed on the old structure
+            events.publishEvent(new ReorgRetroActivated(tenant, packageId, p.code(), a.legalEntities, a.affected,
+                    p.effectiveDate(), affectedThrough));
+        }
         events.publishEvent(new ReorgPackageStatusChanged(tenant, packageId, p.code(), p.status(), next,
                 p.effectiveDate(), null, null));
-        notifyActivated(p, retro);
+        notifyActivated(p, retro, a.legalEntities, affectedThrough);
     }
 
-    private void notifyActivated(Pkg p, boolean retro) {
+    private void notifyActivated(Pkg p, boolean retro, Set<UUID> legalEntities, LocalDate affectedThrough) {
         Notifications n = notifications.getIfAvailable();
         if (n == null) {
             return;
@@ -242,10 +257,19 @@ class ReorgActivation {
         n.send(new SendRequest(PositionCatalogues.REORG_ACTIVATED, "core", new Recipients(users, hr), payload,
                 "core.reorg_package", p.id(), link, "reorg-activated:" + p.id(), null));
         if (retro) {
-            // BR-CORE-015: the people who run attendance and payroll hear about the affected periods; the modules
-            // themselves react to core.ReorgActivated (retro = true).
-            n.send(new SendRequest(PositionCatalogues.REORG_RETRO_ACTIVATED, "core", new Recipients(users, hr), payload,
-                    "core.reorg_package", p.id(), link, "reorg-retro:" + p.id(), null));
+            // BR-CORE-015 / CORE-P2-04: the people who run attendance and payroll of the affected legal entities hear
+            // about the affected periods; the modules themselves react to core.ReorgRetroActivated.
+            List<Audience> periodOwners = new ArrayList<>(hr);
+            for (UUID le : legalEntities) {
+                AuthorizationTarget target = new AuthorizationTarget.LegalEntity(le);
+                periodOwners.add(Audience.permission(PAYROLL_RUN_UPDATE, target));
+                periodOwners.add(Audience.permission(ATTENDANCE_PERIOD_CLOSE, target));
+            }
+            Map<String, Object> retroPayload = Map.of("code", p.code(), "name", p.name(),
+                    "effectiveDate", p.effectiveDate().toString(), "affectedThrough", affectedThrough.toString());
+            n.send(new SendRequest(PositionCatalogues.REORG_RETRO_ACTIVATED, "core",
+                    new Recipients(users, periodOwners), retroPayload, "core.reorg_package", p.id(), link,
+                    "reorg-retro:" + p.id(), null));
         }
     }
 

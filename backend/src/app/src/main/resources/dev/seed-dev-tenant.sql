@@ -101,7 +101,10 @@ INSERT INTO core.setting_definition (setting_key, owner_module, value_type, json
    'Dung lượng tối đa của một tệp tải lên (MB)', 'Maximum size of an uploaded file (MB)'),
   ('core.document.allowed_media_types', 'core', 'JSON', NULL,
    '["application/pdf","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.openxmlformats-officedocument.wordprocessingml.document","image/jpeg","image/png","text/csv"]',
-   ARRAY['TENANT'], false, false, 'Các loại tệp được phép tải lên', 'Media types accepted for upload')
+   ARRAY['TENANT'], false, false, 'Các loại tệp được phép tải lên', 'Media types accepted for upload'),
+  ('core.document.archive_after_months', 'core', 'INT', NULL, '0', ARRAY['TENANT'], false, false,
+   'Số tháng sau khi tạo thì tài liệu chuyển sang lưu trữ (0 = không chuyển)',
+   'Months after creation before a document is archived (0 = never)')
 ON CONFLICT (setting_key) DO UPDATE
    SET owner_module = excluded.owner_module, value_type = excluded.value_type, json_schema = excluded.json_schema,
        default_value = excluded.default_value, allowed_levels = excluded.allowed_levels,

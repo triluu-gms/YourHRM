@@ -27,6 +27,14 @@ class DocumentRetentionIT extends IntegrationTest {
     @Autowired
     DocumentRetention documentRetention;
 
+    @Autowired
+    vn.yourhrm.core.internal.application.DocumentRetentionService retentionService;
+
+    private static <T> T as(TestUser user, java.util.concurrent.Callable<T> call) throws Exception {
+        return TenantContext.callWith(new TenantContext(user.tenantId(), user.userId(), user.identityId().toString(),
+                "t", "vi-VN"), call);
+    }
+
     private UUID doc(UUID tenant, String retentionClass, UUID person, String createdAt) {
         UUID id = UUID.randomUUID();
         String key = tenant + "/core/2010/" + id;
@@ -50,6 +58,89 @@ class DocumentRetentionIT extends IntegrationTest {
     private String docStatus(UUID tenant, UUID doc) {
         return ADMIN.queryForObject("select status from core.document where tenant_id = ? and id = ?", String.class,
                 tenant, doc);
+    }
+
+    private static void tenantRetention(UUID tenant, String category, String period) {
+        ADMIN.update("""
+                insert into saas.retention_policy (tenant_id, data_category, retention_period, anchor_event, action)
+                values (?, ?, cast(? as interval), 'RECORD_DATE', 'PURGE')""", tenant, category, period);
+    }
+
+    private static LocalDate dueDate(UUID doc) {
+        return ADMIN.queryForObject("""
+                select (retention_due_at at time zone 'Asia/Ho_Chi_Minh')::date from core.document where id = ?""",
+                LocalDate.class, doc);
+    }
+
+    /**
+     * CORE-P2-26: the tenant's period in the SaaS retention register lengthens retention beyond the legal floor; a
+     * shorter one is ignored; ARCHIVED after the tenant setting's months.
+     */
+    @Test
+    void tenantOverridesOnlyLengthenRetentionAndArchivingIsATenantSetting() throws Exception {
+        UUID tenant = FIX.tenant("doc-ret-ovr");
+        TestUser owner = FIX.owner(tenant);
+        TestLegalParameters.define(tenant, "RETENTION.COMPANY_RECORDS_YEARS", 10);
+        TestLegalParameters.define(tenant, "RETENTION.CONTRACT_RECORDS_YEARS", 10);
+        TestLegalParameters.define(tenant, "RETENTION.MISC_RECORDS_YEARS", 2);
+        tenantRetention(tenant, "COMPANY_RECORDS", "12 years 6 months");  // longer: applies
+        tenantRetention(tenant, "CONTRACT_RECORDS", "5 years");           // shorter than the floor: ignored
+        tenantRetention(tenant, "UNSET_RECORDS", "30 years");             // no legal floor: kept anyway
+        // another tenant's longer override does not leak
+        UUID other = FIX.tenant("doc-ret-ovr-other");
+        tenantRetention(other, "MISC_RECORDS", "50 years");
+
+        UUID longer = doc(tenant, "COMPANY_RECORDS", null, "2010-03-01T00:00:00Z");   // floor 2020, override 2022-09
+        UUID shorter = doc(tenant, "CONTRACT_RECORDS", null, "2010-03-01T00:00:00Z"); // floor 2020 (5 y ignored)
+        UUID unset = doc(tenant, "UNSET_RECORDS", null, "1990-03-01T00:00:00Z");      // kept
+        UUID recent = doc(tenant, "MISC_RECORDS", null, "2025-01-15T00:00:00Z");      // 2 y floor → 2027, not archived
+
+        mvc.perform(post("/api/v1/core/document-retention/run").with(as(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.purged").value(2)).andExpect(jsonPath("$.archived").value(0));
+        assertThat(dueDate(longer)).isEqualTo(LocalDate.of(2022, 9, 1));
+        assertThat(dueDate(shorter)).isEqualTo(LocalDate.of(2020, 3, 1));
+        assertThat(dueDate(recent)).isEqualTo(LocalDate.of(2027, 1, 15));
+        assertThat(ADMIN.queryForObject("select retention_due_at is null from core.document where id = ?",
+                Boolean.class, unset)).isTrue();
+        assertThat(docStatus(tenant, longer)).isEqualTo("PURGED");   // 2022 is past as well
+        assertThat(docStatus(tenant, shorter)).isEqualTo("PURGED");
+        assertThat(docStatus(tenant, unset)).isEqualTo("ACTIVE");
+
+        UUID kept = doc(tenant, "COMPANY_RECORDS", null, "2015-03-01T00:00:00Z");     // floor 2025 (past), override 2027-09
+        UUID contract = doc(tenant, "CONTRACT_RECORDS", null, "2024-03-01T00:00:00Z"); // floor 2034 (5 y ignored)
+        mvc.perform(post("/api/v1/core/document-retention/run").with(as(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.purged").value(0));
+        assertThat(dueDate(kept)).isEqualTo(LocalDate.of(2027, 9, 1));
+        assertThat(docStatus(tenant, kept)).isEqualTo("ACTIVE");
+        assertThat(dueDate(contract)).isEqualTo(LocalDate.of(2034, 3, 1));
+
+        mvc.perform(get("/api/v1/core/document-retention/policies").with(as(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.retentionClass == 'COMPANY_RECORDS')].source").value("TENANT_OVERRIDE"))
+                .andExpect(jsonPath("$[?(@.retentionClass == 'COMPANY_RECORDS')].retentionMonths").value(150))
+                .andExpect(jsonPath("$[?(@.retentionClass == 'COMPANY_RECORDS')].years").value(10))
+                .andExpect(jsonPath("$[?(@.retentionClass == 'MISC_RECORDS')].source").value("LEGAL_FLOOR"))
+                .andExpect(jsonPath("$[?(@.retentionClass == 'MISC_RECORDS')].overrideIgnored").value(false))
+                .andExpect(jsonPath("$[?(@.retentionClass == 'UNSET_RECORDS')].resolved").value(false));
+        // the shorter override is ignored, and visible as such
+        assertThat(as(owner, () -> retentionService.policies()).stream()
+                .filter(p -> p.retentionClass().equals("CONTRACT_RECORDS")).findFirst().orElseThrow())
+                .satisfies(p -> {
+                    assertThat(p.source()).isEqualTo("LEGAL_FLOOR");
+                    assertThat(p.overrideMonths()).isEqualTo(60L);
+                    assertThat(p.overrideIgnored()).isTrue();
+                    assertThat(p.retentionMonths()).isEqualTo(120L);
+                });
+
+        // ARCHIVED threshold: a tenant setting (default 0 = never)
+        mvc.perform(put("/api/v1/core/settings/core.document.archive_after_months").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"level\":\"TENANT\",\"value\":12}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/v1/core/document-retention/run").with(as(owner)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.archived").value(4));
+        assertThat(docStatus(tenant, kept)).isEqualTo("ARCHIVED");
+        assertThat(docStatus(tenant, recent)).isEqualTo("ARCHIVED");
+        assertThat(docStatus(tenant, unset)).isEqualTo("ARCHIVED");
     }
 
     @Test

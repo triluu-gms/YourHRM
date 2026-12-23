@@ -1,7 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ISODate, UUID } from '@/shared/api';
 import {
+  headcountProposalsApi,
   positionsApi,
+  type ApplyProposalRequest,
+  type DismissProposalRequest,
   type ChangePositionRequest,
   type CreatePositionRequest,
   type OccupancyParams,
@@ -78,5 +81,51 @@ export function useRemovePlannedPosition() {
     mutationFn: ({ id, versionId, version }: { id: UUID; versionId: UUID; version: number }) =>
       positionsApi.removePlannedVersion(id, versionId, version),
     onSuccess: invalidate,
+  });
+}
+
+// ------------------------------------------------------------------------------------------------ headcount proposals
+
+export const proposalKeys = {
+  all: ['core', 'headcount-proposals'] as const,
+  list: (status?: string) => ['core', 'headcount-proposals', 'list', status] as const,
+  detail: (id: UUID) => ['core', 'headcount-proposals', 'detail', id] as const,
+};
+
+export function useHeadcountProposals(status?: string) {
+  return useQuery({ queryKey: proposalKeys.list(status), queryFn: () => headcountProposalsApi.list(status) });
+}
+
+export function useHeadcountProposal(id: UUID | undefined) {
+  return useQuery({
+    queryKey: proposalKeys.detail(id ?? ''),
+    queryFn: () => headcountProposalsApi.get(id!),
+    enabled: !!id,
+  });
+}
+
+function useInvalidateProposals() {
+  const qc = useQueryClient();
+  return () => {
+    void qc.invalidateQueries({ queryKey: proposalKeys.all });
+    void qc.invalidateQueries({ queryKey: positionKeys.all });
+  };
+}
+
+export function useApplyProposal() {
+  const invalidate = useInvalidateProposals();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: UUID; body: ApplyProposalRequest }) => headcountProposalsApi.apply(id, body),
+    onSuccess: invalidate,
+    onError: invalidate,
+  });
+}
+
+export function useDismissProposal() {
+  const invalidate = useInvalidateProposals();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: UUID; body: DismissProposalRequest }) => headcountProposalsApi.dismiss(id, body),
+    onSuccess: invalidate,
+    onError: invalidate,
   });
 }

@@ -10,7 +10,7 @@ import { processTypesQuery, usePreview, useSaveDraft } from './queries';
 import { parseConditions } from './PublishDefinitionDrawer';
 import { StepsEditor } from './StepsEditor';
 import { UserPicker, useChainReason } from './common';
-import { cleanStep, newStep, validateDesign, type DesignError } from './designer';
+import { cleanStep, effectivePermission, newStep, validateDesign, type DesignError } from './designer';
 import type { Conditions, DefinitionView, PreviewResult, ResolvedStep, ResolverFailurePolicy, StepTemplate, VersionView } from './api';
 import './i18n';
 
@@ -235,7 +235,13 @@ function DesignerDrawerBody({ open, onClose, definition, onSaved }: DesignerProp
           }
         />
       ) : null}
-      <StepsEditor value={steps} onChange={setSteps} conditionFields={ctx.conditionFields} allowsAutoApprove={ctx.allowsAutoApprove} />
+      <StepsEditor
+        value={steps}
+        onChange={setSteps}
+        conditionFields={ctx.conditionFields}
+        allowsAutoApprove={ctx.allowsAutoApprove}
+        defaultPermission={pt?.approvalPermission ?? null}
+      />
 
       <Card size="small" title={t('designer.preview')} style={{ marginTop: 16 }}>
         <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
@@ -264,7 +270,7 @@ function DesignerDrawerBody({ open, onClose, definition, onSaved }: DesignerProp
             {t('designer.runPreview')}
           </Button>
         </Space>
-        {preview.data ? <PreviewView result={preview.data} /> : null}
+        {preview.data ? <PreviewView result={preview.data} steps={steps} defaultPermission={pt?.approvalPermission ?? null} /> : null}
         {preview.error ? <Alert type="error" showIcon style={{ marginTop: 8 }} message={String((preview.error as Error).message)} /> : null}
       </Card>
     </FormDrawer>
@@ -272,13 +278,31 @@ function DesignerDrawerBody({ open, onClose, definition, onSaved }: DesignerProp
 }
 
 /** The resolved chain of a preview, steps and branches with the approvers' names. */
-export function PreviewView({ result }: { result: PreviewResult }) {
+export function PreviewView({
+  result,
+  steps = [],
+  defaultPermission = null,
+}: {
+  result: PreviewResult;
+  /** The design previewed: shows the permission each step's approval exercises (CORE-P2-31). */
+  steps?: StepTemplate[];
+  defaultPermission?: string | null;
+}) {
   const { t, i18n } = useTranslation('core-workflow');
   const reason = useChainReason();
   if (result.error) {
     return <Alert type="warning" showIcon style={{ marginTop: 8 }} message={t('designer.previewFailed')} description={result.error} />;
   }
   const names = (ids: UUID[]) => ids.map((id) => result.userNames[id] ?? id).join(', ');
+  const byKey = new Map<string, StepTemplate>();
+  for (const s of steps) {
+    byKey.set(s.stepKey, s);
+    for (const b of s.branches ?? []) for (const bs of b.steps) byKey.set(bs.stepKey, bs);
+  }
+  const permissionOf = (stepKey: string) => {
+    const design = byKey.get(stepKey);
+    return design ? effectivePermission(design, defaultPermission) : null;
+  };
   const line = (s: ResolvedStep, label: string) => (
     <li key={label}>
       <Typography.Text strong>{label}</Typography.Text> {localizedName({ nameVi: s.nameVi, nameEn: s.nameEn }, i18n.language)}{' '}
@@ -288,6 +312,12 @@ export function PreviewView({ result }: { result: PreviewResult }) {
       ) : s.stepType === 'PARALLEL' ? null : (
         <span>: {names(s.approvers) || '—'}</span>
       )}
+      {s.via !== 'SKIPPED' && permissionOf(s.stepKey) ? (
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          {' '}
+          · {t('designer.permissionShort', { code: permissionOf(s.stepKey) })}
+        </Typography.Text>
+      ) : null}
       {s.reason ? (
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
           {' '}

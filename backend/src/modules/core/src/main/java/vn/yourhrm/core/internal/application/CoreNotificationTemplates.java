@@ -27,6 +27,11 @@ public class CoreNotificationTemplates implements NotificationTemplateCatalogue 
     public static final String DOCUMENT_QUARANTINED = "core.DocumentQuarantined";
     /** An import job finished a step (validated, committed, failed) (BR-CORE-111); sent to its creator. */
     public static final String IMPORT_FINISHED = "core.ImportJobFinished";
+    /**
+     * CORE-P2-10 (D-core-08): a delegation was revoked or expired and its still-pending tasks went back to the
+     * delegator; sent to the delegator.
+     */
+    public static final String DELEGATION_TASKS_RETURNED = "core.DelegationTasksReturned";
 
     @Override
     public String module() {
@@ -70,6 +75,13 @@ public class CoreNotificationTemplates implements NotificationTemplateCatalogue 
                 "Xem chi tiết: {{deepLink}}",
                 "{{processName}}: {{outcome}}", "Your {{processName}} request: {{outcome}}.",
                 "View the details: {{deepLink}}");
+        List<Placeholder> returned = List.of(new Placeholder("delegateName", Kind.TEXT),
+                new Placeholder("taskCount", Kind.NUMBER));
+        add(out, "WORKFLOW", DELEGATION_TASKS_RETURNED, returned,
+                "Việc phê duyệt được trả lại cho bạn", "Ủy quyền phê duyệt cho {{delegateName}} đã kết thúc: {{taskCount}} việc đang chờ được trả lại cho bạn.",
+                "Mở hộp việc: {{deepLink}}",
+                "Approval tasks returned to you", "Your approval delegation to {{delegateName}} has ended: {{taskCount}} pending tasks were returned to you.",
+                "Open your inbox: {{deepLink}}");
         List<Placeholder> file = List.of(new Placeholder("title", Kind.TEXT), new Placeholder("fileName", Kind.TEXT));
         add(out, "SECURITY", DOCUMENT_QUARANTINED, file,
                 "Tệp bị cách ly: {{fileName}}", "Tệp {{fileName}} ({{title}}) chứa mã độc và đã bị cách ly; tệp không được sử dụng.",

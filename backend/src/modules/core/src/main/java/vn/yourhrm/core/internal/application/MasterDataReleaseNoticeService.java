@@ -33,8 +33,9 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
  * Master-data change distribution (BR-CORE-087): every tenant gets one notice per loaded release, with the list of its
  * records that still use a value the release retired (Core's own and other modules' through
  * {@link RetiredMasterDataReferences}), and an in-app / e-mail notification to the users with
- * {@code core.master_data_release.view}. Runs when {@code core.MasterDataReleased} is published and again from the
- * daily catch-up task (a tenant missed because of a failure, a node restart); idempotent per (tenant, release).
+ * {@code core.master_data_release.view}. CORE-P2-28: when {@code core.MasterDataReleased} is published, one job per
+ * tenant is queued on the job queue (retried per tenant, see {@link #onReleased}); the daily catch-up task still
+ * announces whatever is missing (a failure, a node restart); idempotent per (tenant, release).
  */
 @Service
 public class MasterDataReleaseNoticeService {
@@ -72,18 +73,77 @@ public class MasterDataReleaseNoticeService {
         this.json = json;
     }
 
-    /** After a release is loaded (the loader publishes after its commit). A failure is left to the catch-up task. */
+    /**
+     * After a release is loaded (the loader publishes after its commit). CORE-P2-28: the notices are no longer built
+     * here, one tenant after the other; each tenant gets one job instead, retried on its own: a
+     * {@value #NOTICE_REQUESTED} row in {@code core.outbox_event} that the Phase-1 bus turns into one {@code bus.Deliver}
+     * job ({@code saas.job}, back-off, DEAD after the last attempt, replayable by operations) for consumer
+     * {@link MasterDataReleaseNoticeConsumer}. A tenant missed here (failure, restart) is left to the daily catch-up.
+     */
     @EventListener
     public void onReleased(MasterDataReleased event) {
         try {
-            int n = distribute(event.releaseNo());
-            log.info("Master-data release {} announced to {} tenants", event.releaseNo(), n);
+            int n = enqueue(event.releaseNo());
+            log.info("Master-data release {}: notice jobs queued for {} tenants", event.releaseNo(), n);
         } catch (RuntimeException e) {
-            log.error("Announcing master-data release {} failed; the daily catch-up retries", event.releaseNo(), e);
+            log.error("Queueing master-data release {} notices failed; the daily catch-up retries", event.releaseNo(), e);
         }
     }
 
-    /** Announces {@code releaseNo} to every tenant that has no notice yet; returns the number of new notices. */
+    /** Tenant event type of a notice job (CORE-P2-28); payload {@code {"releaseNo": n}}. */
+    public static final String NOTICE_REQUESTED = "core.MasterDataReleaseNoticeRequested";
+
+    /**
+     * Queues one notice job per runnable tenant that has neither a notice nor a queued job for {@code releaseNo};
+     * returns the number queued. Each tenant in its own short transaction (RLS on the outbox).
+     */
+    public int enqueue(long releaseNo) {
+        UUID aggregate = releaseAggregateId(releaseNo);
+        int queued = 0;
+        for (UUID tenant : tenants.runnableTenants()) {
+            try {
+                Boolean done = TenantContext.callWith(new TenantContext(tenant, null, "master-data-release", null, null),
+                        () -> newTx.execute(s -> {
+                            boolean known = jdbc.sql("""
+                                            select exists (select 1 from core.master_data_release_notice where release_no = :n)
+                                                or exists (select 1 from core.outbox_event
+                                                            where event_type = :type and aggregate_id = :agg)""")
+                                    .param("n", releaseNo).param("type", NOTICE_REQUESTED).param("agg", aggregate)
+                                    .query(Boolean.class).single();
+                            if (known) {
+                                return false;
+                            }
+                            jdbc.sql("""
+                                            insert into core.outbox_event (tenant_id, id, aggregate_type, aggregate_id,
+                                                   event_type, payload)
+                                            values (:t, :id, 'core.master_data_release', :agg, :type,
+                                                    jsonb_build_object('releaseNo', :n))""")
+                                    .param("t", tenant).param("id", vn.yourhrm.shared.common.id.Ids.newId())
+                                    .param("agg", aggregate).param("type", NOTICE_REQUESTED).param("n", releaseNo)
+                                    .update();
+                            return true;
+                        }));
+                if (Boolean.TRUE.equals(done)) {
+                    queued++;
+                }
+            } catch (Exception e) {
+                log.error("Release {} notice job of tenant {} not queued; the daily catch-up retries", releaseNo,
+                        tenant, e);
+            }
+        }
+        return queued;
+    }
+
+    /** The outbox aggregate of a release (global data: a name-based id from the release number). */
+    static UUID releaseAggregateId(long releaseNo) {
+        return UUID.nameUUIDFromBytes(("core.master_data_release:" + releaseNo)
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Announces {@code releaseNo} to every tenant that has no notice yet, synchronously; returns the number of new
+     * notices. Used by the daily catch-up task (the safety net kept by CORE-P2-28).
+     */
     public int distribute(long releaseNo) {
         int created = 0;
         for (UUID tenant : tenants.runnableTenants()) {

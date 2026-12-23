@@ -16,6 +16,8 @@ public class CoreSettings implements SettingCatalogue {
     /** Upload limits of the document service (BR-CORE-100, US-CORE-100: 20 MB by default). */
     public static final String DOCUMENT_MAX_UPLOAD_MB = "core.document.max_upload_mb";
     public static final String DOCUMENT_MEDIA_TYPES = "core.document.allowed_media_types";
+    /** BR-CORE-104 / CORE-P2-26: ACTIVE documents older than this many months become ARCHIVED (0 = never). */
+    public static final String DOCUMENT_ARCHIVE_AFTER_MONTHS = "core.document.archive_after_months";
 
     @Override
     public String module() {
@@ -35,6 +37,9 @@ public class CoreSettings implements SettingCatalogue {
                         "Dung lượng tối đa của một tệp tải lên (MB)", "Maximum size of an uploaded file (MB)"),
                 new SettingDefinition(DOCUMENT_MEDIA_TYPES, "JSON", List.of(),
                         new ArrayList<>(DocumentService.DEFAULT_MEDIA_TYPES.stream().sorted().toList()), Set.of("TENANT"),
-                        false, false, "Các loại tệp được phép tải lên", "Media types accepted for upload"));
+                        false, false, "Các loại tệp được phép tải lên", "Media types accepted for upload"),
+                new SettingDefinition(DOCUMENT_ARCHIVE_AFTER_MONTHS, "INT", List.of(), 0, Set.of("TENANT"), false,
+                        false, "Số tháng sau khi tạo thì tài liệu chuyển sang lưu trữ (0 = không chuyển)",
+                        "Months after creation before a document is archived (0 = never)"));
     }
 }

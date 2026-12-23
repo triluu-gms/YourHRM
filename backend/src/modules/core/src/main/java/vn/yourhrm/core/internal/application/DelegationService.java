@@ -5,10 +5,14 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.yourhrm.core.api.Notifications;
+import vn.yourhrm.core.api.Notifications.Recipients;
+import vn.yourhrm.core.api.Notifications.SendRequest;
 import vn.yourhrm.core.internal.application.WorkflowEngine.ClientInfo;
 import vn.yourhrm.core.internal.application.WorkflowEngine.Instance;
 import vn.yourhrm.core.internal.application.WorkflowEngine.Task;
@@ -43,9 +47,11 @@ public class DelegationService {
     private final WorkflowEngine engine;
     private final BusinessClock clock;
     private final org.springframework.context.ApplicationEventPublisher events;
+    private final ObjectProvider<Notifications> notifications;
 
     public DelegationService(JdbcClient jdbc, WorkflowEngine engine, BusinessClock clock,
-            org.springframework.context.ApplicationEventPublisher events) {
+            org.springframework.context.ApplicationEventPublisher events, ObjectProvider<Notifications> notifications) {
+        this.notifications = notifications;
         this.jdbc = jdbc;
         this.engine = engine;
         this.clock = clock;
@@ -256,6 +262,39 @@ public class DelegationService {
                     List.of(), ClientInfo.api());
             events.publishEvent(new StepAssigned(tenant, inst.id(), taskId, task.stepNo(), task.stepKey(), back,
                     "RESOLVER"));
+        }
+        if (!tasks.isEmpty()) {
+            notifyDelegator(tenant, delegationId, tasks.size());
+        }
+    }
+
+    /**
+     * CORE-P2-10 (D-core-08): the delegator hears that the still-pending tasks are back with them (one summary per
+     * delegation; the per-task "assigned" notification may be deduplicated against the original assignment).
+     */
+    private void notifyDelegator(UUID tenant, UUID delegationId, int count) {
+        Notifications n = notifications.getIfAvailable();
+        if (n == null) {
+            return;
+        }
+        record Row(UUID delegator, String delegateName) {
+        }
+        Row r = jdbc.sql("""
+                        select d.delegator_user_id, coalesce(u.display_name, u.login)
+                          from core.approval_delegation d
+                          left join core.user_account u on u.tenant_id = d.tenant_id and u.id = d.delegate_user_id
+                         where d.tenant_id = :t and d.id = :id""")
+                .param("t", tenant).param("id", delegationId)
+                .query((rs, i) -> new Row(rs.getObject(1, UUID.class), rs.getString(2))).single();
+        try {
+            n.send(new SendRequest(CoreNotificationTemplates.DELEGATION_TASKS_RETURNED, "core",
+                    Recipients.users(r.delegator()), java.util.Map.of("delegateName", r.delegateName() == null ? ""
+                            : r.delegateName(), "taskCount", count),
+                    "core.approval_delegation", delegationId, "/core/workflow/tasks",
+                    "delegation-returned:" + delegationId, null));
+        } catch (RuntimeException ex) {
+            org.slf4j.LoggerFactory.getLogger(DelegationService.class)
+                    .warn("Delegation {} return notification not sent", delegationId, ex);
         }
     }
 
