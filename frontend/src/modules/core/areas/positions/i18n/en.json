@@ -18,7 +18,8 @@
     "holders": "Holders",
     "noHolders": "Nobody holds this position",
     "changeStatus": "Change status",
-    "removePlanned": "Remove planned change"
+    "removePlanned": "Remove planned change",
+    "proposals": "Headcount proposals"
   },
   "field": {
     "code": "Position code",
@@ -72,6 +73,56 @@
     "invalid-grade-range": "Invalid grade range (same structure, minimum not above maximum).",
     "invalid-location": "The location must belong to the same legal entity.",
     "invalid-cost-centre": "The cost centre must belong to the same legal entity.",
-    "future-versions-exist": "The position has planned changes after that date; remove them first."
+    "future-versions-exist": "The position has planned changes after that date; remove them first.",
+    "proposal-not-pending": "The proposal has already been decided.",
+    "nothing-to-apply": "There is no pending line to apply.",
+    "line-not-pending": "Only pending lines can be applied.",
+    "no-version-at-date": "The position is not in effect on the plan start date."
+  },
+  "proposal": {
+    "title": "Headcount proposals",
+    "subtitle": "Approved staffing plans propose new FTE budgets per position. Planned values are absolute: applying overwrites the position budget from the plan period start. Nothing changes until you apply.",
+    "back": "Positions",
+    "empty": "No headcount proposals",
+    "allStatuses": "All statuses",
+    "plan": "Plan",
+    "planLabel": "{code} v{version}",
+    "legalEntity": "Legal entity",
+    "effectiveDate": "Effective from",
+    "lines": "Changes",
+    "linesCount": "{changes} of {lines} lines",
+    "createdAt": "Received",
+    "open": "Review {code}",
+    "detail": "Proposal {code} v{version}",
+    "position": "Position",
+    "orgUnit": "Unit",
+    "currentFte": "Current FTE",
+    "plannedFte": "Planned FTE",
+    "plannedHc": "Planned HC",
+    "lineStatus": "Line",
+    "apply": "Apply selected",
+    "applyAll": "Apply all changes",
+    "dismiss": "Dismiss",
+    "note": "Note",
+    "reason": "Reason for dismissal",
+    "reasonRequired": "Enter the reason.",
+    "applied": "The FTE budgets were updated.",
+    "dismissed": "The proposal was dismissed.",
+    "decided": "{status} by {who} on {at}",
+    "proposedPosition": "New position {ref} (create it first)",
+    "status": {
+      "PENDING": "Pending",
+      "APPLIED": "Applied",
+      "DISMISSED": "Dismissed",
+      "SUPERSEDED": "Superseded"
+    },
+    "line": {
+      "PENDING": "To apply",
+      "APPLIED": "Applied",
+      "UNCHANGED": "No change",
+      "DISMISSED": "Not applied",
+      "NO_POSITION": "No position",
+      "FAILED": "Failed"
+    }
   }
 }

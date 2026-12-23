@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.sql.Date;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -26,6 +27,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 import vn.yourhrm.core.api.CompanyGroupProvisioning;
+import vn.yourhrm.core.internal.application.DelegationService;
 import vn.yourhrm.core.internal.application.WorkflowReresolutionService;
 import vn.yourhrm.core.internal.application.WorkflowSlaService;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
@@ -62,6 +64,9 @@ class WorkflowP2IT extends IntegrationTest {
     @Autowired
     WorkflowReresolutionService reresolution;
 
+    @Autowired
+    DelegationService delegations;
+
     @BeforeAll
     static void processTypes() {
         TestProcessTypes.register(ADMIN);
@@ -73,6 +78,13 @@ class WorkflowP2IT extends IntegrationTest {
                         ARRAY['APPROVE','COMMENT','REJECT','WITHDRAW'], true),
                        ('att.TEST_NOSELF', 'att', 'Không tự duyệt (test)', 'No self-approval (test)', '[]',
                         ARRAY['APPROVE','COMMENT','REJECT','WITHDRAW'], false)
+                on conflict do nothing""");
+        // CORE-P2-16: a process type whose approval steps exercise a permission (SoD SAME_ACTOR)
+        ADMIN.update("""
+                insert into core.process_type (process_type_code, owner_module, name_vi, name_en, condition_fields,
+                                               allowed_actions, approval_permission)
+                values ('att.TEST_SOD', 'att', 'Phân tách nhiệm vụ (test)', 'Segregation of duties (test)', '[]',
+                        ARRAY['APPROVE','COMMENT','REJECT','WITHDRAW'], 'core.role_assignment.view')
                 on conflict do nothing""");
     }
 
@@ -304,6 +316,29 @@ class WorkflowP2IT extends IntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REVOKED"));
         assertThat(pendingAssignees(third.instanceId())).containsExactly(w.manager().userId().toString());
         assertThat(trail(third.instanceId())).contains("DELEGATE");
+        // CORE-P2-10: the delegator is told the tasks are back
+        assertThat(returnedNotifications(w, UUID.fromString(delegationId))).isOne();
+
+        // the end of the period gives them back too, with the same notice
+        String second = postJson(w.manager(), "/api/v1/core/workflow/delegations", """
+                {"delegateUserId":"%s","includePending":true,"validFrom":"%s","validTo":"%s"}"""
+                .formatted(w.hr().userId(), today(), today().plusDays(3)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        UUID secondId = UUID.fromString(JsonPath.read(second, "$.id"));
+        assertThat(pendingAssignees(third.instanceId())).containsExactly(w.hr().userId().toString());
+        ADMIN.update("update core.approval_delegation set valid_from = ?, valid_to = ? where id = ?",
+                Date.valueOf(today().minusDays(2)), Date.valueOf(today()), secondId);
+        TenantContext.runWith(new TenantContext(w.tenant(), null, null, "t", null),
+                () -> delegations.housekeeping());
+        assertThat(pendingAssignees(third.instanceId())).containsExactly(w.manager().userId().toString());
+        assertThat(returnedNotifications(w, secondId)).isOne();
+    }
+
+    private static int returnedNotifications(World w, UUID delegationId) {
+        return ADMIN.queryForObject("""
+                select count(*) from core.notification where tenant_id = ? and recipient_user_id = ?
+                   and event_code = 'core.DelegationTasksReturned' and source_ref_id = ?""", Integer.class,
+                w.tenant(), w.manager().userId(), delegationId);
     }
 
     @Test
@@ -508,6 +543,66 @@ class WorkflowP2IT extends IntegrationTest {
         assertThat(instanceStatus(off.instanceId())).isNotEqualTo("APPROVED");
         assertThat(trail(off.instanceId())).doesNotContain("SELF_APPROVE");
         assertThat(pendingAssignees(off.instanceId())).doesNotContain(w.owner().userId().toString());
+    }
+
+    /**
+     * CORE-P2-16: the first step exercises the process type's permission, the second its own; a SAME_ACTOR rule
+     * (BLOCK) bars one person from both. Whoever approved the first step is kept out of the second; with nobody left
+     * the definition's fallback (ESCALATE_UP) applies. Without a rule nothing changes.
+     */
+    @Test
+    void sameActorSodKeepsTheFirstApproverOutOfTheConflictingStep() throws Exception {
+        World w = world("wf2-sod");
+        String pool = """
+                [{"stepKey":"check","nameVi":"Kiểm tra","allowReturn":false,"resolver":%s},
+                 {"stepKey":"approve","nameVi":"Phê duyệt","allowReturn":false,"permission":"core.role_assignment.create",
+                  "resolver":%s,"extraResolvers":[%s]}]""".formatted(user(w.manager()), user(w.manager()), user(w.hr()));
+        postJson(w.owner(), "/api/v1/core/workflow-definitions", """
+                {"processTypeCode":"att.TEST_SOD","code":"TEST_SOD","nameVi":"SoD","validFrom":"2020-01-01",
+                 "onResolverFailure":"ESCALATE_UP","steps":%s}""".formatted(pool)).andExpect(status().isCreated());
+
+        // no rule yet: the manager approves the first step and is still an approver of the second
+        StartResult free = submit(w, w.employee(), "att.TEST_SOD", UUID.randomUUID());
+        act(w.manager(), pending(free.instanceId(), w.manager()), "{\"action\":\"APPROVE\"}")
+                .andExpect(status().isNoContent());
+        assertThat(pendingAssignees(free.instanceId())).contains(w.manager().userId().toString());
+
+        ADMIN.update("""
+                insert into core.sod_rule (tenant_id, code, name, rule_type, permission_code_a, permission_code_b,
+                                           process_type_code, enforcement)
+                values (?, 'SOD_TEST', 'Kiểm tra khác người duyệt', 'SAME_ACTOR', 'core.role_assignment.view',
+                        'core.role_assignment.create', 'att.TEST_SOD', 'BLOCK')""", w.tenant());
+
+        // pool step: the manager is kept out, HR alone gets the second step
+        StartResult a = submit(w, w.employee(), "att.TEST_SOD", UUID.randomUUID());
+        act(w.manager(), pending(a.instanceId(), w.manager()), "{\"action\":\"APPROVE\"}")
+                .andExpect(status().isNoContent());
+        assertThat(pendingAssignees(a.instanceId())).containsExactly(w.hr().userId().toString());
+        assertThat(trail(a.instanceId())).contains("SOD_EXCLUDE");
+        assertThat(ADMIN.queryForList("""
+                select permission_code from core.workflow_task where workflow_instance_id = ? order by step_no""",
+                String.class, a.instanceId()))
+                .containsExactly("core.role_assignment.view", "core.role_assignment.create");
+
+        // single-approver step: the same manager on both steps is not folded into one; the fallback escalates
+        String single = """
+                [{"stepKey":"check","nameVi":"Kiểm tra","allowReturn":false,"resolver":%s},
+                 {"stepKey":"approve","nameVi":"Phê duyệt","allowReturn":false,"permission":"core.role_assignment.create",
+                  "resolver":%s}]""".formatted(user(w.manager()), user(w.manager()));
+        postJson(w.owner(), "/api/v1/core/workflow-definitions", """
+                {"processTypeCode":"att.TEST_SOD","code":"TEST_SOD","nameVi":"SoD","validFrom":"%s",
+                 "onResolverFailure":"ESCALATE_UP","steps":%s}""".formatted(today(), single))
+                .andExpect(status().isCreated());
+        StartResult b = submit(w, w.employee(), "att.TEST_SOD", UUID.randomUUID());
+        act(w.manager(), pending(b.instanceId(), w.manager()), "{\"action\":\"APPROVE\"}")
+                .andExpect(status().isNoContent());
+        assertThat(pendingAssignees(b.instanceId())).containsExactly(w.director().userId().toString());
+        assertThat(ADMIN.queryForObject("""
+                select assigned_via from core.workflow_task where workflow_instance_id = ? and status = 'PENDING'""",
+                String.class, b.instanceId())).isEqualTo("FALLBACK");
+        act(w.director(), pending(b.instanceId(), w.director()), "{\"action\":\"APPROVE\"}")
+                .andExpect(status().isNoContent());
+        assertThat(instanceStatus(b.instanceId())).isEqualTo("APPROVED");
     }
 
     /** The approval-link token of the last task e-mail sent to {@code address} in this world. */

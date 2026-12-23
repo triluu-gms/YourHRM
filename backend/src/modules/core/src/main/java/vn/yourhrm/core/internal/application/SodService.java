@@ -195,12 +195,29 @@ public class SodService implements SegregationOfDuties {
     @Override
     @Transactional(readOnly = true)
     public List<Rule> sameActorRules(String processTypeCode) {
-        // CORE-INTEGRATE: Dev2 (workflow) — the engine should exclude, per step, approvers that already acted on the
-        // instance with permissionA of an ACTIVE SAME_ACTOR rule of the process type (today it excludes the requester).
-        // Not wired at the P2 integration: a workflow step carries no permission, so the engine cannot tell which
-        // permission an earlier approval exercised. Needs a step -> permission mapping in ProcessTypeDefinition /
-        // StepTemplate (PM/BA decision); until then owner modules call checkSameActor around their own actions.
+        // CORE-P2-16: the workflow engine uses these when a step opens. Each step exercises a permission (the process
+        // type's approvalPermission, or the step's own); approvers who acted on an earlier step of the instance with
+        // permissionA of an ACTIVE BLOCK rule are kept out of a step exercising permissionB (WorkflowEngine.openSlot).
         return activeRules("SAME_ACTOR", processTypeCode).stream().map(SodService::toApi).toList();
+    }
+
+    /**
+     * Whether a BLOCK SAME_ACTOR rule of {@code rules} bars one person from exercising {@code earlier} and then
+     * {@code later} on the same request (CORE-P2-16). WARN rules do not bar: they are for the owner modules' own
+     * {@link #checkSameActor} warnings.
+     */
+    static boolean barred(List<Rule> rules, String earlier, String later) {
+        return !blocking(rules, earlier, later).isEmpty();
+    }
+
+    /** The codes of the BLOCK SAME_ACTOR rules barring {@code earlier} then {@code later}. */
+    static List<String> blocking(List<Rule> rules, String earlier, String later) {
+        if (earlier == null || later == null) {
+            return List.of();
+        }
+        return rules.stream().filter(r -> "SAME_ACTOR".equals(r.ruleType()) && "BLOCK".equals(r.enforcement()))
+                .filter(r -> r.permissionA().equals(earlier) && r.permissionB().equals(later))
+                .map(Rule::code).toList();
     }
 
     /** Conflict report: users whose assignments valid today break an ACTIVE PERMISSION_PAIR rule. */

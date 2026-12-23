@@ -162,3 +162,72 @@ export const positionsApi = {
   removePlannedVersion: (id: UUID, versionId: UUID, version: number) =>
     http.delete<Position>(`/core/positions/${id}/versions/${versionId}`, { params: { version } }),
 };
+
+// ------------------------------------------------------------------------------------------------ headcount proposals
+
+/** CORE-P2-08: `HeadcountProposalService.LineView` line statuses. */
+export type ProposalLineStatus = 'PENDING' | 'APPLIED' | 'UNCHANGED' | 'DISMISSED' | 'NO_POSITION' | 'FAILED';
+export type ProposalStatus = 'PENDING' | 'APPLIED' | 'DISMISSED' | 'SUPERSEDED';
+export const PROPOSAL_STATUSES: ProposalStatus[] = ['PENDING', 'APPLIED', 'DISMISSED', 'SUPERSEDED'];
+
+/** `HeadcountProposalService.LineView`: one staffing-plan line; `plannedFte` is absolute (the new budget). */
+export interface HeadcountProposalLine {
+  id: UUID;
+  planLineId: UUID;
+  orgUnitId?: UUID | null;
+  orgUnitName?: string | null;
+  positionId?: UUID | null;
+  positionCode?: string | null;
+  positionTitle?: string | null;
+  proposedPositionRef?: string | null;
+  plannedHc: number;
+  plannedFte: number;
+  currentFte?: number | null;
+  status: ProposalLineStatus | string;
+  appliedAt?: string | null;
+  errorMessage?: string | null;
+}
+
+/** `HeadcountProposalService.ProposalView` (lines only in the detail). */
+export interface HeadcountProposal {
+  id: UUID;
+  planId: UUID;
+  planCode: string;
+  planVersion: number;
+  supersededPlanId?: UUID | null;
+  legalEntityId: UUID;
+  legalEntityCode?: string | null;
+  effectiveDate: ISODate;
+  periodEnd?: ISODate | null;
+  status: ProposalStatus | string;
+  createdAt: string;
+  decidedAt?: string | null;
+  decidedBy?: UUID | null;
+  decidedByName?: string | null;
+  decisionNote?: string | null;
+  lineCount: number;
+  changeCount: number;
+  version: number;
+  lines: HeadcountProposalLine[];
+}
+
+/** `HeadcountProposalController.ApplyRequest`: no `lineIds` = every pending line. */
+export interface ApplyProposalRequest {
+  lineIds?: UUID[];
+  note?: string | null;
+  version: number;
+}
+
+export interface DismissProposalRequest {
+  reason: string;
+  version: number;
+}
+
+export const headcountProposalsApi = {
+  list: (status?: string) => http.get<HeadcountProposal[]>('/core/headcount-proposals', { params: { status } }),
+  get: (id: UUID) => http.get<HeadcountProposal>(`/core/headcount-proposals/${id}`),
+  apply: (id: UUID, body: ApplyProposalRequest) =>
+    http.post<HeadcountProposal>(`/core/headcount-proposals/${id}/apply`, body),
+  dismiss: (id: UUID, body: DismissProposalRequest) =>
+    http.post<HeadcountProposal>(`/core/headcount-proposals/${id}/dismiss`, body),
+};

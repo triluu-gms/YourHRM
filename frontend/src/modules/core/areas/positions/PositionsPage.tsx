@@ -16,6 +16,7 @@ import {
   Typography,
 } from 'antd';
 import { EditOutlined, EyeOutlined, PlusOutlined } from '@ant-design/icons';
+import { Link } from '@tanstack/react-router';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { isProblem, type UUID } from '@/shared/api';
@@ -103,11 +104,17 @@ export function PositionsPage() {
           <Input.Search allowClear style={{ width: 240 }} placeholder={t('page.search')} onSearch={setQ} />
           <AsOfPicker value={asOf} onChange={setAsOf} />
         </Space>
-        <PermissionGate anyOf={P.POSITION_CREATE}>
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => setForm({ position: null })}>
-            {t('page.create')}
-          </Button>
-        </PermissionGate>
+        <Space>
+          {/* CORE-P2-08: FTE budgets proposed by approved staffing plans */}
+          <Link to="/core/positions/headcount-proposals">
+            <Button>{t('page.proposals')}</Button>
+          </Link>
+          <PermissionGate anyOf={P.POSITION_CREATE}>
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => setForm({ position: null })}>
+              {t('page.create')}
+            </Button>
+          </PermissionGate>
+        </Space>
       </Space>
 
       {totals ? (
