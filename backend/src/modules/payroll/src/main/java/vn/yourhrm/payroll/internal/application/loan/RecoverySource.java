@@ -25,10 +25,12 @@ public class RecoverySource {
 
     private final LoanStore loans;
     private final DeductionStore orders;
+    private final LoanInterestService interest;
 
-    RecoverySource(LoanStore loans, DeductionStore orders) {
+    RecoverySource(LoanStore loans, DeductionStore orders, LoanInterestService interest) {
         this.loans = loans;
         this.orders = orders;
+        this.interest = interest;
     }
 
     public List<Deduction> deductions(UUID employmentId, LocalDate periodMonth) {
@@ -42,6 +44,11 @@ public class RecoverySource {
                         due = due.add(i.open());
                     }
                 }
+            }
+            // Dev4 pay-p2 (BR-PAY-091 P2): the interest due, a line of its own before the instalment
+            Deduction i = interest.deduction(l, month);
+            if (i != null) {
+                out.add(i);
             }
             boolean advance = !"LOAN".equals(l.loanType());
             String code = l.componentCode() != null ? l.componentCode()
