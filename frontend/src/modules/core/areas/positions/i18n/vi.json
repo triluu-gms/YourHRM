@@ -18,7 +18,8 @@
     "holders": "Người giữ vị trí",
     "noHolders": "Chưa có ai giữ vị trí này",
     "changeStatus": "Đổi trạng thái",
-    "removePlanned": "Xóa thay đổi dự kiến"
+    "removePlanned": "Xóa thay đổi dự kiến",
+    "proposals": "Đề xuất định biên"
   },
   "field": {
     "code": "Mã vị trí",
@@ -72,6 +73,56 @@
     "invalid-grade-range": "Khoảng ngạch không hợp lệ (cùng cấu trúc, ngạch thấp không vượt ngạch cao).",
     "invalid-location": "Địa điểm phải thuộc cùng pháp nhân.",
     "invalid-cost-centre": "Trung tâm chi phí phải thuộc cùng pháp nhân.",
-    "future-versions-exist": "Vị trí có thay đổi dự kiến sau ngày này; xóa chúng trước."
+    "future-versions-exist": "Vị trí có thay đổi dự kiến sau ngày này; xóa chúng trước.",
+    "proposal-not-pending": "Đề xuất đã được xử lý.",
+    "nothing-to-apply": "Không còn dòng nào để áp dụng.",
+    "line-not-pending": "Chỉ áp dụng được các dòng đang chờ.",
+    "no-version-at-date": "Vị trí không có hiệu lực vào ngày bắt đầu kế hoạch."
+  },
+  "proposal": {
+    "title": "Đề xuất thay đổi định biên",
+    "subtitle": "Kế hoạch nhân sự đã duyệt đề xuất ngân sách FTE mới cho từng vị trí. Giá trị kế hoạch là tuyệt đối: áp dụng sẽ ghi đè định biên của vị trí từ ngày bắt đầu kỳ kế hoạch. Không có gì thay đổi cho đến khi bạn áp dụng.",
+    "back": "Vị trí",
+    "empty": "Chưa có đề xuất định biên",
+    "allStatuses": "Mọi trạng thái",
+    "plan": "Kế hoạch",
+    "planLabel": "{code} v{version}",
+    "legalEntity": "Pháp nhân",
+    "effectiveDate": "Hiệu lực từ",
+    "lines": "Thay đổi",
+    "linesCount": "{changes} / {lines} dòng",
+    "createdAt": "Ngày nhận",
+    "open": "Xem {code}",
+    "detail": "Đề xuất {code} v{version}",
+    "position": "Vị trí",
+    "orgUnit": "Đơn vị",
+    "currentFte": "FTE hiện tại",
+    "plannedFte": "FTE kế hoạch",
+    "plannedHc": "Số người kế hoạch",
+    "lineStatus": "Dòng",
+    "apply": "Áp dụng dòng đã chọn",
+    "applyAll": "Áp dụng mọi thay đổi",
+    "dismiss": "Bỏ qua",
+    "note": "Ghi chú",
+    "reason": "Lý do bỏ qua",
+    "reasonRequired": "Nhập lý do.",
+    "applied": "Đã cập nhật định biên.",
+    "dismissed": "Đã bỏ qua đề xuất.",
+    "decided": "{status} bởi {who} lúc {at}",
+    "proposedPosition": "Vị trí mới {ref} (cần tạo vị trí trước)",
+    "status": {
+      "PENDING": "Chờ xử lý",
+      "APPLIED": "Đã áp dụng",
+      "DISMISSED": "Đã bỏ qua",
+      "SUPERSEDED": "Đã thay thế"
+    },
+    "line": {
+      "PENDING": "Sẽ áp dụng",
+      "APPLIED": "Đã áp dụng",
+      "UNCHANGED": "Không đổi",
+      "DISMISSED": "Không áp dụng",
+      "NO_POSITION": "Chưa có vị trí",
+      "FAILED": "Lỗi"
+    }
   }
 }
