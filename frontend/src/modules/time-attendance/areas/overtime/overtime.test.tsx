@@ -246,3 +246,84 @@ describe('OvertimeCapsPage', () => {
     expect(screen.getByText('Up to 300 h / year')).toBeInTheDocument();
   });
 });
+
+// Dev3 ta-p2: detected overtime (BR-ATT-043), PAY / TOIL (BR-ATT-050), person-level annual cap (BR-ATT-047)
+describe('Overtime phase 2 (Dev3)', () => {
+  const detected: OvertimeRequestView = {
+    ...request,
+    id: '018f0000-0000-7000-8000-0000000000b2',
+    reason: 'Detected from punches',
+    employeeConsent: false,
+    consentMethod: null,
+    consentAt: null,
+    source: 'DETECTED',
+    compChoice: 'PAY',
+  };
+
+  it('lists detected overtime awaiting confirmation and the detection per day', async () => {
+    server.use(
+      ...lookups,
+      http.get(`${API}/attendance/employments/${EMP}/overtime-requests`, () => HttpResponse.json([request, detected])),
+      http.get(`${API}/attendance/employments/${EMP}/overtime-results`, () => HttpResponse.json([])),
+      http.get(`${API}/attendance/employments/${EMP}/overtime-detections`, () =>
+        HttpResponse.json([
+          { id: 'd1', employmentId: EMP, workDate: '2026-11-20', policySetId: 'p1', mode: 'CONFIRM', uncoveredMin: 131, countedMin: 120, autoApprovedMin: 0, pendingConfirmMin: 120 },
+        ]),
+      ),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<OvertimeRequestsPage employmentId={EMP} onEmploymentChange={() => undefined} />);
+    expect(await screen.findByText('Year-end inventory')).toBeInTheDocument();
+    expect(screen.getAllByText('Detected from punches').length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('tab', { name: 'Detected overtime awaiting confirmation (1)' }));
+    expect(await screen.findByText('Detection per day')).toBeInTheDocument();
+    expect(await screen.findByText('Confirm')).toBeInTheDocument();
+  });
+
+  it('chooses time off in lieu on a draft', async () => {
+    let body: unknown;
+    let current: OvertimeRequestView = { ...request, compChoice: 'PAY', source: 'PRE_APPROVAL' };
+    server.use(
+      ...lookups,
+      http.get(`${API}/attendance/overtime-requests/${R1}`, () => HttpResponse.json(current)),
+      http.put(`${API}/attendance/overtime-requests/${R1}/comp-choice`, async ({ request: req }) => {
+        body = await req.json();
+        current = { ...current, compChoice: 'TOIL' };
+        return HttpResponse.json(current);
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<OvertimeRequestDetailPage requestId={R1} />);
+    await user.click(await screen.findByRole('radio', { name: 'Time off in lieu' }));
+    await waitFor(() => expect(body).toEqual({ compChoice: 'TOIL' }));
+    expect(await screen.findByText('Compensation saved')).toBeInTheDocument();
+  });
+
+  it('shows a refused TOIL choice', async () => {
+    server.use(
+      ...lookups,
+      http.get(`${API}/attendance/overtime-requests/${R1}`, () => HttpResponse.json({ ...request, compChoice: 'PAY' })),
+      http.put(`${API}/attendance/overtime-requests/${R1}/comp-choice`, () =>
+        problem(422, 'toil-not-allowed', 'No TOIL policy allows time off in lieu'),
+      ),
+    );
+    await changeLanguage('vi');
+    const user = userEvent.setup();
+    renderPage(<OvertimeRequestDetailPage requestId={R1} />);
+    await user.click(await screen.findByRole('radio', { name: 'Nghỉ bù' }));
+    expect(await screen.findByText(/TOIL|nghỉ bù/i, { selector: '.ant-alert *' })).toBeInTheDocument();
+  });
+
+  it('shows the annual cap across legal entities', async () => {
+    const caps: OvertimeCapView[] = [
+      { kind: 'PERSON_YEAR', periodStart: '2026-01-01', regime: 'STANDARD_200', capMin: 12000, openingMin: 0, approvedMin: 0, pendingMin: 0, paidMin: 0, overrideMin: 0, usedMin: 9600, level: 'WARN' },
+    ];
+    server.use(...lookups, http.get(`${API}/attendance/employments/${EMP}/overtime-caps`, () => HttpResponse.json(caps)));
+    await changeLanguage('en');
+    renderPage(<OvertimeCapsPage employmentId={EMP} onChange={() => undefined} />);
+    expect(await screen.findByText('Year 2026, all legal entities')).toBeInTheDocument();
+    expect(screen.getByText(/across every legal entity/)).toBeInTheDocument();
+  });
+});

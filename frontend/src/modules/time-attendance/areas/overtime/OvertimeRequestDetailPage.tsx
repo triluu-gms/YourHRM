@@ -3,14 +3,25 @@ import { Alert, Button, Card, Form, Input, Modal, Radio, Result, Skeleton, Space
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
-import { PermissionGate } from '@/shared/auth';
+import { PermissionGate, usePermission } from '@/shared/auth';
 import { DataTable, DescriptionList, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
 import { formatDate, formatDateTime } from '@/shared/format';
 import { AttendancePermissions as P } from '../../permissions';
 import { WorkflowRequestLink } from '../../common';
 import type { CategoryMinutes, ConsentMethod, Finding } from './api';
 import { useOvertimeActions, useOvertimeRequest } from './queries';
-import { CategoryLabel, FindingsList, findingsOf, formatTime, LegalEntityName, NS, OvertimeStatusTag, useHours } from './components';
+import {
+  CategoryLabel,
+  CompChoiceSelector,
+  FindingsList,
+  findingsOf,
+  formatTime,
+  LegalEntityName,
+  NS,
+  OvertimeStatusTag,
+  SourceTag,
+  useHours,
+} from './components';
 
 type Dialog = 'consent' | 'submit' | 'cancel' | null;
 
@@ -34,6 +45,7 @@ export function OvertimeRequestDetailPage({ requestId }: { requestId: UUID }) {
   const [consentForm] = Form.useForm<{ consentMethod: ConsentMethod }>();
   const [cancelForm] = Form.useForm<{ reason?: string }>();
 
+  const canRequest = usePermission(P.OVERTIME_REQUEST);
   const r = q.data;
   if (q.isLoading) return <Skeleton active />;
   if (q.error || !r) {
@@ -147,6 +159,11 @@ export function OvertimeRequestDetailPage({ requestId }: { requestId: UUID }) {
             { label: t('field.time'), value: `${formatTime(r.plannedStartAt)} – ${formatTime(r.plannedEndAt)}` },
             { label: t('field.plannedHours'), value: hours(r.plannedMinutes) },
             { label: t('field.status'), value: <OvertimeStatusTag status={r.status} /> },
+            { label: t('field.source'), value: <SourceTag source={r.source} />, hideEmpty: true },
+            {
+              label: t('field.compChoice'),
+              value: <CompChoiceSelector request={r} editable={canRequest} />,
+            },
             { label: tc('field.legalEntity'), value: <LegalEntityName id={r.legalEntityId} /> },
             { label: t('field.reason'), value: r.reason },
             {

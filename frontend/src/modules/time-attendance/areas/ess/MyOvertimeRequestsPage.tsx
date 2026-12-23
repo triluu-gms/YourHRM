@@ -7,7 +7,7 @@ import { usePermission } from '@/shared/auth';
 import { DataTable, StatusTag, useFeedback } from '@/shared/components';
 import { DATE_FORMAT, formatDate } from '@/shared/format';
 import { AttendancePermissions as P } from '../../permissions';
-import { NS as OVERTIME_NS, formatTime } from '../overtime/components';
+import { CompChoiceSelector, NS as OVERTIME_NS, formatTime, SourceTag } from '../overtime/components';
 import type { MyOvertimeRequest } from './requestsApi';
 import { useConsentOvertime, useDeclineOvertime, useMyOvertimeRequests } from './requestsQueries';
 import { useEmploymentChoice } from './queries';
@@ -98,6 +98,13 @@ export function MyOvertimeRequestsPage() {
           { title: t('overtime.time'), key: 'time', render: (_, r) => timeOf(r) },
           { title: t('overtime.hours'), dataIndex: 'plannedMinutes', align: 'right', render: (v: number) => hours(v) },
           { title: t('overtime.reason'), dataIndex: 'reason', render: (v: string | null) => v ?? '' },
+          // Dev3 ta-p2 (BR-ATT-043 / 050): detected overtime and my choice of pay or time off
+          { title: to('field.source'), dataIndex: 'source', render: (v?: string | null) => <SourceTag source={v} /> },
+          {
+            title: to('field.compChoice'),
+            key: 'compChoice',
+            render: (_, r) => <CompChoiceSelector request={r} self editable={canConsent} />,
+          },
           {
             title: t('overtime.consent'),
             key: 'consent',
