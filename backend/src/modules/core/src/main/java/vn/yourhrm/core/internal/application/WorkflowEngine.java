@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.CorePermissions;
+import vn.yourhrm.core.api.SegregationOfDuties;
 import vn.yourhrm.core.internal.application.ApproverChainResolver.ResolvedBranch;
 import vn.yourhrm.core.internal.application.ApproverChainResolver.ResolvedStep;
 import vn.yourhrm.core.internal.application.WorkflowDefinitionService.Selected;
@@ -73,11 +74,13 @@ public class WorkflowEngine implements WorkflowService {
     private final DelegationLookup delegations;
     private final WorkflowSlaClock sla;
     private final TransactionTemplate perTaskTx;
+    private final SodService sod;
 
     public WorkflowEngine(JdbcClient jdbc, CoreJson json, WorkflowDefinitionService definitions,
             ApproverChainResolver resolver, CoreAuthorizationService authz, ApplicationEventPublisher events,
             BusinessClock clock, DelegationLookup delegations, WorkflowSlaClock sla,
-            PlatformTransactionManager transactionManager, AuditLog audit) {
+            PlatformTransactionManager transactionManager, AuditLog audit, SodService sod) {
+        this.sod = sod;
         this.audit = audit;
         this.jdbc = jdbc;
         this.json = json;
@@ -799,8 +802,8 @@ public class WorkflowEngine implements WorkflowService {
                 if (!blocking) {
                     continue;
                 }
-            } else {
-                openSlot(inst, step, null, null);
+            } else if (!openSlot(inst, step, null, null)) {
+                continue; // CORE-P2-16: every approver kept out by SoD and the fallback is SKIP
             }
             setStatus(inst.id(), "IN_PROGRESS", step.stepNo());
             return "IN_PROGRESS";
@@ -815,30 +818,115 @@ public class WorkflowEngine implements WorkflowService {
             if (sub.stepNo() < from || sub.skipped()) {
                 continue;
             }
-            openSlot(inst, step.stepNo(), step.stepKey(), sub, branch.branchKey(), sub.stepNo());
-            if (!sub.fyi() && !isSelf(sub)) {
+            boolean opened = openSlot(inst, step.stepNo(), step.stepKey(), sub, branch.branchKey(), sub.stepNo());
+            if (!sub.fyi() && !isSelf(sub) && opened) {
                 return true;
             }
         }
         return false;
     }
 
-    private void openSlot(Instance inst, ResolvedStep step, String branchKey, Integer branchStepNo) {
-        openSlot(inst, step.stepNo(), step.stepKey(), step, branchKey, branchStepNo);
+    private boolean openSlot(Instance inst, ResolvedStep step, String branchKey, Integer branchStepNo) {
+        return openSlot(inst, step.stepNo(), step.stepKey(), step, branchKey, branchStepNo);
     }
 
     /**
      * Creates the tasks of a slot: one per approver (a delegated approver's task goes to the delegate), with the
      * slot's due time and first reminder time in working time.
+     *
+     * <p>CORE-P2-16 (BR-CORE-037): when the slot exercises a permission, the approvers who acted on an earlier step
+     * of the instance with a permission that an ACTIVE SAME_ACTOR rule (BLOCK) bars from being combined with it are
+     * kept out (trail {@code SOD_EXCLUDE}); with nobody left the definition's fallback applies now (SKIP,
+     * ESCALATE_UP, LE_HR_ADMIN; FAIL refuses the action that opened the step, 422 {@code sod-approver-unresolved}).
+     *
+     * @return false when the slot was skipped (SoD with fallback SKIP): no task was created
      */
-    void openSlot(Instance inst, int stepNo, String stepKey, ResolvedStep slot, String branchKey,
+    boolean openSlot(Instance inst, int stepNo, String stepKey, ResolvedStep slot, String branchKey,
             Integer branchStepNo) {
         if (isSelf(slot)) {
             selfApprove(inst, stepNo, stepKey, slot, branchKey, branchStepNo);
-            return;
+            return true;
         }
-        openSlot(inst, stepNo, stepKey, slot, slot.approvers(), branchKey, branchStepNo,
-                "FALLBACK".equals(slot.via()) ? "FALLBACK" : "RESOLVER");
+        List<UUID> approvers = slot.approvers();
+        String via = "FALLBACK".equals(slot.via()) ? "FALLBACK" : "RESOLVER";
+        Map<UUID, List<String>> barred = slot.fyi() ? Map.of() : sodBarred(inst, stepNo, branchKey, branchStepNo, slot);
+        if (!barred.isEmpty() && approvers.stream().anyMatch(barred::containsKey)) {
+            UUID tenant = TenantContext.current().tenantId();
+            String key = branchKey == null ? stepKey : slot.stepKey();
+            List<UUID> kept = approvers.stream().filter(a -> !barred.containsKey(a)).toList();
+            log(tenant, inst.id(), null, "SOD_EXCLUDE", null, null, inst.status(), inst.status(),
+                    "Step " + key + " (" + slot.permission() + "): kept out by segregation of duties "
+                            + approvers.stream().filter(barred::containsKey).map(a -> a + " " + barred.get(a)).toList(),
+                    List.of(), ClientInfo.api());
+            if (kept.isEmpty()) {
+                String onFailure = onResolverFailure(inst.id());
+                Set<UUID> requesterSide = new java.util.HashSet<>();
+                requesterSide.add(inst.requester());
+                if (inst.onBehalfOf() != null) {
+                    requesterSide.add(inst.onBehalfOf());
+                }
+                requesterSide.remove(null);
+                Set<UUID> excluded = new java.util.HashSet<>(requesterSide);
+                excluded.addAll(barred.keySet());
+                kept = resolver.sodFallback(slot, onFailure, inst.orgUnitId(), target(inst), excluded, requesterSide,
+                        clock.today());
+                if (kept.isEmpty()) {
+                    log(tenant, inst.id(), null, "SKIP", null, null, inst.status(), inst.status(),
+                            "Step " + key + " skipped: no approver left after segregation of duties (fallback SKIP)",
+                            List.of(), ClientInfo.api());
+                    return false;
+                }
+                via = "FALLBACK";
+            }
+            approvers = kept;
+        }
+        openSlot(inst, stepNo, stepKey, slot, approvers, branchKey, branchStepNo, via);
+        return true;
+    }
+
+    /**
+     * CORE-P2-16: users who acted (approved) on an earlier step of the instance with a permission that an ACTIVE
+     * SAME_ACTOR rule (BLOCK) of the process type bars from being combined with the slot's permission, with the codes
+     * of those rules. Empty when the slot exercises no permission.
+     */
+    Map<UUID, List<String>> sodBarred(Instance inst, int stepNo, String branchKey, Integer branchStepNo,
+            ResolvedStep slot) {
+        if (slot.permission() == null) {
+            return Map.of();
+        }
+        record Exercise(UUID actor, String permission) {
+        }
+        List<Exercise> earlier = jdbc.sql("""
+                        select distinct acted_by_user_id, permission_code from core.workflow_task
+                         where tenant_id = :t and workflow_instance_id = :i and status = 'COMPLETED'
+                           and outcome = 'APPROVED' and acted_by_user_id is not null and permission_code is not null
+                           and (step_no < :n or (step_no = :n and cast(:b as text) is not null and branch_key = :b
+                                                 and branch_step_no < :bn))""")
+                .param("t", TenantContext.current().tenantId()).param("i", inst.id()).param("n", stepNo)
+                .param("b", branchKey).param("bn", branchStepNo == null ? 0 : branchStepNo)
+                .query((rs, n) -> new Exercise(rs.getObject(1, UUID.class), rs.getString(2))).list();
+        if (earlier.isEmpty()) {
+            return Map.of();
+        }
+        List<SegregationOfDuties.Rule> rules = sod.sameActorRules(inst.processTypeCode());
+        Map<UUID, List<String>> out = new java.util.LinkedHashMap<>();
+        for (Exercise e : earlier) {
+            List<String> codes = SodService.blocking(rules, e.permission(), slot.permission());
+            if (!codes.isEmpty()) {
+                out.computeIfAbsent(e.actor(), k -> new ArrayList<>()).addAll(codes);
+            }
+        }
+        return out;
+    }
+
+    private String onResolverFailure(UUID instanceId) {
+        return jdbc.sql("""
+                        select v.on_resolver_failure from core.workflow_instance i
+                          join core.workflow_definition_version v on v.tenant_id = i.tenant_id
+                                                                 and v.id = i.definition_version_id
+                         where i.tenant_id = :t and i.id = :id""")
+                .param("t", TenantContext.current().tenantId()).param("id", instanceId)
+                .query(String.class).optional().orElse("FAIL");
     }
 
     void openSlot(Instance inst, int stepNo, String stepKey, ResolvedStep slot, List<UUID> approvers,
@@ -852,6 +940,7 @@ public class WorkflowEngine implements WorkflowService {
         java.time.Instant reminder = slot.fyi() ? null : sla.nextReminder(now, slot.reminderHours(), 0,
                 inst.legalEntityId(), inst.locationId()).orElse(null);
         Set<UUID> assigned = new java.util.HashSet<>();
+        Map<UUID, List<String>> barred = slot.fyi() ? Map.of() : sodBarred(inst, stepNo, branchKey, branchStepNo, slot);
         for (UUID approver : approvers) {
             UUID to = approver;
             String via = assignedVia;
@@ -859,7 +948,8 @@ public class WorkflowEngine implements WorkflowService {
             UUID original = null;
             if (!slot.fyi()) {
                 Optional<DelegationLookup.Delegation> d = delegations.activeFor(approver, inst.processTypeCode(), today);
-                if (d.isPresent() && delegateUsable(tenant, inst, d.get().delegate(), approvers)) {
+                if (d.isPresent() && delegateUsable(tenant, inst, d.get().delegate(), approvers)
+                        && !barred.containsKey(d.get().delegate())) {
                     to = d.get().delegate();
                     via = "DELEGATION";
                     delegationId = d.get().id();
@@ -873,15 +963,16 @@ public class WorkflowEngine implements WorkflowService {
             jdbc.sql("""
                             insert into core.workflow_task (tenant_id, id, workflow_instance_id, step_no, step_key, step_type,
                                    branch_key, branch_step_no, assignee_user_id, assigned_via, original_assignee_user_id,
-                                   delegation_id, due_at, next_reminder_at, created_at)
-                            values (:t, :id, :i, :n, :k, :type, :b, :bn, :a, :via, :orig, :del, :due, :rem, :now)""")
+                                   delegation_id, due_at, next_reminder_at, created_at, permission_code)
+                            values (:t, :id, :i, :n, :k, :type, :b, :bn, :a, :via, :orig, :del, :due, :rem, :now,
+                                    :perm)""")
                     .param("t", tenant).param("id", taskId).param("i", inst.id()).param("n", stepNo)
                     .param("k", branchKey == null ? stepKey : slot.stepKey()).param("type", type)
                     .param("b", branchKey).param("bn", branchStepNo).param("a", to).param("via", via)
                     .param("orig", original).param("del", delegationId)
                     .param("due", due == null ? null : java.sql.Timestamp.from(due))
                     .param("rem", reminder == null ? null : java.sql.Timestamp.from(reminder))
-                    .param("now", java.sql.Timestamp.from(now))
+                    .param("now", java.sql.Timestamp.from(now)).param("perm", slot.permission())
                     .update();
             if (delegationId != null) {
                 log(tenant, inst.id(), taskId, "DELEGATE", null, original, inst.status(), inst.status(),
@@ -912,12 +1003,12 @@ public class WorkflowEngine implements WorkflowService {
         jdbc.sql("""
                         insert into core.workflow_task (tenant_id, id, workflow_instance_id, step_no, step_key, step_type,
                                branch_key, branch_step_no, assignee_user_id, assigned_via, status, outcome,
-                               acted_by_user_id, acted_at, comment, updated_by, created_at)
+                               acted_by_user_id, acted_at, comment, updated_by, created_at, permission_code)
                         values (:t, :id, :i, :n, :k, 'SINGLE', :b, :bn, :a, 'RESOLVER', 'COMPLETED', 'APPROVED',
-                                :a, now(), :c, :a, :now)""")
+                                :a, now(), :c, :a, :now, :perm)""")
                 .param("t", tenant).param("id", taskId).param("i", inst.id()).param("n", stepNo).param("k", key)
                 .param("b", branchKey).param("bn", branchStepNo).param("a", requester).param("c", note)
-                .param("now", java.sql.Timestamp.from(clock.now())).update();
+                .param("now", java.sql.Timestamp.from(clock.now())).param("perm", slot.permission()).update();
         log(tenant, inst.id(), taskId, "SELF_APPROVE", requester, null, inst.status(), inst.status(), note, List.of(),
                 ClientInfo.api());
         audit.record(new AuditLog.BusinessAction("WORKFLOW_SELF_APPROVE", "core", "workflow_instance", inst.id(),

@@ -65,7 +65,8 @@
     "AUTO_REJECT": "Tự động từ chối",
     "RERESOLVE": "Xác định lại người duyệt",
     "ACKNOWLEDGE": "Xác nhận đã xem",
-    "SELF_APPROVE": "Tự duyệt (Tenant Owner)"
+    "SELF_APPROVE": "Tự duyệt (Tenant Owner)",
+    "SOD_EXCLUDE": "Loại người duyệt do phân tách nhiệm vụ (SoD)"
   },
   "reassign": {
     "title": "Chuyển giao việc",

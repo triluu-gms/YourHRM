@@ -65,7 +65,8 @@
     "AUTO_REJECT": "Auto-reject",
     "RERESOLVE": "Re-resolve approvers",
     "ACKNOWLEDGE": "Acknowledge",
-    "SELF_APPROVE": "Self-approved (Tenant Owner)"
+    "SELF_APPROVE": "Self-approved (Tenant Owner)",
+    "SOD_EXCLUDE": "Approvers kept out (segregation of duties)"
   },
   "reassign": {
     "title": "Reassign task",

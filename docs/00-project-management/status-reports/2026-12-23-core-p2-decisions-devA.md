@@ -24,12 +24,23 @@ Phạm vi Dev A: Q1 (CORE-P2-03), Q2 (CORE-P2-04), Q6 (CORE-P2-08), Q8 (CORE-P2-
 - Thêm thông báo tổng hợp `core.DelegationTasksReturned` (nhóm WORKFLOW, VI/EN, IN_APP + EMAIL): "Ủy quyền phê duyệt cho {người được ủy quyền} đã kết thúc: N việc đang chờ được trả lại cho bạn", link tới hộp việc. Gửi một lần cho mỗi ủy quyền (dedupe `delegation-returned:<id>`), chỉ khi có ít nhất một task được trả lại, cho cả thu hồi (`revoke`) và hết hạn (`housekeeping`).
 - Test: `WorkflowP2IT.aSelfDelegationMovesPendingAndNewTasksAndRevokingGivesThemBack` mở rộng: thu hồi và hết hạn đều trả task và tạo đúng một thông báo.
 
+### Q14 / CORE-P2-16: SoD SAME_ACTOR trong engine workflow
+- `ProcessTypeDefinition.approvalPermission` (mới, mặc định `null`; `withApprovalPermission(...)`) và `StepTemplate.permission` (ghi đè theo bước, lưu trong `steps` của phiên bản định nghĩa). Constructor cũ giữ nguyên nên mọi loại quy trình hiện có không đổi: không khai báo quyền thì không kiểm tra.
+- Migration `V202612261000__workflow_sod_same_actor.sql`: `core.process_type.approval_permission`, `core.workflow_task.permission_code`, hành động trail mới `SOD_EXCLUDE`. `ProcessTypeRegistrar` đăng ký cột mới (cả SQL cho release job). `GET /process-types` trả thêm `approvalPermission`.
+- Snapshot chuỗi duyệt (`ResolvedStep.permission`) ghi quyền của từng bước lúc trình (bước ghi đè, nếu không thì quyền của loại quy trình). Mỗi task lưu `permission_code`.
+- Khi mở một bước (`WorkflowEngine.openSlot`): những người đã **duyệt** một bước trước của cùng yêu cầu bằng quyền A mà có quy tắc SAME_ACTOR ACTIVE, BLOCK (A → quyền của bước này, áp cho loại quy trình hoặc mọi loại) thì bị loại khỏi bước, ghi trail `SOD_EXCLUDE` kèm mã quy tắc. Người được ủy quyền bị loại cũng không nhận task thay. Không còn ai: áp dụng fallback của định nghĩa ngay lúc đó (SKIP: bỏ qua bước, ghi `SKIP`; ESCALATE_UP: quản lý kế tiếp phía trên những người duyệt của bước; LE_HR_ADMIN; FAIL hoặc fallback không tìm được ai: hành động mở bước bị từ chối 422 `sod-approver-unresolved`).
+- Lúc trình: bước có cùng người duyệt với bước trước không còn bị "gộp" (SKIPPED vì trùng người duyệt) nếu SoD cấm một người làm cả hai.
+- Gỡ đánh dấu `CORE-INTEGRATE` ở `SodService.sameActorRules` (trước là dòng 198).
+- Frontend: nhãn trail `SOD_EXCLUDE` (VI/EN), kiểu `approvalPermission` trong `ProcessTypeView`.
+- Test: `WorkflowP2IT.sameActorSodKeepsTheFirstApproverOutOfTheConflictingStep` (không quy tắc: không đổi; bước pool: người duyệt bước 1 bị loại; bước một người: không bị gộp, fallback ESCALATE_UP lên giám đốc, duyệt xong).
+
 ## Test đã chạy và kết quả
-- `ReorgPackageIT` 7/7, `TenantLifecycleIT` 11/11, `WorkflowP2IT` 6/6.
+- `ReorgPackageIT` 7/7, `TenantLifecycleIT` 11/11, `WorkflowP2IT` 7/7, `WorkflowApiIT` 5/5, `RoleGrantAndSodIT` 6/6.
 
 ## Cần PM/BA chốt
-- (chưa có)
+- Q14: quy tắc SAME_ACTOR mức **WARN** hiện không loại người duyệt trong engine (chỉ BLOCK loại). Đề xuất giữ: WARN dùng cho cảnh báo của module chủ sở hữu qua `checkSameActor`.
+- Q14: quy tắc có hướng (A ở bước trước, B ở bước sau), đúng với `checkSameActor` hiện có. Muốn cấm cả hai chiều thì tạo hai quy tắc.
+- Q14: chưa có module nào khai báo `approvalPermission` cho loại quy trình thật (ví dụ `pay.RUN_APPROVAL`); mỗi module tự khai báo khi cần. Màn thiết kế quy trình chưa có ô chọn quyền theo bước (API đã nhận trường `permission`).
 
 ## Việc tiếp theo
 - Q6 / CORE-P2-08: đề xuất định biên từ `rec.StaffingPlanApproved`.
-- Q14 / CORE-P2-16: SoD SAME_ACTOR trong engine workflow.

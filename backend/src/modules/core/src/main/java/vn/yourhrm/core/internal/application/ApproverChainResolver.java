@@ -15,6 +15,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import vn.yourhrm.core.api.PositionHolders;
+import vn.yourhrm.core.api.SegregationOfDuties.Rule;
 import vn.yourhrm.core.internal.domain.SystemRoleCodes;
 import vn.yourhrm.core.internal.infra.AuthorisationQueries;
 import vn.yourhrm.shared.auth.api.AuthorizationTarget;
@@ -46,10 +47,12 @@ public class ApproverChainResolver {
     private final AuthorisationQueries queries;
     private final CoreAuthorizationService authorization;
     private final ObjectProvider<PositionHolders> positionHolders;
+    private final SodService sod;
 
     public ApproverChainResolver(JdbcClient jdbc, AuthorisationQueries queries,
-            CoreAuthorizationService authorization, ObjectProvider<PositionHolders> positionHolders) {
+            CoreAuthorizationService authorization, ObjectProvider<PositionHolders> positionHolders, SodService sod) {
         this.positionHolders = positionHolders;
+        this.sod = sod;
         this.jdbc = jdbc;
         this.queries = queries;
         this.authorization = authorization;
@@ -61,7 +64,7 @@ public class ApproverChainResolver {
      */
     public record ResolvedStep(int stepNo, String stepKey, String nameVi, String nameEn, List<UUID> approvers,
             String via, String reason, boolean allowReturn, String stepType, List<ResolvedBranch> branches,
-            Integer slaHours, List<Integer> reminderHours, String onBreach) {
+            Integer slaHours, List<Integer> reminderHours, String onBreach, String permission) {
 
         public ResolvedStep {
             approvers = approvers == null ? List.of() : List.copyOf(approvers);
@@ -93,7 +96,7 @@ public class ApproverChainResolver {
 
         ResolvedStep withApprovers(List<UUID> users, String newVia, String newReason) {
             return new ResolvedStep(stepNo, stepKey, nameVi, nameEn, users, newVia, newReason, allowReturn, stepType,
-                    branches, slaHours, reminderHours, onBreach);
+                    branches, slaHours, reminderHours, onBreach, permission);
         }
 
         Map<String, Object> toMap() {
@@ -115,6 +118,9 @@ public class ApproverChainResolver {
                 m.put("reminderHours", reminderHours);
                 m.put("onBreach", onBreach);
             }
+            if (permission != null) {
+                m.put("permission", permission);
+            }
             return m;
         }
 
@@ -130,7 +136,7 @@ public class ApproverChainResolver {
                     (String) m.get("via"), (String) m.get("reason"), Boolean.TRUE.equals(m.get("allowReturn")),
                     (String) m.get("stepType"), branches,
                     m.get("slaHours") == null ? null : ((Number) m.get("slaHours")).intValue(), reminders,
-                    (String) m.get("onBreach"));
+                    (String) m.get("onBreach"), (String) m.get("permission"));
         }
     }
 
@@ -180,7 +186,8 @@ public class ApproverChainResolver {
 
     /** Resolution state shared by the steps of one chain. */
     private record Ctx(UUID tenant, StartRequest request, Set<UUID> excluded, List<UUID> managerChain,
-            Map<String, Object> values, String onFailure, LocalDate date, UUID selfApprover) {
+            Map<String, Object> values, String onFailure, LocalDate date, UUID selfApprover,
+            String defaultPermission, List<Rule> sameActorRules) {
     }
 
     /** {@code via} of a step the requester approves at once (process type with self-approval, CORE-P2-01/02). */
@@ -198,14 +205,18 @@ public class ApproverChainResolver {
         }
         // CORE-P2-01/02: on a self-approval type the requester (never a proxy submitter) may be their own approver
         UUID self = requester != null && allowsSelfApproval(r.processTypeCode()) ? requester : null;
+        String permission = approvalPermission(r.processTypeCode());
         Ctx ctx = new Ctx(tenant, r, excluded, managerChain(tenant, r.orgUnitId(), excluded, date),
-                conditionContext(r), onFailure, date, self);
+                conditionContext(r), onFailure, date, self, permission,
+                permission == null && steps.stream().noneMatch(ApproverChainResolver::declaresPermission) ? List.of()
+                        : sod.sameActorRules(r.processTypeCode()));
         return resolveSequence(ctx, steps);
     }
 
     private List<ResolvedStep> resolveSequence(Ctx ctx, List<StepTemplate> steps) {
         List<ResolvedStep> out = new ArrayList<>();
         List<UUID> previous = List.of();
+        String previousPermission = null;
         int stepNo = 0;
         for (StepTemplate s : steps) {
             stepNo++;
@@ -213,11 +224,14 @@ public class ApproverChainResolver {
             boolean dedupe = (s.stepType() == StepType.SINGLE || s.stepType() == StepType.ANY_OF)
                     && !VIA_SELF.equals(step.via());
             if (!step.skipped() && dedupe) {
-                if (step.approvers().equals(previous)) {
+                // CORE-P2-16: never fold a step into the previous one when SoD bars one person from doing both
+                if (step.approvers().equals(previous)
+                        && !SodService.barred(ctx.sameActorRules(), previousPermission, step.permission())) {
                     step = step.withApprovers(step.approvers(), "SKIPPED",
                             step.reason() + "; same approver as the previous step");
                 } else {
                     previous = step.approvers();
+                    previousPermission = step.permission();
                 }
             }
             out.add(step);
@@ -227,8 +241,9 @@ public class ApproverChainResolver {
 
     private ResolvedStep resolveStep(Ctx ctx, StepTemplate s, int stepNo) {
         String type = s.stepType().name();
+        String permission = s.permission() != null ? s.permission() : ctx.defaultPermission();
         ResolvedStep base = new ResolvedStep(stepNo, s.stepKey(), s.nameVi(), s.nameEn(), List.of(), "RESOLVER", null,
-                s.allowReturn(), type, List.of(), s.slaHours(), s.reminderHours(), s.onBreach().name());
+                s.allowReturn(), type, List.of(), s.slaHours(), s.reminderHours(), s.onBreach().name(), permission);
         if (!s.skipIf().isEmpty() && StepCondition.all(s.skipIf(), ctx.values())) {
             return base.withApprovers(List.of(), "SKIPPED", "condition: " + describe(s.skipIf()));
         }
@@ -238,7 +253,7 @@ public class ApproverChainResolver {
             boolean none = branches.stream().allMatch(ResolvedBranch::allSkipped);
             return new ResolvedStep(stepNo, s.stepKey(), s.nameVi(), s.nameEn(), List.of(),
                     none ? "SKIPPED" : "RESOLVER", none ? "every branch step was skipped" : "parallel branches",
-                    s.allowReturn(), type, branches, s.slaHours(), s.reminderHours(), s.onBreach().name());
+                    s.allowReturn(), type, branches, s.slaHours(), s.reminderHours(), s.onBreach().name(), null);
         }
         List<UUID> found = new ArrayList<>();
         List<String> reasons = new ArrayList<>();
@@ -284,6 +299,56 @@ public class ApproverChainResolver {
                     + " has no usable approver (" + why + ") and the fallback " + onFailure + " found none");
         }
         return base.withApprovers(usable, "FALLBACK", reason);
+    }
+
+    private static boolean declaresPermission(StepTemplate s) {
+        return s.permission() != null || s.branches().stream().flatMap(b -> b.steps().stream())
+                .anyMatch(ApproverChainResolver::declaresPermission);
+    }
+
+    /** The process type's approval permission (CORE-P2-16), or {@code null}. */
+    private String approvalPermission(String processTypeCode) {
+        return jdbc.sql("select approval_permission from core.process_type where process_type_code = :c")
+                .param("c", processTypeCode).query((rs, n) -> rs.getString(1)).optional().orElse(null);
+    }
+
+    /**
+     * CORE-P2-16: the step's own approvers were all kept out by SoD SAME_ACTOR when it opened; applies the
+     * definition's fallback ({@code onFailure}) at that moment. Returns the replacement approvers (empty for SKIP);
+     * throws 422 {@code sod-approver-unresolved} for FAIL or when the fallback finds nobody.
+     *
+     * @param excluded the requester (and proxy) plus the approvers SoD keeps out
+     */
+    public List<UUID> sodFallback(ResolvedStep slot, String onFailure, UUID orgUnitId, AuthorizationTarget target,
+            Set<UUID> excluded, Set<UUID> requesterSide, LocalDate date) {
+        UUID tenant = TenantContext.current().tenantId();
+        List<UUID> usable = switch (onFailure == null ? "FAIL" : onFailure) {
+            case "SKIP" -> List.of();
+            case "ESCALATE_UP" -> {
+                List<UUID> chain = managerChain(tenant, orgUnitId, requesterSide, date);
+                int above = -1;
+                for (UUID a : slot.approvers()) {
+                    above = Math.max(above, chain.indexOf(a));
+                }
+                List<UUID> out = new ArrayList<>();
+                for (int i = above + 1; i < chain.size() && out.isEmpty(); i++) {
+                    UUID m = chain.get(i);
+                    if (!excluded.contains(m) && queries.mayAccess(tenant, m)) {
+                        out.add(m);
+                    }
+                }
+                yield out;
+            }
+            case "LE_HR_ADMIN" -> authorization.usersWithRoleCovering(SystemRoleCodes.HR_ADMIN, target, date).stream()
+                    .filter(u -> !excluded.contains(u)).filter(u -> queries.mayAccess(tenant, u)).toList();
+            default -> null;
+        };
+        if (usable == null || (usable.isEmpty() && !"SKIP".equals(onFailure))) {
+            throw ApiException.unprocessable("sod-approver-unresolved", "Step " + slot.stepKey() + ": every approver "
+                    + "acted on an earlier step with a permission that a segregation-of-duties rule bars from "
+                    + "being combined with " + slot.permission() + ", and the fallback " + onFailure + " found nobody");
+        }
+        return usable;
     }
 
     private boolean allowsSelfApproval(String processTypeCode) {

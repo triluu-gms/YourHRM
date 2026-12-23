@@ -364,6 +364,8 @@ export interface ProcessTypeView {
   hasVendorDefault: boolean;
   /** CORE-P2-01/02: a requester who is an approver of a step approves it at once (SELF_APPROVE). */
   allowsSelfApproval?: boolean;
+  /** CORE-P2-16: permission code exercised by the approval steps (SoD SAME_ACTOR); null = no check. */
+  approvalPermission?: string | null;
 }
 
 /** `WorkflowDefinitionController.PublishDefinitionRequest`. */
