@@ -115,7 +115,21 @@
   },
   "escalation": {
     "run": "Escalate pending requests now",
-    "done": "{count, plural, one {# request} other {# requests}} escalated"
+    "done": "{count, plural, one {# request} other {# requests}} escalated",
+    "title": "Escalations before the close",
+    "none": "No request escalated for this period.",
+    "kind": "Request",
+    "pendingSince": "Pending since",
+    "escalatedAt": "Escalated at",
+    "tasksMoved": "Tasks moved",
+    "triggeredBy": "Triggered by",
+    "kinds": {
+      "LEAVE": "Leave",
+      "OVERTIME": "Overtime",
+      "CORRECTION": "Correction",
+      "TRIP": "Business trip",
+      "WFH": "Work from home"
+    }
   },
   "errors": {
     "trip-overlap": "Another business trip or work-from-home request already covers these days.",

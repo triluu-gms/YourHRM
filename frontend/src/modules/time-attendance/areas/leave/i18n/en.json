@@ -409,5 +409,42 @@
     "scanning": "Scanning",
     "remove": "Remove",
     "uploaded": "File uploaded."
+  },
+  "p2": {
+    "cancelOrShorten": "Cancel / shorten",
+    "cancelTitle": "Cancel or shorten an approved leave",
+    "cancelHint": "Employees can cancel or shorten only before the start date; HR at any time. Released days go back to the balance; days in a locked period become a retro delta.",
+    "modeCancel": "Cancel",
+    "modeShorten": "Shorten",
+    "newEndDate": "New end date",
+    "newEndPart": "End part",
+    "partFull": "Full day",
+    "partAm": "Morning",
+    "done": "Leave updated, {days} days refunded.",
+    "doneRetro": "Leave updated, {days} days refunded; the change in a locked period goes as a retro delta.",
+    "historyTitle": "Cancel / shorten history",
+    "when": "When",
+    "action": "Action",
+    "by": "By",
+    "byHr": "HR",
+    "byEmployee": "Employee",
+    "end": "End date",
+    "refunded": "Days refunded",
+    "retro": "Retro",
+    "reason": "Reason",
+    "siSickTitle": "SI sick days in {year}",
+    "siUsed": "Used: {value} days",
+    "siPending": "Pending: {value} days",
+    "siEntitlement": "Entitlement: {value} days",
+    "siEntitlementUnknown": "Entitlement: unknown",
+    "siRemaining": "Remaining: {value} days",
+    "siYears": "Years of SI: {value}",
+    "siHazardous": "Heavy / hazardous job",
+    "siStatus": {
+      "OK": "Within entitlement",
+      "NEAR": "Near the entitlement",
+      "EXCEEDED": "Above the entitlement",
+      "UNKNOWN": "Entitlement unknown"
+    }
   }
 }

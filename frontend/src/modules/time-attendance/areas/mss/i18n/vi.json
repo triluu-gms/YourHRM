@@ -115,7 +115,21 @@
   },
   "escalation": {
     "run": "Leo thang yêu cầu chờ duyệt ngay",
-    "done": "Đã leo thang {count, plural, other {# yêu cầu}}"
+    "done": "Đã leo thang {count, plural, other {# yêu cầu}}",
+    "title": "Leo thang trước chốt kỳ",
+    "none": "Chưa có yêu cầu nào được leo thang trong kỳ này.",
+    "kind": "Yêu cầu",
+    "pendingSince": "Chờ từ",
+    "escalatedAt": "Leo thang lúc",
+    "tasksMoved": "Số task chuyển",
+    "triggeredBy": "Kích hoạt bởi",
+    "kinds": {
+      "LEAVE": "Nghỉ phép",
+      "OVERTIME": "Làm thêm giờ",
+      "CORRECTION": "Điều chỉnh công",
+      "TRIP": "Công tác",
+      "WFH": "Làm việc tại nhà"
+    }
   },
   "errors": {
     "trip-overlap": "Đã có yêu cầu công tác hoặc làm việc tại nhà trùng các ngày này.",

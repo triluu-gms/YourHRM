@@ -11,6 +11,7 @@ import { AttendancePermissions as P } from '../../permissions';
 import type { AttendanceResult, Hold, PeriodView, RetroCandidate } from './api';
 import { useChecklist, usePeriod, usePeriodActions, usePeriodHolds, usePeriodResults, useRetroRequests } from './queries';
 import { AreaStatusTag, ChecklistSummary, ChecklistTable, CloseDialog, LegalEntityName, NS, range, ReasonDialog } from './components';
+import { EscalationCard } from '../mss/EscalationCard';
 
 type Dialog = 'close' | 'reopen' | 'earlyClose' | null;
 
@@ -279,6 +280,8 @@ export function PeriodDetailPage({ periodId }: { periodId: UUID }) {
         }
       />
 
+      {/* Dev4 ta-p2, BR-ATT-084: requests escalated before the close */}
+      {p.status === 'OPEN' || p.status === 'IN_REVIEW' ? <EscalationCard periodId={p.id} legalEntityId={p.legalEntityId} /> : null}
       <Card size="small" style={{ marginBottom: 16 }}>
         <DescriptionList
           items={[
