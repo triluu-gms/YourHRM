@@ -115,7 +115,7 @@ class ReorgMappingService implements ReorgActivations {
                 b.reorgPackageCode(), b.effectiveDate(), e.batchId(), p.total(), p.applied(), p.failed(), p.skipped(),
                 failures), "reorg_package", e.reorgPackageId());
         try {
-            // PPL-INTEGRATE: Core's ReorgMappings.mappingCompleted writes core.*; call it in a Core transaction
+            // CoreReorgPackageSource replies in its own Core transaction after this People transaction commits
             source.mappingCompleted(e.reorgPackageId(), p.applied(), failures.stream()
                     .map(f -> new ReorgPackageSource.Failure(f.employmentId(), f.errorCode())).toList());
         } catch (RuntimeException ex) {

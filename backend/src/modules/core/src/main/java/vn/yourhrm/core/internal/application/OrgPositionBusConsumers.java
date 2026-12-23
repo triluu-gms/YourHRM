@@ -216,7 +216,9 @@ final class OrgPositionBusConsumers {
                 JsonNode list = p.get("failures");
                 if (list != null && list.isArray()) {
                     for (JsonNode f : list) {
-                        failures.add(new Failure(uuid(f, "employmentId"), text(f, "error")));
+                        // People publishes the code as errorCode (ReorgMappingCompleted.Failure)
+                        String error = text(f, "error");
+                        failures.add(new Failure(uuid(f, "employmentId"), error != null ? error : text(f, "errorCode")));
                     }
                 } else {
                     for (int i = 0; i < integer(p, "failed"); i++) {
