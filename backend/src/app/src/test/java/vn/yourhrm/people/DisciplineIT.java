@@ -49,7 +49,7 @@ class DisciplineIT extends SeparationTestBase {
         postJson(w.hr(), "/api/v1/people/discipline-cases/" + id + "/hearing",
                 "{\"hearingDate\":\"" + clock.today() + "\",\"version\":" + version + ",\"attendees\":["
                         + "{\"role\":\"EMPLOYEE\",\"fullName\":\"Nguyễn An\",\"attended\":true}]}")
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("union-representative-required"));
         postJson(w.hr(), "/api/v1/people/discipline-cases/" + id + "/hearing",
                 "{\"hearingDate\":\"" + clock.today() + "\",\"version\":" + version + ",\"attendees\":["
@@ -72,10 +72,10 @@ class DisciplineIT extends SeparationTestBase {
         // a fine instead of a sanction is refused; extend-raise beyond the legal maximum too
         postJson(w.hr(), "/api/v1/people/discipline-cases/" + id + "/proposal",
                 "{\"sanctionCode\":\"FINE\",\"version\":1}")
-                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("fine-prohibited"));
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("fine-prohibited"));
         postJson(w.hr(), "/api/v1/people/discipline-cases/" + id + "/proposal",
                 "{\"sanctionCode\":\"EXTEND_RAISE\",\"sanctionMonths\":7,\"version\":1}")
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("invalid-sanction-months"));
         postJson(w.hr(), "/api/v1/people/discipline-cases/" + id + "/proposal",
                 "{\"sanctionCode\":\"EXTEND_RAISE\",\"sanctionMonths\":6,\"version\":1}")
@@ -96,7 +96,7 @@ class DisciplineIT extends SeparationTestBase {
         // early expungement only after half of the period; the daily job expunges when due
         postJson(w.hr(), "/api/v1/people/discipline-cases/" + id + "/expunge",
                 "{\"reason\":\"tiến bộ\",\"version\":" + version(id) + "}")
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("early-expunge-not-allowed"));
         Map<String, Object> run = in(w.hr(), () -> discipline.expungeDue(today.plusMonths(6)));
         assertThat(run).containsEntry("expunged", 1);
@@ -113,13 +113,13 @@ class DisciplineIT extends SeparationTestBase {
         hearing(w, id, 0);
         postJson(w.hr(), "/api/v1/people/discipline-cases/" + id + "/proposal",
                 "{\"sanctionCode\":\"REPRIMAND\",\"version\":1}")
-                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("limitation-expired"));
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("limitation-expired"));
         // an extension after a forbidden period (e.g. sick leave until 20 days ago) within 60 days is accepted
         postJson(w.hr(), "/api/v1/people/discipline-cases/" + id + "/proposal",
                 "{\"sanctionCode\":\"REPRIMAND\",\"forbiddenPeriodEnd\":\"" + today.minusDays(20)
                         + "\",\"limitationExtendedTo\":\"" + today.plusDays(100) + "\",\"limitationExtensionReason\":"
                         + "\"nghỉ ốm\",\"version\":1}")
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("limitation-extension-too-long"));
         postJson(w.hr(), "/api/v1/people/discipline-cases/" + id + "/proposal",
                 "{\"sanctionCode\":\"REPRIMAND\",\"forbiddenPeriodEnd\":\"" + today.minusDays(20)
@@ -139,7 +139,7 @@ class DisciplineIT extends SeparationTestBase {
         String json = "{\"employmentId\":\"" + w.emp().employmentId() + "\",\"fromDate\":\"" + today
                 + "\",\"toDate\":\"" + today.plusDays(15) + "\",\"reason\":\"Xác minh thất thoát\"}";
         postJson(w.hr(), "/api/v1/people/work-suspensions", json)
-                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("suspension-too-long"));
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("suspension-too-long"));
         String s = body(postJson(w.hr(), "/api/v1/people/work-suspensions",
                 json.replace(today.plusDays(15).toString(), today.plusDays(14).toString()))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.days").value(15))

@@ -53,7 +53,7 @@ class PreboardingPortalIT extends SeparationTestBase {
                 .andExpect(jsonPath("$.items[0].code").value("MOBILE")));
 
         // incomplete submit and invalid values are refused
-        portal("/submit", "{\"token\":\"" + s + "\"}").andExpect(status().isUnprocessableEntity())
+        portal("/submit", "{\"token\":\"" + s + "\"}").andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("preboarding-incomplete"));
         portal("/items/MOBILE", "{\"token\":\"" + s + "\",\"value\":\"abc\"}").andExpect(status().isBadRequest());
 

@@ -14,7 +14,8 @@ import vn.yourhrm.shared.workflow.api.WorkflowAction;
 /**
  * Core workflow process types of the discipline / liability / reward stream (BR-PPL-080, 083, 085). The default chain
  * is one HR_ADMIN step in scope; the tenant adds the director / legal representative in Core's workflow settings. The
- * request summary carries codes, dates and amounts only, never the description of the violation.
+ * request summary carries codes and dates only: never the description of the violation, and never an amount (pay
+ * data is P2 and approvers open the case under their own masking); amounts travel only as routing conditions.
  */
 @Component
 public class DisciplineCatalogues implements ProcessTypeCatalogue {
@@ -41,17 +42,15 @@ public class DisciplineCatalogues implements ProcessTypeCatalogue {
                                 "sanctionMonths", Map.of("type", "integer")),
                         List.of("sanctionCode")),
                 type(PROCESS_LIABILITY, "Quyết định bồi thường trách nhiệm vật chất", "Material liability decision",
-                        Map.of("damageAmount", Map.of("type", "number"),
-                                "compensationAmount", Map.of("type", "number"),
-                                "monthlyAmount", Map.of("type", "number"),
-                                "firstPayMonth", Map.of("type", "string")),
-                        List.of("compensationAmount")),
+                        Map.of("instalmentCount", Map.of("type", "integer"),
+                                "firstPayMonth", Map.of("type", "string"),
+                                "capWarning", Map.of("type", "boolean")),
+                        List.of("instalmentCount")),
                 type(PROCESS_REWARD, "Quyết định khen thưởng", "Reward decision",
                         Map.of("rewardType", Map.of("type", "string"),
                                 "rewardLevel", Map.of("type", "string"),
-                                "amount", Map.of("type", "number"),
                                 "targetPayMonth", Map.of("type", "string")),
-                        List.of("rewardType", "amount")));
+                        List.of("rewardType")));
     }
 
     private static ProcessTypeDefinition type(String code, String vi, String en, Map<String, Object> props,

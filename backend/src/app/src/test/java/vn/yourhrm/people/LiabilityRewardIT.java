@@ -41,7 +41,7 @@ class LiabilityRewardIT extends SeparationTestBase {
                 + "\",\"description\":\"Làm hỏng máy in\",\"damageAmount\":7000000,\"firstPayMonth\":\""
                 + LocalDate.now().plusMonths(1).withDayOfMonth(1) + "\",";
         postJson(w.hr(), "/api/v1/people/liabilities", base + "\"compensationAmount\":8000000,\"monthlyAmount\":1}")
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("compensation-above-damage"));
         String created = body(postJson(w.hr(), "/api/v1/people/liabilities",
                 base + "\"compensationAmount\":7000000,\"monthlyAmount\":3500000}")

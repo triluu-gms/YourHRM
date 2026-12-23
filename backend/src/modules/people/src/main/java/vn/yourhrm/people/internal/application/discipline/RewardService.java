@@ -124,9 +124,6 @@ public class RewardService {
         summary.put("rewardType", after.rewardType());
         summary.put("rewardLevel", after.rewardLevel());
         BigDecimal amount = rawAmount(id);
-        if (amount != null) {
-            summary.put("amount", amount);
-        }
         if (after.targetPayMonth() != null) {
             summary.put("targetPayMonth", after.targetPayMonth().toString());
         }

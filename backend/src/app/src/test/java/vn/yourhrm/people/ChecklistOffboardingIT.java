@@ -49,7 +49,7 @@ class ChecklistOffboardingIT extends SeparationTestBase {
         World w = world("chk-tpl");
         postJson(w.hr(), "/api/v1/people/checklist-templates",
                 "{\"eventType\":\"OFFBOARDING\",\"name\":\"x\",\"tasks\":[{\"title\":\"\",\"dueOffsetDays\":999}]}")
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("invalid-tasks"));
         postJson(w.hr(), "/api/v1/people/checklist-templates", OFFBOARDING_TEMPLATE)
                 .andExpect(status().isCreated())
@@ -96,7 +96,7 @@ class ChecklistOffboardingIT extends SeparationTestBase {
         // the attachment task needs a document; the HR completes the rest; a waived optional task closes it
         UUID attachmentTask = (UUID) tasks.get(3).get("id");
         postJson(w.hr(), "/api/v1/people/checklist-tasks/" + attachmentTask + "/complete", "{\"version\":0}")
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("attachment-required"));
         for (int i = 0; i < 2; i++) {
             postJson(w.hr(), "/api/v1/people/checklist-tasks/" + tasks.get(i).get("id") + "/complete",

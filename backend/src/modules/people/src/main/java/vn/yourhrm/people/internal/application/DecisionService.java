@@ -38,6 +38,13 @@ public class DecisionService {
             .flatMap(Set::stream).collect(java.util.stream.Collectors.toUnmodifiableSet());
 
     /**
+     * Dev3 ppl-p2: types issued only by their own flow (discipline hearing, liability plan, reward approval), never
+     * through the manual decision register.
+     */
+    public static final Set<String> FLOW_ONLY_TYPES = Set.of("DISCIPLINE", "WORK_SUSPENSION", "MATERIAL_LIABILITY",
+            "REWARD");
+
+    /**
      * What a change flow issues. {@code employmentId} is null only for collective decisions. {@code legalBasis}: the
      * legal basis lines (căn cứ pháp lý, BR-PPL-130); blank = the catalogue text of the type ({@link DecisionLegalBasis}).
      */

@@ -68,6 +68,8 @@ export const DECISION_TYPES = [
   'REWARD',
 ] as const;
 export type DecisionType = (typeof DECISION_TYPES)[number];
+/** Dev3 ppl-p2: types issued only by their own flow, not offered in the manual issue form. */
+export const FLOW_ONLY_DECISION_TYPES: readonly DecisionType[] = ['DISCIPLINE', 'WORK_SUSPENSION', 'MATERIAL_LIABILITY', 'REWARD'];
 /** `hr.decision.status`. */
 export type DecisionStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'APPROVED' | 'SIGNED' | 'CANCELLED';
 

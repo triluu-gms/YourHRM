@@ -129,10 +129,10 @@ public class LiabilityService {
                 .param("id", id).update();
         LiabilityView v = load(id);
         Map<String, Object> summary = new LinkedHashMap<>();
-        summary.put("damageAmount", v.damageAmount());
-        summary.put("compensationAmount", v.compensationAmount());
-        summary.put("monthlyAmount", v.monthlyAmount());
+        // No amount in the summary (pay data, P2); the amount only routes the approval.
+        summary.put("instalmentCount", v.instalmentCount());
         summary.put("firstPayMonth", v.firstPayMonth().toString());
+        summary.put("capWarning", v.capWarning());
         support.startApproval(DisciplineCatalogues.PROCESS_LIABILITY, DisciplineCatalogues.SUBJECT_LIABILITY, id,
                 v.version(), e, summary, Map.of("compensationAmount", v.compensationAmount()), clock.today());
         return v;
