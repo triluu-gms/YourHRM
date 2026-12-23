@@ -4,12 +4,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import vn.yourhrm.recruitment.api.RecruitmentPermissions;
 import vn.yourhrm.shared.common.id.Ids;
+import vn.yourhrm.shared.common.time.BusinessClock;
 import vn.yourhrm.support.IntegrationTest;
 import vn.yourhrm.support.TestFixtures.TestUser;
 
@@ -62,6 +64,34 @@ class SelectionReportIT extends IntegrationTest {
                       from rec.interview i where i.id = ?""",
                     w.tenant, Ids.newId(), interview, p, submittedAfterDue, interview);
         }
+    }
+
+    /** D-rec-r2-dev3-01: a reneged offer counts in R-07 on the date it was reneged, not on the acceptance. */
+    @Test
+    void renegedOffersCountOnTheRenegingDate() throws Exception {
+        SelectionWorld w = new SelectionWorld(ADMIN, FIX, "rec-rp2");
+        SelectionWorld.App accepted = w.application();
+        SelectionWorld.App legacy = w.application();
+        // accepted about 200 days ago, reneged yesterday
+        UUID late = offer(w, accepted, 1, null, "RENEGED", "GROSS", false, "1.0", "COUNTER_OFFER");
+        ADMIN.update("""
+                update rec.offer set sent_at = now() - interval '210 days', responded_at = now() - interval '200 days',
+                       reneged_at = now() - interval '1 day' where id = ?""", late);
+        // reneged before the column existed (reneged_at NULL): falls back to the answer date (yesterday)
+        offer(w, legacy, 1, null, "RENEGED", "GROSS", false, "1.0", "COUNTER_OFFER");
+        LocalDate today = LocalDate.now(BusinessClock.VIETNAM);
+
+        mvc.perform(get(BASE + "/offer-analytics").param("from", today.minusDays(30).toString())
+                .param("to", today.toString()).with(as(w.recruiter))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.applicationsDecided").value(2))
+                .andExpect(jsonPath("$.applicationsReneged").value(2))
+                .andExpect(jsonPath("$.outcomesByApplication.RENEGED").value(2))
+                .andExpect(jsonPath("$.renegedRate").value(1.0));
+        // the period of the acceptance no longer holds the reneged offer
+        mvc.perform(get(BASE + "/offer-analytics").param("from", today.minusDays(230).toString())
+                .param("to", today.minusDays(150).toString()).with(as(w.recruiter))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.applicationsDecided").value(0))
+                .andExpect(jsonPath("$.outcomesByApplication.RENEGED").doesNotExist());
     }
 
     @Test

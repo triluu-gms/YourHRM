@@ -132,8 +132,8 @@ public class SelectionReportService {
      * D-rec-dev3-17: per application, the last offer version (highest {@code offer_version}) whose outcome fell in the
      * period, counted by that outcome. Outcomes are ACCEPTED, RENEGED, DECLINED (on the answer's local date) and
      * EXPIRED (on the day after the inclusive answer-by date); SUPERSEDED and CHANGE_REQUESTED versions are
-     * negotiation steps, not outcomes, and are never counted. A RENEGED offer was accepted first, so its outcome date
-     * is the acceptance.
+     * negotiation steps, not outcomes, and are never counted. A RENEGED offer counts on the local date it was reneged
+     * ({@code reneged_at}, D-rec-r2-dev3-01); offers reneged before that column existed fall back to the answer date.
      */
     private Map<String, Integer> outcomesByApplication(LocalDate[] p, Scope scope) {
         record A(UUID orgUnit, String status) {
@@ -143,6 +143,9 @@ public class SelectionReportService {
                             select distinct on (application_id) application_id, org_unit_id, status
                               from (select application_id, org_unit_id, status, offer_version,
                                            case when status = 'EXPIRED' then expires_on + 1
+                                                when status = 'RENEGED'
+                                                     then (coalesce(reneged_at, responded_at, updated_at)
+                                                           at time zone :tz)::date
                                                 else (coalesce(responded_at, updated_at) at time zone :tz)::date
                                            end as outcome_on
                                       from rec.offer

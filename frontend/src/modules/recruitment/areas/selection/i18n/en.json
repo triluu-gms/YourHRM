@@ -55,6 +55,7 @@
     "justification": "Out-of-band justification",
     "expiresOn": "Answer by",
     "response": "Candidate answered",
+    "renegedAt": "Reneged at",
     "simulation": "Simulation (parameter pack)",
     "grossEstimate": "Gross estimate",
     "netEstimate": "Net estimate",

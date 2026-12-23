@@ -55,22 +55,47 @@ class CandidatePortalSelectionIT extends IntegrationTest {
         return UUID.fromString(JsonPath.read(json, "$.interview.id"));
     }
 
+    int messages(SelectionWorld w, SelectionWorld.App app, String templateCode) {
+        return ADMIN.queryForObject("""
+                select count(*) from rec.candidate_message where tenant_id = ? and candidate_id = ?
+                   and template_code = ?""", Integer.class, w.tenant, app.candidate(), templateCode);
+    }
+
+    /** D-rec-r2-dev3-06: a confirmation template alone does not invite the candidate to pick a slot. */
+    @Test
+    void confirmationTemplateAloneSendsNoSlotInvitation() throws Exception {
+        SelectionWorld w = new SelectionWorld(ADMIN, FIX, "rec-ps3");
+        ADMIN.update("""
+                insert into rec.candidate_message_template (tenant_id, code, purpose, channel, subject_vi, body_vi)
+                values (?, 'INTERVIEW_SCHEDULED', 'INVITATION', 'EMAIL', 'Xác nhận lịch phỏng vấn',
+                        'Chào {{candidateName}}, lịch phỏng vấn của bạn đã được xác nhận')""", w.tenant);
+        TestUser a = w.employee("a");
+        SelectionWorld.App app = w.application();
+        proposed(w, app, a, InterviewIT.slot(1));
+        assertThat(messages(w, app, "INTERVIEW_SCHEDULED")).isZero();
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from rec.candidate_portal_token where tenant_id = ? and candidate_id = ?""",
+                Integer.class, w.tenant, app.candidate())).isZero();
+    }
+
     @Test
     void candidatePicksAnInterviewSlotThroughThePortal() throws Exception {
         SelectionWorld w = new SelectionWorld(ADMIN, FIX, "rec-ps1");
         ADMIN.update("""
                 insert into rec.candidate_message_template (tenant_id, code, purpose, channel, subject_vi, body_vi)
-                values (?, 'INTERVIEW_SCHEDULED', 'INVITATION', 'EMAIL', 'Mời phỏng vấn',
-                        'Chào {{candidateName}}, chọn giờ phỏng vấn tại {{portalLink}}')""", w.tenant);
+                values (?, 'INTERVIEW_SLOTS_PROPOSED', 'INVITATION', 'EMAIL', 'Mời chọn giờ phỏng vấn',
+                        'Chào {{candidateName}}, chọn giờ phỏng vấn tại {{portalLink}}'),
+                       (?, 'INTERVIEW_SCHEDULED', 'INVITATION', 'EMAIL', 'Xác nhận lịch phỏng vấn',
+                        'Chào {{candidateName}}, lịch phỏng vấn của bạn đã được xác nhận')""", w.tenant, w.tenant);
         TestUser a = w.employee("a");
         SelectionWorld.App app = w.application();
         SelectionWorld.App other = w.application();
 
-        // proposing slots sends the invitation with a portal link (purpose INTERVIEW)
+        // proposing slots sends the slot-choice invitation with a portal link (purpose INTERVIEW), not the
+        // confirmation (D-rec-r2-dev3-06)
         UUID mine = proposed(w, app, a, InterviewIT.slot(1), InterviewIT.slot(2));
-        assertThat(ADMIN.queryForObject("""
-                select count(*) from rec.candidate_message where tenant_id = ? and candidate_id = ?
-                   and template_code = 'INTERVIEW_SCHEDULED'""", Integer.class, w.tenant, app.candidate())).isEqualTo(1);
+        assertThat(messages(w, app, "INTERVIEW_SLOTS_PROPOSED")).isEqualTo(1);
+        assertThat(messages(w, app, "INTERVIEW_SCHEDULED")).isZero();
         assertThat(ADMIN.queryForObject("""
                 select count(*) from rec.candidate_portal_token where tenant_id = ? and candidate_id = ?
                    and application_id = ? and purpose = 'INTERVIEW'""", Integer.class, w.tenant, app.candidate(),
@@ -118,6 +143,9 @@ class CandidatePortalSelectionIT extends IntegrationTest {
         assertThat(ADMIN.queryForObject("""
                 select count(*) from core.notification where tenant_id = ? and event_code = 'rec.InterviewScheduled'
                    and source_ref_id = ?""", Integer.class, w.tenant, mine)).isEqualTo(1);
+        // the confirmed schedule sends the confirmation; the invitation is not sent again
+        assertThat(messages(w, app, "INTERVIEW_SCHEDULED")).isEqualTo(1);
+        assertThat(messages(w, app, "INTERVIEW_SLOTS_PROPOSED")).isEqualTo(1);
         portal("/interviews/" + mine + "/select-slot", """
                 {"token":"%s","start":"%s"}""".formatted(link, InterviewIT.slot(1)))
                 .andExpect(status().isConflict());

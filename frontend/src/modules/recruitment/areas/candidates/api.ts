@@ -18,6 +18,15 @@ export const TERMINAL_STAGE_TYPES: string[] = ['HIRED', 'REJECTED', 'WITHDRAWN']
 
 /** `CandidateMessageService.PURPOSES`. */
 export const MESSAGE_PURPOSES = ['ACKNOWLEDGEMENT', 'INVITATION', 'REJECTION', 'OFFER', 'GENERAL'] as const;
+/**
+ * `CandidateMessageService.AUTOMATIC_CODES`: template codes the system sends on its own (D-rec-int-04).
+ * `INTERVIEW_SLOTS_PROPOSED` invites the candidate to pick a slot (`{{portalLink}}`), `INTERVIEW_SCHEDULED` confirms a
+ * fixed slot (D-rec-r2-dev3-06).
+ */
+export const AUTOMATIC_MESSAGE_CODES = [
+  'INTERVIEW_SLOTS_PROPOSED', 'INTERVIEW_SCHEDULED', 'INTERVIEW_RESCHEDULED', 'INTERVIEW_CANCELLED',
+  'INTERVIEW_REMINDER', 'ASSESSMENT_ASSIGNED', 'ASSESSMENT_REMINDER', 'OFFER_SENT',
+] as const;
 /** Placeholders a template may use (`{{name}}`). */
 export const MESSAGE_PLACEHOLDERS = ['candidateName', 'openingTitle', 'stageName', 'dueAt', 'portalLink'] as const;
 

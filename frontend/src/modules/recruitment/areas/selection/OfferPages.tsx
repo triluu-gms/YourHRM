@@ -243,6 +243,7 @@ export function OfferDetailPage({ offerId }: { offerId: UUID }) {
                 : null,
               hideEmpty: true,
             },
+            { label: t('field.renegedAt'), value: o.renegedAt ? formatDateTime(o.renegedAt) : null, hideEmpty: true },
           ]}
         />
         {o.simEngineVersion === 'rec-stub-0' ? <Alert type="warning" showIcon message={t('offer.simulationStub')} /> : null}

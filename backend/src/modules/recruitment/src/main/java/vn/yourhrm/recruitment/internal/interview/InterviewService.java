@@ -398,18 +398,19 @@ public class InterviewService {
     }
 
     /**
-     * Slots were proposed: when the tenant has a template for the candidate's invitation
-     * ({@code INTERVIEW_SCHEDULED}), a portal link to pick one is issued and sent with it ({@code {{portalLink}}},
-     * D-rec-dev3-02).
+     * Slots were proposed: when the tenant has a template for the candidate's slot-choice invitation
+     * ({@code INTERVIEW_SLOTS_PROPOSED}, D-rec-r2-dev3-06), a portal link to pick one is issued and sent with it
+     * ({@code {{portalLink}}}, D-rec-dev3-02). The confirmation ({@code INTERVIEW_SCHEDULED}) goes out once a slot is
+     * chosen.
      */
     private void offerSlots(UUID interviewId, SelectionContext ctx, List<Slot> slots) {
-        if (slots.isEmpty() || !candidates.configured(SelectionCatalogues.INTERVIEW_SCHEDULED)) {
+        if (slots.isEmpty() || !candidates.configured(SelectionCatalogues.INTERVIEW_SLOTS_PROPOSED)) {
             return;
         }
         String link = portal.issueLink(ctx.candidateId(), ctx.applicationId(), ctx.legalEntityId(),
                 SelectionPortal.INTERVIEW, lastStart(slots));
-        candidates.send(ctx.candidateId(), SelectionCatalogues.INTERVIEW_SCHEDULED, Map.of("interviewId", interviewId,
-                "portalLink", link));
+        candidates.send(ctx.candidateId(), SelectionCatalogues.INTERVIEW_SLOTS_PROPOSED,
+                Map.of("interviewId", interviewId, "portalLink", link));
     }
 
     private static Instant lastStart(List<Slot> slots) {
