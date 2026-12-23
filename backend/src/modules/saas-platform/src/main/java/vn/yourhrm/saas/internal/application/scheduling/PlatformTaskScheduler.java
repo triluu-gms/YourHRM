@@ -23,7 +23,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.scheduling.support.CronTrigger;
 import org.springframework.stereotype.Component;
-import vn.yourhrm.saas.internal.infra.SaasDb;
+import vn.yourhrm.saas.internal.infra.SchedulerLockDb;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.scheduling.ScheduledTask;
 
@@ -32,10 +32,11 @@ import vn.yourhrm.shared.common.scheduling.ScheduledTask;
  * module on its cron (Vietnam time by default) or fixed delay, on its own thread pool.
  *
  * <p><b>Single runner.</b> Each run first takes the session advisory lock {@code hashtextextended('yhrm.task:' ||
- * name, 0)} on a dedicated connection of the SaaS pool and holds it for the whole run; an instance that does not get
- * it skips the tick ({@code SKIPPED_LOCKED}). So any number of instances may enable the scheduler and a task never
- * runs twice at once. (A session lock needs a direct connection: the SaaS pool must not sit behind a PgBouncer in
- * transaction mode.) Tasks stay idempotent: a run that dies is repeated on the next tick.
+ * name, 0)} on a connection of the scheduler lock pool ({@link SchedulerLockDb}) and holds it for the whole run; an
+ * instance that does not get it skips the tick ({@code SKIPPED_LOCKED}). So any number of instances may enable the
+ * scheduler and a task never runs twice at once. CORE-P2-21: a session lock needs a direct server session, so in
+ * production {@code yhrm.scheduler.datasource.url} points past PgBouncer (transaction mode) straight to PostgreSQL;
+ * unset, the SaaS pool is used (dev/test). Tasks stay idempotent: a run that dies is repeated on the next tick.
  *
  * <p>Ticks start only when {@code yhrm.saas.scheduler.enabled} (default true; the integration tests switch it off and
  * call {@link #runNow}). The last outcome of each task on this instance is kept in memory for the operator console.
@@ -59,12 +60,12 @@ public class PlatformTaskScheduler implements org.springframework.beans.factory.
 
     private final Map<String, ScheduledTask> tasks = new LinkedHashMap<>();
     private final Map<String, Status> status = new ConcurrentHashMap<>();
-    private final SaasDb db;
+    private final SchedulerLockDb db;
     private final boolean enabled;
     private final int poolSize;
     private ThreadPoolTaskScheduler scheduler;
 
-    public PlatformTaskScheduler(ObjectProvider<ScheduledTask> found, SaasDb db,
+    public PlatformTaskScheduler(ObjectProvider<ScheduledTask> found, SchedulerLockDb db,
             @Value("${yhrm.saas.scheduler.enabled:true}") boolean enabled,
             @Value("${yhrm.saas.scheduler.pool-size:4}") int poolSize) {
         this.db = db;
