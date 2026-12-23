@@ -291,3 +291,16 @@ Nguồn: [rà soát BRD Phase 1 ngày 2026-12-07](status-reports/2026-12-07-ra-s
 |---|---|---|
 | CORE-P2-01 | Gói tái cơ cấu `core.REORG` (Dev1) và cấp vai trò đặc quyền `core.ROLE_GRANT` (Dev3) mặc định do Tenant Owner duyệt. Tenant chỉ có một Tenant Owner thì không ai duyệt được yêu cầu do chính người đó gửi. | **Tenant Owner mặc định có quyền tự duyệt:** yêu cầu do Tenant Owner gửi được duyệt ngay, không chuyển cho người khác (vẫn ghi vết workflow/audit là tự duyệt bởi Tenant Owner). **Người dùng khác** (dưới quyền Tenant Owner) khi sửa cấu trúc đơn vị hoặc xin cấp vai trò đặc quyền phải gửi yêu cầu để Tenant Owner duyệt. Áp dụng chung cho cả hai loại quy trình. |
 | CORE-P2-02 | Việc Tenant Owner tự duyệt chỉ ghi audit log hay phải hiện trong lịch sử phê duyệt của workflow? | **Phải hiện ở cả hai:** lịch sử phê duyệt của workflow (một instance có bước được hoàn tất bằng hành động tự duyệt, người thực hiện là Tenant Owner) và audit log. Engine workflow (Dev2) hỗ trợ tùy chọn tự duyệt theo loại quy trình; `core.REORG` và `core.ROLE_GRANT` bật tùy chọn này và đi qua workflow như mọi yêu cầu khác. |
+
+## 18. Vòng T&A Phase 2 — duyệt đề xuất quyết định (Claude đóng vai PM/PO theo yêu cầu người dùng, 2026-12-23)
+
+Nguồn: [2026-12-23-ta-phase2-decisions.md](status-reports/2026-12-23-ta-phase2-decisions.md). Có 45 điểm D-ta, được duyệt theo đề xuất trừ D-ta-dev2-01 (có sửa). Kết quả từng dòng ghi ở cột Duyệt trong file nguồn.
+
+| ID | Câu hỏi | Quyết định |
+|---|---|---|
+| TA-P2-01 | Làm những gì ở vòng 2? | Làm 14 dòng ĐỔI: dev1-02, dev1-08, dev1-09(b), dev2-04, dev2-07, dev3-04, dev3-05, dev3-11, dev4-01, dev4-08, dev4-09, int-03, int-04, int-06. Kế hoạch: `2026-12-23-ta-p2-round2-plan.md`. |
+| TA-P2-02 | Các dòng `[verify-legal]` và các dòng của DPO xử lý thế nào? | Dev làm ngay theo phương án thận trọng đã đề xuất. Pháp chế/DPO phải ký các dòng này trước khi bật cho khách thật. PM/PO không ký thay. |
+| TA-P2-03 | Connector máy chấm công (D-ta-dev2-01) | Ở P2 chỉ làm ZKTeco ADMS. Connector trực tuyến chỉ bật cho khách sau khi thử máy thật với khách pilot đạt. |
+| TA-P2-04 | Điều kiện go-live của các tính năng rủi ro | Chấm công mobile (GPS/selfie): cần DPIA và cơ sở pháp lý được duyệt. Tự duyệt OT (AUTO): pháp chế xác nhận cách hiểu Điều 107 và pháp nhân có thỏa thuận làm thêm chung. |
+| TA-P2-05 | Việc cần module khác | PM tạo story: Core (quyền vào vai trò ESS/LINE_MANAGER, API cây tổ chức, review `escalateByOwner`); People (nhóm kỹ năng, đồng ý làm đêm, danh bạ đồng nghiệp, `att.BusinessTripApproved`, kiêm nhiệm); SaaS (API client, rate limit ở gateway, khóa LPS mới); DPO (DPIA chấm công mobile). |
+| TA-P2-06 | Điều kiện đưa `ta/p2` về nhánh chung | Phải chạy được lint migration (`squawk`) và toàn bộ `:app:test` đều xanh. |
