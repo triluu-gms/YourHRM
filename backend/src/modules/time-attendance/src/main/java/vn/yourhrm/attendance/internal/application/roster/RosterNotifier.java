@@ -62,4 +62,21 @@ class RosterNotifier {
             log.warn("Roster change of employment {} not notified: {}", e.employmentId(), ex.getMessage());
         }
     }
+    /** The colleague is asked to swap, or the requester learns that the colleague declined (BR-ATT-019). */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    void onSwapNotice(ShiftSwapService.SwapNotice n) {
+        Runnable send = () -> notifications.send(new SendRequest(n.template(), "att",
+                new Recipients(null, List.of(Audience.employee(n.employmentId()))),
+                Map.of("workDate", VN_DATE.format(n.workDate())), "att.shift_swap_request", n.swapId(),
+                "/attendance/me/shift-swaps", "att-swap:" + n.template() + ":" + n.swapId(), null));
+        try {
+            if (TenantContext.isBound() && TenantContext.current().tenantId().equals(n.tenantId())) {
+                send.run();
+            } else {
+                TenantContext.runWith(new TenantContext(n.tenantId(), null, "att-notify", null, null), send);
+            }
+        } catch (RuntimeException ex) {
+            log.warn("Shift swap {} not notified: {}", n.swapId(), ex.getMessage());
+        }
+    }
 }

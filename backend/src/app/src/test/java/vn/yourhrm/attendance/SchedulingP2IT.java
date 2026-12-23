@@ -348,4 +348,127 @@ class SchedulingP2IT extends IntegrationTest {
                 .containsOnly("BLOCKING");
         assertThat(v2).doesNotContain("PREGNANCY");
     }
+
+    // ============================================================================================ BR-ATT-019
+
+    /** A login linked to the employment with {@code att.shift_swap.request} (scope SELF). */
+    TestUser essUser(World w, UUID employment) {
+        UUID person = Ids.newId();
+        ADMIN.update("""
+                insert into att.ext_hr_employment (tenant_id, employment_id, person_id, legal_entity_id, hire_date,
+                       status, worker_category_code, source_event_id, source_version)
+                values (?, ?, ?, ?, '2026-01-01', 'ACTIVE', 'EMPLOYEE', ?, 1)""",
+                w.tenant(), employment, person, w.le(), Ids.newId());
+        UUID role = FIX.role(w.tenant(), "ESS_" + employment.toString().substring(24), false,
+                AttendancePermissions.SHIFT_SWAP_REQUEST);
+        TestUser u = FIX.user(w.tenant(), "e-" + employment.toString().substring(24) + "@test.local");
+        FIX.assign(u, role, "SELF", List.of(), true, TestFixtures.EPOCH, null);
+        ADMIN.update("update core.user_account set employment_id = ?, person_id = ? where id = ?", employment, person,
+                u.userId());
+        return u;
+    }
+
+    static UUID task(UUID subjectId) {
+        return ADMIN.queryForObject("""
+                select t.id from core.workflow_task t
+                  join core.workflow_instance i on i.tenant_id = t.tenant_id and i.id = t.workflow_instance_id
+                 where i.subject_id = ? and t.status = 'PENDING'""", UUID.class, subjectId);
+    }
+
+    static int notifications(World w, TestUser to, String eventCode) {
+        return ADMIN.queryForObject("""
+                select count(*) from core.notification where tenant_id = ? and recipient_user_id = ?
+                   and event_code = ?""", Integer.class, w.tenant(), to.userId(), eventCode);
+    }
+
+    @Test
+    void colleaguesSwapShiftsWithBothConsentsAndTheShiftLeadsApproval() throws Exception {
+        World base = world("att-p2-shiftswap");
+        TestFixtures.OrgUnit unit = FIX.orgUnit(base.tenant(), "OPS", null, base.le(), null, TestFixtures.EPOCH, null);
+        World w = new World(base.tenant(), base.admin(), base.le(), unit.id());
+        TestUser lead = FIX.user(w.tenant(), "lead-" + w.tenant().toString().substring(24) + "@test.local");
+        ADMIN.update("update core.org_unit_version set manager_user_id = ? where org_unit_id = ?", lead.userId(),
+                unit.id());
+        shift(w, "DAY", "08:00", "17:00", LUNCH);
+        UUID p5 = pattern(w, "P5S", "DAY", "DAY", "DAY", "DAY", "DAY", "OFF", "REST");
+        UUID a = employee(w, null, "WORKER", p5);
+        UUID b = employee(w, null, "WORKER", p5);
+        TestUser ua = essUser(w, a);
+        TestUser ub = essUser(w, b);
+
+        LocalDate mon = LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(14)
+                .with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.MONDAY));
+        LocalDate tue = mon.plusDays(1);
+        LocalDate sat = mon.plusDays(5);
+        String id = JsonPath.read(body(postJson(w.admin(), "/rosters", """
+                {"legalEntityId":"%s","orgUnitId":"%s","periodStart":"%s","periodEnd":"%s","name":"Tuần"}"""
+                .formatted(w.le(), w.orgUnit(), mon, mon.plusDays(6))).andExpect(status().isCreated())), "$.roster.id");
+        postJson(w.admin(), "/rosters/" + id + "/fill", "{\"version\":0}").andExpect(status().isOk());
+        // B is off on Tuesday and works on Saturday
+        putJson(w.admin(), "/rosters/" + id + "/lines", """
+                {"version":1,"lines":[{"employmentId":"%s","workDate":"%s","dayKind":"OFF"},
+                 {"employmentId":"%s","workDate":"%s","shiftCode":"DAY"}]}""".formatted(b, tue, b, sat))
+                .andExpect(status().isOk());
+        postJson(w.admin(), "/rosters/" + id + "/publish", "{\"version\":2}").andExpect(status().isOk());
+
+        // A sees B as a colleague working on Saturday
+        String cands = body(mvc.perform(get(BASE + "/me/shift-swaps/candidates").with(as(ua))
+                .param("date", sat.toString())).andExpect(status().isOk()));
+        assertThat((List<String>) JsonPath.read(cands, "$[?(@.employmentId=='%s')].shiftCode".formatted(b)))
+                .containsExactly("DAY");
+
+        // A gives away Tuesday and takes B's Saturday
+        String req = """
+                {"requesterDate":"%s","partnerEmploymentId":"%s","partnerDate":"%s","reason":"Việc gia đình"}"""
+                .formatted(tue, b, sat);
+        String created = body(postJson(ua, "/me/shift-swaps", req).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING_PARTNER"))
+                .andExpect(jsonPath("$.myRole").value("REQUESTER")));
+        UUID swap = UUID.fromString(JsonPath.read(created, "$.id"));
+        assertThat(notifications(w, ub, "att.ShiftSwapRequested")).isEqualTo(1);
+        postJson(ua, "/me/shift-swaps", req).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("shift-swap-pending"));
+        // only the colleague answers
+        postJson(ua, "/me/shift-swaps/" + swap + "/accept", "{}").andExpect(status().isNotFound());
+        mvc.perform(get(BASE + "/me/shift-swaps").with(as(ub))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].myRole").value("PARTNER"));
+
+        postJson(ub, "/me/shift-swaps/" + swap + "/accept", "{\"note\":\"Đồng ý\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING_APPROVAL"));
+        mvc.perform(post("/api/v1/core/workflow/tasks/" + task(swap) + "/actions").with(as(lead))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"APPROVE\",\"comment\":\"ok\"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(BASE + "/shift-swaps").with(as(w.admin())).param("from", mon.toString())
+                .param("to", sat.toString())).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].status").value("APPROVED"));
+        String pa = plan(w, a, tue.toString(), sat.toString());
+        assertThat((String) JsonPath.read(pa, "$[0].dayKind")).isEqualTo("OFF");
+        assertThat((String) JsonPath.read(pa, "$[4].shiftCode")).isEqualTo("DAY");
+        String pb = plan(w, b, tue.toString(), sat.toString());
+        assertThat((String) JsonPath.read(pb, "$[0].shiftCode")).isEqualTo("DAY");
+        assertThat((String) JsonPath.read(pb, "$[4].dayKind")).isEqualTo("OFF");
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from att.outbox_event where tenant_id = ? and event_type = 'att.PlannedDaysChanged'
+                   and payload ->> 'cause' = 'SHIFT_SWAP'""", Integer.class, w.tenant())).isEqualTo(2);
+
+        // swapping back: B declines; then A asks again and cancels
+        String back = """
+                {"requesterDate":"%s","partnerEmploymentId":"%s","partnerDate":"%s","reason":"Đổi lại"}"""
+                .formatted(sat, b, tue);
+        UUID second = UUID.fromString(JsonPath.read(body(postJson(ua, "/me/shift-swaps", back)
+                .andExpect(status().isCreated())), "$.id"));
+        postJson(ub, "/me/shift-swaps/" + second + "/decline", "{}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DECLINED"));
+        assertThat(notifications(w, ua, "att.ShiftSwapDeclined")).isEqualTo(1);
+        UUID third = UUID.fromString(JsonPath.read(body(postJson(ua, "/me/shift-swaps", back)
+                .andExpect(status().isCreated())), "$.id"));
+        postJson(ua, "/me/shift-swaps/" + third + "/cancel", "{}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+
+        // A's Monday shift cannot go to B, who already works that day (nothing to swap)
+        postJson(ua, "/me/shift-swaps", """
+                {"requesterDate":"%s","partnerEmploymentId":"%s","partnerDate":"%s","reason":"x"}"""
+                .formatted(mon, b, mon)).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("shift-swap-nothing"));
+    }
 }
