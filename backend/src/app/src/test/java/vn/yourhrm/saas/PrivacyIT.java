@@ -259,7 +259,8 @@ class PrivacyIT extends IntegrationTest {
                 }
             }
         }
-        assertThat(entries).containsExactlyInAnyOrder("hr.json", "manifest.json");
+        // core.json: the subject's user account, role assignments and notifications (CoreDsrHandler, Dev4 core-p2)
+        assertThat(entries).containsExactlyInAnyOrder("hr.json", "core.json", "manifest.json");
         assertThat(hrJson).contains("Riêng Tư").contains(w.emp().employmentId().toString());
         // the event and the job carry pointers only
         assertThat(ADMIN.queryForList("select payload::text from saas.outbox_event where tenant_id = ?", String.class,

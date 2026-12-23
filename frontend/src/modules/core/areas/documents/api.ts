@@ -67,6 +67,8 @@ export interface DocumentView {
   /** 0 until the first version is scanned clean. */
   currentVersionNo: number;
   versions: DocumentVersionView[];
+  /** On legal hold (BR-CORE-104), when the backend reports it; never archived or purged while held. */
+  legalHold?: boolean;
 }
 
 /** `Documents.DownloadLink`: signed URL, at most 15 minutes (NFR-CORE-010). */
@@ -338,4 +340,116 @@ export const documentTemplatesApi = {
     legalEntityId: UUID,
     body: { letterheadDocumentId: UUID | null; sealDocumentId: UUID | null },
   ) => http.put<void>(`/core/legal-entities/${legalEntityId}/letterhead`, body),
+};
+
+// ------------------------------------------------------------------------------------------------ e-signature
+
+/** E-signature request states (BR-CORE-103); only SENT is still in progress. */
+export const ESIGN_STATUSES = ['SENT', 'SIGNED', 'DECLINED', 'EXPIRED', 'CANCELLED', 'FAILED'] as const;
+export type EsignStatus = (typeof ESIGN_STATUSES)[number];
+
+export const MAX_SIGNERS = 10;
+
+export interface EsignSignerInput {
+  name: string;
+  email: string;
+}
+
+export interface EsignSigner {
+  order: number;
+  name: string;
+  email: string;
+  status: string;
+  signedAt?: ISOInstant | null;
+  declineReason?: string | null;
+}
+
+export interface EsignCertificate {
+  subject: string;
+  issuer: string;
+  serial: string;
+  signingTime?: ISOInstant | null;
+}
+
+export interface EsignEvidence {
+  certificates: EsignCertificate[];
+  auditTrail: unknown[];
+}
+
+/** An e-signature request of one document version; when SIGNED, the signed PDF is stored as `signedVersionNo`. */
+export interface EsignRequest {
+  id: UUID;
+  documentId: UUID;
+  sourceVersionNo: number;
+  provider: string;
+  status: EsignStatus | string;
+  signers: EsignSigner[];
+  message?: string | null;
+  signedVersionNo?: number | null;
+  evidence?: EsignEvidence | null;
+  failureReason?: string | null;
+  requestedBy?: UUID | null;
+  requestedAt: ISOInstant;
+  lastCheckedAt?: ISOInstant | null;
+  finishedAt?: ISOInstant | null;
+}
+
+export function isEsignOpen(r: EsignRequest): boolean {
+  return r.status === 'SENT';
+}
+
+export const esignApi = {
+  list: (documentId: UUID) => http.get<EsignRequest[]>(`/core/documents/${documentId}/esign-requests`),
+  send: (documentId: UUID, body: { signers: EsignSignerInput[]; message?: string | null }) =>
+    http.post<EsignRequest>(`/core/documents/${documentId}/esign`, body),
+  refresh: (requestId: UUID) => http.post<EsignRequest>(`/core/esign-requests/${requestId}/refresh`),
+  cancel: (requestId: UUID, reason?: string | null) =>
+    http.post<EsignRequest>(`/core/esign-requests/${requestId}/cancel`, { reason: reason || null }),
+};
+
+// ------------------------------------------------------------------------------------------------ retention
+
+/** A document as the retention job sees it (BR-CORE-104): its class, anchor date, due date and legal hold. */
+export interface DueDocument {
+  id: UUID;
+  title: string;
+  documentTypeCode: string;
+  retentionClass: string;
+  anchorDate?: ISODate | null;
+  dueAt?: ISODate | null;
+  legalHold: boolean;
+  status: DocumentStatus | string;
+}
+
+/** A retention class with its period from the legal parameter pack; `resolved = false` means kept (no purge). */
+export interface RetentionClassPolicy {
+  retentionClass: string;
+  paramKey: string;
+  anchor: 'EVENT_DATE' | 'RECORD_DATE' | string;
+  years: number | null;
+  resolved: boolean;
+  documents: number;
+  onHold: number;
+  due: number;
+}
+
+export interface RetentionRunResult {
+  dueDatesChanged: number;
+  archived: number;
+  purged: number;
+  failed: number;
+  heldBack: number;
+}
+
+export const documentRetentionApi = {
+  policies: () => http.get<RetentionClassPolicy[]>('/core/document-retention/policies'),
+  due: (withinDays = 90, limit = 200) =>
+    http.get<DueDocument[]>('/core/document-retention/due', { params: { withinDays, limit } }),
+  run: () => http.post<RetentionRunResult>('/core/document-retention/run'),
+  hold: (documentId: UUID, reason: string) =>
+    http.put<DueDocument>(`/core/documents/${documentId}/legal-hold`, { reason }),
+  release: (documentId: UUID, reason: string) =>
+    http.post<DueDocument>(`/core/documents/${documentId}/legal-hold/release`, { reason }),
+  setAnchor: (documentId: UUID, anchorDate: ISODate | null) =>
+    http.put<DueDocument>(`/core/documents/${documentId}/retention-anchor`, { anchorDate }),
 };

@@ -12,7 +12,7 @@ import type { DocumentView, TaskItem, WorkflowAction } from './api';
 import './i18n';
 
 /** Actions an assignee can take on a task; REJECT / RETURN / REQUEST_INFO need a comment (BR-CORE-054). */
-export const TASK_ACTIONS: WorkflowAction[] = ['APPROVE', 'REJECT', 'RETURN', 'REQUEST_INFO', 'FORWARD', 'COMMENT'];
+export const TASK_ACTIONS: WorkflowAction[] = ['ACKNOWLEDGE', 'APPROVE', 'REJECT', 'RETURN', 'REQUEST_INFO', 'FORWARD', 'COMMENT'];
 export const COMMENT_REQUIRED: WorkflowAction[] = ['REJECT', 'RETURN', 'REQUEST_INFO'];
 
 interface FormValues {
@@ -56,12 +56,12 @@ export function TaskActionDrawer({
       return TASK_ACTIONS.filter((a) => set.has(a));
     }
     const pt = processTypes.data?.find((p) => p.code === task?.processTypeCode);
-    if (pt) {
+    if (pt && task?.stepType !== 'FYI') {
       const set = new Set(pt.allowedActions);
       return TASK_ACTIONS.filter((a) => a === 'APPROVE' || a === 'REJECT' || set.has(a));
     }
-    return ['APPROVE', 'REJECT'];
-  }, [detail.data, processTypes.data, task?.processTypeCode]);
+    return task?.stepType === 'FYI' ? ['ACKNOWLEDGE'] : ['APPROVE', 'REJECT'];
+  }, [detail.data, processTypes.data, task?.processTypeCode, task?.stepType]);
 
   useEffect(() => {
     if (open) {

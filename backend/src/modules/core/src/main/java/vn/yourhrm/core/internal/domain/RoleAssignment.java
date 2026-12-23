@@ -72,6 +72,14 @@ public class RoleAssignment implements Persistable<TenantScopedId> {
     @Column(name = "created_by", updatable = false)
     private UUID createdBy;
 
+    /** BR-CORE-036: the approved grant request this assignment came from. */
+    @Column(name = "grant_request_id", updatable = false)
+    private UUID grantRequestId;
+
+    /** BR-CORE-036: set when the end was handled (revoked by hand, or processed by the expiry job). */
+    @Column(name = "expiry_processed_at")
+    private Instant expiryProcessedAt;
+
     @Transient
     private boolean isNew = true;
 
@@ -135,6 +143,21 @@ public class RoleAssignment implements Persistable<TenantScopedId> {
         if (validTo == null || validTo.isAfter(today)) {
             this.validTo = today;
         }
+    }
+
+    /** Marks the end as handled (no expiry notification for a revoked assignment). */
+    public void markEndProcessed(Instant now) {
+        this.expiryProcessedAt = now;
+    }
+
+    /** Links a new assignment to the approved grant request it applies (before it is saved). */
+    public RoleAssignment fromGrantRequest(UUID requestId) {
+        this.grantRequestId = requestId;
+        return this;
+    }
+
+    public UUID getGrantRequestId() {
+        return grantRequestId;
     }
 
     public UUID getTenantId() {

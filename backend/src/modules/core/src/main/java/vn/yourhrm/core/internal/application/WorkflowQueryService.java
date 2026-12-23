@@ -46,10 +46,16 @@ public class WorkflowQueryService {
         this.authz = authz;
     }
 
+    /**
+     * One inbox line. P2: {@code stepType} (FYI tasks are acknowledged), {@code branchKey} of a parallel branch, the
+     * SLA {@code dueAt} / {@code overdue}, {@code onBehalfOfName} when the caller holds the task as a delegate, and
+     * {@code delegatedToName} when the caller delegated it (they may still act).
+     */
     public record TaskItem(UUID taskId, UUID instanceId, String processTypeCode, String processNameVi,
             String processNameEn, int stepNo, String stepKey, String stepNameVi, UUID requesterUserId,
             String requesterName, Instant submittedAt, Instant assignedAt, String instanceStatus,
-            Map<String, Object> summary) {
+            Map<String, Object> summary, String stepType, String branchKey, Instant dueAt, boolean overdue,
+            String onBehalfOfName, String delegatedToName) {
     }
 
     public record RequestItem(UUID instanceId, String processTypeCode, String processNameVi, String processNameEn,
@@ -59,7 +65,8 @@ public class WorkflowQueryService {
 
     public record TaskView(UUID taskId, int stepNo, String stepKey, String stepType, UUID assigneeUserId,
             UUID originalAssigneeUserId, String assignedVia, String status, String outcome, UUID actedByUserId,
-            Instant actedAt, String comment) {
+            Instant actedAt, String comment, String branchKey, Integer branchStepNo, Instant dueAt,
+            UUID delegationId, Integer escalationLevel) {
     }
 
     public record TrailEntry(Instant occurredAt, String action, String actorType, UUID actorUserId, String actorName,
@@ -92,19 +99,29 @@ public class WorkflowQueryService {
                         select t.id, i.id, i.process_type_code, pt.name_vi, pt.name_en, t.step_no, t.step_key,
                                i.approver_chain_snapshot -> (t.step_no - 1) ->> 'nameVi', i.requester_user_id,
                                coalesce(u.display_name, u.login, i.external_requester), i.submitted_at, t.created_at, i.status,
-                               i.request_summary::text
+                               i.request_summary::text, t.step_type, t.branch_key, t.due_at,
+                               coalesce(t.due_at < now(), false),
+                               case when t.assignee_user_id = :u and t.delegation_id is not null
+                                    then coalesce(o.display_name, o.login) end,
+                               case when t.assignee_user_id <> :u then coalesce(a.display_name, a.login) end
                           from core.workflow_task t
                           join core.workflow_instance i on i.tenant_id = t.tenant_id and i.id = t.workflow_instance_id
                           join core.process_type pt on pt.process_type_code = i.process_type_code
                           left join core.user_account u on u.tenant_id = i.tenant_id and u.id = i.requester_user_id
-                         where t.tenant_id = :t and t.assignee_user_id = :u and t.status = 'PENDING'
+                          left join core.user_account o on o.tenant_id = t.tenant_id and o.id = t.original_assignee_user_id
+                          left join core.user_account a on a.tenant_id = t.tenant_id and a.id = t.assignee_user_id
+                         where t.tenant_id = :t and t.status = 'PENDING'
+                           and (t.assignee_user_id = :u
+                                or (t.original_assignee_user_id = :u and t.assigned_via = 'DELEGATION'
+                                    and t.delegation_id is not null))
                            and (cast(:p as text) is null or i.process_type_code = :p)
                          order by t.created_at""")
                 .param("t", tenant()).param("u", user()).param("p", processTypeCode)
                 .query((rs, n) -> new TaskItem(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
                         rs.getString(3), rs.getString(4), rs.getString(5), rs.getInt(6), rs.getString(7),
                         rs.getString(8), rs.getObject(9, UUID.class), rs.getString(10), instant(rs, 11),
-                        instant(rs, 12), rs.getString(13), json.map(rs.getString(14))))
+                        instant(rs, 12), rs.getString(13), json.map(rs.getString(14)), rs.getString(15),
+                        rs.getString(16), instant(rs, 17), rs.getBoolean(18), rs.getString(19), rs.getString(20)))
                 .list();
     }
 
@@ -176,27 +193,36 @@ public class WorkflowQueryService {
                 .query((rs, n) -> new Head(rs.getString(1), instant(rs, 2), instant(rs, 3), rs.getString(4))).single();
         List<TaskView> tasks = jdbc.sql("""
                         select id, step_no, step_key, step_type, assignee_user_id, original_assignee_user_id, assigned_via,
-                               status, outcome, acted_by_user_id, acted_at, comment
+                               status, outcome, acted_by_user_id, acted_at, comment, branch_key, branch_step_no, due_at,
+                               delegation_id, escalation_level
                           from core.workflow_task where tenant_id = :t and workflow_instance_id = :i
                          order by created_at, id""")
                 .param("t", tenant).param("i", instanceId)
                 .query((rs, n) -> new TaskView(rs.getObject(1, UUID.class), rs.getInt(2), rs.getString(3),
                         rs.getString(4), rs.getObject(5, UUID.class), rs.getObject(6, UUID.class), rs.getString(7),
                         rs.getString(8), rs.getString(9), rs.getObject(10, UUID.class), instant(rs, 11),
-                        rs.getString(12)))
+                        rs.getString(12), rs.getString(13), (Integer) rs.getObject(14), instant(rs, 15),
+                        rs.getObject(16, UUID.class),
+                        rs.getObject(17) == null ? null : ((Number) rs.getObject(17)).intValue()))
                 .list();
-        UUID myTask = tasks.stream().filter(t -> "PENDING".equals(t.status()) && user.equals(t.assigneeUserId()))
-                .map(TaskView::taskId).findFirst().orElse(null);
+        // the caller's own pending task first, else one delegated by the caller (the delegator may still act)
+        TaskView mine = tasks.stream().filter(t -> "PENDING".equals(t.status()) && user.equals(t.assigneeUserId()))
+                .findFirst()
+                .or(() -> tasks.stream().filter(t -> "PENDING".equals(t.status()) && t.delegationId() != null
+                        && "DELEGATION".equals(t.assignedVia()) && user.equals(t.originalAssigneeUserId())).findFirst())
+                .orElse(null);
+        UUID myTask = mine == null ? null : mine.taskId();
         List<TrailEntry> trail = trail(instanceId);
         Set<UUID> userIds = new LinkedHashSet<>();
         addIfPresent(userIds, inst.requester(), inst.onBehalfOf());
         inst.chain().forEach(s -> userIds.addAll(s.approvers()));
+        inst.chain().forEach(s -> s.branches().forEach(b -> b.steps().forEach(bs -> userIds.addAll(bs.approvers()))));
         tasks.forEach(t -> addIfPresent(userIds, t.assigneeUserId(), t.originalAssigneeUserId(), t.actedByUserId()));
         trail.forEach(e -> addIfPresent(userIds, e.actorUserId(), e.onBehalfOfUserId()));
         return new InstanceDetail(inst.id(), inst.processTypeCode(), inst.ownerModule(), inst.subjectType(),
                 inst.subjectId(), inst.requester(), inst.onBehalfOf(), inst.legalEntityId(), inst.orgUnitId(),
                 inst.status(), head.outcome(), inst.currentStep(), head.submittedAt(), head.completedAt(),
-                json.map(head.summary()), inst.chain(), tasks, trail, allowed(inst, myTask, requester,
+                json.map(head.summary()), inst.chain(), tasks, trail, allowed(inst, mine, requester,
                         participant), myTask, userNames(tenant, userIds));
     }
 
@@ -249,14 +275,16 @@ public class WorkflowQueryService {
                 .list();
     }
 
-    private Set<String> allowed(Instance inst, UUID myTask, boolean requester, boolean participant) {
+    private Set<String> allowed(Instance inst, TaskView myTask, boolean requester, boolean participant) {
         Set<String> out = new LinkedHashSet<>();
         Set<String> typeActions = engine.allowedActions(inst.processTypeCode());
-        if (myTask != null && "IN_PROGRESS".equals(inst.status())) {
+        if (myTask != null && "FYI".equals(myTask.stepType())) {
+            out.add(WorkflowAction.ACKNOWLEDGE.name());
+        } else if (myTask != null && "IN_PROGRESS".equals(inst.status())) {
             out.add(WorkflowAction.APPROVE.name());
             out.add(WorkflowAction.REJECT.name());
-            if (typeActions.contains("RETURN") && inst.currentStep() != null
-                    && inst.step(inst.currentStep()).allowReturn()) {
+            if (typeActions.contains("RETURN")
+                    && inst.slot(myTask.stepNo(), myTask.branchKey(), myTask.branchStepNo()).allowReturn()) {
                 out.add(WorkflowAction.RETURN.name());
             }
             for (String a : List.of("REQUEST_INFO", "FORWARD")) {

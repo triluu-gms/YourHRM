@@ -12,10 +12,10 @@ import org.springframework.stereotype.Component;
 /**
  * Seals the tenant audit chains and writes the daily anchors (BR-CORE-092, ADR-0027 decisions 3-4). Runs on a
  * connection of the role {@code yhrm_audit_sealer}, the only role allowed to write the seal columns and the chain
- * head; the application role can only INSERT events and never UPDATE or DELETE them. {@link AuditSealerScheduling}
+ * head; the application role can only INSERT events and never UPDATE or DELETE them. {@link AuditTasks} (SaaS job scheduler)
  * runs it every few seconds when a sealer connection is configured.
  *
- * <p>The copy of each anchor to WORM object storage in the second VN data centre is the SaaS storage's job
+ * <p>The copy of each anchor to WORM object storage is done by {@link AuditAnchorExporter}
  * ({@code chain_anchor.exported_uri}); it is not done here.
  */
 @Component

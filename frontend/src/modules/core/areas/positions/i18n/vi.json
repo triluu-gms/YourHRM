@@ -1,0 +1,77 @@
+{
+  "nav": {
+    "positions": "Vị trí và định biên"
+  },
+  "page": {
+    "title": "Vị trí và định biên",
+    "subtitle": "Mỗi vị trí là một suất định biên có ngân sách FTE, thuộc một đơn vị và có hiệu lực theo thời gian. Số đã lấp lấy từ phân công nhân sự; số đang tuyển lấy từ yêu cầu tuyển dụng.",
+    "create": "Thêm vị trí",
+    "edit": "Thay đổi vị trí {code}",
+    "empty": "Không có vị trí nào theo bộ lọc này",
+    "search": "Tìm theo mã hoặc tên vị trí…",
+    "orgUnit": "Đơn vị",
+    "includeSubtree": "Gồm đơn vị con",
+    "allStatuses": "Mọi trạng thái",
+    "totals": "Tổng: {positions} vị trí · Ngân sách {budget} FTE · Đã lấp {filled} · Còn trống {vacant} · Đang tuyển {recruiting}",
+    "detail": "Chi tiết vị trí {code}",
+    "history": "Lịch sử",
+    "holders": "Người giữ vị trí",
+    "noHolders": "Chưa có ai giữ vị trí này",
+    "changeStatus": "Đổi trạng thái",
+    "removePlanned": "Xóa thay đổi dự kiến"
+  },
+  "field": {
+    "code": "Mã vị trí",
+    "title": "Tên vị trí",
+    "titleOverride": "Tên riêng (để trống để dùng tên chức danh)",
+    "jobTitle": "Chức danh",
+    "orgUnit": "Đơn vị",
+    "legalEntity": "Pháp nhân",
+    "reportsTo": "Báo cáo cho vị trí",
+    "fteBudget": "Ngân sách FTE",
+    "filled": "Đã lấp",
+    "vacant": "Còn trống",
+    "inRecruitment": "Đang tuyển",
+    "status": "Trạng thái",
+    "critical": "Vị trí then chốt",
+    "validFrom": "Hiệu lực từ",
+    "effectiveFrom": "Áp dụng từ ngày",
+    "validity": "Hiệu lực",
+    "grades": "Khoảng ngạch"
+  },
+  "status": {
+    "PROPOSED": "Đề xuất",
+    "ACTIVE": "Đang hoạt động",
+    "FROZEN": "Đóng băng",
+    "CLOSED": "Đã đóng"
+  },
+  "validation": {
+    "codeRequired": "Nhập mã vị trí.",
+    "codeInvalid": "Chỉ gồm chữ, số, '_', '.', '-' (tối đa 40 ký tự).",
+    "jobTitleRequired": "Chọn chức danh.",
+    "orgUnitRequired": "Chọn đơn vị.",
+    "fteRequired": "Nhập ngân sách FTE.",
+    "effectiveFromRequired": "Chọn ngày áp dụng."
+  },
+  "control": {
+    "OK": "Hợp lệ",
+    "WARN": "Cảnh báo",
+    "BLOCK": "Bị chặn",
+    "position-full": "Vị trí đã đủ định biên",
+    "position-frozen": "Vị trí đang đóng băng",
+    "position-not-active": "Vị trí không hoạt động"
+  },
+  "errors": {
+    "position-code-taken": "Mã vị trí đã được dùng.",
+    "position-occupied": "Vị trí vẫn còn người giữ; điều chuyển họ trước khi đóng vị trí.",
+    "position-cycle": "Quan hệ báo cáo tạo thành vòng lặp.",
+    "fte-below-filled": "Chế độ kiểm soát chặt: ngân sách FTE không được thấp hơn số FTE đã lấp.",
+    "invalid-org-unit": "Đơn vị không hoạt động vào ngày đó.",
+    "unknown-job-title": "Chức danh không tồn tại hoặc đã ngừng dùng.",
+    "invalid-reports-to": "Vị trí báo cáo không hoạt động vào ngày đó.",
+    "invalid-grade-range": "Khoảng ngạch không hợp lệ (cùng cấu trúc, ngạch thấp không vượt ngạch cao).",
+    "invalid-location": "Địa điểm phải thuộc cùng pháp nhân.",
+    "invalid-cost-centre": "Trung tâm chi phí phải thuộc cùng pháp nhân.",
+    "future-versions-exist": "Vị trí có thay đổi dự kiến sau ngày này; xóa chúng trước."
+  }
+}

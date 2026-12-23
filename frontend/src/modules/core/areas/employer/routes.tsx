@@ -10,6 +10,7 @@ import { LocationDetailPage } from './LocationDetailPage';
 import { OrgUnitsPage } from './OrgUnitsPage';
 import { OrgUnitDetailPage } from './OrgUnitDetailPage';
 import { OrgUnitTypesPage } from './OrgUnitTypesPage';
+import { reorgRoutes } from './reorg/routes';
 
 /** Employer structure area (BR-CORE-001..012). Paths are linked from `menu.ts`; the backend stays authoritative. */
 export const companyGroupRoute = createRoute({
@@ -77,4 +78,6 @@ export const employerRoutes = [
   orgUnitsRoute,
   orgUnitDetailRoute,
   orgUnitTypesRoute,
+  // Dev1 core-p2: restructuring packages and org chart
+  ...reorgRoutes,
 ];

@@ -19,6 +19,10 @@ public class CoreNotificationTemplates implements NotificationTemplateCatalogue 
     public static final String TASK_ASSIGNED = "core.WorkflowTaskAssigned";
     public static final String REQUEST_RETURNED = "core.WorkflowReturned";
     public static final String REQUEST_DECIDED = "core.WorkflowDecided";
+    /** SLA reminder of an open task (BR-CORE-057); sent to the assignee. */
+    public static final String TASK_REMINDER = "core.WorkflowTaskReminder";
+    /** An open task passed its SLA (BR-CORE-057); sent to the assignee. */
+    public static final String TASK_OVERDUE = "core.WorkflowTaskOverdue";
     /** An uploaded file failed its antivirus scan (BR-CORE-100, US-CORE-100); sent to the uploader. */
     public static final String DOCUMENT_QUARANTINED = "core.DocumentQuarantined";
     /** An import job finished a step (validated, committed, failed) (BR-CORE-111); sent to its creator. */
@@ -32,12 +36,26 @@ public class CoreNotificationTemplates implements NotificationTemplateCatalogue 
     @Override
     public List<NotificationTemplateDefinition> templates() {
         List<NotificationTemplateDefinition> out = new ArrayList<>();
+        // quickActions: the signed one-time approve / reject links of the e-mail (BR-CORE-059), empty when the
+        // process type needs step-up or links are off; never in the in-app text
         List<Placeholder> task = List.of(new Placeholder("processName", Kind.TEXT), new Placeholder("stepName", Kind.TEXT),
-                new Placeholder("requesterName", Kind.TEXT));
+                new Placeholder("requesterName", Kind.TEXT), new Placeholder("quickActions", Kind.TEXT));
         add(out, "WORKFLOW", TASK_ASSIGNED, task,
                 "Việc cần phê duyệt: {{processName}}", "{{requesterName}} gửi yêu cầu {{processName}} ({{stepName}}).",
-                "Mở yêu cầu: {{deepLink}}",
+                "Mở yêu cầu: {{deepLink}}{{quickActions}}",
                 "Approval needed: {{processName}}", "{{requesterName}} submitted {{processName}} ({{stepName}}).",
+                "Open the request: {{deepLink}}{{quickActions}}");
+        List<Placeholder> remind = List.of(new Placeholder("processName", Kind.TEXT),
+                new Placeholder("stepName", Kind.TEXT));
+        add(out, "WORKFLOW", TASK_REMINDER, remind,
+                "Nhắc việc phê duyệt: {{processName}}", "Yêu cầu {{processName}} ({{stepName}}) vẫn đang chờ bạn phê duyệt.",
+                "Mở yêu cầu: {{deepLink}}",
+                "Reminder: {{processName}}", "The {{processName}} request ({{stepName}}) is still waiting for your approval.",
+                "Open the request: {{deepLink}}");
+        add(out, "WORKFLOW", TASK_OVERDUE, remind,
+                "Quá hạn phê duyệt: {{processName}}", "Yêu cầu {{processName}} ({{stepName}}) đã quá hạn xử lý (SLA).",
+                "Mở yêu cầu: {{deepLink}}",
+                "Overdue approval: {{processName}}", "The {{processName}} request ({{stepName}}) is past its SLA.",
                 "Open the request: {{deepLink}}");
         List<Placeholder> request = List.of(new Placeholder("processName", Kind.TEXT));
         add(out, "WORKFLOW", REQUEST_RETURNED, request,

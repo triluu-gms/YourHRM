@@ -101,9 +101,12 @@ class NotificationController {
     @RequiresPermission(value = CorePermissions.NOTIFICATION_ADMIN, tenantWide = true)
     public List<DeliveryItem> deliveries(@RequestParam(name = "status", required = false) String status,
             @RequestParam(name = "channel", required = false) String channel,
+            @RequestParam(name = "notificationId", required = false) UUID notificationId,
+            @RequestParam(name = "recipientUserId", required = false) UUID recipientUserId,
             @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
             @RequestParam(name = "size", defaultValue = "50") @Min(1) @Max(200) int size) {
-        return inbox.deliveries(status, channel, Math.max(page, 0), Math.min(Math.max(size, 1), 200));
+        return inbox.deliveries(status, channel, notificationId, recipientUserId, Math.max(page, 0),
+                Math.min(Math.max(size, 1), 200));
     }
 
     @PostMapping("/notification-deliveries/{deliveryId}/resend")
