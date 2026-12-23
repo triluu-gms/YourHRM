@@ -73,8 +73,17 @@ public class CandidateFileService {
 
     @RecTransactional
     public FileView upload(UUID candidateId, String fileType, String fileName, String mediaType, byte[] content) {
-        UUID id = store(candidateId, fileType, fileName, mediaType, content, false);
+        UUID id = store(candidateId, fileType, fileName, mediaType, content, Channel.USER).fileId();
         return list(candidateId).stream().filter(f -> f.id().equals(id)).findFirst().orElseThrow();
+    }
+
+    /** A stored candidate file and its Core document. */
+    public record StoredFile(UUID fileId, UUID documentId) {
+    }
+
+    /** Who stores a file: a user on the candidate (owner check), the application intake, the candidate portal. */
+    private enum Channel {
+        USER, INTAKE, PORTAL
     }
 
     /**
@@ -84,29 +93,49 @@ public class CandidateFileService {
      */
     @RecTransactional
     public UUID attachIntakeCv(UUID candidateId, String fileName, String mediaType, byte[] content) {
-        return store(candidateId, "CV", fileName, mediaType, content, true);
+        return store(candidateId, "CV", fileName, mediaType, content, Channel.INTAKE).fileId();
     }
 
-    private UUID store(UUID candidateId, String fileType, String fileName, String mediaType, byte[] content,
-            boolean intake) {
+    /**
+     * A scan the candidate uploaded through the candidate portal for a pre-boarding item (D-rec-dev4-03, BR-REC-048):
+     * the portal link authorised the caller (no user), so, like {@link #attachIntakeCv}, the document is stored
+     * without the owner-record check, still validated and antivirus-scanned by Core. Always
+     * {@link CandidateDocuments#SENSITIVE} (opened only with {@code rec.candidate.view_sensitive}); never a CV and never
+     * parsed. Returns the candidate file and its document.
+     */
+    @RecTransactional
+    public StoredFile attachPortalScan(UUID candidateId, String fileType, String fileName, String mediaType,
+            byte[] content) {
+        if ("CV".equals(fileType)) {
+            throw new IllegalArgumentException("The portal stores pre-boarding scans, not CVs");
+        }
+        return store(candidateId, fileType, fileName, mediaType, content, Channel.PORTAL);
+    }
+
+    private StoredFile store(UUID candidateId, String fileType, String fileName, String mediaType, byte[] content,
+            Channel channel) {
         if (!FILE_TYPES.contains(fileType)) {
             throw ApiException.unprocessable("invalid-file-type", "Unknown file type " + fileType);
         }
-        CandidateView c = candidates.get(candidateId);
-        if (!"ACTIVE".equals(c.status())) {
-            throw ApiException.conflict("candidate-not-active", "The candidate is " + c.status());
+        boolean intake = channel == Channel.INTAKE;
+        boolean portal = channel == Channel.PORTAL;
+        // the portal has no user: read the status without the user-dependent view
+        String candidateStatus = portal ? candidates.row(candidateId).status : candidates.get(candidateId).status();
+        if (!"ACTIVE".equals(candidateStatus)) {
+            throw ApiException.conflict("candidate-not-active", "The candidate is " + candidateStatus);
         }
-        boolean sensitive = SENSITIVE_TYPES.contains(fileType);
+        boolean sensitive = portal || SENSITIVE_TYPES.contains(fileType);
         if (sensitive && intake) {
             throw new IllegalArgumentException("The intake attaches CVs only");
         }
-        if (sensitive && !authz.hasPermission(RecruitmentPermissions.CANDIDATE_VIEW_SENSITIVE)) {
+        if (sensitive && !portal && !authz.hasPermission(RecruitmentPermissions.CANDIDATE_VIEW_SENSITIVE)) {
             throw new ApiException(org.springframework.http.HttpStatus.FORBIDDEN, "sensitive-file",
                     "Health certificates, judicial records and ID scans need the sensitive-data permission");
         }
         Documents.Upload upload = new Documents.Upload(sensitive ? CandidateDocuments.SENSITIVE
                 : CandidateDocuments.FILE, candidateId, null, null, fileType, null, fileName, mediaType, content);
-        DocumentView doc = intake ? documents.getObject().trustedUpload(upload) : documents.getObject().upload(upload);
+        DocumentView doc = intake || portal ? documents.getObject().trustedUpload(upload)
+                : documents.getObject().upload(upload);
         UUID id = Ids.newId();
         byte[] parsedEnc = null;
         BigDecimal confidence = null;
@@ -127,7 +156,7 @@ public class CandidateFileService {
                 .param("t", CandidateService.tenant()).param("id", id).param("c", candidateId).param("type", fileType)
                 .param("doc", doc.id()).param("sens", sensitive).param("parsed", parsedEnc).param("conf", confidence)
                 .param("st", status).param("u", CandidateService.user()).update();
-        return id;
+        return new StoredFile(id, doc.id());
     }
 
     @RecTransactional(readOnly = true)

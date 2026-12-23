@@ -92,6 +92,40 @@ public final class PreboardingRules {
         return null;
     }
 
+    /** Media types a scan may have (C-02: scans only, D-rec-dev4-03). */
+    public static final List<String> SCAN_MEDIA = List.of("application/pdf", "image/jpeg", "image/png");
+    /** Largest scan the Core document type accepts ({@code REC_CANDIDATE_SENSITIVE}: 10 MB). */
+    public static final long SCAN_MAX_BYTES = 10L * 1024 * 1024;
+
+    /** Upload limits of a checklist item's scans (D-rec-dev4-03). */
+    public record ScanLimits(int maxFiles, long maxBytes, List<String> mediaTypes) {
+    }
+
+    /** The limits a checklist item starts with (also the database defaults). */
+    public static final ScanLimits DEFAULT_SCAN_LIMITS = new ScanLimits(3, 5L * 1024 * 1024, SCAN_MEDIA);
+
+    /** Checks upload limits; returns the problem code or null. */
+    public static String checkLimits(ScanLimits l) {
+        if (l.maxFiles() < 1 || l.maxFiles() > 10 || l.maxBytes() < 1024 || l.maxBytes() > SCAN_MAX_BYTES) {
+            return "invalid-scan-limits";
+        }
+        if (l.mediaTypes() == null || l.mediaTypes().isEmpty() || !SCAN_MEDIA.containsAll(l.mediaTypes())) {
+            return "invalid-scan-media-type";
+        }
+        return null;
+    }
+
+    /**
+     * The candidate file type of a scan of a checklist item: the item code when it is a file type itself (DEGREE,
+     * HEALTH_CERT, PHOTO, JUDICIAL_RECORD, CERTIFICATE), ID_SCAN for identity documents, else OTHER.
+     */
+    static String scanFileType(String itemCode, String valueKind) {
+        if (List.of("DEGREE", "CERTIFICATE", "HEALTH_CERT", "PHOTO", "JUDICIAL_RECORD", "ID_SCAN").contains(itemCode)) {
+            return itemCode;
+        }
+        return List.of("CCCD", "PASSPORT").contains(valueKind) ? "ID_SCAN" : "OTHER";
+    }
+
     /**
      * Validates and normalises a value of {@code kind}; {@code details} carries the extra bank fields
      * ({@code bankCode}, {@code branchName}, {@code holderName}). Returns the normalised fields to encrypt.
