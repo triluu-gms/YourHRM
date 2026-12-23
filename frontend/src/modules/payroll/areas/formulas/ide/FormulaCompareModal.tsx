@@ -23,11 +23,11 @@ export function DiffView({ diff }: { diff: Compare }) {
       <Typography.Text type="secondary">{t('compare.summary', { added: diff.added, removed: diff.removed })}</Typography.Text>
       <pre data-testid="formula-diff" style={{ fontFamily: 'monospace', margin: '8px 0 0', border: '1px solid #f0f0f0', borderRadius: 4 }}>
         {diff.lines.map((l, i) => (
-          <div key={i} className={`diff-${l.op.toLowerCase()}`} style={{ background: STYLE[l.op].background, padding: '0 8px', whiteSpace: 'pre-wrap' }}>
+          <div key={i} className={`diff-${l.op.toLowerCase()}`} style={{ background: STYLE[l.op]?.background, padding: '0 8px', whiteSpace: 'pre-wrap' }}>
             <span style={{ color: '#8c8c8c', display: 'inline-block', width: 64 }}>
               {l.oldLine ?? ''}:{l.newLine ?? ''}
             </span>
-            {STYLE[l.op].prefix} {l.text}
+            {STYLE[l.op]?.prefix} {l.text}
           </div>
         ))}
       </pre>
@@ -38,8 +38,8 @@ export function DiffView({ diff }: { diff: Compare }) {
 export function FormulaCompareModal({ formula, versions, onClose }: { formula: Formula; versions: FormulaVersion[]; onClose: () => void }) {
   const { t } = useTranslation(FORMULA_IDE_NS);
   const sorted = [...versions].sort((a, b) => a.versionNo - b.versionNo);
-  const [from, setFrom] = useState<UUID | undefined>(sorted.length > 1 ? sorted[sorted.length - 2].id : undefined);
-  const [to, setTo] = useState<UUID | undefined>(sorted.length > 1 ? sorted[sorted.length - 1].id : undefined);
+  const [from, setFrom] = useState<UUID | undefined>(sorted.length > 1 ? sorted[sorted.length - 2]?.id : undefined);
+  const [to, setTo] = useState<UUID | undefined>(sorted.length > 1 ? sorted[sorted.length - 1]?.id : undefined);
   const compare = useMutation({ mutationFn: (a: { from: UUID; to: UUID }) => formulaIdeApi.compare(formula.id, a.from, a.to) });
   const options = sorted.map((v) => ({ value: v.id, label: `v${v.versionNo} (${v.status})` }));
   return (

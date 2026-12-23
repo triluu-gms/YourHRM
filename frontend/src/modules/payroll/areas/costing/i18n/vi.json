@@ -1,0 +1,136 @@
+{
+  "field": {
+    "legalEntity": "Pháp nhân",
+    "scope": "Phạm vi",
+    "basis": "Cách phân bổ",
+    "splits": "Tỷ lệ",
+    "validity": "Hiệu lực",
+    "employee": "Nhân viên",
+    "costCentre": "Trung tâm chi phí",
+    "project": "Dự án (mã)",
+    "lastDay": "Ngày cuối",
+    "note": "Ghi chú",
+    "month": "Tháng",
+    "hours": "Số giờ",
+    "target": "Đích phân bổ",
+    "source": "Nguồn",
+    "run": "Kỳ lương",
+    "chart": "Hệ thống tài khoản",
+    "validFrom": "Hiệu lực từ",
+    "code": "Mã",
+    "name": "Tên",
+    "type": "Loại",
+    "method": "Cách tính"
+  },
+  "alloc": {
+    "title": "Phân bổ chi phí lương",
+    "subTitle": "Chi phí nhân viên (tổng thu nhập + đóng góp của NSDLĐ + KPCĐ) theo trung tâm chi phí / dự án cho bút toán GL",
+    "rulesTab": "Quy tắc",
+    "hoursTab": "Giờ dự án",
+    "runTab": "Phân bổ kỳ lương",
+    "createRule": "Thêm quy tắc",
+    "noRules": "Chưa có quy tắc: chi phí vào trung tâm chi phí mặc định của nhân viên.",
+    "scopeEmployment": "Một nhân viên",
+    "scopeOrgUnit": "Đơn vị",
+    "scopeLe": "Cả pháp nhân",
+    "byHours": "Theo giờ dự án của tháng",
+    "projectTimeHint": "Tỷ lệ = số giờ trên từng dự án / tổng giờ của tháng; không có giờ thì dùng trung tâm chi phí mặc định.",
+    "percentHint": "Các tỷ lệ cộng lại đúng 100%.",
+    "projectInvalid": "Mã dự án là UUID",
+    "addSplit": "Thêm dòng",
+    "hoursHint": "Giờ dự án theo nhân viên và tháng, nhập tại đây cho tới khi Chấm công gửi sang (IF-PAY-C-26).",
+    "allocated": "Đã phân bổ chi phí kỳ lương",
+    "allocate": "Phân bổ",
+    "runHint": "Chỉ kỳ lương đã duyệt; phân bổ lại được cho tới khi bút toán GL đã xuất.",
+    "totalCost": "Tổng chi phí",
+    "allocatedTotal": "Đã phân bổ",
+    "cost": "Chi phí",
+    "shares": "Phần phân bổ",
+    "notAllocated": "Chưa phân bổ"
+  },
+  "basis": {
+    "PERCENT": "Theo tỷ lệ %",
+    "PROJECT_TIME": "Theo thời gian dự án",
+    "DEFAULT_ASSIGNMENT": "Mặc định",
+    "MANUAL": "Thủ công"
+  },
+  "note": {
+    "no-project-hours": "Không có giờ dự án: dùng trung tâm chi phí mặc định",
+    "no-cost-centre": "Không có trung tâm chi phí mặc định: chưa phân bổ",
+    "no-project-hours,no-cost-centre": "Không có giờ dự án và không có trung tâm chi phí mặc định: chưa phân bổ"
+  },
+  "template": {
+    "counts": "tạo mới {created}, đã có {existing}",
+    "applied": "Đã áp dụng mẫu",
+    "title": "Mẫu cấu hình lương Việt Nam",
+    "subTitle": "Danh mục thành phần, cơ cấu văn phòng/nhà máy, ánh xạ tài khoản theo Thông tư 200/133",
+    "hint": "Áp dụng nhiều lần cũng an toàn: chỉ tạo phần còn thiếu, không sửa cái đã có. Số hiệu tài khoản cần kế toán của doanh nghiệp kiểm tra.",
+    "applyTitle": "Áp dụng mẫu",
+    "apply": "Áp dụng",
+    "components": "Thành phần lương",
+    "structures": "Cơ cấu lương (bản nháp)",
+    "glMappings": "Ánh xạ tài khoản",
+    "content": "Nội dung mẫu (phiên bản {version})",
+    "history": "Lịch sử áp dụng",
+    "appliedAt": "Thời điểm",
+    "created": "Số mục tạo mới"
+  },
+  "chart": {
+    "TT200": "Thông tư 200",
+    "TT133": "Thông tư 133"
+  },
+  "fx": {
+    "title": "Chính sách tỷ giá",
+    "subTitle": "Quy đổi lương ngoại tệ sang VND theo tỷ giá Core",
+    "create": "Thêm chính sách",
+    "empty": "Chưa có chính sách: dùng tỷ giá mua của ngân hàng tại ngày trả lương.",
+    "tenantWide": "Toàn tenant",
+    "rateType": "Loại tỷ giá",
+    "rateDateRule": "Ngày lấy tỷ giá",
+    "legalEntityHint": "Để trống = áp dụng cho mọi pháp nhân"
+  },
+  "rateType": {
+    "SBV_CENTRAL": "Tỷ giá trung tâm NHNN",
+    "BANK_BUY": "Tỷ giá mua",
+    "BANK_SELL": "Tỷ giá bán",
+    "BANK_TRANSFER": "Tỷ giá chuyển khoản"
+  },
+  "rateDateRule": {
+    "PAY_DATE": "Ngày trả lương",
+    "PERIOD_END": "Ngày cuối kỳ",
+    "PERIOD_START": "Ngày đầu kỳ"
+  },
+  "netScope": {
+    "title": "Phạm vi lương NET",
+    "subTitle": "Các thành phần mà lương NET thỏa thuận bảo đảm khi quy đổi net→gross",
+    "create": "Thêm quy tắc",
+    "empty": "Chưa có quy tắc: dùng phạm vi cố định (khoản định kỳ là NET, thưởng và làm thêm giờ là GROSS).",
+    "payGroup": "Nhóm trả lương",
+    "tenantWide": "Toàn tenant",
+    "components": "Thành phần",
+    "payGroupHint": "Để trống = toàn tenant"
+  },
+  "estimate": {
+    "title": "Ước tính chi phí lương",
+    "subTitle": "GROSS ↔ NET và chi phí của người sử dụng lao động cho một mức lương giả định",
+    "basis": "Cơ sở",
+    "amount": "Số tiền",
+    "region": "Vùng",
+    "residency": "Cư trú thuế",
+    "dependants": "Người phụ thuộc",
+    "asOf": "Tháng",
+    "insured": "Tham gia BHXH/BHYT/BHTN",
+    "run": "Ước tính",
+    "gross": "Lương GROSS",
+    "net": "Thực lĩnh",
+    "employeeInsurance": "Bảo hiểm NLĐ",
+    "pit": "Thuế TNCN",
+    "employerInsurance": "Bảo hiểm NSDLĐ",
+    "tradeUnionFee": "KPCĐ",
+    "employerCost": "Chi phí NSDLĐ"
+  },
+  "residency": {
+    "RESIDENT": "Cư trú",
+    "NON_RESIDENT": "Không cư trú"
+  }
+}

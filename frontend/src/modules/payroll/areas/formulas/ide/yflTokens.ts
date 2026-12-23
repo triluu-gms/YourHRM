@@ -26,21 +26,22 @@ export function tokenize(src: string): YflToken[] {
     } else if ((m = rest.match(/^"(?:[^"\r\n]|"")*"?/))) {
       out.push({ type: 'string', text: m[0] });
     } else if ((m = rest.match(/^[A-Za-z_][A-Za-z0-9_]*/))) {
-      const word = m[0];
+      const word = m[0] ?? '';
       const upper = word.toUpperCase();
       const next = src.slice(i + word.length).match(/^[ \t]*\(/);
       out.push({ type: upper === 'TRUE' || upper === 'FALSE' ? 'boolean' : next ? 'function' : 'identifier', text: word });
     } else {
+      const ch = rest.charAt(0);
       const op = OPERATORS.find((o) => rest.startsWith(o));
       if (op) {
         out.push({ type: 'operator', text: op });
-      } else if ('(),;'.includes(rest[0])) {
-        out.push({ type: 'punct', text: rest[0] });
+      } else if ('(),;'.includes(ch)) {
+        out.push({ type: 'punct', text: ch });
       } else {
-        out.push({ type: 'unknown', text: rest[0] });
+        out.push({ type: 'unknown', text: ch });
       }
     }
-    i += out[out.length - 1].text.length;
+    i += out[out.length - 1]?.text.length ?? 1;
   }
   return out;
 }

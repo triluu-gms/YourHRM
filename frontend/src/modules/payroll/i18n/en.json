@@ -49,7 +49,12 @@
       "goLiveGroup": "Go-live",
       "openingBalances": "Opening balances",
       "goldenPack": "Golden pack verification",
-      "retention": "Retention"
+      "retention": "Retention",
+      "netScopeRules": "NET pay scope",
+      "fxPolicies": "Exchange-rate policies",
+      "costEstimate": "Pay cost estimate",
+      "costAllocation": "Cost allocation",
+      "starterTemplate": "Vietnamese starter template"
     }
   }
 }

@@ -49,7 +49,12 @@
       "goLiveGroup": "Go-live",
       "openingBalances": "Số dư đầu kỳ",
       "goldenPack": "Xác minh golden pack",
-      "retention": "Lưu trữ"
+      "retention": "Lưu trữ",
+      "netScopeRules": "Phạm vi lương NET",
+      "fxPolicies": "Chính sách tỷ giá",
+      "costEstimate": "Ước tính chi phí lương",
+      "costAllocation": "Phân bổ chi phí",
+      "starterTemplate": "Mẫu cấu hình Việt Nam"
     }
   }
 }

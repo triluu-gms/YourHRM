@@ -19,11 +19,13 @@ import { insuranceRoutes } from './areas/insurance/routes';
 import { pitRoutes } from './areas/pit/routes';
 import { retroRoutes } from './areas/retro/routes';
 import { settlementRoutes } from './areas/settlement/routes';
+// Dev1 pay-p2: cost allocation, starter template, FX, net scope, cost estimate
+import { costingRoutes } from './areas/costing/routes';
 
 /** What the Payroll module plugs into the app: menu + routes under the admin shell. */
 export const payrollRegistry: Partial<ShellRegistry> = {
   menu: payrollMenu,
 };
 
-export const payrollRoutes = [...componentsRoutes, ...formulasRoutes, ...payGroupsRoutes, ...structuresRoutes, ...inputsRoutes, ...runsRoutes, ...jobsRoutes, ...payslipsRoutes, ...bankFilesRoutes, ...glRoutes, ...loansRoutes, ...payEssRoutes, ...insuranceRoutes, ...pitRoutes, ...retroRoutes, ...settlementRoutes, ...goLiveRoutes];
+export const payrollRoutes = [...componentsRoutes, ...formulasRoutes, ...payGroupsRoutes, ...structuresRoutes, ...inputsRoutes, ...runsRoutes, ...jobsRoutes, ...payslipsRoutes, ...bankFilesRoutes, ...glRoutes, ...loansRoutes, ...payEssRoutes, ...insuranceRoutes, ...pitRoutes, ...retroRoutes, ...settlementRoutes, ...goLiveRoutes, ...costingRoutes];
 
