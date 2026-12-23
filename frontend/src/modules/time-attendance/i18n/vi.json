@@ -43,7 +43,9 @@
       "rosters": "Phân ca",
       "shiftSwaps": "Yêu cầu đổi ca",
       "daySwaps": "Hoán đổi ngày làm việc",
-      "myShiftSwaps": "Đổi ca của tôi"
+      "myShiftSwaps": "Đổi ca của tôi",
+      "policies": "Bộ chính sách chấm công",
+      "toil": "Nghỉ bù (TOIL)"
     }
   }
 }

@@ -32,7 +32,10 @@
     "cancelTitle": "Hủy yêu cầu làm thêm giờ",
     "cancelApprovedHint": "Yêu cầu đã được duyệt: bắt buộc ghi lý do hủy.",
     "cancelled": "Đã hủy yêu cầu",
-    "findings": "Kết quả kiểm tra"
+    "findings": "Kết quả kiểm tra",
+    "chooseComp": "Hình thức bù",
+    "compSaved": "Đã lưu hình thức bù",
+    "compHint": "Có thể chọn trả tiền hoặc nghỉ bù đến khi yêu cầu được duyệt; nghỉ bù cần chính sách TOIL cho phép."
   },
   "caps": {
     "title": "Giới hạn làm thêm giờ",
@@ -46,7 +49,9 @@
     "regimeCard": "Chế độ làm thêm giờ của pháp nhân",
     "selectLegalEntity": "Chọn pháp nhân để xem chế độ làm thêm giờ.",
     "noticeRequired": "Pháp nhân đăng ký chế độ 300 giờ/năm nhưng chưa ghi nhận số văn bản thông báo Sở LĐ-TB&XH: đang áp dụng giới hạn 200 giờ/năm.",
-    "legalNote": "Giới hạn lấy từ bộ tham số pháp lý theo ngày (cần xác minh pháp lý)."
+    "legalNote": "Giới hạn lấy từ bộ tham số pháp lý theo ngày (cần xác minh pháp lý).",
+    "personYear": "Năm {period}, mọi pháp nhân",
+    "personYearHint": "Giờ làm thêm cả năm của người lao động trên mọi pháp nhân trong tenant (BR-ATT-047)."
   },
   "field": {
     "employees": "Nhân viên",
@@ -87,7 +92,9 @@
     "noticeRef": "Số văn bản thông báo",
     "monthCap": "Giới hạn tháng",
     "yearCap": "Giới hạn năm",
-    "cancelReason": "Lý do hủy"
+    "cancelReason": "Lý do hủy",
+    "source": "Nguồn",
+    "compChoice": "Hình thức bù"
   },
   "status": {
     "DRAFT": "Nháp",
@@ -99,7 +106,8 @@
   "consentMethod": {
     "ESS": "Tự xác nhận trên ESS",
     "PAPER": "Văn bản có chữ ký",
-    "MANAGER_RECORDED": "Quản lý ghi nhận"
+    "MANAGER_RECORDED": "Quản lý ghi nhận",
+    "AUTO_DETECTED": "Tự động duyệt (chính sách phát hiện)"
   },
   "category": {
     "OT-WD": "Ngày thường",
@@ -137,7 +145,10 @@
     "ot-cap-year-warning": "Số giờ làm thêm sắp chạm giới hạn năm.",
     "ot-cap-year-exceeded": "Số giờ làm thêm vượt giới hạn năm.",
     "cap-override-not-allowed": "Bạn không có quyền vượt giới hạn làm thêm giờ.",
-    "legal-parameter-missing": "Thiếu tham số pháp lý để kiểm tra."
+    "legal-parameter-missing": "Thiếu tham số pháp lý để kiểm tra.",
+    "ot-cap-person_year-warning": "Giờ làm thêm sắp chạm giới hạn năm trên mọi pháp nhân.",
+    "ot-cap-person_year-exceeded": "Giờ làm thêm vượt giới hạn năm trên mọi pháp nhân.",
+    "ot-consecutive-days": "Làm thêm quá nhiều ngày liên tiếp không được nghỉ."
   },
   "errors": {
     "overtime-request-incomplete": "Yêu cầu làm thêm giờ thiếu thông tin.",
@@ -162,6 +173,30 @@
     "legal-entity-not-in-scope": "Pháp nhân ngoài phạm vi dữ liệu của bạn.",
     "invalid-range": "Khoảng thời gian không hợp lệ.",
     "reason-required": "Bắt buộc nhập lý do.",
-    "period-closed": "Ngày này thuộc kỳ công đã chốt."
+    "period-closed": "Ngày này thuộc kỳ công đã chốt.",
+    "invalid-comp-choice": "Chọn trả tiền làm thêm hoặc nghỉ bù.",
+    "toil-not-allowed": "Không có chính sách TOIL cho phép nghỉ bù với nhân viên này vào ngày này.",
+    "ot-cap-person_year-exceeded": "Giờ làm thêm vượt giới hạn năm trên mọi pháp nhân."
+  },
+  "source": {
+    "PRE_APPROVAL": "Đăng ký trước",
+    "DETECTED": "Phát hiện từ dữ liệu chấm công"
+  },
+  "compChoice": {
+    "PAY": "Trả tiền làm thêm",
+    "TOIL": "Nghỉ bù"
+  },
+  "detected": {
+    "title": "Làm thêm giờ phát hiện chờ xác nhận",
+    "hint": "Thời gian có mặt ngoài ca do chính sách phát hiện tìm ra. Ghi nhận đồng ý và gửi duyệt, hoặc hủy.",
+    "empty": "Không có làm thêm giờ phát hiện nào chờ xác nhận.",
+    "daysTitle": "Kết quả phát hiện theo ngày",
+    "mode": "Chế độ",
+    "uncovered": "Ngoài ca",
+    "counted": "Được tính",
+    "auto": "Tự động duyệt",
+    "pendingConfirm": "Chờ xác nhận",
+    "MODE_CONFIRM": "Xác nhận",
+    "MODE_AUTO": "Tự động duyệt"
   }
 }

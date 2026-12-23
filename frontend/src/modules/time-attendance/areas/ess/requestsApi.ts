@@ -60,6 +60,9 @@ export interface MyOvertimeRequest {
   consentAt?: ISOInstant | null;
   workflowInstanceId?: UUID | null;
   decidedAt?: ISOInstant | null;
+  /** Dev3 ta-p2: detected from punches (BR-ATT-043), overtime pay or time off in lieu (BR-ATT-050). */
+  source?: 'PRE_APPROVAL' | 'DETECTED' | null;
+  compChoice?: 'PAY' | 'TOIL' | null;
 }
 
 /** `OvertimeService.Outcome`. */

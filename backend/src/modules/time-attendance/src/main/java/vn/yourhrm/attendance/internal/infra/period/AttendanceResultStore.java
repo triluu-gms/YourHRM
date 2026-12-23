@@ -414,9 +414,29 @@ public class AttendanceResultStore {
                 .list();
     }
 
+    /**
+     * TOIL paid out (expiry / termination with action PAY, BR-ATT-050, Dev3 ta-p2) dated in [from, to]: OT_HOURS of
+     * the lot's category on the employed segment of the movement date.
+     */
+    public List<Dated> toilPayout(UUID employmentId, LocalDate from, LocalDate to) {
+        return db.jdbc().sql("""
+                        select txn_date, ot_category, -sum(ot_minutes) from att.toil_ledger
+                         where tenant_id = :t and employment_id = :e and txn_type in ('EXPIRE','TERMINATE')
+                           and action = 'PAY' and txn_date between :f and :to
+                         group by txn_date, ot_category having sum(ot_minutes) <> 0
+                         order by txn_date, ot_category""")
+                .param("t", tenant()).param("e", employmentId).param("f", from).param("to", to)
+                .query((rs, n) -> new Dated(rs.getObject(1, LocalDate.class), "OT_HOURS." + rs.getString(2), "HOUR",
+                        rs.getBigDecimal(3).divide(java.math.BigDecimal.valueOf(60), 10,
+                                java.math.RoundingMode.HALF_UP)))
+                .list();
+    }
+
     public List<Overtime> overtime(UUID employmentId, LocalDate from, LocalDate to) {
         return db.jdbc().sql("""
-                        select work_date, ot_category, preceded_by_day_ot, paid_minutes from att.overtime_result
+                        -- Dev3 ta-p2 (BR-ATT-050): minutes compensated by time off are not OT pay (BRD §7.3 #8)
+                        select work_date, ot_category, preceded_by_day_ot, paid_minutes - toil_minutes
+                          from att.overtime_result
                          where tenant_id = :t and employment_id = :e and work_date between :f and :to
                          order by work_date, ot_category""")
                 .param("t", tenant()).param("e", employmentId).param("f", from).param("to", to)

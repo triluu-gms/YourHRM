@@ -32,7 +32,10 @@
     "cancelTitle": "Cancel overtime request",
     "cancelApprovedHint": "The request is approved: a reason is required.",
     "cancelled": "Request cancelled",
-    "findings": "Check results"
+    "findings": "Check results",
+    "chooseComp": "Compensation",
+    "compSaved": "Compensation saved",
+    "compHint": "Pay or time off in lieu can be chosen until the request is approved; time off needs a TOIL policy."
   },
   "caps": {
     "title": "Overtime caps",
@@ -46,7 +49,9 @@
     "regimeCard": "Legal entity overtime regime",
     "selectLegalEntity": "Select a legal entity to see its overtime regime.",
     "noticeRequired": "The legal entity requests the 300-hour regime but no notice to the provincial labour authority is recorded: the 200-hour cap applies.",
-    "legalNote": "Caps come from the legal parameter pack as of the date ([verify-legal])."
+    "legalNote": "Caps come from the legal parameter pack as of the date ([verify-legal]).",
+    "personYear": "Year {period}, all legal entities",
+    "personYearHint": "Annual overtime of the person across every legal entity of the tenant (BR-ATT-047)."
   },
   "field": {
     "employees": "Employees",
@@ -87,7 +92,9 @@
     "noticeRef": "Notice reference",
     "monthCap": "Monthly cap",
     "yearCap": "Annual cap",
-    "cancelReason": "Cancellation reason"
+    "cancelReason": "Cancellation reason",
+    "source": "Source",
+    "compChoice": "Compensation"
   },
   "status": {
     "DRAFT": "Draft",
@@ -99,7 +106,8 @@
   "consentMethod": {
     "ESS": "Employee self-service",
     "PAPER": "Signed paper form",
-    "MANAGER_RECORDED": "Recorded by manager"
+    "MANAGER_RECORDED": "Recorded by manager",
+    "AUTO_DETECTED": "Approved automatically (detection policy)"
   },
   "category": {
     "OT-WD": "Working day",
@@ -137,7 +145,10 @@
     "ot-cap-year-warning": "Overtime is close to the annual cap.",
     "ot-cap-year-exceeded": "Overtime exceeds the annual cap.",
     "cap-override-not-allowed": "You may not override the overtime cap.",
-    "legal-parameter-missing": "A legal parameter needed for the check is missing."
+    "legal-parameter-missing": "A legal parameter needed for the check is missing.",
+    "ot-cap-person_year-warning": "Overtime is close to the annual cap across all legal entities.",
+    "ot-cap-person_year-exceeded": "Overtime exceeds the annual cap across all legal entities.",
+    "ot-consecutive-days": "Overtime on too many consecutive days without rest."
   },
   "errors": {
     "overtime-request-incomplete": "The overtime request is incomplete.",
@@ -162,6 +173,30 @@
     "legal-entity-not-in-scope": "The legal entity is outside your data scope.",
     "invalid-range": "Invalid date range.",
     "reason-required": "A reason is required.",
-    "period-closed": "This date is in a closed attendance period."
+    "period-closed": "This date is in a closed attendance period.",
+    "invalid-comp-choice": "Choose overtime pay or time off in lieu.",
+    "toil-not-allowed": "No TOIL policy allows time off in lieu for this employee on this date.",
+    "ot-cap-person_year-exceeded": "Overtime exceeds the annual cap across all legal entities."
+  },
+  "source": {
+    "PRE_APPROVAL": "Requested in advance",
+    "DETECTED": "Detected from punches"
+  },
+  "compChoice": {
+    "PAY": "Overtime pay",
+    "TOIL": "Time off in lieu"
+  },
+  "detected": {
+    "title": "Detected overtime awaiting confirmation",
+    "hint": "Presence outside the shift found by the detection policy. Record the consent and submit, or cancel it.",
+    "empty": "No detected overtime waiting for confirmation.",
+    "daysTitle": "Detection per day",
+    "mode": "Mode",
+    "uncovered": "Outside shift",
+    "counted": "Counted",
+    "auto": "Auto-approved",
+    "pendingConfirm": "To confirm",
+    "MODE_CONFIRM": "Confirm",
+    "MODE_AUTO": "Auto-approve"
   }
 }

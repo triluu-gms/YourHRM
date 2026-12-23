@@ -1,15 +1,24 @@
 import { useState } from 'react';
-import { Alert, Checkbox, DatePicker, Form, Input, List, Select, Space, Tag, TimePicker } from 'antd';
+import { Alert, Checkbox, DatePicker, Form, Input, List, Radio, Select, Space, Tag, TimePicker, Typography } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { ApiProblem, type UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
-import { FormDrawer, StatusTag, UnknownRef } from '@/shared/components';
+import { FormDrawer, ProblemAlert, StatusTag, UnknownRef, useFeedback } from '@/shared/components';
 import { DATE_FORMAT, formatNumber, ISO_DATE } from '@/shared/format';
 import { DISPLAY_TIME_ZONE } from '@/shared/i18n';
 import { ATT_NS, EmployeeSelect, legalEntityLabel, useLegalEntities } from '../../common';
 import { AttendancePermissions as P } from '../../permissions';
-import { CONSENT_METHODS, type CreateOvertimeRequest, type Finding, type OvertimeOutcome, type OvertimeStatus } from './api';
+import {
+  COMP_CHOICES,
+  CONSENT_METHODS,
+  type CompChoice,
+  type CreateOvertimeRequest,
+  type Finding,
+  type OvertimeOutcome,
+  type OvertimeStatus,
+} from './api';
+import { useChooseComp } from './queries';
 import { OVERTIME_NS } from './i18n';
 
 export const NS = OVERTIME_NS;
@@ -193,3 +202,60 @@ export function useMonthRange() {
 }
 
 export const hoursNumber = (minutes: number) => formatNumber(Math.round((minutes / 60) * 100) / 100);
+
+// Dev3 ta-p2 (BR-ATT-043 / 050)
+
+/** Where a request comes from: requested in advance or detected from punches (BR-ATT-043). */
+export function SourceTag({ source }: { source?: string | null }) {
+  const { t } = useTranslation(NS);
+  if (!source) return null;
+  return <Tag color={source === 'DETECTED' ? 'geekblue' : 'default'}>{t(`source.${source}`, { defaultValue: source })}</Tag>;
+}
+
+/** Overtime pay or time off in lieu (BR-ATT-050). */
+export function CompChoiceTag({ choice }: { choice?: string | null }) {
+  const { t } = useTranslation(NS);
+  if (!choice) return null;
+  return <Tag color={choice === 'TOIL' ? 'cyan' : 'default'}>{t(`compChoice.${choice}`, { defaultValue: choice })}</Tag>;
+}
+
+/**
+ * PAY / TOIL of a request while it is DRAFT or PENDING (BR-ATT-050); read-only afterwards. {@code self}: the ESS
+ * endpoint (the employee's own request).
+ */
+export function CompChoiceSelector({
+  request,
+  self = false,
+  editable = true,
+}: {
+  request: { id: UUID; status: string; compChoice?: CompChoice | null };
+  self?: boolean;
+  editable?: boolean;
+}) {
+  const { t } = useTranslation(NS);
+  const fb = useFeedback();
+  const choose = useChooseComp(request.id, self);
+  const open = editable && (request.status === 'DRAFT' || request.status === 'PENDING');
+  const value = (request.compChoice ?? 'PAY') as CompChoice;
+  if (!open) return <CompChoiceTag choice={value} />;
+  return (
+    <Space direction="vertical" size={4}>
+      <Radio.Group
+        aria-label={t('detail.chooseComp')}
+        value={value}
+        disabled={choose.isPending}
+        onChange={(e) => {
+          choose.mutate(e.target.value as CompChoice, { onSuccess: () => fb.done(t('detail.compSaved')) });
+        }}
+      >
+        {COMP_CHOICES.map((c) => (
+          <Radio key={c} value={c}>
+            {t(`compChoice.${c}`)}
+          </Radio>
+        ))}
+      </Radio.Group>
+      <Typography.Text type="secondary">{t('detail.compHint')}</Typography.Text>
+      {choose.error ? <ProblemAlert error={choose.error} /> : null}
+    </Space>
+  );
+}

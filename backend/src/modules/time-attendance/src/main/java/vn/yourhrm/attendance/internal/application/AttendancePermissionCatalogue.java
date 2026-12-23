@@ -118,6 +118,14 @@ class AttendancePermissionCatalogue implements PermissionCatalogue {
                         "Publish rosters with validation findings, with a reason").asPrivileged(),
                 of(AttendancePermissions.SHIFT_SWAP_REQUEST, CREATE, "Yêu cầu và trả lời đổi ca",
                         "Request and answer shift swaps"),
-                of(AttendancePermissions.SHIFT_SWAP_VIEW, VIEW, "Xem yêu cầu đổi ca", "View shift swap requests"));
+                of(AttendancePermissions.SHIFT_SWAP_VIEW, VIEW, "Xem yêu cầu đổi ca", "View shift swap requests"),
+                // Dev3 ta-p2
+                of(AttendancePermissions.POLICY_VIEW, VIEW, "Xem bộ chính sách chấm công", "View T&A policy sets"),
+                of(AttendancePermissions.POLICY_UPDATE, UPDATE, "Cấu hình và gán bộ chính sách chấm công",
+                        "Configure and assign T&A policy sets"),
+                of(AttendancePermissions.TOIL_VIEW, VIEW, "Xem số dư nghỉ bù", "View TOIL balances"),
+                of(AttendancePermissions.TOIL_MANAGE, UPDATE, "Điều chỉnh số dư nghỉ bù, chạy hết hạn nghỉ bù",
+                        "Adjust TOIL balances and run TOIL expiry"));
+                // end Dev3 ta-p2
     }
 }

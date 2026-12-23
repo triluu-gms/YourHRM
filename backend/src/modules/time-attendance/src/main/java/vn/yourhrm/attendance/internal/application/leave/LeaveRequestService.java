@@ -209,7 +209,10 @@ public class LeaveRequestService {
             case "APPROVED" -> {
                 store.setStatus(r.id(), "PENDING", "APPROVED", decidedBy, null);
                 TypeRow type = store.type(r.leaveTypeId()).orElseThrow();
-                if (type.data().tracksBalance()) {
+                if (isToil(type)) {
+                    // Dev3 ta-p2 (BR-ATT-050)
+                    toil.takeLeave(r.id(), r.employmentId(), r.legalEntityId(), r.startDate(), r.durationDays());
+                } else if (type.data().tracksBalance()) {
                     take(r, type);
                 }
                 publish(store.request(r.id()).orElseThrow(), type, "APPROVED");
@@ -493,7 +496,21 @@ public class LeaveRequestService {
             perYear.merge(LeaveRules.leaveYearOf(d.date(), startMonth), d.quantity(), BigDecimal::add);
         }
         Map<Integer, BigDecimal> available = new TreeMap<>();
-        if (type.data().tracksBalance()) {
+        if (isToil(type)) {
+            // Dev3 ta-p2 (BR-ATT-050): the TOIL balance (lots in minutes, att.toil_ledger), not the leave ledger
+            BigDecimal requested = perYear.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal pendingDays = store.pending(employmentId, type.id(), exceptId).stream()
+                    .map(RequestRow::durationDays).reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal after = toil.availableDays(employmentId, in.startDate()).subtract(pendingDays).subtract(requested);
+            perYear.keySet().stream().reduce((a, b) -> b).ifPresent(y -> available.put(y, after));
+            if (after.signum() < 0) {
+                if (submit) {
+                    throw ApiException.conflict("insufficient-toil", "TOIL balance: "
+                            + after.add(requested) + " days available, " + requested + " requested");
+                }
+                warnings.add("insufficient-toil");
+            }
+        } else if (type.data().tracksBalance()) {
             BigDecimal negative = policy == null ? BigDecimal.ZERO : policy.allowNegativeDays();
             for (var e : perYear.entrySet()) {
                 BigDecimal avail = balances.available(employmentId, type.id(), e.getKey(), startMonth, exceptId);
@@ -621,6 +638,19 @@ public class LeaveRequestService {
             }
         });
     }
+
+    // Dev3 ta-p2 (BR-ATT-050): a leave of the TOIL category draws the TOIL balance
+    private vn.yourhrm.attendance.internal.application.toil.ToilService toil;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setToilService(vn.yourhrm.attendance.internal.application.toil.ToilService toil) {
+        this.toil = toil;
+    }
+
+    private boolean isToil(TypeRow type) {
+        return toil != null && "TOIL".equals(type.data().category());
+    }
+    // end Dev3 ta-p2
 
     private void publish(RequestRow r, TypeRow type, String status) {
         boolean retro = !store.frozenPeriods(r.legalEntityId(), r.startDate(), r.endDate()).isEmpty();

@@ -241,4 +241,18 @@ public final class AttendancePermissions {
 
     /** Shift swap requests of the employees in scope (shift leads, T&amp;A admins). */
     public static final String SHIFT_SWAP_VIEW = "att.shift_swap.view";
+    // Dev3 ta-p2: policies and overtime (BR-ATT-034, 043, 047, 050, 051, 083)
+
+    /** View the T&amp;A policy sets (tolerance, OT detection, TOIL) and their assignments (BR-ATT-083). */
+    public static final String POLICY_VIEW = "att.policy.view";
+
+    /** Create / change policy sets and assign them by date to the tenant, LE, employee group, org unit or employee. */
+    public static final String POLICY_UPDATE = "att.policy.update";
+
+    /** View TOIL balances and their ledger (BR-ATT-050). */
+    public static final String TOIL_VIEW = "att.toil.view";
+
+    /** Adjust TOIL balances with a reason and run the TOIL expiry (BR-ATT-050). */
+    public static final String TOIL_MANAGE = "att.toil.manage";
+    // end Dev3 ta-p2
 }

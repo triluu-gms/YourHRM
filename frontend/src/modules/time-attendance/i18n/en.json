@@ -43,7 +43,9 @@
       "rosters": "Rosters",
       "shiftSwaps": "Shift swap requests",
       "daySwaps": "Day swaps",
-      "myShiftSwaps": "My shift swaps"
+      "myShiftSwaps": "My shift swaps",
+      "policies": "Attendance policy sets",
+      "toil": "Time off in lieu (TOIL)"
     }
   }
 }

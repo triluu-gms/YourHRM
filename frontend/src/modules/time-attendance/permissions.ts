@@ -57,6 +57,11 @@ export const AttendancePermissions = {
   ROSTER_OVERRIDE: 'att.roster.override',
   SHIFT_SWAP_REQUEST: 'att.shift_swap.request',
   SHIFT_SWAP_VIEW: 'att.shift_swap.view',
+  // Dev3 ta-p2: policy sets (BR-ATT-083) and TOIL (BR-ATT-050)
+  POLICY_VIEW: 'att.policy.view',
+  POLICY_UPDATE: 'att.policy.update',
+  TOIL_VIEW: 'att.toil.view',
+  TOIL_MANAGE: 'att.toil.manage',
 } as const;
 
 export type AttendancePermission = (typeof AttendancePermissions)[keyof typeof AttendancePermissions];

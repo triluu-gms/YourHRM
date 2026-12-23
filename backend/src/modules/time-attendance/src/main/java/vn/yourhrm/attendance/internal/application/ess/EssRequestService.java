@@ -100,4 +100,14 @@ public class EssRequestService {
     public RequestView decline(UUID requestId, String reason) {
         return overtime.decline(requestId, reason);
     }
+
+    // Dev3 ta-p2 (BR-ATT-050): my TOIL balance and my compensation choice
+
+    /** My TOIL balance (lots, minutes and days available) on {@code asOf}. */
+    @AttTransactional(readOnly = true)
+    public vn.yourhrm.attendance.internal.application.toil.ToilService.BalanceView myToil(
+            vn.yourhrm.attendance.internal.application.toil.ToilService toil, UUID employmentId, LocalDate asOf) {
+        return toil.balanceOf(ess.employment(employmentId), asOf);
+    }
+    // end Dev3 ta-p2
 }

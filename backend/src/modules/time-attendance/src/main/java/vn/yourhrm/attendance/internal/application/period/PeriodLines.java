@@ -155,7 +155,18 @@ class PeriodLines {
         MealRule meal = ResultCatalogues.mealRule(settings, p.legalEntityId(), p.periodEnd());
         return ResultLines.lines(withPayGroup(days, p.payGroupId()), codes,
                 store.overtime(employmentId, otFrom, otTo), standard(p, employmentId, days, to), meal,
-                store.leaveEncash(employmentId, p.periodStart(), to));
+                withToil(store.leaveEncash(employmentId, p.periodStart(), to),
+                        store.toilPayout(employmentId, p.periodStart(), to)));
+    }
+
+    /** Dev3 ta-p2 (BR-ATT-050): TOIL paid out on expiry / termination is handed over with the dated quantities. */
+    private static <T> List<T> withToil(List<T> dated, List<T> toil) {
+        if (toil.isEmpty()) {
+            return dated;
+        }
+        List<T> out = new ArrayList<>(dated);
+        out.addAll(toil);
+        return out;
     }
 
     private static List<DayFacts> withPayGroup(List<DayFacts> days, UUID payGroupId) {
