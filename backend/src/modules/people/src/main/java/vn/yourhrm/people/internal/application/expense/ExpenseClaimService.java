@@ -391,8 +391,6 @@ public class ExpenseClaimService {
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("claimNo", c.claimNo());
         summary.put("title", c.title());
-        summary.put("totalAmount", c.totalAmount().toPlainString());
-        summary.put("currencyCode", c.currencyCode());
         summary.put("overLimitLines", overLimit);
         if (advance != null) {
             summary.put("advanceNo", advance.advanceNo());

@@ -184,8 +184,6 @@ public class CashAdvanceService {
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("advanceNo", a.advanceNo());
         summary.put("purpose", a.purpose());
-        summary.put("amount", a.amount().toPlainString());
-        summary.put("currencyCode", a.currencyCode());
         summary.put("settleByDate", a.settleByDate().toString());
         ApprovalSubjects.ofEmployment(db, summary, a.employmentId());
         ExpenseSupport.Employee emp = support.employee(a.employmentId(), clock.today());

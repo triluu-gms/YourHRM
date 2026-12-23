@@ -37,16 +37,12 @@ public class ExpenseCatalogues implements ProcessTypeCatalogue {
                         SummarySchemas.aboutEmployee(Map.of(
                                 "advanceNo", Map.of("type", "string"),
                                 "purpose", Map.of("type", "string"),
-                                "amount", Map.of("type", "string"),
-                                "currencyCode", Map.of("type", "string"),
                                 "settleByDate", Map.of("type", "string"))),
                         List.of("amount"), Set.of(WorkflowAction.REQUEST_INFO), false, false, List.of(manager)),
                 new ProcessTypeDefinition(PROCESS_CLAIM, "Đề nghị thanh toán chi phí", "Expense claim",
                         SummarySchemas.aboutEmployee(Map.of(
                                 "claimNo", Map.of("type", "string"),
                                 "title", Map.of("type", "string"),
-                                "totalAmount", Map.of("type", "string"),
-                                "currencyCode", Map.of("type", "string"),
                                 "overLimitLines", Map.of("type", "integer"),
                                 "advanceNo", Map.of("type", "string"))),
                         List.of("amount", "overLimit"), Set.of(WorkflowAction.REQUEST_INFO), false, false,
