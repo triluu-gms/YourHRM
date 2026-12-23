@@ -19,4 +19,9 @@ public class PeopleOrgTestBeans {
     TestReorgPackageSource testReorgPackageSource() {
         return new TestReorgPackageSource();
     }
+
+    @Bean
+    TestApprovalDelegations testApprovalDelegations() {
+        return new TestApprovalDelegations();
+    }
 }
