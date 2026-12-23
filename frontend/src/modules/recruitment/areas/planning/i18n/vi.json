@@ -81,7 +81,7 @@
     "actuals": "Kế hoạch và thực tế",
     "addLine": "Thêm dòng",
     "prefill": "Lấy số thực tế từ hồ sơ",
-    "prefilled": "Đã tạo {{created}} dòng, cập nhật {{updated}} dòng",
+    "prefilled": "Đã tạo {created} dòng, cập nhật {updated} dòng",
     "submit": "Trình duyệt",
     "revise": "Tạo phiên bản mới",
     "reviseReason": "Lý do điều chỉnh",
@@ -161,7 +161,7 @@
     "republish": "Đăng lại",
     "unpublish": "Gỡ tin",
     "import": "Lấy hồ sơ từ trang việc làm",
-    "imported": "Nhận {{received}} hồ sơ, thêm {{imported}}",
+    "imported": "Nhận {received} hồ sơ, thêm {imported}",
     "acknowledgeTitle": "Nội dung có từ khóa cần lưu ý",
     "acknowledge": "Tôi đã xem lại, vẫn đăng",
     "board": "Bảng pipeline ứng viên"
