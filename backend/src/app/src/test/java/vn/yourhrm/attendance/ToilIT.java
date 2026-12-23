@@ -106,6 +106,18 @@ class ToilIT extends PolicyOvertimeP2Support {
         decide(w.manager(), leave, "APPROVE");
         assertThat(ledger(a)).isEqualTo("EARN:360/180/- TAKE:-240/-120/-");
 
+        // cancelling the approved TOIL leave gives its minutes back to the lot (BR-ATT-066 x 050); then take it again
+        postJson(w.admin(), "/leave-requests/" + leave + "/cancel", "{\"reason\":\"Đổi kế hoạch\"}")
+                .andExpect(status().isOk());
+        assertThat(ledger(a)).isEqualTo("EARN:360/180/- TAKE:-240/-120/- ADJUST:240/120/-");
+        mvc.perform(get(BASE + "/employments/" + a.employment() + "/toil").with(as(w.admin())))
+                .andExpect(jsonPath("$.availableMin").value(360));
+        leave = id(postJson(w.admin(), "/employments/" + a.employment() + "/leave-requests", """
+                {"leaveTypeCode":"TOIL","startDate":"%s","endDate":"%s","endPart":"AM","reason":"Nghỉ bù"}"""
+                .formatted(wed, wed)).andExpect(status().isCreated()), "$.id");
+        decide(w.manager(), leave, "APPROVE");
+        assertThat(ledger(a)).endsWith("ADJUST:240/120/- TAKE:-240/-120/-");
+
         // expiry after the end of the following month: the 120 min left are paid as 1 h of OT-WD
         LocalDate after = MON.plusMonths(2).withDayOfMonth(1);
         postJson(w.admin(), "/toil/expiry", "{\"asOf\":\"" + after + "\"}").andExpect(status().isOk())

@@ -93,6 +93,7 @@ public class LeaveCancellationService {
         boolean retro = checkPeriods(r, r.startDate(), oldEnd);
         TypeRow type = store.type(r.leaveTypeId()).orElseThrow();
         BigDecimal refunded = type.data().tracksBalance() ? refund(r, type, Map.of()) : BigDecimal.ZERO;
+        returnToil(r, type, BigDecimal.ZERO, why);
         if (!store.setStatus(r.id(), "APPROVED", "CANCELLED", null, why)) {
             throw ApiException.conflict("not-approved", "The leave is no longer approved");
         }
@@ -150,6 +151,7 @@ public class LeaveCancellationService {
             }
             refunded = refund(r, type, need);
         }
+        returnToil(r, type, newDuration, why);
         if (!cancellations.shorten(r.id(), newEnd, part, newDuration)) {
             throw ApiException.conflict("not-approved", "The leave is no longer approved");
         }
@@ -164,6 +166,20 @@ public class LeaveCancellationService {
         events.publishEvent(new EmploymentDaysChanged(TenantContext.current().tenantId(), r.employmentId(), newEnd,
                 r.endDate(), "LEAVE_SHORTENED"));
         return new Outcome(after, "SHORTEN", refunded, retro);
+    }
+
+    // TA-INTEGRATE (Dev3 x Dev4): a TOIL leave draws att.toil_ledger, not the leave ledger; give the minutes back
+    private vn.yourhrm.attendance.internal.application.toil.ToilService toil;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setToilService(vn.yourhrm.attendance.internal.application.toil.ToilService toil) {
+        this.toil = toil;
+    }
+
+    private void returnToil(RequestRow r, TypeRow type, BigDecimal keepDays, String why) {
+        if (toil != null && "TOIL".equals(type.data().category())) {
+            toil.returnLeave(r.id(), r.employmentId(), r.legalEntityId(), r.startDate(), keepDays, why);
+        }
     }
 
     /** Cancel / shorten history of a request (who, when, why, before and after). */

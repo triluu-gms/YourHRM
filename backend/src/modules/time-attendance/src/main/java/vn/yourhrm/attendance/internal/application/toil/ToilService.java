@@ -195,6 +195,49 @@ public class ToilService {
         }
     }
 
+    /**
+     * Gives back the minutes of a cancelled or shortened TOIL leave (BR-ATT-066 x BR-ATT-050, integration): the request
+     * keeps {@code keepDays} x minutes per day, the rest returns to the lots it was drawn from, newest lot first, as
+     * ADJUST rows tied to the request. Idempotent: what the request holds is its TAKE rows net of earlier returns.
+     * Returns the minutes given back.
+     */
+    public int returnLeave(UUID leaveRequestId, UUID employmentId, UUID legalEntityId, LocalDate startDate,
+            BigDecimal keepDays, String reason) {
+        store.lock(employmentId);
+        java.util.Map<String, int[]> held = new java.util.LinkedHashMap<>();
+        java.util.Map<String, Txn> lotOf = new java.util.HashMap<>();
+        for (Txn t : store.forRequest(leaveRequestId)) {
+            String k = t.lotWorkDate() + "|" + t.category();
+            int[] h = held.computeIfAbsent(k, x -> new int[2]);
+            h[0] -= t.quantityMin();
+            h[1] -= t.otMinutes();
+            lotOf.putIfAbsent(k, t);
+        }
+        int total = held.values().stream().mapToInt(h -> h[0]).sum();
+        int keep = keepDays == null || keepDays.signum() <= 0 ? 0
+                : ToilRules.minutesOfDays(keepDays, minutesPerDay(employmentId, startDate));
+        int back = total - keep;
+        int returned = 0;
+        for (var e : held.entrySet()) {
+            if (back <= 0) {
+                break;
+            }
+            int[] h = e.getValue();
+            int m = Math.min(h[0], back);
+            if (m <= 0) {
+                continue;
+            }
+            int ot = h[0] == 0 ? 0 : Math.round((float) h[1] * m / h[0]);
+            Txn lot = lotOf.get(e.getKey());
+            store.insert(new NewTxn(employmentId, legalEntityId, lot.lotWorkDate(), lot.category(), "ADJUST", m, ot,
+                    clock.today(), null, null, null, leaveRequestId,
+                    reason == null || reason.isBlank() ? "TOIL leave cancelled / shortened" : reason));
+            back -= m;
+            returned += m;
+        }
+        return returned;
+    }
+
     // ================================================================================ expiry / termination
 
     /** Pays out or forfeits the remainder of every lot expired before {@code asOf} (nightly, all employments). */

@@ -111,6 +111,21 @@ public class ToilStore {
                 .list();
     }
 
+    /** The rows of one TOIL leave request: its TAKE rows and the ADJUST rows that gave minutes back. */
+    public List<Txn> forRequest(UUID leaveRequestId) {
+        return db.jdbc().sql("""
+                        select id, employment_id, lot_work_date, ot_category, txn_type, quantity_min, ot_minutes,
+                               txn_date, expires_on, action, leave_request_id, reason
+                          from att.toil_ledger where tenant_id = :t and leave_request_id = :r
+                         order by lot_work_date desc, ot_category, id""")
+                .param("t", tenant()).param("r", leaveRequestId)
+                .query((rs, n) -> new Txn(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                        rs.getObject(3, LocalDate.class), rs.getString(4), rs.getString(5), rs.getInt(6),
+                        rs.getInt(7), rs.getObject(8, LocalDate.class), rs.getObject(9, LocalDate.class),
+                        rs.getString(10), rs.getObject(11, UUID.class), rs.getString(12)))
+                .list();
+    }
+
     /** Whether a TOIL leave request already took its minutes (idempotency). */
     public boolean taken(UUID leaveRequestId) {
         return db.jdbc().sql("""
