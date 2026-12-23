@@ -106,6 +106,24 @@ class AttendancePermissionCatalogue implements PermissionCatalogue {
                         "Import the attendance result"),
                 of(AttendancePermissions.JOB_RUN, UPDATE, "Chạy job đêm của chấm công", "Run the T&A nightly job"),
                 of(AttendancePermissions.REPORT_EXPORT, EXPORT, "Xuất báo cáo chấm công ra Excel",
-                        "Export T&A reports to Excel"));
+                        "Export T&A reports to Excel"),
+                // Dev4 ta-p2
+                of(AttendancePermissions.TRIP_VIEW, VIEW, "Xem đơn công tác và làm việc tại nhà",
+                        "View business trips and WFH requests"),
+                of(AttendancePermissions.TRIP_REQUEST, CREATE, "Đăng ký công tác và làm việc tại nhà",
+                        "Request business trips and WFH"),
+                of(AttendancePermissions.TRIP_MANAGE, UPDATE, "Hủy công tác / làm việc tại nhà đã duyệt",
+                        "Cancel approved business trips and WFH"),
+                of(AttendancePermissions.TEAM_CALENDAR_VIEW, VIEW, "Xem lịch nghỉ của nhóm", "View the team calendar"),
+                of(AttendancePermissions.TEAM_CALENDAR_CONFIG, UPDATE, "Cấu hình định biên tối thiểu theo đơn vị",
+                        "Configure minimum staffing per unit"),
+                of(AttendancePermissions.MSS_VIEW, VIEW, "Xem bảng điều khiển chấm công của quản lý",
+                        "View the manager attendance dashboard"),
+                of(AttendancePermissions.TIMESHEET_CONFIRM, CREATE, "Xác nhận bảng công tháng của tôi",
+                        "Confirm my monthly timesheet"),
+                of(AttendancePermissions.TIMESHEET_SIGNOFF, UPDATE, "Ký duyệt bảng công của đơn vị",
+                        "Sign off unit timesheets"),
+                of(AttendancePermissions.ESCALATION_RUN, UPDATE, "Chạy leo thang yêu cầu chờ duyệt trước chốt kỳ",
+                        "Run escalation of pending requests before close"));
     }
 }

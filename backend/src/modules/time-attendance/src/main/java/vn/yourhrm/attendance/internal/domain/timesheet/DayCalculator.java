@@ -180,6 +180,8 @@ public final class DayCalculator {
         boolean halfLeave = false;
         List<Span> hourLeave = new ArrayList<>();
         List<CodeQty> codes = new ArrayList<>();
+        // Dev4 ta-p2, BR-ATT-070: the share of the day covered by approved trip / WFH (worked, not leave)
+        BigDecimal tripQty = BigDecimal.ZERO;
         for (Leave l : in.leaves()) {
             BigDecimal room = dv.subtract(leaveQty);
             if (DayModel.HOURS.equals(l.part())) {
@@ -204,15 +206,20 @@ public final class DayCalculator {
             if (q.signum() > 0) {
                 codes.add(new CodeQty(l.code().code(), q));
                 leaveQty = leaveQty.add(q);
+                if (WORKED_OVERRIDE_KINDS.contains(l.code().kind())) {
+                    tripQty = tripQty.add(q);
+                }
                 leaveMin = Math.min(workingMin, leaveMin + ("FULL".equals(l.part()) ? workingMin : workingMin / 2));
                 halfLeave = true;
             }
         }
         BigDecimal scheduled = shift.stdHours();
         if (leaveQty.compareTo(dv) >= 0) {
-            return new DayResult(dayType, "ON_LEAVE", codes.getFirst().code(), codes, firstIn, lastOut, scheduled,
-                    BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, 0, BigDecimal.ZERO, BigDecimal.ZERO,
-                    (int) presenceMin, BigDecimal.ZERO, exceptions, false, in.manualOverride(), spans(in, presence));
+            // Dev4 ta-p2, BR-ATT-070: a day covered only by approved trip / WFH codes is worked, not a leave
+            boolean worked = tripQty.compareTo(leaveQty) >= 0;
+            return new DayResult(dayType, worked ? "PRESENT" : "ON_LEAVE", codes.getFirst().code(), codes, firstIn,
+                    lastOut, scheduled, BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, 0, BigDecimal.ZERO, BigDecimal.ZERO,
+                    (int) presenceMin, tripQty, exceptions, false, in.manualOverride(), spans(in, presence));
         }
         boolean partLeave = leaveQty.signum() > 0;
         boolean hourlyOnly = partLeave && !halfLeave;
@@ -319,7 +326,8 @@ public final class DayCalculator {
         boolean blocking = exceptions.stream().anyMatch(DayModel.BLOCKING::contains);
         return new DayResult(dayType, status, codes.isEmpty() ? null : codes.getFirst().code(), codes, firstIn,
                 lastOut, scheduled, hours(worked), hours(paidBreak), protectedCredit, (int) late, (int) early,
-                hours(absent), hours(nightMin), (int) Math.max(0, otCandidate), workValue, exceptions, blocking,
+                hours(absent), hours(nightMin), (int) Math.max(0, otCandidate), workValue.add(tripQty), exceptions,
+                blocking,
                 in.manualOverride(), spans(in, outside));
     }
 

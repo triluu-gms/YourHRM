@@ -43,6 +43,7 @@ import vn.yourhrm.attendance.internal.infra.leave.LeaveStore.StoredSiClaim;
 import vn.yourhrm.attendance.internal.infra.leave.LeaveStore.TypeRow;
 import vn.yourhrm.attendance.internal.infra.punch.PunchStore;
 import vn.yourhrm.attendance.internal.infra.schedule.ShiftPatternStore;
+import vn.yourhrm.attendance.internal.infra.trip.TripStore;
 import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.AuditLog.BusinessAction;
 import vn.yourhrm.people.api.EmployeeDirectory;
@@ -111,13 +112,15 @@ public class LeaveRequestService {
     private final ShiftPatternStore shifts;
     private final LeaveDocuments evidence;
     private final SiSickLeaveTracker siSick;
+    private final TripStore trips;
 
     public LeaveRequestService(LeaveStore store, PunchStore punches, LeaveEntitlements entitlements,
             LeaveBalanceService balances, WorkflowService workflow, AttOutbox outbox, AttCipher cipher,
             AttendanceLegalParameters legal, ObjectProvider<EmployeeDirectory> directory, AuthorizationService authz,
             AuditLog audit, BusinessClock clock, EmploymentLabels labels, ShiftPatternStore shifts,
-            LeaveDocuments evidence, SiSickLeaveTracker siSick) {
+            LeaveDocuments evidence, SiSickLeaveTracker siSick, TripStore trips) {
         this.siSick = siSick;
+        this.trips = trips;
         this.labels = labels;
         this.shifts = shifts;
         this.evidence = evidence;
@@ -404,6 +407,11 @@ public class LeaveRequestService {
         if (!store.frozenPeriods(where.legalEntityId(), in.startDate(), end).isEmpty()) {
             throw ApiException.conflict("period-frozen", "An attendance period of these days is closed or locked; "
                     + "reopen it first");
+        }
+        // BR-ATT-070: a day of an approved / pending business trip or WFH is a worked day, not leave
+        if (trips.tripOverlaps(employmentId, in.startDate(), end, hourly ? "FULL" : startPart,
+                hourly ? "FULL" : endPart, null)) {
+            throw ApiException.conflict("trip-overlap", "A pending or approved business trip / WFH covers these days");
         }
         List<String> warnings = new ArrayList<>();
         // duration

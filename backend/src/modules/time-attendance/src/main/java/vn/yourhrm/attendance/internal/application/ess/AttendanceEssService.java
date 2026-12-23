@@ -32,6 +32,7 @@ import vn.yourhrm.attendance.internal.infra.punch.PunchStore;
 import vn.yourhrm.attendance.internal.infra.punch.PunchStore.EmploymentDates;
 import vn.yourhrm.attendance.internal.infra.punch.PunchStore.PunchRow;
 import vn.yourhrm.attendance.internal.infra.timesheet.TimesheetStore;
+import vn.yourhrm.attendance.internal.infra.trip.TripStore;
 import vn.yourhrm.attendance.internal.infra.timesheet.TimesheetStore.CodeRow;
 import vn.yourhrm.attendance.internal.infra.timesheet.TimesheetStore.CorrectionRow;
 import vn.yourhrm.attendance.internal.infra.timesheet.TimesheetStore.DayRow;
@@ -129,6 +130,9 @@ public class AttendanceEssService {
     private final OvertimeService overtimeService;
     private final AuthorizationService authz;
     private final BusinessClock clock;
+    /** Dev4 ta-p2 (BR-ATT-070): field-injected to keep the constructor of the shared ESS service unchanged. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<TripStore> trips;
 
     public AttendanceEssService(PunchStore punches, TimesheetStore timesheets, LeaveStore leave, OvertimeStore overtime,
             WorkScheduleResolver schedules, LeaveBalanceService balances, OvertimeService overtimeService,
@@ -305,6 +309,12 @@ public class AttendanceEssService {
                     c.workDate(), c.correctionType(), code == null ? c.correctionType()
                             : EssLabels.pick(code.labelVi(), code.labelEn(), l),
                     null, null, c.status(), EssLabels.status(c.status(), l), c.workflowInstanceId(), c.decidedAt()));
+        }
+        // Dev4 ta-p2, BR-ATT-070: business trips and work from home
+        for (TripStore.TripRow t : trips.getObject().ofEmployment(e, from, to)) {
+            out.add(new MyRequest(t.kind(), EssLabels.kind(t.kind(), l), t.id(), t.startDate(), t.endDate(),
+                    t.attendanceCode(), codeLabel(codes, t.attendanceCode(), l), t.durationDays(), "DAY", t.status(),
+                    EssLabels.status(t.status(), l), t.workflowInstanceId(), t.decidedAt()));
         }
         out.sort(Comparator.comparing(MyRequest::fromDate).reversed().thenComparing(MyRequest::kind));
         return out;
