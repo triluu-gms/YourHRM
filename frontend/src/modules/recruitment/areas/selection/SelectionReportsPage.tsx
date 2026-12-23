@@ -35,11 +35,28 @@ export function SelectionReportsPage() {
               <Statistic title={t('reports.sent')} value={o?.sent ?? 0} />
             </Col>
             <Col span={6}>
-              <Statistic title={t('reports.acceptanceRate')} value={percent(o?.acceptanceRate)} />
+              <Statistic
+                title={t('reports.acceptanceRate')}
+                value={percent(o?.acceptanceRate)}
+                suffix={
+                  <span style={{ fontSize: 14 }}>
+                    {t('reports.applicationsAccepted', { accepted: o?.applicationsAccepted ?? 0, decided: o?.applicationsDecided ?? 0 })}
+                  </span>
+                }
+              />
+            </Col>
+            <Col span={6}>
+              <Statistic
+                title={t('reports.renegedRate')}
+                value={percent(o?.renegedRate)}
+                suffix={<span style={{ fontSize: 14 }}>({o?.applicationsReneged ?? 0})</span>}
+              />
             </Col>
             <Col span={6}>
               <Statistic title={t('reports.outOfBand')} value={`${o?.outOfBand ?? 0} (${percent(o?.outOfBandShare)})`} />
             </Col>
+          </Row>
+          <Row gutter={16} style={{ marginTop: 16 }}>
             <Col span={6}>
               <Statistic title={t('reports.netShare')} value={percent(o?.netShare)} />
             </Col>
@@ -48,18 +65,23 @@ export function SelectionReportsPage() {
             {(
               [
                 ['reports.byStatus', o?.byStatus],
+                ['reports.outcomesByApplication', o?.outcomesByApplication],
                 ['reports.declineReasons', o?.declineReasons],
                 ['reports.compa', o?.compaRatio],
               ] as const
             ).map(([title, data]) => (
-              <Col span={8} key={title}>
+              <Col span={6} key={title}>
                 <Table
                   size="small"
                   pagination={false}
                   title={() => t(title)}
                   dataSource={entries(data)}
                   columns={[
-                    { dataIndex: 'key', render: (v: string) => (title === 'reports.byStatus' ? t(`status.${v}`, { defaultValue: v }) : v) },
+                    { dataIndex: 'key', render: (v: string) =>
+                        title === 'reports.byStatus' || title === 'reports.outcomesByApplication'
+                          ? t(`status.${v}`, { defaultValue: v })
+                          : v,
+                    },
                     { dataIndex: 'count', align: 'right' },
                   ]}
                 />

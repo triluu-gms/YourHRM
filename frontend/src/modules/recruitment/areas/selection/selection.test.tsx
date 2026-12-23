@@ -159,7 +159,12 @@ describe('selection area', () => {
       to: '2026-11-30',
       sent: 4,
       byStatus: { ACCEPTED: 2, DECLINED: 1, EXPIRED: 1 },
+      applicationsDecided: 4,
+      applicationsAccepted: 2,
+      applicationsReneged: 1,
       acceptanceRate: 0.5,
+      renegedRate: 0.125,
+      outcomesByApplication: { ACCEPTED: 1, RENEGED: 1, DECLINED: 1, EXPIRED: 1 },
       declineReasons: { SALARY: 1 },
       compaRatio: { '<0.8': 0, '1-1.1': 2 },
       outOfBand: 1,
@@ -189,5 +194,11 @@ describe('selection area', () => {
     expect(screen.getByText('SALARY')).toBeInTheDocument();
     expect(screen.getAllByText('50 %').length).toBeGreaterThan(0);
     expect(screen.getByText('33,3 %')).toBeInTheDocument();
+    // D-rec-dev3-17: the rate is per application, with the reneged rate beside it
+    expect(screen.getByText('Tỷ lệ nhận (theo hồ sơ)')).toBeInTheDocument();
+    expect(screen.getByText('2/4 hồ sơ')).toBeInTheDocument();
+    expect(screen.getByText('Tỷ lệ bội ước')).toBeInTheDocument();
+    expect(screen.getByText('12,5 %')).toBeInTheDocument();
+    expect(screen.getByText('Kết quả theo hồ sơ')).toBeInTheDocument();
   });
 });
