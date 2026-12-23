@@ -109,6 +109,17 @@ class OvertimeController {
         return overtime.results(employmentId, from, to);
     }
 
+    // Dev3 ta-p2 (BR-ATT-043): what overtime detection found per day
+    @GetMapping("/employments/{employmentId}/overtime-detections")
+    @RequiresPermission(AttendancePermissions.OVERTIME_VIEW)
+    public List<vn.yourhrm.attendance.internal.infra.overtime.OvertimeStore.DetectionRow> detections(
+            @PathVariable UUID employmentId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return overtime.detections(employmentId, from, to);
+    }
+    // end Dev3 ta-p2
+
     @GetMapping("/employments/{employmentId}/overtime-caps")
     @RequiresPermission(AttendancePermissions.OVERTIME_VIEW)
     public List<CapView> caps(@PathVariable UUID employmentId,

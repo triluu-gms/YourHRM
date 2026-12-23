@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import vn.yourhrm.attendance.internal.application.overtime.OvertimeDays.DayContext;
 import vn.yourhrm.attendance.internal.application.overtime.OvertimePolicy.Limits;
+import vn.yourhrm.attendance.internal.application.policy.PolicyResolver;
 import vn.yourhrm.attendance.internal.application.timesheet.ActualOvertimeSink;
 import vn.yourhrm.attendance.internal.domain.overtime.OvertimeClassifier;
 import vn.yourhrm.attendance.internal.domain.overtime.OvertimeClassifier.Bucket;
@@ -40,11 +41,13 @@ public class OvertimeResults implements ActualOvertimeSink {
     private final OvertimeStore store;
     private final OvertimeDays days;
     private final OvertimePolicy policy;
+    private final PolicyResolver policies;
 
-    public OvertimeResults(OvertimeStore store, OvertimeDays days, OvertimePolicy policy) {
+    public OvertimeResults(OvertimeStore store, OvertimeDays days, OvertimePolicy policy, PolicyResolver policies) {
         this.store = store;
         this.days = days;
         this.policy = policy;
+        this.policies = policies;
     }
 
     @Override
@@ -96,7 +99,10 @@ public class OvertimeResults implements ActualOvertimeSink {
         List<OvertimeClassifier.Interval> intervals = approved.stream().map(r -> ctx.local(r.plannedStartAt(), r.plannedEndAt()))
                 .toList();
         List<Bucket> approvedBuckets = classify(intervals, ctx, limits);
-        List<ResultRow> rows = OvertimeRules.paid(approvedBuckets, actual, limits.paidAsApproved());
+        // Dev3 ta-p2 (BR-ATT-044 per group via BR-ATT-083): the OT_DETECTION set may override the LE setting
+        boolean paidAsApproved = policies.otDetection(employmentId, workDate)
+                .map(p -> p.rules().paidAsApproved()).orElse(null) instanceof Boolean b ? b : limits.paidAsApproved();
+        List<ResultRow> rows = OvertimeRules.paid(approvedBuckets, actual, paidAsApproved);
         UUID requestId = approved.size() == 1 ? approved.getFirst().id() : null;
         store.replaceResults(employmentId, where.legalEntityId(), where.orgUnitId(), workDate, rows, requestId,
                 limits.packId());

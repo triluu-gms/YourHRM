@@ -91,7 +91,7 @@ public class OvertimeService {
             Instant plannedStartAt, Instant plannedEndAt, int plannedMinutes, String reason, String status,
             boolean employeeConsent, String consentMethod, Instant consentAt, boolean protectedWorker,
             boolean capOverride, String capOverrideReason, UUID workflowInstanceId, Instant decidedAt,
-            List<CategoryMinutes> categories, int version) {
+            List<CategoryMinutes> categories, int version, String source, String compChoice) {
     }
 
     public record Outcome(RequestView request, boolean submitted, List<Finding> findings) {
@@ -339,6 +339,53 @@ public class OvertimeService {
         return Map.of("overtimeStatus", status);
     }
 
+    // Dev3 ta-p2 (BR-ATT-043): automatic approval of detected overtime under an AUTO detection policy
+
+    /**
+     * Approves a DETECTED draft without a person (AUTO detection policy, BR-ATT-043) when every check passes apart
+     * from the consent: not for a protected worker, not above a daily / monthly / annual cap (no override), not in a
+     * closed period. The consent is recorded as {@code AUTO_DETECTED} and the minutes go straight to approved in the
+     * cap ledger (no Core workflow). Returns false, leaving the draft unchanged for confirmation, otherwise.
+     */
+    @AttTransactional
+    public boolean autoApprove(UUID id) {
+        RequestRow r = store.requestForUpdate(id).orElseThrow(() -> ApiException.notFound("Overtime request", id));
+        if (!"DRAFT".equals(r.status()) || !"DETECTED".equals(r.source())) {
+            return false;
+        }
+        Checked c;
+        try {
+            c = check(r, null, true);
+        } catch (ApiException e) {
+            // thrown inside this proxy call so the joined transaction is not marked rollback-only
+            if ("legal-parameter-missing".equals(e.code())) {
+                return false;
+            }
+            throw e;
+        }
+        boolean blocked = c.protectedWorker() || c.findings().stream()
+                .anyMatch(f -> f.blocking() && !"consent-required".equals(f.code())
+                        || "ot-cap-day-exceeded".equals(f.code()));
+        if (blocked) {
+            return false;
+        }
+        store.recordConsent(id, AUTO_DETECTED);
+        store.markPending(id, false, false, null);
+        store.adjustLedger(c.month().id(), r.plannedMinutes(), 0, 0);
+        store.adjustLedger(c.year().id(), r.plannedMinutes(), 0, 0);
+        RequestRow pending = store.requestForUpdate(id).orElseThrow();
+        store.decide(id, "APPROVED", null);
+        approve(pending, c.limits());
+        audit.record(new BusinessAction("AUTO_APPROVE", "att", "overtime_request", id, r.legalEntityId(),
+                Map.of("workDate", r.workDate().toString(), "minutes", String.valueOf(r.plannedMinutes()))));
+        notifyCapThresholds(r, c);
+        return true;
+    }
+
+    /** Consent method of overtime approved by an AUTO detection policy (BR-ATT-043). */
+    public static final String AUTO_DETECTED = "AUTO_DETECTED";
+    // end Dev3 ta-p2
+
     // ================================================================================================= reads
 
     @AttTransactional(readOnly = true)
@@ -360,6 +407,14 @@ public class OvertimeService {
         range(from, to);
         require(AttendancePermissions.OVERTIME_VIEW, employmentId, to);
         return store.results(employmentId, from, to);
+    }
+
+    /** Detected overtime per day (BR-ATT-043, Dev3 ta-p2). */
+    @AttTransactional(readOnly = true)
+    public List<OvertimeStore.DetectionRow> detections(UUID employmentId, LocalDate from, LocalDate to) {
+        range(from, to);
+        require(AttendancePermissions.OVERTIME_VIEW, employmentId, to);
+        return store.detections(employmentId, from, to);
     }
 
     /** {@link #list} without the permission check (ESS: the caller's own employment, BR-ATT-080). */
@@ -649,7 +704,8 @@ public class OvertimeService {
         return new RequestView(r.id(), r.employmentId(), r.legalEntityId(), r.requestGroupId(), r.workDate(),
                 r.plannedStartAt(), r.plannedEndAt(), r.plannedMinutes(), r.reason(), r.status(),
                 r.employeeConsent(), r.consentMethod(), r.consentAt(), r.protectedWorkerFlag(), r.capOverride(),
-                r.capOverrideReason(), r.workflowInstanceId(), r.decidedAt(), categories, r.version());
+                r.capOverrideReason(), r.workflowInstanceId(), r.decidedAt(), categories, r.version(), r.source(),
+                r.compChoice());
     }
 
     private static CategoryMinutes minutes(Bucket b) {
