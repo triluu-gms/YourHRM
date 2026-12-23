@@ -89,7 +89,10 @@
       "familyMembers": "Family",
       "dependants": "PIT dependants",
       "bankAccounts": "Bank accounts",
-      "separation": "Separation"
+      "separation": "Separation",
+      "emergencyContacts": "Emergency contacts",
+      "certificates": "Certificates",
+      "employeeDocuments": "Documents"
     },
     "anonymised": "This person's data was anonymised."
   },

@@ -34,6 +34,15 @@ export const PeoplePermissions = {
   DSR_EXECUTE: 'hr.dsr.execute',
   ESS_VIEW: 'hr.ess.view',
   ESS_REQUEST: 'hr.ess.request',
+  // Dev2 ppl-p2
+  EMPLOYEE_DOCUMENT_VIEW: 'hr.employee_document.view',
+  EMPLOYEE_DOCUMENT_MANAGE: 'hr.employee_document.manage',
+  DOCUMENT_CATEGORY_MANAGE: 'hr.document_category.manage',
+  LEGAL_HOLD_MANAGE: 'hr.legal_hold.manage',
+  RETENTION_EXECUTE: 'hr.retention.execute',
+  LETTER_VIEW: 'hr.letter.view',
+  LETTER_ISSUE: 'hr.letter.issue',
+  ESIGN_SEND: 'hr.esign.send',
 } as const;
 
 export type PeoplePermission = (typeof PeoplePermissions)[keyof typeof PeoplePermissions];

@@ -68,6 +68,19 @@ class PeoplePermissionCatalogue implements PermissionCatalogue {
                 of(PeoplePermissions.DSR_EXECUTE, EXECUTE, "Xử lý yêu cầu chủ thể dữ liệu",
                         "Process data subject requests").asPrivileged(),
                 of(PeoplePermissions.ESS_VIEW, VIEW, "Xem hồ sơ của tôi", "View my HR data"),
-                of(PeoplePermissions.ESS_REQUEST, CREATE, "Gửi yêu cầu nhân sự", "Submit my HR requests"));
+                of(PeoplePermissions.ESS_REQUEST, CREATE, "Gửi yêu cầu nhân sự", "Submit my HR requests"),
+                // Dev2 ppl-p2
+                of(PeoplePermissions.EMPLOYEE_DOCUMENT_VIEW, VIEW, "Xem kho tài liệu nhân viên", "View employee documents"),
+                of(PeoplePermissions.EMPLOYEE_DOCUMENT_MANAGE, UPDATE, "Quản lý kho tài liệu nhân viên",
+                        "Manage employee documents"),
+                of(PeoplePermissions.DOCUMENT_CATEGORY_MANAGE, ADMIN, "Cấu hình danh mục và thời hạn lưu trữ tài liệu",
+                        "Configure document categories and retention"),
+                of(PeoplePermissions.LEGAL_HOLD_MANAGE, ADMIN, "Phong tỏa pháp lý dữ liệu nhân sự",
+                        "Manage legal holds").asPrivileged(),
+                of(PeoplePermissions.RETENTION_EXECUTE, EXECUTE, "Xóa dữ liệu hết thời hạn lưu trữ",
+                        "Run retention purge").asPrivileged(),
+                of(PeoplePermissions.LETTER_VIEW, VIEW, "Xem yêu cầu văn bản nhân sự", "View HR letter requests"),
+                of(PeoplePermissions.LETTER_ISSUE, UPDATE, "Cấp văn bản nhân sự", "Issue HR letters"),
+                of(PeoplePermissions.ESIGN_SEND, EXECUTE, "Gửi ký điện tử hợp đồng, quyết định", "Send for e-signature"));
     }
 }

@@ -202,6 +202,10 @@ public class EmployeeDirectoryService {
         all.put("dependants", new String[] {PeoplePermissions.DEPENDANT_VIEW, p + "/dependants"});
         all.put("bankAccounts", new String[] {PeoplePermissions.BANK_ACCOUNT_VIEW, p + "/bank-accounts"});
         all.put("separation", new String[] {PeoplePermissions.SEPARATION_VIEW, e + "/separations"});
+        // Dev2 ppl-p2: emergency contacts (BR-PPL-018), certificates (BR-PPL-019), document repository (BR-PPL-133)
+        all.put("emergencyContacts", new String[] {PeoplePermissions.EMPLOYEE_VIEW, p + "/emergency-contacts"});
+        all.put("certificates", new String[] {PeoplePermissions.EMPLOYEE_VIEW, p + "/certificates"});
+        all.put("employeeDocuments", new String[] {PeoplePermissions.EMPLOYEE_DOCUMENT_VIEW, p + "/documents"});
         Map<String, String> out = new LinkedHashMap<>();
         all.forEach((tab, x) -> {
             if (access.can(x[0], employmentId, asOf)) {

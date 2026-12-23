@@ -25,7 +25,18 @@
       "myFamily": "Gia đình & người phụ thuộc",
       "myBankAccounts": "Tài khoản ngân hàng",
       "myDocuments": "Tài liệu của tôi",
-      "myResignation": "Xin nghỉ việc"
+      "myResignation": "Xin nghỉ việc",
+      "changeRequests": "Yêu cầu thay đổi thông tin",
+      "certificatesExpiring": "Chứng chỉ sắp hết hạn",
+      "emergencyContactsMissing": "Thiếu người liên hệ khẩn cấp",
+      "documentsGroup": "Tài liệu nhân sự",
+      "letters": "Thư xác nhận",
+      "documentCategories": "Danh mục tài liệu",
+      "documentTemplates": "Mẫu văn bản nhân sự",
+      "retention": "Lưu trữ và xóa dữ liệu",
+      "myChangeRequests": "Yêu cầu thay đổi của tôi",
+      "myLetters": "Thư xác nhận của tôi",
+      "myEmployeeDocuments": "Tài liệu hồ sơ của tôi"
     }
   }
 }

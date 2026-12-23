@@ -67,7 +67,8 @@ class TerminationIT extends SeparationTestBase {
                 new vn.yourhrm.shared.common.tenancy.TenantContext(w.tenant(), null, "test-job", null, null),
                 () -> dailyJob.runDaily(LocalDate.of(2026, 2, 3)));
         assertThat(steps).extracting(PeopleDailyJob.Step::name).containsExactly("employments", "assignments",
-                "contracts", "separations", "identityDocuments", "workPermits", "statutoryReports");
+                "contracts", "separations", "identityDocuments", "workPermits", "statutoryReports",
+                "profileDocuments"); // Dev2 ppl-p2: certificates expiry, e-sign refresh, retention
         assertThat(steps).noneMatch(PeopleDailyJob.Step::failed);
     }
 
