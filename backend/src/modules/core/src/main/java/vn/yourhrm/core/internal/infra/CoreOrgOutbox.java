@@ -13,6 +13,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import vn.yourhrm.core.api.OrgRestructured;
 import vn.yourhrm.core.api.PositionChanged;
 import vn.yourhrm.core.api.ReorgPackageStatusChanged;
+import vn.yourhrm.core.api.ReorgRetroActivated;
 import vn.yourhrm.shared.common.id.Ids;
 import vn.yourhrm.shared.common.tenancy.RequestOrigin;
 
@@ -56,6 +57,22 @@ class CoreOrgOutbox {
         p.put("payrollLockedThrough", e.payrollLockedThrough() == null ? null : e.payrollLockedThrough().toString());
         UUID le = e.legalEntityIds().size() == 1 ? e.legalEntityIds().iterator().next() : null;
         write(e.tenantId(), le, "core.reorg_package", e.packageId(), OrgRestructured.TYPE, e, p);
+    }
+
+    /** CORE-P2-04: the attendance / payroll periods a retro package changed, for Payroll and T&amp;A. */
+    @EventListener
+    void on(ReorgRetroActivated e) {
+        Map<String, Object> p = new LinkedHashMap<>();
+        p.put("tenantId", e.tenantId());
+        p.put("packageId", e.packageId());
+        p.put("packageCode", e.packageCode());
+        p.put("effectiveFrom", e.affectedFrom().toString());
+        p.put("affectedFrom", e.affectedFrom().toString());
+        p.put("affectedThrough", e.affectedThrough().toString());
+        p.put("legalEntityIds", e.legalEntityIds());
+        p.put("affectedOrgUnitIds", e.affectedOrgUnitIds());
+        UUID le = e.legalEntityIds().size() == 1 ? e.legalEntityIds().iterator().next() : null;
+        write(e.tenantId(), le, "core.reorg_package", e.packageId(), ReorgRetroActivated.TYPE, e, p);
     }
 
     @EventListener
@@ -109,6 +126,7 @@ class CoreOrgOutbox {
     }
 
     static List<String> types() {
-        return List.of(OrgRestructured.TYPE, ReorgPackageStatusChanged.TYPE, PositionChanged.TYPE);
+        return List.of(OrgRestructured.TYPE, ReorgRetroActivated.TYPE, ReorgPackageStatusChanged.TYPE,
+                PositionChanged.TYPE);
     }
 }

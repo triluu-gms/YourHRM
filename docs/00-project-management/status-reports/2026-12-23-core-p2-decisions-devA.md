@@ -1,0 +1,31 @@
+# Core Phase 2: vòng sửa theo quyết định CORE-P2-03..28, Dev A
+
+Ngày: 2026-12-23. Nhánh: `dev1/core-p2-decisions` (tách từ `core/p2` tại `bb2a813`). Không push, không merge.
+Phạm vi Dev A: Q1 (CORE-P2-03), Q2 (CORE-P2-04), Q6 (CORE-P2-08), Q8 (CORE-P2-10), Q14 (CORE-P2-16).
+
+## Đã làm
+
+### Q1 / CORE-P2-03: chế độ thay đổi tổ chức cho tenant mới
+- `CompanyGroupService.provision()`: khi lần khởi tạo này tạo hồ sơ công ty (tenant mới), ghi `core.org_change_mode` = `PACKAGE_EXCEPT_RENAME` ở mức TENANT. Tenant đã có hồ sơ (tenant hiện có, hoặc sự kiện gửi lại) không bị đụng tới; mặc định của định nghĩa vẫn là DIRECT. Bỏ qua nếu định nghĩa setting chưa được đăng ký hoặc tenant đã có giá trị.
+- Test: `TenantLifecycleIT.provisioningCreatesAWorkingTenantAndTheOwnerActivatesIt` kiểm tra giá trị sau khi khởi tạo.
+
+### Q2 / CORE-P2-04: tái cơ cấu hồi tố và kỳ lương đã khóa
+- Giữ nguyên (a): gói hồi tố cần `core.reorg.backdate` + lý do.
+- (b) Dùng API Payroll đã có: `core.api.LegalEntityPayrollLocks` (C-16 / IF-PAY-P-20) do `LegalEntityPayLockService` của Payroll cài đặt. Không cần `CORE-INTEGRATE`.
+- Component mới `ReorgPayrollLocks`: pháp nhân bị ảnh hưởng = pháp nhân của gói + pháp nhân của các đơn vị trong thay đổi. Gói có ngày hiệu lực ≤ ngày khóa muộn nhất bị chặn:
+  - phân tích tác động: issue `reorg-period-locked` mức BLOCKING (trước đây là WARNING `payroll-locked`);
+  - trình duyệt: 409 `reorg-period-locked` (kèm `lockedThrough`, `effectiveDate`);
+  - kích hoạt: kiểm tra lại (Payroll có thể khóa kỳ sau khi trình), lỗi ghi vào `error_message`, gói giữ trạng thái SCHEDULED.
+- Khi kích hoạt gói hồi tố: sự kiện mới `core.ReorgRetroActivated` (`core.api.ReorgRetroActivated`, ghi outbox) với `legalEntityIds`, `affectedOrgUnitIds`, `affectedFrom` (= ngày hiệu lực), `affectedThrough` (= hôm qua). Thông báo `core.ReorgRetroActivated` gửi thêm cho người có `pay.run.update` và `att.period.close` trên từng pháp nhân bị ảnh hưởng (ngoài người tạo gói và HR admin), nội dung có khoảng kỳ cần tính lại.
+- Test: `ReorgPackageIT.aRetroPackageCrossingALockedPayrollPeriodIsRefusedAndTheAffectedPeriodsArePublished` (kỳ lương APPROVED thật qua `RunFixtures`, nay public).
+
+## Test đã chạy và kết quả
+- `ReorgPackageIT` 7/7, `TenantLifecycleIT` 11/11.
+
+## Cần PM/BA chốt
+- (chưa có)
+
+## Việc tiếp theo
+- Q6 / CORE-P2-08: đề xuất định biên từ `rec.StaffingPlanApproved`.
+- Q8 / CORE-P2-10: thông báo khi task trả về người ủy quyền.
+- Q14 / CORE-P2-16: SoD SAME_ACTOR trong engine workflow.

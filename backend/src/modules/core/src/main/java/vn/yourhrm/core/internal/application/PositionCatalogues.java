@@ -95,12 +95,14 @@ public class PositionCatalogues implements SettingCatalogue, ProcessTypeCatalogu
                 "Xem gói: {{deepLink}}",
                 "Reorganisation {{code}} activated", "Reorganisation package {{code}} ({{name}}) is effective from {{effectiveDate}}.",
                 "View the package: {{deepLink}}");
-        add(out, REORG_RETRO_ACTIVATED, pkg,
+        List<Placeholder> retroPkg = new ArrayList<>(pkg);
+        retroPkg.add(new Placeholder("affectedThrough", Kind.DATE));
+        add(out, REORG_RETRO_ACTIVATED, retroPkg,
                 "Tái cơ cấu hồi tố {{code}} từ {{effectiveDate}}",
-                "Gói tái cơ cấu {{code}} ({{name}}) có hiệu lực hồi tố từ {{effectiveDate}}: kiểm tra lại chấm công và bảng lương các kỳ từ ngày này.",
+                "Gói tái cơ cấu {{code}} ({{name}}) có hiệu lực hồi tố từ {{effectiveDate}}: chấm công và bảng lương các kỳ từ {{effectiveDate}} đến {{affectedThrough}} cần tính lại.",
                 "Xem gói: {{deepLink}}",
                 "Retroactive reorganisation {{code}} from {{effectiveDate}}",
-                "Reorganisation package {{code}} ({{name}}) applies retroactively from {{effectiveDate}}: review attendance and payroll periods from that date.",
+                "Reorganisation package {{code}} ({{name}}) applies retroactively from {{effectiveDate}}: attendance and payroll periods from {{effectiveDate}} through {{affectedThrough}} need reprocessing.",
                 "View the package: {{deepLink}}");
         List<Placeholder> decided = List.of(new Placeholder("code", Kind.TEXT), new Placeholder("name", Kind.TEXT),
                 new Placeholder("outcome", Kind.TEXT));

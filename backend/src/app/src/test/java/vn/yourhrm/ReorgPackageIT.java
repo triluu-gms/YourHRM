@@ -28,6 +28,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.json.JsonMapper;
 import vn.yourhrm.core.api.OrgUnitMembers.Member;
 import vn.yourhrm.core.api.PositionHolders.Holder;
+import vn.yourhrm.payroll.RunFixtures;
 import vn.yourhrm.shared.common.bus.BusConsumer;
 import vn.yourhrm.shared.common.bus.BusEvent;
 import vn.yourhrm.shared.common.id.Ids;
@@ -351,6 +352,53 @@ class ReorgPackageIT extends IntegrationTest {
         assertThat(ADMIN.queryForObject("""
                 select name_vi from core.org_unit_version where org_unit_id = ? and valid_from = ?""",
                 String.class, w.b().id(), Date.valueOf(TODAY.minusDays(10)))).isEqualTo("Phòng B mới");
+    }
+
+    /** CORE-P2-04 (D-core-02): a package crossing a locked payroll period is refused; retro periods are published. */
+    @Test
+    void aRetroPackageCrossingALockedPayrollPeriodIsRefusedAndTheAffectedPeriodsArePublished() throws Exception {
+        World w = world("reorg-lock");
+        UUID group = Ids.newId();
+        ADMIN.update("""
+                insert into pay.pay_group (tenant_id, id, code, name, legal_entity_id, pay_day, std_day_value)
+                values (?, ?, 'VP', 'Văn phòng', ?, 5, 26)""", w.tenant(), group, w.le());
+        LocalDate lockedEnd = TODAY.minusDays(6);
+        UUID period = RunFixtures.period(ADMIN, w.tenant(), group, lockedEnd.withDayOfMonth(1), lockedEnd);
+        RunFixtures.run(ADMIN, w.tenant(), group, period, w.le(), "APPROVED");
+        TestUser payroll = FIX.user(w.tenant(), "payroll-" + w.tenant().toString().substring(24) + "@test.local");
+        FIX.assign(payroll, FIX.role(w.tenant(), "PAYROLL_OFFICER", false, "pay.run.view", "pay.run.update"),
+                "LEGAL_ENTITY", List.of(w.le()), false, START, null);
+
+        UUID locked = pkg(w.owner(), w, "RO-LOCKED", lockedEnd.minusDays(2));
+        change(w.owner(), locked, "{\"changeType\":\"RENAME\",\"orgUnitId\":\"" + w.b().id()
+                + "\",\"attributes\":{\"nameVi\":\"Phòng B khóa\"}}").andExpect(status().isOk());
+        mvc.perform(post("/api/v1/core/reorg-packages/" + locked + "/impact").with(as(w.owner())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.issues[?(@.code == 'reorg-period-locked')].severity").value(hasItem("BLOCKING")));
+        submit(w.owner(), locked, "Quyết định ký trễ").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("reorg-period-locked"))
+                .andExpect(jsonPath("$.lockedThrough").value(lockedEnd.toString()));
+        assertThat(pkgStatus(locked)).isEqualTo("DRAFT");
+
+        // after the locked period: accepted (backdate right + reason), activated, and the periods are published
+        LocalDate eff = lockedEnd.plusDays(1);
+        UUID retro = pkg(w.owner(), w, "RO-OPEN", eff);
+        change(w.owner(), retro, "{\"changeType\":\"RENAME\",\"orgUnitId\":\"" + w.b().id()
+                + "\",\"attributes\":{\"nameVi\":\"Phòng B mới\"}}").andExpect(status().isOk());
+        submit(w.owner(), retro, "Quyết định ký trễ").andExpect(status().isOk());
+        assertThat(pkgStatus(retro)).isEqualTo("ACTIVE");
+        Map<String, Object> event = ADMIN.queryForMap("""
+                select payload->>'affectedFrom' as from_day, payload->>'affectedThrough' as through_day,
+                       payload->'legalEntityIds'->>0 as le
+                  from core.outbox_event where tenant_id = ? and event_type = 'core.ReorgRetroActivated'
+                   and aggregate_id = ?""", w.tenant(), retro);
+        assertThat(event.get("from_day")).isEqualTo(eff.toString());
+        assertThat(event.get("through_day")).isEqualTo(TODAY.minusDays(1).toString());
+        assertThat(event.get("le")).isEqualTo(w.le().toString());
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from core.notification where tenant_id = ? and recipient_user_id = ?
+                   and event_code = 'core.ReorgRetroActivated' and source_ref_id = ?""", Integer.class,
+                w.tenant(), payroll.userId(), retro)).isOne();
     }
 
     @Test
