@@ -62,4 +62,11 @@ export const PayrollPermissions = {
   PAYSLIP_PRINT: 'pay.payslip.print',
   SETTLEMENT_VIEW: 'pay.settlement.view',
   SETTLEMENT_UPDATE: 'pay.settlement.update',
+  // Dev2 pay-p2
+  RUN_REVERSE: 'pay.run.reverse',
+  CLOSE_RULE_VIEW: 'pay.close_rule.view',
+  CLOSE_RULE_UPDATE: 'pay.close_rule.update',
+  BONUS_RULE_VIEW: 'pay.bonus_rule.view',
+  BONUS_RULE_UPDATE: 'pay.bonus_rule.update',
+  // end Dev2 pay-p2
 } as const;

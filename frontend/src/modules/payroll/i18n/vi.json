@@ -49,7 +49,9 @@
       "goLiveGroup": "Go-live",
       "openingBalances": "Số dư đầu kỳ",
       "goldenPack": "Xác minh golden pack",
-      "retention": "Lưu trữ"
+      "retention": "Lưu trữ",
+      "bonusRules": "Quy tắc tháng 13 / Tết",
+      "closeRules": "Quy tắc đóng kỳ"
     }
   }
 }

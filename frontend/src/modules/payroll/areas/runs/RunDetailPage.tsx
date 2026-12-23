@@ -16,6 +16,8 @@ import { RunStatusTag, RunTypeLabel, TotalsCards } from './components';
 import { AttendanceTab, AuditTab, ChangesTab, EmployeesTab, ExceptionsTab, ReproduceButton, UnlocksTab } from './RunTabs';
 import { RunExports } from './RunExports';
 import { RUNS_NS } from './i18n';
+import { RunControlTab } from '../run-control/RunControlTab'; // Dev2 pay-p2
+import { RUN_CONTROL_NS } from '../run-control/i18n';
 
 type Dialog = 'cancel' | 'unlock' | 'release' | 'paid' | 'population' | null;
 
@@ -26,6 +28,7 @@ export function RunDetailPage({ runId }: { runId: UUID }) {
   const { t } = useTranslation();
   const { t: tr } = useTranslation(RUNS_NS);
   const { t: tp } = useTranslation(PAY_NS);
+  const { t: tc } = useTranslation(RUN_CONTROL_NS);
   const fb = useFeedback();
   const navigate = useNavigate();
   const query = useRun(runId);
@@ -179,6 +182,7 @@ export function RunDetailPage({ runId }: { runId: UUID }) {
           { key: 'attendance', label: tr('tab.attendance'), children: <AttendanceTab run={run} /> },
           { key: 'unlocks', label: tr('tab.unlocks'), children: <UnlocksTab run={run} /> },
           { key: 'audit', label: tr('tab.audit'), children: <AuditTab run={run} /> },
+          { key: 'control', label: tc('tab'), children: <RunControlTab run={run} /> }, // Dev2 pay-p2
         ]}
       />
       {dialog === 'cancel' ? (
