@@ -21,6 +21,7 @@ import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.domain.calc.CalcError;
 import vn.yourhrm.payroll.internal.domain.calc.CalcInput.LegalSource;
 import vn.yourhrm.payroll.internal.domain.pit.AnnualPit;
+import vn.yourhrm.payroll.internal.application.pitretro.PitRetroService;
 import vn.yourhrm.payroll.internal.application.priorincome.PriorIncomeService;
 import vn.yourhrm.payroll.internal.application.run.PayAccess;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
@@ -98,12 +99,15 @@ public class PitFinalisationService {
     private final PayAccess access;
     /** BR-PAY-063 (Dev3 pay-p2): income of a previous employer of the group in the year. */
     private final PriorIncomeService priorIncome;
+    /** BR-PAY-064 (Dev3 pay-p2): retro pay taxed in its origin month. */
+    private final PitRetroService pitRetro;
 
     PitFinalisationService(PitFinalisationStore store, FinalisationAuthStore auths, PitStore pit,
             ProjectionStore projections, AuthorizationService authz, ObjectProvider<LegalParameters> legal,
             ObjectProvider<LegalEntityProfiles> profiles, JsonMapper json, PitQttAnnexes annexes,
-            PayAccess access, PriorIncomeService priorIncome) {
+            PayAccess access, PriorIncomeService priorIncome, PitRetroService pitRetro) {
         this.priorIncome = priorIncome;
+        this.pitRetro = pitRetro;
         this.access = access;
         this.annexes = annexes;
         this.store = store;
@@ -269,6 +273,16 @@ public class PitFinalisationService {
             if (groupTransfer || w.legalEntityId().equals(a.legalEntityId())) {
                 add(months, w.taxMonth() + "|RUN", w.taxable(), w.siDeduction(), w.otherDeduction(), w.pit());
             }
+        }
+        // Dev3 pay-p2 (BR-PAY-064): retro pay taxed in its origin month is counted there (the paying run's PIT
+        // base left it out and its PIT_RETRO deduction withheld / refunded the origin-month difference)
+        for (var x : pitRetro.forFinalisation(a.employmentId(), year)) {
+            if (covered.contains(x.legalEntityId())
+                    || !groupTransfer && !x.legalEntityId().equals(a.legalEntityId())) {
+                continue;
+            }
+            add(months, x.originMonth() + "|RETRO_PIT", x.taxableDelta(), BigDecimal.ZERO, BigDecimal.ZERO,
+                    x.taxDelta());
         }
         for (Opening o : pit.openingOfPersonYear(a.personId(), year)) {
             if (covered.contains(o.legalEntityId())
