@@ -261,7 +261,7 @@ class CareerSiteIT extends IntegrationTest {
                 String.class, w.tenant())).contains(employeeNo);
         // the applicant is not told about themself; applying again to the same job does not notify again
         assertThat(managerNotices(w, anUser)).isZero();
-        applyInternal(anUser, internal, an.employmentId());
+        applyInternal(anUser, internal, an.employmentId()).andExpect(status().isConflict());
         assertThat(managerNotices(w, w.manager())).isEqualTo(1);
 
         // the tenant switches the policy off: no notice for the next applicant
@@ -270,5 +270,45 @@ class CareerSiteIT extends IntegrationTest {
                 values (?, 'rec.internal_applicant_notify_manager', 'false')""", w.tenant());
         applyInternal(binhUser, internal, binh.employmentId()).andExpect(status().isCreated());
         assertThat(managerNotices(w, w.manager())).isEqualTo(1);
+    }
+
+    @Test
+    void anEmployeeIsOneCandidateAndAppliesOncePerOpening() throws Exception {
+        // D-rec-r2-dev1-02: no e-mail on an internal application; the employment identifies the applicant
+        PlanningWorld w = PlanningWorld.create(ADMIN, FIX, "rec-board-dup");
+        UUID req = approvedRequisition(w, 3);
+        UUID first = postedOpening(w, req, ",\"titleVi\":\"Trưởng nhóm kế toán\",\"visibility\":\"INTERNAL\"",
+                "INTERNAL_BOARD");
+        UUID second = postedOpening(w, req, ",\"titleVi\":\"Kiểm soát nội bộ\",\"visibility\":\"INTERNAL\"",
+                "INTERNAL_BOARD");
+        PeopleFixtures people = new PeopleFixtures(ADMIN, FIX);
+        UUID person = people.person(w.tenant(), "Trần", "Bình", LocalDate.parse("1992-05-01"));
+        UUID employment = people.employment(w.tenant(), person, w.le(), "E-200", LocalDate.parse("2024-01-01"),
+                "ACTIVE");
+        TestUser employee = w.userWith(FIX, "SELF", List.of(), RecruitmentPermissions.INTERNAL_BOARD_SELF);
+        ADMIN.update("update core.user_account set employment_id = ?, person_id = ? where id = ?", employment, person,
+                employee.userId());
+
+        UUID application = UUID.fromString(JsonPath.read(applyInternal(employee, first, employment)
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.duplicate").value(false))
+                .andReturn().getResponse().getContentAsString(), "$.applicationId"));
+        UUID candidate = ADMIN.queryForObject("select candidate_id from rec.application where id = ?", UUID.class,
+                application);
+        // the same opening again: 409 like the intake's own duplicate, nothing new written
+        applyInternal(employee, first, employment).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("already-applied"))
+                .andExpect(jsonPath("$.applicationId").value(application.toString()))
+                .andExpect(jsonPath("$.candidateId").value(candidate.toString()));
+        // another opening: a second application of the same candidate
+        UUID other = UUID.fromString(JsonPath.read(applyInternal(employee, second, employment)
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.duplicate").value(false))
+                .andReturn().getResponse().getContentAsString(), "$.applicationId"));
+        assertThat(ADMIN.queryForObject("select candidate_id from rec.application where id = ?", UUID.class, other))
+                .isEqualTo(candidate);
+        assertThat(ADMIN.queryForObject("select count(*) from rec.candidate where tenant_id = ?", Integer.class,
+                w.tenant())).isEqualTo(1);
+        assertThat(ADMIN.queryForList("""
+                select job_opening_id from rec.application where tenant_id = ? and internal_employment_id = ?""",
+                UUID.class, w.tenant(), employment)).containsExactlyInAnyOrder(first, second);
     }
 }

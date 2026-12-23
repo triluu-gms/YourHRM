@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
@@ -190,7 +191,9 @@ public class CareerSiteService {
 
     /**
      * Internal application from ESS (BR-REC-015): the applicant is identified by their own employment (the
-     * {@code rec.internal_board.self} grant has scope SELF, so only the caller's employments are covered).
+     * {@code rec.internal_board.self} grant has scope SELF, so only the caller's employments are covered). Applying
+     * again to the same opening is 409 {@code already-applied} (D-rec-r2-dev1-02); another opening re-uses the
+     * employee's candidate profile.
      */
     @RecTransactional
     public ApplyResult applyInternal(UUID openingId, InternalApplyForm form, Cv cv) {
@@ -209,10 +212,13 @@ public class CareerSiteService {
                 null, answers(form.screeningAnswers()), knockout(o, form.screeningAnswers()), "EMPLOYMENT",
                 form.employmentId(), cv == null ? null : cv.fileName(), media, media == null ? null : cv.content(),
                 null, Instant.now()));
-        if (!r.duplicate()) {
-            notifyManager(o, me, r.applicationId());
+        if (r.duplicate()) {
+            // D-rec-r2-dev1-02: the intake found the employee's application to this opening before writing anything
+            throw new ApiException(HttpStatus.CONFLICT, "already-applied", "You already applied to this job",
+                    Map.of("applicationId", r.applicationId().toString(), "candidateId", r.candidateId().toString()));
         }
-        return new ApplyResult(r.applicationId(), r.duplicate());
+        notifyManager(o, me, r.applicationId());
+        return new ApplyResult(r.applicationId(), false);
     }
 
     /**
