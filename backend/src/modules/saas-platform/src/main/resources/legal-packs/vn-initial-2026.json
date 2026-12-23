@@ -702,6 +702,28 @@
    "descriptionEn": "[verify-legal] Legal parameter separation.notice.shortfall_consequences"
   },
   {
+   "key": "report.foreign_worker.form",
+   "domainCode": "REPORT",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý report.foreign_worker.form",
+   "descriptionEn": "[verify-legal] Legal parameter report.foreign_worker.form"
+  },
+  {
+   "key": "report.foreign_worker.periods",
+   "domainCode": "REPORT",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Tham số pháp lý report.foreign_worker.periods",
+   "descriptionEn": "[verify-legal] Legal parameter report.foreign_worker.periods"
+  },
+  {
    "key": "report.labour_change_6m.form",
    "domainCode": "REPORT",
    "valueType": "TABLE",
@@ -1603,6 +1625,35 @@
     "EMPLOYER": [
      "PAY_WAGES_FOR_SHORTFALL_DAYS"
     ]
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "report.foreign_worker.form",
+   "validFrom": "2026-01-01",
+   "value": {
+    "form_code": "01/PLI-NN",
+    "title_vi": "Báo cáo tình hình sử dụng người lao động nước ngoài"
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "report.foreign_worker.periods",
+   "validFrom": "2026-01-01",
+   "value": {
+    "H1": {
+     "start_month": 1,
+     "end_month": 6,
+     "due_month": 7,
+     "due_day": 5
+    },
+    "H2": {
+     "start_month": 7,
+     "end_month": 12,
+     "due_month": 1,
+     "due_day": 5,
+     "due_year_offset": 1
+    }
    },
    "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
   },
