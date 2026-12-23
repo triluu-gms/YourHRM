@@ -25,7 +25,16 @@
       "myFamily": "My family & dependants",
       "myBankAccounts": "My bank accounts",
       "myDocuments": "My documents",
-      "myResignation": "Resignation"
+      "myResignation": "Resignation",
+      "talentGroup": "Performance & development",
+      "appraisalCycles": "Appraisal cycles",
+      "trainingSessions": "Training classes",
+      "trainingCompliance": "Mandatory training",
+      "expenseClaims": "Expenses & advances",
+      "expenseExports": "Expense finance export",
+      "myAppraisals": "My appraisals",
+      "myTraining": "My training",
+      "myExpenses": "My expenses & advances"
     }
   }
 }

@@ -9,6 +9,10 @@ import { complianceRoutes } from './areas/compliance/routes';
 import { separationRoutes } from './areas/separation/routes';
 import { reportsRoutes } from './areas/reports/routes';
 import { essRoutes } from './areas/ess/routes';
+// Dev4 ppl-p2
+import { appraisalRoutes } from './areas/appraisal/routes';
+import { trainingRoutes } from './areas/training/routes';
+import { expenseRoutes } from './areas/expense/routes';
 import './common/i18n';
 
 /** What the People module plugs into the app: menu + routes under the admin shell. */
@@ -26,4 +30,8 @@ export const peopleRoutes = [
   ...separationRoutes,
   ...reportsRoutes,
   ...essRoutes,
+  // Dev4 ppl-p2
+  ...appraisalRoutes,
+  ...trainingRoutes,
+  ...expenseRoutes,
 ];

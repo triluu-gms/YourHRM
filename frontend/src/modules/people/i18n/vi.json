@@ -25,7 +25,16 @@
       "myFamily": "Gia đình & người phụ thuộc",
       "myBankAccounts": "Tài khoản ngân hàng",
       "myDocuments": "Tài liệu của tôi",
-      "myResignation": "Xin nghỉ việc"
+      "myResignation": "Xin nghỉ việc",
+      "talentGroup": "Hiệu suất & phát triển",
+      "appraisalCycles": "Kỳ đánh giá",
+      "trainingSessions": "Lớp đào tạo",
+      "trainingCompliance": "Đào tạo bắt buộc",
+      "expenseClaims": "Chi phí & tạm ứng",
+      "expenseExports": "Xuất chi phí cho kế toán",
+      "myAppraisals": "Đánh giá của tôi",
+      "myTraining": "Đào tạo của tôi",
+      "myExpenses": "Chi phí & tạm ứng của tôi"
     }
   }
 }
