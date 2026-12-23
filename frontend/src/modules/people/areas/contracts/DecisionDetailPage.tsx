@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
 import { ConfirmButton, DescriptionList, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
+// Dev2 ppl-p2: digital signature of decisions (BR-PPL-134)
+import { SendForSignatureButton } from '../documents/ESignature';
 import { formatDate } from '@/shared/format';
 import { LegalEntityName } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
@@ -81,6 +83,7 @@ export function DecisionDetailPage({ decisionId }: { decisionId: UUID }) {
                   {t('decisions.sign')}
                 </Button>
               ) : null}
+              {signable && d.documentId ? <SendForSignatureButton subjectType="DECISION" subjectId={d.id} /> : null}
               {cancellable ? (
                 <ConfirmButton danger title={t('decisions.confirmCancel')} loading={cancel.isPending} onConfirm={onCancel}>
                   {t('decisions.cancel')}
