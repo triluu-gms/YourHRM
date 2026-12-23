@@ -100,7 +100,11 @@
     "pendingApproval": "Pending",
     "acceptedNotStarted": "Accepted, not started",
     "variance": "Variance",
-    "noActuals": "No actuals (missing permission to view employees)"
+    "noActuals": "No actuals (missing permission to view employees)",
+    "onCostZero": "Employer on-cost not configured",
+    "onCostZeroSetting": "The employer on-cost rate (rec.plan_on_cost_rate) of the legal entity is 0: the budget leaves out the employer's SI/HI/UI share. Set the rate in Settings or enter it on each line.",
+    "onCostZeroLines": "{n} plan lines have an employer on-cost rate of 0.",
+    "onCostRate": "Employer on-cost rate"
   },
   "requisition": {
     "title": "Job requisitions",

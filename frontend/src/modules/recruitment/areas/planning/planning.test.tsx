@@ -193,6 +193,40 @@ describe('PlanDetailPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(submitted).toBe(true));
   });
+
+  it('warns while the employer on-cost rate is 0 (D-rec-dev1-04)', async () => {
+    const warned: StaffingPlan = {
+      ...plan,
+      lines: plan.lines.map((l) => ({ ...l, onCostRate: 0, remapStatus: 'OK' })),
+      warnings: [{ code: 'on-cost-rate-zero', message: 'x', settingZero: true, lineIds: ['l1'] }],
+    };
+    server.use(
+      ...lookups,
+      http.get(`${API}/core/me`, () => HttpResponse.json(meWithRec(...ALL))),
+      http.get(`${API}/recruitment/staffing-plans/${PLAN}`, () => HttpResponse.json(warned)),
+    );
+    await changeLanguage('vi');
+    renderPage(<PlanDetailPage planId={PLAN} />);
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText('Chưa cấu hình chi phí NSDLĐ')).toBeInTheDocument();
+    expect(within(alert).getByText(/rec\.plan_on_cost_rate/)).toBeInTheDocument();
+    expect(within(alert).getByText(/1 dòng kế hoạch/)).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Tỷ lệ chi phí NSDLĐ' })).toBeInTheDocument();
+  });
+
+  it('shows no on-cost warning once the rate is configured', async () => {
+    server.use(
+      ...lookups,
+      http.get(`${API}/core/me`, () => HttpResponse.json(meWithRec(...ALL))),
+      http.get(`${API}/recruitment/staffing-plans/${PLAN}`, () =>
+        HttpResponse.json({ ...plan, lines: plan.lines.map((l) => ({ ...l, onCostRate: 0.215, remapStatus: 'OK' })), warnings: [] }),
+      ),
+    );
+    await changeLanguage('en');
+    renderPage(<PlanDetailPage planId={PLAN} />);
+    expect(await screen.findByText(/^21[.,]5%$/)).toBeInTheDocument();
+    expect(screen.queryByText('Employer on-cost not configured')).not.toBeInTheDocument();
+  });
 });
 
 describe('RequisitionDetailPage', () => {

@@ -68,6 +68,18 @@ export interface StaffingPlan {
   totalCostPeriod?: number | null;
   version: number;
   lines: PlanLine[];
+  /** Non-blocking warnings (D-rec-dev1-04: `on-cost-rate-zero`). */
+  warnings?: PlanWarning[];
+}
+
+/** `PlanService.PlanWarning`. */
+export interface PlanWarning {
+  code: string;
+  message: string;
+  /** The setting `rec.plan_on_cost_rate` of the legal entity is 0. */
+  settingZero: boolean;
+  /** Lines whose own on-cost rate is 0. */
+  lineIds: UUID[];
 }
 
 export interface CreatePlanRequest {

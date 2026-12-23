@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, DatePicker, Form, Input, Space } from 'antd';
+import { Button, DatePicker, Form, Input, Space, Tag } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { Link, useNavigate } from '@tanstack/react-router';
 import type { Dayjs } from 'dayjs';
@@ -63,7 +63,16 @@ export function PlansPage() {
             align: 'right',
             render: (_, r) => (r.costVisible ? formatMoney(r.totalCostPeriod, r.currencyCode) : '—'),
           },
-          { title: t('common.status'), dataIndex: 'status', render: (s: string) => <RecStatus status={s} /> },
+          {
+            title: t('common.status'),
+            dataIndex: 'status',
+            render: (s: string, r) => (
+              <Space size={4}>
+                <RecStatus status={s} />
+                {r.warnings?.some((w) => w.code === 'on-cost-rate-zero') ? <Tag color="warning">{t('plan.onCostZero')}</Tag> : null}
+              </Space>
+            ),
+          },
         ]}
       />
       {creating ? (

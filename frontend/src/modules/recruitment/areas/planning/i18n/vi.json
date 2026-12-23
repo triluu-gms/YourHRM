@@ -100,7 +100,11 @@
     "pendingApproval": "Chờ duyệt",
     "acceptedNotStarted": "Đã nhận offer, chưa vào",
     "variance": "Chênh lệch",
-    "noActuals": "Chưa có số thực tế (thiếu quyền xem hồ sơ nhân viên)"
+    "noActuals": "Chưa có số thực tế (thiếu quyền xem hồ sơ nhân viên)",
+    "onCostZero": "Chưa cấu hình chi phí NSDLĐ",
+    "onCostZeroSetting": "Tỷ lệ chi phí người sử dụng lao động (rec.plan_on_cost_rate) của pháp nhân đang là 0: ngân sách chưa gồm BHXH/BHYT/BHTN phần doanh nghiệp đóng. Cấu hình tỷ lệ trong Cài đặt hoặc nhập tỷ lệ trên từng dòng.",
+    "onCostZeroLines": "{n} dòng kế hoạch có tỷ lệ chi phí NSDLĐ bằng 0.",
+    "onCostRate": "Tỷ lệ chi phí NSDLĐ"
   },
   "requisition": {
     "title": "Yêu cầu tuyển dụng",
