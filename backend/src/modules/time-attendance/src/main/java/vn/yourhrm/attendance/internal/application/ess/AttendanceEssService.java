@@ -174,7 +174,7 @@ public class AttendanceEssService {
      * The employment to show: the requested one when it is the caller's, else the caller's only one, else the one
      * employed today (most recent hire). 404 for an employment that is not the caller's.
      */
-    UUID employment(UUID requested) {
+    public UUID employment(UUID requested) {
         List<UUID> own = mine();
         if (requested != null) {
             if (!own.contains(requested)) {

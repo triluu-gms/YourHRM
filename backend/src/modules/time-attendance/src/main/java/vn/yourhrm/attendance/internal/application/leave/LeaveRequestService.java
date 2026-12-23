@@ -110,12 +110,14 @@ public class LeaveRequestService {
     private final EmploymentLabels labels;
     private final ShiftPatternStore shifts;
     private final LeaveDocuments evidence;
+    private final SiSickLeaveTracker siSick;
 
     public LeaveRequestService(LeaveStore store, PunchStore punches, LeaveEntitlements entitlements,
             LeaveBalanceService balances, WorkflowService workflow, AttOutbox outbox, AttCipher cipher,
             AttendanceLegalParameters legal, ObjectProvider<EmployeeDirectory> directory, AuthorizationService authz,
             AuditLog audit, BusinessClock clock, EmploymentLabels labels, ShiftPatternStore shifts,
-            LeaveDocuments evidence) {
+            LeaveDocuments evidence, SiSickLeaveTracker siSick) {
+        this.siSick = siSick;
         this.labels = labels;
         this.shifts = shifts;
         this.evidence = evidence;
@@ -509,6 +511,12 @@ public class LeaveRequestService {
                 }
             }
         }
+        // BR-ATT-064: SI sick days of the calendar year against the SI entitlement (a warning, never a block)
+        Map<Integer, BigDecimal> perCalendarYear = new TreeMap<>();
+        for (CountedDay d : counted) {
+            perCalendarYear.merge(d.date().getYear(), d.quantity(), BigDecimal::add);
+        }
+        warnings.addAll(siSick.warnings(employmentId, type.data().category(), perCalendarYear, exceptId));
         Preview preview = new Preview(type.data().code(), unit, days, hours, counted, perYear, available, warnings);
         return new Checked(type, policy, facts, where, unit, startPart, endPart, end, preview);
     }
