@@ -34,7 +34,8 @@ public class DecisionService {
             "DEMOTION", "TEMPORARY_TRANSFER", "JOB_CHANGE", "SALARY_CHANGE", "CONTRACT_SUSPENSION", "TERMINATION",
             "RETIREMENT");
     // Dev1 ppl-p2: secondment (BR-PPL-034), concurrent position (BR-PPL-033), reorganisation (BR-PPL-039)
-    private static final Set<String> DEV1_P2_TYPES = Set.of("SECONDMENT", "CONCURRENT_POSITION", "REORG");
+    private static final Set<String> DEV1_P2_TYPES =
+            Set.of("SECONDMENT", "CONCURRENT_POSITION", "REORG", "GRADE_STEP");
 
     /** Every decision type a change flow may issue. */
     public static final Set<String> TYPES = union(P1_TYPES, DEV1_P2_TYPES);

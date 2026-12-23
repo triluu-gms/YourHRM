@@ -77,6 +77,9 @@ public record ChangeReason(String code, String nameVi, String nameEn, String act
                     "SECONDMENT", "DECISION", true, false),
             new ChangeReason("CONCURRENT_POSITION", "Kiêm nhiệm", "Concurrent position", "CONCURRENT", "CONCURRENT",
                     JOB_CHANGE, "CONCURRENT_POSITION", "DECISION", true, false),
+            // Dev1 ppl-p2: periodic grade step (BR-PPL-042), proposed from the due list as a mass change
+            new ChangeReason("GRADE_STEP", "Nâng bậc định kỳ", "Periodic grade step", "GRADE_STEP", "PRIMARY",
+                    JOB_CHANGE, "GRADE_STEP", "DECISION", true, false),
             new ChangeReason("REORG", "Tái cơ cấu", "Reorganisation", "REORG", "PRIMARY", null, "REORG", "DECISION", false,
                     true));
 

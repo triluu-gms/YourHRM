@@ -127,15 +127,38 @@ public class MassChangeService {
         if (ids.size() > MAX_ITEMS) {
             throw ApiException.unprocessable("too-many-employees", "At most " + MAX_ITEMS + " employees per batch");
         }
-        UUID le = legalEntityOf(ids, c.effectiveDate());
+        Map<UUID, Map<String, Object>> targets = new LinkedHashMap<>();
+        ids.forEach(e -> targets.put(e, Map.of()));
+        return insert(c.title(), reason, c.effectiveDate(), template, targets, c.signatoryName(), c.signatoryTitle(),
+                c.comment());
+    }
+
+    /**
+     * A DRAFT batch with a change of its own per employee ({@link #TEMPLATE_KEYS} plus {@code effectiveDate}), e.g. the
+     * grade-step proposal (BR-PPL-042). Same checks as {@link #create}.
+     */
+    @HrTransactional
+    public BatchView createWithTargets(String title, String reasonCode, LocalDate effectiveDate,
+            Map<UUID, Map<String, Object>> targets, String comment) {
+        ChangeReason reason = reasons.require(reasonCode, clock.today());
+        if (targets.isEmpty() || targets.size() > MAX_ITEMS) {
+            throw ApiException.unprocessable("no-employees", "Between 1 and " + MAX_ITEMS + " employees");
+        }
+        return insert(title, reason, effectiveDate, Map.of(), targets, null, null, comment);
+    }
+
+    private BatchView insert(String title, ChangeReason reason, LocalDate effectiveDate, Map<String, Object> template,
+            Map<UUID, Map<String, Object>> targets, String signatoryName, String signatoryTitle, String comment) {
+        UUID le = legalEntityOf(targets.keySet(), effectiveDate);
         UUID id = Ids.newId();
-        store.insertBatch(new Batch(id, "MASS_CHANGE", c.title().strip(), le, reason.code(), c.effectiveDate(),
-                template, c.signatoryName(), c.signatoryTitle(), c.comment(), "DRAFT", null, null, null, ids.size(),
-                0, 0, 0, 0, null, null, null, null, 0));
-        store.insertItems(id, ids.stream().map(e -> new NewItem(e, Map.of(), null, null, null, null)).toList());
+        store.insertBatch(new Batch(id, "MASS_CHANGE", title.strip(), le, reason.code(), effectiveDate, template,
+                signatoryName, signatoryTitle, comment, "DRAFT", null, null, null, targets.size(), 0, 0, 0, 0, null,
+                null, null, null, 0));
+        store.insertItems(id, targets.entrySet().stream()
+                .map(e -> new NewItem(e.getKey(), e.getValue(), null, null, null, null)).toList());
         audit.record(new BusinessAction("CREATE_MASS_CHANGE", "hr", "mass_change_batch", id, le,
-                Map.of("reasonCode", reason.code(), "effectiveDate", c.effectiveDate().toString(),
-                        "employees", String.valueOf(ids.size()))));
+                Map.of("reasonCode", reason.code(), "effectiveDate", effectiveDate.toString(),
+                        "employees", String.valueOf(targets.size()))));
         return get(id);
     }
 
