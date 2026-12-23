@@ -193,8 +193,10 @@ class CandidatePrivacyIT extends IntegrationTest {
                 values (?, ?, 'Logic', 'https://test.example.vn/i/hanh-bui', 'VND-778', 72, 100, 60, 'PASS',
                         'COMPLETED', now())""", t, h.application());
         // the candidate's comment on the accepted offer (life-cycle column)
-        ADMIN.update("update rec.offer set response_comment = ? where tenant_id = ? and id = ?",
-                "Tôi cần thêm thời gian vì chuyển nhà", t, h.offer());
+        ADMIN.update("""
+                update rec.offer set response_comment = ?, response_channel = 'RECRUITER', response_client_ip = ?
+                 where tenant_id = ? and id = ?""", "Tôi cần thêm thời gian vì chuyển nhà", "203.0.113.7", t,
+                h.offer());
         UUID declined = UUID.randomUUID();
         ADMIN.update("""
                 insert into rec.offer (tenant_id, id, application_id, offer_version, previous_offer_id,
@@ -232,9 +234,10 @@ class CandidatePrivacyIT extends IntegrationTest {
                 .containsEntry("result", "PASS").containsEntry("assessment_name", "Logic");
         assertThat((java.math.BigDecimal) as.get("score")).isEqualByComparingTo("72");
         Map<String, Object> acc = ADMIN.queryForMap("""
-                select response_comment, base_salary_amount, status from rec.offer where tenant_id = ? and id = ?""",
-                t, h.offer());
-        assertThat(acc).containsEntry("response_comment", null).containsEntry("status", "ACCEPTED");
+                select response_comment, response_client_ip, response_channel, base_salary_amount, status
+                  from rec.offer where tenant_id = ? and id = ?""", t, h.offer());
+        assertThat(acc).containsEntry("response_comment", null).containsEntry("response_client_ip", null)
+                .containsEntry("response_channel", "RECRUITER").containsEntry("status", "ACCEPTED");
         assertThat((java.math.BigDecimal) acc.get("base_salary_amount")).isEqualByComparingTo("25000000");
         Map<String, Object> dec = ADMIN.queryForMap("""
                 select response_comment, out_of_band_justification, base_salary_amount, decline_reason_code, status

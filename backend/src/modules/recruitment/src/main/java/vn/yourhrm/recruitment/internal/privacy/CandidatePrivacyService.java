@@ -215,12 +215,12 @@ public class CandidatePrivacyService {
                    and a.candidate_id = :c and (s.invite_url is not null or s.external_ref is not null)""",
                 candidateId, "rec.assessment.invite_url/external_ref"));
         cleared.add(count("""
-                update rec.offer o set response_comment = null from rec.application a
+                update rec.offer o set response_comment = null, response_client_ip = null from rec.application a
                  where a.tenant_id = o.tenant_id and a.id = o.application_id and o.tenant_id = :t
-                   and a.candidate_id = :c and o.response_comment is not null""",
-                candidateId, "rec.offer.response_comment"));
+                   and a.candidate_id = :c and (o.response_comment is not null or o.response_client_ip is not null)""",
+                candidateId, "rec.offer.response_comment/response_client_ip"));
         // offer_oob_ck needs a justification on an out-of-band offer: a marker replaces the text (the offer guard
-        // admits exactly this change once the candidate is ANONYMISED, V202612241100)
+        // admits exactly this change once the candidate is ANONYMISED, V202612241100 / V202612241400)
         cleared.add(count("""
                 update rec.offer o set out_of_band_justification = 'ANONYMISED' from rec.application a
                  where a.tenant_id = o.tenant_id and a.id = o.application_id and o.tenant_id = :t
