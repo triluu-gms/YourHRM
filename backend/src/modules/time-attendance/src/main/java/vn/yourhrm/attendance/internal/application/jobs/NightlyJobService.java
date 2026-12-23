@@ -57,6 +57,9 @@ public class NightlyJobService implements AttendanceJobs {
     private final ObjectProvider<TenantStates> tenantStates;
 
     private static final String MODULE = "module.att";
+    /** Dev4 ta-p2 (BR-ATT-084); field-injected to keep the constructor unchanged. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private ObjectProvider<vn.yourhrm.attendance.internal.application.escalation.PendingEscalationService> escalation;
     private final EntitlementCheck entitlement;
 
     NightlyJobService(AttendanceJobStore store, PeriodService periods, TimesheetProcessor processor,
@@ -102,6 +105,15 @@ public class NightlyJobService implements AttendanceJobs {
                 int year = today.getYear() - 1;
                 steps.add(step("LEAVE_YEAR_END", () -> leaveStep("LEAVE_YEAR_END", perLegalEntity(les,
                         le -> le == null ? leave.systemYearEnd(year) : leave.systemYearEnd(year, le)))));
+            }
+            // Dev4 ta-p2, BR-ATT-084: escalate requests pending before the close
+            if (escalation != null && escalation.getIfAvailable() != null) {
+                steps.add(step("ESCALATION", () -> {
+                    var runs = les == null ? escalation.getObject().run(null, "JOB")
+                            : les.stream().flatMap(le -> escalation.getObject().run(le, "JOB").stream()).toList();
+                    return new StepResult("ESCALATION", runs.stream().mapToInt(r -> r.escalated()).sum(),
+                            runs.stream().flatMap(r -> r.failures().stream()).toList());
+                }));
             }
         } else {
             log.info("T&A nightly run of tenant {}: T&A is not entitled, only the hold reconciliation runs",
