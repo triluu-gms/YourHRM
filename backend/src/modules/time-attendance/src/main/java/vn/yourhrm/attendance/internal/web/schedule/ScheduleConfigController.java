@@ -62,9 +62,11 @@ class ScheduleConfigController {
         this.rules = rules;
     }
 
-    record BreakRequest(LocalTime start, LocalTime end, Integer durationMin, Boolean paid, Boolean flexible) {
+    record BreakRequest(LocalTime start, LocalTime end, Integer durationMin, Boolean paid, Boolean flexible,
+            Boolean splitGap) {
         BreakInput toInput() {
-            return new BreakInput(start, end, durationMin, Boolean.TRUE.equals(paid), Boolean.TRUE.equals(flexible));
+            return new BreakInput(start, end, durationMin, Boolean.TRUE.equals(paid), Boolean.TRUE.equals(flexible),
+                    Boolean.TRUE.equals(splitGap));
         }
     }
 
@@ -74,13 +76,15 @@ class ScheduleConfigController {
             Integer punchWindowBeforeMin, Integer punchWindowAfterMin, Integer minMinutesHalfDay,
             Integer minMinutesFullDay, BigDecimal stdHours, BigDecimal dayValue, LocalTime nightWindowStart,
             LocalTime nightWindowEnd, @Size(max = 40) String shiftGroupCode, List<@Valid BreakRequest> breaks,
-            String status, Integer version) {
+            String status, Integer version, @Size(max = 10) String shiftKind, LocalTime coreStartTime,
+            LocalTime coreEndTime) {
 
         ShiftInput toInput() {
             return new ShiftInput(code, nameVi, nameEn, startTime, endTime, graceInMin, graceOutMin, roundingRuleCode,
                     punchWindowBeforeMin, punchWindowAfterMin, minMinutesHalfDay, minMinutesFullDay, stdHours,
                     dayValue, nightWindowStart, nightWindowEnd, shiftGroupCode,
-                    breaks == null ? List.of() : breaks.stream().map(BreakRequest::toInput).toList());
+                    breaks == null ? List.of() : breaks.stream().map(BreakRequest::toInput).toList(), shiftKind,
+                    coreStartTime, coreEndTime);
         }
     }
 
@@ -89,11 +93,13 @@ class ScheduleConfigController {
 
     record PatternRequest(@Size(max = 40) String code, @NotBlank @Size(max = 200) String nameVi,
             @Size(max = 200) String nameEn, Integer cycleLengthDays, @NotNull LocalDate anchorDate,
-            @NotNull List<@Valid DayRequest> days, String status, Integer version) {
+            @NotNull List<@Valid DayRequest> days, String status, Integer version, @Size(max = 10) String patternType,
+            BigDecimal weeklyHoursRequired) {
 
         PatternInput toInput() {
             return new PatternInput(code, nameVi, nameEn, cycleLengthDays, anchorDate, days.stream()
-                    .map(d -> new DayInput(d.dayIndex(), d.dayKind(), d.shiftId(), d.shiftCode())).toList());
+                    .map(d -> new DayInput(d.dayIndex(), d.dayKind(), d.shiftId(), d.shiftCode())).toList(),
+                    patternType, weeklyHoursRequired);
         }
     }
 

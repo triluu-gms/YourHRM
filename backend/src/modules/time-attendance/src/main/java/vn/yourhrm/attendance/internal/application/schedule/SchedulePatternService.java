@@ -39,6 +39,12 @@ import vn.yourhrm.shared.common.time.BusinessClock;
  * Weekly normal hours above the legal maximum are a warning ({@code [verify-legal]}). N-day rotating cycles are Phase
  * 2 (the DDL CHECK allows WEEKLY only).
  *
+ * <p>Phase 2 (BR-ATT-011 rotation, BR-ATT-012): a ROTATING pattern is a cycle of 2..62 days anchored on any date; its
+ * rest days are the REST days of the cycle (no weekday list), at least one is required and a 7-day stretch without one
+ * or fewer than 4 rest days per 30 days on average is a warning ({@code [verify-legal]} VN-05, see
+ * {@link RotationRules}). Teams on the same rotation use copies of the pattern with their own anchor. A FLEX pattern is
+ * a weekly pattern of flexible shifts whose required weekly hours may be given ({@code std_hours_week}).
+ *
  * <p>Once a pattern is used by an active schedule assignment, its days, anchor and cycle are frozen (history rests on
  * them): create a new pattern and reassign.
  */
@@ -49,8 +55,17 @@ public class SchedulePatternService {
     public record DayInput(int dayIndex, String dayKind, UUID shiftId, String shiftCode) {
     }
 
+    /**
+     * @param patternType       WEEKLY (default), ROTATING (BR-ATT-011 P2) or FLEX (BR-ATT-012)
+     * @param weeklyHoursRequired FLEX only: the hours an employee must work per week (else derived from the shifts)
+     */
     public record PatternInput(String code, String nameVi, String nameEn, Integer cycleLengthDays,
-            LocalDate anchorDate, List<DayInput> days) {
+            LocalDate anchorDate, List<DayInput> days, String patternType, BigDecimal weeklyHoursRequired) {
+
+        public PatternInput(String code, String nameVi, String nameEn, Integer cycleLengthDays, LocalDate anchorDate,
+                List<DayInput> days) {
+            this(code, nameVi, nameEn, cycleLengthDays, anchorDate, days, null, null);
+        }
     }
 
     public record DayView(int dayIndex, DayOfWeek dayOfWeek, String dayKind, UUID shiftId, String shiftCode,
@@ -66,6 +81,9 @@ public class SchedulePatternService {
     }
 
     private static final Set<Integer> CYCLES = Set.of(7, 14);
+    public static final Set<String> TYPES = Set.of("WEEKLY", "ROTATING", "FLEX");
+    /** Longest rotating cycle (DDL {@code schedule_pattern_cycle_ck}): 8 weeks + 6 days. */
+    static final int MAX_ROTATING_CYCLE = 62;
     private static final Set<String> KINDS = Set.of("WORK", "REST", "OFF");
 
     private final ShiftPatternStore store;
@@ -94,7 +112,7 @@ public class SchedulePatternService {
     @AttTransactional
     public PatternResult create(PatternInput in) {
         Validated v = validate(in, code(in.code(), "pattern"));
-        UUID id = store.insertPattern(v.data());
+        UUID id = store.insertPattern(v.data(), v.type());
         store.replaceDays(id, v.days());
         return new PatternResult(view(load(id)), warnings(v));
     }
@@ -104,6 +122,9 @@ public class SchedulePatternService {
         PatternRow current = load(id);
         Validated v = validate(in, current.data().code());
         String st = ScheduleInputs.status(status, current.status());
+        if (!current.patternType().equals(v.type())) {
+            throw invalid("pattern-type-frozen", "The type of a pattern never changes; create a new pattern");
+        }
         boolean layoutChanged = current.data().cycleLengthDays() != v.data().cycleLengthDays()
                 || !current.data().anchorDate().equals(v.data().anchorDate()) || !current.days().equals(v.days());
         if (layoutChanged && store.patternAssigned(id)) {
@@ -128,18 +149,28 @@ public class SchedulePatternService {
 
     // ------------------------------------------------------------------------------------------------ rules
 
-    private record Validated(PatternData data, List<PatternDay> days, List<BigDecimal> weekHours) {
+    private record Validated(String type, PatternData data, List<PatternDay> days, List<BigDecimal> weekHours,
+            List<String> warnings) {
     }
 
     private Validated validate(PatternInput in, String code) {
+        String type = in.patternType() == null ? "WEEKLY" : ScheduleInputs.upperOrNull(in.patternType());
+        if (!TYPES.contains(type)) {
+            throw invalid("invalid-pattern-type", "The pattern type is WEEKLY, ROTATING or FLEX");
+        }
+        boolean rotating = "ROTATING".equals(type);
         int cycle = in.cycleLengthDays() == null ? 7 : in.cycleLengthDays();
-        if (!CYCLES.contains(cycle)) {
-            throw invalid("invalid-cycle", "A weekly pattern has 7 days, or 14 for alternating weeks;"
-                    + " N-day rotating cycles are not available yet (BR-ATT-011, Phase 2)");
+        if (rotating ? cycle < 2 || cycle > MAX_ROTATING_CYCLE : !CYCLES.contains(cycle)) {
+            throw invalid("invalid-cycle", rotating
+                    ? "A rotating cycle has 2 to " + MAX_ROTATING_CYCLE + " days (BR-ATT-011)"
+                    : "A weekly pattern has 7 days, or 14 for alternating weeks; use a ROTATING pattern for an"
+                            + " N-day cycle");
         }
         LocalDate anchor = in.anchorDate();
-        if (anchor == null || anchor.getDayOfWeek() != DayOfWeek.MONDAY) {
-            throw invalid("invalid-anchor", "The anchor date (day 0 of the cycle) must be a Monday");
+        // a rotating cycle starts on any day: teams of the same rotation share the pattern days with their own anchor
+        if (anchor == null || (!rotating && anchor.getDayOfWeek() != DayOfWeek.MONDAY)) {
+            throw invalid("invalid-anchor", rotating ? "The anchor date (day 0 of the cycle) is required"
+                    : "The anchor date (day 0 of the cycle) must be a Monday");
         }
         List<DayInput> input = in.days() == null ? List.of() : in.days();
         Map<Integer, DayInput> byIndex = new HashMap<>();
@@ -158,8 +189,9 @@ public class SchedulePatternService {
             shiftsById.put(s.id(), s);
         }
         List<PatternDay> days = new ArrayList<>();
-        BigDecimal[] weekHours = new BigDecimal[cycle / 7];
+        BigDecimal[] weekHours = new BigDecimal[Math.max(1, (cycle + 6) / 7)];
         java.util.Arrays.fill(weekHours, BigDecimal.ZERO);
+        BigDecimal cycleHours = BigDecimal.ZERO;
         for (int i = 0; i < cycle; i++) {
             DayInput d = byIndex.get(i);
             String kind = ScheduleInputs.upperOrNull(d.dayKind());
@@ -173,20 +205,52 @@ public class SchedulePatternService {
                 if (s == null || !"ACTIVE".equals(s.status())) {
                     throw invalid("unknown-shift", "Day " + i + ": a WORK day needs an active shift");
                 }
+                boolean flexShift = "FLEX".equals(s.data().shiftKind());
+                if ("FLEX".equals(type) != flexShift) {
+                    throw invalid("shift-kind-mismatch", "Day " + i + ": a FLEX pattern uses flexible shifts only,"
+                            + " the other patterns fixed or split shifts");
+                }
                 shiftId = s.id();
                 weekHours[i / 7] = weekHours[i / 7].add(s.data().stdHours());
+                cycleHours = cycleHours.add(s.data().stdHours());
             } else if (d.shiftId() != null || d.shiftCode() != null) {
                 throw invalid("shift-not-allowed", "Day " + i + ": only a WORK day has a shift");
             }
             days.add(new PatternDay(i, kind, shiftId));
         }
-        List<Integer> restDays = restDays(days, cycle);
-        BigDecimal total = java.util.Arrays.stream(weekHours).reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal perWeek = total.divide(BigDecimal.valueOf(cycle / 7), 4, RoundingMode.HALF_UP);
+        List<String> warnings = new ArrayList<>();
+        List<Integer> restDays;
+        BigDecimal perWeek;
+        List<BigDecimal> checkedWeeks;
+        if (rotating) {
+            // BR-ATT-011 P2: the rest days are the REST days of the cycle, not weekdays (weekly_rest_days stays empty)
+            restDays = List.of();
+            warnings.addAll(RotationRules.restProblems(days.stream().map(PatternDay::dayKind).toList()));
+            perWeek = cycleHours.multiply(BigDecimal.valueOf(7)).divide(BigDecimal.valueOf(cycle), 4,
+                    RoundingMode.HALF_UP);
+            checkedWeeks = RotationRules.rollingWeekHours(days.stream()
+                    .map(d -> d.shiftId() == null ? BigDecimal.ZERO : shiftsById.get(d.shiftId()).data().stdHours()).toList());
+        } else {
+            restDays = restDays(days, cycle);
+            BigDecimal total = java.util.Arrays.stream(weekHours).reduce(BigDecimal.ZERO, BigDecimal::add);
+            perWeek = total.divide(BigDecimal.valueOf(cycle / 7), 4, RoundingMode.HALF_UP);
+            checkedWeeks = List.of(weekHours);
+        }
+        if ("FLEX".equals(type) && in.weeklyHoursRequired() != null) {
+            if (in.weeklyHoursRequired().signum() <= 0 || in.weeklyHoursRequired().compareTo(BigDecimal.valueOf(168)) > 0) {
+                throw invalid("invalid-weekly-hours", "The required weekly hours lie between 0 and 168");
+            }
+            perWeek = in.weeklyHoursRequired();
+            checkedWeeks = List.of(perWeek);
+        } else if (in.weeklyHoursRequired() != null) {
+            throw invalid("weekly-hours-flex-only", "Required weekly hours are given for a FLEX pattern only");
+        }
         PatternData data = new PatternData(code, name(in.nameVi()), optionalText(in.nameEn()), cycle, anchor,
                 restDays, perWeek);
-        return new Validated(data, days, List.of(weekHours));
+        return new Validated(type, data, days, checkedWeeks, warnings);
     }
+
+
 
     /** ISO weekdays that are REST in every week of the cycle; a weekday REST in only some weeks is refused. */
     private static List<Integer> restDays(List<PatternDay> days, int cycle) {
@@ -212,7 +276,7 @@ public class SchedulePatternService {
     }
 
     private List<String> warnings(Validated v) {
-        List<String> out = new ArrayList<>();
+        List<String> out = new ArrayList<>(v.warnings());
         var max = legal.find(AttendanceLegalParameters.MAX_NORMAL_HOURS_WEEK, Scope.tenant(), clock.today());
         if (max.isEmpty()) {
             out.add("legal-parameter-missing:" + AttendanceLegalParameters.MAX_NORMAL_HOURS_WEEK
@@ -221,8 +285,12 @@ public class SchedulePatternService {
         }
         for (int w = 0; w < v.weekHours().size(); w++) {
             if (v.weekHours().get(w).compareTo(max.get().asDecimal()) > 0) {
-                out.add("normal-hours-above-weekly-limit: week " + (w + 1) + " has " + v.weekHours().get(w)
+                out.add("normal-hours-above-weekly-limit: " + ("ROTATING".equals(v.type()) ? "the 7 days from"
+                        + " cycle day " + w + " have " : "week " + (w + 1) + " has ") + v.weekHours().get(w)
                         + " h > " + max.get().asDecimal() + " h [verify-legal]");
+                if ("ROTATING".equals(v.type())) {
+                    break; // the rolling stretches overlap: one warning is enough
+                }
             }
         }
         return out;
