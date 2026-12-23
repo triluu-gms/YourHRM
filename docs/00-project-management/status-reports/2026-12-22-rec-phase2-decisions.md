@@ -2,9 +2,12 @@
 
 Ngày: 2026-12-22. Người lập: Claude (thay PM/BA soạn đề xuất). Người duyệt: PM, PO; Architect, Security, BA, pháp chế duyệt các dòng được ghi tên.
 
+Cập nhật 2026-12-23: thêm mục "Vòng 2: kết quả và điểm mở mới" (24 điểm D-rec-r2), cập nhật "Việc cần module khác", "Việc dev vòng sau" và "Ký duyệt".
+
 Đầu vào:
 - mục "Cần PM/BA chốt" trong báo cáo `2026-12-21-rec-p2-dev1..4.md` (59 điểm D-rec-dev);
-- mục "Kết quả tích hợp" trong `2026-12-21-rec-phase2-plan.md` (7 điểm D-rec-int).
+- mục "Kết quả tích hợp" trong `2026-12-21-rec-phase2-plan.md` (7 điểm D-rec-int);
+- vòng 2: mục "Cần PM/BA chốt" trong báo cáo `2026-12-23-rec-p2-r2-dev1..4.md` (21 điểm) và bước tích hợp vòng 2 (3 điểm).
 
 Nguồn đã đối chiếu:
 - BRD `05-recruitment.md`: §10.2 câu hỏi mở Q-01..Q-08, P7..P11, R-01..R-13;
@@ -140,6 +143,99 @@ Cần PO xem trước:
 | D-rec-int-06 | R-06 "so với ngân sách": model chưa có ngân sách chi phí tuyển dụng | `[PO-confirm]` phạm vi. Khuyến nghị: Phase 2 thêm ngân sách tuyển dụng theo pháp nhân × năm × hạng mục chi phí (một bảng mới, nhập tay). Nếu PO thấy chưa cần thì bỏ phần "so với ngân sách" khỏi R-06 ở Phase 2. | Ngân sách trong kế hoạch nhân sự là chi phí lương, không dùng để so với chi phí tuyển dụng (quảng cáo, headhunter...). | Nếu làm: migration bảng ngân sách, màn nhập, cột so sánh trong R-06. | PO; BA | `[PO-confirm]` | |
 | D-rec-int-07 | R-13 theo recruiter: chưa có danh mục vai trò trong đội tuyển dụng | Chốt danh mục cố định `HIRING_MANAGER`, `RECRUITER`, `INTERVIEWER`, `COORDINATOR`; R-13 nhóm theo người có vai trò `RECRUITER` của tin tuyển dụng. | `hiring_team.role` đang là chuỗi tự do nên không nhóm được. | Kiểm tra mã vai trò khi lưu; dropdown trên UI; thêm chiều "recruiter" cho R-13. | BA | ĐỔI | |
 
+## Vòng 2: kết quả và điểm mở mới
+
+Vòng 2 (2026-12-23) làm các dòng ĐỔI theo kế hoạch `2026-12-23-rec-p2-round2-plan.md`, trước khi file này được ký. Nếu người duyệt sửa hoặc không đồng ý một dòng ĐỔI thì dev điều chỉnh lại ở vòng sau.
+
+### Các dòng ĐỔI đã làm
+
+Đã merge vào `rec/p2` theo thứ tự Dev4 → Dev3 → Dev1 → Dev2, cộng commit tích hợp 89e161d.
+
+| ID | Kết quả | Commit |
+|---|---|---|
+| D-rec-dev1-04 | Kế hoạch nhân sự cảnh báo `on-cost-rate-zero` khi tỷ lệ chi phí NSDLĐ của pháp nhân hoặc của dòng kế hoạch bằng 0 (chi tiết, danh sách kế hoạch, danh sách phiên bản). | 8b1fcc8 |
+| D-rec-dev1-16 | Setting `rec.internal_applicant_notify_manager` mặc định bật. Mã thông báo `rec.InternalApplicationSubmitted` (in-app + email, vi/en, chỉ mã nhân viên và chức danh). Chống gửi lặp 24 giờ. Hạn chế: xem D-rec-r2-dev1-01. | c384907 |
+| D-rec-dev1-18 | `RecruitmentReportProvider` đăng ký 13 báo cáo rec vào catalogue SaaS. R-01, R-02 có cột riêng; R-03..R-13 dạng dọc (D-rec-r2-dev1-04). | 00a5e6b |
+| D-rec-int-07 | Danh mục vai trò cố định (`HIRING_MANAGER`, `RECRUITER`, `INTERVIEWER`, `COORDINATOR`); mã khác trả 422 `invalid-team-role`; dropdown trên form. R-13 có chiều recruiter (Dev2). | 891c4b7 + nhánh Dev2 |
+| D-rec-int-05 | Ẩn danh hóa xóa thêm: ghi chú trong phiếu đánh giá, địa điểm/link phỏng vấn, link và mã bài đánh giá, nhận xét trả lời offer, giải trình ngoài khung của offer (thay bằng dấu `ANONYMISED`), IP trả lời offer (thêm khi tích hợp). Điểm số và số tiền offer giữ lại. | nhánh Dev2 + 89e161d |
+| D-rec-dev3-02 | Ứng viên chọn giờ phỏng vấn và trả lời offer qua cổng (link mục đích `INTERVIEW`, `OFFER`). Offer lưu kênh trả lời, IP, link đã dùng; audit `OFFER_RESPONSE`. | f391967 |
+| D-rec-dev3-06 | Setting `rec.interview_working_hours` theo tenant/pháp nhân, mặc định 08:00–17:30. | 4bb39d5 |
+| D-rec-dev3-08 | Nhắc làm bài đánh giá trước hạn (setting `rec.assessment_reminder_hours`, mặc định 24, 0 = tắt), mỗi bài nhắc một lần. Sửa kèm lỗi: thư tự động gửi từ job không có người dùng bị lỗi "No user account bound". | 808cb8d |
+| D-rec-dev3-17 | R-07 tính tỷ lệ nhận offer theo hồ sơ (phiên bản offer cuối có kết quả trong kỳ); thêm tỷ lệ bội ước. | 1863463 |
+| D-rec-dev4-02 | Khóa ký link cổng theo tenant, lấy từ `DataKeys`, có phiên bản, thời gian ân hạn 7 ngày khi xoay, xoay tay hoặc tự động khi khóa quá 90 ngày; audit `PORTAL_ACCESS`; trigger thu hồi link khi hồ sơ bị loại/rút/đóng. Quyền mới `rec.portal_key.manage`. | 5c05f25 |
+| D-rec-dev4-03 | Ứng viên upload scan cho từng mục pre-boarding qua cổng (giới hạn số file, dung lượng, định dạng theo loại mục), lưu bằng `trustedUpload`, có quét virus; HR chỉ xác nhận được khi mọi scan đã sạch. | baf9eb8 |
+
+Chưa làm: D-rec-dev4-09 (chờ Architect chọn a/b), D-rec-int-04 (chờ nội dung mẫu thư từ BA/PO).
+
+Kết quả test sau tích hợp: backend toàn bộ 1572 test, 0 lỗi, 4 bỏ qua; frontend `tsc` và eslint sạch, vitest 84 file / 620 test đạt.
+
+### Tóm tắt điểm mở mới
+
+| Nhóm | Số điểm | GIỮ | ĐỔI | ĐÃ XỬ LÝ | CHỜ module khác | `[PO-confirm]` |
+|---|---|---|---|---|---|---|
+| Dev1 | 4 | 1 | 1 | 0 | 2 | 0 |
+| Dev2 | 5 | 4 | 0 | 0 | 1 | 0 |
+| Dev3 | 6 | 1 | 2 | 2 | 0 | 1 |
+| Dev4 | 6 | 2 | 2 | 0 | 1 | 1 |
+| Tích hợp vòng 2 | 3 | 1 | 1 | 1 | 0 | 0 |
+| **Cộng** | **24** | **9** | **6** | **3** | **4** | **2** |
+
+D-rec-r2-dev3-05 và D-rec-r2-dev4-05 cùng hỏi về trang cổng ứng viên; đề xuất duyệt chung một lần.
+
+Cần xem trước khi đưa cổng ứng viên lên môi trường thật:
+1. D-rec-r2-dev4-01: chưa có `DataKeys` thật, nên cổng ứng viên đóng trên môi trường thật.
+2. D-rec-r2-dev4-04: giới hạn upload 1 MB mặc định của Spring chặn mọi upload lớn hơn, ở mọi module.
+3. D-rec-r2-dev3-05 / D-rec-r2-dev4-05: chưa có trang cổng ứng viên.
+
+### Dev1 (vòng 2)
+
+| ID | Liên quan | Đề xuất quyết định | Lý do | Việc dev | Người duyệt | Trạng thái | Duyệt |
+|---|---|---|---|---|---|---|---|
+| D-rec-r2-dev1-01 | D-rec-dev1-16 | People thêm API không lọc theo phạm vi quyền người gọi, trả quản lý trực tiếp hiện tại của một employment (giống `approvalSubject`); hoặc Core thêm kiểu người nhận "quản lý trực tiếp của employment". Trong lúc chờ: chỉ gửi khi tenant cấp `hr.employee.view` phạm vi SELF cho nhân viên, nếu không thì bỏ qua. | Vai trò ESS mặc định không có `hr.employee.view`, nên với cấu hình mặc định không ai nhận được thông báo. Không nên mở rộng quyền xem hồ sơ chỉ để gửi thông báo. | Khi có API: thay adapter `PeopleInternalApplicantManager`. | People BA; Architect | CHỜ People | |
+| D-rec-r2-dev1-02 | D-rec-int-02, D-rec-dev2-03 | **Đổi:** hồ sơ nội bộ dò trùng theo nhân viên (`internal_employment_id`) × tin tuyển dụng. Nộp lại cùng tin thì trả 409 như trùng email; nộp tin khác thì dùng lại hồ sơ ứng viên của nhân viên đó. | Hồ sơ nội bộ không có email nên hiện mỗi lần nộp tạo thêm một ứng viên và một hồ sơ ứng tuyển, làm sai pipeline và báo cáo. | Dò trùng theo employment trước khi gọi intake; test cho nộp lại cùng tin và tin khác. | BA | ĐỔI | |
+| D-rec-r2-dev1-03 | D-rec-int-07 | Giữ ô nhập mã tài khoản cho thành viên đội tuyển dụng (như panel phỏng vấn). Khi Core xuất `UserPicker` dùng chung cho module khác thì thay cho cả hai chỗ. Không cần migration vai trò cũ vì module chưa chạy thật. | Rec không được import thẳng từ `modules/core` của frontend (quy tắc boundaries). | Thay khi có picker dùng chung. | Core BA; Architect | CHỜ Core | |
+| D-rec-r2-dev1-04 | D-rec-dev1-18 | Giữ R-03..R-13 dạng dọc (mỗi dòng một chỉ tiêu) ở Phase 2. Cột riêng chỉ làm khi BA có mẫu báo cáo cụ thể. | Xuất Excel rồi pivot được. Sau tích hợp, lời gọi tới service của Dev2/Dev3 đã biên dịch và test đạt. | Không. | BA | GIỮ | |
+
+### Dev2 (vòng 2)
+
+| ID | Liên quan | Đề xuất quyết định | Lý do | Việc dev | Người duyệt | Trạng thái | Duyệt |
+|---|---|---|---|---|---|---|---|
+| D-rec-r2-dev2-01 | D-rec-int-05 | Giữ `rec.offer.benefits` và `bonus_terms` khi ẩn danh hóa. | Đây là điều khoản của gói đãi ngộ, giống số tiền offer; không mô tả người ứng viên. | Không. | DPO | GIỮ | |
+| D-rec-r2-dev2-02 | D-rec-int-05 | Giải trình ngoài khung của offer được thay bằng dấu `ANONYMISED` thay vì để trống. | Ràng buộc `offer_oob_ck` bắt buộc offer ngoài khung có giải trình; cùng cách với `candidate.full_name`. | Không. | DPO | GIỮ | |
+| D-rec-r2-dev2-03 | D-rec-int-07, R-13 | Một hire có hai recruiter thì tính cho cả hai; báo cáo ghi chú rằng tổng các dòng có thể lớn hơn số hire. | Đơn giản, minh bạch. Chia tỷ lệ cần quy tắc mà BRD không có. | Không. | BA | GIỮ | |
+| D-rec-r2-dev2-04 | D-rec-int-07, R-13 | "Tin không có đội" nghĩa là tin không có ai vai trò `RECRUITER`; khi đó lấy recruiter của yêu cầu tuyển dụng. | Tin chỉ có quản lý tuyển dụng vẫn cần quy về một recruiter để R-13 không bỏ sót. | Không. | BA | GIỮ | |
+| D-rec-r2-dev2-05 | D-rec-int-05, GAP-052 | Sự kiện lịch đã tạo ở Google/M365 (có tên ứng viên) được xóa khi có connector lịch. Trong lúc chờ, ẩn danh hóa liệt kê các sự kiện này cho DPO xử lý tay, giống cách làm với file ở D-rec-dev4-13. | Dữ liệu nằm ngoài hệ thống; chưa có API để xóa. | Thêm `calendar_event_refs` vào danh sách "còn lại" của kết quả ẩn danh hóa; sau đó gọi connector khi có. | DPO; SaaS BA | CHỜ SaaS | |
+
+### Dev3 (vòng 2)
+
+| ID | Liên quan | Đề xuất quyết định | Lý do | Việc dev | Người duyệt | Trạng thái | Duyệt |
+|---|---|---|---|---|---|---|---|
+| D-rec-r2-dev3-01 | D-rec-dev3-17, R-07 | ACCEPTED/DECLINED tính theo ngày trả lời; EXPIRED theo ngày sau hạn trả lời. **Đổi** với RENEGED: thêm cột `reneged_at`, ghi khi chuyển sang RENEGED, R-07 tính theo ngày đó; dữ liệu không có cột thì dùng ngày trả lời. | Bội ước thường xảy ra vài tuần sau khi nhận; tính theo ngày nhận làm tỷ lệ bội ước rơi sai kỳ. | Migration thêm cột; ghi khi chuyển trạng thái; sửa truy vấn R-07 và test. | BA | ĐỔI | |
+| D-rec-r2-dev3-02 | D-rec-dev3-08 | Giữ: bài giao khi còn dưới N giờ tới hạn thì được nhắc ở lần chạy job kế tiếp. | Ứng viên vẫn cần được nhắc hạn gấp; thư giao bài và thư nhắc có nội dung khác nhau. | Không. | BA | GIỮ | |
+| D-rec-r2-dev3-03 | D-rec-int-05 | Đã xử lý khi tích hợp: ẩn danh hóa xóa `rec.offer.response_client_ip` (`response_comment` Dev2 đã xóa). | | Không. | — | ĐÃ XỬ LÝ | |
+| D-rec-r2-dev3-04 | Merge Dev3/Dev4 | Đã kiểm tra khi tích hợp: Dev4 không đổi ràng buộc mục đích link cổng, nên danh sách của Dev3 (`PREBOARDING`, `PRIVACY`, `INTERVIEW`, `OFFER`) là bản cuối. | | Không. | — | ĐÃ XỬ LÝ | |
+| D-rec-r2-dev3-05 | D-rec-dev3-02, D-rec-dev4-02/03, ADR-0013 | `[PO-confirm]` có làm trang cổng ứng viên ở Phase 2 không. Khuyến nghị: làm một trang cổng tối giản (route công khai, đọc token từ phần `#` của link) cho 4 việc: chọn giờ phỏng vấn, trả lời offer, checklist pre-boarding, upload scan. Architect chọn đặt trong SPA hiện tại hay cùng trang tuyển dụng SSR theo ADR-0013, và chốt `yhrm.recruitment.portal.base-url`. | API cổng đã đủ nhưng ứng viên chưa có giao diện để dùng; không có trang thì các tính năng vòng 2 chưa dùng được với ứng viên thật. | Nếu duyệt: trang cổng 4 màn hình, i18n vi/en, test. | PO; Architect | `[PO-confirm]` | |
+| D-rec-r2-dev3-06 | D-rec-int-04 | **Đổi:** tách mã mẫu thư mời chọn giờ `INTERVIEW_SLOTS_PROPOSED` (có `{{portalLink}}`) khỏi `INTERVIEW_SCHEDULED` (xác nhận lịch). Danh sách mẫu mặc định ở D-rec-int-04 thành 8 mã. | Hai thư có nội dung và lời kêu gọi khác nhau; một mẫu cho hai mục đích dễ gửi sai nội dung. | Thêm mã, đổi chỗ gửi khi đề xuất giờ, test. | BA | ĐỔI | |
+
+### Dev4 (vòng 2)
+
+| ID | Liên quan | Đề xuất quyết định | Lý do | Việc dev | Người duyệt | Trạng thái | Duyệt |
+|---|---|---|---|---|---|---|---|
+| D-rec-r2-dev4-01 | D-rec-dev4-02 | SaaS cung cấp bản cài đặt `DataKeys` cho môi trường thật (OpenBao transit) trước khi bật cổng ứng viên. Trong lúc chờ, cổng trả 503 `keyring-unavailable`, không quay về khóa trong cấu hình. | Quay về khóa cấu hình sẽ mất hết lợi ích của D-rec-dev4-02. | Không (phía Rec). | Security; SaaS BA | CHỜ SaaS | |
+| D-rec-r2-dev4-02 | D-rec-dev4-02 | Chấp nhận link phát trước thay đổi này hết hiệu lực; HR phát lại nếu cần. | Module chưa chạy thật. | Không. | BA | GIỮ | |
+| D-rec-r2-dev4-03 | D-rec-dev4-02 | Giữ: quản trị tenant xoay khóa (quyền `rec.portal_key.manage`, đánh dấu privileged); tự xoay khi phát link mà khóa quá 90 ngày. Không cần job xoay định kỳ cho mọi tenant. | Khóa thuộc dữ liệu của tenant; xoay "lười" đủ bảo đảm tuổi khóa mà không thêm job. | Không. | Security | GIỮ | |
+| D-rec-r2-dev4-04 | D-rec-dev4-03 | **Đổi (cấu hình chung):** đặt `spring.servlet.multipart.max-file-size=10MB` (bằng giới hạn loại tài liệu của Core) và `max-request-size=20MB` trong cấu hình chung của ứng dụng. | Hiện giới hạn mặc định 1 MB của Spring chặn mọi upload lớn hơn ở mọi module, kể cả scan 5 MB của cổng; test không phát hiện vì chạy qua MockMvc. | Sửa `application.yml` (chủ cấu hình chung làm hoặc duyệt); thêm một test có giới hạn thật. | Architect | ĐỔI | |
+| D-rec-r2-dev4-05 | D-rec-dev4-03 | Duyệt chung với D-rec-r2-dev3-05. | | | PO; Architect | `[PO-confirm]` | |
+| D-rec-r2-dev4-06 | D-rec-dev2 (file ứng viên) | **Đổi (sửa lỗi):** danh sách file ứng viên dùng phiên bản mới nhất khi tài liệu chưa quét xong (`current_version_no = 0`) và hiện trạng thái "đang quét". | Hiện file đang quét hiện tên và định dạng trống. | Sửa `CandidateFileService.list`, test. | — | ĐỔI | |
+
+### Phát sinh khi tích hợp vòng 2
+
+| ID | Nội dung | Đề xuất quyết định | Lý do | Việc dev | Người duyệt | Trạng thái | Duyệt |
+|---|---|---|---|---|---|---|---|
+| D-rec-r2-int-01 | Trigger khóa offer `rec.tg_offer_guard` bị định nghĩa lại ở 2 nhánh (Dev2 `V202612241100`, Dev3 `V202612241210`); bản chạy sau làm mất ngoại lệ ẩn danh hóa của Dev2. | Đã xử lý: migration `V202612241400` gộp cả hai; test ẩn danh hóa kiểm tra thêm IP trả lời offer. Quy tắc cho vòng sau: hàm/trigger dùng chung phải ghi trong kế hoạch vòng, chỉ một dev sửa. | Hai nhánh không xung đột file nên git và test từng nhánh không phát hiện. | Không. | Architect | ĐÃ XỬ LÝ | |
+| D-rec-r2-int-02 | Thông báo `plan.prefilled` không hiện số vì dùng `{{…}}` trong khi i18n frontend dùng `{…}` (lỗi có từ vòng 1). | **Đổi (sửa lỗi):** sửa khóa vi/en; rà các khóa `{{` khác của recruitment. | Người dùng không biết bao nhiêu dòng đã được tạo/cập nhật. | Sửa i18n, kiểm tra bằng test. | — | ĐỔI | |
+| D-rec-r2-int-03 | `prettier --check` báo lệch định dạng ở nhiều file planning, kể cả file không sửa ở vòng 2. | Giữ, không dọn trong vòng này. Dọn bằng một commit định dạng riêng khi không có nhánh rec song song. | Dọn định dạng giữa lúc nhiều nhánh đang mở sẽ gây xung đột merge. | Một commit `prettier --write` riêng. | — | GIỮ | |
+
 ## Việc cần module khác (PM tạo story)
 
 | Module | Việc | Liên quan |
@@ -150,7 +246,12 @@ Cần PO xem trước:
 | Core | API ghi position/FTE từ kế hoạch nhân sự (C-25) | D-rec-dev1-05 |
 | Core | API cây tổ chức cho module khác; sự kiện vị trí ngừng dùng | D-rec-dev1-06, D-rec-dev1-07 |
 | Core | API xóa/hủy tài liệu cho module sở hữu; review `trustedUpload` | D-rec-dev4-13, D-rec-int-01 |
-| Core | Mã sự kiện thông báo "nhân viên ứng tuyển nội bộ" | D-rec-dev1-16 |
+| Core | Mã sự kiện thông báo "nhân viên ứng tuyển nội bộ" — đã làm phía Rec qua `NotificationTemplateCatalogue` ở vòng 2, không cần story | D-rec-dev1-16 |
+| People | API quản lý trực tiếp hiện tại của một employment, không lọc theo phạm vi quyền người gọi (hoặc Core: người nhận "quản lý trực tiếp") | D-rec-r2-dev1-01 |
+| Core | Xuất `UserPicker` dùng chung cho frontend module khác | D-rec-r2-dev1-03 |
+| SaaS | Bản cài đặt `DataKeys` cho môi trường thật (OpenBao transit) | D-rec-r2-dev4-01 |
+| SaaS | Connector lịch có API xóa/sửa sự kiện (phục vụ ẩn danh hóa) | D-rec-r2-dev2-05 |
+| Chủ cấu hình chung | Giới hạn upload `spring.servlet.multipart.*` | D-rec-r2-dev4-04 |
 | SaaS | Gửi email/SMS/Zalo tới địa chỉ ngoài qua integration hub | D-rec-dev2-01 |
 | SaaS | Định danh ứng viên C25, host trang tuyển dụng, connector lịch (GAP-052) | D-rec-dev1-14, D-rec-dev3-01, D-rec-dev4-02 |
 | SaaS | API ghi `consent_record` cho module; merge SPI `RetentionHandler`; khóa LPS `labour.min_working_age_years` | D-rec-dev1-15, D-rec-dev4-08, D-rec-dev4-12, D-rec-dev3-10 |
@@ -159,19 +260,22 @@ Cần PO xem trước:
 
 ## Việc dev vòng sau nếu các dòng ĐỔI được duyệt
 
-1. D-rec-dev3-02 + D-rec-dev4-02 + D-rec-dev4-03: hoàn thiện cổng ứng viên (khóa ký từ kho bí mật, audit, chọn giờ phỏng vấn, trả lời offer, upload scan).
-2. D-rec-dev3-17, D-rec-int-07, D-rec-dev1-18: sửa R-07; thêm chiều recruiter cho R-13; đăng ký các báo cáo rec vào `ReportProvider`.
-3. D-rec-int-05: mở rộng phạm vi ẩn danh hóa.
-4. D-rec-dev3-08, D-rec-int-04: nhắc làm bài đánh giá; nạp mẫu thư có sẵn (sau khi BA gửi nội dung).
-5. Việc nhỏ: D-rec-dev1-04 (cảnh báo on-cost = 0), D-rec-dev1-16 (báo quản lý khi nhân viên ứng tuyển nội bộ), D-rec-dev3-06 (setting giờ làm việc).
-6. D-rec-dev4-09: sau khi Architect chọn (a) hoặc (b).
+Vòng 2 (2026-12-23) đã làm các dòng ĐỔI của vòng 1, trừ D-rec-dev4-09 và D-rec-int-04 (xem mục "Vòng 2"). Vòng 3, nếu các dòng ĐỔI vòng 2 được duyệt:
+
+1. D-rec-r2-dev4-04: giới hạn upload trong cấu hình chung (cần trước khi thử cổng với file thật).
+2. D-rec-r2-dev1-02: dò trùng hồ sơ nội bộ theo nhân viên × tin tuyển dụng.
+3. D-rec-r2-dev3-01, D-rec-r2-dev3-06: ngày bội ước cho R-07; tách mã mẫu `INTERVIEW_SLOTS_PROPOSED`.
+4. Sửa lỗi: D-rec-r2-dev4-06 (file đang quét), D-rec-r2-int-02 (i18n `plan.prefilled`).
+5. D-rec-r2-dev2-05: liệt kê sự kiện lịch còn lại khi ẩn danh hóa.
+6. Nếu PO duyệt D-rec-r2-dev3-05: trang cổng ứng viên.
+7. Còn treo từ vòng 1: D-rec-dev4-09 (sau khi Architect chọn a/b), D-rec-int-04 (sau khi BA gửi nội dung 8 mẫu thư).
 
 ## Ký duyệt
 
 | Vai trò | Người | Ngày | Ghi chú |
 |---|---|---|---|
 | PM | | | |
-| PO | | | Các dòng `[PO-confirm]`: dev1-11, dev3-09, int-04, int-06 |
+| PO | | | Các dòng `[PO-confirm]`: dev1-11, dev3-09, int-04, int-06; vòng 2: r2-dev3-05 / r2-dev4-05 |
 | Architect | | | |
 | Security | | | |
 | BA-REC | | | |
