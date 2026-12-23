@@ -62,4 +62,17 @@ export const PayrollPermissions = {
   PAYSLIP_PRINT: 'pay.payslip.print',
   SETTLEMENT_VIEW: 'pay.settlement.view',
   SETTLEMENT_UPDATE: 'pay.settlement.update',
+  // Dev3 pay-p2: statutory SI / PIT (BR-PAY-048, 049, 059 P2, 063, 064)
+  /** Retroactive SI adjustments with late-payment interest (BR-PAY-048). */
+  SI_RETRO: 'pay.si_retro.manage',
+  /** SI liabilities of a legal entity (BR-PAY-049). */
+  SI_DEBT_VIEW: 'pay.si_debt.view',
+  /** SI payments and employee SI arrears (BR-PAY-049). */
+  SI_DEBT_UPDATE: 'pay.si_debt.update',
+  /** Prior-employer income for the PIT finalisation (BR-PAY-063). */
+  PIT_PRIOR_INCOME: 'pay.pit_prior.update',
+  /** How retro pay is taxed per legal entity (BR-PAY-064). */
+  PIT_RETRO: 'pay.pit_retro.configure',
+  /** Sign and transmit PIT withholding certificates (BR-PAY-059 P2). */
+  PIT_SIGN: 'pay.pit_sign.execute',
 } as const;

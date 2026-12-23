@@ -88,6 +88,12 @@ export const payrollMenu: MenuEntry[] = [
       { key: 'pay-pit-residency', labelKey: 'nav.pay.pitResidency', path: '/payroll/pit/residency', permissions: [P.PIT_VIEW] },
       { key: 'pay-pit-certificates', labelKey: 'nav.pay.pitCertificates', path: '/payroll/pit/certificates', permissions: [P.PIT_DECLARATION] },
       { key: 'pay-casual-income', labelKey: 'nav.pay.casualIncome', path: '/payroll/casual-income', permissions: [P.PIT_VIEW] },
+      // Dev3 pay-p2: statutory SI / PIT
+      { key: 'pay-si-retro', labelKey: 'nav.pay.siRetro', path: '/payroll/si-retro', permissions: [P.SI_RETRO] },
+      { key: 'pay-si-debts', labelKey: 'nav.pay.siDebts', path: '/payroll/si-debts', permissions: [P.SI_DEBT_VIEW] },
+      { key: 'pay-pit-prior-income', labelKey: 'nav.pay.pitPriorIncome', path: '/payroll/pit/prior-income', permissions: [P.PIT_VIEW] },
+      { key: 'pay-pit-retro', labelKey: 'nav.pay.pitRetro', path: '/payroll/pit/retro', permissions: [P.PIT_VIEW] },
+      { key: 'pay-pit-sign', labelKey: 'nav.pay.pitSign', path: '/payroll/pit/sign', permissions: [P.PIT_DECLARATION] },
     ],
   },
   {
