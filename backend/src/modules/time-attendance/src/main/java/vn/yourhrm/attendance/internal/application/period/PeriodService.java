@@ -82,6 +82,10 @@ public class PeriodService {
 
     /** Checklist codes that can never be waived. */
     static final Set<String> NOT_WAIVABLE = Set.of("STD_METHOD_MISSING");
+
+    /** Dev4 ta-p2: close checklist items of other areas; field-injected to keep the constructor unchanged. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<CloseChecklistContributor> extraChecks;
     private static final DateTimeFormatter VN_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     public record ChecklistItem(String code, long count, boolean blocking, boolean waivable) {
@@ -594,6 +598,15 @@ public class PeriodService {
             if (c.count() > 0) {
                 counts.put(c.code(), c.count());
             }
+        }
+        // Dev4 ta-p2: items of other areas (pending trips / WFH BR-ATT-070, manager sign-off BR-ATT-078)
+        if (extraChecks != null) {
+            extraChecks.orderedStream().forEach(x -> x.items(p.id(), p.legalEntityId(), p.periodStart(), to,
+                    employmentId).forEach((k, v) -> {
+                        if (v != null && v > 0) {
+                            counts.merge(k, v, Long::sum);
+                        }
+                    }));
         }
         List<ChecklistItem> items = new ArrayList<>();
         boolean canClose = true;

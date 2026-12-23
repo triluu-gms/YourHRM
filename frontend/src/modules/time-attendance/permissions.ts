@@ -69,6 +69,16 @@ export const AttendancePermissions = {
   PUNCH_CHECKIN: 'att.punch.checkin',
   PUNCH_REVIEW: 'att.punch.review',
   CAPTURE_SENSITIVE_VIEW: 'att.punch_capture.view_sensitive',
+  // Dev4 ta-p2
+  TRIP_VIEW: 'att.trip.view',
+  TRIP_REQUEST: 'att.trip.request',
+  TRIP_MANAGE: 'att.trip.manage',
+  TEAM_CALENDAR_VIEW: 'att.team_calendar.view',
+  TEAM_CALENDAR_CONFIG: 'att.team_calendar.config',
+  MSS_VIEW: 'att.mss.view',
+  TIMESHEET_CONFIRM: 'att.timesheet.confirm',
+  TIMESHEET_SIGNOFF: 'att.timesheet.signoff',
+  ESCALATION_RUN: 'att.escalation.run',
 } as const;
 
 export type AttendancePermission = (typeof AttendancePermissions)[keyof typeof AttendancePermissions];

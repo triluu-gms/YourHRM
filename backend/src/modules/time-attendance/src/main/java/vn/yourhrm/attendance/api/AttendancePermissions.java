@@ -284,4 +284,35 @@ public final class AttendancePermissions {
      * audited.
      */
     public static final String CAPTURE_SENSITIVE_VIEW = "att.punch_capture.view_sensitive";
+    // Dev4 ta-p2 -------------------------------------------------------------------------------------------------
+
+    /** Business trips and work-from-home requests (BR-ATT-070): read, data-scoped per employment. */
+    public static final String TRIP_VIEW = "att.trip.view";
+
+    /**
+     * File a trip / WFH request and withdraw it while pending (BR-ATT-070); SELF scope for employees (ESS), wider for
+     * managers filing on behalf. An approved one is cancelled by the employee only before its start.
+     */
+    public static final String TRIP_REQUEST = "att.trip.request";
+
+    /** HR: cancel an approved trip / WFH at any time, with a reason (BR-ATT-070). */
+    public static final String TRIP_MANAGE = "att.trip.manage";
+
+    /** The team absence calendar (BR-ATT-069): approved / pending absences of the employments in scope. */
+    public static final String TEAM_CALENDAR_VIEW = "att.team_calendar.view";
+
+    /** Minimum staffing per org unit that the team calendar checks (BR-ATT-069). */
+    public static final String TEAM_CALENDAR_CONFIG = "att.team_calendar.config";
+
+    /** The manager dashboard (BR-ATT-081): who is present / late / absent / on leave today, pending approvals, OT. */
+    public static final String MSS_VIEW = "att.mss.view";
+
+    /** Confirm or dispute one's own monthly timesheet in ESS (BR-ATT-077), SELF scope. */
+    public static final String TIMESHEET_CONFIRM = "att.timesheet.confirm";
+
+    /** Sign off the timesheets of a unit before HR closes the period (BR-ATT-078), org-unit scope. */
+    public static final String TIMESHEET_SIGNOFF = "att.timesheet.signoff";
+
+    /** Run the escalation of requests pending before the close (BR-ATT-084) by hand; tenant-wide or per LE. */
+    public static final String ESCALATION_RUN = "att.escalation.run";
 }

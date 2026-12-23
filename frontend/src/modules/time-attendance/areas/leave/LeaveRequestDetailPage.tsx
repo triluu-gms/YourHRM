@@ -15,6 +15,7 @@ import { EmploymentRef, formatQty, fromIso, LeaveTypeName, LegalEntityName, NS, 
 import { leaveDateRange } from './LeaveRequestsPage';
 import { SiClaimFields, siFormToInput } from './NewLeaveRequestDrawer';
 import { LeaveRequestFiles } from './LeaveRequestFiles';
+import { CancelLeaveButton, CancellationHistoryCard, SiSickUsageCard } from './LeaveCancellation';
 
 /** One leave request: facts, withdraw (pending), maternity early return (approved) and the SI claim data (P3). */
 export function LeaveRequestDetailPage({ requestId }: { requestId: UUID }) {
@@ -50,6 +51,8 @@ export function LeaveRequestDetailPage({ requestId }: { requestId: UUID }) {
                 </Button>
               </PermissionGate>
             ) : null}
+            {/* Dev4 ta-p2, BR-ATT-066 */}
+            <CancelLeaveButton r={r} />
             {r.status === 'APPROVED' && isMaternity && !r.actualReturnDate ? (
               <PermissionGate anyOf={P.LEAVE_REQUEST_MANAGE}>
                 <Button onClick={() => setReturning(true)}>{t('detail.earlyReturn')}</Button>
@@ -95,6 +98,9 @@ export function LeaveRequestDetailPage({ requestId }: { requestId: UUID }) {
         />
       </Card>
       <SiClaimCard r={r} category={type?.data.category} required={!!type?.data.requiresSiClaimData} />
+      {/* Dev4 ta-p2, BR-ATT-064 / 066 */}
+      {type?.data.category === 'SICK' ? <SiSickUsageCard employmentId={r.employmentId} year={Number(r.startDate.slice(0, 4))} /> : null}
+      <CancellationHistoryCard requestId={r.id} />
       <WithdrawModal r={r} open={withdrawing} onClose={() => setWithdrawing(false)} />
       <EarlyReturnModal r={r} open={returning} onClose={() => setReturning(false)} />
     </div>

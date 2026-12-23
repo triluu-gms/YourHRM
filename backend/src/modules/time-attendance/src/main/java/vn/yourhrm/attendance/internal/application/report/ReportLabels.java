@@ -104,6 +104,9 @@ final class ReportLabels {
             Map.entry("PENDING_LEAVE", new Label("Đơn nghỉ chờ duyệt", "Pending leave requests")),
             Map.entry("PENDING_OVERTIME", new Label("Đăng ký làm thêm chờ duyệt", "Pending overtime requests")),
             Map.entry("PENDING_CORRECTION", new Label("Điều chỉnh công chờ duyệt", "Pending corrections")),
+            // Dev4 ta-p2 (BR-ATT-070, BR-ATT-078)
+            Map.entry("PENDING_TRIP", new Label("Công tác / làm việc tại nhà chờ duyệt", "Pending trips / WFH")),
+            Map.entry("SIGNOFF_MISSING", new Label("Đơn vị chưa ký duyệt bảng công", "Units without timesheet sign-off")),
             Map.entry("OPEN", new Label("Đang mở", "Open")),
             Map.entry("IN_REVIEW", new Label("Đang rà soát", "In review")),
             Map.entry("CLOSED", new Label("Đã chốt", "Closed")),

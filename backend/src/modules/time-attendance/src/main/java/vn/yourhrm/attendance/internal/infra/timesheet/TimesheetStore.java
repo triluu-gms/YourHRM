@@ -268,6 +268,36 @@ public class TimesheetStore {
                 out.add(new LeaveDay(d, r.code(), part));
             }
         }
+        // Dev4 ta-p2, BR-ATT-070: approved business trips (CT / CTNN) and work from home (WFH) reach the day like a
+        // leave of a worked code kind (TRIP / WFH): the day counts as worked without punches
+        List<Req> trips = db.jdbc().sql("""
+                        select start_date, end_date, start_part, end_part,
+                               case when is_overseas then 'CTNN' else 'CT' end, 'DAY', null::time, null::time
+                          from att.business_trip
+                         where tenant_id = :t and employment_id = :e and status = 'APPROVED'
+                           and start_date <= :to and end_date >= :f
+                        union all
+                        select start_date, end_date, start_part, end_part, 'WFH', 'DAY', null::time, null::time
+                          from att.remote_work_request
+                         where tenant_id = :t and employment_id = :e and status = 'APPROVED'
+                           and start_date <= :to and end_date >= :f
+                         order by 1""")
+                .param("t", tenant()).param("e", employmentId).param("f", from).param("to", to)
+                .query((rs, n) -> new Req(rs.getObject(1, LocalDate.class), rs.getObject(2, LocalDate.class),
+                        rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6), null, null))
+                .list();
+        for (Req r : trips) {
+            for (LocalDate d = r.start().isBefore(from) ? from : r.start(); !d.isAfter(r.end()) && !d.isAfter(to);
+                    d = d.plusDays(1)) {
+                String part = "FULL";
+                if (d.equals(r.start()) && "PM".equals(r.startPart())) {
+                    part = "PM";
+                } else if (d.equals(r.end()) && "AM".equals(r.endPart())) {
+                    part = "AM";
+                }
+                out.add(new LeaveDay(d, r.code(), part));
+            }
+        }
         return out;
     }
 

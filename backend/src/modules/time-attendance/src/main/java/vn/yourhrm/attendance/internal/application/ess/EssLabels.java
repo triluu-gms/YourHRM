@@ -66,7 +66,10 @@ public final class EssLabels {
     private static final Map<String, Label> KINDS = Map.of(
             "LEAVE", new Label("Đơn nghỉ", "Leave request"),
             "OVERTIME", new Label("Đăng ký làm thêm giờ", "Overtime request"),
-            "CORRECTION", new Label("Điều chỉnh chấm công", "Attendance correction"));
+            "CORRECTION", new Label("Điều chỉnh chấm công", "Attendance correction"),
+            // Dev4 ta-p2, BR-ATT-070
+            "TRIP", new Label("Công tác", "Business trip"),
+            "WFH", new Label("Làm việc tại nhà", "Work from home"));
 
     public static String dayType(String code, String lang) {
         return of(DAY_TYPES, code, lang);

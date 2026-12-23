@@ -50,7 +50,13 @@
       "connectors": "Time clock connectors",
       "geofences": "Check-in zones",
       "checkInReview": "Check-in review",
-      "myCheckIn": "Check in"
+      "myCheckIn": "Check in",
+      "mssGroup": "Team (manager)",
+      "mssDashboard": "Team today",
+      "teamCalendar": "Team calendar",
+      "tripRequests": "Business trips & WFH",
+      "myTeamCalendar": "My team calendar",
+      "myTimesheetConfirmation": "Confirm my timesheet"
     }
   }
 }

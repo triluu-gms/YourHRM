@@ -50,7 +50,13 @@
       "connectors": "Connector máy chấm công",
       "geofences": "Vùng chấm công",
       "checkInReview": "Rà soát lượt chấm",
-      "myCheckIn": "Chấm công"
+      "myCheckIn": "Chấm công",
+      "mssGroup": "Nhóm (quản lý)",
+      "mssDashboard": "Nhóm hôm nay",
+      "teamCalendar": "Lịch nghỉ của nhóm",
+      "tripRequests": "Công tác & làm việc tại nhà",
+      "myTeamCalendar": "Lịch nghỉ nhóm của tôi",
+      "myTimesheetConfirmation": "Xác nhận bảng công"
     }
   }
 }

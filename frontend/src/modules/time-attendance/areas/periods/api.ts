@@ -21,6 +21,9 @@ export const CHECKLIST_CODES = [
   'PENDING_LEAVE',
   'PENDING_OVERTIME',
   'PENDING_CORRECTION',
+  // Dev4 ta-p2: trips / WFH pending (BR-ATT-070), units without manager sign-off (BR-ATT-078)
+  'PENDING_TRIP',
+  'SIGNOFF_MISSING',
 ] as const;
 
 /** `AttendanceResults.Hold.status`. */

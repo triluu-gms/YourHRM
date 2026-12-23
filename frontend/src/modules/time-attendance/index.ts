@@ -16,6 +16,7 @@ import { policyRoutes } from './areas/policy/routes';
 import { toilRoutes } from './areas/toil/routes';
 // Dev2 ta-p2
 import { captureRoutes } from './areas/capture/routes';
+import { mssRoutes } from './areas/mss/routes'; // Dev4 ta-p2
 import './common/i18n';
 import { LeaveWorkflowPanel } from './areas/leave/LeaveRequestFiles';
 
@@ -43,4 +44,5 @@ export const attendanceRoutes = [
   ...toilRoutes,
   // Dev2 ta-p2
   ...captureRoutes,
+  ...mssRoutes, // Dev4 ta-p2
 ];

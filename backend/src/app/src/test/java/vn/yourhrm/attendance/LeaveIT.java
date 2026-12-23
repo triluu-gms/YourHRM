@@ -306,7 +306,7 @@ class LeaveIT extends IntegrationTest {
         postJson(w.ess(), "/leave-requests/" + second + "/withdraw", "{\"reason\":\"Đổi kế hoạch\"}")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("WITHDRAWN"));
         postJson(w.ess(), "/leave-requests/" + first + "/withdraw", "{}").andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("cancel-approved-not-supported"));
+                .andExpect(jsonPath("$.code").value("approved-use-cancel"));
         // an approved leave event went out
         assertThat(ADMIN.queryForObject("""
                 select count(*) from att.outbox_event where tenant_id = ? and event_type = 'att.AbsenceChanged'""",

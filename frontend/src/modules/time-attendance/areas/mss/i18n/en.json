@@ -1,0 +1,151 @@
+{
+  "dashboard": {
+    "title": "Team attendance today",
+    "subTitle": "Who is in, late, absent or away, pending approvals and overtime against the caps",
+    "date": "Day",
+    "members": "Team members",
+    "pending": "Pending approvals",
+    "otWarnings": "{count, plural, one {# employee} other {# employees}} close to an overtime cap",
+    "otExceeded": "{count, plural, one {# employee} other {# employees}} over an overtime cap",
+    "empty": "Nobody in your scope on this day."
+  },
+  "status": {
+    "PRESENT": "Present",
+    "LATE": "Late",
+    "ABSENT": "Absent",
+    "NOT_YET": "Not in yet",
+    "ON_LEAVE": "On leave",
+    "ON_TRIP": "On a business trip",
+    "WFH": "Working from home",
+    "OFF": "Day off"
+  },
+  "kind": {
+    "LEAVE": "Leave",
+    "OVERTIME": "Overtime",
+    "CORRECTION": "Correction",
+    "TRIP": "Business trip",
+    "WFH": "Work from home",
+    "AWAY": "Away"
+  },
+  "field": {
+    "employee": "Employee",
+    "status": "Status",
+    "firstIn": "First in",
+    "shiftStart": "Shift start",
+    "ot": "Overtime month / cap",
+    "date": "Date",
+    "scheduled": "Scheduled",
+    "away": "Away (approved)",
+    "awayPending": "Away (pending)",
+    "available": "Available",
+    "minimum": "Minimum",
+    "period": "Period",
+    "from": "From",
+    "to": "To",
+    "days": "Days",
+    "destination": "Destination",
+    "reason": "Reason",
+    "comment": "Comment",
+    "unit": "Org unit",
+    "employees": "Employees",
+    "openExceptions": "Open exceptions",
+    "openRequests": "Pending requests",
+    "disputed": "Disputed",
+    "signoff": "Sign-off",
+    "answer": "My answer",
+    "window": "Window"
+  },
+  "team": {
+    "title": "Team calendar",
+    "subTitle": "Approved and pending absences of your team and days under the minimum staffing",
+    "range": "Range",
+    "under": "Under minimum",
+    "underIfPending": "Under minimum if the pending requests are approved",
+    "absences": "Absences",
+    "staffing": "Staffing per day",
+    "pendingTag": "Pending"
+  },
+  "trips": {
+    "title": "Business trips & work from home",
+    "subTitle": "Requests approved through the workflow; approved days count as worked",
+    "cancel": "Cancel",
+    "cancelTitle": "Cancel the approved request",
+    "cancelled": "Request cancelled",
+    "overseas": "Overseas ({country})"
+  },
+  "tripStatus": {
+    "DRAFT": "Draft",
+    "PENDING": "Pending approval",
+    "APPROVED": "Approved",
+    "REJECTED": "Rejected",
+    "CANCELLED": "Cancelled"
+  },
+  "confirm": {
+    "title": "Confirm my timesheet",
+    "subTitle": "Confirm your monthly timesheet or report what is wrong",
+    "confirm": "Confirm",
+    "dispute": "Report a problem",
+    "disputeTitle": "What is wrong with this timesheet?",
+    "confirmed": "Timesheet confirmed",
+    "disputed": "Your report was sent; HR will review it",
+    "closed": "Not open",
+    "untilClose": "until the close",
+    "disabled": "Your company does not use timesheet confirmation.",
+    "answer": {
+      "CONFIRMED": "Confirmed",
+      "DISPUTED": "Disputed",
+      "NONE": "Not answered"
+    }
+  },
+  "signoff": {
+    "title": "Timesheet sign-off",
+    "subTitle": "Managers sign off their unit's timesheets before HR closes the period",
+    "required": "Sign-off is required before the close",
+    "optional": "Sign-off is optional",
+    "sign": "Sign off",
+    "signed": "Signed off",
+    "revoke": "Revoke",
+    "revokeTitle": "Revoke the sign-off",
+    "revoked": "Sign-off revoked",
+    "notSigned": "Not signed",
+    "state": {
+      "SIGNED": "Signed",
+      "REVOKED": "Revoked"
+    }
+  },
+  "escalation": {
+    "run": "Escalate pending requests now",
+    "done": "{count, plural, one {# request} other {# requests}} escalated",
+    "title": "Escalations before the close",
+    "none": "No request escalated for this period.",
+    "kind": "Request",
+    "pendingSince": "Pending since",
+    "escalatedAt": "Escalated at",
+    "tasksMoved": "Tasks moved",
+    "triggeredBy": "Triggered by",
+    "kinds": {
+      "LEAVE": "Leave",
+      "OVERTIME": "Overtime",
+      "CORRECTION": "Correction",
+      "TRIP": "Business trip",
+      "WFH": "Work from home"
+    }
+  },
+  "errors": {
+    "trip-overlap": "Another business trip or work-from-home request already covers these days.",
+    "leave-overlap": "A leave request already covers these days.",
+    "destination-required": "A business trip needs a destination.",
+    "country-required": "An overseas trip needs the country (not Vietnam).",
+    "no-working-days": "The range has no working day in the schedule.",
+    "request-started": "The request has started: ask HR to cancel it.",
+    "not-approved": "Only an approved request can be cancelled.",
+    "confirmation-disabled": "Timesheet confirmation is not enabled.",
+    "confirmation-window-closed": "This timesheet cannot be confirmed now.",
+    "dispute-details-required": "Describe what is wrong or choose a day to correct.",
+    "dispute-outside-period": "The disputed day must be in the period.",
+    "no-days": "The org unit has no computed day in the period.",
+    "not-signed": "The sign-off is not active.",
+    "min-staffing-overlap": "A later minimum of this unit overlaps the range.",
+    "org-unit-not-in-scope": "The org unit is outside your data scope."
+  }
+}

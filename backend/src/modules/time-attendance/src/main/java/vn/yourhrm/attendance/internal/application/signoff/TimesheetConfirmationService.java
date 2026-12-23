@@ -1,0 +1,168 @@
+package vn.yourhrm.attendance.internal.application.signoff;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import vn.yourhrm.attendance.api.AttendancePermissions;
+import vn.yourhrm.attendance.internal.application.ess.AttendanceEssService;
+import vn.yourhrm.attendance.internal.application.timesheet.CorrectionService;
+import vn.yourhrm.attendance.internal.application.timesheet.CorrectionService.RequestInput;
+import vn.yourhrm.attendance.internal.infra.AttTransactional;
+import vn.yourhrm.attendance.internal.infra.period.AttendancePeriodStore;
+import vn.yourhrm.attendance.internal.infra.period.AttendancePeriodStore.Period;
+import vn.yourhrm.attendance.internal.infra.punch.PunchStore;
+import vn.yourhrm.attendance.internal.infra.signoff.SignoffStore;
+import vn.yourhrm.attendance.internal.infra.signoff.SignoffStore.Confirmation;
+import vn.yourhrm.attendance.internal.infra.signoff.SignoffStore.PeriodRef;
+import vn.yourhrm.core.api.Settings;
+import vn.yourhrm.shared.auth.api.AuthorizationService;
+import vn.yourhrm.shared.auth.api.AuthorizationTarget;
+import vn.yourhrm.shared.common.error.ApiException;
+import vn.yourhrm.shared.common.time.BusinessClock;
+
+/**
+ * The employee's optional confirmation of the monthly timesheet in ESS (BR-ATT-077). When the legal entity enables it
+ * ({@value SignoffCatalogues#SETTING_CONFIRM_ENABLED}), an employee answers for an attendance period that is OPEN or
+ * IN_REVIEW, from the period's last day for {@value SignoffCatalogues#SETTING_CONFIRM_WINDOW_DAYS} days (0 = until
+ * it is closed): CONFIRMED, or DISPUTED with a comment and/or day corrections, each of which is filed as a correction
+ * request (BR-ATT-036, workflow {@code att.ATT_CORRECTION}) and blocks the close as PENDING_CORRECTION until decided.
+ * The answer can be changed while the window is open. Not answering never blocks anything.
+ */
+@Service
+public class TimesheetConfirmationService {
+
+    public record Dispute(LocalDate workDate, String correctionType, java.time.Instant requestedIn,
+            java.time.Instant requestedOut, String requestedCode, String reasonText) {
+    }
+
+    public record AnswerInput(UUID employmentId, String action, String comment, List<Dispute> disputes) {
+    }
+
+    /** One period as the employee sees it: whether it can be answered now and the current answer. */
+    public record MyPeriod(UUID periodId, LocalDate periodStart, LocalDate periodEnd, String periodStatus,
+            boolean enabled, LocalDate windowFrom, LocalDate windowTo, boolean open, String answer, String comment,
+            List<UUID> correctionIds, java.time.Instant answeredAt) {
+    }
+
+    private final SignoffStore store;
+    private final AttendancePeriodStore periods;
+    private final PunchStore punches;
+    private final CorrectionService corrections;
+    private final Settings settings;
+    private final AuthorizationService authz;
+    private final BusinessClock clock;
+    private final ObjectProvider<AttendanceEssService> me;
+
+    public TimesheetConfirmationService(SignoffStore store, AttendancePeriodStore periods, PunchStore punches,
+            CorrectionService corrections, Settings settings, AuthorizationService authz, BusinessClock clock,
+            ObjectProvider<AttendanceEssService> me) {
+        this.store = store;
+        this.periods = periods;
+        this.punches = punches;
+        this.corrections = corrections;
+        this.settings = settings;
+        this.authz = authz;
+        this.clock = clock;
+        this.me = me;
+    }
+
+    /** My attendance periods of the last three months with their confirmation state. */
+    @AttTransactional(readOnly = true)
+    public List<MyPeriod> mine(UUID requestedEmployment) {
+        UUID e = me.getObject().employment(requestedEmployment);
+        LocalDate today = clock.today();
+        PunchStore.Placement p = punches.placement(e, today).orElseThrow(() -> ApiException.notFound("Employment", e));
+        List<MyPeriod> out = new ArrayList<>();
+        for (PeriodRef r : store.periods(p.legalEntityId(), today.minusMonths(3), today)) {
+            out.add(view(e, p.legalEntityId(), r.id(), r.periodStart(), r.periodEnd(), r.status()));
+        }
+        return out;
+    }
+
+    /** Confirms or disputes my timesheet of the period. */
+    @AttTransactional
+    public MyPeriod answer(UUID periodId, AnswerInput in) {
+        UUID e = me.getObject().employment(in.employmentId());
+        Period period = periods.find(periodId).orElseThrow(() -> ApiException.notFound("Attendance period", periodId));
+        PunchStore.Placement p = punches.placement(e, period.periodEnd())
+                .orElseThrow(() -> ApiException.notFound("Employment", e));
+        if (!p.legalEntityId().equals(period.legalEntityId())) {
+            throw ApiException.notFound("Attendance period", periodId);
+        }
+        if (!authz.can(AttendancePermissions.TIMESHEET_CONFIRM, new AuthorizationTarget.Employee(e,
+                p.legalEntityId(), p.orgUnitId(), p.locationId()), period.periodEnd())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "employment-not-in-scope",
+                    "You may not confirm this timesheet");
+        }
+        MyPeriod state = view(e, p.legalEntityId(), period.id(), period.periodStart(), period.periodEnd(),
+                period.status());
+        if (!state.enabled()) {
+            throw ApiException.conflict("confirmation-disabled", "Timesheet confirmation is not enabled");
+        }
+        if (!state.open()) {
+            throw ApiException.conflict("confirmation-window-closed", "The period cannot be confirmed now (window "
+                    + state.windowFrom() + " - " + (state.windowTo() == null ? "close" : state.windowTo())
+                    + ", period " + period.status() + ")");
+        }
+        String action = in.action() == null ? "" : in.action().strip().toUpperCase(Locale.ROOT);
+        String comment = in.comment() == null || in.comment().isBlank() ? null : in.comment().strip();
+        List<Dispute> disputes = in.disputes() == null ? List.of() : in.disputes();
+        List<UUID> ids = new ArrayList<>();
+        switch (action) {
+            case "CONFIRM" -> {
+                if (!disputes.isEmpty()) {
+                    throw ApiException.unprocessable("confirm-with-disputes", "A confirmation carries no disputes");
+                }
+            }
+            case "DISPUTE" -> {
+                if (comment == null && disputes.isEmpty()) {
+                    throw ApiException.unprocessable("dispute-details-required",
+                            "A dispute needs a comment or at least one day to correct");
+                }
+                for (Dispute d : disputes) {
+                    if (d.workDate() == null || d.workDate().isBefore(period.periodStart())
+                            || d.workDate().isAfter(period.periodEnd())) {
+                        throw ApiException.unprocessable("dispute-outside-period",
+                                "A disputed day lies in the period");
+                    }
+                    ids.add(corrections.request(e, new RequestInput(d.workDate(), d.correctionType(), d.requestedIn(),
+                            d.requestedOut(), d.requestedCode(), "TIMESHEET_DISPUTE",
+                            d.reasonText() == null || d.reasonText().isBlank() ? comment : d.reasonText(),
+                            List.of())).id());
+                }
+            }
+            default -> throw ApiException.unprocessable("invalid-action", "The action is CONFIRM or DISPUTE");
+        }
+        store.upsertConfirmation(period.id(), e, p.legalEntityId(), p.orgUnitId(),
+                "CONFIRM".equals(action) ? "CONFIRMED" : "DISPUTED", comment, ids);
+        return view(e, p.legalEntityId(), period.id(), period.periodStart(), period.periodEnd(), period.status());
+    }
+
+    /** HR: the answers of a period in the caller's timesheet view scope. */
+    @AttTransactional(readOnly = true)
+    public List<Confirmation> ofPeriod(UUID periodId) {
+        Period period = periods.find(periodId).orElseThrow(() -> ApiException.notFound("Attendance period", periodId));
+        return store.confirmations(period.id(), authz.scopeFor(AttendancePermissions.TIMESHEET_VIEW,
+                period.periodEnd()));
+    }
+
+    private MyPeriod view(UUID employmentId, UUID legalEntityId, UUID periodId, LocalDate start, LocalDate end,
+            String status) {
+        Settings.Scope scope = new Settings.Scope(legalEntityId, null);
+        boolean enabled = settings.booleanValue(SignoffCatalogues.SETTING_CONFIRM_ENABLED, scope, end);
+        long window = settings.longValue(SignoffCatalogues.SETTING_CONFIRM_WINDOW_DAYS, scope, end);
+        LocalDate windowTo = window <= 0 ? null : end.plusDays(window);
+        LocalDate today = clock.today();
+        boolean open = enabled && ("OPEN".equals(status) || "IN_REVIEW".equals(status)) && !today.isBefore(end)
+                && (windowTo == null || !today.isAfter(windowTo));
+        Confirmation c = store.confirmation(periodId, employmentId).orElse(null);
+        return new MyPeriod(periodId, start, end, status, enabled, end, windowTo, open,
+                c == null ? null : c.status(), c == null ? null : c.comment(),
+                c == null ? List.of() : c.correctionIds(), c == null ? null : c.answeredAt());
+    }
+}
