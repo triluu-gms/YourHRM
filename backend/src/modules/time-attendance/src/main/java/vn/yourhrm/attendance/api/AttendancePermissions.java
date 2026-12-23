@@ -211,4 +211,34 @@ public final class AttendancePermissions {
      * reports need only that view permission.
      */
     public static final String REPORT_EXPORT = "att.report.export";
+
+    // Dev2 ta-p2: online time capture (BR-ATT-021/023/024/026/085)
+
+    /**
+     * Push punches from an online connector or an external system (BR-ATT-021 / 085): {@code /connector/**} batches,
+     * heartbeats and vendor payloads. Granted to the technical account / API client of a connector agent, scoped to
+     * the devices' legal entities / locations.
+     */
+    public static final String DEVICE_INGEST = "att.device.ingest";
+
+    /** View check-in zones (geofence centre / radius, allowed Wi-Fi), BR-ATT-023. */
+    public static final String GEOFENCE_VIEW = "att.geofence.view";
+
+    /** Create and change check-in zones (BR-ATT-023). */
+    public static final String GEOFENCE_UPDATE = "att.geofence.update";
+
+    /**
+     * Check in / out myself on the mobile app or the ESS web (BR-ATT-023 / 024). Only its SELF scope is used: the
+     * punch is always the caller's own.
+     */
+    public static final String PUNCH_CHECKIN = "att.punch.checkin";
+
+    /** Review mobile / web punches held for review (outside the zone, spoofed location) and accept or reject them. */
+    public static final String PUNCH_REVIEW = "att.punch.review";
+
+    /**
+     * See the sensitive data of a check-in held for review: the GPS position and the selfie (NFR-ATT-008). Every read is
+     * audited.
+     */
+    public static final String CAPTURE_SENSITIVE_VIEW = "att.punch_capture.view_sensitive";
 }

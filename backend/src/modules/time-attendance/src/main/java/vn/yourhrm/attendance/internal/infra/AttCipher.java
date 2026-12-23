@@ -79,6 +79,49 @@ public class AttCipher {
         }
     }
 
+    /**
+     * Encrypts binary {@code data} of the person for {@code column} (check-in selfie, Dev2 ta-p2); null / empty stays
+     * null. Same scheme as {@link #encrypt}.
+     */
+    public Sealed encryptBytes(UUID tenantId, UUID personId, String column, byte[] data) {
+        if (data == null || data.length == 0) {
+            return null;
+        }
+        SubjectKey key = keys().current(tenantId, SubjectKeys.PERSON, personId);
+        try {
+            byte[] iv = new byte[IV_BYTES];
+            random.nextBytes(iv);
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key.plaintext(), "AES"), new GCMParameterSpec(TAG_BITS, iv));
+            c.updateAAD(aad(personId, column));
+            byte[] ct = c.doFinal(data);
+            return new Sealed(ByteBuffer.allocate(IV_BYTES + ct.length).put(iv).put(ct).array(), key.version());
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("Encrypting " + column + " failed", e);
+        } finally {
+            Arrays.fill(key.plaintext(), (byte) 0);
+        }
+    }
+
+    /** Decrypts a value of {@link #encryptBytes}; null stays null. */
+    public byte[] decryptBytes(UUID tenantId, UUID personId, String column, byte[] sealed, int keyVersion) {
+        if (sealed == null) {
+            return null;
+        }
+        byte[] key = keys().key(tenantId, SubjectKeys.PERSON, personId, keyVersion);
+        try {
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"),
+                    new GCMParameterSpec(TAG_BITS, sealed, 0, IV_BYTES));
+            c.updateAAD(aad(personId, column));
+            return c.doFinal(sealed, IV_BYTES, sealed.length - IV_BYTES);
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("Decrypting " + column + " failed", e);
+        } finally {
+            Arrays.fill(key, (byte) 0);
+        }
+    }
+
     /** The last 4 characters of a value (display hint), null when absent. */
     public static String last4(String value) {
         if (value == null || value.isBlank()) {
