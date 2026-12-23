@@ -45,7 +45,12 @@
       "daySwaps": "Hoán đổi ngày làm việc",
       "myShiftSwaps": "Đổi ca của tôi",
       "policies": "Bộ chính sách chấm công",
-      "toil": "Nghỉ bù (TOIL)"
+      "toil": "Nghỉ bù (TOIL)",
+      "captureGroup": "Chấm công trực tuyến",
+      "connectors": "Connector máy chấm công",
+      "geofences": "Vùng chấm công",
+      "checkInReview": "Rà soát lượt chấm",
+      "myCheckIn": "Chấm công"
     }
   }
 }

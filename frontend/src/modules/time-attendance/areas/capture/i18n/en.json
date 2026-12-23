@@ -1,0 +1,120 @@
+{
+  "field": {
+    "range": "Date range",
+    "legalEntity": "Legal entity",
+    "location": "Location",
+    "note": "Note"
+  },
+  "outcome": {
+    "ACCEPTED": "Recorded",
+    "REVIEW": "Needs review",
+    "REJECTED": "Rejected"
+  },
+  "review": {
+    "PENDING": "Awaiting review",
+    "APPROVED": "Accepted",
+    "REJECTED": "Rejected"
+  },
+  "channel": {
+    "MOBILE": "Mobile",
+    "WEB": "Web"
+  },
+  "direction": {
+    "IN": "In",
+    "OUT": "Out",
+    "UNKNOWN": "—"
+  },
+  "reason": {
+    "OUTSIDE_ZONE": "Outside the check-in zone",
+    "NO_ZONE_CONFIGURED": "No check-in zone configured",
+    "NO_LOCATION": "No location",
+    "LOW_ACCURACY": "Low GPS accuracy",
+    "WIFI_NOT_ALLOWED": "Wi-Fi not allowed",
+    "MOCK_LOCATION": "Spoofed location detected",
+    "ROOTED_DEVICE": "Rooted / jailbroken device",
+    "IMPOSSIBLE_TRAVEL": "Impossible travel",
+    "SUSPICIOUS_ACCURACY": "Suspicious GPS accuracy",
+    "SELFIE_MISSING": "Selfie missing",
+    "LIVENESS_FAILED": "Liveness check failed",
+    "IP_NOT_ALLOWED": "IP address outside the allowed ranges",
+    "OFFLINE_TOO_OLD": "Offline check-in too old",
+    "CLIENT_CLOCK_AHEAD": "Phone clock is ahead"
+  },
+  "me": {
+    "title": "Check in",
+    "subtitle": "Check in / out on the web",
+    "checkIn": "Check in",
+    "checkOut": "Check out",
+    "disabled": "Web check-in is not enabled for your legal entity.",
+    "notAllowed": "Your employee group may not check in on the web.",
+    "today": "Today's check-ins",
+    "empty": "You have not checked in today.",
+    "time": "Time",
+    "channel": "Channel",
+    "direction": "In/Out",
+    "outcome": "Outcome",
+    "reasons": "Reasons",
+    "done": "Check-in recorded at {time}",
+    "held": "Your check-in needs a manager's review: {reasons}",
+    "rejected": "Your check-in was rejected: {reasons}",
+    "noNetwork": "Could not send. Press again to retry (it will not be recorded twice)."
+  },
+  "reviewPage": {
+    "title": "Review mobile / web check-ins",
+    "subtitle": "Check-ins outside the zone or IP range, or with a suspected spoofed location, awaiting a decision",
+    "status": "Status",
+    "employee": "Employee",
+    "flags": "Flags",
+    "distance": "Distance to zone (m)",
+    "empty": "No check-ins.",
+    "approve": "Accept",
+    "reject": "Reject",
+    "rejectTitle": "Reject check-in",
+    "noteRequired": "Give the reason for the rejection",
+    "showLocation": "Show location",
+    "locationTitle": "Location at check-in",
+    "locationAudit": "This view is recorded in the audit log.",
+    "latLng": "Coordinates",
+    "accuracy": "Accuracy (m)",
+    "ip": "IP address",
+    "purged": "The location was deleted after its retention period or was not kept (no consent).",
+    "decided": "Decision saved"
+  },
+  "geofence": {
+    "title": "Check-in zones",
+    "subtitle": "Geofences (centre + radius) and office Wi-Fi for mobile check-in",
+    "add": "Add zone",
+    "edit": "Edit zone",
+    "code": "Zone code",
+    "name": "Zone name",
+    "latitude": "Latitude",
+    "longitude": "Longitude",
+    "radius": "Radius (m)",
+    "radiusHelp": "10–5,000 m. Leave the coordinates empty to use the location's.",
+    "wifi": "Allowed Wi-Fi",
+    "wifiHelp": "One per line: SSID or SSID | BSSID (aa:bb:cc:dd:ee:ff). An SSID alone counts only for zones without BSSIDs.",
+    "status": "Status",
+    "active": "Active",
+    "inactive": "Inactive",
+    "empty": "No check-in zones yet."
+  },
+  "connector": {
+    "title": "Time clock connectors",
+    "subtitle": "Online time clocks: agent status, offline buffer and clock",
+    "device": "Clock",
+    "type": "Connection",
+    "adapter": "Protocol",
+    "heartbeat": "Last heartbeat",
+    "lastBatch": "Last batch",
+    "buffer": "Buffered",
+    "clock": "Clock offset",
+    "drift": "Clock drift",
+    "ok": "OK",
+    "correction": "Clock correction",
+    "configure": "Configure",
+    "configureTitle": "Configure connector",
+    "empty": "No online time clocks yet. Configure the connector of a registered clock.",
+    "seconds": "{n} s",
+    "connect": "Connect a registered clock…"
+  }
+}

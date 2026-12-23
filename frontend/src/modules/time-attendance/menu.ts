@@ -43,6 +43,18 @@ export const attendanceMenu: MenuEntry[] = [
       { key: 'att-day-swaps', labelKey: 'nav.att.daySwaps', path: '/attendance/day-swaps', permissions: [P.DAY_SWAP_VIEW] },
     ],
   },
+  // Dev2 ta-p2: online time capture
+  {
+    key: 'att-capture',
+    labelKey: 'nav.att.captureGroup',
+    icon: 'global',
+    workspace: 'attendance',
+    children: [
+      { key: 'att-connectors', labelKey: 'nav.att.connectors', path: '/attendance/connectors', permissions: [P.DEVICE_VIEW] },
+      { key: 'att-geofences', labelKey: 'nav.att.geofences', path: '/attendance/geofences', permissions: [P.GEOFENCE_VIEW] },
+      { key: 'att-check-in-review', labelKey: 'nav.att.checkInReview', path: '/attendance/check-ins', permissions: [P.PUNCH_REVIEW] },
+    ],
+  },
   {
     key: 'att-leave',
     labelKey: 'nav.att.leaveGroup',
@@ -93,6 +105,8 @@ export const attendanceMenu: MenuEntry[] = [
     icon: 'clock',
     workspace: 'me',
     children: [
+      // Dev2 ta-p2
+      { key: 'att-me-check-in', labelKey: 'nav.att.myCheckIn', path: '/attendance/me/check-in', permissions: [P.PUNCH_CHECKIN] },
       { key: 'att-me-timesheet', labelKey: 'nav.att.myTimesheet', path: '/attendance/me/timesheet', permissions: [P.ESS_VIEW] },
       { key: 'att-me-schedule', labelKey: 'nav.att.mySchedule', path: '/attendance/me/schedule', permissions: [P.ESS_VIEW] },
       { key: 'att-me-leave', labelKey: 'nav.att.myLeave', path: '/attendance/me/leave', permissions: [P.ESS_VIEW] },

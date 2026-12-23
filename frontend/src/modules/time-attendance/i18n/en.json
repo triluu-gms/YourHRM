@@ -45,7 +45,12 @@
       "daySwaps": "Day swaps",
       "myShiftSwaps": "My shift swaps",
       "policies": "Attendance policy sets",
-      "toil": "Time off in lieu (TOIL)"
+      "toil": "Time off in lieu (TOIL)",
+      "captureGroup": "Online time capture",
+      "connectors": "Time clock connectors",
+      "geofences": "Check-in zones",
+      "checkInReview": "Check-in review",
+      "myCheckIn": "Check in"
     }
   }
 }
