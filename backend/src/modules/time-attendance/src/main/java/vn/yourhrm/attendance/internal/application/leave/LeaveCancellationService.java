@@ -168,7 +168,7 @@ public class LeaveCancellationService {
         return new Outcome(after, "SHORTEN", refunded, retro);
     }
 
-    // TA-INTEGRATE (Dev3 x Dev4): a TOIL leave draws att.toil_ledger, not the leave ledger; give the minutes back
+    // T&A P2 integration (Dev3 x Dev4, done): a TOIL leave draws att.toil_ledger, not the leave ledger; give the minutes back
     private vn.yourhrm.attendance.internal.application.toil.ToilService toil;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
