@@ -111,7 +111,7 @@ export function MyShiftSwapsPage() {
               notFoundContent={candidates.error ? t('my.noRoster') : undefined}
               options={(candidates.data ?? []).map((c) => ({
                 value: c.employmentId,
-                label: `${c.employeeLabel ?? c.employmentId.slice(-8)} · ${c.dayKind === 'WORK' ? (c.shiftCode ?? '') : t(`kind.${c.dayKind}`)}`,
+                label: `${c.displayName ?? t('my.colleagueUnnamed')} · ${c.dayKind === 'WORK' ? (c.shiftCode ?? '') : t(`kind.${c.dayKind}`)}`,
               }))}
             />
           </Form.Item>

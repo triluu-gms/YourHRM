@@ -103,6 +103,7 @@
     "myDate": "My shift day (given)",
     "partnerDate": "Colleague's day (taken)",
     "colleague": "Colleague",
+    "colleagueUnnamed": "Colleague (no name)",
     "noRoster": "You have no published roster on this day",
     "accept": "Accept",
     "accepted": "Accepted, waiting for the shift lead",

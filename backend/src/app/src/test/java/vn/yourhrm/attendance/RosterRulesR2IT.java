@@ -106,12 +106,16 @@ class RosterRulesR2IT extends IntegrationTest {
     }
 
     UUID employee(World w, UUID pattern) throws Exception {
+        return employee(w, pattern, null);
+    }
+
+    UUID employee(World w, UUID pattern, UUID jobTitle) throws Exception {
         UUID e = Ids.newId();
         UUID key = Ids.newId();
         TenantContext ctx = new TenantContext(w.tenant(), w.admin().userId(), w.admin().identityId().toString(),
                 "it", "vi");
         TenantContext.runWith(ctx, () -> projection.apply(new LineVersion(Ids.newId(), key, e, Ids.newId(),
-                "PRIMARY", w.le(), w.orgUnit(), null, null, null, null, null, "WORKER", "FULL_TIME",
+                "PRIMARY", w.le(), w.orgUnit(), null, jobTitle, null, null, null, "WORKER", "FULL_TIME",
                 BigDecimal.ONE, LocalDate.parse("2027-01-01"), null), false));
         postJson(w.admin(), "/employments/" + e + "/schedule-assignments", """
                 {"assignmentKey":"%s","patternId":"%s","validFrom":"2027-01-01"}""".formatted(key, pattern))
@@ -229,5 +233,86 @@ class RosterRulesR2IT extends IntegrationTest {
         mvc.perform(get("/api/v1/core/settings/att.weekly_hours_regime/resolve").with(as(owner))
                 .param("legalEntityId", FIX.legalEntity(w.tenant(), "LE2").toString()).param("asOf", "2027-02-01"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.value").value(false));
+    }
+
+    // ============================================================================================ D-ta-dev1-09 b
+
+    /** People's person and employment rows (name, employee number) and an ESS user for the employment. */
+    TestUser essUser(World w, UUID employment, String employeeNo, String fullName) {
+        UUID person = Ids.newId();
+        ADMIN.update("""
+                insert into hr.person (tenant_id, id, family_name, given_name, full_name)
+                values (?, ?, ?, ?, ?)""", w.tenant(), person, fullName.substring(0, fullName.indexOf(' ')),
+                fullName.substring(fullName.lastIndexOf(' ') + 1), fullName);
+        ADMIN.update("""
+                insert into hr.employment (tenant_id, id, person_id, legal_entity_id, employee_no, hire_date, status,
+                       worker_category_code)
+                values (?, ?, ?, ?, ?, date '2026-01-01', 'ACTIVE', 'EMPLOYEE')""", w.tenant(), employment, person,
+                w.le(), employeeNo);
+        ADMIN.update("""
+                insert into att.ext_hr_employment (tenant_id, employment_id, person_id, legal_entity_id, hire_date,
+                       status, worker_category_code, source_event_id, source_version)
+                values (?, ?, ?, ?, '2026-01-01', 'ACTIVE', 'EMPLOYEE', ?, 1)""",
+                w.tenant(), employment, person, w.le(), Ids.newId());
+        UUID role = FIX.role(w.tenant(), "ESS_" + employment.toString().substring(24), false,
+                AttendancePermissions.SHIFT_SWAP_REQUEST);
+        TestUser u = FIX.user(w.tenant(), "e-" + employment.toString().substring(24) + "@test.local");
+        FIX.assign(u, role, "SELF", List.of(), true, TestFixtures.EPOCH, null);
+        ADMIN.update("update core.user_account set employment_id = ?, person_id = ? where id = ?", employment, person,
+                u.userId());
+        return u;
+    }
+
+    @Test
+    void swapColleaguesAreListedByDisplayNameOnlyAndOnlyWhenTheyMayTakePart() throws Exception {
+        World base = world("att-r2-cands", AttendancePermissions.SHIFT_SWAP_VIEW);
+        TestFixtures.OrgUnit unit = FIX.orgUnit(base.tenant(), "OPS", null, base.le(), null, TestFixtures.EPOCH, null);
+        World w = new World(base.tenant(), base.admin(), base.le(), unit.id());
+        shift(w, "DAY", "08:00", "17:00", LUNCH);
+        UUID p5 = pattern(w, "P5", "DAY", "DAY", "DAY", "DAY", "DAY", "OFF", "REST");
+        UUID cook = Ids.newId();
+        UUID driver = Ids.newId();
+        UUID a = employee(w, p5, cook);
+        UUID b = employee(w, p5, cook);
+        UUID c = employee(w, p5, driver); // another skill group (job title)
+        UUID d = employee(w, p5, cook);
+        UUID e = employee(w, p5, cook);
+        TestUser ua = essUser(w, a, "NV00001", "Nguyễn Văn An");
+        essUser(w, b, "NV00002", "Trần Thị Bình");
+        essUser(w, c, "NV00003", "Lê Văn Cường");
+        TestUser ud = essUser(w, d, "NV00004", "Phạm Thị Dung");
+        essUser(w, e, "NV00005", "Hoàng Văn Em");
+
+        LocalDate mon = LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(14)
+                .with(java.time.temporal.TemporalAdjusters.nextOrSame(java.time.DayOfWeek.MONDAY));
+        LocalDate tue = mon.plusDays(1);
+        LocalDate sat = mon.plusDays(5);
+        String id = roster(w, mon.toString(), mon.plusDays(6).toString());
+        // B and E work on Saturday instead of Tuesday
+        putJson(w.admin(), "/rosters/" + id + "/lines", """
+                {"version":1,"lines":[{"employmentId":"%s","workDate":"%s","dayKind":"OFF"},
+                 {"employmentId":"%s","workDate":"%s","shiftCode":"DAY"},
+                 {"employmentId":"%s","workDate":"%s","dayKind":"OFF"},
+                 {"employmentId":"%s","workDate":"%s","shiftCode":"DAY"}]}"""
+                .formatted(b, tue, b, sat, e, tue, e, sat)).andExpect(status().isOk());
+        postJson(w.admin(), "/rosters/" + id + "/publish", "{\"version\":2}").andExpect(status().isOk());
+        // D already asked E for their Saturday: both are busy on that day
+        postJson(ud, "/me/shift-swaps", """
+                {"requesterDate":"%s","partnerEmploymentId":"%s","partnerDate":"%s","reason":"Việc riêng"}"""
+                .formatted(tue, e, sat)).andExpect(status().isCreated());
+
+        String cands = body(mvc.perform(get(BASE + "/me/shift-swaps/candidates").with(as(ua))
+                .param("date", sat.toString())).andExpect(status().isOk()));
+        assertThat((List<String>) JsonPath.read(cands, "$[*].employmentId")).containsExactly(b.toString());
+        assertThat((List<String>) JsonPath.read(cands, "$[*].displayName")).containsExactly("Trần Thị Bình");
+        assertThat(cands).doesNotContain("NV0000", "employeeLabel", "employeeNo");
+
+        // the employee's own requests show names only; the shift lead's list keeps the employee number
+        String mine = body(mvc.perform(get(BASE + "/me/shift-swaps").with(as(ud))).andExpect(status().isOk()));
+        assertThat((List<String>) JsonPath.read(mine, "$[*].partnerLabel")).containsExactly("Hoàng Văn Em");
+        assertThat(mine).doesNotContain("NV0000");
+        mvc.perform(get(BASE + "/shift-swaps").with(as(w.admin())).param("from", mon.toString())
+                .param("to", sat.toString())).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].partnerLabel").value("NV00005 – Hoàng Văn Em"));
     }
 }

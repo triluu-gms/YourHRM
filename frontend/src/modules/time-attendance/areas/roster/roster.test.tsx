@@ -15,6 +15,7 @@ const OU = '018f0000-0000-7000-8000-0000000000c2';
 const ROSTER = '018f0000-0000-7000-8000-0000000000c3';
 const EMP_A = '018f0000-0000-7000-8000-0000000000c4';
 const EMP_B = '018f0000-0000-7000-8000-0000000000c5';
+const EMP_C = '018f0000-0000-7000-8000-0000000000d7';
 const SHIFT = '018f0000-0000-7000-8000-0000000000c6';
 const NIGHT = '018f0000-0000-7000-8000-0000000000c7';
 
@@ -179,10 +180,10 @@ describe('MyShiftSwapsPage', () => {
     id: 'sw1',
     rosterId: ROSTER,
     requesterEmploymentId: EMP_B,
-    requesterLabel: 'NV002 – Bình',
+    requesterLabel: 'Bình',
     requesterDate: iso,
     partnerEmploymentId: EMP_A,
-    partnerLabel: 'NV001 – An',
+    partnerLabel: 'An',
     partnerDate: iso,
     reasonText: 'Việc nhà',
     status: 'PENDING_PARTNER',
@@ -194,7 +195,11 @@ describe('MyShiftSwapsPage', () => {
   it('accepts a colleague request and asks a colleague for a swap', async () => {
     let accepted = false;
     let body: Record<string, unknown> | undefined;
-    const candidates: SwapCandidate[] = [{ employmentId: EMP_B, employeeLabel: 'NV002 – Bình', workDate: iso, dayKind: 'WORK', shiftCode: 'NIGHT' }];
+    // D-ta-dev1-09 (b): colleagues come by display name only; one without a name gets a neutral label, not an id
+    const candidates: SwapCandidate[] = [
+      { employmentId: EMP_B, displayName: 'Bình', workDate: iso, dayKind: 'WORK', shiftCode: 'NIGHT' },
+      { employmentId: EMP_C, displayName: null, workDate: iso, dayKind: 'OFF' },
+    ];
     server.use(
       http.get(`${API}/attendance/me/shift-swaps`, () => HttpResponse.json([incoming])),
       http.post(`${API}/attendance/me/shift-swaps/sw1/accept`, () => {
@@ -210,7 +215,7 @@ describe('MyShiftSwapsPage', () => {
     await changeLanguage('vi');
     const user = userEvent.setup();
     renderPage(<MyShiftSwapsPage />);
-    expect(await screen.findByText('NV002 – Bình')).toBeInTheDocument();
+    expect(await screen.findByText('Bình')).toBeInTheDocument();
     expect(screen.getByText('Chờ đồng nghiệp')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Đồng ý' }));
     await waitFor(() => expect(accepted).toBe(true));
@@ -220,7 +225,9 @@ describe('MyShiftSwapsPage', () => {
     await user.type(within(dialog).getByLabelText('Ngày ca của tôi (nhường)'), `${day.format('DD/MM/YYYY')}{enter}`);
     // the colleague's date follows; the colleagues of that day are offered
     await user.click(within(dialog).getByRole('combobox', { name: 'Đồng nghiệp' }));
-    await user.click(await screen.findByTitle('NV002 – Bình · NIGHT'));
+    expect(await screen.findByTitle(/^Đồng nghiệp \(chưa có tên\) · /)).toBeInTheDocument();
+    expect(screen.queryByTitle(new RegExp(EMP_C.slice(-8)))).not.toBeInTheDocument();
+    await user.click(await screen.findByTitle('Bình · NIGHT'));
     await user.type(within(dialog).getByLabelText('Lý do'), 'Đi khám bệnh');
     await user.click(within(dialog).getByRole('button', { name: 'Gửi đề nghị' }));
     await waitFor(() => expect(body).toBeDefined());
