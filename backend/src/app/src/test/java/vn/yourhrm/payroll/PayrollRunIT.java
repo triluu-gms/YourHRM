@@ -265,10 +265,29 @@ class PayrollRunIT extends IntegrationTest {
                 .andExpect(jsonPath("$.inputsChanged").value(false))
                 .andExpect(jsonPath("$.totals.gross").value(22000000));
         mvc.perform(get(BASE + "/" + run + "/exceptions").with(as(w.pay()))).andExpect(status().isOk())
-                .andExpect(jsonPath("$.employees[?(@.code=='BANK_MISSING')]").isEmpty());
+                .andExpect(jsonPath("$.employees[?(@.code=='BANK_MISSING')]").isEmpty())
+                .andExpect(jsonPath("$.employees[?(@.code=='BANK_ACCOUNTS_ABOVE_LIMIT')]").isEmpty());
         mvc.perform(get(BASE + "/" + run + "/changes").with(as(w.pay()))).andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.componentCode=='BASE_SALARY')].kind").value("CHANGED"))
                 .andExpect(jsonPath("$[?(@.componentCode=='BASE_SALARY')].delta").value(2000000.0));
+        // PAY-P2-25 (BR-PAY-111): 3 active salary accounts in People exceed the split-pay limit of 2: BLOCK on the
+        // employee (Payroll does not choose); closing the extra one clears it
+        for (String last4 : List.of("1111", "2222")) {
+            ADMIN.update("""
+                    insert into hr.bank_account (tenant_id, person_id, bank_code, account_no_enc, account_no_bidx,
+                           account_no_last4, holder_name, split_type, split_value, valid_from, status)
+                    values (?, ?, 'VCB', '\\x00'::bytea, ?::bytea, ?, 'NGUYEN VAN A', 'PERCENT', 10,
+                            date '2000-01-01', 'ACTIVE')""", w.tenant(), w.person(), "\\x" + last4, last4);
+        }
+        calculate(w, run).andExpect(status().isOk());
+        mvc.perform(get(BASE + "/" + run + "/exceptions").with(as(w.pay()))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.blocking").value(true))
+                .andExpect(jsonPath("$.employees[?(@.code=='BANK_ACCOUNTS_ABOVE_LIMIT')].severity").value("BLOCK"));
+        ADMIN.update("update hr.bank_account set status = 'CLOSED' where tenant_id = ? and account_no_last4 = '2222'",
+                w.tenant());
+        calculate(w, run).andExpect(status().isOk());
+        mvc.perform(get(BASE + "/" + run + "/exceptions").with(as(w.pay()))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.employees[?(@.code=='BANK_ACCOUNTS_ABOVE_LIMIT')]").isEmpty());
 
         // US-PAY-034/035: submit acquires the close hold; results freeze
         postJson(w.pay(), BASE + "/" + run + "/submit", "").andExpect(status().isOk())

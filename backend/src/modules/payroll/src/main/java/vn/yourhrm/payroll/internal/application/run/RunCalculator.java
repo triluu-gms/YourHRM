@@ -409,8 +409,9 @@ public class RunCalculator {
 
         Set<UUID> persons = new LinkedHashSet<>();
         chunk.forEach(m -> persons.add(m.personId()));
-        Set<UUID> banked = banked(persons, run.paymentDate() != null ? run.paymentDate()
-                : plan.period().periodEnd());
+        LocalDate bankDate = run.paymentDate() != null ? run.paymentDate() : plan.period().periodEnd();
+        Set<UUID> banked = banked(persons, bankDate);
+        Map<UUID, Integer> accounts = accountCounts(persons, bankDate);
         Map<UUID, StatutoryIdentities.Identity> who = identities(persons, run.legalEntityId());
         Map<UUID, BigDecimal> previousNets = store.previousNets(employments, run.periodMonth());
         boolean regular = RunTypes.REGULAR.equals(run.runType());
@@ -448,6 +449,9 @@ public class RunCalculator {
                         regular, header.get("probationPayAfterEnd") == null ? null
                                 : LocalDate.parse(header.get("probationPayAfterEnd").toString()));
                 findings = RunChecks.employee(r, facts, plan.thresholds(), plan.levels());
+                // BR-PAY-111 / PAY-P2-25: more than 2 salary accounts in People blocks the employee
+                findings = RunChecks.withAccountLimit(findings, accounts.getOrDefault(m.personId(), 0),
+                        r.totals().net(), plan.levels());
                 status = RunChecks.status(false, findings);
             }
             String basis = payBasis(r, header);
@@ -534,6 +538,15 @@ public class RunCalculator {
             return store.personsWithBank(persons, asOf);
         }
         return people.personsWithActiveAccount(persons, asOf);
+    }
+
+    /** ACTIVE salary accounts per person on the payment date (PAY-P2-25), from People like {@link #banked}. */
+    private Map<UUID, Integer> accountCounts(Set<UUID> persons, LocalDate asOf) {
+        PayeeBankAccounts people = payees.getIfAvailable();
+        if (persons.isEmpty()) {
+            return Map.of();
+        }
+        return people == null ? store.bankAccountCounts(persons, asOf) : people.activeAccountCounts(persons, asOf);
     }
 
     private Map<UUID, StatutoryIdentities.Identity> identities(Set<UUID> persons, UUID legalEntityId) {

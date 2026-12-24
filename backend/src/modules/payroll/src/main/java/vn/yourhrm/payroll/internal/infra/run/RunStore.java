@@ -817,6 +817,22 @@ public class RunStore {
                 .param("t", tenant()).param("p", persons).param("d", asOf).query(UUID.class).list());
     }
 
+    /** ACTIVE accounts per person in the local projection (fallback of the PAY-P2-25 check without People). */
+    public Map<UUID, Integer> bankAccountCounts(Collection<UUID> persons, LocalDate asOf) {
+        Map<UUID, Integer> out = new HashMap<>();
+        if (persons.isEmpty()) {
+            return out;
+        }
+        db.jdbc().sql("""
+                        select person_id, count(*) from pay.ext_hr_bank_split
+                         where tenant_id = :t and person_id in (:p) and status = 'ACTIVE'
+                           and valid_from <= :d and (valid_to is null or valid_to > :d)
+                         group by person_id""")
+                .param("t", tenant()).param("p", persons).param("d", asOf)
+                .query((rs, n) -> out.put(rs.getObject(1, UUID.class), rs.getInt(2))).list();
+        return out;
+    }
+
     // ============================================================================================ components
 
     /**

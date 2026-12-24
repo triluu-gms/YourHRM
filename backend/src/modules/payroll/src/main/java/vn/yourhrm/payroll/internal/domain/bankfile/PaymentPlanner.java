@@ -19,7 +19,8 @@ import java.util.UUID;
  * the file), then the split accounts in their People priority order (FIXED: the amount, at most what is left;
  * PERCENT: that % of the amount to transfer, rounded down to the VND), the rest into the REMAINDER (default) account.
  * Without a cash rule and split accounts the whole net goes to the REMAINDER account, as in Phase 1. A payee to be
- * paid by transfer without a usable REMAINDER account is reported ({@link Missing}) and left out (cash part too);
+ * paid by transfer without a usable REMAINDER account, or with more than {@value #MAX_ACCOUNTS} accounts (BR-PAY-111,
+ * PAY-P2-25: Payroll does not choose among them), is reported ({@link Missing}) and left out (cash part too);
  * a payee with a zero or negative net is skipped.</li>
  * <li>Transfer type: the payee's bank is the payer's bank: {@code SAME_BANK}; otherwise interbank, {@code CITAD} when
  * the amount reaches the tenant's CITAD threshold ({@code citadFromAmount}, null = never), else {@code NAPAS}.</li>
@@ -95,7 +96,10 @@ public final class PaymentPlanner {
         }
     }
 
-    /** @param reason NO_ACCOUNT (no active REMAINDER account) or CURRENCY (account not in the run currency) */
+    /**
+     * @param reason NO_ACCOUNT (no active REMAINDER account), CURRENCY (account not in the run currency) or
+     *               TOO_MANY_ACCOUNTS (more than {@value #MAX_ACCOUNTS} active accounts, PAY-P2-25)
+     */
     public record Missing(UUID employmentId, String employeeNo, String fullName, BigDecimal net, String reason) {
     }
 
@@ -130,6 +134,12 @@ public final class PaymentPlanner {
             BigDecimal transfer = p.net().subtract(cashAmount);
             List<Planned> mine = new ArrayList<>();
             if (transfer.signum() > 0) {
+                if (p.accounts().size() > MAX_ACCOUNTS) {
+                    // BR-PAY-111 / PAY-P2-25: Payroll does not choose 2 of the accounts (BLOCK in the run's checks)
+                    missing.add(new Missing(p.employmentId(), p.employeeNo(), p.fullName(), p.net(),
+                            "TOO_MANY_ACCOUNTS"));
+                    continue;
+                }
                 Account a = p.accounts().stream().filter(x -> "REMAINDER".equals(x.splitType()) && usable(x))
                         .reduce((x, y) -> y).orElse(null);
                 if (a == null) {
@@ -167,6 +177,9 @@ public final class PaymentPlanner {
     }
 
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+
+    /** BR-PAY-111: at most 2 salary accounts (plus cash); same limit as {@code RunChecks.MAX_SALARY_ACCOUNTS}. */
+    public static final int MAX_ACCOUNTS = 2;
 
     /** The cash part of {@code net}: all, a fixed amount (at most the net) or a % rounded down to the VND. */
     static BigDecimal cashPart(BigDecimal net, Cash cash) {

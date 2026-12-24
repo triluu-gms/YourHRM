@@ -108,7 +108,8 @@
     "pit-primary-missing": "Người lao động có nhiều quan hệ lao động nhưng chưa chọn nơi giảm trừ gia cảnh.",
     "pit-primary-duplicate": "Nhiều quan hệ lao động cùng đăng ký giảm trừ gia cảnh.",
     "mixed-pay-basis": "Kỳ lương có cả lương GROSS và NET.",
-    "deduction-carried-forward": "Khoản khấu trừ không đủ thu nhập, được chuyển sang kỳ sau."
+    "deduction-carried-forward": "Khoản khấu trừ không đủ thu nhập, được chuyển sang kỳ sau.",
+    "BANK_ACCOUNTS_ABOVE_LIMIT": "Nhân viên có hơn 2 tài khoản nhận lương còn hiệu lực trong Nhân sự; lương chỉ được chia tối đa vào 2 tài khoản (và tiền mặt). Hãy đóng tài khoản thừa trong Nhân sự."
   },
   "totals": {
     "headcount": "Số nhân viên",
@@ -347,7 +348,8 @@
     "ATTENDANCE_NOT_CLOSED": "Chưa chốt công",
     "ATTENDANCE_STALE": "Kết quả công đã cũ",
     "INPUTS_CHANGED": "Dữ liệu đầu vào đã đổi",
-    "POPULATION_DIFFERENCE": "Chênh lệch danh sách nhân viên"
+    "POPULATION_DIFFERENCE": "Chênh lệch danh sách nhân viên",
+    "BANK_ACCOUNTS_ABOVE_LIMIT": "Quá 2 tài khoản nhận lương"
   },
   "lineDetail": {
     "NET": "Tính theo thực lĩnh",

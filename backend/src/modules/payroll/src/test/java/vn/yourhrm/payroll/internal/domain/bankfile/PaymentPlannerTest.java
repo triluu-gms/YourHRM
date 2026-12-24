@@ -64,16 +64,28 @@ class PaymentPlannerTest {
     @Test
     void splitAccountsTakeTheirShareInPriorityOrderAndTheRemainderTheRest() {
         Plan plan = PaymentPlanner.plan(List.of(payee("NV01", "18450001", (PaymentPlanner.Cash) null,
+                new Account("TCB", null, "1903000222", null, "VND", "PERCENT", new BigDecimal("30")),
+                new Account("VCB", null, "0071000333", null, "VND", "REMAINDER", null))), "VCB", "VND", null);
+        // 30% of 18,450,001 = 5,535,000 (rounded down); the remainder 12,915,001
+        assertThat(plan.lines()).extracting(l -> l.amount().toPlainString())
+                .containsExactly("5535000", "12915001");
+        assertThat(plan.lines()).extracting(PaymentPlanner.Planned::transferType)
+                .containsExactly("NAPAS", "SAME_BANK");
+        assertThat(plan.lines().stream().map(PaymentPlanner.Planned::amount).reduce(BigDecimal.ZERO,
+                BigDecimal::add)).isEqualByComparingTo("18450001");
+    }
+
+    /** BR-PAY-111, decision PAY-P2-25: more than 2 accounts are not split; Payroll does not choose. */
+    @Test
+    void moreThanTwoAccountsAreReportedAndNotPaid() {
+        Plan plan = PaymentPlanner.plan(List.of(payee("NV01", "18450001", new PaymentPlanner.Cash("FIXED",
+                        new BigDecimal("1000000")),
                 new Account("VCB", null, "0071000111", null, "VND", "FIXED", new BigDecimal("5000000")),
                 new Account("TCB", null, "1903000222", null, "VND", "PERCENT", new BigDecimal("30")),
                 new Account("VCB", null, "0071000333", null, "VND", "REMAINDER", null))), "VCB", "VND", null);
-        // FIXED 5,000,000; 30% of 18,450,001 = 5,535,000 (rounded down); the remainder 7,915,001
-        assertThat(plan.lines()).extracting(l -> l.amount().toPlainString())
-                .containsExactly("5000000", "5535000", "7915001");
-        assertThat(plan.lines()).extracting(PaymentPlanner.Planned::transferType)
-                .containsExactly("SAME_BANK", "NAPAS", "SAME_BANK");
-        assertThat(plan.lines().stream().map(PaymentPlanner.Planned::amount).reduce(BigDecimal.ZERO,
-                BigDecimal::add)).isEqualByComparingTo("18450001");
+        assertThat(plan.lines()).isEmpty();
+        assertThat(plan.cash()).isEmpty();
+        assertThat(plan.missing()).extracting(PaymentPlanner.Missing::reason).containsExactly("TOO_MANY_ACCOUNTS");
     }
 
     @Test

@@ -79,7 +79,7 @@ export interface BankFileDetail {
   lines: BankFileLine[];
 }
 
-/** A payee left out of the files: NO_ACCOUNT or CURRENCY. */
+/** A payee left out of the files: NO_ACCOUNT, CURRENCY or TOO_MANY_ACCOUNTS (PAY-P2-25). */
 export interface MissingPayee {
   employmentId: UUID;
   employeeNo: string;

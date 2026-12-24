@@ -36,6 +36,15 @@ public final class RunChecks {
     public static final String CALCULATION_ERROR = "CALCULATION_ERROR";
     /** BR-PAY-022/024, BR-PPL-051 (decision PPL-Q1): a probation % is paid after the employee's probation ended. */
     public static final String PROBATION_PAY_AFTER_END = "PROBATION_PAY_AFTER_END";
+    /**
+     * BR-PAY-111 (decision PAY-P2-25): People returned more active salary accounts than the net may be split into
+     * ({@value #MAX_SALARY_ACCOUNTS}); Payroll does not pick the accounts itself.
+     */
+    public static final String BANK_ACCOUNTS_ABOVE_LIMIT = "BANK_ACCOUNTS_ABOVE_LIMIT";
+    /** BR-PAY-111: the net is split into at most 2 bank accounts (plus cash). */
+    // PAY-INTEGRATE (People): the limit belongs at entry in People (hr.bank_account, US-PPL-032); this check stays
+    // as Payroll's safety net once People refuses a third ACTIVE salary account
+    public static final int MAX_SALARY_ACCOUNTS = 2;
     // run level
     public static final String ATTENDANCE_NOT_CLOSED = "ATTENDANCE_NOT_CLOSED";
     public static final String ATTENDANCE_STALE = "ATTENDANCE_STALE";
@@ -47,7 +56,7 @@ public final class RunChecks {
             Map.entry(VARIANCE_ABOVE_THRESHOLD, WARN), Map.entry(BANK_MISSING, WARN),
             Map.entry(TAX_CODE_INVALID, WARN), Map.entry(SI_NUMBER_MISSING, WARN), Map.entry(LEAVER_PAID, WARN),
             Map.entry(INSURANCE_DECISION_MISSING, WARN), Map.entry(CALCULATION_ERROR, BLOCK),
-            Map.entry(PROBATION_PAY_AFTER_END, WARN),
+            Map.entry(PROBATION_PAY_AFTER_END, WARN), Map.entry(BANK_ACCOUNTS_ABOVE_LIMIT, BLOCK),
             Map.entry(ATTENDANCE_NOT_CLOSED, BLOCK), Map.entry(ATTENDANCE_STALE, BLOCK),
             Map.entry(INPUTS_CHANGED, BLOCK), Map.entry(POPULATION_DIFFERENCE, WARN));
 
@@ -176,6 +185,21 @@ public final class RunChecks {
         if (f.probationPayAfterEnd() != null) {
             add(out, PROBATION_PAY_AFTER_END, WARN, "A probation pay % is still applied after the probation ended on "
                     + f.probationPayAfterEnd() + "; check the salary record in People", levels);
+        }
+        return out;
+    }
+
+    /**
+     * {@code findings} plus {@link #BANK_ACCOUNTS_ABOVE_LIMIT} (BLOCK by default) when an employee to be paid has more
+     * than {@value #MAX_SALARY_ACCOUNTS} active salary accounts (BR-PAY-111, decision PAY-P2-25).
+     */
+    public static List<Finding> withAccountLimit(List<Finding> findings, int activeAccounts, BigDecimal net,
+            Map<String, String> levels) {
+        List<Finding> out = new ArrayList<>(findings);
+        if (activeAccounts > MAX_SALARY_ACCOUNTS && net != null && net.signum() > 0) {
+            add(out, BANK_ACCOUNTS_ABOVE_LIMIT, BLOCK, "The employee has " + activeAccounts + " active salary"
+                    + " accounts in People; the net pay is split into at most " + MAX_SALARY_ACCOUNTS
+                    + " accounts (plus cash): close the extra accounts in People", levels);
         }
         return out;
     }

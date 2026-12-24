@@ -52,7 +52,8 @@
   },
   "missing": {
     "NO_ACCOUNT": "Chưa có tài khoản nhận lương",
-    "CURRENCY": "Tài khoản khác loại tiền"
+    "CURRENCY": "Tài khoản khác loại tiền",
+    "TOO_MANY_ACCOUNTS": "Quá 2 tài khoản nhận lương (đóng bớt trong Nhân sự)"
   },
   "templateStatus": {
     "ACTIVE": "Đang dùng",

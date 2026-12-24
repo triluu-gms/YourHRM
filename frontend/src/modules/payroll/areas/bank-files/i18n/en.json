@@ -52,7 +52,8 @@
   },
   "missing": {
     "NO_ACCOUNT": "No salary account",
-    "CURRENCY": "Account in another currency"
+    "CURRENCY": "Account in another currency",
+    "TOO_MANY_ACCOUNTS": "More than 2 salary accounts (close the extras in People)"
   },
   "templateStatus": {
     "ACTIVE": "Active",
