@@ -142,7 +142,7 @@ public class PolicyStore {
     }
 
     public List<AssignmentRow> assignments(String kind, UUID policySetId) {
-        return db.jdbc().sql(ASSIGNMENT_COLUMNS + """
+        return db.jdbc().sql(ASSIGNMENT_COLUMNS + " " + """
                          where a.tenant_id = :t and (cast(:k as text) is null or a.policy_kind = :k)
                            and (cast(:s as uuid) is null or a.policy_set_id = :s)
                          order by a.policy_kind, a.target_type, a.valid_from""")

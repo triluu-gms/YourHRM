@@ -51,10 +51,12 @@ public class PolicyService {
 
     private final PolicyStore store;
     private final AuthorizationService authz;
+    private final OtAgreementService agreements; // Dev3 ta-p2-r2 (D-ta-dev3-04)
 
-    public PolicyService(PolicyStore store, AuthorizationService authz) {
+    public PolicyService(PolicyStore store, AuthorizationService authz, OtAgreementService agreements) {
         this.store = store;
         this.authz = authz;
+        this.agreements = agreements;
     }
 
     // ================================================================================================= sets
@@ -81,6 +83,16 @@ public class PolicyService {
             throw ApiException.unprocessable("invalid-status", "The status is ACTIVE or INACTIVE");
         }
         int version = in.version() == null ? r.version() : in.version();
+        // Dev3 ta-p2-r2 (D-ta-dev3-04): a set switched to AUTO must not be in force where no overtime agreement is
+        if (in.rules() != null && "ACTIVE".equals(status)) {
+            Map<String, Object> next = rules(r.kind(), in.rules());
+            if (autoDetection(r.kind(), next)) {
+                for (AssignmentRow a : store.assignments(r.kind(), id)) {
+                    checkAutoAgreement(a.targetType(), a.legalEntityId(), a.employmentId(), a.validFrom());
+                }
+            }
+        }
+        // end Dev3 ta-p2-r2
         if (!store.updateSet(id, version, in.nameVi() == null ? r.nameVi() : name(in.nameVi()),
                 in.nameEn() == null ? r.nameEn() : blankToNull(in.nameEn()),
                 in.rules() == null ? r.rules() : rules(r.kind(), in.rules()), status)) {
@@ -131,6 +143,11 @@ public class PolicyService {
                     + "ORG_UNIT: orgUnitId [+ legalEntityId], EMPLOYMENT: employmentId)");
         }
         checkTargetScope(target, in.legalEntityId(), in.employmentId(), in.validFrom());
+        // Dev3 ta-p2-r2 (D-ta-dev3-04): AUTO overtime detection only where a collective overtime agreement is in force
+        if (autoDetection(kind, set.rules())) {
+            checkAutoAgreement(target, in.legalEntityId(), in.employmentId(), in.validFrom());
+        }
+        // end Dev3 ta-p2-r2
         try {
             UUID id = store.insertAssignment(new NewAssignment(kind, set.id(), target, in.legalEntityId(),
                     in.orgUnitId(), group, in.employmentId(), in.validFrom(), in.validTo(), blankToNull(in.note())));
@@ -192,6 +209,34 @@ public class PolicyService {
     }
 
     // ============================================================================================== helpers
+
+    // Dev3 ta-p2-r2 (D-ta-dev3-04)
+    private static boolean autoDetection(String kind, Map<String, Object> rules) {
+        return PolicyRules.OT_DETECTION.equals(kind) && rules != null && "AUTO".equals(rules.get("mode"));
+    }
+
+    /**
+     * An OT_DETECTION set in AUTO mode approves detected overtime without the employee's own action (BLLĐ Art. 107(2)):
+     * its target must belong to one legal entity (the legal entity itself, a group / unit limited to it, or an
+     * employment) and that legal entity must have a collective overtime agreement in force on {@code validFrom}.
+     */
+    private void checkAutoAgreement(String target, UUID legalEntityId, UUID employmentId, LocalDate validFrom) {
+        UUID le = legalEntityId;
+        if ("EMPLOYMENT".equals(target)) {
+            le = store.subject(employmentId, validFrom).map(Subject::legalEntityId).orElse(null);
+        }
+        if (le == null) {
+            throw ApiException.unprocessable("ot-auto-needs-legal-entity", "An AUTO overtime detection policy is"
+                    + " assigned per legal entity (or to a group / unit limited to one, or an employment): each legal"
+                    + " entity needs its own collective overtime agreement");
+        }
+        if (agreements.inForce(le, validFrom).isEmpty()) {
+            throw ApiException.unprocessable("ot-agreement-required", "AUTO overtime detection needs a collective"
+                    + " overtime agreement of the legal entity in force on " + validFrom + " (BLLĐ 2019 Art. 107);"
+                    + " use CONFIRM instead", Map.of("legalEntityId", le.toString(), "date", validFrom.toString()));
+        }
+    }
+    // end Dev3 ta-p2-r2
 
     private void checkTargetScope(String target, UUID legalEntityId, UUID employmentId, LocalDate date) {
         boolean ok;

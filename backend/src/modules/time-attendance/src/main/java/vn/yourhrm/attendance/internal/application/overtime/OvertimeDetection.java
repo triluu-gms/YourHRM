@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import vn.yourhrm.attendance.internal.application.notify.OvertimeConsentNotifier;
+import vn.yourhrm.attendance.internal.application.policy.OtAgreementService;
 import vn.yourhrm.attendance.internal.application.policy.PolicyResolver;
 import vn.yourhrm.attendance.internal.application.timesheet.ActualOvertimeSink;
 import vn.yourhrm.attendance.internal.domain.overtime.OtDetectionRules;
@@ -29,7 +30,9 @@ import vn.yourhrm.attendance.internal.infra.overtime.OvertimeStore.RequestRow;
  *   <li>CONFIRM: a DRAFT without consent per counted piece; the employee is asked to confirm in ESS (consent + submit
  *       to the manager's approval) and the manager / HR may record the consent and submit it as any draft;</li>
  *   <li>AUTO: the first {@code autoApproveMaxMin} counted minutes of the day are approved at once when every legal check
- *       passes ({@link OvertimeService#autoApprove}), the rest is a DRAFT as in CONFIRM.</li>
+ *       passes ({@link OvertimeService#autoApprove}), the rest is a DRAFT as in CONFIRM. Only on a work date covered
+ *       by a collective overtime agreement of the legal entity ({@link OtAgreementService}, D-ta-dev3-04); without one
+ *       AUTO acts as CONFIRM.</li>
  * </ul>
  * Drafts the detection made and nobody touched yet (no consent) are re-derived on each recalculation: unchanged
  * pieces are kept, others cancelled. Requests in approval, approved ones and drafts with consent count as covering.
@@ -46,9 +49,11 @@ public class OvertimeDetection implements ActualOvertimeSink {
     private final PolicyResolver policies;
     private final OvertimeService service;
     private final OvertimeConsentNotifier consentNotifier;
+    private final OtAgreementService agreements; // Dev3 ta-p2-r2 (D-ta-dev3-04)
 
     public OvertimeDetection(OvertimeStore store, PolicyResolver policies, OvertimeService service,
-            OvertimeConsentNotifier consentNotifier) {
+            OvertimeConsentNotifier consentNotifier, OtAgreementService agreements) {
+        this.agreements = agreements;
         this.store = store;
         this.policies = policies;
         this.service = service;
@@ -76,7 +81,11 @@ public class OvertimeDetection implements ActualOvertimeSink {
         List<Span> uncovered = OtDetectionRules.uncovered(actual, covered);
         int autoDone = open.stream().filter(r -> "APPROVED".equals(r.status()) && "DETECTED".equals(r.source())
                 && OvertimeService.AUTO_DETECTED.equals(r.consentMethod())).mapToInt(RequestRow::plannedMinutes).sum();
-        Integer autoLeft = "AUTO".equals(p.mode()) ? Math.max(0, p.autoApproveMaxMin() - autoDone) : null;
+        // Dev3 ta-p2-r2 (D-ta-dev3-04): without a collective overtime agreement in force on the work date, AUTO acts
+        // as CONFIRM (the employee's consent is asked for every piece)
+        boolean auto = "AUTO".equals(p.mode()) && agreements.inForce(where.legalEntityId(), workDate).isPresent();
+        // end Dev3 ta-p2-r2
+        Integer autoLeft = auto ? Math.max(0, p.autoApproveMaxMin() - autoDone) : null;
         List<Piece> pieces = OtDetectionRules.pieces(uncovered, p.minBlockMin(), p.roundingMin(), autoLeft);
 
         // keep the untouched drafts that still match a piece, cancel the others
@@ -95,7 +104,7 @@ public class OvertimeDetection implements ActualOvertimeSink {
         }
         managed.stream().filter(r -> !kept.contains(r.id())).forEach(r -> store.decide(r.id(), "CANCELLED", null));
 
-        int auto = 0;
+        int autoMin = 0;
         int pendingConfirm = managed.stream().filter(r -> kept.contains(r.id())).mapToInt(RequestRow::plannedMinutes)
                 .sum();
         for (Piece piece : toCreate) {
@@ -104,7 +113,7 @@ public class OvertimeDetection implements ActualOvertimeSink {
                     false, null), "DETECTED", "PAY");
             boolean done = piece.auto() && service.autoApprove(id);
             if (done) {
-                auto += piece.minutes();
+                autoMin += piece.minutes();
             } else {
                 pendingConfirm += piece.minutes();
                 consentNotifier.consentRequested(employmentId, id, workDate);
@@ -112,7 +121,7 @@ public class OvertimeDetection implements ActualOvertimeSink {
         }
         int counted = pieces.stream().mapToInt(Piece::minutes).sum();
         store.upsertDetection(employmentId, where.legalEntityId(), workDate, resolved.setId(), p.mode(),
-                OtDetectionRules.total(uncovered), counted, auto + autoDone, pendingConfirm);
+                OtDetectionRules.total(uncovered), counted, autoMin + autoDone, pendingConfirm);
     }
 
     /** A DETECTED draft nobody has acted on yet: the detection may replace it. */
