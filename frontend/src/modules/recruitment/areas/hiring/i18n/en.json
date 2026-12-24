@@ -180,5 +180,33 @@
     "apply": "Anonymise now",
     "applyConfirm": "Destroy the keys and erase the personal data of every candidate whose retention ended? This cannot be undone.",
     "result": "{eligible} candidates expired, {held} on hold, {applied} anonymised."
+  },
+  "board": {
+    "title": "Internal job board",
+    "subTitle": "Openings employees can apply to internally",
+    "search": "Search by code or title",
+    "empty": "No internal openings at the moment",
+    "code": "Code",
+    "job": "Position",
+    "orgUnit": "Unit",
+    "location": "Location",
+    "jobLevel": "Job level",
+    "salary": "Salary",
+    "vacancies": "Vacancies",
+    "validThrough": "Apply by",
+    "view": "View and apply",
+    "description": "Job description",
+    "requirements": "Requirements",
+    "applyTitle": "Apply for this position",
+    "employment": "Employment to apply with",
+    "cv": "CV (optional)",
+    "cvHint": "PDF, DOC, DOCX or a photo",
+    "chooseCv": "Choose a CV file",
+    "apply": "Apply",
+    "applied": "Your application has been submitted. The recruitment team will contact you.",
+    "alreadyApplied": "You have already applied for this position",
+    "noEmployment": "Your employment was not found, so you cannot apply yet. Please contact HR.",
+    "yes": "Yes",
+    "no": "No"
   }
 }

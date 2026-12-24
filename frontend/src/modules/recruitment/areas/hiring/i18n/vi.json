@@ -180,5 +180,33 @@
     "apply": "Ẩn danh hóa ngay",
     "applyConfirm": "Hủy khóa mã hóa và xóa dữ liệu cá nhân của các ứng viên hết hạn lưu giữ? Không thể hoàn tác.",
     "result": "{eligible} ứng viên hết hạn, {held} đang bị giữ, đã ẩn danh {applied}."
+  },
+  "board": {
+    "title": "Bảng tin tuyển dụng nội bộ",
+    "subTitle": "Các vị trí đang mở cho nhân viên ứng tuyển nội bộ",
+    "search": "Tìm theo mã hoặc tên vị trí",
+    "empty": "Hiện chưa có vị trí nội bộ nào đang mở",
+    "code": "Mã",
+    "job": "Vị trí",
+    "orgUnit": "Đơn vị",
+    "location": "Địa điểm",
+    "jobLevel": "Cấp bậc",
+    "salary": "Mức lương",
+    "vacancies": "Số lượng",
+    "validThrough": "Hạn nộp",
+    "view": "Xem và ứng tuyển",
+    "description": "Mô tả công việc",
+    "requirements": "Yêu cầu",
+    "applyTitle": "Nộp hồ sơ ứng tuyển",
+    "employment": "Hợp đồng dùng để ứng tuyển",
+    "cv": "CV (không bắt buộc)",
+    "cvHint": "PDF, DOC, DOCX hoặc ảnh chụp",
+    "chooseCv": "Chọn tệp CV",
+    "apply": "Nộp hồ sơ",
+    "applied": "Đã nộp hồ sơ ứng tuyển. Bộ phận tuyển dụng sẽ liên hệ với bạn.",
+    "alreadyApplied": "Bạn đã ứng tuyển vị trí này",
+    "noEmployment": "Không tìm thấy hợp đồng lao động của bạn nên chưa thể ứng tuyển. Hãy liên hệ bộ phận nhân sự.",
+    "yes": "Có",
+    "no": "Không"
   }
 }
