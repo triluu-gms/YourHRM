@@ -66,6 +66,11 @@ public class NightlyJobService implements AttendanceJobs {
     private ObjectProvider<vn.yourhrm.attendance.internal.application.signoff.TimesheetConfirmationService>
             confirmations;
 
+    /** Dev4 ta-p2-r3 (D-ta-r2-dev4-05); field-injected to keep the constructor unchanged. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private ObjectProvider<vn.yourhrm.attendance.internal.application.signoff.SignoffBaselineBackfill>
+            baselineBackfill;
+
     NightlyJobService(AttendanceJobStore store, PeriodService periods, TimesheetProcessor processor,
             LeaveBalanceService leave, CloseHoldService holds, AttendanceReminderJobs reminders,
             AuthorizationService authz, ObjectProvider<TenantStates> tenantStates, EntitlementCheck entitlement) {
@@ -97,6 +102,15 @@ public class NightlyJobService implements AttendanceJobs {
         if (les == null || !les.isEmpty()) {
             steps.add(step("PERIOD_REVIEW", () -> new StepResult("PERIOD_REVIEW",
                     periods.moveEndedPeriodsToReview(les), List.of())));
+            // Dev4 ta-p2-r3 (D-ta-r2-dev4-05): baseline figures of answers / sign-offs older than round 2 (a no-op
+            // once done), before the recalculation compares against them
+            if (baselineBackfill != null && baselineBackfill.getIfAvailable() != null) {
+                steps.add(step("SIGNOFF_BASELINE", () -> {
+                    var r = baselineBackfill.getObject().run();
+                    return new StepResult("SIGNOFF_BASELINE", r.confirmations() + r.signoffs(), List.of());
+                }));
+            }
+            // end Dev4 ta-p2-r3
             steps.add(step("RECALCULATION", () -> recalculate(today, les)));
             steps.add(step("LEAVE_CARRY_EXPIRY", () -> leaveStep("LEAVE_CARRY_EXPIRY", perLegalEntity(les,
                     le -> le == null ? leave.systemExpireCarried(today) : leave.systemExpireCarried(today, le)))));

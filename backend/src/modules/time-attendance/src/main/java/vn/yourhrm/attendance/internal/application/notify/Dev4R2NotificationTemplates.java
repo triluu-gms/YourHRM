@@ -82,6 +82,22 @@ public class Dev4R2NotificationTemplates implements NotificationTemplateCatalogu
                 "The timesheets of the unit you signed off for {{periodStart}} - {{periodEnd}} were recalculated and "
                         + "the figures changed, so the sign-off was revoked automatically. Please review and sign again.");
         // end Dev4 ta-p2-r2
+        // Dev4 ta-p2-r3 --------------------------------------------------------------------------------------------
+        add(out, Dev4R2Notifications.DISPUTE_SETTLED_RECONFIRM, List.of(P_START, P_END),
+                "Khiếu nại bảng công kỳ {{periodStart}} - {{periodEnd}} đã được xử lý, cần xác nhận lại",
+                "Các yêu cầu điều chỉnh trong khiếu nại bảng công kỳ {{periodStart}} - {{periodEnd}} của bạn đã được "
+                        + "xử lý và bảng công đã thay đổi. Vui lòng xem và xác nhận lại trong mục Xác nhận bảng công.",
+                "Your timesheet dispute {{periodStart}} - {{periodEnd}} was handled: please confirm again",
+                "The correction requests of your timesheet dispute for {{periodStart}} - {{periodEnd}} were decided "
+                        + "and the timesheet changed. Please review and confirm it again in Timesheet confirmation.");
+        add(out, Dev4R2Notifications.DISPUTE_CLOSED, List.of(P_START, P_END),
+                "Khiếu nại bảng công kỳ {{periodStart}} - {{periodEnd}} đã được đóng",
+                "Bộ phận nhân sự đã xem và đóng khiếu nại bảng công kỳ {{periodStart}} - {{periodEnd}} của bạn. Xem "
+                        + "lý do trong mục Xác nhận bảng công.",
+                "Your timesheet dispute {{periodStart}} - {{periodEnd}} was closed",
+                "HR reviewed and closed your timesheet dispute for {{periodStart}} - {{periodEnd}}. See the reason in "
+                        + "Timesheet confirmation.");
+        // end Dev4 ta-p2-r3
         return out;
     }
 

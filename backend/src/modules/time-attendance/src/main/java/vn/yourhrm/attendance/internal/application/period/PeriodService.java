@@ -86,6 +86,13 @@ public class PeriodService {
     /** Dev4 ta-p2: close checklist items of other areas; field-injected to keep the constructor unchanged. */
     @org.springframework.beans.factory.annotation.Autowired
     private org.springframework.beans.factory.ObjectProvider<CloseChecklistContributor> extraChecks;
+    // Dev4 ta-p2-r3 (D-ta-r2-dev4-04): field-injected to keep the constructor unchanged
+    /** Checklist warning: timesheets waiting for a new confirmation of the employee. */
+    static final String RECONFIRM_PENDING = "RECONFIRM_PENDING";
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<
+            vn.yourhrm.attendance.internal.infra.signoff.SignoffStore> reconfirmations;
+    // end Dev4 ta-p2-r3
     private static final DateTimeFormatter VN_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     public record ChecklistItem(String code, long count, boolean blocking, boolean waivable) {
@@ -633,6 +640,16 @@ public class PeriodService {
                 canClose = false;
             }
         }
+        // Dev4 ta-p2-r3 (D-ta-r2-dev4-04): timesheets whose figures changed after the employee confirmed them, or
+        // whose dispute was settled with changed figures, and not confirmed again (BR-ATT-077); a warning that does
+        // not block the close, waivable (named in the waivers, with the reason, it is kept in the close audit)
+        if (reconfirmations != null && reconfirmations.getIfAvailable() != null) {
+            long reconfirm = reconfirmations.getObject().reconfirmPending(p.id(), employmentId);
+            if (reconfirm > 0) {
+                items.add(new ChecklistItem(RECONFIRM_PENDING, reconfirm, false, true));
+            }
+        }
+        // end Dev4 ta-p2-r3
         return new Checklist(p.id(), employmentId, p.periodStart(), to, canClose, items);
     }
 

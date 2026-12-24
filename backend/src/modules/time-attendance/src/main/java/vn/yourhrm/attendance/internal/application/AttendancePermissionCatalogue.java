@@ -157,6 +157,11 @@ class AttendancePermissionCatalogue implements PermissionCatalogue {
                 of(AttendancePermissions.TIMESHEET_SIGNOFF, UPDATE, "Ký duyệt bảng công của đơn vị",
                         "Sign off unit timesheets"),
                 of(AttendancePermissions.ESCALATION_RUN, UPDATE, "Chạy leo thang yêu cầu chờ duyệt trước chốt kỳ",
-                        "Run escalation of pending requests before close"));
+                        "Run escalation of pending requests before close"),
+                // end Dev4 ta-p2
+                // Dev4 ta-p2-r3
+                of(AttendancePermissions.TIMESHEET_DISPUTE_CLOSE, UPDATE, "Đóng khiếu nại bảng công chỉ có bình luận",
+                        "Close comment-only timesheet disputes"));
+                // end Dev4 ta-p2-r3
     }
 }

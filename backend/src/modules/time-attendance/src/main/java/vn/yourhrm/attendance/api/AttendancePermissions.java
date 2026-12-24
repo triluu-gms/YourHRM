@@ -315,4 +315,13 @@ public final class AttendancePermissions {
 
     /** Run the escalation of requests pending before the close (BR-ATT-084) by hand; tenant-wide or per LE. */
     public static final String ESCALATION_RUN = "att.escalation.run";
+
+    // Dev4 ta-p2-r3 -----------------------------------------------------------------------------------------------
+
+    /**
+     * HR: close a timesheet dispute that carries only a comment (BR-ATT-077, D-ta-r2-dev4-02), with a reason; scoped
+     * per employment. An open comment-only dispute blocks the manager sign-off of the unit until it is closed.
+     */
+    public static final String TIMESHEET_DISPUTE_CLOSE = "att.timesheet_dispute.close";
+    // end Dev4 ta-p2-r3
 }
