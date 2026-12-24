@@ -66,7 +66,7 @@ class PipelineCareerIntake implements CareerApplicationIntake {
                 return again.get();
             }
         }
-        Optional<UUID> known = s.internalEmploymentId() != null ? internalCandidate(s.internalEmploymentId())
+        Optional<UUID> known = s.internalEmploymentId() != null ? intake.internalCandidate(s.internalEmploymentId())
                 : s.email() == null ? Optional.empty() : candidates.findActiveByEmail(s.email());
         if (known.isPresent()) {
             Optional<UUID> existing = db.jdbc().sql("""
@@ -93,19 +93,6 @@ class PipelineCareerIntake implements CareerApplicationIntake {
             consents.pending(r.candidateId(), "APPLICATION_PROCESSING");
         }
         return new Receipt(r.candidateId(), r.applicationId(), false);
-    }
-
-    /**
-     * D-rec-r2-dev1-02: the ACTIVE candidate an employee's earlier internal application created (the oldest one, if an
-     * earlier version of the intake created several), so that a second opening re-uses the profile.
-     */
-    private Optional<UUID> internalCandidate(UUID employmentId) {
-        return db.jdbc().sql("""
-                        select a.candidate_id from rec.application a
-                          join rec.candidate c on c.tenant_id = a.tenant_id and c.id = a.candidate_id
-                         where a.internal_employment_id = :e and c.status = 'ACTIVE'
-                         order by a.applied_at, a.id limit 1""")
-                .param("e", employmentId).query(UUID.class).optional();
     }
 
     private static String fullName(Submission s) {
