@@ -36,6 +36,12 @@ public final class RunChecks {
     public static final String CALCULATION_ERROR = "CALCULATION_ERROR";
     /** BR-PAY-022/024, BR-PPL-051 (decision PPL-Q1): a probation % is paid after the employee's probation ended. */
     public static final String PROBATION_PAY_AFTER_END = "PROBATION_PAY_AFTER_END";
+    /**
+     * BR-PAY-013 (decision PAY-P2-02): a foreign-currency salary was converted with the default policy (BANK_BUY on
+     * the pay date) because the legal entity has no {@code pay.fx_policy}. WARN, never blocks the run. PAY-INTEGRATE:
+     * when the close blockers of BR-PAY-080 (Dev2) are merged, register it there as a WARN rule as well.
+     */
+    public static final String FX_DEFAULT_POLICY = "FX_DEFAULT_POLICY";
     // run level
     public static final String ATTENDANCE_NOT_CLOSED = "ATTENDANCE_NOT_CLOSED";
     public static final String ATTENDANCE_STALE = "ATTENDANCE_STALE";
@@ -47,7 +53,7 @@ public final class RunChecks {
             Map.entry(VARIANCE_ABOVE_THRESHOLD, WARN), Map.entry(BANK_MISSING, WARN),
             Map.entry(TAX_CODE_INVALID, WARN), Map.entry(SI_NUMBER_MISSING, WARN), Map.entry(LEAVER_PAID, WARN),
             Map.entry(INSURANCE_DECISION_MISSING, WARN), Map.entry(CALCULATION_ERROR, BLOCK),
-            Map.entry(PROBATION_PAY_AFTER_END, WARN),
+            Map.entry(PROBATION_PAY_AFTER_END, WARN), Map.entry(FX_DEFAULT_POLICY, WARN),
             Map.entry(ATTENDANCE_NOT_CLOSED, BLOCK), Map.entry(ATTENDANCE_STALE, BLOCK),
             Map.entry(INPUTS_CHANGED, BLOCK), Map.entry(POPULATION_DIFFERENCE, WARN));
 
@@ -68,16 +74,24 @@ public final class RunChecks {
     /**
      * What the employee-level checks need besides the result. {@code probationPayAfterEnd}: the last probation day
      * when a salary version with a probation % is in force in the period after it (see {@link #probationPayAfterEnd}),
-     * else null.
+     * else null. {@code fxDefaultPolicy}: a foreign-currency salary was converted with the default policy
+     * (PAY-P2-02).
      */
     public record EmployeeFacts(boolean bankKnown, String taxCodeProblem, boolean siNumberKnown, boolean insured,
             boolean leftBeforePeriod, boolean insuranceDecisionKnown, BigDecimal previousNet, boolean regular,
-            LocalDate probationPayAfterEnd) {
+            LocalDate probationPayAfterEnd, boolean fxDefaultPolicy) {
 
         public EmployeeFacts(boolean bankKnown, String taxCodeProblem, boolean siNumberKnown, boolean insured,
                 boolean leftBeforePeriod, boolean insuranceDecisionKnown, BigDecimal previousNet, boolean regular) {
             this(bankKnown, taxCodeProblem, siNumberKnown, insured, leftBeforePeriod, insuranceDecisionKnown,
-                    previousNet, regular, null);
+                    previousNet, regular, null, false);
+        }
+
+        public EmployeeFacts(boolean bankKnown, String taxCodeProblem, boolean siNumberKnown, boolean insured,
+                boolean leftBeforePeriod, boolean insuranceDecisionKnown, BigDecimal previousNet, boolean regular,
+                LocalDate probationPayAfterEnd) {
+            this(bankKnown, taxCodeProblem, siNumberKnown, insured, leftBeforePeriod, insuranceDecisionKnown,
+                    previousNet, regular, probationPayAfterEnd, false);
         }
     }
 
@@ -176,6 +190,10 @@ public final class RunChecks {
         if (f.probationPayAfterEnd() != null) {
             add(out, PROBATION_PAY_AFTER_END, WARN, "A probation pay % is still applied after the probation ended on "
                     + f.probationPayAfterEnd() + "; check the salary record in People", levels);
+        }
+        if (f.fxDefaultPolicy()) {
+            add(out, FX_DEFAULT_POLICY, WARN, "No exchange-rate policy is configured: the default (BANK_BUY on the"
+                    + " pay date) was used", levels);
         }
         return out;
     }

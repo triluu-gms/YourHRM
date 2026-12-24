@@ -21,6 +21,7 @@ import vn.yourhrm.support.TestFixtures.TestUser;
  * BR-PAY-013 (Phase 2): a USD salary is converted to VND with the Core exchange rate of the policy (default BANK_BUY
  * on the pay date) before the kernel, so SI and PIT are computed in VND; the rate used is kept per run
  * ({@code pay.fx_conversion}) and in the input snapshot. No rate on or before the date is a 422 {@code fx-rate-missing}.
+ * Without a policy the run shows the WARN exception {@code FX_DEFAULT_POLICY} (decision PAY-P2-02).
  */
 class FxConversionIT extends RunWorldSupport {
 
@@ -71,7 +72,10 @@ class FxConversionIT extends RunWorldSupport {
                 .andExpect(jsonPath("$[0].applied.rateDateRule").value("PAY_DATE"))
                 .andExpect(jsonPath("$[0].applied.askedDate").value("2027-02-05"))
                 .andExpect(jsonPath("$[0].applied.rateDate").value("2027-02-02"))
-                .andExpect(jsonPath("$[0].applied.rate").value(24900));
+                .andExpect(jsonPath("$[0].applied.rate").value(24900))
+                .andExpect(jsonPath("$[0].applied.defaultPolicy").value(true));
+        // PAY-P2-02: no policy -> the default is used, the run is not blocked, the employee shows a WARN
+        assertThat(exceptions(w, run, e)).contains("FX_DEFAULT_POLICY").contains("WARN").doesNotContain("BLOCK");
         assertThat(ADMIN.queryForObject("""
                 select payload::text like '%"fx"%' from pay.run_input_snapshot
                  where tenant_id = ? and run_id = ? and employment_id = ?""", Boolean.class, w.tenant(), run,
@@ -103,5 +107,17 @@ class FxConversionIT extends RunWorldSupport {
                 .formatted(e.employment(), period(w, JAN1)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.result.totals.gross").value(25000000))
                 .andExpect(jsonPath("$.sources.notes[?(@ =~ /fx: USD.*/)]").exists());
+        // recalculated with the configured policy: no default-policy warning any more
+        calculate(w, run).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CALCULATED"));
+        assertThat(amount(run, e, "BASE_SALARY")).isEqualByComparingTo("25000000");
+        assertThat(exceptions(w, run, e)).doesNotContain("FX_DEFAULT_POLICY");
+        assertThat(ADMIN.queryForObject("select bool_or(default_policy) from pay.fx_conversion where run_id = ?",
+                Boolean.class, run)).isFalse();
+    }
+
+    String exceptions(World w, UUID run, Emp e) {
+        return ADMIN.queryForObject("select coalesce(exceptions::text, '') from pay.run_employee"
+                + " where tenant_id = ? and run_id = ? and employment_id = ?", String.class, w.tenant(), run,
+                e.employment());
     }
 }

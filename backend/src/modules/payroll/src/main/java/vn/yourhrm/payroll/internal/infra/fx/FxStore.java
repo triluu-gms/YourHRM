@@ -95,22 +95,23 @@ public class FxStore {
             db.jdbc().sql("""
                             insert into pay.fx_conversion (tenant_id, id, run_id, employment_id, calc_seq,
                                    salary_record_id, from_currency, to_currency, rate_type, rate_date_rule,
-                                   asked_date, rate_date, rate, source, tenant_override)
+                                   asked_date, rate_date, rate, source, tenant_override, default_policy)
                             values (:t, :id, :r, :e, :seq, :rec, :from, :to, :type, :rule, :asked, :rd, :rate,
-                                    :src, :ovr)
+                                    :src, :ovr, :dflt)
                             on conflict (tenant_id, run_id, employment_id, salary_record_id) do nothing""")
                     .param("t", tenant()).param("id", Ids.newId()).param("r", runId).param("e", employmentId)
                     .param("seq", calcSeq).param("rec", a.salaryRecordId()).param("from", a.fromCurrency())
                     .param("to", a.toCurrency()).param("type", a.rateType()).param("rule", a.rateDateRule())
                     .param("asked", a.askedDate()).param("rd", a.rateDate()).param("rate", a.rate())
-                    .param("src", a.source()).param("ovr", a.tenantOverride()).update();
+                    .param("src", a.source()).param("ovr", a.tenantOverride())
+                    .param("dflt", a.defaultPolicy()).update();
         }
     }
 
     public List<ConversionRow> conversions(UUID runId) {
         return db.jdbc().sql("""
                         select employment_id, calc_seq, salary_record_id, from_currency, to_currency, rate_type,
-                               rate_date_rule, asked_date, rate_date, rate, source, tenant_override
+                               rate_date_rule, asked_date, rate_date, rate, source, tenant_override, default_policy
                           from pay.fx_conversion where tenant_id = :t and run_id = :r
                          order by employment_id, salary_record_id""")
                 .param("t", tenant()).param("r", runId)
@@ -119,7 +120,8 @@ public class FxStore {
                                 rs.getString("to_currency"), rs.getString("rate_type"),
                                 rs.getString("rate_date_rule"), rs.getObject("asked_date", LocalDate.class),
                                 rs.getObject("rate_date", LocalDate.class), rs.getBigDecimal("rate"),
-                                rs.getString("source"), rs.getBoolean("tenant_override"))))
+                                rs.getString("source"), rs.getBoolean("tenant_override"),
+                                rs.getBoolean("default_policy"))))
                 .list();
     }
 

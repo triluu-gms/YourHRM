@@ -27,7 +27,9 @@ import vn.yourhrm.shared.common.error.ApiException;
  *
  * <ul>
  * <li><b>Policy</b> per legal entity or tenant-wide, effective-dated: the Core rate type and the date rule
- * (PAY_DATE / PERIOD_END / PERIOD_START). Without one, {@link FxRules#DEFAULT} (BANK_BUY on the pay date).
+ * (PAY_DATE / PERIOD_END / PERIOD_START). Without one, {@link FxRules#DEFAULT} (BANK_BUY on the pay date): the
+ * calculation is not blocked, the conversion is marked {@code defaultPolicy} and the run shows the WARN exception
+ * {@code FX_DEFAULT_POLICY} for the employee (decision PAY-P2-02).
  * <li><b>Conversion</b>: before the kernel, each salary version in a foreign currency is converted to whole VND with
  * the rate in effect on the rule's date ({@link ExchangeRates#rateAsOf}: the latest rate on or before it). The base,
  * agreed net, declared SI salary and contract allowances are converted; SI and PIT are then computed on VND only. No
@@ -151,7 +153,7 @@ public class FxService {
                     FxRules.toVnd(v.siSalaryAmount(), rate), FxRules.VND, v.payScaleCode(), v.payScaleStepCode(),
                     v.probationPct(), allowances, v.validFrom(), v.validTo()));
             applied.add(new Applied(v.salaryRecordId(), ccy, FxRules.VND, policy.rateType(), policy.rateDateRule(),
-                    asked, r.rateDate(), rate, r.source(), r.tenantOverride()));
+                    asked, r.rateDate(), rate, r.source(), r.tenantOverride(), policy.byDefault()));
         }
         return new Converted(out, applied);
     }

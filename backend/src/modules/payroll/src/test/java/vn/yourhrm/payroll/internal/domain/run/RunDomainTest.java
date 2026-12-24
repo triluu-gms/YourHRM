@@ -207,6 +207,20 @@ class RunDomainTest {
                 .anyMatch(x -> x.code().equals(RunChecks.PROBATION_PAY_AFTER_END) && x.severity().equals("BLOCK"));
     }
 
+    /** BR-PAY-013, decision PAY-P2-02: the default exchange-rate policy is a warning, never a blocker. */
+    @Test
+    void theDefaultExchangeRatePolicyIsWarned() {
+        CalcResult r = PayrollKernel.calculate(input());
+        RunChecks.EmployeeFacts facts = new RunChecks.EmployeeFacts(true, null, true, true, false, true, null, true,
+                null, true);
+        List<RunChecks.Finding> f = RunChecks.employee(r, facts, RunChecks.Thresholds.DEFAULT, Map.of());
+        assertThat(f).filteredOn(x -> x.code().equals(RunChecks.FX_DEFAULT_POLICY)).singleElement()
+                .satisfies(x -> assertThat(x.severity()).isEqualTo(RunChecks.WARN));
+        assertThat(RunChecks.status(false, f)).isNotEqualTo("EXCEPTION");
+        assertThat(RunChecks.employee(r, new RunChecks.EmployeeFacts(true, null, true, true, false, true, null, true),
+                RunChecks.Thresholds.DEFAULT, Map.of())).noneMatch(x -> x.code().equals(RunChecks.FX_DEFAULT_POLICY));
+    }
+
     @Test
     void changesAndFinalisationAdjustment() {
         CalcResult r = PayrollKernel.calculate(input());

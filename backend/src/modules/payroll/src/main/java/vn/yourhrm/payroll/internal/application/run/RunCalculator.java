@@ -363,8 +363,14 @@ public class RunCalculator {
                         x.put("rateDate", f.rateDate().toString());
                         x.put("rate", f.rate());
                         x.put("source", f.source());
+                        if (f.defaultPolicy()) {
+                            x.put("defaultPolicy", true);
+                        }
                         return (Object) x;
                     }).toList());
+                    if (a.fx().stream().anyMatch(f -> f.defaultPolicy())) { // PAY-P2-02: WARN FX_DEFAULT_POLICY
+                        header.put("fxDefaultPolicy", true);
+                    }
                 }
                 fx.record(run.id(), m.employmentId(), plan.calcSeq(), a.fx());
                 sources.put("salary_records", a.salaryRecordIds());
@@ -456,7 +462,8 @@ public class RunCalculator {
                         Boolean.TRUE.equals(header.get("leftBeforePeriod")),
                         Boolean.TRUE.equals(header.get("insuranceKnown")), previousNets.get(m.employmentId()),
                         regular, header.get("probationPayAfterEnd") == null ? null
-                                : LocalDate.parse(header.get("probationPayAfterEnd").toString()));
+                                : LocalDate.parse(header.get("probationPayAfterEnd").toString()),
+                        Boolean.TRUE.equals(header.get("fxDefaultPolicy")));
                 findings = RunChecks.employee(r, facts, plan.thresholds(), plan.levels());
                 status = RunChecks.status(false, findings);
             }

@@ -31,11 +31,12 @@ public final class FxRules {
 
     /**
      * The rate one payroll calculation used for one salary version: kept with the result ({@code pay.fx_conversion})
-     * and in the input snapshot.
+     * and in the input snapshot. {@code defaultPolicy}: no policy was configured, {@link #DEFAULT} was used (the run
+     * shows the WARN exception {@code FX_DEFAULT_POLICY}, decision PAY-P2-02).
      */
     public record Applied(UUID salaryRecordId, String fromCurrency, String toCurrency, String rateType,
             String rateDateRule, LocalDate askedDate, LocalDate rateDate, BigDecimal rate, String source,
-            boolean tenantOverride) {
+            boolean tenantOverride, boolean defaultPolicy) {
     }
 
     public static boolean foreign(String currency) {
