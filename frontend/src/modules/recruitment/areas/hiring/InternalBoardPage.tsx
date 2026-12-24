@@ -1,5 +1,19 @@
 import { useState } from 'react';
-import { Alert, Button, Form, Input, InputNumber, Radio, Select, Skeleton, Table, Typography, Upload, type UploadFile } from 'antd';
+import {
+  Alert,
+  Button,
+  Form,
+  Input,
+  InputNumber,
+  Radio,
+  Select,
+  Skeleton,
+  Space,
+  Table,
+  Typography,
+  Upload,
+  type UploadFile,
+} from 'antd';
 import { UploadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { isProblem, type UUID } from '@/shared/api';
@@ -7,9 +21,11 @@ import { DescriptionList, FormDrawer, PageHeader, ProblemAlert, useFeedback } fr
 import { formatDate } from '@/shared/format';
 import {
   useApplyInternal,
+  useInternalBoardFilterOptions,
   useInternalJob,
   useInternalJobs,
   useOwnEmployments,
+  type InternalJobFilter,
   type InternalJobSummary,
   type ScreeningQuestion,
 } from './internalBoardApi';
@@ -22,30 +38,87 @@ const title = (j: InternalJobSummary, lang: string | undefined) => (isEn(lang) &
  * `/recruitment/internal-board` (ESS, BR-REC-015): the open internal job openings, their detail and the apply form
  * (own employment, screening answers, optional CV). Applying twice to one opening is 409 `already-applied`, shown
  * with its own employee-facing message (D-rec-r3-dev1-03); other problems go through `ProblemAlert`.
+ *
+ * Filters by org unit, location and job level (D-rec-r4-dev2-01) combine with the text search; their options are
+ * the distinct values of the openings on the board (`useInternalBoardFilterOptions`), as an employee cannot read
+ * Core's org-unit / location lists.
  */
 export function InternalBoardPage() {
   const { t, i18n } = useTranslation(NS);
-  const [q, setQ] = useState('');
-  const jobs = useInternalJobs(q);
+  const [filter, setFilter] = useState<InternalJobFilter>({});
+  const [search, setSearch] = useState('');
+  const jobs = useInternalJobs(filter);
+  const options = useInternalBoardFilterOptions();
   const [openId, setOpenId] = useState<UUID>();
+  const set = (patch: Partial<InternalJobFilter>) => setFilter((f) => ({ ...f, ...patch }));
+  const filtered = !!(filter.q || filter.orgUnitId || filter.locationId || filter.jobLevel);
+  const clear = () => {
+    setSearch('');
+    setFilter({});
+  };
 
   return (
     <div>
       <PageHeader title={t('board.title')} subTitle={t('board.subTitle')} />
-      <Input.Search
-        allowClear
-        placeholder={t('board.search')}
-        aria-label={t('board.search')}
-        onSearch={(v) => setQ(v.trim())}
-        style={{ maxWidth: 360, marginBottom: 12 }}
-      />
+      <Space wrap style={{ marginBottom: 12 }}>
+        <Input.Search
+          allowClear
+          placeholder={t('board.search')}
+          aria-label={t('board.search')}
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            // the clear icon changes the value to '' without a search
+            if (!e.target.value) set({ q: undefined });
+          }}
+          onSearch={(v) => set({ q: v.trim() || undefined })}
+          style={{ width: 320 }}
+        />
+        <Select
+          allowClear
+          showSearch
+          optionFilterProp="label"
+          placeholder={t('board.allOrgUnits')}
+          aria-label={t('board.filterOrgUnit')}
+          value={filter.orgUnitId}
+          onChange={(v?: string) => set({ orgUnitId: v })}
+          options={options.data?.orgUnits ?? []}
+          loading={options.isLoading}
+          style={{ width: 220 }}
+        />
+        <Select
+          allowClear
+          showSearch
+          optionFilterProp="label"
+          placeholder={t('board.allLocations')}
+          aria-label={t('board.filterLocation')}
+          value={filter.locationId}
+          onChange={(v?: string) => set({ locationId: v })}
+          options={options.data?.locations ?? []}
+          loading={options.isLoading}
+          style={{ width: 200 }}
+        />
+        <Select
+          allowClear
+          showSearch
+          optionFilterProp="label"
+          placeholder={t('board.allJobLevels')}
+          aria-label={t('board.filterJobLevel')}
+          value={filter.jobLevel}
+          onChange={(v?: string) => set({ jobLevel: v })}
+          options={options.data?.jobLevels ?? []}
+          loading={options.isLoading}
+          style={{ width: 160 }}
+        />
+        {filtered ? <Button onClick={clear}>{t('board.clearFilters')}</Button> : null}
+      </Space>
       {jobs.error ? <ProblemAlert error={jobs.error} style={{ marginBottom: 12 }} /> : null}
       <Table<InternalJobSummary>
         rowKey="id"
         size="middle"
         loading={jobs.isLoading}
         dataSource={jobs.data ?? []}
-        locale={{ emptyText: t('board.empty') }}
+        locale={{ emptyText: filtered ? t('board.noMatch') : t('board.empty') }}
         columns={[
           { title: t('board.code'), dataIndex: 'code', width: 120 },
           {
@@ -56,6 +129,7 @@ export function InternalBoardPage() {
           },
           { title: t('board.orgUnit'), dataIndex: 'orgUnitName' },
           { title: t('board.location'), dataIndex: 'locationName' },
+          { title: t('board.jobLevel'), dataIndex: 'jobLevelCode', width: 110 },
           { title: t('board.vacancies'), dataIndex: 'vacancies', width: 100 },
           { title: t('board.validThrough'), render: (_, j) => (j.validThrough ? formatDate(j.validThrough) : '') },
           {

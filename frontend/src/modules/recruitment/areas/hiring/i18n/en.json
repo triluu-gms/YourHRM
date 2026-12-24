@@ -207,6 +207,14 @@
     "alreadyApplied": "You have already applied for this position",
     "noEmployment": "Your employment was not found, so you cannot apply yet. Please contact HR.",
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "filterOrgUnit": "Filter by unit",
+    "filterLocation": "Filter by location",
+    "filterJobLevel": "Filter by job level",
+    "allOrgUnits": "All units",
+    "allLocations": "All locations",
+    "allJobLevels": "All job levels",
+    "clearFilters": "Clear filters",
+    "noMatch": "No openings match the filters"
   }
 }
