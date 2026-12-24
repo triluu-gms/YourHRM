@@ -36,8 +36,9 @@ Nhánh `ppl/p2-integrate` (tách từ `ppl/p2` @ 13d7259), worktree `.claude/wor
 
 ## Kết quả test
 - Từng IT của mỗi điểm nối: xanh (PositionIncumbencyIT, PositionApiIT, ReorgMappingIT, ReorgPackageIT, MssIT, DocumentsP2IT, ESignIT, DisciplineIT, ExpenseIT, TerminationIT).
-- Lệnh (a) People + kiến trúc: xem mục cập nhật bên dưới.
-- Lệnh (b) Core workflow/org/position/reorg: xem mục cập nhật bên dưới.
+- Lệnh (a) People + kiến trúc (2026-12-24): BUILD SUCCESSFUL, 256 test, 0 lỗi (Gradle dùng kết quả của lượt chạy xanh trước đó trên cùng mã nguồn).
+- Lệnh (b) Core workflow/org/position/reorg (2026-12-24): BUILD SUCCESSFUL, 0 lỗi.
+- Frontend vitest People: 103/103.
 - Frontend: `npx tsc --noEmit -p .` sạch. Worktree không có `node_modules` nên tạo symlink tới `node_modules` của repo chính (không commit).
 
 ## Cần PM/BA chốt
