@@ -72,6 +72,31 @@ export const RULE_TEMPLATES: Record<PolicyKind, Record<string, unknown>> = {
   TOIL: { allowed: true, ratio: 1, expiryMonths: 6, expiryAction: 'PAY', terminationAction: 'PAY', minutesPerDay: 480 },
 };
 
+// Dev3 ta-p2-r2 (D-ta-dev3-04): collective overtime agreement of a legal entity (condition of AUTO detection)
+/** Core's document type of the signed agreement (`OtAgreementService.DOCUMENT_TYPE`), owned by the legal entity. */
+export const OT_AGREEMENT_DOCUMENT_TYPE = 'ATT_OT_AGREEMENT';
+
+/** `OtAgreementStore.AgreementRow` (Pattern A, `validTo` exclusive). */
+export interface OtAgreementRow {
+  id: UUID;
+  legalEntityId: UUID;
+  referenceNo: string;
+  documentId: UUID;
+  validFrom: ISODate;
+  validTo?: ISODate | null;
+  note?: string | null;
+  version: number;
+}
+
+export interface OtAgreementInput {
+  referenceNo: string;
+  documentId: UUID;
+  validFrom: ISODate;
+  validTo?: ISODate | null;
+  note?: string | null;
+}
+// end Dev3 ta-p2-r2
+
 const BASE = '/attendance';
 
 export const policyApi = {
@@ -83,4 +108,20 @@ export const policyApi = {
   assign: (body: PolicyAssignmentInput) => http.post<PolicyAssignmentRow>(`${BASE}/policy-assignments`, body),
   end: (id: UUID, validTo: ISODate, version: number) =>
     http.post<PolicyAssignmentRow>(`${BASE}/policy-assignments/${id}/end`, { validTo, version }),
+  // Dev3 ta-p2-r2 (D-ta-dev3-04)
+  agreements: (legalEntityId: UUID) => http.get<OtAgreementRow[]>(`${BASE}/legal-entities/${legalEntityId}/ot-agreements`),
+  createAgreement: (legalEntityId: UUID, body: OtAgreementInput) =>
+    http.post<OtAgreementRow>(`${BASE}/legal-entities/${legalEntityId}/ot-agreements`, body),
+  endAgreement: (id: UUID, validTo: ISODate, version: number) =>
+    http.post<OtAgreementRow>(`${BASE}/ot-agreements/${id}/end`, { validTo, version }),
+  /** Uploads the signed agreement to Core's document service, owned by the legal entity. */
+  uploadAgreement: (legalEntityId: UUID, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('documentTypeCode', OT_AGREEMENT_DOCUMENT_TYPE);
+    form.append('ownerEntityId', legalEntityId);
+    form.append('title', file.name);
+    return http.post<{ id: UUID; title?: string | null; status: string }>('/core/documents', form);
+  },
+  // end Dev3 ta-p2-r2
 };

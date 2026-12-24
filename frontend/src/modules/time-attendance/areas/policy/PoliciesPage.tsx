@@ -19,6 +19,7 @@ import {
 } from './api';
 import { useAssignPolicy, useEndAssignment, usePolicyAssignments, usePolicySets, useSavePolicySet } from './queries';
 import { POLICY_NS as NS } from './i18n';
+import { OtAgreementsTab } from './OtAgreementsTab';
 
 function LegalEntityName({ id }: { id?: UUID | null }) {
   const { i18n } = useTranslation();
@@ -69,6 +70,8 @@ export function PoliciesPage() {
         items={[
           { key: 'sets', label: t('tab.sets'), children: <SetsTab kind={kind} /> },
           { key: 'assignments', label: t('tab.assignments'), children: <AssignmentsTab kind={kind} /> },
+          // Dev3 ta-p2-r2 (D-ta-dev3-04): collective overtime agreements (condition of AUTO overtime detection)
+          { key: 'agreements', label: t('tab.agreements'), children: <OtAgreementsTab /> },
         ]}
       />
     </div>

@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ISODate, UUID } from '@/shared/api';
-import { policyApi, type PolicyAssignmentInput, type PolicyKind, type PolicySetInput } from './api';
+import { policyApi, type OtAgreementInput, type PolicyAssignmentInput, type PolicyKind, type PolicySetInput } from './api';
 
 export const policyKeys = {
   all: ['att', 'policy'] as const,
   sets: (kind?: PolicyKind) => ['att', 'policy', 'sets', kind ?? ''] as const,
   assignments: (kind?: PolicyKind) => ['att', 'policy', 'assignments', kind ?? ''] as const,
+  // Dev3 ta-p2-r2 (D-ta-dev3-04)
+  agreements: (legalEntityId: UUID) => ['att', 'policy', 'ot-agreements', legalEntityId] as const,
 };
 
 function useInvalidate() {
@@ -41,3 +43,30 @@ export function useEndAssignment() {
     onSuccess: invalidate,
   });
 }
+
+// Dev3 ta-p2-r2 (D-ta-dev3-04): collective overtime agreements of a legal entity
+export const useOtAgreements = (legalEntityId: UUID | undefined) =>
+  useQuery({
+    queryKey: policyKeys.agreements(legalEntityId ?? ''),
+    queryFn: () => policyApi.agreements(legalEntityId as UUID),
+    enabled: !!legalEntityId,
+  });
+
+export function useCreateOtAgreement() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ legalEntityId, body }: { legalEntityId: UUID; body: OtAgreementInput }) =>
+      policyApi.createAgreement(legalEntityId, body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useEndOtAgreement() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ id, validTo, version }: { id: UUID; validTo: ISODate; version: number }) =>
+      policyApi.endAgreement(id, validTo, version),
+    onSuccess: invalidate,
+  });
+}
+// end Dev3 ta-p2-r2
