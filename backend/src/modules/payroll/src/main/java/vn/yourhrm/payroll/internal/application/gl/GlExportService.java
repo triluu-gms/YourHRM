@@ -141,7 +141,7 @@ public class GlExportService {
                 ? PayrollLabels.EN : PayrollLabels.VI;
         List<JournalLine> lines = store.lines(id);
         List<String> columns = new java.util.ArrayList<>(l == null ? headers() : PayrollLabels.glColumns(l));
-        if (lines.stream().anyMatch(x -> x.projectId() != null)) {
+        if (lines.stream().anyMatch(x -> x.projectCode() != null)) {
             columns.add(PayrollLabels.glProjectColumn(l)); // BR-PAY-114 (Dev1 pay-p2)
         }
         byte[] content = GlJournalFile.write(f, columns, l != null, j.journalNo(), j.postingDate(), lines);

@@ -16,7 +16,7 @@ import vn.yourhrm.payroll.internal.domain.gl.GlJournalBuilder.ResultLine;
 public final class GlCostSplit {
 
     /** A share of an employee's cost: the target and its percentage. */
-    public record Share(UUID costCentreId, UUID projectId, BigDecimal pct) {
+    public record Share(UUID costCentreId, String projectCode, BigDecimal pct) {
     }
 
     private GlCostSplit() {
@@ -37,7 +37,7 @@ public final class GlCostSplit {
             List<BigDecimal> parts = CostAllocator.split(l.amount(), shares.stream().map(Share::pct).toList());
             for (int i = 0; i < shares.size(); i++) {
                 if (parts.get(i).signum() != 0) {
-                    out.add(l.allocated(parts.get(i), shares.get(i).costCentreId(), shares.get(i).projectId()));
+                    out.add(l.allocated(parts.get(i), shares.get(i).costCentreId(), shares.get(i).projectCode()));
                 }
             }
         }

@@ -58,7 +58,7 @@ final class GlJournalFile {
                     Objects.toString(l.costCentreId(), ""), Objects.toString(l.orgUnitId(), ""),
                     quote(Objects.toString(l.componentCode(), "")), quote(Objects.toString(l.description(), "")))));
             if (project) {
-                sb.append(',').append(Objects.toString(l.projectId(), ""));
+                sb.append(',').append(quote(Objects.toString(l.projectCode(), "")));
             }
             sb.append("\r\n");
         }
@@ -87,7 +87,7 @@ final class GlJournalFile {
                 row.createCell(8).setCellValue(Objects.toString(l.componentCode(), ""));
                 row.createCell(9).setCellValue(Objects.toString(l.description(), ""));
                 if (headers.size() > BASE_COLUMNS) {
-                    row.createCell(10).setCellValue(Objects.toString(l.projectId(), ""));
+                    row.createCell(10).setCellValue(Objects.toString(l.projectCode(), ""));
                 }
             }
             wb.write(out);

@@ -64,7 +64,7 @@ public class PayrollLabels {
         put("gl.column.component", "Thành phần lương", "Pay component");
         put("gl.column.description", "Diễn giải", "Description");
         // Dev1 pay-p2: only when the journal has allocated projects (BR-PAY-114)
-        put("gl.column.project_id", "Dự án", "Project");
+        put("gl.column.project_code", "Mã dự án", "Project code"); // PAY-P2-07
         // outputs
         put("bankfile.description", "Lương tháng %s", "Salary for %s");
         put("currency.VND", "₫", "VND");
@@ -98,7 +98,7 @@ public class PayrollLabels {
 
     /** The project column, appended when a journal has allocated projects (BR-PAY-114). */
     public static String glProjectColumn(String lang) {
-        return lang == null ? "project_id" : label("gl.column.project_id", lang);
+        return lang == null ? "project_code" : label("gl.column.project_code", lang);
     }
 
     /** The column headers of the GL journal file for people, in {@code lang}. */

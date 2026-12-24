@@ -24,6 +24,15 @@ import java.util.UUID;
  */
 public final class CostAllocator {
 
+    /**
+     * A project is named by the customer's ERP project code (decision PAY-P2-07; Core has no project catalogue yet,
+     * a code can be mapped to one later): 1..50 characters, letters / digits first, then letters, digits, space and
+     * {@code . _ - /}.
+     */
+    public static final int PROJECT_CODE_MAX = 50;
+    private static final java.util.regex.Pattern PROJECT_CODE =
+            java.util.regex.Pattern.compile("[\\p{L}\\p{N}][\\p{L}\\p{N} ._/-]{0," + (PROJECT_CODE_MAX - 1) + "}");
+
     /** Result-line kinds that make the employee cost. */
     public static final Set<String> COST_KINDS = Set.of("EARNING", "ALLOWANCE", "EMPLOYER_CONTRIBUTION");
 
@@ -32,11 +41,11 @@ public final class CostAllocator {
     }
 
     /** A target with its weight: a percent (PERCENT) or hours (PROJECT_TIME). */
-    public record Target(UUID costCentreId, UUID projectId, BigDecimal weight) {
+    public record Target(UUID costCentreId, String projectCode, BigDecimal weight) {
     }
 
     /** One allocated share. */
-    public record Share(UUID costCentreId, UUID projectId, Basis basis, BigDecimal pct, BigDecimal amount) {
+    public record Share(UUID costCentreId, String projectCode, Basis basis, BigDecimal pct, BigDecimal amount) {
     }
 
     /** The outcome; {@code note} says why the default was used or nothing was allocated (null when none). */
@@ -74,14 +83,14 @@ public final class CostAllocator {
             BigDecimal pct = t.weight().multiply(BigDecimal.valueOf(100)).divide(total, 4, RoundingMode.HALF_UP);
             BigDecimal amount = wholeCost.multiply(t.weight()).divide(total, 0, RoundingMode.HALF_UP);
             allocated = allocated.add(amount);
-            shares.add(new Share(t.costCentreId(), t.projectId(), basis, pct, amount));
+            shares.add(new Share(t.costCentreId(), t.projectCode(), basis, pct, amount));
         }
         BigDecimal diff = wholeCost.subtract(allocated);
         if (diff.signum() != 0) {
             Share big = shares.stream().max(Comparator.comparing(Share::amount)
                     .thenComparing(s -> -shares.indexOf(s))).orElseThrow();
             int i = shares.indexOf(big);
-            shares.set(i, new Share(big.costCentreId(), big.projectId(), big.basis(), big.pct(),
+            shares.set(i, new Share(big.costCentreId(), big.projectCode(), big.basis(), big.pct(),
                     big.amount().add(diff)));
         }
         return new Allocation(List.copyOf(shares), null);
@@ -113,6 +122,16 @@ public final class CostAllocator {
         return parts;
     }
 
+    /** The project code as stored: stripped, null when blank. */
+    public static String projectCode(String raw) {
+        return raw == null || raw.isBlank() ? null : raw.strip();
+    }
+
+    /** Whether a (stripped, non-null) project code is acceptable (PAY-P2-07). */
+    public static boolean validProjectCode(String code) {
+        return code != null && PROJECT_CODE.matcher(code).matches();
+    }
+
     /** Validates PERCENT splits: at least one, each above 0, distinct targets, sum exactly 100. */
     public static String checkPercent(List<Target> splits) {
         if (splits == null || splits.isEmpty()) {
@@ -121,13 +140,16 @@ public final class CostAllocator {
         BigDecimal sum = BigDecimal.ZERO;
         List<String> seen = new ArrayList<>();
         for (Target t : splits) {
-            if (t.costCentreId() == null && t.projectId() == null) {
+            if (t.costCentreId() == null && t.projectCode() == null) {
                 return "split-target-required";
+            }
+            if (t.projectCode() != null && !validProjectCode(t.projectCode())) {
+                return "invalid-project-code";
             }
             if (t.weight() == null || t.weight().signum() <= 0 || t.weight().scale() > 4) {
                 return "invalid-split-pct";
             }
-            String key = Objects.toString(t.costCentreId()) + "|" + Objects.toString(t.projectId());
+            String key = Objects.toString(t.costCentreId()) + "|" + Objects.toString(t.projectCode());
             if (seen.contains(key)) {
                 return "duplicate-split";
             }

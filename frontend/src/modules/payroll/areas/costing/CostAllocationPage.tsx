@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button, Card, DatePicker, Form, Input, InputNumber, Radio, Select, Space, Table, Tabs, Tag, Typography } from 'antd';
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
+import { DeleteOutlined, ImportOutlined, PlusOutlined } from '@ant-design/icons';
+import { Link } from '@tanstack/react-router';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -14,7 +15,10 @@ import { ALLOC_BASES, type AllocRule, type AllocShare } from './api';
 import { useAllocate, useAllocRules, useCreateAllocRule, useDeleteAllocRule, useDeleteHours, useProjectHours, useRunAllocation, useSaveHours } from './queries';
 import { COSTING_NS } from './i18n';
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** ERP project code (PAY-P2-07): 1..50 characters, letters / digits first, then letters, digits, space . _ - / */
+const PROJECT_CODE_RE = /^[\p{L}\p{N}][\p{L}\p{N} ._/-]{0,49}$/u;
+/** The import type of project hours in Core's import engine (PAY-P2-07). */
+const PROJECT_HOURS_IMPORT_TYPE = 'PAY_PROJECT_HOURS';
 
 function CostCentreSelect(props: { value?: UUID; onChange?: (v: UUID | undefined) => void; 'aria-label'?: string }) {
   const q = useCostCentres();
@@ -31,10 +35,10 @@ function CostCentreSelect(props: { value?: UUID; onChange?: (v: UUID | undefined
   );
 }
 
-const Target = ({ costCentreId, projectId }: { costCentreId?: UUID | null; projectId?: UUID | null }) => (
+const Target = ({ costCentreId, projectCode }: { costCentreId?: UUID | null; projectCode?: string | null }) => (
   <Space size={4} wrap>
     {costCentreId ? <CostCentreName id={costCentreId} /> : null}
-    {projectId ? <Tag>{projectId.slice(0, 8)}…</Tag> : null}
+    {projectCode ? <Tag>{projectCode}</Tag> : null}
   </Space>
 );
 
@@ -60,7 +64,7 @@ interface RuleValues {
   scope: 'LE' | 'EMPLOYMENT';
   employmentId?: UUID;
   basis: string;
-  splits?: { costCentreId?: UUID; projectId?: string; pct?: number }[];
+  splits?: { costCentreId?: UUID; projectCode?: string; pct?: number }[];
   validFrom: Dayjs;
   lastDay?: Dayjs | null;
   note?: string;
@@ -93,7 +97,7 @@ function RulesTab() {
         basis: v.basis,
         splits:
           v.basis === 'PERCENT'
-            ? (v.splits ?? []).map((s) => ({ costCentreId: s.costCentreId ?? null, projectId: s.projectId?.trim() || null, pct: s.pct ?? 0 }))
+            ? (v.splits ?? []).map((s) => ({ costCentreId: s.costCentreId ?? null, projectCode: s.projectCode?.trim() || null, pct: s.pct ?? 0 }))
             : [],
         validFrom: iso(v.validFrom) as string,
         validTo: toExclusiveEnd(v.lastDay),
@@ -146,7 +150,7 @@ function RulesTab() {
                 <Space direction="vertical" size={0}>
                   {r.splits.map((s, i) => (
                     <span key={i}>
-                      {s.pct}% · <Target costCentreId={s.costCentreId} projectId={s.projectId} />
+                      {s.pct}% · <Target costCentreId={s.costCentreId} projectCode={s.projectCode} />
                     </span>
                   ))}
                 </Space>
@@ -215,7 +219,7 @@ function RulesTab() {
                       <Form.Item name={[f.name, 'costCentreId']} label={t('field.costCentre')}>
                         <CostCentreSelect />
                       </Form.Item>
-                      <Form.Item name={[f.name, 'projectId']} label={t('field.project')} rules={[{ pattern: UUID_RE, message: t('alloc.projectInvalid') }]}>
+                      <Form.Item name={[f.name, 'projectCode']} label={t('field.project')} rules={[{ pattern: PROJECT_CODE_RE, message: t('alloc.projectInvalid') }]}>
                         <Input style={{ width: 200 }} placeholder="uuid" />
                       </Form.Item>
                       <Form.Item name={[f.name, 'pct']} label="%" rules={[{ required: true }]}>
@@ -257,7 +261,7 @@ function HoursTab() {
   const q = useProjectHours(m);
   const save = useSaveHours();
   const remove = useDeleteHours();
-  const [form] = Form.useForm<{ employmentId: UUID; costCentreId?: UUID; projectId?: string; hours: number }>();
+  const [form] = Form.useForm<{ employmentId: UUID; costCentreId?: UUID; projectCode?: string; hours: number }>();
 
   const add = async () => {
     let v;
@@ -267,7 +271,7 @@ function HoursTab() {
       return;
     }
     try {
-      await save.mutateAsync({ month: m, rows: [{ employmentId: v.employmentId, costCentreId: v.costCentreId ?? null, projectId: v.projectId?.trim() || null, hours: v.hours }] });
+      await save.mutateAsync({ month: m, rows: [{ employmentId: v.employmentId, costCentreId: v.costCentreId ?? null, projectCode: v.projectCode?.trim() || null, hours: v.hours }] });
       fb.saved();
       form.resetFields();
     } catch {
@@ -281,6 +285,13 @@ function HoursTab() {
       <Space style={{ marginBottom: 12 }}>
         <span>{t('field.month')}</span>
         <DatePicker picker="month" value={month} allowClear={false} onChange={(d) => d && setMonth(d.startOf('month'))} aria-label={t('field.month')} />
+        <PermissionGate anyOf={P.COSTALLOC_UPDATE}>
+          <Link to="/core/imports">
+            <Button icon={<ImportOutlined />} title={t('alloc.importHint', { type: PROJECT_HOURS_IMPORT_TYPE })}>
+              {t('alloc.import')}
+            </Button>
+          </Link>
+        </PermissionGate>
       </Space>
       <PermissionGate anyOf={P.COSTALLOC_UPDATE}>
         <Card size="small" style={{ marginBottom: 12 }}>
@@ -291,8 +302,8 @@ function HoursTab() {
             <Form.Item name="costCentreId" label={t('field.costCentre')}>
               <CostCentreSelect />
             </Form.Item>
-            <Form.Item name="projectId" label={t('field.project')} rules={[{ pattern: UUID_RE, message: t('alloc.projectInvalid') }]}>
-              <Input style={{ width: 200 }} placeholder="uuid" />
+            <Form.Item name="projectCode" label={t('field.project')} rules={[{ pattern: PROJECT_CODE_RE, message: t('alloc.projectInvalid') }]}>
+              <Input style={{ width: 200 }} maxLength={50} placeholder={t('alloc.projectPlaceholder')} />
             </Form.Item>
             <Form.Item name="hours" label={t('field.hours')} rules={[{ required: true }]}>
               <InputNumber min={0.01} max={744} />
@@ -312,7 +323,7 @@ function HoursTab() {
         pagination={false}
         columns={[
           { title: t('field.employee'), dataIndex: 'employmentId', render: (id: UUID) => <code>{id.slice(0, 8)}…</code> },
-          { title: t('field.target'), key: 'target', render: (_, r) => <Target costCentreId={r.costCentreId} projectId={r.projectId} /> },
+          { title: t('field.target'), key: 'target', render: (_, r) => <Target costCentreId={r.costCentreId} projectCode={r.projectCode} /> },
           { title: t('field.hours'), dataIndex: 'hours', align: 'right' },
           { title: t('field.source'), dataIndex: 'source' },
           {
@@ -403,7 +414,7 @@ function RunTab() {
                     <Space direction="vertical" size={0}>
                       {shares.map((s, i) => (
                         <span key={i}>
-                          {t(`basis.${s.basis}`)} {s.pct}% = {formatMoney(s.amount)} · <Target costCentreId={s.costCentreId} projectId={s.projectId} />
+                          {t(`basis.${s.basis}`)} {s.pct}% = {formatMoney(s.amount)} · <Target costCentreId={s.costCentreId} projectCode={s.projectCode} />
                         </span>
                       ))}
                       {r.note ? <Typography.Text type="warning">{t(`note.${r.note}`, { defaultValue: r.note })}</Typography.Text> : null}

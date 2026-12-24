@@ -7,7 +7,7 @@
     "validity": "Validity",
     "employee": "Employee",
     "costCentre": "Cost centre",
-    "project": "Project (id)",
+    "project": "Project code (ERP)",
     "lastDay": "Last day",
     "note": "Note",
     "month": "Month",
@@ -36,9 +36,9 @@
     "byHours": "By the month's project hours",
     "projectTimeHint": "Share = hours on each project / all hours of the month; without hours the default cost centre is used.",
     "percentHint": "The percentages add up to exactly 100%.",
-    "projectInvalid": "The project id is a UUID",
+    "projectInvalid": "Project code: letters, digits, space and . _ - /, at most 50 characters, starting with a letter or digit",
     "addSplit": "Add line",
-    "hoursHint": "Project hours per employee and month, entered here until Time & Attendance sends them (IF-PAY-C-26).",
+    "hoursHint": "Project hours per employee and month: entered here or imported from Excel until Time & Attendance sends them (IF-PAY-C-26).",
     "allocated": "Run cost allocated",
     "allocate": "Allocate",
     "runHint": "Approved runs only; can be allocated again until the GL journal was exported.",
@@ -46,7 +46,10 @@
     "allocatedTotal": "Allocated",
     "cost": "Cost",
     "shares": "Shares",
-    "notAllocated": "Not allocated"
+    "notAllocated": "Not allocated",
+    "projectPlaceholder": "e.g. PRJ-001",
+    "import": "Import Excel",
+    "importHint": "Open Core's import screen, type {type}"
   },
   "basis": {
     "PERCENT": "By percent",

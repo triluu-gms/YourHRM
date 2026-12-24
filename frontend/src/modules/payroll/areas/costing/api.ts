@@ -12,7 +12,8 @@ export const ALLOC_BASES = ['PERCENT', 'PROJECT_TIME'] as const;
 
 export interface Split {
   costCentreId?: UUID | null;
-  projectId?: UUID | null;
+  /** ERP project code (PAY-P2-07), not a UUID. */
+  projectCode?: string | null;
   pct: number;
 }
 
@@ -46,7 +47,8 @@ export interface ProjectHours {
   employmentId: UUID;
   periodMonth: ISODate;
   costCentreId?: UUID | null;
-  projectId?: UUID | null;
+  /** ERP project code (PAY-P2-07), not a UUID. */
+  projectCode?: string | null;
   hours: number;
   source: string;
 }
@@ -54,13 +56,15 @@ export interface ProjectHours {
 export interface HoursRow {
   employmentId: UUID;
   costCentreId?: UUID | null;
-  projectId?: UUID | null;
+  /** ERP project code (PAY-P2-07), not a UUID. */
+  projectCode?: string | null;
   hours: number;
 }
 
 export interface AllocShare {
   costCentreId?: UUID | null;
-  projectId?: UUID | null;
+  /** ERP project code (PAY-P2-07), not a UUID. */
+  projectCode?: string | null;
   basis: string;
   pct: number;
   amount: number;

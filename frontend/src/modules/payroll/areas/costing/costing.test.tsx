@@ -21,12 +21,12 @@ const lookups = [
 describe('CostAllocationPage (BR-PAY-114)', () => {
   it('lists the rules and allocates an approved run', async () => {
     const rule: AllocRule = {
-      id: 'r1', legalEntityId: LE, employmentId: E1, basis: 'PERCENT', splits: [{ costCentreId: CC1, projectId: null, pct: 100 }],
+      id: 'r1', legalEntityId: LE, employmentId: E1, basis: 'PERCENT', splits: [{ costCentreId: CC1, projectCode: null, pct: 100 }],
       validFrom: '2027-01-01', validTo: null, note: null, version: 0,
     };
     const allocation: RunAllocation = {
       runId: R1, periodMonth: '2027-01-01', employees: 1, totalCost: 24700000, allocated: 24700000,
-      items: [{ employmentId: E1, cost: 24700000, shares: [{ costCentreId: CC1, projectId: null, basis: 'PERCENT', pct: 100, amount: 24700000 }], note: null }],
+      items: [{ employmentId: E1, cost: 24700000, shares: [{ costCentreId: CC1, projectCode: null, basis: 'PERCENT', pct: 100, amount: 24700000 }], note: null }],
     };
     let allocated = false;
     server.use(
@@ -50,6 +50,27 @@ describe('CostAllocationPage (BR-PAY-114)', () => {
     await user.click(screen.getByRole('button', { name: 'Allocate' }));
     await waitFor(() => expect(allocated).toBe(true));
     await waitFor(() => expect(screen.getByTestId('allocated-total').textContent).toMatch(/24[.,]700[.,]000/));
+  });
+});
+
+describe('Project hours by ERP project code (PAY-P2-07)', () => {
+  it('shows project codes, offers the Excel import and checks the code', async () => {
+    server.use(
+      ...lookups,
+      http.get(`${API}/payroll/cost-allocation-rules`, () => HttpResponse.json([])),
+      http.get(`${API}/payroll/cost-allocation-hours`, () =>
+        HttpResponse.json([{ id: 'h1', employmentId: E1, periodMonth: '2027-01-01', costCentreId: null, projectCode: 'PRJ-001', hours: 30, source: 'IMPORT' }]),
+      ),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<CostAllocationPage />);
+    await user.click(await screen.findByRole('tab', { name: 'Project hours' }));
+    expect(await screen.findByText('PRJ-001')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Import Excel/ })).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Project code (ERP)'), 'PRJ;01');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/Project code: letters, digits/)).toBeInTheDocument();
   });
 });
 

@@ -32,7 +32,7 @@ public class CostAllocStore {
             List<Target> splits, LocalDate validFrom, LocalDate validTo, String note, int version) {
     }
 
-    public record HoursRow(UUID id, UUID employmentId, LocalDate periodMonth, UUID costCentreId, UUID projectId,
+    public record HoursRow(UUID id, UUID employmentId, LocalDate periodMonth, UUID costCentreId, String projectCode,
             BigDecimal hours, String source) {
     }
 
@@ -40,11 +40,11 @@ public class CostAllocStore {
     public record CostRow(UUID runEmployeeId, UUID employmentId, UUID costCentreId, UUID orgUnitId, BigDecimal cost) {
     }
 
-    public record AllocationRow(UUID id, UUID runEmployeeId, UUID employmentId, UUID costCentreId, UUID projectId,
+    public record AllocationRow(UUID id, UUID runEmployeeId, UUID employmentId, UUID costCentreId, String projectCode,
             String basis, BigDecimal pct, BigDecimal amount) {
     }
 
-    record SplitJson(UUID costCentreId, UUID projectId, BigDecimal pct) {
+    record SplitJson(UUID costCentreId, String projectCode, BigDecimal pct) {
     }
 
     private static final String RULE = """
@@ -124,30 +124,45 @@ public class CostAllocStore {
 
     public List<HoursRow> hours(LocalDate periodMonth, UUID employmentId) {
         return db.jdbc().sql("""
-                        select id, employment_id, period_month, cost_centre_id, project_id, hours, source
+                        select id, employment_id, period_month, cost_centre_id, project_code, hours, source
                           from pay.cost_allocation_hours
                          where tenant_id = :t and period_month = :pm
                            and (cast(:e as uuid) is null or employment_id = :e)
                          order by employment_id, target_key""")
                 .param("t", tenant()).param("pm", periodMonth).param("e", employmentId)
                 .query((rs, n) -> new HoursRow(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
-                        rs.getObject(3, LocalDate.class), rs.getObject(4, UUID.class), rs.getObject(5, UUID.class),
+                        rs.getObject(3, LocalDate.class), rs.getObject(4, UUID.class), rs.getString(5),
                         rs.getBigDecimal(6), rs.getString(7)))
                 .list();
     }
 
-    /** Inserts or replaces the hours of one employment x month x target. */
-    public void upsertHours(UUID employmentId, LocalDate periodMonth, UUID costCentreId, UUID projectId,
+    /** The row written by {@link #upsertHours}: {@code created} false = an existing row was replaced. */
+    public record Upserted(UUID id, boolean created) {
+    }
+
+    /** Inserts or replaces the hours of one employment x month x target (source MANUAL, IMPORT or ATT). */
+    public Upserted upsertHours(UUID employmentId, LocalDate periodMonth, UUID costCentreId, String projectCode,
             BigDecimal hours, String source) {
-        db.jdbc().sql("""
+        return db.jdbc().sql("""
                         insert into pay.cost_allocation_hours (tenant_id, employment_id, period_month, cost_centre_id,
-                               project_id, hours, source, created_by, updated_by)
+                               project_code, hours, source, created_by, updated_by)
                         values (:t, :e, :pm, :cc, :p, :h, :s, :by, :by)
                         on conflict (tenant_id, employment_id, period_month, target_key)
                         do update set hours = excluded.hours, source = excluded.source, updated_by = excluded.updated_by,
-                                      updated_at = now()""")
+                                      updated_at = now()
+                        returning id, (xmax = 0) as created""")
                 .param("t", tenant()).param("e", employmentId).param("pm", periodMonth).param("cc", costCentreId)
-                .param("p", projectId).param("h", hours).param("s", source).param("by", actor()).update();
+                .param("p", projectCode).param("h", hours).param("s", source).param("by", actor())
+                .query((rs, n) -> new Upserted(rs.getObject(1, UUID.class), rs.getBoolean(2))).single();
+    }
+
+    /** Deletes the given hours rows (rollback of an import job); returns how many were deleted. */
+    public int deleteHours(java.util.Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return 0;
+        }
+        return db.jdbc().sql("delete from pay.cost_allocation_hours where tenant_id = :t and id = any(:ids)")
+                .param("t", tenant()).param("ids", ids.toArray(UUID[]::new)).update();
     }
 
     /** The employment of a hours row. */
@@ -189,24 +204,24 @@ public class CostAllocStore {
     }
 
     public void insertAllocation(UUID runId, UUID runEmployeeId, UUID employmentId, LocalDate periodMonth,
-            UUID costCentreId, UUID projectId, String basis, BigDecimal pct, BigDecimal amount) {
+            UUID costCentreId, String projectCode, String basis, BigDecimal pct, BigDecimal amount) {
         db.jdbc().sql("""
                         insert into pay.cost_allocation (tenant_id, run_id, run_employee_id, employment_id,
-                               period_month, cost_centre_id, project_id, basis, pct, amount, created_by)
+                               period_month, cost_centre_id, project_code, basis, pct, amount, created_by)
                         values (:t, :r, :re, :e, :pm, :cc, :p, :b, :pct, :a, :by)""")
                 .param("t", tenant()).param("r", runId).param("re", runEmployeeId).param("e", employmentId)
-                .param("pm", periodMonth).param("cc", costCentreId).param("p", projectId).param("b", basis)
+                .param("pm", periodMonth).param("cc", costCentreId).param("p", projectCode).param("b", basis)
                 .param("pct", pct).param("a", amount).param("by", actor()).update();
     }
 
     public List<AllocationRow> allocation(UUID runId) {
         return db.jdbc().sql("""
-                        select id, run_employee_id, employment_id, cost_centre_id, project_id, basis, pct, amount
+                        select id, run_employee_id, employment_id, cost_centre_id, project_code, basis, pct, amount
                           from pay.cost_allocation where tenant_id = :t and run_id = :r
                          order by employment_id, pct desc, id""")
                 .param("t", tenant()).param("r", runId)
                 .query((rs, n) -> new AllocationRow(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
-                        rs.getObject(3, UUID.class), rs.getObject(4, UUID.class), rs.getObject(5, UUID.class),
+                        rs.getObject(3, UUID.class), rs.getObject(4, UUID.class), rs.getString(5),
                         rs.getString(6), rs.getBigDecimal(7), rs.getBigDecimal(8)))
                 .list();
     }
@@ -227,7 +242,7 @@ public class CostAllocStore {
         });
         return new RuleRow(rs.getObject("id", UUID.class), rs.getObject("legal_entity_id", UUID.class),
                 rs.getObject("org_unit_id", UUID.class), rs.getObject("employment_id", UUID.class),
-                rs.getString("basis"), splits.stream().map(s -> new Target(s.costCentreId(), s.projectId(), s.pct()))
+                rs.getString("basis"), splits.stream().map(s -> new Target(s.costCentreId(), s.projectCode(), s.pct()))
                         .toList(),
                 rs.getObject("valid_from", LocalDate.class), rs.getObject("valid_to", LocalDate.class),
                 rs.getString("note"), rs.getInt("version"));
@@ -235,7 +250,7 @@ public class CostAllocStore {
 
     private String splitsJson(List<Target> splits) {
         return json.writeValueAsString(splits == null ? List.of() : splits.stream()
-                .map(t -> new SplitJson(t.costCentreId(), t.projectId(), t.weight())).toList());
+                .map(t -> new SplitJson(t.costCentreId(), t.projectCode(), t.weight())).toList());
     }
 
     private int overlapSafe(java.util.function.IntSupplier write) {

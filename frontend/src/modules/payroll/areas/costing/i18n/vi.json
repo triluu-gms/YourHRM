@@ -7,7 +7,7 @@
     "validity": "Hiệu lực",
     "employee": "Nhân viên",
     "costCentre": "Trung tâm chi phí",
-    "project": "Dự án (mã)",
+    "project": "Mã dự án (ERP)",
     "lastDay": "Ngày cuối",
     "note": "Ghi chú",
     "month": "Tháng",
@@ -36,9 +36,9 @@
     "byHours": "Theo giờ dự án của tháng",
     "projectTimeHint": "Tỷ lệ = số giờ trên từng dự án / tổng giờ của tháng; không có giờ thì dùng trung tâm chi phí mặc định.",
     "percentHint": "Các tỷ lệ cộng lại đúng 100%.",
-    "projectInvalid": "Mã dự án là UUID",
+    "projectInvalid": "Mã dự án: chữ, số, khoảng trắng và . _ - /, tối đa 50 ký tự, bắt đầu bằng chữ hoặc số",
     "addSplit": "Thêm dòng",
-    "hoursHint": "Giờ dự án theo nhân viên và tháng, nhập tại đây cho tới khi Chấm công gửi sang (IF-PAY-C-26).",
+    "hoursHint": "Giờ dự án theo nhân viên và tháng: nhập tay tại đây hoặc import Excel, cho tới khi Chấm công gửi sang (IF-PAY-C-26).",
     "allocated": "Đã phân bổ chi phí kỳ lương",
     "allocate": "Phân bổ",
     "runHint": "Chỉ kỳ lương đã duyệt; phân bổ lại được cho tới khi bút toán GL đã xuất.",
@@ -46,7 +46,10 @@
     "allocatedTotal": "Đã phân bổ",
     "cost": "Chi phí",
     "shares": "Phần phân bổ",
-    "notAllocated": "Chưa phân bổ"
+    "notAllocated": "Chưa phân bổ",
+    "projectPlaceholder": "VD: PRJ-001",
+    "import": "Import Excel",
+    "importHint": "Mở màn hình import của Core, loại {type}"
   },
   "basis": {
     "PERCENT": "Theo tỷ lệ %",

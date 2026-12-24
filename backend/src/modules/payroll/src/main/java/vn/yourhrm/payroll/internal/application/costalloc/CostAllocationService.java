@@ -51,7 +51,7 @@ public class CostAllocationService {
 
     static final Set<String> RUN_STATUSES = Set.of("APPROVED", "PAID", "CLOSED");
 
-    public record SplitInput(UUID costCentreId, UUID projectId, BigDecimal pct) {
+    public record SplitInput(UUID costCentreId, String projectCode, BigDecimal pct) {
     }
 
     public record RuleInput(UUID legalEntityId, UUID orgUnitId, UUID employmentId, String basis,
@@ -62,14 +62,14 @@ public class CostAllocationService {
             List<SplitInput> splits, LocalDate validFrom, LocalDate validTo, String note, int version) {
     }
 
-    public record HoursInput(UUID employmentId, UUID costCentreId, UUID projectId, BigDecimal hours) {
+    public record HoursInput(UUID employmentId, UUID costCentreId, String projectCode, BigDecimal hours) {
     }
 
-    public record HoursView(UUID id, UUID employmentId, LocalDate periodMonth, UUID costCentreId, UUID projectId,
+    public record HoursView(UUID id, UUID employmentId, LocalDate periodMonth, UUID costCentreId, String projectCode,
             BigDecimal hours, String source) {
     }
 
-    public record ShareView(UUID costCentreId, UUID projectId, String basis, BigDecimal pct, BigDecimal amount) {
+    public record ShareView(UUID costCentreId, String projectCode, String basis, BigDecimal pct, BigDecimal amount) {
     }
 
     public record EmployeeView(UUID employmentId, BigDecimal cost, List<ShareView> shares, String note) {
@@ -162,12 +162,13 @@ public class CostAllocationService {
             throw ApiException.unprocessable("invalid-basis", "The basis is PERCENT or PROJECT_TIME");
         }
         List<Target> splits = in.splits() == null ? List.of() : in.splits().stream()
-                .map(s -> new Target(s.costCentreId(), s.projectId(), s.pct())).toList();
+                .map(s -> new Target(s.costCentreId(), CostAllocator.projectCode(s.projectCode()), s.pct())).toList();
         if (basis == Basis.PERCENT) {
             String error = CostAllocator.checkPercent(splits);
             if (error != null) {
-                throw ApiException.unprocessable(error, "PERCENT splits name a cost centre or project each, once,"
-                        + " with a percentage above 0 (4 decimals at most), and add up to 100");
+                throw ApiException.unprocessable(error, "PERCENT splits name a cost centre or project code each"
+                        + " (letters, digits, space . _ - /, at most 50), once, with a percentage above 0 (4 decimals"
+                        + " at most), and add up to 100");
             }
         } else if (!splits.isEmpty()) {
             throw ApiException.unprocessable("splits-not-allowed", "A PROJECT_TIME rule takes its shares from the"
@@ -205,9 +206,15 @@ public class CostAllocationService {
                 throw ApiException.unprocessable("employment-not-found", "Row " + (i + 1) + ": the employment is not"
                         + " known to Payroll", Map.of("row", i + 1));
             }
-            if (h.costCentreId() == null && h.projectId() == null) {
+            String project = CostAllocator.projectCode(h.projectCode());
+            if (h.costCentreId() == null && project == null) {
                 throw ApiException.unprocessable("target-required", "Row " + (i + 1) + ": a cost centre or a project"
-                        + " is required", Map.of("row", i + 1));
+                        + " code is required", Map.of("row", i + 1));
+            }
+            if (project != null && !CostAllocator.validProjectCode(project)) {
+                throw ApiException.unprocessable("invalid-project-code", "Row " + (i + 1) + ": the project code has"
+                        + " letters, digits, space . _ - / and at most " + CostAllocator.PROJECT_CODE_MAX
+                        + " characters", Map.of("row", i + 1));
             }
             if (h.hours() == null || h.hours().signum() <= 0 || h.hours().compareTo(BigDecimal.valueOf(744)) > 0
                     || h.hours().scale() > 2) {
@@ -216,9 +223,47 @@ public class CostAllocationService {
             }
         }
         for (HoursInput h : rows) {
-            store.upsertHours(h.employmentId(), m, h.costCentreId(), h.projectId(), h.hours(), "MANUAL");
+            store.upsertHours(h.employmentId(), m, h.costCentreId(), CostAllocator.projectCode(h.projectCode()),
+                    h.hours(), "MANUAL");
         }
         return hours(m, null);
+    }
+
+    /**
+     * One row of the project-hours import ({@link ProjectHoursImport}, PAY-P2-07): checks it like a grid row and,
+     * when {@code write}, upserts it with source IMPORT. Runs in the caller's Payroll transaction.
+     *
+     * @return the row written, null when only checked
+     */
+    CostAllocStore.Upserted importHours(UUID legalEntityId, String employeeNo, LocalDate month, String projectCode,
+            BigDecimal hours, boolean write) {
+        if (legalEntityId == null) {
+            throw ApiException.unprocessable("legal-entity-required", "The legal entity is required (column or job)");
+        }
+        if (employeeNo == null || employeeNo.isBlank()) {
+            throw ApiException.unprocessable("employee-required", "The employee number is required");
+        }
+        UUID employment = projections.employmentByNumber(legalEntityId, employeeNo)
+                .filter(e -> employmentVisible(e, PayrollPermissions.COSTALLOC_UPDATE))
+                .orElseThrow(() -> ApiException.unprocessable("employment-not-found", "Employee " + employeeNo.strip()
+                        + " is not known to Payroll in the legal entity"));
+        String project = CostAllocator.projectCode(projectCode);
+        if (project == null || !CostAllocator.validProjectCode(project)) {
+            throw ApiException.unprocessable("invalid-project-code", "The project code is required: letters, digits,"
+                    + " space . _ - / and at most " + CostAllocator.PROJECT_CODE_MAX + " characters");
+        }
+        if (hours == null || hours.signum() <= 0 || hours.compareTo(BigDecimal.valueOf(744)) > 0
+                || hours.stripTrailingZeros().scale() > 2) {
+            throw ApiException.unprocessable("invalid-hours", "Hours are above 0, at most 744, with 2 decimals at"
+                    + " most");
+        }
+        return write ? store.upsertHours(employment, month(month), null, project, hours.setScale(2,
+                java.math.RoundingMode.UNNECESSARY), "IMPORT") : null;
+    }
+
+    /** Rollback of a project-hours import job: the rows it created. */
+    void undoImportedHours(List<UUID> ids) {
+        store.deleteHours(ids);
     }
 
     @PayTransactional
@@ -256,7 +301,7 @@ public class CostAllocationService {
             Basis basis = rule == null ? null : Basis.valueOf(rule.basis());
             List<Target> targets = basis == Basis.PROJECT_TIME
                     ? hours.getOrDefault(c.employmentId(), List.of()).stream()
-                            .map(h -> new Target(h.costCentreId(), h.projectId(), h.hours())).toList()
+                            .map(h -> new Target(h.costCentreId(), h.projectCode(), h.hours())).toList()
                     : rule == null ? List.of() : rule.splits();
             Allocation a = CostAllocator.allocate(c.cost(), basis, targets, c.costCentreId());
             if (a.note() != null) {
@@ -264,7 +309,7 @@ public class CostAllocationService {
             }
             for (Share s : a.shares()) {
                 store.insertAllocation(runId, c.runEmployeeId(), c.employmentId(), month, s.costCentreId(),
-                        s.projectId(), s.basis().name(), s.pct(), s.amount());
+                        s.projectCode(), s.basis().name(), s.pct(), s.amount());
             }
         }
         return view(run, notes);
@@ -282,7 +327,7 @@ public class CostAllocationService {
         BigDecimal allocated = BigDecimal.ZERO;
         for (CostRow c : store.runCosts(run.id(), run.periodMonth())) {
             List<ShareView> shares = by.getOrDefault(c.employmentId(), List.of()).stream()
-                    .map(a -> new ShareView(a.costCentreId(), a.projectId(), a.basis(), a.pct(), a.amount()))
+                    .map(a -> new ShareView(a.costCentreId(), a.projectCode(), a.basis(), a.pct(), a.amount()))
                     .toList();
             total = total.add(c.cost());
             allocated = shares.stream().map(ShareView::amount).reduce(allocated, BigDecimal::add);
@@ -345,12 +390,12 @@ public class CostAllocationService {
 
     private static RuleView view(RuleRow r) {
         return new RuleView(r.id(), r.legalEntityId(), r.orgUnitId(), r.employmentId(), r.basis(),
-                r.splits().stream().map(t -> new SplitInput(t.costCentreId(), t.projectId(), t.weight())).toList(),
+                r.splits().stream().map(t -> new SplitInput(t.costCentreId(), t.projectCode(), t.weight())).toList(),
                 r.validFrom(), r.validTo(), r.note(), r.version());
     }
 
     private static HoursView view(HoursRow h) {
-        return new HoursView(h.id(), h.employmentId(), h.periodMonth(), h.costCentreId(), h.projectId(), h.hours(),
+        return new HoursView(h.id(), h.employmentId(), h.periodMonth(), h.costCentreId(), h.projectCode(), h.hours(),
                 h.source());
     }
 }

@@ -84,12 +84,12 @@ public class GlJournalStore {
             db.jdbc().sql("""
                             insert into pay.gl_journal_line (tenant_id, id, journal_id, line_no, account_code,
                                    debit_amount, credit_amount, cost_centre_id, org_unit_id, component_code,
-                                   description, project_id)
+                                   description, project_code)
                             values (:t, :id, :j, :no, :acc, :dr, :cr, :cc, :ou, :comp, :descr, :proj)""")
                     .param("t", tenant()).param("id", Ids.newId()).param("j", id).param("no", l.lineNo())
                     .param("acc", l.accountCode()).param("dr", l.debit()).param("cr", l.credit())
                     .param("cc", l.costCentreId()).param("ou", l.orgUnitId()).param("comp", l.componentCode())
-                    .param("descr", l.description()).param("proj", l.projectId()).update();
+                    .param("descr", l.description()).param("proj", l.projectCode()).update();
         }
         return id;
     }
@@ -97,12 +97,12 @@ public class GlJournalStore {
     public List<JournalLine> lines(UUID journalId) {
         return db.jdbc().sql("""
                         select line_no, account_code, debit_amount, credit_amount, cost_centre_id, org_unit_id,
-                               component_code, description, project_id
+                               component_code, description, project_code
                           from pay.gl_journal_line where tenant_id = :t and journal_id = :j order by line_no""")
                 .param("t", tenant()).param("j", journalId)
                 .query((rs, n) -> new JournalLine(rs.getInt(1), rs.getString(2), rs.getBigDecimal(3),
                         rs.getBigDecimal(4), rs.getObject(5, UUID.class), rs.getObject(6, UUID.class),
-                        rs.getString(7), rs.getString(8), rs.getObject(9, UUID.class))).list();
+                        rs.getString(7), rs.getString(8), rs.getString(9))).list();
     }
 
     /** Cancels the run's GENERATED journals (replaced by a new one). */

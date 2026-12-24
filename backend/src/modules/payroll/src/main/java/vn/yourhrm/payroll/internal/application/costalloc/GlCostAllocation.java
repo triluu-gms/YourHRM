@@ -25,7 +25,7 @@ public class GlCostAllocation {
     public List<ResultLine> split(UUID runId, List<ResultLine> lines) {
         Map<UUID, List<GlCostSplit.Share>> shares = store.allocationByEmployment(runId).entrySet().stream()
                 .collect(Collectors.toMap(Map.Entry::getKey, e -> e.getValue().stream()
-                        .map(a -> new GlCostSplit.Share(a.costCentreId(), a.projectId(), a.pct())).toList()));
+                        .map(a -> new GlCostSplit.Share(a.costCentreId(), a.projectCode(), a.pct())).toList()));
         return GlCostSplit.split(lines, shares);
     }
 }
