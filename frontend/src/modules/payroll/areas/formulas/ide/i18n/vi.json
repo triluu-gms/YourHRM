@@ -30,7 +30,8 @@
     "pit": "Thuế TNCN",
     "net": "Thực lĩnh",
     "lines": "Các dòng lương (bản chạy thử)",
-    "invalid": "Công thức chưa hợp lệ, chưa tính được:"
+    "invalid": "Công thức chưa hợp lệ, chưa tính được:",
+    "multiSegment": "Kỳ lương của nhân viên có {count} đoạn (ví dụ đổi lương giữa kỳ). Giá trị trung gian lấy theo một đoạn; tổng gross/net là kết quả đầy đủ của kỳ."
   },
   "readKind": {
     "ELEMENT": "Thành phần",

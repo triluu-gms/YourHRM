@@ -30,7 +30,8 @@
     "pit": "PIT",
     "net": "Net pay",
     "lines": "Pay lines (trial)",
-    "invalid": "The formula is not valid yet and was not calculated:"
+    "invalid": "The formula is not valid yet and was not calculated:",
+    "multiSegment": "The employee's period has {count} segments (e.g. a salary change mid-period). The intermediate values are those of one segment; the gross/net totals are the full result of the period."
   },
   "readKind": {
     "ELEMENT": "Component",

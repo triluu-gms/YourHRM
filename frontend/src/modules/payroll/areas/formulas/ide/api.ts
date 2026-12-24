@@ -67,6 +67,9 @@ export interface Trial {
   lines: TrialLine[];
   exceptions: { code: string; severity: string; message: string }[];
   notes: string[];
+  /** PAY-P2-09: calculation segments of the period (a mid-period salary change splits it). */
+  segments?: number;
+  multiSegment?: boolean;
 }
 
 export interface DiffLine {

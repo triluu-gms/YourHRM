@@ -81,6 +81,23 @@ describe('Formula trial and compare (BR-PAY-006)', () => {
     expect(screen.getByText('Component')).toBeInTheDocument();
     expect(screen.getByText('BASE_SALARY')).toBeInTheDocument();
     expect(screen.getByText('ALW_F – Phụ cấp')).toBeInTheDocument();
+    expect(screen.queryByTestId('trial-multi-segment')).toBeNull();
+  });
+
+  it('notes a period with several segments (PAY-P2-09)', async () => {
+    await changeLanguage('vi');
+    render(
+      <TrialResult
+        result={{
+          formulaId: F1, formulaCode: 'F_ALW', employmentId: 'e1', employeeNo: 'E-1', fullName: 'A', periodStart: '2027-01-01',
+          periodEnd: '2027-01-31', expression: '1', ok: true, errors: [], value: 1, reads: [], components: [], lines: [],
+          exceptions: [], notes: [], segments: 2, multiSegment: true,
+        }}
+      />,
+    );
+    expect(screen.getByTestId('trial-multi-segment')).toHaveTextContent(
+      'Kỳ lương của nhân viên có 2 đoạn (ví dụ đổi lương giữa kỳ). Giá trị trung gian lấy theo một đoạn; tổng gross/net là kết quả đầy đủ của kỳ.',
+    );
   });
 
   it('lists diagnostics when the text does not compile', async () => {

@@ -70,12 +70,17 @@ public class FormulaIdeService {
     public record ComponentEffect(String code, String name, BigDecimal before, BigDecimal after) {
     }
 
+    /**
+     * The trial answer. {@code segments}: the calculation segments of the employee's period (a salary change mid-period
+     * splits it); {@code multiSegment} = more than one. The values read are those of one segment, while the totals are
+     * the kernel's full result for the period (decision PAY-P2-09: one segment in P2, the screen says so).
+     */
     public record TrialView(UUID formulaId, String formulaCode, UUID employmentId, String employeeNo,
             String fullName, UUID payPeriodId, LocalDate periodStart, LocalDate periodEnd, String expression,
             boolean ok, String type, List<DiagnosticView> errors, Object value, String evaluationError,
             List<ReadView> reads, List<ComponentEffect> components, CalcResult.Totals before,
             CalcResult.Totals after, List<CalcResult.Line> lines, List<CalcResult.Exception> exceptions,
-            List<String> notes) {
+            List<String> notes, int segments, boolean multiSegment) {
     }
 
     public record DiffLineView(String op, Integer oldLine, Integer newLine, String text) {
@@ -134,7 +139,7 @@ public class FormulaIdeService {
         if (!compiled.ok()) {
             return new TrialView(f.id(), f.code(), profile.employmentId(), profile.employeeNo(), profile.fullName(),
                     period.id(), period.periodStart(), period.periodEnd(), text, false, null, errors, null, null,
-                    List.of(), List.of(), null, null, List.of(), List.of(), List.of());
+                    List.of(), List.of(), null, null, List.of(), List.of(), List.of(), 0, false);
         }
         CompiledFormula formula = compiled.formula();
 
@@ -165,7 +170,13 @@ public class FormulaIdeService {
                 period.id(), period.periodStart(), period.periodEnd(), text, true, compiled.type().name(), errors,
                 value, evaluationError,
                 ctx.reads().stream().map(r -> new ReadView(r.kind(), r.code(), r.value())).toList(), effects,
-                before.totals(), after.totals(), after.lines(), after.exceptions(), a.notes());
+                before.totals(), after.totals(), after.lines(), after.exceptions(), a.notes(), segments(after),
+                segments(after) > 1);
+    }
+
+    /** The kernel's calculation segments of the period (at least one). */
+    static int segments(CalcResult r) {
+        return r.segments() == null ? 1 : Math.max(1, r.segments().size());
     }
 
     /** The components of the employee's input whose formula (component version or structure line) is {@code formulaId}. */

@@ -142,6 +142,15 @@ export function TrialResult({ result }: { result: Trial }) {
           { label: t('trial.period'), value: `${result.periodStart} → ${result.periodEnd}` },
         ]}
       />
+      {result.multiSegment ? (
+        <Alert
+          type="info"
+          showIcon
+          data-testid="trial-multi-segment"
+          style={{ marginTop: 8 }}
+          message={t('trial.multiSegment', { count: result.segments ?? 2 })}
+        />
+      ) : null}
       {result.evaluationError ? (
         <Alert type="warning" showIcon style={{ marginTop: 8 }} message={t('trial.evaluationError', { message: result.evaluationError })} />
       ) : null}
