@@ -176,3 +176,52 @@ describe('Candidate files scan status (D-rec-r2-dev4-06)', () => {
     expect(within(cleanRow).getByRole('button', { name: download })).toBeEnabled();
   });
 });
+
+describe('Candidate file upload size (D-rec-r3-dev4-03)', () => {
+  const TOO_LARGE_VI = 'Tệp quá lớn: hệ thống chỉ nhận tệp tối đa 20 MB. Hãy chọn tệp nhỏ hơn.';
+
+  function setup(onPost: () => Response) {
+    let posts = 0;
+    server.use(
+      http.get(`${API}/core/me`, () => HttpResponse.json(meRec(P.CANDIDATE_VIEW, P.CANDIDATE_MANAGE))),
+      http.get(`${API}/recruitment/candidates/${C1}`, () => HttpResponse.json(candidate)),
+      http.get(`${API}/recruitment/applications`, () => HttpResponse.json({ items: [], hasMore: false })),
+      http.get(`${API}/recruitment/candidates/${C1}/files`, () => HttpResponse.json([])),
+      http.post(`${API}/recruitment/candidates/${C1}/files`, () => {
+        posts += 1;
+        return onPost();
+      }),
+    );
+    return { posts: () => posts };
+  }
+
+  async function chooseFile(file: File) {
+    await changeLanguage('vi');
+    const user = userEvent.setup();
+    const { container } = renderPage(<CandidateDetailPage candidateId={C1} />);
+    await user.click(await screen.findByRole('tab', { name: 'Tệp đính kèm' }));
+    await screen.findByRole('button', { name: /Tải tệp lên/ });
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(input, file);
+  }
+
+  it('refuses a file over 20MB before sending it, with the vi message', async () => {
+    const api = setup(() => HttpResponse.json({}));
+    const big = new File(['x'], 'cv-lon.pdf', { type: 'application/pdf' });
+    Object.defineProperty(big, 'size', { value: 20 * 1024 * 1024 + 1 });
+    await chooseFile(big);
+    expect(await screen.findByText(TOO_LARGE_VI)).toBeInTheDocument();
+    expect(api.posts()).toBe(0);
+  });
+
+  it('shows the vi message when the server answers 413 upload-too-large', async () => {
+    const api = setup(() =>
+      problem(413, 'upload-too-large', "The upload exceeds the server's size limit per file or per request", {
+        maxUploadBytes: 20 * 1024 * 1024,
+      }),
+    );
+    await chooseFile(new File(['%PDF-1.4'], 'cv.pdf', { type: 'application/pdf' }));
+    expect(await screen.findByText(TOO_LARGE_VI)).toBeInTheDocument();
+    expect(api.posts()).toBe(1);
+  });
+});

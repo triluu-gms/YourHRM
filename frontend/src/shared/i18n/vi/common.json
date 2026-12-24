@@ -192,6 +192,7 @@
     "stale-version": "Bản ghi đã được người khác thay đổi. Tải lại và thử lại.",
     "data-conflict": "Thay đổi xung đột với dữ liệu hiện có (trùng lặp hoặc đang được tham chiếu).",
     "validation-failed": "Dữ liệu không hợp lệ.",
+    "upload-too-large": "Tệp quá lớn: hệ thống chỉ nhận tệp tối đa {maxMb} MB. Hãy chọn tệp nhỏ hơn.",
     "unknown-user": "Tài khoản của bạn chưa được liên kết với tenant này.",
     "user-inactive": "Tài khoản của bạn đang bị vô hiệu hóa.",
     "invalid-credentials": "Tên đăng nhập hoặc mật khẩu không đúng.",
