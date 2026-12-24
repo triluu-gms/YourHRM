@@ -16,3 +16,4 @@ export * from './EmployeeName';
 export * from './IntegrationLabels';
 export * from './ListExportButton';
 export * from './BrowserSupportNotice';
+export * from './UserLookupPicker';
