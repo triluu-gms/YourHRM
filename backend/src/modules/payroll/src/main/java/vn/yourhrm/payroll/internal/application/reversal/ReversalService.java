@@ -205,12 +205,17 @@ public class ReversalService {
         runs.submitted(id);
         runs.approved(id, approver);
         // postings: opposite year-to-date rows; the original's PIT no longer counts once REVERSED (PitStore.FROZEN)
+        // PAY-INTEGRATE: PAY-P2-10 - with Dev3 at integration: REVERSED joins PitStore.FROZEN (the original keeps
+        // counting in the month-cumulative PIT and the filed 05/KK) and the reversal run writes a negative
+        // pit_withholding row in its own month; tests on the cumulative PIT and 05/KK.
         runs.postYtd(id, original.taxMonth(), YTD_LINE_CODES);
         si.reverseRun(original.id());
         recoveries.reverseRun(original.id());
         runs.restoreInputs(original.id());
         runs.restoreFinalisationLines(original.id());
         retro.cancelForOrigin(original.id(), "Origin run reversed");
+        // PAY-P2-11: what the original paid as retro is pending again, paid once by the next paying run
+        retro.reopenPaidBy(original.id(), id, Reversals.runNo(original.runNo()));
         String previous = original.status();
         store.reversed(original.id());
         store.decided(request.id(), Reversals.APPLIED, approver, id, null);

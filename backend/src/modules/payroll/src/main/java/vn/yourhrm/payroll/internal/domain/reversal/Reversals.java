@@ -16,7 +16,9 @@ import vn.yourhrm.payroll.internal.domain.run.RunTypes;
  * no longer counts in the month-cumulative PIT, the ledger and the returns (a REVERSED run is not frozen-and-counted,
  * {@code PitStore.FROZEN}); the SI contribution history goes back to what it was before the original; loan / advance
  * recoveries, variable inputs and PIT finalisation adjustments of the original are given back; open retro cases that
- * originate from the original are cancelled. The period then has no live run of the original's type any more, so the
+ * originate from the original are cancelled, and retro deltas the original paid are pending again (PAY-P2-11: its
+ * paid retro items CANCELLED, their cases DETECTED with a reference to the reversal) so the next paying run pays them
+ * once more. The period then has no live run of the original's type any more, so the
  * pay can be made again by a new run.</p>
  */
 public final class Reversals {
