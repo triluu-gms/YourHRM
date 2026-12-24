@@ -23,7 +23,10 @@ import vn.yourhrm.support.PeopleFixtures;
 import vn.yourhrm.support.TestFixtures.TestUser;
 
 /**
- * D-rec-r4-dev1-01: a recruiter adding an employee ({@code internalEmploymentId}, no {@code candidateId}) re-uses the
+ * D-rec-r5-dev1-03: the response reports {@code candidateReused} when such a profile (or an e-mail match) was used
+ * instead of the request's candidate data; an explicit {@code candidateId} is not "re-used" (D-rec-r6-dev1-01).
+ *
+ * <p>D-rec-r4-dev1-01: a recruiter adding an employee ({@code internalEmploymentId}, no {@code candidateId}) re-uses the
  * ACTIVE profile of the employee's earlier internal application, as the internal board does.
  *
  * <p>D-rec-r3-dev1-02: a recruiter adding an application with {@code internalEmploymentId} gets the same 409
@@ -185,6 +188,9 @@ class InternalApplicantHrIntakeIT extends IntegrationTest {
         String added = body(hrAdd(x, x.second(), "\"candidate\":{\"fullName\":\"Tran Binh khac\"}")
                 .andExpect(status().isCreated()));
         assertThat(JsonPath.<String>read(added, "$.candidateId")).isEqualTo(candidate.toString());
+        // D-rec-r5-dev1-03: the response says the existing profile was used
+        assertThat(JsonPath.<Boolean>read(added, "$.candidateReused")).isTrue();
+        assertThat(JsonPath.<Boolean>read(added, "$.candidateCreated")).isFalse();
         assertThat(candidates(x)).isEqualTo(1);
         assertThat(ADMIN.queryForObject("select full_name from rec.candidate where id = ?", String.class, candidate))
                 .isEqualTo(boardName);
@@ -193,13 +199,17 @@ class InternalApplicantHrIntakeIT extends IntegrationTest {
     @Test
     void theRecruiterAddingAnEmployeeToTwoOpeningsKeepsOneProfile() throws Exception {
         World x = world("rec-hr-reuse-hr");
-        UUID candidate = id(hrAdd(x, x.first(), "\"candidate\":{\"fullName\":\"Trần Bình\"}")
-                .andExpect(status().isCreated()), "$.candidateId");
+        String first = body(hrAdd(x, x.first(), "\"candidate\":{\"fullName\":\"Trần Bình\"}")
+                .andExpect(status().isCreated()));
+        UUID candidate = UUID.fromString(JsonPath.read(first, "$.candidateId"));
+        assertThat(JsonPath.<Boolean>read(first, "$.candidateCreated")).isTrue();
+        assertThat(JsonPath.<Boolean>read(first, "$.candidateReused")).isFalse();
         // the second add needs no candidate data at all
         String second = body(send(x.recruiter(), "/applications", """
                 {"openingId":"%s","sourceChannel":"MANUAL","internalEmploymentId":"%s"}"""
                 .formatted(x.second(), x.employment())).andExpect(status().isCreated()));
         assertThat(JsonPath.<String>read(second, "$.candidateId")).isEqualTo(candidate.toString());
+        assertThat(JsonPath.<Boolean>read(second, "$.candidateReused")).isTrue();
         assertThat(candidates(x)).isEqualTo(1);
         assertThat(ADMIN.queryForList("""
                 select distinct candidate_id from rec.application where tenant_id = ? and internal_employment_id = ?""",
@@ -216,6 +226,8 @@ class InternalApplicantHrIntakeIT extends IntegrationTest {
                 .andExpect(status().isCreated()));
         UUID candidate = UUID.fromString(JsonPath.read(added, "$.candidateId"));
         assertThat(candidate).isNotEqualTo(other);
+        assertThat(JsonPath.<Boolean>read(added, "$.candidateCreated")).isTrue();
+        assertThat(JsonPath.<Boolean>read(added, "$.candidateReused")).isFalse();
         assertThat(candidates(x)).isEqualTo(2);
 
         // an explicit candidateId is respected even though the employee already has a profile
@@ -224,6 +236,9 @@ class InternalApplicantHrIntakeIT extends IntegrationTest {
         String explicit = body(hrAdd(x, third, "\"candidateId\":\"" + other + "\"")
                 .andExpect(status().isCreated()));
         assertThat(JsonPath.<String>read(explicit, "$.candidateId")).isEqualTo(other.toString());
+        // the recruiter chose that profile: not reported as re-used (D-rec-r6-dev1-01)
+        assertThat(JsonPath.<Boolean>read(explicit, "$.candidateReused")).isFalse();
+        assertThat(JsonPath.<Boolean>read(explicit, "$.candidateCreated")).isFalse();
         assertThat(candidates(x)).isEqualTo(2);
     }
 
@@ -240,6 +255,7 @@ class InternalApplicantHrIntakeIT extends IntegrationTest {
                 .andExpect(status().isCreated()));
         UUID fresh = UUID.fromString(JsonPath.read(added, "$.candidateId"));
         assertThat(fresh).isNotEqualTo(old);
+        assertThat(JsonPath.<Boolean>read(added, "$.candidateReused")).isFalse();
         assertThat(candidates(x)).isEqualTo(2);
         assertThat(ADMIN.queryForObject("select status from rec.candidate where id = ?", String.class, old))
                 .isEqualTo("ANONYMISED");

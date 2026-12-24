@@ -12,6 +12,7 @@ import { useApplications, useOpeningPipeline, useRecMutation } from './queries';
 import { NS, ReasonModal, useCodeLabel, useStageName } from './components';
 import { BulkOutcome } from './ApplicationsPage';
 import { AddOpeningStageDrawer } from './AddOpeningStageDrawer';
+import { AddApplicationDrawer } from './AddApplicationDrawer';
 
 const CLOSED_STATUSES = ['HIRED', 'REJECTED', 'WITHDRAWN', 'CLOSED'];
 
@@ -93,6 +94,7 @@ export function PipelineBoardPage({ openingId }: { openingId: UUID }) {
   const [target, setTarget] = useState<UUID>();
   const [outcome, setOutcome] = useState<{ ok: boolean; errorCode?: string | null }[] | null>(null);
   const [addingStage, setAddingStage] = useState(false);
+  const [addingApplication, setAddingApplication] = useState(false);
   const reject = useRecMutation(({ ids, reason }: { ids: UUID[]; reason: string }) =>
     applicationsApi.bulk({ action: 'REJECT', applicationIds: ids, reasonCode: reason }),
   );
@@ -116,6 +118,9 @@ export function PipelineBoardPage({ openingId }: { openingId: UUID }) {
         extra={
           canManage ? (
             <>
+              <Button type="primary" onClick={() => setAddingApplication(true)}>
+                {t('board.addApplication')}
+              </Button>
               <Button onClick={() => setAddingStage(true)}>{t('board.addStage')}</Button>
               <Select<UUID>
                 style={{ width: 200 }}
@@ -190,6 +195,7 @@ export function PipelineBoardPage({ openingId }: { openingId: UUID }) {
         </Card>
       </div>
       <AddOpeningStageDrawer openingId={openingId} open={addingStage} onClose={() => setAddingStage(false)} />
+      <AddApplicationDrawer openingId={openingId} open={addingApplication} onClose={() => setAddingApplication(false)} />
       <ReasonModal
         open={!!rejecting}
         kind="REJECTION"

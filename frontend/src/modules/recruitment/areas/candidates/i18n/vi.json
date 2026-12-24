@@ -167,7 +167,8 @@
       "moveSelectedTo": "Chuyển hồ sơ đã chọn tới…",
       "closed": "Đã kết thúc",
       "addStage": "Thêm vòng cho vị trí",
-      "seqHint": "Để trống để thêm vào cuối"
+      "seqHint": "Để trống để thêm vào cuối",
+      "addApplication": "Thêm hồ sơ"
     },
     "action": {
       "reject": "Loại",
@@ -305,6 +306,18 @@
       "selection": "Phỏng vấn & offer",
       "preboarding": "Pre-boarding",
       "column": "Xử lý tiếp"
+    },
+    "intake": {
+      "title": "Thêm hồ sơ ứng tuyển",
+      "mode": "Ứng viên",
+      "modeNew": "Ứng viên mới",
+      "modeExisting": "Ứng viên có sẵn",
+      "candidate": "Chọn ứng viên",
+      "searchCandidate": "Tìm theo tên, e-mail…",
+      "employee": "Nhân viên (ứng viên nội bộ)",
+      "employeeHint": "Chọn nếu người này là nhân viên đang làm việc",
+      "searchEmployee": "Tìm nhân viên…",
+      "reused": "Đã dùng hồ sơ ứng viên có sẵn (của nhân viên hoặc trùng e-mail); thông tin vừa nhập không ghi đè hồ sơ."
     }
   },
   "errors": {

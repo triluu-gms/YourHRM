@@ -167,7 +167,8 @@
       "moveSelectedTo": "Move selected to…",
       "closed": "Closed",
       "addStage": "Add stage to opening",
-      "seqHint": "Leave empty to append"
+      "seqHint": "Leave empty to append",
+      "addApplication": "Add application"
     },
     "action": {
       "reject": "Reject",
@@ -305,6 +306,18 @@
       "selection": "Interviews & offer",
       "preboarding": "Pre-boarding",
       "column": "Next steps"
+    },
+    "intake": {
+      "title": "Add application",
+      "mode": "Candidate",
+      "modeNew": "New candidate",
+      "modeExisting": "Existing candidate",
+      "candidate": "Candidate",
+      "searchCandidate": "Search by name, e-mail…",
+      "employee": "Employee (internal applicant)",
+      "employeeHint": "Choose when this person is a current employee",
+      "searchEmployee": "Search employees…",
+      "reused": "An existing candidate profile was used (the employee's or one with the same e-mail); the details you entered did not overwrite it."
     }
   },
   "errors": {
