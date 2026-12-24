@@ -43,7 +43,7 @@ import vn.yourhrm.shared.common.time.BusinessClock;
  * allowances, bonuses and deductions, each with an ACTIVE version from {@code validFrom}.</li>
  * <li>Structures VN_OFFICE / VN_FACTORY by employee category (OFFICE / FACTORY) of the legal entity, created DRAFT
  * with their lines, for the tenant to review and activate.</li>
- * <li>GL mappings of the chosen chart (TT200 default, or TT133) for the legal entity, when one is given.</li>
+ * <li>GL mappings of the chosen chart (TT99 default, TT200 or TT133; PAY-P2-05) for the legal entity, when one is given.</li>
  * </ul>
  * Needs {@code pay.template.apply}; the GL mappings also need {@code pay.gl.update} on the legal entity. Each
  * application is kept ({@code pay.starter_template_application}).
@@ -100,7 +100,8 @@ public class StarterTemplateService {
     public ApplyResult apply(ApplyRequest in) {
         LocalDate from = in != null && in.validFrom() != null ? in.validFrom() : clock.today().withDayOfMonth(1);
         UUID le = in == null ? null : in.legalEntityId();
-        String chart = in == null || in.chartOfAccounts() == null || in.chartOfAccounts().isBlank() ? "TT200"
+        String chart = in == null || in.chartOfAccounts() == null || in.chartOfAccounts().isBlank()
+                ? VnStarterTemplate.DEFAULT_CHART
                 : in.chartOfAccounts().strip().toUpperCase(Locale.ROOT);
         if (!VnStarterTemplate.CHARTS.contains(chart)) {
             throw ApiException.unprocessable("invalid-chart-of-accounts", "The chart of accounts is one of "

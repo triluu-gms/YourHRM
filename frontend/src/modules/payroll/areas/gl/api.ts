@@ -3,7 +3,7 @@ import { http, type ISODate, type ISOInstant, type UUID } from '@/shared/api';
 /** Types restate `GlMappingService` / `GlExportService` / `GlJournalBuilder` records (US-PAY-101/102, BR-PAY-113). */
 
 export const COST_CATEGORIES = ['ANY', 'DIRECT', 'PRODUCTION_OVERHEAD', 'SELLING', 'ADMIN'] as const;
-export const CHARTS = ['TT200', 'TT133', 'OTHER'] as const;
+export const CHARTS = ['TT99', 'TT200', 'TT133', 'OTHER'] as const;
 export const SEGMENTS = ['cost_centre', 'org_unit'] as const;
 export const SIDES = ['DEBIT', 'CREDIT', 'BOTH', 'NONE'] as const;
 export const LINE_KINDS = ['EARNING', 'ALLOWANCE', 'DEDUCTION', 'EMPLOYEE_CONTRIBUTION', 'EMPLOYER_CONTRIBUTION', 'TAX', 'INFORMATION', 'NET'] as const;

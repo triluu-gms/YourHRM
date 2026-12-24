@@ -77,7 +77,7 @@ describe('StarterTemplatePage (BR-PAY-011)', () => {
     const box = await screen.findByTestId('template-result');
     expect(within(box).getByText('BONUS_KPI')).toBeInTheDocument();
     expect(within(box).getByText('tạo mới 1, đã có 1')).toBeInTheDocument();
-    expect(body).toMatchObject({ chartOfAccounts: 'TT200', legalEntityId: null });
+    expect(body).toMatchObject({ chartOfAccounts: 'TT99', legalEntityId: null });
   });
 });
 

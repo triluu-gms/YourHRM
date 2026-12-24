@@ -54,12 +54,12 @@ export function StarterTemplatePage() {
       <PageHeader title={t('template.title')} subTitle={t('template.subTitle')} />
       <Alert type="info" showIcon style={{ marginBottom: 16 }} message={t('template.hint')} />
       <Card size="small" title={t('template.applyTitle')} style={{ marginBottom: 16 }}>
-        <Form form={form} layout="inline" initialValues={{ chartOfAccounts: 'TT200', validFrom: dayjs().startOf('month') }}>
+        <Form form={form} layout="inline" initialValues={{ chartOfAccounts: 'TT99', validFrom: dayjs().startOf('month') }}>
           <Form.Item name="legalEntityId" label={t('field.legalEntity')}>
             <LegalEntitySelect style={{ width: 240 }} />
           </Form.Item>
           <Form.Item name="chartOfAccounts" label={t('field.chart')}>
-            <Select style={{ width: 140 }} options={['TT200', 'TT133'].map((c) => ({ value: c, label: t(`chart.${c}`) }))} />
+            <Select style={{ width: 140 }} options={['TT99', 'TT200', 'TT133'].map((c) => ({ value: c, label: t(`chart.${c}`) }))} />
           </Form.Item>
           <Form.Item name="validFrom" label={t('field.validFrom')}>
             <DatePicker allowClear={false} />

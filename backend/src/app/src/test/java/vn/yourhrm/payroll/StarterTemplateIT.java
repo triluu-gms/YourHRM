@@ -13,7 +13,8 @@ import vn.yourhrm.payroll.api.PayrollPermissions;
 
 /**
  * BR-PAY-011 (Phase 2): the Vietnamese starter template creates the components (presets + allowances, bonuses,
- * deductions), the DRAFT office / factory structures and the TT200 GL mappings of the legal entity. Applying it again
+ * deductions), the DRAFT office / factory structures and the GL mappings of the legal entity (TT99 by default,
+ * PAY-P2-05). Applying it again
  * creates nothing and lists everything as existing; each application is kept.
  */
 class StarterTemplateIT extends PayP2Dev1TestBase {
@@ -25,11 +26,13 @@ class StarterTemplateIT extends PayP2Dev1TestBase {
                 PayrollPermissions.COMPENSATION_VIEW);
         mvc.perform(get("/api/v1/payroll/starter-template").with(as(w.admin()))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("VN_STANDARD"))
-                .andExpect(jsonPath("$.glMappings.TT133[?(@.componentCode == 'UI_ER')].creditAccount").value("3385"));
+                .andExpect(jsonPath("$.glMappings.TT133[?(@.componentCode == 'UI_ER')].creditAccount").value("3385"))
+                .andExpect(jsonPath("$.glMappings.TT99[?(@.componentCode == 'UI_ER')].creditAccount").value("3386"))
+                .andExpect(jsonPath("$.glMappings.TT200").exists());
         String first = body(send(w.admin(), post("/api/v1/payroll/starter-template/apply"), """
                 {"validFrom":"2027-01-01","legalEntityId":"%s"}""".formatted(w.le()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.chartOfAccounts").value("TT200"))
+                .andExpect(jsonPath("$.chartOfAccounts").value("TT99"))
                 .andExpect(jsonPath("$.structures.created.length()").value(2)));
         assertThat(JsonPath.<List<String>>read(first, "$.components.created"))
                 .contains("ALW_LUNCH", "ALW_RESPONSIBILITY", "BONUS_KPI", "DED_OTHER");
@@ -39,6 +42,10 @@ class StarterTemplateIT extends PayP2Dev1TestBase {
                 select debit_account || '/' || credit_account from pay.gl_mapping m
                   join pay.salary_component c on c.tenant_id = m.tenant_id and c.id = m.component_id
                  where m.tenant_id = ? and c.code = 'UI_EE'""", String.class, w.tenant())).isEqualTo("334/3386");
+        assertThat(ADMIN.queryForList("select distinct chart_of_accounts from pay.gl_mapping where tenant_id = ?",
+                String.class, w.tenant())).containsExactly("TT99");
+        assertThat(ADMIN.queryForObject("select chart_of_accounts from pay.starter_template_application"
+                + " where tenant_id = ?", String.class, w.tenant())).isEqualTo("TT99");
         assertThat(ADMIN.queryForObject("""
                 select status from pay.salary_structure where tenant_id = ? and code = 'VN_FACTORY'""", String.class,
                 w.tenant())).isEqualTo("DRAFT");

@@ -73,7 +73,7 @@ describe('GlMappingsPage', () => {
         legalEntityId: null,
         componentCode: 'BASE_SALARY',
         costCategory: 'ANY',
-        chartOfAccounts: 'TT200',
+        chartOfAccounts: 'TT99',
         debitAccount: '622',
         creditAccount: '334',
         segmentRules: { cost_centre: 'DEBIT', org_unit: 'NONE' },

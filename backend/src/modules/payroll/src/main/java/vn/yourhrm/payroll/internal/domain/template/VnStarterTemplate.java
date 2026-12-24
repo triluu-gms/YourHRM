@@ -67,10 +67,20 @@ public final class VnStarterTemplate {
     private VnStarterTemplate() {
     }
 
-    /** The charts of accounts the template has mappings for. */
-    public static final List<String> CHARTS = List.of("TT200", "TT133");
+    /**
+     * The charts of accounts the template has mappings for (PAY-P2-05): TT99/2025 (the default for an ordinary
+     * enterprise from fiscal year 2026), TT200/2014 (replaced by TT99, kept for tenants still on it) and TT133/2016
+     * (small and medium enterprises, chosen by the user).
+     */
+    public static final List<String> CHARTS = List.of("TT99", "TT200", "TT133");
 
-    /** The GL mappings of {@code chart} (TT200 or TT133). */
+    /** The chart used when the user chooses none (PAY-P2-05). */
+    public static final String DEFAULT_CHART = "TT99";
+
+    /**
+     * The GL mappings of {@code chart}. TT99 keeps the TT200 numbers of the payroll accounts (334, 3382..3386, 3335,
+     * 622, 627, 641, 642, 1388, 112) [verify-legal: accountant to confirm]; TT133 uses 154 / 6421 / 6422 / 3385.
+     */
     public static List<Mapping> mappings(String chart) {
         boolean tt133 = "TT133".equals(chart);
         String expense = tt133 ? "6422" : "642";
