@@ -151,6 +151,7 @@ class CandidatePipelineIT extends IntegrationTest {
         UUID candidateId = UUID.fromString(JsonPath.read(r, "$.candidateId"));
         UUID applicationId = UUID.fromString(JsonPath.read(r, "$.applicationId"));
         assertThat((Boolean) JsonPath.read(r, "$.candidateCreated")).isTrue();
+        assertThat((Boolean) JsonPath.read(r, "$.candidateReused")).isFalse();   // D-rec-r5-dev1-03
         assertThat((Boolean) JsonPath.read(r, "$.knockoutFlag")).isTrue();       // YEARS < 3: flagged, not rejected
         assertThat(JsonPath.<List<String>>read(r, "$.knockoutCodes")).containsExactly("YEARS");
 
@@ -192,6 +193,10 @@ class CandidatePipelineIT extends IntegrationTest {
                 {"fullName":"Duc Nguyen","email":"Duc.NGUYEN@example.com"}""", null);
         assertThat(JsonPath.<String>read(again, "$.candidateId")).isEqualTo(candidateId.toString());
         assertThat((Boolean) JsonPath.read(again, "$.candidateCreated")).isFalse();
+        // D-rec-r5-dev1-03: the e-mail match is reported; the submitted name did not overwrite the profile
+        assertThat((Boolean) JsonPath.read(again, "$.candidateReused")).isTrue();
+        assertThat(ADMIN.queryForObject("select full_name from rec.candidate where id = ?", String.class, candidateId))
+                .isEqualTo("Nguyễn Văn Đức");
 
         // a manual duplicate by e-mail is refused; by phone + similar name it is reported
         postJson(w.recruiter(), "/candidates", """

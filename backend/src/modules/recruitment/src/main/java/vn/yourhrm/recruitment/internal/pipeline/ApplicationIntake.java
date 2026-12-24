@@ -30,7 +30,8 @@ import vn.yourhrm.shared.common.id.Ids;
  *       is re-used (one profile per person, BR-REC-020; the profile is not overwritten), and for an internal applicant
  *       ({@code internalEmploymentId}) the profile of the employee's earlier internal application is re-used first
  *       ({@link #internalCandidate}, D-rec-r4-dev1-01); otherwise a new profile is
- *       created from {@code candidate}. Phone / name + birth-date matches are returned as {@code possibleDuplicates}
+ *       created from {@code candidate}. A re-used profile (internal or e-mail match) is reported as
+ *       {@code candidateReused} (D-rec-r5-dev1-03). Phone / name + birth-date matches are returned as {@code possibleDuplicates}
  *       for a human to merge, never merged here.</li>
  *   <li>One application per candidate and opening, and per internal employee ({@code internalEmploymentId}) and
  *       opening, the latter checked before the candidate is resolved (409 {@code already-applied} with
@@ -60,8 +61,16 @@ public class ApplicationIntake {
             boolean selfService) {
     }
 
-    public record IntakeResult(UUID candidateId, boolean candidateCreated, UUID applicationId, UUID stageId,
-            boolean knockoutFlag, List<String> knockoutCodes, List<DuplicateView> possibleDuplicates) {
+    /**
+     * @param candidateCreated a new candidate profile was created from {@code candidate}
+     * @param candidateReused  the intake found an existing profile itself, the employee's internal candidate
+     *                         ({@link #internalCandidate}) or the ACTIVE candidate with the same e-mail, and used it
+     *                         without writing the submitted {@code candidate} data to it (D-rec-r5-dev1-03). False when
+     *                         the caller named the profile with {@code candidateId} (it chose that profile; nothing
+     *                         it entered was ignored) and when a profile was created.
+     */
+    public record IntakeResult(UUID candidateId, boolean candidateCreated, boolean candidateReused, UUID applicationId,
+            UUID stageId, boolean knockoutFlag, List<String> knockoutCodes, List<DuplicateView> possibleDuplicates) {
     }
 
     private final RecDb db;
@@ -96,10 +105,12 @@ public class ApplicationIntake {
             requireNoInternalApplication(req.internalEmploymentId(), req.openingId());
         }
         UUID candidateId = req.candidateId();
+        boolean reused = false;
         if (candidateId == null && req.internalEmploymentId() != null) {
             // D-rec-r4-dev1-01: re-use the profile of the employee's earlier internal application (not overwritten from
             // the request, as with the e-mail match below); an explicit candidateId always wins
             candidateId = internalCandidate(req.internalEmploymentId()).orElse(null);
+            reused = candidateId != null;                       // D-rec-r5-dev1-03
         }
         boolean created = false;
         List<DuplicateView> dups = List.of();
@@ -116,6 +127,7 @@ public class ApplicationIntake {
                     : candidatesByEmail(req.candidate().email());
             if (byEmail.isPresent()) {
                 candidateId = byEmail.get();
+                reused = true;                                  // D-rec-r5-dev1-03: the submitted data is not written
             } else {
                 CandidateInput in = withSource(req.candidate(), source);
                 var r = candidates.create(in, req.selfService() || visibility.compensationVisible());
@@ -151,7 +163,7 @@ public class ApplicationIntake {
                 .param("emp", req.internalEmploymentId()).param("ko", ev.knockout())
                 .param("answers", json.writeValueAsString(ev.answers())).param("u", user).update();
         ApplicationStages.Moved m = stages.start(id, req.openingId(), user);
-        return new IntakeResult(candidateId, created, id, m.toStageId(), ev.knockout(), ev.knockoutCodes(), dups);
+        return new IntakeResult(candidateId, created, reused, id, m.toStageId(), ev.knockout(), ev.knockoutCodes(), dups);
     }
 
     /**

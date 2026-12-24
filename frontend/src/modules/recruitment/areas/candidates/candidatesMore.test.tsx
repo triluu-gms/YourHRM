@@ -225,3 +225,69 @@ describe('Candidate file upload size (D-rec-r3-dev4-03)', () => {
     expect(api.posts()).toBe(1);
   });
 });
+
+describe('PipelineBoardPage add application (D-rec-r5-dev1-03)', () => {
+  const pipeline: StageView[] = [{ id: S_NEW, seq: 10, code: 'NEW', nameVi: 'Mới', nameEn: 'New', stageType: 'NEW', active: true, version: 0 }];
+  const REUSED: Record<UiLanguage, string> = {
+    en: "An existing candidate profile was used (the employee's or one with the same e-mail); the details you entered did not overwrite it.",
+    vi: 'Đã dùng hồ sơ ứng viên có sẵn (của nhân viên hoặc trùng e-mail); thông tin vừa nhập không ghi đè hồ sơ.',
+  };
+  const LABELS: Record<UiLanguage, { open: string; name: string; save: string; created: string }> = {
+    en: { open: 'Add application', name: 'Full name', save: 'Save', created: 'Created' },
+    vi: { open: 'Thêm hồ sơ', name: 'Họ và tên', save: 'Lưu', created: 'Đã tạo' },
+  };
+
+  function setup(candidateReused: boolean) {
+    const sent: { body?: unknown } = {};
+    server.use(
+      http.get(`${API}/core/me`, () => HttpResponse.json(meRec(P.APPLICATION_VIEW, P.APPLICATION_MANAGE, P.CANDIDATE_VIEW))),
+      http.get(`${API}/recruitment/openings/${O1}/pipeline`, () => HttpResponse.json(pipeline)),
+      http.get(`${API}/recruitment/applications`, () => HttpResponse.json({ items: [], hasMore: false })),
+      http.get(`${API}/recruitment/candidates`, () => HttpResponse.json({ items: [], hasMore: false })),
+      http.get(`${API}/people/employees`, () => HttpResponse.json({ items: [] })),
+      http.post(`${API}/recruitment/applications`, async ({ request }) => {
+        sent.body = await request.json();
+        return HttpResponse.json(
+          {
+            candidateId: C1, candidateCreated: !candidateReused, candidateReused, applicationId: A1, stageId: S_NEW,
+            knockoutFlag: false, knockoutCodes: [], possibleDuplicates: [],
+          },
+          { status: 201 },
+        );
+      }),
+    );
+    return sent;
+  }
+
+  async function addLan(lang: UiLanguage) {
+    const l = LABELS[lang];
+    await changeLanguage(lang);
+    const user = userEvent.setup();
+    renderPage(<PipelineBoardPage openingId={O1} />);
+    await user.click(await screen.findByRole('button', { name: l.open }));
+    const drawer = await screen.findByRole('dialog');
+    await user.type(within(drawer).getByLabelText(l.name), 'Nguyễn Thị Lan');
+    await user.type(within(drawer).getByLabelText('E-mail'), 'lan@example.com');
+    await user.click(within(drawer).getByRole('button', { name: l.save }));
+  }
+
+  it.each<UiLanguage>(['en', 'vi'])('says that an existing profile was used when candidateReused is true, %s', async (lang) => {
+    const sent = setup(true);
+    await addLan(lang);
+    expect(await screen.findByText(REUSED[lang])).toBeInTheDocument();
+    expect(sent.body).toMatchObject({
+      openingId: O1,
+      sourceChannel: 'MANUAL',
+      internalEmploymentId: null,
+      candidate: { fullName: 'Nguyễn Thị Lan', email: 'lan@example.com', phone: null },
+    });
+  });
+
+  it('shows no such message when the profile was created', async () => {
+    const sent = setup(false);
+    await addLan('en');
+    expect(await screen.findByText(LABELS.en.created)).toBeInTheDocument();
+    expect(sent.body).toBeDefined();
+    expect(screen.queryByText(REUSED.en)).not.toBeInTheDocument();
+  });
+});
