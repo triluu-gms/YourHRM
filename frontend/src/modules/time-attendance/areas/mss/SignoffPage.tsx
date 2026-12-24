@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button, Card, Skeleton, Space, Table, Tag } from 'antd';
+import { Alert, Button, Card, Skeleton, Space, Table, Tag, Tooltip } from 'antd';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { ConfirmButton, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
@@ -44,6 +44,11 @@ export function SignoffPage({ periodId }: { periodId: UUID }) {
               { title: t('field.openExceptions'), render: (_, r) => (r.openExceptions > 0 ? <Tag color="orange">{r.openExceptions}</Tag> : 0) },
               { title: t('field.openRequests'), render: (_, r) => (r.openRequests > 0 ? <Tag color="gold">{r.openRequests}</Tag> : 0) },
               { title: t('field.disputed'), render: (_, r) => (r.disputed > 0 ? <Tag color="red">{r.disputed}</Tag> : 0) },
+              // Dev4 ta-p2-r2 (D-ta-dev4-09): disputes still being handled block the sign-off
+              {
+                title: t('field.openDisputes'),
+                render: (_, r) => ((r.openDisputes ?? 0) > 0 ? <Tag color="red">{r.openDisputes}</Tag> : 0),
+              },
               {
                 title: t('field.signoff'),
                 render: (_, r) =>
@@ -51,6 +56,9 @@ export function SignoffPage({ periodId }: { periodId: UUID }) {
                     <Space size={4}>
                       <Tag color={r.signoff.status === 'SIGNED' ? 'green' : 'default'}>{t(`signoff.state.${r.signoff.status}`)}</Tag>
                       {formatDateTime(r.signoff.status === 'SIGNED' ? r.signoff.signedAt : r.signoff.revokedAt)}
+                      {r.signoff.status === 'REVOKED' && r.signoff.autoRevoked && (
+                        <Tag color="orange">{t('signoff.autoRevoked')}</Tag>
+                      )}
                     </Space>
                   ) : (
                     <Tag>{t('signoff.notSigned')}</Tag>
@@ -63,6 +71,12 @@ export function SignoffPage({ periodId }: { periodId: UUID }) {
                     <Button size="small" onClick={() => setRevoking(r.signoff ?? null)}>
                       {t('signoff.revoke')}
                     </Button>
+                  ) : (r.openDisputes ?? 0) > 0 ? (
+                    <Tooltip title={t('signoff.blockedByDisputes')}>
+                      <Button size="small" type="primary" disabled>
+                        {t('signoff.sign')}
+                      </Button>
+                    </Tooltip>
                   ) : (
                     <ConfirmButton
                       size="small"

@@ -53,7 +53,8 @@
     "disputed": "Khiếu nại",
     "signoff": "Ký duyệt",
     "answer": "Trả lời của tôi",
-    "window": "Thời hạn"
+    "window": "Thời hạn",
+    "openDisputes": "Khiếu nại đang xử lý"
   },
   "team": {
     "title": "Lịch nghỉ của nhóm",
@@ -94,8 +95,10 @@
     "answer": {
       "CONFIRMED": "Đã xác nhận",
       "DISPUTED": "Đã báo sai sót",
-      "NONE": "Chưa trả lời"
-    }
+      "NONE": "Chưa trả lời",
+      "RECONFIRM_REQUIRED": "Cần xác nhận lại"
+    },
+    "reconfirmAlert": "Bảng công của một kỳ bạn đã xác nhận vừa được tính lại và số công/số giờ đã thay đổi. Vui lòng xem và xác nhận lại."
   },
   "signoff": {
     "title": "Ký duyệt bảng công",
@@ -111,7 +114,9 @@
     "state": {
       "SIGNED": "Đã ký",
       "REVOKED": "Đã thu hồi"
-    }
+    },
+    "autoRevoked": "Tự thu hồi do bảng công được tính lại",
+    "blockedByDisputes": "Còn khiếu nại bảng công đang xử lý: xử lý xong mới ký được."
   },
   "escalation": {
     "run": "Leo thang yêu cầu chờ duyệt ngay",
@@ -146,6 +151,7 @@
     "no-days": "Đơn vị không có ngày công nào trong kỳ.",
     "not-signed": "Ký duyệt không còn hiệu lực.",
     "min-staffing-overlap": "Định biên sau đó của đơn vị trùng khoảng ngày.",
-    "org-unit-not-in-scope": "Đơn vị nằm ngoài phạm vi dữ liệu của bạn."
+    "org-unit-not-in-scope": "Đơn vị nằm ngoài phạm vi dữ liệu của bạn.",
+    "open-disputes": "Đơn vị còn khiếu nại bảng công đang xử lý; cần duyệt hoặc từ chối các yêu cầu điều chỉnh trước khi ký."
   }
 }

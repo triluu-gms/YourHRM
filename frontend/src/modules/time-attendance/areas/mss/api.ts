@@ -151,7 +151,8 @@ export interface MyPeriod {
   windowFrom: ISODate;
   windowTo?: ISODate | null;
   open: boolean;
-  answer?: 'CONFIRMED' | 'DISPUTED' | null;
+  /** Dev4 ta-p2-r2 (D-ta-dev4-08): RECONFIRM_REQUIRED after a recalculation changed the confirmed totals. */
+  answer?: 'CONFIRMED' | 'DISPUTED' | 'RECONFIRM_REQUIRED' | null;
   comment?: string | null;
   correctionIds: UUID[];
   answeredAt?: ISOInstant | null;
@@ -170,6 +171,8 @@ export interface Signoff {
   signedAt?: ISOInstant | null;
   revokedAt?: ISOInstant | null;
   revokeReason?: string | null;
+  /** Dev4 ta-p2-r2 (D-ta-dev4-09): revoked by the system because a recalculation changed the figures. */
+  autoRevoked?: boolean;
 }
 
 /** `TimesheetSignoffService.SignoffView` (BR-ATT-078). */
@@ -184,6 +187,8 @@ export interface SignoffView {
     openRequests: number;
     disputed: number;
     signoff?: Signoff | null;
+    /** Dev4 ta-p2-r2 (D-ta-dev4-09): disputes still being handled; they block the sign-off. */
+    openDisputes?: number;
   }[];
 }
 
