@@ -13,6 +13,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.UUID;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -27,8 +28,11 @@ import vn.yourhrm.support.IntegrationTest;
  * upload (public endpoint, token in the multipart body). A 2MB scan is accepted end to end; a file over 10MB and a
  * request over 20MB are refused with 413 {@code upload-too-large} (RFC 9457 problem), not a 500.
  *
- * <p>Same properties as {@link IntegrationTest}, plus a random port (its own Spring context).
+ * <p>Same properties as {@link IntegrationTest}, plus a random port (its own Spring context). Tagged
+ * {@code real-server}: runs in its own JVM ({@code :app:realServerTest}), because this extra context does not fit the
+ * shared test heap next to the cached ones.
  */
+@Tag("real-server")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.security.oauth2.resourceserver.jwt.issuer-uri=",
         "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://localhost:1/unused-in-tests",

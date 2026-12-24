@@ -118,9 +118,21 @@ tasks.withType<Test>().configureEach {
     System.getProperty("yhrm.release-data.regenerate")?.let { systemProperty("yhrm.release-data.regenerate", it) }
 }
 
+// Tests that start their own Spring context with a real server port (JUnit tag 'real-server', e.g. UploadLimitIT):
+// a second full context next to the ones the Spring test cache already holds does not fit the 768m test heap, so
+// they run in their own JVM right after the default test task (./gradlew :app:realServerTest runs them alone).
+val realServerTest = tasks.register<Test>("realServerTest") {
+    description = "Runs the tests that need a real servlet container (JUnit tag 'real-server') in their own JVM."
+    group = "verification"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    useJUnitPlatform { includeTags("real-server") }
+}
+
 tasks.named<Test>("test") {
     // Performance tests (tests/performance/README.md) never run in the default build.
-    useJUnitPlatform { excludeTags("perf") }
+    useJUnitPlatform { excludeTags("perf", "real-server") }
+    finalizedBy(realServerTest)
 }
 
 // T&A performance tests (NFR-ATT-002 / 003): ./gradlew :app:perfTest -Dperf.employees=10000 (needs Docker).
