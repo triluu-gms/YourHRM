@@ -206,6 +206,37 @@ class CheckInIT extends IntegrationTest {
     }
 
     @Test
+    void aRequiredSelfieWithoutConsentHoldsTheCheckInForReviewAndKeepsNoPhoto() throws Exception {
+        // Dev2 ta-p2-r2, D-ta-dev2-04
+        World w = world("att-ci-noconsent");
+        setting(w, CaptureCatalogues.MOBILE_ENABLED, "true");
+        setting(w, CaptureCatalogues.SELFIE_REQUIRED, "true");
+        zone(w);
+        consent(w, CaptureCatalogues.CONSENT_LOCATION); // location only, no selfie consent
+        String selfie = ",\"selfie\":{\"contentType\":\"image/jpeg\",\"data\":\"%s\",\"livenessPassed\":true}"
+                .formatted(Base64.getEncoder().encodeToString(new byte[] {(byte) 0xFF, (byte) 0xD8, 1, 2}));
+        String withPhoto = body(mobile(w, "n1", at(LAT + 0.0003, LNG) + selfie).andExpect(status().isOk())
+                .andExpect(jsonPath("$.outcome").value("REVIEW"))
+                .andExpect(jsonPath("$.reasons[0]").value("SELFIE_NO_CONSENT"))
+                .andExpect(jsonPath("$.selfieKept").value(false)));
+        // without a photo it is not refused either (the app may not take one without consent)
+        mobile(w, "n2", at(LAT + 0.0003, LNG)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.outcome").value("REVIEW"))
+                .andExpect(jsonPath("$.reasons[0]").value("SELFIE_NO_CONSENT"));
+        assertThat(ADMIN.queryForList("select validation_status from att.raw_punch where tenant_id = ?", String.class,
+                w.tenant())).containsOnly("REVIEW").hasSize(2);
+        assertThat(ADMIN.queryForObject("select count(*) from att.punch_selfie where tenant_id = ?", Integer.class,
+                w.tenant())).isZero();
+        String id = JsonPath.read(withPhoto, "$.captureId");
+        assertThat(ADMIN.queryForObject("""
+                select selfie_id is null and integrity_flags::text like '%SELFIE_NOT_KEPT%' and review_status = 'PENDING'
+                  from att.punch_capture where id = ?::uuid""", Boolean.class, id)).isTrue();
+        // the manager decides
+        json(w.reviewer(), post(BASE + "/check-ins/" + id + "/decision"), "{\"approve\":true,\"note\":\"Đã xác minh\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.reviewStatus").value("APPROVED"));
+    }
+
+    @Test
     void aDataSubjectRequestExportsTheCheckInsAndErasesTheSealedValues() throws Exception {
         World w = world("att-ci-dsr");
         setting(w, CaptureCatalogues.MOBILE_ENABLED, "true");

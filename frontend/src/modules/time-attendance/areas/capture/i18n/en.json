@@ -38,6 +38,7 @@
     "LIVENESS_FAILED": "Liveness check failed",
     "IP_NOT_ALLOWED": "IP address outside the allowed ranges",
     "OFFLINE_TOO_OLD": "Offline check-in too old",
+    "SELFIE_NO_CONSENT": "Selfie required but the employee has not consented to keeping it",
     "CLIENT_CLOCK_AHEAD": "Phone clock is ahead"
   },
   "me": {

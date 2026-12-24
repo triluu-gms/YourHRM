@@ -57,6 +57,9 @@ public final class CheckInRules {
     public static final String IP_NOT_ALLOWED = "IP_NOT_ALLOWED";
     public static final String OFFLINE_TOO_OLD = "OFFLINE_TOO_OLD";
     public static final String CLIENT_CLOCK_AHEAD = "CLIENT_CLOCK_AHEAD";
+    // Dev2 ta-p2-r2 (D-ta-dev2-04): the policy requires a selfie but the employee has not consented to keeping it
+    public static final String SELFIE_NO_CONSENT = "SELFIE_NO_CONSENT";
+    // end Dev2 ta-p2-r2
 
     /** Above this speed between two check-ins the second one is treated as a spoofed position (NFR-ATT-009). */
     public static final double MAX_TRAVEL_KMH = 250;
@@ -93,7 +96,19 @@ public final class CheckInRules {
             Boolean wifiMatched, Boolean ipAllowed, boolean mockLocation, List<String> integrityFlags) {
     }
 
+    /** As {@link #evaluate(Policy, Signals, List, Previous, boolean)} for an employee who consented to the selfie. */
     public static Evaluation evaluate(Policy p, Signals s, List<Zone> zones, Previous previous) {
+        return evaluate(p, s, zones, previous, true);
+    }
+
+    /**
+     * @param selfieConsent the employee consented to keeping a check-in selfie (NFR-ATT-008). D-ta-dev2-04: when the
+     *                      policy requires a selfie and there is no consent, the check-in is held for REVIEW
+     *                      ({@link #SELFIE_NO_CONSENT}) whether or not a photo was sent (the photo is never kept), so a
+     *                      manager decides instead of the selfie rule being silently skipped or the punch refused.
+     */
+    public static Evaluation evaluate(Policy p, Signals s, List<Zone> zones, Previous previous,
+            boolean selfieConsent) {
         Set<String> review = new LinkedHashSet<>();
         Set<String> reject = new LinkedHashSet<>();
         List<String> flags = new ArrayList<>();
@@ -208,7 +223,9 @@ public final class CheckInRules {
 
         // --- selfie (mobile)
         if (MOBILE.equals(s.channel())) {
-            if (p.selfieRequired() && !s.selfie()) {
+            if (p.selfieRequired() && !selfieConsent) {
+                review.add(SELFIE_NO_CONSENT);
+            } else if (p.selfieRequired() && !s.selfie()) {
                 reject.add(SELFIE_MISSING);
             }
             if (s.selfie() && p.livenessRequired() && !Boolean.TRUE.equals(s.livenessPassed())) {

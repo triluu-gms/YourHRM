@@ -173,6 +173,29 @@ class CaptureDomainTest {
     }
 
     @Test
+    void aRequiredSelfieWithoutConsentIsHeldForReviewNotRefused() {
+        // Dev2 ta-p2-r2, D-ta-dev2-04
+        Policy selfie = new Policy(ZoneMode.NONE, Action.REVIEW, Action.REVIEW, true, false, 100, List.of(), 72);
+        Signals noPhoto = mobile(null, null, null, null, null, null);
+        Signals photo = new Signals(CheckInRules.MOBILE, null, null, null, null, null, null, null, true, true, null,
+                NOW, null);
+        for (Signals s : List.of(noPhoto, photo)) {
+            Evaluation ev = CheckInRules.evaluate(selfie, s, List.of(), null, false);
+            assertThat(ev.outcome()).isEqualTo(Outcome.REVIEW);
+            assertThat(ev.reasons()).containsExactly(CheckInRules.SELFIE_NO_CONSENT);
+        }
+        // with consent the phase-2 rules stand: no photo → REJECTED, photo → ACCEPTED
+        assertThat(CheckInRules.evaluate(selfie, noPhoto, List.of(), null, true).outcome())
+                .isEqualTo(Outcome.REJECTED);
+        assertThat(CheckInRules.evaluate(selfie, photo, List.of(), null, true).outcome())
+                .isEqualTo(Outcome.ACCEPTED);
+        // selfie not required: consent does not matter
+        Policy optional = new Policy(ZoneMode.NONE, Action.REVIEW, Action.REVIEW, false, false, 100, List.of(), 72);
+        assertThat(CheckInRules.evaluate(optional, noPhoto, List.of(), null, false).outcome())
+                .isEqualTo(Outcome.ACCEPTED);
+    }
+
+    @Test
     void selfieLivenessOfflineAndWebIpRules() {
         Policy selfie = new Policy(ZoneMode.NONE, Action.REVIEW, Action.REVIEW, true, true, 100, List.of(), 72);
         assertThat(CheckInRules.evaluate(selfie, mobile(null, null, null, null, null, null), List.of(), null)

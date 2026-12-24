@@ -252,14 +252,17 @@ public class CheckInService {
                 mobile ? r.mockLocation() : null, mobile ? r.rooted() : null, photo != null,
                 r.selfie() == null ? null : r.selfie().livenessPassed(), ip, now,
                 mobile ? r.clientCapturedAt() : null);
+        // D-ta-dev2-04: the selfie consent is part of the decision (no consent + selfie required → REVIEW)
+        boolean selfieConsent = consent(person, CaptureCatalogues.CONSENT_SELFIE);
         Evaluation ev = CheckInRules.evaluate(policy,
-                s, mobile ? store.zonesFor(pl.legalEntityId(), pl.locationId(), today) : List.of(), previous);
+                s, mobile ? store.zonesFor(pl.legalEntityId(), pl.locationId(), today) : List.of(), previous,
+                selfieConsent);
 
         // --- sensitive values: kept only with consent, sealed, purged after the retention
         long retention = Math.max(1, settings.longValue(CaptureCatalogues.RETENTION_DAYS, le, today));
         LocalDate purgeAfter = today.plusDays(retention);
         boolean keepLocation = consent(person, CaptureCatalogues.CONSENT_LOCATION);
-        boolean keepSelfie = photo != null && consent(person, CaptureCatalogues.CONSENT_SELFIE);
+        boolean keepSelfie = photo != null && selfieConsent;
         List<String> flags = new ArrayList<>(ev.integrityFlags());
         Sealed geo = null;
         Sealed ipSealed = null;
