@@ -289,6 +289,7 @@ public class RosterService {
             details.put("employments", changed.size());
             if (reason != null) {
                 details.put("overrideReason", reason);
+                details.put("overriddenCodes", blockingCodes(findings)); // Dev1 ta-p2-r2 (D-ta-dev1-02)
             }
             auditAction("ROSTER_LINES_CHANGED", r, details);
         }
@@ -336,6 +337,7 @@ public class RosterService {
         details.put("findings", findings.size());
         if (reason != null) {
             details.put("overrideReason", reason);
+            details.put("overriddenCodes", blockingCodes(findings)); // Dev1 ta-p2-r2 (D-ta-dev1-02)
         }
         auditAction("ROSTER_PUBLISHED", r, details);
         return view(store.find(id).orElseThrow());
@@ -406,6 +408,13 @@ public class RosterService {
         }
         return new LineData(l.employmentId(), l.workDate(), kind, s == null ? null : s.id(), note);
     }
+
+    // Dev1 ta-p2-r2 (D-ta-dev1-02): which blocking rules an override set aside (e.g. weekly-rest-missing), for audits
+    private static String blockingCodes(List<Finding> findings) {
+        return findings.stream().filter(Finding::blocking).map(Finding::code).distinct().sorted()
+                .collect(Collectors.joining(","));
+    }
+    // end Dev1 ta-p2-r2
 
     /** @return the override reason when there are blocking findings (permission and reason checked), else null */
     private String overrideIfBlocking(RosterRow r, List<Finding> findings, String reason) {
