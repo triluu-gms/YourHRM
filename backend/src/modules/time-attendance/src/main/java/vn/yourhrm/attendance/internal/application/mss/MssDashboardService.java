@@ -19,6 +19,7 @@ import vn.yourhrm.attendance.internal.domain.schedule.ShiftLayout;
 import vn.yourhrm.attendance.internal.domain.timesheet.DayModel.Punch;
 import vn.yourhrm.attendance.internal.domain.timesheet.DayModel.Shift;
 import vn.yourhrm.attendance.internal.domain.timesheet.PunchAttachment;
+import vn.yourhrm.attendance.internal.domain.timesheet.ShiftKindRules;
 import vn.yourhrm.attendance.internal.infra.punch.PunchStore;
 import vn.yourhrm.attendance.internal.infra.punch.PunchStore.PunchRow;
 import vn.yourhrm.attendance.internal.infra.schedule.ShiftPatternStore;
@@ -63,7 +64,19 @@ public class MssDashboardService {
 
     public record MemberStatus(UUID employmentId, String employeeNo, String fullName, UUID orgUnitId, DayStatus status,
             LocalTime firstIn, LocalTime shiftStart, String absenceKind, String leaveTypeCode, Integer otMonthMin,
-            Integer otMonthCapMin, Integer otYearMin, Integer otYearCapMin, String otLevel) {
+            Integer otMonthCapMin, Integer otYearMin, Integer otYearCapMin, String otLevel,
+            LocalTime lateReturnBlockStart, LocalTime lateReturnAt) {
+
+        /**
+         * Without the late return of a SPLIT shift (Dev4 ta-p2-r3; {@code lateReturnBlockStart} = start of the block
+         * the member came back to late, {@code lateReturnAt} = when, null while not back yet).
+         */
+        public MemberStatus(UUID employmentId, String employeeNo, String fullName, UUID orgUnitId, DayStatus status,
+                LocalTime firstIn, LocalTime shiftStart, String absenceKind, String leaveTypeCode, Integer otMonthMin,
+                Integer otMonthCapMin, Integer otYearMin, Integer otYearCapMin, String otLevel) {
+            this(employmentId, employeeNo, fullName, orgUnitId, status, firstIn, shiftStart, absenceKind,
+                    leaveTypeCode, otMonthMin, otMonthCapMin, otYearMin, otYearCapMin, otLevel, null, null);
+        }
     }
 
     public record PendingView(String kind, UUID id, UUID employmentId, LocalDate date, UUID workflowInstanceId) {
@@ -131,7 +144,7 @@ public class MssDashboardService {
         // (BR-ATT-034 / 083; the shift's grace without one)
         Map<UUID, DayView> views = new LinkedHashMap<>();
         for (UUID e : ids) {
-            views.put(e, dayView(e, d));
+            views.put(e, dayView(e, d, today));
         }
 
         Map<DayStatus, Integer> counts = new LinkedHashMap<>();
@@ -162,6 +175,8 @@ public class MssDashboardService {
                 status = first != null ? DayStatus.PRESENT : DayStatus.OFF;
             } else if (first != null) {
                 boolean late = due != null && absence == null && first.isAfter(due);
+                // Dev4 ta-p2-r3 (D-ta-r2-dev4-08): a late return after the gap of a SPLIT shift is late too
+                late = late || (absence == null && v.lateReturn() != null);
                 status = late ? DayStatus.LATE : DayStatus.PRESENT;
             } else if (absence != null) {
                 // a half-day absence and no punch yet
@@ -207,7 +222,8 @@ public class MssDashboardService {
                     shiftStartTime, absence == null ? null : absence.kind(),
                     absence != null && typeVisible ? absence.typeCode() : null,
                     month == null ? null : month.usedMin(), month == null ? null : month.capMin(),
-                    year == null ? null : year.usedMin(), year == null ? null : year.capMin(), level));
+                    year == null ? null : year.usedMin(), year == null ? null : year.capMin(), level,
+                    lateReturn(v, absence, status, true), lateReturn(v, absence, status, false)));
         }
         List<Pending> pending = store.pending(ids);
         Map<String, Integer> pendingCounts = new LinkedHashMap<>();
@@ -228,10 +244,15 @@ public class MssDashboardService {
      * the end of the shift band.
      */
     record DayView(PlannedDay planned, Shift shift, ZoneId zone, LocalDateTime firstIn, LocalDateTime dueBy,
-            LocalDateTime bandEnd) {
+            LocalDateTime bandEnd, LateReturn lateReturn) {
+
+        DayView(PlannedDay planned, Shift shift, ZoneId zone, LocalDateTime firstIn, LocalDateTime dueBy,
+                LocalDateTime bandEnd) {
+            this(planned, shift, zone, firstIn, dueBy, bandEnd, null);
+        }
     }
 
-    private DayView dayView(UUID employmentId, LocalDate d) {
+    private DayView dayView(UUID employmentId, LocalDate d, LocalDate today) {
         ZoneId zone = punchStore.placement(employmentId, d)
                 .flatMap(pl -> pl.locationId() == null ? java.util.Optional.empty()
                         : timesheets.locationZone(pl.locationId(), d))
@@ -270,14 +291,10 @@ public class MssDashboardService {
         }
         LocalDateTime start = d.atTime(shift.layout().start());
         LocalDateTime bandEnd = start.plusMinutes(shift.layout().spanMinutes());
-        LocalDateTime expected;
-        if (shift.flex()) {
-            // as ShiftKindRules.anchors: a FLEX shift is late only against its core start; without core hours never
-            expected = shift.coreStart() == null || shift.coreEnd() == null ? null
-                    : start.plusMinutes(shift.layout().offset(shift.coreStart()));
-        } else {
-            expected = start; // FIXED, and the first block of a SPLIT shift
-        }
+        // Dev4 ta-p2-r3 (D-ta-r2-dev4-08): the expected arrival of daily processing (FIXED: the shift start, SPLIT: the
+        // first block, FLEX: the core start, none without core hours), on the timeline of minutes from the start
+        long[] anchor = ShiftKindRules.anchors(shift, 0, shift.layout().spanMinutes());
+        LocalDateTime expected = anchor == null ? null : start.plusMinutes(anchor[0]);
         int grace = shift.graceInMin();
         PolicyResolver resolver = policies.getIfAvailable();
         if (resolver != null) {
@@ -286,9 +303,72 @@ public class MssDashboardService {
                 grace = tol.rules().late().graceMin();
             }
         }
+        LateReturn back = splitLateReturn(shift, start, mine, zone, grace,
+                d.equals(today) ? LocalDateTime.ofInstant(clock.now(), zone) : null);
         return new DayView(planned, shift, zone, first, expected == null ? null : expected.plusMinutes(grace),
-                bandEnd);
+                bandEnd, back);
     }
+
+    // Dev4 ta-p2-r3 (D-ta-r2-dev4-08) --------------------------------------------------------------------------
+
+    /** The member came back late (or, today, is not back yet: {@code returnedAt} null) after a SPLIT shift's gap. */
+    record LateReturn(LocalDateTime blockStart, LocalDateTime returnedAt) {
+    }
+
+    /**
+     * BR-ATT-013 on the dashboard: for each later block of a SPLIT shift (grace = the late grace in force), when the
+     * member was present before the block and is away at its start + grace (the last punch by then is an OUT, or, with
+     * no direction, an even count of punches), the first punch after that is a late return when it falls in the
+     * block. Today, with no punch yet and the grace passed, the member is "not back yet". A block with no presence at
+     * all on a past day is absent time (as in daily processing), not a late return. Arriving only in a later block is
+     * the late arrival already. Null when nothing is late (or the shift is not SPLIT).
+     *
+     * @param now the local time now when the day is today, else null
+     */
+    static LateReturn splitLateReturn(Shift shift, LocalDateTime start, List<Punch> punches, ZoneId zone, int grace,
+            LocalDateTime now) {
+        if (shift == null || !shift.layout().isSplit() || punches.isEmpty()) {
+            return null;
+        }
+        List<Punch> sorted = punches.stream().sorted(java.util.Comparator.comparing(Punch::at)).toList();
+        LocalDateTime first = LocalDateTime.ofInstant(sorted.getFirst().at(), zone);
+        List<int[]> blocks = shift.layout().blocks();
+        for (int i = 1; i < blocks.size(); i++) {
+            LocalDateTime bs = start.plusMinutes(blocks.get(i)[0]);
+            LocalDateTime be = start.plusMinutes(blocks.get(i)[1]);
+            LocalDateTime due = bs.plusMinutes(grace);
+            if (!first.isBefore(bs)) {
+                return null;
+            }
+            List<Punch> byDue = sorted.stream()
+                    .filter(x -> !LocalDateTime.ofInstant(x.at(), zone).isAfter(due)).toList();
+            Punch last = byDue.getLast();
+            boolean present = "IN".equals(last.direction()) || (!"OUT".equals(last.direction())
+                    && byDue.size() % 2 == 1);
+            if (present) {
+                continue;
+            }
+            LocalDateTime back = sorted.stream().map(x -> LocalDateTime.ofInstant(x.at(), zone))
+                    .filter(t -> t.isAfter(due)).findFirst().orElse(null);
+            if (back != null && back.isBefore(be)) {
+                return new LateReturn(bs, back);
+            }
+            if (back == null && now != null && now.isAfter(due) && now.isBefore(be)) {
+                return new LateReturn(bs, null);
+            }
+        }
+        return null;
+    }
+
+    /** The late-return block start ({@code block}) or return time of a member counted LATE without an absence. */
+    private static LocalTime lateReturn(DayView v, Absence absence, DayStatus status, boolean block) {
+        if (v.lateReturn() == null || absence != null || status != DayStatus.LATE) {
+            return null;
+        }
+        LocalDateTime t = block ? v.lateReturn().blockStart() : v.lateReturn().returnedAt();
+        return t == null ? null : t.toLocalTime();
+    }
+    // end Dev4 ta-p2-r3
 
     /** The day model of a shift row (as daily processing builds it). */
     private static Shift shift(ShiftRow r) {
