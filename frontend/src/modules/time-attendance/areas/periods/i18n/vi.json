@@ -40,7 +40,8 @@
       "PENDING_CORRECTION": "Yêu cầu điều chỉnh công đang chờ duyệt",
       "PENDING_TRIP": "Công tác / làm việc tại nhà đang chờ duyệt",
       "SIGNOFF_MISSING": "Đơn vị chưa được quản lý ký duyệt bảng công",
-      "TOIL_UNSETTLED": "Người nghỉ việc còn giờ nghỉ bù (TOIL) chưa quyết toán"
+      "TOIL_UNSETTLED": "Người nghỉ việc còn giờ nghỉ bù (TOIL) chưa quyết toán",
+      "WFH_MISSING_CHECKIN": "Ngày WFH thiếu chấm công web / mobile"
     }
   },
   "actions": {

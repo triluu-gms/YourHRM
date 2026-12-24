@@ -594,6 +594,13 @@ public class PeriodService {
         if (quarantined > 0) {
             counts.merge("QUARANTINED_PUNCH", quarantined, Long::sum);
         }
+        // Dev2 ta-p2-r2 (D-ta-int-04): WFH days without the web / mobile check-in the legal entity requires
+        for (Count c : results.blockingExceptions(p.id(), employmentId, p.periodStart(), to)) {
+            if (vn.yourhrm.attendance.internal.domain.timesheet.DayCalculator.WFH_MISSING_CHECKIN.equals(c.code())) {
+                counts.merge(c.code(), c.count(), Long::sum);
+            }
+        }
+        // end Dev2 ta-p2-r2
         for (Count c : results.pendingRequests(p.legalEntityId(), employmentId, p.periodStart(), to)) {
             if (c.count() > 0) {
                 counts.put(c.code(), c.count());

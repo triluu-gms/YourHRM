@@ -116,7 +116,8 @@
     "ABSENT_NO_CODE": "Absent without code",
     "LATE": "Late",
     "EARLY": "Early leave",
-    "CODE_NOT_APPLIED_OFF_DAY": "Code not applied on a day off"
+    "CODE_NOT_APPLIED_OFF_DAY": "Code not applied on a day off",
+    "WFH_MISSING_CHECKIN": "WFH without check-in"
   },
   "correctionType": {
     "MISSING_PUNCH": "Missing punch",

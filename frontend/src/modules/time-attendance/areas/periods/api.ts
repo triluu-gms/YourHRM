@@ -27,6 +27,8 @@ export const CHECKLIST_CODES = [
   // Dev3 ta-p2-r2 (D-ta-dev3-11): leavers whose TOIL is not settled yet
   'TOIL_UNSETTLED',
   // end Dev3 ta-p2-r2
+  // Dev2 ta-p2-r2 (D-ta-int-04): WFH days without the required web / mobile check-in
+  'WFH_MISSING_CHECKIN',
 ] as const;
 
 /** `AttendanceResults.Hold.status`. */

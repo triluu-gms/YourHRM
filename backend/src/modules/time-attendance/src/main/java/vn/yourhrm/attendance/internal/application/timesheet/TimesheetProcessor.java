@@ -217,9 +217,14 @@ public class TimesheetProcessor {
                 }).orElse(DEFAULT_ZONE);
 
         List<Punch> raw = new ArrayList<>();
+        // Dev2 ta-p2-r2 (D-ta-int-04): web / mobile check-ins, for the "WFH requires a check-in" option
+        java.util.Set<UUID> online = new java.util.HashSet<>();
         for (PunchRow r : punches.punchesOfEmployment(employmentId, from.minusDays(1), to.plusDays(1))) {
             if ("VALID".equals(r.validationStatus())) {
                 raw.add(new Punch(r.id(), r.punchAt(), r.direction(), "RAW"));
+                if (ONLINE_SOURCES.contains(r.source())) {
+                    online.add(r.id());
+                }
             }
         }
         PunchAttachment.Result attached = PunchAttachment.attach(raw, shiftByDate, zone);
@@ -320,13 +325,16 @@ public class TimesheetProcessor {
             Shift dayShift = tol == null ? shift : ToleranceRules.shift(shift, tol.rules());
             DayInput input = new DayInput(d, zone, employment, dayType, paidHoliday,
                     dayShift, dayPunches, dayLeaves, override, manual, mode, night[0], night[1], protectedMin);
-            DayResult result = tol == null ? DayCalculator.compute(input)
-                    : ToleranceRules.apply(DayCalculator.compute(input), dayShift, tol.rules());
+            // Dev2 ta-p2-r2 (D-ta-int-04): the remote-work check-in hook of DayCalculator
+            DayCalculator.RemoteWorkCheck remote = remoteWorkCheck(le, d, dayPunches, online);
+            DayResult result = DayCalculator.applyRemoteWorkCheck(tol == null ? DayCalculator.compute(input)
+                    : ToleranceRules.apply(DayCalculator.compute(input), dayShift, tol.rules()), input, remote);
             Placement placement = new Placement(p == null ? null : p.assignmentKey(), le,
                     pl.map(PunchStore.Placement::orgUnitId).orElse(null), loc, pg,
                     period.map(Period::id).orElse(null), shift == null ? null : shift.id());
             String hash = sha256(input + "|" + placement + "|" + pack + "|" + DayModel.RULE_VERSION
-                    + (tol == null ? "" : "|" + tol.rules()));
+                    + (tol == null ? "" : "|" + tol.rules())
+                    + (remote.wfhCheckInRequired() ? "|wfh-checkin" : ""));
             if (preview != null) {
                 preview.put(d, new Preview(d, result, placement,
                         shift == null ? null : shiftRows.get(p.shiftId()).data().shiftGroupCode()));
@@ -422,6 +430,29 @@ public class TimesheetProcessor {
         CodeRow r = codes.get(code);
         return r == null ? new Code(code, fallbackKind, false) : new Code(r.code(), r.kind(), r.countsAsWorked());
     }
+
+    // Dev2 ta-p2-r2 (D-ta-int-04) -------------------------------------------------------------------------
+    /** Punch sources that are a web / mobile check-in. */
+    static final java.util.Set<String> ONLINE_SOURCES = java.util.Set.of("MOBILE", "WEB");
+
+    private DayCalculator.RemoteWorkCheck remoteWorkCheck(UUID le, LocalDate d, List<Punch> dayPunches,
+            java.util.Set<UUID> online) {
+        boolean required;
+        try {
+            required = settings.booleanValue(
+                    vn.yourhrm.attendance.internal.application.capture.CaptureCatalogues.WFH_CHECKIN_REQUIRED,
+                    new Settings.Scope(le, null), d);
+        } catch (RuntimeException e) {
+            required = false;
+        }
+        if (!required) {
+            return DayCalculator.RemoteWorkCheck.NONE;
+        }
+        boolean checkedIn = dayPunches.stream().anyMatch(p -> "CORRECTION".equals(p.source())
+                || online.contains(p.id()));
+        return new DayCalculator.RemoteWorkCheck(true, checkedIn);
+    }
+    // end Dev2 ta-p2-r2
 
     private String pairingMode(UUID le, LocalDate d) {
         try {

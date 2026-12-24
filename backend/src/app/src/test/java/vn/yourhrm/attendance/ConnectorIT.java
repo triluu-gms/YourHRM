@@ -19,12 +19,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 import vn.yourhrm.attendance.api.AttendancePermissions;
 import vn.yourhrm.attendance.internal.application.capture.CaptureRecomputeQueue;
+import vn.yourhrm.attendance.internal.application.capture.ConnectorService;
+import vn.yourhrm.attendance.internal.application.capture.TenantRateLimiter;
 import vn.yourhrm.attendance.internal.application.schedule.AssignmentProjection;
 import vn.yourhrm.attendance.internal.domain.capture.ConnectorBuffer;
 import vn.yourhrm.attendance.internal.domain.capture.DevicePayloads.DevicePunch;
@@ -52,6 +55,14 @@ class ConnectorIT extends IntegrationTest {
 
     @Autowired
     CaptureRecomputeQueue recompute;
+
+    @Autowired
+    TenantRateLimiter limiter;
+
+    @AfterEach
+    void resetLimits() {
+        limiter.reset();
+    }
 
     record World(UUID tenant, TestUser admin, TestUser agent, UUID le, UUID e1, UUID e2) {
     }
@@ -273,6 +284,57 @@ class ConnectorIT extends IntegrationTest {
                 {"batchId":"future","punches":[{"enrolId":"55","time":"%s"}]}"""
                 .formatted(LocalDateTime.now(VN).plusHours(2).withNano(0)))
                 .andExpect(jsonPath("$.errors[0].code").value("punch-in-future"));
+    }
+
+    static String jsonBatch(String batchId, String enrol, LocalDate day, int n) {
+        StringBuilder items = new StringBuilder();
+        for (int i = 0; i < n; i++) {
+            items.append(i == 0 ? "" : ",").append("{\"enrolId\":\"%s\",\"time\":\"%sT%02d:%02d:00\"}"
+                    .formatted(enrol, day, 6 + i * 2 / 60, i * 2 % 60)); // 2 min apart: no merge
+        }
+        return "{\"batchId\":\"%s\",\"punches\":[%s]}".formatted(batchId, items);
+    }
+
+    @Test
+    void theConnectorPathIsRateLimitedPerTenantWithItsOwnConfiguration() throws Exception {
+        // Dev2 ta-p2-r2, D-ta-dev2-07: 2 punches/s with a 10 s burst = at most 20 punches at once
+        World w = world("att-conn-rate");
+        World other = world("att-conn-rate2");
+        UUID dev = onlineDevice(w, "RL1", "GENERIC_JSON", false);
+        mapping(w, dev, "77", w.e1());
+        UUID dev2 = onlineDevice(other, "RL2", "GENERIC_JSON", false);
+        mapping(other, dev2, "77", other.e1());
+        limiter.overrideRate(ConnectorService.CONNECTOR_KIND, 2);
+
+        // the agent learns the limit from the heartbeat
+        json(w.agent(), post(BASE + "/connector/devices/RL1/heartbeat"), "{\"agentVersion\":\"1.0.0\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.maxBatchSize").value(20))
+                .andExpect(jsonPath("$.maxPunchesPerSecond").value(2.0));
+        // a batch above the burst can never pass: 422, not a 429 the agent would retry forever
+        json(w.agent(), post(BASE + "/connector/devices/RL1/batches"), jsonBatch("b0", "77", DAY, 21))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("batch-exceeds-rate-limit"));
+        json(w.agent(), post(BASE + "/connector/devices/RL1/batches"), jsonBatch("b1", "77", DAY, 20))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.inserted").value(20));
+        // the bucket is empty: the next batch is refused and nothing of it is stored
+        json(w.agent(), post(BASE + "/connector/devices/RL1/batches"), jsonBatch("b2", "77", DAY.minusDays(1), 5))
+                .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("rate-limited"));
+        assertThat(ADMIN.queryForObject("select count(*) from att.device_ingest_batch where tenant_id = ?",
+                Integer.class, w.tenant())).isEqualTo(1);
+        // another tenant has its own bucket (noisy neighbour, NFR-ATT-010)
+        json(other.agent(), post(BASE + "/connector/devices/RL2/batches"), jsonBatch("c1", "77", DAY, 20))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.inserted").value(20));
+        // the public API has its own kind and configuration: the connector's empty bucket does not block it
+        assertThat(limiter.effective(new TenantRateLimiter.Limit("push", 50, 10)).perSecond()).isEqualTo(50);
+        // the vendor payload path counts too (same tenant bucket, another device)
+        UUID fake = onlineDevice(w, "RL3", "FAKE", false);
+        mapping(w, fake, "78", w.e2());
+        payload(w, "RL3", "78," + DAY + "T09:00:00", "").andExpect(status().isTooManyRequests());
+
+        // after the refill (0.5 s per punch) the agent goes on
+        Thread.sleep(2600);
+        json(w.agent(), post(BASE + "/connector/devices/RL1/batches"), jsonBatch("b2", "77", DAY.minusDays(1), 5))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.inserted").value(5));
     }
 
     @Test

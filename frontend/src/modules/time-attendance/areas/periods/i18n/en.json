@@ -40,7 +40,8 @@
       "PENDING_CORRECTION": "Timesheet corrections pending",
       "PENDING_TRIP": "Business trips / WFH pending",
       "SIGNOFF_MISSING": "Units without manager sign-off",
-      "TOIL_UNSETTLED": "Leavers with time off in lieu not settled"
+      "TOIL_UNSETTLED": "Leavers with time off in lieu not settled",
+      "WFH_MISSING_CHECKIN": "WFH days without a web / mobile check-in"
     }
   },
   "actions": {

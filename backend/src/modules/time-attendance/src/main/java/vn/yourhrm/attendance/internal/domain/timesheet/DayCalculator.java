@@ -522,4 +522,53 @@ public final class DayCalculator {
                 BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, 0, BigDecimal.ZERO, BigDecimal.ZERO, 0, BigDecimal.ZERO, ex,
                 false, manual, List.of());
     }
+    // Dev2 ta-p2-r2 (D-ta-int-04) ------------------------------------------------- remote-work check-in hook
+
+    /** Blocking exception: an approved WFH day of a legal entity that requires a web / mobile check-in has none. */
+    public static final String WFH_MISSING_CHECKIN = "WFH_MISSING_CHECKIN";
+
+    /**
+     * Hook on the trip / WFH source of the day (approved {@code att.remote_work_request} days reach the calculator as
+     * leaves of code kind {@code WFH}): the legal entity's option "WFH requires a web / mobile check-in"
+     * ({@code att.wfh_checkin_required}, default off) and whether the day has such a check-in (a VALID MOBILE / WEB
+     * punch attached to the day, or an approved correction time, which is how a forgotten check-in is repaired).
+     *
+     * @param wfhCheckInRequired the option is on for the legal entity on the work date
+     * @param onlineCheckIn      the day has a web / mobile check-in (or a correction time)
+     */
+    public record RemoteWorkCheck(boolean wfhCheckInRequired, boolean onlineCheckIn) {
+
+        /** Option off: phase-2 behaviour, a WFH day counts as worked without punches. */
+        public static final RemoteWorkCheck NONE = new RemoteWorkCheck(false, false);
+    }
+
+    /** {@link #compute(DayInput)} followed by {@link #applyRemoteWorkCheck}. */
+    public static DayResult compute(DayInput in, RemoteWorkCheck check) {
+        return applyRemoteWorkCheck(compute(in), in, check);
+    }
+
+    /**
+     * D-ta-int-04: when the option is on and a WFH code of the day's approved remote work is on the result (a
+     * scheduled working day where it applied) but the day has no web / mobile check-in, the day carries the blocking
+     * exception {@link #WFH_MISSING_CHECKIN} (it shows on the exception list and the close checklist; HR resolves it
+     * by a correction or waives it). Codes and quantities are left as computed.
+     */
+    public static DayResult applyRemoteWorkCheck(DayResult r, DayInput in, RemoteWorkCheck check) {
+        if (check == null || !check.wfhCheckInRequired() || check.onlineCheckIn()
+                || r.exceptions().contains(WFH_MISSING_CHECKIN)) {
+            return r;
+        }
+        boolean wfhApplied = in.leaves().stream().filter(l -> "WFH".equals(l.code().kind()))
+                .anyMatch(l -> r.codes().stream().anyMatch(c -> c.code().equals(l.code().code())));
+        if (!wfhApplied) {
+            return r;
+        }
+        List<String> exceptions = new ArrayList<>(r.exceptions());
+        exceptions.add(WFH_MISSING_CHECKIN);
+        return new DayResult(r.dayType(), r.dayStatus(), r.primaryCode(), r.codes(), r.firstInAt(), r.lastOutAt(),
+                r.scheduledHours(), r.workedHours(), r.paidBreakHours(), r.protectedBreakMin(), r.lateMin(),
+                r.earlyMin(), r.absentHours(), r.nightHours(), r.otCandidateMin(), r.dayValue(), exceptions, true,
+                r.manualOverride(), r.otSpans());
+    }
+    // end Dev2 ta-p2-r2
 }

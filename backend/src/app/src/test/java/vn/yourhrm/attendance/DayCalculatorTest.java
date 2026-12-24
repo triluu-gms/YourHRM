@@ -342,4 +342,33 @@ class DayCalculatorTest {
         assertThat(DayCalculator.compute(a)).isEqualTo(DayCalculator.compute(b));
         assertThat(Instant.EPOCH).isNotNull();
     }
+
+    // Dev2 ta-p2-r2 (D-ta-int-04)
+    @Test
+    void aWfhDayWithoutOnlineCheckInIsABlockingExceptionOnlyWhenTheLegalEntityRequiresIt() {
+        Code wfh = new Code("WFH", "WFH", true);
+        DayInput full = input("WORKDAY", office(null), List.of(), List.of(new Leave(wfh, "FULL")), "FIRST_LAST", 0);
+        DayResult plain = DayCalculator.compute(full);
+        // option off (default): worked without punches, as in phase 2
+        assertThat(DayCalculator.compute(full, DayCalculator.RemoteWorkCheck.NONE)).isEqualTo(plain);
+        assertThat(plain.blocking()).isFalse();
+        // option on, no check-in: exception, blocking; codes and quantities unchanged
+        DayResult missing = DayCalculator.compute(full, new DayCalculator.RemoteWorkCheck(true, false));
+        assertThat(missing.exceptions()).contains(DayCalculator.WFH_MISSING_CHECKIN);
+        assertThat(missing.blocking()).isTrue();
+        assertThat(missing.codes()).isEqualTo(plain.codes());
+        assertThat(missing.dayValue()).isEqualByComparingTo(plain.dayValue());
+        // option on, checked in on the web: nothing to flag
+        assertThat(DayCalculator.compute(full, new DayCalculator.RemoteWorkCheck(true, true)).exceptions())
+                .doesNotContain(DayCalculator.WFH_MISSING_CHECKIN);
+        // a WFH request over a rest day does not apply there, so it is not flagged either
+        DayInput rest = input("REST_DAY", null, List.of(), List.of(new Leave(wfh, "FULL")), "FIRST_LAST", 0);
+        assertThat(DayCalculator.compute(rest, new DayCalculator.RemoteWorkCheck(true, false)).exceptions())
+                .doesNotContain(DayCalculator.WFH_MISSING_CHECKIN);
+        // a business trip (kind TRIP) is not concerned by the WFH option
+        DayInput trip = input("WORKDAY", office(null), List.of(), List.of(new Leave(new Code("CT", "TRIP", true),
+                "FULL")), "FIRST_LAST", 0);
+        assertThat(DayCalculator.compute(trip, new DayCalculator.RemoteWorkCheck(true, false)).exceptions())
+                .doesNotContain(DayCalculator.WFH_MISSING_CHECKIN);
+    }
 }

@@ -38,6 +38,7 @@
     "LIVENESS_FAILED": "Không qua kiểm tra người thật",
     "IP_NOT_ALLOWED": "Địa chỉ IP ngoài dải cho phép",
     "OFFLINE_TOO_OLD": "Lượt chấm offline quá hạn",
+    "SELFIE_NO_CONSENT": "Bắt buộc selfie nhưng nhân viên chưa đồng ý lưu ảnh",
     "CLIENT_CLOCK_AHEAD": "Đồng hồ điện thoại chạy nhanh"
   },
   "me": {
