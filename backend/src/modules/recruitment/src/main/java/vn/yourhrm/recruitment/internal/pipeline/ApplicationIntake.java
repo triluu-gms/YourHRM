@@ -27,7 +27,9 @@ import vn.yourhrm.shared.common.id.Ids;
  * <ol>
  *   <li>The opening must exist and be OPEN (422 {@code opening-not-open}).</li>
  *   <li>Candidate: {@code candidateId} when given (must be ACTIVE); otherwise the ACTIVE candidate with the same e-mail
- *       is re-used (one profile per person, BR-REC-020; the profile is not overwritten); otherwise a new profile is
+ *       is re-used (one profile per person, BR-REC-020; the profile is not overwritten), and for an internal applicant
+ *       ({@code internalEmploymentId}) the profile of the employee's earlier internal application is re-used first
+ *       ({@link #internalCandidate}, D-rec-r4-dev1-01); otherwise a new profile is
  *       created from {@code candidate}. Phone / name + birth-date matches are returned as {@code possibleDuplicates}
  *       for a human to merge, never merged here.</li>
  *   <li>One application per candidate and opening, and per internal employee ({@code internalEmploymentId}) and
@@ -94,6 +96,11 @@ public class ApplicationIntake {
             requireNoInternalApplication(req.internalEmploymentId(), req.openingId());
         }
         UUID candidateId = req.candidateId();
+        if (candidateId == null && req.internalEmploymentId() != null) {
+            // D-rec-r4-dev1-01: re-use the profile of the employee's earlier internal application (not overwritten from
+            // the request, as with the e-mail match below); an explicit candidateId always wins
+            candidateId = internalCandidate(req.internalEmploymentId()).orElse(null);
+        }
         boolean created = false;
         List<DuplicateView> dups = List.of();
         if (candidateId != null) {
@@ -165,6 +172,27 @@ public class ApplicationIntake {
                             "The employee already applied to this opening",
                             Map.of("applicationId", found[0].toString(), "candidateId", found[1].toString()));
                 });
+    }
+
+    /**
+     * The ACTIVE candidate an employee's earlier internal applications use (D-rec-r2-dev1-02, D-rec-r4-dev1-01), shared
+     * by the internal board ({@code PipelineCareerIntake}) and the recruiter path of {@link #submit}, so that one
+     * employee keeps one profile across openings.
+     *
+     * <p>Only ACTIVE profiles qualify: an ANONYMISED profile is never re-used (the person then gets a new profile), and
+     * a MERGED one no longer carries applications (the merge moved them to the survivor, which is found instead). When
+     * the earlier applications point at several ACTIVE profiles (created before the re-use existed, by a recruiter
+     * passing another {@code candidateId}, or after a merge was reverted), the profile of the <em>oldest</em>
+     * application wins ({@code applied_at}, then id): the choice is stable and does not flip to whichever profile
+     * was used last (D-rec-r5-dev1-01).
+     */
+    public Optional<UUID> internalCandidate(UUID employmentId) {
+        return db.jdbc().sql("""
+                        select a.candidate_id from rec.application a
+                          join rec.candidate c on c.tenant_id = a.tenant_id and c.id = a.candidate_id
+                         where a.internal_employment_id = :e and c.status = 'ACTIVE'
+                         order by a.applied_at, a.id limit 1""")
+                .param("e", employmentId).query(UUID.class).optional();
     }
 
     private Optional<UUID> candidatesByEmail(String email) {

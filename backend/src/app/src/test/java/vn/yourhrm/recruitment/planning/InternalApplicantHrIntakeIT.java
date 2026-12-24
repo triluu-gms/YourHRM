@@ -23,7 +23,10 @@ import vn.yourhrm.support.PeopleFixtures;
 import vn.yourhrm.support.TestFixtures.TestUser;
 
 /**
- * D-rec-r3-dev1-02: a recruiter adding an application with {@code internalEmploymentId} gets the same 409
+ * D-rec-r4-dev1-01: a recruiter adding an employee ({@code internalEmploymentId}, no {@code candidateId}) re-uses the
+ * ACTIVE profile of the employee's earlier internal application, as the internal board does.
+ *
+ * <p>D-rec-r3-dev1-02: a recruiter adding an application with {@code internalEmploymentId} gets the same 409
  * {@code already-applied} (with the existing application) as the internal job board when the employee already has an
  * application to the opening, checked before anything is written rather than the unique index
  * {@code application_internal_employment_uq} answering a generic {@code data-conflict}.
@@ -79,7 +82,7 @@ class InternalApplicantHrIntakeIT extends IntegrationTest {
                 employee.userId());
         TestUser recruiter = w.userWith(FIX, "TENANT", List.of(), RecruitmentPermissions.CANDIDATE_VIEW,
                 RecruitmentPermissions.CANDIDATE_MANAGE, RecruitmentPermissions.APPLICATION_VIEW,
-                RecruitmentPermissions.APPLICATION_MANAGE);
+                RecruitmentPermissions.APPLICATION_MANAGE, RecruitmentPermissions.PRIVACY_UPDATE);
         return new World(w, recruiter, employee, employment, first, second);
     }
 
@@ -145,10 +148,11 @@ class InternalApplicantHrIntakeIT extends IntegrationTest {
                 .andExpect(jsonPath("$.candidateId").value(candidate.toString()));
         assertThat(candidates(x)).isEqualTo(1);
 
-        // another opening: 201, the employee may be attached to a recruiter-made profile
+        // another opening: 201, re-using the board profile (D-rec-r4-dev1-01)
         String other = body(hrAdd(x, x.second(), "\"candidate\":{\"fullName\":\"Trần Bình\"}")
                 .andExpect(status().isCreated()));
         UUID otherApp = UUID.fromString(JsonPath.read(other, "$.applicationId"));
+        assertThat(JsonPath.<String>read(other, "$.candidateId")).isEqualTo(candidate.toString());
         assertThat(ADMIN.queryForMap("""
                 select is_internal, internal_employment_id, job_opening_id from rec.application where id = ?""",
                 otherApp)).containsEntry("is_internal", true).containsEntry("internal_employment_id", x.employment())
@@ -157,5 +161,87 @@ class InternalApplicantHrIntakeIT extends IntegrationTest {
         applyInternal(x, x.second()).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("already-applied"))
                 .andExpect(jsonPath("$.applicationId").value(otherApp.toString()));
+    }
+
+    /** The recruiter adds someone who is not an employee (a plain external profile) to {@code opening}. */
+    UUID externalCandidate(World x, UUID opening, String fullName) throws Exception {
+        return id(send(x.recruiter(), "/applications", """
+                {"openingId":"%s","sourceChannel":"MANUAL","candidate":{"fullName":"%s"}}"""
+                .formatted(opening, fullName)).andExpect(status().isCreated()), "$.candidateId");
+    }
+
+    @Test
+    void theRecruiterAddingAnEmployeeToAnotherOpeningReusesTheBoardProfile() throws Exception {
+        World x = world("rec-hr-reuse-board");
+        UUID application = id(applyInternal(x, x.first()).andExpect(status().isCreated()), "$.applicationId");
+        UUID candidate = ADMIN.queryForObject("select candidate_id from rec.application where id = ?", UUID.class,
+                application);
+        String boardName = ADMIN.queryForObject("select full_name from rec.candidate where id = ?", String.class,
+                candidate);
+        assertThat(candidates(x)).isEqualTo(1);
+
+        // no candidateId: the board profile is re-used, the request's candidate data neither creates another profile
+        // nor overwrites it
+        String added = body(hrAdd(x, x.second(), "\"candidate\":{\"fullName\":\"Tran Binh khac\"}")
+                .andExpect(status().isCreated()));
+        assertThat(JsonPath.<String>read(added, "$.candidateId")).isEqualTo(candidate.toString());
+        assertThat(candidates(x)).isEqualTo(1);
+        assertThat(ADMIN.queryForObject("select full_name from rec.candidate where id = ?", String.class, candidate))
+                .isEqualTo(boardName);
+    }
+
+    @Test
+    void theRecruiterAddingAnEmployeeToTwoOpeningsKeepsOneProfile() throws Exception {
+        World x = world("rec-hr-reuse-hr");
+        UUID candidate = id(hrAdd(x, x.first(), "\"candidate\":{\"fullName\":\"Trần Bình\"}")
+                .andExpect(status().isCreated()), "$.candidateId");
+        // the second add needs no candidate data at all
+        String second = body(send(x.recruiter(), "/applications", """
+                {"openingId":"%s","sourceChannel":"MANUAL","internalEmploymentId":"%s"}"""
+                .formatted(x.second(), x.employment())).andExpect(status().isCreated()));
+        assertThat(JsonPath.<String>read(second, "$.candidateId")).isEqualTo(candidate.toString());
+        assertThat(candidates(x)).isEqualTo(1);
+        assertThat(ADMIN.queryForList("""
+                select distinct candidate_id from rec.application where tenant_id = ? and internal_employment_id = ?""",
+                UUID.class, x.w().tenant(), x.employment())).containsExactly(candidate);
+    }
+
+    @Test
+    void withoutAnEarlierApplicationAProfileIsCreatedAndAnExplicitCandidateIdWins() throws Exception {
+        World x = world("rec-hr-reuse-none");
+        UUID other = externalCandidate(x, x.second(), "Lê Hoa");   // someone else's application, not internal
+        assertThat(candidates(x)).isEqualTo(1);
+
+        String added = body(hrAdd(x, x.first(), "\"candidate\":{\"fullName\":\"Trần Bình\"}")
+                .andExpect(status().isCreated()));
+        UUID candidate = UUID.fromString(JsonPath.read(added, "$.candidateId"));
+        assertThat(candidate).isNotEqualTo(other);
+        assertThat(candidates(x)).isEqualTo(2);
+
+        // an explicit candidateId is respected even though the employee already has a profile
+        UUID third = internalOpening(x.w(), ADMIN.queryForObject(
+                "select requisition_id from rec.job_opening where id = ?", UUID.class, x.first()), "Thủ quỹ");
+        String explicit = body(hrAdd(x, third, "\"candidateId\":\"" + other + "\"")
+                .andExpect(status().isCreated()));
+        assertThat(JsonPath.<String>read(explicit, "$.candidateId")).isEqualTo(other.toString());
+        assertThat(candidates(x)).isEqualTo(2);
+    }
+
+    @Test
+    void anAnonymisedEarlierProfileIsNeverReused() throws Exception {
+        World x = world("rec-hr-reuse-anon");
+        UUID application = id(applyInternal(x, x.first()).andExpect(status().isCreated()), "$.applicationId");
+        UUID old = ADMIN.queryForObject("select candidate_id from rec.application where id = ?", UUID.class,
+                application);
+        mvc.perform(post(BASE + "/candidates/" + old + "/anonymise").with(as(x.recruiter())))
+                .andExpect(status().isOk());
+
+        String added = body(hrAdd(x, x.second(), "\"candidate\":{\"fullName\":\"Trần Bình\"}")
+                .andExpect(status().isCreated()));
+        UUID fresh = UUID.fromString(JsonPath.read(added, "$.candidateId"));
+        assertThat(fresh).isNotEqualTo(old);
+        assertThat(candidates(x)).isEqualTo(2);
+        assertThat(ADMIN.queryForObject("select status from rec.candidate where id = ?", String.class, old))
+                .isEqualTo("ANONYMISED");
     }
 }
