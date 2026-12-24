@@ -32,6 +32,7 @@ import vn.yourhrm.attendance.internal.infra.roster.RosterStore.LineRow;
 import vn.yourhrm.attendance.internal.infra.roster.RosterStore.RosterRow;
 import vn.yourhrm.attendance.internal.infra.schedule.ShiftPatternStore;
 import vn.yourhrm.attendance.internal.infra.schedule.ShiftPatternStore.ShiftRow;
+import vn.yourhrm.core.api.Settings;
 import vn.yourhrm.shared.common.legal.LegalParameters.Scope;
 import vn.yourhrm.shared.common.legal.LegalParameters.Value;
 
@@ -62,14 +63,16 @@ class RosterValidator {
     private final PunchStore employments;
     private final RosterProtectedStore protectedFlags;
     private final AttendanceLegalParameters legal;
+    private final Settings settings;
 
     RosterValidator(WorkScheduleResolver schedules, ShiftPatternStore shifts, PunchStore employments,
-            RosterProtectedStore protectedFlags, AttendanceLegalParameters legal) {
+            RosterProtectedStore protectedFlags, AttendanceLegalParameters legal, Settings settings) {
         this.schedules = schedules;
         this.shifts = shifts;
         this.employments = employments;
         this.protectedFlags = protectedFlags;
         this.legal = legal;
+        this.settings = settings;
     }
 
     /** Findings of the roster's lines for {@code employmentIds} (all employments with lines when null). */
@@ -83,7 +86,9 @@ class RosterValidator {
                 decimal(AttendanceLegalParameters.REST_MONTHLY_AVG_MIN_DAYS, scope, asOf, missing),
                 decimal(AttendanceLegalParameters.MAX_NORMAL_HOURS_DAY, scope, asOf, missing),
                 decimal(AttendanceLegalParameters.MAX_NORMAL_HOURS_DAY_WEEKLY, scope, asOf, missing),
-                decimal(AttendanceLegalParameters.MAX_NORMAL_HOURS_WEEK, scope, asOf, missing));
+                decimal(AttendanceLegalParameters.MAX_NORMAL_HOURS_WEEK, scope, asOf, missing),
+                // Dev1 ta-p2-r2 (D-ta-dev1-08): the legal entity's weekly hours regime on the roster's first day
+                RosterSettings.weeklyHoursRegime(settings, roster.legalEntityId(), asOf));
         LocalTime nightStart = time(AttendanceLegalParameters.NIGHT_START, scope, asOf, missing);
         LocalTime nightEnd = time(AttendanceLegalParameters.NIGHT_END, scope, asOf, missing);
         Map<String, String> rules = protectedRules(scope, asOf, missing);

@@ -32,7 +32,7 @@ class RosterChecksTest {
         return new Day(d, true, d.atTime(s), (e.isAfter(s) ? d : d.plusDays(1)).atTime(e), bd(hours), true);
     }
 
-    /** {@code n} days from Monday: "D" = 08-17 (8h), "N" = 22-06 (8h), "L" = 07-19 (11h), "-" = rest. */
+    /** {@code n} days from Monday: "D" = 08-17 (8h), "N" = 22-06 (8h), "L" = 07-19 (11h), "H" = 07-17 (9h), "E" = 06-14 (8h), "-" = rest. */
     static List<Day> week(String codes) {
         List<Day> out = new ArrayList<>();
         for (int i = 0; i < codes.length(); i++) {
@@ -42,6 +42,7 @@ class RosterChecksTest {
                 case 'N' -> shift(d, "22:00", "06:00", 8);
                 case 'L' -> shift(d, "07:00", "19:00", 11);
                 case 'H' -> shift(d, "07:00", "17:00", 9);
+                case 'E' -> shift(d, "06:00", "14:00", 8);
                 default -> Day.rest(d, true);
             });
         }
@@ -70,20 +71,39 @@ class RosterChecksTest {
     }
 
     @Test
-    void sevenWorkingDaysWithoutWeeklyRestAreBlockingUnlessTheMonthlyAverageIsMet() {
-        // 14-day roster: 10 days in a row, then 4 off: average 4 off / 14 days > 4 / 30, so only a warning
+    void sevenWorkingDaysWithoutWeeklyRestAreBlockingEvenWhenTheMonthlyAverageIsMet() {
+        // D-ta-dev1-02 (Dev1 ta-p2-r2): VN-05 blocks publication; the Art. 111(1) average no longer softens it
+        // 14-day roster: 10 days in a row, then 4 off: the average is met, the weekly rest is not
         List<Day> rotating = week("DDDDDDDDDD----");
         List<Finding> f = RosterChecks.check(EMP, rotating, MON, MON.plusDays(13), VN);
         Finding weekly = f.stream().filter(x -> x.code().equals("weekly-rest-missing")).findFirst().orElseThrow();
-        assertThat(weekly.severity()).isEqualTo(Severity.WARNING);
+        assertThat(weekly.severity()).isEqualTo(Severity.BLOCKING);
+        assertThat(weekly.message()).contains("average of the roster is met");
         assertThat(codes(f)).doesNotContain("monthly-rest-below-average");
 
-        // 14 days with one day off: neither weekly rest nor the average
+        // 14 days with one day off: the weekly rest is missing once, blocking
         List<Day> tight = week("DDDDDDDDDDDDD-");
         List<Finding> g = RosterChecks.check(EMP, tight, MON, MON.plusDays(13), VN);
         assertThat(g).filteredOn(x -> x.code().equals("weekly-rest-missing"))
                 .allMatch(x -> x.severity() == Severity.BLOCKING).hasSize(1);
-        assertThat(codes(g)).contains("monthly-rest-below-average", "week-hours-over-max");
+        assertThat(codes(g)).contains("week-hours-over-max");
+    }
+
+    @Test
+    void fewerDaysOffThanTheMonthlyAverageAreBlockingAndProratedDownForShortRosters() {
+        // 30 days of early (06-14) and night (22-06) shifts: the early-to-night change gives 32 h of rest each
+        // week, but only 3 calendar days off (< 4 per 30 days)
+        String cycle = "EEENNNN-";
+        List<Day> days = week((cycle + cycle + cycle + cycle).substring(0, 30));
+        List<Finding> f = RosterChecks.check(EMP, days, MON, MON.plusDays(29), VN);
+        assertThat(codes(f)).doesNotContain("weekly-rest-missing");
+        assertThat(f).filteredOn(x -> x.code().equals("monthly-rest-below-average")).singleElement()
+                .satisfies(x -> assertThat(x.severity()).isEqualTo(Severity.BLOCKING));
+
+        // a 13-day roster of a 6-on-1-off week with a single Sunday: 4 x 13 / 30 rounded down = 1, met
+        List<Day> office = week("DDDDDD-DDDDDD");
+        assertThat(codes(RosterChecks.check(EMP, office, MON, MON.plusDays(12), VN)))
+                .doesNotContain("monthly-rest-below-average", "weekly-rest-missing");
     }
 
     @Test

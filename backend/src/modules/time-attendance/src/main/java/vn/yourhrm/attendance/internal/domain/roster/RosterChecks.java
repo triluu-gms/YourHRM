@@ -22,12 +22,13 @@ import java.util.UUID;
  *   <li>{@code rest-between-shifts}: less than the minimum rest between the end of a shift and the start of the next
  *       (VN-04, default 12 h); {@code shift-overlap} when two planned shifts overlap. Blocking.</li>
  *   <li>{@code weekly-rest-missing}: a 7-day window without a rest of the weekly minimum (VN-05, default 24 h in a
- *       row). A warning when the rest days of the roster still average the monthly minimum (default 4 per 30 days, the
- *       Art. 111(1) exception for rotating work), else blocking. {@code monthly-rest-below-average} is the warning that
- *       the average itself is not reached.</li>
+ *       row); {@code monthly-rest-below-average}: fewer days off in the roster than the monthly minimum (default 4 per
+ *       30 days) prorated to the roster's span, rounded down. Both blocking (D-ta-dev1-02, Dev1 ta-p2-r2): publishing
+ *       anyway needs {@code att.roster.override} and a reason. Rotating patterns still only warn when saved
+ *       ({@code RotationRules}).</li>
  *   <li>{@code day-hours-over-max}: more planned normal hours on a day than the weekly-regime maximum (10 h), blocking;
- *       {@code day-hours-weekly-regime}: above the daily maximum (8 h) but within 10 h, a warning (allowed only when the
- *       employer counts normal hours per week).</li>
+ *       {@code day-hours-weekly-regime}: above the daily maximum (8 h) but within 10 h, a warning, not raised when the
+ *       legal entity counts normal hours per week (setting {@code att.weekly_hours_regime}, D-ta-dev1-08).</li>
  *   <li>{@code week-hours-over-max}: more than the weekly maximum (48 h) in a calendar week (Monday to Sunday).
  *       Blocking.</li>
  * </ul>
@@ -61,9 +62,19 @@ public final class RosterChecks {
         }
     }
 
-    /** The legal limits; a null value = the parameter is missing, its check is skipped. */
+    /**
+     * The legal limits; a null value = the parameter is missing, its check is skipped. {@code weeklyHoursRegime}: the
+     * legal entity counts normal hours per week (BLLĐ 2019 Art. 105(2), D-ta-dev1-08), so up to
+     * {@code maxDayHoursWeekly} a day is no finding.
+     */
     public record Limits(BigDecimal minRestHours, BigDecimal weeklyRestHours, BigDecimal monthlyRestDays,
-            BigDecimal maxDayHours, BigDecimal maxDayHoursWeekly, BigDecimal maxWeekHours) {
+            BigDecimal maxDayHours, BigDecimal maxDayHoursWeekly, BigDecimal maxWeekHours, boolean weeklyHoursRegime) {
+
+        /** Daily regime (normal hours counted per day). */
+        public Limits(BigDecimal minRestHours, BigDecimal weeklyRestHours, BigDecimal monthlyRestDays,
+                BigDecimal maxDayHours, BigDecimal maxDayHoursWeekly, BigDecimal maxWeekHours) {
+            this(minRestHours, weeklyRestHours, monthlyRestDays, maxDayHours, maxDayHoursWeekly, maxWeekHours, false);
+        }
     }
 
     private RosterChecks() {
@@ -114,7 +125,8 @@ public final class RosterChecks {
             if (l.maxDayHoursWeekly() != null && d.hours().compareTo(l.maxDayHoursWeekly()) > 0) {
                 out.add(new Finding(emp, d.date(), "day-hours-over-max", Severity.BLOCKING, plain(d.hours())
                         + " normal hours planned, above " + plain(l.maxDayHoursWeekly()) + " h a day [verify-legal]"));
-            } else if (l.maxDayHours() != null && d.hours().compareTo(l.maxDayHours()) > 0) {
+            } else if (!l.weeklyHoursRegime() && l.maxDayHours() != null
+                    && d.hours().compareTo(l.maxDayHours()) > 0) {
                 out.add(new Finding(emp, d.date(), "day-hours-weekly-regime", Severity.WARNING, plain(d.hours())
                         + " normal hours planned, above " + plain(l.maxDayHours()) + " h a day: allowed only when "
                         + "normal hours are counted per week [verify-legal]"));
@@ -155,11 +167,13 @@ public final class RosterChecks {
                 restDays++;
             }
         }
-        boolean averageMet = l.monthlyRestDays() != null
-                && BigDecimal.valueOf(restDays * 30).compareTo(l.monthlyRestDays().multiply(BigDecimal.valueOf(span)))
-                >= 0;
+        // the monthly minimum prorated to the span and rounded down, so that a short roster of a legal 6-on-1-off
+        // pattern is not refused for the days it happens not to contain (the weekly window judges those)
+        boolean averageMet = l.monthlyRestDays() != null && restDays >= l.monthlyRestDays()
+                .multiply(BigDecimal.valueOf(span)).divide(BigDecimal.valueOf(30), 0, java.math.RoundingMode.FLOOR)
+                .longValue();
         if (l.monthlyRestDays() != null && !averageMet && span >= 7) {
-            out.add(new Finding(emp, from, "monthly-rest-below-average", Severity.WARNING, restDays
+            out.add(new Finding(emp, from, "monthly-rest-below-average", Severity.BLOCKING, restDays
                     + " day(s) off in " + span + " days is below " + plain(l.monthlyRestDays())
                     + " per 30 days [verify-legal]"));
         }
@@ -174,11 +188,10 @@ public final class RosterChecks {
         for (LocalDate s = first; !s.isAfter(last); s = s.plusDays(1)) {
             boolean failed = longestFreeMinutes(days, s) < needMin;
             if (failed && !previousFailed) {
-                out.add(new Finding(emp, s.isBefore(from) ? from : s, "weekly-rest-missing",
-                        averageMet ? Severity.WARNING : Severity.BLOCKING, "No rest of "
-                                + plain(l.weeklyRestHours()) + " h in a row in the 7 days from " + s
-                                + (averageMet ? "; the day-off average of the roster is met (rotating work)"
-                                        : "") + " [verify-legal]"));
+                out.add(new Finding(emp, s.isBefore(from) ? from : s, "weekly-rest-missing", Severity.BLOCKING,
+                        "No rest of " + plain(l.weeklyRestHours()) + " h in a row in the 7 days from " + s
+                                + (averageMet ? " (the day-off average of the roster is met)" : "")
+                                + " [verify-legal]"));
             }
             previousFailed = failed;
         }

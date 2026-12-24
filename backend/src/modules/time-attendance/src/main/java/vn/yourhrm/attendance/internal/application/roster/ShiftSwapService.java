@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -75,7 +76,11 @@ public class ShiftSwapService {
             int version, String myRole) {
     }
 
-    public record Candidate(UUID employmentId, String employeeLabel, LocalDate workDate, String dayKind,
+    /**
+     * A colleague to pick for a swap: display name only, no employee code or contact (D-ta-dev1-09 b, Decree 13 data
+     * minimisation; Dev1 ta-p2-r2).
+     */
+    public record Candidate(UUID employmentId, String displayName, LocalDate workDate, String dayKind,
             String shiftCode) {
     }
 
@@ -125,7 +130,11 @@ public class ShiftSwapService {
         return views(store.ofEmployments(own), own);
     }
 
-    /** Colleagues of the caller's published roster on {@code date} and their planned day (to pick a swap). */
+    /**
+     * Colleagues of the caller's published roster on {@code date} and their planned day (to pick a swap), by display
+     * name only. Only colleagues who may take part (Dev1 ta-p2-r2, D-ta-dev1-09 b): the same skill group as the caller
+     * on {@code date} (job title for now) and no pending swap on {@code date}.
+     */
     @AttTransactional(readOnly = true)
     public List<Candidate> candidates(UUID employmentId, LocalDate date) {
         UUID me = pick(employmentId);
@@ -134,14 +143,27 @@ public class ShiftSwapService {
         }
         LineRow mine = rosters.publishedLines(List.of(me), date, date).stream().findFirst()
                 .orElseThrow(() -> invalid("shift-swap-no-roster", "You have no published roster day on " + date));
-        List<LineRow> others = rosters.linesOn(mine.rosterId(), date).stream()
-                .filter(l -> !l.employmentId().equals(me)).toList();
+        UUID myJob = jobTitle(me, date);
+        Set<UUID> busy = new HashSet<>();
+        List<LineRow> all = rosters.linesOn(mine.rosterId(), date);
+        if (!all.isEmpty()) {
+            // a pending swap exchanges the lines of both employees on both of its dates
+            store.pendingTouching(all.stream().map(LineRow::employmentId).toList(), List.of(date)).forEach(p -> {
+                busy.add(p.requesterEmploymentId());
+                busy.add(p.partnerEmploymentId());
+            });
+        }
+        List<LineRow> others = all.stream().filter(l -> !l.employmentId().equals(me))
+                .filter(l -> !busy.contains(l.employmentId()))
+                .filter(l -> {
+                    UUID job = myJob == null ? null : jobTitle(l.employmentId(), date);
+                    return myJob == null || job == null || job.equals(myJob);
+                }).toList();
         Map<UUID, ShiftRow> shiftRows = shifts.shifts(others.stream().map(LineRow::shiftId)
                 .filter(Objects::nonNull).distinct().toList());
         List<Candidate> out = new ArrayList<>();
         for (LineRow l : others) {
-            EmployeeLabel name = labels.subject(l.employmentId());
-            out.add(new Candidate(l.employmentId(), name == null ? null : EmploymentLabels.text(name), date,
+            out.add(new Candidate(l.employmentId(), displayName(l.employmentId()), date,
                     l.dayKind(), l.shiftId() == null || !shiftRows.containsKey(l.shiftId()) ? null
                             : shiftRows.get(l.shiftId()).data().code()));
         }
@@ -466,15 +488,28 @@ public class ShiftSwapService {
     }
 
     private SwapView view(SwapRow s, Set<UUID> own) {
-        EmployeeLabel r = labels.subject(s.requesterEmploymentId());
-        EmployeeLabel p = labels.subject(s.partnerEmploymentId());
         String role = own.contains(s.requesterEmploymentId()) ? "REQUESTER"
                 : own.contains(s.partnerEmploymentId()) ? "PARTNER" : null;
-        return new SwapView(s.id(), s.rosterId(), s.requesterEmploymentId(), r == null ? null : EmploymentLabels.text(r),
-                s.requesterDate(), s.partnerEmploymentId(), p == null ? null : EmploymentLabels.text(p),
+        // Dev1 ta-p2-r2 (D-ta-dev1-09 b): the employee's own list shows names only; the shift lead's keeps the code
+        String rl = role != null ? displayName(s.requesterEmploymentId()) : label(s.requesterEmploymentId());
+        String pl = role != null ? displayName(s.partnerEmploymentId()) : label(s.partnerEmploymentId());
+        return new SwapView(s.id(), s.rosterId(), s.requesterEmploymentId(), rl,
+                s.requesterDate(), s.partnerEmploymentId(), pl,
                 s.partnerDate(), s.reasonText(), s.status(), s.partnerNote(), s.failureReason(), s.createdAt(),
                 s.version(), role);
     }
+
+    // Dev1 ta-p2-r2 (D-ta-dev1-09 b)
+    private String displayName(UUID employmentId) {
+        EmployeeLabel l = labels.subject(employmentId);
+        return l == null ? null : l.fullName();
+    }
+
+    private String label(UUID employmentId) {
+        EmployeeLabel l = labels.subject(employmentId);
+        return l == null ? null : EmploymentLabels.text(l);
+    }
+    // end Dev1 ta-p2-r2
 
     private void auditAction(String action, SwapRow s) {
         audit.record(new BusinessAction(action, "att", "shift_swap_request", s.id(), s.legalEntityId(),

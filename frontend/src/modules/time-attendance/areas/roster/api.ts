@@ -141,10 +141,13 @@ export interface ShiftSwap {
   myRole?: 'REQUESTER' | 'PARTNER' | null;
 }
 
-/** `ShiftSwapService.Candidate`: a colleague of the same published roster and their day. */
+/**
+ * `ShiftSwapService.Candidate`: a colleague of the same published roster and their day. Display name only, no employee
+ * code or contact (D-ta-dev1-09 b, data minimisation).
+ */
 export interface SwapCandidate {
   employmentId: UUID;
-  employeeLabel?: string | null;
+  displayName?: string | null;
   workDate: ISODate;
   dayKind: DayKind;
   shiftCode?: string | null;
