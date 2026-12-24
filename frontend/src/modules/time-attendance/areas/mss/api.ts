@@ -25,6 +25,9 @@ export interface MemberStatus {
   otYearMin?: number | null;
   otYearCapMin?: number | null;
   otLevel?: 'OK' | 'WARN' | 'EXCEEDED' | null;
+  // Dev4 ta-p2-r3 (D-ta-r2-dev4-08): late return after the gap of a SPLIT shift (lateReturnAt null = not back yet)
+  lateReturnBlockStart?: string | null;
+  lateReturnAt?: string | null;
 }
 
 export interface PendingView {
@@ -156,6 +159,9 @@ export interface MyPeriod {
   comment?: string | null;
   correctionIds: UUID[];
   answeredAt?: ISOInstant | null;
+  // Dev4 ta-p2-r3 (D-ta-r2-dev4-02): HR closed the comment-only dispute
+  disputeClosedAt?: ISOInstant | null;
+  disputeCloseReason?: string | null;
 }
 
 export interface Signoff {

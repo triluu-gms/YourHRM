@@ -46,7 +46,8 @@ public class TimesheetConfirmationService {
     /** One period as the employee sees it: whether it can be answered now and the current answer. */
     public record MyPeriod(UUID periodId, LocalDate periodStart, LocalDate periodEnd, String periodStatus,
             boolean enabled, LocalDate windowFrom, LocalDate windowTo, boolean open, String answer, String comment,
-            List<UUID> correctionIds, java.time.Instant answeredAt) {
+            List<UUID> correctionIds, java.time.Instant answeredAt, java.time.Instant disputeClosedAt,
+            String disputeCloseReason) {
     }
 
     private final SignoffStore store;
@@ -171,7 +172,8 @@ public class TimesheetConfirmationService {
                 && (windowTo == null || !today.isAfter(windowTo) || reconfirm);
         return new MyPeriod(periodId, start, end, status, enabled, end, windowTo, open,
                 c == null ? null : c.status(), c == null ? null : c.comment(),
-                c == null ? List.of() : c.correctionIds(), c == null ? null : c.answeredAt());
+                c == null ? List.of() : c.correctionIds(), c == null ? null : c.answeredAt(),
+                c == null ? null : c.disputeClosedAt(), c == null ? null : c.disputeCloseReason());
     }
 
     // Dev4 ta-p2-r2 (D-ta-dev4-08) ------------------------------------------------------------------------------
@@ -205,4 +207,55 @@ public class TimesheetConfirmationService {
         return sent;
     }
     // end Dev4 ta-p2-r2
+
+    // Dev4 ta-p2-r3 (D-ta-r2-dev4-02) ----------------------------------------------------------------------------
+
+    /**
+     * HR closes a DISPUTED answer that filed no correction request (a comment only), with a reason, while the period
+     * is OPEN / IN_REVIEW: such a dispute has no workflow to decide it, and until it is closed it counts as an open
+     * dispute that blocks the manager sign-off of the unit (409 {@code open-disputes}). Audited
+     * ({@code CLOSE_TIMESHEET_DISPUTE}); the employee is told. A new answer of the employee reopens the question.
+     */
+    @AttTransactional
+    public Confirmation closeDispute(UUID confirmationId, String reason) {
+        Confirmation c = store.confirmationForUpdate(confirmationId)
+                .orElseThrow(() -> ApiException.notFound("Timesheet confirmation", confirmationId));
+        String r = reason == null ? "" : reason.strip();
+        if (r.isEmpty()) {
+            throw ApiException.unprocessable("reason-required", "A reason is required");
+        }
+        if (r.length() > 1000) {
+            throw ApiException.unprocessable("reason-too-long", "The reason has at most 1000 characters");
+        }
+        Period period = periods.find(c.periodId())
+                .orElseThrow(() -> ApiException.notFound("Attendance period", c.periodId()));
+        if (!authz.can(AttendancePermissions.TIMESHEET_DISPUTE_CLOSE, new AuthorizationTarget.Employee(
+                c.employmentId(), c.legalEntityId(), c.orgUnitId(), null), period.periodEnd())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "employment-not-in-scope",
+                    "The employee is outside your scope");
+        }
+        if (!"OPEN".equals(period.status()) && !"IN_REVIEW".equals(period.status())) {
+            throw ApiException.conflict("period-frozen", "The attendance period is " + period.status());
+        }
+        if (!"DISPUTED".equals(c.status())) {
+            throw ApiException.conflict("not-disputed", "The timesheet is " + c.status());
+        }
+        if (!c.correctionIds().isEmpty()) {
+            throw ApiException.conflict("dispute-has-corrections", "The dispute filed correction requests: it is "
+                    + "settled by deciding them");
+        }
+        if (c.disputeClosedAt() != null || !store.closeDispute(c.id(), r)) {
+            throw ApiException.conflict("dispute-already-closed", "The dispute is already closed");
+        }
+        audit.getObject().record(new vn.yourhrm.core.api.AuditLog.BusinessAction("CLOSE_TIMESHEET_DISPUTE", "att",
+                "timesheet_confirmation", c.id(), c.legalEntityId(), java.util.Map.of("periodId",
+                        c.periodId().toString(), "employmentId", c.employmentId().toString(), "reason", r)));
+        notices.disputeClosed(c.id(), c.employmentId(), period.periodStart(), period.periodEnd());
+        return store.confirmation(c.periodId(), c.employmentId()).orElseThrow();
+    }
+
+    /** Dev4 ta-p2-r3: Core's audit log, field-injected to keep the constructor unchanged. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private ObjectProvider<vn.yourhrm.core.api.AuditLog> audit;
+    // end Dev4 ta-p2-r3
 }

@@ -77,6 +77,14 @@ export function MssDashboardPage() {
                       <Space size={4}>
                         <DayStatusTag status={r.status} />
                         {r.leaveTypeCode && <Tag>{r.leaveTypeCode}</Tag>}
+                        {/* Dev4 ta-p2-r3 (D-ta-r2-dev4-08): late back from the gap of a SPLIT shift */}
+                        {r.lateReturnBlockStart && (
+                          <Tag color="orange">
+                            {r.lateReturnAt
+                              ? t('dashboard.lateReturn', { at: r.lateReturnAt.slice(0, 5), from: r.lateReturnBlockStart.slice(0, 5) })
+                              : t('dashboard.notBack', { from: r.lateReturnBlockStart.slice(0, 5) })}
+                          </Tag>
+                        )}
                       </Space>
                     ),
                   },

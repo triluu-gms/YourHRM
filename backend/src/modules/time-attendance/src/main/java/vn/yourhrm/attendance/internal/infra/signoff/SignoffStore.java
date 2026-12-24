@@ -22,7 +22,15 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
 public class SignoffStore {
 
     public record Confirmation(UUID id, UUID periodId, UUID employmentId, UUID legalEntityId, UUID orgUnitId,
-            String status, String comment, List<UUID> correctionIds, Instant answeredAt) {
+            String status, String comment, List<UUID> correctionIds, Instant answeredAt, Instant disputeClosedAt,
+            String disputeCloseReason) {
+
+        /** Dev4 ta-p2-r3: the answer without the dispute closure (callers of the round-2 shape). */
+        public Confirmation(UUID id, UUID periodId, UUID employmentId, UUID legalEntityId, UUID orgUnitId,
+                String status, String comment, List<UUID> correctionIds, Instant answeredAt) {
+            this(id, periodId, employmentId, legalEntityId, orgUnitId, status, comment, correctionIds, answeredAt,
+                    null, null);
+        }
     }
 
     public record Signoff(UUID id, UUID periodId, UUID legalEntityId, UUID orgUnitId, String status, String comment,
@@ -53,7 +61,7 @@ public class SignoffStore {
     public Optional<Confirmation> confirmation(UUID periodId, UUID employmentId) {
         return db.jdbc().sql("""
                         select id, period_id, employment_id, legal_entity_id, org_unit_id, status, comment,
-                               correction_ids, answered_at
+                               correction_ids, answered_at, dispute_closed_at, dispute_close_reason
                           from att.timesheet_confirmation where tenant_id = :t and period_id = :p
                            and employment_id = :e""")
                 .param("t", tenant()).param("p", periodId).param("e", employmentId).query(SignoffStore::confirmation)
@@ -64,7 +72,7 @@ public class SignoffStore {
         SqlFragment f = scope.toSql(new Columns("legal_entity_id", "org_unit_id", null, "employment_id"), "sc");
         return db.jdbc().sql("""
                         select id, period_id, employment_id, legal_entity_id, org_unit_id, status, comment,
-                               correction_ids, answered_at
+                               correction_ids, answered_at, dispute_closed_at, dispute_close_reason
                           from att.timesheet_confirmation where tenant_id = :t and period_id = :p and """ + " "
                         + f.sql() + " order by answered_at")
                 .param("t", tenant()).param("p", periodId).params(f.params()).query(SignoffStore::confirmation)
@@ -81,6 +89,7 @@ public class SignoffStore {
                            set status = excluded.status, comment = excluded.comment,
                                correction_ids = excluded.correction_ids, org_unit_id = excluded.org_unit_id,
                                answered_at = now(), answered_by = excluded.answered_by, updated_at = now(),
+                               dispute_closed_at = null, dispute_closed_by = null, dispute_close_reason = null,
                                version = att.timesheet_confirmation.version + 1""")
                 .param("t", tenant()).param("id", Ids.newId()).param("p", periodId).param("e", employmentId)
                 .param("le", legalEntityId).param("ou", orgUnitId).param("s", status).param("c", comment)
@@ -93,7 +102,8 @@ public class SignoffStore {
         return new Confirmation(rs.getObject("id", UUID.class), rs.getObject("period_id", UUID.class),
                 rs.getObject("employment_id", UUID.class), rs.getObject("legal_entity_id", UUID.class),
                 rs.getObject("org_unit_id", UUID.class), rs.getString("status"), rs.getString("comment"), ids,
-                instant(rs.getTimestamp("answered_at")));
+                instant(rs.getTimestamp("answered_at")), instant(rs.getTimestamp("dispute_closed_at")),
+                rs.getString("dispute_close_reason"));
     }
 
     // ------------------------------------------------------------------------------------------------ sign-off
@@ -346,15 +356,18 @@ public class SignoffStore {
 
     /**
      * Disputes (BR-ATT-077) of the org unit in the period still being handled: DISPUTED answers with at least one of
-     * their correction requests still PENDING.
+     * their correction requests still PENDING, or (Dev4 ta-p2-r3) with no correction request at all (a comment) that
+     * HR has not closed yet.
      */
     public long openDisputes(UUID periodId, UUID orgUnitId) {
         return db.jdbc().sql("""
                         select count(*) from att.timesheet_confirmation tc
                          where tc.tenant_id = :t and tc.period_id = :p and tc.org_unit_id = :ou
                            and tc.status = 'DISPUTED'
-                           and exists (select 1 from att.timesheet_correction c where c.tenant_id = tc.tenant_id
-                                          and c.id = any(tc.correction_ids) and c.status = 'PENDING')""")
+                           and (exists (select 1 from att.timesheet_correction c where c.tenant_id = tc.tenant_id
+                                           and c.id = any(tc.correction_ids) and c.status = 'PENDING')
+                                -- Dev4 ta-p2-r3 (D-ta-r2-dev4-02): a comment-only dispute until HR closes it
+                                or (cardinality(tc.correction_ids) = 0 and tc.dispute_closed_at is null))""")
                 .param("t", tenant()).param("p", periodId).param("ou", orgUnitId).query(Long.class).single();
     }
 
@@ -390,6 +403,128 @@ public class SignoffStore {
                 .param("to", to).query(UUID.class).list();
     }
     // end Dev4 ta-p2-r2
+
+    // Dev4 ta-p2-r3 (D-ta-r2-dev4-02 / 03 / 04 / 05) -------------------------------------------------------------
+
+    /** A confirmation by id, locked (HR closing a dispute). */
+    public Optional<Confirmation> confirmationForUpdate(UUID id) {
+        return db.jdbc().sql("""
+                        select id, period_id, employment_id, legal_entity_id, org_unit_id, status, comment,
+                               correction_ids, answered_at, dispute_closed_at, dispute_close_reason
+                          from att.timesheet_confirmation where tenant_id = :t and id = :id for update""")
+                .param("t", tenant()).param("id", id).query(SignoffStore::confirmation).optional();
+    }
+
+    /** D-ta-r2-dev4-02: HR closes a comment-only dispute; false when it is no longer an open one. */
+    public boolean closeDispute(UUID id, String reason) {
+        return db.jdbc().sql("""
+                        update att.timesheet_confirmation set dispute_closed_at = now(), dispute_closed_by = :by,
+                               dispute_close_reason = :r, updated_at = now(), version = version + 1
+                         where tenant_id = :t and id = :id and status = 'DISPUTED'
+                           and cardinality(correction_ids) = 0 and dispute_closed_at is null""")
+                .param("t", tenant()).param("id", id).param("r", reason).param("by", actor()).update() > 0;
+    }
+
+    /**
+     * D-ta-r2-dev4-03: a DISPUTED answer (with its summary) of the employment in an OPEN / IN_REVIEW period
+     * overlapping the range whose dispute filed correction requests and none of them is PENDING any more.
+     */
+    public List<ConfirmedAnswer> settledDisputes(UUID employmentId, LocalDate from, LocalDate to) {
+        return db.jdbc().sql("""
+                        select c.id, c.period_id, c.legal_entity_id, p.period_start, p.period_end
+                          from att.timesheet_confirmation c
+                          join att.attendance_period p on p.tenant_id = c.tenant_id and p.id = c.period_id
+                         where c.tenant_id = :t and c.employment_id = :e and c.status = 'DISPUTED'
+                           and c.summary is not null and cardinality(c.correction_ids) > 0
+                           and p.status in ('OPEN', 'IN_REVIEW')
+                           and p.period_start <= :to and p.period_end >= :f
+                           and not exists (select 1 from att.timesheet_correction x where x.tenant_id = c.tenant_id
+                                              and x.id = any(c.correction_ids) and x.status = 'PENDING')""")
+                .param("t", tenant()).param("e", employmentId).param("f", from).param("to", to)
+                .query((rs, n) -> new ConfirmedAnswer(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                        rs.getObject(3, UUID.class), rs.getObject(4, LocalDate.class),
+                        rs.getObject(5, LocalDate.class)))
+                .list();
+    }
+
+    /** D-ta-r2-dev4-03: the employment and work date of a correction request (null when unknown). */
+    public Optional<java.util.Map.Entry<UUID, LocalDate>> correctionDay(UUID correctionId) {
+        return db.jdbc().sql("""
+                        select employment_id, work_date from att.timesheet_correction
+                         where tenant_id = :t and id = :id""")
+                .param("t", tenant()).param("id", correctionId)
+                .query((rs, n) -> java.util.Map.entry(rs.getObject(1, UUID.class), rs.getObject(2, LocalDate.class)))
+                .optional();
+    }
+
+    /** D-ta-r2-dev4-03: DISPUTED -> RECONFIRM_REQUIRED; false when the answer is no longer DISPUTED. */
+    public boolean requireReconfirmationOfDispute(UUID confirmationId) {
+        return db.jdbc().sql("""
+                        update att.timesheet_confirmation set status = 'RECONFIRM_REQUIRED',
+                               reconfirm_required_at = now(), updated_at = now(), version = version + 1
+                         where tenant_id = :t and id = :id and status = 'DISPUTED'""")
+                .param("t", tenant()).param("id", confirmationId).update() > 0;
+    }
+
+    /** D-ta-r2-dev4-04: timesheets of the period waiting for a new confirmation (one employment or all). */
+    public long reconfirmPending(UUID periodId, UUID employmentId) {
+        return db.jdbc().sql("""
+                        select count(*) from att.timesheet_confirmation
+                         where tenant_id = :t and period_id = :p and status = 'RECONFIRM_REQUIRED'
+                           and (cast(:e as uuid) is null or employment_id = :e)""")
+                .param("t", tenant()).param("p", periodId).param("e", employmentId).query(Long.class).single();
+    }
+
+    /** D-ta-r2-dev4-05: an answer or a sign-off of an OPEN / IN_REVIEW period still without its baseline. */
+    public record MissingBaseline(UUID id, UUID periodId, UUID legalEntityId, UUID subjectId, LocalDate periodStart,
+            LocalDate periodEnd) {
+    }
+
+    /** Answers (any status) of OPEN / IN_REVIEW periods with no summary; {@code subjectId} = the employment. */
+    public List<MissingBaseline> confirmationsWithoutSummary() {
+        return db.jdbc().sql("""
+                        select c.id, c.period_id, c.legal_entity_id, c.employment_id, p.period_start, p.period_end
+                          from att.timesheet_confirmation c
+                          join att.attendance_period p on p.tenant_id = c.tenant_id and p.id = c.period_id
+                         where c.tenant_id = :t and c.summary is null and p.status in ('OPEN', 'IN_REVIEW')
+                         order by c.id""")
+                .param("t", tenant()).query(SignoffStore::missingBaseline).list();
+    }
+
+    /** SIGNED sign-offs of OPEN / IN_REVIEW periods with no fingerprint; {@code subjectId} = the org unit. */
+    public List<MissingBaseline> signoffsWithoutHash() {
+        return db.jdbc().sql("""
+                        select s.id, s.period_id, s.legal_entity_id, s.org_unit_id, p.period_start, p.period_end
+                          from att.timesheet_signoff s
+                          join att.attendance_period p on p.tenant_id = s.tenant_id and p.id = s.period_id
+                         where s.tenant_id = :t and s.status = 'SIGNED' and s.summary_hash is null
+                           and p.status in ('OPEN', 'IN_REVIEW')
+                         order by s.id""")
+                .param("t", tenant()).query(SignoffStore::missingBaseline).list();
+    }
+
+    /** Stores the baseline summary of an answer that has none (never overwrites one). */
+    public boolean backfillConfirmationSummary(UUID confirmationId, String summary) {
+        return db.jdbc().sql("""
+                        update att.timesheet_confirmation set summary = cast(:s as jsonb)
+                         where tenant_id = :t and id = :id and summary is null""")
+                .param("t", tenant()).param("id", confirmationId).param("s", summary).update() > 0;
+    }
+
+    /** Stores the baseline fingerprint of a SIGNED sign-off that has none (never overwrites one). */
+    public boolean backfillSignoffHash(UUID signoffId, String hash) {
+        return db.jdbc().sql("""
+                        update att.timesheet_signoff set summary_hash = :h
+                         where tenant_id = :t and id = :id and status = 'SIGNED' and summary_hash is null""")
+                .param("t", tenant()).param("id", signoffId).param("h", hash).update() > 0;
+    }
+
+    private static MissingBaseline missingBaseline(ResultSet rs, int n) throws SQLException {
+        return new MissingBaseline(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                rs.getObject(3, UUID.class), rs.getObject(4, UUID.class), rs.getObject(5, LocalDate.class),
+                rs.getObject(6, LocalDate.class));
+    }
+    // end Dev4 ta-p2-r3
 
     private static Signoff signoff(ResultSet rs, int n) throws SQLException {
         return new Signoff(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class),

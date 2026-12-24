@@ -41,7 +41,8 @@
       "PENDING_TRIP": "Business trips / WFH pending",
       "SIGNOFF_MISSING": "Units without manager sign-off",
       "TOIL_UNSETTLED": "Leavers with time off in lieu not settled",
-      "WFH_MISSING_CHECKIN": "WFH days without a web / mobile check-in"
+      "WFH_MISSING_CHECKIN": "WFH days without a web / mobile check-in",
+      "RECONFIRM_PENDING": "Timesheets to be confirmed again by the employee (warning, does not block the close)"
     }
   },
   "actions": {

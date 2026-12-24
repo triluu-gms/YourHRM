@@ -50,8 +50,9 @@ public final class ShiftKindRules {
     /**
      * Expected arrival / departure on the work date's timeline ({@code s}, {@code e} = shift start / end): the shift's
      * own ends, the core hours of a FLEX shift, or null when a FLEX shift has no core hours (no late / early).
+     * Public since Dev4 ta-p2-r3 (D-ta-r2-dev4-08) so that the MSS dashboard uses the same rule.
      */
-    static long[] anchors(Shift shift, long s, long e) {
+    public static long[] anchors(Shift shift, long s, long e) {
         if (!shift.flex()) {
             return new long[] {s, e};
         }

@@ -191,6 +191,44 @@ public class CorrectionService {
     /** Applies the final workflow outcome (listener); idempotent. */
     @AttTransactional
     public Map<String, Object> applyOutcome(UUID correctionId, String outcome, UUID decidedBy) {
+        Map<String, Object> out = applyOutcomeOnce(correctionId, outcome, decidedBy);
+        notifyDecided(correctionId); // Dev4 ta-p2-r3 (D-ta-r2-dev4-03)
+        return out;
+    }
+
+    // Dev4 ta-p2-r3 (D-ta-r2-dev4-03): a dispute whose correction requests are all decided follows the outcome;
+    // setters keep the constructor unchanged for the merge
+    private org.springframework.beans.factory.ObjectProvider<CorrectionDecidedSink> decidedSinks;
+    private org.springframework.transaction.support.TransactionTemplate decidedSavepoint;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setDecidedSinks(org.springframework.beans.factory.ObjectProvider<CorrectionDecidedSink> sinks,
+            @org.springframework.beans.factory.annotation.Qualifier(
+                    vn.yourhrm.attendance.internal.infra.AttDb.TX)
+            org.springframework.transaction.PlatformTransactionManager attTm) {
+        this.decidedSinks = sinks;
+        this.decidedSavepoint = new org.springframework.transaction.support.TransactionTemplate(attTm);
+        this.decidedSavepoint.setPropagationBehavior(
+                org.springframework.transaction.TransactionDefinition.PROPAGATION_NESTED);
+    }
+
+    private void notifyDecided(UUID correctionId) {
+        if (decidedSinks == null) {
+            return;
+        }
+        decidedSinks.orderedStream().forEach(sink -> {
+            try {
+                decidedSavepoint.executeWithoutResult(st -> sink.correctionDecided(correctionId));
+            } catch (RuntimeException ex) {
+                org.slf4j.LoggerFactory.getLogger(CorrectionService.class).warn(
+                        "Correction outcome hook {} failed for {}: {}", sink.getClass().getSimpleName(),
+                        correctionId, ex.toString());
+            }
+        });
+    }
+    // end Dev4 ta-p2-r3
+
+    private Map<String, Object> applyOutcomeOnce(UUID correctionId, String outcome, UUID decidedBy) {
         CorrectionRow c = store.correction(correctionId)
                 .orElseThrow(() -> ApiException.notFound("Timesheet correction", correctionId));
         if (!"PENDING".equals(c.status())) {

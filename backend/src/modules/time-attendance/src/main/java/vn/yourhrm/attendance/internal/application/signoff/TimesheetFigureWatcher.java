@@ -32,9 +32,15 @@ import vn.yourhrm.core.api.AuditLog.BusinessAction;
  * </ul>
  * A recalculation that leaves the totals as they were (a new rule version, the same figures) changes nothing.
  * Answers and sign-offs given before this change have no stored totals and are left alone.
+ * <p>Dev4 ta-p2-r3 (D-ta-r2-dev4-03): a DISPUTED answer whose dispute filed correction requests becomes
+ * RECONFIRM_REQUIRED (the employee is told) once none of those requests is PENDING any more and the employee's totals
+ * differ from those disputed on: checked after each recalculation and after each correction outcome (a rejection
+ * recomputes nothing but may be the last request decided). A comment-only dispute is closed by HR instead
+ * (D-ta-r2-dev4-02) and is not turned into a new confirmation.
  */
 @Service
-public class TimesheetFigureWatcher implements TimesheetRecomputedSink {
+public class TimesheetFigureWatcher implements TimesheetRecomputedSink,
+        vn.yourhrm.attendance.internal.application.timesheet.CorrectionDecidedSink {
 
     static final String AUTO_REVOKE_REASON = "Bảng công được tính lại làm thay đổi số liệu sau khi ký / "
             + "Timesheet figures changed by a recalculation after the sign-off";
@@ -64,6 +70,7 @@ public class TimesheetFigureWatcher implements TimesheetRecomputedSink {
                 notices.reconfirmRequired(a.id(), employmentId, a.periodStart(), a.periodEnd());
             }
         }
+        settleDisputes(employmentId, from, to); // Dev4 ta-p2-r3 (D-ta-r2-dev4-03)
         for (SignedUnit s : store.signedUnitsOf(employmentId, from, to)) {
             String now = unitHash(store, s.periodId(), s.legalEntityId(), s.orgUnitId(), s.periodStart(),
                     s.periodEnd());
@@ -79,6 +86,29 @@ public class TimesheetFigureWatcher implements TimesheetRecomputedSink {
             }
         }
     }
+
+    // Dev4 ta-p2-r3 (D-ta-r2-dev4-03) --------------------------------------------------------------------------
+
+    @Override
+    @AttTransactional
+    public void correctionDecided(UUID correctionId) {
+        store.correctionDay(correctionId).ifPresent(d -> settleDisputes(d.getKey(), d.getValue(), d.getValue()));
+    }
+
+    private void settleDisputes(UUID employmentId, LocalDate from, LocalDate to) {
+        for (ConfirmedAnswer a : store.settledDisputes(employmentId, from, to)) {
+            String now = store.summaries(a.periodId(), a.legalEntityId(), a.periodStart(), a.periodEnd(),
+                    employmentId, null).getOrDefault(employmentId, null);
+            if (now != null && store.summaryEquals(a.id(), now)) {
+                continue;
+            }
+            if (store.requireReconfirmationOfDispute(a.id())) {
+                log.info("Timesheet dispute {} settled with changed figures: a new confirmation is needed", a.id());
+                notices.disputeSettled(a.id(), employmentId, a.periodStart(), a.periodEnd());
+            }
+        }
+    }
+    // end Dev4 ta-p2-r3
 
     /** md5 of the unit's per-employee totals in the period (order: employment id). */
     static String unitHash(SignoffStore store, UUID periodId, UUID legalEntityId, UUID orgUnitId, LocalDate from,

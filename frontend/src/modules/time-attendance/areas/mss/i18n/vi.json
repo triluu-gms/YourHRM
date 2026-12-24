@@ -7,7 +7,9 @@
     "pending": "Yêu cầu chờ duyệt",
     "otWarnings": "{count, plural, other {# nhân viên}} sắp chạm giới hạn làm thêm",
     "otExceeded": "{count, plural, other {# nhân viên}} vượt giới hạn làm thêm",
-    "empty": "Không có nhân viên nào trong phạm vi của bạn vào ngày này."
+    "empty": "Không có nhân viên nào trong phạm vi của bạn vào ngày này.",
+    "lateReturn": "Về muộn sau giờ nghỉ giữa ca ({at}, ca từ {from})",
+    "notBack": "Chưa quay lại sau giờ nghỉ giữa ca (ca từ {from})"
   },
   "status": {
     "PRESENT": "Có mặt",
@@ -98,7 +100,8 @@
       "NONE": "Chưa trả lời",
       "RECONFIRM_REQUIRED": "Cần xác nhận lại"
     },
-    "reconfirmAlert": "Bảng công của một kỳ bạn đã xác nhận vừa được tính lại và số công/số giờ đã thay đổi. Vui lòng xem và xác nhận lại."
+    "reconfirmAlert": "Bảng công của một kỳ bạn đã xác nhận vừa được tính lại và số công/số giờ đã thay đổi. Vui lòng xem và xác nhận lại.",
+    "disputeClosed": "HR đã đóng khiếu nại: {reason}"
   },
   "signoff": {
     "title": "Ký duyệt bảng công",
@@ -152,6 +155,9 @@
     "not-signed": "Ký duyệt không còn hiệu lực.",
     "min-staffing-overlap": "Định biên sau đó của đơn vị trùng khoảng ngày.",
     "org-unit-not-in-scope": "Đơn vị nằm ngoài phạm vi dữ liệu của bạn.",
-    "open-disputes": "Đơn vị còn khiếu nại bảng công đang xử lý; cần duyệt hoặc từ chối các yêu cầu điều chỉnh trước khi ký."
+    "open-disputes": "Đơn vị còn khiếu nại bảng công đang xử lý: cần duyệt hoặc từ chối các yêu cầu điều chỉnh, hoặc HR đóng khiếu nại chỉ có bình luận, trước khi ký.",
+    "dispute-has-corrections": "Khiếu nại có yêu cầu điều chỉnh: xử lý bằng cách duyệt hoặc từ chối các yêu cầu đó.",
+    "dispute-already-closed": "Khiếu nại đã được đóng.",
+    "not-disputed": "Bảng công này không ở trạng thái khiếu nại."
   }
 }

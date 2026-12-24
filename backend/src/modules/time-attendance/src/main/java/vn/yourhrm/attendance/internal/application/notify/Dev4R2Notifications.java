@@ -40,6 +40,12 @@ public class Dev4R2Notifications {
     /** To the manager who signed: a recalculation changed the unit's figures; the sign-off was revoked. */
     public static final String SIGNOFF_REVOKED = "att.TimesheetSignoffAutoRevoked";
     // end Dev4 ta-p2-r2
+    // Dev4 ta-p2-r3 ----------------------------------------------------------------------------------------------
+    /** To the employee: their dispute's correction requests were decided and the timesheet changed (confirm again). */
+    public static final String DISPUTE_SETTLED_RECONFIRM = "att.TimesheetDisputeSettledReconfirm";
+    /** To the employee: HR closed their comment-only dispute (the reason is behind the deep link). */
+    public static final String DISPUTE_CLOSED = "att.TimesheetDisputeClosed";
+    // end Dev4 ta-p2-r3
 
     private static final Logger log = LoggerFactory.getLogger(Dev4R2Notifications.class);
     private static final DateTimeFormatter VN_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -116,6 +122,27 @@ public class Dev4R2Notifications {
                 "att.timesheet_signoff", signoffId, "/attendance/periods/" + periodId + "/signoffs",
                 "att-signoff-revoked:" + signoffId + ":" + java.time.Instant.now().toEpochMilli(), null));
     }
+
+    // Dev4 ta-p2-r3 ----------------------------------------------------------------------------------------------
+
+    /** D-ta-r2-dev4-03: the disputed timesheet changed once the dispute's requests were decided. */
+    public void disputeSettled(UUID confirmationId, UUID employmentId, LocalDate start, LocalDate end) {
+        afterCommit(new SendRequest(DISPUTE_SETTLED_RECONFIRM, "att",
+                new Recipients(null, List.of(Audience.employee(employmentId))),
+                Map.of("periodStart", VN_DATE.format(start), "periodEnd", VN_DATE.format(end)),
+                "att.timesheet_confirmation", confirmationId, "/attendance/me/timesheet-confirmation",
+                "att-dispute-settled:" + confirmationId + ":" + java.time.Instant.now().toEpochMilli(), null));
+    }
+
+    /** D-ta-r2-dev4-02: HR closed the comment-only dispute. */
+    public void disputeClosed(UUID confirmationId, UUID employmentId, LocalDate start, LocalDate end) {
+        afterCommit(new SendRequest(DISPUTE_CLOSED, "att",
+                new Recipients(null, List.of(Audience.employee(employmentId))),
+                Map.of("periodStart", VN_DATE.format(start), "periodEnd", VN_DATE.format(end)),
+                "att.timesheet_confirmation", confirmationId, "/attendance/me/timesheet-confirmation",
+                "att-dispute-closed:" + confirmationId + ":" + java.time.Instant.now().toEpochMilli(), null));
+    }
+    // end Dev4 ta-p2-r3
 
     private void afterCommit(SendRequest r) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {

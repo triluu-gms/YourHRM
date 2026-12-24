@@ -29,9 +29,13 @@ class SignoffController {
     private final TimesheetConfirmationService confirmations;
     private final TimesheetSignoffService signoffs;
 
-    SignoffController(TimesheetConfirmationService confirmations, TimesheetSignoffService signoffs) {
+    private final vn.yourhrm.attendance.internal.application.signoff.SignoffBaselineBackfill backfill; // Dev4 r3
+
+    SignoffController(TimesheetConfirmationService confirmations, TimesheetSignoffService signoffs,
+            vn.yourhrm.attendance.internal.application.signoff.SignoffBaselineBackfill backfill) {
         this.confirmations = confirmations;
         this.signoffs = signoffs;
+        this.backfill = backfill;
     }
 
     record SignBody(UUID orgUnitId, String comment) {
@@ -75,4 +79,21 @@ class SignoffController {
     public Signoff revoke(@PathVariable UUID id, @RequestBody ReasonBody body) {
         return signoffs.revoke(id, body.reason());
     }
+
+    // Dev4 ta-p2-r3 ------------------------------------------------------------------------------------------------
+
+    /** D-ta-r2-dev4-02: HR closes a comment-only dispute with a reason (it no longer blocks the sign-off). */
+    @PostMapping("/timesheet-confirmations/{id}/close-dispute")
+    @RequiresPermission(AttendancePermissions.TIMESHEET_DISPUTE_CLOSE)
+    public Confirmation closeDispute(@PathVariable UUID id, @RequestBody ReasonBody body) {
+        return confirmations.closeDispute(id, body.reason());
+    }
+
+    /** D-ta-r2-dev4-05: stores the current figures as the baseline of older answers / sign-offs (run at deploy). */
+    @PostMapping("/timesheet-signoffs/baseline-backfill")
+    @RequiresPermission(AttendancePermissions.JOB_RUN)
+    public vn.yourhrm.attendance.internal.application.signoff.SignoffBaselineBackfill.Result backfillBaseline() {
+        return backfill.runByHand();
+    }
+    // end Dev4 ta-p2-r3
 }
