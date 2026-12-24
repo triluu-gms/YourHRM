@@ -144,7 +144,13 @@ public class RunApprovalService {
         });
         goLiveGate(run);
         List<AttVersion> versions = tx.execute(s -> store.attVersions(runId, true));
-        List<RunHolds.Granted> granted = holds.acquire(runId, versions == null ? List.of() : versions);
+        // PAY-P2-33: re-paying a reversed month takes no new hold on the LOCKED versions the reversed run consumed
+        // (the mirror inherits the hold of the reversed run that locked it)
+        Map<UUID, UUID> locked = tx.execute(s -> store.versionsLockedByReversedRun(runId, run.payPeriodId()));
+        Map<UUID, UUID> inherited = locked == null ? Map.of() : locked;
+        List<AttVersion> toHold = versions == null ? List.of()
+                : versions.stream().filter(v -> !inherited.containsKey(v.id())).toList();
+        List<RunHolds.Granted> granted = holds.acquire(runId, toHold);
         RunRow submitted;
         try {
             submitted = tx.execute(s -> {
@@ -155,6 +161,7 @@ public class RunApprovalService {
                 for (RunHolds.Granted g : granted) {
                     store.holdAcquired(g.version().id(), g.holdId());
                 }
+                inherited.forEach(store::holdAcquired);
                 store.submitted(runId);
                 RunRow after = store.run(runId, false).orElseThrow();
                 support.published(after, RunLifecycle.SUBMITTED, RunLifecycle.CALCULATED, null);

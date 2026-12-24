@@ -50,7 +50,11 @@
       "PAYSLIPS_NOT_PUBLISHED": "Phiếu lương chưa phát hành",
       "UNRESOLVED_EXCEPTIONS": "Nhân viên còn ngoại lệ chưa xử lý",
       "VARIANCE_ABOVE_THRESHOLD": "Chênh lệch thực lĩnh vượt ngưỡng",
-      "BANK_ACCOUNT_MISSING": "Nhân viên chưa có tài khoản ngân hàng"
+      "BANK_ACCOUNT_MISSING": "Nhân viên chưa có tài khoản ngân hàng",
+      "FX_DEFAULT_POLICY": "Nhân viên dùng tỷ giá mặc định",
+      "PIT_RETRO_ORIGIN_PARAMS_MISSING": "Truy lĩnh thiếu tham số tháng gốc",
+      "BANK_ACCOUNTS_ABOVE_LIMIT": "Nhân viên có quá 2 tài khoản nhận lương",
+      "RETRO_PAID_ON_REVERSED_ORIGIN": "Truy lĩnh đã trả của tháng bị đảo ngược"
     },
     "levelName": { "OFF": "Tắt", "WARN": "Cảnh báo", "BLOCK": "Chặn" }
   },

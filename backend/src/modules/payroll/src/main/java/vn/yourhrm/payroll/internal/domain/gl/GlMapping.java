@@ -35,7 +35,7 @@ public record GlMapping(UUID id, UUID legalEntityId, UUID componentId, String co
 
     public GlMapping {
         costCategory = costCategory == null ? "ANY" : costCategory.strip().toUpperCase(Locale.ROOT);
-        chartOfAccounts = chartOfAccounts == null ? "TT200" : chartOfAccounts.strip().toUpperCase(Locale.ROOT);
+        chartOfAccounts = chartOfAccounts == null ? "TT99" : chartOfAccounts.strip().toUpperCase(Locale.ROOT);
         segmentRules = segmentRules == null ? Map.of() : Map.copyOf(segmentRules);
         debitAccount = debitAccount == null ? null : debitAccount.strip();
         creditAccount = creditAccount == null ? null : creditAccount.strip();

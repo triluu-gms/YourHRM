@@ -74,7 +74,9 @@ public class CloseBlockPolicy {
                     && !store.pitDeclared(run.legalEntityId(), run.taxMonth()) ? 1 : 0;
             case CloseBlocks.PAYSLIPS_NOT_PUBLISHED -> store.unpublishedPayslips(run.id());
             case CloseBlocks.UNRESOLVED_EXCEPTIONS -> store.flaggedEmployees(run.id());
-            case CloseBlocks.VARIANCE_ABOVE_THRESHOLD -> store.employeesWithFinding(run.id(), code);
+            case CloseBlocks.VARIANCE_ABOVE_THRESHOLD, CloseBlocks.FX_DEFAULT_POLICY,
+                    CloseBlocks.PIT_RETRO_ORIGIN_PARAMS_MISSING, CloseBlocks.BANK_ACCOUNTS_ABOVE_LIMIT,
+                    CloseBlocks.RETRO_PAID_ON_REVERSED_ORIGIN -> store.employeesWithFinding(run.id(), code);
             case CloseBlocks.BANK_ACCOUNT_MISSING -> store.employeesWithFinding(run.id(), "BANK_MISSING");
             default -> 0;
         };

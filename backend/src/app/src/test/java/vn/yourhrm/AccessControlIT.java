@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -161,6 +162,11 @@ class AccessControlIT extends IntegrationTest {
     void lineManagerScopeIsDerivedFromOrgUnitManagementAndCannotBeGranted() throws Exception {
         UUID tenant = provisionedTenant("ac-lm");
         TestUser owner = owner(tenant);
+        // Core P2 (BR-CORE-013): a provisioned tenant edits its org tree through reorg packages
+        // (core.org_change_mode = PACKAGE_EXCEPT_RENAME); this test builds the tree directly
+        mvc.perform(put("/api/v1/core/settings/core.org_change_mode").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"level\":\"TENANT\",\"value\":\"DIRECT\"}"))
+                .andExpect(status().isOk());
         UUID le = FIX.legalEntity(tenant, "LE");
         TestUser manager = FIX.user(tenant, "manager@test.local");
         TestUser successor = FIX.user(tenant, "successor@test.local");

@@ -12,8 +12,9 @@ import vn.yourhrm.payroll.internal.domain.run.RunTypes;
  * approved by a second person in Core's workflow ({@code pay.RUN_REVERSAL}; the requester never decides). Applying it
  * creates the reversal run, a CORRECTION run of subtype {@link #SUBTYPE} with {@code reverses_run_id} = the original,
  * whose employees and result lines are the original's with the sign changed, and approves it; the original goes to
- * REVERSED. Postings: year-to-date balances get the opposite rows of the reversal run; the original's PIT withholding
- * no longer counts in the month-cumulative PIT, the ledger and the returns (a REVERSED run is not frozen-and-counted,
+ * REVERSED. Postings (PAY-P2-10): the reversal run is taxed in its own month ({@link #taxMonth}); year-to-date
+ * balances get its opposite rows and its PIT withholding rows are the original's with the sign changed, while the
+ * original keeps counting in the month-cumulative PIT, the ledger and the filed returns (REVERSED is in
  * {@code PitStore.FROZEN}); the SI contribution history goes back to what it was before the original; loan / advance
  * recoveries, variable inputs and PIT finalisation adjustments of the original are given back; open retro cases that
  * originate from the original are cancelled, and retro deltas the original paid are pending again (PAY-P2-11: its
@@ -36,6 +37,16 @@ public final class Reversals {
     public static final List<String> REVERSIBLE = List.of(RunLifecycle.PAID, RunLifecycle.CLOSED);
 
     private Reversals() {
+    }
+
+    /**
+     * PAY-P2-10: the tax month of a reversal run, the month it is applied in ({@code today}) and never before the
+     * original's tax month.
+     */
+    public static java.time.LocalDate taxMonth(java.time.LocalDate originalTaxMonth, java.time.LocalDate today) {
+        java.time.LocalDate applied = today.withDayOfMonth(1);
+        return originalTaxMonth == null || applied.isAfter(originalTaxMonth) ? applied
+                : originalTaxMonth.withDayOfMonth(1);
     }
 
     /**

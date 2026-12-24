@@ -99,7 +99,7 @@ public class ReversalStore {
      * Inserts the reversal run of {@code originalRunId}: a DRAFT CORRECTION run (subtype REVERSAL) of the same pay group,
      * period, legal entity and tax month, carrying the original's reproducibility stamps, calculation DONE and FINAL.
      */
-    public UUID insertReversalRun(UUID originalRunId, String runNo) {
+    public UUID insertReversalRun(UUID originalRunId, String runNo, java.time.LocalDate taxMonth) {
         UUID id = Ids.newId();
         int n = db.jdbc().sql("""
                         insert into pay.payroll_run (tenant_id, id, run_no, pay_group_id, pay_period_id, legal_entity_id,
@@ -110,11 +110,11 @@ public class ReversalStore {
                                reverses_run_id, created_by, updated_by)
                         select tenant_id, :id, :no, pay_group_id, pay_period_id, legal_entity_id, period_month,
                                'CORRECTION', :sub, 'FINAL', 'DRAFT', 'DONE', 1, now(), now(), 1, 1, pit_month_mode,
-                               tax_month, payment_date, currency_code, config_snapshot_id, legal_pack_id,
+                               :tm, payment_date, currency_code, config_snapshot_id, legal_pack_id,
                                legal_pack_version, override_version, config_version, code_version, people_watermark,
                                input_cutoff_at, id, :u, :u
                           from pay.payroll_run where tenant_id = :t and id = :r""")
-                .param("id", id).param("no", runNo).param("sub", Reversals.SUBTYPE).param("u", user())
+                .param("id", id).param("no", runNo).param("sub", Reversals.SUBTYPE).param("tm", taxMonth).param("u", user())
                 .param("t", tenant()).param("r", originalRunId).update();
         if (n != 1) {
             throw new IllegalStateException("Run " + originalRunId + " not found");
@@ -162,6 +162,33 @@ public class ReversalStore {
                 .param("rev", reversalRunId).param("u", user()).param("t", tenant()).param("orig", originalRunId)
                 .update();
         return employees;
+    }
+
+    /**
+     * PAY-P2-10: the original's PIT withholding rows copied into the reversal run with every amount of the opposite sign,
+     * in the reversal's tax month (dependant count 0: a reversal claims no deduction of its own). Returns the rows.
+     */
+    public int copyNegatedPit(UUID originalRunId, UUID reversalRunId, java.time.LocalDate taxMonth) {
+        return db.jdbc().sql("""
+                        insert into pay.pit_withholding (tenant_id, run_id, run_employee_id, employment_id, person_id,
+                               legal_entity_id, tax_month, residency, method, is_family_deduction_applied,
+                               gross_taxable_amount, exempt_amount, si_deduction_amount, self_deduction_amount,
+                               dependant_count, dependant_deduction_amount, other_deduction_amount, assessable_amount,
+                               pit_month_total, pit_already_withheld, pit_amount, pit_borne_by_employer,
+                               legal_pack_version, created_by)
+                        select w.tenant_id, :rev, n.id, w.employment_id, w.person_id, w.legal_entity_id, :tm,
+                               w.residency, w.method, w.is_family_deduction_applied, -w.gross_taxable_amount,
+                               -w.exempt_amount, -w.si_deduction_amount, -w.self_deduction_amount, 0,
+                               -w.dependant_deduction_amount, -w.other_deduction_amount, -w.assessable_amount,
+                               -w.pit_month_total, 0, -w.pit_amount, -w.pit_borne_by_employer, w.legal_pack_version, :u
+                          from pay.pit_withholding w
+                          join pay.run_employee o on o.tenant_id = w.tenant_id and o.id = w.run_employee_id
+                                                 and o.run_id = :orig and o.status <> 'ERROR'
+                          join pay.run_employee n on n.tenant_id = w.tenant_id and n.run_id = :rev
+                                                 and n.employment_id = o.employment_id
+                         where w.tenant_id = :t and w.run_id = :orig""")
+                .param("rev", reversalRunId).param("tm", taxMonth).param("u", user()).param("t", tenant())
+                .param("orig", originalRunId).update();
     }
 
     /** The original is REVERSED (from PAID or CLOSED). */

@@ -20,7 +20,6 @@ import vn.yourhrm.payroll.internal.application.component.ComponentCatalogueServi
 import vn.yourhrm.payroll.internal.application.loan.LoanService;
 import vn.yourhrm.payroll.internal.application.loan.LoanService.LoanOutcomeApplied;
 import vn.yourhrm.payroll.internal.application.run.PayAccess;
-import vn.yourhrm.payroll.internal.domain.component.LockedFlags;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
 import vn.yourhrm.payroll.internal.infra.advance.AdvanceStore;
 import vn.yourhrm.payroll.internal.infra.advance.AdvanceStore.Advance;
@@ -44,8 +43,8 @@ import vn.yourhrm.shared.common.time.BusinessClock;
  * less the other live advances of the month; the cap is kept as evidence.
  * <p>The request becomes a SALARY_ADVANCE loan of one instalment due in the deduction month, approved through the
  * loan workflow {@code pay.LOAN_APPROVAL}. Once approved, an ADVANCE_RUN request gets a variable input of the
- * advance-pay component ({@code componentCode}, default the system component {@value #DEFAULT_COMPONENT}, seeded
- * with PIT / SI locked off, decision PAY-P2-27) targeted at the OFFCYCLE run (subtype ADVANCE) of the open period; an OUTSIDE_PAYROLL request is
+ * advance-pay component (always the system component {@value #DEFAULT_COMPONENT}, seeded with PIT / SI locked off,
+ * decisions PAY-P2-27 and PAY-P2-40) targeted at the OFFCYCLE run (subtype ADVANCE) of the open period; an OUTSIDE_PAYROLL request is
  * paid by finance. Either way the regular run of the deduction month recovers it as the loan instalment (the existing
  * BR-PAY-091..093 order ADVANCE / LOAN); the request reads RECOVERED once its loan is settled.
  */
@@ -111,14 +110,15 @@ public class AdvanceService implements SettingCatalogue {
 
     @Override
     public List<SettingDefinition> settings() {
-        return List.of(new SettingDefinition(RULES, "JSON", List.of(), Map.of("maxPercent", 50, "basis", "AGREED",
-                "componentCode", DEFAULT_COMPONENT), Set.of("TENANT", "LEGAL_ENTITY"), false, false,
+        // PAY-P2-40: no componentCode any more, an advance is always paid by the locked ADVANCE_PAY component
+        return List.of(new SettingDefinition(RULES, "JSON", List.of(), Map.of("maxPercent", 50, "basis", "AGREED"),
+                Set.of("TENANT", "LEGAL_ENTITY"), false, false,
                 "Quy tắc tạm ứng lương: maxPercent (% lương thỏa thuận của tháng khấu trừ), basis AGREED | EARNED_TO_DATE"
-                        + " (theo số ngày đã làm khi đề nghị trong tháng), componentCode (khoản thu nhập chi tạm ứng"
-                        + " trong kỳ OFFCYCLE/ADVANCE, không tính thuế TNCN, BHXH)",
+                        + " (theo số ngày đã làm khi đề nghị trong tháng). Tạm ứng luôn chi qua khoản hệ thống"
+                        + " ADVANCE_PAY (không tính thuế TNCN, BHXH)",
                 "Salary advance rules: maxPercent (% of the agreed salary of the deduction month), basis AGREED |"
-                        + " EARNED_TO_DATE (calendar days worked when asked within the month), componentCode (the"
-                        + " earning paying the advance in the OFFCYCLE/ADVANCE run, without PIT / SI)"));
+                        + " EARNED_TO_DATE (calendar days worked when asked within the month). An advance is always paid"
+                        + " by the system earning ADVANCE_PAY (without PIT / SI)"));
     }
 
     // ============================================================================================ C&B
@@ -329,17 +329,11 @@ public class AdvanceService implements SettingCatalogue {
     }
 
     /**
-     * The component paying the advance: the system {@value #DEFAULT_COMPONENT} (seeded on first use with its PIT / SI
-     * flags locked off, decision PAY-P2-27), or the tenant's own {@code componentCode} when the setting names another
-     * one.
+     * The component paying the advance: always the system {@value #DEFAULT_COMPONENT}, seeded on first use with its PIT /
+     * SI flags locked off (decision PAY-P2-27). A {@code componentCode} left in older settings is ignored (PAY-P2-40).
      */
     private UUID component(UUID legalEntityId) {
-        Object code = rules(legalEntityId).get("componentCode");
-        String c = code == null || code.toString().isBlank() ? DEFAULT_COMPONENT : code.toString();
-        if (LockedFlags.locked(c)) {
-            return catalogue.ensureLockedSystemComponent(c).orElse(null);
-        }
-        return periods.component(c).filter(x -> "ACTIVE".equals(x[2])).map(x -> (UUID) x[0]).orElse(null);
+        return catalogue.ensureLockedSystemComponent(DEFAULT_COMPONENT).orElse(null);
     }
 
     private Map<?, ?> rules(UUID legalEntityId) {

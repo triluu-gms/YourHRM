@@ -84,15 +84,18 @@ CALL sys.attach_touch_trigger('pay.people_event_intake');
 CALL audit.attach_row_audit('pay.people_event_intake');
 GRANT SELECT, INSERT, UPDATE ON pay.people_event_intake TO yhrm_app_pay;
 
--- variable inputs created from People events carry their source (traceability BR-PAY-086)
+-- variable inputs created from People events carry their source (traceability BR-PAY-086). Not CONCURRENTLY: the
+-- Flyway migration runs in a transaction; DBA review before production with real data (decision PAY-P2-16)
+-- squawk-ignore require-concurrent-index-creation
 CREATE INDEX variable_input_source_ix ON pay.variable_input (tenant_id, source_type, source_ref_id)
   WHERE source_ref_id IS NOT NULL;
 
--- deduction orders may now come from a training refund (BR-PPL-101 -> BR-PAY-086)
+-- deduction orders may now come from a training refund (BR-PPL-101 -> BR-PAY-086): the CHECK is widened (the new one
+-- accepts every old value), added NOT VALID and validated in V202701041301 in a transaction of its own
+-- squawk-ignore ban-drop-constraint
 ALTER TABLE pay.deduction_order DROP CONSTRAINT IF EXISTS deduction_order_source_ck;
 ALTER TABLE pay.deduction_order ADD CONSTRAINT deduction_order_source_ck CHECK (source_type IS NULL OR source_type IN
   ('people.DisciplinaryDecision','people.AdvanceDeductionRequested','people.TrainingRefundRequested','COURT','MANUAL'))
   NOT VALID;
-ALTER TABLE pay.deduction_order VALIDATE CONSTRAINT deduction_order_source_ck;
 COMMENT ON COLUMN pay.deduction_order.source_type IS
   'pii:P1 people.DisciplinaryDecision | people.AdvanceDeductionRequested | people.TrainingRefundRequested | COURT | MANUAL';

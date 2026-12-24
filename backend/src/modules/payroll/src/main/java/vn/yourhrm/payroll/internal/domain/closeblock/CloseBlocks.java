@@ -19,7 +19,8 @@ import java.util.UUID;
  * return of the tax month or its quarter past DRAFT while PIT was withheld).</li>
  * <li>Counts of employees: {@link #PAYSLIPS_NOT_PUBLISHED}, {@link #UNRESOLVED_EXCEPTIONS} (WARNING, EXCEPTION or
  * ERROR status), {@link #VARIANCE_ABOVE_THRESHOLD} and {@link #BANK_ACCOUNT_MISSING} (the run's own findings,
- * BR-PAY-074).</li>
+ * BR-PAY-074); the P2 findings {@link #FX_DEFAULT_POLICY}, {@link #PIT_RETRO_ORIGIN_PARAMS_MISSING},
+ * {@link #BANK_ACCOUNTS_ABOVE_LIMIT} and {@link #RETRO_PAID_ON_REVERSED_ORIGIN}.</li>
  * </ul>
  */
 public final class CloseBlocks {
@@ -32,16 +33,30 @@ public final class CloseBlocks {
     public static final String UNRESOLVED_EXCEPTIONS = "UNRESOLVED_EXCEPTIONS";
     public static final String VARIANCE_ABOVE_THRESHOLD = "VARIANCE_ABOVE_THRESHOLD";
     public static final String BANK_ACCOUNT_MISSING = "BANK_ACCOUNT_MISSING";
+    // Payroll P2 integration: run findings added by the P2 decisions, counted like VARIANCE_ABOVE_THRESHOLD
+    /** PAY-P2-02: employees paid in a foreign currency converted with the default exchange-rate policy. */
+    public static final String FX_DEFAULT_POLICY = "FX_DEFAULT_POLICY";
+    /** PAY-P2-19: employees whose retro PIT was taxed in the payment month for lack of origin-month parameters. */
+    public static final String PIT_RETRO_ORIGIN_PARAMS_MISSING = "PIT_RETRO_ORIGIN_PARAMS_MISSING";
+    /** PAY-P2-25: employees with more than 2 active salary accounts. */
+    public static final String BANK_ACCOUNTS_ABOVE_LIMIT = "BANK_ACCOUNTS_ABOVE_LIMIT";
+    /** PAY-P2-35: employees of a re-paid reversed month whose retro of that month was already paid. */
+    public static final String RETRO_PAID_ON_REVERSED_ORIGIN = "RETRO_PAID_ON_REVERSED_ORIGIN";
 
     /** Every rule, in the order they are reported; the BRD's three first (bank, GL, SI / PIT liabilities). */
     public static final List<String> CODES = List.of(BANK_FILE_MISSING, GL_NOT_EXPORTED, SI_DECLARATION_MISSING,
             PIT_DECLARATION_MISSING, PAYSLIPS_NOT_PUBLISHED, UNRESOLVED_EXCEPTIONS, VARIANCE_ABOVE_THRESHOLD,
-            BANK_ACCOUNT_MISSING);
+            BANK_ACCOUNT_MISSING, FX_DEFAULT_POLICY, PIT_RETRO_ORIGIN_PARAMS_MISSING, BANK_ACCOUNTS_ABOVE_LIMIT,
+            RETRO_PAID_ON_REVERSED_ORIGIN);
 
     /** The level the catalogue suggests when a tenant turns a rule on (the default stays OFF). */
-    public static final Map<String, String> SUGGESTED = Map.of(BANK_FILE_MISSING, "BLOCK", GL_NOT_EXPORTED, "BLOCK",
-            SI_DECLARATION_MISSING, "WARN", PIT_DECLARATION_MISSING, "WARN", PAYSLIPS_NOT_PUBLISHED, "WARN",
-            UNRESOLVED_EXCEPTIONS, "WARN", VARIANCE_ABOVE_THRESHOLD, "WARN", BANK_ACCOUNT_MISSING, "BLOCK");
+    public static final Map<String, String> SUGGESTED = Map.ofEntries(Map.entry(BANK_FILE_MISSING, "BLOCK"),
+            Map.entry(GL_NOT_EXPORTED, "BLOCK"), Map.entry(SI_DECLARATION_MISSING, "WARN"),
+            Map.entry(PIT_DECLARATION_MISSING, "WARN"), Map.entry(PAYSLIPS_NOT_PUBLISHED, "WARN"),
+            Map.entry(UNRESOLVED_EXCEPTIONS, "WARN"), Map.entry(VARIANCE_ABOVE_THRESHOLD, "WARN"),
+            Map.entry(BANK_ACCOUNT_MISSING, "BLOCK"), Map.entry(FX_DEFAULT_POLICY, "WARN"),
+            Map.entry(PIT_RETRO_ORIGIN_PARAMS_MISSING, "WARN"), Map.entry(BANK_ACCOUNTS_ABOVE_LIMIT, "BLOCK"),
+            Map.entry(RETRO_PAID_ON_REVERSED_ORIGIN, "WARN"));
 
     public static final String OFF = "OFF";
     public static final String WARN = "WARN";

@@ -1,6 +1,7 @@
 package vn.yourhrm.payroll.internal.application.reversal;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,6 +33,7 @@ import vn.yourhrm.payroll.internal.infra.reversal.ReversalStore.Request;
 import vn.yourhrm.payroll.internal.infra.run.RunStore;
 import vn.yourhrm.payroll.internal.infra.run.RunStore.RunRow;
 import vn.yourhrm.shared.common.error.ApiException;
+import vn.yourhrm.shared.common.time.BusinessClock;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 import vn.yourhrm.shared.workflow.api.WorkflowEvents.HistoryEntry;
 import vn.yourhrm.shared.workflow.api.WorkflowEvents.WorkflowCompleted;
@@ -71,10 +73,12 @@ public class ReversalService {
     private final PayOutbox outbox;
     private final ObjectProvider<WorkflowService> workflow;
     private final TransactionTemplate tx;
+    private final BusinessClock clock;
 
     ReversalService(ReversalStore store, RunStore runs, RunAccess access, RunScopePolicy scopes, SiLedgerService si,
             RecoveryLedger recoveries, RetroStore retro, PayOutbox outbox, ObjectProvider<WorkflowService> workflow,
-            @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager) {
+            @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager, BusinessClock clock) {
+        this.clock = clock;
         this.store = store;
         this.runs = runs;
         this.access = access;
@@ -200,19 +204,21 @@ public class ReversalService {
             store.decided(request.id(), Reversals.FAILED, approver, null, "The run is " + original.status());
             return null;
         }
-        UUID id = store.insertReversalRun(original.id(), Reversals.runNo(original.runNo()));
+        // PAY-P2-10: the reversal is taxed in its own month (the month it is applied, never before the original's)
+        LocalDate taxMonth = Reversals.taxMonth(original.taxMonth(), clock.today());
+        UUID id = store.insertReversalRun(original.id(), Reversals.runNo(original.runNo()), taxMonth);
         store.copyNegated(original.id(), id);
+        store.copyNegatedPit(original.id(), id, taxMonth);
         runs.calculated(id);
         runs.submitted(id);
         runs.approved(id, approver);
         // PAY-P2-12: no money moves, so the reversal run is PAID at once (no bank file: files need APPROVED; no
         // payslip: PayslipService skips reversal runs); the original's payslips are labelled reversed
         runs.paid(id, OffsetDateTime.now());
-        // postings: opposite year-to-date rows; the original's PIT no longer counts once REVERSED (PitStore.FROZEN)
-        // PAY-INTEGRATE: PAY-P2-10 - with Dev3 at integration: REVERSED joins PitStore.FROZEN (the original keeps
-        // counting in the month-cumulative PIT and the filed 05/KK) and the reversal run writes a negative
-        // pit_withholding row in its own month; tests on the cumulative PIT and 05/KK.
-        runs.postYtd(id, original.taxMonth(), YTD_LINE_CODES);
+        // postings (PAY-P2-10): opposite year-to-date rows and negative PIT rows in the reversal's month; the original
+        // stays REVERSED in the month-cumulative PIT and the filed 05/KK (PitStore.FROZEN), the reversal's PAID rows
+        // offset it in the month of the reversal, so no supplementary return is needed for the original's month
+        runs.postYtd(id, taxMonth, YTD_LINE_CODES);
         si.reverseRun(original.id());
         recoveries.reverseRun(original.id());
         runs.restoreInputs(original.id());

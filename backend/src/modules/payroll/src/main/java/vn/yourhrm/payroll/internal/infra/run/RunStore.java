@@ -563,6 +563,57 @@ public class RunStore {
                 .param("res", attResultId).update();
     }
 
+    /**
+     * PAY-P2-33: the current mirror rows of a run whose attendance version was already held and consumed by a REVERSED
+     * run of the same pay period, with that hold. That version is LOCKED in T&amp;A and immutable, so re-paying the
+     * reversed month takes no new hold on it (T&amp;A would refuse one with {@code period-locked}): the mirror row
+     * inherits the hold that locked it, which keeps the close-hold invariant of the run (BR-PAY-082/084).
+     */
+    public Map<UUID, UUID> versionsLockedByReversedRun(UUID runId, UUID payPeriodId) {
+        Map<UUID, UUID> out = new java.util.LinkedHashMap<>();
+        db.jdbc().sql("""
+                        select v.id, (select o.att_hold_id from pay.run_attendance_version o
+                                        join pay.payroll_run p on p.tenant_id = o.tenant_id and p.id = o.payroll_run_id
+                                       where o.tenant_id = v.tenant_id and p.status = 'REVERSED'
+                                         and p.pay_period_id = :pp and o.superseded_at is null
+                                         and o.hold_status in ('ACTIVE', 'CONSUMED')
+                                         and o.att_period_id = v.att_period_id and o.att_result_id = v.att_result_id
+                                         and o.result_version = v.result_version and o.scope_key = v.scope_key
+                                       order by p.approved_at desc nulls last limit 1) as hold
+                          from pay.run_attendance_version v
+                         where v.tenant_id = :t and v.payroll_run_id = :r and v.superseded_at is null""")
+                .param("t", tenant()).param("r", runId).param("pp", payPeriodId)
+                .query((rs, n) -> {
+                    UUID hold = rs.getObject(2, UUID.class);
+                    if (hold != null) {
+                        out.put(rs.getObject(1, UUID.class), hold);
+                    }
+                    return null;
+                }).list();
+        return out;
+    }
+
+    /**
+     * PAY-P2-35: per employment, the retro deltas already PAID whose origin is a REVERSED run of the pay period. Re-paying
+     * the reversed month "as known now" may include them again.
+     */
+    public Map<UUID, BigDecimal> retroPaidOnReversedOrigin(UUID payPeriodId, java.util.Collection<UUID> employments) {
+        if (employments.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, BigDecimal> out = new java.util.HashMap<>();
+        db.jdbc().sql("""
+                        select i.employment_id, sum(i.delta_amount) as paid
+                          from pay.retro_item i
+                          join pay.payroll_run o on o.tenant_id = i.tenant_id and o.id = i.origin_run_id
+                         where i.tenant_id = :t and i.status = 'PAID' and o.status = 'REVERSED'
+                           and o.pay_period_id = :pp and i.employment_id in (:e)
+                         group by i.employment_id""")
+                .param("t", tenant()).param("pp", payPeriodId).param("e", employments)
+                .query((rs, n) -> out.put(rs.getObject(1, UUID.class), rs.getBigDecimal(2))).list();
+        return out;
+    }
+
     public int holdConsumed(UUID runId, UUID attResultId) {
         return db.jdbc().sql("""
                         update pay.run_attendance_version

@@ -93,15 +93,33 @@ class RunReversalIT extends RunWorldSupport {
         assertThat(ADMIN.queryForObject("""
                 select coalesce(sum(amount), 0) from pay.result_line where run_id in (?, ?)""", BigDecimal.class, run,
                 reversal)).isEqualByComparingTo(BigDecimal.ZERO);
-        // year-to-date balances net to zero, the original's PIT is out of the ledger, the SI month is gone
+        // year-to-date balances net to zero, the SI month is gone; PAY-P2-10: the original's PIT stays (REVERSED counts)
+        // and the reversal carries the same rows negated in its own month, so the month nets to zero
         assertThat(ADMIN.queryForList("""
                 select sum(amount) from pay.ytd_balance where employment_id = ? and balance_month = '2027-02-01'
                  group by balance_code""", BigDecimal.class, w.emp().employment()))
                 .isNotEmpty().allMatch(a -> a.signum() == 0);
         assertThat(ADMIN.queryForObject("""
-                select count(*) from pay.pit_withholding w join pay.payroll_run r on r.id = w.run_id
-                 where w.employment_id = ? and r.status in ('SUBMITTED','APPROVED','PAID','CLOSED')""", Integer.class,
-                w.emp().employment())).isZero();
+                select count(*) from pay.pit_withholding where run_id = ? and employment_id = ?""", Integer.class,
+                run, w.emp().employment())).as("the original keeps its PIT rows").isOne();
+        Map<String, Object> negated = ADMIN.queryForMap("""
+                select tax_month, pit_amount, gross_taxable_amount from pay.pit_withholding
+                 where run_id = ? and employment_id = ?""", reversal, w.emp().employment());
+        Map<String, Object> original = ADMIN.queryForMap("""
+                select tax_month, pit_amount, gross_taxable_amount from pay.pit_withholding
+                 where run_id = ? and employment_id = ?""", run, w.emp().employment());
+        assertThat(negated.get("tax_month").toString()).isEqualTo("2027-02-01");
+        assertThat((BigDecimal) negated.get("pit_amount"))
+                .isEqualByComparingTo(((BigDecimal) original.get("pit_amount")).negate());
+        assertThat((BigDecimal) negated.get("gross_taxable_amount"))
+                .isEqualByComparingTo(((BigDecimal) original.get("gross_taxable_amount")).negate());
+        assertThat(ADMIN.queryForObject("""
+                select coalesce(sum(w.gross_taxable_amount), 0) from pay.pit_withholding w
+                  join pay.payroll_run r on r.id = w.run_id
+                 where w.employment_id = ? and w.tax_month = '2027-02-01'
+                   and r.status in ('SUBMITTED','APPROVED','PAID','CLOSED','REVERSED')""", BigDecimal.class,
+                w.emp().employment())).as("the month-cumulative PIT base nets to zero")
+                .isEqualByComparingTo(BigDecimal.ZERO);
         assertThat(ADMIN.queryForObject("""
                 select count(*) from pay.si_contribution where run_id = ? and superseded_at is null""", Integer.class,
                 run)).isZero();
@@ -138,9 +156,21 @@ class RunReversalIT extends RunWorldSupport {
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("run-not-paid"));
         postJson(rev, BASE + "/" + reversal + "/reversals", "{\"reason\":\"again\"}")
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("reversal-not-reversible"));
-        // the period is paid again by a new REGULAR run
+        // the period is paid again by a new REGULAR run (PAY-P2-33): the attendance version the reversed run consumed
+        // is LOCKED, so the re-payment is submitted and approved without a new close hold: it inherits the hold that
+        // locked the version
         UUID again = run(w, JAN1, "REGULAR");
         calculate(w, again).andExpect(status().isOk()).andExpect(jsonPath("$.totals.headcount").value(2));
+        approve(w, again);
+        List<UUID> originalHolds = ADMIN.queryForList("""
+                select att_hold_id from pay.run_attendance_version where payroll_run_id = ? and superseded_at is null""",
+                UUID.class, run);
+        assertThat(ADMIN.queryForList("""
+                select att_hold_id from pay.run_attendance_version where payroll_run_id = ? and superseded_at is null""",
+                UUID.class, again)).as("the locked version's hold is inherited").isNotEmpty()
+                .containsExactlyInAnyOrderElementsOf(originalHolds);
+        assertThat(ADMIN.queryForObject("select net_total from pay.payroll_run where id = ?", BigDecimal.class, again))
+                .isEqualByComparingTo(net);
     }
 
     @Test

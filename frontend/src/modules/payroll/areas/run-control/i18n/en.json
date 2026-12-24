@@ -50,7 +50,11 @@
       "PAYSLIPS_NOT_PUBLISHED": "Payslips not published",
       "UNRESOLVED_EXCEPTIONS": "Employees with unresolved exceptions",
       "VARIANCE_ABOVE_THRESHOLD": "Net variance above the threshold",
-      "BANK_ACCOUNT_MISSING": "Employees without a bank account"
+      "BANK_ACCOUNT_MISSING": "Employees without a bank account",
+      "FX_DEFAULT_POLICY": "Employees on the default exchange rate",
+      "PIT_RETRO_ORIGIN_PARAMS_MISSING": "Retro without origin-month parameters",
+      "BANK_ACCOUNTS_ABOVE_LIMIT": "Employees with more than 2 salary accounts",
+      "RETRO_PAID_ON_REVERSED_ORIGIN": "Retro of a reversed month already paid"
     },
     "levelName": { "OFF": "Off", "WARN": "Warn", "BLOCK": "Block" }
   },

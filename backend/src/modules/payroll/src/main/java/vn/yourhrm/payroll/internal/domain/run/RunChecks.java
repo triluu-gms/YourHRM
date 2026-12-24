@@ -38,8 +38,8 @@ public final class RunChecks {
     public static final String PROBATION_PAY_AFTER_END = "PROBATION_PAY_AFTER_END";
     /**
      * BR-PAY-013 (decision PAY-P2-02): a foreign-currency salary was converted with the default policy (BANK_BUY on
-     * the pay date) because the legal entity has no {@code pay.fx_policy}. WARN, never blocks the run. PAY-INTEGRATE:
-     * when the close blockers of BR-PAY-080 (Dev2) are merged, register it there as a WARN rule as well.
+     * the pay date) because the legal entity has no {@code pay.fx_policy}. WARN, never blocks the run; also a close rule
+     * of BR-PAY-080 ({@code CloseBlocks.FX_DEFAULT_POLICY}).
      */
     public static final String FX_DEFAULT_POLICY = "FX_DEFAULT_POLICY";
 
@@ -48,6 +48,12 @@ public final class RunChecks {
      * are missing, so the retro was taxed in the payment month. WARN by default (never silent).
      */
     public static final String PIT_RETRO_ORIGIN_PARAMS_MISSING = "PIT_RETRO_ORIGIN_PARAMS_MISSING";
+
+    /**
+     * BR-PAY-079, PAY-P2-35: re-paying a reversed month while retro deltas of that month (origin = the REVERSED run) were
+     * already paid by a later run; the re-payment may pay them twice. WARN by default; C&amp;B enter a recovery deduction.
+     */
+    public static final String RETRO_PAID_ON_REVERSED_ORIGIN = "RETRO_PAID_ON_REVERSED_ORIGIN";
 
     /**
      * BR-PAY-111 (decision PAY-P2-25): People returned more active salary accounts than the net may be split into
@@ -70,7 +76,7 @@ public final class RunChecks {
             Map.entry(TAX_CODE_INVALID, WARN), Map.entry(SI_NUMBER_MISSING, WARN), Map.entry(LEAVER_PAID, WARN),
             Map.entry(INSURANCE_DECISION_MISSING, WARN), Map.entry(CALCULATION_ERROR, BLOCK),
             Map.entry(PROBATION_PAY_AFTER_END, WARN), Map.entry(FX_DEFAULT_POLICY, WARN),
-            Map.entry(PIT_RETRO_ORIGIN_PARAMS_MISSING, WARN),
+            Map.entry(PIT_RETRO_ORIGIN_PARAMS_MISSING, WARN), Map.entry(RETRO_PAID_ON_REVERSED_ORIGIN, WARN),
             Map.entry(BANK_ACCOUNTS_ABOVE_LIMIT, BLOCK),
             Map.entry(ATTENDANCE_NOT_CLOSED, BLOCK), Map.entry(ATTENDANCE_STALE, BLOCK),
             Map.entry(INPUTS_CHANGED, BLOCK), Map.entry(POPULATION_DIFFERENCE, WARN));
@@ -227,6 +233,17 @@ public final class RunChecks {
                     + String.join(", ", originMonths.stream().map(m -> m.length() >= 7 ? m.substring(0, 7) : m)
                             .toList())
                     + " are missing: the retro pay was taxed with the payment month's parameters", levels);
+        }
+        return out;
+    }
+
+    /** PAY-P2-35: {@link #RETRO_PAID_ON_REVERSED_ORIGIN} when retro of the reversed month was already paid. */
+    public static List<Finding> retroPaidOnReversedOrigin(BigDecimal paid, Map<String, String> levels) {
+        List<Finding> out = new ArrayList<>();
+        if (paid != null && paid.signum() != 0) {
+            add(out, RETRO_PAID_ON_REVERSED_ORIGIN, WARN, "Retro pay of " + paid.stripTrailingZeros().toPlainString()
+                    + " for this month was already paid by a later run while its origin run is reversed: enter a"
+                    + " recovery deduction if this run pays it again", levels);
         }
         return out;
     }

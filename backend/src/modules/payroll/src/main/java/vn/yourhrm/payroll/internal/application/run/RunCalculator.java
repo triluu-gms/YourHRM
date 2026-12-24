@@ -447,6 +447,9 @@ public class RunCalculator {
         LocalDate bankDate = run.paymentDate() != null ? run.paymentDate() : plan.period().periodEnd();
         Set<UUID> banked = banked(persons, bankDate);
         Map<UUID, Integer> accounts = accountCounts(persons, bankDate);
+        // PAY-P2-35: retro of a reversed month already paid later (REGULAR re-payment of that month, PAY-P2-33)
+        Map<UUID, BigDecimal> retroOfReversed = RunTypes.REGULAR.equals(run.runType())
+                ? store.retroPaidOnReversedOrigin(run.payPeriodId(), employments) : Map.of();
         Map<UUID, StatutoryIdentities.Identity> who = identities(persons, run.legalEntityId());
         Map<UUID, BigDecimal> previousNets = store.previousNets(employments, run.periodMonth());
         boolean regular = RunTypes.REGULAR.equals(run.runType());
@@ -485,13 +488,14 @@ public class RunCalculator {
                                 : LocalDate.parse(header.get("probationPayAfterEnd").toString()),
                         Boolean.TRUE.equals(header.get("fxDefaultPolicy")));
                 findings = new ArrayList<>(RunChecks.employee(r, facts, plan.thresholds(), plan.levels()));
-                // PAY-P2-19 (Dev3 pay-p2): ORIGIN_MONTH without the origin month's legal values. PAY-INTEGRATE: Dev2
-                // close rules (register the code there when they land)
+                // PAY-P2-19 (Dev3 pay-p2): ORIGIN_MONTH without the origin month's legal values (close rule too)
                 findings.addAll(RunChecks.pitRetroOriginParamsMissing(
                         RetroPay.pitRetroParamsMissing(header.get("retro")), plan.levels()));
                 // BR-PAY-111 / PAY-P2-25: more than 2 salary accounts in People blocks the employee
                 findings = RunChecks.withAccountLimit(findings, accounts.getOrDefault(m.personId(), 0),
                         r.totals().net(), plan.levels());
+                findings.addAll(RunChecks.retroPaidOnReversedOrigin(retroOfReversed.get(m.employmentId()),
+                        plan.levels()));
                 status = RunChecks.status(false, findings);
             }
             String basis = payBasis(r, header);

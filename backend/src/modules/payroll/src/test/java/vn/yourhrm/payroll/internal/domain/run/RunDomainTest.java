@@ -189,6 +189,20 @@ class RunDomainTest {
                 .containsExactly("WARN");
     }
 
+    /** BR-PAY-079, decision PAY-P2-35: retro of a reversed month already paid is a warning on the re-payment. */
+    @Test
+    void retroAlreadyPaidOnAReversedOriginWarns() {
+        assertThat(RunChecks.retroPaidOnReversedOrigin(null, Map.of())).isEmpty();
+        assertThat(RunChecks.retroPaidOnReversedOrigin(BigDecimal.ZERO, Map.of())).isEmpty();
+        List<RunChecks.Finding> f = RunChecks.retroPaidOnReversedOrigin(d("1500000"), Map.of());
+        assertThat(f).extracting(RunChecks.Finding::code, RunChecks.Finding::severity)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(RunChecks.RETRO_PAID_ON_REVERSED_ORIGIN, "WARN"));
+        assertThat(f.get(0).message()).contains("1500000");
+        assertThat(RunChecks.retroPaidOnReversedOrigin(d("1500000"),
+                Map.of(RunChecks.RETRO_PAID_ON_REVERSED_ORIGIN, "BLOCK"))).extracting(RunChecks.Finding::severity)
+                .containsExactly("BLOCK");
+    }
+
     /** BR-PAY-022/024, decision PPL-Q1: a probation % in force after the probation end is a warning. */
     @Test
     void probationPayAfterTheProbationEndIsWarned() {

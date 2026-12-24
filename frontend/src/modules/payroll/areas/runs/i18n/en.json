@@ -110,7 +110,9 @@
     "pit-primary-duplicate": "Several employments claim the PIT family deduction.",
     "mixed-pay-basis": "The period has both GROSS and NET salary.",
     "deduction-carried-forward": "A deduction did not fit the pay and is carried forward.",
-    "BANK_ACCOUNTS_ABOVE_LIMIT": "The employee has more than 2 active salary accounts in People; the net pay is split into at most 2 accounts (plus cash). Close the extra accounts in People."
+    "BANK_ACCOUNTS_ABOVE_LIMIT": "The employee has more than 2 active salary accounts in People; the net pay is split into at most 2 accounts (plus cash). Close the extra accounts in People.",
+    "PIT_RETRO_ORIGIN_PARAMS_MISSING": "The legal parameters of the origin month are missing: the retro pay was taxed with the payment month's parameters.",
+    "RETRO_PAID_ON_REVERSED_ORIGIN": "Retro pay of this month was already paid by a later run while its origin run is reversed: enter a recovery deduction if this run pays it again."
   },
   "totals": {
     "headcount": "Employees",
@@ -351,7 +353,9 @@
     "ATTENDANCE_STALE": "Attendance result outdated",
     "INPUTS_CHANGED": "Inputs changed",
     "POPULATION_DIFFERENCE": "Population difference",
-    "BANK_ACCOUNTS_ABOVE_LIMIT": "More than 2 salary accounts"
+    "BANK_ACCOUNTS_ABOVE_LIMIT": "More than 2 salary accounts",
+    "PIT_RETRO_ORIGIN_PARAMS_MISSING": "Origin-month parameters missing",
+    "RETRO_PAID_ON_REVERSED_ORIGIN": "Retro of a reversed month already paid"
   },
   "lineDetail": {
     "NET": "Based on net pay",

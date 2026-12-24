@@ -29,4 +29,13 @@ class ReversalsTest {
         assertThat(Reversals.fourEyes(a, null)).isFalse();
         assertThat(Reversals.runNo("WRL-202701-REGULAR-1")).isEqualTo("WRL-202701-REGULAR-1-REV");
     }
+
+    @Test
+    void aReversalIsTaxedInTheMonthItIsAppliedNeverBeforeTheOriginal() {
+        java.time.LocalDate feb = java.time.LocalDate.of(2027, 2, 1);
+        assertThat(Reversals.taxMonth(feb, java.time.LocalDate.of(2027, 4, 17))).isEqualTo("2027-04-01");
+        assertThat(Reversals.taxMonth(feb, java.time.LocalDate.of(2027, 2, 20))).isEqualTo("2027-02-01");
+        assertThat(Reversals.taxMonth(feb, java.time.LocalDate.of(2026, 12, 24))).isEqualTo("2027-02-01");
+        assertThat(Reversals.taxMonth(null, java.time.LocalDate.of(2027, 3, 3))).isEqualTo("2027-03-01");
+    }
 }
