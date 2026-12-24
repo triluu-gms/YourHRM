@@ -9,6 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import vn.yourhrm.core.api.EmploymentPlacements;
 import vn.yourhrm.core.api.OrgUnitMembers;
 import vn.yourhrm.core.api.PositionHolders;
 
@@ -21,6 +22,8 @@ public class OrgPositionTestBeans {
 
     public static final Map<UUID, List<PositionHolders.Holder>> HOLDERS = new ConcurrentHashMap<>();
     public static final Map<UUID, List<OrgUnitMembers.Member>> MEMBERS = new ConcurrentHashMap<>();
+    /** Employment id → job title / org unit (CORE-P2-41 user lookup labels). */
+    public static final Map<UUID, EmploymentPlacements.Placement> PLACEMENTS = new ConcurrentHashMap<>();
 
     @Bean
     @Primary
@@ -41,5 +44,20 @@ public class OrgPositionTestBeans {
     @Primary
     OrgUnitMembers testOrgUnitMembers() {
         return (unit, on) -> List.copyOf(MEMBERS.getOrDefault(unit, List.of()));
+    }
+
+    @Bean
+    @Primary
+    EmploymentPlacements testEmploymentPlacements() {
+        return (ids, asOf) -> {
+            Map<UUID, EmploymentPlacements.Placement> out = new HashMap<>();
+            for (UUID id : ids) {
+                EmploymentPlacements.Placement p = PLACEMENTS.get(id);
+                if (p != null) {
+                    out.put(id, p);
+                }
+            }
+            return out;
+        };
     }
 }
