@@ -326,3 +326,17 @@ Nguồn: [rà soát BRD Phase 1 ngày 2026-12-07](status-reports/2026-12-07-ra-s
 | CORE-P2-35 | Cờ `mandatory` trong nhóm WORKFLOW và giờ yên lặng (Dev B) | Giữ: cờ này không vượt giờ yên lặng; thông báo workflow muốn đi ngay phải có SLA (hoặc là thông báo quá hạn). |
 | CORE-P2-36 | Việc vận hành của vòng quyết định (Dev B) | Đưa vào danh sách điều kiện go-live, không chặn merge: hạ tầng cấp endpoint kết nối thẳng DB cho scheduler (`YHRM_DB_SCHEDULER_URL`); DBA review `core/V202612261100`; release job seed setting lưu trữ tài liệu mới (thay property `yhrm.documents.archive-after-months`). |
 | CORE-P2-37 | Khóa chủ thể ở production và target custom field của People (Dev B) | 409 `key-service-unavailable` khi chưa có `SubjectKeys` là đúng (fail closed). SaaS cài `SubjectKeys` thật cùng hạng mục KMS/hạ tầng (CORE-P2-20), chặn go-live. People khai target thật gắn người (`hr.person`, …) trong vòng People. |
+
+## 18. Vòng Payroll Phase 2 (PAY-P2-01..09 PO/PM chốt 2026-12-24 cho Dev1, chi tiết: status-reports/2026-12-24-pay-p2-dev1-decisions.md)
+
+| ID | Chủ đề | Quyết định |
+|---|---|---|
+| PAY-P2-01 | BHXH trên phần gross-up của lương NET (BR-PAY-021) | Không thêm cờ: lương đóng BHXH = mức khai trong People, không khai thì lương gross đã quy đổi `[verify-legal]`. |
+| PAY-P2-02 | Mặc định chính sách tỷ giá (BR-PAY-013) | BANK_BUY tại ngày trả lương, không chặn; kỳ lương ghi cảnh báo WARN khi dùng mặc định. |
+| PAY-P2-03 | Làm tròn quy đổi ngoại tệ (BR-PAY-013) | VND nguyên HALF_UP từng khoản, tạm dùng, chờ tư vấn `[verify-legal]`. |
+| PAY-P2-04 | Baseline của API ước tính chi phí (BR-PAY-124, IF-PAY-P-15) | Khóa riêng `baseline.pay.cost_estimate`, luôn bật. |
+| PAY-P2-05 | Chế độ kế toán của template VN (BR-PAY-011) | Thêm `TT99`; mặc định TT99 (DN nhỏ và vừa chọn TT133); giữ TT200; số hiệu tài khoản chờ kế toán xác nhận. |
+| PAY-P2-06 | Xác thực API đẩy dữ liệu đầu vào (BR-PAY-029) | Cùng mô hình Public API T&A (tài khoản dịch vụ SaaS, JWT + quyền); `pay.input.api` không thuộc vai trò mặc định. |
+| PAY-P2-07 | Dự án trong phân bổ chi phí (BR-PAY-114) | Mã dự án dạng text thay UUID tự do; giờ dự án nhập tay/import Excel, nguồn ATT chờ T&A, danh mục chờ Core. |
+| PAY-P2-08 | Cột dự án trong file GL (BR-PAY-114) | Chỉ xuất khi có dòng có dự án (giữ định dạng P1). |
+| PAY-P2-09 | Chạy thử công thức khi kỳ có nhiều đoạn (BR-PAY-006) | Giữ một đoạn trong P2; drawer ghi chú rõ khi kỳ có nhiều đoạn. |
