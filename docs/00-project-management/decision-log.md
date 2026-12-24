@@ -327,7 +327,7 @@ Nguồn: [rà soát BRD Phase 1 ngày 2026-12-07](status-reports/2026-12-07-ra-s
 | CORE-P2-36 | Việc vận hành của vòng quyết định (Dev B) | Đưa vào danh sách điều kiện go-live, không chặn merge: hạ tầng cấp endpoint kết nối thẳng DB cho scheduler (`YHRM_DB_SCHEDULER_URL`); DBA review `core/V202612261100`; release job seed setting lưu trữ tài liệu mới (thay property `yhrm.documents.archive-after-months`). |
 | CORE-P2-37 | Khóa chủ thể ở production và target custom field của People (Dev B) | 409 `key-service-unavailable` khi chưa có `SubjectKeys` là đúng (fail closed). SaaS cài `SubjectKeys` thật cùng hạng mục KMS/hạ tầng (CORE-P2-20), chặn go-live. People khai target thật gắn người (`hr.person`, …) trong vòng People. |
 
-## 18. Vòng Payroll Phase 2 (PAY-P2-01..09 PO/PM chốt 2026-12-24 cho Dev1, chi tiết: status-reports/2026-12-24-pay-p2-dev1-decisions.md)
+## 18. Vòng Payroll Phase 2 (PO/PM chốt 2026-12-24: PAY-P2-01..09 cho Dev1, chi tiết status-reports/2026-12-24-pay-p2-dev1-decisions.md; PAY-P2-10..29 cho Dev2/Dev3/Dev4, chi tiết status-reports/2026-12-24-pay-p2-dev234-decisions.md)
 
 | ID | Chủ đề | Quyết định |
 |---|---|---|
@@ -340,3 +340,23 @@ Nguồn: [rà soát BRD Phase 1 ngày 2026-12-07](status-reports/2026-12-07-ra-s
 | PAY-P2-07 | Dự án trong phân bổ chi phí (BR-PAY-114) | Mã dự án dạng text thay UUID tự do; giờ dự án nhập tay/import Excel, nguồn ATT chờ T&A, danh mục chờ Core. |
 | PAY-P2-08 | Cột dự án trong file GL (BR-PAY-114) | Chỉ xuất khi có dòng có dự án (giữ định dạng P1). |
 | PAY-P2-09 | Chạy thử công thức khi kỳ có nhiều đoạn (BR-PAY-006) | Giữ một đoạn trong P2; drawer ghi chú rõ khi kỳ có nhiều đoạn. |
+| PAY-P2-10 | TNCN khi đảo ngược kỳ lương (BR-PAY-079) | Dòng `pit_withholding` âm trong tháng của kỳ đảo ngược; kỳ gốc giữ trong lũy kế và tờ khai đã nộp. Làm lúc tích hợp (Dev2 + Dev3). |
+| PAY-P2-11 | Truy lĩnh đã trả bởi kỳ bị đảo ngược | Mở lại về chờ trả, có audit, để kỳ chạy lại/kỳ kế tiếp trả. |
+| PAY-P2-12 | Trạng thái và phiếu lương của kỳ đảo ngược | Tự chuyển PAID khi duyệt, không file ngân hàng, không phát hành phiếu lương ESS; phiếu gốc gắn nhãn "đã đảo ngược". |
+| PAY-P2-13 | Đảo ngược kỳ quyết toán | Không cho; sửa bằng kỳ điều chỉnh của luồng quyết toán. |
+| PAY-P2-14 | Danh sách thưởng Tết/tháng 13 (BR-PAY-070) | Nhập thành đầu vào kỳ BONUS, không tự tạo kỳ; thâm niên theo employment hiện tại. |
+| PAY-P2-15 | Tháng 13 đã trả trước cho người nghỉ việc (BR-PAY-077) | Không thu hồi. |
+| PAY-P2-16 | NFR-PAY-013 và chỉ mục không CONCURRENTLY | Chấp nhận; test tải 10k NV/pháp nhân và DBA review vào danh sách go-live. |
+| PAY-P2-17 | BHXH truy đóng của NLĐ khi tính thuế theo tháng gốc (BR-PAY-064) | Giảm trừ ở tháng chi trả `[verify-legal]`. |
+| PAY-P2-18 | Tờ khai 05/KK bổ sung (BR-PAY-064) | Sinh dữ liệu tờ khai bổ sung (DRAFT) cho tháng gốc đã nộp khi dùng ORIGIN_MONTH. |
+| PAY-P2-19 | Thiếu tham số pháp lý tháng gốc (BR-PAY-064) | Tính theo tháng chi trả và ghi ngoại lệ kỳ lương mức WARN. |
+| PAY-P2-20 | Quyết toán nhiều employment trong tập đoàn | Cộng bản tính lại theo person trong cùng tenant. |
+| PAY-P2-21 | Ký số và truyền chứng từ TNCN (BR-PAY-059) | Giữ port + adapter giả; Core/SaaS cung cấp API ký public; nhà cung cấp/kênh chốt với pháp lý; production tắt tới khi có adapter thật. |
+| PAY-P2-22 | Chứng từ bị thay thế | Gửi thông báo hủy bản bị thay trước bản thay thế; cờ cấu hình `[verify-legal]`. |
+| PAY-P2-23 | SoD phát hành và ký chứng từ TNCN | Tách quyền; SoD mặc định cảnh báo khi cùng người, tenant nâng thành chặn được. |
+| PAY-P2-24 | Thuế với lãi vay ưu đãi (BR-PAY-091) | Chỉ tham khảo, không chịu thuế tới khi tư vấn xác nhận; lãi tham chiếu từ tham số LPS. |
+| PAY-P2-25 | Số tài khoản chia lương (BR-PAY-111) | Tối đa 2 tài khoản + tiền mặt, giới hạn ở People; Payroll ghi ngoại lệ BLOCK nếu nhận > 2. |
+| PAY-P2-26 | Cơ sở hạn mức tạm ứng (BR-PAY-090) | Giữ: 50 % lương thỏa thuận; EARNED_TO_DATE theo ngày lịch; công T&A để sau. |
+| PAY-P2-27 | Thành phần ADVANCE_PAY | Thành phần hệ thống tự tạo, cờ TNCN/BHXH tắt và khóa. |
+| PAY-P2-28 | Trả trước hạn khoản vay lãi dư nợ giảm dần | Tính lại lãi các kỳ còn lại trên dư nợ mới; lãi phẳng giữ nguyên. |
+| PAY-P2-29 | File kết quả ngân hàng (BR-PAY-112) | CSV chung cho P2; mẫu theo ngân hàng pilot khi có file mẫu. |
