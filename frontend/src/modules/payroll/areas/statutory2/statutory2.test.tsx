@@ -306,7 +306,7 @@ describe('PitSignPage (BR-PAY-059 P2)', () => {
     expect(await screen.findByText('AB/2026/E 0000002')).toBeInTheDocument();
     const buttons = screen.getAllByRole('button', { name: 'Send' });
     expect(buttons).toHaveLength(2);
-    await user.click(buttons[1]);
+    await user.click(buttons[1] as HTMLElement);
     expect(await screen.findByText('The cancel notice of the replaced certificate was sent before the replacement.')).toBeInTheDocument();
   });
 
