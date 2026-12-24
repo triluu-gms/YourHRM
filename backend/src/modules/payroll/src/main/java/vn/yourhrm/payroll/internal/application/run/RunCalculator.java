@@ -437,7 +437,11 @@ public class RunCalculator {
                         Boolean.TRUE.equals(header.get("insuranceKnown")), previousNets.get(m.employmentId()),
                         regular, header.get("probationPayAfterEnd") == null ? null
                                 : LocalDate.parse(header.get("probationPayAfterEnd").toString()));
-                findings = RunChecks.employee(r, facts, plan.thresholds(), plan.levels());
+                findings = new ArrayList<>(RunChecks.employee(r, facts, plan.thresholds(), plan.levels()));
+                // PAY-P2-19 (Dev3 pay-p2): ORIGIN_MONTH without the origin month's legal values. PAY-INTEGRATE: Dev2
+                // close rules (register the code there when they land)
+                findings.addAll(RunChecks.pitRetroOriginParamsMissing(
+                        RetroPay.pitRetroParamsMissing(header.get("retro")), plan.levels()));
                 status = RunChecks.status(false, findings);
             }
             String basis = payBasis(r, header);

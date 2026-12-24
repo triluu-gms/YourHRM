@@ -36,6 +36,11 @@ public final class RunChecks {
     public static final String CALCULATION_ERROR = "CALCULATION_ERROR";
     /** BR-PAY-022/024, BR-PPL-051 (decision PPL-Q1): a probation % is paid after the employee's probation ended. */
     public static final String PROBATION_PAY_AFTER_END = "PROBATION_PAY_AFTER_END";
+    /**
+     * BR-PAY-064, PAY-P2-19: the legal entity taxes retro pay in its origin month but the origin month's legal values
+     * are missing, so the retro was taxed in the payment month. WARN by default (never silent).
+     */
+    public static final String PIT_RETRO_ORIGIN_PARAMS_MISSING = "PIT_RETRO_ORIGIN_PARAMS_MISSING";
     // run level
     public static final String ATTENDANCE_NOT_CLOSED = "ATTENDANCE_NOT_CLOSED";
     public static final String ATTENDANCE_STALE = "ATTENDANCE_STALE";
@@ -47,7 +52,7 @@ public final class RunChecks {
             Map.entry(VARIANCE_ABOVE_THRESHOLD, WARN), Map.entry(BANK_MISSING, WARN),
             Map.entry(TAX_CODE_INVALID, WARN), Map.entry(SI_NUMBER_MISSING, WARN), Map.entry(LEAVER_PAID, WARN),
             Map.entry(INSURANCE_DECISION_MISSING, WARN), Map.entry(CALCULATION_ERROR, BLOCK),
-            Map.entry(PROBATION_PAY_AFTER_END, WARN),
+            Map.entry(PROBATION_PAY_AFTER_END, WARN), Map.entry(PIT_RETRO_ORIGIN_PARAMS_MISSING, WARN),
             Map.entry(ATTENDANCE_NOT_CLOSED, BLOCK), Map.entry(ATTENDANCE_STALE, BLOCK),
             Map.entry(INPUTS_CHANGED, BLOCK), Map.entry(POPULATION_DIFFERENCE, WARN));
 
@@ -176,6 +181,21 @@ public final class RunChecks {
         if (f.probationPayAfterEnd() != null) {
             add(out, PROBATION_PAY_AFTER_END, WARN, "A probation pay % is still applied after the probation ended on "
                     + f.probationPayAfterEnd() + "; check the salary record in People", levels);
+        }
+        return out;
+    }
+
+    /**
+     * PAY-P2-19: one finding (WARN unless the tenant changed the level) when retro pay of {@code originMonths} was taxed
+     * in the payment month because the origin months' legal values are missing under ORIGIN_MONTH; none when empty.
+     */
+    public static List<Finding> pitRetroOriginParamsMissing(List<String> originMonths, Map<String, String> levels) {
+        List<Finding> out = new ArrayList<>();
+        if (originMonths != null && !originMonths.isEmpty()) {
+            add(out, PIT_RETRO_ORIGIN_PARAMS_MISSING, WARN, "The legal parameters of origin month(s) "
+                    + String.join(", ", originMonths.stream().map(m -> m.length() >= 7 ? m.substring(0, 7) : m)
+                            .toList())
+                    + " are missing: the retro pay was taxed with the payment month's parameters", levels);
         }
         return out;
     }

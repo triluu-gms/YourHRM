@@ -51,6 +51,9 @@ class RetroPay {
         static final Outcome NONE = new Outcome(List.of(), List.of());
     }
 
+    /** Retro case header key: the origin month whose legal values were missing under ORIGIN_MONTH (PAY-P2-19). */
+    static final String PIT_RETRO_PARAMS_MISSING = "pitRetroParamsMissing";
+
     private final RunStore runs;
     private final RetroStore retro;
     private final PayGroupStore groups;
@@ -132,13 +135,16 @@ class RetroPay {
                     period.periodStart(), period.periodEnd());
             // BR-PAY-064 (Dev3 pay-p2): unchanged under PAYMENT_MONTH (default); under ORIGIN_MONTH the PIT of the
             // origin month is recalculated and the difference carried as a PIT_RETRO deduction
-            List<Adjustment> taxed = pitRetro.apply(run.id(), taxMonth(run), c.id(), employmentId, personId,
+            PitRetroService.Applied taxed = pitRetro.apply(run.id(), taxMonth(run), c.id(), employmentId, personId,
                     c.legalEntityId(), taxMonth(origin), period.periodStart(), period.periodEnd(), caseAdjustments);
-            if (taxed != caseAdjustments) {
+            if (taxed.recalculated()) {
                 runs.componentIds(PitRetro.COMPONENTS);
                 h.put("pitRetro", PitRetroService.ORIGIN_MONTH);
+            } else if (taxed.originParamsMissing() != null) {
+                // PAY-P2-19: taxed in the payment month for lack of the origin month's legal values (WARN finding)
+                h.put(PIT_RETRO_PARAMS_MISSING, taxed.originParamsMissing().toString());
             }
-            adjustments.addAll(taxed);
+            adjustments.addAll(taxed.adjustments());
             List<Map<String, Object>> items = new ArrayList<>();
             boolean contribution = false;
             for (RetroDeltas.Delta d : deltas) {
@@ -216,6 +222,22 @@ class RetroPay {
             }
         }
         return out;
+    }
+
+    /**
+     * PAY-P2-19: the origin months of a snapshot header's retro cases taxed in the payment month because ORIGIN_MONTH
+     * lacked their legal values (sorted, distinct).
+     */
+    static List<String> pitRetroParamsMissing(Object header) {
+        java.util.TreeSet<String> out = new java.util.TreeSet<>();
+        if (header instanceof List<?> l) {
+            for (Object o : l) {
+                if (o instanceof Map<?, ?> m && m.get(PIT_RETRO_PARAMS_MISSING) != null) {
+                    out.add(m.get(PIT_RETRO_PARAMS_MISSING).toString());
+                }
+            }
+        }
+        return List.copyOf(out);
     }
 
     static BigDecimal nz(BigDecimal v) {

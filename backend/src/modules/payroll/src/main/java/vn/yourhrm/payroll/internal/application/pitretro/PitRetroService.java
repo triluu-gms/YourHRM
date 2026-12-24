@@ -56,6 +56,14 @@ public class PitRetroService {
             BigDecimal taxableDelta, BigDecimal originalTax, BigDecimal recalculatedTax, BigDecimal taxDelta) {
     }
 
+    /**
+     * What {@link #apply} did with one retro case: the adjustments the paying run carries, whether the origin month
+     * was recalculated (ORIGIN_MONTH) and, when ORIGIN_MONTH was configured but the origin month's legal values are
+     * missing, that month (PAY-P2-19: the case is taxed in the payment month and the run gets a WARN exception).
+     */
+    public record Applied(List<Adjustment> adjustments, boolean recalculated, LocalDate originParamsMissing) {
+    }
+
     /** Supplementary-return listing of a legal entity's origin months (frozen runs only). */
     public record Report(UUID legalEntityId, LocalDate fromMonth, LocalDate toMonth, List<RecalcView> rows,
             BigDecimal taxableDelta, BigDecimal taxDelta) {
@@ -127,14 +135,16 @@ public class PitRetroService {
      *                     month)
      * @param from first day of the origin period
      * @param to   last day of the origin period
+     * @return the adjustments to carry; {@link Applied#originParamsMissing()} set when ORIGIN_MONTH could not be
+     *         applied for lack of the origin month's legal values (the case falls back to the payment month)
      */
-    public List<Adjustment> apply(UUID runId, LocalDate paymentMonth, UUID retroCaseId, UUID employmentId,
+    public Applied apply(UUID runId, LocalDate paymentMonth, UUID retroCaseId, UUID employmentId,
             UUID personId, UUID legalEntityId, LocalDate originMonth, LocalDate from, LocalDate to,
             List<Adjustment> adjustments) {
         if (!ORIGIN_MONTH.equals(mode(legalEntityId, paymentMonth)) || adjustments.isEmpty()
                 || !originMonth.withDayOfMonth(1).isBefore(paymentMonth.withDayOfMonth(1))) {
             store.deleteOfRun(runId, retroCaseId);
-            return adjustments;
+            return new Applied(adjustments, false, null);
         }
         LocalDate om = originMonth.withDayOfMonth(1);
         PitRetro.Base base = base(employmentId, personId, legalEntityId, om, runId);
@@ -142,14 +152,15 @@ public class PitRetroService {
         try {
             r = PitRetro.recalculate(adjustments, base, legalSource(legalEntityId), om, from, to);
         } catch (CalcError e) {
-            // the origin month's legal values are missing: fall back to the payment month (noted on the case)
+            // PAY-P2-19: the origin month's legal values are missing: taxed in the payment month, never silently
+            // (the caller raises RunChecks.PIT_RETRO_ORIGIN_PARAMS_MISSING, WARN by default)
             store.deleteOfRun(runId, retroCaseId);
-            return adjustments;
+            return new Applied(adjustments, false, om);
         }
         store.replace(new Recalc(null, runId, null, retroCaseId, employmentId, personId, legalEntityId, om,
                 paymentMonth, base.resident() ? "RESIDENT" : "NON_RESIDENT", base.taxable(), r.taxableDelta(),
                 r.originalTax(), r.recalculatedTax(), r.taxDelta()));
-        return r.adjustments();
+        return new Applied(r.adjustments(), true, null);
     }
 
     /** Drops the recalculations of a run being prepared again (the snapshot writes them anew). */
