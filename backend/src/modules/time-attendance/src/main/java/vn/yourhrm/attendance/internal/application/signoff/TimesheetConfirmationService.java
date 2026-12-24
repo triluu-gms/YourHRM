@@ -57,10 +57,13 @@ public class TimesheetConfirmationService {
     private final AuthorizationService authz;
     private final BusinessClock clock;
     private final ObjectProvider<AttendanceEssService> me;
+    private final vn.yourhrm.attendance.internal.application.notify.Dev4R2Notifications notices; // Dev4 ta-p2-r2
 
     public TimesheetConfirmationService(SignoffStore store, AttendancePeriodStore periods, PunchStore punches,
             CorrectionService corrections, Settings settings, AuthorizationService authz, BusinessClock clock,
-            ObjectProvider<AttendanceEssService> me) {
+            ObjectProvider<AttendanceEssService> me,
+            vn.yourhrm.attendance.internal.application.notify.Dev4R2Notifications notices) {
+        this.notices = notices;
         this.store = store;
         this.periods = periods;
         this.punches = punches;
@@ -140,6 +143,9 @@ public class TimesheetConfirmationService {
         }
         store.upsertConfirmation(period.id(), e, p.legalEntityId(), p.orgUnitId(),
                 "CONFIRM".equals(action) ? "CONFIRMED" : "DISPUTED", comment, ids);
+        // Dev4 ta-p2-r2 (D-ta-dev4-08): the totals answered on, to detect a later recalculation that changes them
+        store.setConfirmationSummary(period.id(), e, store.summaries(period.id(), p.legalEntityId(),
+                period.periodStart(), period.periodEnd(), e, null).getOrDefault(e, "{}"));
         return view(e, p.legalEntityId(), period.id(), period.periodStart(), period.periodEnd(), period.status());
     }
 
@@ -158,11 +164,45 @@ public class TimesheetConfirmationService {
         long window = settings.longValue(SignoffCatalogues.SETTING_CONFIRM_WINDOW_DAYS, scope, end);
         LocalDate windowTo = window <= 0 ? null : end.plusDays(window);
         LocalDate today = clock.today();
-        boolean open = enabled && ("OPEN".equals(status) || "IN_REVIEW".equals(status)) && !today.isBefore(end)
-                && (windowTo == null || !today.isAfter(windowTo));
         Confirmation c = store.confirmation(periodId, employmentId).orElse(null);
+        // Dev4 ta-p2-r2 (D-ta-dev4-08): a timesheet to confirm again stays answerable until the period is closed
+        boolean reconfirm = c != null && "RECONFIRM_REQUIRED".equals(c.status());
+        boolean open = enabled && ("OPEN".equals(status) || "IN_REVIEW".equals(status)) && !today.isBefore(end)
+                && (windowTo == null || !today.isAfter(windowTo) || reconfirm);
         return new MyPeriod(periodId, start, end, status, enabled, end, windowTo, open,
                 c == null ? null : c.status(), c == null ? null : c.comment(),
                 c == null ? List.of() : c.correctionIds(), c == null ? null : c.answeredAt());
     }
+
+    // Dev4 ta-p2-r2 (D-ta-dev4-08) ------------------------------------------------------------------------------
+
+    /** How far back a period end may lie for its window notice (a missed night is caught up). */
+    static final int WINDOW_NOTICE_LOOKBACK_DAYS = 31;
+
+    /**
+     * Tells each employee with days in an OPEN / IN_REVIEW period whose confirmation window is open today (the legal
+     * entity enabled confirmation) that they may confirm it; once per period and employee
+     * ({@code att.timesheet_confirm_notice}). Called by the nightly job (system actor). Returns the notices sent.
+     */
+    @AttTransactional
+    public int notifyOpenWindows(LocalDate today) {
+        int sent = 0;
+        for (PeriodRef r : store.endedOpenPeriods(today.minusDays(WINDOW_NOTICE_LOOKBACK_DAYS), today)) {
+            Settings.Scope scope = new Settings.Scope(r.legalEntityId(), null);
+            if (!settings.booleanValue(SignoffCatalogues.SETTING_CONFIRM_ENABLED, scope, r.periodEnd())) {
+                continue;
+            }
+            long window = settings.longValue(SignoffCatalogues.SETTING_CONFIRM_WINDOW_DAYS, scope, r.periodEnd());
+            LocalDate windowTo = window <= 0 ? null : r.periodEnd().plusDays(window);
+            if (windowTo != null && today.isAfter(windowTo)) {
+                continue;
+            }
+            for (UUID e : store.recordWindowNotices(r.id(), r.legalEntityId(), r.periodStart(), r.periodEnd())) {
+                notices.confirmWindowOpen(r.id(), e, r.periodStart(), r.periodEnd(), windowTo);
+                sent++;
+            }
+        }
+        return sent;
+    }
+    // end Dev4 ta-p2-r2
 }

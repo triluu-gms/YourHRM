@@ -4,14 +4,26 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.time.ZoneId;
+import java.util.HashMap;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
+import vn.yourhrm.attendance.internal.application.policy.PolicyResolver;
+import vn.yourhrm.attendance.internal.domain.schedule.ShiftLayout;
+import vn.yourhrm.attendance.internal.domain.timesheet.DayModel.Punch;
+import vn.yourhrm.attendance.internal.domain.timesheet.DayModel.Shift;
+import vn.yourhrm.attendance.internal.domain.timesheet.PunchAttachment;
+import vn.yourhrm.attendance.internal.infra.punch.PunchStore;
+import vn.yourhrm.attendance.internal.infra.punch.PunchStore.PunchRow;
+import vn.yourhrm.attendance.internal.infra.schedule.ShiftPatternStore;
+import vn.yourhrm.attendance.internal.infra.schedule.ShiftPatternStore.ShiftRow;
+import vn.yourhrm.attendance.internal.infra.timesheet.TimesheetStore;
 import vn.yourhrm.attendance.api.AttendancePermissions;
 import vn.yourhrm.attendance.api.WorkSchedules.PlannedDay;
 import vn.yourhrm.attendance.internal.application.EmploymentLabels;
@@ -22,7 +34,6 @@ import vn.yourhrm.attendance.internal.application.overtime.OvertimeService.CapVi
 import vn.yourhrm.attendance.internal.infra.AttTransactional;
 import vn.yourhrm.attendance.internal.infra.mss.MssStore;
 import vn.yourhrm.attendance.internal.infra.mss.MssStore.Pending;
-import vn.yourhrm.attendance.internal.infra.mss.MssStore.ShiftStart;
 import vn.yourhrm.attendance.internal.infra.mss.TeamCalendarStore;
 import vn.yourhrm.attendance.internal.infra.mss.TeamCalendarStore.Absence;
 import vn.yourhrm.attendance.internal.infra.mss.TeamCalendarStore.Member;
@@ -35,9 +46,14 @@ import vn.yourhrm.shared.common.time.BusinessClock;
  * The manager dashboard (BR-ATT-081, MSS): for the employments in the caller's {@code att.mss.view} scope (optionally
  * one org unit) on a day (default today), who is present, late, absent, not in yet, on leave, on a business trip, working
  * from home or off; the team's requests pending approval; and each member's overtime against the month / year caps
- * (BR-ATT-046/047 ledger). The day status is live: an approved absence first, then today's first valid punch against
- * the planned shift start plus its grace, else NOT_YET before that time and ABSENT after it. Late / absent of past
- * days are on the timesheet; this is a "today" view.
+ * (BR-ATT-046/047 ledger). The day status is live: an approved absence first, then the first valid punch attached to
+ * the work date against the expected arrival plus the grace, else NOT_YET before that time and ABSENT after it. Late /
+ * absent of past days are on the timesheet; this is a "today" view.
+ * <p>Dev4 ta-p2-r2 (D-ta-int-03): the dashboard follows daily processing: punches are attached to work dates by
+ * {@link PunchAttachment} (an overnight shift owns the next morning's punches, a night shift of yesterday no longer
+ * makes the employee "present" today; BR-ATT-013), the expected arrival follows the shift kind (FLEX: the core start,
+ * none without core hours; SPLIT: the first block) and the grace is the late grace of the tolerance policy in force
+ * ({@link PolicyResolver}, BR-ATT-034 / 083), else the shift's.
  */
 @Service
 public class MssDashboardService {
@@ -65,10 +81,20 @@ public class MssDashboardService {
     private final EmploymentLabels labels;
     private final AuthorizationService authz;
     private final BusinessClock clock;
+    // Dev4 ta-p2-r2 (D-ta-int-03): the day as daily processing sees it
+    private final ShiftPatternStore shiftStore;
+    private final PunchStore punchStore;
+    private final TimesheetStore timesheets;
+    private final ObjectProvider<PolicyResolver> policies;
 
     public MssDashboardService(TeamCalendarStore team, MssStore store, LeaveEntitlements plans,
             OvertimeService overtime, OvertimePolicy policy, EmploymentLabels labels, AuthorizationService authz,
-            BusinessClock clock) {
+            BusinessClock clock, ShiftPatternStore shiftStore, PunchStore punchStore, TimesheetStore timesheets,
+            ObjectProvider<PolicyResolver> policies) {
+        this.shiftStore = shiftStore;
+        this.punchStore = punchStore;
+        this.timesheets = timesheets;
+        this.policies = policies;
         this.policy = policy;
         this.team = team;
         this.store = store;
@@ -83,7 +109,6 @@ public class MssDashboardService {
     public Dashboard dashboard(UUID orgUnitId, LocalDate day) {
         LocalDate today = clock.today();
         LocalDate d = day == null ? today : day;
-        LocalDateTime now = LocalDateTime.ofInstant(clock.now(), BusinessClock.VIETNAM);
         var scope = authz.scopeFor(AttendancePermissions.MSS_VIEW, d);
         var leaveScope = authz.scopeFor(AttendancePermissions.LEAVE_REQUEST_VIEW, d);
         Map<UUID, Member> members = new LinkedHashMap<>();
@@ -100,19 +125,14 @@ public class MssDashboardService {
                 absences.computeIfAbsent(a.employmentId(), k -> new ArrayList<>()).add(a);
             }
         }
-        Map<UUID, LocalDateTime> punches = store.firstPunches(ids, d);
-        Map<UUID, PlannedDay> planned = new LinkedHashMap<>();
-        Set<UUID> shiftIds = new HashSet<>();
+        // Dev4 ta-p2-r2 (D-ta-int-03): punches attached to the work date as daily processing does (BR-ATT-030 /
+        // BR-ATT-013: an overnight shift owns the punches of the next morning, a split shift's gap is not work), the
+        // expected arrival of the shift kind (FLEX: the core start) and the grace of the tolerance policy in force
+        // (BR-ATT-034 / 083; the shift's grace without one)
+        Map<UUID, DayView> views = new LinkedHashMap<>();
         for (UUID e : ids) {
-            List<PlannedDay> p = plans.planned(e, d, d);
-            if (!p.isEmpty()) {
-                planned.put(e, p.getFirst());
-                if (p.getFirst().shiftId() != null) {
-                    shiftIds.add(p.getFirst().shiftId());
-                }
-            }
+            views.put(e, dayView(e, d));
         }
-        Map<UUID, ShiftStart> shifts = store.shiftStarts(shiftIds);
 
         Map<DayStatus, Integer> counts = new LinkedHashMap<>();
         for (DayStatus s : DayStatus.values()) {
@@ -124,9 +144,11 @@ public class MssDashboardService {
         Map<UUID, Boolean> capsKnown = new java.util.HashMap<>();
         for (Member m : members.values()) {
             UUID e = m.employmentId();
-            PlannedDay p = planned.get(e);
-            ShiftStart shift = p == null || p.shiftId() == null ? null : shifts.get(p.shiftId());
-            LocalDateTime first = punches.get(e);
+            DayView v = views.get(e);
+            PlannedDay p = v.planned();
+            LocalDateTime first = v.firstIn();
+            LocalDateTime due = v.dueBy();
+            LocalDateTime nowThere = LocalDateTime.ofInstant(clock.now(), v.zone());
             Absence absence = absences.getOrDefault(e, List.of()).stream()
                     .filter(a -> !"HOUR".equals(a.unit())).findFirst().orElse(null);
             DayStatus status;
@@ -139,8 +161,7 @@ public class MssDashboardService {
             } else if (p == null || !p.isWorkingDay()) {
                 status = first != null ? DayStatus.PRESENT : DayStatus.OFF;
             } else if (first != null) {
-                boolean late = shift != null && absence == null
-                        && first.toLocalTime().isAfter(shift.start().plusMinutes(shift.graceInMin()));
+                boolean late = due != null && absence == null && first.isAfter(due);
                 status = late ? DayStatus.LATE : DayStatus.PRESENT;
             } else if (absence != null) {
                 // a half-day absence and no punch yet
@@ -149,11 +170,16 @@ public class MssDashboardService {
                     case "WFH" -> DayStatus.WFH;
                     default -> DayStatus.ON_LEAVE;
                 };
+            } else if (d.isAfter(today)) {
+                status = DayStatus.NOT_YET;
             } else {
-                boolean started = d.isBefore(today) || (d.equals(today) && (shift == null
-                        || now.toLocalTime().isAfter(shift.start().plusMinutes(shift.graceInMin()))));
-                status = d.isAfter(today) ? DayStatus.NOT_YET : started ? DayStatus.ABSENT : DayStatus.NOT_YET;
+                // a past day without punches is absent; today (or the night shift that started yesterday) once the
+                // expected arrival plus grace has passed; a FLEX shift without core hours only once its band ended
+                LocalDateTime limit = due != null ? due : v.bandEnd();
+                boolean started = limit == null ? d.isBefore(today) : nowThere.isAfter(limit);
+                status = started ? DayStatus.ABSENT : DayStatus.NOT_YET;
             }
+            LocalTime shiftStartTime = v.shift() == null ? null : v.shift().layout().start();
             counts.merge(status, 1, Integer::sum);
             boolean typeVisible = leaveScope.covers(m.legalEntityId(), m.orgUnitId(), m.locationId(), e);
             // the legal OT caps checked first outside the transactional OT service: when they are not defined the
@@ -178,7 +204,7 @@ public class MssDashboardService {
             EmployeeLabel l = names.get(e);
             out.add(new MemberStatus(e, l == null ? null : l.employeeNo(), l == null ? null : l.fullName(),
                     m.orgUnitId(), status, first == null ? null : first.toLocalTime(),
-                    shift == null ? null : shift.start(), absence == null ? null : absence.kind(),
+                    shiftStartTime, absence == null ? null : absence.kind(),
                     absence != null && typeVisible ? absence.typeCode() : null,
                     month == null ? null : month.usedMin(), month == null ? null : month.capMin(),
                     year == null ? null : year.usedMin(), year == null ? null : year.capMin(), level));
@@ -193,6 +219,89 @@ public class MssDashboardService {
                 .map(x -> new PendingView(x.kind(), x.id(), x.employmentId(), x.date(), x.workflowInstanceId()))
                 .toList(), warn, exceeded);
     }
+
+    // Dev4 ta-p2-r2 (D-ta-int-03) --------------------------------------------------------------------------------
+
+    /**
+     * The member's day: planned day and shift, the location zone, the first valid punch attached to the work date,
+     * the latest arrival that is not late (expected arrival + grace; null when the shift never makes anyone late) and
+     * the end of the shift band.
+     */
+    record DayView(PlannedDay planned, Shift shift, ZoneId zone, LocalDateTime firstIn, LocalDateTime dueBy,
+            LocalDateTime bandEnd) {
+    }
+
+    private DayView dayView(UUID employmentId, LocalDate d) {
+        ZoneId zone = punchStore.placement(employmentId, d)
+                .flatMap(pl -> pl.locationId() == null ? java.util.Optional.empty()
+                        : timesheets.locationZone(pl.locationId(), d))
+                .map(z -> {
+                    try {
+                        return ZoneId.of(z);
+                    } catch (RuntimeException ex) {
+                        return null;
+                    }
+                }).orElse(BusinessClock.VIETNAM);
+        List<PlannedDay> plan = plans.planned(employmentId, d.minusDays(1), d.plusDays(1));
+        Map<UUID, ShiftRow> rows = shiftStore.shifts(plan.stream().map(PlannedDay::shiftId)
+                .filter(Objects::nonNull).distinct().toList());
+        Map<LocalDate, Shift> shiftByDate = new HashMap<>();
+        PlannedDay planned = null;
+        for (PlannedDay x : plan) {
+            if (x.date().equals(d)) {
+                planned = x;
+            }
+            if (x.scheduled() && x.shiftId() != null && rows.containsKey(x.shiftId())) {
+                shiftByDate.put(x.date(), shift(rows.get(x.shiftId())));
+            }
+        }
+        Shift shift = planned != null && planned.scheduled() ? shiftByDate.get(d) : null;
+        List<Punch> raw = new ArrayList<>();
+        for (PunchRow r : punchStore.punchesOfEmployment(employmentId, d.minusDays(1), d.plusDays(1))) {
+            if ("VALID".equals(r.validationStatus())) {
+                raw.add(new Punch(r.id(), r.punchAt(), r.direction(), "RAW"));
+            }
+        }
+        List<Punch> mine = PunchAttachment.attach(raw, shiftByDate, zone).byDate().getOrDefault(d, List.of());
+        LocalDateTime first = mine.stream().map(Punch::at).min(java.util.Comparator.naturalOrder())
+                .map(at -> LocalDateTime.ofInstant(at, zone)).orElse(null);
+        if (shift == null) {
+            return new DayView(planned, null, zone, first, null, null);
+        }
+        LocalDateTime start = d.atTime(shift.layout().start());
+        LocalDateTime bandEnd = start.plusMinutes(shift.layout().spanMinutes());
+        LocalDateTime expected;
+        if (shift.flex()) {
+            // as ShiftKindRules.anchors: a FLEX shift is late only against its core start; without core hours never
+            expected = shift.coreStart() == null || shift.coreEnd() == null ? null
+                    : start.plusMinutes(shift.layout().offset(shift.coreStart()));
+        } else {
+            expected = start; // FIXED, and the first block of a SPLIT shift
+        }
+        int grace = shift.graceInMin();
+        PolicyResolver resolver = policies.getIfAvailable();
+        if (resolver != null) {
+            var tol = resolver.tolerance(employmentId, d).orElse(null);
+            if (tol != null && tol.rules() != null && tol.rules().late() != null) {
+                grace = tol.rules().late().graceMin();
+            }
+        }
+        return new DayView(planned, shift, zone, first, expected == null ? null : expected.plusMinutes(grace),
+                bandEnd);
+    }
+
+    /** The day model of a shift row (as daily processing builds it). */
+    private static Shift shift(ShiftRow r) {
+        var x = r.data();
+        List<ShiftLayout.Break> breaks = r.breaks().stream()
+                .map(b -> new ShiftLayout.Break(b.start(), b.end(), b.durationMin(), b.paid(), b.flexible(),
+                        b.splitGap())).toList();
+        return new Shift(r.id(), new ShiftLayout(x.startTime(), x.endTime(), breaks), x.graceInMin(), x.graceOutMin(),
+                x.roundingRuleCode(), x.punchWindowBeforeMin(), x.punchWindowAfterMin(), x.minMinutesHalfDay(),
+                x.minMinutesFullDay(), x.stdHours(), x.dayValue(), x.shiftGroupCode(), x.shiftKind(),
+                x.coreStartTime(), x.coreEndTime());
+    }
+    // end Dev4 ta-p2-r2
 
     private static String worst(CapView month, CapView year) {
         List<String> levels = new ArrayList<>();

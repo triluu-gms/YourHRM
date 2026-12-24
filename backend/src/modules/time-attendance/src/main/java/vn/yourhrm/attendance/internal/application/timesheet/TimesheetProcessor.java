@@ -372,8 +372,35 @@ public class TimesheetProcessor {
                 log.warn("Daily processing of {} on {} failed: {}", employmentId, d, ex.toString());
             }
         }
+        if (written > 0) {
+            notifyRecomputed(employmentId, from, to); // Dev4 ta-p2-r2 (D-ta-dev4-08 / 09)
+        }
         return new Summary(written, unchanged, frozen, skipped, failures);
     }
+
+    // Dev4 ta-p2-r2 (D-ta-dev4-08 / 09): confirmations and sign-offs follow a recalculation that changed days; a setter
+    // keeps the constructor unchanged for the merge
+    private ObjectProvider<TimesheetRecomputedSink> recomputedSinks;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setRecomputedSinks(ObjectProvider<TimesheetRecomputedSink> sinks) {
+        this.recomputedSinks = sinks;
+    }
+
+    private void notifyRecomputed(UUID employmentId, LocalDate from, LocalDate to) {
+        if (recomputedSinks == null) {
+            return;
+        }
+        recomputedSinks.orderedStream().forEach(sink -> {
+            try {
+                savepoint.executeWithoutResult(st -> sink.recomputed(employmentId, from, to));
+            } catch (RuntimeException ex) {
+                log.warn("Recalculation hook {} failed for {} {}..{}: {}", sink.getClass().getSimpleName(),
+                        employmentId, from, to, ex.toString());
+            }
+        });
+    }
+    // end Dev4 ta-p2-r2
 
     // Dev3 ta-p2: optional policy resolution (BR-ATT-083); a setter keeps the constructor unchanged for the merge
     private PolicyResolver policies;

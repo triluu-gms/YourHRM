@@ -53,7 +53,8 @@
     "disputed": "Disputed",
     "signoff": "Sign-off",
     "answer": "My answer",
-    "window": "Window"
+    "window": "Window",
+    "openDisputes": "Disputes in progress"
   },
   "team": {
     "title": "Team calendar",
@@ -94,8 +95,10 @@
     "answer": {
       "CONFIRMED": "Confirmed",
       "DISPUTED": "Disputed",
-      "NONE": "Not answered"
-    }
+      "NONE": "Not answered",
+      "RECONFIRM_REQUIRED": "To confirm again"
+    },
+    "reconfirmAlert": "The timesheet of a period you confirmed was recalculated and its days / hours changed. Please review and confirm it again."
   },
   "signoff": {
     "title": "Timesheet sign-off",
@@ -111,7 +114,9 @@
     "state": {
       "SIGNED": "Signed",
       "REVOKED": "Revoked"
-    }
+    },
+    "autoRevoked": "Revoked automatically: the timesheet was recalculated",
+    "blockedByDisputes": "Timesheet disputes are still being handled: sign after they are decided."
   },
   "escalation": {
     "run": "Escalate pending requests now",
@@ -146,6 +151,7 @@
     "no-days": "The org unit has no computed day in the period.",
     "not-signed": "The sign-off is not active.",
     "min-staffing-overlap": "A later minimum of this unit overlaps the range.",
-    "org-unit-not-in-scope": "The org unit is outside your data scope."
+    "org-unit-not-in-scope": "The org unit is outside your data scope.",
+    "open-disputes": "Timesheet disputes of the unit are still being handled; decide their correction requests before signing."
   }
 }

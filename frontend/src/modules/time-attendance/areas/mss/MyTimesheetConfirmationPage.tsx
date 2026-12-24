@@ -23,6 +23,10 @@ export function MyTimesheetConfirmationPage() {
       {q.isLoading && <Skeleton active />}
       {q.data && !enabled && q.data.length > 0 && <Alert type="info" showIcon message={t('confirm.disabled')} />}
       {q.data && q.data.length === 0 && <Empty />}
+      {/* Dev4 ta-p2-r2 (D-ta-dev4-08): a confirmed timesheet changed by a recalculation */}
+      {q.data?.some((p) => p.answer === 'RECONFIRM_REQUIRED') && (
+        <Alert style={{ marginBottom: 12 }} type="warning" showIcon message={t('confirm.reconfirmAlert')} />
+      )}
       {q.data && enabled && (
         <Card size="small">
           <Table<MyPeriod>
@@ -40,7 +44,11 @@ export function MyTimesheetConfirmationPage() {
               {
                 title: t('field.answer'),
                 render: (_, r) => (
-                  <Tag color={r.answer === 'CONFIRMED' ? 'green' : r.answer === 'DISPUTED' ? 'orange' : 'default'}>
+                  <Tag
+                    color={
+                      r.answer === 'CONFIRMED' ? 'green' : r.answer === 'DISPUTED' ? 'orange' : r.answer === 'RECONFIRM_REQUIRED' ? 'red' : 'default'
+                    }
+                  >
                     {t(`confirm.answer.${r.answer ?? 'NONE'}`)}
                   </Tag>
                 ),

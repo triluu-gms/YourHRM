@@ -61,6 +61,10 @@ public class NightlyJobService implements AttendanceJobs {
     @org.springframework.beans.factory.annotation.Autowired
     private ObjectProvider<vn.yourhrm.attendance.internal.application.escalation.PendingEscalationService> escalation;
     private final EntitlementCheck entitlement;
+    /** Dev4 ta-p2-r2 (D-ta-dev4-08); field-injected to keep the constructor unchanged. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private ObjectProvider<vn.yourhrm.attendance.internal.application.signoff.TimesheetConfirmationService>
+            confirmations;
 
     NightlyJobService(AttendanceJobStore store, PeriodService periods, TimesheetProcessor processor,
             LeaveBalanceService leave, CloseHoldService holds, AttendanceReminderJobs reminders,
@@ -120,6 +124,11 @@ public class NightlyJobService implements AttendanceJobs {
                     return new StepResult("ESCALATION", runs.stream().mapToInt(r -> r.escalated()).sum(),
                             runs.stream().flatMap(r -> r.failures().stream()).toList());
                 }));
+            }
+            // Dev4 ta-p2-r2 (D-ta-dev4-08): tell employees their timesheet confirmation window is open
+            if (confirmations != null && confirmations.getIfAvailable() != null) {
+                steps.add(step("CONFIRM_WINDOW_NOTICE", () -> new StepResult("CONFIRM_WINDOW_NOTICE",
+                        confirmations.getObject().notifyOpenWindows(today), List.of())));
             }
         } else {
             log.info("T&A nightly run of tenant {}: T&A is not entitled, only the hold reconciliation runs",
