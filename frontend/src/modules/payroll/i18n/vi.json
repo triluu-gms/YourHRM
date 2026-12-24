@@ -61,7 +61,11 @@
       "fxPolicies": "Chính sách tỷ giá",
       "costEstimate": "Ước tính chi phí lương",
       "costAllocation": "Phân bổ chi phí",
-      "starterTemplate": "Mẫu cấu hình Việt Nam"
+      "starterTemplate": "Mẫu cấu hình Việt Nam",
+      "paymentMethods": "Hình thức chi trả",
+      "advances": "Tạm ứng lương",
+      "myAdvances": "Tạm ứng lương",
+      "peopleEvents": "Sự kiện Nhân sự"
     }
   }
 }

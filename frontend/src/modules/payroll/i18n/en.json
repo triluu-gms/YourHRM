@@ -61,7 +61,11 @@
       "fxPolicies": "Exchange-rate policies",
       "costEstimate": "Pay cost estimate",
       "costAllocation": "Cost allocation",
-      "starterTemplate": "Vietnamese starter template"
+      "starterTemplate": "Vietnamese starter template",
+      "paymentMethods": "Payment methods",
+      "advances": "Salary advances",
+      "myAdvances": "Salary advances",
+      "peopleEvents": "People events"
     }
   }
 }

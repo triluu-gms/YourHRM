@@ -10,8 +10,9 @@ import { ApprovedRunSelect, downloadTo, useApprovedRunChoice } from '../../commo
 import { PayrollPermissions as P } from '../../permissions';
 import type { BankFile, BankFileLine, Generation } from './api';
 import { bankFilesApi } from './api';
-import { useBankFile, useBankFiles, useMarkSent } from './queries';
+import { useApproveFile, useBankFile, useBankFiles, useMarkSent } from './queries';
 import { GenerateDrawer, MissingPayees } from './forms';
+import { CashPayments, ReconciliationPanel } from './control';
 import { BANK_NS } from './i18n';
 
 /** Bank payment files of an approved run (US-PAY-100): generate per payer account, see, download, mark sent. */
@@ -22,13 +23,16 @@ export function BankFilesPage() {
   const choice = useApprovedRunChoice();
   const canGenerate = usePermission(P.BANKFILE_GENERATE);
   const canPay = usePermission(P.RUN_PAY);
+  const canApprove = usePermission(P.BANKFILE_APPROVE);
   const files = useBankFiles(choice.runId);
   const markSent = useMarkSent();
+  const approve = useApproveFile();
   const [generating, setGenerating] = useState(false);
   const [generation, setGeneration] = useState<Generation | null>(null);
   const [open, setOpen] = useState<UUID | null>(null);
   const run = choice.run;
   const rows = [...(files.data ?? [])].sort((a, b) => b.fileSeq - a.fileSeq);
+  const live = rows.some((f) => f.status === 'GENERATED' || f.status === 'FINANCE_APPROVED');
 
   const download = async (f: BankFile) => {
     try {
@@ -46,7 +50,7 @@ export function BankFilesPage() {
         extra={
           canGenerate && run ? (
             <Button type="primary" icon={<FileAddOutlined />} onClick={() => setGenerating(true)}>
-              {rows.some((f) => f.status === 'GENERATED') ? t('generate.again') : t('generate.button')}
+              {live ? t('generate.again') : t('generate.button')}
             </Button>
           ) : null
         }
@@ -97,7 +101,24 @@ export function BankFilesPage() {
                     <Button size="small" icon={<DownloadOutlined />} onClick={() => void download(f)}>
                       {t('files.download')}
                     </Button>
-                    {canPay && f.status === 'GENERATED' ? (
+                    {canApprove && f.status === 'GENERATED' ? (
+                      <ConfirmButton
+                        size="small"
+                        title={t('files.approveConfirm')}
+                        description={t('files.approveHint')}
+                        onConfirm={async () => {
+                          try {
+                            await approve.mutateAsync({ id: f.id, version: f.version });
+                            fb.done(t('files.approveDone'));
+                          } catch (e) {
+                            fb.failed(e);
+                          }
+                        }}
+                      >
+                        {t('files.approve')}
+                      </ConfirmButton>
+                    ) : null}
+                    {canPay && (f.status === 'GENERATED' || f.status === 'FINANCE_APPROVED') ? (
                       <ConfirmButton
                         size="small"
                         title={t('files.sentConfirm')}
@@ -120,9 +141,11 @@ export function BankFilesPage() {
           ]}
         />
       ) : null}
+      {run ? <CashPayments runId={run.id} /> : null}
       {generating && run ? (
         <GenerateDrawer
           run={run}
+          reasonRequired={live}
           onClose={() => setGenerating(false)}
           onDone={(g) => {
             setGenerating(false);
@@ -154,6 +177,8 @@ function FileDrawer({ id, onClose }: { id: UUID; onClose: () => void }) {
               { label: t('field.generationCount'), value: f.generationCount },
               { label: t('field.createdAt'), value: formatDateTime(f.createdAt) },
               { label: t('field.sentAt'), value: f.sentAt ? formatDateTime(f.sentAt) : null, hideEmpty: true },
+              { label: t('field.financeApprovedAt'), value: f.financeApprovedAt ? formatDateTime(f.financeApprovedAt) : null, hideEmpty: true },
+              { label: t('field.fileSha256'), value: f.fileSha256 ? <code style={{ fontSize: 11 }}>{f.fileSha256}</code> : null, hideEmpty: true },
             ]}
           />
           <Table<BankFileLine>
@@ -171,6 +196,7 @@ function FileDrawer({ id, onClose }: { id: UUID; onClose: () => void }) {
               { title: t('field.amount'), dataIndex: 'amount', align: 'right', render: (v: number) => formatMoney(v) },
             ]}
           />
+          <ReconciliationPanel file={f} />
         </>
       ) : null}
     </Drawer>

@@ -12,10 +12,33 @@
     "WRITTEN_OFF": "Đã xóa nợ",
     "CANCELLED": "Đã hủy"
   },
-  "instalmentStatus": { "SCHEDULED": "Theo lịch", "DEDUCTED": "Đã khấu trừ", "PARTIAL": "Khấu trừ một phần", "SKIPPED": "Bỏ qua", "CARRIED": "Chuyển kỳ sau", "WAIVED": "Miễn" },
-  "orderStatus": { "ACTIVE": "Đang khấu trừ", "PAUSED": "Tạm dừng", "COMPLETED": "Hoàn tất", "CANCELLED": "Đã hủy" },
-  "loanType": { "LOAN": "Khoản vay", "SALARY_ADVANCE": "Tạm ứng lương", "CASH_ADVANCE": "Tạm ứng tiền mặt" },
-  "txnType": { "DISBURSEMENT": "Giải ngân", "PAYROLL": "Khấu trừ qua lương", "REVERSAL": "Hoàn lại", "REPAYMENT": "Trả trước hạn", "WRITE_OFF": "Xóa nợ", "OPENING": "Số dư đầu kỳ" },
+  "instalmentStatus": {
+    "SCHEDULED": "Theo lịch",
+    "DEDUCTED": "Đã khấu trừ",
+    "PARTIAL": "Khấu trừ một phần",
+    "SKIPPED": "Bỏ qua",
+    "CARRIED": "Chuyển kỳ sau",
+    "WAIVED": "Miễn"
+  },
+  "orderStatus": {
+    "ACTIVE": "Đang khấu trừ",
+    "PAUSED": "Tạm dừng",
+    "COMPLETED": "Hoàn tất",
+    "CANCELLED": "Đã hủy"
+  },
+  "loanType": {
+    "LOAN": "Khoản vay",
+    "SALARY_ADVANCE": "Tạm ứng lương",
+    "CASH_ADVANCE": "Tạm ứng tiền mặt"
+  },
+  "txnType": {
+    "DISBURSEMENT": "Giải ngân",
+    "PAYROLL": "Khấu trừ qua lương",
+    "REVERSAL": "Hoàn lại",
+    "REPAYMENT": "Trả trước hạn",
+    "WRITE_OFF": "Xóa nợ",
+    "OPENING": "Số dư đầu kỳ"
+  },
   "orderType": {
     "COURT_ORDER": "Quyết định của tòa án",
     "DAMAGE_COMPENSATION": "Bồi thường thiệt hại",
@@ -24,7 +47,10 @@
     "LOAN": "Khoản vay",
     "OTHER": "Khác"
   },
-  "amountType": { "FIXED": "Số tiền cố định mỗi tháng", "PERCENT": "Tỷ lệ trên thực lĩnh" },
+  "amountType": {
+    "FIXED": "Số tiền cố định mỗi tháng",
+    "PERCENT": "Tỷ lệ trên thực lĩnh"
+  },
   "source": {
     "MANUAL": "Nhập tay",
     "COURT": "Tòa án",
@@ -149,5 +175,44 @@
     "due": "Phải thu",
     "months": "Thời gian",
     "source": "Nguồn"
+  },
+  "interest": {
+    "title": "Lãi khoản vay",
+    "none": "Khoản vay không tính lãi.",
+    "method": "Cách tính lãi",
+    "rate": "Lãi suất/năm",
+    "benchmark": "Lãi suất tham chiếu/năm",
+    "benchmarkHint": "Để tính phần ưu đãi lãi suất (chỉ để tham khảo, chưa đưa vào thuế TNCN).",
+    "total": "Tổng lãi",
+    "paid": "Đã thu",
+    "open": "Còn phải thu",
+    "amount": "Lãi",
+    "benefitColumn": "Ưu đãi",
+    "benefit": "Phần ưu đãi lãi so với {rate} %/năm: {amount} (tham khảo, chưa tính thuế TNCN – chờ xác nhận pháp lý).",
+    "set": "Áp dụng lãi",
+    "update": "Tính lại lãi",
+    "saved": "Đã lưu lãi khoản vay",
+    "remove": "Bỏ tính lãi",
+    "removeConfirm": "Bỏ tính lãi cho khoản vay này?",
+    "removed": "Đã bỏ tính lãi",
+    "rateRequired": "Nhập lãi suất",
+    "componentRequired": "Chọn khoản khấu trừ lãi",
+    "reschedules": "Lãi tính lại sau trả trước hạn (dư nợ giảm dần)",
+    "repaymentDate": "Ngày trả trước",
+    "repaymentAmount": "Số trả trước",
+    "fromMonth": "Từ tháng",
+    "before": "Lãi trước",
+    "after": "Lãi sau"
+  },
+  "interestMethod": {
+    "REDUCING": "Dư nợ giảm dần",
+    "FLAT": "Lãi phẳng (trên gốc ban đầu)"
+  },
+  "interestStatus": {
+    "SCHEDULED": "Chưa đến hạn",
+    "PAID": "Đã thu",
+    "PARTIAL": "Thu một phần",
+    "CARRIED": "Chuyển kỳ sau",
+    "WAIVED": "Miễn"
   }
 }

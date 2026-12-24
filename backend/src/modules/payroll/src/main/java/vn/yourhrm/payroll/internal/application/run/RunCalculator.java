@@ -152,6 +152,14 @@ public class RunCalculator {
         this.tx = new TransactionTemplate(payTransactionManager);
     }
 
+    // Dev4 pay-p2 (BR-PAY-086): People sources of inputs / orders copied to result_line.source_ref.sources
+    private vn.yourhrm.payroll.internal.application.peopleevents.ResultLineSources lineSources;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void lineSources(vn.yourhrm.payroll.internal.application.peopleevents.ResultLineSources lineSources) {
+        this.lineSources = lineSources;
+    }
+
     /** Chunk size (tests and measurements); a person's employments are never split. */
     void chunkSize(int size) {
         this.chunkSize = size;
@@ -436,12 +444,15 @@ public class RunCalculator {
 
         Set<UUID> persons = new LinkedHashSet<>();
         chunk.forEach(m -> persons.add(m.personId()));
-        Set<UUID> banked = banked(persons, run.paymentDate() != null ? run.paymentDate()
-                : plan.period().periodEnd());
+        LocalDate bankDate = run.paymentDate() != null ? run.paymentDate() : plan.period().periodEnd();
+        Set<UUID> banked = banked(persons, bankDate);
+        Map<UUID, Integer> accounts = accountCounts(persons, bankDate);
         Map<UUID, StatutoryIdentities.Identity> who = identities(persons, run.legalEntityId());
         Map<UUID, BigDecimal> previousNets = store.previousNets(employments, run.periodMonth());
         boolean regular = RunTypes.REGULAR.equals(run.runType());
         Map<String, UUID> components = new HashMap<>(plan.components());
+        Map<UUID, Map<String, List<Map<String, Object>>>> traced = lineSources == null ? Map.of()
+                : lineSources.sources(run.payPeriodId(), run.periodMonth(), run.runType(), employments);
 
         for (Member m : chunk) {
             RunStore.Snapshot snap = snapshots.get(m.employmentId());
@@ -478,6 +489,9 @@ public class RunCalculator {
                 // close rules (register the code there when they land)
                 findings.addAll(RunChecks.pitRetroOriginParamsMissing(
                         RetroPay.pitRetroParamsMissing(header.get("retro")), plan.levels()));
+                // BR-PAY-111 / PAY-P2-25: more than 2 salary accounts in People blocks the employee
+                findings = RunChecks.withAccountLimit(findings, accounts.getOrDefault(m.personId(), 0),
+                        r.totals().net(), plan.levels());
                 status = RunChecks.status(false, findings);
             }
             String basis = payBasis(r, header);
@@ -509,6 +523,10 @@ public class RunCalculator {
                     Map<String, Object> src = new LinkedHashMap<>();
                     src.put("kind", l.kind());
                     src.put("detail", l.detail());
+                    List<Map<String, Object>> people = traced.getOrDefault(m.employmentId(), Map.of()).get(l.code());
+                    if (people != null) {
+                        src.put("sources", people);
+                    }
                     lines.add(new RunStore.NewLine(componentId, l.code(), ++seq, l.segmentFrom(), l.segmentTo(),
                             l.quantity(), l.rate(), l.amount(), l.amountUnrounded(), l.taxable(), l.exempt(), src));
                 }
@@ -560,6 +578,15 @@ public class RunCalculator {
             return store.personsWithBank(persons, asOf);
         }
         return people.personsWithActiveAccount(persons, asOf);
+    }
+
+    /** ACTIVE salary accounts per person on the payment date (PAY-P2-25), from People like {@link #banked}. */
+    private Map<UUID, Integer> accountCounts(Set<UUID> persons, LocalDate asOf) {
+        PayeeBankAccounts people = payees.getIfAvailable();
+        if (persons.isEmpty()) {
+            return Map.of();
+        }
+        return people == null ? store.bankAccountCounts(persons, asOf) : people.activeAccountCounts(persons, asOf);
     }
 
     private Map<UUID, StatutoryIdentities.Identity> identities(Set<UUID> persons, UUID legalEntityId) {

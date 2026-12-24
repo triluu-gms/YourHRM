@@ -1,0 +1,60 @@
+{
+  "title": "Salary advances",
+  "subTitle": "Advances within the cap, approved through the loan workflow, recovered by the regular run of the deduction month",
+  "empty": "No salary advance requests",
+  "pickFilter": "Pick a legal entity or an employee.",
+  "mine": {
+    "title": "My salary advances",
+    "subTitle": "Ask for part of your pay in advance; it is deducted in the pay of the deduction month",
+    "empty": "You have no salary advance requests"
+  },
+  "request": {
+    "button": "Request an advance",
+    "title": "Salary advance request",
+    "submit": "Send request",
+    "hint": "The request goes through the loan approval workflow; the whole amount is deducted in the regular run of the deduction month.",
+    "monthHint": "The month whose regular run recovers the advance.",
+    "employeeRequired": "Pick the employee",
+    "amountRequired": "Enter the amount",
+    "overCap": "Above what is left of the month's cap",
+    "done": "Advance request sent"
+  },
+  "cap": {
+    "available": "{available} still available (cap {cap} = {pct} % of the agreed salary)",
+    "noSalary": "No agreed salary for this month: no advance possible."
+  },
+  "channel": {
+    "OUTSIDE_PAYROLL": "Paid by finance (cash / transfer)",
+    "ADVANCE_RUN": "Paid by the advance run (OFFCYCLE)"
+  },
+  "status": {
+    "PENDING_APPROVAL": "Pending approval",
+    "APPROVED": "Approved",
+    "REJECTED": "Rejected",
+    "CANCELLED": "Cancelled",
+    "PAID": "Paid",
+    "RECOVERED": "Recovered"
+  },
+  "action": {
+    "paid": "Paid",
+    "paidConfirm": "Record this advance as paid?",
+    "paidDone": "Advance payment recorded",
+    "cancel": "Cancel",
+    "cancelConfirm": "Cancel this advance?",
+    "cancelDone": "Advance request cancelled",
+    "withdraw": "Withdraw",
+    "withdrawConfirm": "Withdraw the advance request?"
+  },
+  "field": {
+    "legalEntity": "Legal entity",
+    "employee": "Employee",
+    "status": "Status",
+    "requestNo": "Request no",
+    "deductionMonth": "Deduction month",
+    "amount": "Amount",
+    "capAmount": "Cap",
+    "payChannel": "Paid by",
+    "paidAt": "Paid on",
+    "reason": "Reason"
+  }
+}

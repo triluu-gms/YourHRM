@@ -48,6 +48,16 @@ public final class RunChecks {
      * are missing, so the retro was taxed in the payment month. WARN by default (never silent).
      */
     public static final String PIT_RETRO_ORIGIN_PARAMS_MISSING = "PIT_RETRO_ORIGIN_PARAMS_MISSING";
+
+    /**
+     * BR-PAY-111 (decision PAY-P2-25): People returned more active salary accounts than the net may be split into
+     * ({@value #MAX_SALARY_ACCOUNTS}); Payroll does not pick the accounts itself.
+     */
+    public static final String BANK_ACCOUNTS_ABOVE_LIMIT = "BANK_ACCOUNTS_ABOVE_LIMIT";
+    /** BR-PAY-111: the net is split into at most 2 bank accounts (plus cash). */
+    // PAY-INTEGRATE (People): the limit belongs at entry in People (hr.bank_account, US-PPL-032); this check stays
+    // as Payroll's safety net once People refuses a third ACTIVE salary account
+    public static final int MAX_SALARY_ACCOUNTS = 2;
     // run level
     public static final String ATTENDANCE_NOT_CLOSED = "ATTENDANCE_NOT_CLOSED";
     public static final String ATTENDANCE_STALE = "ATTENDANCE_STALE";
@@ -61,6 +71,7 @@ public final class RunChecks {
             Map.entry(INSURANCE_DECISION_MISSING, WARN), Map.entry(CALCULATION_ERROR, BLOCK),
             Map.entry(PROBATION_PAY_AFTER_END, WARN), Map.entry(FX_DEFAULT_POLICY, WARN),
             Map.entry(PIT_RETRO_ORIGIN_PARAMS_MISSING, WARN),
+            Map.entry(BANK_ACCOUNTS_ABOVE_LIMIT, BLOCK),
             Map.entry(ATTENDANCE_NOT_CLOSED, BLOCK), Map.entry(ATTENDANCE_STALE, BLOCK),
             Map.entry(INPUTS_CHANGED, BLOCK), Map.entry(POPULATION_DIFFERENCE, WARN));
 
@@ -216,6 +227,21 @@ public final class RunChecks {
                     + String.join(", ", originMonths.stream().map(m -> m.length() >= 7 ? m.substring(0, 7) : m)
                             .toList())
                     + " are missing: the retro pay was taxed with the payment month's parameters", levels);
+        }
+        return out;
+    }
+
+    /**
+     * {@code findings} plus {@link #BANK_ACCOUNTS_ABOVE_LIMIT} (BLOCK by default) when an employee to be paid has more
+     * than {@value #MAX_SALARY_ACCOUNTS} active salary accounts (BR-PAY-111, decision PAY-P2-25).
+     */
+    public static List<Finding> withAccountLimit(List<Finding> findings, int activeAccounts, BigDecimal net,
+            Map<String, String> levels) {
+        List<Finding> out = new ArrayList<>(findings);
+        if (activeAccounts > MAX_SALARY_ACCOUNTS && net != null && net.signum() > 0) {
+            add(out, BANK_ACCOUNTS_ABOVE_LIMIT, BLOCK, "The employee has " + activeAccounts + " active salary"
+                    + " accounts in People; the net pay is split into at most " + MAX_SALARY_ACCOUNTS
+                    + " accounts (plus cash): close the extra accounts in People", levels);
         }
         return out;
     }

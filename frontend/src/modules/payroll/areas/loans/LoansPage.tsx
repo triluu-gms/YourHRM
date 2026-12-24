@@ -12,6 +12,7 @@ import { LOAN_STATUSES, type Loan } from './api';
 import { useLoan, useLoanActions, useLoanBalance, useLoans } from './queries';
 import { CreateLoanDrawer, LoanActionModal, type LoanDialog } from './forms';
 import { LoanSchedule, LoanStatusTag } from './components';
+import { InterestPanel } from './interest';
 import { LOANS_NS } from './i18n';
 
 /** Employee loans and advances (US-PAY-089): by legal entity or employee, create, approve, pause, repay, write off. */
@@ -203,6 +204,7 @@ function LoanDrawer({ id, onClose }: { id: UUID; onClose: () => void }) {
           />
           {l.status === 'PENDING_APPROVAL' ? <Alert type="info" showIcon style={{ marginBottom: 12 }} message={t('detail.pending')} /> : null}
           <LoanSchedule schedule={l.schedule ?? []} transactions={l.transactions ?? []} />
+          <InterestPanel loan={l} />
         </>
       ) : null}
       {dialog && l ? (

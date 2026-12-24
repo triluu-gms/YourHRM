@@ -37,6 +37,13 @@ export const BOOLEAN_FLAGS = [
 ] as const;
 export type BooleanFlag = (typeof BOOLEAN_FLAGS)[number];
 
+/**
+ * System components whose PIT / SI flags are fixed (decision PAY-P2-27; server `LockedFlags`): ADVANCE_PAY is
+ * PIT-exempt and in neither the SI nor the trade-union basis, so a salary advance is not taxed or insured twice.
+ */
+export const LOCKED_FLAG_CODES: readonly string[] = ['ADVANCE_PAY'];
+export const LOCKED_FLAGS: readonly BooleanFlag[] = ['siBasis', 'tuBasis'];
+
 // ------------------------------------------------------------------------------------------------ records
 
 /** `ComponentCatalogueService.ComponentView`. */

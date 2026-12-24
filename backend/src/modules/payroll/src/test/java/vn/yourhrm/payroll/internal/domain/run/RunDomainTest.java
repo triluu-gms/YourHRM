@@ -174,6 +174,21 @@ class RunDomainTest {
         assertThat(RunChecks.status(true, List.of())).isEqualTo("ERROR");
     }
 
+    /** BR-PAY-111, decision PAY-P2-25: more than 2 salary accounts in People block the employee. */
+    @Test
+    void moreThanTwoSalaryAccountsBlock() {
+        List<RunChecks.Finding> none = List.of();
+        assertThat(RunChecks.withAccountLimit(none, 2, d("1000000"), Map.of())).isEmpty();
+        List<RunChecks.Finding> f = RunChecks.withAccountLimit(none, 3, d("1000000"), Map.of());
+        assertThat(f).extracting(RunChecks.Finding::code, RunChecks.Finding::severity)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(RunChecks.BANK_ACCOUNTS_ABOVE_LIMIT, "BLOCK"));
+        assertThat(RunChecks.status(false, f)).isEqualTo("EXCEPTION");
+        assertThat(RunChecks.withAccountLimit(none, 3, BigDecimal.ZERO, Map.of())).isEmpty();
+        assertThat(RunChecks.withAccountLimit(none, 3, d("1000000"),
+                Map.of(RunChecks.BANK_ACCOUNTS_ABOVE_LIMIT, "WARN"))).extracting(RunChecks.Finding::severity)
+                .containsExactly("WARN");
+    }
+
     /** BR-PAY-022/024, decision PPL-Q1: a probation % in force after the probation end is a warning. */
     @Test
     void probationPayAfterTheProbationEndIsWarned() {

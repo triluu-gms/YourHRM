@@ -56,6 +56,9 @@ export interface BankFile {
   sentAt?: ISOInstant | null;
   cancelledAt?: ISOInstant | null;
   version: number;
+  /** SHA-256 of the file stored at generation (BR-PAY-112). */
+  fileSha256?: string | null;
+  financeApprovedAt?: ISOInstant | null;
 }
 
 export interface BankFileLine {
@@ -76,7 +79,7 @@ export interface BankFileDetail {
   lines: BankFileLine[];
 }
 
-/** A payee left out of the files: NO_ACCOUNT or CURRENCY. */
+/** A payee left out of the files: NO_ACCOUNT, CURRENCY or TOO_MANY_ACCOUNTS (PAY-P2-25). */
 export interface MissingPayee {
   employmentId: UUID;
   employeeNo: string;
@@ -92,6 +95,104 @@ export interface Generation {
   files: BankFile[];
   missing: MissingPayee[];
   skipped: number;
+  /** The cash parts of the generation (BR-PAY-111). */
+  cash?: CashPayment[];
+}
+
+/** `PaymentStore.CashRow`: the cash part of a payee of a run, paid outside the bank file (BR-PAY-111). */
+export interface CashPayment {
+  id: UUID;
+  runId: UUID;
+  generation: number;
+  runEmployeeId: UUID;
+  employmentId: UUID;
+  personId?: UUID | null;
+  employeeNo?: string | null;
+  payeeName: string;
+  amount: number;
+  currencyCode: string;
+  status: 'PENDING' | 'PAID' | 'CANCELLED';
+  paidAt?: ISOInstant | null;
+  paidBy?: UUID | null;
+  receiptNo?: string | null;
+  version: number;
+}
+
+export interface Totals {
+  count: number;
+  amount: number;
+}
+
+/** `BankFileControlStore.Import`: one import of the bank's result file. */
+export interface StatusImport {
+  id: UUID;
+  sourceName?: string | null;
+  sourceSha256: string;
+  rowCount: number;
+  paidCount: number;
+  rejectedCount: number;
+  unmatchedCount: number;
+  paidAmount: number;
+  rejectedAmount: number;
+  fileStatusAfter: string;
+  importedAt: ISOInstant;
+  importedBy?: UUID | null;
+}
+
+/** `BankFileControlStore.ImportRow`: only the last 4 digits of an account are kept. */
+export interface StatusImportRow {
+  rowNo: number;
+  lineNo?: number | null;
+  accountNoLast4?: string | null;
+  amount?: number | null;
+  bankStatus?: string | null;
+  bankRef?: string | null;
+  rejectReason?: string | null;
+  matchResult: 'PAID' | 'REJECTED' | 'UNMATCHED' | 'AMOUNT_MISMATCH' | 'ALREADY_FINAL' | 'INVALID';
+}
+
+export interface ControlEvent {
+  id: UUID;
+  fileId: UUID;
+  action: string;
+  reason?: string | null;
+  fileSha256?: string | null;
+  details?: string | null;
+  actorId?: UUID | null;
+  occurredAt: ISOInstant;
+}
+
+export interface LineResult {
+  lineNo: number;
+  employeeNo: string;
+  payeeName: string;
+  bankCode?: string | null;
+  accountNoMasked: string;
+  amount: number;
+  status: string;
+  bankRef?: string | null;
+  rejectReason?: string | null;
+}
+
+/** `BankFileControlService.Reconciliation` (BR-PAY-112). */
+export interface Reconciliation {
+  fileId: UUID;
+  status: string;
+  fileSha256?: string | null;
+  lineCount: number;
+  totalAmount: number;
+  byStatus: Record<string, Totals>;
+  outstandingAmount: number;
+  rejected: LineResult[];
+  cashPending: Totals;
+  cashPaid: Totals;
+  imports: StatusImport[];
+  events: ControlEvent[];
+}
+
+export interface ImportResult {
+  summary: StatusImport;
+  rows: StatusImportRow[];
 }
 
 export interface GenerateBody {
@@ -99,6 +200,8 @@ export interface GenerateBody {
   interbankTemplateId?: UUID | null;
   payerBankAccountId?: UUID | null;
   paymentDate?: ISODate | null;
+  /** Required when the run already has live files (BR-PAY-112). */
+  reason?: string | null;
 }
 
 const T = '/payroll/bank-file-templates';
@@ -121,4 +224,16 @@ export const bankFilesApi = {
   file: (id: UUID) => http.get<BankFileDetail>(`/payroll/bank-files/${id}`),
   contentPath: (id: UUID) => `/payroll/bank-files/${id}/content`,
   markSent: (id: UUID, version: number) => http.post<BankFile>(`/payroll/bank-files/${id}/sent`, { version }),
+  // BR-PAY-112 (Dev4 pay-p2)
+  approve: (id: UUID, version: number) => http.post<BankFile>(`/payroll/bank-files/${id}/approve`, { version }),
+  importStatus: (id: UUID, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return http.post<ImportResult>(`/payroll/bank-files/${id}/status-imports`, form);
+  },
+  reconciliation: (id: UUID) => http.get<Reconciliation>(`/payroll/bank-files/${id}/reconciliation`),
+  importRows: (id: UUID, importId: UUID) => http.get<StatusImportRow[]>(`/payroll/bank-files/${id}/status-imports/${importId}/rows`),
+  // BR-PAY-111 (Dev4 pay-p2)
+  cash: (runId: UUID) => http.get<CashPayment[]>(`/payroll/runs/${runId}/cash-payments`),
+  cashPaid: (id: UUID, receiptNo: string | null, version: number) => http.post<CashPayment>(`/payroll/cash-payments/${id}/paid`, { receiptNo, version }),
 };

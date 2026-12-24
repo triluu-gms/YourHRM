@@ -267,6 +267,24 @@ public class BankAccountService implements PayeeBankAccounts {
                 .param("t", tenant()).param("p", personIds).param("d", asOf).query(UUID.class).list());
     }
 
+    /** {@link PayeeBankAccounts}: ACTIVE accounts valid on {@code asOf} per person, counted (nothing decrypted). */
+    @Override
+    @HrTransactional(readOnly = true)
+    public Map<UUID, Integer> activeAccountCounts(java.util.Collection<UUID> personIds, LocalDate asOf) {
+        Map<UUID, Integer> out = new java.util.HashMap<>();
+        if (personIds == null || personIds.isEmpty()) {
+            return out;
+        }
+        db.jdbc().sql("""
+                        select person_id, count(*) from hr.bank_account
+                         where tenant_id = :t and person_id in (:p) and status = 'ACTIVE'
+                           and valid_from <= :d and (valid_to is null or valid_to > :d)
+                         group by person_id""")
+                .param("t", tenant()).param("p", personIds).param("d", asOf)
+                .query((rs, n) -> out.put(rs.getObject(1, UUID.class), rs.getInt(2))).list();
+        return out;
+    }
+
     /**
      * Applies the outcome of a {@code hr.BANK_ACCOUNT_CHANGE} approval (workflow listener). Idempotent.
      *

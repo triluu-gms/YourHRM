@@ -12,10 +12,33 @@
     "WRITTEN_OFF": "Written off",
     "CANCELLED": "Cancelled"
   },
-  "instalmentStatus": { "SCHEDULED": "Scheduled", "DEDUCTED": "Deducted", "PARTIAL": "Partly deducted", "SKIPPED": "Skipped", "CARRIED": "Carried over", "WAIVED": "Waived" },
-  "orderStatus": { "ACTIVE": "Active", "PAUSED": "Paused", "COMPLETED": "Completed", "CANCELLED": "Cancelled" },
-  "loanType": { "LOAN": "Loan", "SALARY_ADVANCE": "Salary advance", "CASH_ADVANCE": "Cash advance" },
-  "txnType": { "DISBURSEMENT": "Disbursement", "PAYROLL": "Payroll deduction", "REVERSAL": "Reversal", "REPAYMENT": "Early repayment", "WRITE_OFF": "Write-off", "OPENING": "Opening balance" },
+  "instalmentStatus": {
+    "SCHEDULED": "Scheduled",
+    "DEDUCTED": "Deducted",
+    "PARTIAL": "Partly deducted",
+    "SKIPPED": "Skipped",
+    "CARRIED": "Carried over",
+    "WAIVED": "Waived"
+  },
+  "orderStatus": {
+    "ACTIVE": "Active",
+    "PAUSED": "Paused",
+    "COMPLETED": "Completed",
+    "CANCELLED": "Cancelled"
+  },
+  "loanType": {
+    "LOAN": "Loan",
+    "SALARY_ADVANCE": "Salary advance",
+    "CASH_ADVANCE": "Cash advance"
+  },
+  "txnType": {
+    "DISBURSEMENT": "Disbursement",
+    "PAYROLL": "Payroll deduction",
+    "REVERSAL": "Reversal",
+    "REPAYMENT": "Early repayment",
+    "WRITE_OFF": "Write-off",
+    "OPENING": "Opening balance"
+  },
   "orderType": {
     "COURT_ORDER": "Court order",
     "DAMAGE_COMPENSATION": "Damage compensation",
@@ -24,7 +47,10 @@
     "LOAN": "Loan",
     "OTHER": "Other"
   },
-  "amountType": { "FIXED": "Fixed amount per month", "PERCENT": "Percentage of the net pay" },
+  "amountType": {
+    "FIXED": "Fixed amount per month",
+    "PERCENT": "Percentage of the net pay"
+  },
   "source": {
     "MANUAL": "Entered by hand",
     "COURT": "Court",
@@ -149,5 +175,44 @@
     "due": "Due",
     "months": "Months",
     "source": "Source"
+  },
+  "interest": {
+    "title": "Loan interest",
+    "none": "The loan is interest-free.",
+    "method": "Interest method",
+    "rate": "Rate per year",
+    "benchmark": "Benchmark rate per year",
+    "benchmarkHint": "To compute the preferential-rate benefit (information only, not in PIT yet).",
+    "total": "Total interest",
+    "paid": "Recovered",
+    "open": "Still due",
+    "amount": "Interest",
+    "benefitColumn": "Benefit",
+    "benefit": "Preferential-rate benefit against {rate} %/year: {amount} (information only, not taxed – pending legal confirmation).",
+    "set": "Apply interest",
+    "update": "Recompute interest",
+    "saved": "Loan interest saved",
+    "remove": "Remove interest",
+    "removeConfirm": "Remove the interest of this loan?",
+    "removed": "Interest removed",
+    "rateRequired": "Enter the rate",
+    "componentRequired": "Pick the interest deduction component",
+    "reschedules": "Interest recalculated after early repayments (reducing balance)",
+    "repaymentDate": "Repayment date",
+    "repaymentAmount": "Repaid",
+    "fromMonth": "From month",
+    "before": "Interest before",
+    "after": "Interest after"
+  },
+  "interestMethod": {
+    "REDUCING": "Reducing balance",
+    "FLAT": "Flat (on the original principal)"
+  },
+  "interestStatus": {
+    "SCHEDULED": "Not due yet",
+    "PAID": "Recovered",
+    "PARTIAL": "Partly recovered",
+    "CARRIED": "Carried forward",
+    "WAIVED": "Waived"
   }
 }

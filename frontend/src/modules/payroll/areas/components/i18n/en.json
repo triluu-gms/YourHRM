@@ -128,7 +128,8 @@
     "supersedeHint": "Creates a draft with the same content from the chosen date. Change it, then activate it to replace the current version.",
     "retire": "Retire",
     "retireConfirm": "Retire this version? Only possible when no payroll run used it.",
-    "retired": "Version retired"
+    "retired": "Version retired",
+    "flagsLocked": "The PIT and SI flags of this system component are fixed: it is PIT-exempt and in neither the SI nor the trade-union basis, so the advance is not taxed or insured twice (the regular run taxes the full salary)."
   },
   "dependencies": {
     "tab": "Dependencies",

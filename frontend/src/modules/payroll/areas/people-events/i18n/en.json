@@ -1,0 +1,52 @@
+{
+  "title": "People events in payroll",
+  "subTitle": "Rewards, expense reimbursements, appraisals, advance deductions, training refunds and secondments from People, and the pay inputs / deductions they became",
+  "empty": "No events",
+  "pickFilter": "Pick a legal entity or an employee.",
+  "retryPending": "Retry pending events",
+  "retryPendingDone": "{applied} events applied",
+  "action": {
+    "retry": "Retry",
+    "retryDone": "Retried",
+    "ignore": "Ignore",
+    "ignoreTitle": "Ignore the event",
+    "ignoreReason": "Reason to ignore",
+    "ignoreRequired": "Give the reason",
+    "ignoreDone": "Event ignored"
+  },
+  "status": {
+    "RECEIVED": "Received",
+    "APPLIED": "Applied",
+    "PENDING": "Waiting for an open period",
+    "NEEDS_REVIEW": "Needs C&B review",
+    "FAILED": "Failed",
+    "IGNORED": "Ignored",
+    "CANCELLED": "Cancelled"
+  },
+  "eventType": {
+    "people.RewardApproved": "Reward",
+    "people.ExpenseReimbursementApproved": "Expense reimbursement",
+    "people.AppraisalFinalised": "Appraisal result",
+    "people.AdvanceDeductionRequested": "Advance deduction",
+    "people.TrainingRefundRequested": "Training refund",
+    "people.TrainingRefundCancelled": "Training refund cancelled",
+    "people.SecondmentChanged": "Secondment"
+  },
+  "appliedKind": {
+    "VARIABLE_INPUT": "Pay input",
+    "DEDUCTION_ORDER": "Deduction order",
+    "REVIEW": "Recorded for review"
+  },
+  "field": {
+    "legalEntity": "Legal entity",
+    "employee": "Employee",
+    "status": "Status",
+    "eventType": "Event",
+    "referenceNo": "Reference",
+    "targetMonth": "Pay month",
+    "amount": "Amount",
+    "appliedKind": "Became",
+    "message": "Note",
+    "attempts": "Attempts"
+  }
+}
