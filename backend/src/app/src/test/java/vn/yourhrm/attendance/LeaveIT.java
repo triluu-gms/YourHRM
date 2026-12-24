@@ -395,7 +395,7 @@ class LeaveIT extends IntegrationTest {
         assertThat(ADMIN.queryForList("""
                 select r.code from core.role_permission rp join core.role r
                     on r.tenant_id = rp.tenant_id and r.id = rp.role_id
-                 where r.tenant_id = ? and r.is_system and r.template_version = 3 and rp.permission_code = ?""",
+                 where r.tenant_id = ? and r.is_system and r.template_version >= 3 and rp.permission_code = ?""",
                 String.class, w.tenant(), AttendancePermissions.LEAVE_REQUEST_VIEW_ATTACHMENT))
                 .contains("LINE_MANAGER", "HR_ADMIN");
         assertThat(ADMIN.queryForList("""

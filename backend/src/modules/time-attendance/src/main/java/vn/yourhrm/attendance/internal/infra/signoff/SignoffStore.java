@@ -23,13 +23,29 @@ public class SignoffStore {
 
     public record Confirmation(UUID id, UUID periodId, UUID employmentId, UUID legalEntityId, UUID orgUnitId,
             String status, String comment, List<UUID> correctionIds, Instant answeredAt, Instant disputeClosedAt,
-            String disputeCloseReason) {
+            String disputeCloseReason, UUID disputeClosedBy, String disputeClosedByName) {
+
+        // Dev4 ta-p2-r4 (D-ta-r3-dev4-02): who closed the dispute (user account id and its display name for HR)
+        /** Dev4 ta-p2-r3 shape: the closure without its author. */
+        public Confirmation(UUID id, UUID periodId, UUID employmentId, UUID legalEntityId, UUID orgUnitId,
+                String status, String comment, List<UUID> correctionIds, Instant answeredAt, Instant disputeClosedAt,
+                String disputeCloseReason) {
+            this(id, periodId, employmentId, legalEntityId, orgUnitId, status, comment, correctionIds, answeredAt,
+                    disputeClosedAt, disputeCloseReason, null, null);
+        }
+
+        /** The same answer with the display name of the user who closed the dispute. */
+        public Confirmation withClosedByName(String name) {
+            return new Confirmation(id, periodId, employmentId, legalEntityId, orgUnitId, status, comment,
+                    correctionIds, answeredAt, disputeClosedAt, disputeCloseReason, disputeClosedBy, name);
+        }
+        // end Dev4 ta-p2-r4
 
         /** Dev4 ta-p2-r3: the answer without the dispute closure (callers of the round-2 shape). */
         public Confirmation(UUID id, UUID periodId, UUID employmentId, UUID legalEntityId, UUID orgUnitId,
                 String status, String comment, List<UUID> correctionIds, Instant answeredAt) {
             this(id, periodId, employmentId, legalEntityId, orgUnitId, status, comment, correctionIds, answeredAt,
-                    null, null);
+                    null, null, null, null);
         }
     }
 
@@ -61,7 +77,7 @@ public class SignoffStore {
     public Optional<Confirmation> confirmation(UUID periodId, UUID employmentId) {
         return db.jdbc().sql("""
                         select id, period_id, employment_id, legal_entity_id, org_unit_id, status, comment,
-                               correction_ids, answered_at, dispute_closed_at, dispute_close_reason
+                               correction_ids, answered_at, dispute_closed_at, dispute_close_reason, dispute_closed_by
                           from att.timesheet_confirmation where tenant_id = :t and period_id = :p
                            and employment_id = :e""")
                 .param("t", tenant()).param("p", periodId).param("e", employmentId).query(SignoffStore::confirmation)
@@ -72,7 +88,7 @@ public class SignoffStore {
         SqlFragment f = scope.toSql(new Columns("legal_entity_id", "org_unit_id", null, "employment_id"), "sc");
         return db.jdbc().sql("""
                         select id, period_id, employment_id, legal_entity_id, org_unit_id, status, comment,
-                               correction_ids, answered_at, dispute_closed_at, dispute_close_reason
+                               correction_ids, answered_at, dispute_closed_at, dispute_close_reason, dispute_closed_by
                           from att.timesheet_confirmation where tenant_id = :t and period_id = :p and """ + " "
                         + f.sql() + " order by answered_at")
                 .param("t", tenant()).param("p", periodId).params(f.params()).query(SignoffStore::confirmation)
@@ -103,7 +119,7 @@ public class SignoffStore {
                 rs.getObject("employment_id", UUID.class), rs.getObject("legal_entity_id", UUID.class),
                 rs.getObject("org_unit_id", UUID.class), rs.getString("status"), rs.getString("comment"), ids,
                 instant(rs.getTimestamp("answered_at")), instant(rs.getTimestamp("dispute_closed_at")),
-                rs.getString("dispute_close_reason"));
+                rs.getString("dispute_close_reason"), rs.getObject("dispute_closed_by", UUID.class), null);
     }
 
     // ------------------------------------------------------------------------------------------------ sign-off
@@ -410,7 +426,7 @@ public class SignoffStore {
     public Optional<Confirmation> confirmationForUpdate(UUID id) {
         return db.jdbc().sql("""
                         select id, period_id, employment_id, legal_entity_id, org_unit_id, status, comment,
-                               correction_ids, answered_at, dispute_closed_at, dispute_close_reason
+                               correction_ids, answered_at, dispute_closed_at, dispute_close_reason, dispute_closed_by
                           from att.timesheet_confirmation where tenant_id = :t and id = :id for update""")
                 .param("t", tenant()).param("id", id).query(SignoffStore::confirmation).optional();
     }
