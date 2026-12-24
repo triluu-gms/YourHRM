@@ -207,6 +207,14 @@
     "alreadyApplied": "Bạn đã ứng tuyển vị trí này",
     "noEmployment": "Không tìm thấy hợp đồng lao động của bạn nên chưa thể ứng tuyển. Hãy liên hệ bộ phận nhân sự.",
     "yes": "Có",
-    "no": "Không"
+    "no": "Không",
+    "filterOrgUnit": "Lọc theo đơn vị",
+    "filterLocation": "Lọc theo địa điểm",
+    "filterJobLevel": "Lọc theo cấp bậc",
+    "allOrgUnits": "Tất cả đơn vị",
+    "allLocations": "Tất cả địa điểm",
+    "allJobLevels": "Tất cả cấp bậc",
+    "clearFilters": "Xóa bộ lọc",
+    "noMatch": "Không có vị trí nào khớp với bộ lọc"
   }
 }
