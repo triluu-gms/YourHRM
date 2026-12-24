@@ -278,6 +278,38 @@ describe('PitSignPage (BR-PAY-059 P2)', () => {
     expect(screen.queryByRole('button', { name: 'Sign' })).not.toBeInTheDocument();
   });
 
+  it('sends the CANCEL of the replaced certificate before the replacement and says so (PAY-P2-22)', async () => {
+    const R1 = '018f0000-0000-7000-8000-000000000ef1';
+    const replaced: Certificate = { ...cert, status: 'REPLACED', signatureStatus: 'SIGNED' };
+    const replacement: Certificate = { ...cert, id: R1, certNo: 2, number: '0000002', signatureStatus: 'SIGNED', replacesId: C1 };
+    server.use(
+      ...lookups,
+      http.get(`${API}/payroll/pit/certificates`, () => HttpResponse.json([replaced, replacement])),
+      http.get(`${API}/payroll/pit/sign`, () =>
+        HttpResponse.json({
+          legalEntityId: LE,
+          signerAvailable: true,
+          gatewayAvailable: true,
+          rows: [
+            { certificateId: C1, signStatus: 'SIGNED', transmissionKind: 'ISSUE', transmissionStatus: 'ACCEPTED' },
+            { certificateId: R1, signStatus: 'SIGNED' },
+          ],
+        }),
+      ),
+      http.post(`${API}/payroll/pit/sign/certificates/${R1}/transmit`, () =>
+        HttpResponse.json({ ...signed, certificateId: R1, notes: ['replaced-cancel: AB/2026/E 0000001 SENT'] }),
+      ),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<PitSignPage />);
+    expect(await screen.findByText('AB/2026/E 0000002')).toBeInTheDocument();
+    const buttons = screen.getAllByRole('button', { name: 'Send' });
+    expect(buttons).toHaveLength(2);
+    await user.click(buttons[1]);
+    expect(await screen.findByText('The cancel notice of the replaced certificate was sent before the replacement.')).toBeInTheDocument();
+  });
+
   it('warns when no signing service is configured and hides actions without the permission', async () => {
     server.use(
       ...lookups,

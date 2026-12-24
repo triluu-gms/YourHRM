@@ -36,7 +36,8 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
  * cancelled attempt can be retried, a SIGNED one is final and sets the certificate's {@code signature_status}); the
  * signed XML is kept in Core's document service. A signed ISSUED certificate (a replacement included: its XML names the
  * replaced one) is transmitted to the tax authority through {@link TaxAuthorityGateway} (kind ISSUE); a certificate
- * cancelled after it was accepted gets a CANCEL notice. SENT answers are refreshed on demand.
+ * cancelled after it was accepted gets a CANCEL notice, and so does a replaced one, before its replacement (PAY-P2-22,
+ * configurable). SENT answers are refreshed on demand.
  *
  * <p>Nothing happens unless someone signs, and without the adapters every write answers 503 (feature off by
  * default). Needs {@code pay.pit_sign.execute} on the legal entity to sign / transmit (plus
@@ -60,7 +61,7 @@ public class PitSignService {
     /** The signing state of one certificate. */
     public record CertificateSignView(UUID certificateId, String number, String certificateStatus,
             String signatureStatus, boolean signerAvailable, boolean gatewayAvailable, List<SignView> signatures,
-            List<TransmissionView> transmissions) {
+            List<TransmissionView> transmissions, List<String> notes) {
     }
 
     /** Latest signature / transmission per certificate of a legal entity. */
@@ -81,11 +82,16 @@ public class PitSignService {
     private final ObjectProvider<LegalEntityProfiles> profiles;
     private final AuthorizationService authz;
     private final PayAccess access;
+    /** PAY-P2-22 {@code [verify-legal]}: send the CANCEL notice of a replaced certificate before its replacement. */
+    private final boolean cancelReplaced;
 
     PitSignService(PitSignStore store, PitCertificateStore certificates, PitCertificateService certificateService,
             ObjectProvider<PitCertificateSigner> signer, ObjectProvider<TaxAuthorityGateway> gateway,
             ObjectProvider<Documents> documents, ObjectProvider<LegalEntityProfiles> profiles,
-            AuthorizationService authz, PayAccess access) {
+            AuthorizationService authz, PayAccess access,
+            @org.springframework.beans.factory.annotation.Value("${yhrm.payroll.pit-sign.cancel-replaced:true}")
+            boolean cancelReplaced) {
+        this.cancelReplaced = cancelReplaced;
         this.store = store;
         this.certificates = certificates;
         this.certificateService = certificateService;
@@ -230,6 +236,11 @@ public class PitSignService {
     /**
      * Sends the certificate to the tax authority: ISSUE for a signed ISSUED certificate, CANCEL for a CANCELLED one
      * whose ISSUE was accepted. One SENT or ACCEPTED transmission per certificate and kind.
+     *
+     * <p>PAY-P2-22 ({@code [verify-legal]}, {@code yhrm.payroll.pit-sign.cancel-replaced}, on by default): a
+     * replacement's ISSUE is preceded by a CANCEL notice of the certificate it replaces when that one was accepted
+     * (and not cancelled there yet); a REJECTED notice stops the replacement (answer the rejection first). A REPLACED
+     * certificate can also be sent its CANCEL on its own. With the flag off a REPLACED certificate is never sent.
      */
     @PayTransactional
     public CertificateSignView transmit(UUID certificateId) {
@@ -242,17 +253,16 @@ public class PitSignService {
         String kind;
         Sign signed = null;
         byte[] content = null;
+        List<String> notes = new java.util.ArrayList<>();
         if ("ISSUED".equals(c.status())) {
             kind = ISSUE;
             signed = store.current(certificateId).filter(s -> PitCertificateSigner.SIGNED.equals(s.status()))
                     .orElseThrow(() -> ApiException.conflict("certificate-not-signed",
                             "Sign the certificate before sending it"));
             content = signedContent(signed);
-        } else if ("CANCELLED".equals(c.status())) {
+        } else if ("CANCELLED".equals(c.status()) || cancelReplaced && "REPLACED".equals(c.status())) {
             kind = CANCEL;
-            boolean accepted = earlier.stream().anyMatch(t -> ISSUE.equals(t.kind())
-                    && TaxAuthorityGateway.ACCEPTED.equals(t.status()));
-            if (!accepted) {
+            if (!accepted(earlier)) {
                 throw ApiException.conflict("certificate-never-transmitted",
                         "The certificate was not accepted by the tax authority; there is nothing to cancel there");
             }
@@ -264,12 +274,42 @@ public class PitSignService {
         if (earlier.stream().anyMatch(t -> k.equals(t.kind()) && !TaxAuthorityGateway.REJECTED.equals(t.status()))) {
             throw ApiException.conflict("certificate-already-transmitted", "The certificate was already sent");
         }
+        if (ISSUE.equals(kind) && cancelReplaced && c.replacesId() != null) {
+            // PAY-P2-22: the replaced certificate's CANCEL notice goes first
+            Certificate replaced = certificates.find(c.replacesId(), true).orElse(null);
+            if (replaced != null) {
+                List<Transmission> sentBefore = store.transmissionsOf(replaced.id());
+                boolean cancelOpen = sentBefore.stream().anyMatch(t -> CANCEL.equals(t.kind())
+                        && !TaxAuthorityGateway.REJECTED.equals(t.status()));
+                if (accepted(sentBefore) && !cancelOpen) {
+                    String state = send(replaced, g, CANCEL, null, null, replaced.cancelReason() != null
+                            ? replaced.cancelReason() : "Thay thế bởi chứng từ " + number(c));
+                    notes.add("replaced-cancel: " + number(replaced) + " " + state);
+                    if (TaxAuthorityGateway.REJECTED.equals(state)) {
+                        notes.add("replacement-not-sent: the cancel notice of the replaced certificate was rejected");
+                        return view(certificates.find(certificateId, false).orElseThrow(), notes);
+                    }
+                }
+            }
+        }
+        send(c, g, kind, signed, content, CANCEL.equals(kind) ? (c.cancelReason() != null ? c.cancelReason()
+                : "REPLACED".equals(c.status()) ? "Chứng từ đã được thay thế" : null) : null);
+        return view(certificates.find(certificateId, false).orElseThrow(), notes);
+    }
+
+    private static boolean accepted(List<Transmission> sent) {
+        return sent.stream().anyMatch(t -> ISSUE.equals(t.kind()) && TaxAuthorityGateway.ACCEPTED.equals(t.status()));
+    }
+
+    /** One transmission through the gateway, recorded; returns its state (SENT, ACCEPTED or REJECTED). */
+    private String send(Certificate c, TaxAuthorityGateway g, String kind, Sign signed, byte[] content,
+            String reason) {
         LegalEntityProfiles.Profile le = profile(c);
         TaxAuthorityGateway.TransmitOutcome o;
         try {
             o = g.transmit(new TaxAuthorityGateway.TransmitRequest(TenantContext.current().tenantId(), c.id(),
                     c.legalEntityId(), le == null ? null : le.taxCode(), le == null ? null : le.taxAuthorityCode(),
-                    kind, number(c), content, CANCEL.equals(kind) ? c.cancelReason() : null));
+                    kind, number(c), content, reason));
         } catch (RuntimeException e) {
             o = new TaxAuthorityGateway.TransmitOutcome(TaxAuthorityGateway.REJECTED, null,
                     "gateway-error: " + e.getClass().getSimpleName());
@@ -281,7 +321,7 @@ public class PitSignService {
         }
         store.insertTransmission(c.id(), signed == null ? null : signed.id(), c.legalEntityId(), kind, state,
                 g.name(), o == null ? null : o.reference(), o == null ? null : o.message());
-        return view(certificates.find(certificateId, false).orElseThrow());
+        return state;
     }
 
     /** Asks the tax authority again for a SENT transmission. */
@@ -331,6 +371,10 @@ public class PitSignService {
     }
 
     private CertificateSignView view(Certificate c) {
+        return view(c, List.of());
+    }
+
+    private CertificateSignView view(Certificate c, List<String> notes) {
         List<SignView> signs = store.signsOf(c.id()).stream().map(s -> new SignView(s.id(), s.certificateId(),
                 s.status(), s.provider(), s.providerRef(), s.xmlSha256(), s.signedSha256(), s.signedDocumentId(),
                 s.signerSubject(), s.signedAt(), s.message(), s.createdAt())).toList();
@@ -338,7 +382,7 @@ public class PitSignService {
                 t.certificateId(), t.signId(), t.kind(), t.status(), t.gateway(), t.reference(), t.message(),
                 t.sentAt(), t.answeredAt())).toList();
         return new CertificateSignView(c.id(), number(c), c.status(), c.signatureStatus(),
-                signer.getIfAvailable() != null, gateway.getIfAvailable() != null, signs, sent);
+                signer.getIfAvailable() != null, gateway.getIfAvailable() != null, signs, sent, notes);
     }
 
     private static String number(Certificate c) {

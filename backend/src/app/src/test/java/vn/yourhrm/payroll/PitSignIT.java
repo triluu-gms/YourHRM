@@ -147,4 +147,73 @@ class PitSignIT extends IntegrationTest {
                 .andExpect(status().isNotFound());
         mvc.perform(get(SIGN + "/certificates/" + certA).with(as(w.le2Only()))).andExpect(status().isNotFound());
     }
+
+    /** Signs, sends and accepts a certificate; returns the ISSUE transmission id. */
+    void signSendAccept(TestUser signer, UUID cert) throws Exception {
+        mvc.perform(post(SIGN + "/certificates/" + cert).with(as(signer))).andExpect(status().isOk());
+        String sent = body(mvc.perform(post(SIGN + "/certificates/" + cert + "/transmit").with(as(signer)))
+                .andExpect(status().isOk()));
+        String tx = JsonPath.read(sent, "$.transmissions[0].id");
+        mvc.perform(post(SIGN + "/transmissions/" + tx + "/refresh").with(as(signer))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.transmissions[0].status").value("ACCEPTED"));
+    }
+
+    UUID replace(TestUser cb, UUID series, UUID employment, UUID old) throws Exception {
+        String rep = body(postJson(cb, PIT + "/certificates", """
+                {"seriesId":"%s","recipientKind":"EMPLOYEE","employmentId":"%s","taxYear":2027,
+                 "issueDate":"2028-01-20","replacesId":"%s"}""".formatted(series, employment, old))
+                .andExpect(status().isCreated()));
+        return UUID.fromString(JsonPath.read(rep, "$.id"));
+    }
+
+    /**
+     * PAY-P2-22: the replacement of an accepted certificate is preceded by the CANCEL notice of the replaced one (on
+     * by default, {@code yhrm.payroll.pit-sign.cancel-replaced}); a rejected notice holds the replacement back.
+     */
+    @Test
+    void aReplacementIsPrecededByTheCancelNoticeOfTheReplacedCertificate() throws Exception {
+        PitCertificateIT.World w = PitCertificateIT.world(mvc, events, "pay-pit-sign-repl");
+        TestUser cb = w.cb();
+        UUID role = FIX.role(w.tenant(), "PAY_SIGN_R", false, PayrollPermissions.PIT_SIGN, PayrollPermissions.PIT_VIEW,
+                PayrollPermissions.PIT_DECLARATION);
+        TestUser signer = FIX.user(w.tenant(), "signr-" + w.tenant().toString().substring(24) + "@test.local");
+        FIX.assign(signer, role, "TENANT", List.of(), true, TestFixtures.EPOCH, null);
+        String s = body(postJson(cb, PIT + "/certificate-series", """
+                {"legalEntityId":"%s","templateCode":"CTT56","symbol":"RP/2027/E"}""".formatted(w.le()))
+                .andExpect(status().isCreated()));
+        UUID series = UUID.fromString(JsonPath.read(s, "$.id"));
+
+        UUID old = issue(cb, series, "EMPLOYEE", "employmentId", w.ea());
+        signSendAccept(signer, old);
+        UUID repl = replace(cb, series, w.ea(), old);
+        mvc.perform(post(SIGN + "/certificates/" + repl).with(as(signer))).andExpect(status().isOk());
+        String sent = body(mvc.perform(post(SIGN + "/certificates/" + repl + "/transmit").with(as(signer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.transmissions.length()").value(1))
+                .andExpect(jsonPath("$.transmissions[0].kind").value("ISSUE")));
+        assertThat(JsonPath.<List<String>>read(sent, "$.notes")).anyMatch(n -> n.startsWith("replaced-cancel:")
+                && n.endsWith("SENT"));
+        mvc.perform(get(SIGN + "/certificates/" + old).with(as(signer))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.certificateStatus").value("REPLACED"))
+                .andExpect(jsonPath("$.transmissions[?(@.kind=='CANCEL')].status").value("SENT"));
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from pay.pit_certificate_sign_transmission
+                 where tenant_id = ? and certificate_id = ? and kind = 'CANCEL'""", Integer.class, w.tenant(), old))
+                .isOne();
+
+        // a rejected notice holds the replacement back; it can be sent again afterwards
+        UUID old2 = issue(cb, series, "EMPLOYEE", "employmentId", w.ea());
+        signSendAccept(signer, old2);
+        UUID repl2 = replace(cb, series, w.ea(), old2);
+        mvc.perform(post(SIGN + "/certificates/" + repl2).with(as(signer))).andExpect(status().isOk());
+        vn.yourhrm.payroll.internal.infra.pitsign.FakeTaxAuthorityGateway.rejectNext = true;
+        String held = body(mvc.perform(post(SIGN + "/certificates/" + repl2 + "/transmit").with(as(signer)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.transmissions.length()").value(0)));
+        assertThat(JsonPath.<List<String>>read(held, "$.notes")).anyMatch(n -> n.startsWith("replacement-not-sent"));
+        mvc.perform(post(SIGN + "/certificates/" + repl2 + "/transmit").with(as(signer))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.transmissions[0].kind").value("ISSUE"));
+        mvc.perform(post(SIGN + "/certificates/" + old2 + "/transmit").with(as(signer)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("certificate-already-transmitted"));
+    }
 }

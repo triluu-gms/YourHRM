@@ -136,6 +136,8 @@
     "signatures": "Signatures",
     "transmissions": "Transmissions",
     "empty": "No certificate in this year",
-    "result": { "SIGNED": "Signed", "PENDING": "Waiting for the signature", "FAILED": "Signing failed" }
+    "result": { "SIGNED": "Signed", "PENDING": "Waiting for the signature", "FAILED": "Signing failed" },
+    "replacedCancelSent": "The cancel notice of the replaced certificate was sent before the replacement.",
+    "replacementHeld": "The tax authority rejected the cancel notice of the replaced certificate, so the replacement was not sent. Resolve the rejection, then send again."
   }
 }

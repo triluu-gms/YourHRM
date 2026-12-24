@@ -273,6 +273,11 @@ export interface CertificateSignState {
   gatewayAvailable: boolean;
   signatures: PitSignature[];
   transmissions: PitTransmission[];
+  /**
+   * Server notes of the last action, e.g. `replaced-cancel: <no> SENT` (the CANCEL notice of the replaced certificate
+   * sent first, PAY-P2-22) or `replacement-not-sent: ...` (that notice was rejected).
+   */
+  notes?: string[];
 }
 
 export interface SignOverviewRow {

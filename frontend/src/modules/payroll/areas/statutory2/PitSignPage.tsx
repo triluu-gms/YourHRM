@@ -16,11 +16,14 @@ import { S2_NS } from './i18n';
 
 type Row = Certificate & { sign?: SignOverviewRow };
 
-/** What can be sent for a certificate: ISSUE once signed, CANCEL once cancelled after an accepted ISSUE. */
+/**
+ * What can be sent for a certificate: ISSUE once signed, CANCEL once cancelled or replaced after an accepted ISSUE (a
+ * replacement's ISSUE sends the replaced certificate's CANCEL first, PAY-P2-22).
+ */
 function canTransmit(c: Row): boolean {
   const s = c.sign;
   if (c.status === 'ISSUED') return c.signatureStatus === 'SIGNED' && (!s?.transmissionKind || s.transmissionStatus === 'REJECTED');
-  if (c.status === 'CANCELLED') return s?.transmissionKind === 'ISSUE' && s.transmissionStatus === 'ACCEPTED';
+  if (c.status === 'CANCELLED' || c.status === 'REPLACED') return s?.transmissionKind === 'ISSUE' && s.transmissionStatus === 'ACCEPTED';
   return false;
 }
 
@@ -37,6 +40,7 @@ export function PitSignPage() {
   const sign = useS2Mutation(api.sign);
   const transmit = useS2Mutation(api.transmit);
   const [open, setOpen] = useState<UUID | null>(null);
+  const [notes, setNotes] = useState<string[]>([]);
   const byId = new Map((overview.data?.rows ?? []).map((r) => [r.certificateId, r]));
   const rows: Row[] = (certificates.data ?? []).map((c) => ({ ...c, sign: byId.get(c.id) }));
   const error = sign.error ?? transmit.error;
@@ -53,6 +57,17 @@ export function PitSignPage() {
         <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={t('sign.gatewayUnavailable')} />
       ) : null}
       {error ? <ProblemAlert error={error} style={{ marginBottom: 12 }} /> : null}
+      {notes.length > 0 ? (
+        <Alert
+          type={notes.some((n) => n.startsWith('replacement-not-sent')) ? 'warning' : 'info'}
+          showIcon
+          closable
+          onClose={() => setNotes([])}
+          style={{ marginBottom: 12 }}
+          message={notes.some((n) => n.startsWith('replacement-not-sent')) ? t('sign.replacementHeld') : t('sign.replacedCancelSent')}
+          description={notes.join('; ')}
+        />
+      ) : null}
       <DataTable<Row>
         rowKey="id"
         data={rows}
@@ -83,7 +98,12 @@ export function PitSignPage() {
                   ) : null}
                   {canTransmit(c) ? (
                     <Button size="small" loading={transmit.isPending && transmit.variables === c.id}
-                      onClick={() => transmit.mutateAsync(c.id).then(() => fb.done(t('sign.sent')))}>
+                      onClick={() =>
+                        transmit.mutateAsync(c.id).then((r) => {
+                          setNotes(r.notes ?? []);
+                          fb.done(t('sign.sent'));
+                        })
+                      }>
                       {t('sign.transmit')}
                     </Button>
                   ) : null}
