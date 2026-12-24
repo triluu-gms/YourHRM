@@ -126,6 +126,10 @@ class AccessControlIT extends IntegrationTest {
         assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id = ?",
                 String.class, systemRole(tenant, "HR_ADMIN")))
                 .contains("core.org_unit.update", "core.user.create").doesNotContain("core.role.update");
+        // PAY-P2-06: the variable-input API permission is in no system role, not even the owner's
+        assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id in (?, ?)",
+                String.class, systemRole(tenant, "HR_ADMIN"), systemRole(tenant, "TENANT_OWNER")))
+                .contains("pay.input.update").doesNotContain("pay.input.api");
         // ESS: every module self-service permission plus the payslip view Core re-checks on the own PDF (P15-02)
         assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id = ?",
                 String.class, systemRole(tenant, "ESS")))

@@ -30,7 +30,8 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
 @Service
 public class SystemRoleService implements SystemRoles {
 
-    public static final int TEMPLATE_VERSION = 3; // 3: LINE_MANAGER gains att.leave_request.view_attachment (ATT-061)
+    // 3: LINE_MANAGER gains att.leave_request.view_attachment (ATT-061); 4: no role gets INTEGRATION_ONLY (PAY-P2-06)
+    public static final int TEMPLATE_VERSION = 4;
 
     private static final Logger log = LoggerFactory.getLogger(SystemRoleService.class);
 
@@ -75,6 +76,12 @@ public class SystemRoleService implements SystemRoles {
      * T&amp;A audits every download.
      */
     static final Set<String> ATTENDANCE_LINE_MANAGER = Set.of("att.leave_request.view_attachment");
+
+    /**
+     * Permissions of system integrations only (decision PAY-P2-06): never in a system role, not even the owner's; the
+     * Tenant Admin grants them to the integration account's role on purpose. Payroll's variable-input API.
+     */
+    static final Set<String> INTEGRATION_ONLY = Set.of("pay.input.api");
 
     /** Self-service a former employee keeps: own payslips and PIT certificates / annual income summary. */
     static final Set<String> FORMER_EMPLOYEE_SELF = Set.of("pay.payslip.self", "pay.pit.self");
@@ -133,7 +140,8 @@ public class SystemRoleService implements SystemRoles {
         int changed = 0;
         for (Template t : TEMPLATES) {
             Map<String, FieldMaskLevel> wanted = new LinkedHashMap<>();
-            catalogue.stream().filter(t.includes()).forEach(p -> wanted.put(p.code(), t.mask()));
+            catalogue.stream().filter(t.includes()).filter(p -> !INTEGRATION_ONLY.contains(p.code()))
+                    .forEach(p -> wanted.put(p.code(), t.mask()));
             if (sync(tenant, t, wanted)) {
                 changed++;
             }
