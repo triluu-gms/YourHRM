@@ -6,6 +6,7 @@ Cập nhật 2026-12-23: thêm mục "Vòng 2: kết quả và điểm mở mớ
 Cập nhật 2026-12-24: thêm mục "Vòng 3: kết quả và điểm mở mới" (13 điểm D-rec-r3).
 Cập nhật 2026-12-24 (vòng 4): thêm mục "Vòng 4: kết quả và điểm mở mới" (15 điểm D-rec-r4).
 Cập nhật 2026-12-24 (vòng 5): thêm mục "Vòng 5: kết quả và điểm mở mới" (10 điểm D-rec-r5).
+Cập nhật 2026-12-24 (vòng 6): thêm mục "Vòng 6: kết quả và điểm mở mới" (8 điểm D-rec-r6).
 
 Đầu vào:
 - mục "Cần PM/BA chốt" trong báo cáo `2026-12-21-rec-p2-dev1..4.md` (59 điểm D-rec-dev);
@@ -377,12 +378,48 @@ Kết quả test sau tích hợp: backend `:app:test` 1584 test, 0 lỗi, 4 bỏ
 | D-rec-r5-dev3-02 | D-rec-r4-dev2-05 | Giữ: lúc MSW đọc multipart, `File` toàn cục tạm là của Node trong chốc lát. | Rủi ro rất thấp; viết bộ đọc multipart riêng thì tốn công hơn nhiều. | Không. | Architect | GIỮ | |
 | D-rec-r5-dev3-03 | D-rec-r4-dev2-05 | Test upload của các module khác (Core imports, Platform master-data, T&A ESS...) nên kiểm tra tên, kiểu và nội dung file thay vì chỉ "có dữ liệu"; sửa chú thích đã sai trong `imports.test.tsx`. Mỗi module làm khi sửa tới. | Rec không sửa test của module khác. | Mỗi module. | PM các module | CHỜ module khác | |
 
+## Vòng 6: kết quả và điểm mở mới
+
+Vòng 6 (2026-12-24) làm dòng ĐỔI duy nhất của vòng 5 (Dev1) và, theo yêu cầu bổ sung, việc tạm của D-rec-r2-dev2-05 (Dev2), theo kế hoạch `2026-12-24-rec-p2-round6-plan.md`. Đã merge vào `rec/p2` theo thứ tự Dev1 → Dev2, không xung đột.
+
+### Các việc đã làm
+
+| ID | Kết quả | Commit |
+|---|---|---|
+| D-rec-r5-dev1-03 | Phản hồi `POST /applications` có `candidateReused`: `true` khi hệ thống tự dùng lại hồ sơ có sẵn và bỏ qua thông tin nhập (hồ sơ nội bộ của nhân viên, hoặc hồ sơ ACTIVE trùng e-mail); `false` khi tạo mới hoặc HR tự chọn `candidateId`. Hồ sơ cũ không bị ghi đè. Frontend trước đó chưa có màn hình HR thêm hồ sơ vào tin, nên đã thêm nút "Thêm hồ sơ" và drawer tối giản trên bảng pipeline; sau khi lưu, nếu `candidateReused` thì hiện câu báo vi/en. | 9eaaabfd |
+| D-rec-r2-dev2-05 (việc tạm) | Ẩn danh hóa liệt kê các sự kiện lịch ngoài (`rec.interview.calendar_event_refs`: nhà cung cấp, mã sự kiện, giờ, trạng thái buổi phỏng vấn; không có PII) trong kết quả và trong danh sách "còn lại", ghi số sự kiện vào audit. Mã sự kiện được giữ sau ẩn danh hóa. API mới `GET /recruitment/candidates/{id}/privacy/leftovers` (quyền `rec.privacy.view`); trang quyền riêng tư ứng viên có khung xem phần còn lại và ẩn danh hóa. Không cần migration. Connector lịch hiện là bản giả nên chưa có sự kiện thật. | a000f4ec |
+
+Kết quả test sau tích hợp: backend `:app:test` 1586 test, 0 lỗi, 4 bỏ qua, và `:app:realServerTest` 2/2 đạt; frontend `tsc` và eslint sạch, vitest toàn bộ có 9 test timeout ở 9 file (máy tải nặng, load ~38), chạy lại riêng 9 file đó 86/86 đạt.
+
+### Tóm tắt điểm mở mới
+
+| Nhóm | Số điểm | GIỮ | ĐỔI | ĐÃ XỬ LÝ | CHỜ module khác | `[PO-confirm]` |
+|---|---|---|---|---|---|---|
+| Dev1 | 4 | 2 | 1 | 0 | 1 | 0 |
+| Dev2 | 4 | 4 | 0 | 0 | 0 | 0 |
+| **Cộng** | **8** | **6** | **1** | **0** | **1** | **0** |
+
+Cần DPO xác nhận: D-rec-r6-dev2-01 (giữ mã sự kiện lịch sau ẩn danh hóa).
+
+### Điểm mở vòng 6
+
+| ID | Liên quan | Đề xuất quyết định | Lý do | Việc dev | Người duyệt | Trạng thái | Duyệt |
+|---|---|---|---|---|---|---|---|
+| D-rec-r6-dev1-01 | D-rec-r5-dev1-03 | Giữ: HR tự chọn `candidateId` thì không tính là dùng lại (`candidateReused` = false). | HR đã chọn hồ sơ đó; không có thông tin nào HR nhập bị bỏ qua. | Không. | BA | GIỮ | |
+| D-rec-r6-dev1-02 | D-rec-r5-dev1-03 | Giữ một cờ và một câu báo chung cho trường hợp hồ sơ của nhân viên và trường hợp trùng e-mail. | Với HR, hệ quả như nhau: thông tin vừa nhập không ghi đè hồ sơ. | Không (cần câu riêng thì backend thêm `candidateReusedBy`). | BA | GIỮ | |
+| D-rec-r6-dev1-03 | D-rec-r5-dev1-03 | **Đổi:** drawer "Thêm hồ sơ" của HR có phần trả lời câu hỏi sàng lọc của tin. CV và lương mong muốn để sau nếu BA cần. | Tin có câu hỏi sàng lọc bắt buộc hiện trả 422 `screening-answer-required`, nên HR không thêm được hồ sơ vào các tin đó từ giao diện. | Phần câu hỏi sàng lọc trong drawer; vitest. | BA | ĐỔI | |
+| D-rec-r6-dev1-04 | D-rec-r5-dev1-03 | Ô chọn nhân viên dùng `GET /people/employees`; người dùng tuyển dụng không có quyền xem nhân viên sẽ thấy danh sách trống. Cần API tra cứu nhân viên cho tuyển dụng (gộp với API so khớp người/nhân viên C14). | Rec không tự đọc dữ liệu People. | Đổi ô chọn sang API mới khi có. | BA; People BA | CHỜ People | |
+| D-rec-r6-dev2-01 | D-rec-r2-dev2-05 | Giữ `calendar_event_refs` sau ẩn danh hóa để DPO tra lại và xóa tay. | Chỉ là mã mờ của nhà cung cấp; xóa đi thì DPO không còn cách tìm sự kiện. | Không. | DPO | GIỮ | |
+| D-rec-r6-dev2-02 | D-rec-r2-dev2-05 | Giữ: liệt kê cả sự kiện của buổi phỏng vấn đã hủy hoặc dời lịch, kèm trạng thái. | Khi chưa có connector thật, không chắc sự kiện đã bị xóa. | Không. | DPO | GIỮ | |
+| D-rec-r6-dev2-03 | D-rec-r2-dev2-05 | Giữ: chưa có nút "đã xóa tay". Danh sách hiện cho tới khi có connector xóa được sự kiện. | Tránh làm luồng tạm sẽ bỏ khi có connector. | Không. | DPO | GIỮ | |
+| D-rec-r6-dev2-04 | D-rec-r2-dev2-05 | Giữ: không lưu lịch hay người tổ chức của sự kiện; người tổ chức suy ra từ hội đồng phỏng vấn. | Muốn lưu thì connector và cấu trúc jsonb phải đổi. | Không. | DPO | GIỮ | |
+
 ## Việc cần module khác (PM tạo story)
 
 | Module | Việc | Liên quan |
 |---|---|---|
 | People | API HC thực tế tổng hợp theo đơn vị × vị trí, không phụ thuộc phạm vi quyền người gọi (C11) | D-rec-dev1-03 |
-| People | API so khớp người/nhân viên (C14) | D-rec-dev2-02, D-rec-dev4-06 |
+| People | API so khớp người/nhân viên (C14), dùng cả cho ô chọn nhân viên của tuyển dụng (không đòi quyền xem nhân viên People) | D-rec-dev2-02, D-rec-dev4-06, D-rec-r6-dev1-04 |
 | People | Phát `people.HireHandoffProcessed`, `people.StartDateChanged`; tiêu thụ `rec.CandidateHired` và gọi `HireHandoffs.pull` | D-rec-dev4-01, D-rec-dev4-05 (GAP-019) |
 | Core | API ghi position/FTE từ kế hoạch nhân sự (C-25) | D-rec-dev1-05 |
 | Core | API cây tổ chức cho module khác; sự kiện vị trí ngừng dùng | D-rec-dev1-06, D-rec-dev1-07 |
@@ -404,12 +441,11 @@ Kết quả test sau tích hợp: backend `:app:test` 1584 test, 0 lỗi, 4 bỏ
 
 ## Việc dev vòng sau nếu các dòng ĐỔI được duyệt
 
-Vòng 2 đã làm các dòng ĐỔI vòng 1 (trừ D-rec-dev4-09, D-rec-int-04); vòng 3, 4, 5 lần lượt làm các dòng ĐỔI vòng 2, 3, 4. Vòng 6, nếu được duyệt:
+Vòng 2 đã làm các dòng ĐỔI vòng 1 (trừ D-rec-dev4-09, D-rec-int-04); vòng 3 đến 6 lần lượt làm các dòng ĐỔI vòng 2 đến 5; vòng 6 làm thêm việc tạm của D-rec-r2-dev2-05. Vòng 7, nếu được duyệt:
 
-1. D-rec-r5-dev1-03: báo `candidateReused` khi HR thêm hồ sơ mà hệ thống dùng lại hồ sơ có sẵn.
-2. D-rec-r2-dev2-05: liệt kê sự kiện lịch còn lại khi ẩn danh hóa (việc tạm trong lúc chờ SaaS).
-3. Nếu PO duyệt D-rec-r2-dev3-05: trang cổng ứng viên.
-4. Còn treo: D-rec-dev4-09 (Architect chọn a/b), D-rec-int-04 + D-rec-r3-dev3-04 (sau khi BA gửi nội dung 8 mẫu thư).
+1. D-rec-r6-dev1-03: phần trả lời câu hỏi sàng lọc trong drawer "Thêm hồ sơ" của HR.
+2. Nếu PO duyệt D-rec-r2-dev3-05: trang cổng ứng viên.
+3. Còn treo: D-rec-dev4-09 (Architect chọn a/b), D-rec-int-04 + D-rec-r3-dev3-04 (sau khi BA gửi nội dung 8 mẫu thư); xóa sự kiện lịch tự động khi SaaS có connector (D-rec-r2-dev2-05).
 
 ## Ký duyệt
 
