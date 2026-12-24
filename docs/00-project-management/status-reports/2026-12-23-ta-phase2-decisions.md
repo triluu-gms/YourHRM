@@ -161,6 +161,59 @@ Thứ tự đề xuất, việc có rủi ro pháp lý hoặc ảnh hưởng đ�
 
 Còn treo, không phụ thuộc dòng ĐỔI: chạy `lint-new-migrations.sh` (`squawk`) và toàn bộ `:app:test` trên `ta/p2`.
 
+## Vòng 2 (2026-12-24)
+
+Cả 14 dòng ĐỔI đã làm xong và đã merge vào `ta/p2` theo thứ tự Dev1 → Dev3 → Dev2 → Dev4. Chi tiết và test của từng dòng nằm trong báo cáo `2026-12-23-ta-p2-r2-devN.md`.
+
+| Dev | Nhánh | Dòng đã làm | Migration |
+|---|---|---|---|
+| Dev1 | `dev1/ta-p2-r2-roster-rules` | dev1-02, dev1-08, dev1-09 (b) | không |
+| Dev2 | `dev2/ta-p2-r2-capture-privacy` | dev2-04, dev2-07, int-04, int-06 | `V202701051100` |
+| Dev3 | `dev3/ta-p2-r2-overtime-toil` | dev3-04, dev3-05, dev3-11, cùng D-ta-r2-dev3-fix-01 | `V202701051200` |
+| Dev4 | `dev4/ta-p2-r2-signoff-mss` | dev4-01, dev4-08, dev4-09, int-03 | `V202701051300`, `V202701051301` |
+
+Sửa kèm trong vòng 2:
+- **D-ta-r2-dev3-fix-01:** `ToleranceRules.shift` làm mất loại ca FLEX/SPLIT khi có chính sách dung sai. Dev4 phát hiện, Dev3 sửa ở commit `1e164ab`.
+- `GET /policy-assignments` luôn trả 500 do lỗi SQL trong `PolicyStore.assignments`.
+- Nhãn i18n `ot-cap-person-year-*` bị đặt sai khóa.
+
+Lưu ý khi phát hành:
+- Pháp nhân đã bật AUTO OT từ vòng 1 sẽ chạy như CONFIRM cho đến khi khai báo thỏa thuận làm thêm giờ chung. Cần báo HR.
+- Phân ca có chuỗi ngày làm dài không có ngày nghỉ, kể cả dữ liệu demo, giờ phải override mới công bố được.
+
+### Điểm mới cần PM/BA chốt
+
+Trạng thái theo cùng quy ước ở mục "Cách đọc". Cột Duyệt để trống, chờ người duyệt.
+
+| ID | Nội dung | Đề xuất quyết định | Người duyệt | Trạng thái | Duyệt |
+|---|---|---|---|---|---|
+| D-ta-r2-dev1-01 | Thiếu nghỉ hằng tuần chặn công bố kể cả khi bình quân 4 ngày/30 đạt. Doanh nghiệp xoay ca hợp pháp theo Điều 111 khoản 1 phải override mỗi lần. | Nếu pháp chế xác nhận cách hiểu: với nhân viên có mẫu `ROTATING`, bình quân đạt thì không chặn. Trong lúc chờ, giữ chặn và cho override. | Pháp chế, BA-ATT | GIỮ `[verify-legal]` | |
+| D-ta-r2-dev1-02 | Ngưỡng bình quân ngày nghỉ = `floor(4 × số ngày / 30)`; phân ca dưới 8 ngày không xét. | Giữ. | BA-ATT | GIỮ | |
+| D-ta-r2-dev1-03 | `att.weekly_hours_regime` đọc ở ngày đầu kỳ phân ca; chưa áp dụng cho cảnh báo mẫu lịch và OT theo ngày. | Giữ cách đọc ở ngày đầu kỳ. Mở rộng sang mẫu lịch và OT ở vòng sau. | BA-ATT | GIỮ | |
+| D-ta-r2-dev1-04 | Danh sách đổi ca ESS (`/me/shift-swaps`) cũng bỏ mã nhân viên. | Giữ, theo nguyên tắc tối thiểu hóa dữ liệu. | DPO | GIỮ | |
+| D-ta-r2-dev1-05 | `/candidates` chưa kiểm tra trước quy tắc phân ca sau khi đổi; vi phạm bị chặn lúc tạo yêu cầu. | Giữ cho P2. | BA-ATT | GIỮ | |
+| D-ta-r2-dev2-01 | Bắt buộc selfie mà chưa đồng ý: REVIEW cả khi app không gửi ảnh. | Giữ REVIEW. | PO, DPO | GIỮ | |
+| D-ta-r2-dev2-02 | Burst connector 10 giây (500 lượt); hạn mức chỉ đếm trong bộ nhớ từng instance. | Giữ cho P2. Chuyển sang limiter dùng chung, ví dụ Redis, khi chạy nhiều instance. | Architect | GIỮ | |
+| D-ta-r2-dev2-03 | WFH check-in: lượt máy văn phòng không tính; ngày nửa WFH vẫn bị đánh dấu; ngoại lệ không trừ công. | Giữ. Ngoại lệ chặn chốt kỳ, HR xử lý hoặc waive. | BA-ATT, C&B | GIỮ | |
+| D-ta-r2-dev2-04 | Chưa có job purge hồ sơ T&A sau hạn lưu; chưa cập nhật `retained_until` khi nghỉ việc. Dữ liệu ngày giảm giờ kinh nguyệt giữ như hồ sơ chấm công. | Tạo story cho job purge và cập nhật hạn lưu khi nghỉ việc. DPO xem riêng dữ liệu kinh nguyệt. | DPO, SaaS | CHỜ DPO/SaaS | |
+| D-ta-r2-dev2-05 | File JSON i18n không đánh dấu khối dev được. | Quy ước: chỉ đánh dấu khối trong file TS/Java. | PM | GIỮ | |
+| D-ta-r2-dev3-01 | Không cho gán AUTO cho đích toàn tenant hoặc không giới hạn pháp nhân. | Giữ. | BA-ATT | GIỮ | |
+| D-ta-r2-dev3-02 | Nghỉ việc đến sau khi kỳ chứa ngày làm việc cuối đã khóa: hoãn quyết toán TOIL (`TOIL_SETTLE_DEFERRED`). | Ghi PAY vào ngày đầu kỳ đang mở, chuyển Payroll như truy lĩnh. Cần Payroll xác nhận. | C&B, Payroll | CHỜ Payroll | |
+| D-ta-r2-dev3-03 | Đơn TOIL còn chờ duyệt của người nghỉ việc, nếu duyệt sau khi quyết toán thì số dư âm. | Khi nhận sự kiện nghỉ việc, tự rút các đơn TOIL PENDING có ngày sau ngày làm việc cuối. | BA-ATT | ĐỔI | |
+| D-ta-r2-dev3-04 | Mục checklist `TOIL_UNSETTLED` chưa lọc theo nhóm trả lương. | Giữ cho P2 (waive được). | C&B | GIỮ | |
+| D-ta-r2-dev3-05 | Thỏa thuận làm thêm giờ dùng quyền `att.policy.*`; tài liệu mức `INTERNAL`. | Giữ. Pháp chế xác nhận mức bảo mật trước go-live. | Pháp chế | GIỮ `[verify-legal]` | |
+| D-ta-r2-dev3-06 | Cảnh báo giới hạn OT tính mỗi lần hiển thị, không lưu. | Giữ cho P2. | Architect | GIỮ | |
+| D-ta-r2-dev4-01 | Chưa có API "quản lý trực tiếp"; dùng tuyến báo cáo People, không có thì dùng người duyệt đơn. | Giữ. Thêm quản lý theo org unit (Core) làm phương án thứ ba khi Core có API. | Core, BA-ATT | CHỜ Core | |
+| D-ta-r2-dev4-02 | Khiếu nại chỉ có bình luận không chặn ký. | Cho HR "đóng" khiếu nại bình luận; chặn ký đến khi đóng. | BA-ATT | ĐỔI | |
+| D-ta-r2-dev4-03 | Câu trả lời DISPUTED giữ nguyên khi bảng công đổi. | Sau khi yêu cầu điều chỉnh của khiếu nại được xử lý, chuyển sang "cần xác nhận lại". | BA-ATT | ĐỔI | |
+| D-ta-r2-dev4-04 | Chưa có mục checklist "còn bảng công cần xác nhận lại". | Thêm mục cảnh báo, waive được. | BA-ATT | ĐỔI | |
+| D-ta-r2-dev4-05 | Xác nhận và chữ ký có trước bản này không có số liệu mốc nên không bị đặt lại. | Chạy backfill khi deploy để lưu số liệu hiện tại làm mốc. | Architect | ĐỔI | |
+| D-ta-r2-dev4-06 | Điều chuyển hồi tố làm ngày công sang đơn vị khác thì đơn vị cũ không được kiểm tra lại chữ ký. | Xử lý khi tích hợp People P2 (kiêm nhiệm, điều chuyển). | People, BA-ATT | CHỜ People | |
+| D-ta-r2-dev4-07 | `ToleranceRules.shift` làm mất loại ca FLEX/SPLIT. | Đã sửa (D-ta-r2-dev3-fix-01, commit `1e164ab`). | BA-ATT | ĐÃ XỬ LÝ | |
+| D-ta-r2-dev4-08 | `ShiftKindRules.anchors` package-private; dashboard viết lại logic FLEX, chưa xét về muộn sau giờ nghỉ giữa ca của ca SPLIT. | Công khai `anchors` để dashboard dùng chung; thêm kiểm tra block sau của ca SPLIT. | Architect | ĐỔI | |
+
+Tổng 24 dòng: GIỮ 13, ĐỔI 6, CHỜ 4, ĐÃ XỬ LÝ 1.
+
 ## Ký duyệt
 
 | Vai trò | Người | Ngày | Ghi chú |
