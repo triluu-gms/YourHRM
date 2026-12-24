@@ -340,6 +340,13 @@ public class PositionService implements Positions {
 
     // ------------------------------------------------------------------------------------------------ Positions API
 
+    /** Overrides the interface default, which would call {@link #find(Collection, LocalDate)} outside a transaction. */
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<PositionInfo> find(UUID positionId, LocalDate asOf) {
+        return find(List.of(positionId), asOf).stream().findFirst();
+    }
+
     @Override
     @Transactional(readOnly = true)
     public List<PositionInfo> find(Collection<UUID> positionIds, LocalDate asOf) {
