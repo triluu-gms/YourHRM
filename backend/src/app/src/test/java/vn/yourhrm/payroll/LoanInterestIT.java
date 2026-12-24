@@ -215,12 +215,40 @@ class LoanInterestIT extends IntegrationTest {
         assertThat(ADMIN.queryForList("select txn_type from pay.loan_interest_txn where loan_id = ?"
                 + " order by created_at, id", String.class, loan)).containsExactly("PAYROLL", "REVERSAL");
 
-        // early repayment of the last instalments: their interest is no longer due
+        // PAY-P2-28: a partial early repayment of the REDUCING loan is spread over the 4 open instalments
+        // (3,000,000 -> 750,000 each) and the interest due after January is recomputed on the new open principal:
+        // February 2,250,000 x 1 % = 22,500, March 15,000, April 7,500 (benefit at 6 %: 11,250 / 7,500 / 3,750);
+        // January (the repayment month) keeps its 120,000
         call(w.admin(), "/api/v1/payroll/loans/" + loan + "/repayments", """
                 {"amount":9000000,"date":"2027-01-20"}""").andExpect(status().isOk());
+        assertThat(ADMIN.queryForList("select principal_amount - deducted_amount from pay.loan_schedule"
+                + " where loan_id = ? order by installment_no", BigDecimal.class, loan))
+                .usingElementComparator(BigDecimal::compareTo).containsExactly(new BigDecimal("750000"),
+                        new BigDecimal("750000"), new BigDecimal("750000"), new BigDecimal("750000"));
+        mvc.perform(get("/api/v1/payroll/loans/" + loan + "/interest").with(as(w.admin())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.schedule[0].interest").value(120000))
+                .andExpect(jsonPath("$.schedule[1].interest").value(22500))
+                .andExpect(jsonPath("$.schedule[2].interest").value(15000))
+                .andExpect(jsonPath("$.schedule[3].interest").value(7500))
+                .andExpect(jsonPath("$.schedule[1].benefit").value(11250))
+                .andExpect(jsonPath("$.totalInterest").value(165000))
+                .andExpect(jsonPath("$.reschedules.length()").value(1))
+                .andExpect(jsonPath("$.reschedules[0].reason").value("PREPAYMENT"))
+                .andExpect(jsonPath("$.reschedules[0].fromMonth").value("2027-02-01"))
+                .andExpect(jsonPath("$.reschedules[0].interestBefore").value(180000))
+                .andExpect(jsonPath("$.reschedules[0].interestAfter").value(45000));
         call(w.admin(), "/api/v1/payroll/simulations", """
                 {"employmentId":"%s","payPeriodId":"%s"}""".formatted(w.employment(), w.period()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.result.lines[?(@.code=='LAI_VAY')].amount").value(120000));
+                .andExpect(jsonPath("$.result.lines[?(@.code=='LAI_VAY')].amount").value(120000))
+                .andExpect(jsonPath("$.result.lines[?(@.code=='LOAN_RECOVERY')].amount").value(750000));
+
+        // repaying the rest settles the loan: the later instalments lose their interest
+        call(w.admin(), "/api/v1/payroll/loans/" + loan + "/repayments", """
+                {"amount":3000000,"date":"2027-01-25"}""")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SETTLED"));
+        mvc.perform(get("/api/v1/payroll/loans/" + loan + "/interest").with(as(w.admin())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.reschedules.length()").value(1));
     }
 }

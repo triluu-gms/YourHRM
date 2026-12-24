@@ -83,10 +83,12 @@ public class LoanService implements LoanBalances {
     private final BusinessClock clock;
     private final PayAccess access;
     private final ApplicationEventPublisher events;
+    private final LoanInterestService interest;
 
     LoanService(LoanStore store, DeductionStore deductions, ProjectionStore projections, AuthorizationService authz,
             WorkflowService workflow, LoanLedger ledger, BusinessClock clock, PayAccess access,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events, LoanInterestService interest) {
+        this.interest = interest;
         this.access = access;
         this.events = events;
         this.store = store;
@@ -234,7 +236,11 @@ public class LoanService implements LoanBalances {
         return view(store.find(id, false).orElseThrow());
     }
 
-    /** Early repayment outside payroll: the plan is shortened from its last instalment (P12-04). */
+    /**
+     * Early repayment outside payroll: the plan is shortened from its last instalment (P12-04); for a loan with
+     * REDUCING interest a partial repayment is spread over the open instalments and the interest recomputed
+     * (PAY-P2-28).
+     */
     @PayTransactional
     public LoanView repay(UUID id, RepaymentRequest r) {
         Loan l = admin(id, PayrollPermissions.LOAN_UPDATE, true);
@@ -248,9 +254,16 @@ public class LoanService implements LoanBalances {
                     + " at most the outstanding balance");
         }
         LocalDate date = r.date() == null ? clock.today() : r.date();
-        String alloc = ledger.allocateBackward(l.id(), r.amount());
         BigDecimal after = l.outstanding().subtract(r.amount());
+        // PAY-P2-28: a partial repayment of a REDUCING-interest loan keeps the instalments (each gets smaller) and
+        // recomputes the later interest; otherwise the plan is shortened from its end (P12-04)
+        boolean spread = after.signum() > 0 && interest.reducing(l.id());
+        String alloc = spread ? ledger.allocateProRata(l.id(), r.amount())
+                : ledger.allocateBackward(l.id(), r.amount());
         store.insertTxn(l.id(), "REPAYMENT", date, null, r.amount(), after, null, null, alloc, blank(r.note()));
+        if (spread) {
+            interest.afterPrepayment(l.id(), date, r.amount());
+        }
         boolean settled = after.signum() == 0;
         update(l, settled ? "SETTLED" : l.status(), after, l.pausedFrom(), l.pauseReason(), l.workflowInstanceId(),
                 l.disbursedAt(), settled ? date : null);

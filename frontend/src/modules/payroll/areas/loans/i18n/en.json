@@ -196,7 +196,13 @@
     "removeConfirm": "Remove the interest of this loan?",
     "removed": "Interest removed",
     "rateRequired": "Enter the rate",
-    "componentRequired": "Pick the interest deduction component"
+    "componentRequired": "Pick the interest deduction component",
+    "reschedules": "Interest recalculated after early repayments (reducing balance)",
+    "repaymentDate": "Repayment date",
+    "repaymentAmount": "Repaid",
+    "fromMonth": "From month",
+    "before": "Interest before",
+    "after": "Interest after"
   },
   "interestMethod": {
     "REDUCING": "Reducing balance",

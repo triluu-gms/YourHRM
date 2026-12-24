@@ -52,4 +52,24 @@ class LoanInterestTest {
         assertThatThrownBy(() -> LoanInterest.schedule(plan("1"), LoanInterest.FLAT, BigDecimal.ZERO, null))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void earlyRepaymentIsSpreadInProportionAndInterestRecomputedOnTheOpenPrincipal() {
+        // PAY-P2-28: 9,000,000 over four open instalments of 3,000,000 -> 2,250,000 each
+        assertThat(LoanInterest.proRata(plan("3000000", "3000000", "3000000", "3000000"), new BigDecimal("9000000")))
+                .extracting(BigDecimal::toPlainString).containsExactly("2250000", "2250000", "2250000", "2250000");
+        // uneven: rounded down, the VND left over goes to the last instalments
+        List<BigDecimal> take = LoanInterest.proRata(plan("1000000", "1000000", "1000001"), new BigDecimal("1000000"));
+        assertThat(take).extracting(BigDecimal::toPlainString).containsExactly("333333", "333333", "333334");
+        assertThat(take.stream().reduce(BigDecimal.ZERO, BigDecimal::add)).isEqualByComparingTo("1000000");
+        assertThatThrownBy(() -> LoanInterest.proRata(plan("10"), new BigDecimal("11")))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        List<LoanInterest.Row> rows = LoanInterest.reducingOnOpen(plan("750000", "750000", "750000", "750000"),
+                new BigDecimal("12"), new BigDecimal("18"));
+        assertThat(rows).extracting(r -> r.interest().toPlainString())
+                .containsExactly("30000", "22500", "15000", "7500");
+        assertThat(rows).extracting(r -> r.benefit().toPlainString())
+                .containsExactly("15000", "11250", "7500", "3750");
+    }
 }

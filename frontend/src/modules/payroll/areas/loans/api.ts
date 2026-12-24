@@ -227,4 +227,17 @@ export interface LoanInterestView {
   openInterest: number;
   totalBenefit: number;
   schedule: InterestRow[];
+  /** PAY-P2-28: recalculations after a partial early repayment of a REDUCING loan (absent from older servers). */
+  reschedules?: InterestReschedule[];
+}
+
+/** `LoanInterestStore.Reschedule`: interest of the recalculated instalments before / after. */
+export interface InterestReschedule {
+  id: UUID;
+  reason: string;
+  repaymentAmount: number;
+  repaymentDate: ISODate;
+  fromMonth: ISODate;
+  interestBefore: number;
+  interestAfter: number;
 }

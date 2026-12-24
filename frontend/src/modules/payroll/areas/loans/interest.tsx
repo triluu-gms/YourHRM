@@ -2,10 +2,10 @@ import { Alert, Button, Card, Form, InputNumber, Select, Space, Statistic, Table
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/shared/auth';
 import { ConfirmButton, ProblemAlert, useFeedback } from '@/shared/components';
-import { formatMoney } from '@/shared/format';
+import { formatDate, formatMoney } from '@/shared/format';
 import { PayComponentSelect, runMonth } from '../../common';
 import { PayrollPermissions as P } from '../../permissions';
-import { INTEREST_METHODS, type InterestRow, type Loan } from './api';
+import { INTEREST_METHODS, type InterestReschedule, type InterestRow, type Loan } from './api';
 import { useLoanInterest, useRemoveInterest, useSetInterest } from './queries';
 import { LOANS_NS } from './i18n';
 
@@ -82,6 +82,23 @@ export function InterestPanel({ loan }: { loan: Loan }) {
               { title: t('field.status'), dataIndex: 'status', render: (s: string) => t(`interestStatus.${s}`, { defaultValue: s }) },
             ]}
           />
+          {v.reschedules?.length ? (
+            <Table<InterestReschedule>
+              size="small"
+              rowKey="id"
+              pagination={false}
+              style={{ marginTop: 12 }}
+              title={() => t('interest.reschedules')}
+              dataSource={v.reschedules}
+              columns={[
+                { title: t('interest.repaymentDate'), dataIndex: 'repaymentDate', render: (d: string) => formatDate(d) },
+                { title: t('interest.repaymentAmount'), dataIndex: 'repaymentAmount', align: 'right', render: (x: number) => formatMoney(x) },
+                { title: t('interest.fromMonth'), dataIndex: 'fromMonth', render: (d: string) => runMonth(d) },
+                { title: t('interest.before'), dataIndex: 'interestBefore', align: 'right', render: (x: number) => formatMoney(x) },
+                { title: t('interest.after'), dataIndex: 'interestAfter', align: 'right', render: (x: number) => formatMoney(x) },
+              ]}
+            />
+          ) : null}
           {editable ? (
             <ConfirmButton
               danger

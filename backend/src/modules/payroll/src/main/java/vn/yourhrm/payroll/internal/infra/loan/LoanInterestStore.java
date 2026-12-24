@@ -32,6 +32,12 @@ public class LoanInterestStore {
         }
     }
 
+    /** A recalculation of the interest after an early repayment (PAY-P2-28); schedules as JSON text. */
+    public record Reschedule(UUID id, UUID loanId, String reason, BigDecimal repaymentAmount, LocalDate repaymentDate,
+            LocalDate fromMonth, BigDecimal interestBefore, BigDecimal interestAfter, String oldScheduleJson,
+            String newScheduleJson, OffsetDateTime createdAt) {
+    }
+
     public record Txn(UUID id, UUID loanId, String type, LocalDate periodMonth, BigDecimal amount, UUID runId,
             String allocationsJson, OffsetDateTime createdAt) {
     }
@@ -143,6 +149,42 @@ public class LoanInterestStore {
                 .query((rs, n) -> new Txn(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3),
                         rs.getObject(4, LocalDate.class), rs.getBigDecimal(5), rs.getObject(6, UUID.class),
                         rs.getString(7), rs.getObject(8, OffsetDateTime.class)))
+                .list();
+    }
+
+    /** New interest and benefit of a SCHEDULED row (recalculation after an early repayment, PAY-P2-28). */
+    public void setAmounts(UUID rowId, BigDecimal interest, BigDecimal benefit) {
+        db.jdbc().sql("""
+                        update pay.loan_interest_schedule
+                           set interest_amount = :i, benefit_amount = :b, updated_by = :by, version = version + 1
+                         where tenant_id = :t and id = :id""")
+                .param("i", interest).param("b", benefit).param("by", actor()).param("t", tenant())
+                .param("id", rowId).update();
+    }
+
+    public void insertReschedule(UUID loanId, String reason, BigDecimal amount, LocalDate date, LocalDate fromMonth,
+            BigDecimal before, BigDecimal after, String oldJson, String newJson) {
+        db.jdbc().sql("""
+                        insert into pay.loan_interest_reschedule (tenant_id, loan_id, reason, repayment_amount,
+                               repayment_date, from_month, interest_before, interest_after, old_schedule,
+                               new_schedule, created_by)
+                        values (:t, :l, :r, :amt, :d, :m, :b, :a, cast(:o as jsonb), cast(:n as jsonb), :by)""")
+                .param("t", tenant()).param("l", loanId).param("r", reason).param("amt", amount).param("d", date)
+                .param("m", fromMonth).param("b", before).param("a", after).param("o", oldJson).param("n", newJson)
+                .param("by", actor()).update();
+    }
+
+    public List<Reschedule> reschedules(UUID loanId) {
+        return db.jdbc().sql("""
+                        select id, loan_id, reason, repayment_amount, repayment_date, from_month, interest_before,
+                               interest_after, old_schedule::text, new_schedule::text, created_at
+                          from pay.loan_interest_reschedule where tenant_id = :t and loan_id = :l
+                         order by created_at, id""")
+                .param("t", tenant()).param("l", loanId)
+                .query((rs, n) -> new Reschedule(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                        rs.getString(3), rs.getBigDecimal(4), rs.getObject(5, LocalDate.class),
+                        rs.getObject(6, LocalDate.class), rs.getBigDecimal(7), rs.getBigDecimal(8), rs.getString(9),
+                        rs.getString(10), rs.getObject(11, OffsetDateTime.class)))
                 .list();
     }
 }

@@ -196,7 +196,13 @@
     "removeConfirm": "Bỏ tính lãi cho khoản vay này?",
     "removed": "Đã bỏ tính lãi",
     "rateRequired": "Nhập lãi suất",
-    "componentRequired": "Chọn khoản khấu trừ lãi"
+    "componentRequired": "Chọn khoản khấu trừ lãi",
+    "reschedules": "Lãi tính lại sau trả trước hạn (dư nợ giảm dần)",
+    "repaymentDate": "Ngày trả trước",
+    "repaymentAmount": "Số trả trước",
+    "fromMonth": "Từ tháng",
+    "before": "Lãi trước",
+    "after": "Lãi sau"
   },
   "interestMethod": {
     "REDUCING": "Dư nợ giảm dần",

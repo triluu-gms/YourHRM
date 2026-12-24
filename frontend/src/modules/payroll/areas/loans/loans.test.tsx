@@ -293,5 +293,39 @@ describe('LoansPage – interest', () => {
     expect(await within(drawer).findByText('VAY-001', { exact: false })).toBeInTheDocument();
     expect(within(drawer).queryByText('Loan interest')).not.toBeInTheDocument();
   });
+
+  it('lists the interest recalculations after an early repayment (PAY-P2-28)', async () => {
+    const active: Loan = { ...loan, loanType: 'LOAN', status: 'ACTIVE', schedule: [], transactions: [] };
+    server.use(
+      ...lookups,
+      http.get(`${API}/payroll/loans`, () => HttpResponse.json([active])),
+      http.get(`${API}/payroll/loans/${L1}`, () => HttpResponse.json(active)),
+      http.get(`${API}/payroll/loans/${L1}/interest`, () =>
+        HttpResponse.json({
+          loanId: L1,
+          method: 'REDUCING',
+          annualRatePct: 12,
+          componentCode: 'COURT_DED',
+          totalInterest: 165000,
+          paidInterest: 0,
+          openInterest: 165000,
+          totalBenefit: 0,
+          schedule: [{ id: 'r2', installmentNo: 2, dueMonth: '2027-02-01', interest: 22500, paid: 0, benefit: 0, status: 'SCHEDULED' }],
+          reschedules: [
+            { id: 'x1', reason: 'PREPAYMENT', repaymentAmount: 9000000, repaymentDate: '2027-01-20', fromMonth: '2027-02-01', interestBefore: 180000, interestAfter: 45000 },
+          ],
+        }),
+      ),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<LoansPage />);
+    await user.click(await screen.findByText('VAY-001'));
+    const drawer = await screen.findByRole('dialog');
+    expect(await within(drawer).findByText('Interest recalculated after early repayments (reducing balance)')).toBeInTheDocument();
+    expect(within(drawer).getByText('20/01/2027')).toBeInTheDocument();
+    expect(within(drawer).getByText(/180[.,]000/)).toBeInTheDocument();
+    expect(within(drawer).getByText(/45[.,]000/)).toBeInTheDocument();
+  });
 });
 

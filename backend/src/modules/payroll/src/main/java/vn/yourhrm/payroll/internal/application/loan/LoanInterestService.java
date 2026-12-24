@@ -15,6 +15,7 @@ import vn.yourhrm.payroll.internal.domain.loan.LoanInterest;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
 import vn.yourhrm.payroll.internal.infra.loan.DeductionStore;
 import vn.yourhrm.payroll.internal.infra.loan.LoanInterestStore;
+import vn.yourhrm.payroll.internal.infra.loan.LoanInterestStore.Reschedule;
 import vn.yourhrm.payroll.internal.infra.loan.LoanInterestStore.Row;
 import vn.yourhrm.payroll.internal.infra.loan.LoanInterestStore.Term;
 import vn.yourhrm.payroll.internal.infra.loan.LoanInterestStore.Txn;
@@ -35,6 +36,9 @@ import vn.yourhrm.shared.common.error.ApiException;
  * deduction of its own (source {@value #SOURCE}, order type LOAN, before the principal), fed to the kernel by
  * {@link RecoverySource}; what an approved run recovered is recorded by {@link RecoveryLedger} through
  * {@link #recordApproved} and taken back by {@link #reverseRun}. Interest is not settled on exit (it is not yet due).</li>
+ * <li>Early repayment of a REDUCING loan (decision PAY-P2-28): spread over the open instalments, then the interest
+ * of the later instalments is recomputed on the new open principal ({@link #afterPrepayment}); FLAT loans keep their
+ * interest (the instalments repaid early lose theirs, as before).</li>
  * <li>Taxable benefit of a preferential rate: computed per instalment (benchmark - rate) for information only
  * {@code [verify-legal]}; it does not enter PIT (open decision, status report).</li>
  * </ul>
@@ -50,7 +54,7 @@ public class LoanInterestService {
 
     public record InterestView(UUID loanId, String method, BigDecimal annualRatePct, BigDecimal benchmarkRatePct,
             String componentCode, BigDecimal totalInterest, BigDecimal paidInterest, BigDecimal openInterest,
-            BigDecimal totalBenefit, List<Row> schedule, List<Txn> transactions) {
+            BigDecimal totalBenefit, List<Row> schedule, List<Txn> transactions, List<Reschedule> reschedules) {
     }
 
     private final LoanInterestStore store;
@@ -110,6 +114,63 @@ public class LoanInterestService {
     public InterestView get(UUID loanId) {
         loan(loanId, PayrollPermissions.LOAN_VIEW, false);
         return view(loanId);
+    }
+
+    // ============================================================================================ early repayment
+
+    /** Whether the loan bears REDUCING-balance interest (its early repayments are spread, PAY-P2-28). */
+    boolean reducing(UUID loanId) {
+        return store.term(loanId).map(t -> LoanInterest.REDUCING.equals(t.method())).orElse(false);
+    }
+
+    /**
+     * Decision PAY-P2-28: after a partial early repayment of a REDUCING loan (already spread over the open instalments
+     * by {@link LoanLedger#allocateProRata}), the interest of every instalment due after the repayment month that is
+     * still SCHEDULED (nothing recovered yet) is recomputed on the principal now open from that instalment on
+     * ({@link LoanInterest#reducingOnOpen}); the schedule before and after is kept in
+     * {@code pay.loan_interest_reschedule}. Interest already due (the repayment month and earlier), partly or fully
+     * recovered, or waived is left as it is. Nothing happens for FLAT loans or loans without interest.
+     */
+    void afterPrepayment(UUID loanId, LocalDate date, BigDecimal amount) {
+        Term t = store.term(loanId).orElse(null);
+        if (t == null || !LoanInterest.REDUCING.equals(t.method())) {
+            return;
+        }
+        LocalDate month = date.withDayOfMonth(1);
+        List<Row> rows = store.schedule(loanId);
+        List<BigDecimal> open = rows.stream().map(r -> "WAIVED".equals(r.principalStatus()) ? BigDecimal.ZERO
+                : r.principalOpen()).toList();
+        List<LoanInterest.Row> fresh = LoanInterest.reducingOnOpen(open, t.annualRatePct(), t.benchmarkRatePct());
+        StringBuilder before = new StringBuilder("[");
+        StringBuilder after = new StringBuilder("[");
+        BigDecimal sumBefore = BigDecimal.ZERO;
+        BigDecimal sumAfter = BigDecimal.ZERO;
+        LocalDate from = null;
+        for (int i = 0; i < rows.size(); i++) {
+            Row r = rows.get(i);
+            if (!r.dueMonth().isAfter(month) || !"SCHEDULED".equals(r.status()) || r.paid().signum() != 0) {
+                continue;
+            }
+            LoanInterest.Row x = fresh.get(i);
+            if (x.interest().compareTo(r.interest()) == 0 && x.benefit().compareTo(r.benefit()) == 0) {
+                continue;
+            }
+            store.setAmounts(r.id(), x.interest(), x.benefit());
+            from = from == null ? r.dueMonth() : from;
+            sumBefore = sumBefore.add(r.interest());
+            sumAfter = sumAfter.add(x.interest());
+            entry(before, r.installmentNo(), r.interest(), r.benefit());
+            entry(after, r.installmentNo(), x.interest(), x.benefit());
+        }
+        if (from != null) {
+            store.insertReschedule(loanId, "PREPAYMENT", amount, date, from, sumBefore, sumAfter,
+                    before.append(']').toString(), after.append(']').toString());
+        }
+    }
+
+    private static void entry(StringBuilder sb, int no, BigDecimal interest, BigDecimal benefit) {
+        sb.append(sb.length() > 1 ? "," : "").append("{\"installmentNo\":").append(no).append(",\"interest\":")
+                .append(interest.toPlainString()).append(",\"benefit\":").append(benefit.toPlainString()).append('}');
     }
 
     // ============================================================================================ run hooks
@@ -199,14 +260,14 @@ public class LoanInterestService {
         Term t = store.term(loanId).orElse(null);
         if (t == null) {
             return new InterestView(loanId, null, null, null, null, BigDecimal.ZERO, BigDecimal.ZERO,
-                    BigDecimal.ZERO, BigDecimal.ZERO, List.of(), List.of());
+                    BigDecimal.ZERO, BigDecimal.ZERO, List.of(), List.of(), List.of());
         }
         List<Row> rows = store.schedule(loanId);
         BigDecimal total = rows.stream().map(Row::interest).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal paid = rows.stream().map(Row::paid).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal benefit = rows.stream().map(Row::benefit).reduce(BigDecimal.ZERO, BigDecimal::add);
         return new InterestView(loanId, t.method(), t.annualRatePct(), t.benchmarkRatePct(), t.componentCode(), total,
-                paid, total.subtract(paid), benefit, rows, store.ofLoan(loanId));
+                paid, total.subtract(paid), benefit, rows, store.ofLoan(loanId), store.reschedules(loanId));
     }
 
     private static void requireDraftLoan(Loan l) {
