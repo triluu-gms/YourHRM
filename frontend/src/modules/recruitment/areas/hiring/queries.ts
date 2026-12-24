@@ -134,5 +134,7 @@ export function usePrivacyActions() {
       onSuccess: invalidate,
     }),
     retention: useMutation({ mutationFn: (dryRun: boolean) => hiringApi.retention(dryRun), onSuccess: invalidate }),
+    leftovers: useMutation({ mutationFn: (candidateId: UUID) => hiringApi.leftovers(candidateId) }),
+    anonymise: useMutation({ mutationFn: (candidateId: UUID) => hiringApi.anonymise(candidateId), onSuccess: invalidate }),
   };
 }

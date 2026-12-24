@@ -179,7 +179,32 @@
     "dryRun": "Check (no deletion)",
     "apply": "Anonymise now",
     "applyConfirm": "Destroy the keys and erase the personal data of every candidate whose retention ended? This cannot be undone.",
-    "result": "{eligible} candidates expired, {held} on hold, {applied} anonymised."
+    "result": "{eligible} candidates expired, {held} on hold, {applied} anonymised.",
+    "remaining": {
+      "title": "Anonymisation and items left for the DPO",
+      "lookup": "Show remaining items",
+      "anonymise": "Anonymise this candidate",
+      "anonymiseConfirm": "Destroy the key and erase the personal data of this candidate? This cannot be undone.",
+      "documents": "Files in the document service: {n} (deleted by hand until Core offers a delete API)",
+      "calendarHint": "{n} calendar events in Google / Microsoft 365 still show the candidate name. Delete them by hand in the calendar: the calendar connector cannot delete them yet.",
+      "calendarNone": "No external calendar events.",
+      "provider": "Calendar",
+      "eventId": "Event id",
+      "interviewId": "Interview id",
+      "scheduledAt": "Interview time",
+      "interviewStatus": "Interview status",
+      "status": {
+        "DONE": "Candidate anonymised. The items below are not removed yet.",
+        "HELD": "The candidate is on legal hold: nothing was anonymised.",
+        "ALREADY": "The candidate was already anonymised.",
+        "ACTIVE": "Candidate not anonymised yet. Items outside the system:",
+        "ANONYMISED": "Candidate anonymised. Items outside the system still to delete:"
+      },
+      "providers": {
+        "google": "Google Calendar",
+        "m365": "Microsoft 365"
+      }
+    }
   },
   "board": {
     "title": "Internal job board",

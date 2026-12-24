@@ -218,6 +218,35 @@ export interface RetentionResult {
   candidates: UUID[];
 }
 
+/**
+ * `CandidatePrivacyService.CalendarEventRef` (D-rec-r2-dev2-05): a Google / M365 event created for an interview, which
+ * the DPO deletes by hand until the SaaS calendar connector can. No candidate PII.
+ */
+export interface CalendarEventRef {
+  interviewId: UUID;
+  provider: string;
+  externalEventId: string;
+  scheduledStartAt?: ISOInstant | null;
+  scheduledEndAt?: ISOInstant | null;
+  interviewStatus: string;
+}
+
+/** `CandidatePrivacyService.Anonymised`. */
+export interface AnonymiseResult {
+  status: 'DONE' | 'HELD' | 'ALREADY';
+  cleared: string[];
+  retained: string[];
+  calendarEvents: CalendarEventRef[];
+}
+
+/** `CandidatePrivacyService.Leftovers`: what the DPO still deletes by hand. */
+export interface PrivacyLeftovers {
+  candidateId: UUID;
+  candidateStatus: string;
+  documents: number;
+  calendarEvents: CalendarEventRef[];
+}
+
 export const hiringApi = {
   checklist: (applicationId: UUID) => http.get<Checklist>(`${BASE}/applications/${applicationId}/preboarding`),
   openChecklist: (applicationId: UUID) => http.post<Checklist>(`${BASE}/applications/${applicationId}/preboarding/open`),
@@ -254,4 +283,6 @@ export const hiringApi = {
   releaseHold: (holdId: UUID, reason: string) => http.post<LegalHold>(`${BASE}/legal-holds/${holdId}/release`, { reason }),
   retention: (dryRun: boolean) =>
     http.post<RetentionResult>(`${BASE}/privacy/retention/run`, undefined, { params: { dryRun } }),
+  leftovers: (candidateId: UUID) => http.get<PrivacyLeftovers>(`${BASE}/candidates/${candidateId}/privacy/leftovers`),
+  anonymise: (candidateId: UUID) => http.post<AnonymiseResult>(`${BASE}/candidates/${candidateId}/anonymise`),
 };

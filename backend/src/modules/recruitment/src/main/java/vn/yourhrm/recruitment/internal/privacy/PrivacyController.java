@@ -19,6 +19,7 @@ import vn.yourhrm.recruitment.internal.infra.RecTransactional;
 import vn.yourhrm.recruitment.internal.privacy.CandidatePrivacyService.AffectedCandidate;
 import vn.yourhrm.recruitment.internal.privacy.CandidatePrivacyService.Anonymised;
 import vn.yourhrm.recruitment.internal.privacy.CandidatePrivacyService.Hold;
+import vn.yourhrm.recruitment.internal.privacy.CandidatePrivacyService.Leftovers;
 import vn.yourhrm.recruitment.internal.privacy.CandidatePrivacyService.RetentionResult;
 import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
@@ -76,6 +77,13 @@ class PrivacyController {
     @RequiresPermission(RecruitmentPermissions.PRIVACY_UPDATE)
     public Anonymised anonymise(@PathVariable UUID candidateId) {
         return privacy.anonymiseNow(candidateId);
+    }
+
+    /** D-rec-r2-dev2-05: Core documents and external calendar events the DPO still has to delete by hand. */
+    @GetMapping("/candidates/{candidateId}/privacy/leftovers")
+    @RequiresPermission(RecruitmentPermissions.PRIVACY_VIEW)
+    public Leftovers leftovers(@PathVariable UUID candidateId) {
+        return privacy.leftovers(candidateId);
     }
 
     /** Retention run (stand-in for the SaaS retention scheduler, D-rec-dev4-12); dry run by default. */
