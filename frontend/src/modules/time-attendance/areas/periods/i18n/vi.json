@@ -73,7 +73,8 @@
     "stateOpen": "Kỳ đang mở: có thể chuyển sang rà soát hoặc chốt công.",
     "stateInReview": "Kỳ đang rà soát: kiểm tra danh mục rồi chốt công.",
     "stateClosed": "Kỳ đã chốt: có thể mở lại (kèm lý do) hoặc chờ tính lương giữ kỳ.",
-    "stateLocked": "Kỳ đã khóa sau khi bảng lương được duyệt: thay đổi sau này được ghi nhận là hồi tố ở kỳ sau."
+    "stateLocked": "Kỳ đã khóa sau khi bảng lương được duyệt: thay đổi sau này được ghi nhận là hồi tố ở kỳ sau.",
+    "confirmations": "Xác nhận bảng công"
   },
   "field": {
     "legalEntity": "Pháp nhân",

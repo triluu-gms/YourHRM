@@ -198,6 +198,29 @@ export interface SignoffView {
   }[];
 }
 
+// Dev4 ta-p2-r4 (D-ta-r3-dev4-02) ------------------------------------------------------------------------------
+/** `SignoffStore.Confirmation`: an employee's answer of the period as HR sees it (BR-ATT-077). */
+export interface Confirmation {
+  id: UUID;
+  periodId: UUID;
+  employmentId: UUID;
+  legalEntityId: UUID;
+  orgUnitId?: UUID | null;
+  status: 'CONFIRMED' | 'DISPUTED' | 'RECONFIRM_REQUIRED';
+  comment?: string | null;
+  correctionIds: UUID[];
+  answeredAt?: ISOInstant | null;
+  disputeClosedAt?: ISOInstant | null;
+  disputeCloseReason?: string | null;
+  disputeClosedBy?: UUID | null;
+  disputeClosedByName?: string | null;
+}
+
+/** A DISPUTED answer HR may close: a comment only (no correction request) and not closed yet. */
+export const isClosableDispute = (c: Confirmation) =>
+  c.status === 'DISPUTED' && c.correctionIds.length === 0 && !c.disputeClosedAt;
+// end Dev4 ta-p2-r4
+
 /** `PendingEscalationService.PeriodRun` (BR-ATT-084). */
 export interface EscalationRun {
   periodId: UUID;
@@ -230,5 +253,10 @@ export const mssApi = {
   sign: (periodId: UUID, orgUnitId: UUID, comment?: string) =>
     http.post<Signoff>(`${BASE}/attendance-periods/${periodId}/signoffs`, { orgUnitId, comment: comment || null }),
   revoke: (id: UUID, reason: string) => http.post<Signoff>(`${BASE}/timesheet-signoffs/${id}/revoke`, { reason }),
+  // Dev4 ta-p2-r4 (D-ta-r3-dev4-02)
+  confirmations: (periodId: UUID) => http.get<Confirmation[]>(`${BASE}/attendance-periods/${periodId}/confirmations`),
+  closeDispute: (id: UUID, reason: string) =>
+    http.post<Confirmation>(`${BASE}/timesheet-confirmations/${id}/close-dispute`, { reason }),
+  // end Dev4 ta-p2-r4
   runEscalation: (legalEntityId?: UUID) => http.post<EscalationRun[]>(`${BASE}/escalations/run`, { legalEntityId: legalEntityId ?? null }),
 };

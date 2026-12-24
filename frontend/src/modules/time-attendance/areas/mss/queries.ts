@@ -11,6 +11,7 @@ export const mssKeys = {
   trips: (p: object) => ['att', 'mss', 'trips', p] as const,
   confirmations: ['att', 'mss', 'confirmations'] as const,
   signoffs: (periodId: UUID) => ['att', 'mss', 'signoffs', periodId] as const,
+  periodConfirmations: (periodId: UUID) => ['att', 'mss', 'period-confirmations', periodId] as const, // Dev4 ta-p2-r4
 };
 
 function useInvalidate() {
@@ -65,3 +66,13 @@ export const useRevoke = () => {
 };
 
 export const useRunEscalation = () => useMutation({ mutationFn: (legalEntityId?: UUID) => mssApi.runEscalation(legalEntityId) });
+
+// Dev4 ta-p2-r4 (D-ta-r3-dev4-02): HR's list of the answers of a period and closing a comment-only dispute
+export const usePeriodConfirmations = (periodId: UUID) =>
+  useQuery({ queryKey: mssKeys.periodConfirmations(periodId), queryFn: () => mssApi.confirmations(periodId) });
+
+export const useCloseDispute = () => {
+  const done = useInvalidate();
+  return useMutation({ mutationFn: (v: { id: UUID; reason: string }) => mssApi.closeDispute(v.id, v.reason), onSuccess: done });
+};
+// end Dev4 ta-p2-r4

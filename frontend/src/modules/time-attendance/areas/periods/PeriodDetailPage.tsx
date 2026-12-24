@@ -272,11 +272,19 @@ export function PeriodDetailPage({ periodId }: { periodId: UUID }) {
         breadcrumb={[{ label: t('detail.back'), to: '/attendance/periods' }, { label: range(p.periodStart, p.periodEnd) }]}
         extra={
           // Dev4 ta-p2, BR-ATT-078: the managers' sign-off of the period
-          <PermissionGate anyOf={P.TIMESHEET_SIGNOFF}>
-            <Link to="/attendance/periods/$periodId/signoffs" params={{ periodId: p.id }}>
-              {t('actions.signoffs')}
-            </Link>
-          </PermissionGate>
+          <Space>
+            <PermissionGate anyOf={P.TIMESHEET_SIGNOFF}>
+              <Link to="/attendance/periods/$periodId/signoffs" params={{ periodId: p.id }}>
+                {t('actions.signoffs')}
+              </Link>
+            </PermissionGate>
+            {/* Dev4 ta-p2-r4 (D-ta-r3-dev4-02): the employees' answers; HR closes comment-only disputes there */}
+            <PermissionGate anyOf={P.TIMESHEET_VIEW}>
+              <Link to="/attendance/periods/$periodId/confirmations" params={{ periodId: p.id }}>
+                {t('actions.confirmations')}
+              </Link>
+            </PermissionGate>
+          </Space>
         }
       />
 

@@ -159,5 +159,21 @@
     "dispute-has-corrections": "The dispute filed correction requests: settle it by deciding them.",
     "dispute-already-closed": "The dispute is already closed.",
     "not-disputed": "This timesheet is not disputed."
+  },
+  "hrConfirm": {
+    "title": "Timesheet confirmations of the period",
+    "subTitle": "Employees' answers; HR closes comment-only disputes",
+    "empty": "No employee has answered yet.",
+    "answeredAt": "Answered at",
+    "closure": "Dispute handling",
+    "close": "Close dispute",
+    "closeTitle": "Close the timesheet dispute",
+    "closeReason": "Reason for closing",
+    "closeHint": "The employee is notified. A closed dispute no longer blocks the sign-off of the unit.",
+    "closedDone": "Dispute closed",
+    "closedBy": "Closed by {name} at {at}",
+    "closedByUnknown": "Closed at {at}",
+    "viaCorrections": "Handled through {count} correction request(s)",
+    "list": "Timesheet confirmations"
   }
 }
