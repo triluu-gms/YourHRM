@@ -283,25 +283,72 @@ public class ToilService {
      * leaver's early-close result carries the paid hours.
      */
     public int settleTermination(UUID employmentId, LocalDate lastWorkingDay) {
+        return settleTermination(employmentId, lastWorkingDay, 0);
+    }
+
+    // Dev3 ta-p2-r3 (D-ta-r2-dev3-03): the settlement may keep a reserve for pending TOIL leave up to the LWD
+    /**
+     * {@link #settleTermination(UUID, LocalDate)} leaving {@code reservedMin} on the lots a TOIL leave would draw first
+     * (oldest first, as {@link #takeLeave}); 0 = every remainder.
+     */
+    public int settleTermination(UUID employmentId, LocalDate lastWorkingDay, int reservedMin) {
         List<Lot> lots = store.lots(employmentId);
-        if (lots.stream().noneMatch(l -> l.remainingMin() > 0)) {
+        if (settleable(lots, reservedMin, lastWorkingDay) <= 0) {
             return 0;
         }
         store.lock(employmentId);
+        lots = store.lots(employmentId);
+        Map<String, Draw> kept = reserve(lots, reservedMin, lastWorkingDay);
         Placement p = placement(employmentId, lastWorkingDay);
         String action = toil(employmentId, lastWorkingDay).map(t -> t.rules().terminationAction()).orElse("PAY");
         int paid = 0;
-        for (Lot l : store.lots(employmentId)) {
+        for (Lot l : lots) {
             if (l.remainingMin() <= 0) {
                 continue;
             }
-            Draw d = ToilRules.all(l);
+            Draw all = ToilRules.all(l);
+            Draw keep = kept.get(l.workDate() + "|" + l.category());
+            int minutes = all.minutes() - (keep == null ? 0 : keep.minutes());
+            int ot = Math.max(0, all.otMinutes() - (keep == null ? 0 : keep.otMinutes()));
+            if (minutes <= 0) {
+                continue;
+            }
             store.insert(new NewTxn(employmentId, p.legalEntityId(), l.workDate(), l.category(), "TERMINATE",
-                    -d.minutes(), -d.otMinutes(), lastWorkingDay, null, action, null, null, null));
-            paid += "PAY".equals(action) ? d.otMinutes() : 0;
+                    -minutes, -ot, lastWorkingDay, null, action, null, null, null));
+            paid += "PAY".equals(action) ? ot : 0;
         }
         return paid;
     }
+
+    /** Minutes the settlement would take: every positive remainder less the reserve. */
+    private static int settleable(List<Lot> lots, int reservedMin, LocalDate lastWorkingDay) {
+        int left = lots.stream().filter(l -> l.remainingMin() > 0).mapToInt(Lot::remainingMin).sum();
+        int kept = reserve(lots, reservedMin, lastWorkingDay).values().stream().mapToInt(Draw::minutes).sum();
+        return left - kept;
+    }
+
+    /** The part of each lot kept for pending TOIL leave: {@code reservedMin} drawn first-in first-out. */
+    private static Map<String, Draw> reserve(List<Lot> lots, int reservedMin, LocalDate asOf) {
+        Map<String, Draw> out = new java.util.HashMap<>();
+        if (reservedMin <= 0) {
+            return out;
+        }
+        for (Draw d : ToilRules.fifo(lots, reservedMin, asOf)) {
+            out.put(d.workDate() + "|" + d.category(), d);
+        }
+        return out;
+    }
+
+    /** Whether the TOIL of the employment was settled for its termination, and on which last working day. */
+    public Optional<LocalDate> settledOn(UUID employmentId) {
+        return store.settledOn(employmentId);
+    }
+
+    /** Minutes per day of the employment's TOIL policy on {@code date} (480 without one). */
+    public int minutesPerDayOf(UUID employmentId, LocalDate date) {
+        return minutesPerDay(employmentId, date);
+    }
+    // end Dev3 ta-p2-r3
 
     /** {@link #settleTermination} for HR ({@code att.toil.manage}), e.g. a leaver closed with the period. */
     @AttTransactional
@@ -329,7 +376,20 @@ public class ToilService {
      */
     @AttTransactional
     public AutoSettle autoSettleTermination(UUID employmentId, LocalDate lastWorkingDay) {
-        if (store.lots(employmentId).stream().noneMatch(l -> l.remainingMin() > 0)) {
+        return autoSettleTermination(employmentId, lastWorkingDay, 0, "people.EmployeeTerminated");
+    }
+
+    /**
+     * {@link #autoSettleTermination(UUID, LocalDate)} keeping {@code reservedMin} on the oldest lots for the TOIL leave
+     * requests still PENDING on days up to the last working day (Dev3 ta-p2-r3, D-ta-r2-dev3-03): their approval can
+     * still draw them; a rejection / withdrawal settles them later ({@code ToilLeaverLeaves}). Nothing to settle beyond
+     * the reserve = NOTHING_LEFT, without an audit entry (a redelivered event leaves no trace).
+     */
+    @AttTransactional
+    public AutoSettle autoSettleTermination(UUID employmentId, LocalDate lastWorkingDay, int reservedMin,
+            String trigger) {
+        store.lock(employmentId);
+        if (settleable(store.lots(employmentId), reservedMin, lastWorkingDay) <= 0) {
             return AutoSettle.NOTHING_LEFT;
         }
         Placement p = overtime.placement(employmentId, lastWorkingDay).orElse(null);
@@ -343,10 +403,11 @@ public class ToilService {
                             "cause", "attendance period of the last working day is closed")));
             return AutoSettle.DEFERRED_PERIOD_CLOSED;
         }
-        int paid = settleTermination(employmentId, lastWorkingDay);
+        int paid = settleTermination(employmentId, lastWorkingDay, reservedMin);
         audit.record(new BusinessAction("TOIL_AUTO_SETTLE", "att", "toil_ledger", employmentId, p.legalEntityId(),
                 Map.of("lastWorkingDay", lastWorkingDay.toString(), "paidOtMinutes", String.valueOf(paid),
-                        "trigger", "people.EmployeeTerminated")));
+                        "reservedMin", String.valueOf(Math.max(0, reservedMin)),
+                        "trigger", trigger)));
         return AutoSettle.SETTLED;
     }
 

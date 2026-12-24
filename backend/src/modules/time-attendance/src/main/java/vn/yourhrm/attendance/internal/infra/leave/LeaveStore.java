@@ -842,4 +842,16 @@ public class LeaveStore {
                 .query((rs, n) -> new JobFlags(rs.getBoolean(1), rs.getBoolean(2), rs.getBoolean(3))).optional()
                 .orElse(new JobFlags(false, false, false));
     }
+
+    // Dev3 ta-p2-r3 (D-ta-r2-dev3-03)
+    /** Shortens a PENDING request to end on {@code newEnd} (leaver: the days after the last working day go). */
+    public boolean shortenPending(UUID requestId, LocalDate newEnd, String newEndPart, BigDecimal newDuration) {
+        return db.jdbc().sql("""
+                        update att.leave_request set end_date = :d, end_part = :p, duration_days = :q,
+                               updated_at = now(), updated_by = :by, version = version + 1
+                         where tenant_id = :t and id = :id and status = 'PENDING'""")
+                .param("t", tenant()).param("id", requestId).param("d", newEnd).param("p", newEndPart)
+                .param("q", newDuration).param("by", actor()).update() == 1;
+    }
+    // end Dev3 ta-p2-r3
 }

@@ -181,8 +181,20 @@ public class LeaveCancellationService {
     private void returnToil(RequestRow r, TypeRow type, BigDecimal keepDays, String why) {
         if (toil != null && "TOIL".equals(type.data().category())) {
             toil.returnLeave(r.id(), r.employmentId(), r.legalEntityId(), r.startDate(), keepDays, why);
+            if (leaverLeaves != null) {
+                leaverLeaves.afterRelease(r.employmentId()); // Dev3 ta-p2-r3: minutes back after the settlement
+            }
         }
     }
+
+    // Dev3 ta-p2-r3 (D-ta-r2-dev3-03): minutes given back to a leaver whose TOIL was settled are settled too
+    private ToilLeaverLeaves leaverLeaves;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setToilLeaverLeaves(ToilLeaverLeaves leaverLeaves) {
+        this.leaverLeaves = leaverLeaves;
+    }
+    // end Dev3 ta-p2-r3
 
     // Dev4 ta-p2-r2 (D-ta-dev4-01): the employee's own change → their line manager; HR's change → the employee
     private vn.yourhrm.attendance.internal.application.notify.Dev4R2Notifications notices;
