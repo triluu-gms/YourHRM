@@ -74,4 +74,21 @@ public class LeaveCancellationStore {
                 .param("t", tenant()).param("id", requestId).param("d", newEnd).param("p", newEndPart)
                 .param("q", newDuration).param("by", TenantContext.current().userAccountId()).update() == 1;
     }
+
+    // Dev4 ta-p2-r2 (D-ta-dev4-01)
+    /**
+     * The line manager's employment of the employee on {@code on} (People reporting line, projected in
+     * {@code att.ext_hr_assignment}): the PRIMARY line first, else any line; else the latest line known before.
+     */
+    public java.util.Optional<UUID> managerEmployment(UUID employmentId, LocalDate on) {
+        return db.jdbc().sql("""
+                        select manager_employment_id from att.ext_hr_assignment
+                         where tenant_id = :t and employment_id = :e and manager_employment_id is not null
+                           and valid_from <= :d
+                         order by (valid_during @> cast(:d as date)) desc, (assignment_type = 'PRIMARY') desc,
+                                  valid_from desc
+                         limit 1""")
+                .param("t", tenant()).param("e", employmentId).param("d", on).query(UUID.class).optional();
+    }
+    // end Dev4 ta-p2-r2
 }

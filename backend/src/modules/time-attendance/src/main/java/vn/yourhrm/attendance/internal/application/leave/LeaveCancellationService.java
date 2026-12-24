@@ -104,6 +104,7 @@ public class LeaveCancellationService {
                 Map.of("reason", why, "actorRole", role, "refundedDays", refunded.toPlainString(),
                         "retro", String.valueOf(retro))));
         publish(after, type, "CANCELLED", r.startDate(), oldEnd, retro);
+        notifyChange(r, role, false, oldEnd, null); // Dev4 ta-p2-r2 (D-ta-dev4-01)
         return new Outcome(after, "CANCEL", refunded, retro);
     }
 
@@ -162,6 +163,7 @@ public class LeaveCancellationService {
                 Map.of("reason", why, "actorRole", role, "oldEnd", r.endDate().toString(), "newEnd",
                         newEnd.toString(), "refundedDays", refunded.toPlainString(), "retro", String.valueOf(retro))));
         publish(after, type, "SHORTENED", r.startDate(), newEnd, retro);
+        notifyChange(r, role, true, r.endDate(), newEnd); // Dev4 ta-p2-r2 (D-ta-dev4-01)
         // the released days lie after the new end: recompute them too (the event covers only the leave as it is now)
         events.publishEvent(new EmploymentDaysChanged(TenantContext.current().tenantId(), r.employmentId(), newEnd,
                 r.endDate(), "LEAVE_SHORTENED"));
@@ -181,6 +183,37 @@ public class LeaveCancellationService {
             toil.returnLeave(r.id(), r.employmentId(), r.legalEntityId(), r.startDate(), keepDays, why);
         }
     }
+
+    // Dev4 ta-p2-r2 (D-ta-dev4-01): the employee's own change → their line manager; HR's change → the employee
+    private vn.yourhrm.attendance.internal.application.notify.Dev4R2Notifications notices;
+    private org.springframework.beans.factory.ObjectProvider<vn.yourhrm.people.api.EmployeeDirectory> directory;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setDev4R2Notifications(vn.yourhrm.attendance.internal.application.notify.Dev4R2Notifications notices,
+            org.springframework.beans.factory.ObjectProvider<vn.yourhrm.people.api.EmployeeDirectory> directory) {
+        this.notices = notices;
+        this.directory = directory;
+    }
+
+    private void notifyChange(RequestRow r, String role, boolean shortened, LocalDate oldEnd, LocalDate newEnd) {
+        if (notices == null) {
+            return;
+        }
+        boolean byEmployee = "EMPLOYEE".equals(role);
+        UUID manager = null;
+        String employeeNo = null;
+        if (byEmployee) {
+            manager = cancellations.managerEmployment(r.employmentId(), clock.today()).orElse(null);
+            var dir = directory == null ? null : directory.getIfAvailable();
+            if (dir != null) {
+                employeeNo = dir.approvalSubject(r.employmentId())
+                        .map(vn.yourhrm.people.api.EmployeeDirectory.EmployeeLabel::employeeNo).orElse(null);
+            }
+        }
+        notices.leaveChanged(r.id(), byEmployee, shortened, r.employmentId(), manager, r.decidedBy(), employeeNo,
+                r.startDate(), oldEnd, newEnd);
+    }
+    // end Dev4 ta-p2-r2
 
     /** Cancel / shorten history of a request (who, when, why, before and after). */
     @AttTransactional(readOnly = true)
