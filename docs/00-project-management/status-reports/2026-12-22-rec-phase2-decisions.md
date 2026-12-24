@@ -5,6 +5,7 @@ Ngày: 2026-12-22. Người lập: Claude (thay PM/BA soạn đề xuất). Ngư
 Cập nhật 2026-12-23: thêm mục "Vòng 2: kết quả và điểm mở mới" (24 điểm D-rec-r2), cập nhật "Việc cần module khác", "Việc dev vòng sau" và "Ký duyệt".
 Cập nhật 2026-12-24: thêm mục "Vòng 3: kết quả và điểm mở mới" (13 điểm D-rec-r3).
 Cập nhật 2026-12-24 (vòng 4): thêm mục "Vòng 4: kết quả và điểm mở mới" (15 điểm D-rec-r4).
+Cập nhật 2026-12-24 (vòng 5): thêm mục "Vòng 5: kết quả và điểm mở mới" (10 điểm D-rec-r5).
 
 Đầu vào:
 - mục "Cần PM/BA chốt" trong báo cáo `2026-12-21-rec-p2-dev1..4.md` (59 điểm D-rec-dev);
@@ -338,6 +339,44 @@ Cần Architect xem: D-rec-r4-dev3-04 (heap khi upload lớn), D-rec-r4-dev2-05 
 | D-rec-r4-dev4-03 | D-rec-r3-dev4-01 | Giữ kiểm tra theo từng file ở client; khi có ô gửi nhiều file một lần thì thêm `MAX_REQUEST_BYTES`. | Hiện mọi ô chỉ gửi một file mỗi request. | Không. | BA | GIỮ | |
 | D-rec-r4-dev4-04 | D-rec-r3-dev4-01 | Giữ hằng số 20 MB ở frontend phải khớp cấu hình server; test `upload.test.ts` khóa con số để phát hiện lệch. | Architect đổi con số thì sửa một dòng ở mỗi phía. | Không. | Architect | GIỮ | |
 
+## Vòng 5: kết quả và điểm mở mới
+
+Vòng 5 (2026-12-24) làm 3 dòng ĐỔI của vòng 4 theo kế hoạch `2026-12-24-rec-p2-round5-plan.md` (3 dev; Dev4 không có việc), trước khi các dòng đó được ký. Đã merge vào `rec/p2` theo thứ tự Dev3 → Dev1 → Dev2, không xung đột.
+
+### Các dòng ĐỔI vòng 4 đã làm
+
+| ID | Kết quả | Commit |
+|---|---|---|
+| D-rec-r4-dev2-05 | Lớp bọc fetch trong `frontend/src/test/setup.ts` giữ nguyên byte, kiểu và tên của mọi phần multipart (cả file lẫn Blob JSON) khi đi qua MSW; handler đọc được `request.formData()`. Lỗi rộng hơn báo cáo vòng 4: phần file cũng bị biến thành chuỗi `"[object File]"`, nhưng test upload cũ chỉ kiểm tra "có dữ liệu" nên không lộ. Test bảng tin nội bộ bỏ spy `fetch`; test mới `src/test/multipart.test.ts`. | c24da53e |
+| D-rec-r4-dev1-01 | HR thêm nhân viên mà không chọn `candidateId` thì dùng lại hồ sơ ứng viên ACTIVE của các lần nộp nội bộ trước (hồ sơ của lần nộp cũ nhất, cùng quy tắc với bảng tin nội bộ); không có thì tạo mới; `candidateId` HR chọn luôn được dùng; không dùng lại hồ sơ đã ẩn danh hóa. Một hàm tìm chung `ApplicationIntake.internalCandidate` cho cả hai đường. Khi tích hợp đã chạy test mới trên code cũ: 3 test dùng lại hồ sơ thất bại như mong đợi. | d572e92f |
+| D-rec-r4-dev2-01 | Bảng tin nội bộ có lọc theo đơn vị, địa điểm, cấp bậc, kết hợp với ô tìm; nút xóa bộ lọc; cột cấp bậc. Lựa chọn lấy từ chính các tin trên bảng tin (nhân viên không gọi được API danh mục của Core). Không đổi backend. | 9f3f0b85 |
+
+Kết quả test sau tích hợp: backend `:app:test` 1584 test, 0 lỗi, 4 bỏ qua, và `:app:realServerTest` 2/2 đạt; frontend `tsc` và eslint sạch, vitest 88 file / 645 test đạt (1 test T&A timeout khi máy tải nặng, chạy lại riêng file đó 7/7 đạt).
+
+### Tóm tắt điểm mở mới
+
+| Nhóm | Số điểm | GIỮ | ĐỔI | ĐÃ XỬ LÝ | CHỜ module khác | `[PO-confirm]` |
+|---|---|---|---|---|---|---|
+| Dev1 | 3 | 2 | 1 | 0 | 0 | 0 |
+| Dev2 | 4 | 3 | 0 | 0 | 1 | 0 |
+| Dev3 | 3 | 2 | 0 | 0 | 1 | 0 |
+| **Cộng** | **10** | **7** | **1** | **0** | **2** | **0** |
+
+### Điểm mở vòng 5
+
+| ID | Liên quan | Đề xuất quyết định | Lý do | Việc dev | Người duyệt | Trạng thái | Duyệt |
+|---|---|---|---|---|---|---|---|
+| D-rec-r5-dev1-01 | D-rec-r4-dev1-01 | Giữ: khi các lần nộp nội bộ trước trỏ tới nhiều hồ sơ ACTIVE thì dùng hồ sơ của lần nộp cũ nhất. | Cùng quy tắc bảng tin nội bộ đã dùng từ vòng 2; trường hợp hiếm vì hồ sơ trùng thường được gộp. | Không (đổi chỉ cần sửa một dòng `order by`). | BA | GIỮ | |
+| D-rec-r5-dev1-02 | D-rec-r4-dev1-01 | Giữ: hồ sơ cũ đã ẩn danh hóa thì tạo hồ sơ mới, không liên kết với hồ sơ cũ. | Ẩn danh hóa là để cắt liên kết với người; nối lại sẽ trái mục đích (PDPL). | Không. | BA; DPO | GIỮ | |
+| D-rec-r5-dev1-03 | D-rec-r4-dev1-01 | **Đổi:** khi dùng lại hồ sơ có sẵn, phản hồi báo `candidateReused: true` và frontend hiện câu "Đã dùng hồ sơ ứng viên có sẵn của nhân viên; thông tin vừa nhập không được ghi đè". Không tự cập nhật hồ sơ. | Hiện thông tin HR nhập bị bỏ qua mà không báo. | Thêm cờ vào phản hồi; câu vi/en; test. | BA | ĐỔI | |
+| D-rec-r5-dev2-01 | D-rec-r4-dev2-01 | Giữ: lựa chọn lọc lấy từ tối đa 200 tin đang mở. Làm API riêng khi có tenant vượt con số này. | Bảng tin nội bộ hiếm khi có trên 200 tin cùng lúc. | Không. | BA | GIỮ | |
+| D-rec-r5-dev2-02 | D-rec-r4-dev2-01 | Giữ: lọc theo đơn vị chỉ khớp đúng đơn vị. Lọc theo cây (gồm đơn vị con) làm khi Core có API cây tổ chức cho module khác. | Cần API cây tổ chức của Core (đã có trong "Việc cần module khác"). | Khi có API. | BA; Core BA | CHỜ Core | |
+| D-rec-r5-dev2-03 | D-rec-r4-dev2-01 | Giữ: cấp bậc hiện bằng mã (ví dụ `L3`) cho tới khi có danh mục tên cấp bậc mà nhân viên đọc được. | Chưa có nguồn tên cấp bậc với quyền nhân viên. | Không. | BA | GIỮ | |
+| D-rec-r5-dev2-04 | D-rec-r4-dev2-01 | Giữ: bảng tin chưa phân trang, mỗi lần lọc tối đa 50 tin. | Có bộ lọc và ô tìm; số tin nội bộ thường nhỏ. | Không. | BA | GIỮ | |
+| D-rec-r5-dev3-01 | D-rec-r4-dev2-05 | Giữ: trong handler MSW, phần file là `File` của Node, nên `instanceof File` (jsdom) là sai; test kiểm tra tên, kiểu, nội dung. | Chưa test nào dựa vào `instanceof`; đã ghi chú trong `setup.ts`. | Không. | Architect | GIỮ | |
+| D-rec-r5-dev3-02 | D-rec-r4-dev2-05 | Giữ: lúc MSW đọc multipart, `File` toàn cục tạm là của Node trong chốc lát. | Rủi ro rất thấp; viết bộ đọc multipart riêng thì tốn công hơn nhiều. | Không. | Architect | GIỮ | |
+| D-rec-r5-dev3-03 | D-rec-r4-dev2-05 | Test upload của các module khác (Core imports, Platform master-data, T&A ESS...) nên kiểm tra tên, kiểu và nội dung file thay vì chỉ "có dữ liệu"; sửa chú thích đã sai trong `imports.test.tsx`. Mỗi module làm khi sửa tới. | Rec không sửa test của module khác. | Mỗi module. | PM các module | CHỜ module khác | |
+
 ## Việc cần module khác (PM tạo story)
 
 | Module | Việc | Liên quan |
@@ -356,6 +395,7 @@ Cần Architect xem: D-rec-r4-dev3-04 (heap khi upload lớn), D-rec-r4-dev2-05 
 | Chủ cấu hình chung | Giới hạn upload `spring.servlet.multipart.*` | D-rec-r2-dev4-04 |
 | Core | Setting `core.document.max_upload_mb` tối đa 20 (khớp giới hạn upload chung) | D-rec-r4-dev3-02 |
 | Core, People, T&A, SaaS, Platform | Ô upload dùng `feedback.uploadAllowed(file)` để chặn file quá 20 MB trước khi gửi | D-rec-r4-dev4-02 |
+| Core, Platform, T&A | Test upload kiểm tra tên, kiểu, nội dung file (môi trường test đã hỗ trợ từ vòng 5) | D-rec-r5-dev3-03 |
 | SaaS | Gửi email/SMS/Zalo tới địa chỉ ngoài qua integration hub | D-rec-dev2-01 |
 | SaaS | Định danh ứng viên C25, host trang tuyển dụng, connector lịch (GAP-052) | D-rec-dev1-14, D-rec-dev3-01, D-rec-dev4-02 |
 | SaaS | API ghi `consent_record` cho module; merge SPI `RetentionHandler`; khóa LPS `labour.min_working_age_years` | D-rec-dev1-15, D-rec-dev4-08, D-rec-dev4-12, D-rec-dev3-10 |
@@ -364,14 +404,12 @@ Cần Architect xem: D-rec-r4-dev3-04 (heap khi upload lớn), D-rec-r4-dev2-05 
 
 ## Việc dev vòng sau nếu các dòng ĐỔI được duyệt
 
-Vòng 2 đã làm các dòng ĐỔI vòng 1 (trừ D-rec-dev4-09, D-rec-int-04); vòng 3 làm 6 dòng ĐỔI vòng 2; vòng 4 làm 4 dòng ĐỔI vòng 3. Vòng 5, nếu các dòng ĐỔI vòng 4 được duyệt:
+Vòng 2 đã làm các dòng ĐỔI vòng 1 (trừ D-rec-dev4-09, D-rec-int-04); vòng 3, 4, 5 lần lượt làm các dòng ĐỔI vòng 2, 3, 4. Vòng 6, nếu được duyệt:
 
-1. D-rec-r4-dev1-01: đường HR dùng lại hồ sơ ứng viên của nhân viên theo `internalEmploymentId`.
-2. D-rec-r4-dev2-01: bộ lọc đơn vị, địa điểm, cấp bậc trên bảng tin nội bộ.
-3. D-rec-r4-dev2-05 (sau khi Architect duyệt): sửa lớp bọc fetch trong test frontend.
-4. D-rec-r2-dev2-05: liệt kê sự kiện lịch còn lại khi ẩn danh hóa (việc tạm trong lúc chờ SaaS).
-5. Nếu PO duyệt D-rec-r2-dev3-05: trang cổng ứng viên.
-6. Còn treo: D-rec-dev4-09 (Architect chọn a/b), D-rec-int-04 + D-rec-r3-dev3-04 (sau khi BA gửi nội dung 8 mẫu thư).
+1. D-rec-r5-dev1-03: báo `candidateReused` khi HR thêm hồ sơ mà hệ thống dùng lại hồ sơ có sẵn.
+2. D-rec-r2-dev2-05: liệt kê sự kiện lịch còn lại khi ẩn danh hóa (việc tạm trong lúc chờ SaaS).
+3. Nếu PO duyệt D-rec-r2-dev3-05: trang cổng ứng viên.
+4. Còn treo: D-rec-dev4-09 (Architect chọn a/b), D-rec-int-04 + D-rec-r3-dev3-04 (sau khi BA gửi nội dung 8 mẫu thư).
 
 ## Ký duyệt
 
