@@ -122,6 +122,8 @@ function FilesTab({ candidate }: { candidate: CandidateView }) {
           <Upload
             showUploadList={false}
             beforeUpload={(f) => {
+              // Over the global limit: refused here with the server's 413 message, nothing is sent (D-rec-r3-dev4-03).
+              if (!feedback.uploadAllowed(f)) return false;
               upload.mutate(f, { onSuccess: () => feedback.created(), onError: feedback.failed });
               return false;
             }}
