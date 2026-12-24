@@ -68,19 +68,40 @@ public class ProblemDetailsExceptionHandler extends ResponseEntityExceptionHandl
     }
 
     /**
-     * A multipart request over {@code spring.servlet.multipart.max-file-size} / {@code max-request-size} (D-rec-r2-dev4-04):
-     * 413 with a stable code, before any module sees the file. Per-tenant / per-type limits below the servlet limit are
-     * the modules' own 422 {@code file-too-large}.
+     * A multipart request over {@code spring.servlet.multipart.max-file-size} / {@code max-request-size} (application.yml:
+     * 20MB per file, 40MB per request; D-rec-r2-dev4-04, D-rec-r3-dev4-01): 413 with a stable code, before any module
+     * sees the file. {@code maxUploadBytes} is the limit that was exceeded (the per-file or the per-request one).
+     * Per-tenant / per-type limits below the servlet limit are the modules' own 422 ({@code file-too-large},
+     * {@code cv-too-large}).
      */
     @Override
     protected ResponseEntity<Object> handleMaxUploadSizeExceededException(
             MaxUploadSizeExceededException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         ProblemDetail pd = problem(HttpStatus.CONTENT_TOO_LARGE, "upload-too-large",
                 "The upload exceeds the server's size limit per file or per request");
-        if (ex.getMaxUploadSize() > 0) {
-            pd.setProperty("maxUploadBytes", ex.getMaxUploadSize());
+        long max = ex.getMaxUploadSize() > 0 ? ex.getMaxUploadSize() : permittedSize(ex);
+        if (max > 0) {
+            pd.setProperty("maxUploadBytes", max);
         }
         return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(pd);
+    }
+
+    /**
+     * Spring's servlet multipart resolver reports the limit as unknown (-1); the container's own exception in the cause
+     * chain knows it (Tomcat's {@code FileSizeLimitExceededException} / {@code SizeLimitExceededException}:
+     * {@code getPermittedSize()}). Read by reflection so this module does not depend on the container. -1 if none.
+     */
+    static long permittedSize(Throwable ex) {
+        for (Throwable t = ex; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            try {
+                if (t.getClass().getMethod("getPermittedSize").invoke(t) instanceof Long size && size > 0) {
+                    return size;
+                }
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+                // not a container size exception: look further down the chain
+            }
+        }
+        return -1;
     }
 
     @Override
