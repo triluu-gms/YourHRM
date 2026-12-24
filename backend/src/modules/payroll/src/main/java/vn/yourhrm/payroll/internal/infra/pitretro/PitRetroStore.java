@@ -123,6 +123,14 @@ public class PitRetroStore {
                 .param("st", PitStore.FROZEN).param("ex", exceptRunId).query(PitRetroStore::recalc).list();
     }
 
+    /** Recalculations written by a run (every origin month). */
+    public List<Recalc> ofRun(UUID runId) {
+        return db.jdbc().sql(RECALC + " " + """
+                         where x.tenant_id = :t and x.run_id = :r
+                         order by x.legal_entity_id, x.origin_month""")
+                .param("t", tenant()).param("r", runId).query(PitRetroStore::recalc).list();
+    }
+
     /** Recalculations of a legal entity's origin months (every run status; the caller filters). */
     public List<Recalc> ofLegalEntity(UUID legalEntityId, LocalDate fromMonth, LocalDate toMonth) {
         return db.jdbc().sql(RECALC + " " + """

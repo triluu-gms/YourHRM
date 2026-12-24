@@ -104,4 +104,71 @@ class PitRetroIT extends RunWorldSupport {
                 .andExpect(jsonPath("$.rows[0].paymentMonth").value(febTaxMonth))
                 .andExpect(jsonPath("$.taxDelta").value(taxDelta.doubleValue()));
     }
+
+    /**
+     * PAY-P2-18: the origin month's 05/KK was exported before the paying run; its approval adds a supplementary DRAFT
+     * return of the origin period with the full corrected figures (the retro delta and the PIT difference), exported
+     * as any supplementary; the payment month's return leaves the retro out.
+     */
+    @Test
+    void approvalAddsASupplementaryReturnForAFiledOriginMonth() throws Exception {
+        World w = world("pay-pit-retro-05kk");
+        Emp a = w.emp();
+        UUID role = FIX.role(w.tenant(), "PAY_PIT_RETRO_KK", false, PayrollPermissions.PIT_RETRO,
+                PayrollPermissions.PIT_VIEW, PayrollPermissions.PIT_DECLARATION);
+        TestUser cb = FIX.user(w.tenant(), "pitretrokk-" + w.tenant().toString().substring(24) + "@test.local");
+        FIX.assign(cb, role, "TENANT", List.of(), true, TestFixtures.EPOCH, null);
+        ADMIN.update("update core.legal_entity_version set tax_authority_code = '10101' where legal_entity_id = ?",
+                w.le());
+        vn.yourhrm.support.TestLegalParameters.define(w.tenant(), "PIT.FORM_VERSION",
+                Map.of("05_KK", Map.of("version", "2.5.3", "formId", "953")));
+        setting(cb, w, "ORIGIN_MONTH", "2027-02-01").andExpect(status().isOk());
+
+        closeAttendance(w, JAN1, 26, null);
+        UUID jan = run(w, JAN1, "REGULAR");
+        approve(w, jan);
+        String janTaxMonth = ADMIN.queryForObject("select tax_month::text from pay.payroll_run where id = ?",
+                String.class, jan);
+        BigDecimal janTax = ADMIN.queryForObject("select pit_amount from pay.pit_withholding where run_id = ?",
+                BigDecimal.class, jan);
+        String kk = "/api/v1/payroll/pit/declarations";
+        String filed = postJson(cb, kk + "/generate?legalEntityId=" + w.le() + "&month=" + janTaxMonth, "")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.triggerSource").value("MANUAL"))
+                .andReturn().getResponse().getContentAsString();
+        UUID filedId = UUID.fromString(com.jayway.jsonpath.JsonPath.read(filed, "$.id"));
+        mvc.perform(get(kk + "/" + filedId + "/xml").with(as(cb))).andExpect(status().isOk());
+
+        salaryChange(w, a, JAN1, "22000000");
+        closeAttendance(w, FEB1, 26, null);
+        UUID feb = run(w, FEB1, "REGULAR");
+        approve(w, feb);
+        Map<String, Object> rc = ADMIN.queryForMap("select * from pay.pit_retro_recalc where run_id = ?", feb);
+        BigDecimal taxDelta = (BigDecimal) rc.get("tax_delta_amount");
+        assertThat(taxDelta).isPositive();
+
+        Map<String, Object> sup = ADMIN.queryForMap("""
+                select * from pay.pit_declaration where tenant_id = ? and period_start_month = cast(? as date)
+                   and supplement_seq = 1""", w.tenant(), janTaxMonth);
+        assertThat(sup.get("status")).isEqualTo("DRAFT");
+        assertThat(sup.get("is_supplementary")).isEqualTo(true);
+        assertThat(sup.get("trigger_source")).isEqualTo("PIT_RETRO");
+        assertThat(sup.get("trigger_run_id")).isEqualTo(feb);
+        assertThat((BigDecimal) sup.get("pit_total")).isEqualByComparingTo(janTax.add(taxDelta));
+        assertThat((BigDecimal) sup.get("taxable_income_total")).isEqualByComparingTo("22000000");
+        UUID supId = (UUID) sup.get("id");
+        mvc.perform(get(kk + "/" + supId).with(as(cb))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DRAFT"))
+                .andExpect(jsonPath("$.retro.count").value(1))
+                .andExpect(jsonPath("$.retro.taxDelta").value(taxDelta.doubleValue()));
+        assertThat(mvc.perform(get(kk + "/" + supId + "/xml").with(as(cb))).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()).contains("<loaiTKhai>B</loaiTKhai>");
+        mvc.perform(get(kk + "/" + supId).with(as(cb))).andExpect(jsonPath("$.status").value("EXPORTED"));
+
+        // the payment month's return leaves the retro out (taxed in the origin month)
+        String febTaxMonth = ADMIN.queryForObject("select tax_month::text from pay.payroll_run where id = ?",
+                String.class, feb);
+        postJson(cb, kk + "/generate?legalEntityId=" + w.le() + "&month=" + febTaxMonth, "")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.taxableTotal").value(22000000))
+                .andExpect(jsonPath("$.retro.count").value(0));
+    }
 }

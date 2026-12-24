@@ -203,7 +203,10 @@
     "original": "Lần đầu",
     "supplementNo": "Bổ sung lần {no}",
     "cancelConfirm": "Hủy tờ khai này?",
-    "cancelled": "Đã hủy tờ khai"
+    "cancelled": "Đã hủy tờ khai",
+    "fromRetro": "Từ truy lĩnh",
+    "retroTitle": "Truy lĩnh tính thuế theo tháng phát sinh",
+    "retroBody": "Tờ khai đã gồm {count} lần tính lại thuế truy lĩnh: thu nhập chịu thuế {taxable}, thuế {tax}. Bảng kê chi tiết ở màn hình Thuế TNCN truy lĩnh. Tờ khai bổ sung do hệ thống sinh ở trạng thái Nháp: kiểm tra, tải XML và nộp."
   },
   "finalisation": {
     "title": "Quyết toán thuế TNCN 05/QTT-TNCN",

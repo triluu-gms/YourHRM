@@ -87,14 +87,17 @@ public class RunApprovalService {
     private final vn.yourhrm.payroll.internal.infra.retro.RetroStore retro;
 
     private final ObjectProvider<vn.yourhrm.shared.common.onboarding.GoLiveReadiness> goLive;
+    private final vn.yourhrm.payroll.internal.application.pitretro.PitRetroService pitRetro;
 
     RunApprovalService(RunStore store, RunService runs, RunHolds holds, RunSupport support, PayGroupStore groups,
             ProjectionStore projections, SiLedgerService si, AuthorizationService authz,
             ObjectProvider<WorkflowService> workflow, ObjectProvider<LegalEntityProfiles> profiles,
             RecoveryLedger recoveries, BusinessClock clock, vn.yourhrm.payroll.internal.infra.retro.RetroStore retro,
             @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager,
-            ObjectProvider<vn.yourhrm.shared.common.onboarding.GoLiveReadiness> goLive) {
+            ObjectProvider<vn.yourhrm.shared.common.onboarding.GoLiveReadiness> goLive,
+            vn.yourhrm.payroll.internal.application.pitretro.PitRetroService pitRetro) {
         this.goLive = goLive;
+        this.pitRetro = pitRetro;
         this.retro = retro;
         this.store = store;
         this.runs = runs;
@@ -330,6 +333,8 @@ public class RunApprovalService {
                     + " was settled by another run; recalculate");
         }
         store.postYtd(run.id(), run.taxMonth(), RunCalculator.YTD_LINE_CODES);
+        // Dev3 pay-p2 (BR-PAY-064, PAY-P2-18): retro taxed in its origin month: supplementary 05/KK of filed periods
+        pitRetro.supplements(run.id());
         // SI contribution history (US-PAY-064); the multi-contract rule is People's (US-PAY-062, decision P13-08)
         String unit = profiles.getIfAvailable() == null ? null : profiles.getIfAvailable()
                 .asOf(run.legalEntityId(), run.periodMonth()).map(LegalEntityProfiles.Profile::siUnitCode)

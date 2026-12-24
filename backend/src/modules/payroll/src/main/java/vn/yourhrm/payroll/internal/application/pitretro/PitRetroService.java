@@ -10,6 +10,7 @@ import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import vn.yourhrm.payroll.api.PayrollPermissions;
+import vn.yourhrm.payroll.internal.application.pit.PitDeclarationService;
 import vn.yourhrm.payroll.internal.application.run.PayAccess;
 import vn.yourhrm.payroll.internal.domain.calc.CalcError;
 import vn.yourhrm.payroll.internal.domain.calc.CalcInput;
@@ -75,9 +76,11 @@ public class PitRetroService {
     private final AuthorizationService authz;
     private final ObjectProvider<LegalParameters> legal;
     private final PayAccess access;
+    private final PitDeclarationService declarations;
 
     PitRetroService(PitRetroStore store, PitStore pit, ProjectionStore projections, AuthorizationService authz,
-            ObjectProvider<LegalParameters> legal, PayAccess access) {
+            ObjectProvider<LegalParameters> legal, PayAccess access, PitDeclarationService declarations) {
+        this.declarations = declarations;
         this.store = store;
         this.pit = pit;
         this.projections = projections;
@@ -161,6 +164,24 @@ public class PitRetroService {
                 paymentMonth, base.resident() ? "RESIDENT" : "NON_RESIDENT", base.taxable(), r.taxableDelta(),
                 r.originalTax(), r.recalculatedTax(), r.taxDelta()));
         return new Applied(r.adjustments(), true, null);
+    }
+
+    /**
+     * PAY-P2-18: the approval of a paying run brings the 05/KK of each origin period it recalculated up to date (a
+     * supplementary DRAFT when the period's return was already filed, {@link PitDeclarationService#retroSupplement}).
+     * Called inside the approval transaction; returns the returns touched.
+     */
+    public List<UUID> supplements(UUID runId) {
+        java.util.Set<java.util.Map.Entry<UUID, LocalDate>> periods = new java.util.LinkedHashSet<>();
+        for (Recalc x : store.ofRun(runId)) {
+            periods.add(java.util.Map.entry(x.legalEntityId(), x.originMonth()));
+        }
+        List<UUID> out = new java.util.ArrayList<>();
+        for (var p : periods) {
+            declarations.retroSupplement(p.getKey(), p.getValue(), runId).filter(id -> !out.contains(id))
+                    .ifPresent(out::add);
+        }
+        return out;
     }
 
     /** Drops the recalculations of a run being prepared again (the snapshot writes them anew). */
