@@ -39,7 +39,8 @@
       "PENDING_OVERTIME": "Yêu cầu làm thêm giờ đang chờ duyệt",
       "PENDING_CORRECTION": "Yêu cầu điều chỉnh công đang chờ duyệt",
       "PENDING_TRIP": "Công tác / làm việc tại nhà đang chờ duyệt",
-      "SIGNOFF_MISSING": "Đơn vị chưa được quản lý ký duyệt bảng công"
+      "SIGNOFF_MISSING": "Đơn vị chưa được quản lý ký duyệt bảng công",
+      "TOIL_UNSETTLED": "Người nghỉ việc còn giờ nghỉ bù (TOIL) chưa quyết toán"
     }
   },
   "actions": {

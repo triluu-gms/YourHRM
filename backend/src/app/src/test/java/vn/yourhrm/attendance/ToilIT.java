@@ -154,4 +154,90 @@ class ToilIT extends PolicyOvertimeP2Support {
         putJson(w.admin(), "/overtime-requests/" + approved + "/comp-choice", "{\"compChoice\":\"TOIL\"}")
                 .andExpect(status().isConflict());
     }
+
+    // Dev3 ta-p2-r2 (D-ta-dev3-11): automatic settlement on people.EmployeeTerminated, close checklist item
+
+    @Autowired
+    org.springframework.context.ApplicationEventPublisher events;
+
+    @Autowired
+    vn.yourhrm.attendance.api.PayrollInbound payroll;
+
+    void terminated(World w, Emp e, LocalDate lwd) {
+        TenantContext.runWith(ctx(w), () -> events.publishEvent(
+                new vn.yourhrm.people.api.SeparationEvents.EmployeeTerminated(w.tenant(), w.le(), e.person(),
+                        e.employment(), lwd.plusDays(1), vn.yourhrm.shared.common.id.Ids.newId(), null, "RESIGNATION",
+                        null, null, lwd, lwd, null, null, null, List.of(), null, null, false)));
+    }
+
+    String checklistCodes(vn.yourhrm.support.TestFixtures.TestUser viewer, UUID period) throws Exception {
+        return body(mvc.perform(get(BASE + "/attendance-periods/" + period + "/checklist").with(as(viewer)))
+                .andExpect(status().isOk()));
+    }
+
+    @Test
+    void leaverTimeOffIsSettledWhenPeopleReportsTheTermination() throws Exception {
+        World w = world("att-toil-term");
+        Emp a = employee(w);
+        Emp b = employee(w);
+        UUID periodRole = FIX.role(w.tenant(), "TA_PERIOD", false,
+                vn.yourhrm.attendance.api.AttendancePermissions.PERIOD_VIEW);
+        vn.yourhrm.support.TestFixtures.TestUser viewer = FIX.user(w.tenant(), "period-" + w.tenant() + "@test.local");
+        FIX.assign(viewer, periodRole, "TENANT", List.of(), true, vn.yourhrm.support.TestFixtures.EPOCH, null);
+        UUID set = policySet(w, "TOIL", "TOILPAY", """
+                {"allowed":true,"ratio":1,"terminationAction":"PAY","minutesPerDay":480}""");
+        assign(w, "TOIL", set, "\"targetType\":\"LEGAL_ENTITY\",\"legalEntityId\":\"" + w.le() + "\"",
+                "2026-01-01", null).andExpect(status().isCreated());
+        LocalDate tue = MON.plusDays(1);
+        LocalDate wed = MON.plusDays(2);
+        for (Emp e : List.of(a, b)) {
+            approvedOt(w, e, tue, "17:00", "19:00", true);
+            punch(w, e, tue, "08:00", "IN");
+            punch(w, e, tue, "19:00", "OUT");
+            recompute(w, e, tue, tue).andExpect(status().isOk());
+            assertThat(ledger(e)).isEqualTo("EARN:120/120/-");
+        }
+        // the period of MON's month (Payroll's calendar)
+        LocalDate start = MON.withDayOfMonth(1);
+        TenantContext.callWith(ctx(w), () -> payroll.deliver(
+                new vn.yourhrm.attendance.api.PayrollInbound.PayCalendarPublished(
+                        vn.yourhrm.shared.common.id.Ids.newId(), w.le(), vn.yourhrm.shared.common.id.Ids.newId(),
+                        "FIXED_DAYS", new BigDecimal("26"), List.of(new vn.yourhrm.attendance.api.PayrollInbound
+                        .PayPeriod(vn.yourhrm.shared.common.id.Ids.newId(), start,
+                        start.withDayOfMonth(start.lengthOfMonth()), null, null, null)))));
+        UUID period = ADMIN.queryForObject(
+                "select id from att.attendance_period where tenant_id = ? and period_start = ?", UUID.class,
+                w.tenant(), start);
+
+        // both leave on WED (People scheduled it): TOIL still left -> checklist item TOIL_UNSETTLED (2)
+        ADMIN.update("""
+                update att.ext_hr_employment set last_working_date = ?, termination_date = ?
+                 where tenant_id = ? and employment_id in (?, ?)""", wed, wed, w.tenant(), a.employment(),
+                b.employment());
+        assertThat(checklistCodes(viewer, period)).contains("\"code\":\"TOIL_UNSETTLED\",\"count\":2");
+
+        // people.EmployeeTerminated for A: the 2 h left are paid on the last working day (OT_HOURS of the lot)
+        terminated(w, a, wed);
+        assertThat(ledger(a)).isEqualTo("EARN:120/120/- TERMINATE:-120/-120/PAY");
+        assertThat(ADMIN.queryForObject("""
+                select txn_date from att.toil_ledger where employment_id = ? and txn_type = 'TERMINATE'""",
+                LocalDate.class, a.employment())).isEqualTo(wed);
+        inTx(w, () -> assertThat(results.toilPayout(a.employment(), wed, wed)).singleElement().satisfies(d -> {
+            assertThat(d.category()).isEqualTo("OT_HOURS.OT-WD");
+            assertThat(d.quantity()).isEqualByComparingTo(new BigDecimal("2"));
+        }));
+        assertThat(checklistCodes(viewer, period)).contains("\"code\":\"TOIL_UNSETTLED\",\"count\":1");
+        // the same event again (bus copy / redelivery): nothing more
+        terminated(w, a, wed);
+        assertThat(ledger(a)).isEqualTo("EARN:120/120/- TERMINATE:-120/-120/PAY");
+        assertThat(ADMIN.queryForObject("""
+                select status from att.inbox_message where consumer = 'att.ToilTermination' and tenant_id = ?
+                 order by received_at limit 1""", String.class, w.tenant())).isEqualTo("PROCESSED");
+
+        // B: settled by the event too; the checklist has no TOIL item left
+        terminated(w, b, wed);
+        assertThat(ledger(b)).endsWith("TERMINATE:-120/-120/PAY");
+        assertThat(checklistCodes(viewer, period)).doesNotContain("TOIL_UNSETTLED");
+    }
+    // end Dev3 ta-p2-r2
 }

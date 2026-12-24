@@ -314,6 +314,48 @@ public class ToilService {
         return balanceOf(employmentId, lastWorkingDay);
     }
 
+    // Dev3 ta-p2-r2 (D-ta-dev3-11): automatic settlement when People reports the termination
+
+    /** What the automatic settlement on {@code people.EmployeeTerminated} did. */
+    public enum AutoSettle { NOTHING_LEFT, SETTLED, DEFERRED_PERIOD_CLOSED, NO_PLACEMENT }
+
+    /**
+     * Settles the TOIL left of a leaver on the last working day, as {@link #settleTermination} (PAY or FORFEIT per the
+     * TOIL policy's termination action; PAY dated {@code lastWorkingDay}, so the leaver's early-close or the period
+     * result carries the hours). No user check: called from T&amp;A's inbox for {@code people.EmployeeTerminated}.
+     * When the last working day lies in a CLOSED / LOCKED period the payout could not reach Payroll any more: nothing is
+     * written, an audit entry records it and HR settles by hand (the period checklist shows TOIL_UNSETTLED). Idempotent:
+     * a settled employment has nothing left.
+     */
+    @AttTransactional
+    public AutoSettle autoSettleTermination(UUID employmentId, LocalDate lastWorkingDay) {
+        if (store.lots(employmentId).stream().noneMatch(l -> l.remainingMin() > 0)) {
+            return AutoSettle.NOTHING_LEFT;
+        }
+        Placement p = overtime.placement(employmentId, lastWorkingDay).orElse(null);
+        if (p == null) {
+            log.warn("TOIL of a terminated employment not settled: no assignment on its last working day");
+            return AutoSettle.NO_PLACEMENT;
+        }
+        if (overtime.frozen(p.legalEntityId(), lastWorkingDay)) {
+            audit.record(new BusinessAction("TOIL_SETTLE_DEFERRED", "att", "toil_ledger", employmentId,
+                    p.legalEntityId(), Map.of("lastWorkingDay", lastWorkingDay.toString(),
+                            "cause", "attendance period of the last working day is closed")));
+            return AutoSettle.DEFERRED_PERIOD_CLOSED;
+        }
+        int paid = settleTermination(employmentId, lastWorkingDay);
+        audit.record(new BusinessAction("TOIL_AUTO_SETTLE", "att", "toil_ledger", employmentId, p.legalEntityId(),
+                Map.of("lastWorkingDay", lastWorkingDay.toString(), "paidOtMinutes", String.valueOf(paid),
+                        "trigger", "people.EmployeeTerminated")));
+        return AutoSettle.SETTLED;
+    }
+
+    /** Leavers of the legal entity with a last working day in [from, to] and TOIL still left (close checklist). */
+    public long unsettledLeavers(UUID legalEntityId, LocalDate from, LocalDate to, UUID employmentId) {
+        return store.unsettledLeavers(legalEntityId, from, to, employmentId);
+    }
+    // end Dev3 ta-p2-r2
+
     // =========================================================================================== adjust
 
     /** A manual movement with a reason: positive = a new lot (no overtime behind it), negative = oldest lots first. */
