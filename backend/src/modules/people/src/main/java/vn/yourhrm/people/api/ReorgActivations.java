@@ -10,8 +10,8 @@ import java.util.UUID;
  * approved REORG batch and starts the asynchronous run (after the caller's commit); at the end People publishes
  * {@code people.ReorgMappingCompleted} and replies to Core.
  *
- * <p>PPL-INTEGRATE: Core's event-bus adapter (or an in-process listener of {@code OrgRestructured}) calls it inside the
- * tenant's {@code TenantContext} once Core P2 is merged.
+ * <p>Called by {@code CoreReorgListener}, the in-process listener of Core's {@code OrgRestructured} (after Core's
+ * activation commits, in the tenant's {@code TenantContext}).
  */
 public interface ReorgActivations {
 

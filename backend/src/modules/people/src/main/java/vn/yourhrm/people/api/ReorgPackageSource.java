@@ -8,10 +8,9 @@ import java.util.UUID;
  * Dev1 ppl-p2, BR-PPL-039: what People needs from Core's reorganisation packages (BR-CORE-02x): the employee mappings
  * of an activated package and the reply when People has moved the employees.
  *
- * <p>PPL-INTEGRATE: implemented by an adapter over {@code vn.yourhrm.core.api.ReorgMappings}
- * ({@code employeeMappings(packageId)}, {@code mappingCompleted(packageId, moved, failures)}) once Core P2
- * ({@code dev1/core-p2-org-position}) is merged. Until then {@link #NONE} (no package has mappings) is used and the
- * tests register a fake.
+ * <p>Implemented by {@code CoreReorgPackageSource} over {@code vn.yourhrm.core.api.ReorgMappings}
+ * ({@code employeeMappings(packageId)}, {@code mappingCompleted(packageId, moved, failures)} in a Core transaction after
+ * People's commit). {@link #NONE} (no package has mappings) only applies without Core.
  */
 public interface ReorgPackageSource {
 

@@ -9,10 +9,8 @@ import java.util.UUID;
  * Dev1 ppl-p2, BR-PPL-122: the current user's delegations of their approvals (Core workflow delegation, BR-CORE-055)
  * as the MSS page needs them. All calls act for the user of the {@code TenantContext}.
  *
- * <p>PPL-INTEGRATE: implemented by an adapter over Core's {@code DelegationService} ({@code mine}, {@code create}
- * with {@code CreateCommand(delegateUserId, processTypeCodes, includePending, validFrom, validTo, reason)},
- * {@code revoke}) once {@code dev2/core-p2-workflow} is merged and exposes it in {@code core.api}. Until then
- * {@link #NONE} (delegation unavailable) is used and the tests register a fake.
+ * <p>Implemented by {@code CoreApprovalDelegations} over {@code vn.yourhrm.core.api.WorkflowDelegations} (Core's
+ * {@code DelegationService}). {@link #NONE} (delegation unavailable) only applies without Core.
  */
 public interface ApprovalDelegations {
 

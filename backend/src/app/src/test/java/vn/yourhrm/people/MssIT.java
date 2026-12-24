@@ -15,7 +15,7 @@ import vn.yourhrm.support.TestFixtures.TestUser;
 
 /**
  * Dev1 ppl-p2, BR-PPL-121 / 122: a line manager sees their team (direct / all reports, org chart), initiates a
- * transfer of a report that goes through the normal approval, and delegates their approvals (Core delegation fake).
+ * transfer of a report that goes through the normal approval, and delegates their approvals (Core workflow delegation, {@code core.approval_delegation}).
  */
 class MssIT extends AssignmentTestSupport {
 
@@ -76,7 +76,18 @@ class MssIT extends AssignmentTestSupport {
                 .andExpect(status().isCreated()), "$.id");
         mvc.perform(get(MSS + "/delegations").with(as(boss)))
                 .andExpect(jsonPath("$.available").value(true))
-                .andExpect(jsonPath("$.items", hasSize(1)));
+                .andExpect(jsonPath("$.items", hasSize(1)))
+                .andExpect(jsonPath("$.items[0].status").value("SCHEDULED"));
+        // stored by Core's workflow delegation (BR-CORE-055)
+        assertThat(ADMIN.queryForObject("""
+                select delegator_user_id::text || '>' || delegate_user_id::text || ':' || status
+                  from core.approval_delegation where id = ?::uuid""", String.class, id))
+                .isEqualTo(boss.userId() + ">" + w.hr().userId() + ":ACTIVE");
+        // Core's rules apply: no second delegation over the same period and process type
+        postJson(boss, MSS + "/delegations", """
+                {"delegateUserId":"%s","processTypeCodes":["hr.JOB_CHANGE"],"validFrom":"%s","validTo":"%s",
+                 "reason":"Nghỉ phép"}""".formatted(w.hr().userId(), TODAY.plusDays(2), TODAY.plusDays(3)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("delegation-overlap"));
         postJson(boss, MSS + "/delegations/" + id + "/revoke", "{}").andExpect(status().isNoContent());
         mvc.perform(get(MSS + "/delegations").with(as(boss)))
                 .andExpect(jsonPath("$.items[0].status").value("REVOKED"));

@@ -242,7 +242,8 @@ public class AppraisalCycleService {
         List<UUID> jobTitles = uuids(pop.get("jobTitleIds"));
         LocalDate hiredBy = pop.get("hiredOnOrBefore") == null ? null
                 : LocalDate.parse(pop.get("hiredOnOrBefore").toString());
-        // PPL-INTEGRATE: Dev1/Core P2 - org unit filter with subtree once Core publishes the org tree lookup
+        // PPL-INTEGRATE: Core - org unit filter with subtree once core.api publishes an org tree (descendants) lookup;
+        // Core P2 has none (only OrgStructureLabels / Positions), so the filter matches the listed units only
         List<Object[]> population = db.jdbc().sql("select e.id, pa.manager_employment_id from "
                         + EmployeeAccess.EMPLOYMENT_SCOPE_JOIN + " " + """
                          where e.tenant_id = :t and e.status = 'ACTIVE'

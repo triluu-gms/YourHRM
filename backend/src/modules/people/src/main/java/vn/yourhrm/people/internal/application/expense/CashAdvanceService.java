@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+import vn.yourhrm.people.api.ExpenseJobs;
 import vn.yourhrm.people.api.AdvanceDeductionRequested;
 import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.internal.application.ApprovalSubjects;
@@ -37,7 +38,7 @@ import vn.yourhrm.shared.workflow.api.WorkflowService.StartRequest;
  * only when the employee consented with the request; otherwise it stays on the overdue list for finance.
  */
 @Service
-public class CashAdvanceService {
+public class CashAdvanceService implements ExpenseJobs {
 
     public record AdvanceInput(UUID employmentId, String purpose, BigDecimal amount, String currencyCode,
             LocalDate neededDate, LocalDate settleByDate, UUID businessTripId, Boolean deductionConsent, String note) {
@@ -282,9 +283,8 @@ public class CashAdvanceService {
     }
 
     /**
-     * Sends every overdue advance with consent in the caller's scope to payroll; returns the advances sent.
-     * PPL-INTEGRATE: People daily job - call this per tenant from {@code PeopleDailyJob} (shared file, merged by the
-     * round lead) so overdue advances go out without HR action.
+     * Sends every overdue advance with consent in the caller's scope to payroll; returns the advances sent. The daily
+     * job does the same for the whole tenant ({@link #requestOverdueDeductionsDue}).
      */
     @HrTransactional
     public List<AdvanceView> requestOverdueDeductions() {
@@ -297,6 +297,22 @@ public class CashAdvanceService {
             }
         }
         return sent;
+    }
+
+    /**
+     * Daily job step ({@code PeopleDailyJob}, no user): every advance of the tenant that is overdue on {@code today},
+     * still open and with the employee's deduction consent goes to payroll. Returns the number sent; idempotent (a sent
+     * advance is no longer PAID).
+     */
+    @Override
+    @HrTransactional
+    public int requestOverdueDeductionsDue(LocalDate today) {
+        List<AdvanceView> due = db.jdbc().sql(SELECT + " " + """
+                         where a.tenant_id = :t and a.status = 'PAID' and a.settle_by_date < :d
+                           and a.amount - a.settled_amount - a.returned_amount > 0 and a.deduction_consent""")
+                .param("t", tenant()).param("d", today).query((rs, n) -> view(rs, today)).list();
+        due.forEach(a -> requestDeduction(a, "OVERDUE", today));
+        return due.size();
     }
 
     /** Termination scheduled: open paid advances with consent are deducted in the final settlement. */

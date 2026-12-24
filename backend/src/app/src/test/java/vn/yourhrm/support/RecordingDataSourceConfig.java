@@ -3,7 +3,6 @@ package vn.yourhrm.support;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import vn.yourhrm.core.internal.application.PermissionCatalogueRegistrar;
 import vn.yourhrm.core.internal.application.ProcessTypeRegistrar;
 import vn.yourhrm.core.internal.application.SettingRegistrar;
@@ -12,7 +11,6 @@ import vn.yourhrm.core.internal.application.SettingRegistrar;
  * pack, support grants, e-mail, object storage, key service, subject keys, go-live locks), pretend module catalogues and the
  * {@link RecordedEvents} event recorder. */
 @TestConfiguration(proxyBeanMethods = false)
-@Import(PeopleOrgTestBeans.class)   // Dev1 ppl-p2
 public class RecordingDataSourceConfig {
 
     @Bean
@@ -120,11 +118,6 @@ public class RecordingDataSourceConfig {
     @Bean
     TestVneidConnector testVneidConnector() {
         return new TestVneidConnector();
-    }
-
-    @Bean
-    TestDocumentSigning testDocumentSigning() {
-        return new TestDocumentSigning();
     }
 
     @Bean

@@ -18,6 +18,7 @@ import vn.yourhrm.people.internal.application.DecisionService.Decision;
 import vn.yourhrm.people.internal.application.DecisionService.Issue;
 import vn.yourhrm.people.internal.application.EmployeeAccess;
 import vn.yourhrm.people.internal.application.discipline.DisciplineSupport.Emp;
+import vn.yourhrm.people.internal.application.gradeprogression.GradeProgressionService;
 import vn.yourhrm.people.internal.application.person.SpecialStatusService;
 import vn.yourhrm.people.internal.domain.discipline.DisciplineRules;
 import vn.yourhrm.people.internal.domain.discipline.DisciplineRules.Params;
@@ -83,9 +84,12 @@ public class DisciplineService {
     private final DecisionService decisions;
     private final SpecialStatusService specialStatus;
     private final BusinessClock clock;
+    private final GradeProgressionService grades;
 
     public DisciplineService(HrDb db, HrOutbox outbox, EmployeeAccess access, DisciplineSupport support,
-            DecisionService decisions, SpecialStatusService specialStatus, BusinessClock clock) {
+            DecisionService decisions, SpecialStatusService specialStatus, BusinessClock clock,
+            GradeProgressionService grades) {
+        this.grades = grades;
         this.db = db;
         this.outbox = outbox;
         this.access = access;
@@ -272,6 +276,13 @@ public class DisciplineService {
                                workflow_instance_id = :wf, version = version + 1 where tenant_id = :t and id = :id""")
                 .param("x", expunge).param("wf", workflowInstanceId).param("t", DisciplineSupport.tenant())
                 .param("id", caseId).update();
+        if ("EXTEND_RAISE".equals(r.sanctionCode())) {
+            // BR-PPL-042 / 081: the sanction extends the grade-step period (idempotent on the case)
+            Integer months = db.jdbc().sql("select sanction_months from hr.discipline_case where tenant_id = :t and id = :id")
+                    .param("t", DisciplineSupport.tenant()).param("id", caseId).query(Integer.class).single();
+            grades.extendForDiscipline(r.employmentId(), months, r.sanctionFrom(), caseId,
+                    "Kỷ luật kéo dài thời hạn nâng lương, quyết định " + d.decisionNo());
+        }
         Emp e = support.employment(r.employmentId());
         outbox.publish(new DisciplineDecided(DisciplineSupport.tenant(), e.legalEntityId(), e.personId(), e.id(),
                 r.sanctionFrom(), caseId, d.id(), d.decisionNo(), r.sanctionCode(), r.sanctionFrom(), r.sanctionTo(),

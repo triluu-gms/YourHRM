@@ -21,6 +21,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.AuditLog.BusinessAction;
+import vn.yourhrm.core.api.DocumentRetention;
 import vn.yourhrm.core.api.Documents;
 import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.internal.application.EmployeeAccess;
@@ -112,12 +113,12 @@ public class EmployeeDocumentService {
     private final Documents documents;
     private final PeopleLegalParameters legal;
     private final AuditLog audit;
-    private final ObjectProvider<CoreDocumentRetention> coreRetention;
+    private final ObjectProvider<DocumentRetention> coreRetention;
 
     public EmployeeDocumentService(HrDb db, PersonSupport support, SelfServiceScope self, AuthorizationService authz,
             EmployeeAccess access,
             Documents documents, PeopleLegalParameters legal, AuditLog audit,
-            ObjectProvider<CoreDocumentRetention> coreRetention) {
+            ObjectProvider<DocumentRetention> coreRetention) {
         this.db = db;
         this.support = support;
         this.self = self;
@@ -450,8 +451,8 @@ public class EmployeeDocumentService {
             }
             set++;
         }
-        // PPL-INTEGRATE: Dev4 core-p2 (BR-CORE-104) — Core's own retention runs from the same anchor
-        CoreDocumentRetention core = coreRetention.getIfAvailable();
+        // BR-CORE-104: Core's retention of the stored files (EMPLOYEE_FILE) runs from the same anchor (employment end)
+        DocumentRetention core = coreRetention.getIfAvailable();
         if (core != null) {
             anchoredPersons.forEach((p, d) -> core.anchorSubject(p, "EMPLOYEE_FILE", d));
         }
@@ -508,7 +509,7 @@ public class EmployeeDocumentService {
                                    updated_at = now()
                              where tenant_id = :t and id = :id returning document_id""")
                     .param("t", support.tenant()).param("id", c.hrDocumentId()).query(UUID.class).single();
-            // PPL-INTEGRATE: Dev4 core-p2 (BR-CORE-104) — Core purges the stored file from the anchor set above;
+            // BR-CORE-104: Core purges the stored file from the anchor set by computeRetention (DocumentRetention);
             // People's row is PURGED and no longer links to it.
             appendLog("DOCUMENT", c.personId(), c.hrDocumentId(), documentId, c.categoryCode(), c.retentionUntil(),
                     "PURGED", runRef);

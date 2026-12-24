@@ -90,6 +90,11 @@ class DisciplineIT extends SeparationTestBase {
                 .andExpect(jsonPath("$.sanctionTo").value(today.plusMonths(6).minusDays(1).toString()))
                 .andExpect(jsonPath("$.expungeDate").value(today.plusMonths(6).toString()));
         assertThat(events(w.tenant(), "people.DisciplineDecided")).hasSize(1);
+        // BR-PPL-042/081: the sanction extends the grade-step period by its months from the sanction start
+        assertThat(ADMIN.queryForObject("""
+                select extension_months || ':' || effective_date || ':' || status from hr.grade_progression_extension
+                 where source_type = 'DISCIPLINE' and source_ref = ?::uuid""", String.class, id))
+                .isEqualTo("6:" + today + ":ACTIVE");
         assertThat((String) events(w.tenant(), "people.DisciplineDecided").getFirst().get("payload"))
                 .contains("\"sanctionCode\":\"EXTEND_RAISE\"").doesNotContain("Đi muộn");
 
