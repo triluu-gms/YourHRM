@@ -214,6 +214,41 @@ Trạng thái theo cùng quy ước ở mục "Cách đọc". PM/PO (Claude, the
 
 Tổng 24 dòng: GIỮ 13, ĐỔI 6, CHỜ 4, ĐÃ XỬ LÝ 1.
 
+## Vòng 3 (2026-12-24)
+
+Đã làm 6 dòng ĐỔI của vòng 2 và merge vào `ta/p2` theo thứ tự Dev3 → Dev4 (merge `5cb5c1ec`, `a78c64ca`). Chi tiết nằm trong báo cáo `2026-12-24-ta-p2-r3-dev3.md` và `2026-12-24-ta-p2-r3-dev4.md`.
+
+| Dev | Nhánh | Dòng đã làm | Migration |
+|---|---|---|---|
+| Dev3 | `dev3/ta-p2-r3-toil-leaver` | r2-dev3-03 | không |
+| Dev4 | `dev4/ta-p2-r3-confirm-signoff` | r2-dev4-02, 03, 04, 05, 08 | `V202701061300`, `V202701061301` |
+
+Việc khi deploy: ops gọi `POST /timesheet-signoffs/baseline-backfill` ngay sau khi phát hành. Nếu không gọi, job đêm `SIGNOFF_BASELINE` sẽ chạy bù.
+
+Kiểm tra trên `ta/p2` sau vòng 3 (2026-12-24):
+- Toàn bộ `:app:test`: 277 lớp, 1018 test, 0 lỗi. Chạy với heap 3 GB qua init script tạm. Với heap mặc định 768 MB trong `backend/build.gradle.kts`, JVM chạy test hết bộ nhớ khi chạy toàn bộ `:app:test`. Đề xuất: tăng `maxHeapSize` cho `:app:test`, hoặc giới hạn `spring.test.context.cache.maxSize`, trước khi đưa vào CI.
+- Test của các module (`core`, `people`, `saas-platform`, `shared`) đều xanh.
+- Vitest T&A: 133/133 xanh khi chạy tuần tự. Khi máy quá tải (load ~57) có test bị timeout.
+- Còn treo: chưa chạy lint migration bằng `squawk` vì máy chưa cài.
+
+### Điểm mới, PM/PO đã duyệt ngày 2026-12-24
+
+| ID | Nội dung | Quyết định | Người duyệt | Trạng thái | Duyệt |
+|---|---|---|---|---|---|
+| D-ta-r3-dev3-01 | Quyết toán TOIL giữ lại phần cho đơn còn chờ duyệt đến hết ngày làm việc cuối; chỉ chặn duyệt khi số dư không đủ. | Giữ. | BA-ATT, C&B | GIỮ | ✅ PM/PO |
+| D-ta-r3-dev3-02 | Chặn duyệt sau quyết toán bằng cách đổi thành REJECTED sau khi Core đã ghi APPROVED. | Giữ tạm. Core thêm hook kiểm tra trước quyết định. | Core | CHỜ Core | ✅ PM/PO; PM tạo story |
+| D-ta-r3-dev3-03 | Đơn đã rút ngắn vẫn hiện ngày kết thúc cũ trong task duyệt của Core. | Giữ tạm. Core thêm API cập nhật tóm tắt hoặc thêm bình luận vào task. | Core | CHỜ Core | ✅ PM/PO; PM tạo story |
+| D-ta-r3-dev3-04 | Mục `TOIL_UNSETTLED` vẫn hiện khi còn phần giữ lại cho đơn chờ duyệt. | Giữ (cảnh báo, waive được). | C&B | GIỮ | ✅ PM/PO |
+| D-ta-r3-dev3-05 | Rút tự động dùng WITHDRAWN, người thực hiện là người chạy sự kiện, chỉ báo nhân viên. | Giữ. | BA-ATT | GIỮ | ✅ PM/PO |
+| D-ta-r3-dev4-01 | `RECONFIRM_PENDING` là cảnh báo, không chặn chốt kỳ. | Giữ cảnh báo, để không chặn chốt lương. | C&B | GIỮ | ✅ PM/PO |
+| D-ta-r3-dev4-02 | Đóng khiếu nại có API nhưng chưa có màn hình HR. | Làm màn hình (nút "Đóng khiếu nại" có lý do trong trang xác nhận bảng công của HR). | BA-ATT | ĐỔI | ✅ PM/PO; làm ở vòng 4 |
+| D-ta-r3-dev4-03 | Quyền `att.timesheet_dispute.close` chưa có trong mẫu vai trò nào. | Thêm vào mẫu vai trò HR (cùng nơi đang có `att.timesheet.*` của HR). | BA-ATT | ĐỔI | ✅ PM/PO; làm ở vòng 4 |
+| D-ta-r3-dev4-04 | Khiếu nại bình luận đã đóng không mời xác nhận lại khi số liệu đổi sau đó. | Giữ. | BA-ATT | GIỮ | ✅ PM/PO |
+| D-ta-r3-dev4-05 | Mốc backfill là số liệu tại thời điểm backfill. | Giữ. Ghi vào release note: chạy backfill ngay sau deploy. | Architect | GIỮ | ✅ PM/PO |
+| D-ta-r3-dev4-06 | Ca SPLIT: về muộn sau giờ nghỉ giữa ca hiện LATE; về sớm trước giờ nghỉ chưa hiện trên dashboard. | Giữ cho P2. | BA-ATT | GIỮ | ✅ PM/PO |
+
+Tổng 11 dòng: GIỮ 7, ĐỔI 2, CHỜ Core 2.
+
 ## Ký duyệt
 
 | Vai trò | Người | Ngày | Ghi chú |
