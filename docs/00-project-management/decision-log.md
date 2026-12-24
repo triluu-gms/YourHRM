@@ -327,7 +327,7 @@ Nguồn: [rà soát BRD Phase 1 ngày 2026-12-07](status-reports/2026-12-07-ra-s
 | CORE-P2-36 | Việc vận hành của vòng quyết định (Dev B) | Đưa vào danh sách điều kiện go-live, không chặn merge: hạ tầng cấp endpoint kết nối thẳng DB cho scheduler (`YHRM_DB_SCHEDULER_URL`); DBA review `core/V202612261100`; release job seed setting lưu trữ tài liệu mới (thay property `yhrm.documents.archive-after-months`). |
 | CORE-P2-37 | Khóa chủ thể ở production và target custom field của People (Dev B) | 409 `key-service-unavailable` khi chưa có `SubjectKeys` là đúng (fail closed). SaaS cài `SubjectKeys` thật cùng hạng mục KMS/hạ tầng (CORE-P2-20), chặn go-live. People khai target thật gắn người (`hr.person`, …) trong vòng People. |
 
-## 18. Vòng Payroll Phase 2 (PO/PM chốt 2026-12-24: PAY-P2-01..09 cho Dev1, chi tiết status-reports/2026-12-24-pay-p2-dev1-decisions.md; PAY-P2-10..29 cho Dev2/Dev3/Dev4, chi tiết status-reports/2026-12-24-pay-p2-dev234-decisions.md)
+## 18. Vòng Payroll Phase 2 (PO/PM chốt 2026-12-24: PAY-P2-01..09 cho Dev1, chi tiết status-reports/2026-12-24-pay-p2-dev1-decisions.md; PAY-P2-10..29 cho Dev2/Dev3/Dev4, chi tiết status-reports/2026-12-24-pay-p2-dev234-decisions.md; PAY-P2-30..41 câu hỏi vòng sửa, chi tiết status-reports/2026-12-24-pay-p2-round2-decisions.md)
 
 | ID | Chủ đề | Quyết định |
 |---|---|---|
@@ -360,3 +360,15 @@ Nguồn: [rà soát BRD Phase 1 ngày 2026-12-07](status-reports/2026-12-07-ra-s
 | PAY-P2-27 | Thành phần ADVANCE_PAY | Thành phần hệ thống tự tạo, cờ TNCN/BHXH tắt và khóa. |
 | PAY-P2-28 | Trả trước hạn khoản vay lãi dư nợ giảm dần | Tính lại lãi các kỳ còn lại trên dư nợ mới; lãi phẳng giữ nguyên. |
 | PAY-P2-29 | File kết quả ngân hàng (BR-PAY-112) | CSV chung cho P2; mẫu theo ngân hàng pilot khi có file mẫu. |
+| PAY-P2-30 | Mặc định chế độ kế toán khi tạo ánh xạ GL qua API (BR-PAY-011/113) | Backend và DB mặc định `TT99` cho bản ghi mới; bản ghi cũ giữ nguyên. |
+| PAY-P2-31 | Owner cấp `pay.input.api` cho vai trò khác (BR-PAY-029) | Giữ: quyền tích hợp không thuộc vai trò mặc định, Owner được chủ động cấu hình (có audit). |
+| PAY-P2-32 | Định dạng mã dự án, import giờ dự án (BR-PAY-114) | Giữ: tối đa 50 ký tự `[A-Za-z0-9 ._-/]`; trung tâm chi phí theo gán mặc định, thêm cột khi Core có tra cứu. |
+| PAY-P2-33 | Trả lại tháng đã đảo ngược (BR-PAY-079, X-03) | Kỳ REGULAR mới của cùng kỳ lương; phiên bản công đã khóa mà kỳ REVERSED đã tiêu thụ không xin hold lại. |
+| PAY-P2-34 | Truy lĩnh do chấm công khi trả lại (BR-PAY-079) | Theo PAY-P2-33 (dùng đúng phiên bản công đã khóa). |
+| PAY-P2-35 | Truy lĩnh đã trả với gốc là kỳ đảo ngược (BR-PAY-079/086) | Ngoại lệ `RETRO_PAID_ON_REVERSED_ORIGIN` WARN (nâng được BLOCK) trên kỳ chạy lại; thu hồi bằng khấu trừ thủ công. |
+| PAY-P2-36 | Tờ khai bổ sung cho đơn vị kê khai quý (BR-PAY-064) | Giữ: theo kỳ kê khai (quý chứa tháng gốc). |
+| PAY-P2-37 | Bản giải trình 01/KHBS (BR-PAY-064) | Không sinh; tờ khai bổ sung lần n `[verify-legal]`. |
+| PAY-P2-38 | Lệnh hủy chứng từ cũ bị từ chối (BR-PAY-059) | Giữ: không gửi bản thay thế cho đến khi xử lý xong. |
+| PAY-P2-39 | Chi trả người nhận vãng lai qua file ngân hàng (BR-PAY-111) | Backlog sau P2 (`PAY-BL-CASUAL-BANKFILE`); P2 giữ đánh dấu đã trả thủ công. |
+| PAY-P2-40 | `pay.advance_rules.componentCode` (BR-PAY-090) | Bỏ tùy chọn; tạm ứng luôn qua `ADVANCE_PAY` có cờ khóa. |
+| PAY-P2-41 | Lãi tháng có trả trước (BR-PAY-091) | Giữ: không chia theo ngày; giảm lãi từ kỳ sau. |
