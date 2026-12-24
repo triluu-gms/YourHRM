@@ -139,7 +139,24 @@ public class CaptureCatalogues implements SettingCatalogue, PersonalDataCatalogu
                         List.of("att.punch_selfie.photo_enc"), null, CONSENT_SELFIE),
                 new Category("PUNCH_PRESENCE", "att", "Thời điểm chấm công", "Punch times", BASIC, "P2", CONTRACT,
                         "Tính công theo hợp đồng lao động", "Attendance under the labour contract",
-                        List.of("att.raw_punch.punch_at", "att.punch_capture.captured_at"), null, null));
+                        List.of("att.raw_punch.punch_at", "att.punch_capture.captured_at"), null, null),
+                // Dev2 ta-p2-r2 (D-ta-int-06): the rest of what the one att DSR handler exports
+                new Category("ATTENDANCE_RECORDS", "att", "Bảng công, phép, làm thêm giờ, công tác / WFH",
+                        "Timesheets, leave, overtime, trips / WFH", BASIC, "P2", LEGAL_OBLIGATION,
+                        "Tính công, phép và làm thêm giờ; lưu hồ sơ phục vụ thanh tra lao động (BLLĐ, NFR-ATT-007)",
+                        "Attendance, leave and overtime; records kept for labour inspection (NFR-ATT-007)",
+                        List.of("att.daily_timesheet", "att.timesheet_correction", "att.leave_request",
+                                "att.leave_balance_ledger", "att.overtime_request", "att.overtime_result",
+                                "att.toil_ledger", "att.business_trip", "att.remote_work_request"),
+                        null, null),
+                new Category("LEAVE_SI_CLAIM", "att", "Dữ liệu hồ sơ BHXH của đơn nghỉ (ốm, thai sản)",
+                        "SI claim data of leave (sickness, maternity)", SENSITIVE, "P3", LEGAL_OBLIGATION,
+                        "Hồ sơ hưởng chế độ BHXH (Luật BHXH 2024)", "Social-insurance benefit claims (SI Law 2024)",
+                        List.of("att.leave_request.si_certificate_no_enc", "att.leave_request.si_issuing_facility_enc",
+                                "att.leave_request.si_diagnosis_category_enc", "att.leave_request.child_id_enc"),
+                        null, null)
+                // end Dev2 ta-p2-r2
+                );
     }
 
     @Override
