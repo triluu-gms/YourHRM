@@ -52,7 +52,10 @@ public final class FxRules {
         };
     }
 
-    /** {@code amount} x {@code rate} in whole VND, HALF_UP; null stays null. */
+    /**
+     * {@code amount} x {@code rate} in whole VND, HALF_UP, per amount of the salary version; null stays null. Interim
+     * rule pending the tax / accounting adviser (decision PAY-P2-03) [verify-legal].
+     */
     public static BigDecimal toVnd(BigDecimal amount, BigDecimal rate) {
         return amount == null ? null : amount.multiply(rate).setScale(0, RoundingMode.HALF_UP);
     }
