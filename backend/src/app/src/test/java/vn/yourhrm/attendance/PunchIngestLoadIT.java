@@ -15,9 +15,13 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import vn.yourhrm.attendance.api.AttendancePermissions;
+import vn.yourhrm.attendance.internal.application.capture.ConnectorService;
+import vn.yourhrm.attendance.internal.application.capture.TenantRateLimiter;
 import vn.yourhrm.shared.common.id.Ids;
 import vn.yourhrm.support.IntegrationTest;
 import vn.yourhrm.support.TestFixtures;
@@ -38,9 +42,19 @@ class PunchIngestLoadIT extends IntegrationTest {
     static final int BATCH = 250;
     static final int AGENTS = 8;
 
+    @Autowired
+    TenantRateLimiter limiter;
+
+    @AfterEach
+    void resetLimits() {
+        limiter.reset();
+    }
+
     @Test
     void tenThousandPunchesAreIngestedAtFiveHundredPerSecondWithoutLossOrDuplicates() throws Exception {
         UUID tenant = FIX.tenant("att-load");
+        // platform throughput is measured on one tenant: its own 50/s connector limit (D-ta-dev2-07) is lifted here
+        limiter.overrideRate(ConnectorService.CONNECTOR_KIND, 0);
         UUID le = FIX.legalEntity(tenant, "LE1");
         List<String> perms = new ArrayList<>(FIX.allCorePermissions());
         perms.addAll(List.of(AttendancePermissions.DEVICE_VIEW, AttendancePermissions.DEVICE_UPDATE));

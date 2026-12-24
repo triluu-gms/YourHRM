@@ -55,7 +55,7 @@ public class ConnectorService {
 
     /** What the agent learns from a heartbeat: server time and the limits it must respect. */
     public record HeartbeatAck(Instant serverTime, Integer clockOffsetSec, boolean clockDrift, long maxBackfillDays,
-            int maxBatchSize, long mergeWindowSeconds) {
+            int maxBatchSize, long mergeWindowSeconds, Double maxPunchesPerSecond) {
     }
 
     /** A punch of a JSON batch (GENERIC_JSON adapter). */
@@ -68,16 +68,48 @@ public class ConnectorService {
     private final AuthorizationService authz;
     private final AuditLog audit;
     private final BusinessClock clock;
+    // Dev2 ta-p2-r2 (D-ta-dev2-07): per-tenant limit of the connector path, own configuration, shared limiter
+    private final TenantRateLimiter limiter;
+    private final TenantRateLimiter.Limit connectorLimit;
 
     public ConnectorService(CaptureStore store, PunchIntakeService intake, Settings settings,
-            AuthorizationService authz, AuditLog audit, BusinessClock clock) {
+            AuthorizationService authz, AuditLog audit, BusinessClock clock, TenantRateLimiter limiter,
+            @org.springframework.beans.factory.annotation.Value(
+                    "${yhrm.attendance.connector.punches-per-second:50}") double connectorRate,
+            @org.springframework.beans.factory.annotation.Value(
+                    "${yhrm.attendance.connector.burst-seconds:10}") double connectorBurst) {
         this.store = store;
         this.intake = intake;
         this.settings = settings;
         this.authz = authz;
         this.audit = audit;
         this.clock = clock;
+        this.limiter = limiter;
+        this.connectorLimit = new TenantRateLimiter.Limit(CONNECTOR_KIND, connectorRate, connectorBurst);
     }
+
+    /** Bucket kind of the connector in {@link TenantRateLimiter}. */
+    public static final String CONNECTOR_KIND = "connector";
+
+    /**
+     * D-ta-dev2-07 (NFR-ATT-001 / 010): the punches of a connector batch count against the tenant's connector rate.
+     * A batch bigger than the burst could never pass, so it is a 422 (the heartbeat tells the agent the size).
+     */
+    private void throttle(int punches) {
+        TenantRateLimiter.Limit l = limiter.effective(connectorLimit);
+        if (!l.unlimited() && punches > l.capacity()) {
+            throw ApiException.unprocessable("batch-exceeds-rate-limit", "A connector batch holds at most "
+                    + (long) l.capacity() + " punches at the tenant's rate limit; split it");
+        }
+        limiter.take(connectorLimit, Math.max(1, punches));
+    }
+
+    private int maxBatchSize() {
+        TenantRateLimiter.Limit l = limiter.effective(connectorLimit);
+        return l.unlimited() ? PunchIntakeService.MAX_ITEMS
+                : (int) Math.max(1, Math.min(PunchIntakeService.MAX_ITEMS, Math.floor(l.capacity())));
+    }
+    // end Dev2 ta-p2-r2
 
     // ===================================================================================== administration
 
@@ -164,8 +196,9 @@ public class ConnectorService {
         long threshold = settings.longValue(CaptureCatalogues.CLOCK_DRIFT_MINUTES, scope, clock.today());
         return new HeartbeatAck(now, offset, offset != null && ClockDrift.drifted(offset, threshold),
                 Math.max(7, settings.longValue(CaptureCatalogues.MAX_BACKFILL_DAYS, scope, clock.today())),
-                PunchIntakeService.MAX_ITEMS,
-                settings.longValue(CaptureCatalogues.MERGE_WINDOW_SECONDS, scope, clock.today()));
+                maxBatchSize(),
+                settings.longValue(CaptureCatalogues.MERGE_WINDOW_SECONDS, scope, clock.today()),
+                limiter.effective(connectorLimit).unlimited() ? null : limiter.effective(connectorLimit).perSecond());
     }
 
     /** A JSON batch of the device's agent (GENERIC_JSON / FAKE adapters, or any agent that splits the fields). */
@@ -174,6 +207,7 @@ public class ConnectorService {
         ConnectorDevice d = agentDevice(deviceCode);
         List<Item> list = items == null ? List.of() : items.stream()
                 .map(p -> new Item(null, p.enrolId(), null, p.time(), p.direction(), p.verifyMethod())).toList();
+        throttle(list.size());
         return intake.ingest(new Batch(PunchIntakeService.SOURCE_DEVICE, d, batchId, DevicePayloads.GENERIC_JSON,
                 null, deviceClock, list, List.of()));
     }
@@ -200,6 +234,7 @@ public class ConnectorService {
         String key = batchId != null && !batchId.isBlank() ? batchId.strip()
                 : DevicePayloads.payloadKey(d.code(), body);
         List<Item> items = parsed.punches().stream().map(ConnectorService::item).toList();
+        throttle(items.size());
         return intake.ingest(new Batch(PunchIntakeService.SOURCE_DEVICE, d, key, adapter, null, deviceClock, items,
                 parsed.errors()));
     }

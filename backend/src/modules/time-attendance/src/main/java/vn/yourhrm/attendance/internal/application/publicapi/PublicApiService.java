@@ -5,22 +5,20 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import vn.yourhrm.attendance.internal.application.capture.PunchIntakeService;
 import vn.yourhrm.attendance.internal.application.capture.PunchIntakeService.Batch;
 import vn.yourhrm.attendance.internal.application.capture.PunchIntakeService.Item;
 import vn.yourhrm.attendance.internal.application.capture.PunchIntakeService.Receipt;
+import vn.yourhrm.attendance.internal.application.capture.TenantRateLimiter;
+import vn.yourhrm.attendance.internal.application.capture.TenantRateLimiter.Limit;
 import vn.yourhrm.attendance.internal.application.leave.LeaveBalanceService;
 import vn.yourhrm.attendance.internal.application.timesheet.TimesheetQueries;
 import vn.yourhrm.attendance.internal.domain.capture.DevicePayloads;
 import vn.yourhrm.attendance.internal.domain.timesheet.DayModel.CodeQty;
 import vn.yourhrm.attendance.internal.infra.timesheet.TimesheetStore.DayRow;
-import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 
 /**
@@ -35,7 +33,8 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
  *
  * <p>Rate limit (ATT-C-04, X-05 50 punches/s per tenant): a token bucket per tenant on the pushed punches
  * ({@code yhrm.attendance.public-api.punches-per-second}, burst = 10 s worth) and on the read calls
- * ({@code reads-per-second}); above it, 429 {@code rate-limited}. In memory per instance.
+ * ({@code reads-per-second}); above it, 429 {@code rate-limited}. In memory per instance, through the
+ * {@link TenantRateLimiter} the device connector shares (D-ta-dev2-07).
  */
 @Service
 public class PublicApiService {
@@ -61,23 +60,25 @@ public class PublicApiService {
     private final PunchIntakeService intake;
     private final TimesheetQueries timesheets;
     private final LeaveBalanceService balances;
-    private final double punchRate;
-    private final double readRate;
-    private final Map<String, Bucket> buckets = new ConcurrentHashMap<>();
+    private final TenantRateLimiter limiter;
+    private final Limit pushLimit;
+    private final Limit readLimit;
 
     public PublicApiService(PunchIntakeService intake, TimesheetQueries timesheets, LeaveBalanceService balances,
+            TenantRateLimiter limiter,
             @Value("${yhrm.attendance.public-api.punches-per-second:50}") double punchRate,
             @Value("${yhrm.attendance.public-api.reads-per-second:20}") double readRate) {
         this.intake = intake;
         this.timesheets = timesheets;
         this.balances = balances;
-        this.punchRate = punchRate;
-        this.readRate = readRate;
+        this.limiter = limiter;
+        this.pushLimit = new Limit("push", punchRate, 10);
+        this.readLimit = new Limit("read", readRate, 10);
     }
 
     public Receipt pushPunches(String batchId, List<PunchV1> punches) {
         List<PunchV1> list = punches == null ? List.of() : punches;
-        take("push", Math.max(1, list.size()), punchRate);
+        limiter.take(pushLimit, Math.max(1, list.size()));
         String key = batchId == null || batchId.isBlank() ? null : batchId.strip();
         if (key == null) {
             StringBuilder b = new StringBuilder();
@@ -91,12 +92,12 @@ public class PublicApiService {
     }
 
     public List<DayV1> timesheet(UUID employmentId, LocalDate from, LocalDate to) {
-        take("read", 1, readRate);
+        limiter.take(readLimit, 1);
         return timesheets.ofEmployment(employmentId, from, to).stream().map(PublicApiService::day).toList();
     }
 
     public List<BalanceV1> leaveBalances(UUID employmentId, LocalDate asOf) {
-        take("read", 1, readRate);
+        limiter.take(readLimit, 1);
         return balances.balances(employmentId, asOf).stream().map(b -> new BalanceV1(b.leaveTypeCode(),
                 b.leaveYear(), b.yearStart(), b.yearEnd(), b.balance(), b.pending(), b.available())).toList();
     }
@@ -117,48 +118,8 @@ public class PublicApiService {
         return user == null ? null : "user:" + user;
     }
 
-    // ------------------------------------------------------------------------------------------- rate limit
-
-    private void take(String kind, int units, double ratePerSecond) {
-        if (ratePerSecond <= 0) {
-            return;
-        }
-        String key = TenantContext.current().tenantId() + "|" + kind;
-        Bucket b = buckets.computeIfAbsent(key, k -> new Bucket(ratePerSecond * 10));
-        if (!b.take(units, ratePerSecond)) {
-            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "rate-limited",
-                    "Too many requests for this tenant; retry later (at most " + (long) ratePerSecond + "/s)");
-        }
-    }
-
-    /** Token bucket refilled continuously. */
-    static final class Bucket {
-        private final double capacity;
-        private double tokens;
-        private long last = System.nanoTime();
-
-        Bucket(double capacity) {
-            this.capacity = capacity;
-            this.tokens = capacity;
-        }
-
-        synchronized boolean take(int units, double rate) {
-            long now = System.nanoTime();
-            tokens = Math.min(capacity, tokens + (now - last) / 1e9 * rate);
-            last = now;
-            if (units > capacity) {
-                return false;
-            }
-            if (tokens < units) {
-                return false;
-            }
-            tokens -= units;
-            return true;
-        }
-    }
-
-    /** Test hook: forget the buckets. */
+    /** Test hook: forget the rate-limit buckets (and overrides) of every tenant. */
     public void resetLimits() {
-        buckets.clear();
+        limiter.reset();
     }
 }
