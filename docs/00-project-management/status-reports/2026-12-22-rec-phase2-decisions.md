@@ -4,6 +4,7 @@ Ngày: 2026-12-22. Người lập: Claude (thay PM/BA soạn đề xuất). Ngư
 
 Cập nhật 2026-12-23: thêm mục "Vòng 2: kết quả và điểm mở mới" (24 điểm D-rec-r2), cập nhật "Việc cần module khác", "Việc dev vòng sau" và "Ký duyệt".
 Cập nhật 2026-12-24: thêm mục "Vòng 3: kết quả và điểm mở mới" (13 điểm D-rec-r3).
+Cập nhật 2026-12-24 (vòng 4): thêm mục "Vòng 4: kết quả và điểm mở mới" (15 điểm D-rec-r4).
 
 Đầu vào:
 - mục "Cần PM/BA chốt" trong báo cáo `2026-12-21-rec-p2-dev1..4.md` (59 điểm D-rec-dev);
@@ -290,6 +291,53 @@ Cần Architect xem trước: D-rec-r3-dev4-01 (giới hạn upload chung đang 
 |---|---|---|---|---|---|---|---|
 | D-rec-r3-int-01 | Chạy toàn bộ test backend sau merge thì test JVM hết bộ nhớ (heap 768 MB) ở `UploadLimitIT`: test này tạo thêm một Spring context có server thật, nằm cạnh các context đã cache. | Đã xử lý: test có tag `real-server` chạy trong JVM riêng (task `:app:realServerTest`, tự chạy sau `:app:test`). Quy tắc: test cần server thật dùng tag này. | Khi dev chạy riêng test recruitment thì ít context hơn nên không lộ lỗi. | Không. | Architect | ĐÃ XỬ LÝ | |
 
+## Vòng 4: kết quả và điểm mở mới
+
+Vòng 4 (2026-12-24) làm 4 dòng ĐỔI của vòng 3 theo kế hoạch `2026-12-24-rec-p2-round4-plan.md`, trước khi các dòng đó được ký. Đã merge vào `rec/p2` theo thứ tự Dev3 → Dev4 → Dev1 → Dev2, không xung đột.
+
+### Các dòng ĐỔI vòng 3 đã làm
+
+| ID | Kết quả | Commit |
+|---|---|---|
+| D-rec-r3-dev4-01 | Giới hạn upload chung 20 MB/file, 40 MB/request, `max-swallow-size` 50 MB. Lỗi 413 `upload-too-large` nay có `maxUploadBytes` đúng với giới hạn bị vượt (trước đây Spring trả -1 nên thuộc tính bị bỏ). Tài liệu Core 12 MB được nhận; giới hạn của tenant, của mục pre-boarding và của CV vẫn trả 422 riêng. Test qua Tomcat thật `UploadLimitIT`. | d191d5fb |
+| D-rec-r3-dev4-03 | Câu vi/en cho `upload-too-large` dùng được ở mọi module, có số MB. Hằng số `MAX_UPLOAD_BYTES` (20 MB) ở một chỗ (`frontend/src/shared/api/upload.ts`) và `useFeedback().uploadAllowed(file)` để chặn file quá lớn trước khi gửi; đã áp vào tab file ứng viên và ô CV của bảng tin nội bộ. | 876851ec, 25c2a718 |
+| D-rec-r3-dev1-02 | HR thêm hồ sơ có `internalEmploymentId` trùng nhân viên × tin: kiểm tra trước khi ghi và trả 409 `already-applied` kèm `applicationId`, `candidateId`; không tạo thêm hồ sơ ứng viên. Áp cả khi nhân viên đã nộp trên bảng tin nội bộ. | 67a4cc92 |
+| D-rec-r3-dev1-03 | Frontend chưa có trang bảng tin nội bộ nên đã làm trang tối giản `/recruitment/internal-board` (danh sách, chi tiết, nộp hồ sơ kèm câu hỏi sàng lọc và CV), quyền `rec.internal_board.self`. Lỗi 409 `already-applied` hiện "Bạn đã ứng tuyển vị trí này" thay vì câu dành cho HR. | eb12075e |
+
+Kết quả test sau tích hợp: backend `:app:test` 1580 test, 0 lỗi, 4 bỏ qua, và `:app:realServerTest` 2/2 đạt; frontend `tsc` sạch, vitest 86 file / 639 test đạt.
+
+### Tóm tắt điểm mở mới
+
+| Nhóm | Số điểm | GIỮ | ĐỔI | ĐÃ XỬ LÝ | CHỜ module khác | `[PO-confirm]` |
+|---|---|---|---|---|---|---|
+| Dev1 | 2 | 1 | 1 | 0 | 0 | 0 |
+| Dev2 | 5 | 2 | 2 | 1 | 0 | 0 |
+| Dev3 | 4 | 2 | 0 | 1 | 1 | 0 |
+| Dev4 | 4 | 2 | 0 | 1 | 1 | 0 |
+| **Cộng** | **15** | **7** | **3** | **3** | **2** | **0** |
+
+Cần Architect xem: D-rec-r4-dev3-04 (heap khi upload lớn), D-rec-r4-dev2-05 (lớp bọc fetch trong test frontend dùng chung).
+
+### Điểm mở vòng 4
+
+| ID | Liên quan | Đề xuất quyết định | Lý do | Việc dev | Người duyệt | Trạng thái | Duyệt |
+|---|---|---|---|---|---|---|---|
+| D-rec-r4-dev1-01 | D-rec-r3-dev1-02 | **Đổi:** HR thêm nhân viên vào tin khác mà không chọn `candidateId` thì dùng lại hồ sơ ứng viên mà hồ sơ nội bộ cũ của nhân viên đang dùng, giống bảng tin nội bộ. | Một nhân viên một hồ sơ ứng viên; tránh phải gộp tay. | Dùng lại ứng viên theo `internalEmploymentId` trong `ApplicationIntake`; test. | BA | ĐỔI | |
+| D-rec-r4-dev1-02 | D-rec-r3-dev1-02 | Giữ: đường HR không kiểm tra `internalEmploymentId` còn hiệu lực ở People. | HR chọn nhân viên từ danh sách; kiểm tra cần API People không lọc theo phạm vi quyền (đã có trong "Việc cần module khác"). | Không. | BA | GIỮ | |
+| D-rec-r4-dev2-01 | D-rec-r3-dev1-03 | **Đổi:** trang bảng tin nội bộ thêm lọc theo đơn vị, địa điểm, cấp bậc (API đã hỗ trợ). Trang "Hồ sơ ứng tuyển nội bộ của tôi" chỉ làm nếu BA yêu cầu (cần API mới). | Dòng D-rec-r3-dev1-03 giả định trang đã có; vòng 4 làm bản tối giản, chỉ có ô tìm và tối đa 50 tin. | Bộ lọc + vitest. | BA | ĐỔI | |
+| D-rec-r4-dev2-02 | D-rec-r3-dev1-03 | Giữ trang trong khu tuyển dụng, cùng chỗ với "Giới thiệu của tôi". Khi shell ESS của SaaS nhận mục menu từ module thì chuyển sang. | Tránh sửa shell ESS dùng chung. | Không. | BA; SaaS BA | GIỮ | |
+| D-rec-r4-dev2-03 | D-rec-r3-dev4-03 | Ô CV của bảng tin nội bộ kiểm tra dung lượng trước khi gửi (trùng D-rec-r4-dev4-01). | Hai nhánh song song nên nối khi tích hợp. | Không. | PM | ĐÃ XỬ LÝ (25c2a718) | |
+| D-rec-r4-dev2-04 | D-rec-r3-dev1-03 | Giữ câu hỏi sàng lọc không bắt buộc trên trang ESS. | API câu hỏi chưa có cờ bắt buộc; knock-out chỉ là cờ tham khảo. | Không. | BA | GIỮ | |
+| D-rec-r4-dev2-05 | Kỹ thuật | **Đổi:** sửa lớp bọc fetch trong `frontend/src/test/setup.ts` để phần multipart dạng Blob đi qua MSW nguyên vẹn (hiện thành chuỗi `"[object File]"`). | Test upload phải spy `fetch` để né lỗi; trình duyệt thật không bị. | Sửa `setup.ts`, bỏ spy trong test bảng tin. | Architect | ĐỔI | |
+| D-rec-r4-dev3-01 | D-rec-r3-dev4-03 | Câu `upload-too-large` viết chung cho cả giới hạn file và request ("Tệp tải lên quá lớn: vượt giới hạn X MB…"). Chưa thêm thuộc tính `uploadLimit: file\|request`. | 413 với 3 × 15 MB báo `maxUploadBytes` = 40 MB; câu "tệp tối đa X MB" sẽ sai. | Không. | BA | ĐÃ XỬ LÝ (25c2a718) | |
+| D-rec-r4-dev3-02 | D-rec-r3-dev4-01 | Core giới hạn setting `core.document.max_upload_mb` tối đa 20. | Giá trị trên 20 không có tác dụng vì servlet chặn ở 20 MB. | Validation trong Core settings. | Core BA | CHỜ Core | |
+| D-rec-r4-dev3-03 | D-rec-r3-dev4-01 | Chấp nhận `maxUploadBytes` đọc từ exception của Tomcat qua reflection; đổi container thì thuộc tính có thể vắng, mã 413 vẫn giữ. | Ứng dụng chạy Tomcat nhúng; `UploadLimitIT` báo nếu Tomcat đổi hành vi. | Không. | Architect | GIỮ | |
+| D-rec-r4-dev3-04 | D-rec-r3-dev4-01 | Ghi nhận: tài liệu Core giữ cả nội dung trong bộ nhớ, mỗi upload đồng thời có thể chiếm tới ~40 MB heap. Tính vào heap production; chuyển sang stream khi có object storage thật. | Giới hạn gấp đôi so với vòng 3. | Không (vòng này). | Architect | GIỮ | |
+| D-rec-r4-dev4-01 | D-rec-r3-dev4-03 | Nối ô CV bảng tin nội bộ sang hàm kiểm tra chung (cùng D-rec-r4-dev2-03). | | Không. | PM | ĐÃ XỬ LÝ (25c2a718) | |
+| D-rec-r4-dev4-02 | D-rec-r3-dev4-03 | Các ô upload của Core, People, T&A, SaaS, Platform thêm `feedback.uploadAllowed(file)` vào `beforeUpload` trong vòng sau của từng module (danh sách file trong báo cáo Dev4). Câu 413 đã hiện đúng ở mọi module. | Rec không sửa file của module khác. | Mỗi module một dòng cho mỗi ô. | PM các module | CHỜ module khác | |
+| D-rec-r4-dev4-03 | D-rec-r3-dev4-01 | Giữ kiểm tra theo từng file ở client; khi có ô gửi nhiều file một lần thì thêm `MAX_REQUEST_BYTES`. | Hiện mọi ô chỉ gửi một file mỗi request. | Không. | BA | GIỮ | |
+| D-rec-r4-dev4-04 | D-rec-r3-dev4-01 | Giữ hằng số 20 MB ở frontend phải khớp cấu hình server; test `upload.test.ts` khóa con số để phát hiện lệch. | Architect đổi con số thì sửa một dòng ở mỗi phía. | Không. | Architect | GIỮ | |
+
 ## Việc cần module khác (PM tạo story)
 
 | Module | Việc | Liên quan |
@@ -306,6 +354,8 @@ Cần Architect xem trước: D-rec-r3-dev4-01 (giới hạn upload chung đang 
 | SaaS | Bản cài đặt `DataKeys` cho môi trường thật (OpenBao transit) | D-rec-r2-dev4-01 |
 | SaaS | Connector lịch có API xóa/sửa sự kiện (phục vụ ẩn danh hóa) | D-rec-r2-dev2-05 |
 | Chủ cấu hình chung | Giới hạn upload `spring.servlet.multipart.*` | D-rec-r2-dev4-04 |
+| Core | Setting `core.document.max_upload_mb` tối đa 20 (khớp giới hạn upload chung) | D-rec-r4-dev3-02 |
+| Core, People, T&A, SaaS, Platform | Ô upload dùng `feedback.uploadAllowed(file)` để chặn file quá 20 MB trước khi gửi | D-rec-r4-dev4-02 |
 | SaaS | Gửi email/SMS/Zalo tới địa chỉ ngoài qua integration hub | D-rec-dev2-01 |
 | SaaS | Định danh ứng viên C25, host trang tuyển dụng, connector lịch (GAP-052) | D-rec-dev1-14, D-rec-dev3-01, D-rec-dev4-02 |
 | SaaS | API ghi `consent_record` cho module; merge SPI `RetentionHandler`; khóa LPS `labour.min_working_age_years` | D-rec-dev1-15, D-rec-dev4-08, D-rec-dev4-12, D-rec-dev3-10 |
@@ -314,11 +364,11 @@ Cần Architect xem trước: D-rec-r3-dev4-01 (giới hạn upload chung đang 
 
 ## Việc dev vòng sau nếu các dòng ĐỔI được duyệt
 
-Vòng 2 đã làm các dòng ĐỔI vòng 1 (trừ D-rec-dev4-09, D-rec-int-04); vòng 3 đã làm 6 dòng ĐỔI vòng 2. Vòng 4, nếu các dòng ĐỔI vòng 3 được duyệt:
+Vòng 2 đã làm các dòng ĐỔI vòng 1 (trừ D-rec-dev4-09, D-rec-int-04); vòng 3 làm 6 dòng ĐỔI vòng 2; vòng 4 làm 4 dòng ĐỔI vòng 3. Vòng 5, nếu các dòng ĐỔI vòng 4 được duyệt:
 
-1. D-rec-r3-dev4-01 (sau khi Architect chọn): giới hạn upload chung 20/40 MB.
-2. D-rec-r3-dev4-03: thông báo `upload-too-large` và kiểm tra dung lượng ở frontend.
-3. D-rec-r3-dev1-02, D-rec-r3-dev1-03: 409 `already-applied` trên đường HR; câu thông báo trên ESS.
+1. D-rec-r4-dev1-01: đường HR dùng lại hồ sơ ứng viên của nhân viên theo `internalEmploymentId`.
+2. D-rec-r4-dev2-01: bộ lọc đơn vị, địa điểm, cấp bậc trên bảng tin nội bộ.
+3. D-rec-r4-dev2-05 (sau khi Architect duyệt): sửa lớp bọc fetch trong test frontend.
 4. D-rec-r2-dev2-05: liệt kê sự kiện lịch còn lại khi ẩn danh hóa (việc tạm trong lúc chờ SaaS).
 5. Nếu PO duyệt D-rec-r2-dev3-05: trang cổng ứng viên.
 6. Còn treo: D-rec-dev4-09 (Architect chọn a/b), D-rec-int-04 + D-rec-r3-dev3-04 (sau khi BA gửi nội dung 8 mẫu thư).
