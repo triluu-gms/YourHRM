@@ -1,6 +1,7 @@
 package vn.yourhrm.payroll.internal.application.reversal;
 
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -204,6 +205,9 @@ public class ReversalService {
         runs.calculated(id);
         runs.submitted(id);
         runs.approved(id, approver);
+        // PAY-P2-12: no money moves, so the reversal run is PAID at once (no bank file: files need APPROVED; no
+        // payslip: PayslipService skips reversal runs); the original's payslips are labelled reversed
+        runs.paid(id, OffsetDateTime.now());
         // postings: opposite year-to-date rows; the original's PIT no longer counts once REVERSED (PitStore.FROZEN)
         // PAY-INTEGRATE: PAY-P2-10 - with Dev3 at integration: REVERSED joins PitStore.FROZEN (the original keeps
         // counting in the month-cumulative PIT and the filed 05/KK) and the reversal run writes a negative
@@ -221,6 +225,7 @@ public class ReversalService {
         store.decided(request.id(), Reversals.APPLIED, approver, id, null);
         RunRow reversal = runs.run(id, false).orElseThrow();
         publish(reversal, RunLifecycle.APPROVED, null);
+        publish(reversal, RunLifecycle.PAID, RunLifecycle.APPROVED);
         publish(runs.run(original.id(), false).orElseThrow(), RunLifecycle.REVERSED, previous);
         return id;
     }

@@ -5,6 +5,7 @@
   "empty": "Kỳ chạy này chưa có phiếu lương: bấm \"Phát hành phiếu lương\".",
   "searchEmployee": "Mã hoặc tên nhân viên",
   "tab": { "payslips": "Phiếu lương", "print": "In phiếu" },
+  "reversed": "Đã đảo ngược",
   "status": { "PENDING": "Chờ phát hành", "PUBLISHED": "Đã phát hành", "SUPERSEDED": "Đã thay thế", "WITHDRAWN": "Đã thu hồi" },
   "deliveryStatus": { "QUEUED": "Đang chờ gửi", "SENT": "Đã gửi", "BOUNCED": "Bị trả lại", "FAILED": "Lỗi", "PRINTED": "Đã in" },
   "deliveryError": { "no-recipient": "Không có địa chỉ e-mail" },

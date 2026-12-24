@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Card, Drawer, Form, Input, Radio, Space, Typography } from 'antd';
+import { Alert, Button, Card, Drawer, Form, Input, Radio, Space, Typography } from 'antd';
 import { FilePdfOutlined, LockOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
@@ -59,7 +59,12 @@ export function MyPayslipsPage() {
             {
               title: t('field.state'),
               key: 'state',
-              render: (_, p) => (p.status === 'SUPERSEDED' ? <Typography.Text type="secondary">{t('payslips.superseded')}</Typography.Text> : null),
+              render: (_, p) =>
+                p.runReversed ? (
+                  <Typography.Text type="danger">{t('payslips.reversed')}</Typography.Text>
+                ) : p.status === 'SUPERSEDED' ? (
+                  <Typography.Text type="secondary">{t('payslips.superseded')}</Typography.Text>
+                ) : null,
             },
             {
               title: '',
@@ -86,6 +91,7 @@ function PayslipView({ id, onClose }: { id: UUID; onClose: () => void }) {
   return (
     <Drawer open width={960} onClose={onClose} title={q.data ? t('payslips.viewTitle', { month: runMonth(q.data.periodMonth) }) : t('payslips.title')}>
       {q.error ? <ProblemAlert error={q.error} /> : null}
+      {q.data?.runReversed ? <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={t('payslips.reversedNotice')} /> : null}
       {q.data ? <PayslipContentView content={q.data.content} /> : null}
     </Drawer>
   );

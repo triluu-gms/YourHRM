@@ -31,6 +31,15 @@ class RunReversalIT extends RunWorldSupport {
         return u;
     }
 
+    /** A user who reads and issues payslips of the tenant (PAY-P2-12 checks). */
+    TestUser payslipViewer(World w) {
+        UUID role = FIX.role(w.tenant(), "PAY_SLIP", false, PayrollPermissions.PAYSLIP_VIEW,
+                PayrollPermissions.PAYSLIP_SEND, PayrollPermissions.RUN_VIEW);
+        TestUser u = FIX.user(w.tenant(), "pay-slip-" + w.tenant() + "@test.local");
+        FIX.assign(u, role, "TENANT", List.of(), true, TestFixtures.EPOCH, null);
+        return u;
+    }
+
     @Test
     void aPaidRunIsReversedAfterASecondApprovalAndThePeriodCanBePaidAgain() throws Exception {
         World w = world("pay-reversal", "20000000", "15000000");
@@ -73,7 +82,8 @@ class RunReversalIT extends RunWorldSupport {
         UUID reversal = (UUID) revRow.get("id");
         assertThat(revRow.get("run_type")).isEqualTo("CORRECTION");
         assertThat(revRow.get("run_subtype_code")).isEqualTo("REVERSAL");
-        assertThat(revRow.get("status")).isEqualTo("APPROVED");
+        // PAY-P2-12: no money moves, the reversal is PAID at once, without bank file nor payslip
+        assertThat(revRow.get("status")).isEqualTo("PAID");
         assertThat((BigDecimal) revRow.get("net_total")).isEqualByComparingTo(net.negate());
         assertThat(revRow.get("headcount")).isEqualTo(2);
         assertThat(ADMIN.queryForObject("select count(*) from pay.result_line where run_id = ?", Integer.class, run))
@@ -101,6 +111,27 @@ class RunReversalIT extends RunWorldSupport {
         assertThat(ADMIN.queryForObject("""
                 select count(*) from pay.outbox_event where aggregate_id = ? and event_type = 'pay.PayrollRunStatusChanged'
                    and payload->>'status' = 'REVERSED'""", Integer.class, run)).isOne();
+
+        assertThat(ADMIN.queryForObject("select paid_at is not null from pay.payroll_run where id = ?",
+                Boolean.class, reversal)).isTrue();
+        assertThat(ADMIN.queryForList("""
+                select payload->>'status' from pay.outbox_event where aggregate_id = ?
+                   and event_type = 'pay.PayrollRunStatusChanged'""", String.class,
+                reversal)).containsExactlyInAnyOrder("APPROVED", "PAID");
+        assertThat(ADMIN.queryForObject("select count(*) from pay.bank_payment_file where run_id = ?", Integer.class,
+                reversal)).isZero();
+        assertThat(ADMIN.queryForObject("select count(*) from pay.payslip where run_id = ?", Integer.class,
+                reversal)).as("no payslip of a reversal run").isZero();
+        TestUser slips = payslipViewer(w);
+        postJson(slips, "/api/v1/payroll/payslips/runs/" + reversal + "/issue", "")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("reversal-no-payslip"));
+        postJson(slips, "/api/v1/payroll/payslips/publish-due", "").andExpect(status().isOk());
+        assertThat(ADMIN.queryForObject("select count(*) from pay.payslip where run_id = ?", Integer.class,
+                reversal)).isZero();
+        // the original's payslips stay, labelled reversed
+        mvc.perform(get("/api/v1/payroll/payslips").param("runId", run.toString()).with(as(slips)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].runReversed").value(true));
 
         // a reversed run is not reversed twice, nor is the reversal itself
         postJson(rev, BASE + "/" + run + "/reversals", "{\"reason\":\"again\"}")

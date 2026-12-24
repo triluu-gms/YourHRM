@@ -32,6 +32,7 @@ import vn.yourhrm.payroll.internal.application.run.RunAccess;
 import vn.yourhrm.payroll.internal.domain.payslip.PayslipComposer;
 import vn.yourhrm.payroll.internal.domain.payslip.PayslipContent;
 import vn.yourhrm.payroll.internal.domain.payslip.PayslipFields;
+import vn.yourhrm.payroll.internal.domain.reversal.Reversals;
 import vn.yourhrm.payroll.internal.domain.run.RunLifecycle;
 import vn.yourhrm.payroll.internal.domain.run.RunTypes;
 import vn.yourhrm.payroll.internal.infra.PayDb;
@@ -74,7 +75,7 @@ public class PayslipService {
             String employeeNo, String fullName, UUID legalEntityId, LocalDate periodMonth, LocalDate payDate,
             String templateCode, String status, Instant publishAt, Instant publishedAt, Instant firstViewedAt,
             boolean needsPrint, Instant printedAt, UUID documentId, UUID supersedesId, Instant withdrawnAt,
-            BigDecimal grossAmount, BigDecimal netAmount, PayslipContent content) {
+            BigDecimal grossAmount, BigDecimal netAmount, boolean runReversed, PayslipContent content) {
     }
 
     /** What an issue did; {@code pdfFailed} = payslips still without PDF (e.g. no published template). */
@@ -137,6 +138,10 @@ public class PayslipService {
             if (!ISSUABLE_RUN.contains(run.status()) || RunTypes.COMPARISON.equals(run.runType())) {
                 throw ApiException.conflict("run-not-approved", "Payslips are issued for approved runs only");
             }
+            if (Reversals.SUBTYPE.equals(run.subtypeCode())) {
+                throw ApiException.conflict("reversal-no-payslip", "A reversal run has no payslips; the reversed"
+                        + " run's payslips are labelled reversed");
+            }
             return issueRun(run);
         });
         int[] pdf = renderMissing(runId);
@@ -147,7 +152,8 @@ public class PayslipService {
     }
 
     Counts issueRun(RunRow run) {
-        if (!ISSUABLE_RUN.contains(run.status()) || RunTypes.COMPARISON.equals(run.runType())) {
+        if (!ISSUABLE_RUN.contains(run.status()) || RunTypes.COMPARISON.equals(run.runType())
+                || Reversals.SUBTYPE.equals(run.subtypeCode())) {      // PAY-P2-12: no payslip of a reversal run
             return new Counts(0, 0, 0, 0);
         }
         Map<UUID, Payslip> current = new HashMap<>();
@@ -336,7 +342,7 @@ public class PayslipService {
         return new PayslipView(p.id(), p.runId(), p.runNo(), p.runType(), p.employmentId(), p.employeeNo(),
                 p.fullName(), p.legalEntityId(), p.periodMonth(), p.payDate(), p.templateCode(), p.status(),
                 p.publishAt(), p.publishedAt(), p.firstViewedAt(), p.needsPrint(), p.printedAt(), p.documentId(),
-                p.supersedesId(), p.withdrawnAt(), gross, net, content);
+                p.supersedesId(), p.withdrawnAt(), gross, net, p.runReversed(), content);
     }
 
     private static BigDecimal decimal(JsonNode totals, String field) {

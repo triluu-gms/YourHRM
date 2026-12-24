@@ -33,7 +33,12 @@ public class PayslipStore {
             String templateCode, String contentJson, String contentSha256, UUID documentId, String documentSha256,
             Instant publishAt, Instant publishedAt, String status, Instant firstViewedAt, boolean needsPrint,
             Instant printedAt, UUID supersedesId, Instant withdrawnAt, String employeeNo, String fullName,
-            UUID orgUnitId, int version) {
+            UUID orgUnitId, int version, String runStatus) {
+
+        /** PAY-P2-12 (Dev2 pay-p2): the payslip's run was reversed; the payslip stays, labelled. */
+        public boolean runReversed() {
+            return "REVERSED".equals(runStatus);
+        }
     }
 
     public record NewPayslip(UUID id, UUID runId, UUID runEmployeeId, UUID employmentId, UUID personId,
@@ -62,7 +67,7 @@ public class PayslipStore {
     // ============================================================================================== payslips
 
     private static final String SELECT = """
-            select s.*, r.run_no, p.employee_no, p.full_name, p.org_unit_id
+            select s.*, r.run_no, r.status as run_status, p.employee_no, p.full_name, p.org_unit_id
               from pay.payslip s
               join pay.payroll_run r on r.tenant_id = s.tenant_id and r.id = s.run_id
               left join pay.employee_pay_profile p on p.tenant_id = s.tenant_id and p.employment_id = s.employment_id
@@ -124,6 +129,7 @@ public class PayslipStore {
                         select r.id from pay.payroll_run r
                          where r.tenant_id = :t and r.status in ('APPROVED', 'PAID', 'CLOSED')
                            and r.run_type <> 'COMPARISON'
+                           and r.run_subtype_code is distinct from 'REVERSAL'   -- PAY-P2-12: no payslip
                            and not exists (select 1 from pay.payslip s where s.tenant_id = r.tenant_id and s.run_id = r.id)
                          order by r.approved_at""")
                 .param("t", tenant()).query(UUID.class).list();
@@ -272,7 +278,7 @@ public class PayslipStore {
                 rs.getString("status"), instant(rs, "first_viewed_at"), rs.getBoolean("needs_print"),
                 instant(rs, "printed_at"), rs.getObject("supersedes_payslip_id", UUID.class),
                 instant(rs, "withdrawn_at"), rs.getString("employee_no"), rs.getString("full_name"),
-                rs.getObject("org_unit_id", UUID.class), rs.getInt("version"));
+                rs.getObject("org_unit_id", UUID.class), rs.getInt("version"), rs.getString("run_status"));
     }
 
     /** A fresh payslip id. */
