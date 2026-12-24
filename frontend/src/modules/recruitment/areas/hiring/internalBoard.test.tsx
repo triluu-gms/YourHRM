@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { API, HttpResponse, mswHttp as http, server } from '@/test/server';
 import { renderPage, screen, userEvent, waitFor, within } from '@/test/render';
 import { changeLanguage } from '@/shared/i18n';
@@ -27,17 +27,6 @@ const detail: InternalJobDetail = {
   requirements: '3 năm kinh nghiệm',
   screeningQuestions: [{ code: 'CPA', type: 'YES_NO', textVi: 'Bạn có chứng chỉ CPA?', textEn: 'Do you hold a CPA?' }],
 };
-
-/** A multipart part as text (jsdom's Blob has no `text()`). */
-function readText(part: FormDataEntryValue | null): Promise<string> {
-  if (typeof part === 'string' || part === null) return Promise.resolve(part ?? '');
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsText(part);
-  });
-}
 
 /** The board, the detail and the caller's employment; `apply` answers the POST. */
 function mockBoard(apply: (request: Request) => Promise<Response> | Response) {
@@ -72,19 +61,18 @@ describe('internal job board (ESS)', () => {
 
   it('applies with the own employment, the screening answer and the CV', async () => {
     let application: unknown;
-    let cvName: string | undefined;
-    // read the multipart parts as the page builds them: jsdom's Blob parts do not survive Node's FormData in MSW
-    const realFetch = globalThis.fetch;
-    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      if (init?.body instanceof FormData && String(input).endsWith('/apply')) {
-        application = JSON.parse(await readText(init.body.get('application')));
-        cvName = (init.body.get('cv') as File | null)?.name;
-      }
-      return realFetch(input, init);
+    let applicationType: string | undefined;
+    let cv: { name: string; type: string; text: string } | undefined;
+    // the multipart parts as the server receives them (src/test/setup.ts keeps Blob parts intact through MSW)
+    mockBoard(async (request) => {
+      const form = await request.formData();
+      const part = form.get('application') as File;
+      applicationType = part.type;
+      application = JSON.parse(await part.text());
+      const file = form.get('cv') as File;
+      cv = { name: file.name, type: file.type, text: await file.text() };
+      return HttpResponse.json({ applicationId: '018f0000-0000-7000-8000-00000000d001', duplicate: false }, { status: 201 });
     });
-    mockBoard(() =>
-      HttpResponse.json({ applicationId: '018f0000-0000-7000-8000-00000000d001', duplicate: false }, { status: 201 }),
-    );
     await changeLanguage('en');
     const user = userEvent.setup();
     renderPage(<InternalBoardPage />, { path: '/recruitment/internal-board' });
@@ -98,9 +86,9 @@ describe('internal job board (ESS)', () => {
 
     await waitFor(() => expect(application).toBeDefined());
     expect(application).toEqual({ employmentId: EMPLOYMENT, screeningAnswers: [{ code: 'CPA', answer: true }] });
-    expect(cvName).toBe('cv.pdf');
+    expect(applicationType).toBe('application/json');
+    expect(cv).toEqual({ name: 'cv.pdf', type: 'application/pdf', text: '%PDF-1.4' });
     expect(await screen.findByText('Your application has been submitted. The recruitment team will contact you.')).toBeInTheDocument();
-    spy.mockRestore();
   }, 30_000);
 
   it('refuses a CV over 20MB before sending it (D-rec-r4-dev2-03)', async () => {
