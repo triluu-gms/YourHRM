@@ -62,7 +62,11 @@
     "BLOCK": "Bị chặn",
     "position-full": "Vị trí đã đủ định biên",
     "position-frozen": "Vị trí đang đóng băng",
-    "position-not-active": "Vị trí không hoạt động"
+    "position-not-active": "Vị trí không hoạt động",
+    "position-closed": "Vị trí đã đóng",
+    "position-required": "Phải chọn vị trí (kiểm soát định biên chặt)",
+    "unknown-position": "Vị trí không tồn tại vào ngày này",
+    "position-other-legal-entity": "Vị trí thuộc pháp nhân khác"
   },
   "errors": {
     "position-code-taken": "Mã vị trí đã được dùng.",

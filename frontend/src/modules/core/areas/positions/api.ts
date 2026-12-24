@@ -125,6 +125,12 @@ export interface ControlResult {
   fteBudget?: number | null;
   filledFte?: number | null;
   remainingFte?: number | null;
+  requestedFte?: number | null;
+  asOf?: ISODate | null;
+  positionId?: UUID | null;
+  positionOrgUnitId?: UUID | null;
+  positionLegalEntityId?: UUID | null;
+  positionStatus?: PositionStatus | null;
 }
 
 export interface PositionListParams {

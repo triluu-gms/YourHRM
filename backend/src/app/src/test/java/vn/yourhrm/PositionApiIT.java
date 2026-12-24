@@ -1,5 +1,6 @@
 package vn.yourhrm;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -22,6 +23,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.json.JsonMapper;
+import vn.yourhrm.core.api.Positions;
 import vn.yourhrm.core.api.PositionHolders.Holder;
 import vn.yourhrm.shared.common.id.Ids;
 import vn.yourhrm.shared.common.bus.BusConsumer;
@@ -44,6 +46,9 @@ class PositionApiIT extends IntegrationTest {
 
     @Autowired
     JsonMapper json;
+
+    @Autowired
+    Positions positions;
 
     record World(UUID tenant, TestUser owner, UUID le, OrgUnit root, OrgUnit sales, UUID jobTitle) {
     }
@@ -145,6 +150,58 @@ class PositionApiIT extends IntegrationTest {
         // without core.position.view nothing is visible
         TestUser nobody = FIX.user(w.tenant(), "nobody-pos@test.local");
         mvc.perform(get("/api/v1/core/positions").with(as(nobody))).andExpect(status().isForbidden());
+    }
+
+    /** CORE-P2-38: the Java contract People calls before saving an assignment (system-to-system, no user). */
+    @Test
+    void checkAssignmentIsTheRulePeopleFollows() throws Exception {
+        World w = world("pos-contract");
+        UUID rep = position(w, "REP", w.sales().id(), "1", null);
+        UUID frozen = position(w, "FRZ", w.sales().id(), "1", null);
+        ADMIN.update("update core.position_version set status = 'FROZEN' where position_id = ?", frozen);
+        UUID le2 = FIX.legalEntity(w.tenant(), "LE2");
+        Holder held = holder("E1", "1");
+        OrgPositionTestBeans.HOLDERS.put(rep, List.of(held));
+        LocalDate day = TODAY.plusDays(3);
+        try {
+            mvc.perform(put("/api/v1/core/settings/core.position_control").with(as(w.owner()))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"level\":\"LEGAL_ENTITY\",\"legalEntityId\":\"" + w.le() + "\",\"value\":\"STRICT\"}"))
+                    .andExpect(status().isOk());
+            TenantContext.callWith(new TenantContext(w.tenant(), null, "people", "t", null), () -> {
+                // STRICT: no position, a full seat, a frozen seat
+                var none = positions.checkAssignment(w.le(), null, null, day, null);
+                assertThat(none.decision()).isEqualTo("BLOCK");
+                assertThat(none.reasons()).containsExactly(Positions.POSITION_REQUIRED);
+                assertThat(none.asOf()).isEqualTo(day);
+                var full = positions.checkAssignment(w.le(), rep, new BigDecimal("0.5"), day, null);
+                assertThat(full.blocked()).isTrue();
+                assertThat(full.reasons()).containsExactly(Positions.POSITION_FULL);
+                assertThat(full.requestedFte()).isEqualByComparingTo("0.5");
+                assertThat(full.filledFte()).isEqualByComparingTo("1");
+                assertThat(full.positionOrgUnitId()).isEqualTo(w.sales().id());
+                assertThat(full.positionLegalEntityId()).isEqualTo(w.le());
+                // the holder's own change is not counted against the seat
+                var own = positions.checkAssignment(w.le(), rep, BigDecimal.ONE, day, held.employmentId());
+                assertThat(own.decision()).isEqualTo("OK");
+                assertThat(own.remainingFte()).isEqualByComparingTo("1");
+                assertThat(positions.checkAssignment(w.le(), frozen, BigDecimal.ONE, day, null).reasons())
+                        .containsExactly(Positions.POSITION_FROZEN);
+                // another legal entity (its own setting is OFF) and an unknown position block anyway
+                var other = positions.checkAssignment(le2, rep, BigDecimal.ONE, day, held.employmentId());
+                assertThat(other.mode()).isEqualTo("OFF");
+                assertThat(other.reasons()).containsExactly(Positions.POSITION_OTHER_LEGAL_ENTITY);
+                assertThat(other.blocked()).isTrue();
+                assertThat(positions.checkAssignment(le2, UUID.randomUUID(), null, day, null).reasons())
+                        .containsExactly(Positions.UNKNOWN_POSITION);
+                assertThat(positions.checkAssignment(le2, null, null, day, null).decision()).isEqualTo("OK");
+                // Positions.find(id, date) works outside any caller transaction
+                assertThat(positions.find(rep, day)).isPresent();
+                return null;
+            });
+        } finally {
+            OrgPositionTestBeans.HOLDERS.remove(rep);
+        }
     }
 
     @Test

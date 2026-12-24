@@ -62,7 +62,11 @@
     "BLOCK": "Blocked",
     "position-full": "The position is full",
     "position-frozen": "The position is frozen",
-    "position-not-active": "The position is not active"
+    "position-not-active": "The position is not active",
+    "position-closed": "The position is closed",
+    "position-required": "A position is required (strict position control)",
+    "unknown-position": "The position does not exist on that date",
+    "position-other-legal-entity": "The position belongs to another legal entity"
   },
   "errors": {
     "position-code-taken": "This position code is already used.",
