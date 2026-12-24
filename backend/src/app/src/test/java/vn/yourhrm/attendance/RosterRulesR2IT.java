@@ -190,4 +190,44 @@ class RosterRulesR2IT extends IntegrationTest {
                  where tenant_id = ? and action = 'ROSTER_PUBLISHED' and object_id = ?::uuid""", String.class,
                 w.tenant(), id)).isEqualTo("weekly-rest-missing|Thiếu người dịp Tết");
     }
+
+    // ============================================================================================ D-ta-dev1-08
+
+    @Test
+    void theWeeklyHoursRegimeOfTheLegalEntityDropsTheEightHourWarningButKeepsTheTenHourBlock() throws Exception {
+        World w = world("att-r2-weekly");
+        shift(w, "DAY", "08:00", "17:00", LUNCH);
+        shift(w, "TEN", "07:00", "18:00", LUNCH); // 10 h
+        shift(w, "ELEVEN", "06:00", "18:00", LUNCH); // 11 h
+        UUID p5 = pattern(w, "P5", "DAY", "DAY", "DAY", "DAY", "DAY", "OFF", "REST");
+        UUID a = employee(w, p5);
+        String id = roster(w, "2027-02-01", "2027-02-07");
+        putJson(w.admin(), "/rosters/" + id + "/lines", """
+                {"version":%d,"lines":[{"employmentId":"%s","workDate":"2027-02-01","shiftCode":"TEN"},
+                 {"employmentId":"%s","workDate":"2027-02-02","shiftCode":"ELEVEN"}]}"""
+                .formatted(rosterVersion(w, id), a, a)).andExpect(status().isOk());
+
+        // default (daily regime): 10 h is a warning, 11 h blocking
+        String daily = validate(w, id);
+        assertThat((List<String>) JsonPath.read(daily, "$.findings[?(@.code=='day-hours-weekly-regime')].workDate"))
+                .containsExactly("2027-02-01");
+        assertThat((List<String>) JsonPath.read(daily, "$.findings[?(@.code=='day-hours-over-max')].severity"))
+                .containsExactly("BLOCKING");
+
+        // the legal entity counts hours per week from 2027-01-01: no warning for 10 h, 11 h still blocking
+        TestUser owner = FIX.owner(w.tenant());
+        mvc.perform(put("/api/v1/core/settings/att.weekly_hours_regime").with(as(owner))
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"level":"LEGAL_ENTITY","legalEntityId":"%s","value":true,"validFrom":"2027-01-01"}"""
+                        .formatted(w.le()))).andExpect(status().isOk());
+        String weekly = validate(w, id);
+        assertThat((List<?>) JsonPath.read(weekly, "$.findings[?(@.code=='day-hours-weekly-regime')]")).isEmpty();
+        assertThat((List<String>) JsonPath.read(weekly, "$.findings[?(@.code=='day-hours-over-max')].workDate"))
+                .containsExactly("2027-02-02");
+
+        // another legal entity of the tenant keeps the daily regime
+        mvc.perform(get("/api/v1/core/settings/att.weekly_hours_regime/resolve").with(as(owner))
+                .param("legalEntityId", FIX.legalEntity(w.tenant(), "LE2").toString()).param("asOf", "2027-02-01"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.value").value(false));
+    }
 }

@@ -27,8 +27,8 @@ import java.util.UUID;
  *       anyway needs {@code att.roster.override} and a reason. Rotating patterns still only warn when saved
  *       ({@code RotationRules}).</li>
  *   <li>{@code day-hours-over-max}: more planned normal hours on a day than the weekly-regime maximum (10 h), blocking;
- *       {@code day-hours-weekly-regime}: above the daily maximum (8 h) but within 10 h, a warning (allowed only when the
- *       employer counts normal hours per week).</li>
+ *       {@code day-hours-weekly-regime}: above the daily maximum (8 h) but within 10 h, a warning, not raised when the
+ *       legal entity counts normal hours per week (setting {@code att.weekly_hours_regime}, D-ta-dev1-08).</li>
  *   <li>{@code week-hours-over-max}: more than the weekly maximum (48 h) in a calendar week (Monday to Sunday).
  *       Blocking.</li>
  * </ul>
@@ -62,9 +62,19 @@ public final class RosterChecks {
         }
     }
 
-    /** The legal limits; a null value = the parameter is missing, its check is skipped. */
+    /**
+     * The legal limits; a null value = the parameter is missing, its check is skipped. {@code weeklyHoursRegime}: the
+     * legal entity counts normal hours per week (BLLĐ 2019 Art. 105(2), D-ta-dev1-08), so up to
+     * {@code maxDayHoursWeekly} a day is no finding.
+     */
     public record Limits(BigDecimal minRestHours, BigDecimal weeklyRestHours, BigDecimal monthlyRestDays,
-            BigDecimal maxDayHours, BigDecimal maxDayHoursWeekly, BigDecimal maxWeekHours) {
+            BigDecimal maxDayHours, BigDecimal maxDayHoursWeekly, BigDecimal maxWeekHours, boolean weeklyHoursRegime) {
+
+        /** Daily regime (normal hours counted per day). */
+        public Limits(BigDecimal minRestHours, BigDecimal weeklyRestHours, BigDecimal monthlyRestDays,
+                BigDecimal maxDayHours, BigDecimal maxDayHoursWeekly, BigDecimal maxWeekHours) {
+            this(minRestHours, weeklyRestHours, monthlyRestDays, maxDayHours, maxDayHoursWeekly, maxWeekHours, false);
+        }
     }
 
     private RosterChecks() {
@@ -115,7 +125,8 @@ public final class RosterChecks {
             if (l.maxDayHoursWeekly() != null && d.hours().compareTo(l.maxDayHoursWeekly()) > 0) {
                 out.add(new Finding(emp, d.date(), "day-hours-over-max", Severity.BLOCKING, plain(d.hours())
                         + " normal hours planned, above " + plain(l.maxDayHoursWeekly()) + " h a day [verify-legal]"));
-            } else if (l.maxDayHours() != null && d.hours().compareTo(l.maxDayHours()) > 0) {
+            } else if (!l.weeklyHoursRegime() && l.maxDayHours() != null
+                    && d.hours().compareTo(l.maxDayHours()) > 0) {
                 out.add(new Finding(emp, d.date(), "day-hours-weekly-regime", Severity.WARNING, plain(d.hours())
                         + " normal hours planned, above " + plain(l.maxDayHours()) + " h a day: allowed only when "
                         + "normal hours are counted per week [verify-legal]"));
