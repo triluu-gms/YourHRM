@@ -142,4 +142,59 @@ class ShiftKindsTest {
                 + " shiftGroupCode=null]");
         assertThat(split().toString()).contains("kind=SPLIT").contains("splitGap=true");
     }
+
+    // D-ta-r2-dev3-fix-01 (Dev3 ta-p2-r2): a tolerance policy keeps the kind, core hours and blocks of the shift
+
+    static vn.yourhrm.attendance.internal.domain.policy.PolicyRules.Tolerance tolerance(int lateGrace, int earlyGrace) {
+        return vn.yourhrm.attendance.internal.domain.policy.PolicyRules.tolerance(Map.of(
+                "late", Map.of("graceMin", lateGrace, "mode", "MINUTES", "deductGrace", false),
+                "early", Map.of("graceMin", earlyGrace, "mode", "MINUTES", "deductGrace", false)));
+    }
+
+    static DayResult dayWith(Shift shift, vn.yourhrm.attendance.internal.domain.policy.PolicyRules.Tolerance t,
+            Punch... punches) {
+        Shift s = vn.yourhrm.attendance.internal.domain.policy.ToleranceRules.shift(shift, t);
+        return vn.yourhrm.attendance.internal.domain.policy.ToleranceRules.apply(day(s, punches), s, t);
+    }
+
+    @Test
+    void aTolerancePolicyKeepsTheFlexShiftAndItsCoreHours() {
+        Shift shift = flex(LocalTime.of(10, 0), LocalTime.of(15, 0));
+        var t = tolerance(10, 10);
+        Shift s = vn.yourhrm.attendance.internal.domain.policy.ToleranceRules.shift(shift, t);
+        assertThat(s.kind()).isEqualTo("FLEX");
+        assertThat(s.coreStart()).isEqualTo(LocalTime.of(10, 0));
+        assertThat(s.coreEnd()).isEqualTo(LocalTime.of(15, 0));
+        assertThat(s.layout()).isEqualTo(shift.layout());
+        assertThat(s.graceInMin()).isEqualTo(10);
+
+        // 8h inside the band, arriving before the core start: a full day, not late against the band's 07:00
+        DayResult full = dayWith(shift, t, at(D, "09:30"), at(D, "18:30"));
+        assertThat(codes(full)).containsExactly("X:1");
+        assertThat(full.lateMin()).isZero();
+        assertThat(full.otCandidateMin()).isZero();
+        // 20 min after the core start: late measured against the core hours, the excess over the 10 min grace counted
+        DayResult late = dayWith(shift, t, at(D, "10:20"), at(D, "19:00"));
+        assertThat(late.lateMin()).isEqualTo(10);
+        // presence after the band is still an overtime candidate
+        assertThat(dayWith(shift, t, at(D, "09:00"), at(D, "20:00")).otCandidateMin()).isEqualTo(60);
+    }
+
+    @Test
+    void aTolerancePolicyKeepsTheBlocksOfASplitShift() {
+        var t = tolerance(15, 0);
+        Shift s = vn.yourhrm.attendance.internal.domain.policy.ToleranceRules.shift(split(), t);
+        assertThat(s.kind()).isEqualTo("SPLIT");
+        assertThat(s.layout()).isEqualTo(split().layout());
+
+        // back 15 min late after the gap: within the policy's 15 min grace, both blocks worked, the gap is no work
+        DayResult r = dayWith(split(), t, at(D, "07:00"), at(D, "11:00"), at(D, "17:15"), at(D, "21:00"));
+        assertThat(r.lateMin()).isZero();
+        assertThat(r.workedHours()).isEqualByComparingTo("7.75");
+        assertThat(r.otCandidateMin()).isZero();
+        // only the morning block: the evening block stays absent, as without a policy
+        DayResult half = dayWith(split(), t, at(D, "07:00"), at(D, "11:00"));
+        assertThat(half.workedHours()).isEqualByComparingTo("4.00");
+        assertThat(codes(half)).containsExactlyInAnyOrder("V:0.5", "X:0.5");
+    }
 }
