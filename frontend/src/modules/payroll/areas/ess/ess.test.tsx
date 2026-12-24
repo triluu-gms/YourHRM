@@ -88,6 +88,23 @@ describe('MyPayslipsPage', () => {
     window.open = original;
   });
 
+  it('labels the payslip of a reversed run in the list and in the payslip (PAY-P2-12)', async () => {
+    const reversed = { ...payslip, runReversed: true };
+    server.use(
+      employments,
+      http.get(`${API}/payroll/payslips/ess`, () => HttpResponse.json([{ ...reversed, content: null, netAmount: 17100000 }])),
+      http.get(`${API}/payroll/payslips/ess/preference`, () => HttpResponse.json({ employmentId: E1, passwordSet: false, channel: 'EMAIL_PDF' })),
+      http.get(`${API}/payroll/payslips/ess/${S1}`, () => HttpResponse.json(reversed)),
+    );
+    await changeLanguage('vi');
+    const user = userEvent.setup();
+    renderPage(<MyPayslipsPage />);
+    expect(await screen.findByText('Đã đảo ngược')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '11/2026' }));
+    expect(await within(await screen.findByRole('dialog')).findByText(/đã được đảo ngược/)).toBeInTheDocument();
+    await changeLanguage('en');
+  });
+
   it('sets a payslip password, checking the confirmation, and shows the rejected rules', async () => {
     let body: Record<string, unknown> | undefined;
     server.use(

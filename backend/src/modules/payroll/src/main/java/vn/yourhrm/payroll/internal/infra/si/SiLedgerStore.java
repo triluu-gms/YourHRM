@@ -96,6 +96,23 @@ public class SiLedgerStore {
                 .param("m", upTo.withDayOfMonth(1)).query(Integer.class).single();
     }
 
+    // Dev2 pay-p2 (BR-PAY-079): the reversal of a run restores the rows its approval superseded
+
+    /** Current rows posted by a run. */
+    public List<Row> currentOfRun(UUID runId) {
+        return db.jdbc().sql(COLUMNS + " " + """
+                         where tenant_id = :t and run_id = :r and superseded_at is null
+                         order by employment_id, contribution_month, insurance_type for update""")
+                .param("t", tenant()).param("r", runId).query(SiLedgerStore::row).list();
+    }
+
+    /** The row {@code id} replaced (the one whose superseded_by is {@code id}). */
+    public Optional<Row> predecessor(UUID id) {
+        return db.jdbc().sql(COLUMNS + " where tenant_id = :t and superseded_by = :id")
+                .param("t", tenant()).param("id", id).query(SiLedgerStore::row).optional();
+    }
+    // end Dev2 pay-p2
+
     public UUID insert(NewRow r) {
         UUID id = Ids.newId();
         db.jdbc().sql("""

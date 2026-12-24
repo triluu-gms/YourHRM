@@ -28,6 +28,7 @@ import vn.yourhrm.payroll.internal.application.calc.CalcInputAssembler.RunScope;
 import vn.yourhrm.payroll.internal.application.legal.RunConfigSnapshotService;
 import vn.yourhrm.payroll.internal.application.legal.RunConfigSnapshotService.SealedSnapshot;
 import vn.yourhrm.payroll.internal.application.pit.PitLedgerService;
+import vn.yourhrm.payroll.internal.application.runscope.RunScopePolicy;
 import vn.yourhrm.payroll.internal.domain.calc.CalcError;
 import vn.yourhrm.payroll.internal.domain.calc.CalcInput;
 import vn.yourhrm.payroll.internal.domain.calc.CalcResult;
@@ -95,7 +96,7 @@ public class RunCalculator {
     /** What the preparation decided, carried through the chunk transactions. */
     record Plan(RunRow run, PeriodRow period, int calcSeq, int previousSeq, boolean recalculation,
             List<List<Member>> chunks, Map<UUID, AttResult> attendance, Map<String, String> levels,
-            RunChecks.Thresholds thresholds, Map<String, UUID> components) {
+            RunChecks.Thresholds thresholds, Map<String, UUID> components, boolean simulation) {
     }
 
     private final RunStore store;
@@ -115,14 +116,17 @@ public class RunCalculator {
     private final SettlementPay settlementPay;
     private final vn.yourhrm.payroll.internal.application.retro.RetroService retroDetection;
     private int chunkSize = RunChunks.DEFAULT_SIZE;
+    // Dev2 pay-p2: run scope / simulation (BR-PAY-073)
+    private final RunScopePolicy scopes;
 
     RunCalculator(RunStore store, PayGroupStore groups, ProjectionStore projections, CalcInputAssembler assembler,
             RunConfigSnapshotService configs, PitLedgerService pitLedger, PitFinalisationStore finalisations,
             RunSupport support, RunSettings settings, AuthorizationService authz,
             ObjectProvider<StatutoryIdentities> identities, ObjectProvider<PayeeBankAccounts> payees,
             RetroPay retroPay, SettlementPay settlementPay,
-            vn.yourhrm.payroll.internal.application.retro.RetroService retroDetection,
+            vn.yourhrm.payroll.internal.application.retro.RetroService retroDetection, RunScopePolicy scopes,
             @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager) {
+        this.scopes = scopes;
         this.payees = payees;
         this.retroPay = retroPay;
         this.settlementPay = settlementPay;
@@ -207,11 +211,15 @@ public class RunCalculator {
                 PayrollLegalKeys.REQUIRED, run.runNo() + "#" + calcSeq);
 
         List<Member> population = population(run, period);
+        // Dev2 pay-p2 (BR-PAY-073): a simulation claims no retro case (they stay for the live run)
+        boolean simulation = scopes.simulation(runId);
         // US-PAY-085/086: detect, then take the open retro cases of the population (REGULAR / FINAL_SETTLEMENT)
-        if (RetroPay.pays(run.runType())) {
+        if (RetroPay.pays(run.runType()) && !simulation) {
             retroDetection.detectSystem(run.legalEntityId(), null);
         }
-        retroPay.claim(run, period, population.stream().map(Member::employmentId).toList());
+        if (!simulation) {
+            retroPay.claim(run, period, population.stream().map(Member::employmentId).toList());
+        }
         Map<UUID, AttResult> attendance = new HashMap<>();
         AttResult periodResult = null;
         if (RunTypes.usesAttendance(run.runType())) {
@@ -237,7 +245,7 @@ public class RunCalculator {
             }
         }
         String mode;
-        if (RunTypes.COMPARISON.equals(run.runType())) {
+        if (RunTypes.COMPARISON.equals(run.runType()) || simulation) {
             mode = "PROVISIONAL";
         } else if (RunTypes.requiresAttendance(run.runType())) {
             mode = periodResult != null && ("CLOSED".equals(periodResult.periodStatus())
@@ -252,7 +260,7 @@ public class RunCalculator {
         return new Plan(started, period, calcSeq, previousSeq, !previousSeqs.isEmpty(), chunks, attendance,
                 settings.levels(run.legalEntityId(), period.periodEnd()),
                 settings.thresholds(run.legalEntityId(), period.periodEnd()),
-                store.componentIds(SYSTEM_COMPONENTS));
+                store.componentIds(SYSTEM_COMPONENTS), simulation);
     }
 
     /** Who the run pays (decision P11-01). */
@@ -291,6 +299,7 @@ public class RunCalculator {
             store.payGroupPopulation(run.payGroupId(), period.periodStart(), period.periodEnd())
                     .forEach(m -> out.putIfAbsent(m.employmentId(), m));
         }
+        scopes.restrict(run, out);                             // Dev2 pay-p2: REGULAR subset / single (BR-PAY-073)
         return new ArrayList<>(out.values());
     }
 
@@ -473,7 +482,7 @@ public class RunCalculator {
                             l.quantity(), l.rate(), l.amount(), l.amountUnrounded(), l.taxable(), l.exempt(), src));
                 }
                 store.insertLines(run.id(), runEmployeeId, m.employmentId(), run.periodMonth(), lines);
-                if (r.pit() != null && !RunTypes.COMPARISON.equals(run.runType())) {
+                if (r.pit() != null && !RunTypes.COMPARISON.equals(run.runType()) && !plan.simulation()) {
                     pitLedger.record(new PitLedgerService.Posting(run.id(), runEmployeeId, m.employmentId(),
                             m.personId(), run.legalEntityId(), run.legalPackVersion() == null ? 0L
                                     : run.legalPackVersion(), r.pit()));

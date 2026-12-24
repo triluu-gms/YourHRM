@@ -56,6 +56,10 @@ export const payrollMenu: MenuEntry[] = [
       { key: 'pay-simulation', labelKey: 'nav.pay.simulation', path: '/payroll/simulation', permissions: [P.SIMULATION_RUN] },
       { key: 'pay-retro', labelKey: 'nav.pay.retro', path: '/payroll/retro', permissions: [P.RUN_VIEW] },
       { key: 'pay-final-settlements', labelKey: 'nav.pay.finalSettlements', path: '/payroll/final-settlements', permissions: [P.SETTLEMENT_VIEW] },
+      // Dev2 pay-p2
+      { key: 'pay-bonus-rules', labelKey: 'nav.pay.bonusRules', path: '/payroll/bonus-rules', permissions: [P.BONUS_RULE_VIEW] },
+      { key: 'pay-close-rules', labelKey: 'nav.pay.closeRules', path: '/payroll/close-rules', permissions: [P.CLOSE_RULE_VIEW] },
+      // end Dev2 pay-p2
     ],
   },
   {

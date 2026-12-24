@@ -9,6 +9,8 @@
     "subTitle": "Your published payslips and their PDF",
     "empty": "No payslip has been published for you yet",
     "superseded": "Replaced by a newer payslip",
+    "reversed": "Reversed",
+    "reversedNotice": "The pay run of this payslip was reversed: its amounts are no longer paid. Contact C&B if needed.",
     "viewTitle": "Payslip {month}"
   },
   "channel": { "EMAIL_PDF": "E-mail me the PDF", "ESS_ONLY": "Only here, no e-mail" },

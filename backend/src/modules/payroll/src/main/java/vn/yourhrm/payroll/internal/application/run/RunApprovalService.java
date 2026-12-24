@@ -87,13 +87,17 @@ public class RunApprovalService {
     private final vn.yourhrm.payroll.internal.infra.retro.RetroStore retro;
 
     private final ObjectProvider<vn.yourhrm.shared.common.onboarding.GoLiveReadiness> goLive;
+    // Dev2 pay-p2: a simulation is never submitted (BR-PAY-073)
+    private final vn.yourhrm.payroll.internal.application.runscope.RunScopePolicy scopes;
 
     RunApprovalService(RunStore store, RunService runs, RunHolds holds, RunSupport support, PayGroupStore groups,
             ProjectionStore projections, SiLedgerService si, AuthorizationService authz,
             ObjectProvider<WorkflowService> workflow, ObjectProvider<LegalEntityProfiles> profiles,
             RecoveryLedger recoveries, BusinessClock clock, vn.yourhrm.payroll.internal.infra.retro.RetroStore retro,
             @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager,
-            ObjectProvider<vn.yourhrm.shared.common.onboarding.GoLiveReadiness> goLive) {
+            ObjectProvider<vn.yourhrm.shared.common.onboarding.GoLiveReadiness> goLive,
+            vn.yourhrm.payroll.internal.application.runscope.RunScopePolicy scopes) {
+        this.scopes = scopes;
         this.goLive = goLive;
         this.retro = retro;
         this.store = store;
@@ -186,6 +190,9 @@ public class RunApprovalService {
         }
         if (!RunTypes.approvable(r.runType())) {
             throw ApiException.conflict("run-not-approvable", "A " + r.runType() + " run is never approved");
+        }
+        if (scopes.simulation(r.id())) {
+            throw ApiException.conflict("run-simulation", "A simulation is never submitted; create a live run");
         }
         if (!"FINAL".equals(r.calcMode())) {
             throw ApiException.conflict("run-provisional", "The run was calculated before the attendance was closed;"

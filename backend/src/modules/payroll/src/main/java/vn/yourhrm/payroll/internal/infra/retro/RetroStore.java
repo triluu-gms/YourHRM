@@ -384,6 +384,75 @@ public class RetroStore {
                         """).param("t", tenant()).param("r", runId).update();
     }
 
+    /**
+     * Dev2 pay-p2 (PAY-P2-11): the paying run {@code reversedRunId} was reversed by {@code reversalRunId}, so what it
+     * paid as retro is no longer paid. Its PAID items become CANCELLED (kept, row-audited; no longer counted by
+     * {@link #paidAmounts}) and its PAID cases DETECTED again without a target, with a note and a cause reference to
+     * the reversal, so the next paying run of the employment (the re-run of the period or the next regular run) pays
+     * the delta again, once. When the origin and employment already have an open case (a later detection), the
+     * reversed case is CANCELLED instead and the open case pays the whole delta; a run that already included it is
+     * stale. NO_DELTA cases paid nothing and stay.
+     *
+     * @return the number of cases reopened or merged
+     */
+    public int reopenPaidBy(UUID reversedRunId, UUID reversalRunId, String reversalRunNo) {
+        db.jdbc().sql("""
+                        update pay.retro_item set status = 'CANCELLED', updated_at = now(), updated_by = :u,
+                               version = version + 1
+                         where tenant_id = :t and target_run_id = :r and status = 'PAID'
+                        """).param("u", user()).param("t", tenant()).param("r", reversedRunId).update();
+        List<Case> paid = list(null, null, "PAID", reversedRunId);
+        String note = "Reopened: the paying run was reversed by " + reversalRunNo;
+        Map<String, Object> ref = new LinkedHashMap<>();
+        ref.put("cause", "REVERSAL");
+        ref.put("ref", "reversal:" + reversalRunId);
+        ref.put("reversedRunId", reversedRunId.toString());
+        ref.put("reversalRunId", reversalRunId.toString());
+        ref.put("reversalRunNo", reversalRunNo);
+        String refJson = json.writeValueAsString(List.of(ref));
+        for (Case c : paid) {
+            Optional<Case> open = db.jdbc().sql("""
+                            select * from pay.retro_case
+                             where tenant_id = :t and origin_run_id = :o and employment_id = :e
+                               and status in ('DETECTED','INCLUDED') for update
+                            """)
+                    .param("t", tenant()).param("o", c.originRunId()).param("e", c.employmentId())
+                    .query((rs, n) -> row(rs)).optional();
+            if (open.isEmpty()) {
+                db.jdbc().sql("""
+                                update pay.retro_case
+                                   set status = 'DETECTED', target_run_id = null, resolved_at = null, note = :n,
+                                       cause_refs = cause_refs || cast(:refs as jsonb), updated_at = now(),
+                                       updated_by = :u, version = version + 1
+                                 where tenant_id = :t and id = :id
+                                """)
+                        .param("n", note).param("refs", refJson).param("u", user()).param("t", tenant())
+                        .param("id", c.id()).update();
+                continue;
+            }
+            db.jdbc().sql("""
+                            update pay.retro_case set status = 'CANCELLED', note = :n, resolved_at = now(),
+                                   cause_refs = cause_refs || cast(:refs as jsonb), updated_at = now(),
+                                   updated_by = :u, version = version + 1
+                             where tenant_id = :t and id = :id
+                            """)
+                    .param("n", note + "; paid again by the open case " + open.get().id()).param("refs", refJson)
+                    .param("u", user()).param("t", tenant()).param("id", c.id()).update();
+            if (open.get().targetRunId() == null) {
+                continue;
+            }
+            db.jdbc().sql("""
+                            update pay.payroll_run r
+                               set is_stale = true, stale_reason = 'RETRO_DETECTED', updated_at = now(),
+                                   version = r.version + 1
+                             where r.tenant_id = :t and r.id = :run
+                               and r.status in ('DRAFT','CALCULATED','REJECTED') and not r.is_stale
+                            """)
+                    .param("t", tenant()).param("run", open.get().targetRunId()).update();
+        }
+        return paid.size();
+    }
+
     /** The retro report: items by paying run and / or legal entity and origin months. */
     public List<ItemRow> items(UUID targetRunId, UUID le, LocalDate fromMonth, LocalDate toMonth) {
         return db.jdbc().sql("""

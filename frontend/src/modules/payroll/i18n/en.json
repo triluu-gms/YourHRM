@@ -49,7 +49,9 @@
       "goLiveGroup": "Go-live",
       "openingBalances": "Opening balances",
       "goldenPack": "Golden pack verification",
-      "retention": "Retention"
+      "retention": "Retention",
+      "bonusRules": "13th month / Tết rules",
+      "closeRules": "Close rules"
     }
   }
 }

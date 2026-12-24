@@ -85,6 +85,8 @@ export interface Payslip {
   /** Totals of the content, also in lists where `content` is left out (FE-BUG-018). */
   grossAmount?: number | null;
   netAmount?: number | null;
+  /** PAY-P2-12 (Dev2 pay-p2): the payslip's run was reversed (REVERSED); the payslip is labelled, not removed. */
+  runReversed?: boolean;
   content?: PayslipContent | null;
 }
 

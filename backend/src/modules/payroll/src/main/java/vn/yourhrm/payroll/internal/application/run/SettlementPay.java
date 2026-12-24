@@ -34,8 +34,12 @@ class SettlementPay {
     private final SettlementStore store;
     private final RunSupport support;
     private final ObjectProvider<LeaveSettlements> leave;
+    // Dev2 pay-p2: prorated 13th month of the termination year (BR-PAY-077 P2, R2-14)
+    private final vn.yourhrm.payroll.internal.application.bonus.SettlementBonus bonus;
 
-    SettlementPay(SettlementStore store, RunSupport support, ObjectProvider<LeaveSettlements> leave) {
+    SettlementPay(SettlementStore store, RunSupport support, ObjectProvider<LeaveSettlements> leave,
+            vn.yourhrm.payroll.internal.application.bonus.SettlementBonus bonus) {
+        this.bonus = bonus;
         this.store = store;
         this.support = support;
         this.leave = leave;
@@ -72,6 +76,7 @@ class SettlementPay {
         BigDecimal severance = allowance ? s.severanceAmount() : null;
         List<Item> all = new ArrayList<>(SettlementItems.computed(base, in.period().stdDays(), encash, recover,
                 s.initiatedBy(), s.noticeShortfallDays(), severance, s.severanceKind()));
+        all.addAll(bonus.items(employmentId, run.legalEntityId(), s.terminationDate()));   // Dev2 pay-p2
         List<Map<String, Object>> stored = new ArrayList<>();
         for (Item i : all) {
             stored.add(map(i));

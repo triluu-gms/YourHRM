@@ -9,6 +9,8 @@
     "subTitle": "Các phiếu lương đã phát hành cho bạn và file PDF",
     "empty": "Chưa có phiếu lương nào được phát hành cho bạn",
     "superseded": "Đã được thay bằng phiếu mới hơn",
+    "reversed": "Đã đảo ngược",
+    "reversedNotice": "Kỳ lương của phiếu này đã được đảo ngược: các khoản trên phiếu không còn hiệu lực chi trả. Liên hệ bộ phận C&B nếu cần.",
     "viewTitle": "Phiếu lương {month}"
   },
   "channel": { "EMAIL_PDF": "Gửi PDF qua e-mail", "ESS_ONLY": "Chỉ xem tại đây, không gửi e-mail" },

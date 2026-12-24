@@ -44,9 +44,13 @@ class RunSupport {
     private final CompiledFormulaCache compiled;
     private final PayrollCatalogService catalogs;
     private final vn.yourhrm.payroll.internal.application.settlement.FinalSettlementService settlements;
+    // Dev2 pay-p2: a simulation publishes no status event (BR-PAY-073)
+    private final vn.yourhrm.payroll.internal.application.runscope.RunScopePolicy scopes;
 
     RunSupport(PayOutbox outbox, JsonMapper json, CompiledFormulaCache compiled, PayrollCatalogService catalogs,
-            vn.yourhrm.payroll.internal.application.settlement.FinalSettlementService settlements) {
+            vn.yourhrm.payroll.internal.application.settlement.FinalSettlementService settlements,
+            vn.yourhrm.payroll.internal.application.runscope.RunScopePolicy scopes) {
+        this.scopes = scopes;
         this.settlements = settlements;
         this.outbox = outbox;
         this.json = json;
@@ -56,6 +60,9 @@ class RunSupport {
 
     /** Publishes {@code pay.PayrollRunStatusChanged}; returns the event id. Inside the Payroll transaction. */
     UUID published(RunRow run, String status, String previous, List<AttVersion> held) {
+        if (scopes.simulation(run.id())) {
+            return null;
+        }
         List<PayrollRunStatusChanged.HeldVersion> versions = new ArrayList<>();
         if (held != null) {
             held.forEach(v -> versions.add(new PayrollRunStatusChanged.HeldVersion(v.attPeriodId(),
