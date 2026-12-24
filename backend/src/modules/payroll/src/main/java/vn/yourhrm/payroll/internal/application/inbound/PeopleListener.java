@@ -54,10 +54,13 @@ class PeopleListener {
 
     private final Inbound inbound;
     private final ProjectionStore store;
+    private final vn.yourhrm.payroll.internal.infra.netscope.NetScopeStore netScopes;
 
-    PeopleListener(Inbound inbound, ProjectionStore store) {
+    PeopleListener(Inbound inbound, ProjectionStore store,
+            vn.yourhrm.payroll.internal.infra.netscope.NetScopeStore netScopes) {
         this.inbound = inbound;
         this.store = store;
+        this.netScopes = netScopes;
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
@@ -187,6 +190,7 @@ class PeopleListener {
                     e.payScaleStepCode(), e.probationPct(), allowances(e.allowances()), e.validFrom(),
                     e.validTo()), id);
             store.setPayBasis(e.employmentId(), e.payBasis());
+            netScopes.setEmployeeScope(e.salaryRecordId(), e.netGuaranteedScope()); // BR-PAY-021 (Dev1 pay-p2)
             return true;
         });
     }

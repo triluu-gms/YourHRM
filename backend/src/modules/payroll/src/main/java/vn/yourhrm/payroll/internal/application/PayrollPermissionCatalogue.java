@@ -134,8 +134,24 @@ class PayrollPermissionCatalogue implements PermissionCatalogue {
                 of(PayrollPermissions.BONUS_RULE_VIEW, VIEW, "Xem quy tắc và danh sách hưởng lương tháng 13 / thưởng Tết",
                         "View the 13th-month / Tết bonus rules and eligibility lists"),
                 of(PayrollPermissions.BONUS_RULE_UPDATE, UPDATE, "Cấu hình quy tắc, tính danh sách hưởng lương tháng 13 / thưởng Tết",
-                        "Configure the 13th-month / Tết bonus rules and compute their eligibility")
+                        "Configure the 13th-month / Tết bonus rules and compute their eligibility"),
                 // end Dev2 pay-p2
-                );
+                // Dev1 pay-p2
+                of(PayrollPermissions.FORMULA_TRIAL, EXECUTE, "Chạy thử công thức với một nhân viên và kỳ lương",
+                        "Try a formula on one employee and pay period"),
+                of(PayrollPermissions.TEMPLATE_APPLY, EXECUTE, "Áp dụng mẫu cấu hình lương Việt Nam",
+                        "Apply the Vietnamese payroll starter template"),
+                of(PayrollPermissions.FX_VIEW, VIEW, "Xem chính sách tỷ giá và tỷ giá đã dùng khi tính lương",
+                        "View the exchange-rate policies and the rates payroll runs used"),
+                of(PayrollPermissions.FX_UPDATE, UPDATE, "Cấu hình chính sách tỷ giá cho lương ngoại tệ",
+                        "Configure the exchange-rate policies of foreign-currency salaries"),
+                of(PayrollPermissions.ESTIMATE_RUN, EXECUTE, "Ước tính chi phí lương (gross/net, chi phí người sử dụng lao động)",
+                        "Estimate pay cost (gross/net, employer cost)"),
+                of(PayrollPermissions.INPUT_API, EXECUTE, "Đẩy dữ liệu biến đổi qua API",
+                        "Push variable inputs through the API"),
+                of(PayrollPermissions.COSTALLOC_VIEW, VIEW, "Xem quy tắc và kết quả phân bổ chi phí lương",
+                        "View the pay cost allocation rules and results"),
+                of(PayrollPermissions.COSTALLOC_UPDATE, UPDATE, "Cấu hình và thực hiện phân bổ chi phí lương",
+                        "Configure and run the pay cost allocation"));
     }
 }

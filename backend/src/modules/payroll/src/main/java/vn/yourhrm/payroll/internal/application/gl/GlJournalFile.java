@@ -27,6 +27,9 @@ final class GlJournalFile {
     static final String CSV = "CSV";
     static final String XLSX = "XLSX";
 
+    /** The Phase 1 columns; a further column is the project (BR-PAY-114), written only when headers name it. */
+    static final int BASE_COLUMNS = 10;
+
     private GlJournalFile() {
     }
 
@@ -45,6 +48,7 @@ final class GlJournalFile {
 
     static byte[] csv(List<String> headers, Function<BigDecimal, String> amount, String journalNo,
             LocalDate postingDate, List<JournalLine> lines) {
+        boolean project = headers.size() > BASE_COLUMNS;
         StringBuilder sb = new StringBuilder("﻿");
         sb.append(String.join(",", headers.stream().map(GlJournalFile::quote).toList())).append("\r\n");
         for (JournalLine l : lines) {
@@ -52,8 +56,11 @@ final class GlJournalFile {
                     String.valueOf(l.lineNo()), quote(l.accountCode()), quote(amount.apply(nz(l.debit()))),
                     quote(amount.apply(nz(l.credit()))),
                     Objects.toString(l.costCentreId(), ""), Objects.toString(l.orgUnitId(), ""),
-                    quote(Objects.toString(l.componentCode(), "")), quote(Objects.toString(l.description(), "")))))
-                    .append("\r\n");
+                    quote(Objects.toString(l.componentCode(), "")), quote(Objects.toString(l.description(), "")))));
+            if (project) {
+                sb.append(',').append(quote(Objects.toString(l.projectCode(), "")));
+            }
+            sb.append("\r\n");
         }
         return sb.toString().getBytes(StandardCharsets.UTF_8);
     }
@@ -79,6 +86,9 @@ final class GlJournalFile {
                 row.createCell(7).setCellValue(Objects.toString(l.orgUnitId(), ""));
                 row.createCell(8).setCellValue(Objects.toString(l.componentCode(), ""));
                 row.createCell(9).setCellValue(Objects.toString(l.description(), ""));
+                if (headers.size() > BASE_COLUMNS) {
+                    row.createCell(10).setCellValue(Objects.toString(l.projectCode(), ""));
+                }
             }
             wb.write(out);
             return out.toByteArray();

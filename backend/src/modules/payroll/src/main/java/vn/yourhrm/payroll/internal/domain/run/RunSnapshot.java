@@ -257,6 +257,11 @@ public final class RunSnapshot {
         if (netRounding != null) { // US-PAY-013, only when configured
             settings.put("netPayRounding", Map.of("mode", netRounding.mode(), "unit", netRounding.unit()));
         }
+        CalcInput.NetScope netScope = in.settings().netScope();
+        if (netScope != null) { // BR-PAY-021, only when configured
+            settings.put("netScope", Map.of("components", new java.util.TreeSet<>(netScope.components()),
+                    "source", netScope.source()));
+        }
         m.put("settings", settings);
         // loans, advances and deduction orders to recover (US-PAY-089..092), in the assembled order
         m.put("deductions", in.deductions().stream().map(d -> {
@@ -511,6 +516,9 @@ public final class RunSnapshot {
         Object nr = map(m.get("settings")).get("netPayRounding");
         RoundingRule netRounding = nr == null ? null
                 : new RoundingRule(str(map(nr).get("mode")), dec(map(nr).get("unit")));
+        Object ns = map(m.get("settings")).get("netScope");
+        CalcInput.NetScope netScope = ns == null ? null : new CalcInput.NetScope(list(map(ns).get("components"))
+                .stream().map(String::valueOf).collect(java.util.stream.Collectors.toSet()), str(map(ns).get("source")));
         List<CalcInput.Deduction> deductions = list(m.get("deductions")).stream().map(o -> {
             Map<String, Object> x = map(o);
             return new CalcInput.Deduction(str(x.get("ref")), str(x.get("source")), str(x.get("orderType")),
@@ -532,7 +540,7 @@ public final class RunSnapshot {
                     bool(x.get("notBelowMinimum")));
         }).toList();
         return new CalcInput(p, emp, salaries, att, inputs, comps, legalSource, lookups,
-                new CalcInput.Settings(ot, order, netRounding), pit, deductions, adjustments, interruptions);
+                new CalcInput.Settings(ot, order, netRounding, netScope), pit, deductions, adjustments, interruptions);
     }
 
     private static ComponentDef component(Map<String, Object> x, FormulaCompiler compiler) {

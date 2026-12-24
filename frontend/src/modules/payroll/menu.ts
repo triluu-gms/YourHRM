@@ -16,6 +16,10 @@ export const payrollMenu: MenuEntry[] = [
       { key: 'pay-formulas', labelKey: 'nav.pay.formulas', path: '/payroll/formulas', permissions: [P.FORMULA_VIEW] },
       { key: 'pay-lookup-tables', labelKey: 'nav.pay.lookupTables', path: '/payroll/lookup-tables', permissions: [P.FORMULA_VIEW] },
       { key: 'pay-legal-values', labelKey: 'nav.pay.legalValues', path: '/payroll/legal-values', permissions: [P.COMPONENT_VIEW] },
+      // Dev1 pay-p2
+      { key: 'pay-net-scope-rules', labelKey: 'nav.pay.netScopeRules', path: '/payroll/net-scope-rules', permissions: [P.COMPONENT_VIEW] },
+      { key: 'pay-fx-policies', labelKey: 'nav.pay.fxPolicies', path: '/payroll/fx-policies', permissions: [P.FX_VIEW] },
+      { key: 'pay-cost-estimate', labelKey: 'nav.pay.costEstimate', path: '/payroll/cost-estimate', permissions: [P.ESTIMATE_RUN] },
     ],
   },
   {
@@ -105,6 +109,8 @@ export const payrollMenu: MenuEntry[] = [
       { key: 'pay-bank-file-templates', labelKey: 'nav.pay.bankFileTemplates', path: '/payroll/bank-file-templates', permissions: [P.BANKFILE_VIEW] },
       { key: 'pay-gl-journals', labelKey: 'nav.pay.glJournals', path: '/payroll/gl-journals', permissions: [P.GL_EXPORT] },
       { key: 'pay-gl-mappings', labelKey: 'nav.pay.glMappings', path: '/payroll/gl-mappings', permissions: [P.GL_VIEW] },
+      // Dev1 pay-p2
+      { key: 'pay-cost-allocation', labelKey: 'nav.pay.costAllocation', path: '/payroll/cost-allocation', permissions: [P.COSTALLOC_VIEW] },
     ],
   },
   {
@@ -124,6 +130,8 @@ export const payrollMenu: MenuEntry[] = [
     workspace: 'payroll',
     children: [
       { key: 'pay-opening-balances', labelKey: 'nav.pay.openingBalances', path: '/payroll/opening-balances', permissions: [P.OPENING_LOAD] },
+      // Dev1 pay-p2
+      { key: 'pay-starter-template', labelKey: 'nav.pay.starterTemplate', path: '/payroll/starter-template', permissions: [P.TEMPLATE_APPLY] },
       { key: 'pay-golden-pack', labelKey: 'nav.pay.goldenPack', path: '/payroll/golden-pack', permissions: [P.GOLDEN_VERIFY] },
       { key: 'pay-retention', labelKey: 'nav.pay.retention', path: '/payroll/retention', permissions: [P.RETENTION_VIEW] },
     ],

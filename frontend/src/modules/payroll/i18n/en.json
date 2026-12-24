@@ -51,7 +51,12 @@
       "goldenPack": "Golden pack verification",
       "retention": "Retention",
       "bonusRules": "13th month / Tết rules",
-      "closeRules": "Close rules"
+      "closeRules": "Close rules",
+      "netScopeRules": "NET pay scope",
+      "fxPolicies": "Exchange-rate policies",
+      "costEstimate": "Pay cost estimate",
+      "costAllocation": "Cost allocation",
+      "starterTemplate": "Vietnamese starter template"
     }
   }
 }

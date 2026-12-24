@@ -96,7 +96,7 @@ export function MappingDrawer({ mapping, onClose }: { mapping?: GlMapping; onClo
                 validFrom: dayjs(mapping.validFrom),
                 lastDay: fromExclusiveEnd(mapping.validTo),
               }
-            : { costCategory: 'ANY', chartOfAccounts: 'TT200', cost_centre: 'DEBIT', org_unit: 'NONE', validFrom: dayjs().startOf('month') }
+            : { costCategory: 'ANY', chartOfAccounts: 'TT99', cost_centre: 'DEBIT', org_unit: 'NONE', validFrom: dayjs().startOf('month') }
         }
       >
         <Form.Item name="legalEntityId" label={t('field.legalEntity')} extra={t('mapping.allEntitiesHint')}>

@@ -118,6 +118,13 @@ public class RunCalculator {
     private int chunkSize = RunChunks.DEFAULT_SIZE;
     // Dev2 pay-p2: run scope / simulation (BR-PAY-073)
     private final RunScopePolicy scopes;
+    // BR-PAY-013 (Dev1 pay-p2): rates of foreign-currency salaries kept per run; setter-injected (one touch point)
+    private vn.yourhrm.payroll.internal.application.fx.FxService fx;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void fx(vn.yourhrm.payroll.internal.application.fx.FxService fx) {
+        this.fx = fx;
+    }
 
     RunCalculator(RunStore store, PayGroupStore groups, ProjectionStore projections, CalcInputAssembler assembler,
             RunConfigSnapshotService configs, PitLedgerService pitLedger, PitFinalisationStore finalisations,
@@ -356,6 +363,25 @@ public class RunCalculator {
                 header.put("probationPayAfterEnd", a.probationPayAfterEnd() == null ? null
                         : a.probationPayAfterEnd().toString());
                 header.put("notes", a.notes());
+                if (!a.fx().isEmpty()) { // BR-PAY-013 (Dev1 pay-p2): the rates of foreign-currency salaries
+                    header.put("fx", a.fx().stream().map(f -> {
+                        Map<String, Object> x = new LinkedHashMap<>();
+                        x.put("salaryRecordId", f.salaryRecordId());
+                        x.put("currency", f.fromCurrency());
+                        x.put("rateType", f.rateType());
+                        x.put("rateDate", f.rateDate().toString());
+                        x.put("rate", f.rate());
+                        x.put("source", f.source());
+                        if (f.defaultPolicy()) {
+                            x.put("defaultPolicy", true);
+                        }
+                        return (Object) x;
+                    }).toList());
+                    if (a.fx().stream().anyMatch(f -> f.defaultPolicy())) { // PAY-P2-02: WARN FX_DEFAULT_POLICY
+                        header.put("fxDefaultPolicy", true);
+                    }
+                }
+                fx.record(run.id(), m.employmentId(), plan.calcSeq(), a.fx());
                 sources.put("salary_records", a.salaryRecordIds());
                 sources.put("attendance", a.attResultId() == null ? List.of()
                         : List.of(Map.of("result_id", a.attResultId(), "version", a.attResultVersion())));
@@ -445,7 +471,8 @@ public class RunCalculator {
                         Boolean.TRUE.equals(header.get("leftBeforePeriod")),
                         Boolean.TRUE.equals(header.get("insuranceKnown")), previousNets.get(m.employmentId()),
                         regular, header.get("probationPayAfterEnd") == null ? null
-                                : LocalDate.parse(header.get("probationPayAfterEnd").toString()));
+                                : LocalDate.parse(header.get("probationPayAfterEnd").toString()),
+                        Boolean.TRUE.equals(header.get("fxDefaultPolicy")));
                 findings = RunChecks.employee(r, facts, plan.thresholds(), plan.levels());
                 status = RunChecks.status(false, findings);
             }

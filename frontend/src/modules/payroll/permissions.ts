@@ -69,4 +69,19 @@ export const PayrollPermissions = {
   BONUS_RULE_VIEW: 'pay.bonus_rule.view',
   BONUS_RULE_UPDATE: 'pay.bonus_rule.update',
   // end Dev2 pay-p2
+  // Dev1 pay-p2 (BR-PAY-006/011/013/029/114/124)
+  /** Try a formula on one employee and pay period (BR-PAY-006). */
+  FORMULA_TRIAL: 'pay.formula.trial',
+  /** Apply the Vietnamese starter template (BR-PAY-011). */
+  TEMPLATE_APPLY: 'pay.template.apply',
+  /** Exchange-rate policies of foreign-currency salaries and the rates runs used (BR-PAY-013). */
+  FX_VIEW: 'pay.fx.view',
+  FX_UPDATE: 'pay.fx.update',
+  /** Pay cost estimate gross ↔ net and employer cost (BR-PAY-124). */
+  ESTIMATE_RUN: 'pay.estimate.run',
+  /** Push variable inputs through the API (BR-PAY-029, API clients). */
+  INPUT_API: 'pay.input.api',
+  /** Cost allocation rules, project hours and run allocation (BR-PAY-114). */
+  COSTALLOC_VIEW: 'pay.costalloc.view',
+  COSTALLOC_UPDATE: 'pay.costalloc.update',
 } as const;

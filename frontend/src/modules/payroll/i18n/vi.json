@@ -51,7 +51,12 @@
       "goldenPack": "Xác minh golden pack",
       "retention": "Lưu trữ",
       "bonusRules": "Quy tắc tháng 13 / Tết",
-      "closeRules": "Quy tắc đóng kỳ"
+      "closeRules": "Quy tắc đóng kỳ",
+      "netScopeRules": "Phạm vi lương NET",
+      "fxPolicies": "Chính sách tỷ giá",
+      "costEstimate": "Ước tính chi phí lương",
+      "costAllocation": "Phân bổ chi phí",
+      "starterTemplate": "Mẫu cấu hình Việt Nam"
     }
   }
 }
