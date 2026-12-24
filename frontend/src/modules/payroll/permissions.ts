@@ -26,6 +26,7 @@ export const PayrollPermissions = {
   PIT_UPDATE: 'pay.pit.update',
   PIT_SELF: 'pay.pit.self',
   PIT_SUBMIT_SELF: 'pay.pit_submit.self',
+  /** Prepare the PIT returns; issue, cancel and replace certificates (signing them is `PIT_SIGN`, PAY-P2-23). */
   PIT_DECLARATION: 'pay.pit.declaration',
   INPUT_VIEW: 'pay.input.view',
   INPUT_UPDATE: 'pay.input.update',
@@ -73,6 +74,9 @@ export const PayrollPermissions = {
   PIT_PRIOR_INCOME: 'pay.pit_prior.update',
   /** How retro pay is taxed per legal entity (BR-PAY-064). */
   PIT_RETRO: 'pay.pit_retro.configure',
-  /** Sign and transmit PIT withholding certificates (BR-PAY-059 P2). */
+  /**
+   * Sign and transmit PIT withholding certificates (BR-PAY-059 P2), with `PIT_VIEW`. Separate from issuing them
+   * (`PIT_DECLARATION`, PAY-P2-23); the issuer signing its own certificate is a SoD warning (or blocked by a tenant rule).
+   */
   PIT_SIGN: 'pay.pit_sign.execute',
 } as const;

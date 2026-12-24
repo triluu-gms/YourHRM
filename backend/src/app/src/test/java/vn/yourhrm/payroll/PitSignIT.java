@@ -174,8 +174,7 @@ class PitSignIT extends IntegrationTest {
     void aReplacementIsPrecededByTheCancelNoticeOfTheReplacedCertificate() throws Exception {
         PitCertificateIT.World w = PitCertificateIT.world(mvc, events, "pay-pit-sign-repl");
         TestUser cb = w.cb();
-        UUID role = FIX.role(w.tenant(), "PAY_SIGN_R", false, PayrollPermissions.PIT_SIGN, PayrollPermissions.PIT_VIEW,
-                PayrollPermissions.PIT_DECLARATION);
+        UUID role = FIX.role(w.tenant(), "PAY_SIGN_R", false, PayrollPermissions.PIT_SIGN, PayrollPermissions.PIT_VIEW);
         TestUser signer = FIX.user(w.tenant(), "signr-" + w.tenant().toString().substring(24) + "@test.local");
         FIX.assign(signer, role, "TENANT", List.of(), true, TestFixtures.EPOCH, null);
         String s = body(postJson(cb, PIT + "/certificate-series", """
@@ -215,5 +214,68 @@ class PitSignIT extends IntegrationTest {
         mvc.perform(post(SIGN + "/certificates/" + old2 + "/transmit").with(as(signer)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("certificate-already-transmitted"));
+    }
+
+    /**
+     * PAY-P2-23: signing needs pay.pit_sign.execute with pay.pit.view, not pay.pit.declaration; the issuer signing its
+     * own certificate is a SoD WARN (recorded), a Core SAME_ACTOR rule at BLOCK refuses it.
+     */
+    @Test
+    void issuingAndSigningAreSeparateDutiesWarnedThenBlocked() throws Exception {
+        PitCertificateIT.World w = PitCertificateIT.world(mvc, events, "pay-pit-sign-sod");
+        TestUser cb = w.cb();
+        UUID signRole = FIX.role(w.tenant(), "PAY_SIGN_ONLY", false, PayrollPermissions.PIT_SIGN,
+                PayrollPermissions.PIT_VIEW);
+        TestUser signer = FIX.user(w.tenant(), "signo-" + w.tenant().toString().substring(24) + "@test.local");
+        FIX.assign(signer, signRole, "TENANT", List.of(), true, TestFixtures.EPOCH, null);
+        UUID bareRole = FIX.role(w.tenant(), "PAY_SIGN_BARE", false, PayrollPermissions.PIT_SIGN);
+        TestUser bare = FIX.user(w.tenant(), "signb-" + w.tenant().toString().substring(24) + "@test.local");
+        FIX.assign(bare, bareRole, "TENANT", List.of(), true, TestFixtures.EPOCH, null);
+        String s = body(postJson(cb, PIT + "/certificate-series", """
+                {"legalEntityId":"%s","templateCode":"CTT56","symbol":"SD/2027/E"}""".formatted(w.le()))
+                .andExpect(status().isCreated()));
+        UUID series = UUID.fromString(JsonPath.read(s, "$.id"));
+        UUID cert = issue(cb, series, "EMPLOYEE", "employmentId", w.ea());
+
+        // the signer cannot issue but lists, signs and sends; without pay.pit.view nothing
+        postJson(signer, PIT + "/certificates", """
+                {"seriesId":"%s","recipientKind":"EMPLOYEE","employmentId":"%s","taxYear":2027}"""
+                .formatted(series, w.ea())).andExpect(status().isForbidden());
+        mvc.perform(get(SIGN + "/certificates").param("legalEntityId", w.le().toString()).param("taxYear", "2027")
+                .with(as(signer))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(cert.toString()));
+        mvc.perform(post(SIGN + "/certificates/" + cert).with(as(bare))).andExpect(status().isNotFound());
+        mvc.perform(post(SIGN + "/certificates/" + cert).with(as(signer))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.signatureStatus").value("SIGNED"))
+                .andExpect(jsonPath("$.signatures[0].sodWarning").doesNotExist());
+        mvc.perform(post(SIGN + "/certificates/" + cert + "/transmit").with(as(signer))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.transmissions[0].kind").value("ISSUE"));
+
+        // the issuer signing its own certificate: WARN by default, recorded
+        UUID bothRole = FIX.role(w.tenant(), "PAY_ISSUE_SIGN", false, PayrollPermissions.PIT_DECLARATION,
+                PayrollPermissions.PIT_UPDATE, PayrollPermissions.PIT_VIEW, PayrollPermissions.PIT_SIGN);
+        TestUser both = FIX.user(w.tenant(), "signi-" + w.tenant().toString().substring(24) + "@test.local");
+        FIX.assign(both, bothRole, "TENANT", List.of(), true, TestFixtures.EPOCH, null);
+        UUID own = issue(both, series, "EMPLOYEE", "employmentId", w.ea());
+        mvc.perform(post(SIGN + "/certificates/" + own).with(as(both))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.signatureStatus").value("SIGNED"))
+                .andExpect(jsonPath("$.signatures[0].sodWarning").value("PAY_PIT_ISSUE_SIGN"));
+        assertThat(ADMIN.queryForObject("select sod_warning from pay.pit_certificate_sign where certificate_id = ?",
+                String.class, own)).isEqualTo("PAY_PIT_ISSUE_SIGN");
+
+        // the tenant raises it to BLOCK with a Core SoD rule
+        ADMIN.update("""
+                insert into core.sod_rule (tenant_id, code, name, rule_type, permission_code_a, permission_code_b,
+                                           process_type_code, enforcement)
+                values (?, 'PIT_ISSUE_SIGN', 'Người phát hành không ký chứng từ', 'SAME_ACTOR', ?, ?, null,
+                        'BLOCK')""", w.tenant(), PayrollPermissions.PIT_DECLARATION, PayrollPermissions.PIT_SIGN);
+        UUID blocked = issue(both, series, "EMPLOYEE", "employmentId", w.ea());
+        mvc.perform(post(SIGN + "/certificates/" + blocked).with(as(both)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("sod-conflict"));
+        assertThat(ADMIN.queryForObject("select count(*) from pay.pit_certificate_sign where certificate_id = ?",
+                Integer.class, blocked)).isZero();
+        mvc.perform(post(SIGN + "/certificates/" + blocked).with(as(signer))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.signatureStatus").value("SIGNED"));
     }
 }

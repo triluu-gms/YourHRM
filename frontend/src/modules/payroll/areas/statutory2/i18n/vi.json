@@ -138,6 +138,8 @@
     "empty": "Không có chứng từ trong năm",
     "result": { "SIGNED": "Đã ký", "PENDING": "Đang chờ ký", "FAILED": "Ký không thành công" },
     "replacedCancelSent": "Đã gửi thông báo hủy chứng từ bị thay thế trước chứng từ thay thế.",
-    "replacementHeld": "Cơ quan thuế từ chối thông báo hủy chứng từ bị thay thế nên chưa gửi chứng từ thay thế. Xử lý từ chối rồi gửi lại."
+    "replacementHeld": "Cơ quan thuế từ chối thông báo hủy chứng từ bị thay thế nên chưa gửi chứng từ thay thế. Xử lý từ chối rồi gửi lại.",
+    "sodTitle": "Phân tách nhiệm vụ",
+    "sodWarning": "Phân tách nhiệm vụ: bạn vừa ký chứng từ do chính bạn phát hành (quy tắc {rule}). Đã ghi nhận cảnh báo."
   }
 }

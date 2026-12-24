@@ -14,6 +14,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import vn.yourhrm.core.api.Documents;
 import vn.yourhrm.core.api.LegalEntityProfiles;
+import vn.yourhrm.core.api.SegregationOfDuties;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.application.pit.PitCertificateService;
 import vn.yourhrm.payroll.internal.application.pit.PitDocuments;
@@ -40,18 +41,29 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
  * configurable). SENT answers are refreshed on demand.
  *
  * <p>Nothing happens unless someone signs, and without the adapters every write answers 503 (feature off by
- * default). Needs {@code pay.pit_sign.execute} on the legal entity to sign / transmit (plus
- * {@code pay.pit.declaration}, which reads the certificate XML) and {@code pay.pit.view} to read.
+ * default). Issuing stays with {@code pay.pit.declaration} (Phase 1); signing and sending need only
+ * {@code pay.pit_sign.execute} plus {@code pay.pit.view} on the legal entity, reading {@code pay.pit.view} (decision
+ * PAY-P2-23). The issuer signing its own certificate is a segregation-of-duties WARN by default, a BLOCK when the
+ * tenant's Core SoD rule says so ({@link #SOD_RULE}).
  */
 @Service
 public class PitSignService {
 
     public static final String ISSUE = "ISSUE";
     public static final String CANCEL = "CANCEL";
+    /**
+     * PAY-P2-23: the built-in SoD rule "the issuer of a certificate signs it", WARN unless the tenant has a Core
+     * SAME_ACTOR rule {@code pay.pit.declaration} → {@code pay.pit_sign.execute} (its enforcement then applies, BLOCK
+     * refuses the signing). PAY-INTEGRATE Core: seed it as a system rule so the tenant edits the level there.
+     */
+    public static final String SOD_RULE = "PAY_PIT_ISSUE_SIGN";
+    /** Process type passed to Core's SAME_ACTOR check. */
+    public static final String SOD_PROCESS = "pay.PIT_CERTIFICATE";
 
+    /** {@code sodWarning}: the SoD rule(s) the signing broke at WARN level (issuer = signer, PAY-P2-23). */
     public record SignView(UUID id, UUID certificateId, String status, String provider, String providerRef,
             String xmlSha256, String signedSha256, UUID signedDocumentId, String signerSubject, Instant signedAt,
-            String message, Instant createdAt) {
+            String message, Instant createdAt, String sodWarning) {
     }
 
     public record TransmissionView(UUID id, UUID certificateId, UUID signId, String kind, String status,
@@ -82,16 +94,18 @@ public class PitSignService {
     private final ObjectProvider<LegalEntityProfiles> profiles;
     private final AuthorizationService authz;
     private final PayAccess access;
+    private final ObjectProvider<SegregationOfDuties> sod;
     /** PAY-P2-22 {@code [verify-legal]}: send the CANCEL notice of a replaced certificate before its replacement. */
     private final boolean cancelReplaced;
 
     PitSignService(PitSignStore store, PitCertificateStore certificates, PitCertificateService certificateService,
             ObjectProvider<PitCertificateSigner> signer, ObjectProvider<TaxAuthorityGateway> gateway,
             ObjectProvider<Documents> documents, ObjectProvider<LegalEntityProfiles> profiles,
-            AuthorizationService authz, PayAccess access,
+            AuthorizationService authz, PayAccess access, ObjectProvider<SegregationOfDuties> sod,
             @org.springframework.beans.factory.annotation.Value("${yhrm.payroll.pit-sign.cancel-replaced:true}")
             boolean cancelReplaced) {
         this.cancelReplaced = cancelReplaced;
+        this.sod = sod;
         this.store = store;
         this.certificates = certificates;
         this.certificateService = certificateService;
@@ -136,6 +150,16 @@ public class PitSignService {
         return new Overview(legalEntityId, signer.getIfAvailable() != null, gateway.getIfAvailable() != null, rows);
     }
 
+    /** The certificates of a legal entity's tax year to sign and send (PAY-P2-23: {@code pay.pit.view} suffices). */
+    @PayTransactional(readOnly = true)
+    public List<PitCertificateService.CertificateView> certificates(UUID legalEntityId, Integer taxYear) {
+        if (legalEntityId == null || !authz.can(PayrollPermissions.PIT_VIEW,
+                new AuthorizationTarget.LegalEntity(legalEntityId))) {
+            throw ApiException.notFound("legal entity", legalEntityId);
+        }
+        return certificateService.listForSigning(legalEntityId, taxYear);
+    }
+
     // ------------------------------------------------------------------------------------------------ signing
 
     /** Signs an ISSUED certificate (one PENDING or SIGNED request at a time). */
@@ -154,9 +178,10 @@ public class PitSignService {
             throw ApiException.conflict("SIGNED".equals(current.get().status()) ? "certificate-already-signed"
                     : "certificate-sign-pending", "The certificate is signed or being signed");
         }
-        PitCertificateService.Xml xml = certificateService.xml(certificateId);
+        String sodWarning = segregation(c);
+        PitCertificateService.Xml xml = certificateService.xmlOf(c);
         String sha = sha256(xml.xml());
-        UUID signId = store.insertSign(certificateId, c.legalEntityId(), s.name(), sha);
+        UUID signId = store.insertSign(certificateId, c.legalEntityId(), s.name(), sha, sodWarning);
         PitCertificateSigner.SignOutcome o;
         try {
             o = s.sign(new PitCertificateSigner.SignRequest(TenantContext.current().tenantId(), certificateId,
@@ -167,6 +192,35 @@ public class PitSignService {
         }
         apply(c, signId, xml.fileName(), o);
         return view(certificates.find(certificateId, false).orElseThrow());
+    }
+
+    /**
+     * PAY-P2-23: the SoD between issuing ({@code pay.pit.declaration}) and signing ({@code pay.pit_sign.execute}) one
+     * certificate. Another signer: nothing. The issuer signing: the tenant's Core SAME_ACTOR rules decide (BLOCK
+     * refuses with 422 {@code sod-conflict}, WARN is recorded), without such a rule {@link #SOD_RULE} at WARN.
+     *
+     * @return the rule code(s) broken at WARN level, or null
+     */
+    private String segregation(Certificate c) {
+        UUID me = TenantContext.current().userAccountId();
+        UUID issuer = store.issuedBy(c.id()).orElse(null);
+        if (me == null || !me.equals(issuer)) {
+            return null;
+        }
+        SegregationOfDuties s = sod.getIfAvailable();
+        SegregationOfDuties.SameActorCheck check = s == null ? null
+                : s.checkSameActor(SOD_PROCESS, PayrollPermissions.PIT_DECLARATION, issuer, PayrollPermissions.PIT_SIGN,
+                        me);
+        if (check != null && check.blocked()) {
+            List<String> codes = check.violations().stream().filter(r -> "BLOCK".equals(r.enforcement()))
+                    .map(SegregationOfDuties.Rule::code).toList();
+            throw ApiException.unprocessable("sod-conflict", "The user who issued the certificate may not sign it "
+                    + "(segregation-of-duties rule(s) " + codes + ")", Map.of("rules", codes));
+        }
+        if (check != null && !check.violations().isEmpty()) {
+            return String.join(",", check.violations().stream().map(SegregationOfDuties.Rule::code).toList());
+        }
+        return SOD_RULE;
     }
 
     /** Asks the provider again for a PENDING request. */
@@ -357,9 +411,11 @@ public class PitSignService {
 
     // ------------------------------------------------------------------------------------------------ helpers
 
+    /** PAY-P2-23: signing and sending need {@code pay.pit_sign.execute} and the view of the certificate. */
     private Certificate visible(UUID id, String permission, boolean lock) {
         Certificate c = certificates.find(id, lock).orElseThrow(() -> ApiException.notFound("PIT certificate", id));
-        if (!authz.can(permission, new AuthorizationTarget.LegalEntity(c.legalEntityId()))
+        AuthorizationTarget le = new AuthorizationTarget.LegalEntity(c.legalEntityId());
+        if (!authz.can(permission, le) || !authz.can(PayrollPermissions.PIT_VIEW, le)
                 || !access.employmentVisible(c.employmentId(), window(c))) {
             throw ApiException.notFound("PIT certificate", id);
         }
@@ -377,7 +433,7 @@ public class PitSignService {
     private CertificateSignView view(Certificate c, List<String> notes) {
         List<SignView> signs = store.signsOf(c.id()).stream().map(s -> new SignView(s.id(), s.certificateId(),
                 s.status(), s.provider(), s.providerRef(), s.xmlSha256(), s.signedSha256(), s.signedDocumentId(),
-                s.signerSubject(), s.signedAt(), s.message(), s.createdAt())).toList();
+                s.signerSubject(), s.signedAt(), s.message(), s.createdAt(), s.sodWarning())).toList();
         List<TransmissionView> sent = store.transmissionsOf(c.id()).stream().map(t -> new TransmissionView(t.id(),
                 t.certificateId(), t.signId(), t.kind(), t.status(), t.gateway(), t.reference(), t.message(),
                 t.sentAt(), t.answeredAt())).toList();

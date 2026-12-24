@@ -1,5 +1,6 @@
 package vn.yourhrm.payroll.internal.web.pitsign;
 
+import java.util.List;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -8,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.payroll.api.PayrollPermissions;
+import vn.yourhrm.payroll.internal.application.pit.PitCertificateService;
 import vn.yourhrm.payroll.internal.application.pitsign.PitSignService;
 import vn.yourhrm.payroll.internal.application.pitsign.PitSignService.CertificateSignView;
 import vn.yourhrm.payroll.internal.application.pitsign.PitSignService.Overview;
@@ -30,6 +32,13 @@ class PitSignController {
     @RequiresPermission(PayrollPermissions.PIT_VIEW)
     public Overview overview(@RequestParam UUID legalEntityId) {
         return service.overview(legalEntityId);
+    }
+
+    @GetMapping("/certificates")
+    @RequiresPermission(PayrollPermissions.PIT_VIEW)
+    public List<PitCertificateService.CertificateView> certificates(@RequestParam UUID legalEntityId,
+            @RequestParam(required = false) Integer taxYear) {
+        return service.certificates(legalEntityId, taxYear);
     }
 
     @GetMapping("/certificates/{id}")

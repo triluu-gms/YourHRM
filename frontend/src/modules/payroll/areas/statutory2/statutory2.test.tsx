@@ -259,7 +259,7 @@ describe('PitSignPage (BR-PAY-059 P2)', () => {
     let signedNow = false;
     server.use(
       ...lookups,
-      http.get(`${API}/payroll/pit/certificates`, () => HttpResponse.json([{ ...cert, signatureStatus: signedNow ? 'SIGNED' : 'UNSIGNED' }])),
+      http.get(`${API}/payroll/pit/sign/certificates`, () => HttpResponse.json([{ ...cert, signatureStatus: signedNow ? 'SIGNED' : 'UNSIGNED' }])),
       http.get(`${API}/payroll/pit/sign`, () =>
         HttpResponse.json({ legalEntityId: LE, signerAvailable: true, gatewayAvailable: true, rows: signedNow ? [{ certificateId: C1, signStatus: 'SIGNED' }] : [] }),
       ),
@@ -284,7 +284,7 @@ describe('PitSignPage (BR-PAY-059 P2)', () => {
     const replacement: Certificate = { ...cert, id: R1, certNo: 2, number: '0000002', signatureStatus: 'SIGNED', replacesId: C1 };
     server.use(
       ...lookups,
-      http.get(`${API}/payroll/pit/certificates`, () => HttpResponse.json([replaced, replacement])),
+      http.get(`${API}/payroll/pit/sign/certificates`, () => HttpResponse.json([replaced, replacement])),
       http.get(`${API}/payroll/pit/sign`, () =>
         HttpResponse.json({
           legalEntityId: LE,
@@ -310,11 +310,29 @@ describe('PitSignPage (BR-PAY-059 P2)', () => {
     expect(await screen.findByText('The cancel notice of the replaced certificate was sent before the replacement.')).toBeInTheDocument();
   });
 
+  it('lists the certificates with the view permission only and warns when the issuer signs (PAY-P2-23)', async () => {
+    server.use(
+      ...lookups,
+      http.get(`${API}/core/me`, () => HttpResponse.json(meWith(P.PIT_SIGN, P.PIT_VIEW))),
+      http.get(`${API}/payroll/pit/sign/certificates`, () => HttpResponse.json([cert])),
+      http.get(`${API}/payroll/pit/sign`, () => HttpResponse.json({ legalEntityId: LE, signerAvailable: true, gatewayAvailable: true, rows: [] })),
+      http.post(`${API}/payroll/pit/sign/certificates/${C1}`, () =>
+        HttpResponse.json({ ...signed, signatures: [{ ...signed.signatures[0], sodWarning: 'PAY_PIT_ISSUE_SIGN' }] }),
+      ),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<PitSignPage />);
+    expect(await screen.findByText('AB/2026/E 0000001')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Sign' }));
+    expect(await screen.findByText(/you signed a certificate you issued yourself \(rule PAY_PIT_ISSUE_SIGN\)/)).toBeInTheDocument();
+  });
+
   it('warns when no signing service is configured and hides actions without the permission', async () => {
     server.use(
       ...lookups,
       http.get(`${API}/core/me`, () => HttpResponse.json(meWith(P.PIT_DECLARATION, P.PIT_VIEW))),
-      http.get(`${API}/payroll/pit/certificates`, () => HttpResponse.json([cert])),
+      http.get(`${API}/payroll/pit/sign/certificates`, () => HttpResponse.json([cert])),
       http.get(`${API}/payroll/pit/sign`, () => HttpResponse.json({ legalEntityId: LE, signerAvailable: false, gatewayAvailable: false, rows: [] })),
     );
     await changeLanguage('vi');

@@ -1,4 +1,5 @@
 import { http, type ISODate, type UUID } from '@/shared/api';
+import type { Certificate } from '../pit/api';
 
 // ------------------------------------------------------------------------------------------------ SI retro (BR-PAY-048)
 
@@ -246,6 +247,8 @@ export interface PitSignature {
   signedAt?: string | null;
   message?: string | null;
   createdAt: string;
+  /** SoD rule(s) broken at WARN level: the issuer signed its own certificate (PAY-P2-23). */
+  sodWarning?: string | null;
 }
 
 export interface PitTransmission {
@@ -338,6 +341,9 @@ export const statutory2Api = {
     http.get<PitRetroReport>('/payroll/pit/retro/recalculations', { params: { legalEntityId, fromMonth, toMonth } }),
   // BR-PAY-059 P2
   signOverview: (legalEntityId: UUID) => http.get<SignOverview>('/payroll/pit/sign', { params: { legalEntityId } }),
+  /** The certificates to sign and send (`pay.pit.view`; issuing needs `pay.pit.declaration`, PAY-P2-23). */
+  signCertificates: (legalEntityId: UUID, taxYear: number) =>
+    http.get<Certificate[]>('/payroll/pit/sign/certificates', { params: { legalEntityId, taxYear } }),
   signState: (certificateId: UUID) => http.get<CertificateSignState>(`/payroll/pit/sign/certificates/${certificateId}`),
   sign: (certificateId: UUID) => http.post<CertificateSignState>(`/payroll/pit/sign/certificates/${certificateId}`),
   transmit: (certificateId: UUID) => http.post<CertificateSignState>(`/payroll/pit/sign/certificates/${certificateId}/transmit`),

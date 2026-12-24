@@ -8,9 +8,8 @@ import { formatDateTime } from '@/shared/format';
 import { StatutoryBar, useStatutoryChoice } from '../../common';
 import { PayrollPermissions as P } from '../../permissions';
 import type { Certificate } from '../pit/api';
-import { useCertificates } from '../pit/queries';
 import { statutory2Api as api, type PitSignature, type PitTransmission, type SignOverviewRow } from './api';
-import { useS2Mutation, useSignOverview, useSignState } from './queries';
+import { useS2Mutation, useSignCertificates, useSignOverview, useSignState } from './queries';
 import { S2Tag } from './components';
 import { S2_NS } from './i18n';
 
@@ -35,12 +34,14 @@ export function PitSignPage() {
   const { t } = useTranslation(S2_NS);
   const fb = useFeedback();
   const choice = useStatutoryChoice();
-  const certificates = useCertificates(choice.legalEntityId, choice.year);
+  // PAY-P2-23: listed with pay.pit.view (the signer does not need pay.pit.declaration, which issues them)
+  const certificates = useSignCertificates(choice.legalEntityId, choice.year);
   const overview = useSignOverview(choice.legalEntityId);
   const sign = useS2Mutation(api.sign);
   const transmit = useS2Mutation(api.transmit);
   const [open, setOpen] = useState<UUID | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
+  const [sodRule, setSodRule] = useState<string | null>(null);
   const byId = new Map((overview.data?.rows ?? []).map((r) => [r.certificateId, r]));
   const rows: Row[] = (certificates.data ?? []).map((c) => ({ ...c, sign: byId.get(c.id) }));
   const error = sign.error ?? transmit.error;
@@ -57,6 +58,17 @@ export function PitSignPage() {
         <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={t('sign.gatewayUnavailable')} />
       ) : null}
       {error ? <ProblemAlert error={error} style={{ marginBottom: 12 }} /> : null}
+      {sodRule ? (
+        <Alert
+          type="warning"
+          showIcon
+          closable
+          onClose={() => setSodRule(null)}
+          style={{ marginBottom: 12 }}
+          message={t('sign.sodTitle')}
+          description={t('sign.sodWarning', { rule: sodRule })}
+        />
+      ) : null}
       {notes.length > 0 ? (
         <Alert
           type={notes.some((n) => n.startsWith('replacement-not-sent')) ? 'warning' : 'info'}
@@ -92,7 +104,12 @@ export function PitSignPage() {
                 <PermissionGate anyOf={P.PIT_SIGN}>
                   {c.status === 'ISSUED' && c.signatureStatus !== 'SIGNED' && c.sign?.signStatus !== 'PENDING' ? (
                     <Button size="small" type="primary" loading={sign.isPending && sign.variables === c.id}
-                      onClick={() => sign.mutateAsync(c.id).then((r) => fb.done(t(`sign.result.${r.signatures[0]?.status ?? 'FAILED'}`)))}>
+                      onClick={() =>
+                        sign.mutateAsync(c.id).then((r) => {
+                          setSodRule(r.signatures[0]?.sodWarning ?? null);
+                          fb.done(t(`sign.result.${r.signatures[0]?.status ?? 'FAILED'}`));
+                        })
+                      }>
                       {t('sign.sign')}
                     </Button>
                   ) : null}

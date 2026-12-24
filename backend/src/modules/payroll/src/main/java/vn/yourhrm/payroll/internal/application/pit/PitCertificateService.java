@@ -254,6 +254,15 @@ public class PitCertificateService {
                 Certificate::employmentId, PitCertificateService::window).stream().map(this::view).toList();
     }
 
+    /**
+     * The certificates of a legal entity's tax year for the signing screen (PAY-P2-23): the caller checked
+     * {@code pay.pit.view} on the legal entity; the employment scope applies.
+     */
+    public List<CertificateView> listForSigning(UUID legalEntityId, Integer taxYear) {
+        return access.visible(store.list(legalEntityId, taxYear, null, null), Certificate::employmentId,
+                PitCertificateService::window).stream().map(this::view).toList();
+    }
+
     /** ISSUED → CANCELLED with a reason; the number stays used (no gap). */
     @PayTransactional
     public CertificateView cancel(UUID id, CancelRequest r) {
@@ -275,7 +284,8 @@ public class PitCertificateService {
         return xmlOf(visible(id, false));
     }
 
-    Xml xmlOf(Certificate c) {
+    /** The data XML of a certificate the caller may read (PAY-P2-23: the signer needs no pay.pit.declaration). */
+    public Xml xmlOf(Certificate c) {
         Recipient who = recipient(c.recipientKind(), c.employmentId(), c.casualPayeeId(), c.legalEntityId());
         Certificate replaced = c.replacesId() == null ? null : store.find(c.replacesId(), false).orElse(null);
         return new Xml("CTTNCN_" + c.symbol().replaceAll("[^A-Za-z0-9-]", "-") + "_"

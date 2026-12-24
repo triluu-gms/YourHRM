@@ -15,6 +15,7 @@ export const s2Keys = {
   pitRetroSettings: (le: UUID, month: ISODate) => ['pay', 'statutory2', 'pit-retro-settings', le, month] as const,
   pitRetroReport: (le: UUID, from: ISODate, to: ISODate) => ['pay', 'statutory2', 'pit-retro-report', le, from, to] as const,
   signOverview: (le: UUID) => ['pay', 'statutory2', 'sign-overview', le] as const,
+  signCertificates: (le: UUID, year: number) => ['pay', 'statutory2', 'sign-certificates', le, year] as const,
   signState: (id: UUID) => ['pay', 'statutory2', 'sign-state', id] as const,
 };
 
@@ -52,5 +53,7 @@ export const usePitRetroReport = (le: UUID | undefined, from: ISODate, to: ISODa
 
 export const useSignOverview = (le: UUID | undefined) =>
   useQuery({ queryKey: s2Keys.signOverview(le ?? ''), queryFn: () => api.signOverview(le as UUID), enabled: !!le });
+export const useSignCertificates = (le: UUID | undefined, year: number) =>
+  useQuery({ queryKey: s2Keys.signCertificates(le ?? '', year), queryFn: () => api.signCertificates(le as UUID, year), enabled: !!le });
 export const useSignState = (id: UUID | null) =>
   useQuery({ queryKey: s2Keys.signState(id ?? ''), queryFn: () => api.signState(id as UUID), enabled: !!id });

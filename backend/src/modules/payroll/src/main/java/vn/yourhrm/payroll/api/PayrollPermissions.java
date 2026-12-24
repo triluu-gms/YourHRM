@@ -94,7 +94,8 @@ public final class PayrollPermissions {
 
     /**
      * Prepare and export the PIT filings of a legal entity: 05/KK-TNCN, the 05/QTT-TNCN finalisation and the
-     * withholding certificates (BR-PAY-056..059).
+     * withholding certificates (BR-PAY-056..059): issuing, cancelling and replacing a certificate. Signing it is
+     * {@link #PIT_SIGN} (decision PAY-P2-23).
      */
     public static final String PIT_DECLARATION = "pay.pit.declaration";
 
@@ -251,6 +252,10 @@ public final class PayrollPermissions {
     /** Choose how retro pay is taxed per legal entity and see the origin-month recalculations (BR-PAY-064). */
     public static final String PIT_RETRO = "pay.pit_retro.configure";
 
-    /** Sign PIT withholding certificates digitally and transmit them to the tax authority (BR-PAY-059 P2). */
+    /**
+     * Sign PIT withholding certificates digitally and transmit them to the tax authority (BR-PAY-059 P2), together
+     * with {@link #PIT_VIEW}; separate from issuing ({@link #PIT_DECLARATION}, decision PAY-P2-23). The issuer signing
+     * its own certificate is a segregation-of-duties WARN by default (Core SoD rule can make it BLOCK).
+     */
     public static final String PIT_SIGN = "pay.pit_sign.execute";
 }
