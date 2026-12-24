@@ -48,6 +48,11 @@ public class CaptureCatalogues implements SettingCatalogue, PersonalDataCatalogu
     /** NFR-ATT-008: days the selfie, GPS position and IP of a check-in are kept (default 90). */
     public static final String RETENTION_DAYS = "att.checkin_sensitive_retention_days";
 
+    // Dev2 ta-p2-r2 (D-ta-int-04)
+    /** An approved WFH day needs a web / mobile check-in, else the day is an exception (default off). */
+    public static final String WFH_CHECKIN_REQUIRED = "att.wfh_checkin_required";
+    // end Dev2 ta-p2-r2
+
     /** Consent purpose of storing the GPS position of a check-in (NFR-ATT-008). */
     public static final String CONSENT_LOCATION = "att.checkin_location";
     /** Consent purpose of storing a check-in selfie (NFR-ATT-008). */
@@ -107,7 +112,14 @@ public class CaptureCatalogues implements SettingCatalogue, PersonalDataCatalogu
                         "Hours an offline mobile check-in may be sent late"),
                 new SettingDefinition(RETENTION_DAYS, "INT", List.of(), 90, LE, true, false,
                         "Số ngày lưu ảnh selfie, vị trí GPS và IP của lượt chấm (NĐ13/PDPL)",
-                        "Days the selfie, GPS position and IP of a check-in are kept (PDPL)"));
+                        "Days the selfie, GPS position and IP of a check-in are kept (PDPL)"),
+                // Dev2 ta-p2-r2 (D-ta-int-04)
+                new SettingDefinition(WFH_CHECKIN_REQUIRED, "BOOL", List.of(), false, LE, true, false,
+                        "Ngày làm việc tại nhà (WFH) bắt buộc chấm công trên web / mobile; thiếu lượt chấm thì "
+                                + "ngày đó là ngoại lệ",
+                        "Work-from-home days require a web / mobile check-in; without one the day is an exception")
+                // end Dev2 ta-p2-r2
+                );
     }
 
     // ------------------------------------------------------------------------------------- personal data (SaaS)
