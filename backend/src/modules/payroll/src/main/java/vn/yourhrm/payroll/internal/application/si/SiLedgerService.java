@@ -106,8 +106,18 @@ public class SiLedgerService implements SiContributionHistory {
         if (version == null || version != r.version()) {
             throw ApiException.conflict("stale-version", "The SI row was changed; reload it");
         }
+        return month(store.row(restate(r, a)).orElseThrow());
+    }
+
+    /**
+     * Supersedes the current row {@code r} by an ADJUSTMENT row and publishes {@code pay.SiContributionPosted}; the
+     * caller checked the permission (the manual adjustment above; a retroactive SI adjustment, BR-PAY-048). Returns
+     * the new row's id.
+     */
+    @PayTransactional
+    public UUID restate(Row r, Adjustment a) {
         if (store.current(r.employmentId(), r.contributionMonth(), r.insuranceType())
-                .filter(c -> c.id().equals(rowId)).isEmpty()) {
+                .filter(c -> c.id().equals(r.id())).isEmpty()) {
             throw ApiException.conflict("row-superseded", "Only the current row of the month can be adjusted");
         }
         String status = a.status() == null ? r.status() : a.status().strip().toUpperCase(Locale.ROOT);
@@ -134,7 +144,7 @@ public class SiLedgerService implements SiContributionHistory {
                 r.erRate(), ee, er, r.ruleApplied(), r.legalPackVersion(), null, null, null, r.id()));
         store.linkSuperseded(r.id(), id);
         posted(r.legalEntityId(), r.personId(), r.employmentId(), r.contributionMonth(), "ADJUSTMENT", null);
-        return month(store.row(id).orElseThrow());
+        return id;
     }
 
     /**

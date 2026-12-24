@@ -42,6 +42,12 @@ public final class RunChecks {
      * when the close blockers of BR-PAY-080 (Dev2) are merged, register it there as a WARN rule as well.
      */
     public static final String FX_DEFAULT_POLICY = "FX_DEFAULT_POLICY";
+
+    /**
+     * BR-PAY-064, PAY-P2-19: the legal entity taxes retro pay in its origin month but the origin month's legal values
+     * are missing, so the retro was taxed in the payment month. WARN by default (never silent).
+     */
+    public static final String PIT_RETRO_ORIGIN_PARAMS_MISSING = "PIT_RETRO_ORIGIN_PARAMS_MISSING";
     // run level
     public static final String ATTENDANCE_NOT_CLOSED = "ATTENDANCE_NOT_CLOSED";
     public static final String ATTENDANCE_STALE = "ATTENDANCE_STALE";
@@ -54,6 +60,7 @@ public final class RunChecks {
             Map.entry(TAX_CODE_INVALID, WARN), Map.entry(SI_NUMBER_MISSING, WARN), Map.entry(LEAVER_PAID, WARN),
             Map.entry(INSURANCE_DECISION_MISSING, WARN), Map.entry(CALCULATION_ERROR, BLOCK),
             Map.entry(PROBATION_PAY_AFTER_END, WARN), Map.entry(FX_DEFAULT_POLICY, WARN),
+            Map.entry(PIT_RETRO_ORIGIN_PARAMS_MISSING, WARN),
             Map.entry(ATTENDANCE_NOT_CLOSED, BLOCK), Map.entry(ATTENDANCE_STALE, BLOCK),
             Map.entry(INPUTS_CHANGED, BLOCK), Map.entry(POPULATION_DIFFERENCE, WARN));
 
@@ -194,6 +201,21 @@ public final class RunChecks {
         if (f.fxDefaultPolicy()) {
             add(out, FX_DEFAULT_POLICY, WARN, "No exchange-rate policy is configured: the default (BANK_BUY on the"
                     + " pay date) was used", levels);
+        }
+        return out;
+    }
+
+    /**
+     * PAY-P2-19: one finding (WARN unless the tenant changed the level) when retro pay of {@code originMonths} was taxed
+     * in the payment month because the origin months' legal values are missing under ORIGIN_MONTH; none when empty.
+     */
+    public static List<Finding> pitRetroOriginParamsMissing(List<String> originMonths, Map<String, String> levels) {
+        List<Finding> out = new ArrayList<>();
+        if (originMonths != null && !originMonths.isEmpty()) {
+            add(out, PIT_RETRO_ORIGIN_PARAMS_MISSING, WARN, "The legal parameters of origin month(s) "
+                    + String.join(", ", originMonths.stream().map(m -> m.length() >= 7 ? m.substring(0, 7) : m)
+                            .toList())
+                    + " are missing: the retro pay was taxed with the payment month's parameters", levels);
         }
         return out;
     }

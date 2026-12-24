@@ -30,6 +30,7 @@ import vn.yourhrm.payroll.internal.application.paygroup.LegalEntityWorkingDays;
 import vn.yourhrm.payroll.internal.domain.calc.PayrollLegalKeys;
 import vn.yourhrm.payroll.internal.domain.paygroup.PayCalendarPlanner.WorkingDays;
 import vn.yourhrm.payroll.internal.application.run.PayAccess;
+import vn.yourhrm.payroll.internal.application.siretro.SiRetroService;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore.ProfileRow;
@@ -107,12 +108,15 @@ public class SiDeclarationService {
     private final ObjectProvider<AttendanceResults> attendance;
     private final ObjectProvider<StatutoryIdentities> identities;
     private final PayAccess access;
+    /** BR-PAY-048 (Dev3 pay-p2): confirmed retroactive SI adjustments listed on the D02-LT of their month. */
+    private final SiRetroService retro;
 
     SiDeclarationService(SiDeclarationStore store, SiLedgerStore ledger, ProjectionStore projections,
             PayGroupStore groups, LegalEntityWorkingDays workingDays, AuthorizationService authz,
             ObjectProvider<LegalParameters> legal, ObjectProvider<LegalEntityProfiles> profiles,
             ObjectProvider<AttendanceResults> attendance, ObjectProvider<StatutoryIdentities> identities,
-            PayAccess access) {
+            PayAccess access, SiRetroService retro) {
+        this.retro = retro;
         this.access = access;
         this.store = store;
         this.ledger = ledger;
@@ -212,6 +216,9 @@ public class SiDeclarationService {
                     + " its template: " + errors.getFirst(), Map.of("errors", errors));
         }
         store.markExported(id, sha256(file));
+        if (D02_LT.equals(d.formCode())) {
+            retro.declared(d.legalEntityId(), d.month(), id); // Dev3 pay-p2 (BR-PAY-048)
+        }
         return file;
     }
 
@@ -255,6 +262,11 @@ public class SiDeclarationService {
                             plans.get("SALARY_CHANGE"), m, null, sp.basis(), sm.basis(), types, "SALARY_CHANGE"));
                 }
             }
+        }
+        // Dev3 pay-p2 (BR-PAY-048): confirmed retroactive SI adjustments of past months
+        for (var l : retro.declarationLines(le, m)) {
+            out.add(new Line(null, 0, l.employmentId(), l.personId(), l.changeType(), l.planCode(), l.fromMonth(),
+                    l.toMonth(), l.oldBasis(), l.newBasis(), l.insuranceTypes(), l.reasonCode()));
         }
         return renumber(out);
     }

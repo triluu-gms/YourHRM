@@ -34,6 +34,9 @@ yhrm:
     datasource:
       username: yhrm_app_pay
       password: ${YHRM_DB_PAY_PASSWORD:${YHRM_DB_PASSWORD:yhrm_dev}}
+    # BR-PAY-059 P2 (Dev3 pay-p2): fake signing / tax authority adapters, never in production
+    pit-sign:
+      adapter: fake
   recruitment:
     datasource:
       username: yhrm_app_rec

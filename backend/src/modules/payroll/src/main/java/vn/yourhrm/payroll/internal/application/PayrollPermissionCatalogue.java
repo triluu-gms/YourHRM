@@ -94,8 +94,8 @@ class PayrollPermissionCatalogue implements PermissionCatalogue {
                         "View one's own PIT certificates, annual income summary, 08/CK commitments and finalisation authorisation"),
                 of(PayrollPermissions.PIT_SUBMIT_SELF, EXECUTE, "Tự nộp cam kết 08/CK-TNCN và ủy quyền quyết toán thuế TNCN",
                         "Submit one's own 08/CK-TNCN commitment and PIT finalisation authorisation"),
-                of(PayrollPermissions.PIT_DECLARATION, EXECUTE, "Lập và xuất tờ khai, quyết toán và chứng từ thuế TNCN",
-                        "Prepare and export the PIT returns, finalisation and certificates"),
+                of(PayrollPermissions.PIT_DECLARATION, EXECUTE, "Lập và xuất tờ khai, quyết toán; phát hành, hủy, thay thế chứng từ thuế TNCN",
+                        "Prepare and export the PIT returns and finalisation; issue, cancel and replace certificates"),
                 of(PayrollPermissions.INPUT_VIEW, VIEW, "Xem dữ liệu biến đổi của kỳ lương",
                         "View the variable inputs of a pay period"),
                 of(PayrollPermissions.INPUT_UPDATE, UPDATE, "Nhập, import và hoàn tác dữ liệu biến đổi",
@@ -152,6 +152,19 @@ class PayrollPermissionCatalogue implements PermissionCatalogue {
                 of(PayrollPermissions.COSTALLOC_VIEW, VIEW, "Xem quy tắc và kết quả phân bổ chi phí lương",
                         "View the pay cost allocation rules and results"),
                 of(PayrollPermissions.COSTALLOC_UPDATE, UPDATE, "Cấu hình và thực hiện phân bổ chi phí lương",
-                        "Configure and run the pay cost allocation"));
+                        "Configure and run the pay cost allocation"),
+                // Dev3 pay-p2: statutory SI / PIT
+                of(PayrollPermissions.SI_RETRO, EXECUTE, "Điều chỉnh BHXH hồi tố và tính lãi chậm đóng",
+                        "Manage retroactive SI adjustments and late-payment interest"),
+                of(PayrollPermissions.SI_DEBT_VIEW, VIEW, "Xem công nợ BHXH theo pháp nhân và kỳ",
+                        "View SI liabilities by legal entity and month"),
+                of(PayrollPermissions.SI_DEBT_UPDATE, UPDATE, "Ghi nhận nộp BHXH, nợ BHXH của nhân viên và thu hồi",
+                        "Record SI payments, employee SI arrears and their recovery"),
+                of(PayrollPermissions.PIT_PRIOR_INCOME, UPDATE, "Ghi nhận thu nhập từ đơn vị cũ cho quyết toán thuế TNCN",
+                        "Record prior-employer income for the PIT finalisation"),
+                of(PayrollPermissions.PIT_RETRO, UPDATE, "Cấu hình cách tính thuế TNCN cho truy lĩnh",
+                        "Configure how retro pay is taxed"),
+                of(PayrollPermissions.PIT_SIGN, EXECUTE, "Ký số và truyền chứng từ khấu trừ thuế TNCN (tách khỏi quyền phát hành; cần thêm quyền xem thuế TNCN)",
+                        "Sign and transmit PIT withholding certificates (separate from issuing; with the PIT view permission)"));
     }
 }

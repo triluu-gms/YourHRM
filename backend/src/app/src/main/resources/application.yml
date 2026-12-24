@@ -102,6 +102,10 @@ yhrm:
       username: ${YHRM_DB_PAY_USER:yhrm_app_pay}
       password: ${YHRM_DB_PAY_PASSWORD:}
       maximum-pool-size: ${YHRM_DB_PAY_POOL_SIZE:10}
+    pit-sign:
+      # PAY-P2-22 [verify-legal]: send the CANCEL notice of a replaced PIT certificate before its replacement.
+      # Turn off only if the tax adviser confirms the tax authority does not need it.
+      cancel-replaced: ${YHRM_PAY_PIT_CANCEL_REPLACED:true}
   recruitment:
     # Recruitment's own pool (ADR-0021): login role yhrm_app_rec, url defaults to spring.datasource.url.
     datasource:

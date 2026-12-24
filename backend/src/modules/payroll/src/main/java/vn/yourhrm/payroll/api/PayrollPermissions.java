@@ -94,7 +94,8 @@ public final class PayrollPermissions {
 
     /**
      * Prepare and export the PIT filings of a legal entity: 05/KK-TNCN, the 05/QTT-TNCN finalisation and the
-     * withholding certificates (BR-PAY-056..059).
+     * withholding certificates (BR-PAY-056..059): issuing, cancelling and replacing a certificate. Signing it is
+     * {@link #PIT_SIGN} (decision PAY-P2-23).
      */
     public static final String PIT_DECLARATION = "pay.pit.declaration";
 
@@ -289,4 +290,28 @@ public final class PayrollPermissions {
 
     /** Configure cost allocation rules (percent / project time) and allocate a run's employee cost (BR-PAY-114). */
     public static final String COSTALLOC_UPDATE = "pay.costalloc.update";
+
+    // Dev3 pay-p2: statutory SI / PIT (BR-PAY-048, 049, 059 P2, 063, 064)
+
+    /** Detect, record, confirm and dismiss retroactive SI adjustments with late-payment interest (BR-PAY-048). */
+    public static final String SI_RETRO = "pay.si_retro.manage";
+
+    /** See the SI liabilities of a legal entity: payable, paid, outstanding, interest, employee arrears (BR-PAY-049). */
+    public static final String SI_DEBT_VIEW = "pay.si_debt.view";
+
+    /** Record SI payments to VSS and employee SI arrears and their recovery (BR-PAY-049). */
+    public static final String SI_DEBT_UPDATE = "pay.si_debt.update";
+
+    /** Record the income of a previous employer in the tax year for the PIT finalisation (BR-PAY-063). */
+    public static final String PIT_PRIOR_INCOME = "pay.pit_prior.update";
+
+    /** Choose how retro pay is taxed per legal entity and see the origin-month recalculations (BR-PAY-064). */
+    public static final String PIT_RETRO = "pay.pit_retro.configure";
+
+    /**
+     * Sign PIT withholding certificates digitally and transmit them to the tax authority (BR-PAY-059 P2), together
+     * with {@link #PIT_VIEW}; separate from issuing ({@link #PIT_DECLARATION}, decision PAY-P2-23). The issuer signing
+     * its own certificate is a segregation-of-duties WARN by default (Core SoD rule can make it BLOCK).
+     */
+    public static final String PIT_SIGN = "pay.pit_sign.execute";
 }
