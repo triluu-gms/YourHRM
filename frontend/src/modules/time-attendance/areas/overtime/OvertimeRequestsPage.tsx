@@ -9,8 +9,9 @@ import { DATE_FORMAT, formatDate } from '@/shared/format';
 import { ATT_NS, EmployeeSelect } from '../../common';
 import { AttendancePermissions as P } from '../../permissions';
 import type { OvertimeDetectionView, OvertimeOutcome, OvertimeRequestView, OvertimeResultView } from './api';
-import { useCreateOvertime, useOvertimeDetections, useOvertimeRequests, useOvertimeResults } from './queries';
+import { useCreateOvertime, useOvertimeCapWarnings, useOvertimeDetections, useOvertimeRequests, useOvertimeResults } from './queries';
 import {
+  CapWarningsTag,
   CategoryLabel,
   CompChoiceTag,
   CreateOvertimeDrawer,
@@ -45,6 +46,10 @@ export function OvertimeRequestsPage({
   // Dev3 ta-p2 (BR-ATT-043): detected overtime nobody has confirmed yet, and what detection found per day
   const detections = useOvertimeDetections(employmentId, params);
   const awaiting = (requests.data ?? []).filter((r) => r.source === 'DETECTED' && r.status === 'DRAFT' && !r.employeeConsent);
+  // Dev3 ta-p2-r2 (D-ta-dev3-05): what the caps would say if each detected draft were confirmed now
+  const capWarnings = useOvertimeCapWarnings(employmentId, params, awaiting.length > 0);
+  const capOf = (id: UUID) => capWarnings.data?.find((w) => w.requestId === id);
+  // end Dev3 ta-p2-r2
   const create = useCreateOvertime();
   const [drawer, setDrawer] = useState(false);
   const [outcomes, setOutcomes] = useState<OvertimeOutcome[] | null>(null);
@@ -87,6 +92,18 @@ export function OvertimeRequestsPage({
       ),
     },
   ];
+
+  // Dev3 ta-p2-r2 (D-ta-dev3-05)
+  const awaitingColumns = [
+    ...requestColumns.slice(0, -1),
+    {
+      title: t('capWarnings.column'),
+      key: 'capWarnings',
+      render: (_: unknown, r: OvertimeRequestView) => <CapWarningsTag warnings={capOf(r.id)} />,
+    },
+    ...requestColumns.slice(-1),
+  ];
+  // end Dev3 ta-p2-r2
 
   const detectionColumns = [
     { title: t('field.workDate'), dataIndex: 'workDate', render: (d: string) => formatDate(d) },
@@ -191,7 +208,7 @@ export function OvertimeRequestsPage({
                   {awaiting.length === 0 && !requests.isLoading ? (
                     <Empty description={t('detected.empty')} />
                   ) : (
-                    <DataTable<OvertimeRequestView> data={awaiting} isLoading={requests.isLoading} error={requests.error} columns={requestColumns} />
+                    <DataTable<OvertimeRequestView> data={awaiting} isLoading={requests.isLoading} error={requests.error} columns={awaitingColumns} />
                   )}
                   <Typography.Title level={5}>{t('detected.daysTitle')}</Typography.Title>
                   <DataTable<OvertimeDetectionView>

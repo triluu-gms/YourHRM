@@ -327,3 +327,60 @@ describe('Overtime phase 2 (Dev3)', () => {
     expect(screen.getByText(/across every legal entity/)).toBeInTheDocument();
   });
 });
+
+// Dev3 ta-p2-r2 (D-ta-dev3-05): cap warnings on detected drafts, before anyone confirms them
+describe('Overtime cap warnings on drafts (Dev3 round 2)', () => {
+  const detected: OvertimeRequestView = {
+    ...request,
+    id: '018f0000-0000-7000-8000-0000000000b3',
+    reason: 'Detected late evening',
+    employeeConsent: false,
+    consentMethod: null,
+    consentAt: null,
+    source: 'DETECTED',
+    compChoice: 'PAY',
+  };
+  const blocked = {
+    requestId: detected.id,
+    workDate: detected.workDate,
+    plannedMinutes: 150,
+    wouldBlock: true,
+    findings: [{ code: 'ot-cap-day-exceeded', severity: 'BLOCK', message: 'Normal + overtime hours exceed 10 h', data: {} }],
+  };
+
+  it('shows on each detected draft whether its confirmation would be blocked by a cap', async () => {
+    server.use(
+      ...lookups,
+      http.get(`${API}/attendance/employments/${EMP}/overtime-requests`, () => HttpResponse.json([request, detected])),
+      http.get(`${API}/attendance/employments/${EMP}/overtime-results`, () => HttpResponse.json([])),
+      http.get(`${API}/attendance/employments/${EMP}/overtime-detections`, () => HttpResponse.json([])),
+      http.get(`${API}/attendance/employments/${EMP}/overtime-requests/cap-warnings`, () => HttpResponse.json([blocked])),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<OvertimeRequestsPage employmentId={EMP} onEmploymentChange={() => undefined} />);
+    await user.click(await screen.findByRole('tab', { name: 'Detected overtime awaiting confirmation (1)' }));
+    expect(await screen.findByText('Will be blocked at confirmation')).toBeInTheDocument();
+    expect(screen.getAllByText('Cap check').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Normal plus overtime hours exceed the daily limit.').length).toBeGreaterThan(0);
+  });
+
+  it('warns on the detail page of a draft, without blocking its actions', async () => {
+    server.use(
+      ...lookups,
+      http.get(`${API}/attendance/overtime-requests/${detected.id}`, () => HttpResponse.json(detected)),
+      http.get(`${API}/attendance/overtime-requests/${detected.id}/cap-warnings`, () =>
+        HttpResponse.json({
+          ...blocked,
+          wouldBlock: false,
+          findings: [{ code: 'ot-cap-person-year-warning', severity: 'WARN', message: 'x', data: {} }],
+        }),
+      ),
+    );
+    await changeLanguage('en');
+    renderPage(<OvertimeRequestDetailPage requestId={detected.id} />);
+    expect(await screen.findByText('Overtime limits if this draft is confirmed')).toBeInTheDocument();
+    expect(screen.getByText('Overtime is close to the annual cap across all legal entities.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Submit for approval' })).toBeEnabled();
+  });
+});

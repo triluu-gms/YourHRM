@@ -11,6 +11,11 @@ export const overtimeKeys = {
   caps: (employmentId: UUID, date: ISODate) => ['att', 'overtime', 'caps', employmentId, date] as const,
   regime: (legalEntityId: UUID, date: ISODate) => ['att', 'overtime', 'regime', legalEntityId, date] as const,
   detections: (employmentId: UUID, p: RangeParams) => ['att', 'overtime', 'detections', employmentId, p] as const,
+  // Dev3 ta-p2-r2 (D-ta-dev3-05)
+  capWarnings: (employmentId: UUID, p: RangeParams, self: boolean) =>
+    ['att', 'overtime', 'cap-warnings', employmentId, p, self] as const,
+  requestCapWarnings: (id: UUID) => ['att', 'overtime', 'cap-warnings', 'request', id] as const,
+  // end Dev3 ta-p2-r2
 };
 
 function useInvalidate() {
@@ -55,6 +60,22 @@ export const useOvertimeDetections = (employmentId: UUID | undefined, p: RangePa
     queryFn: () => overtimeApi.detections(employmentId as UUID, p),
     enabled: !!employmentId,
   });
+
+// Dev3 ta-p2-r2 (D-ta-dev3-05): cap warnings of detected drafts (read-only)
+export const useOvertimeCapWarnings = (employmentId: UUID | undefined, p: RangeParams, enabled: boolean, self = false) =>
+  useQuery({
+    queryKey: overtimeKeys.capWarnings(employmentId ?? '', p, self),
+    queryFn: () => overtimeApi.capWarnings(employmentId, p, self),
+    enabled: enabled && (self || !!employmentId),
+  });
+
+export const useRequestCapWarnings = (id: UUID, enabled: boolean) =>
+  useQuery({
+    queryKey: overtimeKeys.requestCapWarnings(id),
+    queryFn: () => overtimeApi.requestCapWarnings(id),
+    enabled,
+  });
+// end Dev3 ta-p2-r2
 
 /** PAY / TOIL of a request before its approval (BR-ATT-050); {@code self} = the ESS endpoint. */
 export function useChooseComp(id: UUID, self = false) {

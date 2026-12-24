@@ -69,6 +69,13 @@ public class EssRequestService {
         return overtime.listOf(ess.employment(employmentId), from, to);
     }
 
+    // Dev3 ta-p2-r2 (D-ta-dev3-05): what the caps would say about my detected overtime before I confirm it
+    @AttTransactional(readOnly = true)
+    public List<OvertimeService.CapWarnings> overtimeCapWarnings(UUID employmentId, LocalDate from, LocalDate to) {
+        return overtime.capWarningsOf(ess.employment(employmentId), from, to);
+    }
+    // end Dev3 ta-p2-r2
+
     /**
      * Self-registered overtime: my consent is the request itself (method ESS) and it is submitted at once, through the
      * same checks as the HR path (schedule, overlap, protected worker, daily limit, the monthly / annual caps per legal

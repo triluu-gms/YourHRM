@@ -35,6 +35,18 @@ export interface Finding {
   data?: Record<string, unknown> | null;
 }
 
+// Dev3 ta-p2-r2 (D-ta-dev3-05)
+/** `OvertimeService.CapWarnings`: what the caps would say about a DRAFT if confirmed now (read-only, never blocks). */
+export interface OvertimeCapWarnings {
+  requestId: UUID;
+  workDate: ISODate;
+  plannedMinutes: number;
+  /** A finding will stop the confirmation unless an authorised override is given. */
+  wouldBlock: boolean;
+  findings: Finding[];
+}
+// end Dev3 ta-p2-r2
+
 /** `OvertimeService.CategoryMinutes`. */
 export interface CategoryMinutes {
   category: OtCategory;
@@ -173,6 +185,13 @@ export const overtimeApi = {
     http.put<OvertimeRequestView>(`${BASE}${self ? '/me' : ''}/overtime-requests/${id}/comp-choice`, { compChoice }),
   detections: (employmentId: UUID, p: RangeParams) =>
     http.get<OvertimeDetectionView[]>(`${BASE}/employments/${employmentId}/overtime-detections`, { params: { ...p } }),
+  // Dev3 ta-p2-r2 (D-ta-dev3-05): cap warnings of detected drafts / of one draft; `self` = the ESS endpoint
+  capWarnings: (employmentId: UUID | undefined, p: RangeParams, self = false) =>
+    self
+      ? http.get<OvertimeCapWarnings[]>(`${BASE}/me/overtime-requests/cap-warnings`, { params: { ...p, employmentId } })
+      : http.get<OvertimeCapWarnings[]>(`${BASE}/employments/${employmentId}/overtime-requests/cap-warnings`, { params: { ...p } }),
+  requestCapWarnings: (id: UUID) => http.get<OvertimeCapWarnings>(`${BASE}/overtime-requests/${id}/cap-warnings`),
+  // end Dev3 ta-p2-r2
   regime: (legalEntityId: UUID, date: ISODate) =>
     http.get<OvertimeRegimeView>(`${BASE}/legal-entities/${legalEntityId}/overtime-regime`, { params: { date } }),
 };

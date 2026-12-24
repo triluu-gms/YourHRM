@@ -9,8 +9,9 @@ import { formatDate, formatDateTime } from '@/shared/format';
 import { AttendancePermissions as P } from '../../permissions';
 import { WorkflowRequestLink } from '../../common';
 import type { CategoryMinutes, ConsentMethod, Finding } from './api';
-import { useOvertimeActions, useOvertimeRequest } from './queries';
+import { useOvertimeActions, useOvertimeRequest, useRequestCapWarnings } from './queries';
 import {
+  CapWarningsAlert,
   CategoryLabel,
   CompChoiceSelector,
   FindingsList,
@@ -47,6 +48,8 @@ export function OvertimeRequestDetailPage({ requestId }: { requestId: UUID }) {
 
   const canRequest = usePermission(P.OVERTIME_REQUEST);
   const r = q.data;
+  // Dev3 ta-p2-r2 (D-ta-dev3-05): cap check of a draft before it is confirmed / submitted (read-only)
+  const capWarnings = useRequestCapWarnings(requestId, r?.status === 'DRAFT');
   if (q.isLoading) return <Skeleton active />;
   if (q.error || !r) {
     return <Result status="404" title={t('detail.notFound')} extra={q.error ? <ProblemAlert error={q.error} /> : null} />;
@@ -151,6 +154,7 @@ export function OvertimeRequestDetailPage({ requestId }: { requestId: UUID }) {
       {findings && !dialog && findings.length > 0 ? (
         <Alert type="warning" showIcon style={{ marginBottom: 16 }} message={t('detail.findings')} description={<FindingsList findings={findings} />} />
       ) : null}
+      {draft && !findings ? <CapWarningsAlert warnings={capWarnings.data} /> : null}
 
       <Card size="small" style={{ marginBottom: 16 }}>
         <DescriptionList

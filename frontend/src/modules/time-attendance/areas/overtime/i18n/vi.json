@@ -198,5 +198,18 @@
     "pendingConfirm": "Chờ xác nhận",
     "MODE_CONFIRM": "Xác nhận",
     "MODE_AUTO": "Tự động duyệt"
+  },
+  "capWarnings": {
+    "column": "Kiểm tra giới hạn",
+    "ok": "Trong giới hạn",
+    "warn": "Gần chạm giới hạn",
+    "block": "Sẽ bị chặn khi xác nhận",
+    "title": "Giới hạn làm thêm giờ nếu xác nhận bản nháp này",
+    "hint": "Chỉ để tham khảo: khi xác nhận hệ thống kiểm tra lại; vượt giới hạn sẽ bị chặn trừ khi người có quyền ghi đè kèm lý do.",
+    "finding": {
+      "ot-cap-person-year-warning": "Làm thêm giờ gần chạm giới hạn năm tính trên mọi pháp nhân.",
+      "ot-cap-person-year-exceeded": "Làm thêm giờ vượt giới hạn năm tính trên mọi pháp nhân.",
+      "cap-check-unavailable": "Chưa kiểm tra được giới hạn (thiếu tham số pháp lý)."
+    }
   }
 }
