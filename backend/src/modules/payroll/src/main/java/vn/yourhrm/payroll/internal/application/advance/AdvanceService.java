@@ -16,9 +16,11 @@ import vn.yourhrm.core.api.SettingCatalogue;
 import vn.yourhrm.core.api.SettingDefinition;
 import vn.yourhrm.core.api.Settings;
 import vn.yourhrm.payroll.api.PayrollPermissions;
+import vn.yourhrm.payroll.internal.application.component.ComponentCatalogueService;
 import vn.yourhrm.payroll.internal.application.loan.LoanService;
 import vn.yourhrm.payroll.internal.application.loan.LoanService.LoanOutcomeApplied;
 import vn.yourhrm.payroll.internal.application.run.PayAccess;
+import vn.yourhrm.payroll.internal.domain.component.LockedFlags;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
 import vn.yourhrm.payroll.internal.infra.advance.AdvanceStore;
 import vn.yourhrm.payroll.internal.infra.advance.AdvanceStore.Advance;
@@ -42,8 +44,8 @@ import vn.yourhrm.shared.common.time.BusinessClock;
  * less the other live advances of the month; the cap is kept as evidence.
  * <p>The request becomes a SALARY_ADVANCE loan of one instalment due in the deduction month, approved through the
  * loan workflow {@code pay.LOAN_APPROVAL}. Once approved, an ADVANCE_RUN request gets a variable input of the
- * advance-pay component ({@code componentCode}, default {@value #DEFAULT_COMPONENT}; an earning without PIT / SI that
- * the tenant creates) targeted at the OFFCYCLE run (subtype ADVANCE) of the open period; an OUTSIDE_PAYROLL request is
+ * advance-pay component ({@code componentCode}, default the system component {@value #DEFAULT_COMPONENT}, seeded
+ * with PIT / SI locked off, decision PAY-P2-27) targeted at the OFFCYCLE run (subtype ADVANCE) of the open period; an OUTSIDE_PAYROLL request is
  * paid by finance. Either way the regular run of the deduction month recovers it as the loan instalment (the existing
  * BR-PAY-091..093 order ADVANCE / LOAN); the request reads RECOVERED once its loan is settled.
  */
@@ -86,9 +88,12 @@ public class AdvanceService implements SettingCatalogue {
     private final PayAccess access;
     private final ObjectProvider<Settings> settings;
     private final BusinessClock clock;
+    private final ComponentCatalogueService catalogue;
 
     AdvanceService(AdvanceStore store, LoanService loans, ProjectionStore projections, PeopleEventStore periods,
-            AuthorizationService authz, PayAccess access, ObjectProvider<Settings> settings, BusinessClock clock) {
+            AuthorizationService authz, PayAccess access, ObjectProvider<Settings> settings, BusinessClock clock,
+            ComponentCatalogueService catalogue) {
+        this.catalogue = catalogue;
         this.store = store;
         this.loans = loans;
         this.projections = projections;
@@ -323,9 +328,17 @@ public class AdvanceService implements SettingCatalogue {
                 .orElse(null);
     }
 
+    /**
+     * The component paying the advance: the system {@value #DEFAULT_COMPONENT} (seeded on first use with its PIT / SI
+     * flags locked off, decision PAY-P2-27), or the tenant's own {@code componentCode} when the setting names another
+     * one.
+     */
     private UUID component(UUID legalEntityId) {
         Object code = rules(legalEntityId).get("componentCode");
-        String c = code == null ? DEFAULT_COMPONENT : code.toString();
+        String c = code == null || code.toString().isBlank() ? DEFAULT_COMPONENT : code.toString();
+        if (LockedFlags.locked(c)) {
+            return catalogue.ensureLockedSystemComponent(c).orElse(null);
+        }
         return periods.component(c).filter(x -> "ACTIVE".equals(x[2])).map(x -> (UUID) x[0]).orElse(null);
     }
 

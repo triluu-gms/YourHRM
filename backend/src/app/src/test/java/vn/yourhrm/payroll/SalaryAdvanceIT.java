@@ -139,6 +139,13 @@ class SalaryAdvanceIT extends IntegrationTest {
         assertThat(ADMIN.queryForMap("select target_run_type, amount, source_type, status from pay.variable_input"
                 + " where id = ?", input)).containsEntry("target_run_type", "OFFCYCLE")
                 .containsEntry("source_type", "ADVANCE_REQUEST").containsEntry("status", "ACTIVE");
+        // PAY-P2-27: the tenant's ADVANCE_PAY (no version) was taken over as the system component, PIT / SI off
+        assertThat(ADMIN.queryForMap("""
+                select c.is_system, v.pit_treatment, v.is_si_basis from pay.salary_component c
+                  join pay.component_version v on v.tenant_id = c.tenant_id and v.component_id = c.id
+                 where c.tenant_id = ? and c.code = 'ADVANCE_PAY' and v.status = 'ACTIVE'""", tenant))
+                .containsEntry("is_system", true).containsEntry("pit_treatment", "EXEMPT")
+                .containsEntry("is_si_basis", false);
         call(admin, "/api/v1/payroll/advances/" + adv2 + "/cancel", "{\"reason\":\"không cần nữa\"}")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"))
                 .andExpect(jsonPath("$.loanStatus").value("SETTLED"));

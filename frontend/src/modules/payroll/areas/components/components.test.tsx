@@ -213,4 +213,20 @@ describe('ComponentDetailPage', () => {
     expect(screen.queryByRole('button', { name: /New version/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Edit/ })).not.toBeInTheDocument();
   });
+
+  it('locks the PIT / SI flags of the system ADVANCE_PAY component (PAY-P2-27)', async () => {
+    const advance: PayComponent = { ...meal, code: 'ADVANCE_PAY', nameVi: 'Chi tạm ứng lương', type: 'EARNING', system: true };
+    server.use(
+      http.get(`${API}/payroll/components/${C1}`, () => HttpResponse.json(advance)),
+      http.get(`${API}/payroll/components/${C1}/versions/history`, () => HttpResponse.json([])),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<ComponentDetailPage componentId={C1} />);
+    await user.click(await screen.findByRole('button', { name: /New version/ }));
+    expect(await screen.findByText(/flags of this system component are fixed/)).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'In the social insurance salary' })).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: 'In the trade union fund basis' })).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: /13th/ })).toBeEnabled();
+  });
 });

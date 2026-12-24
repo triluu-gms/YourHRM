@@ -226,5 +226,6 @@
   "deduction-month-past": "Tháng khấu trừ phải từ tháng này trở đi.",
   "invalid-interest-method": "Cách tính lãi là dư nợ giảm dần hoặc lãi phẳng.",
   "invalid-interest-rate": "Lãi suất tính theo %/năm, trên 0 đến 100.",
-  "interest-on-loans-only": "Chỉ khoản vay mới tính lãi (không áp dụng cho tạm ứng)."
+  "interest-on-loans-only": "Chỉ khoản vay mới tính lãi (không áp dụng cho tạm ứng).",
+  "component-flags-locked": "Cờ thuế TNCN/BHXH của thành phần hệ thống này cố định (không chịu thuế TNCN, không tính BHXH, KPCĐ)."
 }

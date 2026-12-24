@@ -128,7 +128,8 @@
     "supersedeHint": "Tạo một bản nháp có cùng nội dung, áp dụng từ ngày chọn. Sửa bản nháp rồi kích hoạt để thay phiên bản hiện tại.",
     "retire": "Ngừng",
     "retireConfirm": "Ngừng phiên bản này? Chỉ ngừng được khi chưa bảng lương nào dùng.",
-    "retired": "Đã ngừng phiên bản"
+    "retired": "Đã ngừng phiên bản",
+    "flagsLocked": "Cờ thuế TNCN và BHXH của thành phần hệ thống này cố định: không chịu thuế TNCN, không tính vào lương đóng BHXH và KPCĐ, để khoản tạm ứng không bị tính thuế/bảo hiểm hai lần (kỳ lương chính đã tính đủ lương)."
   },
   "dependencies": {
     "tab": "Phụ thuộc",

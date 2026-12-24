@@ -226,5 +226,6 @@
   "deduction-month-past": "The deduction month is this month or later.",
   "invalid-interest-method": "The interest method is reducing balance or flat.",
   "invalid-interest-rate": "Rates are % per year, above 0 and up to 100.",
-  "interest-on-loans-only": "Only a loan bears interest (not an advance)."
+  "interest-on-loans-only": "Only a loan bears interest (not an advance).",
+  "component-flags-locked": "The PIT / SI flags of this system component are fixed (PIT-exempt, not in the SI or trade-union basis)."
 }
