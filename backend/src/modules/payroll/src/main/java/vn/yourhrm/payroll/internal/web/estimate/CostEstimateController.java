@@ -14,12 +14,16 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
 /**
  * Pay cost estimate (BR-PAY-124, IF-PAY-P-15): gross from net or net from gross, the employee insurance, PIT and the
  * employer cost of a hypothetical monthly salary, with the legal values in force. Nothing is stored and no employee is
- * read. Always on (R2-18): served under Payroll's baseline capability, without a payroll subscription.
+ * read. Always on (R2-18, R2-C9): its own baseline capability {@code baseline.pay.cost_estimate} (PAY-P2-04), so it
+ * is reported and can be switched separately from the pay scales, and needs no payroll subscription.
  */
-@Baseline("baseline.pay.scales_bands")
+@Baseline(CostEstimateController.BASELINE)
 @RestController
 @RequestMapping("/api/v1/payroll/cost-estimates")
 class CostEstimateController {
+
+    /** The always-on capability of IF-PAY-P-15 (PAY-P2-04), seeded with the other baseline keys by the release job. */
+    static final String BASELINE = "baseline.pay.cost_estimate";
 
     private final PayCostEstimates estimates;
 

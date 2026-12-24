@@ -14,8 +14,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 import vn.yourhrm.payroll.api.PayCostEstimates;
+import vn.yourhrm.dev.DevReleaseJob;
 import vn.yourhrm.payroll.api.PayrollPermissions;
+import vn.yourhrm.shared.auth.api.Baseline;
+import vn.yourhrm.shared.common.entitlement.Entitlements.Access;
 import vn.yourhrm.support.IntegrationTest;
+import vn.yourhrm.support.TestEntitlements;
 import vn.yourhrm.support.TestFixtures;
 import vn.yourhrm.support.TestFixtures.TestUser;
 
@@ -85,5 +89,24 @@ class CostEstimateIT extends IntegrationTest {
                 LocalDate.of(2027, 1, 15))));
         assertThat(e.gross()).isEqualByComparingTo("20000000");
         assertThat(e.employerCost()).isEqualByComparingTo("24700000");
+    }
+
+    /** PAY-P2-04: the estimate is its own always-on capability, open without a payroll subscription. */
+    @Test
+    void ownBaselineCapabilityWithoutAPayrollSubscription() throws Exception {
+        UUID tenant = FIX.tenant("pay-estimate-baseline");
+        String suffix = tenant.toString().substring(24);
+        SimulationIT.law(tenant);
+        UUID role = FIX.role(tenant, "PAY_EST", false, PayrollPermissions.ESTIMATE_RUN);
+        TestUser user = FIX.user(tenant, "est-b-" + suffix + "@test.local");
+        FIX.assign(user, role, "TENANT", List.of(), true, TestFixtures.EPOCH, null);
+        TestEntitlements.set(tenant, "module.pay", Access.NONE);
+
+        estimate(user, """
+                {"basis":"GROSS","amount":20000000,"region":"I","asOf":"2027-01-15"}""")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.net").value(17460000));
+        assertThat(Class.forName("vn.yourhrm.payroll.internal.web.estimate.CostEstimateController")
+                .getAnnotation(Baseline.class).value()).isEqualTo("baseline.pay.cost_estimate");
+        assertThat(DevReleaseJob.entitlementSeedSql(tenant)).contains("'baseline.pay.cost_estimate', 'pay'");
     }
 }
