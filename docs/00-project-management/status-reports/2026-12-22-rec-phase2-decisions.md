@@ -3,6 +3,7 @@
 Ngày: 2026-12-22. Người lập: Claude (thay PM/BA soạn đề xuất). Người duyệt: PM, PO; Architect, Security, BA, pháp chế duyệt các dòng được ghi tên.
 
 Cập nhật 2026-12-23: thêm mục "Vòng 2: kết quả và điểm mở mới" (24 điểm D-rec-r2), cập nhật "Việc cần module khác", "Việc dev vòng sau" và "Ký duyệt".
+Cập nhật 2026-12-24: thêm mục "Vòng 3: kết quả và điểm mở mới" (13 điểm D-rec-r3).
 
 Đầu vào:
 - mục "Cần PM/BA chốt" trong báo cáo `2026-12-21-rec-p2-dev1..4.md` (59 điểm D-rec-dev);
@@ -236,6 +237,59 @@ Cần xem trước khi đưa cổng ứng viên lên môi trường thật:
 | D-rec-r2-int-02 | Thông báo `plan.prefilled` không hiện số vì dùng `{{…}}` trong khi i18n frontend dùng `{…}` (lỗi có từ vòng 1). | **Đổi (sửa lỗi):** sửa khóa vi/en; rà các khóa `{{` khác của recruitment. | Người dùng không biết bao nhiêu dòng đã được tạo/cập nhật. | Sửa i18n, kiểm tra bằng test. | — | ĐỔI | |
 | D-rec-r2-int-03 | `prettier --check` báo lệch định dạng ở nhiều file planning, kể cả file không sửa ở vòng 2. | Giữ, không dọn trong vòng này. Dọn bằng một commit định dạng riêng khi không có nhánh rec song song. | Dọn định dạng giữa lúc nhiều nhánh đang mở sẽ gây xung đột merge. | Một commit `prettier --write` riêng. | — | GIỮ | |
 
+## Vòng 3: kết quả và điểm mở mới
+
+Vòng 3 (2026-12-24) làm 6 dòng ĐỔI của vòng 2 theo kế hoạch `2026-12-24-rec-p2-round3-plan.md`, trước khi các dòng đó được ký. Đã merge vào `rec/p2` theo thứ tự Dev4 → Dev2 → Dev1 → Dev3.
+
+### Các dòng ĐỔI vòng 2 đã làm
+
+| ID | Kết quả | Commit |
+|---|---|---|
+| D-rec-r2-dev4-04 | Giới hạn upload chung 10 MB/file, 20 MB/request; vượt thì 413 `upload-too-large` (problem JSON), không còn 500. Thêm `server.tomcat.max-swallow-size: 30MB` để trình duyệt nhận được 413 thay vì bị ngắt kết nối (xem D-rec-r3-dev4-02). Test qua Tomcat thật `UploadLimitIT`. | e878c3c8 |
+| D-rec-r2-dev4-06 | Danh sách file ứng viên hiện tên, định dạng, dung lượng và trạng thái quét virus của file đang quét; nút tải khóa cho tới khi file sạch; danh sách tự tải lại khi còn file đang quét. | 19e10cf3 |
+| D-rec-r2-dev1-02 | Hồ sơ nội bộ dò trùng theo nhân viên × tin tuyển dụng: nộp lại cùng tin trả 409 `already-applied`; tin khác dùng lại hồ sơ ứng viên của nhân viên. Index `application_internal_employment_uq` (unique nếu dữ liệu chưa có bản trùng). | 4724cba5 |
+| D-rec-r2-int-02 | Sửa cú pháp biến dịch ở `plan.prefilled` và `opening.imported`; thêm test chặn `{{` trong file dịch recruitment. | 97bd72d7 |
+| D-rec-r2-dev3-01 | Cột `rec.offer.reneged_at`; R-07 tính bội ước theo ngày đó (dữ liệu cũ lấy ngày trả lời); trang offer hiện "Bội ước lúc". Trigger khóa offer định nghĩa lại từ bản `V202612241400`, giữ nguyên các ngoại lệ cũ. | 69a31cb7 |
+| D-rec-r2-dev3-06 | Mã mẫu `INTERVIEW_SLOTS_PROPOSED` cho thư mời chọn giờ; `INTERVIEW_SCHEDULED` chỉ để xác nhận lịch. Danh sách 8 mã mẫu tự động ở backend và frontend. | 07c401db |
+
+Kết quả test sau tích hợp (sau khi xử lý D-rec-r3-int-01): backend `:app:test` 1576 test, 0 lỗi, 4 bỏ qua, và `:app:realServerTest` 1/1 đạt; frontend `tsc` và eslint sạch, vitest 84 file / 627 test đạt.
+
+### Tóm tắt điểm mở mới
+
+| Nhóm | Số điểm | GIỮ | ĐỔI | ĐÃ XỬ LÝ | CHỜ module khác | `[PO-confirm]` |
+|---|---|---|---|---|---|---|
+| Dev1 | 3 | 1 | 2 | 0 | 0 | 0 |
+| Dev2 | 2 | 1 | 0 | 0 | 1 | 0 |
+| Dev3 | 4 | 4 | 0 | 0 | 0 | 0 |
+| Dev4 | 3 | 1 | 2 | 0 | 0 | 0 |
+| Tích hợp vòng 3 | 1 | 0 | 0 | 1 | 0 | 0 |
+| **Cộng** | **13** | **7** | **4** | **1** | **1** | **0** |
+
+Cần Architect xem trước: D-rec-r3-dev4-01 (giới hạn upload chung đang thấp hơn mặc định 20 MB của Core).
+
+### Điểm mở vòng 3
+
+| ID | Liên quan | Đề xuất quyết định | Lý do | Việc dev | Người duyệt | Trạng thái | Duyệt |
+|---|---|---|---|---|---|---|---|
+| D-rec-r3-dev1-01 | D-rec-r2-dev1-02 | Không làm script dọn dữ liệu trùng. Nếu một database có bản trùng (migration ghi WARNING và tạo index thường), DBA gộp tay rồi chạy lại khối tạo index trong migration. | Module chưa chạy thật nên chưa có dữ liệu trùng; kiểm tra ở tầng ứng dụng vẫn trả 409. | Không. | Architect | GIỮ | |
+| D-rec-r3-dev1-02 | D-rec-r2-dev1-02 | **Đổi:** HR thêm hồ sơ có `internalEmploymentId` trùng nhân viên × tin cũng được kiểm tra trước và trả 409 `already-applied` kèm mã hồ sơ cũ, thay vì 409 `data-conflict` chung. | Một quy tắc và một thông báo cho mọi kênh nộp hồ sơ nội bộ. | Kiểm tra trước trong đường HR; test. | BA | ĐỔI | |
+| D-rec-r3-dev1-03 | D-rec-r2-dev1-02 | **Đổi:** bảng tin nội bộ (ESS) hiện câu riêng cho `already-applied` ("Bạn đã ứng tuyển vị trí này"), vi/en. | Hiện nhân viên chỉ thấy lỗi chung. | i18n + vitest. | BA | ĐỔI | |
+| D-rec-r3-dev2-01 | D-rec-r2-dev4-06 | Giữ: nếu file có phiên bản đã sạch thì danh sách hiện phiên bản đó (đúng bản sẽ tải về), kể cả khi có bản mới hơn đang quét. | Người dùng thấy đúng thứ họ tải được. Hiện file ứng viên chỉ có một phiên bản. | Không. | BA | GIỮ | |
+| D-rec-r3-dev2-02 | D-rec-dev4-13 | File nhiễm mã độc giữ trong danh sách, bị khóa tải. Việc gỡ file chờ API xóa/hủy tài liệu của Core (D-rec-dev4-13); khi có thì thêm nút "gỡ file" cho HR. | Rec không tự xóa được tài liệu Core. | Thêm nút khi có API. | Core BA; Security | CHỜ Core | |
+| D-rec-r3-dev3-01 | D-rec-r2-dev3-06 | Chấp nhận: mẫu `INTERVIEW_SCHEDULED` tenant đã soạn ở vòng 2 kèm link cổng không được chuyển đổi tự động. | Module chưa chạy thật; mẫu mặc định chưa có (D-rec-int-04). | Không. | BA | GIỮ | |
+| D-rec-r3-dev3-02 | D-rec-r2-dev3-01 | Không bổ sung ngày bội ước cho offer cũ; R-07 lấy ngày trả lời. | Module chưa chạy thật nên không có dữ liệu cũ đáng kể. | Không. | BA | GIỮ | |
+| D-rec-r3-dev3-03 | D-rec-r2-dev3-01 | Giữ bội ước là trạng thái cuối (ràng buộc `offer_reneged_at_ck`). | BRD không có luồng hủy bội ước. Nếu sau này có thì nới ràng buộc. | Không. | BA | GIỮ | |
+| D-rec-r3-dev3-04 | D-rec-int-04 | Giữ danh sách 8 mã mẫu chép ở backend và frontend. Khi BA gửi nội dung mẫu mặc định (D-rec-int-04) thì chuyển thành mẫu có sẵn và để frontend đọc danh sách qua API. | Tránh làm API riêng cho một danh sách sắp thay đổi. | Làm cùng D-rec-int-04. | BA | GIỮ | |
+| D-rec-r3-dev4-01 | D-rec-r2-dev4-04 | **Đổi:** nâng giới hạn upload chung lên 20 MB/file, 40 MB/request (và `max-swallow-size` 50 MB) để khớp mặc định 20 MB của Core (`core.document.max_upload_mb`). Giới hạn riêng của từng loại tài liệu và của rec (CV, scan) vẫn áp dụng bên dưới với lỗi 422. | Con số 10 MB trong D-rec-r2-dev4-04 dựa trên nhận định sai rằng Core giới hạn 10 MB; hiện tài liệu Core 10–20 MB bị từ chối và setting tenant trên 10 MB không có tác dụng. | Sửa `application.yml`, cập nhật `UploadLimitIT`. | Architect; Core BA | ĐỔI | |
+| D-rec-r3-dev4-02 | D-rec-r2-dev4-04 | Giữ `server.tomcat.max-swallow-size` (30 MB, hoặc 50 MB nếu duyệt D-rec-r3-dev4-01). Hạ tầng đặt giới hạn body ở proxy/ingress không thấp hơn `max-request-size`. | Không có setting này, request quá lớn bị ngắt kết nối thay vì nhận 413. Cái giá là server đọc bỏ tối đa chừng ấy dữ liệu cho mỗi request bị từ chối. | Hạ tầng cấu hình proxy khi có. | Architect; DevOps | GIỮ | |
+| D-rec-r3-dev4-03 | D-rec-r2-dev4-04 | **Đổi:** frontend có câu vi/en cho `upload-too-large` và kiểm tra dung lượng file trước khi gửi (theo giới hạn chung). | Người dùng biết ngay file quá lớn, không phải chờ upload xong mới bị từ chối. | Hàm kiểm tra dùng chung cho các ô upload; i18n; vitest. | BA | ĐỔI | |
+
+### Phát sinh khi tích hợp vòng 3
+
+| ID | Nội dung | Đề xuất quyết định | Lý do | Việc dev | Người duyệt | Trạng thái | Duyệt |
+|---|---|---|---|---|---|---|---|
+| D-rec-r3-int-01 | Chạy toàn bộ test backend sau merge thì test JVM hết bộ nhớ (heap 768 MB) ở `UploadLimitIT`: test này tạo thêm một Spring context có server thật, nằm cạnh các context đã cache. | Đã xử lý: test có tag `real-server` chạy trong JVM riêng (task `:app:realServerTest`, tự chạy sau `:app:test`). Quy tắc: test cần server thật dùng tag này. | Khi dev chạy riêng test recruitment thì ít context hơn nên không lộ lỗi. | Không. | Architect | ĐÃ XỬ LÝ | |
+
 ## Việc cần module khác (PM tạo story)
 
 | Module | Việc | Liên quan |
@@ -260,15 +314,14 @@ Cần xem trước khi đưa cổng ứng viên lên môi trường thật:
 
 ## Việc dev vòng sau nếu các dòng ĐỔI được duyệt
 
-Vòng 2 (2026-12-23) đã làm các dòng ĐỔI của vòng 1, trừ D-rec-dev4-09 và D-rec-int-04 (xem mục "Vòng 2"). Vòng 3, nếu các dòng ĐỔI vòng 2 được duyệt:
+Vòng 2 đã làm các dòng ĐỔI vòng 1 (trừ D-rec-dev4-09, D-rec-int-04); vòng 3 đã làm 6 dòng ĐỔI vòng 2. Vòng 4, nếu các dòng ĐỔI vòng 3 được duyệt:
 
-1. D-rec-r2-dev4-04: giới hạn upload trong cấu hình chung (cần trước khi thử cổng với file thật).
-2. D-rec-r2-dev1-02: dò trùng hồ sơ nội bộ theo nhân viên × tin tuyển dụng.
-3. D-rec-r2-dev3-01, D-rec-r2-dev3-06: ngày bội ước cho R-07; tách mã mẫu `INTERVIEW_SLOTS_PROPOSED`.
-4. Sửa lỗi: D-rec-r2-dev4-06 (file đang quét), D-rec-r2-int-02 (i18n `plan.prefilled`).
-5. D-rec-r2-dev2-05: liệt kê sự kiện lịch còn lại khi ẩn danh hóa.
-6. Nếu PO duyệt D-rec-r2-dev3-05: trang cổng ứng viên.
-7. Còn treo từ vòng 1: D-rec-dev4-09 (sau khi Architect chọn a/b), D-rec-int-04 (sau khi BA gửi nội dung 8 mẫu thư).
+1. D-rec-r3-dev4-01 (sau khi Architect chọn): giới hạn upload chung 20/40 MB.
+2. D-rec-r3-dev4-03: thông báo `upload-too-large` và kiểm tra dung lượng ở frontend.
+3. D-rec-r3-dev1-02, D-rec-r3-dev1-03: 409 `already-applied` trên đường HR; câu thông báo trên ESS.
+4. D-rec-r2-dev2-05: liệt kê sự kiện lịch còn lại khi ẩn danh hóa (việc tạm trong lúc chờ SaaS).
+5. Nếu PO duyệt D-rec-r2-dev3-05: trang cổng ứng viên.
+6. Còn treo: D-rec-dev4-09 (Architect chọn a/b), D-rec-int-04 + D-rec-r3-dev3-04 (sau khi BA gửi nội dung 8 mẫu thư).
 
 ## Ký duyệt
 
