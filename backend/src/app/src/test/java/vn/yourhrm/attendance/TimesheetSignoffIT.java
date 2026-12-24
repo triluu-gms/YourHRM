@@ -2,6 +2,7 @@ package vn.yourhrm.attendance;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -94,10 +95,25 @@ class TimesheetSignoffIT extends TaPhase2Dev4Base {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.required").value(true))
                 .andExpect(jsonPath("$.units.length()").value(1))
                 .andExpect(jsonPath("$.units[0].disputed").value(1))
-                .andExpect(jsonPath("$.units[0].openRequests").value(1));
+                .andExpect(jsonPath("$.units[0].openRequests").value(1))
+                .andExpect(jsonPath("$.units[0].openDisputes").value(1));
+        // D-ta-dev4-09 (round 2): no sign-off while the dispute's correction request is pending
+        postJson(w.manager(), "/attendance-periods/" + p1 + "/signoffs", """
+                {"orgUnitId":"%s"}""".formatted(w.unit().id())).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("open-disputes")).andExpect(jsonPath("$.openDisputes").value(1));
+        // the correction request is decided (T&A administrator, ATT_CORRECTION approver)
+        UUID task = ADMIN.queryForObject("""
+                select t.id from core.workflow_task t
+                  join core.workflow_instance i on i.tenant_id = t.tenant_id and i.id = t.workflow_instance_id
+                 where i.subject_id = ?::uuid and t.status = 'PENDING'""", UUID.class, ids.getFirst());
+        mvc.perform(post("/api/v1/core/workflow/tasks/" + task + "/actions").with(as(w.admin()))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"APPROVE\",\"comment\":\"ok\"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(BASE + "/attendance-periods/" + p1 + "/signoffs").with(as(w.manager())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.units[0].openDisputes").value(0));
         String signed = body(postJson(w.manager(), "/attendance-periods/" + p1 + "/signoffs", """
                 {"orgUnitId":"%s","comment":"Đã rà soát"}""".formatted(w.unit().id())).andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("SIGNED")).andExpect(jsonPath("$.openRequests").value(1)));
+                .andExpect(jsonPath("$.status").value("SIGNED")).andExpect(jsonPath("$.openRequests").value(0)));
         String signoffId = JsonPath.read(signed, "$.id");
         postJson(w.manager(), "/timesheet-signoffs/" + signoffId + "/revoke", "{}")
                 .andExpect(status().isUnprocessableEntity());

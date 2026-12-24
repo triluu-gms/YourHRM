@@ -36,8 +36,9 @@ import vn.yourhrm.shared.common.error.ApiException;
 @Service
 public class TimesheetSignoffService implements CloseChecklistContributor {
 
+    /** {@code openDisputes}: disputes still being handled, which block the sign-off (Dev4 ta-p2-r2, D-ta-dev4-09). */
     public record UnitView(UUID orgUnitId, int employees, int openExceptions, int openRequests, int disputed,
-            Signoff signoff) {
+            Signoff signoff, long openDisputes) {
     }
 
     public record SignoffView(UUID periodId, String periodStatus, boolean required, List<UnitView> units) {
@@ -69,7 +70,7 @@ public class TimesheetSignoffService implements CloseChecklistContributor {
         for (UnitState u : store.units(p.id(), p.legalEntityId(), p.periodStart(), p.periodEnd(), null)) {
             if (scope.covers(p.legalEntityId(), u.orgUnitId(), null, null)) {
                 out.add(new UnitView(u.orgUnitId(), u.employees(), u.openExceptions(), u.openRequests(), u.disputed(),
-                        signed.get(u.orgUnitId())));
+                        signed.get(u.orgUnitId()), store.openDisputes(p.id(), u.orgUnitId())));
             }
         }
         return new SignoffView(p.id(), p.status(), required(p), out);
@@ -86,9 +87,19 @@ public class TimesheetSignoffService implements CloseChecklistContributor {
         UnitState state = store.units(p.id(), p.legalEntityId(), p.periodStart(), p.periodEnd(), orgUnitId).stream()
                 .findFirst().orElseThrow(() -> ApiException.unprocessable("no-days",
                         "The org unit has no computed day in the period"));
+        // Dev4 ta-p2-r2 (D-ta-dev4-09): no sign-off while a dispute of the unit (BR-ATT-077) is still being handled
+        long openDisputes = store.openDisputes(p.id(), orgUnitId);
+        if (openDisputes > 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "open-disputes", openDisputes + " timesheet dispute(s) of "
+                    + "the org unit are still pending: decide their correction requests first",
+                    Map.of("openDisputes", (Object) openDisputes));
+        }
         String c = comment == null || comment.isBlank() ? null : comment.strip();
         store.sign(p.id(), p.legalEntityId(), orgUnitId, c, state);
         Signoff s = store.signoff(p.id(), orgUnitId).orElseThrow();
+        // Dev4 ta-p2-r2 (D-ta-dev4-09): the figures signed on, to revoke the sign-off when a recalculation changes them
+        store.setSignoffHash(s.id(), TimesheetFigureWatcher.unitHash(store, p.id(), p.legalEntityId(), orgUnitId,
+                p.periodStart(), p.periodEnd()));
         audit.record(new BusinessAction("SIGN_OFF", "att", "timesheet_signoff", s.id(), p.legalEntityId(),
                 Map.of("periodId", p.id().toString(), "orgUnitId", orgUnitId.toString(),
                         "openExceptions", String.valueOf(state.openExceptions()),
