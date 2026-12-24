@@ -178,7 +178,7 @@ describe('Candidate files scan status (D-rec-r2-dev4-06)', () => {
 });
 
 describe('Candidate file upload size (D-rec-r3-dev4-03)', () => {
-  const TOO_LARGE_VI = 'Tệp quá lớn: hệ thống chỉ nhận tệp tối đa 20 MB. Hãy chọn tệp nhỏ hơn.';
+  const TOO_LARGE_VI = 'Tệp tải lên quá lớn: vượt giới hạn 20 MB. Hãy chọn tệp nhỏ hơn hoặc tải từng tệp.';
 
   function setup(onPost: () => Response) {
     let posts = 0;

@@ -43,10 +43,10 @@ describe('ProblemAlert (FE-BUG-010)', () => {
     const { unmount } = render(
       <ProblemAlert error={new ApiProblem({ status: 413, code: 'upload-too-large', maxUploadBytes: 40 * 1024 * 1024 })} />,
     );
-    expect(screen.getByText('Tệp quá lớn: hệ thống chỉ nhận tệp tối đa 40 MB. Hãy chọn tệp nhỏ hơn.')).toBeInTheDocument();
+    expect(screen.getByText('Tệp tải lên quá lớn: vượt giới hạn 40 MB. Hãy chọn tệp nhỏ hơn hoặc tải từng tệp.')).toBeInTheDocument();
     unmount();
     await changeLanguage('en');
     render(<ProblemAlert error={new ApiProblem({ status: 413, code: 'upload-too-large' })} />);
-    expect(screen.getByText('The file is too large: the system accepts files of up to 20 MB. Choose a smaller file.')).toBeInTheDocument();
+    expect(screen.getByText('The upload is too large: it exceeds the 20 MB limit. Choose a smaller file or upload one file at a time.')).toBeInTheDocument();
   });
 });

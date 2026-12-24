@@ -103,6 +103,29 @@ describe('internal job board (ESS)', () => {
     spy.mockRestore();
   }, 30_000);
 
+  it('refuses a CV over 20MB before sending it (D-rec-r4-dev2-03)', async () => {
+    let posts = 0;
+    mockBoard(() => {
+      posts += 1;
+      return HttpResponse.json({}, { status: 201 });
+    });
+    await changeLanguage('vi');
+    const user = userEvent.setup();
+    renderPage(<InternalBoardPage />, { path: '/recruitment/internal-board' });
+
+    const row = (await screen.findByText('Kế toán tổng hợp')).closest('tr')!;
+    await user.click(within(row).getAllByRole('button')[0]!);
+    const drawer = await screen.findByRole('dialog');
+    const input = drawer.querySelector('input[type="file"]') as HTMLInputElement;
+    const big = new File(['x'], 'cv-lon.pdf', { type: 'application/pdf' });
+    Object.defineProperty(big, 'size', { value: 20 * 1024 * 1024 + 1 });
+    await user.upload(input, big);
+
+    expect(await screen.findByText('Tệp tải lên quá lớn: vượt giới hạn 20 MB. Hãy chọn tệp nhỏ hơn hoặc tải từng tệp.')).toBeInTheDocument();
+    expect(within(drawer).queryByText('cv-lon.pdf')).not.toBeInTheDocument();
+    expect(posts).toBe(0);
+  }, 30_000);
+
   it('409 already-applied shows its own message in Vietnamese', async () => {
     mockBoard(() =>
       HttpResponse.json(

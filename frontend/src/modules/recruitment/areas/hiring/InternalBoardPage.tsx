@@ -180,7 +180,7 @@ function JobDrawer({ id, onClose }: { id: UUID; onClose: () => void }) {
             maxCount={1}
             accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
             fileList={cv}
-            beforeUpload={() => false}
+            beforeUpload={(file) => (feedback.uploadAllowed(file) ? false : Upload.LIST_IGNORE)}
             onChange={({ fileList }) => setCv(fileList.slice(-1))}
           >
             <Button icon={<UploadOutlined />}>{t('board.chooseCv')}</Button>
