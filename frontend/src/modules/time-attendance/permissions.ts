@@ -79,6 +79,9 @@ export const AttendancePermissions = {
   TIMESHEET_CONFIRM: 'att.timesheet.confirm',
   TIMESHEET_SIGNOFF: 'att.timesheet.signoff',
   ESCALATION_RUN: 'att.escalation.run',
+  // Dev4 ta-p2-r4 (D-ta-r3-dev4-02): HR closes a comment-only timesheet dispute with a reason
+  TIMESHEET_DISPUTE_CLOSE: 'att.timesheet_dispute.close',
+  // end Dev4 ta-p2-r4
 } as const;
 
 export type AttendancePermission = (typeof AttendancePermissions)[keyof typeof AttendancePermissions];

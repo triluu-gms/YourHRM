@@ -7,6 +7,7 @@ import { MyTeamCalendarPage, TeamCalendarPage } from './TeamCalendarPage';
 import { TripRequestsPage } from './TripRequestsPage';
 import { SignoffPage } from './SignoffPage';
 import { MyTimesheetConfirmationPage } from './MyTimesheetConfirmationPage';
+import { PeriodConfirmationsPage } from './PeriodConfirmationsPage';
 import './i18n';
 
 const mssDashboardRoute = createRoute({
@@ -46,6 +47,17 @@ export const signoffRoute = createRoute({
   },
 });
 
+// Dev4 ta-p2-r4 (D-ta-r3-dev4-02): HR's view of the answers of a period, closing comment-only disputes
+export const periodConfirmationsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/attendance/periods/$periodId/confirmations',
+  beforeLoad: requirePermission(P.TIMESHEET_VIEW),
+  component: function PeriodConfirmationsRoute() {
+    return <PeriodConfirmationsPage periodId={periodConfirmationsRoute.useParams().periodId} />;
+  },
+});
+// end Dev4 ta-p2-r4
+
 const myConfirmationRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: '/attendance/me/timesheet-confirmation',
@@ -61,4 +73,5 @@ export const mssRoutes: AnyRoute[] = [
   tripRequestsRoute,
   signoffRoute,
   myConfirmationRoute,
+  periodConfirmationsRoute, // Dev4 ta-p2-r4
 ];

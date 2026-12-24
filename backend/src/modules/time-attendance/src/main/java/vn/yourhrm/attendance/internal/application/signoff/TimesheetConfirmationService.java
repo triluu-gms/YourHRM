@@ -154,8 +154,8 @@ public class TimesheetConfirmationService {
     @AttTransactional(readOnly = true)
     public List<Confirmation> ofPeriod(UUID periodId) {
         Period period = periods.find(periodId).orElseThrow(() -> ApiException.notFound("Attendance period", periodId));
-        return store.confirmations(period.id(), authz.scopeFor(AttendancePermissions.TIMESHEET_VIEW,
-                period.periodEnd()));
+        return withClosedByNames(store.confirmations(period.id(), authz.scopeFor(AttendancePermissions.TIMESHEET_VIEW,
+                period.periodEnd()))); // Dev4 ta-p2-r4: names of the HR users who closed disputes
     }
 
     private MyPeriod view(UUID employmentId, UUID legalEntityId, UUID periodId, LocalDate start, LocalDate end,
@@ -251,11 +251,42 @@ public class TimesheetConfirmationService {
                 "timesheet_confirmation", c.id(), c.legalEntityId(), java.util.Map.of("periodId",
                         c.periodId().toString(), "employmentId", c.employmentId().toString(), "reason", r)));
         notices.disputeClosed(c.id(), c.employmentId(), period.periodStart(), period.periodEnd());
-        return store.confirmation(c.periodId(), c.employmentId()).orElseThrow();
+        return withClosedByNames(List.of(store.confirmation(c.periodId(), c.employmentId()).orElseThrow())).get(0);
     }
 
     /** Dev4 ta-p2-r3: Core's audit log, field-injected to keep the constructor unchanged. */
     @org.springframework.beans.factory.annotation.Autowired
     private ObjectProvider<vn.yourhrm.core.api.AuditLog> audit;
     // end Dev4 ta-p2-r3
+
+    // Dev4 ta-p2-r4 (D-ta-r3-dev4-02) ----------------------------------------------------------------------------
+
+    /** Core's user directory (display names of the HR users who closed a dispute), field-injected. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private ObjectProvider<vn.yourhrm.shared.auth.api.spi.TenantUserDirectory> users;
+
+    /**
+     * Fills {@code disputeClosedByName} (display name, else login) of the closed disputes; unknown users or a missing
+     * directory leave it null (the screen then shows the closure without a name).
+     */
+    private List<Confirmation> withClosedByNames(List<Confirmation> rows) {
+        java.util.Set<UUID> ids = new java.util.HashSet<>();
+        rows.forEach(r -> {
+            if (r.disputeClosedBy() != null) {
+                ids.add(r.disputeClosedBy());
+            }
+        });
+        var dir = ids.isEmpty() || users == null ? null : users.getIfAvailable();
+        if (dir == null) {
+            return rows;
+        }
+        java.util.Map<UUID, String> names = new java.util.HashMap<>();
+        for (var u : dir.findAll(vn.yourhrm.shared.common.tenancy.TenantContext.current().tenantId(), ids)) {
+            String n = u.displayName() != null && !u.displayName().isBlank() ? u.displayName() : u.login();
+            names.put(u.userAccountId(), n);
+        }
+        return rows.stream().map(r -> r.disputeClosedBy() == null ? r : r.withClosedByName(names.get(r.disputeClosedBy())))
+                .toList();
+    }
+    // end Dev4 ta-p2-r4
 }

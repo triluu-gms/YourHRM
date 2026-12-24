@@ -159,5 +159,21 @@
     "dispute-has-corrections": "Khiếu nại có yêu cầu điều chỉnh: xử lý bằng cách duyệt hoặc từ chối các yêu cầu đó.",
     "dispute-already-closed": "Khiếu nại đã được đóng.",
     "not-disputed": "Bảng công này không ở trạng thái khiếu nại."
+  },
+  "hrConfirm": {
+    "title": "Xác nhận bảng công của kỳ",
+    "subTitle": "Trả lời của nhân viên; HR đóng khiếu nại chỉ có ghi chú",
+    "empty": "Chưa có nhân viên nào trả lời.",
+    "answeredAt": "Thời điểm trả lời",
+    "closure": "Xử lý khiếu nại",
+    "close": "Đóng khiếu nại",
+    "closeTitle": "Đóng khiếu nại bảng công",
+    "closeReason": "Lý do đóng",
+    "closeHint": "Nhân viên sẽ được thông báo. Khiếu nại đã đóng không còn chặn ký duyệt bảng công của đơn vị.",
+    "closedDone": "Đã đóng khiếu nại",
+    "closedBy": "Đóng bởi {name} lúc {at}",
+    "closedByUnknown": "Đã đóng lúc {at}",
+    "viaCorrections": "Xử lý qua {count} yêu cầu điều chỉnh",
+    "list": "Xác nhận bảng công"
   }
 }

@@ -1,4 +1,4 @@
-import { Form, Input, Modal, Tag, Typography } from 'antd';
+import { Alert, Form, Input, Modal, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { localizedName } from '@/shared/format';
@@ -62,6 +62,7 @@ export function ReasonModal({
   loading,
   onOk,
   onCancel,
+  hint,
 }: {
   open: boolean;
   title: string;
@@ -69,6 +70,8 @@ export function ReasonModal({
   loading?: boolean;
   onOk: (text: string) => void;
   onCancel: () => void;
+  /** Dev4 ta-p2-r4: optional explanation shown above the text field. */
+  hint?: string;
 }) {
   const [form] = Form.useForm<{ text: string }>();
   return (
@@ -78,8 +81,15 @@ export function ReasonModal({
       confirmLoading={loading}
       destroyOnHidden
       onCancel={onCancel}
-      onOk={() => void form.validateFields().then((v) => onOk(v.text.trim()))}
+      // Dev4 ta-p2-r4: a failed validation shows on the field; the rejection is not an error
+      onOk={() =>
+        void form
+          .validateFields()
+          .then((v) => onOk(v.text.trim()))
+          .catch(() => undefined)
+      }
     >
+      {hint && <Alert type="info" showIcon style={{ marginBottom: 12 }} message={hint} />}
       <Form form={form} layout="vertical" preserve={false}>
         <Form.Item name="text" label={label} rules={[{ required: true, whitespace: true }, { max: 1000 }]}>
           <Input.TextArea rows={3} />

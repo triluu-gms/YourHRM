@@ -30,7 +30,9 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
 @Service
 public class SystemRoleService implements SystemRoles {
 
-    public static final int TEMPLATE_VERSION = 3; // 3: LINE_MANAGER gains att.leave_request.view_attachment (ATT-061)
+    // 3: LINE_MANAGER gains att.leave_request.view_attachment (ATT-061)
+    // 4: Dev4 ta-p2-r4 (D-ta-r3-dev4-03): HR_ADMIN names att.timesheet_dispute.close (closing comment-only disputes)
+    public static final int TEMPLATE_VERSION = 4;
 
     private static final Logger log = LoggerFactory.getLogger(SystemRoleService.class);
 
@@ -76,6 +78,15 @@ public class SystemRoleService implements SystemRoles {
      */
     static final Set<String> ATTENDANCE_LINE_MANAGER = Set.of("att.leave_request.view_attachment");
 
+    // Dev4 ta-p2-r4 (D-ta-r3-dev4-03) ------------------------------------------------------------------------------
+    /**
+     * Time &amp; Attendance permissions HR_ADMIN must hold whatever the general rule below excludes (it already takes
+     * every {@code att.timesheet.*} permission): closing a comment-only timesheet dispute with a reason
+     * ({@code att.timesheet_dispute.close}, D-ta-r2-dev4-02), which unblocks the managers' sign-off.
+     */
+    static final Set<String> ATTENDANCE_HR_ADMIN = Set.of("att.timesheet_dispute.close");
+    // end Dev4 ta-p2-r4
+
     /** Self-service a former employee keeps: own payslips and PIT certificates / annual income summary. */
     static final Set<String> FORMER_EMPLOYEE_SELF = Set.of("pay.payslip.self", "pay.pit.self");
 
@@ -90,7 +101,8 @@ public class SystemRoleService implements SystemRoles {
             new Template(SystemRoleCodes.HR_ADMIN, "Quản trị nhân sự", "HR Admin", FieldMaskLevel.NONE,
                     p -> !p.code().startsWith("core.role.") && !p.code().equals(CorePermissions.COMPANY_GROUP_UPDATE)
                             && !p.code().equals(CorePermissions.LEGAL_ENTITY_CREATE)
-                            && !p.code().startsWith("core.support_session.")),
+                            && !p.code().startsWith("core.support_session.")
+                            || ATTENDANCE_HR_ADMIN.contains(p.code())), // Dev4 ta-p2-r4
             // Employee self-service, scope SELF: the employer's profile and structure, plus every module's
             // self-service permission (code ending in ".self", e.g. pay.payslip.self, pay.pit.self, pay.loan.self)
             // and the module permissions Core re-checks on the user's own documents (SELF_DOCUMENT_VIEW).
@@ -140,6 +152,25 @@ public class SystemRoleService implements SystemRoles {
         }
         return changed;
     }
+
+    // Dev4 ta-p2-r4 (D-ta-r3-dev4-03) ------------------------------------------------------------------------------
+    /**
+     * Re-syncs the system roles of the current tenant when one of them was built by an older {@link #TEMPLATE_VERSION}
+     * (a tenant provisioned before a template change, e.g. HR_ADMIN without {@code att.timesheet_dispute.close});
+     * returns the roles changed, 0 when the tenant is current or has no system roles yet (provisioning seeds them).
+     * A system role without a template version was not built from a template (hand-made data) and does not count.
+     * Run by Core's daily job ({@code SYSTEM_ROLES} step), so a deploy reaches every provisioned tenant.
+     */
+    @Transactional
+    public int syncIfTemplateOutdated() {
+        UUID tenant = TenantContext.current().tenantId();
+        Boolean outdated = jdbc.sql("""
+                        select exists (select 1 from core.role where tenant_id = :t and is_system
+                                          and template_version < :v)""")
+                .param("t", tenant).param("v", TEMPLATE_VERSION).query(Boolean.class).single();
+        return Boolean.TRUE.equals(outdated) ? syncSystemRoles() : 0;
+    }
+    // end Dev4 ta-p2-r4
 
     /** Creates or updates one system role; returns true when anything changed. */
     private boolean sync(UUID tenant, Template t, Map<String, FieldMaskLevel> wanted) {
