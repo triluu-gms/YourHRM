@@ -32,6 +32,7 @@ import vn.yourhrm.attendance.api.AttendancePermissions;
 import vn.yourhrm.attendance.internal.application.AttendanceLegalParameters;
 import vn.yourhrm.attendance.internal.application.schedule.AssignmentProjection;
 import vn.yourhrm.attendance.internal.infra.schedule.ScheduleAssignmentStore.LineVersion;
+import vn.yourhrm.core.api.DocumentScanResults;
 import vn.yourhrm.core.api.SystemRoles;
 import vn.yourhrm.shared.common.id.Ids;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
@@ -42,8 +43,9 @@ import vn.yourhrm.support.TestLegalParameters;
 
 /**
  * Employee self-service requests (BRD review 2026-12-07 §3.3, Q5 default): a correction of the employee's own day
- * with an attachment through Core's workflow (BR-ATT-036), self-registered overtime under the same legal caps as the
- * HR path and the employee's own consent to overtime a manager planned (BR-ATT-040). The employee holds only the
+ * with an attachment through Core's workflow, the attachment also kept on the correction for HR / payroll
+ * (BR-ATT-036), self-registered overtime under the same legal caps as the HR path and the employee's own consent to
+ * overtime a manager planned, the planner being told of a decline (BR-ATT-040). The employee holds only the
  * derived ESS system role (scope SELF) of Core's template.
  */
 class EssRequestsIT extends IntegrationTest {
@@ -64,6 +66,9 @@ class EssRequestsIT extends IntegrationTest {
 
     @Autowired
     SystemRoles systemRoles;
+
+    @Autowired
+    DocumentScanResults scans;
 
     record World(UUID tenant, UUID le, TestFixtures.OrgUnit unit, TestUser admin, TestUser manager, TestUser ess,
             UUID e, UUID other) {
@@ -233,12 +238,42 @@ class EssRequestsIT extends IntegrationTest {
                 .andExpect(jsonPath("$[*].code", hasItem("CT"))).andExpect(jsonPath("$[*].code", hasItem("WFH")))
                 .andExpect(jsonPath("$[*].code", not(hasItem("P"))));
 
+        // the proof is uploaded first as correction evidence of the employee's own employment (Core document)
+        UUID evidence = UUID.fromString(JsonPath.read(body(mvc.perform(multipart("/api/v1/core/documents")
+                        .file(new MockMultipartFile("file", "xac-nhan-kh.pdf", "application/pdf", PDF))
+                        .param("documentTypeCode", "ATT_CORRECTION_EVIDENCE").param("ownerEntityId", w.e().toString())
+                        .with(as(w.ess())))
+                .andExpect(status().isCreated())), "$.id"));
+        // nobody cites a file that is not correction evidence of the same employee
+        postJson(w.ess(), "/me/timesheet-corrections", """
+                {"workDate":"%s","correctionType":"MISSING_PUNCH","requestedOut":"%s","reasonText":"Quên chấm ra",
+                 "attachmentDocumentIds":["%s"]}""".formatted(MON, MON.atTime(17, 0).atZone(VN).toInstant(),
+                Ids.newId())).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("invalid-attachment"));
         String created = body(postJson(w.ess(), "/me/timesheet-corrections", """
-                {"workDate":"%s","correctionType":"MISSING_PUNCH","requestedOut":"%s","reasonText":"Quên chấm ra"}"""
-                .formatted(MON, MON.atTime(17, 0).atZone(VN).toInstant()))
+                {"workDate":"%s","correctionType":"MISSING_PUNCH","requestedOut":"%s","reasonText":"Quên chấm ra",
+                 "attachmentDocumentIds":["%s"]}""".formatted(MON, MON.atTime(17, 0).atZone(VN).toInstant(), evidence))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("PENDING"))
-                .andExpect(jsonPath("$.source").value("ESS")));
+                .andExpect(jsonPath("$.source").value("ESS"))
+                .andExpect(jsonPath("$.attachmentDocumentIds[0]").value(evidence.toString())));
         UUID correction = UUID.fromString(JsonPath.read(created, "$.id"));
+        // kept on the correction: HR / payroll (att.timesheet.view) see and open it; the download is audited
+        assertThat(ADMIN.queryForObject("select attachment_document_ids[1] from att.timesheet_correction where id = ?",
+                UUID.class, correction)).isEqualTo(evidence);
+        mvc.perform(get(BASE + "/timesheet-corrections/" + correction + "/attachments").with(as(w.admin())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].fileName").value("xac-nhan-kh.pdf"));
+        scans.report(w.tenant(), ADMIN.queryForObject("select object_key from core.document_version"
+                + " where tenant_id = ? and document_id = ?", String.class, w.tenant(), evidence), "CLEAN");
+        mvc.perform(post(BASE + "/timesheet-corrections/" + correction + "/attachments/" + evidence
+                + "/download-link").with(as(w.admin()))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.fileName").value("xac-nhan-kh.pdf"));
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from audit.audit_event where tenant_id = ? and action = 'DOWNLOAD_ATTACHMENT'
+                   and object_id = ?""", Integer.class, w.tenant(), correction)).isEqualTo(1);
+        // the line manager has no att.timesheet.view: neither the list nor the file
+        mvc.perform(get(BASE + "/timesheet-corrections/" + correction + "/attachments").with(as(w.manager())))
+                .andExpect(status().isForbidden());
         UUID instance = UUID.fromString(JsonPath.read(created, "$.workflowInstanceId"));
 
         // the employee (requester) attaches the proof to the request and cites it; the approver sees it
@@ -357,6 +392,13 @@ class EssRequestsIT extends IntegrationTest {
         assertThat(ADMIN.queryForObject("""
                 select count(*) from audit.audit_event where tenant_id = ? and action = 'DECLINE'
                    and object_id = ?""", Integer.class, w.tenant(), declined)).isEqualTo(1);
+        // the user who planned it is told (in-app + e-mail), with a link to the request; the employee is not
+        assertThat(notifications(w, w.admin(), "att.OvertimeConsentDeclined")).isEqualTo(1);
+        assertThat(notifications(w, w.ess(), "att.OvertimeConsentDeclined")).isZero();
+        assertThat(ADMIN.queryForObject("""
+                select deep_link from core.notification where tenant_id = ? and recipient_user_id = ?
+                   and event_code = 'att.OvertimeConsentDeclined' limit 1""", String.class, w.tenant(),
+                w.admin().userId())).isEqualTo("/attendance/overtime-requests/" + declined);
 
         // somebody else's overtime: neither consent nor decline
         UUID others = UUID.fromString(plan(w, w.other(), FUT.plusDays(3), "17:30", "18:30"));

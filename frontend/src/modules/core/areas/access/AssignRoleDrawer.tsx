@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { Checkbox, DatePicker, Form, Select } from 'antd';
+import { Checkbox, DatePicker, Form, Input, Select } from 'antd';
 import type { Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
@@ -16,6 +16,8 @@ import {
 import { useGrantRole, useRoles, useScopeLookup } from './queries';
 import { applyFieldErrors } from './formErrors';
 import './i18n';
+import { isGrantRequest } from './p2Api';
+import { ACCESS_P2_NS } from './p2i18n';
 
 interface FormValues {
   roleId: UUID;
@@ -24,12 +26,14 @@ interface FormValues {
   includeSubtree?: boolean;
   validFrom?: Dayjs | null;
   validTo?: Dayjs | null;
+  reason?: string;
 }
 
 /** "Assign role" drawer: role, scope type, scope objects (looked up per kind), subtree flag, validity. */
 export function AssignRoleDrawer({ userId, open, onClose }: { userId: UUID; open: boolean; onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const { t: ta } = useTranslation('core-access');
+  const { t: tp } = useTranslation(ACCESS_P2_NS);
   const fb = useFeedback();
   const [form] = Form.useForm<FormValues>();
   const roles = useRoles();
@@ -67,15 +71,23 @@ export function AssignRoleDrawer({ userId, open, onClose }: { userId: UUID; open
       return;
     }
     try {
-      await grant.mutateAsync({
+      const result = await grant.mutateAsync({
         roleId: values.roleId,
         scopeType: values.scopeType,
         scopeIds: scopeRequiresIds(values.scopeType) ? (values.scopeIds ?? []) : [],
         includeSubtree: values.scopeType === 'ORG_UNIT' ? !!values.includeSubtree : false,
         validFrom: values.validFrom ? values.validFrom.format(ISO_DATE) : null,
         validTo: values.validTo ? values.validTo.format(ISO_DATE) : null,
+        reason: values.reason?.trim() || null,
       });
-      fb.done(ta('assignments.granted'));
+      if (isGrantRequest(result)) {
+        // CORE-P2-01/02: a Tenant Owner's own request is self-approved in the workflow engine and comes back APPROVED
+        fb.done(tp(result.status === 'APPROVED' ? 'assignP2.selfApproved' : 'assignP2.submitted'));
+      } else if (result.sodWarnings?.length) {
+        fb.done(tp('assignP2.sodWarning', { rules: result.sodWarnings.map((w) => w.ruleCode).join(', ') }));
+      } else {
+        fb.done(ta('assignments.granted'));
+      }
       onClose();
     } catch (error) {
       applyFieldErrors(form, error);
@@ -138,6 +150,9 @@ export function AssignRoleDrawer({ userId, open, onClose }: { userId: UUID; open
         </Form.Item>
         <Form.Item name="validTo" label={ta('assignments.validTo')} extra={t('common.optional')}>
           <DatePicker format={DATE_FORMAT} style={{ width: '100%' }} />
+        </Form.Item>
+        <Form.Item name="reason" label={tp('assignP2.reason')} extra={tp('assignP2.reasonHint')}>
+          <Input.TextArea rows={2} maxLength={1000} />
         </Form.Item>
       </Form>
     </FormDrawer>

@@ -18,6 +18,7 @@ import vn.yourhrm.people.internal.application.separation.SeparationService;
 import vn.yourhrm.people.internal.application.separation.SeparationService.Resignation;
 import vn.yourhrm.people.internal.application.separation.SeparationService.SeparationResult;
 import vn.yourhrm.people.internal.application.separation.SeparationService.WithdrawalResult;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -25,6 +26,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * last working day, reason and note; the line manager and then HR approve in Core's inbox. Before approval the
  * employee withdraws freely; afterwards the withdrawal goes to HR for consent.
  */
+@Entitled("module.hr")
 @RestController
 @RequestMapping("/api/v1/people/me/resignation")
 class EssResignationController {

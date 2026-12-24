@@ -1,6 +1,14 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ISODate } from '@/shared/api';
-import { masterDataApi, type AdminUnitLevel } from './api';
+import {
+  exchangeRatesApi,
+  masterDataApi,
+  releaseNoticesApi,
+  type AdminUnitLevel,
+  type CreateRateRequest,
+  type RateFilter,
+  type UpdateRateRequest,
+} from './api';
 
 /** Reference data changes only with a back-office release, so it is cached for the session. */
 const STALE = 10 * 60_000;
@@ -95,4 +103,68 @@ export function useBankBranches(bankCode: string | undefined, q: string) {
 
 export function useMasterDataReleases() {
   return useQuery({ queryKey: masterDataKeys.releases, queryFn: masterDataApi.releases, staleTime: STALE });
+}
+
+// ------------------------------------------------------------------------------------------------ release notices
+
+export const releaseNoticeKeys = {
+  all: ['core', 'master-data-releases'] as const,
+  list: ['core', 'master-data-releases', 'list'] as const,
+  detail: (releaseNo: string) => ['core', 'master-data-releases', 'detail', releaseNo] as const,
+};
+
+export function useReleaseNotices() {
+  return useQuery({ queryKey: releaseNoticeKeys.list, queryFn: () => releaseNoticesApi.list(50) });
+}
+
+export function useReleaseNotice(releaseNo: string) {
+  return useQuery({ queryKey: releaseNoticeKeys.detail(releaseNo), queryFn: () => releaseNoticesApi.get(releaseNo) });
+}
+
+export function useAcknowledgeRelease() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (releaseNo: number | string) => releaseNoticesApi.acknowledge(releaseNo),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: releaseNoticeKeys.all }),
+  });
+}
+
+// ------------------------------------------------------------------------------------------------ exchange rates
+
+export const exchangeRateKeys = {
+  all: ['core', 'exchange-rates'] as const,
+  list: (filter: RateFilter) => ['core', 'exchange-rates', 'list', filter] as const,
+};
+
+export function useExchangeRates(filter: RateFilter) {
+  return useQuery({
+    queryKey: exchangeRateKeys.list(filter),
+    queryFn: () => exchangeRatesApi.list(filter),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** A mutation-like lookup: run when the user asks, the answer (or 404/422 problem) is shown under the box. */
+export function useRateAsOf() {
+  return useMutation({
+    mutationFn: (params: { from: string; to: string; rateType: string; date: string; maxAgeDays?: number }) =>
+      exchangeRatesApi.asOf(params),
+  });
+}
+
+function useRateMutation<V, R>(fn: (v: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: fn, onSuccess: () => void qc.invalidateQueries({ queryKey: exchangeRateKeys.all }) });
+}
+
+export function useCreateRate() {
+  return useRateMutation((body: CreateRateRequest) => exchangeRatesApi.create(body));
+}
+
+export function useUpdateRate() {
+  return useRateMutation(({ id, body }: { id: string; body: UpdateRateRequest }) => exchangeRatesApi.update(id, body));
+}
+
+export function useDeleteRate() {
+  return useRateMutation((id: string) => exchangeRatesApi.remove(id));
 }

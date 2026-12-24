@@ -15,6 +15,7 @@ import vn.yourhrm.people.api.EmployeeDirectory;
 import vn.yourhrm.people.api.EmployeeDirectory.EmployeeSnapshot;
 import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.internal.web.assignment.AsKnown;
+import vn.yourhrm.shared.auth.api.Baseline;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.common.error.ApiException;
 
@@ -24,6 +25,7 @@ import vn.yourhrm.shared.common.error.ApiException;
  * end of that day in Vietnam, or an ISO instant with offset; default = current knowledge). The salary summary is
  * present only for callers holding {@code hr.compensation.view} on the employment.
  */
+@Baseline("baseline.people.master")
 @RestController
 @RequestMapping("/api/v1/people")
 class EmployeeSnapshotController {

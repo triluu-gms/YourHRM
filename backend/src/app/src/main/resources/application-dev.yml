@@ -14,6 +14,9 @@ spring:
           issuer-uri: ${YHRM_JWT_ISSUER_URI:http://localhost:8180/realms/yourhrm}
 
 yhrm:
+  # A developer database may lag behind the branch: warn instead of refusing to start (./gradlew :app:dbMigrate).
+  schema-check:
+    mode: ${YHRM_SCHEMA_CHECK_MODE:warn}
   auth:
     jwt:
       dedicated-issuer-prefix: ${YHRM_JWT_DEDICATED_ISSUER_PREFIX:http://localhost:8180/realms/yhrm-t-}
@@ -31,6 +34,10 @@ yhrm:
     datasource:
       username: yhrm_app_pay
       password: ${YHRM_DB_PAY_PASSWORD:${YHRM_DB_PASSWORD:yhrm_dev}}
+  recruitment:
+    datasource:
+      username: yhrm_app_rec
+      password: ${YHRM_DB_REC_PASSWORD:${YHRM_DB_PASSWORD:yhrm_dev}}
   saas:
     datasource:
       username: yhrm_app_saas

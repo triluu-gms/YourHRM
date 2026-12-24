@@ -30,7 +30,7 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
 @Service
 public class SystemRoleService implements SystemRoles {
 
-    public static final int TEMPLATE_VERSION = 2;
+    public static final int TEMPLATE_VERSION = 3; // 3: LINE_MANAGER gains att.leave_request.view_attachment (ATT-061)
 
     private static final Logger log = LoggerFactory.getLogger(SystemRoleService.class);
 
@@ -69,6 +69,13 @@ public class SystemRoleService implements SystemRoles {
     static final Set<String> ATTENDANCE_ESS = Set.of("att.ess.view", "att.timesheet_correction.request",
             "att.overtime.request", "att.overtime.consent");
 
+    /**
+     * Time &amp; Attendance for the line manager (ATT-061, BRD review 2026-12-07 §3.3): the supporting files of the leave
+     * requests of the employees of the units they manage (derived scope ORG_UNIT with subtree), which they approve.
+     * T&amp;A audits every download.
+     */
+    static final Set<String> ATTENDANCE_LINE_MANAGER = Set.of("att.leave_request.view_attachment");
+
     /** Self-service a former employee keeps: own payslips and PIT certificates / annual income summary. */
     static final Set<String> FORMER_EMPLOYEE_SELF = Set.of("pay.payslip.self", "pay.pit.self");
 
@@ -95,7 +102,8 @@ public class SystemRoleService implements SystemRoles {
                             || ATTENDANCE_ESS.contains(p.code())),
             new Template(SystemRoleCodes.LINE_MANAGER, "Quản lý trực tiếp", "Line manager", FieldMaskLevel.PII,
                     p -> p.code().equals(CorePermissions.ORG_UNIT_VIEW) || p.code().equals(CorePermissions.LOCATION_VIEW)
-                            || p.code().equals(CorePermissions.JOB_CATALOGUE_VIEW)),
+                            || p.code().equals(CorePermissions.JOB_CATALOGUE_VIEW)
+                            || ATTENDANCE_LINE_MANAGER.contains(p.code())),
             // Former employees keep read access to their own payslips and PIT certificates (GAP-036, BR-SAAS-017) and
             // their signed contracts and decisions within the access window (US-PPL-077); other self-service (loans,
             // requests, the People ESS pages) ends with the employment.

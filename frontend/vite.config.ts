@@ -63,6 +63,8 @@ export default defineConfig(({ mode }) => {
       include: ['src/**/*.test.{ts,tsx}'],
       css: false,
       testTimeout: 15_000,
+      // Ant Design + full upload flows starve each other on one worker per core: findBy* then times out at random
+      maxWorkers: '50%',
     },
   };
 });

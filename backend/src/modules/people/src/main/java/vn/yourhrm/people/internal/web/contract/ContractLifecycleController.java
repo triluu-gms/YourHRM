@@ -38,11 +38,13 @@ import vn.yourhrm.people.internal.application.contract.ContractSuspensionService
 import vn.yourhrm.people.internal.application.contract.ProbationService;
 import vn.yourhrm.people.internal.application.contract.ProbationService.Recorded;
 import vn.yourhrm.people.internal.web.contract.ContractController.TermsRequest;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
  * Probation results, appendices, suspensions, the expiry list and contract documents (US-PPL-049/051/053/054/055).
  */
+@Entitled(value = "module.hr", legalEntityOf = "hr.employment", recordParam = "employmentId")
 @RestController
 @RequestMapping("/api/v1/people")
 class ContractLifecycleController {

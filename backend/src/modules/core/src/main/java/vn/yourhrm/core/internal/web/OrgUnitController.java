@@ -50,11 +50,12 @@ class OrgUnitController {
             UUID locationId,
             UUID costCentreId,
             UUID managerUserId,
-            Integer sortOrder) {
+            Integer sortOrder,
+            UUID managerPositionId) {
 
         Attributes toAttributes() {
             return new Attributes(nameVi, nameEn, typeId, parentId, legalEntityId, locationId, costCentreId,
-                    managerUserId, sortOrder);
+                    managerUserId, sortOrder, managerPositionId);
         }
     }
 
@@ -113,6 +114,7 @@ class OrgUnitController {
     @PostMapping
     @RequiresPermission(CorePermissions.ORG_UNIT_CREATE)
     public ResponseEntity<OrgUnitView> create(@Valid @RequestBody CreateOrgUnitRequest req) {
+        orgUnits.requireDirectEditAllowed(null, req.validFrom(), null);
         OrgUnitView created = orgUnits.create(req.code(), req.validFrom(), req.attributes().toAttributes());
         return ResponseEntity.created(URI.create("/api/v1/core/org-units/" + created.id())).body(created);
     }
@@ -121,12 +123,14 @@ class OrgUnitController {
     @PostMapping("/{orgUnitId}/versions")
     @RequiresPermission(CorePermissions.ORG_UNIT_UPDATE)
     public OrgUnitView changeFrom(@PathVariable UUID orgUnitId, @Valid @RequestBody ChangeOrgUnitRequest req) {
+        orgUnits.requireDirectEditAllowed(orgUnitId, req.effectiveFrom(), req.attributes().toAttributes());
         return orgUnits.changeFrom(orgUnitId, req.effectiveFrom(), req.attributes().toAttributes(), req.version());
     }
 
     @PostMapping("/{orgUnitId}/close")
     @RequiresPermission(CorePermissions.ORG_UNIT_UPDATE)
     public OrgUnitView close(@PathVariable UUID orgUnitId, @Valid @RequestBody CloseOrgUnitRequest req) {
+        orgUnits.requireDirectEditAllowed(null, req.effectiveFrom(), null);
         return orgUnits.close(orgUnitId, req.effectiveFrom(), req.version());
     }
 

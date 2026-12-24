@@ -62,7 +62,7 @@ public class TimesheetStore {
             String correctionType, Instant requestedInAt, Instant requestedOutAt, String requestedCode,
             String fieldChanges, String reasonCode, String reasonText, String source, UUID bulkBatchId, String status,
             UUID workflowInstanceId, Instant decidedAt, UUID decidedBy, Integer appliedCalcVersion, Instant createdAt,
-            UUID createdBy, int version) {
+            UUID createdBy, int version, List<UUID> attachmentDocumentIds) {
     }
 
     public record NewCorrection(UUID employmentId, LocalDate workDate, UUID legalEntityId, UUID orgUnitId,
@@ -436,13 +436,14 @@ public class TimesheetStore {
             select id, employment_id, work_date, legal_entity_id, org_unit_id, correction_type, requested_in_at,
                    requested_out_at, requested_code, field_changes::text as field_changes, reason_code, reason_text,
                    source, bulk_batch_id, status, workflow_instance_id, decided_at, decided_by, applied_calc_version,
-                   created_at, created_by, version
+                   created_at, created_by, version, attachment_document_ids
               from att.timesheet_correction
             """;
 
     private static CorrectionRow correction(ResultSet rs, int n) throws SQLException {
         int applied = rs.getInt("applied_calc_version");
         Integer appliedV = rs.wasNull() ? null : applied;
+        Array att = rs.getArray("attachment_document_ids");
         return new CorrectionRow(rs.getObject("id", UUID.class), rs.getObject("employment_id", UUID.class),
                 rs.getObject("work_date", LocalDate.class), rs.getObject("legal_entity_id", UUID.class),
                 rs.getObject("org_unit_id", UUID.class), rs.getString("correction_type"),
@@ -451,7 +452,8 @@ public class TimesheetStore {
                 rs.getString("source"), rs.getObject("bulk_batch_id", UUID.class), rs.getString("status"),
                 rs.getObject("workflow_instance_id", UUID.class), instant(rs, "decided_at"),
                 rs.getObject("decided_by", UUID.class), appliedV, instant(rs, "created_at"),
-                rs.getObject("created_by", UUID.class), rs.getInt("version"));
+                rs.getObject("created_by", UUID.class), rs.getInt("version"),
+                att == null ? List.of() : Arrays.asList((UUID[]) att.getArray()));
     }
 
     public Optional<CorrectionRow> correction(UUID id) {

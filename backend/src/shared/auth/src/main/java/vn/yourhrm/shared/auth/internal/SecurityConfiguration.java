@@ -28,6 +28,8 @@ import org.springframework.security.oauth2.server.resource.web.authentication.Be
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import vn.yourhrm.shared.auth.api.EntitlementCheck;
+import vn.yourhrm.shared.auth.api.spi.LegalEntityLookup;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.auth.api.spi.UserAccountResolver;
@@ -49,9 +51,12 @@ public class SecurityConfiguration implements WebMvcConfigurer {
     private final ObjectProvider<Entitlements> entitlements;
     private final ObjectProvider<TenantStates> tenantStates;
     private final ObjectProvider<TenantRealms> tenantRealms;
+    private final ObjectProvider<EntitlementCheck> entitlementCheck;
 
     public SecurityConfiguration(ObjectProvider<Entitlements> entitlements,
-            ObjectProvider<TenantStates> tenantStates, ObjectProvider<TenantRealms> tenantRealms) {
+            ObjectProvider<TenantStates> tenantStates, ObjectProvider<TenantRealms> tenantRealms,
+            ObjectProvider<EntitlementCheck> entitlementCheck) {
+        this.entitlementCheck = entitlementCheck;
         this.entitlements = entitlements;
         this.tenantStates = tenantStates;
         this.tenantRealms = tenantRealms;
@@ -139,6 +144,12 @@ public class SecurityConfiguration implements WebMvcConfigurer {
         return iss -> iss != null && ((!shared.isEmpty() && shared.equals(iss)) || dedicated.matcher(iss).matches());
     }
 
+    /** Entitlement check for a legal entity found in a body or a record (BR-SAAS-008). */
+    @Bean
+    EntitlementCheck entitlementCheck(ObjectProvider<LegalEntityLookup> lookups) {
+        return new EntitlementCheck(entitlements, lookups);
+    }
+
     /** {@code @RequiresPermission} on any Spring bean method (controllers, application services). */
     @Bean
     @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
@@ -158,7 +169,8 @@ public class SecurityConfiguration implements WebMvcConfigurer {
         registry.addInterceptor(new EndpointDeclarationGuard()).addPathPatterns("/api/**")
                 .excludePathPatterns(PLATFORM_PATHS);
         registry.addInterceptor(new PlatformRoleGuard()).addPathPatterns(PLATFORM_PATHS);
-        registry.addInterceptor(new EntitlementGuard(entitlements)).addPathPatterns("/api/**")
+        registry.addInterceptor(new EntitlementGuard(entitlements, entitlementCheck))
+                .addPathPatterns("/api/**")
                 .excludePathPatterns(PLATFORM_PATHS);
         // US-SAAS-002: suspended / locked / unavailable tenants (BR-SAAS-001)
         registry.addInterceptor(new TenantStateGuard(tenantStates)).addPathPatterns("/api/**")

@@ -73,6 +73,11 @@ class TenantLifecycleIT extends IntegrationTest {
         assertThat(count("select count(*) from saas.billing_party_legal_entity where tenant_id = ? and legal_entity_id = ?",
                 tenant, le)).isEqualTo(1);
         assertThat(count("select count(*) from core.company_group where tenant_id = ?", tenant)).isEqualTo(1);
+        // CORE-P2-03: a new tenant starts with reorg packages (simple renames stay direct)
+        assertThat(ADMIN.queryForObject("""
+                select value #>> '{}' from core.setting_value
+                 where tenant_id = ? and setting_key = 'core.org_change_mode' and scope_level = 'TENANT'""",
+                String.class, tenant)).isEqualTo("PACKAGE_EXCEPT_RENAME");
         UUID ownerUser = ADMIN.queryForObject("select id from core.user_account where tenant_id = ? and identity_id = ?",
                 UUID.class, tenant, ownerIdentity);
         assertThat(count("""

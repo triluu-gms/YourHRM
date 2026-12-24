@@ -5,7 +5,8 @@
     "hint": "Up to {max} files (PDF, Word, Excel, PNG/JPEG or CSV) within the company's size limit. They are attached to the approval request and virus-scanned before they can be opened.",
     "remove": "Remove {name}",
     "comment": "Supporting documents",
-    "failed": "The request was submitted, but these files could not be attached: {names}. Add them from the approval request."
+    "failed": "The request was submitted, but these files could not be attached: {names}. Add them from the approval request.",
+    "show": "Show the {count, plural, one {# attached file} other {# attached files}}"
   },
   "codes": {
     "title": "Attendance codes",

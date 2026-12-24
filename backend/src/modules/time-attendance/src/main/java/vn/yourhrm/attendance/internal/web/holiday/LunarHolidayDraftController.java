@@ -16,6 +16,7 @@ import vn.yourhrm.attendance.api.AttendancePermissions;
 import vn.yourhrm.attendance.internal.application.holiday.LunarHolidayDraftService;
 import vn.yourhrm.attendance.internal.application.holiday.LunarHolidayDraftService.ApplyResult;
 import vn.yourhrm.attendance.internal.application.holiday.LunarHolidayDraftService.DraftView;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -23,6 +24,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * apply, discard. See {@link LunarHolidayDraftService}.
  */
 @RestController
+@Entitled("module.att")
 @RequestMapping("/api/v1/attendance/holiday-calendars/{calendarId}/lunar-drafts")
 class LunarHolidayDraftController {
 

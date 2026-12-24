@@ -143,6 +143,8 @@ export interface CorrectionRow {
   createdAt: ISOInstant;
   createdBy?: UUID | null;
   version: number;
+  /** Correction evidence the request cites (BR-ATT-036), opened through `/timesheet-corrections/{id}/attachments`. */
+  attachmentDocumentIds?: UUID[] | null;
 }
 
 /** `PunchStore.PunchRow` (restated: the devices area owns its own copy). `localTs` is the device's local time. */

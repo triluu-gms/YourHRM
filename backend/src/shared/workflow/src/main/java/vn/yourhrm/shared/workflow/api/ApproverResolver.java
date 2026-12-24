@@ -16,8 +16,9 @@ import java.util.Objects;
  *   <li>{@code USER}: {@code userId};</li>
  *   <li>{@code REQUESTER_PICK}: optional {@code roleCode} restricting the choice to the ROLE_IN_SCOPE pool;</li>
  *   <li>{@code REQUEST_FIELD}: {@code field}, a condition value holding a user id (e.g. the project manager);</li>
- *   <li>{@code POSITION_HOLDER} (needs positions, P2) and {@code FUNCTIONAL_MANAGER} (P3): accepted in definitions
- *       but resolve to nothing, so the step's fallback applies.</li>
+ *   <li>{@code POSITION_HOLDER}: {@code positionId}, the holders of the position (People's position holders; nobody
+ *       until People implements them, so the step's fallback applies);</li>
+ *   <li>{@code FUNCTIONAL_MANAGER} (P3): accepted in definitions but resolves to nothing.</li>
  * </ul>
  */
 public record ApproverResolver(Type type, Map<String, String> params) {

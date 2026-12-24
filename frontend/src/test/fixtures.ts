@@ -43,6 +43,9 @@ export const meFixture: Me = {
     'core.audit.view', 'core.audit.view_sensitive',
     'core.document_template.view', 'core.document_template.manage',
     'core.import.view', 'core.import.run', 'core.support_session.view',
+    // Dev3 core-p2
+    'core.sod_rule.view', 'core.sod_rule.manage', 'core.notification_template.manage', 'core.code_list.manage',
+    'core.custom_field.view', 'core.custom_field.manage', 'core.config.export', 'core.config.import',
     // People (backend PeoplePermissions)
     'hr.employee.view', 'hr.employee.export', 'hr.person.create', 'hr.person.update', 'hr.person.view_sensitive',
     'hr.person.merge', 'hr.employment.create', 'hr.employment.update', 'hr.assignment.update',

@@ -34,6 +34,9 @@ public final class PostgresTestDatabase {
     /** Payroll's own pool (ADR-0021). */
     public static final String PAY_ROLE = "yhrm_app_pay";
     public static final String PAY_PASSWORD = "test-only-app-pay";
+    /** Recruitment's own pool (ADR-0021). */
+    public static final String REC_ROLE = "yhrm_app_rec";
+    public static final String REC_PASSWORD = "test-only-app-rec";
 
     public static final String SAAS_ROLE = "yhrm_app_saas";
     public static final String SAAS_PASSWORD = "test-only-app-saas";
@@ -107,6 +110,7 @@ public final class PostgresTestDatabase {
             psql(pg, "-c", "ALTER ROLE " + HR_ROLE + " PASSWORD '" + HR_PASSWORD + "'");
             psql(pg, "-c", "ALTER ROLE " + ATT_ROLE + " PASSWORD '" + ATT_PASSWORD + "'");
             psql(pg, "-c", "ALTER ROLE " + PAY_ROLE + " PASSWORD '" + PAY_PASSWORD + "'");
+            psql(pg, "-c", "ALTER ROLE " + REC_ROLE + " PASSWORD '" + REC_PASSWORD + "'");
             psql(pg, "-c", "ALTER ROLE " + SAAS_ROLE + " PASSWORD '" + SAAS_PASSWORD + "'");
             psql(pg, "-c", "ALTER ROLE " + PLATFORM_ROLE + " PASSWORD '" + PLATFORM_PASSWORD + "'");
             psql(pg, "-c", "ALTER ROLE " + RELAY_ROLE + " PASSWORD '" + RELAY_PASSWORD + "'");

@@ -20,6 +20,8 @@ import vn.yourhrm.core.api.CorePermissions;
 import vn.yourhrm.core.internal.application.RoleAssignmentService;
 import vn.yourhrm.core.internal.application.RoleAssignmentService.AssignmentView;
 import vn.yourhrm.core.internal.application.RoleAssignmentService.GrantCommand;
+import vn.yourhrm.core.internal.application.RoleGrantService;
+import vn.yourhrm.core.internal.application.RoleGrantService.GrantOutcome;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.auth.api.ScopeType;
 
@@ -29,16 +31,19 @@ import vn.yourhrm.shared.auth.api.ScopeType;
 class RoleAssignmentController {
 
     private final RoleAssignmentService assignments;
+    private final RoleGrantService grants;
 
-    RoleAssignmentController(RoleAssignmentService assignments) {
+    RoleAssignmentController(RoleAssignmentService assignments, RoleGrantService grants) {
         this.assignments = assignments;
+        this.grants = grants;
     }
 
     /**
      * @param validTo exclusive end date ({@code [validFrom, validTo)}); {@code null} = open-ended
+     * @param reason  required when the role is privileged and needs approval (BR-CORE-036)
      */
     record GrantRequest(@NotNull UUID roleId, @NotNull ScopeType scopeType, Set<UUID> scopeIds,
-            Boolean includeSubtree, LocalDate validFrom, LocalDate validTo) {
+            Boolean includeSubtree, LocalDate validFrom, LocalDate validTo, String reason) {
     }
 
     @GetMapping
@@ -50,9 +55,16 @@ class RoleAssignmentController {
 
     @PostMapping
     @RequiresPermission(value = CorePermissions.ROLE_ASSIGNMENT_CREATE, tenantWide = true)
-    public ResponseEntity<AssignmentView> grant(@PathVariable UUID userId, @Valid @RequestBody GrantRequest req) {
-        AssignmentView v = assignments.grant(userId, new GrantCommand(req.roleId(), req.scopeType(), req.scopeIds(),
-                req.includeSubtree(), req.validFrom(), req.validTo()));
+    public ResponseEntity<Object> grant(@PathVariable UUID userId, @Valid @RequestBody GrantRequest req) {
+        GrantOutcome out = grants.grantOrRequest(userId, new GrantCommand(req.roleId(), req.scopeType(),
+                req.scopeIds(), req.includeSubtree(), req.validFrom(), req.validTo()), req.reason());
+        if (out.request() != null) {
+            // BR-CORE-036: a privileged role waits for approval; 202 with the grant request
+            return ResponseEntity.accepted()
+                    .location(URI.create("/api/v1/core/role-grant-requests/" + out.request().id()))
+                    .body(out.request());
+        }
+        AssignmentView v = out.assignment();
         return ResponseEntity.created(URI.create("/api/v1/core/users/" + userId + "/role-assignments/" + v.id()))
                 .body(v);
     }

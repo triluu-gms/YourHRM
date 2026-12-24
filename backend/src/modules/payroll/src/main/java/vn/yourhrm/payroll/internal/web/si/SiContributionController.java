@@ -16,12 +16,14 @@ import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.api.SiContributionHistory.Month;
 import vn.yourhrm.payroll.api.SiContributionHistory.Years;
 import vn.yourhrm.payroll.internal.application.si.SiLedgerService;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
  * The SI contribution history of an employment (US-PAY-064): the current row per month and type, the years of
  * contribution, and manual adjustments. Amounts in VND; rates as fractions.
  */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll/si-contributions")
 class SiContributionController {

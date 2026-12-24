@@ -127,7 +127,19 @@
       "oaOdRate": "Tỷ lệ đóng BHTNLĐ-BNN",
       "oaOdDecisionRef": "Số quyết định giảm mức đóng",
       "oaOdDecisionDocId": "Tài liệu quyết định (mã)",
-      "initialStatus": "Trạng thái ban đầu"
+      "initialStatus": "Trạng thái ban đầu",
+      "legalRepSignatureDocId": "Chữ ký người đại diện",
+      "legalRepIdDocId": "Giấy tờ tùy thân người đại diện"
+    },
+    "repDocs": {
+      "upload": "Tải lên",
+      "replace": "Thay tệp",
+      "remove": "Bỏ",
+      "scanning": "Đang quét virus tệp vừa tải lên…",
+      "scanPending": "Tệp chưa quét xong. Hãy thử lại sau ít phút; tệp chỉ được gắn khi kết quả quét sạch.",
+      "infected": "Tệp bị phát hiện mã độc và đã bị cách ly.",
+      "idHint": "Ảnh hoặc PDF (≤ 5 MB). Tệp mật: chỉ người được sửa pháp nhân xem được, mọi lần mở đều được ghi nhật ký.",
+      "afterCreate": "Chữ ký và giấy tờ tùy thân của người đại diện được tải lên sau khi tạo pháp nhân (Phiên bản mới)."
     }
   },
   "location": {

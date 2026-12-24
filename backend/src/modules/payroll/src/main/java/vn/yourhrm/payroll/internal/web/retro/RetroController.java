@@ -13,9 +13,12 @@ import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.application.retro.RetroService;
 import vn.yourhrm.payroll.internal.application.retro.RetroService.CaseView;
 import vn.yourhrm.payroll.internal.application.retro.RetroService.DetectResult;
+import vn.yourhrm.shared.auth.api.Entitled;
+import vn.yourhrm.shared.auth.api.EntitlementCheck;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /** Retro work items (US-PAY-085/086): detection, the list and cancellation. */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll/retro")
 class RetroController {
@@ -27,14 +30,17 @@ class RetroController {
     }
 
     private final RetroService retro;
+    private final EntitlementCheck entitlement;
 
-    RetroController(RetroService retro) {
+    RetroController(RetroService retro, EntitlementCheck entitlement) {
+        this.entitlement = entitlement;
         this.retro = retro;
     }
 
     @PostMapping("/detect")
     @RequiresPermission(PayrollPermissions.RUN_UPDATE)
     public DetectResult detect(@RequestBody(required = false) DetectRequest request) {
+        entitlement.requireChange("module.pay", request == null ? null : request.legalEntityId());
         return retro.detect(request == null ? null : request.legalEntityId());
     }
 

@@ -7,7 +7,7 @@ import vn.yourhrm.core.internal.application.PermissionCatalogueRegistrar;
 import vn.yourhrm.core.internal.application.ProcessTypeRegistrar;
 import vn.yourhrm.core.internal.application.SettingRegistrar;
 
-/** Test-only beans: the {@link StatementRecorder} DataSource wrapper, stand-ins of the SaaS ports (plan limits, legal
+/** Test-only beans: the {@link StatementRecorder} DataSource wrapper, stand-ins of the SaaS ports (plan limits, entitlements, legal
  * pack, support grants, e-mail, object storage, key service, subject keys, go-live locks), pretend module catalogues and the
  * {@link RecordedEvents} event recorder. */
 @TestConfiguration(proxyBeanMethods = false)
@@ -24,8 +24,23 @@ public class RecordingDataSourceConfig {
     }
 
     @Bean
+    TestCustomFieldTargets testCustomFieldTargets() {
+        return new TestCustomFieldTargets();
+    }
+
+    @Bean
+    FlakyRetiredReferences flakyRetiredReferences() {
+        return new FlakyRetiredReferences();
+    }
+
+    @Bean
     TestTenantLimits tenantLimits() {
         return new TestTenantLimits();
+    }
+
+    @Bean
+    TestEntitlements entitlements() {
+        return new TestEntitlements();
     }
 
     @Bean
@@ -61,6 +76,11 @@ public class RecordingDataSourceConfig {
     @Bean
     TestObjectStorage objectStorage() {
         return new TestObjectStorage();
+    }
+
+    @Bean
+    TestESignatureProvider esignatureProvider() {
+        return new TestESignatureProvider();
     }
 
     @Bean

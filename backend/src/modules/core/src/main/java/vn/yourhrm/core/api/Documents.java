@@ -4,6 +4,7 @@ import java.net.URI;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -62,6 +63,29 @@ public interface Documents {
      * the types it owns.
      */
     byte[] content(UUID documentId, int versionNo);
+
+    /**
+     * Metadata of a document without the user check, for the owning module's own server-side checks after it
+     * authorised the caller on the owner record (e.g. T&amp;A checks that a correction request cites evidence of the
+     * same employment). Must only be used for documents of the types the calling module owns.
+     */
+    Optional<DocumentView> find(UUID documentId);
+
+    /**
+     * A short-lived signed URL of a clean version (null = current) without the owner-record check, for the owning
+     * module after it authorised the caller itself on a record the file belongs to (e.g. T&amp;A: the line manager of
+     * the employment opens the evidence of a leave request, ATT-061). The scan, TTL and download audit rules apply as
+     * for {@link #downloadLink}. Must only be used for documents of the types the calling module owns.
+     */
+    DownloadLink trustedLink(UUID documentId, Integer versionNo);
+
+    /**
+     * Stores a user upload without the owner-record check, for the owning module after it authorised the caller itself
+     * (e.g. Recruitment: the career-site service account or an employee applying on the internal board attaches a CV
+     * to the candidate profile the application intake created). Validated and antivirus-scanned like {@link #upload}.
+     * Must only be used for documents of the types the calling module owns.
+     */
+    DocumentView trustedUpload(Upload upload);
 
     /**
      * Stores a file the calling module produced itself (not a user upload): ACTIVE at once, no antivirus scan, no

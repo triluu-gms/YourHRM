@@ -334,6 +334,11 @@ public class LeaveBalanceService implements LeaveSettlements, LeaveBalances {
         return accrualRun(null, month);
     }
 
+    /** {@link #systemAccrual(YearMonth)} for one legal entity (the nightly job, where T&amp;A is entitled). */
+    public RunSummary systemAccrual(YearMonth month, UUID legalEntityId) {
+        return accrualRun(legalEntityId, month);
+    }
+
     private RunSummary accrualRun(UUID legalEntityId, YearMonth month) {
         if (month == null || month.isAfter(YearMonth.from(clock.today()))) {
             throw invalid("invalid-month", "Give a month that has started");
@@ -362,15 +367,39 @@ public class LeaveBalanceService implements LeaveSettlements, LeaveBalances {
     }
 
     private boolean accrue(UUID employmentId, TypeRow t, YearMonth month, boolean monthOver) {
+        AccrualDue d = due(employmentId, t, month, monthOver).orElse(null);
+        if (d == null || d.amount().signum() <= 0) {
+            return false;
+        }
+        var where = punches.placement(employmentId, d.ref()).orElse(null);
+        return store.insertTxn(new NewTxn(employmentId, d.facts().legalEntityId(),
+                where == null ? null : where.orgUnitId(), t.id(), t.data().code(), d.year(), "ACCRUE", d.amount(),
+                d.ref(), month.atDay(1), null, null, "ACCRUAL_RUN", null, null, null, "SYSTEM"));
+    }
+
+    /**
+     * What the accrual of {@code month} is with today's facts.
+     *
+     * @param ref the date the accrual is booked on (the month end, or the last working day in that month)
+     */
+    private record AccrualDue(EmploymentFacts facts, int year, LocalDate ref, BigDecimal amount) {
+    }
+
+    /**
+     * The accrual of {@code month} with today's facts: empty when the month accrues nothing under the type (no
+     * employment or policy, before the leave year's counting start, a month still running, or not the month of an
+     * up-front grant); otherwise the amount, which is zero for a MONTHLY month that earns no leave.
+     */
+    private Optional<AccrualDue> due(UUID employmentId, TypeRow t, YearMonth month, boolean monthOver) {
         LocalDate monthEnd = month.atEndOfMonth();
         EmploymentFacts f = store.employment(employmentId, monthEnd).orElse(null);
         if (f == null) {
-            return false;
+            return Optional.empty();
         }
         LocalDate ref = f.lastDay() != null && f.lastDay().isBefore(monthEnd) ? f.lastDay() : monthEnd;
         PolicyData p = policy(t, f, ref).orElse(null);
         if (p == null || "NONE".equals(p.accrualMethod())) {
-            return false;
+            return Optional.empty();
         }
         int sm = p.leaveYearStartMonth();
         int year = LeaveRules.leaveYearOf(month.atDay(1), sm);
@@ -379,12 +408,15 @@ public class LeaveBalanceService implements LeaveSettlements, LeaveBalances {
         Optional<LedgerRow> opening = store.opening(employmentId, t.id(), year);
         LocalDate countFrom = opening.map(o -> o.txnDate().withDayOfMonth(1)).filter(d -> d.isAfter(ys)).orElse(ys);
         if (month.atDay(1).isBefore(countFrom)) {
-            return false;
+            return Optional.empty();
         }
         BigDecimal amount;
         if ("MONTHLY".equals(p.accrualMethod())) {
-            if (!monthOver || !entitlements.counts(f, p.prorationRule(), ys, month)) {
-                return false;
+            if (!monthOver) {
+                return Optional.empty();
+            }
+            if (!entitlements.counts(f, p.prorationRule(), ys, month)) {
+                return Optional.of(new AccrualDue(f, year, ref, BigDecimal.ZERO));
             }
             int k = entitlements.countedMonths(f, p.prorationRule(), ys, countFrom, monthEnd);
             amount = LeaveRules.monthlyStep(entitlements.annual(t, p, f, ref), k);
@@ -392,20 +424,105 @@ public class LeaveBalanceService implements LeaveSettlements, LeaveBalances {
             // up-front grant: in the first month of the leave year, or of the employment within it
             LocalDate firstEmployed = f.hireDate().isAfter(countFrom) ? f.hireDate() : countFrom;
             if (!YearMonth.from(firstEmployed).equals(month) || opening.isPresent()) {
-                return false;
+                return Optional.empty();
             }
             LocalDate until = "PRORATA".equals(p.accrualMethod()) && f.lastDay() != null && f.lastDay().isBefore(ye)
                     ? f.lastDay() : ye;
             int months = entitlements.countedMonths(f, p.prorationRule(), ys, firstEmployed, until);
             amount = LeaveRules.share(entitlements.annual(t, p, f, firstEmployed), months);
         }
-        if (amount.signum() <= 0) {
-            return false;
+        return Optional.of(new AccrualDue(f, year, ref, amount.signum() < 0 ? BigDecimal.ZERO : amount));
+    }
+
+    // ---------------------------------------------------------------------------------- accrual recompute
+
+    /** {@code ref_type} of the ADJUST rows that correct an accrual already booked ({@link #recomputeAccrual}). */
+    static final String REF_ACCRUAL_RECALC = "ACCRUAL_RECALC";
+
+    /**
+     * Recomputes the accrual already booked for the months of the leave years touching {@code [from, to]} (to null =
+     * today) after a fact behind it changed for past months: a contract suspension arrived, was shortened or ended
+     * (ATT-039, Q12; BRD review 2026-12-07 §3.3). [verify-legal] Days of a suspension do not count towards the leave
+     * entitlement (assumption of Q12 in the BRD review 2026-12-07, not confirmed law: to be confirmed by the VN labour
+     * consultant), so a month may stop earning leave and the steps of the later months move.
+     *
+     * <p>The ledger is append-only: a difference between what the month's accrual is now and what is booked for it
+     * (its ACCRUE row plus earlier corrections) is written as an ADJUST row ({@value #REF_ACCRUAL_RECALC}, with the
+     * month in {@code accrual_month} and a reason), never by changing the ACCRUE row. As for daily processing, a month
+     * whose booking date lies in a CLOSED or LOCKED attendance period is never changed in place: its correction is
+     * dated today, i.e. it lands in the current open period as an adjustment entry (BR-ATT-071, BR-ATT-079). Only
+     * months the accrual run has already reached are recomputed (a booking exists for the month or a later one of the
+     * same leave year); the following runs accrue the next months with the new facts. Idempotent.
+     *
+     * <p>System call (no user check): the trigger is People's suspension event, applied by T&amp;A's projection.
+     *
+     * @return the number of ADJUST rows written
+     */
+    public int recomputeAccrual(UUID employmentId, LocalDate from, LocalDate to) {
+        LocalDate today = clock.today();
+        LocalDate end = to == null || to.isAfter(today) ? today : to;
+        if (from == null || from.isAfter(end)) {
+            return 0;
         }
-        var where = punches.placement(employmentId, ref).orElse(null);
-        return store.insertTxn(new NewTxn(employmentId, f.legalEntityId(), where == null ? null : where.orgUnitId(),
-                t.id(), t.data().code(), year, "ACCRUE", amount, ref, month.atDay(1), null, null, "ACCRUAL_RUN", null,
-                null, null, "SYSTEM"));
+        Integer written = perEmployment.execute(s -> {
+            int n = 0;
+            for (TypeRow t : store.types()) {
+                if (t.data().tracksBalance() && "ACTIVE".equals(t.data().status())) {
+                    n += recompute(employmentId, t, from, end, today);
+                }
+            }
+            return n;
+        });
+        return written == null ? 0 : written;
+    }
+
+    private int recompute(UUID employmentId, TypeRow t, LocalDate from, LocalDate to, LocalDate today) {
+        EmploymentFacts f = store.employment(employmentId, from).or(() -> store.employment(employmentId, to))
+                .orElse(null);
+        if (f == null) {
+            return 0;
+        }
+        int sm = startMonth(t, f, from);
+        int firstYear = LeaveRules.leaveYearOf(from, sm);
+        int lastYear = LeaveRules.leaveYearOf(to, sm);
+        YearMonth lastOver = YearMonth.from(today).minusMonths(1);
+        int written = 0;
+        for (int year = firstYear; year <= lastYear; year++) {
+            Optional<LocalDate> lastBooked = store.lastAccrualMonth(employmentId, t.id(), year);
+            if (lastBooked.isEmpty()) {
+                continue; // the accrual run has not reached this leave year: it accrues with the new facts
+            }
+            YearMonth stop = YearMonth.from(lastBooked.get()).isBefore(lastOver)
+                    ? YearMonth.from(lastBooked.get()) : lastOver;
+            for (YearMonth m = YearMonth.from(LeaveRules.yearStart(year, sm)); !m.isAfter(stop); m = m.plusMonths(1)) {
+                AccrualDue d = due(employmentId, t, m, true).orElse(null);
+                if (d == null || d.year() != year) {
+                    continue;
+                }
+                BigDecimal booked = store.accrualBooked(employmentId, t.id(), m.atDay(1));
+                BigDecimal delta = d.amount().subtract(booked);
+                if (delta.signum() == 0) {
+                    continue;
+                }
+                // never change a month of a CLOSED / LOCKED period in place: the correction goes to today. Any
+                // timesheet day of the month counts (its last day may be a rest day without a timesheet row).
+                boolean frozen = store.anyClosedPeriodIn(employmentId, m.atDay(1), d.ref());
+                LocalDate date = frozen ? today : d.ref();
+                var where = punches.placement(employmentId, date).orElse(null);
+                String reason = "Accrual of " + m + " recomputed after a contract suspension change: "
+                        + booked.stripTrailingZeros().toPlainString() + " -> "
+                        + d.amount().stripTrailingZeros().toPlainString() + " [verify-legal]";
+                store.insertTxn(new NewTxn(employmentId, d.facts().legalEntityId(),
+                        where == null ? null : where.orgUnitId(), t.id(), t.data().code(), year, "ADJUST", delta,
+                        date, m.atDay(1), null, null, REF_ACCRUAL_RECALC, null, reason, null, "SYSTEM"));
+                audit.record(new BusinessAction("ACCRUAL_RECOMPUTE", "att", "leave_balance", employmentId,
+                        d.facts().legalEntityId(), Map.of("leaveType", t.data().code(), "leaveYear",
+                                String.valueOf(year), "month", m.toString(), "quantity", delta.toPlainString(),
+                                "date", date.toString(), "frozenPeriod", String.valueOf(frozen))));
+                written++;
+            }
+        }
+        return written;
     }
 
     // --------------------------------------------------------------------------------------------- year end
@@ -423,6 +540,11 @@ public class LeaveBalanceService implements LeaveSettlements, LeaveBalances {
     /** {@link #runYearEnd} for the whole tenant without a permission check (nightly job only). */
     public RunSummary systemYearEnd(int year) {
         return yearEndRun(null, year);
+    }
+
+    /** {@link #systemYearEnd(int)} for one legal entity (the nightly job, where T&amp;A is entitled). */
+    public RunSummary systemYearEnd(int year, UUID legalEntityId) {
+        return yearEndRun(legalEntityId, year);
     }
 
     private RunSummary yearEndRun(UUID legalEntityId, int year) {
@@ -514,6 +636,11 @@ public class LeaveBalanceService implements LeaveSettlements, LeaveBalances {
     /** {@link #expireCarried} for the whole tenant without a permission check (nightly job only). */
     public RunSummary systemExpireCarried(LocalDate asOf) {
         return expiryRun(null, asOf);
+    }
+
+    /** {@link #systemExpireCarried(LocalDate)} for one legal entity (the nightly job, where T&amp;A is entitled). */
+    public RunSummary systemExpireCarried(LocalDate asOf, UUID legalEntityId) {
+        return expiryRun(legalEntityId, asOf);
     }
 
     private RunSummary expiryRun(UUID legalEntityId, LocalDate asOf) {
@@ -682,7 +809,9 @@ public class LeaveBalanceService implements LeaveSettlements, LeaveBalances {
         }
         int months = entitlements.countedMonths(f, p.prorationRule(), ys, from, last);
         BigDecimal due = LeaveRules.share(entitlements.annual(t, p, f, last), months);
-        return due.subtract(z(store.sums(f.employmentId(), t.id(), year).get("ACCRUE")));
+        // what was accrued: the ACCRUE rows and their corrections after a suspension change (recomputeAccrual)
+        return due.subtract(z(store.sums(f.employmentId(), t.id(), year).get("ACCRUE")))
+                .subtract(store.accrualRecalculated(f.employmentId(), t.id(), year));
     }
 
     // ------------------------------------------------------------------------------------------------ helpers

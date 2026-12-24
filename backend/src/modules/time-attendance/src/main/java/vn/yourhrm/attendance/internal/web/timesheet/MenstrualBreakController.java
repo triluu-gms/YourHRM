@@ -21,6 +21,7 @@ import vn.yourhrm.attendance.internal.application.timesheet.MenstrualBreakServic
 import vn.yourhrm.attendance.internal.application.timesheet.MenstrualBreakService.Declaration;
 import vn.yourhrm.attendance.internal.application.timesheet.MenstrualBreakService.DeclareResult;
 import vn.yourhrm.attendance.internal.application.timesheet.MenstrualBreakService.MonthView;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.PublicEndpoint;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
@@ -28,6 +29,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * Days of the paid menstrual break (BR-ATT-035, VN-16): declared by the worker (ESS, SELF scope) or by HR on her
  * behalf, without approval; each declaration recomputes the day. The body carries the date only (no reason).
  */
+@Entitled(value = "module.att", legalEntityOf = "hr.employment", recordParam = "employmentId")
 @RestController
 @RequestMapping("/api/v1/attendance")
 class MenstrualBreakController {

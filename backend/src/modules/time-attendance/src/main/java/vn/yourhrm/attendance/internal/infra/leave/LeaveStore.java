@@ -635,6 +635,39 @@ public class LeaveStore {
         return out;
     }
 
+    /**
+     * What is booked as the accrual of {@code month} (first day): its ACCRUE row plus the ADJUST rows that corrected it
+     * after a suspension change ({@code ref_type} ACCRUAL_RECALC, carrying the month in {@code accrual_month}).
+     */
+    public BigDecimal accrualBooked(UUID employmentId, UUID leaveTypeId, LocalDate month) {
+        return db.jdbc().sql("""
+                        select coalesce(sum(quantity), 0) from att.leave_balance_ledger
+                         where tenant_id = :t and employment_id = :e and leave_type_id = :lt and accrual_month = :m
+                           and (txn_type = 'ACCRUE' or (txn_type = 'ADJUST' and ref_type = 'ACCRUAL_RECALC'))""")
+                .param("t", tenant()).param("e", employmentId).param("lt", leaveTypeId).param("m", month)
+                .query(BigDecimal.class).single();
+    }
+
+    /** The last month with an ACCRUE row in the leave year (how far the accrual run got). */
+    public Optional<LocalDate> lastAccrualMonth(UUID employmentId, UUID leaveTypeId, int leaveYear) {
+        return Optional.ofNullable(db.jdbc().sql("""
+                        select max(accrual_month) from att.leave_balance_ledger
+                         where tenant_id = :t and employment_id = :e and leave_type_id = :lt and leave_year = :y
+                           and txn_type = 'ACCRUE'""")
+                .param("t", tenant()).param("e", employmentId).param("lt", leaveTypeId).param("y", leaveYear)
+                .query(LocalDate.class).single());
+    }
+
+    /** The sum of the accrual corrections (ADJUST, ACCRUAL_RECALC) of the leave year. */
+    public BigDecimal accrualRecalculated(UUID employmentId, UUID leaveTypeId, int leaveYear) {
+        return db.jdbc().sql("""
+                        select coalesce(sum(quantity), 0) from att.leave_balance_ledger
+                         where tenant_id = :t and employment_id = :e and leave_type_id = :lt and leave_year = :y
+                           and txn_type = 'ADJUST' and ref_type = 'ACCRUAL_RECALC'""")
+                .param("t", tenant()).param("e", employmentId).param("lt", leaveTypeId).param("y", leaveYear)
+                .query(BigDecimal.class).single();
+    }
+
     public BigDecimal balance(UUID employmentId, UUID leaveTypeId, int leaveYear) {
         return sums(employmentId, leaveTypeId, leaveYear).values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
     }
@@ -787,6 +820,20 @@ public class LeaveStore {
                          where d.tenant_id = :t and d.employment_id = :e and d.work_date = :d
                            and p.status in ('CLOSED', 'LOCKED')""")
                 .param("t", tenant()).param("e", employmentId).param("d", date).query(UUID.class).optional();
+    }
+
+    /**
+     * Whether any timesheet day of the employment in {@code [from, to]} belongs to a CLOSED / LOCKED period. Unlike
+     * {@link #closedPeriodOf} it does not need a timesheet row on one exact date (a month can end on a rest day).
+     */
+    public boolean anyClosedPeriodIn(UUID employmentId, LocalDate from, LocalDate to) {
+        return Boolean.TRUE.equals(db.jdbc().sql("""
+                        select exists (select 1 from att.daily_timesheet d
+                          join att.attendance_period p on p.tenant_id = d.tenant_id and p.id = d.period_id
+                         where d.tenant_id = :t and d.employment_id = :e and d.work_date between :f and :to
+                           and p.status in ('CLOSED', 'LOCKED'))""")
+                .param("t", tenant()).param("e", employmentId).param("f", from).param("to", to)
+                .query(Boolean.class).single());
     }
 
     public JobFlags jobFlags(UUID employmentId, LocalDate date) {

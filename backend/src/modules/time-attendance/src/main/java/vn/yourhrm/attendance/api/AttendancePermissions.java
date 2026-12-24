@@ -118,6 +118,14 @@ public final class AttendancePermissions {
     /** HR handling of approved requests: SI claim data after the fact, maternity early return (BR-ATT-063/065). */
     public static final String LEAVE_REQUEST_MANAGE = "att.leave_request.manage";
 
+    /**
+     * Open the supporting files of the leave requests of employments in scope (ATT-061, BRD review 2026-12-07 §3.3):
+     * held by the derived line-manager role of Core (the org units the user manages, with their subtree), so the
+     * manager who approves the request can read the medical certificate etc. Every download is audited.
+     * {@link #LEAVE_REQUEST_VIEW} also opens them.
+     */
+    public static final String LEAVE_REQUEST_VIEW_ATTACHMENT = "att.leave_request.view_attachment";
+
     /** Read the SI claim data of a request (P3 health data, ND13/2023): every read is audited (BR-ATT-063). */
     public static final String LEAVE_SI_DATA_VIEW = "att.leave_request.view_si_data";
 

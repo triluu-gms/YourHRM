@@ -29,6 +29,7 @@ import vn.yourhrm.support.TestFixtures.TestUser;
         "yhrm.people.datasource.maximum-pool-size=5",
         "yhrm.attendance.datasource.maximum-pool-size=3",
         "yhrm.payroll.datasource.maximum-pool-size=3",
+        "yhrm.recruitment.datasource.maximum-pool-size=2",
         "yhrm.saas.datasource.maximum-pool-size=3",
         "yhrm.saas.lps.enabled=false",
         "yhrm.saas.entitlements.enabled=false",
@@ -46,7 +47,8 @@ import vn.yourhrm.support.TestFixtures.TestUser;
         "yhrm.authz.cache-ttl=60s",
         "yhrm.saas.identity.provider=in-memory",
         "yhrm.saas.golive.locks.enabled=false",
-        "yhrm.saas.mail.enabled=false"
+        "yhrm.saas.mail.enabled=false",
+        "yhrm.saas.scheduler.enabled=false"
 })
 @AutoConfigureMockMvc
 @Import(RecordingDataSourceConfig.class)
@@ -69,6 +71,8 @@ public abstract class IntegrationTest {
         registry.add("yhrm.attendance.datasource.password", () -> PostgresTestDatabase.ATT_PASSWORD);
         registry.add("yhrm.payroll.datasource.username", () -> PostgresTestDatabase.PAY_ROLE);
         registry.add("yhrm.payroll.datasource.password", () -> PostgresTestDatabase.PAY_PASSWORD);
+        registry.add("yhrm.recruitment.datasource.username", () -> PostgresTestDatabase.REC_ROLE);
+        registry.add("yhrm.recruitment.datasource.password", () -> PostgresTestDatabase.REC_PASSWORD);
         registry.add("yhrm.saas.datasource.username", () -> PostgresTestDatabase.SAAS_ROLE);
         registry.add("yhrm.saas.datasource.password", () -> PostgresTestDatabase.SAAS_PASSWORD);
         registry.add("yhrm.saas.platform-datasource.username", () -> PostgresTestDatabase.PLATFORM_ROLE);

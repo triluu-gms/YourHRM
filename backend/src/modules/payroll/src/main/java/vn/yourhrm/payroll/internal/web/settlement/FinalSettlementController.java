@@ -18,9 +18,11 @@ import vn.yourhrm.payroll.internal.application.settlement.FinalSettlementService
 import vn.yourhrm.payroll.internal.application.settlement.FinalSettlementService.OpenRequest;
 import vn.yourhrm.payroll.internal.application.settlement.FinalSettlementService.SettlementView;
 import vn.yourhrm.payroll.internal.application.settlement.SeveranceService;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /** Final settlements of leavers (US-PAY-087/088). The run is created with {@code runType = FINAL_SETTLEMENT}. */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll/final-settlements")
 class FinalSettlementController {

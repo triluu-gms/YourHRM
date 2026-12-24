@@ -365,5 +365,15 @@
     "OT-WD-N": "Night overtime on a working day",
     "OT-RD-N": "Night overtime on a rest day",
     "OT-PH-N": "Night overtime on a public holiday"
+  },
+  "export": {
+    "button": "Export Excel",
+    "register": "Payroll register (signature block, summaries)",
+    "variance": "Variance report vs the previous run",
+    "varianceTitle": "Variance report",
+    "varianceHint": "Compares with the latest approved run of the same pay group, per employee and pay component. Rows above the threshold are highlighted.",
+    "threshold": "Highlight threshold",
+    "thresholdDefault": "From the settings",
+    "download": "Download"
   }
 }

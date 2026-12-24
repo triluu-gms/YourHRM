@@ -1,0 +1,151 @@
+# YourHRM continuous integration (US-TECH-027/028, ADR-0031).
+#   backend          Gradle build of the modular monolith: compile, unit + integration tests (Testcontainers
+#                    PostgreSQL 17 built by the Flyway pipeline), ArchitectureTest / ModularityTest.
+#   frontend         npm ci, lint, type check, vitest, production build.
+#   migration-lint   squawk + naming/ordering rules on the migration files the change ADDS
+#                    (scripts/ci/lint-new-migrations.sh, rules in .squawk.toml).
+#   upgrade-test     a database loaded from the frozen baseline ddl/000-007 by psql (the docker initdb way) is upgraded
+#                    with ./gradlew :app:dbMigrate -PbaselineExisting; a second run applies nothing, and
+#                    ./gradlew :app:dbCheck (the application's start-up schema check) finds nothing pending.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  JAVA_VERSION: "25"
+  NODE_VERSION: "22"
+  SQUAWK_VERSION: "2.75.0"
+  POSTGRES_IMAGE: postgres:17.11
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build and test
+        run: ./gradlew build --stacktrace
+      - name: Test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-reports
+          path: backend/src/**/build/reports/tests/
+          retention-days: 7
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  migration-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install squawk
+        run: npm install --global "squawk-cli@${SQUAWK_VERSION}"
+      - name: Lint new migrations
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # a new branch / manual run has no usable "before": compare with main
+          if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            BASE="$(git rev-parse origin/main)"
+          fi
+          scripts/ci/lint-new-migrations.sh "$BASE"
+
+  upgrade-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@v4
+      # Not a job `services:` container: the baseline needs postgres flags (pg_stat_statements preloaded) and the
+      # initdb script of the local stack, which a service container cannot be given.
+      - name: Start PostgreSQL 17 with the frozen DDL baseline (infra/docker initdb)
+        run: |
+          docker run -d --name yhrm-pg -p 5432:5432 \
+            -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres_dev -e POSTGRES_DB=yhrm \
+            -e YHRM_APP_PASSWORD=yhrm_dev -e TZ=UTC \
+            -v "$GITHUB_WORKSPACE/database/postgresql/ddl:/yhrm-ddl:ro" \
+            -v "$GITHUB_WORKSPACE/infra/docker/postgres/initdb:/docker-entrypoint-initdb.d:ro" \
+            "$POSTGRES_IMAGE" postgres -c shared_preload_libraries=pg_stat_statements -c wal_level=logical \
+            -c timezone=UTC
+          for i in $(seq 1 90); do
+            if docker logs yhrm-pg 2>&1 | grep -q "DDL baseline loaded" \
+               && docker exec yhrm-pg pg_isready -U postgres -d yhrm -h 127.0.0.1 >/dev/null 2>&1; then
+              exit 0
+            fi
+            if [[ "$(docker inspect -f '{{.State.Running}}' yhrm-pg)" != "true" ]]; then break; fi
+            sleep 2
+          done
+          docker logs yhrm-pg
+          echo "::error::PostgreSQL with the DDL baseline did not come up"
+          exit 1
+      - name: The baseline database is behind this build
+        working-directory: backend
+        run: |
+          if ./gradlew :app:dbCheck --quiet; then
+            echo "::error::dbCheck should report the migrations a psql-loaded baseline lacks"
+            exit 1
+          fi
+      - name: Upgrade with the migrations (baselineExisting)
+        working-directory: backend
+        run: ./gradlew :app:dbMigrate -PbaselineExisting
+      - name: A second run applies nothing
+        working-directory: backend
+        run: |
+          ./gradlew :app:dbMigrate --quiet | tee migrate-again.txt
+          if grep -E 'executed [1-9]' migrate-again.txt; then
+            echo "::error::the second dbMigrate run executed migrations"
+            exit 1
+          fi
+      - name: The application's schema check passes
+        working-directory: backend
+        run: ./gradlew :app:dbCheck
+      - name: PostgreSQL log
+        if: failure()
+        run: docker logs yhrm-pg

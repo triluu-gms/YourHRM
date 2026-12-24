@@ -365,5 +365,15 @@
     "OT-WD-N": "Làm thêm ban đêm ngày thường",
     "OT-RD-N": "Làm thêm ban đêm ngày nghỉ hằng tuần",
     "OT-PH-N": "Làm thêm ban đêm ngày lễ, Tết"
+  },
+  "export": {
+    "button": "Xuất Excel",
+    "register": "Bảng lương (có khối chữ ký, tổng hợp)",
+    "variance": "Báo cáo chênh lệch so với kỳ trước",
+    "varianceTitle": "Báo cáo chênh lệch",
+    "varianceHint": "So sánh với kỳ chạy đã duyệt gần nhất của cùng nhóm trả lương, theo nhân viên và khoản lương. Các dòng vượt ngưỡng được tô sáng.",
+    "threshold": "Ngưỡng tô sáng",
+    "thresholdDefault": "Theo thiết lập",
+    "download": "Tải xuống"
   }
 }

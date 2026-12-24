@@ -31,7 +31,8 @@ import vn.yourhrm.shared.common.error.ApiException;
  * <p>The application roles only read these global tables, so the release job calls this with a connection of the
  * platform role ({@code yhrm_platform}). One release is loaded all or nothing in one transaction together with its
  * {@code core.master_data_release} history row; loading a release number again with the same content is a no-op, with
- * different content an error. {@code core.MasterDataReleased} is published after commit.
+ * different content an error. What the release added, changed or retired is stored with it
+ * ({@code core.master_data_release_change}, BR-CORE-087). {@code core.MasterDataReleased} is published after commit.
  */
 @Component
 public class MasterDataReleaseLoader {
@@ -112,6 +113,7 @@ public class MasterDataReleaseLoader {
                 return Outcome.ALREADY_LOADED;
             }
             Map<String, Object> counts = new LinkedHashMap<>();
+            List<MasterDataReleaseDiff.Change> changes = MasterDataReleaseDiff.compute(jdbc, release);
             loadAll(jdbc, release, counts);
             jdbc.sql("""
                             insert into core.master_data_release (release_no, title, datasets, item_counts, content_sha256,
@@ -122,6 +124,7 @@ public class MasterDataReleaseLoader {
                     .param("sha", sha).param("eff", release.effectiveDate())
                     .param("pub", Timestamp.from(release.publishedAt()))
                     .update();
+            MasterDataReleaseDiff.store(jdbc, release.releaseNo(), changes);
             return Outcome.LOADED;
         });
         if (outcome == Outcome.LOADED) {

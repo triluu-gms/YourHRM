@@ -135,3 +135,139 @@ export const masterDataApi = {
     http.get<BankBranch[]>(`${MD}/banks/${encodeURIComponent(bankCode)}/branches`, { params: { q, includeInactive } }),
   releases: () => http.get<MasterDataRelease[]>(`${MD}/releases`),
 };
+
+// ------------------------------------------------------------------------------------------------ release notices
+
+/** Datasets a master-data release can change (BR-CORE-087). */
+export const RELEASE_DATASETS = ['COUNTRY', 'CURRENCY', 'ADMIN_UNIT', 'BANK', 'BANK_BRANCH', 'CODE_VALUE'] as const;
+export type ReleaseDataset = (typeof RELEASE_DATASETS)[number];
+
+export const CHANGE_TYPES = ['ADDED', 'CHANGED', 'RETIRED'] as const;
+export type ChangeType = (typeof CHANGE_TYPES)[number];
+
+/**
+ * A release as this tenant was told about it: how many items changed, how many of the tenant's own records still
+ * point to a retired value, and whether the tenant has acknowledged it.
+ */
+export interface ReleaseNotice {
+  releaseNo: number;
+  title?: string | null;
+  datasets: string[];
+  effectiveDate?: ISODate | null;
+  publishedAt?: ISOInstant | null;
+  changeCounts: Partial<Record<ChangeType, number>>;
+  retiredReferenceCount: number | null;
+  notifiedAt?: ISOInstant | null;
+  acknowledgedAt?: ISOInstant | null;
+}
+
+export interface ReleaseChange {
+  dataset: string;
+  itemCode: string;
+  changeType: ChangeType | string;
+  label?: string | null;
+  replacedBy?: string | null;
+}
+
+/** A tenant record that still references a value the release retired. */
+export interface RetiredReference {
+  module: string;
+  entity: string;
+  recordId: string;
+  label?: string | null;
+  dataset: string;
+  code: string;
+  replacedBy?: string | null;
+}
+
+export interface ReleaseNoticeDetail {
+  release: ReleaseNotice;
+  changes: ReleaseChange[];
+  retiredReferences: RetiredReference[];
+}
+
+/** An unacknowledged release with records still on retired values needs the administrator's attention. */
+export function needsAttention(r: ReleaseNotice): boolean {
+  return !r.acknowledgedAt && (r.retiredReferenceCount ?? 0) > 0;
+}
+
+export const releaseNoticesApi = {
+  list: (limit = 50) => http.get<ReleaseNotice[]>('/core/master-data-releases', { params: { limit } }),
+  get: (releaseNo: number | string) => http.get<ReleaseNoticeDetail>(`/core/master-data-releases/${releaseNo}`),
+  acknowledge: (releaseNo: number | string) =>
+    http.post<ReleaseNotice>(`/core/master-data-releases/${releaseNo}/acknowledge`),
+};
+
+// ------------------------------------------------------------------------------------------------ exchange rates
+
+export const RATE_TYPES = ['SBV_CENTRAL', 'BANK_BUY', 'BANK_SELL', 'BANK_TRANSFER'] as const;
+export type RateType = (typeof RATE_TYPES)[number];
+
+/** An exchange rate; `tenantRate = false` is a platform reference rate, read-only for the tenant (BR-CORE-088). */
+export interface ExchangeRate {
+  id: string;
+  fromCurrency: string;
+  toCurrency: string;
+  rateType: RateType | string;
+  rateDate: ISODate;
+  rate: number;
+  source?: string | null;
+  note?: string | null;
+  tenantRate: boolean;
+  updatedAt?: ISOInstant | null;
+}
+
+/** The rate that applies on a date: the latest on or before it, the tenant's own winning over the reference rate. */
+export interface RateAsOf {
+  fromCurrency: string;
+  toCurrency: string;
+  rateType: string;
+  rateDate: ISODate;
+  rate: number;
+  source?: string | null;
+  tenantOverride: boolean;
+}
+
+export interface RateFilter {
+  from?: string;
+  to?: string;
+  rateType?: string;
+  dateFrom?: ISODate;
+  dateTo?: ISODate;
+  tenantOnly?: boolean;
+}
+
+export interface CreateRateRequest {
+  fromCurrency: string;
+  toCurrency: string;
+  rateType: string;
+  rateDate: ISODate;
+  rate: number;
+  source?: string | null;
+  note?: string | null;
+}
+
+export interface UpdateRateRequest {
+  rate: number;
+  source?: string | null;
+  note?: string | null;
+}
+
+/** The import type of the Excel exchange-rate import in the import engine. */
+export const EXCHANGE_RATE_IMPORT_TYPE = 'CORE_EXCHANGE_RATE';
+
+/** A rate with up to 8 decimals, Vietnamese grouping (24.350,5). */
+export function formatRateValue(rate: number | null | undefined): string {
+  if (rate === null || rate === undefined) return '';
+  return new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 8 }).format(rate);
+}
+
+export const exchangeRatesApi = {
+  list: (filter: RateFilter) =>
+    http.get<ExchangeRate[]>('/core/exchange-rates', { params: { ...filter, limit: 200 } }),
+  asOf: (params: { from: string; to: string; rateType: string; date: ISODate; maxAgeDays?: number }) =>
+    http.get<RateAsOf>('/core/exchange-rates/as-of', { params: { ...params } }),
+  create: (body: CreateRateRequest) => http.post<ExchangeRate>('/core/exchange-rates', body),
+  update: (id: string, body: UpdateRateRequest) => http.put<ExchangeRate>(`/core/exchange-rates/${id}`, body),
+  remove: (id: string) => http.delete(`/core/exchange-rates/${id}`),
+};

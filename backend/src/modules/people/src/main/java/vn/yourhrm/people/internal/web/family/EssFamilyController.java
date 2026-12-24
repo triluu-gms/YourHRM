@@ -26,6 +26,7 @@ import vn.yourhrm.people.internal.application.family.SelfServiceScope;
 import vn.yourhrm.people.internal.web.family.FamilyController.EndRequest;
 import vn.yourhrm.people.internal.web.family.FamilyController.FamilyMemberRequest;
 import vn.yourhrm.people.internal.web.family.FamilyController.RegistrationRequest;
+import vn.yourhrm.shared.auth.api.Baseline;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -34,6 +35,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * requests go into HR approval ({@code hr.DEPENDANT_CHANGE}). The employee is the caller (SELF scope), never a
  * request parameter; a claim's employment is always the one the rules determine.
  */
+@Baseline("baseline.people.master")
 @RestController
 @RequestMapping("/api/v1/people/me")
 class EssFamilyController {

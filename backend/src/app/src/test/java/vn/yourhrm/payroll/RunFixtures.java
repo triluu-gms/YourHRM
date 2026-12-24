@@ -13,13 +13,13 @@ import vn.yourhrm.shared.common.id.Ids;
  * Payroll runs written straight into {@code pay.payroll_run} with a given status (run orchestration, EP-PAY-04, is
  * built elsewhere): enough stamps for the status CHECKs, an empty shared config snapshot.
  */
-final class RunFixtures {
+public final class RunFixtures {
 
     private RunFixtures() {
     }
 
     /** A pay period of {@code group} ({@code end} inclusive). */
-    static UUID period(JdbcTemplate admin, UUID tenant, UUID group, LocalDate start, LocalDate end) {
+    public static UUID period(JdbcTemplate admin, UUID tenant, UUID group, LocalDate start, LocalDate end) {
         UUID id = Ids.newId();
         admin.update("""
                 insert into pay.pay_period (tenant_id, id, pay_group_id, period_month, period_start, period_end,
@@ -30,7 +30,7 @@ final class RunFixtures {
     }
 
     /** A run of {@code period} in {@code status} (DRAFT, SUBMITTED, APPROVED, PAID, CLOSED ...). */
-    static UUID run(JdbcTemplate admin, UUID tenant, UUID group, UUID period, UUID le, String status) {
+    public static UUID run(JdbcTemplate admin, UUID tenant, UUID group, UUID period, UUID le, String status) {
         String payload = "{\"fixture\":\"" + Ids.newId() + "\"}";
         String sha;
         try {

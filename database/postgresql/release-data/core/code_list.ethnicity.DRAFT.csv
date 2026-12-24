@@ -1,0 +1,6 @@
+# title: Danh mục 54 dân tộc Việt Nam
+# status: DRAFT [verify-legal] - chờ ký duyệt (X5/Q7)
+# source: QĐ 121-TCTK/PPCĐ ngày 02/3/1979 của Tổng cục Thống kê (Danh mục các dân tộc Việt Nam)
+# note: value_code = mã 2 chữ số chính thức (01-54); seed dev đang dùng mã chữ KINH/TAY...
+list_code,name_vi,name_en,is_tenant_extensible,is_statutory,owner_module,status,source
+ETHNICITY,Dân tộc,Ethnicity,false,true,hr,DRAFT,QĐ 121-TCTK/PPCĐ ngày 02/3/1979 của Tổng cục Thống kê (Danh mục các dân tộc Việt Nam)

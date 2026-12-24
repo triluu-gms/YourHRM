@@ -1,14 +1,25 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { API, HttpResponse, mswHttp as http, problem, server } from '@/test/server';
 import { renderPage, screen, userEvent, waitFor, within } from '@/test/render';
 import { meFixture, meWith } from '@/test/fixtures';
 import { changeLanguage } from '@/shared/i18n';
+import { reauthenticate } from '@/shared/auth';
 import { PayrollPermissions as P } from '../../permissions';
 import type { Payslip } from '../payslips/api';
 import type { Loan } from '../loans/api';
 import { MyPayslipsPage } from './MyPayslipsPage';
 import { MyTaxPage } from './MyTaxPage';
 import { MyLoansPage } from './MyLoansPage';
+
+vi.mock('@/shared/auth', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  reauthenticate: vi.fn(),
+}));
+
+afterEach(() => {
+  vi.mocked(reauthenticate).mockClear();
+  window.history.replaceState({}, '', '/');
+});
 
 const E1 = '018f0000-0000-7000-8000-000000000ba1';
 const S1 = '018f0000-0000-7000-8000-000000000bb1';
@@ -104,6 +115,49 @@ describe('MyPayslipsPage', () => {
     expect(await screen.findByText(/does not meet the rules/)).toBeInTheDocument();
   });
 
+  it('asks for a step-up login when saving the password needs it, and reopens the form on the way back', async () => {
+    server.use(
+      employments,
+      http.get(`${API}/payroll/payslips/ess`, () => HttpResponse.json([])),
+      http.get(`${API}/payroll/payslips/ess/preference`, () => HttpResponse.json({ employmentId: E1, passwordSet: false, channel: 'EMAIL_PDF' })),
+      http.put(`${API}/payroll/payslips/ess/password`, () => problem(403, 'step-up-required')),
+    );
+    window.history.replaceState({}, '', '/ess/payroll/payslips');
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    const { unmount } = renderPage(<MyPayslipsPage />);
+    await user.click(await screen.findByRole('button', { name: 'Set a password' }));
+    await user.type(screen.getByLabelText('New password'), 'Secret#2026');
+    await user.type(screen.getByLabelText('Type it again'), 'Secret#2026');
+    await user.click(screen.getByRole('button', { name: 'Save the password' }));
+    expect(await screen.findByText('Strong authentication required')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Sign in again (strong authentication)' }));
+    expect(reauthenticate).toHaveBeenCalledWith('/ess/payroll/payslips?payslipPassword=set', { acr: 'step-up' });
+    unmount();
+
+    // back from the login: the password form is open again
+    window.history.replaceState({}, '', '/ess/payroll/payslips?payslipPassword=set');
+    renderPage(<MyPayslipsPage />);
+    expect(await screen.findByLabelText('New password')).toBeInTheDocument();
+  });
+
+  it('asks for a step-up login when resetting the password needs it', async () => {
+    server.use(
+      employments,
+      http.get(`${API}/payroll/payslips/ess`, () => HttpResponse.json([])),
+      http.get(`${API}/payroll/payslips/ess/preference`, () => HttpResponse.json({ employmentId: E1, passwordSet: true, passwordSetAt: '2026-10-01T00:00:00Z', channel: 'EMAIL_PDF' })),
+      http.delete(`${API}/payroll/payslips/ess/password`, () => problem(403, 'step-up-required')),
+    );
+    window.history.replaceState({}, '', '/ess/payroll/payslips');
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<MyPayslipsPage />);
+    await user.click(await screen.findByRole('button', { name: 'Remove my password' }));
+    await user.click(await screen.findByRole('button', { name: 'Confirm' }));
+    await user.click(await screen.findByRole('button', { name: 'Sign in again (strong authentication)' }));
+    expect(reauthenticate).toHaveBeenCalledWith('/ess/payroll/payslips', { acr: 'step-up' });
+  });
+
   it('changes the delivery channel', async () => {
     let body: unknown;
     server.use(
@@ -179,7 +233,7 @@ describe('MyTaxPage', () => {
     await waitFor(() => expect(body).toEqual({ employmentId: E1, taxYear: year, estimatedIncome: 100000000 }));
   });
 
-  it('authorises the PIT finalisation with the other-income declaration and shows the step-up refusal', async () => {
+  it('authorises the PIT finalisation with the other-income declaration and re-authenticates on a step-up refusal', async () => {
     let body: unknown;
     server.use(
       ...base,
@@ -200,7 +254,24 @@ describe('MyTaxPage', () => {
     await user.click(within(modal).getByLabelText('No other income'));
     await user.click(within(modal).getByRole('button', { name: 'Authorise the employer' }));
     await waitFor(() => expect(body).toEqual({ employmentId: E1, taxYear: year, decision: 'AUTHORISE', otherIncome: 'NONE' }));
-    expect(await within(modal).findByText(/sign in again with strong authentication/)).toBeInTheDocument();
+    expect(await within(modal).findByText('Strong authentication required')).toBeInTheDocument();
+    await user.click(within(modal).getByRole('button', { name: 'Sign in again (strong authentication)' }));
+    expect(reauthenticate).toHaveBeenCalledWith(`/?tab=finalisation&year=${year}`, { acr: 'step-up' });
+  });
+
+  it('comes back from the step-up login on the PIT finalisation tab of the year', async () => {
+    server.use(
+      ...base,
+      http.get(`${API}/payroll/pit/ess/finalisation-authorisation`, () =>
+        HttpResponse.json({ employmentId: E1, taxYear: year - 1, eligible: true, reasons: [], status: 'PENDING', version: 0 }),
+      ),
+    );
+    window.history.replaceState({}, '', `/ess/payroll/tax?tab=finalisation&year=${year - 1}`);
+    await changeLanguage('en');
+    renderPage(<MyTaxPage />);
+    expect(await screen.findByRole('button', { name: 'Authorise the employer' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'PIT finalisation', selected: true })).toBeInTheDocument();
+    expect(screen.getByText(String(year - 1))).toBeInTheDocument();
   });
 
   it('shows the authorisation but no decision buttons without the submit permission', async () => {

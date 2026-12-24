@@ -83,6 +83,9 @@ class AccessControlIT extends IntegrationTest {
     private UUID provisionedTenant(String name) throws Exception {
         UUID tenant = FIX.tenant(name);
         inTenant(tenant, provisioning::provision);
+        // provisioning now seeds PACKAGE_EXCEPT_RENAME (CORE-P2-03); these tests make direct org edits
+        ADMIN.update("update core.setting_value set value = to_jsonb('DIRECT'::text) where tenant_id = ?"
+                + " and setting_key = 'core.org_change_mode' and scope_level = 'TENANT'", tenant);
         return tenant;
     }
 

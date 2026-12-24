@@ -49,6 +49,11 @@ management:
         enabled: true
 
 yhrm:
+  # US-TECH-028: at start-up compare the migrations shipped in this build (db/migration/**) with the database
+  # (sys.schema_migrations_applied()). fail = refuse to start on a database that is behind (run the migration job
+  # first); warn = log and start; off = skip.
+  schema-check:
+    mode: ${YHRM_SCHEMA_CHECK_MODE:fail}
   permissions:
     # auto: upsert core.permission when the DB role allows it, otherwise log the SQL for the release job
     # verify: only compare and log; off: skip
@@ -97,6 +102,12 @@ yhrm:
       username: ${YHRM_DB_PAY_USER:yhrm_app_pay}
       password: ${YHRM_DB_PAY_PASSWORD:}
       maximum-pool-size: ${YHRM_DB_PAY_POOL_SIZE:10}
+  recruitment:
+    # Recruitment's own pool (ADR-0021): login role yhrm_app_rec, url defaults to spring.datasource.url.
+    datasource:
+      username: ${YHRM_DB_REC_USER:yhrm_app_rec}
+      password: ${YHRM_DB_REC_PASSWORD:}
+      maximum-pool-size: ${YHRM_DB_REC_POOL_SIZE:10}
   saas:
     # SaaS Platform's own pool (ADR-0021): login role yhrm_app_saas, url defaults to spring.datasource.url.
     datasource:
@@ -242,6 +253,14 @@ yhrm:
     schemas: saas,core,hr,att,pay,rec
     max-attempts: 10
     backoff: 1s
+
+  # Platform task scheduler locks (CORE-P2-21): session advisory locks need a DIRECT connection to PostgreSQL, never
+  # PgBouncer in transaction mode. Empty = reuse the SaaS pool (dev/test). username / password default to the SaaS
+  # pool's (yhrm.scheduler.datasource.username/.password), maximum-pool-size to yhrm.saas.scheduler.pool-size + 1.
+  # See docs/05-deployment/runbooks/scheduler-and-audit-jobs.md.
+  scheduler:
+    datasource:
+      url: ${YHRM_DB_SCHEDULER_URL:}
 
   # Operator back-office (BR-SAAS-033): tokens of the operator realm only. Unset = /api/v1/platform/** is closed.
   platform:

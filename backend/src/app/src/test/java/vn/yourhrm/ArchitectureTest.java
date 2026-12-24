@@ -19,6 +19,8 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import vn.yourhrm.shared.auth.api.Baseline;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.PublicEndpoint;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.auth.api.RequiresPlatformRole;
@@ -52,6 +54,23 @@ class ArchitectureTest {
         assertThat(result.hasViolation()).isTrue();
         assertThat(result.getFailureReport().getDetails()).singleElement()
                 .satisfies(d -> assertThat(d).contains("UnguardedController.open()"));
+    }
+
+    /**
+     * BR-SAAS-008: every controller of a module sold separately (People, T&A, Payroll; Recruitment once it exists)
+     * says whether the subscription gates it ({@code @Entitled}) or it is always on ({@code @Baseline}, R2-18), so a
+     * new controller is never left ungated by accident.
+     */
+    static final ArchRule SELLABLE_MODULE_CONTROLLERS_DECLARE_ENTITLEMENT = classes()
+            .that().areAnnotatedWith(RestController.class)
+            .and().resideInAnyPackage("vn.yourhrm.people..", "vn.yourhrm.attendance..", "vn.yourhrm.payroll..",
+                    "vn.yourhrm.recruitment..")
+            .should().beAnnotatedWith(Entitled.class).orShould().beAnnotatedWith(Baseline.class)
+            .because("BR-SAAS-008: a sellable module's endpoints are gated by the subscription or marked always-on");
+
+    @Test
+    void sellableModuleControllersDeclareTheirEntitlement() {
+        SELLABLE_MODULE_CONTROLLERS_DECLARE_ENTITLEMENT.check(PRODUCTION);
     }
 
     @Test

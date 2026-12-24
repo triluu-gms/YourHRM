@@ -14,9 +14,11 @@ import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.application.pit.ResidencyCheckService;
 import vn.yourhrm.payroll.internal.application.pit.ResidencyCheckService.CheckView;
 import vn.yourhrm.payroll.internal.application.pit.ResidencyCheckService.RunResult;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /** The 183-day residency check of a legal entity (US-PAY-077): run, list, send to People or dismiss. */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll/pit/residency-checks")
 class ResidencyCheckController {

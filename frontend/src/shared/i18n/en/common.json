@@ -27,6 +27,7 @@
     "workflow": "Workflow & approvals",
     "myTasks": "My tasks",
     "myRequests": "My requests",
+    "myDelegations": "Approval delegation",
     "workflowConsole": "Workflow console",
     "workflowDefinitions": "Workflow definitions",
     "notifications": "Notifications",
@@ -60,7 +61,14 @@
       "empty": "No matching page",
       "hint": "↑ ↓ to move · Enter to open · Esc to close"
     },
-    "workspaces": "Workspaces"
+    "workspaces": "Workspaces",
+    "grantRequests": "Privileged role requests",
+    "sodRules": "Segregation of duties",
+    "notificationTemplateOverrides": "Template overrides",
+    "notificationPreferences": "Notification preferences",
+    "codeLists": "Company code lists",
+    "customFields": "Custom fields",
+    "configTransfer": "Configuration transfer"
   },
   "action": {
     "create": "Create",
@@ -195,7 +203,11 @@
     "unknown-user": "Your account is not linked to this tenant.",
     "user-inactive": "Your account is deactivated.",
     "invalid-credentials": "Wrong username or password.",
-    "idp-unreachable": "Cannot reach the authentication server."
+    "idp-unreachable": "Cannot reach the authentication server.",
+    "feature-not-entitled": "Your subscription does not include this feature. Contact your administrator to add the module.",
+    "feature-read-only": "This module is no longer in your subscription: its data stays readable but cannot be changed.",
+    "tenant-read-only": "Your organisation's account is suspended (read-only): changes are not accepted.",
+    "tenant-locked": "Your organisation's account is locked: only the Tenant Owner can sign in."
   },
   "login": {
     "title": "Sign in to YourHRM",

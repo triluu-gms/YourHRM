@@ -1,0 +1,218 @@
+package vn.yourhrm.recruitment.planning;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static vn.yourhrm.recruitment.planning.PlanningWorld.BASE;
+import static vn.yourhrm.recruitment.planning.PlanningWorld.as;
+
+import com.jayway.jsonpath.JsonPath;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.ResultActions;
+import vn.yourhrm.recruitment.api.RecruitmentPermissions;
+import vn.yourhrm.recruitment.internal.opening.JobBoardConnector.ImportedApplication;
+import vn.yourhrm.recruitment.internal.opening.StubJobBoardConnector;
+import vn.yourhrm.support.IntegrationTest;
+import vn.yourhrm.support.PeopleFixtures;
+import vn.yourhrm.support.TestFixtures.TestUser;
+
+/**
+ * Career site and internal job board (BR-REC-014, 015, 017; NFR-REC-002/003): published jobs only, JSON-LD and
+ * sitemap, apply with CAPTCHA, consent, CV type / size check and rate limit, the candidate written with encrypted
+ * contacts, internal applications from ESS (SELF scope) and the import of board applications.
+ */
+class CareerSiteIT extends IntegrationTest {
+
+    static final byte[] PDF = "%PDF-1.4\n1 0 obj << >> endobj\n%%EOF".getBytes(StandardCharsets.US_ASCII);
+
+    ResultActions send(TestUser u, String path, String json) throws Exception {
+        return mvc.perform(post(BASE + path).with(as(u)).contentType(MediaType.APPLICATION_JSON)
+                .content(json == null ? "{}" : json));
+    }
+
+    static UUID id(ResultActions r) throws Exception {
+        return UUID.fromString(JsonPath.read(r.andReturn().getResponse().getContentAsString(), "$.id"));
+    }
+
+    /** An OPEN opening of an approved requisition, posted to {@code channel}. */
+    UUID postedOpening(PlanningWorld w, UUID req, String extra, String channel) throws Exception {
+        UUID o = id(send(w.planner(), "/openings", """
+                {"requisitionId":"%s","vacancies":1%s}""".formatted(req, extra)).andExpect(status().isCreated()));
+        send(w.planner(), "/openings/" + o + "/open", null).andExpect(status().isOk());
+        UUID p = id(send(w.planner(), "/openings/" + o + "/postings", "{\"channel\":\"" + channel + "\"}")
+                .andExpect(status().isCreated()));
+        send(w.planner(), "/postings/" + p + "/publish", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PUBLISHED"));
+        return o;
+    }
+
+    UUID approvedRequisition(PlanningWorld w, int vacancies) throws Exception {
+        UUID req = id(send(w.planner(), "/requisitions", """
+                {"legalEntityId":"%s","orgUnitId":"%s","positionId":"%s","gradeId":"%s","vacancies":%d,
+                 "reason":"NEW","targetStartDate":"2027-03-01","salaryMin":22000000,"salaryMax":28000000}"""
+                .formatted(w.le(), w.unit().id(), UUID.randomUUID(), w.grade(), vacancies))
+                .andExpect(status().isCreated()));
+        send(w.planner(), "/requisitions/" + req + "/submit", null).andExpect(status().isOk());
+        PlanningWorld.decide(mvc, ADMIN, w.manager(), req, "APPROVE");
+        return req;
+    }
+
+    ResultActions apply(TestUser site, UUID opening, String form, byte[] cv) throws Exception {
+        var b = multipart(BASE + "/career-site/jobs/" + opening + "/apply")
+                .file(new MockMultipartFile("application", "", MediaType.APPLICATION_JSON_VALUE,
+                        form.getBytes(StandardCharsets.UTF_8)));
+        if (cv != null) {
+            b = b.file(new MockMultipartFile("cv", "cv.pdf", "application/pdf", cv));
+        }
+        return mvc.perform(b.with(as(site)));
+    }
+
+    static String form(String email, boolean consent, String captcha, String answer) {
+        return """
+                {"familyName":"Nguyễn","givenName":"An","fullName":"Nguyễn Văn An","email":"%s","phone":"0912 345 678",
+                 "consent":%s,"consentNoticeVersion":"2026-01","captchaToken":"%s",
+                 "screeningAnswers":[{"code":"RELOCATE","answer":"%s"}]}""".formatted(email, consent, captcha, answer);
+    }
+
+    @Test
+    void theCareerSiteListsPublishedJobsAndTakesApplications() throws Exception {
+        PlanningWorld w = PlanningWorld.create(ADMIN, FIX, "rec-site");
+        TestUser site = w.userWith(FIX, "TENANT", List.of(), RecruitmentPermissions.CAREER_SITE_SERVE);
+        UUID req = approvedRequisition(w, 3);
+        UUID pub = postedOpening(w, req, """
+                ,"titleVi":"Lập trình viên Java","jdVi":"Xây dựng hệ thống HRM","salaryDisplay":"SHOW_RANGE",
+                 "screeningQuestions":[{"code":"RELOCATE","type":"YES_NO","textVi":"Bạn có thể chuyển nơi làm việc?",
+                 "knockoutAnswer":"NO"}]""", "CAREER_SITE");
+        UUID internal = postedOpening(w, req, ",\"titleVi\":\"Kế toán nội bộ\",\"visibility\":\"INTERNAL\"",
+                "INTERNAL_BOARD");
+        // an open opening without a career-site posting is not listed
+        id(send(w.planner(), "/openings", "{\"requisitionId\":\"%s\",\"titleVi\":\"Chưa đăng\",\"vacancies\":1}"
+                .formatted(req)).andExpect(status().isCreated()));
+
+        mvc.perform(get(BASE + "/career-site/jobs").with(as(site))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(pub.toString()))
+                .andExpect(jsonPath("$[0].salaryText").value(containsString("22.000.000")))
+                .andExpect(jsonPath("$[0].orgUnitName").isNotEmpty());
+        mvc.perform(get(BASE + "/career-site/jobs").param("q", "kế toán").with(as(site)))
+                .andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get(BASE + "/career-site/jobs/" + pub).with(as(site))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.jsonLd['@type']").value("JobPosting"))
+                .andExpect(jsonPath("$.jsonLd.baseSalary.value.minValue").value(22000000))
+                .andExpect(jsonPath("$.screeningQuestions[0].code").value("RELOCATE"))
+                .andExpect(jsonPath("$.screeningQuestions[0].knockoutAnswer").doesNotExist())
+                .andExpect(jsonPath("$.jdVi").value("Xây dựng hệ thống HRM"));
+        mvc.perform(get(BASE + "/career-site/jobs/" + internal).with(as(site))).andExpect(status().isNotFound());
+        mvc.perform(get(BASE + "/career-site/sitemap.xml").param("baseUrl", "https://acme.careers.yourhrm.vn/")
+                        .with(as(site))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("https://acme.careers.yourhrm.vn/jobs/" + pub)))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString(internal.toString()))));
+        // the planner (no serve permission) cannot call the career-site API as such
+        mvc.perform(get(BASE + "/career-site/jobs").with(as(w.manager()))).andExpect(status().isForbidden());
+
+        // NFR-REC-003: CAPTCHA, consent, CV type
+        apply(site, pub, form("an@example.com", true, "fail", "YES"), PDF).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("captcha-failed"));
+        apply(site, pub, form("an@example.com", false, "ok", "YES"), PDF).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("consent-required"));
+        apply(site, pub, form("an@example.com", true, "ok", "YES"), "MZ not a cv".getBytes())
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("cv-type-not-allowed"));
+        UUID application = UUID.fromString(JsonPath.read(apply(site, pub, form("An@Example.com ", true, "ok", "no"),
+                PDF).andExpect(status().isCreated()).andExpect(jsonPath("$.duplicate").value(false))
+                .andReturn().getResponse().getContentAsString(), "$.applicationId"));
+        UUID candidate = ADMIN.queryForObject("select candidate_id from rec.application where id = ?", UUID.class,
+                application);
+        assertThat(ADMIN.queryForMap("""
+                select source_channel, knockout_flag, is_internal, job_posting_id is not null as has_posting
+                  from rec.application where id = ?""", application))
+                .containsEntry("source_channel", "CAREER_SITE").containsEntry("knockout_flag", true)
+                .containsEntry("is_internal", false).containsEntry("has_posting", true);
+        assertThat(ADMIN.queryForMap("""
+                select full_name, email_enc is not null as enc, email_bidx is not null as bidx, phone_last4,
+                       source_channel
+                  from rec.candidate where id = ?""", candidate))
+                .containsEntry("full_name", "Nguyễn Văn An").containsEntry("enc", true).containsEntry("bidx", true)
+                .containsEntry("phone_last4", "5678").containsEntry("source_channel", "CAREER_SITE");
+        assertThat(ADMIN.queryForObject("""
+                select cached_status from rec.candidate_consent_ref
+                 where candidate_id = ? and purpose_code = 'APPLICATION_PROCESSING'""", String.class, candidate))
+                .isEqualTo("PENDING");
+        // the same e-mail (other case) is the same candidate: a second application to the opening is a duplicate
+        apply(site, pub, form("an@example.com", true, "ok", "YES"), PDF).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.duplicate").value(true))
+                .andExpect(jsonPath("$.applicationId").value(application.toString()));
+        assertThat(ADMIN.queryForObject("select count(*) from rec.candidate where tenant_id = ?", Integer.class,
+                w.tenant())).isEqualTo(1);
+        // rate limit: 5 counted attempts per client and opening in the window (consent, CV, 2 applications so far)
+        apply(site, pub, form("an@example.com", true, "ok", "YES"), PDF).andExpect(status().isCreated());
+        apply(site, pub, form("an@example.com", true, "ok", "YES"), PDF).andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("rate-limited"));
+    }
+
+    @Test
+    void employeesApplyOnTheInternalBoardAndBoardApplicationsAreImported() throws Exception {
+        PlanningWorld w = PlanningWorld.create(ADMIN, FIX, "rec-board");
+        UUID req = approvedRequisition(w, 3);
+        UUID internal = postedOpening(w, req, ",\"titleVi\":\"Trưởng nhóm kế toán\",\"visibility\":\"INTERNAL\"",
+                "INTERNAL_BOARD");
+        UUID pub = postedOpening(w, req, ",\"titleVi\":\"Nhân viên kinh doanh\"", "TOPCV");
+
+        PeopleFixtures people = new PeopleFixtures(ADMIN, FIX);
+        UUID person = people.person(w.tenant(), "Trần", "Bình", LocalDate.parse("1992-05-01"));
+        UUID employment = people.employment(w.tenant(), person, w.le(), "E-100", LocalDate.parse("2024-01-01"),
+                "ACTIVE");
+        TestUser employee = w.userWith(FIX, "SELF", List.of(), RecruitmentPermissions.INTERNAL_BOARD_SELF);
+        ADMIN.update("update core.user_account set employment_id = ?, person_id = ? where id = ?", employment, person,
+                employee.userId());
+
+        mvc.perform(get(BASE + "/internal-board/jobs").with(as(employee))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(internal.toString()));
+        var other = multipart(BASE + "/internal-board/jobs/" + internal + "/apply")
+                .file(new MockMultipartFile("application", "", MediaType.APPLICATION_JSON_VALUE,
+                        ("{\"employmentId\":\"" + UUID.randomUUID() + "\"}").getBytes(StandardCharsets.UTF_8)));
+        mvc.perform(other.with(as(employee))).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("employment-not-own"));
+        var own = multipart(BASE + "/internal-board/jobs/" + internal + "/apply")
+                .file(new MockMultipartFile("application", "", MediaType.APPLICATION_JSON_VALUE,
+                        ("{\"employmentId\":\"" + employment + "\"}").getBytes(StandardCharsets.UTF_8)));
+        UUID application = UUID.fromString(JsonPath.read(mvc.perform(own.with(as(employee)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.applicationId"));
+        assertThat(ADMIN.queryForMap("""
+                select a.is_internal, a.internal_employment_id, a.source_channel, c.full_name
+                  from rec.application a join rec.candidate c on c.tenant_id = a.tenant_id and c.id = a.candidate_id
+                 where a.id = ?""", application))
+                .containsEntry("is_internal", true).containsEntry("internal_employment_id", employment)
+                .containsEntry("source_channel", "INTERNAL_BOARD");
+
+        // BR-REC-017: the board's applications come in tagged with the board
+        UUID topcv = ADMIN.queryForObject("select id from rec.job_posting where job_opening_id = ?", UUID.class, pub);
+        String ext = ADMIN.queryForObject("select external_id from rec.job_posting where id = ?", String.class, topcv);
+        StubJobBoardConnector.queue(w.tenant(), ext, List.of(
+                new ImportedApplication("tc-1", "Lê Thị Hoa", "hoa@example.com", "0987000111", "hoa.pdf", PDF,
+                        Instant.parse("2026-12-20T03:00:00Z")),
+                new ImportedApplication("tc-2", "Phạm Minh", null, "+84 90 111 2222", null, null,
+                        Instant.parse("2026-12-20T04:00:00Z"))));
+        send(w.planner(), "/postings/" + topcv + "/import-applications", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.received").value(2)).andExpect(jsonPath("$.imported").value(2));
+        assertThat(ADMIN.queryForList("""
+                select source_channel from rec.application where job_opening_id = ? order by applied_at""",
+                String.class, pub)).containsExactly("TOPCV", "TOPCV");
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from rec.candidate_consent_ref r join rec.application a
+                    on a.tenant_id = r.tenant_id and a.candidate_id = r.candidate_id
+                 where a.job_opening_id = ?""", Integer.class, pub)).isZero();
+        send(w.planner(), "/postings/" + topcv + "/import-applications", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.received").value(0));
+    }
+}

@@ -111,11 +111,15 @@ public class AttendancePeriodStore {
     }
 
     /** OPEN periods whose end is before {@code today} (they go to review the day after, gap §7.2). */
-    public List<UUID> endedOpen(LocalDate today) {
+    public List<UUID> endedOpen(LocalDate today, List<UUID> legalEntities) {
         return db.jdbc().sql("""
                         select id from att.attendance_period
-                         where tenant_id = :t and status = 'OPEN' and period_end < :d order by period_start""")
-                .param("t", tenant()).param("d", today).query(UUID.class).list();
+                         where tenant_id = :t and status = 'OPEN' and period_end < :d
+                           and (cast(:les as uuid[]) is null or legal_entity_id = any(cast(:les as uuid[])))
+                         order by period_start""")
+                .param("t", tenant()).param("d", today)
+                .param("les", legalEntities == null ? null : legalEntities.toArray(UUID[]::new))
+                .query(UUID.class).list();
     }
 
     public UUID insert(UUID legalEntityId, UUID payGroupId, UUID payPeriodId, LocalDate start, LocalDate end,

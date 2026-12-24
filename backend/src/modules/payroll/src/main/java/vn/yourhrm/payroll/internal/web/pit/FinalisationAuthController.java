@@ -18,12 +18,14 @@ import vn.yourhrm.payroll.internal.application.pit.FinalisationAuthService.Decis
 import vn.yourhrm.payroll.internal.application.pit.FinalisationAuthService.Evaluation;
 import vn.yourhrm.payroll.internal.application.pit.FinalisationAuthService.OverrideRequest;
 import vn.yourhrm.payroll.internal.web.EssStepUp;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
  * PIT finalisation eligibility and authorisation (US-PAY-079): C&amp;B evaluates, lists, records paper decisions,
  * withdraws and overrides; the employee sees their own eligibility and authorises on ESS (SELF scope).
  */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll/pit")
 class FinalisationAuthController {

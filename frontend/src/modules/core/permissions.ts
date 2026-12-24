@@ -48,6 +48,33 @@ export const CorePermissions = {
   IMPORT_VIEW: 'core.import.view',
   IMPORT_RUN: 'core.import.run',
   SUPPORT_SESSION_VIEW: 'core.support_session.view',
+  // Dev4 core-p2
+  AUDIT_RETENTION_VIEW: 'core.audit_retention.view',
+  AUDIT_RETENTION_UPDATE: 'core.audit_retention.update',
+  MASTER_DATA_RELEASE_VIEW: 'core.master_data_release.view',
+  EXCHANGE_RATE_VIEW: 'core.exchange_rate.view',
+  EXCHANGE_RATE_UPDATE: 'core.exchange_rate.update',
+  DOCUMENT_RETENTION_MANAGE: 'core.document_retention.manage',
+  // end Dev4 core-p2
+  // Dev3 core-p2
+  SOD_RULE_VIEW: 'core.sod_rule.view',
+  SOD_RULE_MANAGE: 'core.sod_rule.manage',
+  NOTIFICATION_TEMPLATE_MANAGE: 'core.notification_template.manage',
+  CODE_LIST_MANAGE: 'core.code_list.manage',
+  CUSTOM_FIELD_VIEW: 'core.custom_field.view',
+  CUSTOM_FIELD_MANAGE: 'core.custom_field.manage',
+  CONFIG_EXPORT: 'core.config.export',
+  CONFIG_IMPORT: 'core.config.import',
+  // end Dev3 core-p2
+  // Dev1 core-p2: positions (BR-CORE-022..024), restructuring packages (013..015), org chart (016)
+  POSITION_VIEW: 'core.position.view',
+  POSITION_CREATE: 'core.position.create',
+  POSITION_UPDATE: 'core.position.update',
+  REORG_VIEW: 'core.reorg.view',
+  REORG_MANAGE: 'core.reorg.manage',
+  REORG_BACKDATE: 'core.reorg.backdate',
+  ORG_CHART_VIEW: 'core.org_chart.view',
+  // end Dev1 core-p2
 } as const;
 
 export type CorePermission = (typeof CorePermissions)[keyof typeof CorePermissions];

@@ -22,6 +22,7 @@ import vn.yourhrm.attendance.internal.application.ess.AttendanceEssService.MyLea
 import vn.yourhrm.attendance.internal.application.ess.AttendanceEssService.MyPunch;
 import vn.yourhrm.attendance.internal.application.ess.AttendanceEssService.MyRequest;
 import vn.yourhrm.attendance.internal.application.overtime.OvertimeService.CapView;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -29,6 +30,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * ({@code vi} / {@code en}) overrides the user's locale for the labels; {@code employmentId} picks one of the
  * caller's own concurrent employments.
  */
+@Entitled("module.att")
 @RestController
 @RequestMapping("/api/v1/attendance/me")
 class AttendanceEssController {

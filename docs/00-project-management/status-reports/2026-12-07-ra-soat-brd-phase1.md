@@ -7,6 +7,7 @@
 | Thực hiện | BA + DEV, rà soát theo từng module |
 | Nguồn đối chiếu | BRD module, backlog user story, [decision-log](../decision-log.md), mã backend (`backend/src`), frontend (`frontend/src/modules`), DDL và migration (`database/postgresql`) |
 | Phương pháp | Mỗi BR Phase 1 được tìm bằng chứng ở backend (controller/service/bảng/job), frontend (trang/route) và test, rồi phân loại theo bảng dưới |
+| Cập nhật gần nhất | 2026-12-14: đợt 4 dev (mục 8). Xác minh chi tiết Core/SaaS ở [2026-12-13-core-saas-verification.md](2026-12-13-core-saas-verification.md), dữ liệu master ở [2026-12-13-du-lieu-master-phap-ly.md](2026-12-13-du-lieu-master-phap-ly.md) (hai file này nằm trên nhánh `dev3`, `dev4`) |
 
 **Phân loại**
 
@@ -27,7 +28,7 @@ Một bảng có trong DDL mà chưa có service hoặc API thì **không** đư
 | Module | BR Phase 1 | DONE + N/A_UI | PARTIAL | BE_ONLY | NOT_STARTED | Tỷ lệ xong |
 |---|---|---|---|---|---|---|
 | 01 Core | 45 | 29 (3 trong số này cần SaaS mới chạy thật) | 11 | 5 | 0 | ~64% |
-| 02 People | 47 | 41 | 6 | 0 | 0 | ~87% |
+| 02 People | 47 | 41 | 6 | 0 | 0 | ~87% (xong hết 2026-12-10, §3.2) |
 | 03 T&A | 55 | 47 (7 N/A_UI) | 8 | 0 | 0 | ~85% |
 | 04 Payroll | 71 | 62 (27 N/A_UI, kiểm bằng golden test/IT) | 9 | 0 | 0 | ~87% |
 | **Tổng** | **218** | **179** | **34** | **5** | **0** | **~82%** |
@@ -42,11 +43,11 @@ Kết luận:
 
 | # | Vấn đề | Ảnh hưởng | BR liên quan |
 |---|---|---|---|
-| X1 | **Chưa có module SaaS Platform** (`backend/src/modules` không có `saas-platform`). | Legal Parameter Service: mọi tham số pháp lý lấy từ stub `DevLegalParameters`, chỉ chạy ở profile `dev`. Chưa có adapter email production (email phiếu lương dừng ở QUEUED). Thiếu consent registry, DSR, xuất audit, support grant và break-glass, log đăng nhập/MFA. | PAY-010, PAY-102, CORE-041/070/091/093, PPL-151/153 |
-| X2 | **UI import engine của Core vẫn là Placeholder** (`frontend/src/modules/core/areas/imports/routes.tsx`). Backend đã có. | Chưa có màn hình import số dư đầu kỳ (OB_*) cho People, Payroll, T&A; import chấm công Excel/ZKTeco/Hikvision; đối chiếu và sign-off. | CORE-110/111/112/114, ATT-025, PAY (go-live) |
+| X1 | **Cập nhật 2026-12-14: phần lớn đã có** (mục 8). Còn mở: lưu trữ tệp, quét virus, dịch vụ khóa production; bộ điều phối DSR cho Core/Payroll/T&A. <br>*Nội dung gốc:* **Chưa có module SaaS Platform** (`backend/src/modules` không có `saas-platform`). | Legal Parameter Service: mọi tham số pháp lý lấy từ stub `DevLegalParameters`, chỉ chạy ở profile `dev`. Chưa có adapter email production (email phiếu lương dừng ở QUEUED). Thiếu consent registry, DSR, xuất audit, support grant và break-glass, log đăng nhập/MFA. | PAY-010, PAY-102, CORE-041/070/091/093, PPL-151/153 |
+| X2 | **Đã xong 2026-12-07** (`/core/imports`; loại import địa điểm, chức danh, ngạch bậc có từ `eccd20e`). Chỉ chạy production khi có lưu trữ tệp và dịch vụ khóa thật (X1). <br>*Nội dung gốc:* **UI import engine của Core vẫn là Placeholder** (`frontend/src/modules/core/areas/imports/routes.tsx`). Backend đã có. | Chưa có màn hình import số dư đầu kỳ (OB_*) cho People, Payroll, T&A; import chấm công Excel/ZKTeco/Hikvision; đối chiếu và sign-off. | CORE-110/111/112/114, ATT-025, PAY (go-live) |
 | X3 | ~~**Lỗ hổng step-up khi ủy quyền quyết toán thuế qua ESS**~~: **đã sửa 2026-12-07** (mục 7). | Server chỉ kiểm `stepUpRef` do client gửi có rỗng không, không xác minh với token. FE không gửi trường này, nên ESS luôn bị lỗi. | PAY-058/104 |
-| X4 | **Job đã viết nhưng chưa được lên lịch.** | Phiếu lương không tự phát hành theo giờ (`PayslipJobs.publishDue`). Kiểm tra cư trú 183 ngày hằng tháng không chạy. User hết hạn không bị khóa tự động. Vùng lương không được tính lại khi có legal pack mới. Có thể `OrgUnitChanged` chưa được phát vào ngày hiệu lực (chưa kiểm chứng). | PAY-101, PAY-065, CORE-030, CORE-007 |
-| X5 | **Chưa có dữ liệu master và dữ liệu pháp lý thật.** | Chỉ có seed mẫu cho dev: 34 tỉnh và xã/phường, ánh xạ 63→34 tỉnh, 54 dân tộc, ngân hàng. Chưa có lịch ngày lễ VN 2026–2030. Chưa có mẫu file chi lương của từng ngân hàng. XSD 05/KK, 05/QTT và mẫu VSS đang tự mô phỏng. | CORE-080/081/082, ATT-002, PAY-110, PAY-047/056/057/059 |
+| X4 | **Cập nhật 2026-12-14: đã đủ.** Core: khóa user hết hạn, `OrgUnitChanged` theo ngày hiệu lực, tính lại vùng lương khi có legal pack (`CoreJobScheduling`, `CoreLegalPackConsumer`). Payroll: phát hành phiếu lương mỗi giờ, kiểm tra cư trú ngày 1 hằng tháng (nhánh `dev1`). <br>*Nội dung gốc:* **Job đã viết nhưng chưa được lên lịch.** | Phiếu lương không tự phát hành theo giờ (`PayslipJobs.publishDue`). Kiểm tra cư trú 183 ngày hằng tháng không chạy. User hết hạn không bị khóa tự động. Vùng lương không được tính lại khi có legal pack mới. Có thể `OrgUnitChanged` chưa được phát vào ngày hiệu lực (chưa kiểm chứng). | PAY-101, PAY-065, CORE-030, CORE-007 |
+| X5 | **Cập nhật 2026-12-14: có bản DRAFT, chưa ký** (nhánh `dev4`): ngày lễ 2026–2030, 34 tỉnh + ánh xạ 63→34, 54 dân tộc, 65 ngân hàng. Xã/phường chờ file chính thức của GSO; nghỉ bù hằng năm chờ thông báo của Chính phủ; mẫu file ngân hàng chờ Q15. <br>*Nội dung gốc:* **Chưa có dữ liệu master và dữ liệu pháp lý thật.** | Chỉ có seed mẫu cho dev: 34 tỉnh và xã/phường, ánh xạ 63→34 tỉnh, 54 dân tộc, ngân hàng. Chưa có lịch ngày lễ VN 2026–2030. Chưa có mẫu file chi lương của từng ngân hàng. XSD 05/KK, 05/QTT và mẫu VSS đang tự mô phỏng. | CORE-080/081/082, ATT-002, PAY-110, PAY-047/056/057/059 |
 
 ---
 
@@ -71,6 +72,13 @@ Kết luận:
 | CORE-080/081/082 | Đơn vị hành chính, ánh xạ, danh mục toàn cục | PARTIAL | Loader và API đã có nhưng **chưa có dữ liệu thật** | – | M |
 | CORE-102 | Mẫu văn bản sang PDF | PARTIAL | DOCX→PDF trả 503 (chưa triển khai Gotenberg) | UI letterhead và con dấu | M |
 | CORE-041/070/091 | Break-glass, email, log sự kiện bảo mật | DONE phía Core, chờ SaaS | Chưa có implementation `SupportGrants` / `EmailDeliveryAdapter` ngoài bản test; chưa có nguồn đẩy sự kiện login/MFA | – | M |
+
+**Cập nhật 2026-12-14** (xác minh của Dev3, chi tiết ở `2026-12-13-core-saas-verification.md` trên nhánh `dev3/core-tech-gaps`):
+- 14/17 dòng ở bảng trên đã **DONE**. Bằng chứng nằm ở các commit `eccd20e` (import), `f77ab52` (trang audit), `9f5bc85` (vòng đời user, tính lại vùng, khóa payroll), `05f727a` (đính kèm workflow, in vết phê duyệt, letterhead, DOCX) và `7a1bdf1` (SaaS: `SaasSupportGrants`, `SaasEmailDeliveryAdapter`, sự kiện login/MFA từ Keycloak).
+- CORE-002: phần frontend upload chữ ký và giấy tờ của người đại diện làm trên nhánh `dev3`.
+- CORE-080/081/082: **PARTIAL**, chỉ có dữ liệu DRAFT (X5).
+- CORE-011, CORE-032: đề xuất chuyển P2 (Q9).
+- CORE-002 (tài liệu), CORE-054, CORE-102, CORE-110..114 xong phía Core, nhưng chỉ chạy production khi SaaS có lưu trữ tệp, quét virus và dịch vụ khóa thật (mục 8).
 
 ### 3.2 Module 02 People
 
@@ -105,6 +113,7 @@ Kiểm lại các nhận định của đợt rà soát DB trước:
 | ATT-061 | Đơn nghỉ theo ngày, nửa ngày, giờ | **Xong 2026-12-11** (ESS: loại nghỉ không số dư, đơn vị giờ, đính kèm) | Nghỉ theo giờ đã lên bảng công ngày (quy tắc phần còn lại của ca chờ BA xác nhận); ESS "bảng công của tôi" chưa hiện số giờ. Quản lý trực tiếp chưa có quyền xem tệp đính kèm | – | M |
 | ATT-002 | Pack ngày lễ VN (âm lịch) | PARTIAL | Đã có công cụ đổi âm → dương (UTC+7) và tạo **bản nháp** Tết, Giỗ Tổ theo năm. Vẫn **chưa có dữ liệu phát hành** 2026–2030 (X5/Q7, cần pháp lý ký). Lưu ý: Tết 2030 ở VN là 02/02/2030 (TQ là 03/02) | – | M |
 | ATT-025 | Import chấm công / bảng công | **Xong P1 2026-12-11** | Hủy lô (VOID, chặn khi kỳ CLOSED/LOCKED) đã có, trang `/attendance/punch-imports`. Ánh xạ cột theo tenant (US-ATT-017) chuyển P2 (Q9, decision-log §16) | – | M |
+| *Cập nhật 2026-12-14* | Nhánh `dev2/ta-phase1-gaps` làm nốt phần "Còn" của ATT-036/040/061/039 | – | ATT-036: tệp đính kèm lưu trên `timesheet_correction`, HR/Payroll xem và tải được (có audit). ATT-040: báo người lập khi nhân viên từ chối OT. ATT-061: quản lý trực tiếp xem tệp đơn nghỉ (`att.leave_request.view_attachment`, `TEMPLATE_VERSION` 3); ESS hiện số giờ nghỉ theo giờ. ATT-039: phép đã tích lũy được tính lại bằng bút toán ADJUST [verify-legal] | – | M |
 | ATT-015 | Gán lịch theo ngày hiệu lực | **Xong 2026-12-11** (import `ATT_SCHEDULE_ASSIGNMENT` qua Core) | – | – | S |
 
 ### 3.4 Module 04 Payroll
@@ -113,12 +122,12 @@ Kiểm lại các nhận định của đợt rà soát DB trước:
 |---|---|---|---|---|---|
 | PAY-058/104 | Ủy quyền quyết toán qua ESS | **Đã sửa 2026-12-07** (mục 7) | – | – | M |
 | PAY-010 | Tham số pháp lý theo ngày hiệu lực | PARTIAL | Phụ thuộc X1: chưa có LPS, chỉ có stub cho dev | – | M |
-| PAY-102/104 | PDF phiếu lương có mật khẩu qua email | PARTIAL | Chưa có adapter email production; Keycloak chưa cấu hình `acr` cho step-up | Chưa có luồng xác thực lại khi nhận 403 | M |
-| PAY-101 | Phát hành phiếu lương theo lịch | PARTIAL | Chưa có job gọi `publishDue` | Đang dùng nút phát hành tay | M |
-| PAY-075 | Phê duyệt và báo cáo cho người duyệt | PARTIAL | Thiếu US-PAY-035: bảng lương Excel có khối chữ ký, tổng hợp theo pháp nhân/phòng ban/cost centre, báo cáo chênh lệch | Nút xuất | M |
+| PAY-102/104 | PDF phiếu lương có mật khẩu qua email | PARTIAL → **gần xong 2026-12-14**: ESS tự đăng nhập lại khi nhận 403 (nhánh `dev1`); adapter email đã có ở SaaS. Còn cấu hình Keycloak `acr` | Chưa có adapter email production; Keycloak chưa cấu hình `acr` cho step-up | Chưa có luồng xác thực lại khi nhận 403 | M |
+| PAY-101 | Phát hành phiếu lương theo lịch | **Xong 2026-12-14** (nhánh `dev1`: job mỗi giờ, chống gửi trùng) | Chưa có job gọi `publishDue` | Đang dùng nút phát hành tay | M |
+| PAY-075 | Phê duyệt và báo cáo cho người duyệt | **Xong 2026-12-14** (nhánh `dev1`: bảng lương Excel có khối chữ ký, tổng hợp, báo cáo chênh lệch; khối chữ ký chưa in họ tên; kỳ so sánh là kỳ APPROVED/PAID/CLOSED gần nhất, chờ PO xác nhận) | Thiếu US-PAY-035: bảng lương Excel có khối chữ ký, tổng hợp theo pháp nhân/phòng ban/cost centre, báo cáo chênh lệch | Nút xuất | M |
 | PAY-110 | File chi lương theo 8 ngân hàng | PARTIAL | Engine mẫu đã có; chưa có mẫu đã kiểm chứng cho từng ngân hàng | – | M |
-| PAY-087 | Trạng thái khóa pháp nhân cho Core | PARTIAL | Core chưa dùng `LegalEntityPayLocks` | – | S |
-| PAY-065 | Kiểm tra cư trú 183 ngày hằng tháng | PARTIAL | Chưa có job hằng tháng | – | S |
+| PAY-087 | Trạng thái khóa pháp nhân cho Core | **Xong** (`9f5bc85`, `PayrollLockGuard`, `CorePayrollLockIT`) | Core chưa dùng `LegalEntityPayLocks` | – | S |
+| PAY-065 | Kiểm tra cư trú 183 ngày hằng tháng | **Xong 2026-12-14** (nhánh `dev1`: ngày 1 hằng tháng, từng pháp nhân chạy độc lập) | Chưa có job hằng tháng | – | S |
 
 Ghi chú: có 221 kịch bản golden PASS (đọc từ báo cáo build), nhưng **chuyên gia tư vấn chưa ký**. Các bản sửa FE-BUG-001..037 (`1b64a0c`) chưa được UAT kiểm lại.
 
@@ -157,14 +166,14 @@ Ghi chú: có 221 kịch bản golden PASS (đọc từ báo cáo build), nhưng
 |---|---|---|---|
 | 1 | Sửa lỗ hổng step-up khi ủy quyền quyết toán | X3, PAY-058/104 | **Xong 2026-12-07** |
 | 2 | UI import engine của Core: upload, dry-run, file lỗi, đối chiếu, sign-off | X2 | **Xong 2026-12-07** (`/core/imports`, `/core/imports/$jobId`) |
-| 3 | Chốt SaaS tối thiểu hoặc phương án tạm: LPS chạy production, adapter email | X1, Q4 | |
-| 4 | Lên lịch các job còn thiếu (việc nhỏ) | X4 | |
+| 3 | Chốt SaaS tối thiểu hoặc phương án tạm: LPS chạy production, adapter email | X1, Q4 | **Phần lớn xong** (`7a1bdf1`, `81c9d6b`). Còn lưu trữ tệp, quét virus, dịch vụ khóa production và DSR (mục 8) |
+| 4 | Lên lịch các job còn thiếu (việc nhỏ) | X4 | **Xong 2026-12-14** (Payroll trên nhánh `dev1`) |
 | 5 | Sửa 2 lỗi sai luật định của T&A: ngày lễ người nước ngoài, ngày tạm hoãn | ATT-005, ATT-039 | **Xong 2026-12-11** (loại ngày tạm hoãn khỏi thời gian hưởng phép: chờ pháp lý) |
 | 6 | Chốt Q1/Q2, rồi làm migration `hr` cho điều khoản HĐLĐ và đồng bộ lương thử việc | PPL-057, PAY-022 | **Xong 2026-12-10** theo đề xuất mặc định, chờ PO xác nhận (decision-log §16) |
 | 7 | Văn bản luật định của People: căn cứ quyết định, nhãn trong sổ lao động và báo cáo | PPL-130/140/141/142 | **Xong 2026-12-10** |
 | 8 | Các phần ESS còn thiếu của T&A | ATT-036/040/061 | **Xong 2026-12-11** |
-| 9 | Nạp dữ liệu master thật và lịch ngày lễ | X5 | |
-| 10 | Payroll: xuất Excel bảng lương, mẫu file ngân hàng của pilot, UAT vòng 3, chữ ký golden | PAY-075/110 | |
+| 9 | Nạp dữ liệu master thật và lịch ngày lễ | X5 | **Có bản DRAFT** (nhánh `dev4`), chờ pháp lý ký và file xã/phường chính thức |
+| 10 | Payroll: xuất Excel bảng lương, mẫu file ngân hàng của pilot, UAT vòng 3, chữ ký golden | PAY-075/110 | Xuất Excel **xong** (nhánh `dev1`). Mẫu ngân hàng chờ Q15; UAT vòng 3 và chữ ký golden chờ Q20 |
 
 ---
 
@@ -203,12 +212,70 @@ Ghi chú: có 221 kịch bản golden PASS (đọc từ báo cáo build), nhưng
 
 ---
 
+## 8. Cập nhật 2026-12-14: đợt hoàn thiện của 4 dev
+
+Bốn nhánh rẽ từ `pay/pit` (893ad8e). **Đã merge vào `pay/pit` 2026-12-15** theo thứ tự `dev3` (`12601c9`) → `dev4` (`cc255f4`) → `dev2` (`3cc1c3a`) → `dev1` (`d0b3b53`), chưa push. Sau mỗi lần merge đều chạy toàn bộ test. Bản cuối: backend 811/812, frontend 587/592, `tsc` sạch. Toàn bộ 6 test lỗi đều lỗi y hệt trên `pay/pit` trước khi merge:
+- `AssignmentIT.temporaryTransfersFollowArticle29` (People): test chờ `temp-transfer-overlap`, API trả `temp-transfer-consent-required`.
+- 5 test frontend có upload ("Premature close" trên Node 24 + jsdom): `letterhead`, `imports`, `TransferConsentField`, `ess` (T&A), `master-data`.
+
+Khi gộp `dev2` vào sau `dev3`, có 1 lỗi phát sinh: partition test do user `test` sở hữu làm hỏng kiểm tra chủ sở hữu của `SchemaMigrationIT`. Đã sửa ở `157e182`.
+
+| Nhánh | Phạm vi | Commit | Test đã chạy |
+|---|---|---|---|
+| `dev1/pay-phase1-gaps` | PAY-101, PAY-065, PAY-075 (US-PAY-035), PAY-102/104 (ESS đăng nhập lại), bộ chọn job trên trang báo cáo job, kiểm tra `@Entitled` cho endpoint mới | 7 (gồm 1 merge `pay/pit`) | `:modules:payroll:test` 507/507, Architecture/Modularity, tsc, vitest payroll 113/113; IT: `RunRegisterIT` 2/2, `PayslipPublishIT` 2/2, `PayslipIT`/`PayslipEmailIT`/`PayslipPrintIT`/`PayslipPasswordIT`, `ResidencyCheckIT` 1/1, `PayrollRunIT` 5/5, `PayrollRetentionIT` 2/2 |
+| `dev2/ta-phase1-gaps` | ATT-036, ATT-040, ATT-061, ATT-039 | 7 | IT: `EssRequestsIT` 4/4, `LeaveIT` 8/8, `PeopleStatusFeedIT` 7/7; vitest T&A + workflow 104/105 (test lỗi `ess.test.tsx` "Premature close" có sẵn trên `pay/pit`) |
+| `dev3/core-tech-gaps` | Xác minh Core/SaaS, CORE-002 FE, CI, kiểm version schema khi khởi động | 4 | `SchemaVersionCheckTest`, `FrozenBaselineTest`, Architecture/Modularity, vitest employer 21/21, squawk; IT: `SchemaMigrationIT` 8/8, `SchemaVersionGuardIT` 4/4 |
+| `dev4/master-legal-data` | Dữ liệu DRAFT: ngày lễ, tỉnh, dân tộc, ngân hàng; loader file xã/phường | 6 | `HolidayPackReleaseTest` 13/13, `LunarCalendarTest` 20/20, `MasterDataReleaseFilesTest` 8/8, Architecture/Modularity; IT: `ReleaseDataPlatformLoadIT` 3/3, `MasterDataIT` 3/3, `HolidayCalendarIT` 6/6 |
+
+**Test tích hợp (IT):** đã chạy sau khi dọn Docker trên `/data01`. Lần đầu có 3 lỗi, đã sửa:
+- `PayslipPublishIT`: thiết lập test thiếu tài khoản ESS.
+- `ReleaseDataPlatformLoadIT`: thiếu `label_en` của dân tộc; tạm dùng tên bỏ dấu, ghi `[verify]`.
+- `PeopleStatusFeedIT`: test thiếu partition; code xét kỳ khóa chỉ theo ngày cuối tháng, nay xét mọi ngày trong tháng.
+
+Tất cả IT nêu trong bảng pass. Chưa chạy toàn bộ bộ IT của `:app:test` trên từng nhánh; nên chạy đủ sau mỗi lần merge.
+
+**Chặn go-live mới phát hiện**
+- `ObjectStorage`, quét virus và dịch vụ khóa (`DataKeys`, `SubjectKeys`) chỉ có bản dev. Trên production, upload tài liệu trả 503, import lỗi `key-service-unavailable`, People không mã hóa được dữ liệu P3.
+- Chưa có xử lý DSR cho Core, Payroll và T&A (mới có ở People).
+- Đồng bộ vai trò hệ thống (`syncSystemRoles`) chỉ chạy qua `CompanyGroupService`. Cần thêm bước đồng bộ khi deploy, nếu không tenant đang chạy sẽ không nhận quyền mới.
+
+**Việc nhỏ còn lại**
+- Payroll:
+  - Khối chữ ký bảng lương chưa in họ tên, vì Payroll chưa có API lấy tên user.
+  - Job mới chưa gửi thông báo khi có sự cố.
+- T&A:
+  - Tệp đính kèm điều chỉnh công đang lưu 2 lần (trên đơn và trên workflow).
+  - Tính lại phép lỗi thì chỉ ghi log, không chạy lại.
+- Core:
+  - Ô quyết định OA-OD vẫn nhập id thô.
+  - Xuất mốc chuỗi audit ra kho chỉ-ghi-một-lần.
+  - `PermissionCatalogueIT` vẫn phụ thuộc thứ tự chạy.
+- Dữ liệu:
+  - Thống nhất mã dân tộc (`01` hay `KINH`) và mã VietinBank (`ICB` hay `CTG`) với seed dev.
+  - Job phát hành thật chưa đọc `release-data/`.
+
+**Chờ PO / pháp lý**
+- Q9: CORE-011, CORE-032.
+- Q15: ngân hàng pilot.
+- Q18: step-up cho 08/CK.
+- Q20: ký XSD, mẫu VSS, 221 kịch bản golden, dữ liệu DRAFT.
+- Mới: kỳ so sánh của báo cáo chênh lệch là kỳ đã đóng hay kỳ đã duyệt.
+
+**Đã sửa 6 test lỗi có sẵn (2026-12-15):**
+- `AssignmentIT`: lỗi ở code, không phải ở test. `AssignmentService` kiểm tra tổng ngày tạm chuyển trong năm trước khi kiểm tra trùng khoảng. Với một đợt trùng đợt đang có, tổng ngày cộng cả đợt cũ nên API đòi văn bản đồng ý thay vì từ chối vì trùng. Nay kiểm tra trùng chạy trước.
+- 5 test upload frontend: `File`/`Blob` của jsdom không serialize được bằng `FormData`/`fetch` của Node (undici). `src/test/setup.ts` nay đổi các file đó sang `File` của Node trước khi request đi (bọc ngoài MSW).
+- Vì 5 test upload nay chạy hết luồng, máy bị tải thêm và test khác thỉnh thoảng quá thời gian chờ khi mỗi lõi CPU chạy một worker. Vitest nay giới hạn `maxWorkers: '50%'`.
+
+Kết quả sau khi sửa: backend 812/812 (module `app`; 1514/1514 tính cả các module), frontend 592/592 (pass 4 lần liên tiếp), `tsc` sạch. CI có thể bật mà không đỏ do các test này.
+
+---
+
 ## Phụ lục: tình trạng các phát hiện của đợt rà soát DB cùng ngày
 
 | Phát hiện | Tình trạng |
 |---|---|
 | Chưa có Flyway; DDL baseline bị sửa tại chỗ; không có đường nâng cấp cho DB có dữ liệu | **Đã làm:** baseline `ddl/000–007` đóng băng (`BASELINE.sha256`), runner `SchemaMigrator` (`./gradlew :app:dbMigrate`), migration ở `database/postgresql/migrations/` |
 | Cột v0.8 của `hr.contract` được ALTER tay | **Đã làm:** chuyển thành migration `hr/V202612071200` có CHECK và comment `pii:` |
-| Chưa có CI chạy squawk và test nâng cấp từ bản release trước; app chưa kiểm version schema khi khởi động | Chưa làm (US-TECH-027/028) |
+| Chưa có CI chạy squawk và test nâng cấp từ bản release trước; app chưa kiểm version schema khi khởi động | **Đã làm 2026-12-14** (nhánh `dev3`): `.github/workflows/ci.yml` (build, squawk, test nâng cấp từ baseline), `SchemaVersionGuard` (mặc định không cho app khởi động khi DB thiếu migration), `./gradlew :app:dbCheck`. Migration mới phải có `SET statement_timeout`. CI chưa chạy thật vì chưa push |
 | `DESIGN.md` lệch với DDL | Đã cập nhật §12; các phần khác chưa đồng bộ |
 | `PermissionCatalogueIT` phụ thuộc thứ tự chạy (permission test `pay.test_balance.import` của `ImportIT` rò vào DB dùng chung) | Chưa sửa |

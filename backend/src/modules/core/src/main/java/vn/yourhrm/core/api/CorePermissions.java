@@ -80,6 +80,41 @@ public final class CorePermissions {
     /** Platform support sessions in the tenant and their actions (BR-CORE-041). */
     public static final String SUPPORT_SESSION_VIEW = "core.support_session.view";
 
+    // Dev4 core-p2 (audit retention, master data release notices, exchange rates, document retention / legal hold)
+    /** Audit retention per category (BR-CORE-094): view the effective periods and floors; change the tenant's periods. */
+    public static final String AUDIT_RETENTION_VIEW = "core.audit_retention.view";
+    public static final String AUDIT_RETENTION_UPDATE = "core.audit_retention.update";
+    /** Master-data release notices and the tenant's references to retired values (BR-CORE-087); acknowledge. */
+    public static final String MASTER_DATA_RELEASE_VIEW = "core.master_data_release.view";
+    /** Exchange-rate table (BR-CORE-088): the tenant's own rates (manual and import) on top of the reference rates. */
+    public static final String EXCHANGE_RATE_VIEW = "core.exchange_rate.view";
+    public static final String EXCHANGE_RATE_UPDATE = "core.exchange_rate.update";
+    /** Document retention (BR-CORE-104): legal hold on / off, retention anchors, the due list and the run log. */
+    public static final String DOCUMENT_RETENTION_MANAGE = "core.document_retention.manage";
+    // end Dev4 core-p2
+    // Dev3 core-p2: SoD (BR-CORE-037), template overrides (BR-CORE-071), tenant code lists (BR-CORE-083), custom fields
+    // (BR-CORE-086), configuration transfer (NFR-CORE-013). Time-bound grants (BR-CORE-036) reuse role_assignment.*.
+    public static final String SOD_RULE_VIEW = "core.sod_rule.view";
+    public static final String SOD_RULE_MANAGE = "core.sod_rule.manage";
+    public static final String NOTIFICATION_TEMPLATE_MANAGE = "core.notification_template.manage";
+    public static final String CODE_LIST_MANAGE = "core.code_list.manage";
+    public static final String CUSTOM_FIELD_VIEW = "core.custom_field.view";
+    public static final String CUSTOM_FIELD_MANAGE = "core.custom_field.manage";
+    public static final String CONFIG_EXPORT = "core.config.export";
+    public static final String CONFIG_IMPORT = "core.config.import";
+    // end Dev3 core-p2
+    // Dev1 core-p2: positions (BR-CORE-022..024), reorg packages (BR-CORE-013..015), org chart (BR-CORE-016)
+    public static final String POSITION_VIEW = "core.position.view";
+    public static final String POSITION_CREATE = "core.position.create";
+    public static final String POSITION_UPDATE = "core.position.update";
+    public static final String REORG_VIEW = "core.reorg.view";
+    public static final String REORG_MANAGE = "core.reorg.manage";
+    /** BRD {@code CORE_REORG_BACKDATE}: a package effective before today (BR-CORE-015). */
+    public static final String REORG_BACKDATE = "core.reorg.backdate";
+    /** The interactive org chart with holders and vacancy flags (BR-CORE-016). */
+    public static final String ORG_CHART_VIEW = "core.org_chart.view";
+    // end Dev1 core-p2
+
     private CorePermissions() {
     }
 }

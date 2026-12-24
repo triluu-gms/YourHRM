@@ -189,6 +189,16 @@ function LegalEntityVersionCard({ version: v }: { version: LegalEntityVersion })
             { label: f('addressLine'), value: v.addressLine },
             { label: f('legalRepName'), value: v.legalRepName },
             { label: f('legalRepTitle'), value: v.legalRepTitle },
+            {
+              label: f('legalRepSignatureDocId'),
+              value: v.legalRepSignatureDocId ? <DocumentRef id={v.legalRepSignatureDocId} /> : null,
+              hideEmpty: true,
+            },
+            {
+              label: f('legalRepIdDocId'),
+              value: v.legalRepIdDocId ? <DocumentRef id={v.legalRepIdDocId} /> : null,
+              hideEmpty: true,
+            },
           ]}
         />
       </Card>

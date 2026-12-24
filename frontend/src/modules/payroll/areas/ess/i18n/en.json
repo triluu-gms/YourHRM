@@ -124,5 +124,10 @@
     "NONE": "No other income",
     "CASUAL_WITHHELD_WITHIN_LIMIT": "Only casual income already taxed at source, within the limit",
     "OTHER": "Other income"
+  },
+  "stepUp": {
+    "title": "Strong authentication required",
+    "message": "This action needs a recent sign-in with strong authentication. Sign in again and you will come back to this page to retry.",
+    "action": "Sign in again (strong authentication)"
   }
 }

@@ -32,6 +32,7 @@ import vn.yourhrm.payroll.internal.application.component.ComponentCatalogueServi
 import vn.yourhrm.payroll.internal.application.component.ComponentCatalogueService.VersionView;
 import vn.yourhrm.payroll.internal.application.component.ConfigSnapshotService;
 import vn.yourhrm.payroll.internal.application.component.ConfigSnapshotService.ConfigSnapshotView;
+import vn.yourhrm.shared.auth.api.Baseline;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.common.error.ApiException;
 
@@ -41,6 +42,7 @@ import vn.yourhrm.shared.common.error.ApiException;
  * (US-PAY-011): every change is a new version ({@code supersede}), the history and the catalogue as of a date are
  * readable, and the configuration a run would be bound to can be previewed with its hash ({@code config-snapshot}).
  */
+@Baseline("baseline.pay.scales_bands")
 @RestController
 @RequestMapping("/api/v1/payroll/components")
 class ComponentCatalogueController {

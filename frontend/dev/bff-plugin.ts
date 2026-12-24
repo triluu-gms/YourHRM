@@ -56,6 +56,8 @@ interface Session {
 const TENANT_COOKIE = 'yhrm_sid';
 const OPERATOR_COOKIE = 'yhrm_ops_sid';
 const PLATFORM_API = '/api/v1/platform/';
+/** Core's approval-link endpoints (`WorkflowLinkController`): no session needed. */
+const PUBLIC_LINK_API = '/api/v1/core/workflow-links/';
 /** A DEDICATED tenant's own realm (SP-8 decision c); the backend checks the issuer against the tenant too. */
 const DEDICATED_REALM = /^yhrm-t-[a-z0-9-]{1,50}$/;
 
@@ -378,6 +380,13 @@ export function devBff(options: DevBffOptions): Plugin {
               logout(operator, req, res);
               return;
             }
+            next();
+            return;
+          }
+          // ------------------------------------------------------------ no session (BR-CORE-059)
+          // The e-mail approval link authenticates with the signed one-time token in the body: proxied as is,
+          // without a session or a token (the page is opened from a mail client, usually not signed in).
+          if (path.startsWith(PUBLIC_LINK_API)) {
             next();
             return;
           }

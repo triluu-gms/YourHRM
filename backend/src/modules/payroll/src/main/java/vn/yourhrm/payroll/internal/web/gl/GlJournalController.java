@@ -20,9 +20,11 @@ import vn.yourhrm.payroll.internal.application.gl.GlExportService;
 import vn.yourhrm.payroll.internal.application.gl.GlExportService.Export;
 import vn.yourhrm.payroll.internal.application.gl.GlExportService.JournalDetail;
 import vn.yourhrm.payroll.internal.application.gl.GlExportService.JournalView;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /** GL journal of an approved run and its CSV / Excel export (US-PAY-102). */
+@Entitled(value = "module.pay", legalEntityOf = "pay.run", recordParam = "runId")
 @RestController
 @RequestMapping("/api/v1/payroll")
 class GlJournalController {

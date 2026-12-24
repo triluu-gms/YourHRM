@@ -86,5 +86,118 @@
     "publishedAt": "Phát hành lúc",
     "loadedAt": "Nạp lúc",
     "empty": "Chưa có bản phát hành nào được nạp"
+  },
+  "nav": {
+    "masterDataReleases": "Bản phát hành dữ liệu chủ",
+    "exchangeRates": "Tỷ giá"
+  },
+  "notice": {
+    "title": "Bản phát hành dữ liệu chủ",
+    "subtitle": "Các thay đổi dữ liệu tham chiếu dùng chung được gửi tới công ty: mục nào được thêm, sửa hoặc ngừng dùng, và hồ sơ nào của công ty vẫn đang dùng giá trị đã ngừng.",
+    "detailTitle": "Bản phát hành #{releaseNo}",
+    "empty": "Chưa có thông báo phát hành",
+    "acknowledge": "Xác nhận đã xem",
+    "acknowledgedDone": "Đã xác nhận bản phát hành.",
+    "acknowledged": "Đã xác nhận",
+    "notAcknowledged": "Chưa xác nhận",
+    "needsAttention": "Cần xử lý",
+    "attentionBanner": "Có {count} bản phát hành chưa xác nhận mà hồ sơ của công ty vẫn đang dùng giá trị đã ngừng.",
+    "referencesHint": "Có {count} hồ sơ của công ty vẫn đang dùng giá trị mà bản phát hành này đã ngừng. Hãy cập nhật sang giá trị thay thế rồi xác nhận bản phát hành.",
+    "referencesTitle": "Hồ sơ đang dùng giá trị đã ngừng ({count})",
+    "changesTitle": "Thay đổi ({count})",
+    "noReferences": "Không có hồ sơ nào dùng giá trị đã ngừng",
+    "noChanges": "Không có thay đổi",
+    "noSuccessor": "Không có giá trị thay thế",
+    "field": {
+      "releaseNo": "Bản phát hành",
+      "title": "Tiêu đề",
+      "datasets": "Bộ dữ liệu",
+      "effectiveDate": "Hiệu lực",
+      "publishedAt": "Ngày phát hành",
+      "notifiedAt": "Đã thông báo",
+      "acknowledgedAt": "Thời điểm xác nhận",
+      "changes": "Thay đổi",
+      "retiredReferences": "Hồ sơ dùng giá trị đã ngừng",
+      "status": "Trạng thái",
+      "module": "Phân hệ",
+      "entity": "Đối tượng",
+      "record": "Hồ sơ",
+      "dataset": "Bộ dữ liệu",
+      "retiredCode": "Giá trị đã ngừng",
+      "replacedBy": "Thay thế bằng",
+      "itemCode": "Mã",
+      "label": "Tên",
+      "changeType": "Thay đổi"
+    },
+    "changeType": {
+      "ADDED": "Thêm mới",
+      "CHANGED": "Thay đổi",
+      "RETIRED": "Ngừng sử dụng"
+    },
+    "dataset": {
+      "COUNTRY": "Quốc gia",
+      "CURRENCY": "Tiền tệ",
+      "ADMIN_UNIT": "Đơn vị hành chính",
+      "BANK": "Ngân hàng",
+      "BANK_BRANCH": "Chi nhánh ngân hàng",
+      "CODE_VALUE": "Giá trị danh mục"
+    }
+  },
+  "rate": {
+    "title": "Tỷ giá",
+    "subtitle": "Tỷ giá tham chiếu do nền tảng công bố (chỉ xem) và tỷ giá riêng của công ty, theo cặp tiền tệ, loại tỷ giá và ngày.",
+    "importHint": "Để nạp nhiều tỷ giá cùng lúc, dùng chức năng nhập Excel với loại nhập {type}.",
+    "import": "Nhập từ Excel",
+    "create": "Thêm tỷ giá",
+    "createTitle": "Thêm tỷ giá",
+    "editTitle": "Sửa tỷ giá",
+    "editLabel": "Sửa tỷ giá {pair} ngày {date}",
+    "deleteLabel": "Xóa tỷ giá {pair} ngày {date}",
+    "deleteConfirm": "Xóa tỷ giá này?",
+    "search": "Tìm kiếm",
+    "empty": "Không có tỷ giá phù hợp",
+    "tenant": "Tỷ giá công ty",
+    "reference": "Tỷ giá tham chiếu",
+    "required": "Bắt buộc",
+    "rateHint": "Tối đa 8 chữ số thập phân; số đơn vị tiền thứ hai cho một đơn vị tiền thứ nhất.",
+    "field": {
+      "from": "Từ",
+      "to": "Sang",
+      "pair": "Cặp tiền",
+      "rateType": "Loại tỷ giá",
+      "period": "Khoảng thời gian",
+      "tenantOnly": "Chỉ tỷ giá công ty",
+      "rateDate": "Ngày",
+      "rate": "Tỷ giá",
+      "source": "Nguồn",
+      "origin": "Xuất xứ",
+      "note": "Ghi chú",
+      "updatedAt": "Cập nhật"
+    },
+    "type": {
+      "SBV_CENTRAL": "Tỷ giá trung tâm NHNN",
+      "BANK_BUY": "Ngân hàng mua",
+      "BANK_SELL": "Ngân hàng bán",
+      "BANK_TRANSFER": "Ngân hàng chuyển khoản"
+    },
+    "lookup": {
+      "title": "Tra tỷ giá theo ngày",
+      "from": "Tra cứu từ tiền tệ",
+      "to": "Tra cứu sang tiền tệ",
+      "date": "Vào ngày",
+      "maxAgeDays": "Tuổi tối đa (ngày)",
+      "run": "Tra cứu",
+      "result": "{pair}: {rate} (tỷ giá ngày {date})"
+    }
+  },
+  "errors": {
+    "no-rate": "Không có tỷ giá cho cặp tiền và loại này vào hoặc trước ngày đã chọn.",
+    "stale-rate": "Tỷ giá gần nhất đã cũ hơn thời hạn cho phép.",
+    "duplicate-rate": "Đã có tỷ giá cho cặp tiền, loại và ngày này.",
+    "same-currency": "Hai loại tiền phải khác nhau.",
+    "invalid-rate-type": "Loại tỷ giá không hợp lệ.",
+    "invalid-rate": "Tỷ giá phải là số dương, tối đa 8 chữ số thập phân.",
+    "unknown-currency": "Mã tiền tệ không tồn tại.",
+    "reference-rate": "Không thể sửa hoặc xóa tỷ giá tham chiếu của nền tảng."
   }
 }

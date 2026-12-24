@@ -252,10 +252,14 @@ public class AssignmentService {
         LocalDate validTo = null;
         if (reason.temporaryTransfer()) {
             LocalDate end = req.endDate();
+            // an overlapping transfer is refused outright, before the yearly total (which would count the overlap
+            // twice and ask for a consent that cannot help)
+            if (end != null && !end.isBefore(req.effectiveDate())) {
+                requireNoOtherTransfer(employmentId, req.effectiveDate(), end.plusDays(1));
+            }
             var check = transfers.check(emp, resolved.attributes().locationId(), req.effectiveDate(), end,
                     req.noticeDate() == null ? today : req.noticeDate(), req.consentDocumentId());
             validTo = end.plusDays(1);
-            requireNoOtherTransfer(employmentId, req.effectiveDate(), validTo);
             key = Ids.newId();
             put(payload, "consentDocumentId", req.consentDocumentId());
             payload.put("workingDaysInYear", check.workingDaysInStartYear());

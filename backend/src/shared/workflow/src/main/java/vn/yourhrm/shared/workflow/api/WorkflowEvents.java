@@ -7,7 +7,7 @@ import java.util.UUID;
 /**
  * Lifecycle events of the approval engine (BR-CORE-060, US-CORE-058), {@code core.Workflow*}. In-process Spring
  * events for now; transport through Core's outbox (at-least-once, ordered per instance) is TECH:outbox. Consumers
- * must be idempotent. {@code SlaBreached} comes with SLAs (P2).
+ * must be idempotent. {@code SlaBreached} is published by the SLA job (P2, BR-CORE-057).
  */
 public final class WorkflowEvents {
 
@@ -49,5 +49,13 @@ public final class WorkflowEvents {
     /** One line of the approval trail. */
     public record HistoryEntry(Instant occurredAt, String action, UUID actorUserId, UUID onBehalfOfUserId,
             Integer stepNo, String comment) {
+    }
+
+    /**
+     * {@code core.SlaBreached}: a task passed its due time; {@code action} is what the SLA job did (NONE, ESCALATE,
+     * REASSIGN, AUTO_APPROVE, AUTO_REJECT).
+     */
+    public record SlaBreached(UUID tenantId, UUID instanceId, UUID taskId, int stepNo, String stepKey,
+            UUID assigneeUserId, String action) {
     }
 }

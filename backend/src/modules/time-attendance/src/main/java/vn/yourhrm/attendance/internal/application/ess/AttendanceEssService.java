@@ -64,7 +64,11 @@ public class AttendanceEssService {
     public record Label(String code, String label) {
     }
 
-    public record CodeQuantity(String code, String label, BigDecimal quantity) {
+    /**
+     * A code of the day with its share of the day; {@code hours} only on the code of approved hourly leave (ATT-061:
+     * the leave hours inside the shift), null otherwise.
+     */
+    public record CodeQuantity(String code, String label, BigDecimal quantity, BigDecimal hours) {
     }
 
     public record MyException(String code, String label, boolean blocking) {
@@ -316,7 +320,7 @@ public class AttendanceEssService {
 
     private static MyDay day(DayRow d, Map<String, CodeRow> codes, String l) {
         List<CodeQuantity> qs = d.codes().stream()
-                .map(c -> new CodeQuantity(c.code(), codeLabel(codes, c.code(), l), c.qty())).toList();
+                .map(c -> new CodeQuantity(c.code(), codeLabel(codes, c.code(), l), c.qty(), c.hours())).toList();
         List<MyException> ex = d.exceptions().stream()
                 .map(x -> new MyException(x, EssLabels.exception(x, l), DayModel.BLOCKING.contains(x))).toList();
         return new MyDay(d.workDate(), d.dayType(), EssLabels.dayType(d.dayType(), l), d.dayStatus(),

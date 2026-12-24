@@ -5,6 +5,8 @@ import { CorePermissions as P } from '../../permissions';
 import { InboxPage } from './InboxPage';
 import { DeliveriesPage } from './DeliveriesPage';
 import { TemplatesPage } from './TemplatesPage';
+import { TemplateOverridesPage } from './TemplateOverridesPage';
+import { PreferencesPage } from './PreferencesPage';
 
 /** Notification centre (BR-CORE-070). Paths are linked from `menu.ts` and the header bell; keep them. */
 export const notificationsRoute = createRoute({
@@ -26,4 +28,24 @@ export const notificationTemplatesRoute = createRoute({
   component: TemplatesPage,
 });
 
-export const notificationsRoutes = [notificationsRoute, notificationDeliveriesRoute, notificationTemplatesRoute];
+// Dev3 core-p2: tenant overrides (BR-CORE-071) and the caller's own preferences (BR-CORE-072/073).
+export const notificationTemplateOverridesRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/core/notification-template-overrides',
+  beforeLoad: requirePermission(P.NOTIFICATION_TEMPLATE_VIEW),
+  component: TemplateOverridesPage,
+});
+export const notificationPreferencesRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/core/me/notification-preferences',
+  // every signed-in user manages their own preferences
+  component: PreferencesPage,
+});
+
+export const notificationsRoutes = [
+  notificationsRoute,
+  notificationDeliveriesRoute,
+  notificationTemplatesRoute,
+  notificationTemplateOverridesRoute,
+  notificationPreferencesRoute,
+];

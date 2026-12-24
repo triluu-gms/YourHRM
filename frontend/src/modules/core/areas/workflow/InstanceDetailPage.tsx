@@ -7,6 +7,7 @@ import i18n from 'i18next';
 import { saveBlob, type UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
 import { DescriptionList, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
+import { WorkflowSubjectPanel } from '@/shared/navigation';
 import { formatDateTime, localizedName } from '@/shared/format';
 import { CorePermissions as P } from '../../permissions';
 import {
@@ -163,6 +164,7 @@ export function InstanceDetailPage({ instanceId }: { instanceId: string }) {
 
         <Card title={t('instance.summary')} size="small">
           <SummaryList summary={detail.summary} />
+          <WorkflowSubjectPanel subjectType={detail.subjectType} subjectId={detail.subjectId} />
         </Card>
 
         <Card title={t('instance.chain')} size="small">

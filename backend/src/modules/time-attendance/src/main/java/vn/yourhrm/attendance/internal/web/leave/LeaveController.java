@@ -20,6 +20,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.attendance.api.AttendancePermissions;
 import vn.yourhrm.attendance.api.LeaveSettlements.Settlement;
+import vn.yourhrm.attendance.internal.application.AttachmentFiles;
+import vn.yourhrm.attendance.internal.application.leave.LeaveAttachmentService;
 import vn.yourhrm.attendance.internal.application.leave.LeaveBalanceService;
 import vn.yourhrm.attendance.internal.application.leave.LeaveBalanceService.AdjustInput;
 import vn.yourhrm.attendance.internal.application.leave.LeaveBalanceService.BalanceView;
@@ -38,7 +40,10 @@ import vn.yourhrm.attendance.internal.infra.leave.LeaveStore.PolicyRow;
 import vn.yourhrm.attendance.internal.application.EmploymentLabels;
 import vn.yourhrm.attendance.internal.infra.leave.LeaveStore.RequestRow;
 import vn.yourhrm.attendance.internal.web.EmployeeLabelled;
+import vn.yourhrm.core.api.Documents;
 import vn.yourhrm.attendance.internal.infra.leave.LeaveStore.TypeRow;
+import vn.yourhrm.shared.auth.api.Entitled;
+import vn.yourhrm.shared.auth.api.EntitlementCheck;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -46,6 +51,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * Core's workflow, balances and the ledger, HR adjustments, the accrual / year-end / carry-expiry runs and the leaver
  * settlement. Opening balances are loaded through Core's import engine ({@code OB_LEAVE_BALANCE}).
  */
+@Entitled(value = "module.att", legalEntityOf = "hr.employment", recordParam = "employmentId")
 @RestController
 @RequestMapping("/api/v1/attendance")
 class LeaveController {
@@ -54,9 +60,13 @@ class LeaveController {
     private final LeaveRequestService requests;
     private final LeaveBalanceService balances;
     private final EmploymentLabels labels;
+    private final EntitlementCheck entitlement;
+    private final LeaveAttachmentService attachments;
 
     LeaveController(LeaveTypeService types, LeaveRequestService requests, LeaveBalanceService balances,
-            EmploymentLabels labels) {
+            EmploymentLabels labels, EntitlementCheck entitlement, LeaveAttachmentService attachments) {
+        this.attachments = attachments;
+        this.entitlement = entitlement;
         this.labels = labels;
         this.types = types;
         this.requests = requests;
@@ -198,6 +208,23 @@ class LeaveController {
         return requests.updateSiClaim(id, in);
     }
 
+    /**
+     * The supporting files of a request (ATT-061), for the line manager who approves it ({@code view_attachment}
+     * through Core's LINE_MANAGER role) and HR ({@code att.leave_request.view} in scope also passes the service check).
+     */
+    @GetMapping("/leave-requests/{id}/attachments")
+    @RequiresPermission(AttendancePermissions.LEAVE_REQUEST_VIEW_ATTACHMENT)
+    public List<AttachmentFiles.FileView> attachments(@PathVariable UUID id) {
+        return attachments.list(id);
+    }
+
+    /** A short-lived link to one of the request's files; every download is audited. */
+    @PostMapping("/leave-requests/{id}/attachments/{documentId}/download-link")
+    @RequiresPermission(AttendancePermissions.LEAVE_REQUEST_VIEW_ATTACHMENT)
+    public Documents.DownloadLink attachmentLink(@PathVariable UUID id, @PathVariable UUID documentId) {
+        return attachments.link(id, documentId);
+    }
+
     /** P3 health data: audited read. */
     @GetMapping("/leave-requests/{id}/si-claim")
     @RequiresPermission(AttendancePermissions.LEAVE_SI_DATA_VIEW)
@@ -239,18 +266,21 @@ class LeaveController {
     @PostMapping("/leave-balances/accrual")
     @RequiresPermission(AttendancePermissions.LEAVE_BALANCE_ADJUST)
     public RunSummary accrual(@RequestBody AccrualRequest req) {
+        entitlement.requireChange("module.att", req.legalEntityId());
         return balances.runAccrual(req.legalEntityId(), req.month());
     }
 
     @PostMapping("/leave-balances/year-end")
     @RequiresPermission(AttendancePermissions.LEAVE_BALANCE_ADJUST)
     public RunSummary yearEnd(@RequestBody YearEndRequest req) {
+        entitlement.requireChange("module.att", req.legalEntityId());
         return balances.runYearEnd(req.legalEntityId(), req.year());
     }
 
     @PostMapping("/leave-balances/carry-expiry")
     @RequiresPermission(AttendancePermissions.LEAVE_BALANCE_ADJUST)
     public RunSummary carryExpiry(@RequestBody ExpiryRequest req) {
+        entitlement.requireChange("module.att", req.legalEntityId());
         return balances.expireCarried(req.legalEntityId(), req.asOf());
     }
 
