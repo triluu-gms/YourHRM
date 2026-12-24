@@ -33,7 +33,7 @@ import vn.yourhrm.shared.common.legal.LegalParameters;
  * in its origin month, {@link PitRetro}). The paying run calls {@link #apply} for each retro case it pays (hook in
  * {@code RetroPay}); under PAYMENT_MONTH the adjustments come back unchanged, so nothing changes until a legal entity
  * opts in. The origin-month recalculations of frozen runs feed the supplementary 05/KK report ({@link #report}) and
- * the year-end finalisation ({@link #forFinalisation}).
+ * the year-end finalisation ({@link #forFinalisationOfPerson}).
  *
  * <p>Settings need {@code pay.pit_retro.configure}; the report {@code pay.pit.view}; on the legal entity.
  */
@@ -213,9 +213,13 @@ public class PitRetroService {
         return new Report(legalEntityId, fromMonth.withDayOfMonth(1), toMonth.withDayOfMonth(1), rows, td, tx);
     }
 
-    /** Frozen origin-month recalculations of an employment's tax year (the finalisation checked its permission). */
-    public List<Recalc> forFinalisation(UUID employmentId, int taxYear) {
-        return store.frozenOfYear(employmentId, taxYear);
+    /**
+     * Frozen origin-month recalculations of a person's tax year over all the person's employments in the tenant
+     * (PAY-P2-20, BR-PAY-063): the finalisation of the authorised employment counts the retro taxed in an earlier
+     * employment of a group transfer too. The caller filters by legal entity and checked its permission.
+     */
+    public List<Recalc> forFinalisationOfPerson(UUID personId, int taxYear) {
+        return store.frozenOfPersonYear(personId, taxYear);
     }
 
     // ------------------------------------------------------------------------------------------------ helpers

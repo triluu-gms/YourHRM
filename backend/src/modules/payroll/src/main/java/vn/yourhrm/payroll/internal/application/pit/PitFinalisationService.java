@@ -275,8 +275,10 @@ public class PitFinalisationService {
             }
         }
         // Dev3 pay-p2 (BR-PAY-064): retro pay taxed in its origin month is counted there (the paying run's PIT
-        // base left it out and its PIT_RETRO deduction withheld / refunded the origin-month difference)
-        for (var x : pitRetro.forFinalisation(a.employmentId(), year)) {
+        // base left it out and its PIT_RETRO deduction withheld / refunded the origin-month difference). PAY-P2-20:
+        // per person, as the withholdings above: every employment of the tenant (group transfer) or of this legal
+        // entity
+        for (var x : pitRetro.forFinalisationOfPerson(a.personId(), year)) {
             if (covered.contains(x.legalEntityId())
                     || !groupTransfer && !x.legalEntityId().equals(a.legalEntityId())) {
                 continue;

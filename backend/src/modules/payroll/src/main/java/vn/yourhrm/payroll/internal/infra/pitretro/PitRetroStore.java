@@ -132,13 +132,16 @@ public class PitRetroStore {
                 .param("to", toMonth.withDayOfMonth(1)).query(PitRetroStore::recalc).list();
     }
 
-    /** Frozen recalculations of an employment's tax year (by origin month), for the finalisation. */
-    public List<Recalc> frozenOfYear(UUID employmentId, int taxYear) {
+    /**
+     * Frozen recalculations of a person's tax year across the tenant's employments and legal entities (PAY-P2-20,
+     * BR-PAY-063: a transfer within the group), by origin month.
+     */
+    public List<Recalc> frozenOfPersonYear(UUID personId, int taxYear) {
         return db.jdbc().sql(RECALC + " " + """
-                         where x.tenant_id = :t and x.employment_id = :e and r.status in (:st)
+                         where x.tenant_id = :t and x.person_id = :p and r.status in (:st)
                            and x.origin_month >= :f and x.origin_month < :to
-                         order by x.origin_month""")
-                .param("t", tenant()).param("e", employmentId).param("st", PitStore.FROZEN)
+                         order by x.origin_month, x.employment_id""")
+                .param("t", tenant()).param("p", personId).param("st", PitStore.FROZEN)
                 .param("f", LocalDate.of(taxYear, 1, 1)).param("to", LocalDate.of(taxYear + 1, 1, 1))
                 .query(PitRetroStore::recalc).list();
     }
