@@ -7,7 +7,9 @@
     "pending": "Pending approvals",
     "otWarnings": "{count, plural, one {# employee} other {# employees}} close to an overtime cap",
     "otExceeded": "{count, plural, one {# employee} other {# employees}} over an overtime cap",
-    "empty": "Nobody in your scope on this day."
+    "empty": "Nobody in your scope on this day.",
+    "lateReturn": "Late back from the split-shift gap ({at}, block from {from})",
+    "notBack": "Not back from the split-shift gap yet (block from {from})"
   },
   "status": {
     "PRESENT": "Present",
@@ -98,7 +100,8 @@
       "NONE": "Not answered",
       "RECONFIRM_REQUIRED": "To confirm again"
     },
-    "reconfirmAlert": "The timesheet of a period you confirmed was recalculated and its days / hours changed. Please review and confirm it again."
+    "reconfirmAlert": "The timesheet of a period you confirmed was recalculated and its days / hours changed. Please review and confirm it again.",
+    "disputeClosed": "HR closed the dispute: {reason}"
   },
   "signoff": {
     "title": "Timesheet sign-off",
@@ -152,6 +155,9 @@
     "not-signed": "The sign-off is not active.",
     "min-staffing-overlap": "A later minimum of this unit overlaps the range.",
     "org-unit-not-in-scope": "The org unit is outside your data scope.",
-    "open-disputes": "Timesheet disputes of the unit are still being handled; decide their correction requests before signing."
+    "open-disputes": "The unit still has timesheet disputes in progress: decide their correction requests, or have HR close the comment-only ones, before signing off.",
+    "dispute-has-corrections": "The dispute filed correction requests: settle it by deciding them.",
+    "dispute-already-closed": "The dispute is already closed.",
+    "not-disputed": "This timesheet is not disputed."
   }
 }

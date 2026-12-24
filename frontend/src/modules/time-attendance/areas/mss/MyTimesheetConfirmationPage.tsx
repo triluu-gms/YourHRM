@@ -53,7 +53,20 @@ export function MyTimesheetConfirmationPage() {
                   </Tag>
                 ),
               },
-              { title: t('field.comment'), render: (_, r) => r.comment ?? '' },
+              {
+                title: t('field.comment'),
+                render: (_, r) => (
+                  <>
+                    {r.comment ?? ''}
+                    {/* Dev4 ta-p2-r3 (D-ta-r2-dev4-02): HR closed the comment-only dispute */}
+                    {r.disputeCloseReason && (
+                      <div>
+                        <Tag color="blue">{t('confirm.disputeClosed', { reason: r.disputeCloseReason })}</Tag>
+                      </div>
+                    )}
+                  </>
+                ),
+              },
               {
                 title: '',
                 render: (_, r) =>

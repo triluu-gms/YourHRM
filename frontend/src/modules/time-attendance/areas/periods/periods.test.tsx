@@ -294,3 +294,21 @@ describe('Close checklist TOIL item (Dev3 round 2)', () => {
     expect(await screen.findByText('Leavers with time off in lieu not settled')).toBeInTheDocument();
   });
 });
+
+// Dev4 ta-p2-r3 (D-ta-r2-dev4-04): timesheets to confirm again are a warning on the checklist
+describe('Close checklist reconfirmation warning (Dev4 round 3)', () => {
+  it('labels the timesheets to be confirmed again as a non-blocking warning', async () => {
+    server.use(...detailHandlers());
+    server.use(
+      http.get(`${API}/attendance/attendance-periods/${PER}/checklist`, () =>
+        HttpResponse.json({ ...checklist, canClose: true, items: [{ code: 'RECONFIRM_PENDING', count: 3, blocking: false, waivable: true }] }),
+      ),
+    );
+    await changeLanguage('vi');
+    renderPage(<PeriodDetailPage periodId={PER} />);
+    expect(await screen.findByText('Bảng công nhân viên cần xác nhận lại (cảnh báo, không chặn chốt kỳ)')).toBeInTheDocument();
+    // only the column header: the warning carries no blocking tag
+    expect(screen.getAllByText('Chặn')).toHaveLength(1);
+  });
+});
+// end Dev4 ta-p2-r3

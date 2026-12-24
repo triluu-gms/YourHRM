@@ -29,6 +29,9 @@ export const CHECKLIST_CODES = [
   // end Dev3 ta-p2-r2
   // Dev2 ta-p2-r2 (D-ta-int-04): WFH days without the required web / mobile check-in
   'WFH_MISSING_CHECKIN',
+  // Dev4 ta-p2-r3 (D-ta-r2-dev4-04): timesheets to be confirmed again by the employee (warning, not blocking)
+  'RECONFIRM_PENDING',
+  // end Dev4 ta-p2-r3
 ] as const;
 
 /** `AttendanceResults.Hold.status`. */
