@@ -608,6 +608,15 @@ public class PeriodService {
                         }
                     }));
         }
+        // Dev3 ta-p2-r2 (D-ta-dev3-11): leavers of the period whose TOIL is still not settled (the automatic settlement
+        // on people.EmployeeTerminated did not run or was deferred); the leaver's early close settles it itself
+        if (employmentId == null && toil != null) {
+            long unsettled = toil.unsettledLeavers(p.legalEntityId(), p.periodStart(), to, null);
+            if (unsettled > 0) {
+                counts.put("TOIL_UNSETTLED", unsettled);
+            }
+        }
+        // end Dev3 ta-p2-r2
         List<ChecklistItem> items = new ArrayList<>();
         boolean canClose = true;
         for (var e : counts.entrySet()) {

@@ -279,3 +279,18 @@ describe('ResultImportsPage', () => {
     expect(screen.getAllByText(/12 rows/).length).toBeGreaterThan(0);
   });
 });
+
+// Dev3 ta-p2-r2 (D-ta-dev3-11): leavers whose TOIL is not settled are a checklist item
+describe('Close checklist TOIL item (Dev3 round 2)', () => {
+  it('labels leavers with unsettled time off in lieu', async () => {
+    server.use(...detailHandlers());
+    server.use(
+      http.get(`${API}/attendance/attendance-periods/${PER}/checklist`, () =>
+        HttpResponse.json({ ...checklist, items: [{ code: 'TOIL_UNSETTLED', count: 2, blocking: true, waivable: true }] }),
+      ),
+    );
+    await changeLanguage('en');
+    renderPage(<PeriodDetailPage periodId={PER} />);
+    expect(await screen.findByText('Leavers with time off in lieu not settled')).toBeInTheDocument();
+  });
+});

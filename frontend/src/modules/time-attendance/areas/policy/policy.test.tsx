@@ -79,3 +79,27 @@ describe('PoliciesPage', () => {
     expect(screen.getByRole('button', { name: 'Kết thúc' })).toBeInTheDocument();
   });
 });
+
+// Dev3 ta-p2-r2 (D-ta-dev3-04): collective overtime agreements of a legal entity
+describe('Overtime agreements tab (Dev3 round 2)', () => {
+  it('lists the agreements of the chosen legal entity', async () => {
+    server.use(
+      ...lookups,
+      http.get(`${API}/attendance/policy-sets`, () => HttpResponse.json([set])),
+      http.get(`${API}/attendance/legal-entities/${LE}/ot-agreements`, () =>
+        HttpResponse.json([
+          { id: 'g1', legalEntityId: LE, referenceNo: 'TT-LTG-01/2027', documentId: 'd1', validFrom: '2027-01-01', validTo: null, note: null, version: 0 },
+        ]),
+      ),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<PoliciesPage />);
+    await user.click(await screen.findByRole('tab', { name: 'Overtime agreements' }));
+    expect(await screen.findByText(/collective overtime agreement signed with its employees/)).toBeInTheDocument();
+    await user.click(screen.getByRole('combobox', { name: 'Legal entity' }));
+    await user.click(await screen.findByText('LE01 – Company A'));
+    expect(await screen.findByText('TT-LTG-01/2027')).toBeInTheDocument();
+    expect(screen.getByText('Open-ended')).toBeInTheDocument();
+  });
+});

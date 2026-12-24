@@ -212,5 +212,10 @@
   "version-required": "Thiếu phiên bản bản ghi; tải lại và thử lại.",
   "waive-reason-required": "Bắt buộc nhập lý do miễn trừ.",
   "weekly-rest-required": "Mỗi tuần cần ít nhất một ngày nghỉ hằng tuần.",
-  "work-date-required": "Chọn ngày."
+  "work-date-required": "Chọn ngày.",
+  "ot-agreement-required": "Chế độ AUTO cần thỏa thuận làm thêm giờ chung của pháp nhân có hiệu lực từ ngày bắt đầu; hãy khai báo thỏa thuận hoặc dùng CONFIRM.",
+  "ot-auto-needs-legal-entity": "Chính sách phát hiện OT chế độ AUTO phải gán theo pháp nhân (hoặc nhóm / đơn vị thuộc một pháp nhân, hoặc một nhân viên).",
+  "ot-agreement-document-required": "Hãy đính kèm văn bản thỏa thuận làm thêm giờ đã ký.",
+  "invalid-ot-agreement-document": "Tệp không phải văn bản thỏa thuận làm thêm giờ của pháp nhân này.",
+  "ot-agreement-overlap": "Pháp nhân đã có thỏa thuận làm thêm giờ khác có hiệu lực trong khoảng thời gian này."
 }

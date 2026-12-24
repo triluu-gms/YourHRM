@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Checkbox, DatePicker, Form, Input, List, Radio, Select, Space, Tag, TimePicker, Typography } from 'antd';
+import { Alert, Checkbox, DatePicker, Form, Input, List, Radio, Select, Space, Tag, TimePicker, Tooltip, Typography } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { ApiProblem, type UUID } from '@/shared/api';
@@ -15,6 +15,7 @@ import {
   type CompChoice,
   type CreateOvertimeRequest,
   type Finding,
+  type OvertimeCapWarnings,
   type OvertimeOutcome,
   type OvertimeStatus,
 } from './api';
@@ -259,3 +260,66 @@ export function CompChoiceSelector({
     </Space>
   );
 }
+
+// Dev3 ta-p2-r2 (D-ta-dev3-05): cap warnings on detected drafts (read-only, never blocks)
+
+/** Label of a cap finding: the codes this round added first, then the shared finding labels, then the backend text. */
+function useCapFindingLabel() {
+  const { t } = useTranslation(NS);
+  return (f: Finding) =>
+    t(`capWarnings.finding.${f.code}`, { defaultValue: t(`finding.${f.code}`, { defaultValue: f.message }) });
+}
+
+/** One tag summarising the cap check of a draft, the findings in its tooltip. */
+export function CapWarningsTag({ warnings }: { warnings?: OvertimeCapWarnings | null }) {
+  const { t } = useTranslation(NS);
+  const label = useCapFindingLabel();
+  if (!warnings) return null;
+  if (warnings.findings.length === 0) return <Tag color="green">{t('capWarnings.ok')}</Tag>;
+  const tag = (
+    <Tag color={warnings.wouldBlock ? 'red' : 'gold'}>{warnings.wouldBlock ? t('capWarnings.block') : t('capWarnings.warn')}</Tag>
+  );
+  return (
+    <Space direction="vertical" size={0}>
+      <Tooltip title={warnings.findings.map(label).join(' ')}>{tag}</Tooltip>
+      {warnings.findings.map((f) => (
+        <Typography.Text key={f.code} type={f.severity === 'BLOCK' ? 'danger' : 'warning'} style={{ fontSize: 12 }}>
+          {label(f)}
+        </Typography.Text>
+      ))}
+    </Space>
+  );
+}
+
+/** The cap check of one draft as an alert (detail page); nothing when within limits. */
+export function CapWarningsAlert({ warnings }: { warnings?: OvertimeCapWarnings | null }) {
+  const { t } = useTranslation(NS);
+  const label = useCapFindingLabel();
+  if (!warnings || warnings.findings.length === 0) return null;
+  return (
+    <Alert
+      type={warnings.wouldBlock ? 'error' : 'warning'}
+      showIcon
+      style={{ marginBottom: 16 }}
+      message={t('capWarnings.title')}
+      description={
+        <Space direction="vertical">
+          <Typography.Text type="secondary">{t('capWarnings.hint')}</Typography.Text>
+          <List
+            size="small"
+            dataSource={warnings.findings}
+            renderItem={(f) => (
+              <List.Item>
+                <Space>
+                  <Tag color={f.severity === 'BLOCK' ? 'red' : 'gold'}>{t(`severity.${f.severity}`)}</Tag>
+                  <span>{label(f)}</span>
+                </Space>
+              </List.Item>
+            )}
+          />
+        </Space>
+      }
+    />
+  );
+}
+// end Dev3 ta-p2-r2

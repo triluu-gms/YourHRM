@@ -198,5 +198,18 @@
     "pendingConfirm": "To confirm",
     "MODE_CONFIRM": "Confirm",
     "MODE_AUTO": "Auto-approve"
+  },
+  "capWarnings": {
+    "column": "Cap check",
+    "ok": "Within limits",
+    "warn": "Near a limit",
+    "block": "Will be blocked at confirmation",
+    "title": "Overtime limits if this draft is confirmed",
+    "hint": "Advisory only: confirming the draft runs the checks again; an exceeded cap blocks it unless an authorised override is given.",
+    "finding": {
+      "ot-cap-person-year-warning": "Overtime is close to the annual cap across all legal entities.",
+      "ot-cap-person-year-exceeded": "Overtime exceeds the annual cap across all legal entities.",
+      "cap-check-unavailable": "The limits cannot be checked now (a legal parameter is missing)."
+    }
   }
 }

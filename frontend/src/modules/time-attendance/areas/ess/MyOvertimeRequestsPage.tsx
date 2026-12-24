@@ -7,7 +7,8 @@ import { usePermission } from '@/shared/auth';
 import { DataTable, StatusTag, useFeedback } from '@/shared/components';
 import { DATE_FORMAT, formatDate } from '@/shared/format';
 import { AttendancePermissions as P } from '../../permissions';
-import { CompChoiceSelector, NS as OVERTIME_NS, formatTime, SourceTag } from '../overtime/components';
+import { CapWarningsTag, CompChoiceSelector, NS as OVERTIME_NS, formatTime, SourceTag } from '../overtime/components';
+import { useOvertimeCapWarnings } from '../overtime/queries';
 import type { MyOvertimeRequest } from './requestsApi';
 import { useConsentOvertime, useDeclineOvertime, useMyOvertimeRequests } from './requestsQueries';
 import { useEmploymentChoice } from './queries';
@@ -36,6 +37,15 @@ export function MyOvertimeRequestsPage() {
   const consent = useConsentOvertime();
   const rows = q.data ?? [];
   const waiting = rows.filter(awaitingConsent);
+  // Dev3 ta-p2-r2 (D-ta-dev3-05): what the caps would say about my detected drafts before I confirm them
+  const detectedDrafts = rows.some((r) => r.source === 'DETECTED' && r.status === 'DRAFT');
+  const capWarnings = useOvertimeCapWarnings(
+    choice.employmentId,
+    { from: iso(range[0]), to: iso(range[1]) },
+    choice.ready && detectedDrafts,
+    true,
+  );
+  // end Dev3 ta-p2-r2
   const timeOf = (r: MyOvertimeRequest) => `${formatTime(r.plannedStartAt)} – ${formatTime(r.plannedEndAt)}`;
 
   const giveConsent = async (r: MyOvertimeRequest) => {
@@ -104,6 +114,12 @@ export function MyOvertimeRequestsPage() {
             title: to('field.compChoice'),
             key: 'compChoice',
             render: (_, r) => <CompChoiceSelector request={r} self editable={canConsent} />,
+          },
+          // Dev3 ta-p2-r2 (D-ta-dev3-05)
+          {
+            title: to('capWarnings.column'),
+            key: 'capWarnings',
+            render: (_, r) => <CapWarningsTag warnings={capWarnings.data?.find((w) => w.requestId === r.id)} />,
           },
           {
             title: t('overtime.consent'),

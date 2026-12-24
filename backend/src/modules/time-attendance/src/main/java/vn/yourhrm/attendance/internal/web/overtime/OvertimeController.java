@@ -120,6 +120,24 @@ class OvertimeController {
     }
     // end Dev3 ta-p2
 
+    // Dev3 ta-p2-r2 (D-ta-dev3-05): cap warnings of detected drafts (read-only, never blocks)
+    @GetMapping("/employments/{employmentId}/overtime-requests/cap-warnings")
+    @RequiresPermission(AttendancePermissions.OVERTIME_VIEW)
+    public List<vn.yourhrm.attendance.internal.application.overtime.OvertimeService.CapWarnings> capWarnings(
+            @PathVariable UUID employmentId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return overtime.capWarnings(employmentId, from, to);
+    }
+
+    @GetMapping("/overtime-requests/{id}/cap-warnings")
+    @RequiresPermission(AttendancePermissions.OVERTIME_VIEW)
+    public vn.yourhrm.attendance.internal.application.overtime.OvertimeService.CapWarnings capWarnings(
+            @PathVariable UUID id) {
+        return overtime.capWarnings(id);
+    }
+    // end Dev3 ta-p2-r2
+
     @GetMapping("/employments/{employmentId}/overtime-caps")
     @RequiresPermission(AttendancePermissions.OVERTIME_VIEW)
     public List<CapView> caps(@PathVariable UUID employmentId,

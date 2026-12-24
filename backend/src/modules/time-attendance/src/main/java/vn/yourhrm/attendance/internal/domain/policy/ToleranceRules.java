@@ -27,14 +27,18 @@ public final class ToleranceRules {
     public static final String LATE_HALF_DAY = "LATE_HALF_DAY";
     public static final String EARLY_HALF_DAY = "EARLY_HALF_DAY";
 
-    /** The shift with the policy's grace minutes. */
+    /**
+     * The shift with the policy's grace minutes. Everything else is kept, the kind (FIXED / FLEX / SPLIT), the core
+     * window of a FLEX shift and the layout with the blocks of a SPLIT shift included (D-ta-r2-dev3-fix-01: the
+     * phase-1 constructor used before turned FLEX / SPLIT shifts into FIXED ones under a tolerance policy).
+     */
     public static Shift shift(Shift s, Tolerance t) {
         if (s == null) {
             return null;
         }
         return new Shift(s.id(), s.layout(), t.late().graceMin(), t.early().graceMin(), s.roundingRule(),
                 s.windowBeforeMin(), s.windowAfterMin(), s.minMinutesHalfDay(), s.minMinutesFullDay(), s.stdHours(),
-                s.dayValue(), s.shiftGroupCode());
+                s.dayValue(), s.shiftGroupCode(), s.kind(), s.coreStart(), s.coreEnd());
     }
 
     /** Minutes counted for {@code raw} late / early minutes beyond the grace (0 = within the grace). */

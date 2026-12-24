@@ -60,6 +60,11 @@ class OvertimeDetectionIT extends PolicyOvertimeP2Support {
                 "2026-01-01", null).andExpect(status().isCreated());
         UUID auto = policySet(w, "OT_DETECTION", "AUTO60", """
                 {"mode":"AUTO","minBlockMin":30,"roundingMin":15,"autoApproveMaxMin":60}""");
+        // Dev3 ta-p2-r2 (D-ta-dev3-04): AUTO needs the legal entity's collective overtime agreement
+        assign(w, "OT_DETECTION", auto, "\"targetType\":\"EMPLOYMENT\",\"employmentId\":\"" + b.employment() + "\"",
+                "2026-01-01", null).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("ot-agreement-required"));
+        otAgreement(w, w.le(), "2026-01-01", null).andExpect(status().isCreated());
         assign(w, "OT_DETECTION", auto, "\"targetType\":\"EMPLOYMENT\",\"employmentId\":\"" + b.employment() + "\"",
                 "2026-01-01", null).andExpect(status().isCreated());
 
@@ -106,5 +111,59 @@ class OvertimeDetectionIT extends PolicyOvertimeP2Support {
         recompute(w, b, wed, wed).andExpect(status().isOk());
         assertThat(summary(b)).doesNotContain("DETECTED/DRAFT/17:00/15");
         assertThat(requests(b)).hasSize(2);
+    }
+
+    // Dev3 ta-p2-r2 (D-ta-dev3-04)
+    @Test
+    void autoModeNeedsACollectiveOvertimeAgreement() throws Exception {
+        World w = world("att-ot-agreement");
+        Emp e = employee(w);
+        UUID auto = policySet(w, "OT_DETECTION", "AUTO120", """
+                {"mode":"AUTO","minBlockMin":30,"roundingMin":15,"autoApproveMaxMin":120}""");
+        UUID confirm = policySet(w, "OT_DETECTION", "CONF", """
+                {"mode":"CONFIRM","minBlockMin":30,"roundingMin":15}""");
+
+        // the agreement needs its signed file, of the right type and legal entity
+        postJson(w.admin(), "/legal-entities/" + w.le() + "/ot-agreements",
+                "{\"referenceNo\":\"TT-01\",\"validFrom\":\"2026-01-01\"}")
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("ot-agreement-document-required"));
+        UUID otherLeFile = agreementFile(w, w.le2());
+        postJson(w.admin(), "/legal-entities/" + w.le() + "/ot-agreements",
+                "{\"referenceNo\":\"TT-01\",\"documentId\":\"" + otherLeFile + "\",\"validFrom\":\"2026-01-01\"}")
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("invalid-ot-agreement-document"));
+
+        // no agreement: AUTO refused for the legal entity; a tenant-wide AUTO is never accepted
+        assign(w, "OT_DETECTION", auto, "\"targetType\":\"LEGAL_ENTITY\",\"legalEntityId\":\"" + w.le() + "\"",
+                "2026-01-01", null).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("ot-agreement-required"));
+        assign(w, "OT_DETECTION", auto, "\"targetType\":\"TENANT\"", "2026-01-01", null)
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("ot-auto-needs-legal-entity"));
+        // a CONFIRM set already assigned cannot be switched to AUTO either
+        assign(w, "OT_DETECTION", confirm, "\"targetType\":\"LEGAL_ENTITY\",\"legalEntityId\":\"" + w.le2() + "\"",
+                "2026-01-01", null).andExpect(status().isCreated());
+        putJson(w.admin(), "/policy-sets/" + confirm, """
+                {"rules":{"mode":"AUTO","minBlockMin":30,"roundingMin":15,"autoApproveMaxMin":60}}""")
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("ot-agreement-required"));
+
+        // agreement in force from 2026-01-01, ended the day before MON: one agreement per LE at a date
+        UUID agreement = id(otAgreement(w, w.le(), "2026-01-01", null).andExpect(status().isCreated()), "$.id");
+        otAgreement(w, w.le(), "2026-02-01", null).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ot-agreement-overlap"));
+        mvc.perform(get(BASE + "/legal-entities/" + w.le() + "/ot-agreements").with(as(w.admin())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].referenceNo").value("TT-LTG-01/2026"));
+        assign(w, "OT_DETECTION", auto, "\"targetType\":\"LEGAL_ENTITY\",\"legalEntityId\":\"" + w.le() + "\"",
+                "2026-01-01", null).andExpect(status().isCreated());
+        postJson(w.admin(), "/ot-agreements/" + agreement + "/end", "{\"validTo\":\"" + MON + "\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.validTo").value(MON.toString()));
+
+        // on MON the agreement no longer covers the day: AUTO acts as CONFIRM (draft, consent asked)
+        punch(w, e, MON, "08:00", "IN");
+        punch(w, e, MON, "18:00", "OUT");
+        recompute(w, e, MON, MON).andExpect(status().isOk());
+        assertThat(summary(e)).isEqualTo("DETECTED/DRAFT/17:00/60");
     }
 }

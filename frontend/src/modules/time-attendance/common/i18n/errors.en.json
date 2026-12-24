@@ -212,5 +212,10 @@
   "version-required": "The record version is missing; reload and try again.",
   "waive-reason-required": "A waiver reason is required.",
   "weekly-rest-required": "Every week needs at least one weekly rest day.",
-  "work-date-required": "Choose the day."
+  "work-date-required": "Choose the day.",
+  "ot-agreement-required": "AUTO overtime detection needs a collective overtime agreement of the legal entity in force on the start date; record it first or use CONFIRM.",
+  "ot-auto-needs-legal-entity": "An AUTO overtime detection policy is assigned per legal entity (or to a group / unit limited to one, or to an employee).",
+  "ot-agreement-document-required": "Attach the signed overtime agreement.",
+  "invalid-ot-agreement-document": "The file is not an overtime agreement of this legal entity.",
+  "ot-agreement-overlap": "Another overtime agreement of the legal entity is in force in this period."
 }

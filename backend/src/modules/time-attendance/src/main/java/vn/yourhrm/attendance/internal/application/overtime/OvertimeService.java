@@ -417,6 +417,60 @@ public class OvertimeService {
         return store.detections(employmentId, from, to);
     }
 
+    // Dev3 ta-p2-r2 (D-ta-dev3-05): cap warnings on detected drafts, read-only
+
+    /**
+     * What the daily / monthly / annual caps (and the consecutive-days warning) would say about a DRAFT if it were
+     * confirmed now. {@code wouldBlock} = a finding that will stop the confirmation unless an authorised override is
+     * given. Advisory only: nothing is locked or written.
+     */
+    public record CapWarnings(UUID requestId, LocalDate workDate, int plannedMinutes, boolean wouldBlock,
+            List<Finding> findings) {
+    }
+
+    /** Cap warnings of the employment's DETECTED drafts with a work date in the range. */
+    @AttTransactional(readOnly = true)
+    public List<CapWarnings> capWarnings(UUID employmentId, LocalDate from, LocalDate to) {
+        range(from, to);
+        require(AttendancePermissions.OVERTIME_VIEW, employmentId, to);
+        return capWarningsOf(employmentId, from, to);
+    }
+
+    /** {@link #capWarnings} without the permission check (ESS: the caller's own employment). */
+    @AttTransactional(readOnly = true)
+    public List<CapWarnings> capWarningsOf(UUID employmentId, LocalDate from, LocalDate to) {
+        range(from, to);
+        return store.requestsOfEmployment(employmentId, from, to).stream()
+                .filter(r -> "DETECTED".equals(r.source()) && "DRAFT".equals(r.status()))
+                .map(this::capWarnings).toList();
+    }
+
+    /** Cap warnings of one DRAFT request (any source). */
+    @AttTransactional(readOnly = true)
+    public CapWarnings capWarnings(UUID id) {
+        RequestRow r = store.request(id).orElseThrow(() -> ApiException.notFound("Overtime request", id));
+        require(AttendancePermissions.OVERTIME_VIEW, r.employmentId(), r.workDate());
+        if (!"DRAFT".equals(r.status())) {
+            return new CapWarnings(id, r.workDate(), r.plannedMinutes(), false, List.of());
+        }
+        return capWarnings(r);
+    }
+
+    private CapWarnings capWarnings(RequestRow r) {
+        List<Finding> found;
+        try {
+            found = check(r, null, false).findings().stream()
+                    .filter(f -> f.code().startsWith("ot-cap-") || "ot-consecutive-days".equals(f.code()))
+                    .toList();
+        } catch (ApiException e) {
+            // e.g. a legal parameter missing: the confirmation will say so, the preview only warns
+            found = List.of(new Finding("cap-check-unavailable", "WARN", e.getMessage(), Map.of("cause", e.code())));
+        }
+        return new CapWarnings(r.id(), r.workDate(), r.plannedMinutes(), found.stream().anyMatch(Finding::blocking),
+                found);
+    }
+    // end Dev3 ta-p2-r2
+
     /** {@link #list} without the permission check (ESS: the caller's own employment, BR-ATT-080). */
     @AttTransactional(readOnly = true)
     public List<RequestView> listOf(UUID employmentId, LocalDate from, LocalDate to) {

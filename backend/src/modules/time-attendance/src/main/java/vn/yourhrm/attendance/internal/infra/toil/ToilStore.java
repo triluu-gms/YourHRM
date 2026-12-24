@@ -173,4 +173,25 @@ public class ToilStore {
                 .param("m", m).param("t", tenant()).param("emp", employmentId).param("d", workDate).param("c", c)
                 .update());
     }
+
+    // Dev3 ta-p2-r2 (D-ta-dev3-11)
+    /**
+     * Leavers of the legal entity (last working day in [from, to] in {@code att.ext_hr_employment}) with a TOIL lot that
+     * still has minutes left, optionally one employment only: the close checklist item TOIL_UNSETTLED.
+     */
+    public long unsettledLeavers(UUID legalEntityId, LocalDate from, LocalDate to, UUID employmentId) {
+        return db.jdbc().sql("""
+                        select count(distinct l.employment_id)
+                          from (select employment_id, sum(quantity_min) as rem,
+                                       (array_agg(legal_entity_id order by created_at desc))[1] as le
+                                  from att.toil_ledger
+                                 where tenant_id = :t and (cast(:emp as uuid) is null or employment_id = :emp)
+                                 group by employment_id, lot_work_date, ot_category) l
+                          join att.ext_hr_employment e on e.tenant_id = :t and e.employment_id = l.employment_id
+                         where l.rem > 0 and l.le = :le
+                           and coalesce(e.last_working_date, e.termination_date) between :f and :to""")
+                .param("t", tenant()).param("emp", employmentId).param("le", legalEntityId).param("f", from)
+                .param("to", to).query(Long.class).single();
+    }
+    // end Dev3 ta-p2-r2
 }

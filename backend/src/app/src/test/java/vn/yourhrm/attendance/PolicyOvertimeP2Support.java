@@ -207,4 +207,27 @@ abstract class PolicyOvertimeP2Support extends IntegrationTest {
         mvc.perform(put("/api/v1/core/settings/" + key).with(as(w.owner())).contentType(MediaType.APPLICATION_JSON)
                 .content(json)).andExpect(status().isOk());
     }
+
+    // Dev3 ta-p2-r2 (D-ta-dev3-04): collective overtime agreement of a legal entity
+    static final byte[] AGREEMENT_PDF = "%PDF-1.7\n1 0 obj << >> endobj\n%%EOF"
+            .getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+
+    /** Uploads the signed agreement through Core's document service (type ATT_OT_AGREEMENT, owner = the LE). */
+    UUID agreementFile(World w, UUID le) throws Exception {
+        return id(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .multipart("/api/v1/core/documents")
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "thoa-thuan-lam-them.pdf",
+                                "application/pdf", AGREEMENT_PDF))
+                        .param("documentTypeCode", "ATT_OT_AGREEMENT").param("ownerEntityId", le.toString())
+                        .with(as(w.admin())))
+                .andExpect(status().isCreated()), "$.id");
+    }
+
+    /** Records a collective overtime agreement of {@code le} in force from {@code from}. */
+    ResultActions otAgreement(World w, UUID le, String from, String to) throws Exception {
+        return postJson(w.admin(), "/legal-entities/" + le + "/ot-agreements", """
+                {"referenceNo":"TT-LTG-01/2026","documentId":"%s","validFrom":"%s"%s}""".formatted(
+                agreementFile(w, le), from, to == null ? "" : ",\"validTo\":\"" + to + "\""));
+    }
+    // end Dev3 ta-p2-r2
 }
