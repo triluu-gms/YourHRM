@@ -240,4 +240,107 @@ class ToilIT extends PolicyOvertimeP2Support {
         assertThat(checklistCodes(viewer, period)).doesNotContain("TOIL_UNSETTLED");
     }
     // end Dev3 ta-p2-r2
+
+    // Dev3 ta-p2-r3 (D-ta-r2-dev3-03): pending TOIL leave of a leaver, approval after the settlement
+
+    String leaveState(UUID id) {
+        return ADMIN.queryForObject("""
+                select status || ' ' || end_date || ' ' || duration_days::numeric(6,1) from att.leave_request
+                 where id = ?""", String.class, id);
+    }
+
+    long audits(World w, String action) {
+        return ADMIN.queryForObject("select count(*) from audit.audit_event where tenant_id = ? and action = ?",
+                Long.class, w.tenant(), action);
+    }
+
+    long notices(UUID user, String code) {
+        return ADMIN.queryForObject("select count(*) from core.notification where recipient_user_id = ? "
+                + "and event_code = ?", Long.class, user, code);
+    }
+
+    UUID toilLeave(World w, Emp e, LocalDate from, LocalDate to) throws Exception {
+        return id(postJson(w.admin(), "/employments/" + e.employment() + "/leave-requests", """
+                {"leaveTypeCode":"TOIL","startDate":"%s","endDate":"%s","reason":"Nghỉ bù"}"""
+                .formatted(from, to)).andExpect(status().isCreated()), "$.id");
+    }
+
+    @Test
+    void pendingTimeOffOfALeaverIsWithdrawnAfterTheLastWorkingDayAndNoApprovalOverdrawsTheSettledBalance()
+            throws Exception {
+        World w = world("att-toil-leaver");
+        Emp a = employee(w);
+        vn.yourhrm.support.TestFixtures.TestUser self = FIX.user(w.tenant(), "self-" + w.tenant() + "@test.local");
+        ADMIN.update("update core.user_account set employment_id = ? where id = ?", a.employment(), self.userId());
+        UUID set = policySet(w, "TOIL", "TOILPAY", """
+                {"allowed":true,"ratio":1,"terminationAction":"PAY","minutesPerDay":480}""");
+        assign(w, "TOIL", set, "\"targetType\":\"LEGAL_ENTITY\",\"legalEntityId\":\"" + w.le() + "\"",
+                "2026-01-01", null).andExpect(status().isCreated());
+        postJson(w.admin(), "/leave-types/statutory", "{}").andExpect(status().isOk());
+        ADMIN.update("update att.leave_type set status = 'ACTIVE' where tenant_id = ? and code = 'TOIL'", w.tenant());
+        // 4 days of TOIL (480 min a day)
+        postJson(w.admin(), "/employments/" + a.employment() + "/toil-adjustments",
+                "{\"minutes\":1920,\"reason\":\"Số dư nghỉ bù mở đầu\"}").andExpect(status().isOk());
+        LocalDate tue = MON.plusDays(1);
+        LocalDate wed = MON.plusDays(2);
+        LocalDate thu = MON.plusDays(3);
+        LocalDate fri = MON.plusDays(4);
+        UUID afterLwd = toilLeave(w, a, fri, fri);     // wholly after the last working day
+        UUID across = toilLeave(w, a, wed, thu);       // WED (kept) + THU (after)
+        UUID before = toilLeave(w, a, tue, tue);       // wholly before
+        UUID afterWf = ADMIN.queryForObject("select workflow_instance_id from att.leave_request where id = ?",
+                UUID.class, afterLwd);
+
+        // People: last working day WED, then people.EmployeeTerminated
+        ADMIN.update("""
+                update att.ext_hr_employment set last_working_date = ?, termination_date = ?
+                 where tenant_id = ? and employment_id = ?""", wed, wed, w.tenant(), a.employment());
+        terminated(w, a, wed);
+
+        // FRI withdrawn (workflow cancelled), WED-THU shortened to WED, TUE untouched
+        assertThat(leaveState(afterLwd)).isEqualTo("WITHDRAWN " + fri + " 1.0");
+        assertThat(ADMIN.queryForObject("select status from core.workflow_instance where id = ?", String.class,
+                afterWf)).isEqualTo("CANCELLED");
+        assertThat(leaveState(across)).isEqualTo("PENDING " + wed + " 1.0");
+        assertThat(leaveState(before)).isEqualTo("PENDING " + tue + " 1.0");
+        assertThat(audits(w, "TOIL_LEAVE_AUTO_WITHDRAW")).isEqualTo(1);
+        assertThat(audits(w, "TOIL_LEAVE_AUTO_SHORTEN")).isEqualTo(1);
+        assertThat(notices(self.userId(), "att.ToilLeaveWithdrawnOnTermination")).isEqualTo(1);
+        assertThat(notices(self.userId(), "att.ToilLeaveShortenedOnTermination")).isEqualTo(1);
+        // the settlement keeps the 2 days still pending (960 min) and pays the rest
+        assertThat(ledger(a)).isEqualTo("ADJUST:1920/0/- TERMINATE:-960/0/PAY");
+
+        // the same event again: no further change, audit or notice
+        terminated(w, a, wed);
+        assertThat(ledger(a)).isEqualTo("ADJUST:1920/0/- TERMINATE:-960/0/PAY");
+        assertThat(leaveState(across)).isEqualTo("PENDING " + wed + " 1.0");
+        assertThat(audits(w, "TOIL_LEAVE_AUTO_WITHDRAW") + audits(w, "TOIL_LEAVE_AUTO_SHORTEN")).isEqualTo(2);
+        assertThat(audits(w, "TOIL_AUTO_SETTLE")).isEqualTo(1);
+        assertThat(notices(self.userId(), "att.ToilLeaveWithdrawnOnTermination")).isEqualTo(1);
+
+        // TUE approved after the settlement: drawn from the reserve
+        decide(w.manager(), before, "APPROVE");
+        assertThat(leaveState(before)).startsWith("APPROVED");
+        assertThat(ledger(a)).endsWith("TERMINATE:-960/0/PAY TAKE:-480/0/-");
+
+        // HR takes 240 min out by hand: WED is no longer covered, its approval is refused (no negative lot)
+        postJson(w.admin(), "/employments/" + a.employment() + "/toil-adjustments",
+                "{\"minutes\":-240,\"reason\":\"Đã nghỉ bù ngoài hệ thống\"}").andExpect(status().isOk());
+        decide(w.manager(), across, "APPROVE");
+        assertThat(leaveState(across)).startsWith("REJECTED");
+        assertThat(ADMIN.queryForObject("select cancel_reason from att.leave_request where id = ?", String.class,
+                across)).startsWith("toil-settled");
+        assertThat(ADMIN.queryForObject("""
+                select c.module_result ->> 'reason' from core.workflow_callback c
+                  join core.workflow_instance i on i.tenant_id = c.tenant_id and i.id = c.workflow_instance_id
+                 where i.subject_id = ?""", String.class, across)).isEqualTo("toil-settled");
+        assertThat(audits(w, "TOIL_LEAVE_APPROVAL_BLOCKED")).isEqualTo(1);
+        assertThat(notices(self.userId(), "att.ToilLeaveApprovalBlocked")).isEqualTo(1);
+        // the freed reserve is settled as well; no lot is below zero, nothing is left
+        assertThat(ledger(a)).endsWith("TAKE:-480/0/- ADJUST:-240/0/- TERMINATE:-240/0/PAY");
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from (select sum(quantity_min) s from att.toil_ledger where employment_id = ?
+                 group by lot_work_date, ot_category) l where s <> 0""", Long.class, a.employment())).isZero();
+    }
+    // end Dev3 ta-p2-r3
 }

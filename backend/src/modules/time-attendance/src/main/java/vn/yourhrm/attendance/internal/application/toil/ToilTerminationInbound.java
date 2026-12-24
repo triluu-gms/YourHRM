@@ -2,6 +2,7 @@ package vn.yourhrm.attendance.internal.application.toil;
 
 import java.time.LocalDate;
 import org.springframework.stereotype.Component;
+import vn.yourhrm.attendance.internal.application.leave.ToilLeaverLeaves;
 import vn.yourhrm.attendance.internal.infra.AttInbox;
 import vn.yourhrm.attendance.internal.infra.AttInbox.Outcome;
 import vn.yourhrm.attendance.internal.infra.AttTransactional;
@@ -16,10 +17,12 @@ class ToilTerminationInbound {
 
     private final AttInbox inbox;
     private final ToilService toil;
+    private final ToilLeaverLeaves leaves; // Dev3 ta-p2-r3
 
-    ToilTerminationInbound(AttInbox inbox, ToilService toil) {
+    ToilTerminationInbound(AttInbox inbox, ToilService toil, ToilLeaverLeaves leaves) {
         this.inbox = inbox;
         this.toil = toil;
+        this.leaves = leaves;
     }
 
     @AttTransactional
@@ -29,7 +32,9 @@ class ToilTerminationInbound {
             if (lwd == null) {
                 return false;
             }
-            toil.autoSettleTermination(e.employmentId(), lwd);
+            // Dev3 ta-p2-r3 (D-ta-r2-dev3-03): pending TOIL leave after the LWD goes first; the rest keeps its reserve
+            ToilLeaverLeaves.Prepared prepared = leaves.beforeSettlement(e.employmentId(), lwd);
+            toil.autoSettleTermination(e.employmentId(), lwd, prepared.reservedMin(), e.eventType());
             return true;
         });
     }

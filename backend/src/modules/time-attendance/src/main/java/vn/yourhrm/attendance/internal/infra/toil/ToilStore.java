@@ -194,4 +194,15 @@ public class ToilStore {
                 .param("to", to).query(Long.class).single();
     }
     // end Dev3 ta-p2-r2
+
+    // Dev3 ta-p2-r3 (D-ta-r2-dev3-03)
+    /** The last working day the TOIL of the employment was settled on (latest TERMINATE row), if it was. */
+    public java.util.Optional<LocalDate> settledOn(UUID employmentId) {
+        return db.jdbc().sql("""
+                        select max(txn_date) from att.toil_ledger
+                         where tenant_id = :t and employment_id = :emp and txn_type = 'TERMINATE'""")
+                .param("t", tenant()).param("emp", employmentId).query(LocalDate.class).list().stream()
+                .filter(java.util.Objects::nonNull).findFirst();
+    }
+    // end Dev3 ta-p2-r3
 }

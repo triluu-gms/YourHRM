@@ -212,8 +212,19 @@ public class LeaveRequestService {
         }
         switch (outcome) {
             case "APPROVED" -> {
-                store.setStatus(r.id(), "PENDING", "APPROVED", decidedBy, null);
                 TypeRow type = store.type(r.leaveTypeId()).orElseThrow();
+                // Dev3 ta-p2-r3 (D-ta-r2-dev3-03): approval after the leaver's TOIL settlement → not applied
+                if (isToil(type) && leaverLeaves != null && leaverLeaves.approvalBlocked(r)) {
+                    store.setStatus(r.id(), "PENDING", "REJECTED", decidedBy, "toil-settled: the TOIL balance was "
+                            + "settled on termination; the approval came after it and is not applied");
+                    leaverLeaves.approvalRefused(r, decidedBy);
+                    leaverLeaves.afterRelease(r.employmentId());
+                    return Map.of("status", "REJECTED", "reason", "toil-settled", "message",
+                            "The TOIL of this leaver was settled on termination: the approval is not applied and the "
+                                    + "request is rejected");
+                }
+                // end Dev3 ta-p2-r3
+                store.setStatus(r.id(), "PENDING", "APPROVED", decidedBy, null);
                 if (isToil(type)) {
                     // Dev3 ta-p2 (BR-ATT-050)
                     toil.takeLeave(r.id(), r.employmentId(), r.legalEntityId(), r.startDate(), r.durationDays());
@@ -225,10 +236,12 @@ public class LeaveRequestService {
             }
             case "REJECTED" -> {
                 store.setStatus(r.id(), "PENDING", "REJECTED", decidedBy, null);
+                releasedToil(r); // Dev3 ta-p2-r3
                 return Map.of("status", "REJECTED");
             }
             default -> {
                 store.setStatus(r.id(), "PENDING", "CANCELLED", decidedBy, null);
+                releasedToil(r); // Dev3 ta-p2-r3
                 return Map.of("status", "CANCELLED");
             }
         }
@@ -252,6 +265,7 @@ public class LeaveRequestService {
                     + r.status() + ")");
         }
         store.setStatus(r.id(), "PENDING", "WITHDRAWN", null, LeaveInputs.text(reason));
+        releasedToil(r); // Dev3 ta-p2-r3
         return store.request(r.id()).orElseThrow();
     }
 
@@ -667,6 +681,22 @@ public class LeaveRequestService {
         return toil != null && "TOIL".equals(type.data().category());
     }
     // end Dev3 ta-p2
+
+    // Dev3 ta-p2-r3 (D-ta-r2-dev3-03): pending TOIL leave of a leaver whose TOIL was settled
+    private ToilLeaverLeaves leaverLeaves;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setToilLeaverLeaves(ToilLeaverLeaves leaverLeaves) {
+        this.leaverLeaves = leaverLeaves;
+    }
+
+    /** A PENDING TOIL request ended without being taken: its reserve is settled when the TOIL already was. */
+    private void releasedToil(RequestRow r) {
+        if (leaverLeaves != null && store.type(r.leaveTypeId()).map(this::isToil).orElse(false)) {
+            leaverLeaves.afterRelease(r.employmentId());
+        }
+    }
+    // end Dev3 ta-p2-r3
 
     private void publish(RequestRow r, TypeRow type, String status) {
         boolean retro = !store.frozenPeriods(r.legalEntityId(), r.startDate(), r.endDate()).isEmpty();
