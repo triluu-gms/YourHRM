@@ -6,9 +6,62 @@ import { PermissionGate } from '@/shared/auth';
 import { ConfirmButton, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
 import { formatDate, formatDateTime, ISO_DATE } from '@/shared/format';
 import { RecruitmentPermissions as P } from '../../permissions';
-import type { LegalHold, RetentionResult } from './api';
+import type { CalendarEventRef, LegalHold, RetentionResult } from './api';
 import { useHolds, usePrivacyActions } from './queries';
 import { NS, ReasonButton } from './components';
+
+/** What the DPO still has to delete by hand for one candidate (anonymisation result or a later lookup). */
+interface Remaining {
+  status: string;
+  retained: string[];
+  documents?: number;
+  calendarEvents: CalendarEventRef[];
+}
+
+/**
+ * D-rec-r2-dev2-05: Google / M365 events of the candidate's interviews, which the calendar connector cannot delete yet.
+ * Listed with provider and event id only (no candidate data) so the DPO can delete them in the calendar.
+ */
+function RemainingItems({ value }: { value: Remaining }) {
+  const { t } = useTranslation(NS);
+  return (
+    <Space direction="vertical" style={{ width: '100%' }}>
+      <Alert
+        type={value.status === 'HELD' ? 'warning' : 'info'}
+        showIcon
+        message={t(`privacy.remaining.status.${value.status}`, { defaultValue: value.status })}
+        description={
+          <>
+            {value.documents != null ? <div>{t('privacy.remaining.documents', { n: value.documents })}</div> : null}
+            {value.retained.map((r) => (
+              <div key={r}>{r}</div>
+            ))}
+            <div>
+              {value.calendarEvents.length
+                ? t('privacy.remaining.calendarHint', { n: value.calendarEvents.length })
+                : t('privacy.remaining.calendarNone')}
+            </div>
+          </>
+        }
+      />
+      {value.calendarEvents.length ? (
+        <Table<CalendarEventRef>
+          rowKey={(e) => `${e.interviewId}:${e.provider}:${e.externalEventId}`}
+          size="small"
+          pagination={false}
+          dataSource={value.calendarEvents}
+          columns={[
+            { title: t('privacy.remaining.provider'), render: (_, e) => t(`privacy.remaining.providers.${e.provider}`, { defaultValue: e.provider }) },
+            { title: t('privacy.remaining.eventId'), dataIndex: 'externalEventId' },
+            { title: t('privacy.remaining.interviewId'), dataIndex: 'interviewId' },
+            { title: t('privacy.remaining.scheduledAt'), render: (_, e) => formatDateTime(e.scheduledStartAt) },
+            { title: t('privacy.remaining.interviewStatus'), dataIndex: 'interviewStatus' },
+          ]}
+        />
+      ) : null}
+    </Space>
+  );
+}
 
 /** `/recruitment/candidate-privacy`: legal holds (BR-REC-062) and the retention run (BR-REC-061, NFR-REC-009). */
 export function CandidatePrivacyPage() {
@@ -18,9 +71,21 @@ export function CandidatePrivacyPage() {
   const actions = usePrivacyActions();
   const [result, setResult] = useState<RetentionResult | null>(null);
   const [form] = Form.useForm<{ candidateId: string; reason: string; reviewOn?: Dayjs | null }>();
+  const [lookupId, setLookupId] = useState('');
+  const [remaining, setRemaining] = useState<Remaining | null>(null);
 
   const retention = (dryRun: boolean) =>
     actions.retention.mutateAsync(dryRun).then(setResult).catch(feedback.failed);
+  const lookup = () =>
+    actions.leftovers
+      .mutateAsync(lookupId.trim())
+      .then((l) => setRemaining({ status: l.candidateStatus, retained: [], documents: l.documents, calendarEvents: l.calendarEvents }))
+      .catch(feedback.failed);
+  const anonymise = () =>
+    actions.anonymise
+      .mutateAsync(lookupId.trim())
+      .then((a) => setRemaining({ status: a.status, retained: a.retained, calendarEvents: a.calendarEvents ?? [] }))
+      .catch(feedback.failed);
 
   return (
     <div>
@@ -85,6 +150,32 @@ export function CandidatePrivacyPage() {
           ]}
         />
       </Card>
+      <PermissionGate anyOf={[P.PRIVACY_VIEW, P.PRIVACY_UPDATE]}>
+        <Card size="small" title={t('privacy.remaining.title')} style={{ marginBottom: 16 }}>
+          <Space direction="vertical" style={{ width: '100%' }}>
+            <Space wrap>
+              <Input
+                aria-label={t('privacy.candidateId')}
+                placeholder={t('privacy.candidateId')}
+                style={{ width: 320 }}
+                value={lookupId}
+                onChange={(e) => setLookupId(e.target.value)}
+              />
+              <PermissionGate anyOf={P.PRIVACY_VIEW}>
+                <Button disabled={!lookupId.trim()} loading={actions.leftovers.isPending} onClick={() => void lookup()}>
+                  {t('privacy.remaining.lookup')}
+                </Button>
+              </PermissionGate>
+              <PermissionGate anyOf={P.PRIVACY_UPDATE}>
+                <ConfirmButton danger disabled={!lookupId.trim()} title={t('privacy.remaining.anonymiseConfirm')} onConfirm={anonymise}>
+                  {t('privacy.remaining.anonymise')}
+                </ConfirmButton>
+              </PermissionGate>
+            </Space>
+            {remaining ? <RemainingItems value={remaining} /> : null}
+          </Space>
+        </Card>
+      </PermissionGate>
       <PermissionGate anyOf={P.PRIVACY_UPDATE}>
         <Card size="small" title={t('privacy.retention')}>
           <Space direction="vertical" style={{ width: '100%' }}>
