@@ -24,6 +24,13 @@ public interface ReorgMappings {
     record Failure(UUID employmentId, String error) {
     }
 
-    /** Idempotent: a package already ACTIVE / ACTIVATED_WITH_ERRORS is left as it is. */
+    /**
+     * People's report of the mapping run: {@code failures} is the whole list of employees still failing (not a delta).
+     * The first report sets the package ACTIVE or ACTIVATED_WITH_ERRORS. A later report for a package
+     * ACTIVATED_WITH_ERRORS (People re-ran its batch after fixes, CORE-P2-40) marks the mappings no longer failing
+     * APPLIED and, when none is left FAILED, sets the package ACTIVE ({@code core.ReorgPackageStatusChanged}, audited).
+     * Idempotent: a report that changes nothing, or any report for an ACTIVE package, is ignored; an APPLIED mapping
+     * never goes back to FAILED.
+     */
     void mappingCompleted(UUID packageId, int moved, List<Failure> failures);
 }

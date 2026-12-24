@@ -925,41 +925,139 @@ public class ReorgService implements ReorgMappings {
 
     @Override
     public void mappingCompleted(UUID packageId, int moved, List<Failure> failures) {
+        mappingCompleted(packageId, moved, failures, null, null);
+    }
+
+    /**
+     * People's report of a package's employee mapping (BR-CORE-014; CORE-P2-40). The first report completes an
+     * ACTIVATING package (ACTIVE, or ACTIVATED_WITH_ERRORS when anything failed). People reports again after HR fixed
+     * rows and re-ran its batch; each report is the batch's whole state. On a package ACTIVATED_WITH_ERRORS a repeat
+     * report moves the mappings People no longer lists as failed from FAILED to APPLIED (never back: a stale report
+     * cannot undo a fix) and refreshes the error of those still failing; once no failure remains the package becomes
+     * ACTIVE ({@code core.ReorgPackageStatusChanged}, audit {@code REORG_MAPPING_RERUN}). A report that changes
+     * nothing (the same run delivered twice, through the API and the bus event) does nothing; an ACTIVE package
+     * ignores every report.
+     *
+     * @param batchId People's batch id (diagnostics, audit), may be null
+     * @param eventId the bus event id (diagnostics, audit), may be null; the bus consumer dedupes by it
+     */
+    public void mappingCompleted(UUID packageId, int moved, List<Failure> failures, UUID batchId, UUID eventId) {
         tx.executeWithoutResult(s -> {
-            UUID tenant = TenantContext.current().tenantId();
             Pkg p = store.lock(packageId);
-            if (!"ACTIVATING".equals(p.status())) {
-                return; // idempotent: already completed (or not activated)
-            }
             List<Failure> reported = failures == null ? List.of() : failures;
-            Map<UUID, String> failed = new HashMap<>();
-            for (Failure f : reported) {
-                if (f.employmentId() != null) {
-                    failed.put(f.employmentId(), f.error() == null ? "failed" : f.error());
-                }
+            if ("ACTIVATING".equals(p.status())) {
+                firstMappingReport(p, moved, reported, batchId, eventId);
+            } else if ("ACTIVATED_WITH_ERRORS".equals(p.status())) {
+                repeatedMappingReport(p, moved, reported, batchId, eventId);
             }
-            for (Mapping m : store.mappings(packageId)) {
-                if (!"EMPLOYEE".equals(m.mappingType())) {
-                    continue;
-                }
-                String error = failed.get(m.employmentId());
-                jdbc.sql("""
-                                update core.reorg_mapping set status = :s, error_message = :e,
-                                       applied_at = case when :s = 'APPLIED' then now() end
-                                 where tenant_id = :t and id = :id""")
-                        .param("s", error == null ? "APPLIED" : "FAILED").param("e", error).param("t", tenant)
-                        .param("id", m.id()).update();
-            }
-            String next = reported.isEmpty() ? "ACTIVE" : "ACTIVATED_WITH_ERRORS";
-            jdbc.sql("""
-                            update core.reorg_package set status = :s, mapping_completed_at = now(), moved_count = :m,
-                                   failed_count = :f, version = version + 1
-                             where tenant_id = :t and id = :id""")
-                    .param("s", next).param("m", moved).param("f", reported.size()).param("t", tenant)
-                    .param("id", packageId).update();
-            events.publishEvent(new ReorgPackageStatusChanged(tenant, packageId, p.code(), p.status(), next,
-                    p.effectiveDate(), moved, reported.size()));
+            // otherwise idempotent: already ACTIVE (or not activated)
         });
+    }
+
+    private void firstMappingReport(Pkg p, int moved, List<Failure> reported, UUID batchId, UUID eventId) {
+        UUID tenant = TenantContext.current().tenantId();
+        Map<UUID, String> failed = failedByEmployment(reported);
+        for (Mapping m : store.mappings(p.id())) {
+            if (!"EMPLOYEE".equals(m.mappingType())) {
+                continue;
+            }
+            String error = failed.get(m.employmentId());
+            jdbc.sql("""
+                            update core.reorg_mapping set status = :s, error_message = :e,
+                                   applied_at = case when :s = 'APPLIED' then now() end
+                             where tenant_id = :t and id = :id""")
+                    .param("s", error == null ? "APPLIED" : "FAILED").param("e", error).param("t", tenant)
+                    .param("id", m.id()).update();
+        }
+        String next = reported.isEmpty() ? "ACTIVE" : "ACTIVATED_WITH_ERRORS";
+        jdbc.sql("""
+                        update core.reorg_package set status = :s, mapping_completed_at = now(), moved_count = :m,
+                               failed_count = :f, version = version + 1
+                         where tenant_id = :t and id = :id""")
+                .param("s", next).param("m", moved).param("f", reported.size()).param("t", tenant)
+                .param("id", p.id()).update();
+        audit.record(new BusinessAction("REORG_MAPPING_COMPLETE", "core", "reorg_package", p.id(), p.legalEntityId(),
+                mappingAuditDetails(p, next, moved, reported.size(), 0, batchId, eventId)));
+        events.publishEvent(new ReorgPackageStatusChanged(tenant, p.id(), p.code(), p.status(), next,
+                p.effectiveDate(), moved, reported.size()));
+    }
+
+    private void repeatedMappingReport(Pkg p, int moved, List<Failure> reported, UUID batchId, UUID eventId) {
+        UUID tenant = TenantContext.current().tenantId();
+        Map<UUID, String> failed = failedByEmployment(reported);
+        // failures without an employment id (count-only reports) cannot be matched to mappings: keep them as they are
+        boolean anonymous = reported.stream().anyMatch(f -> f.employmentId() == null);
+        int fixed = 0;
+        int remaining = 0;
+        boolean errorsChanged = false;
+        for (Mapping m : store.mappings(p.id())) {
+            if (!"EMPLOYEE".equals(m.mappingType()) || !"FAILED".equals(m.status())) {
+                continue;
+            }
+            String error = failed.get(m.employmentId());
+            if (error == null && !anonymous) {
+                jdbc.sql("""
+                                update core.reorg_mapping set status = 'APPLIED', error_message = null, applied_at = now()
+                                 where tenant_id = :t and id = :id""")
+                        .param("t", tenant).param("id", m.id()).update();
+                fixed++;
+            } else {
+                remaining++;
+                if (error != null && !error.equals(m.errorMessage())) {
+                    jdbc.sql("update core.reorg_mapping set error_message = :e where tenant_id = :t and id = :id")
+                            .param("e", error).param("t", tenant).param("id", m.id()).update();
+                    errorsChanged = true;
+                }
+            }
+        }
+        int failedNow = anonymous ? Math.max(remaining, reported.size()) : remaining;
+        int movedNow = Math.max(moved, p.movedCount() == null ? 0 : p.movedCount());
+        boolean countsChanged = p.failedCount() == null || p.failedCount() != failedNow
+                || p.movedCount() == null || p.movedCount() != movedNow;
+        if (fixed == 0 && !errorsChanged && !countsChanged) {
+            return; // the same report again (API reply and bus event of one run, or a redelivery)
+        }
+        String next = failedNow == 0 ? "ACTIVE" : "ACTIVATED_WITH_ERRORS";
+        jdbc.sql("""
+                        update core.reorg_package set status = :s, mapping_completed_at = now(), moved_count = :m,
+                               failed_count = :f, version = version + 1
+                         where tenant_id = :t and id = :id""")
+                .param("s", next).param("m", movedNow).param("f", failedNow).param("t", tenant)
+                .param("id", p.id()).update();
+        audit.record(new BusinessAction("REORG_MAPPING_RERUN", "core", "reorg_package", p.id(), p.legalEntityId(),
+                mappingAuditDetails(p, next, movedNow, failedNow, fixed, batchId, eventId)));
+        if (!next.equals(p.status())) {
+            events.publishEvent(new ReorgPackageStatusChanged(tenant, p.id(), p.code(), p.status(), next,
+                    p.effectiveDate(), movedNow, failedNow));
+        }
+    }
+
+    private static Map<UUID, String> failedByEmployment(List<Failure> reported) {
+        Map<UUID, String> failed = new HashMap<>();
+        for (Failure f : reported) {
+            if (f.employmentId() != null) {
+                failed.put(f.employmentId(), f.error() == null ? "failed" : f.error());
+            }
+        }
+        return failed;
+    }
+
+    private static Map<String, String> mappingAuditDetails(Pkg p, String status, int moved, int failed, int fixed,
+            UUID batchId, UUID eventId) {
+        Map<String, String> d = new LinkedHashMap<>();
+        d.put("code", p.code());
+        d.put("previousStatus", p.status());
+        d.put("status", status);
+        d.put("moved", String.valueOf(moved));
+        d.put("failed", String.valueOf(failed));
+        d.put("fixed", String.valueOf(fixed));
+        if (batchId != null) {
+            d.put("batchId", batchId.toString());
+        }
+        if (eventId != null) {
+            d.put("eventId", eventId.toString());
+        }
+        return d;
     }
 
     // ------------------------------------------------------------------------------------------------ helpers

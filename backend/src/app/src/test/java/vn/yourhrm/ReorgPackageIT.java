@@ -226,6 +226,68 @@ class ReorgPackageIT extends IntegrationTest {
     }
 
     /**
+     * CORE-P2-40: People re-runs its batch after fixes and reports again; the package goes from ACTIVATED_WITH_ERRORS to
+     * ACTIVE once nothing fails any more. Repeated or stale reports change nothing.
+     */
+    @Test
+    void aRerunMappingReportCompletesAPackageActivatedWithErrors() throws Exception {
+        World w = world("reorg-rerun");
+        UUID e1 = UUID.randomUUID();
+        UUID e2 = UUID.randomUUID();
+        OrgPositionTestBeans.MEMBERS.put(w.a().id(), List.of(new Member(e1, UUID.randomUUID(), "E1", "Nguyễn Văn A", null),
+                new Member(e2, UUID.randomUUID(), "E2", "Trần Thị B", null)));
+        try {
+            UUID p = pkg(w.owner(), w, "RO-RERUN", TODAY);
+            change(w.owner(), p, "{\"changeType\":\"MERGE\",\"orgUnitId\":\"" + w.a().id() + "\",\"targetOrgUnitId\":\""
+                    + w.b().id() + "\"}").andExpect(status().isOk());
+            mvc.perform(post("/api/v1/core/reorg-packages/" + p + "/mappings/auto").with(as(w.owner())))
+                    .andExpect(status().isOk());
+            submit(w.owner(), p, null).andExpect(status().isOk());
+            assertThat(pkgStatus(p)).isEqualTo("ACTIVATING");
+            UUID batch = UUID.randomUUID();
+
+            // first run: E2 failed
+            deliverMappingCompleted(w, p, 1, Map.of(e2, "position-full"), Ids.newId(), batch);
+            assertThat(pkgStatus(p)).isEqualTo("ACTIVATED_WITH_ERRORS");
+            assertThat(mappingStatus(p, e1)).isEqualTo("APPLIED");
+            assertThat(mappingStatus(p, e2)).isEqualTo("FAILED");
+            assertThat(audits(w.tenant(), "REORG_MAPPING_COMPLETE")).isOne();
+
+            // the same run delivered again (another event id, e.g. People's direct reply): nothing changes
+            deliverMappingCompleted(w, p, 1, Map.of(e2, "position-full"), Ids.newId(), batch);
+            assertThat(audits(w.tenant(), "REORG_MAPPING_RERUN")).isZero();
+            // a re-run that still fails E2, with another error: the error is refreshed, the package keeps its errors
+            deliverMappingCompleted(w, p, 1, Map.of(e2, "unit-closed"), Ids.newId(), batch);
+            assertThat(pkgStatus(p)).isEqualTo("ACTIVATED_WITH_ERRORS");
+            assertThat(ADMIN.queryForObject("""
+                    select error_message from core.reorg_mapping where reorg_package_id = ? and employment_id = ?""",
+                    String.class, p, e2)).isEqualTo("unit-closed");
+
+            // HR fixed E2 and re-ran the batch: no failure left
+            UUID fixed = Ids.newId();
+            deliverMappingCompleted(w, p, 2, Map.of(), fixed, batch);
+            assertThat(pkgStatus(p)).isEqualTo("ACTIVE");
+            assertThat(mappingStatus(p, e2)).isEqualTo("APPLIED");
+            mvc.perform(get("/api/v1/core/reorg-packages/" + p).with(as(w.owner())))
+                    .andExpect(jsonPath("$.status").value("ACTIVE"))
+                    .andExpect(jsonPath("$.movedCount").value(2))
+                    .andExpect(jsonPath("$.failedCount").value(0));
+            assertThat(statusEvents(w.tenant(), p)).endsWith("ACTIVATED_WITH_ERRORS", "ACTIVE");
+            assertThat(audits(w.tenant(), "REORG_MAPPING_RERUN")).isEqualTo(2);
+
+            // a stale report (the first run, redelivered under a new id) and a duplicate event change nothing
+            deliverMappingCompleted(w, p, 1, Map.of(e2, "position-full"), Ids.newId(), batch);
+            deliverMappingCompleted(w, p, 2, Map.of(), fixed, batch);
+            assertThat(pkgStatus(p)).isEqualTo("ACTIVE");
+            assertThat(mappingStatus(p, e2)).isEqualTo("APPLIED");
+            assertThat(audits(w.tenant(), "REORG_MAPPING_RERUN")).isEqualTo(2);
+            assertThat(statusEvents(w.tenant(), p)).filteredOn("ACTIVE"::equals).hasSize(1);
+        } finally {
+            OrgPositionTestBeans.MEMBERS.remove(w.a().id());
+        }
+    }
+
+    /**
      * BR-CORE-058: activating a package (core.ReorgActivated) re-resolves, once after commit, the open approvals filed
      * under the changed units whose definition asks for it; here the new manager of unit B takes the open step.
      */
@@ -436,11 +498,21 @@ class ReorgPackageIT extends IntegrationTest {
     }
 
     private void deliverMappingCompleted(World w, UUID pkg, int moved) throws Exception {
+        deliverMappingCompleted(w, pkg, moved, Map.of(), Ids.newId(), null);
+    }
+
+    /** People's {@code people.ReorgMappingCompleted}: {@code failures} employment id -> error code (the whole list). */
+    private void deliverMappingCompleted(World w, UUID pkg, int moved, Map<UUID, String> failures, UUID eventId,
+            UUID batchId) throws Exception {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("packageId", pkg);
+        payload.put("batchId", batchId);
         payload.put("moved", moved);
-        payload.put("failures", List.of());
-        BusEvent e = new BusEvent(Ids.newId(), "people.ReorgMappingCompleted", 1, "hr", w.tenant(), w.le(),
+        payload.put("failed", failures.size());
+        payload.put("failures", failures.entrySet().stream()
+                .map(f -> Map.of("employmentId", f.getKey(), "errorCode", f.getValue()))
+                .toList());
+        BusEvent e = new BusEvent(eventId, "people.ReorgMappingCompleted", 1, "hr", w.tenant(), w.le(),
                 "reorg_package", pkg, Instant.now(), TODAY, null, false, false, json.writeValueAsString(payload));
         BusConsumer consumer = consumers.stream().filter(c -> c.name().equals("core.ReorgMapping")).findFirst()
                 .orElseThrow();
@@ -448,5 +520,23 @@ class ReorgPackageIT extends IntegrationTest {
             consumer.handle(e);
             return null;
         });
+    }
+
+    static String mappingStatus(UUID pkg, UUID employment) {
+        return ADMIN.queryForObject("""
+                select status from core.reorg_mapping where reorg_package_id = ? and employment_id = ?""",
+                String.class, pkg, employment);
+    }
+
+    static int audits(UUID tenant, String action) {
+        return ADMIN.queryForObject("select count(*) from audit.audit_event where tenant_id = ? and action = ?",
+                Integer.class, tenant, action);
+    }
+
+    static List<String> statusEvents(UUID tenant, UUID pkg) {
+        return ADMIN.queryForList("""
+                select payload ->> 'status' from core.outbox_event
+                 where tenant_id = ? and event_type = 'core.ReorgPackageStatusChanged' and aggregate_id = ?
+                 order by occurred_at, id""", String.class, tenant, pkg);
     }
 }
