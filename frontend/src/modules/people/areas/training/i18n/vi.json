@@ -1,0 +1,92 @@
+{
+  "sessions": {
+    "title": "Lớp đào tạo",
+    "intro": "Lịch lớp, sĩ số và trạng thái các lớp đào tạo.",
+    "empty": "Chưa có lớp đào tạo",
+    "new": "Tạo lớp",
+    "course": "Khóa học",
+    "code": "Mã lớp",
+    "titleField": "Tên lớp",
+    "dates": "Thời gian",
+    "hours": "Số giờ",
+    "capacity": "Sĩ số tối đa",
+    "enrolled": "Đã ghi danh",
+    "cost": "Chi phí lớp",
+    "mode": "Hình thức ghi danh",
+    "minAttendance": "Chuyên cần tối thiểu (%)",
+    "status": "Trạng thái",
+    "move": "Chuyển trạng thái",
+    "moved": "Đã cập nhật trạng thái lớp",
+    "created": "Đã tạo lớp",
+    "required": "Bắt buộc"
+  },
+  "modes": {
+    "NOMINATION": "Chỉ định",
+    "SELF_SERVICE": "Tự đăng ký",
+    "BOTH": "Chỉ định và tự đăng ký"
+  },
+  "statuses": {
+    "PLANNED": "Dự kiến",
+    "OPEN": "Mở đăng ký",
+    "IN_PROGRESS": "Đang học",
+    "COMPLETED": "Đã kết thúc",
+    "CANCELLED": "Đã hủy",
+    "PENDING_APPROVAL": "Chờ duyệt",
+    "ENROLLED": "Đã ghi danh",
+    "REJECTED": "Bị từ chối",
+    "WITHDRAWN": "Đã rút",
+    "FAILED": "Không đạt",
+    "DRAFT": "Nháp",
+    "ACTIVE": "Đang hiệu lực",
+    "REFUND_REVIEW": "Chờ xem xét hoàn trả",
+    "REFUND_REQUESTED": "Đã yêu cầu hoàn trả",
+    "WAIVED": "Được miễn"
+  },
+  "compliance": {
+    "title": "Tuân thủ đào tạo bắt buộc",
+    "intro": "Tình trạng đào tạo bắt buộc (ví dụ an toàn vệ sinh lao động) của từng nhân viên.",
+    "empty": "Không có dữ liệu",
+    "asOf": "Tại ngày",
+    "status": "Tình trạng",
+    "all": "Tất cả",
+    "employee": "Nhân viên",
+    "requirement": "Quy định",
+    "lastCompleted": "Lần học gần nhất",
+    "validUntil": "Hiệu lực đến",
+    "export": "Xuất CSV"
+  },
+  "complianceStatuses": {
+    "COMPLIANT": "Đạt",
+    "EXPIRING": "Sắp hết hạn",
+    "EXPIRED": "Hết hạn",
+    "GRACE": "Trong thời gian ân hạn",
+    "MISSING": "Chưa học"
+  },
+  "mine": {
+    "title": "Đào tạo của tôi",
+    "openTitle": "Lớp đang mở đăng ký",
+    "openEmpty": "Không có lớp nào đang mở",
+    "enrol": "Đăng ký",
+    "enrolConfirm": "Đăng ký lớp này? Quản lý trực tiếp sẽ duyệt.",
+    "enrolled": "Đã gửi đăng ký",
+    "withdraw": "Rút đăng ký",
+    "withdrawn": "Đã rút đăng ký",
+    "enrolmentsTitle": "Lớp đã đăng ký",
+    "enrolmentsEmpty": "Bạn chưa đăng ký lớp nào",
+    "attendance": "Chuyên cần",
+    "result": "Kết quả",
+    "bondsTitle": "Cam kết đào tạo",
+    "bondsEmpty": "Bạn không có cam kết đào tạo",
+    "commitment": "Thời gian cam kết",
+    "refund": "Số tiền hoàn trả"
+  },
+  "errors": {
+    "enrolment-closed": "Lớp không còn nhận đăng ký",
+    "session-full": "Lớp đã đủ sĩ số",
+    "already-enrolled": "Nhân viên đã ghi danh lớp này",
+    "withdraw-not-allowed": "Chỉ rút được đăng ký của lớp chưa bắt đầu",
+    "invalid-status-transition": "Không chuyển được sang trạng thái này",
+    "session-not-running": "Chỉ ghi điểm danh/kết quả khi lớp đang diễn ra",
+    "certificate-type-required": "Khóa học cấp chứng chỉ phải có loại chứng chỉ"
+  }
+}

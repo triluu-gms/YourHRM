@@ -1,0 +1,260 @@
+{
+  "common": {
+    "category": "Danh mục",
+    "title": "Tiêu đề",
+    "status": "Trạng thái",
+    "download": "Tải về",
+    "person": "Nhân sự",
+    "reason": "Lý do",
+    "reasonRequired": "Nhập lý do.",
+    "yes": "Có",
+    "no": "Không",
+    "forever": "Lưu giữ (chưa có thời hạn pháp lý)"
+  },
+  "confidentiality": {
+    "INTERNAL": "Nội bộ",
+    "CONFIDENTIAL": "Mật",
+    "RESTRICTED": "Hạn chế"
+  },
+  "anchor": {
+    "EMPLOYMENT_END": "Từ ngày nghỉ việc",
+    "UPLOAD": "Từ ngày tải lên"
+  },
+  "repository": {
+    "title": "Tài liệu",
+    "upload": "Tải tài liệu lên",
+    "uploaded": "Đã tải tài liệu lên; có thể tải về sau khi quét virus xong.",
+    "file": "Tệp",
+    "fileRequired": "Chọn tệp.",
+    "categoryRequired": "Chọn danh mục.",
+    "newVersion": "Phiên bản mới",
+    "versionAdded": "Đã tải phiên bản mới",
+    "withdraw": "Rút lại",
+    "withdrawConfirm": "Rút lại tài liệu này? Tài liệu vẫn được lưu theo thời hạn lưu trữ.",
+    "withdrawn": "Đã rút tài liệu",
+    "versionNo": "Phiên bản",
+    "retentionUntil": "Lưu đến",
+    "held": "Phong tỏa pháp lý",
+    "source": "Nguồn",
+    "empty": "Chưa có tài liệu nào trong hồ sơ.",
+    "statuses": {
+      "ACTIVE": "Hiệu lực",
+      "WITHDRAWN": "Đã rút",
+      "PURGED": "Đã xóa",
+      "SUPERSEDED": "Đã thay thế"
+    },
+    "uploadedAt": "Ngày lưu"
+  },
+  "holds": {
+    "title": "Phong tỏa pháp lý",
+    "intro": "Phong tỏa pháp lý ngăn xóa và ẩn danh tài liệu của nhân sự (toàn bộ hoặc một danh mục) cho tới khi được gỡ.",
+    "place": "Đặt phong tỏa",
+    "placed": "Đã đặt phong tỏa pháp lý",
+    "allCategories": "Tất cả danh mục",
+    "caseRef": "Số hồ sơ vụ việc",
+    "release": "Gỡ",
+    "releaseTitle": "Gỡ phong tỏa pháp lý",
+    "released": "Đã gỡ phong tỏa",
+    "placedAt": "Ngày đặt",
+    "statuses": {
+      "ACTIVE": "Đang áp dụng",
+      "RELEASED": "Đã gỡ"
+    }
+  },
+  "esign": {
+    "title": "Ký điện tử",
+    "send": "Gửi ký điện tử",
+    "sent": "Đã gửi ký",
+    "unavailable": "Tenant chưa kết nối nhà cung cấp chữ ký điện tử.",
+    "employerSignerName": "Người ký phía công ty",
+    "employerSignerEmail": "E-mail người ký phía công ty",
+    "employeeEmail": "E-mail người lao động (để trống = e-mail trong hồ sơ)",
+    "message": "Lời nhắn cho người ký",
+    "subject": "Văn bản",
+    "signers": "Người ký",
+    "national": "Nền tảng quốc gia",
+    "refresh": "Cập nhật trạng thái",
+    "cancel": "Hủy",
+    "cancelConfirm": "Hủy yêu cầu ký này?",
+    "registerNational": "Đăng ký lại",
+    "expiresOn": "Hết hạn",
+    "declined": "Từ chối: {reason}",
+    "subjectTypes": {
+      "CONTRACT": "Hợp đồng lao động",
+      "APPENDIX": "Phụ lục hợp đồng",
+      "DECISION": "Quyết định",
+      "LETTER": "Thư xác nhận"
+    },
+    "roles": {
+      "EMPLOYEE": "Người lao động",
+      "EMPLOYER": "Người sử dụng lao động"
+    },
+    "statuses": {
+      "DRAFT": "Nháp",
+      "SENT": "Chờ ký",
+      "EMPLOYEE_SIGNED": "NLĐ đã ký",
+      "EMPLOYER_SIGNED": "Công ty đã ký",
+      "COMPLETED": "Đã ký",
+      "DECLINED": "Bị từ chối",
+      "EXPIRED": "Hết hạn",
+      "CANCELLED": "Đã hủy",
+      "FAILED": "Lỗi"
+    },
+    "nationalStatuses": {
+      "NONE": "Không yêu cầu",
+      "PENDING": "Chờ đăng ký",
+      "REGISTERED": "Đã đăng ký",
+      "FAILED": "Lỗi"
+    },
+    "sentAt": "Ngày gửi",
+    "orderBoth": "Người lao động ký trước, sau đó công ty ký. Bản đã ký được lưu vào hồ sơ tài liệu của nhân viên.",
+    "orderEmployer": "Chỉ công ty ký. Bản đã ký được lưu vào hồ sơ tài liệu của nhân viên."
+  },
+  "categories": {
+    "title": "Danh mục tài liệu",
+    "intro": "Thời hạn lưu trữ, mức bảo mật và hiển thị trên ESS theo danh mục. Danh mục bắt buộc theo luật được lưu ít nhất bằng thời hạn pháp lý.",
+    "code": "Mã",
+    "nameVi": "Tên (tiếng Việt)",
+    "nameEn": "Tên (tiếng Anh)",
+    "retentionYears": "Lưu trữ (năm)",
+    "effectiveYears": "Thời hạn áp dụng",
+    "anchor": "Tính từ",
+    "statutory": "Bắt buộc theo luật",
+    "confidentiality": "Mức bảo mật",
+    "essVisible": "Hiển thị trên ESS",
+    "active": "Đang dùng",
+    "add": "Thêm danh mục",
+    "edit": "Sửa danh mục",
+    "saved": "Đã lưu danh mục",
+    "codeRequired": "Nhập mã (A-Z, 0-9, _).",
+    "nameRequired": "Nhập tên tiếng Việt."
+  },
+  "retention": {
+    "title": "Lưu trữ và xóa dữ liệu",
+    "intro": "Tài liệu đã hết thời hạn lưu trữ và nhân sự đã nghỉ việc đến hạn ẩn danh. Mục đang phong tỏa pháp lý được bỏ qua. Mọi lần xóa được ghi vào nhật ký chống sửa đổi.",
+    "documentsTab": "Tài liệu đến hạn",
+    "personsTab": "Nhân sự đến hạn",
+    "logTab": "Nhật ký xóa",
+    "purgeDocuments": "Xóa tài liệu đến hạn",
+    "purgeDocumentsConfirm": "Xóa tệp của mọi tài liệu đến hạn (bỏ qua mục đang phong tỏa)? Không thể hoàn tác.",
+    "purgedDocuments": "Đã xóa {purged} tài liệu, giữ lại {heldBack}",
+    "purgePersons": "Ẩn danh nhân sự đến hạn",
+    "purgePersonsConfirm": "Ẩn danh mọi nhân sự đến hạn (bỏ qua người đang phong tỏa)? Không thể hoàn tác.",
+    "purgedPersons": "Hạn chế {restricted}, ẩn danh toàn bộ {full}, giữ lại {heldBack}",
+    "lastEmploymentEnd": "Ngày nghỉ việc",
+    "stage": "Bước",
+    "dueOn": "Đến hạn",
+    "stages": {
+      "RESTRICTED": "Xóa dữ liệu không bắt buộc",
+      "FULL": "Ẩn danh toàn bộ"
+    },
+    "seq": "#",
+    "target": "Đối tượng",
+    "outcome": "Kết quả",
+    "runRef": "Lượt chạy",
+    "purgedAt": "Thời điểm",
+    "verify": "Kiểm tra nhật ký",
+    "verifyOk": "Nhật ký nguyên vẹn ({entries} dòng)",
+    "verifyBroken": "Nhật ký bị sửa tại dòng {entry}",
+    "outcomes": {
+      "PURGED": "Đã xóa tệp",
+      "ANONYMISED_RESTRICTED": "Đã xóa dữ liệu không bắt buộc",
+      "ANONYMISED_FULL": "Đã ẩn danh"
+    },
+    "empty": "Không có mục nào đến hạn."
+  },
+  "letters": {
+    "title": "Thư xác nhận nhân sự",
+    "intro": "Thư xác nhận do nhân viên yêu cầu (ESS) hoặc HR cấp. Thư được sinh từ mẫu văn bản People và lưu vào hồ sơ tài liệu của nhân viên.",
+    "myTitle": "Thư xác nhận của tôi",
+    "myIntro": "Yêu cầu xác nhận công tác, xác nhận thu nhập, xác nhận kinh nghiệm hoặc thư hỗ trợ visa. Phần lớn yêu cầu cần HR duyệt.",
+    "request": "Yêu cầu thư",
+    "requested": "Đã gửi yêu cầu",
+    "issue": "Cấp thư",
+    "issued": "Đã cấp thư",
+    "retry": "Thử lại",
+    "retried": "Đã sinh lại thư",
+    "cancel": "Rút lại",
+    "cancelConfirm": "Rút lại yêu cầu này?",
+    "cancelled": "Đã rút yêu cầu",
+    "type": "Loại thư",
+    "typeRequired": "Chọn loại thư.",
+    "language": "Ngôn ngữ",
+    "languages": {
+      "VI": "Tiếng Việt",
+      "EN": "Tiếng Anh"
+    },
+    "purpose": "Mục đích",
+    "addressee": "Kính gửi",
+    "incomeMonths": "Số tháng thu nhập",
+    "employment": "Hợp đồng/quan hệ lao động",
+    "employmentRequired": "Chọn quan hệ lao động.",
+    "number": "Số",
+    "requestedAt": "Ngày yêu cầu",
+    "channel": "Kênh",
+    "channels": {
+      "ESS": "Nhân viên yêu cầu",
+      "HR": "HR"
+    },
+    "note": "Ghi chú",
+    "types": {
+      "EMPLOYMENT_CONFIRMATION": "Xác nhận công tác",
+      "INCOME_CONFIRMATION": "Xác nhận thu nhập",
+      "VISA_SUPPORT": "Thư hỗ trợ visa",
+      "WORK_EXPERIENCE": "Xác nhận kinh nghiệm làm việc"
+    },
+    "statuses": {
+      "PENDING_APPROVAL": "Chờ duyệt",
+      "ISSUED": "Đã cấp",
+      "REJECTED": "Bị từ chối",
+      "CANCELLED": "Đã rút",
+      "FAILED": "Lỗi sinh văn bản"
+    },
+    "allStatuses": "Mọi trạng thái",
+    "empty": "Chưa có thư nào."
+  },
+  "templates": {
+    "title": "Mẫu văn bản nhân sự",
+    "intro": "Mẫu hợp đồng, quyết định, thư xác nhận do People sinh. Mỗi lần tải lên là một phiên bản mới; văn bản dùng phiên bản có hiệu lực vào ngày văn bản. Tạo và phát hành phiên bản tại đây hoặc ở Core > Mẫu văn bản.",
+    "code": "Mã",
+    "name": "Tên",
+    "purpose": "Mục đích",
+    "current": "Đang áp dụng hôm nay",
+    "versions": "Phiên bản",
+    "notCreated": "Chưa thiết lập",
+    "create": "Thiết lập",
+    "created": "Đã thiết lập mẫu",
+    "upload": "Tải phiên bản",
+    "uploaded": "Đã tải phiên bản (nháp)",
+    "validFrom": "Hiệu lực từ",
+    "publish": "Phát hành",
+    "publishConfirm": "Phát hành phiên bản {no}? Văn bản có ngày từ ngày hiệu lực sẽ dùng phiên bản này.",
+    "published": "Đã phát hành phiên bản",
+    "openCore": "Mở trong Core",
+    "none": "—"
+  },
+  "myDocuments": {
+    "title": "Tài liệu hồ sơ của tôi",
+    "intro": "Các tài liệu HR lưu trong hồ sơ của bạn mà bạn được phép xem."
+  },
+  "errors": {
+    "document-purged": "Tài liệu đã bị xóa khi hết thời hạn lưu trữ.",
+    "document-not-ready": "Tệp đang được quét virus; vui lòng thử lại sau ít phút.",
+    "no-income-data": "Không có dữ liệu thu nhập của các tháng yêu cầu.",
+    "esign-unavailable": "Chưa kết nối nhà cung cấp chữ ký điện tử.",
+    "envelope-open": "Văn bản này đang có yêu cầu ký chưa hoàn tất.",
+    "income-source-unavailable": "Xác nhận thu nhập cần kết nối Tiền lương, hiện chưa có.",
+    "signer-email-missing": "Người lao động chưa có e-mail trong hồ sơ; hãy nhập e-mail người ký."
+  },
+  "categoryCodes": {
+    "LABOUR_CONTRACT": "Hợp đồng lao động",
+    "DECISION": "Quyết định",
+    "ESIGNED_DOCUMENT": "Văn bản ký điện tử",
+    "IDENTITY": "Giấy tờ tùy thân",
+    "EDUCATION": "Bằng cấp, chứng chỉ",
+    "HEALTH": "Hồ sơ sức khỏe",
+    "HR_LETTER": "Thư xác nhận",
+    "PIT_DEPENDANT_EVIDENCE": "Hồ sơ người phụ thuộc",
+    "OTHER": "Khác"
+  }
+}

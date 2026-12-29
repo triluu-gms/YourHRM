@@ -1,6 +1,7 @@
 package vn.yourhrm.people.internal.application;
 
 import static vn.yourhrm.shared.auth.api.PermissionAction.ADMIN;
+import static vn.yourhrm.shared.auth.api.PermissionAction.APPROVE;
 import static vn.yourhrm.shared.auth.api.PermissionAction.CREATE;
 import static vn.yourhrm.shared.auth.api.PermissionAction.EXECUTE;
 import static vn.yourhrm.shared.auth.api.PermissionAction.EXPORT;
@@ -68,6 +69,85 @@ class PeoplePermissionCatalogue implements PermissionCatalogue {
                 of(PeoplePermissions.DSR_EXECUTE, EXECUTE, "Xử lý yêu cầu chủ thể dữ liệu",
                         "Process data subject requests").asPrivileged(),
                 of(PeoplePermissions.ESS_VIEW, VIEW, "Xem hồ sơ của tôi", "View my HR data"),
-                of(PeoplePermissions.ESS_REQUEST, CREATE, "Gửi yêu cầu nhân sự", "Submit my HR requests"));
+                of(PeoplePermissions.ESS_REQUEST, CREATE, "Gửi yêu cầu nhân sự", "Submit my HR requests"),
+                // Dev2 ppl-p2
+                of(PeoplePermissions.EMPLOYEE_DOCUMENT_VIEW, VIEW, "Xem kho tài liệu nhân viên", "View employee documents"),
+                of(PeoplePermissions.EMPLOYEE_DOCUMENT_MANAGE, UPDATE, "Quản lý kho tài liệu nhân viên",
+                        "Manage employee documents"),
+                of(PeoplePermissions.DOCUMENT_CATEGORY_MANAGE, ADMIN, "Cấu hình danh mục và thời hạn lưu trữ tài liệu",
+                        "Configure document categories and retention"),
+                of(PeoplePermissions.LEGAL_HOLD_MANAGE, ADMIN, "Phong tỏa pháp lý dữ liệu nhân sự",
+                        "Manage legal holds").asPrivileged(),
+                of(PeoplePermissions.RETENTION_EXECUTE, EXECUTE, "Xóa dữ liệu hết thời hạn lưu trữ",
+                        "Run retention purge").asPrivileged(),
+                of(PeoplePermissions.LETTER_VIEW, VIEW, "Xem yêu cầu văn bản nhân sự", "View HR letter requests"),
+                of(PeoplePermissions.LETTER_ISSUE, UPDATE, "Cấp văn bản nhân sự", "Issue HR letters"),
+                of(PeoplePermissions.ESIGN_SEND, EXECUTE, "Gửi ký điện tử hợp đồng, quyết định", "Send for e-signature"),
+                // Dev3 ppl-p2
+                of(PeoplePermissions.CHECKLIST_TEMPLATE_VIEW, VIEW, "Xem mẫu checklist", "View checklist templates"),
+                of(PeoplePermissions.CHECKLIST_TEMPLATE_UPDATE, UPDATE, "Cấu hình mẫu checklist",
+                        "Configure checklist templates"),
+                of(PeoplePermissions.CHECKLIST_VIEW, VIEW, "Xem checklist tiếp nhận / nghỉ việc",
+                        "View on/offboarding checklists"),
+                of(PeoplePermissions.CHECKLIST_UPDATE, UPDATE, "Quản lý checklist tiếp nhận / nghỉ việc",
+                        "Manage on/offboarding checklists"),
+                of(PeoplePermissions.CHECKLIST_TASK_UPDATE, UPDATE, "Hoàn thành đầu việc checklist được giao",
+                        "Complete assigned checklist tasks"),
+                of(PeoplePermissions.PREBOARDING_VIEW, VIEW, "Xem thông tin trước khi nhận việc",
+                        "View pre-hire submissions"),
+                of(PeoplePermissions.PREBOARDING_MANAGE, UPDATE, "Mời và xác minh thông tin trước khi nhận việc",
+                        "Invite new hires and verify pre-hire submissions"),
+                of(PeoplePermissions.OFFBOARDING_VIEW, VIEW, "Xem bàn giao nghỉ việc", "View offboarding hand-over"),
+                of(PeoplePermissions.OFFBOARDING_UPDATE, UPDATE, "Quản lý bàn giao nghỉ việc",
+                        "Manage offboarding hand-over"),
+                of(PeoplePermissions.EXIT_INTERVIEW_VIEW, VIEW, "Xem kết quả phỏng vấn nghỉ việc",
+                        "View exit interview answers").asSensitive(),
+                of(PeoplePermissions.POST_SEPARATION_VIEW, VIEW, "Xem nghĩa vụ sau nghỉ việc",
+                        "View post-separation obligations"),
+                of(PeoplePermissions.POST_SEPARATION_UPDATE, UPDATE, "Cập nhật nghĩa vụ sau nghỉ việc",
+                        "Update post-separation obligations"),
+                of(PeoplePermissions.DISCIPLINE_VIEW, VIEW, "Xem hồ sơ kỷ luật", "View discipline cases")
+                        .asSensitive(),
+                of(PeoplePermissions.DISCIPLINE_UPDATE, UPDATE, "Xử lý kỷ luật", "Handle discipline cases")
+                        .asSensitive(),
+                of(PeoplePermissions.LIABILITY_VIEW, VIEW, "Xem bồi thường trách nhiệm vật chất",
+                        "View material liability").asSensitive(),
+                of(PeoplePermissions.LIABILITY_UPDATE, UPDATE, "Xử lý bồi thường trách nhiệm vật chất",
+                        "Handle material liability").asSensitive(),
+                of(PeoplePermissions.REWARD_VIEW, VIEW, "Xem khen thưởng", "View rewards"),
+                of(PeoplePermissions.REWARD_UPDATE, UPDATE, "Đề xuất khen thưởng", "Propose rewards"),
+                // end Dev3 ppl-p2
+                // Dev4 ppl-p2
+                of(PeoplePermissions.APPRAISAL_VIEW, VIEW, "Xem kết quả đánh giá", "View appraisals"),
+                of(PeoplePermissions.APPRAISAL_UPDATE, UPDATE, "Quản lý chu kỳ đánh giá", "Manage appraisal cycles"),
+                of(PeoplePermissions.APPRAISAL_REVIEW, UPDATE, "Đánh giá nhân viên (quản lý)",
+                        "Review employees (manager)"),
+                of(PeoplePermissions.APPRAISAL_CALIBRATE, APPROVE, "Hiệu chỉnh xếp loại", "Calibrate ratings"),
+                of(PeoplePermissions.TRAINING_VIEW, VIEW, "Xem đào tạo", "View training"),
+                of(PeoplePermissions.TRAINING_UPDATE, UPDATE, "Quản lý đào tạo", "Manage training"),
+                of(PeoplePermissions.TRAINING_BOND_UPDATE, UPDATE, "Quản lý cam kết đào tạo",
+                        "Manage training commitments"),
+                of(PeoplePermissions.EXPENSE_VIEW, VIEW, "Xem chi phí và tạm ứng", "View expenses and advances"),
+                of(PeoplePermissions.EXPENSE_UPDATE, UPDATE, "Xử lý chi phí và tạm ứng (tài chính)",
+                        "Process expenses and advances (finance)"),
+                of(PeoplePermissions.EXPENSE_CONFIG, ADMIN, "Cấu hình loại chi phí và hạn mức",
+                        "Configure expense types and limits"),
+                of(PeoplePermissions.EXPENSE_EXPORT, EXPORT, "Xuất file hoàn ứng cho kế toán",
+                        "Export reimbursements to accounting"),
+                // end Dev4 ppl-p2
+                // Dev1 ppl-p2
+                of(PeoplePermissions.POSITION_INCUMBENCY_VIEW, VIEW, "Xem người đương nhiệm vị trí",
+                        "View position incumbents"),
+                of(PeoplePermissions.MASS_CHANGE_MANAGE, EXECUTE, "Thay đổi hàng loạt", "Run mass changes"),
+                of(PeoplePermissions.TIMELINE_VIEW, VIEW, "Xem dòng thời gian nhân viên", "View employee timeline"),
+                of(PeoplePermissions.GRADE_PROGRESSION_VIEW, VIEW, "Xem lộ trình nâng bậc", "View step increases"),
+                of(PeoplePermissions.GRADE_PROGRESSION_MANAGE, UPDATE, "Quản lý quy tắc nâng bậc",
+                        "Manage step-increase rules"),
+                of(PeoplePermissions.MSS_TEAM_VIEW, VIEW, "Xem nhóm của tôi (quản lý)", "View my team (manager)"),
+                of(PeoplePermissions.MSS_CHANGE_INITIATE, CREATE, "Đề xuất thay đổi cho nhân viên cấp dưới",
+                        "Initiate changes for my reports"),
+                of(PeoplePermissions.MSS_DELEGATION_MANAGE, UPDATE, "Ủy quyền phê duyệt khi vắng mặt",
+                        "Delegate my approvals"));
+                // end Dev1 ppl-p2
     }
 }

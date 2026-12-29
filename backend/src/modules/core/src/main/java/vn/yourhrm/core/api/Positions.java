@@ -35,6 +35,12 @@ public interface Positions {
     String POSITION_FULL = "position-full";
 
     /**
+     * The positions of one org unit (not its subtree) in effect on {@code asOf}, vacant ones included, by code. People
+     * lists the seats of a unit with their occupancy (BR-PPL-038, BR-CORE-024).
+     */
+    List<PositionInfo> inOrgUnit(UUID orgUnitId, LocalDate asOf);
+
+    /**
      * Outcome of {@link #checkAssignment}.
      *
      * @param mode                  effective {@code core.position_control} of the legal entity on {@code asOf}: OFF,

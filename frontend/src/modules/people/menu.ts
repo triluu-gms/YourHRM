@@ -16,6 +16,14 @@ export const peopleMenu: MenuEntry[] = [
       { key: 'people-hire', labelKey: 'nav.people.hire', path: '/people/hires/new', permissions: [P.EMPLOYMENT_CREATE] },
       { key: 'people-salary-records', labelKey: 'nav.people.salaryRecords', path: '/people/salary-records', permissions: [P.COMPENSATION_VIEW] },
       { key: 'people-separations', labelKey: 'nav.people.separations', path: '/people/separations', permissions: [P.SEPARATION_VIEW] },
+      // Dev3 ppl-p2
+      { key: 'people-checklists', labelKey: 'nav.people.checklists', path: '/people/checklists', permissions: [P.CHECKLIST_VIEW] },
+      { key: 'people-preboarding', labelKey: 'nav.people.preboarding', path: '/people/preboarding', permissions: [P.PREBOARDING_VIEW] },
+      { key: 'people-discipline', labelKey: 'nav.people.discipline', path: '/people/discipline', permissions: [P.DISCIPLINE_VIEW] },
+      { key: 'people-rewards', labelKey: 'nav.people.rewards', path: '/people/rewards', permissions: [P.REWARD_VIEW] },
+      // Dev1 ppl-p2
+      { key: 'people-mass-changes', labelKey: 'nav.people.massChanges', path: '/people/mass-changes', permissions: [P.MASS_CHANGE_MANAGE] },
+      { key: 'people-grade-progression', labelKey: 'nav.people.gradeProgression', path: '/people/grade-progression', permissions: [P.GRADE_PROGRESSION_VIEW] },
     ],
   },
   {
@@ -37,6 +45,23 @@ export const peopleMenu: MenuEntry[] = [
     children: [
       { key: 'people-expiring-documents', labelKey: 'nav.people.expiringDocuments', path: '/people/expiring-documents', permissions: [P.EMPLOYEE_VIEW] },
       { key: 'people-residency-proposals', labelKey: 'nav.people.residencyProposals', path: '/people/residency-proposals', permissions: [P.TAX_RESIDENCY_UPDATE] },
+      // Dev2 ppl-p2
+      { key: 'people-change-requests', labelKey: 'nav.people.changeRequests', path: '/people/change-requests', permissions: [P.PERSON_UPDATE] },
+      { key: 'people-certificates-expiring', labelKey: 'nav.people.certificatesExpiring', path: '/people/certificates/expiring', permissions: [P.EMPLOYEE_VIEW] },
+      { key: 'people-emergency-missing', labelKey: 'nav.people.emergencyContactsMissing', path: '/people/emergency-contacts/missing', permissions: [P.EMPLOYEE_VIEW] },
+    ],
+  },
+  // Dev2 ppl-p2
+  {
+    key: 'people-documents',
+    labelKey: 'nav.people.documentsGroup',
+    icon: 'file',
+    workspace: 'people',
+    children: [
+      { key: 'people-letters', labelKey: 'nav.people.letters', path: '/people/letters', permissions: [P.LETTER_VIEW] },
+      { key: 'people-document-categories', labelKey: 'nav.people.documentCategories', path: '/people/document-categories', permissions: [P.EMPLOYEE_DOCUMENT_VIEW] },
+      { key: 'people-document-templates', labelKey: 'nav.people.documentTemplates', path: '/people/document-templates', permissions: ['core.document_template.view'] },
+      { key: 'people-retention', labelKey: 'nav.people.retention', path: '/people/retention', permissions: [P.RETENTION_EXECUTE] },
     ],
   },
   {
@@ -53,6 +78,20 @@ export const peopleMenu: MenuEntry[] = [
       { key: 'people-integration-inbox', labelKey: 'nav.people.integrationInbox', path: '/people/integration-inbox', permissions: [P.IMPORT_RUN] },
     ],
   },
+  // Dev4 ppl-p2
+  {
+    key: 'people-talent',
+    labelKey: 'nav.people.talentGroup',
+    icon: 'audit',
+    workspace: 'people',
+    children: [
+      { key: 'people-appraisal-cycles', labelKey: 'nav.people.appraisalCycles', path: '/people/appraisal-cycles', permissions: [P.APPRAISAL_VIEW] },
+      { key: 'people-training-sessions', labelKey: 'nav.people.trainingSessions', path: '/people/training-sessions', permissions: [P.TRAINING_VIEW] },
+      { key: 'people-training-compliance', labelKey: 'nav.people.trainingCompliance', path: '/people/training-compliance', permissions: [P.TRAINING_VIEW] },
+      { key: 'people-expense-claims', labelKey: 'nav.people.expenseClaims', path: '/people/expense-claims', permissions: [P.EXPENSE_VIEW] },
+      { key: 'people-expense-exports', labelKey: 'nav.people.expenseExports', path: '/people/expense-exports', permissions: [P.EXPENSE_EXPORT] },
+    ],
+  },
   {
     key: 'people-ess',
     labelKey: 'nav.people.essGroup',
@@ -63,7 +102,18 @@ export const peopleMenu: MenuEntry[] = [
       { key: 'people-me-family', labelKey: 'nav.people.myFamily', path: '/people/me/family', permissions: [P.ESS_VIEW] },
       { key: 'people-me-bank', labelKey: 'nav.people.myBankAccounts', path: '/people/me/bank-accounts', permissions: [P.ESS_VIEW] },
       { key: 'people-me-documents', labelKey: 'nav.people.myDocuments', path: '/people/me/documents', permissions: [P.CONTRACT_VIEW] },
+      // Dev2 ppl-p2
+      { key: 'people-me-change-requests', labelKey: 'nav.people.myChangeRequests', path: '/people/me/change-requests', permissions: [P.ESS_VIEW] },
+      { key: 'people-me-letters', labelKey: 'nav.people.myLetters', path: '/people/me/letters', permissions: [P.ESS_VIEW] },
+      { key: 'people-me-employee-documents', labelKey: 'nav.people.myEmployeeDocuments', path: '/people/me/employee-documents', permissions: [P.ESS_VIEW] },
       { key: 'people-me-resignation', labelKey: 'nav.people.myResignation', path: '/people/me/resignation', permissions: [P.ESS_VIEW] },
+      // Dev4 ppl-p2
+      { key: 'people-me-appraisals', labelKey: 'nav.people.myAppraisals', path: '/people/me/appraisals', permissions: [P.ESS_VIEW] },
+      { key: 'people-me-training', labelKey: 'nav.people.myTraining', path: '/people/me/training', permissions: [P.ESS_VIEW] },
+      { key: 'people-me-expenses', labelKey: 'nav.people.myExpenses', path: '/people/me/expenses', permissions: [P.ESS_VIEW] },
+      // Dev1 ppl-p2
+      { key: 'people-mss-team', labelKey: 'nav.people.myTeam', path: '/people/mss/team', permissions: [P.MSS_TEAM_VIEW] },
+      { key: 'people-mss-delegations', labelKey: 'nav.people.myDelegations', path: '/people/mss/delegations', permissions: [P.MSS_DELEGATION_MANAGE] },
     ],
   },
 ];

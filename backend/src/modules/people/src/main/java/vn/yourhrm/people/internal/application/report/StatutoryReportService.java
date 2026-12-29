@@ -47,7 +47,8 @@ public class StatutoryReportService {
 
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     static final Set<String> TYPES = Set.of(ReportKeys.LABOUR_BOOK_EXPORT, ReportKeys.LABOUR_CHANGE_6M,
-            ReportKeys.LABOUR_FLUCTUATION_MONTHLY);
+            ReportKeys.LABOUR_FLUCTUATION_MONTHLY,
+            ForeignWorkerReportService.TYPE); // Dev2 ppl-p2: BR-PPL-143
     static final Set<String> CHANNELS = Set.of("PORTAL", "PAPER", "EMAIL", "OTHER");
 
     /**
@@ -88,9 +89,12 @@ public class StatutoryReportService {
     private final DocumentGeneration generation;
     private final AuditLog audit;
     private final BusinessClock clock;
+    private final ForeignWorkerReportService foreignWorkers; // Dev2 ppl-p2: BR-PPL-143
 
     public StatutoryReportService(HrDb db, HrJson json, LabourBookService book, LabourReportService reports,
-            Documents documents, DocumentGeneration generation, AuditLog audit, BusinessClock clock) {
+            Documents documents, DocumentGeneration generation, AuditLog audit, BusinessClock clock,
+            ForeignWorkerReportService foreignWorkers) {
+        this.foreignWorkers = foreignWorkers;
         this.db = db;
         this.json = json;
         this.book = book;
@@ -327,6 +331,13 @@ public class StatutoryReportService {
                         "bao-cao-thay-doi-lao-dong_" + year + "-" + c.periodCode() + ".xlsx",
                         reports.labourChangeExcel(c), c.headcountEnd(), c);
             }
+            case ForeignWorkerReportService.TYPE -> { // Dev2 ppl-p2: BR-PPL-143
+                int year = requireYear(req);
+                var f = foreignWorkers.build(le, year, req.period());
+                yield new Built(f.periodStart(), f.periodEnd(), f.dueDate(), "FORM " + f.formCode(),
+                        "bao-cao-lao-dong-nuoc-ngoai_" + year + "-" + f.periodCode() + ".xlsx",
+                        foreignWorkers.excel(f), f.rows().size(), f);
+            }
             default -> {
                 int year = requireYear(req);
                 if (req.month() == null || req.month() < 1 || req.month() > 12) {
@@ -364,6 +375,7 @@ public class StatutoryReportService {
         String name = switch (type) {
             case ReportKeys.LABOUR_BOOK_EXPORT -> "Sổ quản lý lao động";
             case ReportKeys.LABOUR_CHANGE_6M -> "Báo cáo tình hình thay đổi về lao động";
+            case ForeignWorkerReportService.TYPE -> "Báo cáo tình hình sử dụng người lao động nước ngoài";
             default -> "Thông báo biến động lao động";
         };
         return b == null ? name : name + " " + ExcelSheet.date(b.start()) + " - " + ExcelSheet.date(b.end());

@@ -1,0 +1,49 @@
+{
+  "$schema" : "https://json-schema.org/draft/2020-12/schema",
+  "$id" : "https://schemas.yourhrm.vn/events/people/CertificateChanged.v1.schema.json",
+  "title" : "people.CertificateChanged v1",
+  "description" : "Payload of people.CertificateChanged (People outbox, NFR-PPL-002). The envelope (event_id, event_type, schema_version, tenant_id, legal_entity_id, occurred_at, effective_date, producer, correlation_id, causation_id, retro, person_id, employment_id, initial_load header) is carried by hr.outbox_event columns. No P3 value (D7). Generated from CertificateChanged; a breaking change needs a new schema version.",
+  "x-eventType" : "people.CertificateChanged",
+  "x-schemaVersion" : 1,
+  "type" : "object",
+  "additionalProperties" : false,
+  "required" : [ "tenantId", "personId", "certificateId", "certificateTypeCode", "safetyTraining", "issueDate", "expiryDate", "status", "change", "effectiveDate" ],
+  "properties" : {
+    "tenantId" : {
+      "type" : "string",
+      "format" : "uuid"
+    },
+    "personId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "certificateId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "certificateTypeCode" : {
+      "type" : [ "string", "null" ]
+    },
+    "safetyTraining" : {
+      "type" : "boolean"
+    },
+    "issueDate" : {
+      "type" : [ "string", "null" ],
+      "format" : "date"
+    },
+    "expiryDate" : {
+      "type" : [ "string", "null" ],
+      "format" : "date"
+    },
+    "status" : {
+      "type" : [ "string", "null" ]
+    },
+    "change" : {
+      "type" : [ "string", "null" ]
+    },
+    "effectiveDate" : {
+      "type" : [ "string", "null" ],
+      "format" : "date"
+    }
+  }
+}

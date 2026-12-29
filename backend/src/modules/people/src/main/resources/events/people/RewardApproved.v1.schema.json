@@ -1,0 +1,69 @@
+{
+  "$schema" : "https://json-schema.org/draft/2020-12/schema",
+  "$id" : "https://schemas.yourhrm.vn/events/people/RewardApproved.v1.schema.json",
+  "title" : "people.RewardApproved v1",
+  "description" : "Payload of people.RewardApproved (People outbox, NFR-PPL-002). The envelope (event_id, event_type, schema_version, tenant_id, legal_entity_id, occurred_at, effective_date, producer, correlation_id, causation_id, retro, person_id, employment_id, initial_load header) is carried by hr.outbox_event columns. No P3 value (D7). Generated from RewardApproved; a breaking change needs a new schema version.",
+  "x-eventType" : "people.RewardApproved",
+  "x-schemaVersion" : 1,
+  "type" : "object",
+  "additionalProperties" : false,
+  "required" : [ "tenantId", "legalEntityId", "personId", "employmentId", "effectiveDate", "rewardId", "decisionId", "decisionNo", "rewardType", "rewardLevel", "amount", "currencyCode", "taxable", "targetPayMonth", "componentCode", "payable" ],
+  "properties" : {
+    "tenantId" : {
+      "type" : "string",
+      "format" : "uuid"
+    },
+    "legalEntityId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "personId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "employmentId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "effectiveDate" : {
+      "type" : [ "string", "null" ],
+      "format" : "date"
+    },
+    "rewardId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "decisionId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "decisionNo" : {
+      "type" : [ "string", "null" ]
+    },
+    "rewardType" : {
+      "type" : [ "string", "null" ]
+    },
+    "rewardLevel" : {
+      "type" : [ "string", "null" ]
+    },
+    "amount" : {
+      "type" : [ "number", "null" ]
+    },
+    "currencyCode" : {
+      "type" : [ "string", "null" ]
+    },
+    "taxable" : {
+      "type" : "boolean"
+    },
+    "targetPayMonth" : {
+      "type" : [ "string", "null" ],
+      "format" : "date"
+    },
+    "componentCode" : {
+      "type" : [ "string", "null" ]
+    },
+    "payable" : {
+      "type" : "boolean"
+    }
+  }
+}

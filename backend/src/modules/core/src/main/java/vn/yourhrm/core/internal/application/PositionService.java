@@ -358,10 +358,24 @@ public class PositionService implements Positions {
                         + " order by p.code")
                 .param("t", TenantContext.current().tenantId()).param("ids", List.copyOf(new HashSet<>(positionIds)))
                 .param("d", date).param("nd", date).query((rs, n) -> map(rs)).list().stream()
-                .map(v -> new PositionInfo(v.id(), v.code(), v.title(), v.jobTitleId(), v.orgUnitId(), v.legalEntityId(),
-                        v.locationId(), v.costCentreId(), v.reportsToPositionId(), v.gradeMinId(), v.gradeMaxId(),
-                        v.fteBudget(), v.status(), v.critical(), v.validFrom(), v.validTo()))
-                .toList();
+                .map(PositionService::info).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PositionInfo> inOrgUnit(UUID orgUnitId, LocalDate asOf) {
+        LocalDate date = asOf == null ? clock.today() : asOf;
+        return jdbc.sql(SELECT + " where v.tenant_id = :t and v.org_unit_id = :ou and v.valid_during @> cast(:d as date)"
+                        + " order by p.code")
+                .param("t", TenantContext.current().tenantId()).param("ou", orgUnitId)
+                .param("d", date).param("nd", date).query((rs, n) -> map(rs)).list().stream()
+                .map(PositionService::info).toList();
+    }
+
+    private static PositionInfo info(PositionView v) {
+        return new PositionInfo(v.id(), v.code(), v.title(), v.jobTitleId(), v.orgUnitId(), v.legalEntityId(),
+                v.locationId(), v.costCentreId(), v.reportsToPositionId(), v.gradeMinId(), v.gradeMaxId(),
+                v.fteBudget(), v.status(), v.critical(), v.validFrom(), v.validTo());
     }
 
     @Override

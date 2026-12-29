@@ -15,7 +15,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.people.api.AssignmentJobs;
 import vn.yourhrm.people.api.ContractJobs;
 import vn.yourhrm.people.api.EmploymentJobs;
+import vn.yourhrm.people.api.ExpenseJobs;
+import vn.yourhrm.people.api.LifecycleJobs;
 import vn.yourhrm.people.api.PersonJobs;
+import vn.yourhrm.people.api.ProfileDocumentJobs;
 import vn.yourhrm.people.api.ReportJobs;
 import vn.yourhrm.people.api.SeparationJobs;
 import vn.yourhrm.people.internal.infra.HrDb;
@@ -55,10 +58,16 @@ public class PeopleDailyJob {
     private final PersonJobs persons;
     private final ReportJobs reports;
     private final ObjectProvider<TenantStates> tenantStates;
+    private final ObjectProvider<ProfileDocumentJobs> profileDocuments; // Dev2 ppl-p2
+    private final ObjectProvider<LifecycleJobs> lifecycle; // Dev3 ppl-p2
+    private final ExpenseJobs cashAdvances; // Dev4 ppl-p2
 
     PeopleDailyJob(HrDb db, @Qualifier(HrDb.TX) PlatformTransactionManager hrTm, EmploymentJobs employments,
             AssignmentJobs assignments, ContractJobs contracts, SeparationJobs separations, PersonJobs persons,
-            ReportJobs reports, ObjectProvider<TenantStates> tenantStates) {
+            ReportJobs reports, ObjectProvider<TenantStates> tenantStates,
+            ObjectProvider<ProfileDocumentJobs> profileDocuments, ObjectProvider<LifecycleJobs> lifecycle,
+            ExpenseJobs cashAdvances) {
+        this.cashAdvances = cashAdvances;
         this.db = db;
         this.tx = new TransactionTemplate(hrTm);
         this.tx.setReadOnly(true);
@@ -69,6 +78,8 @@ public class PeopleDailyJob {
         this.persons = persons;
         this.reports = reports;
         this.tenantStates = tenantStates;
+        this.profileDocuments = profileDocuments;
+        this.lifecycle = lifecycle;
     }
 
     /** The daily run of every tenant whose jobs may run. */
@@ -99,6 +110,15 @@ public class PeopleDailyJob {
         steps.add(step("identityDocuments", () -> persons.identityDocumentExpiryAlerts(today)));
         steps.add(step("workPermits", () -> persons.workPermitExpiryAlerts(today)));
         steps.add(step("statutoryReports", () -> reports.runDaily(today)));
+        // Dev2 ppl-p2: certificates, e-signature refresh, document retention and retention purge
+        profileDocuments.ifAvailable(j -> steps.add(step("profileDocuments", () -> j.runDaily(today))));
+        // Dev3 ppl-p2: checklist / post-separation reminders, pre-hire expiry, suspensions, discipline expungement
+        LifecycleJobs lifecycleJobs = lifecycle.getIfAvailable();
+        if (lifecycleJobs != null) {
+            steps.add(step("lifecycle", () -> lifecycleJobs.runDaily(today)));
+        }
+        // Dev4 ppl-p2 (BR-PPL-151): overdue cash advances with consent go to payroll
+        steps.add(step("cashAdvances", () -> cashAdvances.requestOverdueDeductionsDue(today)));
         return steps;
     }
 

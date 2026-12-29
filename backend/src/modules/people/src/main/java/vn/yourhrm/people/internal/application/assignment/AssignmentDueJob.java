@@ -84,21 +84,26 @@ public class AssignmentDueJob implements AssignmentJobs {
             }
         }
         for (AssignmentRow row : due("a.valid_to", today)) {
-            if (!"TEMP_TRANSFER".equals(row.assignmentType())) {
+            // Dev1 ppl-p2: secondments end like temporary transfers (people.SecondmentChanged ENDED)
+            if (!"TEMP_TRANSFER".equals(row.assignmentType()) && !"SECONDMENT".equals(row.assignmentType())) {
                 continue;
             }
+            String endedType = "TEMP_TRANSFER".equals(row.assignmentType()) ? "people.TemporaryTransferChanged"
+                    : "people.SecondmentChanged";
             markers.lock(ENDED_MARKER, row.id());
             if (markers.exists(ENDED_MARKER, row.id())) {
                 continue;
             }
             if (predecessorPublished(ENDED_MARKER, row.id(), row.validFrom())) {
-                markers.mark(ENDED_MARKER, row.id(), "people.TemporaryTransferChanged", "SKIPPED");
+                markers.mark(ENDED_MARKER, row.id(), endedType, "SKIPPED");
                 continue;
             }
             var emp = employments.require(row.employmentId());
-            assignments.publishTransferEnded(emp, row);
-            markers.mark(ENDED_MARKER, row.id(), "people.TemporaryTransferChanged", "PROCESSED");
-            ended++;
+            assignments.publishLineEnded(emp, row);
+            markers.mark(ENDED_MARKER, row.id(), endedType, "PROCESSED");
+            if ("TEMP_TRANSFER".equals(row.assignmentType())) {
+                ended++;
+            }
         }
         int salary = salaries.publishDueChanges(today, LOOKBACK_DAYS);
         int classification = classifications.publishDueChanges(today, LOOKBACK_DAYS);

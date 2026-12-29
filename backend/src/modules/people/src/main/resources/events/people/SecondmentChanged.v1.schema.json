@@ -1,0 +1,85 @@
+{
+  "$schema" : "https://json-schema.org/draft/2020-12/schema",
+  "$id" : "https://schemas.yourhrm.vn/events/people/SecondmentChanged.v1.schema.json",
+  "title" : "people.SecondmentChanged v1",
+  "description" : "Payload of people.SecondmentChanged (People outbox, NFR-PPL-002). The envelope (event_id, event_type, schema_version, tenant_id, legal_entity_id, occurred_at, effective_date, producer, correlation_id, causation_id, retro, person_id, employment_id, initial_load header) is carried by hr.outbox_event columns. No P3 value (D7). Generated from SecondmentChanged; a breaking change needs a new schema version.",
+  "x-eventType" : "people.SecondmentChanged",
+  "x-schemaVersion" : 1,
+  "type" : "object",
+  "additionalProperties" : false,
+  "required" : [ "tenantId", "legalEntityId", "personId", "employmentId", "effectiveDate", "status", "assignmentId", "assignmentKey", "hostLegalEntityId", "payingLegalEntityId", "costRecharge", "startDate", "endDate", "orgUnitId", "positionId", "jobTitleId", "decisionId", "retro", "earliestAffectedPeriod" ],
+  "properties" : {
+    "tenantId" : {
+      "type" : "string",
+      "format" : "uuid"
+    },
+    "legalEntityId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "personId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "employmentId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "effectiveDate" : {
+      "type" : [ "string", "null" ],
+      "format" : "date"
+    },
+    "status" : {
+      "type" : [ "string", "null" ]
+    },
+    "assignmentId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "assignmentKey" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "hostLegalEntityId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "payingLegalEntityId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "costRecharge" : {
+      "type" : "boolean"
+    },
+    "startDate" : {
+      "type" : [ "string", "null" ],
+      "format" : "date"
+    },
+    "endDate" : {
+      "type" : [ "string", "null" ],
+      "format" : "date"
+    },
+    "orgUnitId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "positionId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "jobTitleId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "decisionId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "retro" : {
+      "type" : "boolean"
+    },
+    "earliestAffectedPeriod" : {
+      "type" : [ "string", "null" ]
+    }
+  }
+}

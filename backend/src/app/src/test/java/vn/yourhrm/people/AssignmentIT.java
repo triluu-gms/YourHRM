@@ -227,7 +227,7 @@ class AssignmentIT extends AssignmentTestSupport {
                         + "{\"costCentreId\":\"" + UUID.randomUUID() + "\",\"pct\":30}]"))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("invalid-cost-split"));
-        postJson(w.hr(), base(w.emp()) + "/changes", change("SECONDMENT", d, w.unit2().id(), null))
+        postJson(w.hr(), base(w.emp()) + "/changes", change("REORG", d, w.unit2().id(), null))
                 .andExpect(jsonPath("$.code").value("invalid-change-reason"));
         postJson(w.hr(), base(w.emp()) + "/changes", change("TRANSFER", HIRE, w.unit2().id(), null))
                 .andExpect(jsonPath("$.code").value("assignment-version-exists"));
@@ -350,12 +350,12 @@ class AssignmentIT extends AssignmentTestSupport {
                 insert into core.setting_value (tenant_id, setting_key, value)
                 values (?, 'hr.assignment.change_reasons',
                         '[{"code":"MANAGER_CHANGE","active":false},
-                          {"code":"SECONDMENT","active":true},
+                          {"code":"REORG","active":true},
                           {"code":"TEAM_MOVE","nameVi":"Chuyển nhóm","actionCode":"TRANSFER","documentKind":"NONE"}]')""",
                 w.tenant());
         mvc.perform(get("/api/v1/people/assignment-change-reasons").with(as(w.hr())))
                 .andExpect(jsonPath("$[?(@.code=='MANAGER_CHANGE')].active").value(false))
-                .andExpect(jsonPath("$[?(@.code=='SECONDMENT')].active").value(false))
+                .andExpect(jsonPath("$[?(@.code=='REORG')].active").value(false))
                 .andExpect(jsonPath("$[?(@.code=='TRANSFER')].processTypeCode").value("hr.JOB_CHANGE"))
                 .andExpect(jsonPath("$[?(@.code=='TEAM_MOVE')].tenantDefined").value(true));
         postJson(w.hr(), base(w.emp()) + "/changes", change("MANAGER_CHANGE", TODAY, w.unit().id(), null))

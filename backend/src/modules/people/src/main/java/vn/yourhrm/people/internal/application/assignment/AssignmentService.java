@@ -33,6 +33,9 @@ import vn.yourhrm.people.internal.domain.assignment.ChangeReason;
 import vn.yourhrm.people.internal.infra.HrDb;
 import vn.yourhrm.people.internal.infra.HrOutbox;
 import vn.yourhrm.people.internal.infra.HrTransactional;
+import vn.yourhrm.people.api.SecondmentChanged;
+import vn.yourhrm.people.internal.infra.assignment.AssignmentLineStore;
+import vn.yourhrm.people.internal.infra.assignment.AssignmentLineStore.LineRow;
 import vn.yourhrm.people.internal.infra.assignment.AssignmentRow;
 import vn.yourhrm.people.internal.infra.assignment.AssignmentStore;
 import vn.yourhrm.people.internal.infra.assignment.ProcessedMarkers;
@@ -116,12 +119,15 @@ public class AssignmentService {
     private final EmploymentClassificationService classifications;
     /** BR-PPL-020: a foreign worker's assignment may not start or end beyond the work-permit validity. */
     private final WorkPermitGuard permits;
+    /** Dev1 ppl-p2: terms of concurrent / secondment lines (BR-PPL-033/034). */
+    private final AssignmentLineStore lines;
 
     public AssignmentService(HrDb db, AssignmentStore store, ProcessedMarkers markers, EmploymentFacts employments,
             EmployeeAccess access, ChangeReasonCatalogue reasons, AssignmentReferences references,
             TemporaryTransferPolicy transfers, DecisionService decisions, WorkflowService workflow, HrOutbox outbox,
             RetroFlags retro, AuditLog audit, BusinessClock clock, HireApprovalGate hireGate,
-            EmploymentClassificationService classifications, WorkPermitGuard permits) {
+            EmploymentClassificationService classifications, WorkPermitGuard permits, AssignmentLineStore lines) {
+        this.lines = lines;
         this.permits = permits;
         this.classifications = classifications;
         this.hireGate = hireGate;
@@ -211,12 +217,111 @@ public class AssignmentService {
     // ---------------------------------------------------------------------------------------------------------------
     // Job change (US-PPL-036/038/040)
 
+    /**
+     * Dev1 ppl-p2: the terms of a separate line (BR-PPL-033 kiêm nhiệm, BR-PPL-034 biệt phái) that a version has no
+     * column for.
+     *
+     * @param assignmentKey          an existing CONCURRENT line to change (null = a new line)
+     * @param hostLegalEntityId      SECONDMENT: the receiving legal entity (required, not the employer)
+     * @param payingLegalEntityId    SECONDMENT: who pays, home (default) or host
+     * @param costRecharge           SECONDMENT: the home legal entity re-charges the cost to the host
+     * @param allowanceComponentCode CONCURRENT: optional concurrent-position allowance (pay component code)
+     * @param allowanceAmount        CONCURRENT: its monthly amount (P2, needs {@code hr.compensation.update})
+     */
+    public record LineTerms(UUID assignmentKey, UUID hostLegalEntityId, UUID payingLegalEntityId, boolean costRecharge,
+            String allowanceComponentCode, BigDecimal allowanceAmount) {
+
+        public static final LineTerms NONE = new LineTerms(null, null, null, false, null, null);
+    }
+
+    /** What {@link #prepare} recorded: the proposal row and its warnings. */
+    private record Prepared(UUID proposalId, AssignmentRow primary, Attributes attributes, List<Warning> warnings) {
+    }
+
     @HrTransactional
     public ChangeResult requestChange(UUID employmentId, ChangeRequest req) {
-        LocalDate today = clock.today();
+        return requestChange(employmentId, req, LineTerms.NONE);
+    }
+
+    /** A job change, or (Dev1 ppl-p2) a new / changed concurrent line or a secondment, with its line terms. */
+    @HrTransactional
+    public ChangeResult requestChange(UUID employmentId, ChangeRequest req, LineTerms terms) {
         access.require(PeoplePermissions.ASSIGNMENT_UPDATE, employmentId, req.effectiveDate());
+        if (terms != null && terms.allowanceAmount() != null) {
+            access.require(PeoplePermissions.COMPENSATION_UPDATE, employmentId, req.effectiveDate());
+        }
+        return submit(employmentId, reasons.require(req.reasonCode(), clock.today()), req, terms);
+    }
+
+    /**
+     * Dev1 ppl-p2 (BR-PPL-121): a change a line manager initiates from MSS. The caller has already checked that the
+     * employment reports to the manager and that the reason is one managers may use; the change goes through the
+     * reason's approval like any other request.
+     */
+    @HrTransactional
+    public ChangeResult requestChangeAsManager(UUID employmentId, ChangeRequest req) {
+        return submit(employmentId, reasons.require(req.reasonCode(), clock.today()), req, LineTerms.NONE);
+    }
+
+    /**
+     * Dev1 ppl-p2 (BR-PPL-036/039): applies a change that was approved as part of a mass change (one workflow for the
+     * whole batch) or a reorg package (approved in Core): same checks as a request, no workflow of its own, one
+     * individual decision. No permission check (the batch flow authorised). Runs in the caller's People transaction.
+     *
+     * @param reason a usable reason, or REORG for the reorg mapping
+     * @param source APP (mass change) or REORG
+     */
+    @HrTransactional
+    public Applied applyPreApproved(UUID employmentId, ChangeReason reason, ChangeRequest req, String source,
+            UUID workflowInstanceId) {
         Employment emp = employments.require(employmentId);
-        ChangeReason reason = reasons.require(req.reasonCode(), today);
+        Prepared p = prepare(emp, reason, req, LineTerms.NONE, source);
+        Applied applied = apply(p.proposalId(), workflowInstanceId);
+        markers.mark(PROPOSAL_MARKER, p.proposalId(), "hr.mass_change", "PROCESSED");
+        return applied;
+    }
+
+    private ChangeResult submit(UUID employmentId, ChangeReason reason, ChangeRequest req, LineTerms terms) {
+        Employment emp = employments.require(employmentId);
+        Prepared p = prepare(emp, reason, req, terms == null ? LineTerms.NONE : terms, "APP");
+        UUID proposalId = p.proposalId();
+        List<Warning> warnings = p.warnings();
+        if (reason.processTypeCode() == null) {
+            Applied applied = apply(proposalId, null);
+            return result(proposalId, applied, null, warnings);
+        }
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("employeeNo", emp.employeeNo());
+        summary.put("employeeName", emp.fullName());
+        summary.put("reasonCode", reason.code());
+        summary.put("assignmentType", reason.assignmentType());
+        summary.put("effectiveDate", req.effectiveDate().toString());
+        if (req.endDate() != null) {
+            summary.put("endDate", req.endDate().toString());
+        }
+        summary.put("orgUnitId", p.attributes().orgUnitId().toString());
+        AssignmentRow primary = p.primary();
+        StartResult started = workflow.start(new StartRequest(reason.processTypeCode(), "hr.assignment", proposalId,
+                null, "hr.assignment:" + proposalId, null, emp.personId(), emp.legalEntityId(), primary.orgUnitId(),
+                primary.locationId(), null, summary,
+                Map.of("reasonCode", reason.code(), "actionCode", reason.actionCode()), Map.of()));
+        audit.record(new BusinessAction("REQUEST_JOB_CHANGE", "hr", "assignment", proposalId, emp.legalEntityId(),
+                Map.of("employmentId", employmentId.toString(), "reasonCode", reason.code(),
+                        "effectiveDate", req.effectiveDate().toString(),
+                        "workflowInstanceId", started.instanceId().toString())));
+        if ("APPROVED".equals(started.status())) {
+            Optional<Applied> applied = resolveProposal(proposalId, started.instanceId(), "APPROVED");
+            if (applied.isPresent()) {
+                return result(proposalId, applied.get(), started.instanceId(), warnings);
+            }
+        }
+        return new ChangeResult(proposalId, "PENDING_APPROVAL", started.instanceId(), null, null, null, warnings);
+    }
+
+    /** Validates a change and records it as a proposal row (plus the line terms of a new separate line). */
+    private Prepared prepare(Employment emp, ChangeReason reason, ChangeRequest req, LineTerms terms, String source) {
+        LocalDate today = clock.today();
+        UUID employmentId = emp.id();
         if (!emp.live()) {
             throw ApiException.unprocessable("employment-not-live", "Employment " + emp.employeeNo() + " is "
                     + emp.status());
@@ -234,7 +339,21 @@ public class AssignmentService {
         if (req.contractAppendixId() != null) {
             requireAppendix(employmentId, req.contractAppendixId());
         }
-        var resolved = references.resolve(emp, req.attributes(), req.effectiveDate());
+        UUID le = emp.legalEntityId();
+        UUID payingLe = le;
+        if (reason.secondment()) {
+            if (terms.hostLegalEntityId() == null || terms.hostLegalEntityId().equals(le)) {
+                throw ApiException.unprocessable("host-legal-entity-required",
+                        "A secondment needs a host legal entity other than the employer");
+            }
+            payingLe = terms.payingLegalEntityId() == null ? le : terms.payingLegalEntityId();
+            if (!payingLe.equals(le) && !payingLe.equals(terms.hostLegalEntityId())) {
+                throw ApiException.unprocessable("invalid-paying-legal-entity",
+                        "The paying legal entity must be the home or the host legal entity");
+            }
+            le = terms.hostLegalEntityId();
+        }
+        var resolved = references.resolve(emp, req.attributes(), req.effectiveDate(), le);
         List<Warning> warnings = new ArrayList<>(resolved.warnings());
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("reasonCode", reason.code());
@@ -265,6 +384,53 @@ public class AssignmentService {
             payload.put("workingDaysInYear", check.workingDaysInStartYear());
             payload.put("wageFloorPct", check.wageProtection().newWageMinPctOfPrevious());
             payload.put("previousWageWorkingDays", check.wageProtection().previousWageWorkingDays());
+        } else if (reason.secondment()) {
+            // Dev1 ppl-p2 BR-PPL-034: a dated line in the host legal entity; the home employment runs on
+            LocalDate end = req.endDate();
+            if (end == null || end.isBefore(req.effectiveDate())) {
+                throw ApiException.unprocessable("secondment-end-required",
+                        "A secondment needs an end date on or after its start");
+            }
+            if (!emp.covers(end)) {
+                throw ApiException.unprocessable("outside-employment", "The secondment ends after the employment");
+            }
+            requireNoOverlap(employmentId, "SECONDMENT", req.effectiveDate(), end.plusDays(1));
+            validTo = end.plusDays(1);
+            key = Ids.newId();
+            payload.put("hostLegalEntityId", le.toString());
+            payload.put("payingLegalEntityId", payingLe.toString());
+            payload.put("costRecharge", terms.costRecharge());
+        } else if (reason.concurrent()) {
+            // Dev1 ppl-p2 BR-PPL-033: kiêm nhiệm, a further line of the same employment with its own manager and FTE
+            if (terms.assignmentKey() != null) {
+                AssignmentRow v = store.line(terms.assignmentKey()).stream()
+                        .filter(r -> r.employmentId().equals(employmentId) && "CONCURRENT".equals(r.assignmentType()))
+                        .filter(r -> r.covers(req.effectiveDate())).findFirst()
+                        .orElseThrow(() -> ApiException.unprocessable("unknown-assignment-line",
+                                "No concurrent assignment line " + terms.assignmentKey() + " on "
+                                        + req.effectiveDate()));
+                if (req.endDate() != null) {
+                    throw ApiException.unprocessable("invalid-period",
+                            "End a concurrent line with its end action, not with a change");
+                }
+                if (v.validFrom().equals(req.effectiveDate())) {
+                    throw ApiException.unprocessable("assignment-version-exists", "A version already starts on "
+                            + req.effectiveDate() + "; correct it or cancel it instead");
+                }
+                key = v.assignmentKey();
+            } else {
+                if (req.endDate() != null && req.endDate().isBefore(req.effectiveDate())) {
+                    throw ApiException.unprocessable("invalid-period", "The end date is before the start");
+                }
+                validTo = req.endDate() == null ? null : req.endDate().plusDays(1);
+                key = Ids.newId();
+                payload.put("newLine", true);
+            }
+            UUID pos = resolved.attributes().positionId();
+            if (pos != null && pos.equals(primary.positionId())) {
+                throw ApiException.unprocessable("concurrent-same-position",
+                        "The concurrent position is the employee's primary position");
+            }
         } else {
             if (req.endDate() != null) {
                 throw ApiException.unprocessable("invalid-period", "endDate is only allowed for a temporary transfer");
@@ -280,38 +446,16 @@ public class AssignmentService {
         permits.requireCoverage(employmentId, req.endDate() != null ? req.endDate() : req.effectiveDate());
         UUID proposalId = Ids.newId();
         AssignmentRow proposal = newRow(proposalId, key, emp, reason.assignmentType(), resolved.attributes(),
-                reason.actionCode(), reason.code(), null, req.effectiveDate(), validTo, "APP",
-                reason.temporaryTransfer() ? req.consentDocumentId() : null);
+                reason.actionCode(), reason.code(), null, req.effectiveDate(), validTo, source,
+                reason.temporaryTransfer() ? req.consentDocumentId() : null, le, payingLe);
         store.insertProposal(proposal, payload);
-
-        if (reason.processTypeCode() == null) {
-            Applied applied = apply(proposalId, null);
-            return result(proposalId, applied, null, warnings);
+        if ((reason.concurrent() && terms.assignmentKey() == null) || reason.secondment()) {
+            lines.insert(new LineRow(Ids.newId(), key, employmentId, reason.assignmentType(), emp.legalEntityId(),
+                    le, payingLe, reason.secondment() && terms.costRecharge(),
+                    reason.concurrent() ? terms.allowanceComponentCode() : null,
+                    reason.concurrent() ? terms.allowanceAmount() : null, "VND", proposalId));
         }
-        Map<String, Object> summary = new LinkedHashMap<>();
-        summary.put("employeeNo", emp.employeeNo());
-        summary.put("employeeName", emp.fullName());
-        summary.put("reasonCode", reason.code());
-        summary.put("effectiveDate", req.effectiveDate().toString());
-        if (req.endDate() != null) {
-            summary.put("endDate", req.endDate().toString());
-        }
-        summary.put("orgUnitId", resolved.attributes().orgUnitId().toString());
-        StartResult started = workflow.start(new StartRequest(reason.processTypeCode(), "hr.assignment", proposalId,
-                null, "hr.assignment:" + proposalId, null, emp.personId(), emp.legalEntityId(), primary.orgUnitId(),
-                primary.locationId(), null, summary,
-                Map.of("reasonCode", reason.code(), "actionCode", reason.actionCode()), Map.of()));
-        audit.record(new BusinessAction("REQUEST_JOB_CHANGE", "hr", "assignment", proposalId, emp.legalEntityId(),
-                Map.of("employmentId", employmentId.toString(), "reasonCode", reason.code(),
-                        "effectiveDate", req.effectiveDate().toString(),
-                        "workflowInstanceId", started.instanceId().toString())));
-        if ("APPROVED".equals(started.status())) {
-            Optional<Applied> applied = resolveProposal(proposalId, started.instanceId(), "APPROVED");
-            if (applied.isPresent()) {
-                return result(proposalId, applied.get(), started.instanceId(), warnings);
-            }
-        }
-        return new ChangeResult(proposalId, "PENDING_APPROVAL", started.instanceId(), null, null, null, warnings);
+        return new Prepared(proposalId, primary, resolved.attributes(), warnings);
     }
 
     /**
@@ -417,8 +561,14 @@ public class AssignmentService {
                 p.jobTitleId(), p.gradeId(), p.managerEmploymentId(), p.locationId(), p.costCentreId(), p.costSplit(),
                 p.fte(), p.actionCode(), p.reasonCode(), decisionId, d, p.validTo(), p.source(), null, null, null,
                 null, consentOf(p));
+        boolean newConcurrentLine = "CONCURRENT".equals(p.assignmentType()) && store.line(p.assignmentKey()).isEmpty();
         if ("TEMP_TRANSFER".equals(p.assignmentType())) {
             requireNoOtherTransfer(emp.id(), d, p.validTo());
+            store.insert(row);
+        } else if ("SECONDMENT".equals(p.assignmentType())) {
+            requireNoOverlap(emp.id(), "SECONDMENT", d, p.validTo());
+            store.insert(row);
+        } else if (newConcurrentLine) {
             store.insert(row);
         } else {
             List<AssignmentRow> line = store.line(p.assignmentKey());
@@ -505,6 +655,9 @@ public class AssignmentService {
             Map<String, Object> x = proposalOf(f).orElse(Map.of());
             outbox.publish(transferEvent(emp, f, "CANCELLED", x, Retro.NO));
         }
+        if ("SECONDMENT".equals(f.assignmentType()) && previous.isEmpty()) {
+            outbox.publish(secondmentEvent(emp, f, "CANCELLED", Retro.NO));
+        }
         audit.record(new BusinessAction("CANCEL_JOB_CHANGE", "hr", "assignment", f.id(), emp.legalEntityId(),
                 details("employmentId", employmentId, "reason", reason)));
         return view(store.find(f.id()).orElseThrow());
@@ -548,7 +701,7 @@ public class AssignmentService {
     void publishDue(Employment emp, AssignmentRow row, boolean fromJob) {
         Map<String, Object> x = proposalOf(row).orElse(Map.of());
         String kind = store.line(row.assignmentKey()).stream().anyMatch(r -> row.validFrom().equals(r.validTo()))
-                || "TEMP_TRANSFER".equals(row.assignmentType()) ? "CHANGE" : "HIRE";
+                || !"PRIMARY".equals(row.assignmentType()) ? "CHANGE" : "HIRE";
         UUID previousManager = x.get("previousManagerEmploymentId") == null ? null
                 : UUID.fromString(x.get("previousManagerEmploymentId").toString());
         UUID appendix = x.get("contractAppendixId") == null ? null
@@ -561,11 +714,51 @@ public class AssignmentService {
                 markers.mark(AssignmentDueJob.ENDED_MARKER, row.id(), "people.TemporaryTransferChanged", "PROCESSED");
             }
         }
+        if ("SECONDMENT".equals(row.assignmentType()) && isFirstVersion(row)) {
+            outbox.publish(secondmentEvent(emp, row, "STARTED", r));
+            if (!fromJob && row.validTo() != null && !row.validTo().isAfter(clock.today())) {
+                outbox.publish(secondmentEvent(emp, row, "ENDED", retro.of(emp.legalEntityId(), row.validTo())));
+                markers.mark(AssignmentDueJob.ENDED_MARKER, row.id(), "people.SecondmentChanged", "PROCESSED");
+            }
+        }
     }
 
     void publishTransferEnded(Employment emp, AssignmentRow row) {
         Map<String, Object> x = proposalOf(row).orElse(Map.of());
         outbox.publish(transferEvent(emp, row, "ENDED", x, retro.of(emp.legalEntityId(), row.validTo())));
+    }
+
+    /**
+     * Dev1 ppl-p2: the end event of a dated line whose last day has passed (daily job): TemporaryTransferChanged or
+     * SecondmentChanged ENDED; nothing for other types.
+     *
+     * @return the event type published, or null
+     */
+    String publishLineEnded(Employment emp, AssignmentRow row) {
+        if ("TEMP_TRANSFER".equals(row.assignmentType())) {
+            publishTransferEnded(emp, row);
+            return "people.TemporaryTransferChanged";
+        }
+        if ("SECONDMENT".equals(row.assignmentType())) {
+            outbox.publish(secondmentEvent(emp, row, "ENDED", retro.of(emp.legalEntityId(), row.validTo())));
+            return "people.SecondmentChanged";
+        }
+        return null;
+    }
+
+    /** Is {@code row} the first version of its line (no version ends where it starts)? */
+    private boolean isFirstVersion(AssignmentRow row) {
+        return store.line(row.assignmentKey()).stream().noneMatch(v -> row.validFrom().equals(v.validTo()));
+    }
+
+    private SecondmentChanged secondmentEvent(Employment emp, AssignmentRow row, String status, Retro r) {
+        TenantContext ctx = TenantContext.current();
+        boolean recharge = lines.find(row.assignmentKey()).map(LineRow::costRecharge).orElse(false);
+        LocalDate effective = "ENDED".equals(status) ? row.validTo() : row.validFrom();
+        return new SecondmentChanged(ctx.tenantId(), emp.legalEntityId(), emp.personId(), emp.id(), effective, status,
+                row.id(), row.assignmentKey(), row.legalEntityId(), row.payingLegalEntityId(), recharge,
+                row.validFrom(), row.validTo() == null ? null : row.validTo().minusDays(1), row.orgUnitId(),
+                row.positionId(), row.jobTitleId(), row.decisionId(), r.retro(), r.earliestAffectedPeriod());
     }
 
     private Retro publishChanged(Employment emp, AssignmentRow row, String kind, UUID previousManager, UUID appendix,
@@ -635,6 +828,119 @@ public class AssignmentService {
         }
     }
 
+    /** Dev1 ppl-p2: no two lines of {@code type} of an employment overlap (secondments). */
+    private void requireNoOverlap(UUID employmentId, String type, LocalDate from, LocalDate toExclusive) {
+        boolean overlap = store.current(employmentId).stream()
+                .filter(r -> type.equals(r.assignmentType()))
+                .anyMatch(r -> (toExclusive == null || r.validFrom().isBefore(toExclusive))
+                        && (r.validTo() == null || r.validTo().isAfter(from)));
+        if (overlap) {
+            throw ApiException.unprocessable(type.toLowerCase(java.util.Locale.ROOT).replace('_', '-') + "-overlap",
+                    "Another " + type.toLowerCase(java.util.Locale.ROOT) + " line of this employment overlaps the period");
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Dev1 ppl-p2: concurrent and secondment lines (BR-PPL-033/034)
+
+    /**
+     * A concurrent / secondment line with its terms and its current versions. {@code allowanceAmount} is null unless
+     * the caller holds {@code hr.compensation.view} ({@code allowanceVisible}).
+     */
+    public record LineView(UUID assignmentKey, String assignmentType, UUID homeLegalEntityId, UUID hostLegalEntityId,
+            UUID payingLegalEntityId, boolean costRecharge, String allowanceComponentCode, BigDecimal allowanceAmount,
+            String allowanceCurrencyCode, boolean allowanceVisible, List<AssignmentView> versions) {
+    }
+
+    @HrTransactional(readOnly = true)
+    public List<LineView> lines(UUID employmentId) {
+        LocalDate today = clock.today();
+        access.require(PeoplePermissions.EMPLOYEE_VIEW, employmentId, today);
+        boolean pay = access.can(PeoplePermissions.COMPENSATION_VIEW, employmentId, today);
+        List<AssignmentRow> current = store.current(employmentId);
+        List<LineView> out = new ArrayList<>();
+        for (LineRow l : lines.ofEmployment(employmentId)) {
+            List<AssignmentRow> versions = current.stream().filter(r -> r.assignmentKey().equals(l.assignmentKey()))
+                    .toList();
+            if (versions.isEmpty()) {
+                continue;   // requested, not approved (or rejected / cancelled)
+            }
+            out.add(new LineView(l.assignmentKey(), l.assignmentType(), l.homeLegalEntityId(), l.hostLegalEntityId(),
+                    l.payingLegalEntityId(), l.costRecharge(), l.allowanceComponentCode(),
+                    pay ? l.allowanceAmount() : null, l.allowanceCurrencyCode(), pay, views(versions)));
+        }
+        if (pay && out.stream().anyMatch(v -> v.allowanceAmount() != null)) {
+            Employment emp = employments.require(employmentId);
+            audit.record(new BusinessAction("VIEW_CONCURRENT_ALLOWANCE", "hr", "assignment_line", employmentId,
+                    emp.legalEntityId(), Map.of("employmentId", employmentId.toString())));
+        }
+        return out;
+    }
+
+    /**
+     * Ends a concurrent or secondment line on {@code lastDay} (inclusive): the version in force is closed at
+     * {@code lastDay + 1}; later versions of the line must be cancelled first. The end of a secondment that has
+     * already passed publishes {@code SecondmentChanged} ENDED now, otherwise the daily job does on the day after.
+     */
+    @HrTransactional
+    public AssignmentView endLine(UUID employmentId, UUID assignmentKey, LocalDate lastDay, String reason) {
+        access.require(PeoplePermissions.ASSIGNMENT_UPDATE, employmentId, lastDay);
+        requireReason(reason);
+        Employment emp = employments.require(employmentId);
+        List<AssignmentRow> line = store.line(assignmentKey).stream()
+                .filter(r -> r.employmentId().equals(employmentId)).toList();
+        AssignmentRow v = line.stream().filter(r -> r.covers(lastDay)).findFirst()
+                .orElseThrow(() -> ApiException.unprocessable("unknown-assignment-line",
+                        "No line " + assignmentKey + " of this employment is in force on " + lastDay));
+        if (!"CONCURRENT".equals(v.assignmentType()) && !"SECONDMENT".equals(v.assignmentType())) {
+            throw ApiException.unprocessable("not-a-separate-line",
+                    "Only a concurrent or a secondment line is ended this way");
+        }
+        LocalDate end = lastDay.plusDays(1);
+        if (line.stream().anyMatch(r -> r.validFrom().isAfter(lastDay))) {
+            throw ApiException.unprocessable("later-version-exists",
+                    "The line has a version after " + lastDay + "; cancel it first");
+        }
+        if (v.validTo() != null && !v.validTo().isAfter(end)) {
+            throw ApiException.unprocessable("invalid-period", "The line already ends on or before " + lastDay);
+        }
+        AssignmentRow closed = v.withId(Ids.newId()).withPeriod(v.validFrom(), end).withCorrectionReason(null);
+        store.replace(v.id(), "ENDED: " + reason, closed);
+        audit.record(new BusinessAction("END_ASSIGNMENT_LINE", "hr", "assignment", closed.id(), emp.legalEntityId(),
+                details("employmentId", employmentId, "assignmentKey", assignmentKey, "lastDay", lastDay,
+                        "reason", reason)));
+        if (!v.validFrom().isAfter(clock.today())) {
+            publishChanged(emp, closed, "CHANGE", null, null, false);
+            markers.mark(AssignmentDueJob.DUE_MARKER, closed.id(), "people.AssignmentChanged", "PROCESSED");
+            if (!end.isAfter(clock.today())) {
+                String type = publishLineEnded(emp, closed);
+                if (type != null) {
+                    markers.mark(AssignmentDueJob.ENDED_MARKER, closed.id(), type, "PROCESSED");
+                }
+            }
+        }
+        return view(store.find(closed.id()).orElseThrow());
+    }
+
+    /** Sets or clears the concurrent-position allowance of a line (needs {@code hr.compensation.update}). */
+    @HrTransactional
+    public LineView updateAllowance(UUID employmentId, UUID assignmentKey, String componentCode, BigDecimal amount) {
+        access.require(PeoplePermissions.COMPENSATION_UPDATE, employmentId, clock.today());
+        LineRow l = lines.find(assignmentKey).filter(x -> x.employmentId().equals(employmentId))
+                .filter(x -> "CONCURRENT".equals(x.assignmentType()))
+                .orElseThrow(() -> ApiException.notFound("Concurrent assignment line", assignmentKey));
+        if (amount != null && amount.signum() < 0) {
+            throw ApiException.unprocessable("invalid-amount", "The allowance cannot be negative");
+        }
+        lines.updateAllowance(l.assignmentKey(), amount == null ? null : componentCode, amount);
+        Employment emp = employments.require(employmentId);
+        audit.record(new BusinessAction("CHANGE_CONCURRENT_ALLOWANCE", "hr", "assignment_line", l.id(),
+                emp.legalEntityId(), details("employmentId", employmentId, "assignmentKey", assignmentKey,
+                        "componentCode", componentCode)));
+        return lines(employmentId).stream().filter(x -> x.assignmentKey().equals(assignmentKey)).findFirst()
+                .orElseThrow(() -> ApiException.notFound("Concurrent assignment line", assignmentKey));
+    }
+
     private void requireAppendix(UUID employmentId, UUID appendixId) {
         boolean ok = db.jdbc().sql("""
                         select exists (select 1 from hr.contract_appendix a
@@ -665,7 +971,15 @@ public class AssignmentService {
 
     private static AssignmentRow newRow(UUID id, UUID key, Employment emp, String type, Attributes a, String action,
             String reasonCode, UUID decisionId, LocalDate from, LocalDate to, String source, UUID consentDocumentId) {
-        return new AssignmentRow(id, key, emp.id(), type, emp.legalEntityId(), emp.legalEntityId(), a.positionId(),
+        return newRow(id, key, emp, type, a, action, reasonCode, decisionId, from, to, source, consentDocumentId,
+                emp.legalEntityId(), emp.legalEntityId());
+    }
+
+    /** {@code le} / {@code payingLe}: the host and paying legal entity (a secondment's differ from the employer). */
+    private static AssignmentRow newRow(UUID id, UUID key, Employment emp, String type, Attributes a, String action,
+            String reasonCode, UUID decisionId, LocalDate from, LocalDate to, String source, UUID consentDocumentId,
+            UUID le, UUID payingLe) {
+        return new AssignmentRow(id, key, emp.id(), type, le, payingLe, a.positionId(),
                 a.orgUnitId(), a.jobTitleId(), a.gradeId(), a.managerEmploymentId(), a.locationId(), a.costCentreId(),
                 a.costSplit(), a.fte() == null ? BigDecimal.ONE : a.fte(), action, reasonCode, decisionId, from, to,
                 source, null, null, null, null, consentDocumentId);

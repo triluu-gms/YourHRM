@@ -1,0 +1,71 @@
+{
+  "title": "Kỷ luật lao động",
+  "rewardsTitle": "Khen thưởng",
+  "field": {
+    "employee": "Nhân viên",
+    "violationDate": "Ngày vi phạm",
+    "category": "Nhóm vi phạm",
+    "rule": "Điều khoản nội quy",
+    "description": "Mô tả",
+    "limitation": "Hết thời hiệu",
+    "sanction": "Hình thức",
+    "status": "Trạng thái",
+    "decisionNo": "Số quyết định",
+    "expungeDate": "Xóa kỷ luật",
+    "rewardType": "Loại",
+    "rewardLevel": "Cấp",
+    "rewardTitle": "Danh hiệu / nội dung",
+    "amount": "Số tiền",
+    "payMonth": "Kỳ lương",
+    "taxable": "Chịu thuế TNCN"
+  },
+  "category": {
+    "GENERAL": "Thông thường (6 tháng)",
+    "FINANCE_ASSET_SECRET": "Tài chính, tài sản, bí mật (12 tháng)"
+  },
+  "sanction": {
+    "REPRIMAND": "Khiển trách",
+    "EXTEND_RAISE": "Kéo dài thời hạn nâng lương",
+    "DEMOTION": "Cách chức",
+    "DISMISSAL": "Sa thải"
+  },
+  "status": {
+    "OPEN": "Mới",
+    "HEARING": "Đang họp xử lý",
+    "PENDING_APPROVAL": "Chờ duyệt",
+    "DECIDED": "Đã quyết định",
+    "EXPUNGED": "Đã xóa kỷ luật",
+    "CLOSED": "Đóng",
+    "CANCELLED": "Đã hủy",
+    "DRAFT": "Nháp",
+    "APPROVED": "Đã duyệt",
+    "PAID": "Đã chi"
+  },
+  "rewardType": {
+    "CASH": "Tiền",
+    "CERTIFICATE": "Giấy khen",
+    "TITLE": "Danh hiệu",
+    "IN_KIND": "Hiện vật"
+  },
+  "rewardLevel": {
+    "COMPANY": "Công ty",
+    "STATE": "Nhà nước",
+    "OTHER": "Khác"
+  },
+  "allStatuses": "Đang xử lý",
+  "masked": "Ẩn",
+  "action": {
+    "open": "Mở vụ việc",
+    "newReward": "Đề xuất khen thưởng",
+    "submit": "Gửi duyệt"
+  },
+  "errors": {
+    "fine-prohibited": "Không được phạt tiền hoặc cắt lương thay cho xử lý kỷ luật (Điều 127).",
+    "limitation-expired": "Đã hết thời hiệu xử lý kỷ luật.",
+    "union-representative-required": "Cần mời đại diện công đoàn hoặc ghi rõ lý do không có.",
+    "discipline-forbidden-period": "Không được xử lý kỷ luật trong thời gian người lao động được bảo vệ.",
+    "suspension-too-long": "Thời hạn tạm đình chỉ vượt mức tối đa.",
+    "compensation-above-damage": "Số bồi thường không được vượt thiệt hại.",
+    "legal-parameter-missing": "Thiếu tham số pháp lý kỷ luật."
+  }
+}

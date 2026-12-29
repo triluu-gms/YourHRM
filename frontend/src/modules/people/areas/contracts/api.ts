@@ -48,7 +48,7 @@ export const APPENDIX_CHANGE_KEYS = [
 export type AppendixChangeKey = (typeof APPENDIX_CHANGE_KEYS)[number];
 export const APPENDIX_PAY_KEYS: AppendixChangeKey[] = ['salary', 'allowances'];
 
-/** `DecisionService.TYPES` (P1). */
+/** `DecisionService.TYPES` (P1 + Dev3 P2). */
 export const DECISION_TYPES = [
   'HIRE',
   'PROBATION_RESULT',
@@ -61,8 +61,15 @@ export const DECISION_TYPES = [
   'CONTRACT_SUSPENSION',
   'TERMINATION',
   'RETIREMENT',
+  // Dev3 ppl-p2 (BR-PPL-080..085)
+  'DISCIPLINE',
+  'WORK_SUSPENSION',
+  'MATERIAL_LIABILITY',
+  'REWARD',
 ] as const;
 export type DecisionType = (typeof DECISION_TYPES)[number];
+/** Dev3 ppl-p2: types issued only by their own flow, not offered in the manual issue form. */
+export const FLOW_ONLY_DECISION_TYPES: readonly DecisionType[] = ['DISCIPLINE', 'WORK_SUSPENSION', 'MATERIAL_LIABILITY', 'REWARD'];
 /** `hr.decision.status`. */
 export type DecisionStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'APPROVED' | 'SIGNED' | 'CANCELLED';
 

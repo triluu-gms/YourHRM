@@ -6,6 +6,10 @@ import { ContractsTab, DecisionsTab } from '../contracts/tabs';
 import { BankAccountsTab, DependantsTab, FamilyMembersTab } from '../family/tabs';
 import { SpecialStatusesTab, TaxResidencyTab, WorkPermitsTab } from '../compliance/tabs';
 import { SeparationTab } from '../separation/tabs';
+// Dev2 ppl-p2
+import { CertificatesTab, EmergencyContactsTab } from '../profile/tabs';
+import { EmployeeDocumentsTab } from '../documents/tabs';
+import { AssignmentLinesTab, EmploymentHistoryTab, TimelineTab } from '../organisation/tabs'; // Dev1 ppl-p2
 
 /** Pseudo-tab always shown first (employment facts, status, primary employment, insurance participation). */
 export type ShellTabKey = 'employment' | ProfileTabKey;
@@ -25,6 +29,8 @@ export const PROFILE_TABS: { key: ShellTabKey; component: ComponentType<ProfileT
   { key: 'contacts', component: ContactsTab },
   { key: 'identityDocuments', component: IdentityDocumentsTab },
   { key: 'qualifications', component: QualificationsTab },
+  { key: 'certificates', component: CertificatesTab },
+  { key: 'emergencyContacts', component: EmergencyContactsTab },
   { key: 'familyMembers', component: FamilyMembersTab },
   { key: 'dependants', component: DependantsTab },
   { key: 'bankAccounts', component: BankAccountsTab },
@@ -32,4 +38,9 @@ export const PROFILE_TABS: { key: ShellTabKey; component: ComponentType<ProfileT
   { key: 'workPermits', component: WorkPermitsTab },
   { key: 'specialStatuses', component: SpecialStatusesTab },
   { key: 'separation', component: SeparationTab },
+  { key: 'employeeDocuments', component: EmployeeDocumentsTab },
+  // Dev1 ppl-p2
+  { key: 'assignmentLines', component: AssignmentLinesTab },
+  { key: 'timeline', component: TimelineTab },
+  { key: 'employmentHistory', component: EmploymentHistoryTab },
 ];

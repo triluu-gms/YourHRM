@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
 import { ConfirmButton, DescriptionList, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
+// Dev2 ppl-p2: e-labour contract (BR-PPL-058)
+import { SendForSignatureButton } from '../documents/ESignature';
 import { formatDate, formatDateTime } from '@/shared/format';
 import { JobTitleName, LegalEntityName, RecordSource } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
@@ -134,6 +136,7 @@ export function ContractDetailPage({ contractId }: { contractId: UUID }) {
                   {t('contracts.sign')}
                 </Button>
               ) : null}
+              {unsigned && c.documentId ? <SendForSignatureButton subjectType="CONTRACT" subjectId={c.id} /> : null}
               {probationOpen ? <Button onClick={() => setDrawer('probation')}>{t('contracts.recordProbation')}</Button> : null}
               {labour && c.status === 'ACTIVE' ? <Button onClick={() => setDrawer('suspend')}>{t('suspensions.create')}</Button> : null}
               {unsigned ? (

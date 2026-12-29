@@ -96,6 +96,11 @@
       "EMPLOYER": ["PAY_WAGES_FOR_SHORTFALL_DAYS"]
     },
 
+    "report.foreign_worker.form": {"form_code": "01/PLI-NN", "title_vi": "Báo cáo tình hình sử dụng người lao động nước ngoài"},
+    "report.foreign_worker.periods": {
+      "H1": {"start_month": 1, "end_month": 6,  "due_month": 7, "due_day": 5},
+      "H2": {"start_month": 7, "end_month": 12, "due_month": 1, "due_day": 5, "due_year_offset": 1}
+    },
     "report.labour_change_6m.form": {"form_code": "01/PLI", "title_vi": "Báo cáo tình hình thay đổi về lao động"},
     "report.labour_change_6m.periods": {
       "JUNE":     {"start_month": 1, "end_month": 6,  "due_month": 6,  "due_day": 5},
