@@ -189,7 +189,10 @@
     "unknownRef": "(unknown)",
     "searchEmployee": "Search by name or employee number",
     "searchUser": "Search users by name (at least 2 characters)",
-    "noUsersFound": "No users found"
+    "noUsersFound": "No users found",
+    "customFields": "Custom fields",
+    "customFieldRequired": "This field is required",
+    "customFieldMaskedHint": "The current value is masked; leave it empty to keep it."
   },
   "error": {
     "title": "Something went wrong",

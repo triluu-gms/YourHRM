@@ -189,7 +189,10 @@
     "unknownRef": "(không xác định)",
     "searchEmployee": "Tìm theo tên hoặc mã nhân viên",
     "searchUser": "Tìm người dùng theo tên (ít nhất 2 ký tự)",
-    "noUsersFound": "Không tìm thấy người dùng"
+    "noUsersFound": "Không tìm thấy người dùng",
+    "customFields": "Trường tùy chỉnh",
+    "customFieldRequired": "Trường này là bắt buộc",
+    "customFieldMaskedHint": "Giá trị hiện tại đang được che; để trống để giữ nguyên."
   },
   "error": {
     "title": "Đã xảy ra lỗi",

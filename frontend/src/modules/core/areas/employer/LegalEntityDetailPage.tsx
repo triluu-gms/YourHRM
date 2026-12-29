@@ -3,10 +3,11 @@ import { Alert, Button, Card, Result, Skeleton, Space } from 'antd';
 import { HistoryOutlined, PlusOutlined } from '@ant-design/icons';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { PermissionGate } from '@/shared/auth';
+import { PermissionGate, usePermission } from '@/shared/auth';
 import {
   AsOfPicker,
   ConfirmButton,
+  CustomFieldValuesCard,
   DataTable,
   DescriptionList,
   HistoryDrawer,
@@ -37,6 +38,7 @@ export function LegalEntityDetailPage({ legalEntityId }: { legalEntityId: string
   const { t } = useTranslation();
   const { t: te } = useTranslation(EMPLOYER_NS);
   const fb = useFeedback();
+  const canUpdate = usePermission(P.LEGAL_ENTITY_UPDATE);
   const [asOf, setAsOf] = useState(today);
   const [editing, setEditing] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -111,6 +113,13 @@ export function LegalEntityDetailPage({ legalEntityId }: { legalEntityId: string
         />
       </Card>
       {v ? <LegalEntityVersionCard version={v} /> : null}
+
+      <CustomFieldValuesCard
+        schema="core"
+        table="legal_entity"
+        recordId={le.id}
+        readOnly={!canUpdate || le.status === 'DISSOLVED'}
+      />
 
       <LegalEntityBankAccounts legalEntityId={le.id} readOnly={le.status === 'DISSOLVED'} />
 
