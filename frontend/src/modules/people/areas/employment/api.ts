@@ -441,3 +441,77 @@ export const salaryApi = {
   requestChange: (employmentId: UUID, body: SalaryChangeRequest) =>
     http.post<SalaryChangeResult>(`${e(employmentId)}/salary-records/change-requests`, body),
 };
+
+// ------------------------------------------------------------------------- assignment lines (BR-PPL-033/034)
+
+export type AssignmentLineType = 'CONCURRENT' | 'SECONDMENT';
+
+/**
+ * `AssignmentService.LineView`: a concurrent position (kiêm nhiệm) or a secondment (biệt phái) with its terms and
+ * its current versions (newest last). `allowanceAmount` is null unless `allowanceVisible` (hr.compensation.view).
+ */
+export interface AssignmentLineView {
+  assignmentKey: UUID;
+  assignmentType: AssignmentLineType;
+  homeLegalEntityId?: UUID | null;
+  hostLegalEntityId?: UUID | null;
+  payingLegalEntityId?: UUID | null;
+  costRecharge: boolean;
+  allowanceComponentCode?: string | null;
+  allowanceAmount?: number | null;
+  allowanceCurrencyCode?: string | null;
+  allowanceVisible: boolean;
+  versions: AssignmentView[];
+}
+
+/** `AssignmentLineController.ConcurrentBody`; `assignmentKey` = change that concurrent line from `effectiveDate`. */
+export interface ConcurrentLineRequest {
+  effectiveDate: ISODate;
+  endDate?: ISODate | null;
+  assignmentKey?: UUID | null;
+  attributes: AssignmentAttributes;
+  /** Needs hr.compensation.update when an amount is given. */
+  allowanceComponentCode?: string | null;
+  allowanceAmount?: number | null;
+  signatoryName?: string | null;
+  signatoryTitle?: string | null;
+  comment?: string | null;
+}
+
+/** `AssignmentLineController.SecondmentBody`; the attributes belong to the host legal entity. */
+export interface SecondmentRequest {
+  effectiveDate: ISODate;
+  endDate: ISODate;
+  hostLegalEntityId: UUID;
+  /** Home (default) or host legal entity. */
+  payingLegalEntityId?: UUID | null;
+  costRecharge?: boolean | null;
+  attributes: AssignmentAttributes;
+  signatoryName?: string | null;
+  signatoryTitle?: string | null;
+  comment?: string | null;
+}
+
+/** `AssignmentLineController.EndBody` (`lastDay` inclusive). */
+export interface EndLineRequest {
+  lastDay: ISODate;
+  reason: string;
+}
+
+/** `AssignmentLineController.AllowanceBody`; `amount` null clears the allowance. */
+export interface LineAllowanceRequest {
+  componentCode?: string | null;
+  amount?: number | null;
+}
+
+export const assignmentLineApi = {
+  list: (employmentId: UUID) => http.get<AssignmentLineView[]>(`${e(employmentId)}/assignment-lines`),
+  concurrent: (employmentId: UUID, body: ConcurrentLineRequest) =>
+    http.post<AssignmentChangeResult>(`${e(employmentId)}/assignments/concurrent`, body),
+  secondment: (employmentId: UUID, body: SecondmentRequest) =>
+    http.post<AssignmentChangeResult>(`${e(employmentId)}/assignments/secondments`, body),
+  end: (employmentId: UUID, assignmentKey: UUID, body: EndLineRequest) =>
+    http.post<AssignmentView>(`${e(employmentId)}/assignment-lines/${assignmentKey}/end`, body),
+  allowance: (employmentId: UUID, assignmentKey: UUID, body: LineAllowanceRequest) =>
+    http.put<AssignmentLineView>(`${e(employmentId)}/assignment-lines/${assignmentKey}/allowance`, body),
+};
