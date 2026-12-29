@@ -26,6 +26,7 @@ import vn.yourhrm.people.internal.application.assignment.Warning;
 import vn.yourhrm.people.internal.application.contract.ContractService;
 import vn.yourhrm.people.internal.application.contract.ContractService.InitialSource;
 import vn.yourhrm.people.internal.application.contract.ContractTerms;
+import vn.yourhrm.people.internal.application.documents.EmployeeDocumentService;
 import vn.yourhrm.people.internal.application.person.PersonService;
 import vn.yourhrm.people.internal.application.person.PersonService.MatchQuery;
 import vn.yourhrm.people.internal.application.person.PersonService.MatchResult;
@@ -151,14 +152,16 @@ public class HireService {
     private final HrOutbox outbox;
     private final AuditLog audit;
     private final BusinessClock clock;
+    private final EmployeeDocumentService documents;
 
     public HireService(HrDb db, EmploymentStore store, PersonService persons, AssignmentService assignments,
             ContractService contracts, SalaryService salaries, DecisionService decisions,
             PrimaryEmploymentService primaries, InsuranceParticipationService insurance,
             EmploymentService employmentViews, Savepoints savepoints, WorkflowService workflow, Numbering numbering,
             AuthorizationService authz, EmployeeAccess access, ObjectProvider<TenantLimits> limits, ProcessedMarkers markers,
-            HrOutbox outbox, AuditLog audit, BusinessClock clock) {
+            HrOutbox outbox, AuditLog audit, BusinessClock clock, EmployeeDocumentService documents) {
         this.db = db;
+        this.documents = documents;
         this.store = store;
         this.persons = persons;
         this.assignments = assignments;
@@ -294,6 +297,9 @@ public class HireService {
             store.insert(row, actor());
         } catch (DataIntegrityViolationException ex) {
             throw translate(ex);
+        }
+        if ("REHIRE".equals(hireType)) {
+            documents.reopenRetentionOnRehire(personId); // CORE-P2-42: the file is live again
         }
         if (origin.recHireId() != null) {
             db.jdbc().sql("update hr.employment set rec_hire_id = :h where tenant_id = :t and id = :id")
