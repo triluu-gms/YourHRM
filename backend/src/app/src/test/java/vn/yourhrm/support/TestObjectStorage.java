@@ -4,6 +4,7 @@ import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -96,6 +97,21 @@ public class TestObjectStorage implements ObjectStorage {
             throw new IllegalStateException("No object " + objectKey);
         }
         return b.clone();
+    }
+
+    @Override
+    public int deletePrefix(UUID tenantId, String prefix) {
+        if (!prefix.startsWith(tenantId + "/")) {
+            throw new IllegalArgumentException("Key outside the tenant prefix: " + prefix);
+        }
+        int n = 0;
+        for (String key : List.copyOf(OBJECTS.keySet())) {
+            if (key.startsWith(prefix)) {
+                OBJECTS.remove(key);
+                n++;
+            }
+        }
+        return n;
     }
 
     @Override

@@ -44,6 +44,30 @@
       "endConfirm": "End this session? That device has to sign in again.",
       "endedOne": "Session ended",
       "none": "No open session."
+    },
+    "links": {
+      "title": "My accounts in other companies",
+      "hint": "If you work for several companies that use YourHRM, link your accounts to sign in once and switch between them. Accounts are only linked by you, with a one-time code.",
+      "switchTitle": "Switch to",
+      "switchTo": "{tenant}",
+      "none": "No linked accounts",
+      "since": "linked {at}",
+      "unlink": "Unlink",
+      "unlinkConfirm": "Unlink? That account goes back to its own sign-in (password and MFA).",
+      "unlinked": "Accounts unlinked",
+      "offerTitle": "1. Link this account to my other account",
+      "offerHint": "Make a code here, then sign in to your other account and enter it there. The code works once, for 15 minutes.",
+      "makeCode": "Make a link code",
+      "yourCode": "Your link code:",
+      "codeExpires": "Valid until {at}. Never give it to anyone.",
+      "redeemTitle": "2. Enter a code made in my other account",
+      "redeemHint": "You will be asked to sign in again with your second factor. That account will then use the sign-in of this one.",
+      "codeLabel": "Link code",
+      "link": "Link accounts",
+      "linked": "Linked: you can now switch to {tenant}",
+      "stepUpTitle": "Confirm it is you",
+      "stepUpBody": "Linking or unlinking accounts needs a fresh sign-in with your second factor.",
+      "reauthenticate": "Sign in again"
     }
   },
   "privacy": {

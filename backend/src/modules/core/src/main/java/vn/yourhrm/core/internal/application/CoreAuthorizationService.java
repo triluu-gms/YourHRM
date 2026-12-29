@@ -14,6 +14,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.core.internal.domain.FieldMaskLevel;
 import vn.yourhrm.core.internal.domain.authz.EffectiveAuthorisation;
 import vn.yourhrm.core.internal.domain.authz.EffectiveAuthorisation.AssignmentGrant;
+import vn.yourhrm.core.internal.domain.authz.ImpersonationGuard;
 import vn.yourhrm.core.internal.domain.authz.ScopeResolver;
 import vn.yourhrm.core.internal.infra.AuthorisationQueries;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
@@ -169,8 +170,38 @@ public class CoreAuthorizationService implements AuthorizationService {
         };
     }
 
+    /**
+     * "View as user" (BR-SAAS-035): the impersonated user's own grants and scopes, cut down to the support grant: only
+     * the grant's modules, VIEW only unless the session may write, never APPROVE / ADMIN, masked as the grant says
+     * (never less than the user's own mask).
+     */
+    private EffectiveAuthorisation impersonationSnapshot(TenantContext ctx, SupportSession session) {
+        EffectiveAuthorisation user = queries.loadSnapshot(ctx.tenantId(), session.impersonatedUserId(), clock.today());
+        Map<String, String> actions = queries.permissionsOfModules(session.modules());
+        FieldMaskLevel grantMask = session.includesSensitive() ? FieldMaskLevel.NONE : FieldMaskLevel.PII_AND_PAY;
+        List<AssignmentGrant> cut = user.assignments().stream().map(a -> {
+            Map<String, FieldMaskLevel> permissions = new LinkedHashMap<>();
+            a.permissions().forEach((code, mask) -> {
+                String action = actions.get(code);
+                if (action == null || !ImpersonationGuard.permissionAllowed(action)) {
+                    return;
+                }
+                boolean read = "VIEW".equals(action) || ("VIEW_SENSITIVE".equals(action) && session.includesSensitive());
+                if (read || session.readWrite()) {
+                    permissions.put(code, mask.ordinal() >= grantMask.ordinal() ? mask : grantMask);
+                }
+            });
+            return new AssignmentGrant(a.assignmentId(), a.roleId(), a.roleCode(), a.roleNameVi(), a.roleNameEn(),
+                    a.scopeType(), a.scopeIds(), a.includeSubtree(), a.validFrom(), a.validTo(), permissions);
+        }).toList();
+        return new EffectiveAuthorisation(user.tenantId(), user.userAccountId(), user.selfEmploymentId(), cut);
+    }
+
     /** One TENANT-wide grant built from the support grant (valid today; the filter re-checks the grant per request). */
     private EffectiveAuthorisation supportSnapshot(TenantContext ctx, SupportSession session) {
+        if (session.impersonating()) {
+            return impersonationSnapshot(ctx, session);
+        }
         FieldMaskLevel mask = session.includesSensitive() ? FieldMaskLevel.NONE : FieldMaskLevel.PII_AND_PAY;
         Map<String, FieldMaskLevel> permissions = new LinkedHashMap<>();
         queries.permissionsOfModules(session.modules()).forEach((code, action) -> {
@@ -187,10 +218,20 @@ public class CoreAuthorizationService implements AuthorizationService {
 
     /** The tenant user, or the support grant of a platform support session; anything else is refused. */
     private static UUID principalId(TenantContext ctx) {
+        // a support session first: when impersonating, the context also names the user, whose own cached snapshot
+        // must never be served to (or polluted by) the operator
+        var support = SupportSession.optional();
+        if (support.isPresent()) {
+            SupportSession x = support.get();
+            // each "view as" (user, mode) of a grant is its own principal, so a cached plain-support snapshot is
+            // never reused for an impersonation or the other way round
+            return !x.impersonating() ? x.supportGrantId() : UUID.nameUUIDFromBytes(("impersonation:"
+                    + x.supportGrantId() + ":" + x.impersonatedUserId() + ":" + x.readWrite())
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
         if (ctx.userAccountId() != null) {
             return ctx.userAccountId();
         }
-        return SupportSession.optional().map(SupportSession::supportGrantId)
-                .orElseThrow(() -> new IllegalStateException("No user account bound in the tenant context"));
+        throw new IllegalStateException("No user account bound in the tenant context");
     }
 }

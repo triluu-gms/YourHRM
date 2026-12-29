@@ -11,6 +11,7 @@ import { MasterDataPage } from './master-data/MasterDataPage';
 import { MasterDataDetailPage } from './master-data/MasterDataDetailPage';
 import { SupportGrantsPage } from './support/SupportGrantsPage';
 import { BreakGlassPage } from './support/BreakGlassPage';
+import { BreakGlassRequestsPage } from './support/BreakGlassRequestsPage';
 import { SupportDeskPage } from './support/SupportDeskPage';
 import { PlatformAuditPage } from './audit/PlatformAuditPage';
 import { IncidentsPage } from './privacy/IncidentsPage';
@@ -50,6 +51,7 @@ export const masterDataDetailRoute = route('/master-data/$releaseId', ContentRol
 });
 export const supportGrantsRoute = route('/support/grants', ContentRoles.SUPPORT_GRANTS, SupportGrantsPage);
 export const breakGlassRoute = route('/support/break-glass', ContentRoles.BREAK_GLASS, BreakGlassPage);
+export const breakGlassRequestsRoute = route('/support/break-glass/requests', ContentRoles.BREAK_GLASS, BreakGlassRequestsPage);
 export const supportDeskRoute = route('/support/desk', ContentRoles.DESK, SupportDeskPage);
 export const platformAuditRoute = route('/audit', ContentRoles.AUDIT, PlatformAuditPage);
 export const incidentsRoute = route('/incidents', ContentRoles.INCIDENTS, IncidentsPage);
@@ -68,6 +70,7 @@ export const routes: AnyRoute[] = [
   masterDataDetailRoute,
   supportGrantsRoute,
   breakGlassRoute,
+  breakGlassRequestsRoute,
   supportDeskRoute,
   platformAuditRoute,
   incidentsRoute,

@@ -89,6 +89,29 @@ public class DevObjectStorage implements ObjectStorage {
                 + enc(type) + "&sig=" + sig);
     }
 
+    @Override
+    public int deletePrefix(UUID tenantId, String prefix) {
+        Path dir = file(tenantId, prefix.endsWith("/") ? prefix : prefix + "/");
+        Path base = file(tenantId, prefix);
+        int[] n = {0};
+        for (Path start : new Path[] {dir, base}) {
+            if (!Files.exists(start)) {
+                continue;
+            }
+            try (var walk = Files.walk(start)) {
+                for (Path p : walk.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                    if (Files.isRegularFile(p)) {
+                        n[0]++;
+                    }
+                    Files.deleteIfExists(p);
+                }
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+        return n[0];
+    }
+
     /** Verifies a link produced by {@link #signedDownloadUrl}. */
     boolean valid(String objectKey, long expires, String name, String type, String sig) {
         return expires >= Instant.now().getEpochSecond() && sign(objectKey, expires, name, type).equals(sig);

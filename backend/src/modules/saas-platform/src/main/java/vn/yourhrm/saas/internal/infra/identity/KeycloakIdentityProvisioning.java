@@ -494,6 +494,18 @@ public class KeycloakIdentityProvisioning implements IdentityProvisioning {
     }
 
     @Override
+    public void addOrganizationMember(String realm, String organizationId, UUID identityId) {
+        try {
+            http.post().uri(admin.url(realm, "/organizations/" + organizationId + "/members"))
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin.token(realm))
+                    .contentType(MediaType.APPLICATION_JSON).body("\"" + identityId + "\"").retrieve()
+                    .toBodilessEntity();
+        } catch (org.springframework.web.client.HttpClientErrorException.Conflict e) {
+            // already a member
+        }
+    }
+
+    @Override
     public void removeUser(String realm, UUID identityId) {
         http.delete().uri(admin.url(realm, "/users/" + identityId))
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin.token(realm)).retrieve().toBodilessEntity();

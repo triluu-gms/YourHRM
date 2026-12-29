@@ -42,6 +42,29 @@ class IdentityConfiguration {
                 json);
     }
 
+    /**
+     * API client credentials in Keycloak (BR-SAAS-056, D-dev4-01): with the Keycloak identity adapters, unless
+     * {@code yhrm.saas.api.credentials=local} (dev only; refused under a production profile).
+     */
+    @Bean
+    @ConditionalOnExpression("'${yhrm.saas.identity.provider:keycloak}' == 'keycloak'"
+            + " && !'${yhrm.saas.identity.keycloak.base-url:}'.isBlank()"
+            + " && '${yhrm.saas.api.credentials:keycloak}' == 'keycloak'")
+    vn.yourhrm.saas.internal.application.integration.ApiClientIdentity keycloakApiClientIdentity(
+            @Value("${yhrm.saas.identity.keycloak.base-url}") String baseUrl,
+            @Value("${yhrm.saas.identity.keycloak.realm:yourhrm}") String realm,
+            @Value("${yhrm.saas.identity.keycloak.admin-realm:yourhrm}") String adminRealm,
+            @Value("${yhrm.saas.identity.keycloak.client-id:yhrm-backend-admin}") String clientId,
+            @Value("${yhrm.saas.identity.keycloak.client-secret:}") String clientSecret,
+            @Value("${yhrm.saas.identity.keycloak.realm-admin.realm:master}") String realmAdminRealm,
+            @Value("${yhrm.saas.identity.keycloak.realm-admin.client-id:}") String realmAdminClientId,
+            @Value("${yhrm.saas.identity.keycloak.realm-admin.client-secret:}") String realmAdminSecret,
+            @Value("${yhrm.saas.api.keycloak.issuer-base:}") String issuerBase,
+            vn.yourhrm.shared.common.tenancy.TenantRealms realms, JsonMapper json) {
+        return new KeycloakApiClientIdentity(RestClient.builder(), baseUrl, realm, adminRealm, clientId, clientSecret,
+                realmAdminRealm, realmAdminClientId, realmAdminSecret, issuerBase, realms, json);
+    }
+
     @Bean
     @ConditionalOnMissingBean(IdentityProvisioning.class)
     IdentityProvisioning inMemoryIdentityProvisioning() {

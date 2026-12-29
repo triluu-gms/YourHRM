@@ -326,7 +326,9 @@ class PlatformOperationsIT extends IntegrationTest {
         ObjectProvider<MailTransport> t = new StaticListableBeanFactory(Map.of("t", transport))
                 .getBeanProvider(MailTransport.class);
         ObjectProvider<EmailAttachments> none = new StaticListableBeanFactory().getBeanProvider(EmailAttachments.class);
-        return new MailWorker(mailStore, mail, t, none, quotas, json, saasTx, 1, Duration.ofSeconds(1), "YourHRM");
+        return new MailWorker(mailStore, mail, t, none, quotas, json, saasTx, 1, Duration.ofSeconds(1), "YourHRM",
+                new StaticListableBeanFactory().getBeanProvider(
+                        vn.yourhrm.saas.internal.application.whitelabel.WhiteLabelService.class));
     }
 
     // ------------------------------------------------------------------ LPS: provenance, seed, multi-contract

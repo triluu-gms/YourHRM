@@ -41,6 +41,8 @@ subprojects {
         jvmArgs("-XX:+EnableDynamicAgentLoading", "-Xshare:off", "-Duser.timezone=UTC")
         // SP-8: opt-in test of the Keycloak adapters against a running Keycloak (-Dyhrm.keycloak.live=http://…)
         providers.systemProperty("yhrm.keycloak.live").orNull?.let { systemProperty("yhrm.keycloak.live", it) }
+        // D-dev3-15: the extensions' sign-in flows against a Keycloak that runs them (-Dyhrm.keycloak.live.sso=http://…)
+        providers.systemProperty("yhrm.keycloak.live.sso").orNull?.let { systemProperty("yhrm.keycloak.live.sso", it) }
         // The user's environment sets JAVA_TOOL_OPTIONS=-Djava.vendor=...; do not leak it into test JVMs.
         environment("JAVA_TOOL_OPTIONS", "")
         testLogging {

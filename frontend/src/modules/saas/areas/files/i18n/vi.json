@@ -67,7 +67,13 @@
     "truncated": "Chỉ hiển thị {count} dòng đầu tiên. Hãy xuất tệp để có toàn bộ kết quả.",
     "tooLarge": "Kết quả vượt quá {limit} dòng, không thể xuất.",
     "tooLargeHint": "Hãy thu hẹp tham số (khoảng thời gian, pháp nhân, trạng thái…) rồi xuất lại. Xuất bất đồng bộ cho tệp lớn sẽ có ở giai đoạn 2.",
-    "tooLargePdf": "Tệp PDF có giới hạn số dòng thấp hơn: hãy chọn Excel hoặc CSV, hoặc thu hẹp tham số."
+    "tooLargePdf": "Tệp PDF có giới hạn số dòng thấp hơn: hãy chọn Excel hoặc CSV, hoặc thu hẹp tham số.",
+    "backgroundButton": "Xuất nền",
+    "scheduleButton": "Đặt lịch…",
+    "queued": "Đã đưa vào hàng đợi: bạn sẽ được báo khi tệp sẵn sàng",
+    "queuedTitle": "Đã đưa vào hàng đợi",
+    "queuedHint": "Tệp được tạo ở chế độ nền theo phạm vi dữ liệu và mức che của bạn; tải về tại",
+    "tooLargeBackground": "Thu hẹp tham số, hoặc chạy xuất nền (giới hạn lớn hơn, tệp có trong Bản xuất của tôi)."
   },
   "templates": {
     "title": "Mẫu biểu theo luật định",
@@ -214,6 +220,96 @@
     "step-up-required": "Vui lòng đăng nhập lại bằng xác thực mạnh rồi thử lại.",
     "statutory-xml-invalid": "Tệp XML không khớp mẫu biểu đã công bố.",
     "invalid-upload-date": "Ngày nộp/gửi là bắt buộc và không được ở tương lai.",
-    "invalid-reference": "Mã tham chiếu tối đa 200 ký tự."
+    "invalid-reference": "Mã tham chiếu tối đa 200 ký tự.",
+    "name-required": "Hãy đặt tên cho lịch",
+    "report-required": "Hãy chọn báo cáo",
+    "invalid-frequency": "Tần suất là hằng ngày, hằng tuần hoặc hằng tháng",
+    "invalid-day-of-week": "Hãy chọn thứ trong tuần",
+    "invalid-day-of-month": "Ngày trong tháng từ 1 đến 28",
+    "invalid-run-time": "Giờ chạy có dạng HH:mm",
+    "invalid-channel": "Cách gửi là thông báo trong ứng dụng hoặc e-mail",
+    "legal-entity-required": "Chọn pháp nhân mà việc chốt lương sẽ chạy lịch"
+  },
+  "exports": {
+    "title": "Bản xuất của tôi",
+    "subTitle": "Các bản xuất báo cáo chạy nền và theo lịch của bạn; tệp được giữ 7 ngày",
+    "requestedAt": "Thời điểm yêu cầu",
+    "report": "Báo cáo",
+    "status": "Trạng thái",
+    "rows": "Số dòng",
+    "expiresAt": "Tải được đến",
+    "download": "Tải về",
+    "scheduled": "Theo lịch",
+    "statusValue": {
+      "QUEUED": "Đang chờ",
+      "RUNNING": "Đang chạy",
+      "READY": "Sẵn sàng",
+      "FAILED": "Lỗi",
+      "EXPIRED": "Hết hạn"
+    },
+    "error": {
+      "forbidden": "Bạn không còn quyền xuất báo cáo này",
+      "not-found": "Báo cáo không còn hoặc bạn đã mất quyền truy cập",
+      "export-too-large": "Kết quả vượt giới hạn của xuất nền"
+    }
+  },
+  "schedules": {
+    "title": "Báo cáo theo lịch",
+    "subTitle": "Báo cáo chạy tự động theo phạm vi dữ liệu của bạn; lịch mới được tạo từ màn hình báo cáo",
+    "name": "Tên",
+    "when": "Lịch chạy",
+    "channel": "Cách gửi",
+    "nextRunAt": "Lần chạy tới",
+    "lastRun": "Lần chạy gần nhất",
+    "active": "Đang bật",
+    "runNow": "Chạy ngay",
+    "edit": "Sửa",
+    "paused": "Đã tạm dừng lịch",
+    "resumed": "Đã bật lại lịch",
+    "queued": "Đã đưa vào hàng đợi: xem Bản xuất của tôi",
+    "saved": "Đã lưu lịch",
+    "save": "Lưu lịch",
+    "newTitle": "Đặt lịch cho báo cáo",
+    "editTitle": "Sửa lịch",
+    "frequency": "Tần suất",
+    "frequencyValue": {
+      "DAILY": "Hằng ngày",
+      "WEEKLY": "Hằng tuần",
+      "MONTHLY": "Hằng tháng",
+      "ON_PAYROLL_CLOSE": "Khi chốt lương"
+    },
+    "dayOfWeek": "Thứ trong tuần",
+    "dayOfMonth": "Ngày trong tháng",
+    "dayOfMonthHint": "Từ 1 đến 28 để tháng nào cũng có",
+    "runTime": "Giờ chạy",
+    "runTimeHint": "Giờ Việt Nam (UTC+7)",
+    "channelHint": "E-mail chỉ chứa liên kết tới Bản xuất của tôi, không đính kèm tệp",
+    "channelValue": {
+      "IN_APP": "Thông báo trong ứng dụng",
+      "EMAIL": "E-mail kèm liên kết"
+    },
+    "whenDaily": "Hằng ngày lúc {time}",
+    "whenWeekly": "{day} hằng tuần lúc {time}",
+    "whenMonthly": "Ngày {day} hằng tháng lúc {time}",
+    "dow": {
+      "1": "Thứ Hai",
+      "2": "Thứ Ba",
+      "3": "Thứ Tư",
+      "4": "Thứ Năm",
+      "5": "Thứ Sáu",
+      "6": "Thứ Bảy",
+      "7": "Chủ Nhật"
+    },
+    "pausedIneligible": "Tạm dừng: bạn không còn được chạy báo cáo này",
+    "pausedAlert": "Một số lịch đã tự tạm dừng vì bạn không còn được chạy báo cáo của lịch. Lịch không tự bật lại: hãy bật lại khi bạn có quyền trở lại.",
+    "pausedWhy": {
+      "user": "Tài khoản của bạn không còn hoạt động",
+      "not-found": "Báo cáo không còn khả dụng với bạn",
+      "export-not-permitted": "Bạn không còn được xuất báo cáo này",
+      "other": "Bạn không còn được chạy báo cáo này"
+    },
+    "whenPayrollClose": "Khi chốt lương",
+    "legalEntity": "Pháp nhân",
+    "payrollCloseHint": "Chạy khi kỳ lương chính thức của pháp nhân này được duyệt"
   }
 }

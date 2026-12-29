@@ -196,6 +196,86 @@ describe('AccountSecurityPage', () => {
   });
 });
 
+describe('LinkedAccountsCard (BR-SAAS-044)', () => {
+  const A = '018f0000-0000-7000-8000-00000000000a';
+  const B = '018f0000-0000-7000-8000-00000000000b';
+  const link = { id: 'l1', homeTenantId: A, homeName: 'Acme', targetTenantId: B, targetName: 'Beta Co', linkedAt: '2026-12-10T02:00:00Z' };
+
+  it('makes a code, links with a code after step-up, switches tenant and unlinks', async () => {
+    let linked = false;
+    let redeemed: unknown;
+    let unlinked = false;
+    let calls = 0;
+    useMe(meHolding());
+    server.use(
+      http.post(`${API}/saas/identity/me/links/code`, () =>
+        HttpResponse.json({ code: 'ABCDE-FGHJK', expiresAt: '2026-12-16T03:15:00Z' }),
+      ),
+      http.get(`${API}/saas/identity/me/links`, () => HttpResponse.json(linked ? [link] : [])),
+      http.get(`${API}/saas/identity/me/tenants`, () =>
+        HttpResponse.json(
+          linked
+            ? [
+                { tenantId: A, slug: 'acme', name: 'Acme', current: true },
+                { tenantId: B, slug: 'beta', name: 'Beta Co', current: false },
+              ]
+            : [{ tenantId: A, slug: 'acme', name: 'Acme', current: true }],
+        ),
+      ),
+      http.post(`${API}/saas/identity/me/links`, async ({ request }) => {
+        calls += 1;
+        if (calls === 1) return problem(403, 'step-up-required', 'Sign in again');
+        redeemed = await request.json();
+        linked = true;
+        return HttpResponse.json(link, { status: 201 });
+      }),
+      http.delete(`${API}/saas/identity/me/links/:id`, () => {
+        unlinked = true;
+        linked = false;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage(<AccountSecurityPage />);
+    expect(await screen.findByText('No linked accounts')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Make a link code' }));
+    expect(await screen.findByTestId('link-code')).toHaveTextContent('ABCDE-FGHJK');
+
+    await user.type(screen.getByLabelText('Link code'), 'abcdefghjk');
+    await user.click(screen.getByRole('button', { name: 'Link accounts' }));
+    // first try: a fresh MFA sign-in is asked for
+    await user.click(await screen.findByRole('button', { name: 'Sign in again' }));
+    expect(vi.mocked(reauthenticate)).toHaveBeenCalledWith(expect.any(String), { acr: 'step-up' });
+
+    await user.click(screen.getByRole('button', { name: 'Link accounts' }));
+    await waitFor(() => expect(redeemed).toEqual({ code: 'abcdefghjk' }));
+    expect(await screen.findByText('Linked: you can now switch to Beta Co')).toBeInTheDocument();
+
+    await user.click(await screen.findByRole('button', { name: /Beta Co/ }));
+    expect(vi.mocked(reauthenticate)).toHaveBeenLastCalledWith('/', { organization: 'beta' });
+
+    await user.click(screen.getByRole('button', { name: 'Unlink' }));
+    await user.click(await screen.findByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(unlinked).toBe(true));
+    expect(await screen.findByText('No linked accounts')).toBeInTheDocument();
+  });
+
+  it('shows why a code is refused', async () => {
+    useMe(meHolding());
+    server.use(
+      http.get(`${API}/saas/identity/me/links`, () => HttpResponse.json([])),
+      http.get(`${API}/saas/identity/me/tenants`, () => HttpResponse.json([])),
+      http.post(`${API}/saas/identity/me/links`, () => problem(422, 'invalid-link-code', 'The link code is wrong or expired')),
+    );
+    const user = userEvent.setup();
+    renderPage(<AccountSecurityPage />);
+    await user.type(await screen.findByLabelText('Link code'), 'AAAAA-BBBBB');
+    await user.click(screen.getByRole('button', { name: 'Link accounts' }));
+    expect(await screen.findAllByText(/wrong or expired/)).not.toHaveLength(0);
+  });
+});
+
 describe('MyPrivacyPage', () => {
   it('shows consents with notice text and version, gives and withdraws consent', async () => {
     let given: unknown;

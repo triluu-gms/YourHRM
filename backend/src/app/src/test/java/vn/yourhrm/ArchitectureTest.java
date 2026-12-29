@@ -77,11 +77,14 @@ class ArchitectureTest {
     void tenantIsNeverReadFromRequestHeaders() {
         // Request headers may be read only by the TenantContextFilter (for the X-Request-Id correlation id) and the
         // ClientInfoResolver (User-Agent for the approval trail, BR-CORE-061) and the PlatformOperatorFilter (User-Agent
-        // of an operator request for the audit); none reads tenant, user or operator from them.
+        // of an operator request for the audit); none reads tenant, user or operator from them. IdempotencyKeyResolver
+        // reads the standard Idempotency-Key of a public API write (ADR-0014 §3); the key is stored per tenant (from
+        // the credential) and client, so it never decides the tenant (PM decision D-dev4-14, 2026-12-16).
         noClasses().that().resideInAPackage("vn.yourhrm..")
                 .and().doNotHaveSimpleName("TenantContextFilter")
                 .and().doNotHaveSimpleName("PlatformOperatorFilter")
                 .and().doNotHaveSimpleName("ClientInfoResolver")
+                .and().doNotHaveSimpleName("IdempotencyKeyResolver")
                 .should().callMethod(jakarta.servlet.http.HttpServletRequest.class, "getHeader", String.class)
                 .orShould().dependOnClassesThat().haveFullyQualifiedName("org.springframework.web.bind.annotation.RequestHeader")
                 .because("ADR-0003: tenant and user come only from the validated JWT, never from headers")
@@ -221,10 +224,14 @@ class ArchitectureTest {
         };
     }
 
-    /** A controller of the operator back-office: its class-level mapping is under {@code /api/v1/platform/}. */
+    /**
+     * A controller of the operator back-office: its class-level mapping is {@code /api/v1/platform} or under
+     * {@code /api/v1/platform/} (both are served by the operator security chain only).
+     */
     private static boolean isPlatformController(JavaClass owner) {
         return owner.tryGetAnnotationOfType(RequestMapping.class)
-                .map(m -> java.util.Arrays.stream(m.value()).anyMatch(p -> p.startsWith("/api/v1/platform/")))
+                .map(m -> java.util.Arrays.stream(m.value())
+                        .anyMatch(p -> p.equals("/api/v1/platform") || p.startsWith("/api/v1/platform/")))
                 .orElse(false);
     }
 

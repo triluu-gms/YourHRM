@@ -94,8 +94,11 @@ public class CommercialAdminService {
     private final EntitlementService entitlements;
     private final UsageStore usage;
 
+    private final vn.yourhrm.saas.internal.application.billing.BillingExclusions exclusions;
+
     public CommercialAdminService(CommercialStore store, PlatformOutbox outbox, EntitlementService entitlements,
-            UsageStore usage) {
+            UsageStore usage, vn.yourhrm.saas.internal.application.billing.BillingExclusions exclusions) {
+        this.exclusions = exclusions;
         this.store = store;
         this.outbox = outbox;
         this.entitlements = entitlements;
@@ -107,7 +110,8 @@ public class CommercialAdminService {
         Tenant t = store.tenant(tenantId).orElseThrow(() -> ApiException.notFound("tenant", tenantId));
         LocalDate first = month.atDay(1);
         LocalDate last = month.atEndOfMonth();
-        List<UsageRow> rows = usage.month(t.id(), first);
+        // a tenant excluded from billing (sandbox, D-dev2-20) reports no billable usage
+        List<UsageRow> rows = exclusions.excluded(t.id()) ? List.of() : usage.month(t.id(), first);
         Subscription sub = store.subscriptions(t.id(), false).stream()
                 .filter(s -> Set.of("TRIAL", "ACTIVE", "PAST_DUE", "CANCELLED", "EXPIRED").contains(s.status()))
                 .filter(s -> !s.startDate().isAfter(last) && (s.endDate() == null || !s.endDate().isBefore(last)))
@@ -161,8 +165,10 @@ public class CommercialAdminService {
         PlanVersion pv = store.planVersion(req.planVersionId())
                 .orElseThrow(() -> ApiException.unprocessable("unknown-plan", "No active plan version "
                         + req.planVersionId()));
+        // D-dev1-01: a version off sale is not sold to new customers, but a tenant on it keeps it and renews it
+        boolean renewal = store.subscriptions(t.id(), true).stream().anyMatch(s -> pv.id().equals(s.planVersionId()));
         if (req.startDate().isBefore(pv.validFrom())
-                || (pv.validTo() != null && !req.startDate().isBefore(pv.validTo()))) {
+                || (!renewal && pv.validTo() != null && !req.startDate().isBefore(pv.validTo()))) {
             throw ApiException.unprocessable("plan-not-on-sale", "Plan " + pv.planCode() + " v" + pv.version()
                     + " is not on sale on " + req.startDate());
         }

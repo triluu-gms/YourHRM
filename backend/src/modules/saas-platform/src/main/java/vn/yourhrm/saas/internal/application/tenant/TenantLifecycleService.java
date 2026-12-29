@@ -9,12 +9,14 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import vn.yourhrm.saas.api.TenantStateChanged;
 import vn.yourhrm.saas.internal.application.audit.PlatformAudit;
+import vn.yourhrm.saas.internal.application.lifecycle.OffboardingLifecycle;
 import vn.yourhrm.saas.internal.application.tenant.IdentityProvisioning.OrganizationAccess;
 import vn.yourhrm.saas.internal.domain.tenant.TenantLifecycle;
 import vn.yourhrm.saas.internal.domain.tenant.TenantLifecycle.Status;
@@ -69,9 +71,12 @@ public class TenantLifecycleService {
     private final BusinessClock clock;
     private final IdentityProvisioning identity;
     private final PlatformAudit audit;
+    private final ObjectProvider<OffboardingLifecycle> offboarding;
 
     public TenantLifecycleService(TenantStore store, PlatformOutbox outbox, SaasTenantStates states,
-            BusinessClock clock, IdentityProvisioning identity, PlatformAudit audit) {
+            BusinessClock clock, IdentityProvisioning identity, PlatformAudit audit,
+            ObjectProvider<OffboardingLifecycle> offboarding) {
+        this.offboarding = offboarding;
         this.identity = identity;
         this.audit = audit;
         this.store = store;
@@ -125,6 +130,7 @@ public class TenantLifecycleService {
         UUID operator = PlatformContext.operatorId();
         followRealm(t, from.state(), to.state(), reason.strip());
         store.setState(tenantId, to.state(), to.mode(), operator);
+        offboarding.ifAvailable(o -> o.onTransition(tenantId, from.state(), to.state()));   // P8 retention + export
         UUID id = store.insertTransition(tenantId, from.state(), from.mode(), to.state(), to.mode(), reason.strip(),
                 operator);
         outbox.publish(new TenantStateChanged(tenantId, from.state(), from.mode(), to.state(), to.mode(), id,

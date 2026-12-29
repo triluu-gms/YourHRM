@@ -43,7 +43,12 @@ public class SmtpMailTransport implements MailTransport {
         try {
             MimeMessage msg = smtp.createMimeMessage();
             MimeMessageHelper h = new MimeMessageHelper(msg, m.attachment() != null, StandardCharsets.UTF_8.name());
-            h.setFrom(new InternetAddress(from, m.senderName(), StandardCharsets.UTF_8.name()));
+            String address = m.fromAddress() == null ? from : m.fromAddress();
+            h.setFrom(new InternetAddress(address, m.senderName(), StandardCharsets.UTF_8.name()));
+            if (m.fromAddress() != null) {
+                // bounces still go to the platform mailbox, which reports them back (BR-SAAS-066)
+                msg.setSender(new InternetAddress(from));
+            }
             if (m.replyTo() != null) {
                 h.setReplyTo(m.replyTo());
             }

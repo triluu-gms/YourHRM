@@ -394,7 +394,9 @@
     "basis": "Basis",
     "channel": "Channel",
     "legalGroundCode": "Legal ground",
-    "correctionType": "Correction type"
+    "correctionType": "Correction type",
+    "impersonation": "Impersonation",
+    "allowsImpersonation": "View as user allowed"
   },
   "summaryValue": {
     "runType": {
@@ -511,6 +513,9 @@
     "loanType": {
       "SALARY_ADVANCE": "Salary advance",
       "LOAN": "Loan"
+    },
+    "impersonation": {
+      "INCLUDED": "INCLUDED: the operator may view as any user of this tenant, Owner and Admin included (exports, credentials and owner-only actions stay blocked)"
     }
   },
   "channel": {

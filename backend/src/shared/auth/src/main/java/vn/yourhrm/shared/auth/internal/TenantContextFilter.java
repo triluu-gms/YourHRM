@@ -18,6 +18,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.filter.OncePerRequestFilter;
+import vn.yourhrm.shared.auth.api.spi.SupportAccessRefused;
 import vn.yourhrm.shared.auth.api.spi.UserAccountResolver;
 import vn.yourhrm.shared.auth.api.spi.UserAccountResolver.ResolvedUser;
 import vn.yourhrm.shared.common.tenancy.RequestOrigin;
@@ -53,6 +54,39 @@ public class TenantContextFilter extends OncePerRequestFilter {
     private static final int MAX_USER_AGENT = 512;
     private static final Logger log = LoggerFactory.getLogger(TenantContextFilter.class);
 
+    /**
+     * Keycloak's Organization Membership mapper (scope {@code organization}, D-dev3-14): a map alias → attributes,
+     * whose {@code yhrm_tenant_id} names the tenant. When present it must hold exactly one Organization, which then
+     * names the tenant (the person chose it at sign-in); absent, {@code tenant_id} / {@code tid} apply as before.
+     */
+    public static final String ORGANIZATION_CLAIM = "organization";
+    public static final String ORGANIZATION_TENANT_ATTRIBUTE = "yhrm_tenant_id";
+
+    /** The tenant of the organization claim, or the problem code + detail. */
+    record OrganizationTenant(UUID tenantId, String problem, String detail) {
+    }
+
+    static OrganizationTenant organizationTenant(Object claim) {
+        int size = claim instanceof java.util.Map<?, ?> m ? m.size()
+                : claim instanceof java.util.Collection<?> c ? c.size() : 0;
+        if (size == 0) {
+            return new OrganizationTenant(null, "organization-required",
+                    "The access token names no Organization: sign in to one of your companies");
+        }
+        if (size > 1) {
+            return new OrganizationTenant(null, "organization-ambiguous",
+                    "The access token names several Organizations: choose one company at sign-in");
+        }
+        Object attrs = claim instanceof java.util.Map<?, ?> m ? m.values().iterator().next() : null;
+        Object value = attrs instanceof java.util.Map<?, ?> a ? a.get(ORGANIZATION_TENANT_ATTRIBUTE) : null;
+        if (value instanceof java.util.Collection<?> c && c.size() == 1) {
+            value = c.iterator().next();
+        }
+        Optional<UUID> tenant = value instanceof String v ? parseUuid(v) : Optional.empty();
+        return tenant.map(t -> new OrganizationTenant(t, null, null)).orElseGet(() -> new OrganizationTenant(null,
+                "organization-tenant-unknown", "The Organization in the access token names no tenant"));
+    }
+
     /** Realm-name prefix of a dedicated tenant (SP-8 decision c). */
     public static final String DEDICATED_REALM_PREFIX = "yhrm-t-";
 
@@ -78,8 +112,19 @@ public class TenantContextFilter extends OncePerRequestFilter {
             return;
         }
         Jwt jwt = jwtAuth.getToken();
-        Optional<UUID> tenantId = parseUuid(Optional.ofNullable(jwt.getClaimAsString(TENANT_CLAIM))
+        Optional<UUID> claimed = parseUuid(Optional.ofNullable(jwt.getClaimAsString(TENANT_CLAIM))
                 .orElse(jwt.getClaimAsString(TENANT_CLAIM_ADR)));
+        if (jwt.hasClaim(ORGANIZATION_CLAIM)) {
+            // D-dev3-14: a person in several tenants chose one Organization at sign-in (scope organization:<alias>);
+            // exactly one, never guessed
+            OrganizationTenant org = organizationTenant(jwt.getClaim(ORGANIZATION_CLAIM));
+            if (org.problem() != null) {
+                writeProblem(response, org.problem(), org.detail());
+                return;
+            }
+            claimed = Optional.of(org.tenantId());
+        }
+        Optional<UUID> tenantId = claimed;
         if (tenantId.isEmpty()) {
             writeProblem(response, "no-tenant", "The access token carries no valid tenant claim");
             return;
@@ -143,10 +188,16 @@ public class TenantContextFilter extends OncePerRequestFilter {
         RequestOrigin origin = origin(request, requestId);
         try {
             // the origin is bound already while the grant is checked, so the access is logged with the client address
-            Optional<SupportSession> session = operatorId.isEmpty() || grantId.isEmpty() ? Optional.empty()
-                    : TenantContext.callWith(ctx, () -> RequestOrigin.callWith(origin,
-                            () -> userAccountResolver.resolveSupport(tenantId, operatorId.get(), grantId.get(),
-                                    request.getMethod(), request.getRequestURI())));
+            Optional<SupportSession> session;
+            try {
+                session = operatorId.isEmpty() || grantId.isEmpty() ? Optional.empty()
+                        : TenantContext.callWith(ctx, () -> RequestOrigin.callWith(origin,
+                                () -> userAccountResolver.resolveSupport(tenantId, operatorId.get(), grantId.get(),
+                                        request.getMethod(), request.getRequestURI())));
+            } catch (SupportAccessRefused refused) {
+                writeProblem(response, refused.code(), refused.getMessage());
+                return;
+            }
             if (session.isEmpty()) {
                 writeProblem(response, "support-grant-invalid",
                         "No valid, tenant-approved support grant covers this operator access");
@@ -159,8 +210,10 @@ public class TenantContextFilter extends OncePerRequestFilter {
             SupportSession s = session.get();
             response.setHeader(SUPPORT_SESSION_HEADER, "grant=" + s.supportGrantId() + "; mode="
                     + (s.readWrite() ? "READ_WRITE" : "READ") + "; masked=" + !s.includesSensitive() + "; expires="
-                    + s.validTo());
-            TenantContext.callWith(ctx, () -> SupportSession.callWith(session.get(), () -> RequestOrigin.callWith(
+                    + s.validTo() + (s.impersonating() ? "; impersonating=" + s.impersonatedUserId() : ""));
+            // "view as user" (BR-SAAS-035): the request runs as that user AND the operator (both in the audit)
+            TenantContext acting = s.impersonating() ? ctx.withUser(s.impersonatedUserId(), null) : ctx;
+            TenantContext.callWith(acting, () -> SupportSession.callWith(session.get(), () -> RequestOrigin.callWith(
                     origin, () -> {
                         chain.doFilter(request, response);
                         return null;

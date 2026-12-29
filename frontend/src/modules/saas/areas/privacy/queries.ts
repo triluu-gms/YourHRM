@@ -14,6 +14,7 @@ import {
   type NoticeRequest,
   type OpenDsr,
   type PolicyView,
+  type SsoConnectionRequest,
 } from './api';
 
 /** Everything of this area hangs under `['saas', 'privacy' | 'identity' | 'support' | 'lookup']`. */
@@ -36,6 +37,9 @@ export const privacyKeys = {
   activations: (p: unknown) => ['saas', 'identity', 'activations', p] as const,
   withoutEmail: ['saas', 'identity', 'without-email'] as const,
   report: (p: unknown) => ['saas', 'identity', 'report', p] as const,
+  sso: ['saas', 'identity', 'sso'] as const,
+  ssoConnections: ['saas', 'identity', 'sso', 'connections'] as const,
+  ssoPolicy: ['saas', 'identity', 'sso', 'policy'] as const,
   support: ['saas', 'support'] as const,
   grants: (status?: string) => ['saas', 'support', 'grants', status ?? ''] as const,
   accessLog: (f: unknown) => ['saas', 'support', 'access-log', f] as const,
@@ -156,6 +160,26 @@ export function useUpdatePolicy() {
 export function usePushPolicy() {
   const qc = useQueryClient();
   return useMutation({ mutationFn: identityApi.pushPolicy, onSuccess: (v: PolicyView) => qc.setQueryData(privacyKeys.policy, v) });
+}
+
+export const useSsoConnections = () => useQuery({ queryKey: privacyKeys.ssoConnections, queryFn: identityApi.ssoConnections });
+export const useSsoPolicy = () => useQuery({ queryKey: privacyKeys.ssoPolicy, queryFn: identityApi.ssoPolicy });
+
+/** Every SSO write refreshes both the connections and the policy (its `enabledConnections`). */
+export function useSsoCommands() {
+  const qc = useQueryClient();
+  const done = () => qc.invalidateQueries({ queryKey: privacyKeys.sso });
+  return {
+    save: useMutation({
+      mutationFn: ({ id, version, body }: { id?: UUID; version?: number; body: SsoConnectionRequest }) =>
+        id ? identityApi.updateSso(id, version ?? 0, body) : identityApi.createSso(body),
+      onSuccess: done,
+    }),
+    push: useMutation({ mutationFn: (id: UUID) => identityApi.pushSso(id), onSuccess: done }),
+    test: useMutation({ mutationFn: (id: UUID) => identityApi.testSso(id), onSuccess: done }),
+    remove: useMutation({ mutationFn: (id: UUID) => identityApi.deleteSso(id), onSuccess: done }),
+    policy: useMutation({ mutationFn: identityApi.updateSsoPolicy, onSuccess: done }),
+  };
 }
 
 export const useEnforceMfa = () => useMutation({ mutationFn: identityApi.enforceMfa });

@@ -36,8 +36,11 @@ class BillableHeadcountConsumer implements BusConsumer {
     private final UsageStore usage;
     private final EntitlementService entitlements;
     private final JsonMapper json;
+    private final vn.yourhrm.saas.internal.application.billing.BillingExclusions exclusions;
 
-    BillableHeadcountConsumer(SaasInbox inbox, UsageStore usage, EntitlementService entitlements, JsonMapper json) {
+    BillableHeadcountConsumer(SaasInbox inbox, UsageStore usage, EntitlementService entitlements, JsonMapper json,
+            vn.yourhrm.saas.internal.application.billing.BillingExclusions exclusions) {
+        this.exclusions = exclusions;
         this.inbox = inbox;
         this.usage = usage;
         this.entitlements = entitlements;
@@ -63,6 +66,10 @@ class BillableHeadcountConsumer implements BusConsumer {
     private boolean apply(BusEvent event) {
         JsonNode p = json.readTree(event.payload());
         if (!p.path("monthEnd").asBoolean(false)) {
+            return false;
+        }
+        // a tenant excluded from billing (sandbox, D-dev2-20) gets no usage row
+        if (exclusions.excluded(TenantContext.current().tenantId())) {
             return false;
         }
         UUID le = UUID.fromString(p.path("legalEntityId").asString());

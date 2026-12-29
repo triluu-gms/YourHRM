@@ -399,7 +399,8 @@
     "accessTypeValue": {
       "SUPPORT_SESSION": "Support session",
       "IMPERSONATION": "Impersonation",
-      "BREAK_GLASS": "Break-glass"
+      "BREAK_GLASS": "Break-glass",
+      "OFFBOARDING_HANDOVER": "Offboarding hand-over"
     },
     "objectType": "Object"
   },
@@ -520,5 +521,59 @@
     "floorYears": "Floor (years)",
     "floorMonths": "Floor (months)",
     "periodRequired": "Enter the retention period"
+  },
+  "bgr": {
+    "title": "Break-glass requests",
+    "subTitle": "Emergency vendor access approved by a second person (BR-SAAS-036)",
+    "hint": "For a platform incident only. A second vendor person must approve; the access lasts at most {hours} hours, is masked unless sensitive data is requested, and every affected tenant is notified at approval.",
+    "request": "Request break-glass",
+    "requested": "Break-glass requested; waiting for a second approver",
+    "requestedBy": "Requested by",
+    "decidedBy": "Approved / rejected by",
+    "approve": "Approve",
+    "reject": "Reject",
+    "approveTitle": "Approve break-glass {incident}",
+    "rejectTitle": "Reject break-glass {incident}",
+    "cancel": "Cancel",
+    "cancelConfirm": "Cancel this request?",
+    "end": "End now",
+    "endConfirm": "End this emergency access now?",
+    "waitingSecond": "Waiting for a second person",
+    "status": {
+      "CANCELLED": "Cancelled",
+      "ENDED": "Ended",
+      "APPROVED": "Open"
+    },
+    "securityReview": "Security review",
+    "reviewedBy": "Reviewed by {name}",
+    "reviewOverdue": "Review overdue",
+    "reviewDue": "Review due by {at}",
+    "review": "Review",
+    "reviewTitle": "Security review of {incident}"
+  },
+  "imp": {
+    "title": "View as user",
+    "ask": "Ask to view as a user",
+    "askHint": "The tenant approver sees this; approving the grant is their consent (BR-SAAS-035).",
+    "allowed": "View as user allowed",
+    "yes": "Yes",
+    "no": "No",
+    "notConsented": "The tenant did not allow viewing as a user in this grant.",
+    "hint": "You act with this user's own permissions, cut to the grant. Read only unless you switch to read-write; approvals, password/MFA, payroll release and signing are always blocked. Every request is logged under both identities.",
+    "userId": "User account id",
+    "readWrite": "Allow writes",
+    "readOnlyGrant": "This grant is read only",
+    "start": "View as this user",
+    "started": "Viewing as the user",
+    "viewingAs": "Viewing as {user}",
+    "end": "Stop viewing as",
+    "user": "User",
+    "mode": "Mode",
+    "startedAt": "Started",
+    "endReason": {
+      "ENDED_BY_OPERATOR": "Stopped by you",
+      "REPLACED": "Replaced by a new session",
+      "GRANT_CLOSED": "Grant ended"
+    }
   }
 }

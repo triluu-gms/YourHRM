@@ -146,4 +146,95 @@ public final class SaasPermissions {
 
     /** Change the sender name / Reply-To of the tenant's system e-mail (US-SAAS-058). */
     public static final String MAIL_SETTINGS_UPDATE = "saas.mail_settings.update";
+
+    /**
+     * The tenant's subscription, plan, metered usage, invoices and payments (BR-SAAS-006/011/013/014/016, Phase 2).
+     */
+    public static final String BILLING_VIEW = "saas.billing.view";
+
+    /**
+     * Change plan or billing cycle (prorated, BR-SAAS-011), apply a promotion code (010), pay an invoice online (016).
+     * Privileged.
+     */
+    public static final String BILLING_UPDATE = "saas.billing.update";
+
+    /**
+     * Start, accept or cancel a transfer of the tenant's ownership (BR-SAAS-020); only the current Tenant Owner starts
+     * one, only the named new owner accepts it. Privileged.
+     */
+    public static final String OWNERSHIP_TRANSFER = "saas.tenant_ownership.update";
+
+    /**
+     * Offboarding of the tenant (P8): the full exports and their status, the retention date, legal holds and the purge
+     * certificate (BR-SAAS-018/019).
+     */
+    public static final String OFFBOARDING_VIEW = "saas.offboarding.view";
+
+    /**
+     * Request the full tenant export and download it with its passphrase (BR-SAAS-018). Privileged; by default only
+     * the Tenant Owner may use it ({@code yhrm.saas.lifecycle.export-owner-only}).
+     */
+    public static final String TENANT_EXPORT = "saas.tenant_export.execute";
+
+    /** Place or release a legal hold on a data category or a data subject (BR-SAAS-082). Privileged. */
+    public static final String LEGAL_HOLD_UPDATE = "saas.legal_hold.update";
+
+    /** Run the retention job of the tenant as a dry run (report) or apply it (BR-SAAS-082). Privileged. */
+    public static final String RETENTION_RUN = "saas.retention_run.execute";
+
+    /** Schedule reports the user may run, delivered in-app or by e-mail (BR-SAAS-048). */
+    public static final String REPORT_SCHEDULE_UPDATE = "saas.report_schedule.update";
+
+    /** Request a sandbox copy of the tenant (BR-SAAS-031). Privileged. */
+    public static final String SANDBOX_CREATE = "saas.sandbox.create";
+
+    // ---------------------------------------------------------------- Phase 2: integration and analytics (dev4)
+
+    /** The tenant's API clients (API keys, OAuth client-credentials clients) and their usage (BR-SAAS-056). */
+    public static final String API_CLIENT_VIEW = "saas.api_client.view";
+
+    /** Create, rotate, change and revoke API clients; the secret is shown once (BR-SAAS-056). Privileged. */
+    public static final String API_CLIENT_UPDATE = "saas.api_client.update";
+
+    /** Webhook subscriptions, the delivery log and the dead-letter list (BR-SAAS-058). */
+    public static final String WEBHOOK_VIEW = "saas.webhook.view";
+
+    /** Register, change, pause and delete webhook subscriptions; replay deliveries (BR-SAAS-058). Privileged. */
+    public static final String WEBHOOK_UPDATE = "saas.webhook.update";
+
+    /** The integration hub: connector catalogue, the tenant's connections and their runs (BR-SAAS-068). */
+    public static final String INTEGRATION_VIEW = "saas.integration.view";
+
+    /** Configure connections and their credentials, run and retry them (BR-SAAS-068). Privileged. */
+    public static final String INTEGRATION_UPDATE = "saas.integration.update";
+
+    /** The messaging channels (SMS brandname, Zalo OA / ZNS, push) and their delivery status (BR-SAAS-066). */
+    public static final String MESSAGING_CHANNEL_VIEW = "saas.messaging_channel.view";
+
+    /** Configure the messaging channels, provider credentials and templates (BR-SAAS-066). Privileged. */
+    public static final String MESSAGING_CHANNEL_UPDATE = "saas.messaging_channel.update";
+
+    /** Build, save and share designed reports (table / pivot / chart) on the governed datasets (BR-SAAS-049). */
+    public static final String REPORT_DESIGN_CREATE = "saas.report_design.create";
+
+    /** Role dashboards: see the dashboards shared with one's roles (BR-SAAS-050). */
+    public static final String DASHBOARD_VIEW = "saas.dashboard.view";
+
+    /** Create and change dashboards and share them with roles (BR-SAAS-050). */
+    public static final String DASHBOARD_UPDATE = "saas.dashboard.update";
+
+    /** The HR analytics pack: headcount trend, hires / leavers, turnover (BR-SAAS-051). */
+    public static final String ANALYTICS_VIEW = "saas.analytics.view";
+
+    /** White-label and custom domain settings (BR-SAAS-029/030): view. */
+    public static final String WHITE_LABEL_VIEW = "saas.white_label.view";
+
+    /** White-label branding, sender domain and custom domain (BR-SAAS-029/030): change. */
+    public static final String WHITE_LABEL_UPDATE = "saas.white_label.update";
+
+    /** Form layouts of the tenant (BR-SAAS-028): view the versions. */
+    public static final String FORM_LAYOUT_VIEW = "saas.form_layout.view";
+
+    /** Form layouts of the tenant (BR-SAAS-028): edit, publish, revert. */
+    public static final String FORM_LAYOUT_UPDATE = "saas.form_layout.update";
 }

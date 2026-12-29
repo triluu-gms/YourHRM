@@ -1,0 +1,173 @@
+{
+  "action": { "confirm": "Xác nhận", "cancel": "Hủy" },
+  "field": {
+    "plan": "Gói", "cycle": "Chu kỳ thanh toán", "seats": "Số chỗ cam kết", "startDate": "Bắt đầu", "endDate": "Kết thúc",
+    "status": "Trạng thái", "modules": "Phân hệ", "support": "Hỗ trợ", "invoiceNo": "Số hóa đơn", "period": "Kỳ",
+    "total": "Tổng tiền", "subtotal": "Tiền trước thuế", "vat": "Thuế GTGT", "balance": "Còn phải trả", "dueDate": "Hạn thanh toán",
+    "einvoice": "Hóa đơn điện tử", "lookupCode": "Mã tra cứu", "item": "Nội dung", "quantity": "Số lượng", "unitPrice": "Đơn giá",
+    "amount": "Số tiền", "createdAt": "Ngày", "method": "Hình thức", "entry": "Bút toán", "source": "Nguồn", "reason": "Lý do"
+  },
+  "validation": {
+    "required": "Bắt buộc nhập",
+    "taxCode": "10 chữ số, hoặc 10 chữ số-3 chữ số với chi nhánh",
+    "email": "E-mail không hợp lệ",
+    "phone": "Số di động, ví dụ 0912345678"
+  },
+  "cycle": { "MONTHLY": "Hằng tháng", "QUARTERLY": "Hằng quý", "ANNUAL": "Hằng năm" },
+  "subStatus": { "TRIAL": "Dùng thử", "ACTIVE": "Đang dùng", "PAST_DUE": "Quá hạn thanh toán", "CANCELLED": "Đã hủy", "EXPIRED": "Hết hạn", "SCHEDULED": "Đã lên lịch" },
+  "status": {
+    "DRAFT": "Nháp", "PENDING": "Đang phát hành", "ISSUED": "Đã phát hành", "SENT": "Đã gửi", "PAID": "Đã thanh toán", "CANCELLED": "Đã hủy",
+    "REPLACED": "Đã thay thế", "FAILED": "Lỗi", "SUCCEEDED": "Thành công", "PENDING_ACCEPTANCE": "Chờ chấp nhận",
+    "PENDING_APPROVAL": "Chờ nhà cung cấp duyệt", "COMPLETED": "Hoàn tất", "REJECTED": "Từ chối", "EXPIRED": "Hết hạn"
+  },
+  "method": { "ONLINE": "Trực tuyến", "BANK_TRANSFER": "Chuyển khoản", "MANUAL": "Nhà cung cấp ghi nhận" },
+  "entry": { "CREDIT": "Ghi có", "APPLIED": "Cấn trừ vào hóa đơn", "REFUND": "Hoàn tiền" },
+  "source": { "OVERPAYMENT": "Trả thừa", "ADJUSTMENT": "Điều chỉnh giảm", "REPLACEMENT": "Hóa đơn thay thế" },
+  "path": { "OWNER_INITIATED": "Chủ sở hữu chuyển", "VENDOR_VERIFIED": "Nhà cung cấp xác minh" },
+  "discount": { "PERCENT": "Giảm {value}%", "AMOUNT": "Giảm {value} đ", "FREE_MONTHS": "{value} tháng miễn phí" },
+  "metric": {
+    "BILLABLE_PERSON": "Nhân viên tính phí", "ACTIVE_ACCOUNTS": "Tài khoản hoạt động", "STORAGE_GB": "Dung lượng (GB)",
+    "API_CALL": "Lượt gọi API", "EMAIL_SENT": "E-mail đã gửi", "SMS_SENT": "Tin nhắn SMS", "ZNS_SENT": "Tin Zalo",
+    "ESIGN_TXN": "Lượt ký điện tử"
+  },
+  "mode": {
+    "UPGRADE": "Nâng cấp: áp dụng từ hôm nay ({date}); phần chênh lệch được tính theo tỷ lệ",
+    "DOWNGRADE": "Hạ cấp: áp dụng từ {date}, đầu kỳ sau",
+    "MIXED": "Thay đổi hỗn hợp: phần thêm áp dụng hôm nay ({date}); phần bớt áp dụng khi hết kỳ",
+    "CYCLE_CHANGE": "Đổi chu kỳ thanh toán: áp dụng từ {date}",
+    "TRIAL_CONVERSION": "Chuyển sang gói trả phí từ {date}"
+  },
+  "reduction": {
+    "module": "Bỏ phân hệ {item}",
+    "limit": "Giảm giới hạn {item}",
+    "feature": "Bỏ tính năng {item}"
+  },
+  "subscription": {
+    "title": "Gói dịch vụ",
+    "subTitle": "Thuê bao hiện tại, các gói khác và mã khuyến mại",
+    "current": "Thuê bao hiện tại",
+    "scheduled": "Đã lên lịch đổi sang {plan} từ {date}",
+    "plans": "Các gói",
+    "yourPlan": "Gói đang dùng",
+    "choose": "Xem trước khi đổi",
+    "changeCycle": "Đổi chu kỳ hoặc số chỗ"
+  },
+  "change": {
+    "title": "Đổi sang {plan}",
+    "preview": "Xem giá",
+    "confirm": "Xác nhận đổi gói",
+    "reductions": "Bỏ từ {date} (sau đó chỉ xem):",
+    "monthlyBefore": "Hằng tháng trước",
+    "monthlyAfter": "Hằng tháng sau",
+    "prorated": "Chênh lệch kỳ này",
+    "effectiveDate": "Hiệu lực"
+  },
+  "promo": {
+    "title": "Mã khuyến mại",
+    "none": "Chưa áp dụng khuyến mại",
+    "code": "Mã khuyến mại",
+    "apply": "Áp dụng",
+    "notStackable": "Không cộng dồn với giảm giá khác"
+  },
+  "trial": {
+    "daysLeft": "Còn {count} ngày dùng thử (đến {endsOn})",
+    "expired": "Hết thời gian dùng thử: dữ liệu chỉ xem được và sẽ bị xóa ngày {purgeOn}",
+    "hint": "Có thể chọn gói bên dưới bất cứ lúc nào; dữ liệu được giữ nguyên.",
+    "convertHint": "Chọn một gói để tiếp tục với dữ liệu của bạn.",
+    "removeSamples": "Xóa dữ liệu mẫu",
+    "removeConfirm": "Xóa nhân viên và dữ liệu mẫu đã nạp cho dùng thử? Dữ liệu của bạn được giữ nguyên.",
+    "samplesLoading": "Đang nạp dữ liệu mẫu…",
+    "samplesRemoved": "Đã xóa dữ liệu mẫu."
+  },
+  "overdue": {
+    "WARNING": "Hóa đơn {invoiceNo} quá hạn {days} ngày ({balance} đ): tài khoản chuyển sang chỉ xem khi quá hạn 30 ngày.",
+    "READ_ONLY": "Hóa đơn {invoiceNo} quá hạn {days} ngày ({balance} đ): tài khoản chỉ xem được cho đến khi thanh toán.",
+    "LOCKED": "Hóa đơn {invoiceNo} quá hạn {days} ngày ({balance} đ): tài khoản bị khóa cho đến khi thanh toán.",
+    "pay": "Thanh toán ngay"
+  },
+  "invoices": {
+    "title": "Hóa đơn & thanh toán",
+    "subTitle": "Hóa đơn, thanh toán trực tuyến, các khoản đã trả và số dư có",
+    "tab": "Hóa đơn",
+    "invoice": "Hóa đơn",
+    "pay": "Thanh toán"
+  },
+  "payments": { "tab": "Đã thanh toán" },
+  "credits": {
+    "tab": "Số dư có",
+    "balance": "Số dư có",
+    "hint": "Khoản trả thừa hoặc hóa đơn điều chỉnh giảm thành số dư có, tự cấn trừ vào hóa đơn chưa trả cũ nhất."
+  },
+  "usage": {
+    "title": "Mức sử dụng",
+    "subTitle": "Các số đo dùng để tính phí hằng tháng",
+    "month": "Tháng",
+    "frozen": "Tháng này đã lập hóa đơn: số liệu đã chốt.",
+    "metric": "Số đo",
+    "value": "Giá trị",
+    "kind": "Cách tính",
+    "peak": "Cao nhất trong tháng",
+    "total": "Tổng trong tháng",
+    "byModule": "Theo phân hệ",
+    "lastMeasured": "Đo lần cuối"
+  },
+  "ownership": {
+    "title": "Chuyển quyền sở hữu",
+    "subTitle": "Giao quyền sở hữu tài khoản công ty cho người dùng khác",
+    "start": "Chuyển quyền sở hữu",
+    "startHint": "Chủ sở hữu mới phải chấp nhận trong 7 ngày. Cả hai xác nhận bằng yếu tố xác thực thứ hai; sau đó bạn mất vai trò chủ sở hữu.",
+    "newOwner": "Chủ sở hữu mới",
+    "send": "Gửi đề nghị",
+    "offer": "Bạn được đề nghị nhận quyền sở hữu tài khoản công ty (đến {expiresAt})",
+    "accept": "Chấp nhận",
+    "acceptConfirm": "Trở thành chủ sở hữu tài khoản công ty? Bạn sẽ xác nhận bằng yếu tố xác thực thứ hai.",
+    "cancel": "Rút lại",
+    "cancelConfirm": "Rút lại đề nghị này?",
+    "path": "Cách thức",
+    "expiresAt": "Hết hạn"
+  },
+  "widget": { "title": "Thanh toán" },
+  "signup": {
+    "title": "Dùng thử YourHRM miễn phí",
+    "hint": "Tạo tài khoản dùng thử cho công ty. Chúng tôi gửi mã xác nhận đến e-mail của bạn.",
+    "company": "Tên công ty",
+    "taxCode": "Mã số thuế",
+    "address": "Địa chỉ công ty",
+    "fullName": "Họ và tên",
+    "email": "E-mail công việc",
+    "phone": "Số di động",
+    "sampleData": "Nạp dữ liệu mẫu để trải nghiệm",
+    "terms": "Tôi đồng ý điều khoản dịch vụ và thông báo xử lý dữ liệu cá nhân",
+    "termsRequired": "Cần đồng ý điều khoản để tiếp tục",
+    "submit": "Tạo tài khoản dùng thử",
+    "emailCode": "Nhập mã 6 chữ số đã gửi đến e-mail của bạn",
+    "phoneCode": "Nhập mã 6 chữ số đã gửi đến số điện thoại của bạn",
+    "codeExpires": "Mã có hiệu lực đến {at}",
+    "code": "Mã xác nhận",
+    "verify": "Xác nhận",
+    "resend": "Gửi mã mới",
+    "done": "Tài khoản dùng thử đã sẵn sàng",
+    "doneHint": "Chúng tôi đã gửi đường dẫn kích hoạt đến e-mail: đặt mật khẩu để đăng nhập.",
+    "review": "Chúng tôi đang xem xét yêu cầu",
+    "reviewHint": "Công ty của bạn có thể đã dùng YourHRM. Bộ phận kinh doanh sẽ liên hệ sớm.",
+    "rejected": "Không hoàn tất được đăng ký",
+    "haveAccount": "Đã có tài khoản? Đăng nhập"
+  },
+  "errors": {
+    "step-up-required": "Cần xác nhận bằng yếu tố xác thực thứ hai để tiếp tục.",
+    "transfer-open": "Đang có một yêu cầu chuyển quyền sở hữu chưa xong.",
+    "transfer-expired": "Đề nghị đã hết hạn.",
+    "user-not-active": "Chủ sở hữu mới phải là người dùng đang hoạt động.",
+    "same-owner": "Bạn đã là chủ sở hữu.",
+    "invalid-otp": "Mã không đúng. Nhập sai 5 lần thì đăng ký bị khóa.",
+    "signup-expired": "Mã đã hết hạn: hãy yêu cầu mã mới.",
+    "invalid-tax-code": "Mã số thuế không hợp lệ.",
+    "invalid-phone": "Số di động không hợp lệ.",
+    "promo-invalid": "Mã khuyến mại không hợp lệ.",
+    "promo-exhausted": "Mã khuyến mại đã hết lượt dùng.",
+    "promo-already-used": "Mã khuyến mại đã được áp dụng.",
+    "invoice-not-payable": "Hóa đơn không thanh toán trực tuyến được.",
+    "no-change": "Đây là gói và chu kỳ đang dùng.",
+    "plan-not-on-sale": "Gói không còn được bán."
+  }
+}

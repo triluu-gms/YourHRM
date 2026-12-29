@@ -10,7 +10,8 @@
       "maintenance": "Bảo trì",
       "tenantOps": "Ring, toggle & hạn mức",
       "notices": "Release note & bảo trì",
-      "translations": "Gói bản dịch"
+      "translations": "Gói bản dịch",
+      "lifecycle": "Vòng đời dữ liệu"
     },
     "content": {
       "legal": "Nội dung pháp lý",
@@ -21,10 +22,20 @@
       "supportGrants": "Quyền hỗ trợ của tôi",
       "supportDesk": "Bàn hỗ trợ",
       "breakGlass": "Truy cập khẩn cấp",
+      "breakGlassRequests": "Yêu cầu truy cập khẩn cấp",
       "security": "Bảo mật & quyền riêng tư",
       "audit": "Nhật ký kiểm toán nền tảng",
       "incidents": "Sự cố bảo mật",
       "retention": "Chính sách lưu trữ"
+    },
+    "billing": {
+      "group": "Thương mại & tính phí",
+      "invoices": "Hóa đơn",
+      "payments": "Thanh toán & công nợ",
+      "catalogue": "Danh mục gói & giá",
+      "trials": "Dùng thử & đăng ký",
+      "ownership": "Chuyển quyền sở hữu",
+      "series": "Ký hiệu hóa đơn điện tử"
     }
   },
   "shell": {

@@ -11,6 +11,7 @@ import { SaasPermissions as P } from '../../permissions';
 import { keycloakActionUrl, type MySession } from './api';
 import { useEndSession, useLogoutEverywhere, useMyIdentity } from './queries';
 import { ESS_NS } from './i18n';
+import { LinkedAccountsCard } from './LinkedAccountsCard';
 import { ESS_PATHS } from './paths';
 
 const cardStyle = { marginBottom: 16 };
@@ -72,6 +73,8 @@ export function AccountSecurityPage() {
           {t('account.identityHint', { tenant: me.tenant.name ?? me.tenant.slug ?? '' })}
         </Typography.Paragraph>
       </Card>
+
+      <LinkedAccountsCard />
 
       <Card title={t('account.password.title')} size="small" style={cardStyle}>
         <Typography.Paragraph>{t('account.password.hint')}</Typography.Paragraph>

@@ -399,7 +399,8 @@
     "accessTypeValue": {
       "SUPPORT_SESSION": "Phiên hỗ trợ",
       "IMPERSONATION": "Mạo danh",
-      "BREAK_GLASS": "Khẩn cấp"
+      "BREAK_GLASS": "Khẩn cấp",
+      "OFFBOARDING_HANDOVER": "Bàn giao dữ liệu khi chấm dứt"
     },
     "objectType": "Đối tượng"
   },
@@ -520,5 +521,59 @@
     "floorYears": "Tối thiểu (năm)",
     "floorMonths": "Tối thiểu (tháng)",
     "periodRequired": "Nhập thời hạn lưu trữ"
+  },
+  "bgr": {
+    "title": "Yêu cầu truy cập khẩn cấp",
+    "subTitle": "Truy cập khẩn cấp của nhà cung cấp, do người thứ hai duyệt (BR-SAAS-036)",
+    "hint": "Chỉ dùng cho sự cố nền tảng. Cần một người khác của nhà cung cấp duyệt; truy cập kéo dài tối đa {hours} giờ, dữ liệu bị che trừ khi yêu cầu dữ liệu nhạy cảm, và mọi tenant liên quan được thông báo ngay khi duyệt.",
+    "request": "Yêu cầu truy cập khẩn cấp",
+    "requested": "Đã gửi yêu cầu; chờ người duyệt thứ hai",
+    "requestedBy": "Người yêu cầu",
+    "decidedBy": "Người duyệt / từ chối",
+    "approve": "Duyệt",
+    "reject": "Từ chối",
+    "approveTitle": "Duyệt truy cập khẩn cấp {incident}",
+    "rejectTitle": "Từ chối truy cập khẩn cấp {incident}",
+    "cancel": "Hủy",
+    "cancelConfirm": "Hủy yêu cầu này?",
+    "end": "Kết thúc ngay",
+    "endConfirm": "Kết thúc truy cập khẩn cấp này ngay?",
+    "waitingSecond": "Chờ người thứ hai duyệt",
+    "status": {
+      "CANCELLED": "Đã hủy",
+      "ENDED": "Đã kết thúc",
+      "APPROVED": "Đang mở"
+    },
+    "securityReview": "Hậu kiểm bảo mật",
+    "reviewedBy": "Đã hậu kiểm bởi {name}",
+    "reviewOverdue": "Quá hạn hậu kiểm",
+    "reviewDue": "Hậu kiểm trước {at}",
+    "review": "Hậu kiểm",
+    "reviewTitle": "Hậu kiểm bảo mật sự cố {incident}"
+  },
+  "imp": {
+    "title": "Xem dưới vai trò người dùng",
+    "ask": "Xin phép xem dưới vai trò người dùng",
+    "askHint": "Người duyệt của tenant thấy yêu cầu này; duyệt quyền hỗ trợ là sự đồng ý (BR-SAAS-035).",
+    "allowed": "Cho phép xem dưới vai trò người dùng",
+    "yes": "Có",
+    "no": "Không",
+    "notConsented": "Tenant không cho phép xem dưới vai trò người dùng trong quyền này.",
+    "hint": "Bạn thao tác với chính quyền của người dùng này, giới hạn trong quyền hỗ trợ. Chỉ đọc trừ khi bật ghi; luôn chặn phê duyệt, đổi mật khẩu/MFA, phát hành lương và ký tài liệu. Mọi request được ghi dưới cả hai danh tính.",
+    "userId": "Mã tài khoản người dùng",
+    "readWrite": "Cho phép ghi",
+    "readOnlyGrant": "Quyền hỗ trợ này chỉ đọc",
+    "start": "Xem dưới vai trò người dùng này",
+    "started": "Đang xem dưới vai trò người dùng",
+    "viewingAs": "Đang xem dưới vai trò {user}",
+    "end": "Dừng xem",
+    "user": "Người dùng",
+    "mode": "Chế độ",
+    "startedAt": "Bắt đầu",
+    "endReason": {
+      "ENDED_BY_OPERATOR": "Bạn đã dừng",
+      "REPLACED": "Thay bằng phiên mới",
+      "GRANT_CLOSED": "Quyền hỗ trợ đã kết thúc"
+    }
   }
 }

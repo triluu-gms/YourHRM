@@ -16,12 +16,15 @@
         "report": "Báo cáo bảo mật",
         "supportGroup": "Truy cập hỗ trợ",
         "grants": "Quyền hỗ trợ",
-        "accessLog": "Nhật ký truy cập của nhà cung cấp"
+        "accessLog": "Nhật ký truy cập của nhà cung cấp",
+        "sso": "Đăng nhập một lần (SSO)"
       },
       "files": {
         "group": "Báo cáo & tệp",
         "reports": "Danh mục báo cáo",
         "outputFiles": "Trung tâm tệp đầu ra",
+        "myExports": "Bản xuất của tôi",
+        "schedules": "Báo cáo theo lịch",
         "statutoryTemplates": "Mẫu biểu theo luật định"
       },
       "golive": {
@@ -34,13 +37,39 @@
         "tickets": "Yêu cầu hỗ trợ",
         "notices": "Phát hành & bảo trì",
         "toggles": "Tính năng thử nghiệm",
-        "provenance": "Nguồn gốc tham số pháp lý"
+        "provenance": "Nguồn gốc tham số pháp lý",
+        "onboarding": "Bắt đầu sử dụng"
       },
       "ess": {
         "group": "Tài khoản và quyền riêng tư",
         "account": "Tài khoản và bảo mật",
         "privacy": "Quyền riêng tư của tôi"
-      }
+      },
+      "billing": {
+        "group": "Thuê bao & thanh toán",
+        "subscription": "Gói dịch vụ",
+        "invoices": "Hóa đơn & thanh toán",
+        "usage": "Mức sử dụng",
+        "ownership": "Chuyển quyền sở hữu"
+      },
+      "lifecycle": {
+        "group": "Vòng đời dữ liệu",
+        "offboarding": "Offboarding và xuất dữ liệu",
+        "holds": "Lưu giữ pháp lý",
+        "retentionRuns": "Job lưu trữ",
+        "sandbox": "Tenant sandbox"
+      },
+      "integration": {
+        "group": "Tích hợp & API",
+        "apiClients": "API client",
+        "webhooks": "Webhook",
+        "integrations": "Trung tâm tích hợp",
+        "messaging": "Kênh nhắn tin",
+        "myMessaging": "Kênh nhận thông báo của tôi"
+      },
+      "analytics": "Báo cáo và phân tích",
+      "whiteLabel": "Thương hiệu và tên miền",
+      "formLayouts": "Tùy biến biểu mẫu"
     }
   }
 }

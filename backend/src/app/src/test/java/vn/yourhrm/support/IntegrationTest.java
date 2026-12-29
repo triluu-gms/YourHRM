@@ -49,7 +49,15 @@ import vn.yourhrm.support.TestFixtures.TestUser;
         "yhrm.saas.identity.provider=in-memory",
         "yhrm.saas.golive.locks.enabled=false",
         "yhrm.saas.mail.enabled=false",
-        "yhrm.saas.scheduler.enabled=false"
+        "yhrm.saas.scheduler.enabled=false",
+        // one configured toggle, so an operator flag can override it and go back to it (FeatureFlagIT, D-dev3-02)
+        "yhrm.saas.toggles.definitions[core.it_configured].module=core",
+        "yhrm.saas.toggles.definitions[core.it_configured].description-vi=Toggle cấu hình (test)",
+        "yhrm.saas.toggles.definitions[core.it_configured].description-en=Configured toggle (test)",
+        "yhrm.saas.lifecycle.enabled=false",
+        "yhrm.saas.webhooks.allow-insecure=true",
+        "yhrm.saas.white-label.network=in-memory",
+        "yhrm.saas.white-label.recheck.enabled=false"
 })
 @AutoConfigureMockMvc
 @Import(RecordingDataSourceConfig.class)

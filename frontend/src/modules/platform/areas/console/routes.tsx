@@ -13,6 +13,7 @@ import { MaintenancePage } from './ops/MaintenancePage';
 import { TenantOpsPage } from './ops/TenantOpsPage';
 import { NoticesPage } from './ops/NoticesPage';
 import { TranslationsPage } from './ops/TranslationsPage';
+import { LifecycleOpsPage } from './lifecycle/LifecycleOpsPage';
 import './i18n';
 
 /** Console routes under `/platform`. Paths match `index.ts` (menu); roles match the backend's `@RequiresPlatformRole`. */
@@ -64,6 +65,7 @@ export const maintenanceRoute = opsRoute('/ops/maintenance', MaintenancePage);
 export const tenantOpsRoute = opsRoute('/ops/tenants', TenantOpsPage);
 export const noticesRoute = opsRoute('/ops/notices', NoticesPage);
 export const translationsRoute = opsRoute('/ops/translations', TranslationsPage);
+export const lifecycleOpsRoute = opsRoute('/ops/lifecycle', LifecycleOpsPage);
 
 export const consoleRouteList: AnyRoute[] = [
   consoleHomeRoute,
@@ -76,4 +78,5 @@ export const consoleRouteList: AnyRoute[] = [
   tenantOpsRoute,
   noticesRoute,
   translationsRoute,
+  lifecycleOpsRoute,
 ];

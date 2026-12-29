@@ -135,7 +135,8 @@
       "usage": "Usage report",
       "activations": "Owner activation",
       "runs": "Provisioning runs",
-      "ops": "Ring, toggles & quotas"
+      "ops": "Ring, toggles & quotas",
+      "lifecycle": "Data lifecycle"
     },
     "activatedAt": "Activated",
     "stateChangedAt": "State last changed",
@@ -329,7 +330,8 @@
       "concurrent_jobs": "Concurrent jobs",
       "report_runs_per_hour": "Report runs per hour",
       "export_files_per_hour": "Export files per hour",
-      "emails_per_minute": "E-mails per minute"
+      "emails_per_minute": "E-mails per minute",
+      "api_requests_per_minute": "Public API requests per minute"
     }
   },
   "quotaSource": {
@@ -495,7 +497,8 @@
     "tenant": "Tenant not found.",
     "tenant-not-terminated": "The identity realm is deleted only once the tenant is TERMINATED.",
     "identity-realm-busy": "The realm is being synced; try again later.",
-    "identity-provider-unavailable": "Keycloak could not open or close the tenant's realm; the state was not changed. Try again."
+    "identity-provider-unavailable": "Keycloak could not open or close the tenant's realm; the state was not changed. Try again.",
+    "sandbox-not-ready": "Only a ready sandbox can be ended."
   },
   "tier": {
     "SHARED": "Shared",
@@ -527,5 +530,119 @@
     "signIn": "Sign-in",
     "open": "Open",
     "closed": "Closed"
+  },
+  "lifecycle": {
+    "exports": "Full tenant exports",
+    "requestExport": "Request export",
+    "exportRequested": "Export requested",
+    "requestedAt": "Requested",
+    "trigger": "Origin",
+    "status": "Status",
+    "dueAt": "Due by",
+    "rows": "Rows",
+    "expiresAt": "Download until",
+    "downloads": "Downloads",
+    "attempts": "Attempts",
+    "link": "Issue download link",
+    "passphrase": "Passphrase",
+    "linkIssued": "Download link issued (audited)",
+    "triggerType": {
+      "OWNER_REQUEST": "Owner request",
+      "OPERATOR": "Operator",
+      "CONTRACT_END": "Contract end"
+    },
+    "exportStatus": {
+      "REQUESTED": "Requested",
+      "RUNNING": "Being built",
+      "READY": "Ready",
+      "FAILED": "Failed",
+      "EXPIRED": "Expired"
+    },
+    "holds": "Legal holds",
+    "placeHold": "Place legal hold",
+    "holdPlaced": "Legal hold placed",
+    "holdReleased": "Legal hold released",
+    "scope": "Scope",
+    "target": "Category / subject",
+    "reference": "Reference",
+    "placedAt": "Placed",
+    "releasedAt": "Released",
+    "active": "Active",
+    "release": "Release",
+    "category": "Data category",
+    "subjectId": "Data subject id",
+    "holdScope": {
+      "TENANT": "Whole tenant (stops the purge)",
+      "CATEGORY": "Data category",
+      "SUBJECT": "Data subject"
+    },
+    "purge": "Tenant data purge",
+    "planPurge": "Plan purge",
+    "purgePlanned": "Purge planned; a second operator must approve it",
+    "purgeApproved": "Purge approved; it runs in the background",
+    "purgeCancelled": "Purge cancelled",
+    "purgeableRows": "Rows to delete",
+    "retainedRows": "Vendor records kept",
+    "window": "Purge window",
+    "windowOpen": "Open",
+    "windowClosed": "Closed",
+    "legalHoldBlocks": "A tenant-wide legal hold is active: the purge is blocked.",
+    "purgeHint": "Only a TERMINATED tenant past its retention date is purged, inside the purge window opened by database operations (two people), planned by one operator and approved by another.",
+    "plannedAt": "Planned",
+    "finishedAt": "Finished",
+    "deletedRows": "Rows deleted",
+    "approve": "Approve and run",
+    "awaitingSecond": "Awaiting a second operator",
+    "cancel": "Cancel",
+    "certificate": "Deletion certificate",
+    "purgeStatus": {
+      "PLANNED": "Planned",
+      "RUNNING": "Running",
+      "COMPLETED": "Completed",
+      "FAILED": "Failed",
+      "CANCELLED": "Cancelled"
+    },
+    "approveWarning": "Approve only inside the purge window granted by ops (GRANT yhrm_purger, two-person). The ticket is recorded with the run and in the platform audit at start and end.",
+    "windowTicket": "Change ticket of the purge window",
+    "planWarning": "The purge deletes every row of the tenant in every module schema, its files and identities; it cannot be undone.",
+    "reasonTitle": {
+      "approve": "Approve and run the purge",
+      "request": "Request a full export",
+      "link": "Issue a download link for the owner",
+      "passphrase": "Reveal the passphrase for the owner",
+      "plan": "Plan the tenant purge",
+      "cancel": "Cancel the purge",
+      "release": "Release the legal hold"
+    },
+    "retention": "Retention after termination",
+    "terminatedAt": "Terminated",
+    "purgeDueAt": "Purge due",
+    "purgedAt": "Purged",
+    "retentionDays": "Retention (days)",
+    "defaultDays": "Default (90)",
+    "retentionSaved": "Retention saved",
+    "opsTitle": "Tenant data lifecycle",
+    "opsSubTitle": "Full exports (due within 72 hours) and purge runs of every tenant",
+    "runJobs": "Run lifecycle jobs now",
+    "jobsDone": "Lifecycle jobs run: {summary}",
+    "purgeRuns": "Purge runs",
+    "tenant": "Tenant",
+    "sandboxes": "Tenant sandboxes",
+    "sandboxSlug": "Sandbox",
+    "masked": "Masked",
+    "copiedRows": "Rows copied",
+    "endSandbox": "End",
+    "sandboxEnded": "Sandbox ended",
+    "endSandboxTitle": "End the sandbox {slug}",
+    "endSandboxHint": "The sandbox tenant moves to Terminated – retention with no retention period; the lifecycle jobs then terminate it and it can be purged.",
+    "yes": "Yes",
+    "no": "No",
+    "sandboxStatus": {
+      "REQUESTED": "Requested",
+      "PROVISIONING": "Preparing",
+      "READY": "Ready",
+      "FAILED": "Failed",
+      "EXPIRED": "Ended"
+    }
   }
 }

@@ -57,4 +57,13 @@ public interface ObjectStorage {
     default void delete(UUID tenantId, String objectKey) {
         throw new UnsupportedOperationException("This object storage cannot delete objects");
     }
+
+    /**
+     * Deletes the objects whose key starts with {@code prefix} (itself under {@code <tenantId>/}); returns how many were
+     * deleted, or -1 when the store cannot delete (the tenant purge then reports the prefix as not purged). Used by the
+     * tenant purge (BR-SAAS-019) and the expiry of export files (BR-SAAS-018 / 053).
+     */
+    default int deletePrefix(UUID tenantId, String prefix) {
+        return -1;
+    }
 }

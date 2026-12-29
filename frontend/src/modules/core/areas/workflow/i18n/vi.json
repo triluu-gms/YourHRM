@@ -394,7 +394,9 @@
     "basis": "Căn cứ",
     "channel": "Kênh gửi",
     "legalGroundCode": "Căn cứ chấm dứt",
-    "correctionType": "Loại điều chỉnh"
+    "correctionType": "Loại điều chỉnh",
+    "impersonation": "Mạo danh người dùng",
+    "allowsImpersonation": "Cho phép xem dưới vai trò người dùng"
   },
   "summaryValue": {
     "runType": {
@@ -511,6 +513,9 @@
     "loanType": {
       "SALARY_ADVANCE": "Tạm ứng lương",
       "LOAN": "Khoản vay"
+    },
+    "impersonation": {
+      "INCLUDED": "BAO GỒM: operator có thể xem dưới danh nghĩa bất kỳ người dùng nào của tenant, kể cả Owner và Admin (vẫn chặn xuất dữ liệu, thông tin xác thực và thao tác chỉ Owner)"
     }
   },
   "channel": {

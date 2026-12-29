@@ -10,7 +10,8 @@
       "maintenance": "Maintenance",
       "tenantOps": "Rings, toggles & quotas",
       "notices": "Release & maintenance notices",
-      "translations": "Translation bundles"
+      "translations": "Translation bundles",
+      "lifecycle": "Data lifecycle"
     },
     "content": {
       "legal": "Legal content",
@@ -21,10 +22,20 @@
       "supportGrants": "My support grants",
       "supportDesk": "Support desk",
       "breakGlass": "Break-glass access",
+      "breakGlassRequests": "Break-glass requests",
       "security": "Security & privacy",
       "audit": "Platform audit",
       "incidents": "Security incidents",
       "retention": "Retention policies"
+    },
+    "billing": {
+      "group": "Commercial & billing",
+      "invoices": "Invoices",
+      "payments": "Payments & receivables",
+      "catalogue": "Plans & prices",
+      "trials": "Trials & sign-ups",
+      "ownership": "Ownership transfers",
+      "series": "E-invoice series"
     }
   },
   "shell": {

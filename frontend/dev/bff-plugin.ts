@@ -250,6 +250,8 @@ export function devBff(options: DevBffOptions): Plugin {
     { realm: SessionRealm; client: KeycloakClient; verifier: string; redirect: string; at: number }
   >();
   const PASS_THROUGH = ['acr_values', 'kc_action', 'login_hint', 'ui_locales'] as const;
+  /** `organization=<alias>`: the Keycloak Organization to sign in to (linked accounts, BR-SAAS-044). */
+  const ORGANIZATION = /^[a-z0-9-]{1,63}$/;
 
   function safeRedirect(value: string | null, fallback: string): string {
     return value && value.startsWith('/') && !value.startsWith('//') ? value : fallback;
@@ -258,7 +260,10 @@ export function devBff(options: DevBffOptions): Plugin {
   function startAuthorization(realm: SessionRealm, req: IncomingMessage, res: ServerResponse, loginPage: string) {
     const url = new URL(req.url ?? '/', 'http://bff');
     const redirect = safeRedirect(url.searchParams.get('redirect'), '/');
-    const asked = PASS_THROUGH.filter((p) => url.searchParams.get(p));
+    const asked: string[] = PASS_THROUGH.filter((p) => url.searchParams.get(p));
+    const organization = url.searchParams.get('organization');
+    const orgScope = organization && ORGANIZATION.test(organization) ? ` organization:${organization}` : '';
+    if (orgScope) asked.push('organization');
     // `realm` (tenant session only) or the current session's realm: a step-up goes back to where the user signed in
     const askedRealm = realm === tenant ? url.searchParams.get('realm') : null;
     const client = askedRealm ? realm.clientFor(askedRealm) : (realm.find(req)?.session.client ?? realm.client);
@@ -280,11 +285,11 @@ export function devBff(options: DevBffOptions): Plugin {
     auth.searchParams.set('response_type', 'code');
     auth.searchParams.set('client_id', client.clientId);
     auth.searchParams.set('redirect_uri', callbackUri(req));
-    auth.searchParams.set('scope', 'openid');
+    auth.searchParams.set('scope', `openid${orgScope}`);
     auth.searchParams.set('state', state);
     auth.searchParams.set('code_challenge', createHash('sha256').update(verifier).digest('base64url'));
     auth.searchParams.set('code_challenge_method', 'S256');
-    for (const p of asked) auth.searchParams.set(p, url.searchParams.get(p) as string);
+    for (const p of asked) if (p !== 'organization') auth.searchParams.set(p, url.searchParams.get(p) as string);
     // A step-up must authenticate again even inside a live Keycloak session (fresh auth_time).
     if (url.searchParams.get('acr_values')) auth.searchParams.set('max_age', '0');
     res.statusCode = 302;

@@ -59,13 +59,18 @@ public class SaasTenantStates implements TenantStates, TenantRealms {
         try {
             return TenantContext.callWith(new TenantContext(tenantId, null, "tenant-state", null, null),
                     () -> readTx.execute(st -> db.jdbc().sql("""
-                                    select state, suspension_mode, owner_identity_id, identity_realm from saas.tenant
-                                     where id = :id""")
+                                    select state, suspension_mode, owner_identity_id, identity_realm, maintenance_mode
+                                      from saas.tenant where id = :id""")
                             .param("id", tenantId)
                             .query((rs, n) -> {
                                 Status s = new Status(rs.getString(1), rs.getString(2));
-                                return new Loaded(new TenantAccess(tenantId, s.state(), s.mode(),
-                                        TenantLifecycle.access(s), rs.getObject(3, UUID.class)), rs.getString(4));
+                                Access access = TenantLifecycle.access(s);
+                                if (access == Access.FULL && rs.getString(5) != null) {
+                                    // a tier move is frozen (BR-SAAS-022): reads only, jobs paused
+                                    access = Access.READ_ONLY;
+                                }
+                                return new Loaded(new TenantAccess(tenantId, s.state(), s.mode(), access,
+                                        rs.getObject(3, UUID.class)), rs.getString(4));
                             })
                             .optional().orElseGet(() -> new Loaded(TenantAccess.unrestricted(tenantId), null))));
         } catch (RuntimeException e) {
