@@ -62,7 +62,7 @@ public class OpeningService {
 
     public record PostingView(UUID id, UUID openingId, String channel, String channelDetail, String externalId,
             String url, String status, Instant publishAt, Instant expireAt, BigDecimal costAmount,
-            String currencyCode, int attempts, String lastError, Instant updatedAt) {
+            String currencyCode, int attempts, String lastError, Instant updatedAt, Instant nextRetryAt) {
     }
 
     public record OpeningView(UUID id, UUID requisitionId, String requisitionCode, String requisitionStatus,
@@ -294,7 +294,7 @@ public class OpeningService {
     static PostingView posting(PostingRow p) {
         return new PostingView(p.id(), p.openingId(), p.channel(), p.channelDetail(), p.externalId(), p.url(),
                 p.status(), p.publishAt(), p.expireAt(), p.costAmount(), p.currencyCode(), p.attempts(),
-                p.lastError(), p.updatedAt());
+                p.lastError(), p.updatedAt(), p.nextRetryAt());
     }
 
     private static <T> T pick(T v, T fallback) {

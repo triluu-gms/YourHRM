@@ -55,6 +55,8 @@ public class PlanningCatalogues implements ProcessTypeCatalogue, SettingCatalogu
     public static final boolean NOTIFY_INTERNAL_MANAGER_DEFAULT = true;
     /** BR-REC-015: an employee applied on the internal job board (to their current line manager). */
     public static final String INTERNAL_APPLICATION_SUBMITTED = "rec.InternalApplicationSubmitted";
+    /** A board posting still refused after the automatic retries (NFR-REC-007), to the recruiter who created it. */
+    public static final String POSTING_FAILED = "rec.PostingFailed";
 
     /**
      * Default keyword list (Labour Code 2019 Art. 8, Employment Law 2025 [verify-legal]): a warning only, never a
@@ -140,6 +142,21 @@ public class PlanningCatalogues implements ProcessTypeCatalogue, SettingCatalogu
                     "vi-VN", subjectVi, bodyVi, "TEXT", ph, false));
             out.add(new NotificationTemplateDefinition(INTERNAL_APPLICATION_SUBMITTED, "ANNOUNCEMENT", false, channel,
                     "en-US", subjectEn, bodyEn, "TEXT", ph, false));
+        }
+        List<Placeholder> failed = List.of(new Placeholder("opening", Kind.TEXT), new Placeholder("channel", Kind.TEXT),
+                new Placeholder("error", Kind.TEXT));
+        for (String channel : List.of("IN_APP", "EMAIL")) {
+            String link = "EMAIL".equals(channel) ? " {{deepLink}}" : "";
+            out.add(new NotificationTemplateDefinition(POSTING_FAILED, "WORKFLOW", false, channel, "vi-VN",
+                    "Đăng tin lên {{channel}} không thành công: {{opening}}",
+                    "Tin tuyển dụng \"{{opening}}\" vẫn chưa đăng được lên {{channel}} sau các lần thử lại tự động "
+                            + "({{error}}). Vui lòng kiểm tra và đăng lại." + link,
+                    "TEXT", failed, false));
+            out.add(new NotificationTemplateDefinition(POSTING_FAILED, "WORKFLOW", false, channel, "en-US",
+                    "Posting to {{channel}} failed: {{opening}}",
+                    "The posting \"{{opening}}\" could still not be published to {{channel}} after the automatic "
+                            + "retries ({{error}}). Please check it and publish again." + link,
+                    "TEXT", failed, false));
         }
         return out;
     }

@@ -2,6 +2,7 @@ package vn.yourhrm.recruitment.internal.opening;
 
 import java.math.BigDecimal;
 import java.text.NumberFormat;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,6 +17,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.AuditLog.BusinessAction;
+import vn.yourhrm.core.api.Notifications;
+import vn.yourhrm.core.api.Notifications.Recipients;
+import vn.yourhrm.core.api.Notifications.SendRequest;
 import vn.yourhrm.recruitment.api.RecruitmentPermissions;
 import vn.yourhrm.recruitment.internal.infra.RecTransactional;
 import vn.yourhrm.recruitment.internal.opening.ContentChecker.Finding;
@@ -24,6 +28,7 @@ import vn.yourhrm.recruitment.internal.opening.JobBoardConnector.Result;
 import vn.yourhrm.recruitment.internal.opening.OpeningService.PostingView;
 import vn.yourhrm.recruitment.internal.opening.OpeningStore.OpeningRow;
 import vn.yourhrm.recruitment.internal.opening.OpeningStore.PostingRow;
+import vn.yourhrm.recruitment.internal.plan.PlanningCatalogues;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
@@ -31,8 +36,12 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
 /**
  * Job postings (BR-REC-016, 018, 019). One live posting per opening and channel. Internal channels (career site,
  * internal board) publish at once; manual channels (Facebook, agency, e-mail inbox, other) are recorded with the URL
- * the recruiter posted to; job boards go through the {@link JobBoardConnector} port, and a failure leaves the posting
- * FAILED with the error and attempt count until the recruiter publishes it again. Publishing runs the
+ * the recruiter posted to; job boards go through the {@link JobBoardConnector} port. A board failure leaves the posting
+ * FAILED with the error and attempt count, and the scheduler retries it with backoff ({@link #RETRY_BACKOFF}: 5 min,
+ * 15 min, 45 min, 2 h 15 min); after the last retry the posting stays FAILED and the recruiter who created it is
+ * notified ({@code rec.PostingFailed}, NFR-REC-007). The recruiter may publish again by hand at any time, which starts
+ * a fresh series of retries. Applications are never lost: they come from the career site or the board import, not
+ * from the posting call. Publishing runs the
  * discriminatory-content check (BR-REC-018): findings block until the recruiter acknowledges them.
  */
 @Service
@@ -44,6 +53,10 @@ public class PostingService {
     static final Set<String> MANUAL = Set.of("FACEBOOK", "AGENCY", "OTHER", "EMAIL_INBOX");
     static final Set<String> BOARDS = Set.of("TOPCV", "VIETNAMWORKS", "ITVIEC", "LINKEDIN");
 
+    /** Delay before automatic retry n+1 of a refused board posting (NFR-REC-007); its length is the retry budget. */
+    static final List<Duration> RETRY_BACKOFF = List.of(Duration.ofMinutes(5), Duration.ofMinutes(15),
+            Duration.ofMinutes(45), Duration.ofMinutes(135));
+
     public record PostingInput(String channel, String channelDetail, String url, Instant publishAt, Instant expireAt,
             BigDecimal costAmount, String currencyCode) {
     }
@@ -53,14 +66,16 @@ public class PostingService {
     private final List<JobBoardConnector> connectors;
     private final AuthorizationService authz;
     private final AuditLog audit;
+    private final Notifications notifications;
 
     public PostingService(OpeningStore store, ContentChecker checker, List<JobBoardConnector> connectors,
-            AuthorizationService authz, AuditLog audit) {
+            AuthorizationService authz, AuditLog audit, Notifications notifications) {
         this.store = store;
         this.checker = checker;
         this.connectors = connectors;
         this.authz = authz;
         this.audit = audit;
+        this.notifications = notifications;
     }
 
     @RecTransactional
@@ -134,7 +149,7 @@ public class PostingService {
             if (r.success()) {
                 store.published(p.id(), r.externalId(), r.url(), now);
             } else {
-                store.failed(p.id(), r.error());
+                boardRefused(p, o, r.error(), 0, now);
             }
         }
         if (!findings.isEmpty()) {
@@ -143,6 +158,56 @@ public class PostingService {
                             String.join(",", findings.stream().map(Finding::keyword).distinct().toList()))));
         }
         return OpeningService.posting(store.posting(p.id()).orElseThrow());
+    }
+
+    /**
+     * Automatic retries that are due (NFR-REC-007), run by the scheduler in the tenant's context. A posting whose
+     * opening is no longer OPEN, or whose visibility no longer allows the board, stops retrying. The content check is
+     * not repeated: it was passed (or acknowledged) when the recruiter published. Returns the postings tried.
+     */
+    @RecTransactional
+    public int retryDue(Instant now) {
+        List<PostingRow> due = store.dueForRetry(now);
+        for (PostingRow p : due) {
+            OpeningRow o = store.opening(p.openingId()).orElse(null);
+            // boards are public channels: only a PUBLIC opening goes there (checkVisibility)
+            boolean allowed = o != null && "OPEN".equals(o.status()) && "PUBLIC".equals(o.visibility());
+            if (!allowed) {
+                store.stopRetry(p.id());
+                continue;
+            }
+            Result r = connector(p.channel()).map(c -> call(c, request(o, p))).orElseGet(() -> Result.failed(
+                    "No adapter for " + p.channel()));
+            if (r.success()) {
+                store.published(p.id(), r.externalId(), r.url(), now);
+            } else {
+                boardRefused(p, o, r.error(), p.autoRetries() + 1, now);
+            }
+        }
+        return due.size();
+    }
+
+    /**
+     * The board refused: FAILED with the next retry, or, with the retries used up, no retry and the recruiter told.
+     * {@code autoRetries} counts this call when it was an automatic retry (0 for a manual publish).
+     */
+    private void boardRefused(PostingRow p, OpeningRow o, String error, int autoRetries, Instant now) {
+        if (autoRetries < RETRY_BACKOFF.size()) {
+            store.failed(p.id(), error, now.plus(RETRY_BACKOFF.get(autoRetries)), autoRetries);
+            return;
+        }
+        store.failed(p.id(), error, null, autoRetries);
+        if (p.createdBy() == null) {
+            log.warn("Posting {} ({}) failed after {} retries and has no creator to notify: {}", p.id(), p.channel(),
+                    autoRetries, error);
+            return;
+        }
+        notifications.send(new SendRequest(PlanningCatalogues.POSTING_FAILED, "rec",
+                new Recipients(Set.of(p.createdBy()), List.of()),
+                Map.of("opening", o.titleVi() == null ? o.code() : o.titleVi(), "channel", p.channel(),
+                        "error", error == null ? "" : error),
+                "rec.job_posting", p.id(), "/recruitment/openings/" + o.id(),
+                PlanningCatalogues.POSTING_FAILED + ":" + p.id() + ":" + p.attempts(), null));
     }
 
     @RecTransactional

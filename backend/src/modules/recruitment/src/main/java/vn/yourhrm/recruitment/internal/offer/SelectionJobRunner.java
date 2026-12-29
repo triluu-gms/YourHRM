@@ -11,13 +11,15 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import vn.yourhrm.recruitment.internal.interview.AssessmentService;
 import vn.yourhrm.recruitment.internal.interview.InterviewJobs;
+import vn.yourhrm.recruitment.internal.opening.PostingService;
 import vn.yourhrm.shared.auth.api.EntitlementCheck;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 import vn.yourhrm.shared.common.tenancy.TenantStates;
 
 /**
  * The selection slice's scheduled work for every tenant (stand-in for the SaaS job scheduler, as in T&amp;A): the
- * frequent run (interview reminders, overdue scorecard chasing, assessment deadline reminders, BR-REC-035/037/038)
+ * frequent run (interview reminders, overdue scorecard chasing, assessment deadline reminders, BR-REC-035/037/038;
+ * automatic retries of refused job-board postings, NFR-REC-007)
  * and the daily run (offer expiry,
  * BR-REC-046; assessment expiry, BR-REC-038). Each tenant runs in its own {@code TenantContext} so RLS confines it;
  * suspended tenants wait (ADR-0011 §6), tenants without the recruitment module are skipped (BR-SAAS-008), and a
@@ -35,9 +37,11 @@ public class SelectionJobRunner {
     private final AssessmentService assessments;
     private final EntitlementCheck entitlement;
     private final ObjectProvider<TenantStates> tenantStates;
+    private final PostingService postings;
 
     SelectionJobRunner(InterviewJobs interviews, OfferService offers, AssessmentService assessments,
-            EntitlementCheck entitlement, ObjectProvider<TenantStates> tenantStates) {
+            EntitlementCheck entitlement, ObjectProvider<TenantStates> tenantStates, PostingService postings) {
+        this.postings = postings;
         this.interviews = interviews;
         this.offers = offers;
         this.assessments = assessments;
@@ -53,9 +57,10 @@ public class SelectionJobRunner {
         return eachTenant(tenant -> {
             var s = interviews.run(now);
             int assessmentReminders = assessments.remind(now);
-            if (s.reminders() + s.chases() + assessmentReminders > 0) {
-                log.info("Recruitment selection jobs of tenant {}: {}, {} assessment reminder(s)", tenant, s,
-                        assessmentReminders);
+            int postingRetries = postings.retryDue(now);
+            if (s.reminders() + s.chases() + assessmentReminders + postingRetries > 0) {
+                log.info("Recruitment selection jobs of tenant {}: {}, {} assessment reminder(s), {} posting retry(ies)",
+                        tenant, s, assessmentReminders, postingRetries);
             }
         });
     }

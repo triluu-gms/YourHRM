@@ -157,6 +157,7 @@
     "cost": "Cost",
     "attempts": "Attempts",
     "lastError": "Last error",
+    "nextRetryAt": "Automatic retry at {at}",
     "publish": "Publish",
     "republish": "Publish again",
     "unpublish": "Unpublish",
