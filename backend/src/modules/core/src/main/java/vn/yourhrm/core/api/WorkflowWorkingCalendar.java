@@ -13,7 +13,7 @@ import java.util.UUID;
  * [verify with BA: some employers also work Saturday mornings]. The working hours of a working day are fixed by Core
  * (08:00-12:00 and 13:00-17:00 Asia/Ho_Chi_Minh, {@code SlaCalendar}).
  */
-// CORE-INTEGRATE: T&A C-14 - att implements this from its holiday calendars / schedules
+// P2C Dev1: implemented by T&A (attendance.internal.application.holiday.WorkflowCalendarAdapter, holiday calendars)
 public interface WorkflowWorkingCalendar {
 
     /** Is {@code date} a working day for a request of {@code legalEntityId} at {@code locationId} (both nullable)? */

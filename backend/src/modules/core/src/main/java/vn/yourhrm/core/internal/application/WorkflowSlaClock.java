@@ -1,7 +1,10 @@
 package vn.yourhrm.core.internal.application;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
@@ -24,7 +27,9 @@ public class WorkflowSlaClock {
 
     SlaCalendar calendar(UUID legalEntityId, UUID locationId) {
         WorkflowWorkingCalendar c = calendars.getIfAvailable(() -> WorkflowWorkingCalendar.MONDAY_TO_FRIDAY);
-        return new SlaCalendar(d -> c.isWorkingDay(legalEntityId, locationId, d));
+        // P2C Dev1: T&A answers per day from its holiday calendars (one query each); remember the days of this calculation
+        Map<LocalDate, Boolean> seen = new HashMap<>();
+        return new SlaCalendar(d -> seen.computeIfAbsent(d, x -> c.isWorkingDay(legalEntityId, locationId, x)));
     }
 
     /** The due time of a task assigned at {@code assignedAt}, or null without an SLA. */
