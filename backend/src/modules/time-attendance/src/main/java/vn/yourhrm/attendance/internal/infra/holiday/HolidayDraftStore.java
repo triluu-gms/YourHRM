@@ -62,14 +62,23 @@ public class HolidayDraftStore {
 
     /** Inserts a DRAFT; 409 {@code holiday-draft-exists} when the calendar already has an open draft of the year. */
     public UUID insert(UUID calendarId, int year, int tzOffsetHours, int tetDaysBefore, List<Line> lines) {
+        return insert(calendarId, year, GENERATOR_LUNAR, tzOffsetHours, tetDaysBefore, lines);
+    }
+
+    public static final String GENERATOR_LUNAR = "LUNAR_VN";
+    /** P2C Dev3: the full VN pack of the year (11 days, solar and lunar), V202702011230. */
+    public static final String GENERATOR_PACK = "VN_PACK";
+
+    public UUID insert(UUID calendarId, int year, String generator, int tzOffsetHours, int tetDaysBefore,
+            List<Line> lines) {
         UUID id = Ids.newId();
         try {
             db.jdbc().sql("""
                             insert into att.holiday_draft (tenant_id, id, calendar_id, year, generator, tz_offset_hours,
                                    tet_days_before, lines, created_by, updated_by)
-                            values (:t, :id, :c, :y, 'LUNAR_VN', :tz, :before, cast(:lines as jsonb), :by, :by)""")
+                            values (:t, :id, :c, :y, :g, :tz, :before, cast(:lines as jsonb), :by, :by)""")
                     .param("t", tenant()).param("id", id).param("c", calendarId).param("y", year)
-                    .param("tz", tzOffsetHours).param("before", tetDaysBefore)
+                    .param("tz", tzOffsetHours).param("before", tetDaysBefore).param("g", generator)
                     .param("lines", json.writeValueAsString(lines)).param("by", actor()).update();
         } catch (DuplicateKeyException e) {
             throw ApiException.conflict("holiday-draft-exists", "The calendar already has an open draft for " + year

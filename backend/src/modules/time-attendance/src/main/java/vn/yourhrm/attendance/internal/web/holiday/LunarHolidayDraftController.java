@@ -34,7 +34,11 @@ class LunarHolidayDraftController {
         this.drafts = drafts;
     }
 
-    record GenerateRequest(@NotNull Integer year, Integer tetDaysBefore) {
+    /** {@code fullPack} (P2C Dev3, BR-ATT-002): the 11 days of the VN pack, not only the lunar ones. */
+    record GenerateRequest(@NotNull Integer year, Integer tetDaysBefore, Boolean fullPack) {
+    }
+
+    record RangeRequest(@NotNull Integer fromYear, @NotNull Integer toYear, Integer tetDaysBefore, Boolean fullPack) {
     }
 
     record DecisionRequest(@NotNull Integer version, String note) {
@@ -44,7 +48,17 @@ class LunarHolidayDraftController {
     @ResponseStatus(HttpStatus.CREATED)
     @RequiresPermission(AttendancePermissions.HOLIDAY_CALENDAR_UPDATE)
     public DraftView generate(@PathVariable UUID calendarId, @Valid @RequestBody GenerateRequest req) {
-        return drafts.generate(calendarId, req.year(), req.tetDaysBefore());
+        return drafts.generate(calendarId, req.year(), req.tetDaysBefore(), Boolean.TRUE.equals(req.fullPack()));
+    }
+
+    /** P2C Dev3: one draft per year of the range (e.g. 2026-2030); years with an open draft are skipped. */
+    @PostMapping("/range")
+    @ResponseStatus(HttpStatus.CREATED)
+    @RequiresPermission(AttendancePermissions.HOLIDAY_CALENDAR_UPDATE)
+    public LunarHolidayDraftService.RangeResult generateRange(@PathVariable UUID calendarId,
+            @Valid @RequestBody RangeRequest req) {
+        return drafts.generateRange(calendarId, req.fromYear(), req.toYear(), req.tetDaysBefore(),
+                Boolean.TRUE.equals(req.fullPack()));
     }
 
     @GetMapping
