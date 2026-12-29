@@ -30,11 +30,27 @@ public class ShiftPatternStore {
     public record ShiftData(String code, String nameVi, String nameEn, LocalTime startTime, LocalTime endTime,
             int graceInMin, int graceOutMin, String roundingRuleCode, int punchWindowBeforeMin,
             int punchWindowAfterMin, Integer minMinutesHalfDay, Integer minMinutesFullDay, BigDecimal stdHours,
-            BigDecimal dayValue, LocalTime nightWindowStart, LocalTime nightWindowEnd, String shiftGroupCode) {
+            BigDecimal dayValue, LocalTime nightWindowStart, LocalTime nightWindowEnd, String shiftGroupCode,
+            String shiftKind, LocalTime coreStartTime, LocalTime coreEndTime) {
+
+        /** A FIXED shift (Phase-1 shape). */
+        public ShiftData(String code, String nameVi, String nameEn, LocalTime startTime, LocalTime endTime,
+                int graceInMin, int graceOutMin, String roundingRuleCode, int punchWindowBeforeMin,
+                int punchWindowAfterMin, Integer minMinutesHalfDay, Integer minMinutesFullDay, BigDecimal stdHours,
+                BigDecimal dayValue, LocalTime nightWindowStart, LocalTime nightWindowEnd, String shiftGroupCode) {
+            this(code, nameVi, nameEn, startTime, endTime, graceInMin, graceOutMin, roundingRuleCode,
+                    punchWindowBeforeMin, punchWindowAfterMin, minMinutesHalfDay, minMinutesFullDay, stdHours, dayValue,
+                    nightWindowStart, nightWindowEnd, shiftGroupCode, "FIXED", null, null);
+        }
     }
 
+    /** {@code splitGap}: the unpaid gap between two blocks of a SPLIT shift (BR-ATT-013). */
     public record BreakData(int seq, LocalTime start, LocalTime end, int durationMin, boolean paid,
-            boolean flexible) {
+            boolean flexible, boolean splitGap) {
+
+        public BreakData(int seq, LocalTime start, LocalTime end, int durationMin, boolean paid, boolean flexible) {
+            this(seq, start, end, durationMin, paid, flexible, false);
+        }
     }
 
     public record ShiftRow(UUID id, ShiftData data, boolean crossesMidnight, String status, int version,
@@ -73,7 +89,7 @@ public class ShiftPatternStore {
             select id, code, name_vi, name_en, start_time, end_time, grace_in_min, grace_out_min, rounding_rule_code,
                    punch_window_before_min, punch_window_after_min, min_minutes_half_day, min_minutes_full_day,
                    std_hours, day_value, night_window_start, night_window_end, shift_group_code, crosses_midnight,
-                   status, version
+                   status, version, shift_kind, core_start_time, core_end_time
               from att.shift_definition""";
 
     public List<ShiftRow> shifts() {
@@ -110,9 +126,10 @@ public class ShiftPatternStore {
                                    end_time, crosses_midnight, grace_in_min, grace_out_min, rounding_rule_code,
                                    punch_window_before_min, punch_window_after_min, min_minutes_half_day,
                                    min_minutes_full_day, std_hours, day_value, night_window_start, night_window_end,
-                                   shift_group_code, created_by, updated_by)
+                                   shift_group_code, shift_kind, core_start_time, core_end_time, created_by,
+                                   updated_by)
                             values (:t, :id, :code, :vi, :en, :st, :et, :cm, :gi, :go, :rr, :pb, :pa, :mh, :mf, :sh,
-                                    :dv, :ns, :ne, :grp, :by, :by)""")
+                                    :dv, :ns, :ne, :grp, :kind, :cs, :ce, :by, :by)""")
                     .param("t", tenant()).param("id", id).params(shiftParams(d)).param("cm", crossesMidnight)
                     .param("by", actor()).update();
         } catch (DataIntegrityViolationException e) {
@@ -130,7 +147,8 @@ public class ShiftPatternStore {
                                grace_in_min = :gi, grace_out_min = :go, rounding_rule_code = :rr,
                                punch_window_before_min = :pb, punch_window_after_min = :pa, min_minutes_half_day = :mh,
                                min_minutes_full_day = :mf, std_hours = :sh, day_value = :dv, night_window_start = :ns,
-                               night_window_end = :ne, shift_group_code = :grp, status = :status, updated_by = :by,
+                               night_window_end = :ne, shift_group_code = :grp, shift_kind = :kind,
+                               core_start_time = :cs, core_end_time = :ce, status = :status, updated_by = :by,
                                version = version + 1
                          where tenant_id = :t and id = :id and version = :v""")
                 .params(shiftParams(d)).param("cm", crossesMidnight).param("status", status).param("by", actor())
@@ -143,11 +161,11 @@ public class ShiftPatternStore {
         for (BreakData b : breaks) {
             db.jdbc().sql("""
                             insert into att.shift_break (tenant_id, shift_id, seq, break_start, break_end, duration_min,
-                                   is_paid, is_flexible)
-                            values (:t, :s, :seq, :bs, :be, :d, :paid, :flex)""")
+                                   is_paid, is_flexible, is_split_gap)
+                            values (:t, :s, :seq, :bs, :be, :d, :paid, :flex, :gap)""")
                     .param("t", tenant()).param("s", shiftId).param("seq", b.seq()).param("bs", b.start())
                     .param("be", b.end()).param("d", b.durationMin()).param("paid", b.paid())
-                    .param("flex", b.flexible()).update();
+                    .param("flex", b.flexible()).param("gap", b.splitGap()).update();
         }
     }
 
@@ -179,14 +197,15 @@ public class ShiftPatternStore {
         }
         Map<UUID, List<BreakData>> out = new LinkedHashMap<>();
         db.jdbc().sql("""
-                        select shift_id, seq, break_start, break_end, duration_min, is_paid, is_flexible
+                        select shift_id, seq, break_start, break_end, duration_min, is_paid, is_flexible,
+                               is_split_gap
                           from att.shift_break where tenant_id = :t and shift_id in (:ids) order by shift_id, seq""")
                 .param("t", tenant()).param("ids", shiftIds)
                 .query((rs, n) -> {
                     out.computeIfAbsent(rs.getObject(1, UUID.class), k -> new java.util.ArrayList<>())
                             .add(new BreakData(rs.getInt(2), rs.getObject(3, LocalTime.class),
                                     rs.getObject(4, LocalTime.class), rs.getInt(5), rs.getBoolean(6),
-                                    rs.getBoolean(7)));
+                                    rs.getBoolean(7), rs.getBoolean(8)));
                     return 1;
                 }).list();
         return out;
@@ -215,6 +234,9 @@ public class ShiftPatternStore {
         p.put("ns", d.nightWindowStart());
         p.put("ne", d.nightWindowEnd());
         p.put("grp", d.shiftGroupCode());
+        p.put("kind", d.shiftKind() == null ? "FIXED" : d.shiftKind());
+        p.put("cs", d.coreStartTime());
+        p.put("ce", d.coreEndTime());
         return p;
     }
 
@@ -223,7 +245,8 @@ public class ShiftPatternStore {
                 rs.getObject(5, LocalTime.class), rs.getObject(6, LocalTime.class), rs.getInt(7), rs.getInt(8),
                 rs.getString(9), rs.getInt(10), rs.getInt(11), intOrNull(rs, 12), intOrNull(rs, 13),
                 rs.getBigDecimal(14), rs.getBigDecimal(15), rs.getObject(16, LocalTime.class),
-                rs.getObject(17, LocalTime.class), rs.getString(18));
+                rs.getObject(17, LocalTime.class), rs.getString(18), rs.getString(22),
+                rs.getObject(23, LocalTime.class), rs.getObject(24, LocalTime.class));
         return new ShiftRow(rs.getObject(1, UUID.class), d, rs.getBoolean(19), rs.getString(20), rs.getInt(21),
                 List.of());
     }
@@ -264,14 +287,20 @@ public class ShiftPatternStore {
     }
 
     public UUID insertPattern(PatternData d) {
+        return insertPattern(d, "WEEKLY");
+    }
+
+    /** @param patternType WEEKLY, ROTATING or FLEX */
+    public UUID insertPattern(PatternData d, String patternType) {
         UUID id = Ids.newId();
         try {
             db.jdbc().sql("""
                             insert into att.schedule_pattern (tenant_id, id, code, name_vi, name_en, pattern_type,
                                    cycle_length_days, anchor_date, weekly_rest_days, std_hours_week, created_by,
                                    updated_by)
-                            values (:t, :id, :code, :vi, :en, 'WEEKLY', :len, :anchor, cast(:rest as smallint[]),
+                            values (:t, :id, :code, :vi, :en, :type, :len, :anchor, cast(:rest as smallint[]),
                                     :shw, :by, :by)""")
+                    .param("type", patternType)
                     .param("t", tenant()).param("id", id).param("code", d.code()).param("vi", d.nameVi())
                     .param("en", d.nameEn()).param("len", d.cycleLengthDays()).param("anchor", d.anchorDate())
                     .param("rest", pgArray(d.weeklyRestDays())).param("shw", d.stdHoursWeek())

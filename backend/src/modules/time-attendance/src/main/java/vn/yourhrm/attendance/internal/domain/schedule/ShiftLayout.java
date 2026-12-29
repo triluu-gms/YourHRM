@@ -8,13 +8,28 @@ import java.util.List;
 /**
  * The time layout of one shift (BR-ATT-010): local start / end times on the work date (the date the shift starts,
  * BRD §7.3), {@code end <= start} meaning the shift ends the next day (equal = a 24h shift), and its breaks. Minutes are
- * counted from the shift start, so a break after midnight of an overnight shift is placed correctly. Single block only:
- * split shifts are Phase 2 (BR-ATT-013).
+ * counted from the shift start, so a break after midnight of an overnight shift is placed correctly. A split shift
+ * (BR-ATT-013) is one layout whose blocks are separated by unpaid fixed breaks flagged {@link Break#splitGap()}.
  */
 public record ShiftLayout(LocalTime start, LocalTime end, List<Break> breaks) {
 
-    /** A break; {@code start}/{@code end} null for a flexible break (duration only). */
-    public record Break(LocalTime start, LocalTime end, int durationMin, boolean paid, boolean flexible) {
+    /**
+     * A break; {@code start}/{@code end} null for a flexible break (duration only). {@code splitGap}: the unpaid gap
+     * between two blocks of a split shift (BR-ATT-013), not a rest break.
+     */
+    public record Break(LocalTime start, LocalTime end, int durationMin, boolean paid, boolean flexible,
+            boolean splitGap) {
+
+        public Break(LocalTime start, LocalTime end, int durationMin, boolean paid, boolean flexible) {
+            this(start, end, durationMin, paid, flexible, false);
+        }
+
+        /** An ordinary break keeps its former canonical form, so the inputs hash of existing days does not change. */
+        @Override
+        public String toString() {
+            return "Break[start=" + start + ", end=" + end + ", durationMin=" + durationMin + ", paid=" + paid
+                    + ", flexible=" + flexible + (splitGap ? ", splitGap=true]" : "]");
+        }
     }
 
     public ShiftLayout {
@@ -72,9 +87,69 @@ public record ShiftLayout(LocalTime start, LocalTime end, List<Break> breaks) {
         return Math.max(longest, spanMinutes() - cursor);
     }
 
-    /** Total break minutes, paid and unpaid, fixed and flexible. */
+    /** Total break minutes, paid and unpaid, fixed and flexible (split gaps excluded: they are not rest breaks). */
     public int breakMinutes() {
-        return breaks.stream().mapToInt(Break::durationMin).sum();
+        return breaks.stream().filter(b -> !b.splitGap()).mapToInt(Break::durationMin).sum();
+    }
+
+    /** True when the layout has split gaps (two or more blocks, BR-ATT-013). */
+    public boolean isSplit() {
+        return breaks.stream().anyMatch(Break::splitGap);
+    }
+
+    /**
+     * The blocks of work as {@code [start, end)} minute offsets from the shift start: one block for an ordinary shift,
+     * the stretches between the split gaps for a split shift.
+     */
+    public List<int[]> blocks() {
+        List<int[]> gaps = new ArrayList<>();
+        for (Break b : breaks) {
+            if (b.splitGap() && b.start() != null) {
+                int s = offset(b.start());
+                gaps.add(new int[] {s, s + b.durationMin()});
+            }
+        }
+        gaps.sort(Comparator.comparingInt(a -> a[0]));
+        List<int[]> out = new ArrayList<>();
+        int cursor = 0;
+        for (int[] g : gaps) {
+            if (g[0] > cursor) {
+                out.add(new int[] {cursor, g[0]});
+            }
+            cursor = Math.max(cursor, g[1]);
+        }
+        if (cursor < spanMinutes()) {
+            out.add(new int[] {cursor, spanMinutes()});
+        }
+        return out;
+    }
+
+    /** Length of the longest block (the whole span for an ordinary shift). */
+    public int longestBlockMinutes() {
+        return blocks().stream().mapToInt(b -> b[1] - b[0]).max().orElse(spanMinutes());
+    }
+
+    /** Rest-break minutes inside the longest block (split gaps excluded). */
+    public int breakMinutesInLongestBlock() {
+        if (!isSplit()) {
+            return breakMinutes();
+        }
+        int[] longest = blocks().stream().max(Comparator.comparingInt(b -> b[1] - b[0])).orElse(new int[] {0, 0});
+        int sum = 0;
+        for (Break b : breaks) {
+            if (b.splitGap()) {
+                continue;
+            }
+            if (b.flexible() || b.start() == null) {
+                sum += b.durationMin();
+                continue;
+            }
+            int s = offset(b.start());
+            if (s >= longest[0] && s < longest[1]) {
+                sum += b.durationMin();
+            }
+        }
+        return sum;
     }
 
     /** Problems with the breaks (empty when consistent), as stable codes. */
@@ -101,6 +176,9 @@ public record ShiftLayout(LocalTime start, LocalTime end, List<Break> breaks) {
             } else if (b.start() != null || b.end() != null) {
                 problems.add("flexible-break-has-times");
             }
+            if (b.splitGap() && (b.paid() || b.flexible())) {
+                problems.add("split-gap-unpaid-fixed");
+            }
         }
         List<int[]> placed = placedBreaks();
         for (int i = 1; i < placed.size(); i++) {
@@ -116,7 +194,7 @@ public record ShiftLayout(LocalTime start, LocalTime end, List<Break> breaks) {
     }
 
     /** Minutes from the shift start to {@code t} (0..1439), wrapping past midnight. */
-    int offset(LocalTime t) {
+    public int offset(LocalTime t) {
         int m = (t.toSecondOfDay() - start.toSecondOfDay()) / 60;
         return Math.floorMod(m, 1440);
     }

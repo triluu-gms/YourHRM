@@ -306,7 +306,7 @@ class LeaveIT extends IntegrationTest {
         postJson(w.ess(), "/leave-requests/" + second + "/withdraw", "{\"reason\":\"Đổi kế hoạch\"}")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("WITHDRAWN"));
         postJson(w.ess(), "/leave-requests/" + first + "/withdraw", "{}").andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("cancel-approved-not-supported"));
+                .andExpect(jsonPath("$.code").value("approved-use-cancel"));
         // an approved leave event went out
         assertThat(ADMIN.queryForObject("""
                 select count(*) from att.outbox_event where tenant_id = ? and event_type = 'att.AbsenceChanged'""",
@@ -395,7 +395,7 @@ class LeaveIT extends IntegrationTest {
         assertThat(ADMIN.queryForList("""
                 select r.code from core.role_permission rp join core.role r
                     on r.tenant_id = rp.tenant_id and r.id = rp.role_id
-                 where r.tenant_id = ? and r.is_system and r.template_version = 3 and rp.permission_code = ?""",
+                 where r.tenant_id = ? and r.is_system and r.template_version >= 3 and rp.permission_code = ?""",
                 String.class, w.tenant(), AttendancePermissions.LEAVE_REQUEST_VIEW_ATTACHMENT))
                 .contains("LINE_MANAGER", "HR_ADMIN");
         assertThat(ADMIN.queryForList("""

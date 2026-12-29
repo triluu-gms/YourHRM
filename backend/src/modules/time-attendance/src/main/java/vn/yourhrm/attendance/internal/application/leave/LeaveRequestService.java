@@ -43,6 +43,7 @@ import vn.yourhrm.attendance.internal.infra.leave.LeaveStore.StoredSiClaim;
 import vn.yourhrm.attendance.internal.infra.leave.LeaveStore.TypeRow;
 import vn.yourhrm.attendance.internal.infra.punch.PunchStore;
 import vn.yourhrm.attendance.internal.infra.schedule.ShiftPatternStore;
+import vn.yourhrm.attendance.internal.infra.trip.TripStore;
 import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.AuditLog.BusinessAction;
 import vn.yourhrm.people.api.EmployeeDirectory;
@@ -61,8 +62,8 @@ import vn.yourhrm.shared.workflow.api.WorkflowService.StartRequest;
  * last working day), frozen attendance periods, unit, maxima, eligibility, notice, attachments, SI claim data, overlap
  * and balance, where PENDING requests of the type reserve their days (BR-ATT-062). Approval goes through Core's
  * workflow ({@code att.LEAVE}); on approval the balance-tracked days become TAKE ledger rows per leave year and
- * {@code att.AbsenceChanged} makes daily processing recompute the days. A PENDING request can be withdrawn; cancelling
- * an APPROVED one (BR-ATT-066) is P2: HR uses a balance adjustment. A maternity leave can end early after the legal
+ * {@code att.AbsenceChanged} makes daily processing recompute the days. A PENDING request can be withdrawn; an
+ * APPROVED one is cancelled or shortened by {@link LeaveCancellationService} (BR-ATT-066). A maternity leave can end early after the legal
  * minimum (BR-ATT-065). SI claim data is P3: encrypted under the person's key, read only through an audited call.
  */
 @Service
@@ -110,12 +111,16 @@ public class LeaveRequestService {
     private final EmploymentLabels labels;
     private final ShiftPatternStore shifts;
     private final LeaveDocuments evidence;
+    private final SiSickLeaveTracker siSick;
+    private final TripStore trips;
 
     public LeaveRequestService(LeaveStore store, PunchStore punches, LeaveEntitlements entitlements,
             LeaveBalanceService balances, WorkflowService workflow, AttOutbox outbox, AttCipher cipher,
             AttendanceLegalParameters legal, ObjectProvider<EmployeeDirectory> directory, AuthorizationService authz,
             AuditLog audit, BusinessClock clock, EmploymentLabels labels, ShiftPatternStore shifts,
-            LeaveDocuments evidence) {
+            LeaveDocuments evidence, SiSickLeaveTracker siSick, TripStore trips) {
+        this.siSick = siSick;
+        this.trips = trips;
         this.labels = labels;
         this.shifts = shifts;
         this.evidence = evidence;
@@ -207,9 +212,23 @@ public class LeaveRequestService {
         }
         switch (outcome) {
             case "APPROVED" -> {
-                store.setStatus(r.id(), "PENDING", "APPROVED", decidedBy, null);
                 TypeRow type = store.type(r.leaveTypeId()).orElseThrow();
-                if (type.data().tracksBalance()) {
+                // Dev3 ta-p2-r3 (D-ta-r2-dev3-03): approval after the leaver's TOIL settlement → not applied
+                if (isToil(type) && leaverLeaves != null && leaverLeaves.approvalBlocked(r)) {
+                    store.setStatus(r.id(), "PENDING", "REJECTED", decidedBy, "toil-settled: the TOIL balance was "
+                            + "settled on termination; the approval came after it and is not applied");
+                    leaverLeaves.approvalRefused(r, decidedBy);
+                    leaverLeaves.afterRelease(r.employmentId());
+                    return Map.of("status", "REJECTED", "reason", "toil-settled", "message",
+                            "The TOIL of this leaver was settled on termination: the approval is not applied and the "
+                                    + "request is rejected");
+                }
+                // end Dev3 ta-p2-r3
+                store.setStatus(r.id(), "PENDING", "APPROVED", decidedBy, null);
+                if (isToil(type)) {
+                    // Dev3 ta-p2 (BR-ATT-050)
+                    toil.takeLeave(r.id(), r.employmentId(), r.legalEntityId(), r.startDate(), r.durationDays());
+                } else if (type.data().tracksBalance()) {
                     take(r, type);
                 }
                 publish(store.request(r.id()).orElseThrow(), type, "APPROVED");
@@ -217,10 +236,12 @@ public class LeaveRequestService {
             }
             case "REJECTED" -> {
                 store.setStatus(r.id(), "PENDING", "REJECTED", decidedBy, null);
+                releasedToil(r); // Dev3 ta-p2-r3
                 return Map.of("status", "REJECTED");
             }
             default -> {
                 store.setStatus(r.id(), "PENDING", "CANCELLED", decidedBy, null);
+                releasedToil(r); // Dev3 ta-p2-r3
                 return Map.of("status", "CANCELLED");
             }
         }
@@ -228,7 +249,7 @@ public class LeaveRequestService {
 
     /**
      * Withdraws a PENDING request (the employee or HR in scope); the reserved days are released. An APPROVED request
-     * cannot be cancelled in P1 (BR-ATT-066 is P2): HR adjusts the balance with a reason instead.
+     * is cancelled or shortened through {@link LeaveCancellationService} (BR-ATT-066).
      */
     @AttTransactional
     public RequestRow withdraw(UUID requestId, String reason) {
@@ -236,14 +257,15 @@ public class LeaveRequestService {
                 .orElseThrow(() -> ApiException.notFound("Leave request", requestId));
         requireEmployee(AttendancePermissions.LEAVE_REQUEST_CREATE, r.employmentId(), r.startDate());
         if ("APPROVED".equals(r.status())) {
-            throw ApiException.conflict("cancel-approved-not-supported", "An approved leave cannot be cancelled yet; "
-                    + "HR adjusts the balance with a reason (BR-ATT-066 comes in phase 2)");
+            throw ApiException.conflict("approved-use-cancel", "An approved leave is cancelled or shortened with a "
+                    + "reason (POST /leave-requests/{id}/cancel or /shorten, BR-ATT-066)");
         }
         if (!"PENDING".equals(r.status())) {
             throw ApiException.conflict("not-pending", "Only a pending request can be withdrawn (it is "
                     + r.status() + ")");
         }
         store.setStatus(r.id(), "PENDING", "WITHDRAWN", null, LeaveInputs.text(reason));
+        releasedToil(r); // Dev3 ta-p2-r3
         return store.request(r.id()).orElseThrow();
     }
 
@@ -403,6 +425,11 @@ public class LeaveRequestService {
             throw ApiException.conflict("period-frozen", "An attendance period of these days is closed or locked; "
                     + "reopen it first");
         }
+        // BR-ATT-070: a day of an approved / pending business trip or WFH is a worked day, not leave
+        if (trips.tripOverlaps(employmentId, in.startDate(), end, hourly ? "FULL" : startPart,
+                hourly ? "FULL" : endPart, null)) {
+            throw ApiException.conflict("trip-overlap", "A pending or approved business trip / WFH covers these days");
+        }
         List<String> warnings = new ArrayList<>();
         // duration
         BigDecimal days;
@@ -493,7 +520,21 @@ public class LeaveRequestService {
             perYear.merge(LeaveRules.leaveYearOf(d.date(), startMonth), d.quantity(), BigDecimal::add);
         }
         Map<Integer, BigDecimal> available = new TreeMap<>();
-        if (type.data().tracksBalance()) {
+        if (isToil(type)) {
+            // Dev3 ta-p2 (BR-ATT-050): the TOIL balance (lots in minutes, att.toil_ledger), not the leave ledger
+            BigDecimal requested = perYear.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal pendingDays = store.pending(employmentId, type.id(), exceptId).stream()
+                    .map(RequestRow::durationDays).reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal after = toil.availableDays(employmentId, in.startDate()).subtract(pendingDays).subtract(requested);
+            perYear.keySet().stream().reduce((a, b) -> b).ifPresent(y -> available.put(y, after));
+            if (after.signum() < 0) {
+                if (submit) {
+                    throw ApiException.conflict("insufficient-toil", "TOIL balance: "
+                            + after.add(requested) + " days available, " + requested + " requested");
+                }
+                warnings.add("insufficient-toil");
+            }
+        } else if (type.data().tracksBalance()) {
             BigDecimal negative = policy == null ? BigDecimal.ZERO : policy.allowNegativeDays();
             for (var e : perYear.entrySet()) {
                 BigDecimal avail = balances.available(employmentId, type.id(), e.getKey(), startMonth, exceptId);
@@ -509,6 +550,12 @@ public class LeaveRequestService {
                 }
             }
         }
+        // BR-ATT-064: SI sick days of the calendar year against the SI entitlement (a warning, never a block)
+        Map<Integer, BigDecimal> perCalendarYear = new TreeMap<>();
+        for (CountedDay d : counted) {
+            perCalendarYear.merge(d.date().getYear(), d.quantity(), BigDecimal::add);
+        }
+        warnings.addAll(siSick.warnings(employmentId, type.data().category(), perCalendarYear, exceptId));
         Preview preview = new Preview(type.data().code(), unit, days, hours, counted, perYear, available, warnings);
         return new Checked(type, policy, facts, where, unit, startPart, endPart, end, preview);
     }
@@ -621,6 +668,35 @@ public class LeaveRequestService {
             }
         });
     }
+
+    // Dev3 ta-p2 (BR-ATT-050): a leave of the TOIL category draws the TOIL balance
+    private vn.yourhrm.attendance.internal.application.toil.ToilService toil;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setToilService(vn.yourhrm.attendance.internal.application.toil.ToilService toil) {
+        this.toil = toil;
+    }
+
+    private boolean isToil(TypeRow type) {
+        return toil != null && "TOIL".equals(type.data().category());
+    }
+    // end Dev3 ta-p2
+
+    // Dev3 ta-p2-r3 (D-ta-r2-dev3-03): pending TOIL leave of a leaver whose TOIL was settled
+    private ToilLeaverLeaves leaverLeaves;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setToilLeaverLeaves(ToilLeaverLeaves leaverLeaves) {
+        this.leaverLeaves = leaverLeaves;
+    }
+
+    /** A PENDING TOIL request ended without being taken: its reserve is settled when the TOIL already was. */
+    private void releasedToil(RequestRow r) {
+        if (leaverLeaves != null && store.type(r.leaveTypeId()).map(this::isToil).orElse(false)) {
+            leaverLeaves.afterRelease(r.employmentId());
+        }
+    }
+    // end Dev3 ta-p2-r3
 
     private void publish(RequestRow r, TypeRow type, String status) {
         boolean retro = !store.frozenPeriods(r.legalEntityId(), r.startDate(), r.endDate()).isEmpty();

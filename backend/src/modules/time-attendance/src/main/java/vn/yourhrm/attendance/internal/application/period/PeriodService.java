@@ -82,6 +82,17 @@ public class PeriodService {
 
     /** Checklist codes that can never be waived. */
     static final Set<String> NOT_WAIVABLE = Set.of("STD_METHOD_MISSING");
+
+    /** Dev4 ta-p2: close checklist items of other areas; field-injected to keep the constructor unchanged. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<CloseChecklistContributor> extraChecks;
+    // Dev4 ta-p2-r3 (D-ta-r2-dev4-04): field-injected to keep the constructor unchanged
+    /** Checklist warning: timesheets waiting for a new confirmation of the employee. */
+    static final String RECONFIRM_PENDING = "RECONFIRM_PENDING";
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<
+            vn.yourhrm.attendance.internal.infra.signoff.SignoffStore> reconfirmations;
+    // end Dev4 ta-p2-r3
     private static final DateTimeFormatter VN_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     public record ChecklistItem(String code, long count, boolean blocking, boolean waivable) {
@@ -296,6 +307,9 @@ public class PeriodService {
             throw ApiException.conflict("result-held", "Payroll holds the current early-close version of this"
                     + " employment; it must release it first (BR-ATT-087)");
         }
+        if (toil != null) {
+            toil.settleTermination(employmentId, lwd); // Dev3 ta-p2 (BR-ATT-050): TOIL left is paid or forfeited
+        }
         Built days = lines.regular(p, employmentId, lwd, Set.of());
         if (days.lines().isEmpty()) {
             throw ApiException.unprocessable("no-days", "The employment has no computed day in the period up to "
@@ -459,6 +473,15 @@ public class PeriodService {
 
     // ------------------------------------------------------------------------------------------------ internals
 
+    // Dev3 ta-p2 (BR-ATT-050)
+    private vn.yourhrm.attendance.internal.application.toil.ToilService toil;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setToilService(vn.yourhrm.attendance.internal.application.toil.ToilService toil) {
+        this.toil = toil;
+    }
+    // end Dev3 ta-p2
+
     /** [encash, recover] days of the leave settlement (BR-ATT-067), zero without the leave stream. */
     private BigDecimal[] settlement(UUID employmentId) {
         LeaveSettlements s = settlements.getIfAvailable();
@@ -578,11 +601,36 @@ public class PeriodService {
         if (quarantined > 0) {
             counts.merge("QUARANTINED_PUNCH", quarantined, Long::sum);
         }
+        // Dev2 ta-p2-r2 (D-ta-int-04): WFH days without the web / mobile check-in the legal entity requires
+        for (Count c : results.blockingExceptions(p.id(), employmentId, p.periodStart(), to)) {
+            if (vn.yourhrm.attendance.internal.domain.timesheet.DayCalculator.WFH_MISSING_CHECKIN.equals(c.code())) {
+                counts.merge(c.code(), c.count(), Long::sum);
+            }
+        }
+        // end Dev2 ta-p2-r2
         for (Count c : results.pendingRequests(p.legalEntityId(), employmentId, p.periodStart(), to)) {
             if (c.count() > 0) {
                 counts.put(c.code(), c.count());
             }
         }
+        // Dev4 ta-p2: items of other areas (pending trips / WFH BR-ATT-070, manager sign-off BR-ATT-078)
+        if (extraChecks != null) {
+            extraChecks.orderedStream().forEach(x -> x.items(p.id(), p.legalEntityId(), p.periodStart(), to,
+                    employmentId).forEach((k, v) -> {
+                        if (v != null && v > 0) {
+                            counts.merge(k, v, Long::sum);
+                        }
+                    }));
+        }
+        // Dev3 ta-p2-r2 (D-ta-dev3-11): leavers of the period whose TOIL is still not settled (the automatic settlement
+        // on people.EmployeeTerminated did not run or was deferred); the leaver's early close settles it itself
+        if (employmentId == null && toil != null) {
+            long unsettled = toil.unsettledLeavers(p.legalEntityId(), p.periodStart(), to, null);
+            if (unsettled > 0) {
+                counts.put("TOIL_UNSETTLED", unsettled);
+            }
+        }
+        // end Dev3 ta-p2-r2
         List<ChecklistItem> items = new ArrayList<>();
         boolean canClose = true;
         for (var e : counts.entrySet()) {
@@ -592,6 +640,16 @@ public class PeriodService {
                 canClose = false;
             }
         }
+        // Dev4 ta-p2-r3 (D-ta-r2-dev4-04): timesheets whose figures changed after the employee confirmed them, or
+        // whose dispute was settled with changed figures, and not confirmed again (BR-ATT-077); a warning that does
+        // not block the close, waivable (named in the waivers, with the reason, it is kept in the close audit)
+        if (reconfirmations != null && reconfirmations.getIfAvailable() != null) {
+            long reconfirm = reconfirmations.getObject().reconfirmPending(p.id(), employmentId);
+            if (reconfirm > 0) {
+                items.add(new ChecklistItem(RECONFIRM_PENDING, reconfirm, false, true));
+            }
+        }
+        // end Dev4 ta-p2-r3
         return new Checklist(p.id(), employmentId, p.periodStart(), to, canClose, items);
     }
 

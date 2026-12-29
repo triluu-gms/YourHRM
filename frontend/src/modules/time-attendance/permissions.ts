@@ -48,6 +48,40 @@ export const AttendancePermissions = {
   INTEGRATION_RESYNC: 'att.integration.resync',
   JOB_RUN: 'att.job.run',
   REPORT_EXPORT: 'att.report.export',
+  // Dev1 ta-p2: day swaps, rosters, shift swaps (BR-ATT-004/017-019)
+  DAY_SWAP_VIEW: 'att.day_swap.view',
+  DAY_SWAP_UPDATE: 'att.day_swap.update',
+  ROSTER_VIEW: 'att.roster.view',
+  ROSTER_UPDATE: 'att.roster.update',
+  ROSTER_PUBLISH: 'att.roster.publish',
+  ROSTER_OVERRIDE: 'att.roster.override',
+  SHIFT_SWAP_REQUEST: 'att.shift_swap.request',
+  SHIFT_SWAP_VIEW: 'att.shift_swap.view',
+  // Dev3 ta-p2: policy sets (BR-ATT-083) and TOIL (BR-ATT-050)
+  POLICY_VIEW: 'att.policy.view',
+  POLICY_UPDATE: 'att.policy.update',
+  TOIL_VIEW: 'att.toil.view',
+  TOIL_MANAGE: 'att.toil.manage',
+  // Dev2 ta-p2: online time capture (BR-ATT-021/023/024/026/085)
+  DEVICE_INGEST: 'att.device.ingest',
+  GEOFENCE_VIEW: 'att.geofence.view',
+  GEOFENCE_UPDATE: 'att.geofence.update',
+  PUNCH_CHECKIN: 'att.punch.checkin',
+  PUNCH_REVIEW: 'att.punch.review',
+  CAPTURE_SENSITIVE_VIEW: 'att.punch_capture.view_sensitive',
+  // Dev4 ta-p2
+  TRIP_VIEW: 'att.trip.view',
+  TRIP_REQUEST: 'att.trip.request',
+  TRIP_MANAGE: 'att.trip.manage',
+  TEAM_CALENDAR_VIEW: 'att.team_calendar.view',
+  TEAM_CALENDAR_CONFIG: 'att.team_calendar.config',
+  MSS_VIEW: 'att.mss.view',
+  TIMESHEET_CONFIRM: 'att.timesheet.confirm',
+  TIMESHEET_SIGNOFF: 'att.timesheet.signoff',
+  ESCALATION_RUN: 'att.escalation.run',
+  // Dev4 ta-p2-r4 (D-ta-r3-dev4-02): HR closes a comment-only timesheet dispute with a reason
+  TIMESHEET_DISPUTE_CLOSE: 'att.timesheet_dispute.close',
+  // end Dev4 ta-p2-r4
 } as const;
 
 export type AttendancePermission = (typeof AttendancePermissions)[keyof typeof AttendancePermissions];

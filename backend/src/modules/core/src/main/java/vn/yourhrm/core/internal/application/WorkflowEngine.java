@@ -75,6 +75,9 @@ public class WorkflowEngine implements WorkflowService {
     private final WorkflowSlaClock sla;
     private final TransactionTemplate perTaskTx;
     private final SodService sod;
+    /** Owner-triggered escalation (BR-ATT-084) reuses the SLA escalation; field-injected (it depends on this). */
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<WorkflowSlaService> slaService;
 
     public WorkflowEngine(JdbcClient jdbc, CoreJson json, WorkflowDefinitionService definitions,
             ApproverChainResolver resolver, CoreAuthorizationService authz, ApplicationEventPublisher events,
@@ -707,6 +710,12 @@ public class WorkflowEngine implements WorkflowService {
         cancelPendingTasks(inst.id());
         log(tenant, inst.id(), null, "CANCEL", admin, null, inst.status(), "CANCELLED", reason, List.of(), client);
         complete(inst, "CANCELLED");
+    }
+
+    @Override
+    @Transactional
+    public int escalateByOwner(UUID instanceId, String reason) {
+        return slaService.getObject().escalateByOwner(instanceId, reason, java.time.Instant.now());
     }
 
     @Override

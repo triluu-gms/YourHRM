@@ -39,7 +39,24 @@
       "myOvertime": "Làm thêm của tôi",
       "myRequests": "Yêu cầu của tôi",
       "myCorrections": "Điều chỉnh chấm công",
-      "myOvertimeRequests": "Đăng ký làm thêm của tôi"
+      "myOvertimeRequests": "Đăng ký làm thêm của tôi",
+      "rosters": "Phân ca",
+      "shiftSwaps": "Yêu cầu đổi ca",
+      "daySwaps": "Hoán đổi ngày làm việc",
+      "myShiftSwaps": "Đổi ca của tôi",
+      "policies": "Bộ chính sách chấm công",
+      "toil": "Nghỉ bù (TOIL)",
+      "captureGroup": "Chấm công trực tuyến",
+      "connectors": "Connector máy chấm công",
+      "geofences": "Vùng chấm công",
+      "checkInReview": "Rà soát lượt chấm",
+      "myCheckIn": "Chấm công",
+      "mssGroup": "Nhóm (quản lý)",
+      "mssDashboard": "Nhóm hôm nay",
+      "teamCalendar": "Lịch nghỉ của nhóm",
+      "tripRequests": "Công tác & làm việc tại nhà",
+      "myTeamCalendar": "Lịch nghỉ nhóm của tôi",
+      "myTimesheetConfirmation": "Xác nhận bảng công"
     }
   }
 }

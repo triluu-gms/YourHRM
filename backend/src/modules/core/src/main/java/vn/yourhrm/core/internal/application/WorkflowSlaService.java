@@ -214,6 +214,33 @@ public class WorkflowSlaService {
         return true;
     }
 
+    /**
+     * Owner-triggered escalation of an open instance (BR-ATT-084, {@code WorkflowService#escalateByOwner}): each
+     * pending approval task moves up like an SLA ESCALATE; a task that cannot move (top of the chain, level cap) gets
+     * the overdue notice. Runs in the caller's transaction.
+     */
+    public int escalateByOwner(UUID instanceId, String reason, Instant now) {
+        Instance inst = engine.load(instanceId, true);
+        if (!WorkflowEngine.OPEN.contains(inst.status())) {
+            return 0;
+        }
+        List<UUID> tasks = jdbc.sql("""
+                        select id from core.workflow_task where tenant_id = :t and workflow_instance_id = :i
+                           and status = 'PENDING' and step_type <> 'FYI' order by id""")
+                .param("t", TenantContext.current().tenantId()).param("i", instanceId).query(UUID.class).list();
+        int moved = 0;
+        for (UUID id : tasks) {
+            Task task = engine.task(id);
+            ResolvedStep slot = inst.slot(task.stepNo(), task.branchKey(), task.branchStepNo());
+            if (escalate(inst, task, slot, now, reason == null ? "Escalated by owner" : reason)) {
+                moved++;
+            } else {
+                overdue(inst, task, now);
+            }
+        }
+        return moved;
+    }
+
     /** No automatic action: the breach is recorded and the assignee told. */
     private String overdue(Instance inst, Task task, Instant now) {
         UUID tenant = TenantContext.current().tenantId();
@@ -226,6 +253,10 @@ public class WorkflowSlaService {
     }
 
     private boolean escalate(Instance inst, Task task, ResolvedStep slot, Instant now) {
+        return escalate(inst, task, slot, now, "SLA breached");
+    }
+
+    private boolean escalate(Instance inst, Task task, ResolvedStep slot, Instant now, String why) {
         int level = task.escalationLevel() == null ? 0 : task.escalationLevel();
         if (level >= MAX_ESCALATIONS) {
             return false;
@@ -244,7 +275,7 @@ public class WorkflowSlaService {
         }
         move(inst, task, slot, to.get(), "ESCALATION", level + 1, now);
         engine.log(TenantContext.current().tenantId(), inst.id(), task.id(), "ESCALATE", null, null, inst.status(),
-                inst.status(), "SLA breached: escalated from " + task.assignee() + " to " + to.get() + " (level "
+                inst.status(), why + ": escalated from " + task.assignee() + " to " + to.get() + " (level "
                         + (level + 1) + ")", List.of(), ClientInfo.api());
         return true;
     }

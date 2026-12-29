@@ -57,7 +57,19 @@ public class NightlyJobService implements AttendanceJobs {
     private final ObjectProvider<TenantStates> tenantStates;
 
     private static final String MODULE = "module.att";
+    /** Dev4 ta-p2 (BR-ATT-084); field-injected to keep the constructor unchanged. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private ObjectProvider<vn.yourhrm.attendance.internal.application.escalation.PendingEscalationService> escalation;
     private final EntitlementCheck entitlement;
+    /** Dev4 ta-p2-r2 (D-ta-dev4-08); field-injected to keep the constructor unchanged. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private ObjectProvider<vn.yourhrm.attendance.internal.application.signoff.TimesheetConfirmationService>
+            confirmations;
+
+    /** Dev4 ta-p2-r3 (D-ta-r2-dev4-05); field-injected to keep the constructor unchanged. */
+    @org.springframework.beans.factory.annotation.Autowired
+    private ObjectProvider<vn.yourhrm.attendance.internal.application.signoff.SignoffBaselineBackfill>
+            baselineBackfill;
 
     NightlyJobService(AttendanceJobStore store, PeriodService periods, TimesheetProcessor processor,
             LeaveBalanceService leave, CloseHoldService holds, AttendanceReminderJobs reminders,
@@ -90,9 +102,24 @@ public class NightlyJobService implements AttendanceJobs {
         if (les == null || !les.isEmpty()) {
             steps.add(step("PERIOD_REVIEW", () -> new StepResult("PERIOD_REVIEW",
                     periods.moveEndedPeriodsToReview(les), List.of())));
+            // Dev4 ta-p2-r3 (D-ta-r2-dev4-05): baseline figures of answers / sign-offs older than round 2 (a no-op
+            // once done), before the recalculation compares against them
+            if (baselineBackfill != null && baselineBackfill.getIfAvailable() != null) {
+                steps.add(step("SIGNOFF_BASELINE", () -> {
+                    var r = baselineBackfill.getObject().run();
+                    return new StepResult("SIGNOFF_BASELINE", r.confirmations() + r.signoffs(), List.of());
+                }));
+            }
+            // end Dev4 ta-p2-r3
             steps.add(step("RECALCULATION", () -> recalculate(today, les)));
             steps.add(step("LEAVE_CARRY_EXPIRY", () -> leaveStep("LEAVE_CARRY_EXPIRY", perLegalEntity(les,
                     le -> le == null ? leave.systemExpireCarried(today) : leave.systemExpireCarried(today, le)))));
+            if (toil != null) { // Dev3 ta-p2 (BR-ATT-050): expired TOIL is paid or forfeited
+                steps.add(step("TOIL_EXPIRY", () -> {
+                    var r = toil.systemExpire(today);
+                    return new StepResult("TOIL_EXPIRY", r.lots(), List.of());
+                }));
+            }
             if (today.getDayOfMonth() <= MONTH_START_DAYS) {
                 YearMonth current = YearMonth.from(today);
                 for (YearMonth m : List.of(current.minusMonths(1), current)) {
@@ -102,6 +129,20 @@ public class NightlyJobService implements AttendanceJobs {
                 int year = today.getYear() - 1;
                 steps.add(step("LEAVE_YEAR_END", () -> leaveStep("LEAVE_YEAR_END", perLegalEntity(les,
                         le -> le == null ? leave.systemYearEnd(year) : leave.systemYearEnd(year, le)))));
+            }
+            // Dev4 ta-p2, BR-ATT-084: escalate requests pending before the close
+            if (escalation != null && escalation.getIfAvailable() != null) {
+                steps.add(step("ESCALATION", () -> {
+                    var runs = les == null ? escalation.getObject().run(null, "JOB")
+                            : les.stream().flatMap(le -> escalation.getObject().run(le, "JOB").stream()).toList();
+                    return new StepResult("ESCALATION", runs.stream().mapToInt(r -> r.escalated()).sum(),
+                            runs.stream().flatMap(r -> r.failures().stream()).toList());
+                }));
+            }
+            // Dev4 ta-p2-r2 (D-ta-dev4-08): tell employees their timesheet confirmation window is open
+            if (confirmations != null && confirmations.getIfAvailable() != null) {
+                steps.add(step("CONFIRM_WINDOW_NOTICE", () -> new StepResult("CONFIRM_WINDOW_NOTICE",
+                        confirmations.getObject().notifyOpenWindows(today), List.of())));
             }
         } else {
             log.info("T&A nightly run of tenant {}: T&A is not entitled, only the hold reconciliation runs",
@@ -115,6 +156,15 @@ public class NightlyJobService implements AttendanceJobs {
         }));
         return new NightlySummary(today, steps);
     }
+
+    // Dev3 ta-p2 (BR-ATT-050)
+    private vn.yourhrm.attendance.internal.application.toil.ToilService toil;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setToilService(vn.yourhrm.attendance.internal.application.toil.ToilService toil) {
+        this.toil = toil;
+    }
+    // end Dev3 ta-p2
 
     /** The manual run for the caller's tenant: {@code att.job.run} with tenant-wide scope. */
     public NightlySummary runInScope(LocalDate today) {

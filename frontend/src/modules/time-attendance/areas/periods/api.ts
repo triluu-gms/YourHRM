@@ -21,6 +21,17 @@ export const CHECKLIST_CODES = [
   'PENDING_LEAVE',
   'PENDING_OVERTIME',
   'PENDING_CORRECTION',
+  // Dev4 ta-p2: trips / WFH pending (BR-ATT-070), units without manager sign-off (BR-ATT-078)
+  'PENDING_TRIP',
+  'SIGNOFF_MISSING',
+  // Dev3 ta-p2-r2 (D-ta-dev3-11): leavers whose TOIL is not settled yet
+  'TOIL_UNSETTLED',
+  // end Dev3 ta-p2-r2
+  // Dev2 ta-p2-r2 (D-ta-int-04): WFH days without the required web / mobile check-in
+  'WFH_MISSING_CHECKIN',
+  // Dev4 ta-p2-r3 (D-ta-r2-dev4-04): timesheets to be confirmed again by the employee (warning, not blocking)
+  'RECONFIRM_PENDING',
+  // end Dev4 ta-p2-r3
 ] as const;
 
 /** `AttendanceResults.Hold.status`. */

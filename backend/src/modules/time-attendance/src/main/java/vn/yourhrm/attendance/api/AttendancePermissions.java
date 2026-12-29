@@ -211,4 +211,117 @@ public final class AttendancePermissions {
      * reports need only that view permission.
      */
     public static final String REPORT_EXPORT = "att.report.export";
+
+    // Dev1 ta-p2 ---------------------------------------------------------------------------------------------------
+
+    /** Day swaps with a make-up working day per legal entity (BR-ATT-004). Scoped by the swap's legal entity. */
+    public static final String DAY_SWAP_VIEW = "att.day_swap.view";
+    public static final String DAY_SWAP_UPDATE = "att.day_swap.update";
+
+    /**
+     * Rosters (phân ca) of an org unit / location for a period and their lines (BR-ATT-017/018). Scoped by the roster's
+     * legal entity, org unit and location.
+     */
+    public static final String ROSTER_VIEW = "att.roster.view";
+
+    /** Create, copy, fill and change rosters (draft or published lines), and run the validation (BR-ATT-017/018). */
+    public static final String ROSTER_UPDATE = "att.roster.update";
+
+    /** Publish a roster: its lines override the schedule pattern and the employees are notified (BR-ATT-017). */
+    public static final String ROSTER_PUBLISH = "att.roster.publish";
+
+    /** Publish or change a roster whose validation found blocking problems, with a reason (BR-ATT-018). */
+    public static final String ROSTER_OVERRIDE = "att.roster.override";
+
+    /**
+     * Ask a colleague to swap a published roster shift and answer such a request (BR-ATT-019): granted with SELF scope
+     * to employees (ESS); the shift lead approves through Core's workflow ({@code att.SHIFT_SWAP}).
+     */
+    public static final String SHIFT_SWAP_REQUEST = "att.shift_swap.request";
+
+    /** Shift swap requests of the employees in scope (shift leads, T&amp;A admins). */
+    public static final String SHIFT_SWAP_VIEW = "att.shift_swap.view";
+    // Dev3 ta-p2: policies and overtime (BR-ATT-034, 043, 047, 050, 051, 083)
+
+    /** View the T&amp;A policy sets (tolerance, OT detection, TOIL) and their assignments (BR-ATT-083). */
+    public static final String POLICY_VIEW = "att.policy.view";
+
+    /** Create / change policy sets and assign them by date to the tenant, LE, employee group, org unit or employee. */
+    public static final String POLICY_UPDATE = "att.policy.update";
+
+    /** View TOIL balances and their ledger (BR-ATT-050). */
+    public static final String TOIL_VIEW = "att.toil.view";
+
+    /** Adjust TOIL balances with a reason and run the TOIL expiry (BR-ATT-050). */
+    public static final String TOIL_MANAGE = "att.toil.manage";
+    // end Dev3 ta-p2
+    // Dev2 ta-p2: online time capture (BR-ATT-021/023/024/026/085)
+
+    /**
+     * Push punches from an online connector or an external system (BR-ATT-021 / 085): {@code /connector/**} batches,
+     * heartbeats and vendor payloads. Granted to the technical account / API client of a connector agent, scoped to
+     * the devices' legal entities / locations.
+     */
+    public static final String DEVICE_INGEST = "att.device.ingest";
+
+    /** View check-in zones (geofence centre / radius, allowed Wi-Fi), BR-ATT-023. */
+    public static final String GEOFENCE_VIEW = "att.geofence.view";
+
+    /** Create and change check-in zones (BR-ATT-023). */
+    public static final String GEOFENCE_UPDATE = "att.geofence.update";
+
+    /**
+     * Check in / out myself on the mobile app or the ESS web (BR-ATT-023 / 024). Only its SELF scope is used: the
+     * punch is always the caller's own.
+     */
+    public static final String PUNCH_CHECKIN = "att.punch.checkin";
+
+    /** Review mobile / web punches held for review (outside the zone, spoofed location) and accept or reject them. */
+    public static final String PUNCH_REVIEW = "att.punch.review";
+
+    /**
+     * See the sensitive data of a check-in held for review: the GPS position and the selfie (NFR-ATT-008). Every read is
+     * audited.
+     */
+    public static final String CAPTURE_SENSITIVE_VIEW = "att.punch_capture.view_sensitive";
+    // Dev4 ta-p2 -------------------------------------------------------------------------------------------------
+
+    /** Business trips and work-from-home requests (BR-ATT-070): read, data-scoped per employment. */
+    public static final String TRIP_VIEW = "att.trip.view";
+
+    /**
+     * File a trip / WFH request and withdraw it while pending (BR-ATT-070); SELF scope for employees (ESS), wider for
+     * managers filing on behalf. An approved one is cancelled by the employee only before its start.
+     */
+    public static final String TRIP_REQUEST = "att.trip.request";
+
+    /** HR: cancel an approved trip / WFH at any time, with a reason (BR-ATT-070). */
+    public static final String TRIP_MANAGE = "att.trip.manage";
+
+    /** The team absence calendar (BR-ATT-069): approved / pending absences of the employments in scope. */
+    public static final String TEAM_CALENDAR_VIEW = "att.team_calendar.view";
+
+    /** Minimum staffing per org unit that the team calendar checks (BR-ATT-069). */
+    public static final String TEAM_CALENDAR_CONFIG = "att.team_calendar.config";
+
+    /** The manager dashboard (BR-ATT-081): who is present / late / absent / on leave today, pending approvals, OT. */
+    public static final String MSS_VIEW = "att.mss.view";
+
+    /** Confirm or dispute one's own monthly timesheet in ESS (BR-ATT-077), SELF scope. */
+    public static final String TIMESHEET_CONFIRM = "att.timesheet.confirm";
+
+    /** Sign off the timesheets of a unit before HR closes the period (BR-ATT-078), org-unit scope. */
+    public static final String TIMESHEET_SIGNOFF = "att.timesheet.signoff";
+
+    /** Run the escalation of requests pending before the close (BR-ATT-084) by hand; tenant-wide or per LE. */
+    public static final String ESCALATION_RUN = "att.escalation.run";
+
+    // Dev4 ta-p2-r3 -----------------------------------------------------------------------------------------------
+
+    /**
+     * HR: close a timesheet dispute that carries only a comment (BR-ATT-077, D-ta-r2-dev4-02), with a reason; scoped
+     * per employment. An open comment-only dispute blocks the manager sign-off of the unit until it is closed.
+     */
+    public static final String TIMESHEET_DISPUTE_CLOSE = "att.timesheet_dispute.close";
+    // end Dev4 ta-p2-r3
 }

@@ -116,7 +116,8 @@
     "ABSENT_NO_CODE": "Vắng không ký hiệu",
     "LATE": "Đi muộn",
     "EARLY": "Về sớm",
-    "CODE_NOT_APPLIED_OFF_DAY": "Ký hiệu không áp dụng vào ngày nghỉ"
+    "CODE_NOT_APPLIED_OFF_DAY": "Ký hiệu không áp dụng vào ngày nghỉ",
+    "WFH_MISSING_CHECKIN": "WFH chưa chấm công"
   },
   "correctionType": {
     "MISSING_PUNCH": "Thiếu dữ liệu chấm công",

@@ -1,0 +1,121 @@
+{
+  "field": {
+    "range": "Khoảng ngày",
+    "legalEntity": "Pháp nhân",
+    "location": "Địa điểm",
+    "note": "Ghi chú"
+  },
+  "outcome": {
+    "ACCEPTED": "Đã ghi nhận",
+    "REVIEW": "Cần rà soát",
+    "REJECTED": "Bị từ chối"
+  },
+  "review": {
+    "PENDING": "Chờ rà soát",
+    "APPROVED": "Đã chấp nhận",
+    "REJECTED": "Đã từ chối"
+  },
+  "channel": {
+    "MOBILE": "Di động",
+    "WEB": "Web"
+  },
+  "direction": {
+    "IN": "Vào",
+    "OUT": "Ra",
+    "UNKNOWN": "—"
+  },
+  "reason": {
+    "OUTSIDE_ZONE": "Ngoài vùng chấm công",
+    "NO_ZONE_CONFIGURED": "Chưa cấu hình vùng chấm công",
+    "NO_LOCATION": "Không có vị trí",
+    "LOW_ACCURACY": "GPS kém chính xác",
+    "WIFI_NOT_ALLOWED": "Wi-Fi không được phép",
+    "MOCK_LOCATION": "Phát hiện vị trí giả",
+    "ROOTED_DEVICE": "Thiết bị đã root / jailbreak",
+    "IMPOSSIBLE_TRAVEL": "Di chuyển bất thường",
+    "SUSPICIOUS_ACCURACY": "Độ chính xác GPS bất thường",
+    "SELFIE_MISSING": "Thiếu ảnh selfie",
+    "LIVENESS_FAILED": "Không qua kiểm tra người thật",
+    "IP_NOT_ALLOWED": "Địa chỉ IP ngoài dải cho phép",
+    "OFFLINE_TOO_OLD": "Lượt chấm offline quá hạn",
+    "SELFIE_NO_CONSENT": "Bắt buộc selfie nhưng nhân viên chưa đồng ý lưu ảnh",
+    "CLIENT_CLOCK_AHEAD": "Đồng hồ điện thoại chạy nhanh"
+  },
+  "me": {
+    "title": "Chấm công",
+    "subtitle": "Chấm công vào / ra trên web",
+    "checkIn": "Chấm công vào",
+    "checkOut": "Chấm công ra",
+    "disabled": "Chấm công trên web chưa được bật cho pháp nhân của bạn.",
+    "notAllowed": "Nhóm nhân viên của bạn không được chấm công trên web.",
+    "today": "Lượt chấm hôm nay",
+    "empty": "Hôm nay bạn chưa chấm công.",
+    "time": "Thời điểm",
+    "channel": "Kênh",
+    "direction": "Vào/Ra",
+    "outcome": "Kết quả",
+    "reasons": "Lý do",
+    "done": "Đã ghi nhận lượt chấm lúc {time}",
+    "held": "Lượt chấm cần quản lý rà soát: {reasons}",
+    "rejected": "Lượt chấm bị từ chối: {reasons}",
+    "noNetwork": "Không gửi được. Bấm lại để thử lại (lượt chấm không bị ghi trùng)."
+  },
+  "reviewPage": {
+    "title": "Rà soát lượt chấm mobile / web",
+    "subtitle": "Lượt chấm ngoài vùng, ngoài dải IP hoặc nghi vị trí giả chờ quyết định",
+    "status": "Trạng thái",
+    "employee": "Nhân viên",
+    "flags": "Cờ",
+    "distance": "Cách vùng (m)",
+    "empty": "Không có lượt chấm nào.",
+    "approve": "Chấp nhận",
+    "reject": "Từ chối",
+    "rejectTitle": "Từ chối lượt chấm",
+    "noteRequired": "Ghi lý do từ chối",
+    "showLocation": "Xem vị trí",
+    "locationTitle": "Vị trí khi chấm công",
+    "locationAudit": "Lần xem này được ghi vào nhật ký kiểm toán.",
+    "latLng": "Tọa độ",
+    "accuracy": "Độ chính xác (m)",
+    "ip": "Địa chỉ IP",
+    "purged": "Dữ liệu vị trí đã được xóa theo thời hạn lưu trữ hoặc không được lưu (chưa có đồng ý).",
+    "decided": "Đã lưu quyết định"
+  },
+  "geofence": {
+    "title": "Vùng chấm công",
+    "subtitle": "Geofence (tâm + bán kính) và Wi-Fi văn phòng cho chấm công di động",
+    "add": "Thêm vùng",
+    "edit": "Sửa vùng",
+    "code": "Mã vùng",
+    "name": "Tên vùng",
+    "latitude": "Vĩ độ",
+    "longitude": "Kinh độ",
+    "radius": "Bán kính (m)",
+    "radiusHelp": "10–5.000 m. Bỏ trống tọa độ để dùng tọa độ của địa điểm.",
+    "wifi": "Wi-Fi được phép",
+    "wifiHelp": "Mỗi dòng: SSID hoặc SSID | BSSID (aa:bb:cc:dd:ee:ff). SSID một mình chỉ tính khi vùng không khai BSSID.",
+    "status": "Trạng thái",
+    "active": "Đang dùng",
+    "inactive": "Ngừng dùng",
+    "empty": "Chưa có vùng chấm công."
+  },
+  "connector": {
+    "title": "Connector máy chấm công",
+    "subtitle": "Máy chấm công trực tuyến: trạng thái agent, bộ đệm offline và đồng hồ",
+    "device": "Máy",
+    "type": "Kiểu kết nối",
+    "adapter": "Giao thức",
+    "heartbeat": "Heartbeat gần nhất",
+    "lastBatch": "Lô gần nhất",
+    "buffer": "Đang đệm",
+    "clock": "Lệch đồng hồ",
+    "drift": "Lệch giờ",
+    "ok": "Bình thường",
+    "correction": "Hiệu chỉnh giờ",
+    "configure": "Cấu hình",
+    "configureTitle": "Cấu hình connector",
+    "empty": "Chưa có máy chấm công trực tuyến. Cấu hình connector cho một máy đã đăng ký.",
+    "seconds": "{n} giây",
+    "connect": "Kết nối một máy đã đăng ký…"
+  }
+}

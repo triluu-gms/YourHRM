@@ -17,11 +17,13 @@ function CapCard({ cap }: { cap: OvertimeCapView }) {
   const hours = useHours();
   const percent = cap.capMin > 0 ? Math.round((cap.usedMin / cap.capMin) * 1000) / 10 : 0;
   const period = cap.kind === 'MONTH' ? dayjs(cap.periodStart).format('MM/YYYY') : dayjs(cap.periodStart).format('YYYY');
+  // Dev3 ta-p2 (BR-ATT-047): PERSON_YEAR = the person's year across every legal entity
+  const titleKey = cap.kind === 'MONTH' ? 'caps.month' : cap.kind === 'PERSON_YEAR' ? 'caps.personYear' : 'caps.year';
   const status = cap.level === 'EXCEEDED' ? 'exception' : cap.level === 'WARN' ? 'normal' : 'success';
   return (
     <Card
       size="small"
-      title={t(cap.kind === 'MONTH' ? 'caps.month' : 'caps.year', { period })}
+      title={t(titleKey, { period })}
       extra={<Tag color={LEVEL_COLOUR[cap.level] ?? 'default'}>{t(`level.${cap.level}`, { defaultValue: cap.level })}</Tag>}
     >
       <Progress
@@ -29,8 +31,9 @@ function CapCard({ cap }: { cap: OvertimeCapView }) {
         status={status}
         strokeColor={cap.level === 'WARN' ? '#faad14' : undefined}
         format={() => `${percent}%`}
-        aria-label={t(cap.kind === 'MONTH' ? 'caps.month' : 'caps.year', { period })}
+        aria-label={t(titleKey, { period })}
       />
+      {cap.kind === 'PERSON_YEAR' ? <Typography.Paragraph type="secondary">{t('caps.personYearHint')}</Typography.Paragraph> : null}
       <Typography.Paragraph style={{ marginTop: 8 }}>
         {t('caps.used', { used: hours(cap.usedMin), cap: hours(cap.capMin) })}
         {' · '}

@@ -37,10 +37,16 @@
       "OT_CAP": "Overtime cap exceeded",
       "PENDING_LEAVE": "Leave requests pending",
       "PENDING_OVERTIME": "Overtime requests pending",
-      "PENDING_CORRECTION": "Timesheet corrections pending"
+      "PENDING_CORRECTION": "Timesheet corrections pending",
+      "PENDING_TRIP": "Business trips / WFH pending",
+      "SIGNOFF_MISSING": "Units without manager sign-off",
+      "TOIL_UNSETTLED": "Leavers with time off in lieu not settled",
+      "WFH_MISSING_CHECKIN": "WFH days without a web / mobile check-in",
+      "RECONFIRM_PENDING": "Timesheets to be confirmed again by the employee (warning, does not block the close)"
     }
   },
   "actions": {
+    "signoffs": "Timesheet sign-off",
     "review": "Move to review",
     "confirmReview": "Move the period to review?",
     "reviewed": "The period is in review",
@@ -67,7 +73,8 @@
     "stateOpen": "The period is open: move it to review or close it.",
     "stateInReview": "The period is in review: check the list, then close it.",
     "stateClosed": "The period is closed: reopen it with a reason, or wait for payroll to hold it.",
-    "stateLocked": "The period is locked after payroll approval: later changes become retro deltas in the next period."
+    "stateLocked": "The period is locked after payroll approval: later changes become retro deltas in the next period.",
+    "confirmations": "Timesheet confirmations"
   },
   "field": {
     "legalEntity": "Legal entity",

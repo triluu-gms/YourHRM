@@ -108,8 +108,8 @@ class PrivacyIT extends IntegrationTest {
 
         String inv = body(mvc.perform(get("/api/v1/saas/privacy/inventory").with(as(w.dpo())))
                 .andExpect(status().isOk()));
-        assertThat(JsonPath.<List<String>>read(inv, "$.registeredModules")).contains("hr");
-        assertThat(JsonPath.<List<String>>read(inv, "$.missingModules")).contains("pay", "att", "core");
+        assertThat(JsonPath.<List<String>>read(inv, "$.registeredModules")).contains("hr", "att");
+        assertThat(JsonPath.<List<String>>read(inv, "$.missingModules")).contains("pay", "core").doesNotContain("att");
         assertThat(JsonPath.<List<String>>read(inv, "$.entries[?(@.code == 'IDENTIFIER_SENSITIVE')].retention"
                 + ".retentionPeriod")).containsOnly("P10Y");
         assertThat(JsonPath.<List<String>>read(inv, "$.entries[?(@.code == 'IDENTIFIER_SENSITIVE')].classification"))
@@ -260,7 +260,8 @@ class PrivacyIT extends IntegrationTest {
             }
         }
         // core.json: the subject's user account, role assignments and notifications (CoreDsrHandler, Dev4 core-p2)
-        assertThat(entries).containsExactlyInAnyOrder("hr.json", "core.json", "manifest.json");
+        // att.json: T&A's records of the person (AttendanceDsrHandler, D-ta-int-06)
+        assertThat(entries).containsExactlyInAnyOrder("hr.json", "core.json", "att.json", "manifest.json");
         assertThat(hrJson).contains("Riêng Tư").contains(w.emp().employmentId().toString());
         // the event and the job carry pointers only
         assertThat(ADMIN.queryForList("select payload::text from saas.outbox_event where tenant_id = ?", String.class,

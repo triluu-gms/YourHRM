@@ -334,3 +334,20 @@ Nguồn: [rà soát BRD Phase 1 ngày 2026-12-07](status-reports/2026-12-07-ra-s
 | CORE-P2-43 | Vị trí của bộ chọn người dùng dùng chung (Dev A vòng 4) | Đồng ý đặt ở `frontend/src/shared/components/UserLookupPicker.tsx`, không nới luật eslint boundaries (ADR-0013); cùng tiền lệ `EmployeeName`. |
 | CORE-P2-44 | Kiểm soát vị trí khi OFF/SOFT (Dev A vòng 4) | Đồng ý: ba lỗi toàn vẹn (`unknown-position`, `position-other-legal-entity`, `position-closed`) luôn chặn, kể cả khi OFF. SOFT không có vị trí là OK. |
 | CORE-P2-45 | Phạm vi tra cứu người dùng (Dev A vòng 4) | Đồng ý: mọi người dùng đã đăng nhập tra được tên, chức danh, đơn vị của người dùng đang hoạt động trong tenant, không lọc theo phạm vi dữ liệu; đây là thông tin danh bạ nội bộ, cùng nguyên tắc CORE-P2-07. Không trả e-mail hay định danh khác. DPO ghi nhận vào danh mục DLCN. |
+
+## 18. Vòng T&A Phase 2 — duyệt đề xuất quyết định (Claude đóng vai PM/PO theo yêu cầu người dùng, 2026-12-23)
+
+Nguồn: [2026-12-23-ta-phase2-decisions.md](status-reports/2026-12-23-ta-phase2-decisions.md). Có 45 điểm D-ta, được duyệt theo đề xuất trừ D-ta-dev2-01 (có sửa). Kết quả từng dòng ghi ở cột Duyệt trong file nguồn.
+
+| ID | Câu hỏi | Quyết định |
+|---|---|---|
+| TA-P2-01 | Làm những gì ở vòng 2? | Làm 14 dòng ĐỔI: dev1-02, dev1-08, dev1-09(b), dev2-04, dev2-07, dev3-04, dev3-05, dev3-11, dev4-01, dev4-08, dev4-09, int-03, int-04, int-06. Kế hoạch: `2026-12-23-ta-p2-round2-plan.md`. |
+| TA-P2-02 | Các dòng `[verify-legal]` và các dòng của DPO xử lý thế nào? | Dev làm ngay theo phương án thận trọng đã đề xuất. Pháp chế/DPO phải ký các dòng này trước khi bật cho khách thật. PM/PO không ký thay. |
+| TA-P2-03 | Connector máy chấm công (D-ta-dev2-01) | Ở P2 chỉ làm ZKTeco ADMS. Connector trực tuyến chỉ bật cho khách sau khi thử máy thật với khách pilot đạt. |
+| TA-P2-04 | Điều kiện go-live của các tính năng rủi ro | Chấm công mobile (GPS/selfie): cần DPIA và cơ sở pháp lý được duyệt. Tự duyệt OT (AUTO): pháp chế xác nhận cách hiểu Điều 107 và pháp nhân có thỏa thuận làm thêm chung. |
+| TA-P2-05 | Việc cần module khác | PM tạo story: Core (quyền vào vai trò ESS/LINE_MANAGER, API cây tổ chức, review `escalateByOwner`); People (nhóm kỹ năng, đồng ý làm đêm, danh bạ đồng nghiệp, `att.BusinessTripApproved`, kiêm nhiệm); SaaS (API client, rate limit ở gateway, khóa LPS mới); DPO (DPIA chấm công mobile). |
+| TA-P2-06 | Điều kiện đưa `ta/p2` về nhánh chung | Phải chạy được lint migration (`squawk`) và toàn bộ `:app:test` đều xanh. |
+| TA-P2-07 | Các điểm phát sinh vòng 2 (D-ta-r2-*, 24 điểm) | PM/PO duyệt toàn bộ đề xuất ngày 2026-12-24: GIỮ 13, ĐỔI 6, CHỜ 4, ĐÃ XỬ LÝ 1. Hai dòng `[verify-legal]` (r2-dev1-01, r2-dev3-05) và hai dòng DPO (r2-dev1-04, r2-dev2-01) giữ phương án hiện tại, ký trước go-live như TA-P2-02. |
+| TA-P2-08 | Làm những gì ở vòng 3? | 6 dòng ĐỔI: r2-dev3-03 (Dev3: rút đơn TOIL chờ duyệt khi nghỉ việc); r2-dev4-02, 03, 04, 05, 08 (Dev4: đóng khiếu nại bình luận, xác nhận lại sau khiếu nại, mục checklist, backfill mốc, `ShiftKindRules.anchors` công khai và ca SPLIT trên dashboard). Kế hoạch: `2026-12-24-ta-p2-round3-plan.md`. |
+| TA-P2-09 | Story cho module khác từ vòng 2 | DPO/SaaS: job purge hồ sơ T&A sau hạn lưu, cập nhật hạn lưu khi nghỉ việc, dữ liệu ngày giảm giờ kinh nguyệt. Payroll: nhận khoản TOIL quyết toán sau khi kỳ đã khóa (truy lĩnh). Core: API quản lý trực tiếp. People: điều chuyển hồi tố với chữ ký đơn vị cũ. |
+| TA-P2-10 | Các điểm phát sinh vòng 3 (D-ta-r3-*, 11 điểm) | PM/PO duyệt ngày 2026-12-24: GIỮ 7, ĐỔI 2 (r3-dev4-02 màn hình đóng khiếu nại, r3-dev4-03 quyền vào mẫu vai trò HR), CHỜ Core 2 (hook kiểm tra trước quyết định, API cập nhật tóm tắt task). Release note: ops chạy backfill mốc chữ ký ngay sau deploy. |

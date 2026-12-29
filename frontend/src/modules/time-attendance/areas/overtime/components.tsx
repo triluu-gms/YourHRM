@@ -1,15 +1,25 @@
 import { useState } from 'react';
-import { Alert, Checkbox, DatePicker, Form, Input, List, Select, Space, Tag, TimePicker } from 'antd';
+import { Alert, Checkbox, DatePicker, Form, Input, List, Radio, Select, Space, Tag, TimePicker, Tooltip, Typography } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { ApiProblem, type UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
-import { FormDrawer, StatusTag, UnknownRef } from '@/shared/components';
+import { FormDrawer, ProblemAlert, StatusTag, UnknownRef, useFeedback } from '@/shared/components';
 import { DATE_FORMAT, formatNumber, ISO_DATE } from '@/shared/format';
 import { DISPLAY_TIME_ZONE } from '@/shared/i18n';
 import { ATT_NS, EmployeeSelect, legalEntityLabel, useLegalEntities } from '../../common';
 import { AttendancePermissions as P } from '../../permissions';
-import { CONSENT_METHODS, type CreateOvertimeRequest, type Finding, type OvertimeOutcome, type OvertimeStatus } from './api';
+import {
+  COMP_CHOICES,
+  CONSENT_METHODS,
+  type CompChoice,
+  type CreateOvertimeRequest,
+  type Finding,
+  type OvertimeCapWarnings,
+  type OvertimeOutcome,
+  type OvertimeStatus,
+} from './api';
+import { useChooseComp } from './queries';
 import { OVERTIME_NS } from './i18n';
 
 export const NS = OVERTIME_NS;
@@ -193,3 +203,123 @@ export function useMonthRange() {
 }
 
 export const hoursNumber = (minutes: number) => formatNumber(Math.round((minutes / 60) * 100) / 100);
+
+// Dev3 ta-p2 (BR-ATT-043 / 050)
+
+/** Where a request comes from: requested in advance or detected from punches (BR-ATT-043). */
+export function SourceTag({ source }: { source?: string | null }) {
+  const { t } = useTranslation(NS);
+  if (!source) return null;
+  return <Tag color={source === 'DETECTED' ? 'geekblue' : 'default'}>{t(`source.${source}`, { defaultValue: source })}</Tag>;
+}
+
+/** Overtime pay or time off in lieu (BR-ATT-050). */
+export function CompChoiceTag({ choice }: { choice?: string | null }) {
+  const { t } = useTranslation(NS);
+  if (!choice) return null;
+  return <Tag color={choice === 'TOIL' ? 'cyan' : 'default'}>{t(`compChoice.${choice}`, { defaultValue: choice })}</Tag>;
+}
+
+/**
+ * PAY / TOIL of a request while it is DRAFT or PENDING (BR-ATT-050); read-only afterwards. {@code self}: the ESS
+ * endpoint (the employee's own request).
+ */
+export function CompChoiceSelector({
+  request,
+  self = false,
+  editable = true,
+}: {
+  request: { id: UUID; status: string; compChoice?: CompChoice | null };
+  self?: boolean;
+  editable?: boolean;
+}) {
+  const { t } = useTranslation(NS);
+  const fb = useFeedback();
+  const choose = useChooseComp(request.id, self);
+  const open = editable && (request.status === 'DRAFT' || request.status === 'PENDING');
+  const value = (request.compChoice ?? 'PAY') as CompChoice;
+  if (!open) return <CompChoiceTag choice={value} />;
+  return (
+    <Space direction="vertical" size={4}>
+      <Radio.Group
+        aria-label={t('detail.chooseComp')}
+        value={value}
+        disabled={choose.isPending}
+        onChange={(e) => {
+          choose.mutate(e.target.value as CompChoice, { onSuccess: () => fb.done(t('detail.compSaved')) });
+        }}
+      >
+        {COMP_CHOICES.map((c) => (
+          <Radio key={c} value={c}>
+            {t(`compChoice.${c}`)}
+          </Radio>
+        ))}
+      </Radio.Group>
+      <Typography.Text type="secondary">{t('detail.compHint')}</Typography.Text>
+      {choose.error ? <ProblemAlert error={choose.error} /> : null}
+    </Space>
+  );
+}
+
+// Dev3 ta-p2-r2 (D-ta-dev3-05): cap warnings on detected drafts (read-only, never blocks)
+
+/** Label of a cap finding: the codes this round added first, then the shared finding labels, then the backend text. */
+function useCapFindingLabel() {
+  const { t } = useTranslation(NS);
+  return (f: Finding) =>
+    t(`capWarnings.finding.${f.code}`, { defaultValue: t(`finding.${f.code}`, { defaultValue: f.message }) });
+}
+
+/** One tag summarising the cap check of a draft, the findings in its tooltip. */
+export function CapWarningsTag({ warnings }: { warnings?: OvertimeCapWarnings | null }) {
+  const { t } = useTranslation(NS);
+  const label = useCapFindingLabel();
+  if (!warnings) return null;
+  if (warnings.findings.length === 0) return <Tag color="green">{t('capWarnings.ok')}</Tag>;
+  const tag = (
+    <Tag color={warnings.wouldBlock ? 'red' : 'gold'}>{warnings.wouldBlock ? t('capWarnings.block') : t('capWarnings.warn')}</Tag>
+  );
+  return (
+    <Space direction="vertical" size={0}>
+      <Tooltip title={warnings.findings.map(label).join(' ')}>{tag}</Tooltip>
+      {warnings.findings.map((f) => (
+        <Typography.Text key={f.code} type={f.severity === 'BLOCK' ? 'danger' : 'warning'} style={{ fontSize: 12 }}>
+          {label(f)}
+        </Typography.Text>
+      ))}
+    </Space>
+  );
+}
+
+/** The cap check of one draft as an alert (detail page); nothing when within limits. */
+export function CapWarningsAlert({ warnings }: { warnings?: OvertimeCapWarnings | null }) {
+  const { t } = useTranslation(NS);
+  const label = useCapFindingLabel();
+  if (!warnings || warnings.findings.length === 0) return null;
+  return (
+    <Alert
+      type={warnings.wouldBlock ? 'error' : 'warning'}
+      showIcon
+      style={{ marginBottom: 16 }}
+      message={t('capWarnings.title')}
+      description={
+        <Space direction="vertical">
+          <Typography.Text type="secondary">{t('capWarnings.hint')}</Typography.Text>
+          <List
+            size="small"
+            dataSource={warnings.findings}
+            renderItem={(f) => (
+              <List.Item>
+                <Space>
+                  <Tag color={f.severity === 'BLOCK' ? 'red' : 'gold'}>{t(`severity.${f.severity}`)}</Tag>
+                  <span>{label(f)}</span>
+                </Space>
+              </List.Item>
+            )}
+          />
+        </Space>
+      }
+    />
+  );
+}
+// end Dev3 ta-p2-r2

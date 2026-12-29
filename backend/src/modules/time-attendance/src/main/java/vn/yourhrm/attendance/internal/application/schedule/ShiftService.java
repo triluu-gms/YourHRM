@@ -36,20 +36,39 @@ import vn.yourhrm.shared.common.time.BusinessClock;
  *
  * <p>Once a shift is used by a pattern that an active schedule or rule uses, its time layout (times, breaks, standard
  * hours, day value, night window) is frozen, because daily results already rest on it: create a new shift instead.
- * Names, grace, rounding, windows and the group stay editable. Core hours (flex, BR-ATT-012) and split shifts
- * (BR-ATT-013) are Phase 2.
+ * Names, grace, rounding, windows and the group stay editable.
+ *
+ * <p>Phase 2 shift kinds: SPLIT (BR-ATT-013) has two or more blocks separated by unpaid fixed breaks flagged
+ * {@code splitGap} (not rest breaks: the VN-03 check looks at the longest block); FLEX (BR-ATT-012) uses start / end as
+ * the band in which work may lie, the standard hours as the hours required that day, and optional core hours inside
+ * the band against which late arrival / early departure are measured (grace applies to them).
  */
 @Service
 public class ShiftService {
 
-    public record BreakInput(LocalTime start, LocalTime end, Integer durationMin, boolean paid, boolean flexible) {
+    public record BreakInput(LocalTime start, LocalTime end, Integer durationMin, boolean paid, boolean flexible,
+            boolean splitGap) {
+
+        public BreakInput(LocalTime start, LocalTime end, Integer durationMin, boolean paid, boolean flexible) {
+            this(start, end, durationMin, paid, flexible, false);
+        }
     }
 
     public record ShiftInput(String code, String nameVi, String nameEn, LocalTime startTime, LocalTime endTime,
             Integer graceInMin, Integer graceOutMin, String roundingRuleCode, Integer punchWindowBeforeMin,
             Integer punchWindowAfterMin, Integer minMinutesHalfDay, Integer minMinutesFullDay, BigDecimal stdHours,
             BigDecimal dayValue, LocalTime nightWindowStart, LocalTime nightWindowEnd, String shiftGroupCode,
-            List<BreakInput> breaks) {
+            List<BreakInput> breaks, String shiftKind, LocalTime coreStartTime, LocalTime coreEndTime) {
+
+        public ShiftInput(String code, String nameVi, String nameEn, LocalTime startTime, LocalTime endTime,
+                Integer graceInMin, Integer graceOutMin, String roundingRuleCode, Integer punchWindowBeforeMin,
+                Integer punchWindowAfterMin, Integer minMinutesHalfDay, Integer minMinutesFullDay, BigDecimal stdHours,
+                BigDecimal dayValue, LocalTime nightWindowStart, LocalTime nightWindowEnd, String shiftGroupCode,
+                List<BreakInput> breaks) {
+            this(code, nameVi, nameEn, startTime, endTime, graceInMin, graceOutMin, roundingRuleCode,
+                    punchWindowBeforeMin, punchWindowAfterMin, minMinutesHalfDay, minMinutesFullDay, stdHours, dayValue,
+                    nightWindowStart, nightWindowEnd, shiftGroupCode, breaks, null, null, null);
+        }
     }
 
     public record ShiftView(UUID id, String code, String nameVi, String nameEn, LocalTime startTime,
@@ -57,8 +76,11 @@ public class ShiftService {
             int graceOutMin, String roundingRuleCode, int punchWindowBeforeMin, int punchWindowAfterMin,
             Integer minMinutesHalfDay, Integer minMinutesFullDay, BigDecimal stdHours, BigDecimal dayValue,
             LocalTime nightWindowStart, LocalTime nightWindowEnd, String shiftGroupCode, List<BreakData> breaks,
-            String status, int version) {
+            String status, int version, String shiftKind, LocalTime coreStartTime, LocalTime coreEndTime,
+            int blockCount) {
     }
+
+    public static final java.util.Set<String> KINDS = java.util.Set.of("FIXED", "SPLIT", "FLEX");
 
     /** A saved shift plus the statutory warnings of its layout. */
     public record ShiftResult(ShiftView shift, List<String> warnings) {
@@ -128,6 +150,10 @@ public class ShiftService {
         if (in.startTime() == null || in.endTime() == null) {
             throw invalid("shift-times-required", "The start and end times are required");
         }
+        String kind = in.shiftKind() == null ? "FIXED" : ScheduleInputs.upperOrNull(in.shiftKind());
+        if (!KINDS.contains(kind)) {
+            throw invalid("invalid-shift-kind", "The shift kind is FIXED, SPLIT or FLEX");
+        }
         List<BreakData> breaks = new ArrayList<>();
         List<ShiftLayout.Break> layoutBreaks = new ArrayList<>();
         int seq = 1;
@@ -135,14 +161,44 @@ public class ShiftService {
             int duration = b.durationMin() != null ? b.durationMin()
                     : b.start() != null && b.end() != null
                             ? Math.floorMod((b.end().toSecondOfDay() - b.start().toSecondOfDay()) / 60, 1440) : 0;
+            if (b.splitGap() && !"SPLIT".equals(kind)) {
+                throw invalid("split-gap-split-only", "Only a SPLIT shift has gaps between blocks");
+            }
             breaks.add(new BreakData(seq++, b.flexible() ? null : b.start(), b.flexible() ? null : b.end(), duration,
-                    b.paid(), b.flexible()));
-            layoutBreaks.add(new ShiftLayout.Break(b.start(), b.end(), duration, b.paid(), b.flexible()));
+                    b.paid(), b.flexible(), b.splitGap()));
+            layoutBreaks.add(new ShiftLayout.Break(b.start(), b.end(), duration, b.paid(), b.flexible(),
+                    b.splitGap()));
         }
         ShiftLayout layout = new ShiftLayout(in.startTime(), in.endTime(), layoutBreaks);
         List<String> problems = layout.breakProblems();
         if (!problems.isEmpty()) {
             throw invalid(problems.getFirst(), "The breaks do not fit the shift: " + problems);
+        }
+        if ("SPLIT".equals(kind) && !layout.isSplit()) {
+            throw invalid("split-gap-required", "A SPLIT shift needs at least one gap (an unpaid fixed break flagged"
+                    + " splitGap) between two blocks");
+        }
+        LocalTime coreStart = in.coreStartTime();
+        LocalTime coreEnd = in.coreEndTime();
+        if ((coreStart == null) != (coreEnd == null)) {
+            throw invalid("invalid-core-hours", "Give both ends of the core hours, or neither");
+        }
+        if (coreStart != null) {
+            if (!"FLEX".equals(kind)) {
+                throw invalid("core-hours-flex-only", "Core hours belong to a FLEX shift only (BR-ATT-012)");
+            }
+            int cs = layout.offset(coreStart);
+            int ce = layout.offset(coreEnd);
+            if (ce == 0) {
+                ce = layout.spanMinutes();
+            }
+            if (ce <= cs || ce > layout.spanMinutes()) {
+                throw invalid("core-hours-outside-band", "The core hours lie inside the flexible band "
+                        + in.startTime() + "-" + in.endTime() + ", start before end");
+            }
+        }
+        if ("FLEX".equals(kind) && in.stdHours() == null) {
+            throw invalid("flex-hours-required", "A FLEX shift needs the hours required per day (stdHours)");
         }
         int working = layout.workingMinutes();
         int graceIn = minutes(in.graceInMin(), 0, 240, "grace-in");
@@ -174,7 +230,7 @@ public class ShiftService {
         ShiftData data = new ShiftData(code, name(in.nameVi()), optionalText(in.nameEn()), in.startTime(),
                 in.endTime(), graceIn, graceOut, ScheduleInputs.upperOrNull(in.roundingRuleCode()), before, after,
                 half, full, stdHours, dayValue, in.nightWindowStart(), in.nightWindowEnd(),
-                ScheduleInputs.upperOrNull(in.shiftGroupCode()));
+                ScheduleInputs.upperOrNull(in.shiftGroupCode()), kind, coreStart, coreEnd);
         return new Validated(data, layout, breaks);
     }
 
@@ -192,7 +248,9 @@ public class ShiftService {
         return !a.startTime().equals(b.startTime()) || !a.endTime().equals(b.endTime())
                 || a.stdHours().compareTo(b.stdHours()) != 0 || a.dayValue().compareTo(b.dayValue()) != 0
                 || !Objects.equals(a.nightWindowStart(), b.nightWindowStart())
-                || !Objects.equals(a.nightWindowEnd(), b.nightWindowEnd()) || !current.breaks().equals(v.breaks());
+                || !Objects.equals(a.nightWindowEnd(), b.nightWindowEnd()) || !current.breaks().equals(v.breaks())
+                || !Objects.equals(a.shiftKind(), b.shiftKind()) || !Objects.equals(a.coreStartTime(), b.coreStartTime())
+                || !Objects.equals(a.coreEndTime(), b.coreEndTime());
     }
 
     /** VN-01 / VN-03 checks against legal parameters ({@code [verify-legal]}); a missing parameter is a warning too. */
@@ -207,11 +265,12 @@ public class ShiftService {
         if (dueAfter.isEmpty() || minBreak.isEmpty()) {
             out.add("legal-parameter-missing:" + (dueAfter.isEmpty() ? AttendanceLegalParameters.BREAK_DUE_AFTER_MIN
                     : minKey) + " (break not checked)");
-        } else if (layout.spanMinutes() >= dueAfter.get().asInt()
-                && layout.breakMinutes() < minBreak.get().asInt()) {
-            out.add("break-below-legal-minimum: " + layout.breakMinutes() + " min of break for a "
-                    + layout.spanMinutes() + "-minute shift; the legal minimum is " + minBreak.get().asInt()
-                    + " min [verify-legal]");
+        } else if (layout.longestBlockMinutes() >= dueAfter.get().asInt()
+                && layout.breakMinutesInLongestBlock() < minBreak.get().asInt()) {
+            // split shifts (BR-ATT-013): the gap between blocks is not a rest break, the longest block is checked
+            out.add("break-below-legal-minimum: " + layout.breakMinutesInLongestBlock() + " min of break for a "
+                    + layout.longestBlockMinutes() + "-minute " + (layout.isSplit() ? "block" : "shift")
+                    + "; the legal minimum is " + minBreak.get().asInt() + " min [verify-legal]");
         }
         var maxDay = legal.find(AttendanceLegalParameters.MAX_NORMAL_HOURS_DAY, Scope.tenant(), today);
         if (maxDay.isEmpty()) {
@@ -233,12 +292,14 @@ public class ShiftService {
     static ShiftView view(ShiftRow r) {
         ShiftData d = r.data();
         ShiftLayout layout = new ShiftLayout(d.startTime(), d.endTime(), r.breaks().stream()
-                .map(b -> new ShiftLayout.Break(b.start(), b.end(), b.durationMin(), b.paid(), b.flexible()))
+                .map(b -> new ShiftLayout.Break(b.start(), b.end(), b.durationMin(), b.paid(), b.flexible(),
+                        b.splitGap()))
                 .toList());
         return new ShiftView(r.id(), d.code(), d.nameVi(), d.nameEn(), d.startTime(), d.endTime(),
                 r.crossesMidnight(), layout.spanMinutes(), layout.workingMinutes(), d.graceInMin(), d.graceOutMin(),
                 d.roundingRuleCode(), d.punchWindowBeforeMin(), d.punchWindowAfterMin(), d.minMinutesHalfDay(),
                 d.minMinutesFullDay(), d.stdHours(), d.dayValue(), d.nightWindowStart(), d.nightWindowEnd(),
-                d.shiftGroupCode(), r.breaks(), r.status(), r.version());
+                d.shiftGroupCode(), r.breaks(), r.status(), r.version(), d.shiftKind(), d.coreStartTime(),
+                d.coreEndTime(), layout.blocks().size());
     }
 }

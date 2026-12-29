@@ -48,6 +48,19 @@ class AttendancePermissionCatalogue implements PermissionCatalogue {
                         "Resolve quarantined punches"),
                 of(AttendancePermissions.PUNCH_VOID, UPDATE, "Hủy lô import dữ liệu chấm công",
                         "Void punch import batches").asPrivileged(),
+                // Dev2 ta-p2: online time capture
+                of(AttendancePermissions.DEVICE_INGEST, CREATE, "Đẩy lượt chấm từ connector máy chấm công / API",
+                        "Push punches from device connectors / the API"),
+                of(AttendancePermissions.GEOFENCE_VIEW, VIEW, "Xem vùng chấm công (geofence, Wi-Fi)",
+                        "View check-in zones (geofence, Wi-Fi)"),
+                of(AttendancePermissions.GEOFENCE_UPDATE, UPDATE, "Cấu hình vùng chấm công (geofence, Wi-Fi)",
+                        "Configure check-in zones (geofence, Wi-Fi)"),
+                of(AttendancePermissions.PUNCH_CHECKIN, CREATE, "Tự chấm công trên mobile / web",
+                        "Check in / out on mobile / web"),
+                of(AttendancePermissions.PUNCH_REVIEW, UPDATE, "Rà soát lượt chấm mobile / web cần xem xét",
+                        "Review mobile / web punches held for review"),
+                of(AttendancePermissions.CAPTURE_SENSITIVE_VIEW, VIEW, "Xem vị trí GPS và ảnh selfie khi chấm công",
+                        "View GPS position and selfie of check-ins").asSensitive(),
                 of(AttendancePermissions.TIMESHEET_VIEW, VIEW, "Xem bảng công ngày", "View daily timesheets"),
                 of(AttendancePermissions.TIMESHEET_UPDATE, UPDATE, "Điều chỉnh và tính lại bảng công",
                         "Edit and recalculate timesheets"),
@@ -106,6 +119,49 @@ class AttendancePermissionCatalogue implements PermissionCatalogue {
                         "Import the attendance result"),
                 of(AttendancePermissions.JOB_RUN, UPDATE, "Chạy job đêm của chấm công", "Run the T&A nightly job"),
                 of(AttendancePermissions.REPORT_EXPORT, EXPORT, "Xuất báo cáo chấm công ra Excel",
-                        "Export T&A reports to Excel"));
+                        "Export T&A reports to Excel"),
+                // Dev1 ta-p2
+                of(AttendancePermissions.DAY_SWAP_VIEW, VIEW, "Xem hoán đổi ngày làm việc", "View day swaps"),
+                of(AttendancePermissions.DAY_SWAP_UPDATE, UPDATE, "Cập nhật hoán đổi ngày làm việc và ngày làm bù",
+                        "Change day swaps and make-up days"),
+                of(AttendancePermissions.ROSTER_VIEW, VIEW, "Xem phân ca", "View rosters"),
+                of(AttendancePermissions.ROSTER_UPDATE, UPDATE, "Lập và chỉnh sửa phân ca", "Plan and edit rosters"),
+                of(AttendancePermissions.ROSTER_PUBLISH, UPDATE, "Công bố phân ca", "Publish rosters"),
+                of(AttendancePermissions.ROSTER_OVERRIDE, UPDATE, "Công bố phân ca vi phạm kiểm tra hợp lệ có lý do",
+                        "Publish rosters with validation findings, with a reason").asPrivileged(),
+                of(AttendancePermissions.SHIFT_SWAP_REQUEST, CREATE, "Yêu cầu và trả lời đổi ca",
+                        "Request and answer shift swaps"),
+                of(AttendancePermissions.SHIFT_SWAP_VIEW, VIEW, "Xem yêu cầu đổi ca", "View shift swap requests"),
+                // Dev3 ta-p2
+                of(AttendancePermissions.POLICY_VIEW, VIEW, "Xem bộ chính sách chấm công", "View T&A policy sets"),
+                of(AttendancePermissions.POLICY_UPDATE, UPDATE, "Cấu hình và gán bộ chính sách chấm công",
+                        "Configure and assign T&A policy sets"),
+                of(AttendancePermissions.TOIL_VIEW, VIEW, "Xem số dư nghỉ bù", "View TOIL balances"),
+                of(AttendancePermissions.TOIL_MANAGE, UPDATE, "Điều chỉnh số dư nghỉ bù, chạy hết hạn nghỉ bù",
+                        "Adjust TOIL balances and run TOIL expiry"),
+                // end Dev3 ta-p2
+                // Dev4 ta-p2
+                of(AttendancePermissions.TRIP_VIEW, VIEW, "Xem đơn công tác và làm việc tại nhà",
+                        "View business trips and WFH requests"),
+                of(AttendancePermissions.TRIP_REQUEST, CREATE, "Đăng ký công tác và làm việc tại nhà",
+                        "Request business trips and WFH"),
+                of(AttendancePermissions.TRIP_MANAGE, UPDATE, "Hủy công tác / làm việc tại nhà đã duyệt",
+                        "Cancel approved business trips and WFH"),
+                of(AttendancePermissions.TEAM_CALENDAR_VIEW, VIEW, "Xem lịch nghỉ của nhóm", "View the team calendar"),
+                of(AttendancePermissions.TEAM_CALENDAR_CONFIG, UPDATE, "Cấu hình định biên tối thiểu theo đơn vị",
+                        "Configure minimum staffing per unit"),
+                of(AttendancePermissions.MSS_VIEW, VIEW, "Xem bảng điều khiển chấm công của quản lý",
+                        "View the manager attendance dashboard"),
+                of(AttendancePermissions.TIMESHEET_CONFIRM, CREATE, "Xác nhận bảng công tháng của tôi",
+                        "Confirm my monthly timesheet"),
+                of(AttendancePermissions.TIMESHEET_SIGNOFF, UPDATE, "Ký duyệt bảng công của đơn vị",
+                        "Sign off unit timesheets"),
+                of(AttendancePermissions.ESCALATION_RUN, UPDATE, "Chạy leo thang yêu cầu chờ duyệt trước chốt kỳ",
+                        "Run escalation of pending requests before close"),
+                // end Dev4 ta-p2
+                // Dev4 ta-p2-r3
+                of(AttendancePermissions.TIMESHEET_DISPUTE_CLOSE, UPDATE, "Đóng khiếu nại bảng công chỉ có bình luận",
+                        "Close comment-only timesheet disputes"));
+                // end Dev4 ta-p2-r3
     }
 }
