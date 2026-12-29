@@ -24,6 +24,7 @@ import { appraisalRoutes } from './areas/appraisal/routes';
 import { trainingRoutes } from './areas/training/routes';
 import { expenseRoutes } from './areas/expense/routes';
 import { organisationRoutes } from './areas/organisation/routes'; // Dev1 ppl-p2
+import { handoffsRoutes } from './areas/handoffs/routes'; // P2C Dev2
 import { familyMemberForm } from './areas/family/forms';
 import './common/i18n';
 
@@ -54,6 +55,7 @@ export const peopleRoutes = [
   ...trainingRoutes,
   ...expenseRoutes,
   ...organisationRoutes, // Dev1 ppl-p2
+  ...handoffsRoutes, // P2C Dev2
 ];
 
 /** Public People pages outside the admin shell (no session): the pre-hire portal (BR-PPL-061). */

@@ -118,6 +118,19 @@ public class HireService {
     public record CancelRequest(String reasonCode, String reason, Integer version) {
     }
 
+    /**
+     * Where a hire comes from: the hire wizard ({@link #APP}) or a Recruitment hand-off (P2C, BR-PPL-050..053:
+     * {@code REC_HANDOFF} with the rec {@code hire_id}, stored in {@code hr.employment.rec_hire_id}).
+     */
+    public record Origin(String source, UUID recHireId) {
+
+        public static final Origin APP = new Origin("APP", null);
+
+        public static Origin recruitment(UUID hireId) {
+            return new Origin("REC_HANDOFF", hireId);
+        }
+    }
+
     private final HrDb db;
     private final EmploymentStore store;
     private final PersonService persons;
@@ -211,6 +224,11 @@ public class HireService {
 
     @HrTransactional
     public HireResult hire(HireRequest req) {
+        return hire(req, Origin.APP);
+    }
+
+    @HrTransactional
+    public HireResult hire(HireRequest req, Origin origin) {
         requireFields(req);
         UUID le = req.legalEntityId();
         LocalDate hireDate = req.hireDate();
@@ -229,7 +247,7 @@ public class HireService {
                 throw ApiException.unprocessable("person-required", "Either personId or person data is required");
             }
             var r = persons.createOrMatch(new PersonService.CreatePerson(req.person().data(),
-                    req.person().identifiers(), "APP", req.person().acknowledgeWarnings()));
+                    req.person().identifiers(), origin.source(), req.person().acknowledgeWarnings()));
             if (!r.created()) {
                 var c = r.match().blocking().getFirst();
                 throw new ApiException(HttpStatus.CONFLICT, "person-exists", "A person with the same national "
@@ -271,21 +289,28 @@ public class HireService {
         Row row = new Row(employmentId, personId, le, employeeNo, hireType, hireDate, originalHire,
                 req.seniorityDate() != null ? req.seniorityDate() : hireDate, req.probationEndDate(), null, null,
                 "PRE_HIRE", req.workerCategoryCode(), req.employeeCategoryCode(), req.workingRegimeCode(), null,
-                previous, "APP", 0);
+                previous, origin.source(), 0);
         try {
             store.insert(row, actor());
         } catch (DataIntegrityViolationException ex) {
             throw translate(ex);
         }
+        if (origin.recHireId() != null) {
+            db.jdbc().sql("update hr.employment set rec_hire_id = :h where tenant_id = :t and id = :id")
+                    .param("h", origin.recHireId()).param("t", tenant()).param("id", employmentId).update();
+        }
         // 5. decision (pending until approved), assignment, contract, salary
         // F2 (integration): the foundation now issues the decision PENDING_APPROVAL itself
         var decision = decisions.issuePending(new DecisionService.Issue(le, "HIRE", employmentId, hireDate,
                 req.signatoryName(), req.signatoryTitle(), null));
-        var assignment = assignments.createInitial(employmentId, req.assignment(), hireDate, decision.id(), "APP");
+        var assignment = assignments.createInitial(employmentId, req.assignment(), hireDate, decision.id(),
+                origin.source());
         ContractTerms terms = req.contract().startDate() != null ? req.contract()
                 : req.contract().withTerm(req.contract().contractTypeCode(), hireDate, req.contract().endDate());
-        var contract = contracts.createInitial(employmentId, terms, InitialSource.app());
-        var salary = salaries.createInitial(employmentId, req.salary(), hireDate, decision.id(), null, "APP");
+        var contract = contracts.createInitial(employmentId, terms,
+                new InitialSource(origin.source(), 0, null, null));
+        var salary = salaries.createInitial(employmentId, req.salary(), hireDate, decision.id(), null,
+                origin.source());
         List<Warning> warnings = new ArrayList<>(salary.warnings());
         // 6. approval
         Map<String, Object> summary = new LinkedHashMap<>();
@@ -302,7 +327,8 @@ public class HireService {
         HireDecisions.linkWorkflow(db, decision.id(), started.instanceId());
         audit.record(new BusinessAction("REQUEST_HIRE", "hr", "employment", employmentId, le,
                 PrimaryEmploymentService.details("employeeNo", employeeNo, "hireType", hireType, "hireDate", hireDate,
-                        "personCreated", created, "workflowInstanceId", started.instanceId())));
+                        "personCreated", created, "workflowInstanceId", started.instanceId(), "source", origin.source(),
+                        "recHireId", origin.recHireId())));
         String status = "PENDING_APPROVAL";
         if ("APPROVED".equals(started.status())) {
             status = resolve(employmentId, started.instanceId(), "APPROVED").map(Row::status)

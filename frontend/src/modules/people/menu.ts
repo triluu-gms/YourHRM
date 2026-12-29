@@ -14,6 +14,8 @@ export const peopleMenu: MenuEntry[] = [
     children: [
       { key: 'people-employees', labelKey: 'nav.people.employees', path: '/people/employees', permissions: [P.EMPLOYEE_VIEW] },
       { key: 'people-hire', labelKey: 'nav.people.hire', path: '/people/hires/new', permissions: [P.EMPLOYMENT_CREATE] },
+      // P2C Dev2: Recruitment hand-offs (BR-PPL-050..053)
+      { key: 'people-hire-handoffs', labelKey: 'nav.people.hireHandoffs', path: '/people/hire-handoffs', permissions: [P.EMPLOYMENT_CREATE] },
       { key: 'people-salary-records', labelKey: 'nav.people.salaryRecords', path: '/people/salary-records', permissions: [P.COMPENSATION_VIEW] },
       { key: 'people-separations', labelKey: 'nav.people.separations', path: '/people/separations', permissions: [P.SEPARATION_VIEW] },
       // Dev3 ppl-p2

@@ -1,0 +1,54 @@
+{
+  "$schema" : "https://json-schema.org/draft/2020-12/schema",
+  "$id" : "https://schemas.yourhrm.vn/events/people/HireHandoffProcessed.v1.schema.json",
+  "title" : "people.HireHandoffProcessed v1",
+  "description" : "Payload of people.HireHandoffProcessed (People outbox, NFR-PPL-002). The envelope (event_id, event_type, schema_version, tenant_id, legal_entity_id, occurred_at, effective_date, producer, correlation_id, causation_id, retro, person_id, employment_id, initial_load header) is carried by hr.outbox_event columns. No P3 value (D7). Generated from HireHandoffProcessed; a breaking change needs a new schema version.",
+  "x-eventType" : "people.HireHandoffProcessed",
+  "x-schemaVersion" : 1,
+  "type" : "object",
+  "additionalProperties" : false,
+  "required" : [ "tenantId", "legalEntityId", "hireId", "status", "personId", "employmentId", "assignmentId", "contractId", "reasonCode", "reason", "startDate" ],
+  "properties" : {
+    "tenantId" : {
+      "type" : "string",
+      "format" : "uuid"
+    },
+    "legalEntityId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "hireId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "status" : {
+      "type" : [ "string", "null" ]
+    },
+    "personId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "employmentId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "assignmentId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "contractId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "reasonCode" : {
+      "type" : [ "string", "null" ]
+    },
+    "reason" : {
+      "type" : [ "string", "null" ]
+    },
+    "startDate" : {
+      "type" : [ "string", "null" ],
+      "format" : "date"
+    }
+  }
+}
