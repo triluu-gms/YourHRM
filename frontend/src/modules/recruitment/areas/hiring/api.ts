@@ -285,4 +285,6 @@ export const hiringApi = {
     http.post<RetentionResult>(`${BASE}/privacy/retention/run`, undefined, { params: { dryRun } }),
   leftovers: (candidateId: UUID) => http.get<PrivacyLeftovers>(`${BASE}/candidates/${candidateId}/privacy/leftovers`),
   anonymise: (candidateId: UUID) => http.post<AnonymiseResult>(`${BASE}/candidates/${candidateId}/anonymise`),
+  /** A candidate-portal link of purpose PRIVACY: the candidate reviews and changes their consents (BR-REC-059, P2C). */
+  privacyPortalLink: (candidateId: UUID) => http.post<{ link: string }>(`${BASE}/candidates/${candidateId}/privacy/portal-link`),
 };

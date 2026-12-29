@@ -12,6 +12,7 @@ import {
   INTERVIEW_TYPES,
   PANEL_ROLES,
   RENEGOTIABLE,
+  selectionApi,
   type AssessmentView,
   type InterviewType,
   type InterviewView,
@@ -22,6 +23,7 @@ import {
 import { InterviewWhen, NS, StatusTag } from './components';
 import { draftFrom, OfferDraftForm } from './OfferPages';
 import { useAssessments, useCreateOffer, useInterviewActions, useInterviews, useOffers, useScorecards } from './queries';
+import { PortalLinkButton } from '../public/PortalLinkButton';
 
 interface ScheduleForm {
   interviewType: InterviewType;
@@ -135,6 +137,7 @@ export function ApplicationSelectionPage({ applicationId }: { applicationId: UUI
                       </Button>
                     </PermissionGate>
                     <PermissionGate anyOf={[P.INTERVIEW_MANAGE]}>
+                      {r.status === 'PROPOSED' ? <PortalLinkButton size="small" issue={() => selectionApi.interviewPortalLink(r.id)} /> : null}
                       {r.status === 'SCHEDULED' ? (
                         <>
                           <Button size="small" onClick={() => interviewActions.complete.mutateAsync(r.id).catch(fb.failed)}>

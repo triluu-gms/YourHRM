@@ -328,6 +328,9 @@ export const selectionApi = {
   respondOffer: (id: UUID, body: { response: OfferResponse; declineReasonCode?: string | null; comment?: string | null }) =>
     http.post<OfferView>(`${BASE}/offers/${id}/response`, body),
   renegeOffer: (id: UUID, reasonCode: string) => http.post<OfferView>(`${BASE}/offers/${id}/renege`, { reasonCode }),
+  /** Candidate-portal links (`/candidate-portal#<link>`, D-rec-dev3-02): OFFER to answer a SENT offer, INTERVIEW to pick a slot. */
+  offerPortalLink: (id: UUID) => http.post<{ link: string }>(`${BASE}/offers/${id}/portal-link`),
+  interviewPortalLink: (id: UUID) => http.post<{ link: string }>(`${BASE}/interviews/${id}/portal-link`),
 
   offerAnalytics: (p: Period) => http.get<OfferAnalytics>(`${BASE}/reports/offer-analytics`, { params: { ...p } }),
   interviewerActivity: (p: Period) =>

@@ -8,9 +8,10 @@ import { PermissionGate, usePermission } from '@/shared/auth';
 import { DescriptionList, MoneyInput, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
 import { formatDate, formatDateTime, formatMoney } from '@/shared/format';
 import { RecruitmentPermissions as P } from '../../permissions';
-import { OFFER_RESPONSES, type Finding, type OfferDraft, type OfferResponse, type OfferView } from './api';
+import { OFFER_RESPONSES, selectionApi, type Finding, type OfferDraft, type OfferResponse, type OfferView } from './api';
 import { FindingsList, findingsOf, NS, StatusTag } from './components';
 import { useOffer, useOfferActions } from './queries';
+import { PortalLinkButton } from '../public/PortalLinkButton';
 
 interface DraftForm {
   startDate: Dayjs;
@@ -252,6 +253,9 @@ export function OfferDetailPage({ offerId }: { offerId: UUID }) {
         </Card>
         <PermissionGate anyOf={[P.OFFER_RESPOND]}>
           {o.status === 'SENT' ? <Button onClick={() => setDialog('respond')}>{t('offer.respond')}</Button> : null}
+        </PermissionGate>
+        <PermissionGate anyOf={[P.OFFER_MANAGE]}>
+          {o.status === 'SENT' ? <PortalLinkButton issue={() => selectionApi.offerPortalLink(o.id)} /> : null}
         </PermissionGate>
         <Link to="/recruitment/applications/$applicationId/selection" params={{ applicationId: o.applicationId }}>
           {t('app.title')}

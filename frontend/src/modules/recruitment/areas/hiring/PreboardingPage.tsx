@@ -8,6 +8,7 @@ import { RecruitmentPermissions as P } from '../../permissions';
 import type { PreboardingItem } from './api';
 import { useChecklist, useChecklistActions } from './queries';
 import { CodeTag, NS, ReasonButton } from './components';
+import { portalUrl } from '../public/PortalLinkButton';
 
 /**
  * `/recruitment/applications/$applicationId/preboarding`: the checklist of an accepted offer (BR-REC-048/049), the
@@ -34,7 +35,7 @@ export function PreboardingPage({ applicationId }: { applicationId: UUID }) {
         extra={
           <Space>
             <PermissionGate anyOf={P.PREBOARDING_VERIFY}>
-              <Button onClick={() => actions.portalLink.mutateAsync().then((r) => setLink(r.link)).catch(feedback.failed)}>
+              <Button onClick={() => actions.portalLink.mutateAsync().then((r) => setLink(portalUrl(r.link))).catch(feedback.failed)}>
                 {t('preboarding.portalLink')}
               </Button>
             </PermissionGate>
