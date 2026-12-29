@@ -203,6 +203,40 @@ class LabourBookIT extends SeparationTestBase {
                 .isEqualTo("hr.labour_book_entry");
     }
 
+    /** P2C, BR-PPL-140: the whole book of the legal entity as one PDF from the tenant's HR_LABOUR_BOOK template. */
+    @Test
+    void theWholeBookIsPrintedAsOnePdf() throws Exception {
+        World w = world("book-pdf-all");
+        identity(w.hr(), w.emp().personId(), "079190004568");
+        UUID template = UUID.fromString(JsonPath.read(body(postJson(w.hr(), "/api/v1/core/document-templates",
+                "{\"code\":\"HR_LABOUR_BOOK\"}").andExpect(status().isCreated())), "$.id"));
+        String html = """
+                <html><body><h1>SỔ QUẢN LÝ LAO ĐỘNG</h1><p>{{book.legal_entity}} - {{book.as_of}} - {{book.count}}</p>
+                <div style="white-space: pre-line">{{book.entries}}</div></body></html>""";
+        String uploaded = mvc.perform(multipart("/api/v1/core/document-templates/" + template + "/versions")
+                        .file(new MockMultipartFile("file", "so.html", "text/html", html.getBytes(StandardCharsets.UTF_8)))
+                        .param("validFrom", "2020-01-01").with(as(w.hr())))
+                .andReturn().getResponse().getContentAsString();
+        UUID version = UUID.fromString(JsonPath.read(uploaded, "$.versions[0].id"));
+        mvc.perform(post("/api/v1/core/document-templates/" + template + "/versions/" + version + "/publish")
+                .with(as(w.hr()))).andExpect(status().isOk());
+
+        String generated = body(mvc.perform(post(BOOK + "/pdf").param("legalEntityId", w.le().toString())
+                        .param("asOf", "2026-03-01").with(as(w.hr())).contentType(MediaType.APPLICATION_JSON))
+                .andDo(FAIL_ON_500).andExpect(status().isOk()));
+        UUID doc = UUID.fromString(JsonPath.read(generated, "$.documentId"));
+        try (PDDocument d = Loader.loadPDF(stored(w.tenant(), doc))) {
+            String text = new PDFTextStripper().getText(d).replaceAll("\\R", " ");
+            assertThat(text).contains("SỔ QUẢN LÝ LAO ĐỘNG").contains("Nguyễn An").contains("079190004568")
+                    .contains("Loại hợp đồng: HĐLĐ không xác định thời hạn").contains("01/03/2026");
+        }
+        assertThat(ADMIN.queryForObject("select owner_entity_type from core.document where id = ?", String.class, doc))
+                .isEqualTo("hr.labour_book");
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from audit.audit_event where tenant_id = ? and action = 'EXPORT_LABOUR_BOOK_PDF'""",
+                Integer.class, w.tenant())).isEqualTo(1);
+    }
+
     @Test
     void theBookIsScopedPerLegalEntityAndTenant() throws Exception {
         World w = world("book-scope");

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, DatePicker, Empty, Space, Typography } from 'antd';
-import { FileExcelOutlined } from '@ant-design/icons';
+import { FileExcelOutlined, FilePdfOutlined } from '@ant-design/icons';
 import { Link } from '@tanstack/react-router';
 import type { Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
@@ -11,7 +11,7 @@ import { DATE_FORMAT, formatDate, formatMoney } from '@/shared/format';
 import { CodeLabel, LegalEntitySelect, OrgUnitName, toIsoDate } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
 import type { LabourBookEntry } from './api';
-import { useExportLabourBook, useLabourBook, useLabourBookEntryPdf } from './queries';
+import { useExportLabourBook, useLabourBook, useLabourBookEntryPdf, useLabourBookPdf } from './queries';
 import { IdentityNotice, useLegalEntityChoice, useReportCodeLabels } from './shared';
 import './i18n';
 
@@ -36,6 +36,7 @@ export function LabourBookPage() {
   const query = useLabourBook(legalEntityId, asOfIso);
   const exporter = useExportLabourBook();
   const entryPdf = useLabourBookEntryPdf();
+  const bookPdf = useLabourBookPdf();
   const book = query.data;
 
   const run = async (fn: () => Promise<unknown>, done: string) => {
@@ -66,6 +67,19 @@ export function LabourBookPage() {
               }
             >
               {tr('common.export')}
+            </Button>
+            <Button
+              icon={<FilePdfOutlined />}
+              disabled={!legalEntityId}
+              loading={bookPdf.isPending}
+              onClick={() =>
+                void run(
+                  () => bookPdf.mutateAsync({ legalEntityId: legalEntityId as UUID, asOf: asOfIso }),
+                  tr('common.pdfReady'),
+                )
+              }
+            >
+              {tr('labourBook.bookPdf')}
             </Button>
           </PermissionGate>
         }

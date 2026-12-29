@@ -238,6 +238,9 @@ export const labourBookApi = {
     http.get<LabourBook>('/people/reports/labour-book', { params: { legalEntityId, asOf } }),
   export: (legalEntityId: UUID, asOf?: ISODate) =>
     http.download('/people/reports/labour-book/export', { params: { legalEntityId, asOf } }),
+  /** BR-PPL-140: the whole book of a legal entity as one PDF (Core template HR_LABOUR_BOOK). */
+  bookPdf: (legalEntityId: UUID, asOf?: ISODate) =>
+    http.post<GeneratedDocument>('/people/reports/labour-book/pdf', undefined, { params: { legalEntityId, asOf } }),
   entryPdf: (employmentId: UUID, asOf?: ISODate) =>
     http.post<GeneratedDocument>(`/people/reports/labour-book/employments/${employmentId}/pdf`, undefined, { params: { asOf } }),
 };

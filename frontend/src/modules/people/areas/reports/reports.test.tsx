@@ -182,6 +182,28 @@ describe('LabourBookPage', () => {
   });
 });
 
+describe('LabourBookPage whole-book PDF (BR-PPL-140)', () => {
+  it('prints the whole book of the legal entity', async () => {
+    const seen: (string | null)[] = [];
+    server.use(
+      ...lookups,
+      http.get(`${API}/people/reports/labour-book`, () =>
+        HttpResponse.json({ legalEntityId: LE, asOf: '2026-11-11', identityRevealed: false, salaryColumns: 0, entries: [] }),
+      ),
+      http.post(`${API}/people/reports/labour-book/pdf`, ({ request }) => {
+        seen.push(new URL(request.url).searchParams.get('legalEntityId'));
+        return HttpResponse.json({ documentId: 'doc-1', mediaType: 'application/pdf' });
+      }),
+      http.post(`${API}/core/documents/doc-1/download-link`, () => HttpResponse.json({ url: 'about:blank' })),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<LabourBookPage />);
+    await user.click(await screen.findByRole('button', { name: /Print whole book/ }));
+    await waitFor(() => expect(seen).toEqual([LE]));
+  });
+});
+
 describe('IntegrationInboxPage', () => {
   it('filters by status', async () => {
     const seen: (string | null)[] = [];

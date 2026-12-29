@@ -56,6 +56,14 @@ class LabourBookController {
                 .body(x.content());
     }
 
+    /** BR-PPL-140 (P2C): the whole book of the legal entity as one PDF (Core template HR_LABOUR_BOOK). */
+    @PostMapping("/pdf")
+    @RequiresPermission(PeoplePermissions.STATUTORY_REPORT_EXECUTE)
+    public Generated bookPdf(@RequestParam("legalEntityId") UUID legalEntityId,
+            @RequestParam(name = "asOf", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOf) {
+        return book.bookPdf(legalEntityId, asOf);
+    }
+
     @PostMapping("/employments/{employmentId}/pdf")
     @RequiresPermission(PeoplePermissions.STATUTORY_REPORT_EXECUTE)
     public Generated entryPdf(@PathVariable UUID employmentId,
