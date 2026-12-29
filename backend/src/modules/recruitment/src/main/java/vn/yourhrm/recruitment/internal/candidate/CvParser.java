@@ -25,5 +25,13 @@ public interface CvParser {
     /** Short name of the adapter (shown to the recruiter, e.g. {@code stub}). */
     String name();
 
+    /**
+     * True when the parser processes the CV outside Vietnam (NFR-REC-006): it is called only for a tenant that opted in
+     * ({@code rec.cv_parser_cross_border_opt_in}); otherwise the CV is stored unparsed.
+     */
+    default boolean crossBorder() {
+        return false;
+    }
+
     ParsedCv parse(String fileName, String mediaType, byte[] content);
 }

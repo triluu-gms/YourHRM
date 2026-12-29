@@ -53,6 +53,11 @@ public class PlanningCatalogues implements ProcessTypeCatalogue, SettingCatalogu
     public static final String SETTING_NOTIFY_INTERNAL_MANAGER = "rec.internal_applicant_notify_manager";
     /** D-rec-dev1-16: BA default is on. */
     public static final boolean NOTIFY_INTERNAL_MANAGER_DEFAULT = true;
+    /**
+     * NFR-REC-006: the tenant's opt-in to a CV parser that processes data outside Vietnam (cross-border transfer,
+     * Decree 13). Off by default: such a parser is not called and the CV is stored unparsed.
+     */
+    public static final String SETTING_CV_PARSER_CROSS_BORDER = "rec.cv_parser_cross_border_opt_in";
     /** BR-REC-015: an employee applied on the internal job board (to their current line manager). */
     public static final String INTERNAL_APPLICATION_SUBMITTED = "rec.InternalApplicationSubmitted";
     /** A board posting still refused after the automatic retries (NFR-REC-007), to the recruiter who created it. */
@@ -124,7 +129,12 @@ public class PlanningCatalogues implements ProcessTypeCatalogue, SettingCatalogu
                 new SettingDefinition(SETTING_NOTIFY_INTERNAL_MANAGER, "BOOL", List.of(), NOTIFY_INTERNAL_MANAGER_DEFAULT,
                         levels, false, false,
                         "Thông báo cho quản lý hiện tại khi nhân viên ứng tuyển nội bộ",
-                        "Notify the current manager when an employee applies internally"));
+                        "Notify the current manager when an employee applies internally"),
+                new SettingDefinition(SETTING_CV_PARSER_CROSS_BORDER, "BOOL", List.of(), false, Set.of("TENANT"),
+                        false, false,
+                        "Đồng ý dùng dịch vụ phân tích CV xử lý dữ liệu ngoài Việt Nam (chuyển dữ liệu cá nhân ra "
+                                + "nước ngoài, NĐ 13/2023)",
+                        "Opt in to a CV parser that processes data outside Vietnam (cross-border transfer, Decree 13)"));
     }
 
     @Override

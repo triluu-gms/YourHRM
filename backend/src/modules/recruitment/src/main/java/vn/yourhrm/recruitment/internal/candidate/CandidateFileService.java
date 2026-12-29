@@ -14,6 +14,7 @@ import vn.yourhrm.core.api.AuditLog.BusinessAction;
 import vn.yourhrm.core.api.Documents;
 import vn.yourhrm.core.api.Documents.DocumentView;
 import vn.yourhrm.core.api.Documents.DownloadLink;
+import vn.yourhrm.core.api.Settings;
 import vn.yourhrm.recruitment.api.RecruitmentPermissions;
 import vn.yourhrm.recruitment.internal.candidate.CandidateCipher.Sealed;
 import vn.yourhrm.recruitment.internal.candidate.CandidateService.CandidateInput;
@@ -21,6 +22,7 @@ import vn.yourhrm.recruitment.internal.candidate.CandidateService.CandidateView;
 import vn.yourhrm.recruitment.internal.candidate.CvParser.ParsedCv;
 import vn.yourhrm.recruitment.internal.infra.RecDb;
 import vn.yourhrm.recruitment.internal.infra.RecTransactional;
+import vn.yourhrm.recruitment.internal.plan.PlanningCatalogues;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.id.Ids;
@@ -54,13 +56,15 @@ public class CandidateFileService {
     private final CandidateCipher cipher;
     private final ObjectProvider<Documents> documents;
     private final CvParser parser;
+    private final ObjectProvider<Settings> settings;
     private final AuditLog audit;
     private final AuthorizationService authz;
     private final JsonMapper json;
 
     public CandidateFileService(RecDb db, CandidateService candidates, CandidateCipher cipher,
             ObjectProvider<Documents> documents, CvParser parser, AuditLog audit, AuthorizationService authz,
-            JsonMapper json) {
+            JsonMapper json, ObjectProvider<Settings> settings) {
+        this.settings = settings;
         this.db = db;
         this.candidates = candidates;
         this.cipher = cipher;
@@ -140,7 +144,7 @@ public class CandidateFileService {
         byte[] parsedEnc = null;
         BigDecimal confidence = null;
         String status = "NONE";
-        if ("CV".equals(fileType)) {
+        if ("CV".equals(fileType) && parserAllowed()) {
             ParsedCv p = parser.parse(fileName, mediaType, content);
             status = p.status();
             confidence = p.overallConfidence();
@@ -157,6 +161,29 @@ public class CandidateFileService {
                 .param("doc", doc.id()).param("sens", sensitive).param("parsed", parsedEnc).param("conf", confidence)
                 .param("st", status).param("u", CandidateService.user()).update();
         return new StoredFile(id, doc.id());
+    }
+
+    private boolean parserAllowed() {
+        return parserAllowed(parser, settings.getIfAvailable(),
+                java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")));
+    }
+
+    /**
+     * NFR-REC-006: a parser in Vietnam always runs; one outside Vietnam only for a tenant that opted in
+     * ({@code rec.cv_parser_cross_border_opt_in}). A missing or unreadable setting counts as "not opted in".
+     */
+    static boolean parserAllowed(CvParser parser, Settings settings, java.time.LocalDate today) {
+        if (!parser.crossBorder()) {
+            return true;
+        }
+        Object v;
+        try {
+            v = settings == null ? null
+                    : settings.value(PlanningCatalogues.SETTING_CV_PARSER_CROSS_BORDER, Settings.Scope.tenant(), today);
+        } catch (RuntimeException e) {
+            v = null;
+        }
+        return v != null && Boolean.parseBoolean(v.toString());
     }
 
     @RecTransactional(readOnly = true)
