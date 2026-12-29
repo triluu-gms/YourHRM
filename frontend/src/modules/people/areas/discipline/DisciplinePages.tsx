@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Button, Checkbox, DatePicker, Form, Input, InputNumber, Select, Tag } from 'antd';
+import { Button, Checkbox, DatePicker, Form, Input, InputNumber, Select, Space, Tag } from 'antd';
+import { Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { Dayjs } from 'dayjs';
 import type { UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
-import { DataTable, FormDrawer, PageHeader, useFeedback } from '@/shared/components';
+import { ConfirmButton, DataTable, FormDrawer, PageHeader, useFeedback } from '@/shared/components';
 import { DATE_FORMAT, formatDate, formatMoney } from '@/shared/format';
 import { lookupApi, toIsoDate } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
@@ -46,19 +47,27 @@ function EmploymentSearch({ value, onChange, ...rest }: { value?: UUID; onChange
   );
 }
 
-/** Discipline cases in scope (BR-PPL-080..084): list and opening a case. Hearing and decision run from the API. */
+/** Discipline cases in scope (BR-PPL-080..084): list and opening a case; hearing and decision on the case page. */
 export function DisciplineCasesPage() {
   const { t } = useTranslation(DISCIPLINE_NS);
   const qc = useQueryClient();
   const feedback = useFeedback();
   const [status, setStatus] = useState<CaseStatus | undefined>();
   const [open, setOpen] = useState(false);
-  const [form] = Form.useForm<{ employmentId: UUID; violationDate: Dayjs; violationCategory: ViolationCategory; ruleReference?: string; description: string }>();
+  const [form] = Form.useForm<{
+    employmentId: UUID;
+    violationDate: Dayjs;
+    discoveredDate?: Dayjs;
+    violationCategory: ViolationCategory;
+    ruleReference?: string;
+    description: string;
+    evidenceNote?: string;
+  }>();
   const query = useQuery({ queryKey: [...keys.cases, status], queryFn: () => disciplineApi.cases(status) });
   const create = useMutation({
     mutationFn: async () => {
       const v = await form.validateFields();
-      return disciplineApi.openCase({ ...v, violationDate: toIsoDate(v.violationDate)! });
+      return disciplineApi.openCase({ ...v, violationDate: toIsoDate(v.violationDate)!, discoveredDate: toIsoDate(v.discoveredDate) });
     },
     onSuccess: () => {
       feedback.created();
@@ -94,7 +103,15 @@ export function DisciplineCasesPage() {
         error={query.error}
         columns={[
           { title: t('field.employee'), key: 'emp', render: (_, r) => `${r.employeeNo} · ${r.employeeName}` },
-          { title: t('field.violationDate'), dataIndex: 'violationDate', render: (v: string) => formatDate(v) },
+          {
+            title: t('field.violationDate'),
+            dataIndex: 'violationDate',
+            render: (v: string, r) => (
+              <Link to="/people/discipline/$caseId" params={{ caseId: r.id }}>
+                {formatDate(v)}
+              </Link>
+            ),
+          },
           { title: t('field.category'), dataIndex: 'violationCategory', render: (v: string) => t(`category.${v}`) },
           { title: t('field.limitation'), dataIndex: 'limitationDeadline', render: (v?: string | null) => formatDate(v) },
           { title: t('field.sanction'), dataIndex: 'sanctionCode', render: (v?: string | null) => (v ? t(`sanction.${v}`) : '') },
@@ -121,11 +138,17 @@ export function DisciplineCasesPage() {
           <Form.Item name="violationCategory" label={t('field.category')}>
             <Select options={VIOLATION_CATEGORIES.map((c) => ({ value: c, label: t(`category.${c}`) }))} />
           </Form.Item>
+          <Form.Item name="discoveredDate" label={t('field.discoveredDate')}>
+            <DatePicker format={DATE_FORMAT} />
+          </Form.Item>
           <Form.Item name="ruleReference" label={t('field.rule')}>
             <Input />
           </Form.Item>
           <Form.Item name="description" label={t('field.description')} rules={[{ required: true }]}>
             <Input.TextArea rows={4} />
+          </Form.Item>
+          <Form.Item name="evidenceNote" label={t('field.evidence')}>
+            <Input.TextArea rows={2} />
           </Form.Item>
         </Form>
       </FormDrawer>
@@ -161,6 +184,14 @@ export function RewardsPage() {
       setOpen(false);
       refresh();
     },
+  });
+  const cancel = useMutation({
+    mutationFn: (r: RewardView) => disciplineApi.cancelReward(r.id, null, r.version),
+    onSuccess: () => {
+      feedback.saved();
+      refresh();
+    },
+    onError: feedback.failed,
   });
   const submit = useMutation({
     mutationFn: (r: RewardView) => disciplineApi.submitReward(r.id, r.version),
@@ -202,9 +233,14 @@ export function RewardsPage() {
             render: (_, r) =>
               r.status === 'DRAFT' ? (
                 <PermissionGate anyOf={P.REWARD_UPDATE}>
-                  <Button size="small" loading={submit.isPending} onClick={() => submit.mutate(r)}>
-                    {t('action.submit')}
-                  </Button>
+                  <Space size="small">
+                    <Button size="small" loading={submit.isPending} onClick={() => submit.mutate(r)}>
+                      {t('action.submit')}
+                    </Button>
+                    <ConfirmButton size="small" danger title={t('action.confirmCancelReward')} loading={cancel.isPending} onConfirm={() => cancel.mutate(r)}>
+                      {t('action.cancelReward')}
+                    </ConfirmButton>
+                  </Space>
                 </PermissionGate>
               ) : null,
           },

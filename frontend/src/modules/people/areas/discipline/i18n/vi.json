@@ -17,7 +17,32 @@
     "rewardTitle": "Danh hiệu / nội dung",
     "amount": "Số tiền",
     "payMonth": "Kỳ lương",
-    "taxable": "Chịu thuế TNCN"
+    "taxable": "Chịu thuế TNCN",
+    "discoveredDate": "Ngày phát hiện",
+    "evidence": "Chứng cứ",
+    "limitationExtendedTo": "Kéo dài thời hiệu đến",
+    "limitationExtensionReason": "Lý do kéo dài thời hiệu",
+    "hearingDate": "Ngày họp xử lý",
+    "hearingLocation": "Địa điểm họp",
+    "invitationSentOn": "Ngày gửi thông báo họp",
+    "unionNote": "Ghi chú về đại diện công đoàn",
+    "attendees": "Thành phần tham dự",
+    "attendeeRole": "Vai trò",
+    "fullName": "Họ tên",
+    "attended": "Có mặt",
+    "note": "Ghi chú",
+    "sanctionMonths": "Số tháng kéo dài",
+    "decisionDate": "Ngày quyết định",
+    "sanctionFrom": "Ngày bắt đầu áp dụng",
+    "sanctionPeriod": "Thời gian áp dụng",
+    "expungedOn": "Ngày xóa kỷ luật",
+    "expungeKind": "Hình thức xóa",
+    "expungeNote": "Lý do xóa kỷ luật trước hạn",
+    "extendLimitation": "Kéo dài thời hiệu (người lao động đang trong thời gian được bảo vệ)",
+    "forbiddenPeriodEnd": "Ngày hết thời gian bảo vệ",
+    "signatoryName": "Người ký",
+    "signatoryTitle": "Chức vụ người ký",
+    "cancelReason": "Lý do hủy"
   },
   "category": {
     "GENERAL": "Thông thường (6 tháng)",
@@ -39,7 +64,9 @@
     "CANCELLED": "Đã hủy",
     "DRAFT": "Nháp",
     "APPROVED": "Đã duyệt",
-    "PAID": "Đã chi"
+    "PAID": "Đã chi",
+    "ACTIVE": "Đang hiệu lực",
+    "ENDED": "Đã kết thúc"
   },
   "rewardType": {
     "CASH": "Tiền",
@@ -57,7 +84,9 @@
   "action": {
     "open": "Mở vụ việc",
     "newReward": "Đề xuất khen thưởng",
-    "submit": "Gửi duyệt"
+    "submit": "Gửi duyệt",
+    "cancelReward": "Hủy",
+    "confirmCancelReward": "Hủy đề xuất khen thưởng này?"
   },
   "errors": {
     "fine-prohibited": "Không được phạt tiền hoặc cắt lương thay cho xử lý kỷ luật (Điều 127).",
@@ -66,6 +95,108 @@
     "discipline-forbidden-period": "Không được xử lý kỷ luật trong thời gian người lao động được bảo vệ.",
     "suspension-too-long": "Thời hạn tạm đình chỉ vượt mức tối đa.",
     "compensation-above-damage": "Số bồi thường không được vượt thiệt hại.",
-    "legal-parameter-missing": "Thiếu tham số pháp lý kỷ luật."
-  }
+    "legal-parameter-missing": "Thiếu tham số pháp lý kỷ luật.",
+    "employee-must-be-invited": "Phải mời người lao động tham dự cuộc họp xử lý.",
+    "invalid-sanction": "Hình thức kỷ luật không hợp lệ.",
+    "invalid-sanction-months": "Kéo dài thời hạn nâng lương từ 1 đến 6 tháng.",
+    "limitation-extension-too-long": "Không được kéo dài thời hiệu quá mức cho phép (Điều 123 khoản 2).",
+    "early-expunge-not-allowed": "Chỉ hình thức kéo dài thời hạn nâng lương được xóa trước hạn, sau một nửa thời gian.",
+    "suspension-overlap": "Người lao động đã bị tạm đình chỉ trong khoảng thời gian này."
+  },
+  "role": {
+    "EMPLOYEE": "Người lao động",
+    "UNION_REP": "Đại diện công đoàn",
+    "EMPLOYER_REP": "Đại diện người sử dụng lao động",
+    "GUARDIAN": "Cha mẹ / người đại diện theo pháp luật",
+    "LAWYER": "Luật sư",
+    "WITNESS": "Người làm chứng",
+    "OTHER": "Khác"
+  },
+  "step": {
+    "OPEN": "Lập hồ sơ",
+    "HEARING": "Họp xử lý",
+    "PENDING_APPROVAL": "Phê duyệt",
+    "DECIDED": "Ra quyết định",
+    "EXPUNGED": "Xóa kỷ luật"
+  },
+  "expungeKind": {
+    "AUTO": "Tự động (hết thời hạn)",
+    "EARLY": "Trước hạn (Điều 126 khoản 2)"
+  },
+  "outcome": {
+    "NOT_DISCIPLINED": "Không bị xử lý kỷ luật (trả đủ lương)",
+    "DISCIPLINED": "Bị xử lý kỷ luật",
+    "DISMISSED": "Bị sa thải"
+  },
+  "detail": {
+    "title": "Vụ việc kỷ luật – {name}",
+    "notFound": "Không tìm thấy vụ việc kỷ luật",
+    "recordHearing": "Ghi nhận cuộc họp xử lý",
+    "propose": "Đề xuất hình thức kỷ luật",
+    "cancel": "Hủy vụ việc",
+    "expungeEarly": "Xóa kỷ luật trước hạn",
+    "violation": "Hành vi vi phạm",
+    "hearing": "Cuộc họp xử lý",
+    "decision": "Quyết định và xóa kỷ luật",
+    "noHearing": "Chưa ghi nhận cuộc họp.",
+    "limitationLeft": "Còn {count} ngày trước khi hết thời hiệu ({date}).",
+    "limitationPassed": "Đã hết thời hiệu ngày {date}; chỉ ra quyết định được nếu có căn cứ kéo dài thời hiệu.",
+    "cancelledWith": "Đã hủy: {reason}",
+    "pendingHint": "Đề xuất đang chờ phê duyệt; số quyết định được cấp khi được duyệt.",
+    "unionHint": "Chưa có đại diện công đoàn trong thành phần: ghi rõ lý do (ví dụ chưa có công đoàn cơ sở).",
+    "noFine": "Không được phạt tiền hoặc cắt lương thay cho xử lý kỷ luật (Điều 127 BLLĐ).",
+    "expungeHint": "Chỉ hình thức kéo dài thời hạn nâng lương được xóa trước hạn, sau khi chấp hành một nửa thời gian (Điều 126 khoản 2)."
+  },
+  "suspension": {
+    "title": "Tạm đình chỉ công việc",
+    "new": "Tạm đình chỉ công việc",
+    "empty": "Không có tạm đình chỉ",
+    "period": "Thời gian",
+    "days": "Số ngày",
+    "special": "Trường hợp đặc biệt",
+    "advancePct": "Tạm ứng lương",
+    "reason": "Lý do (hành vi đang xác minh)",
+    "outcome": "Kết quả",
+    "end": "Kết thúc tạm đình chỉ",
+    "cancel": "Hủy",
+    "confirmCancel": "Hủy tạm đình chỉ này?",
+    "from": "Từ ngày",
+    "to": "Đến ngày",
+    "toBeforeFrom": "Ngày kết thúc trước ngày bắt đầu",
+    "specialCase": "Trường hợp đặc biệt (tối đa 90 ngày)",
+    "specialReason": "Lý do trường hợp đặc biệt",
+    "endedOn": "Ngày kết thúc",
+    "hint": "Tối đa 15 ngày (90 ngày trong trường hợp đặc biệt); người lao động được tạm ứng một phần tiền lương (Điều 128). Quyết định được cấp số ngay.",
+    "outcomeHint": "Không bị xử lý kỷ luật: người lao động được trả đủ tiền lương cho thời gian bị tạm đình chỉ."
+  },
+  "liability": {
+    "title": "Trách nhiệm vật chất",
+    "new": "Ghi nhận bồi thường",
+    "empty": "Không có trách nhiệm vật chất",
+    "pickEmployee": "Chọn nhân viên để xem các khoản bồi thường.",
+    "incidentDate": "Ngày xảy ra thiệt hại",
+    "damage": "Giá trị thiệt hại",
+    "compensation": "Số tiền bồi thường",
+    "monthly": "Khấu trừ hằng tháng",
+    "firstPayMonth": "Kỳ lương đầu tiên",
+    "instalments": "Số kỳ",
+    "plan": "Kế hoạch khấu trừ",
+    "cap": "Mức trần hằng tháng",
+    "capWarning": "Số khấu trừ hằng tháng vượt mức trần theo luật trên tiền lương; Payroll sẽ khấu trừ tối đa bằng mức trần.",
+    "capDetail": "Mức trần {pct}% = {amount} mỗi tháng.",
+    "detailTitle": "Trách nhiệm vật chất",
+    "notFound": "Không tìm thấy khoản bồi thường",
+    "openCase": "Mở vụ việc kỷ luật",
+    "cancel": "Hủy khoản bồi thường",
+    "cancelled": "Đã hủy khoản bồi thường",
+    "cancelApprovedHint": "Kế hoạch đã được duyệt: hủy sẽ đóng lệnh khấu trừ lương.",
+    "hint": "Số bồi thường không được vượt giá trị thiệt hại (Điều 129). Khi được duyệt, quyết định được cấp và kế hoạch được gửi sang Payroll."
+  },
+  "yes": "Có",
+  "no": "Không",
+  "open": "Mở",
+  "remove": "Xóa",
+  "addAttendee": "Thêm người tham dự",
+  "openEmployee": "Hồ sơ nhân viên",
+  "submitted": "Đã gửi duyệt"
 }
