@@ -95,6 +95,7 @@ export const peopleMenu: MenuEntry[] = [
       { key: 'people-training-compliance', labelKey: 'nav.people.trainingCompliance', path: '/people/training-compliance', permissions: [P.TRAINING_VIEW] },
       { key: 'people-expense-claims', labelKey: 'nav.people.expenseClaims', path: '/people/expense-claims', permissions: [P.EXPENSE_VIEW] },
       { key: 'people-expense-exports', labelKey: 'nav.people.expenseExports', path: '/people/expense-exports', permissions: [P.EXPENSE_EXPORT] },
+      { key: 'people-expense-config', labelKey: 'nav.people.expenseConfig', path: '/people/expense-config', permissions: [P.EXPENSE_CONFIG] }, // Dev2 p2c
     ],
   },
   {

@@ -170,3 +170,86 @@ export const expenseApi = {
   createMyClaim: (body: ClaimInput) => http.post<ClaimView>('/people/me/expense-claims', body),
   submitMyClaim: (id: UUID, version: number) => http.post<ClaimView>(`/people/me/expense-claims/${id}/submit`, { version }),
 };
+
+// ---------------------------------------------------------------- configuration (BR-PPL-110/112), Dev2 p2c
+
+export const EXPENSE_CATEGORIES = ['TRAVEL', 'ACCOMMODATION', 'PER_DIEM', 'MEAL', 'TRANSPORT', 'TRAINING', 'OTHER'] as const;
+export const REIMBURSEMENT_ROUTES = ['FINANCE_EXPORT', 'PAYROLL'] as const;
+export const TRIP_SCOPES = ['ANY', 'DOMESTIC', 'OVERSEAS'] as const;
+export const LIMIT_BASES = ['PER_ITEM', 'PER_DAY', 'PER_TRIP', 'PER_MONTH'] as const;
+export const ENFORCEMENTS = ['WARN', 'BLOCK'] as const;
+
+/** `ExpenseConfigService.TypeView` (all fields). */
+export interface ExpenseTypeConfig {
+  id: UUID;
+  code: string;
+  name: string;
+  category: string;
+  receiptRequired: boolean;
+  vatInvoiceRequired: boolean;
+  taxable: boolean;
+  reimbursementRoute: string;
+  payComponentCode?: string | null;
+  glAccountCode?: string | null;
+  businessTripRequired: boolean;
+  active: boolean;
+  version: number;
+}
+
+/** `ExpenseConfigService.TypeInput`; the code is fixed after creation. */
+export interface ExpenseTypeInput {
+  code?: string;
+  name: string;
+  category: string;
+  receiptRequired: boolean;
+  vatInvoiceRequired: boolean;
+  taxable: boolean;
+  reimbursementRoute: string;
+  payComponentCode?: string | null;
+  glAccountCode?: string | null;
+  businessTripRequired: boolean;
+  active: boolean;
+  version?: number;
+}
+
+/** `ExpenseConfigService.LimitView`. */
+export interface ExpenseLimitView {
+  id: UUID;
+  expenseTypeId: UUID;
+  expenseTypeCode: string;
+  legalEntityId?: UUID | null;
+  gradeId?: UUID | null;
+  tripScope: string;
+  basis: string;
+  limitAmount: number;
+  currencyCode: string;
+  enforcement: string;
+  validFrom: ISODate;
+  validTo?: ISODate | null;
+  version: number;
+}
+
+/** `ExpenseConfigService.LimitInput`; the type is fixed after creation. */
+export interface ExpenseLimitInput {
+  expenseTypeId: UUID;
+  legalEntityId?: UUID | null;
+  gradeId?: UUID | null;
+  tripScope: string;
+  basis: string;
+  limitAmount: number;
+  currencyCode?: string;
+  enforcement: string;
+  validFrom: ISODate;
+  validTo?: ISODate | null;
+  version?: number;
+}
+
+export const expenseConfigApi = {
+  types: () => http.get<ExpenseTypeConfig[]>('/people/expense-types'),
+  createType: (body: ExpenseTypeInput) => http.post<ExpenseTypeConfig>('/people/expense-types', body),
+  updateType: (id: UUID, body: ExpenseTypeInput) => http.put<ExpenseTypeConfig>(`/people/expense-types/${id}`, body),
+  limits: (expenseTypeId?: UUID) => http.get<ExpenseLimitView[]>(`/people/expense-limits${qs({ expenseTypeId })}`),
+  createLimit: (body: ExpenseLimitInput) => http.post<ExpenseLimitView>('/people/expense-limits', body),
+  updateLimit: (id: UUID, body: ExpenseLimitInput) => http.put<ExpenseLimitView>(`/people/expense-limits/${id}`, body),
+  deleteLimit: (id: UUID) => http.delete<void>(`/people/expense-limits/${id}`),
+};

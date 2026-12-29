@@ -99,6 +99,85 @@
     "not-overdue": "The advance is not overdue",
     "nothing-to-export": "No expense line waits for the export",
     "invalid-settle-by-date": "The settle-by date is today or later",
-    "pay-component-required": "A type reimbursed through payroll needs the pay component code"
+    "pay-component-required": "A type reimbursed through payroll needs the pay component code",
+    "invalid-route": "The route is payroll or finance export",
+    "invalid-trip-scope": "Unknown trip scope",
+    "invalid-basis": "Unknown limit basis",
+    "invalid-enforcement": "Enforcement is warn or block",
+    "expense-type-required": "Choose the expense type",
+    "invalid-limit-period": "The limit ends after it starts"
+  },
+  "config": {
+    "title": "Expense configuration",
+    "typesTab": "Expense types",
+    "limitsTab": "Policy limits",
+    "newType": "New expense type",
+    "editType": "Edit {code}",
+    "typesEmpty": "No expense type",
+    "code": "Code",
+    "codeFixed": "The code cannot change",
+    "name": "Name",
+    "category": "Category",
+    "route": "Reimbursement route",
+    "routeHint": "A route change applies to claims submitted afterwards.",
+    "payComponent": "Pay component code",
+    "gl": "GL account",
+    "taxable": "Taxable (PIT)",
+    "receiptRequired": "Receipt required",
+    "vatInvoiceRequired": "VAT e-invoice required",
+    "businessTripRequired": "Business trip required",
+    "active": "Active",
+    "inactive": "Inactive",
+    "edit": "Edit",
+    "delete": "Delete",
+    "yes": "Yes",
+    "confirmDelete": "Delete this limit?",
+    "newLimit": "New limit",
+    "editLimit": "Edit limit",
+    "limitsEmpty": "No policy limit",
+    "filterType": "Expense type",
+    "allTypes": "All expense types",
+    "type": "Expense type",
+    "legalEntity": "Legal entity",
+    "grade": "Grade",
+    "allEntities": "All legal entities",
+    "allGrades": "All grades",
+    "blankAll": "Leave blank for all",
+    "tripScope": "Trip scope",
+    "basis": "Basis",
+    "limit": "Limit",
+    "currency": "Currency",
+    "enforcement": "Enforcement",
+    "enforcementHint": "Warn: a line above the limit needs a reason. Block: a line above the limit is refused.",
+    "validFrom": "Valid from",
+    "validTo": "Valid to",
+    "categories": {
+      "TRAVEL": "Travel",
+      "ACCOMMODATION": "Accommodation",
+      "PER_DIEM": "Per diem",
+      "MEAL": "Meals",
+      "TRANSPORT": "Local transport",
+      "TRAINING": "Training",
+      "OTHER": "Other"
+    },
+    "routes": {
+      "FINANCE_EXPORT": "Finance export file",
+      "PAYROLL": "Through payroll"
+    },
+    "scopes": {
+      "ANY": "Any trip",
+      "DOMESTIC": "Domestic",
+      "OVERSEAS": "Overseas"
+    },
+    "bases": {
+      "PER_ITEM": "Per item",
+      "PER_DAY": "Per day",
+      "PER_TRIP": "Per trip",
+      "PER_MONTH": "Per month"
+    },
+    "enforcements": {
+      "WARN": "Warn",
+      "BLOCK": "Block"
+    }
   }
 }
