@@ -54,7 +54,7 @@ class MergeAndTalentPoolIT extends IntegrationTest {
         ADMIN.update("""
                 insert into saas.consent_record (tenant_id, subject_type, subject_id, purpose_code, notice_version,
                        status, channel, given_at)
-                values (?, 'CANDIDATE', ?, 'TALENT_POOL', '1', 'GIVEN', 'WEB', now() - interval '1 hour')""",
+                values (?, 'CANDIDATE', ?, 'rec.talent_pool', '1', 'GIVEN', 'WEB', now() - interval '1 hour')""",
                 tenant, candidate);
     }
 

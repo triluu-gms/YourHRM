@@ -94,7 +94,7 @@ class CareerSiteIT extends IntegrationTest {
         UUID pub = postedOpening(w, req, """
                 ,"titleVi":"Lập trình viên Java","jdVi":"Xây dựng hệ thống HRM","salaryDisplay":"SHOW_RANGE",
                  "screeningQuestions":[{"code":"RELOCATE","type":"YES_NO","textVi":"Bạn có thể chuyển nơi làm việc?",
-                 "knockoutAnswer":"NO"}]""", "CAREER_SITE");
+                 "knockoutAnswer":"NO","required":true}]""", "CAREER_SITE");
         UUID internal = postedOpening(w, req, ",\"titleVi\":\"Kế toán nội bộ\",\"visibility\":\"INTERNAL\"",
                 "INTERNAL_BOARD");
         // an open opening without a career-site posting is not listed
@@ -112,6 +112,7 @@ class CareerSiteIT extends IntegrationTest {
                 .andExpect(jsonPath("$.jsonLd.baseSalary.value.minValue").value(22000000))
                 .andExpect(jsonPath("$.screeningQuestions[0].code").value("RELOCATE"))
                 .andExpect(jsonPath("$.screeningQuestions[0].knockoutAnswer").doesNotExist())
+                .andExpect(jsonPath("$.screeningQuestions[0].required").value(true))
                 .andExpect(jsonPath("$.jdVi").value("Xây dựng hệ thống HRM"));
         mvc.perform(get(BASE + "/career-site/jobs/" + internal).with(as(site))).andExpect(status().isNotFound());
         mvc.perform(get(BASE + "/career-site/sitemap.xml").param("baseUrl", "https://acme.careers.yourhrm.vn/")
@@ -158,6 +159,107 @@ class CareerSiteIT extends IntegrationTest {
         apply(site, pub, form("an@example.com", true, "ok", "YES"), PDF).andExpect(status().isCreated());
         apply(site, pub, form("an@example.com", true, "ok", "YES"), PDF).andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("rate-limited"));
+    }
+
+    /** The DPO publishes notice v1 of a Recruitment purpose in the SaaS registry. */
+    void publishNotice(TestUser dpo, String purpose) throws Exception {
+        String notice = mvc.perform(post("/api/v1/saas/privacy/consent-purposes/" + purpose + "/notices")
+                        .with(as(dpo)).contentType(MediaType.APPLICATION_JSON).content("""
+                {"titleVi":"Thông báo xử lý dữ liệu ứng viên","titleEn":"Candidate privacy notice",
+                 "bodyVi":"Nội dung thông báo","bodyEn":"Notice text","validFrom":"2020-01-01"}"""))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        mvc.perform(post("/api/v1/saas/privacy/consent-notices/" + JsonPath.read(notice, "$.id") + "/publish")
+                .with(as(dpo)).contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isOk());
+    }
+
+    /**
+     * BR-REC-059 / BR-REC-024 (P2C): the apply form shows the registry's notices; the candidate's consent is recorded
+     * in the SaaS registry, which opens the talent pool; in the portal (PRIVACY link) the candidate withdraws it.
+     */
+    @Test
+    void careerSiteConsentOpensTheTalentPoolAndThePortalWithdrawsIt() throws Exception {
+        PlanningWorld w = PlanningWorld.create(ADMIN, FIX, "rec-site-consent");
+        TestUser site = w.userWith(FIX, "TENANT", List.of(), RecruitmentPermissions.CAREER_SITE_SERVE);
+        TestUser dpo = w.userWith(FIX, "TENANT", List.of(), vn.yourhrm.saas.api.SaasPermissions.PRIVACY_VIEW,
+                vn.yourhrm.saas.api.SaasPermissions.CONSENT_NOTICE_UPDATE);
+        TestUser hr = w.userWith(FIX, "TENANT", List.of(), RecruitmentPermissions.TALENT_POOL_VIEW,
+                RecruitmentPermissions.TALENT_POOL_MANAGE, RecruitmentPermissions.PRIVACY_VIEW,
+                RecruitmentPermissions.PRIVACY_UPDATE, RecruitmentPermissions.CANDIDATE_VIEW);
+        UUID req = approvedRequisition(w, 2);
+        UUID pub = postedOpening(w, req, ",\"titleVi\":\"Chuyên viên tuyển dụng\"", "CAREER_SITE");
+
+        // no notice published yet: the form has nothing to show, a consent cannot be recorded (stays PENDING)
+        mvc.perform(get(BASE + "/career-site/consent-notices").with(as(site))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        publishNotice(dpo, "rec.application_processing");
+        publishNotice(dpo, "rec.talent_pool");
+        mvc.perform(get(BASE + "/career-site/consent-notices").with(as(site))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[?(@.purpose == 'TALENT_POOL')].version").value(org.hamcrest.Matchers.hasItem(1)))
+                .andExpect(jsonPath("$[0].bodyVi").value("Nội dung thông báo"));
+
+        String form = """
+                {"fullName":"Phạm Thu Hà","email":"ha.pham@example.vn","consent":true,"consentNoticeVersion":"1",
+                 "captchaToken":"ok","talentPoolConsent":true,"talentPoolNoticeVersion":"1"}""";
+        UUID application = UUID.fromString(JsonPath.read(apply(site, pub, form, PDF).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.applicationId"));
+        UUID candidate = ADMIN.queryForObject("select candidate_id from rec.application where id = ?", UUID.class,
+                application);
+        assertThat(ADMIN.queryForList("""
+                select purpose_code || '=' || cached_status from rec.candidate_consent_ref
+                 where candidate_id = ? and consent_record_id is not null order by purpose_code""", String.class,
+                candidate)).containsExactly("APPLICATION_PROCESSING=GIVEN", "TALENT_POOL=GIVEN");
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from saas.consent_record where tenant_id = ? and subject_type = 'CANDIDATE'
+                   and subject_id = ? and status = 'GIVEN' and channel = 'ESS'""", Integer.class, w.tenant(),
+                candidate)).isEqualTo(2);
+        mvc.perform(get(BASE + "/candidates/" + candidate + "/consents").with(as(hr)))
+                .andExpect(jsonPath("$.TALENT_POOL").value(true));
+
+        // the talent pool takes the candidate now
+        UUID pool = id(send(hr, "/talent-pools", "{\"code\":\"TA\",\"nameVi\":\"Nguồn tuyển dụng\"}")
+                .andExpect(status().isCreated()));
+        send(hr, "/talent-pools/" + pool + "/members", "{\"candidateId\":\"" + candidate + "\"}")
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.consentValid").value(true));
+
+        // a stale notice version is not recorded: another candidate's talent-pool consent stays PENDING
+        String stale = """
+                {"fullName":"Vũ Minh","email":"minh.vu@example.vn","consent":true,"consentNoticeVersion":"1",
+                 "captchaToken":"ok","talentPoolConsent":true,"talentPoolNoticeVersion":"0"}""";
+        UUID app2 = UUID.fromString(JsonPath.read(apply(site, pub, stale, PDF).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.applicationId"));
+        UUID other = ADMIN.queryForObject("select candidate_id from rec.application where id = ?", UUID.class, app2);
+        assertThat(ADMIN.queryForObject("""
+                select cached_status from rec.candidate_consent_ref where candidate_id = ?
+                   and purpose_code = 'TALENT_POOL'""", String.class, other)).isEqualTo("PENDING");
+
+        // the candidate portal (PRIVACY link sent by HR): live answers, then the candidate withdraws
+        String link = JsonPath.read(send(hr, "/candidates/" + candidate + "/privacy/portal-link", null)
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$.link");
+        String listed = mvc.perform(post(BASE + "/portal/consents").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"" + link + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.consents[?(@.purpose == 'TALENT_POOL')].consented")
+                        .value(org.hamcrest.Matchers.hasItem(true)))
+                .andReturn().getResponse().getContentAsString();
+        String session = JsonPath.read(listed, "$.session");
+        mvc.perform(post(BASE + "/portal/consents/TALENT_POOL").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"" + session + "\",\"consent\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.consents[?(@.purpose == 'TALENT_POOL')].consented")
+                        .value(org.hamcrest.Matchers.hasItem(false)));
+        mvc.perform(get(BASE + "/candidates/" + candidate + "/consents").with(as(hr)))
+                .andExpect(jsonPath("$.TALENT_POOL").value(false));
+        // and gives it again to the notice in effect; application processing is given on apply only
+        mvc.perform(post(BASE + "/portal/consents/TALENT_POOL").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"" + session + "\",\"consent\":true,\"noticeVersion\":1}"))
+                .andExpect(status().isOk());
+        mvc.perform(post(BASE + "/portal/consents/APPLICATION_PROCESSING").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"" + session + "\",\"consent\":true,\"noticeVersion\":1}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("purpose-given-on-apply"));
+        mvc.perform(post(BASE + "/portal/consents").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"forged\"}")).andExpect(status().isUnauthorized());
     }
 
     @Test

@@ -53,6 +53,13 @@ class CareerSiteController {
         return site.job(false, id);
     }
 
+    /** The consent notices in effect for the apply form (BR-REC-059, P2C). */
+    @GetMapping("/career-site/consent-notices")
+    @RequiresPermission(RecruitmentPermissions.CAREER_SITE_SERVE)
+    public List<CareerSiteService.ConsentNotice> consentNotices() {
+        return site.consentNotices();
+    }
+
     @GetMapping(path = "/career-site/sitemap.xml", produces = MediaType.APPLICATION_XML_VALUE)
     @RequiresPermission(RecruitmentPermissions.CAREER_SITE_SERVE)
     public String sitemap(@RequestParam String baseUrl) {

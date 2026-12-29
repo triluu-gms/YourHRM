@@ -23,6 +23,7 @@ import vn.yourhrm.core.api.OrgStructureLabels;
 import vn.yourhrm.people.api.EmployeeDirectory;
 import vn.yourhrm.recruitment.api.RecruitmentPermissions;
 import vn.yourhrm.recruitment.internal.candidate.CandidateCipher;
+import vn.yourhrm.recruitment.internal.privacy.CandidateConsentCapture;
 import vn.yourhrm.recruitment.internal.infra.RecTransactional;
 import vn.yourhrm.recruitment.internal.opening.CareerApplicationIntake.Receipt;
 import vn.yourhrm.recruitment.internal.opening.CareerApplicationIntake.Submission;
@@ -58,15 +59,27 @@ public class CareerSiteService {
             List<PublicQuestion> screeningQuestions, Map<String, Object> jsonLd) {
     }
 
-    /** A screening question without its knock-out answer. */
-    public record PublicQuestion(String code, String type, String textVi, String textEn, List<String> options) {
+    /** A screening question without its knock-out answer; {@code required} = must be answered (P2C). */
+    public record PublicQuestion(String code, String type, String textVi, String textEn, List<String> options,
+            boolean required) {
     }
 
     public record Answer(String code, Object answer) {
     }
 
+    /**
+     * {@code consentNoticeVersion}: the version of the APPLICATION_PROCESSING notice shown (required);
+     * {@code talentPoolConsent} + {@code talentPoolNoticeVersion}: the optional, separate talent-pool opt-in
+     * (BR-REC-024; never pre-ticked, never a condition of applying).
+     */
     public record ApplyForm(String familyName, String givenName, String fullName, String email, String phone,
-            List<Answer> screeningAnswers, boolean consent, String consentNoticeVersion, String captchaToken) {
+            List<Answer> screeningAnswers, boolean consent, String consentNoticeVersion, String captchaToken,
+            Boolean talentPoolConsent, String talentPoolNoticeVersion) {
+    }
+
+    /** The consent notices in effect for the apply form (registry text and version), keyed by purpose. */
+    public record ConsentNotice(String purpose, int version, String titleVi, String titleEn, String bodyVi,
+            String bodyEn) {
     }
 
     public record InternalApplyForm(UUID employmentId, List<Answer> screeningAnswers) {
@@ -94,11 +107,14 @@ public class CareerSiteService {
     private final Settings settings;
     private final Notifications notifications;
     private final InternalApplicantManager managers;
+    private final CandidateConsentCapture consentCapture;
 
     public CareerSiteService(OpeningStore store, CareerApplicationIntake intake, ApplyGuard guard,
             List<JobBoardConnector> connectors, AuthorizationService authz, OrgStructureLabels orgLabels,
             Locations locations, LegalEntityProfiles legalEntities, EmployeeDirectory employees, JsonMapper json,
-            Settings settings, Notifications notifications, InternalApplicantManager managers) {
+            Settings settings, Notifications notifications, InternalApplicantManager managers,
+            CandidateConsentCapture consentCapture) {
+        this.consentCapture = consentCapture;
         this.settings = settings;
         this.notifications = notifications;
         this.managers = managers;
@@ -138,7 +154,8 @@ public class CareerSiteService {
         JobSummary s = summary(o, p, orgLabels.orgUnits(o.orgUnitId() == null ? List.of() : List.of(o.orgUnitId()),
                 OpeningService.today()));
         List<PublicQuestion> questions = questions(o).stream()
-                .map(x -> new PublicQuestion(x.code(), x.type(), x.textVi(), x.textEn(), x.options())).toList();
+                .map(x -> new PublicQuestion(x.code(), x.type(), x.textVi(), x.textEn(), x.options(),
+                        Boolean.TRUE.equals(x.required()))).toList();
         return new JobDetail(s, o.jdVi(), o.jdEn(), o.requirements(), questions, internal ? Map.of() : jsonLd(o, s));
     }
 
@@ -186,7 +203,18 @@ public class CareerSiteService {
                 blank(form.givenName()), blank(form.fullName()), blank(form.email()), blank(form.phone()),
                 answers(form.screeningAnswers()), knockout(o, form.screeningAnswers()),
                 form.consentNoticeVersion().strip(), null, cv.fileName(), media, cv.content(), null, Instant.now()));
+        consentCapture.give(r.candidateId(), "APPLICATION_PROCESSING", form.consentNoticeVersion());
+        if (Boolean.TRUE.equals(form.talentPoolConsent())) {
+            consentCapture.give(r.candidateId(), "TALENT_POOL", form.talentPoolNoticeVersion());
+        }
         return new ApplyResult(r.applicationId(), r.duplicate());
+    }
+
+    /** The notices the apply form shows (BR-REC-059): empty when the DPO has not published one yet. */
+    public List<ConsentNotice> consentNotices() {
+        return consentCapture.notices().entrySet().stream().map(e -> new ConsentNotice(e.getKey(),
+                e.getValue().version(), e.getValue().titleVi(), e.getValue().titleEn(), e.getValue().bodyVi(),
+                e.getValue().bodyEn())).toList();
     }
 
     /**

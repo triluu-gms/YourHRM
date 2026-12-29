@@ -43,9 +43,12 @@ public class OpeningService {
     static final Set<String> VISIBILITY = Set.of("PUBLIC", "INTERNAL", "REFERRAL_ONLY");
     public static final String SEQUENCE = "REC_OPENING";
 
-    /** Screening question (BR-REC-028): knock-out answers are advisory flags only. */
+    /**
+     * Screening question (BR-REC-028): knock-out answers are advisory flags only. {@code required}: the intake answers
+     * 422 {@code screening-answer-required} without an answer ({@code ScreeningRules}); kept on save (P2C).
+     */
     public record ScreeningQuestion(String code, String type, String textVi, String textEn, List<String> options,
-            Object knockoutAnswer) {
+            Object knockoutAnswer, Boolean required) {
     }
 
     public record TeamMember(UUID userAccountId, String role) {
