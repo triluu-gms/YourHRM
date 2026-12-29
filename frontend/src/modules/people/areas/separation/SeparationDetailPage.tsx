@@ -11,6 +11,9 @@ import { DATE_FORMAT, formatDate, formatDateTime } from '@/shared/format';
 import { applyFieldErrors, fileForm, LegalEntityName, toIsoDate } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
 import { DocumentLink } from '../compliance/evidence';
+import { OffboardingSection } from './OffboardingSection';
+import { offboardingApplies } from './offboardingApi';
+import { PostSeparationSection } from './PostSeparation';
 import {
   canCancel,
   canEdit,
@@ -197,6 +200,17 @@ export function SeparationDetailPage({ separationId }: { separationId: UUID }) {
       </Card>
 
       <ServicePeriodsCard separation={s} onAdd={() => setDrawer('period')} />
+
+      {offboardingApplies(s.status) ? (
+        <div style={{ marginTop: 16 }}>
+          <PermissionGate anyOf={P.OFFBOARDING_VIEW}>
+            <OffboardingSection separationId={s.id} />
+          </PermissionGate>
+          <PermissionGate anyOf={P.POST_SEPARATION_VIEW}>
+            <PostSeparationSection separationId={s.id} />
+          </PermissionGate>
+        </div>
+      ) : null}
 
       <EditDrawer open={drawer === 'edit'} onClose={close} separation={s} onResult={setLastResult} />
       <EvidenceDrawer open={drawer === 'evidence'} onClose={close} separation={s} />

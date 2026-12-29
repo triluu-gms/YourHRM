@@ -20,6 +20,7 @@ export const peopleMenu: MenuEntry[] = [
       { key: 'people-checklists', labelKey: 'nav.people.checklists', path: '/people/checklists', permissions: [P.CHECKLIST_VIEW] },
       // Dev2 p2c: BR-PPL-060 templates
       { key: 'people-checklist-templates', labelKey: 'nav.people.checklistTemplates', path: '/people/checklist-templates', permissions: [P.CHECKLIST_TEMPLATE_VIEW] },
+      { key: 'people-post-separation', labelKey: 'nav.people.postSeparation', path: '/people/post-separation', permissions: [P.POST_SEPARATION_VIEW] }, // Dev2 p2c BR-PPL-076
       { key: 'people-preboarding', labelKey: 'nav.people.preboarding', path: '/people/preboarding', permissions: [P.PREBOARDING_VIEW] },
       { key: 'people-discipline', labelKey: 'nav.people.discipline', path: '/people/discipline', permissions: [P.DISCIPLINE_VIEW] },
       { key: 'people-rewards', labelKey: 'nav.people.rewards', path: '/people/rewards', permissions: [P.REWARD_VIEW] },
@@ -115,6 +116,7 @@ export const peopleMenu: MenuEntry[] = [
       { key: 'people-me-letters', labelKey: 'nav.people.myLetters', path: '/people/me/letters', permissions: [P.ESS_VIEW] },
       { key: 'people-me-employee-documents', labelKey: 'nav.people.myEmployeeDocuments', path: '/people/me/employee-documents', permissions: [P.ESS_VIEW] },
       { key: 'people-me-resignation', labelKey: 'nav.people.myResignation', path: '/people/me/resignation', permissions: [P.ESS_VIEW] },
+      { key: 'people-me-exit-interview', labelKey: 'nav.people.myExitInterview', path: '/people/me/exit-interview', permissions: [P.ESS_VIEW] }, // Dev2 p2c BR-PPL-062
       // Dev4 ppl-p2
       { key: 'people-me-appraisals', labelKey: 'nav.people.myAppraisals', path: '/people/me/appraisals', permissions: [P.ESS_VIEW] },
       { key: 'people-me-training', labelKey: 'nav.people.myTraining', path: '/people/me/training', permissions: [P.ESS_VIEW] },
