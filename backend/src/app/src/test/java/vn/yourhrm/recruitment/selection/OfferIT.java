@@ -289,6 +289,46 @@ class OfferIT extends IntegrationTest {
                 .andExpect(jsonPath("$.length()").value(2));
     }
 
+    /**
+     * BR-REC-042 (P2C): with Payroll's legal values in place the simulation is Payroll's pay cost estimate, not the
+     * placeholder: a GROSS offer gets its net, a NET offer is grossed up by the payroll kernel (BRD §5 example law,
+     * {@code [verify-legal]}: 20,000,000 gross nets 17,460,000, employer cost 24,700,000).
+     */
+    @Test
+    void payrollEstimatesTheOfferWhenItsLegalValuesAreInPlace() throws Exception {
+        World x = world("rec-of-pay");
+        SelectionWorld w = x.w();
+        // the payroll example law of the Payroll tests (vn.yourhrm.payroll.SimulationIT#law), for this tenant only
+        var law = Class.forName("vn.yourhrm.payroll.SimulationIT").getDeclaredMethod("law", UUID.class);
+        law.setAccessible(true);
+        law.invoke(null, w.tenant);
+        LocalDate start = LocalDate.now(VN).plusDays(30);
+        TestUser r = w.recruiter;
+
+        SelectionWorld.App gross = w.application();
+        UUID offer = id(call(r, "POST", "/applications/" + gross.application() + "/offers", """
+                {"startDate":"%s","salaryBasis":"GROSS","baseSalaryAmount":20000000}""".formatted(start))
+                .andExpect(status().isCreated()));
+        call(r, "POST", "/offers/" + offer + "/simulate", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.grossEstimate").value(20000000))
+                .andExpect(jsonPath("$.netEstimate").value(17460000))
+                .andExpect(jsonPath("$.employeeInsuranceEstimate").value(2100000))
+                .andExpect(jsonPath("$.pitEstimate").value(440000))
+                .andExpect(jsonPath("$.employerCostEstimate").value(24700000))
+                .andExpect(jsonPath("$.simLegalPackId").value(TestLegalParameters.PACK_ID.toString()))
+                .andExpect(jsonPath("$.simOverrideVersion").value(0))
+                .andExpect(jsonPath("$.simEngineVersion").value(org.hamcrest.Matchers.startsWith("pay-")))
+                .andExpect(jsonPath("$.findings[*].code").value(not(hasItem("simulation-unavailable"))));
+
+        SelectionWorld.App net = w.application();
+        UUID netOffer = id(call(r, "POST", "/applications/" + net.application() + "/offers", """
+                {"startDate":"%s","salaryBasis":"NET","baseSalaryAmount":20000000,"agreedNetAmount":17460000}"""
+                .formatted(start)).andExpect(status().isCreated()));
+        call(r, "POST", "/offers/" + netOffer + "/simulate", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.grossEstimate").value(20000000))
+                .andExpect(jsonPath("$.netEstimate").value(17460000));
+    }
+
     @Test
     void legalChecksAgeNetAndExpiry() throws Exception {
         World x = world("rec-of2");

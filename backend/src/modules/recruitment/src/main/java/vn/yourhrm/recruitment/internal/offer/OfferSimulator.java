@@ -6,9 +6,9 @@ import java.util.UUID;
 
 /**
  * Port to Payroll's gross&harr;net simulation for an offer (C17, IF-PAY-P-15, BR-REC-042). Payroll is the only
- * calculator: Recruitment never computes PIT or insurance. Payroll's published {@code api} has no stateless simulation
- * yet (its gross-up is bound to an existing employment), so the bean today is {@link StubOfferSimulator}; the real
- * adapter replaces it without touching the offer flow (D-rec-dev3-09).
+ * calculator: Recruitment never computes PIT or insurance. The bean is {@link PayrollOfferSimulator} (Payroll's
+ * stateless {@code PayCostEstimates}, P2C); {@code yhrm.recruitment.offer-simulator=stub} selects the placeholder
+ * {@link StubOfferSimulator} (D-rec-dev3-09).
  */
 public interface OfferSimulator {
 
