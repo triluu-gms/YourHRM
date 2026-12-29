@@ -58,6 +58,18 @@ class ReorgMappingIT extends AssignmentTestSupport {
         throw new AssertionError("Reorg package " + packageId + " stayed ACTIVATING");
     }
 
+    static String awaitPackage(UUID packageId, String expected) throws InterruptedException {
+        String s = null;
+        for (int i = 0; i < 300; i++) {
+            s = ADMIN.queryForObject("select status from core.reorg_package where id = ?", String.class, packageId);
+            if (expected.equals(s)) {
+                return s;
+            }
+            Thread.sleep(100);
+        }
+        return s;
+    }
+
     UUID corePosition(TestUser owner, UUID jobTitle, String code, UUID unit) throws Exception {
         return UUID.fromString(read(postJson(owner, "/api/v1/core/positions", """
                 {"code":"%s","validFrom":"%s","attributes":{"jobTitleId":"%s","orgUnitId":"%s","fteBudget":1,
@@ -144,7 +156,7 @@ class ReorgMappingIT extends AssignmentTestSupport {
         assertThat(as(w.hr(), () -> activations.reorgActivated(UUID.randomUUID(), p, "RO-2026-01", TODAY)))
                 .isEqualTo(Outcome.SKIPPED);
 
-        // HR relaxes position control and re-runs: People reports again, now complete (Core keeps its outcome)
+        // HR relaxes position control and re-runs: People reports again, now complete, and Core turns the package ACTIVE (CORE-P2-40)
         positionControl(owner, w.le(), "SOFT");
         UUID batch = ADMIN.queryForObject("select id from hr.mass_change_batch where reorg_package_id = ?",
                 UUID.class, p);
@@ -161,7 +173,7 @@ class ReorgMappingIT extends AssignmentTestSupport {
                 select position_id from hr.assignment where employment_id = ? and assignment_type = 'PRIMARY'
                    and superseded_at is null and valid_during @> ?::date""", UUID.class, w.manager().employmentId(),
                 TODAY)).isEqualTo(seat);
-        assertThat(awaitPackage(p)).isEqualTo("ACTIVATED_WITH_ERRORS");
+        assertThat(awaitPackage(p, "ACTIVE")).isEqualTo("ACTIVE");
     }
 
     @Test

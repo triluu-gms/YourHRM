@@ -66,17 +66,17 @@ class EscalationIT extends TaPhase2Dev4Base {
         setting(w, SignoffCatalogues.SETTING_ESCALATE_DAYS_BEFORE_CLOSE, "3");
         setting(w, SignoffCatalogues.SETTING_ESCALATE_MIN_PENDING_DAYS, "2");
 
+        String onP1 = "$[?(@.periodId == '" + p1 + "')]";
         postJson(w.admin(), "/escalations/run", "{\"legalEntityId\":\"%s\"}".formatted(w.le()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].periodId").value(p1.toString()))
-                .andExpect(jsonPath("$[0].candidates").value(1))
-                .andExpect(jsonPath("$[0].escalated").value(1))
-                .andExpect(jsonPath("$[0].tasksMoved").value(1));
+                // the current period P2 is also in the window in the last days of a month: look at P1 only
+                .andExpect(status().isOk()).andExpect(jsonPath(onP1 + ".candidates").value(1))
+                .andExpect(jsonPath(onP1 + ".escalated").value(1))
+                .andExpect(jsonPath(onP1 + ".tasksMoved").value(1));
         assertThat(assignee(old)).isEqualTo(senior.userId());
         assertThat(assignee(fresh)).isEqualTo(w.manager().userId());
         // once per period
         postJson(w.admin(), "/escalations/run", "{}").andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].escalated").value(0));
+                .andExpect(jsonPath(onP1 + ".escalated").value(0));
         mvc.perform(get(BASE + "/attendance-periods/" + p1 + "/escalations").with(as(w.admin())))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].subjectKind").value("LEAVE"))
