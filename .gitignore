@@ -25,3 +25,6 @@ migration/**/*.dmp
 *.log
 .DS_Store
 Thumbs.db
+
+# Dependency lockfiles written only as input of the security scan (scripts/ci/security-scan.sh)
+gradle.lockfile

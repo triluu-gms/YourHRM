@@ -1,0 +1,7 @@
+# OSV-Scanner configuration (NFR-SAAS-009). An accepted vulnerability is listed here with the reason it does not
+# apply to YourHRM, who accepted it, and when the decision expires; an expired entry fails the scan again.
+#
+# [[IgnoredVulns]]
+# id = "GHSA-xxxx-xxxx-xxxx"
+# ignoreUntil = 2027-03-31
+# reason = "Only reachable through X, which YourHRM does not use (accepted by <role>, ticket SEC-nn)"

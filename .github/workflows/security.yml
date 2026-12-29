@@ -1,0 +1,185 @@
+# YourHRM security scanning (NFR-SAAS-009; runbook docs/05-deployment/security-scanning.md).
+#   dependency-review  pull requests: fails when the change ADDS a dependency with a known high/critical vulnerability
+#                      (GitHub dependency graph; needs the dependency submission of main below).
+#   dependency-graph   main: submits the resolved Gradle dependencies of backend/ to the dependency graph
+#                      (Dependabot alerts, dependency-review).
+#   osv-scan           every run + nightly: the exact resolved versions of every Gradle project (lockfiles written
+#                      by scripts/ci/gradle-lockfiles.init.gradle) and frontend/package-lock.json against OSV;
+#                      accepted findings in osv-scanner.toml (reason + expiry). SARIF to code scanning.
+#   npm-audit          runtime npm dependencies, high and critical.
+#   codeql             SAST, security-extended queries, Java/Kotlin and JavaScript/TypeScript (build-mode none, so
+#                      the JDK 25 toolchain is not needed by the extractor).
+#   secrets            gitleaks over the full history (.gitleaks.toml allows only dev/test-only credentials).
+#   iac                Trivy misconfiguration scan of infra/ (Dockerfiles, compose, Kubernetes, Terraform);
+#                      report only until the production manifests exist (NFR-SAAS-006), see the runbook.
+# A finding blocks the merge (required checks: dependency-review, osv-scan, npm-audit, codeql, secrets); the triage
+# rules and SLAs per severity are in the runbook.
+name: security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 19 * * *"   # 02:17 Asia/Ho_Chi_Minh: new advisories for unchanged code
+  workflow_dispatch:
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  JAVA_VERSION: "25"
+  NODE_VERSION: "22"
+  OSV_SCANNER_VERSION: "2.2.3"
+  GITLEAKS_VERSION: "8.28.0"
+
+jobs:
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: on-failure
+          # copyleft licences that a SaaS cannot ship without legal review
+          deny-licenses: AGPL-1.0-or-later, AGPL-3.0-only, AGPL-3.0-or-later, SSPL-1.0
+
+  dependency-graph:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/dependency-submission@v4
+        with:
+          build-root-directory: backend
+
+  osv-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Resolve and lock every Gradle configuration (scan input only)
+        run: |
+          backend/gradlew --quiet -p backend -I "$PWD/scripts/ci/gradle-lockfiles.init.gradle" resolveAndLockAll --write-locks
+          backend/gradlew --quiet -p infra/keycloak-extensions -I "$PWD/scripts/ci/gradle-lockfiles.init.gradle" resolveAndLockAll --write-locks
+      - name: Install OSV-Scanner
+        run: |
+          curl -fsSL -o osv-scanner "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64"
+          chmod +x osv-scanner
+      - name: Scan
+        run: |
+          args=()
+          while IFS= read -r f; do args+=(--lockfile "$f"); done < <(find backend infra/keycloak-extensions -name gradle.lockfile -not -path '*/build/*')
+          args+=(--lockfile frontend/package-lock.json)
+          set +e
+          ./osv-scanner scan --config osv-scanner.toml --format sarif --output osv.sarif "${args[@]}"
+          code=$?
+          ./osv-scanner scan --config osv-scanner.toml --format table "${args[@]}"
+          # 0 = clean, 1 = vulnerabilities found, anything else = the scan itself failed
+          exit $code
+      - name: Upload SARIF
+        if: always() && hashFiles('osv.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: osv.sarif
+          category: osv-scanner
+
+  npm-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: npm audit --omit=dev --audit-level=high
+
+  codeql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [java-kotlin, javascript-typescript]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+          config: |
+            paths-ignore:
+              - "**/node_modules/**"
+              - "**/build/**"
+              - "**/src/test/**"
+              - "frontend/src/test/**"
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: /language:${{ matrix.language }}
+
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks (full history)
+        run: |
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz gitleaks
+          ./gitleaks git --config .gitleaks.toml --redact --no-banner --exit-code 1 .
+
+  iac:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aquasecurity/trivy-action@0.33.1
+        with:
+          scan-type: config
+          scan-ref: infra
+          severity: HIGH,CRITICAL
+          format: sarif
+          output: trivy-iac.sarif
+          exit-code: "0"
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always() && hashFiles('trivy-iac.sarif') != ''
+        with:
+          sarif_file: trivy-iac.sarif
+          category: trivy-iac
