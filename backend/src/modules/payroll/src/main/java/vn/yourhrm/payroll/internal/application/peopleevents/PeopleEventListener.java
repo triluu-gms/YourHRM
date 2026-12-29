@@ -9,6 +9,7 @@ import vn.yourhrm.people.api.AppraisalFinalised;
 import vn.yourhrm.people.api.ExpenseReimbursementApproved;
 import vn.yourhrm.people.api.PeopleEvent;
 import vn.yourhrm.people.api.RewardApproved;
+import vn.yourhrm.people.api.SecondmentChanged;
 import vn.yourhrm.people.api.TrainingRefundCancelled;
 import vn.yourhrm.people.api.TrainingRefundRequested;
 
@@ -60,8 +61,10 @@ class PeopleEventListener {
         receive(e, id -> intake.onTrainingRefundCancelled(e, id));
     }
 
-    // PAY-INTEGRATE: Dev4 / People P2 Dev1 - on(vn.yourhrm.people.api.SecondmentChanged e) -> intake.onSecondment(
-    // new SecondmentChange(...), id) once dev1/ppl-p2-assignment-org is merged (see SecondmentChange)
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    void on(SecondmentChanged e) {
+        receive(e, id -> intake.onSecondment(SecondmentChange.of(e), id));
+    }
 
     private void receive(PeopleEvent e, Inbound.Handler handler) {
         if (e.initialLoad()) {

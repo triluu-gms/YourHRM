@@ -59,8 +59,8 @@ import vn.yourhrm.shared.common.id.Ids;
  * <li>{@code TrainingRefundRequested}: a deduction order OTHER of the refund from the termination month (recovered by
  * the final settlement run); {@code TrainingRefundCancelled} cancels it while nothing was recovered, otherwise the
  * intake is put to review;</li>
- * <li>{@code SecondmentChanged} (People P2 Dev1, not merged): recorded for C&amp;B review ({@link SecondmentChange},
- * {@code PAY-INTEGRATE}).</li>
+ * <li>{@code SecondmentChanged}: recorded for C&amp;B review of the pay group / paying legal entity
+ * ({@link SecondmentChange}); Payroll never moves the pay group itself.</li>
  * </ul>
  * When the employment has no OPEN period for the month (no pay group yet, period cut off, run already submitted), the
  * intake is PENDING and retried ({@link #retry}, {@link #retryPending}) until a period takes it, the next open month
@@ -213,8 +213,6 @@ public class PeopleEventIntakeService implements SettingCatalogue {
                 null, null, null, null, "CANCEL_ORDER", inboxId, d));
     }
 
-    // PAY-INTEGRATE: Dev4 / People P2 Dev1 - map vn.yourhrm.people.api.SecondmentChanged onto SecondmentChange in
-    // PeopleEventListener once dev1/ppl-p2-assignment-org is merged
     @PayTransactional
     public boolean onSecondment(SecondmentChange e, UUID inboxId) {
         Map<String, Object> d = new LinkedHashMap<>();
@@ -223,6 +221,8 @@ public class PeopleEventIntakeService implements SettingCatalogue {
         d.put("startDate", e.startDate() == null ? null : e.startDate().toString());
         d.put("endDate", e.endDate() == null ? null : e.endDate().toString());
         d.put("payBy", e.payBy());
+        d.put("payingLegalEntityId", e.payingLegalEntityId() == null ? null : e.payingLegalEntityId().toString());
+        d.put("costRecharge", e.costRecharge());
         return receive(new NewIntake(SECONDMENT, e.secondmentId() + ":" + e.status(), e.secondmentId(),
                 e.employmentId(), e.personId(), e.legalEntityId(), e.effectiveDate(), month(e.effectiveDate()),
                 null, null, null, null, "SECONDMENT", inboxId, d));
