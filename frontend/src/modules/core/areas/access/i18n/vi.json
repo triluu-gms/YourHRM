@@ -65,8 +65,19 @@
       "ORG_UNIT": "Đơn vị tổ chức",
       "SELF": "Bản thân",
       "DIRECT_REPORTS": "Nhân viên trực tiếp",
-      "ALL_REPORTS": "Toàn bộ cấp dưới"
-    }
+      "ALL_REPORTS": "Toàn bộ cấp dưới",
+      "CUSTOM_RULE": "Quy tắc tùy chỉnh"
+    },
+    "ruleCategories": "Loại nhân viên",
+    "ruleGradeStructure": "Thang ngạch",
+    "ruleGradeMin": "Bậc ngạch thấp nhất",
+    "ruleGradeMax": "Bậc ngạch cao nhất",
+    "ruleHint": "Những nhân viên khớp mọi điều kiện đã nhập, tính theo ngày hiện tại.",
+    "ruleRequired": "Nhập ít nhất một điều kiện",
+    "ruleRangeNeedsStructure": "Chọn thang ngạch cho khoảng bậc",
+    "ruleRangeOrder": "Bậc thấp nhất không được lớn hơn bậc cao nhất",
+    "ruleSummaryCategories": "Loại: {codes}",
+    "ruleSummaryGrades": "Bậc ngạch {min} – {max}"
   },
   "roles": {
     "title": "Vai trò",

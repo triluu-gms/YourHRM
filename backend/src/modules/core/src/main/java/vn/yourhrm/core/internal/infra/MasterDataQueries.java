@@ -39,6 +39,23 @@ public class MasterDataQueries {
         return missing;
     }
 
+    /** BR-CORE-032 (P2C Dev1): the codes among {@code codes} that are no employee category of the tenant. */
+    public Set<String> missingEmployeeCategories(UUID tenantId, Collection<String> codes) {
+        if (codes.isEmpty()) {
+            return Set.of();
+        }
+        List<String> found = jdbc.sql("select code from core.employee_category where tenant_id = :t and code in (:c)")
+                .param("t", tenantId).param("c", List.copyOf(codes)).query(String.class).list();
+        Set<String> missing = new java.util.TreeSet<>(codes);
+        found.forEach(missing::remove);
+        return missing;
+    }
+
+    public boolean gradeStructureExists(UUID tenantId, UUID id) {
+        return jdbc.sql("select exists (select 1 from core.grade_structure where tenant_id = :t and id = :id)")
+                .param("t", tenantId).param("id", id).query(Boolean.class).single();
+    }
+
     /** The tenant's own row in saas.tenant (X-02 read-only exception; RLS returns only the own tenant). */
     public Optional<TenantInfo> tenant(UUID tenantId) {
         return jdbc.sql("""

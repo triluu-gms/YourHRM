@@ -57,6 +57,11 @@ public class RoleAssignment implements Persistable<TenantScopedId> {
     @Column(name = "include_subtree", nullable = false, updatable = false)
     private boolean includeSubtree;
 
+    /** BR-CORE-032 (P2C Dev1): the custom rule of a CUSTOM_RULE scope, as jsonb ({@code ScopeRuleJson}). */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "scope_rule", updatable = false, columnDefinition = "jsonb")
+    private String scopeRule;
+
     @Column(name = "valid_from", nullable = false, updatable = false)
     private LocalDate validFrom;
 
@@ -106,11 +111,31 @@ public class RoleAssignment implements Persistable<TenantScopedId> {
         a.scopeIds = scopeIds.toArray(UUID[]::new);
         a.includeSubtree = includeSubtree;
         a.validFrom = validFrom;
+        if (scopeType == ScopeType.CUSTOM_RULE) {
+            throw new IllegalArgumentException("A CUSTOM_RULE scope needs its rule: use withScopeRule");
+        }
         a.validTo = validTo;
         a.grantedBy = actor;
         a.createdAt = now;
         a.createdBy = actor;
         return a;
+    }
+
+    /** BR-CORE-032: a CUSTOM_RULE assignment ({@code ruleJson} from {@code ScopeRuleJson.write}). */
+    public static RoleAssignment grantCustomRule(UUID tenantId, UUID id, UUID userId, UUID roleId, String ruleJson,
+            LocalDate validFrom, LocalDate validTo, UUID actor, Instant now) {
+        if (ruleJson == null) {
+            throw new IllegalArgumentException("A CUSTOM_RULE scope needs its rule");
+        }
+        RoleAssignment a = grant(tenantId, id, userId, roleId, ScopeType.TENANT, Set.of(), true, validFrom, validTo,
+                actor, now);
+        a.scopeType = ScopeType.CUSTOM_RULE;
+        a.scopeRule = ruleJson;
+        return a;
+    }
+
+    public String getScopeRule() {
+        return scopeRule;
     }
 
     @PostLoad

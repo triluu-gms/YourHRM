@@ -13,6 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.yourhrm.core.api.CoreEvents.RoleAssignmentChanged;
 import vn.yourhrm.core.internal.domain.Role;
 import vn.yourhrm.core.internal.domain.RoleAssignment;
+import vn.yourhrm.core.internal.domain.authz.ScopeRule;
+import vn.yourhrm.core.internal.infra.ScopeRuleJson;
 import vn.yourhrm.core.internal.domain.SystemRoleCodes;
 import vn.yourhrm.core.internal.infra.AuditWriter;
 import vn.yourhrm.core.internal.infra.MasterDataQueries;
@@ -56,11 +58,18 @@ public class RoleAssignmentService {
 
     public record AssignmentView(UUID id, UUID userId, UUID roleId, String roleCode, ScopeType scopeType,
             Set<UUID> scopeIds, boolean includeSubtree, LocalDate validFrom, LocalDate validTo, boolean activeToday,
-            UUID grantedBy, Instant createdAt, UUID grantRequestId, List<SodService.Conflict> sodWarnings) {
+            UUID grantedBy, Instant createdAt, UUID grantRequestId, List<SodService.Conflict> sodWarnings,
+            ScopeRule scopeRule) {
     }
 
+    /** @param scopeRule the rule of a CUSTOM_RULE scope (BR-CORE-032), else null */
     public record GrantCommand(UUID roleId, ScopeType scopeType, Set<UUID> scopeIds, Boolean includeSubtree,
-            LocalDate validFrom, LocalDate validTo) {
+            LocalDate validFrom, LocalDate validTo, ScopeRule scopeRule) {
+
+        public GrantCommand(UUID roleId, ScopeType scopeType, Set<UUID> scopeIds, Boolean includeSubtree,
+                LocalDate validFrom, LocalDate validTo) {
+            this(roleId, scopeType, scopeIds, includeSubtree, validFrom, validTo, null);
+        }
     }
 
     @Transactional(readOnly = true)
@@ -75,7 +84,8 @@ public class RoleAssignmentService {
     }
 
     /** A grant command checked against master data (shared with grant requests, BR-CORE-036). */
-    record Validated(Role role, ScopeType scopeType, Set<UUID> scopeIds, LocalDate validFrom, LocalDate validTo, boolean includeSubtree) {
+    record Validated(Role role, ScopeType scopeType, Set<UUID> scopeIds, LocalDate validFrom, LocalDate validTo,
+            boolean includeSubtree, ScopeRule rule) {
     }
 
     /**
@@ -101,8 +111,11 @@ public class RoleAssignmentService {
     private AssignmentView apply(UUID tenant, UUID userId, Validated v, UUID requestId) {
         TenantContext ctx = TenantContext.current();
         List<SodService.Conflict> warnings = sod.enforceGrant(userId, v.role().getId(), v.validFrom(), v.validTo());
-        RoleAssignment a = RoleAssignment.grant(tenant, Ids.newId(), userId, v.role().getId(), v.scopeType(), v.scopeIds(),
-                v.includeSubtree(), v.validFrom(), v.validTo(), ctx.userAccountId(), clock.now())
+        RoleAssignment a = (v.scopeType() == ScopeType.CUSTOM_RULE
+                ? RoleAssignment.grantCustomRule(tenant, Ids.newId(), userId, v.role().getId(),
+                        ScopeRuleJson.write(v.rule()), v.validFrom(), v.validTo(), ctx.userAccountId(), clock.now())
+                : RoleAssignment.grant(tenant, Ids.newId(), userId, v.role().getId(), v.scopeType(), v.scopeIds(),
+                        v.includeSubtree(), v.validFrom(), v.validTo(), ctx.userAccountId(), clock.now()))
                 .fromGrantRequest(requestId);
         assignments.saveAndFlush(a);
         if (!warnings.isEmpty()) {
@@ -144,7 +157,37 @@ public class RoleAssignmentService {
             throw ApiException.unprocessable("invalid-period", "validTo must be after validFrom (end is exclusive)");
         }
         boolean subtree = cmd.includeSubtree() == null || cmd.includeSubtree();
-        return new Validated(role, cmd.scopeType(), ids, validFrom, cmd.validTo(), subtree);
+        ScopeRule rule = validateRule(tenant, cmd, validFrom);
+        return new Validated(role, cmd.scopeType(), ids, validFrom, cmd.validTo(), subtree, rule);
+    }
+
+    /**
+     * BR-CORE-032 (P2C Dev1): a CUSTOM_RULE scope needs a rule whose employee categories exist in the tenant and whose
+     * grade structure exists; other scopes take none.
+     */
+    private ScopeRule validateRule(UUID tenant, GrantCommand cmd, LocalDate validFrom) {
+        if (cmd.scopeType() != ScopeType.CUSTOM_RULE) {
+            if (cmd.scopeRule() != null) {
+                throw ApiException.unprocessable("scope-rule-not-allowed",
+                        "A scope rule is only allowed for scope CUSTOM_RULE");
+            }
+            return null;
+        }
+        ScopeRule r = cmd.scopeRule();
+        if (r == null) {
+            throw ApiException.unprocessable("scope-rule-required",
+                    "Scope CUSTOM_RULE needs employee categories and / or a grade range");
+        }
+        Set<String> missing = masterData.missingEmployeeCategories(tenant, r.employeeCategoryCodes());
+        if (!missing.isEmpty()) {
+            throw ApiException.unprocessable("unknown-employee-category",
+                    "Unknown employee category code(s): " + missing, Map.of("codes", List.copyOf(missing)));
+        }
+        if (r.gradeStructureId() != null && !masterData.gradeStructureExists(tenant, r.gradeStructureId())) {
+            throw ApiException.unprocessable("unknown-grade-structure",
+                    "Grade structure " + r.gradeStructureId() + " not found");
+        }
+        return r;
     }
 
     /**
@@ -184,6 +227,7 @@ public class RoleAssignmentService {
             List<SodService.Conflict> warnings) {
         return new AssignmentView(a.getAssignmentId(), a.getUserId(), a.getRoleId(), roleCode, a.getScopeType(),
                 a.getScopeIds(), a.isIncludeSubtree(), a.getValidFrom(), a.getValidTo(), a.isActiveOn(today),
-                a.getGrantedBy(), a.getCreatedAt(), a.getGrantRequestId(), warnings);
+                a.getGrantedBy(), a.getCreatedAt(), a.getGrantRequestId(), warnings,
+                ScopeRuleJson.read(a.getScopeRule()));
     }
 }

@@ -132,4 +132,18 @@ class ScopeResolverTest {
         assertThat(snapshot.grantsFor("core.org_unit.view", DAY.minusDays(1))).containsExactly(expired, other);
         assertThat(snapshot.grantsFor("core.user.view", DAY)).isEmpty();
     }
+    @Test
+    void aCustomRuleGrantAddsTheEmploymentsItsRuleMatches() {
+        UUID intern = UUID.randomUUID();
+        ScopeRule rule = new ScopeRule(Set.of("INTERN"), null, null, null);
+        ScopeResolver custom = new ScopeResolver(tree, reports,
+                (tenant, r, asOf) -> r.equals(rule) && asOf.equals(DAY) ? Set.of(intern) : Set.of());
+        AssignmentGrant g = new AssignmentGrant(UUID.randomUUID(), UUID.randomUUID(), "R", "r", "r",
+                ScopeType.CUSTOM_RULE, Set.of(), false, LocalDate.of(2020, 1, 1), null,
+                Map.of("core.org_unit.view", FieldMaskLevel.NONE), rule);
+        ScopePredicate p = custom.resolve(TENANT, List.of(g), ME, DAY);
+        assertThat(p.employmentIds()).containsExactly(intern);
+        assertThat(p.orgUnitIds()).isEmpty();
+        assertThat(resolver.resolve(TENANT, List.of(g), ME, DAY).isEmpty()).isTrue();
+    }
 }

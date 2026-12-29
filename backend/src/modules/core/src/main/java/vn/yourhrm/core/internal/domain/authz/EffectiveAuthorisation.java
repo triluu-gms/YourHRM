@@ -40,6 +40,7 @@ public record EffectiveAuthorisation(UUID tenantId, UUID userAccountId, UUID sel
      * One role assignment and the permissions of its role.
      *
      * @param permissions permission code -> field mask level of the role's matrix
+     * @param rule        the custom rule of a CUSTOM_RULE grant (BR-CORE-032), else null
      */
     public record AssignmentGrant(
             UUID assignmentId,
@@ -52,11 +53,20 @@ public record EffectiveAuthorisation(UUID tenantId, UUID userAccountId, UUID sel
             boolean includeSubtree,
             LocalDate validFrom,
             LocalDate validTo,
-            Map<String, FieldMaskLevel> permissions) {
+            Map<String, FieldMaskLevel> permissions,
+            ScopeRule rule) {
 
         public AssignmentGrant {
             scopeIds = Set.copyOf(scopeIds);
             permissions = Map.copyOf(permissions);
+        }
+
+        /** A grant without a custom rule (every scope type but CUSTOM_RULE). */
+        public AssignmentGrant(UUID assignmentId, UUID roleId, String roleCode, String roleNameVi, String roleNameEn,
+                ScopeType scopeType, Set<UUID> scopeIds, boolean includeSubtree, LocalDate validFrom,
+                LocalDate validTo, Map<String, FieldMaskLevel> permissions) {
+            this(assignmentId, roleId, roleCode, roleNameVi, roleNameEn, scopeType, scopeIds, includeSubtree,
+                    validFrom, validTo, permissions, null);
         }
 
         public boolean isActiveOn(LocalDate date) {

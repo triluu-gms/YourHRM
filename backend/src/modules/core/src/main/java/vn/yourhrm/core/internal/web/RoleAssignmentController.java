@@ -23,7 +23,9 @@ import vn.yourhrm.core.internal.application.RoleAssignmentService.GrantCommand;
 import vn.yourhrm.core.internal.application.RoleGrantService;
 import vn.yourhrm.core.internal.application.RoleGrantService.GrantOutcome;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
+import vn.yourhrm.core.internal.domain.authz.ScopeRule;
 import vn.yourhrm.shared.auth.api.ScopeType;
+import vn.yourhrm.shared.common.error.ApiException;
 
 /** Role assignments with data scope and validity per user (US-CORE-035). */
 @RestController
@@ -43,7 +45,24 @@ class RoleAssignmentController {
      * @param reason  required when the role is privileged and needs approval (BR-CORE-036)
      */
     record GrantRequest(@NotNull UUID roleId, @NotNull ScopeType scopeType, Set<UUID> scopeIds,
-            Boolean includeSubtree, LocalDate validFrom, LocalDate validTo, String reason) {
+            Boolean includeSubtree, LocalDate validFrom, LocalDate validTo, String reason, ScopeRuleBody scopeRule) {
+    }
+
+    /** BR-CORE-032 (P2C Dev1): the rule of a CUSTOM_RULE scope. */
+    record ScopeRuleBody(Set<String> employeeCategoryCodes, UUID gradeStructureId, Integer gradeMinRank,
+            Integer gradeMaxRank) {
+
+        static ScopeRule toRule(ScopeRuleBody b) {
+            if (b == null) {
+                return null;
+            }
+            try {
+                return new ScopeRule(b.employeeCategoryCodes(), b.gradeStructureId(), b.gradeMinRank(),
+                        b.gradeMaxRank());
+            } catch (IllegalArgumentException e) {
+                throw ApiException.unprocessable("invalid-scope-rule", e.getMessage());
+            }
+        }
     }
 
     @GetMapping
@@ -57,7 +76,8 @@ class RoleAssignmentController {
     @RequiresPermission(value = CorePermissions.ROLE_ASSIGNMENT_CREATE, tenantWide = true)
     public ResponseEntity<Object> grant(@PathVariable UUID userId, @Valid @RequestBody GrantRequest req) {
         GrantOutcome out = grants.grantOrRequest(userId, new GrantCommand(req.roleId(), req.scopeType(),
-                req.scopeIds(), req.includeSubtree(), req.validFrom(), req.validTo()), req.reason());
+                req.scopeIds(), req.includeSubtree(), req.validFrom(), req.validTo(),
+                ScopeRuleBody.toRule(req.scopeRule())), req.reason());
         if (out.request() != null) {
             // BR-CORE-036: a privileged role waits for approval; 202 with the grant request
             return ResponseEntity.accepted()
