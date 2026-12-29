@@ -42,6 +42,12 @@ export interface DevBffOptions {
   staticToken?: string;
   /** Operator realm of the back-office (`/platform/**`). */
   platform?: { keycloak: KeycloakClient; staticToken?: string };
+  /**
+   * Token of the tenant's career-site service account (`rec.career_site.serve`, D-rec-dev1-14) attached to anonymous
+   * calls of the public career site (`/api/v1/recruitment/career-site/**`); without it the visitor needs a tenant
+   * session (HR preview). P2C (Dev5).
+   */
+  careerSiteToken?: string;
 }
 
 interface Session {
@@ -58,6 +64,10 @@ const OPERATOR_COOKIE = 'yhrm_ops_sid';
 const PLATFORM_API = '/api/v1/platform/';
 /** Core's approval-link endpoints (`WorkflowLinkController`): no session needed. */
 const PUBLIC_LINK_API = '/api/v1/core/workflow-links/';
+/** Recruitment's candidate portal: the signed link / session in the body authenticates (no session, no token). */
+const REC_PORTAL_API = '/api/v1/recruitment/portal/';
+/** Recruitment's public career site: the career-site service account, never the visitor's own token. */
+const REC_CAREER_SITE_API = '/api/v1/recruitment/career-site/';
 /** A DEDICATED tenant's own realm (SP-8 decision c); the backend checks the issuer against the tenant too. */
 const DEDICATED_REALM = /^yhrm-t-[a-z0-9-]{1,50}$/;
 
@@ -391,7 +401,12 @@ export function devBff(options: DevBffOptions): Plugin {
           // ------------------------------------------------------------ no session (BR-CORE-059)
           // The e-mail approval link authenticates with the signed one-time token in the body: proxied as is,
           // without a session or a token (the page is opened from a mail client, usually not signed in).
-          if (path.startsWith(PUBLIC_LINK_API)) {
+          if (path.startsWith(PUBLIC_LINK_API) || path.startsWith(REC_PORTAL_API)) {
+            next();
+            return;
+          }
+          if (path.startsWith(REC_CAREER_SITE_API) && options.careerSiteToken) {
+            (req as ProxiedRequest).yhrmToken = options.careerSiteToken;
             next();
             return;
           }

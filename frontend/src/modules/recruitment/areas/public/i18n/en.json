@@ -1,0 +1,140 @@
+{
+  "lang": {
+    "switch": "Tiếng Việt"
+  },
+  "site": {
+    "title": "Careers",
+    "subtitle": "Find a job that fits you and apply online, no account needed.",
+    "search": "Search title or description",
+    "jobLevel": "Level",
+    "empty": "There are no open positions right now.",
+    "count": "{count, plural, one {# position} other {# positions}}",
+    "vacancies": "{count, plural, one {# opening} other {# openings}}",
+    "validThrough": "Apply by {date}",
+    "back": "All positions",
+    "description": "Job description",
+    "requirements": "Requirements",
+    "salary": "Salary",
+    "location": "Location",
+    "orgUnit": "Department",
+    "unavailable": "The careers site is temporarily unavailable. Please try again later."
+  },
+  "apply": {
+    "title": "Apply for this position",
+    "fullName": "Full name",
+    "email": "E-mail",
+    "phone": "Phone",
+    "contactHint": "An e-mail address or a phone number is needed.",
+    "contactRequired": "Please enter an e-mail address or a phone number",
+    "questions": "Screening questions",
+    "yes": "Yes",
+    "no": "No",
+    "cv": "CV (PDF, DOC, DOCX, JPG, PNG; up to 10 MB)",
+    "chooseCv": "Choose file",
+    "cvTooLarge": "The file is larger than 10 MB",
+    "consentRequired": "You need to accept the privacy notice to apply",
+    "consent": "I have read and accept the privacy notice on processing my application (version {version}).",
+    "talentPool": "I agree that the company keeps my profile in its talent pool and contacts me about suitable positions (optional, version {version}).",
+    "noNotice": "The privacy notice has not been published yet; online applications are not open for now.",
+    "readNotice": "Read the notice",
+    "captcha": "I am not a robot",
+    "captchaRequired": "Please confirm you are not a robot",
+    "submit": "Submit application",
+    "done": "Thank you! Your application was sent. We will contact you by the e-mail or phone you gave.",
+    "duplicate": "You had already applied for this position; your earlier application is kept.",
+    "noAutoReject": "Every hiring decision is made by a person; no application is rejected automatically."
+  },
+  "portal": {
+    "title": "Candidate portal",
+    "noToken": "The link is not valid. Please open the link in your e-mail again.",
+    "invalid": "The link expired or was revoked, or the session ended after 30 minutes of inactivity. Please open the link in your e-mail again.",
+    "idleHint": "For your safety, the session ends after 30 minutes of inactivity.",
+    "tabs": {
+      "preboarding": "Joining documents",
+      "interviews": "Interviews",
+      "offer": "Offer",
+      "privacy": "Privacy"
+    },
+    "preboarding": {
+      "status": "Status: {status}",
+      "scansOnly": "Upload scans or photos only. The company never keeps your original documents and never asks for a deposit.",
+      "value": "Value",
+      "save": "Save",
+      "upload": "Upload scan",
+      "mandatory": "Required",
+      "saved": "Saved",
+      "rejected": "Please correct: {reason}",
+      "last4": "Entered (…{last4})",
+      "hasDocument": "Scan uploaded"
+    },
+    "interviews": {
+      "empty": "No interview needs your confirmation.",
+      "round": "Round {round}",
+      "scheduled": "Scheduled: {start} – {end}",
+      "pick": "Choose this slot",
+      "picked": "Slot chosen",
+      "where": "Location",
+      "link": "Meeting link"
+    },
+    "offer": {
+      "empty": "No offer has been sent yet.",
+      "version": "Version {version}",
+      "start": "Start date",
+      "salary": "Salary",
+      "basisGross": "GROSS (before tax and insurance)",
+      "basisNet": "NET (agreed take-home)",
+      "probation": "Probation",
+      "probationDays": "{days} days",
+      "allowances": "Allowances",
+      "benefits": "Benefits",
+      "expires": "Answer by",
+      "accept": "Accept the offer",
+      "decline": "Decline",
+      "requestChange": "Request a change",
+      "reason": "Reason",
+      "comment": "Comment",
+      "answered": "You answered: {status}",
+      "reasons": {
+        "SALARY": "Salary",
+        "OTHER_OFFER": "Another offer",
+        "LOCATION": "Work location",
+        "PERSONAL": "Personal reasons",
+        "OTHER": "Other"
+      }
+    },
+    "privacy": {
+      "intro": "You can review and change your consents to the processing of your personal data at any time.",
+      "APPLICATION_PROCESSING": "Processing my application",
+      "TALENT_POOL": "Keeping my profile in the talent pool",
+      "given": "Given",
+      "notGiven": "Not given",
+      "give": "Give consent",
+      "withdraw": "Withdraw consent",
+      "withdrawNote": "Withdrawing does not affect processing done before.",
+      "noNotice": "No notice has been published.",
+      "changed": "Updated"
+    }
+  },
+  "errors": {
+    "generic": "Something went wrong. Please try again.",
+    "captcha-failed": "The robot check failed. Please try again.",
+    "rate-limited": "Too many attempts. Please try again in a few minutes.",
+    "consent-required": "You need to accept the privacy notice to apply.",
+    "contact-required": "An e-mail address or a phone number is needed.",
+    "name-required": "Your name is needed.",
+    "cv-type-not-allowed": "This CV format is not supported.",
+    "file-too-large": "The file is too large.",
+    "screening-answer-required": "Please answer the required questions.",
+    "offer-expired": "The offer has expired.",
+    "decline-reason-required": "Please choose a reason.",
+    "consent-not-recorded": "Your consent could not be recorded: the notice changed, please reload the page.",
+    "not-found": "This position was not found or is closed."
+  },
+  "link": {
+    "issue": "Create a candidate-portal link",
+    "created": "Link created. Copy it and send it to the candidate; it is shown once.",
+    "privacy": "Privacy portal link",
+    "offer": "Offer answer link",
+    "interview": "Slot choice link"
+  }
+}
