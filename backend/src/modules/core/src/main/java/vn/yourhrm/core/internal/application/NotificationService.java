@@ -212,10 +212,18 @@ public class NotificationService implements Notifications, NotificationDeliveryS
                 }
             }
         }
-        if (scheduled == null) {
-            // SaaS P2 channels (SMS / ZNS / push, BR-SAAS-066); a scheduled send is not handed over early
-            deliverMessages(tenant, r, to, id, created, inApp);
+        // SaaS P2 channels (SMS / ZNS / push, BR-SAAS-066). P2C Dev1 (BR-CORE-073, CORE-P2-14): a scheduled send is
+        // held until it is due and a non-mandatory one waits for the end of the recipient's quiet hours, like e-mail;
+        // dispatchDue() hands them over then.
+        Instant messagesDue = scheduled;
+        if (!bypassesQuietHours(tenant, r, inApp.category(), pref)) {
+            Instant quietEnd = DeliveryTiming.endOfQuietHours(scheduled == null ? now : scheduled,
+                    pref.settings().quietFrom(), pref.settings().quietTo());
+            if (quietEnd != null) {
+                messagesDue = quietEnd;
+            }
         }
+        deliverMessages(tenant, r, to, id, created, inApp, messagesDue);
         if (inAppOn && scheduled == null) {
             UUID recipient = to.id();
             afterCommit(() -> streams.push(tenant, recipient, id, inApp.subject()));
@@ -254,15 +262,18 @@ public class NotificationService implements Notifications, NotificationDeliveryS
     /**
      * Channel fallback: when a delivery failed (or could not leave: no address), the recipient's fallback channel is
      * tried once (default IN_APP for an external channel). IN_APP brings an opted-out inbox item back; EMAIL is handed
-     * to the adapter; PUSH / ZALO_ZNS / SMS have no adapter yet and are recorded SUPPRESSED.
+     * to the adapter; PUSH / ZALO_ZNS / SMS go to SaaS's {@link MessageDeliveryAdapter} (P2C Dev1), held until the
+     * end of the quiet hours unless the category is mandatory, and are recorded SUPPRESSED only without an adapter.
      */
     void fallback(UUID tenant, UUID failedDeliveryId) {
         record Failed(String channel, UUID notificationId, Timestamp notificationCreated, UUID recipient,
-                boolean archived, String title, String body, String link, String email) {
+                boolean archived, String title, String body, String link, String email, String eventCode,
+                String category, String locale, UUID employmentId) {
         }
         Optional<Failed> f = jdbc.sql("""
                         select d.channel, d.notification_id, d.notification_created_at, n.recipient_user_id,
-                               n.archived_at is not null, n.title, n.body, n.deep_link, u.email
+                               n.archived_at is not null, n.title, n.body, n.deep_link, u.email, n.event_code,
+                               n.category, u.locale, u.employment_id
                           from core.notification_delivery d
                           join core.notification n on n.tenant_id = d.tenant_id and n.id = d.notification_id
                                                   and n.created_at = d.notification_created_at
@@ -271,7 +282,8 @@ public class NotificationService implements Notifications, NotificationDeliveryS
                 .param("t", tenant).param("id", failedDeliveryId)
                 .query((rs, n) -> new Failed(rs.getString(1), rs.getObject(2, UUID.class), rs.getTimestamp(3),
                         rs.getObject(4, UUID.class), rs.getBoolean(5), rs.getString(6), rs.getString(7),
-                        rs.getString(8), rs.getString(9)))
+                        rs.getString(8), rs.getString(9), rs.getString(10), rs.getString(11), rs.getString(12),
+                        rs.getObject(13, UUID.class)))
                 .optional();
         if (f.isEmpty()) {
             return;
@@ -313,9 +325,27 @@ public class NotificationService implements Notifications, NotificationDeliveryS
                 String body = d.body() + (d.link() == null ? "" : "\n\n" + baseUrl + d.link());
                 afterCommit(() -> dispatchEmail(tenant, id, d.email(), d.title(), body, "TEXT", null));
             }
-            default -> // CORE-INTEGRATE: SaaS delivery adapters for PUSH / ZALO_ZNS / SMS (BR-CORE-073, R2-02 §5 #14)
-                insertDelivery(tenant, d.notificationId(), d.notificationCreated(), channel, null, "SUPPRESSED",
-                        false, "No delivery adapter for " + channel, null, false, failedDeliveryId);
+            default -> { // P2C Dev1: PUSH / ZALO_ZNS / SMS through the SaaS adapter (BR-CORE-073, R2-02 §5 #14)
+                MessageDeliveryAdapter adapter = messageAdapter.getIfAvailable();
+                if (adapter == null) {
+                    insertDelivery(tenant, d.notificationId(), d.notificationCreated(), channel, null, "SUPPRESSED",
+                            false, "No delivery adapter for " + channel, null, false, failedDeliveryId);
+                    return;
+                }
+                boolean mandatory = templateMandatory(d.eventCode(), d.locale());
+                NotificationPreferenceService.Effective pref = preferences.effective(tenant, d.recipient(),
+                        d.category(), mandatory);
+                Instant due = pref.mandatory() ? null
+                        : DeliveryTiming.endOfQuietHours(clock.now(), pref.settings().quietFrom(),
+                                pref.settings().quietTo());
+                UUID id = insertDelivery(tenant, d.notificationId(), d.notificationCreated(), channel, null, "QUEUED",
+                        false, null, due, false, failedDeliveryId);
+                if (due == null) {
+                    MessageDeliveryAdapter.Message m = new MessageDeliveryAdapter.Message(channel, d.recipient(),
+                            d.employmentId(), d.locale(), d.eventCode(), d.category(), mandatory, d.title(), d.link());
+                    afterCommit(() -> dispatchMessage(adapter, tenant, id, m));
+                }
+            }
         }
     }
 
@@ -415,11 +445,61 @@ public class NotificationService implements Notifications, NotificationDeliveryS
             afterCommit(() -> dispatchEmail(tenant, carrier.id(), carrier.email(), r.subject(), r.body(),
                     r.bodyFormat(), null));
         });
+        // 4. P2C Dev1: SMS / ZNS / push held for a scheduled send or the end of the quiet hours (BR-CORE-073)
+        handled += dispatchDueMessages(tenant, now);
         return handled;
     }
 
-    /** P2 channels switched on by the tenant for the event (BR-SAAS-066): one QUEUED delivery each, sent after commit. */
-    private void deliverMessages(UUID tenant, SendRequest r, Recipient to, UUID id, Timestamp created, Rendered inApp) {
+    private int dispatchDueMessages(UUID tenant, Timestamp now) {
+        record Due(UUID id, String channel, UUID recipient, UUID employmentId, String locale, String eventCode,
+                String category, String title, String link) {
+        }
+        List<Due> due = jdbc.sql("""
+                        select d.id, d.channel, n.recipient_user_id, u.employment_id, u.locale, n.event_code,
+                               n.category, n.title, n.deep_link
+                          from core.notification_delivery d
+                          join core.notification n on n.tenant_id = d.tenant_id and n.id = d.notification_id
+                                                  and n.created_at = d.notification_created_at
+                          join core.user_account u on u.tenant_id = n.tenant_id and u.id = n.recipient_user_id
+                         where d.tenant_id = :t and d.channel in ('PUSH', 'ZALO_ZNS', 'SMS') and d.status = 'QUEUED'
+                           and d.dispatched_at is null and d.scheduled_for <= :now
+                         order by d.created_at""")
+                .param("t", tenant).param("now", now)
+                .query((rs, n) -> new Due(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class),
+                        rs.getObject(4, UUID.class), rs.getString(5), rs.getString(6), rs.getString(7),
+                        rs.getString(8), rs.getString(9)))
+                .list();
+        MessageDeliveryAdapter adapter = messageAdapter.getIfAvailable();
+        for (Due m : due) {
+            jdbc.sql("""
+                            update core.notification_delivery set dispatched_at = :now, updated_at = now(),
+                                   status = case when :none then 'SUPPRESSED' else status end,
+                                   last_error = case when :none then :err else last_error end
+                             where tenant_id = :t and id = :id""")
+                    .param("now", now).param("none", adapter == null)
+                    .param("err", "No delivery adapter for " + m.channel()).param("t", tenant).param("id", m.id())
+                    .update();
+            if (adapter != null) {
+                MessageDeliveryAdapter.Message msg = new MessageDeliveryAdapter.Message(m.channel(), m.recipient(),
+                        m.employmentId(), m.locale(), m.eventCode(), m.category(),
+                        templateMandatory(m.eventCode(), m.locale()), m.title(), m.link());
+                afterCommit(() -> dispatchMessage(adapter, tenant, m.id(), msg));
+            }
+        }
+        return due.size();
+    }
+
+    private boolean templateMandatory(String eventCode, String locale) {
+        return templates.find(eventCode, "IN_APP", locale == null ? "vi-VN" : locale)
+                .map(NotificationTemplateDefinition::mandatory).orElse(false);
+    }
+
+    /**
+     * P2 channels switched on by the tenant for the event (BR-SAAS-066): one QUEUED delivery each, sent after commit,
+     * or held until {@code due} (scheduled send / end of quiet hours) for {@link #dispatchDue()}.
+     */
+    private void deliverMessages(UUID tenant, SendRequest r, Recipient to, UUID id, Timestamp created, Rendered inApp,
+            Instant due) {
         MessageDeliveryAdapter adapter = messageAdapter.getIfAvailable();
         if (adapter == null) {
             return;
@@ -431,7 +511,11 @@ public class NotificationService implements Notifications, NotificationDeliveryS
         boolean mandatory = templates.find(r.eventCode(), "IN_APP", to.locale())
                 .map(NotificationTemplateDefinition::mandatory).orElse(false);
         for (String channel : new TreeSet<>(channels)) {
-            UUID deliveryId = insertDelivery(tenant, id, created, channel, null, "QUEUED", false, null);
+            UUID deliveryId = insertDelivery(tenant, id, created, channel, null, "QUEUED", false, null, due, false,
+                    null);
+            if (due != null) {
+                continue;
+            }
             MessageDeliveryAdapter.Message m = new MessageDeliveryAdapter.Message(channel, to.id(), to.employmentId(),
                     to.locale(), r.eventCode(), inApp.category(), mandatory, inApp.subject(), r.deepLink());
             afterCommit(() -> dispatchMessage(adapter, tenant, deliveryId, m));
