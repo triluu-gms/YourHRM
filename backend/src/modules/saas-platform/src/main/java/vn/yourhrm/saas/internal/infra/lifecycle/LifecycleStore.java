@@ -36,7 +36,8 @@ public class LifecycleStore {
             UUID requestedByOperator, String reason, Instant requestedAt, Instant dueAt, Instant startedAt,
             Instant completedAt, int attempts, String formatVersion, String objectKey, String fileName, String sha256,
             Long sizeBytes, Integer tableCount, Long rowCount, Integer documentCount, Instant expiresAt,
-            int downloadCount, Instant lastDownloadedAt, String error, boolean hasPassphrase) {
+            int downloadCount, Instant lastDownloadedAt, String error, boolean hasPassphrase, Boolean complete,
+            List<String> omittedColumns, List<String> decryptedColumns) {
     }
 
     public record PurgeRun(UUID id, UUID tenantId, String status, String reason, UUID plannedBy, Instant plannedAt,
@@ -53,7 +54,8 @@ public class LifecycleStore {
     static final String EXPORT_COLS = """
             id, tenant_id, trigger_type, status, requested_by_user, requested_by_operator, reason, requested_at, due_at,
             started_at, completed_at, attempts, format_version, object_key, file_name, sha256, size_bytes, table_count,
-            row_count, document_count, expires_at, download_count, last_downloaded_at, error, passphrase_enc is not null
+            row_count, document_count, expires_at, download_count, last_downloaded_at, error, passphrase_enc is not null,
+            complete, omitted_columns, decrypted_columns
             """;
 
     static final String PURGE_COLS = """
@@ -214,14 +216,18 @@ public class LifecycleStore {
     }
 
     public void exportReady(UUID tenant, UUID id, String formatVersion, String objectKey, String fileName,
-            String sha256, long size, int tables, long rows, int documents, byte[] passphraseEnc, Instant expiresAt) {
+            String sha256, long size, int tables, long rows, int documents, byte[] passphraseEnc, Instant expiresAt,
+            List<String> omitted, List<String> decrypted) {
         db.jdbc().sql("""
                         update saas.tenant_export
                            set status = 'READY', completed_at = now(), format_version = :fv, object_key = :k,
                                file_name = :f, sha256 = :sha, size_bytes = :size, table_count = :tables,
                                row_count = :rows, document_count = :docs, passphrase_enc = :p, expires_at = :exp,
+                               complete = :complete, omitted_columns = :omitted, decrypted_columns = :decrypted,
                                error = null, version = version + 1
                          where tenant_id = :t and id = :id""")
+                .param("complete", omitted.isEmpty()).param("omitted", omitted.toArray(String[]::new))
+                .param("decrypted", decrypted.toArray(String[]::new))
                 .param("fv", formatVersion).param("k", objectKey).param("f", fileName).param("sha", sha256)
                 .param("size", size).param("tables", tables).param("rows", rows).param("docs", documents)
                 .param("p", passphraseEnc).param("exp", Timestamp.from(expiresAt)).param("t", tenant).param("id", id)
@@ -276,7 +282,12 @@ public class LifecycleStore {
                 rs.getString(14), rs.getString(15), rs.getString(16), rs.getObject(17, Long.class),
                 rs.getObject(18, Integer.class), rs.getObject(19, Long.class),
                 rs.getObject(20, Integer.class), instant(rs, 21), rs.getInt(22), instant(rs, 23),
-                rs.getString(24), rs.getBoolean(25));
+                rs.getString(24), rs.getBoolean(25), rs.getObject(26, Boolean.class), texts(rs, 27), texts(rs, 28));
+    }
+
+    private static List<String> texts(ResultSet rs, int column) throws SQLException {
+        java.sql.Array a = rs.getArray(column);
+        return a == null ? null : List.of((String[]) a.getArray());
     }
 
     // ============================================================================================ purge runs

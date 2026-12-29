@@ -202,6 +202,16 @@ class TenantDataLifecycleIT extends IntegrationTest {
         Map<String, Long> rows = new HashMap<>();
         manifest.path("tables").forEach(t -> rows.put(t.path("table").asString(), t.path("rows").asLong()));
         assertThat(rows.get("hr.person")).isEqualTo(2L);
+        // the export row keeps the manifest's completeness (BR-SAAS-018, D-dev2-02)
+        Map<String, Object> done = ADMIN.queryForMap("""
+                select complete, cardinality(omitted_columns) as omitted, omitted_columns::text as names
+                  from saas.tenant_export where id = ?""", exportId);
+        assertThat(done.get("complete")).isEqualTo(manifest.path("complete").asBoolean());
+        assertThat(((Number) done.get("omitted")).longValue())
+                .isEqualTo(manifest.path("omittedColumnsCount").asLong());
+        if (!manifest.path("complete").asBoolean()) {
+            assertThat((String) done.get("names")).contains("hr.person.");
+        }
         assertThat(rows.get("core.legal_entity")).isEqualTo(1L);
         // D-dev2-08: the tenant gets a copy of its own audit log
         assertThat(rows.get("audit.audit_event")).isPositive();

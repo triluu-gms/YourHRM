@@ -18,6 +18,7 @@ import vn.yourhrm.saas.internal.application.lifecycle.LegalHoldService;
 import vn.yourhrm.saas.internal.application.lifecycle.LegalHoldService.HoldRequest;
 import vn.yourhrm.saas.internal.application.lifecycle.LifecycleJobs;
 import vn.yourhrm.saas.internal.application.lifecycle.OffboardingLifecycle;
+import vn.yourhrm.saas.internal.application.lifecycle.TenantExportCoverage;
 import vn.yourhrm.saas.internal.application.lifecycle.TenantExportService;
 import vn.yourhrm.saas.internal.application.lifecycle.TenantExportService.Link;
 import vn.yourhrm.saas.internal.application.lifecycle.TenantExportService.Passphrase;
@@ -52,10 +53,12 @@ class PlatformDataLifecycleController {
     private final LegalHoldService holds;
     private final OffboardingLifecycle offboarding;
     private final LifecycleJobs jobs;
+    private final TenantExportCoverage coverage;
 
     PlatformDataLifecycleController(TenantExportService exports, TenantPurgeService purge, LegalHoldService holds,
-            OffboardingLifecycle offboarding, LifecycleJobs jobs) {
+            OffboardingLifecycle offboarding, LifecycleJobs jobs, TenantExportCoverage coverage) {
         this.exports = exports;
+        this.coverage = coverage;
         this.purge = purge;
         this.holds = holds;
         this.offboarding = offboarding;
@@ -69,6 +72,13 @@ class PlatformDataLifecycleController {
     public List<ExportRow> allExports(@RequestParam(required = false) String status,
             @RequestParam(required = false) Integer limit) {
         return OperatorCall.call(() -> exports.exports(null, status, limit));
+    }
+
+    /** BR-SAAS-018: which encrypted / pii:P3 columns the module contributors supply, which an export would omit. */
+    @GetMapping("/tenant-exports/coverage")
+    @RequiresPlatformRole({PLATFORM_OPS, COMMERCIAL_ADMIN})
+    public TenantExportCoverage.Report exportCoverage() {
+        return OperatorCall.call(coverage::report);
     }
 
     @GetMapping("/tenants/{tenantId}/exports")

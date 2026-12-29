@@ -643,6 +643,21 @@
       "READY": "Ready",
       "FAILED": "Failed",
       "EXPIRED": "Ended"
-    }
+    },
+    "completeness": "Completeness",
+    "complete": "Complete",
+    "incomplete": "{count} columns missing",
+    "coverageTitle": "Export coverage (encrypted / P3 columns)",
+    "coverageHint": "Columns the platform cannot read (ciphertext, blind indexes, pii:P3). The owning module supplies their clear values through a TenantExportContributor; a column without one is left out of the export.",
+    "coverageSummary": "{contributed}/{total} columns supplied by modules, {omitted} still left out",
+    "coverageComplete": "Every protected column has a contributor: exports will be complete.",
+    "coverageProblems": "Misdeclared contributors ({count})",
+    "table": "Table",
+    "column": "Column",
+    "piiClass": "Class",
+    "contributor": "Contributor",
+    "problem": "Problem",
+    "omitted": "Left out",
+    "noId": "no id column"
   }
 }

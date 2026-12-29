@@ -13,6 +13,7 @@ export const lifecycleKeys = {
   allExports: (status?: string) => ['platform', 'lifecycle', 'exports', status ?? ''] as const,
   allRuns: ['platform', 'lifecycle', 'runs'] as const,
   sandboxes: ['platform', 'lifecycle', 'sandboxes'] as const,
+  coverage: ['platform', 'lifecycle', 'export-coverage'] as const,
 };
 
 export const useTenantExports = (id: UUID) => useQuery({ queryKey: lifecycleKeys.exports(id), queryFn: () => lifecycleApi.exports(id) });
@@ -23,6 +24,7 @@ export const usePurgeRuns = (id: UUID, enabled: boolean) =>
   useQuery({ queryKey: lifecycleKeys.runs(id), queryFn: () => lifecycleApi.runs(id), enabled });
 export const useAllExports = (status?: string) =>
   useQuery({ queryKey: lifecycleKeys.allExports(status), queryFn: () => lifecycleApi.allExports(status) });
+export const useExportCoverage = () => useQuery({ queryKey: lifecycleKeys.coverage, queryFn: lifecycleApi.exportCoverage });
 export const useAllPurgeRuns = () => useQuery({ queryKey: lifecycleKeys.allRuns, queryFn: lifecycleApi.allRuns });
 
 /** Every write of a tenant refreshes all of that tenant's lifecycle data and the global lists. */

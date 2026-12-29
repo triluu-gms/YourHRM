@@ -9,6 +9,7 @@ import { ReasonModal, useConsoleFeedback } from '../common';
 import type { PurgeRun, Sandbox, TenantExport } from './api';
 import { useAllExports, useAllPurgeRuns, useAllSandboxes, useEndSandbox, useRunLifecycleJobs } from './queries';
 import { EXPORT_COLOURS, PURGE_COLOURS } from './DataLifecycleTab';
+import { ExportCoverageCard } from './ExportCoverageCard';
 
 const STATUSES = ['REQUESTED', 'RUNNING', 'READY', 'FAILED', 'EXPIRED'] as const;
 const SANDBOX_COLOURS: Record<string, string> = { REQUESTED: 'default', PROVISIONING: 'blue', READY: 'green', FAILED: 'red', EXPIRED: 'default' };
@@ -20,6 +21,19 @@ const copiedRows = (s: Sandbox) => {
     return 0;
   }
 };
+
+/** BR-SAAS-018: whether a finished export left encrypted / pii:P3 columns out. */
+export function ExportCompleteness({ value }: { value: TenantExport }) {
+  const { t } = useTranslation(CONSOLE_NS);
+  if (value.complete == null) return <>—</>;
+  return value.complete ? (
+    <Tag color="green">{t('lifecycle.complete')}</Tag>
+  ) : (
+    <Tag color="orange" title={(value.omittedColumns ?? []).join(', ')}>
+      {t('lifecycle.incomplete', { count: value.omittedColumns?.length ?? 0 })}
+    </Tag>
+  );
+}
 
 /**
  * Data lifecycle across tenants (PLATFORM_OPS): every full export (open ones first to watch the 72-hour due date,
@@ -84,9 +98,11 @@ export function LifecycleOpsPage() {
               { title: t('lifecycle.dueAt'), dataIndex: 'dueAt', render: (v: string) => formatDateTime(v) },
               { title: t('lifecycle.rows'), dataIndex: 'rowCount', render: (v?: number | null) => formatNumber(v) },
               { title: t('lifecycle.attempts'), dataIndex: 'attempts' },
+              { title: t('lifecycle.completeness'), key: 'complete', render: (_, e) => <ExportCompleteness value={e} /> },
             ]}
           />
         </Card>
+        <ExportCoverageCard />
         <Card size="small" title={t('lifecycle.purgeRuns')}>
           <DataTable<PurgeRun>
             data={runs.data}

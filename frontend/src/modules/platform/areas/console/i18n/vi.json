@@ -643,6 +643,21 @@
       "READY": "Sẵn sàng",
       "FAILED": "Lỗi",
       "EXPIRED": "Đã kết thúc"
-    }
+    },
+    "completeness": "Độ đầy đủ",
+    "complete": "Đầy đủ",
+    "incomplete": "Thiếu {count} cột",
+    "coverageTitle": "Độ phủ bản xuất (cột mã hóa / P3)",
+    "coverageHint": "Các cột nền tảng không đọc được (ciphertext, blind index, pii:P3). Module chủ dữ liệu cung cấp giá trị rõ qua TenantExportContributor; cột chưa có contributor sẽ bị bỏ khỏi bản xuất.",
+    "coverageSummary": "{contributed}/{total} cột được module cung cấp, {omitted} cột còn bị bỏ",
+    "coverageComplete": "Mọi cột được bảo vệ đều có contributor: bản xuất sẽ đầy đủ.",
+    "coverageProblems": "Contributor khai báo sai ({count})",
+    "table": "Bảng",
+    "column": "Cột",
+    "piiClass": "Phân loại",
+    "contributor": "Contributor",
+    "problem": "Lỗi",
+    "omitted": "Bị bỏ",
+    "noId": "không có cột id"
   }
 }
