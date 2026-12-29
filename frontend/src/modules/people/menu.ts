@@ -18,6 +18,8 @@ export const peopleMenu: MenuEntry[] = [
       { key: 'people-separations', labelKey: 'nav.people.separations', path: '/people/separations', permissions: [P.SEPARATION_VIEW] },
       // Dev3 ppl-p2
       { key: 'people-checklists', labelKey: 'nav.people.checklists', path: '/people/checklists', permissions: [P.CHECKLIST_VIEW] },
+      // Dev2 p2c: BR-PPL-060 templates
+      { key: 'people-checklist-templates', labelKey: 'nav.people.checklistTemplates', path: '/people/checklist-templates', permissions: [P.CHECKLIST_TEMPLATE_VIEW] },
       { key: 'people-preboarding', labelKey: 'nav.people.preboarding', path: '/people/preboarding', permissions: [P.PREBOARDING_VIEW] },
       { key: 'people-discipline', labelKey: 'nav.people.discipline', path: '/people/discipline', permissions: [P.DISCIPLINE_VIEW] },
       { key: 'people-rewards', labelKey: 'nav.people.rewards', path: '/people/rewards', permissions: [P.REWARD_VIEW] },
