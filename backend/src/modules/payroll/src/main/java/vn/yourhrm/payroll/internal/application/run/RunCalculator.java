@@ -165,25 +165,98 @@ public class RunCalculator {
         this.chunkSize = size;
     }
 
+    /**
+     * NFR-PAY-001 (P2C): chunks calculated at the same time, each in its own Payroll transaction and thread (the
+     * tenant context bound again). 1 = one after the other. Chunks never share an employment or a person
+     * ({@link RunChunks}), so they never write the same rows; the run header is only touched by the short
+     * {@code chunkDone} counter at the end of each chunk. Keep it below the Payroll connection pool size.
+     */
+    private int parallelism = 1;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void parallelism(@org.springframework.beans.factory.annotation.Value("${yhrm.payroll.calc.parallelism:1}")
+            int parallelism) {
+        this.parallelism = Math.max(1, parallelism);
+    }
+
+    /** Parallel chunks (tests and measurements). */
+    void parallelismForTest(int parallelism) {
+        this.parallelism = Math.max(1, parallelism);
+    }
+
+    private interface ChunkStep {
+        void run(Plan plan, int chunkNo, List<Member> chunk);
+    }
+
+    /** Runs {@code step} over every chunk, each chunk in its own transaction, {@link #parallelism} at a time. */
+    private void eachChunk(Plan plan, ChunkStep step) {
+        List<List<Member>> chunks = plan.chunks();
+        int threads = Math.min(parallelism, chunks.size());
+        if (threads <= 1) {
+            for (int i = 0; i < chunks.size(); i++) {
+                int no = i + 1;
+                List<Member> chunk = chunks.get(i);
+                tx.executeWithoutResult(s -> step.run(plan, no, chunk));
+            }
+            return;
+        }
+        vn.yourhrm.shared.common.tenancy.TenantContext ctx = vn.yourhrm.shared.common.tenancy.TenantContext.current();
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(threads,
+                Thread.ofPlatform().name("pay-calc-", 0).daemon(true).factory());
+        try {
+            List<java.util.concurrent.Future<?>> futures = new ArrayList<>();
+            for (int i = 0; i < chunks.size(); i++) {
+                int no = i + 1;
+                List<Member> chunk = chunks.get(i);
+                futures.add(pool.submit(() -> vn.yourhrm.shared.common.tenancy.TenantContext.runWith(ctx,
+                        () -> tx.executeWithoutResult(s -> step.run(plan, no, chunk)))));
+            }
+            RuntimeException first = null;
+            for (java.util.concurrent.Future<?> f : futures) {
+                try {
+                    f.get();
+                } catch (java.util.concurrent.ExecutionException e) {
+                    if (first == null) {
+                        first = e.getCause() instanceof RuntimeException re ? re
+                                : new IllegalStateException(e.getCause());
+                        futures.forEach(x -> x.cancel(false)); // chunks not started yet are skipped
+                    }
+                } catch (java.util.concurrent.CancellationException e) {
+                    // skipped after an earlier failure
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Interrupted while calculating", e);
+                }
+            }
+            if (first != null) {
+                throw first;
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
     /** Calculates (or recalculates) the run; the caller reads the result afterwards. */
     public void calculate(UUID runId) {
+        long t0 = System.nanoTime();
         Plan plan = tx.execute(s -> prepare(runId));
         try {
-            for (int i = 0; i < plan.chunks().size(); i++) {
-                int no = i + 1;
-                List<Member> chunk = plan.chunks().get(i);
-                tx.executeWithoutResult(s -> snapshot(plan, no, chunk));
-            }
+            long t1 = System.nanoTime();
+            eachChunk(plan, this::snapshot);
+            long t2 = System.nanoTime();
             tx.executeWithoutResult(s -> {
                 store.phase(runId, "CALCULATING");
                 store.deleteChanges(runId, plan.calcSeq());
             });
-            for (int i = 0; i < plan.chunks().size(); i++) {
-                int no = i + 1;
-                List<Member> chunk = plan.chunks().get(i);
-                tx.executeWithoutResult(s -> calculate(plan, no, chunk));
-            }
+            eachChunk(plan, this::calculate);
+            long t3 = System.nanoTime();
             tx.executeWithoutResult(s -> finish(plan));
+            long t4 = System.nanoTime();
+            int n = plan.chunks().stream().mapToInt(List::size).sum();
+            log.info("Payroll run {} calculation {}: {} employments in {} chunks x{}: prepare {} ms, snapshot {} ms, "
+                    + "calculate {} ms, finish {} ms", runId, plan.calcSeq(), n, plan.chunks().size(),
+                    Math.min(parallelism, Math.max(1, plan.chunks().size())), (t1 - t0) / 1_000_000,
+                    (t2 - t1) / 1_000_000, (t3 - t2) / 1_000_000, (t4 - t3) / 1_000_000);
         } catch (RuntimeException e) {
             log.warn("Calculation {} of payroll run {} failed", plan.calcSeq(), runId, e);
             String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
