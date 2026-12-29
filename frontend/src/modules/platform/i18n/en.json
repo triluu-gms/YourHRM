@@ -11,7 +11,8 @@
       "tenantOps": "Rings, toggles & quotas",
       "notices": "Release & maintenance notices",
       "translations": "Translation bundles",
-      "lifecycle": "Data lifecycle"
+      "lifecycle": "Data lifecycle",
+      "tierMoves": "Clusters & tier moves"
     },
     "content": {
       "legal": "Legal content",
