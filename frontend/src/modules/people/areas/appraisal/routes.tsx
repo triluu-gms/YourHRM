@@ -3,6 +3,11 @@ import { adminRoute } from '@/shared/routing';
 import { requirePermission } from '@/shared/auth';
 import { PeoplePermissions as P } from '../../permissions';
 import { AppraisalCyclesPage } from './AppraisalCyclesPage';
+import { AppraisalCycleDetailPage } from './AppraisalCycleDetailPage';
+import { AppraisalTemplatesPage } from './AppraisalTemplatesPage';
+import { KpiLibraryPage } from './KpiLibraryPage';
+import { TeamAppraisalsPage } from './TeamAppraisalsPage';
+import { AppraisalDetailPage, MyAppraisalDetailPage } from './AppraisalDetailPage';
 import { MyAppraisalsPage } from './MyAppraisalsPage';
 import './i18n';
 
@@ -12,11 +17,63 @@ export const appraisalCyclesRoute = createRoute({
   beforeLoad: requirePermission(P.APPRAISAL_VIEW),
   component: AppraisalCyclesPage,
 });
+export const appraisalCycleDetailRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/people/appraisal-cycles/$cycleId',
+  beforeLoad: requirePermission(P.APPRAISAL_VIEW),
+  component: function AppraisalCycleDetailRoute() {
+    return <AppraisalCycleDetailPage cycleId={appraisalCycleDetailRoute.useParams().cycleId} />;
+  },
+});
+export const appraisalTemplatesRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/people/appraisal-templates',
+  beforeLoad: requirePermission(P.APPRAISAL_VIEW),
+  component: AppraisalTemplatesPage,
+});
+/** The backend reads the KPI library with hr.appraisal.review (managers pick KPIs for goals). */
+export const kpiLibraryRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/people/kpis',
+  beforeLoad: requirePermission(P.APPRAISAL_REVIEW),
+  component: KpiLibraryPage,
+});
+export const teamAppraisalsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/people/mss/appraisals',
+  beforeLoad: requirePermission(P.APPRAISAL_REVIEW),
+  component: TeamAppraisalsPage,
+});
+export const appraisalDetailRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/people/appraisals/$appraisalId',
+  beforeLoad: requirePermission(P.APPRAISAL_REVIEW),
+  component: function AppraisalDetailRoute() {
+    return <AppraisalDetailPage appraisalId={appraisalDetailRoute.useParams().appraisalId} />;
+  },
+});
 export const myAppraisalsRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: '/people/me/appraisals',
   beforeLoad: requirePermission(P.ESS_VIEW),
   component: MyAppraisalsPage,
 });
+export const myAppraisalDetailRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/people/me/appraisals/$appraisalId',
+  beforeLoad: requirePermission(P.ESS_REQUEST),
+  component: function MyAppraisalDetailRoute() {
+    return <MyAppraisalDetailPage appraisalId={myAppraisalDetailRoute.useParams().appraisalId} />;
+  },
+});
 
-export const appraisalRoutes = [appraisalCyclesRoute, myAppraisalsRoute];
+export const appraisalRoutes = [
+  appraisalCyclesRoute,
+  appraisalCycleDetailRoute,
+  appraisalTemplatesRoute,
+  kpiLibraryRoute,
+  teamAppraisalsRoute,
+  appraisalDetailRoute,
+  myAppraisalsRoute,
+  myAppraisalDetailRoute,
+];

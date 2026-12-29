@@ -87,6 +87,8 @@ export const peopleMenu: MenuEntry[] = [
     workspace: 'people',
     children: [
       { key: 'people-appraisal-cycles', labelKey: 'nav.people.appraisalCycles', path: '/people/appraisal-cycles', permissions: [P.APPRAISAL_VIEW] },
+      { key: 'people-appraisal-templates', labelKey: 'nav.people.appraisalTemplates', path: '/people/appraisal-templates', permissions: [P.APPRAISAL_UPDATE] }, // Dev2 p2c
+      { key: 'people-kpis', labelKey: 'nav.people.kpiLibrary', path: '/people/kpis', permissions: [P.APPRAISAL_UPDATE] }, // Dev2 p2c
       { key: 'people-training-sessions', labelKey: 'nav.people.trainingSessions', path: '/people/training-sessions', permissions: [P.TRAINING_VIEW] },
       { key: 'people-training-compliance', labelKey: 'nav.people.trainingCompliance', path: '/people/training-compliance', permissions: [P.TRAINING_VIEW] },
       { key: 'people-expense-claims', labelKey: 'nav.people.expenseClaims', path: '/people/expense-claims', permissions: [P.EXPENSE_VIEW] },
@@ -115,6 +117,7 @@ export const peopleMenu: MenuEntry[] = [
       // Dev1 ppl-p2
       { key: 'people-mss-team', labelKey: 'nav.people.myTeam', path: '/people/mss/team', permissions: [P.MSS_TEAM_VIEW] },
       { key: 'people-mss-delegations', labelKey: 'nav.people.myDelegations', path: '/people/mss/delegations', permissions: [P.MSS_DELEGATION_MANAGE] },
+      { key: 'people-mss-appraisals', labelKey: 'nav.people.teamAppraisals', path: '/people/mss/appraisals', permissions: [P.APPRAISAL_REVIEW] }, // Dev2 p2c
     ],
   },
 ];
