@@ -237,9 +237,10 @@ describe('PipelineBoardPage add application (D-rec-r5-dev1-03)', () => {
     vi: { open: 'Thêm hồ sơ', name: 'Họ và tên', save: 'Lưu', created: 'Đã tạo' },
   };
 
-  function setup(candidateReused: boolean) {
+  function setup(candidateReused: boolean, screeningQuestions: unknown[] = []) {
     const sent: { body?: unknown } = {};
     server.use(
+      http.get(`${API}/recruitment/openings/${O1}`, () => HttpResponse.json({ id: O1, screeningQuestions })),
       http.get(`${API}/core/me`, () => HttpResponse.json(meRec(P.APPLICATION_VIEW, P.APPLICATION_MANAGE, P.CANDIDATE_VIEW))),
       http.get(`${API}/recruitment/openings/${O1}/pipeline`, () => HttpResponse.json(pipeline)),
       http.get(`${API}/recruitment/applications`, () => HttpResponse.json({ items: [], hasMore: false })),
@@ -281,6 +282,28 @@ describe('PipelineBoardPage add application (D-rec-r5-dev1-03)', () => {
       internalEmploymentId: null,
       candidate: { fullName: 'Nguyễn Thị Lan', email: 'lan@example.com', phone: null },
     });
+  });
+
+  it('asks the opening screening questions, requires the required one and sends the answers (r6-dev1-03)', async () => {
+    const sent = setup(false, [
+      { code: 'RELOCATE', type: 'YES_NO', textVi: 'Có thể chuyển nơi làm việc?', textEn: 'Can relocate?', knockoutAnswer: false, required: true },
+      { code: 'YEARS', type: 'NUMBER', textVi: 'Số năm kinh nghiệm', textEn: 'Years of experience' },
+    ]);
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<PipelineBoardPage openingId={O1} />);
+    await user.click(await screen.findByRole('button', { name: 'Add application' }));
+    const drawer = await screen.findByRole('dialog');
+    await user.type(within(drawer).getByLabelText('Full name'), 'Nguyễn Thị Lan');
+    expect(await within(drawer).findByText('Can relocate?')).toBeInTheDocument();
+    expect(within(drawer).getByText('Flag answer: false')).toBeInTheDocument();
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(drawer.querySelector('.ant-form-item-explain-error')).not.toBeNull());
+    expect(sent.body).toBeUndefined();
+    await user.click(within(drawer).getByLabelText('No'));
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(sent.body).toBeDefined());
+    expect(sent.body).toMatchObject({ openingId: O1, screeningAnswers: { RELOCATE: false } });
   });
 
   it('shows no such message when the profile was created', async () => {
