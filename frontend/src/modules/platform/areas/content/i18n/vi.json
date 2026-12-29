@@ -520,7 +520,17 @@
     "retentionMonths": "Lưu trữ (tháng)",
     "floorYears": "Tối thiểu (năm)",
     "floorMonths": "Tối thiểu (tháng)",
-    "periodRequired": "Nhập thời hạn lưu trữ"
+    "periodRequired": "Nhập thời hạn lưu trữ",
+    "apply": "Job lưu trữ",
+    "applyOn": "Áp dụng",
+    "applyOff": "Chỉ đếm",
+    "applySwitch": "Job lưu trữ áp dụng {category}",
+    "applyHint": "Job lưu trữ chỉ đếm bản ghi đến hạn cho tới khi nhóm dữ liệu được bật tại đây (quyết định của PO + DPO, D-dev2-12) và cấu hình nền tảng yhrm.saas.lifecycle.retention-apply được bật.",
+    "applyOnTitle": "Cho job lưu trữ áp dụng {category}",
+    "applyOffTitle": "Chuyển {category} về chỉ đếm",
+    "applyOnHint": "Từ lần chạy tới, bản ghi của nhóm này quá thời hạn lưu sẽ bị xóa / ẩn danh ở mọi tenant (kể cả tenant có thời hạn riêng). Không thể hoàn tác.",
+    "applyOffHint": "Job lưu trữ sẽ chỉ đếm nhóm này.",
+    "applyReason": "Quyết định (PO + DPO, số tham chiếu)"
   },
   "bgr": {
     "title": "Yêu cầu truy cập khẩn cấp",

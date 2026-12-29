@@ -520,7 +520,17 @@
     "retentionMonths": "Retention (months)",
     "floorYears": "Floor (years)",
     "floorMonths": "Floor (months)",
-    "periodRequired": "Enter the retention period"
+    "periodRequired": "Enter the retention period",
+    "apply": "Retention job",
+    "applyOn": "Applies",
+    "applyOff": "Counts only",
+    "applySwitch": "Retention job applies {category}",
+    "applyHint": "The retention job only counts eligible records until a category is switched on here (decision of PO + DPO, D-dev2-12) and the platform setting yhrm.saas.lifecycle.retention-apply is on.",
+    "applyOnTitle": "Let the retention job apply {category}",
+    "applyOffTitle": "Back to counting only for {category}",
+    "applyOnHint": "From the next run, records of this category past their retention period are purged / anonymised in every tenant (tenant overrides included). This cannot be undone.",
+    "applyOffHint": "The retention job will only count this category again.",
+    "applyReason": "Decision (PO + DPO, reference)"
   },
   "bgr": {
     "title": "Break-glass requests",
