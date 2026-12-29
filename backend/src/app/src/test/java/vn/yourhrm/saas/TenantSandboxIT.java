@@ -264,7 +264,9 @@ class TenantSandboxIT extends IntegrationTest {
         assertThat(ended.get("due")).isEqualTo(true);
         assertThat(count("saas.tenant_export", sbx)).isZero();
         assertThat(ADMIN.queryForObject("select count(*) from saas.entitlement where tenant_id = ?"
-                + " and (valid_to is null or valid_to > current_date + 1)", Long.class, sbx)).isZero();
+                // the sandbox's day is the VN date (00:00-07:00 VN the database's UTC current_date is a day behind)
+                + " and (valid_to is null or valid_to > (now() at time zone 'Asia/Ho_Chi_Minh')::date + 1)",
+                Long.class, sbx)).isZero();
         // the source can request a new one now
         // without masking: only the Tenant Owner or a Tenant Admin, with a reason, audited
         UUID role = ADMIN.queryForObject("select role_id from core.role_assignment where tenant_id = ? and user_id = ?",
