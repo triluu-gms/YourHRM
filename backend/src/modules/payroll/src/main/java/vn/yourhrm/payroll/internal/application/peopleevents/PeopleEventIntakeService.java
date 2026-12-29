@@ -381,7 +381,8 @@ public class PeopleEventIntakeService implements SettingCatalogue {
     private Outcome inputs(Intake i, String runType, List<Item> items, String sourceType) {
         if (i.currencyCode() != null && !"VND".equals(i.currencyCode()) && items.stream()
                 .anyMatch(x -> x.amount() != null)) {
-            // PAY-INTEGRATE: Dev1 - multi-currency inputs (BR-PAY-013)
+            // BR-PAY-013 converts agreed salaries only (FxService); a variable input is VND, so a foreign-currency
+            // amount from People waits for C&B, who enters the VND amount (P2C: no automatic conversion here)
             return Outcome.of("NEEDS_REVIEW", "Currency " + i.currencyCode() + " is not VND");
         }
         if (i.employmentId() == null || projections.profile(i.employmentId()).isEmpty()) {
