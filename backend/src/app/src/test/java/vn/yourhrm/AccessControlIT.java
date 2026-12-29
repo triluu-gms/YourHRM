@@ -147,7 +147,7 @@ class AccessControlIT extends IntegrationTest {
         assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id = ?",
                 String.class, systemRole(tenant, "ESS")))
                 .contains("att.punch.checkin", "att.shift_swap.request", "att.trip.request", "att.timesheet.confirm",
-                        "att.menstrual_break.declare", "rec.referral.submit", "rec.scorecard.submit",
+                        "att.toil.view", "att.menstrual_break.declare", "rec.referral.submit", "rec.scorecard.submit",
                         "rec.internal_board.self", "saas.privacy_self.update")
                 .doesNotContain("att.menstrual_break.view", "att.mss.view", "rec.application.view",
                         "rec.requisition.create", "hr.mss.team.view");

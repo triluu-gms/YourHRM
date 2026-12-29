@@ -86,10 +86,10 @@ public class SystemRoleService implements SystemRoles {
     /**
      * Time &amp; Attendance P2 self-service, scope SELF: the paid menstrual break declaration (BR-ATT-035), mobile / web
      * check-in (BR-ATT-023/024), shift swap requests (BR-ATT-019), trip / WFH requests (BR-ATT-070) and the monthly
-     * timesheet confirmation (BR-ATT-077).
+     * timesheet confirmation (BR-ATT-077), and the own TOIL balance (Dev3 input). Never the health data views.
      */
     static final Set<String> ATTENDANCE_ESS_P2 = Set.of("att.menstrual_break.declare", "att.punch.checkin",
-            "att.shift_swap.request", "att.trip.request", "att.timesheet.confirm");
+            "att.shift_swap.request", "att.trip.request", "att.timesheet.confirm", "att.toil.view");
 
     /**
      * Time &amp; Attendance P2 for the line manager, derived scope = the managed units with their subtree: the MSS
