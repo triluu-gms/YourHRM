@@ -49,7 +49,7 @@ class GlMappingIT extends IntegrationTest {
         send(admin, post(BASE), tenantWide).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.componentCode").value("BASE_SALARY"))
                 .andExpect(jsonPath("$.costCategory").value("ANY"))
-                .andExpect(jsonPath("$.chartOfAccounts").value("TT200"));
+                .andExpect(jsonPath("$.chartOfAccounts").value("TT99")); // PAY-P2-30: TT99 by default
         assertThat(ADMIN.queryForObject("""
                 select is_system from pay.salary_component where tenant_id = ? and code = 'BASE_SALARY'""",
                 Boolean.class, tenant)).isTrue();

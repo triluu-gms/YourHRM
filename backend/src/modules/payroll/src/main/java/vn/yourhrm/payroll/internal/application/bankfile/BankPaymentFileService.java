@@ -21,6 +21,7 @@ import vn.yourhrm.payroll.internal.application.PayMasking;
 import vn.yourhrm.payroll.internal.application.bankfile.BankFileRenderer.RenderedFile;
 import vn.yourhrm.payroll.internal.application.bankfile.BankFileTemplateService.TemplateView;
 import vn.yourhrm.payroll.internal.application.i18n.PayrollLabels;
+import vn.yourhrm.payroll.internal.application.payment.PaymentMethodService;
 import vn.yourhrm.payroll.internal.application.run.RunAccess;
 import vn.yourhrm.payroll.internal.domain.bankfile.BankAccountMask;
 import vn.yourhrm.payroll.internal.domain.bankfile.BankFileData;
@@ -35,6 +36,7 @@ import vn.yourhrm.payroll.internal.infra.bankfile.BankPaymentStore.FileRow;
 import vn.yourhrm.payroll.internal.infra.bankfile.BankPaymentStore.LineRow;
 import vn.yourhrm.payroll.internal.infra.bankfile.BankPaymentStore.PayeeRow;
 import vn.yourhrm.payroll.internal.infra.paygroup.PayGroupStore;
+import vn.yourhrm.payroll.internal.infra.payment.PaymentStore;
 import vn.yourhrm.payroll.internal.infra.run.RunStore.RunRow;
 import vn.yourhrm.people.api.PayeeBankAccounts;
 import vn.yourhrm.shared.common.error.ApiException;
@@ -57,6 +59,12 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
  * </ul>
  * Permission {@code pay.bankfile.generate} on the run's legal entity (hidden run = 404); marking a file sent
  * {@code pay.run.pay}.
+ *
+ * <p>Phase 2 (Dev4 pay-p2): the net is split over the People split accounts and the cash part of the employee's
+ * payment method (BR-PAY-111, {@link PaymentPlanner}; cash parts become the run's cash pay list); each file's hash is
+ * stored and checked at download, a regeneration needs a reason while live files exist and is refused once a file was
+ * sent or a cash part paid, finance approval can be required before sending, and sending marks the lines SENT for the
+ * bank status import (BR-PAY-112, {@link BankFileControlService}).
  */
 @Service
 public class BankPaymentFileService implements SettingCatalogue {
@@ -64,14 +72,21 @@ public class BankPaymentFileService implements SettingCatalogue {
     static final String TRANSFER_RULES = "pay.bank_transfer_rules";
     private static final ZoneId VN = ZoneId.of("Asia/Ho_Chi_Minh");
 
+    /** @param reason why the run's files are generated again (required while live files exist, BR-PAY-112) */
     public record GenerateRequest(UUID templateId, UUID interbankTemplateId, UUID payerBankAccountId,
-            LocalDate paymentDate) {
+            LocalDate paymentDate, String reason) {
+
+        public GenerateRequest(UUID templateId, UUID interbankTemplateId, UUID payerBankAccountId,
+                LocalDate paymentDate) {
+            this(templateId, interbankTemplateId, payerBankAccountId, paymentDate, null);
+        }
     }
 
     public record FileView(UUID id, UUID runId, UUID legalEntityId, UUID payerBankAccountId, String payerAccountMasked,
             UUID templateId, String templateCode, int templateVersion, int fileSeq, String transferScope,
             LocalDate paymentDate, int lineCount, BigDecimal totalAmount, String status, int generationCount,
-            java.time.Instant createdAt, java.time.Instant sentAt, java.time.Instant cancelledAt, int version) {
+            java.time.Instant createdAt, java.time.Instant sentAt, java.time.Instant cancelledAt, int version,
+            String fileSha256, java.time.Instant financeApprovedAt) {
     }
 
     public record LineView(int lineNo, String employeeNo, String payeeName, String bankCode, String branchCode,
@@ -81,8 +96,12 @@ public class BankPaymentFileService implements SettingCatalogue {
     public record FileDetail(FileView file, List<LineView> lines) {
     }
 
-    /** @param skipped payees with a zero or negative net */
-    public record Generation(UUID runId, int generation, List<FileView> files, List<Missing> missing, int skipped) {
+    /**
+     * @param skipped payees with a zero or negative net
+     * @param cash    the cash parts of the generation (BR-PAY-111)
+     */
+    public record Generation(UUID runId, int generation, List<FileView> files, List<Missing> missing, int skipped,
+            List<PaymentStore.CashRow> cash) {
     }
 
     public record Download(String fileName, String contentType, byte[] content) {
@@ -98,12 +117,19 @@ public class BankPaymentFileService implements SettingCatalogue {
     private final ObjectProvider<Settings> settings;
     private final ObjectProvider<AuditLog> audit;
     private final PayMasking masking;
+    private final BankFileControlService control;
+    private final PaymentMethodService methods;
+    private final PaymentStore payments;
 
     BankPaymentFileService(BankPaymentStore store, RunAccess runs, PayGroupStore groups,
             BankFileTemplateService templates, PayPiiCipher cipher, ObjectProvider<PayeeBankAccounts> payees,
             ObjectProvider<LegalEntityBankAccounts> payerAccounts, ObjectProvider<Settings> settings,
-            ObjectProvider<AuditLog> audit, PayMasking masking) {
+            ObjectProvider<AuditLog> audit, PayMasking masking, BankFileControlService control,
+            PaymentMethodService methods, PaymentStore payments) {
         this.masking = masking;
+        this.control = control;
+        this.methods = methods;
+        this.payments = payments;
         this.store = store;
         this.runs = runs;
         this.groups = groups;
@@ -140,11 +166,22 @@ public class BankPaymentFileService implements SettingCatalogue {
                     + run.status() + ")");
         }
         List<FileRow> existing = store.files(runId);
-        if (existing.stream().anyMatch(f -> "SENT".equals(f.status()))) {
+        if (existing.stream().anyMatch(f -> SENT_OR_LATER.contains(f.status()))) {
             throw ApiException.conflict("bank-file-sent", "A file of the run was already sent to the bank; it can no"
                     + " longer be regenerated");
         }
+        if (payments.anyCashPaid(runId)) {
+            throw ApiException.conflict("cash-paid", "A cash part of the run was already paid; the run's payments can"
+                    + " no longer be regenerated");
+        }
         GenerateRequest r = req == null ? new GenerateRequest(null, null, null, null) : req;
+        List<FileRow> live = existing.stream().filter(f -> "GENERATED".equals(f.status())
+                || "FINANCE_APPROVED".equals(f.status())).toList();
+        String reason = r.reason() == null || r.reason().isBlank() ? null : r.reason().strip();
+        if (!live.isEmpty() && reason == null) {
+            throw ApiException.unprocessable("regeneration-reason-required", "The run already has bank files: give"
+                    + " the reason to generate them again");
+        }
         if (r.templateId() == null) {
             throw ApiException.unprocessable("bank-file-template-required", "A bank file template is required");
         }
@@ -171,26 +208,31 @@ public class BankPaymentFileService implements SettingCatalogue {
                 : run.paymentDate() != null ? run.paymentDate() : LocalDate.now(VN);
 
         PayeeBankAccounts people = payees.getIfAvailable();
+        List<PayeeRow> payeeRows = store.payees(runId);
+        Map<UUID, PaymentPlanner.Cash> cashRules = methods.cashRules(
+                payeeRows.stream().map(PayeeRow::employmentId).toList(), paymentDate);
         List<PaymentPlanner.Payee> list = new ArrayList<>();
-        for (PayeeRow p : store.payees(runId)) {
+        for (PayeeRow p : payeeRows) {
             List<PaymentPlanner.Account> accounts = List.of();
             if (people != null && p.net() != null && p.net().signum() > 0) {
                 accounts = people.activeAccounts(p.personId(), paymentDate).stream()
                         .map(a -> new PaymentPlanner.Account(a.bankCode(), a.branchCode(), a.accountNo(),
-                                a.holderName(), a.currencyCode(), a.splitType()))
+                                a.holderName(), a.currencyCode(), a.splitType(), a.splitValue()))
                         .toList();
             }
             list.add(new PaymentPlanner.Payee(p.runEmployeeId(), p.employmentId(), p.personId(), p.employeeNo(),
-                    p.fullName(), p.net(), accounts));
+                    p.fullName(), p.net(), accounts, cashRules.get(p.employmentId())));
         }
         Plan plan = PaymentPlanner.plan(list, payer.bankCode(), "VND", citadFrom(run.legalEntityId(), paymentDate));
-        if (plan.lines().isEmpty()) {
+        if (plan.lines().isEmpty() && plan.cash().isEmpty()) {
             throw ApiException.unprocessable("bank-file-empty", "No employee of the run can be paid by transfer ("
                     + plan.missing().size() + " without a salary account)");
         }
-        String payerNo = payerNumber(payerId);
+        String payerNo = plan.lines().isEmpty() ? null : payerNumber(payerId);
 
         store.cancelGenerated(runId);
+        control.cancelled(live, reason);
+        payments.cancelPendingCash(runId);
         int generation = store.generations(runId) + 1;
         int seq = store.maxFileSeq(runId);
         Map<String, TemplateView> byScope = new LinkedHashMap<>();
@@ -209,7 +251,8 @@ public class BankPaymentFileService implements SettingCatalogue {
             }
             TemplateView t = e.getValue();
             BankFileData data = data(run, payer, payerNo, paymentDate, lines);
-            templates.render(t.id(), data); // fails (422) before anything is stored when a value does not fit
+            // fails (422) before anything is stored when a value does not fit; its hash is the file's (BR-PAY-112)
+            RenderedFile rendered = templates.render(t.id(), data);
             UUID fileId = store.insertFile(new BankPaymentStore.NewFile(runId, run.legalEntityId(), payerId, t.id(),
                     t.code(), t.templateVersion(), ++seq, e.getKey(), paymentDate, lines.size(), data.total(),
                     generation));
@@ -221,15 +264,25 @@ public class BankPaymentFileService implements SettingCatalogue {
                         l.payeeName(), l.bankCode(), l.branchCode(), sealed.ciphertext(), sealed.keyVersion(),
                         BankAccountMask.last4(l.accountNo()), l.amount(), l.currencyCode(), l.transferType());
             }
+            control.generated(fileId, runId, rendered.content(), generation, reason);
             files.add(view(store.file(fileId, false).orElseThrow(), payer));
+        }
+        for (PaymentPlanner.CashLine c : plan.cash()) {
+            payments.insertCash(runId, generation, c.runEmployeeId(), c.employmentId(), c.personId(),
+                    c.employeeNo(), c.payeeName(), c.amount(), c.currencyCode());
         }
         record(run, "GENERATE", Map.of("object", "bank_payment_file", "generation", String.valueOf(generation),
                 "files", String.valueOf(files.size()), "lines", String.valueOf(plan.lines().size()),
-                "missingAccounts", String.valueOf(plan.missing().size())));
-        return new Generation(runId, generation, files, plan.missing(), plan.skipped());
+                "missingAccounts", String.valueOf(plan.missing().size()),
+                "cashLines", String.valueOf(plan.cash().size())));
+        return new Generation(runId, generation, files, plan.missing(), plan.skipped(),
+                payments.cash(runId, true).stream().filter(c -> c.generation() == generation).toList());
     }
 
     static final String ACCOUNT_COLUMN = "bank_payment_line.account_no";
+
+    /** Statuses after which a run's files can no longer be regenerated. */
+    static final Set<String> SENT_OR_LATER = Set.of("SENT", "CONFIRMED", "PARTIALLY_REJECTED");
 
     // ============================================================================================ read
 
@@ -252,8 +305,11 @@ public class BankPaymentFileService implements SettingCatalogue {
         return new FileDetail(view(f, payerOrNull(f.payerBankAccountId())), lines);
     }
 
-    /** The file rendered again from its stored lines with the template version it was made with; audited. */
-    @PayTransactional(readOnly = true)
+    /**
+     * The file rendered again from its stored lines with the template version it was made with; audited, and checked
+     * against the hash stored at generation (BR-PAY-112).
+     */
+    @PayTransactional
     public Download download(UUID fileId) {
         FileRow f = visibleFile(fileId, PayrollPermissions.BANKFILE_GENERATE, false);
         if ("CANCELLED".equals(f.status())) {
@@ -274,23 +330,29 @@ public class BankPaymentFileService implements SettingCatalogue {
         }
         BankFileData data = data(run, payer, payerNumber(f.payerBankAccountId()), f.paymentDate(), lines);
         RenderedFile rendered = templates.render(f.templateId(), data);
+        control.verify(f, rendered.content());
         record(run, "DOWNLOAD", Map.of("object", "bank_payment_file", "fileId", f.id().toString(),
                 "lines", String.valueOf(lines.size())));
         return new Download("%s_%s_%d.%s".formatted(f.templateCode(), run.runNo(), f.fileSeq(), rendered.extension()),
                 rendered.contentType(), rendered.content());
     }
 
-    /** Finance uploaded the file to internet banking (status import and confirmation are P2, BR-PAY-112). */
+    /**
+     * Finance uploaded the file to internet banking: GENERATED (or FINANCE_APPROVED when the tenant requires the
+     * approval) → SENT, its lines SENT (BR-PAY-112: the bank's results are then imported).
+     */
     @PayTransactional
     public FileView markSent(UUID fileId, Integer version) {
         FileRow f = visibleFile(fileId, PayrollPermissions.RUN_PAY, true);
-        if (!"GENERATED".equals(f.status())) {
+        if (!"GENERATED".equals(f.status()) && !"FINANCE_APPROVED".equals(f.status())) {
             throw ApiException.conflict("bank-file-not-generated", "Only a GENERATED file can be marked sent (it is "
                     + f.status() + ")");
         }
+        control.beforeSent(f);
         if (version == null || !store.markSent(fileId, version)) {
             throw ApiException.conflict("stale-version", "The file was changed by someone else; reload it");
         }
+        control.sent(f);
         return view(store.file(fileId, false).orElseThrow(), payerOrNull(f.payerBankAccountId()));
     }
 
@@ -384,6 +446,7 @@ public class BankPaymentFileService implements SettingCatalogue {
         return new FileView(f.id(), f.runId(), f.legalEntityId(), f.payerBankAccountId(),
                 payer == null ? null : "****" + payer.accountNoLast4(), f.templateId(), f.templateCode(),
                 f.templateVersion(), f.fileSeq(), f.transferScope(), f.paymentDate(), f.lineCount(), f.totalAmount(),
-                f.status(), f.generationCount(), f.createdAt(), f.sentAt(), f.cancelledAt(), f.version());
+                f.status(), f.generationCount(), f.createdAt(), f.sentAt(), f.cancelledAt(), f.version(),
+                f.fileSha256(), f.financeApprovedAt());
     }
 }

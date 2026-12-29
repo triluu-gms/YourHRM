@@ -85,6 +85,7 @@
     "SI_NUMBER_MISSING": "The employee has no SI number.",
     "LEAVER_PAID": "The employment ended before the period but is paid.",
     "INSURANCE_DECISION_MISSING": "No insurance participation decision is known.",
+    "FX_DEFAULT_POLICY": "No exchange-rate policy is configured: the foreign-currency salary was converted with the default (bank buying rate on the pay date).",
     "CALCULATION_ERROR": "The calculation failed.",
     "ATTENDANCE_NOT_CLOSED": "The attendance period is not closed.",
     "ATTENDANCE_STALE": "A newer attendance result exists: recalculate.",
@@ -108,7 +109,10 @@
     "pit-primary-missing": "The person has several employments and no PIT primary employment.",
     "pit-primary-duplicate": "Several employments claim the PIT family deduction.",
     "mixed-pay-basis": "The period has both GROSS and NET salary.",
-    "deduction-carried-forward": "A deduction did not fit the pay and is carried forward."
+    "deduction-carried-forward": "A deduction did not fit the pay and is carried forward.",
+    "BANK_ACCOUNTS_ABOVE_LIMIT": "The employee has more than 2 active salary accounts in People; the net pay is split into at most 2 accounts (plus cash). Close the extra accounts in People.",
+    "PIT_RETRO_ORIGIN_PARAMS_MISSING": "The legal parameters of the origin month are missing: the retro pay was taxed with the payment month's parameters.",
+    "RETRO_PAID_ON_REVERSED_ORIGIN": "Retro pay of this month was already paid by a later run while its origin run is reversed: enter a recovery deduction if this run pays it again."
   },
   "totals": {
     "headcount": "Employees",
@@ -343,11 +347,15 @@
     "SI_NUMBER_MISSING": "SI number missing",
     "LEAVER_PAID": "Leaver paid",
     "INSURANCE_DECISION_MISSING": "Insurance decision missing",
+    "FX_DEFAULT_POLICY": "Default exchange rate used",
     "CALCULATION_ERROR": "Calculation error",
     "ATTENDANCE_NOT_CLOSED": "Attendance not closed",
     "ATTENDANCE_STALE": "Attendance result outdated",
     "INPUTS_CHANGED": "Inputs changed",
-    "POPULATION_DIFFERENCE": "Population difference"
+    "POPULATION_DIFFERENCE": "Population difference",
+    "BANK_ACCOUNTS_ABOVE_LIMIT": "More than 2 salary accounts",
+    "PIT_RETRO_ORIGIN_PARAMS_MISSING": "Origin-month parameters missing",
+    "RETRO_PAID_ON_REVERSED_ORIGIN": "Retro of a reversed month already paid"
   },
   "lineDetail": {
     "NET": "Based on net pay",

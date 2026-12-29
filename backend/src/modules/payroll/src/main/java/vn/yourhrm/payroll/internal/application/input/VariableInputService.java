@@ -104,7 +104,15 @@ public class VariableInputService {
     /** A MANUAL batch of rows, all or nothing (422 names the first bad row). */
     @PayTransactional
     public BatchView enter(UUID periodId, List<RowInput> rows) {
-        Ctx ctx = writable(periodId);
+        return enter(periodId, rows, "MANUAL", PayrollPermissions.INPUT_UPDATE);
+    }
+
+    /**
+     * A batch of {@code source} (MANUAL, or API for the push of SaaS API clients, BR-PAY-029 P2) entered with
+     * {@code permission} on the pay group's legal entity; all or nothing.
+     */
+    BatchView enter(UUID periodId, List<RowInput> rows, String source, String permission) {
+        Ctx ctx = writable(periodId, permission);
         if (rows == null || rows.isEmpty()) {
             throw ApiException.unprocessable("rows-required", "At least one row is required");
         }
@@ -118,7 +126,7 @@ public class VariableInputService {
                         Map.of("row", i + 1));
             }
         }
-        UUID batch = store.insertBatch(ctx.group.id(), periodId, "MANUAL", null);
+        UUID batch = store.insertBatch(ctx.group.id(), periodId, source, null);
         for (Valid v : valid) {
             store.insert(batch, periodId, v.input());
         }
@@ -159,8 +167,12 @@ public class VariableInputService {
     /** Rolls back a whole batch (manual or imported): its rows are cancelled. */
     @PayTransactional
     public BatchView rollBack(UUID batchId, Integer version) {
+        return rollBack(batchId, version, PayrollPermissions.INPUT_UPDATE);
+    }
+
+    BatchView rollBack(UUID batchId, Integer version, String permission) {
         BatchRow b = store.lockBatch(batchId).orElseThrow(() -> ApiException.notFound("input batch", batchId));
-        writable(b.payPeriodId());
+        writable(b.payPeriodId(), permission);
         checkVersion(version);
         if (version != b.version()) {
             throw ApiException.conflict("stale-version", "The batch was changed; reload it");
@@ -314,7 +326,11 @@ public class VariableInputService {
     }
 
     private Ctx writable(UUID periodId) {
-        Ctx ctx = readable(periodId, PayrollPermissions.INPUT_UPDATE);
+        return writable(periodId, PayrollPermissions.INPUT_UPDATE);
+    }
+
+    private Ctx writable(UUID periodId, String permission) {
+        Ctx ctx = readable(periodId, permission);
         if (!"OPEN".equals(ctx.period.status())) {
             throw locked();
         }
@@ -324,6 +340,14 @@ public class VariableInputService {
     private static ApiException locked() {
         return ApiException.conflict("inputs-locked", "The period's inputs are locked: the period is cut off or an"
                 + " approved payroll run used them");
+    }
+
+    /** The batch {@code batchId} with its rows, read with {@code permission} on the pay group's legal entity. */
+    Optional<BatchView> batch(UUID batchId, String permission) {
+        return store.lockBatch(batchId).map(b -> {
+            readable(b.payPeriodId(), permission);
+            return batchView(b);
+        });
     }
 
     private BatchView batchView(BatchRow b) {

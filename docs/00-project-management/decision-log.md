@@ -351,3 +351,49 @@ Nguồn: [2026-12-23-ta-phase2-decisions.md](status-reports/2026-12-23-ta-phase2
 | TA-P2-08 | Làm những gì ở vòng 3? | 6 dòng ĐỔI: r2-dev3-03 (Dev3: rút đơn TOIL chờ duyệt khi nghỉ việc); r2-dev4-02, 03, 04, 05, 08 (Dev4: đóng khiếu nại bình luận, xác nhận lại sau khiếu nại, mục checklist, backfill mốc, `ShiftKindRules.anchors` công khai và ca SPLIT trên dashboard). Kế hoạch: `2026-12-24-ta-p2-round3-plan.md`. |
 | TA-P2-09 | Story cho module khác từ vòng 2 | DPO/SaaS: job purge hồ sơ T&A sau hạn lưu, cập nhật hạn lưu khi nghỉ việc, dữ liệu ngày giảm giờ kinh nguyệt. Payroll: nhận khoản TOIL quyết toán sau khi kỳ đã khóa (truy lĩnh). Core: API quản lý trực tiếp. People: điều chuyển hồi tố với chữ ký đơn vị cũ. |
 | TA-P2-10 | Các điểm phát sinh vòng 3 (D-ta-r3-*, 11 điểm) | PM/PO duyệt ngày 2026-12-24: GIỮ 7, ĐỔI 2 (r3-dev4-02 màn hình đóng khiếu nại, r3-dev4-03 quyền vào mẫu vai trò HR), CHỜ Core 2 (hook kiểm tra trước quyết định, API cập nhật tóm tắt task). Release note: ops chạy backfill mốc chữ ký ngay sau deploy. |
+
+## 19. Vòng Payroll Phase 2 (PO/PM chốt 2026-12-24: PAY-P2-01..09 cho Dev1, chi tiết status-reports/2026-12-24-pay-p2-dev1-decisions.md; PAY-P2-10..29 cho Dev2/Dev3/Dev4, chi tiết status-reports/2026-12-24-pay-p2-dev234-decisions.md; PAY-P2-30..41 câu hỏi vòng sửa, chi tiết status-reports/2026-12-24-pay-p2-round2-decisions.md)
+
+| ID | Chủ đề | Quyết định |
+|---|---|---|
+| PAY-P2-01 | BHXH trên phần gross-up của lương NET (BR-PAY-021) | Không thêm cờ: lương đóng BHXH = mức khai trong People, không khai thì lương gross đã quy đổi `[verify-legal]`. |
+| PAY-P2-02 | Mặc định chính sách tỷ giá (BR-PAY-013) | BANK_BUY tại ngày trả lương, không chặn; kỳ lương ghi cảnh báo WARN khi dùng mặc định. |
+| PAY-P2-03 | Làm tròn quy đổi ngoại tệ (BR-PAY-013) | VND nguyên HALF_UP từng khoản, tạm dùng, chờ tư vấn `[verify-legal]`. |
+| PAY-P2-04 | Baseline của API ước tính chi phí (BR-PAY-124, IF-PAY-P-15) | Khóa riêng `baseline.pay.cost_estimate`, luôn bật. |
+| PAY-P2-05 | Chế độ kế toán của template VN (BR-PAY-011) | Thêm `TT99`; mặc định TT99 (DN nhỏ và vừa chọn TT133); giữ TT200; số hiệu tài khoản chờ kế toán xác nhận. |
+| PAY-P2-06 | Xác thực API đẩy dữ liệu đầu vào (BR-PAY-029) | Cùng mô hình Public API T&A (tài khoản dịch vụ SaaS, JWT + quyền); `pay.input.api` không thuộc vai trò mặc định. |
+| PAY-P2-07 | Dự án trong phân bổ chi phí (BR-PAY-114) | Mã dự án dạng text thay UUID tự do; giờ dự án nhập tay/import Excel, nguồn ATT chờ T&A, danh mục chờ Core. |
+| PAY-P2-08 | Cột dự án trong file GL (BR-PAY-114) | Chỉ xuất khi có dòng có dự án (giữ định dạng P1). |
+| PAY-P2-09 | Chạy thử công thức khi kỳ có nhiều đoạn (BR-PAY-006) | Giữ một đoạn trong P2; drawer ghi chú rõ khi kỳ có nhiều đoạn. |
+| PAY-P2-10 | TNCN khi đảo ngược kỳ lương (BR-PAY-079) | Dòng `pit_withholding` âm trong tháng của kỳ đảo ngược; kỳ gốc giữ trong lũy kế và tờ khai đã nộp. Làm lúc tích hợp (Dev2 + Dev3). |
+| PAY-P2-11 | Truy lĩnh đã trả bởi kỳ bị đảo ngược | Mở lại về chờ trả, có audit, để kỳ chạy lại/kỳ kế tiếp trả. |
+| PAY-P2-12 | Trạng thái và phiếu lương của kỳ đảo ngược | Tự chuyển PAID khi duyệt, không file ngân hàng, không phát hành phiếu lương ESS; phiếu gốc gắn nhãn "đã đảo ngược". |
+| PAY-P2-13 | Đảo ngược kỳ quyết toán | Không cho; sửa bằng kỳ điều chỉnh của luồng quyết toán. |
+| PAY-P2-14 | Danh sách thưởng Tết/tháng 13 (BR-PAY-070) | Nhập thành đầu vào kỳ BONUS, không tự tạo kỳ; thâm niên theo employment hiện tại. |
+| PAY-P2-15 | Tháng 13 đã trả trước cho người nghỉ việc (BR-PAY-077) | Không thu hồi. |
+| PAY-P2-16 | NFR-PAY-013 và chỉ mục không CONCURRENTLY | Chấp nhận; test tải 10k NV/pháp nhân và DBA review vào danh sách go-live. |
+| PAY-P2-17 | BHXH truy đóng của NLĐ khi tính thuế theo tháng gốc (BR-PAY-064) | Giảm trừ ở tháng chi trả `[verify-legal]`. |
+| PAY-P2-18 | Tờ khai 05/KK bổ sung (BR-PAY-064) | Sinh dữ liệu tờ khai bổ sung (DRAFT) cho tháng gốc đã nộp khi dùng ORIGIN_MONTH. |
+| PAY-P2-19 | Thiếu tham số pháp lý tháng gốc (BR-PAY-064) | Tính theo tháng chi trả và ghi ngoại lệ kỳ lương mức WARN. |
+| PAY-P2-20 | Quyết toán nhiều employment trong tập đoàn | Cộng bản tính lại theo person trong cùng tenant. |
+| PAY-P2-21 | Ký số và truyền chứng từ TNCN (BR-PAY-059) | Giữ port + adapter giả; Core/SaaS cung cấp API ký public; nhà cung cấp/kênh chốt với pháp lý; production tắt tới khi có adapter thật. |
+| PAY-P2-22 | Chứng từ bị thay thế | Gửi thông báo hủy bản bị thay trước bản thay thế; cờ cấu hình `[verify-legal]`. |
+| PAY-P2-23 | SoD phát hành và ký chứng từ TNCN | Tách quyền; SoD mặc định cảnh báo khi cùng người, tenant nâng thành chặn được. |
+| PAY-P2-24 | Thuế với lãi vay ưu đãi (BR-PAY-091) | Chỉ tham khảo, không chịu thuế tới khi tư vấn xác nhận; lãi tham chiếu từ tham số LPS. |
+| PAY-P2-25 | Số tài khoản chia lương (BR-PAY-111) | Tối đa 2 tài khoản + tiền mặt, giới hạn ở People; Payroll ghi ngoại lệ BLOCK nếu nhận > 2. |
+| PAY-P2-26 | Cơ sở hạn mức tạm ứng (BR-PAY-090) | Giữ: 50 % lương thỏa thuận; EARNED_TO_DATE theo ngày lịch; công T&A để sau. |
+| PAY-P2-27 | Thành phần ADVANCE_PAY | Thành phần hệ thống tự tạo, cờ TNCN/BHXH tắt và khóa. |
+| PAY-P2-28 | Trả trước hạn khoản vay lãi dư nợ giảm dần | Tính lại lãi các kỳ còn lại trên dư nợ mới; lãi phẳng giữ nguyên. |
+| PAY-P2-29 | File kết quả ngân hàng (BR-PAY-112) | CSV chung cho P2; mẫu theo ngân hàng pilot khi có file mẫu. |
+| PAY-P2-30 | Mặc định chế độ kế toán khi tạo ánh xạ GL qua API (BR-PAY-011/113) | Backend và DB mặc định `TT99` cho bản ghi mới; bản ghi cũ giữ nguyên. |
+| PAY-P2-31 | Owner cấp `pay.input.api` cho vai trò khác (BR-PAY-029) | Giữ: quyền tích hợp không thuộc vai trò mặc định, Owner được chủ động cấu hình (có audit). |
+| PAY-P2-32 | Định dạng mã dự án, import giờ dự án (BR-PAY-114) | Giữ: tối đa 50 ký tự `[A-Za-z0-9 ._-/]`; trung tâm chi phí theo gán mặc định, thêm cột khi Core có tra cứu. |
+| PAY-P2-33 | Trả lại tháng đã đảo ngược (BR-PAY-079, X-03) | Kỳ REGULAR mới của cùng kỳ lương; phiên bản công đã khóa mà kỳ REVERSED đã tiêu thụ không xin hold lại. |
+| PAY-P2-34 | Truy lĩnh do chấm công khi trả lại (BR-PAY-079) | Theo PAY-P2-33 (dùng đúng phiên bản công đã khóa). |
+| PAY-P2-35 | Truy lĩnh đã trả với gốc là kỳ đảo ngược (BR-PAY-079/086) | Ngoại lệ `RETRO_PAID_ON_REVERSED_ORIGIN` WARN (nâng được BLOCK) trên kỳ chạy lại; thu hồi bằng khấu trừ thủ công. |
+| PAY-P2-36 | Tờ khai bổ sung cho đơn vị kê khai quý (BR-PAY-064) | Giữ: theo kỳ kê khai (quý chứa tháng gốc). |
+| PAY-P2-37 | Bản giải trình 01/KHBS (BR-PAY-064) | Không sinh; tờ khai bổ sung lần n `[verify-legal]`. |
+| PAY-P2-38 | Lệnh hủy chứng từ cũ bị từ chối (BR-PAY-059) | Giữ: không gửi bản thay thế cho đến khi xử lý xong. |
+| PAY-P2-39 | Chi trả người nhận vãng lai qua file ngân hàng (BR-PAY-111) | Backlog sau P2 (`PAY-BL-CASUAL-BANKFILE`); P2 giữ đánh dấu đã trả thủ công. |
+| PAY-P2-40 | `pay.advance_rules.componentCode` (BR-PAY-090) | Bỏ tùy chọn; tạm ứng luôn qua `ADVANCE_PAY` có cờ khóa. |
+| PAY-P2-41 | Lãi tháng có trả trước (BR-PAY-091) | Giữ: không chia theo ngày; giảm lãi từ kỳ sau. |

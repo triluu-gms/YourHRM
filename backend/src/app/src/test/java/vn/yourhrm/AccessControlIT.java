@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -129,6 +130,10 @@ class AccessControlIT extends IntegrationTest {
         assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id = ?",
                 String.class, systemRole(tenant, "HR_ADMIN")))
                 .contains("core.org_unit.update", "core.user.create").doesNotContain("core.role.update");
+        // PAY-P2-06: the variable-input API permission is in no system role, not even the owner's
+        assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id in (?, ?)",
+                String.class, systemRole(tenant, "HR_ADMIN"), systemRole(tenant, "TENANT_OWNER")))
+                .contains("pay.input.update").doesNotContain("pay.input.api");
         // ESS: every module self-service permission plus the payslip view Core re-checks on the own PDF (P15-02)
         assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id = ?",
                 String.class, systemRole(tenant, "ESS")))
@@ -160,6 +165,11 @@ class AccessControlIT extends IntegrationTest {
     void lineManagerScopeIsDerivedFromOrgUnitManagementAndCannotBeGranted() throws Exception {
         UUID tenant = provisionedTenant("ac-lm");
         TestUser owner = owner(tenant);
+        // Core P2 (BR-CORE-013): a provisioned tenant edits its org tree through reorg packages
+        // (core.org_change_mode = PACKAGE_EXCEPT_RENAME); this test builds the tree directly
+        mvc.perform(put("/api/v1/core/settings/core.org_change_mode").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"level\":\"TENANT\",\"value\":\"DIRECT\"}"))
+                .andExpect(status().isOk());
         UUID le = FIX.legalEntity(tenant, "LE");
         TestUser manager = FIX.user(tenant, "manager@test.local");
         TestUser successor = FIX.user(tenant, "successor@test.local");

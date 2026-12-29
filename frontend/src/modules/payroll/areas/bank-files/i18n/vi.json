@@ -14,7 +14,11 @@
     "sentConfirm": "Đánh dấu file này đã gửi ngân hàng?",
     "sentHint": "File đã gửi không thể tạo lại.",
     "sentDone": "Đã đánh dấu file đã gửi",
-    "detailTitle": "File #{seq} · {code}"
+    "detailTitle": "File #{seq} · {code}",
+    "approve": "Duyệt (tài chính)",
+    "approveConfirm": "Duyệt file này để gửi ngân hàng?",
+    "approveHint": "Người lập file không được tự duyệt.",
+    "approveDone": "Đã duyệt file"
   },
   "template": {
     "create": "Thêm mẫu",
@@ -42,11 +46,14 @@
     "interbankHint": "Chỉ khi mẫu thứ nhất chỉ dùng cho chuyển khoản cùng ngân hàng: các dòng liên ngân hàng (NAPAS / CITAD) dùng mẫu này.",
     "payerHint": "Để trống để dùng tài khoản chi của nhóm trả lương.",
     "done": "Đã tạo {count} file",
-    "missingTitle": "{count} nhân viên không chuyển khoản được; bỏ qua {skipped} người không có thực lĩnh dương"
+    "missingTitle": "{count} nhân viên không chuyển khoản được; bỏ qua {skipped} người không có thực lĩnh dương",
+    "reasonRequired": "Nhập lý do tạo lại",
+    "cashTitle": "{count} khoản chi tiền mặt, tổng {total}"
   },
   "missing": {
     "NO_ACCOUNT": "Chưa có tài khoản nhận lương",
-    "CURRENCY": "Tài khoản khác loại tiền"
+    "CURRENCY": "Tài khoản khác loại tiền",
+    "TOO_MANY_ACCOUNTS": "Quá 2 tài khoản nhận lương (đóng bớt trong Nhân sự)"
   },
   "templateStatus": {
     "ACTIVE": "Đang dùng",
@@ -95,12 +102,66 @@
     "accountNo": "Tài khoản",
     "transferType": "Loại chuyển",
     "amount": "Số tiền",
-    "reason": "Lý do"
+    "reason": "Lý do",
+    "regenerationReason": "Lý do tạo lại",
+    "financeApprovedAt": "Tài chính duyệt lúc",
+    "fileSha256": "Mã băm SHA-256",
+    "occurredAt": "Thời điểm",
+    "action": "Hành động",
+    "rowNo": "Dòng",
+    "match": "Kết quả khớp",
+    "receiptNo": "Số phiếu chi"
   },
   "transferType": {
     "SAME_BANK": "Cùng ngân hàng",
     "NAPAS": "Chuyển nhanh NAPAS",
     "CITAD": "Liên ngân hàng CITAD",
     "CASH": "Tiền mặt"
+  },
+  "control": {
+    "title": "Kết quả chi và đối chiếu",
+    "importHint": "Tải file kết quả từ ngân hàng (CSV có dòng tiêu đề: STT hoặc số tài khoản + số tiền, trạng thái, mã giao dịch, lý do).",
+    "import": "Nhập kết quả ngân hàng",
+    "imported": "Đã nhập: {paid} dòng đã chi, {rejected} dòng bị từ chối",
+    "notSent": "File chưa gửi ngân hàng: chưa nhập được kết quả.",
+    "paid": "Đã chi",
+    "rejected": "Bị từ chối",
+    "outstanding": "Chưa xác nhận",
+    "cashPending": "Tiền mặt chưa chi",
+    "cashPaid": "Tiền mặt đã chi",
+    "rejectedLines": "Dòng bị từ chối",
+    "trail": "Nhật ký kiểm soát file",
+    "unmatched": "{count} dòng của file kết quả không khớp"
+  },
+  "cash": {
+    "title": "Danh sách chi tiền mặt ({count} người, {total})",
+    "markPaid": "Đã chi",
+    "paidConfirm": "Xác nhận đã chi tiền mặt cho người này?",
+    "paidDone": "Đã ghi nhận chi tiền mặt"
+  },
+  "cashStatus": {
+    "PENDING": "Chưa chi",
+    "PAID": "Đã chi",
+    "CANCELLED": "Đã hủy"
+  },
+  "action": {
+    "GENERATED": "Tạo file",
+    "REGENERATED": "Tạo lại",
+    "CANCELLED": "Hủy",
+    "FINANCE_APPROVED": "Tài chính duyệt",
+    "SENT": "Đã gửi",
+    "DOWNLOADED": "Tải về",
+    "HASH_MISMATCH": "Sai mã băm",
+    "STATUS_IMPORTED": "Nhập kết quả",
+    "CONFIRMED": "Xác nhận đủ",
+    "PARTIALLY_REJECTED": "Từ chối một phần"
+  },
+  "match": {
+    "PAID": "Đã chi",
+    "REJECTED": "Từ chối",
+    "UNMATCHED": "Không tìm thấy dòng",
+    "AMOUNT_MISMATCH": "Sai số tiền / tài khoản",
+    "ALREADY_FINAL": "Dòng đã có kết quả",
+    "INVALID": "Trạng thái không đọc được"
   }
 }

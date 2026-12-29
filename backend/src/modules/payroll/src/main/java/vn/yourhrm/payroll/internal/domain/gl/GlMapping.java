@@ -14,7 +14,7 @@ import vn.yourhrm.shared.common.error.ApiException;
 /**
  * The GL accounts of one pay component (BR-PAY-113, US-PAY-101): debit and credit account per legal entity (null =
  * every legal entity of the tenant) and cost category, effective-dated, with the segment rules of the journal lines.
- * Accounts follow the legal entity's chart (TT200 / TT133 [verify-legal]), e.g. 622/627/641/642 against 334 for pay,
+ * Accounts follow the legal entity's chart (TT99 / TT200 / TT133 [verify-legal]; TT99/2025 replaces TT200 from fiscal year 2026, PAY-P2-05), e.g. 622/627/641/642 against 334 for pay,
  * 334 against 3383/3384/3386 for employee insurance, 3335 for PIT, 3382 for KPCĐ, 141 for advances.
  *
  * <p>Segment rules: {@code {"cost_centre": "DEBIT"|"CREDIT"|"BOTH"|"NONE", "org_unit": ...}}; default: the
@@ -28,14 +28,14 @@ public record GlMapping(UUID id, UUID legalEntityId, UUID componentId, String co
         LocalDate validFrom, LocalDate validTo) {
 
     public static final Set<String> CATEGORIES = Set.of("ANY", "DIRECT", "PRODUCTION_OVERHEAD", "SELLING", "ADMIN");
-    public static final Set<String> CHARTS = Set.of("TT200", "TT133", "OTHER");
+    public static final Set<String> CHARTS = Set.of("TT99", "TT200", "TT133", "OTHER");
     public static final Set<String> SEGMENTS = Set.of("cost_centre", "org_unit");
     public static final Set<String> SIDES = Set.of("DEBIT", "CREDIT", "BOTH", "NONE");
     private static final Pattern ACCOUNT = Pattern.compile("[0-9A-Za-z][0-9A-Za-z._-]{0,29}");
 
     public GlMapping {
         costCategory = costCategory == null ? "ANY" : costCategory.strip().toUpperCase(Locale.ROOT);
-        chartOfAccounts = chartOfAccounts == null ? "TT200" : chartOfAccounts.strip().toUpperCase(Locale.ROOT);
+        chartOfAccounts = chartOfAccounts == null ? "TT99" : chartOfAccounts.strip().toUpperCase(Locale.ROOT);
         segmentRules = segmentRules == null ? Map.of() : Map.copyOf(segmentRules);
         debitAccount = debitAccount == null ? null : debitAccount.strip();
         creditAccount = creditAccount == null ? null : creditAccount.strip();
@@ -43,7 +43,7 @@ public record GlMapping(UUID id, UUID legalEntityId, UUID componentId, String co
             throw invalid("The cost category is one of " + CATEGORIES);
         }
         if (!CHARTS.contains(chartOfAccounts)) {
-            throw invalid("The chart of accounts is TT200, TT133 or OTHER");
+            throw invalid("The chart of accounts is TT99, TT200, TT133 or OTHER");
         }
         if (debitAccount == null || !ACCOUNT.matcher(debitAccount).matches() || creditAccount == null
                 || !ACCOUNT.matcher(creditAccount).matches()) {

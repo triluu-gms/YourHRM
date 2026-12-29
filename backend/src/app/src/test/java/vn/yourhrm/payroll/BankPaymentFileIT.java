@@ -69,11 +69,16 @@ class BankPaymentFileIT extends PayoutTestBase {
         // same-bank and interbank in two files; the first generation is cancelled
         String same = template(w, "OUT-SAME", "SAME_BANK");
         String inter = template(w, "OUT-INTER", "INTERBANK");
-        postJson(w.pay(), base, "{\"templateId\":\"%s\"}".formatted(same))
+        // BR-PAY-112: generating again while live files exist needs a reason
+        postJson(w.pay(), base, "{\"templateId\":\"%s\",\"interbankTemplateId\":\"%s\"}".formatted(same, inter))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("regeneration-reason-required"));
+        postJson(w.pay(), base, "{\"templateId\":\"%s\",\"reason\":\"split\"}".formatted(same))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("bank-file-template-scope"));
         String split = postJson(w.pay(), base, """
-                {"templateId":"%s","interbankTemplateId":"%s","paymentDate":"2027-02-05"}""".formatted(same, inter))
+                {"templateId":"%s","interbankTemplateId":"%s","paymentDate":"2027-02-05",
+                 "reason":"same-bank and interbank files"}""".formatted(same, inter))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.generation").value(2))
                 .andExpect(jsonPath("$.files[0].transferScope").value("SAME_BANK"))

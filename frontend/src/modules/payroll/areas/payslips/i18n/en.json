@@ -5,6 +5,7 @@
   "empty": "No payslips for this run yet: click \"Issue payslips\".",
   "searchEmployee": "Employee number or name",
   "tab": { "payslips": "Payslips", "print": "Printing" },
+  "reversed": "Reversed",
   "status": { "PENDING": "Scheduled", "PUBLISHED": "Published", "SUPERSEDED": "Superseded", "WITHDRAWN": "Withdrawn" },
   "deliveryStatus": { "QUEUED": "Queued", "SENT": "Sent", "BOUNCED": "Bounced", "FAILED": "Failed", "PRINTED": "Printed" },
   "deliveryError": { "no-recipient": "No e-mail address" },

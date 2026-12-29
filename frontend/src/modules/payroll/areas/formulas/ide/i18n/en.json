@@ -1,0 +1,56 @@
+{
+  "highlight": {
+    "preview": "Preview (syntax highlighting)"
+  },
+  "trial": {
+    "open": "Try",
+    "title": "Try {code}",
+    "hint": "Calculates the formula for one employee and pay period on the current data. Nothing is stored; the version in force is still used by real runs.",
+    "source": "Formula to try",
+    "sourceText": "Text being written",
+    "sourceVersion": "Version {no}",
+    "employee": "Employee",
+    "payGroup": "Pay group",
+    "period": "Pay period",
+    "ignoreTimesheet": "Ignore the timesheet (full attendance)",
+    "run": "Try",
+    "value": "Formula result",
+    "evaluationError": "Calculation error: {message}",
+    "reads": "Intermediate values the formula read",
+    "kind": "Kind",
+    "code": "Code",
+    "readValue": "Value",
+    "effect": "Effect on pay components",
+    "before": "Version in force",
+    "after": "Trial",
+    "diff": "Difference",
+    "notUsed": "No component of the employee's structure uses this formula: only the formula result is shown.",
+    "totals": "Totals",
+    "gross": "Gross",
+    "pit": "PIT",
+    "net": "Net pay",
+    "lines": "Pay lines (trial)",
+    "invalid": "The formula is not valid yet and was not calculated:",
+    "multiSegment": "The employee's period has {count} segments (e.g. a salary change mid-period). The intermediate values are those of one segment; the gross/net totals are the full result of the period."
+  },
+  "readKind": {
+    "ELEMENT": "Component",
+    "PARAM": "Legal parameter",
+    "ATTENDANCE": "Attendance",
+    "INPUT": "Variable input",
+    "EMPLOYEE": "Employee attribute",
+    "YTD": "Year to date",
+    "LOOKUP": "Lookup table",
+    "BANDS": "Band table"
+  },
+  "compare": {
+    "open": "Compare versions",
+    "title": "Compare versions of {code}",
+    "from": "From version",
+    "to": "To version",
+    "run": "Compare",
+    "identical": "The two versions are identical.",
+    "summary": "+{added} lines, −{removed} lines",
+    "needTwo": "At least two versions are needed to compare."
+  }
+}

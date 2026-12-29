@@ -1,0 +1,140 @@
+{
+  "field": {
+    "legalEntity": "Legal entity",
+    "scope": "Scope",
+    "basis": "Basis",
+    "splits": "Splits",
+    "validity": "Validity",
+    "employee": "Employee",
+    "costCentre": "Cost centre",
+    "project": "Project code (ERP)",
+    "lastDay": "Last day",
+    "note": "Note",
+    "month": "Month",
+    "hours": "Hours",
+    "target": "Target",
+    "source": "Source",
+    "run": "Payroll run",
+    "chart": "Chart of accounts",
+    "validFrom": "Valid from",
+    "code": "Code",
+    "name": "Name",
+    "type": "Type",
+    "method": "Method"
+  },
+  "alloc": {
+    "title": "Pay cost allocation",
+    "subTitle": "Employee cost (gross + employer contributions + union fee) by cost centre / project for the GL journal",
+    "rulesTab": "Rules",
+    "hoursTab": "Project hours",
+    "runTab": "Run allocation",
+    "createRule": "Add rule",
+    "noRules": "No rules: the cost goes to each employee's default cost centre.",
+    "scopeEmployment": "One employee",
+    "scopeOrgUnit": "Org unit",
+    "scopeLe": "Whole legal entity",
+    "byHours": "By the month's project hours",
+    "projectTimeHint": "Share = hours on each project / all hours of the month; without hours the default cost centre is used.",
+    "percentHint": "The percentages add up to exactly 100%.",
+    "projectInvalid": "Project code: letters, digits, space and . _ - /, at most 50 characters, starting with a letter or digit",
+    "addSplit": "Add line",
+    "hoursHint": "Project hours per employee and month: entered here or imported from Excel until Time & Attendance sends them (IF-PAY-C-26).",
+    "allocated": "Run cost allocated",
+    "allocate": "Allocate",
+    "runHint": "Approved runs only; can be allocated again until the GL journal was exported.",
+    "totalCost": "Total cost",
+    "allocatedTotal": "Allocated",
+    "cost": "Cost",
+    "shares": "Shares",
+    "notAllocated": "Not allocated",
+    "projectPlaceholder": "e.g. PRJ-001",
+    "import": "Import Excel",
+    "importHint": "Open Core's import screen, type {type}"
+  },
+  "basis": {
+    "PERCENT": "By percent",
+    "PROJECT_TIME": "By project time",
+    "DEFAULT_ASSIGNMENT": "Default",
+    "MANUAL": "Manual"
+  },
+  "note": {
+    "no-project-hours": "No project hours: default cost centre used",
+    "no-cost-centre": "No default cost centre: not allocated",
+    "no-project-hours,no-cost-centre": "No project hours and no default cost centre: not allocated"
+  },
+  "template": {
+    "counts": "{created} created, {existing} already there",
+    "applied": "Template applied",
+    "title": "Vietnamese payroll starter template",
+    "subTitle": "Component catalogue, office / factory structures, GL mappings per Circular 200/133",
+    "hint": "Safe to apply more than once: only what is missing is created, nothing existing is changed. The account numbers need a check by the company's accountant.",
+    "applyTitle": "Apply the template",
+    "apply": "Apply",
+    "components": "Pay components",
+    "structures": "Salary structures (draft)",
+    "glMappings": "GL mappings",
+    "content": "Template content (version {version})",
+    "history": "Applications",
+    "appliedAt": "When",
+    "created": "Items created"
+  },
+  "chart": {
+    "TT99": "Circular 99",
+    "TT200": "Circular 200",
+    "TT133": "Circular 133"
+  },
+  "fx": {
+    "title": "Exchange-rate policies",
+    "subTitle": "Foreign-currency salaries converted to VND at the Core exchange rate",
+    "create": "Add policy",
+    "empty": "No policy: the bank buying rate on the pay date is used.",
+    "tenantWide": "Whole tenant",
+    "rateType": "Rate type",
+    "rateDateRule": "Rate date",
+    "legalEntityHint": "Empty = every legal entity"
+  },
+  "rateType": {
+    "SBV_CENTRAL": "SBV central rate",
+    "BANK_BUY": "Bank buying rate",
+    "BANK_SELL": "Bank selling rate",
+    "BANK_TRANSFER": "Bank transfer rate"
+  },
+  "rateDateRule": {
+    "PAY_DATE": "Pay date",
+    "PERIOD_END": "Period end",
+    "PERIOD_START": "Period start"
+  },
+  "netScope": {
+    "title": "NET pay scope",
+    "subTitle": "The components an agreed net salary guarantees in the net-to-gross conversion",
+    "create": "Add rule",
+    "empty": "No rules: the fixed scope applies (recurring components net, bonus and overtime gross).",
+    "payGroup": "Pay group",
+    "tenantWide": "Whole tenant",
+    "components": "Components",
+    "payGroupHint": "Empty = whole tenant"
+  },
+  "estimate": {
+    "title": "Pay cost estimate",
+    "subTitle": "GROSS ↔ NET and the employer cost of a hypothetical salary",
+    "basis": "Basis",
+    "amount": "Amount",
+    "region": "Region",
+    "residency": "Tax residency",
+    "dependants": "Dependants",
+    "asOf": "Month",
+    "insured": "Compulsory SI/HI/UI",
+    "run": "Estimate",
+    "gross": "Gross salary",
+    "net": "Net pay",
+    "employeeInsurance": "Employee insurance",
+    "pit": "PIT",
+    "employerInsurance": "Employer insurance",
+    "tradeUnionFee": "Union fee",
+    "employerCost": "Employer cost"
+  },
+  "residency": {
+    "RESIDENT": "Resident",
+    "NON_RESIDENT": "Non-resident"
+  }
+}

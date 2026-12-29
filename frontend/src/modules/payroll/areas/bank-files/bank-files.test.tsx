@@ -149,7 +149,7 @@ describe('BankFilesPage', () => {
     await user.click(within(drawer).getByLabelText('Template'));
     await pickOption('VCB_CSV v2 · VCB · All transfers', user);
     await user.click(within(drawer).getByRole('button', { name: 'Generate' }));
-    await waitFor(() => expect(body).toEqual({ templateId: T1, interbankTemplateId: null, payerBankAccountId: null, paymentDate: '2026-12-05' }));
+    await waitFor(() => expect(body).toEqual({ templateId: T1, interbankTemplateId: null, payerBankAccountId: null, paymentDate: '2026-12-05', reason: null }));
     expect(await screen.findByText(/1 employees could not be paid by transfer/)).toBeInTheDocument();
     expect(screen.getByText('No salary account')).toBeInTheDocument();
     expect(await screen.findByText('••••6789')).toBeInTheDocument();
@@ -202,4 +202,131 @@ describe('BankFilesPage', () => {
     expect(screen.queryByRole('button', { name: 'Mark as sent' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Download/ })).toBeInTheDocument();
   });
+});
+
+// ------------------------------------------------------------------ BR-PAY-111 / BR-PAY-112 (Dev4 pay-p2)
+
+describe('BankFilesPage – payment control', () => {
+  const base = [
+    http.get(`${API}/payroll/runs`, () =>
+      HttpResponse.json([{ id: R1, runNo: 'PR-2026-11-001', payGroupId: 'g', legalEntityId: LE, periodMonth: '2026-11-01', runType: 'REGULAR', status: 'APPROVED', paymentDate: '2026-12-05' }]),
+    ),
+    http.get(`${API}/payroll/bank-file-templates`, () => HttpResponse.json([tpl])),
+    http.get(`${API}/core/legal-entities/${LE}/bank-accounts`, () => HttpResponse.json([])),
+  ];
+  const cash = {
+    id: 'c1',
+    runId: R1,
+    generation: 1,
+    runEmployeeId: 're1',
+    employmentId: 'e1',
+    employeeNo: 'NV003',
+    payeeName: 'Lê Văn C',
+    amount: 8950000,
+    currencyCode: 'VND',
+    status: 'PENDING',
+    version: 0,
+  };
+
+  it('needs a reason to regenerate while live files exist', async () => {
+    let body: Record<string, unknown> | undefined;
+    server.use(
+      ...base,
+      http.get(`${API}/payroll/runs/${R1}/bank-files`, () => HttpResponse.json([file])),
+      http.get(`${API}/payroll/runs/${R1}/cash-payments`, () => HttpResponse.json([])),
+      http.post(`${API}/payroll/runs/${R1}/bank-files`, async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ runId: R1, generation: 2, files: [{ ...file, generationCount: 2 }], missing: [], skipped: 0, cash: [cash] }, { status: 201 });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<BankFilesPage />);
+    await user.click(await screen.findByRole('button', { name: /Generate again/ }));
+    const drawer = await screen.findByRole('dialog');
+    await user.click(within(drawer).getByLabelText('Template'));
+    await pickOption('VCB_CSV v2 · VCB · All transfers', user);
+    await user.click(within(drawer).getByRole('button', { name: 'Generate' }));
+    expect(await within(drawer).findByText('Give the reason to regenerate')).toBeInTheDocument();
+    await user.type(within(drawer).getByLabelText('Reason to regenerate'), 'wrong payment date');
+    await user.click(within(drawer).getByRole('button', { name: 'Generate' }));
+    await waitFor(() => expect(body).toMatchObject({ templateId: T1, reason: 'wrong payment date' }));
+    expect(await screen.findByText(/1 cash payments, total/)).toBeInTheDocument();
+  }, 30_000);
+
+  it('approves a file (finance) and pays the cash list against a receipt', async () => {
+    let approved: unknown;
+    let paid: unknown;
+    server.use(
+      ...base,
+      http.get(`${API}/payroll/runs/${R1}/bank-files`, () => HttpResponse.json([file])),
+      http.get(`${API}/payroll/runs/${R1}/cash-payments`, () => HttpResponse.json([cash])),
+      http.post(`${API}/payroll/bank-files/${F1}/approve`, async ({ request }) => {
+        approved = await request.json();
+        return HttpResponse.json({ ...file, status: 'FINANCE_APPROVED', version: 1 });
+      }),
+      http.post(`${API}/payroll/cash-payments/c1/paid`, async ({ request }) => {
+        paid = await request.json();
+        return HttpResponse.json({ ...cash, status: 'PAID', receiptNo: 'PC-01', version: 1 });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<BankFilesPage />);
+    await user.click(await screen.findByRole('button', { name: 'Approve (finance)' }));
+    await user.click(await screen.findByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(approved).toEqual({ version: 0 }));
+
+    expect(await screen.findByText(/Cash pay list \(1 people/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Receipt no'), 'PC-01');
+    await user.click(screen.getByRole('button', { name: 'Paid' }));
+    const confirms = await screen.findAllByRole('button', { name: 'Confirm' });
+    await user.click(confirms[confirms.length - 1] as HTMLElement);
+    await waitFor(() => expect(paid).toEqual({ receiptNo: 'PC-01', version: 0 }));
+  }, 30_000);
+
+  it('imports the bank results of a sent file and shows the reconciliation with masked accounts', async () => {
+    let uploaded = false;
+    const sent = { ...file, status: 'SENT' as const, fileSha256: 'ab'.repeat(32) };
+    const rec = {
+      fileId: F1,
+      status: 'PARTIALLY_REJECTED',
+      fileSha256: 'ab'.repeat(32),
+      lineCount: 3,
+      totalAmount: 29582500,
+      byStatus: { PENDING: { count: 0, amount: 0 }, SENT: { count: 0, amount: 0 }, PAID: { count: 2, amount: 17500000 }, REJECTED: { count: 1, amount: 12082500 } },
+      outstandingAmount: 12082500,
+      rejected: [{ lineNo: 3, employeeNo: 'NV002', payeeName: 'TRAN BINH', bankCode: 'TCB', accountNoMasked: '****2333', amount: 12082500, status: 'REJECTED', rejectReason: 'Wrong name' }],
+      cashPending: { count: 1, amount: 1342500 },
+      cashPaid: { count: 0, amount: 0 },
+      imports: [],
+      events: [{ id: 'ev1', fileId: F1, action: 'STATUS_IMPORTED', occurredAt: '2026-12-06T02:00:00Z' }],
+    };
+    server.use(
+      ...base,
+      http.get(`${API}/payroll/runs/${R1}/bank-files`, () => HttpResponse.json([sent])),
+      http.get(`${API}/payroll/runs/${R1}/cash-payments`, () => HttpResponse.json([])),
+      http.get(`${API}/payroll/bank-files/${F1}`, () => HttpResponse.json({ file: sent, lines: [] })),
+      http.get(`${API}/payroll/bank-files/${F1}/reconciliation`, () => HttpResponse.json(rec)),
+      http.post(`${API}/payroll/bank-files/${F1}/status-imports`, () => {
+        uploaded = true;
+        return HttpResponse.json({
+          summary: { id: 'i1', sourceSha256: 'cd', rowCount: 4, paidCount: 2, rejectedCount: 1, unmatchedCount: 1, paidAmount: 17500000, rejectedAmount: 12082500, fileStatusAfter: 'PARTIALLY_REJECTED', importedAt: '2026-12-06T02:00:00Z' },
+          rows: [{ rowNo: 4, accountNoLast4: '9999', amount: 1, bankStatus: 'OK', matchResult: 'UNMATCHED' }],
+        });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<BankFilesPage />);
+    await user.click(await screen.findByRole('button', { name: '#1' }));
+    const drawer = await screen.findByRole('dialog');
+    expect(await within(drawer).findByText('****2333')).toBeInTheDocument();
+    expect(within(drawer).queryByText(/1903000222333/)).not.toBeInTheDocument();
+    const input = drawer.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(input, new File(['STT,Status\n1,OK\n'], 'result.csv', { type: 'text/csv' }));
+    await waitFor(() => expect(uploaded).toBe(true));
+    expect(await within(drawer).findByText(/1 rows of the result file did not match/)).toBeInTheDocument();
+    expect(within(drawer).getByText('****9999')).toBeInTheDocument();
+  }, 30_000);
 });

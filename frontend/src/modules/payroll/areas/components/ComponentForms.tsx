@@ -12,6 +12,8 @@ import {
   COMPONENT_CODE_PATTERN,
   COMPONENT_TYPES,
   GROSS_NET_SCOPES,
+  LOCKED_FLAG_CODES,
+  LOCKED_FLAGS,
   NON_PRORATED_RULES,
   PIT_TREATMENTS,
   PRORATION_BASES,
@@ -256,6 +258,8 @@ export function VersionDrawer({
   const prorated = Form.useWatch('prorated', form);
   const nonProratedRule = Form.useWatch('nonProratedRule', form);
   const editing = !!version;
+  // PAY-P2-27: the PIT / SI flags of some system components are fixed by the vendor (the server refuses changes)
+  const flagsLocked = component.system && LOCKED_FLAG_CODES.includes(component.code);
 
   const submit = async () => {
     let v: VersionValues;
@@ -320,7 +324,7 @@ export function VersionDrawer({
       submitting={save.isPending}
       error={save.error}
     >
-      <Form<VersionValues> form={form} layout="vertical" initialValues={version ? toValues(version) : DEFAULTS}>
+      <Form<VersionValues> form={form} layout="vertical" initialValues={version ? toValues(version) : flagsLocked ? { ...DEFAULTS, pitTreatment: 'EXEMPT' } : DEFAULTS}>
         <Row gutter={16}>
           <Col xs={24} md={12}>
             <Form.Item name="validFrom" label={t('field.validFrom')} rules={[{ required: true, message: tp('common.validFromRequired') }]}>
@@ -364,10 +368,11 @@ export function VersionDrawer({
         </Row>
 
         <Divider orientation="left">{tc('version.pitSection')}</Divider>
+        {flagsLocked ? <Alert type="info" showIcon style={{ marginBottom: 12 }} message={tc('version.flagsLocked')} /> : null}
         <Row gutter={16}>
           <Col xs={24} md={12}>
             <Form.Item name="pitTreatment" label={tc('field.pitTreatment')}>
-              <Select options={PIT_TREATMENTS.map((p) => ({ value: p, label: tc(`pitTreatment.${p}`) }))} />
+              <Select disabled={flagsLocked} options={PIT_TREATMENTS.map((p) => ({ value: p, label: tc(`pitTreatment.${p}`) }))} />
             </Form.Item>
           </Col>
           {pitTreatment === 'PARTIAL_EXEMPT' ? (
@@ -451,7 +456,7 @@ export function VersionDrawer({
               {BOOLEAN_FLAGS.map((f) => (
                 <Col xs={24} md={12} key={f}>
                   <Form.Item name={f} valuePropName="checked" style={{ marginBottom: 4 }}>
-                    <Checkbox>{tc(`flag.${f}`)}</Checkbox>
+                    <Checkbox disabled={flagsLocked && LOCKED_FLAGS.includes(f)}>{tc(`flag.${f}`)}</Checkbox>
                   </Form.Item>
                 </Col>
               ))}

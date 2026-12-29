@@ -193,6 +193,10 @@ class BankAccountIT extends IntegrationTest {
         var banked = TenantContext.callWith(new TenantContext(w.tenant(), w.hr().userId(), null, "t", null),
                 () -> payee.personsWithActiveAccount(java.util.List.of(person, stranger), LocalDate.of(2026, 7, 1)));
         assertThat(banked).containsExactly(person);
+        // PAY-P2-25: counted the same way for Payroll's split-pay limit check (BR-PAY-111)
+        var counts = TenantContext.callWith(new TenantContext(w.tenant(), w.hr().userId(), null, "t", null),
+                () -> payee.activeAccountCounts(java.util.List.of(person, stranger), LocalDate.of(2026, 7, 1)));
+        assertThat(counts).containsExactly(java.util.Map.entry(person, 2));
         var beforeAny = TenantContext.callWith(new TenantContext(w.tenant(), w.hr().userId(), null, "t", null),
                 () -> payee.personsWithActiveAccount(java.util.List.of(person), LocalDate.of(1990, 1, 1)));
         assertThat(beforeAny).isEmpty();

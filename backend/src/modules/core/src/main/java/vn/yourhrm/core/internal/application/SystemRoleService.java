@@ -32,7 +32,9 @@ public class SystemRoleService implements SystemRoles {
 
     // 3: LINE_MANAGER gains att.leave_request.view_attachment (ATT-061)
     // 4: Dev4 ta-p2-r4 (D-ta-r3-dev4-03): HR_ADMIN names att.timesheet_dispute.close (closing comment-only disputes)
-    public static final int TEMPLATE_VERSION = 4;
+    //    (on pay/p2, 4 was: no role gets INTEGRATION_ONLY, PAY-P2-06)
+    // 5: merge of ta/p2 and pay/p2 into main: both version-4 changes, so tenants on either 4 sync again
+    public static final int TEMPLATE_VERSION = 5;
 
     private static final Logger log = LoggerFactory.getLogger(SystemRoleService.class);
 
@@ -86,6 +88,12 @@ public class SystemRoleService implements SystemRoles {
      */
     static final Set<String> ATTENDANCE_HR_ADMIN = Set.of("att.timesheet_dispute.close");
     // end Dev4 ta-p2-r4
+
+    /**
+     * Permissions of system integrations only (decision PAY-P2-06): never in a system role, not even the owner's; the
+     * Tenant Admin grants them to the integration account's role on purpose. Payroll's variable-input API.
+     */
+    static final Set<String> INTEGRATION_ONLY = Set.of("pay.input.api");
 
     /** Self-service a former employee keeps: own payslips and PIT certificates / annual income summary. */
     static final Set<String> FORMER_EMPLOYEE_SELF = Set.of("pay.payslip.self", "pay.pit.self");
@@ -145,7 +153,8 @@ public class SystemRoleService implements SystemRoles {
         int changed = 0;
         for (Template t : TEMPLATES) {
             Map<String, FieldMaskLevel> wanted = new LinkedHashMap<>();
-            catalogue.stream().filter(t.includes()).forEach(p -> wanted.put(p.code(), t.mask()));
+            catalogue.stream().filter(t.includes()).filter(p -> !INTEGRATION_ONLY.contains(p.code()))
+                    .forEach(p -> wanted.put(p.code(), t.mask()));
             if (sync(tenant, t, wanted)) {
                 changed++;
             }

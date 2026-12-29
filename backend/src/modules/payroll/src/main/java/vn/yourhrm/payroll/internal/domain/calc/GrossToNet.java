@@ -339,8 +339,7 @@ final class GrossToNet {
                         TreatmentFlags.DEFAULT, RoundingRule.DEFAULT, 0, true, false);
             }
             boolean variable = d.method() == CalcMethod.MANUAL || d.method() == CalcMethod.IMPORT;
-            if (mode == Mode.NET_SCOPE && (variable || d.type() == ComponentType.DEDUCTION
-                    || d.flags().grossNet().scope() == GrossNetScope.GROSS)) {
+            if (mode == Mode.NET_SCOPE && !inNetScope(d, variable)) {
                 return;
             }
             BigDecimal amount;
@@ -383,6 +382,21 @@ final class GrossToNet {
                 exempt = r.subtract(taxable);
             }
             add(new Line(d.code(), d.name(), kind, null, s.from(), s.to(), qty, rate, amount, r, taxable, exempt));
+        }
+
+        /**
+         * Whether the gross-up probe counts the component as guaranteed net: the fixed Phase 1 scope (R2-19) unless a
+         * scope is configured (BR-PAY-021), then exactly the listed components. Deductions never.
+         */
+        private boolean inNetScope(ComponentDef d, boolean variable) {
+            CalcInput.NetScope scope = in.settings().netScope();
+            if (d.type() == ComponentType.DEDUCTION) {
+                return false;
+            }
+            if (scope == null) {
+                return !variable && d.flags().grossNet().scope() != GrossNetScope.GROSS;
+            }
+            return scope.includes(d.code());
         }
 
         private BigDecimal evaluate(ComponentDef d) {

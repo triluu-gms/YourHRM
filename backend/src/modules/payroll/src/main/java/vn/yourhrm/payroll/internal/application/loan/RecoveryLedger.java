@@ -37,11 +37,13 @@ public class RecoveryLedger {
     private final LoanStore loans;
     private final DeductionStore orders;
     private final LoanLedger ledger;
+    private final LoanInterestService interest;
 
-    RecoveryLedger(LoanStore loans, DeductionStore orders, LoanLedger ledger) {
+    RecoveryLedger(LoanStore loans, DeductionStore orders, LoanLedger ledger, LoanInterestService interest) {
         this.loans = loans;
         this.orders = orders;
         this.ledger = ledger;
+        this.interest = interest;
     }
 
     /**
@@ -57,7 +59,9 @@ public class RecoveryLedger {
         LocalDate month = periodMonth.withDayOfMonth(1);
         for (Recovery r : recoveries) {
             UUID ref = UUID.fromString(r.ref());
-            if ("LOAN".equals(r.source())) {
+            if (LoanInterestService.SOURCE.equals(r.source())) {
+                interest.recordApproved(runId, ref, month, r); // Dev4 pay-p2 (BR-PAY-091 P2)
+            } else if ("LOAN".equals(r.source())) {
                 recordLoan(runId, employmentId, ref, month, date, r);
             } else {
                 recordOrder(runId, employmentId, ref, month, r);
@@ -114,6 +118,7 @@ public class RecoveryLedger {
     /** Takes back every recording of the run (run UNLOCKED); a no-op when nothing is recorded. */
     @PayTransactional
     public void reverseRun(UUID runId) {
+        interest.reverseRun(runId); // Dev4 pay-p2 (BR-PAY-091 P2)
         List<Txn> txns = loans.ofRun(runId);
         java.util.Map<UUID, Txn> lastPayroll = new java.util.LinkedHashMap<>();
         txns.stream().filter(t -> "PAYROLL".equals(t.type())).forEach(t -> lastPayroll.put(t.loanId(), t));

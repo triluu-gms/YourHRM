@@ -1,0 +1,56 @@
+{
+  "highlight": {
+    "preview": "Xem trước (tô sáng cú pháp)"
+  },
+  "trial": {
+    "open": "Chạy thử",
+    "title": "Chạy thử {code}",
+    "hint": "Tính công thức cho một nhân viên và một kỳ lương với dữ liệu hiện có. Không lưu gì; phiên bản đang áp dụng vẫn được dùng cho kỳ lương thật.",
+    "source": "Công thức chạy thử",
+    "sourceText": "Văn bản đang soạn",
+    "sourceVersion": "Phiên bản {no}",
+    "employee": "Nhân viên",
+    "payGroup": "Nhóm trả lương",
+    "period": "Kỳ lương",
+    "ignoreTimesheet": "Bỏ qua bảng công (coi như đủ công)",
+    "run": "Chạy thử",
+    "value": "Kết quả công thức",
+    "evaluationError": "Lỗi khi tính: {message}",
+    "reads": "Giá trị trung gian công thức đã đọc",
+    "kind": "Loại",
+    "code": "Mã",
+    "readValue": "Giá trị",
+    "effect": "Ảnh hưởng tới thành phần lương",
+    "before": "Bản đang áp dụng",
+    "after": "Bản chạy thử",
+    "diff": "Chênh lệch",
+    "notUsed": "Chưa thành phần nào trong cơ cấu của nhân viên dùng công thức này: chỉ hiển thị kết quả công thức.",
+    "totals": "Tổng hợp",
+    "gross": "Tổng thu nhập",
+    "pit": "Thuế TNCN",
+    "net": "Thực lĩnh",
+    "lines": "Các dòng lương (bản chạy thử)",
+    "invalid": "Công thức chưa hợp lệ, chưa tính được:",
+    "multiSegment": "Kỳ lương của nhân viên có {count} đoạn (ví dụ đổi lương giữa kỳ). Giá trị trung gian lấy theo một đoạn; tổng gross/net là kết quả đầy đủ của kỳ."
+  },
+  "readKind": {
+    "ELEMENT": "Thành phần",
+    "PARAM": "Tham số pháp lý",
+    "ATTENDANCE": "Chấm công",
+    "INPUT": "Dữ liệu biến đổi",
+    "EMPLOYEE": "Thuộc tính nhân viên",
+    "YTD": "Lũy kế năm",
+    "LOOKUP": "Bảng tra cứu",
+    "BANDS": "Bảng bậc"
+  },
+  "compare": {
+    "open": "So sánh phiên bản",
+    "title": "So sánh phiên bản {code}",
+    "from": "Từ phiên bản",
+    "to": "Đến phiên bản",
+    "run": "So sánh",
+    "identical": "Hai phiên bản giống nhau.",
+    "summary": "+{added} dòng, −{removed} dòng",
+    "needTwo": "Cần ít nhất hai phiên bản để so sánh."
+  }
+}

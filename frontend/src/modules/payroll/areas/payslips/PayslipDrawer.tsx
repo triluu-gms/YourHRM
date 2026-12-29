@@ -10,7 +10,7 @@ import { PayrollPermissions as P } from '../../permissions';
 import type { Delivery } from './api';
 import { useDeliveries, useNeedsPrint, usePayslip, usePayslipPdf, useResend } from './queries';
 import { PayslipContentView } from './PayslipContentView';
-import { PayslipStatusTag } from './components';
+import { PayslipStatusTag, ReversedTag } from './components';
 import { PAYSLIPS_NS } from './i18n';
 
 /** One payslip for C&B: the content, its PDF, the delivery attempts (US-PAY-096), resend and the print flag. */
@@ -44,6 +44,7 @@ export function PayslipDrawer({ id, onClose }: { id: UUID; onClose: () => void }
           <Space>
             {`${p.employeeNo} – ${p.fullName}`}
             <PayslipStatusTag status={p.status} />
+            <ReversedTag reversed={p.runReversed} />
           </Space>
         ) : (
           t('drawer.title')

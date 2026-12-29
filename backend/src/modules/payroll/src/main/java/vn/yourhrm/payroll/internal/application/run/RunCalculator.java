@@ -28,6 +28,7 @@ import vn.yourhrm.payroll.internal.application.calc.CalcInputAssembler.RunScope;
 import vn.yourhrm.payroll.internal.application.legal.RunConfigSnapshotService;
 import vn.yourhrm.payroll.internal.application.legal.RunConfigSnapshotService.SealedSnapshot;
 import vn.yourhrm.payroll.internal.application.pit.PitLedgerService;
+import vn.yourhrm.payroll.internal.application.runscope.RunScopePolicy;
 import vn.yourhrm.payroll.internal.domain.calc.CalcError;
 import vn.yourhrm.payroll.internal.domain.calc.CalcInput;
 import vn.yourhrm.payroll.internal.domain.calc.CalcResult;
@@ -95,7 +96,7 @@ public class RunCalculator {
     /** What the preparation decided, carried through the chunk transactions. */
     record Plan(RunRow run, PeriodRow period, int calcSeq, int previousSeq, boolean recalculation,
             List<List<Member>> chunks, Map<UUID, AttResult> attendance, Map<String, String> levels,
-            RunChecks.Thresholds thresholds, Map<String, UUID> components) {
+            RunChecks.Thresholds thresholds, Map<String, UUID> components, boolean simulation) {
     }
 
     private final RunStore store;
@@ -115,14 +116,24 @@ public class RunCalculator {
     private final SettlementPay settlementPay;
     private final vn.yourhrm.payroll.internal.application.retro.RetroService retroDetection;
     private int chunkSize = RunChunks.DEFAULT_SIZE;
+    // Dev2 pay-p2: run scope / simulation (BR-PAY-073)
+    private final RunScopePolicy scopes;
+    // BR-PAY-013 (Dev1 pay-p2): rates of foreign-currency salaries kept per run; setter-injected (one touch point)
+    private vn.yourhrm.payroll.internal.application.fx.FxService fx;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void fx(vn.yourhrm.payroll.internal.application.fx.FxService fx) {
+        this.fx = fx;
+    }
 
     RunCalculator(RunStore store, PayGroupStore groups, ProjectionStore projections, CalcInputAssembler assembler,
             RunConfigSnapshotService configs, PitLedgerService pitLedger, PitFinalisationStore finalisations,
             RunSupport support, RunSettings settings, AuthorizationService authz,
             ObjectProvider<StatutoryIdentities> identities, ObjectProvider<PayeeBankAccounts> payees,
             RetroPay retroPay, SettlementPay settlementPay,
-            vn.yourhrm.payroll.internal.application.retro.RetroService retroDetection,
+            vn.yourhrm.payroll.internal.application.retro.RetroService retroDetection, RunScopePolicy scopes,
             @Qualifier(PayDb.TX) PlatformTransactionManager payTransactionManager) {
+        this.scopes = scopes;
         this.payees = payees;
         this.retroPay = retroPay;
         this.settlementPay = settlementPay;
@@ -139,6 +150,14 @@ public class RunCalculator {
         this.authz = authz;
         this.identities = identities;
         this.tx = new TransactionTemplate(payTransactionManager);
+    }
+
+    // Dev4 pay-p2 (BR-PAY-086): People sources of inputs / orders copied to result_line.source_ref.sources
+    private vn.yourhrm.payroll.internal.application.peopleevents.ResultLineSources lineSources;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void lineSources(vn.yourhrm.payroll.internal.application.peopleevents.ResultLineSources lineSources) {
+        this.lineSources = lineSources;
     }
 
     /** Chunk size (tests and measurements); a person's employments are never split. */
@@ -207,11 +226,15 @@ public class RunCalculator {
                 PayrollLegalKeys.REQUIRED, run.runNo() + "#" + calcSeq);
 
         List<Member> population = population(run, period);
+        // Dev2 pay-p2 (BR-PAY-073): a simulation claims no retro case (they stay for the live run)
+        boolean simulation = scopes.simulation(runId);
         // US-PAY-085/086: detect, then take the open retro cases of the population (REGULAR / FINAL_SETTLEMENT)
-        if (RetroPay.pays(run.runType())) {
+        if (RetroPay.pays(run.runType()) && !simulation) {
             retroDetection.detectSystem(run.legalEntityId(), null);
         }
-        retroPay.claim(run, period, population.stream().map(Member::employmentId).toList());
+        if (!simulation) {
+            retroPay.claim(run, period, population.stream().map(Member::employmentId).toList());
+        }
         Map<UUID, AttResult> attendance = new HashMap<>();
         AttResult periodResult = null;
         if (RunTypes.usesAttendance(run.runType())) {
@@ -237,7 +260,7 @@ public class RunCalculator {
             }
         }
         String mode;
-        if (RunTypes.COMPARISON.equals(run.runType())) {
+        if (RunTypes.COMPARISON.equals(run.runType()) || simulation) {
             mode = "PROVISIONAL";
         } else if (RunTypes.requiresAttendance(run.runType())) {
             mode = periodResult != null && ("CLOSED".equals(periodResult.periodStatus())
@@ -252,7 +275,7 @@ public class RunCalculator {
         return new Plan(started, period, calcSeq, previousSeq, !previousSeqs.isEmpty(), chunks, attendance,
                 settings.levels(run.legalEntityId(), period.periodEnd()),
                 settings.thresholds(run.legalEntityId(), period.periodEnd()),
-                store.componentIds(SYSTEM_COMPONENTS));
+                store.componentIds(SYSTEM_COMPONENTS), simulation);
     }
 
     /** Who the run pays (decision P11-01). */
@@ -291,6 +314,7 @@ public class RunCalculator {
             store.payGroupPopulation(run.payGroupId(), period.periodStart(), period.periodEnd())
                     .forEach(m -> out.putIfAbsent(m.employmentId(), m));
         }
+        scopes.restrict(run, out);                             // Dev2 pay-p2: REGULAR subset / single (BR-PAY-073)
         return new ArrayList<>(out.values());
     }
 
@@ -347,6 +371,25 @@ public class RunCalculator {
                 header.put("probationPayAfterEnd", a.probationPayAfterEnd() == null ? null
                         : a.probationPayAfterEnd().toString());
                 header.put("notes", a.notes());
+                if (!a.fx().isEmpty()) { // BR-PAY-013 (Dev1 pay-p2): the rates of foreign-currency salaries
+                    header.put("fx", a.fx().stream().map(f -> {
+                        Map<String, Object> x = new LinkedHashMap<>();
+                        x.put("salaryRecordId", f.salaryRecordId());
+                        x.put("currency", f.fromCurrency());
+                        x.put("rateType", f.rateType());
+                        x.put("rateDate", f.rateDate().toString());
+                        x.put("rate", f.rate());
+                        x.put("source", f.source());
+                        if (f.defaultPolicy()) {
+                            x.put("defaultPolicy", true);
+                        }
+                        return (Object) x;
+                    }).toList());
+                    if (a.fx().stream().anyMatch(f -> f.defaultPolicy())) { // PAY-P2-02: WARN FX_DEFAULT_POLICY
+                        header.put("fxDefaultPolicy", true);
+                    }
+                }
+                fx.record(run.id(), m.employmentId(), plan.calcSeq(), a.fx());
                 sources.put("salary_records", a.salaryRecordIds());
                 sources.put("attendance", a.attResultId() == null ? List.of()
                         : List.of(Map.of("result_id", a.attResultId(), "version", a.attResultVersion())));
@@ -401,12 +444,18 @@ public class RunCalculator {
 
         Set<UUID> persons = new LinkedHashSet<>();
         chunk.forEach(m -> persons.add(m.personId()));
-        Set<UUID> banked = banked(persons, run.paymentDate() != null ? run.paymentDate()
-                : plan.period().periodEnd());
+        LocalDate bankDate = run.paymentDate() != null ? run.paymentDate() : plan.period().periodEnd();
+        Set<UUID> banked = banked(persons, bankDate);
+        Map<UUID, Integer> accounts = accountCounts(persons, bankDate);
+        // PAY-P2-35: retro of a reversed month already paid later (REGULAR re-payment of that month, PAY-P2-33)
+        Map<UUID, BigDecimal> retroOfReversed = RunTypes.REGULAR.equals(run.runType())
+                ? store.retroPaidOnReversedOrigin(run.payPeriodId(), employments) : Map.of();
         Map<UUID, StatutoryIdentities.Identity> who = identities(persons, run.legalEntityId());
         Map<UUID, BigDecimal> previousNets = store.previousNets(employments, run.periodMonth());
         boolean regular = RunTypes.REGULAR.equals(run.runType());
         Map<String, UUID> components = new HashMap<>(plan.components());
+        Map<UUID, Map<String, List<Map<String, Object>>>> traced = lineSources == null ? Map.of()
+                : lineSources.sources(run.payPeriodId(), run.periodMonth(), run.runType(), employments);
 
         for (Member m : chunk) {
             RunStore.Snapshot snap = snapshots.get(m.employmentId());
@@ -436,8 +485,17 @@ public class RunCalculator {
                         Boolean.TRUE.equals(header.get("leftBeforePeriod")),
                         Boolean.TRUE.equals(header.get("insuranceKnown")), previousNets.get(m.employmentId()),
                         regular, header.get("probationPayAfterEnd") == null ? null
-                                : LocalDate.parse(header.get("probationPayAfterEnd").toString()));
-                findings = RunChecks.employee(r, facts, plan.thresholds(), plan.levels());
+                                : LocalDate.parse(header.get("probationPayAfterEnd").toString()),
+                        Boolean.TRUE.equals(header.get("fxDefaultPolicy")));
+                findings = new ArrayList<>(RunChecks.employee(r, facts, plan.thresholds(), plan.levels()));
+                // PAY-P2-19 (Dev3 pay-p2): ORIGIN_MONTH without the origin month's legal values (close rule too)
+                findings.addAll(RunChecks.pitRetroOriginParamsMissing(
+                        RetroPay.pitRetroParamsMissing(header.get("retro")), plan.levels()));
+                // BR-PAY-111 / PAY-P2-25: more than 2 salary accounts in People blocks the employee
+                findings = RunChecks.withAccountLimit(findings, accounts.getOrDefault(m.personId(), 0),
+                        r.totals().net(), plan.levels());
+                findings.addAll(RunChecks.retroPaidOnReversedOrigin(retroOfReversed.get(m.employmentId()),
+                        plan.levels()));
                 status = RunChecks.status(false, findings);
             }
             String basis = payBasis(r, header);
@@ -469,11 +527,15 @@ public class RunCalculator {
                     Map<String, Object> src = new LinkedHashMap<>();
                     src.put("kind", l.kind());
                     src.put("detail", l.detail());
+                    List<Map<String, Object>> people = traced.getOrDefault(m.employmentId(), Map.of()).get(l.code());
+                    if (people != null) {
+                        src.put("sources", people);
+                    }
                     lines.add(new RunStore.NewLine(componentId, l.code(), ++seq, l.segmentFrom(), l.segmentTo(),
                             l.quantity(), l.rate(), l.amount(), l.amountUnrounded(), l.taxable(), l.exempt(), src));
                 }
                 store.insertLines(run.id(), runEmployeeId, m.employmentId(), run.periodMonth(), lines);
-                if (r.pit() != null && !RunTypes.COMPARISON.equals(run.runType())) {
+                if (r.pit() != null && !RunTypes.COMPARISON.equals(run.runType()) && !plan.simulation()) {
                     pitLedger.record(new PitLedgerService.Posting(run.id(), runEmployeeId, m.employmentId(),
                             m.personId(), run.legalEntityId(), run.legalPackVersion() == null ? 0L
                                     : run.legalPackVersion(), r.pit()));
@@ -520,6 +582,15 @@ public class RunCalculator {
             return store.personsWithBank(persons, asOf);
         }
         return people.personsWithActiveAccount(persons, asOf);
+    }
+
+    /** ACTIVE salary accounts per person on the payment date (PAY-P2-25), from People like {@link #banked}. */
+    private Map<UUID, Integer> accountCounts(Set<UUID> persons, LocalDate asOf) {
+        PayeeBankAccounts people = payees.getIfAvailable();
+        if (persons.isEmpty()) {
+            return Map.of();
+        }
+        return people == null ? store.bankAccountCounts(persons, asOf) : people.activeAccountCounts(persons, asOf);
     }
 
     private Map<UUID, StatutoryIdentities.Identity> identities(Set<UUID> persons, UUID legalEntityId) {

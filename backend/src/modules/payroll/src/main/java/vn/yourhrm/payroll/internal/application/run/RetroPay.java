@@ -18,11 +18,13 @@ import vn.yourhrm.payroll.internal.application.calc.CalcInputAssembler.Assembled
 import vn.yourhrm.payroll.internal.application.calc.CalcInputAssembler.Overrides;
 import vn.yourhrm.payroll.internal.application.calc.CalcInputAssembler.PitOptions;
 import vn.yourhrm.payroll.internal.application.calc.CalcInputAssembler.RunScope;
+import vn.yourhrm.payroll.internal.application.pitretro.PitRetroService;
 import vn.yourhrm.payroll.internal.domain.calc.CalcError;
 import vn.yourhrm.payroll.internal.domain.calc.CalcInput;
 import vn.yourhrm.payroll.internal.domain.calc.CalcInput.Adjustment;
 import vn.yourhrm.payroll.internal.domain.calc.CalcInput.AttendanceLine;
 import vn.yourhrm.payroll.internal.domain.calc.CalcResult;
+import vn.yourhrm.payroll.internal.domain.pitretro.PitRetro;
 import vn.yourhrm.payroll.internal.domain.run.RetroDeltas;
 import vn.yourhrm.payroll.internal.domain.run.RunTypes;
 import vn.yourhrm.payroll.internal.infra.inbound.ProjectionStore.ProfileRow;
@@ -49,21 +51,26 @@ class RetroPay {
         static final Outcome NONE = new Outcome(List.of(), List.of());
     }
 
+    /** Retro case header key: the origin month whose legal values were missing under ORIGIN_MONTH (PAY-P2-19). */
+    static final String PIT_RETRO_PARAMS_MISSING = "pitRetroParamsMissing";
+
     private final RunStore runs;
     private final RetroStore retro;
     private final PayGroupStore groups;
     private final CalcInputAssembler assembler;
     private final RunSupport support;
     private final ObjectProvider<AttendanceResults> attendance;
+    private final PitRetroService pitRetro;
 
     RetroPay(RunStore runs, RetroStore retro, PayGroupStore groups, CalcInputAssembler assembler, RunSupport support,
-            ObjectProvider<AttendanceResults> attendance) {
+            ObjectProvider<AttendanceResults> attendance, PitRetroService pitRetro) {
         this.runs = runs;
         this.retro = retro;
         this.groups = groups;
         this.assembler = assembler;
         this.support = support;
         this.attendance = attendance;
+        this.pitRetro = pitRetro;
     }
 
     static boolean pays(String runType) {
@@ -73,6 +80,7 @@ class RetroPay {
     /** Prepare: the run takes the open cases of its employments (earlier origin periods of its legal entity). */
     void claim(RunRow run, PeriodRow period, Collection<UUID> employments) {
         retro.release(run.id());
+        pitRetro.reset(run.id()); // BR-PAY-064: rewritten by the snapshot
         if (pays(run.runType())) {
             retro.include(run.id(), run.legalEntityId(), period.periodMonth(), employments);
         }
@@ -123,8 +131,20 @@ class RetroPay {
             }
             CalcResult recalculated = rc.result();
             List<RetroDeltas.Delta> deltas = rc.deltas();
-            adjustments.addAll(RetroDeltas.adjustments(deltas, c.originPeriodMonth(), period.periodStart(),
-                    period.periodEnd()));
+            List<Adjustment> caseAdjustments = RetroDeltas.adjustments(deltas, c.originPeriodMonth(),
+                    period.periodStart(), period.periodEnd());
+            // BR-PAY-064 (Dev3 pay-p2): unchanged under PAYMENT_MONTH (default); under ORIGIN_MONTH the PIT of the
+            // origin month is recalculated and the difference carried as a PIT_RETRO deduction
+            PitRetroService.Applied taxed = pitRetro.apply(run.id(), taxMonth(run), c.id(), employmentId, personId,
+                    c.legalEntityId(), taxMonth(origin), period.periodStart(), period.periodEnd(), caseAdjustments);
+            if (taxed.recalculated()) {
+                runs.componentIds(PitRetro.COMPONENTS);
+                h.put("pitRetro", PitRetroService.ORIGIN_MONTH);
+            } else if (taxed.originParamsMissing() != null) {
+                // PAY-P2-19: taxed in the payment month for lack of the origin month's legal values (WARN finding)
+                h.put(PIT_RETRO_PARAMS_MISSING, taxed.originParamsMissing().toString());
+            }
+            adjustments.addAll(taxed.adjustments());
             List<Map<String, Object>> items = new ArrayList<>();
             boolean contribution = false;
             for (RetroDeltas.Delta d : deltas) {
@@ -165,6 +185,11 @@ class RetroPay {
         return new Outcome(adjustments, header);
     }
 
+    /** The PIT month of a run (BR-PAY-064 recalculates the origin run's PIT month). */
+    private static LocalDate taxMonth(RunRow r) {
+        return (r.taxMonth() != null ? r.taxMonth() : r.periodMonth()).withDayOfMonth(1);
+    }
+
     private List<AttendanceResults.Line> retroLines(UUID resultId, UUID employmentId) {
         AttendanceResults api = attendance.getIfAvailable();
         if (resultId == null || api == null) {
@@ -197,6 +222,22 @@ class RetroPay {
             }
         }
         return out;
+    }
+
+    /**
+     * PAY-P2-19: the origin months of a snapshot header's retro cases taxed in the payment month because ORIGIN_MONTH
+     * lacked their legal values (sorted, distinct).
+     */
+    static List<String> pitRetroParamsMissing(Object header) {
+        java.util.TreeSet<String> out = new java.util.TreeSet<>();
+        if (header instanceof List<?> l) {
+            for (Object o : l) {
+                if (o instanceof Map<?, ?> m && m.get(PIT_RETRO_PARAMS_MISSING) != null) {
+                    out.add(m.get(PIT_RETRO_PARAMS_MISSING).toString());
+                }
+            }
+        }
+        return List.copyOf(out);
     }
 
     static BigDecimal nz(BigDecimal v) {

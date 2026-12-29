@@ -3,7 +3,9 @@ package vn.yourhrm.people.api;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -24,6 +26,23 @@ public interface PayeeBankAccounts {
      * BR-PAY-074).
      */
     Set<UUID> personsWithActiveAccount(Collection<UUID> personIds, LocalDate asOf);
+
+    /**
+     * How many ACTIVE accounts valid on {@code asOf} each of {@code personIds} has (persons without one are absent):
+     * the same rule as {@link #activeAccounts}. Payroll blocks the employees above the split-pay limit of BR-PAY-111
+     * (decision PAY-P2-25). The default asks {@link #activeAccounts} per person; implementations count without
+     * decrypting.
+     */
+    default Map<UUID, Integer> activeAccountCounts(Collection<UUID> personIds, LocalDate asOf) {
+        Map<UUID, Integer> out = new HashMap<>();
+        for (UUID p : personIds) {
+            int n = activeAccounts(p, asOf).size();
+            if (n > 0) {
+                out.put(p, n);
+            }
+        }
+        return out;
+    }
 
     record PayeeBankAccount(UUID bankAccountId, String bankCode, String branchCode, String accountNo,
             String holderName, String currencyCode, String splitType, BigDecimal splitValue, int priority) {

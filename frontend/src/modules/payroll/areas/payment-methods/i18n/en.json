@@ -1,0 +1,48 @@
+{
+  "title": "Payment methods",
+  "subTitle": "Employees paid in cash or partly in cash; none = transfer (split over accounts as set in People's bank accounts)",
+  "empty": "No employee is paid in cash",
+  "pickFilter": "Pick a legal entity or an employee.",
+  "create": {
+    "button": "Add payment method",
+    "title": "Payment method",
+    "employeeRequired": "Pick the employee",
+    "cashValueRequired": "Enter the cash part",
+    "percentRange": "A percentage above 0 and below 100",
+    "validFromRequired": "Pick the start date",
+    "done": "Payment method saved"
+  },
+  "method": {
+    "TRANSFER": "Transfer",
+    "CASH": "All in cash",
+    "MIXED": "Part in cash, the rest by transfer"
+  },
+  "cashType": {
+    "PERCENT": "% of the net",
+    "FIXED": "Fixed amount"
+  },
+  "action": {
+    "end": "End",
+    "endConfirm": "End this payment method today?",
+    "cancel": "Cancel",
+    "cancelConfirm": "Cancel this payment method?",
+    "done": "Updated"
+  },
+  "field": {
+    "legalEntity": "Legal entity",
+    "employee": "Employee",
+    "method": "Method",
+    "cashType": "Cash part as",
+    "cashValue": "Cash part",
+    "cashPart": "Cash part",
+    "validFrom": "From",
+    "validTo": "To (exclusive)",
+    "validity": "Validity",
+    "reason": "Reason",
+    "status": "Status"
+  },
+  "status": {
+    "ACTIVE": "Active",
+    "CANCELLED": "Cancelled"
+  }
+}

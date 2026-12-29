@@ -103,6 +103,7 @@ public class DevReleaseJob {
                         date '2020-01-01'),
                        ('baseline.pay.scales_bands', 'pay', 'Pay scales and bands, pay component catalogue',
                         date '2020-01-01'),
+                       ('baseline.pay.cost_estimate', 'pay', 'Pay cost estimate (IF-PAY-P-15)', date '2020-01-01'),
                        ('baseline.att.excel_import', 'att', 'Attendance Excel import', date '2020-01-01')
                 on conflict do nothing;
                 insert into saas.plan (code, name_vi, name_en)

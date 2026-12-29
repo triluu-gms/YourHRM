@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
+import vn.yourhrm.payroll.internal.domain.loan.LoanInterest;
 import vn.yourhrm.payroll.internal.infra.loan.LoanStore;
 import vn.yourhrm.payroll.internal.infra.loan.LoanStore.Instalment;
 
@@ -76,6 +77,32 @@ class LoanLedger {
             parts.add(new long[] {i.installmentNo()});
             amounts.add(take);
             left = left.subtract(take);
+        }
+        return allocations(parts, amounts);
+    }
+
+    /**
+     * Settles {@code amount} on every open instalment in proportion to what it still owes (decision PAY-P2-28, early
+     * repayment of a REDUCING-balance loan: the plan keeps its instalments, each one gets smaller).
+     */
+    String allocateProRata(UUID loanId, BigDecimal amount) {
+        List<Instalment> open = store.schedule(loanId).stream()
+                .filter(i -> !"WAIVED".equals(i.status()) && i.open().signum() > 0).toList();
+        List<BigDecimal> take = LoanInterest.proRata(
+                open.stream().map(Instalment::open).toList(), amount);
+        List<long[]> parts = new ArrayList<>();
+        List<BigDecimal> amounts = new ArrayList<>();
+        for (int k = 0; k < open.size(); k++) {
+            Instalment i = open.get(k);
+            BigDecimal t = take.get(k);
+            if (t.signum() <= 0) {
+                continue;
+            }
+            BigDecimal deducted = i.deducted().add(t);
+            store.updateInstalment(i.id(), i.dueMonth(), deducted, deducted.compareTo(i.principal()) >= 0
+                    ? "DEDUCTED" : "PARTIAL", i.runId());
+            parts.add(new long[] {i.installmentNo()});
+            amounts.add(t);
         }
         return allocations(parts, amounts);
     }
