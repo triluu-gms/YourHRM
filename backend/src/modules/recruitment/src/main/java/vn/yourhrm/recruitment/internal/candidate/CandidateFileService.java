@@ -73,8 +73,17 @@ public class CandidateFileService {
 
     @RecTransactional
     public FileView upload(UUID candidateId, String fileType, String fileName, String mediaType, byte[] content) {
-        UUID id = store(candidateId, fileType, fileName, mediaType, content, false);
+        UUID id = store(candidateId, fileType, fileName, mediaType, content, Channel.USER).fileId();
         return list(candidateId).stream().filter(f -> f.id().equals(id)).findFirst().orElseThrow();
+    }
+
+    /** A stored candidate file and its Core document. */
+    public record StoredFile(UUID fileId, UUID documentId) {
+    }
+
+    /** Who stores a file: a user on the candidate (owner check), the application intake, the candidate portal. */
+    private enum Channel {
+        USER, INTAKE, PORTAL
     }
 
     /**
@@ -84,29 +93,49 @@ public class CandidateFileService {
      */
     @RecTransactional
     public UUID attachIntakeCv(UUID candidateId, String fileName, String mediaType, byte[] content) {
-        return store(candidateId, "CV", fileName, mediaType, content, true);
+        return store(candidateId, "CV", fileName, mediaType, content, Channel.INTAKE).fileId();
     }
 
-    private UUID store(UUID candidateId, String fileType, String fileName, String mediaType, byte[] content,
-            boolean intake) {
+    /**
+     * A scan the candidate uploaded through the candidate portal for a pre-boarding item (D-rec-dev4-03, BR-REC-048):
+     * the portal link authorised the caller (no user), so, like {@link #attachIntakeCv}, the document is stored
+     * without the owner-record check, still validated and antivirus-scanned by Core. Always
+     * {@link CandidateDocuments#SENSITIVE} (opened only with {@code rec.candidate.view_sensitive}); never a CV and never
+     * parsed. Returns the candidate file and its document.
+     */
+    @RecTransactional
+    public StoredFile attachPortalScan(UUID candidateId, String fileType, String fileName, String mediaType,
+            byte[] content) {
+        if ("CV".equals(fileType)) {
+            throw new IllegalArgumentException("The portal stores pre-boarding scans, not CVs");
+        }
+        return store(candidateId, fileType, fileName, mediaType, content, Channel.PORTAL);
+    }
+
+    private StoredFile store(UUID candidateId, String fileType, String fileName, String mediaType, byte[] content,
+            Channel channel) {
         if (!FILE_TYPES.contains(fileType)) {
             throw ApiException.unprocessable("invalid-file-type", "Unknown file type " + fileType);
         }
-        CandidateView c = candidates.get(candidateId);
-        if (!"ACTIVE".equals(c.status())) {
-            throw ApiException.conflict("candidate-not-active", "The candidate is " + c.status());
+        boolean intake = channel == Channel.INTAKE;
+        boolean portal = channel == Channel.PORTAL;
+        // the portal has no user: read the status without the user-dependent view
+        String candidateStatus = portal ? candidates.row(candidateId).status : candidates.get(candidateId).status();
+        if (!"ACTIVE".equals(candidateStatus)) {
+            throw ApiException.conflict("candidate-not-active", "The candidate is " + candidateStatus);
         }
-        boolean sensitive = SENSITIVE_TYPES.contains(fileType);
+        boolean sensitive = portal || SENSITIVE_TYPES.contains(fileType);
         if (sensitive && intake) {
             throw new IllegalArgumentException("The intake attaches CVs only");
         }
-        if (sensitive && !authz.hasPermission(RecruitmentPermissions.CANDIDATE_VIEW_SENSITIVE)) {
+        if (sensitive && !portal && !authz.hasPermission(RecruitmentPermissions.CANDIDATE_VIEW_SENSITIVE)) {
             throw new ApiException(org.springframework.http.HttpStatus.FORBIDDEN, "sensitive-file",
                     "Health certificates, judicial records and ID scans need the sensitive-data permission");
         }
         Documents.Upload upload = new Documents.Upload(sensitive ? CandidateDocuments.SENSITIVE
                 : CandidateDocuments.FILE, candidateId, null, null, fileType, null, fileName, mediaType, content);
-        DocumentView doc = intake ? documents.getObject().trustedUpload(upload) : documents.getObject().upload(upload);
+        DocumentView doc = intake || portal ? documents.getObject().trustedUpload(upload)
+                : documents.getObject().upload(upload);
         UUID id = Ids.newId();
         byte[] parsedEnc = null;
         BigDecimal confidence = null;
@@ -127,7 +156,7 @@ public class CandidateFileService {
                 .param("t", CandidateService.tenant()).param("id", id).param("c", candidateId).param("type", fileType)
                 .param("doc", doc.id()).param("sens", sensitive).param("parsed", parsedEnc).param("conf", confidence)
                 .param("st", status).param("u", CandidateService.user()).update();
-        return id;
+        return new StoredFile(id, doc.id());
     }
 
     @RecTransactional(readOnly = true)
@@ -138,16 +167,34 @@ public class CandidateFileService {
                   from rec.candidate_file where candidate_id = :c order by uploaded_at desc, id""")
                 .param("c", candidateId).query((rs, n) -> {
                     UUID docId = rs.getObject("document_id", UUID.class);
-                    var d = docs.find(docId).orElse(null);
-                    var v = d == null || d.versions() == null ? null : d.versions().stream()
-                            .filter(x -> x.versionNo() == d.currentVersionNo()).findFirst().orElse(null);
+                    var v = shownVersion(docs.find(docId).orElse(null));
                     return new FileView(rs.getObject("id", UUID.class), rs.getString("file_type"), docId,
                             v == null ? null : v.fileName(), v == null ? null : v.mediaType(),
-                            v == null ? null : v.sizeBytes(), v == null ? null : v.scanStatus(),
+                            v == null ? null : v.sizeBytes(), v == null ? UNKNOWN_SCAN : v.scanStatus(),
                             rs.getBoolean("is_sensitive"), rs.getString("parse_status"),
                             rs.getBigDecimal("parse_confidence"), rs.getTimestamp("uploaded_at").toInstant(),
                             rs.getInt("version"));
                 }).list();
+    }
+
+    /** Scan status of a file whose Core document cannot be read (purged, or the document service is absent). */
+    static final String UNKNOWN_SCAN = "UNKNOWN";
+
+    /**
+     * The version a candidate file shows (D-rec-r2-dev4-06): the document's current version, or, while no version
+     * has passed the antivirus scan yet ({@code current_version_no = 0}: PENDING, INFECTED or ERROR), its latest
+     * version, as the pre-boarding scan list reads it. Its {@code scanStatus} (Core: PENDING, CLEAN, INFECTED, ERROR,
+     * SKIPPED) tells the UI the file is still being scanned and cannot be downloaded yet.
+     */
+    static Documents.DocumentVersionView shownVersion(DocumentView d) {
+        if (d == null || d.versions() == null || d.versions().isEmpty()) {
+            return null;
+        }
+        return d.versions().stream().filter(x -> d.currentVersionNo() > 0 && x.versionNo() == d.currentVersionNo())
+                .findFirst()
+                .orElseGet(() -> d.versions().stream()
+                        .max(java.util.Comparator.comparingInt(Documents.DocumentVersionView::versionNo))
+                        .orElseThrow());
     }
 
     /** The decrypted parse proposal of a CV (contains contacts: audited). */

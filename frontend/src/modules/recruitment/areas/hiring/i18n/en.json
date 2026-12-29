@@ -149,7 +149,13 @@
     "period": "Period",
     "totals": "Totals",
     "suppressed": "< 5 (hidden)",
-    "notes": "Notes"
+    "notes": "Notes",
+    "dimension": "Group by",
+    "by": {
+      "source": "Source",
+      "recruiter": "Recruiter"
+    },
+    "noRecruiter": "No recruiter"
   },
   "report": {
     "source-effectiveness": "R-05 Source effectiveness",
@@ -173,6 +179,67 @@
     "dryRun": "Check (no deletion)",
     "apply": "Anonymise now",
     "applyConfirm": "Destroy the keys and erase the personal data of every candidate whose retention ended? This cannot be undone.",
-    "result": "{eligible} candidates expired, {held} on hold, {applied} anonymised."
+    "result": "{eligible} candidates expired, {held} on hold, {applied} anonymised.",
+    "remaining": {
+      "title": "Anonymisation and items left for the DPO",
+      "lookup": "Show remaining items",
+      "anonymise": "Anonymise this candidate",
+      "anonymiseConfirm": "Destroy the key and erase the personal data of this candidate? This cannot be undone.",
+      "documents": "Files in the document service: {n} (deleted by hand until Core offers a delete API)",
+      "calendarHint": "{n} calendar events in Google / Microsoft 365 still show the candidate name. Delete them by hand in the calendar: the calendar connector cannot delete them yet.",
+      "calendarNone": "No external calendar events.",
+      "provider": "Calendar",
+      "eventId": "Event id",
+      "interviewId": "Interview id",
+      "scheduledAt": "Interview time",
+      "interviewStatus": "Interview status",
+      "status": {
+        "DONE": "Candidate anonymised. The items below are not removed yet.",
+        "HELD": "The candidate is on legal hold: nothing was anonymised.",
+        "ALREADY": "The candidate was already anonymised.",
+        "ACTIVE": "Candidate not anonymised yet. Items outside the system:",
+        "ANONYMISED": "Candidate anonymised. Items outside the system still to delete:"
+      },
+      "providers": {
+        "google": "Google Calendar",
+        "m365": "Microsoft 365"
+      }
+    }
+  },
+  "board": {
+    "title": "Internal job board",
+    "subTitle": "Openings employees can apply to internally",
+    "search": "Search by code or title",
+    "empty": "No internal openings at the moment",
+    "code": "Code",
+    "job": "Position",
+    "orgUnit": "Unit",
+    "location": "Location",
+    "jobLevel": "Job level",
+    "salary": "Salary",
+    "vacancies": "Vacancies",
+    "validThrough": "Apply by",
+    "view": "View and apply",
+    "description": "Job description",
+    "requirements": "Requirements",
+    "applyTitle": "Apply for this position",
+    "employment": "Employment to apply with",
+    "cv": "CV (optional)",
+    "cvHint": "PDF, DOC, DOCX or a photo",
+    "chooseCv": "Choose a CV file",
+    "apply": "Apply",
+    "applied": "Your application has been submitted. The recruitment team will contact you.",
+    "alreadyApplied": "You have already applied for this position",
+    "noEmployment": "Your employment was not found, so you cannot apply yet. Please contact HR.",
+    "yes": "Yes",
+    "no": "No",
+    "filterOrgUnit": "Filter by unit",
+    "filterLocation": "Filter by location",
+    "filterJobLevel": "Filter by job level",
+    "allOrgUnits": "All units",
+    "allLocations": "All locations",
+    "allJobLevels": "All job levels",
+    "clearFilters": "Clear filters",
+    "noMatch": "No openings match the filters"
   }
 }

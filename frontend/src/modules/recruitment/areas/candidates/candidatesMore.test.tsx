@@ -3,7 +3,7 @@ import { API, HttpResponse, mswHttp as http, problem, server } from '@/test/serv
 import { renderPage, screen, userEvent, waitFor, within } from '@/test/render';
 import { meFixture } from '@/test/fixtures';
 import type { Me } from '@/shared/auth';
-import { changeLanguage } from '@/shared/i18n';
+import { changeLanguage, type UiLanguage } from '@/shared/i18n';
 import { RecruitmentPermissions as P } from '../../permissions';
 import type { ApplicationView, CandidateView, StageView } from './api';
 import { AssignedApplicationsPage } from './AssignedApplicationsPage';
@@ -145,5 +145,149 @@ describe('PipelineBoardPage add stage', () => {
     await user.click(within(drawer).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(body).toEqual({ code: 'TECH_TEST', nameVi: 'Bài test kỹ thuật', stageType: 'INTERVIEW', seq: null }));
     expect(await within(drawer).findByText('This stage type comes from the template and cannot be added.')).toBeInTheDocument();
+  });
+});
+
+describe('Candidate files scan status (D-rec-r2-dev4-06)', () => {
+  const files = [
+    { id: F1, fileType: 'COVER_LETTER', documentId: 'd1', fileName: 'thu-xin-viec.pdf', mediaType: 'application/pdf', sizeBytes: 1200, scanStatus: 'PENDING', sensitive: false, parseStatus: 'NONE', uploadedAt: '2026-12-02T02:00:00Z', version: 1 },
+    { id: 'f2', fileType: 'DEGREE', documentId: 'd2', fileName: 'bang-cap.pdf', mediaType: 'application/pdf', sizeBytes: 900, scanStatus: 'CLEAN', sensitive: false, parseStatus: 'NONE', uploadedAt: '2026-12-01T02:00:00Z', version: 1 },
+  ];
+
+  it.each<[UiLanguage, string, string, string, string]>([
+    ['vi', 'Tệp đính kèm', 'Đang quét', 'An toàn', 'Tải về'],
+    ['en', 'Files', 'Scanning', 'Clean', 'Download'],
+  ])('shows a file being scanned with its name, %s, and no download until clean', async (lang, tab, scanning, clean, download) => {
+    server.use(
+      http.get(`${API}/core/me`, () => HttpResponse.json(meRec(P.CANDIDATE_VIEW))),
+      http.get(`${API}/recruitment/candidates/${C1}`, () => HttpResponse.json(candidate)),
+      http.get(`${API}/recruitment/applications`, () => HttpResponse.json({ items: [], hasMore: false })),
+      http.get(`${API}/recruitment/candidates/${C1}/files`, () => HttpResponse.json(files)),
+    );
+    await changeLanguage(lang);
+    const user = userEvent.setup();
+    renderPage(<CandidateDetailPage candidateId={C1} />);
+    await user.click(await screen.findByRole('tab', { name: tab }));
+    const pendingRow = (await screen.findByText('thu-xin-viec.pdf')).closest('tr')!;
+    expect(within(pendingRow).getByText(scanning)).toBeInTheDocument();
+    expect(within(pendingRow).getByRole('button', { name: download })).toBeDisabled();
+    const cleanRow = screen.getByText('bang-cap.pdf').closest('tr')!;
+    expect(within(cleanRow).getByText(clean)).toBeInTheDocument();
+    expect(within(cleanRow).getByRole('button', { name: download })).toBeEnabled();
+  });
+});
+
+describe('Candidate file upload size (D-rec-r3-dev4-03)', () => {
+  const TOO_LARGE_VI = 'Tệp tải lên quá lớn: vượt giới hạn 20 MB. Hãy chọn tệp nhỏ hơn hoặc tải từng tệp.';
+
+  function setup(onPost: () => Response) {
+    let posts = 0;
+    server.use(
+      http.get(`${API}/core/me`, () => HttpResponse.json(meRec(P.CANDIDATE_VIEW, P.CANDIDATE_MANAGE))),
+      http.get(`${API}/recruitment/candidates/${C1}`, () => HttpResponse.json(candidate)),
+      http.get(`${API}/recruitment/applications`, () => HttpResponse.json({ items: [], hasMore: false })),
+      http.get(`${API}/recruitment/candidates/${C1}/files`, () => HttpResponse.json([])),
+      http.post(`${API}/recruitment/candidates/${C1}/files`, () => {
+        posts += 1;
+        return onPost();
+      }),
+    );
+    return { posts: () => posts };
+  }
+
+  async function chooseFile(file: File) {
+    await changeLanguage('vi');
+    const user = userEvent.setup();
+    const { container } = renderPage(<CandidateDetailPage candidateId={C1} />);
+    await user.click(await screen.findByRole('tab', { name: 'Tệp đính kèm' }));
+    await screen.findByRole('button', { name: /Tải tệp lên/ });
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(input, file);
+  }
+
+  it('refuses a file over 20MB before sending it, with the vi message', async () => {
+    const api = setup(() => HttpResponse.json({}));
+    const big = new File(['x'], 'cv-lon.pdf', { type: 'application/pdf' });
+    Object.defineProperty(big, 'size', { value: 20 * 1024 * 1024 + 1 });
+    await chooseFile(big);
+    expect(await screen.findByText(TOO_LARGE_VI)).toBeInTheDocument();
+    expect(api.posts()).toBe(0);
+  });
+
+  it('shows the vi message when the server answers 413 upload-too-large', async () => {
+    const api = setup(() =>
+      problem(413, 'upload-too-large', "The upload exceeds the server's size limit per file or per request", {
+        maxUploadBytes: 20 * 1024 * 1024,
+      }),
+    );
+    await chooseFile(new File(['%PDF-1.4'], 'cv.pdf', { type: 'application/pdf' }));
+    expect(await screen.findByText(TOO_LARGE_VI)).toBeInTheDocument();
+    expect(api.posts()).toBe(1);
+  });
+});
+
+describe('PipelineBoardPage add application (D-rec-r5-dev1-03)', () => {
+  const pipeline: StageView[] = [{ id: S_NEW, seq: 10, code: 'NEW', nameVi: 'Mới', nameEn: 'New', stageType: 'NEW', active: true, version: 0 }];
+  const REUSED: Record<UiLanguage, string> = {
+    en: "An existing candidate profile was used (the employee's or one with the same e-mail); the details you entered did not overwrite it.",
+    vi: 'Đã dùng hồ sơ ứng viên có sẵn (của nhân viên hoặc trùng e-mail); thông tin vừa nhập không ghi đè hồ sơ.',
+  };
+  const LABELS: Record<UiLanguage, { open: string; name: string; save: string; created: string }> = {
+    en: { open: 'Add application', name: 'Full name', save: 'Save', created: 'Created' },
+    vi: { open: 'Thêm hồ sơ', name: 'Họ và tên', save: 'Lưu', created: 'Đã tạo' },
+  };
+
+  function setup(candidateReused: boolean) {
+    const sent: { body?: unknown } = {};
+    server.use(
+      http.get(`${API}/core/me`, () => HttpResponse.json(meRec(P.APPLICATION_VIEW, P.APPLICATION_MANAGE, P.CANDIDATE_VIEW))),
+      http.get(`${API}/recruitment/openings/${O1}/pipeline`, () => HttpResponse.json(pipeline)),
+      http.get(`${API}/recruitment/applications`, () => HttpResponse.json({ items: [], hasMore: false })),
+      http.get(`${API}/recruitment/candidates`, () => HttpResponse.json({ items: [], hasMore: false })),
+      http.get(`${API}/people/employees`, () => HttpResponse.json({ items: [] })),
+      http.post(`${API}/recruitment/applications`, async ({ request }) => {
+        sent.body = await request.json();
+        return HttpResponse.json(
+          {
+            candidateId: C1, candidateCreated: !candidateReused, candidateReused, applicationId: A1, stageId: S_NEW,
+            knockoutFlag: false, knockoutCodes: [], possibleDuplicates: [],
+          },
+          { status: 201 },
+        );
+      }),
+    );
+    return sent;
+  }
+
+  async function addLan(lang: UiLanguage) {
+    const l = LABELS[lang];
+    await changeLanguage(lang);
+    const user = userEvent.setup();
+    renderPage(<PipelineBoardPage openingId={O1} />);
+    await user.click(await screen.findByRole('button', { name: l.open }));
+    const drawer = await screen.findByRole('dialog');
+    await user.type(within(drawer).getByLabelText(l.name), 'Nguyễn Thị Lan');
+    await user.type(within(drawer).getByLabelText('E-mail'), 'lan@example.com');
+    await user.click(within(drawer).getByRole('button', { name: l.save }));
+  }
+
+  it.each<UiLanguage>(['en', 'vi'])('says that an existing profile was used when candidateReused is true, %s', async (lang) => {
+    const sent = setup(true);
+    await addLan(lang);
+    expect(await screen.findByText(REUSED[lang])).toBeInTheDocument();
+    expect(sent.body).toMatchObject({
+      openingId: O1,
+      sourceChannel: 'MANUAL',
+      internalEmploymentId: null,
+      candidate: { fullName: 'Nguyễn Thị Lan', email: 'lan@example.com', phone: null },
+    });
+  });
+
+  it('shows no such message when the profile was created', async () => {
+    const sent = setup(false);
+    await addLan('en');
+    expect(await screen.findByText(LABELS.en.created)).toBeInTheDocument();
+    expect(sent.body).toBeDefined();
+    expect(screen.queryByText(REUSED.en)).not.toBeInTheDocument();
   });
 });

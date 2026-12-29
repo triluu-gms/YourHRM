@@ -177,6 +177,27 @@ describe('PipelineBoardPage', () => {
 });
 
 describe('MessageTemplatesPage', () => {
+  it('labels the automatic codes and suggests the slot-choice invitation (D-rec-r2-dev3-06)', async () => {
+    server.use(
+      http.get(`${API}/core/me`, () => HttpResponse.json(meRec(...ALL))),
+      http.get(`${API}/recruitment/message-templates`, () =>
+        HttpResponse.json([
+          { code: 'INTERVIEW_SLOTS_PROPOSED', purpose: 'INVITATION', channel: 'EMAIL', subjectVi: 'Mời chọn giờ', bodyVi: '{{portalLink}}', active: true, builtIn: false, version: 1 },
+          { code: 'INTERVIEW_SCHEDULED', purpose: 'INVITATION', channel: 'EMAIL', subjectVi: 'Xác nhận lịch', bodyVi: 'x', active: true, builtIn: false, version: 1 },
+        ]),
+      ),
+    );
+    await changeLanguage('vi');
+    const user = userEvent.setup();
+    renderPage(<MessageTemplatesPage />);
+    expect(await screen.findByText('Mời chọn giờ phỏng vấn (có link cổng ứng viên)')).toBeInTheDocument();
+    expect(screen.getByText('Xác nhận lịch phỏng vấn')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Thêm mẫu thư/ }));
+    const drawer = await screen.findByRole('dialog');
+    await user.type(within(drawer).getByLabelText('Mã'), 'slots');
+    expect(await screen.findByText(/^INTERVIEW_SLOTS_PROPOSED: /)).toBeInTheDocument();
+  });
+
   it('shows the problem of an unknown placeholder', async () => {
     server.use(
       http.get(`${API}/core/me`, () => HttpResponse.json(meRec(...ALL))),

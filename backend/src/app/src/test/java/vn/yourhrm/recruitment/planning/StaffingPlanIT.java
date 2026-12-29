@@ -200,4 +200,39 @@ class StaffingPlanIT extends IntegrationTest {
                 {"legalEntityId":"%s","planCode":"X","name":"X","periodStart":"2027-01-01","periodEnd":"2027-12-31"}"""
                 .formatted(w.le())).andExpect(status().isForbidden());
     }
+
+    @Test
+    void aPlanWarnsWhileTheEmployerOnCostRateIsZero() throws Exception {
+        // D-rec-dev1-04: the default rec.plan_on_cost_rate is 0 -> warning on the plan (detail and list)
+        PlanningWorld w = PlanningWorld.create(ADMIN, FIX, "rec-oncost");
+        UUID plan = createPlan(w, "FY2027");
+        UUID zero = UUID.fromString(JsonPath.read(body(send(w.planner(), "POST", "/staffing-plans/" + plan + "/lines",
+                """
+                {"orgUnitId":"%s","proposedPositionRef":"P1","plannedHc":1,"budgetCostMonth":1000}"""
+                        .formatted(w.unit().id())).andExpect(status().isCreated())), "$.id"));
+        mvc.perform(get(BASE + "/staffing-plans/" + plan).with(as(w.planner()))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.warnings.length()").value(1))
+                .andExpect(jsonPath("$.warnings[0].code").value("on-cost-rate-zero"))
+                .andExpect(jsonPath("$.warnings[0].settingZero").value(true))
+                .andExpect(jsonPath("$.warnings[0].lineIds[0]").value(zero.toString()));
+        mvc.perform(get(BASE + "/staffing-plans").with(as(w.planner())))
+                .andExpect(jsonPath("$[0].warnings[0].code").value("on-cost-rate-zero"));
+
+        // the legal entity configures 21.5%: the setting warning goes, the old line still has 0 and is listed
+        ADMIN.update("""
+                insert into core.setting_value (tenant_id, setting_key, scope_level, legal_entity_id, value)
+                values (?, 'rec.plan_on_cost_rate', 'LEGAL_ENTITY', ?, '0.215')""", w.tenant(), w.le());
+        mvc.perform(get(BASE + "/staffing-plans/" + plan).with(as(w.planner())))
+                .andExpect(jsonPath("$.warnings[0].settingZero").value(false))
+                .andExpect(jsonPath("$.warnings[0].lineIds.length()").value(1));
+        // fixing the line clears the warning; a new line takes the configured rate
+        send(w.planner(), "PUT", "/staffing-plans/" + plan + "/lines/" + zero, "{\"onCostRate\":0.215}")
+                .andExpect(status().isOk());
+        send(w.planner(), "POST", "/staffing-plans/" + plan + "/lines", """
+                {"orgUnitId":"%s","proposedPositionRef":"P2","plannedHc":1,"budgetCostMonth":1000}"""
+                .formatted(w.unit2().id())).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.onCostRate").value(0.215));
+        mvc.perform(get(BASE + "/staffing-plans/" + plan).with(as(w.planner())))
+                .andExpect(jsonPath("$.warnings.length()").value(0));
+    }
 }

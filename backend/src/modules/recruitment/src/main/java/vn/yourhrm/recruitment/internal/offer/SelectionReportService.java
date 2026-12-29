@@ -30,9 +30,11 @@ import vn.yourhrm.shared.common.time.BusinessClock;
  * Selection reports, limited to the requisitions whose org unit the caller's {@code rec.selection_report.view} covers.
  *
  * <ul>
- *   <li>R-07 offer analytics: offers sent in the period by outcome, acceptance rate (accepted / answered or expired),
- *       decline reasons, compa-ratio distribution, out-of-band share, GROSS vs NET share. Aggregates only: no
- *       candidate and no amount.</li>
+ *   <li>R-07 offer analytics: offers sent in the period by status, decline reasons, compa-ratio distribution,
+ *       out-of-band share, GROSS vs NET share; the acceptance rate per application (D-rec-dev3-17): each
+ *       application's last offer version with an outcome in the period, (ACCEPTED + RENEGED) / (ACCEPTED + RENEGED +
+ *       DECLINED + EXPIRED), and the reneged rate RENEGED / (ACCEPTED + RENEGED). Aggregates only: no candidate and no
+ *       amount.</li>
  *   <li>R-08 interviewer activity: per panelist, interviews held in the period, scorecards submitted, on time
  *       (by {@code scorecard_due_at}), late, still missing; scorecard SLA compliance.</li>
  * </ul>
@@ -45,9 +47,21 @@ public class SelectionReportService {
     static final List<BigDecimal> BUCKETS = List.of(new BigDecimal("0.8"), new BigDecimal("0.9"), BigDecimal.ONE,
             new BigDecimal("1.1"), new BigDecimal("1.2"));
 
+    /**
+     * @param sent                   offer versions sent in the period ({@code byStatus}: their current status)
+     * @param applicationsDecided    applications whose last offer outcome in the period is ACCEPTED, RENEGED,
+     *                               DECLINED or EXPIRED (D-rec-dev3-17)
+     * @param applicationsAccepted   of those, ACCEPTED or RENEGED (a reneged offer was accepted)
+     * @param applicationsReneged    of those, RENEGED
+     * @param acceptanceRate         accepted / decided applications
+     * @param renegedRate            reneged / accepted applications
+     * @param outcomesByApplication  the applications by the outcome counted
+     */
     public record OfferAnalytics(LocalDate from, LocalDate to, int sent, Map<String, Integer> byStatus,
-            BigDecimal acceptanceRate, Map<String, Integer> declineReasons, Map<String, Integer> compaRatio,
-            int outOfBand, BigDecimal outOfBandShare, int gross, int net, BigDecimal netShare) {
+            int applicationsDecided, int applicationsAccepted, int applicationsReneged, BigDecimal acceptanceRate,
+            BigDecimal renegedRate, Map<String, Integer> outcomesByApplication, Map<String, Integer> declineReasons,
+            Map<String, Integer> compaRatio, int outOfBand, BigDecimal outOfBandShare, int gross, int net,
+            BigDecimal netShare) {
     }
 
     public record InterviewerRow(UUID userAccountId, String name, int interviews, int submitted, int onTime,
@@ -104,11 +118,46 @@ public class SelectionReportService {
             oob += o.oob() ? 1 : 0;
             net += "NET".equals(o.basis()) ? 1 : 0;
         }
-        int accepted = byStatus.getOrDefault("ACCEPTED", 0) + byStatus.getOrDefault("RENEGED", 0);
-        int decided = accepted + byStatus.getOrDefault("DECLINED", 0) + byStatus.getOrDefault("EXPIRED", 0)
-                + byStatus.getOrDefault("CHANGE_REQUESTED", 0) + byStatus.getOrDefault("SUPERSEDED", 0);
-        return new OfferAnalytics(p[0], p[1], rows.size(), byStatus, rate(accepted, decided), reasons, compa, oob,
-                rate(oob, rows.size()), rows.size() - net, net, rate(net, rows.size()));
+        Map<String, Integer> outcomes = outcomesByApplication(p, scope);
+        int accepted = outcomes.getOrDefault("ACCEPTED", 0);
+        int reneged = outcomes.getOrDefault("RENEGED", 0);
+        int taken = accepted + reneged;
+        int decided = taken + outcomes.getOrDefault("DECLINED", 0) + outcomes.getOrDefault("EXPIRED", 0);
+        return new OfferAnalytics(p[0], p[1], rows.size(), byStatus, decided, taken, reneged, rate(taken, decided),
+                rate(reneged, taken), outcomes, reasons, compa, oob, rate(oob, rows.size()), rows.size() - net, net,
+                rate(net, rows.size()));
+    }
+
+    /**
+     * D-rec-dev3-17: per application, the last offer version (highest {@code offer_version}) whose outcome fell in the
+     * period, counted by that outcome. Outcomes are ACCEPTED, RENEGED, DECLINED (on the answer's local date) and
+     * EXPIRED (on the day after the inclusive answer-by date); SUPERSEDED and CHANGE_REQUESTED versions are
+     * negotiation steps, not outcomes, and are never counted. A RENEGED offer counts on the local date it was reneged
+     * ({@code reneged_at}, D-rec-r2-dev3-01); offers reneged before that column existed fall back to the answer date.
+     */
+    private Map<String, Integer> outcomesByApplication(LocalDate[] p, Scope scope) {
+        record A(UUID orgUnit, String status) {
+        }
+        List<A> last = db.jdbc().sql("""
+                        select org_unit_id, status from (
+                            select distinct on (application_id) application_id, org_unit_id, status
+                              from (select application_id, org_unit_id, status, offer_version,
+                                           case when status = 'EXPIRED' then expires_on + 1
+                                                when status = 'RENEGED'
+                                                     then (coalesce(reneged_at, responded_at, updated_at)
+                                                           at time zone :tz)::date
+                                                else (coalesce(responded_at, updated_at) at time zone :tz)::date
+                                           end as outcome_on
+                                      from rec.offer
+                                     where tenant_id = :t
+                                       and status in ('ACCEPTED', 'RENEGED', 'DECLINED', 'EXPIRED')) o
+                             where outcome_on between :f and :to
+                             order by application_id, offer_version desc) x""")
+                .param("tz", VN.getId()).param("t", SelectionContexts.tenant()).param("f", p[0]).param("to", p[1])
+                .query((rs, n) -> new A(rs.getObject(1, UUID.class), rs.getString(2))).list();
+        Map<String, Integer> out = new TreeMap<>();
+        last.stream().filter(a -> scope.covers(a.orgUnit())).forEach(a -> out.merge(a.status(), 1, Integer::sum));
+        return out;
     }
 
     @RecTransactional(readOnly = true)

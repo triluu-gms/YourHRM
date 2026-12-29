@@ -18,8 +18,17 @@ export const TERMINAL_STAGE_TYPES: string[] = ['HIRED', 'REJECTED', 'WITHDRAWN']
 
 /** `CandidateMessageService.PURPOSES`. */
 export const MESSAGE_PURPOSES = ['ACKNOWLEDGEMENT', 'INVITATION', 'REJECTION', 'OFFER', 'GENERAL'] as const;
+/**
+ * `CandidateMessageService.AUTOMATIC_CODES`: template codes the system sends on its own (D-rec-int-04).
+ * `INTERVIEW_SLOTS_PROPOSED` invites the candidate to pick a slot (`{{portalLink}}`), `INTERVIEW_SCHEDULED` confirms a
+ * fixed slot (D-rec-r2-dev3-06).
+ */
+export const AUTOMATIC_MESSAGE_CODES = [
+  'INTERVIEW_SLOTS_PROPOSED', 'INTERVIEW_SCHEDULED', 'INTERVIEW_RESCHEDULED', 'INTERVIEW_CANCELLED',
+  'INTERVIEW_REMINDER', 'ASSESSMENT_ASSIGNED', 'ASSESSMENT_REMINDER', 'OFFER_SENT',
+] as const;
 /** Placeholders a template may use (`{{name}}`). */
-export const MESSAGE_PLACEHOLDERS = ['candidateName', 'openingTitle', 'stageName'] as const;
+export const MESSAGE_PLACEHOLDERS = ['candidateName', 'openingTitle', 'stageName', 'dueAt', 'portalLink'] as const;
 
 /** `CandidateFileService.FILE_TYPES` without the sensitive ones (those need `rec.candidate.view_sensitive`). */
 export const FILE_TYPES = ['CV', 'COVER_LETTER', 'DEGREE', 'CERTIFICATE', 'PHOTO', 'OFFER_LETTER', 'OTHER'];
@@ -449,12 +458,48 @@ export const candidatesApi = {
   timeline: (id: UUID) => http.get<TimelineEntry[]>(`${BASE}/candidates/${id}/timeline`),
 };
 
+/** POST /applications (recruiter adds an application to an opening; `ApplicationController.IntakeBody`). */
+export interface IntakeBody {
+  openingId: UUID;
+  candidateId?: UUID | null;
+  candidate?: CandidateInput | null;
+  sourceChannel?: string;
+  internalEmploymentId?: UUID | null;
+}
+
+/**
+ * `ApplicationIntake.IntakeResult`. `candidateReused` (D-rec-r5-dev1-03): the backend found an existing profile itself
+ * (the employee's internal candidate or the same e-mail) and the details entered were not written to it. An explicit
+ * `candidateId` is never reported as re-used (D-rec-r6-dev1-01).
+ */
+export interface IntakeResult {
+  candidateId: UUID;
+  candidateCreated: boolean;
+  candidateReused: boolean;
+  applicationId: UUID;
+  stageId: UUID;
+  knockoutFlag: boolean;
+  knockoutCodes: string[];
+  possibleDuplicates: DuplicateView[];
+}
+
+/** People `EmployeeDirectoryService.EmployeeRow` (GET /people/employees), for picking an internal applicant. */
+export interface EmployeeLookup {
+  employmentId: UUID;
+  employeeNo: string;
+  fullName: string;
+}
+
+export const employeeLookupApi = {
+  search: (q?: string) =>
+    http.get<{ items: EmployeeLookup[] }>('/people/employees', { params: { q: q || undefined, size: 20 } }),
+};
+
 export const applicationsApi = {
   list: (q: ApplicationQuery) => http.get<ApplicationPage>(`${BASE}/applications`, { params: { ...q } }),
   get: (id: UUID) => http.get<ApplicationView>(`${BASE}/applications/${id}`),
   history: (id: UUID) => http.get<HistoryEntry[]>(`${BASE}/applications/${id}/history`),
-  intake: (body: { openingId: UUID; candidateId?: UUID; candidate?: CandidateInput; sourceChannel?: string }) =>
-    http.post<{ candidateId: UUID; applicationId: UUID; knockoutFlag: boolean }>(`${BASE}/applications`, body),
+  intake: (body: IntakeBody) => http.post<IntakeResult>(`${BASE}/applications`, body),
   move: (id: UUID, stageId: UUID, version?: number) =>
     http.post<ApplicationView>(`${BASE}/applications/${id}/move`, { stageId, version }),
   reject: (id: UUID, reasonCode: string, version?: number) =>

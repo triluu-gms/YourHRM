@@ -1,6 +1,7 @@
 package vn.yourhrm.recruitment.hiring;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -59,6 +60,8 @@ class CandidatePrivacyIT extends IntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"value\":\"8123456789\"}"))
                 .andExpect(status().isOk());
 
+        UUID declined = freeText(w, h);
+
         DataSubjectRequestHandler dsr = handlers.stream().filter(x -> x.module().equals("rec")).findFirst()
                 .orElseThrow();
         Request req = new Request(UUID.randomUUID(), "DSR-1", "CANDIDATE", c);
@@ -90,6 +93,7 @@ class CandidatePrivacyIT extends IntegrationTest {
         assertThat(ADMIN.queryForObject("""
                 select count(*) from rec.preboarding_item where tenant_id = ? and application_id = ?
                    and value_enc is not null""", Long.class, w.tenant(), h.application())).isZero();
+        assertFreeTextCleared(w, h, declined);
         assertThat(ADMIN.queryForObject("""
                 select count(*) from audit.audit_event where tenant_id = ? and action = 'ANONYMISE'
                    and object_id = ?""", Long.class, w.tenant(), c)).isEqualTo(1L);
@@ -157,6 +161,95 @@ class CandidatePrivacyIT extends IntegrationTest {
                 values (?, ?, ?, 'HEALTH_CERT', ?, true)""", w.tenant(), file, c, FIX.document(w.tenant(), "GKSK"));
         mvc.perform(get(BASE + "/candidates/" + c + "/files/" + file + "/link").with(as(w.hr())))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("sensitive-document"));
+    }
+
+    /**
+     * D-rec-int-05 fixtures: an interview with a scorecard (comment + per-criterion notes), an assessment with a
+     * candidate link and vendor reference, the candidate's comment on the accepted offer and an earlier declined
+     * out-of-band version with a justification. Returns the declined offer version.
+     */
+    UUID freeText(HiringFixtures.World w, HiringFixtures.Hiring h) {
+        UUID t = w.tenant();
+        UUID interview = UUID.randomUUID();
+        ADMIN.update("""
+                insert into rec.interview (tenant_id, id, application_id, interview_type, scheduled_start_at,
+                       scheduled_end_at, location_text, meeting_url, status)
+                values (?, ?, ?, 'PHONE', now() - interval '2 days', now() - interval '2 days' + interval '1 hour',
+                        'Gọi số riêng của chị Hạnh', 'https://meet.example.vn/hanh', 'COMPLETED')""",
+                t, interview, h.application());
+        UUID panel = UUID.randomUUID();
+        ADMIN.update("""
+                insert into rec.interview_panel (tenant_id, id, interview_id, user_account_id) values (?, ?, ?, ?)""",
+                t, panel, interview, w.hr().userId());
+        ADMIN.update("""
+                insert into rec.scorecard (tenant_id, interview_id, interview_panel_id, ratings,
+                       overall_recommendation, comment, status, submitted_at)
+                values (?, ?, ?, '[{"criterion":"COMM","rating":4,"note":"Đang mang thai, cần nghỉ sớm"},
+                                  {"criterion":"TECH","rating":5}]'::jsonb, 'YES', 'Ứng viên tốt', 'SUBMITTED', now())""",
+                t, interview, panel);
+        ADMIN.update("""
+                insert into rec.assessment (tenant_id, application_id, assessment_name, invite_url, external_ref,
+                       score, max_score, pass_mark, result, status, completed_at)
+                values (?, ?, 'Logic', 'https://test.example.vn/i/hanh-bui', 'VND-778', 72, 100, 60, 'PASS',
+                        'COMPLETED', now())""", t, h.application());
+        // the candidate's comment on the accepted offer (life-cycle column)
+        ADMIN.update("""
+                update rec.offer set response_comment = ?, response_channel = 'RECRUITER', response_client_ip = ?
+                 where tenant_id = ? and id = ?""", "Tôi cần thêm thời gian vì chuyển nhà", "203.0.113.7", t,
+                h.offer());
+        UUID declined = UUID.randomUUID();
+        ADMIN.update("""
+                insert into rec.offer (tenant_id, id, application_id, offer_version, previous_offer_id,
+                       legal_entity_id, org_unit_id, start_date, contract_type_code, salary_basis, base_salary_amount,
+                       is_out_of_band, out_of_band_justification, sim_legal_pack_id, sim_override_version,
+                       simulated_at, status, expires_on, sent_at, responded_at, decline_reason_code, response_comment)
+                values (?, ?, ?, 2, ?, ?, ?, date '2027-02-01', 'DEFINITE', 'GROSS', 40000000, true,
+                        'Ứng viên đang có offer từ công ty X', ?, 0, now(), 'DECLINED', date '2027-01-15', now(), now(),
+                        'SALARY', 'Lương thấp hơn chỗ cũ')""",
+                t, declined, h.application(), h.offer(), w.le(), w.unit().id(), UUID.randomUUID());
+        // the guard exception is narrow: nobody may blank the justification of a live candidate's frozen offer
+        assertThatThrownBy(() -> ADMIN.update(
+                "update rec.offer set out_of_band_justification = 'ANONYMISED' where tenant_id = ? and id = ?", t,
+                declined)).hasMessageContaining("frozen");
+        return declined;
+    }
+
+    void assertFreeTextCleared(HiringFixtures.World w, HiringFixtures.Hiring h, UUID declined) {
+        UUID t = w.tenant();
+        Map<String, Object> sc = ADMIN.queryForMap("""
+                select s.comment, s.ratings::text as ratings, s.overall_recommendation from rec.scorecard s
+                  join rec.interview v on v.tenant_id = s.tenant_id and v.id = s.interview_id
+                 where s.tenant_id = ? and v.application_id = ?""", t, h.application());
+        assertThat(sc).containsEntry("comment", null).containsEntry("overall_recommendation", "YES");
+        assertThat((String) sc.get("ratings")).doesNotContain("note").doesNotContain("mang thai")
+                .contains("\"criterion\": \"COMM\"").contains("\"rating\": 4").contains("\"rating\": 5");
+        assertThat(ADMIN.queryForMap("""
+                select location_text, meeting_url, status from rec.interview where tenant_id = ? and application_id = ?""",
+                t, h.application())).containsEntry("location_text", null).containsEntry("meeting_url", null)
+                .containsEntry("status", "COMPLETED");
+        Map<String, Object> as = ADMIN.queryForMap("""
+                select invite_url, external_ref, score, result, assessment_name from rec.assessment
+                 where tenant_id = ? and application_id = ?""", t, h.application());
+        assertThat(as).containsEntry("invite_url", null).containsEntry("external_ref", null)
+                .containsEntry("result", "PASS").containsEntry("assessment_name", "Logic");
+        assertThat((java.math.BigDecimal) as.get("score")).isEqualByComparingTo("72");
+        Map<String, Object> acc = ADMIN.queryForMap("""
+                select response_comment, response_client_ip, response_channel, base_salary_amount, status
+                  from rec.offer where tenant_id = ? and id = ?""", t, h.offer());
+        assertThat(acc).containsEntry("response_comment", null).containsEntry("response_client_ip", null)
+                .containsEntry("response_channel", "RECRUITER").containsEntry("status", "ACCEPTED");
+        assertThat((java.math.BigDecimal) acc.get("base_salary_amount")).isEqualByComparingTo("25000000");
+        Map<String, Object> dec = ADMIN.queryForMap("""
+                select response_comment, out_of_band_justification, base_salary_amount, decline_reason_code, status
+                  from rec.offer where tenant_id = ? and id = ?""", t, declined);
+        assertThat(dec).containsEntry("response_comment", null)
+                .containsEntry("out_of_band_justification", "ANONYMISED")
+                .containsEntry("decline_reason_code", "SALARY").containsEntry("status", "DECLINED");
+        assertThat((java.math.BigDecimal) dec.get("base_salary_amount")).isEqualByComparingTo("40000000");
+        // still frozen: amounts of an anonymised candidate's offer cannot change
+        assertThatThrownBy(() -> ADMIN.update(
+                "update rec.offer set base_salary_amount = 1 where tenant_id = ? and id = ?", t, declined))
+                .hasMessageContaining("frozen");
     }
 
     void sealEmail(HiringFixtures.World w, UUID candidate, String email) throws Exception {

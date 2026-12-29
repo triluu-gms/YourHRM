@@ -202,6 +202,7 @@
     "stale-version": "The record was changed by someone else. Reload and retry.",
     "data-conflict": "The change conflicts with existing data (duplicate or still referenced).",
     "validation-failed": "Invalid data.",
+    "upload-too-large": "The upload is too large: it exceeds the {maxMb} MB limit. Choose a smaller file or upload one file at a time.",
     "unknown-user": "Your account is not linked to this tenant.",
     "user-inactive": "Your account is deactivated.",
     "invalid-credentials": "Wrong username or password.",

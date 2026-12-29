@@ -149,6 +149,8 @@ export interface AssessmentView {
   status: string;
   completedAt: ISOInstant | null;
   valid: boolean;
+  /** When the candidate was reminded of the deadline (D-rec-dev3-08). */
+  reminderSentAt?: ISOInstant | null;
 }
 
 // ------------------------------------------------------------------------------------------------ offers
@@ -235,6 +237,11 @@ export interface OfferView {
   declineReasonCode: string | null;
   responseComment: string | null;
   findings: Finding[];
+  /** D-rec-dev3-02: PORTAL (the candidate answered through the portal) or RECRUITER (recorded on their behalf). */
+  responseChannel?: 'PORTAL' | 'RECRUITER' | null;
+  responsePortalLinkId?: UUID | null;
+  /** D-rec-r2-dev3-01: when the accepted offer was reneged; null before, and for offers reneged before round 3. */
+  renegedAt?: ISOInstant | null;
 }
 
 // ------------------------------------------------------------------------------------------------ reports
@@ -244,7 +251,16 @@ export interface OfferAnalytics {
   to: ISODate;
   sent: number;
   byStatus: Record<string, number>;
+  /** D-rec-dev3-17: applications whose last offer outcome in the period is ACCEPTED, RENEGED, DECLINED or EXPIRED. */
+  applicationsDecided: number;
+  /** Of those, ACCEPTED or RENEGED. */
+  applicationsAccepted: number;
+  applicationsReneged: number;
+  /** (ACCEPTED + RENEGED) / decided applications. */
   acceptanceRate: number | null;
+  /** RENEGED / (ACCEPTED + RENEGED). */
+  renegedRate: number | null;
+  outcomesByApplication: Record<string, number>;
   declineReasons: Record<string, number>;
   compaRatio: Record<string, number>;
   outOfBand: number;

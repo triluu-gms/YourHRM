@@ -18,6 +18,8 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
+import vn.yourhrm.core.api.AuditLog;
+import vn.yourhrm.core.api.AuditLog.BusinessAction;
 import vn.yourhrm.core.api.DocumentGeneration;
 import vn.yourhrm.core.api.DocumentGeneration.GenerateRequest;
 import vn.yourhrm.core.api.JobCatalogue;
@@ -31,6 +33,7 @@ import vn.yourhrm.recruitment.internal.interview.CandidateMessages;
 import vn.yourhrm.recruitment.internal.interview.SelectionCatalogues;
 import vn.yourhrm.recruitment.internal.interview.SelectionContexts;
 import vn.yourhrm.recruitment.internal.interview.SelectionContexts.SelectionContext;
+import vn.yourhrm.recruitment.internal.interview.SelectionPortal;
 import vn.yourhrm.recruitment.internal.offer.OfferChecks.Finding;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.id.Ids;
@@ -44,8 +47,9 @@ import vn.yourhrm.shared.workflow.api.WorkflowService.StartRequest;
  * {@code rec.OFFER} (BR-REC-044). From then on the terms are frozen by {@code rec.tg_offer_guard} (BR-REC-046):
  * a change is a new version, created from a closed one (rejected, change requested, declined, expired, withdrawn),
  * which supersedes it. An approved offer gets its letter from Core's document templates (BR-REC-045) and is sent with
- * an answer-by date; the candidate's answer (recorded by the recruiter while the candidate portal is missing,
- * D-rec-dev3-02) accepts (reserves the vacancy, BR-REC-047), declines (reason required) or asks for a change. Sent
+ * an answer-by date and a candidate portal link; the candidate's answer (through the portal, or recorded by a
+ * recruiter, D-rec-dev3-02, with its evidence) accepts (reserves the vacancy, BR-REC-047), declines (reason required)
+ * or asks for a change. Sent
  * offers past their date expire (daily job). Amounts are P2: without {@code rec.offer_compensation.view} they are
  * read through {@code rec.v_offer_masked} at mask level PII_AND_PAY and come back empty.
  */
@@ -55,6 +59,8 @@ public class OfferService {
     static final Set<String> LIVE = Set.of("DRAFT", "PENDING_APPROVAL", "APPROVED", "SENT", "ACCEPTED");
     static final Set<String> RENEGOTIABLE = Set.of("REJECTED", "CHANGE_REQUESTED", "DECLINED", "EXPIRED", "WITHDRAWN");
     static final Set<String> RESPONSES = Set.of("ACCEPT", "DECLINE", "REQUEST_CHANGE");
+    /** Candidate message of a sent offer (template code {@code OFFER_SENT}). */
+    static final String OFFER_SENT = "rec.OfferSent";
     private static final DateTimeFormatter VN_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     public record Allowance(String componentCode, BigDecimal amount, String frequency) {
@@ -82,7 +88,8 @@ public class OfferService {
             UUID simLegalPackId, Integer simOverrideVersion, LocalDate simEffectiveDate, String simEngineVersion,
             Instant simulatedAt, boolean workPermitRequired, boolean minorAtStart, LocalDate expiresOn,
             UUID workflowInstanceId, UUID approvedBy, Instant approvedAt, UUID offerLetterDocumentId, Instant sentAt,
-            Instant respondedAt, String declineReasonCode, String responseComment, List<Finding> findings) {
+            Instant respondedAt, String declineReasonCode, String responseComment, List<Finding> findings,
+            String responseChannel, UUID responsePortalLinkId, Instant renegedAt) {
     }
 
     record Row(UUID id, UUID applicationId, int offerVersion, UUID previousOfferId, String status, UUID legalEntityId,
@@ -95,7 +102,8 @@ public class OfferService {
             Integer simOverride, LocalDate simDate, String simEngine, Instant simulatedAt, boolean workPermit,
             boolean minor, LocalDate expiresOn, UUID workflowInstanceId, UUID approvedBy, Instant approvedAt,
             UUID letterDocumentId, Instant sentAt, Instant respondedAt, String declineReasonCode,
-            String responseComment, UUID createdBy, int version) {
+            String responseComment, UUID createdBy, int version, String responseChannel, String responseClientIp,
+            UUID responsePortalLinkId, Instant renegedAt) {
 
         OfferChecks.Terms terms() {
             return new OfferChecks.Terms(startDate, employmentType, contractTermMonths, probationDays, probationPct,
@@ -116,11 +124,15 @@ public class OfferService {
     private final SelectionCatalogues settings;
     private final BusinessClock clock;
     private final JsonMapper json;
+    private final SelectionPortal portal;
+    private final AuditLog audit;
 
     OfferService(RecDb db, SelectionContexts contexts, OfferChecks checks, OfferSimulator simulator,
             OfferIntegration integration, WorkflowService workflow, DocumentGeneration documents, JobCatalogue jobs,
             Notifications notifications, CandidateMessages candidates, SelectionCatalogues settings,
-            BusinessClock clock, JsonMapper json) {
+            BusinessClock clock, JsonMapper json, SelectionPortal portal, AuditLog audit) {
+        this.portal = portal;
+        this.audit = audit;
         this.db = db;
         this.contexts = contexts;
         this.checks = checks;
@@ -355,18 +367,88 @@ public class OfferService {
                          where tenant_id = :t and id = :id""")
                 .param("u", SelectionContexts.currentUser()).param("t", t()).param("id", offerId).update();
         integration.markOffered(r.applicationId());
-        candidates.send(ctx.candidateId(), "rec.OfferSent", Map.of("offerId", offerId, "documentId",
-                r.letterDocumentId()));
+        Map<String, Object> refs = new HashMap<>(Map.of("offerId", offerId, "documentId", r.letterDocumentId()));
+        if (candidates.configured(OFFER_SENT)) {
+            refs.put("portalLink", portal.issueLink(ctx.candidateId(), r.applicationId(), r.legalEntityId(),
+                    SelectionPortal.OFFER, answerBy(r)));
+        }
+        candidates.send(ctx.candidateId(), OFFER_SENT, refs);
         return view(row(offerId), List.of());
     }
 
+    /** A new portal link (purpose OFFER) to answer a SENT offer, for the recruiter to pass on (D-rec-dev3-02). */
+    @RecTransactional
+    public String portalLink(UUID offerId) {
+        Row r = manageableOffer(offerId);
+        requireStatus(r, "SENT");
+        SelectionContext ctx = contexts.find(r.applicationId()).orElseThrow();
+        return portal.issueLink(ctx.candidateId(), r.applicationId(), r.legalEntityId(), SelectionPortal.OFFER,
+                answerBy(r));
+    }
+
+    /** End of the inclusive answer-by date, local time. */
+    private static Instant answerBy(Row r) {
+        return r.expiresOn().plusDays(1).atStartOfDay(BusinessClock.VIETNAM).toInstant();
+    }
+
     /**
-     * The candidate's answer, recorded with {@code rec.offer.respond} (click-accept through the portal comes with
-     * the candidate identity, D-rec-dev3-02). Accepting reserves a vacancy (BR-REC-047).
+     * The candidate's answer recorded by a recruiter with {@code rec.offer.respond} (e.g. by phone; channel
+     * RECRUITER). The candidate answers through the portal themselves with {@link #respondFromPortal}
+     * (D-rec-dev3-02). Accepting reserves a vacancy (BR-REC-047).
      */
     @RecTransactional
     public OfferView respond(UUID offerId, RespondCommand c) {
         Row r = scopedOffer(offerId, RecruitmentPermissions.OFFER_RESPOND);
+        applyResponse(r, c, "RECRUITER", SelectionPortal.clientIp().orElse(null), null);
+        return view(row(offerId), List.of());
+    }
+
+    // ------------------------------------------------------------------ candidate portal (D-rec-dev3-02)
+
+    /** A sent offer as its candidate sees it in the portal: the terms of their own offer, no internal data. */
+    public record PortalOffer(UUID id, int offerVersion, String status, String openingTitle, LocalDate startDate,
+            String employmentType, String contractTypeCode, Integer contractTermMonths, Integer probationDays,
+            String salaryBasis, BigDecimal baseSalaryAmount, BigDecimal agreedNetAmount, String currencyCode,
+            List<Allowance> allowances, List<String> benefits, LocalDate expiresOn, UUID offerLetterDocumentId,
+            Instant sentAt, Instant respondedAt, String responseChannel) {
+    }
+
+    /**
+     * The latest sent version of the portal link's application (SENT, or already answered / expired), or none.
+     * Inside the portal's Recruitment transaction; the link authorised the caller for this application only.
+     */
+    public java.util.Optional<PortalOffer> forPortal(UUID applicationId) {
+        return db.jdbc().sql("""
+                        select id from rec.offer where tenant_id = :t and application_id = :a and sent_at is not null
+                         order by offer_version desc limit 1""")
+                .param("t", t()).param("a", applicationId).query(UUID.class).optional()
+                .map(id -> portalView(row(id)));
+    }
+
+    /**
+     * The candidate of the link answers their SENT offer (BR-REC-045/046, D-rec-dev3-02): same rules as
+     * {@link #respond}, with the evidence (time, client address, portal link) recorded on the offer (channel PORTAL)
+     * and in the audit log. An offer of another application is unknown (404).
+     */
+    public PortalOffer respondFromPortal(UUID applicationId, UUID offerId, RespondCommand c, UUID linkId,
+            String clientIp) {
+        Row r = findRow(offerId).filter(o -> o.applicationId().equals(applicationId))
+                .orElseThrow(() -> ApiException.notFound("offer", offerId));
+        applyResponse(r, c, "PORTAL", clientIp, linkId);
+        return portalView(row(offerId));
+    }
+
+    private PortalOffer portalView(Row r) {
+        SelectionContext ctx = contexts.find(r.applicationId()).orElseThrow();
+        return new PortalOffer(r.id(), r.offerVersion(), r.status(), ctx.openingTitle(), r.startDate(),
+                r.employmentType(), r.contractTypeCode(), r.contractTermMonths(), r.probationDays(), r.salaryBasis(),
+                r.base(), r.agreedNet(), r.currency(), allowances(r.allowances()), benefits(r.benefits()),
+                r.expiresOn(), r.letterDocumentId(), r.sentAt(), r.respondedAt(), r.responseChannel());
+    }
+
+    /** Applies an answer to a SENT offer and records who / where it came from. */
+    private void applyResponse(Row r, RespondCommand c, String channel, String clientIp, UUID linkId) {
+        UUID offerId = r.id();
         requireStatus(r, "SENT");
         String response = upper(c.response());
         if (response == null || !RESPONSES.contains(response)) {
@@ -392,14 +474,26 @@ public class OfferService {
             SelectionContext ctx = contexts.find(r.applicationId()).orElseThrow();
             integration.reserveVacancy(ctx.requisitionId());
         }
-        db.jdbc().sql("""
+        String ip = clientIp == null || clientIp.isBlank() ? null
+                : clientIp.length() > 64 ? clientIp.substring(0, 64) : clientIp;
+        int n = db.jdbc().sql("""
                         update rec.offer set status = :s, responded_at = now(), decline_reason_code = :reason,
-                               response_comment = :c, updated_by = :u, version = version + 1
-                         where tenant_id = :t and id = :id""")
+                               response_comment = :c, response_channel = :ch, response_client_ip = :ip,
+                               response_portal_link_id = :link, updated_by = :u, version = version + 1
+                         where tenant_id = :t and id = :id and status = 'SENT'""")
                 .param("s", status).param("reason", "DECLINED".equals(status) ? reason : null).param("c", comment)
+                .param("ch", channel).param("ip", ip).param("link", linkId)
                 .param("u", SelectionContexts.currentUser()).param("t", t()).param("id", offerId).update();
+        if (n == 0) {
+            throw ApiException.conflict("offer-status", "The offer was answered meanwhile");
+        }
+        Map<String, String> details = new HashMap<>(Map.of("response", status, "channel", channel));
+        if (linkId != null) {
+            details.put("portalLinkId", linkId.toString());
+        }
+        audit.record(new BusinessAction("OFFER_RESPONSE", "rec", OfferCatalogues.SUBJECT_TYPE, offerId,
+                r.legalEntityId(), details));
         notifyOwner(row(offerId), SelectionCatalogues.OFFER_RESPONDED, status);
-        return view(row(offerId), List.of());
     }
 
     /** Withdraws a live, not yet accepted offer; a pending approval is cancelled in Core. */
@@ -419,7 +513,10 @@ public class OfferService {
         return view(row(offerId), List.of());
     }
 
-    /** An accepted offer the candidate goes back on (or the employer cancels): releases the vacancy. */
+    /**
+     * An accepted offer the candidate goes back on (or the employer cancels): releases the vacancy. The reneging time
+     * is stored in {@code reneged_at}; R-07 counts the outcome on that date (D-rec-r2-dev3-01).
+     */
     @RecTransactional
     public OfferView renege(UUID offerId, String reasonCode) {
         Row r = manageableOffer(offerId);
@@ -429,10 +526,10 @@ public class OfferService {
             throw ApiException.unprocessable("reason-required", "A reneged offer needs a reason code");
         }
         db.jdbc().sql("""
-                        update rec.offer set status = 'RENEGED', decline_reason_code = :r, updated_by = :u,
-                               version = version + 1 where tenant_id = :t and id = :id""")
-                .param("r", reason).param("u", SelectionContexts.currentUser()).param("t", t()).param("id", offerId)
-                .update();
+                        update rec.offer set status = 'RENEGED', decline_reason_code = :r, reneged_at = :at,
+                               updated_by = :u, version = version + 1 where tenant_id = :t and id = :id""")
+                .param("r", reason).param("at", java.sql.Timestamp.from(clock.now()))
+                .param("u", SelectionContexts.currentUser()).param("t", t()).param("id", offerId).update();
         integration.releaseVacancy(contexts.find(r.applicationId()).orElseThrow().requisitionId());
         return view(row(offerId), List.of());
     }
@@ -680,7 +777,8 @@ public class OfferService {
                 r.workflowInstanceId(), r.approvedBy(), r.approvedAt(), r.letterDocumentId(), r.sentAt(),
                 r.respondedAt(), r.declineReasonCode(), visible ? r.responseComment() : null,
                 visible ? findings : findings.stream().map(f -> new Finding(f.code(), f.severity(), f.code(),
-                        Map.of())).toList());
+                        Map.of())).toList(), r.responseChannel(), r.responsePortalLinkId(),
+                r.renegedAt());
     }
 
     private List<Allowance> allowances(String raw) {
@@ -714,7 +812,8 @@ public class OfferService {
                                sim_legal_pack_id, sim_override_version, sim_effective_date, sim_engine_version,
                                simulated_at, is_work_permit_required, is_minor_at_start, expires_on,
                                workflow_instance_id, approved_by, approved_at, offer_letter_document_id, sent_at,
-                               responded_at, decline_reason_code, response_comment, created_by, version
+                               responded_at, decline_reason_code, response_comment, created_by, version,
+                               response_channel, response_client_ip, response_portal_link_id, reneged_at
                           from rec.offer where tenant_id = :t and id = :id""")
                 .param("t", t()).param("id", id).query(OfferService::map).optional();
     }
@@ -733,7 +832,8 @@ public class OfferService {
                 instant(rs.getTimestamp(39)), rs.getBoolean(40), rs.getBoolean(41), rs.getObject(42, LocalDate.class),
                 rs.getObject(43, UUID.class), rs.getObject(44, UUID.class), instant(rs.getTimestamp(45)),
                 rs.getObject(46, UUID.class), instant(rs.getTimestamp(47)), instant(rs.getTimestamp(48)),
-                rs.getString(49), rs.getString(50), rs.getObject(51, UUID.class), rs.getInt(52));
+                rs.getString(49), rs.getString(50), rs.getObject(51, UUID.class), rs.getInt(52), rs.getString(53),
+                rs.getString(54), rs.getObject(55, UUID.class), instant(rs.getTimestamp(56)));
     }
 
     private static Instant instant(java.sql.Timestamp ts) {

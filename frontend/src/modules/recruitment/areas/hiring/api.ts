@@ -181,6 +181,10 @@ export interface CostCommand {
 export const REPORT_CODES = ['source-effectiveness', 'cost', 'referrals', 'diversity', 'quality-of-hire', 'privacy'] as const;
 export type ReportCode = (typeof REPORT_CODES)[number];
 
+/** R-13 grouping (D-rec-int-07): by source channel (default) or by the opening's recruiter. */
+export const QUALITY_DIMENSIONS = ['source', 'recruiter'] as const;
+export type QualityDimension = (typeof QUALITY_DIMENSIONS)[number];
+
 /** `HiringReports.Report`. */
 export interface Report {
   code: string;
@@ -214,6 +218,35 @@ export interface RetentionResult {
   candidates: UUID[];
 }
 
+/**
+ * `CandidatePrivacyService.CalendarEventRef` (D-rec-r2-dev2-05): a Google / M365 event created for an interview, which
+ * the DPO deletes by hand until the SaaS calendar connector can. No candidate PII.
+ */
+export interface CalendarEventRef {
+  interviewId: UUID;
+  provider: string;
+  externalEventId: string;
+  scheduledStartAt?: ISOInstant | null;
+  scheduledEndAt?: ISOInstant | null;
+  interviewStatus: string;
+}
+
+/** `CandidatePrivacyService.Anonymised`. */
+export interface AnonymiseResult {
+  status: 'DONE' | 'HELD' | 'ALREADY';
+  cleared: string[];
+  retained: string[];
+  calendarEvents: CalendarEventRef[];
+}
+
+/** `CandidatePrivacyService.Leftovers`: what the DPO still deletes by hand. */
+export interface PrivacyLeftovers {
+  candidateId: UUID;
+  candidateStatus: string;
+  documents: number;
+  calendarEvents: CalendarEventRef[];
+}
+
 export const hiringApi = {
   checklist: (applicationId: UUID) => http.get<Checklist>(`${BASE}/applications/${applicationId}/preboarding`),
   openChecklist: (applicationId: UUID) => http.post<Checklist>(`${BASE}/applications/${applicationId}/preboarding/open`),
@@ -241,8 +274,8 @@ export const hiringApi = {
   costs: (params: { from?: ISODate; to?: ISODate; category?: string }) => http.get<Cost[]>(`${BASE}/costs`, { params }),
   createCost: (body: CostCommand) => http.post<Cost>(`${BASE}/costs`, body),
   voidCost: (id: UUID, reason: string) => http.post<Cost>(`${BASE}/costs/${id}/void`, { reason }),
-  report: (code: ReportCode, from: ISODate, to: ISODate) =>
-    http.get<Report>(`${BASE}/reports/${code}`, { params: { from, to } }),
+  report: (code: ReportCode, from: ISODate, to: ISODate, dimension?: QualityDimension) =>
+    http.get<Report>(`${BASE}/reports/${code}`, { params: code === 'quality-of-hire' && dimension ? { from, to, dimension } : { from, to } }),
 
   holds: (activeOnly = true) => http.get<LegalHold[]>(`${BASE}/legal-holds`, { params: { activeOnly } }),
   placeHold: (candidateId: UUID, reason: string, reviewOn?: ISODate | null) =>
@@ -250,4 +283,6 @@ export const hiringApi = {
   releaseHold: (holdId: UUID, reason: string) => http.post<LegalHold>(`${BASE}/legal-holds/${holdId}/release`, { reason }),
   retention: (dryRun: boolean) =>
     http.post<RetentionResult>(`${BASE}/privacy/retention/run`, undefined, { params: { dryRun } }),
+  leftovers: (candidateId: UUID) => http.get<PrivacyLeftovers>(`${BASE}/candidates/${candidateId}/privacy/leftovers`),
+  anonymise: (candidateId: UUID) => http.post<AnonymiseResult>(`${BASE}/candidates/${candidateId}/anonymise`),
 };

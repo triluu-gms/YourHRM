@@ -34,22 +34,31 @@ public class AssessmentService {
     public record ResultCommand(BigDecimal score, String result, UUID resultDocumentId, LocalDate expiresOn) {
     }
 
-    /** {@code valid}: completed and not past {@code expiresOn}. */
+    /**
+     * {@code valid}: completed and not past {@code expiresOn}; {@code reminderSentAt}: when the candidate was reminded
+     * of the deadline (D-rec-dev3-08).
+     */
     public record AssessmentView(UUID id, UUID applicationId, String provider, String assessmentName,
             String inviteUrl, String externalRef, Instant dueAt, BigDecimal score, BigDecimal maxScore,
             BigDecimal passMark, String result, UUID resultDocumentId, LocalDate expiresOn, String status,
-            Instant completedAt, boolean valid) {
+            Instant completedAt, boolean valid, Instant reminderSentAt) {
     }
+
+    /** Candidate message of the deadline reminder (template code {@code ASSESSMENT_REMINDER}, D-rec-dev3-08). */
+    public static final String ASSESSMENT_REMINDER = "rec.AssessmentReminder";
 
     private final RecDb db;
     private final SelectionContexts contexts;
     private final CandidateMessages candidates;
+    private final SelectionCatalogues catalogues;
     private final BusinessClock clock;
 
-    AssessmentService(RecDb db, SelectionContexts contexts, CandidateMessages candidates, BusinessClock clock) {
+    AssessmentService(RecDb db, SelectionContexts contexts, CandidateMessages candidates,
+            SelectionCatalogues catalogues, BusinessClock clock) {
         this.db = db;
         this.contexts = contexts;
         this.candidates = candidates;
+        this.catalogues = catalogues;
         this.clock = clock;
     }
 
@@ -155,6 +164,48 @@ public class AssessmentService {
                 .param("t", SelectionContexts.tenant()).param("now", InterviewService.ts(now)).update();
     }
 
+    /**
+     * Reminds the candidate of open assessments (ASSIGNED / IN_PROGRESS, active application) whose deadline is less
+     * than {@code rec.assessment_reminder_hours} (default 24; 0 = off) away and not yet passed (BR-REC-038,
+     * D-rec-dev3-08), through the {@code ASSESSMENT_REMINDER} candidate message. Each assessment is reminded once
+     * ({@code reminder_sent_at}). Runs in a tenant context (frequent selection job); returns how many were reminded.
+     */
+    @RecTransactional
+    public int remind(Instant now) {
+        record Due(UUID id, UUID applicationId, Instant dueAt) {
+        }
+        List<Due> open = db.jdbc().sql("""
+                        select id, application_id, due_at from rec.assessment
+                         where tenant_id = :t and status in ('ASSIGNED','IN_PROGRESS') and reminder_sent_at is null
+                           and due_at > :now order by due_at""")
+                .param("t", SelectionContexts.tenant()).param("now", InterviewService.ts(now))
+                .query((rs, n) -> new Due(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                        InterviewService.instant(rs.getTimestamp(3))))
+                .list();
+        int sent = 0;
+        for (Due d : open) {
+            SelectionContext ctx = contexts.find(d.applicationId()).orElse(null);
+            if (ctx == null || !"ACTIVE".equals(ctx.applicationStatus())) {
+                continue;
+            }
+            int hours = catalogues.assessmentReminderHours(ctx.legalEntityId());
+            if (hours <= 0 || now.isBefore(d.dueAt().minus(java.time.Duration.ofHours(hours)))) {
+                continue;
+            }
+            int marked = db.jdbc().sql("""
+                            update rec.assessment set reminder_sent_at = :now
+                             where tenant_id = :t and id = :id and reminder_sent_at is null""")
+                    .param("now", InterviewService.ts(now)).param("t", SelectionContexts.tenant())
+                    .param("id", d.id()).update();
+            if (marked == 1) {
+                candidates.send(ctx.candidateId(), ASSESSMENT_REMINDER, Map.of("assessmentId", d.id(), "dueAt",
+                        InterviewService.local(d.dueAt())));
+                sent++;
+            }
+        }
+        return sent;
+    }
+
     private AssessmentView scoped(UUID id, String permission) {
         AssessmentView a = get(id);
         SelectionContext ctx = contexts.find(a.applicationId()).orElseThrow();
@@ -168,7 +219,8 @@ public class AssessmentService {
         LocalDate today = clock.today();
         return db.jdbc().sql("""
                         select id, application_id, provider, assessment_name, invite_url, external_ref, due_at, score,
-                               max_score, pass_mark, result, result_document_id, expires_on, status, completed_at
+                               max_score, pass_mark, result, result_document_id, expires_on, status, completed_at,
+                               reminder_sent_at
                           from rec.assessment where tenant_id = :t and id = :id""")
                 .param("t", SelectionContexts.tenant()).param("id", id)
                 .query((rs, n) -> {
@@ -179,7 +231,8 @@ public class AssessmentService {
                             InterviewService.instant(rs.getTimestamp(7)), rs.getBigDecimal(8), rs.getBigDecimal(9),
                             rs.getBigDecimal(10), rs.getString(11), rs.getObject(12, UUID.class), exp, status,
                             InterviewService.instant(rs.getTimestamp(15)),
-                            "COMPLETED".equals(status) && (exp == null || !exp.isBefore(today)));
+                            "COMPLETED".equals(status) && (exp == null || !exp.isBefore(today)),
+                            InterviewService.instant(rs.getTimestamp(16)));
                 })
                 .optional().orElseThrow(() -> ApiException.notFound("assessment", id));
     }

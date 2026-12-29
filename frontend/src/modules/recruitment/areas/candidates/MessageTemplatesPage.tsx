@@ -1,17 +1,25 @@
 import { useState } from 'react';
-import { Alert, Button, Form, Input, Select, Switch, Tag } from 'antd';
+import { Alert, AutoComplete, Button, Form, Input, Select, Switch, Tag, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { PermissionGate } from '@/shared/auth';
 import { DataTable, FormDrawer, PageHeader, useFeedback } from '@/shared/components';
 import { RecruitmentPermissions as P } from '../../permissions';
-import { MESSAGE_PLACEHOLDERS, MESSAGE_PURPOSES, pipelineApi, type MessageTemplate, type MessageTemplateInput } from './api';
+import {
+  AUTOMATIC_MESSAGE_CODES,
+  MESSAGE_PLACEHOLDERS,
+  MESSAGE_PURPOSES,
+  pipelineApi,
+  type MessageTemplate,
+  type MessageTemplateInput,
+} from './api';
 import { useMessageTemplates, useRecMutation } from './queries';
 import { codeOptions, NS, useCodeLabel } from './components';
 
 /**
  * `/recruitment/message-templates`: bilingual candidate message templates (BR-REC-030). Built-in templates are
- * read-only defaults; saving one under the same code makes a tenant copy.
+ * read-only defaults; saving one under the same code makes a tenant copy. A template saved under one of the
+ * automatic codes (`AUTOMATIC_MESSAGE_CODES`) is sent by the system on that event; the code field suggests them.
  */
 export function MessageTemplatesPage() {
   const { t } = useTranslation(NS);
@@ -21,6 +29,7 @@ export function MessageTemplatesPage() {
   const [editing, setEditing] = useState<Partial<MessageTemplate> | null>(null);
   const [form] = Form.useForm();
   const save = useRecMutation((v: MessageTemplateInput) => pipelineApi.saveMessageTemplate(v));
+  const automatic = (code: string) => (AUTOMATIC_MESSAGE_CODES as readonly string[]).includes(code);
   const open = (m: Partial<MessageTemplate>) => {
     form.setFieldsValue({ active: true, purpose: 'GENERAL', ...m });
     setEditing(m);
@@ -45,7 +54,20 @@ export function MessageTemplatesPage() {
         isLoading={templates.isLoading}
         error={templates.error}
         columns={[
-          { title: t('field.code'), dataIndex: 'code' },
+          {
+            title: t('field.code'),
+            dataIndex: 'code',
+            render: (v: string) => (
+              <>
+                {v}
+                {automatic(v) ? (
+                  <Typography.Text type="secondary" style={{ display: 'block' }}>
+                    {label('automaticCode', v)}
+                  </Typography.Text>
+                ) : null}
+              </>
+            ),
+          },
           { title: t('field.purpose'), dataIndex: 'purpose', render: (v: string) => label('purpose', v) },
           { title: t('field.subjectVi'), dataIndex: 'subjectVi' },
           { title: t('field.subjectEn'), dataIndex: 'subjectEn' },
@@ -97,8 +119,17 @@ export function MessageTemplatesPage() {
           message={t('templates.placeholders', { list: MESSAGE_PLACEHOLDERS.map((p) => `{{${p}}}`).join(', ') })}
         />
         <Form form={form} layout="vertical">
-          <Form.Item name="code" label={t('field.code')} rules={[{ required: true, max: 40 }]}>
-            <Input disabled={!!editing?.code} />
+          <Form.Item
+            name="code"
+            label={t('field.code')}
+            extra={t('templates.automaticCodes')}
+            rules={[{ required: true, max: 40 }]}
+          >
+            <AutoComplete
+              disabled={!!editing?.code}
+              options={AUTOMATIC_MESSAGE_CODES.map((c) => ({ value: c, label: `${c}: ${label('automaticCode', c)}` }))}
+              filterOption={(input, option) => String(option?.value ?? '').includes(input.toUpperCase())}
+            />
           </Form.Item>
           <Form.Item name="purpose" label={t('field.purpose')} rules={[{ required: true }]}>
             <Select options={codeOptions(MESSAGE_PURPOSES, (c) => label('purpose', c))} />

@@ -8,11 +8,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.AuditLog.BusinessAction;
+import vn.yourhrm.core.api.Documents;
+import vn.yourhrm.recruitment.internal.hire.PreboardingRules.ScanLimits;
 import vn.yourhrm.recruitment.api.RecruitmentPermissions;
 import vn.yourhrm.recruitment.internal.hire.ApplicationLifecycle.ApplicationFacts;
 import vn.yourhrm.recruitment.internal.hire.PreboardingRules.ItemType;
@@ -40,7 +43,18 @@ public class PreboardingService {
 
     public record ItemTypeView(UUID id, String code, String nameVi, String nameEn, String valueKind,
             String handoffGroup, boolean requiresDocument, boolean mandatory, boolean sensitive, boolean enabled,
-            String legalBasisNote, int sortOrder, int version) {
+            String legalBasisNote, int sortOrder, int version, int scanMaxFiles, long scanMaxBytes,
+            List<String> scanMediaTypes) {
+    }
+
+    /** A scan of an item (HR and the candidate's own view; the file is opened through the candidate files). */
+    public record ScanView(UUID candidateFileId, UUID documentId, String fileName, String mediaType, Long sizeBytes,
+            String scanStatus, String uploadedVia, Instant uploadedAt) {
+    }
+
+    /** Where the next scan of an item goes and what it may be (D-rec-dev4-03); read in the upload's transaction. */
+    record ScanSlot(UUID itemId, UUID applicationId, UUID candidateId, String itemCode, String valueKind,
+            ScanLimits limits, int activeScans, boolean freshSet) {
     }
 
     /** An item with its value MASKED (last 4 only). */
@@ -65,9 +79,10 @@ public class PreboardingService {
     private final AuthorizationService authz;
     private final AuditLog audit;
     private final JsonMapper json;
+    private final ObjectProvider<Documents> documents;
 
     public PreboardingService(RecDb db, ApplicationLifecycle applications, CandidateCipher cipher, PortalTokens portal,
-            AuthorizationService authz, AuditLog audit, JsonMapper json) {
+            AuthorizationService authz, AuditLog audit, JsonMapper json, ObjectProvider<Documents> documents) {
         this.db = db;
         this.applications = applications;
         this.cipher = cipher;
@@ -75,6 +90,7 @@ public class PreboardingService {
         this.authz = authz;
         this.audit = audit;
         this.json = json;
+        this.documents = documents;
     }
 
     // ------------------------------------------------------------------ checklist configuration
@@ -85,13 +101,43 @@ public class PreboardingService {
         ensureDefaults();
         return db.jdbc().sql("""
                         select id, code, name_vi, name_en, value_kind, handoff_group, requires_document, is_mandatory,
-                               is_sensitive, is_enabled, legal_basis_note, sort_order, version
+                               is_sensitive, is_enabled, legal_basis_note, sort_order, version, scan_max_files,
+                               scan_max_bytes, scan_media_types
                           from rec.preboarding_item_type where tenant_id = :t order by sort_order, code""")
                 .param("t", tenant())
                 .query((rs, n) -> new ItemTypeView(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
                         rs.getString(4), rs.getString(5), rs.getString(6), rs.getBoolean(7), rs.getBoolean(8),
-                        rs.getBoolean(9), rs.getBoolean(10), rs.getString(11), rs.getInt(12), rs.getInt(13)))
+                        rs.getBoolean(9), rs.getBoolean(10), rs.getString(11), rs.getInt(12), rs.getInt(13),
+                        rs.getInt(14), rs.getLong(15), List.of((String[]) rs.getArray(16).getArray())))
                 .list();
+    }
+
+    /**
+     * {@link #saveType(ItemType)} plus the item's scan upload limits (D-rec-dev4-03); {@code limits} null keeps them.
+     * 422 {@code invalid-scan-limits} / {@code invalid-scan-media-type}.
+     */
+    @RecTransactional
+    public ItemTypeView saveType(ItemType t, ScanLimits limits) {
+        if (limits != null) {
+            String problem = PreboardingRules.checkLimits(limits);
+            if (problem != null) {
+                throw ApiException.unprocessable(problem, "Scans: 1-10 files of at most "
+                        + PreboardingRules.SCAN_MAX_BYTES + " bytes, PDF / JPEG / PNG");
+            }
+        }
+        ItemTypeView saved = saveType(t);
+        if (limits == null) {
+            return saved;
+        }
+        db.jdbc().sql("""
+                        update rec.preboarding_item_type
+                           set scan_max_files = :f, scan_max_bytes = :b, scan_media_types = cast(:m as text[]),
+                               updated_by = :u
+                         where tenant_id = :t and code = :c""")
+                .param("f", limits.maxFiles()).param("b", limits.maxBytes())
+                .param("m", limits.mediaTypes().toArray(String[]::new)).param("u", user()).param("t", tenant())
+                .param("c", t.code()).update();
+        return types().stream().filter(v -> v.code().equals(t.code())).findFirst().orElseThrow();
     }
 
     /** Creates or updates the item {@code t.code()}; 422 for a deposit / original item or a judicial record without basis. */
@@ -225,6 +271,94 @@ public class PreboardingService {
         return refreshReadiness(applicationId);
     }
 
+    // ------------------------------------------------------------------ scans (D-rec-dev4-03)
+
+    /** The current scans of an application's item, for HR ({@code rec.preboarding.view}, data scope). */
+    @RecTransactional(readOnly = true)
+    public List<ScanView> scans(UUID applicationId, String itemCode) {
+        application(applicationId, RecruitmentPermissions.PREBOARDING_VIEW);
+        return scans(item(applicationId, itemCode).id);
+    }
+
+    /**
+     * Checks that the candidate may add a scan to the item and returns its limits; inside the upload's transaction,
+     * before the file is stored. 404 unknown item, 409 {@code item-closed} (verified / waived),
+     * 422 {@code scan-not-expected} (the item takes no scan), 409 {@code scan-limit-reached}.
+     */
+    ScanSlot scanSlot(UUID applicationId, String itemCode) {
+        ItemRow item = item(applicationId, itemCode);
+        if ("VERIFIED".equals(item.status) || "WAIVED".equals(item.status)) {
+            throw ApiException.conflict("item-closed", "The item was already verified or waived");
+        }
+        if (!item.requiresDocument) {
+            throw ApiException.unprocessable("scan-not-expected", "The item " + itemCode + " takes no scan");
+        }
+        ScanLimits limits = db.jdbc().sql("""
+                        select scan_max_files, scan_max_bytes, scan_media_types from rec.preboarding_item_type
+                         where tenant_id = :t and code = :c""")
+                .param("t", tenant()).param("c", itemCode)
+                .query((rs, n) -> new ScanLimits(rs.getInt(1), rs.getLong(2),
+                        List.of((String[]) rs.getArray(3).getArray())))
+                .optional().orElse(PreboardingRules.DEFAULT_SCAN_LIMITS);
+        boolean fresh = "REJECTED".equals(item.status);
+        int active = fresh ? 0 : activeScans(item.id).size();
+        if (active >= limits.maxFiles()) {
+            throw ApiException.conflict("scan-limit-reached",
+                    "The item " + itemCode + " takes at most " + limits.maxFiles() + " scans");
+        }
+        UUID candidate = applications.facts(applicationId).orElseThrow().candidateId();
+        return new ScanSlot(item.id, applicationId, candidate, itemCode, item.valueKind, limits, active, fresh);
+    }
+
+    /**
+     * Links a stored scan to its item and submits the item (SUBMITTED, HR verifies). A rejected item starts a fresh
+     * set: its earlier scans leave the set (kept as candidate files until retention). Inside the upload's transaction.
+     */
+    ChecklistView linkScan(ScanSlot slot, UUID candidateFileId, UUID documentId, String via) {
+        if (slot.freshSet()) {
+            db.jdbc().sql("""
+                            update rec.preboarding_item_document set removed_at = now(), updated_by = :u
+                             where tenant_id = :t and preboarding_item_id = :i and removed_at is null""")
+                    .param("u", user()).param("t", tenant()).param("i", slot.itemId()).update();
+        }
+        db.jdbc().sql("""
+                        insert into rec.preboarding_item_document (tenant_id, preboarding_item_id, candidate_file_id,
+                               document_id, uploaded_via, created_by, updated_by)
+                        values (:t, :i, :f, :d, :v, :u, :u)""")
+                .param("t", tenant()).param("i", slot.itemId()).param("f", candidateFileId).param("d", documentId)
+                .param("v", via).param("u", user()).update();
+        return submit(slot.applicationId(), slot.itemCode(), null, null, documentId);
+    }
+
+    /** The current scans of an item with their Core document state. */
+    List<ScanView> scans(UUID itemId) {
+        Documents docs = documents.getIfAvailable();
+        return activeScans(itemId).stream().map(r -> {
+            var d = docs == null ? null : docs.find(r.documentId()).orElse(null);
+            // the last version: a scan still being checked is not the document's current version yet
+            var v = d == null || d.versions() == null ? null : d.versions().stream()
+                    .max(java.util.Comparator.comparingInt(Documents.DocumentVersionView::versionNo)).orElse(null);
+            return new ScanView(r.candidateFileId(), r.documentId(), v == null ? null : v.fileName(),
+                    v == null ? null : v.mediaType(), v == null ? null : v.sizeBytes(),
+                    v == null ? "UNKNOWN" : v.scanStatus(), r.uploadedVia(), r.uploadedAt());
+        }).toList();
+    }
+
+    private record ScanRow(UUID candidateFileId, UUID documentId, String uploadedVia, Instant uploadedAt) {
+    }
+
+    private List<ScanRow> activeScans(UUID itemId) {
+        return db.jdbc().sql("""
+                        select candidate_file_id, document_id, uploaded_via, created_at
+                          from rec.preboarding_item_document
+                         where tenant_id = :t and preboarding_item_id = :i and removed_at is null
+                         order by created_at, id""")
+                .param("t", tenant()).param("i", itemId)
+                .query((rs, n) -> new ScanRow(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                        rs.getString(3), rs.getTimestamp(4).toInstant()))
+                .list();
+    }
+
     @RecTransactional
     public ChecklistView verify(UUID itemId) {
         ItemRow item = itemById(itemId);
@@ -234,6 +368,12 @@ public class PreboardingService {
         }
         if (item.requiresDocument && item.documentId == null) {
             throw ApiException.unprocessable("scan-required", "The scan is missing");
+        }
+        for (ScanView s : scans(itemId)) {
+            if (!"CLEAN".equals(s.scanStatus())) {
+                throw ApiException.conflict("scan-not-clean",
+                        "A scan of the item is not cleared by the antivirus scan yet (" + s.scanStatus() + ")");
+            }
         }
         setStatus(itemId, "VERIFIED", null, true);
         return refreshReadiness(item.applicationId);

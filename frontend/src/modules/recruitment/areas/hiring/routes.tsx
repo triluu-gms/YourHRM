@@ -6,6 +6,7 @@ import { PreboardingPage } from './PreboardingPage';
 import { HandoffsPage } from './HandoffsPage';
 import { ReferralsPage } from './ReferralsPage';
 import { MyReferralsPage } from './MyReferralsPage';
+import { InternalBoardPage } from './InternalBoardPage';
 import { CostsPage } from './CostsPage';
 import { HiringReportsPage } from './HiringReportsPage';
 import { CandidatePrivacyPage } from './CandidatePrivacyPage';
@@ -41,6 +42,13 @@ const myReferralsRoute = createRoute({
   component: MyReferralsPage,
 });
 
+const internalBoardRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/recruitment/internal-board',
+  beforeLoad: requirePermission(P.INTERNAL_BOARD_SELF),
+  component: InternalBoardPage,
+});
+
 const costsRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: '/recruitment/costs',
@@ -68,6 +76,7 @@ export const hiringRoutes: AnyRoute[] = [
   handoffsRoute,
   referralsRoute,
   myReferralsRoute,
+  internalBoardRoute,
   costsRoute,
   reportsRoute,
   privacyRoute,

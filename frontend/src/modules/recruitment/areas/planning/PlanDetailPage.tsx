@@ -7,7 +7,7 @@ import { PermissionGate } from '@/shared/auth';
 import { ConfirmButton, DataTable, DescriptionList, FormDrawer, MoneyInput, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
 import { formatDate, formatMoney, formatNumber } from '@/shared/format';
 import { RecruitmentPermissions as P } from '../../permissions';
-import type { Figures, PlanActual, PlanLine, StaffingPlan } from './api';
+import type { Figures, PlanActual, PlanLine, PlanWarning, StaffingPlan } from './api';
 import { OrgUnitSelect, RecStatus, useOrgUnitName } from './components';
 import { useAddLine, useConfirmRemap, useDeleteLine, usePlan, usePlanActuals, usePrefill, useRevisePlan, useSubmitPlan } from './queries';
 import { PLANNING_NS } from './i18n';
@@ -59,6 +59,7 @@ export function PlanDetailPage({ planId }: { planId: UUID }) {
           </PermissionGate>
         }
       />
+      <OnCostWarning plan={plan} />
       <DescriptionList
         items={[
           { label: t('common.period'), value: `${formatDate(plan.periodStart)} – ${formatDate(plan.periodEnd)}` },
@@ -81,12 +82,32 @@ export function PlanDetailPage({ planId }: { planId: UUID }) {
   );
 }
 
+function onCostWarning(plan: StaffingPlan): PlanWarning | undefined {
+  return plan.warnings?.find((w) => w.code === 'on-cost-rate-zero');
+}
+
+function formatPercent(v: number | null | undefined): string {
+  return v == null ? '—' : `${formatNumber(Math.round(v * 10000) / 100)}%`;
+}
+
+/** D-rec-dev1-04: the employer on-cost rate is 0, so the budget is understated. */
+function OnCostWarning({ plan }: { plan: StaffingPlan }) {
+  const { t } = useTranslation(PLANNING_NS);
+  const w = onCostWarning(plan);
+  if (!w) return null;
+  const text = [w.settingZero ? t('plan.onCostZeroSetting') : null, w.lineIds.length > 0 ? t('plan.onCostZeroLines', { n: w.lineIds.length }) : null]
+    .filter(Boolean)
+    .join(' ');
+  return <Alert type="warning" showIcon role="alert" message={t('plan.onCostZero')} description={text} style={{ marginBottom: 12 }} />;
+}
+
 function Lines({ plan, editable }: { plan: StaffingPlan; editable: boolean }) {
   const { t } = useTranslation(PLANNING_NS);
   const fb = useFeedback();
   const unitName = useOrgUnitName();
   const remove = useDeleteLine(plan.id);
   const remap = useConfirmRemap(plan.id);
+  const zeroOnCost = new Set(onCostWarning(plan)?.lineIds ?? []);
   return (
     <DataTable<PlanLine>
       data={plan.lines}
@@ -98,6 +119,17 @@ function Lines({ plan, editable }: { plan: StaffingPlan; editable: boolean }) {
         { title: t('plan.plannedFte'), dataIndex: 'plannedFte', align: 'right', render: (v: number) => formatNumber(v) },
         { title: t('plan.plannedHires'), dataIndex: 'plannedHires', align: 'right' },
         { title: t('plan.plannedExits'), dataIndex: 'plannedExits', align: 'right' },
+        {
+          title: t('plan.onCostRate'),
+          key: 'onCost',
+          align: 'right',
+          render: (_, r) =>
+            zeroOnCost.has(r.id) ? (
+              <Tag color="warning">{formatPercent(0)}</Tag>
+            ) : (
+              formatPercent(r.onCostRate)
+            ),
+        },
         ...(plan.costVisible
           ? [
               { title: t('plan.costMonth'), key: 'cm', align: 'right' as const, render: (_: unknown, r: PlanLine) => formatMoney(r.budgetCostMonth, plan.currencyCode) },

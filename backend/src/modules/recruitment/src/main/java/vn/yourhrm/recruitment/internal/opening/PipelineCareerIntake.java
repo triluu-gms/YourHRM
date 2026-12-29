@@ -24,7 +24,9 @@ import vn.yourhrm.recruitment.internal.privacy.CandidateConsents;
  * {@link ApplicationIntake} (one candidate per e-mail, NEW stage, screening evaluation), store the CV as a candidate
  * file (Core documents, CV parsing) and leave a PENDING APPLICATION_PROCESSING consent reference for the registry to
  * confirm. A repeat application to the same opening is answered as a duplicate before the intake runs: the intake's
- * 409 would mark the caller's transaction rollback-only.
+ * 409 would mark the caller's transaction rollback-only. An internal applicant (no e-mail) is recognised by their
+ * employment (D-rec-r2-dev1-02): the same employment and opening is a duplicate, another opening re-uses the
+ * candidate of the employee's earlier internal application.
  */
 @Component
 class PipelineCareerIntake implements CareerApplicationIntake {
@@ -51,7 +53,21 @@ class PipelineCareerIntake implements CareerApplicationIntake {
 
     @Override
     public Receipt submit(Submission s) {
-        Optional<UUID> known = s.email() == null ? Optional.empty() : candidates.findActiveByEmail(s.email());
+        if (s.internalEmploymentId() != null) {
+            // D-rec-r2-dev1-02: an internal applicant has no e-mail; the employment identifies them
+            Optional<Receipt> again = db.jdbc().sql("""
+                            select candidate_id, id from rec.application
+                             where internal_employment_id = :e and job_opening_id = :o
+                             order by applied_at, id limit 1""")
+                    .param("e", s.internalEmploymentId()).param("o", s.openingId())
+                    .query((rs, n) -> new Receipt(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), true))
+                    .optional();
+            if (again.isPresent()) {
+                return again.get();
+            }
+        }
+        Optional<UUID> known = s.internalEmploymentId() != null ? intake.internalCandidate(s.internalEmploymentId())
+                : s.email() == null ? Optional.empty() : candidates.findActiveByEmail(s.email());
         if (known.isPresent()) {
             Optional<UUID> existing = db.jdbc().sql("""
                             select id from rec.application where candidate_id = :c and job_opening_id = :o""")

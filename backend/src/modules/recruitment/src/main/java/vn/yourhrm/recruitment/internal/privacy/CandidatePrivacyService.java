@@ -32,7 +32,9 @@ import vn.yourhrm.shared.common.time.BusinessClock;
  *   <li>legal hold (BR-REC-062): suspends anonymisation and erasure while active;</li>
  *   <li>anonymisation (BR-REC-061, NFR-REC-009): destroys the candidate subject key (crypto-shred), nulls every
  *       {@code _enc} / {@code _bidx} / last4 and personal plaintext as {@code candidate_anonymised_ck} requires, the
- *       pre-boarding values, parsed CVs, scorecard comments, screening answers; revokes portal links;</li>
+ *       pre-boarding values, parsed CVs, screening answers, the free text of interviews, scorecards (comment and
+ *       per-criterion notes), assessments (invite link, vendor reference) and offers (candidate's response comment,
+ *       out-of-band justification), D-rec-int-05; ratings, scores and offer amounts stay; revokes portal links;</li>
  *   <li>retention run (local stand-in for the SaaS RetentionHandler SPI, REC-INTEGRATE): candidates past
  *       {@code retention_until}, else unsuccessful applicants inactive for {@code unsuccessful-months} (talent-pool
  *       consent: {@code talent-pool-months});</li>
@@ -47,8 +49,32 @@ public class CandidatePrivacyService {
             Instant releasedAt, UUID releasedBy, String releaseReason) {
     }
 
-    /** Result of an anonymisation: DONE, HELD (legal hold) or ALREADY. */
-    public record Anonymised(String status, List<String> cleared, List<String> retained) {
+    /**
+     * Result of an anonymisation: DONE, HELD (legal hold) or ALREADY. {@code retained} names what could not be removed
+     * (Core documents, external calendar events); {@code calendarEvents} lists those events one by one for the DPO.
+     */
+    public record Anonymised(String status, List<String> cleared, List<String> retained,
+            List<CalendarEventRef> calendarEvents) {
+
+        public Anonymised(String status, List<String> cleared, List<String> retained) {
+            this(status, cleared, retained, List.of());
+        }
+    }
+
+    /**
+     * An event the calendar connector created in the tenant's Google / Microsoft 365 calendar for one of the
+     * candidate's interviews (D-rec-r2-dev2-05). The event itself carries the candidate's name and stays outside the
+     * system until the SaaS calendar connector can delete it, so the DPO deletes it by hand. No candidate PII here:
+     * provider, the connector's opaque event id, the interview and its slot. The organiser / calendar id is not
+     * stored by Recruitment ({@code rec.interview.calendar_event_refs} keeps provider -> event id only).
+     */
+    public record CalendarEventRef(UUID interviewId, String provider, String externalEventId, Instant scheduledStartAt,
+            Instant scheduledEndAt, String interviewStatus) {
+    }
+
+    /** What anonymisation leaves behind for the DPO: Core documents (count) and external calendar events. */
+    public record Leftovers(UUID candidateId, String candidateStatus, int documents,
+            List<CalendarEventRef> calendarEvents) {
     }
 
     public record RetentionResult(LocalDate asOf, boolean dryRun, int eligible, int applied, int held,
@@ -191,23 +217,110 @@ public class CandidatePrivacyService {
                  where v.tenant_id = s.tenant_id and v.id = s.interview_id and a.tenant_id = v.tenant_id
                    and a.id = v.application_id and s.tenant_id = :t and a.candidate_id = :c and s.comment is not null""",
                 candidateId, "rec.scorecard.comment"));
+        // D-rec-int-05: free text about the candidate in interviews, assessments and offers. Ratings, scores,
+        // results and offer amounts stay: once the candidate is anonymised they no longer identify a person.
+        cleared.add(count("""
+                update rec.scorecard s
+                   set ratings = (select coalesce(jsonb_agg(e - 'note' order by n), '[]'::jsonb)
+                                    from jsonb_array_elements(s.ratings) with ordinality as r(e, n))
+                  from rec.interview v, rec.application a
+                 where v.tenant_id = s.tenant_id and v.id = s.interview_id and a.tenant_id = v.tenant_id
+                   and a.id = v.application_id and s.tenant_id = :t and a.candidate_id = :c
+                   and jsonb_path_exists(s.ratings, '$[*].note')""",
+                candidateId, "rec.scorecard.ratings[].note"));
+        cleared.add(count("""
+                update rec.interview v set location_text = null, meeting_url = null from rec.application a
+                 where a.tenant_id = v.tenant_id and a.id = v.application_id and v.tenant_id = :t
+                   and a.candidate_id = :c and (v.location_text is not null or v.meeting_url is not null)""",
+                candidateId, "rec.interview.location_text/meeting_url"));
+        cleared.add(count("""
+                update rec.assessment s set invite_url = null, external_ref = null from rec.application a
+                 where a.tenant_id = s.tenant_id and a.id = s.application_id and s.tenant_id = :t
+                   and a.candidate_id = :c and (s.invite_url is not null or s.external_ref is not null)""",
+                candidateId, "rec.assessment.invite_url/external_ref"));
+        cleared.add(count("""
+                update rec.offer o set response_comment = null, response_client_ip = null from rec.application a
+                 where a.tenant_id = o.tenant_id and a.id = o.application_id and o.tenant_id = :t
+                   and a.candidate_id = :c and (o.response_comment is not null or o.response_client_ip is not null)""",
+                candidateId, "rec.offer.response_comment/response_client_ip"));
+        // offer_oob_ck needs a justification on an out-of-band offer: a marker replaces the text (the offer guard
+        // admits exactly this change once the candidate is ANONYMISED, V202612241100 / V202612241400)
+        cleared.add(count("""
+                update rec.offer o set out_of_band_justification = 'ANONYMISED' from rec.application a
+                 where a.tenant_id = o.tenant_id and a.id = o.application_id and o.tenant_id = :t
+                   and a.candidate_id = :c and o.out_of_band_justification is not null
+                   and o.out_of_band_justification <> 'ANONYMISED'""",
+                candidateId, "rec.offer.out_of_band_justification"));
         cleared.add(count("""
                 update rec.referral set relationship_code = null where tenant_id = :t and candidate_id = :c""",
                 candidateId, "rec.referral.relationship_code"));
         cleared.add(count("""
                 update rec.candidate_portal_token set revoked_at = now() where tenant_id = :t and candidate_id = :c
                    and revoked_at is null""", candidateId, "rec.candidate_portal_token (revoked)"));
-        List<UUID> files = db.jdbc().sql("""
+        List<UUID> files = documentIds(candidateId);
+        // D-rec-r2-dev2-05: rec.interview.calendar_event_refs is not cleared (provider + opaque id, no PII) so the DPO
+        // can still find and delete the external events after the candidate is anonymised
+        List<CalendarEventRef> events = calendarEvents(candidateId);
+        List<String> retained = new ArrayList<>();
+        if (!files.isEmpty()) {
+            retained.add("core.document x" + files.size() + " (no delete API in Core's document service yet)");
+        }
+        if (!events.isEmpty()) {
+            retained.add("external calendar event x" + events.size()
+                    + " (no delete API in the SaaS calendar connector yet, D-rec-r2-dev2-05)");
+        }
+        audit.record(new BusinessAction("ANONYMISE", "rec", "candidate", candidateId, null,
+                Map.of("trigger", trigger, "files", String.valueOf(files.size()), "calendarEvents",
+                        String.valueOf(events.size()))));
+        return new Anonymised("DONE", cleared, List.copyOf(retained), events);
+    }
+
+    /** DPO: what is left outside Recruitment for a candidate, before or after anonymisation (D-rec-r2-dev2-05). */
+    @RecTransactional(readOnly = true)
+    public Leftovers leftovers(UUID candidateId) {
+        String status = db.jdbc().sql("select status from rec.candidate where tenant_id = :t and id = :c")
+                .param("t", tenant()).param("c", candidateId).query(String.class).optional()
+                .orElseThrow(() -> ApiException.notFound("Candidate", candidateId));
+        return new Leftovers(candidateId, status, documentIds(candidateId).size(), calendarEvents(candidateId));
+    }
+
+    /** Core documents referenced by the candidate's records (Recruitment cannot delete them, D-rec-dev4-13). */
+    private List<UUID> documentIds(UUID candidateId) {
+        UUID t = tenant();
+        return db.jdbc().sql("""
                         select document_id from rec.candidate_file where tenant_id = :t and candidate_id = :c
                         union select i.document_id from rec.preboarding_item i
                           join rec.application a on a.tenant_id = i.tenant_id and a.id = i.application_id
-                         where i.tenant_id = :t and a.candidate_id = :c and i.document_id is not null""")
+                         where i.tenant_id = :t and a.candidate_id = :c and i.document_id is not null
+                        union select s.result_document_id from rec.assessment s
+                          join rec.application a on a.tenant_id = s.tenant_id and a.id = s.application_id
+                         where s.tenant_id = :t and a.candidate_id = :c and s.result_document_id is not null
+                        union select d from rec.offer o
+                          join rec.application a on a.tenant_id = o.tenant_id and a.id = o.application_id
+                          cross join lateral (values (o.offer_letter_document_id), (o.signed_document_id)) x(d)
+                         where o.tenant_id = :t and a.candidate_id = :c and d is not null""")
                 .param("t", t).param("c", candidateId).query(UUID.class).list();
-        List<String> retained = files.isEmpty() ? List.of()
-                : List.of("core.document x" + files.size() + " (no delete API in Core's document service yet)");
-        audit.record(new BusinessAction("ANONYMISE", "rec", "candidate", candidateId, null,
-                Map.of("trigger", trigger, "files", String.valueOf(files.size()))));
-        return new Anonymised("DONE", cleared, retained);
+    }
+
+    /**
+     * External calendar events of the candidate's interviews, cancelled and rescheduled ones included (cancelEvent of
+     * the connector port is not a guaranteed delete). The development stub's key {@code stub} is skipped: the stub
+     * creates nothing outside the system.
+     */
+    private List<CalendarEventRef> calendarEvents(UUID candidateId) {
+        return db.jdbc().sql("""
+                        select v.id, e.key, e.value, v.scheduled_start_at, v.scheduled_end_at, v.status
+                          from rec.interview v
+                          join rec.application a on a.tenant_id = v.tenant_id and a.id = v.application_id
+                          cross join lateral jsonb_each_text(v.calendar_event_refs) e
+                         where v.tenant_id = :t and a.candidate_id = :c and e.key <> 'stub'
+                           and coalesce(e.value, '') <> ''
+                         order by v.scheduled_start_at nulls last, v.id, e.key""")
+                .param("t", tenant()).param("c", candidateId)
+                .query((rs, n) -> new CalendarEventRef(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
+                        rs.getTimestamp(4) == null ? null : rs.getTimestamp(4).toInstant(),
+                        rs.getTimestamp(5) == null ? null : rs.getTimestamp(5).toInstant(), rs.getString(6)))
+                .list();
     }
 
     private String count(String sql, UUID candidateId, String label) {

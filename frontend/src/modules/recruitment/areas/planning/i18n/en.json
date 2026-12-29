@@ -81,7 +81,7 @@
     "actuals": "Plan vs actual",
     "addLine": "Add line",
     "prefill": "Pre-fill actuals from People",
-    "prefilled": "{{created}} lines created, {{updated}} updated",
+    "prefilled": "{created} lines created, {updated} updated",
     "submit": "Submit for approval",
     "revise": "New version",
     "reviseReason": "Reason for the change",
@@ -100,7 +100,11 @@
     "pendingApproval": "Pending",
     "acceptedNotStarted": "Accepted, not started",
     "variance": "Variance",
-    "noActuals": "No actuals (missing permission to view employees)"
+    "noActuals": "No actuals (missing permission to view employees)",
+    "onCostZero": "Employer on-cost not configured",
+    "onCostZeroSetting": "The employer on-cost rate (rec.plan_on_cost_rate) of the legal entity is 0: the budget leaves out the employer's SI/HI/UI share. Set the rate in Settings or enter it on each line.",
+    "onCostZeroLines": "{n} plan lines have an employer on-cost rate of 0.",
+    "onCostRate": "Employer on-cost rate"
   },
   "requisition": {
     "title": "Job requisitions",
@@ -157,7 +161,7 @@
     "republish": "Publish again",
     "unpublish": "Unpublish",
     "import": "Import applications",
-    "imported": "{{received}} received, {{imported}} added",
+    "imported": "{received} received, {imported} added",
     "acknowledgeTitle": "The text has terms to review",
     "acknowledge": "Reviewed, publish anyway",
     "board": "Candidate pipeline board"
@@ -173,5 +177,20 @@
     "bucket": "Age",
     "asOf": "Date",
     "noPlan": "No approved plan covers this date"
+  },
+  "team": {
+    "title": "Hiring team",
+    "user": "User account id",
+    "role": "Role",
+    "add": "Add member",
+    "remove": "Remove member",
+    "userRequired": "Enter the user",
+    "roleRequired": "Pick a role"
+  },
+  "teamRole": {
+    "HIRING_MANAGER": "Hiring manager",
+    "RECRUITER": "Recruiter",
+    "INTERVIEWER": "Interviewer",
+    "COORDINATOR": "Coordinator"
   }
 }

@@ -33,7 +33,21 @@ public class CandidateMessageService {
 
     public static final Set<String> PURPOSES = Set.of("ACKNOWLEDGEMENT", "INVITATION", "REJECTION", "OFFER", "GENERAL");
     public static final Set<String> CHANNELS = Set.of("EMAIL", "SMS", "ZALO_OA");
-    static final Set<String> PLACEHOLDERS = Set.of("candidateName", "openingTitle", "stageName");
+    /**
+     * {@code dueAt} (assessment deadline reminder, local time) and {@code portalLink} (candidate portal magic link of
+     * the interview slot choice / offer answer, D-rec-dev3-02/08) are filled by automatic messages only.
+     */
+    static final Set<String> PLACEHOLDERS = Set.of("candidateName", "openingTitle", "stageName", "dueAt",
+            "portalLink");
+    /**
+     * Template codes of the automatic messages other flows send through {@link #sendAutomatic} (the event name in upper
+     * snake case, D-rec-int-04). {@code INTERVIEW_SLOTS_PROPOSED} is the slot-choice invitation with
+     * {@code {{portalLink}}}, {@code INTERVIEW_SCHEDULED} the confirmation of a fixed slot (D-rec-r2-dev3-06). The
+     * frontend mirrors this list ({@code AUTOMATIC_MESSAGE_CODES} in {@code candidates/api.ts}).
+     */
+    public static final List<String> AUTOMATIC_CODES = List.of("INTERVIEW_SLOTS_PROPOSED", "INTERVIEW_SCHEDULED",
+            "INTERVIEW_RESCHEDULED", "INTERVIEW_CANCELLED", "INTERVIEW_REMINDER", "ASSESSMENT_ASSIGNED",
+            "ASSESSMENT_REMINDER", "OFFER_SENT");
     static final Pattern PLACEHOLDER = Pattern.compile("\\{\\{\\s*(\\w+)\\s*}}");
 
     public record Template(UUID id, String code, String purpose, String channel, String subjectVi, String bodyVi,
@@ -210,7 +224,17 @@ public class CandidateMessageService {
         return Optional.of(deliver(t.get(), candidateId, null, "vi-VN", values, false));
     }
 
-    /** {@code rec.InterviewScheduled} → {@code INTERVIEW_SCHEDULED}. */
+    /** True when the tenant has an active template for the automatic message {@code eventCode}. */
+    @RecTransactional(readOnly = true)
+    public boolean hasActiveTemplate(String eventCode) {
+        String code = templateCode(eventCode);
+        return templates().stream().anyMatch(x -> x.code().equals(code) && x.active());
+    }
+
+    /**
+     * {@code rec.InterviewScheduled} → {@code INTERVIEW_SCHEDULED}, {@code rec.InterviewSlotsProposed} →
+     * {@code INTERVIEW_SLOTS_PROPOSED}.
+     */
     static String templateCode(String eventCode) {
         String name = eventCode.startsWith("rec.") ? eventCode.substring(4) : eventCode;
         return name.replaceAll("([a-z0-9])([A-Z])", "$1_$2").replace('.', '_').toUpperCase(java.util.Locale.ROOT);

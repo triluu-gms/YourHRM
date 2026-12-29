@@ -30,6 +30,19 @@ import {
 import { ParseReviewDrawer } from './ParseReviewDrawer';
 import { ApplicationLinks, MessageTemplateSelect, NS, StageTag, useCodeLabel } from './components';
 
+/** Tag colour of a Core antivirus scan status (D-rec-r2-dev4-06). */
+const SCAN_COLOUR: Record<string, string> = {
+  PENDING: 'processing',
+  CLEAN: 'success',
+  SKIPPED: 'default',
+  INFECTED: 'error',
+  ERROR: 'warning',
+  UNKNOWN: 'default',
+};
+
+/** Core hands out a file only once its scan is CLEAN (or SKIPPED); no status = an older server, let it decide. */
+const fileOpenable = (f: FileView) => !f.scanStatus || f.scanStatus === 'CLEAN' || f.scanStatus === 'SKIPPED';
+
 /** Send one templated message (BR-REC-030); the body is rendered and delivered by the server, only the log is kept. */
 export function SendMessageDrawer({
   candidateId,
@@ -109,6 +122,8 @@ function FilesTab({ candidate }: { candidate: CandidateView }) {
           <Upload
             showUploadList={false}
             beforeUpload={(f) => {
+              // Over the global limit: refused here with the server's 413 message, nothing is sent (D-rec-r3-dev4-03).
+              if (!feedback.uploadAllowed(f)) return false;
               upload.mutate(f, { onSuccess: () => feedback.created(), onError: feedback.failed });
               return false;
             }}
@@ -131,6 +146,12 @@ function FilesTab({ candidate }: { candidate: CandidateView }) {
             dataIndex: 'parseStatus',
             render: (v: string) => (v ? <Tag>{t(`parseStatus.${v}`, { defaultValue: v })}</Tag> : null),
           },
+          {
+            title: t('field.scanStatus'),
+            dataIndex: 'scanStatus',
+            render: (v?: string | null) =>
+              v ? <Tag color={SCAN_COLOUR[v]}>{t(`scanStatus.${v}`, { defaultValue: v })}</Tag> : null,
+          },
           { title: t('field.uploadedAt'), dataIndex: 'uploadedAt', render: (v: string) => formatDateTime(v) },
           {
             title: '',
@@ -144,6 +165,8 @@ function FilesTab({ candidate }: { candidate: CandidateView }) {
                 ) : null}
                 <Button
                 size="small"
+                disabled={!fileOpenable(f)}
+                title={fileOpenable(f) ? undefined : t('file.notReady')}
                 onClick={() =>
                   void candidatesApi
                     .download(candidateId, f.id)

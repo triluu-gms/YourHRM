@@ -54,6 +54,7 @@
       "fileType": "Loại tệp",
       "fileName": "Tên tệp",
       "parseStatus": "Bóc tách CV",
+      "scanStatus": "Quét virus",
       "uploadedAt": "Tải lên lúc",
       "kind": "Loại",
       "matchedOn": "Trùng theo",
@@ -100,7 +101,8 @@
     },
     "file": {
       "upload": "Tải tệp lên",
-      "download": "Tải về"
+      "download": "Tải về",
+      "notReady": "Chưa tải về được: tệp đang quét virus hoặc không an toàn"
     },
     "fileType": {
       "CV": "CV",
@@ -113,6 +115,14 @@
       "HEALTH_CERT": "Giấy khám sức khỏe",
       "JUDICIAL_RECORD": "Lý lịch tư pháp",
       "ID_SCAN": "Bản chụp giấy tờ tùy thân"
+    },
+    "scanStatus": {
+      "PENDING": "Đang quét",
+      "CLEAN": "An toàn",
+      "SKIPPED": "Không quét",
+      "INFECTED": "Nhiễm mã độc",
+      "ERROR": "Lỗi quét",
+      "UNKNOWN": "Không rõ"
     },
     "parseStatus": {
       "PENDING": "Đang chờ",
@@ -157,7 +167,8 @@
       "moveSelectedTo": "Chuyển hồ sơ đã chọn tới…",
       "closed": "Đã kết thúc",
       "addStage": "Thêm vòng cho vị trí",
-      "seqHint": "Để trống để thêm vào cuối"
+      "seqHint": "Để trống để thêm vào cuối",
+      "addApplication": "Thêm hồ sơ"
     },
     "action": {
       "reject": "Loại",
@@ -181,7 +192,8 @@
       "new": "Thêm mẫu thư",
       "edit": "Mẫu thư",
       "inactive": "Ngừng dùng",
-      "placeholders": "Biến dùng được: {list}"
+      "placeholders": "Biến dùng được: {list}",
+      "automaticCodes": "Mã thư tự động: đặt đúng mã để hệ thống tự gửi thư này"
     },
     "pools": {
       "title": "Nguồn ứng viên tiềm năng",
@@ -264,6 +276,16 @@
       "OFFER": "Đề nghị",
       "GENERAL": "Chung"
     },
+    "automaticCode": {
+      "INTERVIEW_SLOTS_PROPOSED": "Mời chọn giờ phỏng vấn (có link cổng ứng viên)",
+      "INTERVIEW_SCHEDULED": "Xác nhận lịch phỏng vấn",
+      "INTERVIEW_RESCHEDULED": "Đổi lịch phỏng vấn",
+      "INTERVIEW_CANCELLED": "Hủy phỏng vấn",
+      "INTERVIEW_REMINDER": "Nhắc lịch phỏng vấn",
+      "ASSESSMENT_ASSIGNED": "Giao bài đánh giá",
+      "ASSESSMENT_REMINDER": "Nhắc hạn bài đánh giá",
+      "OFFER_SENT": "Gửi thư mời nhận việc (có link cổng ứng viên)"
+    },
     "parse": {
       "review": "Xác nhận bóc tách",
       "title": "Xác nhận thông tin bóc tách từ CV",
@@ -284,6 +306,18 @@
       "selection": "Phỏng vấn & offer",
       "preboarding": "Pre-boarding",
       "column": "Xử lý tiếp"
+    },
+    "intake": {
+      "title": "Thêm hồ sơ ứng tuyển",
+      "mode": "Ứng viên",
+      "modeNew": "Ứng viên mới",
+      "modeExisting": "Ứng viên có sẵn",
+      "candidate": "Chọn ứng viên",
+      "searchCandidate": "Tìm theo tên, e-mail…",
+      "employee": "Nhân viên (ứng viên nội bộ)",
+      "employeeHint": "Chọn nếu người này là nhân viên đang làm việc",
+      "searchEmployee": "Tìm nhân viên…",
+      "reused": "Đã dùng hồ sơ ứng viên có sẵn (của nhân viên hoặc trùng e-mail); thông tin vừa nhập không ghi đè hồ sơ."
     }
   },
   "errors": {

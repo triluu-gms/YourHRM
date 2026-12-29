@@ -27,10 +27,15 @@ import vn.yourhrm.shared.common.id.Ids;
  * <ol>
  *   <li>The opening must exist and be OPEN (422 {@code opening-not-open}).</li>
  *   <li>Candidate: {@code candidateId} when given (must be ACTIVE); otherwise the ACTIVE candidate with the same e-mail
- *       is re-used (one profile per person, BR-REC-020; the profile is not overwritten); otherwise a new profile is
- *       created from {@code candidate}. Phone / name + birth-date matches are returned as {@code possibleDuplicates}
+ *       is re-used (one profile per person, BR-REC-020; the profile is not overwritten), and for an internal applicant
+ *       ({@code internalEmploymentId}) the profile of the employee's earlier internal application is re-used first
+ *       ({@link #internalCandidate}, D-rec-r4-dev1-01); otherwise a new profile is
+ *       created from {@code candidate}. A re-used profile (internal or e-mail match) is reported as
+ *       {@code candidateReused} (D-rec-r5-dev1-03). Phone / name + birth-date matches are returned as {@code possibleDuplicates}
  *       for a human to merge, never merged here.</li>
- *   <li>One application per candidate and opening (409 {@code already-applied} with {@code applicationId}).</li>
+ *   <li>One application per candidate and opening, and per internal employee ({@code internalEmploymentId}) and
+ *       opening, the latter checked before the candidate is resolved (409 {@code already-applied} with
+ *       {@code applicationId} and {@code candidateId}; D-rec-r3-dev1-02).</li>
  *   <li>Screening answers are evaluated against the opening's questions ({@link ScreeningRules}); a knock-out only sets
  *       {@code knockout_flag} (BR-REC-026/028).</li>
  *   <li>The application starts ACTIVE in the pipeline's NEW stage with a {@code stage_history} row.</li>
@@ -56,8 +61,16 @@ public class ApplicationIntake {
             boolean selfService) {
     }
 
-    public record IntakeResult(UUID candidateId, boolean candidateCreated, UUID applicationId, UUID stageId,
-            boolean knockoutFlag, List<String> knockoutCodes, List<DuplicateView> possibleDuplicates) {
+    /**
+     * @param candidateCreated a new candidate profile was created from {@code candidate}
+     * @param candidateReused  the intake found an existing profile itself, the employee's internal candidate
+     *                         ({@link #internalCandidate}) or the ACTIVE candidate with the same e-mail, and used it
+     *                         without writing the submitted {@code candidate} data to it (D-rec-r5-dev1-03). False when
+     *                         the caller named the profile with {@code candidateId} (it chose that profile; nothing
+     *                         it entered was ignored) and when a profile was created.
+     */
+    public record IntakeResult(UUID candidateId, boolean candidateCreated, boolean candidateReused, UUID applicationId,
+            UUID stageId, boolean knockoutFlag, List<String> knockoutCodes, List<DuplicateView> possibleDuplicates) {
     }
 
     private final RecDb db;
@@ -88,7 +101,17 @@ public class ApplicationIntake {
         if (!"OPEN".equals(opening.get("status"))) {
             throw ApiException.unprocessable("opening-not-open", "The opening does not accept applications");
         }
+        if (req.internalEmploymentId() != null) {
+            requireNoInternalApplication(req.internalEmploymentId(), req.openingId());
+        }
         UUID candidateId = req.candidateId();
+        boolean reused = false;
+        if (candidateId == null && req.internalEmploymentId() != null) {
+            // D-rec-r4-dev1-01: re-use the profile of the employee's earlier internal application (not overwritten from
+            // the request, as with the e-mail match below); an explicit candidateId always wins
+            candidateId = internalCandidate(req.internalEmploymentId()).orElse(null);
+            reused = candidateId != null;                       // D-rec-r5-dev1-03
+        }
         boolean created = false;
         List<DuplicateView> dups = List.of();
         if (candidateId != null) {
@@ -104,6 +127,7 @@ public class ApplicationIntake {
                     : candidatesByEmail(req.candidate().email());
             if (byEmail.isPresent()) {
                 candidateId = byEmail.get();
+                reused = true;                                  // D-rec-r5-dev1-03: the submitted data is not written
             } else {
                 CandidateInput in = withSource(req.candidate(), source);
                 var r = candidates.create(in, req.selfService() || visibility.compensationVisible());
@@ -139,7 +163,48 @@ public class ApplicationIntake {
                 .param("emp", req.internalEmploymentId()).param("ko", ev.knockout())
                 .param("answers", json.writeValueAsString(ev.answers())).param("u", user).update();
         ApplicationStages.Moved m = stages.start(id, req.openingId(), user);
-        return new IntakeResult(candidateId, created, id, m.toStageId(), ev.knockout(), ev.knockoutCodes(), dups);
+        return new IntakeResult(candidateId, created, reused, id, m.toStageId(), ev.knockout(), ev.knockoutCodes(), dups);
+    }
+
+    /**
+     * D-rec-r3-dev1-02: one application per employee and opening, whatever the channel (internal board, recruiter
+     * screen) and whichever candidate profile the earlier application used. Checked before anything is written so the
+     * caller gets {@code already-applied} with the existing application instead of the unique index
+     * {@code application_internal_employment_uq} failing the insert with a generic {@code data-conflict}.
+     */
+    private void requireNoInternalApplication(UUID employmentId, UUID openingId) {
+        db.jdbc().sql("""
+                        select id, candidate_id from rec.application
+                         where internal_employment_id = :e and job_opening_id = :o
+                         order by applied_at, id limit 1""")
+                .param("e", employmentId).param("o", openingId)
+                .query((rs, n) -> new UUID[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)})
+                .optional().ifPresent(found -> {
+                    throw new ApiException(HttpStatus.CONFLICT, "already-applied",
+                            "The employee already applied to this opening",
+                            Map.of("applicationId", found[0].toString(), "candidateId", found[1].toString()));
+                });
+    }
+
+    /**
+     * The ACTIVE candidate an employee's earlier internal applications use (D-rec-r2-dev1-02, D-rec-r4-dev1-01), shared
+     * by the internal board ({@code PipelineCareerIntake}) and the recruiter path of {@link #submit}, so that one
+     * employee keeps one profile across openings.
+     *
+     * <p>Only ACTIVE profiles qualify: an ANONYMISED profile is never re-used (the person then gets a new profile), and
+     * a MERGED one no longer carries applications (the merge moved them to the survivor, which is found instead). When
+     * the earlier applications point at several ACTIVE profiles (created before the re-use existed, by a recruiter
+     * passing another {@code candidateId}, or after a merge was reverted), the profile of the <em>oldest</em>
+     * application wins ({@code applied_at}, then id): the choice is stable and does not flip to whichever profile
+     * was used last (D-rec-r5-dev1-01).
+     */
+    public Optional<UUID> internalCandidate(UUID employmentId) {
+        return db.jdbc().sql("""
+                        select a.candidate_id from rec.application a
+                          join rec.candidate c on c.tenant_id = a.tenant_id and c.id = a.candidate_id
+                         where a.internal_employment_id = :e and c.status = 'ACTIVE'
+                         order by a.applied_at, a.id limit 1""")
+                .param("e", employmentId).query(UUID.class).optional();
     }
 
     private Optional<UUID> candidatesByEmail(String email) {

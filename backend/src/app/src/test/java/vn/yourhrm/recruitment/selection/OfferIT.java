@@ -201,10 +201,23 @@ class OfferIT extends IntegrationTest {
         call(r, "POST", "/offers/" + offer + "/send", null).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("letter-required"));
         call(r, "POST", "/offers/" + offer + "/letter", null).andExpect(status().isOk());
+        ADMIN.update("""
+                insert into rec.candidate_message_template (tenant_id, code, purpose, channel, subject_vi, body_vi)
+                values (?, 'OFFER_SENT', 'OFFER', 'EMAIL', 'Thư mời nhận việc',
+                        'Chào {{candidateName}}, trả lời thư mời tại {{portalLink}}')""", w.tenant);
         call(r, "POST", "/offers/" + offer + "/send", null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SENT"));
         assertThat(ADMIN.queryForObject("select status from rec.application where id = ?", String.class,
                 app.application())).isEqualTo("OFFERED");
+        // D-rec-dev3-02: the OFFER_SENT message carries a portal link (purpose OFFER) to answer the offer
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from rec.candidate_message where tenant_id = ? and candidate_id = ?
+                   and template_code = 'OFFER_SENT'""", Integer.class, w.tenant, app.candidate())).isEqualTo(1);
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from rec.candidate_portal_token where tenant_id = ? and application_id = ?
+                   and purpose = 'OFFER' and expires_at > now() + interval '6 days'
+                   and expires_at <= now() + interval '8 days'""",
+                Integer.class, w.tenant, app.application())).isEqualTo(1);
         // the frozen terms are enforced by the database too
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> ADMIN.update(
                 "update rec.offer set base_salary_amount = 1 where id = ?", offer)).hasMessageContaining("frozen");
@@ -238,7 +251,8 @@ class OfferIT extends IntegrationTest {
                 .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code")
                         .value("decline-reason-required"));
         call(r, "POST", "/offers/" + v2 + "/response", "{\"response\":\"ACCEPT\"}").andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+                .andExpect(jsonPath("$.status").value("ACCEPTED"))
+                .andExpect(jsonPath("$.responseChannel").value("RECRUITER"));
         assertThat(ADMIN.queryForObject("select reserved_count from rec.requisition where id = ?", Integer.class,
                 app.requisition())).isEqualTo(1);
         assertThat(ADMIN.queryForObject("""
@@ -258,9 +272,19 @@ class OfferIT extends IntegrationTest {
 
         // renege releases the vacancy
         call(r, "POST", "/offers/" + v2 + "/renege", "{\"reasonCode\":\"counter_offer\"}").andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("RENEGED"));
+                .andExpect(jsonPath("$.status").value("RENEGED")).andExpect(jsonPath("$.renegedAt").isNotEmpty());
         assertThat(ADMIN.queryForObject("select reserved_count from rec.requisition where id = ?", Integer.class,
                 app.requisition())).isZero();
+        // D-rec-r2-dev3-01: the reneging time is stored (the frozen offer allows it), the answer time is kept
+        assertThat(ADMIN.queryForObject("""
+                select reneged_at is not null and responded_at is not null and reneged_at >= responded_at
+                  from rec.offer where id = ?""", Boolean.class, v2)).isTrue();
+        // the terms stay frozen, and reneged_at needs the RENEGED status
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> ADMIN.update(
+                "update rec.offer set base_salary_amount = 1 where id = ?", v2)).hasMessageContaining("frozen");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> ADMIN.update(
+                "update rec.offer set reneged_at = now() where id = ?", offer))
+                .hasMessageContaining("offer_reneged_at_ck");
         call(r, "GET", "/applications/" + app.application() + "/offers", null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2));
     }

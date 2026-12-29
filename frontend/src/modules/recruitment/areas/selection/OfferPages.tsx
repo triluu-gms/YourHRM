@@ -236,6 +236,14 @@ export function OfferDetailPage({ offerId }: { offerId: UUID }) {
               value: o.simulatedAt ? `${o.simLegalPackId} / ${o.simOverrideVersion} (${formatDateTime(o.simulatedAt)})` : null,
             },
             { label: t('field.letter'), value: o.offerLetterDocumentId ? t('common.yes') : t('common.none') },
+            {
+              label: t('field.response'),
+              value: o.respondedAt
+                ? `${formatDateTime(o.respondedAt)}${o.responseChannel ? ` (${t(`responseChannel.${o.responseChannel}`)})` : ''}`
+                : null,
+              hideEmpty: true,
+            },
+            { label: t('field.renegedAt'), value: o.renegedAt ? formatDateTime(o.renegedAt) : null, hideEmpty: true },
           ]}
         />
         {o.simEngineVersion === 'rec-stub-0' ? <Alert type="warning" showIcon message={t('offer.simulationStub')} /> : null}

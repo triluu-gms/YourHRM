@@ -31,12 +31,31 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  servlet:
+    # Servlet limit of every multipart upload, all modules (D-rec-r2-dev4-04, D-rec-r3-dev4-01; Spring's default is
+    # 1MB). Over it the request is refused with 413 "upload-too-large" (maxUploadBytes = the limit exceeded) before any
+    # module sees it. The per-file limit equals the default of Core's tenant setting core.document.max_upload_mb (20,
+    # BR-CORE-100 / NFR-CORE-010); the tenant / document-type / module limits (that setting when lower, a document
+    # type's max size, rec CV 10MB, rec scan_max_bytes ...) apply below it as 422 ("file-too-large", "cv-too-large").
+    # A tenant setting above 20 has no effect: this is the ceiling.
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 40MB
   security:
     oauth2:
       resourceserver:
         jwt:
           # Keycloak realm (ADR-0005). JWKS is fetched lazily and cached; no IdP call per request.
           issuer-uri: ${YHRM_JWT_ISSUER_URI:http://localhost:8180/realms/yourhrm}
+
+server:
+  tomcat:
+    # After refusing an upload (413 upload-too-large), Tomcat reads and discards the rest of the body up to this size so
+    # the client still gets the problem response; above it Tomcat drops the connection and the client sees a reset
+    # instead. Tomcat's default 2MB is below max-request-size, so an oversized request was reset (D-rec-r3-dev4-02).
+    # Kept above max-request-size (40MB) so a request somewhat over it still gets the 413 (D-rec-r3-dev4-01). A proxy /
+    # ingress in front must allow bodies of at least max-request-size.
+    max-swallow-size: 50MB
 
 management:
   endpoints:

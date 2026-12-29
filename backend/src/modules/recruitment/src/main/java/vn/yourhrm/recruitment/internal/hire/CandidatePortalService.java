@@ -59,13 +59,13 @@ public class CandidatePortalService {
 
     @RecTransactional
     public PortalView openInTenant(String token) {
-        Verified v = tokens.verify(token);
+        Verified v = tokens.verify(token, "OPEN");
         return view(v, v.link().applicationId() == null ? null : preboarding.checklistUnchecked(v.link().applicationId()));
     }
 
     @RecTransactional
     public PortalView submitInTenant(String token, String itemCode, String value, Map<String, String> details) {
-        Verified v = tokens.verify(token);
+        Verified v = tokens.verify(token, "SUBMIT_ITEM");
         if (!"PREBOARDING".equals(v.link().purpose())) {
             throw new ApiException(HttpStatus.FORBIDDEN, "portal-purpose", "This link does not open pre-boarding");
         }

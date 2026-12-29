@@ -225,6 +225,7 @@ public class OpeningService {
         }
         String questions = in.screeningQuestions() != null ? json.writeValueAsString(in.screeningQuestions())
                 : cur == null ? "[]" : cur.screeningQuestionsJson();
+        HiringTeamJson.validate(in.hiringTeam(), TeamMember::role);
         String team = in.hiringTeam() != null ? writeTeam(in.hiringTeam())
                 : cur == null ? writeTeam(defaultTeam(r)) : cur.hiringTeamJson();
         return new OpeningValues(titleVi, pick(blank(in.titleEn()), cur == null ? null : cur.titleEn()),

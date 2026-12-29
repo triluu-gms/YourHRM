@@ -54,6 +54,7 @@
       "fileType": "File type",
       "fileName": "File name",
       "parseStatus": "CV parsing",
+      "scanStatus": "Virus scan",
       "uploadedAt": "Uploaded at",
       "kind": "Kind",
       "matchedOn": "Matched on",
@@ -100,7 +101,8 @@
     },
     "file": {
       "upload": "Upload file",
-      "download": "Download"
+      "download": "Download",
+      "notReady": "Not available yet: the file is being scanned or is unsafe"
     },
     "fileType": {
       "CV": "CV",
@@ -113,6 +115,14 @@
       "HEALTH_CERT": "Health certificate",
       "JUDICIAL_RECORD": "Judicial record",
       "ID_SCAN": "Identity document scan"
+    },
+    "scanStatus": {
+      "PENDING": "Scanning",
+      "CLEAN": "Clean",
+      "SKIPPED": "Not scanned",
+      "INFECTED": "Infected",
+      "ERROR": "Scan failed",
+      "UNKNOWN": "Unknown"
     },
     "parseStatus": {
       "PENDING": "Pending",
@@ -157,7 +167,8 @@
       "moveSelectedTo": "Move selected to…",
       "closed": "Closed",
       "addStage": "Add stage to opening",
-      "seqHint": "Leave empty to append"
+      "seqHint": "Leave empty to append",
+      "addApplication": "Add application"
     },
     "action": {
       "reject": "Reject",
@@ -181,7 +192,8 @@
       "new": "New template",
       "edit": "Message template",
       "inactive": "Inactive",
-      "placeholders": "Available placeholders: {list}"
+      "placeholders": "Available placeholders: {list}",
+      "automaticCodes": "Automatic message codes: use one of these codes for the system to send the message on its own"
     },
     "pools": {
       "title": "Talent pools",
@@ -264,6 +276,16 @@
       "OFFER": "Offer",
       "GENERAL": "General"
     },
+    "automaticCode": {
+      "INTERVIEW_SLOTS_PROPOSED": "Invitation to pick an interview slot (with portal link)",
+      "INTERVIEW_SCHEDULED": "Interview schedule confirmation",
+      "INTERVIEW_RESCHEDULED": "Interview rescheduled",
+      "INTERVIEW_CANCELLED": "Interview cancelled",
+      "INTERVIEW_REMINDER": "Interview reminder",
+      "ASSESSMENT_ASSIGNED": "Assessment assigned",
+      "ASSESSMENT_REMINDER": "Assessment deadline reminder",
+      "OFFER_SENT": "Offer sent (with portal link)"
+    },
     "parse": {
       "review": "Review parsing",
       "title": "Confirm the parsed CV data",
@@ -284,6 +306,18 @@
       "selection": "Interviews & offer",
       "preboarding": "Pre-boarding",
       "column": "Next steps"
+    },
+    "intake": {
+      "title": "Add application",
+      "mode": "Candidate",
+      "modeNew": "New candidate",
+      "modeExisting": "Existing candidate",
+      "candidate": "Candidate",
+      "searchCandidate": "Search by name, e-mail…",
+      "employee": "Employee (internal applicant)",
+      "employeeHint": "Choose when this person is a current employee",
+      "searchEmployee": "Search employees…",
+      "reused": "An existing candidate profile was used (the employee's or one with the same e-mail); the details you entered did not overwrite it."
     }
   },
   "errors": {

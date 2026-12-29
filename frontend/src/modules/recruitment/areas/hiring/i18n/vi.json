@@ -149,7 +149,13 @@
     "period": "Kỳ",
     "totals": "Tổng hợp",
     "suppressed": "< 5 (ẩn)",
-    "notes": "Ghi chú"
+    "notes": "Ghi chú",
+    "dimension": "Nhóm theo",
+    "by": {
+      "source": "Nguồn tuyển",
+      "recruiter": "Người tuyển dụng (recruiter)"
+    },
+    "noRecruiter": "Chưa gán recruiter"
   },
   "report": {
     "source-effectiveness": "R-05 Hiệu quả nguồn tuyển",
@@ -173,6 +179,67 @@
     "dryRun": "Kiểm tra (không xóa)",
     "apply": "Ẩn danh hóa ngay",
     "applyConfirm": "Hủy khóa mã hóa và xóa dữ liệu cá nhân của các ứng viên hết hạn lưu giữ? Không thể hoàn tác.",
-    "result": "{eligible} ứng viên hết hạn, {held} đang bị giữ, đã ẩn danh {applied}."
+    "result": "{eligible} ứng viên hết hạn, {held} đang bị giữ, đã ẩn danh {applied}.",
+    "remaining": {
+      "title": "Ẩn danh hóa và các mục DPO cần xử lý tay",
+      "lookup": "Xem mục còn lại",
+      "anonymise": "Ẩn danh hóa ứng viên này",
+      "anonymiseConfirm": "Hủy khóa mã hóa và xóa dữ liệu cá nhân của ứng viên này? Không thể hoàn tác.",
+      "documents": "File trong kho tài liệu: {n} (xóa tay cho đến khi Core có API xóa)",
+      "calendarHint": "{n} sự kiện lịch trên Google / Microsoft 365 vẫn còn tên ứng viên. Hãy xóa tay trong lịch: connector lịch chưa xóa được.",
+      "calendarNone": "Không có sự kiện lịch bên ngoài.",
+      "provider": "Lịch",
+      "eventId": "Mã sự kiện",
+      "interviewId": "Mã buổi phỏng vấn",
+      "scheduledAt": "Giờ phỏng vấn",
+      "interviewStatus": "Trạng thái phỏng vấn",
+      "status": {
+        "DONE": "Đã ẩn danh hóa ứng viên. Các mục dưới đây chưa được xóa.",
+        "HELD": "Ứng viên đang bị giữ dữ liệu theo yêu cầu pháp lý: chưa ẩn danh hóa.",
+        "ALREADY": "Ứng viên đã được ẩn danh hóa trước đó.",
+        "ACTIVE": "Ứng viên chưa được ẩn danh hóa. Các mục nằm ngoài hệ thống:",
+        "ANONYMISED": "Ứng viên đã được ẩn danh hóa. Các mục ngoài hệ thống còn phải xóa:"
+      },
+      "providers": {
+        "google": "Google Calendar",
+        "m365": "Microsoft 365"
+      }
+    }
+  },
+  "board": {
+    "title": "Bảng tin tuyển dụng nội bộ",
+    "subTitle": "Các vị trí đang mở cho nhân viên ứng tuyển nội bộ",
+    "search": "Tìm theo mã hoặc tên vị trí",
+    "empty": "Hiện chưa có vị trí nội bộ nào đang mở",
+    "code": "Mã",
+    "job": "Vị trí",
+    "orgUnit": "Đơn vị",
+    "location": "Địa điểm",
+    "jobLevel": "Cấp bậc",
+    "salary": "Mức lương",
+    "vacancies": "Số lượng",
+    "validThrough": "Hạn nộp",
+    "view": "Xem và ứng tuyển",
+    "description": "Mô tả công việc",
+    "requirements": "Yêu cầu",
+    "applyTitle": "Nộp hồ sơ ứng tuyển",
+    "employment": "Hợp đồng dùng để ứng tuyển",
+    "cv": "CV (không bắt buộc)",
+    "cvHint": "PDF, DOC, DOCX hoặc ảnh chụp",
+    "chooseCv": "Chọn tệp CV",
+    "apply": "Nộp hồ sơ",
+    "applied": "Đã nộp hồ sơ ứng tuyển. Bộ phận tuyển dụng sẽ liên hệ với bạn.",
+    "alreadyApplied": "Bạn đã ứng tuyển vị trí này",
+    "noEmployment": "Không tìm thấy hợp đồng lao động của bạn nên chưa thể ứng tuyển. Hãy liên hệ bộ phận nhân sự.",
+    "yes": "Có",
+    "no": "Không",
+    "filterOrgUnit": "Lọc theo đơn vị",
+    "filterLocation": "Lọc theo địa điểm",
+    "filterJobLevel": "Lọc theo cấp bậc",
+    "allOrgUnits": "Tất cả đơn vị",
+    "allLocations": "Tất cả địa điểm",
+    "allJobLevels": "Tất cả cấp bậc",
+    "clearFilters": "Xóa bộ lọc",
+    "noMatch": "Không có vị trí nào khớp với bộ lọc"
   }
 }

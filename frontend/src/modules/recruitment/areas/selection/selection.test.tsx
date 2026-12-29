@@ -152,6 +152,35 @@ describe('selection area', () => {
     expect(await screen.findByTestId('finding-probation-too-long')).toHaveTextContent('Probation of 90 days exceeds 60');
   });
 
+  it('shows that the candidate answered the offer through the portal (D-rec-dev3-02)', async () => {
+    meWithRec(P.OFFER_VIEW);
+    server.use(
+      http.get(`${API}/recruitment/offers/${O1}`, () =>
+        HttpResponse.json({ ...offer, status: 'ACCEPTED', respondedAt: '2026-12-20T03:00:00Z', responseChannel: 'PORTAL' }),
+      ),
+    );
+    renderPage(<OfferDetailPage offerId={O1} />);
+    expect(await screen.findByText('Ứng viên trả lời lúc')).toBeInTheDocument();
+    expect(screen.getByText(/ứng viên trả lời qua cổng ứng viên/)).toBeInTheDocument();
+  });
+
+  it('shows when an accepted offer was reneged (D-rec-r2-dev3-01)', async () => {
+    meWithRec(P.OFFER_VIEW);
+    server.use(
+      http.get(`${API}/recruitment/offers/${O1}`, () =>
+        HttpResponse.json({
+          ...offer,
+          status: 'RENEGED',
+          respondedAt: '2026-10-01T03:00:00Z',
+          responseChannel: 'PORTAL',
+          renegedAt: '2026-12-20T03:00:00Z',
+        }),
+      ),
+    );
+    renderPage(<OfferDetailPage offerId={O1} />);
+    expect(await screen.findByText('Bội ước lúc')).toBeInTheDocument();
+  });
+
   it('shows the offer analytics and interviewer activity', async () => {
     meWithRec(P.SELECTION_REPORT_VIEW);
     const analytics: OfferAnalytics = {
@@ -159,7 +188,12 @@ describe('selection area', () => {
       to: '2026-11-30',
       sent: 4,
       byStatus: { ACCEPTED: 2, DECLINED: 1, EXPIRED: 1 },
+      applicationsDecided: 4,
+      applicationsAccepted: 2,
+      applicationsReneged: 1,
       acceptanceRate: 0.5,
+      renegedRate: 0.125,
+      outcomesByApplication: { ACCEPTED: 1, RENEGED: 1, DECLINED: 1, EXPIRED: 1 },
       declineReasons: { SALARY: 1 },
       compaRatio: { '<0.8': 0, '1-1.1': 2 },
       outOfBand: 1,
@@ -189,5 +223,11 @@ describe('selection area', () => {
     expect(screen.getByText('SALARY')).toBeInTheDocument();
     expect(screen.getAllByText('50 %').length).toBeGreaterThan(0);
     expect(screen.getByText('33,3 %')).toBeInTheDocument();
+    // D-rec-dev3-17: the rate is per application, with the reneged rate beside it
+    expect(screen.getByText('Tỷ lệ nhận (theo hồ sơ)')).toBeInTheDocument();
+    expect(screen.getByText('2/4 hồ sơ')).toBeInTheDocument();
+    expect(screen.getByText('Tỷ lệ bội ước')).toBeInTheDocument();
+    expect(screen.getByText('12,5 %')).toBeInTheDocument();
+    expect(screen.getByText('Kết quả theo hồ sơ')).toBeInTheDocument();
   });
 });
