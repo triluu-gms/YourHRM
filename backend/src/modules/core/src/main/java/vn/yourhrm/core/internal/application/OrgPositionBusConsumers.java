@@ -174,8 +174,11 @@ final class OrgPositionBusConsumers {
     }
 
     /**
-     * {@code core.ReorgMapping} (BR-CORE-014, GAP-053): {@code people.ReorgMappingCompleted {packageId, moved,
-     * failed | failures[]}} completes an activated package (ACTIVE or ACTIVATED_WITH_ERRORS).
+     * {@code core.ReorgMapping} (BR-CORE-014, GAP-053): {@code people.ReorgMappingCompleted {packageId, batchId, moved,
+     * failed | failures[]}} completes an activated package (ACTIVE or ACTIVATED_WITH_ERRORS); a later one for the same
+     * package (People re-ran its batch after fixes, CORE-P2-40) updates the mappings and turns the package ACTIVE once
+     * no failure remains. Deduplicated per event id by the inbox; a repeated report with the same content changes
+     * nothing.
      */
     @Component
     static class ReorgMappingConsumer implements BusConsumer {
@@ -216,14 +219,17 @@ final class OrgPositionBusConsumers {
                 JsonNode list = p.get("failures");
                 if (list != null && list.isArray()) {
                     for (JsonNode f : list) {
-                        failures.add(new Failure(uuid(f, "employmentId"), text(f, "error")));
+                        // People sends errorCode (people.ReorgMappingCompleted v1); "error" is the older name
+                        String error = text(f, "errorCode");
+                        failures.add(new Failure(uuid(f, "employmentId"), error != null ? error : text(f, "error")));
                     }
                 } else {
                     for (int i = 0; i < integer(p, "failed"); i++) {
                         failures.add(new Failure(null, null));
                     }
                 }
-                reorgs.mappingCompleted(packageId, integer(p, "moved"), failures);
+                reorgs.mappingCompleted(packageId, integer(p, "moved"), failures, uuid(p, "batchId"),
+                        event.eventId());
                 return true;
             });
         }

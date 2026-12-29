@@ -6,11 +6,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { usePermission } from '@/shared/auth';
-import { ConfirmButton, DataTable, FormDrawer, PageHeader, useFeedback } from '@/shared/components';
+import { ConfirmButton, DataTable, FormDrawer, PageHeader, UserLookupPicker, useFeedback } from '@/shared/components';
 import { DATE_FORMAT, ISO_DATE, formatDate, localizedName } from '@/shared/format';
 import { CorePermissions as P } from '../../permissions';
 import { myDelegationsQuery, processTypesQuery, tasksQuery, useCreateDelegation, useRevokeDelegation } from './queries';
-import { UserPicker, WorkflowStatusTag } from './common';
+import { WorkflowStatusTag } from './common';
 import type { DelegationView } from './api';
 import './i18n';
 
@@ -194,7 +194,8 @@ function CreateDelegationDrawer({ open, onClose }: { open: boolean; onClose: () 
       <Alert type="info" showIcon style={{ marginBottom: 16 }} message={t('delegation.hint')} />
       <Form<FormValues> form={form} layout="vertical" requiredMark="optional">
         <Form.Item name="delegateUserId" label={t('delegation.delegate')} rules={[{ required: true, message: t('delegation.delegateRequired') }]}>
-          <UserPicker />
+          {/* CORE-P2-41: any user may delegate, so the picker uses the open lookup, not GET /core/users */}
+          <UserLookupPicker />
         </Form.Item>
         <Form.Item
           name="period"

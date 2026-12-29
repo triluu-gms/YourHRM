@@ -187,7 +187,9 @@
     "english": "English",
     "unknownEmployee": "Nhân viên ngoài phạm vi xem",
     "unknownRef": "(không xác định)",
-    "searchEmployee": "Tìm theo tên hoặc mã nhân viên"
+    "searchEmployee": "Tìm theo tên hoặc mã nhân viên",
+    "searchUser": "Tìm người dùng theo tên (ít nhất 2 ký tự)",
+    "noUsersFound": "Không tìm thấy người dùng"
   },
   "error": {
     "title": "Đã xảy ra lỗi",

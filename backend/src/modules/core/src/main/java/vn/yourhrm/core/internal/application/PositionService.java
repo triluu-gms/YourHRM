@@ -340,6 +340,13 @@ public class PositionService implements Positions {
 
     // ------------------------------------------------------------------------------------------------ Positions API
 
+    /** Overrides the interface default, which would call {@link #find(Collection, LocalDate)} outside a transaction. */
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<PositionInfo> find(UUID positionId, LocalDate asOf) {
+        return find(List.of(positionId), asOf).stream().findFirst();
+    }
+
     @Override
     @Transactional(readOnly = true)
     public List<PositionInfo> find(Collection<UUID> positionIds, LocalDate asOf) {
@@ -363,37 +370,65 @@ public class PositionService implements Positions {
             UUID excludingEmploymentId) {
         LocalDate date = from == null ? clock.today() : from;
         String mode = controlMode(legalEntityId, date);
-        if ("OFF".equals(mode)) {
-            return new ControlResult(mode, "OK", List.of(), null, null, null);
-        }
-        String failing = "STRICT".equals(mode) ? "BLOCK" : "WARN";
-        if (positionId == null) {
-            return new ControlResult(mode, failing, List.of("position-required"), null, null, null);
-        }
-        Optional<PositionView> p = findView(positionId, date);
-        if (p.isEmpty()) {
-            return new ControlResult(mode, failing, List.of("unknown-position"), null, null, null);
-        }
-        PositionView v = p.get();
-        List<String> reasons = new ArrayList<>();
-        if (legalEntityId != null && !legalEntityId.equals(v.legalEntityId())) {
-            reasons.add("position-other-legal-entity");
-        }
-        if ("FROZEN".equals(v.status())) {
-            reasons.add("position-frozen");
-        } else if (!"ACTIVE".equals(v.status())) {
-            reasons.add("position-not-active");
-        }
-        List<Holder> h = holderMap(List.of(positionId), date).getOrDefault(positionId, List.of()).stream()
-                .filter(x -> !Objects.equals(x.employmentId(), excludingEmploymentId)).toList();
-        BigDecimal filled = sumFte(h);
         BigDecimal wanted = fte == null ? BigDecimal.ONE : fte;
-        BigDecimal remaining = v.fteBudget().subtract(filled).setScale(2, RoundingMode.HALF_UP);
-        if (remaining.compareTo(wanted) < 0) {
-            reasons.add("position-full");
+        PositionView v = positionId == null ? null : findView(positionId, date).orElse(null);
+        BigDecimal filled = null;
+        if (v != null && !"OFF".equals(mode)) {
+            filled = sumFte(holderMap(List.of(positionId), date).getOrDefault(positionId, List.of()).stream()
+                    .filter(x -> !Objects.equals(x.employmentId(), excludingEmploymentId)).toList());
         }
-        return new ControlResult(mode, reasons.isEmpty() ? "OK" : failing, reasons, v.fteBudget(), filled,
-                remaining.max(BigDecimal.ZERO));
+        Seat seat = v == null ? null : new Seat(v.legalEntityId(), v.status(), v.fteBudget());
+        return decide(mode, legalEntityId, positionId, seat, filled, wanted, date,
+                v == null ? null : v.orgUnitId());
+    }
+
+    /** What {@link #decide} needs of a position version. */
+    record Seat(UUID legalEntityId, String status, BigDecimal fteBudget) {
+    }
+
+    /**
+     * The pure position-control rule (CORE-P2-38, unit-tested). {@code seat} null with a {@code positionId} = unknown
+     * position; {@code filledByOthers} null = holders not looked up (OFF mode).
+     */
+    static ControlResult decide(String mode, UUID legalEntityId, UUID positionId, Seat seat, BigDecimal filledByOthers,
+            BigDecimal wanted, LocalDate asOf, UUID positionOrgUnitId) {
+        String control = "STRICT".equals(mode) ? "BLOCK" : "SOFT".equals(mode) ? "WARN" : null;
+        List<String> integrity = new ArrayList<>();
+        List<String> controls = new ArrayList<>();
+        BigDecimal remaining = null;
+        if (positionId == null) {
+            if ("STRICT".equals(mode)) {
+                controls.add(POSITION_REQUIRED);
+            }
+        } else if (seat == null) {
+            integrity.add(UNKNOWN_POSITION);
+        } else {
+            if (legalEntityId != null && !legalEntityId.equals(seat.legalEntityId())) {
+                integrity.add(POSITION_OTHER_LEGAL_ENTITY);
+            }
+            if ("CLOSED".equals(seat.status())) {
+                integrity.add(POSITION_CLOSED);
+            } else if ("FROZEN".equals(seat.status())) {
+                controls.add(POSITION_FROZEN);
+            } else if (!"ACTIVE".equals(seat.status())) {
+                controls.add(POSITION_NOT_ACTIVE);
+            }
+            if (filledByOthers != null) {
+                BigDecimal left = seat.fteBudget().subtract(filledByOthers).setScale(2, RoundingMode.HALF_UP);
+                if (left.compareTo(wanted) < 0) {
+                    controls.add(POSITION_FULL);
+                }
+                remaining = left.max(BigDecimal.ZERO);
+            }
+        }
+        List<String> reasons = new ArrayList<>(integrity);
+        if (control != null) {
+            reasons.addAll(controls);
+        }
+        String decision = !integrity.isEmpty() ? "BLOCK" : reasons.isEmpty() ? "OK" : control;
+        return new ControlResult(mode, decision, List.copyOf(reasons), seat == null ? null : seat.fteBudget(),
+                filledByOthers, remaining, wanted, asOf, positionId, positionOrgUnitId,
+                seat == null ? null : seat.legalEntityId(), seat == null ? null : seat.status());
     }
 
     /** The effective {@code core.position_control} of a legal entity on a date (OFF when settings are unavailable). */

@@ -179,8 +179,8 @@ describe('DelegationsPage', () => {
     server.use(
       http.get(`${API}/core/process-types`, () => HttpResponse.json(processTypes)),
       http.get(`${API}/core/workflow/delegations/mine`, () => HttpResponse.json([delegation])),
-      http.get(`${API}/core/users`, () =>
-        HttpResponse.json({ items: [{ id: DELEGATE, login: 'btran', displayName: 'Trần Thị B', email: null, status: 'ACTIVE' }], total: 1, page: 0, size: 20 }),
+      http.get(`${API}/core/users/lookup`, () =>
+        HttpResponse.json([{ userId: DELEGATE, displayName: 'Trần Thị B', jobTitleName: 'Kế toán', orgUnitName: null }]),
       ),
       http.post(`${API}/core/workflow/delegations`, async ({ request }) => {
         created = await request.json();
@@ -204,8 +204,8 @@ describe('DelegationsPage', () => {
     const drawer = await screen.findByRole('dialog');
     const picker = within(drawer).getAllByRole('combobox')[0]!;
     await user.click(picker);
-    await user.type(picker, 'btran');
-    await pickOption('Trần Thị B (btran)', user);
+    await user.type(picker, 'tran');
+    await pickOption('Trần Thị B · Kế toán', user);
     await user.click(within(drawer).getByRole('button', { name: 'Delegate' }));
     await waitFor(() => expect(created).toBeDefined());
     expect(created).toEqual({
