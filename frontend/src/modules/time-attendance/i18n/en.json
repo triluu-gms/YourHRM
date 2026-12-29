@@ -16,6 +16,7 @@
       "enrolmentMappings": "Enrolment mappings",
       "punchQuarantine": "Unmatched punches",
       "punchImports": "Punch import batches",
+      "punchLayouts": "Punch file layouts",
       "timesheets": "Timesheets",
       "employeeTimesheet": "Employee timesheet",
       "leaveGroup": "Leave",
