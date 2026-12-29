@@ -30,7 +30,7 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
  * the export request, the download link and the archive passphrase. The owner's export stays open while the tenant is
  * suspended or terminating (suspension allow-list, BR-SAAS-017).
  */
-@RestController
+@RestController("saasOffboardingController")
 @RequestMapping("/api/v1/saas/offboarding")
 class OffboardingController {
 

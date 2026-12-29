@@ -33,7 +33,7 @@ import vn.yourhrm.shared.common.error.ApiException;
  * OAuth 2.0 token endpoint (client credentials, BR-SAAS-056). Authentication, rate limits and idempotency are done by
  * the {@link PublicApiFilter}; the API client's scopes by {@link PublicApiService}.
  */
-@RestController
+@RestController("saasPublicApiController")
 @RequestMapping("/api/public")
 class PublicApiController {
 

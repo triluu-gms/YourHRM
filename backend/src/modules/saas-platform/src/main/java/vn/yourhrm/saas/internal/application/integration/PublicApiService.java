@@ -35,7 +35,7 @@ import vn.yourhrm.shared.common.time.BusinessClock;
  * {@code personal_data:read}, {@code PAY} fields only with {@code pay_data:read}, undeclared keys dropped. Also
  * renders the OpenAPI 3 document of the version.
  */
-@Service
+@Service("saasPublicApiService")
 public class PublicApiService {
 
     public static final int DEFAULT_LIMIT = 50;

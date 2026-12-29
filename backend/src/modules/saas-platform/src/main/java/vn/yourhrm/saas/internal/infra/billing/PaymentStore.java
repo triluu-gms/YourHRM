@@ -14,7 +14,7 @@ import vn.yourhrm.saas.internal.infra.PlatformDb;
 import vn.yourhrm.saas.internal.infra.SaasDb;
 
 /** Payments ({@code saas.payment}) and bank statement lines ({@code saas.bank_statement_line}), BR-SAAS-016. */
-@Repository
+@Repository("saasPaymentStore")
 public class PaymentStore {
 
     public record PaymentRow(UUID tenantId, UUID id, UUID invoiceId, String invoiceNo, String method,
