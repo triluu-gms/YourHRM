@@ -24,8 +24,8 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
  * Dev1 ppl-p2, BR-PPL-038: who holds which position (people side of position occupancy, BR-CORE-024) and the state
  * of each seat against Core's FTE budget (vacant / partly filled / filled / over budget). Holders are the current
  * assignment versions (any type: a concurrent line holds its seat with its FTE) of employments that are not cancelled
- * or terminated. Also the position-control check of an assignment (BR-CORE-023), applied by
- * {@code AssignmentReferences}: STRICT blocks, SOFT warns, OFF / no budget accepts.
+ * or terminated. The position-control decision itself is Core's {@code Positions.checkAssignment} (CORE-P2-38), called
+ * by {@code AssignmentReferences}.
  */
 @Service
 public class PositionIncumbencyService {
@@ -42,13 +42,6 @@ public class PositionIncumbencyService {
     public record Occupancy(UUID positionId, String code, String title, UUID orgUnitId, BigDecimal fteBudget,
             String positionStatus, BigDecimal filledFte, int headcount, BigDecimal vacantFte, String state,
             List<Holder> holders) {
-    }
-
-    /** {@code decision}: OK, WARN (SOFT) or BLOCK (STRICT); reasons {@code position-full}, {@code position-frozen} ... */
-    public record ControlResult(String mode, String decision, List<String> reasons, BigDecimal fteBudget,
-            BigDecimal filledFte) {
-
-        static final ControlResult OK = new ControlResult("OFF", "OK", List.of(), null, null);
     }
 
     /** A member of an org unit on a date (Core's reorg mapping list, C-10). */
@@ -171,39 +164,5 @@ public class PositionIncumbencyService {
         }
         int c = filled.compareTo(budget);
         return c < 0 ? "PARTIALLY_FILLED" : c == 0 ? "FILLED" : "OVER_BUDGET";
-    }
-
-    /**
-     * Position control for assigning {@code fte} of {@code excludingEmploymentId} to {@code positionId} from
-     * {@code from} (BR-CORE-023): the employee's own current holding is not counted.
-     */
-    @HrTransactional(readOnly = true)
-    public ControlResult check(UUID positionId, BigDecimal fte, LocalDate from, UUID excludingEmploymentId) {
-        if (positionId == null) {
-            return ControlResult.OK;
-        }
-        PositionBudget b = directory.budgets(List.of(positionId), from).get(positionId);
-        if (b == null || b.controlMode() == null || "OFF".equals(b.controlMode())) {
-            return ControlResult.OK;
-        }
-        BigDecimal filled = holders(List.of(positionId), from).getOrDefault(positionId, List.of()).stream()
-                .filter(h -> !h.employmentId().equals(excludingEmploymentId))
-                .map(Holder::fte).reduce(BigDecimal.ZERO, BigDecimal::add);
-        return decide(b, filled, fte == null ? BigDecimal.ONE : fte);
-    }
-
-    /** The pure rule (unit-tested). */
-    public static ControlResult decide(PositionBudget b, BigDecimal filledByOthers, BigDecimal fte) {
-        List<String> reasons = new ArrayList<>();
-        if ("FROZEN".equals(b.status())) {
-            reasons.add("position-frozen");
-        } else if (b.status() != null && !"ACTIVE".equals(b.status())) {
-            reasons.add("position-not-active");
-        }
-        if (b.fteBudget() != null && filledByOthers.add(fte).compareTo(b.fteBudget()) > 0) {
-            reasons.add("position-full");
-        }
-        String decision = reasons.isEmpty() ? "OK" : "STRICT".equals(b.controlMode()) ? "BLOCK" : "WARN";
-        return new ControlResult(b.controlMode(), decision, List.copyOf(reasons), b.fteBudget(), filledByOthers);
     }
 }

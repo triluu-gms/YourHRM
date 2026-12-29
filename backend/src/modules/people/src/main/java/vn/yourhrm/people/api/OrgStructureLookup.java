@@ -5,19 +5,17 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Lookup of Core's org units and positions as of a date (IN-02 / IN-03; US-PPL-033/034). Core's published API has no
- * such lookup yet (only {@code JobCatalogue}, {@code MinWageRegions}), and People's DB role cannot read
- * {@code core.org_unit_version} / {@code core.position_version}. Declared here so People can validate the soft
- * references of an assignment and walk the position hierarchy for position-based managers; it should move to
- * {@code vn.yourhrm.core.api} and be implemented by Core (a Core class cannot implement a People interface without a
- * module cycle).
+ * Lookup of Core's org units and positions as of a date (IN-02 / IN-03; US-PPL-033/034). Implemented by People's
+ * {@code CoreOrgStructureLookup} over Core's {@code core.api.OrgStructure} and {@code Positions} (CORE-P2-39), so
+ * People validates the soft references of an assignment and walks the position hierarchy for position-based managers.
  *
- * <p>Fallback {@link #NONE}: {@link #available()} is false; org unit and position ids are then accepted unvalidated and
- * a manager cannot be derived from a position (the line manager must be named explicitly).
+ * <p>Fallback {@link #NONE} (only in a context without Core): {@link #available()} is false; org unit and position ids
+ * are then accepted unvalidated and a manager cannot be derived from a position.
  */
 public interface OrgStructureLookup {
 
-    record OrgUnitRef(UUID id, UUID legalEntityId, UUID locationId) {
+    /** {@code active}: false when the unit's version on the date is CLOSED. */
+    record OrgUnitRef(UUID id, UUID legalEntityId, UUID locationId, boolean active) {
     }
 
     /** {@code reportsToPositionId}: the manager position (next level up), null at the top. */
@@ -33,7 +31,7 @@ public interface OrgStructureLookup {
     /** The position version in effect on {@code asOf}; empty when it does not exist then. */
     Optional<PositionRef> position(UUID positionId, LocalDate asOf);
 
-    /** STUB until Core publishes the lookup. */
+    /** Fallback without Core (unit tests, slices). */
     OrgStructureLookup NONE = new OrgStructureLookup() {
         @Override
         public boolean available() {
@@ -52,7 +50,7 @@ public interface OrgStructureLookup {
 
         @Override
         public String toString() {
-            return "OrgStructureLookup.NONE (Core org/position lookup not published: references unvalidated)";
+            return "OrgStructureLookup.NONE (no Core: references unvalidated)";
         }
     };
 }

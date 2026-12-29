@@ -99,7 +99,14 @@ class AssignmentLinesIT extends AssignmentTestSupport {
     @Test
     void theConcurrentPositionCannotBeThePrimaryOne() throws Exception {
         World w = world("asg-concurrent-same");
-        UUID position = UUID.randomUUID();
+        // CORE-P2-39/44: a real Core position (an unknown id is an integrity error of Core's checkAssignment)
+        UUID job = vn.yourhrm.shared.common.id.Ids.newId();
+        ADMIN.update("insert into core.job_title (tenant_id, id, code, name_vi) values (?, ?, 'NV', 'Nhân viên')",
+                w.tenant(), job);
+        UUID position = UUID.fromString(read(postJson(FIX.owner(w.tenant()), "/api/v1/core/positions", """
+                {"code":"P-01","validFrom":"%s","attributes":{"jobTitleId":"%s","orgUnitId":"%s","fteBudget":2,
+                 "status":"ACTIVE"}}""".formatted(TestFixtures.EPOCH, job, w.unit().id()))
+                .andExpect(status().isCreated()), "$.id"));
         UUID primary = ADMIN.queryForObject("""
                 select id from hr.assignment where employment_id = ? and superseded_at is null""", UUID.class,
                 w.emp().employmentId());
