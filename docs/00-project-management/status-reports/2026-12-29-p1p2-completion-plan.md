@@ -100,7 +100,7 @@ DEV làm cả backend lẫn frontend, kèm test. Các mục dưới đây là đ
 - Commit nhỏ, mỗi commit một BR. Message theo dạng `module: ... (BR-...)`, kết thúc bằng dòng Co-Authored-By.
 - **Không push, không merge** sang nhánh khác.
 - Test phải chạy được:
-  - backend: `export JAVA_HOME=/u02/code/jdk25`. Chạy test của module mình qua `./gradlew --offline :app:test --tests 'vn.yourhrm.<module>.*'`. Heap 3g dùng init script `/tmp/claude-54325/s/780808033031/scratchpad/heap3g.gradle`.
+  - backend: `export JAVA_HOME=/u02/code/jdk25`. Chạy test của module mình qua `./gradlew --offline :app:test --tests 'vn.yourhrm.<module>.*'`. Dùng init script `-I /home/luunt/.gradle/p2c-test.gradle`: heap 3g, tối đa 2 context, pool DB 3 kết nối.
   - frontend: `npx tsc -b --noEmit` và `npx vitest run --no-file-parallelism src/modules/<module>`.
   - Postgres có giới hạn kết nối. Không chạy song song nhiều lệnh test Gradle, và không đặt `spring.test.context.cache.maxSize` lớn hơn 2.
 - Báo cáo bằng tiếng Việt, gồm các mục:
