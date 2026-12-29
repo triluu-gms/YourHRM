@@ -92,6 +92,8 @@ export const peopleMenu: MenuEntry[] = [
       { key: 'people-appraisal-templates', labelKey: 'nav.people.appraisalTemplates', path: '/people/appraisal-templates', permissions: [P.APPRAISAL_UPDATE] }, // Dev2 p2c
       { key: 'people-kpis', labelKey: 'nav.people.kpiLibrary', path: '/people/kpis', permissions: [P.APPRAISAL_UPDATE] }, // Dev2 p2c
       { key: 'people-training-sessions', labelKey: 'nav.people.trainingSessions', path: '/people/training-sessions', permissions: [P.TRAINING_VIEW] },
+      { key: 'people-training-courses', labelKey: 'nav.people.trainingCourses', path: '/people/training-courses', permissions: [P.TRAINING_VIEW] }, // Dev2 p2c
+      { key: 'people-training-bonds', labelKey: 'nav.people.trainingBonds', path: '/people/training-bonds', permissions: [P.TRAINING_VIEW] }, // Dev2 p2c
       { key: 'people-training-compliance', labelKey: 'nav.people.trainingCompliance', path: '/people/training-compliance', permissions: [P.TRAINING_VIEW] },
       { key: 'people-expense-claims', labelKey: 'nav.people.expenseClaims', path: '/people/expense-claims', permissions: [P.EXPENSE_VIEW] },
       { key: 'people-expense-exports', labelKey: 'nav.people.expenseExports', path: '/people/expense-exports', permissions: [P.EXPENSE_EXPORT] },

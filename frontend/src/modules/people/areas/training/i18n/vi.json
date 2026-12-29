@@ -80,6 +80,96 @@
     "commitment": "Thời gian cam kết",
     "refund": "Số tiền hoàn trả"
   },
+  "courses": {
+    "title": "Danh mục khóa học",
+    "intro": "Khóa học nội bộ / bên ngoài, chi phí, hiệu lực, chứng chỉ và huấn luyện an toàn.",
+    "empty": "Chưa có khóa học",
+    "new": "Thêm khóa học",
+    "edit": "Sửa khóa học",
+    "code": "Mã khóa",
+    "name": "Tên khóa học",
+    "category": "Nhóm",
+    "deliveryMode": "Hình thức",
+    "provider": "Đơn vị đào tạo",
+    "duration": "Thời lượng (giờ)",
+    "cost": "Chi phí mặc định",
+    "validity": "Hiệu lực (tháng)",
+    "flags": "Đặc điểm",
+    "certificate": "Cấp chứng chỉ",
+    "safety": "An toàn VSLĐ",
+    "issuesCertificate": "Cấp chứng chỉ khi đạt",
+    "certificateType": "Loại chứng chỉ",
+    "safetyTraining": "Huấn luyện an toàn, vệ sinh lao động",
+    "safetyGroup": "Nhóm huấn luyện",
+    "safetyGroupN": "Nhóm {n}",
+    "description": "Mô tả",
+    "active": "Đang dùng",
+    "inactive": "Ngừng dùng",
+    "saved": "Đã lưu khóa học"
+  },
+  "deliveryModes": {
+    "INTERNAL": "Nội bộ",
+    "EXTERNAL": "Bên ngoài"
+  },
+  "detail": {
+    "edit": "Sửa lớp",
+    "saved": "Đã lưu lớp",
+    "trainer": "Giảng viên",
+    "location": "Địa điểm",
+    "complete": "Kết thúc lớp",
+    "completeConfirm": "Kết thúc lớp? Học viên đạt được ghi nhận quá trình đào tạo và chứng chỉ (nếu có).",
+    "completed": "Đã kết thúc lớp: {passed} đạt, {failed} không đạt, {certificates} chứng chỉ",
+    "nominate": "Chỉ định học viên",
+    "nominated": "Đã ghi danh {count} học viên",
+    "recordAttendance": "Điểm danh",
+    "attendanceDate": "Ngày học",
+    "present": "Có mặt",
+    "attendanceSaved": "Đã lưu điểm danh",
+    "recordResults": "Ghi kết quả",
+    "resultsHint": "Để trống kết quả: khi kết thúc lớp, học viên đạt nếu đủ chuyên cần tối thiểu.",
+    "resultsSaved": "Đã lưu kết quả",
+    "noEnrolments": "Chưa có học viên",
+    "employeeNo": "Mã NV",
+    "employee": "Nhân viên",
+    "source": "Nguồn",
+    "attendedHours": "Số giờ học",
+    "score": "Điểm",
+    "withdrawConfirm": "Rút ghi danh của học viên này?"
+  },
+  "sources": {
+    "NOMINATION": "Chỉ định",
+    "SELF_SERVICE": "Tự đăng ký"
+  },
+  "results": {
+    "PASS": "Đạt",
+    "FAIL": "Không đạt"
+  },
+  "refundMethods": {
+    "PRO_RATA": "Theo tỷ lệ thời gian còn lại",
+    "FULL": "Toàn bộ"
+  },
+  "bonds": {
+    "title": "Cam kết đào tạo",
+    "intro": "Hợp đồng đào tạo: chi phí, thời gian cam kết và hoàn trả khi nghỉ việc trước hạn.",
+    "empty": "Chưa có cam kết đào tạo",
+    "new": "Tạo cam kết",
+    "created": "Đã tạo cam kết đào tạo",
+    "updated": "Đã cập nhật cam kết",
+    "titleField": "Nội dung đào tạo",
+    "cost": "Chi phí đào tạo",
+    "months": "Thời gian cam kết (tháng)",
+    "start": "Bắt đầu cam kết",
+    "method": "Cách tính hoàn trả",
+    "session": "Lớp đào tạo",
+    "signedDate": "Ngày ký",
+    "waiverReason": "Lý do miễn hoàn trả",
+    "actions": {
+      "sign": "Ghi nhận đã ký",
+      "cancel": "Hủy cam kết",
+      "request": "Yêu cầu hoàn trả",
+      "waive": "Miễn hoàn trả"
+    }
+  },
   "errors": {
     "enrolment-closed": "Lớp không còn nhận đăng ký",
     "session-full": "Lớp đã đủ sĩ số",
@@ -87,6 +177,15 @@
     "withdraw-not-allowed": "Chỉ rút được đăng ký của lớp chưa bắt đầu",
     "invalid-status-transition": "Không chuyển được sang trạng thái này",
     "session-not-running": "Chỉ ghi điểm danh/kết quả khi lớp đang diễn ra",
-    "certificate-type-required": "Khóa học cấp chứng chỉ phải có loại chứng chỉ"
+    "certificate-type-required": "Khóa học cấp chứng chỉ phải có loại chứng chỉ",
+    "session-locked": "Lớp đang học hoặc đã đóng, không sửa được",
+    "capacity-below-enrolled": "Sĩ số tối đa thấp hơn số đã ghi danh",
+    "nomination-not-allowed": "Lớp chỉ nhận tự đăng ký",
+    "invalid-enrolment": "Học viên không còn ghi danh lớp này",
+    "invalid-date": "Ngày điểm danh phải trong thời gian lớp học",
+    "invalid-signed-date": "Ngày ký bắt buộc và không ở tương lai",
+    "waiver-reason-required": "Cần lý do miễn hoàn trả",
+    "invalid-refund-method": "Cách tính hoàn trả không hợp lệ",
+    "employment-not-active": "Nhân viên không còn làm việc"
   }
 }

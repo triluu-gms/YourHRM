@@ -80,6 +80,96 @@
     "commitment": "Commitment period",
     "refund": "Refund amount"
   },
+  "courses": {
+    "title": "Course catalogue",
+    "intro": "Internal / external courses, cost, validity, certificate and safety training.",
+    "empty": "No course yet",
+    "new": "New course",
+    "edit": "Edit course",
+    "code": "Course code",
+    "name": "Course name",
+    "category": "Category",
+    "deliveryMode": "Delivery",
+    "provider": "Provider",
+    "duration": "Duration (hours)",
+    "cost": "Default cost",
+    "validity": "Validity (months)",
+    "flags": "Features",
+    "certificate": "Certificate",
+    "safety": "OSH",
+    "issuesCertificate": "Issues a certificate on pass",
+    "certificateType": "Certificate type",
+    "safetyTraining": "Occupational safety and health training",
+    "safetyGroup": "Training group",
+    "safetyGroupN": "Group {n}",
+    "description": "Description",
+    "active": "Active",
+    "inactive": "Inactive",
+    "saved": "Course saved"
+  },
+  "deliveryModes": {
+    "INTERNAL": "Internal",
+    "EXTERNAL": "External"
+  },
+  "detail": {
+    "edit": "Edit class",
+    "saved": "Class saved",
+    "trainer": "Trainer",
+    "location": "Location",
+    "complete": "Complete class",
+    "completeConfirm": "Complete the class? Passed learners get a training record and the certificate (if any).",
+    "completed": "Class completed: {passed} passed, {failed} failed, {certificates} certificate(s)",
+    "nominate": "Nominate employees",
+    "nominated": "{count} employee(s) enrolled",
+    "recordAttendance": "Record attendance",
+    "attendanceDate": "Class day",
+    "present": "Present",
+    "attendanceSaved": "Attendance saved",
+    "recordResults": "Record results",
+    "resultsHint": "Leave the result empty: on completion a learner passes when the minimum attendance is reached.",
+    "resultsSaved": "Results saved",
+    "noEnrolments": "No learner yet",
+    "employeeNo": "Employee no.",
+    "employee": "Employee",
+    "source": "Source",
+    "attendedHours": "Hours attended",
+    "score": "Score",
+    "withdrawConfirm": "Withdraw this learner?"
+  },
+  "sources": {
+    "NOMINATION": "Nominated",
+    "SELF_SERVICE": "Self-enrolled"
+  },
+  "results": {
+    "PASS": "Pass",
+    "FAIL": "Fail"
+  },
+  "refundMethods": {
+    "PRO_RATA": "Pro rata of the remaining period",
+    "FULL": "Full"
+  },
+  "bonds": {
+    "title": "Training commitments",
+    "intro": "Training contracts: cost, commitment period and the refund on early leave.",
+    "empty": "No training commitment yet",
+    "new": "New commitment",
+    "created": "Commitment created",
+    "updated": "Commitment updated",
+    "titleField": "Training",
+    "cost": "Training cost",
+    "months": "Commitment (months)",
+    "start": "Commitment start",
+    "method": "Refund method",
+    "session": "Training class",
+    "signedDate": "Signing date",
+    "waiverReason": "Waiver reason",
+    "actions": {
+      "sign": "Record signature",
+      "cancel": "Cancel commitment",
+      "request": "Request refund",
+      "waive": "Waive refund"
+    }
+  },
   "errors": {
     "enrolment-closed": "The class no longer takes enrolments",
     "session-full": "The class is full",
@@ -87,6 +177,15 @@
     "withdraw-not-allowed": "Only an enrolment of a class not yet started can be withdrawn",
     "invalid-status-transition": "The class cannot move to this status",
     "session-not-running": "Attendance and results are recorded while the class runs",
-    "certificate-type-required": "A course that issues a certificate names the certificate type"
+    "certificate-type-required": "A course that issues a certificate names the certificate type",
+    "session-locked": "A class in progress or closed cannot change",
+    "capacity-below-enrolled": "The capacity is below the number enrolled",
+    "nomination-not-allowed": "This class takes self-enrolments only",
+    "invalid-enrolment": "The learner is no longer enrolled in this class",
+    "invalid-date": "The attendance date lies within the class dates",
+    "invalid-signed-date": "The signing date is required and not in the future",
+    "waiver-reason-required": "Give the reason of the waiver",
+    "invalid-refund-method": "Invalid refund method",
+    "employment-not-active": "The employee is no longer active"
   }
 }
