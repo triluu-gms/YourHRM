@@ -107,6 +107,11 @@ class CareerSiteIT extends IntegrationTest {
                 .andExpect(jsonPath("$[0].orgUnitName").isNotEmpty());
         mvc.perform(get(BASE + "/career-site/jobs").param("q", "kế toán").with(as(site)))
                 .andExpect(jsonPath("$.length()").value(0));
+        // accent- and case-insensitive (NFR-REC-010)
+        mvc.perform(get(BASE + "/career-site/jobs").param("q", "LAP TRINH").with(as(site)))
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(pub.toString()));
+        mvc.perform(get(BASE + "/career-site/jobs").param("q", "he thong hrm").with(as(site)))
+                .andExpect(jsonPath("$.length()").value(1));
         mvc.perform(get(BASE + "/career-site/jobs/" + pub).with(as(site))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.jsonLd['@type']").value("JobPosting"))
                 .andExpect(jsonPath("$.jsonLd.baseSalary.value.minValue").value(22000000))

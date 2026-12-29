@@ -178,7 +178,8 @@ public class OpeningStore {
 
     /**
      * OPEN openings with a PUBLISHED posting on {@code channel} (career site, internal board), filtered for the
-     * site's search (BR-REC-014): free text on title / JD, location, org unit, job level.
+     * site's search (BR-REC-014): free text on title / JD, location, org unit, job level. The free text matches
+     * without diacritics or case (NFR-REC-010, {@code sys.search_key}): "ky su" finds "Kỹ sư".
      */
     public List<OpeningRow> published(String channel, List<String> visibilities, String q, UUID locationId,
             UUID orgUnitId, String jobLevel, int limit, int offset) {
@@ -189,8 +190,8 @@ public class OpeningStore {
                                           and p.channel = :ch and p.status = 'PUBLISHED'
                                           and (p.expire_at is null or p.expire_at > now()))
                            and (cast(:q as text) is null
-                                or o.title_vi ilike :like or o.title_en ilike :like or o.jd_vi ilike :like
-                                or o.jd_en ilike :like)
+                                or sys.search_key(concat_ws(' ', o.title_vi, o.title_en, o.jd_vi, o.jd_en))
+                                   like sys.search_key(:like))
                            and (cast(:loc as uuid) is null or coalesce(o.work_location_id, r.work_location_id) = :loc)
                            and (cast(:ou as uuid) is null or r.org_unit_id = :ou)
                            and (cast(:lvl as text) is null or o.job_level_code = :lvl)
