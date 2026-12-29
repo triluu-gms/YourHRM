@@ -92,13 +92,27 @@ class ConnectorController {
         return connectors.pushJson(code, r.batchId(), r.deviceTime(), r.punches());
     }
 
-    /** Vendor payload (e.g. ZKTeco ADMS ATTLOG lines) as the terminal / agent sends it. */
+    /**
+     * Vendor payload as the terminal / agent sends it: ZKTeco ADMS ATTLOG lines (text) or, P2C Dev3, Hikvision ISAPI
+     * events (JSON document or JSON lines).
+     */
     @PostMapping(path = "/connector/devices/{code}/payload",
-            consumes = {MediaType.TEXT_PLAIN_VALUE, MediaType.APPLICATION_OCTET_STREAM_VALUE})
+            consumes = {MediaType.TEXT_PLAIN_VALUE, MediaType.APPLICATION_OCTET_STREAM_VALUE,
+                    MediaType.APPLICATION_JSON_VALUE})
     @RequiresPermission(AttendancePermissions.DEVICE_INGEST)
     public Receipt payload(@PathVariable String code, @RequestParam(required = false) String batchId,
             @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE_TIME) LocalDateTime deviceTime,
             @RequestBody byte[] body) {
         return connectors.pushPayload(code, batchId, deviceTime, body);
+    }
+
+    // P2C Dev3 (BR-ATT-021): Hikvision terminals in "HTTP listening" mode post multipart/form-data: one JSON part per
+    // event (field or file part) and optional pictures. Pictures are never read nor stored (NFR-ATT-008).
+    @PostMapping(path = "/connector/devices/{code}/payload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @RequiresPermission(AttendancePermissions.DEVICE_INGEST)
+    public Receipt multipartPayload(@PathVariable String code, @RequestParam(required = false) String batchId,
+            @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE_TIME) LocalDateTime deviceTime,
+            org.springframework.web.multipart.MultipartHttpServletRequest request) throws java.io.IOException {
+        return connectors.pushPayload(code, batchId, deviceTime, MultipartEvents.jsonArray(request));
     }
 }

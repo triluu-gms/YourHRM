@@ -140,7 +140,7 @@ public final class PunchParsing {
     }
 
     /** Upper-case, accents removed, only letters and digits ("C/In" → "CIN", "Vào" → "VAO"). */
-    static String token(String raw) {
+    public static String token(String raw) {
         if (raw == null) {
             return "";
         }

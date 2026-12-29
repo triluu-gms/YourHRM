@@ -129,7 +129,12 @@ public class PunchIntakeService {
     private final class Context {
         final LocalDate today = clock.today();
         final Instant now = Instant.now();
-        final ScopePredicate scope = authz.scopeFor(AttendancePermissions.DEVICE_INGEST, today);
+        final ScopePredicate scope;
+
+        Context(ScopePredicate bound) {
+            scope = bound != null ? bound : authz.scopeFor(AttendancePermissions.DEVICE_INGEST, today);
+        }
+
         final List<LocalDate[]> partitions = store.punchPartitions();
         final Map<String, Optional<ConnectorDevice>> devices = new HashMap<>();
         final Map<String, List<Span>> spans = new HashMap<>();
@@ -155,6 +160,15 @@ public class PunchIntakeService {
 
     @AttTransactional
     public Receipt ingest(Batch batch) {
+        return ingest(batch, null);
+    }
+
+    /**
+     * P2C Dev3 (NFR-ATT-010): {@code bound} replaces the caller's {@code att.device.ingest} scope when the batch was
+     * authenticated by a device credential of the agent API (no user): the device's own legal entity / location.
+     */
+    @AttTransactional
+    public Receipt ingest(Batch batch, ScopePredicate bound) {
         if (batch.batchKey() == null || batch.batchKey().isBlank() || batch.batchKey().length() > 128) {
             throw ApiException.unprocessable("invalid-batch-key", "The batch id is 1-128 characters");
         }
@@ -162,7 +176,7 @@ public class PunchIntakeService {
             throw ApiException.unprocessable("batch-too-large", "A batch holds at most " + MAX_ITEMS + " punches");
         }
         ConnectorDevice device = batch.device();
-        Context ctx = new Context();
+        Context ctx = new Context(bound);
         if (device != null) {
             requireScope(ctx.scope, device);
             if (!device.online() || !"ACTIVE".equals(device.status())) {

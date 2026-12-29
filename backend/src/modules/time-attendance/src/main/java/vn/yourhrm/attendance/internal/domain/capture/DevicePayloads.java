@@ -28,6 +28,14 @@ import vn.yourhrm.attendance.internal.domain.punch.PunchParsing;
  * <li>{@link #GENERIC_JSON}: the batch format of YourHRM's own connector agent and of the public API: the items are
  * already split into fields by the caller.</li>
  * <li>{@link #FAKE}: test / demo adapter, one punch per line {@code enrolId,yyyy-MM-ddTHH:mm:ss[,IN|OUT]}.</li>
+ * <li>{@link #HIKVISION_ISAPI} (P2C, BR-ATT-021 "a second vendor through the same port"): the JSON events of Hikvision
+ * access-control / face terminals (ISAPI): the pushed event notification ({@code AccessControllerEvent} with
+ * {@code dateTime}, alone, in an array or one per line) and the answer of the event search
+ * ({@code AcsEvent.InfoList[]} with {@code time}). Person = {@code employeeNoString} (else {@code employeeNo});
+ * {@code attendanceStatus} checkIn / breakIn / overtimeIn = in, checkOut / breakOut / overtimeOut = out; verify mode
+ * from {@code currentVerifyMode}. Events without a person (door, alarm) are skipped. The device clock is the local part
+ * of the ISO time (its offset is ignored: the device's registered time zone applies, as for the other adapters).
+ * Field names follow the public ISAPI descriptions and are {@code [high-uncertainty]}: verify on a real terminal.</li>
  * </ul>
  */
 public final class DevicePayloads {
@@ -38,7 +46,11 @@ public final class DevicePayloads {
     public static final String ZKTECO_ADMS = "ZKTECO_ADMS";
     public static final String GENERIC_JSON = "GENERIC_JSON";
     public static final String FAKE = "FAKE";
-    public static final Set<String> ADAPTERS = Set.of(ZKTECO_ADMS, GENERIC_JSON, FAKE);
+    // P2C Dev3: second vendor adapter through the same connector port (BR-ATT-021)
+    public static final String HIKVISION_ISAPI = "HIKVISION_ISAPI";
+    public static final Set<String> ADAPTERS = Set.of(ZKTECO_ADMS, GENERIC_JSON, FAKE, HIKVISION_ISAPI);
+    /** Adapters whose vendor payload is JSON (parsed by {@link #parseJsonEvents}), not text lines. */
+    public static final Set<String> JSON_PAYLOAD_ADAPTERS = Set.of(HIKVISION_ISAPI);
 
     /** One punch read from a device: the device's wall clock, never converted. */
     public record DevicePunch(String enrolId, LocalDateTime localTime, String direction, String verifyMethod) {
@@ -110,6 +122,116 @@ public final class DevicePayloads {
         }
         return new DevicePunch(enrol(f[0]), LocalDateTime.parse(f[1].strip()), dir, "UNKNOWN");
     }
+
+    // ------------------------------------------------------------------------------- Hikvision ISAPI (P2C Dev3)
+
+    /** Keys of an ISAPI event that would carry biometric data or a picture: such an event is refused. */
+    private static final Set<String> HIK_BIOMETRIC_KEYS = Set.of("FACEDATA", "FPDATA", "FINGERPRINTDATA",
+            "FACETEMPLATE", "FINGERPRINTTEMPLATE", "PICTUREDATA", "FACEPICTUREDATA", "MODELDATA");
+
+    private static final Map<String, String> HIK_STATUS = Map.of("CHECKIN", "IN", "BREAKIN", "IN", "OVERTIMEIN",
+            "IN", "CHECKOUT", "OUT", "BREAKOUT", "OUT", "OVERTIMEOUT", "OUT");
+
+    /**
+     * Parses an already read JSON tree (maps, lists, scalars) of the {@link #HIKVISION_ISAPI} adapter. The 1-based
+     * "line" of an error is the position of the event in the payload.
+     */
+    public static Parsed parseJsonEvents(String adapter, Object tree) {
+        if (!HIKVISION_ISAPI.equals(adapter)) {
+            throw new IllegalArgumentException("adapter-not-json");
+        }
+        List<Map<?, ?>> events = new ArrayList<>();
+        collectHikEvents(tree, events);
+        List<DevicePunch> out = new ArrayList<>();
+        List<LineError> errors = new ArrayList<>();
+        for (int i = 0; i < events.size(); i++) {
+            try {
+                DevicePunch p = hikvision(events.get(i));
+                if (p != null) {
+                    out.add(p);
+                }
+            } catch (IllegalArgumentException | DateTimeParseException e) {
+                errors.add(new LineError(i + 1, e instanceof DateTimeParseException ? "invalid-time"
+                        : e.getMessage()));
+            }
+        }
+        return new Parsed(out, errors);
+    }
+
+    /** Flattens the accepted shapes into event maps that carry the person and the time. */
+    private static void collectHikEvents(Object node, List<Map<?, ?>> out) {
+        if (node instanceof List<?> list) {
+            list.forEach(n -> collectHikEvents(n, out));
+        } else if (node instanceof Map<?, ?> m) {
+            if (m.get("AcsEvent") instanceof Map<?, ?> acs && acs.get("InfoList") instanceof List<?> info) {
+                info.forEach(n -> collectHikEvents(n, out));
+            } else if (m.get("AccessControllerEvent") instanceof Map<?, ?> ev) {
+                java.util.Map<Object, Object> merged = new java.util.LinkedHashMap<>(ev);
+                if (!merged.containsKey("time") && m.get("dateTime") != null) {
+                    merged.put("time", m.get("dateTime"));
+                }
+                out.add(merged);
+            } else {
+                out.add(m);
+            }
+        }
+    }
+
+    private static DevicePunch hikvision(Map<?, ?> ev) {
+        for (Object k : ev.keySet()) {
+            if (HIK_BIOMETRIC_KEYS.contains(String.valueOf(k).toUpperCase(Locale.ROOT))) {
+                throw new IllegalArgumentException("biometric-data-refused");
+            }
+        }
+        Object person = ev.get("employeeNoString") != null ? ev.get("employeeNoString") : ev.get("employeeNo");
+        if (person == null || String.valueOf(person).isBlank()) {
+            return null; // door / alarm event without a person: not a punch
+        }
+        Object time = ev.get("time") != null ? ev.get("time") : ev.get("dateTime");
+        if (time == null) {
+            throw new IllegalArgumentException("invalid-time");
+        }
+        LocalDateTime local = hikTime(String.valueOf(time).strip());
+        String status = PunchParsing.token(ev.get("attendanceStatus") == null ? ""
+                : String.valueOf(ev.get("attendanceStatus")));
+        String dir = HIK_STATUS.getOrDefault(status, "UNKNOWN");
+        return new DevicePunch(enrol(String.valueOf(person)), local, dir,
+                hikVerify(ev.get("currentVerifyMode") == null ? null : String.valueOf(ev.get("currentVerifyMode"))));
+    }
+
+    /** ISO date-time with or without offset; the device's wall clock is the local part. */
+    static LocalDateTime hikTime(String s) {
+        try {
+            return java.time.OffsetDateTime.parse(s).toLocalDateTime();
+        } catch (DateTimeParseException e) {
+            return LocalDateTime.parse(s.replace(' ', 'T'));
+        }
+    }
+
+    /** {@code face}, {@code fp}, {@code card}, {@code cardOrFace}...: one method only when the mode names one. */
+    static String hikVerify(String mode) {
+        if (mode == null || mode.isBlank()) {
+            return "UNKNOWN";
+        }
+        if (mode.matches(".*[a-z](Or|And)[A-Z].*")) {
+            return "UNKNOWN"; // combined mode (cardOrFace, faceAndFp): the method actually used is not known
+        }
+        String m = mode.toLowerCase(Locale.ROOT);
+        if (m.contains("face")) {
+            return "FACE";
+        }
+        if (m.contains("fp") || m.contains("finger")) {
+            return "FINGERPRINT";
+        }
+        if (m.contains("card")) {
+            return "CARD";
+        }
+        if (m.contains("pw") || m.contains("password")) {
+            return "PASSWORD";
+        }
+        return "UNKNOWN";
+    }
+    // end P2C Dev3
 
     /** A device user id: 1-64 visible characters. */
     public static String enrol(String raw) {

@@ -7,7 +7,7 @@ import { http, type ISODate, type ISOInstant, type UUID } from '@/shared/api';
  */
 
 export const CONNECTOR_TYPES = ['FILE_IMPORT', 'AGENT_PUSH', 'AGENT_PULL', 'DIRECT_PUSH'] as const;
-export const ADAPTERS = ['ZKTECO_ADMS', 'GENERIC_JSON', 'FAKE'] as const;
+export const ADAPTERS = ['ZKTECO_ADMS', 'HIKVISION_ISAPI', 'GENERIC_JSON', 'FAKE'] as const;
 
 /** `CaptureStore.ConnectorState`. */
 export interface ConnectorState {
