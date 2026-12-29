@@ -217,5 +217,20 @@
   "ot-auto-needs-legal-entity": "Chính sách phát hiện OT chế độ AUTO phải gán theo pháp nhân (hoặc nhóm / đơn vị thuộc một pháp nhân, hoặc một nhân viên).",
   "ot-agreement-document-required": "Hãy đính kèm văn bản thỏa thuận làm thêm giờ đã ký.",
   "invalid-ot-agreement-document": "Tệp không phải văn bản thỏa thuận làm thêm giờ của pháp nhân này.",
-  "ot-agreement-overlap": "Pháp nhân đã có thỏa thuận làm thêm giờ khác có hiệu lực trong khoảng thời gian này."
+  "ot-agreement-overlap": "Pháp nhân đã có thỏa thuận làm thêm giờ khác có hiệu lực trong khoảng thời gian này.",
+  "credential-revoked": "Khóa kết nối đã bị thu hồi.",
+  "device-not-online": "Máy chấm công chưa được cấu hình kết nối trực tuyến.",
+  "empty-file": "Tệp rỗng.",
+  "file-too-large": "Tệp quá lớn.",
+  "invalid-device-credential": "Khóa kết nối không hợp lệ, đã hết hạn hoặc đã bị thu hồi.",
+  "invalid-expiry": "Thời điểm hết hạn phải ở tương lai.",
+  "invalid-label": "Tên khóa bắt buộc (tối đa 100 ký tự).",
+  "invalid-layout": "Mẫu cột chưa hợp lệ: kiểm tra các cột bắt buộc và định dạng ngày giờ.",
+  "invalid-name": "Tên bắt buộc.",
+  "layout-code-taken": "Mã mẫu cột đã tồn tại.",
+  "layout-inactive": "Mẫu cột đã ngừng sử dụng.",
+  "nothing-to-convert": "Không có dòng nào chuyển đổi được: kiểm tra mẫu cột và dòng tiêu đề.",
+  "too-many-credentials": "Máy đã có 5 khóa còn hiệu lực: thu hồi bớt trước khi tạo khóa mới.",
+  "unreadable-file": "Không đọc được tệp (hỗ trợ CSV, TXT, XLSX).",
+  "invalid-year-range": "Khoảng năm không hợp lệ (tối đa 10 năm)."
 }

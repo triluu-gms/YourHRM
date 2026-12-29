@@ -177,6 +177,43 @@ export const connectorsApi = {
   configure: (deviceId: UUID, body: ConnectorRequest) => http.put<ConnectorView>(`${BASE}/devices/${deviceId}/connector`, body),
 };
 
+/** `AgentCredentialService.CredentialView` (P2C BR-ATT-021, NFR-ATT-010): the secret itself is never returned again. */
+export interface AgentCredentialView {
+  id: UUID;
+  deviceId: UUID;
+  label: string;
+  secretHint: string;
+  expiresAt?: ISOInstant | null;
+  revokedAt?: ISOInstant | null;
+  revokedBy?: UUID | null;
+  revokeReason?: string | null;
+  lastUsedAt?: ISOInstant | null;
+  createdAt: ISOInstant;
+  createdBy?: UUID | null;
+  active: boolean;
+}
+
+/** `AgentCredentialService.IssuedCredential`: the only answer that carries the token. */
+export interface IssuedAgentCredential {
+  credential: AgentCredentialView;
+  token: string;
+}
+
+/**
+ * Credentials of the on-prem agent / device push API (`/attendance/agent/v1/*`, header `X-Device-Credential`):
+ * at most 5 active per device; issue needs `att.device.update`.
+ */
+export const agentCredentialsApi = {
+  list: (deviceId: UUID) => http.get<AgentCredentialView[]>(`${BASE}/devices/${deviceId}/agent-credentials`),
+  issue: (deviceId: UUID, label: string, expiresAt?: ISOInstant | null) =>
+    http.post<IssuedAgentCredential>(`${BASE}/devices/${deviceId}/agent-credentials`, { label, expiresAt: expiresAt ?? null }),
+  revoke: (deviceId: UUID, id: UUID, reason: string) =>
+    http.post<AgentCredentialView>(`${BASE}/devices/${deviceId}/agent-credentials/${id}/revoke`, { reason }),
+};
+
+/** Path of the agent push API, shown next to a new token. */
+export const AGENT_API_PATH = '/api/v1/attendance/agent/v1';
+
 export const geofencesApi = {
   list: (legalEntityId?: UUID) => http.get<GeofenceView[]>(`${BASE}/geofences`, { params: { legalEntityId } }),
   create: (body: GeofenceRequest) => http.post<GeofenceView>(`${BASE}/geofences`, body),

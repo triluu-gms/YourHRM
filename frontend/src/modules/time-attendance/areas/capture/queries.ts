@@ -1,11 +1,12 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { UUID } from '@/shared/api';
-import { checkInApi, connectorsApi, geofencesApi, type CheckInQuery, type ConnectorRequest, type GeofenceRequest } from './api';
+import { agentCredentialsApi, checkInApi, connectorsApi, geofencesApi, type CheckInQuery, type ConnectorRequest, type GeofenceRequest } from './api';
 
 /** Everything of this area hangs under `['att', 'capture']`; a decided check-in also refreshes timesheets. */
 export const captureKeys = {
   all: ['att', 'capture'] as const,
   connectors: () => ['att', 'capture', 'connectors'] as const,
+  credentials: (deviceId: UUID) => ['att', 'capture', 'credentials', deviceId] as const,
   geofences: (le?: UUID) => ['att', 'capture', 'geofences', le ?? null] as const,
   options: () => ['att', 'capture', 'me'] as const,
   checkIns: (q: CheckInQuery) => ['att', 'capture', 'check-ins', q] as const,
@@ -56,6 +57,26 @@ export function useDecideCheckIn() {
   const invalidate = useInvalidate(true);
   return useMutation({
     mutationFn: ({ id, approve, note }: { id: UUID; approve: boolean; note?: string }) => checkInApi.decide(id, approve, note),
+    onSuccess: invalidate,
+  });
+}
+
+/** P2C BR-ATT-021 / NFR-ATT-010: device credentials of the agent push API. */
+export const useAgentCredentials = (deviceId: UUID) =>
+  useQuery({ queryKey: captureKeys.credentials(deviceId), queryFn: () => agentCredentialsApi.list(deviceId) });
+
+export function useIssueAgentCredential(deviceId: UUID) {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ label, expiresAt }: { label: string; expiresAt?: string | null }) => agentCredentialsApi.issue(deviceId, label, expiresAt),
+    onSuccess: invalidate,
+  });
+}
+
+export function useRevokeAgentCredential(deviceId: UUID) {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: UUID; reason: string }) => agentCredentialsApi.revoke(deviceId, id, reason),
     onSuccess: invalidate,
   });
 }

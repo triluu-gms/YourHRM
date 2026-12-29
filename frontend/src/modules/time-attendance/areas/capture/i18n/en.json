@@ -117,5 +117,26 @@
     "empty": "No online time clocks yet. Configure the connector of a registered clock.",
     "seconds": "{n} s",
     "connect": "Connect a registered clock…"
+  },
+  "agentCredential": {
+    "credentials": "Credentials",
+    "title": "Credentials of clock {code}",
+    "intro": "The on-prem agent or the clock pushes to {path} with the X-Device-Credential header. A clock has at most 5 active credentials.",
+    "label": "Name",
+    "expiresAt": "Expires",
+    "lastUsed": "Last used",
+    "hint": "Hint",
+    "state": "State",
+    "active": "Active",
+    "revoked": "Revoked",
+    "expired": "Expired",
+    "issue": "Issue credential",
+    "issued": "Copy the credential now: it is shown only once and cannot be read again.",
+    "token": "Credential",
+    "revoke": "Revoke",
+    "revokeReason": "Reason for revoking",
+    "revokeTitle": "Revoke credential {label}?",
+    "revokedOk": "Credential revoked.",
+    "empty": "No credentials yet."
   }
 }

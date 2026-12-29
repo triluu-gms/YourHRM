@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Form, Modal, Select, Space, Switch, Tag, Tooltip } from 'antd';
-import { SettingOutlined } from '@ant-design/icons';
+import { KeyOutlined, SettingOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/shared/auth';
 import { DataTable, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
@@ -10,6 +10,7 @@ import { ADAPTERS, CONNECTOR_TYPES, type ConnectorView } from './api';
 import { useConfigureConnector, useConnectors } from './queries';
 import { useDevices } from '../devices/queries';
 import { CAPTURE_NS } from './i18n';
+import { AgentCredentialsModal } from './AgentCredentialsModal';
 
 /**
  * Online time clocks (BR-ATT-021, BR-ATT-026, NFR-ATT-004): connector type and protocol, last heartbeat / batch, the
@@ -20,6 +21,7 @@ export function ConnectorsPage() {
   const q = useConnectors();
   const canEdit = usePermission(P.DEVICE_UPDATE);
   const [editing, setEditing] = useState<ConnectorView | null>(null);
+  const [keys, setKeys] = useState<ConnectorView | null>(null);
   const at = (v?: string | null) => (v ? formatDateTime(v) : '—');
 
   return (
@@ -62,21 +64,27 @@ export function ConnectorsPage() {
               ),
           },
           { title: t('connector.correction'), dataIndex: 'applyClockCorrection', render: (v: boolean) => (v ? '✓' : '') },
-          ...(canEdit
-            ? [
-                {
-                  key: 'actions',
-                  render: (_: unknown, c: ConnectorView) => (
-                    <Button size="small" icon={<SettingOutlined />} onClick={() => setEditing(c)}>
-                      {t('connector.configure')}
-                    </Button>
-                  ),
-                },
-              ]
-            : []),
+          {
+            key: 'actions',
+            render: (_: unknown, c: ConnectorView) => (
+              <Space>
+                {canEdit ? (
+                  <Button size="small" icon={<SettingOutlined />} onClick={() => setEditing(c)}>
+                    {t('connector.configure')}
+                  </Button>
+                ) : null}
+                {c.connectorType !== 'FILE_IMPORT' ? (
+                  <Button size="small" icon={<KeyOutlined />} onClick={() => setKeys(c)}>
+                    {t('agentCredential.credentials')}
+                  </Button>
+                ) : null}
+              </Space>
+            ),
+          },
         ]}
       />
       {editing ? <ConnectorModal connector={editing} onClose={() => setEditing(null)} /> : null}
+      {keys ? <AgentCredentialsModal connector={keys} onClose={() => setKeys(null)} /> : null}
     </div>
   );
 }

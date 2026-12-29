@@ -220,4 +220,53 @@ describe('ConnectorsPage', () => {
     expect(screen.getByText(/Lệch giờ · 600 giây/)).toBeInTheDocument();
     expect(screen.getByText('12')).toBeInTheDocument();
   }, 30_000);
+
+  it('issues a credential shown once and revokes one with a reason (P2C BR-ATT-021)', async () => {
+    const c: ConnectorView = {
+      deviceId: DEV,
+      code: 'HK1',
+      terminalCode: 'T-HK1',
+      connectorType: 'AGENT_PUSH',
+      adapterCode: 'HIKVISION_ISAPI',
+      applyClockCorrection: false,
+      status: 'ACTIVE',
+      version: 1,
+      state: null,
+      clockDrifted: false,
+      recentBatches: [],
+    };
+    const cred = { id: 'k1', deviceId: DEV, label: 'Agent kho', secretHint: 'Ab12', createdAt: '2026-12-29T01:00:00Z', active: true };
+    let issued: unknown;
+    let revoked: unknown;
+    server.use(
+      http.get(`${API}/attendance/connectors`, () => HttpResponse.json([c])),
+      http.get(`${API}/attendance/devices`, () => HttpResponse.json([])),
+      http.get(`${API}/attendance/devices/${DEV}/agent-credentials`, () => HttpResponse.json([cred])),
+      http.post(`${API}/attendance/devices/${DEV}/agent-credentials`, async ({ request }) => {
+        issued = await request.json();
+        return HttpResponse.json({ credential: { ...cred, id: 'k2', label: 'Agent 2' }, token: 'yda1.secret-token' }, { status: 201 });
+      }),
+      http.post(`${API}/attendance/devices/${DEV}/agent-credentials/k1/revoke`, async ({ request }) => {
+        revoked = await request.json();
+        return HttpResponse.json({ ...cred, active: false, revokedAt: '2026-12-29T02:00:00Z' });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<ConnectorsPage />);
+    await user.click(await screen.findByRole('button', { name: /Credentials/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Credentials of clock HK1' });
+    expect(await within(dialog).findByText('Agent kho')).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('Name'), 'Agent 2');
+    await user.click(within(dialog).getByRole('button', { name: 'Issue credential' }));
+    await waitFor(() => expect(issued).toEqual({ label: 'Agent 2', expiresAt: null }));
+    expect(await within(dialog).findByText('yda1.secret-token')).toBeInTheDocument();
+    expect(within(dialog).getByText(/shown only once/)).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Revoke' }));
+    const confirm = (await screen.findByText('Revoke credential Agent kho?')).closest('.ant-modal') as HTMLElement;
+    await user.type(within(confirm).getByLabelText('Reason for revoking'), 'Máy bị thay');
+    await user.click(within(confirm).getByRole('button', { name: 'Revoke' }));
+    await waitFor(() => expect(revoked).toEqual({ reason: 'Máy bị thay' }));
+  }, 30_000);
 });
