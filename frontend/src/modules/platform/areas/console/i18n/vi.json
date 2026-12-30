@@ -658,7 +658,19 @@
     "contributor": "Contributor",
     "problem": "Lỗi",
     "omitted": "Bị bỏ",
-    "noId": "không có cột id"
+    "noId": "không có cột id",
+    "excludedTitle": "Không xuất theo thiết kế ({count})",
+    "excludedHint": "Không bao giờ ghi vào bản xuất, bất kể kiểu cột, và không tính là thiếu (SAAS-P2C-01/02): blind index, bí mật của chủ thể, bí mật bảo mật, dữ liệu import tạm.",
+    "excludedBy": "Khai báo bởi",
+    "excludedPlatform": "nền tảng",
+    "reason": "Lý do",
+    "excludedReason": {
+      "BLIND_INDEX": "Blind index",
+      "SUBJECT_SECRET": "Bí mật của chủ thể",
+      "SECURITY_SECRET": "Bí mật bảo mật",
+      "TRANSIENT_STAGING": "Dữ liệu tạm"
+    },
+    "excludedCount": "{count} cột không xuất theo thiết kế"
   },
   "tiers": {
     "title": "Cụm & chuyển tier",

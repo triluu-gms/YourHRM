@@ -17,7 +17,8 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
  * relies on:
  * <ul>
  * <li>the table is part of the export, has an {@code id}, and every supplied column exists and is one the platform
- * cannot read itself (bytea or pii:P3) — the same rules as {@code TenantExportCoverage};</li>
+ * cannot read itself (bytea or pii:P3) — the same rules as {@code TenantExportCoverage}; no {@code *_bidx} and no
+ * column it declares excluded by design (SAAS-P2C-01/02);</li>
  * <li>called in the tenant's context with no user (as the export worker does), it returns exactly the expected clear
  * values for the asked row;</li>
  * <li>a row of another tenant, asked by id, is never returned; neither is a row that was not asked for;</li>
@@ -53,6 +54,10 @@ public abstract class TenantExportContributorContract extends IntegrationTest {
         assertThat(t.getFirst().get("has_id")).as("%s has an id column", table).isEqualTo(true);
         Set<String> columns = c.columns();
         assertThat(columns).isNotEmpty();
+        // SAAS-P2C-01/02: a blind index or a column excluded by design is never supplied
+        assertThat(columns).as("*_bidx columns are excluded by the platform").noneMatch(x -> x.endsWith("_bidx"));
+        assertThat(columns).as("excluded columns are never supplied").doesNotContainAnyElementsOf(
+                c.excludedColumns().keySet());
         for (String col : columns) {
             List<Boolean> exported = ADMIN.queryForList(
                     "select exported from saas.tenant_export_columns(?) where column_name = ?", Boolean.class, table,

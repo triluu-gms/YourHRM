@@ -229,8 +229,18 @@ describe('LifecycleOpsPage', () => {
                 { name: 'national_id_enc', type: 'bytea', piiClass: 'P3', contributor: 'vn.yourhrm.people.internal.PersonExportContributor' },
                 { name: 'tax_code_enc', type: 'bytea', piiClass: 'P3', contributor: null },
               ],
+              excluded: [{ name: 'national_id_bidx', type: 'bytea', piiClass: null, reason: 'BLIND_INDEX', declaredBy: 'platform' }],
+            },
+            {
+              table: 'pay.payslip_delivery_preference',
+              hasId: true,
+              columns: [],
+              excluded: [
+                { name: 'pdf_password_enc', type: 'bytea', piiClass: 'P3', reason: 'SUBJECT_SECRET', declaredBy: 'vn.yourhrm.payroll.PayExportContributors$Secrets' },
+              ],
             },
           ],
+          excludedColumns: 2,
           problems: [{ contributor: 'vn.yourhrm.pay.BankExport', table: 'pay.ghost', column: null, problem: 'UNKNOWN_TABLE' }],
         }),
       ),
@@ -245,5 +255,12 @@ describe('LifecycleOpsPage', () => {
     expect(screen.getByText('Misdeclared contributors (1)')).toBeInTheDocument();
     expect(screen.getByText(/BankExport: pay.ghost — UNKNOWN_TABLE/)).toBeInTheDocument();
     expect(screen.getByText('Complete')).toBeInTheDocument();
+    // SAAS-P2C-01/02: excluded by design, listed apart with the reason and who declared it
+    expect(screen.getByText('Excluded by design (2)')).toBeInTheDocument();
+    expect(screen.getByText('national_id_bidx')).toBeInTheDocument();
+    expect(screen.getByText('Blind index')).toBeInTheDocument();
+    expect(screen.getByText('platform')).toBeInTheDocument();
+    expect(screen.getByText("Subject's secret")).toBeInTheDocument();
+    expect(screen.getByText('PayExportContributors$Secrets')).toBeInTheDocument();
   });
 });

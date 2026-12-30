@@ -26,8 +26,12 @@ const copiedRows = (s: Sandbox) => {
 export function ExportCompleteness({ value }: { value: TenantExport }) {
   const { t } = useTranslation(CONSOLE_NS);
   if (value.complete == null) return <>—</>;
+  // SAAS-P2C-01/02: columns excluded by design are named in the tooltip, never counted as missing
+  const excluded = (value.excludedColumns ?? []).map((x) => `${x.column} (${x.reason})`).join(', ');
   return value.complete ? (
-    <Tag color="green">{t('lifecycle.complete')}</Tag>
+    <Tag color="green" title={excluded ? t('lifecycle.excludedCount', { count: value.excludedColumns?.length ?? 0 }) + ': ' + excluded : undefined}>
+      {t('lifecycle.complete')}
+    </Tag>
   ) : (
     <Tag color="orange" title={(value.omittedColumns ?? []).join(', ')}>
       {t('lifecycle.incomplete', { count: value.omittedColumns?.length ?? 0 })}

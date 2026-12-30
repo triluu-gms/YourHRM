@@ -658,7 +658,19 @@
     "contributor": "Contributor",
     "problem": "Problem",
     "omitted": "Left out",
-    "noId": "no id column"
+    "noId": "no id column",
+    "excludedTitle": "Excluded by design ({count})",
+    "excludedHint": "Never written to the export, whatever their type, and not counted as missing (SAAS-P2C-01/02): blind indexes, the subject's secrets, security secrets, temporary staging data.",
+    "excludedBy": "Declared by",
+    "excludedPlatform": "platform",
+    "reason": "Reason",
+    "excludedReason": {
+      "BLIND_INDEX": "Blind index",
+      "SUBJECT_SECRET": "Subject's secret",
+      "SECURITY_SECRET": "Security secret",
+      "TRANSIENT_STAGING": "Temporary staging"
+    },
+    "excludedCount": "{count} columns excluded by design"
   },
   "tiers": {
     "title": "Clusters & tier moves",
