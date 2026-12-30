@@ -20,6 +20,8 @@ public class ContractNotificationTemplates implements NotificationTemplateCatalo
     public static final String AUTO_CONVERSION_DUE = "hr.ContractAutoConversionDue";
     public static final String PROBATION_ENDING = "hr.ProbationEnding";
     public static final String SUSPENSION_RETURN_DUE = "hr.SuspensionReturnDue";
+    /** PPL-P2C-07 item 8: daily from the day after the probation end until the result is recorded. */
+    public static final String PROBATION_RESULT_OVERDUE = "hr.ProbationResultOverdue";
 
     private static final Placeholder EMPLOYEE_NO = new Placeholder("employeeNo", Kind.TEXT);
     private static final Placeholder CONTRACT_NO = new Placeholder("contractNo", Kind.TEXT);
@@ -57,6 +59,13 @@ public class ContractNotificationTemplates implements NotificationTemplateCatalo
                 "Probation of employee {{employeeNo}} is ending",
                 "The probation ({{contractNo}}) of employee {{employeeNo}} ends on {{endDate}} ({{daysLeft}} days left). "
                         + "Please record and communicate the probation result before then.");
+        add(out, PROBATION_RESULT_OVERDUE, List.of(EMPLOYEE_NO, CONTRACT_NO, END_DATE),
+                "Chưa ghi nhận kết quả thử việc của nhân viên {{employeeNo}}",
+                "Thời gian thử việc ({{contractNo}}) của nhân viên {{employeeNo}} đã kết thúc ngày {{endDate}} nhưng chưa "
+                        + "ghi nhận kết quả. Nhân viên tiếp tục làm việc: chỉ ghi nhận được kết quả ĐẠT kèm lý do.",
+                "Probation result of employee {{employeeNo}} not recorded",
+                "The probation ({{contractNo}}) of employee {{employeeNo}} ended on {{endDate}} without a recorded "
+                        + "result. The employee kept working: only a PASS with its reason can still be recorded.");
         add(out, SUSPENSION_RETURN_DUE, List.of(EMPLOYEE_NO, CONTRACT_NO, END_DATE, DUE_DATE),
                 "Nhân viên {{employeeNo}} cần trở lại làm việc",
                 "Thời gian tạm hoãn hợp đồng {{contractNo}} của nhân viên {{employeeNo}} đã kết thúc ngày {{endDate}}; "

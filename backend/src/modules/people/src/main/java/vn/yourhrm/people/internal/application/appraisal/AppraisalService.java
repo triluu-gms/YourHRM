@@ -86,7 +86,7 @@ public class AppraisalService {
     }
 
     public record ProbationResultInput(LocalDate resultDate, String signatoryName, String signatoryTitle,
-            ContractTerms nextContract, LocalDate endsOn, Integer version) {
+            ContractTerms nextContract, LocalDate endsOn, Integer version, String lateReason) {
     }
 
     public record ProbationApplied(AppraisalView appraisal, ProbationService.Recorded result) {
@@ -975,7 +975,7 @@ public class AppraisalService {
         }
         ProbationService.Recorded r = probation.record(a.contractId(), new ProbationService.Result(
                 a.recommendation(), in.resultDate(), in.signatoryName(), in.signatoryTitle(), in.nextContract(),
-                in.endsOn()));
+                in.endsOn(), in.lateReason()), true);
         db.jdbc().sql("""
                         update hr.appraisal set probation_decision_id = :d, updated_by = :actor, version = version + 1
                          where tenant_id = :t and id = :id""")

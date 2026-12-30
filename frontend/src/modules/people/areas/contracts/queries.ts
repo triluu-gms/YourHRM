@@ -98,13 +98,27 @@ export function useCancelContract(contractId: UUID) {
   return useMutation({ mutationFn: (version: number) => contractsApi.cancel(contractId, version), onSuccess: invalidate });
 }
 
+/** PPL-P2C-07: the result goes through the finalised probation appraisal when there is one. */
 export function useProbationResult(contractId: UUID) {
   const invalidate = useInvalidate();
+  const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: ProbationResultRequest) => contractsApi.probationResult(contractId, body),
-    onSuccess: invalidate,
+    mutationFn: async (body: ProbationResultRequest & { appraisal?: { id: UUID; version: number } | null }) => {
+      const { appraisal, ...rest } = body;
+      if (!appraisal) return contractsApi.probationResult(contractId, rest);
+      const { result: _ignored, ...input } = rest;
+      void _ignored;
+      return (await contractsApi.appraisalProbationResult(appraisal.id, { ...input, version: appraisal.version })).result;
+    },
+    onSuccess: () => {
+      invalidate();
+      void qc.invalidateQueries({ queryKey: ['people', 'appraisal'] });
+    },
   });
 }
+
+export const useProbationDraft = (contractId: UUID, enabled = true) =>
+  useQuery({ queryKey: [...contractKeys.all, 'probation-draft', contractId], queryFn: () => contractsApi.probationDraft(contractId), enabled });
 
 export function useGenerateContractDocument(contractId: UUID) {
   const invalidate = useInvalidate();

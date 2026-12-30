@@ -34,6 +34,14 @@ public class ContractSettings implements SettingCatalogue {
                 new SettingDefinition(ContractKeys.SETTING_PROBATION_LEVEL_BY_GRADE, "JSON", List.of(), Map.of(),
                         Set.of("TENANT"), false, false,
                         "Cấp thử việc theo mã ngạch/bậc (ví dụ {\"M1\":\"ENTERPRISE_MANAGER\"})",
-                        "Probation level per grade code (e.g. {\"M1\":\"ENTERPRISE_MANAGER\"})"));
+                        "Probation level per grade code (e.g. {\"M1\":\"ENTERPRISE_MANAGER\"})"),
+                new SettingDefinition(ContractKeys.SETTING_AFTER_PROBATION_TYPE, "ENUM",
+                        List.of("DEFINITE", "INDEFINITE"), "DEFINITE", Set.of("TENANT", "LEGAL_ENTITY"), false, false,
+                        "Loại hợp đồng điền sẵn sau khi đạt thử việc (khi tuyển dụng không ghi)",
+                        "Contract type prefilled after a passed probation (when the hire names none)"),
+                new SettingDefinition(ContractKeys.SETTING_AFTER_PROBATION_MONTHS, "INT", List.of(), 12,
+                        Set.of("TENANT", "LEGAL_ENTITY"), false, false,
+                        "Thời hạn (tháng) của hợp đồng xác định thời hạn điền sẵn sau thử việc",
+                        "Term in months of the definite contract prefilled after probation"));
     }
 }

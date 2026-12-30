@@ -4,7 +4,7 @@ import { API, HttpResponse, mswHttp as http, problem, server } from '@/test/serv
 import { renderPage, screen, userEvent, waitFor, within } from '@/test/render';
 import { changeLanguage } from '@/shared/i18n';
 import type { EmployeeProfile } from '../../common';
-import type { ContractView, DecisionLegalBasisEntry, DecisionView, ExpiringContract } from './api';
+import type { ContractView, DecisionLegalBasisEntry, DecisionView, ExpiringContract, ProbationDraft } from './api';
 import { DecisionLegalBasesPage } from './legalBasis';
 import { ContractsTab, DecisionsTab } from './tabs';
 import { ContractDetailPage } from './ContractDetailPage';
@@ -174,6 +174,7 @@ describe('ContractDetailPage', () => {
     let body: { result?: string; nextContract?: unknown } | undefined;
     server.use(
       ...handlers({ ...contract, contractTypeCode: 'INDEFINITE', endDate: null, probationDays: 60, probationEndDate: '2026-12-31' }),
+      http.get(`${API}/people/contracts/${C1}/probation-result/draft`, () => HttpResponse.json(draft({}))),
       http.post(`${API}/people/contracts/${C1}/probation-result`, async ({ request }) => {
         body = (await request.json()) as typeof body;
         return HttpResponse.json({ contract, decisionId: D1, decisionNo: 'QD-100' });
@@ -188,6 +189,64 @@ describe('ContractDetailPage', () => {
     await user.click(within(drawer).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(body?.result).toBe('PASS'));
     expect(body?.nextContract).toBeNull();
+  });
+
+  const draft = (over: Partial<ProbationDraft>): ProbationDraft => ({
+    contractId: C1,
+    contractNo: 'HD-1',
+    contractTypeCode: 'INDEFINITE',
+    agreement: false,
+    probationEndDate: '2026-12-31',
+    late: false,
+    mode: 'DIRECT',
+    payTermsMasked: false,
+    ownProbation: false,
+    ...over,
+  });
+
+  it('after the probation end only records a PASS with its reason (PPL-P2C-07)', async () => {
+    let body: { result?: string; lateReason?: string | null } | undefined;
+    server.use(
+      ...handlers({ ...contract, contractTypeCode: 'INDEFINITE', endDate: null, probationDays: 60, probationEndDate: '2026-01-31' }),
+      http.get(`${API}/people/contracts/${C1}/probation-result/draft`, () => HttpResponse.json(draft({ late: true, probationEndDate: '2026-01-31' }))),
+      http.post(`${API}/people/contracts/${C1}/probation-result`, async ({ request }) => {
+        body = (await request.json()) as typeof body;
+        return HttpResponse.json({ contract, decisionId: D1, decisionNo: 'QD-101' });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<ContractDetailPage contractId={C1} />);
+    await user.click(await screen.findByRole('button', { name: 'Record probation result' }));
+    const drawer = await screen.findByRole('dialog');
+    expect(await within(drawer).findByText(/only a PASS can be recorded/)).toBeInTheDocument();
+    await user.type(within(drawer).getByLabelText('Reason for the late result'), 'Kept working');
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(body).toMatchObject({ result: 'PASS', lateReason: 'Kept working' }));
+  });
+
+  it('records the result of a finalised probation appraisal through the appraisal (PPL-P2C-07)', async () => {
+    let body: Record<string, unknown> | undefined;
+    const APR = '018f0000-0000-7000-8000-0000000000a9';
+    server.use(
+      ...handlers({ ...contract, contractTypeCode: 'INDEFINITE', endDate: null, probationDays: 60, probationEndDate: '2026-12-31' }),
+      http.get(`${API}/people/contracts/${C1}/probation-result/draft`, () =>
+        HttpResponse.json(draft({ mode: 'APPRAISAL', lockedResult: 'FAIL', appraisal: { id: APR, status: 'FINALISED', recommendation: 'FAIL', version: 4 } })),
+      ),
+      http.post(`${API}/people/appraisals/${APR}/probation-result`, async ({ request }) => {
+        body = (await request.json()) as typeof body;
+        return HttpResponse.json({ result: { contract, decisionId: D1, decisionNo: 'QD-102' } });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<ContractDetailPage contractId={C1} />);
+    await user.click(await screen.findByRole('button', { name: 'Record probation result' }));
+    const drawer = await screen.findByRole('dialog');
+    expect(await within(drawer).findByText(/the result follows its recommendation/)).toBeInTheDocument();
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(body).toMatchObject({ version: 4 }));
+    expect(body).not.toHaveProperty('result');
   });
 
   it('offers renew / convert / suspend on an active definite contract and no cancel', async () => {

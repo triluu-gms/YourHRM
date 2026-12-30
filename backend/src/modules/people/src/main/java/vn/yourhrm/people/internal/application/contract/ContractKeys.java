@@ -45,6 +45,13 @@ public final class ContractKeys {
     public static final String SETTING_DEFINITE_EXTRA_EXCEPTIONS = "hr.contract_definite_extra_exceptions";
     /** Probation level per Core grade code, e.g. {"M1": "ENTERPRISE_MANAGER"}, used when the request names none. */
     public static final String SETTING_PROBATION_LEVEL_BY_GRADE = "hr.probation_level_by_grade";
+    /**
+     * PPL-P2C-07: the labour contract prefilled after a passed probation agreement when the hire names none
+     * (decision key {@code contract.after_probation.default_type}; Core requires the {@code hr.} owner prefix).
+     */
+    public static final String SETTING_AFTER_PROBATION_TYPE = "hr.contract.after_probation.default_type";
+    /** PPL-P2C-07: its term in months (DEFINITE). */
+    public static final String SETTING_AFTER_PROBATION_MONTHS = "hr.contract.after_probation.default_term_months";
 
     // ------------------------------------------------------------------ Core
 

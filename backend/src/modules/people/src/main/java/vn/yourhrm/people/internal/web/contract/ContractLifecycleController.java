@@ -66,7 +66,8 @@ class ContractLifecycleController {
 
     /** {@code endsOn}: PASS of a probation clause confirmed early, the last probation day (BR-PPL-051). */
     record ProbationResultRequest(@NotBlank String result, LocalDate resultDate, @Size(max = 200) String signatoryName,
-            @Size(max = 200) String signatoryTitle, @Valid TermsRequest nextContract, LocalDate endsOn) {
+            @Size(max = 200) String signatoryTitle, @Valid TermsRequest nextContract, LocalDate endsOn,
+            @Size(max = 500) String lateReason) {
     }
 
     record AppendixRequest(@NotNull LocalDate effectiveDate, @NotEmpty Map<String, Object> changes) {
@@ -90,7 +91,14 @@ class ContractLifecycleController {
     public Recorded probationResult(@PathVariable UUID contractId, @Valid @RequestBody ProbationResultRequest req) {
         return probation.record(contractId, new ProbationService.Result(req.result(), req.resultDate(),
                 req.signatoryName(), req.signatoryTitle(), req.nextContract() == null ? null
-                        : req.nextContract().toTerms(), req.endsOn()));
+                        : req.nextContract().toTerms(), req.endsOn(), req.lateReason()));
+    }
+
+    /** PPL-P2C-07: the probation-result screen (mode, probation appraisal, prefilled next contract). */
+    @GetMapping("/contracts/{contractId}/probation-result/draft")
+    @RequiresPermission(PeoplePermissions.CONTRACT_VIEW)
+    public ProbationService.ProbationDraft probationDraft(@PathVariable UUID contractId) {
+        return probation.draft(contractId);
     }
 
     // ------------------------------------------------------------------------------------------ expiry list
@@ -109,8 +117,9 @@ class ContractLifecycleController {
     public List<EndingProbation> probationsEnding(
             @RequestParam(name = "asOf", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOf,
             @RequestParam(name = "withinDays", defaultValue = "30") @PositiveOrZero @Max(366) int withinDays,
-            @RequestParam(name = "legalEntityId", required = false) UUID legalEntityId) {
-        return expiry.probationsEnding(asOf, withinDays, legalEntityId);
+            @RequestParam(name = "legalEntityId", required = false) UUID legalEntityId,
+            @RequestParam(name = "includeOverdue", defaultValue = "false") boolean includeOverdue) {
+        return expiry.probationsEnding(asOf, withinDays, legalEntityId, includeOverdue);
     }
 
     // ------------------------------------------------------------------------------------------ appendices

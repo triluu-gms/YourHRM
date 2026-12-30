@@ -74,7 +74,9 @@ export function ContractDetailPage({ contractId }: { contractId: UUID }) {
   const unsigned = c.status === 'DRAFT' || c.status === 'PENDING_SIGNATURE';
   const live = c.status === 'ACTIVE' || c.status === 'SUSPENDED';
   const labour = LABOUR_CONTRACT_TYPES.includes(c.contractTypeCode);
-  const probationOpen = !!c.probationEndDate && !c.probationResult && (live || unsigned);
+  // PPL-P2C-07: an expired probation agreement can still get a late PASS (with its reason)
+  const probationOpen =
+    !!c.probationEndDate && !c.probationResult && (live || unsigned || (c.status === 'EXPIRED' && c.contractTypeCode === 'PROBATION'));
 
   const generate = async () => {
     try {

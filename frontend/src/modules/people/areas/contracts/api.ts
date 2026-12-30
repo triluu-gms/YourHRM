@@ -166,6 +166,38 @@ export interface ProbationResultRequest {
   nextContract?: TermsRequest | null;
   /** PASS of a probation clause confirmed early: the last probation day; full pay from the next day (BR-PPL-051). */
   endsOn?: ISODate | null;
+  /** PPL-P2C-07: a PASS recorded after the probation end needs its reason (a late FAIL is refused). */
+  lateReason?: string | null;
+}
+
+/** `ProbationService.ProbationAppraisal`: the live probation appraisal of the contract. */
+export interface ProbationAppraisalState {
+  id: UUID;
+  status: string;
+  recommendation?: 'PASS' | 'FAIL' | null;
+  decisionId?: UUID | null;
+  version: number;
+}
+
+/**
+ * `ProbationService.ProbationDraft` (PPL-P2C-07): DIRECT = HR records on the contract; APPRAISAL = locked to the
+ * recommendation of the finalised probation appraisal; BLOCKED = a probation appraisal is open; RECORDED; NONE.
+ */
+export interface ProbationDraft {
+  contractId: UUID;
+  contractNo?: string | null;
+  contractTypeCode: ContractTypeCode;
+  agreement: boolean;
+  probationEndDate?: ISODate | null;
+  probationResult?: 'PASS' | 'FAIL' | null;
+  late: boolean;
+  mode: 'DIRECT' | 'APPRAISAL' | 'BLOCKED' | 'RECORDED' | 'NONE';
+  lockedResult?: 'PASS' | 'FAIL' | null;
+  appraisal?: ProbationAppraisalState | null;
+  nextContract?: TermsRequest | null;
+  nextContractSource?: 'RECRUITMENT' | 'TENANT_DEFAULT' | null;
+  payTermsMasked: boolean;
+  ownProbation: boolean;
 }
 
 /** `ProbationService.Recorded`. */
@@ -210,6 +242,8 @@ export interface ExpiryParams {
   asOf?: ISODate;
   withinDays?: number;
   legalEntityId?: UUID;
+  /** PPL-P2C-07: also the probations already over without a result (negative days left). */
+  includeOverdue?: boolean;
 }
 
 /** `ContractAppendixService.AppendixView`; pay terms arrive as `***` when `payTermsMasked`. */
@@ -359,6 +393,10 @@ export const contractsApi = {
   cancel: (contractId: UUID, version: number) => http.post<ContractView>(`/people/contracts/${contractId}/cancel`, { version }),
   probationResult: (contractId: UUID, body: ProbationResultRequest) =>
     http.post<ProbationRecorded>(`/people/contracts/${contractId}/probation-result`, body),
+  probationDraft: (contractId: UUID) => http.get<ProbationDraft>(`/people/contracts/${contractId}/probation-result/draft`),
+  /** PPL-P2C-07: the result of a finalised probation appraisal (its recommendation). */
+  appraisalProbationResult: (appraisalId: UUID, body: Omit<ProbationResultRequest, 'result'> & { version: number }) =>
+    http.post<{ result: ProbationRecorded }>(`/people/appraisals/${appraisalId}/probation-result`, body),
   document: (contractId: UUID) => http.post<GeneratedDocument>(`/people/contracts/${contractId}/document`),
   expiring: (params: ExpiryParams) => http.get<ExpiringContract[]>('/people/contracts/expiring', { params: { ...params } }),
   probationsEnding: (params: ExpiryParams) =>
