@@ -58,7 +58,8 @@
     "done": "Đã ghi nhận lượt chấm lúc {time}",
     "held": "Lượt chấm cần quản lý rà soát: {reasons}",
     "rejected": "Lượt chấm bị từ chối: {reasons}",
-    "noNetwork": "Không gửi được. Bấm lại để thử lại (lượt chấm không bị ghi trùng)."
+    "noNetwork": "Không gửi được. Bấm lại để thử lại (lượt chấm không bị ghi trùng).",
+    "offline": "Không có kết nối mạng. Chấm công chỉ thực hiện khi có mạng và đang mở ứng dụng; lần bấm không được lưu để gửi sau."
   },
   "reviewPage": {
     "title": "Rà soát lượt chấm mobile / web",

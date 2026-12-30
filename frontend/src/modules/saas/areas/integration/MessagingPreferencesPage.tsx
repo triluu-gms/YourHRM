@@ -6,6 +6,7 @@ import { formatDateTime } from '@/shared/format';
 import { MESSAGING_CHANNELS, type MessagingChannel, type OptOut, type PushDevice } from './api';
 import { useMyDevices, useMyOptOuts, useRemoveDevice, useSaveMyOptOuts } from './queries';
 import { INTEGRATION_NS } from './i18n';
+import { WebPushCard } from '../pwa';
 
 /** The notification categories a user may switch off (mandatory notifications, e.g. security and payslips, always go). */
 export const OPTIONAL_CATEGORIES = ['REMINDER', 'WORKFLOW'] as const;
@@ -77,6 +78,7 @@ export function MessagingPreferencesPage() {
           </Button>
         </Space>
       </Card>
+      <WebPushCard />
       <Card title={t('preferences.devicesTitle')}>
         <DataTable<PushDevice>
           data={devices.data}
