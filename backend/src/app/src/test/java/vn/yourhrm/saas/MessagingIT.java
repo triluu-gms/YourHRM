@@ -199,6 +199,30 @@ class MessagingIT extends IntegrationTest {
                 + " and channel = 'SMS'", Integer.class, none)).isZero();
     }
 
+    /**
+     * SAAS-P2C-12: the PWA reads the Web Push configuration (off without a VAPID key, as in tests; the tenant's PUSH
+     * switch) and registers the browser's subscription as a WEB device; push then reaches it with the generic text.
+     */
+    @Test
+    void aBrowserSubscriptionIsAWebPushDevice() throws Exception {
+        World w = world("msg-webpush");
+        mvc.perform(get("/api/v1/saas/messaging/me/web-push").with(as(w.employee()))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(false)).andExpect(jsonPath("$.channelEnabled").value(false));
+        enable(w, "PUSH", "{\"serverKey\":\"push-key\"}", "{\"enabled\":true,\"eventCodes\":[\"pay.TEST_REMINDER\"]}");
+        mvc.perform(get("/api/v1/saas/messaging/me/web-push").with(as(w.employee())))
+                .andExpect(jsonPath("$.channelEnabled").value(true));
+        String subscription = "{\"endpoint\":\"https://push.example.invalid/send/abc123\",\"expirationTime\":null,"
+                + "\"keys\":{\"p256dh\":\"BKey\",\"auth\":\"authSecret\"}}";
+        String body = "{\"platform\":\"WEB\",\"token\":\"" + subscription.replace("\"", "\\\"") + "\"}";
+        String device = json(w.employee(), post("/api/v1/saas/messaging/me/push-devices"), body)
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.platform").value("WEB")).andReturn()
+                .getResponse().getContentAsString();
+        assertThat(device).doesNotContain("push.example.invalid").doesNotContain("authSecret");
+        UUID sent = notify(w, TestNotificationTemplates.REMINDER);
+        worker.drain(20);
+        assertThat(delivery(sent, "PUSH").get("status")).isEqualTo("SENT");
+    }
+
     @Test
     void transactionalSmsWaitsForTheWindowButOtpGoesAtOnce() throws Exception {
         World w = world("msg-sms");

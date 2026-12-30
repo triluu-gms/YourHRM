@@ -270,6 +270,10 @@ yhrm:
     cache-bus:
       valkey-uri: ${YHRM_VALKEY_URI:}
       channel: yhrm:saas:cache-invalidation
+    # Web Push of the PWA (SAAS-P2C-12): the server's public VAPID key handed to browsers that subscribe
+    # (GET /api/v1/saas/messaging/me/web-push). Empty = Web Push off. The private key belongs to the push provider.
+    web-push:
+      vapid-public-key: ${YHRM_WEB_PUSH_VAPID_PUBLIC_KEY:}
     # System e-mail (BR-SAAS-066, US-SAAS-058): SaaS delivery adapter of Core's notifications, sent through
     # spring.mail.* (Mailpit localhost:1025 in the local stack) under the tenant's sender name.
     mail:
