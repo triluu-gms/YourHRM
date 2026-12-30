@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { Breadcrumb, Card, Skeleton, Space } from 'antd';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { AsOfPicker, DataTable, PageHeader, ProblemAlert, StatusTag } from '@/shared/components';
+import { AsOfPicker, CustomFieldValuesCard, DataTable, PageHeader, ProblemAlert, StatusTag } from '@/shared/components';
+import { usePermission } from '@/shared/auth';
+import { CorePermissions as P } from '../../permissions';
 import { formatValidity, today } from '@/shared/format';
 import type { OrgUnit } from './api';
 import { useOrgUnit, useOrgUnitAncestors, useOrgUnitDescendants } from './queries';
@@ -20,6 +22,7 @@ export function OrgUnitDetailPage({ orgUnitId }: { orgUnitId: string }) {
   const ancestors = useOrgUnitAncestors(orgUnitId, asOf);
   const descendants = useOrgUnitDescendants(orgUnitId, asOf);
   const unit = query.data;
+  const canUpdate = usePermission(P.ORG_UNIT_UPDATE);
   // Ancestors come root first and may include the unit itself; the parent is the one named by parentId.
   const path = (ancestors.data ?? []).filter((a) => a.id !== orgUnitId);
   const parent = unit?.parentId ? path.find((a) => a.id === unit.parentId) : null;
@@ -56,6 +59,7 @@ export function OrgUnitDetailPage({ orgUnitId }: { orgUnitId: string }) {
           <Card title={te('common.details')}>
             <OrgUnitSummary unit={unit} parent={parent} />
           </Card>
+          <CustomFieldValuesCard schema="core" table="org_unit" recordId={unit.id} readOnly={!canUpdate} />
           <Card title={te('orgUnit.descendants')}>
             <DataTable<OrgUnit>
               data={(descendants.data ?? []).filter((d) => d.id !== orgUnitId)}

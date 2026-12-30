@@ -24,6 +24,7 @@ class CoreJobTasksTest {
     private final RoleGrantExpiryJob expiry = mock(RoleGrantExpiryJob.class);
     private final NotificationService notifications = mock(NotificationService.class);
     private final WorkflowSlaService sla = mock(WorkflowSlaService.class);
+    private final DocumentService documents = mock(DocumentService.class);
     private final BusinessClock clock = new BusinessClock(Clock.fixed(Instant.parse("2026-12-22T03:00:00Z"),
             ZoneOffset.UTC));
     private final CoreJobTasks config = new CoreJobTasks();
@@ -33,7 +34,8 @@ class CoreJobTasksTest {
                 config.coreAccessRevocationTask(jobs, "0 */15 * * * *"),
                 config.coreRoleGrantExpiryTask(jobs, expiry, clock, "0 10 0 * * *"),
                 config.coreNotificationDispatchTask(jobs, notifications, "0 * * * * *"),
-                config.coreWorkflowSlaTask(jobs, sla, clock, "0 */15 * * * *"));
+                config.coreWorkflowSlaTask(jobs, sla, clock, "0 */15 * * * *"),
+                config.coreDocumentScanWatchTask(jobs, documents, "30 * * * * *", java.time.Duration.ofSeconds(60)));
     }
 
     @Test
@@ -41,7 +43,7 @@ class CoreJobTasksTest {
         List<ScheduledTask> tasks = tasks();
         assertThat(tasks).extracting(ScheduledTask::name).doesNotHaveDuplicates().containsExactly(
                 "core.DailyLifecycle", "core.AccessRevocations", "core.RoleGrantExpiry", "core.NotificationDispatch",
-                "core.WorkflowSla");
+                "core.WorkflowSla", "core.DocumentScanWatch");
         assertThat(tasks).allSatisfy(t -> {
             assertThat(CronExpression.isValidExpression(t.cron())).isTrue();
             assertThat(t.fixedDelay()).isNull();
@@ -66,5 +68,7 @@ class CoreJobTasksTest {
         verify(expiry, times(2)).run(clock.today());
         tasks().get(0).run(run);
         verify(jobs).runAllTenants(clock.today());
+        tasks().get(5).run(run);
+        verify(documents, times(2)).watchScans(java.time.Duration.ofSeconds(60));
     }
 }

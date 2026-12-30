@@ -29,7 +29,9 @@ import vn.yourhrm.shared.common.time.BusinessClock;
  *   <li>{@code core.NotificationDispatch} ({@code yhrm.core.jobs.notification-dispatch-cron}, every minute):
  *       scheduled sends, end of quiet hours, digests (BR-CORE-073);</li>
  *   <li>{@code core.WorkflowSla} ({@code yhrm.core.jobs.workflow-sla-cron}, every 15 min): reminders, SLA breaches
- *       and delegation start / end (BR-CORE-057, BR-CORE-055).</li>
+ *       and delegation start / end (BR-CORE-057, BR-CORE-055);</li>
+ *   <li>{@code core.DocumentScanWatch} ({@code yhrm.core.jobs.document-scan-watch-cron}, every minute): the 60 s scan
+ *       budget of uploads (NFR-CORE-010).</li>
  * </ul>
  * Suspended tenants are skipped ({@link CoreUserLifecycleJob#runnableTenants}); one tenant's failure never stops the
  * others.
@@ -77,6 +79,15 @@ class CoreJobTasks {
         };
         return new CoreTask("core.WorkflowSla", cron, null,
                 run -> forEachTenant(tenants, "core-workflow-sla-job", body));
+    }
+
+    /** NFR-CORE-010 (P2C Dev1): uploads not scanned within the budget are marked ERROR and, with Core's scanner, rescanned. */
+    @Bean
+    ScheduledTask coreDocumentScanWatchTask(CoreUserLifecycleJob tenants, DocumentService documents,
+            @Value("${yhrm.core.jobs.document-scan-watch-cron:30 * * * * *}") String cron,
+            @Value("${yhrm.documents.malware-scan.timeout:60s}") java.time.Duration timeout) {
+        return new CoreTask("core.DocumentScanWatch", cron, null,
+                run -> forEachTenant(tenants, "core-document-scan-watch", () -> documents.watchScans(timeout)));
     }
 
     private static void forEachTenant(CoreUserLifecycleJob tenants, String actor, Runnable body) {

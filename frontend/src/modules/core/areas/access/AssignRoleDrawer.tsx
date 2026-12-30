@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { Checkbox, DatePicker, Form, Input, Select } from 'antd';
+import { Checkbox, DatePicker, Form, Input, InputNumber, Select, Space } from 'antd';
 import type { Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
@@ -12,7 +12,10 @@ import {
   type LegalEntityOption,
   type LocationOption,
   type OrgUnitOption,
+  type ScopeRule,
 } from './api';
+import { useEmployeeCategories } from '../employeeCategories/queries';
+import { useGradeStructures } from '../jobCatalogue/queries';
 import { useGrantRole, useRoles, useScopeLookup } from './queries';
 import { applyFieldErrors } from './formErrors';
 import './i18n';
@@ -27,6 +30,21 @@ interface FormValues {
   validFrom?: Dayjs | null;
   validTo?: Dayjs | null;
   reason?: string;
+  ruleCategories?: string[];
+  ruleGradeStructureId?: UUID;
+  ruleGradeMin?: number | null;
+  ruleGradeMax?: number | null;
+}
+
+/** BR-CORE-032: the CUSTOM_RULE fields of the form as the API's `scopeRule`. */
+export function toScopeRule(values: Pick<FormValues, 'ruleCategories' | 'ruleGradeStructureId' | 'ruleGradeMin' | 'ruleGradeMax'>): ScopeRule {
+  const hasRange = values.ruleGradeMin != null || values.ruleGradeMax != null;
+  return {
+    employeeCategoryCodes: values.ruleCategories?.length ? values.ruleCategories : null,
+    gradeStructureId: values.ruleGradeStructureId ?? null,
+    gradeMinRank: hasRange ? (values.ruleGradeMin ?? null) : null,
+    gradeMaxRank: hasRange ? (values.ruleGradeMax ?? null) : null,
+  };
 }
 
 /** "Assign role" drawer: role, scope type, scope objects (looked up per kind), subtree flag, validity. */
@@ -41,6 +59,9 @@ export function AssignRoleDrawer({ userId, open, onClose }: { userId: UUID; open
   const scopeType = Form.useWatch('scopeType', form);
   const needsIds = scopeRequiresIds(scopeType);
   const lookup = useScopeLookup(needsIds ? (scopeType as 'LEGAL_ENTITY' | 'LOCATION' | 'ORG_UNIT') : null);
+  const customRule = scopeType === 'CUSTOM_RULE';
+  const categories = useEmployeeCategories();
+  const structures = useGradeStructures();
 
   useEffect(() => {
     if (open) form.resetFields();
@@ -79,6 +100,7 @@ export function AssignRoleDrawer({ userId, open, onClose }: { userId: UUID; open
         validFrom: values.validFrom ? values.validFrom.format(ISO_DATE) : null,
         validTo: values.validTo ? values.validTo.format(ISO_DATE) : null,
         reason: values.reason?.trim() || null,
+        scopeRule: values.scopeType === 'CUSTOM_RULE' ? toScopeRule(values) : null,
       });
       if (isGrantRequest(result)) {
         // CORE-P2-01/02: a Tenant Owner's own request is self-approved in the workflow engine and comes back APPROVED
@@ -139,6 +161,74 @@ export function AssignRoleDrawer({ userId, open, onClose }: { userId: UUID; open
               options={scopeOptions}
             />
           </Form.Item>
+        ) : null}
+        {customRule ? (
+          <>
+            <Form.Item
+              name="ruleCategories"
+              label={ta('assignments.ruleCategories')}
+              extra={ta('assignments.ruleHint')}
+              dependencies={['ruleGradeStructureId', 'ruleGradeMin', 'ruleGradeMax']}
+              rules={[
+                ({ getFieldValue }) => ({
+                  validator: (_, v?: string[]) =>
+                    v?.length || getFieldValue('ruleGradeMin') != null || getFieldValue('ruleGradeMax') != null
+                      ? Promise.resolve()
+                      : Promise.reject(new Error(ta('assignments.ruleRequired'))),
+                }),
+              ]}
+            >
+              <Select
+                mode="multiple"
+                showSearch
+                optionFilterProp="label"
+                loading={categories.isLoading}
+                options={(categories.data ?? []).map((c) => ({ value: c.code, label: `${c.code} – ${localizedName(c, i18n.language)}` }))}
+              />
+            </Form.Item>
+            <Form.Item
+              name="ruleGradeStructureId"
+              label={ta('assignments.ruleGradeStructure')}
+              dependencies={['ruleGradeMin', 'ruleGradeMax']}
+              rules={[
+                ({ getFieldValue }) => ({
+                  validator: (_, v?: UUID) =>
+                    v || (getFieldValue('ruleGradeMin') == null && getFieldValue('ruleGradeMax') == null)
+                      ? Promise.resolve()
+                      : Promise.reject(new Error(ta('assignments.ruleRangeNeedsStructure'))),
+                }),
+              ]}
+            >
+              <Select
+                allowClear
+                loading={structures.isLoading}
+                options={(structures.data ?? []).map((g) => ({ value: g.id, label: `${g.code} – ${g.name}` }))}
+              />
+            </Form.Item>
+            <Space.Compact block>
+              <Form.Item name="ruleGradeMin" label={ta('assignments.ruleGradeMin')} style={{ flex: 1 }}>
+                <InputNumber min={0} precision={0} style={{ width: '100%' }} />
+              </Form.Item>
+              <Form.Item
+                name="ruleGradeMax"
+                label={ta('assignments.ruleGradeMax')}
+                style={{ flex: 1 }}
+                dependencies={['ruleGradeMin']}
+                rules={[
+                  ({ getFieldValue }) => ({
+                    validator: (_, v?: number | null) => {
+                      const min = getFieldValue('ruleGradeMin') as number | null | undefined;
+                      return v == null || min == null || min <= v
+                        ? Promise.resolve()
+                        : Promise.reject(new Error(ta('assignments.ruleRangeOrder')));
+                    },
+                  }),
+                ]}
+              >
+                <InputNumber min={0} precision={0} style={{ width: '100%' }} />
+              </Form.Item>
+            </Space.Compact>
+          </>
         ) : null}
         {scopeType === 'ORG_UNIT' ? (
           <Form.Item name="includeSubtree" valuePropName="checked">

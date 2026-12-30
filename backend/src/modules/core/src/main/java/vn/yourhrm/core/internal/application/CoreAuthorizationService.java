@@ -21,6 +21,7 @@ import vn.yourhrm.shared.auth.api.AuthorizationService;
 import vn.yourhrm.shared.auth.api.AuthorizationTarget;
 import vn.yourhrm.shared.auth.api.ScopePredicate;
 import vn.yourhrm.shared.auth.api.ScopeType;
+import vn.yourhrm.shared.auth.api.spi.EmploymentAttributeMatcher;
 import vn.yourhrm.shared.auth.api.spi.ReportingLineProvider;
 import vn.yourhrm.shared.common.tenancy.SupportSession;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
@@ -45,11 +46,25 @@ public class CoreAuthorizationService implements AuthorizationService {
 
     public CoreAuthorizationService(AuthorisationQueries queries, AuthorisationCache cache,
             ObjectProvider<ReportingLineProvider> reportingLines, BusinessClock clock,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager, ObjectProvider<EmploymentAttributeMatcher> matchers) {
         this.queries = queries;
         this.cache = cache;
         // People implements ReportingLineProvider; until then the documented stub (no reports) applies.
-        this.resolver = new ScopeResolver(queries, reportingLines.getIfAvailable(() -> ReportingLineProvider.NONE));
+        // BR-CORE-032 (P2C Dev1): custom rules = grade range resolved here, the employments matched by People.
+        ScopeResolver.CustomRules customRules = (tenant, rule, asOf) -> {
+            Set<UUID> grades = Set.of();
+            if (rule.hasGradeCondition()) {
+                grades = queries.gradesInRange(tenant, rule.gradeStructureId(), rule.gradeMinRank(),
+                        rule.gradeMaxRank(), asOf);
+                if (grades.isEmpty()) {
+                    return Set.of(); // no grade in the range on that date: nobody matches
+                }
+            }
+            return matchers.getIfAvailable(() -> EmploymentAttributeMatcher.NONE)
+                    .matching(tenant, rule.employeeCategoryCodes(), grades, asOf);
+        };
+        this.resolver = new ScopeResolver(queries, reportingLines.getIfAvailable(() -> ReportingLineProvider.NONE),
+                customRules);
         this.clock = clock;
         this.readTx = new TransactionTemplate(transactionManager);
         this.readTx.setReadOnly(true);

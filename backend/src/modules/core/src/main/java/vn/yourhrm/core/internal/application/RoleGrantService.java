@@ -23,6 +23,8 @@ import vn.yourhrm.core.api.Notifications.Recipients;
 import vn.yourhrm.core.api.Notifications.SendRequest;
 import vn.yourhrm.core.internal.application.RoleAssignmentService.AssignmentView;
 import vn.yourhrm.core.internal.application.RoleAssignmentService.GrantCommand;
+import vn.yourhrm.core.internal.domain.authz.ScopeRule;
+import vn.yourhrm.core.internal.infra.ScopeRuleJson;
 import vn.yourhrm.core.internal.application.RoleAssignmentService.Validated;
 import vn.yourhrm.core.internal.infra.CoreJson;
 import vn.yourhrm.shared.auth.api.ScopeType;
@@ -70,7 +72,7 @@ public class RoleGrantService {
     public record RequestView(UUID id, UUID userId, String userLogin, UUID roleId, String roleCode, String roleName,
             ScopeType scopeType, Set<UUID> scopeIds, boolean includeSubtree, LocalDate validFrom, LocalDate validTo,
             String reason, String status, UUID workflowInstanceId, UUID assignmentId, Object sodWarnings,
-            UUID requestedBy, Instant createdAt, Instant decidedAt, String decisionNote) {
+            UUID requestedBy, Instant createdAt, Instant decidedAt, String decisionNote, ScopeRule scopeRule) {
     }
 
     /** What a grant attempt produced: an assignment at once, or a request waiting for approval. */
@@ -116,13 +118,15 @@ public class RoleGrantService {
         UUID requester = TenantContext.current().userAccountId();
         jdbc.sql("""
                         insert into core.role_grant_request (tenant_id, id, user_id, role_id, scope_type, scope_ids,
-                               include_subtree, valid_from, valid_to, reason, status, sod_warnings, requested_by)
+                               include_subtree, valid_from, valid_to, reason, status, sod_warnings, requested_by,
+                               scope_rule)
                         values (:t, :id, :u, :r, :st, cast(:ids as uuid[]), :sub, :from, :to, :reason, 'PENDING',
-                                cast(:warn as jsonb), :by)""")
+                                cast(:warn as jsonb), :by, cast(:rule as jsonb))""")
                 .param("t", tenant).param("id", id).param("u", userId).param("r", v.role().getId())
                 .param("st", v.scopeType().name()).param("ids", uuidArray(v.scopeIds()))
                 .param("sub", v.includeSubtree()).param("from", v.validFrom()).param("to", v.validTo())
-                .param("reason", reason.trim()).param("warn", json.write(warnings)).param("by", requester).update();
+                .param("reason", reason.trim()).param("warn", json.write(warnings)).param("by", requester)
+                .param("rule", ScopeRuleJson.write(v.rule())).update();
 
         String login = jdbc.sql("select login from core.user_account where tenant_id = :t and id = :u")
                 .param("t", tenant).param("u", userId).query(String.class).single();
@@ -221,7 +225,7 @@ public class RoleGrantService {
             return fail(r, "The requested period ended before the approval");
         }
         GrantCommand cmd = new GrantCommand(r.roleId(), r.scopeType(), r.scopeIds(), r.includeSubtree(), from,
-                r.validTo());
+                r.validTo(), r.scopeRule());
         // Pre-check without going through a transactional proxy: an exception thrown by a @Transactional method would
         // mark the approver's whole transaction rollback-only.
         String userStatus = jdbc.sql("select status from core.user_account where tenant_id = :t and id = :u")
@@ -282,7 +286,8 @@ public class RoleGrantService {
     private static final String SELECT = """
             select g.id, g.user_id, u.login, g.role_id, r.code, r.name_vi, g.scope_type, g.scope_ids, g.include_subtree,
                    g.valid_from, g.valid_to, g.reason, g.status, g.workflow_instance_id, g.assignment_id,
-                   g.sod_warnings::text, g.requested_by, g.created_at, g.decided_at, g.decision_note
+                   g.sod_warnings::text, g.requested_by, g.created_at, g.decided_at, g.decision_note,
+                   g.scope_rule::text
               from core.role_grant_request g
               join core.user_account u on u.tenant_id = g.tenant_id and u.id = g.user_id
               join core.role r on r.tenant_id = g.tenant_id and r.id = g.role_id
@@ -298,7 +303,7 @@ public class RoleGrantService {
                 to == null ? null : to.toLocalDate(), rs.getString(12), rs.getString(13),
                 rs.getObject(14, UUID.class), rs.getObject(15, UUID.class), json.value(rs.getString(16)),
                 rs.getObject(17, UUID.class), rs.getTimestamp(18).toInstant(),
-                decided == null ? null : decided.toInstant(), rs.getString(20));
+                decided == null ? null : decided.toInstant(), rs.getString(20), ScopeRuleJson.read(rs.getString(21)));
     }
 
     private static String uuidArray(Set<UUID> ids) {

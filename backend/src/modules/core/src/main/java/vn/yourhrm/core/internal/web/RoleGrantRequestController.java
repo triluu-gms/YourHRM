@@ -35,7 +35,8 @@ class RoleGrantRequestController {
     }
 
     record SubmitRequest(@NotNull UUID roleId, @NotNull ScopeType scopeType, Set<UUID> scopeIds,
-            Boolean includeSubtree, LocalDate validFrom, LocalDate validTo, @NotBlank String reason) {
+            Boolean includeSubtree, LocalDate validFrom, LocalDate validTo, @NotBlank String reason,
+            RoleAssignmentController.ScopeRuleBody scopeRule) {
     }
 
     @GetMapping("/role-grant-requests")
@@ -56,7 +57,8 @@ class RoleGrantRequestController {
     @RequiresPermission(value = CorePermissions.ROLE_ASSIGNMENT_CREATE, tenantWide = true)
     public ResponseEntity<RequestView> submit(@PathVariable UUID userId, @Valid @RequestBody SubmitRequest req) {
         RequestView v = grants.submit(userId, new GrantCommand(req.roleId(), req.scopeType(), req.scopeIds(),
-                req.includeSubtree(), req.validFrom(), req.validTo()), req.reason());
+                req.includeSubtree(), req.validFrom(), req.validTo(),
+                RoleAssignmentController.ScopeRuleBody.toRule(req.scopeRule())), req.reason());
         return ResponseEntity.created(URI.create("/api/v1/core/role-grant-requests/" + v.id())).body(v);
     }
 

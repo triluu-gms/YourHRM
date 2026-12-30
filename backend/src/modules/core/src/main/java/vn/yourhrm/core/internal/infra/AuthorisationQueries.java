@@ -20,6 +20,7 @@ import vn.yourhrm.core.internal.domain.SystemRoleCodes;
 import vn.yourhrm.core.internal.domain.authz.EffectiveAuthorisation;
 import vn.yourhrm.core.internal.domain.authz.EffectiveAuthorisation.AssignmentGrant;
 import vn.yourhrm.core.internal.domain.authz.ScopeResolver;
+import vn.yourhrm.core.internal.domain.authz.ScopeRule;
 import vn.yourhrm.shared.auth.api.ScopeType;
 
 /**
@@ -50,7 +51,7 @@ public class AuthorisationQueries implements ScopeResolver.OrgTree {
 
         List<Row> rows = new ArrayList<>(jdbc.sql("""
                         select ra.id, ra.role_id, r.code, r.name_vi, r.name_en, ra.scope_type, ra.scope_ids,
-                               ra.include_subtree, ra.valid_from, ra.valid_to
+                               ra.include_subtree, ra.valid_from, ra.valid_to, ra.scope_rule::text
                           from core.role_assignment ra
                           join core.role r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
                          where ra.tenant_id = :t and ra.user_id = :u
@@ -60,7 +61,7 @@ public class AuthorisationQueries implements ScopeResolver.OrgTree {
                 .query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
                         rs.getString(3), rs.getString(4), rs.getString(5), ScopeType.valueOf(rs.getString(6)),
                         uuidSet(rs, 7), rs.getBoolean(8), rs.getObject(9, LocalDate.class),
-                        rs.getObject(10, LocalDate.class)))
+                        rs.getObject(10, LocalDate.class), ScopeRuleJson.read(rs.getString(11))))
                 .list());
         rows.addAll(derivedRows(tenantId, userId, user.employmentId(), user.status(), today));
 
@@ -82,13 +83,33 @@ public class AuthorisationQueries implements ScopeResolver.OrgTree {
         List<AssignmentGrant> grants = new ArrayList<>();
         for (Row r : rows) {
             grants.add(new AssignmentGrant(r.assignmentId(), r.roleId(), r.code(), r.nameVi(), r.nameEn(), r.type(),
-                    r.ids(), r.subtree(), r.from(), r.to(), matrices.getOrDefault(r.roleId(), Map.of())));
+                    r.ids(), r.subtree(), r.from(), r.to(), matrices.getOrDefault(r.roleId(), Map.of()), r.rule()));
         }
         return new EffectiveAuthorisation(tenantId, userId, user.employmentId(), grants);
     }
 
     private record Row(UUID assignmentId, UUID roleId, String code, String nameVi, String nameEn, ScopeType type,
-            Set<UUID> ids, boolean subtree, LocalDate from, LocalDate to) {
+            Set<UUID> ids, boolean subtree, LocalDate from, LocalDate to, ScopeRule rule) {
+
+        Row(UUID assignmentId, UUID roleId, String code, String nameVi, String nameEn, ScopeType type, Set<UUID> ids,
+                boolean subtree, LocalDate from, LocalDate to) {
+            this(assignmentId, roleId, code, nameVi, nameEn, type, ids, subtree, from, to, null);
+        }
+    }
+
+    /**
+     * BR-CORE-032 (P2C Dev1): the grades of {@code structureId} valid on {@code asOf} whose rank lies in
+     * {@code [minRank, maxRank]} (a null bound is open).
+     */
+    public Set<UUID> gradesInRange(UUID tenantId, UUID structureId, Integer minRank, Integer maxRank, LocalDate asOf) {
+        return new LinkedHashSet<>(jdbc.sql("""
+                        select id from core.grade
+                         where tenant_id = :t and grade_structure_id = :s and is_active
+                           and valid_during @> cast(:d as date)
+                           and (cast(:min as int) is null or rank_order >= cast(:min as int))
+                           and (cast(:max as int) is null or rank_order <= cast(:max as int))""")
+                .param("t", tenantId).param("s", structureId).param("d", asOf).param("min", minRank)
+                .param("max", maxRank).query(UUID.class).list());
     }
 
     /**

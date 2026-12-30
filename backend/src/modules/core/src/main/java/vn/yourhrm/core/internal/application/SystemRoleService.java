@@ -34,7 +34,9 @@ public class SystemRoleService implements SystemRoles {
     // 4: Dev4 ta-p2-r4 (D-ta-r3-dev4-03): HR_ADMIN names att.timesheet_dispute.close (closing comment-only disputes)
     //    (on pay/p2, 4 was: no role gets INTEGRATION_ONLY, PAY-P2-06)
     // 5: merge of ta/p2 and pay/p2 into main: both version-4 changes, so tenants on either 4 sync again
-    public static final int TEMPLATE_VERSION = 5;
+    // 6: P2C round (Dev1): the P2 self-service and manager permissions of T&A, People, Recruitment, SaaS and Core go
+    //    into ESS, LINE_MANAGER and FORMER_EMPLOYEE (decision CORE-P2C-01)
+    public static final int TEMPLATE_VERSION = 6;
 
     private static final Logger log = LoggerFactory.getLogger(SystemRoleService.class);
 
@@ -80,6 +82,65 @@ public class SystemRoleService implements SystemRoles {
      */
     static final Set<String> ATTENDANCE_LINE_MANAGER = Set.of("att.leave_request.view_attachment");
 
+    // P2C Dev1 (CORE-P2C-01, D-ta-dev1-10, D-ta-int-05, TA-P2-05) ---------------------------------------------------
+    /**
+     * Time &amp; Attendance P2 self-service, scope SELF: the paid menstrual break declaration (BR-ATT-035), mobile / web
+     * check-in (BR-ATT-023/024), shift swap requests (BR-ATT-019), trip / WFH requests (BR-ATT-070) and the monthly
+     * timesheet confirmation (BR-ATT-077), and the own TOIL balance (Dev3 input). Never the health data views.
+     */
+    static final Set<String> ATTENDANCE_ESS_P2 = Set.of("att.menstrual_break.declare", "att.punch.checkin",
+            "att.shift_swap.request", "att.trip.request", "att.timesheet.confirm", "att.toil.view");
+
+    /**
+     * Time &amp; Attendance P2 for the line manager, derived scope = the managed units with their subtree: the MSS
+     * dashboard (BR-ATT-081), the team calendar (BR-ATT-069), the unit sign-off before the close (BR-ATT-078), the
+     * team's timesheets, leave, balances, overtime (planning it too, BR-ATT-040), trips, shift swaps and rosters.
+     * Not the health data (menstrual break, SI claim data) nor the raw punches.
+     */
+    static final Set<String> ATTENDANCE_LINE_MANAGER_P2 = Set.of("att.mss.view", "att.team_calendar.view",
+            "att.timesheet.signoff", "att.timesheet.view", "att.leave_request.view", "att.leave_balance.view",
+            "att.overtime.view", "att.overtime.request", "att.trip.view", "att.shift_swap.view", "att.roster.view");
+
+    /**
+     * People MSS for the line manager (BR-PPL-121/122, BR-PPL-060/062, BR-PPL-090..094): my team, initiating a
+     * transfer / promotion (through approval), delegating my approvals, the checklist tasks assigned to the manager
+     * of the employee and the manager review of appraisals. Not the employee profile list ({@code hr.employee.view}).
+     */
+    static final Set<String> PEOPLE_LINE_MANAGER = Set.of("hr.mss.team.view", "hr.mss.change.initiate",
+            "hr.mss.delegation.manage", "hr.checklist.view", "hr.checklist_task.update", "hr.appraisal.review");
+
+    /**
+     * Recruitment for every employee (BR-REC-032/036/055): a panelist fills in their own scorecard and sees the
+     * applications they are assigned to (membership is checked on every call, the scope does not widen it); an
+     * employee refers a candidate with scope SELF. The internal job board is {@code rec.internal_board.self}.
+     */
+    static final Set<String> RECRUITMENT_ESS = Set.of("rec.scorecard.submit", "rec.application.view_assigned",
+            "rec.referral.submit");
+
+    /**
+     * Recruitment for the hiring manager (BRD 05 §2 "Line manager / Hiring manager", BR-REC-007/011/032/033): raise
+     * requisitions for the units in scope and follow them, see the openings and the interviews of those units, and the
+     * applications they are assigned to. Not the proposed salary range ({@code rec.requisition.compensation_view}).
+     */
+    static final Set<String> RECRUITMENT_LINE_MANAGER = Set.of("rec.requisition.create", "rec.requisition.view",
+            "rec.opening.view", "rec.interview.view", "rec.scorecard.submit", "rec.application.view_assigned");
+
+    /** SaaS privacy self-service (US-SAAS-041): my notices, consents and data subject requests, scope SELF. */
+    static final Set<String> SAAS_PRIVACY_SELF = Set.of("saas.privacy_self.update");
+
+    /** Core for the line manager: the org chart and the positions of the managed units (BR-CORE-016/022). */
+    static final Set<String> CORE_LINE_MANAGER_P2 = Set.of("core.org_chart.view", "core.position.view");
+
+    static boolean essP2(String code) {
+        return ATTENDANCE_ESS_P2.contains(code) || RECRUITMENT_ESS.contains(code) || SAAS_PRIVACY_SELF.contains(code);
+    }
+
+    static boolean lineManagerP2(String code) {
+        return ATTENDANCE_LINE_MANAGER_P2.contains(code) || PEOPLE_LINE_MANAGER.contains(code)
+                || RECRUITMENT_LINE_MANAGER.contains(code) || CORE_LINE_MANAGER_P2.contains(code);
+    }
+    // end P2C Dev1
+
     // Dev4 ta-p2-r4 (D-ta-r3-dev4-03) ------------------------------------------------------------------------------
     /**
      * Time &amp; Attendance permissions HR_ADMIN must hold whatever the general rule below excludes (it already takes
@@ -119,17 +180,18 @@ public class SystemRoleService implements SystemRoles {
                             || p.code().equals(CorePermissions.ORG_UNIT_VIEW) || p.code().endsWith(SELF_SUFFIX)
                             || SELF_DOCUMENT_VIEW.contains(p.code()) || PEOPLE_ESS.contains(p.code())
                             || ATTENDANCE_LEAVE_ESS.contains(p.code())
-                            || ATTENDANCE_ESS.contains(p.code())),
+                            || ATTENDANCE_ESS.contains(p.code()) || essP2(p.code())),
             new Template(SystemRoleCodes.LINE_MANAGER, "Quản lý trực tiếp", "Line manager", FieldMaskLevel.PII,
                     p -> p.code().equals(CorePermissions.ORG_UNIT_VIEW) || p.code().equals(CorePermissions.LOCATION_VIEW)
                             || p.code().equals(CorePermissions.JOB_CATALOGUE_VIEW)
-                            || ATTENDANCE_LINE_MANAGER.contains(p.code())),
+                            || ATTENDANCE_LINE_MANAGER.contains(p.code()) || lineManagerP2(p.code())),
             // Former employees keep read access to their own payslips and PIT certificates (GAP-036, BR-SAAS-017) and
             // their signed contracts and decisions within the access window (US-PPL-077); other self-service (loans,
             // requests, the People ESS pages) ends with the employment.
             new Template(SystemRoleCodes.FORMER_EMPLOYEE, "Nhân viên đã nghỉ việc", "Former employee",
                     FieldMaskLevel.NONE, p -> p.code().equals(CorePermissions.COMPANY_GROUP_VIEW)
-                            || FORMER_EMPLOYEE_SELF.contains(p.code()) || SELF_DOCUMENT_VIEW.contains(p.code())),
+                            || FORMER_EMPLOYEE_SELF.contains(p.code()) || SELF_DOCUMENT_VIEW.contains(p.code())
+                            || SAAS_PRIVACY_SELF.contains(p.code())),
             // Read-only everywhere, sensitive and pay data masked.
             new Template(SystemRoleCodes.AUDITOR, "Kiểm toán viên", "Auditor", FieldMaskLevel.PII_AND_PAY,
                     p -> "VIEW".equals(p.action())));

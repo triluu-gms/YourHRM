@@ -65,8 +65,19 @@
       "ORG_UNIT": "Org unit",
       "SELF": "Self",
       "DIRECT_REPORTS": "Direct reports",
-      "ALL_REPORTS": "All reports"
-    }
+      "ALL_REPORTS": "All reports",
+      "CUSTOM_RULE": "Custom rule"
+    },
+    "ruleCategories": "Employee categories",
+    "ruleGradeStructure": "Grade structure",
+    "ruleGradeMin": "Lowest grade rank",
+    "ruleGradeMax": "Highest grade rank",
+    "ruleHint": "Employees who match every condition you fill in, as of today.",
+    "ruleRequired": "Fill in at least one condition",
+    "ruleRangeNeedsStructure": "Pick the grade structure of the range",
+    "ruleRangeOrder": "The lowest rank cannot be above the highest",
+    "ruleSummaryCategories": "Categories: {codes}",
+    "ruleSummaryGrades": "Grade rank {min} – {max}"
   },
   "roles": {
     "title": "Roles",

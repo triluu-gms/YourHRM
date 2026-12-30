@@ -8,6 +8,7 @@ import { isProblem } from '@/shared/api';
 import {
   AsOfPicker,
   ConfirmButton,
+  CustomFieldValuesCard,
   DescriptionList,
   HistoryDrawer,
   PageHeader,
@@ -133,6 +134,7 @@ export function LocationDetailPage({ locationId }: { locationId: string }) {
           />
         </Card>
       ) : null}
+      <CustomFieldValuesCard schema="core" table="location" recordId={loc.id} readOnly={!canUpdate} />
 
       {editing && v ? <LocationForm mode={{ kind: 'change', location: loc }} onClose={() => setEditing(false)} /> : null}
       {closing ? (

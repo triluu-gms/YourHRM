@@ -143,11 +143,30 @@ class AccessControlIT extends IntegrationTest {
                 .doesNotContain("pay.payslip.send", "pay.payslip.print", "pay.run.view", "hr.contract.update",
                         "hr.employee.view", "hr.compensation.view", "att.leave_request.manage",
                         "att.leave_request.view_si_data");
+        // P2C (CORE-P2C-01): the P2 self-service of T&A, Recruitment and SaaS
+        assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id = ?",
+                String.class, systemRole(tenant, "ESS")))
+                .contains("att.punch.checkin", "att.shift_swap.request", "att.trip.request", "att.timesheet.confirm",
+                        "att.toil.view", "att.menstrual_break.declare", "rec.referral.submit", "rec.scorecard.submit",
+                        "rec.internal_board.self", "saas.privacy_self.update")
+                .doesNotContain("att.menstrual_break.view", "att.mss.view", "rec.application.view",
+                        "rec.requisition.create", "hr.mss.team.view");
+        // P2C (CORE-P2C-01): the line manager's MSS of T&A, People, Recruitment and Core
+        assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id = ?",
+                String.class, systemRole(tenant, "LINE_MANAGER")))
+                .contains("att.mss.view", "att.team_calendar.view", "att.timesheet.signoff", "hr.mss.team.view",
+                        "hr.mss.change.initiate", "hr.checklist_task.update", "hr.appraisal.review",
+                        "rec.requisition.create", "rec.application.view_assigned", "core.org_chart.view")
+                .doesNotContain("att.menstrual_break.view", "att.leave_request.view_si_data", "att.punch.view",
+                        "hr.employee.view", "hr.compensation.view", "rec.application.view",
+                        "rec.requisition.compensation_view");
+        assertThat(ADMIN.queryForList("select distinct template_version from core.role where tenant_id = ? and is_system",
+                Integer.class, tenant)).containsExactly(6);
         // former employees keep their payslips and PIT certificates, not the loan pages (GAP-036)
         assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id = ?",
                 String.class, systemRole(tenant, "FORMER_EMPLOYEE")))
                 .contains("pay.payslip.self", "pay.payslip.view", "pay.pit.self", "hr.contract.view",
-                        "hr.decision.view")
+                        "hr.decision.view", "saas.privacy_self.update")
                 .doesNotContain("pay.loan.self", "pay.pit_submit.self", "hr.ess.view", "hr.ess.request");
 
         // a tampered or outdated matrix is brought back in line by the next sync (release job / provisioning)
