@@ -29,6 +29,16 @@ public interface ObjectStorage {
     URI signedDownloadUrl(UUID tenantId, String objectKey, String fileName, String contentType, Duration ttl);
 
     /**
+     * Whether this store scans the uploads it is asked to scan ({@link #put} with {@code scan = true}) with a real
+     * antivirus engine and reports the result to Core. A production profile without Core's own scanner refuses to
+     * start unless this is true and the Security Officer accepted that scanner (CORE-P2C-05). Default false: the
+     * dev / test stores only simulate the scan.
+     */
+    default boolean scansUploads() {
+        return false;
+    }
+
+    /**
      * Whether this store offers write-once (WORM) objects with an object-lock retention in compliance mode (S3 Object
      * Lock or equivalent, in the second VN data centre). Required for the export of the audit chain anchors
      * (BR-CORE-092, ADR-0027 decision 4). The production adapter is open infrastructure work.
