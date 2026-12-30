@@ -126,7 +126,10 @@ class PersonalChangeRequestP2IT extends IntegrationTest {
 
         // values are sealed: no plaintext in the row, none in the events
         assertThat(ADMIN.queryForList("select row_to_json(r)::text from hr.personal_change_request r where tenant_id = ?",
-                String.class, w.tenant())).noneMatch(r -> r.contains("Lê Lợi") || r.contains("0903"));
+                String.class, w.tenant()))
+                // bytea columns come out as hex ("\\x..."), which may contain "0903" by chance: look past them
+                .map(r -> r.replaceAll("\\\\\\\\x[0-9a-f]*", ""))
+                .noneMatch(r -> r.contains("Lê Lợi") || r.contains("0903"));
     }
 
     @Test
