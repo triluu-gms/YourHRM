@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.people.api.PeoplePermissions;
+import vn.yourhrm.people.internal.application.discipline.DisciplineSupport;
 import vn.yourhrm.people.internal.application.discipline.LiabilityService;
 import vn.yourhrm.people.internal.application.discipline.LiabilityService.LiabilityView;
 import vn.yourhrm.people.internal.application.discipline.LiabilityService.NewLiability;
@@ -47,6 +48,18 @@ class LiabilityRewardController {
     @RequiresPermission(PeoplePermissions.LIABILITY_UPDATE)
     public ResponseEntity<LiabilityView> createLiability(@RequestBody NewLiability body) {
         return ResponseEntity.status(201).body(liabilities.create(body));
+    }
+
+    /** Tenant-wide list in the caller's scope (P2C Dev8, gap 1). */
+    @GetMapping("/liabilities")
+    @RequiresPermission(PeoplePermissions.LIABILITY_VIEW)
+    public DisciplineSupport.Page<LiabilityView> liabilityList(@RequestParam(required = false) String status,
+            @RequestParam(required = false) UUID employmentId, @RequestParam(required = false) UUID legalEntityId,
+            @RequestParam(required = false) String q, @RequestParam(required = false) LocalDate from,
+            @RequestParam(required = false) LocalDate to, @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        return liabilities.list(new DisciplineSupport.ListFilter(status, employmentId, legalEntityId, q, from, to,
+                page, size));
     }
 
     @GetMapping("/liabilities/{id}")

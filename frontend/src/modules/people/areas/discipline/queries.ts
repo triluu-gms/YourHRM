@@ -3,6 +3,7 @@ import type { ISODate, UUID } from '@/shared/api';
 import {
   disciplineApi,
   type Hearing,
+  type ListFilter,
   type NewLiability,
   type NewSuspension,
   type Proposal,
@@ -40,6 +41,13 @@ export const useLiabilities = (employmentId: UUID | undefined) =>
     queryFn: () => disciplineApi.liabilitiesOf(employmentId!),
     enabled: !!employmentId,
   });
+
+/** Tenant-wide lists in the caller's scope (P2C Dev8, gap 1). */
+export const useSuspensionList = (f: ListFilter) =>
+  useQuery({ queryKey: [...disciplineKeys.all, 'suspension-list', f], queryFn: () => disciplineApi.suspensions(f) });
+
+export const useLiabilityList = (f: ListFilter) =>
+  useQuery({ queryKey: [...disciplineKeys.all, 'liability-list', f], queryFn: () => disciplineApi.liabilities(f) });
 
 export const useLiability = (id: UUID) =>
   useQuery({ queryKey: disciplineKeys.liability(id), queryFn: () => disciplineApi.liability(id) });

@@ -66,7 +66,8 @@
     "APPROVED": "Đã duyệt",
     "PAID": "Đã chi",
     "ACTIVE": "Đang hiệu lực",
-    "ENDED": "Đã kết thúc"
+    "ENDED": "Đã kết thúc",
+    "SETTLED": "Đã tất toán"
   },
   "rewardType": {
     "CASH": "Tiền",
@@ -167,7 +168,8 @@
     "specialReason": "Lý do trường hợp đặc biệt",
     "endedOn": "Ngày kết thúc",
     "hint": "Tối đa 15 ngày (90 ngày trong trường hợp đặc biệt); người lao động được tạm ứng một phần tiền lương (Điều 128). Quyết định được cấp số ngay.",
-    "outcomeHint": "Không bị xử lý kỷ luật: người lao động được trả đủ tiền lương cho thời gian bị tạm đình chỉ."
+    "outcomeHint": "Không bị xử lý kỷ luật: người lao động được trả đủ tiền lương cho thời gian bị tạm đình chỉ.",
+    "openCase": "Mở vụ việc"
   },
   "liability": {
     "title": "Trách nhiệm vật chất",

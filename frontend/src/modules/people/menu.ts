@@ -27,6 +27,7 @@ export const peopleMenu: MenuEntry[] = [
       { key: 'people-discipline', labelKey: 'nav.people.discipline', path: '/people/discipline', permissions: [P.DISCIPLINE_VIEW] },
       { key: 'people-rewards', labelKey: 'nav.people.rewards', path: '/people/rewards', permissions: [P.REWARD_VIEW] },
       { key: 'people-liabilities', labelKey: 'nav.people.liabilities', path: '/people/liabilities', permissions: [P.LIABILITY_VIEW] }, // Dev2 p2c
+      { key: 'people-work-suspensions', labelKey: 'nav.people.workSuspensions', path: '/people/work-suspensions', permissions: [P.DISCIPLINE_VIEW] }, // Dev8 p2c
       // Dev1 ppl-p2
       { key: 'people-mass-changes', labelKey: 'nav.people.massChanges', path: '/people/mass-changes', permissions: [P.MASS_CHANGE_MANAGE] },
       { key: 'people-grade-progression', labelKey: 'nav.people.gradeProgression', path: '/people/grade-progression', permissions: [P.GRADE_PROGRESSION_VIEW] },

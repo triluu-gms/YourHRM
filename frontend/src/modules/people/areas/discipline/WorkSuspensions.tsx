@@ -5,14 +5,14 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
-import { ConfirmButton, DataTable, FormDrawer, useFeedback } from '@/shared/components';
+import { ConfirmButton, DataTable, FormDrawer, PageHeader, useFeedback, usePaging } from '@/shared/components';
 import { DATE_FORMAT, formatDate } from '@/shared/format';
-import { toIsoDate } from '../../common';
+import { EmployeeSelect, toIsoDate } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
-import { SUSPENSION_OUTCOMES, type SuspensionOutcome, type SuspensionView } from './api';
+import { SUSPENSION_OUTCOMES, SUSPENSION_STATUSES, type SuspensionOutcome, type SuspensionStatus, type SuspensionView } from './api';
 import { DisciplineStatusTag, SignatoryFields } from './components';
 import { DISCIPLINE_NS } from './i18n';
-import { useSuspensionActions, useSuspensions } from './queries';
+import { useSuspensionActions, useSuspensionList, useSuspensions } from './queries';
 
 interface SuspendForm {
   fromDate: Dayjs;
@@ -202,5 +202,80 @@ export function WorkSuspensionsCard({ employmentId, caseId, defaultReason }: { e
         </Form>
       </FormDrawer>
     </Card>
+  );
+}
+
+/**
+ * Work suspensions in the caller's scope (BR-PPL-082), tenant-wide with the employee, filtered by status / employee and
+ * paged (P2C Dev8, gap 1). Ending or cancelling a suspension stays on its discipline case.
+ */
+export function WorkSuspensionsPage() {
+  const { t } = useTranslation(DISCIPLINE_NS);
+  const [employmentId, setEmploymentId] = useState<UUID | undefined>();
+  const [status, setStatus] = useState<SuspensionStatus | undefined>();
+  const paging = usePaging(20);
+  const q = useSuspensionList({ employmentId, status, page: paging.page, size: paging.size });
+  return (
+    <div>
+      <PageHeader title={t('suspension.title')}>
+        <Space wrap>
+          <EmployeeSelect
+            aria-label={t('field.employee')}
+            style={{ width: 320 }}
+            allowClear
+            value={employmentId}
+            onChange={(v?: UUID) => {
+              setEmploymentId(v);
+              paging.reset();
+            }}
+          />
+          <Select<SuspensionStatus>
+            aria-label={t('field.status')}
+            allowClear
+            placeholder={t('allStatuses')}
+            style={{ width: 200 }}
+            value={status}
+            onChange={(v) => {
+              setStatus(v);
+              paging.reset();
+            }}
+            options={SUSPENSION_STATUSES.map((s) => ({ value: s, label: t(`status.${s}`) }))}
+          />
+        </Space>
+      </PageHeader>
+      <DataTable<SuspensionView>
+        data={q.data}
+        isLoading={q.isLoading}
+        error={q.error}
+        paging={paging}
+        locale={{ emptyText: t('suspension.empty') }}
+        columns={[
+          {
+            title: t('field.employee'),
+            key: 'employee',
+            render: (_, s) => (
+              <Link to="/people/employees/$employmentId" params={{ employmentId: s.employmentId }}>
+                {s.employeeNo} · {s.employeeName}
+              </Link>
+            ),
+          },
+          { title: t('suspension.period'), key: 'period', render: (_, s) => `${formatDate(s.fromDate)} – ${formatDate(s.toDate)}` },
+          { title: t('suspension.days'), dataIndex: 'days', align: 'right' },
+          { title: t('suspension.reason'), dataIndex: 'reason', ellipsis: true },
+          { title: t('field.decisionNo'), dataIndex: 'decisionNo' },
+          { title: t('field.status'), dataIndex: 'status', render: (v: string) => <DisciplineStatusTag status={v} /> },
+          { title: t('suspension.outcome'), dataIndex: 'outcome', render: (v?: string | null) => (v ? t(`outcome.${v}`) : '') },
+          {
+            key: 'case',
+            render: (_, s) =>
+              s.caseId ? (
+                <Link to="/people/discipline/$caseId" params={{ caseId: s.caseId }}>
+                  {t('suspension.openCase')}
+                </Link>
+              ) : null,
+          },
+        ]}
+      />
+    </div>
   );
 }

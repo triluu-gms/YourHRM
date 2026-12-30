@@ -27,6 +27,8 @@ const kase = (over: Partial<CaseView> = {}): CaseView => ({
 const suspension: SuspensionView = {
   id: '018f0000-0000-7000-8000-0000000000f1',
   employmentId: EMP,
+  employeeNo: 'NV-001',
+  employeeName: 'Nguyễn An',
   caseId: CASE,
   fromDate: '2026-12-10',
   toDate: '2026-12-20',

@@ -17,6 +17,7 @@ import vn.yourhrm.people.internal.application.discipline.DisciplineService.CaseV
 import vn.yourhrm.people.internal.application.discipline.DisciplineService.Hearing;
 import vn.yourhrm.people.internal.application.discipline.DisciplineService.NewCase;
 import vn.yourhrm.people.internal.application.discipline.DisciplineService.Proposal;
+import vn.yourhrm.people.internal.application.discipline.DisciplineSupport;
 import vn.yourhrm.people.internal.application.discipline.WorkSuspensionService;
 import vn.yourhrm.people.internal.application.discipline.WorkSuspensionService.NewSuspension;
 import vn.yourhrm.people.internal.application.discipline.WorkSuspensionService.SuspensionView;
@@ -92,6 +93,18 @@ class DisciplineController {
     }
 
     // ------------------------------------------------------------------------------------- work suspension
+
+    /** Tenant-wide list in the caller's scope (P2C Dev8, gap 1). */
+    @GetMapping("/work-suspensions")
+    @RequiresPermission(PeoplePermissions.DISCIPLINE_VIEW)
+    public DisciplineSupport.Page<SuspensionView> suspensionList(@RequestParam(required = false) String status,
+            @RequestParam(required = false) UUID employmentId, @RequestParam(required = false) UUID legalEntityId,
+            @RequestParam(required = false) String q, @RequestParam(required = false) LocalDate from,
+            @RequestParam(required = false) LocalDate to, @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        return suspensions.list(new DisciplineSupport.ListFilter(status, employmentId, legalEntityId, q, from, to,
+                page, size));
+    }
 
     @GetMapping("/employments/{employmentId}/work-suspensions")
     @RequiresPermission(PeoplePermissions.DISCIPLINE_VIEW)

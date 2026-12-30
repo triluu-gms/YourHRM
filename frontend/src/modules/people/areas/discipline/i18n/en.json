@@ -66,7 +66,8 @@
     "APPROVED": "Approved",
     "PAID": "Paid",
     "ACTIVE": "Active",
-    "ENDED": "Ended"
+    "ENDED": "Ended",
+    "SETTLED": "Settled"
   },
   "rewardType": {
     "CASH": "Cash",
@@ -167,7 +168,8 @@
     "specialReason": "Why it is a special case",
     "endedOn": "Ended on",
     "hint": "At most 15 days (90 in a special case); the employee is advanced part of the salary (art. 128). A numbered decision is issued at once.",
-    "outcomeHint": "Not disciplined: the employee gets the full salary back for the suspension period."
+    "outcomeHint": "Not disciplined: the employee gets the full salary back for the suspension period.",
+    "openCase": "Open the case"
   },
   "liability": {
     "title": "Material liability",
