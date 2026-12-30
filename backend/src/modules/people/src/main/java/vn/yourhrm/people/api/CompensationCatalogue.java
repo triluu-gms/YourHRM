@@ -22,6 +22,15 @@ public interface CompensationCatalogue {
     /** Is {@code componentCode} an active salary component usable as a contractual allowance on {@code asOf}? */
     boolean isAllowanceComponent(String componentCode, LocalDate asOf);
 
+    /**
+     * Can an expense type reimbursed through payroll name {@code componentCode} (PAY-P2C-07, IN-17)? Payroll answers
+     * true for an active EARNING component on {@code asOf} that is not a locked system component. The default (and
+     * {@link #NONE}) accepts every code.
+     */
+    default boolean isReimbursementComponent(String componentCode, LocalDate asOf) {
+        return true;
+    }
+
     /** Is the pay scale (and step, when given) defined on {@code asOf}? */
     boolean isPayScale(String payScaleCode, String stepCode, LocalDate asOf);
 

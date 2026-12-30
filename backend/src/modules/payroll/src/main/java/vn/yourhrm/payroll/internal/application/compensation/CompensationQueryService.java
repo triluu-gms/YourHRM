@@ -54,6 +54,22 @@ public class CompensationQueryService {
         return allowanceComponents(asOf).stream().anyMatch(a -> a.code().equals(c));
     }
 
+    /**
+     * PAY-P2C-07 (IN-17): can a People expense type reimbursed through payroll name the code? An ACTIVE EARNING
+     * component with an ACTIVE version in force on {@code asOf}, not engine-owned ({@code is_system}, e.g.
+     * {@code ADVANCE_PAY}, {@code SI_ARREARS_RECOVERY}). Its PIT flag is not compared with the expense type's.
+     */
+    @PayTransactional(readOnly = true)
+    public boolean isReimbursementComponent(String code, LocalDate asOf) {
+        if (code == null || code.isBlank() || asOf == null) {
+            return false;
+        }
+        String c = code.strip().toUpperCase(Locale.ROOT);
+        return components.asOf(asOf).stream().anyMatch(e -> c.equals(e.component().code())
+                && "EARNING".equals(e.component().type()) && !e.component().system()
+                && "ACTIVE".equals(e.component().status()) && e.version() != null);
+    }
+
     public boolean isPayScale(String payScaleCode, String stepCode, LocalDate asOf) {
         return catalogue.isPayScale(payScaleCode, stepCode, asOf);
     }
