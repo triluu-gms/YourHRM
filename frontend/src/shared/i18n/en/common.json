@@ -27,6 +27,7 @@
     "workflow": "Workflow & approvals",
     "myTasks": "My tasks",
     "myRequests": "My requests",
+    "myDelegations": "Approval delegation",
     "workflowConsole": "Workflow console",
     "workflowDefinitions": "Workflow definitions",
     "notifications": "Notifications",
@@ -60,7 +61,14 @@
       "empty": "No matching page",
       "hint": "↑ ↓ to move · Enter to open · Esc to close"
     },
-    "workspaces": "Workspaces"
+    "workspaces": "Workspaces",
+    "grantRequests": "Privileged role requests",
+    "sodRules": "Segregation of duties",
+    "notificationTemplateOverrides": "Template overrides",
+    "notificationPreferences": "Notification preferences",
+    "codeLists": "Company code lists",
+    "customFields": "Custom fields",
+    "configTransfer": "Configuration transfer"
   },
   "action": {
     "create": "Create",
@@ -179,7 +187,12 @@
     "english": "English",
     "unknownEmployee": "Employee outside your scope",
     "unknownRef": "(unknown)",
-    "searchEmployee": "Search by name or employee number"
+    "searchEmployee": "Search by name or employee number",
+    "searchUser": "Search users by name (at least 2 characters)",
+    "noUsersFound": "No users found",
+    "customFields": "Custom fields",
+    "customFieldRequired": "This field is required",
+    "customFieldMaskedHint": "The current value is masked; leave it empty to keep it."
   },
   "error": {
     "title": "Something went wrong",
@@ -192,10 +205,15 @@
     "stale-version": "The record was changed by someone else. Reload and retry.",
     "data-conflict": "The change conflicts with existing data (duplicate or still referenced).",
     "validation-failed": "Invalid data.",
+    "upload-too-large": "The upload is too large: it exceeds the {maxMb} MB limit. Choose a smaller file or upload one file at a time.",
     "unknown-user": "Your account is not linked to this tenant.",
     "user-inactive": "Your account is deactivated.",
     "invalid-credentials": "Wrong username or password.",
-    "idp-unreachable": "Cannot reach the authentication server."
+    "idp-unreachable": "Cannot reach the authentication server.",
+    "feature-not-entitled": "Your subscription does not include this feature. Contact your administrator to add the module.",
+    "feature-read-only": "This module is no longer in your subscription: its data stays readable but cannot be changed.",
+    "tenant-read-only": "Your organisation's account is suspended (read-only): changes are not accepted.",
+    "tenant-locked": "Your organisation's account is locked: only the Tenant Owner can sign in."
   },
   "login": {
     "title": "Sign in to YourHRM",
@@ -308,5 +326,15 @@
   "browser": {
     "unsupported": "Your browser is not supported. Some pages may not work correctly.",
     "supported": "Use one of the two latest versions of Chrome, Edge, Safari or Firefox."
+  },
+  "supportSession": {
+    "active": "A YourHRM support operator is working in your company's data under an approved support grant.",
+    "impersonating": "A YourHRM support operator is viewing as user {user}.",
+    "readOnly": "Read only",
+    "readWrite": "Read and write",
+    "masked": "sensitive data masked",
+    "unmasked": "sensitive data visible",
+    "expires": "until {at}",
+    "blocked": "approvals, password/MFA, payroll release and signing are blocked"
   }
 }

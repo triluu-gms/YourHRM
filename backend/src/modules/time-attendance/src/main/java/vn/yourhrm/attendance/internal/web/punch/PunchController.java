@@ -30,6 +30,7 @@ import vn.yourhrm.attendance.internal.application.punch.QuarantineService.PunchR
 import vn.yourhrm.attendance.internal.application.punch.QuarantineService.RematchResult;
 import vn.yourhrm.attendance.internal.application.punch.RawPunchQueries;
 import vn.yourhrm.attendance.internal.infra.punch.PunchStore.PunchRow;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -39,6 +40,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * {@code ATT_PUNCH_HIKVISION}, {@code ATT_ENROLMENT_MAPPING}). There is no endpoint that changes or deletes a punch's
  * evidence.
  */
+@Entitled(value = "module.att", legalEntityOf = "hr.employment", recordParam = "employmentId")
 @RestController
 @RequestMapping("/api/v1/attendance")
 class PunchController {

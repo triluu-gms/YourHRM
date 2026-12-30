@@ -190,8 +190,12 @@ public class ContractMonitor implements ContractJobs {
                         + """
                           from hr.contract c
                           join hr.employment e on e.tenant_id = c.tenant_id and e.id = c.employment_id
-                         where c.tenant_id = :t and c.status = 'ACTIVE' and e.status in ('ACTIVE','PRE_HIRE')
-                           and""" + " " + ContractExpiryService.PROBATION_END + " >= :d and "
+                         where c.tenant_id = :t and e.status in ('ACTIVE','PRE_HIRE')
+                           and (c.status = 'ACTIVE' or (c.status = 'EXPIRED' and c.contract_type_code = 'PROBATION'
+                                and e.status = 'ACTIVE' and not exists (select 1 from hr.contract n
+                                     where n.tenant_id = c.tenant_id and n.employment_id = c.employment_id
+                                       and n.status not in ('CANCELLED','SUPERSEDED') and n.start_date > c.end_date)))
+                           and""" + " " + ContractExpiryService.PROBATION_END + " is not null and "
                         + ContractExpiryService.NO_RESULT)
                 .param("t", tenant()).param("d", today)
                 .query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
@@ -204,7 +208,13 @@ public class ContractMonitor implements ContractJobs {
             long lead = leadByLe.computeIfAbsent(r.legalEntityId(), le -> settings.longValue(
                     ContractKeys.SETTING_PROBATION_ALERT_DAYS, new Settings.Scope(le, null), today));
             long left = ChronoUnit.DAYS.between(today, r.endDate());
-            if (left <= lead) {
+            if (left < 0) {
+                // PPL-P2C-07 item 8: daily until HR records the (late) result
+                notify(ContractNotificationTemplates.PROBATION_RESULT_OVERDUE, r, today, Map.of("employeeNo",
+                        r.employeeNo(), "contractNo", r.contractNo(), "endDate", VN.format(r.endDate())),
+                        "probation-overdue:" + r.contractId() + ":" + today);
+                sent++;
+            } else if (left <= lead) {
                 notify(ContractNotificationTemplates.PROBATION_ENDING, r, today, Map.of("employeeNo", r.employeeNo(),
                         "contractNo", r.contractNo(), "endDate", VN.format(r.endDate()), "daysLeft", left),
                         "probation-ending:" + r.contractId() + ":" + today);

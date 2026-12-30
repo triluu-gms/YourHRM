@@ -48,6 +48,13 @@ export interface DeliveryItem {
   sentAt?: ISOInstant | null;
   deliveredAt?: ISOInstant | null;
   failedAt?: ISOInstant | null;
+  /** Dev3 core-p2 (BR-CORE-073): scheduling, digest and fallback tracking. */
+  readAt?: ISOInstant | null;
+  openedAt?: ISOInstant | null;
+  scheduledFor?: ISOInstant | null;
+  dispatchedAt?: ISOInstant | null;
+  digest?: boolean;
+  fallbackOfDeliveryId?: UUID | null;
 }
 
 export interface DeliveryFilter {

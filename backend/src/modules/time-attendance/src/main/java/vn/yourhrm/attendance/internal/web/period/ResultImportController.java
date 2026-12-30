@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.attendance.api.AttendancePermissions;
 import vn.yourhrm.attendance.internal.application.period.ResultImportService;
 import vn.yourhrm.attendance.internal.application.period.ResultImportService.JobStatus;
+import vn.yourhrm.shared.auth.api.Baseline;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -16,6 +17,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * committed job published, and a repeat of the publish when it failed after Core's commit (e.g. a period was closed
  * meanwhile and has been reopened since). Upload, validation and commit are Core's import endpoints.
  */
+@Baseline("baseline.att.excel_import")
 @RestController
 @RequestMapping("/api/v1/attendance/result-imports")
 class ResultImportController {

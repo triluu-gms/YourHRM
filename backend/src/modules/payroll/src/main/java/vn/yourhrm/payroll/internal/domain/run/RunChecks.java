@@ -36,6 +36,34 @@ public final class RunChecks {
     public static final String CALCULATION_ERROR = "CALCULATION_ERROR";
     /** BR-PAY-022/024, BR-PPL-051 (decision PPL-Q1): a probation % is paid after the employee's probation ended. */
     public static final String PROBATION_PAY_AFTER_END = "PROBATION_PAY_AFTER_END";
+    /**
+     * BR-PAY-013 (decision PAY-P2-02): a foreign-currency salary was converted with the default policy (BANK_BUY on
+     * the pay date) because the legal entity has no {@code pay.fx_policy}. WARN, never blocks the run; also a close rule
+     * of BR-PAY-080 ({@code CloseBlocks.FX_DEFAULT_POLICY}).
+     */
+    public static final String FX_DEFAULT_POLICY = "FX_DEFAULT_POLICY";
+
+    /**
+     * BR-PAY-064, PAY-P2-19: the legal entity taxes retro pay in its origin month but the origin month's legal values
+     * are missing, so the retro was taxed in the payment month. WARN by default (never silent).
+     */
+    public static final String PIT_RETRO_ORIGIN_PARAMS_MISSING = "PIT_RETRO_ORIGIN_PARAMS_MISSING";
+
+    /**
+     * BR-PAY-079, PAY-P2-35: re-paying a reversed month while retro deltas of that month (origin = the REVERSED run) were
+     * already paid by a later run; the re-payment may pay them twice. WARN by default; C&amp;B enter a recovery deduction.
+     */
+    public static final String RETRO_PAID_ON_REVERSED_ORIGIN = "RETRO_PAID_ON_REVERSED_ORIGIN";
+
+    /**
+     * BR-PAY-111 (decision PAY-P2-25): People returned more active salary accounts than the net may be split into
+     * ({@value #MAX_SALARY_ACCOUNTS}); Payroll does not pick the accounts itself.
+     */
+    public static final String BANK_ACCOUNTS_ABOVE_LIMIT = "BANK_ACCOUNTS_ABOVE_LIMIT";
+    /** BR-PAY-111: the net is split into at most 2 bank accounts (plus cash). */
+    // Decision PAY-P2C-10: People refuses a third ACTIVE salary account at entry (create, ESS approval, date change:
+    // 422 too-many-salary-accounts); this BLOCK stays as Payroll's safety net for older or imported data
+    public static final int MAX_SALARY_ACCOUNTS = 2;
     // run level
     public static final String ATTENDANCE_NOT_CLOSED = "ATTENDANCE_NOT_CLOSED";
     public static final String ATTENDANCE_STALE = "ATTENDANCE_STALE";
@@ -47,7 +75,9 @@ public final class RunChecks {
             Map.entry(VARIANCE_ABOVE_THRESHOLD, WARN), Map.entry(BANK_MISSING, WARN),
             Map.entry(TAX_CODE_INVALID, WARN), Map.entry(SI_NUMBER_MISSING, WARN), Map.entry(LEAVER_PAID, WARN),
             Map.entry(INSURANCE_DECISION_MISSING, WARN), Map.entry(CALCULATION_ERROR, BLOCK),
-            Map.entry(PROBATION_PAY_AFTER_END, WARN),
+            Map.entry(PROBATION_PAY_AFTER_END, WARN), Map.entry(FX_DEFAULT_POLICY, WARN),
+            Map.entry(PIT_RETRO_ORIGIN_PARAMS_MISSING, WARN), Map.entry(RETRO_PAID_ON_REVERSED_ORIGIN, WARN),
+            Map.entry(BANK_ACCOUNTS_ABOVE_LIMIT, BLOCK),
             Map.entry(ATTENDANCE_NOT_CLOSED, BLOCK), Map.entry(ATTENDANCE_STALE, BLOCK),
             Map.entry(INPUTS_CHANGED, BLOCK), Map.entry(POPULATION_DIFFERENCE, WARN));
 
@@ -68,16 +98,24 @@ public final class RunChecks {
     /**
      * What the employee-level checks need besides the result. {@code probationPayAfterEnd}: the last probation day
      * when a salary version with a probation % is in force in the period after it (see {@link #probationPayAfterEnd}),
-     * else null.
+     * else null. {@code fxDefaultPolicy}: a foreign-currency salary was converted with the default policy
+     * (PAY-P2-02).
      */
     public record EmployeeFacts(boolean bankKnown, String taxCodeProblem, boolean siNumberKnown, boolean insured,
             boolean leftBeforePeriod, boolean insuranceDecisionKnown, BigDecimal previousNet, boolean regular,
-            LocalDate probationPayAfterEnd) {
+            LocalDate probationPayAfterEnd, boolean fxDefaultPolicy) {
 
         public EmployeeFacts(boolean bankKnown, String taxCodeProblem, boolean siNumberKnown, boolean insured,
                 boolean leftBeforePeriod, boolean insuranceDecisionKnown, BigDecimal previousNet, boolean regular) {
             this(bankKnown, taxCodeProblem, siNumberKnown, insured, leftBeforePeriod, insuranceDecisionKnown,
-                    previousNet, regular, null);
+                    previousNet, regular, null, false);
+        }
+
+        public EmployeeFacts(boolean bankKnown, String taxCodeProblem, boolean siNumberKnown, boolean insured,
+                boolean leftBeforePeriod, boolean insuranceDecisionKnown, BigDecimal previousNet, boolean regular,
+                LocalDate probationPayAfterEnd) {
+            this(bankKnown, taxCodeProblem, siNumberKnown, insured, leftBeforePeriod, insuranceDecisionKnown,
+                    previousNet, regular, probationPayAfterEnd, false);
         }
     }
 
@@ -176,6 +214,51 @@ public final class RunChecks {
         if (f.probationPayAfterEnd() != null) {
             add(out, PROBATION_PAY_AFTER_END, WARN, "A probation pay % is still applied after the probation ended on "
                     + f.probationPayAfterEnd() + "; check the salary record in People", levels);
+        }
+        if (f.fxDefaultPolicy()) {
+            add(out, FX_DEFAULT_POLICY, WARN, "No exchange-rate policy is configured: the default (BANK_BUY on the"
+                    + " pay date) was used", levels);
+        }
+        return out;
+    }
+
+    /**
+     * PAY-P2-19: one finding (WARN unless the tenant changed the level) when retro pay of {@code originMonths} was taxed
+     * in the payment month because the origin months' legal values are missing under ORIGIN_MONTH; none when empty.
+     */
+    public static List<Finding> pitRetroOriginParamsMissing(List<String> originMonths, Map<String, String> levels) {
+        List<Finding> out = new ArrayList<>();
+        if (originMonths != null && !originMonths.isEmpty()) {
+            add(out, PIT_RETRO_ORIGIN_PARAMS_MISSING, WARN, "The legal parameters of origin month(s) "
+                    + String.join(", ", originMonths.stream().map(m -> m.length() >= 7 ? m.substring(0, 7) : m)
+                            .toList())
+                    + " are missing: the retro pay was taxed with the payment month's parameters", levels);
+        }
+        return out;
+    }
+
+    /** PAY-P2-35: {@link #RETRO_PAID_ON_REVERSED_ORIGIN} when retro of the reversed month was already paid. */
+    public static List<Finding> retroPaidOnReversedOrigin(BigDecimal paid, Map<String, String> levels) {
+        List<Finding> out = new ArrayList<>();
+        if (paid != null && paid.signum() != 0) {
+            add(out, RETRO_PAID_ON_REVERSED_ORIGIN, WARN, "Retro pay of " + paid.stripTrailingZeros().toPlainString()
+                    + " for this month was already paid by a later run while its origin run is reversed: enter a"
+                    + " recovery deduction if this run pays it again", levels);
+        }
+        return out;
+    }
+
+    /**
+     * {@code findings} plus {@link #BANK_ACCOUNTS_ABOVE_LIMIT} (BLOCK by default) when an employee to be paid has more
+     * than {@value #MAX_SALARY_ACCOUNTS} active salary accounts (BR-PAY-111, decision PAY-P2-25).
+     */
+    public static List<Finding> withAccountLimit(List<Finding> findings, int activeAccounts, BigDecimal net,
+            Map<String, String> levels) {
+        List<Finding> out = new ArrayList<>(findings);
+        if (activeAccounts > MAX_SALARY_ACCOUNTS && net != null && net.signum() > 0) {
+            add(out, BANK_ACCOUNTS_ABOVE_LIMIT, BLOCK, "The employee has " + activeAccounts + " active salary"
+                    + " accounts in People; the net pay is split into at most " + MAX_SALARY_ACCOUNTS
+                    + " accounts (plus cash): close the extra accounts in People", levels);
         }
         return out;
     }

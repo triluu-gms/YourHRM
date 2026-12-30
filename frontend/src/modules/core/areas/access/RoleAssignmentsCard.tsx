@@ -8,7 +8,7 @@ import { PermissionGate } from '@/shared/auth';
 import { ConfirmButton, DataTable, useFeedback } from '@/shared/components';
 import { formatValidity } from '@/shared/format';
 import { CorePermissions as P } from '../../permissions';
-import type { AssignmentView } from './api';
+import { scopeRuleSummary, type AssignmentView } from './api';
 import { useRevokeRole, useRoleAssignments } from './queries';
 import { AssignRoleDrawer } from './AssignRoleDrawer';
 import './i18n';
@@ -71,8 +71,10 @@ export function RoleAssignmentsCard({ userId }: { userId: UUID }) {
           {
             title: ta('assignments.scopeIds'),
             dataIndex: 'scopeIds',
-            render: (ids: UUID[]) =>
-              ids.length === 0 ? (
+            render: (ids: UUID[], row) =>
+              row.scopeRule ? (
+                <span>{scopeRuleSummary(row.scopeRule, (k, o) => ta(k, o ?? {}))}</span>
+              ) : ids.length === 0 ? (
                 <Typography.Text type="secondary">—</Typography.Text>
               ) : (
                 <Tooltip title={ids.join(', ')}>

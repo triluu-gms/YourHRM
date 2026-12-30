@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -83,6 +84,9 @@ class AccessControlIT extends IntegrationTest {
     private UUID provisionedTenant(String name) throws Exception {
         UUID tenant = FIX.tenant(name);
         inTenant(tenant, provisioning::provision);
+        // provisioning now seeds PACKAGE_EXCEPT_RENAME (CORE-P2-03); these tests make direct org edits
+        ADMIN.update("update core.setting_value set value = to_jsonb('DIRECT'::text) where tenant_id = ?"
+                + " and setting_key = 'core.org_change_mode' and scope_level = 'TENANT'", tenant);
         return tenant;
     }
 
@@ -126,6 +130,10 @@ class AccessControlIT extends IntegrationTest {
         assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id = ?",
                 String.class, systemRole(tenant, "HR_ADMIN")))
                 .contains("core.org_unit.update", "core.user.create").doesNotContain("core.role.update");
+        // PAY-P2-06: the variable-input API permission is in no system role, not even the owner's
+        assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id in (?, ?)",
+                String.class, systemRole(tenant, "HR_ADMIN"), systemRole(tenant, "TENANT_OWNER")))
+                .contains("pay.input.update").doesNotContain("pay.input.api");
         // ESS: every module self-service permission plus the payslip view Core re-checks on the own PDF (P15-02)
         assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id = ?",
                 String.class, systemRole(tenant, "ESS")))
@@ -135,11 +143,32 @@ class AccessControlIT extends IntegrationTest {
                 .doesNotContain("pay.payslip.send", "pay.payslip.print", "pay.run.view", "hr.contract.update",
                         "hr.employee.view", "hr.compensation.view", "att.leave_request.manage",
                         "att.leave_request.view_si_data");
+        // P2C (CORE-P2C-01): the P2 self-service of T&A, Recruitment and SaaS
+        assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id = ?",
+                String.class, systemRole(tenant, "ESS")))
+                .contains("att.punch.checkin", "att.shift_swap.request", "att.trip.request", "att.timesheet.confirm",
+                        "att.toil.view", "att.menstrual_break.declare", "rec.referral.submit", "rec.scorecard.submit",
+                        "rec.internal_board.self", "saas.privacy_self.update")
+                .doesNotContain("att.menstrual_break.view", "att.mss.view", "rec.application.view",
+                        "rec.requisition.create", "hr.mss.team.view");
+        // P2C (CORE-P2C-01): the line manager's MSS of T&A, People, Recruitment and Core
+        assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id = ?",
+                String.class, systemRole(tenant, "LINE_MANAGER")))
+                .contains("att.mss.view", "att.team_calendar.view", "att.timesheet.signoff", "att.timesheet.view",
+                        "hr.mss.team.view",
+                        "hr.mss.change.initiate", "hr.checklist_task.update", "hr.appraisal.review",
+                        "rec.requisition.create", "rec.application.view_assigned", "core.org_chart.view")
+                .doesNotContain("att.menstrual_break.view", "att.leave_request.view_si_data", "att.punch.view",
+                        "att.leave_request.view", "att.overtime.view", "att.trip.view", "att.shift_swap.view",
+                        "hr.ess.request", "hr.employee.view", "hr.compensation.view", "rec.application.view",
+                        "rec.requisition.compensation_view");
+        assertThat(ADMIN.queryForList("select distinct template_version from core.role where tenant_id = ? and is_system",
+                Integer.class, tenant)).containsExactly(7);
         // former employees keep their payslips and PIT certificates, not the loan pages (GAP-036)
         assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id = ?",
                 String.class, systemRole(tenant, "FORMER_EMPLOYEE")))
                 .contains("pay.payslip.self", "pay.payslip.view", "pay.pit.self", "hr.contract.view",
-                        "hr.decision.view")
+                        "hr.decision.view", "saas.privacy_self.update")
                 .doesNotContain("pay.loan.self", "pay.pit_submit.self", "hr.ess.view", "hr.ess.request");
 
         // a tampered or outdated matrix is brought back in line by the next sync (release job / provisioning)
@@ -157,6 +186,11 @@ class AccessControlIT extends IntegrationTest {
     void lineManagerScopeIsDerivedFromOrgUnitManagementAndCannotBeGranted() throws Exception {
         UUID tenant = provisionedTenant("ac-lm");
         TestUser owner = owner(tenant);
+        // Core P2 (BR-CORE-013): a provisioned tenant edits its org tree through reorg packages
+        // (core.org_change_mode = PACKAGE_EXCEPT_RENAME); this test builds the tree directly
+        mvc.perform(put("/api/v1/core/settings/core.org_change_mode").with(as(owner))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"level\":\"TENANT\",\"value\":\"DIRECT\"}"))
+                .andExpect(status().isOk());
         UUID le = FIX.legalEntity(tenant, "LE");
         TestUser manager = FIX.user(tenant, "manager@test.local");
         TestUser successor = FIX.user(tenant, "successor@test.local");

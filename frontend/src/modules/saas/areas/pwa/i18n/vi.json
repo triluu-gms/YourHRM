@@ -1,0 +1,26 @@
+{
+  "install": {
+    "button": "Cài ứng dụng",
+    "installed": "Đã cài YourHRM lên thiết bị",
+    "iosTitle": "Cài YourHRM lên iPhone/iPad",
+    "iosSteps": "Trong Safari, chạm nút Chia sẻ rồi chọn \"Thêm vào MH chính\". Mở YourHRM từ biểu tượng trên màn hình chính để nhận thông báo đẩy."
+  },
+  "push": {
+    "title": "Thông báo đẩy trên thiết bị này",
+    "hint": "Thông báo đẩy chỉ mang nội dung chung (\"Bạn có thông báo mới\"); nội dung chi tiết luôn xem trong ứng dụng sau khi đăng nhập.",
+    "enable": "Bật trên thiết bị này",
+    "disable": "Tắt trên thiết bị này",
+    "on": "Đang bật trên thiết bị này",
+    "off": "Chưa bật trên thiết bị này",
+    "enabled": "Đã bật thông báo đẩy",
+    "disabled": "Đã tắt thông báo đẩy",
+    "unsupported": "Trình duyệt này không hỗ trợ thông báo đẩy. Trên iPhone/iPad, hãy cài YourHRM lên màn hình chính trước (iOS 16.4 trở lên).",
+    "notConfigured": "Hệ thống chưa cấu hình thông báo đẩy qua trình duyệt.",
+    "channelOff": "Công ty chưa bật kênh thông báo đẩy; thiết bị vẫn được ghi nhận và sẽ nhận khi kênh được bật.",
+    "noWorker": "Ứng dụng chưa sẵn sàng (service worker chưa chạy). Tải lại trang rồi thử lại.",
+    "denied": "Bạn đã chặn quyền thông báo. Hãy cho phép thông báo cho YourHRM trong cài đặt trình duyệt."
+  },
+  "offline": {
+    "banner": "Không có kết nối mạng. Một số chức năng (chấm công, phiếu lương) chỉ dùng được khi có mạng."
+  }
+}

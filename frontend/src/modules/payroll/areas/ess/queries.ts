@@ -8,9 +8,11 @@ export const essKeys = { all: key() };
 
 const on = (id: UUID | undefined) => !!id;
 
+/** Payslips stay in memory only while shown (`gcTime: 0`) and are never persisted (BR-SAAS-077, SAAS-P2C-12). */
 export const useMyPayslips = (employmentId: UUID | undefined) =>
-  useQuery({ queryKey: key('payslips', employmentId), queryFn: () => essApi.payslips(employmentId as UUID), enabled: on(employmentId) });
-export const useMyPayslip = (id: UUID | null) => useQuery({ queryKey: key('payslip', id), queryFn: () => essApi.payslip(id as UUID), enabled: !!id });
+  useQuery({ queryKey: key('payslips', employmentId), queryFn: () => essApi.payslips(employmentId as UUID), enabled: on(employmentId), gcTime: 0 });
+export const useMyPayslip = (id: UUID | null) =>
+  useQuery({ queryKey: key('payslip', id), queryFn: () => essApi.payslip(id as UUID), enabled: !!id, gcTime: 0 });
 export const usePreference = (employmentId: UUID | undefined) =>
   useQuery({ queryKey: key('preference', employmentId), queryFn: () => essApi.preference(employmentId as UUID), enabled: on(employmentId) });
 export const useCertificates = (employmentId: UUID | undefined) =>

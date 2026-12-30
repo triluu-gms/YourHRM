@@ -16,7 +16,10 @@ export const goliveMenu: MenuEntry[] = [
     labelKey: 'nav.saas.golive.group',
     icon: 'check',
     workspace: 'organization',
-    children: [{ key: 'saas-golive-plans', labelKey: 'nav.saas.golive.plans', path: '/saas/go-live', permissions: [P.GOLIVE_VIEW] }],
+    children: [
+      { key: 'saas-onboarding', labelKey: 'nav.saas.golive.onboarding', path: '/saas/onboarding', permissions: [P.GOLIVE_VIEW] },
+      { key: 'saas-golive-plans', labelKey: 'nav.saas.golive.plans', path: '/saas/go-live', permissions: [P.GOLIVE_VIEW] },
+    ],
   },
   {
     key: 'saas-ops',

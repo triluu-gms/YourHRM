@@ -18,7 +18,12 @@ public enum ScopeType {
     /** Employments directly reporting to the user (People data, via {@code ReportingLineProvider}). */
     DIRECT_REPORTS,
     /** All employments below the user in the reporting line (People data, via {@code ReportingLineProvider}). */
-    ALL_REPORTS;
+    ALL_REPORTS,
+    /**
+     * BR-CORE-032 (P2C Dev1): the employments matching a custom rule of the assignment ({@code scope_rule}: employee
+     * categories and / or a grade range), resolved through People's {@code EmploymentAttributeMatcher}.
+     */
+    CUSTOM_RULE;
 
     /** Scope kinds whose {@code scope_ids} must be non-empty (DDL {@code role_assignment_scope_ids_ck}). */
     public boolean requiresIds() {

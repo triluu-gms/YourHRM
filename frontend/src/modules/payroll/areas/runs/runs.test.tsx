@@ -279,6 +279,54 @@ describe('RunDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'Cancel run' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Recalculate/ })).not.toBeInTheDocument();
   });
+
+  it('exports the payroll register and the variance report with a threshold (US-PAY-035)', async () => {
+    const asked: URL[] = [];
+    const createObjectURL = URL.createObjectURL;
+    const revokeObjectURL = URL.revokeObjectURL;
+    URL.createObjectURL = () => 'blob:register';
+    URL.revokeObjectURL = () => undefined;
+    const xlsx = ({ request }: { request: Request }) => {
+      asked.push(new URL(request.url));
+      return new HttpResponse(new Uint8Array([80, 75, 3, 4]), {
+        headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+      });
+    };
+    try {
+      server.use(
+        ...detail({ ...run, status: 'APPROVED', approvedAt: '2026-11-29T03:00:00Z', inputsChanged: false }),
+        http.get(`${API}/payroll/runs/${R1}/register/xlsx`, xlsx),
+        http.get(`${API}/payroll/runs/${R1}/variance/xlsx`, xlsx),
+      );
+      await changeLanguage('en');
+      const user = userEvent.setup();
+      renderPage(<RunDetailPage runId={R1} />);
+      await user.click(await screen.findByRole('button', { name: /Export Excel/ }));
+      await user.click(await screen.findByText('Payroll register (signature block, summaries)'));
+      await waitFor(() => expect(asked.map((u) => u.pathname)).toEqual([`/api/v1/payroll/runs/${R1}/register/xlsx`]));
+      expect(asked[0]?.searchParams.get('lang')).toBe('en');
+
+      await user.click(screen.getByRole('button', { name: /Export Excel/ }));
+      await user.click(await screen.findByText('Variance report vs the previous run'));
+      const modal = await screen.findByRole('dialog');
+      await user.type(within(modal).getByLabelText('Highlight threshold'), '15');
+      await user.click(within(modal).getByRole('button', { name: 'Download' }));
+      await waitFor(() => expect(asked).toHaveLength(2));
+      expect(asked[1]?.pathname).toBe(`/api/v1/payroll/runs/${R1}/variance/xlsx`);
+      expect(asked[1]?.searchParams.get('thresholdPct')).toBe('15');
+    } finally {
+      URL.createObjectURL = createObjectURL;
+      URL.revokeObjectURL = revokeObjectURL;
+    }
+  }, 30_000);
+
+  it('offers no export when the amounts are masked', async () => {
+    server.use(...detail({ ...run, totals: { headcount: 12, gross: null, net: null } }));
+    await changeLanguage('en');
+    renderPage(<RunDetailPage runId={R1} />);
+    expect(await screen.findByText('Run PR-2026-11-001')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Export Excel/ })).not.toBeInTheDocument();
+  });
 });
 
 describe('SimulationPage', () => {

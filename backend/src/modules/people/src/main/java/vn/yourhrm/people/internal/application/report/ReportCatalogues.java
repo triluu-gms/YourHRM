@@ -60,6 +60,15 @@ public class ReportCatalogues implements DocumentTypeCatalogue, DocumentOwnerRes
             MergeField.text("termination.date", "Ngày chấm dứt", "Termination date", ""),
             MergeField.text("termination.ground", "Lý do chấm dứt", "Termination ground", ""));
 
+    /** Fields of {@link ReportKeys#TEMPLATE_LABOUR_BOOK} (P2C, BR-PPL-140): the whole book of a legal entity. */
+    public static final List<MergeField> BOOK_FIELDS = List.of(
+            MergeField.text("book.as_of", "Ngày lập", "As of", "01/11/2026"),
+            MergeField.text("book.legal_entity", "Tên đơn vị sử dụng lao động", "Employer", "Công ty TNHH ABC"),
+            MergeField.text("book.count", "Số người lao động", "Number of employees", "2"),
+            MergeField.text("book.entries", "Danh sách người lao động (mỗi người một khối, mỗi trường một dòng)",
+                    "Employees (one block per employee, one line per field)",
+                    "1. NV00012 - Nguyễn Thị Ánh\n   Giới tính: Nữ\n   Ngày sinh: 17/05/1990\n"));
+
     /** Fields of {@link ReportKeys#TEMPLATE_LABOUR_CHANGE_6M}. */
     public static final List<MergeField> CHANGE_FIELDS = List.of(
             MergeField.text("report.form_code", "Mẫu số", "Form", "01/PLI"),
@@ -104,6 +113,10 @@ public class ReportCatalogues implements DocumentTypeCatalogue, DocumentOwnerRes
                 new DocumentTypeDefinition(ReportKeys.LABOUR_BOOK_ENTRY_DOC, "hr", ReportKeys.OWNER_LABOUR_BOOK_ENTRY,
                         "Trích sổ quản lý lao động", "Labour book entry", "RESTRICTED", "EMPLOYEE_FILE",
                         PeoplePermissions.STATUTORY_REPORT_VIEW, PeoplePermissions.STATUTORY_REPORT_EXECUTE, Set.of(),
+                        null),
+                new DocumentTypeDefinition(ReportKeys.LABOUR_BOOK_DOC, "hr", ReportKeys.OWNER_LABOUR_BOOK,
+                        "Sổ quản lý lao động", "Labour book", "RESTRICTED", "STATUTORY_REPORT",
+                        PeoplePermissions.STATUTORY_REPORT_VIEW, PeoplePermissions.STATUTORY_REPORT_EXECUTE, Set.of(),
                         null));
     }
 
@@ -113,6 +126,9 @@ public class ReportCatalogues implements DocumentTypeCatalogue, DocumentOwnerRes
                 new DocumentTemplateDefinition(ReportKeys.TEMPLATE_LABOUR_BOOK_ENTRY, "hr", "REPORT",
                         "Sổ quản lý lao động (trích một người lao động)", "Labour book entry",
                         ReportKeys.LABOUR_BOOK_ENTRY_DOC, ENTRY_FIELDS),
+                new DocumentTemplateDefinition(ReportKeys.TEMPLATE_LABOUR_BOOK, "hr", "REPORT",
+                        "Sổ quản lý lao động (cả sổ của pháp nhân)", "Labour book (whole legal entity)",
+                        ReportKeys.LABOUR_BOOK_DOC, BOOK_FIELDS),
                 new DocumentTemplateDefinition(ReportKeys.TEMPLATE_LABOUR_CHANGE_6M, "hr", "REPORT",
                         "Báo cáo tình hình thay đổi về lao động 6 tháng", "6-monthly labour change report",
                         ReportKeys.REPORT_DOC, CHANGE_FIELDS));
@@ -120,7 +136,7 @@ public class ReportCatalogues implements DocumentTypeCatalogue, DocumentOwnerRes
 
     @Override
     public Set<String> ownerEntityTypes() {
-        return Set.of(ReportKeys.OWNER_REPORT, ReportKeys.OWNER_LABOUR_BOOK_ENTRY);
+        return Set.of(ReportKeys.OWNER_REPORT, ReportKeys.OWNER_LABOUR_BOOK_ENTRY, ReportKeys.OWNER_LABOUR_BOOK);
     }
 
     @Override
@@ -128,6 +144,9 @@ public class ReportCatalogues implements DocumentTypeCatalogue, DocumentOwnerRes
     public Optional<AuthorizationTarget> target(String ownerEntityType, UUID ownerEntityId) {
         if (ReportKeys.OWNER_LABOUR_BOOK_ENTRY.equals(ownerEntityType)) {
             return access.target(ownerEntityId, clock.today()).map(AuthorizationTarget.class::cast);
+        }
+        if (ReportKeys.OWNER_LABOUR_BOOK.equals(ownerEntityType)) {
+            return Optional.of(new AuthorizationTarget.LegalEntity(ownerEntityId));
         }
         return db.jdbc().sql("select legal_entity_id from hr.statutory_report where tenant_id = :t and id = :id")
                 .param("t", TenantContext.current().tenantId()).param("id", ownerEntityId).query(UUID.class)

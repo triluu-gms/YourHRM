@@ -20,6 +20,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.core.api.DocumentScanResults;
 import vn.yourhrm.core.api.DocumentTypeDefinition;
@@ -31,6 +33,7 @@ import vn.yourhrm.shared.auth.api.AuthorizationService;
 import vn.yourhrm.shared.auth.api.AuthorizationTarget;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.id.Ids;
+import vn.yourhrm.shared.common.storage.MalwareScanner;
 import vn.yourhrm.shared.common.storage.ObjectStorage;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 import vn.yourhrm.shared.common.time.BusinessClock;
@@ -44,6 +47,8 @@ import vn.yourhrm.shared.common.time.BusinessClock;
  */
 @Service
 public class DocumentService implements Documents, DocumentScanResults {
+
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(DocumentService.class);
 
     public static final String PDF = "application/pdf";
     public static final String DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -78,10 +83,13 @@ public class DocumentService implements Documents, DocumentScanResults {
     private final ApplicationEventPublisher events;
     private final BusinessClock clock;
     private final TransactionTemplate tx;
+    private final ObjectProvider<MalwareScanner> scanner;
 
     public DocumentService(JdbcClient jdbc, DocumentTypeRegistry types, AuthorizationService authorization,
             ObjectProvider<ObjectStorage> storage, Settings settings, AuditWriter audit, Notifications notifications,
-            ApplicationEventPublisher events, BusinessClock clock, PlatformTransactionManager txManager) {
+            ApplicationEventPublisher events, BusinessClock clock, PlatformTransactionManager txManager,
+            ObjectProvider<MalwareScanner> scanner) {
+        this.scanner = scanner;
         this.jdbc = jdbc;
         this.types = types;
         this.authorization = authorization;
@@ -219,7 +227,101 @@ public class DocumentService implements Documents, DocumentScanResults {
                 .param("tpl", templateVersionId).param("scan", scan ? "PENDING" : "SKIPPED")
                 .param("by", TenantContext.current().userAccountId())
                 .update();
-        store.put(tenant, objectKey, media, content, scan);
+        // NFR-CORE-010 (P2C Dev1): with a scanner of Core's own the storage is not asked to scan; Core scans after commit
+        MalwareScanner own = scan ? scanner.getIfAvailable() : null;
+        store.put(tenant, objectKey, media, content, scan && own == null);
+        if (own != null) {
+            scanAfterCommit(own, tenant, objectKey, fileName, media, content);
+        }
+    }
+
+    // ------------------------------------------------------------------------------- Core's own scanner (P2C Dev1)
+
+    private void scanAfterCommit(MalwareScanner own, UUID tenant, String objectKey, String fileName, String media,
+            byte[] content) {
+        Runnable task = () -> Thread.ofVirtual().name("doc-scan").start(() -> runScan(own, tenant, objectKey,
+                fileName, media, content));
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    task.run();
+                }
+            });
+        } else {
+            task.run();
+        }
+    }
+
+    /** Scans with Core's scanner and records the verdict like a storage report (never throws). */
+    public void runScan(MalwareScanner own, UUID tenant, String objectKey, String fileName, String media, byte[] content) {
+        MalwareScanner.Verdict v;
+        try {
+            v = own.scan(fileName, media, content);
+        } catch (RuntimeException e) {
+            v = MalwareScanner.Verdict.error(e.toString());
+        }
+        try {
+            if (v.status() == MalwareScanner.Status.ERROR) {
+                LOG
+                        .warn("Malware scan of {} failed ({}): {}", objectKey, own.engine(), v.signature());
+            }
+            report(tenant, objectKey, v.status().name());
+        } catch (RuntimeException e) {
+            LOG
+                    .warn("Recording the malware scan of {} failed: {}", objectKey, e.toString());
+        }
+    }
+
+    /**
+     * NFR-CORE-010 scan budget (P2C Dev1): versions still PENDING after {@code timeout} are marked ERROR and audited
+     * {@code SCAN_TIMEOUT} (the document stays unusable: fail closed); versions in ERROR for {@code timeout} are scanned
+     * again when Core has a scanner of its own (a late storage report is still accepted). Per bound tenant; run every
+     * minute by {@code core.DocumentScanWatch}.
+     *
+     * @return the versions timed out plus the versions handed to a rescan
+     */
+    @Transactional
+    public int watchScans(Duration timeout) {
+        UUID tenant = TenantContext.current().tenantId();
+        java.sql.Timestamp before = java.sql.Timestamp.from(clock.now().minus(timeout));
+        record Late(String objectKey, UUID documentId, String fileName, String media) {
+        }
+        List<Late> late = jdbc.sql("""
+                        update core.document_version set scan_status = 'ERROR', scanned_at = now()
+                         where tenant_id = :t and scan_status = 'PENDING' and created_at < :before
+                        returning object_key, document_id, file_name, content_type""")
+                .param("t", tenant).param("before", before)
+                .query((rs, n) -> new Late(rs.getString(1), rs.getObject(2, UUID.class), rs.getString(3),
+                        rs.getString(4)))
+                .list();
+        for (Late l : late) {
+            audit.append(new AuditWriter.Event(tenant, "SYSTEM", null, null, null, "SCAN_TIMEOUT", "core", "document",
+                    l.documentId(), null, Map.of("objectKey", l.objectKey(), "timeoutSeconds",
+                            String.valueOf(timeout.toSeconds())), false));
+        }
+        MalwareScanner own = scanner.getIfAvailable();
+        if (own == null) {
+            return late.size();
+        }
+        List<Late> retry = jdbc.sql("""
+                        select object_key, document_id, file_name, content_type from core.document_version
+                         where tenant_id = :t and scan_status = 'ERROR' and scanned_at < :before
+                         order by created_at limit 100""")
+                .param("t", tenant).param("before", before)
+                .query((rs, n) -> new Late(rs.getString(1), rs.getObject(2, UUID.class), rs.getString(3),
+                        rs.getString(4)))
+                .list();
+        ObjectStorage store = storage.getIfAvailable();
+        for (Late r : retry) {
+            jdbc.sql("update core.document_version set scanned_at = now() where tenant_id = :t and object_key = :k")
+                    .param("t", tenant).param("k", r.objectKey()).update();
+            if (store != null) {
+                byte[] bytes = store.get(tenant, r.objectKey());
+                scanAfterCommit(own, tenant, r.objectKey(), r.fileName(), r.media(), bytes);
+            }
+        }
+        return late.size() + retry.size();
     }
 
     // --------------------------------------------------------------------------------------------- scan results
@@ -330,10 +432,59 @@ public class DocumentService implements Documents, DocumentScanResults {
      * the owner record themselves (the workflow engine: requester, approvers and viewers of the request). The scan,
      * TTL and download audit rules still apply.
      */
+    @Override
     @Transactional
     public DownloadLink trustedLink(UUID documentId, Integer versionNo) {
         Row d = row(documentId, false);
         return link(d, versionNo == null ? d.currentVersionNo() : versionNo);
+    }
+
+    /** BR-CORE-103: the current version of a document sent for e-signature. */
+    record SigningSource(UUID documentId, String title, int versionNo, String fileName, String contentType,
+            byte[] content, String ownerModule, UUID legalEntityId) {
+    }
+
+    /** BR-CORE-103: the current clean version of an ACTIVE document the caller may manage. */
+    SigningSource forSigning(UUID documentId) {
+        Row d = row(documentId, true);
+        requireAccess(type(d.typeCode()).managePermission(), d);
+        if (!"ACTIVE".equals(d.status())) {
+            throw ApiException.conflict("document-closed", "The document is " + d.status());
+        }
+        record V(String key, String fileName, String media, String scan) {
+        }
+        V v = jdbc.sql("""
+                select object_key, file_name, content_type, scan_status from core.document_version
+                 where tenant_id = :t and document_id = :d and version_no = :no""")
+                .param("t", TenantContext.current().tenantId()).param("d", documentId).param("no", d.currentVersionNo())
+                .query((rs, n) -> new V(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)))
+                .optional().orElseThrow(() -> ApiException.conflict("document-not-ready", "The document has no file"));
+        if (!"CLEAN".equals(v.scan()) && !"SKIPPED".equals(v.scan())) {
+            throw ApiException.conflict("document-not-ready", "The file's antivirus scan is " + v.scan());
+        }
+        return new SigningSource(documentId, d.title(), d.currentVersionNo(), v.fileName(), v.media(),
+                storage().get(TenantContext.current().tenantId(), v.key()), d.ownerModule(), d.legalEntityId());
+    }
+
+    /** BR-CORE-103: the caller may see the document (view permission of its type on the owner record). */
+    void requireView(UUID documentId) {
+        Row d = row(documentId, false);
+        requireAccess(type(d.typeCode()).viewPermission(), d);
+    }
+
+    /** BR-CORE-103: the provider's signed file becomes the document's next (current) version, source SIGNED. */
+    int storeSigned(UUID documentId, String fileName, String mediaType, byte[] content) {
+        Row d = row(documentId, true);
+        if ("PURGED".equals(d.status())) {
+            throw ApiException.conflict("document-closed", "The document is " + d.status());
+        }
+        int next = jdbc.sql("select coalesce(max(version_no), 0) + 1 from core.document_version where tenant_id = :t and document_id = :d")
+                .param("t", TenantContext.current().tenantId()).param("d", documentId).query(Integer.class).single();
+        storeVersion(type(d.typeCode()), TenantContext.current().tenantId(), documentId, next, fileName, mediaType,
+                content, "SIGNED", null, false);
+        jdbc.sql("update core.document set current_version_no = :no, updated_at = now() where tenant_id = :t and id = :d")
+                .param("no", next).param("t", TenantContext.current().tenantId()).param("d", documentId).update();
+        return next;
     }
 
     /** The documents of an owner record without the access check, for Core engines that authorised the caller. */
@@ -346,6 +497,9 @@ public class DocumentService implements Documents, DocumentScanResults {
 
     private DownloadLink link(Row d, int no) {
         record V(String key, String fileName, String media, String scan) {
+        }
+        if ("PURGED".equals(d.status())) { // BR-CORE-104: the files were deleted after retention
+            throw new ApiException(HttpStatus.GONE, "document-purged", "The document was purged after its retention");
         }
         V v = jdbc.sql("""
                 select object_key, file_name, content_type, scan_status from core.document_version
@@ -382,6 +536,12 @@ public class DocumentService implements Documents, DocumentScanResults {
 
     @Override
     @Transactional
+    public DocumentView trustedUpload(Upload u) {
+        return find(storeUpload(type(u.documentTypeCode()), u, true)).orElseThrow();
+    }
+
+    @Override
+    @Transactional
     public DocumentView storeProduced(Upload u) {
         DocumentTypeDefinition type = type(u.documentTypeCode());
         String title = u.title() == null || u.title().isBlank() ? fileName(u.fileName()) : u.title().strip();
@@ -390,7 +550,8 @@ public class DocumentService implements Documents, DocumentScanResults {
         return find(id).orElseThrow();
     }
 
-    /** Metadata of a document without the access check, for Core engines. */
+    /** Metadata of a document without the access check, for Core engines and owning modules. */
+    @Override
     @Transactional(readOnly = true)
     public Optional<DocumentView> find(UUID documentId) {
         return jdbc.sql(ROW_SQL + " where tenant_id = :t and id = :id")

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Card, DatePicker, Empty, Form, List, Space, Tabs, Tag } from 'antd';
+import { Button, Card, DatePicker, Empty, Form, List, Space, Tabs, Tag, Typography } from 'antd';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
@@ -8,9 +8,21 @@ import { DataTable, PageHeader, useFeedback } from '@/shared/components';
 import { DATE_FORMAT, formatDate } from '@/shared/format';
 import { ATT_NS, EmployeeSelect } from '../../common';
 import { AttendancePermissions as P } from '../../permissions';
-import type { OvertimeOutcome, OvertimeRequestView, OvertimeResultView } from './api';
-import { useCreateOvertime, useOvertimeRequests, useOvertimeResults } from './queries';
-import { CategoryLabel, CreateOvertimeDrawer, FindingsList, formatTime, NS, OvertimeStatusTag, useHours, useMonthRange } from './components';
+import type { OvertimeDetectionView, OvertimeOutcome, OvertimeRequestView, OvertimeResultView } from './api';
+import { useCreateOvertime, useOvertimeCapWarnings, useOvertimeDetections, useOvertimeRequests, useOvertimeResults } from './queries';
+import {
+  CapWarningsTag,
+  CategoryLabel,
+  CompChoiceTag,
+  CreateOvertimeDrawer,
+  FindingsList,
+  formatTime,
+  NS,
+  OvertimeStatusTag,
+  SourceTag,
+  useHours,
+  useMonthRange,
+} from './components';
 
 /**
  * `/attendance/overtime-requests?employmentId=…`: an employee's overtime requests and paid results in a date range,
@@ -31,6 +43,13 @@ export function OvertimeRequestsPage({
   const { range, setRange, params } = useMonthRange();
   const requests = useOvertimeRequests(employmentId, params);
   const results = useOvertimeResults(employmentId, params);
+  // Dev3 ta-p2 (BR-ATT-043): detected overtime nobody has confirmed yet, and what detection found per day
+  const detections = useOvertimeDetections(employmentId, params);
+  const awaiting = (requests.data ?? []).filter((r) => r.source === 'DETECTED' && r.status === 'DRAFT' && !r.employeeConsent);
+  // Dev3 ta-p2-r2 (D-ta-dev3-05): what the caps would say if each detected draft were confirmed now
+  const capWarnings = useOvertimeCapWarnings(employmentId, params, awaiting.length > 0);
+  const capOf = (id: UUID) => capWarnings.data?.find((w) => w.requestId === id);
+  // end Dev3 ta-p2-r2
   const create = useCreateOvertime();
   const [drawer, setDrawer] = useState(false);
   const [outcomes, setOutcomes] = useState<OvertimeOutcome[] | null>(null);
@@ -44,6 +63,8 @@ export function OvertimeRequestsPage({
     },
     { title: t('field.plannedHours'), dataIndex: 'plannedMinutes', render: (m: number) => hours(m) },
     { title: t('field.status'), dataIndex: 'status', render: (s: string) => <OvertimeStatusTag status={s} /> },
+    { title: t('field.source'), dataIndex: 'source', render: (s?: string | null) => <SourceTag source={s} /> },
+    { title: t('field.compChoice'), dataIndex: 'compChoice', render: (c?: string | null) => <CompChoiceTag choice={c} /> },
     {
       title: t('field.consent'),
       key: 'consent',
@@ -70,6 +91,27 @@ export function OvertimeRequestsPage({
         </Link>
       ),
     },
+  ];
+
+  // Dev3 ta-p2-r2 (D-ta-dev3-05)
+  const awaitingColumns = [
+    ...requestColumns.slice(0, -1),
+    {
+      title: t('capWarnings.column'),
+      key: 'capWarnings',
+      render: (_: unknown, r: OvertimeRequestView) => <CapWarningsTag warnings={capOf(r.id)} />,
+    },
+    ...requestColumns.slice(-1),
+  ];
+  // end Dev3 ta-p2-r2
+
+  const detectionColumns = [
+    { title: t('field.workDate'), dataIndex: 'workDate', render: (d: string) => formatDate(d) },
+    { title: t('detected.mode'), dataIndex: 'mode', render: (m: string) => t(`detected.MODE_${m}`, { defaultValue: m }) },
+    { title: t('detected.uncovered'), dataIndex: 'uncoveredMin', render: (m: number) => hours(m) },
+    { title: t('detected.counted'), dataIndex: 'countedMin', render: (m: number) => hours(m) },
+    { title: t('detected.auto'), dataIndex: 'autoApprovedMin', render: (m: number) => hours(m) },
+    { title: t('detected.pendingConfirm'), dataIndex: 'pendingConfirmMin', render: (m: number) => hours(m) },
   ];
 
   const resultColumns = [
@@ -156,6 +198,27 @@ export function OvertimeRequestsPage({
               key: 'requests',
               label: t('requests.tabRequests'),
               children: <DataTable<OvertimeRequestView> data={requests.data} isLoading={requests.isLoading} error={requests.error} columns={requestColumns} />,
+            },
+            {
+              key: 'detected',
+              label: `${t('detected.title')} (${awaiting.length})`,
+              children: (
+                <Space direction="vertical" style={{ width: '100%' }}>
+                  <Typography.Text type="secondary">{t('detected.hint')}</Typography.Text>
+                  {awaiting.length === 0 && !requests.isLoading ? (
+                    <Empty description={t('detected.empty')} />
+                  ) : (
+                    <DataTable<OvertimeRequestView> data={awaiting} isLoading={requests.isLoading} error={requests.error} columns={awaitingColumns} />
+                  )}
+                  <Typography.Title level={5}>{t('detected.daysTitle')}</Typography.Title>
+                  <DataTable<OvertimeDetectionView>
+                    data={detections.data}
+                    isLoading={detections.isLoading}
+                    error={detections.error}
+                    columns={detectionColumns}
+                  />
+                </Space>
+              ),
             },
             {
               key: 'results',

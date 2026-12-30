@@ -19,6 +19,12 @@ public record PlatformOperator(UUID operatorId, Set<String> roles) {
 
     /** Drafts legal parameter packs and their values (P10 step 1). */
     public static final String LEGAL_AUTHOR = "LEGAL_AUTHOR";
+
+    /**
+     * Reserved operator id of tenant self-service writes (SaaS {@code SelfService.ACTOR}, D-dev1-11): no operator
+     * account may carry it, so a token with this subject is refused.
+     */
+    public static final UUID SELF_SERVICE_ID = UUID.fromString("00000000-0000-7000-8000-000000005e1f");
     /** Signs a pack off after the golden test run (consultant sign-off, P10 step 3); never the pack's author. */
     public static final String LEGAL_APPROVER = "LEGAL_APPROVER";
     /** Publishes an approved pack (P10 step 4). */

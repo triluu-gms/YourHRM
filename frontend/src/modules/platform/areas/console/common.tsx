@@ -117,6 +117,7 @@ export function ReasonModal({
   error,
   okText,
   danger,
+  label,
   children,
 }: {
   open: boolean;
@@ -127,6 +128,8 @@ export function ReasonModal({
   error?: unknown;
   okText?: ReactNode;
   danger?: boolean;
+  /** Label of the text field (default "Reason"), e.g. a change ticket. */
+  label?: ReactNode;
   children?: ReactNode;
 }) {
   const { t } = useTranslation(CONSOLE_NS);
@@ -152,7 +155,7 @@ export function ReasonModal({
       {error ? <ConsoleProblem error={error} style={{ marginBottom: 12 }} /> : null}
       {children}
       <Form form={form} name={formName} layout="vertical" preserve={false}>
-        <Form.Item name="reason" label={t('field.reason')} rules={[{ required: true, whitespace: true, message: t('validation.reason') }]}>
+        <Form.Item name="reason" label={label ?? t('field.reason')} rules={[{ required: true, whitespace: true, message: t('validation.reason') }]}>
           <Input.TextArea rows={3} maxLength={500} />
         </Form.Item>
       </Form>

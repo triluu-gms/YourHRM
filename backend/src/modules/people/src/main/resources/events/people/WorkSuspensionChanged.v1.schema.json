@@ -1,0 +1,61 @@
+{
+  "$schema" : "https://json-schema.org/draft/2020-12/schema",
+  "$id" : "https://schemas.yourhrm.vn/events/people/WorkSuspensionChanged.v1.schema.json",
+  "title" : "people.WorkSuspensionChanged v1",
+  "description" : "Payload of people.WorkSuspensionChanged (People outbox, NFR-PPL-002). The envelope (event_id, event_type, schema_version, tenant_id, legal_entity_id, occurred_at, effective_date, producer, correlation_id, causation_id, retro, person_id, employment_id, initial_load header) is carried by hr.outbox_event columns. No P3 value (D7). Generated from WorkSuspensionChanged; a breaking change needs a new schema version.",
+  "x-eventType" : "people.WorkSuspensionChanged",
+  "x-schemaVersion" : 1,
+  "type" : "object",
+  "additionalProperties" : false,
+  "required" : [ "tenantId", "legalEntityId", "personId", "employmentId", "effectiveDate", "suspensionId", "fromDate", "toDate", "advancePct", "status", "outcome", "fullPayBack", "decisionId" ],
+  "properties" : {
+    "tenantId" : {
+      "type" : "string",
+      "format" : "uuid"
+    },
+    "legalEntityId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "personId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "employmentId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "effectiveDate" : {
+      "type" : [ "string", "null" ],
+      "format" : "date"
+    },
+    "suspensionId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "fromDate" : {
+      "type" : [ "string", "null" ],
+      "format" : "date"
+    },
+    "toDate" : {
+      "type" : [ "string", "null" ],
+      "format" : "date"
+    },
+    "advancePct" : {
+      "type" : [ "number", "null" ]
+    },
+    "status" : {
+      "type" : [ "string", "null" ]
+    },
+    "outcome" : {
+      "type" : [ "string", "null" ]
+    },
+    "fullPayBack" : {
+      "type" : "boolean"
+    },
+    "decisionId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    }
+  }
+}

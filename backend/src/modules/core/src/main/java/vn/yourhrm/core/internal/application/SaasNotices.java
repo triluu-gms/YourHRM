@@ -36,6 +36,17 @@ class SaasNotices implements TenantNotices, NotificationTemplateCatalogue {
     }
 
     @Override
+    public int notifyUsers(Notice n, java.util.Collection<java.util.UUID> userAccountIds) {
+        if (userAccountIds == null || userAccountIds.isEmpty()) {
+            return 0;
+        }
+        Notifications.SendResult r = notifications.getObject().send(new Notifications.SendRequest(n.eventCode(), "saas",
+                new Notifications.Recipients(java.util.Set.copyOf(userAccountIds), List.of()), n.payload(),
+                n.sourceRefType(), n.sourceRefId(), n.deepLink(), n.dedupeKey(), null));
+        return r.notificationIds().size();
+    }
+
+    @Override
     public String module() {
         return "saas";
     }

@@ -3,15 +3,29 @@
   "noEmployment": "Tài khoản của bạn chưa gắn với hồ sơ nhân viên nên chưa có dữ liệu lương để hiển thị.",
   "yes": "Có",
   "no": "Không",
-  "field": { "month": "Tháng", "runType": "Kỳ chạy", "payDate": "Ngày trả", "net": "Thực lĩnh", "state": "Ghi chú" },
+  "field": {
+    "month": "Tháng",
+    "runType": "Kỳ chạy",
+    "payDate": "Ngày trả",
+    "net": "Thực lĩnh",
+    "state": "Ghi chú"
+  },
   "payslips": {
     "title": "Phiếu lương của tôi",
     "subTitle": "Các phiếu lương đã phát hành cho bạn và file PDF",
     "empty": "Chưa có phiếu lương nào được phát hành cho bạn",
     "superseded": "Đã được thay bằng phiếu mới hơn",
-    "viewTitle": "Phiếu lương {month}"
+    "reversed": "Đã đảo ngược",
+    "reversedNotice": "Kỳ lương của phiếu này đã được đảo ngược: các khoản trên phiếu không còn hiệu lực chi trả. Liên hệ bộ phận C&B nếu cần.",
+    "viewTitle": "Phiếu lương {month}",
+    "stepUpTitle": "Xác thực lại để xem phiếu lương",
+    "stepUpMessage": "Phiếu lương là dữ liệu nhạy cảm: trên ứng dụng cài đặt (hoặc theo cài đặt của công ty), bạn cần đăng nhập lại bằng xác thực mạnh (passkey hoặc mã OTP) trước khi xem. Sau khi đăng nhập bạn sẽ quay lại trang này.",
+    "screenshotNotice": "Không chụp màn hình hoặc chia sẻ phiếu lương. Phiếu lương không được lưu trên thiết bị; khi đóng, nội dung sẽ bị xóa khỏi ứng dụng."
   },
-  "channel": { "EMAIL_PDF": "Gửi PDF qua e-mail", "ESS_ONLY": "Chỉ xem tại đây, không gửi e-mail" },
+  "channel": {
+    "EMAIL_PDF": "Gửi PDF qua e-mail",
+    "ESS_ONLY": "Chỉ xem tại đây, không gửi e-mail"
+  },
   "preference": {
     "title": "Nhận phiếu lương",
     "channel": "Cách nhận phiếu lương",
@@ -76,7 +90,12 @@
     "to": "Đến",
     "hint": "Để đăng ký hoặc kết thúc người phụ thuộc, vào mục \"Gia đình của tôi\" trong hồ sơ."
   },
-  "relationship": { "CHILD": "Con", "SPOUSE": "Vợ/chồng", "PARENT": "Cha/mẹ", "OTHER": "Khác" },
+  "relationship": {
+    "CHILD": "Con",
+    "SPOUSE": "Vợ/chồng",
+    "PARENT": "Cha/mẹ",
+    "OTHER": "Khác"
+  },
   "certificates": {
     "empty": "Không có chứng từ khấu trừ thuế nào trong năm",
     "number": "Số",
@@ -85,7 +104,12 @@
     "withheld": "Thuế đã khấu trừ",
     "status": "Trạng thái"
   },
-  "certificateStatus": { "ISSUED": "Đã lập", "CANCELLED": "Đã hủy", "REPLACED": "Đã thay thế", "DRAFT": "Nháp" },
+  "certificateStatus": {
+    "ISSUED": "Đã lập",
+    "CANCELLED": "Đã hủy",
+    "REPLACED": "Đã thay thế",
+    "DRAFT": "Nháp"
+  },
   "commitment": {
     "hint": "Nếu bạn chỉ có một nguồn thu nhập dưới ngưỡng, cam kết 08/CK-TNCN giúp doanh nghiệp không khấu trừ thuế TNCN của năm.",
     "empty": "Bạn chưa có cam kết nào cho năm này",
@@ -99,8 +123,15 @@
     "confirmHint": "Bạn cam kết đây là nguồn thu nhập duy nhất và không vượt ngưỡng.",
     "submitted": "Đã nộp cam kết"
   },
-  "commitmentStatus": { "VALID": "Còn hiệu lực", "REVOKED": "Đã thu hồi", "EXCEEDED": "Đã vượt ngưỡng" },
-  "via": { "ESS": "Tự phục vụ", "ADMIN": "Phòng nhân sự" },
+  "commitmentStatus": {
+    "VALID": "Còn hiệu lực",
+    "REVOKED": "Đã thu hồi",
+    "EXCEEDED": "Đã vượt ngưỡng"
+  },
+  "via": {
+    "ESS": "Tự phục vụ",
+    "ADMIN": "Phòng nhân sự"
+  },
   "finalisation": {
     "eligible": "Đủ điều kiện ủy quyền",
     "reasons": "Lý do",
@@ -119,10 +150,21 @@
     "withdrawConfirm": "Rút lại ủy quyền quyết toán?",
     "withdrawn": "Đã rút ủy quyền"
   },
-  "authStatus": { "PENDING": "Chờ bạn quyết định", "AUTHORISED": "Đã ủy quyền", "DECLINED": "Không ủy quyền", "WITHDRAWN": "Đã rút", "NOT_ELIGIBLE": "Không đủ điều kiện" },
+  "authStatus": {
+    "PENDING": "Chờ bạn quyết định",
+    "AUTHORISED": "Đã ủy quyền",
+    "DECLINED": "Không ủy quyền",
+    "WITHDRAWN": "Đã rút",
+    "NOT_ELIGIBLE": "Không đủ điều kiện"
+  },
   "otherIncome": {
     "NONE": "Không có thu nhập khác",
     "CASUAL_WITHHELD_WITHIN_LIMIT": "Chỉ có thu nhập vãng lai đã khấu trừ tại nguồn, trong hạn mức",
     "OTHER": "Có thu nhập khác"
+  },
+  "stepUp": {
+    "title": "Cần xác thực mạnh",
+    "message": "Thao tác này cần một lần đăng nhập xác thực mạnh gần đây. Đăng nhập lại rồi bạn sẽ quay về trang này để thực hiện lại.",
+    "action": "Đăng nhập lại (xác thực mạnh)"
   }
 }

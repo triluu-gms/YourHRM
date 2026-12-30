@@ -33,6 +33,7 @@ import {
 } from './queries';
 import { DocumentLink } from '../compliance/evidence';
 import { TransferConsentField } from './TransferConsentField';
+import { AssignmentLinesCard } from './AssignmentLinesCard';
 import './i18n';
 
 const NS = 'people-employment';
@@ -164,6 +165,8 @@ export function AssignmentsTab({ employmentId, personId, profile }: ProfileTabPr
           },
         ]}
       />
+
+      <AssignmentLinesCard employmentId={employmentId} personId={personId} profile={profile} />
 
       <AssignmentDetailDrawer assignment={detail} onClose={() => setDetail(null)} />
       <ChangeAssignmentDrawer

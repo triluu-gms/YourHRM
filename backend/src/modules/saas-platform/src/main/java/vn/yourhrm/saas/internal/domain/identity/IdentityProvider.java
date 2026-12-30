@@ -96,4 +96,44 @@ public interface IdentityProvider {
 
     /** Security events of the tenant's members between {@code from} and {@code to}, newest first, at most {@code max}. */
     List<SecurityEvent> securityEvents(UUID tenantId, Instant from, Instant to, int max);
+
+    // ------------------------------------------------------------------ SSO brokering (BR-SAAS-040/041)
+
+    /**
+     * Creates or replaces the tenant's identity-provider broker (in its dedicated realm, or in the shared realm linked
+     * to the tenant's Organization with its e-mail domains); {@code clientSecret} null keeps the stored one. The
+     * secret is handed to Keycloak and never kept by SaaS (ADR-0005).
+     */
+    default void upsertBroker(UUID tenantId, SsoConnection.BrokerDefinition broker, String clientSecret) {
+        throw new UnsupportedOperationException("SSO brokering is not supported by this identity provider");
+    }
+
+    /** Removes the broker (and its Organization link); absent = done. */
+    default void removeBroker(UUID tenantId, String alias) {
+        throw new UnsupportedOperationException("SSO brokering is not supported by this identity provider");
+    }
+
+    /** Marks the identity as SSO-only (attribute {@code yhrm_sso_only}); the Keycloak browser flow refuses a password. */
+    default void setSsoOnly(UUID identityId, boolean ssoOnly) {
+        throw new UnsupportedOperationException("SSO brokering is not supported by this identity provider");
+    }
+
+    // ------------------------------------------------------------------ multi-tenant accounts (BR-SAAS-044)
+
+    /** Makes the identity a member of the tenant's Organization (shared realm); already a member = done. */
+    default void addMember(UUID tenantId, UUID identityId) {
+        throw new UnsupportedOperationException("Organization membership is not supported by this identity provider");
+    }
+
+    /** Removes the identity from the tenant's Organization; not a member = done. */
+    default void removeMember(UUID tenantId, UUID identityId) {
+        throw new UnsupportedOperationException("Organization membership is not supported by this identity provider");
+    }
+
+    // ------------------------------------------------------------------ SSO links (D-dev3-11)
+
+    /** Removes the link of the identity to the tenant's broker {@code brokerAlias}; no link = done. */
+    default void removeBrokerLink(UUID tenantId, UUID identityId, String brokerAlias) {
+        throw new UnsupportedOperationException("SSO links are not supported by this identity provider");
+    }
 }

@@ -23,8 +23,11 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
 @Component
 public class PitStore {
 
-    /** Run statuses whose results are frozen (D2) and count for the month-cumulative PIT of later runs. */
-    public static final List<String> FROZEN = List.of("SUBMITTED", "APPROVED", "PAID", "CLOSED");
+    /**
+     * Run statuses whose results are frozen (D2) and count for the month-cumulative PIT of later runs. A REVERSED run
+     * keeps counting (PAY-P2-10): its reversal run (PAID) carries the negative rows in the reversal's month.
+     */
+    public static final List<String> FROZEN = List.of("SUBMITTED", "APPROVED", "PAID", "CLOSED", "REVERSED");
 
     /** A {@code pay.pit_withholding} row. */
     public record Withholding(UUID id, UUID runId, UUID runEmployeeId, UUID employmentId, UUID personId,

@@ -124,6 +124,31 @@ public class ComponentStore {
         return id;
     }
 
+    public Optional<ComponentRow> componentByCode(String code) {
+        return db.jdbc().sql(COMPONENT_COLUMNS + " where tenant_id = :t and code = :code")
+                .param("t", tenant()).param("code", code).query(ComponentStore::component).optional();
+    }
+
+    /** Inserts an engine-owned ({@code is_system}) component unless the code exists (decision PAY-P2-27). */
+    public void insertSystemComponent(ComponentData d) {
+        db.jdbc().sql("""
+                        insert into pay.salary_component (tenant_id, code, name, name_en, component_type,
+                               is_contract_allowance, is_system, created_by, updated_by)
+                        values (:t, :code, :vi, :en, :type, :ca, true, :by, :by)
+                        on conflict (tenant_id, code) do nothing""")
+                .param("t", tenant()).param("code", d.code()).param("vi", d.nameVi()).param("en", d.nameEn())
+                .param("type", d.type().name()).param("ca", d.contractAllowance()).param("by", actor()).update();
+    }
+
+    /** Makes a tenant-created component engine-owned and ACTIVE (taken over by a system code, PAY-P2-27). */
+    public void markSystem(UUID id) {
+        db.jdbc().sql("""
+                        update pay.salary_component
+                           set is_system = true, status = 'ACTIVE', updated_by = :by, version = version + 1
+                         where tenant_id = :t and id = :id and not is_system""")
+                .param("by", actor()).param("t", tenant()).param("id", id).update();
+    }
+
     /** Changes names, type, contract-allowance flag and status (never the code). @return false when stale */
     public boolean updateComponent(UUID id, ComponentData d, String status, int version) {
         return db.jdbc().sql("""

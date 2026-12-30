@@ -13,6 +13,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import vn.yourhrm.core.api.JobCatalogue;
 import vn.yourhrm.core.api.MinWageRegions;
+import vn.yourhrm.core.api.Positions;
 import vn.yourhrm.people.api.AssignmentEvents.CostShare;
 import vn.yourhrm.people.api.OrgStructureLookup;
 import vn.yourhrm.people.internal.application.assignment.AssignmentService.Attributes;
@@ -25,9 +26,11 @@ import vn.yourhrm.shared.common.error.ApiException;
 /**
  * Validates the soft references of an assignment version against their owners on the effective date (BR-PPL-031,
  * US-PPL-033/034): job title, grade and cost centres through Core's {@link JobCatalogue}, the work location through
- * {@link MinWageRegions} (a location without a version on that date does not exist then), org unit and position
- * through {@link OrgStructureLookup} when Core provides it, and the line manager (named, or derived from the manager
- * position's incumbent).
+ * {@link MinWageRegions} (a location without a version on that date does not exist then), the org unit through
+ * {@link OrgStructureLookup} (Core's {@code OrgStructure}, CORE-P2-39), the position through Core's single
+ * position-control rule {@link Positions#checkAssignment} (CORE-P2-38/44: integrity reasons always block, control
+ * reasons block in STRICT and warn in SOFT), and the line manager (named, or derived from the manager position's
+ * incumbent).
  */
 @Component
 public class AssignmentReferences {
@@ -41,20 +44,30 @@ public class AssignmentReferences {
     private final OrgStructureLookup org;
     private final AssignmentStore store;
     private final EmploymentFacts employments;
+    /** Position control (BR-PPL-038 / BR-CORE-023): Core owns the rule (CORE-P2-38). */
+    private final Positions positions;
 
     public AssignmentReferences(JobCatalogue jobs, MinWageRegions regions, ObjectProvider<OrgStructureLookup> org,
-            AssignmentStore store, EmploymentFacts employments) {
+            AssignmentStore store, EmploymentFacts employments, Positions positions) {
+        this.positions = positions;
         this.jobs = jobs;
         this.regions = regions;
-        // Core does not publish an org / position lookup yet: documented stub (references unvalidated).
+        // CoreOrgStructureLookup (CORE-P2-39); NONE only in a context without Core
         this.org = org.getIfAvailable(() -> OrgStructureLookup.NONE);
         this.store = store;
         this.employments = employments;
     }
 
     public Resolved resolve(Employment emp, Attributes a, LocalDate date) {
+        return resolve(emp, a, date, emp.legalEntityId());
+    }
+
+    /**
+     * Dev1 ppl-p2: the references of a secondment line (BR-PPL-034) belong to the host legal entity {@code le}, not to
+     * the employment's.
+     */
+    public Resolved resolve(Employment emp, Attributes a, LocalDate date, UUID le) {
         List<Warning> warnings = new ArrayList<>();
-        UUID le = emp.legalEntityId();
         if (a.orgUnitId() == null) {
             throw ApiException.unprocessable("org-unit-required", "An assignment needs an org unit");
         }
@@ -65,25 +78,31 @@ public class AssignmentReferences {
         if (org.available()) {
             var unit = org.orgUnit(a.orgUnitId(), date).orElseThrow(() -> ApiException.unprocessable(
                     "unknown-org-unit", "Org unit " + a.orgUnitId() + " does not exist on " + date));
+            if (!unit.active()) {
+                throw ApiException.unprocessable("org-unit-closed", "Org unit " + a.orgUnitId()
+                        + " is closed on " + date);
+            }
             if (unit.legalEntityId() != null && !unit.legalEntityId().equals(le)) {
                 throw ApiException.unprocessable("org-unit-other-legal-entity", "Org unit " + a.orgUnitId()
                         + " belongs to another legal entity than the employment");
             }
+            // existence / legal entity / closed of the position: Core's checkAssignment below (single rule)
             if (a.positionId() != null) {
-                var pos = org.position(a.positionId(), date).orElseThrow(() -> ApiException.unprocessable(
-                        "unknown-position", "Position " + a.positionId() + " does not exist on " + date));
-                if (pos.legalEntityId() != null && !pos.legalEntityId().equals(le)) {
-                    throw ApiException.unprocessable("position-other-legal-entity", "Position " + a.positionId()
-                            + " belongs to another legal entity than the employment");
-                }
-                if (pos.jobTitleId() != null && a.jobTitleId() != null && !pos.jobTitleId().equals(a.jobTitleId())) {
-                    warnings.add(new Warning("job-title-differs-from-position",
-                            "The job title differs from the position's job title"));
-                }
+                org.position(a.positionId(), date).ifPresent(pos -> {
+                    if (pos.jobTitleId() != null && a.jobTitleId() != null
+                            && !pos.jobTitleId().equals(a.jobTitleId())) {
+                        warnings.add(new Warning("job-title-differs-from-position",
+                                "The job title differs from the position's job title"));
+                    }
+                    if (pos.orgUnitId() != null && !pos.orgUnitId().equals(a.orgUnitId())) {
+                        warnings.add(new Warning("position-other-org-unit",
+                                "The position belongs to another org unit than the assignment"));
+                    }
+                });
             }
         } else if (a.positionId() != null) {
             warnings.add(new Warning("position-unvalidated",
-                    "Positions cannot be validated yet (Core position lookup not available)"));
+                    "Positions cannot be validated (Core org lookup not available)"));
         }
         if (a.jobTitleId() != null) {
             var title = jobs.jobTitles(List.of(a.jobTitleId())).get(a.jobTitleId());
@@ -161,6 +180,16 @@ public class AssignmentReferences {
                 warnings.add(new Warning("manager-not-derived",
                         "No incumbent found up the position hierarchy; the assignment has no line manager"));
             }
+        }
+        // BR-PPL-038 / CORE-P2-38: Core's single position-control rule; BLOCK refuses, WARN saves with the reasons
+        Positions.ControlResult control = positions.checkAssignment(le, a.positionId(), fte, date, emp.id());
+        if (control.blocked()) {
+            throw ApiException.unprocessable(control.reasons().getFirst(), "Position " + a.positionId()
+                    + " cannot take this assignment on " + date + ": " + String.join(", ", control.reasons()));
+        }
+        if (control.warning()) {
+            control.reasons().forEach(r -> warnings.add(
+                    new Warning(r, "Position control (" + control.mode() + "): " + r)));
         }
         Attributes resolved = new Attributes(a.orgUnitId(), a.positionId(), a.jobTitleId(), a.gradeId(), manager,
                 a.locationId(), costCentre, split, fte);

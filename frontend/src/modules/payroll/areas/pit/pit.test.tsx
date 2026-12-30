@@ -115,6 +115,25 @@ describe('PitDeclarationsPage', () => {
     await user.click(within(modal).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(body).toEqual({ submissionRef: 'TB-123' }));
   });
+
+  it('marks a supplementary DRAFT generated from retro pay and lets it be cancelled (PAY-P2-18)', async () => {
+    const retro: PitDeclaration = {
+      ...declaration,
+      id: X1,
+      supplementary: true,
+      supplementSeq: 1,
+      status: 'DRAFT',
+      triggerSource: 'PIT_RETRO',
+      retro: { count: 1, taxableDelta: 2000000, taxDelta: 400000 },
+    };
+    server.use(...lookups, http.get(`${API}/payroll/pit/declarations`, () => HttpResponse.json([declaration, retro])));
+    await changeLanguage('en');
+    renderPage(<PitDeclarationsPage />);
+    expect(await screen.findByText('From retro pay')).toBeInTheDocument();
+    expect(screen.getByText('Supplementary #1')).toBeInTheDocument();
+    expect(screen.getByText('Draft')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Cancel' })).toHaveLength(1);
+  });
 });
 
 describe('PitFinalisationPage', () => {

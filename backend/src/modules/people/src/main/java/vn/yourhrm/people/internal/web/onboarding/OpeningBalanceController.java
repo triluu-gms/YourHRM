@@ -15,6 +15,7 @@ import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.internal.application.onboarding.OpeningBalanceReportService;
 import vn.yourhrm.people.internal.application.onboarding.OpeningBalanceReportService.Export;
 import vn.yourhrm.people.internal.application.onboarding.OpeningBalanceReportService.Report;
+import vn.yourhrm.shared.auth.api.Baseline;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -22,6 +23,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * (templates, upload, dry run, reconciliation, sign-off, commit, rollback) runs through Core's import endpoints
  * {@code /api/v1/core/imports/...} with People's import types {@code OB_EMPLOYEE_MASTER}, {@code OB_EMP_*}.
  */
+@Baseline("baseline.people.master")
 @RestController
 @RequestMapping("/api/v1/people/opening-balance")
 class OpeningBalanceController {

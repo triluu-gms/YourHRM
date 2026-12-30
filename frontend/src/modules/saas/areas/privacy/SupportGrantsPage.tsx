@@ -90,6 +90,7 @@ export function SupportGrantsPage() {
               <Space size={4}>
                 <CodeLabel group="accessMode" code={g.accessMode} color={g.accessMode === 'READ_WRITE' ? 'orange' : 'default'} />
                 {g.includesSensitive ? <Tag color="red">{t('grants.sensitive')}</Tag> : null}
+                {g.allowsImpersonation ? <Tag color="volcano">{t('grants.impersonation')}</Tag> : null}
               </Space>
             ),
           },
@@ -130,6 +131,7 @@ function GrantDetail({ g }: { g: GrantView }) {
           { label: t('grants.modules'), value: g.modules.map((x) => t(`grantModule.${x}`, { defaultValue: x })).join(', ') },
           { label: t('grants.access'), value: <CodeLabel group="accessMode" code={g.accessMode} /> },
           { label: t('grants.sensitive'), value: g.includesSensitive ? t('common.yes') : t('common.no') },
+          { label: t('grants.impersonation'), value: g.allowsImpersonation ? <Tag color="volcano">{t('grants.impersonationIncluded')}</Tag> : t('common.no') },
           { label: t('grants.requestedAt'), value: formatDateTime(g.createdAt) },
           { label: t('grants.decidedBy'), value: g.decidedBy ? <UserName id={g.decidedBy} /> : null },
           { label: t('grants.decidedAt'), value: formatDateTime(g.decidedAt) },
@@ -163,6 +165,22 @@ function GrantDetail({ g }: { g: GrantView }) {
             { label: t('grants.exports'), value: s.exports ?? 0 },
             { label: t('grants.firstAccess'), value: formatDateTime(s.firstAccessAt) },
             { label: t('grants.lastAccess'), value: formatDateTime(s.lastAccessAt) },
+            ...(Array.isArray(s.impersonatedUsers)
+              ? [
+                  {
+                    label: t('grants.impersonatedUsers'),
+                    value: s.impersonatedUsers.length ? (
+                      <Space direction="vertical" size={0}>
+                        {(s.impersonatedUsers as string[]).map((id) => (
+                          <UserName key={id} id={id} />
+                        ))}
+                      </Space>
+                    ) : (
+                      t('grants.noneImpersonated')
+                    ),
+                  },
+                ]
+              : []),
           ]}
         />
       ) : null}

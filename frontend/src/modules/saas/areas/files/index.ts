@@ -16,6 +16,8 @@ export const filesMenu: MenuEntry[] = [
     workspace: 'system',
     children: [
       { key: 'saas-reports', labelKey: 'nav.saas.files.reports', path: '/saas/reports', permissions: [P.REPORT_VIEW] },
+      { key: 'saas-report-exports', labelKey: 'nav.saas.files.myExports', path: '/saas/report-exports', permissions: [P.REPORT_EXPORT] },
+      { key: 'saas-report-schedules', labelKey: 'nav.saas.files.schedules', path: '/saas/report-schedules', permissions: [P.REPORT_SCHEDULE_UPDATE] },
       { key: 'saas-output-files', labelKey: 'nav.saas.files.outputFiles', path: '/saas/output-files', permissions: [P.OUTPUT_FILE_VIEW] },
       {
         key: 'saas-statutory-templates',

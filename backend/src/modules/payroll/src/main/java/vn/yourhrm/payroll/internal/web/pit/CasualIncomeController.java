@@ -20,9 +20,11 @@ import vn.yourhrm.payroll.internal.application.pit.CasualIncomeService.PayeeRequ
 import vn.yourhrm.payroll.internal.application.pit.CasualIncomeService.PayeeView;
 import vn.yourhrm.payroll.internal.application.pit.CasualIncomeService.PaymentRequest;
 import vn.yourhrm.payroll.internal.application.pit.CasualIncomeService.PaymentView;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /** Casual payees and their payments with 10% / 20% withholding (US-PAY-075). */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll/casual")
 class CasualIncomeController {

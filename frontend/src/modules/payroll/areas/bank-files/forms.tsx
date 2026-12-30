@@ -169,10 +169,23 @@ interface GenerateValues {
   interbankTemplateId?: UUID;
   payerBankAccountId?: UUID;
   paymentDate?: Dayjs;
+  reason?: string;
 }
 
-/** Generates the payment files of a run (regenerating cancels the files not yet sent). */
-export function GenerateDrawer({ run, onClose, onDone }: { run: RunLookup; onClose: () => void; onDone: (g: Generation) => void }) {
+/**
+ * Generates the payment files of a run (regenerating cancels the files not yet sent and needs a reason, BR-PAY-112).
+ */
+export function GenerateDrawer({
+  run,
+  reasonRequired = false,
+  onClose,
+  onDone,
+}: {
+  run: RunLookup;
+  reasonRequired?: boolean;
+  onClose: () => void;
+  onDone: (g: Generation) => void;
+}) {
   const { t } = useTranslation(BANK_NS);
   const [form] = Form.useForm<GenerateValues>();
   const templates = useBankTemplates({ status: 'ACTIVE' });
@@ -198,6 +211,7 @@ export function GenerateDrawer({ run, onClose, onDone }: { run: RunLookup; onClo
           interbankTemplateId: v.interbankTemplateId ?? null,
           payerBankAccountId: v.payerBankAccountId ?? null,
           paymentDate: iso(v.paymentDate),
+          reason: v.reason?.trim() || null,
         },
       });
       onDone(g);
@@ -230,6 +244,11 @@ export function GenerateDrawer({ run, onClose, onDone }: { run: RunLookup; onClo
         <Form.Item name="paymentDate" label={t('field.paymentDate')}>
           <DatePicker format={DATE_FORMAT} style={{ width: '100%' }} />
         </Form.Item>
+        {reasonRequired ? (
+          <Form.Item name="reason" label={t('field.regenerationReason')} rules={[{ required: true, whitespace: true, message: t('generate.reasonRequired') }]}>
+            <Input.TextArea rows={2} maxLength={500} />
+          </Form.Item>
+        ) : null}
       </Form>
     </FormDrawer>
   );
@@ -238,7 +257,18 @@ export function GenerateDrawer({ run, onClose, onDone }: { run: RunLookup; onClo
 /** Payees that could not be paid by transfer, after a generation. */
 export function MissingPayees({ generation }: { generation: Generation }) {
   const { t } = useTranslation(BANK_NS);
-  if (generation.missing.length === 0 && generation.skipped === 0) return null;
+  const cash = generation.cash ?? [];
+  if (generation.missing.length === 0 && generation.skipped === 0 && cash.length === 0) return null;
+  if (generation.missing.length === 0 && generation.skipped === 0) {
+    return (
+      <Alert
+        type="info"
+        showIcon
+        style={{ marginBottom: 16 }}
+        message={t('generate.cashTitle', { count: cash.length, total: formatMoney(cash.reduce((s, c) => s + c.amount, 0)) })}
+      />
+    );
+  }
   return (
     <Alert
       type="warning"

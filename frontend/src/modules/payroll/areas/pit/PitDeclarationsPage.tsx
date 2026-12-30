@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, DatePicker, Drawer, Modal, Space } from 'antd';
+import { Alert, Button, DatePicker, Drawer, Modal, Space, Tag } from 'antd';
 import { DownloadOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
@@ -53,7 +53,16 @@ export function PitDeclarationsPage() {
         locale={{ emptyText: tt('declarations.empty') }}
         columns={[
           { title: tt('field.period'), key: 'period', render: (_, d) => periodLabel(d) },
-          { title: tt('field.supplement'), dataIndex: 'supplementSeq', render: (n: number, d) => (d.supplementary ? tt('declarations.supplementNo', { no: n }) : tt('declarations.original')) },
+          {
+            title: tt('field.supplement'),
+            dataIndex: 'supplementSeq',
+            render: (n: number, d) => (
+              <Space size={4}>
+                {d.supplementary ? tt('declarations.supplementNo', { no: n }) : tt('declarations.original')}
+                {d.triggerSource === 'PIT_RETRO' ? <Tag color="purple">{tt('declarations.fromRetro')}</Tag> : null}
+              </Space>
+            ),
+          },
           { title: tt('field.headcount'), dataIndex: 'headcount', align: 'right' },
           { title: tt('field.taxable'), dataIndex: 'taxableTotal', align: 'right', render: money },
           { title: tt('field.pit'), dataIndex: 'pitTotal', align: 'right', render: money },
@@ -75,7 +84,7 @@ export function PitDeclarationsPage() {
                     {tt('action.markSubmitted')}
                   </Button>
                 ) : null}
-                {d.status === 'GENERATED' || d.status === 'EXPORTED' ? (
+                {d.status === 'GENERATED' || d.status === 'DRAFT' ? (
                   <ConfirmButton
                     size="small"
                     danger
@@ -159,6 +168,15 @@ function DeclarationDrawer({ id, onClose }: { id: UUID; onClose: () => void }) {
           <div style={{ marginTop: 12 }}>
             <NotesAlert notes={d.notes} type="warning" />
           </div>
+          {d.retro && d.retro.count > 0 ? (
+            <Alert
+              type="info"
+              showIcon
+              style={{ marginTop: 12 }}
+              message={tt('declarations.retroTitle')}
+              description={tt('declarations.retroBody', { count: d.retro.count, taxable: money(d.retro.taxableDelta), tax: money(d.retro.taxDelta) })}
+            />
+          ) : null}
           <IndicatorTable items={d.indicators} />
         </>
       ) : null}

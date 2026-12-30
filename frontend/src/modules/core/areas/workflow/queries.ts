@@ -1,11 +1,14 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { UUID } from '@/shared/api';
+import type { ISODate, UUID } from '@/shared/api';
 import { taskCountsQuery } from './TaskBadge';
 import {
   workflowApi,
   type BulkApproveRequest,
   type CancelRequest,
   type ConsoleFilter,
+  type CreateDelegationRequest,
+  type DraftRequest,
+  type PreviewRequest,
   type InstanceActionRequest,
   type PublishDefinitionRequest,
   type ReassignAllRequest,
@@ -28,6 +31,11 @@ export const workflowKeys = {
   definitions: (processType?: string) => ['core', 'workflow', 'definitions', { processType: processType ?? null }] as const,
   definition: (id: UUID) => ['core', 'workflow', 'definitions', id] as const,
   users: (q: string) => ['core', 'workflow', 'user-search', q] as const,
+  myDelegations: ['core', 'workflow', 'delegations', 'mine'] as const,
+  allDelegations: (status?: string) => ['core', 'workflow', 'delegations', 'all', { status: status ?? null }] as const,
+  sla: (from: string, to: string, processType?: string) =>
+    ['core', 'workflow', 'console', 'sla', { from, to, processType: processType ?? null }] as const,
+  channels: ['core', 'workflow', 'channels'] as const,
 };
 
 export const tasksQuery = (processType?: string) =>
@@ -158,4 +166,78 @@ export function useUploadAttachment(instanceId: UUID | undefined) {
 /** A mutation: the signed URL lives 15 minutes, so it is fetched when the user opens the file. */
 export function useAttachmentLink(instanceId: UUID) {
   return useMutation({ mutationFn: (documentId: UUID) => workflowApi.attachmentLink(instanceId, documentId) });
+}
+
+// ------------------------------------------------------------------------------------------ designer (BR-CORE-051)
+
+function useInvalidateDefinitions() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: ['core', 'workflow', 'definitions'] });
+}
+
+export function useSaveDraft() {
+  const invalidate = useInvalidateDefinitions();
+  return useMutation({ mutationFn: (body: DraftRequest) => workflowApi.saveDraft(body), onSuccess: () => void invalidate() });
+}
+
+export function usePublishDraft() {
+  const invalidate = useInvalidateDefinitions();
+  return useMutation({
+    mutationFn: ({ definitionId, versionId, validFrom }: { definitionId: UUID; versionId: UUID; validFrom: ISODate }) =>
+      workflowApi.publishDraft(definitionId, versionId, validFrom),
+    onSuccess: () => void invalidate(),
+  });
+}
+
+export function useDeleteDraft() {
+  const invalidate = useInvalidateDefinitions();
+  return useMutation({
+    mutationFn: ({ definitionId, versionId }: { definitionId: UUID; versionId: UUID }) =>
+      workflowApi.deleteDraft(definitionId, versionId),
+    onSuccess: () => void invalidate(),
+  });
+}
+
+export function useDefinitionStatus() {
+  const invalidate = useInvalidateDefinitions();
+  return useMutation({
+    mutationFn: ({ definitionId, status }: { definitionId: UUID; status: 'ACTIVE' | 'INACTIVE' }) =>
+      workflowApi.setDefinitionStatus(definitionId, status),
+    onSuccess: () => void invalidate(),
+  });
+}
+
+/** Nothing is stored: a mutation only because it is triggered by a button with the current form content. */
+export function usePreview() {
+  return useMutation({ mutationFn: (body: PreviewRequest) => workflowApi.preview(body) });
+}
+
+// ------------------------------------------------------------------------------------------ delegation (BR-CORE-055)
+
+export const myDelegationsQuery = queryOptions({ queryKey: workflowKeys.myDelegations, queryFn: workflowApi.myDelegations });
+
+export function useCreateDelegation() {
+  const invalidate = useInvalidateWorkflow();
+  return useMutation({
+    mutationFn: (body: CreateDelegationRequest) => workflowApi.createDelegation(body),
+    onSuccess: () => void invalidate(),
+  });
+}
+
+export function useRevokeDelegation() {
+  const invalidate = useInvalidateWorkflow();
+  return useMutation({ mutationFn: (id: UUID) => workflowApi.revokeDelegation(id), onSuccess: () => void invalidate() });
+}
+
+// ------------------------------------------------------------------------------------------ SLA, re-resolution
+
+export const slaReportQuery = (from: string, to: string, processType?: string) =>
+  queryOptions({ queryKey: workflowKeys.sla(from, to, processType), queryFn: () => workflowApi.slaReport(from, to, processType) });
+
+export function useReresolve() {
+  const invalidate = useInvalidateWorkflow();
+  return useMutation({
+    mutationFn: ({ instanceId, reason }: { instanceId: UUID; reason: string }) => workflowApi.reresolve(instanceId, reason),
+    onSuccess: () => void invalidate(),
+  });
 }

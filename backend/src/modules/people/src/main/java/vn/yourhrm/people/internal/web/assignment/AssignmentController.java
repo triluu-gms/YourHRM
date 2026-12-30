@@ -27,6 +27,7 @@ import vn.yourhrm.people.internal.application.assignment.AssignmentService.Chang
 import vn.yourhrm.people.internal.application.assignment.AssignmentService.ChangeResult;
 import vn.yourhrm.people.internal.application.assignment.ChangeReasonCatalogue;
 import vn.yourhrm.people.internal.application.assignment.ChangeReasonCatalogue.ReasonView;
+import vn.yourhrm.shared.auth.api.Baseline;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.common.time.BusinessClock;
 
@@ -36,6 +37,7 @@ import vn.yourhrm.shared.common.time.BusinessClock;
  * (US-PPL-037) and cancellation of future-dated changes (US-PPL-038). Scope: the employment's legal entity, org unit /
  * location of its primary assignment, or SELF / reports; out of scope = 404.
  */
+@Baseline("baseline.people.master")
 @RestController
 @RequestMapping("/api/v1/people")
 class AssignmentController {

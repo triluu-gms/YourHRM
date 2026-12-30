@@ -1,0 +1,260 @@
+{
+  "common": {
+    "category": "Category",
+    "title": "Title",
+    "status": "Status",
+    "download": "Download",
+    "person": "Person",
+    "reason": "Reason",
+    "reasonRequired": "Enter a reason.",
+    "yes": "Yes",
+    "no": "No",
+    "forever": "Kept (legal period not set)"
+  },
+  "confidentiality": {
+    "INTERNAL": "Internal",
+    "CONFIDENTIAL": "Confidential",
+    "RESTRICTED": "Restricted"
+  },
+  "anchor": {
+    "EMPLOYMENT_END": "From end of employment",
+    "UPLOAD": "From upload"
+  },
+  "repository": {
+    "title": "Documents",
+    "upload": "Upload document",
+    "uploaded": "Document uploaded; it can be downloaded once the virus scan is clean.",
+    "file": "File",
+    "fileRequired": "Choose a file.",
+    "categoryRequired": "Select a category.",
+    "newVersion": "New version",
+    "versionAdded": "New version uploaded",
+    "withdraw": "Withdraw",
+    "withdrawConfirm": "Withdraw this document? It stays in the retention log until its retention period ends.",
+    "withdrawn": "Document withdrawn",
+    "versionNo": "Version",
+    "retentionUntil": "Keep until",
+    "held": "Legal hold",
+    "source": "Source",
+    "empty": "No documents filed for this person.",
+    "statuses": {
+      "ACTIVE": "Active",
+      "WITHDRAWN": "Withdrawn",
+      "PURGED": "Purged",
+      "SUPERSEDED": "Superseded"
+    },
+    "uploadedAt": "Filed on"
+  },
+  "holds": {
+    "title": "Legal holds",
+    "intro": "A legal hold stops deletion and anonymisation of this person's documents (all or one category) until released.",
+    "place": "Place legal hold",
+    "placed": "Legal hold placed",
+    "allCategories": "All categories",
+    "caseRef": "Case reference",
+    "release": "Release",
+    "releaseTitle": "Release legal hold",
+    "released": "Legal hold released",
+    "placedAt": "Placed",
+    "statuses": {
+      "ACTIVE": "Active",
+      "RELEASED": "Released"
+    }
+  },
+  "esign": {
+    "title": "E-signature",
+    "send": "Send for e-signature",
+    "sent": "Sent for signature",
+    "unavailable": "No e-signature provider is connected for this tenant.",
+    "employerSignerName": "Employer signer",
+    "employerSignerEmail": "Employer signer e-mail",
+    "employeeEmail": "Employee e-mail (blank = profile e-mail)",
+    "message": "Message to signers",
+    "subject": "Document",
+    "signers": "Signers",
+    "national": "National platform",
+    "refresh": "Refresh status",
+    "cancel": "Cancel",
+    "cancelConfirm": "Cancel this signature request?",
+    "registerNational": "Register again",
+    "expiresOn": "Expires",
+    "declined": "Declined: {reason}",
+    "subjectTypes": {
+      "CONTRACT": "Labour contract",
+      "APPENDIX": "Contract appendix",
+      "DECISION": "Decision",
+      "LETTER": "HR letter"
+    },
+    "roles": {
+      "EMPLOYEE": "Employee",
+      "EMPLOYER": "Employer"
+    },
+    "statuses": {
+      "DRAFT": "Draft",
+      "SENT": "Waiting for signatures",
+      "EMPLOYEE_SIGNED": "Employee signed",
+      "EMPLOYER_SIGNED": "Employer signed",
+      "COMPLETED": "Signed",
+      "DECLINED": "Declined",
+      "EXPIRED": "Expired",
+      "CANCELLED": "Cancelled",
+      "FAILED": "Failed"
+    },
+    "nationalStatuses": {
+      "NONE": "Not required",
+      "PENDING": "Pending",
+      "REGISTERED": "Registered",
+      "FAILED": "Failed"
+    },
+    "sentAt": "Sent",
+    "orderBoth": "The employee signs first, then the employer. The signed file is filed in the employee's documents.",
+    "orderEmployer": "Signed by the employer only. The signed file is filed in the employee's documents."
+  },
+  "categories": {
+    "title": "Document categories",
+    "intro": "Retention period, confidentiality and ESS visibility per category. Statutory categories are kept at least as long as the legal period.",
+    "code": "Code",
+    "nameVi": "Name (Vietnamese)",
+    "nameEn": "Name (English)",
+    "retentionYears": "Retention (years)",
+    "effectiveYears": "Effective retention",
+    "anchor": "Counted",
+    "statutory": "Statutory",
+    "confidentiality": "Confidentiality",
+    "essVisible": "Visible in ESS",
+    "active": "Active",
+    "add": "Add category",
+    "edit": "Edit category",
+    "saved": "Category saved",
+    "codeRequired": "Enter a code (A-Z, 0-9, _).",
+    "nameRequired": "Enter the Vietnamese name."
+  },
+  "retention": {
+    "title": "Retention and deletion",
+    "intro": "Documents past their retention period and former employees due for anonymisation. Items under legal hold are skipped. Every deletion is written to a tamper-evident log.",
+    "documentsTab": "Documents due",
+    "personsTab": "Persons due",
+    "logTab": "Deletion log",
+    "purgeDocuments": "Delete due documents",
+    "purgeDocumentsConfirm": "Delete the files of all due documents (held ones are skipped)? This cannot be undone.",
+    "purgedDocuments": "{purged} document(s) deleted, {heldBack} held back",
+    "purgePersons": "Anonymise due persons",
+    "purgePersonsConfirm": "Anonymise all due persons (held ones are skipped)? This cannot be undone.",
+    "purgedPersons": "{restricted} restricted, {full} fully anonymised, {heldBack} held back",
+    "lastEmploymentEnd": "Last employment ended",
+    "stage": "Step",
+    "dueOn": "Due on",
+    "stages": {
+      "RESTRICTED": "Remove optional data",
+      "FULL": "Full anonymisation"
+    },
+    "seq": "#",
+    "target": "Target",
+    "outcome": "Outcome",
+    "runRef": "Run",
+    "purgedAt": "Done at",
+    "verify": "Verify log",
+    "verifyOk": "Log intact ({entries} entries)",
+    "verifyBroken": "Log broken at entry {entry}",
+    "outcomes": {
+      "PURGED": "File deleted",
+      "ANONYMISED_RESTRICTED": "Optional data removed",
+      "ANONYMISED_FULL": "Anonymised"
+    },
+    "empty": "Nothing is due."
+  },
+  "letters": {
+    "title": "HR letters",
+    "intro": "Confirmation letters requested by employees (ESS) or issued by HR. Issued letters are generated from the People templates and filed in the employee's documents.",
+    "myTitle": "My HR letters",
+    "myIntro": "Request an employment, income or work-experience confirmation, or a visa support letter. Most requests are approved by HR first.",
+    "request": "Request a letter",
+    "requested": "Request sent",
+    "issue": "Issue letter",
+    "issued": "Letter issued",
+    "retry": "Try again",
+    "retried": "Letter generated again",
+    "cancel": "Withdraw",
+    "cancelConfirm": "Withdraw this request?",
+    "cancelled": "Request withdrawn",
+    "type": "Letter",
+    "typeRequired": "Select the letter type.",
+    "language": "Language",
+    "languages": {
+      "VI": "Vietnamese",
+      "EN": "English"
+    },
+    "purpose": "Purpose",
+    "addressee": "Addressed to",
+    "incomeMonths": "Months of income",
+    "employment": "Employment",
+    "employmentRequired": "Select the employment.",
+    "number": "Number",
+    "requestedAt": "Requested",
+    "channel": "Channel",
+    "channels": {
+      "ESS": "Employee request",
+      "HR": "HR"
+    },
+    "note": "Note",
+    "types": {
+      "EMPLOYMENT_CONFIRMATION": "Employment confirmation",
+      "INCOME_CONFIRMATION": "Income confirmation",
+      "VISA_SUPPORT": "Visa support letter",
+      "WORK_EXPERIENCE": "Work experience confirmation"
+    },
+    "statuses": {
+      "PENDING_APPROVAL": "Waiting for approval",
+      "ISSUED": "Issued",
+      "REJECTED": "Rejected",
+      "CANCELLED": "Withdrawn",
+      "FAILED": "Generation failed"
+    },
+    "allStatuses": "All statuses",
+    "empty": "No letters."
+  },
+  "templates": {
+    "title": "HR document templates",
+    "intro": "Templates of contracts, decisions and letters generated by People. Each upload is a new version; the version valid on the document's date is used. Create and publish versions here or in Core > Document templates.",
+    "code": "Code",
+    "name": "Name",
+    "purpose": "Purpose",
+    "current": "In use today",
+    "versions": "Versions",
+    "notCreated": "Not set up",
+    "create": "Set up",
+    "created": "Template set up",
+    "upload": "Upload version",
+    "uploaded": "Version uploaded as draft",
+    "validFrom": "Valid from",
+    "publish": "Publish",
+    "publishConfirm": "Publish version {no}? Documents dated from its valid-from date will use it.",
+    "published": "Version published",
+    "openCore": "Open in Core",
+    "none": "—"
+  },
+  "myDocuments": {
+    "title": "My filed documents",
+    "intro": "Documents HR keeps in your employee file that you are allowed to see."
+  },
+  "errors": {
+    "document-purged": "This document was deleted at the end of its retention period.",
+    "document-not-ready": "The file is still being scanned for viruses; try again in a minute.",
+    "no-income-data": "No payroll income was found for the requested months.",
+    "esign-unavailable": "No e-signature provider is connected.",
+    "envelope-open": "A signature request is already open for this document.",
+    "income-source-unavailable": "Income confirmations need the payroll connection, which is not available yet.",
+    "signer-email-missing": "The employee has no e-mail on file; enter the signer e-mail."
+  },
+  "categoryCodes": {
+    "LABOUR_CONTRACT": "Labour contracts",
+    "DECISION": "Decisions",
+    "ESIGNED_DOCUMENT": "E-signed documents",
+    "IDENTITY": "Identity papers",
+    "EDUCATION": "Education and certificates",
+    "HEALTH": "Health records",
+    "HR_LETTER": "HR letters",
+    "PIT_DEPENDANT_EVIDENCE": "PIT dependant evidence",
+    "OTHER": "Other"
+  }
+}

@@ -22,18 +22,23 @@ import vn.yourhrm.payroll.internal.application.paygroup.PayGroupAssignmentServic
 import vn.yourhrm.payroll.internal.application.paygroup.PayGroupAssignmentService.RuleInput;
 import vn.yourhrm.payroll.internal.application.paygroup.PayGroupAssignmentService.RuleView;
 import vn.yourhrm.payroll.internal.application.paygroup.PayGroupAssignmentService.UnassignedView;
+import vn.yourhrm.shared.auth.api.Entitled;
+import vn.yourhrm.shared.auth.api.EntitlementCheck;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
  * Pay-group assignment rules and the employment → pay group assignment (BR-PAY-085, US-PAY-021, IF-PAY-P-19). Dates
  * are ISO {@code yyyy-MM-dd}; {@code validTo} is exclusive. Every change emits {@code pay.PayGroupAssigned}.
  */
+@Entitled("module.pay")
 @RestController
 class PayGroupAssignmentController {
 
     private final PayGroupAssignmentService service;
+    private final EntitlementCheck entitlement;
 
-    PayGroupAssignmentController(PayGroupAssignmentService service) {
+    PayGroupAssignmentController(PayGroupAssignmentService service, EntitlementCheck entitlement) {
+        this.entitlement = entitlement;
         this.service = service;
     }
 
@@ -66,6 +71,7 @@ class PayGroupAssignmentController {
     @PostMapping("/api/v1/payroll/pay-group-rules")
     @RequiresPermission(PayrollPermissions.PAYGROUP_UPDATE)
     public ResponseEntity<RuleView> createRule(@Valid @RequestBody RuleRequest req) {
+        entitlement.requireChange("module.pay", "pay.pay-group", req.payGroupId());
         RuleView v = service.createRule(req.toInput());
         return ResponseEntity.created(URI.create("/api/v1/payroll/pay-group-rules/" + v.id())).body(v);
     }
@@ -73,6 +79,7 @@ class PayGroupAssignmentController {
     @PutMapping("/api/v1/payroll/pay-group-rules/{id}")
     @RequiresPermission(PayrollPermissions.PAYGROUP_UPDATE)
     public RuleView updateRule(@PathVariable UUID id, @Valid @RequestBody RuleRequest req) {
+        entitlement.requireChange("module.pay", "pay.pay-group", req.payGroupId());
         return service.updateRule(id, req.toInput(), req.version());
     }
 
@@ -97,6 +104,7 @@ class PayGroupAssignmentController {
     @PostMapping("/api/v1/payroll/pay-group-assignments")
     @RequiresPermission(PayrollPermissions.PAYGROUP_ASSIGN)
     public List<AssignmentView> assign(@Valid @RequestBody AssignRequest req) {
+        entitlement.requireChange("module.pay", "pay.pay-group", req.payGroupId());
         return service.assign(req.employmentId(), req.payGroupId(), req.validFrom(), req.validTo(),
                 req.reasonCode());
     }
@@ -112,6 +120,7 @@ class PayGroupAssignmentController {
     @PostMapping("/api/v1/payroll/pay-group-assignments/apply-rules")
     @RequiresPermission(PayrollPermissions.PAYGROUP_ASSIGN)
     public BatchResult applyRules(@Valid @RequestBody ApplyRulesRequest req) {
+        entitlement.requireChange("module.pay", req.legalEntityId());
         return service.applyRules(req.legalEntityId(), req.asOf());
     }
 }

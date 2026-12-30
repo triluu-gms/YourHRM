@@ -97,6 +97,12 @@ public record CalcInput(Period period, Employee employee, List<SalaryTerms> sala
                 deductions, adjustments, interruptions);
     }
 
+    /** The same input with other kernel settings (BR-PAY-021: an explicit net scope). */
+    public CalcInput withSettings(Settings other) {
+        return new CalcInput(period, employee, salaries, attendance, inputs, components, legal, lookups, other, pit,
+                deductions, adjustments, interruptions);
+    }
+
     /** The same input with other suspensions / transfers. */
     public CalcInput withInterruptions(List<Interruption> other) {
         return new CalcInput(period, employee, salaries, attendance, inputs, components, legal, lookups, settings,
@@ -348,9 +354,21 @@ public record CalcInput(Period period, Employee employee, List<SalaryTerms> sala
      *                         (BR-PAY-093, configurable); a type not listed comes last
      * @param netPayRounding   rounding of a positive net pay (BR-PAY-012, US-PAY-013), e.g. HALF_UP to 1000 VND;
      *                         null = none. The difference is the {@code NET_ROUNDING} line.
+     * @param netScope         the components a NET employee's agreed net guarantees (BR-PAY-021, Phase 2); null = the
+     *                         fixed Phase 1 scope (R2-19: recurring components net, OT / variable inputs gross)
      */
     public record Settings(Map<String, BigDecimal> otMultiplierPct, List<String> deductionOrder,
-            vn.yourhrm.payroll.internal.domain.component.RoundingRule netPayRounding) {
+            vn.yourhrm.payroll.internal.domain.component.RoundingRule netPayRounding, NetScope netScope) {
+
+        public Settings(Map<String, BigDecimal> otMultiplierPct, List<String> deductionOrder,
+                vn.yourhrm.payroll.internal.domain.component.RoundingRule netPayRounding) {
+            this(otMultiplierPct, deductionOrder, netPayRounding, null);
+        }
+
+        /** The same settings with another net scope (BR-PAY-021). */
+        public Settings withNetScope(NetScope scope) {
+            return new Settings(otMultiplierPct, deductionOrder, netPayRounding, scope);
+        }
 
         /** BR-PAY-093: statutory → court → (damage compensation, P12-02) → advance → loan → other. */
         public static final List<String> DEFAULT_DEDUCTION_ORDER = List.of("STATUTORY", "COURT_ORDER",
@@ -365,11 +383,30 @@ public record CalcInput(Period period, Employee employee, List<SalaryTerms> sala
         }
 
         public Settings(Map<String, BigDecimal> otMultiplierPct) {
-            this(otMultiplierPct, null, null);
+            this(otMultiplierPct, null, null, null);
         }
 
         public Settings(Map<String, BigDecimal> otMultiplierPct, List<String> deductionOrder) {
-            this(otMultiplierPct, deductionOrder, null);
+            this(otMultiplierPct, deductionOrder, null, null);
+        }
+    }
+
+    /**
+     * A configured net scope (BR-PAY-021, Phase 2): the agreed net of a NET employee guarantees the base salary plus
+     * the components listed here (recurring allowances, and variable inputs such as a bonus agreed net); every other
+     * earning is paid as gross on top. OT is always gross. Deductions are never in the scope.
+     *
+     * @param components component codes guaranteed net
+     * @param source     where it came from: SALARY_RECORD (People's per-employee scope), PAY_GROUP or TENANT rule
+     */
+    public record NetScope(Set<String> components, String source) {
+
+        public NetScope {
+            components = components == null ? Set.of() : Set.copyOf(components);
+        }
+
+        public boolean includes(String code) {
+            return components.contains(code);
         }
     }
 }

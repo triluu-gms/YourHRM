@@ -1,0 +1,48 @@
+{
+  "title": "Hình thức chi trả lương",
+  "subTitle": "Nhân viên nhận lương bằng tiền mặt hoặc một phần tiền mặt; không cấu hình = chuyển khoản (chia tài khoản theo cài đặt tài khoản ngân hàng ở Nhân sự)",
+  "empty": "Chưa có nhân viên nào nhận lương bằng tiền mặt",
+  "pickFilter": "Chọn pháp nhân hoặc nhân viên.",
+  "create": {
+    "button": "Thêm hình thức chi",
+    "title": "Hình thức chi trả",
+    "employeeRequired": "Chọn nhân viên",
+    "cashValueRequired": "Nhập phần tiền mặt",
+    "percentRange": "Phần trăm từ trên 0 đến dưới 100",
+    "validFromRequired": "Chọn ngày bắt đầu",
+    "done": "Đã lưu hình thức chi trả"
+  },
+  "method": {
+    "TRANSFER": "Chuyển khoản",
+    "CASH": "Toàn bộ tiền mặt",
+    "MIXED": "Một phần tiền mặt, còn lại chuyển khoản"
+  },
+  "cashType": {
+    "PERCENT": "% thực lĩnh",
+    "FIXED": "Số tiền cố định"
+  },
+  "action": {
+    "end": "Kết thúc",
+    "endConfirm": "Kết thúc hình thức chi trả từ hôm nay?",
+    "cancel": "Hủy",
+    "cancelConfirm": "Hủy hình thức chi trả này?",
+    "done": "Đã cập nhật"
+  },
+  "field": {
+    "legalEntity": "Pháp nhân",
+    "employee": "Nhân viên",
+    "method": "Hình thức",
+    "cashType": "Cách tính tiền mặt",
+    "cashValue": "Phần tiền mặt",
+    "cashPart": "Phần tiền mặt",
+    "validFrom": "Từ ngày",
+    "validTo": "Đến ngày (không gồm)",
+    "validity": "Hiệu lực",
+    "reason": "Lý do",
+    "status": "Trạng thái"
+  },
+  "status": {
+    "ACTIVE": "Hiệu lực",
+    "CANCELLED": "Đã hủy"
+  }
+}

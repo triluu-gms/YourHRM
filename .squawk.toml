@@ -1,0 +1,8 @@
+# squawk (https://squawk.dev) rules for database/postgresql/migrations (ADR-0031, DESIGN §12, US-TECH-028).
+# CI lints only the migration files a change ADDS (.github/workflows/ci.yml); merged migrations are never edited.
+# Flyway wraps each file in a transaction unless its .sql.conf says executeInTransaction=false: CI passes
+# --assume-in-transaction for the others.
+pg_version = "17.0"
+
+# The data model uses int / smallint on purpose for bounded values (version counters, ranks, months, sort orders).
+excluded_rules = ["prefer-bigint-over-int", "prefer-bigint-over-smallint"]

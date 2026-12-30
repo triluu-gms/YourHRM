@@ -12,6 +12,7 @@ import vn.yourhrm.attendance.internal.application.location.LocationProjection;
 import vn.yourhrm.attendance.internal.application.location.LocationProjection.ResyncSummary;
 import vn.yourhrm.attendance.internal.application.schedule.PeopleStatusProjection;
 import vn.yourhrm.attendance.internal.infra.AttInbox;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -19,6 +20,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * and their error. Repair a failed People event with {@code POST /employments/{id}/schedule-assignments/regenerate},
  * Core's locations with {@code POST /integration/locations/resync}.
  */
+@Entitled("module.att")
 @RestController
 @RequestMapping("/api/v1/attendance/integration")
 class AttendanceInboxController {

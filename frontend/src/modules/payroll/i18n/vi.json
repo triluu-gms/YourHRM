@@ -31,6 +31,11 @@
       "pitResidency": "Kiểm tra cư trú",
       "pitCertificates": "Chứng từ khấu trừ thuế",
       "casualIncome": "Thu nhập vãng lai",
+      "siRetro": "Truy đóng BHXH và lãi chậm đóng",
+      "siDebts": "Công nợ BHXH",
+      "pitPriorIncome": "Thu nhập từ đơn vị trước",
+      "pitRetro": "Thuế TNCN truy lĩnh",
+      "pitSign": "Ký số chứng từ thuế",
       "retro": "Truy lĩnh / truy thu",
       "finalSettlements": "Quyết toán nghỉ việc",
       "outputsGroup": "Chi trả và kế toán",
@@ -49,7 +54,18 @@
       "goLiveGroup": "Go-live",
       "openingBalances": "Số dư đầu kỳ",
       "goldenPack": "Xác minh golden pack",
-      "retention": "Lưu trữ"
+      "retention": "Lưu trữ",
+      "bonusRules": "Quy tắc tháng 13 / Tết",
+      "closeRules": "Quy tắc đóng kỳ",
+      "netScopeRules": "Phạm vi lương NET",
+      "fxPolicies": "Chính sách tỷ giá",
+      "costEstimate": "Ước tính chi phí lương",
+      "costAllocation": "Phân bổ chi phí",
+      "starterTemplate": "Mẫu cấu hình Việt Nam",
+      "paymentMethods": "Hình thức chi trả",
+      "advances": "Tạm ứng lương",
+      "myAdvances": "Tạm ứng lương",
+      "peopleEvents": "Sự kiện Nhân sự"
     }
   }
 }

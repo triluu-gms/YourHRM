@@ -42,12 +42,14 @@ import vn.yourhrm.attendance.internal.application.schedule.AssignmentProjection;
 import vn.yourhrm.attendance.internal.infra.jobs.AttendanceJobStore;
 import vn.yourhrm.attendance.internal.infra.schedule.ScheduleAssignmentStore.LineVersion;
 import vn.yourhrm.core.api.DocumentScanResults;
+import vn.yourhrm.shared.common.entitlement.Entitlements.Access;
 import vn.yourhrm.shared.common.id.Ids;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 import vn.yourhrm.support.IntegrationTest;
 import vn.yourhrm.support.PeopleFixtures;
 import vn.yourhrm.support.PeopleFixtures.Employee;
 import vn.yourhrm.support.PostgresTestDatabase;
+import vn.yourhrm.support.TestEntitlements;
 import vn.yourhrm.support.TestFixtures;
 import vn.yourhrm.support.TestFixtures.TestUser;
 import vn.yourhrm.support.TestLegalParameters;
@@ -425,6 +427,34 @@ class OperationsIT extends IntegrationTest {
         // the manual run needs att.job.run tenant-wide
         postJson(w.admin(), "/jobs/nightly/run", "{\"today\":\"" + TODAY + "\"}").andExpect(status().isOk())
                 .andExpect(jsonPath("$.steps[*].step", hasItem("RECALCULATION")));
+    }
+
+    @Test
+    void theNightlyJobCreatesNoNewWorkWhereTimeAndAttendanceIsNotEntitled() throws Exception {
+        World w = world("att-ops-job-off");
+        UUID period = payCalendar(w);
+        punch(w, MON, "07:55", "IN");
+        punch(w, MON, "17:05", "OUT");
+        // BR-SAAS-008: T&A ended for the only legal entity (read-only): its data is kept consistent, not processed
+        TestEntitlements.set(w.tenant(), "module.att", w.le(), Access.READ_ONLY);
+
+        NightlySummary s = TenantContext.callWith(new TenantContext(w.tenant(), null, "it-job", null, null),
+                () -> jobs.runNightly(TODAY));
+        assertThat(s.steps()).extracting(AttendanceJobs.StepResult::step).containsExactly("HOLD_RECONCILIATION");
+        assertThat(ADMIN.queryForObject("select status from att.attendance_period where id = ?", String.class, period))
+                .isEqualTo("OPEN");
+        assertThat(ADMIN.queryForObject("""
+                select coalesce(sum(worked_hours), 0) from att.daily_timesheet
+                 where tenant_id = ? and employment_id = ? and work_date = ?""", BigDecimal.class,
+                w.tenant(), w.e(), MON)).isEqualByComparingTo("0");
+
+        // entitled again: the next run catches up
+        TestEntitlements.set(w.tenant(), "module.att", w.le(), Access.ENABLED);
+        TenantContext.callWith(new TenantContext(w.tenant(), null, "it-job", null, null),
+                () -> jobs.runNightly(TODAY));
+        assertThat(ADMIN.queryForObject("select status from att.attendance_period where id = ?", String.class, period))
+                .isEqualTo("IN_REVIEW");
+        assertThat((BigDecimal) day(w, MON).get("worked_hours")).isEqualByComparingTo("8");
     }
 
     void punch(World w, LocalDate d, String hhmm, String dir) {

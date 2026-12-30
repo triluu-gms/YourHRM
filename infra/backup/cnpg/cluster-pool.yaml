@@ -1,0 +1,64 @@
+# NFR-SAAS-006 / ADR-0017 / DESIGN §14 — the shared pool cluster at DC1 with continuous WAL archiving and daily base
+# backups to object storage at DC2 (Barman Cloud). TEMPLATE: values in ${...} come from the environment overlay
+# (infra/environments/<env>), rendered with envsubst; secrets are created from the vault, never committed.
+#   RPO <= 15 min: archive_timeout 5 min + the DC2 replica cluster (replica-cluster-dc2.yaml) a few seconds behind.
+#   RTO <= 4 h (2 h Enterprise): promote the DC2 replica (runbook ../README.md §4), or recover from the object store.
+#   Retention 35 days (D-05; the DPO statement on erased data in backups is pending).
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: ${YHRM_PG_CLUSTER}            # e.g. yhrm-pool-1
+  namespace: ${YHRM_PG_NAMESPACE}
+  labels:
+    yourhrm.vn/tier: shared
+spec:
+  instances: 3
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.11
+  primaryUpdateStrategy: unsupervised
+  postgresql:
+    shared_preload_libraries: [pg_stat_statements]
+    parameters:
+      archive_timeout: "5min"
+      wal_level: logical                # reporting store feed (ADR-0012)
+      timezone: UTC
+      max_slot_wal_keep_size: "20GB"
+  storage:
+    size: ${YHRM_PG_STORAGE}
+    storageClass: ${YHRM_PG_STORAGE_CLASS}   # encrypted at rest (NFR-SAAS-007)
+  walStorage:
+    size: ${YHRM_PG_WAL_STORAGE}
+    storageClass: ${YHRM_PG_STORAGE_CLASS}
+  backup:
+    retentionPolicy: "35d"
+    barmanObjectStore:
+      destinationPath: s3://${YHRM_BACKUP_BUCKET}/${YHRM_PG_CLUSTER}   # DC2 object storage, VN only (BR-SAAS-024)
+      endpointURL: ${YHRM_BACKUP_ENDPOINT}
+      s3Credentials:
+        accessKeyId:
+          name: yhrm-backup-s3
+          key: ACCESS_KEY_ID
+        secretAccessKey:
+          name: yhrm-backup-s3
+          key: ACCESS_SECRET_KEY
+      wal:
+        compression: gzip
+        encryption: AES256          # server-side; the bucket also has default encryption + object lock (WORM)
+        maxParallel: 4
+      data:
+        compression: gzip
+        encryption: AES256
+        jobs: 2
+  monitoring:
+    enablePodMonitor: true          # alerts: CNPG last archived WAL age > 10 min, last backup age > 26 h
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: ${YHRM_PG_CLUSTER}-daily
+  namespace: ${YHRM_PG_NAMESPACE}
+spec:
+  schedule: "0 0 19 * * *"          # 02:00 Asia/Ho_Chi_Minh (cron in UTC, with seconds)
+  backupOwnerReference: self
+  method: barmanObjectStore
+  cluster:
+    name: ${YHRM_PG_CLUSTER}

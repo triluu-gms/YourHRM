@@ -146,7 +146,8 @@
     "terminationDate": "Termination date",
     "separationType": "Separation",
     "notes": "Notes",
-    "count": "{count, plural, =0 {No entries} one {# entry} other {# entries}}"
+    "count": "{count, plural, =0 {No entries} one {# entry} other {# entries}}",
+    "bookPdf": "Print whole book (PDF)"
   },
   "dependants": {
     "title": "Dependant registrations",

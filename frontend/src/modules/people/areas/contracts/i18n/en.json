@@ -45,7 +45,11 @@
     "SALARY_CHANGE": "Salary change",
     "CONTRACT_SUSPENSION": "Contract suspension",
     "TERMINATION": "Termination",
-    "RETIREMENT": "Retirement"
+    "RETIREMENT": "Retirement",
+    "DISCIPLINE": "Labour discipline",
+    "WORK_SUSPENSION": "Work suspension",
+    "MATERIAL_LIABILITY": "Material liability",
+    "REWARD": "Reward"
   },
   "field": {
     "contractNo": "Contract no.",
@@ -352,5 +356,19 @@
     "endsOn": "ends {date}",
     "daysLeft": "{days} days left",
     "expiredDaysAgo": "expired {days} days ago"
+  },
+  "probation": {
+    "own": "You cannot record your own probation result.",
+    "blocked": "A probation appraisal of this contract is open: finalise or cancel it first.",
+    "locked": "The probation appraisal is finalised: the result follows its recommendation ({result}). To record another result, cancel the appraisal first.",
+    "late": "The probation is over and the employee kept working: only a PASS can be recorded, with its reason.",
+    "lateReason": "Reason for the late result",
+    "failHint": "A FAIL issues the probation-result decision and opens the separation “failed probation”.",
+    "overdue": "Overdue",
+    "includeOverdue": "Include overdue",
+    "source": {
+      "RECRUITMENT": "Prefilled from the contract agreed at hire.",
+      "TENANT_DEFAULT": "Prefilled from the tenant default (contract settings)."
+    }
   }
 }

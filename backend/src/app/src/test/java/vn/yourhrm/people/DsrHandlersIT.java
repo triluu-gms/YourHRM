@@ -150,6 +150,25 @@ class DsrHandlersIT extends AssignmentTestSupport {
                 s.person(), Date.valueOf(TODAY.minusYears(3)), s.w().tenant(), s.person(),
                 Date.valueOf(TODAY.minusYears(3)));
 
+        // CORE-P2C-10: custom-field values on the person and on the employment (and one of another record)
+        java.util.UUID personDef = vn.yourhrm.shared.common.id.Ids.newId();
+        java.util.UUID employmentDef = vn.yourhrm.shared.common.id.Ids.newId();
+        java.util.UUID otherRecord = vn.yourhrm.shared.common.id.Ids.newId();
+        ADMIN.update("""
+                insert into core.custom_field_def (tenant_id, id, target_schema, target_table, field_code, label_vi,
+                       data_type, pii_class)
+                values (?, ?, 'hr', 'person', 'nickname', 'Biệt danh', 'TEXT', 'P1'),
+                       (?, ?, 'hr', 'employment', 'badge', 'Mã thẻ', 'TEXT', 'P2')""",
+                s.w().tenant(), personDef, s.w().tenant(), employmentDef);
+        ADMIN.update("""
+                insert into core.custom_field_value (tenant_id, custom_field_def_id, target_schema, target_table,
+                       target_id, value_text)
+                values (?, ?, 'hr', 'person', ?, 'Bé Bi'), (?, ?, 'hr', 'employment', ?, 'B-01'),
+                       (?, ?, 'hr', 'person', ?, 'Người khác')""",
+                s.w().tenant(), personDef, s.person(), s.w().tenant(), employmentDef, s.employment(),
+                s.w().tenant(), personDef, otherRecord);
+        String customValues = "select count(*) from core.custom_field_value where target_id = ?";
+
         // left a year ago: retention runs (5 years), only optional data goes
         ADMIN.update("update hr.employment set status = 'TERMINATED', end_date = ? where id = ?",
                 Date.valueOf(TODAY.minusYears(1)), s.employment());
@@ -172,6 +191,9 @@ class DsrHandlersIT extends AssignmentTestSupport {
         assertThat(ADMIN.queryForMap("select is_anonymised, national_id_enc is not null as nid, full_name from hr.person "
                 + "where id = ?", s.person())).containsEntry("is_anonymised", true).containsEntry("nid", true)
                 .containsEntry("full_name", "Đặng Dữ Liệu");
+        // RESTRICTED keeps the custom-field values (CORE-P2C-10)
+        assertThat(count(customValues, s.person())).isEqualTo(1);
+        assertThat(count(customValues, s.employment())).isEqualTo(1);
 
         // retention over: identity anonymised, the subject key destroyed, employment facts kept
         ADMIN.update("update hr.employment set hire_date = ?, original_hire_date = ?, seniority_date = ?, end_date = ? "
@@ -192,6 +214,15 @@ class DsrHandlersIT extends AssignmentTestSupport {
             assertThat(count("select count(*) from hr." + table + " where person_id = ?", s.person())).as(table)
                     .isZero();
         }
+        // FULL erases every custom-field value of the person and their employments, nothing else (CORE-P2C-10)
+        assertThat(count(customValues, s.person())).isZero();
+        assertThat(count(customValues, s.employment())).isZero();
+        assertThat(count(customValues, otherRecord)).isEqualTo(1);
+        assertThat(JsonPath.<List<String>>read(full, "$.cleared")).contains("custom field values (2)");
+        assertThat(ADMIN.queryForList("""
+                select change::text from audit.audit_event where tenant_id = ? and action = 'CUSTOM_FIELD_VALUES_PURGED'
+                 order by occurred_at""", String.class, s.w().tenant()))
+                .hasSize(2).allSatisfy(c -> assertThat(c).doesNotContain(s.person().toString(), "Bé Bi"));
         assertThat(audits(s.w().tenant(), s.person(), "DSR_CRYPTO_SHREDDED")).isEqualTo(2);
         assertThat(audits(s.w().tenant(), s.person(), "DSR_ANONYMISE_COMPLETED")).isEqualTo(2);
         assertThat(events(s.w().tenant(), "people.PersonalDataChanged")).anySatisfy(p ->

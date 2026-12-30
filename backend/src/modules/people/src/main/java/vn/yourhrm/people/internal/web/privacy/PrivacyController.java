@@ -11,6 +11,7 @@ import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.api.PrivacyRequests;
 import vn.yourhrm.people.api.PrivacyRequests.AnonymisationConfirmation;
 import vn.yourhrm.people.api.PrivacyRequests.ExportPackage;
+import vn.yourhrm.shared.auth.api.Baseline;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.common.error.ApiException;
 
@@ -18,6 +19,7 @@ import vn.yourhrm.shared.common.error.ApiException;
  * HR / DPO triggers of People's DSR handlers (US-PPL-088, BR-PPL-153) until the SaaS DSR orchestration calls
  * {@link PrivacyRequests} in-process: the export package and the anonymisation (with an explicit confirmation).
  */
+@Baseline("PDPL data-subject rights are never gated by the subscription")
 @RestController
 @RequestMapping("/api/v1/people/privacy/persons/{personId}")
 class PrivacyController {

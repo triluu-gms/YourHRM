@@ -105,7 +105,7 @@ class LabourReportIT extends SeparationTestBase {
         postJson(w.hr(), REPORTS, "{\"legalEntityId\":\"" + w.le() + "\",\"reportType\":\"LABOUR_CHANGE_6M\","
                 + "\"year\":2026,\"period\":\"MARCH\"}")
                 .andExpect(status().is(422)).andExpect(jsonPath("$.code").value("invalid-report-period"));
-        postJson(w.hr(), REPORTS, "{\"legalEntityId\":\"" + w.le() + "\",\"reportType\":\"FOREIGN_WORKER\",\"year\":2026}")
+        postJson(w.hr(), REPORTS, "{\"legalEntityId\":\"" + w.le() + "\",\"reportType\":\"INITIAL_DECLARATION\",\"year\":2026}")
                 .andExpect(status().is(422)).andExpect(jsonPath("$.code").value("report-type-not-supported"));
 
         String gen = "{\"legalEntityId\":\"" + w.le() + "\",\"reportType\":\"LABOUR_CHANGE_6M\",\"year\":2026,"

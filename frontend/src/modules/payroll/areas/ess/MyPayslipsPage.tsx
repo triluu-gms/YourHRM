@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Card, Drawer, Form, Input, Radio, Space, Typography } from 'antd';
+import { Alert, Button, Card, Drawer, Form, Input, Radio, Space, Typography } from 'antd';
 import { FilePdfOutlined, LockOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
@@ -11,7 +11,32 @@ import { PayslipContentView } from '../payslips/PayslipContentView';
 import { CHANNELS, PASSWORD_MIN_LENGTH, type PayslipPreference } from './api';
 import { useMyPayslip, useMyPayslips, usePayslipPdf, usePreference, useResetPassword, useSetChannel, useSetPassword } from './queries';
 import { EmploymentBar, useEssEmployment } from './shared';
+import { isStandalone } from '@/shared/pwa';
+import { isStepUpRequired, returnHere, stepUp, StepUpProblem } from './StepUp';
 import { PAY_ESS_NS } from './i18n';
+
+/**
+ * "Open my payslips again with step-up" (BR-SAAS-077 on the PWA, SAAS-P2C-12): the backend answers 403
+ * `step-up-required` to the list, a payslip or its PDF until the session has a fresh strong authentication.
+ */
+function PayslipStepUp({ returnTo }: { returnTo?: string }) {
+  const { t } = useTranslation(PAY_ESS_NS);
+  return (
+    <Alert
+      type="warning"
+      showIcon
+      icon={<LockOutlined />}
+      style={{ marginBottom: 12 }}
+      message={t('payslips.stepUpTitle')}
+      description={t('payslips.stepUpMessage')}
+      action={
+        <Button size="small" type="primary" onClick={() => stepUp(returnTo)}>
+          {t('stepUp.action')}
+        </Button>
+      }
+    />
+  );
+}
 
 /** "My payslips" (US-PAY-094/095): published payslips, their content and PDF, and the PDF password / delivery channel. */
 export function MyPayslipsPage() {
@@ -22,21 +47,27 @@ export function MyPayslipsPage() {
   const list = useMyPayslips(choice.employmentId);
   const pdf = usePayslipPdf();
   const [open, setOpen] = useState<UUID | null>(null);
+  const [pdfStepUp, setPdfStepUp] = useState(false);
+  const listStepUp = isStepUpRequired(list.error);
   const rows = [...(list.data ?? [])].sort((a, b) => b.periodMonth.localeCompare(a.periodMonth) || b.runNo.localeCompare(a.runNo));
 
   const openPdf = async (id: UUID) => {
     try {
+      setPdfStepUp(false);
       openLink(await pdf.mutateAsync(id));
     } catch (e) {
-      fb.failed(e);
+      if (isStepUpRequired(e)) setPdfStepUp(true);
+      else fb.failed(e);
     }
   };
 
   return (
     <div>
       <PageHeader title={t('payslips.title')} subTitle={t('payslips.subTitle')} extra={<EmploymentBar choice={choice} />} />
+      {isStandalone() ? <Alert type="info" showIcon style={{ marginBottom: 12 }} message={t('payslips.screenshotNotice')} /> : null}
       {choice.employmentId ? <PreferenceCard employmentId={choice.employmentId} /> : null}
-      {choice.employmentId ? (
+      {listStepUp || pdfStepUp ? <PayslipStepUp /> : null}
+      {choice.employmentId && !listStepUp ? (
         <DataTable<Payslip>
           data={rows}
           isLoading={list.isLoading}
@@ -58,7 +89,12 @@ export function MyPayslipsPage() {
             {
               title: t('field.state'),
               key: 'state',
-              render: (_, p) => (p.status === 'SUPERSEDED' ? <Typography.Text type="secondary">{t('payslips.superseded')}</Typography.Text> : null),
+              render: (_, p) =>
+                p.runReversed ? (
+                  <Typography.Text type="danger">{t('payslips.reversed')}</Typography.Text>
+                ) : p.status === 'SUPERSEDED' ? (
+                  <Typography.Text type="secondary">{t('payslips.superseded')}</Typography.Text>
+                ) : null,
             },
             {
               title: '',
@@ -84,7 +120,8 @@ function PayslipView({ id, onClose }: { id: UUID; onClose: () => void }) {
   const q = useMyPayslip(id);
   return (
     <Drawer open width={960} onClose={onClose} title={q.data ? t('payslips.viewTitle', { month: runMonth(q.data.periodMonth) }) : t('payslips.title')}>
-      {q.error ? <ProblemAlert error={q.error} /> : null}
+      {isStepUpRequired(q.error) ? <PayslipStepUp returnTo={returnHere()} /> : q.error ? <ProblemAlert error={q.error} /> : null}
+      {q.data?.runReversed ? <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={t('payslips.reversedNotice')} /> : null}
       {q.data ? <PayslipContentView content={q.data.content} /> : null}
     </Drawer>
   );
@@ -96,7 +133,9 @@ function PreferenceCard({ employmentId }: { employmentId: UUID }) {
   const q = usePreference(employmentId);
   const channel = useSetChannel();
   const reset = useResetPassword();
-  const [setting, setSetting] = useState(false);
+  // back from a step-up login started by the password form: open it again (BR-PAY-102)
+  const [setting, setSetting] = useState(() => new URLSearchParams(window.location.search).get('payslipPassword') === 'set');
+  const [resetError, setResetError] = useState<unknown>(null);
   const p: PayslipPreference | undefined = q.data;
   if (q.error) return <ProblemAlert error={q.error} style={{ marginBottom: 12 }} />;
   if (!p) return null;
@@ -133,11 +172,13 @@ function PreferenceCard({ employmentId }: { employmentId: UUID }) {
               danger
               title={t('preference.resetConfirm')}
               onConfirm={async () => {
+                setResetError(null);
                 try {
                   await reset.mutateAsync(employmentId);
                   fb.done(t('preference.resetDone'));
                 } catch (e) {
-                  fb.failed(e);
+                  if (isStepUpRequired(e)) setResetError(e);
+                  else fb.failed(e);
                 }
               }}
             >
@@ -145,6 +186,7 @@ function PreferenceCard({ employmentId }: { employmentId: UUID }) {
             </ConfirmButton>
           ) : null}
         </Space>
+        {resetError ? <StepUpProblem error={resetError} /> : null}
         {setting ? <PasswordForm employmentId={employmentId} onDone={() => setSetting(false)} /> : null}
       </Space>
     </Card>
@@ -192,7 +234,7 @@ function PasswordForm({ employmentId, onDone }: { employmentId: UUID; onDone: ()
       >
         <Input.Password autoComplete="new-password" />
       </Form.Item>
-      {save.error ? <ProblemAlert error={save.error} style={{ marginBottom: 12 }} /> : null}
+      {save.error ? <StepUpProblem error={save.error} returnTo={returnHere({ payslipPassword: 'set' })} style={{ marginBottom: 12 }} /> : null}
       <Space>
         <Button onClick={onDone}>{t('preference.cancel')}</Button>
         <Button type="primary" loading={save.isPending} onClick={() => void submit()}>

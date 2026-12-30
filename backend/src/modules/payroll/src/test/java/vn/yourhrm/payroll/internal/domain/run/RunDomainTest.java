@@ -174,6 +174,35 @@ class RunDomainTest {
         assertThat(RunChecks.status(true, List.of())).isEqualTo("ERROR");
     }
 
+    /** BR-PAY-111, decision PAY-P2-25: more than 2 salary accounts in People block the employee. */
+    @Test
+    void moreThanTwoSalaryAccountsBlock() {
+        List<RunChecks.Finding> none = List.of();
+        assertThat(RunChecks.withAccountLimit(none, 2, d("1000000"), Map.of())).isEmpty();
+        List<RunChecks.Finding> f = RunChecks.withAccountLimit(none, 3, d("1000000"), Map.of());
+        assertThat(f).extracting(RunChecks.Finding::code, RunChecks.Finding::severity)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(RunChecks.BANK_ACCOUNTS_ABOVE_LIMIT, "BLOCK"));
+        assertThat(RunChecks.status(false, f)).isEqualTo("EXCEPTION");
+        assertThat(RunChecks.withAccountLimit(none, 3, BigDecimal.ZERO, Map.of())).isEmpty();
+        assertThat(RunChecks.withAccountLimit(none, 3, d("1000000"),
+                Map.of(RunChecks.BANK_ACCOUNTS_ABOVE_LIMIT, "WARN"))).extracting(RunChecks.Finding::severity)
+                .containsExactly("WARN");
+    }
+
+    /** BR-PAY-079, decision PAY-P2-35: retro of a reversed month already paid is a warning on the re-payment. */
+    @Test
+    void retroAlreadyPaidOnAReversedOriginWarns() {
+        assertThat(RunChecks.retroPaidOnReversedOrigin(null, Map.of())).isEmpty();
+        assertThat(RunChecks.retroPaidOnReversedOrigin(BigDecimal.ZERO, Map.of())).isEmpty();
+        List<RunChecks.Finding> f = RunChecks.retroPaidOnReversedOrigin(d("1500000"), Map.of());
+        assertThat(f).extracting(RunChecks.Finding::code, RunChecks.Finding::severity)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(RunChecks.RETRO_PAID_ON_REVERSED_ORIGIN, "WARN"));
+        assertThat(f.get(0).message()).contains("1500000");
+        assertThat(RunChecks.retroPaidOnReversedOrigin(d("1500000"),
+                Map.of(RunChecks.RETRO_PAID_ON_REVERSED_ORIGIN, "BLOCK"))).extracting(RunChecks.Finding::severity)
+                .containsExactly("BLOCK");
+    }
+
     /** BR-PAY-022/024, decision PPL-Q1: a probation % in force after the probation end is a warning. */
     @Test
     void probationPayAfterTheProbationEndIsWarned() {
@@ -205,6 +234,20 @@ class RunDomainTest {
         assertThat(RunChecks.employee(r, facts, RunChecks.Thresholds.DEFAULT,
                 Map.of(RunChecks.PROBATION_PAY_AFTER_END, "BLOCK")))
                 .anyMatch(x -> x.code().equals(RunChecks.PROBATION_PAY_AFTER_END) && x.severity().equals("BLOCK"));
+    }
+
+    /** BR-PAY-013, decision PAY-P2-02: the default exchange-rate policy is a warning, never a blocker. */
+    @Test
+    void theDefaultExchangeRatePolicyIsWarned() {
+        CalcResult r = PayrollKernel.calculate(input());
+        RunChecks.EmployeeFacts facts = new RunChecks.EmployeeFacts(true, null, true, true, false, true, null, true,
+                null, true);
+        List<RunChecks.Finding> f = RunChecks.employee(r, facts, RunChecks.Thresholds.DEFAULT, Map.of());
+        assertThat(f).filteredOn(x -> x.code().equals(RunChecks.FX_DEFAULT_POLICY)).singleElement()
+                .satisfies(x -> assertThat(x.severity()).isEqualTo(RunChecks.WARN));
+        assertThat(RunChecks.status(false, f)).isNotEqualTo("EXCEPTION");
+        assertThat(RunChecks.employee(r, new RunChecks.EmployeeFacts(true, null, true, true, false, true, null, true),
+                RunChecks.Thresholds.DEFAULT, Map.of())).noneMatch(x -> x.code().equals(RunChecks.FX_DEFAULT_POLICY));
     }
 
     @Test

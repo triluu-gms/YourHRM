@@ -28,9 +28,12 @@ import vn.yourhrm.payroll.internal.application.run.RunService.PopulationRequest;
 import vn.yourhrm.payroll.internal.application.run.RunService.PopulationView;
 import vn.yourhrm.payroll.internal.application.run.RunService.Reproduction;
 import vn.yourhrm.payroll.internal.application.run.RunService.RunView;
+import vn.yourhrm.shared.auth.api.Entitled;
+import vn.yourhrm.shared.auth.api.EntitlementCheck;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /** Payroll runs (EP-PAY-04, US-PAY-027..041). Approval itself is a task of Core's workflow ({@code pay.RUN_APPROVAL}). */
+@Entitled(value = "module.pay", legalEntityOf = "pay.run")
 @RestController
 @RequestMapping("/api/v1/payroll/runs")
 class PayrollRunController {
@@ -45,8 +48,11 @@ class PayrollRunController {
     private final RunService runs;
     private final RunCalculator calculator;
     private final RunApprovalService approvals;
+    private final EntitlementCheck entitlement;
 
-    PayrollRunController(RunService runs, RunCalculator calculator, RunApprovalService approvals) {
+    PayrollRunController(RunService runs, RunCalculator calculator, RunApprovalService approvals,
+            EntitlementCheck entitlement) {
+        this.entitlement = entitlement;
         this.runs = runs;
         this.calculator = calculator;
         this.approvals = approvals;
@@ -56,6 +62,7 @@ class PayrollRunController {
     @ResponseStatus(HttpStatus.CREATED)
     @RequiresPermission(PayrollPermissions.RUN_UPDATE)
     public RunView create(@RequestBody CreateRequest request) {
+        entitlement.requireChange("module.pay", "pay.pay-group", request.payGroupId());
         return runs.create(request);
     }
 

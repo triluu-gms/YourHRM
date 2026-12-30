@@ -23,12 +23,14 @@ import vn.yourhrm.people.internal.application.bank.BankAccountService.Attributes
 import vn.yourhrm.people.internal.application.bank.BankAccountService.BankAccountView;
 import vn.yourhrm.people.internal.application.bank.BankAccountService.Saved;
 import vn.yourhrm.people.internal.application.family.SelfServiceScope;
+import vn.yourhrm.shared.auth.api.Baseline;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
  * Salary bank accounts (BR-PPL-015; US-PPL-031/032 HR side, US-PPL-075 ESS side). New accounts are approved through
  * {@code hr.BANK_ACCOUNT_CHANGE}; the full number is shown only with {@code hr.person.view_sensitive} (audited).
  */
+@Baseline("baseline.people.master")
 @RestController
 @RequestMapping("/api/v1/people")
 class BankAccountController {

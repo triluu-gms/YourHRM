@@ -20,6 +20,8 @@ export interface CodeQuantity {
   code: string;
   label: string;
   quantity: number;
+  /** Hours of approved hourly leave on its code (ATT-061); null on the other codes. */
+  hours?: number | null;
 }
 
 export interface MyException {

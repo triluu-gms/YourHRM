@@ -22,7 +22,9 @@ export type WorkflowAction =
   | 'FORWARD'
   | 'COMMENT'
   | 'RESUBMIT'
-  | 'BULK_APPROVE';
+  | 'BULK_APPROVE'
+  /** FYI tasks (BR-CORE-053): the reader confirms; sent as APPROVE, logged as ACKNOWLEDGE. */
+  | 'ACKNOWLEDGE';
 
 /** Instance statuses written by `WorkflowEngine`. */
 export type InstanceStatus =
@@ -53,6 +55,15 @@ export interface TaskItem {
   assignedAt: ISOInstant;
   instanceStatus: InstanceStatus;
   summary: Summary;
+  /** P2 (BR-CORE-053/055/057). */
+  stepType?: StepType | string | null;
+  branchKey?: string | null;
+  dueAt?: ISOInstant | null;
+  overdue?: boolean;
+  /** Set when the caller holds the task as a delegate: whose task it is. */
+  onBehalfOfName?: string | null;
+  /** Set when the caller delegated this task away: who holds it now (the caller may still act). */
+  delegatedToName?: string | null;
 }
 
 /** `WorkflowQueryService.RequestItem`. */
@@ -85,6 +96,11 @@ export interface TaskView {
   actedByUserId?: UUID | null;
   actedAt?: ISOInstant | null;
   comment?: string | null;
+  branchKey?: string | null;
+  branchStepNo?: number | null;
+  dueAt?: ISOInstant | null;
+  delegationId?: UUID | null;
+  escalationLevel?: number | null;
 }
 
 /** `WorkflowQueryService.TrailEntry` (immutable approval history, BR-CORE-061). */
@@ -115,6 +131,19 @@ export interface ResolvedStep {
   via?: string | null;
   reason?: string | null;
   allowReturn: boolean;
+  stepType?: StepType | string | null;
+  branches?: ResolvedBranch[] | null;
+  slaHours?: number | null;
+  reminderHours?: number[] | null;
+  onBreach?: BreachAction | string | null;
+}
+
+/** `ApproverChainResolver.ResolvedBranch`. */
+export interface ResolvedBranch {
+  branchKey: string;
+  nameVi: string;
+  nameEn?: string | null;
+  steps: ResolvedStep[];
 }
 
 /** `WorkflowQueryService.InstanceDetail`. */
@@ -239,13 +268,53 @@ export interface ApproverResolver {
   params: Record<string, string>;
 }
 
-/** `vn.yourhrm.shared.workflow.api.StepTemplate`. */
+/** `StepTemplate.StepType` (BR-CORE-053). */
+export type StepType = 'SINGLE' | 'ANY_OF' | 'ALL_OF' | 'FYI' | 'PARALLEL';
+export const STEP_TYPES: StepType[] = ['SINGLE', 'ANY_OF', 'ALL_OF', 'FYI', 'PARALLEL'];
+
+/** `StepTemplate.BreachAction` (BR-CORE-057). */
+export type BreachAction = 'NONE' | 'ESCALATE' | 'REASSIGN' | 'AUTO_APPROVE' | 'AUTO_REJECT';
+export const BREACH_ACTIONS: BreachAction[] = ['NONE', 'ESCALATE', 'REASSIGN', 'AUTO_APPROVE', 'AUTO_REJECT'];
+
+/** `StepCondition.Op`. */
+export type ConditionOp = 'EQ' | 'NE' | 'IN' | 'NOT_IN' | 'GT' | 'GTE' | 'LT' | 'LTE' | 'EMPTY' | 'NOT_EMPTY';
+export const CONDITION_OPS: ConditionOp[] = ['EQ', 'NE', 'IN', 'NOT_IN', 'GT', 'GTE', 'LT', 'LTE', 'EMPTY', 'NOT_EMPTY'];
+
+/** `vn.yourhrm.shared.workflow.api.StepCondition`: the step is skipped when every condition holds. */
+export interface StepCondition {
+  field: string;
+  op: ConditionOp;
+  values: string[];
+}
+
+/** `StepTemplate.Branch`: a parallel branch, an ordered list of non-parallel steps. */
+export interface StepBranch {
+  branchKey: string;
+  nameVi: string;
+  nameEn?: string | null;
+  steps: StepTemplate[];
+}
+
+/** `vn.yourhrm.shared.workflow.api.StepTemplate` (P1 fields + the P2 step model). */
 export interface StepTemplate {
   stepKey: string;
   nameVi: string;
   nameEn?: string | null;
-  resolver: ApproverResolver;
+  /** Null only for PARALLEL. */
+  resolver: ApproverResolver | null;
   allowReturn: boolean;
+  stepType?: StepType | null;
+  extraResolvers?: ApproverResolver[] | null;
+  skipIf?: StepCondition[] | null;
+  branches?: StepBranch[] | null;
+  slaHours?: number | null;
+  reminderHours?: number[] | null;
+  onBreach?: BreachAction | null;
+  /**
+   * CORE-P2-31: permission code this step's approval exercises (SoD SAME_ACTOR), overriding the process type's
+   * `approvalPermission`; null/absent = the process type's.
+   */
+  permission?: string | null;
 }
 
 /** `WorkflowDefinitionService.Conditions`; empty sets match anything. */
@@ -254,6 +323,7 @@ export interface Conditions {
   orgUnitIds: UUID[];
   locationIds: UUID[];
   employeeCategoryIds: UUID[];
+  gradeIds?: UUID[];
   fields: Record<string, string[]>;
 }
 
@@ -269,6 +339,8 @@ export interface VersionView {
   conditions: Conditions;
   steps: StepTemplate[];
   onResolverFailure: ResolverFailurePolicy | string;
+  reresolveOnOrgChange?: boolean;
+  publishedAt?: ISOInstant | null;
 }
 
 /** `WorkflowDefinitionService.DefinitionView`. */
@@ -295,6 +367,10 @@ export interface ProcessTypeView {
   requiresStepUp: boolean;
   active: boolean;
   hasVendorDefault: boolean;
+  /** CORE-P2-01/02: a requester who is an approver of a step approves it at once (SELF_APPROVE). */
+  allowsSelfApproval?: boolean;
+  /** CORE-P2-16: permission code exercised by the approval steps (SoD SAME_ACTOR); null = no check. */
+  approvalPermission?: string | null;
 }
 
 /** `WorkflowDefinitionController.PublishDefinitionRequest`. */
@@ -309,6 +385,105 @@ export interface PublishDefinitionRequest {
   onResolverFailure?: ResolverFailurePolicy | null;
   validFrom: ISODate;
 }
+
+/** `WorkflowDefinitionController.DraftRequest` (designer, BR-CORE-051): a publish without a date. */
+export interface DraftRequest {
+  processTypeCode: string;
+  code: string;
+  nameVi: string;
+  nameEn?: string | null;
+  matchPriority?: number | null;
+  conditions?: Partial<Conditions> | null;
+  steps: StepTemplate[];
+  onResolverFailure?: ResolverFailurePolicy | null;
+  reresolveOnOrgChange?: boolean;
+}
+
+/** `WorkflowDefinitionController.PreviewRequestBody`. */
+export interface PreviewRequest {
+  processTypeCode: string;
+  steps: StepTemplate[];
+  onResolverFailure?: ResolverFailurePolicy | null;
+  requesterUserId?: UUID | null;
+  legalEntityId?: UUID | null;
+  orgUnitId?: UUID | null;
+  locationId?: UUID | null;
+  employeeCategoryId?: UUID | null;
+  conditionValues?: Record<string, unknown>;
+}
+
+/** `WorkflowDefinitionService.PreviewResult`: `error` is the resolver's refusal (e.g. FAIL policy). */
+export interface PreviewResult {
+  chain: ResolvedStep[];
+  userNames: Record<UUID, string>;
+  error?: string | null;
+}
+
+// ------------------------------------------------------------------------------------------ delegation (BR-CORE-055)
+
+/** `DelegationService.DelegationView`; `validTo` is exclusive. */
+export interface DelegationView {
+  id: UUID;
+  delegatorUserId: UUID;
+  delegatorName?: string | null;
+  delegateUserId: UUID;
+  delegateName?: string | null;
+  /** Null = every process type. */
+  processTypeCodes?: string[] | null;
+  includePending: boolean;
+  validFrom: ISODate;
+  validTo?: ISODate | null;
+  reason?: string | null;
+  source: 'SELF' | 'ADMIN' | string;
+  status: 'ACTIVE' | 'REVOKED' | 'EXPIRED' | string;
+  createdAt: ISOInstant;
+  pendingAppliedAt?: ISOInstant | null;
+  /** Active and covering today. */
+  current: boolean;
+}
+
+/** `DelegationController.CreateRequest`. */
+export interface CreateDelegationRequest {
+  delegateUserId: UUID;
+  processTypeCodes?: string[] | null;
+  includePending: boolean;
+  validFrom: ISODate;
+  validTo?: ISODate | null;
+  reason?: string | null;
+}
+
+/** `DelegationController.AdminCreateRequest` (`core.workflow.reassign`, tenant-wide). */
+export interface AdminCreateDelegationRequest extends CreateDelegationRequest {
+  delegatorUserId: UUID;
+}
+
+// ------------------------------------------------------------------------------------------ SLA, re-resolution, channels
+
+/** `WorkflowSlaReport.Row` (BR-CORE-057). */
+export interface SlaReportRow {
+  processTypeCode: string;
+  processNameVi: string;
+  processNameEn?: string | null;
+  stepKey: string;
+  tasks: number;
+  decided: number;
+  decidedOnTime: number;
+  breached: number;
+  openOverdue: number;
+  avgHoursToDecide?: number | null;
+  /** 0..1, null when nothing was decided. */
+  onTimeRate?: number | null;
+}
+
+/** `WorkflowReresolutionService.Outcome` (BR-CORE-058). */
+export interface ReresolveOutcome {
+  instanceId: UUID;
+  result: 'CHANGED' | 'UNCHANGED' | 'FAILED' | string;
+  detail?: string | null;
+}
+
+/** Approval channels of the tenant (BR-CORE-059). */
+export type ApprovalChannel = 'WEB' | 'EMAIL_LINK' | 'ZALO_LINK' | 'MOBILE' | string;
 
 /** Minimal projection of `UserService.UserView` for the user pickers (reassign, forward). */
 export interface UserRef {
@@ -359,6 +534,27 @@ export const workflowApi = {
   definitions: (processType?: string) => http.get<DefinitionView[]>('/core/workflow-definitions', { params: { processType } }),
   definition: (definitionId: UUID) => http.get<DefinitionView>(`/core/workflow-definitions/${definitionId}`),
   publishDefinition: (body: PublishDefinitionRequest) => http.post<DefinitionView>('/core/workflow-definitions', body),
+  saveDraft: (body: DraftRequest) => http.post<DefinitionView>('/core/workflow-definitions/drafts', body),
+  publishDraft: (definitionId: UUID, versionId: UUID, validFrom: ISODate) =>
+    http.post<DefinitionView>(`/core/workflow-definitions/${definitionId}/versions/${versionId}/publish`, { validFrom }),
+  deleteDraft: (definitionId: UUID, versionId: UUID) =>
+    http.delete<DefinitionView>(`/core/workflow-definitions/${definitionId}/versions/${versionId}`),
+  setDefinitionStatus: (definitionId: UUID, status: 'ACTIVE' | 'INACTIVE') =>
+    http.put<DefinitionView>(`/core/workflow-definitions/${definitionId}/status`, { status }),
+  preview: (body: PreviewRequest) => http.post<PreviewResult>('/core/workflow-definitions/preview', body),
+
+  myDelegations: () => http.get<DelegationView[]>(`${WF}/delegations/mine`),
+  createDelegation: (body: CreateDelegationRequest) => http.post<DelegationView>(`${WF}/delegations`, body),
+  revokeDelegation: (id: UUID) => http.post<DelegationView>(`${WF}/delegations/${id}/revoke`),
+  allDelegations: (status?: string) => http.get<DelegationView[]>(`${WF}/delegations`, { params: { status } }),
+  createDelegationFor: (body: AdminCreateDelegationRequest) => http.post<DelegationView>(`${WF}/delegations/admin`, body),
+  adminRevokeDelegation: (id: UUID) => http.post<DelegationView>(`${WF}/delegations/${id}/admin-revoke`),
+
+  reresolve: (instanceId: UUID, reason: string) =>
+    http.post<ReresolveOutcome>(`${WF}/instances/${instanceId}/reresolve`, { reason }),
+  slaReport: (from: ISODate, to: ISODate, processType?: string) =>
+    http.get<SlaReportRow[]>(`${WF}/console/sla`, { params: { from, to, processType } }),
+  channels: () => http.get<ApprovalChannel[]>(`${WF}/channels`),
 
   /** `GET /core/users?q=` (UserController.search) — only the fields the pickers need. */
   searchUsers: (q: string) => http.get<Page<UserRef>>('/core/users', { params: { q, status: 'ACTIVE', page: 0, size: 20 } }),

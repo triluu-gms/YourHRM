@@ -7,7 +7,7 @@ import vn.yourhrm.core.internal.application.PermissionCatalogueRegistrar;
 import vn.yourhrm.core.internal.application.ProcessTypeRegistrar;
 import vn.yourhrm.core.internal.application.SettingRegistrar;
 
-/** Test-only beans: the {@link StatementRecorder} DataSource wrapper, stand-ins of the SaaS ports (plan limits, legal
+/** Test-only beans: the {@link StatementRecorder} DataSource wrapper, stand-ins of the SaaS ports (plan limits, entitlements, legal
  * pack, support grants, e-mail, object storage, key service, subject keys, go-live locks), pretend module catalogues and the
  * {@link RecordedEvents} event recorder. */
 @TestConfiguration(proxyBeanMethods = false)
@@ -24,8 +24,28 @@ public class RecordingDataSourceConfig {
     }
 
     @Bean
+    TestCustomFieldTargets testCustomFieldTargets() {
+        return new TestCustomFieldTargets();
+    }
+
+    @Bean
+    FlakyRetiredReferences flakyRetiredReferences() {
+        return new FlakyRetiredReferences();
+    }
+
+    @Bean
     TestTenantLimits tenantLimits() {
         return new TestTenantLimits();
+    }
+
+    @Bean
+    RecordingTrialSampleData trialSampleData() {
+        return new RecordingTrialSampleData();
+    }
+
+    @Bean
+    TestEntitlements entitlements() {
+        return new TestEntitlements();
     }
 
     @Bean
@@ -64,6 +84,11 @@ public class RecordingDataSourceConfig {
     }
 
     @Bean
+    TestESignatureProvider esignatureProvider() {
+        return new TestESignatureProvider();
+    }
+
+    @Bean
     TestDataKeys dataKeys() {
         return new TestDataKeys();
     }
@@ -92,6 +117,33 @@ public class RecordingDataSourceConfig {
     TestReleaseJob testReleaseJob(PermissionCatalogueRegistrar permissions, ProcessTypeRegistrar processTypes,
             SettingRegistrar settings) {
         return new TestReleaseJob(permissions, processTypes, settings);
+    }
+
+    // Dev2 ppl-p2: fake connectors of the People phase-2 ports (VNeID, e-signature)
+    @Bean
+    TestVneidConnector testVneidConnector() {
+        return new TestVneidConnector();
+    }
+
+    // R2-Dev4 (PPL-P2C-11/13): stubbable hand-off pull over Recruitment's adapter
+    @Bean
+    @org.springframework.context.annotation.Primary
+    TestHireHandoffSource testHireHandoffSource(
+            org.springframework.beans.factory.ObjectProvider<vn.yourhrm.people.api.HireHandoffSource> all) {
+        return new TestHireHandoffSource(all);
+    }
+
+    // PAY-P2C-06: Payroll now implements IncomeConfirmationSource; the fake stays primary so the letter ITs keep their
+    // fixed amounts (PeopleIncomeSourceIT reads Payroll's bean directly)
+    @Bean
+    @org.springframework.context.annotation.Primary
+    TestIncomeSource testIncomeSource() {
+        return new TestIncomeSource();
+    }
+
+    @Bean
+    TestNationalContractRegistry testNationalContractRegistry() {
+        return new TestNationalContractRegistry();
     }
 
     @Bean

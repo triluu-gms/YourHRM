@@ -26,5 +26,13 @@
   "purpose-only-for-withdrawal": "Only a consent withdrawal names a purpose.",
   "request-type-required": "Choose the request type.",
   "invalid-request-type": "The request type is not valid.",
-  "grant-not-open": "Only an approved or active support grant can be revoked."
+  "grant-not-open": "Only an approved or active support grant can be revoked.",
+  "invalid-sso-connection": "The SSO connection is not valid.",
+  "sso-alias-taken": "Another connection already uses this alias.",
+  "sso-only-needs-connection": "Keep at least one enabled SSO connection while roles must use SSO.",
+  "sso-connection-required": "Set up and enable a synced SSO connection first.",
+  "blocked-during-impersonation": "This action is not allowed while a platform operator views as a user.",
+  "sso-test-login-required": "Sign in once through the SSO connection (\"Test sign-in\") before making a group SSO-only.",
+  "sso-no-local-admin": "At least one active Owner or Tenant Admin with MFA set up must keep signing in with a password.",
+  "sso-test-login-not-seen": "This sign-in did not come through that SSO connection. Use \"Test sign-in\" and sign in at the identity provider."
 }

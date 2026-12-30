@@ -1,0 +1,26 @@
+{
+  "install": {
+    "button": "Install app",
+    "installed": "YourHRM is installed on this device",
+    "iosTitle": "Install YourHRM on iPhone/iPad",
+    "iosSteps": "In Safari, tap Share, then \"Add to Home Screen\". Open YourHRM from the home-screen icon to receive push notifications."
+  },
+  "push": {
+    "title": "Push notifications on this device",
+    "hint": "Push notifications carry a generic text only (\"You have a new notification\"); details are always read in the app after signing in.",
+    "enable": "Turn on for this device",
+    "disable": "Turn off for this device",
+    "on": "On for this device",
+    "off": "Not on for this device",
+    "enabled": "Push notifications turned on",
+    "disabled": "Push notifications turned off",
+    "unsupported": "This browser does not support push notifications. On iPhone/iPad, add YourHRM to the home screen first (iOS 16.4 or later).",
+    "notConfigured": "Browser push notifications are not configured on this system.",
+    "channelOff": "Your company has not switched the push channel on; this device is registered and will receive them once it is.",
+    "noWorker": "The app is not ready (no service worker). Reload the page and try again.",
+    "denied": "Notifications are blocked. Allow notifications for YourHRM in the browser settings."
+  },
+  "offline": {
+    "banner": "No network connection. Some features (check-in, payslips) work online only."
+  }
+}

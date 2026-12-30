@@ -33,6 +33,8 @@ import vn.yourhrm.payroll.internal.domain.calc.CalcInput.ComponentDef;
 import vn.yourhrm.payroll.internal.domain.calc.CalcInput.ContractAllowance;
 import vn.yourhrm.payroll.internal.domain.calc.CalcInput.LookupSource;
 import vn.yourhrm.payroll.internal.domain.calc.CalcInput.SalaryTerms;
+import vn.yourhrm.payroll.internal.domain.fx.FxRules;
+import vn.yourhrm.payroll.internal.application.fx.FxService;
 import vn.yourhrm.payroll.internal.domain.run.RunChecks;
 import vn.yourhrm.payroll.internal.domain.calc.CalcInput.VariableInput;
 import vn.yourhrm.payroll.internal.domain.calc.PayrollLegalKeys;
@@ -88,7 +90,12 @@ public class CalcInputAssembler {
      */
     public record Assembled(CalcInput input, UUID legalEntityId, UUID attResultId, Integer attResultVersion,
             List<UUID> salaryRecordIds, List<String> notes, Map<String, RunSnapshot.FormulaRef> formulas,
-            List<UUID> variableInputIds, boolean insuranceKnown, UUID costCentreId, LocalDate probationPayAfterEnd) {
+            List<UUID> variableInputIds, boolean insuranceKnown, UUID costCentreId, LocalDate probationPayAfterEnd,
+            List<FxRules.Applied> fx) {
+
+        public Assembled {
+            fx = fx == null ? List.of() : List.copyOf(fx);
+        }
     }
 
     /**
@@ -162,6 +169,15 @@ public class CalcInputAssembler {
     private final vn.yourhrm.payroll.internal.application.compensation.CompensationCatalogueService scales;
     private final PitStore pit;
     private final vn.yourhrm.payroll.internal.application.loan.RecoverySource recoveries;
+    // Dev1 pay-p2: BR-PAY-021 net scope, BR-PAY-013 foreign currency; setter-injected (one touch point)
+    private vn.yourhrm.payroll.internal.application.netscope.NetScopeService netScopes;
+    private FxService fx;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void dev1PayP2(vn.yourhrm.payroll.internal.application.netscope.NetScopeService netScopes, FxService fx) {
+        this.netScopes = netScopes;
+        this.fx = fx;
+    }
 
     CalcInputAssembler(ProjectionStore projections, VariableInputStore inputs, ComponentStore components,
             FormulaStore formulas, CompiledFormulaCache compiled, PayrollCatalogService catalogs, LookupStore lookups,
@@ -214,10 +230,12 @@ public class CalcInputAssembler {
         List<UUID> salaryIds = new ArrayList<>();
         // the agreed salary formulas of an off-cycle run read (EMP("AGREED_SALARY"), P14-01); never paid there
         List<SalaryTerms> agreed = new ArrayList<>();
+        // BR-PAY-013 (Dev1 pay-p2): foreign-currency versions in VND at the policy's Core rate; the rates used
+        List<FxRules.Applied> fxApplied = new ArrayList<>();
         if (scope.inputsOnly()) {
             salaries = new ArrayList<>();
             if (scope.enables()) {
-                for (SalaryVersion v : projections.salaries(emp, start, end)) {
+                for (SalaryVersion v : vnd(le, period, projections.salaries(emp, start, end), fxApplied)) {
                     salaryIds.add(v.salaryRecordId());
                     agreed.add(terms(v));
                 }
@@ -227,7 +245,7 @@ public class CalcInputAssembler {
             notes.add("salary-overridden");
         } else {
             salaries = new ArrayList<>();
-            for (SalaryVersion v : projections.salaries(emp, start, end)) {
+            for (SalaryVersion v : vnd(le, period, projections.salaries(emp, start, end), fxApplied)) {
                 salaryIds.add(v.salaryRecordId());
                 salaries.add(terms(v));
             }
@@ -399,8 +417,11 @@ public class CalcInputAssembler {
 
         Map<String, BigDecimal> ot = otMultipliers(le, end);
         CalcInput.Period p = new CalcInput.Period(start, end, stdDays, stdHours, wd::isWorkingDay, changes);
+        // BR-PAY-021 (Dev1 pay-p2): a configured net scope of NET employees; none = the fixed Phase 1 scope
+        CalcInput.NetScope netScope = salaries.stream().anyMatch(SalaryTerms::net)
+                ? netScopes.resolve(period.payGroupId(), emp, end).orElse(null) : null;
         CalcInput in = new CalcInput(p, employee, salaries, att, vis, defs, legal, lookupSource(),
-                new CalcInput.Settings(ot, deductionOrder(le, end), netPayRounding(le, end)), pitContext,
+                new CalcInput.Settings(ot, deductionOrder(le, end), netPayRounding(le, end), netScope), pitContext,
                 deductions);
         if (!scope.inputsOnly()) {
             List<CalcInput.Interruption> interruptions = interruptions(le, emp, start, end, notes);
@@ -416,8 +437,18 @@ public class CalcInputAssembler {
         if (probationPayAfterEnd != null) {
             notes.add("probation-pay-after-end: " + probationPayAfterEnd);
         }
+        fxApplied.forEach(f -> notes.add("fx: " + f.fromCurrency() + "/VND " + f.rate().toPlainString() + " "
+                + f.rateType() + " " + f.rateDate()));
         return new Assembled(in, le, resultId, resultVersion, salaryIds, notes, formulaRefs, inputIds,
-                insuranceKnown, costCentre, probationPayAfterEnd);
+                insuranceKnown, costCentre, probationPayAfterEnd, List.copyOf(fxApplied));
+    }
+
+    /** BR-PAY-013: the versions in VND (foreign-currency ones converted at the policy's rate). */
+    private List<SalaryVersion> vnd(UUID le, PeriodRow period, List<SalaryVersion> versions,
+            List<FxRules.Applied> applied) {
+        FxService.Converted c = fx.toVnd(le, period.periodStart(), period.periodEnd(), period.payDate(), versions);
+        applied.addAll(c.applied());
+        return c.versions();
     }
 
     // ------------------------------------------------------------------------------------------ parts

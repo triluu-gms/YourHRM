@@ -19,12 +19,14 @@ import vn.yourhrm.payroll.internal.application.input.VariableInputService;
 import vn.yourhrm.payroll.internal.application.input.VariableInputService.BatchView;
 import vn.yourhrm.payroll.internal.application.input.VariableInputService.InputView;
 import vn.yourhrm.payroll.internal.application.input.VariableInputService.RowInput;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
  * Variable inputs of a pay period (BR-PAY-029, US-PAY-052): the grid, manual batches, single-row changes and batch
  * rollback. The Excel import goes through Core's import engine (type {@code PAY_VARIABLE_INPUT}). Amounts in VND.
  */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll")
 class VariableInputController {

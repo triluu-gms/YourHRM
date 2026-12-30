@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, InputNumber, Space, Tag, Typography } from 'antd';
+import { Button, Checkbox, InputNumber, Space, Tag, Typography } from 'antd';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
@@ -9,8 +9,8 @@ import { formatDate } from '@/shared/format';
 import { LegalEntityName, LegalEntitySelect } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
 import type { EndingProbation, ExpiringContract } from './api';
-import { useExpiringContracts, useProbationsEnding, useTerminateAtExpiry } from './queries';
-import { AreaStatusTag, ContractTypeLabel, DateDrawer, NS } from './components';
+import { useContract, useExpiringContracts, useProbationResult, useProbationsEnding, useTerminateAtExpiry } from './queries';
+import { AreaStatusTag, ContractTypeLabel, DateDrawer, NS, ProbationDrawer } from './components';
 
 function Filters({
   withinDays,
@@ -159,18 +159,36 @@ export function ExpiringContractsPage() {
   );
 }
 
-/** Probations ending within N days (US-PPL-049): record the result from the contract page before the end. */
+/** The probation-result screen opened from the list (PPL-P2C-07): loads the contract, then the drawer. */
+function ProbationFromList({ contractId, onClose }: { contractId: UUID; onClose: () => void }) {
+  const q = useContract(contractId);
+  const record = useProbationResult(contractId);
+  if (!q.data) return null;
+  return <ProbationDrawer open contract={q.data} onClose={onClose} submit={(body) => record.mutateAsync(body)} pending={record.isPending} error={record.error} />;
+}
+
+/**
+ * Probations ending within N days (US-PPL-049) and, by default, the ones already over without a result
+ * (PPL-P2C-07: late PASS only); the result is recorded right from the list.
+ */
 export function ProbationsEndingPage() {
   const { t } = useTranslation(NS);
   const { t: tp } = useTranslation('people');
   const [withinDays, setWithinDays] = useState(30);
   const [legalEntityId, setLegalEntityId] = useState<UUID | undefined>();
-  const q = useProbationsEnding({ withinDays, legalEntityId });
+  const [includeOverdue, setIncludeOverdue] = useState(true);
+  const [recording, setRecording] = useState<UUID | null>(null);
+  const q = useProbationsEnding({ withinDays, legalEntityId, includeOverdue });
 
   return (
     <div>
       <PageHeader title={t('probations.title')} subTitle={t('probations.intro')}>
-        <Filters withinDays={withinDays} setWithinDays={setWithinDays} legalEntityId={legalEntityId} setLegalEntityId={setLegalEntityId} />
+        <Space wrap>
+          <Filters withinDays={withinDays} setWithinDays={setWithinDays} legalEntityId={legalEntityId} setLegalEntityId={setLegalEntityId} />
+          <Checkbox checked={includeOverdue} onChange={(e) => setIncludeOverdue(e.target.checked)}>
+            {t('probation.includeOverdue')}
+          </Checkbox>
+        </Space>
       </PageHeader>
       <DataTable<EndingProbation>
         rowKey="contractId"
@@ -199,20 +217,26 @@ export function ProbationsEndingPage() {
           },
           { title: t('field.contractType'), dataIndex: 'contractTypeCode', render: (c: string) => <ContractTypeLabel code={c} /> },
           { title: t('field.probationEndDate'), dataIndex: 'probationEndDate', render: (v: string) => formatDate(v) },
-          { title: t('field.daysLeft'), dataIndex: 'daysLeft', align: 'right', render: daysTag },
+          {
+            title: t('field.daysLeft'),
+            dataIndex: 'daysLeft',
+            align: 'right',
+            render: (n: number) => (n < 0 ? <Tag color="red">{`${t('probation.overdue')} (${n})`}</Tag> : daysTag(n)),
+          },
           {
             title: '',
             key: 'go',
             render: (_, r) => (
-              <PermissionGate anyOf={P.CONTRACT_UPDATE}>
-                <Link to="/people/contracts/$contractId" params={{ contractId: r.contractId }}>
-                  <Button size="small">{t('contracts.recordProbation')}</Button>
-                </Link>
+              <PermissionGate anyOf={[P.CONTRACT_UPDATE, P.APPRAISAL_UPDATE]}>
+                <Button size="small" onClick={() => setRecording(r.contractId)}>
+                  {t('contracts.recordProbation')}
+                </Button>
               </PermissionGate>
             ),
           },
         ]}
       />
+      {recording ? <ProbationFromList contractId={recording} onClose={() => setRecording(null)} /> : null}
     </div>
   );
 }

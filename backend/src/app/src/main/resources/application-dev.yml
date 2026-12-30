@@ -14,6 +14,9 @@ spring:
           issuer-uri: ${YHRM_JWT_ISSUER_URI:http://localhost:8180/realms/yourhrm}
 
 yhrm:
+  # A developer database may lag behind the branch: warn instead of refusing to start (./gradlew :app:dbMigrate).
+  schema-check:
+    mode: ${YHRM_SCHEMA_CHECK_MODE:warn}
   auth:
     jwt:
       dedicated-issuer-prefix: ${YHRM_JWT_DEDICATED_ISSUER_PREFIX:http://localhost:8180/realms/yhrm-t-}
@@ -31,6 +34,13 @@ yhrm:
     datasource:
       username: yhrm_app_pay
       password: ${YHRM_DB_PAY_PASSWORD:${YHRM_DB_PASSWORD:yhrm_dev}}
+    # BR-PAY-059 P2 (Dev3 pay-p2): fake signing / tax authority adapters, never in production
+    pit-sign:
+      adapter: fake
+  recruitment:
+    datasource:
+      username: yhrm_app_rec
+      password: ${YHRM_DB_REC_PASSWORD:${YHRM_DB_PASSWORD:yhrm_dev}}
   saas:
     datasource:
       username: yhrm_app_saas
@@ -39,6 +49,9 @@ yhrm:
     # Set YHRM_SAAS_LPS_ENABLED=true once a pack is published in the local database.
     lps:
       enabled: ${YHRM_SAAS_LPS_ENABLED:false}
+    # Dev-only public VAPID key (its private half was thrown away: the simulated push provider sends nothing).
+    web-push:
+      vapid-public-key: ${YHRM_WEB_PUSH_VAPID_PUBLIC_KEY:BGoqQKIfG9eKep4o4gLsy8eFwHLbAePfq2DoUsmDhFCXm60mhlljsq-PtpQf5NqBbJHW7n1W2Ocr7LYWMfEldBo}
     platform-datasource:
       username: yhrm_platform
       password: ${YHRM_DB_PLATFORM_PASSWORD:${YHRM_DB_PASSWORD:yhrm_dev}}

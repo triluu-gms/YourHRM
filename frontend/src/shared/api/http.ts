@@ -3,6 +3,8 @@
  * JavaScript. Errors arrive as RFC 9457 problem details (`application/problem+json`) with a `code` property
  * (`ProblemDetailsExceptionHandler`); they are thrown as {@link ApiProblem} so callers can branch on `code`.
  */
+import { clientHeaders } from '../pwa/display';
+
 export interface ProblemDetail {
   type?: string;
   title?: string;
@@ -55,6 +57,39 @@ export function onUnauthenticated(listener: () => void): () => void {
   return () => unauthenticatedListeners.delete(listener);
 }
 
+/**
+ * Platform support session (BR-SAAS-033/035): every response of an operator request carries `X-Support-Session`
+ * (`grant=…; mode=…; masked=…; expires=…[; impersonating=<user>]`); listeners (the persistent banner) get it.
+ */
+export interface SupportSessionInfo {
+  grant: string;
+  mode: string;
+  masked: boolean;
+  expires?: string;
+  impersonating?: string;
+}
+const supportSessionListeners = new Set<(s: SupportSessionInfo | null) => void>();
+let lastSupportSession: SupportSessionInfo | null = null;
+/** The support session of the latest API response (null outside one). */
+export function currentSupportSession(): SupportSessionInfo | null {
+  return lastSupportSession;
+}
+export function onSupportSession(listener: (s: SupportSessionInfo | null) => void): () => void {
+  supportSessionListeners.add(listener);
+  return () => supportSessionListeners.delete(listener);
+}
+export function parseSupportSession(header: string | null): SupportSessionInfo | null {
+  if (!header) return null;
+  const parts = Object.fromEntries(
+    header.split(';').map((p) => {
+      const i = p.indexOf('=');
+      return [p.slice(0, i).trim(), p.slice(i + 1).trim()];
+    }),
+  ) as Record<string, string>;
+  if (!parts.grant) return null;
+  return { grant: parts.grant, mode: parts.mode ?? 'READ', masked: parts.masked !== 'false', expires: parts.expires, impersonating: parts.impersonating };
+}
+
 export function buildQuery(params?: QueryParams): string {
   if (!params) return '';
   const search = new URLSearchParams();
@@ -68,7 +103,8 @@ export function buildQuery(params?: QueryParams): string {
 }
 
 async function request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json, application/problem+json', ...options.headers };
+  // `X-Yhrm-Client: pwa` from the installed app: the backend applies the PWA rules (payslip step-up, SAAS-P2C-12)
+  const headers: Record<string, string> = { Accept: 'application/json, application/problem+json', ...clientHeaders(), ...options.headers };
   let body: BodyInit | undefined;
   if (options.body instanceof FormData) {
     body = options.body;
@@ -86,6 +122,11 @@ async function request<T>(method: string, path: string, options: RequestOptions 
     credentials: 'same-origin',
     signal: options.signal,
   });
+  const session = parseSupportSession(response.headers?.get?.('X-Support-Session') ?? null);
+  if (session !== null || lastSupportSession !== null) {
+    lastSupportSession = session;
+    supportSessionListeners.forEach((l) => l(session));
+  }
 
   if (response.status === 204 || response.headers.get('content-length') === '0') {
     if (!response.ok) throw await toProblem(response);
@@ -131,7 +172,7 @@ export const http = {
     const post = method !== 'GET' && options?.body !== undefined;
     const response = await fetch(url + buildQuery(options?.params), {
       method,
-      headers: post ? { 'Content-Type': 'application/json' } : undefined,
+      headers: { ...clientHeaders(), ...(post ? { 'Content-Type': 'application/json' } : {}) },
       body: post ? JSON.stringify(options.body) : undefined,
       credentials: 'same-origin',
       signal: options?.signal,

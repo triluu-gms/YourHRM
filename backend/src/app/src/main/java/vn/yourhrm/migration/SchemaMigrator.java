@@ -152,6 +152,8 @@ public final class SchemaMigrator {
         String version = current == null || current.getVersion() == null ? "-" : current.getVersion().getVersion();
         if (loc.runner() == Runner.MIGRATOR) {
             revokeHistoryGrants(c, loc);
+        } else {
+            grantHistoryToOwner(c, loc);
         }
         String baselinedAt = baselineNow ? "1" : null;
         log.info("schema migration {}: {} migration(s) executed, now at {}{}", loc.name(), r.migrationsExecuted,
@@ -180,6 +182,20 @@ public final class SchemaMigrator {
             st.execute(sql);
         } catch (SQLException e) {
             throw new IllegalStateException("Could not revoke the grants on " + loc.history(), e);
+        }
+    }
+
+    /**
+     * The history table of an admin location (bootstrap, publications) is owned by the admin user; yhrm_owner may read
+     * it, so that {@code sys.schema_migrations_applied()} (SECURITY DEFINER as yhrm_owner) can report its versions to
+     * the application's start-up check ({@link SchemaVersionGuard}).
+     */
+    private static void grantHistoryToOwner(Credentials c, Location loc) {
+        try (Connection con = DriverManager.getConnection(c.url(), c.user(), c.password());
+             Statement st = con.createStatement()) {
+            st.execute("GRANT SELECT ON TABLE " + loc.history() + " TO yhrm_owner");
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not grant yhrm_owner SELECT on " + loc.history(), e);
         }
     }
 

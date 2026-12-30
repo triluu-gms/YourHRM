@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ISODate, UUID } from '@/shared/api';
-import { loansApi, type CreateLoanBody, type LoanFilter, type OrderAction, type OrderBody } from './api';
+import { loansApi, type CreateLoanBody, type InterestTermBody, type LoanFilter, type OrderAction, type OrderBody } from './api';
 
 /** Loans and deduction orders hang under `['pay', 'loans']`. */
 export const loanKeys = {
@@ -26,6 +26,11 @@ function useInvalidating<A, R>(fn: (a: A) => Promise<R>) {
   const qc = useQueryClient();
   return useMutation({ mutationFn: fn, onSuccess: () => void qc.invalidateQueries({ queryKey: loanKeys.all }) });
 }
+
+// BR-PAY-091 P2 (Dev4 pay-p2)
+export const useLoanInterest = (id: UUID) => useQuery({ queryKey: [...loanKeys.one(id), 'interest'], queryFn: () => loansApi.interest(id) });
+export const useSetInterest = (id: UUID) => useInvalidating((b: InterestTermBody) => loansApi.setInterest(id, b));
+export const useRemoveInterest = (id: UUID) => useInvalidating(() => loansApi.removeInterest(id));
 
 export const useCreateLoan = () => useInvalidating((b: CreateLoanBody) => loansApi.create(b));
 

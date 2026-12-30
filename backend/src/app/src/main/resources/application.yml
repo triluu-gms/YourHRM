@@ -31,12 +31,31 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  servlet:
+    # Servlet limit of every multipart upload, all modules (D-rec-r2-dev4-04, D-rec-r3-dev4-01; Spring's default is
+    # 1MB). Over it the request is refused with 413 "upload-too-large" (maxUploadBytes = the limit exceeded) before any
+    # module sees it. The per-file limit equals the default of Core's tenant setting core.document.max_upload_mb (20,
+    # BR-CORE-100 / NFR-CORE-010); the tenant / document-type / module limits (that setting when lower, a document
+    # type's max size, rec CV 10MB, rec scan_max_bytes ...) apply below it as 422 ("file-too-large", "cv-too-large").
+    # A tenant setting above 20 has no effect: this is the ceiling.
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 40MB
   security:
     oauth2:
       resourceserver:
         jwt:
           # Keycloak realm (ADR-0005). JWKS is fetched lazily and cached; no IdP call per request.
           issuer-uri: ${YHRM_JWT_ISSUER_URI:http://localhost:8180/realms/yourhrm}
+
+server:
+  tomcat:
+    # After refusing an upload (413 upload-too-large), Tomcat reads and discards the rest of the body up to this size so
+    # the client still gets the problem response; above it Tomcat drops the connection and the client sees a reset
+    # instead. Tomcat's default 2MB is below max-request-size, so an oversized request was reset (D-rec-r3-dev4-02).
+    # Kept above max-request-size (40MB) so a request somewhat over it still gets the 413 (D-rec-r3-dev4-01). A proxy /
+    # ingress in front must allow bodies of at least max-request-size.
+    max-swallow-size: 50MB
 
 management:
   endpoints:
@@ -49,6 +68,11 @@ management:
         enabled: true
 
 yhrm:
+  # US-TECH-028: at start-up compare the migrations shipped in this build (db/migration/**) with the database
+  # (sys.schema_migrations_applied()). fail = refuse to start on a database that is behind (run the migration job
+  # first); warn = log and start; off = skip.
+  schema-check:
+    mode: ${YHRM_SCHEMA_CHECK_MODE:fail}
   permissions:
     # auto: upsert core.permission when the DB role allows it, otherwise log the SQL for the release job
     # verify: only compare and log; off: skip
@@ -72,6 +96,13 @@ yhrm:
   #   gotenberg:
   #     url: ${YHRM_GOTENBERG_URL}
   #     timeout-seconds: 30
+  #   # Antivirus of uploads (NFR-CORE-010). Under a prod / production profile the start is refused with mode=signature
+  #   # (EICAR only) and without a scanner unless the object storage scans uploads itself (CORE-P2C-05).
+  #   malware-scan:
+  #     mode: clamav
+  #     clamd:
+  #       host: ${YHRM_CLAMD_HOST}
+  #       port: 3310
   people:
     datasource:
       username: ${YHRM_DB_HR_USER:yhrm_app_hr}
@@ -97,6 +128,20 @@ yhrm:
       username: ${YHRM_DB_PAY_USER:yhrm_app_pay}
       password: ${YHRM_DB_PAY_PASSWORD:}
       maximum-pool-size: ${YHRM_DB_PAY_POOL_SIZE:10}
+    calc:
+      # NFR-PAY-001 (P2C): chunks of a run calculated at the same time (own thread and transaction each).
+      # Keep it well below the Payroll pool size (each chunk holds one connection); 1 = one after the other.
+      parallelism: ${YHRM_PAY_CALC_PARALLELISM:1}
+    pit-sign:
+      # PAY-P2-22 [verify-legal]: send the CANCEL notice of a replaced PIT certificate before its replacement.
+      # Turn off only if the tax adviser confirms the tax authority does not need it.
+      cancel-replaced: ${YHRM_PAY_PIT_CANCEL_REPLACED:true}
+  recruitment:
+    # Recruitment's own pool (ADR-0021): login role yhrm_app_rec, url defaults to spring.datasource.url.
+    datasource:
+      username: ${YHRM_DB_REC_USER:yhrm_app_rec}
+      password: ${YHRM_DB_REC_PASSWORD:}
+      maximum-pool-size: ${YHRM_DB_REC_POOL_SIZE:10}
   saas:
     # SaaS Platform's own pool (ADR-0021): login role yhrm_app_saas, url defaults to spring.datasource.url.
     datasource:
@@ -124,6 +169,39 @@ yhrm:
       enabled: ${YHRM_SAAS_ENTITLEMENTS_ENABLED:true}
       # How long a tenant's resolved capabilities are cached before they are re-read.
       ttl: 30s
+    # BR-SAAS-048 / D-dev2-16: run statuses that count as "payroll closed" for ON_PAYROLL_CLOSE schedules [BA-confirm].
+    reporting:
+      payroll-close-statuses: APPROVED
+    # BR-SAAS-031: a tenant sandbox lives this many days, then it is terminated and purged [PO-confirm].
+    sandbox:
+      days: 30
+      max-attempts: 3
+    # Tenant data lifecycle (Phase 2: P8 offboarding export / purge, retention job, async + scheduled reports).
+    lifecycle:
+      enabled: ${YHRM_SAAS_LIFECYCLE_ENABLED:true}
+      interval: 60s
+      # Contract retention after termination when the tenant has none (P8: 90 days) [PO-confirm].
+      retention-days: 90
+      # Full export: requested automatically when the tenant enters TERMINATING; download window; owner only.
+      auto-export: true
+      export-link-days: 30
+      # D-dev2-01: only the Tenant Owner; false is refused at start-up outside the dev / test profiles.
+      export-owner-only: true
+      export-max-attempts: 3
+      # Purge: rows per DELETE batch; backup retention stated on the certificate (D-05) [verify-legal].
+      purge-batch: 10000
+      backup-retention-days: 35
+      # D-dev2-10: stores deployed here that must have a purge participant before an approval (production:
+      # object-storage,valkey and reporting-store once BR-047 ships). Empty = none required (dev, test).
+      purge-required-stores: ${YHRM_SAAS_PURGE_REQUIRED_STORES:}
+      # D-dev2-08 [verify-legal]: live customer tenants are not purged until legal + Architect settle the audit log.
+      purge-block-real-tenants: true
+      # Retention job (BR-SAAS-082): dry run only until the DPO switches it to apply [PO-confirm]; then each category
+      # also needs saas.retention_policy.apply_enabled (D-dev2-12).
+      retention-apply: false
+      retention-cron: "0 30 2 * * *"
+      # Asynchronous report exports (BR-SAAS-053): files kept 7 days.
+      report-file-days: 7
     # Nightly housekeeping (DESIGN §9.1, §10.2), also once at start-up: outbox/inbox partitions of every module
     # schema, saas.usage_record partitions, finished jobs. An expired outbox partition is kept while it still holds an
     # unpublished event or one that an unfinished delivery (e.g. a DEAD job) points to.
@@ -199,6 +277,10 @@ yhrm:
     cache-bus:
       valkey-uri: ${YHRM_VALKEY_URI:}
       channel: yhrm:saas:cache-invalidation
+    # Web Push of the PWA (SAAS-P2C-12): the server's public VAPID key handed to browsers that subscribe
+    # (GET /api/v1/saas/messaging/me/web-push). Empty = Web Push off. The private key belongs to the push provider.
+    web-push:
+      vapid-public-key: ${YHRM_WEB_PUSH_VAPID_PUBLIC_KEY:}
     # System e-mail (BR-SAAS-066, US-SAAS-058): SaaS delivery adapter of Core's notifications, sent through
     # spring.mail.* (Mailpit localhost:1025 in the local stack) under the tenant's sender name.
     mail:
@@ -242,6 +324,14 @@ yhrm:
     schemas: saas,core,hr,att,pay,rec
     max-attempts: 10
     backoff: 1s
+
+  # Platform task scheduler locks (CORE-P2-21): session advisory locks need a DIRECT connection to PostgreSQL, never
+  # PgBouncer in transaction mode. Empty = reuse the SaaS pool (dev/test). username / password default to the SaaS
+  # pool's (yhrm.scheduler.datasource.username/.password), maximum-pool-size to yhrm.saas.scheduler.pool-size + 1.
+  # See docs/05-deployment/runbooks/scheduler-and-audit-jobs.md.
+  scheduler:
+    datasource:
+      url: ${YHRM_DB_SCHEDULER_URL:}
 
   # Operator back-office (BR-SAAS-033): tokens of the operator realm only. Unset = /api/v1/platform/** is closed.
   platform:

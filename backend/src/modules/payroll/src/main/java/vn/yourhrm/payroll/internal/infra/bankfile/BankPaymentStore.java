@@ -29,7 +29,8 @@ public class BankPaymentStore {
     public record FileRow(UUID id, UUID runId, UUID legalEntityId, UUID payerBankAccountId, UUID templateId,
             String templateCode, int templateVersion, int fileSeq, String transferScope, LocalDate paymentDate,
             int lineCount, BigDecimal totalAmount, String status, int generationCount, Instant createdAt,
-            UUID createdBy, Instant sentAt, UUID sentBy, Instant cancelledAt, int version) {
+            UUID createdBy, Instant sentAt, UUID sentBy, Instant cancelledAt, int version, String fileSha256,
+            UUID financeApprovedBy, Instant financeApprovedAt) {
     }
 
     public record NewFile(UUID runId, UUID legalEntityId, UUID payerBankAccountId, UUID templateId,
@@ -137,12 +138,12 @@ public class BankPaymentStore {
                         rs.getString(16), rs.getString(17))).list();
     }
 
-    /** Cancels the live (GENERATED) files of the run; returns how many. */
+    /** Cancels the live (GENERATED, or FINANCE_APPROVED: BR-PAY-112) files of the run; returns how many. */
     public int cancelGenerated(UUID runId) {
         return db.jdbc().sql("""
                         update pay.bank_payment_file
                            set status = 'CANCELLED', cancelled_at = now(), updated_by = :by, version = version + 1
-                         where tenant_id = :t and run_id = :r and status = 'GENERATED'""")
+                         where tenant_id = :t and run_id = :r and status in ('GENERATED','FINANCE_APPROVED')""")
                 .param("t", tenant()).param("r", runId).param("by", actor()).update();
     }
 
@@ -150,7 +151,8 @@ public class BankPaymentStore {
         return db.jdbc().sql("""
                         update pay.bank_payment_file
                            set status = 'SENT', sent_at = now(), sent_by = :by, updated_by = :by, version = version + 1
-                         where tenant_id = :t and id = :id and status = 'GENERATED' and version = :v""")
+                         where tenant_id = :t and id = :id and status in ('GENERATED','FINANCE_APPROVED')
+                           and version = :v""")
                 .param("t", tenant()).param("id", id).param("by", actor()).param("v", version).update() == 1;
     }
 
@@ -165,7 +167,8 @@ public class BankPaymentStore {
     private static final String FILE = """
             select id, run_id, legal_entity_id, payer_bank_account_id, template_id, template_code, template_version,
                    file_seq, transfer_scope, payment_date, line_count, total_amount, status, generation_count,
-                   created_at, created_by, sent_at, sent_by, cancelled_at, version
+                   created_at, created_by, sent_at, sent_by, cancelled_at, version, file_sha256,
+                   finance_approved_by, finance_approved_at
               from pay.bank_payment_file""";
 
     private static FileRow file(ResultSet rs, int n) throws SQLException {
@@ -176,7 +179,8 @@ public class BankPaymentStore {
                 rs.getInt("line_count"), rs.getBigDecimal("total_amount"), rs.getString("status"),
                 rs.getInt("generation_count"), instant(rs, "created_at"), rs.getObject("created_by", UUID.class),
                 instant(rs, "sent_at"), rs.getObject("sent_by", UUID.class), instant(rs, "cancelled_at"),
-                rs.getInt("version"));
+                rs.getInt("version"), rs.getString("file_sha256"), rs.getObject("finance_approved_by", UUID.class),
+                instant(rs, "finance_approved_at"));
     }
 
     private static Instant instant(ResultSet rs, String col) throws SQLException {

@@ -1,0 +1,57 @@
+{
+  "title": "Hồ sơ trước khi nhận việc",
+  "field": {
+    "employee": "Nhân viên",
+    "hireDate": "Ngày vào làm",
+    "status": "Trạng thái",
+    "progress": "Mục bắt buộc đã duyệt",
+    "expiresAt": "Link hết hạn",
+    "item": "Mục",
+    "value": "Giá trị",
+    "reason": "Lý do"
+  },
+  "status": {
+    "PREPARED": "Chưa gửi link",
+    "OPEN": "Đang chờ NLĐ",
+    "SUBMITTED": "Đã nộp",
+    "COMPLETED": "Hoàn tất",
+    "EXPIRED": "Link hết hạn",
+    "CANCELLED": "Đã hủy",
+    "PENDING": "Chưa có",
+    "VERIFIED": "Đã xác minh",
+    "REJECTED": "Bị từ chối",
+    "WAIVED": "Miễn"
+  },
+  "allStatuses": "Tất cả trạng thái",
+  "action": {
+    "link": "Tạo link",
+    "review": "Xem hồ sơ",
+    "verify": "Xác minh",
+    "reject": "Từ chối",
+    "waive": "Miễn"
+  },
+  "linkTitle": "Link cổng hồ sơ",
+  "linkHint": "Link chỉ hiện một lần. Hãy gửi cho người lao động qua email hoặc tin nhắn; link cũ (nếu có) đã mất hiệu lực.",
+  "mandatory": "Bắt buộc",
+  "document": "Đã tải tệp",
+  "consent": "Đã xác nhận",
+  "portal": {
+    "title": "Hoàn thiện hồ sơ trước khi nhận việc",
+    "welcome": "Chào {name}, ngày vào làm của bạn là {date}. Vui lòng cung cấp các thông tin dưới đây.",
+    "save": "Lưu",
+    "upload": "Tải tệp lên",
+    "agree": "Tôi đã đọc và đồng ý",
+    "submit": "Gửi hồ sơ",
+    "submitted": "Hồ sơ đã gửi. Phòng nhân sự sẽ kiểm tra và liên hệ nếu cần bổ sung.",
+    "invalid": "Link không hợp lệ, đã hết hạn hoặc bị thu hồi. Vui lòng liên hệ phòng nhân sự.",
+    "noToken": "Không tìm thấy link. Hãy mở đúng đường dẫn phòng nhân sự đã gửi."
+  },
+  "errors": {
+    "preboarding-by-recruitment": "Nhân viên đến từ tuyển dụng: dùng cổng tiếp nhận của phân hệ Tuyển dụng.",
+    "preboarding-incomplete": "Còn thiếu mục bắt buộc.",
+    "item-locked": "Mục này đã được nhân sự xử lý.",
+    "preboarding-completed": "Hồ sơ đã hoàn tất.",
+    "portal-link-invalid": "Link không hợp lệ, đã hết hạn hoặc bị thu hồi.",
+    "portal-session-expired": "Phiên làm việc hết hạn, hãy mở lại link."
+  }
+}

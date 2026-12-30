@@ -106,8 +106,18 @@ public class SiLedgerService implements SiContributionHistory {
         if (version == null || version != r.version()) {
             throw ApiException.conflict("stale-version", "The SI row was changed; reload it");
         }
+        return month(store.row(restate(r, a)).orElseThrow());
+    }
+
+    /**
+     * Supersedes the current row {@code r} by an ADJUSTMENT row and publishes {@code pay.SiContributionPosted}; the
+     * caller checked the permission (the manual adjustment above; a retroactive SI adjustment, BR-PAY-048). Returns
+     * the new row's id.
+     */
+    @PayTransactional
+    public UUID restate(Row r, Adjustment a) {
         if (store.current(r.employmentId(), r.contributionMonth(), r.insuranceType())
-                .filter(c -> c.id().equals(rowId)).isEmpty()) {
+                .filter(c -> c.id().equals(r.id())).isEmpty()) {
             throw ApiException.conflict("row-superseded", "Only the current row of the month can be adjusted");
         }
         String status = a.status() == null ? r.status() : a.status().strip().toUpperCase(Locale.ROOT);
@@ -134,7 +144,7 @@ public class SiLedgerService implements SiContributionHistory {
                 r.erRate(), ee, er, r.ruleApplied(), r.legalPackVersion(), null, null, null, r.id()));
         store.linkSuperseded(r.id(), id);
         posted(r.legalEntityId(), r.personId(), r.employmentId(), r.contributionMonth(), "ADJUSTMENT", null);
-        return month(store.row(id).orElseThrow());
+        return id;
     }
 
     /**
@@ -164,6 +174,37 @@ public class SiLedgerService implements SiContributionHistory {
         posted(p.legalEntityId(), p.personId(), p.employmentId(), p.month(), "RUN", p.runId());
         return keptOpening;
     }
+
+    // Dev2 pay-p2 (BR-PAY-079) ------------------------------------------------------------------------------------
+
+    /**
+     * The reversal of an approved run: every current row the run posted is superseded; where it had replaced an earlier
+     * row (a previous run, an opening balance or an adjustment), that earlier state comes back as an ADJUSTMENT row
+     * adjusting the reversed one; where it had replaced nothing, the month has no current row any more. Nothing is
+     * deleted. Returns the number of rows superseded.
+     */
+    @PayTransactional
+    public int reverseRun(UUID runId) {
+        List<Row> rows = store.currentOfRun(runId);
+        java.util.Set<String> months = new java.util.LinkedHashSet<>();
+        for (Row r : rows) {
+            Row before = store.predecessor(r.id()).orElse(null);
+            store.retire(r.id());
+            if (before != null) {
+                UUID id = store.insert(new NewRow(before.employmentId(), before.personId(), before.legalEntityId(),
+                        before.siUnitCode(), before.contributionMonth(), before.insuranceType(), "ADJUSTMENT",
+                        before.status(), before.exemptionReasonCode(), before.basisAmount(), before.capAmount(),
+                        before.eeRate(), before.erRate(), before.eeAmount(), before.erAmount(), before.ruleApplied(),
+                        before.legalPackVersion(), null, null, null, r.id()));
+                store.linkSuperseded(r.id(), id);
+            }
+            if (months.add(r.employmentId() + "|" + r.contributionMonth())) {
+                posted(r.legalEntityId(), r.personId(), r.employmentId(), r.contributionMonth(), "ADJUSTMENT", null);
+            }
+        }
+        return rows.size();
+    }
+    // end Dev2 pay-p2
 
     void posted(UUID legalEntityId, UUID personId, UUID employmentId, LocalDate month, String source, UUID runId) {
         List<String> statuses = store.currentOfEmployment(employmentId).stream()

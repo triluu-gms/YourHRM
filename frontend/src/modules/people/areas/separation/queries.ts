@@ -48,10 +48,11 @@ export function useSeparation(id: UUID) {
   return useQuery({ queryKey: separationKeys.detail(id), queryFn: () => separationApi.get(id) });
 }
 
-export function useLiveSeparation(employmentId: UUID) {
+export function useLiveSeparation(employmentId: UUID, enabled = true) {
   return useQuery({
     queryKey: [...separationKeys.employment(employmentId), 'live'],
     queryFn: () => separationApi.live(employmentId),
+    enabled: enabled && !!employmentId,
   });
 }
 

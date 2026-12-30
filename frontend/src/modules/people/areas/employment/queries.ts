@@ -4,10 +4,15 @@ import { isProblem, type ISODate, type UUID } from '@/shared/api';
 import { employeeKeys } from '../employees/queries';
 import {
   assignmentApi,
+  assignmentLineApi,
   employmentApi,
   salaryApi,
   type AssignmentChangeRequest,
   type AssignmentCorrectionRequest,
+  type ConcurrentLineRequest,
+  type EndLineRequest,
+  type LineAllowanceRequest,
+  type SecondmentRequest,
   type InsuranceOverrideRequest,
   type PrimaryChangeRequest,
   type SalaryChangeRequest,
@@ -24,6 +29,7 @@ export const employmentKeys = {
   assignmentsAsOf: (id: UUID, asOf?: ISODate) => ['people', 'employment', id, 'assignments', 'as-of', asOf ?? null] as const,
   assignmentHistory: (id: UUID) => ['people', 'employment', id, 'assignments', 'history'] as const,
   reasons: ['people', 'employment', 'assignment-change-reasons'] as const,
+  lines: (id: UUID) => ['people', 'employment', id, 'assignment-lines'] as const,
   salary: (id: UUID) => ['people', 'employment', id, 'salary'] as const,
   salaryAsOf: (id: UUID, asOf?: ISODate) => ['people', 'employment', id, 'salary', 'as-of', asOf ?? null] as const,
   salaryHistory: (id: UUID) => ['people', 'employment', id, 'salary', 'history'] as const,
@@ -185,6 +191,56 @@ export function useCancelAssignment(employmentId: UUID) {
   return useMutation({
     mutationFn: ({ assignmentId, reason }: { assignmentId: UUID; reason: string }) =>
       assignmentApi.cancel(employmentId, assignmentId, reason),
+    onSuccess: invalidate,
+  });
+}
+
+// ------------------------------------------------------------------------- assignment lines (BR-PPL-033/034)
+
+/** Also refreshes the organisation area's read-only lines tab (`orgKeys.lines`). */
+function useInvalidateLines(employmentId: UUID) {
+  const qc = useQueryClient();
+  const invalidate = useInvalidateEmployment();
+  return () => {
+    invalidate();
+    void qc.invalidateQueries({ queryKey: ['people', 'org', 'lines', employmentId] });
+  };
+}
+
+export function useAssignmentLines(employmentId: UUID) {
+  return useQuery({ queryKey: employmentKeys.lines(employmentId), queryFn: () => assignmentLineApi.list(employmentId) });
+}
+
+export function useRequestConcurrentLine(employmentId: UUID) {
+  const invalidate = useInvalidateLines(employmentId);
+  return useMutation({
+    mutationFn: (body: ConcurrentLineRequest) => assignmentLineApi.concurrent(employmentId, body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useRequestSecondment(employmentId: UUID) {
+  const invalidate = useInvalidateLines(employmentId);
+  return useMutation({
+    mutationFn: (body: SecondmentRequest) => assignmentLineApi.secondment(employmentId, body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useEndAssignmentLine(employmentId: UUID) {
+  const invalidate = useInvalidateLines(employmentId);
+  return useMutation({
+    mutationFn: ({ assignmentKey, body }: { assignmentKey: UUID; body: EndLineRequest }) =>
+      assignmentLineApi.end(employmentId, assignmentKey, body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateLineAllowance(employmentId: UUID) {
+  const invalidate = useInvalidateLines(employmentId);
+  return useMutation({
+    mutationFn: ({ assignmentKey, body }: { assignmentKey: UUID; body: LineAllowanceRequest }) =>
+      assignmentLineApi.allowance(employmentId, assignmentKey, body),
     onSuccess: invalidate,
   });
 }

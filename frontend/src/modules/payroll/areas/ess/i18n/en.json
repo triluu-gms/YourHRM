@@ -3,15 +3,29 @@
   "noEmployment": "Your user account is not linked to an employment, so there is no payroll data to show.",
   "yes": "Yes",
   "no": "No",
-  "field": { "month": "Month", "runType": "Run", "payDate": "Pay date", "net": "Net pay", "state": "Note" },
+  "field": {
+    "month": "Month",
+    "runType": "Run",
+    "payDate": "Pay date",
+    "net": "Net pay",
+    "state": "Note"
+  },
   "payslips": {
     "title": "My payslips",
     "subTitle": "Your published payslips and their PDF",
     "empty": "No payslip has been published for you yet",
     "superseded": "Replaced by a newer payslip",
-    "viewTitle": "Payslip {month}"
+    "reversed": "Reversed",
+    "reversedNotice": "The pay run of this payslip was reversed: its amounts are no longer paid. Contact C&B if needed.",
+    "viewTitle": "Payslip {month}",
+    "stepUpTitle": "Sign in again to view payslips",
+    "stepUpMessage": "Payslips are sensitive: in the installed app (or under your company's setting) you need a fresh strong sign-in (passkey or one-time code) before viewing them. You will come back to this page after signing in.",
+    "screenshotNotice": "Do not take screenshots of or share your payslip. Payslips are not stored on the device; their content is cleared from the app when you close it."
   },
-  "channel": { "EMAIL_PDF": "E-mail me the PDF", "ESS_ONLY": "Only here, no e-mail" },
+  "channel": {
+    "EMAIL_PDF": "E-mail me the PDF",
+    "ESS_ONLY": "Only here, no e-mail"
+  },
   "preference": {
     "title": "Payslip delivery",
     "channel": "How you receive payslips",
@@ -76,7 +90,12 @@
     "to": "To",
     "hint": "To register or end a dependant, use \"My family\" in your profile."
   },
-  "relationship": { "CHILD": "Child", "SPOUSE": "Spouse", "PARENT": "Parent", "OTHER": "Other" },
+  "relationship": {
+    "CHILD": "Child",
+    "SPOUSE": "Spouse",
+    "PARENT": "Parent",
+    "OTHER": "Other"
+  },
   "certificates": {
     "empty": "No withholding certificate for this year",
     "number": "Number",
@@ -85,7 +104,12 @@
     "withheld": "PIT withheld",
     "status": "Status"
   },
-  "certificateStatus": { "ISSUED": "Issued", "CANCELLED": "Cancelled", "REPLACED": "Replaced", "DRAFT": "Draft" },
+  "certificateStatus": {
+    "ISSUED": "Issued",
+    "CANCELLED": "Cancelled",
+    "REPLACED": "Replaced",
+    "DRAFT": "Draft"
+  },
   "commitment": {
     "hint": "If your only income is below the threshold, commitment 08/CK-TNCN lets the employer withhold no PIT on it for the year.",
     "empty": "You have no commitment for this year",
@@ -99,8 +123,15 @@
     "confirmHint": "You declare that this is your only income and it stays below the threshold.",
     "submitted": "Your commitment was submitted"
   },
-  "commitmentStatus": { "VALID": "Valid", "REVOKED": "Revoked", "EXCEEDED": "Exceeded" },
-  "via": { "ESS": "Self-service", "ADMIN": "HR" },
+  "commitmentStatus": {
+    "VALID": "Valid",
+    "REVOKED": "Revoked",
+    "EXCEEDED": "Exceeded"
+  },
+  "via": {
+    "ESS": "Self-service",
+    "ADMIN": "HR"
+  },
   "finalisation": {
     "eligible": "Eligible for authorisation",
     "reasons": "Why",
@@ -119,10 +150,21 @@
     "withdrawConfirm": "Withdraw your authorisation?",
     "withdrawn": "Your authorisation was withdrawn"
   },
-  "authStatus": { "PENDING": "Waiting for your decision", "AUTHORISED": "Authorised", "DECLINED": "Declined", "WITHDRAWN": "Withdrawn", "NOT_ELIGIBLE": "Not eligible" },
+  "authStatus": {
+    "PENDING": "Waiting for your decision",
+    "AUTHORISED": "Authorised",
+    "DECLINED": "Declined",
+    "WITHDRAWN": "Withdrawn",
+    "NOT_ELIGIBLE": "Not eligible"
+  },
   "otherIncome": {
     "NONE": "No other income",
     "CASUAL_WITHHELD_WITHIN_LIMIT": "Only casual income already taxed at source, within the limit",
     "OTHER": "Other income"
+  },
+  "stepUp": {
+    "title": "Strong authentication required",
+    "message": "This action needs a recent sign-in with strong authentication. Sign in again and you will come back to this page to retry.",
+    "action": "Sign in again (strong authentication)"
   }
 }

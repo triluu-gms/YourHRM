@@ -74,6 +74,11 @@ public final class SystemComponentNames {
         m.put("SETTLEMENT_DAMAGE", new Name("Bồi thường thiệt hại", "Damage compensation"));
         m.put("SETTLEMENT_OTHER_DEDUCTION", new Name("Khấu trừ khác khi nghỉ việc", "Other settlement deduction"));
         m.put("SETTLEMENT_OTHER_EARNING", new Name("Khoản thu nhập khác khi nghỉ việc", "Other settlement earning"));
+        // Dev3 pay-p2: retro pay taxed in its origin month (BR-PAY-064)
+        m.put("PIT_RETRO", new Name("Thuế TNCN truy lĩnh tính theo tháng phát sinh",
+                "PIT on retro pay recalculated in the origin month"));
+        m.put("PIT_RETRO_BASE", new Name("Thu nhập truy lĩnh tính thuế theo tháng phát sinh",
+                "Retro pay taxed in the origin month (information)"));
         return Map.copyOf(m);
     }
 }

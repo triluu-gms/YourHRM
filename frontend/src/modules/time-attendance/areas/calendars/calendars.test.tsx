@@ -231,6 +231,43 @@ describe('Lunar holiday drafts', () => {
     await waitFor(() => expect(applied).toEqual({ version: 0, note: null }));
   }, 30_000);
 
+  it('generates full-pack drafts for several years and reports the skipped ones (P2C BR-ATT-002)', async () => {
+    let body: unknown;
+    const pack: LunarDraft = {
+      ...draft,
+      generator: 'VN_PACK',
+      lines: [
+        { holidayDate: '2027-01-01', holidayCode: 'NEW_YEAR', nameVi: 'Tết Dương lịch', nameEn: "New Year's Day", lunarMonth: null, lunarDay: null, lunarLeapMonth: false, legalRef: null, existing: false },
+        ...draft.lines,
+      ],
+    };
+    server.use(
+      ...lookups,
+      http.get(`${API}/attendance/holiday-calendars/${CAL}`, () => HttpResponse.json(calendar)),
+      http.get(`${API}/attendance/holiday-calendars/${CAL}/dates`, () => HttpResponse.json([date])),
+      http.get(`${API}/attendance/holiday-calendars/${CAL}/lunar-drafts`, () => HttpResponse.json([pack])),
+      http.post(`${API}/attendance/holiday-calendars/${CAL}/lunar-drafts/range`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ drafts: [pack, { ...pack, id: 'x', year: 2028 }], skippedYears: [2029] });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<HolidayCalendarDetailPage calendarId={CAL} />);
+    await user.click(await screen.findByRole('tab', { name: 'Lunar holidays (draft)' }));
+    expect(await screen.findByText("New Year's Day")).toBeInTheDocument();
+    expect(screen.getByText('Full pack')).toBeInTheDocument();
+
+    const year = screen.getByLabelText('Year to generate');
+    await user.clear(year);
+    await user.type(year, '2027');
+    await user.type(screen.getByLabelText('To year'), '2029');
+    await user.click(screen.getByRole('checkbox', { name: 'All VN public holidays (solar + lunar)' }));
+    await user.click(screen.getByRole('button', { name: 'Generate drafts for several years' }));
+    await waitFor(() => expect(body).toEqual({ fromYear: 2027, toYear: 2029, tetDaysBefore: 1, fullPack: true }));
+    expect(await screen.findByText(/2 drafts generated\. Skipped years with an open draft: 2029\./)).toBeInTheDocument();
+  }, 30_000);
+
   it('hides generate and apply for a read-only user', async () => {
     server.use(
       ...lookups,

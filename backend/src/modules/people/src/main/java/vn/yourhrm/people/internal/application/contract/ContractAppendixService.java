@@ -178,11 +178,27 @@ public class ContractAppendixService {
         }
         Documents.DocumentView doc = documents.upload(new Documents.Upload(ContractDocuments.APPENDIX_DOC, a.id(),
                 c.legalEntityId(), c.personId(), "Phụ lục " + a.appendixNo(), null, fileName, mediaType, scan));
+        markSigned(appendixId, doc.id(), expectedVersion);
+        return get(appendixId);
+    }
+
+    /**
+     * Marks a DRAFT / PENDING_SIGNATURE appendix SIGNED with a file already stored in Core (Dev2 ppl-p2: the completed
+     * e-signature, BR-PPL-058). No permission check: the caller authorised its flow.
+     */
+    @HrTransactional
+    public AppendixView markSigned(UUID appendixId, UUID documentId, int expectedVersion) {
+        AppendixView a = find(appendixId).orElseThrow(() -> ApiException.notFound("Appendix", appendixId));
+        ContractView c = records.require(a.contractId());
+        if (!List.of("ACTIVE", "SUSPENDED").contains(c.status())) {
+            throw ApiException.unprocessable("contract-not-signed", "Contract " + c.contractNo() + " is "
+                    + c.status());
+        }
         int updated = db.jdbc().sql("""
                         update hr.contract_appendix set status = 'SIGNED', document_id = :doc, version = version + 1,
                                updated_by = :actor
                          where tenant_id = :t and id = :id and version = :v and status in ('DRAFT','PENDING_SIGNATURE')""")
-                .param("doc", doc.id()).param("actor", actor()).param("t", tenant()).param("id", appendixId)
+                .param("doc", documentId).param("actor", actor()).param("t", tenant()).param("id", appendixId)
                 .param("v", expectedVersion).update();
         if (updated == 0) {
             throw stale(a);
@@ -193,7 +209,7 @@ public class ContractAppendixService {
                 c.contractTypeCode(), c.startDate(), c.endDate(), c.definiteSeq(), c.previousContractId(), null, a.id(),
                 a.appendixNo(), new ArrayList<>(new java.util.TreeSet<>(a.changes().keySet())), null, null, null,
                 false)));
-        return get(appendixId);
+        return find(appendixId).orElseThrow();
     }
 
     @HrTransactional

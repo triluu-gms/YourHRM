@@ -21,6 +21,7 @@ import {
   useWithdrawFinalisation,
 } from './queries';
 import { EmploymentBar, useEssEmployment } from './shared';
+import { returnHere, StepUpProblem } from './StepUp';
 import { PAY_ESS_NS } from './i18n';
 
 const money = (v: number | null | undefined) => (v == null ? '' : formatMoney(v));
@@ -33,7 +34,10 @@ export function MyTaxPage() {
   const { t } = useTranslation(PAY_ESS_NS);
   const choice = useEssEmployment();
   const current = new Date().getFullYear();
-  const [year, setYear] = useState(current);
+  // back from a step-up login (BR-PAY-104): reopen the tab and year the employee was on
+  const back = new URLSearchParams(window.location.search);
+  const backYear = Number(back.get('year'));
+  const [year, setYear] = useState(backYear >= current - 3 && backYear <= current ? backYear : current);
   const id = choice.employmentId;
   return (
     <div>
@@ -56,6 +60,7 @@ export function MyTaxPage() {
       {id ? (
         <Tabs
           destroyInactiveTabPane
+          defaultActiveKey={back.get('tab') ?? undefined}
           items={[
             { key: 'income', label: t('tax.tab.income'), children: <IncomeTab employmentId={id} year={year} /> },
             { key: 'dependants', label: t('tax.tab.dependants'), children: <DependantsTab employmentId={id} year={year} /> },
@@ -372,7 +377,9 @@ function AuthoriseModal({ employmentId, year, onClose }: { employmentId: UUID; y
       }}
     >
       <Alert type="info" showIcon style={{ marginBottom: 12 }} message={t('finalisation.authoriseHint')} />
-      {decide.error ? <ProblemAlert error={decide.error} style={{ marginBottom: 12 }} /> : null}
+      {decide.error ? (
+        <StepUpProblem error={decide.error} returnTo={returnHere({ tab: 'finalisation', year: String(year) })} style={{ marginBottom: 12 }} />
+      ) : null}
       <Form form={form} layout="vertical">
         <Form.Item name="otherIncome" label={t('finalisation.otherIncome')} rules={[{ required: true, message: t('finalisation.otherIncomeRequired') }]}>
           <Radio.Group style={{ display: 'flex', flexDirection: 'column', gap: 8 }} options={OTHER_INCOME.map((o) => ({ value: o, label: t(`otherIncome.${o}`) }))} />

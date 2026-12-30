@@ -223,16 +223,31 @@
     "subTitle": "Defaults every user sees; users may still choose their own language",
     "defaultLocale": "Default language",
     "localeHint": "Each user can override it in their profile.",
-    "locale": { "vi-VN": "Tiếng Việt", "en-US": "English" },
+    "locale": {
+      "vi-VN": "Tiếng Việt",
+      "en-US": "English"
+    },
     "timeZone": "Time zone",
     "dateFormat": "Date format",
     "numberFormat": "Number format",
-    "number": { "DOT_COMMA": "1.234.567,89", "COMMA_DOT": "1,234,567.89", "SPACE_COMMA": "1 234 567,89" },
+    "number": {
+      "DOT_COMMA": "1.234.567,89",
+      "COMMA_DOT": "1,234,567.89",
+      "SPACE_COMMA": "1 234 567,89"
+    },
     "currency": "Currency",
     "fiscalYearStart": "Fiscal year starts in",
     "month": "Month {m}",
     "weekStart": "Week starts on",
-    "weekday": { "1": "Monday", "2": "Tuesday", "3": "Wednesday", "4": "Thursday", "5": "Friday", "6": "Saturday", "7": "Sunday" },
+    "weekday": {
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday",
+      "7": "Sunday"
+    },
     "save": "Save settings",
     "updatedAt": "Last changed {at}",
     "defaults": "Platform defaults (never changed)"
@@ -358,8 +373,17 @@
     "set": "Pack / override set",
     "validity": "Valid"
   },
-  "planStatus": { "OPEN": "Open", "LOCKED": "Locked" },
-  "stepStatus": { "DONE": "Done", "SKIPPED": "No data", "NOT_REQUIRED": "Not required", "IN_PROGRESS": "In progress", "NOT_STARTED": "Not started" },
+  "planStatus": {
+    "OPEN": "Open",
+    "LOCKED": "Locked"
+  },
+  "stepStatus": {
+    "DONE": "Done",
+    "SKIPPED": "No data",
+    "NOT_REQUIRED": "Not required",
+    "IN_PROGRESS": "In progress",
+    "NOT_STARTED": "Not started"
+  },
   "jobStatus": {
     "NONE": "Not loaded",
     "UPLOADED": "Uploaded",
@@ -379,13 +403,42 @@
     "CALCULATED": "Calculated",
     "CALCULATING": "Calculating"
   },
-  "lineStatus": { "MATCHED": "Matched", "EXPLAINED": "Explained", "UNEXPLAINED": "Unexplained" },
-  "lineSource": { "CONTROL_SHEET": "Control sheet", "CUSTOMER_TOTAL": "Customer total" },
-  "runStatus": { "PENDING": "Waiting for signatures", "SIGNED": "Signed", "SUPERSEDED": "Superseded" },
-  "batchStatus": { "DRAFT": "Draft", "SUBMITTED": "Submitted", "APPROVED": "Approved", "REJECTED": "Rejected", "APPLIED": "Applied" },
-  "rowStatus": { "MATCHED": "Matched", "DIFFERENT": "Different", "UNMAPPED": "Unmapped" },
-  "role": { "HR": "HR/C&B", "FINANCE": "Finance" },
-  "ledger": { "YTD": "Year to date", "SI": "SI history", "LEAVE": "Leave", "LOAN": "Loans" },
+  "lineStatus": {
+    "MATCHED": "Matched",
+    "EXPLAINED": "Explained",
+    "UNEXPLAINED": "Unexplained"
+  },
+  "lineSource": {
+    "CONTROL_SHEET": "Control sheet",
+    "CUSTOMER_TOTAL": "Customer total"
+  },
+  "runStatus": {
+    "PENDING": "Waiting for signatures",
+    "SIGNED": "Signed",
+    "SUPERSEDED": "Superseded"
+  },
+  "batchStatus": {
+    "DRAFT": "Draft",
+    "SUBMITTED": "Submitted",
+    "APPROVED": "Approved",
+    "REJECTED": "Rejected",
+    "APPLIED": "Applied"
+  },
+  "rowStatus": {
+    "MATCHED": "Matched",
+    "DIFFERENT": "Different",
+    "UNMAPPED": "Unmapped"
+  },
+  "role": {
+    "HR": "HR/C&B",
+    "FINANCE": "Finance"
+  },
+  "ledger": {
+    "YTD": "Year to date",
+    "SI": "SI history",
+    "LEAVE": "Leave",
+    "LOAN": "Loans"
+  },
   "blocker": {
     "STEP_NOT_DONE": "Step not loaded",
     "UNMAPPED_COLUMNS": "Unmapped columns",
@@ -410,19 +463,89 @@
     "LOAN_REGISTER": "Loan register",
     "OTHER": "Other"
   },
-  "module": { "core": "Core", "people": "People", "hr": "People", "time-attendance": "Time & attendance", "att": "Time & attendance", "payroll": "Payroll", "pay": "Payroll", "saas": "Platform" },
-  "jobState": { "READY": "Waiting", "RUNNING": "Running", "DONE": "Done", "FAILED": "Failed", "DEAD": "Gave up", "PAUSED": "Paused", "CANCELLED": "Cancelled" },
-  "jobType": { "mail_Send": "Send e-mail" },
-  "ring": { "PILOT": "pilot", "EARLY": "early", "GENERAL": "general" },
-  "toggleReason": { "RING": "by release ring", "DATE": "by announced date", "OPT_IN": "opted in", "OFF": "not yet" },
-  "noticeKind": { "RELEASE": "Release", "MAINTENANCE": "Maintenance" },
-  "noticeWarning": { "OUTSIDE_QUIET_HOURS": "Outside 22:00–05:00", "PAYROLL_PERIOD": "During the payroll period (25th–5th)" },
-  "severity": { "S1": "S1 – Critical", "S2": "S2 – High", "S3": "S3 – Medium", "S4": "S4 – Low" },
-  "ticketModule": { "saas": "Platform", "core": "Core", "hr": "People", "att": "Time & attendance", "pay": "Payroll", "rec": "Recruitment" },
-  "ticketStatus": { "OPEN": "Open", "IN_PROGRESS": "In progress", "WAITING_CUSTOMER": "Waiting for you", "RESOLVED": "Resolved", "CLOSED": "Closed" },
-  "actor": { "USER": "You", "OPERATOR": "Support" },
-  "provSource": { "PACK": "Pack", "OVERRIDE": "Override", "NONE": "No value" },
-  "overrideLevel": { "TENANT": "Tenant", "LEGAL_ENTITY": "Legal entity", "LOCATION": "Location" },
+  "module": {
+    "core": "Core",
+    "people": "People",
+    "hr": "People",
+    "time-attendance": "Time & attendance",
+    "att": "Time & attendance",
+    "payroll": "Payroll",
+    "pay": "Payroll",
+    "saas": "Platform"
+  },
+  "jobState": {
+    "READY": "Waiting",
+    "RUNNING": "Running",
+    "DONE": "Done",
+    "FAILED": "Failed",
+    "DEAD": "Gave up",
+    "PAUSED": "Paused",
+    "CANCELLED": "Cancelled"
+  },
+  "jobType": {
+    "mail_Send": "Send e-mail"
+  },
+  "ring": {
+    "PILOT": "pilot",
+    "EARLY": "early",
+    "GENERAL": "general"
+  },
+  "toggleReason": {
+    "RING": "by release ring",
+    "DATE": "by announced date",
+    "OPT_IN": "opted in",
+    "OFF": "not yet",
+    "KILLED": "switched off by the vendor (kill-switch)",
+    "TENANT": "switched on for your company",
+    "TENANT_OFF": "switched off for your company",
+    "USER_GROUP": "on for your user group",
+    "GLOBAL": "on for everyone",
+    "PLAN": "included in your plan",
+    "PERCENT": "gradual rollout"
+  },
+  "noticeKind": {
+    "RELEASE": "Release",
+    "MAINTENANCE": "Maintenance"
+  },
+  "noticeWarning": {
+    "OUTSIDE_QUIET_HOURS": "Outside 22:00–05:00",
+    "PAYROLL_PERIOD": "During the payroll period (25th–5th)"
+  },
+  "severity": {
+    "S1": "S1 – Critical",
+    "S2": "S2 – High",
+    "S3": "S3 – Medium",
+    "S4": "S4 – Low"
+  },
+  "ticketModule": {
+    "saas": "Platform",
+    "core": "Core",
+    "hr": "People",
+    "att": "Time & attendance",
+    "pay": "Payroll",
+    "rec": "Recruitment"
+  },
+  "ticketStatus": {
+    "OPEN": "Open",
+    "IN_PROGRESS": "In progress",
+    "WAITING_CUSTOMER": "Waiting for you",
+    "RESOLVED": "Resolved",
+    "CLOSED": "Closed"
+  },
+  "actor": {
+    "USER": "You",
+    "OPERATOR": "Support"
+  },
+  "provSource": {
+    "PACK": "Pack",
+    "OVERRIDE": "Override",
+    "NONE": "No value"
+  },
+  "overrideLevel": {
+    "TENANT": "Tenant",
+    "LEGAL_ENTITY": "Legal entity",
+    "LOCATION": "Location"
+  },
   "errors": {
     "plan-exists": "This legal entity already has a go-live plan.",
     "plan-fields-required": "The legal entity and the go-live month are required.",
@@ -463,5 +586,64 @@
     "invalid-time-zone": "Unknown time zone.",
     "invalid-settings": "A setting has an invalid value.",
     "legal-entity-required": "A location needs its legal entity."
+  },
+  "onboarding": {
+    "title": "Getting started",
+    "subtitle": "Set up your company step by step; each step opens the screen where the work is done.",
+    "summary": "{done} of {total} steps done",
+    "next": "Next: {step}",
+    "allDone": "All steps done",
+    "count": "{count} recorded (needed: {needed})",
+    "noSignal": "This module does not report its set-up here: mark the step done yourself when it is ready.",
+    "setAt": "Set {at}",
+    "open": "Open",
+    "markDone": "Mark as done",
+    "skip": "Skip",
+    "reopen": "Reopen",
+    "marked": "Step marked as done",
+    "skipped": "Step skipped",
+    "reopened": "Step reopened",
+    "skipTitle": "Skip \"{step}\"",
+    "skipReason": "Why is this step skipped?",
+    "status": {
+      "DONE": "Done",
+      "MANUAL_DONE": "Marked done",
+      "SKIPPED": "Skipped",
+      "TODO": "To do"
+    },
+    "step": {
+      "COMPANY": {
+        "title": "Company & legal entity",
+        "hint": "Tax code, address and statutory details of each legal entity."
+      },
+      "ORG_STRUCTURE": {
+        "title": "Organisation structure",
+        "hint": "Departments and units, with managers."
+      },
+      "WORK_SCHEDULE": {
+        "title": "Work schedule",
+        "hint": "Shifts and schedule patterns (Time & Attendance)."
+      },
+      "LEAVE_POLICY": {
+        "title": "Leave policy",
+        "hint": "Leave types and entitlement rules (Time & Attendance)."
+      },
+      "PAY_CALENDAR": {
+        "title": "Pay calendar",
+        "hint": "Pay groups and their pay periods (Payroll)."
+      },
+      "EMPLOYEE_IMPORT": {
+        "title": "Import employees",
+        "hint": "Employee master data from the import templates."
+      },
+      "USER_INVITES": {
+        "title": "Invite users",
+        "hint": "User accounts for HR staff and managers, ESS activation for employees."
+      },
+      "GO_LIVE": {
+        "title": "Go-live checklist",
+        "hint": "Opening balances, reconciliation and sign-off of the go-live plan."
+      }
+    }
   }
 }

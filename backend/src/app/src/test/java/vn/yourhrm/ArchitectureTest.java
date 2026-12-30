@@ -19,6 +19,8 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import vn.yourhrm.shared.auth.api.Baseline;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.PublicEndpoint;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.auth.api.RequiresPlatformRole;
@@ -54,15 +56,41 @@ class ArchitectureTest {
                 .satisfies(d -> assertThat(d).contains("UnguardedController.open()"));
     }
 
+    /**
+     * BR-SAAS-008: every controller of a module sold separately (People, T&A, Payroll; Recruitment once it exists)
+     * says whether the subscription gates it ({@code @Entitled}) or it is always on ({@code @Baseline}, R2-18), so a
+     * new controller is never left ungated by accident.
+     */
+    static final ArchRule SELLABLE_MODULE_CONTROLLERS_DECLARE_ENTITLEMENT = classes()
+            .that().areAnnotatedWith(RestController.class)
+            .and().resideInAnyPackage("vn.yourhrm.people..", "vn.yourhrm.attendance..", "vn.yourhrm.payroll..",
+                    "vn.yourhrm.recruitment..")
+            .should().beAnnotatedWith(Entitled.class).orShould().beAnnotatedWith(Baseline.class)
+            .because("BR-SAAS-008: a sellable module's endpoints are gated by the subscription or marked always-on");
+
+    @Test
+    void sellableModuleControllersDeclareTheirEntitlement() {
+        SELLABLE_MODULE_CONTROLLERS_DECLARE_ENTITLEMENT.check(PRODUCTION);
+    }
+
     @Test
     void tenantIsNeverReadFromRequestHeaders() {
         // Request headers may be read only by the TenantContextFilter (for the X-Request-Id correlation id) and the
         // ClientInfoResolver (User-Agent for the approval trail, BR-CORE-061) and the PlatformOperatorFilter (User-Agent
-        // of an operator request for the audit); none reads tenant, user or operator from them.
+        // of an operator request for the audit); none reads tenant, user or operator from them. IdempotencyKeyResolver
+        // reads the standard Idempotency-Key of a public API write (ADR-0014 §3); the key is stored per tenant (from
+        // the credential) and client, so it never decides the tenant (PM decision D-dev4-14, 2026-12-16).
+        // AgentApiController (P2C Dev3, BR-ATT-021) reads the X-Device-Credential of an on-premise connector agent:
+        // the tenant comes from the verified credential (AgentApiService, SHA-256 match), never from a tenant header.
+        // PayslipViewStepUp (SAAS-P2C-12, R2-Dev3) reads X-Yhrm-Client only to ask the installed PWA for a fresh
+        // step-up before payslips; it can only tighten access and never decides the tenant or the user.
         noClasses().that().resideInAPackage("vn.yourhrm..")
                 .and().doNotHaveSimpleName("TenantContextFilter")
                 .and().doNotHaveSimpleName("PlatformOperatorFilter")
                 .and().doNotHaveSimpleName("ClientInfoResolver")
+                .and().doNotHaveSimpleName("IdempotencyKeyResolver")
+                .and().doNotHaveSimpleName("AgentApiController")
+                .and().doNotHaveSimpleName("PayslipViewStepUp")
                 .should().callMethod(jakarta.servlet.http.HttpServletRequest.class, "getHeader", String.class)
                 .orShould().dependOnClassesThat().haveFullyQualifiedName("org.springframework.web.bind.annotation.RequestHeader")
                 .because("ADR-0003: tenant and user come only from the validated JWT, never from headers")
@@ -202,10 +230,14 @@ class ArchitectureTest {
         };
     }
 
-    /** A controller of the operator back-office: its class-level mapping is under {@code /api/v1/platform/}. */
+    /**
+     * A controller of the operator back-office: its class-level mapping is {@code /api/v1/platform} or under
+     * {@code /api/v1/platform/} (both are served by the operator security chain only).
+     */
     private static boolean isPlatformController(JavaClass owner) {
         return owner.tryGetAnnotationOfType(RequestMapping.class)
-                .map(m -> java.util.Arrays.stream(m.value()).anyMatch(p -> p.startsWith("/api/v1/platform/")))
+                .map(m -> java.util.Arrays.stream(m.value())
+                        .anyMatch(p -> p.equals("/api/v1/platform") || p.startsWith("/api/v1/platform/")))
                 .orElse(false);
     }
 

@@ -8,7 +8,13 @@ export const OVERTIME_STATUSES: OvertimeStatus[] = ['DRAFT', 'PENDING', 'APPROVE
 
 /** `OvertimeService.CONSENT_METHODS`: ESS (the employee's own action), PAPER (signed form), MANAGER_RECORDED. */
 export const CONSENT_METHODS = ['ESS', 'PAPER', 'MANAGER_RECORDED'] as const;
-export type ConsentMethod = (typeof CONSENT_METHODS)[number];
+export type ConsentMethod = (typeof CONSENT_METHODS)[number] | 'AUTO_DETECTED';
+
+/** `att.overtime_request.source`: planned before (PRE_APPROVAL) or detected from punches (DETECTED, BR-ATT-043). */
+export type OvertimeSource = 'PRE_APPROVAL' | 'DETECTED';
+/** `att.overtime_request.comp_choice`: overtime pay or time off in lieu (BR-ATT-050). */
+export const COMP_CHOICES = ['PAY', 'TOIL'] as const;
+export type CompChoice = (typeof COMP_CHOICES)[number];
 
 /** `att.overtime_result.ot_category` (overtime_result_category_ck): each minute falls into exactly one. */
 export const OT_CATEGORIES = ['OT-WD', 'OT-RD', 'OT-PH', 'OT-WD-N', 'OT-RD-N', 'OT-PH-N'] as const;
@@ -28,6 +34,18 @@ export interface Finding {
   message: string;
   data?: Record<string, unknown> | null;
 }
+
+// Dev3 ta-p2-r2 (D-ta-dev3-05)
+/** `OvertimeService.CapWarnings`: what the caps would say about a DRAFT if confirmed now (read-only, never blocks). */
+export interface OvertimeCapWarnings {
+  requestId: UUID;
+  workDate: ISODate;
+  plannedMinutes: number;
+  /** A finding will stop the confirmation unless an authorised override is given. */
+  wouldBlock: boolean;
+  findings: Finding[];
+}
+// end Dev3 ta-p2-r2
 
 /** `OvertimeService.CategoryMinutes`. */
 export interface CategoryMinutes {
@@ -58,6 +76,22 @@ export interface OvertimeRequestView {
   decidedAt?: ISOInstant | null;
   categories: CategoryMinutes[];
   version: number;
+  /** Dev3 ta-p2 (BR-ATT-043 / 050). */
+  source?: OvertimeSource | null;
+  compChoice?: CompChoice | null;
+}
+
+/** `OvertimeStore.DetectionRow`: what overtime detection found on a day (BR-ATT-043). */
+export interface OvertimeDetectionView {
+  id: UUID;
+  employmentId: UUID;
+  workDate: ISODate;
+  policySetId: UUID;
+  mode: 'CONFIRM' | 'AUTO';
+  uncoveredMin: number;
+  countedMin: number;
+  autoApprovedMin: number;
+  pendingConfirmMin: number;
 }
 
 /** `OvertimeService.Outcome`. */
@@ -81,9 +115,9 @@ export interface OvertimeResultView {
   legalPackId?: UUID | null;
 }
 
-/** `OvertimeService.CapView` (one per MONTH / YEAR). */
+/** `OvertimeService.CapView`: MONTH / YEAR per legal entity, PERSON_YEAR across the person's legal entities (BR-ATT-047). */
 export interface OvertimeCapView {
-  kind: 'MONTH' | 'YEAR';
+  kind: 'MONTH' | 'YEAR' | 'PERSON_YEAR';
   periodStart: ISODate;
   regime: OtRegime | string;
   capMin: number;
@@ -146,6 +180,18 @@ export const overtimeApi = {
     http.get<OvertimeResultView[]>(`${BASE}/employments/${employmentId}/overtime-results`, { params: { ...p } }),
   caps: (employmentId: UUID, date: ISODate) =>
     http.get<OvertimeCapView[]>(`${BASE}/employments/${employmentId}/overtime-caps`, { params: { date } }),
+  /** Dev3 ta-p2: PAY or TOIL before the approval (BR-ATT-050); the ESS variant acts on the caller's own request. */
+  chooseComp: (id: UUID, compChoice: CompChoice, self = false) =>
+    http.put<OvertimeRequestView>(`${BASE}${self ? '/me' : ''}/overtime-requests/${id}/comp-choice`, { compChoice }),
+  detections: (employmentId: UUID, p: RangeParams) =>
+    http.get<OvertimeDetectionView[]>(`${BASE}/employments/${employmentId}/overtime-detections`, { params: { ...p } }),
+  // Dev3 ta-p2-r2 (D-ta-dev3-05): cap warnings of detected drafts / of one draft; `self` = the ESS endpoint
+  capWarnings: (employmentId: UUID | undefined, p: RangeParams, self = false) =>
+    self
+      ? http.get<OvertimeCapWarnings[]>(`${BASE}/me/overtime-requests/cap-warnings`, { params: { ...p, employmentId } })
+      : http.get<OvertimeCapWarnings[]>(`${BASE}/employments/${employmentId}/overtime-requests/cap-warnings`, { params: { ...p } }),
+  requestCapWarnings: (id: UUID) => http.get<OvertimeCapWarnings>(`${BASE}/overtime-requests/${id}/cap-warnings`),
+  // end Dev3 ta-p2-r2
   regime: (legalEntityId: UUID, date: ISODate) =>
     http.get<OvertimeRegimeView>(`${BASE}/legal-entities/${legalEntityId}/overtime-regime`, { params: { date } }),
 };

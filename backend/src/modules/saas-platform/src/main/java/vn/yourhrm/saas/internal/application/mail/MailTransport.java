@@ -6,9 +6,19 @@ package vn.yourhrm.saas.internal.application.mail;
  */
 public interface MailTransport {
 
-    /** One message, From = {@code "<senderName>" <platform from address>}. */
+    /**
+     * One message, From = {@code "<senderName>" <fromAddress>}; {@code fromAddress} null = the platform address. A
+     * tenant's own address is set only for its verified sender domain (BR-SAAS-029: SPF includes the relay, DKIM
+     * selector delegated to the platform key, so the relay signs for that domain).
+     */
     record OutgoingMail(String senderName, String replyTo, String to, String subject, String body, boolean html,
-            String attachmentName, String attachmentType, byte[] attachment) {
+            String attachmentName, String attachmentType, byte[] attachment, String fromAddress) {
+
+        /** From the platform address. */
+        public OutgoingMail(String senderName, String replyTo, String to, String subject, String body, boolean html,
+                String attachmentName, String attachmentType, byte[] attachment) {
+            this(senderName, replyTo, to, subject, body, html, attachmentName, attachmentType, attachment, null);
+        }
     }
 
     /** A refusal that retrying cannot fix (invalid address, message rejected). */

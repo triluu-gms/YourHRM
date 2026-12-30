@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button, Card, Empty, Input, InputNumber, Space, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Checkbox, Empty, Input, InputNumber, Space, Tag, Tooltip, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { PermissionGate, usePermission } from '@/shared/auth';
@@ -7,7 +7,7 @@ import { ConfirmButton, DataTable, ProblemAlert, useFeedback } from '@/shared/co
 import { formatDate, formatDateTime } from '@/shared/format';
 import { AttendancePermissions as P } from '../../permissions';
 import type { HolidayCalendar, LunarDraft, LunarDraftLine } from './api';
-import { useDecideLunarDraft, useGenerateLunarDraft, useLunarDrafts } from './queries';
+import { useDecideLunarDraft, useGenerateLunarDraft, useGenerateLunarDraftRange, useLunarDrafts } from './queries';
 import { lunarLabel, useName } from './helpers';
 import { CALENDARS_NS } from './i18n';
 
@@ -25,16 +25,30 @@ export function LunarDraftsTab({ calendar }: { calendar: HolidayCalendar }) {
   const generate = useGenerateLunarDraft(calendar.id);
   const [year, setYear] = useState<number | null>(dayjs().year() + 1);
   const [before, setBefore] = useState<number | null>(1);
+  // P2C BR-ATT-002: the full VN pack (solar + lunar) and several years at once
+  const range = useGenerateLunarDraftRange(calendar.id);
+  const [fullPack, setFullPack] = useState(false);
+  const [toYear, setToYear] = useState<number | null>(null);
 
   const submit = async () => {
     if (!year) return;
     try {
-      const d = await generate.mutateAsync({ year, tetDaysBefore: before });
-      fb.done(tc('lunar.generated', { year: d.year }));
+      if (toYear && toYear > year) {
+        const r = await range.mutateAsync({ fromYear: year, toYear, tetDaysBefore: before, fullPack });
+        fb.done(
+          [tc('lunar.rangeGenerated', { count: r.drafts.length }), r.skippedYears.length ? tc('lunar.rangeSkipped', { years: r.skippedYears.join(', ') }) : '']
+            .filter(Boolean)
+            .join(' '),
+        );
+      } else {
+        const d = await generate.mutateAsync({ year, tetDaysBefore: before, fullPack });
+        fb.done(tc('lunar.generated', { year: d.year }));
+      }
     } catch {
       // shown below
     }
   };
+  const error = generate.error ?? range.error;
 
   const list = drafts.data ?? [];
   return (
@@ -46,12 +60,19 @@ export function LunarDraftsTab({ calendar }: { calendar: HolidayCalendar }) {
           <InputNumber<number> aria-label={tc('lunar.year')} min={2000} max={2100} value={year} onChange={setYear} />
           <Typography.Text>{tc('lunar.tetDaysBefore')}</Typography.Text>
           <InputNumber<number> aria-label={tc('lunar.tetDaysBefore')} min={0} max={4} value={before} onChange={setBefore} />
-          <Button type="primary" disabled={!year} loading={generate.isPending} onClick={() => void submit()}>
-            {tc('lunar.generate')}
+          <Typography.Text>{tc('lunar.toYear')}</Typography.Text>
+          <InputNumber<number> aria-label={tc('lunar.toYear')} min={2000} max={2100} value={toYear} onChange={setToYear} />
+          <Tooltip title={tc('lunar.fullPackHint')}>
+            <Checkbox checked={fullPack} onChange={(e) => setFullPack(e.target.checked)}>
+              {tc('lunar.fullPack')}
+            </Checkbox>
+          </Tooltip>
+          <Button type="primary" disabled={!year} loading={generate.isPending || range.isPending} onClick={() => void submit()}>
+            {toYear && year && toYear > year ? tc('lunar.generateRange') : tc('lunar.generate')}
           </Button>
         </Space>
       </PermissionGate>
-      {generate.error ? <ProblemAlert error={generate.error} style={{ marginBottom: 12 }} /> : null}
+      {error ? <ProblemAlert error={error} style={{ marginBottom: 12 }} /> : null}
       {drafts.error ? <ProblemAlert error={drafts.error} /> : null}
       {!drafts.isLoading && list.length === 0 ? <Empty description={tc('lunar.empty')} /> : null}
       {list.map((d) => (
@@ -89,6 +110,7 @@ function DraftCard({ calendar, draft }: { calendar: HolidayCalendar; draft: Luna
         <Space>
           {tc('lunar.draftTitle', { year: draft.year })}
           <Tag color={STATUS_COLOURS[draft.status]}>{tc(`lunar.status.${draft.status}`)}</Tag>
+          {draft.generator === 'VN_PACK' ? <Tag color="purple">{tc('lunar.generator.VN_PACK')}</Tag> : null}
         </Space>
       }
       extra={

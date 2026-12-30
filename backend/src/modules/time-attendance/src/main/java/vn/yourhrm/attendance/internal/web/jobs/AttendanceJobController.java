@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.attendance.api.AttendanceJobs.NightlySummary;
 import vn.yourhrm.attendance.api.AttendancePermissions;
 import vn.yourhrm.attendance.internal.application.jobs.NightlyJobService;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.common.time.BusinessClock;
 
@@ -16,6 +17,7 @@ import vn.yourhrm.shared.common.time.BusinessClock;
  * period review move, the full recalculation, the leave runs and the hold reconciliation. {@code today} defaults to
  * the business date.
  */
+@Entitled("module.att")
 @RestController
 @RequestMapping("/api/v1/attendance/jobs")
 class AttendanceJobController {

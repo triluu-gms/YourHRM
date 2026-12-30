@@ -8,6 +8,8 @@ export const bankKeys = {
   templates: (p: unknown) => ['pay', 'bank-files', 'templates', p] as const,
   files: (runId: UUID) => ['pay', 'bank-files', 'run', runId] as const,
   file: (id: UUID) => ['pay', 'bank-files', 'file', id] as const,
+  reconciliation: (id: UUID) => ['pay', 'bank-files', 'reconciliation', id] as const,
+  cash: (runId: UUID) => ['pay', 'bank-files', 'cash', runId] as const,
 };
 
 export const useBankTemplates = (params: { bankCode?: string; status?: string } = {}) =>
@@ -31,3 +33,13 @@ export const useTemplateStatus = () =>
 export const usePreviewTemplate = () => useMutation({ mutationFn: bankFilesApi.preview });
 export const useGenerateBankFiles = () => useInvalidating((a: { runId: UUID; body: GenerateBody }) => bankFilesApi.generate(a.runId, a.body));
 export const useMarkSent = () => useInvalidating((a: { id: UUID; version: number }) => bankFilesApi.markSent(a.id, a.version));
+
+// BR-PAY-111 / BR-PAY-112 (Dev4 pay-p2)
+export const useReconciliation = (id: UUID | null, enabled = true) =>
+  useQuery({ queryKey: bankKeys.reconciliation(id ?? ''), queryFn: () => bankFilesApi.reconciliation(id as UUID), enabled: !!id && enabled });
+export const useCashPayments = (runId: UUID | undefined, enabled = true) =>
+  useQuery({ queryKey: bankKeys.cash(runId ?? ''), queryFn: () => bankFilesApi.cash(runId as UUID), enabled: !!runId && enabled });
+export const useApproveFile = () => useInvalidating((a: { id: UUID; version: number }) => bankFilesApi.approve(a.id, a.version));
+export const useImportStatus = () => useInvalidating((a: { id: UUID; file: File }) => bankFilesApi.importStatus(a.id, a.file));
+export const useCashPaid = () =>
+  useInvalidating((a: { id: UUID; receiptNo: string | null; version: number }) => bankFilesApi.cashPaid(a.id, a.receiptNo, a.version));

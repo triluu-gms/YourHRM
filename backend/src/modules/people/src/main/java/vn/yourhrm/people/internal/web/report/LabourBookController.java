@@ -18,6 +18,7 @@ import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.internal.application.report.LabourBookService;
 import vn.yourhrm.people.internal.application.report.LabourBookService.Book;
 import vn.yourhrm.people.internal.application.report.LabourBookService.Export;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -25,6 +26,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * (national id decrypted for holders of the sensitive view, audited) and the PDF entry of one employee from the Core
  * template {@code HR_LABOUR_BOOK_ENTRY}.
  */
+@Entitled(value = "module.hr", legalEntityOf = "hr.employment", recordParam = "employmentId")
 @RestController
 @RequestMapping("/api/v1/people/reports/labour-book")
 class LabourBookController {
@@ -52,6 +54,14 @@ class LabourBookController {
                         .build().toString())
                 .contentType(MediaType.parseMediaType(x.mediaType()))
                 .body(x.content());
+    }
+
+    /** BR-PPL-140 (P2C): the whole book of the legal entity as one PDF (Core template HR_LABOUR_BOOK). */
+    @PostMapping("/pdf")
+    @RequiresPermission(PeoplePermissions.STATUTORY_REPORT_EXECUTE)
+    public Generated bookPdf(@RequestParam("legalEntityId") UUID legalEntityId,
+            @RequestParam(name = "asOf", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOf) {
+        return book.bookPdf(legalEntityId, asOf);
     }
 
     @PostMapping("/employments/{employmentId}/pdf")

@@ -31,6 +31,7 @@ import vn.yourhrm.people.internal.application.contract.ContractRecords.ContractV
 import vn.yourhrm.people.internal.application.contract.ContractService;
 import vn.yourhrm.people.internal.application.contract.ContractTerms;
 import vn.yourhrm.people.internal.application.contract.LabourTerms;
+import vn.yourhrm.shared.auth.api.Baseline;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.common.error.ApiException;
 
@@ -38,6 +39,7 @@ import vn.yourhrm.shared.common.error.ApiException;
  * Labour contracts of an employment (EP-PPL-06: US-PPL-047/048/050/052/056). Scope: the employee's data scope
  * through {@code EmployeeAccess} (404 when out of scope).
  */
+@Baseline("baseline.people.master")
 @RestController
 @RequestMapping("/api/v1/people")
 class ContractController {

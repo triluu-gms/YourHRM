@@ -1,0 +1,60 @@
+{
+  "title": "Tạm ứng lương",
+  "subTitle": "Đề nghị tạm ứng trong hạn mức, duyệt qua quy trình khoản vay, thu hồi ở kỳ lương chính của tháng khấu trừ",
+  "empty": "Chưa có đề nghị tạm ứng nào",
+  "pickFilter": "Chọn pháp nhân hoặc nhân viên.",
+  "mine": {
+    "title": "Tạm ứng lương của tôi",
+    "subTitle": "Đề nghị tạm ứng một phần lương; khoản tạm ứng được trừ ở kỳ lương của tháng khấu trừ",
+    "empty": "Bạn chưa có đề nghị tạm ứng nào"
+  },
+  "request": {
+    "button": "Đề nghị tạm ứng",
+    "title": "Đề nghị tạm ứng lương",
+    "submit": "Gửi đề nghị",
+    "hint": "Đề nghị được duyệt qua quy trình phê duyệt khoản vay; số tiền được trừ toàn bộ ở kỳ lương chính của tháng khấu trừ.",
+    "monthHint": "Tháng có kỳ lương chính trừ lại khoản tạm ứng.",
+    "employeeRequired": "Chọn nhân viên",
+    "amountRequired": "Nhập số tiền",
+    "overCap": "Vượt hạn mức còn lại của tháng",
+    "done": "Đã gửi đề nghị tạm ứng"
+  },
+  "cap": {
+    "available": "Còn được tạm ứng {available} (hạn mức {cap} = {pct} % lương thỏa thuận)",
+    "noSalary": "Chưa có lương thỏa thuận của tháng này: không tạm ứng được."
+  },
+  "channel": {
+    "OUTSIDE_PAYROLL": "Tài chính chi (tiền mặt / chuyển khoản)",
+    "ADVANCE_RUN": "Chi qua kỳ lương tạm ứng (OFFCYCLE)"
+  },
+  "status": {
+    "PENDING_APPROVAL": "Chờ duyệt",
+    "APPROVED": "Đã duyệt",
+    "REJECTED": "Bị từ chối",
+    "CANCELLED": "Đã hủy",
+    "PAID": "Đã chi",
+    "RECOVERED": "Đã thu hồi"
+  },
+  "action": {
+    "paid": "Đã chi",
+    "paidConfirm": "Ghi nhận đã chi khoản tạm ứng này?",
+    "paidDone": "Đã ghi nhận chi tạm ứng",
+    "cancel": "Hủy",
+    "cancelConfirm": "Hủy khoản tạm ứng này?",
+    "cancelDone": "Đã hủy đề nghị tạm ứng",
+    "withdraw": "Rút lại",
+    "withdrawConfirm": "Rút lại đề nghị tạm ứng?"
+  },
+  "field": {
+    "legalEntity": "Pháp nhân",
+    "employee": "Nhân viên",
+    "status": "Trạng thái",
+    "requestNo": "Số đề nghị",
+    "deductionMonth": "Tháng khấu trừ",
+    "amount": "Số tiền",
+    "capAmount": "Hạn mức",
+    "payChannel": "Hình thức chi",
+    "paidAt": "Ngày chi",
+    "reason": "Lý do"
+  }
+}

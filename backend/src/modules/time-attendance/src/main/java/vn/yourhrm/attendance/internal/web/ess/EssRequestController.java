@@ -26,6 +26,7 @@ import vn.yourhrm.attendance.internal.application.overtime.OvertimeService.Outco
 import vn.yourhrm.attendance.internal.application.overtime.OvertimeService.RequestView;
 import vn.yourhrm.attendance.internal.application.timesheet.CorrectionService.RequestInput;
 import vn.yourhrm.attendance.internal.infra.timesheet.TimesheetStore.CorrectionRow;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -33,6 +34,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * caller; {@code employmentId} only picks one of the caller's own concurrent employments.
  */
 @RestController
+@Entitled("module.att")
 @RequestMapping("/api/v1/attendance/me")
 class EssRequestController {
 
@@ -77,6 +79,17 @@ class EssRequestController {
             @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate to) {
         return requests.overtimeRequests(employmentId, from, to);
     }
+
+    // Dev3 ta-p2-r2 (D-ta-dev3-05): cap warnings of my detected overtime drafts (read-only)
+    @GetMapping("/overtime-requests/cap-warnings")
+    @RequiresPermission(AttendancePermissions.ESS_VIEW)
+    public List<vn.yourhrm.attendance.internal.application.overtime.OvertimeService.CapWarnings> overtimeCapWarnings(
+            @RequestParam(required = false) UUID employmentId,
+            @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate to) {
+        return requests.overtimeCapWarnings(employmentId, from, to);
+    }
+    // end Dev3 ta-p2-r2
 
     /** Self-registered overtime, with my consent, submitted at once (422 with the findings when a check blocks). */
     @PostMapping("/overtime-requests")

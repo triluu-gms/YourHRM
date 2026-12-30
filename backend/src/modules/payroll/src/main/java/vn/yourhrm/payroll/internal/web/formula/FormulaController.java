@@ -30,6 +30,7 @@ import vn.yourhrm.payroll.internal.application.formula.FormulaService.PublishRes
 import vn.yourhrm.payroll.internal.application.formula.FormulaService.Validation;
 import vn.yourhrm.payroll.internal.application.formula.FormulaService.VersionInput;
 import vn.yourhrm.payroll.internal.application.formula.FormulaService.VersionView;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.common.error.ApiException;
 
@@ -39,6 +40,7 @@ import vn.yourhrm.shared.common.error.ApiException;
  * and refuses unknown references, type errors and circular component dependencies. Number format in formulas: '.'
  * decimals and ',' between arguments (P9-02).
  */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll/formulas")
 class FormulaController {

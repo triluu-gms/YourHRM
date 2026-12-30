@@ -11,7 +11,8 @@ import vn.yourhrm.people.api.CompensationCatalogue;
 /**
  * Payroll's implementation of People's {@link CompensationCatalogue} SPI (IN-17, IF-PAY-P-01/P-02, US-PAY-016): once
  * registered, People refuses salary records naming an allowance component or pay scale Payroll does not define, and
- * warns on salaries outside the band.
+ * warns on salaries outside the band; expense types reimbursed through payroll must name an active, non-system EARNING
+ * component (PAY-P2C-07, 422 {@code unknown-pay-component}).
  *
  * <p>On by default (decision 2026-12-02); {@code yhrm.payroll.people-catalogue.enabled=false} switches it off and
  * People falls back to its "any code accepted" stub. Tenants (and the sample data) must therefore have their allowance
@@ -31,6 +32,11 @@ class PeopleCompensationCatalogue implements CompensationCatalogue {
     @Override
     public boolean isAllowanceComponent(String componentCode, LocalDate asOf) {
         return query.isAllowanceComponent(componentCode, asOf);
+    }
+
+    @Override
+    public boolean isReimbursementComponent(String componentCode, LocalDate asOf) {
+        return query.isReimbursementComponent(componentCode, asOf);
     }
 
     @Override

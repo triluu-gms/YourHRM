@@ -68,7 +68,16 @@ export const DAY_STATUSES = [
 ] as const;
 export const DAY_TYPES = ['WORKDAY', 'REST_DAY', 'PUBLIC_HOLIDAY', 'SUBSTITUTE_HOLIDAY', 'COMPANY_HOLIDAY'] as const;
 /** Exceptions set by `DayCalculator`; `DayModel.BLOCKING` block the close. */
-export const EXCEPTIONS = ['MISSING_IN', 'MISSING_OUT', 'ABSENT_NO_CODE', 'LATE', 'EARLY', 'CODE_NOT_APPLIED_OFF_DAY'] as const;
+export const EXCEPTIONS = [
+  'MISSING_IN',
+  'MISSING_OUT',
+  'ABSENT_NO_CODE',
+  'LATE',
+  'EARLY',
+  'CODE_NOT_APPLIED_OFF_DAY',
+  // Dev2 ta-p2-r2 (D-ta-int-04): blocking, set when the legal entity requires a check-in on WFH days
+  'WFH_MISSING_CHECKIN',
+] as const;
 
 export interface CodeQty {
   code: string;
@@ -143,6 +152,8 @@ export interface CorrectionRow {
   createdAt: ISOInstant;
   createdBy?: UUID | null;
   version: number;
+  /** Correction evidence the request cites (BR-ATT-036), opened through `/timesheet-corrections/{id}/attachments`. */
+  attachmentDocumentIds?: UUID[] | null;
 }
 
 /** `PunchStore.PunchRow` (restated: the devices area owns its own copy). `localTs` is the device's local time. */

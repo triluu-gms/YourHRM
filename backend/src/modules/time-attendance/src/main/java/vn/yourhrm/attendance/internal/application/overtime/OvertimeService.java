@@ -91,7 +91,7 @@ public class OvertimeService {
             Instant plannedStartAt, Instant plannedEndAt, int plannedMinutes, String reason, String status,
             boolean employeeConsent, String consentMethod, Instant consentAt, boolean protectedWorker,
             boolean capOverride, String capOverrideReason, UUID workflowInstanceId, Instant decidedAt,
-            List<CategoryMinutes> categories, int version) {
+            List<CategoryMinutes> categories, int version, String source, String compChoice) {
     }
 
     public record Outcome(RequestView request, boolean submitted, List<Finding> findings) {
@@ -230,7 +230,8 @@ public class OvertimeService {
 
     /**
      * The employee declines overtime a manager planned (ESS): only a DRAFT request still waiting for the consent of the
-     * caller themself. The request is cancelled; the reason goes to the audit trail.
+     * caller themself. The request is cancelled; the reason goes to the audit trail and the user who planned it is
+     * notified ({@code att.OvertimeConsentDeclined}, after commit).
      */
     @AttTransactional
     public RequestView decline(UUID id, String reason) {
@@ -251,6 +252,9 @@ public class OvertimeService {
             details.put("reason", blankToNull(reason));
         }
         audit.record(new BusinessAction("DECLINE", "att", "overtime_request", id, r.legalEntityId(), details));
+        if (r.createdBy() != null && !r.createdBy().equals(actor())) {
+            consentNotifier.consentDeclined(r.createdBy(), id, r.workDate());
+        }
         return view(id);
     }
 
@@ -335,6 +339,53 @@ public class OvertimeService {
         return Map.of("overtimeStatus", status);
     }
 
+    // Dev3 ta-p2 (BR-ATT-043): automatic approval of detected overtime under an AUTO detection policy
+
+    /**
+     * Approves a DETECTED draft without a person (AUTO detection policy, BR-ATT-043) when every check passes apart
+     * from the consent: not for a protected worker, not above a daily / monthly / annual cap (no override), not in a
+     * closed period. The consent is recorded as {@code AUTO_DETECTED} and the minutes go straight to approved in the
+     * cap ledger (no Core workflow). Returns false, leaving the draft unchanged for confirmation, otherwise.
+     */
+    @AttTransactional
+    public boolean autoApprove(UUID id) {
+        RequestRow r = store.requestForUpdate(id).orElseThrow(() -> ApiException.notFound("Overtime request", id));
+        if (!"DRAFT".equals(r.status()) || !"DETECTED".equals(r.source())) {
+            return false;
+        }
+        Checked c;
+        try {
+            c = check(r, null, true);
+        } catch (ApiException e) {
+            // thrown inside this proxy call so the joined transaction is not marked rollback-only
+            if ("legal-parameter-missing".equals(e.code())) {
+                return false;
+            }
+            throw e;
+        }
+        boolean blocked = c.protectedWorker() || c.findings().stream()
+                .anyMatch(f -> f.blocking() && !"consent-required".equals(f.code())
+                        || "ot-cap-day-exceeded".equals(f.code()));
+        if (blocked) {
+            return false;
+        }
+        store.recordConsent(id, AUTO_DETECTED);
+        store.markPending(id, false, false, null);
+        store.adjustLedger(c.month().id(), r.plannedMinutes(), 0, 0);
+        store.adjustLedger(c.year().id(), r.plannedMinutes(), 0, 0);
+        RequestRow pending = store.requestForUpdate(id).orElseThrow();
+        store.decide(id, "APPROVED", null);
+        approve(pending, c.limits());
+        audit.record(new BusinessAction("AUTO_APPROVE", "att", "overtime_request", id, r.legalEntityId(),
+                Map.of("workDate", r.workDate().toString(), "minutes", String.valueOf(r.plannedMinutes()))));
+        notifyCapThresholds(r, c);
+        return true;
+    }
+
+    /** Consent method of overtime approved by an AUTO detection policy (BR-ATT-043). */
+    public static final String AUTO_DETECTED = "AUTO_DETECTED";
+    // end Dev3 ta-p2
+
     // ================================================================================================= reads
 
     @AttTransactional(readOnly = true)
@@ -357,6 +408,68 @@ public class OvertimeService {
         require(AttendancePermissions.OVERTIME_VIEW, employmentId, to);
         return store.results(employmentId, from, to);
     }
+
+    /** Detected overtime per day (BR-ATT-043, Dev3 ta-p2). */
+    @AttTransactional(readOnly = true)
+    public List<OvertimeStore.DetectionRow> detections(UUID employmentId, LocalDate from, LocalDate to) {
+        range(from, to);
+        require(AttendancePermissions.OVERTIME_VIEW, employmentId, to);
+        return store.detections(employmentId, from, to);
+    }
+
+    // Dev3 ta-p2-r2 (D-ta-dev3-05): cap warnings on detected drafts, read-only
+
+    /**
+     * What the daily / monthly / annual caps (and the consecutive-days warning) would say about a DRAFT if it were
+     * confirmed now. {@code wouldBlock} = a finding that will stop the confirmation unless an authorised override is
+     * given. Advisory only: nothing is locked or written.
+     */
+    public record CapWarnings(UUID requestId, LocalDate workDate, int plannedMinutes, boolean wouldBlock,
+            List<Finding> findings) {
+    }
+
+    /** Cap warnings of the employment's DETECTED drafts with a work date in the range. */
+    @AttTransactional(readOnly = true)
+    public List<CapWarnings> capWarnings(UUID employmentId, LocalDate from, LocalDate to) {
+        range(from, to);
+        require(AttendancePermissions.OVERTIME_VIEW, employmentId, to);
+        return capWarningsOf(employmentId, from, to);
+    }
+
+    /** {@link #capWarnings} without the permission check (ESS: the caller's own employment). */
+    @AttTransactional(readOnly = true)
+    public List<CapWarnings> capWarningsOf(UUID employmentId, LocalDate from, LocalDate to) {
+        range(from, to);
+        return store.requestsOfEmployment(employmentId, from, to).stream()
+                .filter(r -> "DETECTED".equals(r.source()) && "DRAFT".equals(r.status()))
+                .map(this::capWarnings).toList();
+    }
+
+    /** Cap warnings of one DRAFT request (any source). */
+    @AttTransactional(readOnly = true)
+    public CapWarnings capWarnings(UUID id) {
+        RequestRow r = store.request(id).orElseThrow(() -> ApiException.notFound("Overtime request", id));
+        require(AttendancePermissions.OVERTIME_VIEW, r.employmentId(), r.workDate());
+        if (!"DRAFT".equals(r.status())) {
+            return new CapWarnings(id, r.workDate(), r.plannedMinutes(), false, List.of());
+        }
+        return capWarnings(r);
+    }
+
+    private CapWarnings capWarnings(RequestRow r) {
+        List<Finding> found;
+        try {
+            found = check(r, null, false).findings().stream()
+                    .filter(f -> f.code().startsWith("ot-cap-") || "ot-consecutive-days".equals(f.code()))
+                    .toList();
+        } catch (ApiException e) {
+            // e.g. a legal parameter missing: the confirmation will say so, the preview only warns
+            found = List.of(new Finding("cap-check-unavailable", "WARN", e.getMessage(), Map.of("cause", e.code())));
+        }
+        return new CapWarnings(r.id(), r.workDate(), r.plannedMinutes(), found.stream().anyMatch(Finding::blocking),
+                found);
+    }
+    // end Dev3 ta-p2-r2
 
     /** {@link #list} without the permission check (ESS: the caller's own employment, BR-ATT-080). */
     @AttTransactional(readOnly = true)
@@ -386,8 +499,19 @@ public class OvertimeService {
         LocalDate year = date.withDayOfYear(1);
         Map<String, LedgerRow> rows = new LinkedHashMap<>();
         store.ledgerOfEmployment(employmentId, month, year).forEach(l -> rows.put(l.periodKind(), l));
-        return List.of(capView("MONTH", month, limits.monthCapMin(), limits, rows.get("MONTH")),
-                capView("YEAR", year, limits.yearCapMin(), limits, rows.get("YEAR")));
+        List<CapView> out = new ArrayList<>(List.of(
+                capView("MONTH", month, limits.monthCapMin(), limits, rows.get("MONTH")),
+                capView("YEAR", year, limits.yearCapMin(), limits, rows.get("YEAR"))));
+        // Dev3 ta-p2 (BR-ATT-047): the person's usage across legal entities when that cap applies
+        UUID person = store.employment(employmentId).map(EmploymentFacts::personId).orElse(null);
+        if (person != null && !OvertimePolicy.CAP_SCOPE_LE.equals(
+                policy.annualCapScope(p.legalEntityId(), p.locationId(), date))) {
+            int used = store.personYearUsed(person, year);
+            out.add(new CapView("PERSON_YEAR", year, limits.regime(), limits.yearCapMin(), 0, 0, 0, 0, 0, used,
+                    OvertimeRules.cap("PERSON_YEAR", limits.yearCapMin(), used, 0, limits.warnPercent()).level()
+                            .name()));
+        }
+        return out;
     }
 
     /** The legal entity's annual regime and whether the 300-hour notice is still to be recorded (BR-ATT-049). */
@@ -491,6 +615,19 @@ public class OvertimeService {
             f.add(d);
         }
 
+        // Dev3 ta-p2 (BR-ATT-051): overtime on too many consecutive days without time off (warning only)
+        Integer maxRun = policy.maxConsecutiveDays(r.legalEntityId(), p == null ? null : p.locationId(), r.workDate())
+                .orElse(null);
+        if (maxRun != null && maxRun > 0) {
+            int run = OvertimeRules.consecutiveDays(store.overtimeDays(r.employmentId(),
+                    r.workDate().minusDays(maxRun + 1L), r.workDate().plusDays(maxRun + 1L), r.id()), r.workDate());
+            if (run > maxRun) {
+                f.add(new Finding("ot-consecutive-days", "WARN", "Overtime on " + run + " consecutive days (more than "
+                        + maxRun + "): time off is due (ND145 Art. 62)", Map.of("days", run, "maxDays", maxRun)));
+            }
+        }
+        // end Dev3 ta-p2
+
         // monthly and annual caps per legal entity (BR-ATT-046, 047 P1), 300-hour notice (BR-ATT-049)
         if (limits.noticeMissing()) {
             f.add(Finding.warn("ot-300h-notice-missing", "The legal entity is set to the 300-hour regime but the"
@@ -498,6 +635,14 @@ public class OvertimeService {
         }
         LocalDate month = r.workDate().withDayOfMonth(1);
         LocalDate year = r.workDate().withDayOfYear(1);
+        // Dev3 ta-p2 (BR-ATT-047): annual cap per legal entity, per person across legal entities, or both
+        String capScope = policy.annualCapScope(r.legalEntityId(), p == null ? null : p.locationId(), r.workDate());
+        UUID person = emp == null ? null : emp.personId();
+        boolean personCap = person != null && !OvertimePolicy.CAP_SCOPE_LE.equals(capScope);
+        if (personCap && lock) {
+            store.lockPersonYear(person, year);
+        }
+        // end Dev3 ta-p2
         LedgerRow m;
         LedgerRow y;
         if (lock) {
@@ -512,18 +657,28 @@ public class OvertimeService {
             y = rows.get("YEAR");
         }
         boolean exceeded = false;
-        for (CapStatus s : List.of(
-                OvertimeRules.cap("MONTH", limits.monthCapMin(), m == null ? 0 : m.usedMin(), r.plannedMinutes(),
-                        limits.warnPercent()),
-                OvertimeRules.cap("YEAR", limits.yearCapMin(), y == null ? 0 : y.usedMin(), r.plannedMinutes(),
-                        limits.warnPercent()))) {
-            String k = s.kind().toLowerCase(Locale.ROOT);
+        List<CapStatus> caps = new ArrayList<>();
+        caps.add(OvertimeRules.cap("MONTH", limits.monthCapMin(), m == null ? 0 : m.usedMin(), r.plannedMinutes(),
+                limits.warnPercent()));
+        if (!OvertimePolicy.CAP_SCOPE_PERSON.equals(capScope) || person == null) {
+            caps.add(OvertimeRules.cap("YEAR", limits.yearCapMin(), y == null ? 0 : y.usedMin(), r.plannedMinutes(),
+                    limits.warnPercent()));
+        }
+        if (personCap) {
+            // the request's own pending minutes are not in the ledger yet (a DRAFT); the cap of the request's LE applies
+            caps.add(OvertimeRules.cap("PERSON_YEAR", limits.yearCapMin(), store.personYearUsed(person, year),
+                    r.plannedMinutes(), limits.warnPercent()));
+        }
+        for (CapStatus s : caps) {
+            String k = s.kind().toLowerCase(Locale.ROOT).replace('_', '-');
+            String label = "PERSON_YEAR".equals(s.kind()) ? "yearly (all legal entities)"
+                    : s.kind().toLowerCase(Locale.ROOT) + "ly";
             if (s.level() == Level.WARN) {
                 f.add(new Finding("ot-cap-" + k + "-warning", "WARN", "Overtime reaches " + percent(s)
-                        + " % of the " + k + "ly cap of " + hours(s.capMin()) + " h", capData(s)));
+                        + " % of the " + label + " cap of " + hours(s.capMin()) + " h", capData(s)));
             } else if (s.level() == Level.EXCEEDED) {
                 exceeded = true;
-                f.add(new Finding("ot-cap-" + k + "-exceeded", "BLOCK", "Overtime exceeds the " + k + "ly cap of "
+                f.add(new Finding("ot-cap-" + k + "-exceeded", "BLOCK", "Overtime exceeds the " + label + " cap of "
                         + hours(s.capMin()) + " h by " + s.excessMin() + " min", capData(s)));
             }
         }
@@ -645,7 +800,8 @@ public class OvertimeService {
         return new RequestView(r.id(), r.employmentId(), r.legalEntityId(), r.requestGroupId(), r.workDate(),
                 r.plannedStartAt(), r.plannedEndAt(), r.plannedMinutes(), r.reason(), r.status(),
                 r.employeeConsent(), r.consentMethod(), r.consentAt(), r.protectedWorkerFlag(), r.capOverride(),
-                r.capOverrideReason(), r.workflowInstanceId(), r.decidedAt(), categories, r.version());
+                r.capOverrideReason(), r.workflowInstanceId(), r.decidedAt(), categories, r.version(), r.source(),
+                r.compChoice());
     }
 
     private static CategoryMinutes minutes(Bucket b) {
@@ -677,6 +833,9 @@ public class OvertimeService {
             s.put("reason", r.reason());
         }
         s.put("capOverride", c.override());
+        // Dev3 ta-p2 (BR-ATT-051): the approver sees the consecutive-days warning
+        c.findings().stream().filter(x -> "ot-consecutive-days".equals(x.code())).findFirst()
+                .ifPresent(x -> s.put("consecutiveOtDays", x.data().get("days")));
         s.put("protectedWorker", c.protectedWorker());
         return s;
     }

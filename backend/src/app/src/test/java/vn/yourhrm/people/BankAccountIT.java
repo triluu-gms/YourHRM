@@ -193,6 +193,10 @@ class BankAccountIT extends IntegrationTest {
         var banked = TenantContext.callWith(new TenantContext(w.tenant(), w.hr().userId(), null, "t", null),
                 () -> payee.personsWithActiveAccount(java.util.List.of(person, stranger), LocalDate.of(2026, 7, 1)));
         assertThat(banked).containsExactly(person);
+        // PAY-P2-25: counted the same way for Payroll's split-pay limit check (BR-PAY-111)
+        var counts = TenantContext.callWith(new TenantContext(w.tenant(), w.hr().userId(), null, "t", null),
+                () -> payee.activeAccountCounts(java.util.List.of(person, stranger), LocalDate.of(2026, 7, 1)));
+        assertThat(counts).containsExactly(java.util.Map.entry(person, 2));
         var beforeAny = TenantContext.callWith(new TenantContext(w.tenant(), w.hr().userId(), null, "t", null),
                 () -> payee.personsWithActiveAccount(java.util.List.of(person), LocalDate.of(1990, 1, 1)));
         assertThat(beforeAny).isEmpty();
@@ -226,6 +230,47 @@ class BankAccountIT extends IntegrationTest {
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/people/persons/" + person + "/bank-accounts").with(as(PPL.hrAdmin(FIX.tenant("bank-x")))))
                 .andExpect(status().isNotFound());
+    }
+
+    /**
+     * PAY-P2C-10 (PAY-P2-25): a third ACTIVE account overlapping two others is refused when requested, and checked
+     * again when the approval completes; a third account after one of them ended is fine; a new default account replaces
+     * the old default and is not counted twice.
+     */
+    @Test
+    void aThirdOverlappingActiveAccountIsRefusedOnRequestAndOnApproval() throws Exception {
+        World w = world("bank-limit");
+        UUID person = w.emp().personId();
+        UUID def = id(create(w.hr(), person, account("1000200030", "NGUYEN ANH", "REMAINDER", "null", "2026-01-01"))
+                .andExpect(status().isCreated()));
+        decide(w.approver(), def, "APPROVE");
+        UUID a = id(create(w.hr(), person, """
+                {"bankCode":"%s","accountNo":"2000300040","holderName":"NGUYEN ANH","splitType":"PERCENT",
+                 "splitValue":30,"validFrom":"2026-01-01","validTo":"2026-07-01"}""".formatted(BANK))
+                .andExpect(status().isCreated()));
+        // B is requested while A is still pending: two ACTIVE accounts at most, so the request is accepted
+        UUID b = id(create(w.hr(), person, account("3000400050", "NGUYEN ANH", "FIXED", "1000000", "2026-03-01"))
+                .andExpect(status().isCreated()));
+        decide(w.approver(), a, "APPROVE");
+        assertThat(account(a)).containsEntry("status", "ACTIVE");
+        // ... and refused when its approval completes: default + A + B on 2026-03-01
+        decide(w.approver(), b, "APPROVE");
+        assertThat(account(b)).containsEntry("status", "REJECTED");
+
+        create(w.hr(), person, account("4000500060", "NGUYEN ANH", "FIXED", "1000000", "2026-02-01"))
+                .andExpect(status().is(422)).andExpect(jsonPath("$.code").value("too-many-salary-accounts"))
+                .andExpect(jsonPath("$.date").value("2026-02-01"));
+        // a third account starting when A has ended
+        UUID d = id(create(w.hr(), person, account("5000600070", "NGUYEN ANH", "FIXED", "1000000", "2026-07-01"))
+                .andExpect(status().isCreated()));
+        decide(w.approver(), d, "APPROVE");
+        assertThat(account(d)).containsEntry("status", "ACTIVE");
+        // a new default account ends the old one on approval: D + the new default = 2
+        UUID def2 = id(create(w.hr(), person, account("6000700080", "NGUYEN ANH", "REMAINDER", "null",
+                "2026-08-01")).andExpect(status().isCreated()));
+        decide(w.approver(), def2, "APPROVE");
+        assertThat(account(def2)).containsEntry("status", "ACTIVE");
+        assertThat(account(def).get("valid_to")).isEqualTo(java.sql.Date.valueOf("2026-08-01"));
     }
 
     @Test

@@ -53,3 +53,28 @@ export function useEndSession() {
     onSuccess: (identity) => qc.setQueryData(myIdentityKey, identity),
   });
 }
+
+export const linkKeys = {
+  links: ['saas', 'ess', 'links'] as const,
+  tenants: ['saas', 'ess', 'tenants'] as const,
+};
+
+export const useMyLinks = () => useQuery({ queryKey: linkKeys.links, queryFn: essApi.links });
+
+export const useMyTenants = () => useQuery({ queryKey: linkKeys.tenants, queryFn: essApi.tenants });
+
+export const useLinkCode = () => useMutation({ mutationFn: essApi.linkCode });
+
+/** Redeem a code / unlink: both refresh my links and my tenant switcher (BR-SAAS-044). */
+export function useLinkCommands() {
+  const qc = useQueryClient();
+  const refresh = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: linkKeys.links }),
+      qc.invalidateQueries({ queryKey: linkKeys.tenants }),
+    ]);
+  return {
+    redeem: useMutation({ mutationFn: (code: string) => essApi.redeemLink(code), onSuccess: refresh }),
+    unlink: useMutation({ mutationFn: (id: UUID) => essApi.unlink(id), onSuccess: refresh }),
+  };
+}

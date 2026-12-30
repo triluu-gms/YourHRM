@@ -1,6 +1,6 @@
 import { Alert, type AlertProps } from 'antd';
 import { useTranslation } from 'react-i18next';
-import { ApiProblem } from '@/shared/api';
+import { ApiProblem, problemMessageParams } from '@/shared/api';
 
 /** A rule violation carried by a problem (`violations` extension), e.g. the dependant eligibility checks. */
 interface Violation {
@@ -15,7 +15,8 @@ const monthLabel = (iso?: string) => (iso && /^\d{4}-\d{2}/.test(iso) ? `${iso.s
  * Shows an API problem (RFC 9457) translated by its `code`, with field errors or rule violations when present.
  * The server's `detail` is English (FE-BUG-010): it is the message only when the code has no translation, and is
  * added under a translated title only when the UI is in English. Violations are translated by
- * `error.violation-<code>` (params: `month` as MM/YYYY), falling back to their server message.
+ * `error.violation-<code>` (params: `month` as MM/YYYY), falling back to their server message. The message itself gets
+ * `problemMessageParams` (e.g. `maxMb` for `upload-too-large`).
  */
 export function ProblemAlert({ error, ...rest }: { error: unknown } & Omit<AlertProps, 'message' | 'type'>) {
   const { t, i18n } = useTranslation();
@@ -23,7 +24,7 @@ export function ProblemAlert({ error, ...rest }: { error: unknown } & Omit<Alert
   if (error instanceof ApiProblem) {
     const { code, detail, errors } = error.problem;
     const translated = i18n.exists(`error.${code}`);
-    const message = translated ? t(`error.${code}`) : (detail ?? t('error.generic'));
+    const message = translated ? t(`error.${code}`, problemMessageParams(error.problem)) : (detail ?? t('error.generic'));
     const violations = Array.isArray(error.problem.violations)
       ? (error.problem.violations as Violation[]).filter((v) => v && typeof v.code === 'string')
       : [];

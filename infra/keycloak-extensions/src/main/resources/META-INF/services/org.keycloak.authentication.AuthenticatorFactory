@@ -1,1 +1,3 @@
 vn.yourhrm.keycloak.otp.EmailOtpAuthenticatorFactory
+vn.yourhrm.keycloak.sso.SsoOnlyPasswordGuardFactory
+vn.yourhrm.keycloak.sso.SsoJitLinkAuthenticatorFactory

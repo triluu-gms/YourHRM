@@ -13,9 +13,11 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.application.paygroup.PayGroupAccessService;
 import vn.yourhrm.payroll.internal.application.paygroup.PayGroupAccessService.AccessList;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /** Named users of a confidential pay group (US-PAY-109, BR-PAY-120). */
+@Entitled(value = "module.pay", legalEntityOf = "pay.pay-group", recordParam = "payGroupId")
 @RestController
 @RequestMapping("/api/v1/payroll/pay-groups/{payGroupId}/access")
 class PayGroupAccessController {

@@ -40,6 +40,17 @@ public interface WorkflowService {
     void cancelByOwner(UUID instanceId, String reason);
 
     /**
+     * The owner module escalates an open instance of its own subject now, whatever the SLA (BR-ATT-084: requests
+     * still pending N days before the attendance period closes): every pending approval task moves to the next
+     * manager above its assignee, else an HR Admin covering the request, as an SLA escalation does (at most the same
+     * number of levels); a task that cannot move gets an overdue notice. Returns the number of tasks moved; a closed
+     * instance is left as it is (0).
+     */
+    default int escalateByOwner(UUID instanceId, String reason) {
+        return 0;
+    }
+
+    /**
      * @param processTypeCode   registered process type
      * @param subjectType       the owner's record type, e.g. {@code att.leave_request}
      * @param subjectId         the owner's record id (soft reference)

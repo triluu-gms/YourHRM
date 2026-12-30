@@ -27,6 +27,7 @@
     "workflow": "Quy trình & phê duyệt",
     "myTasks": "Việc của tôi",
     "myRequests": "Yêu cầu của tôi",
+    "myDelegations": "Ủy quyền phê duyệt",
     "workflowConsole": "Giám sát workflow",
     "workflowDefinitions": "Định nghĩa workflow",
     "notifications": "Thông báo",
@@ -60,7 +61,14 @@
       "empty": "Không tìm thấy chức năng phù hợp",
       "hint": "↑ ↓ để chọn · Enter để mở · Esc để đóng"
     },
-    "workspaces": "Phân hệ"
+    "workspaces": "Phân hệ",
+    "grantRequests": "Yêu cầu cấp quyền đặc quyền",
+    "sodRules": "Phân tách nhiệm vụ (SoD)",
+    "notificationTemplateOverrides": "Tùy chỉnh mẫu thông báo",
+    "notificationPreferences": "Tùy chọn thông báo",
+    "codeLists": "Danh mục của công ty",
+    "customFields": "Trường tùy chỉnh",
+    "configTransfer": "Chuyển cấu hình"
   },
   "action": {
     "create": "Tạo mới",
@@ -179,7 +187,12 @@
     "english": "English",
     "unknownEmployee": "Nhân viên ngoài phạm vi xem",
     "unknownRef": "(không xác định)",
-    "searchEmployee": "Tìm theo tên hoặc mã nhân viên"
+    "searchEmployee": "Tìm theo tên hoặc mã nhân viên",
+    "searchUser": "Tìm người dùng theo tên (ít nhất 2 ký tự)",
+    "noUsersFound": "Không tìm thấy người dùng",
+    "customFields": "Trường tùy chỉnh",
+    "customFieldRequired": "Trường này là bắt buộc",
+    "customFieldMaskedHint": "Giá trị hiện tại đang được che; để trống để giữ nguyên."
   },
   "error": {
     "title": "Đã xảy ra lỗi",
@@ -192,10 +205,15 @@
     "stale-version": "Bản ghi đã được người khác thay đổi. Tải lại và thử lại.",
     "data-conflict": "Thay đổi xung đột với dữ liệu hiện có (trùng lặp hoặc đang được tham chiếu).",
     "validation-failed": "Dữ liệu không hợp lệ.",
+    "upload-too-large": "Tệp tải lên quá lớn: vượt giới hạn {maxMb} MB. Hãy chọn tệp nhỏ hơn hoặc tải từng tệp.",
     "unknown-user": "Tài khoản của bạn chưa được liên kết với tenant này.",
     "user-inactive": "Tài khoản của bạn đang bị vô hiệu hóa.",
     "invalid-credentials": "Tên đăng nhập hoặc mật khẩu không đúng.",
-    "idp-unreachable": "Không kết nối được máy chủ xác thực."
+    "idp-unreachable": "Không kết nối được máy chủ xác thực.",
+    "feature-not-entitled": "Gói thuê bao của bạn chưa có tính năng này. Liên hệ quản trị viên để đăng ký thêm module.",
+    "feature-read-only": "Module này đã hết hạn trong gói thuê bao: dữ liệu vẫn xem được nhưng không thể thay đổi.",
+    "tenant-read-only": "Tài khoản tổ chức đang bị tạm ngưng (chỉ xem): không thể lưu thay đổi.",
+    "tenant-locked": "Tài khoản tổ chức đang bị khóa: chỉ Chủ sở hữu tenant được đăng nhập."
   },
   "login": {
     "title": "Đăng nhập YourHRM",
@@ -308,5 +326,15 @@
   "browser": {
     "unsupported": "Trình duyệt của bạn không được hỗ trợ. Một số trang có thể hoạt động không đúng.",
     "supported": "Hãy dùng một trong hai phiên bản mới nhất của Chrome, Edge, Safari hoặc Firefox."
+  },
+  "supportSession": {
+    "active": "Nhân viên hỗ trợ YourHRM đang thao tác trên dữ liệu công ty theo quyền hỗ trợ đã được duyệt.",
+    "impersonating": "Nhân viên hỗ trợ YourHRM đang xem dưới vai trò người dùng {user}.",
+    "readOnly": "Chỉ đọc",
+    "readWrite": "Đọc và ghi",
+    "masked": "dữ liệu nhạy cảm bị che",
+    "unmasked": "dữ liệu nhạy cảm được hiển thị",
+    "expires": "đến {at}",
+    "blocked": "chặn phê duyệt, đổi mật khẩu/MFA, phát hành lương và ký tài liệu"
   }
 }

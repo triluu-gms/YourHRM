@@ -11,12 +11,14 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.application.formula.FormulaAuthoringService;
 import vn.yourhrm.payroll.internal.application.formula.FormulaAuthoringService.Dependencies;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
  * The dependency list of a pay component on a date (US-PAY-007, BR-PAY-005): the formula it uses and everything that
  * formula references, the components it depends on and the components that depend on it, directly and transitively.
  */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll/components")
 class ComponentDependencyController {

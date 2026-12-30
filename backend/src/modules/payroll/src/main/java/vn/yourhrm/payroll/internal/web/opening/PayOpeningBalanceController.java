@@ -15,6 +15,7 @@ import vn.yourhrm.payroll.internal.application.opening.ComparisonElementService.
 import vn.yourhrm.payroll.internal.application.opening.OpeningReportService;
 import vn.yourhrm.payroll.internal.application.opening.OpeningReportService.Report;
 import vn.yourhrm.payroll.internal.application.opening.OpeningReportService.SignoffRequest;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -22,6 +23,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * and column mapping of the pre-go-live comparison (US-PAY-108). The loads themselves are Core import jobs of the
  * types OB_YTD_PAYROLL, OB_SI_HISTORY and OB_LOAN.
  */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll/opening-balances")
 class PayOpeningBalanceController {

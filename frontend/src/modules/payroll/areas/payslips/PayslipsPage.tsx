@@ -11,7 +11,7 @@ import { PayrollPermissions as P } from '../../permissions';
 import { PAYSLIP_STATUSES, type Payslip, type PrintBatch } from './api';
 import { useBatchPdf, useIssuePayslips, useNeedsPrint, usePayslips, usePrint, usePrintBatches, usePrintList, usePublishDue } from './queries';
 import { PayslipDrawer } from './PayslipDrawer';
-import { PayslipStatusTag } from './components';
+import { PayslipStatusTag, ReversedTag } from './components';
 import { PAYSLIPS_NS } from './i18n';
 
 /** Payslips of an approved run (US-PAY-093..097): issue, publish, see, resend, and the print list and batches. */
@@ -126,7 +126,16 @@ function PayslipList({ runId }: { runId: UUID }) {
             ),
           },
           { title: t('field.fullName'), dataIndex: 'fullName' },
-          { title: tc('field.status'), dataIndex: 'status', render: (x: string) => <PayslipStatusTag status={x} /> },
+          {
+            title: tc('field.status'),
+            dataIndex: 'status',
+            render: (x: string, p) => (
+              <>
+                <PayslipStatusTag status={x} />
+                <ReversedTag reversed={p.runReversed} />
+              </>
+            ),
+          },
           { title: t('field.publishAt'), key: 'pub', render: (_, p) => formatDateTime(p.publishedAt ?? p.publishAt ?? null) },
           { title: t('field.firstViewedAt'), dataIndex: 'firstViewedAt', render: (v?: string | null) => formatDateTime(v ?? null) },
           { title: t('field.needsPrint'), dataIndex: 'needsPrint', render: (v: boolean) => <Flag on={v} /> },

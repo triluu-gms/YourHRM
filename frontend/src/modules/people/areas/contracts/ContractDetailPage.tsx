@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
 import { ConfirmButton, DescriptionList, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
+// Dev2 ppl-p2: e-labour contract (BR-PPL-058)
+import { SendForSignatureButton } from '../documents/ESignature';
 import { formatDate, formatDateTime } from '@/shared/format';
 import { JobTitleName, LegalEntityName, RecordSource } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
@@ -72,7 +74,9 @@ export function ContractDetailPage({ contractId }: { contractId: UUID }) {
   const unsigned = c.status === 'DRAFT' || c.status === 'PENDING_SIGNATURE';
   const live = c.status === 'ACTIVE' || c.status === 'SUSPENDED';
   const labour = LABOUR_CONTRACT_TYPES.includes(c.contractTypeCode);
-  const probationOpen = !!c.probationEndDate && !c.probationResult && (live || unsigned);
+  // PPL-P2C-07: an expired probation agreement can still get a late PASS (with its reason)
+  const probationOpen =
+    !!c.probationEndDate && !c.probationResult && (live || unsigned || (c.status === 'EXPIRED' && c.contractTypeCode === 'PROBATION'));
 
   const generate = async () => {
     try {
@@ -134,6 +138,7 @@ export function ContractDetailPage({ contractId }: { contractId: UUID }) {
                   {t('contracts.sign')}
                 </Button>
               ) : null}
+              {unsigned && c.documentId ? <SendForSignatureButton subjectType="CONTRACT" subjectId={c.id} /> : null}
               {probationOpen ? <Button onClick={() => setDrawer('probation')}>{t('contracts.recordProbation')}</Button> : null}
               {labour && c.status === 'ACTIVE' ? <Button onClick={() => setDrawer('suspend')}>{t('suspensions.create')}</Button> : null}
               {unsigned ? (

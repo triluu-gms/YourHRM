@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -20,6 +21,7 @@ import vn.yourhrm.payroll.internal.domain.component.ApprovedRunGuard;
 import vn.yourhrm.payroll.internal.domain.component.ComponentRules;
 import vn.yourhrm.payroll.internal.domain.component.ComponentType;
 import vn.yourhrm.payroll.internal.domain.component.EffectivePeriod;
+import vn.yourhrm.payroll.internal.domain.component.LockedFlags;
 import vn.yourhrm.payroll.internal.domain.component.RunUsage;
 import vn.yourhrm.payroll.internal.domain.component.TreatmentFlags;
 import vn.yourhrm.payroll.internal.domain.component.TreatmentRules;
@@ -324,6 +326,7 @@ public class ComponentCatalogueService {
     public VersionView createVersion(UUID componentId, VersionInput in) {
         ComponentRow component = lock(componentId);
         VersionSpec spec = validate(component.data().type(), in);
+        requireUnlockedFlags(component, spec);
         return view(loadVersion(componentId, store.insertVersion(componentId, spec)));
     }
 
@@ -365,6 +368,7 @@ public class ComponentCatalogueService {
         requireDraft(current, "changed");
         requireUnchangedForRuns(component, current, null, "changed");
         VersionSpec spec = validate(component.data().type(), in);
+        requireUnlockedFlags(component, spec);
         if (!store.updateDraftVersion(versionId, spec, version)) {
             throw stale("component version");
         }
@@ -449,6 +453,83 @@ public class ComponentCatalogueService {
         }
         changed(component, "CHANGED", current.spec().period().validFrom());
         return view(loadVersion(componentId, versionId));
+    }
+
+    // ============================================================================================ locked system components
+
+    /**
+     * Seeds a locked system component and returns it; idempotent.
+     * <ul>
+     * <li>{@value LockedFlags#ADVANCE_PAY} (decision PAY-P2-27): missing, an engine-owned EARNING with one ACTIVE
+     * MANUAL version from {@link #SEED_FROM}, open-ended, with {@link LockedFlags#ADVANCE_PAY_FLAGS} (PIT-exempt, in
+     * no basis). A component of that code the tenant created before is taken over (made engine-owned and ACTIVE)
+     * when it is an EARNING or ALLOWANCE whose DRAFT / ACTIVE versions already carry the locked flags, and gets the
+     * seeded version when it has none.</li>
+     * <li>{@value LockedFlags#SI_ARREARS_RECOVERY} (decision PAY-P2C-01): missing, an engine-owned DEDUCTION without a
+     * version (the deduction step writes its lines, like the other recoveries). A tenant component of that code is
+     * taken over when it is a DEDUCTION whose live versions keep the locked flags (TAXABLE, no SI / trade-union
+     * basis).</li>
+     * </ul>
+     * Otherwise the tenant component is left alone and empty is returned, so the caller does not pay / deduct through
+     * a component that would be taxed or insured again (the C&amp;B has to retire the wrong versions first).
+     */
+    @PayTransactional
+    public Optional<UUID> ensureLockedSystemComponent(String code) {
+        if (!LockedFlags.locked(code)) {
+            throw new IllegalArgumentException(code);
+        }
+        boolean advance = LockedFlags.ADVANCE_PAY.equals(code);
+        ComponentRow c = store.componentByCode(code).orElse(null);
+        if (c == null) {
+            store.insertSystemComponent(new ComponentData(code,
+                    advance ? LockedFlags.ADVANCE_PAY_NAME_VI : LockedFlags.SI_ARREARS_RECOVERY_NAME_VI,
+                    advance ? LockedFlags.ADVANCE_PAY_NAME_EN : LockedFlags.SI_ARREARS_RECOVERY_NAME_EN,
+                    LockedFlags.type(code), false));
+            c = store.componentByCode(code).orElseThrow();
+        }
+        c = lock(c.id());
+        List<VersionRow> live = store.versions(c.id()).stream().filter(v -> v.status() != VersionStatus.RETIRED)
+                .toList();
+        if (!c.system()) {
+            boolean typeOk = advance
+                    ? c.data().type() == ComponentType.EARNING || c.data().type() == ComponentType.ALLOWANCE
+                    : c.data().type() == ComponentType.DEDUCTION;
+            if (!typeOk || live.stream().anyMatch(v -> !LockedFlags.violations(code, v.spec().flags()).isEmpty())) {
+                return Optional.empty();
+            }
+            store.markSystem(c.id());
+            c = load(c.id());
+        }
+        if (advance && live.isEmpty()) {
+            VersionSpec spec = VersionRules.spec(c.data().type(), new EffectivePeriod(SEED_FROM, null),
+                    VersionRules.calc("MANUAL", null, null, null, null, null),
+                    VersionRules.payslip(null, null, true), LockedFlags.ADVANCE_PAY_FLAGS);
+            UUID v = store.insertVersion(c.id(), spec);
+            if (!store.changeVersionStatus(v, VersionStatus.DRAFT, VersionStatus.ACTIVE, 0)) {
+                throw stale("component version");
+            }
+            changed(c, "CREATED", SEED_FROM);
+        }
+        return Optional.of(c.id());
+    }
+
+    /** Start of a seeded system version: before any payroll the product can run. */
+    static final LocalDate SEED_FROM = LocalDate.of(2000, 1, 1);
+
+    /** 422 {@code component-flags-locked} when a version of a locked system component would change those flags. */
+    private static void requireUnlockedFlags(ComponentRow c, VersionSpec spec) {
+        if (!c.system()) {
+            return;
+        }
+        List<String> wrong = LockedFlags.violations(c.data().code(), spec.flags());
+        if (!wrong.isEmpty()) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "component-flags-locked", "The PIT / SI flags of"
+                    + " the system component " + c.data().code() + " are fixed ("
+                    + (LockedFlags.SI_ARREARS_RECOVERY.equals(c.data().code()) ? "not PIT-deductible"
+                            : "PIT-exempt") + ", not in the SI or trade-union basis) so the same money is not taxed"
+                    + " or insured twice: " + wrong,
+                    Map.of("flags", wrong));
+        }
     }
 
     // ============================================================================================ helpers

@@ -131,6 +131,35 @@ describe('JobReportsPage', () => {
     await waitFor(() => expect(ran).toBe(1));
   });
 
+  it('switches to the payslip publication reports, without a manual run', async () => {
+    const jobs: (string | null)[] = [];
+    server.use(
+      http.get(`${API}/core/me`, () => HttpResponse.json(meWith(P.JOB_VIEW, P.JOB_RUN))),
+      http.get(`${API}/payroll/jobs/reports`, ({ request }) => {
+        jobs.push(new URL(request.url).searchParams.get('job'));
+        return HttpResponse.json([]);
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<JobReportsPage />);
+    expect(await screen.findByRole('button', { name: 'Run now' })).toBeInTheDocument();
+    expect(jobs).toEqual(['NIGHTLY']);
+
+    await user.click(screen.getByRole('combobox', { name: 'Job' }));
+    const option = await waitFor(() => {
+      const el = document.querySelector(
+        '.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option[title="Payslip publication (hourly)"]',
+      );
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+    await user.click(option);
+    await waitFor(() => expect(jobs).toContain('PAYSLIP_PUBLISH'));
+    expect(await screen.findByText(/No report yet for this job/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Run now' })).not.toBeInTheDocument();
+  });
+
   it('hides the manual run without pay.job.run and shows the empty hint', async () => {
     server.use(
       http.get(`${API}/core/me`, () => HttpResponse.json(meWith(P.JOB_VIEW))),

@@ -26,6 +26,7 @@ import vn.yourhrm.payroll.internal.application.compensation.CompensationCatalogu
 import vn.yourhrm.payroll.internal.application.compensation.CompensationQueryService;
 import vn.yourhrm.payroll.internal.application.compensation.CompensationQueryService.AllowanceComponent;
 import vn.yourhrm.payroll.internal.application.compensation.CompensationQueryService.PayBand;
+import vn.yourhrm.shared.auth.api.Baseline;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.common.error.ApiException;
 
@@ -34,6 +35,7 @@ import vn.yourhrm.shared.common.error.ApiException;
  * effective-dated steps, grade bands, and the read API other modules use (contract allowances, step amounts, bands).
  * Always on (R2-18). Dates ISO; end dates exclusive.
  */
+@Baseline("baseline.pay.scales_bands")
 @RestController
 @RequestMapping("/api/v1/payroll")
 class CompensationController {

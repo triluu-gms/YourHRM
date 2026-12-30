@@ -1,0 +1,52 @@
+{
+  "title": "Sự kiện Nhân sự vào lương",
+  "subTitle": "Khen thưởng, hoàn ứng chi phí, đánh giá, khấu trừ tạm ứng, bồi hoàn đào tạo, biệt phái từ Nhân sự và khoản lương / khấu trừ chúng tạo ra",
+  "empty": "Không có sự kiện nào",
+  "pickFilter": "Chọn pháp nhân hoặc nhân viên.",
+  "retryPending": "Xử lý lại các sự kiện chờ",
+  "retryPendingDone": "Đã xử lý lại {applied} sự kiện",
+  "action": {
+    "retry": "Xử lý lại",
+    "retryDone": "Đã xử lý lại",
+    "ignore": "Bỏ qua",
+    "ignoreTitle": "Bỏ qua sự kiện",
+    "ignoreReason": "Lý do bỏ qua",
+    "ignoreRequired": "Nhập lý do",
+    "ignoreDone": "Đã bỏ qua sự kiện"
+  },
+  "status": {
+    "RECEIVED": "Đã nhận",
+    "APPLIED": "Đã áp dụng",
+    "PENDING": "Chờ kỳ lương mở",
+    "NEEDS_REVIEW": "Cần C&B xem",
+    "FAILED": "Lỗi",
+    "IGNORED": "Đã bỏ qua",
+    "CANCELLED": "Đã hủy"
+  },
+  "eventType": {
+    "people.RewardApproved": "Khen thưởng",
+    "people.ExpenseReimbursementApproved": "Hoàn ứng chi phí",
+    "people.AppraisalFinalised": "Kết quả đánh giá",
+    "people.AdvanceDeductionRequested": "Khấu trừ tạm ứng",
+    "people.TrainingRefundRequested": "Bồi hoàn đào tạo",
+    "people.TrainingRefundCancelled": "Hủy bồi hoàn đào tạo",
+    "people.SecondmentChanged": "Biệt phái"
+  },
+  "appliedKind": {
+    "VARIABLE_INPUT": "Khoản lương biến động",
+    "DEDUCTION_ORDER": "Lệnh khấu trừ",
+    "REVIEW": "Ghi nhận để xem xét"
+  },
+  "field": {
+    "legalEntity": "Pháp nhân",
+    "employee": "Nhân viên",
+    "status": "Trạng thái",
+    "eventType": "Loại sự kiện",
+    "referenceNo": "Số tham chiếu",
+    "targetMonth": "Tháng lương",
+    "amount": "Số tiền",
+    "appliedKind": "Đã thành",
+    "message": "Ghi chú",
+    "attempts": "Số lần xử lý"
+  }
+}

@@ -1,0 +1,47 @@
+# NFR-SAAS-006 / ADR-0017 — the DR replica cluster at DC2: replays the WAL archive of the DC1 cluster (and streams
+# from it while DC1 is reachable). Failover = promote it (runbook ../README.md §4: set spec.replica.enabled=false).
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: ${YHRM_PG_CLUSTER}-dc2
+  namespace: ${YHRM_PG_NAMESPACE}
+spec:
+  instances: 2
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.11
+  storage:
+    size: ${YHRM_PG_STORAGE}
+    storageClass: ${YHRM_PG_STORAGE_CLASS_DC2}
+  replica:
+    enabled: true
+    source: ${YHRM_PG_CLUSTER}
+  bootstrap:
+    recovery:
+      source: ${YHRM_PG_CLUSTER}
+  externalClusters:
+    - name: ${YHRM_PG_CLUSTER}
+      connectionParameters:
+        host: ${YHRM_PG_DC1_HOST}
+        user: streaming_replica
+        sslmode: verify-full
+        dbname: postgres
+      sslKey:
+        name: ${YHRM_PG_CLUSTER}-replication
+        key: tls.key
+      sslCert:
+        name: ${YHRM_PG_CLUSTER}-replication
+        key: tls.crt
+      sslRootCert:
+        name: ${YHRM_PG_CLUSTER}-ca
+        key: ca.crt
+      barmanObjectStore:
+        destinationPath: s3://${YHRM_BACKUP_BUCKET}/${YHRM_PG_CLUSTER}
+        endpointURL: ${YHRM_BACKUP_ENDPOINT}
+        s3Credentials:
+          accessKeyId:
+            name: yhrm-backup-s3
+            key: ACCESS_KEY_ID
+          secretAccessKey:
+            name: yhrm-backup-s3
+            key: ACCESS_SECRET_KEY
+        wal:
+          maxParallel: 4

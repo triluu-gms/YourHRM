@@ -56,7 +56,7 @@ public class CommercialStore {
                         select pv.id, p.code, pv.plan_version, pv.modules::text, pv.features::text, pv.limits::text,
                                pv.valid_from, pv.valid_to
                           from saas.plan_version pv join saas.plan p on p.id = pv.plan_id
-                         where p.is_active order by p.code, pv.plan_version""")
+                         where p.is_active and pv.status = 'PUBLISHED' order by p.code, pv.plan_version""")
                 .query((rs, n) -> new PlanVersion(rs.getObject(1, UUID.class), rs.getString(2), rs.getInt(3),
                         rs.getString(4), rs.getString(5), rs.getString(6), rs.getObject(7, LocalDate.class),
                         rs.getObject(8, LocalDate.class)))
@@ -177,5 +177,16 @@ public class CommercialStore {
     public int endItem(UUID tenantId, UUID id, LocalDate lastDay) {
         return db.jdbc().sql("update saas.subscription_item set end_date = :e where tenant_id = :t and id = :id")
                 .param("e", lastDay).param("t", tenantId).param("id", id).update();
+    }
+
+    /** The price book of a subscription (BR-SAAS-010); null = the default book. */
+    public UUID priceBookOf(UUID tenantId, UUID subscriptionId) {
+        return db.jdbc().sql("select price_book_id from saas.subscription where tenant_id = :t and id = :id")
+                .param("t", tenantId).param("id", subscriptionId).query(UUID.class).optional().orElse(null);
+    }
+
+    public void setPriceBook(UUID tenantId, UUID subscriptionId, UUID priceBookId) {
+        db.jdbc().sql("update saas.subscription set price_book_id = :b where tenant_id = :t and id = :id")
+                .param("b", priceBookId).param("t", tenantId).param("id", subscriptionId).update();
     }
 }

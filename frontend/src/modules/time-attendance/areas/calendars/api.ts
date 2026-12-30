@@ -121,8 +121,9 @@ export interface LunarDraftLine {
   holidayCode: string;
   nameVi: string;
   nameEn?: string | null;
-  lunarMonth: number;
-  lunarDay: number;
+  /** null on a solar-date line of the full VN pack (P2C BR-ATT-002). */
+  lunarMonth: number | null;
+  lunarDay: number | null;
   lunarLeapMonth: boolean;
   legalRef?: string | null;
   existing: boolean;
@@ -148,6 +149,12 @@ export interface LunarDraft {
   createdAt: string;
   createdBy?: UUID | null;
   version: number;
+}
+
+/** `LunarHolidayDraftService.RangeResult` (P2C BR-ATT-002): years that already had an open draft are skipped. */
+export interface LunarDraftRangeResult {
+  drafts: LunarDraft[];
+  skippedYears: number[];
 }
 
 /** `LunarHolidayDraftService.ApplyResult`. */
@@ -265,8 +272,17 @@ export const calendarsApi = {
 /** Lunar holiday drafts of one calendar (ATT-002). Apply adds the PUBLIC dates the calendar lacks. */
 export const lunarDraftsApi = {
   list: (calendarId: UUID) => http.get<LunarDraft[]>(`${BASE}/holiday-calendars/${calendarId}/lunar-drafts`),
-  generate: (calendarId: UUID, year: number, tetDaysBefore?: number | null) =>
-    http.post<LunarDraft>(`${BASE}/holiday-calendars/${calendarId}/lunar-drafts`, { year, tetDaysBefore: tetDaysBefore ?? null }),
+  /** `fullPack` = every VN public holiday of the year (solar + lunar), not only Tết and the Hùng Kings day. */
+  generate: (calendarId: UUID, year: number, tetDaysBefore?: number | null, fullPack = false) =>
+    http.post<LunarDraft>(`${BASE}/holiday-calendars/${calendarId}/lunar-drafts`, { year, tetDaysBefore: tetDaysBefore ?? null, fullPack }),
+  /** One draft per year of [fromYear, toYear] (at most 10 years). */
+  generateRange: (calendarId: UUID, fromYear: number, toYear: number, tetDaysBefore?: number | null, fullPack = false) =>
+    http.post<LunarDraftRangeResult>(`${BASE}/holiday-calendars/${calendarId}/lunar-drafts/range`, {
+      fromYear,
+      toYear,
+      tetDaysBefore: tetDaysBefore ?? null,
+      fullPack,
+    }),
   apply: (calendarId: UUID, draftId: UUID, version: number, note?: string | null) =>
     http.post<LunarDraftApplyResult>(`${BASE}/holiday-calendars/${calendarId}/lunar-drafts/${draftId}/apply`, { version, note: note ?? null }),
   discard: (calendarId: UUID, draftId: UUID, version: number, note?: string | null) =>

@@ -36,6 +36,18 @@ public final class PersonTestData {
                         values (?, ?, ?, ?, ?) on conflict do nothing""", tenant, list, v, v, v);
             }
         });
+        vietNam(admin);
+    }
+
+    /**
+     * Core's global {@code core.country} is empty until a master-data release loads it, and then People and
+     * Recruitment check nationalities against it (PPL-P2C-12). Other ITs load fake countries, so make sure VN is there.
+     */
+    public static void vietNam(JdbcTemplate admin) {
+        admin.update("""
+                insert into core.country (country_code, iso3, name_vi, name_en, nationality_vi, nationality_en)
+                values ('VN', 'VNM', 'Việt Nam', 'Viet Nam', 'Việt Nam', 'Vietnamese')
+                on conflict (country_code) do update set is_active = true""");
     }
 
     /**

@@ -30,7 +30,14 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
 @Service
 public class SystemRoleService implements SystemRoles {
 
-    public static final int TEMPLATE_VERSION = 2;
+    // 3: LINE_MANAGER gains att.leave_request.view_attachment (ATT-061)
+    // 4: Dev4 ta-p2-r4 (D-ta-r3-dev4-03): HR_ADMIN names att.timesheet_dispute.close (closing comment-only disputes)
+    //    (on pay/p2, 4 was: no role gets INTEGRATION_ONLY, PAY-P2-06)
+    // 5: merge of ta/p2 and pay/p2 into main: both version-4 changes, so tenants on either 4 sync again
+    // 6: P2C round (Dev1): the P2 self-service and manager permissions of T&A, People, Recruitment, SaaS and Core go
+    //    into ESS, LINE_MANAGER and FORMER_EMPLOYEE (decision CORE-P2C-01)
+    // 7: P2C round 2 (R2-Dev1): LINE_MANAGER gains att.timesheet.view on the managed units (CORE-P2C-01 final)
+    public static final int TEMPLATE_VERSION = 7;
 
     private static final Logger log = LoggerFactory.getLogger(SystemRoleService.class);
 
@@ -69,6 +76,89 @@ public class SystemRoleService implements SystemRoles {
     static final Set<String> ATTENDANCE_ESS = Set.of("att.ess.view", "att.timesheet_correction.request",
             "att.overtime.request", "att.overtime.consent");
 
+    /**
+     * Time &amp; Attendance for the line manager (ATT-061, BRD review 2026-12-07 §3.3): the supporting files of the leave
+     * requests of the employees of the units they manage (derived scope ORG_UNIT with subtree), which they approve.
+     * T&amp;A audits every download.
+     */
+    static final Set<String> ATTENDANCE_LINE_MANAGER = Set.of("att.leave_request.view_attachment");
+
+    // P2C Dev1 (CORE-P2C-01, D-ta-dev1-10, D-ta-int-05, TA-P2-05) ---------------------------------------------------
+    /**
+     * Time &amp; Attendance P2 self-service, scope SELF: the paid menstrual break declaration (BR-ATT-035), mobile / web
+     * check-in (BR-ATT-023/024), shift swap requests (BR-ATT-019), trip / WFH requests (BR-ATT-070) and the monthly
+     * timesheet confirmation (BR-ATT-077), and the own TOIL balance (Dev3 input). Never the health data views.
+     */
+    static final Set<String> ATTENDANCE_ESS_P2 = Set.of("att.menstrual_break.declare", "att.punch.checkin",
+            "att.shift_swap.request", "att.trip.request", "att.timesheet.confirm", "att.toil.view");
+
+    /**
+     * Time &amp; Attendance P2 for the line manager, derived scope = the managed units with their subtree: the MSS
+     * dashboard (BR-ATT-081), the team calendar (BR-ATT-069), reading the team's timesheets and the unit sign-off
+     * before the close (BR-ATT-078: one cannot sign what one cannot see, CORE-P2C-01), the team's leave balances,
+     * planning overtime (BR-ATT-040) and rosters. Not the health data (menstrual break, SI claim data) nor the raw
+     * punches. Reading the team's leave, overtime, trip and shift-swap records stays not granted (ATT-061, kept by
+     * CORE-P2C-01: the manager approves from the workflow task and opens evidence with view_attachment).
+     */
+    static final Set<String> ATTENDANCE_LINE_MANAGER_P2 = Set.of("att.mss.view", "att.team_calendar.view",
+            "att.timesheet.view", "att.timesheet.signoff", "att.leave_balance.view", "att.overtime.request",
+            "att.roster.view");
+
+    /**
+     * People MSS for the line manager (BR-PPL-121/122, BR-PPL-060/062, BR-PPL-090..094): my team, initiating a
+     * transfer / promotion (through approval), delegating my approvals, the checklist tasks assigned to the manager
+     * of the employee and the manager review of appraisals. Not the employee profile list ({@code hr.employee.view}).
+     */
+    static final Set<String> PEOPLE_LINE_MANAGER = Set.of("hr.mss.team.view", "hr.mss.change.initiate",
+            "hr.mss.delegation.manage", "hr.checklist.view", "hr.checklist_task.update", "hr.appraisal.review");
+
+    /**
+     * Recruitment for every employee (BR-REC-032/036/055): a panelist fills in their own scorecard and sees the
+     * applications they are assigned to (membership is checked on every call, the scope does not widen it); an
+     * employee refers a candidate with scope SELF. The internal job board is {@code rec.internal_board.self}.
+     */
+    static final Set<String> RECRUITMENT_ESS = Set.of("rec.scorecard.submit", "rec.application.view_assigned",
+            "rec.referral.submit");
+
+    /**
+     * Recruitment for the hiring manager (BRD 05 §2 "Line manager / Hiring manager", BR-REC-007/011/032/033): raise
+     * requisitions for the units in scope and follow them, see the openings and the interviews of those units, and the
+     * applications they are assigned to. Not the proposed salary range ({@code rec.requisition.compensation_view}).
+     */
+    static final Set<String> RECRUITMENT_LINE_MANAGER = Set.of("rec.requisition.create", "rec.requisition.view",
+            "rec.opening.view", "rec.interview.view", "rec.scorecard.submit", "rec.application.view_assigned");
+
+    /** SaaS privacy self-service (US-SAAS-041): my notices, consents and data subject requests, scope SELF. */
+    static final Set<String> SAAS_PRIVACY_SELF = Set.of("saas.privacy_self.update");
+
+    /** Core for the line manager: the org chart and the positions of the managed units (BR-CORE-016/022). */
+    static final Set<String> CORE_LINE_MANAGER_P2 = Set.of("core.org_chart.view", "core.position.view");
+
+    static boolean essP2(String code) {
+        return ATTENDANCE_ESS_P2.contains(code) || RECRUITMENT_ESS.contains(code) || SAAS_PRIVACY_SELF.contains(code);
+    }
+
+    static boolean lineManagerP2(String code) {
+        return ATTENDANCE_LINE_MANAGER_P2.contains(code) || PEOPLE_LINE_MANAGER.contains(code)
+                || RECRUITMENT_LINE_MANAGER.contains(code) || CORE_LINE_MANAGER_P2.contains(code);
+    }
+    // end P2C Dev1
+
+    // Dev4 ta-p2-r4 (D-ta-r3-dev4-03) ------------------------------------------------------------------------------
+    /**
+     * Time &amp; Attendance permissions HR_ADMIN must hold whatever the general rule below excludes (it already takes
+     * every {@code att.timesheet.*} permission): closing a comment-only timesheet dispute with a reason
+     * ({@code att.timesheet_dispute.close}, D-ta-r2-dev4-02), which unblocks the managers' sign-off.
+     */
+    static final Set<String> ATTENDANCE_HR_ADMIN = Set.of("att.timesheet_dispute.close");
+    // end Dev4 ta-p2-r4
+
+    /**
+     * Permissions of system integrations only (decision PAY-P2-06): never in a system role, not even the owner's; the
+     * Tenant Admin grants them to the integration account's role on purpose. Payroll's variable-input API.
+     */
+    static final Set<String> INTEGRATION_ONLY = Set.of("pay.input.api");
+
     /** Self-service a former employee keeps: own payslips and PIT certificates / annual income summary. */
     static final Set<String> FORMER_EMPLOYEE_SELF = Set.of("pay.payslip.self", "pay.pit.self");
 
@@ -83,7 +173,8 @@ public class SystemRoleService implements SystemRoles {
             new Template(SystemRoleCodes.HR_ADMIN, "Quản trị nhân sự", "HR Admin", FieldMaskLevel.NONE,
                     p -> !p.code().startsWith("core.role.") && !p.code().equals(CorePermissions.COMPANY_GROUP_UPDATE)
                             && !p.code().equals(CorePermissions.LEGAL_ENTITY_CREATE)
-                            && !p.code().startsWith("core.support_session.")),
+                            && !p.code().startsWith("core.support_session.")
+                            || ATTENDANCE_HR_ADMIN.contains(p.code())), // Dev4 ta-p2-r4
             // Employee self-service, scope SELF: the employer's profile and structure, plus every module's
             // self-service permission (code ending in ".self", e.g. pay.payslip.self, pay.pit.self, pay.loan.self)
             // and the module permissions Core re-checks on the user's own documents (SELF_DOCUMENT_VIEW).
@@ -92,26 +183,30 @@ public class SystemRoleService implements SystemRoles {
                             || p.code().equals(CorePermissions.ORG_UNIT_VIEW) || p.code().endsWith(SELF_SUFFIX)
                             || SELF_DOCUMENT_VIEW.contains(p.code()) || PEOPLE_ESS.contains(p.code())
                             || ATTENDANCE_LEAVE_ESS.contains(p.code())
-                            || ATTENDANCE_ESS.contains(p.code())),
+                            || ATTENDANCE_ESS.contains(p.code()) || essP2(p.code())),
             new Template(SystemRoleCodes.LINE_MANAGER, "Quản lý trực tiếp", "Line manager", FieldMaskLevel.PII,
                     p -> p.code().equals(CorePermissions.ORG_UNIT_VIEW) || p.code().equals(CorePermissions.LOCATION_VIEW)
-                            || p.code().equals(CorePermissions.JOB_CATALOGUE_VIEW)),
+                            || p.code().equals(CorePermissions.JOB_CATALOGUE_VIEW)
+                            || ATTENDANCE_LINE_MANAGER.contains(p.code()) || lineManagerP2(p.code())),
             // Former employees keep read access to their own payslips and PIT certificates (GAP-036, BR-SAAS-017) and
             // their signed contracts and decisions within the access window (US-PPL-077); other self-service (loans,
             // requests, the People ESS pages) ends with the employment.
             new Template(SystemRoleCodes.FORMER_EMPLOYEE, "Nhân viên đã nghỉ việc", "Former employee",
                     FieldMaskLevel.NONE, p -> p.code().equals(CorePermissions.COMPANY_GROUP_VIEW)
-                            || FORMER_EMPLOYEE_SELF.contains(p.code()) || SELF_DOCUMENT_VIEW.contains(p.code())),
+                            || FORMER_EMPLOYEE_SELF.contains(p.code()) || SELF_DOCUMENT_VIEW.contains(p.code())
+                            || SAAS_PRIVACY_SELF.contains(p.code())),
             // Read-only everywhere, sensitive and pay data masked.
             new Template(SystemRoleCodes.AUDITOR, "Kiểm toán viên", "Auditor", FieldMaskLevel.PII_AND_PAY,
                     p -> "VIEW".equals(p.action())));
 
     private final JdbcClient jdbc;
     private final ApplicationEventPublisher events;
+    private final SodService sod;
 
-    public SystemRoleService(JdbcClient jdbc, ApplicationEventPublisher events) {
+    public SystemRoleService(JdbcClient jdbc, ApplicationEventPublisher events, SodService sod) {
         this.jdbc = jdbc;
         this.events = events;
+        this.sod = sod;
     }
 
     @Override
@@ -125,13 +220,38 @@ public class SystemRoleService implements SystemRoles {
         int changed = 0;
         for (Template t : TEMPLATES) {
             Map<String, FieldMaskLevel> wanted = new LinkedHashMap<>();
-            catalogue.stream().filter(t.includes()).forEach(p -> wanted.put(p.code(), t.mask()));
+            catalogue.stream().filter(t.includes()).filter(p -> !INTEGRATION_ONLY.contains(p.code()))
+                    .forEach(p -> wanted.put(p.code(), t.mask()));
             if (sync(tenant, t, wanted)) {
                 changed++;
             }
         }
+        sod.seedSystemRules(); // PAY-P2C-12: the system SoD rules come with the system roles (not counted)
         return changed;
     }
+
+    // Dev4 ta-p2-r4 (D-ta-r3-dev4-03) ------------------------------------------------------------------------------
+    /**
+     * Re-syncs the system roles of the current tenant when one of them was built by an older {@link #TEMPLATE_VERSION}
+     * (a tenant provisioned before a template change, e.g. HR_ADMIN without {@code att.timesheet_dispute.close});
+     * returns the roles changed, 0 when the tenant is current or has no system roles yet (provisioning seeds them).
+     * A system role without a template version was not built from a template (hand-made data) and does not count.
+     * Run by Core's daily job ({@code SYSTEM_ROLES} step), so a deploy reaches every provisioned tenant.
+     */
+    @Transactional
+    public int syncIfTemplateOutdated() {
+        UUID tenant = TenantContext.current().tenantId();
+        Boolean outdated = jdbc.sql("""
+                        select exists (select 1 from core.role where tenant_id = :t and is_system
+                                          and template_version < :v)""")
+                .param("t", tenant).param("v", TEMPLATE_VERSION).query(Boolean.class).single();
+        if (Boolean.TRUE.equals(outdated)) {
+            return syncSystemRoles();
+        }
+        sod.seedSystemRules(); // PAY-P2C-12: idempotent, catches a module whose permissions were registered later
+        return 0;
+    }
+    // end Dev4 ta-p2-r4
 
     /** Creates or updates one system role; returns true when anything changed. */
     private boolean sync(UUID tenant, Template t, Map<String, FieldMaskLevel> wanted) {

@@ -130,4 +130,22 @@ public final class OvertimeRules {
         buckets.forEach(b -> m.put(b.category(), b));
         return m;
     }
+
+    // Dev3 ta-p2 (BR-ATT-051)
+
+    /**
+     * Length of the run of consecutive calendar days with overtime that contains {@code day} ({@code day} counted as
+     * an overtime day). {@code otDays} = the other days with overtime.
+     */
+    public static int consecutiveDays(java.util.Set<java.time.LocalDate> otDays, java.time.LocalDate day) {
+        int n = 1;
+        for (java.time.LocalDate d = day.minusDays(1); otDays.contains(d); d = d.minusDays(1)) {
+            n++;
+        }
+        for (java.time.LocalDate d = day.plusDays(1); otDays.contains(d); d = d.plusDays(1)) {
+            n++;
+        }
+        return n;
+    }
+    // end Dev3 ta-p2
 }

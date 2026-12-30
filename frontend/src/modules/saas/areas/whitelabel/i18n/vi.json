@@ -1,0 +1,92 @@
+{
+  "title": "Thương hiệu và tên miền",
+  "subTitle": "Logo, màu và tên sản phẩm trên giao diện và e-mail; tên miền gửi e-mail; tên miền riêng",
+  "save": "Lưu",
+  "cancel": "Hủy",
+  "change": "Đổi",
+  "remove": "Gỡ bỏ",
+  "status": "Trạng thái",
+  "checkNow": "Kiểm tra ngay",
+  "lastChecked": "Kiểm tra lần cuối",
+  "addOn": {
+    "NONE": "Gói dịch vụ chưa có tiện ích này (gói Enterprise). Liên hệ bộ phận kinh doanh để đăng ký.",
+    "READ_ONLY": "Tiện ích đã hết hạn: giao diện trở về mặc định YourHRM, các thiết lập vẫn được giữ lại."
+  },
+  "branding": {
+    "title": "Thương hiệu riêng",
+    "productName": "Tên sản phẩm",
+    "productNameHelp": "Hiện thay cho \"YourHRM\" trên menu, tiêu đề tab và tên người gửi e-mail hệ thống.",
+    "primaryColor": "Màu chủ đạo",
+    "primaryColorHelp": "Màu của nút chính và mục menu đang chọn. Chữ trắng trên màu này phải dễ đọc (tương phản tối thiểu 3:1).",
+    "logo": "Logo",
+    "noLogo": "Chưa có logo",
+    "uploadLogo": "Tải logo lên",
+    "logoRule": "PNG, JPEG hoặc WebP, tối đa 256 KB. Không nhận SVG.",
+    "removeLogo": "Gỡ logo",
+    "removeLogoConfirm": "Gỡ logo của công ty?",
+    "reset": "Về giao diện mặc định",
+    "resetConfirm": "Xóa tên sản phẩm, màu và logo, trở về giao diện YourHRM?"
+  },
+  "sender": {
+    "title": "Tên miền gửi e-mail",
+    "help": "E-mail hệ thống sẽ được gửi từ địa chỉ trong tên miền của công ty sau khi ba bản ghi DNS bên dưới được tìm thấy. Cho tới lúc đó, và nếu sau này mất một bản ghi, e-mail được gửi từ địa chỉ của YourHRM.",
+    "from": "Địa chỉ gửi",
+    "localPart": "Hộp thư",
+    "domain": "Tên miền",
+    "none": "Đang gửi từ địa chỉ của YourHRM.",
+    "failed": "Một bản ghi DNS đã mất: e-mail đang được gửi từ địa chỉ của YourHRM.",
+    "removeConfirm": "Thôi gửi e-mail từ tên miền này?",
+    "status": {
+      "PENDING": "Chờ bản ghi DNS",
+      "VERIFIED": "Đã xác minh",
+      "FAILED": "Lỗi xác minh"
+    }
+  },
+  "domain": {
+    "title": "Tên miền riêng",
+    "defaultHost": "Địa chỉ mặc định:",
+    "help": "Tạo hai bản ghi DNS bên dưới rồi bấm Kiểm tra ngay. Sau khi xác minh, nền tảng tự cấp và gia hạn chứng chỉ TLS cho tên miền này.",
+    "hostname": "Tên miền",
+    "certificate": "Chứng chỉ TLS",
+    "expires": " hết hạn {at}",
+    "none": "Chưa dùng tên miền riêng.",
+    "failed": "Bản ghi DNS không còn đúng: tên miền không được phục vụ và chứng chỉ sẽ không được gia hạn.",
+    "removeConfirm": "Gỡ tên miền riêng? Người dùng sẽ phải dùng địa chỉ mặc định.",
+    "status": {
+      "PENDING": "Chờ bản ghi DNS",
+      "VERIFIED": "Đã xác minh, đang cấp chứng chỉ",
+      "ACTIVE": "Đang hoạt động",
+      "FAILED": "Lỗi"
+    },
+    "cert": {
+      "NONE": "Chưa có",
+      "PENDING": "Đang cấp",
+      "ISSUED": "Hợp lệ",
+      "EXPIRING": "Sắp hết hạn",
+      "FAILED": "Không phục vụ được"
+    }
+  },
+  "dns": {
+    "type": "Loại",
+    "name": "Tên",
+    "value": "Giá trị",
+    "found": "Đã thấy",
+    "yes": "Đã thấy",
+    "no": "Chưa thấy"
+  },
+  "errors": {
+    "invalid-product-name": "Tên sản phẩm dài 1–60 ký tự, không chứa < > \" hay xuống dòng.",
+    "invalid-brand-color": "Màu phải ở dạng #rrggbb.",
+    "brand-color-low-contrast": "Chữ trắng trên màu này khó đọc; chọn màu đậm hơn.",
+    "logo-empty": "Chưa chọn ảnh.",
+    "logo-too-large": "Logo tối đa 256 KB.",
+    "logo-unsupported-type": "Logo phải là ảnh PNG, JPEG hoặc WebP.",
+    "invalid-sender-domain": "Tên miền không hợp lệ.",
+    "invalid-sender-local-part": "Hộp thư chỉ gồm chữ, số, dấu chấm, gạch ngang, gạch dưới.",
+    "sender-domain-taken": "Tên miền này đã được một khách hàng khác dùng.",
+    "invalid-custom-domain": "Tên miền không hợp lệ.",
+    "custom-domain-apex": "Hãy dùng tên miền con như hr.congty.vn: không đặt được CNAME trên chính tên miền gốc.",
+    "custom-domain-taken": "Tên miền này đã được một khách hàng khác dùng.",
+    "domain-of-the-platform": "Không dùng được tên miền của YourHRM."
+  }
+}

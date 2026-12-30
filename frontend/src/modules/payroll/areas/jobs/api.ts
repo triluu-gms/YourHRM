@@ -11,6 +11,10 @@ export const JOB_OUTCOMES: JobOutcome[] = ['OK', 'INCIDENTS', 'FAILED'];
 /** `pay.job_report.trigger_type`. */
 export type JobTrigger = 'SCHEDULED' | 'MANUAL';
 
+/** `pay.job_report.job_code`: the nightly job, the hourly payslip publication and the monthly residency check. */
+export type JobCode = 'NIGHTLY' | 'PAYSLIP_PUBLISH' | 'RESIDENCY_CHECK';
+export const JOB_CODES: JobCode[] = ['NIGHTLY', 'PAYSLIP_PUBLISH', 'RESIDENCY_CHECK'];
+
 /** Steps of `PayrollNightlyJob`, in run order. */
 export type JobStepCode = 'HOLD_RECONCILIATION' | 'RESULT_ARCHIVE' | 'RETENTION_REVIEW';
 
@@ -104,7 +108,8 @@ export interface NightlyReport {
 }
 
 export const jobsApi = {
-  reports: (limit?: number) => http.get<JobReport[]>(`${BASE}/reports`, { params: { limit } }),
+  reports: (job: JobCode, limit?: number) =>
+    http.get<JobReport[]>(`${BASE}/reports`, { params: { job, limit } }),
   report: (id: UUID) => http.get<JobReport>(`${BASE}/reports/${id}`),
   runNightly: () => http.post<NightlyReport>(`${BASE}/nightly/run`),
 };

@@ -92,6 +92,28 @@ public final class ValkeyPubSub implements AutoCloseable {
     }
 
     /**
+     * Runs one command on the publishing connection (e.g. the rate limiter's {@code EVAL}); one reconnect on an I/O
+     * error. Returns the decoded reply.
+     */
+    public synchronized Object command(String... args) {
+        IOException last = null;
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try {
+                if (publisher == null || publisher.isClosed()) {
+                    publisher = connect(false);
+                }
+                write(publisher.getOutputStream(), args);
+                return read(new BufferedInputStream(publisher.getInputStream(), 64));
+            } catch (IOException e) {
+                last = e;
+                closeQuietly(publisher);
+                publisher = null;
+            }
+        }
+        throw new IllegalStateException("Valkey " + args[0] + " failed: " + last.getMessage(), last);
+    }
+
+    /**
      * Subscribes to {@code channel} on a background thread; {@code onMessage} gets each message's payload,
      * {@code onSubscribed} runs after every successful (re)subscribe.
      */

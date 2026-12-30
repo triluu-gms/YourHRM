@@ -31,6 +31,7 @@ import vn.yourhrm.people.internal.application.separation.SeparationService.Previ
 import vn.yourhrm.people.internal.application.separation.SeparationService.SeparationResult;
 import vn.yourhrm.people.internal.application.separation.SeparationService.ServicePeriodData;
 import vn.yourhrm.people.internal.application.separation.SeparationService.Submission;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -38,6 +39,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * its notice / protection / severance assessment, the protected-employee evidence, submission for approval, cancel,
  * and the service periods supplied to Payroll. Out-of-scope employments look missing (404).
  */
+@Entitled(value = "module.hr", legalEntityOf = "hr.employment", recordParam = "employmentId")
 @RestController
 @RequestMapping("/api/v1/people")
 class SeparationController {

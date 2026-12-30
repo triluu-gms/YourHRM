@@ -25,11 +25,14 @@ public final class VnLunarHolidays {
     public static final String HUNG_KINGS_CODE = "HUNG_KINGS";
     static final String TET_REF = "BLLĐ 2019 Đ112(1)(b); ngày cụ thể theo thông báo hằng năm của Chính phủ"
             + " [verify-legal] (dự thảo sinh tự động)";
-    static final String HUNG_KINGS_REF = "BLLĐ 2019 Đ112(1)(c) [verify-legal] (dự thảo sinh tự động)";
+    static final String HUNG_KINGS_REF = "BLLĐ 2019 Đ112(1)(e) [verify-legal] (dự thảo sinh tự động)";
 
-    /** One generated public holiday (eligibility ALL, paid), with its lunar reference. */
-    public record Line(LocalDate holidayDate, String holidayCode, String nameVi, String nameEn, int lunarMonth,
-            int lunarDay, boolean lunarLeapMonth, String legalRef) {
+    /**
+     * One generated public holiday (eligibility ALL, paid), with its lunar reference; P2C Dev3: the lunar month / day
+     * are null on the solar days of a full-pack draft ({@link VnHolidayPack#draftLines}).
+     */
+    public record Line(LocalDate holidayDate, String holidayCode, String nameVi, String nameEn, Integer lunarMonth,
+            Integer lunarDay, boolean lunarLeapMonth, String legalRef) {
     }
 
     private VnLunarHolidays() {

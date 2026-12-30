@@ -1,0 +1,44 @@
+{
+  "$schema" : "https://json-schema.org/draft/2020-12/schema",
+  "$id" : "https://schemas.yourhrm.vn/events/people/IdentityVerified.v1.schema.json",
+  "title" : "people.IdentityVerified v1",
+  "description" : "Payload of people.IdentityVerified (People outbox, NFR-PPL-002). The envelope (event_id, event_type, schema_version, tenant_id, legal_entity_id, occurred_at, effective_date, producer, correlation_id, causation_id, retro, person_id, employment_id, initial_load header) is carried by hr.outbox_event columns. No P3 value (D7). Generated from IdentityVerified; a breaking change needs a new schema version.",
+  "x-eventType" : "people.IdentityVerified",
+  "x-schemaVersion" : 1,
+  "type" : "object",
+  "additionalProperties" : false,
+  "required" : [ "tenantId", "personId", "verificationId", "method", "assuranceLevel", "outcome", "mismatchedFields", "effectiveDate" ],
+  "properties" : {
+    "tenantId" : {
+      "type" : "string",
+      "format" : "uuid"
+    },
+    "personId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "verificationId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "method" : {
+      "type" : [ "string", "null" ]
+    },
+    "assuranceLevel" : {
+      "type" : "integer"
+    },
+    "outcome" : {
+      "type" : [ "string", "null" ]
+    },
+    "mismatchedFields" : {
+      "type" : [ "array", "null" ],
+      "items" : {
+        "type" : "string"
+      }
+    },
+    "effectiveDate" : {
+      "type" : [ "string", "null" ],
+      "format" : "date"
+    }
+  }
+}

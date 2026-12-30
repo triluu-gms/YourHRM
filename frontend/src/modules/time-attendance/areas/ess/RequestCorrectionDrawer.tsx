@@ -6,9 +6,10 @@ import type { ISODate, UUID } from '@/shared/api';
 import { FormDrawer, useFeedback } from '@/shared/components';
 import { DATE_FORMAT, formatDate } from '@/shared/format';
 import { applyFieldErrors, timesToInstants } from '../timesheets/components';
-import { RequestFilesInput, attachToRequest } from '../timesheets/attachments';
+import { RequestFilesInput, attachToRequest, uploadCorrectionEvidence } from '../timesheets/attachments';
 import '../timesheets/i18n';
 import { CORRECTION_TYPES, type CorrectionType } from './requestsApi';
+import { useEmploymentChoice } from './queries';
 import { useRequestableCodes, useRequestMyCorrection } from './requestsQueries';
 import { iso, useLang } from './shared';
 import { ESS_REQUESTS_NS } from './requestsI18n';
@@ -26,8 +27,9 @@ interface Values {
 /**
  * The employee asks to correct one of their days (BR-ATT-036; BRD review Q5: required in ESS, R2-06): missing or
  * wrong punch, client site, business trip / WFH, with a reason and supporting files. It goes through Core's workflow
- * `att.ATT_CORRECTION`; the files are attached to that request (Core's workflow attachments, as in the approver's task
- * drawer). Needs `att.timesheet_correction.request` (SELF scope through the ESS role).
+ * `att.ATT_CORRECTION`. The files are kept on the correction as evidence of the employment (HR / payroll see them) and
+ * attached to the workflow request (Core's workflow attachments, as in the approver's task drawer). Needs
+ * `att.timesheet_correction.request` (SELF scope through the ESS role).
  */
 export function RequestCorrectionDrawer({
   open,
@@ -52,6 +54,9 @@ export function RequestCorrectionDrawer({
   const type = Form.useWatch('correctionType', form);
   const isCode = type === 'CODE_CHANGE';
   const codes = useRequestableCodes(lang, open && isCode);
+  const choice = useEmploymentChoice();
+  // the files belong to the employment: the chosen one, else my only one
+  const owner = employmentId ?? choice.employments[0]?.employmentId;
 
   const submit = async () => {
     let v: Values;
@@ -64,6 +69,9 @@ export function RequestCorrectionDrawer({
     if (!day) return;
     const times = isCode ? { inAt: null, outAt: null } : timesToInstants(day, v.inTime, v.outTime);
     try {
+      const files = v.files ?? [];
+      if (files.length > 0) setAttaching(true);
+      const evidence = files.length > 0 ? await uploadCorrectionEvidence(owner, files) : null;
       const row = await request.mutateAsync({
         employmentId,
         workDate: day,
@@ -72,14 +80,15 @@ export function RequestCorrectionDrawer({
         requestedOut: times.outAt,
         requestedCode: isCode ? (v.requestedCode ?? null) : null,
         reasonText: v.reasonText.trim(),
+        attachmentDocumentIds: evidence?.ids.length ? evidence.ids : null,
       });
-      const files = v.files ?? [];
-      if (files.length > 0 && row.workflowInstanceId) {
-        setAttaching(true);
-        const r = await attachToRequest(row.workflowInstanceId, files, v.reasonText.trim());
-        setAttaching(false);
-        if (r.failed.length > 0) message.warning(tt('attachments.failed', { names: r.failed.join(', ') }));
+      const failed = [...(evidence?.failed ?? [])];
+      if (evidence && evidence.accepted.length > 0 && row.workflowInstanceId) {
+        const r = await attachToRequest(row.workflowInstanceId, evidence.accepted, v.reasonText.trim());
+        failed.push(...r.failed.filter((n) => !failed.includes(n)));
       }
+      setAttaching(false);
+      if (failed.length > 0) message.warning(tt('attachments.failed', { names: failed.join(', ') }));
       fb.done(t('correction.done'));
       form.resetFields();
       onClose();

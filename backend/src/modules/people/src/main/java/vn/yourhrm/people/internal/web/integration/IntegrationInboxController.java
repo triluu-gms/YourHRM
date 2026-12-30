@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.internal.application.integration.InboundEventService;
 import vn.yourhrm.people.internal.infra.integration.HrInbox;
+import vn.yourhrm.shared.auth.api.Baseline;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 import vn.yourhrm.shared.common.error.ApiException;
 
@@ -18,6 +19,7 @@ import vn.yourhrm.shared.common.error.ApiException;
  * error (no payloads are stored). Permission: {@code hr.import.run} (closest existing operations permission; a
  * dedicated {@code hr.integration.view} is requested in the stream report).
  */
+@Baseline("baseline.people.master")
 @RestController
 @RequestMapping("/api/v1/people/integration")
 class IntegrationInboxController {

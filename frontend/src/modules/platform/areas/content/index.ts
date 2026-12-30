@@ -27,6 +27,7 @@ export const contentMenu: PlatformMenuEntry[] = [
     children: [
       { key: 'content-support-grants', labelKey: 'nav.content.supportGrants', path: '/platform/support/grants', roles: [...ContentRoles.SUPPORT_GRANTS] },
       { key: 'content-support-desk', labelKey: 'nav.content.supportDesk', path: '/platform/support/desk', roles: [...ContentRoles.DESK] },
+      { key: 'content-break-glass-requests', labelKey: 'nav.content.breakGlassRequests', path: '/platform/support/break-glass/requests', roles: [...ContentRoles.BREAK_GLASS] },
       { key: 'content-break-glass', labelKey: 'nav.content.breakGlass', path: '/platform/support/break-glass', roles: [...ContentRoles.BREAK_GLASS] },
     ],
   },

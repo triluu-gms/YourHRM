@@ -1,0 +1,173 @@
+{
+  "action": { "confirm": "Confirm", "cancel": "Cancel" },
+  "field": {
+    "plan": "Plan", "cycle": "Billing cycle", "seats": "Committed seats", "startDate": "Start", "endDate": "End",
+    "status": "Status", "modules": "Modules", "support": "Support", "invoiceNo": "Invoice no.", "period": "Period",
+    "total": "Total", "subtotal": "Subtotal", "vat": "VAT", "balance": "Balance", "dueDate": "Due date",
+    "einvoice": "E-invoice", "lookupCode": "Lookup code", "item": "Item", "quantity": "Quantity", "unitPrice": "Unit price",
+    "amount": "Amount", "createdAt": "Date", "method": "Method", "entry": "Entry", "source": "Source", "reason": "Reason"
+  },
+  "validation": {
+    "required": "Required",
+    "taxCode": "10 digits, or 10 digits-3 digits for a branch",
+    "email": "Not a valid e-mail address",
+    "phone": "A mobile number such as 0912345678"
+  },
+  "cycle": { "MONTHLY": "Monthly", "QUARTERLY": "Quarterly", "ANNUAL": "Annual" },
+  "subStatus": { "TRIAL": "Trial", "ACTIVE": "Active", "PAST_DUE": "Past due", "CANCELLED": "Cancelled", "EXPIRED": "Expired", "SCHEDULED": "Scheduled" },
+  "status": {
+    "DRAFT": "Draft", "PENDING": "Issuing", "ISSUED": "Issued", "SENT": "Sent", "PAID": "Paid", "CANCELLED": "Cancelled",
+    "REPLACED": "Replaced", "FAILED": "Failed", "SUCCEEDED": "Succeeded", "PENDING_ACCEPTANCE": "Awaiting acceptance",
+    "PENDING_APPROVAL": "Awaiting vendor approval", "COMPLETED": "Completed", "REJECTED": "Rejected", "EXPIRED": "Expired"
+  },
+  "method": { "ONLINE": "Online", "BANK_TRANSFER": "Bank transfer", "MANUAL": "Recorded by the vendor" },
+  "entry": { "CREDIT": "Credit", "APPLIED": "Applied to an invoice", "REFUND": "Refunded" },
+  "source": { "OVERPAYMENT": "Overpayment", "ADJUSTMENT": "Negative adjustment", "REPLACEMENT": "Replacement invoice" },
+  "path": { "OWNER_INITIATED": "By the owner", "VENDOR_VERIFIED": "Verified by the vendor" },
+  "discount": { "PERCENT": "{value}% off", "AMOUNT": "{value} VND off", "FREE_MONTHS": "{value} free month(s)" },
+  "metric": {
+    "BILLABLE_PERSON": "Billable employees", "ACTIVE_ACCOUNTS": "Active accounts", "STORAGE_GB": "Storage (GB)",
+    "API_CALL": "API calls", "EMAIL_SENT": "E-mails sent", "SMS_SENT": "Text messages", "ZNS_SENT": "Zalo messages",
+    "ESIGN_TXN": "E-signatures"
+  },
+  "mode": {
+    "UPGRADE": "Upgrade: applies today ({date}); the difference is invoiced pro rata",
+    "DOWNGRADE": "Downgrade: applies from {date}, the start of the next period",
+    "MIXED": "Mixed change: the additions apply today ({date}); the removals at the end of the period",
+    "CYCLE_CHANGE": "Billing cycle change: applies from {date}",
+    "TRIAL_CONVERSION": "Paid subscription from {date}"
+  },
+  "reduction": {
+    "module": "Module {item} is removed",
+    "limit": "Limit {item} is lowered",
+    "feature": "Feature {item} is removed"
+  },
+  "subscription": {
+    "title": "Plan",
+    "subTitle": "Your subscription, the other plans and promotion codes",
+    "current": "Current subscription",
+    "scheduled": "Change to {plan} scheduled from {date}",
+    "plans": "Plans",
+    "yourPlan": "Your plan",
+    "choose": "Preview the change",
+    "changeCycle": "Change cycle or seats"
+  },
+  "change": {
+    "title": "Change to {plan}",
+    "preview": "Preview the price",
+    "confirm": "Confirm the change",
+    "reductions": "Removed from {date} (read-only afterwards):",
+    "monthlyBefore": "Monthly before",
+    "monthlyAfter": "Monthly after",
+    "prorated": "Difference for this period",
+    "effectiveDate": "Effective"
+  },
+  "promo": {
+    "title": "Promotion codes",
+    "none": "No promotion applied",
+    "code": "Promotion code",
+    "apply": "Apply",
+    "notStackable": "Not combined with other discounts"
+  },
+  "trial": {
+    "daysLeft": "{count, plural, one {# day} other {# days}} left in your trial (until {endsOn})",
+    "expired": "Your trial has ended: the data is read-only and will be deleted on {purgeOn}",
+    "hint": "Choose a plan below at any time; your data is kept.",
+    "convertHint": "Choose a plan to continue with your data.",
+    "removeSamples": "Delete the sample data",
+    "removeConfirm": "Delete the sample employees and data loaded for the trial? Your own data is kept.",
+    "samplesLoading": "The sample data is being loaded…",
+    "samplesRemoved": "The sample data was deleted."
+  },
+  "overdue": {
+    "WARNING": "Invoice {invoiceNo} is {days} days overdue ({balance} VND): the account becomes read-only at 30 days.",
+    "READ_ONLY": "Invoice {invoiceNo} is {days} days overdue ({balance} VND): the account is read-only until it is paid.",
+    "LOCKED": "Invoice {invoiceNo} is {days} days overdue ({balance} VND): the account is locked until it is paid.",
+    "pay": "Pay now"
+  },
+  "invoices": {
+    "title": "Invoices & payments",
+    "subTitle": "Your invoices, online payment, payments made and your credit balance",
+    "tab": "Invoices",
+    "invoice": "Invoice",
+    "pay": "Pay"
+  },
+  "payments": { "tab": "Payments" },
+  "credits": {
+    "tab": "Credit balance",
+    "balance": "Credit balance",
+    "hint": "An overpayment or a reduced invoice becomes a credit, applied automatically to the oldest unpaid invoice."
+  },
+  "usage": {
+    "title": "Usage",
+    "subTitle": "What is measured for billing each month",
+    "month": "Month",
+    "frozen": "This month is invoiced: the figures are final.",
+    "metric": "Measure",
+    "value": "Value",
+    "kind": "Basis",
+    "peak": "Highest of the month",
+    "total": "Total of the month",
+    "byModule": "By module",
+    "lastMeasured": "Last measured"
+  },
+  "ownership": {
+    "title": "Ownership transfer",
+    "subTitle": "Hand the ownership of the company account to another user",
+    "start": "Transfer the ownership",
+    "startHint": "The new owner must accept within 7 days. Both of you confirm with your second factor; you then lose the owner role.",
+    "newOwner": "New owner",
+    "send": "Send the offer",
+    "offer": "You are offered the ownership of this company account (until {expiresAt})",
+    "accept": "Accept",
+    "acceptConfirm": "Become the owner of the company account? You will confirm with your second factor.",
+    "cancel": "Withdraw",
+    "cancelConfirm": "Withdraw this offer?",
+    "path": "How",
+    "expiresAt": "Expires"
+  },
+  "widget": { "title": "Billing" },
+  "signup": {
+    "title": "Try YourHRM free",
+    "hint": "Create a trial account for your company. We send a code to your e-mail to confirm it.",
+    "company": "Company name",
+    "taxCode": "Tax code (MST)",
+    "address": "Company address",
+    "fullName": "Your full name",
+    "email": "Work e-mail",
+    "phone": "Mobile phone",
+    "sampleData": "Load sample data to explore",
+    "terms": "I accept the terms of service and the personal data processing notice",
+    "termsRequired": "Accept the terms to continue",
+    "submit": "Create my trial",
+    "emailCode": "Enter the 6-digit code we sent to your e-mail",
+    "phoneCode": "Enter the 6-digit code we sent to your phone",
+    "codeExpires": "The code is valid until {at}",
+    "code": "Code",
+    "verify": "Confirm",
+    "resend": "Send a new code",
+    "done": "Your trial account is ready",
+    "doneHint": "We sent the activation link to your e-mail: set your password to sign in.",
+    "review": "We are checking your request",
+    "reviewHint": "Your company may already use YourHRM. Our team will contact you shortly.",
+    "rejected": "The sign-up could not be completed",
+    "haveAccount": "Already have an account? Sign in"
+  },
+  "errors": {
+    "step-up-required": "Confirm with your second factor to continue.",
+    "transfer-open": "An ownership transfer is already open.",
+    "transfer-expired": "The offer has expired.",
+    "user-not-active": "The new owner must be an active user.",
+    "same-owner": "You are already the owner.",
+    "invalid-otp": "The code is wrong. After 5 wrong codes the sign-up is locked.",
+    "signup-expired": "The code has expired: request a new one.",
+    "invalid-tax-code": "The tax code is not valid.",
+    "invalid-phone": "The mobile number is not valid.",
+    "promo-invalid": "The promotion code is not valid.",
+    "promo-exhausted": "The promotion code has been used up.",
+    "promo-already-used": "The promotion code is already applied.",
+    "invoice-not-payable": "The invoice cannot be paid online.",
+    "no-change": "This is your current plan and cycle.",
+    "plan-not-on-sale": "The plan is no longer on sale."
+  }
+}

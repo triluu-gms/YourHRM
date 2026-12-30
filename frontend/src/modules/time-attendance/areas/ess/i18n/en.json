@@ -28,7 +28,9 @@
       "days": "Days",
       "exceptions": "Exceptions ({count, number})",
       "punches": "Punches"
-    }
+    },
+    "leaveHours": "Hourly leave",
+    "leaveHoursValue": "{code} {hours, number} h"
   },
   "punch": {
     "at": "Time",
@@ -74,7 +76,8 @@
     "requestedIn": "Requested in",
     "requestedOut": "Requested out",
     "requestedCode": "Requested code",
-    "createdAt": "Created"
+    "createdAt": "Created",
+    "hours": "Hours"
   },
   "schedule": {
     "title": "My schedule",

@@ -16,12 +16,15 @@
         "report": "Security report",
         "supportGroup": "Support access",
         "grants": "Support grants",
-        "accessLog": "Operator access log"
+        "accessLog": "Operator access log",
+        "sso": "Single sign-on (SSO)"
       },
       "files": {
         "group": "Reports & files",
         "reports": "Report catalogue",
         "outputFiles": "Output file centre",
+        "myExports": "My exports",
+        "schedules": "Scheduled reports",
         "statutoryTemplates": "Statutory templates"
       },
       "golive": {
@@ -34,13 +37,39 @@
         "tickets": "Support tickets",
         "notices": "Releases & maintenance",
         "toggles": "Feature toggles",
-        "provenance": "Legal parameter provenance"
+        "provenance": "Legal parameter provenance",
+        "onboarding": "Getting started"
       },
       "ess": {
         "group": "Account and privacy",
         "account": "Account and security",
         "privacy": "My privacy"
-      }
+      },
+      "billing": {
+        "group": "Subscription & billing",
+        "subscription": "Plan",
+        "invoices": "Invoices & payments",
+        "usage": "Usage",
+        "ownership": "Ownership transfer"
+      },
+      "lifecycle": {
+        "group": "Data lifecycle",
+        "offboarding": "Offboarding and data export",
+        "holds": "Legal holds",
+        "retentionRuns": "Retention job",
+        "sandbox": "Tenant sandbox"
+      },
+      "integration": {
+        "group": "Integrations & API",
+        "apiClients": "API clients",
+        "webhooks": "Webhooks",
+        "integrations": "Integration hub",
+        "messaging": "Messaging channels",
+        "myMessaging": "My notification channels"
+      },
+      "analytics": "Reports and analytics",
+      "whiteLabel": "Branding and domains",
+      "formLayouts": "Form customisation"
     }
   }
 }

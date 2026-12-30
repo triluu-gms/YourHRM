@@ -18,7 +18,9 @@ import org.springframework.mock.web.MockMultipartFile;
 import vn.yourhrm.payroll.internal.domain.calc.PayrollLegalKeys;
 import vn.yourhrm.people.api.SeparationEvents.EmployeeTerminated;
 import vn.yourhrm.people.api.SeparationEvents.TerminationScheduled;
+import vn.yourhrm.shared.common.entitlement.Entitlements.Access;
 import vn.yourhrm.shared.common.id.Ids;
+import vn.yourhrm.support.TestEntitlements;
 import vn.yourhrm.support.TestFixtures.TestUser;
 import vn.yourhrm.support.TestLegalParameters;
 
@@ -51,6 +53,19 @@ class FinalSettlementIT extends RunWorldSupport {
         UUID version = UUID.fromString(com.jayway.jsonpath.JsonPath.read(uploaded, "$.versions[0].id"));
         postJson(u, "/api/v1/core/document-templates/" + template + "/versions/" + version + "/publish", "")
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void noSettlementIsOpenedWherePayrollIsNotEntitled() throws Exception {
+        World w = world("pay-final-settlement-off");
+        Emp a = w.emp();
+        // BR-SAAS-008: payroll ended for this legal entity (its data read-only): no new settlement case
+        TestEntitlements.set(w.tenant(), "module.pay", w.le(), Access.READ_ONLY);
+        in(w.pay(), () -> events.publishEvent(new TerminationScheduled(w.tenant(), w.le(), a.person(),
+                a.employment(), FEB15, Ids.newId(), Ids.newId(), "QD-02", "TERMINATION_BY_EMPLOYER", "EMPLOYER",
+                "ART36", "REDUNDANCY", null, LocalDate.of(2027, 1, 15), FEB15, FEB15, 30, "CALENDAR", 3, List.of(),
+                false, FEB15, null, "SEVERANCE", "ELIGIBLE", false, false)));
+        mvc.perform(get(FS).with(as(w.pay()))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
     }
 
     @Test

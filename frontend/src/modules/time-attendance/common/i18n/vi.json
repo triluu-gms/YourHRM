@@ -18,5 +18,13 @@
   },
   "payrollRunLink": "Xem bảng lương",
   "importRow": "Dòng {row}",
-  "importFile": "Lượt nhập tệp"
+  "importFile": "Lượt nhập tệp",
+  "files": {
+    "none": "Không có tệp đính kèm",
+    "open": "Mở {name}",
+    "openShort": "Mở",
+    "scanning": "Đang quét virus",
+    "title": "Tệp đính kèm",
+    "openLeaveRequest": "Mở đơn nghỉ"
+  }
 }

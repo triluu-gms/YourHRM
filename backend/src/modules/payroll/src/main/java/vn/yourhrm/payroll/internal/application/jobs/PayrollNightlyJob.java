@@ -1,6 +1,5 @@
 package vn.yourhrm.payroll.internal.application.jobs;
 
-import vn.yourhrm.shared.common.tenancy.TenantStates;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -31,6 +30,7 @@ import vn.yourhrm.payroll.internal.infra.jobs.PayJobStore;
 import vn.yourhrm.payroll.internal.infra.jobs.PayJobStore.Expired;
 import vn.yourhrm.payroll.internal.infra.jobs.PayJobStore.Report;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
+import vn.yourhrm.shared.auth.api.EntitlementCheck;
 import vn.yourhrm.shared.auth.api.AuthorizationTarget;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
@@ -49,11 +49,18 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
  * deleted here: disposal belongs to the SaaS retention scheduler (legal holds, DSR, archive manifest).</li>
  * </ol>
  * Each run writes one {@code pay.job_report}; a report with incidents notifies the holders of {@code pay.job.view}.
+ *
+ * <p>These steps keep existing data consistent and retained, so they run whatever the subscription says (an ended
+ * module's data stays read-only, not unattended). The pay-calendar reminders create new work: only where payroll is
+ * entitled (BR-SAAS-008).
  */
 @Service
 public class PayrollNightlyJob {
 
     public static final String JOB = "NIGHTLY";
+    /** Every job with reports in {@code pay.job_report}. */
+    public static final List<String> JOBS = List.of(JOB, PayrollPeriodicJobs.PAYSLIP_PUBLISH,
+            PayrollPeriodicJobs.RESIDENCY_CHECK);
     private static final String ACTOR = "pay-nightly-job";
     private static final int MAX_REPORTS = 100;
     private static final DateTimeFormatter VN_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -74,12 +81,15 @@ public class PayrollNightlyJob {
     private final PayCalendarReminderService reminders;
     private final ObjectProvider<Notifications> notifications;
     private final AuthorizationService authz;
-    private final ObjectProvider<TenantStates> tenantStates;
+    private final PayrollJobSupport tenants;
     private final JsonMapper json;
+
+    private final EntitlementCheck entitlement;
 
     PayrollNightlyJob(PayJobStore store, HoldReconciliation holds, PayrollRetentionService retention,
             PayCalendarReminderService reminders, ObjectProvider<Notifications> notifications,
-            AuthorizationService authz, JsonMapper json, ObjectProvider<TenantStates> tenantStates) {
+            AuthorizationService authz, JsonMapper json, PayrollJobSupport tenants, EntitlementCheck entitlement) {
+        this.entitlement = entitlement;
         this.store = store;
         this.holds = holds;
         this.retention = retention;
@@ -87,7 +97,7 @@ public class PayrollNightlyJob {
         this.notifications = notifications;
         this.authz = authz;
         this.json = json;
-        this.tenantStates = tenantStates;
+        this.tenants = tenants;
     }
 
     // ------------------------------------------------------------------------------------------------ entry points
@@ -100,31 +110,44 @@ public class PayrollNightlyJob {
 
     /** The nightly run of every tenant with payroll data; a failing tenant never stops the others. */
     public void runAllTenants(LocalDate today) {
-        for (UUID tenant : runnable(store.tenants())) {
-            inTenant(tenant, () -> {
-                NightlyReport r = run(today, "SCHEDULED", null);
-                if ("OK".equals(r.outcome())) {
-                    log.info("Payroll nightly job of tenant {} on {}: OK", tenant, today);
-                } else {
-                    log.warn("Payroll nightly job of tenant {} on {}: {} ({} incidents)", tenant, today,
-                            r.outcome(), r.incidentCount());
-                }
-            });
-        }
+        tenants.forEach(ACTOR, tenant -> {
+            NightlyReport r = run(today, "SCHEDULED", null);
+            if ("OK".equals(r.outcome())) {
+                log.info("Payroll nightly job of tenant {} on {}: OK", tenant, today);
+            } else {
+                log.warn("Payroll nightly job of tenant {} on {}: {} ({} incidents)", tenant, today,
+                        r.outcome(), r.incidentCount());
+            }
+        });
     }
 
     /** The pay-calendar approval reminders of every tenant (US-PAY-019), until the SaaS scheduler exists. */
     public void remindAllTenants(LocalDate today) {
-        for (UUID tenant : runnable(store.tenants())) {
-            inTenant(tenant, () -> log.info("Payroll reminders of tenant {} on {}: {}", tenant, today,
-                    reminders.runDaily(today)));
-        }
+        tenants.forEach(ACTOR, tenant -> {
+            if (!entitlement.isEnabled("module.pay", null)) {
+                log.info("Payroll reminders of tenant {} skipped: payroll is not entitled", tenant);
+                return;
+            }
+            log.info("Payroll reminders of tenant {} on {}: {}", tenant, today, reminders.runDaily(today));
+        });
     }
 
     public List<Report> reports(Integer limit) {
+        return reports(JOB, limit);
+    }
+
+    /**
+     * The latest reports of a payroll job: {@code NIGHTLY} (default), {@code PAYSLIP_PUBLISH} or
+     * {@code RESIDENCY_CHECK} ({@link PayrollPeriodicJobs}).
+     */
+    public List<Report> reports(String job, Integer limit) {
         requireTenantWide(PayrollPermissions.JOB_VIEW);
+        String code = job == null || job.isBlank() ? JOB : job;
+        if (!JOBS.contains(code)) {
+            throw ApiException.unprocessable("unknown-job", "Unknown payroll job " + code);
+        }
         int n = limit == null || limit < 1 ? 30 : Math.min(limit, MAX_REPORTS);
-        return store.reports(JOB, n);
+        return store.reports(code, n);
     }
 
     public Report report(UUID id) {
@@ -244,31 +267,5 @@ public class PayrollNightlyJob {
             return new Step(name, 0, List.of(), List.of(), List.of(e.getClass().getSimpleName() + ": "
                     + e.getMessage()));
         }
-    }
-
-    private static void inTenant(UUID tenantId, Runnable r) {
-        try {
-            TenantContext.runWith(new TenantContext(tenantId, null, ACTOR, null, null), r);
-        } catch (RuntimeException e) {
-            log.error("Payroll job of tenant {} failed: {}", tenantId, e.toString());
-        }
-    }
-
-    /**
-     * Tenants whose jobs may run: a SUSPENDED or TERMINATING tenant's scheduled work waits until it is reactivated
-     * (ADR-0011 §6, US-SAAS-002).
-     */
-    private List<UUID> runnable(List<UUID> tenants) {
-        TenantStates states = tenantStates.getIfAvailable();
-        if (states == null) {
-            return tenants;
-        }
-        return tenants.stream().filter(t -> {
-            boolean run = states.of(t).mayRunJobs();
-            if (!run) {
-                log.info("Tenant {} is suspended: its scheduled jobs are paused", t);
-            }
-            return run;
-        }).toList();
     }
 }

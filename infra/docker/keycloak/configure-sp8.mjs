@@ -14,9 +14,24 @@
  *   - in realm `master`: the realm-administration client yhrm-realm-admin (client credentials, role create-realm;
  *     dev secret yhrm_realm_admin_dev). SP-8 decision c: the backend creates the own realm yhrm-t-<slug> of every
  *     DEDICATED tenant with it (copied from this realm) and, as the creator, administers it;
+ *   - client scope `organization` (D-dev3-14): its built-in Organization Membership mapper emits the claim
+ *     `organization` as JSON {alias: {id, yhrm_tenant_id: [...]}} (attributes + id on), optional on yourhrm-web. The
+ *     BFF asks for scope `organization:<slug>` so a person in several Organizations gets exactly the chosen one;
+ *     the backend's TenantContextFilter takes the tenant from it (0 or 2+ Organizations -> 403, never a guess). A
+ *     DEDICATED realm copies the scope from this realm's partial export;
+ *   - D-dev3-15 (BR-SAAS-040/041): claim `identity_provider` (user session note, the broker of an SSO sign-in) on
+ *     yourhrm-web; client yhrm-keycloak-callback (client credentials, no roles, dev secret yhrm_kc_callback_dev) that
+ *     the first-broker-login step uses to call the backend; first-broker-login flow "yhrm sso link existing" =
+ *     only `yhrm-sso-jit-link` (asks the backend for the ONE existing user, never creates one; fail-closed). The
+ *     backend sets it on every broker it creates (yhrm.saas.identity.sso.first-broker-login-flow);
  *   - browser flow "yhrm browser" (bound as the realm's browser flow):
  *
  *       Cookie                                                      ALTERNATIVE
+ *       Identity Provider Redirector (kc_idp_hint)                  ALTERNATIVE
+ *       yhrm organization                                           ALTERNATIVE
+ *         yhrm conditional organization                             CONDITIONAL
+ *           Condition - user configured                             REQUIRED
+ *           Organization Identity-First Login                       ALTERNATIVE (home IdP by e-mail domain)
  *       yhrm forms                                                  ALTERNATIVE
  *         Username form                                             REQUIRED   (login_hint pre-fills it)
  *         yhrm former employee                                      CONDITIONAL
@@ -26,6 +41,7 @@
  *           Condition - user attribute yhrm_login_mode=EMAIL_OTP    REQUIRED   (negated: everyone else)
  *           yhrm level 1                                            CONDITIONAL
  *             Condition - level of authentication 1                 REQUIRED
+ *             YourHRM SSO-only guard                                REQUIRED   (yhrm_sso_only=true: "use SSO")
  *             Password form                                         REQUIRED
  *             yhrm MFA by role                                      CONDITIONAL
  *               Condition - user attribute yhrm_mfa_required=true   REQUIRED
@@ -44,6 +60,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const FLOW = 'yhrm browser';
+const LINK_FLOW = 'yhrm sso link existing';
 const OTP_CONFIG = { length: '6', ttlSeconds: '300', maxAttempts: '5', resendSeconds: '60' };
 
 const { values: args } = parseArgs({
@@ -140,6 +157,81 @@ async function realmAdminClient() {
   await req('POST', `/users/${sa.id}/role-mappings/realm`, [role], master);
 }
 
+/**
+ * D-dev3-14: the Organization Membership mapper of the `organization` scope with the Organization's attributes (the
+ * tenant id, ATTR yhrm_tenant_id) and id, as JSON; the scope optional on the web client (requested per login).
+ */
+async function organizationScope() {
+  let [scope] = (await req('GET', '/client-scopes')).filter((s) => s.name === 'organization');
+  if (!scope) {
+    await req('POST', '/client-scopes', {
+      name: 'organization', protocol: 'openid-connect',
+      description: 'Additional claims about the organization a subject belongs to',
+      attributes: { 'include.in.token.scope': 'true', 'display.on.consent.screen': 'false' },
+    });
+    [scope] = (await req('GET', '/client-scopes')).filter((s) => s.name === 'organization');
+  }
+  const config = {
+    'claim.name': 'organization', 'jsonType.label': 'JSON', multivalued: 'true',
+    addOrganizationAttributes: 'true', addOrganizationId: 'true',
+    'id.token.claim': 'true', 'access.token.claim': 'true', 'introspection.token.claim': 'true',
+  };
+  const mappers = await req('GET', `/client-scopes/${scope.id}/protocol-mappers/models`);
+  const mapper = mappers.find((m) => m.protocolMapper === 'oidc-organization-membership-mapper');
+  if (mapper) {
+    await req('PUT', `/client-scopes/${scope.id}/protocol-mappers/models/${mapper.id}`, { ...mapper, config });
+  } else {
+    await req('POST', `/client-scopes/${scope.id}/protocol-mappers/models`, {
+      name: 'organization', protocol: 'openid-connect', protocolMapper: 'oidc-organization-membership-mapper', config,
+    });
+  }
+  const [web] = await req('GET', '/clients?clientId=yourhrm-web');
+  if (web && !(await req('GET', `/clients/${web.id}/optional-client-scopes`)).some((s) => s.name === 'organization')) {
+    await req('PUT', `/clients/${web.id}/optional-client-scopes/${scope.id}`);
+  }
+}
+
+/** D-dev3-15 (3): the client the first-broker-login step authenticates to the backend with (realm-yourhrm.json). */
+async function callbackClient() {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const realm = JSON.parse(readFileSync(join(here, 'realm-yourhrm.json'), 'utf8'));
+  if ((await req('GET', '/clients?clientId=yhrm-keycloak-callback')).length === 0) {
+    await req('POST', '/clients', realm.clients.find((c) => c.clientId === 'yhrm-keycloak-callback'));
+  }
+}
+
+/** D-dev3-15 (2): the broker of an SSO sign-in (user session note identity_provider) as a token claim. */
+async function identityProviderClaim() {
+  const [web] = await req('GET', '/clients?clientId=yourhrm-web');
+  if (!web) return;
+  const name = 'identity_provider (session note)';
+  const mappers = await req('GET', `/clients/${web.id}/protocol-mappers/models`);
+  if (mappers.some((m) => m.name === name)) return;
+  await req('POST', `/clients/${web.id}/protocol-mappers/models`, {
+    name, protocol: 'openid-connect', protocolMapper: 'oidc-usersessionmodel-note-mapper',
+    config: {
+      'user.session.note': 'identity_provider', 'claim.name': 'identity_provider', 'jsonType.label': 'String',
+      'id.token.claim': 'true', 'access.token.claim': 'true', 'introspection.token.claim': 'true',
+    },
+  });
+}
+
+/**
+ * D-dev3-15 (3): first-broker-login flow "yhrm sso link existing" with the one step yhrm-sso-jit-link. Brokers point
+ * at it, so it is completed in place, never deleted.
+ */
+async function linkFlow() {
+  if (!(await req('GET', '/authentication/flows')).some((f) => f.alias === LINK_FLOW)) {
+    await req('POST', '/authentication/flows', {
+      alias: LINK_FLOW, providerId: 'basic-flow', topLevel: true, builtIn: false,
+      description: 'YourHRM first SSO sign-in: link to the one existing user the backend names; never create (D-dev3-15)',
+    });
+  }
+  if (!(await executions(LINK_FLOW)).some((e) => e.providerId === 'yhrm-sso-jit-link')) {
+    await addExecution(LINK_FLOW, 'yhrm-sso-jit-link', 'REQUIRED');
+  }
+}
+
 const executions = (flow) => req('GET', `/authentication/flows/${q(flow)}/executions`);
 
 async function setRequirement(parent, match, requirement) {
@@ -184,6 +276,13 @@ async function buildFlow() {
     description: 'YourHRM browser login: step-up, MFA by role, leaver OTP (SP-8)',
   });
   await addExecution(FLOW, 'auth-cookie', 'ALTERNATIVE');
+  // D-dev3-15: kc_idp_hint (SSO test sign-in, the BFF) and Organization home-IdP discovery by e-mail domain, as in
+  // Keycloak's own browser flow
+  await addExecution(FLOW, 'identity-provider-redirector', 'ALTERNATIVE');
+  await addFlow(FLOW, 'yhrm organization', 'ALTERNATIVE', 'Keycloak Organizations: identity-first, home IdP by domain');
+  await addFlow('yhrm organization', 'yhrm conditional organization', 'CONDITIONAL');
+  await addExecution('yhrm conditional organization', 'conditional-user-configured', 'REQUIRED');
+  await addExecution('yhrm conditional organization', 'organization', 'ALTERNATIVE');
   await addFlow(FLOW, 'yhrm forms', 'ALTERNATIVE');
   await addExecution('yhrm forms', 'auth-username-form', 'REQUIRED');
 
@@ -198,6 +297,7 @@ async function buildFlow() {
   await addFlow('yhrm employee', 'yhrm level 1', 'CONDITIONAL');
   await addExecution('yhrm level 1', 'conditional-level-of-authentication', 'REQUIRED',
     ['yhrm loa 1', { 'loa-condition-level': '1', 'loa-max-age': '36000' }]);
+  await addExecution('yhrm level 1', 'yhrm-sso-only-guard', 'REQUIRED');      // D-dev3-15 (1), before the password
   await addExecution('yhrm level 1', 'auth-password-form', 'REQUIRED');
   await addFlow('yhrm level 1', 'yhrm MFA by role', 'CONDITIONAL', 'US-SAAS-024: yhrm_mfa_required set by SaaS');
   await addExecution('yhrm MFA by role', 'conditional-user-attribute', 'REQUIRED',
@@ -217,6 +317,13 @@ async function buildFlow() {
 await realmSettings();
 await backendAdminClient();
 await realmAdminClient();
+await organizationScope();
+await callbackClient();
+await identityProviderClaim();
 await buildFlow();
-for (const e of await executions(FLOW)) console.log(`${'  '.repeat(e.level)}${e.displayName}  [${e.requirement}]`);
+await linkFlow();
+for (const f of [FLOW, LINK_FLOW]) {
+  console.log(f);
+  for (const e of await executions(f)) console.log(`  ${'  '.repeat(e.level)}${e.displayName}  [${e.requirement}]`);
+}
 console.log(`Realm ${args.realm}: SP-8 configuration applied.`);

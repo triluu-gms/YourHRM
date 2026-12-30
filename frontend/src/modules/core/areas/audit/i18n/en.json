@@ -140,6 +140,122 @@
     "invalid-channel": "The channel is not valid.",
     "invalid-filter": "A filter value is malformed (e.g. the client address).",
     "invalid-page": "The page or page size is not valid.",
-    "tenant-wide-required": "The audit log needs a tenant-wide audit permission."
+    "tenant-wide-required": "The audit log needs a tenant-wide audit permission.",
+    "unknown-category": "This retention category does not exist.",
+    "invalid-years": "The number of years is not valid.",
+    "legal-floor-unavailable": "The legal floor for this category is not available, so the period cannot be changed.",
+    "below-legal-floor": "The period is shorter than the legal floor."
+  },
+  "nav": {
+    "auditLog": "Audit log",
+    "auditVerifications": "Chain verification",
+    "auditRetention": "Audit retention"
+  },
+  "verification": {
+    "title": "Chain verification",
+    "subtitle": "Scheduled and on-demand checks of the tamper-evident audit chain: hash links, sequence gaps, daily anchors and their WORM copies.",
+    "detailTitle": "Verification report",
+    "verifyNow": "Verify now",
+    "verifiedIntact": "The audit chain is intact.",
+    "verifiedBroken": "The audit chain is broken: {count, plural, one {# break} other {# breaks}} found. See the new report.",
+    "intact": "Intact",
+    "broken": "Broken",
+    "intactHint": "Every link, anchor and WORM copy checked matches.",
+    "brokenHint": "The chain does not verify. Investigate the breaks below and keep this report as evidence.",
+    "empty": "No verification report yet",
+    "system": "System (scheduled)",
+    "noBreaks": "No break found",
+    "noMismatches": "No mismatch found",
+    "breaksTitle": "Chain breaks ({count})",
+    "anchorTitle": "Daily anchor mismatches ({count})",
+    "wormTitle": "WORM copy mismatches ({count})",
+    "filter": {
+      "all": "All",
+      "intact": "Intact",
+      "broken": "Broken"
+    },
+    "field": {
+      "startedAt": "Started",
+      "finishedAt": "Finished",
+      "status": "Result",
+      "trigger": "Trigger",
+      "mode": "Mode",
+      "range": "Sequences checked",
+      "issues": "Problems",
+      "anchors": "Anchors / WORM checked",
+      "lastSealedSeq": "Last sealed sequence",
+      "unsealedCount": "Events not yet sealed",
+      "anchorsChecked": "Anchors checked",
+      "wormChecked": "WORM copies checked",
+      "requestedBy": "Requested by",
+      "seq": "Sequence",
+      "toSeq": "To sequence",
+      "kind": "Kind",
+      "meaning": "Meaning",
+      "date": "Anchor date",
+      "lastSeq": "Last sequence",
+      "reason": "Reason"
+    },
+    "trigger": {
+      "SCHEDULED": "Scheduled",
+      "MANUAL": "Manual"
+    },
+    "mode": {
+      "FULL": "Full",
+      "INCREMENTAL": "Incremental"
+    },
+    "breakKind": {
+      "GAP": "Sequence gap",
+      "LINK": "Broken link",
+      "CONTENT": "Content changed"
+    },
+    "breakHint": {
+      "GAP": "Events are missing from the sequence.",
+      "LINK": "An event's hash does not chain to the previous one.",
+      "CONTENT": "An event was changed after it was sealed."
+    },
+    "reason": {
+      "MISSING_ROW": "Anchored event missing",
+      "HASH_MISMATCH": "Anchor hash differs",
+      "WORM_MISSING": "WORM copy missing",
+      "WORM_CONTENT": "WORM copy differs"
+    }
+  },
+  "retention": {
+    "title": "Audit retention",
+    "subtitle": "How long audit events are kept per category. The legal floor comes from the legal parameter pack; a company may only keep events longer.",
+    "policiesTitle": "Retention per category",
+    "purgesTitle": "Purge log",
+    "noPurges": "Nothing has been purged yet",
+    "unresolved": "Legal floor not available",
+    "unresolvedTitle": "Legal floor not available: nothing of these categories is purged",
+    "unresolvedHint": "The legal parameter pack has no retention floor for this category, so nothing is purged.",
+    "keptForever": "Kept (not purged)",
+    "years": "{count, plural, one {# year} other {# years}}",
+    "edit": "Change",
+    "editLabel": "Change retention of {category}",
+    "editTitle": "Retention of {category}",
+    "save": "Save",
+    "floorHint": "At least the legal floor of {count, plural, one {# year} other {# years}}.",
+    "yearsRequired": "Enter the number of years.",
+    "category": {
+      "SECURITY": "Security events",
+      "PAYROLL_ACCOUNTING": "Payroll and accounting",
+      "GENERAL": "General"
+    },
+    "field": {
+      "category": "Category",
+      "floor": "Legal floor",
+      "tenant": "Company setting",
+      "effective": "Effective",
+      "updatedAt": "Updated",
+      "years": "Years to keep",
+      "partition": "Partition",
+      "period": "Period",
+      "eventCount": "Events",
+      "seqRange": "Sequences",
+      "categories": "Categories",
+      "purgedAt": "Purged at"
+    }
   }
 }

@@ -10,7 +10,8 @@ import java.util.UUID;
  * that cache a consent decision drop it; the check API ({@code ConsentChecks}) stays the authority.
  *
  * @param status GIVEN or WITHDRAWN
- * @param channel ESS, DPO or PAPER
+ * @param channel ESS (employee self-service, PERSON only), DPO, PAPER, CAREER_SITE or CANDIDATE_PORTAL (CANDIDATE only,
+ *     SAAS-P2C-03)
  */
 public record ConsentChanged(UUID tenantId, UUID consentId, String subjectType, UUID subjectId, String purposeCode,
         String noticeVersion, String status, String channel, Instant changedAt) implements SaasEvent {

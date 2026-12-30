@@ -6,21 +6,24 @@ import { usePermission } from '@/shared/auth';
 import { ConfirmButton, DataTable, PageHeader, useFeedback } from '@/shared/components';
 import { formatDate, formatDateTime } from '@/shared/format';
 import { PayrollPermissions as P } from '../../permissions';
-import type { JobReport } from './api';
+import { JOB_CODES, type JobCode, type JobReport } from './api';
 import { useJobReports, useRunNightly } from './queries';
 import { NS, OutcomeTag, TriggerLabel } from './components';
 
 const LIMITS = [30, 60, 100];
 
 /**
- * Reports of the payroll nightly job (BR-PAY-084, BR-PAY-123; decisions P21-01/P21-02), newest first, with a manual run
- * for holders of `pay.job.run`. Both permissions are tenant-wide only: the backend refuses a narrower scope (403).
+ * Reports of the payroll background jobs, newest first, one job at a time: the nightly job (BR-PAY-084, BR-PAY-123;
+ * decisions P21-01/P21-02), the hourly payslip publication (BR-PAY-101) and the monthly residency check (BR-PAY-065).
+ * The nightly job has a manual run for holders of `pay.job.run`. Both permissions are tenant-wide only: the backend refuses a narrower scope (403).
  */
 export function JobReportsPage() {
   const { t } = useTranslation(NS);
+  const [job, setJob] = useState<JobCode>('NIGHTLY');
   const [limit, setLimit] = useState(30);
-  const reports = useJobReports(limit);
-  const canRun = usePermission(P.JOB_RUN);
+  const reports = useJobReports(job, limit);
+  // Only the nightly job has a manual run; the others run on their schedule.
+  const canRun = usePermission(P.JOB_RUN) && job === 'NIGHTLY';
   const run = useRunNightly();
   const feedback = useFeedback();
   const navigate = useNavigate();
@@ -54,6 +57,14 @@ export function JobReportsPage() {
         }
       >
         <Space>
+          <Typography.Text>{t('list.job')}</Typography.Text>
+          <Select
+            aria-label={t('list.job')}
+            style={{ width: 320 }}
+            value={job}
+            onChange={setJob}
+            options={JOB_CODES.map((c) => ({ value: c, label: t(`jobCode.${c}`) }))}
+          />
           <Typography.Text>{t('list.limit')}</Typography.Text>
           <Select
             aria-label={t('list.limit')}
@@ -68,7 +79,7 @@ export function JobReportsPage() {
         data={reports.data}
         isLoading={reports.isLoading}
         error={reports.error}
-        locale={{ emptyText: t('list.empty') }}
+        locale={{ emptyText: t(job === 'NIGHTLY' ? 'list.empty' : 'list.emptyOther') }}
         columns={[
           {
             title: t('list.runOn'),

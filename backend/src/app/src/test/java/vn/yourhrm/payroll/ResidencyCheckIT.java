@@ -18,6 +18,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.api.PayrollResidencyJobs;
+import vn.yourhrm.payroll.internal.application.jobs.PayrollPeriodicJobs;
+import vn.yourhrm.payroll.internal.application.jobs.PayrollPeriodicJobs.JobRun;
 import vn.yourhrm.payroll.internal.domain.calc.PayrollLegalKeys;
 import vn.yourhrm.people.PersonTestData;
 import vn.yourhrm.people.api.EmploymentEvents.EmployeeHired;
@@ -25,6 +27,7 @@ import vn.yourhrm.people.api.PersonEvents.PersonalDataChanged;
 import vn.yourhrm.people.api.PersonEvents.PresencePeriod;
 import vn.yourhrm.people.api.PersonEvents.TaxResidency;
 import vn.yourhrm.shared.common.id.Ids;
+import vn.yourhrm.shared.common.tenancy.TenantContext;
 import vn.yourhrm.support.IntegrationTest;
 import vn.yourhrm.support.PeopleFixtures;
 import vn.yourhrm.support.TestFixtures;
@@ -46,6 +49,9 @@ class ResidencyCheckIT extends IntegrationTest {
 
     @Autowired
     PayrollResidencyJobs jobs;
+
+    @Autowired
+    PayrollPeriodicJobs periodic;
 
     @BeforeAll
     static void referenceData() {
@@ -181,6 +187,22 @@ class ResidencyCheckIT extends IntegrationTest {
                 .andExpect(jsonPath("$[?(@.id == '" + exCheck + "')].status").value("ACCEPTED"))
                 .andExpect(jsonPath("$[?(@.id == '" + exCheck + "')].mismatch").value(false))
                 .andExpect(jsonPath("$[?(@.id == '" + exCheck + "')].employeeNo").value("EX-" + suffix));
+        assertThat(ADMIN.queryForObject("select count(*) from pay.residency_check where tenant_id = ?",
+                Integer.class, tenant)).isEqualTo(2);
+        assertThat(s.failedLegalEntities()).isEmpty();
+
+        // the scheduled monthly run (review X4): on 1 December, as of 30 November, without a user; a report is stored
+        assertThat(PayrollPeriodicJobs.asOf(LocalDate.of(2027, 12, 1))).isEqualTo(LocalDate.of(2027, 11, 30));
+        assertThat(PayrollPeriodicJobs.asOf(LocalDate.of(2028, 1, 1))).isEqualTo(LocalDate.of(2027, 12, 31));
+        JobRun r = TenantContext.callWith(new TenantContext(tenant, null, "pay-residency-job", null, null),
+                () -> periodic.residencyCheck(LocalDate.of(2027, 12, 1), LocalDate.of(2027, 11, 30)));
+        assertThat(r.outcome()).isEqualTo("OK");
+        assertThat(r.step().count()).isEqualTo(2);
+        assertThat(r.step().items().getFirst()).containsEntry("asOf", "2027-11-30").containsEntry("flagged", 0);
+        assertThat(ADMIN.queryForObject("""
+                select trigger_type || ':' || outcome || ':' || run_on from pay.job_report
+                 where tenant_id = ? and job_code = 'RESIDENCY_CHECK'""", String.class, tenant))
+                .isEqualTo("SCHEDULED:OK:2027-12-01");
         assertThat(ADMIN.queryForObject("select count(*) from pay.residency_check where tenant_id = ?",
                 Integer.class, tenant)).isEqualTo(2);
     }

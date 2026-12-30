@@ -2,4 +2,5 @@
 export * from './lookups';
 export * from './Pickers';
 export * from './Labels';
+export * from './RequestFiles';
 export * from './i18n';

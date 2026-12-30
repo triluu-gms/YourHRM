@@ -92,6 +92,33 @@ class PrivacyIT extends IntegrationTest {
     // ================================================================================== inventory / retention
 
     @Test
+    void candidateDataHasDefaultRetentionThatATenantCanOnlyShorten() throws Exception {
+        // REC-P2C-02: platform defaults 12 / 24 months, ANONYMISE, with a ceiling
+        assertThat(ADMIN.queryForList("""
+                select data_category || ' ' || saas.retention_iso(retention_period) || ' ' || action || ' '
+                       || saas.retention_iso(max_retention_period)
+                  from saas.retention_policy where tenant_id = sys.global_tenant_id()
+                   and data_category in ('CANDIDATE', 'CANDIDATE_TALENT_POOL') order by 1""", String.class))
+                .containsExactly("CANDIDATE P1Y ANONYMISE P1Y", "CANDIDATE_TALENT_POOL P2Y ANONYMISE P2Y");
+        World w = world("priv-rec-ret");
+        String insert = """
+                insert into saas.retention_policy (tenant_id, data_category, retention_period, anchor_event, action)
+                values (?, ?, cast(? as interval), 'LAST_ACTIVITY', 'ANONYMISE')""";
+        ADMIN.update(insert, w.tenant(), "CANDIDATE", "6 months");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> ADMIN.update(insert, w.tenant(),
+                "CANDIDATE_TALENT_POOL", "36 months")).hasMessageContaining("cannot exceed");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> ADMIN.update("""
+                update saas.retention_policy set retention_period = interval '13 months'
+                 where tenant_id = ? and data_category = 'CANDIDATE'""", w.tenant())).hasMessageContaining(
+                "cannot exceed");
+        // the platform row itself stays under its ceiling
+        op(put("/api/v1/platform/privacy/retention-policies/CANDIDATE"), "{\"retentionPeriod\":\"P3Y\","
+                + "\"anchorEvent\":\"LAST_ACTIVITY\",\"action\":\"ANONYMISE\"}", LEGAL_PUBLISHER)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("above-maximum-retention"));
+    }
+
+    @Test
     void theInventoryListsEveryRegisteredCategoryWithItsRetentionAndExportsToExcel() throws Exception {
         World w = world("priv-inv");
         String path = "/api/v1/platform/privacy/retention-policies/HR_LABOUR_RECORD";
@@ -108,8 +135,14 @@ class PrivacyIT extends IntegrationTest {
 
         String inv = body(mvc.perform(get("/api/v1/saas/privacy/inventory").with(as(w.dpo())))
                 .andExpect(status().isOk()));
-        assertThat(JsonPath.<List<String>>read(inv, "$.registeredModules")).contains("hr");
-        assertThat(JsonPath.<List<String>>read(inv, "$.missingModules")).contains("pay", "att", "core");
+        assertThat(JsonPath.<List<String>>read(inv, "$.registeredModules")).contains("core", "hr", "att", "pay");
+        // P2C-INTEGRATE Dev4: pay registers its catalogue; P2C Dev7: core registers its catalogue
+        assertThat(JsonPath.<List<String>>read(inv, "$.missingModules")).isEmpty();
+        assertThat(JsonPath.<List<String>>read(inv, "$.entries[?(@.module == 'core')].code"))
+                .contains("USER_ACCOUNT", "ACCESS_RIGHTS", "NOTIFICATION", "WORKFLOW", "DOCUMENT", "CUSTOM_FIELD",
+                        "AUDIT_TRAIL");
+        assertThat(JsonPath.<List<String>>read(inv, "$.entries[?(@.module == 'core' && @.code == 'DOCUMENT')]"
+                + ".classification")).containsOnly("SENSITIVE");
         assertThat(JsonPath.<List<String>>read(inv, "$.entries[?(@.code == 'IDENTIFIER_SENSITIVE')].retention"
                 + ".retentionPeriod")).containsOnly("P10Y");
         assertThat(JsonPath.<List<String>>read(inv, "$.entries[?(@.code == 'IDENTIFIER_SENSITIVE')].classification"))
@@ -259,7 +292,11 @@ class PrivacyIT extends IntegrationTest {
                 }
             }
         }
-        assertThat(entries).containsExactlyInAnyOrder("hr.json", "manifest.json");
+        // core.json: the subject's user account, role assignments and notifications (CoreDsrHandler, Dev4 core-p2)
+        // att.json: T&A's records of the person (AttendanceDsrHandler, D-ta-int-06)
+        // pay.json: Payroll's records of the person (PayrollDsrHandler; P2C-INTEGRATE Dev4)
+        assertThat(entries).containsExactlyInAnyOrder("hr.json", "core.json", "att.json", "pay.json",
+                "manifest.json");
         assertThat(hrJson).contains("Riêng Tư").contains(w.emp().employmentId().toString());
         // the event and the job carry pointers only
         assertThat(ADMIN.queryForList("select payload::text from saas.outbox_event where tenant_id = ?", String.class,

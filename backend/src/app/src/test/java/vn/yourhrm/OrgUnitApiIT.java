@@ -95,6 +95,9 @@ class OrgUnitApiIT extends IntegrationTest {
     void defaultTypesAreSeededAndTypesAreConfigurable() throws Exception {
         World w = world("ou-types");
         TenantContext.callWith(new TenantContext(w.tenant(), null, null, "t", null), provisioning::provision);
+        // provisioning now seeds PACKAGE_EXCEPT_RENAME (CORE-P2-03); this test makes direct org edits
+        ADMIN.update("update core.setting_value set value = to_jsonb('DIRECT'::text) where tenant_id = ?"
+                + " and setting_key = 'core.org_change_mode' and scope_level = 'TENANT'", w.tenant());
         mvc.perform(get("/api/v1/core/org-unit-types").with(as(w.owner())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].code", hasItem("DIVISION")))

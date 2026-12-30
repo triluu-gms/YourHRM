@@ -19,12 +19,15 @@ import vn.yourhrm.payroll.internal.application.si.C12ReconciliationService;
 import vn.yourhrm.payroll.internal.application.si.C12ReconciliationService.Reconciliation;
 import vn.yourhrm.payroll.internal.application.si.SiDeclarationService;
 import vn.yourhrm.payroll.internal.application.si.SiDeclarationService.DeclarationView;
+import vn.yourhrm.shared.auth.api.Entitled;
+import vn.yourhrm.shared.auth.api.EntitlementCheck;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
  * VSS declarations D02-LT / TK1-TS of a legal entity's month (BR-PAY-047): generate, read and download the Excel
  * file to upload through the customer's I-VAN. The file holds P3 identifiers and is never stored.
  */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll/si-declarations")
 class SiDeclarationController {
@@ -34,8 +37,11 @@ class SiDeclarationController {
 
     private final SiDeclarationService declarations;
     private final C12ReconciliationService c12;
+    private final EntitlementCheck entitlement;
 
-    SiDeclarationController(SiDeclarationService declarations, C12ReconciliationService c12) {
+    SiDeclarationController(SiDeclarationService declarations, C12ReconciliationService c12,
+            EntitlementCheck entitlement) {
+        this.entitlement = entitlement;
         this.declarations = declarations;
         this.c12 = c12;
     }
@@ -61,6 +67,7 @@ class SiDeclarationController {
     @PostMapping("/generate")
     @RequiresPermission(PayrollPermissions.SI_DECLARATION)
     public DeclarationView generate(@RequestBody GenerateRequest req) {
+        entitlement.requireChange("module.pay", req.legalEntityId());
         return declarations.generate(req.legalEntityId(), req.month(), req.formCode());
     }
 

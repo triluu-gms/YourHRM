@@ -11,7 +11,7 @@ import { LegalEntitySelect, lookupApi } from '../../common';
 import { CORRECTION_TYPES, REQUESTABLE_KINDS, type CodeRow, type EditItem, type RecomputeSummary } from './api';
 import { useAttendanceCodes, useEditDays, useRecompute, useRequestCorrection } from './queries';
 import { TIMESHEETS_NS } from './i18n';
-import { RequestFilesInput, attachToRequest } from './attachments';
+import { RequestFilesInput, attachToRequest, uploadCorrectionEvidence } from './attachments';
 
 export const NS = TIMESHEETS_NS;
 
@@ -242,6 +242,9 @@ export function CorrectionDrawer({ employmentId, workDate, onClose }: { employme
     }
     const times = isCode ? { inAt: null, outAt: null } : timesToInstants(workDate, v.inTime, v.outTime);
     try {
+      const files = v.files ?? [];
+      if (files.length > 0) setAttaching(true);
+      const evidence = files.length > 0 ? await uploadCorrectionEvidence(employmentId, files) : null;
       const row = await request.mutateAsync({
         employmentId,
         body: {
@@ -252,15 +255,16 @@ export function CorrectionDrawer({ employmentId, workDate, onClose }: { employme
           requestedCode: isCode ? (v.requestedCode ?? null) : null,
           reasonCode: v.reasonCode?.trim() || null,
           reasonText: v.reasonText?.trim() || null,
+          attachmentDocumentIds: evidence?.ids.length ? evidence.ids : null,
         },
       });
-      const files = v.files ?? [];
-      if (files.length > 0 && row.workflowInstanceId) {
-        setAttaching(true);
-        const r = await attachToRequest(row.workflowInstanceId, files, v.reasonText?.trim() || t('attachments.comment'));
-        setAttaching(false);
-        if (r.failed.length > 0) message.warning(t('attachments.failed', { names: r.failed.join(', ') }));
+      const failed = [...(evidence?.failed ?? [])];
+      if (evidence && evidence.accepted.length > 0 && row.workflowInstanceId) {
+        const r = await attachToRequest(row.workflowInstanceId, evidence.accepted, v.reasonText?.trim() || t('attachments.comment'));
+        failed.push(...r.failed.filter((n) => !failed.includes(n)));
       }
+      setAttaching(false);
+      if (failed.length > 0) message.warning(t('attachments.failed', { names: failed.join(', ') }));
       fb.done(t('correction.done'));
       onClose();
     } catch (e) {

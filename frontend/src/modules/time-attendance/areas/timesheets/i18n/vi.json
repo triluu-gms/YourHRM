@@ -5,7 +5,8 @@
     "hint": "Tối đa {max} tệp (PDF, Word, Excel, ảnh PNG/JPEG hoặc CSV) trong giới hạn dung lượng của công ty. Tệp được đính kèm vào yêu cầu phê duyệt và được quét virus trước khi mở được.",
     "remove": "Bỏ {name}",
     "comment": "Tài liệu kèm theo",
-    "failed": "Yêu cầu đã được gửi nhưng không đính kèm được các tệp: {names}. Hãy bổ sung từ yêu cầu phê duyệt."
+    "failed": "Yêu cầu đã được gửi nhưng không đính kèm được các tệp: {names}. Hãy bổ sung từ yêu cầu phê duyệt.",
+    "show": "Xem {count} tệp đính kèm"
   },
   "codes": {
     "title": "Ký hiệu chấm công",
@@ -115,7 +116,8 @@
     "ABSENT_NO_CODE": "Vắng không ký hiệu",
     "LATE": "Đi muộn",
     "EARLY": "Về sớm",
-    "CODE_NOT_APPLIED_OFF_DAY": "Ký hiệu không áp dụng vào ngày nghỉ"
+    "CODE_NOT_APPLIED_OFF_DAY": "Ký hiệu không áp dụng vào ngày nghỉ",
+    "WFH_MISSING_CHECKIN": "WFH chưa chấm công"
   },
   "correctionType": {
     "MISSING_PUNCH": "Thiếu dữ liệu chấm công",

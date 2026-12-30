@@ -1,0 +1,61 @@
+{
+  "$schema" : "https://json-schema.org/draft/2020-12/schema",
+  "$id" : "https://schemas.yourhrm.vn/events/people/ReorgMappingCompleted.v1.schema.json",
+  "title" : "people.ReorgMappingCompleted v1",
+  "description" : "Payload of people.ReorgMappingCompleted (People outbox, NFR-PPL-002). The envelope (event_id, event_type, schema_version, tenant_id, legal_entity_id, occurred_at, effective_date, producer, correlation_id, causation_id, retro, person_id, employment_id, initial_load header) is carried by hr.outbox_event columns. No P3 value (D7). Generated from ReorgMappingCompleted; a breaking change needs a new schema version.",
+  "x-eventType" : "people.ReorgMappingCompleted",
+  "x-schemaVersion" : 1,
+  "type" : "object",
+  "additionalProperties" : false,
+  "required" : [ "tenantId", "packageId", "packageCode", "effectiveDate", "batchId", "total", "moved", "failed", "skipped", "failures" ],
+  "properties" : {
+    "tenantId" : {
+      "type" : "string",
+      "format" : "uuid"
+    },
+    "packageId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "packageCode" : {
+      "type" : [ "string", "null" ]
+    },
+    "effectiveDate" : {
+      "type" : [ "string", "null" ],
+      "format" : "date"
+    },
+    "batchId" : {
+      "type" : [ "string", "null" ],
+      "format" : "uuid"
+    },
+    "total" : {
+      "type" : "integer"
+    },
+    "moved" : {
+      "type" : "integer"
+    },
+    "failed" : {
+      "type" : "integer"
+    },
+    "skipped" : {
+      "type" : "integer"
+    },
+    "failures" : {
+      "type" : [ "array", "null" ],
+      "items" : {
+        "type" : "object",
+        "additionalProperties" : false,
+        "required" : [ "employmentId", "errorCode" ],
+        "properties" : {
+          "employmentId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "errorCode" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      }
+    }
+  }
+}

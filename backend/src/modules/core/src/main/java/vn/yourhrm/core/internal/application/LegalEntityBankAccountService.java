@@ -276,7 +276,7 @@ public class LegalEntityBankAccountService implements LegalEntityBankAccounts {
         }
     }
 
-    private static String context(UUID accountId) {
+    static String context(UUID accountId) {
         return "core.legal_entity_bank_account.account_no|" + accountId;
     }
 

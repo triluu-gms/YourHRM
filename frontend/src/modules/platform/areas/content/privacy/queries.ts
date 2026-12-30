@@ -47,3 +47,12 @@ export function usePutRetention() {
     onSuccess: () => qc.invalidateQueries({ queryKey: privacyKeys.retention }),
   });
 }
+
+/** BR-SAAS-082: switch a category between counting and applying (PO + DPO decision as the reason). */
+export function usePutRetentionApply() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ category, enabled, reason }: { category: string; enabled: boolean; reason: string }) => privacyApi.putRetentionApply(category, enabled, reason),
+    onSuccess: () => qc.invalidateQueries({ queryKey: privacyKeys.retention }),
+  });
+}

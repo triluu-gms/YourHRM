@@ -86,7 +86,7 @@ class DecisionIT extends ContractTestBase {
         World w = world("dec-basis");
         String catalogue = mvc.perform(get("/api/v1/people/decision-legal-bases").with(as(w.hr())))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(11))
+                .andExpect(jsonPath("$.length()").value(19)) // 11 P1 + 4 Dev3 ppl-p2 + 4 Dev1 ppl-p2 types
                 .andExpect(jsonPath("$[?(@.decisionTypeCode == 'TRANSFER')].builtIn").value(true))
                 .andExpect(jsonPath("$[?(@.decisionTypeCode == 'TRANSFER')].verifyLegal").value(true))
                 .andReturn().getResponse().getContentAsString();
@@ -113,7 +113,7 @@ class DecisionIT extends ContractTestBase {
         mvc.perform(put("/api/v1/people/decision-legal-bases/TRANSFER").with(as(w.hr()))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"legalBasis\":\"x\",\"version\":7}"))
                 .andExpect(status().isConflict());
-        mvc.perform(put("/api/v1/people/decision-legal-bases/REWARD").with(as(w.hr()))
+        mvc.perform(put("/api/v1/people/decision-legal-bases/NOT_A_TYPE").with(as(w.hr()))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"legalBasis\":\"x\"}"))
                 .andExpect(jsonPath("$.code").value("invalid-decision-type"));
         String second = issue(w, "TRANSFER", "2026-02-01");

@@ -37,6 +37,14 @@ INSERT INTO core.permission (permission_code, owner_module, function_code, actio
   ('core.document_template.manage','core', 'core.document_template','UPDATE', 'Quản lý mẫu văn bản, tiêu đề thư và con dấu', 'Manage document templates, letterhead and seal', false, false, false, true),
   ('core.document_template.view', 'core', 'core.document_template','VIEW',  'Xem và xem trước mẫu văn bản', 'View and preview document templates', false, false, false, true),
   ('core.import.run',             'core', 'core.import',          'CREATE', 'Import dữ liệu cơ cấu tổ chức', 'Import organisation data', false, false, false, true),
+  -- Dev4 core-p2
+  ('core.audit_retention.view',   'core', 'core.audit_retention', 'VIEW',   'Xem thời hạn lưu nhật ký kiểm toán', 'View audit retention', false, false, false, true),
+  ('core.audit_retention.update', 'core', 'core.audit_retention', 'UPDATE', 'Sửa thời hạn lưu nhật ký kiểm toán', 'Change audit retention', false, true, false, true),
+  ('core.master_data_release.view','core', 'core.master_data_release','VIEW', 'Xem thông báo cập nhật danh mục', 'View master data release notices', false, false, false, true),
+  ('core.exchange_rate.view',     'core', 'core.exchange_rate',   'VIEW',   'Xem bảng tỷ giá', 'View exchange rates', false, false, false, true),
+  ('core.exchange_rate.update',   'core', 'core.exchange_rate',   'UPDATE', 'Quản lý tỷ giá của doanh nghiệp', 'Manage the tenant''s exchange rates', false, false, false, true),
+  ('core.document_retention.manage','core', 'core.document_retention','ADMIN', 'Quản lý lưu trữ tài liệu và giữ theo yêu cầu pháp lý', 'Manage document retention and legal hold', false, true, false, true),
+  -- end Dev4 core-p2
   ('core.import.view',            'core', 'core.import',          'VIEW',   'Xem lịch sử import', 'View import history', false, false, false, true),
   ('core.cost_centre.update',     'core', 'core.cost_centre',     'UPDATE', 'Sửa trung tâm chi phí', 'Update cost centres', false, false, false, true),
   ('core.cost_centre.view',       'core', 'core.cost_centre',     'VIEW',   'Xem trung tâm chi phí', 'View cost centres', false, false, false, true),
@@ -93,7 +101,87 @@ INSERT INTO core.setting_definition (setting_key, owner_module, value_type, json
    'Dung lượng tối đa của một tệp tải lên (MB)', 'Maximum size of an uploaded file (MB)'),
   ('core.document.allowed_media_types', 'core', 'JSON', NULL,
    '["application/pdf","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.openxmlformats-officedocument.wordprocessingml.document","image/jpeg","image/png","text/csv"]',
-   ARRAY['TENANT'], false, false, 'Các loại tệp được phép tải lên', 'Media types accepted for upload')
+   ARRAY['TENANT'], false, false, 'Các loại tệp được phép tải lên', 'Media types accepted for upload'),
+  ('core.document.archive_after_months', 'core', 'INT', NULL, '0', ARRAY['TENANT'], false, false,
+   'Số tháng sau khi tạo thì tài liệu chuyển sang lưu trữ (0 = không chuyển)',
+   'Months after creation before a document is archived (0 = never)')
+ON CONFLICT (setting_key) DO UPDATE
+   SET owner_module = excluded.owner_module, value_type = excluded.value_type, json_schema = excluded.json_schema,
+       default_value = excluded.default_value, allowed_levels = excluded.allowed_levels,
+       is_effective_dated = excluded.is_effective_dated, is_sensitive = excluded.is_sensitive,
+       description_vi = excluded.description_vi, description_en = excluded.description_en, is_active = true;
+
+-- 1c. Dev3 core-p2: permissions, the core.ROLE_GRANT process type and settings of time-bound grants / SoD /
+--     notification overrides / tenant code lists / custom fields / configuration transfer
+--     (mirror of CorePermissionCatalogue and AccessConfigCatalogues; written by the release job in real environments)
+INSERT INTO core.permission (permission_code, owner_module, function_code, action, name_vi, name_en,
+                             is_sensitive, is_privileged, requires_step_up, is_active) VALUES
+  ('core.sod_rule.view',          'core', 'core.sod_rule',        'VIEW',   'Xem quy tắc phân tách nhiệm vụ và xung đột', 'View segregation-of-duties rules and conflicts', false, false, false, true),
+  ('core.sod_rule.manage',        'core', 'core.sod_rule',        'UPDATE', 'Quản lý quy tắc phân tách nhiệm vụ', 'Manage segregation-of-duties rules', false, true, false, true),
+  ('core.notification_template.manage','core', 'core.notification_template','UPDATE', 'Ghi đè mẫu thông báo của tenant', 'Override notification templates for the tenant', false, false, false, true),
+  ('core.code_list.manage',       'core', 'core.code_list',       'UPDATE', 'Quản lý danh mục mã của tenant', 'Manage the tenant''s code lists', false, false, false, true),
+  ('core.custom_field.view',      'core', 'core.custom_field',    'VIEW',   'Xem định nghĩa trường tùy chỉnh', 'View custom field definitions', false, false, false, true),
+  ('core.custom_field.manage',    'core', 'core.custom_field',    'UPDATE', 'Quản lý trường tùy chỉnh', 'Manage custom fields', false, false, false, true),
+  ('core.config.export',          'core', 'core.config',          'EXPORT', 'Xuất cấu hình tenant', 'Export tenant configuration', false, false, false, true),
+  ('core.config.import',          'core', 'core.config',          'IMPORT', 'Nhập cấu hình tenant từ môi trường khác', 'Import tenant configuration from another environment', false, true, false, true)
+ON CONFLICT (permission_code) DO UPDATE
+   SET owner_module = excluded.owner_module, function_code = excluded.function_code, action = excluded.action,
+       name_vi = excluded.name_vi, name_en = excluded.name_en, is_sensitive = excluded.is_sensitive,
+       is_privileged = excluded.is_privileged, requires_step_up = excluded.requires_step_up, is_active = true;
+-- core.ROLE_GRANT and core.REORG (Dev1 PositionCatalogues) allow Tenant Owner self-approval in the engine
+-- (CORE-P2-01/02): an owner requester approves the TENANT_OWNER step at once (SELF_APPROVE in the trail).
+INSERT INTO core.process_type (process_type_code, owner_module, name_vi, name_en, summary_schema, condition_fields,
+                               allowed_actions, allows_auto_approve, requires_step_up, allows_self_approval) VALUES
+  ('core.ROLE_GRANT', 'core', 'Cấp vai trò đặc quyền', 'Privileged role grant', '{"type":"object"}'::jsonb,
+   '["roleCode","scopeType"]'::jsonb, ARRAY['APPROVE','COMMENT','REJECT','REQUEST_INFO','RETURN','WITHDRAW'], false, false,
+   true),
+  ('core.REORG', 'core', 'Tái cơ cấu tổ chức', 'Reorganisation',
+   '{"type":"object","properties":{"code":{"type":"string"},"name":{"type":"string"},"effectiveDate":{"type":"string"},"retro":{"type":"boolean"},"changeCount":{"type":"integer"},"affectedUnits":{"type":"integer"},"affectedEmployees":{"type":"integer"},"affectedPositions":{"type":"integer"},"openRequisitions":{"type":"integer"}}}'::jsonb,
+   '["legalEntityId","retro","changeCount","affectedEmployees","hasDissolution"]'::jsonb,
+   ARRAY['APPROVE','COMMENT','FORWARD','REJECT','REQUEST_INFO','RETURN','WITHDRAW'], false, false, true)
+ON CONFLICT (process_type_code) DO UPDATE
+   SET owner_module = excluded.owner_module, name_vi = excluded.name_vi, name_en = excluded.name_en,
+       summary_schema = excluded.summary_schema, condition_fields = excluded.condition_fields,
+       allowed_actions = excluded.allowed_actions, allows_auto_approve = excluded.allows_auto_approve,
+       requires_step_up = excluded.requires_step_up, allows_self_approval = excluded.allows_self_approval,
+       is_active = true;
+INSERT INTO core.setting_definition (setting_key, owner_module, value_type, json_schema, default_value, allowed_levels,
+                                     is_effective_dated, is_sensitive, description_vi, description_en) VALUES
+  ('core.role_grant_approval_required', 'core', 'BOOL', NULL, 'true', ARRAY['TENANT'], false, false,
+   'Cấp vai trò đặc quyền phải được phê duyệt', 'Grants of privileged roles need approval'),
+  ('core.role_grant_expiry_reminder_days', 'core', 'INT', NULL, '7', ARRAY['TENANT'], false, false,
+   'Số ngày nhắc trước khi vai trò có thời hạn hết hiệu lực', 'Days before the end of a time-bound role to remind the holder')
+ON CONFLICT (setting_key) DO UPDATE
+   SET owner_module = excluded.owner_module, value_type = excluded.value_type, json_schema = excluded.json_schema,
+       default_value = excluded.default_value, allowed_levels = excluded.allowed_levels,
+       is_effective_dated = excluded.is_effective_dated, is_sensitive = excluded.is_sensitive,
+       description_vi = excluded.description_vi, description_en = excluded.description_en, is_active = true;
+-- end Dev3 core-p2
+
+-- 1c. Dev1 core-p2: positions, position control, reorg packages, org chart (BR-CORE-013..016, 022..024).
+--     Mirror of the "Dev1 core-p2" block of CorePermissionCatalogue and of PositionCatalogues.
+INSERT INTO core.permission (permission_code, owner_module, function_code, action, name_vi, name_en,
+                             is_sensitive, is_privileged, requires_step_up, is_active) VALUES
+  ('core.position.view',          'core', 'core.position',        'VIEW',   'Xem vị trí và mức lấp đầy', 'View positions and occupancy', false, false, false, true),
+  ('core.position.create',        'core', 'core.position',        'CREATE', 'Tạo vị trí', 'Create positions', false, false, false, true),
+  ('core.position.update',        'core', 'core.position',        'UPDATE', 'Sửa / đóng băng / đóng vị trí', 'Change / freeze / close positions', false, false, false, true),
+  ('core.reorg.view',             'core', 'core.reorg',           'VIEW',   'Xem gói tái cơ cấu', 'View reorganisation packages', false, false, false, true),
+  ('core.reorg.manage',           'core', 'core.reorg',           'UPDATE', 'Lập và trình gói tái cơ cấu', 'Prepare and submit reorganisation packages', false, false, false, true),
+  ('core.reorg.backdate',         'core', 'core.reorg',           'UPDATE', 'Tái cơ cấu hồi tố', 'Retroactive reorganisation', false, true, false, true),
+  ('core.org_chart.view',         'core', 'core.org_chart',       'VIEW',   'Xem sơ đồ tổ chức', 'View the org chart', false, false, false, true)
+ON CONFLICT (permission_code) DO UPDATE
+   SET owner_module = excluded.owner_module, function_code = excluded.function_code, action = excluded.action,
+       name_vi = excluded.name_vi, name_en = excluded.name_en, is_sensitive = excluded.is_sensitive,
+       is_privileged = excluded.is_privileged, requires_step_up = excluded.requires_step_up, is_active = true;
+INSERT INTO core.setting_definition (setting_key, owner_module, value_type, json_schema, default_value, allowed_levels,
+                                     is_effective_dated, is_sensitive, description_vi, description_en) VALUES
+  ('core.position_control', 'core', 'ENUM', '{"enum":["OFF","SOFT","STRICT"]}', '"OFF"', ARRAY['LEGAL_ENTITY','TENANT'],
+   false, false, 'Kiểm soát vị trí khi phân công (OFF: chỉ chức danh, SOFT: cảnh báo, STRICT: cần vị trí trống)',
+   'Position control on assignment (OFF: job titles only, SOFT: warn, STRICT: a vacant position is required)'),
+  ('core.org_change_mode', 'core', 'ENUM', '{"enum":["DIRECT","PACKAGE","PACKAGE_EXCEPT_RENAME"]}', '"DIRECT"',
+   ARRAY['TENANT'], false, false,
+   'Cách thay đổi cơ cấu tổ chức (DIRECT: sửa trực tiếp, PACKAGE: qua gói tái cơ cấu, PACKAGE_EXCEPT_RENAME: gói trừ đổi tên)',
+   'How the org structure changes (DIRECT edits, PACKAGE only, PACKAGE except simple renames)')
 ON CONFLICT (setting_key) DO UPDATE
    SET owner_module = excluded.owner_module, value_type = excluded.value_type, json_schema = excluded.json_schema,
        default_value = excluded.default_value, allowed_levels = excluded.allowed_levels,

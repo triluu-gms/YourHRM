@@ -21,12 +21,25 @@ public final class ScopeResolver {
         Set<UUID> subtreeOf(UUID tenantId, Set<UUID> roots, LocalDate asOf);
     }
 
+    /** BR-CORE-032 (P2C Dev1): the employments matching a custom rule as of a date. */
+    public interface CustomRules {
+        Set<UUID> employments(UUID tenantId, ScopeRule rule, LocalDate asOf);
+
+        CustomRules NONE = (tenant, rule, asOf) -> Set.of();
+    }
+
     private final OrgTree orgTree;
     private final ReportingLineProvider reportingLines;
+    private final CustomRules customRules;
 
     public ScopeResolver(OrgTree orgTree, ReportingLineProvider reportingLines) {
+        this(orgTree, reportingLines, CustomRules.NONE);
+    }
+
+    public ScopeResolver(OrgTree orgTree, ReportingLineProvider reportingLines, CustomRules customRules) {
         this.orgTree = orgTree;
         this.reportingLines = reportingLines;
+        this.customRules = customRules;
     }
 
     /**
@@ -72,6 +85,11 @@ public final class ScopeResolver {
                 case ALL_REPORTS -> {
                     if (selfEmploymentId != null) {
                         employments.addAll(reportingLines.allReports(tenantId, selfEmploymentId, asOf));
+                    }
+                }
+                case CUSTOM_RULE -> {
+                    if (g.rule() != null) {
+                        employments.addAll(customRules.employments(tenantId, g.rule(), asOf));
                     }
                 }
             }

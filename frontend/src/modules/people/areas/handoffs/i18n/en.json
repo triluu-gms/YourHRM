@@ -1,0 +1,93 @@
+{
+  "title": "Recruitment hand-offs",
+  "intro": "Hired candidates handed over by Recruitment. Accept one to create a pre-hire employee, or reject it with a reason.",
+  "allStatuses": "All statuses",
+  "needsReview": "Needs review",
+  "openEmployee": "Open profile",
+  "reviewDone": "Change applied",
+  "reviewed": "Marked as applied",
+  "status": {
+    "RECEIVED": "Waiting",
+    "PROCESSED": "Accepted",
+    "REJECTED": "Rejected",
+    "WITHDRAWN": "Withdrawn by Recruitment"
+  },
+  "type": {
+    "NEW_HIRE": "New hire",
+    "INTERNAL_TRANSFER": "Internal transfer"
+  },
+  "field": {
+    "fullName": "Full name",
+    "type": "Type",
+    "startDate": "Planned start",
+    "status": "Status",
+    "employee": "Employee",
+    "workerCategory": "Worker category",
+    "hireDate": "Hire date (blank: from the offer)",
+    "contractType": "Contract type",
+    "contractTypeHint": "Leave blank to use the offer's contract type, term and probation.",
+    "idType": "ID type",
+    "nationalId": "ID / passport number",
+    "pulledHint": "Leave blank to take it from Recruitment (when available).",
+    "taxCode": "Personal tax code",
+    "siNumber": "SI number",
+    "payBasis": "Pay basis",
+    "baseSalary": "Agreed salary",
+    "agreedNet": "Agreed net salary",
+    "signatoryName": "Signatory",
+    "signatoryTitle": "Signatory title",
+    "reasonCode": "Reason",
+    "reason": "Details",
+    "gender": "Gender",
+    "nationality": "Nationality",
+    "fromHandoff": "From Recruitment: {value}. Choose another code only if it is wrong.",
+    "effectiveDate": "Effective date",
+    "orgUnit": "Org unit",
+    "location": "Work location",
+    "jobTitle": "Job title",
+    "grade": "Grade",
+    "manager": "Line manager"
+  },
+  "accept": {
+    "action": "Accept",
+    "title": "Accept: {name}",
+    "hint": "Creates the pre-hire employee, assignment, draft contract and salary record and sends the hire for approval. ID numbers and salary come from Recruitment when left blank.",
+    "offer": "From the offer: start {start}, contract {contract}",
+    "submit": "Accept and create employee",
+    "done": "Employee {employeeNo} created",
+    "wrongCode": "This code is not in the master data: choose the right one"
+  },
+  "reject": {
+    "action": "Reject",
+    "title": "Reject: {name}",
+    "submit": "Reject",
+    "done": "Rejected and reported back to Recruitment"
+  },
+  "reason": {
+    "DUPLICATE_PERSON": "Duplicate person",
+    "DATA_INCOMPLETE": "Incomplete data",
+    "NOT_ELIGIBLE": "Not eligible",
+    "OTHER": "Other"
+  },
+  "warning": {
+    "handoff-bank-skipped": "The bank account from Recruitment was not recorded ({reason}): enter it by hand",
+    "holder-name-mismatch": "The account holder name differs from the employee's name",
+    "account-shared": "The bank account is registered for another employee",
+    "account-differs": "The employee already has a primary bank account; the one from Recruitment differs"
+  },
+  "review": {
+    "title": "Close review: {name}",
+    "resolution": "What was done",
+    "hint": "E.g. hire cancelled, separation started, new start date applied (required, up to 500 characters)."
+  },
+  "transfer": {
+    "action": "Create transfer",
+    "title": "Internal transfer: {name}",
+    "hint": "Records a job change of the employee's current employment, prefilled from the hand-off; it follows the usual approval and decision. When it is in force the hand-off is closed and Recruitment is told.",
+    "salaryHint": "New agreed salary (optional): a salary change on the same date.",
+    "submit": "Save transfer",
+    "pending": "Transfer waiting for approval",
+    "submitted": "Transfer sent for approval",
+    "applied": "Transfer recorded; Recruitment was told"
+  }
+}

@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import vn.yourhrm.attendance.api.HolidayCalendarChanged.Change;
 import vn.yourhrm.attendance.internal.domain.holiday.LunarCalendar;
+import vn.yourhrm.attendance.internal.domain.holiday.VnHolidayPack;
 import vn.yourhrm.attendance.internal.domain.holiday.VnLunarHolidays;
 import vn.yourhrm.attendance.internal.domain.holiday.VnLunarHolidays.Line;
 import vn.yourhrm.attendance.internal.infra.AttTransactional;
@@ -49,7 +50,7 @@ public class LunarHolidayDraftService {
      * @param existing the calendar already has an active PUBLIC holiday for everyone on that date (skipped on apply)
      */
     public record DraftLineView(LocalDate holidayDate, String holidayCode, String nameVi, String nameEn,
-            int lunarMonth, int lunarDay, boolean lunarLeapMonth, String legalRef, boolean existing) {
+            Integer lunarMonth, Integer lunarDay, boolean lunarLeapMonth, String legalRef, boolean existing) {
     }
 
     public record DraftView(UUID id, UUID calendarId, int year, String generator, int tzOffsetHours,
@@ -78,6 +79,16 @@ public class LunarHolidayDraftService {
     /** Generates the draft of {@code year}; {@code tetDaysBefore} (default 1) Tết days lie before 1/1 âm lịch. */
     @AttTransactional
     public DraftView generate(UUID calendarId, int year, Integer tetDaysBefore) {
+        return generate(calendarId, year, tetDaysBefore, false);
+    }
+
+    /**
+     * P2C Dev3 (BR-ATT-002): {@code fullPack} = the 11 days of the VN pack of the year (Tết Dương lịch, 5 days of Tết
+     * Âm lịch, Giỗ Tổ, 30/4, 1/5, 2/9 and its adjacent day, {@link VnHolidayPack}), else only the lunar days. A draft
+     * either way: nothing reaches daily processing before an administrator applies it.
+     */
+    @AttTransactional
+    public DraftView generate(UUID calendarId, int year, Integer tetDaysBefore, boolean fullPack) {
         CalendarRow c = calendars.loadForUpdate(calendarId);
         if (year < 2000 || year > 2100) {
             throw invalid("invalid-year", "The year must be between 2000 and 2100");
@@ -87,12 +98,40 @@ public class LunarHolidayDraftService {
             throw invalid("invalid-tet-days-before", "Tết days before the lunar new year are 0.."
                     + (VnLunarHolidays.TET_DAYS - 1));
         }
-        List<Line> lines = VnLunarHolidays.generate(year, before);
-        UUID id = drafts.insert(c.id(), year, LunarCalendar.VN_UTC_OFFSET, before, lines);
+        List<Line> lines = fullPack ? VnHolidayPack.draftLines(year, before) : VnLunarHolidays.generate(year, before);
+        UUID id = drafts.insert(c.id(), year, fullPack ? HolidayDraftStore.GENERATOR_PACK
+                : HolidayDraftStore.GENERATOR_LUNAR, LunarCalendar.VN_UTC_OFFSET, before, lines);
         audit.record(new BusinessAction("GENERATE", "att", "holiday_draft", id, null, Map.of("calendar", c.code(),
-                "year", String.valueOf(year), "tetDaysBefore", String.valueOf(before), "dates",
+                "year", String.valueOf(year), "tetDaysBefore", String.valueOf(before), "fullPack",
+                String.valueOf(fullPack), "dates",
                 lines.stream().map(l -> l.holidayDate().toString()).collect(Collectors.joining(",")))));
         return view(load(calendarId, id));
+    }
+
+    /** P2C Dev3: drafts of the years {@code from..to} (at most 10); a year with an open draft is skipped. */
+    public record RangeResult(List<DraftView> drafts, List<Integer> skippedYears) {
+    }
+
+    static final int MAX_RANGE_YEARS = 10;
+
+    @AttTransactional
+    public RangeResult generateRange(UUID calendarId, int from, int to, Integer tetDaysBefore, boolean fullPack) {
+        if (to < from || to - from + 1 > MAX_RANGE_YEARS) {
+            throw invalid("invalid-year-range", "The range is 1-" + MAX_RANGE_YEARS + " years, from <= to");
+        }
+        calendars.loadForUpdate(calendarId);
+        Set<Integer> open = drafts.drafts(calendarId).stream().filter(d -> "DRAFT".equals(d.status()))
+                .map(DraftRow::year).collect(Collectors.toSet());
+        List<DraftView> out = new ArrayList<>();
+        List<Integer> skipped = new ArrayList<>();
+        for (int y = from; y <= to; y++) {
+            if (open.contains(y)) {
+                skipped.add(y);
+            } else {
+                out.add(generate(calendarId, y, tetDaysBefore, fullPack));
+            }
+        }
+        return new RangeResult(out, skipped);
     }
 
     @AttTransactional(readOnly = true)

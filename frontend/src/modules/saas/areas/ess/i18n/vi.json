@@ -44,6 +44,30 @@
       "endConfirm": "Kết thúc phiên này? Thiết bị đó sẽ phải đăng nhập lại.",
       "endedOne": "Đã kết thúc phiên",
       "none": "Không có phiên nào đang mở."
+    },
+    "links": {
+      "title": "Tài khoản của tôi ở công ty khác",
+      "hint": "Nếu bạn làm việc cho nhiều công ty cùng dùng YourHRM, hãy liên kết các tài khoản để đăng nhập một lần và chuyển qua lại. Tài khoản chỉ được liên kết khi chính bạn nhập mã dùng một lần.",
+      "switchTitle": "Chuyển sang",
+      "switchTo": "{tenant}",
+      "none": "Chưa liên kết tài khoản nào",
+      "since": "liên kết lúc {at}",
+      "unlink": "Hủy liên kết",
+      "unlinkConfirm": "Hủy liên kết? Tài khoản đó sẽ quay lại đăng nhập riêng (mật khẩu và MFA).",
+      "unlinked": "Đã hủy liên kết tài khoản",
+      "offerTitle": "1. Liên kết tài khoản này với tài khoản khác của tôi",
+      "offerHint": "Tạo mã tại đây, rồi đăng nhập tài khoản kia và nhập mã. Mã chỉ dùng một lần, trong 15 phút.",
+      "makeCode": "Tạo mã liên kết",
+      "yourCode": "Mã liên kết của bạn:",
+      "codeExpires": "Hiệu lực đến {at}. Không đưa mã cho bất kỳ ai.",
+      "redeemTitle": "2. Nhập mã tạo từ tài khoản khác của tôi",
+      "redeemHint": "Bạn sẽ được yêu cầu đăng nhập lại với yếu tố xác thực thứ hai. Sau đó tài khoản kia sẽ dùng thông tin đăng nhập của tài khoản này.",
+      "codeLabel": "Mã liên kết",
+      "link": "Liên kết tài khoản",
+      "linked": "Đã liên kết: bạn có thể chuyển sang {tenant}",
+      "stepUpTitle": "Xác nhận chính bạn",
+      "stepUpBody": "Liên kết hoặc hủy liên kết tài khoản cần đăng nhập lại với yếu tố xác thực thứ hai.",
+      "reauthenticate": "Đăng nhập lại"
     }
   },
   "privacy": {

@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import vn.yourhrm.payroll.api.LoanBalances;
 import vn.yourhrm.payroll.api.PayrollPermissions;
@@ -81,10 +82,15 @@ public class LoanService implements LoanBalances {
     private final LoanLedger ledger;
     private final BusinessClock clock;
     private final PayAccess access;
+    private final ApplicationEventPublisher events;
+    private final LoanInterestService interest;
 
     LoanService(LoanStore store, DeductionStore deductions, ProjectionStore projections, AuthorizationService authz,
-            WorkflowService workflow, LoanLedger ledger, BusinessClock clock, PayAccess access) {
+            WorkflowService workflow, LoanLedger ledger, BusinessClock clock, PayAccess access,
+            ApplicationEventPublisher events, LoanInterestService interest) {
+        this.interest = interest;
         this.access = access;
+        this.events = events;
         this.store = store;
         this.deductions = deductions;
         this.projections = projections;
@@ -139,6 +145,11 @@ public class LoanService implements LoanBalances {
         Loan l = admin(id, PayrollPermissions.LOAN_UPDATE, true);
         requireVersion(l, version);
         requireStatus(l, "DRAFT");
+        return doSubmit(l);
+    }
+
+    private LoanView doSubmit(Loan l) {
+        UUID id = l.id();
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("loanNo", l.loanNo());
         summary.put("loanType", l.loanType());
@@ -176,6 +187,7 @@ public class LoanService implements LoanBalances {
             update(l, "DRAFT", l.outstanding(), null, null, l.workflowInstanceId(), null, null);
         }
         Loan after = store.find(loanId, false).orElseThrow();
+        events.publishEvent(new LoanOutcomeApplied(loanId, after.loanType(), after.status())); // Dev4 pay-p2
         return Map.of("loanId", loanId.toString(), "status", after.status(), "applied", true);
     }
 
@@ -224,7 +236,11 @@ public class LoanService implements LoanBalances {
         return view(store.find(id, false).orElseThrow());
     }
 
-    /** Early repayment outside payroll: the plan is shortened from its last instalment (P12-04). */
+    /**
+     * Early repayment outside payroll: the plan is shortened from its last instalment (P12-04); for a loan with
+     * REDUCING interest a partial repayment is spread over the open instalments and the interest recomputed
+     * (PAY-P2-28).
+     */
     @PayTransactional
     public LoanView repay(UUID id, RepaymentRequest r) {
         Loan l = admin(id, PayrollPermissions.LOAN_UPDATE, true);
@@ -238,9 +254,16 @@ public class LoanService implements LoanBalances {
                     + " at most the outstanding balance");
         }
         LocalDate date = r.date() == null ? clock.today() : r.date();
-        String alloc = ledger.allocateBackward(l.id(), r.amount());
         BigDecimal after = l.outstanding().subtract(r.amount());
+        // PAY-P2-28: a partial repayment of a REDUCING-interest loan keeps the instalments (each gets smaller) and
+        // recomputes the later interest; otherwise the plan is shortened from its end (P12-04)
+        boolean spread = after.signum() > 0 && interest.reducing(l.id());
+        String alloc = spread ? ledger.allocateProRata(l.id(), r.amount())
+                : ledger.allocateBackward(l.id(), r.amount());
         store.insertTxn(l.id(), "REPAYMENT", date, null, r.amount(), after, null, null, alloc, blank(r.note()));
+        if (spread) {
+            interest.afterPrepayment(l.id(), date, r.amount());
+        }
         boolean settled = after.signum() == 0;
         update(l, settled ? "SETTLED" : l.status(), after, l.pausedFrom(), l.pauseReason(), l.workflowInstanceId(),
                 l.disbursedAt(), settled ? date : null);
@@ -297,6 +320,70 @@ public class LoanService implements LoanBalances {
                         && access.employmentVisible(employmentId, PayAccess.EVER))
                 .orElseThrow(() -> ApiException.notFound("employment", employmentId));
         return outstanding(p.employmentId());
+    }
+
+    // ======================================================================= salary advances (Dev4 pay-p2)
+
+    /**
+     * The approval outcome of a loan was applied (published in the Payroll transaction, BR-PAY-090): an advance
+     * request follows its SALARY_ADVANCE loan.
+     */
+    public record LoanOutcomeApplied(UUID loanId, String loanType, String status) {
+    }
+
+    /**
+     * BR-PAY-090: a DRAFT SALARY_ADVANCE loan of one instalment due in {@code deductionMonth}; the caller checked the
+     * access (C&amp;B or the employee in ESS). Submit it with {@link #submitAdvance}.
+     */
+    @PayTransactional
+    public UUID draftAdvance(ProfileRow p, String requestNo, BigDecimal amount, LocalDate deductionMonth,
+            String note) {
+        UUID id = Ids.newId();
+        LocalDate month = deductionMonth.withDayOfMonth(1);
+        String no = store.loanNoTaken(requestNo) ? "TU-" + id.toString().substring(24).toUpperCase(Locale.ROOT)
+                : requestNo;
+        store.insert(new LoanStore.NewLoan(id, p.employmentId(), p.legalEntityId(), no, "SALARY_ADVANCE", amount,
+                amount, 1, amount, month, "DRAFT", null, blank(note), "APP", null, null));
+        store.insertInstalment(id, 1, month, amount);
+        return id;
+    }
+
+    /** Submits the advance loan to {@code pay.LOAN_APPROVAL} (the caller checked the access). */
+    @PayTransactional
+    public LoanView submitAdvance(UUID loanId) {
+        Loan l = store.find(loanId, true).orElseThrow(() -> ApiException.notFound("loan", loanId));
+        requireStatus(l, "DRAFT");
+        return doSubmit(l);
+    }
+
+    /** An advance loan that will not be paid: DRAFT → CANCELLED, or ACTIVE → SETTLED by a repayment (never paid). */
+    @PayTransactional
+    public void closeAdvance(UUID loanId, String reason) {
+        Loan l = store.find(loanId, true).orElseThrow(() -> ApiException.notFound("loan", loanId));
+        if ("DRAFT".equals(l.status())) {
+            update(l, "CANCELLED", l.outstanding(), null, null, l.workflowInstanceId(), null, null);
+        } else if (("ACTIVE".equals(l.status()) || "PAUSED".equals(l.status())) && l.outstanding().signum() > 0) {
+            LocalDate today = clock.today();
+            String alloc = ledger.allocateBackward(l.id(), l.outstanding());
+            store.insertTxn(l.id(), "REPAYMENT", today, null, l.outstanding(), BigDecimal.ZERO, null, null, alloc,
+                    reason == null ? "advance cancelled before payment" : reason);
+            update(l, "SETTLED", BigDecimal.ZERO, null, null, l.workflowInstanceId(), l.disbursedAt(), today);
+        }
+    }
+
+    /** Withdraws the approval of an advance loan still PENDING_APPROVAL (its outcome CANCELLED returns it to DRAFT). */
+    @PayTransactional
+    public void withdrawAdvance(UUID loanId, String reason) {
+        Loan l = store.find(loanId, true).orElseThrow(() -> ApiException.notFound("loan", loanId));
+        if ("PENDING_APPROVAL".equals(l.status()) && l.workflowInstanceId() != null) {
+            workflow.cancelByOwner(l.workflowInstanceId(), reason == null ? "advance withdrawn" : reason);
+        }
+    }
+
+    /** The loan of an advance request as it stands (status, outstanding), without an access check. */
+    @PayTransactional(readOnly = true)
+    public java.util.Optional<Loan> loanOf(UUID loanId) {
+        return store.find(loanId, false);
     }
 
     // ================================================================================================= ESS

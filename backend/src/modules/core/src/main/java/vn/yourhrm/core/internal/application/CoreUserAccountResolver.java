@@ -13,6 +13,8 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.yourhrm.core.internal.infra.AuditWriter;
 import vn.yourhrm.core.internal.infra.UserAccountRepository;
+import vn.yourhrm.core.internal.domain.authz.ImpersonationGuard;
+import vn.yourhrm.shared.auth.api.spi.SupportAccessRefused;
 import vn.yourhrm.shared.auth.api.spi.SupportGrants;
 import vn.yourhrm.shared.auth.api.spi.SupportGrants.Grant;
 import vn.yourhrm.shared.auth.api.spi.UserAccountResolver;
@@ -76,23 +78,45 @@ public class CoreUserAccountResolver implements UserAccountResolver {
                 : !grant.get().operatorId().equals(operatorId) ? "OTHER_OPERATOR"
                 : !grant.get().usableAt(clock.now()) ? "GRANT_NOT_USABLE:" + grant.get().status()
                 : null;
+        // "view as user" (BR-SAAS-035): only inside a usable grant; read only by default; never approvals,
+        // password/MFA, pay release or signing
+        Optional<SupportGrants.Impersonation> imp = refusal != null ? Optional.empty()
+                : grants.impersonation(tenantId, supportGrantId);
+        boolean readWrite = grant.isPresent() && grant.get().readWrite()
+                && imp.map(SupportGrants.Impersonation::readWrite).orElse(true);
+        if (refusal == null && imp.isPresent()) {
+            refusal = ImpersonationGuard.refusal(method, path, readWrite);
+        }
         Map<String, String> details = new LinkedHashMap<>();
         details.put("method", method);
         details.put("path", path);
+        imp.ifPresent(i -> {
+            details.put("impersonatedUserId", i.userAccountId().toString());
+            details.put("impersonationSessionId", i.sessionId().toString());
+        });
         if (refusal != null) {
             details.put("reason", refusal);
             log.warn("Support access refused for operator {} in tenant {}: {}", operatorId, tenantId, refusal);
         }
-        UUID auditEventId = auditTx.execute(s -> audit.append(new AuditWriter.Event(tenantId, "OPERATOR", null,
-                operatorId, supportGrantId, refusal == null ? "SUPPORT_ACCESS" : "SUPPORT_ACCESS_DENIED",
-                "http_request", null, null, details, false)));
+        // both identities in the tenant audit: the operator (and grant) and, when impersonating, the user viewed as
+        UUID actorUser = imp.map(SupportGrants.Impersonation::userAccountId).orElse(null);
+        String action = refusal == null ? (imp.isPresent() ? "IMPERSONATION_ACCESS" : "SUPPORT_ACCESS")
+                : (imp.isPresent() ? "IMPERSONATION_DENIED" : "SUPPORT_ACCESS_DENIED");
+        UUID auditEventId = auditTx.execute(s -> audit.append(new AuditWriter.Event(tenantId, "OPERATOR", actorUser,
+                operatorId, supportGrantId, action, "http_request", null, null, details, false)));
+        if (refusal != null && imp.isPresent() && ImpersonationGuard.BLOCKED.contains(refusal)) {
+            // D-dev3-07/08: the attempt is in the tenant's operator access log too, then 403 blocked-during-impersonation
+            grants.recordAccess(grant.get(), new SupportGrants.Access(method, path, auditEventId, refusal));
+            throw new SupportAccessRefused("blocked-during-impersonation",
+                    "This action is not allowed while viewing as a user (" + refusal + ")");
+        }
         if (refusal != null) {
             return Optional.empty();
         }
         Grant g = grant.get();
         // the operator access log the tenant sees (BR-SAAS-037); the audit row above is its Core counterpart
         grants.recordAccess(g, new SupportGrants.Access(method, path, auditEventId));
-        return Optional.of(new SupportSession(operatorId, g.id(), g.modules(), g.readWrite(), g.includesSensitive(),
-                g.validTo()));
+        return Optional.of(new SupportSession(operatorId, g.id(), g.modules(), readWrite, g.includesSensitive(),
+                g.validTo(), actorUser));
     }
 }

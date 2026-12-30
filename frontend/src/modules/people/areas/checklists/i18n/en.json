@@ -1,0 +1,114 @@
+{
+  "title": "On/offboarding checklists",
+  "field": {
+    "event": "Type",
+    "employee": "Employee",
+    "anchorDate": "Anchor date",
+    "progress": "Progress",
+    "nextDue": "Next due",
+    "status": "Status",
+    "task": "Task",
+    "owner": "Owner",
+    "due": "Due",
+    "reason": "Reason",
+    "note": "Note"
+  },
+  "event": {
+    "ONBOARDING": "Onboarding",
+    "OFFBOARDING": "Offboarding",
+    "TRANSFER": "Transfer"
+  },
+  "status": {
+    "OPEN": "Open",
+    "COMPLETED": "Completed",
+    "CANCELLED": "Cancelled",
+    "DONE": "Done",
+    "WAIVED": "Waived"
+  },
+  "counts": "{open} open · {overdue} overdue · {completed} completed",
+  "overdueOnly": "Overdue only",
+  "includeClosed": "Include closed",
+  "allEvents": "All types",
+  "overdue": "Overdue",
+  "mandatory": "Mandatory",
+  "action": {
+    "complete": "Complete",
+    "waive": "Waive"
+  },
+  "waiveTitle": "Waive task",
+  "owner": {
+    "HR": "HR",
+    "MANAGER": "Line manager",
+    "EMPLOYEE": "Employee"
+  },
+  "category": {
+    "GENERAL": "General",
+    "CLEARANCE": "Clearance",
+    "ASSET": "Asset",
+    "DOCUMENT": "Document",
+    "ACCESS": "Access",
+    "TRAINING": "Training"
+  },
+  "templates": {
+    "title": "Checklist templates",
+    "hint": "At most one active template per event × legal entity × employee category; the most specific one is used. Changing a template never touches checklists already opened.",
+    "new": "New template",
+    "editTitle": "Checklist template: {name}",
+    "notFound": "Checklist template not found",
+    "empty": "No checklist template yet.",
+    "general": "General",
+    "name": "Template name",
+    "nameEn": "English name",
+    "code": "Code",
+    "legalEntity": "Legal entity",
+    "employeeCategory": "Employee category",
+    "emptyAll": "Empty = applies to all.",
+    "all": "All",
+    "active": "Active",
+    "inactive": "Inactive",
+    "description": "Description",
+    "taskCount": "Tasks",
+    "updatedAt": "Updated",
+    "tasks": "Tasks",
+    "tasksHint": "Owner: HR, line manager, the employee (ESS) or a role code (IT, FINANCE, ADMIN…). Due days count from the anchor date (hire date, last working day, transfer date); negative = before it.",
+    "addTask": "Add task",
+    "removeTask": "Remove task",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "dueOffset": "Due (days)",
+    "category": "Category",
+    "requiresAttachment": "Attachment required",
+    "titleRequired": "Enter the task title (at most 200 characters).",
+    "ownerInvalid": "The owner is HR, MANAGER, EMPLOYEE or a role code (letters, digits, _).",
+    "atLeastOne": "A template needs at least one task."
+  },
+  "start": {
+    "title": "Start checklist",
+    "done": "Checklist started",
+    "employeeRequired": "Choose the employee.",
+    "template": "Template",
+    "templateHint": "Empty = the most specific active template for the employee.",
+    "anchorHint": "Empty = hire date (onboarding), last working day (offboarding) or today.",
+    "offboardingHint": "An offboarding checklist needs an approved separation."
+  },
+  "addTask": {
+    "title": "Add task",
+    "done": "Task added"
+  },
+  "errors": {
+    "attachment-required": "Attach a file before completing this task.",
+    "task-not-open": "The task is no longer open.",
+    "invalid-event-type": "The event type is invalid.",
+    "invalid-name": "Enter the template name (at most 200 characters).",
+    "invalid-code": "The code has 2–40 letters, digits or _ and starts with a letter.",
+    "invalid-description": "The description has at most 2000 characters.",
+    "invalid-tasks": "Some tasks are invalid.",
+    "invalid-task": "The task is invalid.",
+    "duplicate-template": "An active template already exists for this event, legal entity and employee category, or the code is taken.",
+    "checklist-exists": "The employee already has a checklist of this type for this event.",
+    "no-checklist-template": "No active checklist template applies to this employee.",
+    "template-event-mismatch": "The chosen template is for another event.",
+    "no-scheduled-separation": "An offboarding checklist needs an approved separation.",
+    "checklist-not-open": "The checklist is no longer open."
+  }
+}

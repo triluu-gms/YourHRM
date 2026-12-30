@@ -58,7 +58,7 @@ class PlatformOperatorFilter extends OncePerRequestFilter {
             return;
         }
         Optional<UUID> operatorId = parseUuid(jwt.getSubject());
-        if (operatorId.isEmpty()) {
+        if (operatorId.isEmpty() || PlatformOperator.SELF_SERVICE_ID.equals(operatorId.get())) {
             TenantContextFilter.writeProblem(response, "invalid-subject", "The operator subject is not a valid id");
             return;
         }

@@ -127,7 +127,19 @@
       "oaOdRate": "OA/OD insurance rate",
       "oaOdDecisionRef": "Reduced-rate decision ref.",
       "oaOdDecisionDocId": "Decision document (id)",
-      "initialStatus": "Initial status"
+      "initialStatus": "Initial status",
+      "legalRepSignatureDocId": "Representative's signature",
+      "legalRepIdDocId": "Representative's identity document"
+    },
+    "repDocs": {
+      "upload": "Upload",
+      "replace": "Replace file",
+      "remove": "Remove",
+      "scanning": "Scanning the uploaded file…",
+      "scanPending": "The scan has not finished yet. Try again in a few minutes; a file is attached only once it is clean.",
+      "infected": "Malware was found in the file; it has been quarantined.",
+      "idHint": "Image or PDF (≤ 5 MB). Restricted: only legal entity editors can open it, and every view is audited.",
+      "afterCreate": "Upload the representative's signature and identity document after the legal entity is created (New version)."
     }
   },
   "location": {

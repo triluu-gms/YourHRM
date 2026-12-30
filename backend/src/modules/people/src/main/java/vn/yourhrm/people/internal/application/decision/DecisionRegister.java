@@ -92,6 +92,10 @@ public class DecisionRegister {
         if (r.employmentId() == null) {
             throw ApiException.unprocessable("employment-required", "A manual decision is about one employment");
         }
+        if (DecisionService.FLOW_ONLY_TYPES.contains(r.decisionTypeCode())) {
+            throw ApiException.unprocessable("invalid-decision-type", "Decision type " + r.decisionTypeCode()
+                    + " is issued by its own flow (discipline, liability, reward)");
+        }
         access.require(PeoplePermissions.DECISION_CREATE, r.employmentId(), clock.today());
         UUID le = db.jdbc().sql("select legal_entity_id from hr.employment where tenant_id = :t and id = :e")
                 .param("t", tenant()).param("e", r.employmentId()).query(UUID.class).single();

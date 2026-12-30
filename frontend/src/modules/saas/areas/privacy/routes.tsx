@@ -11,6 +11,7 @@ import { DsrDetailPage } from './DsrDetailPage';
 import { DpiaPage } from './DpiaPage';
 import { IncidentsPage } from './IncidentsPage';
 import { SecurityPolicyPage } from './SecurityPolicyPage';
+import { SsoPage } from './SsoPage';
 import { UserSecurityPage } from './UserSecurityPage';
 import { EssActivationPage } from './EssActivationPage';
 import { SecurityReportPage } from './SecurityReportPage';
@@ -27,6 +28,7 @@ export const PRIVACY_PATHS = {
   dpia: '/saas/privacy/dpia',
   incidents: '/saas/privacy/incidents',
   policy: '/saas/security/policy',
+  sso: '/saas/security/sso',
   users: '/saas/security/users',
   essActivation: '/saas/security/ess-activation',
   report: '/saas/security/report',
@@ -70,6 +72,7 @@ export const privacyAreaRoutes: AnyRoute[] = [
   route(PRIVACY_PATHS.incidents, IncidentsPage, P.PRIVACY_VIEW),
   // tenant security administration (EP-SAAS-04)
   route(PRIVACY_PATHS.policy, SecurityPolicyPage, P.IDENTITY_POLICY_VIEW),
+  route(PRIVACY_PATHS.sso, SsoPage, P.IDENTITY_POLICY_VIEW),
   route(PRIVACY_PATHS.users, UserSecurityPage, P.USER_SESSION_REVOKE, P.USER_MFA_RESET),
   route(PRIVACY_PATHS.essActivation, EssActivationPage, P.ESS_ACTIVATION_VIEW),
   route(PRIVACY_PATHS.report, SecurityReportPage, P.SECURITY_REPORT_VIEW),

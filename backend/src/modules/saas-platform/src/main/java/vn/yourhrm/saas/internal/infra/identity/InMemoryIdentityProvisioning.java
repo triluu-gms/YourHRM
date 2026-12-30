@@ -203,6 +203,20 @@ public class InMemoryIdentityProvisioning implements IdentityProvisioning {
     }
 
     @Override
+    public void addOrganizationMember(String realm, String organizationId, UUID identityId) {
+        maybeFail("addOrganizationMember");
+        if (!organizations.containsKey(organizationId)) {
+            throw new IllegalStateException("No organization " + organizationId);
+        }
+        addMember(organizationId, identityId);
+    }
+
+    /** Whether {@code identityId} is a member of {@code organizationId}. */
+    public boolean isMember(String organizationId, UUID identityId) {
+        return memberships.getOrDefault(identityId, Set.of()).contains(organizationId);
+    }
+
+    @Override
     public void removeUser(String realm, UUID identityId) {
         users.remove(identityId);
         complete.remove(identityId);

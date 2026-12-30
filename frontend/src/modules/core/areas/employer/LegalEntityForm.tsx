@@ -1,4 +1,4 @@
-import { Col, DatePicker, Divider, Form, Input, InputNumber, Row, Select } from 'antd';
+import { Alert, Col, DatePicker, Divider, Form, Input, InputNumber, Row, Select } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { FormDrawer, useFeedback } from '@/shared/components';
@@ -12,6 +12,7 @@ import {
 import { useChangeLegalEntity, useCreateLegalEntity } from './queries';
 import { applyFieldErrors, blankToNull, CODE_PATTERN, TAX_CODE_PATTERN, UUID_PATTERN } from './formErrors';
 import { AdminUnitSelect } from './widgets';
+import { RepresentativeDocumentInput } from './RepresentativeDocumentInput';
 import { EMPLOYER_NS } from './i18n';
 
 type AttributeValues = Omit<LegalEntityAttributes, 'businessRegDate' | 'oaOdRate'> & {
@@ -102,9 +103,9 @@ export function LegalEntityForm({
       oaOdRate: toFraction(oaOdRatePercent),
       oaOdDecisionRef: attrs.oaOdDecisionRef,
       oaOdDecisionDocId: attrs.oaOdDecisionDocId,
-      // not edited here yet: carried over so a change does not drop the representative's documents
-      legalRepSignatureDocId: current?.legalRepSignatureDocId ?? null,
-      legalRepIdDocId: current?.legalRepIdDocId ?? null,
+      // only a change form edits them (the files belong to an existing legal entity)
+      legalRepSignatureDocId: attrs.legalRepSignatureDocId ?? null,
+      legalRepIdDocId: attrs.legalRepIdDocId ?? null,
     };
     const iso = values.date ? values.date.format(ISO_DATE) : null;
     try {
@@ -296,6 +297,26 @@ export function LegalEntityForm({
             </Form.Item>
           </Col>
         </Row>
+        {mode.kind === 'change' ? (
+          <Row gutter={16}>
+            <Col xs={24} md={12}>
+              <Form.Item name={a('legalRepSignatureDocId')} label={te('legalEntity.field.legalRepSignatureDocId')}>
+                <RepresentativeDocumentInput legalEntityId={mode.legalEntity.id} documentTypeCode="LE_REP_SIGNATURE" />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={12}>
+              <Form.Item
+                name={a('legalRepIdDocId')}
+                label={te('legalEntity.field.legalRepIdDocId')}
+                extra={te('legalEntity.repDocs.idHint')}
+              >
+                <RepresentativeDocumentInput legalEntityId={mode.legalEntity.id} documentTypeCode="LE_REP_ID_DOCUMENT" />
+              </Form.Item>
+            </Col>
+          </Row>
+        ) : (
+          <Alert type="info" showIcon style={{ marginBottom: 16 }} message={te('legalEntity.repDocs.afterCreate')} />
+        )}
 
         <Divider orientation="left">{te('legalEntity.section.oaOd')}</Divider>
         <Row gutter={16}>

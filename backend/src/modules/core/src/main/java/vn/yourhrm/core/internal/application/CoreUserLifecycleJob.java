@@ -20,7 +20,8 @@ import vn.yourhrm.shared.common.tenancy.TenantStates;
 
 /**
  * Core's scheduled effective-date work per tenant (NFR-CORE-015: 00:00 Asia/Ho_Chi_Minh, idempotent, re-runnable),
- * run by {@code CoreJobScheduling}. Each step is isolated, so one failure never stops the others or another tenant:
+ * run by the {@code core.DailyLifecycle} task ({@code CoreJobTasks}). Each step is isolated, so one failure never
+ * stops the others or another tenant:
  * <ol>
  *   <li>{@code EXPIRED_USERS}: {@link UserLifecycle#deactivateExpiredUsers} (non-employee users past
  *       {@code expires_at}, BR-CORE-030);</li>
@@ -28,7 +29,10 @@ import vn.yourhrm.shared.common.tenancy.TenantStates;
  *       user becomes FORMER_EMPLOYEE (P-04 step 5, US-CORE-032) — also run every 15 minutes, because the default
  *       revocation time is 23:59;</li>
  *   <li>{@code FORMER_EMPLOYEES}: former employees past {@code core.former_employee_access_days} are deactivated;</li>
+ *   <li>{@code REORG_ACTIVATION}: approved reorg packages due today are activated (P-02 step 5, Dev1 core-p2);</li>
  *   <li>{@code ORG_UNITS_EFFECTIVE}: {@code core.OrgUnitChanged} for org-unit changes taking effect today.</li>
+ *   <li>{@code SYSTEM_ROLES}: system roles built by an older template version are re-synced
+ *       ({@link SystemRoleService#syncIfTemplateOutdated}, Dev4 ta-p2-r4).</li>
  * </ol>
  * A suspended or terminating tenant is skipped (ADR-0011 §6).
  */
@@ -41,13 +45,16 @@ public class CoreUserLifecycleJob {
     private final UserLifecycle lifecycle;
     private final UserProvisioningService provisioning;
     private final OrgUnitService orgUnits;
+    private final ObjectProvider<ReorgService> reorgs;
     private final ObjectProvider<TenantStates> tenantStates;
     private final JdbcClient jdbc;
     private final TransactionTemplate readTx;
 
     public CoreUserLifecycleJob(UserLifecycle lifecycle, UserProvisioningService provisioning, OrgUnitService orgUnits,
-            ObjectProvider<TenantStates> tenantStates, JdbcClient jdbc, PlatformTransactionManager transactionManager) {
+            ObjectProvider<TenantStates> tenantStates, JdbcClient jdbc, PlatformTransactionManager transactionManager,
+            ObjectProvider<ReorgService> reorgs) {
         this.lifecycle = lifecycle;
+        this.reorgs = reorgs;
         this.provisioning = provisioning;
         this.orgUnits = orgUnits;
         this.tenantStates = tenantStates;
@@ -56,13 +63,24 @@ public class CoreUserLifecycleJob {
         this.readTx.setReadOnly(true);
     }
 
+    // Dev4 ta-p2-r4 (D-ta-r3-dev4-03): field-injected so the constructor stays unchanged
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private SystemRoleService systemRoles;
+    // end Dev4 ta-p2-r4
+
     /** The daily run of one tenant (in its bound context); step name → count, or the error of a failed step. */
     public Map<String, Object> runDaily(LocalDate today) {
         Map<String, Object> steps = new LinkedHashMap<>();
         step(steps, "EXPIRED_USERS", lifecycle::deactivateExpiredUsers);
         step(steps, "ACCESS_REVOCATIONS", provisioning::applyDueRevocations);
         step(steps, "FORMER_EMPLOYEES", provisioning::retireFormerEmployees);
+        step(steps, "REORG_ACTIVATION", () -> reorgs.getObject().activateDue(today));
         step(steps, "ORG_UNITS_EFFECTIVE", () -> orgUnits.publishTakingEffect(today));
+        // Dev4 ta-p2-r4 (D-ta-r3-dev4-03): system roles of a tenant provisioned on an older template version
+        if (systemRoles != null) {
+            step(steps, "SYSTEM_ROLES", systemRoles::syncIfTemplateOutdated);
+        }
+        // end Dev4 ta-p2-r4
         return steps;
     }
 

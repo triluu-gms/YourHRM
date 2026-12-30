@@ -1,3 +1,4 @@
+import type { GrantRequestView, SodConflict } from './p2Api';
 import { http, type ISODate, type ISOInstant, type Page, type UUID } from '@/shared/api';
 
 // ------------------------------------------------------------------------------------------------ users
@@ -71,7 +72,8 @@ export type AssignmentScopeType =
   | 'ORG_UNIT'
   | 'SELF'
   | 'DIRECT_REPORTS'
-  | 'ALL_REPORTS';
+  | 'ALL_REPORTS'
+  | 'CUSTOM_RULE';
 export const SCOPE_TYPES: AssignmentScopeType[] = [
   'TENANT',
   'LEGAL_ENTITY',
@@ -80,10 +82,34 @@ export const SCOPE_TYPES: AssignmentScopeType[] = [
   'SELF',
   'DIRECT_REPORTS',
   'ALL_REPORTS',
+  'CUSTOM_RULE',
 ];
 /** Scope kinds whose `scopeIds` must be non-empty (`ScopeType.requiresIds`). */
 export function scopeRequiresIds(scopeType: AssignmentScopeType | undefined): boolean {
   return scopeType === 'LEGAL_ENTITY' || scopeType === 'LOCATION' || scopeType === 'ORG_UNIT';
+}
+
+/**
+ * BR-CORE-032 (CORE-P2C-02): the rule of a CUSTOM_RULE grant — employees of the listed categories and/or whose
+ * current grade in the structure has a rank within [gradeMinRank, gradeMaxRank]. Conditions are ANDed.
+ */
+export interface ScopeRule {
+  employeeCategoryCodes?: string[] | null;
+  gradeStructureId?: UUID | null;
+  gradeMinRank?: number | null;
+  gradeMaxRank?: number | null;
+}
+
+/** One-line label of a custom rule, e.g. "Categories: INTERN · Grade rank 1 – 3". */
+export function scopeRuleSummary(rule: ScopeRule, t: (key: string, options?: Record<string, unknown>) => string): string {
+  const parts: string[] = [];
+  if (rule.employeeCategoryCodes?.length) {
+    parts.push(t('assignments.ruleSummaryCategories', { codes: rule.employeeCategoryCodes.join(', ') }));
+  }
+  if (rule.gradeMinRank != null || rule.gradeMaxRank != null) {
+    parts.push(t('assignments.ruleSummaryGrades', { min: rule.gradeMinRank ?? '…', max: rule.gradeMaxRank ?? '…' }));
+  }
+  return parts.join(' · ');
 }
 
 /** `RoleAssignmentService.AssignmentView`. */
@@ -100,6 +126,11 @@ export interface AssignmentView {
   activeToday: boolean;
   grantedBy?: UUID | null;
   createdAt?: ISOInstant | null;
+  /** Dev3 core-p2: the approved request behind a time-bound grant, and WARN-level SoD conflicts of the grant. */
+  grantRequestId?: UUID | null;
+  sodWarnings?: SodConflict[] | null;
+  /** P2C Dev1: set only for CUSTOM_RULE. */
+  scopeRule?: ScopeRule | null;
 }
 
 /** `RoleAssignmentController.GrantRequest`; `validTo` is exclusive, null = open-ended. */
@@ -110,12 +141,16 @@ export interface GrantRequest {
   includeSubtree?: boolean;
   validFrom?: ISODate | null;
   validTo?: ISODate | null;
+  /** Dev3 core-p2: required for a privileged role, which is then sent for approval (202). */
+  reason?: string | null;
+  /** P2C Dev1: required for CUSTOM_RULE, refused for every other scope type. */
+  scopeRule?: ScopeRule | null;
 }
 
 export const roleAssignmentsApi = {
   list: (userId: UUID, includeHistory = false) =>
     http.get<AssignmentView[]>(`/core/users/${userId}/role-assignments`, { params: { includeHistory } }),
-  grant: (userId: UUID, body: GrantRequest) => http.post<AssignmentView>(`/core/users/${userId}/role-assignments`, body),
+  grant: (userId: UUID, body: GrantRequest) => http.post<AssignmentView | GrantRequestView>(`/core/users/${userId}/role-assignments`, body),
   revoke: (userId: UUID, assignmentId: UUID) => http.delete(`/core/users/${userId}/role-assignments/${assignmentId}`),
 };
 

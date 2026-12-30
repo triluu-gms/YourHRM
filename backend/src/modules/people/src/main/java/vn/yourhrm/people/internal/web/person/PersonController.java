@@ -31,6 +31,7 @@ import vn.yourhrm.people.internal.application.person.PersonService.MatchResult;
 import vn.yourhrm.people.internal.application.person.PersonService.PersonData;
 import vn.yourhrm.people.internal.application.person.PersonService.PersonView;
 import vn.yourhrm.people.internal.application.person.PersonService.Unmasked;
+import vn.yourhrm.shared.auth.api.Baseline;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -38,6 +39,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * {@code /identifiers} and shown only through {@code /unmask} (purpose + audit). Scope: a person is in scope through any
  * of their employments; a person without employment needs a tenant-wide grant.
  */
+@Baseline("baseline.people.master")
 @RestController
 @RequestMapping("/api/v1/people/persons")
 class PersonController {

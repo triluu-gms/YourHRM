@@ -1,0 +1,132 @@
+{
+  "field": {
+    "name": "Tên",
+    "period": "Kỳ",
+    "status": "Trạng thái",
+    "findings": "Kiểm tra",
+    "employee": "Nhân viên",
+    "workDate": "Ngày",
+    "dayKind": "Loại ngày",
+    "shift": "Ca"
+  },
+  "status": {
+    "DRAFT": "Nháp",
+    "PUBLISHED": "Đã công bố",
+    "CANCELLED": "Đã hủy"
+  },
+  "kind": {
+    "WORK": "Ngày làm việc",
+    "OFF": "Ngày nghỉ",
+    "REST": "Nghỉ hằng tuần"
+  },
+  "kindShort": {
+    "WORK": "Làm",
+    "OFF": "N",
+    "REST": "NT"
+  },
+  "severity": {
+    "BLOCKING": "Chặn",
+    "WARNING": "Cảnh báo"
+  },
+  "finding": {
+    "rest-between-shifts": "Thời gian nghỉ giữa hai ca dưới mức tối thiểu (12 giờ)",
+    "shift-overlap": "Hai ca chồng lên nhau",
+    "weekly-rest-missing": "Không có 24 giờ nghỉ liên tục trong 7 ngày",
+    "monthly-rest-below-average": "Số ngày nghỉ bình quân dưới 4 ngày/tháng",
+    "day-hours-over-max": "Giờ làm việc bình thường trong ngày vượt mức tối đa (10 giờ)",
+    "day-hours-weekly-regime": "Trên 8 giờ/ngày: chỉ được phép khi tính giờ làm theo tuần",
+    "week-hours-over-max": "Giờ làm việc bình thường trong tuần vượt 48 giờ",
+    "protected-night-shift": "Ca đêm với lao động được bảo vệ",
+    "protected-night-consent": "Ca đêm với lao động được bảo vệ: cần sự đồng ý của người lao động",
+    "not-employed": "Xếp ca ngoài thời gian làm việc của nhân viên",
+    "no-schedule-assignment": "Nhân viên chưa được phân lịch ngày này, dòng phân ca sẽ không áp dụng",
+    "shift-inactive": "Ca đã ngừng sử dụng",
+    "legal-parameter-missing": "Thiếu tham số pháp lý, bỏ qua phép kiểm tra tương ứng"
+  },
+  "rosters": {
+    "title": "Phân ca",
+    "subtitle": "Lập, sao chép, kiểm tra và công bố phân ca theo đơn vị/địa điểm cho một kỳ",
+    "new": "Tạo phân ca",
+    "allUnits": "Tất cả đơn vị",
+    "range": "Khoảng thời gian",
+    "empty": "Chưa có phân ca trong khoảng này",
+    "findingCount": "{count, number} phát hiện, {blocking, number} lỗi chặn"
+  },
+  "detail": {
+    "fill": "Điền theo mẫu lịch",
+    "filled": "Đã điền các ngày theo mẫu lịch",
+    "addLine": "Thêm dòng",
+    "editLine": "Sửa ca",
+    "removeLine": "Xóa dòng",
+    "validate": "Kiểm tra hợp lệ",
+    "validated": "Kiểm tra xong: {count, number} phát hiện, {blocking, number} lỗi chặn",
+    "publish": "Công bố",
+    "published": "Đã công bố phân ca, nhân viên đã được thông báo",
+    "cancel": "Hủy phân ca",
+    "cancelled": "Đã hủy: {reason}",
+    "cancelledDone": "Đã hủy phân ca",
+    "overridden": "Công bố/thay đổi dù có lỗi chặn, lý do: {reason}",
+    "findingsTitle": "{count, number} phát hiện khi kiểm tra",
+    "noFindings": "Phân ca hợp lệ, không có phát hiện",
+    "empty": "Chưa có dòng nào: điền theo mẫu lịch hoặc thêm dòng",
+    "overrideTitle": "Vẫn tiếp tục dù có lỗi chặn?",
+    "overrideIntro": "Phân ca vi phạm quy tắc giờ làm/giờ nghỉ (xem danh sách phát hiện). Bạn có quyền bỏ qua; lý do được lưu vào phân ca và nhật ký kiểm toán.",
+    "overrideConfirm": "Tiếp tục có lý do",
+    "copyTitle": "Sao chép sang kỳ mới",
+    "copyStart": "Ngày bắt đầu kỳ mới",
+    "copied": "Đã sao chép {copied, number} dòng ({skipped, number} dòng bỏ qua vì ngoài thời gian làm việc)"
+  },
+  "swaps": {
+    "title": "Yêu cầu đổi ca",
+    "subtitle": "Đổi ca giữa đồng nghiệp: cả hai bên đồng ý, trưởng ca phê duyệt",
+    "empty": "Không có yêu cầu đổi ca",
+    "requester": "Người yêu cầu",
+    "requesterDate": "Ngày nhường",
+    "partner": "Đồng nghiệp",
+    "partnerDate": "Ngày nhận"
+  },
+  "swapStatus": {
+    "PENDING_PARTNER": "Chờ đồng nghiệp",
+    "PENDING_APPROVAL": "Chờ trưởng ca duyệt",
+    "APPROVED": "Đã duyệt",
+    "DECLINED": "Đồng nghiệp từ chối",
+    "REJECTED": "Bị từ chối",
+    "CANCELLED": "Đã hủy",
+    "FAILED": "Không áp dụng được"
+  },
+  "my": {
+    "title": "Đổi ca của tôi",
+    "subtitle": "Đề nghị đổi ca với đồng nghiệp cùng phân ca, trả lời đề nghị của đồng nghiệp",
+    "request": "Đề nghị đổi ca",
+    "send": "Gửi đề nghị",
+    "sent": "Đã gửi đề nghị cho đồng nghiệp",
+    "myDate": "Ngày ca của tôi (nhường)",
+    "partnerDate": "Ngày của đồng nghiệp (nhận)",
+    "colleague": "Đồng nghiệp",
+    "colleagueUnnamed": "Đồng nghiệp (chưa có tên)",
+    "noRoster": "Bạn chưa có phân ca đã công bố ngày này",
+    "accept": "Đồng ý",
+    "accepted": "Đã đồng ý, chờ trưởng ca duyệt",
+    "decline": "Từ chối",
+    "declined": "Đã từ chối đề nghị",
+    "cancel": "Hủy",
+    "cancelConfirm": "Hủy đề nghị đổi ca này?",
+    "cancelled": "Đã hủy đề nghị"
+  },
+  "daySwaps": {
+    "title": "Hoán đổi ngày làm việc",
+    "subtitle": "Nghỉ một ngày làm việc và làm bù vào một ngày nghỉ, theo pháp nhân (tùy chọn địa điểm/nhóm nhân viên)",
+    "new": "Tạo hoán đổi",
+    "year": "Năm",
+    "includeCancelled": "Hiện cả đã hủy",
+    "pickLegalEntity": "Chọn pháp nhân để xem hoán đổi",
+    "empty": "Chưa có hoán đổi trong năm",
+    "offDate": "Ngày nghỉ",
+    "workDate": "Ngày làm bù",
+    "category": "Nhóm nhân viên",
+    "all": "Tất cả",
+    "legalRef": "Căn cứ (thông báo/quyết định)",
+    "cancel": "Hủy hoán đổi",
+    "cancelled": "Đã hủy hoán đổi"
+  }
+}

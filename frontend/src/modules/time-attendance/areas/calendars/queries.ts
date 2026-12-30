@@ -121,8 +121,18 @@ export const useLunarDrafts = (calendarId: UUID) =>
 export function useGenerateLunarDraft(calendarId: UUID) {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ year, tetDaysBefore }: { year: number; tetDaysBefore?: number | null }) =>
-      lunarDraftsApi.generate(calendarId, year, tetDaysBefore),
+    mutationFn: ({ year, tetDaysBefore, fullPack }: { year: number; tetDaysBefore?: number | null; fullPack?: boolean }) =>
+      lunarDraftsApi.generate(calendarId, year, tetDaysBefore, fullPack),
+    onSuccess: invalidate,
+  });
+}
+
+/** P2C BR-ATT-002: drafts for several years at once. */
+export function useGenerateLunarDraftRange(calendarId: UUID) {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ fromYear, toYear, tetDaysBefore, fullPack }: { fromYear: number; toYear: number; tetDaysBefore?: number | null; fullPack?: boolean }) =>
+      lunarDraftsApi.generateRange(calendarId, fromYear, toYear, tetDaysBefore, fullPack),
     onSuccess: invalidate,
   });
 }

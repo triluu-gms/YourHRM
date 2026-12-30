@@ -1,5 +1,8 @@
 package vn.yourhrm.attendance.internal.application.timesheet;
 
+import vn.yourhrm.attendance.internal.application.policy.PolicyResolver;
+import vn.yourhrm.attendance.internal.domain.policy.PolicyRules.Tolerance;
+import vn.yourhrm.attendance.internal.domain.policy.ToleranceRules;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -214,9 +217,14 @@ public class TimesheetProcessor {
                 }).orElse(DEFAULT_ZONE);
 
         List<Punch> raw = new ArrayList<>();
+        // Dev2 ta-p2-r2 (D-ta-int-04): web / mobile check-ins, for the "WFH requires a check-in" option
+        java.util.Set<UUID> online = new java.util.HashSet<>();
         for (PunchRow r : punches.punchesOfEmployment(employmentId, from.minusDays(1), to.plusDays(1))) {
             if ("VALID".equals(r.validationStatus())) {
                 raw.add(new Punch(r.id(), r.punchAt(), r.direction(), "RAW"));
+                if (ONLINE_SOURCES.contains(r.source())) {
+                    online.add(r.id());
+                }
             }
         }
         PunchAttachment.Result attached = PunchAttachment.attach(raw, shiftByDate, zone);
@@ -311,13 +319,22 @@ public class TimesheetProcessor {
             int protectedMin = protectedMinutes(employmentId, le, loc, d, menstrualDay);
             String employment = !employed ? "NOT_EMPLOYED"
                     : suspensions.stream().anyMatch(s -> s.covers(day)) ? "SUSPENDED" : "EMPLOYED";
+            // Dev3 ta-p2 (BR-ATT-034, 083): the tolerance policy in force replaces the shift's grace and counts the
+            // late / early minutes; without one the phase-1 rule (the shift's grace) applies
+            PolicyResolver.Resolved<Tolerance> tol = tolerance(employmentId, d);
+            Shift dayShift = tol == null ? shift : ToleranceRules.shift(shift, tol.rules());
             DayInput input = new DayInput(d, zone, employment, dayType, paidHoliday,
-                    shift, dayPunches, dayLeaves, override, manual, mode, night[0], night[1], protectedMin);
-            DayResult result = DayCalculator.compute(input);
+                    dayShift, dayPunches, dayLeaves, override, manual, mode, night[0], night[1], protectedMin);
+            // Dev2 ta-p2-r2 (D-ta-int-04): the remote-work check-in hook of DayCalculator
+            DayCalculator.RemoteWorkCheck remote = remoteWorkCheck(le, d, dayPunches, online);
+            DayResult result = DayCalculator.applyRemoteWorkCheck(tol == null ? DayCalculator.compute(input)
+                    : ToleranceRules.apply(DayCalculator.compute(input), dayShift, tol.rules()), input, remote);
             Placement placement = new Placement(p == null ? null : p.assignmentKey(), le,
                     pl.map(PunchStore.Placement::orgUnitId).orElse(null), loc, pg,
                     period.map(Period::id).orElse(null), shift == null ? null : shift.id());
-            String hash = sha256(input + "|" + placement + "|" + pack + "|" + DayModel.RULE_VERSION);
+            String hash = sha256(input + "|" + placement + "|" + pack + "|" + DayModel.RULE_VERSION
+                    + (tol == null ? "" : "|" + tol.rules())
+                    + (remote.wfhCheckInRequired() ? "|wfh-checkin" : ""));
             if (preview != null) {
                 preview.put(d, new Preview(d, result, placement,
                         shift == null ? null : shiftRows.get(p.shiftId()).data().shiftGroupCode()));
@@ -355,8 +372,48 @@ public class TimesheetProcessor {
                 log.warn("Daily processing of {} on {} failed: {}", employmentId, d, ex.toString());
             }
         }
+        if (written > 0) {
+            notifyRecomputed(employmentId, from, to); // Dev4 ta-p2-r2 (D-ta-dev4-08 / 09)
+        }
         return new Summary(written, unchanged, frozen, skipped, failures);
     }
+
+    // Dev4 ta-p2-r2 (D-ta-dev4-08 / 09): confirmations and sign-offs follow a recalculation that changed days; a setter
+    // keeps the constructor unchanged for the merge
+    private ObjectProvider<TimesheetRecomputedSink> recomputedSinks;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setRecomputedSinks(ObjectProvider<TimesheetRecomputedSink> sinks) {
+        this.recomputedSinks = sinks;
+    }
+
+    private void notifyRecomputed(UUID employmentId, LocalDate from, LocalDate to) {
+        if (recomputedSinks == null) {
+            return;
+        }
+        recomputedSinks.orderedStream().forEach(sink -> {
+            try {
+                savepoint.executeWithoutResult(st -> sink.recomputed(employmentId, from, to));
+            } catch (RuntimeException ex) {
+                log.warn("Recalculation hook {} failed for {} {}..{}: {}", sink.getClass().getSimpleName(),
+                        employmentId, from, to, ex.toString());
+            }
+        });
+    }
+    // end Dev4 ta-p2-r2
+
+    // Dev3 ta-p2: optional policy resolution (BR-ATT-083); a setter keeps the constructor unchanged for the merge
+    private PolicyResolver policies;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setPolicyResolver(PolicyResolver policies) {
+        this.policies = policies;
+    }
+
+    private PolicyResolver.Resolved<Tolerance> tolerance(UUID employmentId, LocalDate d) {
+        return policies == null ? null : policies.tolerance(employmentId, d).orElse(null);
+    }
+    // end Dev3 ta-p2
 
     private void pushOvertime(UUID employmentId, LocalDate day, DayResult r) {
         List<ActualOvertimeSink.Interval> spans = r.otSpans().stream()
@@ -388,16 +445,41 @@ public class TimesheetProcessor {
     static Shift shift(ShiftRow r) {
         var d = r.data();
         List<ShiftLayout.Break> breaks = r.breaks().stream()
-                .map(b -> new ShiftLayout.Break(b.start(), b.end(), b.durationMin(), b.paid(), b.flexible())).toList();
+                .map(b -> new ShiftLayout.Break(b.start(), b.end(), b.durationMin(), b.paid(), b.flexible(),
+                        b.splitGap())).toList();
         return new Shift(r.id(), new ShiftLayout(d.startTime(), d.endTime(), breaks), d.graceInMin(), d.graceOutMin(),
                 d.roundingRuleCode(), d.punchWindowBeforeMin(), d.punchWindowAfterMin(), d.minMinutesHalfDay(),
-                d.minMinutesFullDay(), d.stdHours(), d.dayValue(), d.shiftGroupCode());
+                d.minMinutesFullDay(), d.stdHours(), d.dayValue(), d.shiftGroupCode(), d.shiftKind(),
+                d.coreStartTime(), d.coreEndTime());
     }
 
     private static Code code(Map<String, CodeRow> codes, String code, String fallbackKind) {
         CodeRow r = codes.get(code);
         return r == null ? new Code(code, fallbackKind, false) : new Code(r.code(), r.kind(), r.countsAsWorked());
     }
+
+    // Dev2 ta-p2-r2 (D-ta-int-04) -------------------------------------------------------------------------
+    /** Punch sources that are a web / mobile check-in. */
+    static final java.util.Set<String> ONLINE_SOURCES = java.util.Set.of("MOBILE", "WEB");
+
+    private DayCalculator.RemoteWorkCheck remoteWorkCheck(UUID le, LocalDate d, List<Punch> dayPunches,
+            java.util.Set<UUID> online) {
+        boolean required;
+        try {
+            required = settings.booleanValue(
+                    vn.yourhrm.attendance.internal.application.capture.CaptureCatalogues.WFH_CHECKIN_REQUIRED,
+                    new Settings.Scope(le, null), d);
+        } catch (RuntimeException e) {
+            required = false;
+        }
+        if (!required) {
+            return DayCalculator.RemoteWorkCheck.NONE;
+        }
+        boolean checkedIn = dayPunches.stream().anyMatch(p -> "CORRECTION".equals(p.source())
+                || online.contains(p.id()));
+        return new DayCalculator.RemoteWorkCheck(true, checkedIn);
+    }
+    // end Dev2 ta-p2-r2
 
     private String pairingMode(UUID le, LocalDate d) {
         try {

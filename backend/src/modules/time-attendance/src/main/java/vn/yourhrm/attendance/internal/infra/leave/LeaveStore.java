@@ -635,6 +635,39 @@ public class LeaveStore {
         return out;
     }
 
+    /**
+     * What is booked as the accrual of {@code month} (first day): its ACCRUE row plus the ADJUST rows that corrected it
+     * after a suspension change ({@code ref_type} ACCRUAL_RECALC, carrying the month in {@code accrual_month}).
+     */
+    public BigDecimal accrualBooked(UUID employmentId, UUID leaveTypeId, LocalDate month) {
+        return db.jdbc().sql("""
+                        select coalesce(sum(quantity), 0) from att.leave_balance_ledger
+                         where tenant_id = :t and employment_id = :e and leave_type_id = :lt and accrual_month = :m
+                           and (txn_type = 'ACCRUE' or (txn_type = 'ADJUST' and ref_type = 'ACCRUAL_RECALC'))""")
+                .param("t", tenant()).param("e", employmentId).param("lt", leaveTypeId).param("m", month)
+                .query(BigDecimal.class).single();
+    }
+
+    /** The last month with an ACCRUE row in the leave year (how far the accrual run got). */
+    public Optional<LocalDate> lastAccrualMonth(UUID employmentId, UUID leaveTypeId, int leaveYear) {
+        return Optional.ofNullable(db.jdbc().sql("""
+                        select max(accrual_month) from att.leave_balance_ledger
+                         where tenant_id = :t and employment_id = :e and leave_type_id = :lt and leave_year = :y
+                           and txn_type = 'ACCRUE'""")
+                .param("t", tenant()).param("e", employmentId).param("lt", leaveTypeId).param("y", leaveYear)
+                .query(LocalDate.class).single());
+    }
+
+    /** The sum of the accrual corrections (ADJUST, ACCRUAL_RECALC) of the leave year. */
+    public BigDecimal accrualRecalculated(UUID employmentId, UUID leaveTypeId, int leaveYear) {
+        return db.jdbc().sql("""
+                        select coalesce(sum(quantity), 0) from att.leave_balance_ledger
+                         where tenant_id = :t and employment_id = :e and leave_type_id = :lt and leave_year = :y
+                           and txn_type = 'ADJUST' and ref_type = 'ACCRUAL_RECALC'""")
+                .param("t", tenant()).param("e", employmentId).param("lt", leaveTypeId).param("y", leaveYear)
+                .query(BigDecimal.class).single();
+    }
+
     public BigDecimal balance(UUID employmentId, UUID leaveTypeId, int leaveYear) {
         return sums(employmentId, leaveTypeId, leaveYear).values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
     }
@@ -789,10 +822,36 @@ public class LeaveStore {
                 .param("t", tenant()).param("e", employmentId).param("d", date).query(UUID.class).optional();
     }
 
+    /**
+     * Whether any timesheet day of the employment in {@code [from, to]} belongs to a CLOSED / LOCKED period. Unlike
+     * {@link #closedPeriodOf} it does not need a timesheet row on one exact date (a month can end on a rest day).
+     */
+    public boolean anyClosedPeriodIn(UUID employmentId, LocalDate from, LocalDate to) {
+        return Boolean.TRUE.equals(db.jdbc().sql("""
+                        select exists (select 1 from att.daily_timesheet d
+                          join att.attendance_period p on p.tenant_id = d.tenant_id and p.id = d.period_id
+                         where d.tenant_id = :t and d.employment_id = :e and d.work_date between :f and :to
+                           and p.status in ('CLOSED', 'LOCKED'))""")
+                .param("t", tenant()).param("e", employmentId).param("f", from).param("to", to)
+                .query(Boolean.class).single());
+    }
+
     public JobFlags jobFlags(UUID employmentId, LocalDate date) {
         return db.jdbc().sql("select is_minor, is_disabled, hazardous_job from att.protected_flags(:e, :d)")
                 .param("e", employmentId).param("d", date)
                 .query((rs, n) -> new JobFlags(rs.getBoolean(1), rs.getBoolean(2), rs.getBoolean(3))).optional()
                 .orElse(new JobFlags(false, false, false));
     }
+
+    // Dev3 ta-p2-r3 (D-ta-r2-dev3-03)
+    /** Shortens a PENDING request to end on {@code newEnd} (leaver: the days after the last working day go). */
+    public boolean shortenPending(UUID requestId, LocalDate newEnd, String newEndPart, BigDecimal newDuration) {
+        return db.jdbc().sql("""
+                        update att.leave_request set end_date = :d, end_part = :p, duration_days = :q,
+                               updated_at = now(), updated_by = :by, version = version + 1
+                         where tenant_id = :t and id = :id and status = 'PENDING'""")
+                .param("t", tenant()).param("id", requestId).param("d", newEnd).param("p", newEndPart)
+                .param("q", newDuration).param("by", actor()).update() == 1;
+    }
+    // end Dev3 ta-p2-r3
 }

@@ -58,6 +58,12 @@ export function MyTimesheetPage() {
         ),
     },
     { title: t('timesheet.status'), key: 'status', render: (_: unknown, d: MyDay) => d.dayStatusLabel || d.dayStatus },
+    {
+      // ATT-061: approved hourly leave, e.g. "R 2 h", next to the hours worked
+      title: t('timesheet.leaveHours'),
+      key: 'leaveHours',
+      render: (_: unknown, d: MyDay) => <LeaveHours day={d} />,
+    },
     { title: t('timesheet.firstIn'), dataIndex: 'firstInAt', render: time },
     { title: t('timesheet.lastOut'), dataIndex: 'lastOutAt', render: time },
     { title: t('timesheet.scheduledHours'), dataIndex: 'scheduledHours', align: 'right' as const, render: qty },
@@ -145,6 +151,22 @@ export function MyTimesheetPage() {
 
       <DayDrawer date={openDay} onClose={() => setOpenDay(null)} />
     </EssFrame>
+  );
+}
+
+/** The hourly leave of a day: each code carrying hours, as "code hours h". */
+function LeaveHours({ day }: { day: MyDay }) {
+  const { t } = useTranslation(ESS_NS);
+  const hourly = day.codes.filter((c) => c.hours != null && c.hours > 0);
+  if (hourly.length === 0) return null;
+  return (
+    <>
+      {hourly.map((c) => (
+        <Tooltip key={c.code} title={c.label}>
+          <Tag color="purple">{t('timesheet.leaveHoursValue', { code: c.code, hours: c.hours })}</Tag>
+        </Tooltip>
+      ))}
+    </>
   );
 }
 
@@ -236,6 +258,7 @@ function DayDrawer({ date, onClose }: { date: ISODate | null; onClose: () => voi
                   { title: t('timesheet.code'), dataIndex: 'code' },
                   { title: t('day.label'), dataIndex: 'label' },
                   { title: t('day.quantity'), dataIndex: 'quantity', align: 'right', render: qty },
+                  { title: t('day.hours'), dataIndex: 'hours', align: 'right', render: qty },
                 ]}
               />
             </>

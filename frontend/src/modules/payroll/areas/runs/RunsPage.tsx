@@ -12,6 +12,7 @@ import { PayrollPermissions as P } from '../../permissions';
 import { RUN_STATUSES, RUN_TYPES, type Run } from './api';
 import { useRuns } from './queries';
 import { CreateRunDrawer } from './forms';
+import { ScopedRunButton } from '../run-control/ScopedRunButton';
 import { money, RunStatusTag, RunTypeLabel } from './components';
 import { RUNS_NS } from './i18n';
 
@@ -38,11 +39,15 @@ export function RunsPage() {
         title={tr('title')}
         subTitle={tr('subTitle')}
         extra={
-          <PermissionGate anyOf={P.RUN_UPDATE}>
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreating(true)}>
-              {tr('create.button')}
-            </Button>
-          </PermissionGate>
+          <Space>
+            {/* Dev2 pay-p2: subset / single / simulation run (BR-PAY-073) */}
+            <ScopedRunButton onCreated={(run) => void navigate({ to: '/payroll/runs/$runId', params: { runId: run.id } })} />
+            <PermissionGate anyOf={P.RUN_UPDATE}>
+              <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreating(true)}>
+                {tr('create.button')}
+              </Button>
+            </PermissionGate>
+          </Space>
         }
       >
         <Space wrap>

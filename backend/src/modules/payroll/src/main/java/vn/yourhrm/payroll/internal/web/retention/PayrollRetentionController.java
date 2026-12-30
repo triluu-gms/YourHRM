@@ -13,9 +13,11 @@ import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.api.PayrollRetentionPolicies.Policy;
 import vn.yourhrm.payroll.internal.application.retention.PayrollRetentionService;
 import vn.yourhrm.payroll.internal.application.retention.PayrollRetentionService.ArchiveResult;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /** Retention classes of payroll records and the archiving of old result lines (US-PAY-113, BR-PAY-123). */
+@Entitled("module.pay")
 @RestController
 @RequestMapping("/api/v1/payroll/retention")
 class PayrollRetentionController {

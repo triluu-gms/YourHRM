@@ -118,6 +118,54 @@ class DocumentIT extends IntegrationTest {
                 .andExpect(jsonPath("$.code").value("unknown-document-type"));
     }
 
+    @Autowired
+    vn.yourhrm.core.internal.application.DocumentService documents;
+
+    @Test
+    void anUploadNotScannedWithinTheBudgetIsMarkedErrorAndStaysUnusable() throws Exception {
+        UUID tenant = FIX.tenant("doc-scan-late");
+        TestUser owner = FIX.owner(tenant);
+        UUID le = FIX.legalEntity(tenant, "LE");
+        UUID doc = UUID.fromString(JsonPath.read(upload(mvc, owner, "EVIDENCE", le, le, "late.pdf", "application/pdf", PDF)
+                .andReturn().getResponse().getContentAsString(), "$.id"));
+        vn.yourhrm.shared.common.tenancy.TenantContext ctx = new vn.yourhrm.shared.common.tenancy.TenantContext(
+                tenant, null, "test", null, null);
+        assertThat(vn.yourhrm.shared.common.tenancy.TenantContext.callWith(ctx,
+                () -> documents.watchScans(Duration.ofSeconds(60)))).isZero(); // within the budget
+        ADMIN.update("update core.document_version set created_at = now() - interval '2 minutes' where document_id = ?",
+                doc);
+        assertThat(vn.yourhrm.shared.common.tenancy.TenantContext.callWith(ctx,
+                () -> documents.watchScans(Duration.ofSeconds(60)))).isEqualTo(1);
+        mvc.perform(get("/api/v1/core/documents/" + doc).with(as(owner)))
+                .andExpect(jsonPath("$.status").value("PENDING_SCAN"))
+                .andExpect(jsonPath("$.versions[0].scanStatus").value("ERROR"));
+        mvc.perform(post("/api/v1/core/documents/" + doc + "/download-link").with(as(owner)))
+                .andExpect(status().isConflict());
+        assertThat(ADMIN.queryForObject("select count(*) from audit.audit_event where tenant_id = ? and action = 'SCAN_TIMEOUT'",
+                Integer.class, tenant)).isEqualTo(1);
+        // the storage's late report is still accepted
+        scanned(scans, tenant, doc, 1, "CLEAN");
+        mvc.perform(get("/api/v1/core/documents/" + doc).with(as(owner)))
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+    }
+
+    @Test
+    void coresOwnScannerQuarantinesTheEicarTestFile() throws Exception {
+        UUID tenant = FIX.tenant("doc-scan-own");
+        TestUser owner = FIX.owner(tenant);
+        UUID le = FIX.legalEntity(tenant, "LE");
+        UUID doc = UUID.fromString(JsonPath.read(upload(mvc, owner, "EVIDENCE", le, le, "eicar.pdf", "application/pdf", PDF)
+                .andReturn().getResponse().getContentAsString(), "$.id"));
+        String key = ADMIN.queryForObject("select object_key from core.document_version where document_id = ?",
+                String.class, doc);
+        byte[] eicar = ("%PDF-1.7 X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*")
+                .getBytes(StandardCharsets.US_ASCII);
+        documents.runScan(new vn.yourhrm.core.internal.infra.scan.SignatureMalwareScanner(), tenant, key, "eicar.pdf",
+                "application/pdf", eicar);
+        mvc.perform(get("/api/v1/core/documents/" + doc).with(as(owner)))
+                .andExpect(jsonPath("$.status").value("QUARANTINED"));
+    }
+
     @Test
     void anInfectedFileIsQuarantinedAndItsUploaderNotified() throws Exception {
         UUID tenant = FIX.tenant("doc-virus");

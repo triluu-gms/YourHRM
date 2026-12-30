@@ -17,6 +17,7 @@ import vn.yourhrm.attendance.api.AttendancePermissions;
 import vn.yourhrm.attendance.internal.application.punch.PunchBatchService;
 import vn.yourhrm.attendance.internal.application.punch.PunchBatchService.BatchView;
 import vn.yourhrm.attendance.internal.application.punch.PunchBatchService.VoidResult;
+import vn.yourhrm.shared.auth.api.Entitled;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -24,6 +25,7 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
  * US-ATT-020, Q13). The void never changes a raw punch; see {@link PunchBatchService}.
  */
 @RestController
+@Entitled("module.att")
 @RequestMapping("/api/v1/attendance")
 class PunchBatchController {
 

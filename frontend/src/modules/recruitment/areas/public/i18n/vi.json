@@ -1,0 +1,143 @@
+{
+  "lang": {
+    "switch": "English"
+  },
+  "site": {
+    "title": "Cơ hội nghề nghiệp",
+    "subtitle": "Tìm công việc phù hợp và ứng tuyển trực tuyến, không cần tạo tài khoản.",
+    "search": "Tìm theo chức danh, mô tả",
+    "jobLevel": "Cấp bậc",
+    "empty": "Hiện chưa có vị trí nào đang tuyển.",
+    "count": "{count, plural, other {# vị trí}}",
+    "vacancies": "{count, plural, other {# chỉ tiêu}}",
+    "validThrough": "Hạn nộp: {date}",
+    "back": "Tất cả vị trí",
+    "description": "Mô tả công việc",
+    "requirements": "Yêu cầu",
+    "salary": "Mức lương",
+    "location": "Nơi làm việc",
+    "orgUnit": "Bộ phận",
+    "unavailable": "Trang tuyển dụng đang tạm thời không truy cập được. Vui lòng thử lại sau."
+  },
+  "apply": {
+    "title": "Ứng tuyển vị trí này",
+    "fullName": "Họ và tên",
+    "email": "E-mail",
+    "phone": "Số điện thoại",
+    "contactHint": "Cần ít nhất e-mail hoặc số điện thoại.",
+    "contactRequired": "Vui lòng nhập e-mail hoặc số điện thoại",
+    "questions": "Câu hỏi sàng lọc",
+    "yes": "Có",
+    "no": "Không",
+    "cv": "CV (PDF, DOC, DOCX, JPG, PNG; tối đa 10 MB)",
+    "chooseCv": "Chọn tệp",
+    "cvTooLarge": "Tệp lớn hơn 10 MB",
+    "consentRequired": "Bạn cần đồng ý với thông báo xử lý dữ liệu cá nhân để ứng tuyển",
+    "consent": "Tôi đã đọc và đồng ý với thông báo xử lý dữ liệu cá nhân cho việc xét tuyển (phiên bản {version}).",
+    "talentPool": "Tôi đồng ý để công ty lưu hồ sơ vào nguồn ứng viên và liên hệ khi có vị trí phù hợp (không bắt buộc, phiên bản {version}).",
+    "noNotice": "Thông báo xử lý dữ liệu cá nhân chưa được công bố; tạm thời chưa nhận hồ sơ trực tuyến.",
+    "readNotice": "Xem thông báo",
+    "captcha": "Tôi không phải là người máy",
+    "captchaRequired": "Vui lòng xác nhận bạn không phải là người máy",
+    "submit": "Nộp hồ sơ",
+    "done": "Cảm ơn bạn! Hồ sơ đã được gửi. Chúng tôi sẽ liên hệ qua e-mail hoặc điện thoại bạn đã cung cấp.",
+    "duplicate": "Bạn đã ứng tuyển vị trí này trước đó; hồ sơ cũ vẫn được giữ.",
+    "noAutoReject": "Mọi quyết định tuyển dụng đều do người phụ trách xem xét, không có loại hồ sơ tự động."
+  },
+  "portal": {
+    "title": "Cổng ứng viên",
+    "noToken": "Đường dẫn không hợp lệ. Vui lòng mở lại đường dẫn trong e-mail.",
+    "invalid": "Đường dẫn đã hết hạn, bị thu hồi hoặc phiên làm việc đã hết hạn sau 30 phút không thao tác. Vui lòng mở lại đường dẫn trong e-mail.",
+    "idleHint": "Vì an toàn, phiên làm việc tự kết thúc sau 30 phút không thao tác.",
+    "tabs": {
+      "preboarding": "Hồ sơ nhận việc",
+      "interviews": "Lịch phỏng vấn",
+      "offer": "Thư mời nhận việc",
+      "privacy": "Quyền riêng tư"
+    },
+    "preboarding": {
+      "status": "Trạng thái: {status}",
+      "scansOnly": "Chỉ tải lên bản chụp/scan. Công ty không giữ bản gốc giấy tờ và không thu tiền đặt cọc.",
+      "value": "Giá trị",
+      "save": "Lưu",
+      "upload": "Tải bản scan",
+      "mandatory": "Bắt buộc",
+      "saved": "Đã lưu",
+      "rejected": "Cần bổ sung: {reason}",
+      "last4": "Đã nhập (…{last4})",
+      "hasDocument": "Đã có bản scan"
+    },
+    "interviews": {
+      "empty": "Không có buổi phỏng vấn nào cần bạn xác nhận.",
+      "round": "Vòng {round}",
+      "scheduled": "Đã xếp lịch: {start} – {end}",
+      "pick": "Chọn khung giờ",
+      "picked": "Đã chọn khung giờ",
+      "where": "Địa điểm",
+      "link": "Đường dẫn họp trực tuyến"
+    },
+    "offer": {
+      "empty": "Chưa có thư mời nhận việc.",
+      "version": "Phiên bản {version}",
+      "start": "Ngày bắt đầu",
+      "salary": "Lương",
+      "basisGross": "GROSS (trước thuế, bảo hiểm)",
+      "basisNet": "NET (thực nhận đã thỏa thuận)",
+      "probation": "Thử việc",
+      "probationDays": "{days} ngày",
+      "allowances": "Phụ cấp",
+      "benefits": "Phúc lợi",
+      "expires": "Trả lời trước",
+      "accept": "Đồng ý nhận việc",
+      "decline": "Từ chối",
+      "requestChange": "Đề nghị điều chỉnh",
+      "reason": "Lý do",
+      "comment": "Ghi chú",
+      "otherNoteRequired": "Chọn lý do \"Khác\" thì cần ghi chú (tối đa 500 ký tự).",
+      "answered": "Bạn đã trả lời: {status}",
+      "reasons": {
+        "SALARY": "Mức lương",
+        "OTHER_OFFER": "Nhận việc nơi khác",
+        "LOCATION": "Địa điểm làm việc",
+        "PERSONAL": "Lý do cá nhân",
+        "OTHER": "Khác"
+      }
+    },
+    "privacy": {
+      "intro": "Bạn có thể xem và thay đổi các sự đồng ý xử lý dữ liệu cá nhân của mình bất cứ lúc nào.",
+      "APPLICATION_PROCESSING": "Xử lý hồ sơ ứng tuyển",
+      "TALENT_POOL": "Lưu hồ sơ vào nguồn ứng viên",
+      "given": "Đã đồng ý",
+      "notGiven": "Chưa đồng ý",
+      "give": "Đồng ý",
+      "withdraw": "Rút lại sự đồng ý",
+      "withdrawNote": "Rút lại không ảnh hưởng tới việc xử lý đã thực hiện trước đó.",
+      "noNotice": "Chưa có thông báo được công bố.",
+      "changed": "Đã cập nhật"
+    }
+  },
+  "errors": {
+    "generic": "Có lỗi xảy ra. Vui lòng thử lại.",
+    "captcha-failed": "Xác nhận chống người máy không thành công. Vui lòng thử lại.",
+    "rate-limited": "Bạn đã gửi quá nhiều lần. Vui lòng thử lại sau ít phút.",
+    "consent-required": "Bạn cần đồng ý với thông báo xử lý dữ liệu cá nhân để ứng tuyển.",
+    "contact-required": "Cần e-mail hoặc số điện thoại.",
+    "name-required": "Cần họ và tên.",
+    "cv-type-not-allowed": "Định dạng CV không được hỗ trợ.",
+    "file-too-large": "Tệp quá lớn.",
+    "screening-answer-required": "Vui lòng trả lời các câu hỏi bắt buộc.",
+    "offer-expired": "Thư mời đã hết hạn.",
+    "decline-reason-required": "Vui lòng chọn lý do.",
+    "decline-note-required": "Chọn lý do \"Khác\" thì cần ghi chú (tối đa 500 ký tự).",
+    "invalid-decline-reason": "Lý do từ chối không hợp lệ.",
+    "consent-not-recorded": "Không ghi nhận được sự đồng ý: thông báo đã thay đổi, vui lòng tải lại trang.",
+    "not-found": "Không tìm thấy vị trí này hoặc vị trí đã đóng."
+  },
+  "link": {
+    "issue": "Tạo đường dẫn cổng ứng viên",
+    "created": "Đã tạo đường dẫn. Sao chép và gửi cho ứng viên; đường dẫn chỉ hiện một lần.",
+    "privacy": "Gửi đường dẫn quyền riêng tư",
+    "offer": "Đường dẫn trả lời thư mời",
+    "interview": "Đường dẫn chọn lịch"
+  }
+}

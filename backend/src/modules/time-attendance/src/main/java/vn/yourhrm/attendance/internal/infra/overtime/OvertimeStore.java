@@ -110,6 +110,100 @@ public class OvertimeStore {
         return id;
     }
 
+    // Dev3 ta-p2: detected overtime (BR-ATT-043) and TOIL (BR-ATT-050)
+
+    /** A request with its source (PRE_APPROVAL / DETECTED) and compensation choice (PAY / TOIL). */
+    public UUID insertRequest(NewRequest r, String source, String compChoice) {
+        UUID id = insertRequest(r);
+        db.jdbc().sql("""
+                        update att.overtime_request set source = :src, comp_choice = :cc
+                         where tenant_id = :t and id = :id""")
+                .param("src", source).param("cc", compChoice).param("t", tenant()).param("id", id).update();
+        return id;
+    }
+
+    /** Sets the compensation choice PAY / TOIL of a request (BR-ATT-050). */
+    public void setCompChoice(UUID id, String compChoice) {
+        db.jdbc().sql("""
+                        update att.overtime_request set comp_choice = :cc, updated_at = now(), updated_by = :actor,
+                               version = version + 1
+                         where tenant_id = :t and id = :id""")
+                .param("cc", compChoice).param("actor", actor()).param("t", tenant()).param("id", id).update();
+    }
+
+    /** Work dates with PENDING / APPROVED overtime of the employment in [from, to], other than {@code exceptId}. */
+    public Set<LocalDate> overtimeDays(UUID employmentId, LocalDate from, LocalDate to, UUID exceptId) {
+        return new HashSet<>(db.jdbc().sql("""
+                        select distinct work_date from att.overtime_request
+                         where tenant_id = :t and employment_id = :emp and status in ('PENDING','APPROVED')
+                           and work_date between :f and :to and id <> :x""")
+                .param("t", tenant()).param("emp", employmentId).param("f", from).param("to", to)
+                .param("x", exceptId).query(LocalDate.class).list());
+    }
+
+    public record DetectionRow(UUID id, UUID employmentId, LocalDate workDate, UUID policySetId, String mode,
+            int uncoveredMin, int countedMin, int autoApprovedMin, int pendingConfirmMin) {
+    }
+
+    public void upsertDetection(UUID employmentId, UUID legalEntityId, LocalDate workDate, UUID policySetId,
+            String mode, int uncovered, int counted, int auto, int pendingConfirm) {
+        db.jdbc().sql("""
+                        insert into att.ot_detection (tenant_id, employment_id, legal_entity_id, work_date,
+                               policy_set_id, detection_mode, uncovered_min, counted_min, auto_approved_min,
+                               pending_confirm_min, created_by, updated_by)
+                        values (:t, :emp, :le, :d, :ps, :m, :u, :c, :a, :p, :actor, :actor)
+                        on conflict (tenant_id, employment_id, work_date) do update
+                           set legal_entity_id = excluded.legal_entity_id, policy_set_id = excluded.policy_set_id,
+                               detection_mode = excluded.detection_mode, uncovered_min = excluded.uncovered_min,
+                               counted_min = excluded.counted_min, auto_approved_min = excluded.auto_approved_min,
+                               pending_confirm_min = excluded.pending_confirm_min, updated_by = excluded.updated_by,
+                               version = att.ot_detection.version + 1
+                         where (att.ot_detection.policy_set_id, att.ot_detection.detection_mode,
+                                att.ot_detection.uncovered_min, att.ot_detection.counted_min,
+                                att.ot_detection.auto_approved_min, att.ot_detection.pending_confirm_min)
+                               is distinct from (excluded.policy_set_id, excluded.detection_mode,
+                                excluded.uncovered_min, excluded.counted_min, excluded.auto_approved_min,
+                                excluded.pending_confirm_min)""")
+                .param("t", tenant()).param("emp", employmentId).param("le", legalEntityId).param("d", workDate)
+                .param("ps", policySetId).param("m", mode).param("u", uncovered).param("c", counted)
+                .param("a", auto).param("p", pendingConfirm).param("actor", actor()).update();
+    }
+
+    public List<DetectionRow> detections(UUID employmentId, LocalDate from, LocalDate to) {
+        return db.jdbc().sql("""
+                        select id, employment_id, work_date, policy_set_id, detection_mode, uncovered_min,
+                               counted_min, auto_approved_min, pending_confirm_min
+                          from att.ot_detection
+                         where tenant_id = :t and employment_id = :emp and work_date between :f and :to
+                         order by work_date""")
+                .param("t", tenant()).param("emp", employmentId).param("f", from).param("to", to)
+                .query((rs, n) -> new DetectionRow(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                        rs.getObject(3, LocalDate.class), rs.getObject(4, UUID.class), rs.getString(5),
+                        rs.getInt(6), rs.getInt(7), rs.getInt(8), rs.getInt(9)))
+                .list();
+    }
+
+    /**
+     * Serialises the annual cap checks of one person across employments (BR-ATT-047): a transaction advisory lock
+     * taken before any ledger row lock, so two employments of the person never deadlock.
+     */
+    public void lockPersonYear(UUID personId, LocalDate yearStart) {
+        db.jdbc().sql("select pg_advisory_xact_lock(hashtextextended(:k, 47))")
+                .param("k", tenant() + ":ot-person-year:" + personId + ":" + yearStart).query((rs, n) -> 1).list();
+    }
+
+    /** Opening + approved + pending of the YEAR rows of every employment of the person in the tenant (BR-ATT-047). */
+    public int personYearUsed(UUID personId, LocalDate yearStart) {
+        Integer v = db.jdbc().sql("""
+                        select coalesce(sum(opening_min + approved_min + pending_min), 0)::int from att.ot_cap_ledger
+                         where tenant_id = :t and period_kind = 'YEAR' and period_start = :y
+                           and (person_id = :p or employment_id in (
+                                select employment_id from att.ext_hr_employment where tenant_id = :t and person_id = :p))""")
+                .param("t", tenant()).param("y", yearStart).param("p", personId).query(Integer.class).single();
+        return v == null ? 0 : v;
+    }
+    // end Dev3 ta-p2
+
     public Optional<RequestRow> request(UUID id) {
         return db.jdbc().sql(REQUEST_COLUMNS + " " + "where tenant_id = :t and id = :id")
                 .param("t", tenant()).param("id", id).query(OvertimeStore::mapRequest).optional();
@@ -312,6 +406,7 @@ public class OvertimeStore {
                                set actual_minutes = excluded.actual_minutes,
                                    approved_minutes = excluded.approved_minutes,
                                    paid_minutes = excluded.paid_minutes,
+                                   toil_minutes = least(att.overtime_result.toil_minutes, excluded.paid_minutes),
                                    preceded_by_day_ot = excluded.preceded_by_day_ot,
                                    overtime_request_id = excluded.overtime_request_id,
                                    legal_entity_id = excluded.legal_entity_id, org_unit_id = excluded.org_unit_id,
