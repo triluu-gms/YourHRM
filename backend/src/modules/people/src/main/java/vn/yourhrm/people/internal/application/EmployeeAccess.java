@@ -65,6 +65,12 @@ public class EmployeeAccess {
         return target(employmentId, asOf).map(t -> authz.can(permission, t, asOf)).orElse(false);
     }
 
+    /** May the current user exercise at least one of {@code permissions} on the employment (PPL-P2C-05)? */
+    public boolean canAny(java.util.Collection<String> permissions, UUID employmentId, LocalDate asOf) {
+        return target(employmentId, asOf).map(t -> permissions.stream().anyMatch(p -> authz.can(p, t, asOf)))
+                .orElse(false);
+    }
+
     /** Throws 404 "Employment" unless the current user may exercise {@code permission} on it. */
     public void require(String permission, UUID employmentId, LocalDate asOf) {
         if (!can(permission, employmentId, asOf)) {

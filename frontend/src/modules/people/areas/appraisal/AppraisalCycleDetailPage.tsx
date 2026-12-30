@@ -144,6 +144,12 @@ function CycleAppraisals({ cycle, template, canCalibrate }: { cycle: CycleView; 
           { title: ta('mine.selfScore'), dataIndex: 'selfScore', align: 'right', render: (v: number | null) => v ?? '—' },
           { title: ta('team.managerScore'), dataIndex: 'managerScore', align: 'right', render: (v: number | null) => v ?? '—' },
           { title: ta('team.proposedRating'), dataIndex: 'proposedRatingCode', render: (v: string | null) => v ?? '—' },
+          {
+            title: ta('peer.average'),
+            key: 'peer',
+            align: 'right',
+            render: (_, a) => ((a.peersInvited ?? 0) > 0 ? `${a.peerAverage ?? '—'} (${a.peersSubmitted ?? 0}/${a.peersInvited})` : '—'),
+          },
           { title: ta('mine.rating'), dataIndex: 'ratingCode', render: (v: string | null) => (v ? <Tag color="green">{v}</Tag> : '—') },
           {
             title: t('field.actions'),

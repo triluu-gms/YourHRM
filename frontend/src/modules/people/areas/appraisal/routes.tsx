@@ -9,6 +9,8 @@ import { KpiLibraryPage } from './KpiLibraryPage';
 import { TeamAppraisalsPage } from './TeamAppraisalsPage';
 import { AppraisalDetailPage, MyAppraisalDetailPage } from './AppraisalDetailPage';
 import { MyAppraisalsPage } from './MyAppraisalsPage';
+import { MyPeerReviewPage, MyPeerReviewsPage } from './PeerReviewPages';
+import { APPRAISAL_READ } from './api';
 import './i18n';
 
 export const appraisalCyclesRoute = createRoute({
@@ -31,11 +33,11 @@ export const appraisalTemplatesRoute = createRoute({
   beforeLoad: requirePermission(P.APPRAISAL_VIEW),
   component: AppraisalTemplatesPage,
 });
-/** The backend reads the KPI library with hr.appraisal.review (managers pick KPIs for goals). */
+/** PPL-P2C-05: the KPI library is read with any of the four appraisal permissions. */
 export const kpiLibraryRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: '/people/kpis',
-  beforeLoad: requirePermission(P.APPRAISAL_REVIEW),
+  beforeLoad: requirePermission(...APPRAISAL_READ),
   component: KpiLibraryPage,
 });
 export const teamAppraisalsRoute = createRoute({
@@ -47,7 +49,7 @@ export const teamAppraisalsRoute = createRoute({
 export const appraisalDetailRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: '/people/appraisals/$appraisalId',
-  beforeLoad: requirePermission(P.APPRAISAL_REVIEW),
+  beforeLoad: requirePermission(...APPRAISAL_READ),
   component: function AppraisalDetailRoute() {
     return <AppraisalDetailPage appraisalId={appraisalDetailRoute.useParams().appraisalId} />;
   },
@@ -67,6 +69,22 @@ export const myAppraisalDetailRoute = createRoute({
   },
 });
 
+/** PPL-P2C-06: the peer reviews asked of me and one of them. */
+export const myPeerReviewsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/people/me/peer-reviews',
+  beforeLoad: requirePermission(P.ESS_VIEW),
+  component: MyPeerReviewsPage,
+});
+export const myPeerReviewRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/people/me/peer-reviews/$reviewId',
+  beforeLoad: requirePermission(P.ESS_REQUEST),
+  component: function MyPeerReviewRoute() {
+    return <MyPeerReviewPage reviewId={myPeerReviewRoute.useParams().reviewId} />;
+  },
+});
+
 export const appraisalRoutes = [
   appraisalCyclesRoute,
   appraisalCycleDetailRoute,
@@ -76,4 +94,6 @@ export const appraisalRoutes = [
   appraisalDetailRoute,
   myAppraisalsRoute,
   myAppraisalDetailRoute,
+  myPeerReviewsRoute,
+  myPeerReviewRoute,
 ];

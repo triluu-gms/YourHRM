@@ -121,6 +121,19 @@ export interface KpiView {
   version: number;
 }
 
+/** `AppraisalService.EssKpi`: an active KPI as the employee sees it (PPL-P2C-05). */
+export interface EssKpi {
+  id: UUID;
+  code: string;
+  name: string;
+  description?: string | null;
+  unit?: string | null;
+  category?: string | null;
+}
+
+/** The four permissions that read an appraisal, each in its own data scope (PPL-P2C-05). */
+export const APPRAISAL_READ = ['hr.appraisal.view', 'hr.appraisal.update', 'hr.appraisal.review', 'hr.appraisal.calibrate'];
+
 export interface KpiInput {
   code: string;
   name: string;
@@ -155,6 +168,12 @@ export interface AppraisalView {
   periodEnd: ISODate;
   status: string;
   goalsStatus?: string | null;
+  /** The reason of the last goal reopen (PPL-P2C-08). */
+  goalsReopenReason?: string | null;
+  /** PPL-P2C-06: peer average (reference only, never scored) and peer counts; empty for the employee. */
+  peerAverage?: number | null;
+  peersSubmitted?: number;
+  peersInvited?: number;
   selfScore?: number | null;
   managerScore?: number | null;
   score?: number | null;
@@ -189,7 +208,14 @@ export interface GoalView {
   progressPct?: number | null;
   sortOrder: number;
   version: number;
+  /** PPL-P2C-08: SUPERSEDED goals are kept with their check-ins after a reopen, not scored. */
+  status?: 'ACTIVE' | 'SUPERSEDED' | null;
+  supersededAt?: ISOInstant | null;
+  supersededReason?: string | null;
 }
+
+/** A goal that counts (not replaced after a reopen). */
+export const isActiveGoal = (g: GoalView) => (g.status ?? 'ACTIVE') === 'ACTIVE';
 
 /** `AppraisalCycleService.GoalInput`: a COMPANY / ORG_UNIT goal of a cycle. */
 export interface CycleGoalInput {
@@ -217,6 +243,8 @@ export interface GoalItem {
   parentGoalId?: UUID | null;
   parentIndex?: number | null;
   sortOrder?: number | null;
+  /** The goal it was loaded from: a goal with check-ins sent back unchanged is kept (PPL-P2C-08). */
+  id?: UUID | null;
 }
 
 /** `AppraisalRecords.CheckinView`. */
@@ -322,15 +350,61 @@ export interface Finalised {
   deviations: Deviation[];
 }
 
+/** A row of `GET /people/me/peer-reviews`: a peer review asked of the current user. */
+export interface PeerReviewItem {
+  reviewId: UUID;
+  appraisalId: UUID;
+  cycleCode?: string | null;
+  periodEnd: ISODate;
+  employeeName: string;
+  employeeNo: string;
+  status: 'DRAFT' | 'SUBMITTED';
+  version: number;
+}
+
+/** `AppraisalService.PeerGoal`: an approved goal as a peer reads it (no progress). */
+export interface PeerGoal {
+  id: UUID;
+  parentGoalId?: UUID | null;
+  goalKind: GoalKind;
+  title: string;
+  description?: string | null;
+  unit?: string | null;
+  targetValue?: number | null;
+  weight?: number | null;
+}
+
+/** `AppraisalService.PeerReviewContext` (PPL-P2C-06): the minimum a peer needs; no scores, ratings or check-ins. */
+export interface PeerReviewContext {
+  reviewId: UUID;
+  appraisalId: UUID;
+  employeeNo: string;
+  employeeName: string;
+  jobTitle?: string | null;
+  orgUnit?: string | null;
+  cycleCode?: string | null;
+  cycleName?: string | null;
+  periodStart: ISODate;
+  periodEnd: ISODate;
+  selfReviewDue?: ISODate | null;
+  managerReviewDue?: ISODate | null;
+  appraisalStatus: string;
+  template: TemplateView;
+  goals: PeerGoal[];
+  review: ReviewView;
+}
+
 /** Who edits an appraisal: the line manager / HR (`/people/appraisals`) or the employee (`/people/me/appraisals`). */
 export type AppraisalActor = 'MANAGER' | 'SELF';
 const base = (actor: AppraisalActor) => (actor === 'SELF' ? '/people/me/appraisals' : '/people/appraisals');
 const reviewPath = (actor: AppraisalActor) => (actor === 'SELF' ? 'self-review' : 'manager-review');
 
 /** Turns saved goals back into `GoalItem`s (key results point at their objective by position). */
-export function toGoalItems(goals: GoalView[]): GoalItem[] {
+export function toGoalItems(all: GoalView[]): GoalItem[] {
+  const goals = all.filter(isActiveGoal);
   const index = new Map(goals.map((g, i) => [g.id, i]));
   return goals.map((g, i) => ({
+    id: g.id,
     goalKind: g.goalKind,
     title: g.title,
     description: g.description ?? null,
@@ -380,7 +454,18 @@ export const appraisalApi = {
     http.put<ReviewView>(`${base(actor)}/${id}/${reviewPath(actor)}`, body),
   submitReview: (actor: AppraisalActor, id: UUID, body: ReviewInput) =>
     http.post<ReviewView>(`${base(actor)}/${id}/${reviewPath(actor)}/submit`, body),
+  /** PPL-P2C-08: the line manager / HR reopens submitted or approved goals, with a reason. */
+  reopenGoals: (id: UUID, reason: string, version: number) =>
+    http.post<AppraisalView>(`/people/appraisals/${id}/goals/reopen`, { reason, version }),
   addPeers: (id: UUID, employmentIds: UUID[]) => http.post<ReviewView[]>(`/people/appraisals/${id}/peer-reviewers`, { employmentIds }),
+  /** PPL-P2C-06: withdraws a peer request not yet submitted. */
+  removePeer: (id: UUID, reviewId: UUID) => http.delete<void>(`/people/appraisals/${id}/peer-reviewers/${reviewId}`),
+  myPeerReviews: () => http.get<PeerReviewItem[]>('/people/me/peer-reviews'),
+  myPeerReview: (reviewId: UUID) => http.get<PeerReviewContext>(`/people/me/peer-reviews/${reviewId}`),
+  savePeerReview: (appraisalId: UUID, body: ReviewInput, submit: boolean) =>
+    submit
+      ? http.post<ReviewView>(`/people/me/appraisals/${appraisalId}/peer-review/submit`, body)
+      : http.put<ReviewView>(`/people/me/appraisals/${appraisalId}/peer-review`, body),
   cancelAppraisal: (id: UUID, version: number) => http.post<AppraisalView>(`/people/appraisals/${id}/cancel`, { version }),
   finaliseProbation: (id: UUID, version: number) => http.post<AppraisalView>(`/people/appraisals/${id}/finalise`, { version }),
   createCycle: (body: CycleInput) => http.post<CycleView>('/people/appraisal-cycles', body),
@@ -388,5 +473,8 @@ export const appraisalApi = {
   advance: (id: UUID, phase: CyclePhase, version: number) =>
     http.post<CycleView>(`/people/appraisal-cycles/${id}/phase`, { phase, version }),
   myAppraisals: () => http.get<AppraisalView[]>('/people/me/appraisals'),
+  /** PPL-P2C-05: active KPIs and the company / own-unit goals of the cycle, for the employee's goal proposal. */
+  myKpis: () => http.get<EssKpi[]>('/people/me/kpis'),
+  myCycleGoals: (id: UUID) => http.get<GoalView[]>(`/people/me/appraisals/${id}/cycle-goals`),
   acknowledge: (id: UUID, comment?: string) => http.post<AppraisalView>(`/people/me/appraisals/${id}/acknowledge`, { comment }),
 };

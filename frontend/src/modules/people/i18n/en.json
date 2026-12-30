@@ -46,6 +46,7 @@
       "discipline": "Labour discipline",
       "rewards": "Rewards",
       "liabilities": "Material liability",
+      "workSuspensions": "Work suspensions",
       "talentGroup": "Performance & development",
       "appraisalCycles": "Appraisal cycles",
       "appraisalTemplates": "Appraisal templates",
@@ -64,7 +65,8 @@
       "massChanges": "Mass changes",
       "gradeProgression": "Grade steps",
       "myTeam": "My team",
-      "myDelegations": "Delegate approvals"
+      "myDelegations": "Delegate approvals",
+      "myPeerReviews": "Peer reviews"
     }
   }
 }

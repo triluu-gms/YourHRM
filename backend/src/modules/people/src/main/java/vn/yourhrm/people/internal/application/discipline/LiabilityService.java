@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import vn.yourhrm.people.api.MaterialLiabilityDecided;
@@ -33,7 +34,10 @@ import vn.yourhrm.shared.common.time.BusinessClock;
 @Service
 public class LiabilityService {
 
-    public record LiabilityView(UUID id, UUID employmentId, UUID disciplineCaseId, UUID offboardingAssetId,
+    static final Set<String> STATUSES = Set.of("DRAFT", "PENDING_APPROVAL", "APPROVED", "SETTLED", "CANCELLED");
+
+    public record LiabilityView(UUID id, UUID employmentId, String employeeNo, String employeeName,
+            UUID disciplineCaseId, UUID offboardingAssetId,
             LocalDate incidentDate, String description, BigDecimal damageAmount, BigDecimal compensationAmount,
             String currencyCode, BigDecimal monthlyAmount, LocalDate firstPayMonth, int instalmentCount,
             BigDecimal capPct, BigDecimal capAmount, boolean capWarning, UUID decisionId, String decisionNo,
@@ -203,6 +207,18 @@ public class LiabilityService {
                 .stream().map(this::load).toList();
     }
 
+    /**
+     * Tenant-wide list (P2C Dev8, gap 1): the liabilities of the employees in the caller's {@code hr.liability.view}
+     * scope, filtered and paged, newest incident first.
+     */
+    @HrTransactional(readOnly = true)
+    public DisciplineSupport.Page<LiabilityView> list(DisciplineSupport.ListFilter f) {
+        DisciplineSupport.Page<UUID> ids = support.scopedPage("hr.liability_case", "incident_date",
+                PeoplePermissions.LIABILITY_VIEW, STATUSES, f, access, clock.today());
+        return new DisciplineSupport.Page<>(ids.items().stream().map(this::load).toList(), ids.total(), ids.page(),
+                ids.size());
+    }
+
     // ============================================================================================== internals
 
     private BigDecimal capPct(Emp e, LocalDate on) {
@@ -266,24 +282,28 @@ public class LiabilityService {
                 .query((rs, n) -> new Instalment(rs.getInt(1), DisciplineService.date(rs, 2), rs.getBigDecimal(3)))
                 .list();
         LiabilityView v = db.jdbc().sql("""
-                        select l.id, l.employment_id, l.discipline_case_id, l.offboarding_asset_id, l.incident_date,
+                        select l.id, l.employment_id, e.employee_no, p.full_name, l.discipline_case_id, l.offboarding_asset_id, l.incident_date,
                                l.description, l.damage_amount, l.compensation_amount, l.currency_code,
                                l.monthly_amount, l.first_pay_month, l.instalment_count, l.cap_pct, l.cap_warning,
                                l.decision_id, d.decision_no, l.status, l.cancel_reason, l.version
                           from hr.liability_case l
+                          join hr.employment e on e.tenant_id = l.tenant_id and e.id = l.employment_id
+                          join hr.person p on p.tenant_id = e.tenant_id and p.id = e.person_id
                           left join hr.decision d on d.tenant_id = l.tenant_id and d.id = l.decision_id
                          where l.tenant_id = :t and l.id = :id""")
                 .param("t", DisciplineSupport.tenant()).param("id", id)
                 .query((rs, n) -> new LiabilityView(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
-                        rs.getObject(3, UUID.class), rs.getObject(4, UUID.class), DisciplineService.date(rs, 5),
-                        rs.getString(6), rs.getBigDecimal(7), rs.getBigDecimal(8), rs.getString(9),
-                        rs.getBigDecimal(10), DisciplineService.date(rs, 11), rs.getInt(12), rs.getBigDecimal(13),
-                        null, rs.getBoolean(14), rs.getObject(15, UUID.class), rs.getString(16), rs.getString(17),
-                        rs.getString(18), plan, rs.getInt(19)))
+                        rs.getString(3), rs.getString(4),
+                        rs.getObject(5, UUID.class), rs.getObject(6, UUID.class), DisciplineService.date(rs, 7),
+                        rs.getString(8), rs.getBigDecimal(9), rs.getBigDecimal(10), rs.getString(11),
+                        rs.getBigDecimal(12), DisciplineService.date(rs, 13), rs.getInt(14), rs.getBigDecimal(15),
+                        null, rs.getBoolean(16), rs.getObject(17, UUID.class), rs.getString(18), rs.getString(19),
+                        rs.getString(20), plan, rs.getInt(21)))
                 .single();
         BigDecimal capAmount = v.capPct() == null ? null
                 : capAmount(support.employment(v.employmentId()), v.capPct(), v.firstPayMonth());
-        return new LiabilityView(v.id(), v.employmentId(), v.disciplineCaseId(), v.offboardingAssetId(),
+        return new LiabilityView(v.id(), v.employmentId(), v.employeeNo(), v.employeeName(), v.disciplineCaseId(),
+                v.offboardingAssetId(),
                 v.incidentDate(), v.description(), v.damageAmount(), v.compensationAmount(), v.currencyCode(),
                 v.monthlyAmount(), v.firstPayMonth(), v.instalmentCount(), v.capPct(), capAmount, v.capWarning(),
                 v.decisionId(), v.decisionNo(), v.status(), v.cancelReason(), v.plan(), v.version());

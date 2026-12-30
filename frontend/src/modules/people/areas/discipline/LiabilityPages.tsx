@@ -1,18 +1,18 @@
 import { useState } from 'react';
-import { Alert, Button, Card, DatePicker, Form, Input, Result, Skeleton, Space } from 'antd';
+import { Alert, Button, Card, DatePicker, Form, Input, Result, Select, Skeleton, Space } from 'antd';
 import { Link, useNavigate } from '@tanstack/react-router';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
-import type { UUID } from '@/shared/api';
+import type { Page, UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
-import { DataTable, DescriptionList, FormDrawer, MoneyInput, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
+import { DataTable, DescriptionList, FormDrawer, MoneyInput, PageHeader, ProblemAlert, useFeedback, usePaging } from '@/shared/components';
 import { DATE_FORMAT, formatDate, formatMoney } from '@/shared/format';
 import { EmployeeSelect, toIsoDate } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
-import type { Instalment, LiabilityView } from './api';
+import { LIABILITY_STATUSES, type Instalment, type LiabilityStatus, type LiabilityView } from './api';
 import { DisciplineStatusTag, ReasonDrawer, SignatoryFields } from './components';
 import { DISCIPLINE_NS } from './i18n';
-import { useLiabilities, useLiability, useLiabilityActions } from './queries';
+import { useLiability, useLiabilityActions, useLiabilityList } from './queries';
 
 const month = (d?: string | null) => (d ? dayjs(d).format('MM/YYYY') : '');
 
@@ -112,14 +112,27 @@ export function LiabilityDrawer({
   );
 }
 
-/** Liabilities of one employment, linked to their detail page. */
-export function LiabilitiesTable({ rows, isLoading, error }: { rows: LiabilityView[] | undefined; isLoading?: boolean; error?: unknown }) {
+/** Liabilities linked to their detail page; `paging` = one server page of the tenant-wide list (with the employee). */
+export function LiabilitiesTable({
+  rows,
+  isLoading,
+  error,
+  paging,
+  showEmployee,
+}: {
+  rows: LiabilityView[] | Page<LiabilityView> | undefined;
+  isLoading?: boolean;
+  error?: unknown;
+  paging?: { page: number; size: number; onChange: (page: number, size: number) => void };
+  showEmployee?: boolean;
+}) {
   const { t } = useTranslation(DISCIPLINE_NS);
   return (
     <DataTable<LiabilityView>
       data={rows}
       isLoading={isLoading}
       error={error}
+      paging={paging}
       locale={{ emptyText: t('liability.empty') }}
       columns={[
         {
@@ -131,6 +144,9 @@ export function LiabilitiesTable({ rows, isLoading, error }: { rows: LiabilityVi
             </Link>
           ),
         },
+        ...(showEmployee
+          ? [{ title: t('field.employee'), key: 'employee', render: (_: unknown, l: LiabilityView) => `${l.employeeNo} · ${l.employeeName}` }]
+          : []),
         { title: t('field.description'), dataIndex: 'description', ellipsis: true },
         { title: t('liability.compensation'), key: 'comp', align: 'right', render: (_, l) => formatMoney(l.compensationAmount, l.currencyCode) },
         { title: t('liability.monthly'), key: 'monthly', align: 'right', render: (_, l) => formatMoney(l.monthlyAmount, l.currencyCode) },
@@ -152,13 +168,15 @@ export function LiabilitiesTable({ rows, isLoading, error }: { rows: LiabilityVi
   );
 }
 
-/** Material liabilities of an employee (BR-PPL-083); the backend lists them per employment only. */
+/** Material liabilities in the caller's scope (BR-PPL-083), filtered by status / employee, paged (P2C Dev8, gap 1). */
 export function LiabilitiesPage() {
   const { t } = useTranslation(DISCIPLINE_NS);
   const navigate = useNavigate();
   const [employmentId, setEmploymentId] = useState<UUID | undefined>();
+  const [status, setStatus] = useState<LiabilityStatus | undefined>();
   const [open, setOpen] = useState(false);
-  const q = useLiabilities(employmentId);
+  const paging = usePaging(20);
+  const q = useLiabilityList({ employmentId, status, page: paging.page, size: paging.size });
   return (
     <div>
       <PageHeader
@@ -171,13 +189,32 @@ export function LiabilitiesPage() {
           </PermissionGate>
         }
       >
-        <EmployeeSelect aria-label={t('field.employee')} style={{ width: 320 }} value={employmentId} onChange={setEmploymentId} />
+        <Space wrap>
+          <EmployeeSelect
+            aria-label={t('field.employee')}
+            style={{ width: 320 }}
+            allowClear
+            value={employmentId}
+            onChange={(v?: UUID) => {
+              setEmploymentId(v);
+              paging.reset();
+            }}
+          />
+          <Select<LiabilityStatus>
+            aria-label={t('field.status')}
+            allowClear
+            placeholder={t('allStatuses')}
+            style={{ width: 200 }}
+            value={status}
+            onChange={(v) => {
+              setStatus(v);
+              paging.reset();
+            }}
+            options={LIABILITY_STATUSES.map((s) => ({ value: s, label: t(`status.${s}`) }))}
+          />
+        </Space>
       </PageHeader>
-      {employmentId ? (
-        <LiabilitiesTable rows={q.data} isLoading={q.isLoading} error={q.error} />
-      ) : (
-        <Alert type="info" showIcon message={t('liability.pickEmployee')} />
-      )}
+      <LiabilitiesTable rows={q.data} isLoading={q.isLoading} error={q.error} paging={paging} showEmployee />
       <LiabilityDrawer
         open={open}
         onClose={() => setOpen(false)}

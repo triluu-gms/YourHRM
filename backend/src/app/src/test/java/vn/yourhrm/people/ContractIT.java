@@ -275,7 +275,10 @@ class ContractIT extends ContractTestBase {
                 + "\"endDate\":\"2025-03-01\",\"probationLevelCode\":\"COLLEGE_OR_ABOVE\"}");
         String path = "/api/v1/people/contracts/" + p + "/probation-result";
 
+        // PPL-P2C-07: after the probation end only a PASS with its reason; a late FAIL is refused
         postJson(w.hr(), path, "{\"result\":\"PASS\",\"resultDate\":\"2025-03-05\"}")
+                .andExpect(jsonPath("$.code").value("late-reason-required"));
+        postJson(w.hr(), path, "{\"result\":\"FAIL\",\"resultDate\":\"2025-03-05\"}")
                 .andExpect(jsonPath("$.code").value("probation-result-late"));
         postJson(w.hr(), path, "{\"result\":\"PASS\",\"resultDate\":\"2025-02-25\"}")
                 .andExpect(jsonPath("$.code").value("next-contract-required"));

@@ -35,7 +35,17 @@ public class AppraisalRecords {
             UUID reviewerEmploymentId, BigDecimal selfScore, BigDecimal managerScore, String proposedRatingCode,
             BigDecimal score, String ratingCode, String recommendation, UUID calibrationSessionId,
             String calibrationReason, Instant finalisedAt, Instant acknowledgedAt, String employeeComment,
-            UUID probationDecisionId, int version) {
+            UUID probationDecisionId, int version, String goalsReopenReason, BigDecimal peerAverage,
+            int peersSubmitted, int peersInvited) {
+
+        /** The employee's view: peer reviews are anonymous to the employee (PPL-P2C-06). */
+        public AppraisalView withoutPeers() {
+            return new AppraisalView(id, employmentId, personId, legalEntityId, employeeNo, employeeName, appraisalType,
+                    cycleId, cycleCode, templateId, contractId, periodStart, periodEnd, status, goalsStatus,
+                    reviewerEmploymentId, selfScore, managerScore, proposedRatingCode, score, ratingCode, recommendation,
+                    calibrationSessionId, calibrationReason, finalisedAt, acknowledgedAt, employeeComment,
+                    probationDecisionId, version, goalsReopenReason, null, 0, 0);
+        }
 
         public boolean closed() {
             return "FINALISED".equals(status) || "CANCELLED".equals(status);
@@ -49,7 +59,12 @@ public class AppraisalRecords {
     public record GoalView(UUID id, UUID cycleId, UUID appraisalId, String goalLevel, UUID orgUnitId,
             UUID parentGoalId, UUID kpiId, String goalKind, String title, String description, String unit,
             BigDecimal targetValue, BigDecimal actualValue, BigDecimal weight, BigDecimal progressPct, int sortOrder,
-            int version) {
+            int version, String status, Instant supersededAt, String supersededReason) {
+
+        /** Not replaced after a reopen (PPL-P2C-08): scored, weighted, editable. */
+        public boolean active() {
+            return !"SUPERSEDED".equals(status);
+        }
     }
 
     public record CheckinView(UUID id, UUID goalId, LocalDate checkinDate, BigDecimal actualValue,
@@ -63,10 +78,17 @@ public class AppraisalRecords {
     }
 
     static final String APPRAISAL_SELECT = """
-            select a.*, e.person_id, e.legal_entity_id, e.employee_no, p.full_name
+            select a.*, e.person_id, e.legal_entity_id, e.employee_no, p.full_name, peer.peer_average,
+                   peer.peers_submitted, peer.peers_invited
               from hr.appraisal a
               join hr.employment e on e.tenant_id = a.tenant_id and e.id = a.employment_id
               join hr.person p on p.tenant_id = e.tenant_id and p.id = e.person_id
+              left join lateral (
+                    select round(avg(r.overall_score) filter (where r.status = 'SUBMITTED'), 2) as peer_average,
+                           count(*) filter (where r.status = 'SUBMITTED') as peers_submitted,
+                           count(*) as peers_invited
+                      from hr.appraisal_review r
+                     where r.tenant_id = a.tenant_id and r.appraisal_id = a.id and r.reviewer_type = 'PEER') peer on true
             """;
 
     private final HrDb db;
@@ -113,6 +135,11 @@ public class AppraisalRecords {
                         select * from hr.kpi_goal where tenant_id = :t and appraisal_id = :a
                          order by sort_order, created_at, id""")
                 .param("t", tenant()).param("a", appraisalId).query((rs, n) -> goal(rs)).list();
+    }
+
+    /** The ACTIVE individual goals of an appraisal: the ones scored and weighted (PPL-P2C-08). */
+    public List<GoalView> activeGoalsOfAppraisal(UUID appraisalId) {
+        return goalsOfAppraisal(appraisalId).stream().filter(GoalView::active).toList();
     }
 
     /** Company and org-unit goals of a cycle. */
@@ -175,7 +202,9 @@ public class AppraisalRecords {
                 rs.getString("rating_code"), rs.getString("recommendation"),
                 rs.getObject("calibration_session_id", UUID.class), rs.getString("calibration_reason"),
                 instant(rs, "finalised_at"), instant(rs, "acknowledged_at"), rs.getString("employee_comment"),
-                rs.getObject("probation_decision_id", UUID.class), rs.getInt("version"));
+                rs.getObject("probation_decision_id", UUID.class), rs.getInt("version"),
+                rs.getString("goals_reopen_reason"), rs.getBigDecimal("peer_average"), rs.getInt("peers_submitted"),
+                rs.getInt("peers_invited"));
     }
 
     static GoalView goal(ResultSet rs) throws SQLException {
@@ -185,7 +214,8 @@ public class AppraisalRecords {
                 rs.getObject("kpi_id", UUID.class), rs.getString("goal_kind"), rs.getString("title"),
                 rs.getString("description"), rs.getString("unit"), rs.getBigDecimal("target_value"),
                 rs.getBigDecimal("actual_value"), rs.getBigDecimal("weight"), rs.getBigDecimal("progress_pct"),
-                rs.getInt("sort_order"), rs.getInt("version"));
+                rs.getInt("sort_order"), rs.getInt("version"), rs.getString("status"), instant(rs, "superseded_at"),
+                rs.getString("superseded_reason"));
     }
 
     private ReviewView review(ResultSet rs) throws SQLException {

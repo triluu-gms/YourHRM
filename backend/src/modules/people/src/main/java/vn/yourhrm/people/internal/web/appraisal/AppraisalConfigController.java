@@ -13,12 +13,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.people.api.PeoplePermissions;
+import vn.yourhrm.people.internal.application.appraisal.AppraisalAccess;
 import vn.yourhrm.people.internal.application.appraisal.AppraisalConfigService;
 import vn.yourhrm.people.internal.application.appraisal.AppraisalConfigService.KpiInput;
 import vn.yourhrm.people.internal.application.appraisal.AppraisalConfigService.KpiView;
 import vn.yourhrm.people.internal.application.appraisal.AppraisalConfigService.TemplateInput;
 import vn.yourhrm.people.internal.application.appraisal.AppraisalConfigService.TemplateView;
 import vn.yourhrm.shared.auth.api.Entitled;
+import vn.yourhrm.shared.auth.api.PublicEndpoint;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /** Appraisal templates (BR-PPL-090/094) and the KPI library (BR-PPL-091). */
@@ -28,9 +30,11 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
 class AppraisalConfigController {
 
     private final AppraisalConfigService config;
+    private final AppraisalAccess access;
 
-    AppraisalConfigController(AppraisalConfigService config) {
+    AppraisalConfigController(AppraisalConfigService config, AppraisalAccess access) {
         this.config = config;
+        this.access = access;
     }
 
     /** Templates are read by managers and employees too (the form of their appraisal). */
@@ -59,9 +63,11 @@ class AppraisalConfigController {
         return config.updateTemplate(id, in);
     }
 
+    /** PPL-P2C-05: any of hr.appraisal.view / update / review / calibrate (tenant catalogue, no personal data). */
     @GetMapping("/kpis")
-    @RequiresPermission(PeoplePermissions.APPRAISAL_REVIEW)
+    @PublicEndpoint(reason = AppraisalAccess.REASON)
     public List<KpiView> kpis(@RequestParam(required = false) Boolean activeOnly) {
+        access.requireAnyHeld();
         return config.kpis(activeOnly);
     }
 

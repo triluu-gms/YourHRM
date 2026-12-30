@@ -4,7 +4,8 @@ import { renderPage, screen, userEvent, waitFor, within } from '@/test/render';
 import { changeLanguage } from '@/shared/i18n';
 import type { LiabilityView } from './api';
 import { CaseDetailPage } from './CaseDetailPage';
-import { LiabilityDetailPage } from './LiabilityPages';
+import { LiabilitiesPage, LiabilityDetailPage } from './LiabilityPages';
+import { WorkSuspensionsPage } from './WorkSuspensions';
 
 const EMP = '018f0000-0000-7000-8000-0000000000e1';
 const CASE = '018f0000-0000-7000-8000-0000000000c1';
@@ -13,6 +14,8 @@ const LIAB = '018f0000-0000-7000-8000-0000000000a1';
 const liability = (over: Partial<LiabilityView> = {}): LiabilityView => ({
   id: LIAB,
   employmentId: EMP,
+  employeeNo: 'NV-001',
+  employeeName: 'Nguyễn An',
   disciplineCaseId: CASE,
   incidentDate: '2026-12-05',
   description: 'Broken laptop',
@@ -133,5 +136,55 @@ describe('liability from a discipline case', () => {
       }),
     );
     expect((body as { firstPayMonth: string }).firstPayMonth).toMatch(/^\d{4}-\d{2}-01$/);
+  });
+});
+
+describe('tenant-wide lists (P2C Dev8, gap 1)', () => {
+  it('lists the liabilities in scope with the employee, paged', async () => {
+    const seen: URLSearchParams[] = [];
+    server.use(
+      http.get(`${API}/people/liabilities`, ({ request }) => {
+        seen.push(new URL(request.url).searchParams);
+        return HttpResponse.json({ items: [liability()], total: 1, page: 0, size: 20 });
+      }),
+    );
+    await changeLanguage('en');
+    renderPage(<LiabilitiesPage />);
+    expect(await screen.findByText('NV-001 · Nguyễn An')).toBeInTheDocument();
+    expect(seen[0]?.get('size')).toBe('20');
+    expect(seen[0]?.get('page')).toBe('0');
+  });
+
+  it('lists the work suspensions in scope with the employee and the case link', async () => {
+    server.use(
+      http.get(`${API}/people/work-suspensions`, () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: '018f0000-0000-7000-8000-0000000000f1',
+              employmentId: EMP,
+              employeeNo: 'NV-002',
+              employeeName: 'Trần Bình',
+              caseId: CASE,
+              fromDate: '2026-12-10',
+              toDate: '2026-12-20',
+              days: 11,
+              specialCase: false,
+              advancePct: 50,
+              reason: 'Investigating',
+              status: 'ACTIVE',
+              version: 0,
+            },
+          ],
+          total: 1,
+          page: 0,
+          size: 20,
+        }),
+      ),
+    );
+    await changeLanguage('en');
+    renderPage(<WorkSuspensionsPage />);
+    expect(await screen.findByText('NV-002 · Trần Bình')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open the case' })).toBeInTheDocument();
   });
 });

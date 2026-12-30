@@ -5,6 +5,7 @@ import { PeoplePermissions as P } from '../../permissions';
 import { CaseDetailPage } from './CaseDetailPage';
 import { DisciplineCasesPage, RewardsPage } from './DisciplinePages';
 import { LiabilitiesPage, LiabilityDetailPage } from './LiabilityPages';
+import { WorkSuspensionsPage } from './WorkSuspensions';
 
 /** Discipline (BR-PPL-080..084) and rewards (BR-PPL-085), Dev3 ppl-p2. */
 export const disciplineCasesRoute = createRoute({
@@ -48,4 +49,12 @@ export const liabilityDetailRoute = createRoute({
   },
 });
 
-export const disciplineRoutes = [disciplineCasesRoute, disciplineCaseRoute, rewardsRoute, liabilitiesRoute, liabilityDetailRoute];
+/** Work suspensions tenant-wide (BR-PPL-082), P2C Dev8 gap 1. */
+export const workSuspensionsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/people/work-suspensions',
+  beforeLoad: requirePermission(P.DISCIPLINE_VIEW),
+  component: WorkSuspensionsPage,
+});
+
+export const disciplineRoutes = [disciplineCasesRoute, disciplineCaseRoute, rewardsRoute, liabilitiesRoute, liabilityDetailRoute, workSuspensionsRoute];

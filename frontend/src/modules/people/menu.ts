@@ -27,6 +27,7 @@ export const peopleMenu: MenuEntry[] = [
       { key: 'people-discipline', labelKey: 'nav.people.discipline', path: '/people/discipline', permissions: [P.DISCIPLINE_VIEW] },
       { key: 'people-rewards', labelKey: 'nav.people.rewards', path: '/people/rewards', permissions: [P.REWARD_VIEW] },
       { key: 'people-liabilities', labelKey: 'nav.people.liabilities', path: '/people/liabilities', permissions: [P.LIABILITY_VIEW] }, // Dev2 p2c
+      { key: 'people-work-suspensions', labelKey: 'nav.people.workSuspensions', path: '/people/work-suspensions', permissions: [P.DISCIPLINE_VIEW] }, // Dev8 p2c
       // Dev1 ppl-p2
       { key: 'people-mass-changes', labelKey: 'nav.people.massChanges', path: '/people/mass-changes', permissions: [P.MASS_CHANGE_MANAGE] },
       { key: 'people-grade-progression', labelKey: 'nav.people.gradeProgression', path: '/people/grade-progression', permissions: [P.GRADE_PROGRESSION_VIEW] },
@@ -93,7 +94,7 @@ export const peopleMenu: MenuEntry[] = [
     children: [
       { key: 'people-appraisal-cycles', labelKey: 'nav.people.appraisalCycles', path: '/people/appraisal-cycles', permissions: [P.APPRAISAL_VIEW] },
       { key: 'people-appraisal-templates', labelKey: 'nav.people.appraisalTemplates', path: '/people/appraisal-templates', permissions: [P.APPRAISAL_UPDATE] }, // Dev2 p2c
-      { key: 'people-kpis', labelKey: 'nav.people.kpiLibrary', path: '/people/kpis', permissions: [P.APPRAISAL_REVIEW] }, // Dev2 p2c (GET /kpis needs review)
+      { key: 'people-kpis', labelKey: 'nav.people.kpiLibrary', path: '/people/kpis', permissions: [P.APPRAISAL_VIEW, P.APPRAISAL_UPDATE, P.APPRAISAL_REVIEW, P.APPRAISAL_CALIBRATE] }, // PPL-P2C-05 any of the four
       { key: 'people-training-sessions', labelKey: 'nav.people.trainingSessions', path: '/people/training-sessions', permissions: [P.TRAINING_VIEW] },
       { key: 'people-training-courses', labelKey: 'nav.people.trainingCourses', path: '/people/training-courses', permissions: [P.TRAINING_VIEW] }, // Dev2 p2c
       { key: 'people-training-bonds', labelKey: 'nav.people.trainingBonds', path: '/people/training-bonds', permissions: [P.TRAINING_VIEW] }, // Dev2 p2c
@@ -121,6 +122,7 @@ export const peopleMenu: MenuEntry[] = [
       { key: 'people-me-exit-interview', labelKey: 'nav.people.myExitInterview', path: '/people/me/exit-interview', permissions: [P.ESS_VIEW] }, // Dev2 p2c BR-PPL-062
       // Dev4 ppl-p2
       { key: 'people-me-appraisals', labelKey: 'nav.people.myAppraisals', path: '/people/me/appraisals', permissions: [P.ESS_VIEW] },
+      { key: 'people-me-peer-reviews', labelKey: 'nav.people.myPeerReviews', path: '/people/me/peer-reviews', permissions: [P.ESS_VIEW] }, // Dev8 PPL-P2C-06
       { key: 'people-me-training', labelKey: 'nav.people.myTraining', path: '/people/me/training', permissions: [P.ESS_VIEW] },
       { key: 'people-me-expenses', labelKey: 'nav.people.myExpenses', path: '/people/me/expenses', permissions: [P.ESS_VIEW] },
       // Dev1 ppl-p2

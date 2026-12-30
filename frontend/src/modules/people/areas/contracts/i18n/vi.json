@@ -356,5 +356,19 @@
     "endsOn": "hết hạn {date}",
     "daysLeft": "còn {days} ngày",
     "expiredDaysAgo": "đã hết hạn {days} ngày"
+  },
+  "probation": {
+    "own": "Bạn không thể ghi nhận kết quả thử việc của chính mình.",
+    "blocked": "Hợp đồng đang có phiếu đánh giá thử việc chưa hoàn tất: hãy chốt hoặc hủy phiếu trước.",
+    "locked": "Phiếu đánh giá thử việc đã chốt: kết quả theo đề xuất của phiếu ({result}). Muốn ghi kết quả khác phải hủy phiếu trước.",
+    "late": "Đã hết thời gian thử việc và nhân viên vẫn tiếp tục làm việc: chỉ ghi nhận được ĐẠT, kèm lý do.",
+    "lateReason": "Lý do ghi nhận muộn",
+    "failHint": "KHÔNG ĐẠT sẽ ban hành quyết định kết quả thử việc và mở hồ sơ nghỉ việc lý do “không đạt thử việc”.",
+    "overdue": "Quá hạn",
+    "includeOverdue": "Gồm cả quá hạn",
+    "source": {
+      "RECRUITMENT": "Điền sẵn theo hợp đồng đã thỏa thuận khi tuyển dụng.",
+      "TENANT_DEFAULT": "Điền sẵn theo mặc định của công ty (cài đặt hợp đồng)."
+    }
   }
 }

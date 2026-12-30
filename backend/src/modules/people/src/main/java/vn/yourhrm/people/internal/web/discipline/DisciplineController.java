@@ -1,8 +1,10 @@
 package vn.yourhrm.people.internal.web.discipline;
 
+import java.io.IOException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -11,12 +13,14 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.internal.application.discipline.DisciplineService;
 import vn.yourhrm.people.internal.application.discipline.DisciplineService.CaseView;
 import vn.yourhrm.people.internal.application.discipline.DisciplineService.Hearing;
 import vn.yourhrm.people.internal.application.discipline.DisciplineService.NewCase;
 import vn.yourhrm.people.internal.application.discipline.DisciplineService.Proposal;
+import vn.yourhrm.people.internal.application.discipline.DisciplineSupport;
 import vn.yourhrm.people.internal.application.discipline.WorkSuspensionService;
 import vn.yourhrm.people.internal.application.discipline.WorkSuspensionService.NewSuspension;
 import vn.yourhrm.people.internal.application.discipline.WorkSuspensionService.SuspensionView;
@@ -73,6 +77,15 @@ class DisciplineController {
         return discipline.scheduleHearing(caseId, body);
     }
 
+    /** The signed hearing minutes (P2C Dev8, gap 3). */
+    @PostMapping(value = "/discipline-cases/{caseId}/minutes", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @RequiresPermission(PeoplePermissions.DISCIPLINE_UPDATE)
+    public CaseView minutes(@PathVariable UUID caseId, @RequestParam("file") MultipartFile file,
+            @RequestParam("version") Integer version) throws IOException {
+        return discipline.uploadMinutes(caseId, file.getOriginalFilename(), file.getContentType(), file.getBytes(),
+                version);
+    }
+
     @PostMapping("/discipline-cases/{caseId}/proposal")
     @RequiresPermission(PeoplePermissions.DISCIPLINE_UPDATE)
     public CaseView propose(@PathVariable UUID caseId, @RequestBody Proposal body) {
@@ -85,6 +98,13 @@ class DisciplineController {
         return discipline.cancel(caseId, body.reason(), body.version());
     }
 
+    /** Closes a heard case without a sanction (P2C Dev8, gap 4). */
+    @PostMapping("/discipline-cases/{caseId}/close")
+    @RequiresPermission(PeoplePermissions.DISCIPLINE_UPDATE)
+    public CaseView close(@PathVariable UUID caseId, @RequestBody ReasonRequest body) {
+        return discipline.close(caseId, body.reason(), body.version());
+    }
+
     @PostMapping("/discipline-cases/{caseId}/expunge")
     @RequiresPermission(PeoplePermissions.DISCIPLINE_UPDATE)
     public CaseView expunge(@PathVariable UUID caseId, @RequestBody ReasonRequest body) {
@@ -92,6 +112,18 @@ class DisciplineController {
     }
 
     // ------------------------------------------------------------------------------------- work suspension
+
+    /** Tenant-wide list in the caller's scope (P2C Dev8, gap 1). */
+    @GetMapping("/work-suspensions")
+    @RequiresPermission(PeoplePermissions.DISCIPLINE_VIEW)
+    public DisciplineSupport.Page<SuspensionView> suspensionList(@RequestParam(required = false) String status,
+            @RequestParam(required = false) UUID employmentId, @RequestParam(required = false) UUID legalEntityId,
+            @RequestParam(required = false) String q, @RequestParam(required = false) LocalDate from,
+            @RequestParam(required = false) LocalDate to, @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        return suspensions.list(new DisciplineSupport.ListFilter(status, employmentId, legalEntityId, q, from, to,
+                page, size));
+    }
 
     @GetMapping("/employments/{employmentId}/work-suspensions")
     @RequiresPermission(PeoplePermissions.DISCIPLINE_VIEW)
@@ -114,6 +146,6 @@ class DisciplineController {
     @PostMapping("/work-suspensions/{id}/cancel")
     @RequiresPermission(PeoplePermissions.DISCIPLINE_UPDATE)
     public SuspensionView cancelSuspension(@PathVariable UUID id, @RequestBody ReasonRequest body) {
-        return suspensions.cancel(id, body.version());
+        return suspensions.cancel(id, body.reason(), body.version());
     }
 }

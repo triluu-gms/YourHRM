@@ -10,6 +10,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+import vn.yourhrm.core.api.Documents;
+import vn.yourhrm.core.api.Documents.DocumentView;
+import vn.yourhrm.core.api.Documents.Upload;
 import vn.yourhrm.people.api.DisciplineDecided;
 import vn.yourhrm.people.api.DisciplineExpunged;
 import vn.yourhrm.people.api.PeoplePermissions;
@@ -19,6 +22,7 @@ import vn.yourhrm.people.internal.application.DecisionService.Issue;
 import vn.yourhrm.people.internal.application.EmployeeAccess;
 import vn.yourhrm.people.internal.application.discipline.DisciplineSupport.Emp;
 import vn.yourhrm.people.internal.application.gradeprogression.GradeProgressionService;
+import vn.yourhrm.people.internal.application.lifecycle.LifecycleDocuments;
 import vn.yourhrm.people.internal.application.person.SpecialStatusService;
 import vn.yourhrm.people.internal.domain.discipline.DisciplineRules;
 import vn.yourhrm.people.internal.domain.discipline.DisciplineRules.Params;
@@ -60,7 +64,7 @@ public class DisciplineService {
             List<Attendee> attendees, String sanctionCode, Integer sanctionMonths, LocalDate sanctionFrom,
             LocalDate sanctionTo, LocalDate decisionDate, UUID decisionId, String decisionNo, LocalDate expungeDate,
             LocalDate expungedOn, String expungeKind, String expungeNote, String status, String cancelReason,
-            int version) {
+            LocalDate closedOn, String closeReason, int version) {
     }
 
     public record NewCase(UUID employmentId, LocalDate violationDate, String violationCategory,
@@ -85,11 +89,13 @@ public class DisciplineService {
     private final SpecialStatusService specialStatus;
     private final BusinessClock clock;
     private final GradeProgressionService grades;
+    private final Documents documents;
 
     public DisciplineService(HrDb db, HrOutbox outbox, EmployeeAccess access, DisciplineSupport support,
             DecisionService decisions, SpecialStatusService specialStatus, BusinessClock clock,
-            GradeProgressionService grades) {
+            GradeProgressionService grades, Documents documents) {
         this.grades = grades;
+        this.documents = documents;
         this.db = db;
         this.outbox = outbox;
         this.access = access;
@@ -152,7 +158,8 @@ public class DisciplineService {
         }
         db.jdbc().sql("""
                         update hr.discipline_case set hearing_date = :hd, hearing_location = :hl,
-                               invitation_sent_on = :inv, hearing_minutes_document_id = :min,
+                               invitation_sent_on = :inv,
+                               hearing_minutes_document_id = coalesce(:min, hearing_minutes_document_id),
                                union_representative_note = :un, status = 'HEARING', updated_by = :u,
                                version = version + 1 where tenant_id = :t and id = :id""")
                 .param("hd", h.hearingDate()).param("hl", trim(h.hearingLocation()))
@@ -172,6 +179,29 @@ public class DisciplineService {
                     .param("e", a.employmentId()).param("a", a.attended()).param("note", trim(a.note()))
                     .param("u", DisciplineSupport.actor()).update();
         }
+        return load(caseId);
+    }
+
+    /**
+     * Uploads the signed minutes of the hearing (BR-PPL-080, art. 122(1) [verify-legal]; P2C Dev8 gap 3) to Core's
+     * document service (type {@code HR_DISCIPLINE_RECORD}, owner = the case, antivirus scan as for every upload) and
+     * links it to the case. Allowed once the hearing is scheduled, until the case is decided; a new upload replaces the
+     * link (the earlier file stays in the document service).
+     */
+    @HrTransactional
+    public CaseView uploadMinutes(UUID caseId, String fileName, String mediaType, byte[] content, Integer version) {
+        Row r = actionable(caseId, version, "HEARING", "PENDING_APPROVAL", "DECIDED");
+        if (content == null || content.length == 0) {
+            throw new IllegalArgumentException("The minutes file is empty");
+        }
+        Emp e = support.employment(r.employmentId());
+        DocumentView doc = documents.trustedUpload(new Upload(LifecycleDocuments.DOC_DISCIPLINE, caseId,
+                e.legalEntityId(), e.personId(), "Biên bản họp xử lý kỷ luật", null, fileName, mediaType, content));
+        db.jdbc().sql("""
+                        update hr.discipline_case set hearing_minutes_document_id = :doc, updated_by = :u,
+                               version = version + 1 where tenant_id = :t and id = :id""")
+                .param("doc", doc.id()).param("u", DisciplineSupport.actor()).param("t", DisciplineSupport.tenant())
+                .param("id", caseId).update();
         return load(caseId);
     }
 
@@ -271,11 +301,14 @@ public class DisciplineService {
         Decision d = decisions.approve(r.decisionId(), workflowInstanceId);
         Params params = support.params(r.legalEntityId(), r.sanctionFrom());
         LocalDate expunge = DisciplineRules.expungeDate(params, r.sanctionCode(), r.sanctionFrom()).orElse(null);
+        // P2C Dev8 gap 4: a dismissal is never expunged (art. 126): nothing is left to follow, the case is CLOSED
+        String status = "DISMISSAL".equals(r.sanctionCode()) ? "CLOSED" : "DECIDED";
         db.jdbc().sql("""
-                        update hr.discipline_case set status = 'DECIDED', expunge_date = :x,
-                               workflow_instance_id = :wf, version = version + 1 where tenant_id = :t and id = :id""")
-                .param("x", expunge).param("wf", workflowInstanceId).param("t", DisciplineSupport.tenant())
-                .param("id", caseId).update();
+                        update hr.discipline_case set status = :s, expunge_date = :x, workflow_instance_id = :wf,
+                               closed_on = case when :s = 'CLOSED' then cast(:today as date) end,
+                               version = version + 1 where tenant_id = :t and id = :id""")
+                .param("s", status).param("x", expunge).param("wf", workflowInstanceId).param("today", clock.today())
+                .param("t", DisciplineSupport.tenant()).param("id", caseId).update();
         if ("EXTEND_RAISE".equals(r.sanctionCode())) {
             // BR-PPL-042 / 081: the sanction extends the grade-step period (idempotent on the case)
             Integer months = db.jdbc().sql("select sanction_months from hr.discipline_case where tenant_id = :t and id = :id")
@@ -287,7 +320,7 @@ public class DisciplineService {
         outbox.publish(new DisciplineDecided(DisciplineSupport.tenant(), e.legalEntityId(), e.personId(), e.id(),
                 r.sanctionFrom(), caseId, d.id(), d.decisionNo(), r.sanctionCode(), r.sanctionFrom(), r.sanctionTo(),
                 expunge));
-        return Map.of("caseStatus", "DECIDED", "decisionNo", d.decisionNo());
+        return Map.of("caseStatus", status, "decisionNo", d.decisionNo());
     }
 
     @HrTransactional
@@ -300,6 +333,28 @@ public class DisciplineService {
                         update hr.discipline_case set status = 'CANCELLED', cancel_reason = :r, updated_by = :u,
                                version = version + 1 where tenant_id = :t and id = :id""")
                 .param("r", reason.strip()).param("u", DisciplineSupport.actor())
+                .param("t", DisciplineSupport.tenant()).param("id", caseId).update();
+        return load(caseId);
+    }
+
+    /**
+     * Closes a heard case without a sanction (P2C Dev8 gap 4): the hearing did not establish a violation, or the
+     * employer decides not to discipline. Not for a case opened by mistake (that is {@link #cancel}). The reason is
+     * required; no decision is issued and no event is published (nothing changes for Payroll).
+     */
+    @HrTransactional
+    public CaseView close(UUID caseId, String reason, Integer version) {
+        actionable(caseId, version, "HEARING");
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("Closing a case without a sanction needs a reason");
+        }
+        if (reason.strip().length() > 2000) {
+            throw new IllegalArgumentException("The reason is at most 2000 characters");
+        }
+        db.jdbc().sql("""
+                        update hr.discipline_case set status = 'CLOSED', closed_on = :on, close_reason = :r,
+                               updated_by = :u, version = version + 1 where tenant_id = :t and id = :id""")
+                .param("on", clock.today()).param("r", reason.strip()).param("u", DisciplineSupport.actor())
                 .param("t", DisciplineSupport.tenant()).param("id", caseId).update();
         return load(caseId);
     }
@@ -448,7 +503,7 @@ public class DisciplineService {
                                c.invitation_sent_on, c.hearing_minutes_document_id, c.union_representative_note,
                                c.sanction_code, c.sanction_months, c.sanction_from, c.sanction_to, c.decision_date,
                                c.decision_id, d.decision_no, c.expunge_date, c.expunged_on, c.expunge_kind,
-                               c.expunge_note, c.status, c.cancel_reason, c.version
+                               c.expunge_note, c.status, c.cancel_reason, c.closed_on, c.close_reason, c.version
                           from hr.discipline_case c
                           join hr.employment e on e.tenant_id = c.tenant_id and e.id = c.employment_id
                           join hr.person p on p.tenant_id = e.tenant_id and p.id = e.person_id
@@ -462,7 +517,7 @@ public class DisciplineService {
                         rs.getString(19), new ArrayList<>(attendees), rs.getString(20), (Integer) rs.getObject(21),
                         date(rs, 22), date(rs, 23), date(rs, 24), rs.getObject(25, UUID.class), rs.getString(26),
                         date(rs, 27), date(rs, 28), rs.getString(29), rs.getString(30), rs.getString(31),
-                        rs.getString(32), rs.getInt(33)))
+                        rs.getString(32), date(rs, 33), rs.getString(34), rs.getInt(35)))
                 .single();
     }
 

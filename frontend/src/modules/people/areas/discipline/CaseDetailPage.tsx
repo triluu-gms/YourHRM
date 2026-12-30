@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, Button, Card, Checkbox, DatePicker, Form, Input, InputNumber, Result, Select, Skeleton, Space, Steps } from 'antd';
+import { Alert, Button, Card, Checkbox, DatePicker, Form, Input, InputNumber, Result, Select, Skeleton, Space, Steps, Upload } from 'antd';
+import { UploadOutlined } from '@ant-design/icons';
 import { Link } from '@tanstack/react-router';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +9,7 @@ import { PermissionGate, usePermission } from '@/shared/auth';
 import { DataTable, DescriptionList, FormDrawer, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
 import { DATE_FORMAT, formatDate } from '@/shared/format';
 import { fromIsoDate, toIsoDate } from '../../common';
+import { DocumentLink } from '../compliance/evidence';
 import { PeoplePermissions as P } from '../../permissions';
 import { ATTENDEE_ROLES, SANCTIONS, type Attendee, type Sanction } from './api';
 import { DisciplineStatusTag, ReasonDrawer, SignatoryFields } from './components';
@@ -54,7 +56,7 @@ export function CaseDetailPage({ caseId }: { caseId: UUID }) {
   const actions = useCaseActions(caseId);
   const canLiability = usePermission(P.LIABILITY_VIEW);
   const liabilities = useLiabilities(canLiability ? q.data?.employmentId : undefined);
-  const [drawer, setDrawer] = useState<'hearing' | 'proposal' | 'cancel' | 'expunge' | 'liability' | null>(null);
+  const [drawer, setDrawer] = useState<'hearing' | 'proposal' | 'cancel' | 'expunge' | 'close' | 'liability' | null>(null);
   const [hearingForm] = Form.useForm<HearingForm>();
   const [proposalForm] = Form.useForm<ProposalForm>();
   const sanction = Form.useWatch('sanctionCode', proposalForm);
@@ -117,7 +119,7 @@ export function CaseDetailPage({ caseId }: { caseId: UUID }) {
       /* shown in the drawer */
     }
   };
-  const reasonAction = async (kind: 'cancel' | 'expunge', reason: string) => {
+  const reasonAction = async (kind: 'cancel' | 'expunge' | 'close', reason: string) => {
     try {
       await actions[kind].mutateAsync({ reason, version: c.version });
       fb.saved();
@@ -126,6 +128,16 @@ export function CaseDetailPage({ caseId }: { caseId: UUID }) {
       /* shown in the drawer */
     }
   };
+
+  const uploadMinutes = async (file: File) => {
+    try {
+      await actions.minutes.mutateAsync({ file, version: c.version });
+      fb.saved();
+    } catch (e) {
+      fb.failed(e);
+    }
+  };
+  const canUploadMinutes = ['HEARING', 'PENDING_APPROVAL', 'DECIDED'].includes(c.status);
 
   const hearingInitial: Partial<HearingForm> = {
     hearingDate: fromIsoDate(c.hearingDate) ?? undefined,
@@ -167,6 +179,7 @@ export function CaseDetailPage({ caseId }: { caseId: UUID }) {
                 </Button>
               ) : null}
               {canEarlyExpunge ? <Button onClick={() => setDrawer('expunge')}>{t('detail.expungeEarly')}</Button> : null}
+              {c.status === 'HEARING' ? <Button onClick={() => setDrawer('close')}>{t('detail.close')}</Button> : null}
               {active ? (
                 <Button danger onClick={() => setDrawer('cancel')}>
                   {t('detail.cancel')}
@@ -181,7 +194,7 @@ export function CaseDetailPage({ caseId }: { caseId: UUID }) {
         <Steps
           size="small"
           current={STEP[c.status] ?? 0}
-          status={c.status === 'CANCELLED' ? 'error' : c.status === 'EXPUNGED' ? 'finish' : 'process'}
+          status={c.status === 'CANCELLED' ? 'error' : c.status === 'EXPUNGED' || c.status === 'CLOSED' ? 'finish' : 'process'}
           items={(['OPEN', 'HEARING', 'PENDING_APPROVAL', 'DECIDED', 'EXPUNGED'] as const).map((s) => ({ title: t(`step.${s}`) }))}
         />
       </Card>
@@ -196,6 +209,14 @@ export function CaseDetailPage({ caseId }: { caseId: UUID }) {
       ) : null}
       {c.status === 'CANCELLED' ? (
         <Alert type="warning" showIcon style={{ marginBottom: 16 }} message={t('detail.cancelledWith', { reason: c.cancelReason ?? '' })} />
+      ) : null}
+      {c.status === 'CLOSED' ? (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={c.closeReason ? t('detail.closedWith', { date: formatDate(c.closedOn), reason: c.closeReason }) : t('detail.closedDismissal', { date: formatDate(c.closedOn) })}
+        />
       ) : null}
       {c.status === 'PENDING_APPROVAL' ? <Alert type="info" showIcon style={{ marginBottom: 16 }} message={t('detail.pendingHint')} /> : null}
 
@@ -225,6 +246,31 @@ export function CaseDetailPage({ caseId }: { caseId: UUID }) {
                   { label: t('field.hearingLocation'), value: c.hearingLocation },
                   { label: t('field.invitationSentOn'), value: formatDate(c.invitationSentOn) },
                   { label: t('field.unionNote'), value: c.unionRepresentativeNote, hideEmpty: true, span: 3 },
+                  {
+                    label: t('field.minutes'),
+                    value: (
+                      <Space size="small" wrap>
+                        {c.hearingMinutesDocumentId ? <DocumentLink documentId={c.hearingMinutesDocumentId} /> : <span>{t('detail.noMinutes')}</span>}
+                        {canUploadMinutes ? (
+                          <PermissionGate anyOf={P.DISCIPLINE_UPDATE}>
+                            <Upload
+                              accept=".pdf,.jpg,.jpeg,.png"
+                              showUploadList={false}
+                              beforeUpload={(f) => {
+                                void uploadMinutes(f);
+                                return false;
+                              }}
+                            >
+                              <Button size="small" icon={<UploadOutlined />} loading={actions.minutes.isPending}>
+                                {c.hearingMinutesDocumentId ? t('detail.replaceMinutes') : t('detail.uploadMinutes')}
+                              </Button>
+                            </Upload>
+                          </PermissionGate>
+                        ) : null}
+                      </Space>
+                    ),
+                    span: 3,
+                  },
                 ]}
               />
               <DataTable<Attendee>
@@ -426,6 +472,16 @@ export function CaseDetailPage({ caseId }: { caseId: UUID }) {
         onSubmit={(r) => void reasonAction('expunge', r)}
         submitting={actions.expunge.isPending}
         error={actions.expunge.error}
+      />
+      <ReasonDrawer
+        open={drawer === 'close'}
+        title={t('detail.close')}
+        label={t('field.closeReason')}
+        hint={t('detail.closeHint')}
+        onClose={() => setDrawer(null)}
+        onSubmit={(r) => void reasonAction('close', r)}
+        submitting={actions.close.isPending}
+        error={actions.close.error}
       />
       <LiabilityDrawer open={drawer === 'liability'} onClose={() => setDrawer(null)} employmentId={c.employmentId} disciplineCaseId={c.id} />
     </div>

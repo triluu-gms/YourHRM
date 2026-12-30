@@ -33,10 +33,12 @@ import vn.yourhrm.shared.common.time.BusinessClock;
 public class WorkSuspensionService {
 
     private static final Set<String> OUTCOMES = Set.of("NOT_DISCIPLINED", "DISCIPLINED", "DISMISSED");
+    private static final Set<String> STATUSES = Set.of("ACTIVE", "ENDED", "CANCELLED");
 
-    public record SuspensionView(UUID id, UUID employmentId, UUID caseId, LocalDate fromDate, LocalDate toDate,
+    public record SuspensionView(UUID id, UUID employmentId, String employeeNo, String employeeName, UUID caseId, LocalDate fromDate, LocalDate toDate,
             long days, boolean specialCase, String specialReason, BigDecimal advancePct, String reason,
-            UUID decisionId, String decisionNo, String status, LocalDate endedOn, String outcome, int version) {
+            UUID decisionId, String decisionNo, String status, LocalDate endedOn, String outcome, String cancelReason,
+            int version) {
     }
 
     public record NewSuspension(UUID employmentId, UUID caseId, LocalDate fromDate, LocalDate toDate,
@@ -138,12 +140,18 @@ public class WorkSuspensionService {
     }
 
     @HrTransactional
-    public SuspensionView cancel(UUID id, Integer version) {
+    public SuspensionView cancel(UUID id, String reason, Integer version) {
         actionable(id, version);
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("A cancellation needs a reason");
+        }
+        if (reason.strip().length() > 2000) {
+            throw new IllegalArgumentException("The reason is at most 2000 characters");
+        }
         db.jdbc().sql("""
-                        update hr.work_suspension set status = 'CANCELLED', updated_by = :u, version = version + 1
-                         where tenant_id = :t and id = :id""")
-                .param("u", DisciplineSupport.actor()).param("t", DisciplineSupport.tenant()).param("id", id)
+                        update hr.work_suspension set status = 'CANCELLED', cancel_reason = :r, updated_by = :u,
+                               version = version + 1 where tenant_id = :t and id = :id""")
+                .param("r", reason.strip()).param("u", DisciplineSupport.actor()).param("t", DisciplineSupport.tenant()).param("id", id)
                 .update();
         publish(id);
         return load(id);
@@ -157,6 +165,18 @@ public class WorkSuspensionService {
                          order by from_date desc""")
                 .param("t", DisciplineSupport.tenant()).param("e", employmentId).query(UUID.class).list()
                 .stream().map(this::load).toList();
+    }
+
+    /**
+     * Tenant-wide list (P2C Dev8, gap 1): the work suspensions of the employees in the caller's
+     * {@code hr.discipline.view} scope, filtered and paged, newest first ({@code from} / {@code to} bound the start).
+     */
+    @HrTransactional(readOnly = true)
+    public DisciplineSupport.Page<SuspensionView> list(DisciplineSupport.ListFilter f) {
+        DisciplineSupport.Page<UUID> ids = support.scopedPage("hr.work_suspension", "from_date",
+                PeoplePermissions.DISCIPLINE_VIEW, STATUSES, f, access, clock.today());
+        return new DisciplineSupport.Page<>(ids.items().stream().map(this::load).toList(), ids.total(), ids.page(),
+                ids.size());
     }
 
     private SuspensionView actionable(UUID id, Integer version) {
@@ -181,21 +201,24 @@ public class WorkSuspensionService {
 
     private SuspensionView load(UUID id) {
         return db.jdbc().sql("""
-                        select s.id, s.employment_id, s.case_id, s.from_date, s.to_date, s.special_case,
+                        select s.id, s.employment_id, e.employee_no, p.full_name, s.case_id, s.from_date, s.to_date, s.special_case,
                                s.special_reason, s.advance_pct, s.reason, s.decision_id, d.decision_no, s.status,
-                               s.ended_on, s.outcome, s.version
+                               s.ended_on, s.outcome, s.cancel_reason, s.version
                           from hr.work_suspension s
+                          join hr.employment e on e.tenant_id = s.tenant_id and e.id = s.employment_id
+                          join hr.person p on p.tenant_id = e.tenant_id and p.id = e.person_id
                           left join hr.decision d on d.tenant_id = s.tenant_id and d.id = s.decision_id
                          where s.tenant_id = :t and s.id = :id""")
                 .param("t", DisciplineSupport.tenant()).param("id", id)
                 .query((rs, n) -> {
-                    LocalDate f = DisciplineService.date(rs, 4);
-                    LocalDate to = DisciplineService.date(rs, 5);
+                    LocalDate f = DisciplineService.date(rs, 6);
+                    LocalDate to = DisciplineService.date(rs, 7);
                     return new SuspensionView(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
-                            rs.getObject(3, UUID.class), f, to, DisciplineRules.suspensionDays(f, to),
-                            rs.getBoolean(6), rs.getString(7), rs.getBigDecimal(8), rs.getString(9),
-                            rs.getObject(10, UUID.class), rs.getString(11), rs.getString(12),
-                            DisciplineService.date(rs, 13), rs.getString(14), rs.getInt(15));
+                            rs.getString(3), rs.getString(4), rs.getObject(5, UUID.class), f, to,
+                            DisciplineRules.suspensionDays(f, to), rs.getBoolean(8), rs.getString(9),
+                            rs.getBigDecimal(10), rs.getString(11), rs.getObject(12, UUID.class), rs.getString(13),
+                            rs.getString(14), DisciplineService.date(rs, 15), rs.getString(16), rs.getString(17),
+                            rs.getInt(18));
                 })
                 .optional().orElseThrow(() -> ApiException.notFound("Work suspension", id));
     }

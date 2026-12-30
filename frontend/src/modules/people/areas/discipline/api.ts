@@ -1,7 +1,7 @@
-import { http, type ISODate, type UUID } from '@/shared/api';
+import { http, type ISODate, type Page, type UUID } from '@/shared/api';
 
 export type CaseStatus = 'OPEN' | 'HEARING' | 'PENDING_APPROVAL' | 'DECIDED' | 'EXPUNGED' | 'CLOSED' | 'CANCELLED';
-export const CASE_STATUSES: CaseStatus[] = ['OPEN', 'HEARING', 'PENDING_APPROVAL', 'DECIDED', 'EXPUNGED', 'CANCELLED'];
+export const CASE_STATUSES: CaseStatus[] = ['OPEN', 'HEARING', 'PENDING_APPROVAL', 'DECIDED', 'EXPUNGED', 'CLOSED', 'CANCELLED'];
 export type ViolationCategory = 'GENERAL' | 'FINANCE_ASSET_SECRET';
 export const VIOLATION_CATEGORIES: ViolationCategory[] = ['GENERAL', 'FINANCE_ASSET_SECRET'];
 /** `DisciplineRules.SANCTIONS`: no fine or pay cut exists (Labour Code art. 127). */
@@ -19,7 +19,7 @@ export type SuspensionStatus = 'ACTIVE' | 'ENDED' | 'CANCELLED';
 /** `WorkSuspensionService.OUTCOMES`: NOT_DISCIPLINED gives the full salary back for the period. */
 export const SUSPENSION_OUTCOMES = ['NOT_DISCIPLINED', 'DISCIPLINED', 'DISMISSED'] as const;
 export type SuspensionOutcome = (typeof SUSPENSION_OUTCOMES)[number];
-export type LiabilityStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'APPROVED' | 'CANCELLED';
+export type LiabilityStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'APPROVED' | 'SETTLED' | 'CANCELLED';
 
 /** `DisciplineService.Attendee`. */
 export interface Attendee {
@@ -65,6 +65,9 @@ export interface CaseView {
   expungeNote?: string | null;
   status: CaseStatus;
   cancelReason?: string | null;
+  /** CLOSED: a dismissal decided, or closed after the hearing without a sanction (P2C Dev8, gap 4). */
+  closedOn?: ISODate | null;
+  closeReason?: string | null;
   version: number;
 }
 
@@ -107,6 +110,8 @@ export interface Proposal {
 export interface SuspensionView {
   id: UUID;
   employmentId: UUID;
+  employeeNo: string;
+  employeeName: string;
   caseId?: UUID | null;
   fromDate: ISODate;
   toDate: ISODate;
@@ -120,6 +125,8 @@ export interface SuspensionView {
   status: SuspensionStatus;
   endedOn?: ISODate | null;
   outcome?: SuspensionOutcome | null;
+  /** Why a CANCELLED suspension was cancelled (P2C Dev8, gap 2). */
+  cancelReason?: string | null;
   version: number;
 }
 
@@ -146,6 +153,8 @@ export interface Instalment {
 export interface LiabilityView {
   id: UUID;
   employmentId: UUID;
+  employeeNo: string;
+  employeeName: string;
   disciplineCaseId?: UUID | null;
   offboardingAssetId?: UUID | null;
   incidentDate: ISODate;
@@ -214,6 +223,21 @@ export interface NewReward {
   targetPayMonth?: ISODate | null;
 }
 
+/** `DisciplineSupport.ListFilter`: the tenant-wide lists of suspensions and liabilities (P2C Dev8, gap 1). */
+export interface ListFilter {
+  status?: string;
+  employmentId?: UUID;
+  legalEntityId?: UUID;
+  q?: string;
+  from?: ISODate;
+  to?: ISODate;
+  page?: number;
+  size?: number;
+}
+
+export const LIABILITY_STATUSES: LiabilityStatus[] = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'SETTLED', 'CANCELLED'];
+export const SUSPENSION_STATUSES: SuspensionStatus[] = ['ACTIVE', 'ENDED', 'CANCELLED'];
+
 export const disciplineApi = {
   cases: (status?: CaseStatus) => http.get<CaseView[]>('/people/discipline-cases', { params: { status } }),
   openCase: (body: NewCase) => http.post<CaseView>('/people/discipline-cases', body),
@@ -225,13 +249,26 @@ export const disciplineApi = {
     http.post<CaseView>(`/people/discipline-cases/${id}/cancel`, { reason, version }),
   expunge: (id: UUID, reason: string, version: number) =>
     http.post<CaseView>(`/people/discipline-cases/${id}/expunge`, { reason, version }),
+  /** Closes a heard case without a sanction (P2C Dev8, gap 4). */
+  closeCase: (id: UUID, reason: string, version: number) =>
+    http.post<CaseView>(`/people/discipline-cases/${id}/close`, { reason, version }),
+  /** Uploads the signed hearing minutes (P2C Dev8, gap 3). */
+  uploadMinutes: (id: UUID, file: File, version: number) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('version', String(version));
+    return http.post<CaseView>(`/people/discipline-cases/${id}/minutes`, form);
+  },
 
+  suspensions: (f: ListFilter) => http.get<Page<SuspensionView>>('/people/work-suspensions', { params: { ...f } }),
   suspensionsOf: (employmentId: UUID) => http.get<SuspensionView[]>(`/people/employments/${employmentId}/work-suspensions`),
   suspend: (body: NewSuspension) => http.post<SuspensionView>('/people/work-suspensions', body),
   endSuspension: (id: UUID, endedOn: ISODate | null, outcome: SuspensionOutcome, version: number) =>
     http.post<SuspensionView>(`/people/work-suspensions/${id}/end`, { endedOn, outcome, version }),
-  cancelSuspension: (id: UUID, version: number) => http.post<SuspensionView>(`/people/work-suspensions/${id}/cancel`, { version }),
+  cancelSuspension: (id: UUID, reason: string, version: number) =>
+    http.post<SuspensionView>(`/people/work-suspensions/${id}/cancel`, { reason, version }),
 
+  liabilities: (f: ListFilter) => http.get<Page<LiabilityView>>('/people/liabilities', { params: { ...f } }),
   liabilitiesOf: (employmentId: UUID) => http.get<LiabilityView[]>(`/people/employments/${employmentId}/liabilities`),
   liability: (id: UUID) => http.get<LiabilityView>(`/people/liabilities/${id}`),
   createLiability: (body: NewLiability) => http.post<LiabilityView>('/people/liabilities', body),

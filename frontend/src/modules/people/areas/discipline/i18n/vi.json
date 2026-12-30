@@ -42,7 +42,9 @@
     "forbiddenPeriodEnd": "Ngày hết thời gian bảo vệ",
     "signatoryName": "Người ký",
     "signatoryTitle": "Chức vụ người ký",
-    "cancelReason": "Lý do hủy"
+    "cancelReason": "Lý do hủy",
+    "minutes": "Biên bản họp",
+    "closeReason": "Lý do kết thúc"
   },
   "category": {
     "GENERAL": "Thông thường (6 tháng)",
@@ -66,7 +68,8 @@
     "APPROVED": "Đã duyệt",
     "PAID": "Đã chi",
     "ACTIVE": "Đang hiệu lực",
-    "ENDED": "Đã kết thúc"
+    "ENDED": "Đã kết thúc",
+    "SETTLED": "Đã tất toán"
   },
   "rewardType": {
     "CASH": "Tiền",
@@ -145,7 +148,14 @@
     "pendingHint": "Đề xuất đang chờ phê duyệt; số quyết định được cấp khi được duyệt.",
     "unionHint": "Chưa có đại diện công đoàn trong thành phần: ghi rõ lý do (ví dụ chưa có công đoàn cơ sở).",
     "noFine": "Không được phạt tiền hoặc cắt lương thay cho xử lý kỷ luật (Điều 127 BLLĐ).",
-    "expungeHint": "Chỉ hình thức kéo dài thời hạn nâng lương được xóa trước hạn, sau khi chấp hành một nửa thời gian (Điều 126 khoản 2)."
+    "expungeHint": "Chỉ hình thức kéo dài thời hạn nâng lương được xóa trước hạn, sau khi chấp hành một nửa thời gian (Điều 126 khoản 2).",
+    "close": "Kết thúc không xử lý kỷ luật",
+    "closeHint": "Cuộc họp không xác định được vi phạm hoặc người sử dụng lao động quyết định không xử lý. Vụ việc chuyển sang Đóng, không cấp quyết định. Hồ sơ mở nhầm thì dùng Hủy.",
+    "closedWith": "Đóng ngày {date} không xử lý kỷ luật: {reason}",
+    "closedDismissal": "Đóng ngày {date}: sa thải đã được quyết định (không xóa kỷ luật).",
+    "noMinutes": "Chưa có biên bản",
+    "uploadMinutes": "Tải biên bản lên",
+    "replaceMinutes": "Thay biên bản"
   },
   "suspension": {
     "title": "Tạm đình chỉ công việc",
@@ -167,7 +177,8 @@
     "specialReason": "Lý do trường hợp đặc biệt",
     "endedOn": "Ngày kết thúc",
     "hint": "Tối đa 15 ngày (90 ngày trong trường hợp đặc biệt); người lao động được tạm ứng một phần tiền lương (Điều 128). Quyết định được cấp số ngay.",
-    "outcomeHint": "Không bị xử lý kỷ luật: người lao động được trả đủ tiền lương cho thời gian bị tạm đình chỉ."
+    "outcomeHint": "Không bị xử lý kỷ luật: người lao động được trả đủ tiền lương cho thời gian bị tạm đình chỉ.",
+    "openCase": "Mở vụ việc"
   },
   "liability": {
     "title": "Trách nhiệm vật chất",

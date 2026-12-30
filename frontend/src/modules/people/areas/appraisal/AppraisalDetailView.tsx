@@ -9,7 +9,9 @@ import { DATE_FORMAT, formatDate, formatDateTime } from '@/shared/format';
 import { applyFieldErrors, EmployeeSelect, toIsoDate } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
 import {
+  APPRAISAL_READ,
   GOAL_KINDS,
+  isActiveGoal,
   toGoalItems,
   type AppraisalActor,
   type AppraisalDetail,
@@ -23,8 +25,13 @@ import {
   useAppraisalDetail,
   useCancelAppraisal,
   useCheckin,
+  useCycleGoals,
   useFinaliseProbation,
   useKpis,
+  useMyCycleGoals,
+  useMyKpis,
+  useRemovePeer,
+  useReopenGoals,
   useReview,
   useSaveGoals,
   useSubmitGoals,
@@ -38,6 +45,26 @@ export function goalsEditable(d: AppraisalDetail): boolean {
   if (a.status === 'FINALISED' || a.status === 'CANCELLED') return false;
   if (!['DRAFT', 'RETURNED'].includes(a.goalsStatus ?? '')) return false;
   return a.appraisalType === 'PROBATION' || a.status === 'DRAFT';
+}
+
+/**
+ * PPL-P2C-08: the line manager / HR reopens submitted or approved goals of a cycle appraisal in GOAL_SETTING /
+ * MID_REVIEW (appraisal still DRAFT), or of a probation appraisal before the manager review is submitted.
+ */
+export function goalsReopenable(d: AppraisalDetail): boolean {
+  const a = d.appraisal;
+  if (a.status === 'FINALISED' || a.status === 'CANCELLED') return false;
+  if (!['SUBMITTED', 'APPROVED'].includes(a.goalsStatus ?? '')) return false;
+  if (a.appraisalType === 'PROBATION') return !d.reviews.some((r) => r.reviewerType === 'MANAGER' && r.status === 'SUBMITTED');
+  return a.status === 'DRAFT' && ['GOAL_SETTING', 'MID_REVIEW'].includes(d.cycle?.phase ?? '');
+}
+
+/** PPL-P2C-06: peers are named on a cycle appraisal with peer reviews, from goal setting to the end of the manager review. */
+export function peersAssignable(d: AppraisalDetail): boolean {
+  const a = d.appraisal;
+  if (a.appraisalType === 'PROBATION' || !d.cycle?.peerReviewEnabled) return false;
+  if (['FINALISED', 'CANCELLED', 'CALIBRATION'].includes(a.status)) return false;
+  return ['GOAL_SETTING', 'MID_REVIEW', 'SELF_REVIEW', 'MANAGER_REVIEW'].includes(d.cycle.phase ?? '');
 }
 
 /** The review this actor writes is open: SELF in the self-review phase, MANAGER in the manager-review phase (probation: while open). */
@@ -87,7 +114,7 @@ export function AppraisalDetailView({ actor, appraisalId, breadcrumb }: { actor:
         extra={
           actor === 'MANAGER' && !closed ? (
             <Space>
-              {d.cycle?.peerReviewEnabled && a.status !== 'CALIBRATION' && (
+              {peersAssignable(d) && (
                 <Button onClick={() => setPeers(true)}>{ta('detail.addPeers')}</Button>
               )}
               {hr && a.appraisalType === 'PROBATION' && (
@@ -114,6 +141,11 @@ export function AppraisalDetailView({ actor, appraisalId, breadcrumb }: { actor:
           { label: ta('mine.selfScore'), value: a.selfScore },
           { label: ta('team.managerScore'), value: a.managerScore, hideEmpty: actor === 'SELF' },
           { label: ta('team.proposedRating'), value: a.proposedRatingCode, hideEmpty: actor === 'SELF' },
+          {
+            label: ta('peer.average'),
+            value: actor === 'MANAGER' && (a.peersInvited ?? 0) > 0 ? ta('peer.averageValue', { average: a.peerAverage ?? '—', submitted: a.peersSubmitted ?? 0, invited: a.peersInvited ?? 0 }) : null,
+            hideEmpty: true,
+          },
           { label: ta('mine.score'), value: a.score, hideEmpty: true },
           { label: ta('mine.rating'), value: a.ratingCode ? <Tag color="green">{a.ratingCode}</Tag> : null, hideEmpty: true },
           { label: ta('detail.recommendation'), value: a.recommendation ? ta(`recommendations.${a.recommendation}`) : null, hideEmpty: true },
@@ -139,7 +171,11 @@ function GoalsCard({ actor, detail }: { actor: AppraisalActor; detail: Appraisal
   const submit = useSubmitGoals(actor);
   const [editing, setEditing] = useState(false);
   const [checkingIn, setCheckingIn] = useState<GoalView | null>(null);
+  const [reopening, setReopening] = useState(false);
   const editable = goalsEditable(detail);
+  const reopenable = actor === 'MANAGER' && goalsReopenable(detail);
+  const active = detail.goals.filter(isActiveGoal);
+  const superseded = detail.goals.filter((g) => !isActiveGoal(g));
   const closed = a.status === 'FINALISED' || a.status === 'CANCELLED';
   const titleOf = (id: UUID) => detail.goals.find((g) => g.id === id)?.title ?? '';
 
@@ -157,7 +193,11 @@ function GoalsCard({ actor, detail }: { actor: AppraisalActor; detail: Appraisal
       size="small"
       title={ta('detail.goals')}
       extra={
-        editable ? (
+        reopenable ? (
+          <Button size="small" onClick={() => setReopening(true)}>
+            {ta('detail.reopenGoals')}
+          </Button>
+        ) : editable ? (
           <Space>
             <Button size="small" onClick={() => setEditing(true)}>
               {ta('detail.editGoals')}
@@ -169,8 +209,11 @@ function GoalsCard({ actor, detail }: { actor: AppraisalActor; detail: Appraisal
         ) : null
       }
     >
+      {a.goalsStatus === 'RETURNED' && a.goalsReopenReason && (
+        <Typography.Paragraph type="warning">{ta('detail.reopenedWith', { reason: a.goalsReopenReason })}</Typography.Paragraph>
+      )}
       <DataTable<GoalView>
-        data={detail.goals}
+        data={active}
         locale={{ emptyText: ta('detail.noGoals') }}
         columns={[
           { title: ta('goals.kind'), dataIndex: 'goalKind', render: (v: string) => ta(`goalKinds.${v}`, { defaultValue: v }) },
@@ -191,7 +234,7 @@ function GoalsCard({ actor, detail }: { actor: AppraisalActor; detail: Appraisal
             title: t('field.actions'),
             key: 'actions',
             render: (_, g) =>
-              !closed ? (
+              !closed && isActiveGoal(g) ? (
                 <Button type="link" size="small" onClick={() => setCheckingIn(g)}>
                   {ta('detail.checkin')}
                 </Button>
@@ -199,6 +242,23 @@ function GoalsCard({ actor, detail }: { actor: AppraisalActor; detail: Appraisal
           },
         ]}
       />
+      {superseded.length > 0 && (
+        <>
+          <Divider orientation="left" plain>
+            {ta('detail.supersededGoals')}
+          </Divider>
+          <DataTable<GoalView>
+            data={superseded}
+            columns={[
+              { title: ta('goals.title'), dataIndex: 'title' },
+              { title: ta('goals.target'), key: 'target', align: 'right', render: (_, g) => (g.targetValue == null ? '—' : `${g.targetValue} ${g.unit ?? ''}`) },
+              { title: ta('goals.actual'), dataIndex: 'actualValue', align: 'right', render: (v: number | null) => v ?? '—' },
+              { title: ta('detail.supersededAt'), dataIndex: 'supersededAt', render: (v: string | null) => (v ? formatDateTime(v) : '—') },
+              { title: ta('detail.supersededReason'), dataIndex: 'supersededReason', render: (v: string | null) => v ?? '—' },
+            ]}
+          />
+        </>
+      )}
       {detail.checkins.length > 0 && (
         <>
           <Divider orientation="left" plain>
@@ -218,6 +278,7 @@ function GoalsCard({ actor, detail }: { actor: AppraisalActor; detail: Appraisal
       )}
       <GoalsEditor actor={actor} detail={detail} open={editing} onClose={() => setEditing(false)} />
       <CheckinModal actor={actor} appraisalId={a.id} goal={checkingIn} onClose={() => setCheckingIn(null)} />
+      <ReopenGoalsModal detail={detail} open={reopening} onClose={() => setReopening(false)} />
     </Card>
   );
 }
@@ -232,9 +293,19 @@ function GoalsEditor({ actor, detail, open, onClose }: { actor: AppraisalActor; 
   const fb = useFeedback();
   const [form] = Form.useForm<GoalsForm>();
   const save = useSaveGoals(actor);
-  // The KPI library is read with hr.appraisal.review; employees without it type their goals freely.
-  const canKpis = usePermission(P.APPRAISAL_REVIEW);
-  const kpis = useKpis(open && canKpis);
+  // PPL-P2C-05: HR / managers read the library with any appraisal permission, the employee through /me/kpis;
+  // the company / unit goals of the cycle are offered as parent goals (cascade).
+  const self = actor === 'SELF';
+  const canKpis = usePermission(...APPRAISAL_READ);
+  const libraryKpis = useKpis(open && !self && canKpis);
+  const myKpis = useMyKpis(open && self);
+  const kpiOptions = self
+    ? (myKpis.data ?? []).map((k) => ({ value: k.id, label: `${k.code} – ${k.name}` }))
+    : (libraryKpis.data ?? []).filter((k) => k.active).map((k) => ({ value: k.id, label: `${k.code} – ${k.name}` }));
+  const cycleId = detail.appraisal.cycleId ?? '';
+  const myParents = useMyCycleGoals(detail.appraisal.id, open && self && !!cycleId);
+  const cycleParents = useCycleGoals(cycleId, open && !self && !!cycleId && canKpis);
+  const parentOptions = ((self ? myParents.data : cycleParents.data) ?? []).map((g) => ({ value: g.id, label: g.title }));
   const goals = Form.useWatch('goals', form) ?? [];
 
   useEffect(() => {
@@ -264,6 +335,7 @@ function GoalsEditor({ actor, detail, open, onClose }: { actor: AppraisalActor; 
       parentGoalId: g.goalKind === 'KEY_RESULT' ? null : (g.parentGoalId ?? null),
       parentIndex: g.goalKind === 'KEY_RESULT' ? (g.parentIndex ?? null) : null,
       sortOrder: i,
+      id: g.id ?? null,
     }));
     try {
       await save.mutateAsync({ id: detail.appraisal.id, goals: items, version: detail.appraisal.version });
@@ -297,15 +369,14 @@ function GoalsEditor({ actor, detail, open, onClose }: { actor: AppraisalActor; 
                           <Select style={{ width: 220 }} options={objectives.map(({ g, j }) => ({ value: j, label: g.title || `#${j + 1}` }))} />
                         </Form.Item>
                       ) : null}
-                      {canKpis && (
+                      {kpiOptions.length > 0 && (
                         <Form.Item name={[f.name, 'kpiId']} label={ta('goals.kpi')}>
-                          <Select
-                            allowClear
-                            showSearch
-                            optionFilterProp="label"
-                            style={{ width: 220 }}
-                            options={(kpis.data ?? []).filter((k) => k.active).map((k) => ({ value: k.id, label: `${k.code} – ${k.name}` }))}
-                          />
+                          <Select aria-label={ta('goals.kpi')} allowClear showSearch optionFilterProp="label" style={{ width: 220 }} options={kpiOptions} />
+                        </Form.Item>
+                      )}
+                      {kind !== 'KEY_RESULT' && parentOptions.length > 0 && (
+                        <Form.Item name={[f.name, 'parentGoalId']} label={ta('goals.parent')}>
+                          <Select aria-label={ta('goals.parent')} allowClear showSearch optionFilterProp="label" style={{ width: 220 }} options={parentOptions} />
                         </Form.Item>
                       )}
                       <Form.Item name={[f.name, 'title']} label={ta('goals.title')} rules={[...required, { max: 300 }]}>
@@ -335,6 +406,40 @@ function GoalsEditor({ actor, detail, open, onClose }: { actor: AppraisalActor; 
         </Form.List>
       </Form>
     </FormDrawer>
+  );
+}
+
+function ReopenGoalsModal({ detail, open, onClose }: { detail: AppraisalDetail; open: boolean; onClose: () => void }) {
+  const { t: ta } = useTranslation(APPRAISAL_NS);
+  const fb = useFeedback();
+  const [form] = Form.useForm<{ reason: string }>();
+  const reopen = useReopenGoals();
+
+  useEffect(() => {
+    if (open) form.resetFields();
+  }, [open, form]);
+
+  const submit = async () => {
+    const v = await form.validateFields().catch(() => null);
+    if (!v) return;
+    try {
+      await reopen.mutateAsync({ id: detail.appraisal.id, reason: v.reason.trim(), version: detail.appraisal.version });
+      fb.done(ta('detail.goalsReopened'));
+      onClose();
+    } catch (e) {
+      if (!applyFieldErrors(form, e)) fb.failed(e);
+    }
+  };
+
+  return (
+    <Modal open={open} title={ta('detail.reopenGoals')} onOk={() => void submit()} okText={ta('detail.reopenGoals')} confirmLoading={reopen.isPending} onCancel={onClose}>
+      <Typography.Paragraph type="secondary">{ta('detail.reopenHint')}</Typography.Paragraph>
+      <Form form={form} layout="vertical">
+        <Form.Item name="reason" label={ta('detail.reopenReason')} rules={[{ required: true, whitespace: true, message: ta('cycles.required') }, { max: 500 }]}>
+          <Input.TextArea rows={3} maxLength={500} showCount />
+        </Form.Item>
+      </Form>
+    </Modal>
   );
 }
 
@@ -413,7 +518,7 @@ function ReviewCard({ actor, detail }: { actor: AppraisalActor; detail: Appraisa
   const type = actor === 'SELF' ? 'SELF' : 'MANAGER';
   const mine = detail.reviews.find((r) => r.reviewerType === type);
   const open = reviewOpen(detail, actor) && mine?.status !== 'SUBMITTED';
-  const scored = detail.goals.filter((g) => g.goalKind !== 'KEY_RESULT');
+  const scored = detail.goals.filter((g) => isActiveGoal(g) && g.goalKind !== 'KEY_RESULT');
   const tpl = detail.template;
   const max = tpl.scoreMax ?? 5;
   const probationManager = actor === 'MANAGER' && a.appraisalType === 'PROBATION';
@@ -531,12 +636,30 @@ function ReviewReadOnly({ title, review, detail }: { title: string; review: Revi
 
 function OtherReviews({ detail }: { detail: AppraisalDetail }) {
   const { t: ta } = useTranslation(APPRAISAL_NS);
+  const fb = useFeedback();
+  const remove = useRemovePeer();
   const others = detail.reviews.filter((r) => r.reviewerType !== 'MANAGER');
   if (others.length === 0) return null;
+  const closed = ['FINALISED', 'CANCELLED'].includes(detail.appraisal.status);
+  const withdraw = async (reviewId: UUID) => {
+    try {
+      await remove.mutateAsync({ id: detail.appraisal.id, reviewId });
+      fb.done(ta('peer.removed'));
+    } catch (e) {
+      fb.failed(e);
+    }
+  };
   return (
     <>
       {others.map((r) => (
-        <ReviewReadOnly key={r.id} title={ta(`reviewerTypes.${r.reviewerType}`)} review={r} detail={detail} />
+        <div key={r.id}>
+          <ReviewReadOnly title={`${ta(`reviewerTypes.${r.reviewerType}`)}${r.reviewerType === 'PEER' ? ` (${ta('peer.referenceOnly')})` : ''}`} review={r} detail={detail} />
+          {r.reviewerType === 'PEER' && r.status !== 'SUBMITTED' && !closed && (
+            <ConfirmButton size="small" danger type="link" title={ta('peer.removeConfirm')} onConfirm={() => withdraw(r.id)}>
+              {ta('peer.remove')}
+            </ConfirmButton>
+          )}
+        </div>
       ))}
     </>
   );

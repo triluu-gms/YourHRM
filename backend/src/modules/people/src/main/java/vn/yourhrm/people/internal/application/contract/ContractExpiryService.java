@@ -118,17 +118,34 @@ public class ContractExpiryService {
     /** Signed contracts whose probation ends in [asOf, asOf + withinDays] with no result recorded yet (US-PPL-051). */
     @HrTransactional(readOnly = true)
     public List<EndingProbation> probationsEnding(LocalDate asOf, int withinDays, UUID legalEntityId) {
+        return probationsEnding(asOf, withinDays, legalEntityId, false);
+    }
+
+    /**
+     * {@code includeOverdue} (PPL-P2C-07): also the probations already over without a result while the employee is
+     * still working (negative {@code daysLeft}), the ones that can only get a late PASS.
+     */
+    @HrTransactional(readOnly = true)
+    public List<EndingProbation> probationsEnding(LocalDate asOf, int withinDays, UUID legalEntityId,
+            boolean includeOverdue) {
         LocalDate d = asOf == null ? clock.today() : asOf;
         var scope = access.scope(PeoplePermissions.CONTRACT_VIEW, d, "s");
         return db.jdbc().sql("select c.id, c.employment_id, e.legal_entity_id, e.employee_no, c.contract_no, "
                         + "c.contract_type_code, " + PROBATION_END + " as probation_end from "
                         + EmployeeAccess.EMPLOYMENT_SCOPE_JOIN + """
                          join hr.contract c on c.tenant_id = e.tenant_id and c.employment_id = e.id
-                        where e.tenant_id = :t and c.status = 'ACTIVE'
-                          and""" + " " + PROBATION_END + " between :asOf and :until and " + NO_RESULT + """
+                        where e.tenant_id = :t
+                          and (c.status = 'ACTIVE' or (:overdue and c.status = 'EXPIRED'
+                               and c.contract_type_code = 'PROBATION' and e.status = 'ACTIVE'
+                               and not exists (select 1 from hr.contract n where n.tenant_id = c.tenant_id
+                                    and n.employment_id = c.employment_id and n.status not in ('CANCELLED','SUPERSEDED')
+                                    and n.start_date > c.end_date)))
+                          and (""" + PROBATION_END + " between :asOf and :until or (:overdue and e.status = 'ACTIVE' and "
+                        + PROBATION_END + " < :asOf)) and " + NO_RESULT + """
                           and (cast(:le as uuid) is null or e.legal_entity_id = :le)
                           and""" + " " + scope.sql() + " order by probation_end, c.contract_no")
                 .param("t", tenant()).param("asOf", d).param("until", d.plusDays(withinDays)).param("le", legalEntityId)
+                .param("overdue", includeOverdue)
                 .params(scope.params())
                 .query((rs, n) -> new EndingProbation(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
                         rs.getObject(3, UUID.class), rs.getString(4), rs.getString(5), rs.getString(6),

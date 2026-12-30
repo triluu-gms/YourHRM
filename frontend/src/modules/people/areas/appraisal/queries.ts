@@ -34,6 +34,10 @@ export const useCycles = () => useQuery({ queryKey: appraisalKeys.cycles, queryF
 export const useTemplates = () => useQuery({ queryKey: appraisalKeys.templates, queryFn: appraisalApi.templates });
 export const useMyAppraisals = () => useQuery({ queryKey: appraisalKeys.mine, queryFn: appraisalApi.myAppraisals });
 export const useKpis = (enabled = true) => useQuery({ queryKey: appraisalKeys.kpis, queryFn: () => appraisalApi.kpis(), enabled });
+export const useMyKpis = (enabled = true) =>
+  useQuery({ queryKey: [...appraisalKeys.all, 'my-kpis'], queryFn: appraisalApi.myKpis, enabled });
+export const useMyCycleGoals = (id: UUID, enabled = true) =>
+  useQuery({ queryKey: [...appraisalKeys.all, 'my-cycle-goals', id], queryFn: () => appraisalApi.myCycleGoals(id), enabled });
 export const useCycle = (id: UUID) => useQuery({ queryKey: appraisalKeys.cycle(id), queryFn: () => appraisalApi.cycle(id) });
 export const useCycleAppraisals = (id: UUID) =>
   useQuery({ queryKey: appraisalKeys.cycleAppraisals(id), queryFn: () => appraisalApi.cycleAppraisals(id) });
@@ -107,6 +111,14 @@ export const useReview = (actor: AppraisalActor) =>
   useAppraisalMutation((v: { id: UUID; body: ReviewInput; submit: boolean }) =>
     v.submit ? appraisalApi.submitReview(actor, v.id, v.body) : appraisalApi.saveReview(actor, v.id, v.body),
   );
+export const useReopenGoals = () =>
+  useAppraisalMutation((v: { id: UUID; reason: string; version: number }) => appraisalApi.reopenGoals(v.id, v.reason, v.version));
+export const useRemovePeer = () => useAppraisalMutation((v: { id: UUID; reviewId: UUID }) => appraisalApi.removePeer(v.id, v.reviewId));
+export const useMyPeerReviews = () => useQuery({ queryKey: [...appraisalKeys.all, 'my-peer-reviews'], queryFn: appraisalApi.myPeerReviews });
+export const useMyPeerReview = (reviewId: UUID) =>
+  useQuery({ queryKey: [...appraisalKeys.all, 'my-peer-review', reviewId], queryFn: () => appraisalApi.myPeerReview(reviewId) });
+export const useSavePeerReview = () =>
+  useAppraisalMutation((v: { appraisalId: UUID; body: ReviewInput; submit: boolean }) => appraisalApi.savePeerReview(v.appraisalId, v.body, v.submit));
 export const useAddPeers = () => useAppraisalMutation((v: { id: UUID; employmentIds: UUID[] }) => appraisalApi.addPeers(v.id, v.employmentIds));
 export const useCancelAppraisal = () => useAppraisalMutation((v: { id: UUID; version: number }) => appraisalApi.cancelAppraisal(v.id, v.version));
 export const useFinaliseProbation = () =>

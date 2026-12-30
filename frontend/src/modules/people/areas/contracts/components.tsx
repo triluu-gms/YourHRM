@@ -43,6 +43,7 @@ import {
   type SuspensionRequest,
   type TermsRequest,
 } from './api';
+import { useProbationDraft } from './queries';
 import './i18n';
 
 export const NS = 'people-contracts';
@@ -619,6 +620,12 @@ export function TermsDrawer({
 
 // ------------------------------------------------------------------------------------------------ probation
 
+/**
+ * The probation-result screen (BR-PPL-052, PPL-P2C-07): HR records PASS / FAIL on the contract, or – when a probation
+ * appraisal was finalised – the result locked to its recommendation; an open probation appraisal blocks it. A PASS of
+ * a probation agreement drafts the next labour contract from the prefilled terms (hire hand-off or tenant default);
+ * after the probation end only a PASS with its reason is possible; nobody records their own probation.
+ */
 export function ProbationDrawer({
   open,
   contract,
@@ -630,42 +637,59 @@ export function ProbationDrawer({
   open: boolean;
   contract: ContractView;
   onClose: () => void;
-  submit: (body: ProbationResultRequest) => Promise<{ decisionNo?: string | null }>;
+  submit: (body: ProbationResultRequest & { appraisal?: { id: UUID; version: number } | null }) => Promise<{ decisionNo?: string | null }>;
   pending: boolean;
   error: unknown;
 }) {
   const { t } = useTranslation(NS);
   const fb = useFeedback();
   const [form] = Form.useForm();
-  const result = Form.useWatch('result', form) as 'PASS' | 'FAIL' | undefined;
+  const draftQ = useProbationDraft(contract.id, open);
+  const draft = draftQ.data;
+  const chosen = Form.useWatch('result', form) as 'PASS' | 'FAIL' | undefined;
   const agreement = contract.contractTypeCode === 'PROBATION';
+  const locked = draft?.mode === 'APPRAISAL' ? (draft.lockedResult ?? undefined) : undefined;
+  const result = locked ?? chosen;
+  const late = !!draft?.late;
+  const blocked = !draft || draft.mode === 'BLOCKED' || draft.mode === 'RECORDED' || draft.mode === 'NONE' || draft.ownProbation;
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !draft) return;
     form.resetFields();
+    const next = draft.nextContract;
     form.setFieldsValue({
+      result: locked ?? (late ? 'PASS' : undefined),
       resultDate: fromIsoDate(today()),
       signatoryName: contract.signatoryName ?? undefined,
       signatoryTitle: contract.signatoryTitle ?? undefined,
-      nextContract: { ...followUpTerms(contract, 'DEFINITE'), jobTitleId: undefined },
+      nextContract: {
+        ...followUpTerms(contract, next?.contractTypeCode ?? 'DEFINITE'),
+        startDate: next?.startDate ? fromIsoDate(next.startDate) : (followUpTerms(contract).startDate ?? null),
+        endDate: next?.endDate ? fromIsoDate(next.endDate) : null,
+        jobTitleId: undefined,
+      },
     });
-  }, [open, contract, form]);
+  }, [open, draft, contract, form, locked, late]);
 
   const onSubmit = async () => {
+    if (blocked || !draft) return;
     let v;
     try {
       v = await form.validateFields();
     } catch {
       return;
     }
+    const r = (locked ?? v.result) as 'PASS' | 'FAIL';
     try {
       const recorded = await submit({
-        result: v.result,
+        result: r,
         resultDate: toIsoDate(v.resultDate),
         signatoryName: v.signatoryName || null,
         signatoryTitle: v.signatoryTitle || null,
-        nextContract: agreement && v.result === 'PASS' && v.nextContract ? termsToRequest(v.nextContract) : null,
-        endsOn: !agreement && v.result === 'PASS' && v.endsOn ? toIsoDate(v.endsOn) : null,
+        nextContract: agreement && r === 'PASS' && v.nextContract ? termsToRequest(v.nextContract) : null,
+        endsOn: !agreement && r === 'PASS' && !late && v.endsOn ? toIsoDate(v.endsOn) : null,
+        lateReason: late ? v.lateReason?.trim() || null : null,
+        appraisal: draft.mode === 'APPRAISAL' && draft.appraisal ? { id: draft.appraisal.id, version: draft.appraisal.version } : null,
       });
       fb.done(recorded.decisionNo ? t('contracts.decisionIssued', { no: recorded.decisionNo }) : t('contracts.probationRecorded'));
       onClose();
@@ -675,22 +699,36 @@ export function ProbationDrawer({
   };
 
   return (
-    <FormDrawer open={open} onClose={onClose} title={t('contracts.probationTitle')} onSubmit={() => void onSubmit()} submitting={pending} error={error} width={640}>
-      <Form form={form} layout="vertical">
-        <Form.Item name="result" label={t('field.probationResult')} rules={[{ required: true, message: t('field.probationResult') }]}>
+    <FormDrawer open={open} onClose={onClose} title={t('contracts.probationTitle')} onSubmit={() => void onSubmit()} submitting={pending} error={error ?? draftQ.error} width={640}>
+      {draft?.ownProbation ? <Alert type="error" showIcon message={t('probation.own')} style={{ marginBottom: 12 }} /> : null}
+      {draft?.mode === 'BLOCKED' ? (
+        <Alert type="warning" showIcon message={t('probation.blocked')} style={{ marginBottom: 12 }} />
+      ) : null}
+      {draft?.mode === 'APPRAISAL' ? (
+        <Alert type="info" showIcon message={t('probation.locked', { result: t(`probationResult.${draft.lockedResult ?? 'PASS'}`) })} style={{ marginBottom: 12 }} />
+      ) : null}
+      {late && draft?.mode !== 'RECORDED' ? <Alert type="warning" showIcon message={t('probation.late')} style={{ marginBottom: 12 }} /> : null}
+      <Form form={form} layout="vertical" disabled={blocked}>
+        <Form.Item name="result" label={t('field.probationResult')} rules={[{ required: !locked, message: t('field.probationResult') }]}>
           <Radio.Group
             optionType="button"
             buttonStyle="solid"
+            disabled={!!locked}
             options={[
               { value: 'PASS', label: t('probationResult.PASS') },
-              { value: 'FAIL', label: t('probationResult.FAIL') },
+              { value: 'FAIL', label: t('probationResult.FAIL'), disabled: late },
             ]}
           />
         </Form.Item>
         <Form.Item name="resultDate" label={t('field.probationResultDate')} extra={contract.probationEndDate ? `${t('field.probationEndDate')}: ${formatDate(contract.probationEndDate)}` : undefined}>
           <DatePicker format={DATE_FORMAT} style={{ width: '100%' }} />
         </Form.Item>
-        {!agreement && result === 'PASS' ? (
+        {late ? (
+          <Form.Item name="lateReason" label={t('probation.lateReason')} rules={[{ required: true, whitespace: true, message: t('probation.lateReason') }, { max: 500 }]}>
+            <Input.TextArea rows={2} maxLength={500} showCount />
+          </Form.Item>
+        ) : null}
+        {!agreement && result === 'PASS' && !late ? (
           <Form.Item name="endsOn" label={t('field.probationEndsOn')} extra={t('contracts.probationEndsOnHint')}>
             <DatePicker format={DATE_FORMAT} style={{ width: '100%' }} />
           </Form.Item>
@@ -703,10 +741,17 @@ export function ProbationDrawer({
             <Input />
           </Form.Item>
         </Space.Compact>
+        {result === 'FAIL' ? <Alert type="info" showIcon message={t('probation.failHint')} style={{ marginBottom: 12 }} /> : null}
         {agreement && result === 'PASS' ? (
           <>
             <Divider orientation="left">{t('contracts.probationNextContract')}</Divider>
-            <Alert type="info" showIcon message={t('contracts.probationNextHint')} style={{ marginBottom: 12 }} />
+            <Alert
+              type="info"
+              showIcon
+              message={t('contracts.probationNextHint')}
+              description={draft?.nextContractSource ? t(`probation.source.${draft.nextContractSource}`) : undefined}
+              style={{ marginBottom: 12 }}
+            />
             <TermsFields prefix={['nextContract']} allowedTypes={['DEFINITE', 'INDEFINITE', 'SEASONAL']} />
           </>
         ) : null}

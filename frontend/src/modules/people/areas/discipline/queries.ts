@@ -3,6 +3,7 @@ import type { ISODate, UUID } from '@/shared/api';
 import {
   disciplineApi,
   type Hearing,
+  type ListFilter,
   type NewLiability,
   type NewSuspension,
   type Proposal,
@@ -41,6 +42,13 @@ export const useLiabilities = (employmentId: UUID | undefined) =>
     enabled: !!employmentId,
   });
 
+/** Tenant-wide lists in the caller's scope (P2C Dev8, gap 1). */
+export const useSuspensionList = (f: ListFilter) =>
+  useQuery({ queryKey: [...disciplineKeys.all, 'suspension-list', f], queryFn: () => disciplineApi.suspensions(f) });
+
+export const useLiabilityList = (f: ListFilter) =>
+  useQuery({ queryKey: [...disciplineKeys.all, 'liability-list', f], queryFn: () => disciplineApi.liabilities(f) });
+
 export const useLiability = (id: UUID) =>
   useQuery({ queryKey: disciplineKeys.liability(id), queryFn: () => disciplineApi.liability(id) });
 
@@ -58,6 +66,14 @@ export function useCaseActions(id: UUID) {
       mutationFn: (v: { reason: string; version: number }) => disciplineApi.expunge(id, v.reason, v.version),
       onSuccess: done,
     }),
+    close: useMutation({
+      mutationFn: (v: { reason: string; version: number }) => disciplineApi.closeCase(id, v.reason, v.version),
+      onSuccess: done,
+    }),
+    minutes: useMutation({
+      mutationFn: (v: { file: File; version: number }) => disciplineApi.uploadMinutes(id, v.file, v.version),
+      onSuccess: done,
+    }),
   };
 }
 
@@ -72,7 +88,7 @@ export function useSuspensionActions() {
       onSuccess: done,
     }),
     cancel: useMutation({
-      mutationFn: (v: { id: UUID; version: number }) => disciplineApi.cancelSuspension(v.id, v.version),
+      mutationFn: (v: { id: UUID; reason: string; version: number }) => disciplineApi.cancelSuspension(v.id, v.reason, v.version),
       onSuccess: done,
     }),
   };
