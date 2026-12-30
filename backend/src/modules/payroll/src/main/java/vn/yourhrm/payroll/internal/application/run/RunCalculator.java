@@ -160,6 +160,14 @@ public class RunCalculator {
         this.lineSources = lineSources;
     }
 
+    // PAY-P2C-01: a locked system component a line needs (SI_ARREARS_RECOVERY) is seeded on first use
+    private vn.yourhrm.payroll.internal.application.component.ComponentCatalogueService catalogue;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void catalogue(vn.yourhrm.payroll.internal.application.component.ComponentCatalogueService catalogue) {
+        this.catalogue = catalogue;
+    }
+
     /** Chunk size (tests and measurements); a person's employments are never split. */
     void chunkSize(int size) {
         this.chunkSize = size;
@@ -591,6 +599,10 @@ public class RunCalculator {
                 for (CalcResult.Line l : r.lines()) {
                     UUID componentId = components.get(l.code());
                     if (componentId == null) {
+                        if (catalogue != null
+                                && vn.yourhrm.payroll.internal.domain.component.LockedFlags.locked(l.code())) {
+                            catalogue.ensureLockedSystemComponent(l.code());
+                        }
                         components = store.componentIds(Map.of());
                         componentId = components.get(l.code());
                         if (componentId == null) {

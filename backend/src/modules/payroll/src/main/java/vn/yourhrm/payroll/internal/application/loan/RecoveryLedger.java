@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+import vn.yourhrm.payroll.internal.application.sidebt.SiArrearsRecovery;
 import vn.yourhrm.payroll.internal.domain.calc.CalcResult.Recovery;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
 import vn.yourhrm.payroll.internal.infra.loan.DeductionStore;
@@ -25,6 +26,8 @@ import vn.yourhrm.shared.common.error.ApiException;
  * <li>Loans: a PAYROLL ledger movement (also for 0, so the run is known to have been recorded), the balance lowered,
  * the earliest open instalments settled, the unpaid ones due by the period CARRIED (they stay due next period); a loan
  * paid off becomes SETTLED.</li>
+ * <li>Employee SI arrears (PAY-P2C-01): a RUN recovery of {@code pay.si_debt_recovery} per arrear; taken back by a
+ * REVERSAL row ({@link SiArrearsRecovery}).</li>
  * <li>Deduction orders: a {@code pay.deduction_recovery} row; {@code recovered_amount} raised and {@code
  * carried_amount} set to the part not recovered (BR-PAY-093); an order whose total is recovered, or past its end
  * month with nothing carried, becomes COMPLETED.</li>
@@ -38,8 +41,11 @@ public class RecoveryLedger {
     private final DeductionStore orders;
     private final LoanLedger ledger;
     private final LoanInterestService interest;
+    private final SiArrearsRecovery siArrears;
 
-    RecoveryLedger(LoanStore loans, DeductionStore orders, LoanLedger ledger, LoanInterestService interest) {
+    RecoveryLedger(LoanStore loans, DeductionStore orders, LoanLedger ledger, LoanInterestService interest,
+            SiArrearsRecovery siArrears) {
+        this.siArrears = siArrears;
         this.loans = loans;
         this.orders = orders;
         this.ledger = ledger;
@@ -59,7 +65,9 @@ public class RecoveryLedger {
         LocalDate month = periodMonth.withDayOfMonth(1);
         for (Recovery r : recoveries) {
             UUID ref = UUID.fromString(r.ref());
-            if (LoanInterestService.SOURCE.equals(r.source())) {
+            if (SiArrearsRecovery.SOURCE.equals(r.source())) {
+                siArrears.recordApproved(runId, employmentId, ref, date, r); // PAY-P2C-01
+            } else if (LoanInterestService.SOURCE.equals(r.source())) {
                 interest.recordApproved(runId, ref, month, r); // Dev4 pay-p2 (BR-PAY-091 P2)
             } else if ("LOAN".equals(r.source())) {
                 recordLoan(runId, employmentId, ref, month, date, r);
@@ -119,6 +127,7 @@ public class RecoveryLedger {
     @PayTransactional
     public void reverseRun(UUID runId) {
         interest.reverseRun(runId); // Dev4 pay-p2 (BR-PAY-091 P2)
+        siArrears.reverseRun(runId); // PAY-P2C-01
         List<Txn> txns = loans.ofRun(runId);
         java.util.Map<UUID, Txn> lastPayroll = new java.util.LinkedHashMap<>();
         txns.stream().filter(t -> "PAYROLL".equals(t.type())).forEach(t -> lastPayroll.put(t.loanId(), t));
