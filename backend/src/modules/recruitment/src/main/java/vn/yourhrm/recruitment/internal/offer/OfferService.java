@@ -1,5 +1,6 @@
 package vn.yourhrm.recruitment.internal.offer;
 
+import vn.yourhrm.recruitment.internal.application.HandoffCodes;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -126,11 +127,13 @@ public class OfferService {
     private final JsonMapper json;
     private final SelectionPortal portal;
     private final AuditLog audit;
+    private final HandoffCodes codes;
 
     OfferService(RecDb db, SelectionContexts contexts, OfferChecks checks, OfferSimulator simulator,
             OfferIntegration integration, WorkflowService workflow, DocumentGeneration documents, JobCatalogue jobs,
             Notifications notifications, CandidateMessages candidates, SelectionCatalogues settings,
-            BusinessClock clock, JsonMapper json, SelectionPortal portal, AuditLog audit) {
+            BusinessClock clock, JsonMapper json, SelectionPortal portal, AuditLog audit, HandoffCodes codes) {
+        this.codes = codes;
         this.portal = portal;
         this.audit = audit;
         this.db = db;
@@ -618,6 +621,7 @@ public class OfferService {
         if (contract == null) {
             throw ApiException.unprocessable("contract-type-required", "The contract type is required");
         }
+        contract = codes.contractType("contractTypeCode", contract); // PPL-P2C-12: Core's catalogue at entry
         List<Allowance> allowances = c.allowances() == null ? List.of() : c.allowances();
         for (Allowance a : allowances) {
             if (a == null || blank(a.componentCode()) == null || a.amount() == null || a.amount().signum() < 0) {

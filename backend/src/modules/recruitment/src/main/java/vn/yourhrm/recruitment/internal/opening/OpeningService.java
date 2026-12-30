@@ -1,5 +1,6 @@
 package vn.yourhrm.recruitment.internal.opening;
 
+import vn.yourhrm.recruitment.internal.application.HandoffCodes;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -82,9 +83,12 @@ public class OpeningService {
     private final AuditLog audit;
     private final JsonMapper json;
 
+    private final HandoffCodes codes;
+
     public OpeningService(OpeningStore store, RequisitionStore requisitions, ContentChecker checker,
             PostingService postings, AuthorizationService authz, Numbering numbering, AuditLog audit,
-            JsonMapper json) {
+            JsonMapper json, HandoffCodes codes) {
+        this.codes = codes;
         this.store = store;
         this.requisitions = requisitions;
         this.checker = checker;
@@ -237,7 +241,8 @@ public class OpeningService {
                 pick(blank(in.requirements()), cur == null ? null : cur.requirements()), vacancies,
                 pick(in.pipelineTemplateId(), cur == null ? null : cur.pipelineTemplateId()), sd, vis,
                 pick(in.workLocationId(), cur == null ? r.workLocationId() : cur.workLocationId()),
-                pick(blank(in.jobLevelCode()), cur == null ? null : cur.jobLevelCode()), questions, team);
+                pick(codes.jobLevel("jobLevelCode", blank(in.jobLevelCode())), cur == null ? null : cur.jobLevelCode()),
+                questions, team); // PPL-P2C-12: job level against Core's catalogue at entry
     }
 
     /** The requisition's hiring team carries over to its openings. */
