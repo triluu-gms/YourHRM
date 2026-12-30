@@ -137,6 +137,10 @@
     "revokeReason": "Reason for revoking",
     "revokeTitle": "Revoke credential {label}?",
     "revokedOk": "Credential revoked.",
-    "empty": "No credentials yet."
+    "empty": "No credentials yet.",
+    "expiryHint": "Expires after 12 months by default, at most 24 months. Rotate: issue a new credential, then revoke the old one.",
+    "expiringSoon": "Expiring soon",
+    "noExpiry": "No expiry",
+    "noExpiryHint": "Issued before expiry became mandatory: issue a new credential and revoke this one."
   }
 }

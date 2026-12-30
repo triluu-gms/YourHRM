@@ -223,7 +223,7 @@
   "empty-file": "Tệp rỗng.",
   "file-too-large": "Tệp quá lớn.",
   "invalid-device-credential": "Khóa kết nối không hợp lệ, đã hết hạn hoặc đã bị thu hồi.",
-  "invalid-expiry": "Thời điểm hết hạn phải ở tương lai.",
+  "invalid-expiry": "Thời điểm hết hạn phải ở tương lai và không quá 24 tháng kể từ khi cấp.",
   "invalid-label": "Tên khóa bắt buộc (tối đa 100 ký tự).",
   "invalid-layout": "Mẫu cột chưa hợp lệ: kiểm tra các cột bắt buộc và định dạng ngày giờ.",
   "invalid-name": "Tên bắt buộc.",

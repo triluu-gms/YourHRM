@@ -223,7 +223,7 @@
   "empty-file": "The file is empty.",
   "file-too-large": "The file is too large.",
   "invalid-device-credential": "The device credential is invalid, expired or revoked.",
-  "invalid-expiry": "The expiry must be in the future.",
+  "invalid-expiry": "The expiry must be in the future and at most 24 months after the issue.",
   "invalid-label": "A name is required (at most 100 characters).",
   "invalid-layout": "The layout is not valid: check the required columns and the date / time formats.",
   "invalid-name": "A name is required.",

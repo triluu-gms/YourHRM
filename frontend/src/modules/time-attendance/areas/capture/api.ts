@@ -191,6 +191,10 @@ export interface AgentCredentialView {
   createdAt: ISOInstant;
   createdBy?: UUID | null;
   active: boolean;
+  /** ATT-P2C-05: active and expiring within 30 days. */
+  expiringSoon?: boolean;
+  /** ATT-P2C-05: issued before expiry became mandatory, not revoked: rotate it. */
+  noExpiry?: boolean;
 }
 
 /** `AgentCredentialService.IssuedCredential`: the only answer that carries the token. */
