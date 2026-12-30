@@ -3,17 +3,21 @@ package vn.yourhrm.recruitment.internal.opening;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.Deque;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 import vn.yourhrm.shared.common.error.ApiException;
 
 /**
- * NFR-REC-003 bot protection of the apply form: a CAPTCHA token ({@link CaptchaVerifier} port), a sliding-window rate
+ * NFR-REC-003 bot protection of the apply form: a CAPTCHA token ({@link CaptchaVerifier} port; adapter {@code none} by
+ * default, {@code stub} in dev/test only), a sliding-window rate
  * limit per client and opening, and the CV file check (at most 10 MB; PDF, DOC, DOCX, JPG or PNG recognised by their
  * magic bytes, not by the name). Virus scanning is done by Core's document service when the file is stored.
  */
@@ -29,10 +33,39 @@ class ApplyGuard {
         boolean verify(String token, String clientIp);
     }
 
-    /** Dev / test adapter: any non-blank token but "fail" passes. No external call. */
+    /**
+     * Default adapter (REC-P2C-03) while no provider is chosen: no token is asked for; the apply form relies on the
+     * rate limit, the CV check and Core's virus scan.
+     */
     @Component
-    @ConditionalOnProperty(name = "yhrm.recruitment.captcha.adapter", havingValue = "stub", matchIfMissing = true)
+    @ConditionalOnProperty(name = "yhrm.recruitment.captcha.adapter", havingValue = "none", matchIfMissing = true)
+    static class NoCaptchaVerifier implements CaptchaVerifier {
+        @Override
+        public boolean verify(String token, String clientIp) {
+            return true;
+        }
+    }
+
+    /**
+     * Dev / test adapter: any non-blank token but "fail" passes. No external call. It accepts every real token, so a
+     * production profile refuses to start with it (REC-P2C-03).
+     */
+    @Component
+    @ConditionalOnProperty(name = "yhrm.recruitment.captcha.adapter", havingValue = "stub")
     static class StubCaptchaVerifier implements CaptchaVerifier {
+
+        private static final Set<String> PRODUCTION = Set.of("prod", "production");
+
+        StubCaptchaVerifier(Environment env) {
+            boolean production = Arrays.stream(env.getActiveProfiles())
+                    .anyMatch(p -> PRODUCTION.contains(p.toLowerCase(Locale.ROOT)));
+            if (production) {
+                throw new IllegalStateException("The stub CAPTCHA verifier accepts any token and must not run under"
+                        + " a production profile (REC-P2C-03): set yhrm.recruitment.captcha.adapter=none or a real"
+                        + " provider");
+            }
+        }
+
         @Override
         public boolean verify(String token, String clientIp) {
             return token != null && !token.isBlank() && !"fail".equals(token);

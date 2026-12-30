@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { careerApi, CV_ACCEPT, CV_MAX_BYTES, type ApplyForm, type ApplyResult, type ConsentNotice, type JobDetail } from './api';
 import { PUBLIC_NS } from './i18n';
-import { AnswerInput, CaptchaField, isEn, NoticeText, PublicFrame, useErrorText } from './components';
+import { AnswerInput, CaptchaField, captchaProvider, isEn, NoticeText, PublicFrame, useErrorText } from './components';
 import { jobTitle } from './CareerSitePage';
 
 /** Puts the schema.org `JobPosting` of the job into the page head (NFR-REC-002 SEO) while the page is shown. */
@@ -118,6 +118,7 @@ function ApplySection({
   const [cvError, setCvError] = useState<string | null>(null);
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [captchaError, setCaptchaError] = useState(false);
+  const captchaOn = captchaProvider() !== '';
   const processing = notices.find((n) => n.purpose === 'APPLICATION_PROCESSING');
   const pool = notices.find((n) => n.purpose === 'TALENT_POOL');
   const apply = useMutation({
@@ -129,7 +130,7 @@ function ApplySection({
 
   const submit = async () => {
     const v = await form.validateFields();
-    if (!captcha) {
+    if (captchaOn && !captcha) {
       setCaptchaError(true);
       return;
     }
@@ -145,7 +146,7 @@ function ApplySection({
         screeningAnswers,
         consent: !!v.consent,
         consentNoticeVersion: String(processing.version),
-        captchaToken: captcha,
+        captchaToken: captchaOn ? captcha : null,
         talentPoolConsent: !!(pool && v.talentPool),
         talentPoolNoticeVersion: pool && v.talentPool ? String(pool.version) : null,
       },
@@ -232,9 +233,11 @@ function ApplySection({
               </Form.Item>
             </>
           ) : null}
-          <Form.Item validateStatus={captchaError && !captcha ? 'error' : undefined} help={captchaError && !captcha ? t('apply.captchaRequired') : undefined}>
-            <CaptchaField onToken={setCaptcha} />
-          </Form.Item>
+          {captchaOn ? (
+            <Form.Item validateStatus={captchaError && !captcha ? 'error' : undefined} help={captchaError && !captcha ? t('apply.captchaRequired') : undefined}>
+              <CaptchaField onToken={setCaptcha} />
+            </Form.Item>
+          ) : null}
           {apply.error ? <Alert type="error" showIcon message={errorText(apply.error)} style={{ marginBottom: 16 }} /> : null}
           <Space>
             <Button type="primary" htmlType="submit" size="large" loading={apply.isPending}>

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { API, HttpResponse, mswHttp as http, problem, server } from '@/test/server';
 import { renderPage, screen, userEvent, waitFor, within } from '@/test/render';
 import { changeLanguage } from '@/shared/i18n';
@@ -57,7 +57,12 @@ describe('CareerSitePage (BR-REC-014)', () => {
 });
 
 describe('CareerJobPage (BR-REC-020/028/059, NFR-REC-002/003)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('shows the job with its JSON-LD and applies with consent, talent-pool opt-in, answers and CV', async () => {
+    vi.stubEnv('VITE_REC_CAPTCHA_PROVIDER', 'stub');
     let form: Record<string, unknown> | undefined;
     let cv: string | undefined;
     server.use(
@@ -107,6 +112,33 @@ describe('CareerJobPage (BR-REC-020/028/059, NFR-REC-002/003)', () => {
     });
     expect(String(form?.captchaToken)).toMatch(/^stub-/);
     expect(cv).toBe('cv.pdf');
+  });
+
+  it('shows no CAPTCHA and sends no token when no provider is configured (REC-P2C-03)', async () => {
+    vi.stubEnv('VITE_REC_CAPTCHA_PROVIDER', '');
+    let form: Record<string, unknown> | undefined;
+    server.use(
+      http.get(`${SITE}/jobs/${JOB}`, () => HttpResponse.json(detail)),
+      http.get(`${SITE}/consent-notices`, () => HttpResponse.json(notices)),
+      http.post(`${SITE}/jobs/${JOB}/apply`, async ({ request }) => {
+        const body = await request.formData();
+        form = JSON.parse(await (body.get('application') as File).text()) as Record<string, unknown>;
+        return HttpResponse.json({ applicationId: '018f0000-0000-7000-8000-00000000f0a2', duplicate: false }, { status: 201 });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<CareerJobPage jobId={JOB} />, { path: `/careers/jobs/${JOB}` });
+    await user.type(await screen.findByLabelText('Full name'), 'Trần Thị Bình');
+    await user.type(screen.getByLabelText('E-mail'), 'binh@example.vn');
+    await user.click(screen.getByLabelText('Yes'));
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(input, new File(['%PDF-1.4'], 'cv.pdf', { type: 'application/pdf' }));
+    expect(screen.queryByLabelText('I am not a robot')).not.toBeInTheDocument();
+    await user.click(screen.getByLabelText(/accept the privacy notice on processing my application \(version 3\)/));
+    await user.click(screen.getByRole('button', { name: 'Submit application' }));
+    expect(await screen.findByText(/Your application was sent/)).toBeInTheDocument();
+    expect(form?.captchaToken).toBeNull();
   });
 
   it('keeps the form closed without a published notice and shows the server problem', async () => {

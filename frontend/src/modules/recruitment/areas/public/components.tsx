@@ -74,9 +74,17 @@ export function AnswerInput({
 }
 
 /**
- * CAPTCHA port of the apply form (NFR-REC-003). The provider is not chosen yet (reCAPTCHA / hCaptcha / Turnstile,
- * "Cần PM/BA chốt"): `VITE_REC_CAPTCHA_PROVIDER` unset = the stand-in checkbox, which yields a token the backend's
- * stub verifier accepts. A real provider widget replaces this component and calls `onToken` the same way.
+ * The CAPTCHA provider of the apply form (REC-P2C-03): `VITE_REC_CAPTCHA_PROVIDER`, empty = none. With none the form
+ * shows no CAPTCHA and sends no token (the backend's default adapter `none` asks for none).
+ */
+export function captchaProvider(): string {
+  return String(import.meta.env.VITE_REC_CAPTCHA_PROVIDER ?? '').trim();
+}
+
+/**
+ * CAPTCHA port of the apply form (NFR-REC-003), shown only when a provider is configured. No provider is chosen yet
+ * (REC-P2C-03): `VITE_REC_CAPTCHA_PROVIDER=stub` (dev/test) shows the stand-in checkbox, which yields a token the
+ * backend's stub verifier accepts. A real provider widget replaces this component and calls `onToken` the same way.
  */
 export function CaptchaField({ onToken }: { onToken: (token: string | null) => void }) {
   const { t } = useTranslation(PUBLIC_NS);
