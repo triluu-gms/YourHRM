@@ -1,0 +1,19 @@
+// NFR-SAAS-009 dependency scan: turns on Gradle dependency locking for every project of the build, for the security
+// scan only, so `./gradlew -I scripts/ci/gradle-lockfiles.init.gradle resolveAndLockAll --write-locks` writes a
+// gradle.lockfile per project (the exact resolved versions, transitive ones included) that OSV-Scanner reads.
+// The build itself does not use lockfiles (versions come from the Spring Boot BOM); the generated files are not
+// committed.
+allprojects {
+    dependencyLocking {
+        lockAllConfigurations()
+    }
+    tasks.register("resolveAndLockAll") {
+        notCompatibleWithConfigurationCache("resolves every configuration of the project")
+        doFirst {
+            assert gradle.startParameter.writeDependencyLocks : "run with --write-locks"
+        }
+        doLast {
+            configurations.findAll { it.canBeResolved }.each { it.resolve() }
+        }
+    }
+}

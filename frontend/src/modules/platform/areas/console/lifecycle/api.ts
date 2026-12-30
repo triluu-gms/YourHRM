@@ -88,6 +88,23 @@ export interface TenantExport {
   lastDownloadedAt?: ISOInstant | null;
   error?: string | null;
   hasPassphrase: boolean;
+  /** BR-SAAS-018: no encrypted / pii:P3 column left out (null until READY). */
+  complete?: boolean | null;
+  /** `schema.table.column` left out of the archive (no module contributor). */
+  omittedColumns?: string[] | null;
+  decryptedColumns?: string[] | null;
+}
+
+/** `TenantExportCoverage.Report`: which protected columns the module contributors supply. */
+export interface ExportCoverage {
+  tables: number;
+  protectedColumns: number;
+  contributedColumns: number;
+  omittedColumns: number;
+  complete: boolean;
+  contributors: string[];
+  coverage: { table: string; hasId: boolean; columns: { name: string; type: string; piiClass?: string | null; contributor?: string | null }[] }[];
+  problems: { contributor: string; table: string; column?: string | null; problem: string }[];
 }
 
 export interface ExportDownload {
@@ -153,6 +170,7 @@ export interface Sandbox {
 }
 
 export const lifecycleApi = {
+  exportCoverage: () => http.get<ExportCoverage>(`${P}/tenant-exports/coverage`),
   allExports: (status?: string) => http.get<TenantExport[]>(`${P}/tenant-exports`, { params: { status } }),
   exports: (tenantId: UUID) => http.get<TenantExport[]>(`${P}/tenants/${tenantId}/exports`),
   requestExport: (tenantId: UUID, reason: string) => http.post<TenantExport>(`${P}/tenants/${tenantId}/exports`, { reason }),

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Form, Input, InputNumber, Select, Space, Tag } from 'antd';
+import { Alert, Button, Form, Input, InputNumber, Select, Space, Switch, Tag } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { DataTable, FormDrawer, PageHeader, useFeedback } from '@/shared/components';
@@ -7,7 +7,8 @@ import { PlatformRoles as R } from '../../../menu';
 import { RoleGate } from '../shared/operator';
 import { CONTENT_NS } from '../i18n';
 import { ANCHORS, RETENTION_ACTIONS, parsePeriod, toPeriod, type PolicyRow } from './api';
-import { usePutRetention, useRetentionPolicies } from './queries';
+import { usePutRetention, usePutRetentionApply, useRetentionPolicies } from './queries';
+import { ReasonModal } from '../../console/common';
 
 /** "P10Y6M" as "10 years 6 months" in the UI language. */
 export function usePeriodLabel() {
@@ -26,6 +27,19 @@ export function RetentionPoliciesPage() {
   const period = usePeriodLabel();
   const q = useRetentionPolicies();
   const [editing, setEditing] = useState<PolicyRow | 'new' | null>(null);
+  const [switching, setSwitching] = useState<PolicyRow | null>(null);
+  const apply = usePutRetentionApply();
+  const feedback = useFeedback();
+  const doSwitch = async (reason: string) => {
+    if (!switching) return;
+    try {
+      await apply.mutateAsync({ category: switching.dataCategory, enabled: !switching.applyEnabled, reason });
+      feedback.saved();
+      setSwitching(null);
+    } catch {
+      // shown in the modal
+    }
+  };
   return (
     <div>
       <PageHeader
@@ -39,6 +53,7 @@ export function RetentionPoliciesPage() {
           </RoleGate>
         }
       />
+      <Alert type="info" showIcon style={{ marginBottom: 12 }} message={t('ret.applyHint')} />
       <DataTable<PolicyRow>
         rowKey="dataCategory"
         data={q.data}
@@ -50,6 +65,18 @@ export function RetentionPoliciesPage() {
           { title: t('ret.legalFloor'), dataIndex: 'legalFloor', render: (p?: string | null) => (p ? period(p) : '—') },
           { title: t('ret.anchor'), dataIndex: 'anchorEvent', render: (a: string) => t(`ret.anchorValue.${a}`, { defaultValue: a }) },
           { title: t('ret.action'), dataIndex: 'action', render: (a: string) => <Tag>{t(`ret.actionValue.${a}`, { defaultValue: a })}</Tag> },
+          {
+            title: t('ret.apply'),
+            dataIndex: 'applyEnabled',
+            render: (on: boolean | undefined, p) => (
+              <Space>
+                <Tag color={on ? 'red' : 'default'}>{on ? t('ret.applyOn') : t('ret.applyOff')}</Tag>
+                <RoleGate anyOf={R.LEGAL_PUBLISHER}>
+                  <Switch size="small" checked={!!on} aria-label={t('ret.applySwitch', { category: p.dataCategory })} onChange={() => setSwitching(p)} />
+                </RoleGate>
+              </Space>
+            ),
+          },
           {
             title: '',
             key: 'edit',
@@ -63,6 +90,19 @@ export function RetentionPoliciesPage() {
           },
         ]}
       />
+      <ReasonModal
+        key={switching?.dataCategory ?? 'none'}
+        open={!!switching}
+        danger={!switching?.applyEnabled}
+        title={switching?.applyEnabled ? t('ret.applyOffTitle', { category: switching.dataCategory }) : t('ret.applyOnTitle', { category: switching?.dataCategory ?? '' })}
+        label={t('ret.applyReason')}
+        onCancel={() => setSwitching(null)}
+        onSubmit={(reason) => void doSwitch(reason)}
+        submitting={apply.isPending}
+        error={apply.error}
+      >
+        {switching?.applyEnabled ? t('ret.applyOffHint') : t('ret.applyOnHint')}
+      </ReasonModal>
       {editing ? <PolicyDrawer policy={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} /> : null}
     </div>
   );

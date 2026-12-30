@@ -12,5 +12,8 @@
   "filters": "Bộ lọc áp dụng: {count, plural, =0 {không có} other {# bộ lọc}}",
   "submit": "Xuất tệp",
   "done": "Đã xuất {fileName}",
-  "blockedDuringImpersonation": "Không được xuất dữ liệu khi nhân viên nhà vận hành đang xem dưới danh nghĩa người dùng"
+  "blockedDuringImpersonation": "Không được xuất dữ liệu khi nhân viên nhà vận hành đang xem dưới danh nghĩa người dùng",
+  "background": "Xuất nền",
+  "queued": "Bản xuất đang chạy nền; bạn sẽ nhận thông báo khi tệp sẵn sàng.",
+  "myExports": "Mở \"Bản xuất của tôi\""
 }

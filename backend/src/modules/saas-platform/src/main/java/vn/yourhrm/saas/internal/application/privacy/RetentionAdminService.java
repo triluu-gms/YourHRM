@@ -31,6 +31,10 @@ public class RetentionAdminService {
     public record PolicyRequest(String retentionPeriod, String legalFloor, String anchorEvent, String action) {
     }
 
+    /** BR-SAAS-082 / D-dev2-12: switch a category from counting to applying, with the reason (PO + DPO decision). */
+    public record ApplyRequest(Boolean enabled, String reason) {
+    }
+
     private final PlatformPrivacyStore store;
     private final JsonMapper json;
 
@@ -70,6 +74,31 @@ public class RetentionAdminService {
                         "legalFloor", String.valueOf(r.legalFloor()), "action", r.action())));
         return store.globalPolicies().stream().filter(p -> p.dataCategory().equals(category)).findFirst()
                 .orElseThrow();
+    }
+
+    /**
+     * Lets the retention job apply (or only count again) {@code category}: the platform row and every tenant
+     * override; a reason is required (the PO + DPO decision, e.g. its reference) and goes to the platform audit. The
+     * job still applies nothing while {@code yhrm.saas.lifecycle.retention-apply} is false.
+     */
+    @PlatformTransactional
+    public PolicyRow setApply(String category, ApplyRequest r) {
+        if (r == null || r.enabled() == null) {
+            throw ApiException.unprocessable("enabled-required", "enabled is true or false");
+        }
+        if (r.reason() == null || r.reason().isBlank()) {
+            throw ApiException.unprocessable("reason-required", "A reason is required");
+        }
+        PolicyRow row = store.globalPolicies().stream().filter(p -> p.dataCategory().equals(category)).findFirst()
+                .orElseThrow(() -> ApiException.notFound("retention-policy", category));
+        int changed = store.setApplyEnabled(category, r.enabled());
+        if (changed > 0) {
+            store.audit(PlatformContext.operatorId(), null, "privacy.RetentionApplySet", json.writeValueAsString(
+                    Map.of("category", category, "enabled", r.enabled(), "reason", r.reason().strip(),
+                            "rows", changed)));
+        }
+        return new PolicyRow(row.dataCategory(), row.retentionPeriod(), row.legalFloor(), row.anchorEvent(),
+                row.action(), true, r.enabled());
     }
 
     private static Period period(String iso, String field) {

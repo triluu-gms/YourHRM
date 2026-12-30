@@ -12,5 +12,8 @@
   "filters": "Filters applied: {count, plural, =0 {none} one {# filter} other {# filters}}",
   "submit": "Export",
   "done": "Exported {fileName}",
-  "blockedDuringImpersonation": "Exports are blocked while a platform operator views as a user"
+  "blockedDuringImpersonation": "Exports are blocked while a platform operator views as a user",
+  "background": "Run in background",
+  "queued": "The export runs in the background; you will be notified when the file is ready.",
+  "myExports": "Open My exports"
 }

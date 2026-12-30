@@ -3,6 +3,7 @@ package vn.yourhrm.saas;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -15,6 +16,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
 import vn.yourhrm.saas.api.SaasPermissions;
 import vn.yourhrm.saas.internal.application.lifecycle.RetentionJobService;
+import vn.yourhrm.shared.auth.api.PlatformOperator;
 import vn.yourhrm.shared.common.id.Ids;
 import vn.yourhrm.shared.common.tenancy.PlatformContext;
 import vn.yourhrm.support.IntegrationTest;
@@ -110,9 +112,27 @@ class RetentionJobIT extends IntegrationTest {
                     .andExpect(jsonPath("$.items[?(@.dataCategory == 'PRIVACY_DSR_RECORD')].eligible").value(2))
                     .andExpect(jsonPath("$.items[?(@.dataCategory == 'PRIVACY_DSR_RECORD')].applied").value(0));
             assertThat(description(old)).isNotNull();
-            ADMIN.update("""
-                    update saas.retention_policy set apply_enabled = true
-                     where tenant_id = sys.global_tenant_id() and data_category = 'PRIVACY_DSR_RECORD'""");
+            // the legal publisher switches the category on in the back-office, with the PO + DPO decision as reason
+            UUID publisher = UUID.randomUUID();
+            mvc.perform(put("/api/v1/platform/privacy/retention-policies/PRIVACY_DSR_RECORD/apply")
+                    .with(asOperator(publisher, PlatformOperator.LEGAL_PUBLISHER))
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":true}"))
+                    .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("reason-required"));
+            mvc.perform(put("/api/v1/platform/privacy/retention-policies/PRIVACY_DSR_RECORD/apply")
+                    .with(as(w.dpo())).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"enabled\":true,\"reason\":\"x\"}")).andExpect(status().is4xxClientError());
+            mvc.perform(put("/api/v1/platform/privacy/retention-policies/PRIVACY_DSR_RECORD/apply")
+                    .with(asOperator(publisher, PlatformOperator.LEGAL_PUBLISHER))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"enabled\":true,\"reason\":\"PO + DPO 2027-01: DSR records 1 year\"}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.applyEnabled").value(true));
+            mvc.perform(get("/api/v1/platform/privacy/retention-policies")
+                    .with(asOperator(publisher, PlatformOperator.LEGAL_PUBLISHER))).andExpect(status().isOk())
+                    .andExpect(jsonPath("$[?(@.dataCategory == 'PRIVACY_DSR_RECORD')].applyEnabled").value(true));
+            assertThat(ADMIN.queryForObject("""
+                    select count(*) from saas.platform_audit_event where action = 'privacy.RetentionApplySet'
+                       and actor_id = ? and detail->>'category' = 'PRIVACY_DSR_RECORD'""", Integer.class, publisher))
+                    .isEqualTo(1);
             mvc.perform(post("/api/v1/saas/privacy/retention-runs").with(as(w.dpo()))
                     .contentType(MediaType.APPLICATION_JSON).content("{\"dryRun\":false}")).andExpect(status().isOk())
                     .andExpect(jsonPath("$.items[?(@.dataCategory == 'PRIVACY_DSR_RECORD')].outcome")

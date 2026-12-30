@@ -107,6 +107,8 @@ export interface PolicyRow {
   anchorEvent: string;
   action: string;
   global: boolean;
+  /** BR-SAAS-082 / D-dev2-12: the retention job applies (not only counts) this category. */
+  applyEnabled?: boolean;
 }
 
 /** `RetentionAdminService.PolicyRequest`. */
@@ -134,6 +136,8 @@ export const privacyApi = {
   templates: (id: UUID) => http.get<NoticeTemplates>(`${BASE}/incidents/${id}/templates`),
   notifyTenant: (id: UUID, tenantId: UUID, channel: string) => http.post<IncidentView>(`${BASE}/incidents/${id}/notifications`, { tenantId, channel }),
   retention: () => http.get<PolicyRow[]>(`${BASE}/retention-policies`),
+  putRetentionApply: (category: string, enabled: boolean, reason: string) =>
+    http.put<PolicyRow>(`${BASE}/retention-policies/${encodeURIComponent(category)}/apply`, { enabled, reason }),
   putRetention: (category: string, body: PolicyRequest) => http.put<PolicyRow>(`${BASE}/retention-policies/${encodeURIComponent(category)}`, body),
 };
 

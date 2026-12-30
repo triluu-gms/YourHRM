@@ -454,7 +454,8 @@ public class TenantExportService {
             Instant expires = Instant.now().plus(Duration.ofDays(linkDays));
             platformTx.executeWithoutResult(st -> {
                 store.exportReady(tenant, r.id(), TenantExportWriter.FORMAT, key, fileName, hash, size,
-                        w.tableCount(), w.totalRows(), w.documentCount(), sealed, expires);
+                        w.tableCount(), w.totalRows(), w.documentCount(), sealed, expires, w.omittedColumns(),
+                        w.decryptedColumns());
                 Map<String, Object> d = new LinkedHashMap<>();
                 d.put("exportId", r.id().toString());
                 d.put("tables", w.tableCount());
@@ -462,6 +463,10 @@ public class TenantExportService {
                 d.put("documents", w.documentCount());
                 d.put("sha256", hash);
                 d.put("late", Instant.now().isAfter(r.dueAt()));
+                // D-dev2-02: complete only when no encrypted / pii:P3 column was left out
+                d.put("complete", w.omittedColumns().isEmpty());
+                d.put("omittedColumns", w.omittedColumns().size());
+                d.put("decryptedColumns", w.decryptedColumns().size());
                 platformAudit.record("TENANT_EXPORT_READY", tenant, d);
             });
             log.info("Tenant export {} of {} ready: {} tables, {} rows, {} documents, {} bytes", r.id(), t.slug(),

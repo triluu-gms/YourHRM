@@ -71,6 +71,13 @@ class PlatformPrivacyController {
         return call(() -> retention.put(category, body));
     }
 
+    /** BR-SAAS-082 / D-dev2-12: the retention job applies (not only counts) this category. */
+    @PutMapping("/retention-policies/{category}/apply")
+    @RequiresPlatformRole(LEGAL_PUBLISHER)
+    public PolicyRow putApply(@PathVariable String category, @RequestBody RetentionAdminService.ApplyRequest body) {
+        return call(() -> retention.setApply(category, body));
+    }
+
     @GetMapping("/incidents")
     @RequiresPlatformRole(SECURITY_OFFICER)
     public List<IncidentView> incidents() {

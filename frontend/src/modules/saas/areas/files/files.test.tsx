@@ -182,6 +182,25 @@ describe('ListExportButton', () => {
     expect(body).toEqual({ parameters: { q: 'an', status: 'ACTIVE' }, columns: ['employeeNo', 'fullName'], format: 'csv', lang: 'vi' });
   });
 
+  it('queues the same export in the background and points to My exports (BR-SAAS-053)', async () => {
+    let body: Record<string, unknown> | undefined;
+    server.use(
+      asMe(...ALL),
+      http.post(`${API}/saas/report-exports/lists/hr.employees`, async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ id: '018f0000-0000-7000-8000-0000000000e1', status: 'REQUESTED' }, { status: 202 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage(<ListExportButton listCode="hr.employees" filters={{ q: 'an' }} columns={['fullName']} />);
+    await user.click(await screen.findByRole('button', { name: /Export list/ }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Run in background' }));
+    expect(await within(dialog).findByText(/runs in the background/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: 'Open My exports' })).toHaveAttribute('href', '/saas/report-exports');
+    expect(body).toEqual({ parameters: { q: 'an' }, columns: ['fullName'], format: 'xlsx', lang: 'en' });
+  });
+
   it('shows 422 export-too-large in the dialog and is hidden without the permission', async () => {
     server.use(asMe(...ALL), http.post(`${API}/saas/exports/lists/hr.employees`, () => problem(422, 'export-too-large', 'x', { limit: 50000 })));
     const user = userEvent.setup();

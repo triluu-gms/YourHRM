@@ -11,7 +11,8 @@
       "tenantOps": "Ring, toggle & hạn mức",
       "notices": "Release note & bảo trì",
       "translations": "Gói bản dịch",
-      "lifecycle": "Vòng đời dữ liệu"
+      "lifecycle": "Vòng đời dữ liệu",
+      "tierMoves": "Cụm & chuyển tier"
     },
     "content": {
       "legal": "Nội dung pháp lý",

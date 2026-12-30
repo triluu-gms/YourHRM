@@ -191,6 +191,16 @@ final class TenantExportWriter implements AutoCloseable {
         zip.finish();
     }
 
+    /** {@code schema.table.column} of every column left out of the archive (no contributor supplies it). */
+    List<String> omittedColumns() {
+        return tables.stream().flatMap(e -> e.omittedColumns().stream().map(c -> e.table() + "." + c)).toList();
+    }
+
+    /** {@code schema.table.column} of every column a module contributor wrote in clear. */
+    List<String> decryptedColumns() {
+        return tables.stream().flatMap(e -> e.decryptedColumns().stream().map(c -> e.table() + "." + c)).toList();
+    }
+
     int tableCount() {
         return tables.size();
     }

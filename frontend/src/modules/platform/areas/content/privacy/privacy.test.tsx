@@ -190,10 +190,32 @@ describe('RetentionPoliciesPage', () => {
     await waitFor(() => expect(put).toEqual({ category: 'PAYROLL_RECORD', body: { retentionPeriod: 'P12Y', legalFloor: 'P10Y', anchorEvent: 'RECORD_DATE', action: 'ARCHIVE' } }));
   });
 
+  it('switches a category to applied with the decision as reason (BR-SAAS-082)', async () => {
+    let sent: unknown;
+    server.use(
+      operatorWith(R.LEGAL_PUBLISHER),
+      http.get(`${BASE}/retention-policies`, () => HttpResponse.json([policy({ applyEnabled: false })])),
+      http.put(`${BASE}/retention-policies/:category/apply`, async ({ params, request }) => {
+        sent = { category: String(params.category), ...((await request.json()) as object) };
+        return HttpResponse.json(policy({ applyEnabled: true }));
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage(<RetentionPoliciesPage />);
+    expect(await screen.findByText('Counts only')).toBeInTheDocument();
+    await user.click(screen.getByRole('switch', { name: 'Retention job applies PAYROLL_RECORD' }));
+    const modal = await screen.findByRole('dialog', { name: 'Let the retention job apply PAYROLL_RECORD' });
+    expect(within(modal).getByText(/cannot be undone/)).toBeInTheDocument();
+    await user.type(within(modal).getByRole('textbox'), 'PO + DPO 2027-01');
+    await user.click(within(modal).getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(sent).toEqual({ category: 'PAYROLL_RECORD', enabled: true, reason: 'PO + DPO 2027-01' }));
+  });
+
   it('hides editing from an operator who cannot publish', async () => {
     server.use(operatorWith(R.LEGAL_AUTHOR), http.get(`${BASE}/retention-policies`, () => HttpResponse.json([policy()])));
     renderPage(<RetentionPoliciesPage />);
     expect(await screen.findByText('PAYROLL_RECORD')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   });
 });

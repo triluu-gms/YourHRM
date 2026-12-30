@@ -15,9 +15,15 @@ public class RetentionStore {
     /**
      * @param retentionPeriod / legalFloor ISO-8601 periods (e.g. {@code P10Y}); legalFloor null = no statutory minimum
      * @param global          true for the platform row (no tenant override)
+     * @param applyEnabled    the retention job may apply (not only count) this category (BR-SAAS-082, D-dev2-12)
      */
     public record PolicyRow(String dataCategory, String retentionPeriod, String legalFloor, String anchorEvent,
-            String action, boolean global) {
+            String action, boolean global, boolean applyEnabled) {
+
+        public PolicyRow(String dataCategory, String retentionPeriod, String legalFloor, String anchorEvent,
+                String action, boolean global) {
+            this(dataCategory, retentionPeriod, legalFloor, anchorEvent, action, global, false);
+        }
     }
 
     private final SaasDb db;
@@ -29,13 +35,14 @@ public class RetentionStore {
     public List<PolicyRow> effective(UUID tenant) {
         return db.jdbc().sql("""
                         select distinct on (data_category) data_category, saas.retention_iso(retention_period),
-                               saas.retention_iso(legal_floor), anchor_event, action, tenant_id = sys.global_tenant_id()
+                               saas.retention_iso(legal_floor), anchor_event, action, tenant_id = sys.global_tenant_id(),
+                               apply_enabled
                           from saas.retention_policy
                          where tenant_id in (:t, sys.global_tenant_id())
                          order by data_category, (tenant_id = sys.global_tenant_id())""")
                 .param("t", tenant)
                 .query((rs, n) -> new PolicyRow(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
-                        rs.getString(5), rs.getBoolean(6)))
+                        rs.getString(5), rs.getBoolean(6), rs.getBoolean(7)))
                 .list();
     }
 

@@ -48,11 +48,22 @@ public class PlatformPrivacyStore {
     public List<PolicyRow> globalPolicies() {
         return db.jdbc().sql("""
                         select data_category, saas.retention_iso(retention_period), saas.retention_iso(legal_floor),
-                               anchor_event, action from saas.retention_policy
+                               anchor_event, action, apply_enabled from saas.retention_policy
                          where tenant_id = sys.global_tenant_id() order by data_category""")
                 .query((rs, n) -> new PolicyRow(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
-                        rs.getString(5), true))
+                        rs.getString(5), true, rs.getBoolean(6)))
                 .list();
+    }
+
+    /**
+     * Switches the apply mode of {@code category} on the platform row and every tenant override of it (a category
+     * decision of PO + DPO, D-dev2-12); returns how many rows changed.
+     */
+    public int setApplyEnabled(String category, boolean enabled) {
+        return db.jdbc().sql("""
+                        update saas.retention_policy set apply_enabled = :e
+                         where data_category = :c and apply_enabled <> :e""")
+                .param("e", enabled).param("c", category).update();
     }
 
     /** Insert or replace the platform row of {@code category}; the DB CHECK refuses a period below the floor. */

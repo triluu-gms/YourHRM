@@ -1,0 +1,19 @@
+# Secret scan of the repository (NFR-SAAS-009). Extends the default gitleaks rules. The allow-list holds only
+# values that are deliberately not secret: local development and test credentials, which never reach a deployed
+# environment (production secrets come from the secrets vault, ADR-0017).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Local development and test-only credentials"
+paths = [
+  '''frontend/package-lock\.json''',
+  '''(^|/)node_modules/''',
+  '''(^|/)build/''',
+]
+regexes = [
+  '''test-only-[a-z0-9-]+''',
+  '''(postgres|yhrm)_dev''',
+  '''yhrm_[a-z_]+_dev''',
+  '''dev-only-[a-z0-9-]+''',
+]

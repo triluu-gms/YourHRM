@@ -201,4 +201,49 @@ describe('LifecycleOpsPage', () => {
     await user.click(within(modal).getByRole('button', { name: 'End' }));
     await waitFor(() => expect(ended).toEqual({ reason: 'Training finished', id: sbx.id }));
   });
+
+  it('shows which protected columns an export leaves out and whether finished exports are complete (BR-SAAS-018)', async () => {
+    server.use(
+      sessionHandler(operator([R.PLATFORM_OPS])),
+      http.get(`${API}/platform/tenant-exports`, () =>
+        HttpResponse.json([
+          { ...exp, complete: false, omittedColumns: ['hr.person.national_id_enc', 'hr.person.tax_code_enc'] },
+          { ...exp, id: '018f0000-0000-7000-8000-0000000001e2', complete: true, omittedColumns: [] },
+        ]),
+      ),
+      http.get(`${API}/platform/purge-runs`, () => HttpResponse.json([])),
+      http.get(`${API}/platform/sandboxes`, () => HttpResponse.json([])),
+      http.get(`${API}/platform/tenant-exports/coverage`, () =>
+        HttpResponse.json({
+          tables: 1,
+          protectedColumns: 2,
+          contributedColumns: 1,
+          omittedColumns: 1,
+          complete: false,
+          contributors: ['vn.yourhrm.people.internal.PersonExportContributor'],
+          coverage: [
+            {
+              table: 'hr.person',
+              hasId: true,
+              columns: [
+                { name: 'national_id_enc', type: 'bytea', piiClass: 'P3', contributor: 'vn.yourhrm.people.internal.PersonExportContributor' },
+                { name: 'tax_code_enc', type: 'bytea', piiClass: 'P3', contributor: null },
+              ],
+            },
+          ],
+          problems: [{ contributor: 'vn.yourhrm.pay.BankExport', table: 'pay.ghost', column: null, problem: 'UNKNOWN_TABLE' }],
+        }),
+      ),
+    );
+    await changeLanguage('en');
+    renderConsole('/platform/ops/lifecycle');
+    expect(await screen.findByText('2 columns missing')).toBeInTheDocument();
+    expect(await screen.findByText('1/2 columns supplied by modules, 1 still left out')).toBeInTheDocument();
+    expect(screen.getByText('PersonExportContributor')).toBeInTheDocument();
+    expect(screen.getByText('tax_code_enc')).toBeInTheDocument();
+    expect(screen.getByText('Left out')).toBeInTheDocument();
+    expect(screen.getByText('Misdeclared contributors (1)')).toBeInTheDocument();
+    expect(screen.getByText(/BankExport: pay.ghost — UNKNOWN_TABLE/)).toBeInTheDocument();
+    expect(screen.getByText('Complete')).toBeInTheDocument();
+  });
 });
