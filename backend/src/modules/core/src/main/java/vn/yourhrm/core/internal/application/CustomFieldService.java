@@ -19,6 +19,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.CustomFieldTargetCatalogue;
 import vn.yourhrm.core.api.CustomFieldTargetCatalogue.CustomFieldTarget;
 import vn.yourhrm.core.api.CustomFields;
@@ -55,11 +56,14 @@ public class CustomFieldService implements CustomFields {
     private final AuthorizationService authz;
     private final SensitiveDataAccess sensitive;
     private final EnvelopeCipher cipher;
+    private final AuditLog audit;
     private final Map<String, Registered> targets = new LinkedHashMap<>();
 
     public CustomFieldService(JdbcClient jdbc, CoreJson json, AuthorizationService authz,
-            SensitiveDataAccess sensitive, EnvelopeCipher cipher, List<CustomFieldTargetCatalogue> catalogues) {
+            SensitiveDataAccess sensitive, EnvelopeCipher cipher, AuditLog audit,
+            List<CustomFieldTargetCatalogue> catalogues) {
         this.jdbc = jdbc;
+        this.audit = audit;
         this.json = json;
         this.authz = authz;
         this.sensitive = sensitive;
@@ -312,6 +316,30 @@ public class CustomFieldService implements CustomFields {
                     .param("enc", p3 ? seal(reg, table, recordId, context(d.id(), recordId), String.valueOf(v)) : null)
                     .param("u", user()).update();
         }
+    }
+
+    private static final Pattern IDENTIFIER = Pattern.compile("^[a-z][a-z0-9_]{0,62}$");
+
+    @Override
+    @Transactional
+    public int deleteForRecords(String schema, String table, Collection<UUID> recordIds) {
+        if (schema == null || table == null || !IDENTIFIER.matcher(schema).matches()
+                || !IDENTIFIER.matcher(table).matches()) {
+            throw new IllegalArgumentException("Invalid custom field target " + schema + "." + table);
+        }
+        List<UUID> ids = recordIds == null ? List.of()
+                : recordIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) {
+            return 0;
+        }
+        int deleted = jdbc.sql("""
+                        delete from core.custom_field_value
+                         where tenant_id = :t and target_schema = :s and target_table = :tb and target_id in (:ids)""")
+                .param("t", tenant()).param("s", schema).param("tb", table).param("ids", ids).update();
+        audit.record(new AuditLog.BusinessAction("CUSTOM_FIELD_VALUES_PURGED", "core", "custom_field_value", null, null,
+                Map.of("targetSchema", schema, "targetTable", table, "records", String.valueOf(ids.size()),
+                        "values", String.valueOf(deleted))));
+        return deleted;
     }
 
     @Override

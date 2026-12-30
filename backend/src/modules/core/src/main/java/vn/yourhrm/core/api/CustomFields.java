@@ -24,6 +24,17 @@ public interface CustomFields {
      */
     void save(String schema, String table, UUID recordId, Map<String, Object> values);
 
+    /**
+     * CORE-P2C-10: deletes every custom-field value (P0..P3, any field, active or not) of the given records of an
+     * entity, e.g. when People fully anonymises a person ({@code hr.person} and the person's {@code hr.employment}
+     * records). A system call of the owner module, which has already authorised the erasure: no user permission is
+     * checked here. Runs in Core's own transaction (idempotent: deleting again finds nothing) and audits
+     * {@code CUSTOM_FIELD_VALUES_PURGED} with counts only, never values or record ids.
+     *
+     * @return how many values were deleted
+     */
+    int deleteForRecords(String schema, String table, Collection<UUID> recordIds);
+
     /** Field code → error message for the given values; empty when valid. For import validators (dry run). */
     Map<String, String> validate(String schema, String table, Map<String, Object> values);
 

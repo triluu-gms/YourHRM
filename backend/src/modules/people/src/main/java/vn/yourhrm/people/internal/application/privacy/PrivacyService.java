@@ -17,6 +17,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.AuditLog.BusinessAction;
+import vn.yourhrm.core.api.CustomFields;
 import vn.yourhrm.core.api.DocumentGeneration;
 import vn.yourhrm.core.api.DocumentGeneration.GenerateRequest;
 import vn.yourhrm.people.api.PeoplePermissions;
@@ -91,11 +92,13 @@ public class PrivacyService implements PrivacyRequests {
     private final HrOutbox outbox;
     private final AuditLog audit;
     private final BusinessClock clock;
+    private final CustomFields customFields;
 
     public PrivacyService(HrDb db, HrJson json, PiiCipher cipher, EmployeeAccess access, PeopleLegalParameters legal,
             DocumentGeneration generation, ObjectProvider<SubjectKeys> subjectKeys, SensitiveDataAccess sensitive,
-            HrOutbox outbox, AuditLog audit, BusinessClock clock) {
+            HrOutbox outbox, AuditLog audit, BusinessClock clock, CustomFields customFields) {
         this.db = db;
+        this.customFields = customFields;
         this.json = json;
         this.cipher = cipher;
         this.access = access;
@@ -378,6 +381,19 @@ public class PrivacyService implements PrivacyRequests {
         outbox.publish(new PersonalDataChanged(t, personId, today, full
                 ? List.of("family_name", "given_name", "full_name", "birth_date", "national_id", "tax_code", "si_number")
                 : List.of("contact", "address", "bank_account"), null, null, null, "PERSON_ANONYMISED"));
+
+        // CORE-P2C-10: FULL also erases every custom-field value (P0..P3) of the person and of their employments;
+        // RESTRICTED keeps them. Core's own transaction, idempotent, after every People write above succeeded (a
+        // failure here rolls this one back) and before the irreversible shredding.
+        if (full) {
+            List<UUID> employments = j.sql("select id from hr.employment where tenant_id = :t and person_id = :p")
+                    .param("t", t).param("p", personId).query(UUID.class).list();
+            int values = customFields.deleteForRecords("hr", "person", List.of(personId))
+                    + customFields.deleteForRecords("hr", "employment", employments);
+            if (values > 0) {
+                cleared.add("custom field values (" + values + ")");
+            }
+        }
 
         // crypto-shredding last: irreversible, so only once every People write of this transaction succeeded
         int shredded = 0;
