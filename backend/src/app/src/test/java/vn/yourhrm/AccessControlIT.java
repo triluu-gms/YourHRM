@@ -154,14 +154,16 @@ class AccessControlIT extends IntegrationTest {
         // P2C (CORE-P2C-01): the line manager's MSS of T&A, People, Recruitment and Core
         assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id = ?",
                 String.class, systemRole(tenant, "LINE_MANAGER")))
-                .contains("att.mss.view", "att.team_calendar.view", "att.timesheet.signoff", "hr.mss.team.view",
+                .contains("att.mss.view", "att.team_calendar.view", "att.timesheet.signoff", "att.timesheet.view",
+                        "hr.mss.team.view",
                         "hr.mss.change.initiate", "hr.checklist_task.update", "hr.appraisal.review",
                         "rec.requisition.create", "rec.application.view_assigned", "core.org_chart.view")
                 .doesNotContain("att.menstrual_break.view", "att.leave_request.view_si_data", "att.punch.view",
-                        "hr.employee.view", "hr.compensation.view", "rec.application.view",
+                        "att.leave_request.view", "att.overtime.view", "att.trip.view", "att.shift_swap.view",
+                        "hr.ess.request", "hr.employee.view", "hr.compensation.view", "rec.application.view",
                         "rec.requisition.compensation_view");
         assertThat(ADMIN.queryForList("select distinct template_version from core.role where tenant_id = ? and is_system",
-                Integer.class, tenant)).containsExactly(6);
+                Integer.class, tenant)).containsExactly(7);
         // former employees keep their payslips and PIT certificates, not the loan pages (GAP-036)
         assertThat(ADMIN.queryForList("select permission_code from core.role_permission where role_id = ?",
                 String.class, systemRole(tenant, "FORMER_EMPLOYEE")))

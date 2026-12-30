@@ -36,7 +36,8 @@ public class SystemRoleService implements SystemRoles {
     // 5: merge of ta/p2 and pay/p2 into main: both version-4 changes, so tenants on either 4 sync again
     // 6: P2C round (Dev1): the P2 self-service and manager permissions of T&A, People, Recruitment, SaaS and Core go
     //    into ESS, LINE_MANAGER and FORMER_EMPLOYEE (decision CORE-P2C-01)
-    public static final int TEMPLATE_VERSION = 6;
+    // 7: P2C round 2 (R2-Dev1): LINE_MANAGER gains att.timesheet.view on the managed units (CORE-P2C-01 final)
+    public static final int TEMPLATE_VERSION = 7;
 
     private static final Logger log = LoggerFactory.getLogger(SystemRoleService.class);
 
@@ -93,14 +94,15 @@ public class SystemRoleService implements SystemRoles {
 
     /**
      * Time &amp; Attendance P2 for the line manager, derived scope = the managed units with their subtree: the MSS
-     * dashboard (BR-ATT-081), the team calendar (BR-ATT-069), the unit sign-off before the close (BR-ATT-078), the
-     * team's leave balances, planning overtime (BR-ATT-040) and rosters. Not the health data (menstrual break, SI
-     * claim data) nor the raw punches. Reading the team's timesheets, leave, overtime, trip and shift-swap records is
-     * not granted (ATT-061: the manager approves from the workflow task and opens evidence with view_attachment)
-     * until PM decides CORE-P2C-01.
+     * dashboard (BR-ATT-081), the team calendar (BR-ATT-069), reading the team's timesheets and the unit sign-off
+     * before the close (BR-ATT-078: one cannot sign what one cannot see, CORE-P2C-01), the team's leave balances,
+     * planning overtime (BR-ATT-040) and rosters. Not the health data (menstrual break, SI claim data) nor the raw
+     * punches. Reading the team's leave, overtime, trip and shift-swap records stays not granted (ATT-061, kept by
+     * CORE-P2C-01: the manager approves from the workflow task and opens evidence with view_attachment).
      */
     static final Set<String> ATTENDANCE_LINE_MANAGER_P2 = Set.of("att.mss.view", "att.team_calendar.view",
-            "att.timesheet.signoff", "att.leave_balance.view", "att.overtime.request", "att.roster.view");
+            "att.timesheet.view", "att.timesheet.signoff", "att.leave_balance.view", "att.overtime.request",
+            "att.roster.view");
 
     /**
      * People MSS for the line manager (BR-PPL-121/122, BR-PPL-060/062, BR-PPL-090..094): my team, initiating a
@@ -199,10 +201,12 @@ public class SystemRoleService implements SystemRoles {
 
     private final JdbcClient jdbc;
     private final ApplicationEventPublisher events;
+    private final SodService sod;
 
-    public SystemRoleService(JdbcClient jdbc, ApplicationEventPublisher events) {
+    public SystemRoleService(JdbcClient jdbc, ApplicationEventPublisher events, SodService sod) {
         this.jdbc = jdbc;
         this.events = events;
+        this.sod = sod;
     }
 
     @Override
@@ -222,6 +226,7 @@ public class SystemRoleService implements SystemRoles {
                 changed++;
             }
         }
+        sod.seedSystemRules(); // PAY-P2C-12: the system SoD rules come with the system roles (not counted)
         return changed;
     }
 
@@ -240,7 +245,11 @@ public class SystemRoleService implements SystemRoles {
                         select exists (select 1 from core.role where tenant_id = :t and is_system
                                           and template_version < :v)""")
                 .param("t", tenant).param("v", TEMPLATE_VERSION).query(Boolean.class).single();
-        return Boolean.TRUE.equals(outdated) ? syncSystemRoles() : 0;
+        if (Boolean.TRUE.equals(outdated)) {
+            return syncSystemRoles();
+        }
+        sod.seedSystemRules(); // PAY-P2C-12: idempotent, catches a module whose permissions were registered later
+        return 0;
     }
     // end Dev4 ta-p2-r4
 

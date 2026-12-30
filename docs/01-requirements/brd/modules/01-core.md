@@ -268,32 +268,32 @@ Cấu hình SSO, ánh xạ claim, bắt buộc áp dụng và phương án dự 
 | BR-CORE-114 | Core phải cung cấp **chế độ import số dư đầu kỳ** của import framework cho việc go-live của mọi tenant: nạp hàng loạt, bỏ qua workflow, giữ id tham chiếu bên ngoài để truy vết, hiệu lực theo ngày tại thời điểm chuyển đổi go-live, và báo cáo đối chiếu. Chế độ này thay thế chế độ chuyển đổi dữ liệu Oracle cũ (thay đổi 2026-10-16, D-09). | M | Được dùng bởi các mẫu BR-SAAS-069/071. Không chuyển đổi cơ sở dữ liệu cũ. |
 | BR-CORE-115 | Xuất dữ liệu theo lịch / tích hợp đầu ra (SFTP, webhook) phải cấu hình được theo tenant. | C | |
 
-### 4.11 Làm rõ theo quyết định Phase 2 (CORE-P2-01..45, CORE-P2C-01..05)
+### 4.11 Làm rõ theo quyết định Phase 2 (CORE-P2-01..45, CORE-P2C-01..15, PAY-P2C-12)
 
-Bảng dưới đây ghi cách hiểu đã chốt (hoặc đang chờ chốt, đánh dấu *chờ*) cho các BR ở trên; chi tiết và lý do ở `decision-log.md` §17. Khi bảng này khác câu chữ của BR thì bảng này được ưu tiên.
+Bảng dưới đây ghi cách hiểu đã chốt (hoặc đang chờ chốt, đánh dấu *chờ*) cho các BR ở trên; chi tiết và lý do ở `decision-log.md` §17 và §21 (vòng P2C, chốt 2026-12-30). Khi bảng này khác câu chữ của BR thì bảng này được ưu tiên.
 
 | BR | Quyết định | Nội dung đã chốt |
 |---|---|---|
-| BR-CORE-011 | CORE-P2C-03 *chờ* | Chưa có đơn vị ảo cấp tập đoàn: `legal_entity` của đơn vị vẫn bắt buộc, mỗi pháp nhân một gốc (DDL v0.4). Báo cáo cấp tập đoàn, nếu cần, dùng nhóm đơn vị riêng ở vòng sau. |
+| BR-CORE-011 | CORE-P2C-03 (đã chốt – hoãn) | Đáp ứng một phần: phần đơn vị ảo cấp tập đoàn (`legal_entity = null`) **không làm trong P2**. `org_unit_version.legal_entity_id` vẫn bắt buộc, mỗi pháp nhân một gốc (DDL v0.4). Nếu cần báo cáo cấp tập đoàn thì làm bằng "nhóm đơn vị" riêng, không tham gia cây, ở vòng sau khi PO có khách hàng cần. |
 | BR-CORE-013/014/015 | CORE-P2-03, 04, 05, 34, 40 | Tenant mới mặc định thay đổi tổ chức qua gói (trừ đổi tên); gói hồi tố cần quyền `core.reorg.backdate` + lý do, bị chặn khi vượt kỳ đã khóa; SPLIT mặc định đóng đơn vị nguồn; kỳ bị ảnh hưởng báo theo ngày `[hiệu lực, hôm qua]`; People chạy lại ánh xạ thì gói có thể về ACTIVE. |
 | BR-CORE-016 | CORE-P2-06, 07 | Người có `core.org_chart.view` thấy tên, chức danh người giữ vị trí; ảnh qua endpoint của People; xuất PNG hoãn. |
 | BR-CORE-022..024 | CORE-P2-08, 32, 33, 38, 44 | Kế hoạch nhân sự tạo đề xuất định biên (không tự ghi); Core không tự tạo vị trí; phát `core.HeadcountProposalResolved`; một quy tắc kiểm soát vị trí do Core sở hữu, ba lỗi toàn vẹn luôn chặn. |
-| BR-CORE-031 | CORE-P2C-01 *chờ* | Vai trò hệ thống phiên bản mẫu 6: ESS/LINE_MANAGER/FORMER_EMPLOYEE nhận quyền P2 của các module; quyền xem dữ liệu sức khỏe (T&A) không bao giờ cấp cho quản lý. |
-| BR-CORE-032 | CORE-P2C-02 *chờ* | "Quy tắc tùy chỉnh" = loại nhân viên và/hoặc khoảng bậc trong một thang ngạch (AND trong một quy tắc, hợp giữa các phép gán), tính theo ngày hiện tại từ dữ liệu People. |
+| BR-CORE-031 | CORE-P2C-01 (đã chốt) | Vai trò hệ thống phiên bản mẫu 7: ESS/LINE_MANAGER/FORMER_EMPLOYEE nhận quyền P2 của các module. LINE_MANAGER (phạm vi nhánh mình quản lý) có thêm **chỉ** `att.timesheet.view` để xem bảng công trước khi ký (BR-ATT-078). Vẫn giữ ATT-061 cho đơn nghỉ / OT / công tác / đổi ca: quản lý duyệt từ task workflow, xem lịch nhóm và MSS, mở chứng từ bằng `att.leave_request.view_attachment`; không cấp `att.leave_request.view`, `att.overtime.view`, `att.trip.view`, `att.shift_swap.view`. Không bao giờ cấp cho quản lý `att.menstrual_break.view`, `att.leave_request.view_si_data`, `att.punch.view`, `rec.requisition.compensation_view`. Người đã nghỉ việc không có `hr.ess.request`. |
+| BR-CORE-032 | CORE-P2C-02 (đã chốt) | "Quy tắc tùy chỉnh" = loại nhân viên và/hoặc khoảng bậc trong một thang ngạch (AND trong một quy tắc, hợp giữa các phép gán), tính theo ngày hiện tại từ dữ liệu People. |
 | BR-CORE-036 | CORE-P2-01, 02 | Cấp vai trò đặc quyền qua workflow `core.ROLE_GRANT`; Tenant Owner tự duyệt, có ghi cả lịch sử workflow và audit. |
-| BR-CORE-037 | CORE-P2-16, 29, 30, 31 | SoD SAME_ACTOR có hướng; chỉ quy tắc BLOCK loại người duyệt khỏi bước, WARN chỉ cảnh báo; bước duyệt khai báo mã quyền. |
+| BR-CORE-037 | CORE-P2-16, 29, 30, 31, PAY-P2C-12 | SoD SAME_ACTOR có hướng; chỉ quy tắc BLOCK loại người duyệt khỏi bước, WARN chỉ cảnh báo; bước duyệt khai báo mã quyền. Core seed quy tắc hệ thống `PAY_PIT_ISSUE_SIGN` (SAME_ACTOR `pay.pit.declaration` → `pay.pit_sign.execute`, WARN, ACTIVE) cho tenant mới và tenant đang có (cùng lúc đồng bộ vai trò hệ thống, job hằng ngày, idempotent). Tenant nâng lên BLOCK hoặc đặt INACTIVE được, không xóa được; tenant đã tự tạo quy tắc cùng cặp quyền thì không seed trùng. |
 | BR-CORE-041 | CORE-P2-41, 43, 45 | Tra cứu người dùng (bộ chọn) trả trường tối thiểu, mọi người dùng đăng nhập tra được, không lọc phạm vi. |
 | BR-CORE-055 | CORE-P2-10 | Ủy quyền hết hạn/thu hồi thì task trả về người ủy quyền, có thông báo. |
 | BR-CORE-057 | CORE-P2-09, CORE-P2C | SLA tính theo giờ làm T2–T6 08–12, 13–17 và bỏ qua ngày lễ của lịch T&A theo pháp nhân (C-14). |
 | BR-CORE-059 | CORE-P2-11 | Trang duyệt qua link e-mail không hiện tóm tắt nội dung. |
 | BR-CORE-072/073 | CORE-P2-13, 14, 15, 35 | Bản tin tổng hợp chỉ có tiêu đề + link; giờ yên lặng không áp cho SECURITY, PAYSLIP, sự kiện `mandatory` và task workflow có SLA/quá hạn; SMS/ZNS/push cũng tuân theo giờ yên lặng và lịch gửi; kênh dự phòng đi qua adapter của SaaS. |
-| BR-CORE-080..082 | CORE-P2C-04 *chờ* | Danh mục phường/xã sau sáp nhập và chi nhánh ngân hàng nạp qua release file khi có nguồn chính thức `[verify-legal]`; chưa phát hành dữ liệu. |
-| BR-CORE-086 | CORE-P2-12, 37 | Giá trị P3 của trường tùy chỉnh mã hóa theo khóa chủ thể (bản ghi gắn người) hoặc khóa tenant; màn nhập giá trị dùng chung cho mọi module. |
+| BR-CORE-080..082 | CORE-P2C-04 (đã chốt – quy tắc tạm) | Danh mục phường/xã sau sáp nhập và chi nhánh ngân hàng nạp qua release file khi có nguồn chính thức `[verify-legal]`; chưa phát hành dữ liệu. |
+| BR-CORE-086 | CORE-P2-12, 37, CORE-P2C-10, 15 | Giá trị P3 của trường tùy chỉnh mã hóa theo khóa chủ thể (bản ghi gắn người) hoặc khóa tenant; màn nhập giá trị dùng chung cho mọi module. Khi People ẩn danh FULL một người (hết hạn lưu hoặc DSR xóa được chấp nhận), mọi giá trị trường tùy chỉnh (P0–P3) của `hr.person` và các `hr.employment` của người đó bị xóa qua `CustomFields.deleteForRecords` (audit `CUSTOM_FIELD_VALUES_PURGED`, chỉ số lượng); ẩn danh RESTRICTED không đổi. Bản xuất tenant chứa `value_enc` ở dạng rõ (chủ thể đã crypto-shred → null) và số tài khoản ngân hàng của pháp nhân; `core.import_row.payload_enc` không xuất theo thiết kế (`TRANSIENT_STAGING`). |
 | BR-CORE-087/088 | CORE-P2-24, 28 | Phân phối thông báo master data bằng job theo tenant có retry; tỷ giá do tenant tự nhập/import. |
 | BR-CORE-094 | CORE-P2-18, 19, 22, 23, 25 | Sự kiện chưa phân loại vào nhóm lưu lâu nhất; WORM anchor giữ 11 năm; kiểm chuỗi hằng ngày phần mới, Chủ nhật toàn bộ. |
 | BR-CORE-103 | CORE-P2-27 | Chưa chọn nhà cung cấp ký điện tử; có interface và provider giả. |
 | BR-CORE-104 | CORE-P2-17, 26, 42 | Không xóa khi gói pháp lý chưa có sàn lưu trữ; tenant chỉ được kéo dài; thời hạn hồ sơ tính từ lần nghỉ việc cuối. |
-| NFR-CORE-010/014 | CORE-P2C-05 *chờ* | Quét mã độc qua cổng `MalwareScanner` (ClamAV hoặc chữ ký thử), quá 60 s là lỗi; giới hạn tần suất 1200/phút/người dùng, 12000/phút/tenant, trả 429. |
+| NFR-CORE-010/014 | CORE-P2C-05 (đã chốt) | Quét mã độc qua cổng `MalwareScanner`; production dùng `mode=clamav` (clamd), trừ khi object storage production tự quét và được Security Officer chấp nhận. Profile `prod`/`production` từ chối khởi động khi `mode=signature` (chỉ EICAR) hoặc khi không có máy quét mà storage không tự quét; không có máy quét thật thì tài liệu giữ PENDING → ERROR (fail closed). Quá 60 s là lỗi. Giới hạn tần suất 1200/phút/người dùng, 12000/phút/tenant, trả 429 + `Retry-After`; bộ đếm trong bộ nhớ chỉ dùng khi chạy một instance API `[infra]`. |
 
 ---
 

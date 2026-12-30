@@ -96,6 +96,13 @@ yhrm:
   #   gotenberg:
   #     url: ${YHRM_GOTENBERG_URL}
   #     timeout-seconds: 30
+  #   # Antivirus of uploads (NFR-CORE-010). Under a prod / production profile the start is refused with mode=signature
+  #   # (EICAR only) and without a scanner unless the object storage scans uploads itself (CORE-P2C-05).
+  #   malware-scan:
+  #     mode: clamav
+  #     clamd:
+  #       host: ${YHRM_CLAMD_HOST}
+  #       port: 3310
   people:
     datasource:
       username: ${YHRM_DB_HR_USER:yhrm_app_hr}

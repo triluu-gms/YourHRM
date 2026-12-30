@@ -130,6 +130,63 @@ public class SodService implements SegregationOfDuties {
                 .update();
     }
 
+    // ------------------------------------------------------------------------------------ system rules
+
+    /** A SoD rule Core seeds in every tenant ({@code is_system}); the tenant may change its level or deactivate it. */
+    record SystemRule(String code, String name, String ruleType, String permissionA, String permissionB,
+            String processTypeCode, String enforcement) {
+    }
+
+    /**
+     * PAY-P2C-12 (PAY-P2-23): the issuer of a PIT withholding certificate signs it = WARN by default; the tenant may
+     * raise it to BLOCK or set it INACTIVE on the SoD screen. Codes of the Payroll catalogue (Core does not depend on
+     * Payroll).
+     */
+    static final List<SystemRule> SYSTEM_RULES = List.of(new SystemRule("PAY_PIT_ISSUE_SIGN",
+            "Người phát hành chứng từ khấu trừ TNCN tự ký / Issuer signs own PIT certificate", "SAME_ACTOR",
+            "pay.pit.declaration", "pay.pit_sign.execute", "pay.PIT_CERTIFICATE", "WARN"));
+
+    /**
+     * Seeds the missing {@link #SYSTEM_RULES} in the bound tenant (PAY-P2C-12): idempotent, run at provisioning and by
+     * Core's daily job with the system roles, so new and existing tenants get them. A rule is skipped when the tenant
+     * already has one with its code (whatever the tenant changed: level, status), when the tenant made its own rule
+     * on the same type and permission pair (no duplicate), or while a permission is not in the catalogue yet (the
+     * module is not deployed; the next run seeds it). The process type is kept only when it is registered
+     * ({@code core.process_type} FK); otherwise the rule applies to that permission pair on any object, which is what
+     * the owner module's SAME_ACTOR check asks.
+     *
+     * @return the rules inserted
+     */
+    @Transactional
+    public int seedSystemRules() {
+        UUID t = tenant();
+        int inserted = 0;
+        for (SystemRule r : SYSTEM_RULES) {
+            Boolean wanted = jdbc.sql("""
+                            select not exists (select 1 from core.sod_rule where tenant_id = :t
+                                                  and (code = :code or (rule_type = :type and permission_code_a = :a
+                                                                         and permission_code_b = :b)))
+                               and (select count(*) from core.permission
+                                     where permission_code in (:a, :b) and is_active) = 2""")
+                    .param("t", t).param("code", r.code()).param("type", r.ruleType()).param("a", r.permissionA())
+                    .param("b", r.permissionB()).query(Boolean.class).single();
+            if (!Boolean.TRUE.equals(wanted)) {
+                continue;
+            }
+            inserted += jdbc.sql("""
+                            insert into core.sod_rule (tenant_id, id, code, name, rule_type, permission_code_a,
+                                   permission_code_b, process_type_code, enforcement, is_system, status)
+                            values (:t, :id, :code, :name, :type, :a, :b,
+                                    (select process_type_code from core.process_type where process_type_code = :pt),
+                                    :enf, true, 'ACTIVE')
+                            on conflict (tenant_id, code) do nothing""")
+                    .param("t", t).param("id", Ids.newId()).param("code", r.code()).param("name", r.name())
+                    .param("type", r.ruleType()).param("a", r.permissionA()).param("b", r.permissionB())
+                    .param("pt", r.processTypeCode()).param("enf", r.enforcement()).update();
+        }
+        return inserted;
+    }
+
     // ------------------------------------------------------------------------------------ checks
 
     /**

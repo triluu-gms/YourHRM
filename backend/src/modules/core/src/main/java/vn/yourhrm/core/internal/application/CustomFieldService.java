@@ -19,6 +19,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.CustomFieldTargetCatalogue;
 import vn.yourhrm.core.api.CustomFieldTargetCatalogue.CustomFieldTarget;
 import vn.yourhrm.core.api.CustomFields;
@@ -55,11 +56,14 @@ public class CustomFieldService implements CustomFields {
     private final AuthorizationService authz;
     private final SensitiveDataAccess sensitive;
     private final EnvelopeCipher cipher;
+    private final AuditLog audit;
     private final Map<String, Registered> targets = new LinkedHashMap<>();
 
     public CustomFieldService(JdbcClient jdbc, CoreJson json, AuthorizationService authz,
-            SensitiveDataAccess sensitive, EnvelopeCipher cipher, List<CustomFieldTargetCatalogue> catalogues) {
+            SensitiveDataAccess sensitive, EnvelopeCipher cipher, AuditLog audit,
+            List<CustomFieldTargetCatalogue> catalogues) {
         this.jdbc = jdbc;
+        this.audit = audit;
         this.json = json;
         this.authz = authz;
         this.sensitive = sensitive;
@@ -314,6 +318,30 @@ public class CustomFieldService implements CustomFields {
         }
     }
 
+    private static final Pattern IDENTIFIER = Pattern.compile("^[a-z][a-z0-9_]{0,62}$");
+
+    @Override
+    @Transactional
+    public int deleteForRecords(String schema, String table, Collection<UUID> recordIds) {
+        if (schema == null || table == null || !IDENTIFIER.matcher(schema).matches()
+                || !IDENTIFIER.matcher(table).matches()) {
+            throw new IllegalArgumentException("Invalid custom field target " + schema + "." + table);
+        }
+        List<UUID> ids = recordIds == null ? List.of()
+                : recordIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) {
+            return 0;
+        }
+        int deleted = jdbc.sql("""
+                        delete from core.custom_field_value
+                         where tenant_id = :t and target_schema = :s and target_table = :tb and target_id in (:ids)""")
+                .param("t", tenant()).param("s", schema).param("tb", table).param("ids", ids).update();
+        audit.record(new AuditLog.BusinessAction("CUSTOM_FIELD_VALUES_PURGED", "core", "custom_field_value", null, null,
+                Map.of("targetSchema", schema, "targetTable", table, "records", String.valueOf(ids.size()),
+                        "values", String.valueOf(deleted))));
+        return deleted;
+    }
+
     @Override
     @Transactional(readOnly = true)
     public Map<String, String> validate(String schema, String table, Map<String, Object> values) {
@@ -501,6 +529,27 @@ public class CustomFieldService implements CustomFields {
     }
 
     // ================================================================================================ helpers
+
+    /**
+     * CORE-P2C-15: the clear value of a stored P3 envelope ({@code value_enc}) for the tenant export, without any user
+     * check (the export runs as the tenant, no user). Subject-bound targets open with the subject's key; organisation
+     * targets and values sealed before CORE-P2-12 with the tenant key. Null when the subject's key was destroyed
+     * (crypto-shredded) or when the subject cannot be resolved (target no longer registered).
+     */
+    public String openForExport(UUID defId, String schema, String table, UUID recordId, byte[] envelope) {
+        if (envelope == null) {
+            return null;
+        }
+        Registered reg = targets.get(schema + "." + table);
+        try {
+            EnvelopeCipher.Subject subject = reg == null ? null : subject(reg, table, recordId);
+            return cipher.open(tenant(), subject, context(defId, recordId), envelope);
+        } catch (EnvelopeCipher.SubjectShreddedException shredded) {
+            return null;
+        } catch (IllegalStateException unresolved) {
+            return null; // subject-sealed but the target is gone: nothing that can be given back
+        }
+    }
 
     private Registered registered(String schema, String table) {
         Registered r = targets.get(schema + "." + table);
