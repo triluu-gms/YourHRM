@@ -14,6 +14,7 @@
     }
   },
   "area": {
+    "cvCrossBorder": {"title": "Before switching on the cross-border CV parser, confirm the company has:", "processingContract": "A personal data processing contract with the CV parsing provider", "transferAssessment": "A cross-border transfer impact assessment (Decree 13/2023, Art. 25)", "candidateNotice": "A career-site privacy notice that states the CV is transferred abroad"},
     "candidates": {
       "title": "Candidates",
       "subTitle": "Search by name (accent-insensitive), e-mail or phone",

@@ -61,6 +61,7 @@
       "removed": "Value removed"
     },
     "set": {
+      "confirmRequired": "Confirm this before switching the setting on",
       "title": "Set a value",
       "submit": "Set value",
       "level": "Level",
