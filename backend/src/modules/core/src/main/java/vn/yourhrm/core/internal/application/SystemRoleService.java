@@ -94,12 +94,13 @@ public class SystemRoleService implements SystemRoles {
     /**
      * Time &amp; Attendance P2 for the line manager, derived scope = the managed units with their subtree: the MSS
      * dashboard (BR-ATT-081), the team calendar (BR-ATT-069), the unit sign-off before the close (BR-ATT-078), the
-     * team's timesheets, leave, balances, overtime (planning it too, BR-ATT-040), trips, shift swaps and rosters.
-     * Not the health data (menstrual break, SI claim data) nor the raw punches.
+     * team's leave balances, planning overtime (BR-ATT-040) and rosters. Not the health data (menstrual break, SI
+     * claim data) nor the raw punches. Reading the team's timesheets, leave, overtime, trip and shift-swap records is
+     * not granted (ATT-061: the manager approves from the workflow task and opens evidence with view_attachment)
+     * until PM decides CORE-P2C-01.
      */
     static final Set<String> ATTENDANCE_LINE_MANAGER_P2 = Set.of("att.mss.view", "att.team_calendar.view",
-            "att.timesheet.signoff", "att.timesheet.view", "att.leave_request.view", "att.leave_balance.view",
-            "att.overtime.view", "att.overtime.request", "att.trip.view", "att.shift_swap.view", "att.roster.view");
+            "att.timesheet.signoff", "att.leave_balance.view", "att.overtime.request", "att.roster.view");
 
     /**
      * People MSS for the line manager (BR-PPL-121/122, BR-PPL-060/062, BR-PPL-090..094): my team, initiating a

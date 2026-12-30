@@ -80,11 +80,14 @@ class ArchitectureTest {
         // of an operator request for the audit); none reads tenant, user or operator from them. IdempotencyKeyResolver
         // reads the standard Idempotency-Key of a public API write (ADR-0014 §3); the key is stored per tenant (from
         // the credential) and client, so it never decides the tenant (PM decision D-dev4-14, 2026-12-16).
+        // AgentApiController (P2C Dev3, BR-ATT-021) reads the X-Device-Credential of an on-premise connector agent:
+        // the tenant comes from the verified credential (AgentApiService, SHA-256 match), never from a tenant header.
         noClasses().that().resideInAPackage("vn.yourhrm..")
                 .and().doNotHaveSimpleName("TenantContextFilter")
                 .and().doNotHaveSimpleName("PlatformOperatorFilter")
                 .and().doNotHaveSimpleName("ClientInfoResolver")
                 .and().doNotHaveSimpleName("IdempotencyKeyResolver")
+                .and().doNotHaveSimpleName("AgentApiController")
                 .should().callMethod(jakarta.servlet.http.HttpServletRequest.class, "getHeader", String.class)
                 .orShould().dependOnClassesThat().haveFullyQualifiedName("org.springframework.web.bind.annotation.RequestHeader")
                 .because("ADR-0003: tenant and user come only from the validated JWT, never from headers")
