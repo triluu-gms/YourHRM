@@ -6,7 +6,7 @@ import vn.yourhrm.saas.api.TenantExportExclusion;
 import vn.yourhrm.saas.api.TenantExportExclusions;
 
 /**
- * People columns left out of the full tenant export by design (SAAS-P2C-02; declared by R2-Dev2, P2C2-INTEGRATE): the
+ * People columns left out of the full tenant export by design (SAAS-P2C-02; declared by R2-Dev2): the
  * SHA-256 of a pre-boarding invitation link secret (a credential verifier).
  */
 @Component

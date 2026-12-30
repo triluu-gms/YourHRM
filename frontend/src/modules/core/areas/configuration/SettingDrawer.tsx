@@ -191,7 +191,7 @@ function SetValueForm({ setting }: { setting: Setting }) {
   const levels = SETTING_LEVELS.filter((l) => setting.allowedLevels.includes(l));
   const type = setting.valueType;
   const value = Form.useWatch('value', form);
-  // P2C2-INTEGRATE (REC-P2C-07): statements a module asks the admin to tick before switching its setting on
+  // REC-P2C-07: statements a module asks the admin to tick before switching its setting on
   const confirmation = useShellRegistry().settingEnableConfirmations?.[setting.key];
   const mustConfirm = !!confirmation && type === 'BOOL' && value === true && setting.tenantValue !== true;
   const initialValue = toEditorValue(type, setting.tenantValue) ?? (type === 'BOOL' ? false : undefined);

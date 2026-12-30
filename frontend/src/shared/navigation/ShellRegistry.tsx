@@ -34,7 +34,7 @@ export interface ShellRegistry {
   workflowSubjectPanels?: Record<string, ComponentType<{ subjectId: string }>>;
   /**
    * Statements the tenant admin must tick before a BOOL setting of the module is switched on in Core's settings
-   * screen, keyed by setting key (P2C2-INTEGRATE, REC-P2C-07: `rec.cv_parser_cross_border_opt_in`). The change
+   * screen, keyed by setting key (REC-P2C-07: `rec.cv_parser_cross_border_opt_in`). The change
    * itself stays audited by Core's settings service.
    */
   settingEnableConfirmations?: Record<string, SettingEnableConfirmation>;

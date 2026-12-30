@@ -79,10 +79,8 @@ class TenantExportCoverageIT extends IntegrationTest {
         List<String> omitted = r.coverage().stream().flatMap(t -> t.columns().stream()
                 .filter(c -> c.contributor() == null).map(c -> t.table() + "." + c.name())).sorted().toList();
         System.out.println("TENANT-EXPORT-OMITTED " + omitted);
-        // P2C2-INTEGRATE: only Core's two encrypted columns remain, supplied by CoreTenantExportContributors
-        // (CORE-P2C-15, r2dev1/core): with both branches merged the export is complete
-        assertThat(omitted).isSubsetOf("core.legal_entity_bank_account.account_no_enc",
-                "core.custom_field_value.value_enc");
+        // CORE-P2C-15 + SAAS-P2C-01/02: with Core's contributors in place the export is complete
+        assertThat(omitted).isEmpty();
         // a text *_bidx never comes out of the row reader
         assertThat(ADMIN.queryForList("""
                 select column_name from saas.tenant_export_columns('saas.api_client') where exported""", String.class))

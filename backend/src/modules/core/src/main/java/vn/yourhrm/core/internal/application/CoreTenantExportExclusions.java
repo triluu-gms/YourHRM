@@ -6,8 +6,8 @@ import vn.yourhrm.saas.api.TenantExportExclusion;
 import vn.yourhrm.saas.api.TenantExportExclusions;
 
 /**
- * Core columns left out of the full tenant export by design (SAAS-P2C-02, CORE-P2C-15; declared by R2-Dev2,
- * P2C2-INTEGRATE): the import staging rows (temporary, destroyed after 30 days), the per-job data key that seals them,
+ * Core columns left out of the full tenant export by design (SAAS-P2C-02, CORE-P2C-15; declared by R2-Dev2):
+ * the import staging rows (temporary, destroyed after 30 days), the per-job data key that seals them,
  * and the hash of a workflow action link secret. The audit-chain hashes are integrity evidence, not secrets: they are
  * exported as ordinary columns.
  */

@@ -23,9 +23,8 @@ import vn.yourhrm.saas.api.TenantExportContributor;
  * </ul>
  * {@code core.import_row.payload_enc} is not exported by design: transient import staging, purged 30 days after the
  * commit (reason {@code TRANSIENT_STAGING}, decision CORE-P2C-15).
- * P2C2-INTEGRATE (R2-Dev2): declare it through the exclusion SPI of {@link TenantExportContributor}
- * ({@code excludedColumns()}: {@code payload_enc -> TRANSIENT_STAGING}) once that SPI is merged; it is not on this
- * branch yet. Values never reach logs, events or exceptions.
+ It is declared through the exclusion SPI in {@link CoreTenantExportExclusions}. Values never reach logs, events or
+ * exceptions.
  */
 final class CoreTenantExportContributors {
 

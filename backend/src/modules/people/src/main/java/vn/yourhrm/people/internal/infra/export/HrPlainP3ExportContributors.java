@@ -16,8 +16,8 @@ import vn.yourhrm.saas.api.TenantExportContributor;
 
 /**
  * People columns stored in clear but classified {@code pii:P3} (sensitive: they may reveal health or pregnancy), which
- * the platform export therefore does not read itself (BR-SAAS-018; added by R2-Dev2 so the export can be complete,
- * P2C2-INTEGRATE): {@code hr.special_status.status_type} and {@code hr.ext_att_absence.absence_type_code} /
+ * the platform export therefore does not read itself (BR-SAAS-018; added by R2-Dev2 so the export can be complete):
+ * {@code hr.special_status.status_type} and {@code hr.ext_att_absence.absence_type_code} /
  * {@code is_protective}. The values are the tenant's own data, read in the tenant's People transaction (RLS) and
  * written as they are; the archive itself is encrypted.
  */
