@@ -201,10 +201,12 @@ public class SystemRoleService implements SystemRoles {
 
     private final JdbcClient jdbc;
     private final ApplicationEventPublisher events;
+    private final SodService sod;
 
-    public SystemRoleService(JdbcClient jdbc, ApplicationEventPublisher events) {
+    public SystemRoleService(JdbcClient jdbc, ApplicationEventPublisher events, SodService sod) {
         this.jdbc = jdbc;
         this.events = events;
+        this.sod = sod;
     }
 
     @Override
@@ -224,6 +226,7 @@ public class SystemRoleService implements SystemRoles {
                 changed++;
             }
         }
+        sod.seedSystemRules(); // PAY-P2C-12: the system SoD rules come with the system roles (not counted)
         return changed;
     }
 
@@ -242,7 +245,11 @@ public class SystemRoleService implements SystemRoles {
                         select exists (select 1 from core.role where tenant_id = :t and is_system
                                           and template_version < :v)""")
                 .param("t", tenant).param("v", TEMPLATE_VERSION).query(Boolean.class).single();
-        return Boolean.TRUE.equals(outdated) ? syncSystemRoles() : 0;
+        if (Boolean.TRUE.equals(outdated)) {
+            return syncSystemRoles();
+        }
+        sod.seedSystemRules(); // PAY-P2C-12: idempotent, catches a module whose permissions were registered later
+        return 0;
     }
     // end Dev4 ta-p2-r4
 

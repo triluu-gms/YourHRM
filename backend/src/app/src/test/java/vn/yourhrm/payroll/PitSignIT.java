@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
+import vn.yourhrm.core.api.SystemRoles;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.infra.pitsign.FakePitCertificateSigner;
 import vn.yourhrm.people.PersonTestData;
@@ -30,6 +31,9 @@ import vn.yourhrm.support.TestFixtures.TestUser;
  * asynchronous signature is refreshed; unsigned certificates cannot be sent; signing needs {@code pay.pit_sign.execute}.
  */
 class PitSignIT extends IntegrationTest {
+
+    @Autowired
+    SystemRoles systemRoles;
 
     static final String PIT = "/api/v1/payroll/pit";
     static final String SIGN = PIT + "/sign";
@@ -223,6 +227,16 @@ class PitSignIT extends IntegrationTest {
     @Test
     void issuingAndSigningAreSeparateDutiesWarnedThenBlocked() throws Exception {
         PitCertificateIT.World w = PitCertificateIT.world(mvc, events, "pay-pit-sign-sod");
+        // PAY-P2C-12: provisioning seeds Core's system SoD rule PAY_PIT_ISSUE_SIGN at WARN
+        vn.yourhrm.shared.common.tenancy.TenantContext.callWith(
+                new vn.yourhrm.shared.common.tenancy.TenantContext(w.tenant(), null, null, "t", null),
+                systemRoles::syncSystemRoles);
+        assertThat(ADMIN.queryForMap("""
+                select enforcement, is_system, status, permission_code_a, permission_code_b from core.sod_rule
+                 where tenant_id = ? and code = 'PAY_PIT_ISSUE_SIGN'""", w.tenant()))
+                .containsEntry("enforcement", "WARN").containsEntry("is_system", true)
+                .containsEntry("status", "ACTIVE").containsEntry("permission_code_a", PayrollPermissions.PIT_DECLARATION)
+                .containsEntry("permission_code_b", PayrollPermissions.PIT_SIGN);
         TestUser cb = w.cb();
         UUID signRole = FIX.role(w.tenant(), "PAY_SIGN_ONLY", false, PayrollPermissions.PIT_SIGN,
                 PayrollPermissions.PIT_VIEW);
@@ -263,12 +277,10 @@ class PitSignIT extends IntegrationTest {
         assertThat(ADMIN.queryForObject("select sod_warning from pay.pit_certificate_sign where certificate_id = ?",
                 String.class, own)).isEqualTo("PAY_PIT_ISSUE_SIGN");
 
-        // the tenant raises it to BLOCK with a Core SoD rule
-        ADMIN.update("""
-                insert into core.sod_rule (tenant_id, code, name, rule_type, permission_code_a, permission_code_b,
-                                           process_type_code, enforcement)
-                values (?, 'PIT_ISSUE_SIGN', 'Người phát hành không ký chứng từ', 'SAME_ACTOR', ?, ?, null,
-                        'BLOCK')""", w.tenant(), PayrollPermissions.PIT_DECLARATION, PayrollPermissions.PIT_SIGN);
+        // the tenant raises the seeded system rule to BLOCK on Core's SoD screen (PAY-P2C-12)
+        assertThat(ADMIN.update("""
+                update core.sod_rule set enforcement = 'BLOCK' where tenant_id = ? and code = 'PAY_PIT_ISSUE_SIGN'""",
+                w.tenant())).isEqualTo(1);
         UUID blocked = issue(both, series, "EMPLOYEE", "employmentId", w.ea());
         mvc.perform(post(SIGN + "/certificates/" + blocked).with(as(both)))
                 .andExpect(status().isUnprocessableContent())
