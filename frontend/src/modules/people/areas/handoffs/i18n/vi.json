@@ -37,7 +37,16 @@
     "signatoryName": "Người ký",
     "signatoryTitle": "Chức vụ người ký",
     "reasonCode": "Lý do",
-    "reason": "Diễn giải"
+    "reason": "Diễn giải",
+    "gender": "Giới tính",
+    "nationality": "Quốc tịch",
+    "fromHandoff": "Từ Tuyển dụng: {value}. Chỉ chọn mã khác nếu mã này sai.",
+    "effectiveDate": "Ngày hiệu lực",
+    "orgUnit": "Đơn vị",
+    "location": "Nơi làm việc",
+    "jobTitle": "Chức danh",
+    "grade": "Ngạch/bậc",
+    "manager": "Quản lý trực tiếp"
   },
   "accept": {
     "action": "Nhận hồ sơ",
@@ -45,7 +54,8 @@
     "hint": "Hệ thống tạo nhân viên chờ nhận việc, phân công, hợp đồng nháp và bản ghi lương rồi gửi duyệt tuyển dụng. Số giấy tờ và lương được lấy từ Tuyển dụng nếu bạn để trống.",
     "offer": "Theo offer: nhận việc {start}, hợp đồng {contract}",
     "submit": "Nhận và tạo nhân viên",
-    "done": "Đã tạo nhân viên {employeeNo}"
+    "done": "Đã tạo nhân viên {employeeNo}",
+    "wrongCode": "Mã này không có trong danh mục: hãy chọn mã đúng"
   },
   "reject": {
     "action": "Từ chối",
@@ -58,5 +68,26 @@
     "DATA_INCOMPLETE": "Thiếu dữ liệu",
     "NOT_ELIGIBLE": "Không đủ điều kiện",
     "OTHER": "Khác"
+  },
+  "warning": {
+    "handoff-bank-skipped": "Tài khoản ngân hàng từ Tuyển dụng chưa được ghi ({reason}): hãy nhập tay",
+    "holder-name-mismatch": "Tên chủ tài khoản khác tên nhân viên",
+    "account-shared": "Số tài khoản đã đăng ký cho nhân viên khác",
+    "account-differs": "Nhân viên đã có tài khoản lương chính; tài khoản từ Tuyển dụng khác và không được ghi"
+  },
+  "review": {
+    "title": "Đóng xem lại: {name}",
+    "resolution": "Đã xử lý thế nào",
+    "hint": "Ví dụ: đã hủy tuyển, đã mở hồ sơ nghỉ việc, đã áp dụng ngày vào làm mới (bắt buộc, tối đa 500 ký tự)."
+  },
+  "transfer": {
+    "action": "Tạo điều chuyển",
+    "title": "Điều chuyển nội bộ: {name}",
+    "hint": "Ghi thay đổi công việc cho quan hệ lao động hiện tại, điền sẵn từ hồ sơ bàn giao; đi theo quy trình duyệt và quyết định như thường lệ. Khi có hiệu lực, hồ sơ được đóng và báo lại Tuyển dụng.",
+    "salaryHint": "Lương thỏa thuận mới (tùy chọn): tạo thay đổi lương cùng ngày.",
+    "submit": "Lưu điều chuyển",
+    "pending": "Điều chuyển chờ duyệt",
+    "submitted": "Đã gửi duyệt điều chuyển",
+    "applied": "Đã ghi điều chuyển và báo Tuyển dụng"
   }
 }
