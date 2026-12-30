@@ -1,10 +1,13 @@
 package vn.yourhrm.people;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -12,6 +15,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mock.web.MockMultipartFile;
 import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.internal.domain.discipline.DisciplineRules;
 import vn.yourhrm.people.internal.domain.discipline.LiabilityRules;
@@ -104,6 +108,94 @@ class DisciplineGapsP2cIT extends SeparationTestBase {
         mvc.perform(get("/api/v1/people/liabilities").with(as(insider)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1));
         mvc.perform(get("/api/v1/people/liabilities").with(as(outsider))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aCancelledSuspensionKeepsItsReason() throws Exception {
+        World w = world("gap2-cancel");
+        LocalDate today = clock.today();
+        String sid = id(suspend(w, today, today.plusDays(2)));
+        postJson(w.hr(), "/api/v1/people/work-suspensions/" + sid + "/cancel", "{\"version\":0}")
+                .andExpect(status().isBadRequest());
+        postJson(w.hr(), "/api/v1/people/work-suspensions/" + sid + "/cancel",
+                "{\"reason\":\"Mở nhầm hồ sơ\",\"version\":0}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.cancelReason").value("Mở nhầm hồ sơ"));
+        assertThat(ADMIN.queryForObject(
+                "select cancel_reason from hr.work_suspension where id = ?", String.class, UUID.fromString(sid)))
+                .isEqualTo("Mở nhầm hồ sơ");
+    }
+
+    private String openCase(World w) throws Exception {
+        return id(body(postJson(w.hr(), "/api/v1/people/discipline-cases", "{\"employmentId\":\""
+                + w.emp().employmentId() + "\",\"violationDate\":\"" + clock.today().minusDays(3)
+                + "\",\"description\":\"Đi muộn nhiều lần\"}").andExpect(status().isCreated())));
+    }
+
+    private void hearing(World w, String id) throws Exception {
+        postJson(w.hr(), "/api/v1/people/discipline-cases/" + id + "/hearing",
+                "{\"hearingDate\":\"" + clock.today() + "\",\"version\":0,\"attendees\":["
+                        + "{\"role\":\"EMPLOYEE\",\"fullName\":\"Nguyễn An\",\"attended\":true},"
+                        + "{\"role\":\"UNION_REP\",\"fullName\":\"Trần Bình\",\"attended\":true}]}")
+                .andExpect(status().isOk());
+    }
+
+    static final byte[] PDF = "%PDF-1.7\n1 0 obj << >> endobj\n%%EOF".getBytes(StandardCharsets.US_ASCII);
+
+    @Test
+    void theHearingMinutesAreUploadedAndLinked() throws Exception {
+        World w = world("gap3-minutes");
+        String id = openCase(w);
+        // not before the hearing is scheduled
+        mvc.perform(multipart("/api/v1/people/discipline-cases/" + id + "/minutes")
+                        .file(new MockMultipartFile("file", "bien-ban.pdf", "application/pdf", PDF))
+                        .param("version", "0").with(as(w.hr())))
+                .andExpect(status().isConflict());
+        hearing(w, id);
+        String json = body(mvc.perform(multipart("/api/v1/people/discipline-cases/" + id + "/minutes")
+                        .file(new MockMultipartFile("file", "bien-ban.pdf", "application/pdf", PDF))
+                        .param("version", "1").with(as(w.hr())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.hearingMinutesDocumentId").isNotEmpty())
+                .andExpect(jsonPath("$.version").value(2)));
+        String doc = JsonPath.read(json, "$.hearingMinutesDocumentId");
+        assertThat(ADMIN.queryForObject("select document_type_code || ':' || owner_entity_id from core.document"
+                + " where id = ?", String.class, UUID.fromString(doc))).isEqualTo("HR_DISCIPLINE_RECORD:" + id);
+        // a later hearing update without a document id keeps the uploaded minutes
+        postJson(w.hr(), "/api/v1/people/discipline-cases/" + id + "/hearing",
+                "{\"hearingDate\":\"" + clock.today() + "\",\"version\":2,\"unionRepresentativeNote\":\"x\","
+                        + "\"attendees\":[{\"role\":\"EMPLOYEE\",\"fullName\":\"Nguyễn An\"}]}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.hearingMinutesDocumentId").value(doc));
+    }
+
+    @Test
+    void aCaseIsClosedWithoutSanctionOrByADismissal() throws Exception {
+        World w = world("gap4-closed");
+        String id = openCase(w);
+        postJson(w.hr(), "/api/v1/people/discipline-cases/" + id + "/close", "{\"reason\":\"x\",\"version\":0}")
+                .andExpect(status().isConflict());
+        hearing(w, id);
+        postJson(w.hr(), "/api/v1/people/discipline-cases/" + id + "/close", "{\"version\":1}")
+                .andExpect(status().isBadRequest());
+        postJson(w.hr(), "/api/v1/people/discipline-cases/" + id + "/close",
+                "{\"reason\":\"Không đủ căn cứ vi phạm\",\"version\":1}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CLOSED"))
+                .andExpect(jsonPath("$.closedOn").value(clock.today().toString()))
+                .andExpect(jsonPath("$.closeReason").value("Không đủ căn cứ vi phạm"));
+        mvc.perform(get("/api/v1/people/discipline-cases").with(as(w.hr())))
+                .andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/v1/people/discipline-cases").param("status", "CLOSED").with(as(w.hr())))
+                .andExpect(jsonPath("$.length()").value(1));
+
+        // an approved dismissal is closed at once (never expunged) and still published
+        String d = openCase(w);
+        hearing(w, d);
+        postJson(w.hr(), "/api/v1/people/discipline-cases/" + d + "/proposal",
+                "{\"sanctionCode\":\"DISMISSAL\",\"version\":1}").andExpect(status().isOk());
+        decide(w.approver(), UUID.fromString(d), "APPROVE");
+        mvc.perform(get("/api/v1/people/discipline-cases/" + d).with(as(w.hr())))
+                .andExpect(jsonPath("$.status").value("CLOSED")).andExpect(jsonPath("$.expungeDate").isEmpty())
+                .andExpect(jsonPath("$.closedOn").value(clock.today().toString()));
+        assertThat(events(w.tenant(), "people.DisciplineDecided")).hasSize(1);
     }
 
     static String employeeNo(World w) {

@@ -238,4 +238,49 @@ describe('CaseDetailPage', () => {
     await user.click(within(drawer).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(body).toEqual({ reason: 'Opened by mistake', version: 0 }));
   });
+
+  it('closes a heard case without a sanction (P2C Dev8, gap 4)', async () => {
+    let body: unknown;
+    mockCase(kase({ status: 'HEARING', hearingDate: '2026-12-15', version: 2 }));
+    server.use(
+      http.post(`${API}/people/discipline-cases/${CASE}/close`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(kase({ status: 'CLOSED', closedOn: '2026-12-30', closeReason: 'No violation', version: 3 }));
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<CaseDetailPage caseId={CASE} />);
+    await user.click(await screen.findByRole('button', { name: 'Close without a sanction' }));
+    const drawer = await screen.findByRole('dialog');
+    await user.type(within(drawer).getByLabelText('Reason for closing'), 'No violation');
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(body).toEqual({ reason: 'No violation', version: 2 }));
+  });
+
+  it('uploads the hearing minutes (P2C Dev8, gap 3)', async () => {
+    let got: FormData | undefined;
+    mockCase(kase({ status: 'HEARING', hearingDate: '2026-12-15', version: 2 }));
+    server.use(
+      http.post(`${API}/people/discipline-cases/${CASE}/minutes`, async ({ request }) => {
+        got = await request.formData();
+        return HttpResponse.json(kase({ status: 'HEARING', hearingDate: '2026-12-15', hearingMinutesDocumentId: '018f0000-0000-7000-8000-0000000000d1', version: 3 }));
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    const { container } = renderPage(<CaseDetailPage caseId={CASE} />);
+    expect(await screen.findByText('No minutes yet')).toBeInTheDocument();
+    const input = container.querySelector('input[type=file]') as HTMLInputElement;
+    await user.upload(input, new File(['%PDF'], 'minutes.pdf', { type: 'application/pdf' }));
+    await waitFor(() => expect(got?.get('version')).toBe('2'));
+    expect((got?.get('file') as File).name).toBe('minutes.pdf');
+  });
+
+  it('shows a closed dismissal', async () => {
+    mockCase(kase({ status: 'CLOSED', sanctionCode: 'DISMISSAL', closedOn: '2026-12-30', version: 4 }));
+    await changeLanguage('en');
+    renderPage(<CaseDetailPage caseId={CASE} />);
+    expect(await screen.findByText(/the dismissal was decided/)).toBeInTheDocument();
+  });
 });

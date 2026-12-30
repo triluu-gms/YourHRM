@@ -42,7 +42,9 @@
     "forbiddenPeriodEnd": "Protected period ends",
     "signatoryName": "Signatory",
     "signatoryTitle": "Signatory title",
-    "cancelReason": "Reason for cancelling"
+    "cancelReason": "Reason for cancelling",
+    "minutes": "Hearing minutes",
+    "closeReason": "Reason for closing"
   },
   "category": {
     "GENERAL": "General (6 months)",
@@ -146,7 +148,14 @@
     "pendingHint": "The proposal is waiting for approval; the decision number is issued on approval.",
     "unionHint": "No union representative is listed: record why (e.g. no grassroots union).",
     "noFine": "Fines and pay cuts are not discipline sanctions (Labour Code art. 127).",
-    "expungeHint": "Only an extended raise period can be expunged early, after half of its duration (art. 126(2))."
+    "expungeHint": "Only an extended raise period can be expunged early, after half of its duration (art. 126(2)).",
+    "close": "Close without a sanction",
+    "closeHint": "The hearing did not establish a violation, or the employer decides not to discipline. The case becomes Closed and no decision is issued. Use Cancel for a case opened by mistake.",
+    "closedWith": "Closed on {date} without a sanction: {reason}",
+    "closedDismissal": "Closed on {date}: the dismissal was decided (never expunged).",
+    "noMinutes": "No minutes yet",
+    "uploadMinutes": "Upload the minutes",
+    "replaceMinutes": "Replace the minutes"
   },
   "suspension": {
     "title": "Work suspensions",

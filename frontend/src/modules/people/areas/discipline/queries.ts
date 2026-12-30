@@ -66,6 +66,14 @@ export function useCaseActions(id: UUID) {
       mutationFn: (v: { reason: string; version: number }) => disciplineApi.expunge(id, v.reason, v.version),
       onSuccess: done,
     }),
+    close: useMutation({
+      mutationFn: (v: { reason: string; version: number }) => disciplineApi.closeCase(id, v.reason, v.version),
+      onSuccess: done,
+    }),
+    minutes: useMutation({
+      mutationFn: (v: { file: File; version: number }) => disciplineApi.uploadMinutes(id, v.file, v.version),
+      onSuccess: done,
+    }),
   };
 }
 

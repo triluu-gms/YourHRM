@@ -1,7 +1,7 @@
 import { http, type ISODate, type Page, type UUID } from '@/shared/api';
 
 export type CaseStatus = 'OPEN' | 'HEARING' | 'PENDING_APPROVAL' | 'DECIDED' | 'EXPUNGED' | 'CLOSED' | 'CANCELLED';
-export const CASE_STATUSES: CaseStatus[] = ['OPEN', 'HEARING', 'PENDING_APPROVAL', 'DECIDED', 'EXPUNGED', 'CANCELLED'];
+export const CASE_STATUSES: CaseStatus[] = ['OPEN', 'HEARING', 'PENDING_APPROVAL', 'DECIDED', 'EXPUNGED', 'CLOSED', 'CANCELLED'];
 export type ViolationCategory = 'GENERAL' | 'FINANCE_ASSET_SECRET';
 export const VIOLATION_CATEGORIES: ViolationCategory[] = ['GENERAL', 'FINANCE_ASSET_SECRET'];
 /** `DisciplineRules.SANCTIONS`: no fine or pay cut exists (Labour Code art. 127). */
@@ -65,6 +65,9 @@ export interface CaseView {
   expungeNote?: string | null;
   status: CaseStatus;
   cancelReason?: string | null;
+  /** CLOSED: a dismissal decided, or closed after the hearing without a sanction (P2C Dev8, gap 4). */
+  closedOn?: ISODate | null;
+  closeReason?: string | null;
   version: number;
 }
 
@@ -246,6 +249,16 @@ export const disciplineApi = {
     http.post<CaseView>(`/people/discipline-cases/${id}/cancel`, { reason, version }),
   expunge: (id: UUID, reason: string, version: number) =>
     http.post<CaseView>(`/people/discipline-cases/${id}/expunge`, { reason, version }),
+  /** Closes a heard case without a sanction (P2C Dev8, gap 4). */
+  closeCase: (id: UUID, reason: string, version: number) =>
+    http.post<CaseView>(`/people/discipline-cases/${id}/close`, { reason, version }),
+  /** Uploads the signed hearing minutes (P2C Dev8, gap 3). */
+  uploadMinutes: (id: UUID, file: File, version: number) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('version', String(version));
+    return http.post<CaseView>(`/people/discipline-cases/${id}/minutes`, form);
+  },
 
   suspensions: (f: ListFilter) => http.get<Page<SuspensionView>>('/people/work-suspensions', { params: { ...f } }),
   suspensionsOf: (employmentId: UUID) => http.get<SuspensionView[]>(`/people/employments/${employmentId}/work-suspensions`),

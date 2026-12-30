@@ -98,6 +98,13 @@ class DisciplineController {
         return discipline.cancel(caseId, body.reason(), body.version());
     }
 
+    /** Closes a heard case without a sanction (P2C Dev8, gap 4). */
+    @PostMapping("/discipline-cases/{caseId}/close")
+    @RequiresPermission(PeoplePermissions.DISCIPLINE_UPDATE)
+    public CaseView close(@PathVariable UUID caseId, @RequestBody ReasonRequest body) {
+        return discipline.close(caseId, body.reason(), body.version());
+    }
+
     @PostMapping("/discipline-cases/{caseId}/expunge")
     @RequiresPermission(PeoplePermissions.DISCIPLINE_UPDATE)
     public CaseView expunge(@PathVariable UUID caseId, @RequestBody ReasonRequest body) {
