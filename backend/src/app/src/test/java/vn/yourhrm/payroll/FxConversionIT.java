@@ -84,6 +84,10 @@ class FxConversionIT extends RunWorldSupport {
                 .andExpect(status().isForbidden());
 
         // a policy: SBV central rate at the period end, for which Core has no rate -> nothing is guessed
+        // (platform rates are seen by every tenant: drop any left in the shared test database)
+        ADMIN.update("""
+                delete from core.exchange_rate where tenant_id = '00000000-0000-0000-0000-000000000000'
+                   and from_currency = 'USD' and to_currency = 'VND' and rate_type = 'SBV_CENTRAL'""");
         send(fx, post("/api/v1/payroll/fx-policies"), """
                 {"rateType":"SBV_CENTRAL","rateDateRule":"PERIOD_END","validFrom":"2027-01-01"}""")
                 .andExpect(status().isCreated());

@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -35,6 +36,12 @@ class ExchangeRateIT extends IntegrationTest {
                   ('VND', 'Đồng Việt Nam', 'Vietnamese dong', 0), ('USD', 'Đô la Mỹ', 'US dollar', 2),
                   ('EUR', 'Euro', 'Euro', 2)
                 on conflict do nothing""");
+    }
+
+    /** The platform (global) rates are seen by every tenant: remove them so later tests (FxConversionIT) see none. */
+    @AfterEach
+    void removeGlobalRates() {
+        ADMIN.update("delete from core.exchange_rate where tenant_id = ? and source = 'SBV'", GLOBAL);
     }
 
     @Test
