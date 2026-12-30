@@ -151,8 +151,8 @@ describe('tenant-wide lists (P2C Dev8, gap 1)', () => {
     await changeLanguage('en');
     renderPage(<LiabilitiesPage />);
     expect(await screen.findByText('NV-001 · Nguyễn An')).toBeInTheDocument();
-    expect(seen[0].get('size')).toBe('20');
-    expect(seen[0].get('page')).toBe('0');
+    expect(seen[0]?.get('size')).toBe('20');
+    expect(seen[0]?.get('page')).toBe('0');
   });
 
   it('lists the work suspensions in scope with the employee and the case link', async () => {

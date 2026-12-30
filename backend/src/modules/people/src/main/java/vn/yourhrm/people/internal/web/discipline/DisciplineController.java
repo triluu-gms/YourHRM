@@ -127,6 +127,6 @@ class DisciplineController {
     @PostMapping("/work-suspensions/{id}/cancel")
     @RequiresPermission(PeoplePermissions.DISCIPLINE_UPDATE)
     public SuspensionView cancelSuspension(@PathVariable UUID id, @RequestBody ReasonRequest body) {
-        return suspensions.cancel(id, body.version());
+        return suspensions.cancel(id, body.reason(), body.version());
     }
 }

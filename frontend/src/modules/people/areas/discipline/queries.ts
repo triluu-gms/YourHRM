@@ -80,7 +80,7 @@ export function useSuspensionActions() {
       onSuccess: done,
     }),
     cancel: useMutation({
-      mutationFn: (v: { id: UUID; version: number }) => disciplineApi.cancelSuspension(v.id, v.version),
+      mutationFn: (v: { id: UUID; reason: string; version: number }) => disciplineApi.cancelSuspension(v.id, v.reason, v.version),
       onSuccess: done,
     }),
   };

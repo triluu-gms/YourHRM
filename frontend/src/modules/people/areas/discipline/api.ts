@@ -122,6 +122,8 @@ export interface SuspensionView {
   status: SuspensionStatus;
   endedOn?: ISODate | null;
   outcome?: SuspensionOutcome | null;
+  /** Why a CANCELLED suspension was cancelled (P2C Dev8, gap 2). */
+  cancelReason?: string | null;
   version: number;
 }
 
@@ -250,7 +252,8 @@ export const disciplineApi = {
   suspend: (body: NewSuspension) => http.post<SuspensionView>('/people/work-suspensions', body),
   endSuspension: (id: UUID, endedOn: ISODate | null, outcome: SuspensionOutcome, version: number) =>
     http.post<SuspensionView>(`/people/work-suspensions/${id}/end`, { endedOn, outcome, version }),
-  cancelSuspension: (id: UUID, version: number) => http.post<SuspensionView>(`/people/work-suspensions/${id}/cancel`, { version }),
+  cancelSuspension: (id: UUID, reason: string, version: number) =>
+    http.post<SuspensionView>(`/people/work-suspensions/${id}/cancel`, { reason, version }),
 
   liabilities: (f: ListFilter) => http.get<Page<LiabilityView>>('/people/liabilities', { params: { ...f } }),
   liabilitiesOf: (employmentId: UUID) => http.get<LiabilityView[]>(`/people/employments/${employmentId}/liabilities`),

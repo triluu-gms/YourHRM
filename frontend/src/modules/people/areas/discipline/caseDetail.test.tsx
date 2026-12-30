@@ -219,4 +219,23 @@ describe('CaseDetailPage', () => {
     await user.click(within(drawer).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(ended).toMatchObject({ outcome: 'NOT_DISCIPLINED', version: 0 }));
   });
+
+  it('cancels an active suspension with its reason (P2C Dev8, gap 2)', async () => {
+    let body: unknown;
+    mockCase(kase({ status: 'HEARING' }), [suspension]);
+    server.use(
+      http.post(`${API}/people/work-suspensions/${suspension.id}/cancel`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ ...suspension, status: 'CANCELLED', cancelReason: 'Opened by mistake', version: 1 });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<CaseDetailPage caseId={CASE} />);
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+    const drawer = await screen.findByRole('dialog');
+    await user.type(within(drawer).getByLabelText('Reason for cancelling'), 'Opened by mistake');
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(body).toEqual({ reason: 'Opened by mistake', version: 0 }));
+  });
 });

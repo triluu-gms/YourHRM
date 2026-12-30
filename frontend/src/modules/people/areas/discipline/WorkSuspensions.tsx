@@ -5,12 +5,12 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
-import { ConfirmButton, DataTable, FormDrawer, PageHeader, useFeedback, usePaging } from '@/shared/components';
+import { DataTable, FormDrawer, PageHeader, useFeedback, usePaging } from '@/shared/components';
 import { DATE_FORMAT, formatDate } from '@/shared/format';
 import { EmployeeSelect, toIsoDate } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
 import { SUSPENSION_OUTCOMES, SUSPENSION_STATUSES, type SuspensionOutcome, type SuspensionStatus, type SuspensionView } from './api';
-import { DisciplineStatusTag, SignatoryFields } from './components';
+import { DisciplineStatusTag, ReasonDrawer, SignatoryFields } from './components';
 import { DISCIPLINE_NS } from './i18n';
 import { useSuspensionActions, useSuspensionList, useSuspensions } from './queries';
 
@@ -36,6 +36,7 @@ export function WorkSuspensionsCard({ employmentId, caseId, defaultReason }: { e
   const { create, end, cancel } = useSuspensionActions();
   const [adding, setAdding] = useState(false);
   const [ending, setEnding] = useState<SuspensionView | null>(null);
+  const [cancelling, setCancelling] = useState<SuspensionView | null>(null);
   const [form] = Form.useForm<SuspendForm>();
   const [endForm] = Form.useForm<{ endedOn?: Dayjs; outcome: SuspensionOutcome }>();
   const special = Form.useWatch('specialCase', form);
@@ -72,12 +73,14 @@ export function WorkSuspensionsCard({ employmentId, caseId, defaultReason }: { e
       /* shown in the drawer */
     }
   };
-  const onCancel = async (s: SuspensionView) => {
+  const onCancel = async (reason: string) => {
+    if (!cancelling) return;
     try {
-      await cancel.mutateAsync({ id: s.id, version: s.version });
+      await cancel.mutateAsync({ id: cancelling.id, reason, version: cancelling.version });
       fb.saved();
-    } catch (e) {
-      fb.failed(e);
+      setCancelling(null);
+    } catch {
+      /* shown in the drawer */
     }
   };
 
@@ -117,7 +120,7 @@ export function WorkSuspensionsCard({ employmentId, caseId, defaultReason }: { e
               ),
           },
           { title: t('field.status'), dataIndex: 'status', render: (v: string) => <DisciplineStatusTag status={v} /> },
-          { title: t('suspension.outcome'), dataIndex: 'outcome', render: (v?: string | null) => (v ? t(`outcome.${v}`) : '') },
+          { title: t('suspension.outcome'), key: 'outcome', render: (_, s) => (s.outcome ? t(`outcome.${s.outcome}`) : s.cancelReason ?? '') },
           {
             key: 'actions',
             render: (_, s) =>
@@ -127,9 +130,9 @@ export function WorkSuspensionsCard({ employmentId, caseId, defaultReason }: { e
                     <Button size="small" onClick={() => setEnding(s)}>
                       {t('suspension.end')}
                     </Button>
-                    <ConfirmButton size="small" danger title={t('suspension.confirmCancel')} onConfirm={() => onCancel(s)}>
+                    <Button size="small" danger onClick={() => setCancelling(s)}>
                       {t('suspension.cancel')}
-                    </ConfirmButton>
+                    </Button>
                   </Space>
                 </PermissionGate>
               ) : null,
@@ -182,6 +185,17 @@ export function WorkSuspensionsCard({ employmentId, caseId, defaultReason }: { e
           <SignatoryFields />
         </Form>
       </FormDrawer>
+
+      <ReasonDrawer
+        open={!!cancelling}
+        title={t('suspension.cancel')}
+        label={t('field.cancelReason')}
+        hint={t('suspension.confirmCancel')}
+        onClose={() => setCancelling(null)}
+        onSubmit={(r) => void onCancel(r)}
+        submitting={cancel.isPending}
+        error={cancel.error}
+      />
 
       <FormDrawer
         open={!!ending}
@@ -264,7 +278,7 @@ export function WorkSuspensionsPage() {
           { title: t('suspension.reason'), dataIndex: 'reason', ellipsis: true },
           { title: t('field.decisionNo'), dataIndex: 'decisionNo' },
           { title: t('field.status'), dataIndex: 'status', render: (v: string) => <DisciplineStatusTag status={v} /> },
-          { title: t('suspension.outcome'), dataIndex: 'outcome', render: (v?: string | null) => (v ? t(`outcome.${v}`) : '') },
+          { title: t('suspension.outcome'), key: 'outcome', render: (_, s) => (s.outcome ? t(`outcome.${s.outcome}`) : s.cancelReason ?? '') },
           {
             key: 'case',
             render: (_, s) =>
