@@ -37,7 +37,7 @@ public record CandidateHired(UUID tenantId, UUID legalEntityId, UUID hireId, UUI
     public record Assignment(UUID orgUnitId, UUID positionId, UUID jobTitleId, UUID gradeId, String jobLevelCode,
             UUID workLocationId, UUID managerEmploymentId, String employmentType, BigDecimal fte,
             LocalDate startDate, String contractTypeCode, Integer contractTermMonths, Integer probationDays,
-            LocalDate probationEndDate) {
+            LocalDate probationEndDate, String postProbationContractTypeCode, Integer postProbationTermMonths) {
     }
 
     /** Recruitment context (history at People). */

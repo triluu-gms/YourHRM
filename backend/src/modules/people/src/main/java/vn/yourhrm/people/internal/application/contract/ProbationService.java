@@ -320,12 +320,17 @@ public class ProbationService {
     }
 
     /**
-     * The contract type and term (months) agreed at hire for after the probation (PPL-P2C-07 item 4a): the offer of
-     * the processed recruitment hand-off of this employment, when it names a labour contract (not a probation one).
+     * The contract type and term (months) agreed at hire for after the probation (PPL-P2C-07 item 4a, PPL-P2C-20):
+     * the processed recruitment hand-off of this employment, first its offer's post-probation contract
+     * ({@code postProbationContractTypeCode} / {@code postProbationTermMonths}), else the offer's contract when it is
+     * a labour contract (not a probation one).
      */
     private String[] expectedFromHire(UUID employmentId) {
         return db.jdbc().sql("""
-                        select assignment ->> 'contractTypeCode', assignment ->> 'contractTermMonths'
+                        select coalesce(assignment ->> 'postProbationContractTypeCode', assignment ->> 'contractTypeCode'),
+                               case when assignment ->> 'postProbationContractTypeCode' is not null
+                                    then assignment ->> 'postProbationTermMonths'
+                                    else assignment ->> 'contractTermMonths' end
                           from hr.hire_handoff where tenant_id = :t and employment_id = :e and status = 'PROCESSED'
                          order by processed_at desc nulls last limit 1""")
                 .param("t", TenantContext.current().tenantId()).param("e", employmentId)

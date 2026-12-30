@@ -71,7 +71,8 @@ public class OfferService {
             Integer contractTermMonths, Integer probationDays, BigDecimal probationPct, String salaryBasis,
             BigDecimal baseSalaryAmount, BigDecimal agreedNetAmount, List<Allowance> allowances,
             List<String> benefits, Map<String, Object> bonusTerms, String outOfBandJustification,
-            LocalDate expiresOn, Boolean workPermitRequired) {
+            LocalDate expiresOn, Boolean workPermitRequired, String postProbationContractTypeCode,
+            Integer postProbationTermMonths) {
     }
 
     public record RespondCommand(String response, String declineReasonCode, String comment) {
@@ -90,7 +91,8 @@ public class OfferService {
             Instant simulatedAt, boolean workPermitRequired, boolean minorAtStart, LocalDate expiresOn,
             UUID workflowInstanceId, UUID approvedBy, Instant approvedAt, UUID offerLetterDocumentId, Instant sentAt,
             Instant respondedAt, String declineReasonCode, String responseComment, List<Finding> findings,
-            String responseChannel, UUID responsePortalLinkId, Instant renegedAt) {
+            String responseChannel, UUID responsePortalLinkId, Instant renegedAt,
+            String postProbationContractTypeCode, Integer postProbationTermMonths) {
     }
 
     record Row(UUID id, UUID applicationId, int offerVersion, UUID previousOfferId, String status, UUID legalEntityId,
@@ -104,7 +106,8 @@ public class OfferService {
             boolean minor, LocalDate expiresOn, UUID workflowInstanceId, UUID approvedBy, Instant approvedAt,
             UUID letterDocumentId, Instant sentAt, Instant respondedAt, String declineReasonCode,
             String responseComment, UUID createdBy, int version, String responseChannel, String responseClientIp,
-            UUID responsePortalLinkId, Instant renegedAt) {
+            UUID responsePortalLinkId, Instant renegedAt, String postProbationContractTypeCode,
+            Integer postProbationTermMonths) {
 
         OfferChecks.Terms terms() {
             return new OfferChecks.Terms(startDate, employmentType, contractTermMonths, probationDays, probationPct,
@@ -198,6 +201,7 @@ public class OfferService {
                 .param("oob", outcome.outOfBand()).param("just", blank(c.outOfBandJustification()))
                 .param("wp", Boolean.TRUE.equals(c.workPermitRequired())).param("minor", outcome.minorAtStart())
                 .param("exp", c.expiresOn()).param("u", SelectionContexts.currentUser()).update();
+        savePostProbation(id, c);
         if (previous != null) {
             db.jdbc().sql("""
                             update rec.offer set status = 'SUPERSEDED', superseded_by = :id, updated_by = :u,
@@ -238,6 +242,7 @@ public class OfferService {
                 .param("wp", Boolean.TRUE.equals(c.workPermitRequired())).param("minor", outcome.minorAtStart())
                 .param("exp", c.expiresOn()).param("u", SelectionContexts.currentUser()).param("t", t())
                 .param("id", offerId).update();
+        savePostProbation(offerId, c);
         return view(row(offerId), outcome.findings());
     }
 
@@ -644,6 +649,46 @@ public class OfferService {
                 c.agreedNetAmount(), blank(c.outOfBandJustification()));
     }
 
+    /**
+     * PPL-P2C-20: the labour contract promised after the probation (optional): DEFINITE (term 1..36 months) or
+     * INDEFINITE, only on an offer with probation (a PROBATION contract or probation days).
+     */
+    private void savePostProbation(UUID offerId, DraftCommand c) {
+        String type = blank(c.postProbationContractTypeCode()) == null ? null
+                : upper(c.postProbationContractTypeCode());
+        Integer months = c.postProbationTermMonths();
+        if (type == null && months != null) {
+            throw ApiException.unprocessable("post-probation-type-required",
+                    "Give the contract type after the probation for its term", Map.of("fields",
+                            List.of("postProbationContractTypeCode")));
+        }
+        if (type != null) {
+            if (!Set.of("DEFINITE", "INDEFINITE").contains(type)) {
+                throw HandoffCodes.unknown("postProbationContractTypeCode", "CONTRACT_TYPE", type);
+            }
+            Row r = row(offerId);
+            boolean probation = "PROBATION".equals(r.contractTypeCode())
+                    || r.probationDays() != null && r.probationDays() > 0;
+            if (!probation) {
+                throw ApiException.unprocessable("post-probation-without-probation",
+                        "The contract after the probation is only for an offer with probation",
+                        Map.of("fields", List.of("postProbationContractTypeCode")));
+            }
+            if ("DEFINITE".equals(type) && (months == null || months < 1 || months > 36)) {
+                throw ApiException.unprocessable("invalid-post-probation-term",
+                        "A DEFINITE contract after the probation needs its term in months (1..36)",
+                        Map.of("fields", List.of("postProbationTermMonths")));
+            }
+            if ("INDEFINITE".equals(type)) {
+                months = null;
+            }
+        }
+        db.jdbc().sql("""
+                        update rec.offer set post_probation_contract_type_code = :pt, post_probation_term_months = :pm
+                         where tenant_id = :t and id = :id""")
+                .param("pt", type).param("pm", months).param("t", t()).param("id", offerId).update();
+    }
+
     /** An out-of-band salary is stored only with its justification (DDL offer_oob_ck), even in a draft. */
     private static OfferChecks.Outcome saveable(OfferChecks.Outcome o) {
         o.findings().stream().filter(f -> "out-of-band-justification-required".equals(f.code())).findFirst()
@@ -691,6 +736,11 @@ public class OfferService {
         d.put("offer.contract_type", r.contractTypeCode());
         d.put("offer.contract_term_months", r.contractTermMonths() == null ? "" : r.contractTermMonths().toString());
         d.put("offer.probation_days", r.probationDays() == null ? "0" : r.probationDays().toString());
+        // PPL-P2C-20: the contract promised after the probation
+        d.put("offer.post_probation_contract_type", r.postProbationContractTypeCode() == null ? ""
+                : r.postProbationContractTypeCode());
+        d.put("offer.post_probation_term_months", r.postProbationTermMonths() == null ? ""
+                : r.postProbationTermMonths().toString());
         d.put("offer.probation_pct", r.probationPct() == null ? "" : r.probationPct().stripTrailingZeros()
                 .toPlainString());
         d.put("offer.salary_basis", r.salaryBasis());
@@ -782,7 +832,7 @@ public class OfferService {
                 r.respondedAt(), r.declineReasonCode(), visible ? r.responseComment() : null,
                 visible ? findings : findings.stream().map(f -> new Finding(f.code(), f.severity(), f.code(),
                         Map.of())).toList(), r.responseChannel(), r.responsePortalLinkId(),
-                r.renegedAt());
+                r.renegedAt(), r.postProbationContractTypeCode(), r.postProbationTermMonths());
     }
 
     private List<Allowance> allowances(String raw) {
@@ -817,7 +867,8 @@ public class OfferService {
                                simulated_at, is_work_permit_required, is_minor_at_start, expires_on,
                                workflow_instance_id, approved_by, approved_at, offer_letter_document_id, sent_at,
                                responded_at, decline_reason_code, response_comment, created_by, version,
-                               response_channel, response_client_ip, response_portal_link_id, reneged_at
+                               response_channel, response_client_ip, response_portal_link_id, reneged_at,
+                               post_probation_contract_type_code, post_probation_term_months
                           from rec.offer where tenant_id = :t and id = :id""")
                 .param("t", t()).param("id", id).query(OfferService::map).optional();
     }
@@ -837,7 +888,8 @@ public class OfferService {
                 rs.getObject(43, UUID.class), rs.getObject(44, UUID.class), instant(rs.getTimestamp(45)),
                 rs.getObject(46, UUID.class), instant(rs.getTimestamp(47)), instant(rs.getTimestamp(48)),
                 rs.getString(49), rs.getString(50), rs.getObject(51, UUID.class), rs.getInt(52), rs.getString(53),
-                rs.getString(54), rs.getObject(55, UUID.class), instant(rs.getTimestamp(56)));
+                rs.getString(54), rs.getObject(55, UUID.class), instant(rs.getTimestamp(56)), rs.getString(57),
+                rs.getObject(58, Integer.class));
     }
 
     private static Instant instant(java.sql.Timestamp ts) {

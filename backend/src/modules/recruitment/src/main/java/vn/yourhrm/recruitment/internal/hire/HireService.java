@@ -293,7 +293,8 @@ public class HireService {
                 : o.startDate().plusDays(o.probationDays() - 1L);
         return new CandidateHired.Assignment(o.orgUnitId(), o.positionId(), o.jobTitleId(), o.gradeId(),
                 o.jobLevelCode(), o.workLocationId(), o.managerEmploymentId(), o.employmentType(), o.fte(),
-                o.startDate(), o.contractTypeCode(), o.contractTermMonths(), o.probationDays(), probationEnd);
+                o.startDate(), o.contractTypeCode(), o.contractTermMonths(), o.probationDays(), probationEnd,
+                o.postProbationContractTypeCode(), o.postProbationTermMonths());
     }
 
     private UUID referrer(UUID referralId) {

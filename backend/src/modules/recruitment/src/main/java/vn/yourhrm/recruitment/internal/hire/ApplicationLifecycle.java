@@ -35,7 +35,7 @@ public class ApplicationLifecycle {
             java.math.BigDecimal baseSalaryAmount, java.math.BigDecimal agreedNetAmount, String currencyCode,
             String allowancesJson, String bonusTermsJson, boolean outOfBand, UUID simLegalPackId,
             Integer simOverrideVersion, boolean workPermitRequired, UUID signedDocumentId,
-            UUID offerLetterDocumentId) {
+            UUID offerLetterDocumentId, String postProbationContractTypeCode, Integer postProbationTermMonths) {
     }
 
     private final RecDb db;
@@ -74,7 +74,8 @@ public class ApplicationLifecycle {
                                salary_basis, base_salary_amount, agreed_net_amount, currency_code,
                                allowances::text, bonus_terms::text, is_out_of_band, sim_legal_pack_id,
                                sim_override_version, is_work_permit_required, signed_document_id,
-                               offer_letter_document_id
+                               offer_letter_document_id, post_probation_contract_type_code,
+                               post_probation_term_months
                           from rec.offer
                          where tenant_id = :t and application_id = :a and status = 'ACCEPTED'""")
                 .param("t", tenant()).param("a", applicationId)
@@ -87,7 +88,7 @@ public class ApplicationLifecycle {
                         rs.getString(18), rs.getBigDecimal(19), rs.getBigDecimal(20), rs.getString(21),
                         rs.getString(22), rs.getString(23), rs.getBoolean(24), rs.getObject(25, UUID.class),
                         (Integer) rs.getObject(26), rs.getBoolean(27), rs.getObject(28, UUID.class),
-                        rs.getObject(29, UUID.class)))
+                        rs.getObject(29, UUID.class), rs.getString(30), rs.getObject(31, Integer.class)))
                 .optional();
     }
 
