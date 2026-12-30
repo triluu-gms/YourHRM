@@ -150,12 +150,14 @@
     "noFine": "Fines and pay cuts are not discipline sanctions (Labour Code art. 127).",
     "expungeHint": "Only an extended raise period can be expunged early, after half of its duration (art. 126(2)).",
     "close": "Close without a sanction",
-    "closeHint": "The hearing did not establish a violation, or the employer decides not to discipline. The case becomes Closed and no decision is issued. Use Cancel for a case opened by mistake.",
+    "closeHint": "The verification or the hearing did not establish a violation, the limitation period has run out, or the employer decides not to discipline. Allowed while the case is Open or at Hearing. The case becomes Closed and no decision is issued. Use Cancel for a case opened by mistake or twice.",
     "closedWith": "Closed on {date} without a sanction: {reason}",
     "closedDismissal": "Closed on {date}: the dismissal was decided (never expunged).",
     "noMinutes": "No minutes yet",
     "uploadMinutes": "Upload the minutes",
-    "replaceMinutes": "Replace the minutes"
+    "replaceMinutes": "Replace the minutes",
+    "openSeparation": "Open the separation",
+    "separationNotice": "Separation after dismissal decision {no}: the Dismissal ground is pre-filled; HR enters the last working day and the termination date."
   },
   "suspension": {
     "title": "Work suspensions",

@@ -150,12 +150,14 @@
     "noFine": "Không được phạt tiền hoặc cắt lương thay cho xử lý kỷ luật (Điều 127 BLLĐ).",
     "expungeHint": "Chỉ hình thức kéo dài thời hạn nâng lương được xóa trước hạn, sau khi chấp hành một nửa thời gian (Điều 126 khoản 2).",
     "close": "Kết thúc không xử lý kỷ luật",
-    "closeHint": "Cuộc họp không xác định được vi phạm hoặc người sử dụng lao động quyết định không xử lý. Vụ việc chuyển sang Đóng, không cấp quyết định. Hồ sơ mở nhầm thì dùng Hủy.",
+    "closeHint": "Đã xác minh hoặc họp mà không xác định được vi phạm, đã hết thời hiệu xử lý, hoặc người sử dụng lao động quyết định không xử lý. Làm được khi vụ việc ở Mở hoặc Họp. Vụ việc chuyển sang Đóng, không cấp quyết định. Hồ sơ mở nhầm hoặc trùng thì dùng Hủy.",
     "closedWith": "Đóng ngày {date} không xử lý kỷ luật: {reason}",
     "closedDismissal": "Đóng ngày {date}: sa thải đã được quyết định (không xóa kỷ luật).",
     "noMinutes": "Chưa có biên bản",
     "uploadMinutes": "Tải biên bản lên",
-    "replaceMinutes": "Thay biên bản"
+    "replaceMinutes": "Thay biên bản",
+    "openSeparation": "Mở hồ sơ nghỉ việc",
+    "separationNotice": "Hồ sơ nghỉ việc theo quyết định sa thải số {no}: lý do Sa thải đã được điền sẵn; HR nhập ngày làm việc cuối cùng và ngày chấm dứt."
   },
   "suspension": {
     "title": "Tạm đình chỉ công việc",

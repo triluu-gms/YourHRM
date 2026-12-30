@@ -170,9 +170,18 @@ class DisciplineGapsP2cIT extends SeparationTestBase {
     @Test
     void aCaseIsClosedWithoutSanctionOrByADismissal() throws Exception {
         World w = world("gap4-closed");
-        String id = openCase(w);
-        postJson(w.hr(), "/api/v1/people/discipline-cases/" + id + "/close", "{\"reason\":\"x\",\"version\":0}")
+        // PPL-P2C-18: closed without sanction straight from OPEN (verified, no violation / limitation expired)
+        String open = openCase(w);
+        postJson(w.hr(), "/api/v1/people/discipline-cases/" + open + "/close", "{\"version\":0}")
+                .andExpect(status().isBadRequest());
+        postJson(w.hr(), "/api/v1/people/discipline-cases/" + open + "/close",
+                "{\"reason\":\"Hết thời hiệu xử lý\",\"version\":0}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CLOSED"))
+                .andExpect(jsonPath("$.closeReason").value("Hết thời hiệu xử lý"))
+                .andExpect(jsonPath("$.decisionId").isEmpty());
+        postJson(w.hr(), "/api/v1/people/discipline-cases/" + open + "/cancel", "{\"reason\":\"x\",\"version\":1}")
                 .andExpect(status().isConflict());
+        String id = openCase(w);
         hearing(w, id);
         postJson(w.hr(), "/api/v1/people/discipline-cases/" + id + "/close", "{\"version\":1}")
                 .andExpect(status().isBadRequest());
@@ -184,7 +193,7 @@ class DisciplineGapsP2cIT extends SeparationTestBase {
         mvc.perform(get("/api/v1/people/discipline-cases").with(as(w.hr())))
                 .andExpect(jsonPath("$.length()").value(0));
         mvc.perform(get("/api/v1/people/discipline-cases").param("status", "CLOSED").with(as(w.hr())))
-                .andExpect(jsonPath("$.length()").value(1));
+                .andExpect(jsonPath("$.length()").value(2));
 
         // an approved dismissal is closed at once (never expunged) and still published
         String d = openCase(w);
@@ -196,6 +205,14 @@ class DisciplineGapsP2cIT extends SeparationTestBase {
                 .andExpect(jsonPath("$.status").value("CLOSED")).andExpect(jsonPath("$.expungeDate").isEmpty())
                 .andExpect(jsonPath("$.closedOn").value(clock.today().toString()));
         assertThat(events(w.tenant(), "people.DisciplineDecided")).hasSize(1);
+        // a decided case cannot be cancelled any more (CANCELLED only before a decision)
+        postJson(w.hr(), "/api/v1/people/discipline-cases/" + d + "/cancel",
+                "{\"reason\":\"mở nhầm\",\"version\":" + version(d) + "}").andExpect(status().isConflict());
+    }
+
+    static int version(String caseId) {
+        return ADMIN.queryForObject("select version from hr.discipline_case where id = ?", Integer.class,
+                UUID.fromString(caseId));
     }
 
     static String employeeNo(World w) {

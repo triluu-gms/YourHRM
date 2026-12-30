@@ -338,13 +338,15 @@ public class DisciplineService {
     }
 
     /**
-     * Closes a heard case without a sanction (P2C Dev8 gap 4): the hearing did not establish a violation, or the
-     * employer decides not to discipline. Not for a case opened by mistake (that is {@link #cancel}). The reason is
-     * required; no decision is issued and no event is published (nothing changes for Payroll).
+     * Closes a case without a sanction (P2C Dev8 gap 4; PPL-P2C-18): from OPEN or HEARING, when the verification or the
+     * hearing did not establish a violation, the limitation period (art. 123) has run out, or the employer decides not
+     * to discipline. Not for a case opened by mistake or twice (that is {@link #cancel}, CANCELLED). Both keep the
+     * record. The free-text reason is required; no decision is issued and no event is published (nothing changes for
+     * Payroll).
      */
     @HrTransactional
     public CaseView close(UUID caseId, String reason, Integer version) {
-        actionable(caseId, version, "HEARING");
+        actionable(caseId, version, "OPEN", "HEARING");
         if (reason == null || reason.isBlank()) {
             throw new IllegalArgumentException("Closing a case without a sanction needs a reason");
         }
