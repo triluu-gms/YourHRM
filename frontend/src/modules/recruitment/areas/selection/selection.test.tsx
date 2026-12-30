@@ -164,6 +164,32 @@ describe('selection area', () => {
     expect(screen.getByText(/ứng viên trả lời qua cổng ứng viên/)).toBeInTheDocument();
   });
 
+  it('says the estimate covers the base salary only (REC-P2C-01)', async () => {
+    meWithRec(P.OFFER_VIEW);
+    server.use(
+      http.get(`${API}/recruitment/offers/${O1}`, () =>
+        HttpResponse.json({
+          ...offer,
+          amountsVisible: true,
+          baseSalaryAmount: 20000000,
+          allowances: [{ componentCode: 'LUNCH', amount: 730000, frequency: 'MONTHLY' }],
+          grossEstimate: 20000000,
+          netEstimate: 17460000,
+          simLegalPackId: 'pack',
+          simOverrideVersion: 0,
+          simEngineVersion: 'pay-1',
+          simulatedAt: '2026-12-20T03:00:00Z',
+          findings: [{ code: 'simulation-excludes-allowances', severity: 'WARN', message: 'base salary only' }],
+        }),
+      ),
+    );
+    renderPage(<OfferDetailPage offerId={O1} />);
+    expect(await screen.findByText('Ước tính GROSS (chỉ lương cơ bản)')).toBeInTheDocument();
+    expect(screen.getByText('Ước tính NET (chỉ lương cơ bản)')).toBeInTheDocument();
+    expect(screen.getByText('Ước tính chưa gồm phụ cấp và thưởng')).toBeInTheDocument();
+    expect(screen.getByTestId('finding-simulation-excludes-allowances')).toHaveTextContent('chưa gồm phụ cấp và thưởng');
+  });
+
   it('shows when an accepted offer was reneged (D-rec-r2-dev3-01)', async () => {
     meWithRec(P.OFFER_VIEW);
     server.use(

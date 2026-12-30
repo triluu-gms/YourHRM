@@ -57,8 +57,8 @@
     "response": "Candidate answered",
     "renegedAt": "Reneged at",
     "simulation": "Simulation (parameter pack)",
-    "grossEstimate": "Gross estimate",
-    "netEstimate": "Net estimate",
+    "grossEstimate": "Gross estimate (base salary only)",
+    "netEstimate": "Net estimate (base salary only)",
     "minorAtStart": "Under 18 at start",
     "letter": "Offer letter",
     "assessment": "Assessment",
@@ -138,7 +138,8 @@
     "response": "Response",
     "responses": { "ACCEPT": "Accept", "DECLINE": "Decline", "REQUEST_CHANGE": "Request change" },
     "amountsHidden": "You are not permitted to see the offer amounts",
-    "simulationStub": "Payroll simulation is not connected yet: estimates are placeholders, the parameter stamp is real"
+    "simulationStub": "Payroll simulation is not connected yet: estimates are placeholders, the parameter stamp is real",
+    "estimateExcludesAllowances": "The estimate does not include allowances and bonus"
   },
   "responseChannel": {
     "PORTAL": "through the candidate portal",
@@ -166,5 +167,8 @@
     "sla": "SLA compliance",
     "name": "Interviewer",
     "submitted": "Submitted"
+  },
+  "finding": {
+    "simulation-excludes-allowances": "The estimate covers the base salary only: allowances and bonus are not included"
   }
 }

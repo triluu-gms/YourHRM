@@ -248,6 +248,7 @@ export function OfferDetailPage({ offerId }: { offerId: UUID }) {
           ]}
         />
         {o.simEngineVersion === 'rec-stub-0' ? <Alert type="warning" showIcon message={t('offer.simulationStub')} /> : null}
+        {o.simulatedAt ? <Alert type="info" showIcon message={t('offer.estimateExcludesAllowances')} data-testid="estimate-scope" /> : null}
         <Card size="small" title={t('offer.findings')}>
           <FindingsList findings={shown} />
         </Card>
