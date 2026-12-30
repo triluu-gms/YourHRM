@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global process, console, Buffer, URL, WebSocket, setTimeout, clearTimeout */
 /**
  * NFR-REC-002 measurement of the public career site (REC-P2C-04), offline, with no npm dependency: Node's own HTTP
  * server serves the production build (`vite build` → dist, gzip like the edge) and stubs the career-site API with
@@ -135,7 +136,8 @@ ws.addEventListener('message', (e) => {
   if (m.id && pending.has(m.id)) {
     const { resolve, reject } = pending.get(m.id);
     pending.delete(m.id);
-    m.error ? reject(new Error(JSON.stringify(m.error))) : resolve(m.result);
+    if (m.error) reject(new Error(JSON.stringify(m.error)));
+    else resolve(m.result);
   } else if (m.method) listeners.forEach((l) => l(m));
 });
 ws.addEventListener('close', () => pending.forEach(({ reject }) => reject(new Error('DevTools connection closed'))));
