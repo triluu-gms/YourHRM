@@ -11,8 +11,32 @@ import { PayslipContentView } from '../payslips/PayslipContentView';
 import { CHANNELS, PASSWORD_MIN_LENGTH, type PayslipPreference } from './api';
 import { useMyPayslip, useMyPayslips, usePayslipPdf, usePreference, useResetPassword, useSetChannel, useSetPassword } from './queries';
 import { EmploymentBar, useEssEmployment } from './shared';
-import { isStepUpRequired, returnHere, StepUpProblem } from './StepUp';
+import { isStandalone } from '@/shared/pwa';
+import { isStepUpRequired, returnHere, stepUp, StepUpProblem } from './StepUp';
 import { PAY_ESS_NS } from './i18n';
+
+/**
+ * "Open my payslips again with step-up" (BR-SAAS-077 on the PWA, SAAS-P2C-12): the backend answers 403
+ * `step-up-required` to the list, a payslip or its PDF until the session has a fresh strong authentication.
+ */
+function PayslipStepUp({ returnTo }: { returnTo?: string }) {
+  const { t } = useTranslation(PAY_ESS_NS);
+  return (
+    <Alert
+      type="warning"
+      showIcon
+      icon={<LockOutlined />}
+      style={{ marginBottom: 12 }}
+      message={t('payslips.stepUpTitle')}
+      description={t('payslips.stepUpMessage')}
+      action={
+        <Button size="small" type="primary" onClick={() => stepUp(returnTo)}>
+          {t('stepUp.action')}
+        </Button>
+      }
+    />
+  );
+}
 
 /** "My payslips" (US-PAY-094/095): published payslips, their content and PDF, and the PDF password / delivery channel. */
 export function MyPayslipsPage() {
@@ -23,21 +47,27 @@ export function MyPayslipsPage() {
   const list = useMyPayslips(choice.employmentId);
   const pdf = usePayslipPdf();
   const [open, setOpen] = useState<UUID | null>(null);
+  const [pdfStepUp, setPdfStepUp] = useState(false);
+  const listStepUp = isStepUpRequired(list.error);
   const rows = [...(list.data ?? [])].sort((a, b) => b.periodMonth.localeCompare(a.periodMonth) || b.runNo.localeCompare(a.runNo));
 
   const openPdf = async (id: UUID) => {
     try {
+      setPdfStepUp(false);
       openLink(await pdf.mutateAsync(id));
     } catch (e) {
-      fb.failed(e);
+      if (isStepUpRequired(e)) setPdfStepUp(true);
+      else fb.failed(e);
     }
   };
 
   return (
     <div>
       <PageHeader title={t('payslips.title')} subTitle={t('payslips.subTitle')} extra={<EmploymentBar choice={choice} />} />
+      {isStandalone() ? <Alert type="info" showIcon style={{ marginBottom: 12 }} message={t('payslips.screenshotNotice')} /> : null}
       {choice.employmentId ? <PreferenceCard employmentId={choice.employmentId} /> : null}
-      {choice.employmentId ? (
+      {listStepUp || pdfStepUp ? <PayslipStepUp /> : null}
+      {choice.employmentId && !listStepUp ? (
         <DataTable<Payslip>
           data={rows}
           isLoading={list.isLoading}
@@ -90,7 +120,7 @@ function PayslipView({ id, onClose }: { id: UUID; onClose: () => void }) {
   const q = useMyPayslip(id);
   return (
     <Drawer open width={960} onClose={onClose} title={q.data ? t('payslips.viewTitle', { month: runMonth(q.data.periodMonth) }) : t('payslips.title')}>
-      {q.error ? <ProblemAlert error={q.error} /> : null}
+      {isStepUpRequired(q.error) ? <PayslipStepUp returnTo={returnHere()} /> : q.error ? <ProblemAlert error={q.error} /> : null}
       {q.data?.runReversed ? <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={t('payslips.reversedNotice')} /> : null}
       {q.data ? <PayslipContentView content={q.data.content} /> : null}
     </Drawer>

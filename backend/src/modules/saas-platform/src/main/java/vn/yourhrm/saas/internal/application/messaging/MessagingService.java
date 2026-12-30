@@ -316,6 +316,12 @@ public class MessagingService {
         }
     }
 
+    /** Whether the tenant switched the channel on (any signed-in user may know it: it decides what their device offers). */
+    @SaasTransactional(readOnly = true)
+    public boolean channelEnabled(String channel) {
+        return store.channel(channel(channel)).map(Channel::enabled).orElse(false);
+    }
+
     @SaasTransactional(readOnly = true)
     public List<DeviceView> myDevices() {
         return store.devices(me()).stream().map(d -> new DeviceView(d.id(), d.platform(), d.createdAt(),

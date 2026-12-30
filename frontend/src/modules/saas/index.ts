@@ -10,6 +10,7 @@ import { integrationMenu, integrationRoutes } from './areas/integration';
 import { analyticsMenu, analyticsRoutes } from './areas/analytics';
 import { formLayoutsMenu, formLayoutsRoutes } from './areas/forms';
 import { ProductBrand, useBrandColor, whiteLabelMenu, whiteLabelRoutes } from './areas/whitelabel';
+import { pwaHeaderWidgets } from './areas/pwa';
 
 /** What the SaaS Platform module plugs into the tenant app: menu + routes under the admin shell. */
 export const saasRegistry: Partial<ShellRegistry> = {
@@ -25,7 +26,7 @@ export const saasRegistry: Partial<ShellRegistry> = {
     ...whiteLabelMenu,
     ...formLayoutsMenu,
   ],
-  headerWidgets: [...goliveHeaderWidgets, ...billingHeaderWidgets],
+  headerWidgets: [...pwaHeaderWidgets, ...goliveHeaderWidgets, ...billingHeaderWidgets],
   productBrand: ProductBrand,
   useBrandColor,
 };

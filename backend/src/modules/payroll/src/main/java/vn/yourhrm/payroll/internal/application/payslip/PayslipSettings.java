@@ -31,6 +31,14 @@ public class PayslipSettings implements SettingCatalogue {
     /** Maximum age in seconds of the step-up authentication ({@code auth_time}) for a sensitive ESS action. */
     public static final String STEP_UP_MAX_AGE = "pay.payslip_step_up_max_age_seconds";
 
+    /**
+     * When opening the employee's own payslips needs a fresh step-up (BR-SAAS-077, SAAS-P2C-12): {@code PWA} (default)
+     * when the request comes from the installed app ({@code X-Yhrm-Client: pwa}), {@code ALWAYS} for every ESS
+     * client, {@code NEVER} to switch it off.
+     */
+    public static final String VIEW_STEP_UP = "pay.payslip_view_step_up";
+    public static final List<String> VIEW_STEP_UP_MODES = List.of("NEVER", "PWA", "ALWAYS");
+
     /** Attach the password-protected PDF to the e-mail (false: link-only, the e-mail is a notice with an ESS link). */
     public static final String EMAIL_ATTACHMENT = "pay.payslip_email_attachment";
 
@@ -64,6 +72,10 @@ public class PayslipSettings implements SettingCatalogue {
                         false, false,
                         "Giá trị acr của phiên xác thực tăng cường được chấp nhận cho thao tác ESS nhạy cảm của Payroll (mật khẩu phiếu lương, ủy quyền quyết toán thuế)",
                         "acr values accepted as step-up authentication for sensitive Payroll ESS actions (payslip password, PIT finalisation authorisation)"),
+                new SettingDefinition(VIEW_STEP_UP, "ENUM", VIEW_STEP_UP_MODES, "PWA", Set.of("TENANT"), false,
+                        false,
+                        "Xác thực lại khi nhân viên mở phiếu lương của mình: PWA = chỉ trên ứng dụng cài đặt, ALWAYS = mọi nơi, NEVER = tắt",
+                        "Re-authentication when employees open their own payslips: PWA = installed app only, ALWAYS = every client, NEVER = off"),
                 new SettingDefinition(STEP_UP_MAX_AGE, "INT", List.of(), 300, Set.of("TENANT"), false, false,
                         "Thời gian tối đa (giây) từ lần xác thực tăng cường đến thao tác ESS nhạy cảm của Payroll",
                         "Maximum age in seconds of the step-up authentication for a sensitive Payroll ESS action"));

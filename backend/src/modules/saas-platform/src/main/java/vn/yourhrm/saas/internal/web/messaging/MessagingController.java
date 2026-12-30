@@ -3,6 +3,7 @@ package vn.yourhrm.saas.internal.web.messaging;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -37,10 +38,21 @@ class MessagingController {
     record DeviceRequest(String platform, String token) {
     }
 
-    private final MessagingService messaging;
+    /**
+     * What a browser needs to subscribe to Web Push (SAAS-P2C-12): the server's public VAPID key (configuration
+     * {@code yhrm.saas.web-push.vapid-public-key}; empty = Web Push off) and whether the tenant's PUSH channel is on.
+     * The subscription is then registered as a WEB push device; the push carries a generic text only (D-dev4-09).
+     */
+    record WebPushConfig(boolean enabled, String publicKey, boolean channelEnabled) {
+    }
 
-    MessagingController(MessagingService messaging) {
+    private final MessagingService messaging;
+    private final String vapidPublicKey;
+
+    MessagingController(MessagingService messaging,
+            @Value("${yhrm.saas.web-push.vapid-public-key:}") String vapidPublicKey) {
         this.messaging = messaging;
+        this.vapidPublicKey = vapidPublicKey == null ? "" : vapidPublicKey.strip();
     }
 
     @GetMapping("/providers")
@@ -87,6 +99,13 @@ class MessagingController {
     @PublicEndpoint(reason = "A signed-in user chooses their own messaging opt-outs (non-mandatory categories)")
     public List<OptOut> replaceMyOptOuts(@RequestBody List<OptOut> body) {
         return messaging.replaceMyOptOuts(body);
+    }
+
+    @GetMapping("/me/web-push")
+    @PublicEndpoint(reason = "A signed-in user reads the public Web Push key to subscribe their browser")
+    public WebPushConfig webPush() {
+        boolean on = !vapidPublicKey.isEmpty();
+        return new WebPushConfig(on, on ? vapidPublicKey : null, messaging.channelEnabled("PUSH"));
     }
 
     @GetMapping("/me/push-devices")

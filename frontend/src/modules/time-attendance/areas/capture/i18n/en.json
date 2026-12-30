@@ -58,7 +58,8 @@
     "done": "Check-in recorded at {time}",
     "held": "Your check-in needs a manager's review: {reasons}",
     "rejected": "Your check-in was rejected: {reasons}",
-    "noNetwork": "Could not send. Press again to retry (it will not be recorded twice)."
+    "noNetwork": "Could not send. Press again to retry (it will not be recorded twice).",
+    "offline": "No network connection. Check-in works online only, with the app open; a press is never stored to be sent later."
   },
   "reviewPage": {
     "title": "Review mobile / web check-ins",
