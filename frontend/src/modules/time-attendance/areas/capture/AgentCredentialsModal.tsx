@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Alert, Button, DatePicker, Form, Input, Modal, Space, Tag, Typography } from 'antd';
-import type { Dayjs } from 'dayjs';
+import { Alert, Button, DatePicker, Form, Input, Modal, Space, Tag, Tooltip, Typography } from 'antd';
+import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import { usePermission } from '@/shared/auth';
 import { DataTable, ProblemAlert, useFeedback } from '@/shared/components';
@@ -13,7 +13,15 @@ import { CAPTURE_NS } from './i18n';
 /**
  * Device credentials of the on-prem agent / push API (P2C BR-ATT-021, NFR-ATT-004 / 010). A new credential is shown
  * once, here, and never again (the backend keeps only its hash); revoking needs a reason and is audited.
+ * ATT-P2C-05: the expiry defaults to 12 months and is at most 24 months away (the backend refuses more); old
+ * credentials without expiry and the ones expiring within 30 days are labelled so that they get rotated.
  */
+/** ATT-P2C-05: the form's default expiry, 12 months from today. */
+export const defaultExpiry = (): Dayjs => dayjs().add(12, 'month');
+/** Last day that may be picked: the backend allows at most 730 days from the issue, the picked day ends at 23:59. */
+const lastPickable = (): Dayjs => dayjs().add(729, 'day').endOf('day');
+const notPickable = (d: Dayjs) => d.isBefore(dayjs().add(1, 'day').startOf('day')) || d.isAfter(lastPickable());
+
 export function AgentCredentialsModal({ connector, onClose }: { connector: ConnectorView; onClose: () => void }) {
   const { t } = useTranslation(CAPTURE_NS);
   const { t: tc } = useTranslation();
@@ -23,7 +31,7 @@ export function AgentCredentialsModal({ connector, onClose }: { connector: Conne
   const issue = useIssueAgentCredential(connector.deviceId);
   const revoke = useRevokeAgentCredential(connector.deviceId);
   const [label, setLabel] = useState('');
-  const [expires, setExpires] = useState<Dayjs | null>(null);
+  const [expires, setExpires] = useState<Dayjs | null>(defaultExpiry);
   const [token, setToken] = useState<string | null>(null);
   const [revoking, setRevoking] = useState<AgentCredentialView | null>(null);
   const [reason, setReason] = useState('');
@@ -33,7 +41,7 @@ export function AgentCredentialsModal({ connector, onClose }: { connector: Conne
       const r = await issue.mutateAsync({ label: label.trim(), expiresAt: expires ? expires.endOf('day').toISOString() : null });
       setToken(r.token);
       setLabel('');
-      setExpires(null);
+      setExpires(defaultExpiry());
     } catch {
       // shown in the modal
     }
@@ -52,6 +60,12 @@ export function AgentCredentialsModal({ connector, onClose }: { connector: Conne
   const state = (c: AgentCredentialView) =>
     c.revokedAt ? (
       <Tag>{t('agentCredential.revoked')}</Tag>
+    ) : c.active && c.noExpiry ? (
+      <Tooltip title={t('agentCredential.noExpiryHint')}>
+        <Tag color="red">{t('agentCredential.noExpiry')}</Tag>
+      </Tooltip>
+    ) : c.active && c.expiringSoon ? (
+      <Tag color="gold">{t('agentCredential.expiringSoon')}</Tag>
     ) : c.active ? (
       <Tag color="green">{t('agentCredential.active')}</Tag>
     ) : (
@@ -87,11 +101,23 @@ export function AgentCredentialsModal({ connector, onClose }: { connector: Conne
             value={label}
             onChange={(e) => setLabel(e.target.value)}
           />
-          <DatePicker aria-label={t('agentCredential.expiresAt')} placeholder={t('agentCredential.expiresAt')} format={DATE_FORMAT} value={expires} onChange={setExpires} />
+          <DatePicker
+            aria-label={t('agentCredential.expiresAt')}
+            placeholder={t('agentCredential.expiresAt')}
+            format={DATE_FORMAT}
+            value={expires}
+            onChange={setExpires}
+            disabledDate={notPickable}
+          />
           <Button type="primary" disabled={!label.trim()} loading={issue.isPending} onClick={() => void doIssue()}>
             {t('agentCredential.issue')}
           </Button>
         </Space>
+      ) : null}
+      {canEdit ? (
+        <Typography.Paragraph type="secondary" style={{ marginTop: -4 }}>
+          {t('agentCredential.expiryHint')}
+        </Typography.Paragraph>
       ) : null}
       <DataTable<AgentCredentialView>
         rowKey="id"

@@ -1,5 +1,6 @@
 package vn.yourhrm.attendance.internal.application.capture;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,10 +34,16 @@ import vn.yourhrm.shared.common.time.BusinessClock;
 public class AgentCredentialService {
 
     static final int MAX_ACTIVE_PER_DEVICE = 5;
+    /** ATT-P2C-05: the expiry of a credential issued without one (12 months). */
+    static final Duration DEFAULT_VALIDITY = Duration.ofDays(365);
+    /** ATT-P2C-05: the furthest expiry from the issue (24 months); a credential without expiry is not issued. */
+    static final Duration MAX_VALIDITY = Duration.ofDays(730);
+    /** ATT-P2C-05: an active credential expiring within this is shown as "expiring soon". */
+    static final Duration EXPIRING_SOON = Duration.ofDays(30);
 
     public record CredentialView(UUID id, UUID deviceId, String label, String secretHint, Instant expiresAt,
             Instant revokedAt, UUID revokedBy, String revokeReason, Instant lastUsedAt, Instant createdAt,
-            UUID createdBy, boolean active) {
+            UUID createdBy, boolean active, boolean expiringSoon, boolean noExpiry) {
     }
 
     /** The answer of an issue: the only time the token is shown. */
@@ -77,9 +84,7 @@ public class AgentCredentialService {
             throw ApiException.unprocessable("invalid-label", "The label is 1-100 characters");
         }
         Instant now = Instant.now();
-        if (expiresAt != null && !expiresAt.isAfter(now)) {
-            throw ApiException.unprocessable("invalid-expiry", "The expiry must be in the future");
-        }
+        Instant expiry = expiryOf(expiresAt, now);
         long active = store.ofDevice(deviceId).stream().filter(c -> c.usable(now)).count();
         if (active >= MAX_ACTIVE_PER_DEVICE) {
             throw ApiException.conflict("too-many-credentials", "A device has at most " + MAX_ACTIVE_PER_DEVICE
@@ -88,11 +93,11 @@ public class AgentCredentialService {
         UUID id = Ids.newId();
         String token = AgentTokens.issue(TenantContext.current().tenantId(), id);
         store.insert(id, deviceId, l, AgentTokens.hash(AgentTokens.secretOf(token)), AgentTokens.hint(token),
-                expiresAt);
+                expiry);
         Map<String, String> details = new LinkedHashMap<>();
         details.put("device", d.code());
         details.put("label", l);
-        details.put("expiresAt", String.valueOf(expiresAt));
+        details.put("expiresAt", expiry.toString());
         audit.record(new BusinessAction("ISSUE_AGENT_CREDENTIAL", "att", "device_agent_credential", id,
                 d.legalEntityId(), details));
         return new IssuedCredential(view(store.get(id).orElseThrow(), now), token);
@@ -141,6 +146,25 @@ public class AgentCredentialService {
         return Optional.of(d);
     }
 
+    /**
+     * ATT-P2C-05: no expiry = 12 months from now; otherwise in the future and at most 24 months away. Credentials
+     * issued before the decision without an expiry stay as they are (no automatic migration) and are listed with
+     * {@code noExpiry} so that the administrator rotates them.
+     */
+    static Instant expiryOf(Instant requested, Instant now) {
+        if (requested == null) {
+            return now.plus(DEFAULT_VALIDITY);
+        }
+        if (!requested.isAfter(now)) {
+            throw ApiException.unprocessable("invalid-expiry", "The expiry must be in the future");
+        }
+        if (requested.isAfter(now.plus(MAX_VALIDITY))) {
+            throw ApiException.unprocessable("invalid-expiry",
+                    "The expiry is at most " + MAX_VALIDITY.toDays() + " days after the issue");
+        }
+        return requested;
+    }
+
     private ConnectorDevice visible(UUID id, String permission) {
         ConnectorDevice d = devices.device(id).orElseThrow(() -> ApiException.notFound("Device", id));
         if (!authz.scopeFor(permission, clock.today()).covers(d.legalEntityId(), null, d.locationId(), null)) {
@@ -151,6 +175,8 @@ public class AgentCredentialService {
 
     private static CredentialView view(Credential c, Instant now) {
         return new CredentialView(c.id(), c.deviceId(), c.label(), c.secretHint(), c.expiresAt(), c.revokedAt(),
-                c.revokedBy(), c.revokeReason(), c.lastUsedAt(), c.createdAt(), c.createdBy(), c.usable(now));
+                c.revokedBy(), c.revokeReason(), c.lastUsedAt(), c.createdAt(), c.createdBy(), c.usable(now),
+                c.usable(now) && c.expiresAt() != null && !c.expiresAt().isAfter(now.plus(EXPIRING_SOON)),
+                c.revokedAt() == null && c.expiresAt() == null);
     }
 }

@@ -11,7 +11,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
@@ -235,5 +238,41 @@ class ConnectorAgentIT extends IntegrationTest {
         // the agent user (att.device.ingest only) cannot issue credentials
         json(w.agent(), post(BASE + "/devices/" + fileDevice + "/agent-credentials"), "{\"label\":\"x\"}")
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aCredentialExpiresAfterTwelveMonthsByDefaultAndAtMostTwentyFour() throws Exception {
+        // ATT-P2C-05: default +365 days, at most +730 days, in the future, never without expiry
+        World w = world("att-agent-expiry");
+        UUID dev = onlineDevice(w, "HK3", "HIKVISION_ISAPI");
+        String path = BASE + "/devices/" + dev + "/agent-credentials";
+        Instant before = Instant.now();
+        UUID byDefault = UUID.fromString(JsonPath.read(body(json(w.admin(), post(path), "{\"label\":\"mặc định\"}")
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.credential.noExpiry").value(false))
+                .andExpect(jsonPath("$.credential.expiringSoon").value(false))), "$.credential.id"));
+        Instant stored = ADMIN.queryForObject("select expires_at from att.device_agent_credential where id = ?",
+                OffsetDateTime.class, byDefault).toInstant();
+        assertThat(stored).isBetween(before.plus(Duration.ofDays(365)).minusSeconds(5),
+                Instant.now().plus(Duration.ofDays(365)).plusSeconds(5));
+
+        for (Instant bad : new Instant[] {Instant.now().plus(Duration.ofDays(731)), Instant.now().minusSeconds(60)}) {
+            json(w.admin(), post(path), "{\"label\":\"x\",\"expiresAt\":\"%s\"}".formatted(bad))
+                    .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("invalid-expiry"));
+        }
+        json(w.admin(), post(path), "{\"label\":\"24 tháng\",\"expiresAt\":\"%s\"}"
+                .formatted(Instant.now().plus(Duration.ofDays(730)).minusSeconds(60)))
+                .andExpect(status().isCreated());
+        json(w.admin(), post(path), "{\"label\":\"sắp hết\",\"expiresAt\":\"%s\"}"
+                .formatted(Instant.now().plus(Duration.ofDays(10))))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.credential.expiringSoon").value(true));
+        // a credential issued before the decision without expiry is kept (no automatic migration) and flagged
+        UUID legacy = Ids.newId();
+        ADMIN.update("""
+                insert into att.device_agent_credential (tenant_id, id, device_id, label, secret_sha256, secret_hint)
+                values (?, ?, ?, 'cũ', decode(repeat('ab', 32), 'hex'), 'abcd')""", w.tenant(), legacy, dev);
+        mvc.perform(get(path).with(as(w.admin()))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == '%s')].noExpiry".formatted(legacy)).value(true))
+                .andExpect(jsonPath("$[?(@.id == '%s')].active".formatted(legacy)).value(true))
+                .andExpect(jsonPath("$[?(@.id == '%s')].noExpiry".formatted(byDefault)).value(false));
     }
 }

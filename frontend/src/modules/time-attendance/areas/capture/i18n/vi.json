@@ -137,6 +137,10 @@
     "revokeReason": "Lý do thu hồi",
     "revokeTitle": "Thu hồi khóa {label}?",
     "revokedOk": "Đã thu hồi khóa.",
-    "empty": "Chưa có khóa nào."
+    "empty": "Chưa có khóa nào.",
+    "expiryHint": "Mặc định hết hạn sau 12 tháng, tối đa 24 tháng. Muốn xoay khóa: tạo khóa mới rồi thu hồi khóa cũ.",
+    "expiringSoon": "Sắp hết hạn",
+    "noExpiry": "Không có hạn",
+    "noExpiryHint": "Khóa cấp trước khi bắt buộc có hạn: hãy tạo khóa mới và thu hồi khóa này."
   }
 }

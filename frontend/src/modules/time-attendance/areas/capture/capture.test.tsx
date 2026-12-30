@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import dayjs from 'dayjs';
 import { API, HttpResponse, mswHttp as http, problem, server } from '@/test/server';
 import { meWith } from '@/test/fixtures';
 import { renderPage, screen, userEvent, waitFor, within } from '@/test/render';
@@ -241,7 +242,13 @@ describe('ConnectorsPage', () => {
     server.use(
       http.get(`${API}/attendance/connectors`, () => HttpResponse.json([c])),
       http.get(`${API}/attendance/devices`, () => HttpResponse.json([])),
-      http.get(`${API}/attendance/devices/${DEV}/agent-credentials`, () => HttpResponse.json([cred])),
+      http.get(`${API}/attendance/devices/${DEV}/agent-credentials`, () =>
+        HttpResponse.json([
+          cred,
+          { ...cred, id: 'k0', label: 'Agent cũ', secretHint: 'Old1', active: true, noExpiry: true },
+          { ...cred, id: 'k3', label: 'Agent sắp hết', secretHint: 'Soon', active: true, expiringSoon: true, expiresAt: '2027-01-05T16:59:59Z' },
+        ]),
+      ),
       http.post(`${API}/attendance/devices/${DEV}/agent-credentials`, async ({ request }) => {
         issued = await request.json();
         return HttpResponse.json({ credential: { ...cred, id: 'k2', label: 'Agent 2' }, token: 'yda1.secret-token' }, { status: 201 });
@@ -259,11 +266,18 @@ describe('ConnectorsPage', () => {
     expect(await within(dialog).findByText('Agent kho')).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText('Name'), 'Agent 2');
     await user.click(within(dialog).getByRole('button', { name: 'Issue credential' }));
-    await waitFor(() => expect(issued).toEqual({ label: 'Agent 2', expiresAt: null }));
+    // ATT-P2C-05: the form proposes 12 months from today
+    expect(within(dialog).getByText('No expiry')).toBeInTheDocument();
+    expect(within(dialog).getByText('Expiring soon')).toBeInTheDocument();
+    expect(within(dialog).getByText(/at most 24 months/)).toBeInTheDocument();
+    await waitFor(() => expect(issued).toMatchObject({ label: 'Agent 2' }));
+    const sent = dayjs((issued as { expiresAt: string }).expiresAt);
+    expect(sent.diff(dayjs(), 'day')).toBeGreaterThanOrEqual(364);
+    expect(sent.diff(dayjs(), 'day')).toBeLessThanOrEqual(366);
     expect(await within(dialog).findByText('yda1.secret-token')).toBeInTheDocument();
     expect(within(dialog).getByText(/shown only once/)).toBeInTheDocument();
 
-    await user.click(within(dialog).getByRole('button', { name: 'Revoke' }));
+    await user.click(within(dialog).getAllByRole('button', { name: 'Revoke' })[0]!);
     const confirm = (await screen.findByText('Revoke credential Agent kho?')).closest('.ant-modal') as HTMLElement;
     await user.type(within(confirm).getByLabelText('Reason for revoking'), 'Máy bị thay');
     await user.click(within(confirm).getByRole('button', { name: 'Revoke' }));
