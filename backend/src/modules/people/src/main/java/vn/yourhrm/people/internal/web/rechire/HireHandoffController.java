@@ -109,6 +109,39 @@ class HireHandoffController {
                 b.signatoryTitle(), b.genderCode(), b.nationalityCode()));
     }
 
+    record TransferBody(@Size(max = 64) String reasonCode, LocalDate effectiveDate, @Valid AssignmentBody assignment,
+            @Valid SalaryBody salary, @Size(max = 200) String signatoryName, @Size(max = 200) String signatoryTitle,
+            @Size(max = 1000) String comment) {
+    }
+
+    /** PPL-P2C-10: the prefill of the "create transfer" form (assignment group; salary with hr.compensation.view). */
+    @GetMapping("/{hireId}/transfer-prefill")
+    @RequiresPermission(PeoplePermissions.EMPLOYMENT_CREATE)
+    HireHandoffService.TransferPrefill transferPrefill(@PathVariable UUID hireId) {
+        return handoffs.transferPrefill(hireId);
+    }
+
+    /** PPL-P2C-10: an INTERNAL_TRANSFER as a job change (+ salary change) of the existing employment. */
+    @PostMapping("/{hireId}/transfer")
+    @RequiresPermission(PeoplePermissions.EMPLOYMENT_CREATE)
+    HireHandoffService.Transferred transfer(@PathVariable UUID hireId, @Valid @RequestBody TransferBody b) {
+        return handoffs.transfer(hireId, new HireHandoffService.Transfer(b.reasonCode(), b.effectiveDate(),
+                assignment(b.assignment()), salary(b.salary()), b.signatoryName(), b.signatoryTitle(), b.comment()));
+    }
+
+    private static AssignmentService.Attributes assignment(AssignmentBody a) {
+        return a == null ? null : new AssignmentService.Attributes(a.orgUnitId(), a.positionId(), a.jobTitleId(),
+                a.gradeId(), a.managerEmploymentId(), a.locationId(), a.costCentreId(), null, a.fte());
+    }
+
+    private static SalaryTerms salary(SalaryBody s) {
+        return s == null ? null : new SalaryTerms(s.payBasis(), s.salaryKind(), s.baseSalaryAmount(),
+                s.agreedNetAmount(), s.netGuaranteedScope(), s.siSalaryAmount(), s.currencyCode(), s.payScaleCode(),
+                s.payScaleStepCode(), s.probationPct(), s.allowances() == null ? List.of()
+                        : s.allowances().stream().map(a -> new Allowance(a.componentCode(), a.amount(),
+                                Boolean.TRUE.equals(a.inSiSalary()))).toList());
+    }
+
     record RejectBody(@NotBlank @Size(max = 64) String reasonCode, @NotBlank @Size(max = 1000) String reason) {
     }
 

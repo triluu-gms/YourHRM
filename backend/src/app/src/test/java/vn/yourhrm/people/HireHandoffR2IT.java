@@ -194,4 +194,65 @@ class HireHandoffR2IT extends EmploymentTestSupport {
                    and action = 'RESOLVE_HIRE_HANDOFF_REVIEW' and object_id = ?""", String.class, w.tenant(), hireId))
                 .isEqualTo("Đã hủy tuyển (ứng viên không nhận việc)");
     }
+
+    static String internalTransfer(World w, UUID hireId, UUID employmentId, UUID personId, LocalDate start) {
+        return """
+                {"tenantId":"%s","legalEntityId":"%s","hireId":"%s","applicationId":"%s","candidateId":"%s",
+                 "offerId":"%s","offerVersion":1,"employmentId":"%s","matchedPersonId":"%s",
+                 "person":{"familyName":"Nguyễn","givenName":"An","fullName":"Nguyễn An"},
+                 "assignment":{"orgUnitId":"%s","workLocationId":"%s","managerEmploymentId":"%s","fte":1,
+                               "startDate":"%s","contractTypeCode":"INDEFINITE"},
+                 "availableGroups":["COMPENSATION"],"consentRefIds":[]}"""
+                .formatted(w.tenant(), w.le(), hireId, Ids.newId(), Ids.newId(), Ids.newId(), employmentId, personId,
+                        w.unit2().id(), w.location(), w.manager().employmentId(), start);
+    }
+
+    @Test
+    void anInternalTransferIsAppliedAsAPrefilledJobChangeThenAccepted() throws Exception {
+        World w = employmentWorld("r2h-transfer");
+        LocalDate start = TODAY.plusDays(10);
+        UUID hireId = Ids.newId();
+        deliver(w, "rec.InternalTransferAccepted",
+                internalTransfer(w, hireId, w.emp().employmentId(), w.emp().personId(), start));
+        String base = "/api/v1/people/hire-handoffs/" + hireId;
+
+        postJson(w.hr(), base + "/accept", ACCEPT).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("handoff-internal-transfer"));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(base + "/transfer-prefill")
+                        .with(as(w.hr())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.employmentId").value(w.emp().employmentId().toString()))
+                .andExpect(jsonPath("$.effectiveDate").value(start.toString()))
+                .andExpect(jsonPath("$.assignment.orgUnitId").value(w.unit2().id().toString()));
+
+        var r = postJson(w.hr(), base + "/transfer", "{\"signatoryName\":\"Giám đốc\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.assignment.status").value("PENDING_APPROVAL"))
+                .andExpect(jsonPath("$.handoff.status").value("RECEIVED"));
+        UUID request = UUID.fromString(read(r, "$.assignment.requestId"));
+        postJson(w.hr(), base + "/transfer", "{}").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("handoff-transfer-pending"));
+        assertThat(events(w.tenant(), "people.HireHandoffProcessed")).isEmpty();
+
+        decide(w.approver(), request, "APPROVE");
+        var row = ADMIN.queryForMap("select status, employment_id, assignment_id, transfer_request_id "
+                + "from hr.hire_handoff where id = ?", hireId);
+        assertThat(row).containsEntry("status", "PROCESSED").containsEntry("employment_id", w.emp().employmentId())
+                .containsEntry("transfer_request_id", null);
+        UUID assignment = (UUID) row.get("assignment_id");
+        assertThat(ADMIN.queryForObject("select valid_from from hr.assignment where id = ?", LocalDate.class,
+                assignment)).isEqualTo(start);
+        List<String> processed = events(w.tenant(), "people.HireHandoffProcessed");
+        assertThat(processed).hasSize(1);
+        assertThat((String) com.jayway.jsonpath.JsonPath.read(processed.getFirst(), "$.status")).isEqualTo("ACCEPTED");
+        assertThat((String) com.jayway.jsonpath.JsonPath.read(processed.getFirst(), "$.assignmentId"))
+                .isEqualTo(assignment.toString());
+
+        // an employment that is not ACTIVE cannot be transferred
+        UUID gone = Ids.newId();
+        deliver(w, "rec.InternalTransferAccepted", internalTransfer(w, gone, Ids.newId(), w.emp().personId(), start));
+        postJson(w.hr(), "/api/v1/people/hire-handoffs/" + gone + "/transfer", "{}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("employment-not-active"));
+    }
 }

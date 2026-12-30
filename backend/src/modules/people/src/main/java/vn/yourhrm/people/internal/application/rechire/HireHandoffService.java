@@ -37,6 +37,7 @@ import vn.yourhrm.people.internal.application.employment.HireService.Origin;
 import vn.yourhrm.people.internal.application.employment.HireService.PersonInput;
 import vn.yourhrm.people.internal.application.person.PersonKeys;
 import vn.yourhrm.people.internal.application.person.PersonService;
+import vn.yourhrm.people.internal.application.salary.SalaryService;
 import vn.yourhrm.people.internal.application.salary.SalaryService.SalaryTerms;
 import vn.yourhrm.people.internal.infra.HrDb;
 import vn.yourhrm.people.internal.infra.HrJson;
@@ -78,7 +79,7 @@ public class HireHandoffService {
             List<String> availableGroups, String sourceChannel, int amendSeq, boolean needsReview, String reviewNote,
             String status, UUID personId, UUID employmentId, String rejectCode, String rejectReason,
             Instant receivedAt, Instant processedAt, int version, String reviewResolution,
-            Instant reviewResolvedAt) {
+            Instant reviewResolvedAt, UUID transferRequestId, UUID assignmentId) {
     }
 
     /** What arrived in the event (parsed by the consumer from the JSON payload, never Recruitment's classes). */
@@ -111,6 +112,24 @@ public class HireHandoffService {
     public record Warning(String code, String reason, String message) {
     }
 
+    /**
+     * PPL-P2C-10: HR's job change of the existing employment for an INTERNAL_TRANSFER hand-off; every part defaults
+     * from the hand-off (reason TRANSFER, effective date = start date, the assignment group). {@code salary}: the new
+     * agreed salary, requested as a TRANSFER salary change on the same date (its own approval).
+     */
+    public record Transfer(String reasonCode, LocalDate effectiveDate, AssignmentService.Attributes assignment,
+            SalaryTerms salary, String signatoryName, String signatoryTitle, String comment) {
+    }
+
+    /** The prefill of the "create transfer" form; {@code compensation} only with {@code hr.compensation.view}. */
+    public record TransferPrefill(UUID employmentId, String reasonCode, LocalDate effectiveDate,
+            AssignmentService.Attributes assignment, HireHandoffSource.Compensation compensation) {
+    }
+
+    public record Transferred(Handoff handoff, AssignmentService.ChangeResult assignment,
+            SalaryService.ChangeResult salary) {
+    }
+
     public record Accepted(Handoff handoff, HireResult hire, boolean packagePulled, boolean bankCreated,
             List<Warning> warnings) {
     }
@@ -119,6 +138,8 @@ public class HireHandoffService {
     private final HrJson json;
     private final HrOutbox outbox;
     private final HireService hires;
+    private final AssignmentService assignments;
+    private final SalaryService salaries;
     private final BankAccountService banks;
     private final HireHandoffSource source;
     private final AuthorizationService authz;
@@ -127,13 +148,16 @@ public class HireHandoffService {
     private final Notifications notifications;
     private final BusinessClock clock;
 
-    public HireHandoffService(HrDb db, HrJson json, HrOutbox outbox, HireService hires, BankAccountService banks,
+    public HireHandoffService(HrDb db, HrJson json, HrOutbox outbox, HireService hires, AssignmentService assignments,
+            SalaryService salaries, BankAccountService banks,
             ObjectProvider<HireHandoffSource> source, AuthorizationService authz, AuditLog audit,
             MasterData masterData, Notifications notifications, BusinessClock clock) {
         this.db = db;
         this.json = json;
         this.outbox = outbox;
         this.hires = hires;
+        this.assignments = assignments;
+        this.salaries = salaries;
         this.banks = banks;
         this.source = source.getIfAvailable(() -> HireHandoffSource.NONE);
         this.authz = authz;
@@ -322,6 +346,133 @@ public class HireHandoffService {
         return new Accepted(find(hireId).orElseThrow(), result, pkg.isPresent(), bankCreated, warnings);
     }
 
+    // ------------------------------------------------------------------------------------------------ transfer
+
+    @HrTransactional(readOnly = true)
+    public TransferPrefill transferPrefill(UUID hireId) {
+        Handoff h = get(hireId);
+        requireTransfer(h);
+        HireHandoffSource.Compensation c = null;
+        if (authz.hasTenantWidePermission(PeoplePermissions.COMPENSATION_VIEW)
+                || authz.can(PeoplePermissions.COMPENSATION_VIEW,
+                        new AuthorizationTarget.LegalEntity(h.legalEntityId()), clock.today())) {
+            c = source.pull(hireId).map(HireHandoffSource.Package::compensation).orElse(null);
+        }
+        return new TransferPrefill(h.matchedEmploymentId(), "TRANSFER", h.startDate(), attributes(h.assignment()), c);
+    }
+
+    /**
+     * PPL-P2C-10: applies an INTERNAL_TRANSFER as a job change of the existing employment through the assignment
+     * flow (its approval and decision, BR-PPL-130), plus an optional salary change. Applied / scheduled now → the
+     * hand-off is PROCESSED with {@code people.HireHandoffProcessed} ACCEPTED (assignment id); waiting for approval →
+     * it stays RECEIVED with the request id and is completed by {@link #transferResolved}.
+     */
+    @HrTransactional
+    public Transferred transfer(UUID hireId, Transfer t) {
+        Handoff h = lock(hireId);
+        requireScope(h);
+        requireTransfer(h);
+        if (h.transferRequestId() != null) {
+            throw ApiException.conflict("handoff-transfer-pending",
+                    "A job change of this hand-off is already waiting for approval");
+        }
+        String status = db.jdbc().sql("select status from hr.employment where tenant_id = :t and id = :id")
+                .param("t", tenant()).param("id", h.matchedEmploymentId()).query(String.class).optional()
+                .orElse(null);
+        if (!"ACTIVE".equals(status)) {
+            throw ApiException.unprocessable("employment-not-active", "The employment of the internal transfer is "
+                    + status + ": the transfer needs an ACTIVE employment", Map.of("status", String.valueOf(status)));
+        }
+        LocalDate effective = t.effectiveDate() != null ? t.effectiveDate() : h.startDate();
+        if (effective == null) {
+            throw ApiException.unprocessable("hire-data-required", "Give the effective date of the transfer",
+                    Map.of("fields", List.of("effectiveDate")));
+        }
+        AssignmentService.Attributes attrs = t.assignment() != null ? t.assignment() : attributes(h.assignment());
+        AssignmentService.ChangeResult change = assignments.requestChange(h.matchedEmploymentId(),
+                new AssignmentService.ChangeRequest(t.reasonCode() != null ? t.reasonCode() : "TRANSFER", effective,
+                        null, attrs, null, null, null, t.signatoryName(), t.signatoryTitle(),
+                        t.comment() != null ? t.comment() : "Recruitment internal transfer " + hireId));
+        SalaryService.ChangeResult salary = t.salary() == null ? null
+                : salaries.requestChange(h.matchedEmploymentId(), new SalaryService.ChangeRequest("TRANSFER", null,
+                        effective, t.salary(), null, null, null, null, t.signatoryName(), t.signatoryTitle()));
+        if (change.assignment() != null) {
+            completeTransfer(h, change.assignment().id(), effective);
+        } else {
+            db.jdbc().sql("""
+                            update hr.hire_handoff set transfer_request_id = :r, version = version + 1
+                             where tenant_id = :t and id = :id""")
+                    .param("r", change.requestId()).param("t", tenant()).param("id", hireId).update();
+        }
+        audit.record(new BusinessAction("TRANSFER_HIRE_HANDOFF", "hr", "hire_handoff", hireId, h.legalEntityId(),
+                details("employmentId", h.matchedEmploymentId(), "requestId", change.requestId(),
+                        "status", change.status(), "salaryRequestId", salary == null ? null : salary.requestId())));
+        return new Transferred(find(hireId).orElseThrow(), change, salary);
+    }
+
+    /**
+     * The job change of a pending internal transfer completed its workflow (called by the assignment approvals in
+     * the People transaction): applied → PROCESSED + ACCEPTED; closed (rejected) → the request is cleared.
+     */
+    @HrTransactional
+    public void transferResolved(UUID proposalId, UUID assignmentId) {
+        Optional<Handoff> h = db.jdbc().sql("""
+                        select * from hr.hire_handoff where tenant_id = :t and transfer_request_id = :r
+                           and status = 'RECEIVED' for update""")
+                .param("t", tenant()).param("r", proposalId).query(this::map).optional();
+        if (h.isEmpty()) {
+            return;
+        }
+        if (assignmentId == null) {
+            db.jdbc().sql("""
+                            update hr.hire_handoff set transfer_request_id = null, version = version + 1
+                             where tenant_id = :t and id = :id""")
+                    .param("t", tenant()).param("id", h.get().hireId()).update();
+            return;
+        }
+        LocalDate effective = db.jdbc().sql("select valid_from from hr.assignment where tenant_id = :t and id = :id")
+                .param("t", tenant()).param("id", assignmentId).query(LocalDate.class).optional()
+                .orElse(h.get().startDate());
+        completeTransfer(h.get(), assignmentId, effective);
+    }
+
+    private void completeTransfer(Handoff h, UUID assignmentId, LocalDate effective) {
+        UUID person = db.jdbc().sql("select person_id from hr.employment where tenant_id = :t and id = :id")
+                .param("t", tenant()).param("id", h.matchedEmploymentId()).query(UUID.class).optional()
+                .orElse(h.matchedPersonId());
+        db.jdbc().sql("""
+                        update hr.hire_handoff set status = 'PROCESSED', person_id = :p, employment_id = :e,
+                               assignment_id = :a, transfer_request_id = null, processed_at = now(),
+                               processed_by = :u, version = version + 1
+                         where tenant_id = :t and id = :id""")
+                .param("p", person).param("e", h.matchedEmploymentId()).param("a", assignmentId)
+                .param("u", TenantContext.current().userAccountId()).param("t", tenant()).param("id", h.hireId())
+                .update();
+        outbox.publish(new HireHandoffProcessed(tenant(), h.legalEntityId(), h.hireId(), HireHandoffProcessed.ACCEPTED,
+                person, h.matchedEmploymentId(), assignmentId, null, null, null, effective), "hire_handoff",
+                h.hireId());
+    }
+
+    private static void requireTransfer(Handoff h) {
+        if (!"INTERNAL_TRANSFER".equals(h.handoffType())) {
+            throw ApiException.unprocessable("handoff-not-internal-transfer",
+                    "Only an internal transfer is applied as a job change");
+        }
+        if (!"RECEIVED".equals(h.status())) {
+            throw ApiException.conflict("handoff-not-open", "The hand-off is " + h.status());
+        }
+        if (h.matchedEmploymentId() == null) {
+            throw ApiException.unprocessable("employment-not-active",
+                    "The internal transfer names no existing employment");
+        }
+    }
+
+    private static AssignmentService.Attributes attributes(Map<String, Object> asg) {
+        return new AssignmentService.Attributes(uuid(asg, "orgUnitId"), uuid(asg, "positionId"),
+                uuid(asg, "jobTitleId"), uuid(asg, "gradeId"), uuid(asg, "managerEmploymentId"),
+                uuid(asg, "workLocationId"), null, null, decimal(asg, "fte"));
+    }
+
     @HrTransactional
     public Handoff reject(UUID hireId, String reasonCode, String reason) {
         Handoff h = lock(hireId);
@@ -496,7 +647,8 @@ public class HireHandoffService {
                 rs.getString("reject_reason"), rs.getTimestamp("received_at").toInstant(),
                 rs.getTimestamp("processed_at") == null ? null : rs.getTimestamp("processed_at").toInstant(),
                 rs.getInt("version"), rs.getString("review_resolution"),
-                rs.getTimestamp("review_resolved_at") == null ? null : rs.getTimestamp("review_resolved_at").toInstant());
+                rs.getTimestamp("review_resolved_at") == null ? null : rs.getTimestamp("review_resolved_at").toInstant(),
+                rs.getObject("transfer_request_id", UUID.class), rs.getObject("assignment_id", UUID.class));
     }
 
     private static UUID uuid(Map<String, Object> m, String key) {
