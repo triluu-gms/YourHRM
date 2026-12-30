@@ -19,6 +19,7 @@ import vn.yourhrm.saas.internal.infra.privacy.ConsentStore.NoticeRow;
 import vn.yourhrm.saas.internal.infra.privacy.ConsentStore.PurposeRow;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.privacy.ConsentChecks;
+import vn.yourhrm.shared.common.privacy.ConsentRegistry;
 import vn.yourhrm.shared.common.privacy.PersonalDataCatalogue.ConsentPurpose;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 import vn.yourhrm.shared.common.time.BusinessClock;
@@ -33,7 +34,19 @@ import vn.yourhrm.shared.common.time.BusinessClock;
 @Service
 public class ConsentService {
 
-    static final Set<String> CHANNELS = Set.of("ESS", "DPO", "PAPER");
+    /**
+     * Where a consent was given or withdrawn (BR-SAAS-080, SAAS-P2C-03): ESS (an employee in self-service), DPO,
+     * PAPER, CAREER_SITE (a candidate on the public career site), CANDIDATE_PORTAL (a candidate in the portal opened by
+     * link). The channel must fit the subject ({@link #SUBJECT_CHANNELS}), so the record proves the context.
+     */
+    static final Set<String> CHANNELS = Set.of("ESS", "DPO", "PAPER", ConsentRegistry.CAREER_SITE,
+            ConsentRegistry.CANDIDATE_PORTAL);
+
+    /** Channels valid for each subject type: ESS only for a PERSON, the candidate channels only for a CANDIDATE. */
+    static final Map<String, Set<String>> SUBJECT_CHANNELS = Map.of(
+            ConsentChecks.PERSON, Set.of("ESS", "DPO", "PAPER"),
+            ConsentChecks.CANDIDATE, Set.of("DPO", "PAPER", ConsentRegistry.CAREER_SITE,
+                    ConsentRegistry.CANDIDATE_PORTAL));
 
     public record Purpose(String code, String module, String subjectType, String nameVi, String nameEn,
             boolean active, Integer currentNoticeVersion) {
@@ -199,7 +212,7 @@ public class ConsentService {
         if (!p.active() || !p.subjectType().equals(subjectType)) {
             throw ApiException.unprocessable("purpose-not-applicable", "The purpose does not apply to this subject");
         }
-        requireChannel(channel);
+        requireChannel(subjectType, channel);
         NoticeRow notice = store.currentNotice(tenant(), purposeCode, clock.today())
                 .orElseThrow(() -> ApiException.unprocessable("no-published-notice",
                         "No notice is in effect for " + purposeCode + "; consent needs the text the subject saw"));
@@ -225,7 +238,7 @@ public class ConsentService {
     /** Withdraws the current consent (any time, BR-SAAS-080); nothing to withdraw = 404. */
     @SaasTransactional
     public ConsentRow withdraw(String subjectType, UUID subjectId, String purposeCode, String channel) {
-        requireChannel(channel);
+        requireChannel(subjectType, channel);
         UUID t = tenant();
         ConsentRow c = store.givenForUpdate(t, subjectType, subjectId, purposeCode)
                 .orElseThrow(() -> ApiException.notFound("Consent", purposeCode));
@@ -237,6 +250,7 @@ public class ConsentService {
     /** Every current consent of the subject (or of one purpose), for a WITHDRAW_CONSENT request; returns the purposes. */
     @SaasTransactional
     public List<String> withdrawAll(String subjectType, UUID subjectId, String purposeCode, String channel) {
+        requireChannel(subjectType, channel);
         UUID t = tenant();
         List<String> done = new ArrayList<>();
         for (ConsentRow c : store.ofSubject(t, subjectType, subjectId)) {
@@ -255,9 +269,15 @@ public class ConsentService {
                 c.noticeVersion(), "WITHDRAWN", channel, now));
     }
 
-    private static void requireChannel(String channel) {
-        if (!CHANNELS.contains(channel)) {
+    static void requireChannel(String subjectType, String channel) {
+        if (channel == null || !CHANNELS.contains(channel)) {
             throw ApiException.unprocessable("invalid-channel", "channel is one of " + CHANNELS);
+        }
+        Set<String> fits = SUBJECT_CHANNELS.getOrDefault(subjectType, Set.of());
+        if (!fits.contains(channel)) {
+            throw ApiException.unprocessable("channel-not-for-subject", "Channel " + channel + " is not valid for a "
+                    + subjectType + "; valid: " + fits, Map.of("channel", channel, "subjectType",
+                            String.valueOf(subjectType)));
         }
     }
 

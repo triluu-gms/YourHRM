@@ -15,9 +15,20 @@ import java.util.UUID;
  * tenant's {@code TenantContext} (no user); the contributor opens its own module transaction and decrypts with its
  * own keys. The value of a column is written under that column's own name in the row's JSON line, in clear. A column
  * no contributor covers stays omitted and is listed in the manifest ({@code omittedColumns}); BR-SAAS-018 is complete
- * only when no pii:P3 column is omitted. Values never reach logs, events or exceptions.
+ * only when no such column is omitted. Columns excluded by design ({@link TenantExportExclusion}: blind indexes,
+ * secrets, staging) are listed apart ({@code excludedColumns}) and do not count as omitted (SAAS-P2C-01/02). Values
+ * never reach logs, events or exceptions.
  */
 public interface TenantExportContributor {
+
+    /**
+     * Columns of {@link #table()} (bare database names) left out of the export by design, with the closed reason
+     * (SAAS-P2C-02): a secret is never supplied, whatever its type. {@code *_bidx} columns are excluded by the
+     * platform without declaration. Tables without a column to decrypt declare through {@link TenantExportExclusions}.
+     */
+    default Map<String, TenantExportExclusion> excludedColumns() {
+        return Map.of();
+    }
 
     /** The table, {@code schema.table}, e.g. {@code hr.person}; it must have an {@code id} column. */
     String table();

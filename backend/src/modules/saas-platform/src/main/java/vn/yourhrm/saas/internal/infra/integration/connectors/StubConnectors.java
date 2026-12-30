@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import vn.yourhrm.saas.internal.application.integration.IntegrationConnector;
@@ -14,9 +15,11 @@ import vn.yourhrm.saas.internal.application.integration.IntegrationConnector.Fie
  * MISA AMIS accounting, bank host-to-host payments, VSS I-VAN declarations and an e-signature provider. A stub checks
  * the required settings and credentials and answers a simulated reference without any network call; input
  * {@code "simulate": "FAIL"} answers a failure (sandbox rehearsal of the retry and alert path). Replacing a stub by a
- * live connector keeps the hub, the connection and its credentials.
+ * live connector keeps the hub, the connection and its credentials. Never under a production profile (SAAS-P2C-09,
+ * {@code SimulatedAdapterGuard}): {@code yhrm.saas.integration.stub-connectors=false} switches them off.
  */
 @Configuration(proxyBeanMethods = false)
+@ConditionalOnProperty(name = "yhrm.saas.integration.stub-connectors", havingValue = "true", matchIfMissing = true)
 class StubConnectors {
 
     @Bean

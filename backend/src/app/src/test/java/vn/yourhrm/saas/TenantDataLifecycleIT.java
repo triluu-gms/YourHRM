@@ -210,8 +210,17 @@ class TenantDataLifecycleIT extends IntegrationTest {
         assertThat(((Number) done.get("omitted")).longValue())
                 .isEqualTo(manifest.path("omittedColumnsCount").asLong());
         if (!manifest.path("complete").asBoolean()) {
-            assertThat((String) done.get("names")).contains("hr.person.");
+            // hr.person is complete now (People decrypts, *_bidx excluded): whatever is left is named
+            assertThat((String) done.get("names")).isNotEqualTo("{}").doesNotContain("hr.person.");
         }
+        // SAAS-P2C-01/02: columns left out by design are kept apart with their reason and never omitted
+        assertThat(manifest.path("excludedColumnsCount").asLong()).isPositive();
+        assertThat(ADMIN.queryForObject("select jsonb_array_length(excluded_columns) from saas.tenant_export "
+                + "where id = ?", Long.class, exportId)).isEqualTo(manifest.path("excludedColumnsCount").asLong());
+        assertThat(ADMIN.queryForObject("""
+                select excluded_columns @> '[{"column": "hr.person.national_id_bidx", "reason": "BLIND_INDEX"}]'
+                  from saas.tenant_export where id = ?""", Boolean.class, exportId)).isTrue();
+        assertThat((String) done.get("names")).doesNotContain("_bidx");
         assertThat(rows.get("core.legal_entity")).isEqualTo(1L);
         // D-dev2-08: the tenant gets a copy of its own audit log
         assertThat(rows.get("audit.audit_event")).isPositive();
@@ -248,7 +257,8 @@ class TenantDataLifecycleIT extends IntegrationTest {
             }
         }
         assertThat(sawEncrypted).isTrue();
-        assertThat(new String(files.get("data/hr.person.jsonl"), StandardCharsets.UTF_8)).doesNotContain("_enc\"");
+        assertThat(new String(files.get("data/hr.person.jsonl"), StandardCharsets.UTF_8)).doesNotContain("_enc\"")
+                .doesNotContain("_bidx\"");
         // the document file
         String docName = "documents/" + w.documentKey().substring(w.tenant().toString().length() + 1);
         assertThat(files.get(docName)).isEqualTo("%PDF-1.4 contract".getBytes(StandardCharsets.UTF_8));

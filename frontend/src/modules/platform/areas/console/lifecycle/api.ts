@@ -93,7 +93,12 @@ export interface TenantExport {
   /** `schema.table.column` left out of the archive (no module contributor). */
   omittedColumns?: string[] | null;
   decryptedColumns?: string[] | null;
+  /** SAAS-P2C-01/02: left out by design, with the closed reason; not counted as omitted. */
+  excludedColumns?: { column: string; reason: ExclusionReason }[] | null;
 }
+
+/** `TenantExportExclusion`: why a column is left out of the tenant export by design (closed list). */
+export type ExclusionReason = 'BLIND_INDEX' | 'SUBJECT_SECRET' | 'SECURITY_SECRET' | 'TRANSIENT_STAGING';
 
 /** `TenantExportCoverage.Report`: which protected columns the module contributors supply. */
 export interface ExportCoverage {
@@ -101,9 +106,17 @@ export interface ExportCoverage {
   protectedColumns: number;
   contributedColumns: number;
   omittedColumns: number;
+  /** Columns excluded by design (not part of protectedColumns). */
+  excludedColumns?: number;
   complete: boolean;
   contributors: string[];
-  coverage: { table: string; hasId: boolean; columns: { name: string; type: string; piiClass?: string | null; contributor?: string | null }[] }[];
+  coverage: {
+    table: string;
+    hasId: boolean;
+    columns: { name: string; type: string; piiClass?: string | null; contributor?: string | null }[];
+    /** `declaredBy` = the declaring class, or `platform` for every `*_bidx`. */
+    excluded?: { name: string; type: string; piiClass?: string | null; reason: ExclusionReason; declaredBy: string }[];
+  }[];
   problems: { contributor: string; table: string; column?: string | null; problem: string }[];
 }
 

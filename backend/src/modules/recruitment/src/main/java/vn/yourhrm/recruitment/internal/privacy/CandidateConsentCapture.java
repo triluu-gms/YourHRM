@@ -17,7 +17,8 @@ import vn.yourhrm.shared.common.privacy.ConsentRegistry.Notice;
 /**
  * The candidate's own consent on the career site and in the candidate portal (BR-REC-059, BR-REC-024, C-09; P2C):
  * the notice text in effect comes from the SaaS registry, and a consent the candidate gives is written to the
- * registry ({@link ConsentRegistry}, channel ESS = self-service) and mirrored on the {@code candidate_consent_ref}
+ * registry ({@link ConsentRegistry}) with the channel of the entry point ({@link ConsentRegistry#CAREER_SITE} for the
+ * application form, {@link ConsentRegistry#CANDIDATE_PORTAL} in the portal; SAAS-P2C-03) and mirrored on the {@code candidate_consent_ref}
  * at once (the {@code saas.ConsentChanged} event confirms it later, idempotently).
  *
  * <p>Fail closed: without the registry, without a published notice, or when the version the candidate saw is not the
@@ -30,7 +31,6 @@ public class CandidateConsentCapture {
     /** Purposes a candidate decides on by themself. GROUP_SHARING waits for Q-05; REFERRAL_CONTACT is the referral flow. */
     public static final java.util.List<String> SELF_SERVICE = java.util.List.of("APPLICATION_PROCESSING",
             "TALENT_POOL");
-    static final String CHANNEL = "ESS";
     private static final Logger LOG = LoggerFactory.getLogger(CandidateConsentCapture.class);
 
     private final ObjectProvider<ConsentRegistry> registry;
@@ -55,10 +55,11 @@ public class CandidateConsentCapture {
     }
 
     /**
-     * Records the consent the candidate gave to {@code noticeVersion} (the text shown). Returns true when the
+     * Records the consent the candidate gave to {@code noticeVersion} (the text shown) through {@code channel}
+     * ({@link ConsentRegistry#CAREER_SITE} or {@link ConsentRegistry#CANDIDATE_PORTAL}). Returns true when the
      * registry has it; false (reference PENDING) when it cannot be recorded.
      */
-    public boolean give(UUID candidateId, String purpose, String noticeVersion) {
+    public boolean give(UUID candidateId, String purpose, String noticeVersion, String channel) {
         consents.pending(candidateId, purpose);
         ConsentRegistry r = registry.getIfAvailable();
         Optional<Integer> version = version(noticeVersion);
@@ -67,7 +68,7 @@ public class CandidateConsentCapture {
         }
         try {
             UUID id = r.give(ConsentChecks.CANDIDATE, candidateId, CandidateConsents.registryCode(purpose),
-                    version.get(), CHANNEL);
+                    version.get(), channel);
             consents.changed(candidateId, id, purpose, "GIVEN", Instant.now());
             return true;
         } catch (ApiException e) {
@@ -76,14 +77,17 @@ public class CandidateConsentCapture {
         }
     }
 
-    /** Withdraws the candidate's consent for {@code purpose} (any time, BR-SAAS-080); false when there was none. */
-    public boolean withdraw(UUID candidateId, String purpose) {
+    /**
+     * Withdraws the candidate's consent for {@code purpose} (any time, BR-SAAS-080) through {@code channel}; false
+     * when there was none.
+     */
+    public boolean withdraw(UUID candidateId, String purpose, String channel) {
         ConsentRegistry r = registry.getIfAvailable();
         if (r == null) {
             return false;
         }
         // the reference follows through saas.ConsentChanged (it carries the record id); decisions ask the registry
-        return r.withdraw(ConsentChecks.CANDIDATE, candidateId, CandidateConsents.registryCode(purpose), CHANNEL);
+        return r.withdraw(ConsentChecks.CANDIDATE, candidateId, CandidateConsents.registryCode(purpose), channel);
     }
 
     /** The registry's version number of a notice version text ("3"); anything else is no version. */

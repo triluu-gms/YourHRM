@@ -30,6 +30,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 import vn.yourhrm.saas.api.ExportAuditTrail;
 import vn.yourhrm.saas.api.TenantExportContributor;
+import vn.yourhrm.saas.api.TenantExportExclusion;
+import vn.yourhrm.saas.api.TenantExportExclusions;
 import vn.yourhrm.saas.internal.application.audit.PlatformAudit;
 import vn.yourhrm.saas.internal.application.identity.StepUp;
 import vn.yourhrm.saas.internal.domain.lifecycle.ArchiveCipher;
@@ -38,6 +40,7 @@ import vn.yourhrm.saas.internal.infra.PlatformDb;
 import vn.yourhrm.saas.internal.infra.SaasDb;
 import vn.yourhrm.saas.internal.infra.lifecycle.ExportSecretCipher;
 import vn.yourhrm.saas.internal.infra.lifecycle.LifecycleStore;
+import vn.yourhrm.saas.internal.infra.lifecycle.LifecycleStore.ColumnInfo;
 import vn.yourhrm.saas.internal.infra.lifecycle.LifecycleStore.DataTable;
 import vn.yourhrm.saas.internal.infra.lifecycle.LifecycleStore.ExportRow;
 import vn.yourhrm.saas.internal.infra.lifecycle.OffboardingStore;
@@ -100,6 +103,7 @@ public class TenantExportService {
     private final ObjectProvider<ExportAuditTrail> auditTrail;
     private final ObjectProvider<TenantNotices> notices;
     private final ObjectProvider<TenantExportContributor> contributors;
+    private final ObjectProvider<TenantExportExclusions> exclusions;
     private final PlatformAudit platformAudit;
     private final ExportSecretCipher cipher;
     private final StepUp stepUp;
@@ -113,7 +117,7 @@ public class TenantExportService {
 
     public TenantExportService(LifecycleStore store, OffboardingStore tenantStore, ObjectProvider<ObjectStorage> storage,
             ObjectProvider<ExportAuditTrail> auditTrail, ObjectProvider<TenantNotices> notices,
-            ObjectProvider<TenantExportContributor> contributors,
+            ObjectProvider<TenantExportContributor> contributors, ObjectProvider<TenantExportExclusions> exclusions,
             PlatformAudit platformAudit, ExportSecretCipher cipher, StepUp stepUp, SupportGrantStore accessLog,
             JsonMapper json,
             @Qualifier(PlatformDb.TX) PlatformTransactionManager platformTm,
@@ -128,6 +132,7 @@ public class TenantExportService {
         this.auditTrail = auditTrail;
         this.notices = notices;
         this.contributors = contributors;
+        this.exclusions = exclusions;
         this.platformAudit = platformAudit;
         this.cipher = cipher;
         this.stepUp = stepUp;
@@ -404,14 +409,20 @@ public class TenantExportService {
             try (OutputStream out = Files.newOutputStream(zipFile);
                     TenantExportWriter writer = new TenantExportWriter(out, json, tenant)) {
                 w = writer;
+                List<ExportExclusions.Excl> declaredExclusions = ExportExclusions.declared(contributors, exclusions);
                 for (DataTable table : tables) {
                     var columns = platformTx.execute(st -> store.columns(table.name()));
                     String comment = platformTx.execute(st -> store.tableComment(table.name()));
                     List<TenantExportContributor> mine = table.hasId() ? contributors.orderedStream()
                             .filter(c -> table.name().equals(c.table())).toList() : List.of();
+                    // SAAS-P2C-01/02: *_bidx and declared secrets are never written, whatever their type
+                    Map<String, TenantExportExclusion> excluded = ExportExclusions.forTable(table.name(),
+                            columns.stream().map(ColumnInfo::name).toList(), declaredExclusions);
                     java.util.Set<String> clear = new java.util.HashSet<>();
                     mine.forEach(c -> clear.addAll(c.columns()));
-                    writer.table(table.name(), comment, columns, clear, sink -> {
+                    clear.removeAll(excluded.keySet());
+                    List<String> leaveOut = List.copyOf(excluded.keySet());
+                    writer.table(table.name(), comment, columns, clear, excluded, sink -> {
                         UUID[] after = {null};
                         int n;
                         do {
@@ -419,7 +430,7 @@ public class TenantExportService {
                             List<String> lines = new java.util.ArrayList<>();
                             List<UUID> ids = new java.util.ArrayList<>();
                             n = platformTx.execute(st -> store.rows(tenant, table.name(), from,
-                                    table.hasId() ? PAGE : null, (line, id) -> {
+                                    table.hasId() ? PAGE : null, leaveOut, (line, id) -> {
                                         lines.add(line);
                                         ids.add(id);
                                         after[0] = id;
@@ -455,7 +466,8 @@ public class TenantExportService {
             platformTx.executeWithoutResult(st -> {
                 store.exportReady(tenant, r.id(), TenantExportWriter.FORMAT, key, fileName, hash, size,
                         w.tableCount(), w.totalRows(), w.documentCount(), sealed, expires, w.omittedColumns(),
-                        w.decryptedColumns());
+                        w.decryptedColumns(), w.excludedColumns().stream()
+                                .map(x -> new LifecycleStore.ExcludedColumn(x.column(), x.reason().name())).toList());
                 Map<String, Object> d = new LinkedHashMap<>();
                 d.put("exportId", r.id().toString());
                 d.put("tables", w.tableCount());
@@ -467,6 +479,7 @@ public class TenantExportService {
                 d.put("complete", w.omittedColumns().isEmpty());
                 d.put("omittedColumns", w.omittedColumns().size());
                 d.put("decryptedColumns", w.decryptedColumns().size());
+                d.put("excludedColumns", w.excludedColumns().size());
                 platformAudit.record("TENANT_EXPORT_READY", tenant, d);
             });
             log.info("Tenant export {} of {} ready: {} tables, {} rows, {} documents, {} bytes", r.id(), t.slug(),

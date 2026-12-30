@@ -1,8 +1,10 @@
 import { Alert, Card, Space, Table, Tag, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { CONSOLE_NS } from '../i18n';
-import type { ExportCoverage } from './api';
+import type { ExclusionReason, ExportCoverage } from './api';
 import { useExportCoverage } from './queries';
+
+type ExcludedRow = { key: string; table: string; column: string; reason: ExclusionReason; declaredBy: string };
 
 type Row = { key: string; table: string; hasId: boolean; column: string; type: string; piiClass?: string | null; contributor?: string | null };
 
@@ -10,7 +12,8 @@ const shortName = (className?: string | null) => (className ? className.slice(cl
 
 /**
  * BR-SAAS-018 / D-dev2-02: which encrypted / pii:P3 columns the module `TenantExportContributor`s supply and which a
- * full tenant export would still leave out, plus contributors that do not match the catalogue.
+ * full tenant export would still leave out, plus contributors that do not match the catalogue. Columns excluded by
+ * design (SAAS-P2C-01/02: `*_bidx`, secrets, staging data) are listed apart: they never count as left out.
  */
 export function ExportCoverageCard() {
   const { t } = useTranslation(CONSOLE_NS);
@@ -18,6 +21,9 @@ export function ExportCoverageCard() {
   const r: ExportCoverage | undefined = coverage.data;
   const rows: Row[] = (r?.coverage ?? []).flatMap((tbl) =>
     tbl.columns.map((c) => ({ key: `${tbl.table}.${c.name}`, table: tbl.table, hasId: tbl.hasId, column: c.name, type: c.type, piiClass: c.piiClass, contributor: c.contributor })),
+  );
+  const excluded: ExcludedRow[] = (r?.coverage ?? []).flatMap((tbl) =>
+    (tbl.excluded ?? []).map((c) => ({ key: `${tbl.table}.${c.name}`, table: tbl.table, column: c.name, reason: c.reason, declaredBy: c.declaredBy })),
   );
   return (
     <Card size="small" title={t('lifecycle.coverageTitle')} loading={coverage.isLoading}>
@@ -64,6 +70,30 @@ export function ExportCoverageCard() {
             },
           ]}
         />
+        {excluded.length > 0 ? (
+          <>
+            <Typography.Title level={5} style={{ margin: 0 }}>
+              {t('lifecycle.excludedTitle', { count: excluded.length })}
+            </Typography.Title>
+            <Typography.Text type="secondary">{t('lifecycle.excludedHint')}</Typography.Text>
+            <Table<ExcludedRow>
+              size="small"
+              rowKey="key"
+              dataSource={excluded}
+              pagination={{ pageSize: 20, hideOnSinglePage: true }}
+              columns={[
+                { title: t('lifecycle.table'), dataIndex: 'table' },
+                { title: t('lifecycle.column'), dataIndex: 'column' },
+                { title: t('lifecycle.reason'), dataIndex: 'reason', render: (v: ExclusionReason) => <Tag color="blue">{t(`lifecycle.excludedReason.${v}`)}</Tag> },
+                {
+                  title: t('lifecycle.excludedBy'),
+                  dataIndex: 'declaredBy',
+                  render: (v: string) => (v === 'platform' ? t('lifecycle.excludedPlatform') : shortName(v)),
+                },
+              ]}
+            />
+          </>
+        ) : null}
       </Space>
     </Card>
   );

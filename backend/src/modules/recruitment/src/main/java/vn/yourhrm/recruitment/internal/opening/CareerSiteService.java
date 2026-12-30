@@ -24,6 +24,7 @@ import vn.yourhrm.people.api.EmployeeDirectory;
 import vn.yourhrm.recruitment.api.RecruitmentPermissions;
 import vn.yourhrm.recruitment.internal.candidate.CandidateCipher;
 import vn.yourhrm.recruitment.internal.privacy.CandidateConsentCapture;
+import vn.yourhrm.shared.common.privacy.ConsentRegistry;
 import vn.yourhrm.recruitment.internal.infra.RecTransactional;
 import vn.yourhrm.recruitment.internal.opening.CareerApplicationIntake.Receipt;
 import vn.yourhrm.recruitment.internal.opening.CareerApplicationIntake.Submission;
@@ -203,9 +204,11 @@ public class CareerSiteService {
                 blank(form.givenName()), blank(form.fullName()), blank(form.email()), blank(form.phone()),
                 answers(form.screeningAnswers()), knockout(o, form.screeningAnswers()),
                 form.consentNoticeVersion().strip(), null, cv.fileName(), media, cv.content(), null, Instant.now()));
-        consentCapture.give(r.candidateId(), "APPLICATION_PROCESSING", form.consentNoticeVersion());
+        consentCapture.give(r.candidateId(), "APPLICATION_PROCESSING", form.consentNoticeVersion(),
+                ConsentRegistry.CAREER_SITE);
         if (Boolean.TRUE.equals(form.talentPoolConsent())) {
-            consentCapture.give(r.candidateId(), "TALENT_POOL", form.talentPoolNoticeVersion());
+            consentCapture.give(r.candidateId(), "TALENT_POOL", form.talentPoolNoticeVersion(),
+                    ConsentRegistry.CAREER_SITE);
         }
         return new ApplyResult(r.applicationId(), r.duplicate());
     }

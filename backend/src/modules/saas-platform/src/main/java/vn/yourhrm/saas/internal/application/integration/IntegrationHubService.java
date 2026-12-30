@@ -85,10 +85,11 @@ public class IntegrationHubService {
     private final JsonMapper json;
     private final OutboundUrlPolicy urls;
 
-    public IntegrationHubService(IntegrationStore store, List<IntegrationConnector> connectors,
+    public IntegrationHubService(IntegrationStore store, ObjectProvider<IntegrationConnector> connectors,
             SecretEnvelope envelope, ObjectProvider<TenantNotices> notices, JsonMapper json, OutboundUrlPolicy urls) {
         this.store = store;
-        this.connectors = List.copyOf(connectors);
+        // none at all when the stubs are switched off and no live connector exists (production, SAAS-P2C-09)
+        this.connectors = connectors.orderedStream().toList();
         this.envelope = envelope;
         this.notices = notices;
         this.json = json;

@@ -67,6 +67,11 @@ public class RetentionAdminService {
         try {
             store.upsertGlobalPolicy(category, r.retentionPeriod(), r.legalFloor(), r.anchorEvent(), r.action());
         } catch (DataIntegrityViolationException e) {
+            if (String.valueOf(e.getMessage()).contains("retention_policy_max_ck")) {
+                // REC-P2C-02: a category with a ceiling (e.g. CANDIDATE 12 months) is never kept longer
+                throw ApiException.unprocessable("above-maximum-retention",
+                        "The retention period cannot be longer than the category's ceiling");
+            }
             throw ApiException.unprocessable("below-legal-floor", "The database refused the policy");
         }
         store.audit(PlatformContext.operatorId(), null, "privacy.RetentionPolicySet", json.writeValueAsString(

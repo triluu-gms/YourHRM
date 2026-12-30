@@ -23,6 +23,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import vn.yourhrm.saas.api.TenantExportExclusion;
 import vn.yourhrm.saas.internal.domain.lifecycle.ArchiveCipher;
 import vn.yourhrm.saas.internal.infra.lifecycle.LifecycleStore.ColumnInfo;
 
@@ -41,7 +42,9 @@ import vn.yourhrm.saas.internal.infra.lifecycle.LifecycleStore.ColumnInfo;
  * Columns holding ciphertext or blind indexes ({@code bytea}) and columns classified {@code pii:P3} are not readable
  * by the platform: the owning module supplies their clear values through a {@code TenantExportContributor} (listed in
  * the manifest as {@code decryptedColumns}); the others are not written and are listed as {@code omittedColumns}
- * (D-dev2-02: the export is complete only when none is omitted).
+ * (D-dev2-02: the export is complete only when none is omitted). Columns excluded by design (SAAS-P2C-01/02: every
+ * {@code *_bidx}, secrets, staging data) are never written, whatever their type, and are listed apart as
+ * {@code excludedColumns} with their reason; they do not make the export incomplete.
  */
 final class TenantExportWriter implements AutoCloseable {
 
@@ -49,7 +52,11 @@ final class TenantExportWriter implements AutoCloseable {
     private static final Pattern PII = Pattern.compile("^pii:(P[0-3])\\b\\s*(.*)$", Pattern.DOTALL);
 
     record TableEntry(String table, String file, long rows, String sha256, List<String> omittedColumns,
-            List<String> decryptedColumns) {
+            List<String> decryptedColumns, Map<String, TenantExportExclusion> excludedColumns) {
+    }
+
+    /** A column left out by design, {@code schema.table.column}. */
+    record Excluded(String column, TenantExportExclusion reason) {
     }
 
     private final ZipOutputStream zip;
@@ -76,6 +83,16 @@ final class TenantExportWriter implements AutoCloseable {
     /** As above; {@code decrypted} are the columns a module contributor supplies in clear (merged into the rows). */
     void table(String table, String description, List<ColumnInfo> columns, Set<String> decrypted, RowSource rows)
             throws IOException {
+        table(table, description, columns, decrypted, Map.of(), rows);
+    }
+
+    /**
+     * As above; {@code excluded} are the columns left out by design (the rows must not carry them: the store asks
+     * {@code saas.export_tenant_rows} to leave them out, and a contributor never supplies them).
+     */
+    void table(String table, String description, List<ColumnInfo> columns, Set<String> decrypted,
+            Map<String, TenantExportExclusion> excluded, RowSource rows) throws IOException {
+        Map<String, TenantExportExclusion> out = new LinkedHashMap<>();
         Map<String, Object> entry = new LinkedHashMap<>();
         entry.put("table", table);
         entry.put("description", description);
@@ -98,9 +115,13 @@ final class TenantExportWriter implements AutoCloseable {
             }
             col.put("piiClass", piiClass);
             col.put("description", text);
-            boolean byModule = !c.exported() && decrypted.contains(c.name());
-            col.put("exported", c.exported() || byModule);
-            if (byModule) {
+            TenantExportExclusion reason = excluded.get(c.name());
+            boolean byModule = reason == null && !c.exported() && decrypted.contains(c.name());
+            col.put("exported", reason == null && (c.exported() || byModule));
+            if (reason != null) {
+                col.put("excluded", reason.name());
+                out.put(c.name(), reason);
+            } else if (byModule) {
                 col.put("decrypted", true);
                 clear.add(c.name());
             } else if (!c.exported()) {
@@ -128,7 +149,7 @@ final class TenantExportWriter implements AutoCloseable {
         });
         zip.closeEntry();
         totalRows += n[0];
-        tables.add(new TableEntry(table, file, n[0], HexFormat.of().formatHex(sha.digest()), omitted, clear));
+        tables.add(new TableEntry(table, file, n[0], HexFormat.of().formatHex(sha.digest()), omitted, clear, out));
     }
 
     /** Adds the documents the rows pointed to; {@code fetch} returns null for a missing object. */
@@ -173,14 +194,25 @@ final class TenantExportWriter implements AutoCloseable {
             if (!e.decryptedColumns().isEmpty()) {
                 m.put("decryptedColumns", e.decryptedColumns());
             }
+            if (!e.excludedColumns().isEmpty()) {
+                List<Map<String, String>> x = new ArrayList<>();
+                e.excludedColumns().forEach((c, r) -> x.add(Map.of("column", c, "reason", r.name())));
+                m.put("excludedColumns", x);
+            }
             t.add(m);
         }
         long omittedCount = tables.stream().mapToLong(e -> e.omittedColumns().size()).sum();
+        long excludedCount = tables.stream().mapToLong(e -> e.excludedColumns().size()).sum();
         manifest.put("tables", t);
         manifest.put("totalRows", totalRows);
         manifest.put("documents", Map.of("count", documents, "missing", missingDocuments));
         manifest.put("omittedColumnsCount", omittedCount);
         manifest.put("complete", omittedCount == 0);
+        manifest.put("excludedColumnsCount", excludedCount);
+        manifest.put("excludedColumnsNote", "Columns left out by design, never written: BLIND_INDEX (every *_bidx, a "
+                + "platform-keyed hash; the clear value is exported), SUBJECT_SECRET (a secret of the person, e.g. the "
+                + "payslip password), SECURITY_SECRET (credential hashes, signing / wrapped keys, provider secrets), "
+                + "TRANSIENT_STAGING (temporary import data). They do not make the export incomplete.");
         manifest.put("omittedColumnsNote", "Encrypted (bytea) and pii:P3 columns are written in clear when their module "
                 + "supplies them (decryptedColumns); the others are omitted (omittedColumns), their masked forms "
                 + "(e.g. *_last4) are exported.");
@@ -199,6 +231,12 @@ final class TenantExportWriter implements AutoCloseable {
     /** {@code schema.table.column} of every column a module contributor wrote in clear. */
     List<String> decryptedColumns() {
         return tables.stream().flatMap(e -> e.decryptedColumns().stream().map(c -> e.table() + "." + c)).toList();
+    }
+
+    /** Every column left out by design, {@code schema.table.column} with its reason. */
+    List<Excluded> excludedColumns() {
+        return tables.stream().flatMap(e -> e.excludedColumns().entrySet().stream()
+                .map(x -> new Excluded(e.table() + "." + x.getKey(), x.getValue()))).toList();
     }
 
     int tableCount() {
@@ -245,14 +283,18 @@ final class TenantExportWriter implements AutoCloseable {
                 - data-dictionary.json: từ điển dữ liệu (kiểu, phân loại dữ liệu cá nhân, mô tả từng cột).
                 - data/<schema>.<bảng>.jsonl: mỗi dòng là một bản ghi JSON (UTF-8).
                 - documents/: tệp đính kèm (hợp đồng, phiếu lương, tài liệu) theo khóa lưu trữ.
-                Các cột được mã hóa (CCCD, MST, tài khoản ngân hàng) không có trong bản xuất của nền tảng.
+                Các cột được mã hóa (CCCD, MST, tài khoản ngân hàng) được module chủ dữ liệu giải mã (decryptedColumns).
+                Cột "không xuất theo thiết kế" (excludedColumns): blind index *_bidx, bí mật của người lao động (mật khẩu
+                phiếu lương), bí mật bảo mật (băm token, khóa ký), dữ liệu import tạm.
 
                 [en]
                 - manifest.json: tables, row counts, SHA-256 of each file, documents.
                 - data-dictionary.json: data dictionary (type, personal-data class, description of every column).
                 - data/<schema>.<table>.jsonl: one JSON record per line (UTF-8).
                 - documents/: attached files (contracts, payslips, documents) by storage key.
-                Encrypted columns (ID / tax / bank numbers) are not part of the platform export.
+                Encrypted columns (ID / tax / bank numbers) are decrypted by their module (decryptedColumns).
+                Columns excluded by design (excludedColumns): *_bidx blind indexes, subject secrets (payslip password),
+                security secrets (token hashes, signing keys), temporary import data.
 
                 Giải mã / Decrypt:
                 %s -pass pass:<passphrase>

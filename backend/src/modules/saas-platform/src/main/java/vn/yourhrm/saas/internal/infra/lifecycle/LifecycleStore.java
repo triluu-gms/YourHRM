@@ -37,7 +37,11 @@ public class LifecycleStore {
             Instant completedAt, int attempts, String formatVersion, String objectKey, String fileName, String sha256,
             Long sizeBytes, Integer tableCount, Long rowCount, Integer documentCount, Instant expiresAt,
             int downloadCount, Instant lastDownloadedAt, String error, boolean hasPassphrase, Boolean complete,
-            List<String> omittedColumns, List<String> decryptedColumns) {
+            List<String> omittedColumns, List<String> decryptedColumns, List<ExcludedColumn> excludedColumns) {
+    }
+
+    /** A column left out of the export by design (SAAS-P2C-01/02): {@code schema.table.column} and its reason. */
+    public record ExcludedColumn(String column, String reason) {
     }
 
     public record PurgeRun(UUID id, UUID tenantId, String status, String reason, UUID plannedBy, Instant plannedAt,
@@ -55,7 +59,9 @@ public class LifecycleStore {
             id, tenant_id, trigger_type, status, requested_by_user, requested_by_operator, reason, requested_at, due_at,
             started_at, completed_at, attempts, format_version, object_key, file_name, sha256, size_bytes, table_count,
             row_count, document_count, expires_at, download_count, last_downloaded_at, error, passphrase_enc is not null,
-            complete, omitted_columns, decrypted_columns
+            complete, omitted_columns, decrypted_columns,
+            (select array_agg((e ->> 'column') || ' ' || (e ->> 'reason') order by e ->> 'column')
+               from jsonb_array_elements(excluded_columns) e)
             """;
 
     static final String PURGE_COLS = """
@@ -105,11 +111,21 @@ public class LifecycleStore {
      * (json text, id); returns how many were read.
      */
     public int rows(UUID tenant, String table, UUID after, Integer limit, BiConsumer<String, UUID> sink) {
+        return rows(tenant, table, after, limit, List.of(), sink);
+    }
+
+    /**
+     * As above, leaving out {@code excluded} columns as well (SAAS-P2C-01/02: declared secrets, whatever their type;
+     * {@code *_bidx} columns are always left out by the function).
+     */
+    public int rows(UUID tenant, String table, UUID after, Integer limit, List<String> excluded,
+            BiConsumer<String, UUID> sink) {
         int[] n = {0};
         db.jdbc().sql("""
                         select r::text, r ->> 'id'
-                          from saas.export_tenant_rows(:tenant, :t, :after, :limit) r""")
+                          from saas.export_tenant_rows(:tenant, :t, :after, :limit, :excluded) r""")
                 .param("tenant", tenant).param("t", table).param("after", after).param("limit", limit)
+                .param("excluded", excluded.toArray(String[]::new))
                 .query((ResultSet rs) -> {
                     String id = rs.getString(2);
                     sink.accept(rs.getString(1), id == null ? null : UUID.fromString(id));
@@ -217,17 +233,17 @@ public class LifecycleStore {
 
     public void exportReady(UUID tenant, UUID id, String formatVersion, String objectKey, String fileName,
             String sha256, long size, int tables, long rows, int documents, byte[] passphraseEnc, Instant expiresAt,
-            List<String> omitted, List<String> decrypted) {
+            List<String> omitted, List<String> decrypted, List<ExcludedColumn> excluded) {
         db.jdbc().sql("""
                         update saas.tenant_export
                            set status = 'READY', completed_at = now(), format_version = :fv, object_key = :k,
                                file_name = :f, sha256 = :sha, size_bytes = :size, table_count = :tables,
                                row_count = :rows, document_count = :docs, passphrase_enc = :p, expires_at = :exp,
                                complete = :complete, omitted_columns = :omitted, decrypted_columns = :decrypted,
-                               error = null, version = version + 1
+                               excluded_columns = cast(:excluded as jsonb), error = null, version = version + 1
                          where tenant_id = :t and id = :id""")
                 .param("complete", omitted.isEmpty()).param("omitted", omitted.toArray(String[]::new))
-                .param("decrypted", decrypted.toArray(String[]::new))
+                .param("decrypted", decrypted.toArray(String[]::new)).param("excluded", toJson(excluded))
                 .param("fv", formatVersion).param("k", objectKey).param("f", fileName).param("sha", sha256)
                 .param("size", size).param("tables", tables).param("rows", rows).param("docs", documents)
                 .param("p", passphraseEnc).param("exp", Timestamp.from(expiresAt)).param("t", tenant).param("id", id)
@@ -282,7 +298,34 @@ public class LifecycleStore {
                 rs.getString(14), rs.getString(15), rs.getString(16), rs.getObject(17, Long.class),
                 rs.getObject(18, Integer.class), rs.getObject(19, Long.class),
                 rs.getObject(20, Integer.class), instant(rs, 21), rs.getInt(22), instant(rs, 23),
-                rs.getString(24), rs.getBoolean(25), rs.getObject(26, Boolean.class), texts(rs, 27), texts(rs, 28));
+                rs.getString(24), rs.getBoolean(25), rs.getObject(26, Boolean.class), texts(rs, 27), texts(rs, 28),
+                excluded(texts(rs, 29)));
+    }
+
+    private static List<ExcludedColumn> excluded(List<String> pairs) {
+        if (pairs == null) {
+            return null;
+        }
+        return pairs.stream().map(p -> {
+            int sp = p.indexOf(' ');
+            return new ExcludedColumn(p.substring(0, sp), p.substring(sp + 1));
+        }).toList();
+    }
+
+    /** The excluded columns as the jsonb array stored in {@code saas.tenant_export.excluded_columns}. */
+    static String toJson(List<ExcludedColumn> excluded) {
+        StringBuilder b = new StringBuilder("[");
+        for (ExcludedColumn e : excluded) {
+            if (!e.column().matches("[a-z0-9_.]+") || !e.reason().matches("[A-Z_]+")) {
+                throw new IllegalArgumentException("excluded column name");
+            }
+            if (b.length() > 1) {
+                b.append(',');
+            }
+            b.append("{\"column\":\"").append(e.column()).append("\",\"reason\":\"").append(e.reason())
+                    .append("\"}");
+        }
+        return b.append(']').toString();
     }
 
     private static List<String> texts(ResultSet rs, int column) throws SQLException {

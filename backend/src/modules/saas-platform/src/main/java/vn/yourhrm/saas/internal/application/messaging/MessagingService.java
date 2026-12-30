@@ -96,10 +96,11 @@ public class MessagingService {
     private final ObjectProvider<EmailDeliveryReports> reports;
     private final JsonMapper json;
 
-    public MessagingService(MessagingStore store, List<MessagingProvider> providers, SecretEnvelope envelope,
+    public MessagingService(MessagingStore store, ObjectProvider<MessagingProvider> providers, SecretEnvelope envelope,
             ObjectProvider<ContactPhones> phones, ObjectProvider<EmailDeliveryReports> reports, JsonMapper json) {
         this.store = store;
-        this.providers = List.copyOf(providers);
+        // none at all when the simulated providers are switched off and no live one exists (production, SAAS-P2C-09)
+        this.providers = providers.orderedStream().toList();
         this.envelope = envelope;
         this.phones = phones;
         this.reports = reports;
