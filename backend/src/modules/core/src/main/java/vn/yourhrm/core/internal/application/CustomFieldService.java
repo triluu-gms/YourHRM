@@ -530,6 +530,27 @@ public class CustomFieldService implements CustomFields {
 
     // ================================================================================================ helpers
 
+    /**
+     * CORE-P2C-15: the clear value of a stored P3 envelope ({@code value_enc}) for the tenant export, without any user
+     * check (the export runs as the tenant, no user). Subject-bound targets open with the subject's key; organisation
+     * targets and values sealed before CORE-P2-12 with the tenant key. Null when the subject's key was destroyed
+     * (crypto-shredded) or when the subject cannot be resolved (target no longer registered).
+     */
+    public String openForExport(UUID defId, String schema, String table, UUID recordId, byte[] envelope) {
+        if (envelope == null) {
+            return null;
+        }
+        Registered reg = targets.get(schema + "." + table);
+        try {
+            EnvelopeCipher.Subject subject = reg == null ? null : subject(reg, table, recordId);
+            return cipher.open(tenant(), subject, context(defId, recordId), envelope);
+        } catch (EnvelopeCipher.SubjectShreddedException shredded) {
+            return null;
+        } catch (IllegalStateException unresolved) {
+            return null; // subject-sealed but the target is gone: nothing that can be given back
+        }
+    }
+
     private Registered registered(String schema, String table) {
         Registered r = targets.get(schema + "." + table);
         if (r == null) {
