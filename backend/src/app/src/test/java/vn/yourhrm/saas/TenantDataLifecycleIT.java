@@ -230,7 +230,8 @@ class TenantDataLifecycleIT extends IntegrationTest {
         }
         assertThat(new String(files.get("data/hr.person.jsonl"), StandardCharsets.UTF_8)).contains("Ánh")
                 .doesNotContain(other.tenant().toString());
-        // the data dictionary carries the classification; encrypted columns are listed, not exported
+        // the data dictionary carries the classification; an encrypted column is either decrypted by its module's
+        // TenantExportContributor (exported + decrypted, BR-SAAS-018) or listed and not exported
         JsonNode dict = json.readTree(files.get("data-dictionary.json"));
         JsonNode person = null;
         for (JsonNode t : dict.path("tables")) {
@@ -243,7 +244,7 @@ class TenantDataLifecycleIT extends IntegrationTest {
         for (JsonNode c : person.path("columns")) {
             if (c.path("name").asString().endsWith("_enc")) {
                 sawEncrypted = true;
-                assertThat(c.path("exported").asBoolean()).isFalse();
+                assertThat(c.path("exported").asBoolean()).isEqualTo(c.path("decrypted").asBoolean());
             }
         }
         assertThat(sawEncrypted).isTrue();
