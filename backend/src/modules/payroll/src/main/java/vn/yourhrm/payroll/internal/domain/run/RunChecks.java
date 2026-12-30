@@ -61,8 +61,8 @@ public final class RunChecks {
      */
     public static final String BANK_ACCOUNTS_ABOVE_LIMIT = "BANK_ACCOUNTS_ABOVE_LIMIT";
     /** BR-PAY-111: the net is split into at most 2 bank accounts (plus cash). */
-    // PAY-INTEGRATE (People): the limit belongs at entry in People (hr.bank_account, US-PPL-032); this check stays
-    // as Payroll's safety net once People refuses a third ACTIVE salary account
+    // Decision PAY-P2C-10: People refuses a third ACTIVE salary account at entry (create, ESS approval, date change:
+    // 422 too-many-salary-accounts); this BLOCK stays as Payroll's safety net for older or imported data
     public static final int MAX_SALARY_ACCOUNTS = 2;
     // run level
     public static final String ATTENDANCE_NOT_CLOSED = "ATTENDANCE_NOT_CLOSED";

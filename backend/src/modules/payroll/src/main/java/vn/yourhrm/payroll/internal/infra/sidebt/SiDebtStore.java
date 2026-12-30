@@ -31,7 +31,9 @@ public class SiDebtStore {
             int version) {
     }
 
-    public record Recovery(UUID id, UUID debtId, BigDecimal amount, LocalDate recoveredOn, UUID runId, String note) {
+    /** {@code kind} MANUAL, RUN (deducted by an approved run) or REVERSAL (that run was unlocked / reversed). */
+    public record Recovery(UUID id, UUID debtId, BigDecimal amount, LocalDate recoveredOn, UUID runId, String note,
+            String kind, UUID reversesId) {
     }
 
     /** Employee and employer totals of a month. */
@@ -177,12 +179,17 @@ public class SiDebtStore {
     }
 
     public void recover(UUID debtId, BigDecimal amount, LocalDate on, UUID runId, String note) {
+        recover(debtId, amount, on, runId, note, "MANUAL");
+    }
+
+    /** @param kind MANUAL (C&amp;B) or RUN (an approved run's deduction, PAY-P2C-01) */
+    public void recover(UUID debtId, BigDecimal amount, LocalDate on, UUID runId, String note, String kind) {
         db.jdbc().sql("""
                         insert into pay.si_debt_recovery (tenant_id, id, debt_id, amount, recovered_on, run_id, note,
-                               created_by)
-                        values (:t, :id, :d, :a, :on, :r, :note, :u)""")
+                               kind, created_by)
+                        values (:t, :id, :d, :a, :on, :r, :note, :k, :u)""")
                 .param("t", tenant()).param("id", Ids.newId()).param("d", debtId).param("a", amount).param("on", on)
-                .param("r", runId).param("note", note).param("u", actor()).update();
+                .param("r", runId).param("note", note).param("k", kind).param("u", actor()).update();
         db.jdbc().sql("""
                         update pay.si_debt_employee
                            set recovered_amount = recovered_amount + :a,
@@ -202,13 +209,48 @@ public class SiDebtStore {
 
     public List<Recovery> recoveries(UUID debtId) {
         return db.jdbc().sql("""
-                        select id, debt_id, amount, recovered_on, run_id, note from pay.si_debt_recovery
+                        select id, debt_id, amount, recovered_on, run_id, note, kind, reverses_id
+                          from pay.si_debt_recovery
                          where tenant_id = :t and debt_id = :d order by recovered_on, created_at""")
                 .param("t", tenant()).param("d", debtId)
-                .query((rs, n) -> new Recovery(rs.getObject("id", UUID.class), rs.getObject("debt_id", UUID.class),
-                        rs.getBigDecimal("amount"), rs.getObject("recovered_on", LocalDate.class),
-                        rs.getObject("run_id", UUID.class), rs.getString("note")))
-                .list();
+                .query(SiDebtStore::recovery).list();
+    }
+
+    /** Every recovery / reversal row written for a run (PAY-P2C-01), oldest first. */
+    public List<Recovery> recoveriesOfRun(UUID runId) {
+        return db.jdbc().sql("""
+                        select id, debt_id, amount, recovered_on, run_id, note, kind, reverses_id
+                          from pay.si_debt_recovery
+                         where tenant_id = :t and run_id = :r order by created_at, id""")
+                .param("t", tenant()).param("r", runId).query(SiDebtStore::recovery).list();
+    }
+
+    /**
+     * Takes a recovery back (PAY-P2C-01, the run that recovered it was unlocked or reversed): a REVERSAL row, the
+     * recovered amount lowered and a RECOVERED arrear OPEN again (a WAIVED one stays WAIVED).
+     */
+    public void reverseRecovery(Recovery r, LocalDate on, String note) {
+        db.jdbc().sql("""
+                        insert into pay.si_debt_recovery (tenant_id, id, debt_id, amount, recovered_on, run_id, note,
+                               kind, reverses_id, created_by)
+                        values (:t, :id, :d, :a, :on, :r, :note, 'REVERSAL', :rev, :u)""")
+                .param("t", tenant()).param("id", Ids.newId()).param("d", r.debtId()).param("a", r.amount())
+                .param("on", on).param("r", r.runId()).param("note", note).param("rev", r.id()).param("u", actor())
+                .update();
+        db.jdbc().sql("""
+                        update pay.si_debt_employee
+                           set recovered_amount = greatest(recovered_amount - :a, 0),
+                               status = case when status = 'RECOVERED' then 'OPEN' else status end,
+                               updated_by = :u, version = version + 1
+                         where tenant_id = :t and id = :d""")
+                .param("a", r.amount()).param("u", actor()).param("t", tenant()).param("d", r.debtId()).update();
+    }
+
+    private static Recovery recovery(ResultSet rs, int n) throws SQLException {
+        return new Recovery(rs.getObject("id", UUID.class), rs.getObject("debt_id", UUID.class),
+                rs.getBigDecimal("amount"), rs.getObject("recovered_on", LocalDate.class),
+                rs.getObject("run_id", UUID.class), rs.getString("note"), rs.getString("kind"),
+                rs.getObject("reverses_id", UUID.class));
     }
 
     private static Payment payment(ResultSet rs, int n) throws SQLException {

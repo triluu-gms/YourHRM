@@ -38,8 +38,9 @@ import vn.yourhrm.shared.common.error.ApiException;
  * <li>Rules per legal entity, optionally narrowed to an org unit or one employment (the narrowest in force on the
  * period's last day wins): PERCENT splits summing to 100, or PROJECT_TIME by the project hours of the month. No rule =
  * the employee's default cost centre (Phase 1 behaviour).</li>
- * <li>Project hours per employment x month x target are entered here until T&amp;A sends them (IF-PAY-C-26).
- * // PAY-INTEGRATE: T&amp;A (IF-PAY-C-26 project hours per employment and period) to write source ATT rows.</li>
+ * <li>Project hours per employment x month x target are entered here or imported (PAY-P2-07 / PAY-P2-32). Decision
+ * PAY-P2C-11: no T&amp;A source (IF-PAY-C-26) in Phase 2, project time tracking is T&amp;A Phase 3 (backlog
+ * {@code ATT-BL-PROJECT-TIME}); the {@code projectCode} of a T&amp;A business trip is not project hours.</li>
  * <li>A run is allocated when APPROVED, PAID or CLOSED, again as often as needed until its GL journal was exported
  * (409 {@code gl-journal-exported}); each allocation replaces the previous one. A run never allocated posts the GL
  * exactly as in Phase 1.</li>

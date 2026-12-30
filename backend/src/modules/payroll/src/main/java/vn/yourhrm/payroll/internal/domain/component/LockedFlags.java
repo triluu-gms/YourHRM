@@ -7,8 +7,13 @@ import java.util.List;
  * System components whose PIT / SI flags are fixed by the vendor and cannot be edited (decision PAY-P2-27).
  * {@value #ADVANCE_PAY} pays a salary advance in an OFFCYCLE (ADVANCE) run; the regular run of the deduction month
  * taxes and insures the full salary and recovers the advance, so the advance itself must be PIT-EXEMPT and outside
- * the SI and trade-union bases, else the same money is taxed or insured twice. The database trigger
- * {@code pay.tg_component_locked_flags} enforces the same rule.
+ * the SI and trade-union bases, else the same money is taxed or insured twice.
+ * {@value #SI_ARREARS_RECOVERY} (decision PAY-P2C-01) deducts employee SI arrears from a later net pay, after SI and
+ * PIT: the employee share was already left out of the taxable income of the month it arose, so the deduction must not
+ * be PIT-deductible (a DEDUCTION that is EXEMPT / PARTIAL_EXEMPT lowers the taxable income) nor in the SI or
+ * trade-union basis; it is a system DEDUCTION without a version (the deduction step writes its lines), and a version
+ * the tenant adds is held to TAXABLE and no SI / trade-union basis. The database trigger
+ * {@code pay.tg_component_locked_flags} enforces the same rules.
  */
 public final class LockedFlags {
 
@@ -23,12 +28,21 @@ public final class LockedFlags {
             new TreatmentFlags.Proration(false, null, null, null),
             new TreatmentFlags.GrossNet(GrossNetScope.BOTH, false));
 
+    public static final String SI_ARREARS_RECOVERY = "SI_ARREARS_RECOVERY";
+    public static final String SI_ARREARS_RECOVERY_NAME_VI = "Thu hồi BHXH truy thu";
+    public static final String SI_ARREARS_RECOVERY_NAME_EN = "SI arrears recovery";
+
     private LockedFlags() {
     }
 
     /** Whether the code of a system component has locked flags. */
     public static boolean locked(String code) {
-        return ADVANCE_PAY.equals(code);
+        return ADVANCE_PAY.equals(code) || SI_ARREARS_RECOVERY.equals(code);
+    }
+
+    /** The component type a locked system code is seeded with. */
+    public static ComponentType type(String code) {
+        return SI_ARREARS_RECOVERY.equals(code) ? ComponentType.DEDUCTION : ComponentType.EARNING;
     }
 
     /**
@@ -40,7 +54,8 @@ public final class LockedFlags {
         if (!locked(code) || flags == null) {
             return out;
         }
-        if (flags.pit().treatment() != PitTreatment.EXEMPT) {
+        PitTreatment pit = SI_ARREARS_RECOVERY.equals(code) ? PitTreatment.TAXABLE : PitTreatment.EXEMPT;
+        if (flags.pit().treatment() != pit) {
             out.add("pitTreatment");
         }
         if (flags.bases().si()) {

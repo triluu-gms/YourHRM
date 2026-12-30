@@ -19,4 +19,17 @@ class LockedFlagsTest {
         assertThat(LockedFlags.locked("ADVANCE_PAY")).isTrue();
         assertThat(LockedFlags.locked("BONUS")).isFalse();
     }
+
+    @Test
+    void siArrearsRecoveryIsNeverPitDeductibleNorInsured() {
+        assertThat(LockedFlags.locked("SI_ARREARS_RECOVERY")).isTrue();
+        assertThat(LockedFlags.type("SI_ARREARS_RECOVERY")).isEqualTo(ComponentType.DEDUCTION);
+        assertThat(LockedFlags.violations("SI_ARREARS_RECOVERY", TreatmentFlags.DEFAULT)).isEmpty();
+        assertThat(LockedFlags.violations("SI_ARREARS_RECOVERY", LockedFlags.ADVANCE_PAY_FLAGS))
+                .containsExactly("pitTreatment");
+        TreatmentFlags insured = new TreatmentFlags(TreatmentFlags.DEFAULT.pit(),
+                new TreatmentFlags.Bases(true, true, false, false, false, false), TreatmentFlags.DEFAULT.proration(),
+                TreatmentFlags.DEFAULT.grossNet());
+        assertThat(LockedFlags.violations("SI_ARREARS_RECOVERY", insured)).containsExactly("siBasis", "tuBasis");
+    }
 }

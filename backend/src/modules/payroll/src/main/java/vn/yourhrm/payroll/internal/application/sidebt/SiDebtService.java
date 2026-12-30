@@ -34,8 +34,8 @@ import vn.yourhrm.shared.common.time.BusinessClock;
  * {@link SiRetroService#DUE_KEY}, {@code [verify-legal]}), the interest of the month's retro adjustments (BR-PAY-048)
  * and the open employee arrears. VSS's notice (C12-TS) stays authoritative: these are Payroll's own figures.</li>
  * <li><b>Payments</b>: recorded per contribution month; a wrong one is cancelled with a reason.</li>
- * <li><b>Employee arrears</b>: the employee share a month's net could not cover; recovered by hand (cash) or by a
- * later run, or waived with a reason. {@link #openArrears} is the hook for the run's deduction step.</li>
+ * <li><b>Employee arrears</b>: the employee share a month's net could not cover; recovered automatically by a
+ * later run ({@link SiArrearsRecovery}, PAY-P2C-01) or by hand (cash), or waived with a reason.</li>
  * </ul>
  * {@code pay.si_debt.view} to read, {@code pay.si_debt.update} to write, on the legal entity.
  */
@@ -235,9 +235,9 @@ public class SiDebtService {
     }
 
     /**
-     * The open arrears of an employment, oldest first: what a run may deduct after SI and PIT.
-     * PAY-INTEGRATE: Dev4 — the deduction step (pay-p2 deductions) reads this and records each deduction through
-     * {@link #recover} with the run id; until then arrears are recovered by hand.
+     * The open arrears of an employment, oldest first. Decision PAY-P2C-01: later runs recover them automatically
+     * ({@link SiArrearsRecovery}, STATUTORY after SI and PIT, setting {@code pay.si_arrears.auto_recover}); by hand
+     * ({@link #recover}) or waived when the legal entity switched that off.
      */
     @PayTransactional(readOnly = true)
     public List<EmployeeDebt> openArrears(UUID employmentId) {

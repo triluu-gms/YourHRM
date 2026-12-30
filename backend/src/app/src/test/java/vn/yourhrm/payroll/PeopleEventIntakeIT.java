@@ -26,6 +26,7 @@ import vn.yourhrm.people.api.AppraisalFinalised;
 import vn.yourhrm.people.api.EmploymentEvents.EmployeeHired;
 import vn.yourhrm.people.api.EmploymentEvents.InsuranceParticipationChanged;
 import vn.yourhrm.people.api.ExpenseReimbursementApproved;
+import vn.yourhrm.people.api.MaterialLiabilityDecided;
 import vn.yourhrm.people.api.RewardApproved;
 import vn.yourhrm.people.api.SalaryEvents.SalaryChanged;
 import vn.yourhrm.people.api.SecondmentChanged;
@@ -35,6 +36,7 @@ import vn.yourhrm.shared.common.id.Ids;
 import vn.yourhrm.support.IntegrationTest;
 import vn.yourhrm.support.TestFixtures;
 import vn.yourhrm.support.TestFixtures.TestUser;
+import vn.yourhrm.support.TestLegalParameters;
 
 /**
  * BR-PAY-086 P2 / BR-PAY-094 (Dev4 pay-p2): People events applied to payroll through the inbox and the intake, once
@@ -268,6 +270,79 @@ class PeopleEventIntakeIT extends IntegrationTest {
                 t.get("applied_ref_id"))).isEqualTo("CANCELLED");
         assertThat(intake(w, "people.TrainingRefundRequested", bond)).containsEntry("status", "CANCELLED");
         assertThat(intake(w, "people.TrainingRefundCancelled", bond)).containsEntry("status", "APPLIED");
+    }
+
+    Map<String, Object> liabilityIntake(World w, UUID liability, String status) {
+        return ADMIN.queryForMap("""
+                select id, status, applied_kind, applied_ref_id, message from pay.people_event_intake
+                 where tenant_id = ? and event_type = 'people.MaterialLiabilityDecided' and source_key = ?""",
+                w.tenant(), liability + ":" + status);
+    }
+
+    MaterialLiabilityDecided liability(World w, UUID id, String total, String currency, String monthly,
+            String status) {
+        return new MaterialLiabilityDecided(w.tenant(), w.le(), w.person(), w.employment(), JAN1.minusDays(5), id,
+                Ids.newId(), "QĐ-BT-01/2027", new BigDecimal(total), currency,
+                monthly == null ? null : new BigDecimal(monthly), JAN1, 2, status);
+    }
+
+    /** PAY-P2C-09: material liabilities become DAMAGE_COMPENSATION orders capped at 30 %, cancelled again by People. */
+    @Test
+    void materialLiabilitiesBecomeCappedDamageOrders() throws Exception {
+        World w = world("pay-ev-liability");
+        TestLegalParameters.define(w.tenant(), "DEDUCTION.DAMAGE_COMPENSATION.CAP_PCT", new BigDecimal("30"));
+        UUID first = Ids.newId();
+        publish(w, liability(w, first, "12000000", "VND", "8000000", "APPROVED"));
+        publish(w, liability(w, first, "12000000", "VND", "8000000", "APPROVED")); // redelivered
+        Map<String, Object> in = liabilityIntake(w, first, "APPROVED");
+        assertThat(in).containsEntry("status", "APPLIED").containsEntry("applied_kind", "DEDUCTION_ORDER");
+        Map<String, Object> order = ADMIN.queryForMap("""
+                select o.order_type, o.amount, o.total_amount, o.cap_pct, o.from_month::text as from_month, o.source_type,
+                       o.source_ref_id, o.reference_no, o.status, c.code
+                  from pay.deduction_order o join pay.salary_component c on c.id = o.component_id
+                 where o.id = ?""", in.get("applied_ref_id"));
+        assertThat(order).containsEntry("order_type", "DAMAGE_COMPENSATION").containsEntry("code", "DAMAGE_COMPENSATION")
+                .containsEntry("from_month", "2027-01-01").containsEntry("source_type", "people.MaterialLiabilityDecided")
+                .containsEntry("source_ref_id", first).containsEntry("reference_no", "QĐ-BT-01/2027")
+                .containsEntry("status", "ACTIVE");
+        assertThat((BigDecimal) order.get("amount")).isEqualByComparingTo("8000000");
+        assertThat((BigDecimal) order.get("total_amount")).isEqualByComparingTo("12000000");
+        assertThat((BigDecimal) order.get("cap_pct")).isEqualByComparingTo("30");
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from pay.deduction_order where tenant_id = ? and source_ref_id = ?""", Integer.class,
+                w.tenant(), first)).isEqualTo(1);
+
+        // January: 8,000,000 due, 30 % x 17,460,000 = 5,238,000 taken, the rest carried
+        String sim = simulate(w);
+        assertThat(JsonPath.<List<Object>>read(sim, "$.result.lines[?(@.code=='DAMAGE_COMPENSATION')].amount"))
+                .containsExactly(5238000);
+        assertThat(JsonPath.<List<Object>>read(sim, "$.result.recoveries[?(@.orderType=='DAMAGE_COMPENSATION')].reason"))
+                .containsExactly("CAP");
+
+        // cancelled before anything was recovered: the order is cancelled
+        publish(w, liability(w, first, "12000000", "VND", "8000000", "CANCELLED"));
+        assertThat(ADMIN.queryForObject("select status from pay.deduction_order where id = ?", String.class,
+                in.get("applied_ref_id"))).isEqualTo("CANCELLED");
+        assertThat(liabilityIntake(w, first, "APPROVED")).containsEntry("status", "CANCELLED");
+        assertThat(liabilityIntake(w, first, "CANCELLED")).containsEntry("status", "APPLIED");
+
+        // cancelled after an approved run recovered part of it: the order is ended, C&B reviews a refund
+        UUID second = Ids.newId();
+        publish(w, liability(w, second, "6000000", "VND", null, "APPROVED"));
+        UUID secondOrder = (UUID) liabilityIntake(w, second, "APPROVED").get("applied_ref_id");
+        ADMIN.update("update pay.deduction_order set recovered_amount = 1000000 where id = ?", secondOrder);
+        publish(w, liability(w, second, "6000000", "VND", null, "CANCELLED"));
+        assertThat(ADMIN.queryForObject("select status from pay.deduction_order where id = ?", String.class,
+                secondOrder)).isEqualTo("COMPLETED");
+        assertThat(liabilityIntake(w, second, "CANCELLED")).containsEntry("status", "NEEDS_REVIEW");
+
+        // a foreign currency is not converted: C&B reviews, no order
+        UUID third = Ids.newId();
+        publish(w, liability(w, third, "500", "USD", "100", "APPROVED"));
+        assertThat(liabilityIntake(w, third, "APPROVED")).containsEntry("status", "NEEDS_REVIEW");
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from pay.deduction_order where tenant_id = ? and source_ref_id = ?""", Integer.class,
+                w.tenant(), third)).isZero();
     }
 
     @Test
