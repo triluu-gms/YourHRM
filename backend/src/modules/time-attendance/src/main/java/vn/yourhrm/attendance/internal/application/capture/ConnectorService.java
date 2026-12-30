@@ -28,6 +28,7 @@ import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.AuditLog.BusinessAction;
 import vn.yourhrm.core.api.Settings;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
+import vn.yourhrm.shared.auth.api.ScopePredicate;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.time.BusinessClock;
 
@@ -71,9 +72,12 @@ public class ConnectorService {
     // Dev2 ta-p2-r2 (D-ta-dev2-07): per-tenant limit of the connector path, own configuration, shared limiter
     private final TenantRateLimiter limiter;
     private final TenantRateLimiter.Limit connectorLimit;
+    // P2C Dev3: JSON vendor payloads (Hikvision ISAPI)
+    private final tools.jackson.databind.json.JsonMapper json;
 
     public ConnectorService(CaptureStore store, PunchIntakeService intake, Settings settings,
             AuthorizationService authz, AuditLog audit, BusinessClock clock, TenantRateLimiter limiter,
+            tools.jackson.databind.json.JsonMapper json,
             @org.springframework.beans.factory.annotation.Value(
                     "${yhrm.attendance.connector.punches-per-second:50}") double connectorRate,
             @org.springframework.beans.factory.annotation.Value(
@@ -85,6 +89,7 @@ public class ConnectorService {
         this.audit = audit;
         this.clock = clock;
         this.limiter = limiter;
+        this.json = json;
         this.connectorLimit = new TenantRateLimiter.Limit(CONNECTOR_KIND, connectorRate, connectorBurst);
     }
 
@@ -186,7 +191,13 @@ public class ConnectorService {
     @AttTransactional
     public HeartbeatAck heartbeat(String deviceCode, LocalDateTime deviceClock, String agentVersion, Integer buffered,
             Instant oldestBuffered) {
-        ConnectorDevice d = agentDevice(deviceCode);
+        return heartbeat(agentDevice(deviceCode), deviceClock, agentVersion, buffered, oldestBuffered);
+    }
+
+    /** P2C Dev3: the heartbeat of a device already authenticated (agent credential, {@link AgentApiService}). */
+    @AttTransactional
+    public HeartbeatAck heartbeat(ConnectorDevice d, LocalDateTime deviceClock, String agentVersion, Integer buffered,
+            Instant oldestBuffered) {
         Instant now = Instant.now();
         Integer offset = deviceClock == null ? null
                 : ClockDrift.offsetSeconds(deviceClock.atZone(PunchIntakeService.zone(d.timeZone())).toInstant(), now);
@@ -204,12 +215,21 @@ public class ConnectorService {
     /** A JSON batch of the device's agent (GENERIC_JSON / FAKE adapters, or any agent that splits the fields). */
     @AttTransactional
     public Receipt pushJson(String deviceCode, String batchId, LocalDateTime deviceClock, List<JsonPunch> items) {
-        ConnectorDevice d = agentDevice(deviceCode);
+        return pushJson(agentDevice(deviceCode), null, batchId, deviceClock, items);
+    }
+
+    /**
+     * P2C Dev3: a JSON batch of a device; {@code bound} is the device's own scope when a device credential
+     * authenticated the call (null = the caller's {@code att.device.ingest} scope).
+     */
+    @AttTransactional
+    public Receipt pushJson(ConnectorDevice d, ScopePredicate bound, String batchId, LocalDateTime deviceClock,
+            List<JsonPunch> items) {
         List<Item> list = items == null ? List.of() : items.stream()
                 .map(p -> new Item(null, p.enrolId(), null, p.time(), p.direction(), p.verifyMethod())).toList();
         throttle(list.size());
         return intake.ingest(new Batch(PunchIntakeService.SOURCE_DEVICE, d, batchId, DevicePayloads.GENERIC_JSON,
-                null, deviceClock, list, List.of()));
+                null, deviceClock, list, List.of()), bound);
     }
 
     /**
@@ -218,7 +238,14 @@ public class ConnectorService {
      */
     @AttTransactional
     public Receipt pushPayload(String deviceCode, String batchId, LocalDateTime deviceClock, byte[] body) {
-        ConnectorDevice d = agentDevice(deviceCode);
+        return pushPayload(agentDevice(deviceCode), null, batchId, deviceClock, body);
+    }
+
+    /** P2C Dev3: a vendor payload of a device; {@code bound} as in {@link #pushJson(ConnectorDevice, ScopePredicate,
+     * String, LocalDateTime, List)}. */
+    @AttTransactional
+    public Receipt pushPayload(ConnectorDevice d, ScopePredicate bound, String batchId, LocalDateTime deviceClock,
+            byte[] body) {
         String adapter = d.adapterCode();
         if (DevicePayloads.GENERIC_JSON.equals(adapter)) {
             throw new ApiException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "adapter-expects-json",
@@ -230,13 +257,49 @@ public class ConnectorService {
         if (body.length > 2_000_000) {
             throw ApiException.unprocessable("payload-too-large", "A payload is at most 2 MB");
         }
-        Parsed parsed = DevicePayloads.parseText(adapter, new String(body, StandardCharsets.UTF_8));
+        Parsed parsed = parse(d, adapter, body);
+        return ingestParsed(d, bound, adapter, batchId, deviceClock, body, parsed);
+    }
+
+    /** P2C Dev3: the vendor payload, text lines or JSON events, parsed by the device's adapter. */
+    Parsed parse(ConnectorDevice d, String adapter, byte[] body) {
+        String text = new String(body, StandardCharsets.UTF_8);
+        if (!DevicePayloads.JSON_PAYLOAD_ADAPTERS.contains(adapter)) {
+            return DevicePayloads.parseText(adapter, text);
+        }
+        return DevicePayloads.parseJsonEvents(adapter, readJson(text));
+    }
+
+    /** A JSON document, or JSON lines (one event per line) as some terminals stream them. */
+    private Object readJson(String text) {
+        try {
+            return json.readValue(text, Object.class);
+        } catch (RuntimeException whole) {
+            List<Object> lines = new java.util.ArrayList<>();
+            for (String line : text.split("\\r?\\n")) {
+                if (line.isBlank()) {
+                    continue;
+                }
+                try {
+                    lines.add(json.readValue(line, Object.class));
+                } catch (RuntimeException e) {
+                    throw ApiException.unprocessable("invalid-json-payload",
+                            "The payload is neither a JSON document nor JSON lines");
+                }
+            }
+            return lines;
+        }
+    }
+
+    /** Ingests a parsed payload; without a batch id the payload's hash is the batch key. */
+    Receipt ingestParsed(ConnectorDevice d, ScopePredicate bound, String adapter, String batchId,
+            LocalDateTime deviceClock, byte[] body, Parsed parsed) {
         String key = batchId != null && !batchId.isBlank() ? batchId.strip()
                 : DevicePayloads.payloadKey(d.code(), body);
         List<Item> items = parsed.punches().stream().map(ConnectorService::item).toList();
         throttle(items.size());
         return intake.ingest(new Batch(PunchIntakeService.SOURCE_DEVICE, d, key, adapter, null, deviceClock, items,
-                parsed.errors()));
+                parsed.errors()), bound);
     }
 
     private static Item item(DevicePunch p) {

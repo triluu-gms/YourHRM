@@ -35,6 +35,7 @@ export const attendanceMenu: MenuEntry[] = [
       { key: 'att-enrolment-mappings', labelKey: 'nav.att.enrolmentMappings', path: '/attendance/enrolment-mappings', permissions: [P.DEVICE_VIEW] },
       { key: 'att-punch-quarantine', labelKey: 'nav.att.punchQuarantine', path: '/attendance/punches/quarantine', permissions: [P.PUNCH_VIEW] },
       { key: 'att-punch-imports', labelKey: 'nav.att.punchImports', path: '/attendance/punch-imports', permissions: [P.PUNCH_VIEW] },
+      { key: 'att-punch-layouts', labelKey: 'nav.att.punchLayouts', path: '/attendance/punch-layouts', permissions: [P.PUNCH_IMPORT] },
       { key: 'att-timesheets', labelKey: 'nav.att.timesheets', path: '/attendance/timesheets', permissions: [P.TIMESHEET_VIEW] },
       { key: 'att-employee-timesheet', labelKey: 'nav.att.employeeTimesheet', path: '/attendance/employee-timesheet', permissions: [P.TIMESHEET_VIEW] },
       // Dev1 ta-p2: rosters, shift swaps, day swaps (BR-ATT-004/017-019)

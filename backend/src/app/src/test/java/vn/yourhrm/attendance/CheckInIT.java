@@ -195,7 +195,7 @@ class CheckInIT extends IntegrationTest {
 
         // retention: after 90 days the sealed values and the photo are gone, the decision stays
         int[] purged = TenantContext.callWith(new TenantContext(w.tenant(), null, "it", null, null),
-                () -> checkIns.purgeExpired(LocalDate.now().plusDays(91)));
+                () -> checkIns.purgeExpired(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(91)));
         assertThat(purged).containsExactly(2, 1);
         mvc.perform(get(BASE + "/check-ins/" + id + "/sensitive").with(as(w.reviewer()))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.latitude").doesNotExist()).andExpect(jsonPath("$.purged").value(true));

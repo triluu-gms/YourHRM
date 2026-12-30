@@ -217,5 +217,20 @@
   "ot-auto-needs-legal-entity": "An AUTO overtime detection policy is assigned per legal entity (or to a group / unit limited to one, or to an employee).",
   "ot-agreement-document-required": "Attach the signed overtime agreement.",
   "invalid-ot-agreement-document": "The file is not an overtime agreement of this legal entity.",
-  "ot-agreement-overlap": "Another overtime agreement of the legal entity is in force in this period."
+  "ot-agreement-overlap": "Another overtime agreement of the legal entity is in force in this period.",
+  "credential-revoked": "The credential has been revoked.",
+  "device-not-online": "The clock has no online connector.",
+  "empty-file": "The file is empty.",
+  "file-too-large": "The file is too large.",
+  "invalid-device-credential": "The device credential is invalid, expired or revoked.",
+  "invalid-expiry": "The expiry must be in the future.",
+  "invalid-label": "A name is required (at most 100 characters).",
+  "invalid-layout": "The layout is not valid: check the required columns and the date / time formats.",
+  "invalid-name": "A name is required.",
+  "layout-code-taken": "A layout with this code already exists.",
+  "layout-inactive": "The layout is inactive.",
+  "nothing-to-convert": "No row could be converted: check the layout and the header row.",
+  "too-many-credentials": "The clock already has 5 active credentials: revoke one first.",
+  "unreadable-file": "The file cannot be read (CSV, TXT and XLSX are supported).",
+  "invalid-year-range": "Invalid year range (at most 10 years)."
 }

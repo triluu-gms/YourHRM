@@ -117,5 +117,26 @@
     "empty": "Chưa có máy chấm công trực tuyến. Cấu hình connector cho một máy đã đăng ký.",
     "seconds": "{n} giây",
     "connect": "Kết nối một máy đã đăng ký…"
+  },
+  "agentCredential": {
+    "credentials": "Khóa kết nối",
+    "title": "Khóa kết nối của máy {code}",
+    "intro": "Agent tại chỗ hoặc máy chấm công gửi dữ liệu tới {path} kèm header X-Device-Credential. Mỗi máy có tối đa 5 khóa còn hiệu lực.",
+    "label": "Tên khóa",
+    "expiresAt": "Hết hạn",
+    "lastUsed": "Dùng lần cuối",
+    "hint": "Gợi ý",
+    "state": "Trạng thái",
+    "active": "Hiệu lực",
+    "revoked": "Đã thu hồi",
+    "expired": "Hết hạn",
+    "issue": "Tạo khóa",
+    "issued": "Sao chép khóa ngay: khóa chỉ hiển thị một lần và không thể xem lại.",
+    "token": "Khóa",
+    "revoke": "Thu hồi",
+    "revokeReason": "Lý do thu hồi",
+    "revokeTitle": "Thu hồi khóa {label}?",
+    "revokedOk": "Đã thu hồi khóa.",
+    "empty": "Chưa có khóa nào."
   }
 }

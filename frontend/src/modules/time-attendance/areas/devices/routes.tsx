@@ -7,6 +7,7 @@ import { DevicesPage } from './DevicesPage';
 import { EnrolmentMappingsPage } from './EnrolmentMappingsPage';
 import { QuarantinePage } from './QuarantinePage';
 import { PunchImportsPage } from './PunchImportsPage';
+import { PunchLayoutsPage } from './PunchLayoutsPage';
 import './i18n';
 
 /** Punch sources (BRD 03 §4.3). Paths are linked from `menu.ts`. */
@@ -47,4 +48,12 @@ export const punchImportsRoute = createRoute({
   },
 });
 
-export const devicesRoutes = [devicesRoute, enrolmentMappingsRoute, punchQuarantineRoute, punchImportsRoute];
+/** P2C US-ATT-017: tenant-defined punch file layouts (list needs `att.punch.import`; edit `att.device.update`). */
+export const punchLayoutsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/attendance/punch-layouts',
+  beforeLoad: requirePermission(P.PUNCH_IMPORT),
+  component: PunchLayoutsPage,
+});
+
+export const devicesRoutes = [devicesRoute, enrolmentMappingsRoute, punchQuarantineRoute, punchImportsRoute, punchLayoutsRoute];

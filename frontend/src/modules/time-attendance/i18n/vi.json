@@ -16,6 +16,7 @@
       "enrolmentMappings": "Mã chấm công nhân viên",
       "punchQuarantine": "Dữ liệu chấm công chưa khớp",
       "punchImports": "Lô import chấm công",
+      "punchLayouts": "Mẫu cột file chấm công",
       "timesheets": "Bảng công",
       "employeeTimesheet": "Bảng công nhân viên",
       "leaveGroup": "Nghỉ phép",

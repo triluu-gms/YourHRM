@@ -90,6 +90,16 @@ public final class VnHolidayPack {
         return before ? d.minusDays(1) : d.plusDays(1);
     }
 
+    /**
+     * P2C Dev3 (BR-ATT-002): the 11 days of the year as draft lines of a tenant calendar (generator {@code VN_PACK}):
+     * the solar days carry no lunar reference. Still a draft for review, every line {@code [verify-legal]}.
+     */
+    public static List<VnLunarHolidays.Line> draftLines(int year, int tetDaysBefore) {
+        return generate(year, tetDaysBefore).stream().map(l -> new VnLunarHolidays.Line(l.holidayDate(),
+                l.holidayCode(), l.nameVi(), l.nameEn(), l.lunarMonth(), l.lunarDay(), l.lunarLeapMonth(),
+                l.legalRef())).toList();
+    }
+
     /** Structural checks of a pack; returns the problems (empty when valid). */
     public static List<String> validate(List<Line> lines) {
         List<String> out = new ArrayList<>();

@@ -1063,6 +1063,72 @@
    "overrideScope": "LOCATION",
    "descriptionVi": "[verify-legal] Bản đồ đơn vị hành chính → vùng lương tối thiểu",
    "descriptionEn": "[verify-legal] Administrative unit → minimum-wage region map"
+  },
+  {
+   "key": "LABOUR.REST.MIN_BETWEEN_SHIFTS_HOURS",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "hours",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Nghỉ tối thiểu giữa hai ca (giờ), BLLĐ Đ109, BR-ATT-018",
+   "descriptionEn": "[verify-legal] Minimum rest between two shifts (hours), Labour Code Art. 109"
+  },
+  {
+   "key": "LABOUR.REST.WEEKLY_MIN_HOURS",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "hours",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Nghỉ hằng tuần liên tục tối thiểu (giờ), BLLĐ Đ111(1)",
+   "descriptionEn": "[verify-legal] Minimum continuous weekly rest (hours), Art. 111(1)"
+  },
+  {
+   "key": "LABOUR.REST.MONTHLY_AVG_MIN_DAYS",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "days",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Số ngày nghỉ bình quân tối thiểu mỗi tháng khi không nghỉ được hằng tuần, BLLĐ Đ111(1)",
+   "descriptionEn": "[verify-legal] Minimum average rest days a month when weekly rest cannot be given, Art. 111(1)"
+  },
+  {
+   "key": "LABOUR.NORMAL_HOURS.MAX_DAY_WEEKLY",
+   "domainCode": "LABOUR",
+   "valueType": "SCALAR",
+   "scalarType": "NUMBER",
+   "unit": "hours",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Giờ làm việc bình thường tối đa/ngày khi quy định theo tuần, BLLĐ Đ105(2)",
+   "descriptionEn": "[verify-legal] Maximum normal hours a day when hours are set per week, Art. 105(2)"
+  },
+  {
+   "key": "LABOUR.NIGHT.PROTECTED_RULES",
+   "domainCode": "LABOUR",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": null,
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Quy tắc làm đêm theo nhóm lao động được bảo vệ (ALLOW/CONSENT/BLOCK), BLLĐ Đ137, 146, 160",
+   "descriptionEn": "[verify-legal] Night-work rule per protected-worker type, Art. 137, 146, 160"
+  },
+  {
+   "key": "LEAVE.SI_SICK.ENTITLEMENT_DAYS",
+   "domainCode": "LEAVE",
+   "valueType": "TABLE",
+   "scalarType": null,
+   "unit": "days",
+   "overrideRule": "NONE",
+   "overrideScope": null,
+   "descriptionVi": "[verify-legal] Số ngày nghỉ ốm hưởng BHXH/năm theo số năm đóng (thường / nặng nhọc độc hại), Luật BHXH 2024 Đ43",
+   "descriptionEn": "[verify-legal] SI sick-leave days a year by years of contribution (normal / hazardous), SI Law 2024 Art. 43"
   }
  ],
  "values": [
@@ -1947,6 +2013,78 @@
    },
    "legalRef": "[verify-legal] Decree on regional minimum wage (2026), to be confirmed",
    "note": "Sample rows only: the full ~3,300-row map is loaded by the content team"
+  },
+  {
+   "key": "LABOUR.REST.MIN_BETWEEN_SHIFTS_HOURS",
+   "validFrom": "2026-01-01",
+   "value": 12,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.REST.WEEKLY_MIN_HOURS",
+   "validFrom": "2026-01-01",
+   "value": 24,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.REST.MONTHLY_AVG_MIN_DAYS",
+   "validFrom": "2026-01-01",
+   "value": 4,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.NORMAL_HOURS.MAX_DAY_WEEKLY",
+   "validFrom": "2026-01-01",
+   "value": 10,
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LABOUR.NIGHT.PROTECTED_RULES",
+   "validFrom": "2026-01-01",
+   "value": {
+    "PREGNANCY": "BLOCK",
+    "CHILD_UNDER_12M": "CONSENT",
+    "MINOR": "BLOCK",
+    "DISABILITY": "CONSENT",
+    "ELDERLY_WORKER": "ALLOW",
+    "HAZARDOUS_JOB": "ALLOW"
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
+  },
+  {
+   "key": "LEAVE.SI_SICK.ENTITLEMENT_DAYS",
+   "validFrom": "2026-01-01",
+   "value": {
+    "normal": [
+     {
+      "minYears": 0,
+      "days": 30
+     },
+     {
+      "minYears": 15,
+      "days": 40
+     },
+     {
+      "minYears": 30,
+      "days": 60
+     }
+    ],
+    "hazardous": [
+     {
+      "minYears": 0,
+      "days": 40
+     },
+     {
+      "minYears": 15,
+      "days": 50
+     },
+     {
+      "minYears": 30,
+      "days": 70
+     }
+    ]
+   },
+   "legalRef": "[verify-legal] initial pack 2026, to be confirmed by the VN legal/tax consultant"
   }
  ]
 }
