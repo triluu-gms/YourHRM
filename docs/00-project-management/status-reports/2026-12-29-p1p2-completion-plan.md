@@ -113,3 +113,19 @@ DEV làm cả backend lẫn frontend, kèm test. Các mục dưới đây là đ
 Dev1 → Dev6 → Dev2 → Dev3 → Dev4 → Dev5.
 
 Lý do: Dev1 sửa vai trò hệ thống và `core.api`, Dev6 sửa phần lõi export. Merge cần người dùng đồng ý.
+
+## Vòng bổ sung (2026-12-30)
+Hai DEV làm trên nhánh mới tách từ `p2/complete` (a9afdf06, đã có code của cả 6 DEV P2C).
+
+| DEV | Việc | Nhánh | Worktree | Migration |
+|---|---|---|---|---|
+| Dev7 | DSR của Core và T&A | `dev7/p2c-dsr-core-att` | `.claude/worktrees/p2c-dev7` | V2027020120xx |
+| Dev8 | 8 lỗ hổng backend People (báo cáo Dev2, mục 2) | `dev8/p2c-people-gaps` | `.claude/worktrees/p2c-dev8` | V2027020121xx |
+
+- **Dev7:** `CoreDsrHandler` và `AttendanceDsrHandler` đã có. Việc của Dev7 gồm:
+  - đăng ký danh mục dữ liệu cá nhân của Core (PrivacyIT còn ghi `core` trong `missingModules`);
+  - rà để mỗi handler phủ mọi bảng có dữ liệu cá nhân, kể cả các bảng P2/P2C mới (ví dụ credential thiết bị, selfie chấm công, layout import, CUSTOM_RULE, giá trị trường tùy chỉnh, tệp quét mã độc);
+  - kiểm tra đủ các thao tác export, erase và rectify theo BR-SAAS-08x;
+  - viết test.
+- **Dev8:** sửa 8 lỗ hổng backend, kèm frontend nếu cần. Với mục 5, 6, 7, 8, chọn phương án tối thiểu, an toàn và theo BRD, rồi ghi vào "Cần PM/BA chốt".
+- Báo cáo: `2026-12-30-p2c-dev7.md`, `2026-12-30-p2c-dev8.md`. Quy tắc chung như trên.
