@@ -26,6 +26,8 @@ import vn.yourhrm.shared.common.privacy.ConsentChecks;
 public class TalentPoolService {
 
     public static final String PURPOSE = "TALENT_POOL";
+    /** The SaaS registry's code of {@link #PURPOSE} ({@code rec.<purpose lower case>}, RecPersonalDataCatalogue). */
+    static final String REGISTRY_PURPOSE = "rec.talent_pool";
 
     public record PoolView(UUID id, String code, String nameVi, String nameEn, String description, String status,
             int memberCount, int version) {
@@ -48,8 +50,9 @@ public class TalentPoolService {
     /** Valid TALENT_POOL consent of the candidate now (fail closed without the registry). */
     public boolean hasConsent(UUID candidateId) {
         ConsentChecks c = consents.getIfAvailable();
-        return c != null && c.hasConsent(CandidateService.tenant(), ConsentChecks.CANDIDATE, candidateId, PURPOSE,
-                Instant.now());
+        // the registry's purpose code is rec.talent_pool (CandidateConsents.registryCode), not the local name (P2C fix)
+        return c != null && c.hasConsent(CandidateService.tenant(), ConsentChecks.CANDIDATE, candidateId,
+                REGISTRY_PURPOSE, Instant.now());
     }
 
     public void requireConsent(UUID candidateId) {

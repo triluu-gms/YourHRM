@@ -10,11 +10,17 @@ import static vn.yourhrm.recruitment.planning.PlanningWorld.BASE;
 import static vn.yourhrm.recruitment.planning.PlanningWorld.as;
 
 import com.jayway.jsonpath.JsonPath;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
+import vn.yourhrm.recruitment.internal.opening.PostingService;
+import vn.yourhrm.shared.common.tenancy.TenantContext;
 import vn.yourhrm.support.IntegrationTest;
 import vn.yourhrm.support.TestFixtures.TestUser;
 
@@ -24,6 +30,9 @@ import vn.yourhrm.support.TestFixtures.TestUser;
  * openings / postings following the requisition's hold, resume and close.
  */
 class OpeningPostingIT extends IntegrationTest {
+
+    @Autowired
+    PostingService postings;
 
     ResultActions send(TestUser u, String method, String path, String json) throws Exception {
         var b = "PUT".equals(method) ? put(BASE + path) : post(BASE + path);
@@ -147,6 +156,70 @@ class OpeningPostingIT extends IntegrationTest {
         assertThat(openingStatus(second)).isEqualTo("CLOSED");
         assertThat(postingStatus(site)).isEqualTo("UNPUBLISHED");
         send(w.planner(), "POST", "/openings/" + first + "/open", null).andExpect(status().isConflict());
+    }
+
+    /** NFR-REC-007: a refused board posting is retried with backoff; after the last retry the recruiter is told. */
+    @Test
+    void refusedBoardPostingIsRetriedWithBackoffThenTheRecruiterIsNotified() throws Exception {
+        PlanningWorld w = PlanningWorld.create(ADMIN, FIX, "rec-retry");
+        UUID req = requisition(w, 2, true);
+        UUID o = opening(w, req, ",\"vacancies\":1,\"titleVi\":\"Kế toán [fail]\"");
+        send(w.planner(), "POST", "/openings/" + o + "/open", null).andExpect(status().isOk());
+        UUID li = posting(w, o, "LINKEDIN", "");
+        Instant before = Instant.now();
+        send(w.planner(), "POST", "/postings/" + li + "/publish", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("FAILED")).andExpect(jsonPath("$.nextRetryAt").isNotEmpty());
+        Instant first = nextRetry(li);
+        assertThat(first).isBetween(before.plus(4, ChronoUnit.MINUTES), Instant.now().plus(6, ChronoUnit.MINUTES));
+
+        TenantContext ctx = new TenantContext(w.tenant(), null, "rec-job-it", null, null);
+        // not due yet: nothing tried
+        assertThat(TenantContext.callWith(ctx, () -> postings.retryDue(first.minusSeconds(1)))).isZero();
+        // four automatic retries, each waiting three times longer (5, 15, 45, 135 min)
+        Instant at = first;
+        for (int retry = 1; retry <= 4; retry++) {
+            Instant now = at;
+            assertThat(TenantContext.callWith(ctx, () -> postings.retryDue(now))).isEqualTo(1);
+            assertThat(ADMIN.queryForObject("select auto_retries from rec.job_posting where id = ?", Integer.class,
+                    li)).isEqualTo(retry);
+            Instant next = nextRetry(li);
+            if (retry < 4) {
+                assertThat(Duration.between(now, next)).isEqualTo(Duration.ofMinutes(5L * (long) Math.pow(3, retry)));
+                assertThat(notified(w, li)).isZero();
+                at = next;
+            } else {
+                assertThat(next).isNull();
+            }
+        }
+        assertThat(postingStatus(li)).isEqualTo("FAILED");
+        assertThat(ADMIN.queryForObject("select attempts from rec.job_posting where id = ?", Integer.class, li))
+                .isEqualTo(5);
+        assertThat(notified(w, li)).isEqualTo(1);
+        Instant late = at.plus(1, ChronoUnit.DAYS);
+        assertThat(TenantContext.callWith(ctx, () -> postings.retryDue(late))).isZero();
+
+        // a manual publish starts a fresh series; once the title is fixed the board accepts the retry
+        send(w.planner(), "POST", "/postings/" + li + "/publish", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("FAILED"));
+        assertThat(ADMIN.queryForObject("select auto_retries from rec.job_posting where id = ?", Integer.class, li))
+                .isZero();
+        send(w.planner(), "PUT", "/openings/" + o, "{\"titleVi\":\"Kế toán tổng hợp\"}").andExpect(status().isOk());
+        Instant due = nextRetry(li);
+        assertThat(TenantContext.callWith(ctx, () -> postings.retryDue(due))).isEqualTo(1);
+        assertThat(postingStatus(li)).isEqualTo("PUBLISHED");
+        assertThat(nextRetry(li)).isNull();
+    }
+
+    private Instant nextRetry(UUID posting) {
+        java.sql.Timestamp t = ADMIN.queryForObject("select next_retry_at from rec.job_posting where id = ?",
+                java.sql.Timestamp.class, posting);
+        return t == null ? null : t.toInstant();
+    }
+
+    private int notified(PlanningWorld w, UUID posting) {
+        return ADMIN.queryForObject("""
+                select count(*) from core.notification where tenant_id = ? and event_code = 'rec.PostingFailed'
+                   and source_ref_id = ?""", Integer.class, w.tenant(), posting);
     }
 
     @Test

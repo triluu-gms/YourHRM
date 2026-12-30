@@ -44,7 +44,8 @@ public class OpeningStore {
 
     public record PostingRow(UUID id, UUID openingId, String channel, String channelDetail, String externalId,
             String url, String status, Instant publishAt, Instant expireAt, BigDecimal costAmount,
-            String currencyCode, int attempts, String lastError, Instant createdAt, Instant updatedAt, int version) {
+            String currencyCode, int attempts, String lastError, Instant createdAt, Instant updatedAt, int version,
+            Instant nextRetryAt, int autoRetries, UUID createdBy) {
 
         public boolean live() {
             return List.of("DRAFT", "PUBLISHING", "PUBLISHED", "FAILED").contains(status);
@@ -65,7 +66,8 @@ public class OpeningStore {
 
     private static final String POSTING_COLUMNS = """
             select id, job_opening_id, channel, channel_detail, external_id, url, status, publish_at, expire_at,
-                   cost_amount, currency_code, attempts, last_error, created_at, updated_at, version
+                   cost_amount, currency_code, attempts, last_error, created_at, updated_at, version,
+                   next_retry_at, auto_retries, created_by
               from rec.job_posting
             """;
 
@@ -178,7 +180,8 @@ public class OpeningStore {
 
     /**
      * OPEN openings with a PUBLISHED posting on {@code channel} (career site, internal board), filtered for the
-     * site's search (BR-REC-014): free text on title / JD, location, org unit, job level.
+     * site's search (BR-REC-014): free text on title / JD, location, org unit, job level. The free text matches
+     * without diacritics or case (NFR-REC-010, {@code sys.search_key}): "ky su" finds "Kỹ sư".
      */
     public List<OpeningRow> published(String channel, List<String> visibilities, String q, UUID locationId,
             UUID orgUnitId, String jobLevel, int limit, int offset) {
@@ -189,8 +192,8 @@ public class OpeningStore {
                                           and p.channel = :ch and p.status = 'PUBLISHED'
                                           and (p.expire_at is null or p.expire_at > now()))
                            and (cast(:q as text) is null
-                                or o.title_vi ilike :like or o.title_en ilike :like or o.jd_vi ilike :like
-                                or o.jd_en ilike :like)
+                                or sys.search_key(concat_ws(' ', o.title_vi, o.title_en, o.jd_vi, o.jd_en))
+                                   like sys.search_key(:like))
                            and (cast(:loc as uuid) is null or coalesce(o.work_location_id, r.work_location_id) = :loc)
                            and (cast(:ou as uuid) is null or r.org_unit_id = :ou)
                            and (cast(:lvl as text) is null or o.job_level_code = :lvl)
@@ -245,23 +248,46 @@ public class OpeningStore {
         db.jdbc().sql("""
                         update rec.job_posting set status = 'PUBLISHED', external_id = coalesce(:ext, external_id),
                                url = coalesce(:url, url), publish_at = coalesce(publish_at, :pa),
-                               attempts = attempts + 1, last_error = null, updated_by = :u, version = version + 1
+                               attempts = attempts + 1, last_error = null, next_retry_at = null,
+                               updated_by = :u, version = version + 1
                          where tenant_id = :t and id = :id""")
                 .param("ext", externalId).param("url", url).param("pa", ts(publishAt)).param("u", user())
                 .param("t", tenant()).param("id", id).update();
     }
 
-    public void failed(UUID id, String error) {
+    /**
+     * The board refused the posting. {@code nextRetryAt} schedules the automatic retry (null: none);
+     * {@code autoRetries} is the count of automatic retries so far (0 after a manual publish, NFR-REC-007).
+     */
+    public void failed(UUID id, String error, Instant nextRetryAt, int autoRetries) {
         db.jdbc().sql("""
                         update rec.job_posting set status = 'FAILED', attempts = attempts + 1, last_error = :e,
-                               updated_by = :u, version = version + 1
+                               next_retry_at = :nr, auto_retries = :ar, updated_by = :u, version = version + 1
                          where tenant_id = :t and id = :id""")
-                .param("e", error).param("u", user()).param("t", tenant()).param("id", id).update();
+                .param("e", error).param("nr", ts(nextRetryAt)).param("ar", autoRetries).param("u", user())
+                .param("t", tenant()).param("id", id).update();
+    }
+
+    /** No automatic retry pending any more (the opening closed, or the posting may no longer go to the board). */
+    public void stopRetry(UUID id) {
+        db.jdbc().sql("""
+                        update rec.job_posting set next_retry_at = null, updated_by = :u, version = version + 1
+                         where tenant_id = :t and id = :id""")
+                .param("u", user()).param("t", tenant()).param("id", id).update();
+    }
+
+    /** FAILED board postings whose automatic retry is due (NFR-REC-007). */
+    public List<PostingRow> dueForRetry(Instant now) {
+        return db.jdbc().sql(POSTING_COLUMNS + """
+                         where tenant_id = :t and status = 'FAILED' and next_retry_at is not null
+                           and next_retry_at <= :now order by next_retry_at limit 200""")
+                .param("t", tenant()).param("now", ts(now)).query(OpeningStore::posting).list();
     }
 
     public void setPostingStatus(UUID id, String status) {
         db.jdbc().sql("""
-                        update rec.job_posting set status = :s, updated_by = :u, version = version + 1
+                        update rec.job_posting set status = :s, next_retry_at = null, updated_by = :u,
+                               version = version + 1
                          where tenant_id = :t and id = :id""")
                 .param("s", status).param("u", user()).param("t", tenant()).param("id", id).update();
     }
@@ -298,7 +324,8 @@ public class OpeningStore {
                 rs.getString("url"), rs.getString("status"), instant(rs, "publish_at"), instant(rs, "expire_at"),
                 rs.getBigDecimal("cost_amount"), rs.getString("currency_code"), rs.getInt("attempts"),
                 rs.getString("last_error"), instant(rs, "created_at"), instant(rs, "updated_at"),
-                rs.getInt("version"));
+                rs.getInt("version"), instant(rs, "next_retry_at"), rs.getInt("auto_retries"),
+                rs.getObject("created_by", UUID.class));
     }
 
     static Instant instant(ResultSet rs, String column) throws SQLException {

@@ -157,6 +157,7 @@
     "cost": "Chi phí",
     "attempts": "Số lần thử",
     "lastError": "Lỗi gần nhất",
+    "nextRetryAt": "Tự động thử lại lúc {at}",
     "publish": "Đăng",
     "republish": "Đăng lại",
     "unpublish": "Gỡ tin",

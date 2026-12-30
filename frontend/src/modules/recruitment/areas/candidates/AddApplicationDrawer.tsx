@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { App, Form, Input, Radio, Select } from 'antd';
+import { App, Form, Input, Radio, Select, Typography } from 'antd';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
@@ -7,6 +7,7 @@ import { FormDrawer, useFeedback } from '@/shared/components';
 import { applicationsApi, candidatesApi, employeeLookupApi, SOURCE_CHANNELS, type IntakeBody } from './api';
 import { useRecMutation } from './queries';
 import { codeOptions, NS, useCodeLabel } from './components';
+import { AnswerInput } from '../public/components';
 
 type Mode = 'existing' | 'new';
 
@@ -18,6 +19,7 @@ interface Values {
   phone?: string;
   internalEmploymentId?: UUID;
   sourceChannel: string;
+  answers?: Record<string, unknown>;
 }
 
 /** Candidate search (GET /candidates) as the user types; the value is a candidate id. */
@@ -70,11 +72,20 @@ function EmployeeSelect(props: { value?: UUID; onChange?: (v: UUID) => void; id?
  * The recruiter adds an application to this opening (POST /applications, BR-REC-020): an existing candidate, or new
  * candidate details, optionally for an employee (internal applicant). When the backend used an existing profile
  * instead of the details entered (`candidateReused`, D-rec-r5-dev1-03) an info message says so after the save.
+ * The opening's screening questions are asked too (r6-dev1-03): required ones must be answered, a knock-out answer
+ * only flags the application (BR-REC-026/028).
  */
 export function AddApplicationDrawer({ openingId, open, onClose }: { openingId: UUID; open: boolean; onClose: () => void }) {
-  const { t } = useTranslation(NS);
+  const { t, i18n } = useTranslation(NS);
   const label = useCodeLabel();
   const feedback = useFeedback();
+  const questions = useQuery({
+    queryKey: ['rec', 'opening-questions', openingId],
+    queryFn: () => applicationsApi.openingQuestions(openingId),
+    enabled: open,
+    staleTime: 60_000,
+  });
+  const en = i18n.language.startsWith('en');
   const { message } = App.useApp();
   const [form] = Form.useForm<Values>();
   const mode = Form.useWatch('mode', form) ?? 'new';
@@ -82,10 +93,12 @@ export function AddApplicationDrawer({ openingId, open, onClose }: { openingId: 
 
   const submit = async () => {
     const v = await form.validateFields();
+    const answers = Object.fromEntries(Object.entries(v.answers ?? {}).filter(([, a]) => a !== undefined && a !== null && a !== ''));
     const body: IntakeBody = {
       openingId,
       sourceChannel: v.sourceChannel,
       internalEmploymentId: v.internalEmploymentId ?? null,
+      ...(Object.keys(answers).length > 0 ? { screeningAnswers: answers } : {}),
       ...(v.mode === 'existing'
         ? { candidateId: v.candidateId }
         : { candidate: { fullName: v.fullName, email: v.email || null, phone: v.phone || null } }),
@@ -139,6 +152,23 @@ export function AddApplicationDrawer({ openingId, open, onClose }: { openingId: 
         <Form.Item name="sourceChannel" label={t('field.source')}>
           <Select options={codeOptions(SOURCE_CHANNELS, (c) => label('source', c))} />
         </Form.Item>
+        {(questions.data ?? []).length > 0 ? (
+          <>
+            <Typography.Title level={5}>{t('intake.questions')}</Typography.Title>
+            <Typography.Paragraph type="secondary">{t('intake.questionsHint')}</Typography.Paragraph>
+            {(questions.data ?? []).map((q) => (
+              <Form.Item
+                key={q.code}
+                name={['answers', q.code]}
+                label={en && q.textEn ? q.textEn : q.textVi}
+                rules={q.required ? [{ required: true }] : []}
+                extra={q.knockoutAnswer !== undefined && q.knockoutAnswer !== null ? t('intake.knockout', { answer: String(q.knockoutAnswer) }) : undefined}
+              >
+                <AnswerInput question={q} />
+              </Form.Item>
+            ))}
+          </>
+        ) : null}
       </Form>
     </FormDrawer>
   );

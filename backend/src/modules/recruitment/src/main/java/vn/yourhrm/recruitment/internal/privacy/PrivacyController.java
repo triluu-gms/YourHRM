@@ -32,10 +32,23 @@ class PrivacyController {
 
     private final CandidatePrivacyService privacy;
     private final CandidateConsents consents;
+    private final PortalConsentService portalConsents;
 
-    PrivacyController(CandidatePrivacyService privacy, CandidateConsents consents) {
+    PrivacyController(CandidatePrivacyService privacy, CandidateConsents consents,
+            PortalConsentService portalConsents) {
         this.privacy = privacy;
         this.consents = consents;
+        this.portalConsents = portalConsents;
+    }
+
+    record LinkResponse(String link) {
+    }
+
+    /** A candidate-portal link of purpose PRIVACY: the candidate reviews and decides on their consents (P2C). */
+    @PostMapping("/candidates/{candidateId}/privacy/portal-link")
+    @RequiresPermission(RecruitmentPermissions.PRIVACY_UPDATE)
+    public LinkResponse privacyLink(@PathVariable UUID candidateId) {
+        return new LinkResponse(portalConsents.privacyLink(candidateId));
     }
 
     record HoldRequest(String reason, LocalDate reviewOn) {

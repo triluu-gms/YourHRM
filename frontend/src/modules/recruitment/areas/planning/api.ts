@@ -240,6 +240,8 @@ export interface Posting {
   currencyCode: string;
   attempts: number;
   lastError?: string | null;
+  /** Next automatic retry of a FAILED board posting (NFR-REC-007). */
+  nextRetryAt?: string | null;
   updatedAt: string;
 }
 

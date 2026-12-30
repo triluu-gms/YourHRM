@@ -6,9 +6,11 @@ import { PermissionGate } from '@/shared/auth';
 import { ConfirmButton, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
 import { formatDate, formatDateTime, ISO_DATE } from '@/shared/format';
 import { RecruitmentPermissions as P } from '../../permissions';
-import type { CalendarEventRef, LegalHold, RetentionResult } from './api';
+import { hiringApi, type CalendarEventRef, type LegalHold, type RetentionResult } from './api';
 import { useHolds, usePrivacyActions } from './queries';
 import { NS, ReasonButton } from './components';
+import { PortalLinkButton } from '../public/PortalLinkButton';
+import { PUBLIC_NS } from '../public/i18n';
 
 /** What the DPO still has to delete by hand for one candidate (anonymisation result or a later lookup). */
 interface Remaining {
@@ -172,6 +174,11 @@ export function CandidatePrivacyPage() {
                 </ConfirmButton>
               </PermissionGate>
             </Space>
+            <PermissionGate anyOf={P.PRIVACY_UPDATE}>
+              {lookupId.trim() ? (
+                <PortalLinkButton key={lookupId.trim()} label={t('link.privacy', { ns: PUBLIC_NS })} issue={() => hiringApi.privacyPortalLink(lookupId.trim())} />
+              ) : null}
+            </PermissionGate>
             {remaining ? <RemainingItems value={remaining} /> : null}
           </Space>
         </Card>

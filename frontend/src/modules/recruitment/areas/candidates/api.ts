@@ -465,6 +465,19 @@ export interface IntakeBody {
   candidate?: CandidateInput | null;
   sourceChannel?: string;
   internalEmploymentId?: UUID | null;
+  /** Screening answers by question code (`ScreeningRules`; r6-dev1-03): advisory, a knock-out only flags. */
+  screeningAnswers?: Record<string, unknown> | null;
+}
+
+/** `OpeningService.ScreeningQuestion` as the recruiter sees it (with the knock-out answer). */
+export interface OpeningQuestion {
+  code: string;
+  type: 'YES_NO' | 'CHOICE' | 'NUMBER' | 'TEXT' | string;
+  textVi: string;
+  textEn?: string | null;
+  options?: string[] | null;
+  knockoutAnswer?: unknown;
+  required?: boolean;
 }
 
 /**
@@ -496,6 +509,9 @@ export const employeeLookupApi = {
 };
 
 export const applicationsApi = {
+  /** The screening questions of an opening (GET /openings/{id}), for the add-application drawer. */
+  openingQuestions: (openingId: UUID) =>
+    http.get<{ screeningQuestions?: OpeningQuestion[] | null }>(`${BASE}/openings/${openingId}`).then((o) => o.screeningQuestions ?? []),
   list: (q: ApplicationQuery) => http.get<ApplicationPage>(`${BASE}/applications`, { params: { ...q } }),
   get: (id: UUID) => http.get<ApplicationView>(`${BASE}/applications/${id}`),
   history: (id: UUID) => http.get<HistoryEntry[]>(`${BASE}/applications/${id}/history`),

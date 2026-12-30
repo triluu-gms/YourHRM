@@ -20,6 +20,8 @@ export default defineConfig(({ mode }) => {
           clientSecret: env.YHRM_KEYCLOAK_CLIENT_SECRET,
         },
         staticToken: env.YHRM_DEV_TOKEN,
+        // Public career site (/careers): the tenant's career-site service account (rec.career_site.serve).
+        careerSiteToken: env.YHRM_DEV_CAREER_SITE_TOKEN,
         // Operator console (/platform/**): its own realm, cookie and session; /api/v1/platform/** gets this token only.
         platform: {
           keycloak: {

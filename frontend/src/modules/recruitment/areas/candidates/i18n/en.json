@@ -317,7 +317,10 @@
       "employee": "Employee (internal applicant)",
       "employeeHint": "Choose when this person is a current employee",
       "searchEmployee": "Search employees…",
-      "reused": "An existing candidate profile was used (the employee's or one with the same e-mail); the details you entered did not overwrite it."
+      "reused": "An existing candidate profile was used (the employee's or one with the same e-mail); the details you entered did not overwrite it.",
+      "questions": "Screening questions",
+      "questionsHint": "Advisory only: an answer that matches the knock-out answer only flags the application, it never rejects it.",
+      "knockout": "Flag answer: {answer}"
     }
   },
   "errors": {

@@ -401,6 +401,70 @@ public class CandidatePrivacyService {
         return new RetentionResult(day, dryRun, due.size() + held, applied, held, List.copyOf(due));
     }
 
+    /** Counts of a run of the SaaS retention scheduler on one category (NFR-REC-009). */
+    public record CategoryRun(long eligible, long applied, long held) {
+    }
+
+    /**
+     * One category of the SaaS retention scheduler (RetentionHandler SPI, BR-SAAS-082; NFR-REC-009): candidates
+     * without an open or hired application whose last activity is before {@code cutoff}. {@code CANDIDATE}: those
+     * without a valid talent-pool consent, plus every candidate whose own {@code retention_until} has passed;
+     * {@code CANDIDATE_TALENT_POOL}: those whose talent-pool consent still holds (BR-REC-061: ≤ 24 months). The
+     * platform's legal holds ({@code held}) and Recruitment's own are skipped and counted. Anonymisation is the only
+     * action (crypto-shred, never a row delete: the funnel statistics stay).
+     */
+    @RecTransactional
+    public CategoryRun retentionCategory(String category, LocalDate cutoff, java.util.Set<UUID> held,
+            boolean dryRun) {
+        boolean pool = "CANDIDATE_TALENT_POOL".equals(category);
+        LocalDate today = clock.today();
+        List<Object[]> rows = db.jdbc().sql("""
+                        select c.id, c.retention_until,
+                               greatest(c.created_at, (select max(greatest(a.applied_at, coalesce(a.closed_at, a.applied_at)))
+                                                         from rec.application a
+                                                        where a.tenant_id = c.tenant_id and a.candidate_id = c.id))
+                          from rec.candidate c
+                         where c.tenant_id = :t and c.status not in ('ANONYMISED','MERGED')
+                           and not exists (select 1 from rec.application a where a.tenant_id = c.tenant_id
+                                              and a.candidate_id = c.id
+                                              and a.status in ('ACTIVE','ON_HOLD','OFFERED','READY_TO_HIRE','HIRED'))""")
+                .param("t", tenant())
+                .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getObject(2, LocalDate.class),
+                        rs.getTimestamp(3).toInstant()})
+                .list();
+        Instant before = cutoff.atStartOfDay(BusinessClock.VIETNAM).toInstant();
+        List<UUID> due = new ArrayList<>();
+        long heldCount = 0;
+        for (Object[] r : rows) {
+            UUID id = (UUID) r[0];
+            LocalDate until = (LocalDate) r[1];
+            boolean expired;
+            if (pool) {
+                expired = until == null && ((Instant) r[2]).isBefore(before) && consents.hasConsent(id, "TALENT_POOL");
+            } else {
+                expired = until != null ? until.isBefore(today)
+                        : ((Instant) r[2]).isBefore(before) && !consents.hasConsent(id, "TALENT_POOL");
+            }
+            if (!expired) {
+                continue;
+            }
+            if (held.contains(id) || activeHold(id).isPresent()) {
+                heldCount++;
+                continue;
+            }
+            due.add(id);
+        }
+        long applied = 0;
+        if (!dryRun) {
+            for (UUID id : due) {
+                if ("DONE".equals(anonymise(id, "RETENTION").status())) {
+                    applied++;
+                }
+            }
+        }
+        return new CategoryRun(due.size() + heldCount, applied, heldCount);
+    }
+
     // ================================================================================================ DSR
 
     /** Every record of the candidate, P3 decrypted (the subject's own access request). */

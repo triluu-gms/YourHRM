@@ -1,5 +1,6 @@
 package vn.yourhrm.recruitment.internal.offer;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.legal.LegalParameters;
@@ -10,8 +11,12 @@ import vn.yourhrm.shared.common.legal.LegalParameters.Scope;
  * gross estimate, a NET offer its agreed net as the net estimate; insurance, PIT and employer cost stay empty. The
  * stamp is the legal pack in force for the work location on the start date (read through the Legal Parameter
  * Service), override version 0, so an offer is always traceable to the parameters it was checked against.
+ *
+ * <p>The bean only with {@code yhrm.recruitment.offer-simulator=stub}; by default {@link PayrollOfferSimulator} asks
+ * Payroll and falls back to this placeholder when Payroll cannot estimate (BR-REC-042, P2C).
  */
 @Component
+@ConditionalOnProperty(name = "yhrm.recruitment.offer-simulator", havingValue = "stub")
 class StubOfferSimulator implements OfferSimulator {
 
     static final String ENGINE = "rec-stub-0";

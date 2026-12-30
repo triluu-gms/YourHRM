@@ -171,7 +171,20 @@ function Postings({ opening }: { opening: Opening }) {
         { title: t('opening.expireAt'), dataIndex: 'expireAt', render: (d?: string | null) => formatDateTime(d) },
         { title: t('opening.cost'), key: 'cost', align: 'right', render: (_, p) => (p.costAmount != null ? formatMoney(p.costAmount, p.currencyCode) : '—') },
         { title: t('opening.attempts'), dataIndex: 'attempts', align: 'right' },
-        { title: t('opening.lastError'), dataIndex: 'lastError', render: (e?: string | null) => e ?? '' },
+        {
+          title: t('opening.lastError'),
+          key: 'lastError',
+          render: (_, p) => (
+            <>
+              {p.lastError ?? ''}
+              {p.nextRetryAt ? (
+                <div>
+                  <Typography.Text type="secondary">{t('opening.nextRetryAt', { at: formatDateTime(p.nextRetryAt) })}</Typography.Text>
+                </div>
+              ) : null}
+            </>
+          ),
+        },
         {
           title: '',
           key: 'actions',

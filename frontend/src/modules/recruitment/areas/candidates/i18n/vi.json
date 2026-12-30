@@ -317,7 +317,10 @@
       "employee": "Nhân viên (ứng viên nội bộ)",
       "employeeHint": "Chọn nếu người này là nhân viên đang làm việc",
       "searchEmployee": "Tìm nhân viên…",
-      "reused": "Đã dùng hồ sơ ứng viên có sẵn (của nhân viên hoặc trùng e-mail); thông tin vừa nhập không ghi đè hồ sơ."
+      "reused": "Đã dùng hồ sơ ứng viên có sẵn (của nhân viên hoặc trùng e-mail); thông tin vừa nhập không ghi đè hồ sơ.",
+      "questions": "Câu hỏi sàng lọc",
+      "questionsHint": "Chỉ để tham khảo: câu trả lời trùng đáp án loại chỉ gắn cờ, không tự loại hồ sơ.",
+      "knockout": "Đáp án gắn cờ: {answer}"
     }
   },
   "errors": {
