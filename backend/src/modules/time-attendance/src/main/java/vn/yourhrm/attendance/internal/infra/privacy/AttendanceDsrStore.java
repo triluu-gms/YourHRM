@@ -19,8 +19,13 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
 @Component
 public class AttendanceDsrStore {
 
-    /** A record group: export section name, table, employment column, columns left out, order. */
-    public record Section(String name, String table, String employmentColumn, List<String> excluded, String orderBy) {
+    /** A record group: export section name, table, employment column(s), columns left out, order. */
+    public record Section(String name, String table, List<String> employmentColumns, List<String> excluded,
+            String orderBy) {
+
+        public Section(String name, String table, String employmentColumn, List<String> excluded, String orderBy) {
+            this(name, table, List.of(employmentColumn), excluded, orderBy);
+        }
     }
 
     /** Record groups exported (lượt chấm, bảng công, phép, BHXH, OT, công tác / WFH ...); fixed, no user input. */
@@ -47,7 +52,31 @@ public class AttendanceDsrStore {
             new Section("att.remote_work_request", "att.remote_work_request", "employment_id", List.of(),
                     "start_date"),
             new Section("att.menstrual_break_day", "att.menstrual_break_day", "employment_id", List.of(),
-                    "work_date"));
+                    "work_date"),
+            // P2C Dev7: the rest of what T&A keeps per employment (BR-SAAS-081)
+            new Section("att.attendance_result", "att.attendance_result", "employment_id",
+                    List.of("checksum_sha256"), "period_start, result_version"),
+            new Section("att.attendance_result_line", "att.attendance_result_line", "employment_id", List.of(),
+                    "period_start, segment_from, category_code"),
+            new Section("att.attendance_result_hold", "att.attendance_result_hold", "employment_id", List.of(),
+                    "created_at"),
+            new Section("att.attendance_result_import_line", "att.attendance_result_import_line", "employment_id",
+                    List.of(), "period_start, row_no"),
+            new Section("att.change_request", "att.change_request", "employment_id", List.of(), "created_at"),
+            new Section("att.retro_request", "att.retro_request", "employment_id", List.of(), "created_at"),
+            new Section("att.ot_cap_ledger", "att.ot_cap_ledger", "employment_id", List.of(),
+                    "period_start, period_kind"),
+            new Section("att.ot_detection", "att.ot_detection", "employment_id", List.of(), "work_date"),
+            new Section("att.escalation_log", "att.escalation_log", "employment_id", List.of(), "created_at"),
+            new Section("att.timesheet_confirm_notice", "att.timesheet_confirm_notice", "employment_id", List.of(),
+                    "notified_at"),
+            new Section("att.schedule_assignment", "att.schedule_assignment", "employment_id", List.of(),
+                    "valid_from"),
+            new Section("att.roster_line", "att.roster_line", "employment_id", List.of(), "work_date"),
+            new Section("att.shift_swap_request", "att.shift_swap_request",
+                    List.of("requester_employment_id", "partner_employment_id"), List.of(), "created_at"),
+            new Section("att.policy_assignment", "att.policy_assignment", "employment_id", List.of(), "valid_from"),
+            new Section("att.enrolment_mapping", "att.enrolment_mapping", "employment_id", List.of(), "valid_from"));
 
     /** An employment of the person as T&amp;A knows it. */
     public record Employment(UUID employmentId, UUID legalEntityId, LocalDate hireDate, LocalDate terminationDate,
@@ -95,9 +124,10 @@ public class AttendanceDsrStore {
         if (employments.isEmpty()) {
             return List.of();
         }
+        String match = String.join(" or ", s.employmentColumns().stream()
+                .map(c -> "x." + c + " = any(cast(:e as uuid[]))").toList());
         List<String> texts = db.jdbc().sql("select (to_jsonb(x) - cast(:ex as text[]) - 'tenant_id')::text from "
-                        + s.table() + " x where x.tenant_id = :t and x." + s.employmentColumn()
-                        + " = any(cast(:e as uuid[])) order by " + s.orderBy())
+                        + s.table() + " x where x.tenant_id = :t and (" + match + ") order by " + s.orderBy())
                 .param("ex", s.excluded().toArray(String[]::new)).param("t", tenant())
                 .param("e", ids(employments)).query(String.class).list();
         TypeReference<Map<String, Object>> type = new TypeReference<>() {

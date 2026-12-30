@@ -108,8 +108,14 @@ class PrivacyIT extends IntegrationTest {
 
         String inv = body(mvc.perform(get("/api/v1/saas/privacy/inventory").with(as(w.dpo())))
                 .andExpect(status().isOk()));
-        assertThat(JsonPath.<List<String>>read(inv, "$.registeredModules")).contains("hr", "att");
-        assertThat(JsonPath.<List<String>>read(inv, "$.missingModules")).contains("core").doesNotContain("att", "pay"); // P2C-INTEGRATE Dev4: pay registers its catalogue
+        assertThat(JsonPath.<List<String>>read(inv, "$.registeredModules")).contains("core", "hr", "att", "pay");
+        // P2C-INTEGRATE Dev4: pay registers its catalogue; P2C Dev7: core registers its catalogue
+        assertThat(JsonPath.<List<String>>read(inv, "$.missingModules")).isEmpty();
+        assertThat(JsonPath.<List<String>>read(inv, "$.entries[?(@.module == 'core')].code"))
+                .contains("USER_ACCOUNT", "ACCESS_RIGHTS", "NOTIFICATION", "WORKFLOW", "DOCUMENT", "CUSTOM_FIELD",
+                        "AUDIT_TRAIL");
+        assertThat(JsonPath.<List<String>>read(inv, "$.entries[?(@.module == 'core' && @.code == 'DOCUMENT')]"
+                + ".classification")).containsOnly("SENSITIVE");
         assertThat(JsonPath.<List<String>>read(inv, "$.entries[?(@.code == 'IDENTIFIER_SENSITIVE')].retention"
                 + ".retentionPeriod")).containsOnly("P10Y");
         assertThat(JsonPath.<List<String>>read(inv, "$.entries[?(@.code == 'IDENTIFIER_SENSITIVE')].classification"))
