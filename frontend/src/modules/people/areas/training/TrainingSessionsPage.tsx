@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button, DatePicker, Dropdown, Form, Input, InputNumber, Select, Tag } from 'antd';
 import type { Dayjs } from 'dayjs';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { DataTable, FormDrawer, MoneyInput, PageHeader, useFeedback } from '@/shared/components';
 import { usePermission } from '@/shared/auth';
@@ -62,7 +63,15 @@ export function TrainingSessionsPage() {
         error={query.error}
         locale={{ emptyText: tt('sessions.empty') }}
         columns={[
-          { title: tt('sessions.code'), dataIndex: 'code' },
+          {
+            title: tt('sessions.code'),
+            dataIndex: 'code',
+            render: (v: string, s) => (
+              <Link to="/people/training-sessions/$sessionId" params={{ sessionId: s.id }}>
+                {v}
+              </Link>
+            ),
+          },
           { title: tt('sessions.titleField'), dataIndex: 'title' },
           { title: tt('sessions.course'), key: 'course', render: (_, s) => `${s.courseCode} – ${s.courseName}` },
           { title: tt('sessions.dates'), key: 'dates', render: (_, s) => `${formatDate(s.startDate)} – ${formatDate(s.endDate)}` },

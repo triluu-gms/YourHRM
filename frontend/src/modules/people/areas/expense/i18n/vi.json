@@ -99,6 +99,85 @@
     "not-overdue": "Tạm ứng chưa quá hạn quyết toán",
     "nothing-to-export": "Không có dòng chi phí nào chờ xuất",
     "invalid-settle-by-date": "Hạn quyết toán phải từ hôm nay trở đi",
-    "pay-component-required": "Loại chi phí hoàn qua lương phải có mã thành phần lương"
+    "pay-component-required": "Loại chi phí hoàn qua lương phải có mã thành phần lương",
+    "invalid-route": "Kênh hoàn ứng là qua bảng lương hoặc xuất file kế toán",
+    "invalid-trip-scope": "Phạm vi chuyến không hợp lệ",
+    "invalid-basis": "Cách tính hạn mức không hợp lệ",
+    "invalid-enforcement": "Mức kiểm soát là cảnh báo hoặc chặn",
+    "expense-type-required": "Chọn loại chi phí",
+    "invalid-limit-period": "Ngày hết hiệu lực phải sau ngày bắt đầu"
+  },
+  "config": {
+    "title": "Cấu hình chi phí",
+    "typesTab": "Loại chi phí",
+    "limitsTab": "Hạn mức chính sách",
+    "newType": "Thêm loại chi phí",
+    "editType": "Sửa {code}",
+    "typesEmpty": "Chưa có loại chi phí",
+    "code": "Mã",
+    "codeFixed": "Không đổi được mã",
+    "name": "Tên",
+    "category": "Nhóm",
+    "route": "Kênh hoàn ứng",
+    "routeHint": "Thay đổi kênh áp dụng cho các đề nghị gửi sau thời điểm thay đổi.",
+    "payComponent": "Mã thành phần lương",
+    "gl": "Tài khoản kế toán",
+    "taxable": "Chịu thuế TNCN",
+    "receiptRequired": "Bắt buộc chứng từ",
+    "vatInvoiceRequired": "Bắt buộc hóa đơn điện tử VAT",
+    "businessTripRequired": "Bắt buộc gắn chuyến công tác",
+    "active": "Đang sử dụng",
+    "inactive": "Ngừng sử dụng",
+    "edit": "Sửa",
+    "delete": "Xóa",
+    "yes": "Có",
+    "confirmDelete": "Xóa hạn mức này?",
+    "newLimit": "Thêm hạn mức",
+    "editLimit": "Sửa hạn mức",
+    "limitsEmpty": "Chưa có hạn mức",
+    "filterType": "Loại chi phí",
+    "allTypes": "Tất cả loại chi phí",
+    "type": "Loại chi phí",
+    "legalEntity": "Pháp nhân",
+    "grade": "Ngạch / bậc",
+    "allEntities": "Mọi pháp nhân",
+    "allGrades": "Mọi ngạch",
+    "blankAll": "Để trống nếu áp dụng cho tất cả",
+    "tripScope": "Phạm vi chuyến",
+    "basis": "Cách tính",
+    "limit": "Hạn mức",
+    "currency": "Tiền tệ",
+    "enforcement": "Mức kiểm soát",
+    "enforcementHint": "Cảnh báo: khoản vượt hạn mức cần ghi lý do. Chặn: khoản vượt hạn mức bị từ chối.",
+    "validFrom": "Hiệu lực từ",
+    "validTo": "Hiệu lực đến",
+    "categories": {
+      "TRAVEL": "Đi lại công tác",
+      "ACCOMMODATION": "Lưu trú",
+      "PER_DIEM": "Phụ cấp công tác",
+      "MEAL": "Ăn uống",
+      "TRANSPORT": "Đi lại nội thành",
+      "TRAINING": "Đào tạo",
+      "OTHER": "Khác"
+    },
+    "routes": {
+      "FINANCE_EXPORT": "Xuất file kế toán",
+      "PAYROLL": "Qua bảng lương"
+    },
+    "scopes": {
+      "ANY": "Mọi chuyến",
+      "DOMESTIC": "Trong nước",
+      "OVERSEAS": "Nước ngoài"
+    },
+    "bases": {
+      "PER_ITEM": "Theo khoản",
+      "PER_DAY": "Theo ngày",
+      "PER_TRIP": "Theo chuyến",
+      "PER_MONTH": "Theo tháng"
+    },
+    "enforcements": {
+      "WARN": "Cảnh báo",
+      "BLOCK": "Chặn"
+    }
   }
 }

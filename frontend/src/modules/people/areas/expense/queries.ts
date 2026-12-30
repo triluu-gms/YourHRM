@@ -1,6 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { saveBlob, type ISODate, type UUID } from '@/shared/api';
-import { expenseApi, type AdvanceInput, type BatchView, type ClaimInput } from './api';
+import {
+  expenseApi,
+  expenseConfigApi,
+  type AdvanceInput,
+  type BatchView,
+  type ClaimInput,
+  type ExpenseLimitInput,
+  type ExpenseTypeInput,
+} from './api';
 
 export const expenseKeys = {
   all: ['people', 'expense'] as const,
@@ -74,4 +82,25 @@ export function useCreateMyClaim() {
 export function useSubmitMyClaim() {
   const done = useInvalidate();
   return useMutation({ mutationFn: (v: { id: UUID; version: number }) => expenseApi.submitMyClaim(v.id, v.version), onSuccess: done });
+}
+
+// ---------------------------------------------------------------- configuration (BR-PPL-110/112), Dev2 p2c
+
+export const useExpenseTypeConfigs = () => useQuery({ queryKey: [...expenseKeys.all, 'config', 'types'], queryFn: expenseConfigApi.types });
+export const useExpenseLimits = (expenseTypeId?: UUID) =>
+  useQuery({ queryKey: [...expenseKeys.all, 'config', 'limits', expenseTypeId ?? null], queryFn: () => expenseConfigApi.limits(expenseTypeId) });
+
+export function useExpenseConfigActions() {
+  const done = useInvalidate();
+  return {
+    saveType: useMutation({
+      mutationFn: (v: { id?: UUID; body: ExpenseTypeInput }) => (v.id ? expenseConfigApi.updateType(v.id, v.body) : expenseConfigApi.createType(v.body)),
+      onSuccess: done,
+    }),
+    saveLimit: useMutation({
+      mutationFn: (v: { id?: UUID; body: ExpenseLimitInput }) => (v.id ? expenseConfigApi.updateLimit(v.id, v.body) : expenseConfigApi.createLimit(v.body)),
+      onSuccess: done,
+    }),
+    deleteLimit: useMutation({ mutationFn: (id: UUID) => expenseConfigApi.deleteLimit(id), onSuccess: done }),
+  };
 }

@@ -1,5 +1,8 @@
 import { Tag } from 'antd';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { usePermission } from '@/shared/auth';
+import { PeoplePermissions as P } from '../../permissions';
 import { ConfirmButton, DataTable, PageHeader, useFeedback } from '@/shared/components';
 import { formatDate, formatDateTime } from '@/shared/format';
 import type { AppraisalView } from './api';
@@ -13,6 +16,7 @@ export function MyAppraisalsPage() {
   const fb = useFeedback();
   const query = useMyAppraisals();
   const acknowledge = useAcknowledge();
+  const canOpen = usePermission(P.ESS_REQUEST);
 
   const ack = async (a: AppraisalView) => {
     try {
@@ -35,7 +39,16 @@ export function MyAppraisalsPage() {
           {
             title: ta('mine.cycle'),
             key: 'cycle',
-            render: (_, a) => a.cycleCode ?? ta(`types.${a.appraisalType}`, { defaultValue: a.appraisalType }),
+            render: (_, a) => {
+              const label = a.cycleCode ?? ta(`types.${a.appraisalType}`, { defaultValue: a.appraisalType });
+              return canOpen ? (
+                <Link to="/people/me/appraisals/$appraisalId" params={{ appraisalId: a.id }}>
+                  {label}
+                </Link>
+              ) : (
+                label
+              );
+            },
           },
           { title: ta('cycles.period'), key: 'period', render: (_, a) => `${formatDate(a.periodStart)} – ${formatDate(a.periodEnd)}` },
           {

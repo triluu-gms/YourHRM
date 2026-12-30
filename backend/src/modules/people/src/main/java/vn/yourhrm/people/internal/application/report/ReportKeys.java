@@ -44,6 +44,10 @@ public final class ReportKeys {
     public static final String REPORT_DOC = "HR_STATUTORY_REPORT";
     public static final String RECEIPT_DOC = "HR_STATUTORY_RECEIPT";
     public static final String LABOUR_BOOK_ENTRY_DOC = "HR_LABOUR_BOOK_ENTRY";
+    /** P2C (BR-PPL-140): the whole book of a legal entity ({@code ownerEntityId} = legal entity id). */
+    public static final String OWNER_LABOUR_BOOK = "hr.labour_book";
+    public static final String LABOUR_BOOK_DOC = "HR_LABOUR_BOOK";
+    public static final String TEMPLATE_LABOUR_BOOK = "HR_LABOUR_BOOK";
     /** Core document templates (purpose REPORT): one labour-book entry, the 6-monthly report. */
     public static final String TEMPLATE_LABOUR_BOOK_ENTRY = "HR_LABOUR_BOOK_ENTRY";
     public static final String TEMPLATE_LABOUR_CHANGE_6M = "HR_LABOUR_CHANGE_6M";

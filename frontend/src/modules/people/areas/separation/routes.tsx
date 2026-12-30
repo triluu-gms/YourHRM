@@ -4,6 +4,8 @@ import { requirePermission } from '@/shared/auth';
 import { PeoplePermissions as P } from '../../permissions';
 import { SeparationsListPage } from './SeparationsListPage';
 import { SeparationDetailPage } from './SeparationDetailPage';
+import { PostSeparationListPage } from './PostSeparation';
+import { MyExitInterviewPage } from './MyExitInterviewPage';
 
 /** Separations (US-PPL-060..067). The profile tab and header actions live in `tabs.tsx` / `ProfileActions.tsx`. */
 export const separationsRoute = createRoute({
@@ -22,4 +24,20 @@ export const separationDetailRoute = createRoute({
   },
 });
 
-export const separationRoutes = [separationsRoute, separationDetailRoute];
+/** HR work list of open post-separation obligations (BR-PPL-076). */
+export const postSeparationRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/people/post-separation',
+  beforeLoad: requirePermission(P.POST_SEPARATION_VIEW),
+  component: PostSeparationListPage,
+});
+
+/** ESS: the leaver's exit interview (BR-PPL-062). */
+export const myExitInterviewRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/people/me/exit-interview',
+  beforeLoad: requirePermission(P.ESS_VIEW),
+  component: MyExitInterviewPage,
+});
+
+export const separationRoutes = [separationsRoute, separationDetailRoute, postSeparationRoute, myExitInterviewRoute];

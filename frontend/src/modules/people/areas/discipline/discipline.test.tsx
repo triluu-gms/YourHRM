@@ -48,6 +48,7 @@ describe('DisciplineCasesPage', () => {
     expect(await screen.findByText('Extended raise period')).toBeInTheDocument();
     expect(screen.getByText('Decided')).toBeInTheDocument();
     expect(screen.getByText('01/06/2027')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '01/12/2026' })).toHaveAttribute('href', `/people/discipline/${kase.id}`);
   });
 });
 
@@ -68,5 +69,22 @@ describe('RewardsPage', () => {
     expect(screen.getByText('Hidden')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Submit for approval' }));
     await waitFor(() => expect(submitted).toEqual({ version: 0 }));
+  });
+
+  it('cancels a draft reward proposal', async () => {
+    let cancelled: unknown;
+    server.use(
+      http.get(`${API}/people/rewards`, () => HttpResponse.json([reward()])),
+      http.post(`${API}/people/rewards/${reward().id}/cancel`, async ({ request }) => {
+        cancelled = await request.json();
+        return HttpResponse.json(reward({ status: 'CANCELLED' }));
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<RewardsPage />);
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+    await user.click(await screen.findByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(cancelled).toEqual({ reason: null, version: 0 }));
   });
 });

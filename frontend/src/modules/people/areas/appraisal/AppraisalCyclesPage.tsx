@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button, DatePicker, Dropdown, Form, Input, Select, Space, Tag } from 'antd';
 import type { Dayjs } from 'dayjs';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { ConfirmButton, DataTable, FormDrawer, PageHeader, useFeedback } from '@/shared/components';
 import { usePermission } from '@/shared/auth';
@@ -59,7 +60,15 @@ export function AppraisalCyclesPage() {
         error={query.error}
         locale={{ emptyText: ta('cycles.empty') }}
         columns={[
-          { title: ta('cycles.code'), dataIndex: 'code' },
+          {
+            title: ta('cycles.code'),
+            dataIndex: 'code',
+            render: (v: string, c) => (
+              <Link to="/people/appraisal-cycles/$cycleId" params={{ cycleId: c.id }}>
+                {v}
+              </Link>
+            ),
+          },
           { title: ta('cycles.name'), dataIndex: 'name' },
           { title: ta('cycles.type'), dataIndex: 'cycleType', render: (v: string) => ta(`types.${v}`, { defaultValue: v }) },
           {

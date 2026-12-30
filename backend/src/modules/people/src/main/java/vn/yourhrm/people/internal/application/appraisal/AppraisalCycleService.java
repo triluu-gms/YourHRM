@@ -4,13 +4,17 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import vn.yourhrm.core.api.OrgStructure;
 import vn.yourhrm.people.api.AppraisalFinalised;
 import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.internal.application.EmployeeAccess;
@@ -80,9 +84,10 @@ public class AppraisalCycleService {
     private final AppraisalConfigService config;
     private final EmployeeAccess access;
     private final BusinessClock clock;
+    private final ObjectProvider<OrgStructure> orgStructure;
 
     public AppraisalCycleService(HrDb db, HrJson json, HrOutbox outbox, AppraisalRecords records,
-            AppraisalConfigService config, EmployeeAccess access, BusinessClock clock) {
+            AppraisalConfigService config, EmployeeAccess access, BusinessClock clock, ObjectProvider<OrgStructure> orgStructure) {
         this.db = db;
         this.json = json;
         this.outbox = outbox;
@@ -90,6 +95,7 @@ public class AppraisalCycleService {
         this.config = config;
         this.access = access;
         this.clock = clock;
+        this.orgStructure = orgStructure;
     }
 
     // ================================================================================================ cycles
@@ -242,8 +248,13 @@ public class AppraisalCycleService {
         List<UUID> jobTitles = uuids(pop.get("jobTitleIds"));
         LocalDate hiredBy = pop.get("hiredOnOrBefore") == null ? null
                 : LocalDate.parse(pop.get("hiredOnOrBefore").toString());
-        // PPL-INTEGRATE: Core - org unit filter with subtree once core.api publishes an org tree (descendants) lookup;
-        // Core P2 has none (only OrgStructureLabels / Positions), so the filter matches the listed units only
+        // CORE-P2-39: a listed org unit takes its whole subtree as of the launch date (core.api.OrgStructure)
+        OrgStructure tree = orgStructure.getIfAvailable();
+        if (tree != null && !orgUnits.isEmpty()) {
+            Set<UUID> all = new LinkedHashSet<>(orgUnits);
+            orgUnits.forEach(ou -> all.addAll(tree.subtreeIds(ou, asOf)));
+            orgUnits = List.copyOf(all);
+        }
         List<Object[]> population = db.jdbc().sql("select e.id, pa.manager_employment_id from "
                         + EmployeeAccess.EMPLOYMENT_SCOPE_JOIN + " " + """
                          where e.tenant_id = :t and e.status = 'ACTIVE'

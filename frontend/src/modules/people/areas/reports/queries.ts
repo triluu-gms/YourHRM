@@ -147,6 +147,16 @@ export function useExportLabourBook() {
   });
 }
 
+export function useLabourBookPdf() {
+  return useMutation({
+    mutationFn: async ({ legalEntityId, asOf }: { legalEntityId: UUID; asOf?: ISODate }) => {
+      const doc = await labourBookApi.bookPdf(legalEntityId, asOf);
+      openLink(await documentLinkApi.link(doc.documentId));
+      return doc;
+    },
+  });
+}
+
 export function useLabourBookEntryPdf() {
   return useMutation({
     mutationFn: async ({ employmentId, asOf }: { employmentId: UUID; asOf?: ISODate }) => {

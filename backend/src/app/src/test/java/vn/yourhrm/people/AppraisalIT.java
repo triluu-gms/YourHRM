@@ -304,4 +304,21 @@ class AppraisalIT extends ContractTestBase {
                 Boolean.class, apr)).isTrue();
         assertThat(events(w.tenant(), "people.ProbationCompleted")).hasSize(1);
     }
+
+    /** CORE-P2-39: an org unit in the cycle population takes its sub-units as of the launch date. */
+    @Test
+    void theOrgUnitPopulationIncludesTheSubUnits() throws Exception {
+        Team t = team("apr-subtree");
+        World w = t.w();
+        var sub = FIX.orgUnit(w.tenant(), "SUB-" + w.tenant().toString().substring(30), w.unit(), w.le(), null,
+                vn.yourhrm.support.TestFixtures.EPOCH, null);
+        PPL.employee(w.tenant(), w.le(), sub, "Phạm", "Con", java.time.LocalDate.of(2024, 1, 2));
+        UUID tpl = mixedTemplate(w, "SUBTREE");
+        UUID cycle = id(body(postJson(w.hr(), BASE + "/appraisal-cycles", """
+                {"code":"PA-SUB","name":"Đánh giá","cycleType":"ANNUAL","periodStart":"2026-01-01",
+                 "periodEnd":"2026-12-31","templateId":"%s","population":{"orgUnitIds":["%s"]}}"""
+                .formatted(tpl, w.unit().id())).andExpect(status().isCreated())));
+        postJson(w.hr(), BASE + "/appraisal-cycles/" + cycle + "/launch", "{\"version\":0}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.created").value(3));
+    }
 }

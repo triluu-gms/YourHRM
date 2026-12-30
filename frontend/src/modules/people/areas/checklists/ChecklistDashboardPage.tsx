@@ -1,8 +1,13 @@
 import { useState } from 'react';
 import { Button, Checkbox, Drawer, Input, Modal, Progress as Bar, Select, Space, Table, Tag, Typography } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { PlusOutlined, SettingOutlined } from '@ant-design/icons';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
+import { PermissionGate } from '@/shared/auth';
+import { PeoplePermissions as P } from '../../permissions';
+import { AddTaskDrawer, StartChecklistDrawer } from './ChecklistActions';
 import { DataTable, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
 import { formatDate } from '@/shared/format';
 import { CHECKLIST_EVENTS, checklistApi, type ChecklistEvent, type ChecklistSummary, type TaskView } from './api';
@@ -21,12 +26,30 @@ export function ChecklistDashboardPage() {
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [includeClosed, setIncludeClosed] = useState(false);
   const [openId, setOpenId] = useState<UUID | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [addingTo, setAddingTo] = useState<UUID | null>(null);
   const params = { eventType, overdueOnly, includeClosed };
   const query = useQuery({ queryKey: keys.dashboard(params), queryFn: () => checklistApi.dashboard(params) });
 
   return (
     <div>
-      <PageHeader title={t('title')}>
+      <PageHeader
+        title={t('title')}
+        extra={
+          <>
+            <PermissionGate anyOf={P.CHECKLIST_TEMPLATE_VIEW}>
+              <Link to="/people/checklist-templates">
+                <Button icon={<SettingOutlined />}>{t('templates.title')}</Button>
+              </Link>
+            </PermissionGate>
+            <PermissionGate anyOf={P.CHECKLIST_UPDATE}>
+              <Button type="primary" icon={<PlusOutlined />} onClick={() => setStarting(true)}>
+                {t('start.title')}
+              </Button>
+            </PermissionGate>
+          </>
+        }
+      >
         <Space wrap>
           <Select<ChecklistEvent>
             allowClear
@@ -77,12 +100,14 @@ export function ChecklistDashboardPage() {
           { title: t('field.status'), dataIndex: 'status', render: (v: string) => t(`status.${v}`) },
         ]}
       />
-      {openId ? <ChecklistDrawer id={openId} onClose={() => setOpenId(null)} /> : null}
+      {openId ? <ChecklistDrawer id={openId} onClose={() => setOpenId(null)} onAddTask={() => setAddingTo(openId)} /> : null}
+      {addingTo ? <AddTaskDrawer checklistId={addingTo} open onClose={() => setAddingTo(null)} /> : null}
+      <StartChecklistDrawer open={starting} onClose={() => setStarting(false)} onStarted={(c) => setOpenId(c.id)} />
     </div>
   );
 }
 
-function ChecklistDrawer({ id, onClose }: { id: UUID; onClose: () => void }) {
+function ChecklistDrawer({ id, onClose, onAddTask }: { id: UUID; onClose: () => void; onAddTask: () => void }) {
   const { t } = useTranslation(CHECKLISTS_NS);
   const qc = useQueryClient();
   const feedback = useFeedback();
@@ -111,6 +136,13 @@ function ChecklistDrawer({ id, onClose }: { id: UUID; onClose: () => void }) {
   return (
     <Drawer open width={760} onClose={onClose} title={c ? `${c.title ?? t(`event.${c.eventType}`)} · ${c.employeeNo}` : ''}>
       {query.error ? <ProblemAlert error={query.error} /> : null}
+      {c && (c.status === 'OPEN' || c.status === 'COMPLETED') ? (
+        <PermissionGate anyOf={P.CHECKLIST_UPDATE}>
+          <Button icon={<PlusOutlined />} style={{ marginBottom: 12 }} onClick={onAddTask}>
+            {t('addTask.title')}
+          </Button>
+        </PermissionGate>
+      ) : null}
       <Table<TaskView>
         rowKey="id"
         size="small"

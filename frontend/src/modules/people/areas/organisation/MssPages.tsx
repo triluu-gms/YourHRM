@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { Alert, Button, Checkbox, DatePicker, Form, Input, Select, Switch, Tag, Tree } from 'antd';
 import { useTranslation } from 'react-i18next';
 import type { Dayjs } from 'dayjs';
-import { ConfirmButton, DataTable, FormDrawer, PageHeader, useFeedback } from '@/shared/components';
+import { ConfirmButton, DataTable, FormDrawer, PageHeader, useFeedback, UserLookupPicker } from '@/shared/components';
 import { formatDate } from '@/shared/format';
 import type { UUID } from '@/shared/api';
 import { usePermission } from '@/shared/auth';
-import { EmployeeSelect, GradeSelect, JobTitleName, JobTitleSelect, LocationSelect, OrgUnitName, OrgUnitSelect, toIsoDate, UUID_PATTERN } from '../../common';
+import { EmployeeSelect, GradeSelect, JobTitleName, JobTitleSelect, LocationSelect, OrgUnitName, OrgUnitSelect, toIsoDate } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
 import type { Delegation, ManagerChange, TeamMember } from './api';
 import { useDelegate, useDelegations, useInitiate, useManagerReasons, useRevokeDelegation, useTeam } from './queries';
@@ -232,7 +232,7 @@ function DelegationDrawer({ open, onClose }: { open: boolean; onClose: () => voi
     }
     try {
       await delegate.mutateAsync({
-        delegateUserId: v.delegateUserId.trim(),
+        delegateUserId: v.delegateUserId,
         processTypeCodes: v.processTypeCodes ?? [],
         includePending: !!v.includePending,
         validFrom: toIsoDate(v.validFrom)!,
@@ -249,9 +249,9 @@ function DelegationDrawer({ open, onClose }: { open: boolean; onClose: () => voi
   return (
     <FormDrawer open={open} onClose={onClose} title={t('mss.newDelegation')} onSubmit={() => void submit()} submitting={delegate.isPending} error={delegate.error} width={440}>
       <Form form={form} layout="vertical">
-        {/* PPL-INTEGRATE: a user picker once Core exposes the user lookup to People */}
-        <Form.Item name="delegateUserId" label={t('mss.delegate')} rules={[{ required: true, pattern: UUID_PATTERN }]}>
-          <Input />
+        {/* CORE-P2-41/43: Core's user lookup through the shared picker */}
+        <Form.Item name="delegateUserId" label={t('mss.delegate')} rules={[{ required: true }]}>
+          <UserLookupPicker />
         </Form.Item>
         <Form.Item name="processTypeCodes" label={t('mss.processTypes')}>
           <Select mode="tags" />

@@ -124,6 +124,11 @@ class ReorgMappingIT extends AssignmentTestSupport {
                 .andExpect(status().isOk());
         ADMIN.update("update core.reorg_mapping set to_position_id = ? where reorg_package_id = ? and employment_id = ?",
                 seat, p, w.manager().employmentId());
+        // CORE-P2-38: STRICT requires a position (Core's single rule), so the other employee gets a vacant seat
+        UUID vacant = corePosition(owner, job, "U2-02", w.unit2().id());
+        ADMIN.update("""
+                update core.reorg_mapping set to_position_id = ? where reorg_package_id = ? and mapping_type = 'EMPLOYEE'
+                   and employment_id <> ?""", vacant, p, w.manager().employmentId());
         mvc.perform(post("/api/v1/core/reorg-packages/" + p + "/impact").with(as(owner)))
                 .andExpect(jsonPath("$.valid").value(true));
 

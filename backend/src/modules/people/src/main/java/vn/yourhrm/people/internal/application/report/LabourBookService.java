@@ -218,7 +218,17 @@ public class LabourBookService {
         Book book = build(le, d, PeoplePermissions.STATUTORY_REPORT_EXECUTE, true, employmentId);
         Entry e = book.entries().stream().findFirst().orElseThrow(() -> ApiException.unprocessable(
                 "not-in-labour-book", "The employment is not in the labour book on " + d + " (not started or cancelled)"));
-        ReportLabels.Labels l = labels.load(d);
+        Map<String, Object> f = entryFields(e, labels.load(d), d);
+        UUID person = db.jdbc().sql("select person_id from hr.employment where tenant_id = :t and id = :e")
+                .param("t", tenant()).param("e", employmentId).query(UUID.class).single();
+        audit.record(new BusinessAction("EXPORT_LABOUR_BOOK_ENTRY", "hr", "employment", employmentId, le,
+                Map.of("asOf", d.toString(), "identityRevealed", String.valueOf(book.identityRevealed()))));
+        return generation.generate(new GenerateRequest(ReportKeys.TEMPLATE_LABOUR_BOOK_ENTRY, le, employmentId, person,
+                "Sổ quản lý lao động - " + e.employeeNo(), d, f));
+    }
+
+    /** The merge fields of one entry ({@link ReportCatalogues#ENTRY_FIELDS}). */
+    private static Map<String, Object> entryFields(Entry e, ReportLabels.Labels l, LocalDate d) {
         Map<String, Object> f = new HashMap<>();
         f.put("book.as_of", ExcelSheet.date(d));
         f.put("employee.no", nz(e.employeeNo()));
@@ -244,12 +254,47 @@ public class LabourBookService {
         f.put("employment.hire_date", ExcelSheet.date(e.hireDate()));
         f.put("termination.date", ExcelSheet.date(e.terminationDate()));
         f.put("termination.ground", nz(termination(e)));
-        UUID person = db.jdbc().sql("select person_id from hr.employment where tenant_id = :t and id = :e")
-                .param("t", tenant()).param("e", employmentId).query(UUID.class).single();
-        audit.record(new BusinessAction("EXPORT_LABOUR_BOOK_ENTRY", "hr", "employment", employmentId, le,
-                Map.of("asOf", d.toString(), "identityRevealed", String.valueOf(book.identityRevealed()))));
-        return generation.generate(new GenerateRequest(ReportKeys.TEMPLATE_LABOUR_BOOK_ENTRY, le, employmentId, person,
-                "Sổ quản lý lao động - " + e.employeeNo(), d, f));
+        return f;
+    }
+
+    /**
+     * BR-PPL-140 (P2C): the whole labour book of a legal entity as one PDF from the tenant's Core template
+     * {@code HR_LABOUR_BOOK} (PDF/A, Vietnamese fonts by Core's renderer): a header plus {@code book.entries}, every
+     * employee's statutory fields as labelled lines (Decree 145/2020 Art. 3 [verify-legal]). Stored in Core's document
+     * service under the legal entity; the national id is in clear only for holders of the sensitive view; audited.
+     */
+    @HrTransactional
+    public Generated bookPdf(UUID legalEntityId, LocalDate asOf) {
+        LocalDate d = asOf == null ? clock.today() : asOf;
+        Book book = build(legalEntityId, d, PeoplePermissions.STATUTORY_REPORT_EXECUTE, true, null);
+        ReportLabels.Labels l = labels.load(d);
+        StringBuilder text = new StringBuilder();
+        int n = 0;
+        for (Entry e : book.entries()) {
+            Map<String, Object> f = entryFields(e, l, d);
+            text.append(++n).append(". ").append(e.employeeNo()).append(" - ").append(nz(e.fullName())).append('\n');
+            for (var field : ReportCatalogues.ENTRY_FIELDS) {
+                if (field.key().equals("book.as_of") || field.key().equals("employee.no")
+                        || field.key().equals("employee.full_name")) {
+                    continue;
+                }
+                Object v = f.get(field.key());
+                text.append("   ").append(field.labelVi()).append(": ")
+                        .append(v == null || v.toString().isBlank() ? "—" : v.toString().replace("\n", "; "))
+                        .append('\n');
+            }
+            text.append('\n');
+        }
+        Map<String, Object> f = new HashMap<>();
+        f.put("book.as_of", ExcelSheet.date(d));
+        f.put("book.legal_entity", nz(book.legalEntityName()));
+        f.put("book.count", String.valueOf(book.entries().size()));
+        f.put("book.entries", text.toString());
+        audit.record(new BusinessAction("EXPORT_LABOUR_BOOK_PDF", "hr", "legal_entity", legalEntityId, legalEntityId,
+                Map.of("asOf", d.toString(), "rows", String.valueOf(book.entries().size()),
+                        "identityRevealed", String.valueOf(book.identityRevealed()))));
+        return generation.generate(new GenerateRequest(ReportKeys.TEMPLATE_LABOUR_BOOK, legalEntityId, legalEntityId,
+                null, "Sổ quản lý lao động - " + ExcelSheet.date(d), d, f));
     }
 
     // ---------------------------------------------------------------------------------------------------------

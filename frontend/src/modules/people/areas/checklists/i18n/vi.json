@@ -36,8 +36,79 @@
     "waive": "Miễn"
   },
   "waiveTitle": "Miễn đầu việc",
+  "owner": {
+    "HR": "Nhân sự",
+    "MANAGER": "Quản lý trực tiếp",
+    "EMPLOYEE": "Nhân viên"
+  },
+  "category": {
+    "GENERAL": "Chung",
+    "CLEARANCE": "Xác nhận hoàn tất thủ tục",
+    "ASSET": "Tài sản",
+    "DOCUMENT": "Giấy tờ",
+    "ACCESS": "Quyền truy cập",
+    "TRAINING": "Đào tạo"
+  },
+  "templates": {
+    "title": "Mẫu checklist",
+    "hint": "Mỗi sự kiện × pháp nhân × nhóm nhân viên có tối đa một mẫu đang dùng; hệ thống chọn mẫu cụ thể nhất. Sửa mẫu không ảnh hưởng checklist đã mở.",
+    "new": "Thêm mẫu",
+    "editTitle": "Mẫu checklist: {name}",
+    "notFound": "Không tìm thấy mẫu checklist",
+    "empty": "Chưa có mẫu checklist.",
+    "general": "Thông tin chung",
+    "name": "Tên mẫu",
+    "nameEn": "Tên tiếng Anh",
+    "code": "Mã",
+    "legalEntity": "Pháp nhân",
+    "employeeCategory": "Nhóm nhân viên",
+    "emptyAll": "Để trống = áp dụng cho tất cả.",
+    "all": "Tất cả",
+    "active": "Đang dùng",
+    "inactive": "Ngừng dùng",
+    "description": "Mô tả",
+    "taskCount": "Số đầu việc",
+    "updatedAt": "Cập nhật",
+    "tasks": "Đầu việc",
+    "tasksHint": "Phụ trách: Nhân sự, Quản lý trực tiếp, Nhân viên (ESS) hoặc mã vai trò (IT, FINANCE, ADMIN…). Số ngày đến hạn tính từ ngày mốc (ngày nhận việc, ngày làm việc cuối, ngày điều chuyển); số âm = trước ngày mốc.",
+    "addTask": "Thêm đầu việc",
+    "removeTask": "Xóa đầu việc",
+    "moveUp": "Lên",
+    "moveDown": "Xuống",
+    "dueOffset": "Số ngày đến hạn",
+    "category": "Nhóm việc",
+    "requiresAttachment": "Cần tệp đính kèm",
+    "titleRequired": "Nhập tên đầu việc (tối đa 200 ký tự).",
+    "ownerInvalid": "Phụ trách là HR, MANAGER, EMPLOYEE hoặc mã vai trò (chữ, số, _).",
+    "atLeastOne": "Mẫu cần ít nhất một đầu việc."
+  },
+  "start": {
+    "title": "Mở checklist",
+    "done": "Đã mở checklist",
+    "employeeRequired": "Chọn nhân viên.",
+    "template": "Mẫu",
+    "templateHint": "Để trống = mẫu đang dùng phù hợp nhất với nhân viên.",
+    "anchorHint": "Để trống = ngày nhận việc (tiếp nhận), ngày làm việc cuối (nghỉ việc) hoặc hôm nay.",
+    "offboardingHint": "Checklist nghỉ việc cần hồ sơ nghỉ việc đã được duyệt."
+  },
+  "addTask": {
+    "title": "Thêm đầu việc",
+    "done": "Đã thêm đầu việc"
+  },
   "errors": {
     "attachment-required": "Đầu việc này cần đính kèm tệp trước khi hoàn thành.",
-    "task-not-open": "Đầu việc không còn mở."
+    "task-not-open": "Đầu việc không còn mở.",
+    "invalid-event-type": "Loại sự kiện không hợp lệ.",
+    "invalid-name": "Nhập tên mẫu (tối đa 200 ký tự).",
+    "invalid-code": "Mã gồm 2–40 chữ, số hoặc _, bắt đầu bằng chữ.",
+    "invalid-description": "Mô tả tối đa 2000 ký tự.",
+    "invalid-tasks": "Một số đầu việc chưa hợp lệ.",
+    "invalid-task": "Đầu việc chưa hợp lệ.",
+    "duplicate-template": "Đã có mẫu đang dùng cho sự kiện, pháp nhân và nhóm nhân viên này, hoặc mã đã được dùng.",
+    "checklist-exists": "Nhân viên đã có checklist loại này cho sự kiện này.",
+    "no-checklist-template": "Không có mẫu checklist đang dùng phù hợp với nhân viên.",
+    "template-event-mismatch": "Mẫu đã chọn thuộc loại sự kiện khác.",
+    "no-scheduled-separation": "Checklist nghỉ việc cần hồ sơ nghỉ việc đã được duyệt.",
+    "checklist-not-open": "Checklist không còn mở."
   }
 }

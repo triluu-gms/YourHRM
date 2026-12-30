@@ -146,7 +146,8 @@
     "terminationDate": "Ngày nghỉ việc",
     "separationType": "Hình thức nghỉ việc",
     "notes": "Ghi chú",
-    "count": "{count, plural, =0 {Không có dòng nào} one {# dòng} other {# dòng}}"
+    "count": "{count, plural, =0 {Không có dòng nào} one {# dòng} other {# dòng}}",
+    "bookPdf": "In cả sổ (PDF)"
   },
   "dependants": {
     "title": "Đăng ký người phụ thuộc",

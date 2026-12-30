@@ -1,0 +1,62 @@
+{
+  "title": "Recruitment hand-offs",
+  "intro": "Hired candidates handed over by Recruitment. Accept one to create a pre-hire employee, or reject it with a reason.",
+  "allStatuses": "All statuses",
+  "needsReview": "Needs review",
+  "openEmployee": "Open profile",
+  "reviewDone": "Change applied",
+  "reviewed": "Marked as applied",
+  "status": {
+    "RECEIVED": "Waiting",
+    "PROCESSED": "Accepted",
+    "REJECTED": "Rejected",
+    "WITHDRAWN": "Withdrawn by Recruitment"
+  },
+  "type": {
+    "NEW_HIRE": "New hire",
+    "INTERNAL_TRANSFER": "Internal transfer"
+  },
+  "field": {
+    "fullName": "Full name",
+    "type": "Type",
+    "startDate": "Planned start",
+    "status": "Status",
+    "employee": "Employee",
+    "workerCategory": "Worker category",
+    "hireDate": "Hire date (blank: from the offer)",
+    "contractType": "Contract type",
+    "contractTypeHint": "Leave blank to use the offer's contract type, term and probation.",
+    "idType": "ID type",
+    "nationalId": "ID / passport number",
+    "pulledHint": "Leave blank to take it from Recruitment (when available).",
+    "taxCode": "Personal tax code",
+    "siNumber": "SI number",
+    "payBasis": "Pay basis",
+    "baseSalary": "Agreed salary",
+    "agreedNet": "Agreed net salary",
+    "signatoryName": "Signatory",
+    "signatoryTitle": "Signatory title",
+    "reasonCode": "Reason",
+    "reason": "Details"
+  },
+  "accept": {
+    "action": "Accept",
+    "title": "Accept: {name}",
+    "hint": "Creates the pre-hire employee, assignment, draft contract and salary record and sends the hire for approval. ID numbers and salary come from Recruitment when left blank.",
+    "offer": "From the offer: start {start}, contract {contract}",
+    "submit": "Accept and create employee",
+    "done": "Employee {employeeNo} created"
+  },
+  "reject": {
+    "action": "Reject",
+    "title": "Reject: {name}",
+    "submit": "Reject",
+    "done": "Rejected and reported back to Recruitment"
+  },
+  "reason": {
+    "DUPLICATE_PERSON": "Duplicate person",
+    "DATA_INCOMPLETE": "Incomplete data",
+    "NOT_ELIGIBLE": "Not eligible",
+    "OTHER": "Other"
+  }
+}

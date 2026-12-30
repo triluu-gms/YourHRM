@@ -459,6 +459,29 @@ public class EmployeeDocumentService {
         return set;
     }
 
+    /**
+     * CORE-P2-42 (BR-PPL-133, BR-CORE-104): a rehire makes the person's file live again, so the retention that ran
+     * from the end of the previous employment no longer applies. Clears the anchor and end of the person's documents
+     * of EMPLOYMENT_END categories and Core's {@code EMPLOYEE_FILE} anchor ({@code null} = cleared). If the rehire is
+     * cancelled, the daily {@link #computeRetention} anchors them again on the last employment end. Returns the
+     * number of People documents cleared. Called inside the hire transaction, no own permission check.
+     */
+    public int reopenRetentionOnRehire(UUID personId) {
+        int n = db.jdbc().sql("""
+                        update hr.hr_document d set retention_anchor_date = null, retention_until = null,
+                               updated_at = now()
+                          from hr.employee_document_category c
+                         where d.tenant_id = :t and d.person_id = :p and d.status = 'ACTIVE'
+                           and c.tenant_id = d.tenant_id and c.code = d.category_code
+                           and c.retention_anchor = 'EMPLOYMENT_END' and d.retention_anchor_date is not null""")
+                .param("t", support.tenant()).param("p", personId).update();
+        DocumentRetention core = coreRetention.getIfAvailable();
+        if (core != null) {
+            core.anchorSubject(personId, "EMPLOYEE_FILE", null);
+        }
+        return n;
+    }
+
     /** Documents past their retention end on {@code today}, with whether a legal hold keeps them. */
     @HrTransactional(readOnly = true)
     public List<PurgeCandidate> purgeCandidates(LocalDate today) {

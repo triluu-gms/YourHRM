@@ -3,6 +3,7 @@ import { adminRoute } from '@/shared/routing';
 import { requirePermission } from '@/shared/auth';
 import { PeoplePermissions as P } from '../../permissions';
 import { ExpenseClaimsPage } from './ExpenseClaimsPage';
+import { ExpenseConfigPage } from './ExpenseConfigPage';
 import { ExpenseExportPage } from './ExpenseExportPage';
 import { MyExpensesPage } from './MyExpensesPage';
 import './i18n';
@@ -26,4 +27,12 @@ export const myExpensesRoute = createRoute({
   component: MyExpensesPage,
 });
 
-export const expenseRoutes = [expenseClaimsRoute, expenseExportRoute, myExpensesRoute];
+/** Expense types and policy limits (BR-PPL-110/112), Dev2 p2c. */
+export const expenseConfigRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/people/expense-config',
+  beforeLoad: requirePermission(P.EXPENSE_CONFIG),
+  component: ExpenseConfigPage,
+});
+
+export const expenseRoutes = [expenseClaimsRoute, expenseExportRoute, myExpensesRoute, expenseConfigRoute];

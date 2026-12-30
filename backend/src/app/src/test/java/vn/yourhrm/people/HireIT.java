@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -11,7 +12,12 @@ import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mock.web.MockMultipartFile;
+import vn.yourhrm.people.internal.application.documents.EmployeeDocumentService;
+import vn.yourhrm.support.PeopleFixtures;
 import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.support.TestFixtures.TestUser;
 import vn.yourhrm.support.TestTenantLimits;
@@ -22,6 +28,9 @@ import vn.yourhrm.support.TestTenantLimits;
  * match, the plan limit, scope and tenant isolation.
  */
 class HireIT extends EmploymentTestSupport {
+
+    @Autowired
+    EmployeeDocumentService documents;
 
     String body(World w, String who, LocalDate hireDate) {
         return hireBody(who, w.le(), w.unit().id(), w.location(), hireDate, 10_000_000);
@@ -206,5 +215,36 @@ class HireIT extends EmploymentTestSupport {
         mvc.perform(get("/api/v1/people/employments/" + id).with(as(other.hr()))).andExpect(status().isNotFound());
         postJson(other.hr(), "/api/v1/people/hires/" + id + "/cancel", "{\"reason\":\"x\"}")
                 .andExpect(status().isNotFound());
+    }
+
+    /** CORE-P2-42 (BR-PPL-133): a rehire makes the file live again; the retention from the old end is cleared. */
+    @Test
+    void aRehireClearsTheRetentionAnchoredOnThePreviousEmploymentEnd() throws Exception {
+        World w = employmentWorld("hire-rehire-ret");
+        UUID old = hireApproved(w, body(w, newPerson("001095000131"), TODAY.minusDays(1)));
+        UUID person = ADMIN.queryForObject("select person_id from hr.employment where id = ?", UUID.class, old);
+        TestUser filer = new PeopleFixtures(ADMIN, FIX).userWith(w.tenant(), "TENANT", List.of(),
+                PeoplePermissions.EMPLOYEE_DOCUMENT_MANAGE, PeoplePermissions.EMPLOYEE_DOCUMENT_VIEW);
+        String filed = mvc.perform(multipart("/api/v1/people/persons/" + person + "/documents")
+                        .file(new MockMultipartFile("file", "a.pdf", "application/pdf",
+                                "%PDF-1.7\n1 0 obj << >> endobj\n%%EOF".getBytes(StandardCharsets.US_ASCII)))
+                        .param("categoryCode", "OTHER").param("title", "Giấy tờ").with(as(filer)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        UUID doc = UUID.fromString(JsonPath.read(filed, "$.id"));
+        ADMIN.update("update hr.employment set status = 'TERMINATED', end_date = ? where id = ?",
+                TODAY.minusDays(1), old);
+        as(w.hr(), () -> documents.computeRetention(TODAY));
+        assertThat(ADMIN.queryForObject("select retention_anchor_date from hr.hr_document where id = ?",
+                LocalDate.class, doc)).isEqualTo(TODAY.minusDays(1));
+        String coreAnchor = """
+                select cd.retention_anchor_date::text from core.document cd
+                  join hr.hr_document d on d.tenant_id = cd.tenant_id and d.document_id = cd.id where d.id = ?""";
+        assertThat(ADMIN.queryForObject(coreAnchor, String.class, doc)).isEqualTo(TODAY.minusDays(1).toString());
+
+        postJson(w.hr(), "/api/v1/people/hires", body(w, existingPerson(person), TODAY.plusDays(5)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.hireType").value("REHIRE"));
+        assertThat(ADMIN.queryForObject("select retention_until from hr.hr_document where id = ?",
+                LocalDate.class, doc)).isNull();
+        assertThat(ADMIN.queryForObject(coreAnchor, String.class, doc)).isNull();
     }
 }
