@@ -184,6 +184,9 @@ export interface OfferDraft {
   outOfBandJustification?: string | null;
   expiresOn?: ISODate | null;
   workPermitRequired?: boolean;
+  /** PPL-P2C-20: the contract promised after the probation (optional). */
+  postProbationContractTypeCode?: 'DEFINITE' | 'INDEFINITE' | null;
+  postProbationTermMonths?: number | null;
 }
 
 /** `OfferService.OfferView`: amounts are null without `rec.offer_compensation.view` (`amountsVisible`). */
@@ -207,6 +210,8 @@ export interface OfferView {
   probationPct: number | null;
   salaryBasis: 'GROSS' | 'NET';
   amountsVisible: boolean;
+  postProbationContractTypeCode?: 'DEFINITE' | 'INDEFINITE' | null;
+  postProbationTermMonths?: number | null;
   baseSalaryAmount: number | null;
   agreedNetAmount: number | null;
   currencyCode: string;

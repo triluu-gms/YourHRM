@@ -72,7 +72,9 @@
     "comment": "Nhận xét",
     "reason": "Mã lý do",
     "from": "Từ ngày",
-    "to": "Đến ngày"
+    "to": "Đến ngày",
+    "postProbationContractType": "Hợp đồng sau thử việc",
+    "postProbationTermMonths": "Thời hạn sau thử việc (tháng)"
   },
   "common": {
     "hidden": "Không có quyền xem",
@@ -166,5 +168,6 @@
     "sla": "Đúng SLA",
     "name": "Người phỏng vấn",
     "submitted": "Đã nộp"
-  }
+  },
+  "contractType": { "DEFINITE": "Xác định thời hạn", "INDEFINITE": "Không xác định thời hạn" }
 }

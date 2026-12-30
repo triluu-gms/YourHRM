@@ -27,6 +27,7 @@ import vn.yourhrm.recruitment.internal.candidate.PersonMatchPort.MatchQuery;
 import vn.yourhrm.recruitment.internal.candidate.PersonMatchPort.PersonMatch;
 import vn.yourhrm.recruitment.internal.infra.RecDb;
 import vn.yourhrm.recruitment.internal.infra.RecTransactional;
+import vn.yourhrm.recruitment.internal.application.HandoffCodes;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.id.Ids;
@@ -97,9 +98,11 @@ public class CandidateService {
     private final AuditLog audit;
     private final PersonMatchPort people;
     private final JsonMapper json;
+    private final HandoffCodes codes;
 
     public CandidateService(RecDb db, CandidateCipher cipher, AuthorizationService authz, AuditLog audit,
-            PersonMatchPort people, JsonMapper json) {
+            PersonMatchPort people, JsonMapper json, HandoffCodes codes) {
+        this.codes = codes;
         this.db = db;
         this.cipher = cipher;
         this.authz = authz;
@@ -120,6 +123,8 @@ public class CandidateService {
         }
         String source = in.sourceChannel() == null ? "MANUAL" : in.sourceChannel();
         requireSource(source);
+        String gender = codes.gender("genderCode", in.genderCode()); // PPL-P2C-12: Core's catalogue at entry
+        String nationality = codes.nationality("nationalityCode", in.nationalityCode());
         byte[] emailIdx = cipher.emailIndex(tenant, in.email());
         if (emailIdx != null) {
             findActiveByIndex("email_bidx", emailIdx).ifPresent(existing -> {
@@ -146,8 +151,8 @@ public class CandidateService {
                        :last4, :addr, cast(:profile as jsonb), :skills, :tags, :sal, :basis, :notice, :src, :kv, :u, :u)""")
                 .param("t", tenant).param("id", id).param("fam", trim(in.familyName()))
                 .param("mid", trim(in.middleName())).param("giv", trim(in.givenName())).param("full", fullName)
-                .param("dob", in.birthDate()).param("gender", trim(in.genderCode()))
-                .param("nat", trim(in.nationalityCode())).param("email", email == null ? null : email.ciphertext())
+                .param("dob", in.birthDate()).param("gender", gender)
+                .param("nat", nationality).param("email", email == null ? null : email.ciphertext())
                 .param("emailIdx", emailIdx).param("phone", phone == null ? null : phone.ciphertext())
                 .param("phoneIdx", cipher.blindIndex(tenant, "phone", phoneN))
                 .param("last4", CandidateCipher.last4(phoneN))
@@ -196,10 +201,10 @@ public class CandidateService {
             set.put("birth_date", in.birthDate());
         }
         if (in.genderCode() != null) {
-            set.put("gender_code", blankToNull(in.genderCode()));
+            set.put("gender_code", codes.gender("genderCode", in.genderCode()));
         }
         if (in.nationalityCode() != null) {
-            set.put("nationality_code", blankToNull(in.nationalityCode()));
+            set.put("nationality_code", codes.nationality("nationalityCode", in.nationalityCode()));
         }
         if (in.email() != null) {
             String n = CandidateCipher.normaliseEmail(in.email());

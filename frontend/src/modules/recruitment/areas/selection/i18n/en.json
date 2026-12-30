@@ -72,7 +72,9 @@
     "comment": "Comment",
     "reason": "Reason code",
     "from": "From",
-    "to": "To"
+    "to": "To",
+    "postProbationContractType": "Contract after probation",
+    "postProbationTermMonths": "Term after probation (months)"
   },
   "common": {
     "hidden": "Not permitted",
@@ -166,5 +168,6 @@
     "sla": "SLA compliance",
     "name": "Interviewer",
     "submitted": "Submitted"
-  }
+  },
+  "contractType": { "DEFINITE": "Definite term", "INDEFINITE": "Indefinite term" }
 }

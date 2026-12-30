@@ -82,7 +82,8 @@ class HireHandoffController {
             @Valid ContractBody contract, @Valid SalaryBody salary, @Size(max = 16) String nationalIdType,
             @Size(max = 32) String nationalId, @Size(max = 32) String taxCode, @Size(max = 32) String siNumber,
             Boolean acknowledgeWarnings, @Size(max = 200) String signatoryName,
-            @Size(max = 200) String signatoryTitle) {
+            @Size(max = 200) String signatoryTitle, @Size(max = 64) String genderCode,
+            @Size(max = 2) String nationalityCode) {
     }
 
     @PostMapping("/{hireId}/accept")
@@ -105,7 +106,40 @@ class HireHandoffController {
         return handoffs.accept(hireId, new Accept(b.workerCategoryCode(), b.employeeCategoryCode(),
                 b.workingRegimeCode(), b.hireDate(), asg, terms, salary, b.nationalIdType(), b.nationalId(),
                 b.taxCode(), b.siNumber(), Boolean.TRUE.equals(b.acknowledgeWarnings()), b.signatoryName(),
-                b.signatoryTitle()));
+                b.signatoryTitle(), b.genderCode(), b.nationalityCode()));
+    }
+
+    record TransferBody(@Size(max = 64) String reasonCode, LocalDate effectiveDate, @Valid AssignmentBody assignment,
+            @Valid SalaryBody salary, @Size(max = 200) String signatoryName, @Size(max = 200) String signatoryTitle,
+            @Size(max = 1000) String comment) {
+    }
+
+    /** PPL-P2C-10: the prefill of the "create transfer" form (assignment group; salary with hr.compensation.view). */
+    @GetMapping("/{hireId}/transfer-prefill")
+    @RequiresPermission(PeoplePermissions.EMPLOYMENT_CREATE)
+    HireHandoffService.TransferPrefill transferPrefill(@PathVariable UUID hireId) {
+        return handoffs.transferPrefill(hireId);
+    }
+
+    /** PPL-P2C-10: an INTERNAL_TRANSFER as a job change (+ salary change) of the existing employment. */
+    @PostMapping("/{hireId}/transfer")
+    @RequiresPermission(PeoplePermissions.EMPLOYMENT_CREATE)
+    HireHandoffService.Transferred transfer(@PathVariable UUID hireId, @Valid @RequestBody TransferBody b) {
+        return handoffs.transfer(hireId, new HireHandoffService.Transfer(b.reasonCode(), b.effectiveDate(),
+                assignment(b.assignment()), salary(b.salary()), b.signatoryName(), b.signatoryTitle(), b.comment()));
+    }
+
+    private static AssignmentService.Attributes assignment(AssignmentBody a) {
+        return a == null ? null : new AssignmentService.Attributes(a.orgUnitId(), a.positionId(), a.jobTitleId(),
+                a.gradeId(), a.managerEmploymentId(), a.locationId(), a.costCentreId(), null, a.fte());
+    }
+
+    private static SalaryTerms salary(SalaryBody s) {
+        return s == null ? null : new SalaryTerms(s.payBasis(), s.salaryKind(), s.baseSalaryAmount(),
+                s.agreedNetAmount(), s.netGuaranteedScope(), s.siSalaryAmount(), s.currencyCode(), s.payScaleCode(),
+                s.payScaleStepCode(), s.probationPct(), s.allowances() == null ? List.of()
+                        : s.allowances().stream().map(a -> new Allowance(a.componentCode(), a.amount(),
+                                Boolean.TRUE.equals(a.inSiSalary()))).toList());
     }
 
     record RejectBody(@NotBlank @Size(max = 64) String reasonCode, @NotBlank @Size(max = 1000) String reason) {
@@ -117,9 +151,13 @@ class HireHandoffController {
         return handoffs.reject(hireId, b.reasonCode(), b.reason());
     }
 
+    /** PPL-P2C-09: the note of what was done is mandatory (1..500). */
+    record ReviewDoneBody(String resolution) {
+    }
+
     @PostMapping("/{hireId}/review-done")
     @RequiresPermission(PeoplePermissions.EMPLOYMENT_CREATE)
-    Handoff reviewDone(@PathVariable UUID hireId) {
-        return handoffs.resolveReview(hireId);
+    Handoff reviewDone(@PathVariable UUID hireId, @RequestBody(required = false) ReviewDoneBody b) {
+        return handoffs.resolveReview(hireId, b == null ? null : b.resolution());
     }
 }

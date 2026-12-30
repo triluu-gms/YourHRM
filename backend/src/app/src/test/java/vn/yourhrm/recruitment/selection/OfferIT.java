@@ -385,4 +385,37 @@ class OfferIT extends IntegrationTest {
         assertThat(ADMIN.queryForObject("select status from core.workflow_instance where subject_id = ?",
                 String.class, again)).isNotEqualTo("PENDING");
     }
+
+    /** PPL-P2C-20 (R2-Dev4): the optional contract promised after the probation, only on an offer with probation. */
+    @Test
+    void anOfferWithProbationCarriesThePostProbationContract() throws Exception {
+        World x = world("rec-of-r2pp");
+        SelectionWorld w = x.w();
+        UUID grade = Ids.newId();
+        ADMIN.update("""
+                insert into pay.grade_band (tenant_id, grade_id, min_amount, mid_amount, max_amount, valid_from)
+                values (?, ?, 15000000, 20000000, 25000000, date '2020-01-01')""", w.tenant, grade);
+        SelectionWorld.App app = w.application(w.unit, 1, grade, "1995-03-10");
+        LocalDate start = LocalDate.now(VN).plusDays(30);
+        TestUser r = w.recruiter;
+        String path = "/applications/" + app.application() + "/offers";
+
+        call(r, "POST", path, draft(start, 20_000_000, 30, 85, "\"postProbationContractTypeCode\":\"DEFINITE\""))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("invalid-post-probation-term"));
+        call(r, "POST", path, draft(start, 20_000_000, 30, 85, "\"postProbationContractTypeCode\":\"SEASONAL\""))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("unknown-code"))
+                .andExpect(jsonPath("$.field").value("postProbationContractTypeCode"));
+        call(r, "POST", path, draft(start, 20_000_000, 0, 85, "\"postProbationContractTypeCode\":\"INDEFINITE\""))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("post-probation-without-probation"));
+        UUID offer = id(call(r, "POST", path, draft(start, 20_000_000, 30, 85,
+                "\"postProbationContractTypeCode\":\"DEFINITE\",\"postProbationTermMonths\":24"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.postProbationContractTypeCode").value("DEFINITE"))
+                .andExpect(jsonPath("$.postProbationTermMonths").value(24)));
+        org.assertj.core.api.Assertions.assertThat(ADMIN.queryForObject("""
+                select post_probation_contract_type_code || ':' || post_probation_term_months from rec.offer
+                 where id = ?""", String.class, offer)).isEqualTo("DEFINITE:24");
+    }
 }

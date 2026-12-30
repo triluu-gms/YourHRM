@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { API, HttpResponse, mswHttp as http, server } from '@/test/server';
 import { renderPage, screen, userEvent, waitFor } from '@/test/render';
 import { changeLanguage } from '@/shared/i18n';
+import { ApiProblem } from '@/shared/api';
 import type { Handoff } from './api';
-import { HireHandoffsPage, toAcceptBody } from './HireHandoffsPage';
+import { HireHandoffsPage, problemField, toAcceptBody, toTransferBody, transferInitial } from './HireHandoffsPage';
 
 const HIRE = '018f0000-0000-7000-8000-0000000000d1';
 
@@ -34,6 +35,8 @@ describe('HireHandoffsPage (BR-PPL-050..053)', () => {
           handoff: { ...handoff, status: 'PROCESSED' },
           hire: { employmentId: 'e1', employeeNo: 'NV0099', status: 'PENDING_APPROVAL', missingData: [] },
           packagePulled: true,
+          bankCreated: false,
+          warnings: [{ code: 'handoff-bank-skipped', reason: 'unknown-bank' }],
         });
       }),
     );
@@ -45,6 +48,63 @@ describe('HireHandoffsPage (BR-PPL-050..053)', () => {
     expect(await screen.findByText(/From the offer: start 15\/01\/2027, contract INDEFINITE/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Accept and create employee' }));
     await waitFor(() => expect(body).toEqual({ workerCategoryCode: 'EMPLOYEE' }));
+    // PPL-P2C-13: the skipped bank account is reported, without the number
+    expect(await screen.findByText(/bank account from Recruitment was not recorded \(unknown-bank\)/)).toBeInTheDocument();
+  });
+
+  it('closes a review only with a note (PPL-P2C-09)', async () => {
+    let body: unknown;
+    server.use(
+      http.get(`${API}/people/hire-handoffs`, () =>
+        HttpResponse.json([{ ...handoff, status: 'PROCESSED', needsReview: true, reviewNote: 'Recruitment withdrew' }]),
+      ),
+      http.post(`${API}/people/hire-handoffs/${HIRE}/review-done`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ ...handoff, status: 'PROCESSED', needsReview: false });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<HireHandoffsPage />);
+    await user.click(await screen.findByRole('button', { name: 'Change applied' }));
+    expect(await screen.findByText('Recruitment withdrew')).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: 'Change applied' }).at(-1)!);
+    expect(body).toBeUndefined();
+    await user.type(screen.getByLabelText('What was done'), 'Đã hủy tuyển');
+    await user.click(screen.getAllByRole('button', { name: 'Change applied' }).at(-1)!);
+    await waitFor(() => expect(body).toEqual({ resolution: 'Đã hủy tuyển' }));
+  });
+
+  it('maps a wrong hand-off code to its drawer field (PPL-P2C-12)', () => {
+    const e = new ApiProblem({ status: 422, code: 'unknown-code', field: 'person.genderCode' });
+    expect(problemField(e)).toBe('genderCode');
+    expect(problemField(new ApiProblem({ status: 422, code: 'x' }))).toBeUndefined();
+    expect(toAcceptBody({ genderCode: 'F', nationalityCode: 'VN' })).toEqual({ genderCode: 'F', nationalityCode: 'VN' });
+  });
+
+  it('prefills an internal transfer from the hand-off (PPL-P2C-10)', () => {
+    const prefill = {
+      employmentId: 'e1',
+      reasonCode: 'TRANSFER',
+      effectiveDate: '2027-02-01',
+      assignment: { orgUnitId: 'u2', locationId: 'l1', positionId: 'p1', fte: 1 },
+      compensation: { salaryBasis: 'GROSS', baseSalaryAmount: 30000000 },
+    };
+    const v = transferInitial(prefill);
+    expect(v.effectiveDate?.format('YYYY-MM-DD')).toBe('2027-02-01');
+    expect(toTransferBody(v, prefill)).toEqual({
+      effectiveDate: '2027-02-01',
+      assignment: {
+        orgUnitId: 'u2',
+        locationId: 'l1',
+        jobTitleId: null,
+        gradeId: null,
+        managerEmploymentId: null,
+        positionId: 'p1',
+        fte: 1,
+      },
+      salary: { payBasis: 'GROSS', baseSalaryAmount: 30000000 },
+    });
   });
 
   it('rejects a hand-off with a reason', async () => {

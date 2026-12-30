@@ -6,27 +6,38 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.AuditLog.BusinessAction;
+import vn.yourhrm.core.api.MasterData;
+import vn.yourhrm.core.api.Notifications;
+import vn.yourhrm.core.api.Notifications.Audience;
+import vn.yourhrm.core.api.Notifications.Recipients;
+import vn.yourhrm.core.api.Notifications.SendRequest;
 import vn.yourhrm.people.api.HireHandoffProcessed;
 import vn.yourhrm.people.api.HireHandoffSource;
 import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.internal.application.assignment.AssignmentService;
+import vn.yourhrm.people.internal.application.bank.BankAccountService;
 import vn.yourhrm.people.internal.application.contract.ContractTerms;
 import vn.yourhrm.people.internal.application.employment.HireService;
 import vn.yourhrm.people.internal.application.employment.HireService.HireRequest;
 import vn.yourhrm.people.internal.application.employment.HireService.HireResult;
 import vn.yourhrm.people.internal.application.employment.HireService.Origin;
 import vn.yourhrm.people.internal.application.employment.HireService.PersonInput;
+import vn.yourhrm.people.internal.application.person.PersonKeys;
 import vn.yourhrm.people.internal.application.person.PersonService;
+import vn.yourhrm.people.internal.application.salary.SalaryService;
 import vn.yourhrm.people.internal.application.salary.SalaryService.SalaryTerms;
 import vn.yourhrm.people.internal.infra.HrDb;
 import vn.yourhrm.people.internal.infra.HrJson;
@@ -58,6 +69,8 @@ import vn.yourhrm.shared.common.time.BusinessClock;
 @Service
 public class HireHandoffService {
 
+    private static final Logger log = LoggerFactory.getLogger(HireHandoffService.class);
+
     /** A hand-off as listed / shown to HR (no P3). */
     public record Handoff(UUID hireId, String handoffType, UUID legalEntityId, UUID applicationId, UUID offerId,
             Integer offerVersion, UUID matchedPersonId, UUID matchedEmploymentId, String familyName,
@@ -65,7 +78,8 @@ public class HireHandoffService {
             String nationalityCode, LocalDate startDate, Map<String, Object> assignment, boolean workPermitRequired,
             List<String> availableGroups, String sourceChannel, int amendSeq, boolean needsReview, String reviewNote,
             String status, UUID personId, UUID employmentId, String rejectCode, String rejectReason,
-            Instant receivedAt, Instant processedAt, int version) {
+            Instant receivedAt, Instant processedAt, int version, String reviewResolution,
+            Instant reviewResolvedAt, UUID transferRequestId, UUID assignmentId) {
     }
 
     /** What arrived in the event (parsed by the consumer from the JSON payload, never Recruitment's classes). */
@@ -79,36 +93,77 @@ public class HireHandoffService {
 
     /**
      * HR's completion of the hire. Every part is optional and defaults from the hand-off and the pulled package;
-     * {@code contractTypeCode} defaults to the offer's, {@code workerCategoryCode} to EMPLOYEE.
+     * {@code contractTypeCode} defaults to the offer's, {@code workerCategoryCode} to EMPLOYEE. {@code genderCode} /
+     * {@code nationalityCode} override the hand-off's codes for a new person (PPL-P2C-12): an invalid code of the
+     * hand-off is refused with 422 {@code unknown-code} naming the field ({@code person.genderCode}), and HR sends
+     * the accept again with the right code.
      */
     public record Accept(String workerCategoryCode, String employeeCategoryCode, String workingRegimeCode,
             LocalDate hireDate, AssignmentService.Attributes assignment, ContractTerms contract, SalaryTerms salary,
             String nationalIdType, String nationalId, String taxCode, String siNumber, boolean acknowledgeWarnings,
-            String signatoryName, String signatoryTitle) {
+            String signatoryName, String signatoryTitle, String genderCode, String nationalityCode) {
     }
 
-    public record Accepted(Handoff handoff, HireResult hire, boolean packagePulled) {
+    /**
+     * A non-blocking finding of the accept: {@code handoff-bank-skipped} (PPL-P2C-13, {@code reason} = the
+     * validation code; HR enters the account by hand) or a warning of the bank account service. Never the account
+     * number.
+     */
+    public record Warning(String code, String reason, String message) {
+    }
+
+    /**
+     * PPL-P2C-10: HR's job change of the existing employment for an INTERNAL_TRANSFER hand-off; every part defaults
+     * from the hand-off (reason TRANSFER, effective date = start date, the assignment group). {@code salary}: the new
+     * agreed salary, requested as a TRANSFER salary change on the same date (its own approval).
+     */
+    public record Transfer(String reasonCode, LocalDate effectiveDate, AssignmentService.Attributes assignment,
+            SalaryTerms salary, String signatoryName, String signatoryTitle, String comment) {
+    }
+
+    /** The prefill of the "create transfer" form; {@code compensation} only with {@code hr.compensation.view}. */
+    public record TransferPrefill(UUID employmentId, String reasonCode, LocalDate effectiveDate,
+            AssignmentService.Attributes assignment, HireHandoffSource.Compensation compensation) {
+    }
+
+    public record Transferred(Handoff handoff, AssignmentService.ChangeResult assignment,
+            SalaryService.ChangeResult salary) {
+    }
+
+    public record Accepted(Handoff handoff, HireResult hire, boolean packagePulled, boolean bankCreated,
+            List<Warning> warnings) {
     }
 
     private final HrDb db;
     private final HrJson json;
     private final HrOutbox outbox;
     private final HireService hires;
+    private final AssignmentService assignments;
+    private final SalaryService salaries;
+    private final BankAccountService banks;
     private final HireHandoffSource source;
     private final AuthorizationService authz;
     private final AuditLog audit;
+    private final MasterData masterData;
+    private final Notifications notifications;
     private final BusinessClock clock;
 
-    public HireHandoffService(HrDb db, HrJson json, HrOutbox outbox, HireService hires,
+    public HireHandoffService(HrDb db, HrJson json, HrOutbox outbox, HireService hires, AssignmentService assignments,
+            SalaryService salaries, BankAccountService banks,
             ObjectProvider<HireHandoffSource> source, AuthorizationService authz, AuditLog audit,
-            BusinessClock clock) {
+            MasterData masterData, Notifications notifications, BusinessClock clock) {
         this.db = db;
         this.json = json;
         this.outbox = outbox;
         this.hires = hires;
+        this.assignments = assignments;
+        this.salaries = salaries;
+        this.banks = banks;
         this.source = source.getIfAvailable(() -> HireHandoffSource.NONE);
         this.authz = authz;
         this.audit = audit;
+        this.masterData = masterData;
+        this.notifications = notifications;
         this.clock = clock;
     }
 
@@ -158,7 +213,7 @@ public class HireHandoffService {
                     .param("seq", amendSeq).param("ov", offerVersion).param("sd", startDate)
                     .param("asg", assignmentJson).param("t", tenant()).param("id", hireId).update();
         } else {
-            flag(hireId, amendSeq, "Recruitment amended the hire after it was processed (" + changedGroups
+            flag(h.get(), amendSeq, "AMENDED", "Recruitment amended the hire after it was processed (" + changedGroups
                     + "): apply the change in People");
         }
         return true;
@@ -176,7 +231,7 @@ public class HireHandoffService {
                              where tenant_id = :t and id = :id""")
                     .param("rc", reasonCode).param("t", tenant()).param("id", hireId).update() > 0;
             case "PROCESSED" -> {
-                flag(hireId, h.get().amendSeq(), "Recruitment withdrew the hire (" + reasonCode
+                flag(h.get(), h.get().amendSeq(), "WITHDRAWN", "Recruitment withdrew the hire (" + reasonCode
                         + "): cancel the pre-hire in People");
                 yield true;
             }
@@ -184,12 +239,29 @@ public class HireHandoffService {
         };
     }
 
-    private void flag(UUID hireId, int amendSeq, String note) {
+    /**
+     * PPL-P2C-09: never cancels nor applies by itself; flags the hand-off and notifies the holders of
+     * {@code hr.employment.create} on its legal entity ({@code hr.HireHandoffNeedsReview}, in-app + e-mail, no
+     * personal data in the payload).
+     */
+    private void flag(Handoff h, int amendSeq, String changeType, String note) {
         db.jdbc().sql("""
                         update hr.hire_handoff set needs_review = true, review_note = :note, amend_seq = :seq,
                                version = version + 1
                          where tenant_id = :t and id = :id""")
-                .param("note", note).param("seq", amendSeq).param("t", tenant()).param("id", hireId).update();
+                .param("note", note).param("seq", amendSeq).param("t", tenant()).param("id", h.hireId()).update();
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("changeType", changeType);
+        payload.put("startDate", h.startDate() == null ? "" : h.startDate().toString());
+        try {
+            notifications.send(new SendRequest(HireHandoffNotificationTemplates.EVENT_NEEDS_REVIEW, "hr",
+                    new Recipients(null, List.of(Audience.permission(PeoplePermissions.EMPLOYMENT_CREATE,
+                            new AuthorizationTarget.LegalEntity(h.legalEntityId())))),
+                    payload, "hire_handoff", h.hireId(), "/people/hire-handoffs?review=" + h.hireId(),
+                    "hire-handoff-review:" + h.hireId() + ":" + changeType + ":" + amendSeq, null));
+        } catch (RuntimeException e) {
+            log.warn("Review notification of hire hand-off {} failed: {}", h.hireId(), e.getMessage());
+        }
     }
 
     // ------------------------------------------------------------------------------------------------ HR side
@@ -243,8 +315,11 @@ public class HireHandoffService {
                     : pkg.map(HireHandoffSource.Package::idDocNumber).orElse(null);
             String tax = a.taxCode() != null ? a.taxCode() : pkg.map(HireHandoffSource.Package::taxCode).orElse(null);
             String si = a.siNumber() != null ? a.siNumber() : pkg.map(HireHandoffSource.Package::siNumber).orElse(null);
+            String gender = handoffGender(a.genderCode() != null ? a.genderCode() : h.genderCode());
+            String nationality = handoffNationality(a.nationalityCode() != null ? a.nationalityCode()
+                    : h.nationalityCode());
             person = new PersonInput(new PersonService.PersonData(h.familyName(), h.middleName(), h.givenName(),
-                    null, null, h.birthDate(), h.genderCode(), h.nationalityCode(), null, null),
+                    null, null, h.birthDate(), gender, nationality, null, null),
                     new PersonService.Identifiers(idType, idNo, tax, null, si, null, null, null),
                     a.acknowledgeWarnings());
         }
@@ -263,9 +338,139 @@ public class HireHandoffService {
         outbox.publish(new HireHandoffProcessed(tenant(), h.legalEntityId(), hireId, HireHandoffProcessed.ACCEPTED,
                 result.personId(), result.employmentId(), result.assignmentId(), result.contractId(), null, null,
                 hireDate), "hire_handoff", hireId);
+        List<Warning> warnings = new ArrayList<>();
+        boolean bankCreated = bank(h, pkg, result.personId(), hireDate, warnings);
         audit.record(new BusinessAction("ACCEPT_HIRE_HANDOFF", "hr", "hire_handoff", hireId, h.legalEntityId(),
-                details("employmentId", result.employmentId(), "packagePulled", pkg.isPresent())));
-        return new Accepted(find(hireId).orElseThrow(), result, pkg.isPresent());
+                details("employmentId", result.employmentId(), "packagePulled", pkg.isPresent(),
+                        "bankCreated", bankCreated)));
+        return new Accepted(find(hireId).orElseThrow(), result, pkg.isPresent(), bankCreated, warnings);
+    }
+
+    // ------------------------------------------------------------------------------------------------ transfer
+
+    @HrTransactional(readOnly = true)
+    public TransferPrefill transferPrefill(UUID hireId) {
+        Handoff h = get(hireId);
+        requireTransfer(h);
+        HireHandoffSource.Compensation c = null;
+        if (authz.hasTenantWidePermission(PeoplePermissions.COMPENSATION_VIEW)
+                || authz.can(PeoplePermissions.COMPENSATION_VIEW,
+                        new AuthorizationTarget.LegalEntity(h.legalEntityId()), clock.today())) {
+            c = source.pull(hireId).map(HireHandoffSource.Package::compensation).orElse(null);
+        }
+        return new TransferPrefill(h.matchedEmploymentId(), "TRANSFER", h.startDate(), attributes(h.assignment()), c);
+    }
+
+    /**
+     * PPL-P2C-10: applies an INTERNAL_TRANSFER as a job change of the existing employment through the assignment
+     * flow (its approval and decision, BR-PPL-130), plus an optional salary change. Applied / scheduled now → the
+     * hand-off is PROCESSED with {@code people.HireHandoffProcessed} ACCEPTED (assignment id); waiting for approval →
+     * it stays RECEIVED with the request id and is completed by {@link #transferResolved}.
+     */
+    @HrTransactional
+    public Transferred transfer(UUID hireId, Transfer t) {
+        Handoff h = lock(hireId);
+        requireScope(h);
+        requireTransfer(h);
+        if (h.transferRequestId() != null) {
+            throw ApiException.conflict("handoff-transfer-pending",
+                    "A job change of this hand-off is already waiting for approval");
+        }
+        String status = db.jdbc().sql("select status from hr.employment where tenant_id = :t and id = :id")
+                .param("t", tenant()).param("id", h.matchedEmploymentId()).query(String.class).optional()
+                .orElse(null);
+        if (!"ACTIVE".equals(status)) {
+            throw ApiException.unprocessable("employment-not-active", "The employment of the internal transfer is "
+                    + status + ": the transfer needs an ACTIVE employment", Map.of("status", String.valueOf(status)));
+        }
+        LocalDate effective = t.effectiveDate() != null ? t.effectiveDate() : h.startDate();
+        if (effective == null) {
+            throw ApiException.unprocessable("hire-data-required", "Give the effective date of the transfer",
+                    Map.of("fields", List.of("effectiveDate")));
+        }
+        AssignmentService.Attributes attrs = t.assignment() != null ? t.assignment() : attributes(h.assignment());
+        AssignmentService.ChangeResult change = assignments.requestChange(h.matchedEmploymentId(),
+                new AssignmentService.ChangeRequest(t.reasonCode() != null ? t.reasonCode() : "TRANSFER", effective,
+                        null, attrs, null, null, null, t.signatoryName(), t.signatoryTitle(),
+                        t.comment() != null ? t.comment() : "Recruitment internal transfer " + hireId));
+        SalaryService.ChangeResult salary = t.salary() == null ? null
+                : salaries.requestChange(h.matchedEmploymentId(), new SalaryService.ChangeRequest("TRANSFER", null,
+                        effective, t.salary(), null, null, null, null, t.signatoryName(), t.signatoryTitle()));
+        if (change.assignment() != null) {
+            completeTransfer(h, change.assignment().id(), effective);
+        } else {
+            db.jdbc().sql("""
+                            update hr.hire_handoff set transfer_request_id = :r, version = version + 1
+                             where tenant_id = :t and id = :id""")
+                    .param("r", change.requestId()).param("t", tenant()).param("id", hireId).update();
+        }
+        audit.record(new BusinessAction("TRANSFER_HIRE_HANDOFF", "hr", "hire_handoff", hireId, h.legalEntityId(),
+                details("employmentId", h.matchedEmploymentId(), "requestId", change.requestId(),
+                        "status", change.status(), "salaryRequestId", salary == null ? null : salary.requestId())));
+        return new Transferred(find(hireId).orElseThrow(), change, salary);
+    }
+
+    /**
+     * The job change of a pending internal transfer completed its workflow (called by the assignment approvals in
+     * the People transaction): applied → PROCESSED + ACCEPTED; closed (rejected) → the request is cleared.
+     */
+    @HrTransactional
+    public void transferResolved(UUID proposalId, UUID assignmentId) {
+        Optional<Handoff> h = db.jdbc().sql("""
+                        select * from hr.hire_handoff where tenant_id = :t and transfer_request_id = :r
+                           and status = 'RECEIVED' for update""")
+                .param("t", tenant()).param("r", proposalId).query(this::map).optional();
+        if (h.isEmpty()) {
+            return;
+        }
+        if (assignmentId == null) {
+            db.jdbc().sql("""
+                            update hr.hire_handoff set transfer_request_id = null, version = version + 1
+                             where tenant_id = :t and id = :id""")
+                    .param("t", tenant()).param("id", h.get().hireId()).update();
+            return;
+        }
+        LocalDate effective = db.jdbc().sql("select valid_from from hr.assignment where tenant_id = :t and id = :id")
+                .param("t", tenant()).param("id", assignmentId).query(LocalDate.class).optional()
+                .orElse(h.get().startDate());
+        completeTransfer(h.get(), assignmentId, effective);
+    }
+
+    private void completeTransfer(Handoff h, UUID assignmentId, LocalDate effective) {
+        UUID person = db.jdbc().sql("select person_id from hr.employment where tenant_id = :t and id = :id")
+                .param("t", tenant()).param("id", h.matchedEmploymentId()).query(UUID.class).optional()
+                .orElse(h.matchedPersonId());
+        db.jdbc().sql("""
+                        update hr.hire_handoff set status = 'PROCESSED', person_id = :p, employment_id = :e,
+                               assignment_id = :a, transfer_request_id = null, processed_at = now(),
+                               processed_by = :u, version = version + 1
+                         where tenant_id = :t and id = :id""")
+                .param("p", person).param("e", h.matchedEmploymentId()).param("a", assignmentId)
+                .param("u", TenantContext.current().userAccountId()).param("t", tenant()).param("id", h.hireId())
+                .update();
+        outbox.publish(new HireHandoffProcessed(tenant(), h.legalEntityId(), h.hireId(), HireHandoffProcessed.ACCEPTED,
+                person, h.matchedEmploymentId(), assignmentId, null, null, null, effective), "hire_handoff",
+                h.hireId());
+    }
+
+    private static void requireTransfer(Handoff h) {
+        if (!"INTERNAL_TRANSFER".equals(h.handoffType())) {
+            throw ApiException.unprocessable("handoff-not-internal-transfer",
+                    "Only an internal transfer is applied as a job change");
+        }
+        if (!"RECEIVED".equals(h.status())) {
+            throw ApiException.conflict("handoff-not-open", "The hand-off is " + h.status());
+        }
+        if (h.matchedEmploymentId() == null) {
+            throw ApiException.unprocessable("employment-not-active",
+                    "The internal transfer names no existing employment");
+        }
+    }
+
+    private static AssignmentService.Attributes attributes(Map<String, Object> asg) {
+        return new AssignmentService.Attributes(uuid(asg, "orgUnitId"), uuid(asg, "positionId"),
+                uuid(asg, "jobTitleId"), uuid(asg, "gradeId"), uuid(asg, "managerEmploymentId"),
+                uuid(asg, "workLocationId"), null, null, decimal(asg, "fte"));
     }
 
     @HrTransactional
@@ -289,19 +494,97 @@ public class HireHandoffService {
         return find(hireId).orElseThrow();
     }
 
-    /** HR has applied an amendment / withdrawal flagged after processing. */
+    /**
+     * HR has handled an amendment / withdrawal flagged after processing (PPL-P2C-09): cancelled the pre-hire, started
+     * a separation, or applied the change through assignment / contract / salary. The note of what was done is
+     * mandatory (1..500) and audited ({@code RESOLVE_HIRE_HANDOFF_REVIEW}).
+     */
     @HrTransactional
-    public Handoff resolveReview(UUID hireId) {
+    public Handoff resolveReview(UUID hireId, String resolution) {
+        String note = resolution == null ? "" : resolution.strip();
+        if (note.isEmpty() || note.length() > 500) {
+            throw ApiException.unprocessable("resolution-note-required",
+                    "Write what was done to resolve the review (1..500 characters)",
+                    Map.of("fields", List.of("resolution")));
+        }
         Handoff h = lock(hireId);
         requireScope(h);
+        if (!h.needsReview()) {
+            throw ApiException.conflict("handoff-no-review", "The hand-off has no open review");
+        }
         db.jdbc().sql("""
-                        update hr.hire_handoff set needs_review = false, version = version + 1
+                        update hr.hire_handoff set needs_review = false, review_resolution = :r,
+                               review_resolved_at = now(), review_resolved_by = :u, version = version + 1
                          where tenant_id = :t and id = :id""")
-                .param("t", tenant()).param("id", hireId).update();
+                .param("r", note).param("u", TenantContext.current().userAccountId()).param("t", tenant())
+                .param("id", hireId).update();
+        audit.record(new BusinessAction("RESOLVE_HIRE_HANDOFF_REVIEW", "hr", "hire_handoff", hireId,
+                h.legalEntityId(), details("reviewNote", h.reviewNote(), "resolution", note,
+                        "employmentId", h.employmentId())));
         return find(hireId).orElseThrow();
     }
 
     // ------------------------------------------------------------------------------------------------ helpers
+
+    /**
+     * PPL-P2C-13: the primary salary account from the pulled Bank group, from the hire date. A validation failure or
+     * missing data never fails the accept: the account is skipped with {@code handoff-bank-skipped}.
+     */
+    private boolean bank(Handoff h, Optional<HireHandoffSource.Package> pkg, UUID personId, LocalDate hireDate,
+            List<Warning> warnings) {
+        if (pkg.isEmpty()) {
+            return false;
+        }
+        HireHandoffSource.Bank b = pkg.get().bank();
+        if (b == null) {
+            if (h.availableGroups().contains("BANK")) {
+                warnings.add(new Warning("handoff-bank-skipped", "missing",
+                        "The hand-off lists a bank account but Recruitment returned none: enter it by hand"));
+            }
+            return false;
+        }
+        BankAccountService.HandoffBank r = banks.createFromHireHandoff(personId, b.bankCode(), b.accountNumber(),
+                b.holderName(), hireDate);
+        if (!r.created()) {
+            warnings.add(new Warning("handoff-bank-skipped", r.skipCode(), "primary-exists".equals(r.skipCode())
+                    ? "The person already has a primary bank account; it was kept"
+                    : "The bank account of the hand-off failed validation (" + r.skipCode()
+                            + "): enter it by hand"));
+        }
+        r.warnings().forEach(w -> warnings.add(new Warning(w.code(), null, w.message())));
+        return r.created();
+    }
+
+    /** PPL-P2C-12: the gender code against Core's {@code GENDER} list, the error names the field. */
+    private String handoffGender(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String v = value.strip();
+        if (!masterData.isValidCode(PersonKeys.CL_GENDER, v, clock.today())) {
+            throw unknownCode("person.genderCode", PersonKeys.CL_GENDER, v);
+        }
+        return v;
+    }
+
+    /** PPL-P2C-12: the nationality against Core's {@code core.country} (ISO 3166-1 alpha-2). */
+    private String handoffNationality(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String v = value.strip().toUpperCase(java.util.Locale.ROOT);
+        Map<String, MasterData.Label> countries = masterData.nationalities();
+        if (!v.matches("[A-Z]{2}") || (!countries.isEmpty() && !countries.containsKey(v))) {
+            throw unknownCode("person.nationalityCode", "COUNTRY", v);
+        }
+        return v;
+    }
+
+    private static ApiException unknownCode(String field, String list, String value) {
+        return ApiException.unprocessable("unknown-code", "Code " + value + " of " + field + " is not an active "
+                + "value of list " + list + ": choose the right code and accept again",
+                Map.of("list", list, "value", value, "field", field, "fields", List.of(field)));
+    }
 
     private void requireScope(Handoff h) {
         if (!authz.hasTenantWidePermission(PeoplePermissions.EMPLOYMENT_CREATE)
@@ -363,7 +646,9 @@ public class HireHandoffService {
                 rs.getObject("employment_id", UUID.class), rs.getString("reject_code"),
                 rs.getString("reject_reason"), rs.getTimestamp("received_at").toInstant(),
                 rs.getTimestamp("processed_at") == null ? null : rs.getTimestamp("processed_at").toInstant(),
-                rs.getInt("version"));
+                rs.getInt("version"), rs.getString("review_resolution"),
+                rs.getTimestamp("review_resolved_at") == null ? null : rs.getTimestamp("review_resolved_at").toInstant(),
+                rs.getObject("transfer_request_id", UUID.class), rs.getObject("assignment_id", UUID.class));
     }
 
     private static UUID uuid(Map<String, Object> m, String key) {
