@@ -12,12 +12,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.AuditLog.BusinessAction;
 import vn.yourhrm.core.api.MasterData;
+import vn.yourhrm.core.api.Notifications;
+import vn.yourhrm.core.api.Notifications.Audience;
+import vn.yourhrm.core.api.Notifications.Recipients;
+import vn.yourhrm.core.api.Notifications.SendRequest;
 import vn.yourhrm.people.api.HireHandoffProcessed;
 import vn.yourhrm.people.api.HireHandoffSource;
 import vn.yourhrm.people.api.PeoplePermissions;
@@ -62,6 +68,8 @@ import vn.yourhrm.shared.common.time.BusinessClock;
 @Service
 public class HireHandoffService {
 
+    private static final Logger log = LoggerFactory.getLogger(HireHandoffService.class);
+
     /** A hand-off as listed / shown to HR (no P3). */
     public record Handoff(UUID hireId, String handoffType, UUID legalEntityId, UUID applicationId, UUID offerId,
             Integer offerVersion, UUID matchedPersonId, UUID matchedEmploymentId, String familyName,
@@ -69,7 +77,8 @@ public class HireHandoffService {
             String nationalityCode, LocalDate startDate, Map<String, Object> assignment, boolean workPermitRequired,
             List<String> availableGroups, String sourceChannel, int amendSeq, boolean needsReview, String reviewNote,
             String status, UUID personId, UUID employmentId, String rejectCode, String rejectReason,
-            Instant receivedAt, Instant processedAt, int version) {
+            Instant receivedAt, Instant processedAt, int version, String reviewResolution,
+            Instant reviewResolvedAt) {
     }
 
     /** What arrived in the event (parsed by the consumer from the JSON payload, never Recruitment's classes). */
@@ -115,11 +124,12 @@ public class HireHandoffService {
     private final AuthorizationService authz;
     private final AuditLog audit;
     private final MasterData masterData;
+    private final Notifications notifications;
     private final BusinessClock clock;
 
     public HireHandoffService(HrDb db, HrJson json, HrOutbox outbox, HireService hires, BankAccountService banks,
             ObjectProvider<HireHandoffSource> source, AuthorizationService authz, AuditLog audit,
-            MasterData masterData, BusinessClock clock) {
+            MasterData masterData, Notifications notifications, BusinessClock clock) {
         this.db = db;
         this.json = json;
         this.outbox = outbox;
@@ -129,6 +139,7 @@ public class HireHandoffService {
         this.authz = authz;
         this.audit = audit;
         this.masterData = masterData;
+        this.notifications = notifications;
         this.clock = clock;
     }
 
@@ -178,7 +189,7 @@ public class HireHandoffService {
                     .param("seq", amendSeq).param("ov", offerVersion).param("sd", startDate)
                     .param("asg", assignmentJson).param("t", tenant()).param("id", hireId).update();
         } else {
-            flag(hireId, amendSeq, "Recruitment amended the hire after it was processed (" + changedGroups
+            flag(h.get(), amendSeq, "AMENDED", "Recruitment amended the hire after it was processed (" + changedGroups
                     + "): apply the change in People");
         }
         return true;
@@ -196,7 +207,7 @@ public class HireHandoffService {
                              where tenant_id = :t and id = :id""")
                     .param("rc", reasonCode).param("t", tenant()).param("id", hireId).update() > 0;
             case "PROCESSED" -> {
-                flag(hireId, h.get().amendSeq(), "Recruitment withdrew the hire (" + reasonCode
+                flag(h.get(), h.get().amendSeq(), "WITHDRAWN", "Recruitment withdrew the hire (" + reasonCode
                         + "): cancel the pre-hire in People");
                 yield true;
             }
@@ -204,12 +215,29 @@ public class HireHandoffService {
         };
     }
 
-    private void flag(UUID hireId, int amendSeq, String note) {
+    /**
+     * PPL-P2C-09: never cancels nor applies by itself; flags the hand-off and notifies the holders of
+     * {@code hr.employment.create} on its legal entity ({@code hr.HireHandoffNeedsReview}, in-app + e-mail, no
+     * personal data in the payload).
+     */
+    private void flag(Handoff h, int amendSeq, String changeType, String note) {
         db.jdbc().sql("""
                         update hr.hire_handoff set needs_review = true, review_note = :note, amend_seq = :seq,
                                version = version + 1
                          where tenant_id = :t and id = :id""")
-                .param("note", note).param("seq", amendSeq).param("t", tenant()).param("id", hireId).update();
+                .param("note", note).param("seq", amendSeq).param("t", tenant()).param("id", h.hireId()).update();
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("changeType", changeType);
+        payload.put("startDate", h.startDate() == null ? "" : h.startDate().toString());
+        try {
+            notifications.send(new SendRequest(HireHandoffNotificationTemplates.EVENT_NEEDS_REVIEW, "hr",
+                    new Recipients(null, List.of(Audience.permission(PeoplePermissions.EMPLOYMENT_CREATE,
+                            new AuthorizationTarget.LegalEntity(h.legalEntityId())))),
+                    payload, "hire_handoff", h.hireId(), "/people/hire-handoffs?review=" + h.hireId(),
+                    "hire-handoff-review:" + h.hireId() + ":" + changeType + ":" + amendSeq, null));
+        } catch (RuntimeException e) {
+            log.warn("Review notification of hire hand-off {} failed: {}", h.hireId(), e.getMessage());
+        }
     }
 
     // ------------------------------------------------------------------------------------------------ HR side
@@ -315,15 +343,33 @@ public class HireHandoffService {
         return find(hireId).orElseThrow();
     }
 
-    /** HR has applied an amendment / withdrawal flagged after processing. */
+    /**
+     * HR has handled an amendment / withdrawal flagged after processing (PPL-P2C-09): cancelled the pre-hire, started
+     * a separation, or applied the change through assignment / contract / salary. The note of what was done is
+     * mandatory (1..500) and audited ({@code RESOLVE_HIRE_HANDOFF_REVIEW}).
+     */
     @HrTransactional
-    public Handoff resolveReview(UUID hireId) {
+    public Handoff resolveReview(UUID hireId, String resolution) {
+        String note = resolution == null ? "" : resolution.strip();
+        if (note.isEmpty() || note.length() > 500) {
+            throw ApiException.unprocessable("resolution-note-required",
+                    "Write what was done to resolve the review (1..500 characters)",
+                    Map.of("fields", List.of("resolution")));
+        }
         Handoff h = lock(hireId);
         requireScope(h);
+        if (!h.needsReview()) {
+            throw ApiException.conflict("handoff-no-review", "The hand-off has no open review");
+        }
         db.jdbc().sql("""
-                        update hr.hire_handoff set needs_review = false, version = version + 1
+                        update hr.hire_handoff set needs_review = false, review_resolution = :r,
+                               review_resolved_at = now(), review_resolved_by = :u, version = version + 1
                          where tenant_id = :t and id = :id""")
-                .param("t", tenant()).param("id", hireId).update();
+                .param("r", note).param("u", TenantContext.current().userAccountId()).param("t", tenant())
+                .param("id", hireId).update();
+        audit.record(new BusinessAction("RESOLVE_HIRE_HANDOFF_REVIEW", "hr", "hire_handoff", hireId,
+                h.legalEntityId(), details("reviewNote", h.reviewNote(), "resolution", note,
+                        "employmentId", h.employmentId())));
         return find(hireId).orElseThrow();
     }
 
@@ -449,7 +495,8 @@ public class HireHandoffService {
                 rs.getObject("employment_id", UUID.class), rs.getString("reject_code"),
                 rs.getString("reject_reason"), rs.getTimestamp("received_at").toInstant(),
                 rs.getTimestamp("processed_at") == null ? null : rs.getTimestamp("processed_at").toInstant(),
-                rs.getInt("version"));
+                rs.getInt("version"), rs.getString("review_resolution"),
+                rs.getTimestamp("review_resolved_at") == null ? null : rs.getTimestamp("review_resolved_at").toInstant());
     }
 
     private static UUID uuid(Map<String, Object> m, String key) {

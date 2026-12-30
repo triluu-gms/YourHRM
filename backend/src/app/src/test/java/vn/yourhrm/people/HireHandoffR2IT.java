@@ -155,4 +155,43 @@ class HireHandoffR2IT extends EmploymentTestSupport {
         assertThat(ADMIN.queryForObject("select gender_code || ':' || nationality_code from hr.person where id = ?",
                 String.class, person)).isEqualTo("F:VN");
     }
+
+    @Test
+    void aWithdrawalAfterProcessingNotifiesHrAndTheReviewClosesOnlyWithANote() throws Exception {
+        World w = employmentWorld("r2h-review");
+        PersonTestData.codes(ADMIN, w.tenant());
+        UUID hireId = received(w, TODAY.plusDays(15));
+        stub(hireId, "001196000415", null);
+        var r = postJson(w.hr(), "/api/v1/people/hire-handoffs/" + hireId + "/accept", ACCEPT)
+                .andExpect(status().isOk());
+        UUID employment = UUID.fromString(read(r, "$.hire.employmentId"));
+
+        // no review open yet
+        postJson(w.hr(), "/api/v1/people/hire-handoffs/" + hireId + "/review-done", "{\"resolution\":\"x\"}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("handoff-no-review"));
+
+        deliver(w, "rec.HireWithdrawn", """
+                {"hireId":"%s","employmentId":"%s","reasonCode":"CANDIDATE_RENEGED"}""".formatted(hireId, employment));
+        assertThat(ADMIN.queryForObject("select status || ':' || needs_review from hr.hire_handoff where id = ?",
+                String.class, hireId)).isEqualTo("PROCESSED:true");
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from core.notification where tenant_id = ? and event_code = 'hr.HireHandoffNeedsReview'
+                   and recipient_user_id = ?""", Long.class, w.tenant(), w.hr().userId())).isPositive();
+        // the pre-hire is not cancelled by itself
+        assertThat(ADMIN.queryForObject("select status from hr.employment where id = ?", String.class, employment))
+                .isNotEqualTo("CANCELLED");
+
+        postJson(w.hr(), "/api/v1/people/hire-handoffs/" + hireId + "/review-done", "{}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("resolution-note-required"));
+        postJson(w.hr(), "/api/v1/people/hire-handoffs/" + hireId + "/review-done",
+                "{\"resolution\":\"Đã hủy tuyển (ứng viên không nhận việc)\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.needsReview").value(false))
+                .andExpect(jsonPath("$.reviewResolution").value("Đã hủy tuyển (ứng viên không nhận việc)"));
+        assertThat(ADMIN.queryForObject("""
+                select change ->> 'resolution' from audit.audit_event where tenant_id = ?
+                   and action = 'RESOLVE_HIRE_HANDOFF_REVIEW' and object_id = ?""", String.class, w.tenant(), hireId))
+                .isEqualTo("Đã hủy tuyển (ứng viên không nhận việc)");
+    }
 }

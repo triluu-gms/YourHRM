@@ -118,9 +118,13 @@ class HireHandoffController {
         return handoffs.reject(hireId, b.reasonCode(), b.reason());
     }
 
+    /** PPL-P2C-09: the note of what was done is mandatory (1..500). */
+    record ReviewDoneBody(String resolution) {
+    }
+
     @PostMapping("/{hireId}/review-done")
     @RequiresPermission(PeoplePermissions.EMPLOYMENT_CREATE)
-    Handoff reviewDone(@PathVariable UUID hireId) {
-        return handoffs.resolveReview(hireId);
+    Handoff reviewDone(@PathVariable UUID hireId, @RequestBody(required = false) ReviewDoneBody b) {
+        return handoffs.resolveReview(hireId, b == null ? null : b.resolution());
     }
 }
