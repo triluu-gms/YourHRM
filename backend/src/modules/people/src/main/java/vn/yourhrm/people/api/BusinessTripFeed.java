@@ -9,8 +9,10 @@ import java.util.UUID;
  * claims and cash advances. Called by the event-bus adapter inside the tenant's {@code TenantContext}; idempotent on
  * {@code eventId} ({@code hr.inbox_message}).
  *
- * <p>PPL-INTEGRATE: T&amp;A (BR-ATT-070, P2) - publish {@code att.BusinessTripApproved} / its change and cancellation
- * and wire the adapter to {@link #businessTripChanged}; T&amp;A has no such event yet.
+ * <p>ATT-P2C-08 (decision-log §21): wired by the bus consumer {@code vn.yourhrm.integration.AttBusinessTripFeedAdapter}
+ * in the app module (People may not depend on T&amp;A), deduped on the id of T&amp;A's outbox event. Fields of the same
+ * name, {@code status} kept; {@code durationDays}, {@code projectCode} and {@code retro} are dropped. A changed trip
+ * arrives as CANCELLED + APPROVED, or APPROVED again with the same {@code tripId} (the projection is overwritten).
  */
 public interface BusinessTripFeed {
 
