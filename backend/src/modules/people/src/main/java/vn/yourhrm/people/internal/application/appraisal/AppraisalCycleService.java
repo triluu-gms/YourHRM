@@ -488,7 +488,8 @@ public class AppraisalCycleService {
                         where e.tenant_id = :t and a.cycle_id = :c and pa.org_unit_id = :ou
                           and a.status = 'DRAFT' and a.goals_status in ('DRAFT','RETURNED')
                           and not exists (select 1 from hr.kpi_goal x where x.tenant_id = a.tenant_id
-                                           and x.appraisal_id = a.id and x.parent_goal_id = :g)""")
+                                           and x.appraisal_id = a.id and x.parent_goal_id = :g
+                                           and x.status = 'ACTIVE')""")
                 .param("t", tenant()).param("asOf", asOf).param("c", cycleId).param("ou", g.orgUnitId())
                 .param("g", goalId).query(UUID.class).list();
         for (UUID a : targets) {

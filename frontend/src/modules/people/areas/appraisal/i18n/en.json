@@ -234,7 +234,15 @@
     "finalised": "Probation appraisal finalised",
     "cancel": "Cancel appraisal",
     "cancelConfirm": "Cancel this appraisal?",
-    "cancelled": "Appraisal cancelled"
+    "cancelled": "Appraisal cancelled",
+    "reopenGoals": "Reopen goals",
+    "reopenHint": "The goals go back to the employee to be changed and submitted again. Goals with progress check-ins are never edited: a changed one is replaced and kept as history.",
+    "reopenReason": "Reason",
+    "goalsReopened": "Goals reopened",
+    "reopenedWith": "Goals reopened: {reason}",
+    "supersededGoals": "Replaced goals (history, not scored)",
+    "supersededAt": "Replaced at",
+    "supersededReason": "Reason"
   },
   "review": {
     "selfTitle": "Self review",

@@ -40,6 +40,21 @@ public class AppraisalAccess {
         this.access = access;
     }
 
+    /** The permissions that let a user steer an appraisal: the line manager or HR (PPL-P2C-06/08). */
+    public static final List<String> MANAGE = List.of(PeoplePermissions.APPRAISAL_REVIEW,
+            PeoplePermissions.APPRAISAL_UPDATE);
+
+    /** Reason of the {@code @PublicEndpoint} handlers open to the line manager or HR. */
+    public static final String MANAGE_REASON = "PPL-P2C-06/08: hr.appraisal.review (line manager) or "
+            + "hr.appraisal.update (HR), checked in the service (403 none held, 404 out of scope)";
+
+    /** 403 when the user holds none of {@code permissions}. */
+    public void requireAnyOf(List<String> permissions) {
+        if (permissions.stream().noneMatch(authz::hasPermission)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "permission-required", "Needs one of " + permissions);
+        }
+    }
+
     /** 403 when the user holds none of {@link #READ}. */
     public void requireAnyHeld() {
         if (READ.stream().noneMatch(authz::hasPermission)) {

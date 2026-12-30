@@ -111,6 +111,8 @@ export const useReview = (actor: AppraisalActor) =>
   useAppraisalMutation((v: { id: UUID; body: ReviewInput; submit: boolean }) =>
     v.submit ? appraisalApi.submitReview(actor, v.id, v.body) : appraisalApi.saveReview(actor, v.id, v.body),
   );
+export const useReopenGoals = () =>
+  useAppraisalMutation((v: { id: UUID; reason: string; version: number }) => appraisalApi.reopenGoals(v.id, v.reason, v.version));
 export const useAddPeers = () => useAppraisalMutation((v: { id: UUID; employmentIds: UUID[] }) => appraisalApi.addPeers(v.id, v.employmentIds));
 export const useCancelAppraisal = () => useAppraisalMutation((v: { id: UUID; version: number }) => appraisalApi.cancelAppraisal(v.id, v.version));
 export const useFinaliseProbation = () =>

@@ -149,4 +149,84 @@ class AppraisalGapsP2cIT extends ContractTestBase {
         mvc.perform(get(BASE + "/me/appraisals/" + l.mgrApr() + "/cycle-goals").with(as(l.t().employeeUser())))
                 .andExpect(status().isNotFound());
     }
+
+    // ------------------------------------------------------------------------------------------------ PPL-P2C-08
+
+    @Test
+    void reopenedGoalsSupersedeGoalsWithCheckins() throws Exception {
+        Launched l = launched("p2c08-reopen", false);
+        Team t = l.t();
+        String me = BASE + "/me/appraisals/" + l.apr();
+        String goals = """
+                {"version":%d,"goals":[
+                  {"goalKind":"KPI","title":"Doanh thu","kpiId":"%s","targetValue":100,"weight":60},
+                  {"goalKind":"OBJECTIVE","title":"Sản phẩm mới","weight":40}]}""";
+        putJson(t.employeeUser(), me + "/goals", goals.formatted(version(l.apr()), l.kpi())).andExpect(status().isOk());
+        postJson(t.employeeUser(), me + "/goals/submit", "{\"version\":" + version(l.apr()) + "}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.goalsStatus").value("SUBMITTED"));
+        UUID instance = ADMIN.queryForObject("select goals_workflow_instance_id from hr.appraisal where id = ?",
+                UUID.class, l.apr());
+        assertThat(instance).isNotNull();
+
+        String reopen = BASE + "/appraisals/" + l.apr() + "/goals/reopen";
+        // the employee cannot reopen; the reason is required
+        postJson(t.employeeUser(), reopen, "{\"reason\":\"x\",\"version\":" + version(l.apr()) + "}")
+                .andExpect(status().isForbidden());
+        postJson(t.managerUser(), reopen, "{\"reason\":\" \",\"version\":" + version(l.apr()) + "}")
+                .andExpect(status().is(422)).andExpect(jsonPath("$.code").value("reason-required"));
+        // the line manager reopens a pending proposal: the approval is cancelled
+        postJson(t.managerUser(), reopen, "{\"reason\":\"Sửa chỉ tiêu\",\"version\":" + version(l.apr()) + "}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.goalsStatus").value("RETURNED"))
+                .andExpect(jsonPath("$.goalsReopenReason").value("Sửa chỉ tiêu"));
+        assertThat(ADMIN.queryForObject("select status from core.workflow_instance where id = ?", String.class,
+                instance)).isEqualTo("CANCELLED");
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from audit.audit_event where object_id = ? and action = 'APPRAISAL_GOALS_REOPENED'""",
+                Integer.class, l.apr())).isEqualTo(1);
+
+        // the manager sets the goals (approved at once); the employee records progress on the KPI
+        String detail = body(mvc.perform(get(me).with(as(t.employeeUser()))).andExpect(status().isOk()));
+        UUID kpiGoal = UUID.fromString(JsonPath.read(detail, "$.goals[0].id"));
+        UUID objective = UUID.fromString(JsonPath.read(detail, "$.goals[1].id"));
+        postJson(t.managerUser(), BASE + "/appraisals/" + l.apr() + "/goals/submit",
+                "{\"version\":" + version(l.apr()) + "}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.goalsStatus").value("APPROVED"));
+        postJson(t.employeeUser(), me + "/goals/" + kpiGoal + "/checkins", "{\"actualValue\":30}")
+                .andExpect(status().isCreated());
+
+        // mid-year HR reopens; the objective is resent unchanged (kept by id), the KPI's target changes
+        phase(l, "MID_REVIEW");
+        postJson(l.t().w().hr(), reopen, "{\"reason\":\"Thị trường thay đổi\",\"version\":" + version(l.apr())
+                + "}").andExpect(status().isOk());
+        String changed = """
+                {"version":%d,"goals":[
+                  {"id":"%s","goalKind":"KPI","title":"Doanh thu","kpiId":"%s","targetValue":80,"weight":50},
+                  {"id":"%s","goalKind":"OBJECTIVE","title":"Sản phẩm mới","weight":50}]}""";
+        putJson(t.employeeUser(), me + "/goals", changed.formatted(version(l.apr()), kpiGoal, l.kpi(), objective))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        assertThat(ADMIN.queryForMap("select status, superseded_reason from hr.kpi_goal where id = ?", kpiGoal))
+                .containsEntry("status", "SUPERSEDED").containsEntry("superseded_reason", "Thị trường thay đổi");
+        assertThat(ADMIN.queryForObject("select count(*) from hr.kpi_goal_checkin where goal_id = ?", Integer.class,
+                kpiGoal)).isEqualTo(1);
+        // the objective had no check-in: replaced by a new row like any goal without progress
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from hr.kpi_goal where appraisal_id = ? and status = 'ACTIVE'""", Integer.class,
+                l.apr())).isEqualTo(2);
+        mvc.perform(get(me).with(as(t.employeeUser()))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.goals.length()").value(3))
+                .andExpect(jsonPath("$.appraisal.goalsStatus").value("RETURNED"));
+        postJson(t.employeeUser(), me + "/goals/" + kpiGoal + "/checkins", "{\"actualValue\":40}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("goal-superseded"));
+        // 100 % over ACTIVE goals only (the superseded KPI's 60 does not count)
+        postJson(t.employeeUser(), me + "/goals/submit", "{\"version\":" + version(l.apr()) + "}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.goalsStatus").value("SUBMITTED"));
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from audit.audit_event where object_id = ? and action = 'APPRAISAL_GOAL_SUPERSEDED'""",
+                Integer.class, l.apr())).isEqualTo(1);
+
+        // closed from the self-review phase on
+        phase(l, "SELF_REVIEW");
+        postJson(t.managerUser(), reopen, "{\"reason\":\"Muộn\",\"version\":" + version(l.apr()) + "}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("goals-reopen-closed"));
+    }
 }

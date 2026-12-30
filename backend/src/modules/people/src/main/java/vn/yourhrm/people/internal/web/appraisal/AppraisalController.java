@@ -42,6 +42,9 @@ class AppraisalController {
     record GoalsRequest(List<GoalItem> goals, Integer version) {
     }
 
+    record ReopenRequest(String reason, Integer version) {
+    }
+
     record VersionRequest(Integer version) {
     }
 
@@ -77,6 +80,13 @@ class AppraisalController {
     @RequiresPermission(PeoplePermissions.APPRAISAL_REVIEW)
     public AppraisalView submitGoals(@PathVariable UUID id, @RequestBody VersionRequest req) {
         return appraisals.submitGoals(id, Actor.MANAGER, req.version());
+    }
+
+    /** PPL-P2C-08: the line manager or HR reopens submitted / approved goals, with a reason. */
+    @PostMapping("/appraisals/{id}/goals/reopen")
+    @PublicEndpoint(reason = AppraisalAccess.MANAGE_REASON)
+    public AppraisalView reopenGoals(@PathVariable UUID id, @RequestBody ReopenRequest req) {
+        return appraisals.reopenGoals(id, req.reason(), req.version());
     }
 
     @PostMapping("/appraisals/{id}/goals/{goalId}/checkins")

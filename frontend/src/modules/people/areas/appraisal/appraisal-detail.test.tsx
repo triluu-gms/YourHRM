@@ -262,7 +262,7 @@ describe('appraisal p2c screens', () => {
       version: 7,
       goals: [
         { ...toGoalItems([goal])[0] },
-        { goalKind: 'KPI', title: 'Customer NPS', description: null, kpiId: null, unit: null, targetValue: null, weight: null, parentGoalId: null, parentIndex: null, sortOrder: 1 },
+        { goalKind: 'KPI', title: 'Customer NPS', description: null, kpiId: null, unit: null, targetValue: null, weight: null, parentGoalId: null, parentIndex: null, sortOrder: 1, id: null },
       ],
     });
   });
@@ -293,5 +293,37 @@ describe('appraisal p2c screens', () => {
     expect(await screen.findByText('NPS – Net promoter score')).toBeInTheDocument();
     await user.click(within(drawer).getAllByLabelText('Parent goal')[0]!);
     expect(await screen.findByText('Grow 20%')).toBeInTheDocument();
+  });
+
+  it('reopens approved goals with a reason and lists replaced goals as history (PPL-P2C-08)', async () => {
+    let body: unknown = null;
+    const old: GoalView = { ...goal, id: 'g-old', title: 'Old revenue', status: 'SUPERSEDED', supersededAt: '2026-03-01T03:00:00Z', supersededReason: 'Market change' };
+    const detail: AppraisalDetail = {
+      appraisal: { ...appraisal, status: 'DRAFT', goalsStatus: 'APPROVED', managerScore: null, proposedRatingCode: null },
+      cycle: { ...cycle, phase: 'MID_REVIEW' },
+      template,
+      goals: [goal, old],
+      checkins: [],
+      reviews: [],
+    };
+    server.use(
+      http.get(`${API}/core/me`, () => HttpResponse.json(me(P.APPRAISAL_REVIEW))),
+      http.get(`${API}/people/appraisals/${APPRAISAL}`, () => HttpResponse.json(detail)),
+      http.post(`${API}/people/appraisals/${APPRAISAL}/goals/reopen`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ ...detail.appraisal, goalsStatus: 'RETURNED' });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<AppraisalDetailPage appraisalId={APPRAISAL} />);
+    expect(await screen.findByText('Replaced goals (history, not scored)')).toBeInTheDocument();
+    expect(screen.getByText('Market change')).toBeInTheDocument();
+    expect(toGoalItems([goal, old]).map((g) => g.id)).toEqual([GOAL]);
+    await user.click(screen.getByRole('button', { name: 'Reopen goals' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Reason'), 'Targets changed mid-year');
+    await user.click(within(dialog).getByRole('button', { name: 'Reopen goals' }));
+    await waitFor(() => expect(body).toEqual({ reason: 'Targets changed mid-year', version: 7 }));
   });
 });

@@ -11,6 +11,7 @@ import { PeoplePermissions as P } from '../../permissions';
 import {
   APPRAISAL_READ,
   GOAL_KINDS,
+  isActiveGoal,
   toGoalItems,
   type AppraisalActor,
   type AppraisalDetail,
@@ -29,6 +30,7 @@ import {
   useKpis,
   useMyCycleGoals,
   useMyKpis,
+  useReopenGoals,
   useReview,
   useSaveGoals,
   useSubmitGoals,
@@ -42,6 +44,18 @@ export function goalsEditable(d: AppraisalDetail): boolean {
   if (a.status === 'FINALISED' || a.status === 'CANCELLED') return false;
   if (!['DRAFT', 'RETURNED'].includes(a.goalsStatus ?? '')) return false;
   return a.appraisalType === 'PROBATION' || a.status === 'DRAFT';
+}
+
+/**
+ * PPL-P2C-08: the line manager / HR reopens submitted or approved goals of a cycle appraisal in GOAL_SETTING /
+ * MID_REVIEW (appraisal still DRAFT), or of a probation appraisal before the manager review is submitted.
+ */
+export function goalsReopenable(d: AppraisalDetail): boolean {
+  const a = d.appraisal;
+  if (a.status === 'FINALISED' || a.status === 'CANCELLED') return false;
+  if (!['SUBMITTED', 'APPROVED'].includes(a.goalsStatus ?? '')) return false;
+  if (a.appraisalType === 'PROBATION') return !d.reviews.some((r) => r.reviewerType === 'MANAGER' && r.status === 'SUBMITTED');
+  return a.status === 'DRAFT' && ['GOAL_SETTING', 'MID_REVIEW'].includes(d.cycle?.phase ?? '');
 }
 
 /** The review this actor writes is open: SELF in the self-review phase, MANAGER in the manager-review phase (probation: while open). */
@@ -143,7 +157,11 @@ function GoalsCard({ actor, detail }: { actor: AppraisalActor; detail: Appraisal
   const submit = useSubmitGoals(actor);
   const [editing, setEditing] = useState(false);
   const [checkingIn, setCheckingIn] = useState<GoalView | null>(null);
+  const [reopening, setReopening] = useState(false);
   const editable = goalsEditable(detail);
+  const reopenable = actor === 'MANAGER' && goalsReopenable(detail);
+  const active = detail.goals.filter(isActiveGoal);
+  const superseded = detail.goals.filter((g) => !isActiveGoal(g));
   const closed = a.status === 'FINALISED' || a.status === 'CANCELLED';
   const titleOf = (id: UUID) => detail.goals.find((g) => g.id === id)?.title ?? '';
 
@@ -161,7 +179,11 @@ function GoalsCard({ actor, detail }: { actor: AppraisalActor; detail: Appraisal
       size="small"
       title={ta('detail.goals')}
       extra={
-        editable ? (
+        reopenable ? (
+          <Button size="small" onClick={() => setReopening(true)}>
+            {ta('detail.reopenGoals')}
+          </Button>
+        ) : editable ? (
           <Space>
             <Button size="small" onClick={() => setEditing(true)}>
               {ta('detail.editGoals')}
@@ -173,8 +195,11 @@ function GoalsCard({ actor, detail }: { actor: AppraisalActor; detail: Appraisal
         ) : null
       }
     >
+      {a.goalsStatus === 'RETURNED' && a.goalsReopenReason && (
+        <Typography.Paragraph type="warning">{ta('detail.reopenedWith', { reason: a.goalsReopenReason })}</Typography.Paragraph>
+      )}
       <DataTable<GoalView>
-        data={detail.goals}
+        data={active}
         locale={{ emptyText: ta('detail.noGoals') }}
         columns={[
           { title: ta('goals.kind'), dataIndex: 'goalKind', render: (v: string) => ta(`goalKinds.${v}`, { defaultValue: v }) },
@@ -195,7 +220,7 @@ function GoalsCard({ actor, detail }: { actor: AppraisalActor; detail: Appraisal
             title: t('field.actions'),
             key: 'actions',
             render: (_, g) =>
-              !closed ? (
+              !closed && isActiveGoal(g) ? (
                 <Button type="link" size="small" onClick={() => setCheckingIn(g)}>
                   {ta('detail.checkin')}
                 </Button>
@@ -203,6 +228,23 @@ function GoalsCard({ actor, detail }: { actor: AppraisalActor; detail: Appraisal
           },
         ]}
       />
+      {superseded.length > 0 && (
+        <>
+          <Divider orientation="left" plain>
+            {ta('detail.supersededGoals')}
+          </Divider>
+          <DataTable<GoalView>
+            data={superseded}
+            columns={[
+              { title: ta('goals.title'), dataIndex: 'title' },
+              { title: ta('goals.target'), key: 'target', align: 'right', render: (_, g) => (g.targetValue == null ? '—' : `${g.targetValue} ${g.unit ?? ''}`) },
+              { title: ta('goals.actual'), dataIndex: 'actualValue', align: 'right', render: (v: number | null) => v ?? '—' },
+              { title: ta('detail.supersededAt'), dataIndex: 'supersededAt', render: (v: string | null) => (v ? formatDateTime(v) : '—') },
+              { title: ta('detail.supersededReason'), dataIndex: 'supersededReason', render: (v: string | null) => v ?? '—' },
+            ]}
+          />
+        </>
+      )}
       {detail.checkins.length > 0 && (
         <>
           <Divider orientation="left" plain>
@@ -222,6 +264,7 @@ function GoalsCard({ actor, detail }: { actor: AppraisalActor; detail: Appraisal
       )}
       <GoalsEditor actor={actor} detail={detail} open={editing} onClose={() => setEditing(false)} />
       <CheckinModal actor={actor} appraisalId={a.id} goal={checkingIn} onClose={() => setCheckingIn(null)} />
+      <ReopenGoalsModal detail={detail} open={reopening} onClose={() => setReopening(false)} />
     </Card>
   );
 }
@@ -278,6 +321,7 @@ function GoalsEditor({ actor, detail, open, onClose }: { actor: AppraisalActor; 
       parentGoalId: g.goalKind === 'KEY_RESULT' ? null : (g.parentGoalId ?? null),
       parentIndex: g.goalKind === 'KEY_RESULT' ? (g.parentIndex ?? null) : null,
       sortOrder: i,
+      id: g.id ?? null,
     }));
     try {
       await save.mutateAsync({ id: detail.appraisal.id, goals: items, version: detail.appraisal.version });
@@ -348,6 +392,40 @@ function GoalsEditor({ actor, detail, open, onClose }: { actor: AppraisalActor; 
         </Form.List>
       </Form>
     </FormDrawer>
+  );
+}
+
+function ReopenGoalsModal({ detail, open, onClose }: { detail: AppraisalDetail; open: boolean; onClose: () => void }) {
+  const { t: ta } = useTranslation(APPRAISAL_NS);
+  const fb = useFeedback();
+  const [form] = Form.useForm<{ reason: string }>();
+  const reopen = useReopenGoals();
+
+  useEffect(() => {
+    if (open) form.resetFields();
+  }, [open, form]);
+
+  const submit = async () => {
+    const v = await form.validateFields().catch(() => null);
+    if (!v) return;
+    try {
+      await reopen.mutateAsync({ id: detail.appraisal.id, reason: v.reason.trim(), version: detail.appraisal.version });
+      fb.done(ta('detail.goalsReopened'));
+      onClose();
+    } catch (e) {
+      if (!applyFieldErrors(form, e)) fb.failed(e);
+    }
+  };
+
+  return (
+    <Modal open={open} title={ta('detail.reopenGoals')} onOk={() => void submit()} okText={ta('detail.reopenGoals')} confirmLoading={reopen.isPending} onCancel={onClose}>
+      <Typography.Paragraph type="secondary">{ta('detail.reopenHint')}</Typography.Paragraph>
+      <Form form={form} layout="vertical">
+        <Form.Item name="reason" label={ta('detail.reopenReason')} rules={[{ required: true, whitespace: true, message: ta('cycles.required') }, { max: 500 }]}>
+          <Input.TextArea rows={3} maxLength={500} showCount />
+        </Form.Item>
+      </Form>
+    </Modal>
   );
 }
 
@@ -426,7 +504,7 @@ function ReviewCard({ actor, detail }: { actor: AppraisalActor; detail: Appraisa
   const type = actor === 'SELF' ? 'SELF' : 'MANAGER';
   const mine = detail.reviews.find((r) => r.reviewerType === type);
   const open = reviewOpen(detail, actor) && mine?.status !== 'SUBMITTED';
-  const scored = detail.goals.filter((g) => g.goalKind !== 'KEY_RESULT');
+  const scored = detail.goals.filter((g) => isActiveGoal(g) && g.goalKind !== 'KEY_RESULT');
   const tpl = detail.template;
   const max = tpl.scoreMax ?? 5;
   const probationManager = actor === 'MANAGER' && a.appraisalType === 'PROBATION';

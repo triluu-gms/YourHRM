@@ -9,10 +9,17 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
+import vn.yourhrm.core.api.AuditLog;
+import vn.yourhrm.core.api.AuditLog.BusinessAction;
+import vn.yourhrm.core.api.Notifications;
+import vn.yourhrm.core.api.Notifications.Audience;
+import vn.yourhrm.core.api.Notifications.Recipients;
+import vn.yourhrm.core.api.Notifications.SendRequest;
 import vn.yourhrm.core.api.OrgStructure;
 import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.internal.application.ApprovalSubjects;
@@ -98,11 +105,16 @@ public class AppraisalService {
     private final BusinessClock clock;
     private final AppraisalAccess appraisalAccess;
     private final ObjectProvider<OrgStructure> orgStructure;
+    private final AuditLog audit;
+    private final Notifications notifications;
 
     public AppraisalService(HrDb db, HrJson json, AppraisalRecords records, AppraisalConfigService config,
             AppraisalCycleService cycles, EmployeeAccess access, SelfServiceScope self, AuthorizationService authz,
             WorkflowService workflow, ContractRecords contracts, ProbationService probation, BusinessClock clock,
-            AppraisalAccess appraisalAccess, ObjectProvider<OrgStructure> orgStructure) {
+            AppraisalAccess appraisalAccess, ObjectProvider<OrgStructure> orgStructure, AuditLog audit,
+            Notifications notifications) {
+        this.audit = audit;
+        this.notifications = notifications;
         this.appraisalAccess = appraisalAccess;
         this.orgStructure = orgStructure;
         this.db = db;
@@ -158,7 +170,7 @@ public class AppraisalService {
                     a.employeeName(), a.appraisalType(), a.cycleId(), a.cycleCode(), a.templateId(), a.contractId(),
                     a.periodStart(), a.periodEnd(), a.status(), a.goalsStatus(), a.reviewerEmploymentId(),
                     a.selfScore(), null, null, null, null, null, null, null, null, null, a.employeeComment(), null,
-                    a.version());
+                    a.version(), a.goalsReopenReason());
         }
         return detail(a, reviews);
     }
@@ -280,14 +292,34 @@ public class AppraisalService {
                     + ", goals " + a.goalsStatus() + ")");
         }
         List<GoalItem> items = goals == null ? List.of() : goals;
-        db.jdbc().sql("""
-                        delete from hr.kpi_goal g where g.tenant_id = :t and g.appraisal_id = :a
-                           and not exists (select 1 from hr.kpi_goal_checkin c where c.tenant_id = g.tenant_id
-                                            and c.goal_id = g.id)""")
-                .param("t", tenant()).param("a", id).update();
-        if (!records.goalsOfAppraisal(id).isEmpty()) {
-            throw ApiException.conflict("goals-have-checkins", "Goals with progress check-ins cannot be replaced");
+        // PPL-P2C-08: a goal with progress check-ins (or an objective whose key results have some) is never edited in
+        // place nor deleted: sent back unchanged (same id) it stays, otherwise it is SUPERSEDED (kept, not scored)
+        List<GoalView> current = records.activeGoalsOfAppraisal(id);
+        Set<UUID> withCheckins = new HashSet<>(db.jdbc().sql("""
+                        select g.id from hr.kpi_goal g
+                         where g.tenant_id = :t and g.appraisal_id = :a and g.status = 'ACTIVE'
+                           and (exists (select 1 from hr.kpi_goal_checkin c where c.tenant_id = g.tenant_id
+                                         and c.goal_id = g.id)
+                                or exists (select 1 from hr.kpi_goal k where k.tenant_id = g.tenant_id
+                                            and k.parent_goal_id = g.id and k.status = 'SUPERSEDED'))""")
+                .param("t", tenant()).param("a", id).query(UUID.class).list());
+        Map<UUID, GoalView> locked = new LinkedHashMap<>();
+        for (GoalView g : current) {
+            if (withCheckins.contains(g.id())) {
+                locked.put(g.id(), g);
+            }
         }
+        for (GoalView g : current) {
+            if (withCheckins.contains(g.id()) && "KEY_RESULT".equals(g.goalKind()) && g.parentGoalId() != null) {
+                current.stream().filter(o -> o.id().equals(g.parentGoalId())).findFirst()
+                        .ifPresent(o -> locked.put(o.id(), o));
+            }
+        }
+        db.jdbc().sql("""
+                        delete from hr.kpi_goal g where g.tenant_id = :t and g.appraisal_id = :a and g.status = 'ACTIVE'
+                           and not (g.id = any(cast(:keep as uuid[])))""")
+                .param("t", tenant()).param("a", id).param("keep", locked.keySet().toArray(UUID[]::new)).update();
+        Set<UUID> kept = new HashSet<>();
         List<UUID> ids = new ArrayList<>();
         int i = 0;
         for (GoalItem g : items) {
@@ -307,18 +339,123 @@ public class AppraisalService {
                             "A goal cascades from a company / org-unit goal of the same cycle");
                 }
             }
-            ids.add(cycles.insertGoal(a.cycleId(), id, "INDIVIDUAL", null, new GoalInput("INDIVIDUAL", null, parent,
-                    g.kpiId(), kind, g.title(), g.description(), g.unit(), g.targetValue(),
-                    "KEY_RESULT".equals(kind) ? null : g.weight(), g.sortOrder() == null ? i : g.sortOrder()), kind));
+            BigDecimal weight = "KEY_RESULT".equals(kind) ? null : g.weight();
+            int order = g.sortOrder() == null ? i : g.sortOrder();
+            GoalView old = g.id() == null ? null : locked.get(g.id());
+            if (old != null && !kept.contains(old.id()) && unchanged(old, g, kind, parent, weight)) {
+                kept.add(old.id());
+                ids.add(old.id());
+                db.jdbc().sql("update hr.kpi_goal set sort_order = :o where tenant_id = :t and id = :id")
+                        .param("o", order).param("t", tenant()).param("id", old.id()).update();
+            } else {
+                ids.add(cycles.insertGoal(a.cycleId(), id, "INDIVIDUAL", null, new GoalInput("INDIVIDUAL", null,
+                        parent, g.kpiId(), kind, g.title(), g.description(), g.unit(), g.targetValue(), weight, order),
+                        kind));
+            }
             i++;
         }
+        String why = a.goalsReopenReason() == null ? "Mục tiêu được điều chỉnh" : a.goalsReopenReason();
+        for (GoalView old : locked.values()) {
+            if (kept.contains(old.id())) {
+                continue;
+            }
+            db.jdbc().sql("""
+                            update hr.kpi_goal set status = 'SUPERSEDED', superseded_at = now(), superseded_by = :actor,
+                                   superseded_reason = :r, updated_by = :actor, version = version + 1
+                             where tenant_id = :t and id = :id""")
+                    .param("actor", actor()).param("r", why).param("t", tenant()).param("id", old.id()).update();
+            audit.record(new BusinessAction("APPRAISAL_GOAL_SUPERSEDED", "hr", AppraisalCatalogues.SUBJECT_TYPE, id,
+                    a.legalEntityId(), Map.of("goalId", old.id().toString(), "goalTitle", old.title(), "reason", why)));
+        }
         touch(id);
-        return records.goalsOfAppraisal(id);
+        return records.activeGoalsOfAppraisal(id);
     }
 
-    /** A goal row of {@link #saveGoals}; {@code parentIndex}: the objective of a key result, by position. */
+    /**
+     * A goal row of {@link #saveGoals}; {@code parentIndex}: the objective of a key result, by position; {@code id}:
+     * the goal it was loaded from (a goal with check-ins sent back unchanged is kept, PPL-P2C-08).
+     */
     public record GoalItem(String goalKind, String title, String description, UUID kpiId, String unit,
-            BigDecimal targetValue, BigDecimal weight, UUID parentGoalId, Integer parentIndex, Integer sortOrder) {
+            BigDecimal targetValue, BigDecimal weight, UUID parentGoalId, Integer parentIndex, Integer sortOrder,
+            UUID id) {
+    }
+
+    private static boolean unchanged(GoalView old, GoalItem g, String kind, UUID parent, BigDecimal weight) {
+        return kind.equals(old.goalKind())
+                && Objects.equals(AppraisalConfigService.trim(g.title()), old.title())
+                && Objects.equals(AppraisalConfigService.trim(g.description()), old.description())
+                && Objects.equals(AppraisalConfigService.trim(g.unit()), old.unit())
+                && Objects.equals(g.kpiId(), old.kpiId()) && Objects.equals(parent, old.parentGoalId())
+                && same(g.targetValue(), old.targetValue()) && same(weight, old.weight());
+    }
+
+    private static boolean same(BigDecimal x, BigDecimal y) {
+        return x == null ? y == null : y != null && x.compareTo(y) == 0;
+    }
+
+    /**
+     * Reopens the submitted or approved individual goals of an appraisal (PPL-P2C-08): the line manager
+     * ({@code hr.appraisal.review}, never on their own appraisal) or HR ({@code hr.appraisal.update}); the employee
+     * cannot. A cycle appraisal while the cycle is in GOAL_SETTING or MID_REVIEW; a probation appraisal until the
+     * manager review is submitted. The reason (1..500) is required. The goals go back to RETURNED (a pending
+     * {@code hr.APPRAISAL_GOALS} approval is cancelled) to be edited and submitted again. Audited; the employee (and
+     * the manager when HR reopens) is notified.
+     */
+    @HrTransactional
+    public AppraisalView reopenGoals(UUID id, String reason, Integer version) {
+        appraisalAccess.requireAnyOf(AppraisalAccess.MANAGE);
+        AppraisalView a = records.appraisal(id);
+        boolean hr = access.can(PeoplePermissions.APPRAISAL_UPDATE, a.employmentId(), clock.today())
+                && !ownEmployments().contains(a.employmentId());
+        if (!hr) {
+            a = require(id, Actor.MANAGER);
+        }
+        AppraisalCycleService.checkVersion(a.version(), version);
+        String r = reason == null ? "" : reason.strip();
+        if (r.isEmpty() || r.length() > 500) {
+            throw ApiException.unprocessable("reason-required", "Give the reason for reopening (1..500 characters)");
+        }
+        boolean open;
+        if (a.probation()) {
+            open = !a.closed() && records.reviews(id).stream()
+                    .noneMatch(x -> "MANAGER".equals(x.reviewerType()) && "SUBMITTED".equals(x.status()));
+        } else {
+            open = !a.closed() && a.cycleId() != null
+                    && List.of("GOAL_SETTING", "MID_REVIEW").contains(records.cycle(a.cycleId()).phase());
+        }
+        if (!open) {
+            throw ApiException.conflict("goals-reopen-closed", "The goals can no longer be reopened");
+        }
+        if (!List.of("APPROVED", "SUBMITTED").contains(a.goalsStatus())) {
+            throw ApiException.conflict("goals-not-submitted", "Only submitted or approved goals are reopened");
+        }
+        UUID pending = db.jdbc().sql("select goals_workflow_instance_id from hr.appraisal where tenant_id = :t and id = :id")
+                .param("t", tenant()).param("id", id).query(UUID.class).optional().orElse(null);
+        if ("SUBMITTED".equals(a.goalsStatus()) && pending != null) {
+            workflow.cancelByOwner(pending, "Goals reopened: " + r);
+        }
+        List<GoalView> before = records.activeGoalsOfAppraisal(id);
+        db.jdbc().sql("""
+                        update hr.appraisal set goals_status = 'RETURNED', goals_reopen_reason = :r,
+                               goals_workflow_instance_id = null, updated_by = :actor, version = version + 1
+                         where tenant_id = :t and id = :id""")
+                .param("r", r).param("actor", actor()).param("t", tenant()).param("id", id).update();
+        audit.record(new BusinessAction("APPRAISAL_GOALS_REOPENED", "hr", AppraisalCatalogues.SUBJECT_TYPE, id,
+                a.legalEntityId(), Map.of("reason", r, "by", hr ? "HR" : "MANAGER", "goalsBefore",
+                        String.join(" | ", before.stream().map(g -> g.id() + ":" + g.title()).toList()))));
+        Map<String, Object> payload = Map.of("cycleCode", a.cycleCode() == null ? "" : a.cycleCode());
+        int v = a.version() + 1;
+        notifications.send(new SendRequest(AppraisalNotificationTemplates.GOALS_REOPENED, "hr",
+                new Recipients(null, List.of(Audience.employee(a.employmentId()))), payload,
+                AppraisalCatalogues.SUBJECT_TYPE, id, "/people/me/appraisals/" + id, "goals-reopened:" + id + ":" + v,
+                null));
+        if (hr && a.reviewerEmploymentId() != null) {
+            notifications.send(new SendRequest(AppraisalNotificationTemplates.GOALS_REOPENED, "hr",
+                    new Recipients(null, List.of(Audience.employee(a.reviewerEmploymentId()))), payload,
+                    AppraisalCatalogues.SUBJECT_TYPE, id, "/people/appraisals/" + id,
+                    "goals-reopened-manager:" + id + ":" + v, null));
+        }
+        return records.appraisal(id);
     }
 
     /**
@@ -334,7 +471,7 @@ public class AppraisalService {
             throw ApiException.conflict("goals-locked", "The goals were already submitted");
         }
         TemplateView t = config.template(a.templateId());
-        List<GoalView> scored = records.goalsOfAppraisal(id).stream()
+        List<GoalView> scored = records.activeGoalsOfAppraisal(id).stream()
                 .filter(g -> !"KEY_RESULT".equals(g.goalKind())).toList();
         if (t.goalWeight().signum() > 0 && scored.isEmpty()) {
             throw ApiException.unprocessable("goals-required", "Set at least one goal");
@@ -355,9 +492,11 @@ public class AppraisalService {
         summary.put("goalCount", scored.size());
         ApprovalSubjects.ofEmployment(db, summary, a.employmentId());
         UUID[] org = org(a.employmentId());
-        workflow.start(new StartRequest(AppraisalCatalogues.PROCESS_GOALS, AppraisalCatalogues.SUBJECT_TYPE, id,
-                a.version() + 1, "appraisal-goals:" + id + ":" + (a.version() + 1), null, a.personId(),
-                a.legalEntityId(), org[0], org[1], null, summary, Map.of(), Map.of()));
+        var started = workflow.start(new StartRequest(AppraisalCatalogues.PROCESS_GOALS,
+                AppraisalCatalogues.SUBJECT_TYPE, id, a.version() + 1, "appraisal-goals:" + id + ":" + (a.version() + 1),
+                null, a.personId(), a.legalEntityId(), org[0], org[1], null, summary, Map.of(), Map.of()));
+        db.jdbc().sql("update hr.appraisal set goals_workflow_instance_id = :w where tenant_id = :t and id = :id")
+                .param("w", started.instanceId()).param("t", tenant()).param("id", id).update();
         return records.appraisal(id);
     }
 
@@ -397,6 +536,9 @@ public class AppraisalService {
         GoalView g = records.goal(goalId);
         if (!id.equals(g.appraisalId())) {
             throw ApiException.notFound("Goal", goalId);
+        }
+        if (!g.active()) {
+            throw ApiException.conflict("goal-superseded", "The goal was replaced; record progress on its successor");
         }
         if (in.progressPct() != null && (in.progressPct().signum() < 0
                 || in.progressPct().compareTo(BigDecimal.valueOf(1000)) > 0)) {
@@ -480,7 +622,7 @@ public class AppraisalService {
         AppraisalForm form = t.form();
         Map<String, BigDecimal> gs = in.goalScores() == null ? Map.of() : in.goalScores();
         Map<String, BigDecimal> cs = in.competencyScores() == null ? Map.of() : in.competencyScores();
-        List<GoalView> scored = records.goalsOfAppraisal(id).stream()
+        List<GoalView> scored = records.activeGoalsOfAppraisal(id).stream()
                 .filter(g -> !"KEY_RESULT".equals(g.goalKind())).toList();
         List<WeightedGoal> goals = scored.stream().map(g -> new WeightedGoal(g.id().toString(), g.weight())).toList();
         for (BigDecimal s : concat(gs, cs)) {

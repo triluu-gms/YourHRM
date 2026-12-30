@@ -234,7 +234,15 @@
     "finalised": "Đã chốt đánh giá thử việc",
     "cancel": "Hủy phiếu",
     "cancelConfirm": "Hủy phiếu đánh giá này?",
-    "cancelled": "Đã hủy phiếu đánh giá"
+    "cancelled": "Đã hủy phiếu đánh giá",
+    "reopenGoals": "Mở lại mục tiêu",
+    "reopenHint": "Mục tiêu được trả lại để điều chỉnh và gửi lại. Mục tiêu đã có cập nhật tiến độ không bị sửa trực tiếp: nếu thay đổi sẽ được thay thế và lưu lại làm lịch sử.",
+    "reopenReason": "Lý do",
+    "goalsReopened": "Đã mở lại mục tiêu",
+    "reopenedWith": "Mục tiêu được mở lại: {reason}",
+    "supersededGoals": "Mục tiêu đã thay thế (lịch sử, không tính điểm)",
+    "supersededAt": "Thời điểm thay thế",
+    "supersededReason": "Lý do"
   },
   "review": {
     "selfTitle": "Tự đánh giá",

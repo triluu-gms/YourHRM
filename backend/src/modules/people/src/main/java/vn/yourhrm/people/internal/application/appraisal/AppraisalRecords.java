@@ -35,7 +35,7 @@ public class AppraisalRecords {
             UUID reviewerEmploymentId, BigDecimal selfScore, BigDecimal managerScore, String proposedRatingCode,
             BigDecimal score, String ratingCode, String recommendation, UUID calibrationSessionId,
             String calibrationReason, Instant finalisedAt, Instant acknowledgedAt, String employeeComment,
-            UUID probationDecisionId, int version) {
+            UUID probationDecisionId, int version, String goalsReopenReason) {
 
         public boolean closed() {
             return "FINALISED".equals(status) || "CANCELLED".equals(status);
@@ -49,7 +49,12 @@ public class AppraisalRecords {
     public record GoalView(UUID id, UUID cycleId, UUID appraisalId, String goalLevel, UUID orgUnitId,
             UUID parentGoalId, UUID kpiId, String goalKind, String title, String description, String unit,
             BigDecimal targetValue, BigDecimal actualValue, BigDecimal weight, BigDecimal progressPct, int sortOrder,
-            int version) {
+            int version, String status, Instant supersededAt, String supersededReason) {
+
+        /** Not replaced after a reopen (PPL-P2C-08): scored, weighted, editable. */
+        public boolean active() {
+            return !"SUPERSEDED".equals(status);
+        }
     }
 
     public record CheckinView(UUID id, UUID goalId, LocalDate checkinDate, BigDecimal actualValue,
@@ -115,6 +120,11 @@ public class AppraisalRecords {
                 .param("t", tenant()).param("a", appraisalId).query((rs, n) -> goal(rs)).list();
     }
 
+    /** The ACTIVE individual goals of an appraisal: the ones scored and weighted (PPL-P2C-08). */
+    public List<GoalView> activeGoalsOfAppraisal(UUID appraisalId) {
+        return goalsOfAppraisal(appraisalId).stream().filter(GoalView::active).toList();
+    }
+
     /** Company and org-unit goals of a cycle. */
     public List<GoalView> cycleGoals(UUID cycleId) {
         return db.jdbc().sql("""
@@ -175,7 +185,8 @@ public class AppraisalRecords {
                 rs.getString("rating_code"), rs.getString("recommendation"),
                 rs.getObject("calibration_session_id", UUID.class), rs.getString("calibration_reason"),
                 instant(rs, "finalised_at"), instant(rs, "acknowledged_at"), rs.getString("employee_comment"),
-                rs.getObject("probation_decision_id", UUID.class), rs.getInt("version"));
+                rs.getObject("probation_decision_id", UUID.class), rs.getInt("version"),
+                rs.getString("goals_reopen_reason"));
     }
 
     static GoalView goal(ResultSet rs) throws SQLException {
@@ -185,7 +196,8 @@ public class AppraisalRecords {
                 rs.getObject("kpi_id", UUID.class), rs.getString("goal_kind"), rs.getString("title"),
                 rs.getString("description"), rs.getString("unit"), rs.getBigDecimal("target_value"),
                 rs.getBigDecimal("actual_value"), rs.getBigDecimal("weight"), rs.getBigDecimal("progress_pct"),
-                rs.getInt("sort_order"), rs.getInt("version"));
+                rs.getInt("sort_order"), rs.getInt("version"), rs.getString("status"), instant(rs, "superseded_at"),
+                rs.getString("superseded_reason"));
     }
 
     private ReviewView review(ResultSet rs) throws SQLException {
