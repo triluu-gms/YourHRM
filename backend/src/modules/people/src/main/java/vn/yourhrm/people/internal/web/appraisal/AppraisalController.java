@@ -3,6 +3,8 @@ package vn.yourhrm.people.internal.web.appraisal;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -108,10 +110,19 @@ class AppraisalController {
         return appraisals.review(id, "MANAGER", in, true);
     }
 
+    /** PPL-P2C-06: the line manager or HR names peers. */
     @PostMapping("/appraisals/{id}/peer-reviewers")
-    @RequiresPermission(PeoplePermissions.APPRAISAL_REVIEW)
+    @PublicEndpoint(reason = AppraisalAccess.MANAGE_REASON)
     public List<ReviewView> addPeers(@PathVariable UUID id, @RequestBody PeersRequest req) {
         return appraisals.addPeers(id, req.employmentIds());
+    }
+
+    /** PPL-P2C-06: withdraws a peer request not yet submitted. */
+    @DeleteMapping("/appraisals/{id}/peer-reviewers/{reviewId}")
+    @PublicEndpoint(reason = AppraisalAccess.MANAGE_REASON)
+    public ResponseEntity<Void> removePeer(@PathVariable UUID id, @PathVariable UUID reviewId) {
+        appraisals.removePeer(id, reviewId);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/appraisals/{id}/cancel")

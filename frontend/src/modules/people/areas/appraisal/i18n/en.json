@@ -297,5 +297,27 @@
     "recommendation-required": "Choose Pass or Fail",
     "manager-review-missing": "The manager review is not submitted",
     "invalid-parent-goal": "Invalid parent goal"
+  },
+  "peer": {
+    "title": "Peer reviews",
+    "intro": "Colleagues' appraisals you were asked to review. Your review is anonymous to them and is for reference only.",
+    "empty": "No peer review asked of you",
+    "periodEnd": "Period end",
+    "status": "Status",
+    "reviewOf": "Peer review of",
+    "anonymous": "Your name and review are never shown to the employee. The manager reads them for reference; they do not count in the final score.",
+    "jobTitle": "Job title",
+    "orgUnit": "Unit",
+    "selfReviewDue": "Self review due",
+    "managerReviewDue": "Manager review due",
+    "noGoals": "The goals are not approved yet",
+    "yourReview": "Your review",
+    "closed": "The peer review is closed for this appraisal.",
+    "average": "Peer reviews",
+    "averageValue": "Average {average} – {submitted}/{invited} submitted (reference only)",
+    "referenceOnly": "reference only, not scored",
+    "remove": "Withdraw request",
+    "removeConfirm": "Withdraw this peer review request?",
+    "removed": "Peer request withdrawn"
   }
 }

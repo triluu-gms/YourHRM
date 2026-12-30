@@ -170,6 +170,10 @@ export interface AppraisalView {
   goalsStatus?: string | null;
   /** The reason of the last goal reopen (PPL-P2C-08). */
   goalsReopenReason?: string | null;
+  /** PPL-P2C-06: peer average (reference only, never scored) and peer counts; empty for the employee. */
+  peerAverage?: number | null;
+  peersSubmitted?: number;
+  peersInvited?: number;
   selfScore?: number | null;
   managerScore?: number | null;
   score?: number | null;
@@ -346,6 +350,50 @@ export interface Finalised {
   deviations: Deviation[];
 }
 
+/** A row of `GET /people/me/peer-reviews`: a peer review asked of the current user. */
+export interface PeerReviewItem {
+  reviewId: UUID;
+  appraisalId: UUID;
+  cycleCode?: string | null;
+  periodEnd: ISODate;
+  employeeName: string;
+  employeeNo: string;
+  status: 'DRAFT' | 'SUBMITTED';
+  version: number;
+}
+
+/** `AppraisalService.PeerGoal`: an approved goal as a peer reads it (no progress). */
+export interface PeerGoal {
+  id: UUID;
+  parentGoalId?: UUID | null;
+  goalKind: GoalKind;
+  title: string;
+  description?: string | null;
+  unit?: string | null;
+  targetValue?: number | null;
+  weight?: number | null;
+}
+
+/** `AppraisalService.PeerReviewContext` (PPL-P2C-06): the minimum a peer needs; no scores, ratings or check-ins. */
+export interface PeerReviewContext {
+  reviewId: UUID;
+  appraisalId: UUID;
+  employeeNo: string;
+  employeeName: string;
+  jobTitle?: string | null;
+  orgUnit?: string | null;
+  cycleCode?: string | null;
+  cycleName?: string | null;
+  periodStart: ISODate;
+  periodEnd: ISODate;
+  selfReviewDue?: ISODate | null;
+  managerReviewDue?: ISODate | null;
+  appraisalStatus: string;
+  template: TemplateView;
+  goals: PeerGoal[];
+  review: ReviewView;
+}
+
 /** Who edits an appraisal: the line manager / HR (`/people/appraisals`) or the employee (`/people/me/appraisals`). */
 export type AppraisalActor = 'MANAGER' | 'SELF';
 const base = (actor: AppraisalActor) => (actor === 'SELF' ? '/people/me/appraisals' : '/people/appraisals');
@@ -410,6 +458,14 @@ export const appraisalApi = {
   reopenGoals: (id: UUID, reason: string, version: number) =>
     http.post<AppraisalView>(`/people/appraisals/${id}/goals/reopen`, { reason, version }),
   addPeers: (id: UUID, employmentIds: UUID[]) => http.post<ReviewView[]>(`/people/appraisals/${id}/peer-reviewers`, { employmentIds }),
+  /** PPL-P2C-06: withdraws a peer request not yet submitted. */
+  removePeer: (id: UUID, reviewId: UUID) => http.delete<void>(`/people/appraisals/${id}/peer-reviewers/${reviewId}`),
+  myPeerReviews: () => http.get<PeerReviewItem[]>('/people/me/peer-reviews'),
+  myPeerReview: (reviewId: UUID) => http.get<PeerReviewContext>(`/people/me/peer-reviews/${reviewId}`),
+  savePeerReview: (appraisalId: UUID, body: ReviewInput, submit: boolean) =>
+    submit
+      ? http.post<ReviewView>(`/people/me/appraisals/${appraisalId}/peer-review/submit`, body)
+      : http.put<ReviewView>(`/people/me/appraisals/${appraisalId}/peer-review`, body),
   cancelAppraisal: (id: UUID, version: number) => http.post<AppraisalView>(`/people/appraisals/${id}/cancel`, { version }),
   finaliseProbation: (id: UUID, version: number) => http.post<AppraisalView>(`/people/appraisals/${id}/finalise`, { version }),
   createCycle: (body: CycleInput) => http.post<CycleView>('/people/appraisal-cycles', body),

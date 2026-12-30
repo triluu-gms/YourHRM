@@ -30,6 +30,7 @@ import {
   useKpis,
   useMyCycleGoals,
   useMyKpis,
+  useRemovePeer,
   useReopenGoals,
   useReview,
   useSaveGoals,
@@ -56,6 +57,14 @@ export function goalsReopenable(d: AppraisalDetail): boolean {
   if (!['SUBMITTED', 'APPROVED'].includes(a.goalsStatus ?? '')) return false;
   if (a.appraisalType === 'PROBATION') return !d.reviews.some((r) => r.reviewerType === 'MANAGER' && r.status === 'SUBMITTED');
   return a.status === 'DRAFT' && ['GOAL_SETTING', 'MID_REVIEW'].includes(d.cycle?.phase ?? '');
+}
+
+/** PPL-P2C-06: peers are named on a cycle appraisal with peer reviews, from goal setting to the end of the manager review. */
+export function peersAssignable(d: AppraisalDetail): boolean {
+  const a = d.appraisal;
+  if (a.appraisalType === 'PROBATION' || !d.cycle?.peerReviewEnabled) return false;
+  if (['FINALISED', 'CANCELLED', 'CALIBRATION'].includes(a.status)) return false;
+  return ['GOAL_SETTING', 'MID_REVIEW', 'SELF_REVIEW', 'MANAGER_REVIEW'].includes(d.cycle.phase ?? '');
 }
 
 /** The review this actor writes is open: SELF in the self-review phase, MANAGER in the manager-review phase (probation: while open). */
@@ -105,7 +114,7 @@ export function AppraisalDetailView({ actor, appraisalId, breadcrumb }: { actor:
         extra={
           actor === 'MANAGER' && !closed ? (
             <Space>
-              {d.cycle?.peerReviewEnabled && a.status !== 'CALIBRATION' && (
+              {peersAssignable(d) && (
                 <Button onClick={() => setPeers(true)}>{ta('detail.addPeers')}</Button>
               )}
               {hr && a.appraisalType === 'PROBATION' && (
@@ -132,6 +141,11 @@ export function AppraisalDetailView({ actor, appraisalId, breadcrumb }: { actor:
           { label: ta('mine.selfScore'), value: a.selfScore },
           { label: ta('team.managerScore'), value: a.managerScore, hideEmpty: actor === 'SELF' },
           { label: ta('team.proposedRating'), value: a.proposedRatingCode, hideEmpty: actor === 'SELF' },
+          {
+            label: ta('peer.average'),
+            value: actor === 'MANAGER' && (a.peersInvited ?? 0) > 0 ? ta('peer.averageValue', { average: a.peerAverage ?? '—', submitted: a.peersSubmitted ?? 0, invited: a.peersInvited ?? 0 }) : null,
+            hideEmpty: true,
+          },
           { label: ta('mine.score'), value: a.score, hideEmpty: true },
           { label: ta('mine.rating'), value: a.ratingCode ? <Tag color="green">{a.ratingCode}</Tag> : null, hideEmpty: true },
           { label: ta('detail.recommendation'), value: a.recommendation ? ta(`recommendations.${a.recommendation}`) : null, hideEmpty: true },
@@ -622,12 +636,30 @@ function ReviewReadOnly({ title, review, detail }: { title: string; review: Revi
 
 function OtherReviews({ detail }: { detail: AppraisalDetail }) {
   const { t: ta } = useTranslation(APPRAISAL_NS);
+  const fb = useFeedback();
+  const remove = useRemovePeer();
   const others = detail.reviews.filter((r) => r.reviewerType !== 'MANAGER');
   if (others.length === 0) return null;
+  const closed = ['FINALISED', 'CANCELLED'].includes(detail.appraisal.status);
+  const withdraw = async (reviewId: UUID) => {
+    try {
+      await remove.mutateAsync({ id: detail.appraisal.id, reviewId });
+      fb.done(ta('peer.removed'));
+    } catch (e) {
+      fb.failed(e);
+    }
+  };
   return (
     <>
       {others.map((r) => (
-        <ReviewReadOnly key={r.id} title={ta(`reviewerTypes.${r.reviewerType}`)} review={r} detail={detail} />
+        <div key={r.id}>
+          <ReviewReadOnly title={`${ta(`reviewerTypes.${r.reviewerType}`)}${r.reviewerType === 'PEER' ? ` (${ta('peer.referenceOnly')})` : ''}`} review={r} detail={detail} />
+          {r.reviewerType === 'PEER' && r.status !== 'SUBMITTED' && !closed && (
+            <ConfirmButton size="small" danger type="link" title={ta('peer.removeConfirm')} onConfirm={() => withdraw(r.id)}>
+              {ta('peer.remove')}
+            </ConfirmButton>
+          )}
+        </div>
       ))}
     </>
   );

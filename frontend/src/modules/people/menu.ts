@@ -122,6 +122,7 @@ export const peopleMenu: MenuEntry[] = [
       { key: 'people-me-exit-interview', labelKey: 'nav.people.myExitInterview', path: '/people/me/exit-interview', permissions: [P.ESS_VIEW] }, // Dev2 p2c BR-PPL-062
       // Dev4 ppl-p2
       { key: 'people-me-appraisals', labelKey: 'nav.people.myAppraisals', path: '/people/me/appraisals', permissions: [P.ESS_VIEW] },
+      { key: 'people-me-peer-reviews', labelKey: 'nav.people.myPeerReviews', path: '/people/me/peer-reviews', permissions: [P.ESS_VIEW] }, // Dev8 PPL-P2C-06
       { key: 'people-me-training', labelKey: 'nav.people.myTraining', path: '/people/me/training', permissions: [P.ESS_VIEW] },
       { key: 'people-me-expenses', labelKey: 'nav.people.myExpenses', path: '/people/me/expenses', permissions: [P.ESS_VIEW] },
       // Dev1 ppl-p2

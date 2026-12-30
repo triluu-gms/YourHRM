@@ -9,6 +9,7 @@ import { KpiLibraryPage } from './KpiLibraryPage';
 import { TeamAppraisalsPage } from './TeamAppraisalsPage';
 import { AppraisalDetailPage, MyAppraisalDetailPage } from './AppraisalDetailPage';
 import { MyAppraisalsPage } from './MyAppraisalsPage';
+import { MyPeerReviewPage, MyPeerReviewsPage } from './PeerReviewPages';
 import { APPRAISAL_READ } from './api';
 import './i18n';
 
@@ -68,6 +69,22 @@ export const myAppraisalDetailRoute = createRoute({
   },
 });
 
+/** PPL-P2C-06: the peer reviews asked of me and one of them. */
+export const myPeerReviewsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/people/me/peer-reviews',
+  beforeLoad: requirePermission(P.ESS_VIEW),
+  component: MyPeerReviewsPage,
+});
+export const myPeerReviewRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/people/me/peer-reviews/$reviewId',
+  beforeLoad: requirePermission(P.ESS_REQUEST),
+  component: function MyPeerReviewRoute() {
+    return <MyPeerReviewPage reviewId={myPeerReviewRoute.useParams().reviewId} />;
+  },
+});
+
 export const appraisalRoutes = [
   appraisalCyclesRoute,
   appraisalCycleDetailRoute,
@@ -77,4 +94,6 @@ export const appraisalRoutes = [
   appraisalDetailRoute,
   myAppraisalsRoute,
   myAppraisalDetailRoute,
+  myPeerReviewsRoute,
+  myPeerReviewRoute,
 ];

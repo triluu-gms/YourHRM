@@ -16,6 +16,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.AuditLog.BusinessAction;
+import vn.yourhrm.core.api.JobCatalogue;
 import vn.yourhrm.core.api.Notifications;
 import vn.yourhrm.core.api.Notifications.Audience;
 import vn.yourhrm.core.api.Notifications.Recipients;
@@ -106,13 +107,15 @@ public class AppraisalService {
     private final AppraisalAccess appraisalAccess;
     private final ObjectProvider<OrgStructure> orgStructure;
     private final AuditLog audit;
+    private final ObjectProvider<JobCatalogue> jobs;
     private final Notifications notifications;
 
     public AppraisalService(HrDb db, HrJson json, AppraisalRecords records, AppraisalConfigService config,
             AppraisalCycleService cycles, EmployeeAccess access, SelfServiceScope self, AuthorizationService authz,
             WorkflowService workflow, ContractRecords contracts, ProbationService probation, BusinessClock clock,
             AppraisalAccess appraisalAccess, ObjectProvider<OrgStructure> orgStructure, AuditLog audit,
-            Notifications notifications) {
+            Notifications notifications, ObjectProvider<JobCatalogue> jobs) {
+        this.jobs = jobs;
         this.audit = audit;
         this.notifications = notifications;
         this.appraisalAccess = appraisalAccess;
@@ -170,9 +173,9 @@ public class AppraisalService {
                     a.employeeName(), a.appraisalType(), a.cycleId(), a.cycleCode(), a.templateId(), a.contractId(),
                     a.periodStart(), a.periodEnd(), a.status(), a.goalsStatus(), a.reviewerEmploymentId(),
                     a.selfScore(), null, null, null, null, null, null, null, null, null, a.employeeComment(), null,
-                    a.version(), a.goalsReopenReason());
+                    a.version(), a.goalsReopenReason(), null, 0, 0);
         }
-        return detail(a, reviews);
+        return detail(a.withoutPeers(), reviews);
     }
 
     private Detail detail(AppraisalView a, List<ReviewView> reviews) {
@@ -226,7 +229,8 @@ public class AppraisalService {
         return db.jdbc().sql(AppraisalRecords.APPRAISAL_SELECT + " " + """
                          where a.tenant_id = :t and a.employment_id in (:e) and a.status <> 'CANCELLED'
                          order by a.period_end desc, a.created_at desc""")
-                .param("t", tenant()).param("e", employments).query((rs, n) -> AppraisalRecords.appraisal(rs)).list();
+                .param("t", tenant()).param("e", employments)
+                .query((rs, n) -> AppraisalRecords.appraisal(rs).withoutPeers()).list();
     }
 
     /** Open appraisals the user reviews as manager ({@code hr.appraisal.review} scope), e.g. the team page. */
@@ -403,13 +407,8 @@ public class AppraisalService {
      */
     @HrTransactional
     public AppraisalView reopenGoals(UUID id, String reason, Integer version) {
-        appraisalAccess.requireAnyOf(AppraisalAccess.MANAGE);
-        AppraisalView a = records.appraisal(id);
-        boolean hr = access.can(PeoplePermissions.APPRAISAL_UPDATE, a.employmentId(), clock.today())
-                && !ownEmployments().contains(a.employmentId());
-        if (!hr) {
-            a = require(id, Actor.MANAGER);
-        }
+        AppraisalView a = requireManage(id);
+        boolean hr = isHr(a);
         AppraisalCycleService.checkVersion(a.version(), version);
         String r = reason == null ? "" : reason.strip();
         if (r.isEmpty() || r.length() > 500) {
@@ -709,35 +708,140 @@ public class AppraisalService {
                 .orElseThrow(() -> ApiException.notFound("Peer review", a.id()));
     }
 
-    /** Asks colleagues for a peer / 360 review (cycle with peer reviews enabled; BR-PPL-092, optional). */
+    /** Most peers asked for one appraisal (PPL-P2C-06). */
+    static final int MAX_PEERS = 10;
+
+    /**
+     * Asks colleagues for a peer / 360 review (BR-PPL-092, optional; PPL-P2C-06): the line manager or HR, on a cycle
+     * appraisal of a cycle with peer reviews enabled, from GOAL_SETTING to the end of MANAGER_REVIEW. A peer is an
+     * active employee of the tenant, neither the appraisee (any of their employments) nor the reviewing manager; at
+     * most {@value #MAX_PEERS} per appraisal. Each new peer is notified. Peer reviews are reference only: never scored.
+     */
     @HrTransactional
     public List<ReviewView> addPeers(UUID id, List<UUID> employmentIds) {
-        AppraisalView a = require(id, Actor.MANAGER);
-        if (a.closed() || "CALIBRATION".equals(a.status())) {
-            throw ApiException.conflict("appraisal-locked", "The reviews of this appraisal are closed");
+        AppraisalView a = requireManage(id);
+        if (a.probation()) {
+            throw ApiException.unprocessable("peer-review-probation", "A probation appraisal has no peer review");
         }
-        if (a.cycleId() == null || !records.cycle(a.cycleId()).peerReviewEnabled()) {
+        CycleView c = a.cycleId() == null ? null : records.cycle(a.cycleId());
+        if (c == null || !c.peerReviewEnabled()) {
             throw ApiException.unprocessable("peer-review-disabled", "Peer reviews are not enabled for this cycle");
         }
-        for (UUID e : employmentIds == null ? List.<UUID>of() : new HashSet<>(employmentIds)) {
-            if (e.equals(a.employmentId())) {
-                throw ApiException.unprocessable("invalid-peer", "The employee is not their own peer");
-            }
-            boolean live = db.jdbc().sql("""
-                            select exists (select 1 from hr.employment where tenant_id = :t and id = :e
-                                            and status = 'ACTIVE')""")
-                    .param("t", tenant()).param("e", e).query(Boolean.class).single();
-            if (!live) {
+        if (a.closed() || "CALIBRATION".equals(a.status())
+                || !List.of("GOAL_SETTING", "MID_REVIEW", "SELF_REVIEW", "MANAGER_REVIEW").contains(c.phase())) {
+            throw ApiException.conflict("peer-assignment-closed", "Peers are named from goal setting to the end of "
+                    + "the manager review");
+        }
+        Set<UUID> asked = new java.util.LinkedHashSet<>(employmentIds == null ? List.of() : employmentIds);
+        asked.remove(null);
+        Set<UUID> existing = new HashSet<>(records.reviews(id).stream().filter(r -> "PEER".equals(r.reviewerType()))
+                .map(ReviewView::reviewerEmploymentId).toList());
+        asked.removeAll(existing);
+        if (existing.size() + asked.size() > MAX_PEERS) {
+            throw ApiException.unprocessable("too-many-peers", "At most " + MAX_PEERS + " peers per appraisal");
+        }
+        for (UUID e : asked) {
+            Map<String, Object> peer = db.jdbc().sql("""
+                            select e.person_id, e.status from hr.employment e where e.tenant_id = :t and e.id = :e""")
+                    .param("t", tenant()).param("e", e).query().listOfRows().stream().findFirst().orElse(null);
+            if (peer == null || !"ACTIVE".equals(peer.get("status"))) {
                 throw ApiException.unprocessable("invalid-peer", "Peer " + e + " is not an active employee");
             }
-            db.jdbc().sql("""
+            if (a.personId().equals(peer.get("person_id"))) {
+                throw ApiException.unprocessable("invalid-peer", "The employee is not their own peer");
+            }
+            if (e.equals(a.reviewerEmploymentId())) {
+                throw ApiException.unprocessable("invalid-peer", "The reviewing manager is not a peer");
+            }
+        }
+        for (UUID e : asked) {
+            UUID reviewId = Ids.newId();
+            int added = db.jdbc().sql("""
                             insert into hr.appraisal_review (tenant_id, id, appraisal_id, reviewer_type,
                                    reviewer_employment_id, created_by)
                             values (:t, :id, :a, 'PEER', :e, :actor) on conflict do nothing""")
-                    .param("t", tenant()).param("id", Ids.newId()).param("a", id).param("e", e)
+                    .param("t", tenant()).param("id", reviewId).param("a", id).param("e", e)
                     .param("actor", actor()).update();
+            if (added > 0) {
+                notifications.send(new SendRequest(AppraisalNotificationTemplates.PEER_REVIEW_REQUESTED, "hr",
+                        new Recipients(null, List.of(Audience.employee(e))),
+                        Map.of("cycleCode", a.cycleCode() == null ? "" : a.cycleCode()), "hr.appraisal_review",
+                        reviewId, "/people/me/peer-reviews/" + reviewId, "peer-review:" + reviewId, null));
+            }
         }
         return records.reviews(id).stream().filter(r -> "PEER".equals(r.reviewerType())).toList();
+    }
+
+    /** Withdraws a peer request that is not submitted yet (PPL-P2C-06): the line manager or HR. */
+    @HrTransactional
+    public void removePeer(UUID id, UUID reviewId) {
+        AppraisalView a = requireManage(id);
+        ReviewView r = records.reviews(id).stream()
+                .filter(x -> x.id().equals(reviewId) && "PEER".equals(x.reviewerType())).findFirst()
+                .orElseThrow(() -> ApiException.notFound("Peer review", reviewId));
+        if (a.closed()) {
+            throw ApiException.conflict("appraisal-closed", "The appraisal is closed");
+        }
+        if ("SUBMITTED".equals(r.status())) {
+            throw ApiException.conflict("peer-review-submitted", "A submitted peer review stays");
+        }
+        db.jdbc().sql("delete from hr.appraisal_review where tenant_id = :t and id = :id and status <> 'SUBMITTED'")
+                .param("t", tenant()).param("id", reviewId).update();
+        touch(id);
+    }
+
+    /** A goal as a peer reads it: what was agreed, no progress (PPL-P2C-06). */
+    public record PeerGoal(UUID id, UUID parentGoalId, String goalKind, String title, String description, String unit,
+            BigDecimal targetValue, BigDecimal weight) {
+    }
+
+    /**
+     * The minimum a peer needs to write the review (PPL-P2C-06, data minimisation): who is appraised (name, number,
+     * job title, unit), the cycle and its deadlines, the form, the approved goals and the peer's own review. Never
+     * check-ins or actuals, other reviews, scores, ratings, recommendation or pay.
+     */
+    public record PeerReviewContext(UUID reviewId, UUID appraisalId, String employeeNo, String employeeName,
+            String jobTitle, String orgUnit, String cycleCode, String cycleName, LocalDate periodStart,
+            LocalDate periodEnd, LocalDate selfReviewDue, LocalDate managerReviewDue, String appraisalStatus,
+            TemplateView template, List<PeerGoal> goals, ReviewView review) {
+    }
+
+    /** The peer review asked of the current user, with its context (404 when it is not theirs). */
+    @HrTransactional(readOnly = true)
+    public PeerReviewContext myPeerReview(UUID reviewId) {
+        List<UUID> mine = self.require(PeoplePermissions.ESS_REQUEST).employmentIds();
+        UUID appraisalId = db.jdbc().sql("""
+                        select r.appraisal_id from hr.appraisal_review r
+                         where r.tenant_id = :t and r.id = :id and r.reviewer_type = 'PEER'
+                           and r.reviewer_employment_id in (:e)""")
+                .param("t", tenant()).param("id", reviewId).param("e", mine).query(UUID.class).optional()
+                .orElseThrow(() -> ApiException.notFound("Peer review", reviewId));
+        AppraisalView a = records.appraisal(appraisalId);
+        if ("CANCELLED".equals(a.status())) {
+            throw ApiException.notFound("Peer review", reviewId);
+        }
+        CycleView c = a.cycleId() == null ? null : records.cycle(a.cycleId());
+        LocalDate today = clock.today();
+        UUID[] place = db.jdbc().sql("select pa.org_unit_id, pa.job_title_id from "
+                        + EmployeeAccess.EMPLOYMENT_SCOPE_JOIN + " where e.tenant_id = :t and e.id = :e")
+                .param("t", tenant()).param("e", a.employmentId()).param("asOf", today)
+                .query((rs, n) -> new UUID[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)}).optional()
+                .orElse(new UUID[2]);
+        String unit = place[0] == null ? null : orgStructure.stream().findFirst()
+                .flatMap(o -> o.find(place[0], today)).map(OrgStructure.OrgUnitInfo::name).orElse(null);
+        String title = place[1] == null ? null : java.util.Optional.ofNullable(jobs.getIfAvailable())
+                .map(j -> j.jobTitles(List.of(place[1])).get(place[1])).map(JobCatalogue.JobTitle::nameVi)
+                .orElse(null);
+        List<PeerGoal> goals = "APPROVED".equals(a.goalsStatus()) || a.probation()
+                ? records.activeGoalsOfAppraisal(appraisalId).stream().map(g -> new PeerGoal(g.id(), g.parentGoalId(),
+                        g.goalKind(), g.title(), g.description(), g.unit(), g.targetValue(), g.weight())).toList()
+                : List.of();
+        ReviewView review = records.reviews(appraisalId).stream().filter(x -> x.id().equals(reviewId)).findFirst()
+                .orElseThrow();
+        return new PeerReviewContext(reviewId, appraisalId, a.employeeNo(), a.employeeName(), title, unit,
+                a.cycleCode(), c == null ? null : c.name(), a.periodStart(), a.periodEnd(),
+                c == null ? null : c.selfReviewDue(), c == null ? null : c.managerReviewDue(), a.status(),
+                config.template(a.templateId()), goals, review);
     }
 
     // ================================================================================================ closing
@@ -880,6 +984,21 @@ public class AppraisalService {
     }
 
     // ================================================================================================ access
+
+    /**
+     * The line manager ({@code hr.appraisal.review}, not on their own appraisal) or HR ({@code hr.appraisal.update})
+     * steers the appraisal (PPL-P2C-06/08): 403 when neither is held, 404 out of scope.
+     */
+    AppraisalView requireManage(UUID id) {
+        appraisalAccess.requireAnyOf(AppraisalAccess.MANAGE);
+        AppraisalView a = records.appraisal(id);
+        return isHr(a) ? a : require(id, Actor.MANAGER);
+    }
+
+    private boolean isHr(AppraisalView a) {
+        return access.can(PeoplePermissions.APPRAISAL_UPDATE, a.employmentId(), clock.today())
+                && !ownEmployments().contains(a.employmentId());
+    }
 
     /** Loads the appraisal and checks the actor may act on it (404 when not). */
     AppraisalView require(UUID id, Actor actor) {

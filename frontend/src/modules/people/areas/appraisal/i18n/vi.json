@@ -297,5 +297,27 @@
     "recommendation-required": "Cần đề xuất Đạt / Không đạt",
     "manager-review-missing": "Quản lý chưa gửi đánh giá",
     "invalid-parent-goal": "Mục tiêu cấp trên không hợp lệ"
+  },
+  "peer": {
+    "title": "Đánh giá đồng nghiệp",
+    "intro": "Phiếu đánh giá của đồng nghiệp mà bạn được mời góp ý. Đánh giá của bạn được ẩn danh với người được đánh giá và chỉ để tham khảo.",
+    "empty": "Bạn chưa được mời đánh giá đồng nghiệp",
+    "periodEnd": "Kết thúc kỳ",
+    "status": "Trạng thái",
+    "reviewOf": "Đánh giá đồng nghiệp:",
+    "anonymous": "Tên và nội dung đánh giá của bạn không bao giờ hiển thị cho nhân viên. Quản lý đọc để tham khảo; không tính vào điểm cuối cùng.",
+    "jobTitle": "Chức danh",
+    "orgUnit": "Đơn vị",
+    "selfReviewDue": "Hạn tự đánh giá",
+    "managerReviewDue": "Hạn quản lý đánh giá",
+    "noGoals": "Mục tiêu chưa được duyệt",
+    "yourReview": "Đánh giá của bạn",
+    "closed": "Đánh giá đồng nghiệp của phiếu này đã đóng.",
+    "average": "Đánh giá đồng nghiệp",
+    "averageValue": "Trung bình {average} – đã gửi {submitted}/{invited} (chỉ tham khảo)",
+    "referenceOnly": "chỉ tham khảo, không tính điểm",
+    "remove": "Gỡ yêu cầu",
+    "removeConfirm": "Gỡ yêu cầu đánh giá đồng nghiệp này?",
+    "removed": "Đã gỡ yêu cầu đánh giá"
   }
 }

@@ -115,6 +115,13 @@ class EssAppraisalController {
         return appraisals.myPeerReviews();
     }
 
+    /** PPL-P2C-06: one peer review asked of the user, with the minimum context to write it. */
+    @GetMapping("/peer-reviews/{reviewId}")
+    @RequiresPermission(PeoplePermissions.ESS_REQUEST)
+    public AppraisalService.PeerReviewContext peerReview(@PathVariable UUID reviewId) {
+        return appraisals.myPeerReview(reviewId);
+    }
+
     @PutMapping("/appraisals/{id}/peer-review")
     @RequiresPermission(PeoplePermissions.ESS_REQUEST)
     public ReviewView savePeerReview(@PathVariable UUID id, @RequestBody ReviewInput in) {

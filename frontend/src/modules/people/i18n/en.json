@@ -65,7 +65,8 @@
       "massChanges": "Mass changes",
       "gradeProgression": "Grade steps",
       "myTeam": "My team",
-      "myDelegations": "Delegate approvals"
+      "myDelegations": "Delegate approvals",
+      "myPeerReviews": "Peer reviews"
     }
   }
 }

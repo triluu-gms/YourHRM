@@ -4,12 +4,13 @@ import { renderPage, screen, userEvent, waitFor, within } from '@/test/render';
 import { changeLanguage } from '@/shared/i18n';
 import { meFixture } from '@/test/fixtures';
 import { PeoplePermissions as P } from '../../permissions';
-import { toGoalItems, type AppraisalDetail, type AppraisalView, type CycleView, type GoalView, type TemplateView } from './api';
+import { toGoalItems, type AppraisalDetail, type PeerReviewContext, type AppraisalView, type CycleView, type GoalView, type TemplateView } from './api';
 import { KpiLibraryPage } from './KpiLibraryPage';
 import { AppraisalTemplatesPage } from './AppraisalTemplatesPage';
 import { AppraisalCycleDetailPage } from './AppraisalCycleDetailPage';
 import { TeamAppraisalsPage } from './TeamAppraisalsPage';
 import { AppraisalDetailPage, MyAppraisalDetailPage } from './AppraisalDetailPage';
+import { MyPeerReviewPage } from './PeerReviewPages';
 
 const CYCLE = '018f0000-0000-7000-8000-0000000000c1';
 const TEMPLATE = '018f0000-0000-7000-8000-0000000000c2';
@@ -325,5 +326,75 @@ describe('appraisal p2c screens', () => {
     await user.type(within(dialog).getByLabelText('Reason'), 'Targets changed mid-year');
     await user.click(within(dialog).getByRole('button', { name: 'Reopen goals' }));
     await waitFor(() => expect(body).toEqual({ reason: 'Targets changed mid-year', version: 7 }));
+  });
+
+  it('lets a peer score the approved goals of the appraisal they were asked to review (PPL-P2C-06)', async () => {
+    let body: unknown = null;
+    const REVIEW = '018f0000-0000-7000-8000-0000000000c9';
+    const ctx: PeerReviewContext = {
+      reviewId: REVIEW,
+      appraisalId: APPRAISAL,
+      employeeNo: 'NV0001',
+      employeeName: 'Nguyễn Văn An',
+      jobTitle: 'Sales executive',
+      orgUnit: 'Sales',
+      cycleCode: 'AP2026',
+      cycleName: 'Annual 2026',
+      periodStart: '2026-01-01',
+      periodEnd: '2026-12-31',
+      appraisalStatus: 'SELF_REVIEW',
+      template,
+      goals: [{ id: GOAL, goalKind: 'KPI', title: 'Revenue', unit: 'bn VND', targetValue: 10, weight: 100 }],
+      review: { id: REVIEW, appraisalId: APPRAISAL, reviewerType: 'PEER', goalScores: {}, competencyScores: {}, status: 'DRAFT', version: 0 },
+    };
+    server.use(
+      http.get(`${API}/core/me`, () => HttpResponse.json(me(P.ESS_VIEW, P.ESS_REQUEST))),
+      http.get(`${API}/people/me/peer-reviews/${REVIEW}`, () => HttpResponse.json(ctx)),
+      http.post(`${API}/people/me/appraisals/${APPRAISAL}/peer-review/submit`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ ...ctx.review, status: 'SUBMITTED' });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<MyPeerReviewPage reviewId={REVIEW} />);
+    expect(await screen.findByText('Sales executive')).toBeInTheDocument();
+    expect(screen.getByText(/never shown to the employee/)).toBeInTheDocument();
+    await user.type(screen.getByRole('spinbutton', { name: 'Revenue' }), '4');
+    await user.type(screen.getByRole('spinbutton', { name: 'Teamwork' }), '5');
+    await user.click(screen.getByRole('button', { name: 'Submit review' }));
+    await user.click(await screen.findByRole('button', { name: 'Confirm' }));
+    await waitFor(() =>
+      expect(body).toEqual({ goalScores: { [GOAL]: 4 }, competencyScores: { TEAM: 5 }, recommendation: null, comment: null, version: 0 }),
+    );
+  });
+
+  it('shows the manager the peer average for reference and withdraws an unsent peer request (PPL-P2C-06)', async () => {
+    let removed = false;
+    const PEER = '018f0000-0000-7000-8000-0000000000ca';
+    const detail: AppraisalDetail = {
+      appraisal: { ...appraisal, status: 'MANAGER_REVIEW', peerAverage: 4.25, peersSubmitted: 1, peersInvited: 2 },
+      cycle: { ...cycle, phase: 'MANAGER_REVIEW', peerReviewEnabled: true },
+      template,
+      goals: [goal],
+      checkins: [],
+      reviews: [{ id: PEER, appraisalId: APPRAISAL, reviewerType: 'PEER', reviewerName: 'Lê Chi', goalScores: {}, competencyScores: {}, status: 'DRAFT', version: 0 }],
+    };
+    server.use(
+      http.get(`${API}/core/me`, () => HttpResponse.json(me(P.APPRAISAL_REVIEW))),
+      http.get(`${API}/people/appraisals/${APPRAISAL}`, () => HttpResponse.json(detail)),
+      http.delete(`${API}/people/appraisals/${APPRAISAL}/peer-reviewers/${PEER}`, () => {
+        removed = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<AppraisalDetailPage appraisalId={APPRAISAL} />);
+    expect(await screen.findByText('Average 4.25 – 1/2 submitted (reference only)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ask for peer reviews' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Withdraw request' }));
+    await user.click(await screen.findByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(removed).toBe(true));
   });
 });

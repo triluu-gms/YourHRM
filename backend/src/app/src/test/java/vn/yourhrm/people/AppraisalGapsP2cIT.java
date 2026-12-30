@@ -150,6 +150,98 @@ class AppraisalGapsP2cIT extends ContractTestBase {
                 .andExpect(status().isNotFound());
     }
 
+    // ------------------------------------------------------------------------------------------------ PPL-P2C-06
+
+    @Test
+    void peersReadTheirOwnReviewOnlyAndAreNeverScored() throws Exception {
+        Launched l = launched("p2c06-peer", true);
+        Team t = l.t();
+        World w = t.w();
+        String apr = BASE + "/appraisals/" + l.apr();
+        // the manager sets and approves the goals
+        putJson(t.managerUser(), apr + "/goals", """
+                {"version":%d,"goals":[{"goalKind":"KPI","title":"Doanh thu","kpiId":"%s","targetValue":100,
+                  "weight":100}]}""".formatted(version(l.apr()), l.kpi())).andExpect(status().isOk());
+        postJson(t.managerUser(), apr + "/goals/submit", "{\"version\":" + version(l.apr()) + "}")
+                .andExpect(status().isOk());
+        UUID goal = ADMIN.queryForObject("select id from hr.kpi_goal where appraisal_id = ?", UUID.class, l.apr());
+
+        Employee colleague = PPL.employee(w.tenant(), w.le(), w.unit(), t.manager(), "Lê", "Chi", HIRE);
+        TestUser colleagueUser = PPL.userWith(w.tenant(), "SELF", List.of(), PeoplePermissions.ESS_VIEW,
+                PeoplePermissions.ESS_REQUEST);
+        PPL.link(colleagueUser, colleague);
+        Employee other = PPL.employee(w.tenant(), w.le(), w.unit(), t.manager(), "Phạm", "Dũng", HIRE);
+        TestUser otherUser = PPL.userWith(w.tenant(), "SELF", List.of(), PeoplePermissions.ESS_VIEW,
+                PeoplePermissions.ESS_REQUEST);
+        PPL.link(otherUser, other);
+
+        // neither the appraisee nor the reviewing manager is a peer
+        postJson(t.managerUser(), apr + "/peer-reviewers", "{\"employmentIds\":[\"" + t.emp().employmentId() + "\"]}")
+                .andExpect(status().is(422)).andExpect(jsonPath("$.code").value("invalid-peer"));
+        postJson(w.hr(), apr + "/peer-reviewers", "{\"employmentIds\":[\"" + t.manager().employmentId() + "\"]}")
+                .andExpect(status().is(422)).andExpect(jsonPath("$.code").value("invalid-peer"));
+        // at most 10
+        StringBuilder many = new StringBuilder();
+        for (int i = 0; i < 11; i++) {
+            Employee e = PPL.employee(w.tenant(), w.le(), w.unit(), t.manager(), "Peer", "N" + i, HIRE);
+            many.append(i == 0 ? "" : ",").append('"').append(e.employmentId()).append('"');
+        }
+        postJson(w.hr(), apr + "/peer-reviewers", "{\"employmentIds\":[" + many + "]}")
+                .andExpect(status().is(422)).andExpect(jsonPath("$.code").value("too-many-peers"));
+        // HR names two peers; the employee cannot
+        postJson(t.employeeUser(), apr + "/peer-reviewers", "{\"employmentIds\":[\"" + colleague.employmentId()
+                + "\"]}").andExpect(status().isForbidden());
+        postJson(w.hr(), apr + "/peer-reviewers", "{\"employmentIds\":[\"" + colleague.employmentId() + "\",\""
+                + other.employmentId() + "\"]}").andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        UUID review = ADMIN.queryForObject("""
+                select id from hr.appraisal_review where appraisal_id = ? and reviewer_employment_id = ?""", UUID.class,
+                l.apr(), colleague.employmentId());
+        UUID otherReview = ADMIN.queryForObject("""
+                select id from hr.appraisal_review where appraisal_id = ? and reviewer_employment_id = ?""", UUID.class,
+                l.apr(), other.employmentId());
+
+        // the peer reads the minimum context of their own review only
+        mvc.perform(get(BASE + "/me/peer-reviews/" + review).with(as(colleagueUser))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.employeeNo").value(ADMIN.queryForObject(
+                        "select employee_no from hr.employment where id = ?", String.class, t.emp().employmentId())))
+                .andExpect(jsonPath("$.goals.length()").value(1))
+                .andExpect(jsonPath("$.goals[0].targetValue").value(100))
+                .andExpect(jsonPath("$.goals[0].actualValue").doesNotExist())
+                .andExpect(jsonPath("$.template.code").value("Y"))
+                .andExpect(jsonPath("$.review.id").value(review.toString()))
+                .andExpect(jsonPath("$.reviews").doesNotExist()).andExpect(jsonPath("$.checkins").doesNotExist())
+                .andExpect(jsonPath("$.managerScore").doesNotExist());
+        mvc.perform(get(BASE + "/me/peer-reviews/" + otherReview).with(as(colleagueUser)))
+                .andExpect(status().isNotFound());
+
+        // the peer submits; a submitted peer review stays, a draft request is withdrawn
+        phase(l, "MID_REVIEW");
+        phase(l, "SELF_REVIEW");
+        postJson(colleagueUser, BASE + "/me/appraisals/" + l.apr() + "/peer-review/submit",
+                "{\"goalScores\":{\"" + goal + "\":4},\"competencyScores\":{\"TEAM\":5},\"comment\":\"Tốt\",\"version\":0}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.overallScore").value(4.3));
+        mvc.perform(delete(apr + "/peer-reviewers/" + review).with(as(t.managerUser())))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("peer-review-submitted"));
+        mvc.perform(delete(apr + "/peer-reviewers/" + otherReview).with(as(t.managerUser())))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(BASE + "/me/peer-reviews/" + otherReview).with(as(otherUser)))
+                .andExpect(status().isNotFound());
+
+        // the manager sees the peer average for reference; the employee never sees peers; nothing is scored
+        mvc.perform(get(apr).with(as(t.managerUser()))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.appraisal.peerAverage").value(4.3))
+                .andExpect(jsonPath("$.appraisal.peersSubmitted").value(1))
+                .andExpect(jsonPath("$.appraisal.peersInvited").value(1))
+                .andExpect(jsonPath("$.reviews[?(@.reviewerType == 'PEER')].reviewerName").value("Lê Chi"));
+        mvc.perform(get(BASE + "/me/appraisals/" + l.apr()).with(as(t.employeeUser()))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.appraisal.peerAverage").doesNotExist())
+                .andExpect(jsonPath("$.reviews[?(@.reviewerType == 'PEER')]").isEmpty());
+        mvc.perform(get(BASE + "/me/appraisals").with(as(t.employeeUser())))
+                .andExpect(jsonPath("$[0].peerAverage").doesNotExist());
+        assertThat(ADMIN.queryForMap("select self_score, manager_score, score from hr.appraisal where id = ?",
+                l.apr()).values()).containsOnlyNulls();
+    }
+
     // ------------------------------------------------------------------------------------------------ PPL-P2C-08
 
     @Test

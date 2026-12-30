@@ -35,7 +35,17 @@ public class AppraisalRecords {
             UUID reviewerEmploymentId, BigDecimal selfScore, BigDecimal managerScore, String proposedRatingCode,
             BigDecimal score, String ratingCode, String recommendation, UUID calibrationSessionId,
             String calibrationReason, Instant finalisedAt, Instant acknowledgedAt, String employeeComment,
-            UUID probationDecisionId, int version, String goalsReopenReason) {
+            UUID probationDecisionId, int version, String goalsReopenReason, BigDecimal peerAverage,
+            int peersSubmitted, int peersInvited) {
+
+        /** The employee's view: peer reviews are anonymous to the employee (PPL-P2C-06). */
+        public AppraisalView withoutPeers() {
+            return new AppraisalView(id, employmentId, personId, legalEntityId, employeeNo, employeeName, appraisalType,
+                    cycleId, cycleCode, templateId, contractId, periodStart, periodEnd, status, goalsStatus,
+                    reviewerEmploymentId, selfScore, managerScore, proposedRatingCode, score, ratingCode, recommendation,
+                    calibrationSessionId, calibrationReason, finalisedAt, acknowledgedAt, employeeComment,
+                    probationDecisionId, version, goalsReopenReason, null, 0, 0);
+        }
 
         public boolean closed() {
             return "FINALISED".equals(status) || "CANCELLED".equals(status);
@@ -68,10 +78,17 @@ public class AppraisalRecords {
     }
 
     static final String APPRAISAL_SELECT = """
-            select a.*, e.person_id, e.legal_entity_id, e.employee_no, p.full_name
+            select a.*, e.person_id, e.legal_entity_id, e.employee_no, p.full_name, peer.peer_average,
+                   peer.peers_submitted, peer.peers_invited
               from hr.appraisal a
               join hr.employment e on e.tenant_id = a.tenant_id and e.id = a.employment_id
               join hr.person p on p.tenant_id = e.tenant_id and p.id = e.person_id
+              left join lateral (
+                    select round(avg(r.overall_score) filter (where r.status = 'SUBMITTED'), 2) as peer_average,
+                           count(*) filter (where r.status = 'SUBMITTED') as peers_submitted,
+                           count(*) as peers_invited
+                      from hr.appraisal_review r
+                     where r.tenant_id = a.tenant_id and r.appraisal_id = a.id and r.reviewer_type = 'PEER') peer on true
             """;
 
     private final HrDb db;
@@ -186,7 +203,8 @@ public class AppraisalRecords {
                 rs.getObject("calibration_session_id", UUID.class), rs.getString("calibration_reason"),
                 instant(rs, "finalised_at"), instant(rs, "acknowledged_at"), rs.getString("employee_comment"),
                 rs.getObject("probation_decision_id", UUID.class), rs.getInt("version"),
-                rs.getString("goals_reopen_reason"));
+                rs.getString("goals_reopen_reason"), rs.getBigDecimal("peer_average"), rs.getInt("peers_submitted"),
+                rs.getInt("peers_invited"));
     }
 
     static GoalView goal(ResultSet rs) throws SQLException {
