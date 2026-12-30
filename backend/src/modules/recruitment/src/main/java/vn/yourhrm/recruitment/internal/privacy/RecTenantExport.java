@@ -1,7 +1,6 @@
 package vn.yourhrm.recruitment.internal.privacy;
 
 import java.util.Collection;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,25 +11,21 @@ import vn.yourhrm.recruitment.internal.candidate.CandidateCipher;
 import vn.yourhrm.recruitment.internal.infra.RecDb;
 import vn.yourhrm.recruitment.internal.infra.RecTransactional;
 import vn.yourhrm.saas.api.TenantExportContributor;
+import vn.yourhrm.saas.api.TenantExportExclusion;
+import vn.yourhrm.saas.api.TenantExportExclusions;
 import vn.yourhrm.shared.common.error.ApiException;
 
 /**
  * Recruitment's part of the full tenant export at offboarding (BR-SAAS-018, P2C): the clear values of the candidate
  * columns the platform cannot read. The P3 ciphertext ({@code *_enc}, candidate subject DEK) is decrypted with the
- * module's own keys; the blind indexes ({@code *_bidx}, HMAC of the normalised value, not reversible) are written as
- * hex so the export is complete. A candidate whose key was shredded (anonymised, NFR-REC-009) has no values. The
- * pre-boarding values are {@code PreboardingExport} in the hire package (they share its value format).
+ * module's own keys. The blind indexes ({@code *_bidx}) are not exported (SAAS-P2C-01, excluded by the platform) and
+ * the portal secrets are declared excluded ({@link Secrets}, SAAS-P2C-02). A candidate whose key was shredded
+ * (anonymised, NFR-REC-009) has no values. The pre-boarding values are {@code PreboardingExport} in the hire package
+ * (they share its value format).
  */
 final class RecTenantExport {
 
     private RecTenantExport() {
-    }
-
-    static Map<String, Object> hex(Map<String, Object> out, String column, byte[] value) {
-        if (value != null) {
-            out.put(column, HexFormat.of().formatHex(value));
-        }
-        return out;
     }
 
     /** Decrypts, or null when the key was shredded (the record was anonymised meanwhile). */
@@ -43,12 +38,11 @@ final class RecTenantExport {
         }
     }
 
-    /** {@code rec.candidate}: e-mail, phone, address, identity document number and their blind indexes. */
+    /** {@code rec.candidate}: e-mail, phone, address, identity document number (not their blind indexes). */
     @Component
     static class Candidates implements TenantExportContributor {
 
         private static final List<String> ENC = List.of("email", "phone", "address", "id_doc");
-        private static final List<String> BIDX = List.of("email_bidx", "phone_bidx", "id_doc_bidx");
 
         private final RecDb db;
         private final CandidateCipher cipher;
@@ -65,8 +59,7 @@ final class RecTenantExport {
 
         @Override
         public Set<String> columns() {
-            return Set.of("email_enc", "phone_enc", "address_enc", "id_doc_enc", "email_bidx", "phone_bidx",
-                    "id_doc_bidx");
+            return Set.of("email_enc", "phone_enc", "address_enc", "id_doc_enc");
         }
 
         @Override
@@ -77,8 +70,7 @@ final class RecTenantExport {
                 return out;
             }
             db.jdbc().sql("""
-                            select id, subject_key_version, email_enc, phone_enc, address_enc, id_doc_enc,
-                                   email_bidx, phone_bidx, id_doc_bidx
+                            select id, subject_key_version, email_enc, phone_enc, address_enc, id_doc_enc
                               from rec.candidate where tenant_id = :t and id in (:ids)""")
                     .param("t", tenantId).param("ids", rowIds)
                     .query(rs -> {
@@ -94,12 +86,24 @@ final class RecTenantExport {
                                 }
                             }
                         }
-                        for (String c : BIDX) {
-                            hex(m, c, rs.getBytes(c));
-                        }
                         out.put(id, m);
                     });
             return out;
+        }
+    }
+
+    /**
+     * Portal secrets never exported, whatever their type (SAAS-P2C-02): the SHA-256 of a candidate portal link secret
+     * and the wrapped signing keys of the portal.
+     */
+    @Component
+    static class Secrets implements TenantExportExclusions {
+
+        @Override
+        public Map<String, TenantExportExclusion> excludedColumns() {
+            return Map.of(
+                    "rec.candidate_portal_token.secret_sha256", TenantExportExclusion.SECURITY_SECRET,
+                    "rec.portal_signing_key.wrapped_key", TenantExportExclusion.SECURITY_SECRET);
         }
     }
 
