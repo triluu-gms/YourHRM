@@ -310,6 +310,39 @@ describe('PitSignPage (BR-PAY-059 P2)', () => {
     expect(await screen.findByText('The cancel notice of the replaced certificate was sent before the replacement.')).toBeInTheDocument();
   });
 
+  it('signs and sends every certificate of the legal entity and year in one batch (P2C)', async () => {
+    let body: unknown;
+    server.use(
+      ...lookups,
+      http.get(`${API}/payroll/pit/sign/certificates`, () => HttpResponse.json([cert])),
+      http.get(`${API}/payroll/pit/sign`, () => HttpResponse.json({ legalEntityId: LE, signerAvailable: true, gatewayAvailable: true, rows: [] })),
+      http.post(`${API}/payroll/pit/sign/batch`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({
+          legalEntityId: LE,
+          taxYear: 2026,
+          certificates: 2,
+          remaining: 0,
+          counts: { 'sign.done': 1, 'transmit.done': 1, 'sign.failed': 1 },
+          items: [
+            { certificateId: C1, number: 'AB/2026/E 0000001', action: 'sign', outcome: 'SIGNED' },
+            { certificateId: S1, number: 'AB/2026/E 0000002', action: 'sign', outcome: 'ERROR', error: 'sod-conflict' },
+          ],
+        });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<PitSignPage />);
+    expect(await screen.findByText('AB/2026/E 0000001')).toBeInTheDocument();
+    await user.click(screen.getByTestId('pit-sign-batch'));
+    await user.click(await screen.findByRole('button', { name: 'OK' }));
+    await waitFor(() => expect(body).toBeDefined());
+    expect(await screen.findByText('2 certificates: 1 signed, 1 sent, 0 refreshed, 1 failed')).toBeInTheDocument();
+    expect(screen.getByText(/AB\/2026\/E 0000002 \(sign: sod-conflict\)/)).toBeInTheDocument();
+    expect(body).toMatchObject({ legalEntityId: LE, actions: ['refresh', 'sign', 'transmit'] });
+  });
+
   it('lists the certificates with the view permission only and warns when the issuer signs (PAY-P2-23)', async () => {
     server.use(
       ...lookups,

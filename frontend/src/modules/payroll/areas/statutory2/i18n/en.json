@@ -140,6 +140,11 @@
     "replacedCancelSent": "The cancel notice of the replaced certificate was sent before the replacement.",
     "replacementHeld": "The tax authority rejected the cancel notice of the replaced certificate, so the replacement was not sent. Resolve the rejection, then send again.",
     "sodTitle": "Segregation of duties",
-    "sodWarning": "Segregation of duties: you signed a certificate you issued yourself (rule {rule}). The warning is recorded."
+    "sodWarning": "Segregation of duties: you signed a certificate you issued yourself (rule {rule}). The warning is recorded.",
+    "batch": "Sign and send all",
+    "batchConfirm": "Refresh the answers, sign the unsigned certificates and send the signed ones of the legal entity and year to the tax authority?",
+    "batchResult": "{certificates} certificates: {signed} signed, {sent} sent, {refreshed} refreshed, {failed} failed",
+    "batchRemaining": "{remaining} certificates left, run again to continue",
+    "batchErrors": "Certificates with errors"
   }
 }

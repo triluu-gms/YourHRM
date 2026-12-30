@@ -278,4 +278,50 @@ class PitSignIT extends IntegrationTest {
         mvc.perform(post(SIGN + "/certificates/" + blocked).with(as(signer))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.signatureStatus").value("SIGNED"));
     }
+
+    /** P2C (BR-PAY-059): one batch signs, sends, then refreshes the certificates of a legal entity and tax year. */
+    @Test
+    void aBatchSignsSendsAndRefreshesTheCertificatesOfALegalEntity() throws Exception {
+        PitCertificateIT.World w = PitCertificateIT.world(mvc, events, "pay-pit-sign-batch");
+        TestUser cb = w.cb();
+        UUID role = FIX.role(w.tenant(), "PAY_SIGN", false, PayrollPermissions.PIT_SIGN, PayrollPermissions.PIT_VIEW);
+        TestUser signer = FIX.user(w.tenant(), "sign-" + w.tenant().toString().substring(24) + "@test.local");
+        FIX.assign(signer, role, "TENANT", List.of(), true, TestFixtures.EPOCH, null);
+        String s = body(postJson(cb, PIT + "/certificate-series", """
+                {"legalEntityId":"%s","templateCode":"CTT56","symbol":"BT/2027/E"}""".formatted(w.le()))
+                .andExpect(status().isCreated()));
+        UUID series = UUID.fromString(JsonPath.read(s, "$.id"));
+        UUID a = issue(cb, series, "EMPLOYEE", "employmentId", w.ea());
+        UUID b = issue(cb, series, "EMPLOYEE", "employmentId", w.ea());
+        String batch = """
+                {"legalEntityId":"%s","taxYear":2027,"actions":%s}""";
+
+        postJson(cb, SIGN + "/batch", batch.formatted(w.le(), "[\"sign\"]")).andExpect(status().isForbidden());
+        postJson(signer, SIGN + "/batch", batch.formatted(w.le(), "[\"delete\"]"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("batch-action-invalid"));
+
+        // sign + send both
+        postJson(signer, SIGN + "/batch", batch.formatted(w.le(), "[\"sign\",\"transmit\"]"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.certificates").value(2))
+                .andExpect(jsonPath("$.counts['sign.done']").value(2))
+                .andExpect(jsonPath("$.counts['transmit.done']").value(2))
+                .andExpect(jsonPath("$.items.length()").value(4))
+                .andExpect(jsonPath("$.items[2].action").value("transmit"))
+                .andExpect(jsonPath("$.items[2].outcome").value("SENT"));
+        // again: nothing left to sign or send; the refresh step collects the answers
+        postJson(signer, SIGN + "/batch", batch.formatted(w.le(), "[]"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.counts['sign.done']").doesNotExist())
+                .andExpect(jsonPath("$.counts['transmit.done']").doesNotExist())
+                .andExpect(jsonPath("$.counts['refresh.done']").value(2));
+        for (UUID c : List.of(a, b)) {
+            mvc.perform(get(SIGN + "/certificates/" + c).with(as(cb))).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.signatureStatus").value("SIGNED"))
+                    .andExpect(jsonPath("$.transmissions[0].status").value("ACCEPTED"));
+        }
+        // another legal entity's user does not reach them
+        postJson(w.le2Only(), SIGN + "/batch", batch.formatted(w.le(), "[]")).andExpect(status().isForbidden());
+    }
 }

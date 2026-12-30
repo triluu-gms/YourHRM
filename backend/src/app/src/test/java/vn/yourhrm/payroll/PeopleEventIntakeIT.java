@@ -28,6 +28,7 @@ import vn.yourhrm.people.api.EmploymentEvents.InsuranceParticipationChanged;
 import vn.yourhrm.people.api.ExpenseReimbursementApproved;
 import vn.yourhrm.people.api.RewardApproved;
 import vn.yourhrm.people.api.SalaryEvents.SalaryChanged;
+import vn.yourhrm.people.api.SecondmentChanged;
 import vn.yourhrm.people.api.TrainingRefundCancelled;
 import vn.yourhrm.people.api.TrainingRefundRequested;
 import vn.yourhrm.shared.common.id.Ids;
@@ -307,5 +308,30 @@ class PeopleEventIntakeIT extends IntegrationTest {
         call(w.admin(), "/api/v1/payroll/people-events/" + pending.get("id") + "/ignore",
                 "{\"reason\":\"Chi ngoài lương\"}").andExpect(status().isOk())
                 .andExpect(jsonPath("$.intake.status").value("IGNORED"));
+    }
+
+    @Test
+    void secondmentsAreRecordedForReviewOncePerStatus() throws Exception {
+        World w = world("pay-ev-secondment");
+        UUID line = Ids.newId();
+        UUID host = Ids.newId();
+        SecondmentChanged started = new SecondmentChanged(w.tenant(), w.le(), w.person(), w.employment(),
+                JAN1.plusDays(14), "STARTED", Ids.newId(), line, host, host, true, JAN1.plusDays(14),
+                JAN1.plusMonths(3), null, null, null, null, false, null);
+        publish(w, started);
+        publish(w, started); // redelivered
+        Map<String, Object> i = ADMIN.queryForMap("""
+                select id, status, action, details::text as details from pay.people_event_intake
+                 where tenant_id = ? and event_type = 'people.SecondmentChanged' and source_ref_id = ?""",
+                w.tenant(), line);
+        assertThat(i).containsEntry("status", "NEEDS_REVIEW").containsEntry("action", "SECONDMENT");
+        assertThat((String) i.get("details")).contains("\"payBy\": \"HOST\"").contains("\"costRecharge\": true");
+        publish(w, new SecondmentChanged(w.tenant(), w.le(), w.person(), w.employment(), JAN1.plusMonths(3)
+                .plusDays(1), "ENDED", Ids.newId(), line, host, w.le(), false, JAN1.plusDays(14), JAN1.plusMonths(3),
+                null, null, null, null, false, null));
+        assertThat(ADMIN.queryForObject("""
+                select count(*) from pay.people_event_intake
+                 where tenant_id = ? and event_type = 'people.SecondmentChanged' and source_ref_id = ?""",
+                Long.class, w.tenant(), line)).isEqualTo(2L);
     }
 }

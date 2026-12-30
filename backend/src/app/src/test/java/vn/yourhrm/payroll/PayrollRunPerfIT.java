@@ -32,6 +32,14 @@ import vn.yourhrm.payroll.internal.domain.run.RunChunks;
 @Tag("perf")
 class PayrollRunPerfIT extends RunWorldSupport {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    vn.yourhrm.payroll.internal.application.run.RunCalculator calculator;
+
+    /** NFR-PAY-001 (P2C): chunks calculated at the same time ({@code yhrm.payroll.calc.parallelism}). */
+    static int parallelism() {
+        return Integer.getInteger("perf.payParallelism", 1);
+    }
+
     static int employees() {
         return Integer.getInteger("perf.payEmployees", 500);
     }
@@ -87,6 +95,8 @@ class PayrollRunPerfIT extends RunWorldSupport {
         System.out.printf("[perf] NFR-PAY-012 seed %d employees in %d ms%n", n, (System.nanoTime() - s0) / 1_000_000);
 
         Map<String, Long> steps = new LinkedHashMap<>();
+        org.springframework.test.util.ReflectionTestUtils.setField(calculator, "parallelism", parallelism());
+        System.out.printf("[perf] NFR-PAY-001 calculation parallelism %d%n", parallelism());
         long t = System.nanoTime();
         UUID run = run(w, JAN1, "REGULAR");
         t = step(steps, "create", t);
@@ -110,6 +120,7 @@ class PayrollRunPerfIT extends RunWorldSupport {
         steps.forEach((k, v) -> System.out.printf("[perf] NFR-PAY-012 %-12s %8d ms%n", k, v));
         System.out.printf("[perf] NFR-PAY-012 %d employees: 8 operator actions, system time %d ms (budget %d ms),"
                 + " %d ms/employee%n", n, total, budget().toMillis(), total / Math.max(n, 1));
+        org.springframework.test.util.ReflectionTestUtils.setField(calculator, "parallelism", 1);
         assertThat(PayrollRunIT.runStatus(run)).isEqualTo("CLOSED");
         if (enforce()) {
             assertThat(Duration.ofMillis(total)).as("system time of the operator path").isLessThanOrEqualTo(budget());

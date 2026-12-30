@@ -140,6 +140,11 @@
     "replacedCancelSent": "Đã gửi thông báo hủy chứng từ bị thay thế trước chứng từ thay thế.",
     "replacementHeld": "Cơ quan thuế từ chối thông báo hủy chứng từ bị thay thế nên chưa gửi chứng từ thay thế. Xử lý từ chối rồi gửi lại.",
     "sodTitle": "Phân tách nhiệm vụ",
-    "sodWarning": "Phân tách nhiệm vụ: bạn vừa ký chứng từ do chính bạn phát hành (quy tắc {rule}). Đã ghi nhận cảnh báo."
+    "sodWarning": "Phân tách nhiệm vụ: bạn vừa ký chứng từ do chính bạn phát hành (quy tắc {rule}). Đã ghi nhận cảnh báo.",
+    "batch": "Ký và gửi hàng loạt",
+    "batchConfirm": "Cập nhật kết quả, ký các chứng từ chưa ký và gửi cơ quan thuế các chứng từ đã ký của pháp nhân trong năm?",
+    "batchResult": "Đã xử lý {certificates} chứng từ: ký {signed}, gửi {sent}, cập nhật {refreshed}, lỗi {failed}",
+    "batchRemaining": "Còn {remaining} chứng từ, chạy lại để xử lý tiếp",
+    "batchErrors": "Chứng từ lỗi"
   }
 }

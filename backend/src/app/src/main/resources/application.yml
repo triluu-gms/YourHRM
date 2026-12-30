@@ -121,6 +121,10 @@ yhrm:
       username: ${YHRM_DB_PAY_USER:yhrm_app_pay}
       password: ${YHRM_DB_PAY_PASSWORD:}
       maximum-pool-size: ${YHRM_DB_PAY_POOL_SIZE:10}
+    calc:
+      # NFR-PAY-001 (P2C): chunks of a run calculated at the same time (own thread and transaction each).
+      # Keep it well below the Payroll pool size (each chunk holds one connection); 1 = one after the other.
+      parallelism: ${YHRM_PAY_CALC_PARALLELISM:1}
     pit-sign:
       # PAY-P2-22 [verify-legal]: send the CANCEL notice of a replaced PIT certificate before its replacement.
       # Turn off only if the tax adviser confirms the tax authority does not need it.

@@ -292,6 +292,25 @@ export interface SignOverviewRow {
   transmissionMessage?: string | null;
 }
 
+/** `PitSignBatchService.Item`: one certificate step that did something or failed. */
+export interface SignBatchItem {
+  certificateId: UUID;
+  number: string;
+  action: 'refresh' | 'sign' | 'transmit';
+  outcome: string;
+  error?: string | null;
+}
+
+/** `PitSignBatchService.BatchResult`; `counts` keys are `<action>.done` / `<action>.failed`. */
+export interface SignBatchResult {
+  legalEntityId: UUID;
+  taxYear?: number | null;
+  certificates: number;
+  remaining: number;
+  counts: Record<string, number>;
+  items: SignBatchItem[];
+}
+
 /** `PitSignService.Overview`. */
 export interface SignOverview {
   legalEntityId: UUID;
@@ -346,6 +365,9 @@ export const statutory2Api = {
     http.get<Certificate[]>('/payroll/pit/sign/certificates', { params: { legalEntityId, taxYear } }),
   signState: (certificateId: UUID) => http.get<CertificateSignState>(`/payroll/pit/sign/certificates/${certificateId}`),
   sign: (certificateId: UUID) => http.post<CertificateSignState>(`/payroll/pit/sign/certificates/${certificateId}`),
+  /** Refresh, sign and send every certificate of a legal entity and tax year (BR-PAY-059, P2C). */
+  signBatch: (b: { legalEntityId: UUID; taxYear: number; actions: Array<'refresh' | 'sign' | 'transmit'> }) =>
+    http.post<SignBatchResult>('/payroll/pit/sign/batch', b),
   transmit: (certificateId: UUID) => http.post<CertificateSignState>(`/payroll/pit/sign/certificates/${certificateId}/transmit`),
   refreshSign: (signId: UUID) => http.post<CertificateSignState>(`/payroll/pit/sign/requests/${signId}/refresh`),
   cancelSign: (signId: UUID) => http.post<CertificateSignState>(`/payroll/pit/sign/requests/${signId}/cancel`),

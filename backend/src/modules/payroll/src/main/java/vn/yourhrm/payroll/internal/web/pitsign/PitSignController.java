@@ -5,11 +5,13 @@ import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.application.pit.PitCertificateService;
+import vn.yourhrm.payroll.internal.application.pitsign.PitSignBatchService;
 import vn.yourhrm.payroll.internal.application.pitsign.PitSignService;
 import vn.yourhrm.payroll.internal.application.pitsign.PitSignService.CertificateSignView;
 import vn.yourhrm.payroll.internal.application.pitsign.PitSignService.Overview;
@@ -23,9 +25,18 @@ import vn.yourhrm.shared.auth.api.RequiresPermission;
 class PitSignController {
 
     private final PitSignService service;
+    private final PitSignBatchService batch;
 
-    PitSignController(PitSignService service) {
+    PitSignController(PitSignService service, PitSignBatchService batch) {
         this.service = service;
+        this.batch = batch;
+    }
+
+    /** Refresh, sign and send the certificates of a legal entity and tax year in one action (BR-PAY-059, P2C). */
+    @PostMapping("/batch")
+    @RequiresPermission(PayrollPermissions.PIT_SIGN)
+    public PitSignBatchService.BatchResult batch(@RequestBody PitSignBatchService.BatchRequest request) {
+        return batch.run(request);
     }
 
     @GetMapping

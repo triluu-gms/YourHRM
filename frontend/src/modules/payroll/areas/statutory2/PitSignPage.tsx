@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button, Descriptions, Drawer, Space, Typography } from 'antd';
+import { Alert, Button, Descriptions, Drawer, Popconfirm, Space, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { PermissionGate } from '@/shared/auth';
@@ -8,7 +8,7 @@ import { formatDateTime } from '@/shared/format';
 import { StatutoryBar, useStatutoryChoice } from '../../common';
 import { PayrollPermissions as P } from '../../permissions';
 import type { Certificate } from '../pit/api';
-import { statutory2Api as api, type PitSignature, type PitTransmission, type SignOverviewRow } from './api';
+import { statutory2Api as api, type PitSignature, type PitTransmission, type SignBatchResult, type SignOverviewRow } from './api';
 import { useS2Mutation, useSignCertificates, useSignOverview, useSignState } from './queries';
 import { S2Tag } from './components';
 import { S2_NS } from './i18n';
@@ -39,18 +39,64 @@ export function PitSignPage() {
   const overview = useSignOverview(choice.legalEntityId);
   const sign = useS2Mutation(api.sign);
   const transmit = useS2Mutation(api.transmit);
+  const batch = useS2Mutation(api.signBatch);
+  const [batchResult, setBatchResult] = useState<SignBatchResult | null>(null);
   const [open, setOpen] = useState<UUID | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
   const [sodRule, setSodRule] = useState<string | null>(null);
   const byId = new Map((overview.data?.rows ?? []).map((r) => [r.certificateId, r]));
   const rows: Row[] = (certificates.data ?? []).map((c) => ({ ...c, sign: byId.get(c.id) }));
-  const error = sign.error ?? transmit.error;
+  const error = sign.error ?? transmit.error ?? batch.error;
+  const count = (k: string) => batchResult?.counts[k] ?? 0;
+  const batchErrors = (batchResult?.items ?? []).filter((i) => i.outcome === 'ERROR');
 
   return (
     <div>
       <PageHeader title={t('sign.title')} subTitle={t('sign.subTitle')}>
         <StatutoryBar choice={choice} mode="year" />
+        <PermissionGate anyOf={P.PIT_SIGN}>
+          <Popconfirm
+            title={t('sign.batchConfirm')}
+            disabled={!choice.legalEntityId}
+            onConfirm={() =>
+              choice.legalEntityId
+                ? batch
+                    .mutateAsync({ legalEntityId: choice.legalEntityId, taxYear: choice.year, actions: ['refresh', 'sign', 'transmit'] })
+                    .then(setBatchResult)
+                : undefined
+            }>
+            <Button type="primary" disabled={!choice.legalEntityId} loading={batch.isPending} data-testid="pit-sign-batch">
+              {t('sign.batch')}
+            </Button>
+          </Popconfirm>
+        </PermissionGate>
       </PageHeader>
+      {batchResult ? (
+        <Alert
+          type={batchErrors.length > 0 ? 'warning' : 'success'}
+          showIcon
+          closable
+          onClose={() => setBatchResult(null)}
+          style={{ marginBottom: 12 }}
+          message={t('sign.batchResult', {
+            certificates: batchResult.certificates,
+            signed: count('sign.done'),
+            sent: count('transmit.done'),
+            refreshed: count('refresh.done'),
+            failed: count('sign.failed') + count('transmit.failed') + count('refresh.failed'),
+          })}
+          description={
+            <>
+              {batchResult.remaining > 0 ? <div>{t('sign.batchRemaining', { remaining: batchResult.remaining })}</div> : null}
+              {batchErrors.length > 0 ? (
+                <div>
+                  {t('sign.batchErrors')}: {batchErrors.map((i) => `${i.number} (${i.action}: ${i.error ?? ''})`).join('; ')}
+                </div>
+              ) : null}
+            </>
+          }
+        />
+      ) : null}
       {overview.data && !overview.data.signerAvailable ? (
         <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={t('sign.signerUnavailable')} />
       ) : null}

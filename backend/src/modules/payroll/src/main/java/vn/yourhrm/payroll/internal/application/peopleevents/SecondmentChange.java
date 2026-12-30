@@ -2,21 +2,29 @@ package vn.yourhrm.payroll.internal.application.peopleevents;
 
 import java.time.LocalDate;
 import java.util.UUID;
+import vn.yourhrm.people.api.SecondmentChanged;
 
 /**
- * Payroll's view of a People secondment (biệt phái) change (BR-PAY-086 P2). People P2 Dev1
- * ({@code dev1/ppl-p2-assignment-org}, event {@code people.SecondmentChanged}) is not merged into {@code pay/p2}: this
- * record is what Payroll needs of it, so the intake, its storage and its screen exist already.
+ * Payroll's view of a People secondment (biệt phái) change (BR-PAY-086 P2, BR-PPL-034): what Payroll needs of
+ * {@code people.SecondmentChanged} ({@link PeopleEventListener} maps it with {@link #of}). The secondment is the
+ * People assignment line ({@code assignmentKey}), stable across its versions.
  *
- * <p>PAY-INTEGRATE: Dev4 / People P2 Dev1 - add a {@code @TransactionalEventListener} for
- * {@code vn.yourhrm.people.api.SecondmentChanged} in {@link PeopleEventListener} mapping its fields onto this record
- * (status STARTED / CHANGED / ENDED, the host legal entity and who pays) and calling
- * {@link PeopleEventIntakeService#onSecondment}.
- *
- * @param status STARTED | CHANGED | ENDED
+ * @param status STARTED | ENDED | CANCELLED (People), CHANGED (reserved)
  * @param payBy  HOME | HOST: which legal entity pays during the secondment (null = not said)
  */
 public record SecondmentChange(UUID tenantId, UUID legalEntityId, UUID personId, UUID employmentId,
         LocalDate effectiveDate, UUID secondmentId, String status, UUID hostLegalEntityId, LocalDate startDate,
-        LocalDate endDate, String payBy) {
+        LocalDate endDate, String payBy, boolean costRecharge, UUID payingLegalEntityId) {
+
+    /** Maps the People event: who pays is HOME / HOST when the paying legal entity is one of the two, else null. */
+    public static SecondmentChange of(SecondmentChanged e) {
+        UUID paying = e.payingLegalEntityId();
+        String payBy = paying == null ? null
+                : paying.equals(e.hostLegalEntityId()) ? "HOST"
+                : paying.equals(e.legalEntityId()) ? "HOME" : null;
+        UUID line = e.assignmentKey() != null ? e.assignmentKey() : e.assignmentId();
+        return new SecondmentChange(e.tenantId(), e.legalEntityId(), e.personId(), e.employmentId(),
+                e.effectiveDate(), line, e.status(), e.hostLegalEntityId(), e.startDate(), e.endDate(), payBy,
+                e.costRecharge(), paying);
+    }
 }
