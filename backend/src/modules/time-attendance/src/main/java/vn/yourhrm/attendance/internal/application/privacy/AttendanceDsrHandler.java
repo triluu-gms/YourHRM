@@ -31,8 +31,13 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
  * {@code fanout_status}). It replaced the capture-only handler of phase 2 and covers what T&amp;A keeps on a person
  * through the person's employments ({@code att.ext_hr_employment}): punches, daily timesheets, corrections and
  * confirmations, leave requests with their SI claim data (decrypted, the subject's own P3), cancellations and the
- * leave ledger, overtime requests and results, TOIL, business trips and WFH, declared menstrual-break days, and the
- * online check-ins with their GPS / IP / selfie metadata ({@link CaptureDsrPart}).
+ * leave ledger, overtime requests and results, TOIL, business trips and WFH, declared menstrual-break days, the
+ * online check-ins with their GPS / IP / selfie metadata ({@link CaptureDsrPart}) and (P2C Dev7) the attendance
+ * results handed to Payroll, ESS change and retro requests, OT cap ledger and detections, escalations, confirmation
+ * notices, schedule / policy assignments, roster lines, shift swaps and the device enrolment mapping. Every table with
+ * personal data and its treatment is in {@link AttendanceDsrCoverage} (checked against the schema by
+ * {@code AttendanceDsrCoverageIT}). Rectification (RECTIFY) is MANUAL in the SaaS orchestration: corrections go through
+ * the timesheet correction / leave screens, which keep their own audit.
  *
  * <p><b>Erasure</b>: the consent-based values (GPS, IP, selfie photos) are erased at once; every other record is an
  * attendance record the employer must keep for labour inspection and social insurance (VN-20, NFR-ATT-007,
@@ -47,12 +52,9 @@ class AttendanceDsrHandler implements DataSubjectRequestHandler {
     /** Years labour records are kept after the employment ended ({@code [verify-legal]}, shared with People). */
     static final String LP_RETENTION_YEARS = "privacy.retention.labour_records_years";
 
-    /** Record groups kept on erasure. */
-    static final List<String> RETAINED = List.of("att.raw_punch", "att.daily_timesheet", "att.timesheet_correction",
-            "att.timesheet_confirmation", "att.leave_request (incl. SI claim data)", "att.leave_cancellation",
-            "att.leave_balance_ledger", "att.overtime_request", "att.overtime_result", "att.toil_ledger",
-            "att.business_trip", "att.remote_work_request", "att.menstrual_break_day",
-            "att.punch_capture (time, outcome, review)");
+    /** Record groups kept on erasure (every RETAINED_LEGAL table of {@link AttendanceDsrCoverage}). */
+    static final List<String> RETAINED = java.util.stream.Stream.concat(AttendanceDsrCoverage.retained().stream(),
+            java.util.stream.Stream.of("att.punch_capture (time, outcome, review)")).toList();
 
     private final AttendanceDsrStore store;
     private final CaptureDsrPart captures;
