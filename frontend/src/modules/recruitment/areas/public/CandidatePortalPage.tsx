@@ -249,7 +249,9 @@ function InterviewsTab({ portal }: { portal: Portal }) {
 
 // ------------------------------------------------------------------------------------------------ offer
 
+/** The five fixed decline reasons (REC-P2C-05); OTHER needs a comment of 1..500 characters. */
 const DECLINE_REASONS = ['SALARY', 'OTHER_OFFER', 'LOCATION', 'PERSONAL', 'OTHER'];
+const OTHER_NOTE_MAX = 500;
 
 function OfferTab({ portal }: { portal: Portal }) {
   const { t } = useTranslation(PUBLIC_NS);
@@ -267,6 +269,7 @@ function OfferTab({ portal }: { portal: Portal }) {
       .act((token) => portalApi.respond(token, offer.id, response, response === 'DECLINE' ? reason : null, comment || null))
       .then((r) => r?.offer && setAnswered(r.offer));
   const open = offer.status === 'SENT';
+  const otherNoteMissing = reason === 'OTHER' && (comment.trim() === '' || comment.trim().length > OTHER_NOTE_MAX);
   return (
     <Card size="small" title={`${offer.openingTitle ?? ''} · ${t('portal.offer.version', { version: offer.offerVersion })}`}>
       <Descriptions column={1} size="small">
@@ -288,7 +291,7 @@ function OfferTab({ portal }: { portal: Portal }) {
       </Descriptions>
       {open ? (
         <Space direction="vertical" style={{ width: '100%', marginTop: 16 }}>
-          <Input.TextArea aria-label={t('portal.offer.comment')} placeholder={t('portal.offer.comment')} maxLength={2000} value={comment} onChange={(e) => setComment(e.target.value)} />
+          <Input.TextArea aria-label={t('portal.offer.comment')} placeholder={t('portal.offer.comment')} maxLength={reason === 'OTHER' ? OTHER_NOTE_MAX : 2000} value={comment} onChange={(e) => setComment(e.target.value)} />
           <Select
             aria-label={t('portal.offer.reason')}
             placeholder={t('portal.offer.reason')}
@@ -298,6 +301,7 @@ function OfferTab({ portal }: { portal: Portal }) {
             options={DECLINE_REASONS.map((r) => ({ value: r, label: t(`portal.offer.reasons.${r}`) }))}
             style={{ maxWidth: 320 }}
           />
+          {otherNoteMissing ? <Typography.Text type="secondary">{t('portal.offer.otherNoteRequired')}</Typography.Text> : null}
           <Space wrap>
             <Button type="primary" disabled={busy} onClick={() => void answer('ACCEPT')}>
               {t('portal.offer.accept')}
@@ -305,7 +309,7 @@ function OfferTab({ portal }: { portal: Portal }) {
             <Button disabled={busy} onClick={() => void answer('REQUEST_CHANGE')}>
               {t('portal.offer.requestChange')}
             </Button>
-            <Button danger disabled={busy || !reason} onClick={() => void answer('DECLINE')}>
+            <Button danger disabled={busy || !reason || otherNoteMissing} onClick={() => void answer('DECLINE')}>
               {t('portal.offer.decline')}
             </Button>
           </Space>

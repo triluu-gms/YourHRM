@@ -191,8 +191,11 @@ class OfferIT extends IntegrationTest {
                 .andExpect(jsonPath("$.simLegalPackId").value(TestLegalParameters.PACK_ID.toString()))
                 .andExpect(jsonPath("$.simOverrideVersion").value(0))
                 .andExpect(jsonPath("$.grossEstimate").value(22000000))
-                .andExpect(jsonPath("$.findings[*].code").value(hasItem("simulation-unavailable")));
+                .andExpect(jsonPath("$.findings[*].code").value(hasItem("simulation-unavailable")))
+                // REC-P2C-01: the offer has a lunch allowance, the estimate covers the base salary only
+                .andExpect(jsonPath("$.findings[*].code").value(hasItem("simulation-excludes-allowances")));
         call(r, "POST", "/offers/" + offer + "/submit", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.findings[*].code").value(hasItem("simulation-excludes-allowances")))
                 .andExpect(jsonPath("$.expiresOn").value(LocalDate.now(VN).plusDays(7).toString()));
         call(r, "PUT", "/offers/" + offer, draft(start, 23_000_000, 60, 85, null)).andExpect(status().isConflict());
         approveAll(x, offer);
@@ -318,7 +321,8 @@ class OfferIT extends IntegrationTest {
                 .andExpect(jsonPath("$.simLegalPackId").value(TestLegalParameters.PACK_ID.toString()))
                 .andExpect(jsonPath("$.simOverrideVersion").value(0))
                 .andExpect(jsonPath("$.simEngineVersion").value(org.hamcrest.Matchers.startsWith("pay-")))
-                .andExpect(jsonPath("$.findings[*].code").value(not(hasItem("simulation-unavailable"))));
+                .andExpect(jsonPath("$.findings[*].code").value(not(hasItem("simulation-unavailable"))))
+                .andExpect(jsonPath("$.findings[*].code").value(not(hasItem("simulation-excludes-allowances"))));
 
         SelectionWorld.App net = w.application();
         UUID netOffer = id(call(r, "POST", "/applications/" + net.application() + "/offers", """

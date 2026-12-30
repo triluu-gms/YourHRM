@@ -61,6 +61,7 @@
       "removed": "Đã xóa giá trị"
     },
     "set": {
+      "confirmRequired": "Cần xác nhận mục này trước khi bật",
       "title": "Đặt giá trị",
       "submit": "Đặt giá trị",
       "level": "Cấp",

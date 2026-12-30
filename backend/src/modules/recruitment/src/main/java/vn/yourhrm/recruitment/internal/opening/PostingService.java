@@ -5,6 +5,7 @@ import java.text.NumberFormat;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -14,7 +15,9 @@ import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.json.JsonMapper;
 import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.AuditLog.BusinessAction;
 import vn.yourhrm.core.api.Notifications;
@@ -29,7 +32,9 @@ import vn.yourhrm.recruitment.internal.opening.OpeningService.PostingView;
 import vn.yourhrm.recruitment.internal.opening.OpeningStore.OpeningRow;
 import vn.yourhrm.recruitment.internal.opening.OpeningStore.PostingRow;
 import vn.yourhrm.recruitment.internal.plan.PlanningCatalogues;
+import vn.yourhrm.recruitment.internal.requisition.HiringTeamJson;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
+import vn.yourhrm.shared.auth.api.spi.TenantUserDirectory;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 
@@ -38,8 +43,9 @@ import vn.yourhrm.shared.common.tenancy.TenantContext;
  * internal board) publish at once; manual channels (Facebook, agency, e-mail inbox, other) are recorded with the URL
  * the recruiter posted to; job boards go through the {@link JobBoardConnector} port. A board failure leaves the posting
  * FAILED with the error and attempt count, and the scheduler retries it with backoff ({@link #RETRY_BACKOFF}: 5 min,
- * 15 min, 45 min, 2 h 15 min); after the last retry the posting stays FAILED and the recruiter who created it is
- * notified ({@code rec.PostingFailed}, NFR-REC-007). The recruiter may publish again by hand at any time, which starts
+ * 15 min, 45 min, 2 h 15 min); after the last retry the posting stays FAILED and the user who created it and the
+ * opening's recruiters (hiring team role RECRUITER) are notified once each ({@code rec.PostingFailed}, NFR-REC-007,
+ * REC-P2C-06); an account that is no longer active is left out. The recruiter may publish again by hand at any time, which starts
  * a fresh series of retries. Applications are never lost: they come from the career site or the board import, not
  * from the posting call. Publishing runs the
  * discriminatory-content check (BR-REC-018): findings block until the recruiter acknowledges them.
@@ -67,15 +73,23 @@ public class PostingService {
     private final AuthorizationService authz;
     private final AuditLog audit;
     private final Notifications notifications;
+    private final JsonMapper json;
+    private final ObjectProvider<TenantUserDirectory> users;
+
+    /** Account statuses that receive no notice (REC-P2C-06). */
+    static final Set<String> INACTIVE_USER = Set.of("FORMER_EMPLOYEE", "DEACTIVATED", "LOCKED");
 
     public PostingService(OpeningStore store, ContentChecker checker, List<JobBoardConnector> connectors,
-            AuthorizationService authz, AuditLog audit, Notifications notifications) {
+            AuthorizationService authz, AuditLog audit, Notifications notifications, JsonMapper json,
+            ObjectProvider<TenantUserDirectory> users) {
         this.store = store;
         this.checker = checker;
         this.connectors = connectors;
         this.authz = authz;
         this.audit = audit;
         this.notifications = notifications;
+        this.json = json;
+        this.users = users;
     }
 
     @RecTransactional
@@ -197,17 +211,42 @@ public class PostingService {
             return;
         }
         store.failed(p.id(), error, null, autoRetries);
-        if (p.createdBy() == null) {
-            log.warn("Posting {} ({}) failed after {} retries and has no creator to notify: {}", p.id(), p.channel(),
-                    autoRetries, error);
+        Set<UUID> to = postingFailedRecipients(p, o);
+        if (to.isEmpty()) {
+            log.warn("Posting {} ({}) failed after {} retries and has no active creator or recruiter to notify: {}",
+                    p.id(), p.channel(), autoRetries, error);
             return;
         }
         notifications.send(new SendRequest(PlanningCatalogues.POSTING_FAILED, "rec",
-                new Recipients(Set.of(p.createdBy()), List.of()),
+                new Recipients(Set.copyOf(to), List.of()),
                 Map.of("opening", o.titleVi() == null ? o.code() : o.titleVi(), "channel", p.channel(),
                         "error", error == null ? "" : error),
                 "rec.job_posting", p.id(), "/recruitment/openings/" + o.id(),
                 PlanningCatalogues.POSTING_FAILED + ":" + p.id() + ":" + p.attempts(), null));
+    }
+
+    /**
+     * REC-P2C-06: the posting's creator and the opening's recruiters, each once; accounts that are no longer active
+     * (or no longer exist) are left out when Core's user directory is available.
+     */
+    Set<UUID> postingFailedRecipients(PostingRow p, OpeningRow o) {
+        Set<UUID> to = new LinkedHashSet<>();
+        if (p.createdBy() != null) {
+            to.add(p.createdBy());
+        }
+        HiringTeamJson.read(json, o.hiringTeamJson(), (user, role) -> user != null
+                && HiringTeamJson.RECRUITER.equals(HiringTeamJson.normalise(role)) ? user : null)
+                .stream().filter(Objects::nonNull).forEach(to::add);
+        TenantUserDirectory dir = users.getIfAvailable();
+        if (dir == null || to.isEmpty()) {
+            return to;
+        }
+        Set<UUID> active = new LinkedHashSet<>();
+        dir.findAll(TenantContext.current().tenantId(), to).stream()
+                .filter(u -> u.status() == null || !INACTIVE_USER.contains(u.status()))
+                .forEach(u -> active.add(u.userAccountId()));
+        to.retainAll(active);
+        return to;
     }
 
     @RecTransactional

@@ -57,8 +57,8 @@
     "response": "Ứng viên trả lời lúc",
     "renegedAt": "Bội ước lúc",
     "simulation": "Mô phỏng (gói tham số)",
-    "grossEstimate": "Ước tính GROSS",
-    "netEstimate": "Ước tính NET",
+    "grossEstimate": "Ước tính GROSS (chỉ lương cơ bản)",
+    "netEstimate": "Ước tính NET (chỉ lương cơ bản)",
     "minorAtStart": "Chưa đủ 18 tuổi khi bắt đầu",
     "letter": "Thư mời",
     "assessment": "Bài đánh giá",
@@ -139,8 +139,11 @@
     "done": "Đã cập nhật offer",
     "response": "Phản hồi",
     "responses": { "ACCEPT": "Nhận offer", "DECLINE": "Từ chối", "REQUEST_CHANGE": "Đề nghị thay đổi" },
+    "declineReasons": { "SALARY": "Mức lương", "OTHER_OFFER": "Nhận việc nơi khác", "LOCATION": "Địa điểm làm việc", "PERSONAL": "Lý do cá nhân", "OTHER": "Khác" },
+    "otherNoteRequired": "Lý do \"Khác\" cần ghi chú (1–500 ký tự)",
     "amountsHidden": "Bạn không có quyền xem số tiền của offer",
-    "simulationStub": "Mô phỏng Payroll chưa kết nối: số ước tính là tạm thời, dấu tham số là thật"
+    "simulationStub": "Mô phỏng Payroll chưa kết nối: số ước tính là tạm thời, dấu tham số là thật",
+    "estimateExcludesAllowances": "Ước tính chưa gồm phụ cấp và thưởng"
   },
   "responseChannel": {
     "PORTAL": "ứng viên trả lời qua cổng ứng viên",
@@ -169,5 +172,8 @@
     "name": "Người phỏng vấn",
     "submitted": "Đã nộp"
   },
-  "contractType": { "DEFINITE": "Xác định thời hạn", "INDEFINITE": "Không xác định thời hạn" }
+  "contractType": { "DEFINITE": "Xác định thời hạn", "INDEFINITE": "Không xác định thời hạn" },
+  "finding": {
+    "simulation-excludes-allowances": "Ước tính chỉ tính lương cơ bản: chưa gồm phụ cấp và thưởng"
+  }
 }

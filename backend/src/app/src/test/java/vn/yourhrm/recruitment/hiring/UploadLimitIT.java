@@ -63,6 +63,7 @@ import vn.yourhrm.support.TestFixtures.TestUser;
         "yhrm.attendance.datasource.maximum-pool-size=3",
         "yhrm.payroll.datasource.maximum-pool-size=3",
         "yhrm.recruitment.datasource.maximum-pool-size=2",
+        "yhrm.recruitment.captcha.adapter=stub",
         "yhrm.saas.datasource.maximum-pool-size=3",
         "yhrm.saas.lps.enabled=false",
         "yhrm.saas.entitlements.enabled=false",

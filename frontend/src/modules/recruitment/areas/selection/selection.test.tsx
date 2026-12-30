@@ -164,6 +164,65 @@ describe('selection area', () => {
     expect(screen.getByText(/ứng viên trả lời qua cổng ứng viên/)).toBeInTheDocument();
   });
 
+  it('says the estimate covers the base salary only (REC-P2C-01)', async () => {
+    meWithRec(P.OFFER_VIEW);
+    server.use(
+      http.get(`${API}/recruitment/offers/${O1}`, () =>
+        HttpResponse.json({
+          ...offer,
+          amountsVisible: true,
+          baseSalaryAmount: 20000000,
+          allowances: [{ componentCode: 'LUNCH', amount: 730000, frequency: 'MONTHLY' }],
+          grossEstimate: 20000000,
+          netEstimate: 17460000,
+          simLegalPackId: 'pack',
+          simOverrideVersion: 0,
+          simEngineVersion: 'pay-1',
+          simulatedAt: '2026-12-20T03:00:00Z',
+          findings: [{ code: 'simulation-excludes-allowances', severity: 'WARN', message: 'base salary only' }],
+        }),
+      ),
+    );
+    renderPage(<OfferDetailPage offerId={O1} />);
+    expect(await screen.findByText('Ước tính GROSS (chỉ lương cơ bản)')).toBeInTheDocument();
+    expect(screen.getByText('Ước tính NET (chỉ lương cơ bản)')).toBeInTheDocument();
+    expect(screen.getByText('Ước tính chưa gồm phụ cấp và thưởng')).toBeInTheDocument();
+    expect(screen.getByTestId('finding-simulation-excludes-allowances')).toHaveTextContent('chưa gồm phụ cấp và thưởng');
+  });
+
+  it('records a decline with one of the five reasons, OTHER only with a comment (REC-P2C-05)', async () => {
+    meWithRec(P.OFFER_VIEW, P.OFFER_RESPOND);
+    let body: unknown = null;
+    server.use(
+      http.get(`${API}/recruitment/offers/${O1}`, () => HttpResponse.json({ ...offer, status: 'SENT' })),
+      http.post(`${API}/recruitment/offers/${O1}/response`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ ...offer, status: 'DECLINED' });
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage(<OfferDetailPage offerId={O1} />);
+    await user.click(await screen.findByRole('button', { name: 'Ghi nhận phản hồi ứng viên' }));
+    const pick = async (label: string, title: string) => {
+      await user.click(screen.getByRole('combobox', { name: label }));
+      const option = await waitFor(() => {
+        const el = document.querySelector(`.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option[title="${title}"]`);
+        expect(el).not.toBeNull();
+        return el as HTMLElement;
+      });
+      await user.click(option);
+    };
+    await pick('Phản hồi', 'Từ chối');
+    await pick('Mã lý do', 'Khác');
+    const ok = () => screen.getByRole('button', { name: /^(OK|Đồng ý)$/ });
+    await user.click(ok());
+    expect((await screen.findAllByText('Lý do "Khác" cần ghi chú (1–500 ký tự)')).length).toBeGreaterThan(0);
+    expect(body).toBeNull();
+    await user.type(screen.getByLabelText('Nhận xét'), 'Ứng viên đi du học');
+    await user.click(ok());
+    await waitFor(() => expect(body).toMatchObject({ response: 'DECLINE', declineReasonCode: 'OTHER', comment: 'Ứng viên đi du học' }));
+  });
+
   it('shows when an accepted offer was reneged (D-rec-r2-dev3-01)', async () => {
     meWithRec(P.OFFER_VIEW);
     server.use(

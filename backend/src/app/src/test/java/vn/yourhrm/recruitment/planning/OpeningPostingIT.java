@@ -158,12 +158,22 @@ class OpeningPostingIT extends IntegrationTest {
         send(w.planner(), "POST", "/openings/" + first + "/open", null).andExpect(status().isConflict());
     }
 
-    /** NFR-REC-007: a refused board posting is retried with backoff; after the last retry the recruiter is told. */
+    /**
+     * NFR-REC-007: a refused board posting is retried with backoff; after the last retry the creator and the opening's
+     * recruiters are told, each once, inactive accounts left out (REC-P2C-06).
+     */
     @Test
     void refusedBoardPostingIsRetriedWithBackoffThenTheRecruiterIsNotified() throws Exception {
         PlanningWorld w = PlanningWorld.create(ADMIN, FIX, "rec-retry");
         UUID req = requisition(w, 2, true);
-        UUID o = opening(w, req, ",\"vacancies\":1,\"titleVi\":\"Kế toán [fail]\"");
+        // the creator (planner) is also a recruiter of the opening; the HR admin's account is deactivated
+        UUID o = opening(w, req, """
+                ,"vacancies":1,"titleVi":"Kế toán [fail]","hiringTeam":[
+                 {"userAccountId":"%s","role":"RECRUITER"},{"userAccountId":"%s","role":"RECRUITER"},
+                 {"userAccountId":"%s","role":"RECRUITER"},{"userAccountId":"%s","role":"HIRING_MANAGER"}]"""
+                .formatted(w.planner().userId(), w.manager().userId(), w.hrAdmin().userId(), UUID.randomUUID()));
+        ADMIN.update("update core.user_account set status = 'DEACTIVATED' where tenant_id = ? and id = ?",
+                w.tenant(), w.hrAdmin().userId());
         send(w.planner(), "POST", "/openings/" + o + "/open", null).andExpect(status().isOk());
         UUID li = posting(w, o, "LINKEDIN", "");
         Instant before = Instant.now();
@@ -194,7 +204,11 @@ class OpeningPostingIT extends IntegrationTest {
         assertThat(postingStatus(li)).isEqualTo("FAILED");
         assertThat(ADMIN.queryForObject("select attempts from rec.job_posting where id = ?", Integer.class, li))
                 .isEqualTo(5);
-        assertThat(notified(w, li)).isEqualTo(1);
+        assertThat(notified(w, li)).isEqualTo(2);
+        assertThat(ADMIN.queryForList("""
+                select recipient_user_id from core.notification where tenant_id = ?
+                   and event_code = 'rec.PostingFailed' and source_ref_id = ?""", UUID.class, w.tenant(), li))
+                .containsExactlyInAnyOrder(w.planner().userId(), w.manager().userId());
         Instant late = at.plus(1, ChronoUnit.DAYS);
         assertThat(TenantContext.callWith(ctx, () -> postings.retryDue(late))).isZero();
 

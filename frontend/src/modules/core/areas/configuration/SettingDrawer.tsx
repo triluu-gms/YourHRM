@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Alert, Button, DatePicker, Divider, Drawer, Form, Popconfirm, Radio, Skeleton, Space, Table, Typography } from 'antd';
+import { Alert, Button, Checkbox, DatePicker, Divider, Drawer, Form, Popconfirm, Radio, Skeleton, Space, Table, Typography } from 'antd';
 import { DeleteOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useTranslation } from 'react-i18next';
 import type { UUID } from '@/shared/api';
 import { PermissionGate, usePermission } from '@/shared/auth';
+import { useShellRegistry } from '@/shared/navigation';
 import { DescriptionList, ProblemAlert, useFeedback } from '@/shared/components';
 import { DATE_FORMAT, ISO_DATE, formatDate, formatValidity } from '@/shared/format';
 import { CorePermissions as P } from '../../permissions';
@@ -167,6 +168,7 @@ interface SetValues {
   locationId?: UUID;
   value?: unknown;
   validFrom?: Dayjs | null;
+  confirm?: boolean[];
 }
 
 /** Plain-text value for a toast. */
@@ -188,6 +190,10 @@ function SetValueForm({ setting }: { setting: Setting }) {
   const level = Form.useWatch('level', form);
   const levels = SETTING_LEVELS.filter((l) => setting.allowedLevels.includes(l));
   const type = setting.valueType;
+  const value = Form.useWatch('value', form);
+  // P2C2-INTEGRATE (REC-P2C-07): statements a module asks the admin to tick before switching its setting on
+  const confirmation = useShellRegistry().settingEnableConfirmations?.[setting.key];
+  const mustConfirm = !!confirmation && type === 'BOOL' && value === true && setting.tenantValue !== true;
   const initialValue = toEditorValue(type, setting.tenantValue) ?? (type === 'BOOL' ? false : undefined);
 
   const submit = async () => {
@@ -269,6 +275,30 @@ function SetValueForm({ setting }: { setting: Setting }) {
         >
           <SettingValueInput setting={setting} />
         </Form.Item>
+        {mustConfirm && confirmation ? (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message={t(confirmation.titleKey, { ns: confirmation.ns })}
+            description={confirmation.statementKeys.map((k, i) => (
+              <Form.Item
+                key={k}
+                name={['confirm', i]}
+                valuePropName="checked"
+                style={{ marginBottom: 4 }}
+                rules={[
+                  {
+                    validator: (_: unknown, checked: unknown) =>
+                      checked === true ? Promise.resolve() : Promise.reject(new Error(t('settings.set.confirmRequired'))),
+                  },
+                ]}
+              >
+                <Checkbox>{t(k, { ns: confirmation.ns })}</Checkbox>
+              </Form.Item>
+            ))}
+          />
+        ) : null}
         {setting.effectiveDated ? (
           <Form.Item name="validFrom" label={tc('field.validFrom')} extra={t('settings.set.validFromHint')}>
             <DatePicker format={DATE_FORMAT} />

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { API, HttpResponse, mswHttp as http, problem, server } from '@/test/server';
 import { renderPage, screen, userEvent, waitFor, within } from '@/test/render';
 import { changeLanguage } from '@/shared/i18n';
@@ -57,7 +57,12 @@ describe('CareerSitePage (BR-REC-014)', () => {
 });
 
 describe('CareerJobPage (BR-REC-020/028/059, NFR-REC-002/003)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('shows the job with its JSON-LD and applies with consent, talent-pool opt-in, answers and CV', async () => {
+    vi.stubEnv('VITE_REC_CAPTCHA_PROVIDER', 'stub');
     let form: Record<string, unknown> | undefined;
     let cv: string | undefined;
     server.use(
@@ -107,6 +112,33 @@ describe('CareerJobPage (BR-REC-020/028/059, NFR-REC-002/003)', () => {
     });
     expect(String(form?.captchaToken)).toMatch(/^stub-/);
     expect(cv).toBe('cv.pdf');
+  });
+
+  it('shows no CAPTCHA and sends no token when no provider is configured (REC-P2C-03)', async () => {
+    vi.stubEnv('VITE_REC_CAPTCHA_PROVIDER', '');
+    let form: Record<string, unknown> | undefined;
+    server.use(
+      http.get(`${SITE}/jobs/${JOB}`, () => HttpResponse.json(detail)),
+      http.get(`${SITE}/consent-notices`, () => HttpResponse.json(notices)),
+      http.post(`${SITE}/jobs/${JOB}/apply`, async ({ request }) => {
+        const body = await request.formData();
+        form = JSON.parse(await (body.get('application') as File).text()) as Record<string, unknown>;
+        return HttpResponse.json({ applicationId: '018f0000-0000-7000-8000-00000000f0a2', duplicate: false }, { status: 201 });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<CareerJobPage jobId={JOB} />, { path: `/careers/jobs/${JOB}` });
+    await user.type(await screen.findByLabelText('Full name'), 'Trần Thị Bình');
+    await user.type(screen.getByLabelText('E-mail'), 'binh@example.vn');
+    await user.click(screen.getByLabelText('Yes'));
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await user.upload(input, new File(['%PDF-1.4'], 'cv.pdf', { type: 'application/pdf' }));
+    expect(screen.queryByLabelText('I am not a robot')).not.toBeInTheDocument();
+    await user.click(screen.getByLabelText(/accept the privacy notice on processing my application \(version 3\)/));
+    await user.click(screen.getByRole('button', { name: 'Submit application' }));
+    expect(await screen.findByText(/Your application was sent/)).toBeInTheDocument();
+    expect(form?.captchaToken).toBeNull();
   });
 
   it('keeps the form closed without a published notice and shows the server problem', async () => {
@@ -213,5 +245,54 @@ describe('CandidatePortalPage (NFR-REC-011, BR-REC-059)', () => {
     expect(screen.getByRole('button', { name: 'Decline' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Accept the offer' }));
     await waitFor(() => expect(answer).toMatchObject({ token: 's.2', response: 'ACCEPT', declineReasonCode: null }));
+  });
+
+  it('declines with the reason OTHER only with a comment (REC-P2C-05)', async () => {
+    let answer: unknown;
+    server.use(
+      http.post(`${PORTAL}/session`, () => HttpResponse.json(session({ purpose: 'OFFER' }))),
+      http.post(`${PORTAL}/consents`, () => HttpResponse.json({ session: 's.c', consents: consents(false) })),
+      http.post(`${PORTAL}/offers`, () =>
+        HttpResponse.json({
+          session: 's.2',
+          offer: {
+            id: '018f0000-0000-7000-8000-00000000f0b1',
+            offerVersion: 1,
+            status: 'SENT',
+            openingTitle: 'Lập trình viên Java',
+            startDate: '2027-03-01',
+            salaryBasis: 'GROSS',
+            baseSalaryAmount: 25000000,
+            currencyCode: 'VND',
+            allowances: [],
+            benefits: [],
+            probationDays: 60,
+            expiresOn: '2027-02-10',
+          },
+        }),
+      ),
+      http.post(`${PORTAL}/offers/018f0000-0000-7000-8000-00000000f0b1/response`, async ({ request }) => {
+        answer = await request.json();
+        return HttpResponse.json({ session: 's.3', offer: null });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<CandidatePortalPage initialToken="offer-link" />);
+    await user.click(await screen.findByRole('combobox', { name: 'Reason' }));
+    const option = await waitFor(() => {
+      const el = document.querySelector('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option[title="Other"]');
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+    await user.click(option);
+    expect(screen.getByText(/a comment is required/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Decline' })).toBeDisabled();
+    await user.type(screen.getByLabelText('Comment'), 'Gia đình chuyển vào Đà Nẵng');
+    expect(screen.getByRole('button', { name: 'Decline' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Decline' }));
+    await waitFor(() =>
+      expect(answer).toMatchObject({ response: 'DECLINE', declineReasonCode: 'OTHER', comment: 'Gia đình chuyển vào Đà Nẵng' }),
+    );
   });
 });

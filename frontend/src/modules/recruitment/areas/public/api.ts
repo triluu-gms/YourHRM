@@ -108,7 +108,7 @@ export interface ApplyForm {
   screeningAnswers: { code: string; answer: unknown }[];
   consent: boolean;
   consentNoticeVersion: string;
-  captchaToken: string;
+  captchaToken: string | null;
   talentPoolConsent?: boolean;
   talentPoolNoticeVersion?: string | null;
 }

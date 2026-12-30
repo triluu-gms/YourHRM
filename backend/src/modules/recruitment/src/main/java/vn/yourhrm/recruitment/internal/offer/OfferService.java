@@ -62,6 +62,16 @@ public class OfferService {
     static final Set<String> RESPONSES = Set.of("ACCEPT", "DECLINE", "REQUEST_CHANGE");
     /** Candidate message of a sent offer (template code {@code OFFER_SENT}). */
     static final String OFFER_SENT = "rec.OfferSent";
+    /**
+     * The five fixed decline reasons, the same for every tenant so report R-07 compares across tenants (REC-P2C-05).
+     * OTHER needs a comment of 1..{@link #OTHER_NOTE_MAX} characters; PERSONAL asks for no explanation.
+     */
+    static final List<String> DECLINE_REASON_ORDER = List.of("SALARY", "OTHER_OFFER", "LOCATION", "PERSONAL", "OTHER");
+    static final Set<String> DECLINE_REASONS = Set.copyOf(DECLINE_REASON_ORDER);
+    static final String DECLINE_OTHER = "OTHER";
+    static final int OTHER_NOTE_MAX = 500;
+    /** Warning on an estimate of an offer with allowances (REC-P2C-01). */
+    static final String EXCLUDES_ALLOWANCES = "simulation-excludes-allowances";
     private static final DateTimeFormatter VN_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     public record Allowance(String componentCode, BigDecimal amount, String frequency) {
@@ -466,10 +476,20 @@ public class OfferService {
             throw ApiException.conflict("offer-expired", "The offer expired on " + r.expiresOn());
         }
         String reason = upper(c.declineReasonCode());
-        if ("DECLINE".equals(response) && reason == null) {
-            throw ApiException.unprocessable("decline-reason-required", "A declined offer needs a reason code");
-        }
         String comment = blank(c.comment());
+        if ("DECLINE".equals(response)) {
+            if (reason == null) {
+                throw ApiException.unprocessable("decline-reason-required", "A declined offer needs a reason code");
+            }
+            if (!DECLINE_REASONS.contains(reason)) {
+                throw ApiException.unprocessable("invalid-decline-reason", "The decline reason is one of "
+                        + String.join(", ", DECLINE_REASON_ORDER), Map.of("allowed", DECLINE_REASON_ORDER));
+            }
+            if (DECLINE_OTHER.equals(reason) && (comment == null || comment.length() > OTHER_NOTE_MAX)) {
+                throw ApiException.unprocessable("decline-note-required", "The reason OTHER needs a comment of 1.."
+                        + OTHER_NOTE_MAX + " characters");
+            }
+        }
         if (comment != null && comment.length() > 2000) {
             throw ApiException.unprocessable("comment-too-long", "The comment is at most 2000 characters");
         }
@@ -806,8 +826,9 @@ public class OfferService {
     }
 
     /** The view, amounts read through {@code rec.v_offer_masked} at the caller's mask level. */
-    private OfferView view(Row r, List<Finding> findings) {
+    private OfferView view(Row r, List<Finding> checkFindings) {
         SelectionContext ctx = contexts.find(r.applicationId()).orElseThrow();
+        List<Finding> findings = withEstimateScope(r, checkFindings);
         boolean visible = SelectionContexts.currentUser() == null
                 || contexts.can(RecruitmentPermissions.OFFER_COMPENSATION_VIEW, ctx);
         db.jdbc().sql("select set_config('app.mask_level', :l, true)").param("l", visible ? "NONE" : "PII_AND_PAY")
@@ -833,6 +854,22 @@ public class OfferService {
                 visible ? findings : findings.stream().map(f -> new Finding(f.code(), f.severity(), f.code(),
                         Map.of())).toList(), r.responseChannel(), r.responsePortalLinkId(),
                 r.renegedAt(), r.postProbationContractTypeCode(), r.postProbationTermMonths());
+    }
+
+    /**
+     * REC-P2C-01: Payroll's estimate covers the base salary only (GROSS/NET); an offer with allowances says so on
+     * every view that carries an estimate, so nobody reads it as the full package.
+     */
+    private List<Finding> withEstimateScope(Row r, List<Finding> findings) {
+        if (r.simulatedAt() == null
+                || allowances(r.allowances()).stream().noneMatch(a -> a.amount() != null && a.amount().signum() > 0)
+                || findings.stream().anyMatch(f -> EXCLUDES_ALLOWANCES.equals(f.code()))) {
+            return findings;
+        }
+        List<Finding> out = new ArrayList<>(findings);
+        out.add(Finding.warn(EXCLUDES_ALLOWANCES, "The estimate covers the base salary only: allowances and bonus"
+                + " are not included", Map.of()));
+        return List.copyOf(out);
     }
 
     private List<Allowance> allowances(String raw) {

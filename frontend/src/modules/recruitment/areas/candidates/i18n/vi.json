@@ -14,6 +14,7 @@
     }
   },
   "area": {
+    "cvCrossBorder": {"title": "Trước khi bật phân tích CV ra nước ngoài, xác nhận công ty đã có:", "processingContract": "Hợp đồng xử lý dữ liệu cá nhân với nhà cung cấp phân tích CV", "transferAssessment": "Hồ sơ đánh giá tác động chuyển dữ liệu cá nhân ra nước ngoài (NĐ 13/2023, Điều 25)", "candidateNotice": "Thông báo xử lý dữ liệu của trang tuyển dụng có nêu việc chuyển CV ra nước ngoài"},
     "candidates": {
       "title": "Ứng viên",
       "subTitle": "Tìm theo tên (không dấu), e-mail hoặc số điện thoại",

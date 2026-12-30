@@ -32,6 +32,19 @@ export interface ShellRegistry {
    * Renders nothing when the user may not see it.
    */
   workflowSubjectPanels?: Record<string, ComponentType<{ subjectId: string }>>;
+  /**
+   * Statements the tenant admin must tick before a BOOL setting of the module is switched on in Core's settings
+   * screen, keyed by setting key (P2C2-INTEGRATE, REC-P2C-07: `rec.cv_parser_cross_border_opt_in`). The change
+   * itself stays audited by Core's settings service.
+   */
+  settingEnableConfirmations?: Record<string, SettingEnableConfirmation>;
+}
+
+/** What a module asks the admin to confirm before enabling one of its settings: i18n keys of namespace `ns`. */
+export interface SettingEnableConfirmation {
+  ns: string;
+  titleKey: string;
+  statementKeys: string[];
 }
 
 const ShellRegistryContext = createContext<ShellRegistry>({ menu: [], headerWidgets: [], homePath: '/' });
@@ -54,6 +67,7 @@ export function mergeRegistries(parts: Partial<ShellRegistry>[]): ShellRegistry 
     useBrandColor: parts.find((p) => p.useBrandColor)?.useBrandColor,
     customizableForms: parts.flatMap((p) => p.customizableForms ?? []),
     workflowSubjectPanels: Object.assign({}, ...parts.map((p) => p.workflowSubjectPanels ?? {})),
+    settingEnableConfirmations: Object.assign({}, ...parts.map((p) => p.settingEnableConfirmations ?? {})),
   };
 }
 

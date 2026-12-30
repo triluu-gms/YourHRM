@@ -57,8 +57,8 @@
     "response": "Candidate answered",
     "renegedAt": "Reneged at",
     "simulation": "Simulation (parameter pack)",
-    "grossEstimate": "Gross estimate",
-    "netEstimate": "Net estimate",
+    "grossEstimate": "Gross estimate (base salary only)",
+    "netEstimate": "Net estimate (base salary only)",
     "minorAtStart": "Under 18 at start",
     "letter": "Offer letter",
     "assessment": "Assessment",
@@ -139,8 +139,11 @@
     "done": "Offer updated",
     "response": "Response",
     "responses": { "ACCEPT": "Accept", "DECLINE": "Decline", "REQUEST_CHANGE": "Request change" },
+    "declineReasons": { "SALARY": "Salary", "OTHER_OFFER": "Accepted another offer", "LOCATION": "Work location", "PERSONAL": "Personal reasons", "OTHER": "Other" },
+    "otherNoteRequired": "The reason \"Other\" needs a comment (1–500 characters)",
     "amountsHidden": "You are not permitted to see the offer amounts",
-    "simulationStub": "Payroll simulation is not connected yet: estimates are placeholders, the parameter stamp is real"
+    "simulationStub": "Payroll simulation is not connected yet: estimates are placeholders, the parameter stamp is real",
+    "estimateExcludesAllowances": "The estimate does not include allowances and bonus"
   },
   "responseChannel": {
     "PORTAL": "through the candidate portal",
@@ -169,5 +172,8 @@
     "name": "Interviewer",
     "submitted": "Submitted"
   },
-  "contractType": { "DEFINITE": "Definite term", "INDEFINITE": "Indefinite term" }
+  "contractType": { "DEFINITE": "Definite term", "INDEFINITE": "Indefinite term" },
+  "finding": {
+    "simulation-excludes-allowances": "The estimate covers the base salary only: allowances and bonus are not included"
+  }
 }
