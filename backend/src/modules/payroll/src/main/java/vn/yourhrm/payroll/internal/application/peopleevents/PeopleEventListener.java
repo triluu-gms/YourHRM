@@ -7,6 +7,7 @@ import vn.yourhrm.payroll.internal.application.inbound.Inbound;
 import vn.yourhrm.people.api.AdvanceDeductionRequested;
 import vn.yourhrm.people.api.AppraisalFinalised;
 import vn.yourhrm.people.api.ExpenseReimbursementApproved;
+import vn.yourhrm.people.api.MaterialLiabilityDecided;
 import vn.yourhrm.people.api.PeopleEvent;
 import vn.yourhrm.people.api.RewardApproved;
 import vn.yourhrm.people.api.SecondmentChanged;
@@ -59,6 +60,12 @@ class PeopleEventListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     void on(TrainingRefundCancelled e) {
         receive(e, id -> intake.onTrainingRefundCancelled(e, id));
+    }
+
+    /** PAY-P2C-09 (BR-PPL-083): a decided / cancelled material liability, a DAMAGE_COMPENSATION order. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    void on(MaterialLiabilityDecided e) {
+        receive(e, id -> intake.onMaterialLiability(e, id));
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)

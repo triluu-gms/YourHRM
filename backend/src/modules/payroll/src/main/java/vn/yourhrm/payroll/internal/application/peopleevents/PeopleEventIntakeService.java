@@ -19,6 +19,7 @@ import vn.yourhrm.core.api.Settings;
 import vn.yourhrm.payroll.api.PayrollPermissions;
 import vn.yourhrm.payroll.internal.application.run.PayAccess;
 import vn.yourhrm.payroll.internal.domain.calc.KernelCodes;
+import vn.yourhrm.payroll.internal.domain.calc.PayrollLegalKeys;
 import vn.yourhrm.payroll.internal.domain.component.CalcMethod;
 import vn.yourhrm.payroll.internal.domain.component.EffectivePeriod;
 import vn.yourhrm.payroll.internal.infra.PayTransactional;
@@ -33,12 +34,14 @@ import vn.yourhrm.payroll.internal.infra.run.RunStore;
 import vn.yourhrm.people.api.AdvanceDeductionRequested;
 import vn.yourhrm.people.api.AppraisalFinalised;
 import vn.yourhrm.people.api.ExpenseReimbursementApproved;
+import vn.yourhrm.people.api.MaterialLiabilityDecided;
 import vn.yourhrm.people.api.RewardApproved;
 import vn.yourhrm.people.api.TrainingRefundCancelled;
 import vn.yourhrm.people.api.TrainingRefundRequested;
 import vn.yourhrm.shared.auth.api.AuthorizationService;
 import vn.yourhrm.shared.auth.api.AuthorizationTarget;
 import vn.yourhrm.shared.common.error.ApiException;
+import vn.yourhrm.shared.common.legal.LegalParameters;
 import vn.yourhrm.shared.common.id.Ids;
 
 /**
@@ -59,6 +62,13 @@ import vn.yourhrm.shared.common.id.Ids;
  * <li>{@code TrainingRefundRequested}: a deduction order OTHER of the refund from the termination month (recovered by
  * the final settlement run); {@code TrainingRefundCancelled} cancels it while nothing was recovered, otherwise the
  * intake is put to review;</li>
+ * <li>{@code MaterialLiabilityDecided} (decision PAY-P2C-09, BR-PPL-083 / BR-PAY-092): APPROVED opens a deduction
+ * order DAMAGE_COMPENSATION of {@code monthlyAmount} a month from {@code firstPayMonth} up to
+ * {@code compensationAmount} (source {@value #MATERIAL_LIABILITY}, the liability id and decision number as
+ * reference), capped by the kernel at {@code DEDUCTION.DAMAGE_COMPENSATION.CAP_PCT} of the net after SI and PIT
+ * ({@code [verify-legal]}, 30 %); a currency other than VND is put to review. CANCELLED cancels the order while nothing
+ * was recovered; otherwise the order is ended (COMPLETED, nothing more deducted) and the intake put to review so that
+ * C&amp;B decides on a refund;</li>
  * <li>{@code SecondmentChanged}: recorded for C&amp;B review of the pay group / paying legal entity
  * ({@link SecondmentChange}); Payroll never moves the pay group itself.</li>
  * </ul>
@@ -81,6 +91,8 @@ public class PeopleEventIntakeService implements SettingCatalogue {
     public static final String TRAINING_REFUND = "people.TrainingRefundRequested";
     public static final String TRAINING_REFUND_CANCELLED = "people.TrainingRefundCancelled";
     public static final String SECONDMENT = "people.SecondmentChanged";
+    /** PAY-P2C-09: one intake per liability and status (source keys {@code <liabilityId>:APPROVED|CANCELLED}). */
+    public static final String MATERIAL_LIABILITY = "people.MaterialLiabilityDecided";
 
     static final Set<String> RUN_TYPES = Set.of("REGULAR", "OFFCYCLE", "BONUS");
 
@@ -95,10 +107,12 @@ public class PeopleEventIntakeService implements SettingCatalogue {
     private final ObjectProvider<Settings> settings;
     private final AuthorizationService authz;
     private final PayAccess access;
+    private final ObjectProvider<LegalParameters> legal;
 
     PeopleEventIntakeService(PeopleEventStore store, DeductionStore orders, ComponentStore components,
             ProjectionStore projections, RunStore runs, ObjectProvider<Settings> settings, AuthorizationService authz,
-            PayAccess access) {
+            PayAccess access, ObjectProvider<LegalParameters> legal) {
+        this.legal = legal;
         this.store = store;
         this.orders = orders;
         this.components = components;
@@ -121,11 +135,13 @@ public class PeopleEventIntakeService implements SettingCatalogue {
                 "Quy tắc áp dụng sự kiện Nhân sự vào lương, ví dụ {\"reward\":{\"runType\":\"REGULAR\"},"
                         + " \"appraisal\":{\"componentCode\":\"KPI_SCORE\",\"value\":\"PERCENT\"},"
                         + " \"advanceDeduction\":{\"componentCode\":\"ADVANCE_RECOVERY\",\"priority\":3},"
-                        + " \"trainingRefund\":{\"componentCode\":\"TRAINING_REFUND\"}}",
+                        + " \"trainingRefund\":{\"componentCode\":\"TRAINING_REFUND\"},"
+                        + " \"materialLiability\":{\"componentCode\":\"DAMAGE_COMPENSATION\"}}",
                 "Rules applying People events to payroll, e.g. {\"reward\":{\"runType\":\"REGULAR\"},"
                         + " \"appraisal\":{\"componentCode\":\"KPI_SCORE\",\"value\":\"PERCENT\"},"
                         + " \"advanceDeduction\":{\"componentCode\":\"ADVANCE_RECOVERY\",\"priority\":3},"
-                        + " \"trainingRefund\":{\"componentCode\":\"TRAINING_REFUND\"}}"));
+                        + " \"trainingRefund\":{\"componentCode\":\"TRAINING_REFUND\"},"
+                        + " \"materialLiability\":{\"componentCode\":\"DAMAGE_COMPENSATION\"}}"));
     }
 
     // ============================================================================================ events
@@ -211,6 +227,23 @@ public class PeopleEventIntakeService implements SettingCatalogue {
         return receive(new NewIntake(TRAINING_REFUND_CANCELLED, refundKey(e.bondId(), e.separationId()), e.bondId(),
                 e.employmentId(), e.personId(), e.legalEntityId(), e.effectiveDate(), month(e.effectiveDate()),
                 null, null, null, null, "CANCEL_ORDER", inboxId, d));
+    }
+
+    /** PAY-P2C-09: APPROVED opens a DAMAGE_COMPENSATION order, CANCELLED cancels / ends it. */
+    @PayTransactional
+    public boolean onMaterialLiability(MaterialLiabilityDecided e, UUID inboxId) {
+        boolean cancelled = "CANCELLED".equals(e.status());
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("status", e.status());
+        d.put("decisionId", e.decisionId() == null ? null : e.decisionId().toString());
+        d.put("monthlyAmount", e.monthlyAmount());
+        d.put("instalmentCount", e.instalmentCount());
+        d.put("firstPayMonth", e.firstPayMonth() == null ? null : e.firstPayMonth().toString());
+        LocalDate target = e.firstPayMonth() != null ? e.firstPayMonth() : e.effectiveDate();
+        return receive(new NewIntake(MATERIAL_LIABILITY, e.liabilityId() + ":" + (cancelled ? "CANCELLED"
+                : "APPROVED"), e.liabilityId(), e.employmentId(), e.personId(), e.legalEntityId(), e.effectiveDate(),
+                month(target), cancelled ? null : e.compensationAmount(), e.currencyCode(), null, e.decisionNo(),
+                cancelled ? "CANCEL_ORDER" : "DEDUCTION_ORDER", inboxId, d));
     }
 
     @PayTransactional
@@ -313,6 +346,7 @@ public class PeopleEventIntakeService implements SettingCatalogue {
                 case ADVANCE_DEDUCTION -> advanceDeduction(i);
                 case TRAINING_REFUND -> trainingRefund(i);
                 case TRAINING_REFUND_CANCELLED -> trainingRefundCancelled(i);
+                case MATERIAL_LIABILITY -> "CANCEL_ORDER".equals(i.action()) ? liabilityCancelled(i) : liability(i);
                 case SECONDMENT -> Outcome.of("NEEDS_REVIEW", "Biệt phái: kiểm tra nhóm trả lương / đơn vị chi trả"
                         + " của nhân viên");
                 default -> Outcome.of("IGNORED", "Unknown event type");
@@ -477,13 +511,90 @@ public class PeopleEventIntakeService implements SettingCatalogue {
         return new Outcome("APPLIED", null, null, "DEDUCTION_ORDER", o.id(), null);
     }
 
+    /** PAY-P2C-09: the DAMAGE_COMPENSATION order of an approved material liability (VND only). */
+    private Outcome liability(Intake i) {
+        if (i.amount() == null || i.amount().signum() <= 0) {
+            return Outcome.of("IGNORED", "Nothing to compensate");
+        }
+        if (i.currencyCode() != null && !"VND".equals(i.currencyCode())) {
+            return Outcome.of("NEEDS_REVIEW", "Currency " + i.currencyCode() + " is not VND");
+        }
+        Optional<DeductionStore.Order> existing = existingOrder(i, MATERIAL_LIABILITY);
+        if (existing.isPresent()) {
+            return new Outcome("APPLIED", null, null, "DEDUCTION_ORDER", existing.get().id(), null);
+        }
+        Object raw = i.details().get("monthlyAmount");
+        BigDecimal monthly = raw == null ? null : new BigDecimal(raw.toString());
+        if (monthly == null || monthly.signum() <= 0) {
+            monthly = i.amount(); // no instalment plan: as much as the cap allows each month
+        }
+        // the order carries the legal cap (DB rule of a DAMAGE_COMPENSATION order); the kernel applies it again
+        BigDecimal cap = damageCap(i.legalEntityId(), i.targetMonth());
+        if (cap == null) {
+            return Outcome.of("NEEDS_REVIEW", "Legal parameter " + PayrollLegalKeys.DEDUCTION_DAMAGE_CAP_PCT
+                    + " is not defined");
+        }
+        Map<String, Object> rule = rule(i, "materialLiability");
+        String code = upper(str(rule.get("componentCode")));
+        UUID component = code == null ? store.ensureDeductionComponent("DAMAGE_COMPENSATION",
+                "Bồi thường thiệt hại vật chất", "Material damage compensation") : deductionComponent(code);
+        return order(i, "DAMAGE_COMPENSATION", component, 2, MATERIAL_LIABILITY, monthly.min(i.amount()), cap);
+    }
+
+    private BigDecimal damageCap(UUID le, LocalDate asOf) {
+        LegalParameters lp = legal.getIfAvailable();
+        if (lp == null || le == null || asOf == null) {
+            return null;
+        }
+        return lp.value(PayrollLegalKeys.DEDUCTION_DAMAGE_CAP_PCT, new LegalParameters.Scope(le, null), asOf)
+                .map(v -> new BigDecimal(v.value().toString())).orElse(null);
+    }
+
+    /**
+     * PAY-P2C-09: a cancelled liability. Nothing recovered yet: the order is cancelled. Part recovered by an approved
+     * run: the order is ended (COMPLETED, nothing more deducted) and the cancellation put to review (refund by hand).
+     */
+    private Outcome liabilityCancelled(Intake i) {
+        Intake approved = store.bySource(MATERIAL_LIABILITY, i.sourceRefId() + ":APPROVED").orElse(null);
+        if (approved == null || approved.appliedRefId() == null) {
+            if (approved != null && !"CANCELLED".equals(approved.status())) {
+                store.outcome(approved.id(), "CANCELLED", approved.payPeriodId(), null, null, null,
+                        "Cancelled by People before it was applied");
+            }
+            return Outcome.of("APPLIED", "No compensation order to cancel");
+        }
+        DeductionStore.Order o = orders.find(approved.appliedRefId(), true).orElse(null);
+        if (o == null || "CANCELLED".equals(o.status())) {
+            return new Outcome("APPLIED", null, null, "DEDUCTION_ORDER", approved.appliedRefId(), null);
+        }
+        if (o.recoveredAmount().signum() > 0 || "COMPLETED".equals(o.status())) {
+            if (!"COMPLETED".equals(o.status()) && !orders.setStatus(o.id(), o.version(), "COMPLETED")) {
+                throw ApiException.conflict("stale-version", "The deduction order was changed meanwhile");
+            }
+            return new Outcome("NEEDS_REVIEW", null, null, "DEDUCTION_ORDER", o.id(), "The liability was cancelled"
+                    + " after part of it was recovered by an approved run: the order is ended; decide on a refund");
+        }
+        if (!orders.setStatus(o.id(), o.version(), "CANCELLED")) {
+            throw ApiException.conflict("stale-version", "The deduction order was changed meanwhile");
+        }
+        store.outcome(approved.id(), "CANCELLED", approved.payPeriodId(), null, approved.appliedKind(),
+                approved.appliedRefId(), "Cancelled by People");
+        return new Outcome("APPLIED", null, null, "DEDUCTION_ORDER", o.id(), null);
+    }
+
     private Outcome order(Intake i, String type, UUID component, int priority, String sourceType) {
+        return order(i, type, component, priority, sourceType, i.amount(), null);
+    }
+
+    /** A FIXED order of {@code monthly} a month from the target month up to the intake's amount. */
+    private Outcome order(Intake i, String type, UUID component, int priority, String sourceType,
+            BigDecimal monthly, BigDecimal capPct) {
         if (i.employmentId() == null || projections.profile(i.employmentId()).isEmpty()) {
             return Outcome.of("PENDING", "The employment is not known to Payroll yet");
         }
         UUID id = Ids.newId();
         orders.insert(new DeductionStore.NewOrder(id, i.employmentId(), i.legalEntityId(), type, component, "FIXED",
-                i.amount(), null, null, i.amount(), priority, i.targetMonth(), null, sourceType, i.sourceRefId(),
+                monthly, null, capPct, i.amount(), priority, i.targetMonth(), null, sourceType, i.sourceRefId(),
                 i.referenceNo(), "People event " + i.eventType()));
         return new Outcome("APPLIED", null, i.targetMonth(), "DEDUCTION_ORDER", id, null);
     }

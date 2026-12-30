@@ -110,6 +110,7 @@
     "pit-primary-duplicate": "Nhiều quan hệ lao động cùng đăng ký giảm trừ gia cảnh.",
     "mixed-pay-basis": "Kỳ lương có cả lương GROSS và NET.",
     "deduction-carried-forward": "Khoản khấu trừ không đủ thu nhập, được chuyển sang kỳ sau.",
+    "damage-compensation-open-on-exit": "Nhân viên nghỉ việc nhưng khoản bồi thường thiệt hại vật chất chưa thu hết trong kỳ quyết toán; lệnh khấu trừ giữ số dư, C&B xử lý tay.",
     "BANK_ACCOUNTS_ABOVE_LIMIT": "Nhân viên có hơn 2 tài khoản nhận lương còn hiệu lực trong Nhân sự; lương chỉ được chia tối đa vào 2 tài khoản (và tiền mặt). Hãy đóng tài khoản thừa trong Nhân sự.",
     "PIT_RETRO_ORIGIN_PARAMS_MISSING": "Thiếu tham số pháp lý của tháng gốc: thuế TNCN của khoản truy lĩnh đã tính theo tháng chi trả.",
     "RETRO_PAID_ON_REVERSED_ORIGIN": "Khoản truy lĩnh của tháng này đã được trả ở kỳ sau trong khi kỳ gốc đã bị đảo ngược: nhập khoản khấu trừ thu hồi nếu kỳ này trả lại phần chênh đó."

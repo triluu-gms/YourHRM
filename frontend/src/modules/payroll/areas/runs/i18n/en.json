@@ -110,6 +110,7 @@
     "pit-primary-duplicate": "Several employments claim the PIT family deduction.",
     "mixed-pay-basis": "The period has both GROSS and NET salary.",
     "deduction-carried-forward": "A deduction did not fit the pay and is carried forward.",
+    "damage-compensation-open-on-exit": "The employee leaves with material damage compensation still owed after the final pay; the deduction order keeps the balance for C&B to settle by hand.",
     "BANK_ACCOUNTS_ABOVE_LIMIT": "The employee has more than 2 active salary accounts in People; the net pay is split into at most 2 accounts (plus cash). Close the extra accounts in People.",
     "PIT_RETRO_ORIGIN_PARAMS_MISSING": "The legal parameters of the origin month are missing: the retro pay was taxed with the payment month's parameters.",
     "RETRO_PAID_ON_REVERSED_ORIGIN": "Retro pay of this month was already paid by a later run while its origin run is reversed: enter a recovery deduction if this run pays it again."

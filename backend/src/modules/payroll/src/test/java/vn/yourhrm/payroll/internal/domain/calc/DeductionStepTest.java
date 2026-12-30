@@ -142,4 +142,26 @@ class DeductionStepTest {
         assertThat(r.grossedUp().base()).isEqualByComparingTo("20000000");
         assertThat(r.totals().net()).isEqualByComparingTo("16460000");
     }
+
+    /** PAY-P2C-09: a material liability is settled on exit within the damage cap; a balance left raises a WARNING. */
+    @Test
+    void damageLeftOnExitIsWarned() {
+        Deduction liability = new Deduction("ML1", "ORDER", "DAMAGE_COMPENSATION", "DAMAGE_COMPENSATION", null, 2,
+                d("2000000"), null, null, null, d("20000000"), true);
+        Case running = base();
+        running.deductions.add(liability);
+        CalcResult r = running.run();
+        assertThat(recovery(r, "ML1").recovered()).isEqualByComparingTo("2000000");
+        assertThat(has(r, "damage-compensation-open-on-exit")).isFalse();
+
+        Case leaving = base();
+        leaving.end = LocalDate.of(2027, 1, 31);
+        leaving.deductions.add(liability);
+        r = leaving.run();
+        // whole balance due on exit, capped at 30% x 17,460,000 = 5,238,000; the order keeps the rest
+        assertThat(recovery(r, "ML1").due()).isEqualByComparingTo("20000000");
+        assertThat(recovery(r, "ML1").recovered()).isEqualByComparingTo("5238000");
+        assertThat(recovery(r, "ML1").reason()).isEqualTo("CAP");
+        assertThat(has(r, "damage-compensation-open-on-exit")).isTrue();
+    }
 }

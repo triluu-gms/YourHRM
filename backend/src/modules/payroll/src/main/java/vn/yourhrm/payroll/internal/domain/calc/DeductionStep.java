@@ -16,7 +16,9 @@ import vn.yourhrm.payroll.internal.domain.calc.CalcResult.Recovery;
  * priority order (statutory → court → damage compensation → advance → loan → other by default), each as far as the
  * net allows. Damage compensation is capped at {@code DEDUCTION.DAMAGE_COMPENSATION.CAP_PCT} (and the order's own
  * cap, the lower one) of the net after SI and PIT, shared by every damage order of the period. The net never goes
- * below zero through this step. Deterministic: integer VND amounts, a stable order, no clock.
+ * below zero through this step. When the employment ends in the period and a damage compensation keeps a balance
+ * after the step, a WARNING {@code damage-compensation-open-on-exit} is raised (PAY-P2C-09). Deterministic: integer
+ * VND amounts, a stable order, no clock.
  */
 final class DeductionStep {
 
@@ -89,6 +91,12 @@ final class DeductionStep {
             }
             out.add(new Recovery(d.ref(), d.source(), d.orderType(), d.componentCode(), due, take, carried,
                     carried.signum() > 0 ? reason : null));
+            if (exit && DAMAGE.equals(d.orderType()) && d.remaining() != null
+                    && d.remaining().subtract(take).signum() > 0) {
+                // PAY-P2C-09: the employment ends with damage compensation still owed; C&B settles it by hand
+                ex.add(new CalcResult.Exception("damage-compensation-open-on-exit", "WARNING", "DAMAGE_COMPENSATION "
+                        + d.ref() + " is not fully recovered by the final pay; the order keeps the balance"));
+            }
             if (carried.signum() > 0) {
                 // no amount in the message (exceptions are shown without the amount permission)
                 ex.add(new CalcResult.Exception("deduction-carried-forward", "WARNING", d.orderType() + " " + d.ref()

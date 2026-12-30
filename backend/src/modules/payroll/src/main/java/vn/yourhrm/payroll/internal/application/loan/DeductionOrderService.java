@@ -37,8 +37,9 @@ public class DeductionOrderService {
 
     static final Set<String> TYPES = Set.of("STATUTORY", "COURT_ORDER", "DAMAGE_COMPENSATION", "ADVANCE", "LOAN",
             "OTHER");
+    // PAY-P2C-09: people.MaterialLiabilityDecided (orders opened by the People event; C&B may also enter one)
     static final Set<String> SOURCES = Set.of("people.DisciplinaryDecision", "people.AdvanceDeductionRequested",
-            "COURT", "MANUAL");
+            "people.MaterialLiabilityDecided", "COURT", "MANUAL");
 
     public record OrderRequest(UUID employmentId, String orderType, String componentCode, String amountType,
             BigDecimal amount, BigDecimal pct, BigDecimal capPct, BigDecimal totalAmount, Integer priority,

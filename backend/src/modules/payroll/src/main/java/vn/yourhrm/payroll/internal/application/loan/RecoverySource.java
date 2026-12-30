@@ -76,8 +76,10 @@ public class RecoverySource {
                 amount = (inForce && o.amount() != null ? o.amount() : BigDecimal.ZERO).add(o.carriedAmount());
                 carried = BigDecimal.ZERO;
             }
+            // PAY-P2C-09: a material liability is settled on exit as far as the damage cap allows; the rest stays
+            boolean settleOnExit = "people.MaterialLiabilityDecided".equals(o.sourceType()) && remaining != null;
             out.add(new Deduction(o.id().toString(), "ORDER", o.orderType(), o.componentCode(), o.componentName(),
-                    o.priority(), amount, pct, carried, o.capPct(), remaining, false));
+                    o.priority(), amount, pct, carried, o.capPct(), remaining, settleOnExit));
         }
         return out;
     }
