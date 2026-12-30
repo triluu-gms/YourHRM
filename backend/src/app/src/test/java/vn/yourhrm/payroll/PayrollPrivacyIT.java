@@ -19,6 +19,8 @@ import vn.yourhrm.payroll.internal.infra.PayPiiCipher;
 import vn.yourhrm.payroll.internal.infra.PayPiiCipher.Subject;
 import vn.yourhrm.people.api.EmploymentEvents.EmployeeHired;
 import vn.yourhrm.saas.api.TenantExportContributor;
+import vn.yourhrm.saas.api.TenantExportExclusion;
+import vn.yourhrm.saas.api.TenantExportExclusions;
 import vn.yourhrm.shared.common.id.Ids;
 import vn.yourhrm.shared.common.privacy.DataSubjectRequestHandler;
 import vn.yourhrm.shared.common.privacy.DataSubjectRequestHandler.Request;
@@ -47,6 +49,9 @@ class PayrollPrivacyIT extends IntegrationTest {
 
     @Autowired
     List<DataSubjectRequestHandler> handlers;
+
+    @Autowired
+    List<TenantExportExclusions> exclusions;
 
     @Autowired
     PayPiiCipher cipher;
@@ -115,6 +120,17 @@ class PayrollPrivacyIT extends IntegrationTest {
                 .containsExactlyInAnyOrder("pay.employee_pay_profile", "pay.casual_payee", "pay.bank_payment_line");
         assertThat(contributors.stream().filter(c -> c.table().startsWith("pay."))
                 .flatMap(c -> c.columns().stream())).doesNotContain("pdf_password_enc");
+        // SAAS-P2C-02: declared excluded by design (SUBJECT_SECRET), so it does not make the export incomplete, and
+        // the platform's row reader never carries it; whether and when it was set is exported
+        Map<String, TenantExportExclusion> declared = new java.util.HashMap<>();
+        exclusions.forEach(e -> declared.putAll(e.excludedColumns()));
+        assertThat(declared).containsEntry("pay.payslip_delivery_preference.pdf_password_enc",
+                TenantExportExclusion.SUBJECT_SECRET);
+        List<String> rows = ADMIN.queryForList("""
+                select r::text from saas.export_tenant_rows(?, 'pay.payslip_delivery_preference', null, 10,
+                       array['pdf_password_enc']) r""", String.class, w.tenant());
+        assertThat(rows).hasSize(1);
+        assertThat(rows.getFirst()).contains("\"password_set_at\"").doesNotContain("pdf_password");
 
         UUID profile = ADMIN.queryForObject("select id from pay.employee_pay_profile where tenant_id = ? and "
                 + "employment_id = ?", UUID.class, w.tenant(), w.employment());

@@ -14,6 +14,8 @@ import vn.yourhrm.payroll.internal.infra.PayTransactional;
 import vn.yourhrm.payroll.internal.infra.privacy.PaySealedColumnStore;
 import vn.yourhrm.payroll.internal.infra.privacy.PaySealedColumnStore.SealedRow;
 import vn.yourhrm.saas.api.TenantExportContributor;
+import vn.yourhrm.saas.api.TenantExportExclusion;
+import vn.yourhrm.saas.api.TenantExportExclusions;
 import vn.yourhrm.shared.common.crypto.SubjectKeys;
 
 /**
@@ -26,8 +28,9 @@ import vn.yourhrm.shared.common.crypto.SubjectKeys;
  * key);</li>
  * <li>{@code pay.bank_payment_line}: {@code account_no_enc} (person key).</li>
  * </ul>
- * {@code pay.payslip_delivery_preference.pdf_password_enc} is deliberately not exported: the payslip password is the
- * employee's secret, never shown to HR (R2-17, P15-03), so it stays listed as omitted. A value whose subject key was
+ * {@code pay.payslip_delivery_preference.pdf_password_enc} is never exported: the payslip password is the employee's
+ * secret, never shown to HR (R2-17, P15-03); it is declared excluded by design as {@code SUBJECT_SECRET}
+ * ({@link Secrets}, SAAS-P2C-02), only whether and when it was set ({@code password_set_at}) is exported. A value whose subject key was
  * destroyed (crypto-shredding after an erasure) cannot be decrypted and is exported as null. Blind indexes
  * ({@code *_bidx}) are not data and are not supplied.
  */
@@ -91,6 +94,20 @@ class PayExportContributors {
                 return sealed.values(spec, tenantId, rowIds);
             }
         };
+    }
+
+    @Bean
+    TenantExportExclusions payExportExclusions() {
+        return new Secrets();
+    }
+
+    /** Payroll columns left out of the tenant export by design (SAAS-P2C-02). */
+    static final class Secrets implements TenantExportExclusions {
+
+        @Override
+        public Map<String, TenantExportExclusion> excludedColumns() {
+            return Map.of("pay.payslip_delivery_preference.pdf_password_enc", TenantExportExclusion.SUBJECT_SECRET);
+        }
     }
 
     @Bean
