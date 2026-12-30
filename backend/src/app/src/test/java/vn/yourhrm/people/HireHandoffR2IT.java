@@ -127,4 +127,32 @@ class HireHandoffR2IT extends EmploymentTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.warnings[0].reason").value("missing"));
     }
+
+    @Test
+    void anUnknownHandoffCodeNamesItsFieldAndHrOverridesIt() throws Exception {
+        World w = employmentWorld("r2h-codes");
+        PersonTestData.codes(ADMIN, w.tenant());
+        UUID hireId = Ids.newId();
+        deliver(w, "rec.CandidateHired", HireHandoffIT.candidateHired(w, hireId, TODAY.plusDays(15))
+                .replace("\"genderCode\":\"F\"", "\"genderCode\":\"FEMALE_REC\"")
+                .replace("\"nationalityCode\":\"VN\"", "\"nationalityCode\":\"Q1\""));
+        stub(hireId, "001196000414", null);
+
+        postJson(w.hr(), "/api/v1/people/hire-handoffs/" + hireId + "/accept", ACCEPT)
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("unknown-code"))
+                .andExpect(jsonPath("$.field").value("person.genderCode"))
+                .andExpect(jsonPath("$.fields[0]").value("person.genderCode"));
+        postJson(w.hr(), "/api/v1/people/hire-handoffs/" + hireId + "/accept",
+                ACCEPT.replace("{", "{\"genderCode\":\"F\","))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.field").value("person.nationalityCode"));
+        var r = postJson(w.hr(), "/api/v1/people/hire-handoffs/" + hireId + "/accept",
+                ACCEPT.replace("{", "{\"genderCode\":\"F\",\"nationalityCode\":\"VN\","))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.handoff.status").value("PROCESSED"));
+        UUID person = UUID.fromString(read(r, "$.hire.personId"));
+        assertThat(ADMIN.queryForObject("select gender_code || ':' || nationality_code from hr.person where id = ?",
+                String.class, person)).isEqualTo("F:VN");
+    }
 }

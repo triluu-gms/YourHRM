@@ -17,6 +17,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import vn.yourhrm.core.api.AuditLog;
 import vn.yourhrm.core.api.AuditLog.BusinessAction;
+import vn.yourhrm.core.api.MasterData;
 import vn.yourhrm.people.api.HireHandoffProcessed;
 import vn.yourhrm.people.api.HireHandoffSource;
 import vn.yourhrm.people.api.PeoplePermissions;
@@ -28,6 +29,7 @@ import vn.yourhrm.people.internal.application.employment.HireService.HireRequest
 import vn.yourhrm.people.internal.application.employment.HireService.HireResult;
 import vn.yourhrm.people.internal.application.employment.HireService.Origin;
 import vn.yourhrm.people.internal.application.employment.HireService.PersonInput;
+import vn.yourhrm.people.internal.application.person.PersonKeys;
 import vn.yourhrm.people.internal.application.person.PersonService;
 import vn.yourhrm.people.internal.application.salary.SalaryService.SalaryTerms;
 import vn.yourhrm.people.internal.infra.HrDb;
@@ -81,12 +83,15 @@ public class HireHandoffService {
 
     /**
      * HR's completion of the hire. Every part is optional and defaults from the hand-off and the pulled package;
-     * {@code contractTypeCode} defaults to the offer's, {@code workerCategoryCode} to EMPLOYEE.
+     * {@code contractTypeCode} defaults to the offer's, {@code workerCategoryCode} to EMPLOYEE. {@code genderCode} /
+     * {@code nationalityCode} override the hand-off's codes for a new person (PPL-P2C-12): an invalid code of the
+     * hand-off is refused with 422 {@code unknown-code} naming the field ({@code person.genderCode}), and HR sends
+     * the accept again with the right code.
      */
     public record Accept(String workerCategoryCode, String employeeCategoryCode, String workingRegimeCode,
             LocalDate hireDate, AssignmentService.Attributes assignment, ContractTerms contract, SalaryTerms salary,
             String nationalIdType, String nationalId, String taxCode, String siNumber, boolean acknowledgeWarnings,
-            String signatoryName, String signatoryTitle) {
+            String signatoryName, String signatoryTitle, String genderCode, String nationalityCode) {
     }
 
     /**
@@ -109,11 +114,12 @@ public class HireHandoffService {
     private final HireHandoffSource source;
     private final AuthorizationService authz;
     private final AuditLog audit;
+    private final MasterData masterData;
     private final BusinessClock clock;
 
     public HireHandoffService(HrDb db, HrJson json, HrOutbox outbox, HireService hires, BankAccountService banks,
             ObjectProvider<HireHandoffSource> source, AuthorizationService authz, AuditLog audit,
-            BusinessClock clock) {
+            MasterData masterData, BusinessClock clock) {
         this.db = db;
         this.json = json;
         this.outbox = outbox;
@@ -122,6 +128,7 @@ public class HireHandoffService {
         this.source = source.getIfAvailable(() -> HireHandoffSource.NONE);
         this.authz = authz;
         this.audit = audit;
+        this.masterData = masterData;
         this.clock = clock;
     }
 
@@ -256,8 +263,11 @@ public class HireHandoffService {
                     : pkg.map(HireHandoffSource.Package::idDocNumber).orElse(null);
             String tax = a.taxCode() != null ? a.taxCode() : pkg.map(HireHandoffSource.Package::taxCode).orElse(null);
             String si = a.siNumber() != null ? a.siNumber() : pkg.map(HireHandoffSource.Package::siNumber).orElse(null);
+            String gender = handoffGender(a.genderCode() != null ? a.genderCode() : h.genderCode());
+            String nationality = handoffNationality(a.nationalityCode() != null ? a.nationalityCode()
+                    : h.nationalityCode());
             person = new PersonInput(new PersonService.PersonData(h.familyName(), h.middleName(), h.givenName(),
-                    null, null, h.birthDate(), h.genderCode(), h.nationalityCode(), null, null),
+                    null, null, h.birthDate(), gender, nationality, null, null),
                     new PersonService.Identifiers(idType, idNo, tax, null, si, null, null, null),
                     a.acknowledgeWarnings());
         }
@@ -346,6 +356,37 @@ public class HireHandoffService {
         }
         r.warnings().forEach(w -> warnings.add(new Warning(w.code(), null, w.message())));
         return r.created();
+    }
+
+    /** PPL-P2C-12: the gender code against Core's {@code GENDER} list, the error names the field. */
+    private String handoffGender(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String v = value.strip();
+        if (!masterData.isValidCode(PersonKeys.CL_GENDER, v, clock.today())) {
+            throw unknownCode("person.genderCode", PersonKeys.CL_GENDER, v);
+        }
+        return v;
+    }
+
+    /** PPL-P2C-12: the nationality against Core's {@code core.country} (ISO 3166-1 alpha-2). */
+    private String handoffNationality(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String v = value.strip().toUpperCase(java.util.Locale.ROOT);
+        Map<String, MasterData.Label> countries = masterData.nationalities();
+        if (!v.matches("[A-Z]{2}") || (!countries.isEmpty() && !countries.containsKey(v))) {
+            throw unknownCode("person.nationalityCode", "COUNTRY", v);
+        }
+        return v;
+    }
+
+    private static ApiException unknownCode(String field, String list, String value) {
+        return ApiException.unprocessable("unknown-code", "Code " + value + " of " + field + " is not an active "
+                + "value of list " + list + ": choose the right code and accept again",
+                Map.of("list", list, "value", value, "field", field, "fields", List.of(field)));
     }
 
     private void requireScope(Handoff h) {

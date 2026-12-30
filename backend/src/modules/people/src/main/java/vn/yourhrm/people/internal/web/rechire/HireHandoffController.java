@@ -82,7 +82,8 @@ class HireHandoffController {
             @Valid ContractBody contract, @Valid SalaryBody salary, @Size(max = 16) String nationalIdType,
             @Size(max = 32) String nationalId, @Size(max = 32) String taxCode, @Size(max = 32) String siNumber,
             Boolean acknowledgeWarnings, @Size(max = 200) String signatoryName,
-            @Size(max = 200) String signatoryTitle) {
+            @Size(max = 200) String signatoryTitle, @Size(max = 64) String genderCode,
+            @Size(max = 2) String nationalityCode) {
     }
 
     @PostMapping("/{hireId}/accept")
@@ -105,7 +106,7 @@ class HireHandoffController {
         return handoffs.accept(hireId, new Accept(b.workerCategoryCode(), b.employeeCategoryCode(),
                 b.workingRegimeCode(), b.hireDate(), asg, terms, salary, b.nationalIdType(), b.nationalId(),
                 b.taxCode(), b.siNumber(), Boolean.TRUE.equals(b.acknowledgeWarnings()), b.signatoryName(),
-                b.signatoryTitle()));
+                b.signatoryTitle(), b.genderCode(), b.nationalityCode()));
     }
 
     record RejectBody(@NotBlank @Size(max = 64) String reasonCode, @NotBlank @Size(max = 1000) String reason) {
