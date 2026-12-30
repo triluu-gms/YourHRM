@@ -62,6 +62,8 @@ interface Session {
 const TENANT_COOKIE = 'yhrm_sid';
 const OPERATOR_COOKIE = 'yhrm_ops_sid';
 const PLATFORM_API = '/api/v1/platform/';
+/** Payslip endpoints (ESS and HR): always `Cache-Control: no-store` through the BFF (SAAS-P2C-12). */
+export const PAYSLIP_API = /^\/api\/v1\/payroll\/payslips(?:[/?]|$)/;
 /** Core's approval-link endpoints (`WorkflowLinkController`): no session needed. */
 const PUBLIC_LINK_API = '/api/v1/core/workflow-links/';
 /** Recruitment's candidate portal: the signed link / session in the body authenticates (no session, no token). */
@@ -354,6 +356,13 @@ export function devBff(options: DevBffOptions): Plugin {
                 // Only the session's token reaches the backend, never one the browser sent itself.
                 proxyReq.removeHeader('Authorization');
                 if (token) proxyReq.setHeader('Authorization', `Bearer ${token}`);
+              });
+              // BR-SAAS-077 / SAAS-P2C-12: the BFF never lets a payslip answer be cached, whatever the backend sent
+              proxy.on('proxyRes', (proxyRes, req) => {
+                if (PAYSLIP_API.test(req.url ?? '')) {
+                  proxyRes.headers['cache-control'] = 'no-store';
+                  proxyRes.headers.pragma = 'no-cache';
+                }
               });
             },
           },

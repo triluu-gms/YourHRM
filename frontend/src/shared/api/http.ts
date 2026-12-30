@@ -3,6 +3,8 @@
  * JavaScript. Errors arrive as RFC 9457 problem details (`application/problem+json`) with a `code` property
  * (`ProblemDetailsExceptionHandler`); they are thrown as {@link ApiProblem} so callers can branch on `code`.
  */
+import { clientHeaders } from '../pwa/display';
+
 export interface ProblemDetail {
   type?: string;
   title?: string;
@@ -101,7 +103,8 @@ export function buildQuery(params?: QueryParams): string {
 }
 
 async function request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json, application/problem+json', ...options.headers };
+  // `X-Yhrm-Client: pwa` from the installed app: the backend applies the PWA rules (payslip step-up, SAAS-P2C-12)
+  const headers: Record<string, string> = { Accept: 'application/json, application/problem+json', ...clientHeaders(), ...options.headers };
   let body: BodyInit | undefined;
   if (options.body instanceof FormData) {
     body = options.body;
@@ -169,7 +172,7 @@ export const http = {
     const post = method !== 'GET' && options?.body !== undefined;
     const response = await fetch(url + buildQuery(options?.params), {
       method,
-      headers: post ? { 'Content-Type': 'application/json' } : undefined,
+      headers: { ...clientHeaders(), ...(post ? { 'Content-Type': 'application/json' } : {}) },
       body: post ? JSON.stringify(options.body) : undefined,
       credentials: 'same-origin',
       signal: options?.signal,
