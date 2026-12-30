@@ -279,8 +279,10 @@ public class TrainingBondService {
                         update hr.training_bond set status = 'REFUND_REQUESTED', refund_requested_at = now(),
                                updated_by = :actor, version = version + 1 where tenant_id = :t and id = :id""")
                 .param("actor", actor()).param("t", tenant()).param("id", b.id()).update();
-        // PPL-INTEGRATE: Payroll - consume people.TrainingRefundRequested / TrainingRefundCancelled in the final
-        // settlement (BR-PAY-086 "training refund"); not built on the Payroll side yet
+        // PAY-P2C-08 (decision-log §21, IF-PAY-C-08): Payroll consumes people.TrainingRefundRequested /
+        // TrainingRefundCancelled (PeopleEventListener) and opens / cancels an OTHER deduction order from the
+        // termination month, recovered in the final settlement without the 30% cap; what is not recovered is left to
+        // C&B. Deducting training costs from the final pay (Labour Code art. 62) is [verify-legal].
         outbox.publish(new TrainingRefundRequested(tenant(), b.legalEntityId(), b.personId(), b.employmentId(),
                 b.terminationDate(), b.id(), b.separationId(), b.refundAmount(), b.currencyCode(), b.refundMethod(),
                 b.commitmentStart(), b.commitmentEnd()));

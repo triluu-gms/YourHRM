@@ -277,6 +277,48 @@ describe('CaseDetailPage', () => {
     expect((got?.get('file') as File).name).toBe('minutes.pdf');
   });
 
+  it('closes an open case without a sanction (PPL-P2C-18)', async () => {
+    let body: unknown;
+    mockCase(kase());
+    server.use(
+      http.post(`${API}/people/discipline-cases/${CASE}/close`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(kase({ status: 'CLOSED', closedOn: '2026-12-30', closeReason: 'Limitation expired', version: 2 }));
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<CaseDetailPage caseId={CASE} />);
+    await user.click(await screen.findByRole('button', { name: 'Close without a sanction' }));
+    const drawer = await screen.findByRole('dialog');
+    await user.type(within(drawer).getByLabelText('Reason for closing'), 'Limitation expired');
+    await user.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(body).toEqual({ reason: 'Limitation expired', version: 1 }));
+  });
+
+  it('offers the pre-filled separation after a dismissal unless one exists (PPL-P2C-18)', async () => {
+    mockCase(kase({ status: 'CLOSED', sanctionCode: 'DISMISSAL', decisionNo: 'QĐ-KL-07', closedOn: '2026-12-30', version: 4 }));
+    server.use(
+      http.get(`${API}/people/employments/${EMP}/separation`, () => HttpResponse.json({ status: 404, code: 'not-found' }, { status: 404 })),
+      http.get(`${API}/people/separations/reasons`, () => HttpResponse.json({ legalGrounds: [], subReasons: [] })),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<CaseDetailPage caseId={CASE} />);
+    await user.click(await screen.findByRole('button', { name: 'Open the separation' }));
+    const drawer = await screen.findByRole('dialog');
+    expect(within(drawer).getByText(/dismissal decision QĐ-KL-07/)).toBeInTheDocument();
+  });
+
+  it('hides the separation button when the employment already has one', async () => {
+    mockCase(kase({ status: 'CLOSED', sanctionCode: 'DISMISSAL', decisionNo: 'QĐ-KL-07', closedOn: '2026-12-30', version: 4 }));
+    server.use(http.get(`${API}/people/employments/${EMP}/separation`, () => HttpResponse.json({ id: 'x', status: 'DRAFT' })));
+    await changeLanguage('en');
+    renderPage(<CaseDetailPage caseId={CASE} />);
+    expect(await screen.findByText(/the dismissal was decided/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Open the separation' })).not.toBeInTheDocument());
+  });
+
   it('shows a closed dismissal', async () => {
     mockCase(kase({ status: 'CLOSED', sanctionCode: 'DISMISSAL', closedOn: '2026-12-30', version: 4 }));
     await changeLanguage('en');

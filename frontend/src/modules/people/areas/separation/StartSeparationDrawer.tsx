@@ -15,6 +15,10 @@ export function StartSeparationDrawer(props: {
   onClose: () => void;
   employmentId: UUID;
   legalEntityId?: UUID | null;
+  /** Pre-filled values, e.g. the DISMISSAL legal ground after a dismissal (PPL-P2C-18). */
+  initial?: Partial<AttributeValues>;
+  /** A note shown above the form, e.g. the dismissal decision number. */
+  notice?: string;
 }) {
   return props.open ? <StartSeparationDrawerBody {...props} /> : null;
 }
@@ -28,11 +32,15 @@ function StartSeparationDrawerBody({
   onClose,
   employmentId,
   legalEntityId,
+  initial,
+  notice,
 }: {
   open: boolean;
   onClose: () => void;
   employmentId: UUID;
   legalEntityId?: UUID | null;
+  initial?: Partial<AttributeValues>;
+  notice?: string;
 }) {
   const { t } = useTranslation(NS);
   const fb = useFeedback();
@@ -92,7 +100,8 @@ function StartSeparationDrawerBody({
         </Button>
       }
     >
-      <Form<AttributeValues> form={form} layout="vertical" onValuesChange={() => setResult(null)}>
+      {notice ? <Alert type="info" showIcon style={{ marginBottom: 12 }} message={notice} /> : null}
+      <Form<AttributeValues> form={form} layout="vertical" initialValues={initial} onValuesChange={() => setResult(null)}>
         <AttributeFields form={form} catalogue={reasons.data} catalogueLoading={reasons.isLoading} />
       </Form>
       {preview.error ? <ProblemAlert error={preview.error} style={{ marginBottom: 12 }} /> : null}

@@ -52,6 +52,11 @@ import vn.yourhrm.shared.workflow.api.WorkflowService.StartRequest;
  *   <li>One or more accounts; a split account takes a PERCENT (≤ 100 in total on every day) or a FIXED amount, and
  *       exactly one REMAINDER account (the default salary account) receives the rest: at most one ACTIVE per day
  *       ({@code bank_account_remainder_ex}), and a split account needs a default account covering its whole period;</li>
+ *   <li>at most {@value #MAX_ACTIVE_ACCOUNTS} ACTIVE accounts on any day (PAY-P2C-10): a request that would make a
+ *       third one overlap is refused with 422 {@code too-many-salary-accounts}, and the check is repeated when the
+ *       approval completes (the request is then REJECTED with that code). Cash is not an account. The opening-balance
+ *       import is not blocked: Payroll's BLOCK check {@code BANK_ACCOUNTS_ABOVE_LIMIT} stays as the safety net for
+ *       imported or older data;</li>
  *   <li>account number P3: encrypted with the person's key, blind index (duplicate / shared-account checks) and last
  *       4 for display; bank and branch from Core's global bank master data;</li>
  *   <li>warnings, not blocks: holder name differs from the employee's name compared without diacritics; the same
@@ -69,6 +74,8 @@ public class BankAccountService implements PayeeBankAccounts {
     public static final List<String> SPLIT_TYPES = List.of("PERCENT", "FIXED", "REMAINDER");
     private static final Pattern ACCOUNT_NO = Pattern.compile("^[A-Z0-9]{4,34}$");
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+    /** PAY-P2C-10 (PAY-P2-25): at most this many ACTIVE salary accounts of a person on any day. */
+    static final int MAX_ACTIVE_ACCOUNTS = 2;
     private static final DateTimeFormatter VN_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     /** PUT-style attributes of a new account. {@code currencyCode} null = VND (VND only in P1, R2-09). */
@@ -364,6 +371,15 @@ public class BankAccountService implements PayeeBankAccounts {
             notifyEmployee(r, requesterUserId, BankCatalogues.EVENT_CHANGE_REJECTED);
             return Map.of("bankAccountStatus", "REJECTED");
         }
+        // PAY-P2C-10: checked again when the approval completes, not only when the request was sent
+        if (tooManyActive(r.personId(), r.id(), r.splitType(), r.validFrom(), r.validTo()) != null) {
+            db.jdbc().sql("""
+                            update hr.bank_account set status = 'REJECTED', updated_at = now(), updated_by = :actor,
+                                   version = version + 1 where tenant_id = :t and id = :id""")
+                    .param("actor", actor()).param("t", tenant()).param("id", r.id()).update();
+            notifyEmployee(r, requesterUserId, BankCatalogues.EVENT_CHANGE_REJECTED);
+            return Map.of("bankAccountStatus", "REJECTED", "code", "too-many-salary-accounts");
+        }
         if ("REMAINDER".equals(r.splitType())) {
             for (Row old : rows(r.personId()).stream().filter(x -> "ACTIVE".equals(x.status())
                     && "REMAINDER".equals(x.splitType()) && x.overlaps(r.validFrom(), r.validTo())).toList()) {
@@ -486,6 +502,13 @@ public class BankAccountService implements PayeeBankAccounts {
         if (a.validFrom() == null || (a.validTo() != null && !a.validTo().isAfter(a.validFrom()))) {
             throw ApiException.unprocessable("invalid-period", "validFrom is required and before validTo");
         }
+        LocalDate crowded = tooManyActive(personId, null, a.splitType(), a.validFrom(), a.validTo());
+        if (crowded != null) {
+            throw ApiException.unprocessable("too-many-salary-accounts", "The employee would have more than "
+                    + MAX_ACTIVE_ACCOUNTS + " active salary accounts on " + crowded
+                    + "; end one of them before this one starts", Map.of("date", crowded.toString(),
+                    "max", MAX_ACTIVE_ACCOUNTS));
+        }
         List<Row> live = rows(personId).stream()
                 .filter(x -> List.of("ACTIVE", "PENDING_VERIFICATION").contains(x.status())).toList();
         byte[] bidx = cipher.blindIndex(tenant(), a.accountNo());
@@ -532,6 +555,32 @@ public class BankAccountService implements PayeeBankAccounts {
                 }
             }
         }
+    }
+
+    /**
+     * PAY-P2C-10: the first day of [from, to) on which the person would have more than {@link #MAX_ACTIVE_ACCOUNTS}
+     * ACTIVE accounts with the new one, or null. A new default (REMAINDER) account ends the overlapping default account
+     * when it is approved, so those are not counted for it. {@code selfId} (the account being approved) is skipped.
+     */
+    private LocalDate tooManyActive(UUID personId, UUID selfId, String splitType, LocalDate from, LocalDate to) {
+        boolean remainder = "REMAINDER".equals(splitType);
+        List<Row> others = rows(personId).stream().filter(x -> "ACTIVE".equals(x.status())
+                && !x.id().equals(selfId) && !(remainder && "REMAINDER".equals(x.splitType()))
+                && x.overlaps(from, to)).toList();
+        TreeSet<LocalDate> points = new TreeSet<>();
+        points.add(from);
+        for (Row x : others) {
+            if (x.validFrom().isAfter(from)) {
+                points.add(x.validFrom());
+            }
+        }
+        for (LocalDate d : points) {
+            long n = others.stream().filter(x -> x.covers(d)).count();
+            if (n + 1 > MAX_ACTIVE_ACCOUNTS) {
+                return d;
+            }
+        }
+        return null;
     }
 
     /** Is [from, to) covered by the union of {@code accounts}' periods? */

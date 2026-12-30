@@ -59,6 +59,16 @@ class ExpenseIT extends SeparationTestBase {
         return ADMIN.queryForObject("select version from hr." + table + " where id = ?", Integer.class, id);
     }
 
+    /** A Payroll component with an ACTIVE version from 2020 (PAY-P2C-07 checks expense types against it). */
+    static void payComponent(UUID tenant, String code, String type) {
+        UUID id = ADMIN.queryForObject("""
+                insert into pay.salary_component (tenant_id, code, name, component_type)
+                values (?, ?, ?, ?) returning id""", UUID.class, tenant, code, code, type);
+        ADMIN.update("""
+                insert into pay.component_version (tenant_id, component_id, valid_from, calc_method, status)
+                values (?, ?, '2020-01-01', 'MANUAL', 'ACTIVE')""", tenant, id);
+    }
+
     Setup setup(String slug) throws Exception {
         World w = world(slug);
         TestUser me = PPL.userWith(w.tenant(), "SELF", List.of(), PeoplePermissions.ESS_VIEW,
@@ -68,6 +78,14 @@ class ExpenseIT extends SeparationTestBase {
                 w.approver().userId(), w.unit().id());
         postJson(w.hr(), BASE + "/expense-types", "{\"code\":\"PD\",\"name\":\"x\",\"reimbursementRoute\":\"PAYROLL\"}")
                 .andExpect(status().is(422)).andExpect(jsonPath("$.code").value("pay-component-required"));
+        // PAY-P2C-07: the code must be an active EARNING component in Payroll, not a deduction nor an unknown code
+        payComponent(w.tenant(), "EXP_PERDIEM", "EARNING");
+        payComponent(w.tenant(), "KT_DAMAGE", "DEDUCTION");
+        for (String code : List.of("NO_SUCH_CODE", "KT_DAMAGE")) {
+            postJson(w.hr(), BASE + "/expense-types", """
+                    {"code":"PD","name":"x","reimbursementRoute":"PAYROLL","payComponentCode":"%s"}""".formatted(code))
+                    .andExpect(status().is(422)).andExpect(jsonPath("$.code").value("unknown-pay-component"));
+        }
         UUID perDiem = id(postJson(w.hr(), BASE + "/expense-types", """
                 {"code":"PER_DIEM","name":"Phụ cấp công tác","category":"PER_DIEM","receiptRequired":false,
                  "reimbursementRoute":"PAYROLL","payComponentCode":"exp_perdiem","taxable":false,

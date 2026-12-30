@@ -17,6 +17,8 @@ import { DISCIPLINE_NS } from './i18n';
 import { LiabilitiesTable, LiabilityDrawer } from './LiabilityPages';
 import { useCase, useCaseActions, useLiabilities } from './queries';
 import { WorkSuspensionsCard } from './WorkSuspensions';
+import { useLiveSeparation } from '../separation/queries';
+import { StartSeparationDrawer } from '../separation/StartSeparationDrawer';
 
 /** Max months of an extended raise period (Labour Code art. 124); the legal parameter is checked by the backend. */
 const MAX_EXTEND_RAISE_MONTHS = 6;
@@ -56,7 +58,11 @@ export function CaseDetailPage({ caseId }: { caseId: UUID }) {
   const actions = useCaseActions(caseId);
   const canLiability = usePermission(P.LIABILITY_VIEW);
   const liabilities = useLiabilities(canLiability ? q.data?.employmentId : undefined);
-  const [drawer, setDrawer] = useState<'hearing' | 'proposal' | 'cancel' | 'expunge' | 'close' | 'liability' | null>(null);
+  const [drawer, setDrawer] = useState<'hearing' | 'proposal' | 'cancel' | 'expunge' | 'close' | 'liability' | 'separation' | null>(null);
+  // PPL-P2C-18: after a dismissal, offer the separation pre-filled, unless the employment already has a live one
+  const canSeparate = usePermission(P.SEPARATION_CREATE);
+  const dismissed = q.data?.status === 'CLOSED' && q.data?.sanctionCode === 'DISMISSAL';
+  const liveSeparation = useLiveSeparation(q.data?.employmentId ?? '', canSeparate && dismissed);
   const [hearingForm] = Form.useForm<HearingForm>();
   const [proposalForm] = Form.useForm<ProposalForm>();
   const sanction = Form.useWatch('sanctionCode', proposalForm);
@@ -72,6 +78,7 @@ export function CaseDetailPage({ caseId }: { caseId: UUID }) {
   const limitEnd = c.limitationExtendedTo ?? c.limitationDeadline;
   const daysLeft = limitEnd ? dayjs(limitEnd).diff(dayjs().startOf('day'), 'day') : null;
   const active = ['OPEN', 'HEARING'].includes(c.status);
+  const offerSeparation = canSeparate && dismissed && liveSeparation.isSuccess && liveSeparation.data === null;
   const canEarlyExpunge = c.status === 'DECIDED' && c.sanctionCode === 'EXTEND_RAISE';
   const unionInvited = (attendees ?? []).some((a) => a?.role === 'UNION_REP');
 
@@ -167,6 +174,11 @@ export function CaseDetailPage({ caseId }: { caseId: UUID }) {
             <Link to="/people/employees/$employmentId" params={{ employmentId: c.employmentId }}>
               <Button>{t('openEmployee')}</Button>
             </Link>
+            {offerSeparation ? (
+              <Button type="primary" onClick={() => setDrawer('separation')}>
+                {t('detail.openSeparation')}
+              </Button>
+            ) : null}
             <PermissionGate anyOf={P.DISCIPLINE_UPDATE}>
               {active ? (
                 <Button type={c.status === 'OPEN' ? 'primary' : 'default'} onClick={() => setDrawer('hearing')}>
@@ -179,7 +191,7 @@ export function CaseDetailPage({ caseId }: { caseId: UUID }) {
                 </Button>
               ) : null}
               {canEarlyExpunge ? <Button onClick={() => setDrawer('expunge')}>{t('detail.expungeEarly')}</Button> : null}
-              {c.status === 'HEARING' ? <Button onClick={() => setDrawer('close')}>{t('detail.close')}</Button> : null}
+              {active ? <Button onClick={() => setDrawer('close')}>{t('detail.close')}</Button> : null}
               {active ? (
                 <Button danger onClick={() => setDrawer('cancel')}>
                   {t('detail.cancel')}
@@ -484,6 +496,16 @@ export function CaseDetailPage({ caseId }: { caseId: UUID }) {
         error={actions.close.error}
       />
       <LiabilityDrawer open={drawer === 'liability'} onClose={() => setDrawer(null)} employmentId={c.employmentId} disciplineCaseId={c.id} />
+      {offerSeparation ? (
+        <StartSeparationDrawer
+          open={drawer === 'separation'}
+          onClose={() => setDrawer(null)}
+          employmentId={c.employmentId}
+          legalEntityId={c.legalEntityId}
+          initial={{ legalGroundCode: 'DISMISSAL' }}
+          notice={t('detail.separationNotice', { no: c.decisionNo ?? '' })}
+        />
+      ) : null}
     </div>
   );
 }

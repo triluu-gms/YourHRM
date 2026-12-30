@@ -10,9 +10,10 @@ import java.util.UUID;
  * identification system and returns the identity it vouches for. People compares it with the person in memory and
  * stores only the outcome and the field names.
  *
- * <p>PPL-INTEGRATE: SaaS, connector hub (BR-SAAS VNeID connector, P2/P3): implement this port in the SaaS
- * integration layer (data kept in Vietnam, no logging of identity values). Until then no bean exists and the API
- * answers 503 {@code vneid-unavailable}; tests use a fake that parses the CCCD QR text.
+ * <p>SAAS-P2C-09 (decision-log §21): the VNeID provider is still to be chosen {@code [vendor]}; the SaaS connector hub
+ * implements this port once it is (data kept in Vietnam, no logging of identity values). Until then no bean exists in
+ * production and the API answers 503 {@code vneid-unavailable} (never a simulated success); tests use a fake that
+ * parses the CCCD QR text.
  */
 public interface VneidConnector {
 

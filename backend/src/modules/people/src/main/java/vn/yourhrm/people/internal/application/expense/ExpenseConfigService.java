@@ -11,14 +11,17 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import vn.yourhrm.people.api.CompensationCatalogue;
 import vn.yourhrm.people.internal.domain.expense.ExpenseRules;
 import vn.yourhrm.people.internal.domain.expense.ExpenseRules.Limit;
 import vn.yourhrm.people.internal.infra.HrDb;
 import vn.yourhrm.people.internal.infra.HrTransactional;
 import vn.yourhrm.shared.common.error.ApiException;
 import vn.yourhrm.shared.common.id.Ids;
+import vn.yourhrm.shared.common.time.BusinessClock;
 
 /**
  * Expense types and policy limits (BR-PPL-110) and the reimbursement route per type (BR-PPL-112, Q5): PAYROLL (a pay
@@ -51,9 +54,13 @@ public class ExpenseConfigService {
     }
 
     private final HrDb db;
+    private final CompensationCatalogue catalogue;
+    private final BusinessClock clock;
 
-    public ExpenseConfigService(HrDb db) {
+    public ExpenseConfigService(HrDb db, ObjectProvider<CompensationCatalogue> catalogue, BusinessClock clock) {
         this.db = db;
+        this.catalogue = catalogue.getIfAvailable(() -> CompensationCatalogue.NONE);
+        this.clock = clock;
     }
 
     // ================================================================================================ types
@@ -131,11 +138,15 @@ public class ExpenseConfigService {
             throw ApiException.unprocessable("invalid-route", "PAYROLL or FINANCE_EXPORT");
         }
         String component = upper(in.payComponentCode());
-        // PPL-INTEGRATE: Payroll - validate the component code against pay.CompensationCatalogueChanged (IN-17) once
-        // Payroll implements CompensationCatalogue for reimbursement components; any code is accepted until then
         if ("PAYROLL".equals(route) && component == null) {
             throw ApiException.unprocessable("pay-component-required",
                     "A type reimbursed through payroll names the pay component");
+        }
+        // PAY-P2C-07 (IN-17): Payroll checks the code is an active EARNING component today, not a locked system one;
+        // the taxable flag of the type is not compared with the component's PIT flag (Payroll's flag wins at run time)
+        if ("PAYROLL".equals(route) && !catalogue.isReimbursementComponent(component, clock.today())) {
+            throw ApiException.unprocessable("unknown-pay-component", "Pay component " + component
+                    + " is not an active earning component in Payroll");
         }
         return new TypeInput(code, name, category, in.receiptRequired() == null || in.receiptRequired(),
                 Boolean.TRUE.equals(in.vatInvoiceRequired()), Boolean.TRUE.equals(in.taxable()), route,

@@ -3,6 +3,7 @@ package vn.yourhrm.people;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -35,7 +36,8 @@ class MaskNonProdHrIT extends EmploymentTestSupport {
                     c.rollback();
                 } else {
                     try (Statement r = c.createStatement()) {
-                        r.execute("rollback; set yhrm.mask_confirm = ''; set yhrm.mask_tenant_id = ''");
+                        r.execute("rollback; set yhrm.mask_confirm = ''; set yhrm.mask_tenant_id = ''; "
+                                + "set yhrm.mask_salary = ''");
                     }
                 }
             }
@@ -71,5 +73,34 @@ class MaskNonProdHrIT extends EmploymentTestSupport {
                 select national_id_enc is null as no_id, full_name from hr.person where id = ?""", kept);
         assertThat(k.get("no_id")).isEqualTo(false);
         assertThat(k.get("full_name")).isEqualTo("Lê Bình");
+    }
+
+    BigDecimal salary(UUID employment) {
+        return ADMIN.queryForObject("select base_salary_amount from hr.salary_record where employment_id = ?"
+                + " and superseded_at is null order by valid_from desc limit 1", BigDecimal.class, employment);
+    }
+
+    /** PPL-P2C-15: salaries are masked by default; only yhrm.mask_salary = 'off' keeps the real amounts. */
+    @Test
+    void salariesAreMaskedByDefaultAndKeptOnlyWhenExplicitlyOff() throws Exception {
+        World w = employmentWorld("mask-salary-default");
+        World off = employmentWorld("mask-salary-off");
+        UUID e1 = hireApproved(w, hireBody(newPerson("001095000883"), w.le(), w.unit().id(), w.location(),
+                TODAY.minusDays(1), 10_350_000));
+        UUID e2 = hireApproved(off, hireBody(newPerson("001095000884"), off.le(), off.unit().id(), off.location(),
+                TODAY.minusDays(1), 10_350_000));
+
+        run("set yhrm.mask_confirm = 'NON-PROD-COPY'; set yhrm.mask_tenant_id = '" + w.tenant() + "'; " + script());
+        BigDecimal masked = salary(e1);
+        assertThat(masked).isNotEqualByComparingTo("10350000");
+        assertThat(masked.remainder(BigDecimal.valueOf(1_000_000))).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(masked).isBetween(new BigDecimal("8000000"), new BigDecimal("13000000"));
+        assertThat(salary(e2)).as("other tenant untouched").isEqualByComparingTo("10350000");
+
+        run("set yhrm.mask_confirm = 'NON-PROD-COPY'; set yhrm.mask_tenant_id = '" + off.tenant()
+                + "'; set yhrm.mask_salary = 'off'; " + script());
+        assertThat(salary(e2)).isEqualByComparingTo("10350000");
+        assertThat(ADMIN.queryForObject("select national_id_enc is null from hr.person p join hr.employment e"
+                + " on e.person_id = p.id where e.id = ?", Boolean.class, e2)).as("P3 masked anyway").isTrue();
     }
 }

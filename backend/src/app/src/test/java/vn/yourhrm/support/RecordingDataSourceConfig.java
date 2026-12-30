@@ -133,7 +133,10 @@ public class RecordingDataSourceConfig {
         return new TestHireHandoffSource(all);
     }
 
+    // PAY-P2C-06: Payroll now implements IncomeConfirmationSource; the fake stays primary so the letter ITs keep their
+    // fixed amounts (PeopleIncomeSourceIT reads Payroll's bean directly)
     @Bean
+    @org.springframework.context.annotation.Primary
     TestIncomeSource testIncomeSource() {
         return new TestIncomeSource();
     }

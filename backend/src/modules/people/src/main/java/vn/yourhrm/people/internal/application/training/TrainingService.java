@@ -704,7 +704,9 @@ public class TrainingService {
                         update hr.training_session set status = 'COMPLETED', completed_at = now(), updated_by = :actor,
                                version = version + 1 where tenant_id = :t and id = :id""")
                 .param("actor", actor()).param("t", tenant()).param("id", sessionId).update();
-        // PPL-INTEGRATE: T&A (BR-PPL-103, P3) - people.TrainingAttendanceRecorded (OUT-31) is not published
+        // ATT-P2C-09 (decision-log §21): people.TrainingAttendanceRecorded (OUT-31, BR-PPL-103 P3) is not published in
+        // P2; training hours in working time are recorded in T&A as a business trip with purpose "training"
+        // (BR-ATT-070) or a timesheet adjustment. Backlog P3 ATT-BL-TRAINING-ATTENDANCE.
         return new Completed(session(sessionId), passed, failed, certs);
     }
 
