@@ -9,6 +9,9 @@ import globals from 'globals';
 export default tseslint.config(
   { ignores: ['dist', 'node_modules', 'coverage'] },
   js.configs.recommended,
+  // PWA (SAAS-P2C-12): the service worker runs in a worker scope; the measurement scripts run in Node
+  { files: ['public/sw.js'], languageOptions: { ecmaVersion: 2022, sourceType: 'script', globals: { ...globals.serviceworker } } },
+  { files: ['dev/**/*.mjs'], languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: { ...globals.node } } },
   ...tseslint.configs.recommended,
   {
     files: ['**/*.{ts,tsx}'],
