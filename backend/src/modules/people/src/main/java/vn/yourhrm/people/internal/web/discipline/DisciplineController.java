@@ -1,8 +1,10 @@
 package vn.yourhrm.people.internal.web.discipline;
 
+import java.io.IOException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -11,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.internal.application.discipline.DisciplineService;
 import vn.yourhrm.people.internal.application.discipline.DisciplineService.CaseView;
@@ -72,6 +75,15 @@ class DisciplineController {
     @RequiresPermission(PeoplePermissions.DISCIPLINE_UPDATE)
     public CaseView hearing(@PathVariable UUID caseId, @RequestBody Hearing body) {
         return discipline.scheduleHearing(caseId, body);
+    }
+
+    /** The signed hearing minutes (P2C Dev8, gap 3). */
+    @PostMapping(value = "/discipline-cases/{caseId}/minutes", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @RequiresPermission(PeoplePermissions.DISCIPLINE_UPDATE)
+    public CaseView minutes(@PathVariable UUID caseId, @RequestParam("file") MultipartFile file,
+            @RequestParam("version") Integer version) throws IOException {
+        return discipline.uploadMinutes(caseId, file.getOriginalFilename(), file.getContentType(), file.getBytes(),
+                version);
     }
 
     @PostMapping("/discipline-cases/{caseId}/proposal")

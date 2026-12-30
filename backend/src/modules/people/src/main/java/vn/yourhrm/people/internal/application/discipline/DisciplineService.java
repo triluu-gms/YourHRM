@@ -10,6 +10,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+import vn.yourhrm.core.api.Documents;
+import vn.yourhrm.core.api.Documents.DocumentView;
+import vn.yourhrm.core.api.Documents.Upload;
 import vn.yourhrm.people.api.DisciplineDecided;
 import vn.yourhrm.people.api.DisciplineExpunged;
 import vn.yourhrm.people.api.PeoplePermissions;
@@ -19,6 +22,7 @@ import vn.yourhrm.people.internal.application.DecisionService.Issue;
 import vn.yourhrm.people.internal.application.EmployeeAccess;
 import vn.yourhrm.people.internal.application.discipline.DisciplineSupport.Emp;
 import vn.yourhrm.people.internal.application.gradeprogression.GradeProgressionService;
+import vn.yourhrm.people.internal.application.lifecycle.LifecycleDocuments;
 import vn.yourhrm.people.internal.application.person.SpecialStatusService;
 import vn.yourhrm.people.internal.domain.discipline.DisciplineRules;
 import vn.yourhrm.people.internal.domain.discipline.DisciplineRules.Params;
@@ -85,11 +89,13 @@ public class DisciplineService {
     private final SpecialStatusService specialStatus;
     private final BusinessClock clock;
     private final GradeProgressionService grades;
+    private final Documents documents;
 
     public DisciplineService(HrDb db, HrOutbox outbox, EmployeeAccess access, DisciplineSupport support,
             DecisionService decisions, SpecialStatusService specialStatus, BusinessClock clock,
-            GradeProgressionService grades) {
+            GradeProgressionService grades, Documents documents) {
         this.grades = grades;
+        this.documents = documents;
         this.db = db;
         this.outbox = outbox;
         this.access = access;
@@ -152,7 +158,8 @@ public class DisciplineService {
         }
         db.jdbc().sql("""
                         update hr.discipline_case set hearing_date = :hd, hearing_location = :hl,
-                               invitation_sent_on = :inv, hearing_minutes_document_id = :min,
+                               invitation_sent_on = :inv,
+                               hearing_minutes_document_id = coalesce(:min, hearing_minutes_document_id),
                                union_representative_note = :un, status = 'HEARING', updated_by = :u,
                                version = version + 1 where tenant_id = :t and id = :id""")
                 .param("hd", h.hearingDate()).param("hl", trim(h.hearingLocation()))
@@ -172,6 +179,29 @@ public class DisciplineService {
                     .param("e", a.employmentId()).param("a", a.attended()).param("note", trim(a.note()))
                     .param("u", DisciplineSupport.actor()).update();
         }
+        return load(caseId);
+    }
+
+    /**
+     * Uploads the signed minutes of the hearing (BR-PPL-080, art. 122(1) [verify-legal]; P2C Dev8 gap 3) to Core's
+     * document service (type {@code HR_DISCIPLINE_RECORD}, owner = the case, antivirus scan as for every upload) and
+     * links it to the case. Allowed once the hearing is scheduled, until the case is decided; a new upload replaces the
+     * link (the earlier file stays in the document service).
+     */
+    @HrTransactional
+    public CaseView uploadMinutes(UUID caseId, String fileName, String mediaType, byte[] content, Integer version) {
+        Row r = actionable(caseId, version, "HEARING", "PENDING_APPROVAL", "DECIDED");
+        if (content == null || content.length == 0) {
+            throw new IllegalArgumentException("The minutes file is empty");
+        }
+        Emp e = support.employment(r.employmentId());
+        DocumentView doc = documents.trustedUpload(new Upload(LifecycleDocuments.DOC_DISCIPLINE, caseId,
+                e.legalEntityId(), e.personId(), "Biên bản họp xử lý kỷ luật", null, fileName, mediaType, content));
+        db.jdbc().sql("""
+                        update hr.discipline_case set hearing_minutes_document_id = :doc, updated_by = :u,
+                               version = version + 1 where tenant_id = :t and id = :id""")
+                .param("doc", doc.id()).param("u", DisciplineSupport.actor()).param("t", DisciplineSupport.tenant())
+                .param("id", caseId).update();
         return load(caseId);
     }
 
