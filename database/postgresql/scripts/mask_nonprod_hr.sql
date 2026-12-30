@@ -12,18 +12,24 @@
 --   * Special-status details (health, union / party membership) -> NULL.
 --   * Names of persons, family members and emergency contacts -> pseudonyms; birth dates -> 1 January of the same
 --     year (age-based rules keep working); personal phone / e-mail -> fixed test values; address lines -> a marker.
---   * Agreed salary amounts (P2, X-01) are NOT changed unless yhrm.mask_salary = 'on' (rounded to the million and
---     scaled by a per-employment factor 0.8..1.2), because UAT of payroll often needs realistic amounts: see the
---     report "Cần PM/BA chốt".
+--   * Agreed salary amounts (P2, X-01) ARE masked by default (PPL-P2C-15, decision-log §21): scaled by a
+--     per-employment factor 0.8..1.2 and rounded to the million. Only yhrm.mask_salary = 'off' keeps the real amounts,
+--     for a performance-test or internal reconciliation copy approved by the data owner (the tenant); any other value
+--     or no value masks them.
+-- Who runs it (PPL-P2C-15): only the platform operations team (DBA), on a copy already detached from production, with
+-- a change ticket naming the tenant, the target environment and the requester. It is not part of the application and
+-- is never given to tenant users. It writes nothing to the tenant's audit chain (a copy is not a business change):
+-- the evidence is the change ticket plus the final check below (no P3 left), kept in the operations ticket system.
+-- Runbook: docs/05-deployment/runbooks/nonprod-copy-masking.md.
 -- What it does NOT do: Core documents (scans, PDFs) and the other schemas; destroying the non-prod copy's subject
 -- keys (saas.subject_key) is the SaaS script's job and makes every remaining ciphertext unreadable anyway.
 --
 -- Usage (as the schema owner / a superuser, never on production):
 --   psql "$NONPROD_URL" -v ON_ERROR_STOP=1 \
 --        -c "set yhrm.mask_confirm = 'NON-PROD-COPY'" \
---        [-c "set yhrm.mask_tenant_id = '<uuid>'"] [-c "set yhrm.mask_salary = 'on'"] \
+--        [-c "set yhrm.mask_tenant_id = '<uuid>'"] [-c "set yhrm.mask_salary = 'off'"] \
 --        -f database/postgresql/scripts/mask_nonprod_hr.sql
--- (with psql -c / -f in one call the settings stay in the session.)
+-- (with psql -c / -f in one call the settings stay in the session; mask_salary = 'off' only for an approved copy.)
 -- =====================================================================================================================
 BEGIN;
 
@@ -104,10 +110,12 @@ UPDATE hr.hire_handoff h
        birth_date = CASE WHEN birth_date IS NULL THEN NULL ELSE make_date(extract(year FROM birth_date)::int, 1, 1) END
  WHERE (SELECT tenant_id FROM mask_scope) IS NULL OR h.tenant_id = (SELECT tenant_id FROM mask_scope);
 
--- ------------------------------------------------------------------------------------ optional: salaries
+-- ------------------------------------------------------------------------------- salaries (on by default)
 DO $$
 BEGIN
-  IF coalesce(current_setting('yhrm.mask_salary', true), '') = 'on' THEN
+  IF coalesce(current_setting('yhrm.mask_salary', true), '') = 'off' THEN
+    RAISE NOTICE 'Salary amounts kept (yhrm.mask_salary = off): the change ticket must carry the data owner approval';
+  ELSE
     UPDATE hr.salary_record s
        SET base_salary_amount = round(base_salary_amount * (0.8 + (('x' || substr(md5(s.employment_id::text), 1, 4))::bit(16)::int % 41) / 100.0), -6),
            agreed_net_amount = CASE WHEN agreed_net_amount IS NULL THEN NULL
