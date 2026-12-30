@@ -14,6 +14,12 @@ import java.util.UUID;
  */
 public interface ConsentRegistry {
 
+    /** Channel of a candidate's consent on the public career site (SAAS-P2C-03; CANDIDATE only). */
+    String CAREER_SITE = "CAREER_SITE";
+
+    /** Channel of a candidate's consent in the candidate portal opened by link / token (SAAS-P2C-03; CANDIDATE only). */
+    String CANDIDATE_PORTAL = "CANDIDATE_PORTAL";
+
     /** The notice text in effect today for a purpose (the text the subject must see before consenting). */
     record Notice(String purposeCode, int version, String titleVi, String titleEn, String bodyVi, String bodyEn,
             LocalDate validFrom) {
@@ -25,7 +31,9 @@ public interface ConsentRegistry {
      * Records consent of the subject to the notice version it saw, which must be the version in effect today
      * (otherwise 422 {@code notice-version-mismatch} / {@code no-published-notice}). Giving it again changes nothing.
      *
-     * @param channel ESS (self-service: the subject on a web page), DPO or PAPER
+     * @param channel ESS (an employee in self-service; PERSON only), {@link #CAREER_SITE} / {@link #CANDIDATE_PORTAL}
+     *     (CANDIDATE only), DPO or PAPER; a channel that does not fit the subject is 422
+     *     {@code channel-not-for-subject} (SAAS-P2C-03)
      * @return the consent record id
      */
     UUID give(String subjectType, UUID subjectId, String purposeCode, int noticeVersion, String channel);

@@ -216,7 +216,7 @@ class CareerSiteIT extends IntegrationTest {
                 candidate)).containsExactly("APPLICATION_PROCESSING=GIVEN", "TALENT_POOL=GIVEN");
         assertThat(ADMIN.queryForObject("""
                 select count(*) from saas.consent_record where tenant_id = ? and subject_type = 'CANDIDATE'
-                   and subject_id = ? and status = 'GIVEN' and channel = 'ESS'""", Integer.class, w.tenant(),
+                   and subject_id = ? and status = 'GIVEN' and channel = 'CAREER_SITE'""", Integer.class, w.tenant(),
                 candidate)).isEqualTo(2);
         mvc.perform(get(BASE + "/candidates/" + candidate + "/consents").with(as(hr)))
                 .andExpect(jsonPath("$.TALENT_POOL").value(true));
@@ -259,6 +259,12 @@ class CareerSiteIT extends IntegrationTest {
         mvc.perform(post(BASE + "/portal/consents/TALENT_POOL").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"token\":\"" + session + "\",\"consent\":true,\"noticeVersion\":1}"))
                 .andExpect(status().isOk());
+        // SAAS-P2C-03: the registry records where the candidate decided (withdrawal and new consent: the portal)
+        assertThat(ADMIN.queryForList("""
+                select status || ' ' || channel || ' ' || coalesce(withdrawn_channel, '-') from saas.consent_record
+                 where tenant_id = ? and subject_type = 'CANDIDATE' and subject_id = ?
+                   and purpose_code = 'rec.talent_pool' order by given_at""", String.class, w.tenant(), candidate))
+                .containsExactly("WITHDRAWN CAREER_SITE CANDIDATE_PORTAL", "GIVEN CANDIDATE_PORTAL -");
         mvc.perform(post(BASE + "/portal/consents/APPLICATION_PROCESSING").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"token\":\"" + session + "\",\"consent\":true,\"noticeVersion\":1}"))
                 .andExpect(status().isUnprocessableContent())

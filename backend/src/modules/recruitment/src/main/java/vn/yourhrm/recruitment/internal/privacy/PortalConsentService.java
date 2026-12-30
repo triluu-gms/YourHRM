@@ -16,6 +16,7 @@ import vn.yourhrm.recruitment.internal.hire.PortalTokens.Verified;
 import vn.yourhrm.recruitment.internal.infra.RecDb;
 import vn.yourhrm.recruitment.internal.infra.RecTransactional;
 import vn.yourhrm.shared.common.error.ApiException;
+import vn.yourhrm.shared.common.privacy.ConsentRegistry;
 import vn.yourhrm.shared.common.privacy.ConsentRegistry.Notice;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 
@@ -90,11 +91,12 @@ public class PortalConsentService {
                 throw ApiException.unprocessable("purpose-given-on-apply",
                         "Consent to processing the application is given when applying");
             }
-            if (noticeVersion == null || !capture.give(candidate, purpose, String.valueOf(noticeVersion))) {
+            if (noticeVersion == null || !capture.give(candidate, purpose, String.valueOf(noticeVersion),
+                    ConsentRegistry.CANDIDATE_PORTAL)) {
                 throw ApiException.unprocessable("consent-not-recorded", "The consent could not be recorded: "
                         + "the notice shown is not the one in effect, or none is published");
             }
-        } else if (!capture.withdraw(candidate, purpose)) {
+        } else if (!capture.withdraw(candidate, purpose, ConsentRegistry.CANDIDATE_PORTAL)) {
             throw ApiException.notFound("Consent", purpose);
         }
         audit.record(new BusinessAction(consent ? "CONSENT_GIVEN" : "CONSENT_WITHDRAWN", "rec", "candidate",
