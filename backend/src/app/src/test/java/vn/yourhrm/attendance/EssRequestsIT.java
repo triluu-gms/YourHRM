@@ -271,9 +271,19 @@ class EssRequestsIT extends IntegrationTest {
         assertThat(ADMIN.queryForObject("""
                 select count(*) from audit.audit_event where tenant_id = ? and action = 'DOWNLOAD_ATTACHMENT'
                    and object_id = ?""", Integer.class, w.tenant(), correction)).isEqualTo(1);
-        // the line manager has no att.timesheet.view: neither the list nor the file
+        // CORE-P2C-01: the line manager reads the timesheets of the managed unit (att.timesheet.view through the
+        // derived LINE_MANAGER role), so they see and open the evidence of a correction of their unit
         mvc.perform(get(BASE + "/timesheet-corrections/" + correction + "/attachments").with(as(w.manager())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].fileName").value("xac-nhan-kh.pdf"));
+        mvc.perform(post(BASE + "/timesheet-corrections/" + correction + "/attachments/" + evidence
+                + "/download-link").with(as(w.manager()))).andExpect(status().isOk());
+        // another employee of the tenant (no role, not the manager of the unit): neither the list nor the file
+        TestUser nobody = FIX.user(w.tenant(), "x-" + w.tenant().toString().substring(24) + "@test.local");
+        mvc.perform(get(BASE + "/timesheet-corrections/" + correction + "/attachments").with(as(nobody)))
                 .andExpect(status().isForbidden());
+        mvc.perform(post(BASE + "/timesheet-corrections/" + correction + "/attachments/" + evidence
+                + "/download-link").with(as(nobody))).andExpect(status().isForbidden());
         UUID instance = UUID.fromString(JsonPath.read(created, "$.workflowInstanceId"));
 
         // the employee (requester) attaches the proof to the request and cites it; the approver sees it
