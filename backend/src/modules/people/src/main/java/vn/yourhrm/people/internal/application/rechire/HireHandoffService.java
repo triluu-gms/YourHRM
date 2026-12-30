@@ -6,6 +6,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +21,7 @@ import vn.yourhrm.people.api.HireHandoffProcessed;
 import vn.yourhrm.people.api.HireHandoffSource;
 import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.internal.application.assignment.AssignmentService;
+import vn.yourhrm.people.internal.application.bank.BankAccountService;
 import vn.yourhrm.people.internal.application.contract.ContractTerms;
 import vn.yourhrm.people.internal.application.employment.HireService;
 import vn.yourhrm.people.internal.application.employment.HireService.HireRequest;
@@ -87,25 +89,36 @@ public class HireHandoffService {
             String signatoryName, String signatoryTitle) {
     }
 
-    public record Accepted(Handoff handoff, HireResult hire, boolean packagePulled) {
+    /**
+     * A non-blocking finding of the accept: {@code handoff-bank-skipped} (PPL-P2C-13, {@code reason} = the
+     * validation code; HR enters the account by hand) or a warning of the bank account service. Never the account
+     * number.
+     */
+    public record Warning(String code, String reason, String message) {
+    }
+
+    public record Accepted(Handoff handoff, HireResult hire, boolean packagePulled, boolean bankCreated,
+            List<Warning> warnings) {
     }
 
     private final HrDb db;
     private final HrJson json;
     private final HrOutbox outbox;
     private final HireService hires;
+    private final BankAccountService banks;
     private final HireHandoffSource source;
     private final AuthorizationService authz;
     private final AuditLog audit;
     private final BusinessClock clock;
 
-    public HireHandoffService(HrDb db, HrJson json, HrOutbox outbox, HireService hires,
+    public HireHandoffService(HrDb db, HrJson json, HrOutbox outbox, HireService hires, BankAccountService banks,
             ObjectProvider<HireHandoffSource> source, AuthorizationService authz, AuditLog audit,
             BusinessClock clock) {
         this.db = db;
         this.json = json;
         this.outbox = outbox;
         this.hires = hires;
+        this.banks = banks;
         this.source = source.getIfAvailable(() -> HireHandoffSource.NONE);
         this.authz = authz;
         this.audit = audit;
@@ -263,9 +276,12 @@ public class HireHandoffService {
         outbox.publish(new HireHandoffProcessed(tenant(), h.legalEntityId(), hireId, HireHandoffProcessed.ACCEPTED,
                 result.personId(), result.employmentId(), result.assignmentId(), result.contractId(), null, null,
                 hireDate), "hire_handoff", hireId);
+        List<Warning> warnings = new ArrayList<>();
+        boolean bankCreated = bank(h, pkg, result.personId(), hireDate, warnings);
         audit.record(new BusinessAction("ACCEPT_HIRE_HANDOFF", "hr", "hire_handoff", hireId, h.legalEntityId(),
-                details("employmentId", result.employmentId(), "packagePulled", pkg.isPresent())));
-        return new Accepted(find(hireId).orElseThrow(), result, pkg.isPresent());
+                details("employmentId", result.employmentId(), "packagePulled", pkg.isPresent(),
+                        "bankCreated", bankCreated)));
+        return new Accepted(find(hireId).orElseThrow(), result, pkg.isPresent(), bankCreated, warnings);
     }
 
     @HrTransactional
@@ -302,6 +318,35 @@ public class HireHandoffService {
     }
 
     // ------------------------------------------------------------------------------------------------ helpers
+
+    /**
+     * PPL-P2C-13: the primary salary account from the pulled Bank group, from the hire date. A validation failure or
+     * missing data never fails the accept: the account is skipped with {@code handoff-bank-skipped}.
+     */
+    private boolean bank(Handoff h, Optional<HireHandoffSource.Package> pkg, UUID personId, LocalDate hireDate,
+            List<Warning> warnings) {
+        if (pkg.isEmpty()) {
+            return false;
+        }
+        HireHandoffSource.Bank b = pkg.get().bank();
+        if (b == null) {
+            if (h.availableGroups().contains("BANK")) {
+                warnings.add(new Warning("handoff-bank-skipped", "missing",
+                        "The hand-off lists a bank account but Recruitment returned none: enter it by hand"));
+            }
+            return false;
+        }
+        BankAccountService.HandoffBank r = banks.createFromHireHandoff(personId, b.bankCode(), b.accountNumber(),
+                b.holderName(), hireDate);
+        if (!r.created()) {
+            warnings.add(new Warning("handoff-bank-skipped", r.skipCode(), "primary-exists".equals(r.skipCode())
+                    ? "The person already has a primary bank account; it was kept"
+                    : "The bank account of the hand-off failed validation (" + r.skipCode()
+                            + "): enter it by hand"));
+        }
+        r.warnings().forEach(w -> warnings.add(new Warning(w.code(), null, w.message())));
+        return r.created();
+    }
 
     private void requireScope(Handoff h) {
         if (!authz.hasTenantWidePermission(PeoplePermissions.EMPLOYMENT_CREATE)

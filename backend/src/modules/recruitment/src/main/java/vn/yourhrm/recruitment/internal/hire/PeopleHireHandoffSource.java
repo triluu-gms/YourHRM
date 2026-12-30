@@ -1,4 +1,4 @@
-package vn.yourhrm.integration;
+package vn.yourhrm.recruitment.internal.hire;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -9,18 +9,18 @@ import vn.yourhrm.recruitment.api.HireHandoffs.HandoffPackage;
 import vn.yourhrm.shared.common.tenancy.TenantContext;
 
 /**
- * P2C-INTEGRATE (Dev2 People): People's {@link HireHandoffSource} port over Recruitment's pull API
- * {@link HireHandoffs#pull} (D7, BRD 05 §7.3). It lives in the app module because People cannot depend on Recruitment
- * (Recruitment depends on People) and the P2C round does not edit Recruitment code; it may move into
- * {@code vn.yourhrm.recruitment} later. The pull runs under People's service identity (the tenant bound, no user):
- * People has already checked {@code hr.employment.create} on the hand-off's legal entity. Values stay in memory.
+ * Recruitment's implementation of People's {@link HireHandoffSource} port over its own pull API
+ * {@link HireHandoffs#pull} (D7, BRD 05 §7.3, PPL-P2C-11): the provider of the package owns the adapter, so a change
+ * of the pull package (e.g. the Bank group, PPL-P2C-13) touches one module. The pull runs under People's service
+ * identity (the tenant bound, no user): People has already checked {@code hr.employment.create} on the hand-off's
+ * legal entity. Values stay in memory: never log them (the account number included).
  */
 @Component
-class RecruitmentHireHandoffSource implements HireHandoffSource {
+class PeopleHireHandoffSource implements HireHandoffSource {
 
     private final HireHandoffs handoffs;
 
-    RecruitmentHireHandoffSource(HireHandoffs handoffs) {
+    PeopleHireHandoffSource(HireHandoffs handoffs) {
         this.handoffs = handoffs;
     }
 
@@ -29,7 +29,7 @@ class RecruitmentHireHandoffSource implements HireHandoffSource {
         TenantContext caller = TenantContext.current();
         TenantContext service = new TenantContext(caller.tenantId(), null, null, caller.requestId(), caller.locale());
         try {
-            return TenantContext.callWith(service, () -> handoffs.pull(hireId)).map(RecruitmentHireHandoffSource::map);
+            return TenantContext.callWith(service, () -> handoffs.pull(hireId)).map(PeopleHireHandoffSource::map);
         } catch (RuntimeException e) {
             throw e;
         } catch (Exception e) {
@@ -37,14 +37,17 @@ class RecruitmentHireHandoffSource implements HireHandoffSource {
         }
     }
 
-    private static Package map(HandoffPackage p) {
+    static Package map(HandoffPackage p) {
         var person = p.person();
         var statutory = p.statutory();
         var c = p.compensation();
+        var b = p.bank();
         return new Package(p.hireId(), person == null ? null : person.email(), person == null ? null : person.phone(),
                 person == null ? null : person.idDocType(), person == null ? null : person.idDocNumber(),
                 statutory == null ? null : statutory.taxCode(), statutory == null ? null : statutory.siNumber(),
                 c == null ? null : new Compensation(c.salaryBasis(), c.baseSalaryAmount(), c.agreedNetAmount(),
-                        c.currencyCode(), c.probationPct(), c.effectiveDate()));
+                        c.currencyCode(), c.probationPct(), c.effectiveDate()),
+                b == null || b.accountNumber() == null ? null
+                        : new Bank(b.bankCode(), b.branchName(), b.accountNumber(), b.holderName()));
     }
 }

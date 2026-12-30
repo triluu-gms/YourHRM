@@ -125,6 +125,14 @@ public class RecordingDataSourceConfig {
         return new TestVneidConnector();
     }
 
+    // R2-Dev4 (PPL-P2C-11/13): stubbable hand-off pull over Recruitment's adapter
+    @Bean
+    @org.springframework.context.annotation.Primary
+    TestHireHandoffSource testHireHandoffSource(
+            org.springframework.beans.factory.ObjectProvider<vn.yourhrm.people.api.HireHandoffSource> all) {
+        return new TestHireHandoffSource(all);
+    }
+
     @Bean
     TestIncomeSource testIncomeSource() {
         return new TestIncomeSource();

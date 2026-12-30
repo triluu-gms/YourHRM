@@ -241,6 +241,64 @@ public class BankAccountService implements PayeeBankAccounts {
         return id;
     }
 
+    /**
+     * Outcome of the Bank group of a Recruitment hand-off (PPL-P2C-13). {@code skipCode} is the validation error code
+     * (e.g. {@code unknown-bank}, {@code invalid-account-no}) when the account was skipped, {@code primary-exists}
+     * when the person already has a primary account; never the account number.
+     */
+    public record HandoffBank(boolean created, UUID accountId, String skipCode, List<Warning> warnings) {
+    }
+
+    /**
+     * Recruitment hand-off accepted by HR (PPL-P2C-13): the primary (REMAINDER, salary) account of the person from
+     * the pulled Bank group, ACTIVE from the hire date, with the same validation as the HR form (bank in Core's
+     * master data, account number format, holder name, duplicates). The hire itself is HR's verified act (and goes
+     * through {@code hr.HIRE}), so no separate {@code hr.BANK_ACCOUNT_CHANGE} approval. Never fails the caller's
+     * transaction: a validation failure returns {@code created = false} with the error code (only selects run
+     * before the insert, so the transaction stays usable). A person that already has a primary account covering the
+     * hire date keeps it ({@code account-differs} warning when the number is another one).
+     */
+    @HrTransactional
+    public HandoffBank createFromHireHandoff(UUID personId, String bankCode, String accountNo, String holderName,
+            LocalDate validFrom) {
+        Attributes n;
+        try {
+            n = normalised(new Attributes(bankCode, null, accountNo, holderName, null, "REMAINDER", null, 1,
+                    validFrom, null));
+        } catch (RuntimeException e) {
+            return new HandoffBank(false, null, "invalid-account-no", List.of());
+        }
+        List<Row> primaries = rows(personId).stream()
+                .filter(x -> List.of("ACTIVE", "PENDING_VERIFICATION").contains(x.status())
+                        && "REMAINDER".equals(x.splitType()) && x.overlaps(validFrom, null))
+                .toList();
+        if (!primaries.isEmpty()) {
+            List<Warning> w = List.of();
+            if (n.accountNo() != null) {
+                byte[] bidx = cipher.blindIndex(tenant(), n.accountNo());
+                boolean same = db.jdbc().sql("""
+                                select exists (select 1 from hr.bank_account where tenant_id = :t and person_id = :p
+                                                  and account_no_bidx = :b and id in (:ids))""")
+                        .param("t", tenant()).param("p", personId).param("b", bidx)
+                        .param("ids", primaries.stream().map(Row::id).toList()).query(Boolean.class).single();
+                if (!same) {
+                    w = List.of(new Warning("account-differs", "The person already has a primary account; the "
+                            + "account of the hand-off differs and was not recorded"));
+                }
+            }
+            return new HandoffBank(false, null, "primary-exists", w);
+        }
+        try {
+            validate(personId, n);
+        } catch (ApiException e) {
+            return new HandoffBank(false, null, e.code(), List.of());
+        }
+        List<Warning> warnings = warnings(personId, n);
+        UUID id = insert(personId, n, "ACTIVE", null);
+        publish(row(personId, id), BankEvents.ACTIVATED, n.validFrom(), false);
+        return new HandoffBank(true, id, null, warnings);
+    }
+
     /** {@link PayeeBankAccounts} for Payroll: ACTIVE accounts valid on {@code asOf}, decrypted. */
     @Override
     @HrTransactional(readOnly = true)
