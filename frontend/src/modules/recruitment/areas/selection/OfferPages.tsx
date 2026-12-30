@@ -23,6 +23,8 @@ interface DraftForm {
   contractTermMonths?: number;
   outOfBandJustification?: string;
   expiresOn?: Dayjs;
+  postProbationContractTypeCode?: 'DEFINITE' | 'INDEFINITE';
+  postProbationTermMonths?: number;
 }
 
 export function draftFrom(v: DraftForm): OfferDraft {
@@ -36,6 +38,9 @@ export function draftFrom(v: DraftForm): OfferDraft {
     contractTermMonths: v.contractTermMonths ?? null,
     outOfBandJustification: v.outOfBandJustification || null,
     expiresOn: v.expiresOn ? v.expiresOn.format('YYYY-MM-DD') : null,
+    postProbationContractTypeCode: v.postProbationContractTypeCode ?? null,
+    postProbationTermMonths:
+      v.postProbationContractTypeCode === 'DEFINITE' ? (v.postProbationTermMonths ?? null) : null,
   };
 }
 
@@ -50,6 +55,8 @@ export function formFrom(o: OfferView): DraftForm {
     contractTermMonths: o.contractTermMonths ?? undefined,
     outOfBandJustification: o.outOfBandJustification ?? undefined,
     expiresOn: o.expiresOn ? dayjs(o.expiresOn) : undefined,
+    postProbationContractTypeCode: o.postProbationContractTypeCode ?? undefined,
+    postProbationTermMonths: o.postProbationTermMonths ?? undefined,
   };
 }
 
@@ -57,6 +64,8 @@ export function formFrom(o: OfferView): DraftForm {
 export function OfferDraftForm({ form, initial }: { form: ReturnType<typeof Form.useForm<DraftForm>>[0]; initial?: DraftForm }) {
   const { t } = useTranslation(NS);
   const basis = Form.useWatch('salaryBasis', form);
+  const probationDays = Form.useWatch('probationDays', form);
+  const postType = Form.useWatch('postProbationContractTypeCode', form);
   return (
     <Form form={form} layout="vertical" initialValues={initial ?? { salaryBasis: 'GROSS' }}>
       <Form.Item name="startDate" label={t('field.startDate')} rules={[{ required: true }]}>
@@ -84,6 +93,27 @@ export function OfferDraftForm({ form, initial }: { form: ReturnType<typeof Form
           <InputNumber min={1} />
         </Form.Item>
       </Space>
+      {probationDays ? (
+        // PPL-P2C-20: the labour contract promised after the probation (optional)
+        <Space wrap>
+          <Form.Item name="postProbationContractTypeCode" label={t('field.postProbationContractType')}>
+            <Select
+              allowClear
+              style={{ width: 200 }}
+              options={['DEFINITE', 'INDEFINITE'].map((v) => ({ value: v, label: t(`contractType.${v}`) }))}
+            />
+          </Form.Item>
+          {postType === 'DEFINITE' ? (
+            <Form.Item
+              name="postProbationTermMonths"
+              label={t('field.postProbationTermMonths')}
+              rules={[{ required: true }, { type: 'number', min: 1, max: 36 }]}
+            >
+              <InputNumber min={1} max={36} />
+            </Form.Item>
+          ) : null}
+        </Space>
+      ) : null}
       <Form.Item name="outOfBandJustification" label={t('field.justification')}>
         <Input.TextArea rows={2} />
       </Form.Item>
@@ -224,6 +254,13 @@ export function OfferDetailPage({ offerId }: { offerId: UUID }) {
             { label: t('field.baseSalary'), value: money(o.baseSalaryAmount) },
             { label: t('field.agreedNet'), value: o.salaryBasis === 'NET' ? money(o.agreedNetAmount) : null, hideEmpty: true },
             { label: t('field.probationDays'), value: o.probationDays },
+            {
+              label: t('field.postProbationContractType'),
+              value: o.postProbationContractTypeCode
+                ? `${t(`contractType.${o.postProbationContractTypeCode}`)}${o.postProbationTermMonths ? ` (${o.postProbationTermMonths})` : ''}`
+                : null,
+              hideEmpty: true,
+            },
             { label: t('field.probationPct'), value: o.probationPct },
             { label: t('field.compaRatio'), value: o.compaRatio },
             { label: t('field.outOfBand'), value: o.outOfBand ? t('common.yes') : t('common.no') },
