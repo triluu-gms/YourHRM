@@ -82,12 +82,15 @@ class ArchitectureTest {
         // the credential) and client, so it never decides the tenant (PM decision D-dev4-14, 2026-12-16).
         // AgentApiController (P2C Dev3, BR-ATT-021) reads the X-Device-Credential of an on-premise connector agent:
         // the tenant comes from the verified credential (AgentApiService, SHA-256 match), never from a tenant header.
+        // PayslipViewStepUp (SAAS-P2C-12, R2-Dev3) reads X-Yhrm-Client only to ask the installed PWA for a fresh
+        // step-up before payslips; it can only tighten access and never decides the tenant or the user.
         noClasses().that().resideInAPackage("vn.yourhrm..")
                 .and().doNotHaveSimpleName("TenantContextFilter")
                 .and().doNotHaveSimpleName("PlatformOperatorFilter")
                 .and().doNotHaveSimpleName("ClientInfoResolver")
                 .and().doNotHaveSimpleName("IdempotencyKeyResolver")
                 .and().doNotHaveSimpleName("AgentApiController")
+                .and().doNotHaveSimpleName("PayslipViewStepUp")
                 .should().callMethod(jakarta.servlet.http.HttpServletRequest.class, "getHeader", String.class)
                 .orShould().dependOnClassesThat().haveFullyQualifiedName("org.springframework.web.bind.annotation.RequestHeader")
                 .because("ADR-0003: tenant and user come only from the validated JWT, never from headers")

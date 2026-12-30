@@ -56,8 +56,7 @@ public abstract class TenantExportContributorContract extends IntegrationTest {
         assertThat(columns).isNotEmpty();
         // SAAS-P2C-01/02: a blind index or a column excluded by design is never supplied
         assertThat(columns).as("*_bidx columns are excluded by the platform").noneMatch(x -> x.endsWith("_bidx"));
-        assertThat(columns).as("excluded columns are never supplied").doesNotContainAnyElementsOf(
-                c.excludedColumns().keySet());
+        assertThat(columns).as("excluded columns are never supplied").noneMatch(c.excludedColumns()::containsKey);
         for (String col : columns) {
             List<Boolean> exported = ADMIN.queryForList(
                     "select exported from saas.tenant_export_columns(?) where column_name = ?", Boolean.class, table,

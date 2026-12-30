@@ -32,6 +32,7 @@ class HandoffCodesIT extends IntegrationTest {
                 RecruitmentPermissions.CANDIDATE_MANAGE);
         TestUser u = FIX.user(tenant, "rec-codes-" + tenant.toString().substring(24) + "@test.local");
         FIX.assign(u, role, "TENANT", List.of(), true, TestFixtures.EPOCH, null);
+        vn.yourhrm.people.PersonTestData.vietNam(ADMIN);
         ADMIN.update("""
                 insert into core.code_list (list_code, name_vi, name_en, is_tenant_extensible, owner_module)
                 values ('GENDER', 'GENDER', 'GENDER', true, 'hr') on conflict do nothing""");
