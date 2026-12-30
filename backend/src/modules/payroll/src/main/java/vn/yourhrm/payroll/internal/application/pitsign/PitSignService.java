@@ -54,7 +54,8 @@ public class PitSignService {
     /**
      * PAY-P2-23: the built-in SoD rule "the issuer of a certificate signs it", WARN unless the tenant has a Core
      * SAME_ACTOR rule {@code pay.pit.declaration} → {@code pay.pit_sign.execute} (its enforcement then applies, BLOCK
-     * refuses the signing). PAY-INTEGRATE Core: seed it as a system rule so the tenant edits the level there.
+     * refuses the signing). Decision PAY-P2C-12: Core seeds this pair as a system SoD rule (WARN, ACTIVE) for every
+     * tenant; the tenant raises it to BLOCK or sets it INACTIVE on Core's SoD screen. No rule = WARN here.
      */
     public static final String SOD_RULE = "PAY_PIT_ISSUE_SIGN";
     /** Process type passed to Core's SAME_ACTOR check. */

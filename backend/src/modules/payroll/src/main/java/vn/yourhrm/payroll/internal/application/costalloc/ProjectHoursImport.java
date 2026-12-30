@@ -21,7 +21,8 @@ import vn.yourhrm.shared.common.error.ApiException;
  * {@code PAY_PROJECT_HOURS}): one row per employee, month and ERP project code, the hours of the month, for the
  * PROJECT_TIME cost allocation. The same row replaces earlier hours of that employee x month x project (UPDATED);
  * rows are written with source IMPORT. Rollback removes the rows the job created.
- * // PAY-INTEGRATE: T&amp;A (IF-PAY-C-26) will write source ATT rows instead of the manual / imported hours.
+ * Decision PAY-P2C-11: manual / imported hours stay the source in Phase 2; a T&amp;A source (IF-PAY-C-26) is Phase 3
+ * (backlog {@code ATT-BL-PROJECT-TIME}).
  *
  * <p>Core calls {@code validate} / {@code commit} in its own transaction; Payroll's writes cannot join it
  * (ADR-0021): each row is written in its own Payroll transaction, validation runs the same path in one that is always
