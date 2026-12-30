@@ -204,6 +204,17 @@ class CandidatePortalSelectionIT extends IntegrationTest {
         portal("/offers/" + offer + "/response", """
                 {"token":"%s","response":"DECLINE"}""".formatted(session))
                 .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("decline-reason-required"));
+        // REC-P2C-05: five fixed codes; OTHER needs a comment of 1..500 characters
+        portal("/offers/" + offer + "/response", """
+                {"token":"%s","response":"DECLINE","declineReasonCode":"TOO_FAR"}""".formatted(session))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("invalid-decline-reason"));
+        portal("/offers/" + offer + "/response", """
+                {"token":"%s","response":"DECLINE","declineReasonCode":"OTHER","comment":"  "}""".formatted(session))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("decline-note-required"));
+        portal("/offers/" + offer + "/response", """
+                {"token":"%s","response":"DECLINE","declineReasonCode":"OTHER","comment":"%s"}"""
+                .formatted(session, "x".repeat(501)))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("decline-note-required"));
         portal("/offers/" + offer + "/response", """
                 {"token":"%s","response":"ACCEPT"}""".formatted(session)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.offer.status").value("ACCEPTED"))

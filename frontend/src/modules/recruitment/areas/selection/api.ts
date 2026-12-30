@@ -32,6 +32,8 @@ export type OfferStatus =
 /** Statuses an offer can be renegotiated from (a new version). */
 export const RENEGOTIABLE: OfferStatus[] = ['REJECTED', 'CHANGE_REQUESTED', 'DECLINED', 'EXPIRED', 'WITHDRAWN'];
 export const OFFER_RESPONSES = ['ACCEPT', 'DECLINE', 'REQUEST_CHANGE'] as const;
+/** The five fixed decline reasons (REC-P2C-05); OTHER needs a comment of 1..500 characters. */
+export const DECLINE_REASONS = ['SALARY', 'OTHER_OFFER', 'LOCATION', 'PERSONAL', 'OTHER'] as const;
 export type OfferResponse = (typeof OFFER_RESPONSES)[number];
 
 // ------------------------------------------------------------------------------------------------ interviews

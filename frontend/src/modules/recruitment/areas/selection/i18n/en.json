@@ -137,6 +137,8 @@
     "done": "Offer updated",
     "response": "Response",
     "responses": { "ACCEPT": "Accept", "DECLINE": "Decline", "REQUEST_CHANGE": "Request change" },
+    "declineReasons": { "SALARY": "Salary", "OTHER_OFFER": "Accepted another offer", "LOCATION": "Work location", "PERSONAL": "Personal reasons", "OTHER": "Other" },
+    "otherNoteRequired": "The reason \"Other\" needs a comment (1–500 characters)",
     "amountsHidden": "You are not permitted to see the offer amounts",
     "simulationStub": "Payroll simulation is not connected yet: estimates are placeholders, the parameter stamp is real",
     "estimateExcludesAllowances": "The estimate does not include allowances and bonus"

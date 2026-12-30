@@ -8,7 +8,7 @@ import { PermissionGate, usePermission } from '@/shared/auth';
 import { DescriptionList, MoneyInput, PageHeader, ProblemAlert, useFeedback } from '@/shared/components';
 import { formatDate, formatDateTime, formatMoney } from '@/shared/format';
 import { RecruitmentPermissions as P } from '../../permissions';
-import { OFFER_RESPONSES, selectionApi, type Finding, type OfferDraft, type OfferResponse, type OfferView } from './api';
+import { DECLINE_REASONS, OFFER_RESPONSES, selectionApi, type Finding, type OfferDraft, type OfferResponse, type OfferView } from './api';
 import { FindingsList, findingsOf, NS, StatusTag } from './components';
 import { useOffer, useOfferActions } from './queries';
 import { PortalLinkButton } from '../public/PortalLinkButton';
@@ -149,7 +149,7 @@ export function OfferDetailPage({ offerId }: { offerId: UUID }) {
     const v = await respondForm.validateFields().catch(() => null);
     if (!v) return;
     try {
-      await actions.respond.mutateAsync({ response: v.response, declineReasonCode: v.declineReasonCode ?? null, comment: v.comment ?? null });
+      await actions.respond.mutateAsync({ response: v.response, declineReasonCode: v.response === 'DECLINE' ? (v.declineReasonCode ?? null) : null, comment: v.comment ?? null });
       setDialog(null);
       fb.done(t('offer.done'));
     } catch (e) {
@@ -270,11 +270,28 @@ export function OfferDetailPage({ offerId }: { offerId: UUID }) {
           <Form.Item name="response" label={t('offer.response')} rules={[{ required: true }]}>
             <Select options={OFFER_RESPONSES.map((r) => ({ value: r, label: t(`offer.responses.${r}`) }))} />
           </Form.Item>
-          <Form.Item name="declineReasonCode" label={t('field.reason')}>
-            <Input />
-          </Form.Item>
-          <Form.Item name="comment" label={t('field.comment')}>
-            <Input.TextArea rows={2} />
+          <Form.Item noStyle dependencies={['response', 'declineReasonCode']}>
+            {({ getFieldValue }) => {
+              const declining = getFieldValue('response') === 'DECLINE';
+              const other = declining && getFieldValue('declineReasonCode') === 'OTHER';
+              return (
+                <>
+                  {declining ? (
+                    <Form.Item name="declineReasonCode" label={t('field.reason')} rules={[{ required: true }]}>
+                      <Select options={DECLINE_REASONS.map((r) => ({ value: r, label: t(`offer.declineReasons.${r}`) }))} />
+                    </Form.Item>
+                  ) : null}
+                  <Form.Item
+                    name="comment"
+                    label={t('field.comment')}
+                    extra={other ? t('offer.otherNoteRequired') : undefined}
+                    rules={other ? [{ required: true, whitespace: true, message: t('offer.otherNoteRequired') }, { max: 500 }] : []}
+                  >
+                    <Input.TextArea rows={2} maxLength={other ? 500 : 2000} />
+                  </Form.Item>
+                </>
+              );
+            }}
           </Form.Item>
         </Form>
       </Modal>

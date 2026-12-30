@@ -246,4 +246,53 @@ describe('CandidatePortalPage (NFR-REC-011, BR-REC-059)', () => {
     await user.click(screen.getByRole('button', { name: 'Accept the offer' }));
     await waitFor(() => expect(answer).toMatchObject({ token: 's.2', response: 'ACCEPT', declineReasonCode: null }));
   });
+
+  it('declines with the reason OTHER only with a comment (REC-P2C-05)', async () => {
+    let answer: unknown;
+    server.use(
+      http.post(`${PORTAL}/session`, () => HttpResponse.json(session({ purpose: 'OFFER' }))),
+      http.post(`${PORTAL}/consents`, () => HttpResponse.json({ session: 's.c', consents: consents(false) })),
+      http.post(`${PORTAL}/offers`, () =>
+        HttpResponse.json({
+          session: 's.2',
+          offer: {
+            id: '018f0000-0000-7000-8000-00000000f0b1',
+            offerVersion: 1,
+            status: 'SENT',
+            openingTitle: 'Lập trình viên Java',
+            startDate: '2027-03-01',
+            salaryBasis: 'GROSS',
+            baseSalaryAmount: 25000000,
+            currencyCode: 'VND',
+            allowances: [],
+            benefits: [],
+            probationDays: 60,
+            expiresOn: '2027-02-10',
+          },
+        }),
+      ),
+      http.post(`${PORTAL}/offers/018f0000-0000-7000-8000-00000000f0b1/response`, async ({ request }) => {
+        answer = await request.json();
+        return HttpResponse.json({ session: 's.3', offer: null });
+      }),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<CandidatePortalPage initialToken="offer-link" />);
+    await user.click(await screen.findByRole('combobox', { name: 'Reason' }));
+    const option = await waitFor(() => {
+      const el = document.querySelector('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option[title="Other"]');
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+    await user.click(option);
+    expect(screen.getByText(/a comment is required/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Decline' })).toBeDisabled();
+    await user.type(screen.getByLabelText('Comment'), 'Gia đình chuyển vào Đà Nẵng');
+    expect(screen.getByRole('button', { name: 'Decline' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Decline' }));
+    await waitFor(() =>
+      expect(answer).toMatchObject({ response: 'DECLINE', declineReasonCode: 'OTHER', comment: 'Gia đình chuyển vào Đà Nẵng' }),
+    );
+  });
 });

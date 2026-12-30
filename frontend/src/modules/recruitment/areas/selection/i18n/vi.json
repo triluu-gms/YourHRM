@@ -137,6 +137,8 @@
     "done": "Đã cập nhật offer",
     "response": "Phản hồi",
     "responses": { "ACCEPT": "Nhận offer", "DECLINE": "Từ chối", "REQUEST_CHANGE": "Đề nghị thay đổi" },
+    "declineReasons": { "SALARY": "Mức lương", "OTHER_OFFER": "Nhận việc nơi khác", "LOCATION": "Địa điểm làm việc", "PERSONAL": "Lý do cá nhân", "OTHER": "Khác" },
+    "otherNoteRequired": "Lý do \"Khác\" cần ghi chú (1–500 ký tự)",
     "amountsHidden": "Bạn không có quyền xem số tiền của offer",
     "simulationStub": "Mô phỏng Payroll chưa kết nối: số ước tính là tạm thời, dấu tham số là thật",
     "estimateExcludesAllowances": "Ước tính chưa gồm phụ cấp và thưởng"

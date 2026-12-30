@@ -93,6 +93,7 @@
       "requestChange": "Request a change",
       "reason": "Reason",
       "comment": "Comment",
+      "otherNoteRequired": "With the reason \"Other\" a comment is required (at most 500 characters).",
       "answered": "You answered: {status}",
       "reasons": {
         "SALARY": "Salary",
@@ -127,6 +128,8 @@
     "screening-answer-required": "Please answer the required questions.",
     "offer-expired": "The offer has expired.",
     "decline-reason-required": "Please choose a reason.",
+    "decline-note-required": "With the reason \"Other\" a comment is required (at most 500 characters).",
+    "invalid-decline-reason": "This decline reason is not valid.",
     "consent-not-recorded": "Your consent could not be recorded: the notice changed, please reload the page.",
     "not-found": "This position was not found or is closed."
   },

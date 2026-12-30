@@ -93,6 +93,7 @@
       "requestChange": "Đề nghị điều chỉnh",
       "reason": "Lý do",
       "comment": "Ghi chú",
+      "otherNoteRequired": "Chọn lý do \"Khác\" thì cần ghi chú (tối đa 500 ký tự).",
       "answered": "Bạn đã trả lời: {status}",
       "reasons": {
         "SALARY": "Mức lương",
@@ -127,6 +128,8 @@
     "screening-answer-required": "Vui lòng trả lời các câu hỏi bắt buộc.",
     "offer-expired": "Thư mời đã hết hạn.",
     "decline-reason-required": "Vui lòng chọn lý do.",
+    "decline-note-required": "Chọn lý do \"Khác\" thì cần ghi chú (tối đa 500 ký tự).",
+    "invalid-decline-reason": "Lý do từ chối không hợp lệ.",
     "consent-not-recorded": "Không ghi nhận được sự đồng ý: thông báo đã thay đổi, vui lòng tải lại trang.",
     "not-found": "Không tìm thấy vị trí này hoặc vị trí đã đóng."
   },
