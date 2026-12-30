@@ -95,6 +95,20 @@ class EssAppraisalController {
         return appraisals.acknowledge(id, req == null ? null : req.comment());
     }
 
+    /** Active KPIs for the goal proposal (PPL-P2C-05). */
+    @GetMapping("/kpis")
+    @RequiresPermission(PeoplePermissions.ESS_REQUEST)
+    public List<AppraisalService.EssKpi> kpis() {
+        return appraisals.essKpis();
+    }
+
+    /** Company and own-unit goals of the cycle to cascade from (PPL-P2C-05). */
+    @GetMapping("/appraisals/{id}/cycle-goals")
+    @RequiresPermission(PeoplePermissions.ESS_REQUEST)
+    public List<GoalView> cycleGoals(@PathVariable UUID id) {
+        return appraisals.myCycleGoals(id);
+    }
+
     @GetMapping("/peer-reviews")
     @RequiresPermission(PeoplePermissions.ESS_VIEW)
     public List<Map<String, Object>> peerReviews() {

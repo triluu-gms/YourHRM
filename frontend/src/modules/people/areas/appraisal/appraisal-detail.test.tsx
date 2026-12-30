@@ -266,4 +266,32 @@ describe('appraisal p2c screens', () => {
       ],
     });
   });
+
+  it('offers the employee the active KPIs and the cycle goals to cascade from (PPL-P2C-05)', async () => {
+    const detail: AppraisalDetail = {
+      appraisal: { ...appraisal, status: 'DRAFT', goalsStatus: 'DRAFT', managerScore: null, proposedRatingCode: null },
+      cycle: { ...cycle, phase: 'GOAL_SETTING' },
+      template,
+      goals: [goal],
+      checkins: [],
+      reviews: [],
+    };
+    server.use(
+      http.get(`${API}/core/me`, () => HttpResponse.json(me(P.ESS_VIEW, P.ESS_REQUEST))),
+      http.get(`${API}/people/me/appraisals/${APPRAISAL}`, () => HttpResponse.json(detail)),
+      http.get(`${API}/people/me/kpis`, () => HttpResponse.json([{ id: 'k1', code: 'NPS', name: 'Net promoter score' }])),
+      http.get(`${API}/people/me/appraisals/${APPRAISAL}/cycle-goals`, () =>
+        HttpResponse.json([{ ...goal, id: 'g-company', appraisalId: null, goalLevel: 'COMPANY', title: 'Grow 20%' }]),
+      ),
+    );
+    await changeLanguage('en');
+    const user = userEvent.setup();
+    renderPage(<MyAppraisalDetailPage appraisalId={APPRAISAL} />);
+    await user.click(await screen.findByRole('button', { name: 'Edit goals' }));
+    const drawer = await screen.findByRole('dialog');
+    await user.click((await within(drawer).findAllByLabelText('KPI'))[0]!);
+    expect(await screen.findByText('NPS – Net promoter score')).toBeInTheDocument();
+    await user.click(within(drawer).getAllByLabelText('Parent goal')[0]!);
+    expect(await screen.findByText('Grow 20%')).toBeInTheDocument();
+  });
 });

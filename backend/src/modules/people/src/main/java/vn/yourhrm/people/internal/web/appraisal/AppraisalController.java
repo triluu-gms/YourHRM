@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.people.api.PeoplePermissions;
+import vn.yourhrm.people.internal.application.appraisal.AppraisalAccess;
 import vn.yourhrm.people.internal.application.appraisal.AppraisalRecords.AppraisalView;
 import vn.yourhrm.people.internal.application.appraisal.AppraisalRecords.GoalView;
 import vn.yourhrm.people.internal.application.appraisal.AppraisalRecords.ReviewView;
@@ -26,6 +27,7 @@ import vn.yourhrm.people.internal.application.appraisal.AppraisalService.Probati
 import vn.yourhrm.people.internal.application.appraisal.AppraisalService.ProbationStart;
 import vn.yourhrm.people.internal.application.appraisal.AppraisalService.ReviewInput;
 import vn.yourhrm.shared.auth.api.Entitled;
+import vn.yourhrm.shared.auth.api.PublicEndpoint;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /**
@@ -58,8 +60,9 @@ class AppraisalController {
         return appraisals.team(includeClosed);
     }
 
+    /** PPL-P2C-05: any of hr.appraisal.view / update / review / calibrate on the employee (service check). */
     @GetMapping("/appraisals/{id}")
-    @RequiresPermission(PeoplePermissions.APPRAISAL_REVIEW)
+    @PublicEndpoint(reason = AppraisalAccess.REASON)
     public Detail detail(@PathVariable UUID id) {
         return appraisals.detail(id);
     }

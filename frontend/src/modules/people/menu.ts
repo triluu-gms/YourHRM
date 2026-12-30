@@ -94,7 +94,7 @@ export const peopleMenu: MenuEntry[] = [
     children: [
       { key: 'people-appraisal-cycles', labelKey: 'nav.people.appraisalCycles', path: '/people/appraisal-cycles', permissions: [P.APPRAISAL_VIEW] },
       { key: 'people-appraisal-templates', labelKey: 'nav.people.appraisalTemplates', path: '/people/appraisal-templates', permissions: [P.APPRAISAL_UPDATE] }, // Dev2 p2c
-      { key: 'people-kpis', labelKey: 'nav.people.kpiLibrary', path: '/people/kpis', permissions: [P.APPRAISAL_REVIEW] }, // Dev2 p2c (GET /kpis needs review)
+      { key: 'people-kpis', labelKey: 'nav.people.kpiLibrary', path: '/people/kpis', permissions: [P.APPRAISAL_VIEW, P.APPRAISAL_UPDATE, P.APPRAISAL_REVIEW, P.APPRAISAL_CALIBRATE] }, // PPL-P2C-05 any of the four
       { key: 'people-training-sessions', labelKey: 'nav.people.trainingSessions', path: '/people/training-sessions', permissions: [P.TRAINING_VIEW] },
       { key: 'people-training-courses', labelKey: 'nav.people.trainingCourses', path: '/people/training-courses', permissions: [P.TRAINING_VIEW] }, // Dev2 p2c
       { key: 'people-training-bonds', labelKey: 'nav.people.trainingBonds', path: '/people/training-bonds', permissions: [P.TRAINING_VIEW] }, // Dev2 p2c

@@ -121,6 +121,19 @@ export interface KpiView {
   version: number;
 }
 
+/** `AppraisalService.EssKpi`: an active KPI as the employee sees it (PPL-P2C-05). */
+export interface EssKpi {
+  id: UUID;
+  code: string;
+  name: string;
+  description?: string | null;
+  unit?: string | null;
+  category?: string | null;
+}
+
+/** The four permissions that read an appraisal, each in its own data scope (PPL-P2C-05). */
+export const APPRAISAL_READ = ['hr.appraisal.view', 'hr.appraisal.update', 'hr.appraisal.review', 'hr.appraisal.calibrate'];
+
 export interface KpiInput {
   code: string;
   name: string;
@@ -388,5 +401,8 @@ export const appraisalApi = {
   advance: (id: UUID, phase: CyclePhase, version: number) =>
     http.post<CycleView>(`/people/appraisal-cycles/${id}/phase`, { phase, version }),
   myAppraisals: () => http.get<AppraisalView[]>('/people/me/appraisals'),
+  /** PPL-P2C-05: active KPIs and the company / own-unit goals of the cycle, for the employee's goal proposal. */
+  myKpis: () => http.get<EssKpi[]>('/people/me/kpis'),
+  myCycleGoals: (id: UUID) => http.get<GoalView[]>(`/people/me/appraisals/${id}/cycle-goals`),
   acknowledge: (id: UUID, comment?: string) => http.post<AppraisalView>(`/people/me/appraisals/${id}/acknowledge`, { comment }),
 };

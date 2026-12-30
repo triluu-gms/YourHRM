@@ -11,7 +11,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
+import vn.yourhrm.core.api.OrgStructure;
 import vn.yourhrm.people.api.PeoplePermissions;
 import vn.yourhrm.people.internal.application.ApprovalSubjects;
 import vn.yourhrm.people.internal.application.EmployeeAccess;
@@ -94,10 +96,15 @@ public class AppraisalService {
     private final ContractRecords contracts;
     private final ProbationService probation;
     private final BusinessClock clock;
+    private final AppraisalAccess appraisalAccess;
+    private final ObjectProvider<OrgStructure> orgStructure;
 
     public AppraisalService(HrDb db, HrJson json, AppraisalRecords records, AppraisalConfigService config,
             AppraisalCycleService cycles, EmployeeAccess access, SelfServiceScope self, AuthorizationService authz,
-            WorkflowService workflow, ContractRecords contracts, ProbationService probation, BusinessClock clock) {
+            WorkflowService workflow, ContractRecords contracts, ProbationService probation, BusinessClock clock,
+            AppraisalAccess appraisalAccess, ObjectProvider<OrgStructure> orgStructure) {
+        this.appraisalAccess = appraisalAccess;
+        this.orgStructure = orgStructure;
         this.db = db;
         this.json = json;
         this.records = records;
@@ -114,14 +121,23 @@ public class AppraisalService {
 
     // ================================================================================================ reads
 
-    /** HR / manager view ({@code hr.appraisal.view} or {@code hr.appraisal.review} on the employee). */
+    /**
+     * HR / manager view (PPL-P2C-05): any of {@code hr.appraisal.view / update / review / calibrate} on the employee
+     * (403 none held, 404 out of scope). A manager never opens their own appraisal here ({@code own-appraisal}) unless
+     * an HR permission other than {@code review} reaches it.
+     */
     @HrTransactional(readOnly = true)
     public Detail detail(UUID id) {
+        appraisalAccess.requireAnyHeld();
         AppraisalView a = records.appraisal(id);
         LocalDate today = clock.today();
-        if (!access.can(PeoplePermissions.APPRAISAL_VIEW, a.employmentId(), today)
-                && !access.can(PeoplePermissions.APPRAISAL_REVIEW, a.employmentId(), today)) {
+        if (!appraisalAccess.canRead(a.employmentId(), today)) {
             throw ApiException.notFound("Appraisal", id);
+        }
+        if (ownEmployments().contains(a.employmentId()) && !appraisalAccess.canAny(List.of(
+                PeoplePermissions.APPRAISAL_VIEW, PeoplePermissions.APPRAISAL_UPDATE,
+                PeoplePermissions.APPRAISAL_CALIBRATE), a.employmentId(), today)) {
+            throw ApiException.unprocessable("own-appraisal", "Open your own appraisal in self-service");
         }
         return detail(a, records.reviews(id));
     }
@@ -151,6 +167,44 @@ public class AppraisalService {
         CycleView c = a.cycleId() == null ? null : records.cycle(a.cycleId());
         return new Detail(a, c, config.template(a.templateId()), records.goalsOfAppraisal(a.id()),
                 records.checkins(a.id()), reviews);
+    }
+
+    /** An active KPI as the employee sees it when proposing goals (PPL-P2C-05). */
+    public record EssKpi(UUID id, String code, String name, String description, String unit, String category) {
+    }
+
+    /** The active KPIs of the library, for the employee's goal proposal ({@code hr.ess.request}, PPL-P2C-05). */
+    @HrTransactional(readOnly = true)
+    public List<EssKpi> essKpis() {
+        self.require(PeoplePermissions.ESS_REQUEST);
+        return config.kpis(true).stream().map(k -> new EssKpi(k.id(), k.code(), k.name(), k.description(), k.unit(),
+                k.category())).toList();
+    }
+
+    /**
+     * The company goals of the cycle of an own appraisal and the org-unit goals of the employee's unit and its parent
+     * units, to cascade a proposed goal from ({@code parentGoalId}; PPL-P2C-05).
+     */
+    @HrTransactional(readOnly = true)
+    public List<GoalView> myCycleGoals(UUID id) {
+        AppraisalView a = requireOwn(id);
+        if (a.cycleId() == null) {
+            return List.of();
+        }
+        LocalDate today = clock.today();
+        UUID unit = org(a.employmentId())[0];
+        Set<UUID> units = new HashSet<>();
+        if (unit != null) {
+            units.add(unit);
+            OrgStructure tree = orgStructure.getIfAvailable();
+            if (tree != null) {
+                tree.ancestors(unit, today).forEach(u -> units.add(u.id()));
+            }
+        }
+        return records.cycleGoals(a.cycleId()).stream()
+                .filter(g -> "COMPANY".equals(g.goalLevel())
+                        || ("ORG_UNIT".equals(g.goalLevel()) && g.orgUnitId() != null && units.contains(g.orgUnitId())))
+                .toList();
     }
 
     /** The current user's own appraisals, newest first. */

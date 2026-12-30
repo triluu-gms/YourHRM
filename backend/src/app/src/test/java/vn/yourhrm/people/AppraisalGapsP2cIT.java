@@ -1,0 +1,152 @@
+package vn.yourhrm.people;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
+import vn.yourhrm.people.api.PeoplePermissions;
+import vn.yourhrm.support.PeopleFixtures.Employee;
+import vn.yourhrm.support.TestFixtures.TestUser;
+
+/**
+ * P2C Dev8: the appraisal gaps of report 2026-12-29-p2c-dev2 §2 as decided by PM/BA (PPL-P2C-05..08): read access
+ * with any of the four appraisal permissions, the peer review, the goal reopening.
+ */
+class AppraisalGapsP2cIT extends ContractTestBase {
+
+    static final String BASE = "/api/v1/people";
+
+    record Team(World w, Employee manager, Employee emp, TestUser managerUser, TestUser employeeUser) {
+    }
+
+    record Launched(Team t, UUID cycle, UUID apr, UUID mgrApr, UUID kpi, UUID companyGoal, UUID unitGoal) {
+    }
+
+    Team team(String slug) {
+        World w = world(slug);
+        Employee manager = w.emp();
+        Employee emp = PPL.employee(w.tenant(), w.le(), w.unit(), manager, "Trần", "Bình", HIRE);
+        TestUser managerUser = PPL.userWith(w.tenant(), "DIRECT_REPORTS", List.of(),
+                PeoplePermissions.APPRAISAL_REVIEW);
+        PPL.link(managerUser, manager);
+        ADMIN.update("update core.org_unit_version set manager_user_id = ? where org_unit_id = ?",
+                managerUser.userId(), w.unit().id());
+        TestUser employeeUser = PPL.userWith(w.tenant(), "SELF", List.of(), PeoplePermissions.ESS_VIEW,
+                PeoplePermissions.ESS_REQUEST);
+        PPL.link(employeeUser, emp);
+        return new Team(w, manager, emp, managerUser, employeeUser);
+    }
+
+    ResultActions putJson(TestUser user, String path, String json) throws Exception {
+        return mvc.perform(put(path).with(as(user)).contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    static String body(ResultActions r) throws Exception {
+        return r.andReturn().getResponse().getContentAsString();
+    }
+
+    int version(UUID appraisal) {
+        return ADMIN.queryForObject("select version from hr.appraisal where id = ?", Integer.class, appraisal);
+    }
+
+    int cycleVersion(UUID cycle) {
+        return ADMIN.queryForObject("select version from hr.appraisal_cycle where id = ?", Integer.class, cycle);
+    }
+
+    void phase(Launched l, String phase) throws Exception {
+        postJson(l.t().w().hr(), BASE + "/appraisal-cycles/" + l.cycle() + "/phase",
+                "{\"phase\":\"" + phase + "\",\"version\":" + cycleVersion(l.cycle()) + "}")
+                .andExpect(status().isOk());
+    }
+
+    /** A launched annual cycle over the unit with a company goal and a unit goal; peer reviews as asked. */
+    Launched launched(String slug, boolean peers) throws Exception {
+        Team t = team(slug);
+        World w = t.w();
+        UUID tpl = id(body(postJson(w.hr(), BASE + "/appraisal-templates", """
+                {"code":"Y","name":"Đánh giá năm","templateType":"MIXED","goalWeight":70,"competencyWeight":30,
+                 "scoreMax":5,
+                 "competencies":[{"code":"TEAM","name":"Làm việc nhóm","weight":100}],
+                 "ratingScale":[{"code":"A","name":"Tốt","minScore":3},{"code":"B","name":"Đạt","minScore":0}]}""")
+                .andExpect(status().isCreated())));
+        UUID kpi = id(body(postJson(w.hr(), BASE + "/kpis",
+                "{\"code\":\"REV\",\"name\":\"Doanh thu\",\"unit\":\"VND\",\"direction\":\"HIGHER_BETTER\"}")
+                .andExpect(status().isCreated())));
+        UUID cycle = id(body(postJson(w.hr(), BASE + "/appraisal-cycles", """
+                {"code":"PA","name":"Đánh giá năm","cycleType":"ANNUAL","periodStart":"2026-01-01",
+                 "periodEnd":"2026-12-31","templateId":"%s","population":{"orgUnitIds":["%s"]},
+                 "peerReviewEnabled":%s}""".formatted(tpl, w.unit().id(), peers))
+                .andExpect(status().isCreated())));
+        postJson(w.hr(), BASE + "/appraisal-cycles/" + cycle + "/launch", "{\"version\":0}")
+                .andExpect(status().isOk());
+        UUID apr = ADMIN.queryForObject("select id from hr.appraisal where employment_id = ? and cycle_id = ?",
+                UUID.class, t.emp().employmentId(), cycle);
+        UUID mgrApr = ADMIN.queryForObject("select id from hr.appraisal where employment_id = ? and cycle_id = ?",
+                UUID.class, t.manager().employmentId(), cycle);
+        UUID company = id(body(postJson(w.hr(), BASE + "/appraisal-cycles/" + cycle + "/goals",
+                "{\"goalLevel\":\"COMPANY\",\"title\":\"Tăng trưởng 20%\"}").andExpect(status().isCreated())));
+        UUID unitGoal = id(body(postJson(w.hr(), BASE + "/appraisal-cycles/" + cycle + "/goals",
+                "{\"goalLevel\":\"ORG_UNIT\",\"orgUnitId\":\"" + w.unit().id() + "\",\"parentGoalId\":\"" + company
+                        + "\",\"title\":\"Doanh thu đơn vị\"}").andExpect(status().isCreated())));
+        return new Launched(t, cycle, apr, mgrApr, kpi, company, unitGoal);
+    }
+
+    // ------------------------------------------------------------------------------------------------ PPL-P2C-05
+
+    @Test
+    void anyAppraisalPermissionReadsWithinItsScope() throws Exception {
+        Launched l = launched("p2c05-read", false);
+        World w = l.t().w();
+        // HR with view + update only (no review): the appraisal, the KPI library, the cycle goals and appraisals
+        TestUser hrViewer = PPL.userWith(w.tenant(), "TENANT", List.of(), PeoplePermissions.APPRAISAL_VIEW,
+                PeoplePermissions.APPRAISAL_UPDATE);
+        mvc.perform(get(BASE + "/appraisals/" + l.apr()).with(as(hrViewer)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.appraisal.id").value(l.apr().toString()));
+        mvc.perform(get(BASE + "/kpis").with(as(hrViewer)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get(BASE + "/appraisal-cycles/" + l.cycle() + "/goals").with(as(hrViewer)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        mvc.perform(get(BASE + "/appraisal-cycles/" + l.cycle() + "/appraisals").with(as(hrViewer)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        // calibrate only, scoped to another unit: the permission is held, the employee is out of scope
+        var other = FIX.orgUnit(w.tenant(), "OTHER", null, w.le(), null, vn.yourhrm.support.TestFixtures.EPOCH,
+                null);
+        TestUser outsider = PPL.userWith(w.tenant(), "ORG_UNIT", List.of(other.id()),
+                PeoplePermissions.APPRAISAL_CALIBRATE);
+        mvc.perform(get(BASE + "/appraisals/" + l.apr()).with(as(outsider))).andExpect(status().isNotFound());
+        mvc.perform(get(BASE + "/appraisal-cycles/" + l.cycle() + "/appraisals").with(as(outsider)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get(BASE + "/kpis").with(as(outsider))).andExpect(status().isOk());
+        // none of the four: 403 everywhere
+        mvc.perform(get(BASE + "/appraisals/" + l.apr()).with(as(l.t().employeeUser())))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(BASE + "/kpis").with(as(l.t().employeeUser()))).andExpect(status().isForbidden());
+        mvc.perform(get(BASE + "/appraisal-cycles/" + l.cycle() + "/goals").with(as(l.t().employeeUser())))
+                .andExpect(status().isForbidden());
+        // the line manager (review, direct reports) reads the report's appraisal, not their own
+        mvc.perform(get(BASE + "/appraisals/" + l.apr()).with(as(l.t().managerUser()))).andExpect(status().isOk());
+        mvc.perform(get(BASE + "/appraisals/" + l.mgrApr()).with(as(l.t().managerUser())))
+                .andExpect(status().isNotFound());
+
+        // the employee: active KPIs and the company / own-unit goals of the cycle, through self-service
+        postJson(w.hr(), BASE + "/kpis", "{\"code\":\"OLD\",\"name\":\"Cũ\",\"active\":false}")
+                .andExpect(status().isCreated());
+        mvc.perform(get(BASE + "/me/kpis").with(as(l.t().employeeUser())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].code").value("REV")).andExpect(jsonPath("$[0].direction").doesNotExist());
+        mvc.perform(get(BASE + "/me/appraisals/" + l.apr() + "/cycle-goals").with(as(l.t().employeeUser())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        mvc.perform(get(BASE + "/me/appraisals/" + l.mgrApr() + "/cycle-goals").with(as(l.t().employeeUser())))
+                .andExpect(status().isNotFound());
+    }
+}

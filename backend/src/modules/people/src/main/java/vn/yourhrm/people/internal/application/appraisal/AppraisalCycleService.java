@@ -85,9 +85,12 @@ public class AppraisalCycleService {
     private final EmployeeAccess access;
     private final BusinessClock clock;
     private final ObjectProvider<OrgStructure> orgStructure;
+    private final AppraisalAccess appraisalAccess;
 
     public AppraisalCycleService(HrDb db, HrJson json, HrOutbox outbox, AppraisalRecords records,
-            AppraisalConfigService config, EmployeeAccess access, BusinessClock clock, ObjectProvider<OrgStructure> orgStructure) {
+            AppraisalConfigService config, EmployeeAccess access, BusinessClock clock,
+            ObjectProvider<OrgStructure> orgStructure, AppraisalAccess appraisalAccess) {
+        this.appraisalAccess = appraisalAccess;
         this.db = db;
         this.json = json;
         this.outbox = outbox;
@@ -372,12 +375,13 @@ public class AppraisalCycleService {
 
     // ================================================================================================ appraisals
 
-    /** The appraisals of a cycle the user may see ({@code hr.appraisal.view} scope). */
+    /** The appraisals of a cycle the user may see (union of the read scopes, PPL-P2C-05). */
     @HrTransactional(readOnly = true)
     public List<AppraisalView> appraisals(UUID cycleId, String status) {
+        appraisalAccess.requireAnyHeld();
         records.cycle(cycleId);
         LocalDate today = clock.today();
-        var scope = access.scope(PeoplePermissions.APPRAISAL_VIEW, today, "s");
+        var scope = appraisalAccess.readScope(today);
         return db.jdbc().sql(AppraisalRecords.APPRAISAL_SELECT + " " + """
                           left join lateral (select x.org_unit_id, x.location_id from hr.assignment x
                                 where x.tenant_id = e.tenant_id and x.employment_id = e.id
@@ -393,6 +397,7 @@ public class AppraisalCycleService {
 
     @HrTransactional(readOnly = true)
     public List<GoalView> goals(UUID cycleId) {
+        appraisalAccess.requireAnyHeld();
         records.cycle(cycleId);
         return records.cycleGoals(cycleId);
     }

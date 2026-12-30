@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import vn.yourhrm.people.api.PeoplePermissions;
+import vn.yourhrm.people.internal.application.appraisal.AppraisalAccess;
 import vn.yourhrm.people.internal.application.appraisal.AppraisalCycleService;
 import vn.yourhrm.people.internal.application.appraisal.AppraisalCycleService.CalibrateInput;
 import vn.yourhrm.people.internal.application.appraisal.AppraisalCycleService.CycleInput;
@@ -28,6 +29,7 @@ import vn.yourhrm.people.internal.application.appraisal.AppraisalRecords.Apprais
 import vn.yourhrm.people.internal.application.appraisal.AppraisalRecords.CycleView;
 import vn.yourhrm.people.internal.application.appraisal.AppraisalRecords.GoalView;
 import vn.yourhrm.shared.auth.api.Entitled;
+import vn.yourhrm.shared.auth.api.PublicEndpoint;
 import vn.yourhrm.shared.auth.api.RequiresPermission;
 
 /** Appraisal cycles, cycle goals, calibration and finalisation (BR-PPL-090..093). */
@@ -99,13 +101,13 @@ class AppraisalCycleController {
     }
 
     @GetMapping("/{id}/appraisals")
-    @RequiresPermission(PeoplePermissions.APPRAISAL_VIEW)
+    @PublicEndpoint(reason = AppraisalAccess.REASON) // PPL-P2C-05
     public List<AppraisalView> appraisals(@PathVariable UUID id, @RequestParam(required = false) String status) {
         return cycles.appraisals(id, status);
     }
 
     @GetMapping("/{id}/goals")
-    @RequiresPermission(PeoplePermissions.APPRAISAL_REVIEW)
+    @PublicEndpoint(reason = AppraisalAccess.REASON) // PPL-P2C-05
     public List<GoalView> goals(@PathVariable UUID id) {
         return cycles.goals(id);
     }

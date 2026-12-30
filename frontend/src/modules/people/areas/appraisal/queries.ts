@@ -34,6 +34,10 @@ export const useCycles = () => useQuery({ queryKey: appraisalKeys.cycles, queryF
 export const useTemplates = () => useQuery({ queryKey: appraisalKeys.templates, queryFn: appraisalApi.templates });
 export const useMyAppraisals = () => useQuery({ queryKey: appraisalKeys.mine, queryFn: appraisalApi.myAppraisals });
 export const useKpis = (enabled = true) => useQuery({ queryKey: appraisalKeys.kpis, queryFn: () => appraisalApi.kpis(), enabled });
+export const useMyKpis = (enabled = true) =>
+  useQuery({ queryKey: [...appraisalKeys.all, 'my-kpis'], queryFn: appraisalApi.myKpis, enabled });
+export const useMyCycleGoals = (id: UUID, enabled = true) =>
+  useQuery({ queryKey: [...appraisalKeys.all, 'my-cycle-goals', id], queryFn: () => appraisalApi.myCycleGoals(id), enabled });
 export const useCycle = (id: UUID) => useQuery({ queryKey: appraisalKeys.cycle(id), queryFn: () => appraisalApi.cycle(id) });
 export const useCycleAppraisals = (id: UUID) =>
   useQuery({ queryKey: appraisalKeys.cycleAppraisals(id), queryFn: () => appraisalApi.cycleAppraisals(id) });

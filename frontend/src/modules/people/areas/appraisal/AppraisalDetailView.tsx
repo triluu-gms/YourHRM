@@ -9,6 +9,7 @@ import { DATE_FORMAT, formatDate, formatDateTime } from '@/shared/format';
 import { applyFieldErrors, EmployeeSelect, toIsoDate } from '../../common';
 import { PeoplePermissions as P } from '../../permissions';
 import {
+  APPRAISAL_READ,
   GOAL_KINDS,
   toGoalItems,
   type AppraisalActor,
@@ -23,8 +24,11 @@ import {
   useAppraisalDetail,
   useCancelAppraisal,
   useCheckin,
+  useCycleGoals,
   useFinaliseProbation,
   useKpis,
+  useMyCycleGoals,
+  useMyKpis,
   useReview,
   useSaveGoals,
   useSubmitGoals,
@@ -232,9 +236,19 @@ function GoalsEditor({ actor, detail, open, onClose }: { actor: AppraisalActor; 
   const fb = useFeedback();
   const [form] = Form.useForm<GoalsForm>();
   const save = useSaveGoals(actor);
-  // The KPI library is read with hr.appraisal.review; employees without it type their goals freely.
-  const canKpis = usePermission(P.APPRAISAL_REVIEW);
-  const kpis = useKpis(open && canKpis);
+  // PPL-P2C-05: HR / managers read the library with any appraisal permission, the employee through /me/kpis;
+  // the company / unit goals of the cycle are offered as parent goals (cascade).
+  const self = actor === 'SELF';
+  const canKpis = usePermission(...APPRAISAL_READ);
+  const libraryKpis = useKpis(open && !self && canKpis);
+  const myKpis = useMyKpis(open && self);
+  const kpiOptions = self
+    ? (myKpis.data ?? []).map((k) => ({ value: k.id, label: `${k.code} – ${k.name}` }))
+    : (libraryKpis.data ?? []).filter((k) => k.active).map((k) => ({ value: k.id, label: `${k.code} – ${k.name}` }));
+  const cycleId = detail.appraisal.cycleId ?? '';
+  const myParents = useMyCycleGoals(detail.appraisal.id, open && self && !!cycleId);
+  const cycleParents = useCycleGoals(cycleId, open && !self && !!cycleId && canKpis);
+  const parentOptions = ((self ? myParents.data : cycleParents.data) ?? []).map((g) => ({ value: g.id, label: g.title }));
   const goals = Form.useWatch('goals', form) ?? [];
 
   useEffect(() => {
@@ -297,15 +311,14 @@ function GoalsEditor({ actor, detail, open, onClose }: { actor: AppraisalActor; 
                           <Select style={{ width: 220 }} options={objectives.map(({ g, j }) => ({ value: j, label: g.title || `#${j + 1}` }))} />
                         </Form.Item>
                       ) : null}
-                      {canKpis && (
+                      {kpiOptions.length > 0 && (
                         <Form.Item name={[f.name, 'kpiId']} label={ta('goals.kpi')}>
-                          <Select
-                            allowClear
-                            showSearch
-                            optionFilterProp="label"
-                            style={{ width: 220 }}
-                            options={(kpis.data ?? []).filter((k) => k.active).map((k) => ({ value: k.id, label: `${k.code} – ${k.name}` }))}
-                          />
+                          <Select aria-label={ta('goals.kpi')} allowClear showSearch optionFilterProp="label" style={{ width: 220 }} options={kpiOptions} />
+                        </Form.Item>
+                      )}
+                      {kind !== 'KEY_RESULT' && parentOptions.length > 0 && (
+                        <Form.Item name={[f.name, 'parentGoalId']} label={ta('goals.parent')}>
+                          <Select aria-label={ta('goals.parent')} allowClear showSearch optionFilterProp="label" style={{ width: 220 }} options={parentOptions} />
                         </Form.Item>
                       )}
                       <Form.Item name={[f.name, 'title']} label={ta('goals.title')} rules={[...required, { max: 300 }]}>
